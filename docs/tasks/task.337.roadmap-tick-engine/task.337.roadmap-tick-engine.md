@@ -5,21 +5,23 @@ type: task
 description: "Extract the roadmap tick (tick the row, record the acceptance, append the Change Log row with the next version) from two prose copies into one idempotent roadmap-tick.js, and move develop-next Step 4 and develop-batch Step 3.5 onto it, before task 335 would add a third."
 tags: [develop-next, develop-batch, tick, rule-of-three, handoff]
 category: refactoring
-status: ready-for-review
+status: accepted
 priority: Medium
 risk_level: medium
 created: 2026-11-28
 updated: 2026-11-28
+completed_date: 2026-11-28
 assignee: Claude
 estimated_effort_hours: 8
 github_issue: 972
+pr_number: 973
 ---
 
 # Technical Task: One engine writes the roadmap tick
 
 **GitHub Issue**: [#972](https://github.com/Gamaroff/agent-skills/issues/972)
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.337.review.1.roadmap-tick-engine.md` implemented 2026-11-28
 
 ---
@@ -317,9 +319,33 @@ Results are recorded in the QA report and the gate file.
 - `parseHeading` answers exactly what the original heading regex answered: 0 differences over 1,948,716 exhaustive strings, 402,233 more on a wider alphabet and 2,000,000 random strings.
 - Two advisory test cleanups remain (the 6/7-hash bound and the full terminator set in the differential test's alphabet).
 
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.337.qa.5.roadmap-tick-engine.md`
+**Gate File**: `task.337.gate.5.roadmap-tick-engine.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100
+**PR Review**: `task.337.pr-review.1.roadmap-tick-engine.md` — ✅ APPROVE
+
+All Definition of Done criteria have been verified:
+
+✅ **Acceptance Criteria:** 9/9 success criteria met
+✅ **Unit Tests:** 31 engine tests (`shared/resources/tests/roadmap-tick.test.mjs`), run per PR; fast gate 9086 tests, 0 fail
+✅ **PR Review:** PR #973; `/review-pr` APPROVE; CI green on all 6 checks
+✅ **Documentation:** `CHANGELOG.md` `[Unreleased]` entry (task 337); both SKILL.md arms call the engine
+✅ **Security Review:** ✅ PASS — no secrets or unsafe patterns; boundary probe 22/22 held
+✅ **Compliance Review:** not applicable (internal tooling refactor)
+
+**Task marked as ACCEPTED on:** 2026-11-28
+
+**Detailed Verification Log:** See `task.337.dod.1.roadmap-tick-engine.md` for complete verification evidence and timestamps.
+<!-- change-log-start -->
 ## Change Log
 
-<!-- change-log-start -->
 | Date | Version | Description | Author |
 |------|---------|-------------|--------|
 | 2026-11-28 | 1.0 | Initial draft — Rule of Three extraction ahead of task 335, decided with the owner | create-task |
@@ -336,6 +362,7 @@ Results are recorded in the QA report and the gate file.
 | 2026-11-28 |  | QA gate CONCERNS (95/100) — 1 finding (low) | qa-task |
 | 2026-11-28 |  | QA findings fixed — T337-QA-12 (`parseHeading` reads every whitespace run as `\s`, held by an exhaustive differential test against the original regex); 1 test added; 1 iteration | qa-fix |
 | 2026-11-28 |  | QA gate PASS (100/100) — 0 blocking findings, 2 advisory cleanups | qa-task |
+| 2026-11-28 | 1.2 | DoD passed — accepted (PR #973) | finalise |
 <!-- change-log-end -->
 
 ## Progress Tracking
