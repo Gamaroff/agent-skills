@@ -67,12 +67,11 @@ const { locateSelector } = require("./registry-tick.js");
 
 const VERSION_RE = /^(\d+)(?:\.(\d+))?$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-// Only the opening `#` run is matched; the title is sliced by index and its
-// trailing blanks and closing `#` run are stripped by hand, so no quantifier
-// ever backtracks over the line (T337-QA-4, T337-QA-10).
+// Only the opening `#` run is matched; every other run is read by index (see
+// parseHeading), so no quantifier ever backtracks over the line.
 const HEADING_OPEN_RE = /^#{1,6}/;
-// The characters `.` does not match: a title holding one is not a heading, as
-// in select-next's HEADING_RE. Built from code points so the source stays ASCII.
+// The characters `.` does not match: a title left holding one is not a heading.
+// Built from code points so the source stays ASCII.
 const LINE_END_CHARS = ["\r", "\n", String.fromCharCode(0x2028, 0x2029)].join(
   "",
 );
@@ -82,22 +81,32 @@ const ROW_BOX_RE = /^(\s*[-*]\s*)\[[ xX]\]/;
 // the row: a note may name any PR (T337-QA-5).
 const TICK_MARKER_RE = /\*\*accepted \+ merged\*\* \(\[PR #(\d+)\]\(/g;
 
-/** An ATX heading's depth and title, or null. Linear in the line's length. */
+/**
+ * An ATX heading's depth and title, or null: exactly what the earlier regex
+ * /^(#{1,6})\s+(.*?)\s*#*\s*$/ answered (title = group 2, trimmed), computed
+ * by index so it is linear in the line's length (T337-QA-4, -10, -12).
+ *
+ * That regex reads: `#{1,6}`, a whitespace run, then the shortest title
+ * (`.*?`, which holds no line terminator) followed by the longest suffix of the
+ * shape whitespace, `#` run, whitespace. The longest such suffix is found by
+ * stripping those three runs from the end; whatever is left is the title, and
+ * a line terminator left in it means the regex would not have matched.
+ */
 function parseHeading(line) {
   const m = HEADING_OPEN_RE.exec(line);
   if (!m) return null;
   const depth = m[0].length;
-  if (depth === line.length || !/\s/.test(line[depth])) return null;
-  // A trailing CR is a blank, as `\s*$` read it; one mid-line is not.
-  const t = line.slice(depth + 1).replace(/\r$/, "");
-  for (const c of LINE_END_CHARS) if (t.includes(c)) return null;
-  const blank = (c) => c === " " || c === "\t";
-  let end = t.length;
-  while (end > 0 && blank(t[end - 1])) end--;
-  let hashes = end;
-  while (hashes > 0 && t[hashes - 1] === "#") hashes--;
-  if (hashes < end && (hashes === 0 || blank(t[hashes - 1]))) end = hashes;
-  return { depth, title: t.slice(0, end).trim() };
+  const ws = (c) => /\s/.test(c);
+  let start = depth;
+  while (start < line.length && ws(line[start])) start++;
+  if (start === depth) return null;
+  let end = line.length;
+  while (end > start && ws(line[end - 1])) end--;
+  while (end > start && line[end - 1] === "#") end--;
+  while (end > start && ws(line[end - 1])) end--;
+  const title = line.slice(start, end);
+  for (const c of LINE_END_CHARS) if (title.includes(c)) return null;
+  return { depth, title: title.trim() };
 }
 
 /** The PRs a row's tick marker names (never a PR its note mentions). */

@@ -497,6 +497,53 @@ test("parseHeading stays under a fixed in-process ceiling on long blank runs, wi
   });
 });
 
+test("parseHeading answers exactly what the original heading regex answered, over every short string of an alphabet holding each whitespace kind (T337-QA-12)", () => {
+  const { parseHeading } = createRequire(import.meta.url)("../roadmap-tick.js");
+  // The oracle: the regex the engine shipped with (af06c3df9), title trimmed.
+  const original = (l) => {
+    const m = /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(l);
+    return m ? { depth: m[1].length, title: m[2].trim() } : null;
+  };
+  const ch = (...cps) => String.fromCharCode(...cps);
+  // Built from code points: NBSP, U+3000, U+2028 and the controls stay visible.
+  const alphabet = [
+    "#",
+    " ",
+    "\t",
+    "a",
+    ch(0x0c),
+    ch(0x0b),
+    ch(0xa0),
+    ch(0x3000),
+    "\r",
+    ch(0x2028),
+  ];
+  let checked = 0;
+  const differ = [];
+  const walk = (s, left) => {
+    if (s) {
+      checked++;
+      const got = JSON.stringify(parseHeading(s));
+      const want = JSON.stringify(original(s));
+      if (got !== want && differ.length < 5)
+        differ.push(`${JSON.stringify(s)}: ${got} ≠ ${want}`);
+    }
+    if (left > 0) for (const c of alphabet) walk(s + c, left - 1);
+  };
+  walk("", 5);
+  assert.equal(checked, 111110, "every string of length 1 to 5 was compared");
+  assert.deepEqual(differ, []);
+  // Named cases from the review, so a reader sees what the fuzz holds.
+  assert.deepEqual(parseHeading(`## Change Log #${ch(0xa0)}`), {
+    depth: 2,
+    title: "Change Log",
+  });
+  assert.deepEqual(parseHeading(`# ${ch(0x2028)}Change Log`), {
+    depth: 1,
+    title: "Change Log",
+  });
+});
+
 const NOTED = (note) =>
   TWO_COL.replace(
     "- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md",

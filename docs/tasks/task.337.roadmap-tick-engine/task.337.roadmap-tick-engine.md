@@ -299,23 +299,22 @@ Results are recorded in the QA report and the gate file.
 **QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-11-28
-**Quality Score**: 90/100
+**Quality Score**: 95/100
 **Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.337.qa.3.roadmap-tick-engine.md](./task.337.qa.3.roadmap-tick-engine.md)
-- **Gate File**: [task.337.gate.3.roadmap-tick-engine.yml](./task.337.gate.3.roadmap-tick-engine.yml)
+- **Full Report**: [task.337.qa.4.roadmap-tick-engine.md](./task.337.qa.4.roadmap-tick-engine.md)
+- **Gate File**: [task.337.gate.4.roadmap-tick-engine.yml](./task.337.gate.4.roadmap-tick-engine.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 28 (unit + integration); fast gate 9083 tests, 0 fail
+- **Tests Executed**: 30 (unit + integration); fast gate 9085 tests, 0 fail
 - **Phases Verified**: 3/3
 - **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: CONCERNS
 
 ### Key Findings
-- Cycle 2's T337-QA-4, -5, -6 and -8 are fixed and mutation-proven; T337-QA-7 is fixed but over-reaches (T337-QA-9).
-- T337-QA-9 (medium): the version-order check reads every Version cell, so a non-version cell anywhere in the log refuses a tick the gate-2 engine made.
-- T337-QA-10, -11 (low): the heading parse still backtracks when a CR sits mid-line; the timing test's only bound is the spawn budget.
+- Cycle 3's T337-QA-9, -10 and -11 are fixed and mutation-proven.
+- T337-QA-12 (low, reproduced): `parseHeading` reads only space and tab as whitespace, where the original heading regex read `\s`; 117,495 of 1,948,716 fuzzed strings differ, and a comment claims the two are equivalent.
 
 ## Change Log
 
@@ -333,6 +332,8 @@ Results are recorded in the QA report and the gate file.
 | 2026-11-28 |  | QA findings fixed — T337-QA-4 (linear heading parse), T337-QA-5 (only the tick marker names the PR), T337-QA-6 (outstanding + marked row refused), T337-QA-7 (newest-first versions refused), T337-QA-8 (resume wording); 5 tests added; 2 iterations | qa-fix |
 | 2026-11-28 |  | QA gate CONCERNS (90/100) — 3 findings (1 medium, 2 low) | qa-task |
 | 2026-11-28 |  | QA findings fixed — T337-QA-9 (older non-version cells skipped in the order check), T337-QA-10 (heading title sliced by index), T337-QA-11 (fixed in-process timing ceiling); 2 tests added; 1 iteration | qa-fix |
+| 2026-11-28 |  | QA gate CONCERNS (95/100) — 1 finding (low) | qa-task |
+| 2026-11-28 |  | QA findings fixed — T337-QA-12 (`parseHeading` reads every whitespace run as `\s`, held by an exhaustive differential test against the original regex); 1 test added; 1 iteration | qa-fix |
 <!-- change-log-end -->
 
 ## Progress Tracking
