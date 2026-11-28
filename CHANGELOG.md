@@ -12,11 +12,13 @@ All notable changes to this project will be documented in this file. Format foll
   (§ Red-first evidence for every new test) lists every test the branch adds from the runner's own
   output: the head's version of each added or changed test file is run over the merge base's source
   in a scratch worktree, and each new test is `red`, `green` (a skip counts as green) or
-  `load-failure`. A test is named by its suite path (`suite > test`), and a moved test file is listed
-  under its new path. `red-first.js table` writes the QA report's rows and `red-first.js check`
-  compares them with the list: `missing` names each test with no row, `unproven` each `green` or
-  `load-failure` row whose proof's outcome token (after its last `→` or `·`) is not exactly
-  `covered`, `no-tests` an empty list; every answer but
+  `load-failure`. A test is named by its suite path (`suite > test`), and tests are counted, so a
+  second test on a path the base has is listed. A moved test file is listed under its new path, and
+  lines in a YAML diagnostic block are not read as tests. `red-first.js table` writes the QA
+  report's rows and `red-first.js check` compares them with the list: `missing` names each test with
+  no row, `unproven` each `green` or `load-failure` row with no proof of the form
+  `<mutation> → <test that went red> → <outcome>` whose outcome is exactly `covered`, `no-tests` an
+  empty list; every answer but
   `ok` is a gate finding. `/qa-task` and `/qa-story` run it when a criterion asks for red-first
   evidence. The listing block is run in a throwaway repository under bash and zsh.
 

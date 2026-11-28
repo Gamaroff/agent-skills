@@ -562,15 +562,17 @@ a criterion asks for red-first evidence; the QA step reads the criteria and deci
 names the runner reports for the head's version of the file and not for the merge
 base's. Names come from the runner, so the rule does not depend on a language. A
 name is the test's suite path (`suite > test`), so a test is new when its leaf name
-exists only under another suite. A moved test file is a new path: every test in it
-is listed. Each
+exists only under another suite. Tests are counted, so a second test with a suite
+path the base already has is new, and one path listed for several tests takes the
+result that needs a proof. Lines in a test's YAML diagnostic block are not tests. A
+moved test file is a new path: every test in it is listed. Each
 new test gets a result, measured with **the head's test file over the merge base's
 source**:
 
 | Result | When | What it shows |
 | :-- | :-- | :-- |
 | `red` | the test fails | red before the change. If the subject does not exist on the merge base, write `subject absent` in the Why column: that meets the criterion and is **not** a mutation proof |
-| `green` | the test passes, or is skipped | the test does not see the change. It needs a proof from the procedure above, ending `covered` |
+| `green` | the test passes, or is skipped | the test does not see the change. It needs a proof from the procedure above whose outcome is `covered` |
 | `load-failure` | the file does not load over the merge base's source | nothing about each test. The names come from the head's own tree, and each row needs a proof |
 
 **The run.** In a scratch directory, never the working tree. The block lists, runs
@@ -633,13 +635,16 @@ files the branch adds or changes are run, but a slow suite is still slow.
 the form the check reads. Paste it into the QA report, fill the Why column for each
 row (`asserts`, `subject absent`, `passes without the change`, `load-failure`), and
 give each `green` and `load-failure` row a proof from the procedure above, written
-as in [Recording it](#recording-it) and ending with its outcome token. Only
-`covered` counts: the text after the proof's last `→` or `·` must be exactly
-`covered`, so `→ not covered` is not a proof.
+as in [Recording it](#recording-it) and ending with its outcome token. A proof has
+one grammar, `<what you reverted> → <the test that went red> → <outcome>`: at
+least three non-empty `→` steps. Its outcome token is the last `·` part of the
+last step, read after any trailing `·`, `→` or full stop. Only `covered` counts,
+so a bare `covered`, `drop it → covered` and `… → red · not covered` are not
+proofs, and `… → red · covered ·` is one.
 
 **The check.** `red-first.js check --names <out> --report <the QA report> --json`.
 Read `reason`: `ok` meets the criterion; `missing` names each test with no row,
-`unproven` each `green` or `load-failure` row with no proof ending `covered`, and
+`unproven` each `green` or `load-failure` row with no proof whose outcome is `covered`, and
 `no-tests` says the list is empty — a branch that adds no test cannot meet the
 criterion, and a broken listing reads the same. Every answer but `ok` is a gate
 finding. Write the missing rows or proofs, then run the check again; never trim the

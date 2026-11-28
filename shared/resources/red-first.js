@@ -174,18 +174,23 @@ function readRows(markdown) {
 }
 
 /**
- * A proof counts when its outcome token is `covered`. The outcome token is the whole text after the
- * last `→` or `·` (the whole cell when it has neither), trimmed, without backticks or a final full
- * stop. It must be exactly `covered`: a last word alone read `drop it → not covered` as held
- * (T322-QA-1).
+ * A proof has one grammar: `<mutation> → <test that went red> → <outcome>`, at least three
+ * non-empty `→` steps, and it counts only when its outcome token is exactly `covered`. The outcome
+ * token is the last `·` part of the last step. Backticks are dropped, and trailing whitespace, `·`,
+ * `→` and full stops are stripped first, so the recorded form `… → red · covered ·` reads as written
+ * (T322-QA-7). Fewer than three steps names no mutation or no red test, so a bare `covered` is not a
+ * proof (T322-QA-5). The token must be exactly `covered`, so `… → red · not covered` is not one
+ * either (T322-QA-1). One grammar parsed once, replacing a rule per shape.
  */
 function hasProof(cell) {
-  const segments = String(cell).split(/[→·]/);
-  const token = segments[segments.length - 1]
+  const text = String(cell)
     .replace(/`/g, "")
     .trim()
-    .replace(/\.$/, "");
-  return token === "covered";
+    .replace(/[\s→·.]+$/, "");
+  const steps = text.split("→").map((s) => s.trim());
+  if (steps.length < 3 || steps.some((s) => s === "")) return false;
+  const outcome = steps[steps.length - 1].split("·").pop().trim();
+  return outcome === "covered";
 }
 
 // ---- the list ----------------------------------------------------------------------------------
@@ -335,7 +340,19 @@ const TAP_INDENT = 4;
 function readTap(text) {
   const out = [];
   const suites = [];
+  // A test's YAML diagnostic block runs from a `---` line to the `...` at the same indent. Its lines
+  // are data (an error message can quote `ok 1 - x`), never test lines (T322-QA-6).
+  let yamlEnd = null;
   for (const line of String(text ?? "").split(/\r?\n/)) {
+    if (yamlEnd !== null) {
+      if (line === yamlEnd) yamlEnd = null;
+      continue;
+    }
+    const y = /^( *)---$/.exec(line);
+    if (y) {
+      yamlEnd = `${y[1]}...`;
+      continue;
+    }
     const s = /^( *)# Subtest: (.*)$/.exec(line);
     if (s) {
       const depth = Math.floor(s[1].length / TAP_INDENT);
@@ -391,11 +408,7 @@ function readRequired(file, label) {
 }
 
 function tapEntries(file, baseTap, headTap, ownTap) {
-  const base = new Set(
-    readTap(baseTap)
-      .filter((l) => !sameFile(l.name, file))
-      .map((l) => l.name),
-  );
+  const base = readTap(baseTap).filter((l) => !sameFile(l.name, file));
   const head = readTap(headTap);
   if (isLoadFailure(head, file)) {
     if (ownTap === null)
@@ -403,21 +416,41 @@ function tapEntries(file, baseTap, headTap, ownTap) {
         `${file} failed to load over the merge base: run it in the head's own tree and pass --own-tap`,
       );
     const own = readTap(ownTap).filter((l) => !sameFile(l.name, file));
-    return dedupe(
-      own
-        .filter((l) => !base.has(l.name))
-        .map((l) => ({ file, name: l.name, result: "load-failure" })),
-    );
+    return newTests(file, base, own, () => "load-failure");
   }
-  return dedupe(
-    head
-      .filter((l) => !base.has(l.name))
-      .map((l) => ({
-        file,
-        name: l.name,
-        result: l.ok || l.directive ? "green" : "red",
-      })),
+  return newTests(file, base, head, (l) =>
+    l.ok || l.directive ? "green" : "red",
   );
+}
+
+// A green or load-failure entry needs a proof and a red one does not, so when one path is listed for
+// several tests, the entry takes the result that asks for the most.
+const RESULT_RANK = { red: 0, "load-failure": 1, green: 2 };
+
+/**
+ * The head's tests that the base does not have, one entry per suite path. Node allows two tests with
+ * one path in a file, so tests are counted, not just looked up: a path is new when the head holds it
+ * more times than the base does. A Set lookup missed a second `s > a` added beside the base's, and
+ * deduping kept the first result, so a red and a green `s > x` listed only `red` (T322-QA-4). The
+ * one entry for a path takes the result that asks for the most (RESULT_RANK).
+ */
+function newTests(file, baseLines, headLines, resultOf) {
+  const baseCount = new Map();
+  for (const l of baseLines)
+    baseCount.set(l.name, (baseCount.get(l.name) || 0) + 1);
+  const seenCount = new Map();
+  const byName = new Map();
+  for (const l of headLines) {
+    const n = (seenCount.get(l.name) || 0) + 1;
+    seenCount.set(l.name, n);
+    if (n <= (baseCount.get(l.name) || 0)) continue;
+    const result = resultOf(l);
+    const prior = byName.get(l.name);
+    if (!prior) byName.set(l.name, { file, name: l.name, result });
+    else if (RESULT_RANK[result] > RESULT_RANK[prior.result])
+      prior.result = result;
+  }
+  return [...byName.values()];
 }
 
 function dedupe(entries) {

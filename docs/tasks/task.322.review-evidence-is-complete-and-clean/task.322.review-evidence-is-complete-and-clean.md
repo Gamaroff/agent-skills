@@ -419,21 +419,21 @@ A row form the script does not read is fixed forward.
 **QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-11-28
-**Quality Score**: 70/100
+**Quality Score**: 75/100
 **Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.322.qa.1.review-evidence-is-complete-and-clean.md](./task.322.qa.1.review-evidence-is-complete-and-clean.md)
-- **Gate File**: [task.322.gate.1.review-evidence-is-complete-and-clean.yml](./task.322.gate.1.review-evidence-is-complete-and-clean.yml)
+- **Full Report**: [task.322.qa.2.review-evidence-is-complete-and-clean.md](./task.322.qa.2.review-evidence-is-complete-and-clean.md)
+- **Gate File**: [task.322.gate.2.review-evidence-is-complete-and-clean.yml](./task.322.gate.2.review-evidence-is-complete-and-clean.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 18 new tests (fast gate: 9107, 0 failures)
+- **Tests Executed**: 22 new tests (fast gate: 9111, 0 failures)
 - **Phases Verified**: 4/4
 - **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: CONCERNS
 
 ### Key Findings
-Three reproduced medium gaps, each letting `check` answer `ok` while a new test is unaccounted for: a negated proof token (T322-QA-1), a renamed test file (T322-QA-2), and the leaf-name key (T322-QA-3). The red-first table for this branch, made by the task's own procedure, checks `ok` (18/18).
+Cycle 1's three fixes hold, and each is mutation-proved. The refute pass found four reproduced gaps in `red-first.js`. Two are medium: a duplicated suite path collapses two tests into one entry (T322-QA-4), and a bare `covered` cell counts as a held proof (T322-QA-5). Two are low: YAML diagnostic lines are read as tests (T322-QA-6), and the documented trailing `·` grades a held proof unproven (T322-QA-7). The red-first table for this branch checks `ok` (22/22).
 
 <!-- change-log-start -->
 ## Change Log
@@ -446,6 +446,8 @@ Three reproduced medium gaps, each letting `check` answer `ok` while a new test 
 | 2026-11-28 |         | Implemented — 9 source files (2 new), 18 new tests; status → ready-for-review | develop |
 | 2026-11-28 |         | QA gate CONCERNS (70/100) — 3 findings | qa-task |
 | 2026-11-28 |         | QA findings fixed — T322-QA-1 to T322-QA-3, 4 new tests, 1 iteration | qa-fix |
+| 2026-11-28 |         | QA gate CONCERNS (75/100) — 4 findings | qa-task |
+| 2026-11-28 |         | QA findings fixed — T322-QA-4 to T322-QA-7, 3 new tests, 1 iteration | qa-fix |
 <!-- change-log-end -->
 
 ---

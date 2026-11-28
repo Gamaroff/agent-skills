@@ -181,7 +181,141 @@ test("a proof whose outcome token negates covered → unproven; a token of exact
     graded("drop the sort → `keeps the order` → red · covered"),
     "ok",
   );
-  assert.equal(graded("drop the sort → `covered`."), "ok");
+  assert.equal(graded("drop the sort → `keeps the order` → covered."), "ok");
+});
+
+test("a proof names a mutation and a red test before its outcome: a bare covered or a two-step proof → unproven; the recorded form with a trailing · → ok", (t) => {
+  const names = [{ file: A, name: "keeps the order", result: "green" }];
+  const graded = (proof) =>
+    checkWith(
+      t,
+      names,
+      report(
+        row(A, "keeps the order", "green", "passes without the change", proof),
+      ),
+    ).json.reason;
+  // Must now catch: a verdict with no mutation and no red test (T322-QA-5).
+  assert.equal(graded("covered"), "unproven");
+  assert.equal(graded("drop the sort → covered"), "unproven");
+  assert.equal(graded("drop the sort →  → covered"), "unproven");
+  // Must now accept: § Recording it writes each proof ending `· covered ·` (T322-QA-7).
+  assert.equal(
+    graded("drop the sort → `keeps the order` → red · covered ·"),
+    "ok",
+  );
+  assert.equal(
+    graded(
+      "unwrap a call → predicted `a`, got `keeps the order` → wrong-test-red, fixed, re-mutated → covered ·",
+    ),
+    "ok",
+  );
+  // Must still refuse with the separator stripped: the token is still not `covered`.
+  assert.equal(
+    graded("drop the sort → `keeps the order` → red · not covered ·"),
+    "unproven",
+  );
+});
+
+test("two tests with one suite path are counted: a second copy of a base path is listed, and one path for a red and a green test is listed green", (t) => {
+  const tap = (...children) =>
+    [
+      "TAP version 13",
+      "# Subtest: s",
+      ...children,
+      "    1..2",
+      "ok 1 - s",
+      "",
+    ].join("\n");
+  const dir = scratch(t);
+  const run = (base, head) => {
+    const baseTap = path.join(dir, "base.tap");
+    const headTap = path.join(dir, "head.tap");
+    const out = path.join(dir, "names.json");
+    fs.writeFileSync(baseTap, base);
+    fs.writeFileSync(headTap, head);
+    const r = cli([
+      "tap",
+      "--file",
+      A,
+      "--base-tap",
+      baseTap,
+      "--head-tap",
+      headTap,
+      "--out",
+      out,
+    ]);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const listed = JSON.parse(fs.readFileSync(out, "utf8"));
+    fs.rmSync(out);
+    return listed.map((e) => [e.name, e.result]);
+  };
+  const a = ["    # Subtest: a", "    ok 1 - a"];
+  // Must now catch: the head adds a second `s > a` beside the base's one.
+  assert.deepEqual(
+    run(tap(...a), tap(...a, "    # Subtest: a", "    ok 2 - a")),
+    [["s > a", "green"]],
+  );
+  // Must now catch: a red and a green `s > x` list one entry, and it is green (needs a proof).
+  assert.deepEqual(
+    run(
+      tap(...a),
+      tap(
+        ...a,
+        "    # Subtest: x",
+        "    not ok 2 - x",
+        "    # Subtest: x",
+        "    ok 3 - x",
+      ),
+    ),
+    [["s > x", "green"]],
+  );
+  // Must still hold: the same tests on both sides list nothing.
+  assert.deepEqual(run(tap(...a, ...a), tap(...a, ...a)), []);
+});
+
+test("a YAML diagnostic block is data: an error that quotes TAP test lines adds no tests", (t) => {
+  const dir = scratch(t);
+  const baseTap = path.join(dir, "base.tap");
+  const headTap = path.join(dir, "head.tap");
+  const out = path.join(dir, "names.json");
+  fs.writeFileSync(baseTap, "TAP version 13\n");
+  fs.writeFileSync(
+    headTap,
+    [
+      "TAP version 13",
+      "# Subtest: t",
+      "not ok 1 - t",
+      "  ---",
+      "  error: |-",
+      "    ok 1 - fake",
+      "    not ok 2 - bogus",
+      "  ...",
+      "# Subtest: after",
+      "ok 2 - after",
+      "",
+    ].join("\n"),
+  );
+  const r = cli([
+    "tap",
+    "--file",
+    A,
+    "--base-tap",
+    baseTap,
+    "--head-tap",
+    headTap,
+    "--out",
+    out,
+  ]);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  // Must now catch: lines inside `---` … `...` are not tests (T322-QA-6).
+  // Must still read: the tests around the block, after it closes.
+  assert.deepEqual(
+    JSON.parse(fs.readFileSync(out, "utf8")).map((e) => [e.name, e.result]),
+    [
+      ["t", "red"],
+      ["after", "green"],
+    ],
+  );
 });
 
 test("a test is keyed on its suite path: a leaf name new under another suite is listed, an unchanged one is not", (t) => {
@@ -441,7 +575,7 @@ for (const shell of SHELLS) {
     const qa = path.join(dir, "qa.md");
     const tbl = cli(["table", "--names", out]).stdout.replace(
       /\| (green|load-failure) \|  \|  \|/g,
-      "| $1 | passes without the change | drop it → covered |",
+      "| $1 | passes without the change | drop it → `the test` → red · covered |",
     );
     fs.writeFileSync(qa, `# QA\n\n${tbl}`);
     assert.equal(
