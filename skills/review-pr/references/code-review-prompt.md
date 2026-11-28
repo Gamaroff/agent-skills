@@ -106,6 +106,10 @@ E. UNBOUND READS IN EXECUTED PROSE (category: bug):
   and every file beside <DIFF_FILE>: the caller keeps its own probe scripts and fixtures there, and
   a write to one changes the caller's instrument without any output saying so. Reading is
   unrestricted; the scratch directory is the only place you write.
+- A process you start (a server, a watcher, a `sleep`) is shared state too. Record its pid or
+  process group when you start it, and end it by that number. Never end a process by name or
+  pattern (`pkill`, `killall`, `kill $(pgrep …)`): other sessions run on this machine. The same
+  holds for a port or a container.
 
 ## Output contract — emit EXACTLY this YAML and nothing else
 

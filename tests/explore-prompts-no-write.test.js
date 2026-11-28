@@ -281,4 +281,99 @@ test("mutation: restoring the mapper's write instruction turns the guard red", (
   );
 });
 
-module.exports = { writeInstructions, population };
+/*
+ * PROCESS RULE (task 322, obs #176) — a prompt that lets a read-only reviewer EXECUTE something
+ * also says how a process it starts is ended: by the pid or process group it recorded, never by
+ * name or pattern. On task 319's gate 7 a reviewer cleaned up with `pkill -f 'sleep 30'` and ended
+ * up to five processes of other sessions on the same machine.
+ *
+ * The claim is a bounded set: the population is every `shared/resources/*prompt*.md` that holds
+ * the phrase `If you EXECUTE anything` (two today, asserted as a floor). A prompt that grants
+ * execution in other words is a known unseen shape, outside this test's reach. The key is the
+ * permission to execute, not `pkill`: `develop-pipeline-on-precompact.test.sh` uses that command on
+ * its own stub and is not a prompt.
+ */
+const EXECUTES = "If you EXECUTE anything";
+const PROCESS_RULE = [
+  "end it by that number",
+  "Never end a process by name or pattern",
+];
+
+/** The rule's two phrases, read with line breaks and indentation collapsed. */
+function carriesProcessRule(text) {
+  const flat = text.replace(/\s+/g, " ");
+  return PROCESS_RULE.every((p) => flat.includes(p));
+}
+
+/** A problem when a prompt allows execution and does not say how a process is ended. */
+function processRuleProblem(text) {
+  return text.includes(EXECUTES) && !carriesProcessRule(text);
+}
+
+function executingPrompts() {
+  return fs
+    .readdirSync(SHARED)
+    .filter((f) => /prompt.*\.md$/.test(f))
+    .map((f) => ({
+      id: `shared/resources/${f}`,
+      text: fs.readFileSync(path.join(SHARED, f), "utf8"),
+    }))
+    .filter((p) => p.text.includes(EXECUTES));
+}
+
+test("every prompt that allows execution says how a process it starts is ended", () => {
+  const prompts = executingPrompts();
+  assert.ok(
+    prompts.length >= 2,
+    `expected at least two prompts that allow execution, found ${prompts.length}: the population is empty or the phrase moved`,
+  );
+  const missing = prompts
+    .filter((p) => processRuleProblem(p.text))
+    .map((p) => p.id);
+  assert.deepEqual(
+    missing,
+    [],
+    `prompts that allow execution without the process rule: ${missing.join(", ")}`,
+  );
+});
+
+test("mutation: removing the process rule from a copy of each prompt turns the check red", () => {
+  for (const p of executingPrompts()) {
+    const lines = p.text.split("\n");
+    const start = lines.findIndex((l) => l.includes("A process you start"));
+    assert.ok(
+      start !== -1,
+      `${p.id}: the process rule's first line moved — update this mutation`,
+    );
+    let end = start + 1;
+    while (end < lines.length && /^ {2}\S/.test(lines[end])) end++;
+    const cut = [...lines.slice(0, start), ...lines.slice(end)].join("\n");
+    assert.ok(
+      cut.includes(EXECUTES),
+      `${p.id}: the cut removed the permission too`,
+    );
+    assert.equal(
+      processRuleProblem(cut),
+      true,
+      `${p.id}: the check stayed green with the rule removed`,
+    );
+  }
+});
+
+test("control: a made-up prompt that allows execution without the rule is red; one without the permission is not", () => {
+  const allows = [
+    "# Reviewer",
+    "",
+    "- If you EXECUTE anything to verify a claim, do it in a directory you create with `mktemp -d`.",
+    "- Clean up with `pkill -f 'sleep 30'` when you are done.",
+  ].join("\n");
+  assert.equal(processRuleProblem(allows), true);
+  const carries = `${allows}\n- A process you start is shared state too. Record its pid, and end it by that number. Never end a process by name or pattern.`;
+  assert.equal(processRuleProblem(carries), false);
+  assert.equal(
+    processRuleProblem("# Reader\n\nRead the diff. Run nothing."),
+    false,
+  );
+});
+
+module.exports = { writeInstructions, population, processRuleProblem };
