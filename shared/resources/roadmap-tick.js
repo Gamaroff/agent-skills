@@ -67,9 +67,33 @@ const { locateSelector } = require("./registry-tick.js");
 
 const VERSION_RE = /^(\d+)(?:\.(\d+))?$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const HEADING_LINE_RE = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
+// Linear on any input: no two quantifiers compete for the same characters
+// (T337-QA-4). The closing `#` run and the trailing blanks are stripped by hand.
+const HEADING_OPEN_RE = /^(#{1,6})\s+(.*)$/;
 const CHANGE_LOG_TITLE_RE = /^(?:\d+[.)]?\s*)?change\s*log$/i;
 const ROW_BOX_RE = /^(\s*[-*]\s*)\[[ xX]\]/;
+// The marker this engine writes on a ticked row. Only it says which PR ticked
+// the row: a note may name any PR (T337-QA-5).
+const TICK_MARKER_RE = /\*\*accepted \+ merged\*\* \(\[PR #(\d+)\]\(/g;
+
+/** An ATX heading's depth and title, or null. Linear in the line's length. */
+function parseHeading(line) {
+  const m = HEADING_OPEN_RE.exec(line);
+  if (!m) return null;
+  const t = m[2];
+  const blank = (c) => c === " " || c === "\t";
+  let end = t.length;
+  while (end > 0 && blank(t[end - 1])) end--;
+  let hashes = end;
+  while (hashes > 0 && t[hashes - 1] === "#") hashes--;
+  if (hashes < end && (hashes === 0 || blank(t[hashes - 1]))) end = hashes;
+  return { depth: m[1].length, title: t.slice(0, end).trim() };
+}
+
+/** The PRs a row's tick marker names (never a PR its note mentions). */
+function tickedPrs(line) {
+  return [...line.matchAll(TICK_MARKER_RE)].map((m) => Number(m[1]));
+}
 
 /** The lead the engine writes into its Change Log row, and recognises. */
 function leadFor(item, pr) {
@@ -145,14 +169,14 @@ function findChangeLog(lines) {
   const fenced = fencedLines(lines);
   for (let i = 0; i < lines.length; i++) {
     if (fenced[i]) continue;
-    const h = lines[i].replace(/\r$/, "").match(HEADING_LINE_RE);
-    if (!h || !CHANGE_LOG_TITLE_RE.test(h[2].trim())) continue;
-    const depth = h[1].length;
+    const h = parseHeading(lines[i].replace(/\r$/, ""));
+    if (!h || !CHANGE_LOG_TITLE_RE.test(h.title)) continue;
+    const depth = h.depth;
     for (let j = i + 1; j < lines.length; j++) {
       if (fenced[j]) continue;
       const l = lines[j].replace(/\r$/, "");
-      const hj = l.match(HEADING_LINE_RE);
-      if (hj && hj[1].length <= depth) return null;
+      const hj = parseHeading(l);
+      if (hj && hj.depth <= depth) return null;
       if (!isTableLine(l)) continue;
       const sep = (lines[j + 1] || "").replace(/\r$/, "");
       if (!isSeparator(sep)) return null;
@@ -170,19 +194,34 @@ function findChangeLog(lines) {
   return null;
 }
 
-/** The next version after the newest non-empty Version cell, or null. */
+/**
+ * The next version after the bottom non-empty Version cell. The bottom one is
+ * the newest only when the column ascends toward the bottom; a table written
+ * newest-first would get a duplicate, so it is refused (T337-QA-7).
+ */
 function nextVersion(lines, log, versionCol) {
-  for (let k = log.lastLine; k > log.headerLine + 1; k--) {
+  const seen = [];
+  for (let k = log.headerLine + 2; k <= log.lastLine; k++) {
     const cells = splitCells(lines[k].replace(/\r$/, ""));
     const v = (cells[versionCol] || "").trim();
     if (!v) continue;
     const m = v.match(VERSION_RE);
     if (!m) return { ok: false, found: v };
-    if (m[2] === undefined)
-      return { ok: true, version: String(Number(m[1]) + 1) };
-    return { ok: true, version: `${m[1]}.${Number(m[2]) + 1}` };
+    seen.push({
+      v,
+      major: Number(m[1]),
+      minor: m[2] === undefined ? null : Number(m[2]),
+    });
   }
-  return { ok: false, found: null };
+  if (seen.length === 0) return { ok: false, found: null };
+  const key = (s) => [s.major, s.minor === null ? -1 : s.minor];
+  const less = (a, b) => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
+  for (let i = 1; i < seen.length; i++)
+    if (less(key(seen[i]), key(seen[i - 1])))
+      return { ok: false, found: seen[i].v, descending: seen[i - 1].v };
+  const last = seen[seen.length - 1];
+  if (last.minor === null) return { ok: true, version: String(last.major + 1) };
+  return { ok: true, version: `${last.major}.${last.minor + 1}` };
 }
 
 /**
@@ -212,15 +251,16 @@ function tickRoadmap(text, opts, parseRoadmap) {
       "duplicate-row",
       `${cands.length} roadmap rows carry id ${item} (lines ${cands.map((r) => r.line).join(", ")}) — tick the right one by hand`,
     );
-  const namesPr = (r) =>
-    [...text.split("\n")[r.line - 1].matchAll(/\bPR #(\d+)\b/g)].some(
-      (m) => Number(m[1]) === pr,
-    );
+  const namesPr = (r) => tickedPrs(text.split("\n")[r.line - 1]).includes(pr);
   let row = rows[0];
   if (rows.length > 1) {
     const outstanding = rows.filter((r) => !r.ticked && !r.skip);
     const mine = rows.filter((r) => r.ticked && namesPr(r));
     if (outstanding.length > 1) return dup(outstanding);
+    // An outstanding row beside one already ticked by this PR: which is the
+    // item is not decidable here (T337-QA-6).
+    if (outstanding.length === 1 && mine.length > 0)
+      return dup([...outstanding, ...mine]);
     if (outstanding.length === 1) row = outstanding[0];
     else if (mine.length > 1) return dup(mine);
     else if (mine.length === 1) row = mine[0];
@@ -261,15 +301,13 @@ function tickRoadmap(text, opts, parseRoadmap) {
   if (!row.ticked) {
     state = "outstanding";
   } else {
-    const named = [...rowLine.matchAll(/\bPR #(\d+)\b/g)].map((m) =>
-      Number(m[1]),
-    );
+    const named = tickedPrs(rowLine);
     if (!named.includes(pr))
       return fail(
         "ticked-other",
         named.length
           ? `row ${item} is already ticked, naming PR #${named.join(", #")} — not PR #${pr}`
-          : `row ${item} is already ticked and names no PR — it was not ticked by a merge of PR #${pr}`,
+          : `row ${item} is already ticked and carries no tick marker naming a PR — it was not ticked by this engine for PR #${pr}`,
         facts,
       );
     if (hasLead)
@@ -293,7 +331,9 @@ function tickRoadmap(text, opts, parseRoadmap) {
         "version-unparseable",
         v.found === null
           ? "the Change Log has a Version column but no row with a version to increment"
-          : `the newest Change Log version "${v.found}" is not N or N.M — set the next one by hand`,
+          : v.descending
+            ? `the Change Log's versions do not ascend toward the bottom ("${v.descending}" is followed by "${v.found}") — append and number the row by hand`
+            : `the Change Log version "${v.found}" is not N or N.M — set the next one by hand`,
         facts,
       );
     version = v.version;
@@ -487,4 +527,11 @@ if (require.main === module) {
   });
 }
 
-module.exports = { tickRoadmap, leadFor, findChangeLog, splitCells };
+module.exports = {
+  tickRoadmap,
+  leadFor,
+  findChangeLog,
+  parseHeading,
+  tickedPrs,
+  splitCells,
+};

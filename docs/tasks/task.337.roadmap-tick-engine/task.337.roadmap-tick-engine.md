@@ -299,23 +299,24 @@ Results are recorded in the QA report and the gate file.
 **QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-11-28
-**Quality Score**: 90/100
+**Quality Score**: 80/100
 **Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.337.qa.1.roadmap-tick-engine.md](./task.337.qa.1.roadmap-tick-engine.md)
-- **Gate File**: [task.337.gate.1.roadmap-tick-engine.yml](./task.337.gate.1.roadmap-tick-engine.yml)
+- **Full Report**: [task.337.qa.2.roadmap-tick-engine.md](./task.337.qa.2.roadmap-tick-engine.md)
+- **Gate File**: [task.337.gate.2.roadmap-tick-engine.yml](./task.337.gate.2.roadmap-tick-engine.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 19 (unit + integration); fast gate 9071/0
+- **Tests Executed**: 23 (unit + integration); fast gate 9078 tests, 9075 pass, 0 fail
 - **Phases Verified**: 3/3
 - **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+- **NFR Status**: Security: PASS, Performance: CONCERNS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
-- T337-QA-1 (medium): the Change Log locator ignores code fences, so a fenced example table above the real log gets the row.
-- T337-QA-2 (low): `duplicate-row` refuses an id the selector selects (an outstanding row plus a recap row).
-- T337-QA-3 (low): Step 0.1 b's rationale is wrong, and the arm's `already` route makes no commit for an uncommitted tick.
+- Cycle 1's T337-QA-1 and T337-QA-2 are fixed and mutation-proven; T337-QA-3 is partly fixed (see T337-QA-8).
+- T337-QA-4 (medium): the Change Log heading regex backtracks for seconds on a long whitespace run.
+- T337-QA-5 (medium): any `PR #n` on a ticked row is read as the tick's PR, so a re-run for another PR appends a false Change Log row.
+- T337-QA-6, -7, -8 (low): a recap naming this PR halts as `self-check-failed`; a newest-first Version column gets a duplicate version; the commit-on-`already` route's crash case cannot reach Step 4 on a develop-next resume.
 
 ## Change Log
 
@@ -329,6 +330,8 @@ Results are recorded in the QA report and the gate file.
 | 2026-11-28 |  | Status → ready-for-review | develop |
 | 2026-11-28 |  | QA gate CONCERNS (90/100) — 3 findings (1 medium, 2 low) | qa-task |
 | 2026-11-28 |  | QA findings fixed — T337-QA-1 (fence-aware Change Log), T337-QA-2 (selector-style row choice), T337-QA-3 (`already` commits an uncommitted tick); 4 tests added; 1 iteration | qa-fix |
+| 2026-11-28 |  | QA gate CONCERNS (80/100) — 5 findings (2 medium, 3 low) | qa-task |
+| 2026-11-28 |  | QA findings fixed — T337-QA-4 (linear heading parse), T337-QA-5 (only the tick marker names the PR), T337-QA-6 (outstanding + marked row refused), T337-QA-7 (newest-first versions refused), T337-QA-8 (resume wording); 5 tests added; 2 iterations | qa-fix |
 <!-- change-log-end -->
 
 ## Progress Tracking
