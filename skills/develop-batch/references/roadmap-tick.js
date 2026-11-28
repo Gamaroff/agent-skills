@@ -11,6 +11,7 @@
  *
  * Usage:
  *   node roadmap-tick.js --file <roadmap.md> --item <id> --pr <n> --pr-url <url>
+ *                        (--pr-url: http(s), no whitespace, "(" or ")"; else usage, exit 2)
  *                        [--detail "<text after the PR link, inside the parentheses>"]
  *                        [--note-file <file: prose after the marker>]
  *                        --change-file <file: the Change Log description>
@@ -68,6 +69,11 @@ const { locateSelector } = require("./registry-tick.js");
 
 const VERSION_RE = /^(\d+)(?:\.(\d+))?$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+// The URL becomes the target of `[PR #n](url)`. A `)` would close that link
+// early and let the rest be read as Markdown (`)](javascript:…)`), and an
+// unbalanced `(` stops it being a link at all; whitespace ends it. So: an
+// http(s) URL holding none of the three (DoD spec challenge on task 337).
+const PR_URL_RE = /^https?:\/\/[^\s()]+$/i;
 // Only the opening `#` run is matched; every other run is read by index (see
 // parseHeading), so no quantifier ever backtracks over the line.
 const HEADING_OPEN_RE = /^#{1,6}/;
@@ -471,7 +477,10 @@ async function main(argv = process.argv.slice(2)) {
   if (!o.check && !o.changeFile) return usage("--change-file is required");
   if (!/^[1-9]\d{0,8}$/.test(o.pr))
     return usage(`--pr must be a positive integer (got "${o.pr}")`);
-  if (/\s/.test(o.prUrl)) return usage("--pr-url must not contain whitespace");
+  if (!PR_URL_RE.test(o.prUrl))
+    return usage(
+      `--pr-url must be an http(s) URL with no whitespace, "(" or ")" (got "${o.prUrl}")`,
+    );
   if (o.date !== undefined && !DATE_RE.test(o.date))
     return usage(`--date must be YYYY-MM-DD (got "${o.date}")`);
   const date = o.date || new Date().toISOString().slice(0, 10);

@@ -761,6 +761,57 @@ test("usage errors exit 2 and write nothing", (t) => {
   assert.equal(readFileSync(sb.file, "utf8"), TWO_COL);
 });
 
+test("--pr-url must be an http(s) URL with no whitespace or parenthesis: each hostile URL is a usage error and writes nothing; control: http and https URLs tick", (t) => {
+  const sb = sandbox(t, TWO_COL);
+  const withUrl = (url) =>
+    run(sb, [
+      "--item",
+      "T1",
+      "--pr",
+      "7",
+      "--pr-url",
+      url,
+      "--change-file",
+      sb.change,
+      "--date",
+      "2026-02-01",
+    ]);
+  for (const url of [
+    "https://example.invalid/7)](javascript:alert(1)", // the DoD's spec challenge
+    "https://example.invalid/7)",
+    "https://example.invalid/7(",
+    "https://example.invalid/7 x",
+    "javascript:alert(1)",
+    "ftp://example.invalid/7",
+    "example.invalid/pull/7",
+    "https://",
+  ]) {
+    const r = withUrl(url);
+    assert.equal(r.status, 2, url);
+    assert.equal(r.out.reason, "usage", url);
+    assert.match(r.out.message, /--pr-url must be an http\(s\) URL/, url);
+  }
+  assert.equal(readFileSync(sb.file, "utf8"), TWO_COL, "nothing written");
+  // Controls: both schemes, any case, query and fragment, all accepted.
+  assert.equal(
+    withUrl("HTTPS://example.invalid/pull/7?x=1#y").out.reason,
+    "ticked",
+  );
+  const sb2 = sandbox(t, TWO_COL);
+  const r2 = run(sb2, [
+    "--item",
+    "T1",
+    "--pr",
+    "7",
+    "--pr-url",
+    "http://example.invalid/pull/7",
+    "--change-file",
+    sb2.change,
+    "--check",
+  ]);
+  assert.equal(r2.status, 0, r2.stderr);
+});
+
 // ── Bundled resolution ───────────────────────────────────────────────────────
 
 test("a bundled copy under skills/develop-batch/references/ finds the selector by walking up", (t) => {

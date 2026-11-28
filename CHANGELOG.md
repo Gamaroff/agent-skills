@@ -136,6 +136,13 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Fixed
 
+- **`roadmap-tick.js --pr-url` must be an http(s) URL with no whitespace, `(` or `)`** (the
+  security spec challenge in task 337's DoD). The URL becomes the target of the row's
+  `[PR #n](url)` link, and the engine refused only whitespace. A `)` closed the link early and let
+  the rest of the value be read as Markdown: `…/7)](javascript:alert(1)` put a second link into the
+  roadmap row. An unbalanced `(` stops it being a link at all. Any such value is now a usage error,
+  exit 2, and nothing is written. Every URL `gh` or Bitbucket returns passes unchanged.
+
 - **A roadmap with Windows (CRLF) line endings is read and ticked** (task 337 follow-ups, gate 5
   CR-6). `select-next.mjs`'s `parseRoadmap` found no rows in a CRLF roadmap, because no row regex
   matches past a trailing `\r`. So `/develop-next` could select nothing from one, and `roadmap-tick.js`
