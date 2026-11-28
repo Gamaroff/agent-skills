@@ -6,6 +6,19 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Added
 
+- **`roadmap-tick.js`: one engine writes the roadmap tick** (task 337). The tick of a merged roadmap
+  item (row `[x]` with the `✅ **accepted + merged**` marker, one Change Log row, the next version
+  where the table has a Version column) was prose in two places, `/develop-next` Step 4 and
+  `/develop-batch` Step 3.5; both now call the engine. It matches Change Log columns by header name and
+  never reshapes the table (`change-log.js` would widen this repository's `| Date | Change |` table).
+  It writes the lead `**<id> accepted + merged — PR #<n>**` and recognises its own row by that lead,
+  because other rows can name the same item and PR (T238 and PR #770 appear in two). A re-tick answers
+  `already` and writes nothing, so a second Change Log row cannot come through it; a crash between the
+  two writes answers `completed`. Every refusal (`ticked-other`, `no-row`, `duplicate-row`,
+  `no-change-log`, `version-unparseable`, `unreadable`) exits 1 and writes nothing. The row is found
+  with `select-next.mjs`'s own `parseRoadmap`, located through `registry-tick.js`'s `locateSelector`,
+  now exported. Behaviour is otherwise unchanged; tasks 335 and 336 will call it for their in-PR tick.
+
 - **A guard against zsh's unsplit `${X:+--flag "$X"}`** (task 333, observation #202). bash splits
   that expansion into a flag and its value; zsh passes them as one word, which the callee reads as an
   unknown flag. The trap was fixed site by site four times and was still live in `/review-story`'s two

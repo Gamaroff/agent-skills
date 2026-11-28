@@ -1,0 +1,442 @@
+#!/usr/bin/env node
+// AUTO-GENERATED — DO NOT EDIT. Source: shared/resources/roadmap-tick.js. Regenerate via `npm run bundle`.
+/**
+ * roadmap-tick — record a merged roadmap item: tick its row and append one
+ * Change Log row.
+ *
+ * task.337 moved this edit out of two prose copies (`develop-next` Step 4's
+ * roadmap arm and `develop-batch` Step 3.5's) into one engine, before task 335
+ * would add a third. Peer of `registry-tick.js`, and it follows the same
+ * contract: `--json` prints a `reason`, the success family exits 0.
+ *
+ * Usage:
+ *   node roadmap-tick.js --file <roadmap.md> --item <id> --pr <n> --pr-url <url>
+ *                        [--detail "<text after the PR link, inside the parentheses>"]
+ *                        [--note-file <file: prose after the marker>]
+ *                        --change-file <file: the Change Log description>
+ *                        [--date YYYY-MM-DD] [--author Claude] [--check] [--json]
+ *
+ * ## What it writes
+ *
+ * The row, ticked, with the accepted marker appended:
+ *
+ *   - [x] <the row unchanged> — ✅ **accepted + merged** ([PR #n](url)<, detail>)<. note>
+ *
+ * and one Change Log row, appended after the table's last row. Columns are
+ * matched BY HEADER NAME, never by position, and the table is never reshaped:
+ * `Date` gets `--date`, `Version` the next version where that column exists, the
+ * column named `Change` or `Description` gets the lead plus the `--change-file`
+ * text, `Author` gets `--author`, any other column is left empty. The lead is
+ *
+ *   **<id> accepted + merged — PR #<n>**
+ *
+ * and it is how the engine recognises its own row. A row that merely mentions
+ * the item and the PR is not the tick's row: this repository's own Change Log
+ * names T238 and PR #770 in two rows, only one of which records the merge.
+ *
+ * `change-log.js` is not used, on purpose: it normalises a document's Change Log
+ * to the canonical four columns and widens a two-column table, which would
+ * rewrite a roadmap's `| Date | Change |` table.
+ *
+ * ## Reasons
+ *
+ *   ticked         row ticked, marker written, one Change Log row appended   (exit 0)
+ *   already        row ticked naming PR #n AND the lead row is present       (exit 0, nothing written)
+ *   completed      row ticked naming PR #n, lead row missing → appended      (exit 0; a crash between writes)
+ *   would-tick     --check: the row is outstanding; nothing written          (exit 0)
+ *   would-complete --check: the `completed` state; nothing written           (exit 0)
+ *   ticked-other   row ticked, naming another PR or none                     (exit 1)
+ *   no-row | duplicate-row | no-change-log | version-unparseable | unreadable (exit 1)
+ *   self-check-failed  the text the engine built did not read back as `already` (exit 1, nothing written)
+ *   usage                                                                    (exit 2)
+ *
+ * Every exit-1 reason writes nothing. Unlike the registry tick, a roadmap tick
+ * that cannot be written is a HALT, not a skip: a roadmap row left outstanding is
+ * selected again, so the loop would re-dispatch merged work.
+ *
+ * ## The row is found by the selector's own parser
+ *
+ * `parseRoadmap` from `select-next.mjs` is imported, never reimplemented, and it
+ * is located with `registry-tick.js`'s `locateSelector`, never a second
+ * resolver: any row the selector selected is a row this engine finds.
+ */
+"use strict";
+
+const fs = require("fs");
+const path = require("path");
+const { locateSelector } = require("./registry-tick.js");
+
+const VERSION_RE = /^(\d+)(?:\.(\d+))?$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const HEADING_LINE_RE = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
+const CHANGE_LOG_TITLE_RE = /^(?:\d+[.)]?\s*)?change\s*log$/i;
+const ROW_BOX_RE = /^(\s*[-*]\s*)\[[ xX]\]/;
+
+/** The lead the engine writes into its Change Log row, and recognises. */
+function leadFor(item, pr) {
+  return `**${item} accepted + merged — PR #${pr}**`;
+}
+
+/** One line: newlines become spaces, runs of whitespace collapse. */
+function oneLine(s) {
+  return String(s).replace(/\s+/g, " ").trim();
+}
+
+/** Split a Markdown table line into cells, honouring `\|`. */
+function splitCells(line) {
+  let body = line.trim();
+  if (body.startsWith("|")) body = body.slice(1);
+  if (body.endsWith("|") && !body.endsWith("\\|")) body = body.slice(0, -1);
+  const cells = [];
+  let cur = "";
+  for (let i = 0; i < body.length; i++) {
+    const c = body[i];
+    if (c === "\\" && body[i + 1] === "|") {
+      cur += "\\|";
+      i++;
+    } else if (c === "|") {
+      cells.push(cur.trim());
+      cur = "";
+    } else {
+      cur += c;
+    }
+  }
+  cells.push(cur.trim());
+  return cells;
+}
+
+const isTableLine = (l) => /^\s*\|/.test(l);
+const isSeparator = (l) =>
+  /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/.test(l);
+
+/**
+ * Locate the Change Log table: the first `## Change Log` heading (any depth,
+ * optional numbering), then the first header row after it — prose may sit
+ * between — and the end of that table. Returns null when there is none.
+ */
+function findChangeLog(lines) {
+  for (let i = 0; i < lines.length; i++) {
+    const h = lines[i].replace(/\r$/, "").match(HEADING_LINE_RE);
+    if (!h || !CHANGE_LOG_TITLE_RE.test(h[2].trim())) continue;
+    const depth = h[1].length;
+    for (let j = i + 1; j < lines.length; j++) {
+      const l = lines[j].replace(/\r$/, "");
+      const hj = l.match(HEADING_LINE_RE);
+      if (hj && hj[1].length <= depth) return null;
+      if (!isTableLine(l)) continue;
+      const sep = (lines[j + 1] || "").replace(/\r$/, "");
+      if (!isSeparator(sep)) return null;
+      let last = j + 1;
+      while (
+        last + 1 < lines.length &&
+        isTableLine(lines[last + 1].replace(/\r$/, ""))
+      )
+        last++;
+      const header = splitCells(l).map((c) => c.toLowerCase());
+      return { headingLine: i, headerLine: j, lastLine: last, header };
+    }
+    return null;
+  }
+  return null;
+}
+
+/** The next version after the newest non-empty Version cell, or null. */
+function nextVersion(lines, log, versionCol) {
+  for (let k = log.lastLine; k > log.headerLine + 1; k--) {
+    const cells = splitCells(lines[k].replace(/\r$/, ""));
+    const v = (cells[versionCol] || "").trim();
+    if (!v) continue;
+    const m = v.match(VERSION_RE);
+    if (!m) return { ok: false, found: v };
+    if (m[2] === undefined)
+      return { ok: true, version: String(Number(m[1]) + 1) };
+    return { ok: true, version: `${m[1]}.${Number(m[2]) + 1}` };
+  }
+  return { ok: false, found: null };
+}
+
+/**
+ * The pure core. `parseRoadmap` is passed in, so the core never imports.
+ * Returns { reason, exitCode, message, text?, ...facts }.
+ */
+function tickRoadmap(text, opts, parseRoadmap) {
+  const { item, pr, prUrl, detail, note, change, date, author, check } = opts;
+  const fail = (reason, message, extra = {}) => ({
+    reason,
+    exitCode: 1,
+    message,
+    ...extra,
+  });
+
+  const rows = parseRoadmap(text).rows.filter((r) => r.id === item);
+  if (rows.length === 0)
+    return fail(
+      "no-row",
+      `no roadmap row with id ${item} (read by select-next.mjs parseRoadmap)`,
+    );
+  if (rows.length > 1)
+    return fail(
+      "duplicate-row",
+      `${rows.length} roadmap rows carry id ${item} (lines ${rows.map((r) => r.line).join(", ")}) — tick the right one by hand`,
+    );
+  const row = rows[0];
+  const lines = text.split("\n");
+  const rowIdx = row.line - 1;
+  const rowLine = lines[rowIdx];
+
+  const log = findChangeLog(lines);
+  if (!log)
+    return fail(
+      "no-change-log",
+      "no `## Change Log` heading followed by a Markdown table",
+      {
+        line: row.line,
+      },
+    );
+  const col = (names) => log.header.findIndex((h) => names.includes(h));
+  const changeCol = col(["change", "description"]);
+  if (changeCol < 0)
+    return fail(
+      "no-change-log",
+      `the Change Log table has no Change or Description column (header: ${log.header.join(" | ")})`,
+      { line: row.line },
+    );
+
+  const lead = leadFor(item, pr);
+  let hasLead = false;
+  for (let k = log.headerLine + 2; k <= log.lastLine; k++)
+    if (lines[k].includes(lead)) hasLead = true;
+
+  const facts = { item, pr, line: row.line, changeLogLine: log.headerLine + 1 };
+
+  let state;
+  if (!row.ticked) {
+    state = "outstanding";
+  } else {
+    const named = [...rowLine.matchAll(/\bPR #(\d+)\b/g)].map((m) =>
+      Number(m[1]),
+    );
+    if (!named.includes(pr))
+      return fail(
+        "ticked-other",
+        named.length
+          ? `row ${item} is already ticked, naming PR #${named.join(", #")} — not PR #${pr}`
+          : `row ${item} is already ticked and names no PR — it was not ticked by a merge of PR #${pr}`,
+        facts,
+      );
+    if (hasLead)
+      return {
+        reason: "already",
+        exitCode: 0,
+        message: `row ${item} is ticked with PR #${pr} and its Change Log row is present — nothing written`,
+        ...facts,
+      };
+    state = "missing-log";
+  }
+
+  // Everything that can refuse is decided before the --check exit, so --check
+  // answers what a real run would.
+  const versionCol = col(["version"]);
+  let version = null;
+  if (versionCol >= 0 && !(state === "outstanding" && hasLead)) {
+    const v = nextVersion(lines, log, versionCol);
+    if (!v.ok)
+      return fail(
+        "version-unparseable",
+        v.found === null
+          ? "the Change Log has a Version column but no row with a version to increment"
+          : `the newest Change Log version "${v.found}" is not N or N.M — set the next one by hand`,
+        facts,
+      );
+    version = v.version;
+  }
+
+  if (check) {
+    return {
+      reason: state === "outstanding" ? "would-tick" : "would-complete",
+      exitCode: 0,
+      message:
+        state === "outstanding"
+          ? `row ${item} is outstanding — a run would tick it and append one Change Log row`
+          : `row ${item} is ticked with PR #${pr} but has no Change Log row — a run would append it`,
+      version,
+      ...facts,
+    };
+  }
+
+  const out = lines.slice();
+  if (state === "outstanding") {
+    const cr = rowLine.endsWith("\r") ? "\r" : "";
+    const base = rowLine
+      .replace(/\r$/, "")
+      .replace(/\s+$/, "")
+      .replace(ROW_BOX_RE, "$1[x]");
+    const inner = `[PR #${pr}](${prUrl})${detail ? `, ${oneLine(detail)}` : ""}`;
+    const tail = note ? `. ${oneLine(note)}` : "";
+    out[rowIdx] = `${base} — ✅ **accepted + merged** (${inner})${tail}${cr}`;
+  }
+  // An outstanding row whose lead row already exists (not reachable through this
+  // engine, which writes both in one rename) gets its tick and no second row.
+  if (!hasLead) {
+    const cell = (s) => oneLine(s).replace(/(?<!\\)\|/g, "\\|");
+    const cells = log.header.map((h, i) => {
+      if (i === changeCol) return `${lead} ${cell(change)}`;
+      if (h === "date") return date;
+      if (h === "version") return version || "";
+      if (h === "author") return cell(author);
+      return "";
+    });
+    const cr = lines[log.lastLine].endsWith("\r") ? "\r" : "";
+    out.splice(log.lastLine + 1, 0, `| ${cells.join(" | ")} |${cr}`);
+  }
+  const newText = out.join("\n");
+
+  // The writer accepts its own output: what it built must read back as `already`.
+  const back = tickRoadmap(newText, { ...opts, check: false }, parseRoadmap);
+  if (back.reason !== "already")
+    return fail(
+      "self-check-failed",
+      `the edited roadmap did not read back as already-ticked (${back.reason}: ${back.message}) — nothing written`,
+      facts,
+    );
+
+  return {
+    reason: state === "outstanding" ? "ticked" : "completed",
+    exitCode: 0,
+    message:
+      state === "outstanding"
+        ? `row ${item} ticked with PR #${pr}; one Change Log row appended`
+        : `row ${item} was already ticked with PR #${pr}; its missing Change Log row was appended`,
+    version,
+    text: newText,
+    ...facts,
+  };
+}
+
+function parseArgs(argv) {
+  const opts = { author: "Claude", check: false, json: false };
+  const flags = {
+    "--file": "file",
+    "--item": "item",
+    "--pr": "pr",
+    "--pr-url": "prUrl",
+    "--detail": "detail",
+    "--note-file": "noteFile",
+    "--change-file": "changeFile",
+    "--date": "date",
+    "--author": "author",
+  };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "--check") opts.check = true;
+    else if (a === "--json") opts.json = true;
+    else if (flags[a]) {
+      if (i + 1 >= argv.length) return { error: `${a} needs a value` };
+      opts[flags[a]] = argv[++i];
+    } else return { error: `unknown argument: ${a}` };
+  }
+  return { opts };
+}
+
+function emit(json, payload) {
+  const { text, ...shown } = payload;
+  if (json) process.stdout.write(`${JSON.stringify(shown)}\n`);
+  else
+    process.stdout.write(`roadmap-tick: ${shown.reason} — ${shown.message}\n`);
+  process.exitCode = payload.exitCode;
+}
+
+async function main(argv = process.argv.slice(2)) {
+  const parsed = parseArgs(argv);
+  const json = argv.includes("--json");
+  const usage = (message) =>
+    emit(json, { reason: "usage", exitCode: 2, message });
+  if (parsed.error) return usage(parsed.error);
+  const o = parsed.opts;
+  for (const k of ["file", "item", "pr", "prUrl"])
+    if (!o[k]) return usage(`--${k === "prUrl" ? "pr-url" : k} is required`);
+  if (!o.check && !o.changeFile) return usage("--change-file is required");
+  if (!/^[1-9]\d{0,8}$/.test(o.pr))
+    return usage(`--pr must be a positive integer (got "${o.pr}")`);
+  if (/\s/.test(o.prUrl)) return usage("--pr-url must not contain whitespace");
+  if (o.date !== undefined && !DATE_RE.test(o.date))
+    return usage(`--date must be YYYY-MM-DD (got "${o.date}")`);
+  const date = o.date || new Date().toISOString().slice(0, 10);
+
+  let text, note, change;
+  try {
+    text = fs.readFileSync(o.file, "utf8");
+    note = o.noteFile ? fs.readFileSync(o.noteFile, "utf8") : "";
+    change = o.changeFile ? fs.readFileSync(o.changeFile, "utf8") : "";
+  } catch (err) {
+    return emit(json, {
+      reason: "unreadable",
+      exitCode: 1,
+      message: `could not read an input: ${err.message}`,
+    });
+  }
+  if (!o.check && !oneLine(change))
+    return usage(
+      `--change-file ${o.changeFile} is empty — the Change Log row needs a description`,
+    );
+
+  const selector = locateSelector(path.dirname(path.resolve(o.file)));
+  if (!selector)
+    return emit(json, {
+      reason: "unreadable",
+      exitCode: 1,
+      message:
+        "could not locate skills/develop-next/scripts/select-next.mjs — the roadmap parser is imported, never reimplemented, so nothing was written",
+    });
+  const { pathToFileURL } = require("url");
+  const { parseRoadmap } = await import(pathToFileURL(selector).href);
+
+  const result = tickRoadmap(
+    text,
+    {
+      item: o.item,
+      pr: Number(o.pr),
+      prUrl: o.prUrl,
+      detail: o.detail,
+      note: oneLine(note),
+      change,
+      date,
+      author: o.author,
+      check: o.check,
+    },
+    parseRoadmap,
+  );
+  if (result.text !== undefined) {
+    const dir = path.dirname(path.resolve(o.file));
+    const tmp = path.join(
+      dir,
+      `.${path.basename(o.file)}.roadmap-tick.${process.pid}.tmp`,
+    );
+    try {
+      fs.writeFileSync(tmp, result.text);
+      fs.renameSync(tmp, o.file);
+    } catch (err) {
+      try {
+        fs.rmSync(tmp, { force: true });
+      } catch (_) {}
+      return emit(json, {
+        reason: "unreadable",
+        exitCode: 1,
+        message: `could not write ${o.file}: ${err.message}`,
+      });
+    }
+  }
+  emit(json, { ...result, written: result.text !== undefined });
+}
+
+// Run only as a CLI: requiring this file must neither print nor write.
+if (require.main === module) {
+  main().catch((err) => {
+    process.stderr.write(
+      `roadmap-tick: ${err && err.stack ? err.stack : err}\n`,
+    );
+    process.exitCode = 2;
+  });
+}
+
+module.exports = { tickRoadmap, leadFor, findChangeLog, splitCells };

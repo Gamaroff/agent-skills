@@ -1246,4 +1246,10 @@ if (require.main === module) {
   });
 }
 
-module.exports = { BUG_STATUS_LABELS, normaliseBugRegistryStatus };
+// `locateSelector` is exported for roadmap-tick.js, which finds the roadmap
+// parser the same way (task.337): one resolver for select-next.mjs, not two.
+module.exports = {
+  BUG_STATUS_LABELS,
+  normaliseBugRegistryStatus,
+  locateSelector,
+};
