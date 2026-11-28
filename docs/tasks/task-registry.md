@@ -1,8 +1,8 @@
 # Task Registry
 
 **Purpose:** Central tracking for all task numbers in this repo.
-**Last Updated:** 2026-11-26
-**Next Available Task Number:** **335**
+**Last Updated:** 2026-11-28
+**Next Available Task Number:** **338**
 
 ## How to use
 
@@ -376,6 +376,9 @@ grep -i "<keyword>" docs/tasks/task-registry.md
 | 332 | [The AC merge closes task 331's follow-ups](task.332.ac-merge-closes-task-331-follow-ups/task.332.ac-merge-closes-task-331-follow-ups.md) | accepted | infrastructure | Medium | 2026-11-27 | task.331 | task 331's DoD run 2 spec challenges (`merge --doc` required, a result must name its `story_file`) and its gate 1-3 advisories (stem-keyed scope and extract files, split refusal reasons, CHANGELOG resume paths, realpath tests) · four phases · edits the file task 331 edited |
 | 333 | [Close task 332's follow-ups and guard the zsh flag trap](task.333.close-task-332-follow-ups-and-zsh-flag-guard/task.333.close-task-332-follow-ups-and-zsh-flag-guard.md) | accepted | infrastructure | Medium | 2026-11-28 | task.332 | observation #202 (the zsh `${X:+--flag "$X"}` trap: fix the two review-story sites, add a calibrated fence guard) and task 332's gate 3 advisories (CR3-1, CR3-2, CR-2, CR-3, CR-4) · four phases · one task at the owner's request |
 | 334 | [Probe fenced blocks that take several inputs](task.334.probe-fence-blocks-with-several-inputs/task.334.probe-fence-blocks-with-several-inputs.md) | planned | testing | Medium | 2026-11-28 | — | task 333 follow-up: the security probe's `fence:` form fills one placeholder, so a block with several substituted inputs HALTs on its own guard in every case; adds `--bind` and an `unbound-placeholder` decline · three phases |
+| 335 | [develop-next ticks inside the item's own PR](task.335.develop-next-ticks-inside-the-item-pr/task.335.develop-next-ticks-inside-the-item-pr.md) | planned | infrastructure | Medium | 2026-11-28 | [#970](https://github.com/Gamaroff/agent-skills/issues/970) | task.337 · consumer handoff: `developNext.tickVia: in-task-pr` writes the roadmap/registry tick as the item branch's last commit before Step 3's merge gate (rebase only when the tick file moved on the base; one drop-and-retick retry) · new `tick-in-pr.js` · four phases |
+| 336 | [develop-batch ticks inside the item's own PR](task.336.develop-batch-ticks-inside-the-item-pr/task.336.develop-batch-ticks-inside-the-item-pr.md) | planned | infrastructure | Medium | 2026-11-28 | [#971](https://github.com/Gamaroff/agent-skills/issues/971) | task.335 · batch lane ticks after its per-item rebase; adds the batch tick reconcile task.188 deferred · three phases |
+| 337 | [One engine writes the roadmap tick](task.337.roadmap-tick-engine/task.337.roadmap-tick-engine.md) | planned | refactoring | Medium | 2026-11-28 | [#972](https://github.com/Gamaroff/agent-skills/issues/972) | Rule of Three ahead of task.335: the roadmap tick (row + Change Log row, next version) moves from two prose copies into an idempotent `roadmap-tick.js`; develop-next Step 4 and develop-batch Step 3.5 call it, no behaviour change · three phases |
 
 - **Tasks 145 and 146 are task.144's observation follow-ups (obs #168, #169)**, filed 2026-09-24 — one shippable unit each, independent of each other. **145** makes review check that a criterion's stated outcome is one the deciding function can return (task.144's accept-all fixture was promised `present-but-inert` and could only score `absent`); **146** makes a fix to an identity rule prove both directions, because task.144's record key was patched once per direction for four QA cycles. Both are prose checks held by a population test; neither touches runtime code. Each observation is set `actioned` when its task's PR merges.
 
@@ -393,6 +396,7 @@ grep -i "<keyword>" docs/tasks/task-registry.md
 
 ## Notes
 
+- **Tasks 335–337 were cut from a consumer handoff (2026-11-28)**, primitive → migration: one shippable unit each, in dependency order **337 → 335 → 336**. **337** lands first: it extracts the roadmap tick into `roadmap-tick.js` (the Rule of Three, since 335 would have added a third prose copy) with no behaviour change. **335** depends on 337 and ships `tickVia: in-task-pr` for `/develop-next` and the `tick-in-pr.js` engine; `/develop-batch` falls back to `pr` until **336**, which depends on 335 and adds the batch lane and the batch tick reconcile.
 - **Tasks 327–328 are task.320's DoD-instrument follow-ups (obs #185, #186)**, filed 2026-11-26. They are one shippable unit each and independent of each other. **327** lets the `/finalise` reply extractors read a `SubagentHandback` reply, which every DoD run in this harness had to hand-copy. **328** flags a measured criterion so its figure is re-measured when the head moves, the gap that cost task 320 its third DoD run. They share only soft roadmap tags (Phase 25), and either can land first.
 
 - **Tasks 252–253 split the tinker-city `migrate-doc-numbering.mjs` handoff (2026-11-03)** — one shippable unit each, independent of each other. 252 makes the tool name every document it would skip (the root problem: a green `--check` hid unmigrated documents). 253 adds the smaller safety nets (multi-line links, post-apply dead-link scan, frontmatter, registry stub, dirty/behind guard, generated files, legacy-name warning). Both edit the same script and test file, so land one and rebase the other.
