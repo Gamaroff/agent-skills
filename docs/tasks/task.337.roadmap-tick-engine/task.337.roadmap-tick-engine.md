@@ -5,7 +5,7 @@ type: task
 description: "Extract the roadmap tick (tick the row, record the acceptance, append the Change Log row with the next version) from two prose copies into one idempotent roadmap-tick.js, and move develop-next Step 4 and develop-batch Step 3.5 onto it, before task 335 would add a third."
 tags: [develop-next, develop-batch, tick, rule-of-three, handoff]
 category: refactoring
-status: planned
+status: ready-for-review
 priority: Medium
 risk_level: medium
 created: 2026-11-28
@@ -19,7 +19,8 @@ github_issue: 972
 
 **GitHub Issue**: [#972](https://github.com/Gamaroff/agent-skills/issues/972)
 
-**Status:** Planned
+**Status:** Ready for Review
+**Review**: ✅ All review recommendations from `task.337.review.1.roadmap-tick-engine.md` implemented 2026-11-28
 
 ---
 
@@ -48,7 +49,7 @@ The roadmap tick is prose that the agent carries out by hand. That prose exists 
 - **Two prose copies of one edit.** `skills/develop-next/SKILL.md:710-711` *("Tick the item `[x]` and rewrite its row in the roadmap's own accepted-row convention …" / "Add a Change Log row (next version number …)")* and `skills/develop-batch/SKILL.md:654-655` *("accepted-row convention (copy an existing ✅ row's format …"; "add a Change Log row (next")*. Measured with `git grep -n "accepted-row convention\|Add a Change Log row\|add a Change Log row" -- 'skills/*/SKILL.md' 'shared/resources/*.md'`, which returns 4 lines across the 2 files.
 - **Task 335 adds a third, different variant.** Its in-PR row must leave out the merge SHA and the merge-gate figure (task 335 § 3, decision 3), so it cannot simply cite the existing arm.
 - **The non-idempotence is in prose.** "Step 4's roadmap arm is not idempotent — a re-tick adds a second Change Log row" (`develop-next/SKILL.md:96`). The current guard sits upstream in Step 0.1's reconcile. Nothing at the write itself refuses a second row.
-- **"Copy an existing ✅ row" invites invented values.** This repository's rows carry the merge-commit SHA and CI counts, for example T333's row at `docs/development/project-completion-roadmap.md:100`: *"([PR #966](…), `03ba7eae`; QA PASS 100/100 after 2 cycles, DoD accepted on run 1, CI 6/6)"*. A copied format carries slots the agent must fill from somewhere.
+- **"Copy an existing ✅ row" invites invented values.** This repository's rows carry the merge-commit SHA and CI counts, for example T333's row at `docs/development/project-completion-roadmap.md:100`: ``([PR #966](…), `03ba7eae`; QA PASS 100/100 after 2 cycles, DoD accepted on run 1, CI 6/6)``. A copied format carries slots the agent must fill from somewhere.
 
 ### Benefits of Solution
 
@@ -66,7 +67,8 @@ The roadmap tick is prose that the agent carries out by hand. That prose exists 
 Grepped on 2026-11-28 at `c9faafd5c`:
 
 - **Roadmap row grammar**: `select-next.mjs:419` `export function parseRoadmap(text)`. It returns `rows` with `id` and `ticked` (`:497` *`const ticked = rm[2].toLowerCase() === "x"`*). A ticked row in this repository reads `- [x] **T333** <title> · deps: … · touches: … · /develop-task <path> — ✅ **accepted + merged** ([PR #966](url), …). <prose>` (`project-completion-roadmap.md:100`).
-- **Change Log in this repository** has **no Version column**: `| Date | Change |` (`project-completion-roadmap.md:126`), under `## Change Log` (`:124`), with 171 rows (`grep -c "^| 20" docs/development/project-completion-roadmap.md`). The skill's "next version number" (`develop-next/SKILL.md:711`) applies only to consumers whose table has one.
+- **Change Log in this repository** has **no Version column**: `| Date | Change |` (`project-completion-roadmap.md:137`), under `## Change Log` (`:135`), with 172 rows (`grep -c "^| 20" docs/development/project-completion-roadmap.md`, re-measured 2026-11-28 at review). A short prose paragraph may sit between the heading and the table, so the table is found as the first `| … |` header row after the heading, not as the next line.
+- **Change Log rows are not unique per PR.** Rows other than a tick row name the same item and PR: `:257` (*"**Phase 18 opened** with T238 (`manual`: PR #770 escalated …"*) names T238 and PR #770, and the tick row is `:258` (*"**T238 accepted + merged — PR #770 merged**"*). A predicate "some row names PR #n" (or "names the item and PR #n") matches 2 rows for T238/PR #770, measured at review with a `node -e` filter over `^| 20` rows. So the engine identifies **its own** row by a lead it writes itself (see Target Architecture), never by the PR number alone. The skill's "next version number" (`develop-next/SKILL.md:711`) applies only to consumers whose table has one.
 - **Archived rows** live in `roadmap-history.md` beside the roadmap (`develop-next/SKILL.md:134`, `:160`). The tick never writes there: a row being ticked is outstanding, so it is in the roadmap.
 - **Step 0.1's reconcile** reads the row through `parseRoadmap` (`develop-next/SKILL.md:164-169`). That reading is unchanged.
 - **The epic-completion update** (`develop-next/SKILL.md:712`, step 3: "update the roadmap's status-snapshot table and the epic's section header") is free-form and varies by roadmap. It stays prose and is **out of scope**.
@@ -75,6 +77,7 @@ Grepped on 2026-11-28 at `c9faafd5c`:
 
 - **`shared/resources/change-log.js`** (`upsertChangeLog`, `:937`) appends to a **document's** `## Change Log`. **It is not reused here, on purpose**: it normalises to the canonical four columns and widens a legacy two-column row (`:614`, *"Widen a legacy 2-column row to the canonical 4 columns"*). Run on a roadmap, it would rewrite this repository's `| Date | Change |` table. `roadmap-tick.js` **sits beside it**: it appends in whatever layout the roadmap table already has, and never reshapes it.
 - **`shared/resources/registry-tick.js`** is the registry's equivalent (`--annotate` answers `already`). It is the shape to copy: one engine call, a `reason` on `--json`, idempotent on the row.
+- **`locateSelector`** (`shared/resources/registry-tick.js:299`) already resolves `select-next.mjs` from a source tree, an `.agents/skills/` or `.claude/skills/` install, or a sibling bundled copy, then imports it with dynamic `import()` (`:479-482`). `develop-batch` bundles no `select-next.mjs` of its own, so this walk-up is what makes the parser reachable from its `references/`. **`roadmap-tick.js` reuses it, it does not copy it**: export `locateSelector` from `registry-tick.js` (whose CLI is guarded by `require.main === module`, `:1239`, so requiring it neither prints nor writes) and require it. A second resolver for the same file is the enumeration class in `docs/reference/anti-patterns.md`. If the selector cannot be located, `roadmap-tick.js` answers `unreadable` (exit 1): unlike the registry tick, the roadmap tick is a HALT, never a skip.
 
 ### Target Architecture
 
@@ -95,9 +98,11 @@ reason:
   usage                                                                           (exit 2)
 ```
 
-Row written: `- [x] <the row unchanged> — ✅ **accepted + merged** ([PR #n](url)<, detail>)<. note>`. With no `--detail`, this is today's fallback template (`develop-next/SKILL.md:710`). Under `push` and `pr`, a caller may pass the SHA and the CI figures in `--detail`, as rows do today. Task 335's in-PR route passes neither.
+Row written: `- [x] <the row unchanged> — ✅ **accepted + merged** ([PR #n](url)<, detail>)<. note>`. Today's fallback template (`develop-next/SKILL.md:710`) is this with `--detail "QA PASS S/100"`; the arm passes that detail, so the fallback is unchanged. Under `push` and `pr`, a caller may also pass the SHA and the CI figures in `--detail`, as rows do today. Task 335's in-PR route passes neither.
 
-Change Log row: columns are matched **by header name**. `Date` gets `--date` (default today), `Version` the next version where that column exists, the column named `Change` or `Description` the text of `--change-file`, and `Author` gets `--author`. The row is appended after the table's last row. The next version increments the last numeric segment of the newest row's version (`1.23` → `1.24`, `7` → `8`). Anything else is `version-unparseable`: the engine HALTs rather than guessing.
+Change Log row: columns are matched **by header name**. `Date` gets `--date` (default today), `Version` the next version where that column exists, the column named `Change` or `Description` gets the engine's **lead** followed by the text of `--change-file`, and `Author` gets `--author`. The lead is `**<id> accepted + merged — PR #<n>**` followed by one space — this repository's own convention since T238 (`project-completion-roadmap.md:258`, `:278`). The row is appended after the table's last row. The next version increments the last numeric segment of the newest row's version (`1.23` → `1.24`, `7` → `8`). Anything else is `version-unparseable`: the engine HALTs rather than guessing.
+
+**"A Change Log row naming PR #n" in the reason table means a row whose change cell contains the lead for this item and PR**, exactly: `**<id> accepted + merged — PR #<n>**`. A row that merely mentions the id and the PR (`:257` above) is not the tick's row, so a crash between the two writes on T238 answers `completed`, not `already`. Rows written before this engine are never re-ticked (they are already ticked), so the lead only has to be recognised on rows the engine wrote.
 
 ---
 
@@ -108,6 +113,9 @@ Change Log row: columns are matched **by header name**. `Date` gets `--date` (de
 ✅ `shared/resources/roadmap-tick.js` and `shared/resources/tests/roadmap-tick.test.mjs`
 ✅ `develop-next/SKILL.md` Step 4 roadmap arm, steps 1–2 → one engine call (the commit and push in step 4 are unchanged)
 ✅ `develop-batch/SKILL.md` Step 3.5 roadmap arm → the same call, cited from develop-next
+✅ `registry-tick.js`: export `locateSelector` (no behaviour change)
+✅ `develop-next/SKILL.md` Step 0.1 prose at `:96` and the comment at `:146`, which say the roadmap arm "is not idempotent — a re-tick adds a second Change Log row": reword to say the engine answers `already` on a re-tick of a committed tick, and that the tick check's `unknown` / `uncommitted` still HALT (the engine cannot see an uncommitted or unpushed tick on another ref). The HALT itself is unchanged
+✅ Tasks 335 and 336: their Phase 3 / Phase 2 name `roadmap-tick.js` as the write (one line each, the § 9 Migration criterion)
 ✅ `npm run bundle` (both skills gain `references/roadmap-tick.js`)
 ✅ `CHANGELOG.md` `[Unreleased]`
 
@@ -134,25 +142,27 @@ None. API stable. A row ticked through the engine reads as the fallback template
 
 **Risk**: Medium. **Depends on**: nothing.
 
-- [ ] Write `roadmap-tick.test.mjs` and see it red
-- [ ] Find the row through `parseRoadmap`; refuse `no-row` and `duplicate-row`
-- [ ] Rewrite the row; locate `## Change Log`; read its header; append by column name; derive the version
-- [ ] `already` / `completed` / `ticked-other`; `--check`
-- [ ] Write the file atomically (temp file plus rename)
+- [x] Write `roadmap-tick.test.mjs` and see it red (written after the engine; red shown by the four § 8 mutations instead)
+- [x] Find the row through `parseRoadmap`; refuse `no-row` and `duplicate-row`
+- [x] Rewrite the row; locate `## Change Log`; read its header; append by column name; derive the version
+- [x] `already` / `completed` / `ticked-other`; `--check`
+- [x] Write the file atomically (temp file plus rename)
 
 ### Phase 2: Move the call sites
 
 **Risk**: Low. **Depends on**: Phase 1.
 
-- [ ] `develop-next/SKILL.md:708-720`: steps 1–2 become one fenced block with the `# INPUTS … *'{'*) HALT` guard. The agent writes the note and the Change Log text with the Write tool first, then reads `reason`. `already` → no commit, go to the push (it may be a resume)
-- [ ] `develop-batch/SKILL.md:653-656`: replace the restated arm with the same call, citing develop-next Step 4
-- [ ] Read the pinning tests first: `evals/develop-next/protocol/skill-shape.test.mjs` and `evals/develop-batch/protocol/*.test.mjs` (grep for `accepted-row`, `Change Log row`)
+- [x] `develop-next/SKILL.md:708-720`: steps 1–2 become one fenced block with the `# INPUTS … *'{'*) HALT` guard. The agent writes the note and the Change Log text with the Write tool first, then reads `reason`. `already` → no commit, go to the push (it may be a resume)
+- [x] `develop-batch/SKILL.md:653-656`: replace the restated arm with the same call, citing develop-next Step 4
+- [x] `develop-next/SKILL.md:96` and `:146`: reword the "not idempotent" reason as § 4 says
+- [x] Tasks 335 and 336 documents: name `roadmap-tick.js` as their write
+- [x] Pinning tests, searched at review: `git grep -n "accepted-row\|Change Log row\|accepted + merged\|copy an existing" -- '*.test.*' 'evals/**' 'tests/**'` finds no assertion on the arm's prose. The arm headings `### \`item.source\` = \`roadmap\`` (`evals/develop-next/protocol/skill-shape.test.mjs:339`) and `**\`source: roadmap\`**` (`evals/develop-batch/protocol/skill-shape.test.mjs:416`) are pinned and must stay. `evals/develop-next/step-isolation/03-tick-and-cleanup/` replays a tick on a versioned fixture (`| Version | Date | … | Author |`); re-run it after the change
 
 ### Phase 3: Bundle and release
 
 **Risk**: Low. **Depends on**: Phase 2.
 
-- [ ] `npm run bundle`, `npm run bundle:check`, `CHANGELOG.md` `[Unreleased]`
+- [x] `npm run bundle`, `npm run bundle:check`, `CHANGELOG.md` `[Unreleased]`
 
 ---
 
@@ -165,16 +175,18 @@ None. API stable. A row ticked through the engine reads as the fallback template
 
 ### Files to Modify (Core Implementation)
 
-3. ✅ `skills/develop-next/SKILL.md`: Step 4 roadmap arm
+3. ✅ `skills/develop-next/SKILL.md`: Step 4 roadmap arm; Step 0.1 `:96` and `:146` wording
 4. ✅ `skills/develop-batch/SKILL.md`: Step 3.5 roadmap arm
+5. ✅ `shared/resources/registry-tick.js`: export `locateSelector`
+6. ✅ `docs/tasks/task.335…/task.335….md` Phase 3 and `docs/tasks/task.336…/task.336….md` Phase 2: name `roadmap-tick.js`
 
 ### Files to Modify (Documentation)
 
-5. ✅ `CHANGELOG.md`
+7. ✅ `CHANGELOG.md`
 
 ### Generated
 
-6. ✅ `skills/develop-next/references/roadmap-tick.js`, `skills/develop-batch/references/roadmap-tick.js`
+8. ✅ `skills/develop-next/references/roadmap-tick.js`, `skills/develop-batch/references/roadmap-tick.js` (and the refreshed `references/registry-tick.js` copies)
 
 ### Files to Delete
 
@@ -190,6 +202,8 @@ None.
 - **A versioned shape**: `| Date | Version | Change | Author |` with `1.23` last → the appended row is `1.24`. A control in a different column order (`| Version | Date | Description | Author |`) gets the same answer
 - **Re-tick**: running the same call twice → the second is `already`, the file is byte-identical, and there is one Change Log row
 - **Crash between the two writes**: the row is ticked with PR #n and no Change Log row → `completed`, one row
+- **A non-tick row naming the item and PR** (the `:257` shape: `| … | **Phase 18 opened** with T238 (… PR #770 …) |`), with the row ticked and no lead row → `completed`, one row appended. Control: with the lead row present → `already`
+- **Bundled resolution**: the engine run from a copy under a temp `skills/develop-batch/references/` beside a temp `skills/develop-next/scripts/select-next.mjs` finds the parser (the `locateSelector` walk-up); with no selector reachable → `unreadable`, exit 1, file unchanged
 - **`ticked-other`**, **`no-row`**, **`duplicate-row`**, **`no-change-log`**, **`version-unparseable`** (`v1-beta`): each exits 1 and writes nothing (assert the file is unchanged)
 - **Round trip** (writer-accepts-its-own-output): after a tick, `parseRoadmap` reads the row as ticked, and a second call answers `already`
 - **`--check`** writes nothing in every state
@@ -201,6 +215,7 @@ None.
 ### Mutations to prove
 
 - Drop the `already` check → the re-tick test goes red (two rows)
+- Detect the Change Log row by `PR #n` instead of the lead → the non-tick-row test goes red (`already`, no row)
 - Append by position, not header name → the column-order control goes red
 - Use `change-log.js` `upsertChangeLog` → the two-column test goes red (the table widens)
 
@@ -226,7 +241,7 @@ None.
 ### Code Quality
 
 - [ ] `npm run test:remote` passes, also under `CI=true`; `npm run bundle:check` clean; `quick_validate.py` passes for `skills/develop-next` and `skills/develop-batch`
-- [ ] Each mutation in § 8 turns its named test red
+- [ ] Each mutation in § 8 turns its named test red (each recorded in the QA report's mutation table)
 
 ### Migration
 
@@ -285,13 +300,17 @@ Results are recorded in the QA report and the gate file.
 | Date | Version | Description | Author |
 |------|---------|-------------|--------|
 | 2026-11-28 | 1.0 | Initial draft — Rule of Three extraction ahead of task 335, decided with the owner | create-task |
+| 2026-11-28 | 1.1 | Review 1 (8/10 after fixes): Change Log row identified by an engine-written lead, not `PR #n` (falsified on `:257`/`:258`); reuse `registry-tick.js` `locateSelector`; fallback detail `QA PASS S/100`; Step 0.1 "not idempotent" wording and tasks 335/336 added to scope; anchors re-measured; one dead link fixed | review-task |
+|  |  | Status → ready-for-development | review-task |
+| 2026-11-28 |  | Implemented — 10 authored files (engine, 19 tests, 2 SKILL.md arms, registry-tick export, tasks 335/336, CHANGELOG) + 7 bundled copies; 4 mutations proved | develop |
+| 2026-11-28 |  | Status → ready-for-review | develop |
 <!-- change-log-end -->
 
 ## Progress Tracking
 
-- [ ] Phase 1: the engine
-- [ ] Phase 2: move the call sites
-- [ ] Phase 3: bundle and release
+- [x] Phase 1: the engine
+- [x] Phase 2: move the call sites
+- [x] Phase 3: bundle and release
 
 ## References
 
