@@ -136,6 +136,15 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Fixed
 
+- **A roadmap with Windows (CRLF) line endings is read and ticked** (task 337 follow-ups, gate 5
+  CR-6). `select-next.mjs`'s `parseRoadmap` found no rows in a CRLF roadmap, because no row regex
+  matches past a trailing `\r`. So `/develop-next` could select nothing from one, and `roadmap-tick.js`
+  answered `no-row`, which left its own CRLF-preserving code unreachable. The parser now strips the
+  trailing `\r` from each line. It never re-splits, so every `line` number stays valid. A CRLF roadmap
+  now selects and ticks exactly as its LF twin does, and every line keeps its CRLF. The same change
+  closes two test gaps from gate 5. The `parseHeading` differential test now covers all four line
+  terminators and U+FEFF (CR-2), and names the 6-hash and 7-hash bound (CR-1).
+
 - **`/finalise` judges the PR's whole change, or says it could not read it (task 321).** Step 3a
   gave its agents `gh pr diff`, then `git diff HEAD~1 HEAD`, then an empty file, with errors
   discarded. On PR #937 the forge refused the diff and the agents got 1 file of 250; on Bitbucket

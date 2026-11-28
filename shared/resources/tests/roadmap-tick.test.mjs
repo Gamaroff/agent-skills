@@ -237,6 +237,30 @@ test("re-tick: the second call is `already`, the file is byte-identical, one lea
   assert.equal(leadRows(once, "T1", 7).length, 1);
 });
 
+test("a CRLF roadmap ticks: every line keeps its CRLF, the result is the LF tick with CRLF endings, and a re-tick is `already` (CR-6)", (t) => {
+  const crlf = TWO_COL.replace(/\n/g, "\r\n");
+  const lfBox = sandbox(t, TWO_COL);
+  const sb = sandbox(t, crlf);
+  const r = tick(sb, "T1", 7);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.out.reason, "ticked");
+  assert.equal(tick(lfBox, "T1", 7).out.reason, "ticked");
+  const got = readFileSync(sb.file, "utf8");
+  assert.equal(
+    got,
+    readFileSync(lfBox.file, "utf8").replace(/\n/g, "\r\n"),
+    "the CRLF result is the LF result with CRLF endings",
+  );
+  assert.equal(
+    got.split("\n").length - 1,
+    got.split("\r\n").length - 1,
+    "no bare LF",
+  );
+  const again = tick(sb, "T1", 7);
+  assert.equal(again.out.reason, "already");
+  assert.equal(readFileSync(sb.file, "utf8"), got);
+});
+
 test("crash between the two writes: row ticked with PR #5, no lead row → `completed`, one row", (t) => {
   const sb = sandbox(t, TWO_COL);
   const r = tick(sb, "T2", 5);
@@ -497,7 +521,7 @@ test("parseHeading stays under a fixed in-process ceiling on long blank runs, wi
   });
 });
 
-test("parseHeading answers exactly what the original heading regex answered, over every short string of an alphabet holding each whitespace kind (T337-QA-12)", () => {
+test("parseHeading answers exactly what the original heading regex answered, over every short string of an alphabet holding all four line terminators and a sample of the other whitespace (T337-QA-12)", () => {
   const { parseHeading } = createRequire(import.meta.url)("../roadmap-tick.js");
   // The oracle: the regex the engine shipped with (af06c3df9), title trimmed.
   const original = (l) => {
@@ -505,7 +529,9 @@ test("parseHeading answers exactly what the original heading regex answered, ove
     return m ? { depth: m[1].length, title: m[2].trim() } : null;
   };
   const ch = (...cps) => String.fromCharCode(...cps);
-  // Built from code points: NBSP, U+3000, U+2028 and the controls stay visible.
+  // Built from code points: NBSP, U+3000, the line separators and the controls
+  // stay visible. Every member of LINE_END_CHARS is here (CR, LF, U+2028,
+  // U+2029), plus U+FEFF, which `\s` matches and `trim` strips (CR-2).
   const alphabet = [
     "#",
     " ",
@@ -516,7 +542,10 @@ test("parseHeading answers exactly what the original heading regex answered, ove
     ch(0xa0),
     ch(0x3000),
     "\r",
+    "\n",
     ch(0x2028),
+    ch(0x2029),
+    ch(0xfeff),
   ];
   let checked = 0;
   const differ = [];
@@ -531,8 +560,18 @@ test("parseHeading answers exactly what the original heading regex answered, ove
     if (left > 0) for (const c of alphabet) walk(s + c, left - 1);
   };
   walk("", 5);
-  assert.equal(checked, 111110, "every string of length 1 to 5 was compared");
+  assert.equal(checked, 402233, "every string of length 1 to 5 was compared");
   assert.deepEqual(differ, []);
+  // The walk's length cap of 5 never builds a 6- or 7-hash opening, so the
+  // depth bound is held by name (CR-1).
+  for (const l of ["###### x", "####### x"])
+    assert.deepEqual(parseHeading(l), original(l), JSON.stringify(l));
+  assert.deepEqual(parseHeading("###### x"), { depth: 6, title: "x" });
+  assert.equal(
+    parseHeading("####### x"),
+    null,
+    "seven hashes is not a heading",
+  );
   // Named cases from the review, so a reader sees what the fuzz holds.
   assert.deepEqual(parseHeading(`## Change Log #${ch(0xa0)}`), {
     depth: 2,
