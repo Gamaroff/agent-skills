@@ -414,6 +414,27 @@ A row form the script does not read is fixed forward.
 
 ---
 
+## QA Testing Results
+
+**QA Status**: CONCERNS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-11-28
+**Quality Score**: 70/100
+**Gate Decision**: CONCERNS
+
+### QA Report
+- **Full Report**: [task.322.qa.1.review-evidence-is-complete-and-clean.md](./task.322.qa.1.review-evidence-is-complete-and-clean.md)
+- **Gate File**: [task.322.gate.1.review-evidence-is-complete-and-clean.yml](./task.322.gate.1.review-evidence-is-complete-and-clean.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 18 new tests (fast gate: 9107, 0 failures)
+- **Phases Verified**: 4/4
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+
+### Key Findings
+Three reproduced medium gaps, each letting `check` answer `ok` while a new test is unaccounted for: a negated proof token (T322-QA-1), a renamed test file (T322-QA-2), and the leaf-name key (T322-QA-3). The red-first table for this branch, made by the task's own procedure, checks `ok` (18/18).
+
 <!-- change-log-start -->
 ## Change Log
 
@@ -423,6 +444,8 @@ A row form the script does not read is fixed forward.
 | 2026-11-28 | 1.1     | Review passed (8/10): named the four fenced-shell scan tests the new procedure block joins, bounded the process-rule test's claim, fixed one line anchor, dropped a stale export step | review-task |
 | 2026-11-28 |         | Status → ready-for-development                   | review-task |
 | 2026-11-28 |         | Implemented — 9 source files (2 new), 18 new tests; status → ready-for-review | develop |
+| 2026-11-28 |         | QA gate CONCERNS (70/100) — 3 findings | qa-task |
+| 2026-11-28 |         | QA findings fixed — T322-QA-1 to T322-QA-3, 4 new tests, 1 iteration | qa-fix |
 <!-- change-log-end -->
 
 ---

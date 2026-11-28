@@ -559,7 +559,10 @@ a criterion asks for red-first evidence; the QA step reads the criteria and deci
 
 **The list.** For each test file the branch adds or changes, the new tests are the
 names the runner reports for the head's version of the file and not for the merge
-base's. Names come from the runner, so the rule does not depend on a language. Each
+base's. Names come from the runner, so the rule does not depend on a language. A
+name is the test's suite path (`suite > test`), so a test is new when its leaf name
+exists only under another suite. A moved test file is a new path: every test in it
+is listed. Each
 new test gets a result, measured with **the head's test file over the merge base's
 source**:
 
@@ -586,7 +589,9 @@ rm -f "$OUT"
 git worktree add -q --detach "$SCRATCH/base" "$BASE" \
   || { echo "HALT: cannot add a worktree at $BASE"; exit 1; }
 FAILED=""
-git diff --name-only --diff-filter=AM "$BASE" "$HEAD_SHA" -- {test-pathspec} > "$SCRATCH/files.txt" \
+# --no-renames: under rename detection a moved test file is `R` and the filter would drop it and
+# every test it adds. Without it, the head path is `A`, and its tests are all listed as new.
+git diff --no-renames --name-only --diff-filter=AM "$BASE" "$HEAD_SHA" -- {test-pathspec} > "$SCRATCH/files.txt" \
   || FAILED="cannot list the test files changed between $BASE and $HEAD_SHA"
 while [ -z "$FAILED" ] && IFS= read -r f; do
   [ -n "$f" ] || continue
@@ -628,7 +633,8 @@ the form the check reads. Paste it into the QA report, fill the Why column for e
 row (`asserts`, `subject absent`, `passes without the change`, `load-failure`), and
 give each `green` and `load-failure` row a proof from the procedure above, written
 as in [Recording it](#recording-it) and ending with its outcome token. Only
-`covered` counts.
+`covered` counts: the text after the proof's last `→` or `·` must be exactly
+`covered`, so `→ not covered` is not a proof.
 
 **The check.** `red-first.js check --names <out> --report <the QA report> --json`.
 Read `reason`: `ok` meets the criterion; `missing` names each test with no row,

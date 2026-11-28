@@ -159,6 +159,73 @@ test("a green entry whose proof ends covered → ok (control for the two above)"
   assert.equal(r.json.reason, "ok", r.stdout);
 });
 
+test("a proof whose outcome token negates covered → unproven; a token of exactly covered after the last separator → ok", (t) => {
+  const names = [{ file: A, name: "keeps the order", result: "green" }];
+  const graded = (proof) =>
+    checkWith(
+      t,
+      names,
+      report(
+        row(A, "keeps the order", "green", "passes without the change", proof),
+      ),
+    ).json.reason;
+  // Must now catch: the last word is `covered`, the outcome is not (T322-QA-1).
+  assert.equal(graded("drop the sort → not covered"), "unproven");
+  assert.equal(
+    graded("drop the sort → `keeps the order` → red · never covered"),
+    "unproven",
+  );
+  assert.equal(graded("drop the sort covered"), "unproven");
+  // Must still accept: the recorded forms of a held proof.
+  assert.equal(
+    graded("drop the sort → `keeps the order` → red · covered"),
+    "ok",
+  );
+  assert.equal(graded("drop the sort → `covered`."), "ok");
+});
+
+test("a test is keyed on its suite path: a leaf name new under another suite is listed, an unchanged one is not", (t) => {
+  // Hand-written in node 26's TAP shape (four spaces per level, `# Subtest:` before children).
+  const tap = (suites) =>
+    [
+      "TAP version 13",
+      ...suites.flatMap((s, i) => [
+        `# Subtest: ${s}`,
+        "    # Subtest: t",
+        "    ok 1 - t",
+        "    1..1",
+        `ok ${i + 1} - ${s}`,
+      ]),
+      "# Subtest: top",
+      `ok ${suites.length + 1} - top`,
+      "",
+    ].join("\n");
+  const dir = scratch(t);
+  const baseTap = path.join(dir, "base.tap");
+  const headTap = path.join(dir, "head.tap");
+  const out = path.join(dir, "names.json");
+  fs.writeFileSync(baseTap, tap(["s1"]));
+  fs.writeFileSync(headTap, tap(["s1", "s2"]));
+  const r = cli([
+    "tap",
+    "--file",
+    A,
+    "--base-tap",
+    baseTap,
+    "--head-tap",
+    headTap,
+    "--out",
+    out,
+  ]);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  // Should not merge: `s2 > t` is a new test although `s1 > t` has its leaf name.
+  // Should merge: `s1 > t` and the top-level `top` are in both and are not listed.
+  assert.deepEqual(
+    JSON.parse(fs.readFileSync(out, "utf8")).map((e) => e.name),
+    ["s2 > t", "s2"],
+  );
+});
+
 test("a load-failure entry with a proof → ok, and without one → unproven", (t) => {
   const names = [{ file: B, name: "negates", result: "load-failure" }];
   const proved = checkWith(
@@ -381,6 +448,52 @@ for (const shell of SHELLS) {
       cli(["check", "--names", out, "--report", qa, "--json"]).json.reason,
       "ok",
     );
+  });
+
+  test(`${shell}: a moved test file is listed under its new path, with every test it holds`, (t) => {
+    const { dir, work } = fixtureRepo();
+    t.after(() => cleanup(dir));
+    write(work, "src/sum.mjs", "export const sum = (a, b) => a + b;\n");
+    const lines = (...tests) =>
+      [
+        'import test from "node:test";',
+        'import assert from "node:assert/strict";',
+        'import * as m from "../src/sum.mjs";',
+        ...tests,
+        "",
+      ].join("\n");
+    const adds = 'test("adds", () => assert.equal(m.sum(1, 2), 3));';
+    write(work, "tests/old.test.mjs", lines(adds));
+    git(work, "add", "-A");
+    git(work, "commit", "-q", "-m", "base");
+    const base = git(work, "rev-parse", "HEAD").trim();
+    // Moved with one test added: git's rename detection reads this as R, not A.
+    git(work, "mv", "tests/old.test.mjs", "tests/new.test.mjs");
+    write(
+      work,
+      "tests/new.test.mjs",
+      lines(adds, 'test("doubles", () => assert.equal(m.dbl(2), 4));'),
+    );
+    git(work, "add", "-A");
+    git(work, "commit", "-q", "-m", "head");
+    const head = git(work, "rev-parse", "HEAD").trim();
+    const scratchDir = path.join(dir, "scratch");
+    fs.mkdirSync(scratchDir);
+    const out = path.join(dir, "names.json");
+    const script = bind(BLOCK, {
+      "{merge-base}": base,
+      "{head}": head,
+      "{test-pathspec}": "'*.test.mjs'",
+      "{scratch}": scratchDir,
+      "{red-first}": CLI,
+      "{out}": out,
+    });
+    const r = runOutsideRunner(shell, script, work);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.deepEqual(JSON.parse(fs.readFileSync(out, "utf8")), [
+      { file: "tests/new.test.mjs", name: "adds", result: "green" },
+      { file: "tests/new.test.mjs", name: "doubles", result: "red" },
+    ]);
   });
 
   test(`${shell}: a branch that changes no test file lists nothing, and check says no-tests`, (t) => {

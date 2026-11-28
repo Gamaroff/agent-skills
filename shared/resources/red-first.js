@@ -43,7 +43,8 @@
  * A row is a line of a Markdown table whose header names a `File` and a `Test` column, outside any
  * fenced block (the fence rule of `criteria-section.js`). The key is the file and the test name,
  * each trimmed, `\|` undone, a newline read as a space, and one surrounding code span removed from
- * the file. A proof counts when the last word of the row's Proof cell is `covered` — the one outcome
+ * the file. A test name is its suite path (`suite > test`). A proof counts when the outcome token of
+ * the row's Proof cell — the text after its last `→` or `·` — is exactly `covered`, the one outcome
  * token of `mutation-proving.md` that means a held proof. `subject absent` in the Why column meets a
  * red-first criterion and is not a mutation proof.
  *
@@ -172,11 +173,19 @@ function readRows(markdown) {
   return rows;
 }
 
-/** A proof counts when its last word, without backticks or a full stop, is `covered`. */
+/**
+ * A proof counts when its outcome token is `covered`. The outcome token is the whole text after the
+ * last `→` or `·` (the whole cell when it has neither), trimmed, without backticks or a final full
+ * stop. It must be exactly `covered`: a last word alone read `drop it → not covered` as held
+ * (T322-QA-1).
+ */
 function hasProof(cell) {
-  const words = String(cell).trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return false;
-  return words[words.length - 1].replace(/[`.]/g, "") === "covered";
+  const segments = String(cell).split(/[→·]/);
+  const token = segments[segments.length - 1]
+    .replace(/`/g, "")
+    .trim()
+    .replace(/\.$/, "");
+  return token === "covered";
 }
 
 // ---- the list ----------------------------------------------------------------------------------
@@ -310,10 +319,31 @@ function unescapeTapName(s) {
   return s.replace(/\\\\[nt]|\\\\|\\#/g, (m) => TAP_ESCAPES[m]);
 }
 
-/** The test lines of one TAP stream: [{name, ok, directive, depth}]. */
+/** A test's suite path joins its ancestors' names and its own with this separator. */
+const PATH_SEPARATOR = " > ";
+// Node indents a subtest by four spaces per level (measured on node 26).
+const TAP_INDENT = 4;
+
+/**
+ * The test lines of one TAP stream: [{name, ok, directive, depth}]. `name` is the test's suite path:
+ * the names of the suites around it, outermost first, then its own, joined by ` > `. Node writes a
+ * `# Subtest: <name>` line at each test's own indent before its children, so the ancestors are the
+ * last subtest seen at each shallower depth. A top-level test's path is its own name. Keyed on the
+ * leaf alone, a new `s2 > t` beside an old `s1 > t` was never listed (T322-QA-3). A test whose own
+ * name holds ` > ` can share a path with a nested one; the separator is chosen to make that rare.
+ */
 function readTap(text) {
   const out = [];
+  const suites = [];
   for (const line of String(text ?? "").split(/\r?\n/)) {
+    const s = /^( *)# Subtest: (.*)$/.exec(line);
+    if (s) {
+      const depth = Math.floor(s[1].length / TAP_INDENT);
+      suites.length = Math.min(suites.length, depth);
+      while (suites.length < depth) suites.push("");
+      suites.push(unescapeTapName(s[2]));
+      continue;
+    }
     const m = /^( *)(not )?ok \d+ - (.*)$/.exec(line);
     if (!m) continue;
     let rest = m[3];
@@ -323,11 +353,13 @@ function readTap(text) {
       directive = d[1].toUpperCase();
       rest = rest.slice(0, d.index);
     }
+    const depth = Math.floor(m[1].length / TAP_INDENT);
+    const ancestors = suites.slice(0, depth).filter((n) => n !== "");
     out.push({
-      name: unescapeTapName(rest),
+      name: [...ancestors, unescapeTapName(rest)].join(PATH_SEPARATOR),
       ok: !m[2],
       directive,
-      depth: m[1].length,
+      depth,
     });
   }
   return out;
