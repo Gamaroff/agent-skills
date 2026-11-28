@@ -93,7 +93,7 @@ reads on a resume — the work-item path alone cannot say which arm applies. Thi
 
    Exit **0** → the halt was resolved out of band: the script has written `halted: false`, `merged: true` and the evidence (`haltResolvedBy`) to the run state, advancing flags exactly as 0.1b does and never clearing a flag the evidence does not back. Log "HALT resolved out of band: {evidence}" and continue to **b**. **Any other exit** → surface the HALT and **STOP**: never route a halted run, and never to Step 3. Surface, verbatim: `halt_step` and `halt_reason` from `.claude/state/develop-pipeline.last-halt.json` when it exists; then the implementation report's QA-loop escalation entry when the loop wrote one (only loop-limit and not-converging halts do), otherwise the report's newest Issues Log entry and its `**Final Status**:` line. Send a push notification. **To clear it:** fix the cause, then set `halted: false` in the run-state file to resume this item (routing below sends it back through Step 2, whose pipeline offers its own resume option), or delete the file to drop the item and select afresh.
 
-   **b. Reconcile the flags against the evidence** (obs #180). The flags summarise facts that live on the platform and on `origin`; a crash between an action and its flag write leaves them behind. Reconciliation only ever **advances** a flag — it never clears one, and a PR query that fails leaves the flags as recorded (on GitHub, Step 3's state verdict makes the re-run merge safe; on Bitbucket, Step 3's parsing note requires a `.state` re-query before any retry). The tick check is the exception: its `unknown` is a **HALT**. Step 4's `roadmap-tick.js` answers `already` on a re-tick of a tick it can see (task.337), but it reads only the checkout's roadmap: a tick that is uncommitted, or on a ref the re-sync does not bring in, is invisible to it, and a re-tick there would add a second Change Log row (task.188). Each block below resolves what it needs **itself**: every fenced block runs as its own shell, so item 6's platform binding does not reach it:
+   **b. Reconcile the flags against the evidence** (obs #180). The flags summarise facts that live on the platform and on `origin`; a crash between an action and its flag write leaves them behind. Reconciliation only ever **advances** a flag — it never clears one, and a PR query that fails leaves the flags as recorded (on GitHub, Step 3's state verdict makes the re-run merge safe; on Bitbucket, Step 3's parsing note requires a `.state` re-query before any retry). The tick check is the exception: its `unknown` is a **HALT**. Step 4's `roadmap-tick.js` answers `already` on a re-tick of a tick in the working tree, committed or not (task.337), but it reads only the working tree: a tick on a ref the re-sync does not bring in is invisible to it, and a re-tick there would add a second Change Log row (task.188). An `already` says the tick is written, not that it is committed, so Step 4 commits on `already` whenever the roadmap differs from `HEAD`. Each block below resolves what it needs **itself**: every fenced block runs as its own shell, so item 6's platform binding does not reach it:
 
    - `merged: false` → read the item's PR state. The PR is `prNumber` when recorded; otherwise bind it from [Find the item's merged PR](#find-the-items-merged-pr) below — **only when the item's document reads `accepted` (bug: `closed`)**, the already-done guard's own precondition, and empty otherwise: a `reopened` bug reuses its branch name, and its earlier fix's merged PR is not this run's merge. `MERGED` → set `merged: true`.
 
@@ -731,14 +731,17 @@ arm's `already`).
    ```
    Read `reason`. `ticked` and `completed` (the row was already ticked with this PR and its Change Log
    row was missing: a crash between the two writes) → go on to step 2. `already` → the row and its
-   Change Log row both name this PR: make no commit, skip to the push in step 3 (a resume after the
-   commit; under `tickVia: pr` it is the "`new` with nothing to commit" case, so run `finish`). Exit 1
+   Change Log row both name this PR and the engine wrote nothing. Then ask git whether that tick is
+   committed: `git diff --quiet HEAD -- "<roadmapPath>"`. It differs (a crash after the write and before
+   the commit) → go on to step 2 and commit as for `ticked`. It matches → make no commit, skip to the
+   push in step 3 (a resume after the commit; under `tickVia: pr` it is the "`new` with nothing to
+   commit" case, so run `finish`). Exit 1
    (`ticked-other`, `no-row`, `duplicate-row`, `no-change-log`, `version-unparseable`, `unreadable`,
    `self-check-failed`) → **HALT** with the engine's `message`: it wrote nothing, and the operator ticks
    by hand. Column layout, version numbering and the row marker are the engine's, not the agent's:
    the table is appended in the layout it already has and is never reshaped.
 2. If an epic completed: update the roadmap's status-snapshot table and the epic's section header the same way previously completed epics are recorded.
-3. Commit and push (on `already`, the push only):
+3. Commit and push (on an `already` whose roadmap matches `HEAD`, the push only):
    ```bash
    git add <roadmapPath>
    git commit -m "docs(roadmap): tick <id> [x] — <short summary>"

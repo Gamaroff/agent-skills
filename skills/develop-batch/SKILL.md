@@ -654,7 +654,8 @@ merge gate (Step 3) and acceptance record (Step 4) verbatim per item:
      exactly as `develop-next` Step 4 § `item.source` = `roadmap` step 1 says (the two Write-tool
      files, the fenced block, and what each `reason` routes to), with the script at
      `.agents/skills/develop-batch/references/roadmap-tick.js`. Exit 1 halts the item with
-     `merged: true, ticked: false`; `already` makes no commit and still pushes. If an epic
+     `merged: true, ticked: false`; `already` commits when `git diff --quiet HEAD -- <roadmapPath>`
+     reports a difference (an uncommitted tick), and otherwise makes no commit and still pushes. If an epic
      completed, update the roadmap's status-snapshot table and the epic's section header the way
      prior completed epics are recorded. Commit and push:
      ```bash

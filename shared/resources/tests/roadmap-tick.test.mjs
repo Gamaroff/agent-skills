@@ -322,6 +322,99 @@ for (const [reason, text, item, pr] of refusals) {
   });
 }
 
+// ── Fences and recap rows (T337-QA-1, T337-QA-2) ─────────────────────────────
+
+const FENCED_EXAMPLE = [
+  "# Roadmap",
+  "",
+  "How a Change Log looks:",
+  "",
+  "```markdown",
+  "## Change Log",
+  "",
+  "| Date | Change |",
+  "| --- | --- |",
+  "| 2000-01-01 | example |",
+  "```",
+  "",
+  "~~~",
+  "| Date | Change |",
+  "| --- | --- |",
+  "~~~",
+  "",
+  ...ROWS.slice(2),
+  "## Change Log",
+  "",
+  "| Date       | Change |",
+  "| ---------- | ------ |",
+  "| 2026-01-01 | Roadmap created |",
+  "",
+].join("\n");
+
+test("a fenced example Change Log above the real one: the row lands in the real table, the fences are byte-identical", (t) => {
+  const sb = sandbox(t, FENCED_EXAMPLE);
+  const r = tick(sb, "T1", 7);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.out.reason, "ticked");
+  const before = FENCED_EXAMPLE.split("\n");
+  const after = readFileSync(sb.file, "utf8").split("\n");
+  assert.deepEqual(after.slice(0, 16), before.slice(0, 16), "fences untouched");
+  const realLog = after.lastIndexOf("## Change Log");
+  assert.equal(
+    after[realLog + 5],
+    "| 2026-02-01 | **T1 accepted + merged — PR #7** Landed the thing. |",
+  );
+  assert.equal(after.length, before.length + 1, "exactly one line added");
+  assert.equal(tick(sb, "T1", 7).out.reason, "already");
+});
+
+test("control: a fenced Change Log and no real one → `no-change-log`, file unchanged", (t) => {
+  const text = FENCED_EXAMPLE.slice(
+    0,
+    FENCED_EXAMPLE.lastIndexOf("## Change Log"),
+  );
+  const sb = sandbox(t, text);
+  const r = tick(sb, "T1", 7);
+  assert.equal(r.status, 1, r.stderr);
+  assert.equal(r.out.reason, "no-change-log");
+  assert.equal(readFileSync(sb.file, "utf8"), text);
+});
+
+const RECAP = TWO_COL.replace(
+  "## Change Log",
+  "## Recap\n\n- [x] **T1** First thing (recap of the phase above)\n\n## Change Log",
+);
+
+test("a ticked recap row restating the id: the outstanding row is ticked, the recap is untouched; re-tick is `already`", (t) => {
+  const sb = sandbox(t, RECAP);
+  const r = tick(sb, "T1", 7);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.out.reason, "ticked");
+  const text = readFileSync(sb.file, "utf8");
+  assert.ok(
+    text.includes("- [x] **T1** First thing (recap of the phase above)\n"),
+  );
+  const t1 = text
+    .split("\n")
+    .filter((l) => l.includes("**T1** First thing · deps"));
+  assert.equal(t1.length, 1);
+  assert.match(t1[0], /^- \[x\] .*\[PR #7\]/);
+  assert.equal(tick(sb, "T1", 7).out.reason, "already");
+  assert.equal(readFileSync(sb.file, "utf8"), text, "re-tick byte-identical");
+});
+
+test("control: two ticked rows for one id, neither naming this PR → `ticked-other`, file unchanged", (t) => {
+  const text = TWO_COL.replace("- [ ] **T1**", "- [x] **T1**").replace(
+    "## Change Log",
+    "- [x] **T1** recap\n\n## Change Log",
+  );
+  const sb = sandbox(t, text);
+  const r = tick(sb, "T1", 7);
+  assert.equal(r.status, 1, r.stderr);
+  assert.equal(r.out.reason, "ticked-other");
+  assert.equal(readFileSync(sb.file, "utf8"), text);
+});
+
 // ── --check ──────────────────────────────────────────────────────────────────
 
 test("--check writes nothing in every state and answers what a run would", (t) => {

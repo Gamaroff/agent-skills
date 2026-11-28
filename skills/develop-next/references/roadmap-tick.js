@@ -110,16 +110,47 @@ const isSeparator = (l) =>
   /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/.test(l);
 
 /**
+ * Which lines sit inside a fenced code block (``` or ~~~, up to three spaces
+ * of indent; closed by the same character, at least as long). The fence lines
+ * themselves count as fenced. An unclosed fence runs to the end of the file.
+ */
+function fencedLines(lines) {
+  const fenced = new Array(lines.length).fill(false);
+  let open = null;
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].replace(/\r$/, "").match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+    if (open) {
+      fenced[i] = true;
+      if (
+        m &&
+        m[1][0] === open[0] &&
+        m[1].length >= open.length &&
+        !m[2].trim()
+      )
+        open = null;
+    } else if (m && !(m[1][0] === "`" && m[2].includes("`"))) {
+      fenced[i] = true;
+      open = m[1];
+    }
+  }
+  return fenced;
+}
+
+/**
  * Locate the Change Log table: the first `## Change Log` heading (any depth,
  * optional numbering), then the first header row after it — prose may sit
- * between — and the end of that table. Returns null when there is none.
+ * between — and the end of that table. Headings and tables inside a code fence
+ * are not the log (T337-QA-1). Returns null when there is none.
  */
 function findChangeLog(lines) {
+  const fenced = fencedLines(lines);
   for (let i = 0; i < lines.length; i++) {
+    if (fenced[i]) continue;
     const h = lines[i].replace(/\r$/, "").match(HEADING_LINE_RE);
     if (!h || !CHANGE_LOG_TITLE_RE.test(h[2].trim())) continue;
     const depth = h[1].length;
     for (let j = i + 1; j < lines.length; j++) {
+      if (fenced[j]) continue;
       const l = lines[j].replace(/\r$/, "");
       const hj = l.match(HEADING_LINE_RE);
       if (hj && hj[1].length <= depth) return null;
@@ -174,12 +205,30 @@ function tickRoadmap(text, opts, parseRoadmap) {
       "no-row",
       `no roadmap row with id ${item} (read by select-next.mjs parseRoadmap)`,
     );
-  if (rows.length > 1)
-    return fail(
+  // Choose the row the selector's way (T337-QA-2): one outstanding instance is
+  // the item, whatever recap rows restate it; with none outstanding, the one
+  // ticked instance naming this PR. Two candidates of one kind are ambiguous.
+  const dup = (cands) =>
+    fail(
       "duplicate-row",
-      `${rows.length} roadmap rows carry id ${item} (lines ${rows.map((r) => r.line).join(", ")}) — tick the right one by hand`,
+      `${cands.length} roadmap rows carry id ${item} (lines ${cands.map((r) => r.line).join(", ")}) — tick the right one by hand`,
     );
-  const row = rows[0];
+  const namesPr = (r) =>
+    [...text.split("\n")[r.line - 1].matchAll(/\bPR #(\d+)\b/g)].some(
+      (m) => Number(m[1]) === pr,
+    );
+  let row = rows[0];
+  if (rows.length > 1) {
+    const outstanding = rows.filter((r) => !r.ticked && !r.skip);
+    const mine = rows.filter((r) => r.ticked && namesPr(r));
+    if (outstanding.length > 1) return dup(outstanding);
+    if (outstanding.length === 1) row = outstanding[0];
+    else if (mine.length > 1) return dup(mine);
+    else if (mine.length === 1) row = mine[0];
+    else if (rows.every((r) => r.ticked))
+      row = rows[0]; // → ticked-other
+    else return dup(rows);
+  }
   const lines = text.split("\n");
   const rowIdx = row.line - 1;
   const rowLine = lines[rowIdx];

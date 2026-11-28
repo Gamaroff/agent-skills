@@ -294,6 +294,29 @@ Results are recorded in the QA report and the gate file.
 
 ---
 
+## QA Testing Results
+
+**QA Status**: CONCERNS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-11-28
+**Quality Score**: 90/100
+**Gate Decision**: CONCERNS
+
+### QA Report
+- **Full Report**: [task.337.qa.1.roadmap-tick-engine.md](./task.337.qa.1.roadmap-tick-engine.md)
+- **Gate File**: [task.337.gate.1.roadmap-tick-engine.yml](./task.337.gate.1.roadmap-tick-engine.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 19 (unit + integration); fast gate 9071/0
+- **Phases Verified**: 3/3
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+
+### Key Findings
+- T337-QA-1 (medium): the Change Log locator ignores code fences, so a fenced example table above the real log gets the row.
+- T337-QA-2 (low): `duplicate-row` refuses an id the selector selects (an outstanding row plus a recap row).
+- T337-QA-3 (low): Step 0.1 b's rationale is wrong, and the arm's `already` route makes no commit for an uncommitted tick.
+
 ## Change Log
 
 <!-- change-log-start -->
@@ -304,6 +327,8 @@ Results are recorded in the QA report and the gate file.
 |  |  | Status → ready-for-development | review-task |
 | 2026-11-28 |  | Implemented — 10 authored files (engine, 19 tests, 2 SKILL.md arms, registry-tick export, tasks 335/336, CHANGELOG) + 7 bundled copies; 4 mutations proved | develop |
 | 2026-11-28 |  | Status → ready-for-review | develop |
+| 2026-11-28 |  | QA gate CONCERNS (90/100) — 3 findings (1 medium, 2 low) | qa-task |
+| 2026-11-28 |  | QA findings fixed — T337-QA-1 (fence-aware Change Log), T337-QA-2 (selector-style row choice), T337-QA-3 (`already` commits an uncommitted tick); 4 tests added; 1 iteration | qa-fix |
 <!-- change-log-end -->
 
 ## Progress Tracking
