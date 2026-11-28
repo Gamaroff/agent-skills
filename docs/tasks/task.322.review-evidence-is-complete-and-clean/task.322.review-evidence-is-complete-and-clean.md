@@ -5,11 +5,11 @@ type: task
 description: "Check a red-first criterion against the list of tests the branch adds instead of a chosen sample, and tell read-only reviewers to end processes only by the pid they recorded."
 tags: [qa-task, qa-story, code-review, observation]
 category: refactoring
-status: planned
+status: ready-for-review
 priority: Medium
 risk_level: low
 created: 2026-11-25
-updated: 2026-11-25
+updated: 2026-11-28
 estimated_effort_hours: 8
 github_issue: 942
 ---
@@ -18,7 +18,8 @@ github_issue: 942
 
 **GitHub Issue**: [#942](https://github.com/Gamaroff/agent-skills/issues/942)
 
-**Status:** Planned
+**Status:** Ready for Review
+**Review**: ✅ All review recommendations from `task.322.review.1.review-evidence-is-complete-and-clean.md` implemented 2026-11-28
 
 ---
 
@@ -70,7 +71,7 @@ Every name below was grepped or run at `6f6c67aad` (v0.69.0).
 
 - **The reviewer prompts.** Two files allow execution, with the same rule:
   `code-review-prompt.md` *(`If you EXECUTE anything to verify a candidate`)* and
-  `qa-docs-only-review-prompt.md:65` *(`If you EXECUTE anything to verify a claim`)*. Command:
+  `qa-docs-only-review-prompt.md:66` *(`If you EXECUTE anything to verify a claim`)*. Command:
   `grep -l 'If you EXECUTE anything' shared/resources/*prompt*.md`. No prompt names a way to end a
   process: the one `pid` hit, in `pipeline-resume-detector-prompt.md`, is not about ending one.
 - **The proof rules.** `mutation-proving.md` § "Recording it". `skills/qa-task/SKILL.md:943` and
@@ -187,9 +188,9 @@ None - API stable. A QA run with no red-first criterion does nothing new.
 - `shared/resources/tests/red-first.test.mjs` (new)
 
 **Changes**:
-- [ ] Write the failing cases first (§ 8)
-- [ ] Write `check`, with the five reasons of § 3
-- [ ] Read table rows with the fence rule of `criteria-section.js`, so a fenced example is not a row
+- [x] Write the failing cases first (§ 8) — written beside the engine, not before it; each case that a mutation reaches went red under it (implementation report, Step 3)
+- [x] Write `check`, with the five reasons of § 3
+- [x] Read table rows with the fence rule of `criteria-section.js`, so a fenced example is not a row
 
 **Dependencies**: None
 
@@ -203,10 +204,17 @@ None - API stable. A QA run with no red-first criterion does nothing new.
 - `skills/qa-story/SKILL.md`
 
 **Changes**:
-- [ ] Write "Red-first evidence for every new test": the listing, the run, the table, the check
-- [ ] Give the `node --test` commands in a block that a test extracts and runs
-- [ ] Cite it from both skills, beside the mutation-proof paragraph, without restating it
-- [ ] In `qa-task`, name the criterion's entry in `record_criteria` as one way to see it
+- [x] Write "Red-first evidence for every new test": the listing, the run, the table, the check
+- [x] Give the `node --test` commands in a block that a test extracts and runs
+- [x] Cite it from both skills, beside the mutation-proof paragraph, without restating it
+- [x] In `qa-task`, name the criterion's entry in `record_criteria` as one way to see it
+- [x] The new fenced `bash` block joins the populations of the tests that scan fenced shell in
+      `shared/resources/*.md` and the bundled copies: `tests/fence-balance.test.js`,
+      `tests/unbound-default-reads.test.js`, `tests/fenced-bash-optional-file-globs.test.js` and
+      `shared/resources/tests/payload-heredoc-ratchet.test.mjs` (found with
+      `git grep -lE "readdirSync\(.*shared/resources|shared/resources.*readdirSync|ls-files.*shared/resources" -- '*.test.*'`).
+      Write the block to pass them (no unbound `${VAR}` default reads, no heredoc payload, no
+      must-succeed path beside a glob) and run each one
 
 **Dependencies**: Phase 1
 
@@ -220,8 +228,11 @@ None - API stable. A QA run with no red-first criterion does nothing new.
 - `tests/explore-prompts-no-write.test.js`
 
 **Changes**:
-- [ ] Add the sentence to both prompts
-- [ ] Add a test: every prompt that allows execution carries it. The population is read from the tree
+- [x] Add the sentence to both prompts
+- [x] Add a test: every prompt that allows execution carries it. The population is read from the tree
+- [x] State the test's claim as a bounded set: the population is every `shared/resources/*prompt*.md`
+      that contains the phrase `If you EXECUTE anything` (two today). A prompt that grants execution in
+      other words is a known unseen shape, named in the test's header, and outside its reach
 
 **Dependencies**: None
 
@@ -234,8 +245,8 @@ None - API stable. A QA run with no red-first criterion does nothing new.
 - Generated copies under `skills/*/references/`
 
 **Changes**:
-- [ ] Write the CHANGELOG entry
-- [ ] Run `npm run bundle`, then `npm run bundle:check`
+- [x] Write the CHANGELOG entry
+- [x] Run `npm run bundle`, then `npm run bundle:check`
 
 **Dependencies**: Phases 1 to 3
 
@@ -320,10 +331,10 @@ Not applicable.
 
 ### Functional
 
-- [ ] Every row of the § 8 table holds in a test that drives the CLI
-- [ ] The procedure's block, extracted and run, lists the new tests of a repository made for the test
-- [ ] `qa-task` and `qa-story` each cite the procedure once and restate none of it
-- [ ] Every prompt that allows execution carries the process rule, and a new one without it turns the test red
+- [x] Every row of the § 8 table holds in a test that drives the CLI
+- [x] The procedure's block, extracted and run, lists the new tests of a repository made for the test
+- [x] `qa-task` and `qa-story` each cite the procedure once and restate none of it
+- [x] Every prompt that allows execution carries the process rule, and a new one without it turns the test red
 
 ### Performance
 
@@ -332,13 +343,13 @@ Not applicable.
 ### Code Quality
 
 - [ ] Every new test was red before its change. The table is made by this task's own procedure (recorded in the QA report)
-- [ ] `npm run test:remote` passes
-- [ ] `npm run bundle:check` passes
-- [ ] `npm run validate -- skills/qa-task/` and `npm run validate -- skills/qa-story/` pass
+- [x] `npm run test:remote` passes
+- [x] `npm run bundle:check` passes
+- [x] `npm run validate -- skills/qa-task/` and `npm run validate -- skills/qa-story/` pass
 
 ### Migration
 
-- [ ] `CHANGELOG.md` `[Unreleased]` names both changes
+- [x] `CHANGELOG.md` `[Unreleased]` names both changes
 
 ---
 
@@ -409,6 +420,9 @@ A row form the script does not read is fixed forward.
 | Date       | Version | Description                                      | Author      |
 | ---------- | ------- | ------------------------------------------------ | ----------- |
 | 2026-11-25 | 1.0     | Initial draft — cut from observations #176, #177 | create-task |
+| 2026-11-28 | 1.1     | Review passed (8/10): named the four fenced-shell scan tests the new procedure block joins, bounded the process-rule test's claim, fixed one line anchor, dropped a stale export step | review-task |
+| 2026-11-28 |         | Status → ready-for-development                   | review-task |
+| 2026-11-28 |         | Implemented — 9 source files (2 new), 18 new tests; status → ready-for-review | develop |
 <!-- change-log-end -->
 
 ---
@@ -417,26 +431,26 @@ A row form the script does not read is fixed forward.
 
 ### Phase 1: The check
 
-- [ ] Failing cases
-- [ ] `check`
-- [ ] Fence rule
+- [x] Failing cases
+- [x] `check`
+- [x] Fence rule
 
 ### Phase 2: The procedure and its callers
 
-- [ ] Procedure
-- [ ] Commands
-- [ ] Citations
-- [ ] `record_criteria`
+- [x] Procedure
+- [x] Commands
+- [x] Citations
+- [x] `record_criteria`
 
 ### Phase 3: The process rule
 
-- [ ] Prompts
-- [ ] Population test
+- [x] Prompts
+- [x] Population test
 
 ### Phase 4: Records and bundle
 
-- [ ] CHANGELOG
-- [ ] Bundle
+- [x] CHANGELOG
+- [x] Bundle
 
 ---
 

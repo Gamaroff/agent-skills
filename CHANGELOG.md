@@ -6,6 +6,18 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Added
 
+- **`red-first.js`: red-first evidence is checked against the list of new tests, not a sample**
+  (task 322, observation #177). On task 319 eight QA gates passed "every new test was red before its
+  change", and `/finalise` found 45 new tests in no row. A new section of `mutation-proving.md`
+  (§ Red-first evidence for every new test) lists every test the branch adds from the runner's own
+  output: the head's version of each added or changed test file is run over the merge base's source
+  in a scratch worktree, and each new test is `red`, `green` (a skip counts as green) or
+  `load-failure`. `red-first.js table` writes the QA report's rows and `red-first.js check` compares
+  them with the list: `missing` names each test with no row, `unproven` each `green` or
+  `load-failure` row whose proof does not end `covered`, `no-tests` an empty list; every answer but
+  `ok` is a gate finding. `/qa-task` and `/qa-story` run it when a criterion asks for red-first
+  evidence. The listing block is run in a throwaway repository under bash and zsh.
+
 - **`roadmap-tick.js`: one engine writes the roadmap tick** (task 337). The tick of a merged roadmap
   item (row `[x]` with the `✅ **accepted + merged**` marker, one Change Log row, the next version
   where the table has a Version column) was prose in two places, `/develop-next` Step 4 and
@@ -40,6 +52,13 @@ All notable changes to this project will be documented in this file. Format foll
   `git-name` over `path` (task 329).
 
 ### Changed
+
+- **A read-only reviewer ends a process it starts by its pid, never by name** (task 322, observation
+  #176). On task 319's gate 7 a reviewer cleaned up with `pkill -f 'sleep 30'` and ended processes of
+  other sessions on the same machine. `code-review-prompt.md` and `qa-docs-only-review-prompt.md` now
+  say a process, port or container the reviewer starts is shared state: record its pid or process
+  group and end it by that number. `explore-prompts-no-write.test.js` fails on any
+  `shared/resources/*prompt*.md` that says `If you EXECUTE anything` without the rule.
 
 - **`/finalise` closes task 332's gate 3 advisories** (task 333). One breaking change: Step 3a's
   re-run-at-head record and out-dir are now `.claude/state/finalise-rerun-at-head-{stem}-{N}.json`

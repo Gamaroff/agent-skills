@@ -1,0 +1,522 @@
+#!/usr/bin/env node
+/**
+ * red-first — check a red-first criterion against the LIST of tests a branch adds, never against a
+ * sample (task 322, obs #177).
+ *
+ * On task 319 eight QA gates passed "every new test was red before its change (QA report)", and
+ * `/finalise` found 45 new tests in no row. Nothing listed the members, so the claim was graded from
+ * the tests QA chose to mention. This engine compares the list with the report's rows and names each
+ * test that is missing.
+ *
+ * Three commands, no I/O beyond their arguments:
+ *
+ *   tap   --file <test file> --base-tap <tap> --head-tap <tap> [--own-tap <tap>] --out <names.json>
+ *         Read the TAP of one test file and append its new tests to names.json (created when absent).
+ *           --base-tap  the merge base's version of the file, run over the merge base's source
+ *                       (an absent or empty file: the test file is new on the branch)
+ *           --head-tap  the head's version of the file, run over the merge base's source
+ *           --own-tap   the head's version over the head's source; read only when --head-tap is a
+ *                       load failure, for the names the failed load hid. Without it a load failure
+ *                       exits 3 (`needs-own-tap`) and writes nothing
+ *         A new test is a name the head reports and the base does not. Its `result` is `red`
+ *         (`not ok` in --head-tap), `green` (`ok`, or a `# SKIP` / `# TODO` directive: a skipped
+ *         test is neither red nor green, so it is treated as green and needs a proof), or
+ *         `load-failure` (the file did not load over the merge base's source).
+ *
+ *   table --names <names.json>
+ *         Print the QA report's table, one row per entry, in the form `check` reads. The Why and
+ *         Proof cells are left for QA to fill.
+ *
+ *   check --names <names.json> --report <qa-report.md> [--json]
+ *         Compare the list with the rows of the report.
+ *
+ * `check` answers, in this order of precedence:
+ *
+ *   reason     exit  when
+ *   no-tests     1   the list is empty. A branch that adds no test cannot meet the criterion, and a
+ *                    broken listing looks the same
+ *   missing      1   at least one entry has no row; each is named (an `unproven` entry is named too)
+ *   unproven     1   at least one `green` or `load-failure` entry has a row and no proof
+ *   ok           0   every entry has a row, and every `green` or `load-failure` row names a proof
+ *   usage        2   an unreadable or malformed input, or a bad argument
+ *
+ * A row is a line of a Markdown table whose header names a `File` and a `Test` column, outside any
+ * fenced block (the fence rule of `criteria-section.js`). The key is the file and the test name,
+ * each trimmed, `\|` undone, a newline read as a space, and one surrounding code span removed from
+ * the file. A proof counts when the last word of the row's Proof cell is `covered` — the one outcome
+ * token of `mutation-proving.md` that means a held proof. `subject absent` in the Why column meets a
+ * red-first criterion and is not a mutation proof.
+ *
+ * Peer of `finalise-record-preflight.js`: `--json` prints a `reason`; read `reason`, never the exit
+ * code alone. The exit code is set with `process.exitCode`, never `process.exit()` after a write.
+ */
+
+"use strict";
+
+const fs = require("fs");
+const { makeFenceTracker } = require("./criteria-section.js");
+
+const RESULTS = Object.freeze(["red", "green", "load-failure"]);
+const REASONS = Object.freeze([
+  "ok",
+  "missing",
+  "unproven",
+  "no-tests",
+  "usage",
+]);
+const COLUMNS = Object.freeze([
+  "File",
+  "Test",
+  "On the merge base",
+  "Why",
+  "Proof",
+]);
+
+const USAGE = [
+  "usage: red-first.js check --names <names.json> --report <qa-report.md> [--json]",
+  "       red-first.js table --names <names.json>",
+  "       red-first.js tap --file <test file> --base-tap <tap> --head-tap <tap> [--own-tap <tap>] --out <names.json>",
+].join("\n");
+
+class UsageError extends Error {}
+// `tap` met a load failure and was given no --own-tap: exit 3, so a caller can run the head's own
+// tree and call again, and tell this apart from a usage error (exit 2).
+class NeedsOwnTap extends Error {}
+
+// ---- keys ------------------------------------------------------------------------------------
+
+/** A test name as a row carries it: a newline is a space, the ends are trimmed. */
+function normName(s) {
+  return String(s).replace(/\r?\n/g, " ").trim();
+}
+
+/** A file as a row carries it: trimmed, with one surrounding code span removed. */
+function normFile(s) {
+  const t = normName(s);
+  const m = /^(`+)\s?([\s\S]*?)\s?\1$/.exec(t);
+  return m ? m[2] : t;
+}
+
+function keyOf(file, name) {
+  return `${normFile(file)}\u0000${normName(name)}`;
+}
+
+/** The text of a cell as the table writer escapes it: a pipe is `\|`, a newline is a space. */
+function escapeCell(s) {
+  return normName(s).replace(/\|/g, "\\|");
+}
+
+// ---- reading a report --------------------------------------------------------------------------
+
+/** Split one table line into cells on every `|` that is not escaped, then undo `\|`. */
+function splitRow(line) {
+  let t = line.trim();
+  if (!t.startsWith("|")) return null;
+  t = t.slice(1);
+  if (t.endsWith("|") && !t.endsWith("\\|")) t = t.slice(0, -1);
+  const cells = [];
+  let cur = "";
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (c === "\\" && t[i + 1] === "|") {
+      cur += "|";
+      i++;
+    } else if (c === "|") {
+      cells.push(cur.trim());
+      cur = "";
+    } else cur += c;
+  }
+  cells.push(cur.trim());
+  return cells;
+}
+
+const isSeparator = (cells) =>
+  cells !== null &&
+  cells.length > 0 &&
+  cells.every((c) => /^:?-{1,}:?$/.test(c));
+
+/** Every row of every red-first table in the report, outside fenced blocks: [{file, name, proof}]. */
+function readRows(markdown) {
+  const lines = String(markdown).split(/\r?\n/);
+  const isFenceLine = makeFenceTracker();
+  const rows = [];
+  let cols = null; // column indexes of the current table, or null outside one
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (isFenceLine(line)) {
+      cols = null;
+      continue;
+    }
+    const cells = splitRow(line);
+    if (cells === null) {
+      cols = null;
+      continue;
+    }
+    if (cols === null) {
+      const next = i + 1 < lines.length ? splitRow(lines[i + 1]) : null;
+      if (!isSeparator(next)) continue;
+      const lower = cells.map((c) => c.toLowerCase());
+      const file = lower.indexOf("file");
+      const test = lower.indexOf("test");
+      if (file === -1 || test === -1) continue;
+      cols = { file, test, proof: lower.indexOf("proof") };
+      i++; // the separator
+      continue;
+    }
+    rows.push({
+      file: normFile(cells[cols.file] ?? ""),
+      name: normName(cells[cols.test] ?? ""),
+      proof: cols.proof === -1 ? "" : (cells[cols.proof] ?? ""),
+    });
+  }
+  return rows;
+}
+
+/** A proof counts when its last word, without backticks or a full stop, is `covered`. */
+function hasProof(cell) {
+  const words = String(cell).trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return false;
+  return words[words.length - 1].replace(/[`.]/g, "") === "covered";
+}
+
+// ---- the list ----------------------------------------------------------------------------------
+
+function validateNames(value) {
+  if (!Array.isArray(value))
+    throw new UsageError(
+      "names: expected a JSON array of {file, name, result}",
+    );
+  value.forEach((e, i) => {
+    if (
+      e === null ||
+      typeof e !== "object" ||
+      typeof e.file !== "string" ||
+      typeof e.name !== "string" ||
+      !RESULTS.includes(e.result)
+    ) {
+      throw new UsageError(
+        `names[${i}]: expected {file: string, name: string, result: ${RESULTS.join(" | ")}}`,
+      );
+    }
+  });
+  return value;
+}
+
+function readJsonFile(file, label) {
+  let text;
+  try {
+    text = fs.readFileSync(file, "utf8");
+  } catch {
+    throw new UsageError(`cannot read ${label} ${file}`);
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new UsageError(`${label} ${file} is not JSON`);
+  }
+}
+
+// ---- check -------------------------------------------------------------------------------------
+
+function check(names, markdown) {
+  if (names.length === 0) {
+    return {
+      reason: "no-tests",
+      exitCode: 1,
+      missing: [],
+      unproven: [],
+      message:
+        "the list of new tests is empty: a branch that adds no test cannot meet a red-first criterion, and a broken listing reads the same",
+    };
+  }
+  const rows = readRows(markdown);
+  const byKey = new Map();
+  for (const r of rows) {
+    const k = keyOf(r.file, r.name);
+    if (!byKey.has(k)) byKey.set(k, []);
+    byKey.get(k).push(r);
+  }
+  const missing = [];
+  const unproven = [];
+  for (const e of names) {
+    const hits = byKey.get(keyOf(e.file, e.name));
+    const entry = {
+      file: normFile(e.file),
+      name: normName(e.name),
+      result: e.result,
+    };
+    if (!hits) missing.push(entry);
+    else if (e.result !== "red" && !hits.some((r) => hasProof(r.proof)))
+      unproven.push(entry);
+  }
+  const total = names.length;
+  if (missing.length > 0) {
+    return {
+      reason: "missing",
+      exitCode: 1,
+      missing,
+      unproven,
+      message: `${missing.length} of ${total} new test(s) have no row in the report`,
+    };
+  }
+  if (unproven.length > 0) {
+    return {
+      reason: "unproven",
+      exitCode: 1,
+      missing,
+      unproven,
+      message: `${unproven.length} of ${total} new test(s) were not red over the merge base and their row names no proof ending in \`covered\``,
+    };
+  }
+  return {
+    reason: "ok",
+    exitCode: 0,
+    missing,
+    unproven,
+    message: `every one of ${total} new test(s) has a row; every green or load-failure row names a proof`,
+  };
+}
+
+// ---- table -------------------------------------------------------------------------------------
+
+function table(names) {
+  const out = [
+    `| ${COLUMNS.join(" | ")} |`,
+    `| ${COLUMNS.map(() => ":--").join(" | ")} |`,
+  ];
+  for (const e of names) {
+    out.push(
+      `| \`${escapeCell(e.file)}\` | ${escapeCell(e.name)} | ${e.result} |  |  |`,
+    );
+  }
+  return out.join("\n") + "\n";
+}
+
+// ---- tap ---------------------------------------------------------------------------------------
+
+/**
+ * Undo node's TAP escapes in a test name. Node writes a backslash as two, a newline as two
+ * backslashes and `n`, a tab as two backslashes and `t`, and `#` as `\#` (measured on node 26). A
+ * name holding a literal backslash followed by `n` reads as a newline: the escape is ambiguous, and
+ * the row writer turns a newline into a space either way.
+ */
+const TAP_ESCAPES = Object.freeze({
+  "\\\\n": "\n",
+  "\\\\t": "\t",
+  "\\\\": "\\",
+  "\\#": "#",
+});
+function unescapeTapName(s) {
+  return s.replace(/\\\\[nt]|\\\\|\\#/g, (m) => TAP_ESCAPES[m]);
+}
+
+/** The test lines of one TAP stream: [{name, ok, directive, depth}]. */
+function readTap(text) {
+  const out = [];
+  for (const line of String(text ?? "").split(/\r?\n/)) {
+    const m = /^( *)(not )?ok \d+ - (.*)$/.exec(line);
+    if (!m) continue;
+    let rest = m[3];
+    let directive = null;
+    const d = / # (SKIP|TODO)\b.*$/i.exec(rest);
+    if (d) {
+      directive = d[1].toUpperCase();
+      rest = rest.slice(0, d.index);
+    }
+    out.push({
+      name: unescapeTapName(rest),
+      ok: !m[2],
+      directive,
+      depth: m[1].length,
+    });
+  }
+  return out;
+}
+
+const sameFile = (a, b) => a.replace(/^\.\//, "") === b.replace(/^\.\//, "");
+
+/** A load failure reports one top-level failure under the file's own name, and none of its tests. */
+function isLoadFailure(lines, file) {
+  return lines.some((l) => l.depth === 0 && !l.ok && sameFile(l.name, file));
+}
+
+function readOptional(file) {
+  if (!file) return "";
+  try {
+    return fs.readFileSync(file, "utf8");
+  } catch (err) {
+    if (err && err.code === "ENOENT") return "";
+    throw new UsageError(`cannot read ${file}`);
+  }
+}
+
+function readRequired(file, label) {
+  try {
+    return fs.readFileSync(file, "utf8");
+  } catch {
+    throw new UsageError(`cannot read ${label} ${file}`);
+  }
+}
+
+function tapEntries(file, baseTap, headTap, ownTap) {
+  const base = new Set(
+    readTap(baseTap)
+      .filter((l) => !sameFile(l.name, file))
+      .map((l) => l.name),
+  );
+  const head = readTap(headTap);
+  if (isLoadFailure(head, file)) {
+    if (ownTap === null)
+      throw new NeedsOwnTap(
+        `${file} failed to load over the merge base: run it in the head's own tree and pass --own-tap`,
+      );
+    const own = readTap(ownTap).filter((l) => !sameFile(l.name, file));
+    return dedupe(
+      own
+        .filter((l) => !base.has(l.name))
+        .map((l) => ({ file, name: l.name, result: "load-failure" })),
+    );
+  }
+  return dedupe(
+    head
+      .filter((l) => !base.has(l.name))
+      .map((l) => ({
+        file,
+        name: l.name,
+        result: l.ok || l.directive ? "green" : "red",
+      })),
+  );
+}
+
+function dedupe(entries) {
+  const seen = new Set();
+  return entries.filter((e) => {
+    const k = keyOf(e.file, e.name);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
+// ---- CLI ---------------------------------------------------------------------------------------
+
+function parseArgs(argv) {
+  const opts = { cmd: argv[0], json: false };
+  const valued = new Set([
+    "--names",
+    "--report",
+    "--file",
+    "--base-tap",
+    "--head-tap",
+    "--own-tap",
+    "--out",
+  ]);
+  for (let i = 1; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "--json") opts.json = true;
+    else if (valued.has(a)) {
+      if (i + 1 >= argv.length) throw new UsageError(`${a} needs a value`);
+      opts[a.slice(2).replace(/-([a-z])/g, (_, c) => c.toUpperCase())] =
+        argv[++i];
+    } else throw new UsageError(`unknown argument: ${a}`);
+  }
+  return opts;
+}
+
+function emit(json, payload) {
+  if (json) process.stdout.write(JSON.stringify(payload, null, 2) + "\n");
+  else {
+    const lines = [`${payload.reason}: ${payload.message || ""}`];
+    for (const e of payload.missing || [])
+      lines.push(`  [missing]  ${e.file} :: ${e.name} (${e.result})`);
+    for (const e of payload.unproven || [])
+      lines.push(`  [unproven] ${e.file} :: ${e.name} (${e.result})`);
+    process.stdout.write(lines.join("\n") + "\n");
+  }
+  process.exitCode = payload.exitCode;
+}
+
+function main(argv) {
+  let opts = { json: argv.includes("--json") };
+  try {
+    opts = parseArgs(argv);
+    if (opts.cmd === "check") {
+      if (!opts.names || !opts.report)
+        throw new UsageError("check needs --names and --report");
+      const names = validateNames(readJsonFile(opts.names, "names"));
+      const markdown = readRequired(opts.report, "report");
+      return emit(opts.json, check(names, markdown));
+    }
+    if (opts.cmd === "table") {
+      if (!opts.names) throw new UsageError("table needs --names");
+      process.stdout.write(
+        table(validateNames(readJsonFile(opts.names, "names"))),
+      );
+      process.exitCode = 0;
+      return undefined;
+    }
+    if (opts.cmd === "tap") {
+      if (!opts.file || !opts.headTap || !opts.out)
+        throw new UsageError("tap needs --file, --head-tap and --out");
+      const prior = fs.existsSync(opts.out)
+        ? validateNames(readJsonFile(opts.out, "out"))
+        : [];
+      const added = tapEntries(
+        opts.file,
+        readOptional(opts.baseTap),
+        readRequired(opts.headTap, "head TAP"),
+        opts.ownTap ? readRequired(opts.ownTap, "own TAP") : null,
+      );
+      fs.writeFileSync(
+        opts.out,
+        JSON.stringify(dedupe([...prior, ...added]), null, 2) + "\n",
+      );
+      process.stdout.write(`${opts.file}: ${added.length} new test(s)\n`);
+      process.exitCode = 0;
+      return undefined;
+    }
+    throw new UsageError(`unknown command: ${opts.cmd ?? "(none)"}`);
+  } catch (err) {
+    if (err instanceof NeedsOwnTap) {
+      return emit(opts.json, {
+        reason: "needs-own-tap",
+        exitCode: 3,
+        message: err.message,
+      });
+    }
+    if (!(err instanceof UsageError)) throw err;
+    return emit(opts.json, {
+      reason: "usage",
+      exitCode: 2,
+      message: `${err.message}\n${USAGE}`,
+    });
+  }
+}
+
+if (require.main === module) {
+  try {
+    main(process.argv.slice(2));
+  } catch (err) {
+    process.stderr.write(`red-first: ${err && err.stack ? err.stack : err}\n`);
+    process.exitCode = 2;
+  }
+}
+
+module.exports = {
+  RESULTS,
+  REASONS,
+  COLUMNS,
+  normName,
+  normFile,
+  escapeCell,
+  splitRow,
+  readRows,
+  hasProof,
+  check,
+  table,
+  readTap,
+  unescapeTapName,
+  isLoadFailure,
+  tapEntries,
+  main,
+};

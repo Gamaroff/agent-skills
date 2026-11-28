@@ -1,0 +1,415 @@
+// red-first.test.mjs — red-first.js compares the tests a branch adds with the rows of the QA report,
+// and the procedure in mutation-proving.md lists those tests (task 322, obs #177).
+//
+// On task 319 eight QA gates passed "every new test was red before its change" from the tests QA
+// chose to mention; /finalise found 45 in no row. Every case below drives the CLI, and the listing
+// block is cut from the shipped document and RUN, in a throwaway repository, under bash and zsh
+// when present. The control repository has nothing to do with task 319's files.
+
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { spawnBudget } from "../spawn-budget.mjs";
+import {
+  ROOT,
+  SHELLS,
+  readDoc,
+  blockBy,
+  bind,
+  fixtureRepo,
+  git,
+  write,
+  cleanup,
+} from "./lib/executed-prose.mjs";
+
+const CLI = path.join(ROOT, "shared/resources/red-first.js");
+const { timeoutMs: SPAWN_TIMEOUT_MS } = spawnBudget("RED_FIRST");
+const DOC = "shared/resources/mutation-proving.md";
+
+/** A temp directory removed when the test ends. */
+function scratch(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "red-first-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+function cli(args) {
+  const r = spawnSync(process.execPath, [CLI, ...args], { encoding: "utf8" });
+  let json = null;
+  try {
+    json = JSON.parse(r.stdout);
+  } catch {
+    /* not JSON: the text form */
+  }
+  return { status: r.status, stdout: r.stdout, stderr: r.stderr, json };
+}
+
+/** Write names.json and the report, and run `check --json`. */
+function checkWith(t, names, report) {
+  const dir = scratch(t);
+  const n = path.join(dir, "names.json");
+  const r = path.join(dir, "qa.md");
+  fs.writeFileSync(
+    n,
+    typeof names === "string" ? names : JSON.stringify(names),
+  );
+  fs.writeFileSync(r, report);
+  return cli(["check", "--names", n, "--report", r, "--json"]);
+}
+
+const HEADER =
+  "| File | Test | On the merge base | Why | Proof |\n| :-- | :-- | :-- | :-- | :-- |";
+const row = (file, name, result, why = "asserts", proof = "") =>
+  `| \`${file}\` | ${name} | ${result} | ${why} | ${proof} |`;
+const report = (...rows) =>
+  `# QA report\n\n## Red-first\n\n${HEADER}\n${rows.join("\n")}\n`;
+
+const A = "tests/a.test.mjs";
+const B = "tests/b.test.mjs";
+
+test("every new test has a row, all red → ok", (t) => {
+  const names = [
+    { file: A, name: "refuses an empty list", result: "red" },
+    { file: A, name: "keeps the order", result: "red" },
+  ];
+  const r = checkWith(
+    t,
+    names,
+    report(
+      row(A, "refuses an empty list", "red"),
+      row(A, "keeps the order", "red"),
+    ),
+  );
+  assert.equal(r.status, 0, r.stdout);
+  assert.equal(r.json.reason, "ok");
+});
+
+test("one of three has no row → missing, that one named", (t) => {
+  const names = [
+    { file: A, name: "one", result: "red" },
+    { file: A, name: "two", result: "red" },
+    { file: A, name: "three", result: "red" },
+  ];
+  const r = checkWith(
+    t,
+    names,
+    report(row(A, "one", "red"), row(A, "three", "red")),
+  );
+  assert.equal(r.status, 1);
+  assert.equal(r.json.reason, "missing");
+  assert.deepEqual(
+    r.json.missing.map((e) => e.name),
+    ["two"],
+  );
+});
+
+test("two tests of one name in two files, one row → missing, the other file named", (t) => {
+  const names = [
+    { file: A, name: "same name", result: "red" },
+    { file: B, name: "same name", result: "red" },
+  ];
+  const r = checkWith(t, names, report(row(A, "same name", "red")));
+  assert.equal(r.json.reason, "missing");
+  assert.deepEqual(r.json.missing, [
+    { file: B, name: "same name", result: "red" },
+  ]);
+});
+
+test("a green entry with a row and no proof → unproven", (t) => {
+  const names = [{ file: A, name: "keeps the order", result: "green" }];
+  const r = checkWith(
+    t,
+    names,
+    report(row(A, "keeps the order", "green", "passes without the change", "")),
+  );
+  assert.equal(r.status, 1);
+  assert.equal(r.json.reason, "unproven");
+  assert.deepEqual(
+    r.json.unproven.map((e) => e.name),
+    ["keeps the order"],
+  );
+});
+
+test("a green entry whose row names a proof token other than covered → unproven", (t) => {
+  const names = [{ file: A, name: "keeps the order", result: "green" }];
+  const proof = "drop the sort → `keeps the order` → dev-only";
+  const r = checkWith(
+    t,
+    names,
+    report(
+      row(A, "keeps the order", "green", "passes without the change", proof),
+    ),
+  );
+  assert.equal(r.json.reason, "unproven");
+});
+
+test("a green entry whose proof ends covered → ok (control for the two above)", (t) => {
+  const names = [{ file: A, name: "keeps the order", result: "green" }];
+  const proof = "drop the sort → `keeps the order` → covered";
+  const r = checkWith(
+    t,
+    names,
+    report(
+      row(A, "keeps the order", "green", "passes without the change", proof),
+    ),
+  );
+  assert.equal(r.json.reason, "ok", r.stdout);
+});
+
+test("a load-failure entry with a proof → ok, and without one → unproven", (t) => {
+  const names = [{ file: B, name: "negates", result: "load-failure" }];
+  const proved = checkWith(
+    t,
+    names,
+    report(
+      row(
+        B,
+        "negates",
+        "load-failure",
+        "load-failure",
+        "drop the minus → `negates` → red · covered",
+      ),
+    ),
+  );
+  assert.equal(proved.json.reason, "ok", proved.stdout);
+  const bare = checkWith(
+    t,
+    names,
+    report(row(B, "negates", "load-failure", "load-failure", "")),
+  );
+  assert.equal(bare.json.reason, "unproven");
+});
+
+test("a row inside a fenced block is not a row → missing", (t) => {
+  const names = [{ file: A, name: "one", result: "red" }];
+  const fenced = `# QA report\n\n\`\`\`markdown\n${HEADER}\n${row(A, "one", "red")}\n\`\`\`\n`;
+  const r = checkWith(t, names, fenced);
+  assert.equal(r.json.reason, "missing");
+});
+
+test("a name with a pipe, a backtick or a newline is matched as the table writer writes it", (t) => {
+  const dir = scratch(t);
+  const names = [
+    { file: A, name: "has | a pipe", result: "red" },
+    { file: A, name: "has a `tick`", result: "red" },
+    { file: A, name: "two\nlines", result: "red" },
+  ];
+  const n = path.join(dir, "names.json");
+  fs.writeFileSync(n, JSON.stringify(names));
+  const tbl = cli(["table", "--names", n]);
+  assert.equal(tbl.status, 0, tbl.stderr);
+  assert.match(
+    tbl.stdout,
+    /has \\\| a pipe/,
+    "the pipe is escaped in the cell",
+  );
+  assert.match(tbl.stdout, /\| two lines \|/, "the newline is a space");
+  const qa = path.join(dir, "qa.md");
+  fs.writeFileSync(qa, `# QA report\n\n${tbl.stdout}`);
+  const r = cli(["check", "--names", n, "--report", qa, "--json"]);
+  assert.equal(r.json.reason, "ok", r.stdout);
+});
+
+test("an empty list → no-tests", (t) => {
+  const r = checkWith(t, [], report(row(A, "one", "red")));
+  assert.equal(r.status, 1);
+  assert.equal(r.json.reason, "no-tests");
+});
+
+test("a list that is not JSON, or a report that does not read → usage, exit 2", (t) => {
+  const notJson = checkWith(t, "not json", report());
+  assert.equal(notJson.status, 2);
+  assert.equal(notJson.json.reason, "usage");
+  const dir = scratch(t);
+  const n = path.join(dir, "names.json");
+  fs.writeFileSync(
+    n,
+    JSON.stringify([{ file: A, name: "one", result: "red" }]),
+  );
+  const unreadable = cli([
+    "check",
+    "--names",
+    n,
+    "--report",
+    path.join(dir, "absent.md"),
+    "--json",
+  ]);
+  assert.equal(unreadable.status, 2);
+  assert.equal(unreadable.json.reason, "usage");
+  const malformed = checkWith(
+    t,
+    [{ file: A, name: "one", result: "purple" }],
+    report(),
+  );
+  assert.equal(malformed.status, 2);
+});
+
+// ---- the procedure's block, run ----------------------------------------------------------------
+
+const BLOCK = blockBy(readDoc(DOC), "Red-first listing (task 322)");
+
+// The runner marks its children with NODE_TEST_CONTEXT, and a `node --test` that inherits it (even
+// as an empty string) skips running its files. A QA run is not inside a test runner, so the block
+// runs with the variable removed, as it would there. The shell argv is the harness's: no rc files.
+function runOutsideRunner(shell, script, cwd) {
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;
+  const argv =
+    shell === "zsh"
+      ? ["-f", "-c", script]
+      : ["--noprofile", "--norc", "-c", script];
+  const r = spawnSync(shell, argv, {
+    cwd,
+    env,
+    encoding: "utf8",
+    timeout: SPAWN_TIMEOUT_MS,
+  });
+  if (r.error || r.signal || r.status === null) {
+    throw new Error(
+      `${shell} never produced an answer: ${r.error || r.signal}`,
+    );
+  }
+  return r;
+}
+
+/**
+ * A repository whose branch changes one test file and adds one. On the merge base, `sum.mjs` has
+ * `sum`; the head adds `sub` and a new module `neg.mjs`. The head's `sum.test.mjs` keeps `adds`,
+ * adds `subtracts` (red over the base: `sub` is absent) and `keeps zero` (green over the base).
+ * The new `neg.test.mjs` imports `neg.mjs`, so it fails to load over the base.
+ */
+function branchRepo() {
+  const { dir, work } = fixtureRepo();
+  write(work, "src/sum.mjs", "export const sum = (a, b) => a + b;\n");
+  write(
+    work,
+    "tests/sum.test.mjs",
+    [
+      'import test from "node:test";',
+      'import assert from "node:assert/strict";',
+      'import * as m from "../src/sum.mjs";',
+      'test("adds", () => assert.equal(m.sum(1, 2), 3));',
+      "",
+    ].join("\n"),
+  );
+  git(work, "add", "-A");
+  git(work, "commit", "-q", "-m", "base");
+  const base = git(work, "rev-parse", "HEAD").trim();
+  write(
+    work,
+    "src/sum.mjs",
+    "export const sum = (a, b) => a + b;\nexport const sub = (a, b) => a - b;\n",
+  );
+  write(work, "src/neg.mjs", "export const neg = (a) => -a;\n");
+  write(
+    work,
+    "tests/sum.test.mjs",
+    [
+      'import test from "node:test";',
+      'import assert from "node:assert/strict";',
+      'import * as m from "../src/sum.mjs";',
+      'test("adds", () => assert.equal(m.sum(1, 2), 3));',
+      'test("subtracts", () => assert.equal(m.sub(3, 1), 2));',
+      'test("keeps zero", () => assert.equal(m.sum(0, 0), 0));',
+      "",
+    ].join("\n"),
+  );
+  write(
+    work,
+    "tests/neg.test.mjs",
+    [
+      'import test from "node:test";',
+      'import assert from "node:assert/strict";',
+      'import { neg } from "../src/neg.mjs";',
+      'test("negates", () => assert.equal(neg(2), -2));',
+      "",
+    ].join("\n"),
+  );
+  write(work, "README.md", "not a test\n");
+  git(work, "add", "-A");
+  git(work, "commit", "-q", "-m", "head");
+  const head = git(work, "rev-parse", "HEAD").trim();
+  return { dir, work, base, head };
+}
+
+// Written by hand, not derived from the engine: the test that is green on the merge base is in it.
+const EXPECTED = [
+  { file: "tests/neg.test.mjs", name: "negates", result: "load-failure" },
+  { file: "tests/sum.test.mjs", name: "subtracts", result: "red" },
+  { file: "tests/sum.test.mjs", name: "keeps zero", result: "green" },
+];
+
+for (const shell of SHELLS) {
+  test(`${shell}: the procedure's block lists the new tests of a branch, with their results`, (t) => {
+    const { dir, work, base, head } = branchRepo();
+    t.after(() => cleanup(dir));
+    const scratchDir = path.join(dir, "scratch");
+    fs.mkdirSync(scratchDir);
+    const out = path.join(dir, "names.json");
+    const script = bind(BLOCK, {
+      "{merge-base}": base,
+      "{head}": head,
+      "{test-pathspec}": "'*.test.mjs'",
+      "{scratch}": scratchDir,
+      "{red-first}": CLI,
+      "{out}": out,
+    });
+    const r = runOutsideRunner(shell, script, work);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const names = JSON.parse(fs.readFileSync(out, "utf8"));
+    assert.deepEqual(names, EXPECTED);
+    // The scratch worktrees are gone, and the working tree is untouched.
+    assert.deepEqual(fs.readdirSync(scratchDir).sort(), [
+      "base.tap",
+      "files.txt",
+      "head.tap",
+      "own.tap",
+    ]);
+    assert.equal(git(work, "status", "--porcelain"), "");
+    assert.equal(git(work, "worktree", "list").trim().split("\n").length, 1);
+    // And the list is what `check` grades: the table it writes, with proofs, is ok.
+    const qa = path.join(dir, "qa.md");
+    const tbl = cli(["table", "--names", out]).stdout.replace(
+      /\| (green|load-failure) \|  \|  \|/g,
+      "| $1 | passes without the change | drop it → covered |",
+    );
+    fs.writeFileSync(qa, `# QA\n\n${tbl}`);
+    assert.equal(
+      cli(["check", "--names", out, "--report", qa, "--json"]).json.reason,
+      "ok",
+    );
+  });
+
+  test(`${shell}: a branch that changes no test file lists nothing, and check says no-tests`, (t) => {
+    const { dir, work } = fixtureRepo();
+    t.after(() => cleanup(dir));
+    const base = git(work, "rev-parse", "HEAD").trim();
+    write(work, "src/x.mjs", "export const x = 1;\n");
+    git(work, "add", "-A");
+    git(work, "commit", "-q", "-m", "no tests");
+    const head = git(work, "rev-parse", "HEAD").trim();
+    const scratchDir = path.join(dir, "scratch");
+    fs.mkdirSync(scratchDir);
+    const out = path.join(dir, "names.json");
+    const script = bind(BLOCK, {
+      "{merge-base}": base,
+      "{head}": head,
+      "{test-pathspec}": "'*.test.mjs'",
+      "{scratch}": scratchDir,
+      "{red-first}": CLI,
+      "{out}": out,
+    });
+    const r = runOutsideRunner(shell, script, work);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.deepEqual(JSON.parse(fs.readFileSync(out, "utf8")), []);
+    const qa = path.join(dir, "qa.md");
+    fs.writeFileSync(qa, "# QA\n");
+    assert.equal(
+      cli(["check", "--names", out, "--report", qa, "--json"]).json.reason,
+      "no-tests",
+    );
+  });
+}

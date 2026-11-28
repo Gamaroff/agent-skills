@@ -505,6 +505,13 @@ reached `covered` only after a fixture was added says so. Do **not** write "ever
 invariant mutation-proven" unless every one was actually reverted; if you proved
 four of five, say four of five.
 
+**A criterion that asks that new tests were red before their change** is about the
+whole list of tests the branch adds, never a sample. Read the criteria and decide:
+a pattern alone is not the trigger. When one asks it, run
+[Red-first evidence for every new test](references/mutation-proving.md#red-first-evidence-for-every-new-test)
+with `references/red-first.js`, put its table in the QA report, and run its
+`check`. A `missing`, `unproven` or `no-tests` answer is a gate finding.
+
 ## Story Review Process
 
 Perform a comprehensive test architecture review with quality assessment. This adaptive, risk-aware review creates both a QA report and a detailed gate file.

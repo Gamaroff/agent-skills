@@ -549,6 +549,95 @@ written.
 > check the fixture keeps the target alive past every point the test waits on:
 > no ref'd child handle, no inherited pipe the wait blocks on.
 
+## Red-first evidence for every new test
+
+A criterion that says "every new test was red before its change" is a claim about
+a **list**: the tests the branch adds. A proof of one test, or a table of the tests
+you chose to mention, is a sample. On task 319, eight QA gates passed that criterion
+and `/finalise` found 45 new tests in no row (obs #177). Run this procedure only when
+a criterion asks for red-first evidence; the QA step reads the criteria and decides.
+
+**The list.** For each test file the branch adds or changes, the new tests are the
+names the runner reports for the head's version of the file and not for the merge
+base's. Names come from the runner, so the rule does not depend on a language. Each
+new test gets a result, measured with **the head's test file over the merge base's
+source**:
+
+| Result | When | What it shows |
+| :-- | :-- | :-- |
+| `red` | the test fails | red before the change. If the subject does not exist on the merge base, write `subject absent` in the Why column: that meets the criterion and is **not** a mutation proof |
+| `green` | the test passes, or is skipped | the test does not see the change. It needs a proof from the procedure above, ending `covered` |
+| `load-failure` | the file does not load over the merge base's source | nothing about each test. The names come from the head's own tree, and each row needs a proof |
+
+**The run.** In a scratch directory, never the working tree. The block lists, runs
+and writes the names file with `red-first.js`; the commands are `node --test`'s.
+Another runner works when it can run one file and print one line per test as TAP
+(`ok N - <name>` or `not ok N - <name>`), and report a file that fails at load as
+one failure under the file's own name.
+
+```bash
+# Red-first listing (task 322) — every test the branch adds, each run over the merge base's source.
+# INPUTS, substituted into THIS block: {merge-base} and {head}, the two commits; {test-pathspec}, the
+# project's test files as quoted git pathspecs (e.g. '*.test.mjs' '*.test.js'); {scratch}, a new,
+# empty directory (beside the checkout when the suite refuses a checkout under /tmp); {red-first},
+# the path of red-first.js in the calling skill's references/; {out}, the names file to write.
+BASE="{merge-base}"; HEAD_SHA="{head}"; SCRATCH="{scratch}"; RF="{red-first}"; OUT="{out}"
+rm -f "$OUT"
+git worktree add -q --detach "$SCRATCH/base" "$BASE" \
+  || { echo "HALT: cannot add a worktree at $BASE"; exit 1; }
+FAILED=""
+git diff --name-only --diff-filter=AM "$BASE" "$HEAD_SHA" -- {test-pathspec} > "$SCRATCH/files.txt" \
+  || FAILED="cannot list the test files changed between $BASE and $HEAD_SHA"
+while [ -z "$FAILED" ] && IFS= read -r f; do
+  [ -n "$f" ] || continue
+  : > "$SCRATCH/base.tap"
+  # The merge base's names, from its own version of the file (none when the file is new).
+  if git -C "$SCRATCH/base" cat-file -e "HEAD:$f" 2>/dev/null; then
+    (cd "$SCRATCH/base" && command node --test --test-reporter=tap "$f") > "$SCRATCH/base.tap" 2>/dev/null
+  fi
+  # The head's version of the file, over the merge base's source.
+  git -C "$SCRATCH/base" checkout -q "$HEAD_SHA" -- "$f" || { FAILED="cannot check out $f at $HEAD_SHA"; break; }
+  (cd "$SCRATCH/base" && command node --test --test-reporter=tap "$f") > "$SCRATCH/head.tap" 2>/dev/null
+  command node "$RF" tap --file "$f" --base-tap "$SCRATCH/base.tap" --head-tap "$SCRATCH/head.tap" --out "$OUT"
+  rc=$?
+  if [ "$rc" -eq 3 ]; then
+    # A load failure hides the names: take them from the head's own tree.
+    [ -d "$SCRATCH/head" ] || git worktree add -q --detach "$SCRATCH/head" "$HEAD_SHA" \
+      || { FAILED="cannot add a worktree at $HEAD_SHA"; break; }
+    (cd "$SCRATCH/head" && command node --test --test-reporter=tap "$f") > "$SCRATCH/own.tap" 2>/dev/null
+    command node "$RF" tap --file "$f" --base-tap "$SCRATCH/base.tap" --head-tap "$SCRATCH/head.tap" \
+      --own-tap "$SCRATCH/own.tap" --out "$OUT"
+    rc=$?
+  fi
+  [ "$rc" -eq 0 ] || { FAILED="red-first.js could not read the TAP of $f (exit $rc)"; break; }
+done < "$SCRATCH/files.txt"
+git worktree remove --force "$SCRATCH/base"
+[ -d "$SCRATCH/head" ] && git worktree remove --force "$SCRATCH/head"
+[ -z "$FAILED" ] || { echo "HALT: $FAILED"; exit 1; }
+[ -f "$OUT" ] || echo "[]" > "$OUT"
+echo "names: $OUT"
+```
+
+The worktree has no installed dependencies. A suite that needs them gets a link:
+`ln -s "$PWD/node_modules" "$SCRATCH/base/node_modules"` after the `worktree add`,
+removed with the worktree. Run it where the project runs heavy jobs: only the test
+files the branch adds or changes are run, but a slow suite is still slow.
+
+**The table.** `red-first.js table --names <out>` prints one row per new test, in
+the form the check reads. Paste it into the QA report, fill the Why column for each
+row (`asserts`, `subject absent`, `passes without the change`, `load-failure`), and
+give each `green` and `load-failure` row a proof from the procedure above, written
+as in [Recording it](#recording-it) and ending with its outcome token. Only
+`covered` counts.
+
+**The check.** `red-first.js check --names <out> --report <the QA report> --json`.
+Read `reason`: `ok` meets the criterion; `missing` names each test with no row,
+`unproven` each `green` or `load-failure` row with no proof ending `covered`, and
+`no-tests` says the list is empty — a branch that adds no test cannot meet the
+criterion, and a broken listing reads the same. Every answer but `ok` is a gate
+finding. Write the missing rows or proofs, then run the check again; never trim the
+list to fit the table.
+
 ## Recording it
 
 State it where the claim is made, in the words of what you reverted, **naming the
