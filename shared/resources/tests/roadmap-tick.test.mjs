@@ -1,0 +1,843 @@
+/**
+ * Behavioural tests for `roadmap-tick.js` — the one writer of the roadmap tick
+ * (task.337).
+ *
+ * Every test RUNS the CLI against a throwaway roadmap and asserts what it did to
+ * the bytes on disk. None greps a SKILL.md.
+ *
+ * Run via: node --test shared/resources/tests/roadmap-tick.test.mjs
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  copyFileSync,
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { spawnSync } from "node:child_process";
+import { createRequire } from "node:module";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { loadSensitive, spawnBudget } from "../spawn-budget.mjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(__dirname, "..", "..", "..");
+const RES = path.join(REPO_ROOT, "shared", "resources");
+const CLI = path.join(RES, "roadmap-tick.js");
+const SELECTOR_REL = path.join(
+  "skills",
+  "develop-next",
+  "scripts",
+  "select-next.mjs",
+);
+const SELECTOR = path.join(REPO_ROOT, SELECTOR_REL);
+const { parseRoadmap } = await import(pathToFileURL(SELECTOR).href);
+
+const URL7 = "https://example.invalid/pr/7";
+
+const ROWS = [
+  "# Roadmap",
+  "",
+  "## PHASE 1 — test",
+  "",
+  "- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md",
+  "- [x] **T2** Second thing · deps: none · /develop-task docs/tasks/task.2.y/task.2.y.md — ✅ **accepted + merged** ([PR #5](https://example.invalid/pr/5), QA PASS 90/100)",
+  "",
+];
+
+const TWO_COL = [
+  ...ROWS,
+  "## Change Log",
+  "",
+  "Rows are appended, newest last.",
+  "",
+  "| Date       | Change |",
+  "| ---------- | ------ |",
+  "| 2026-01-01 | Roadmap created |",
+  // A row that names T1 and PR #7 but is not the tick's row (the :257 shape).
+  "| 2026-01-02 | **Phase 1 opened** with T1 (PR #7 planned) |",
+  "",
+].join("\n");
+
+function versioned(header, rows) {
+  const sep = `|${header
+    .split("|")
+    .slice(1, -1)
+    .map(() => " --- ")
+    .join("|")}|`;
+  return [...ROWS, "## Change Log", "", header, sep, ...rows, ""].join("\n");
+}
+
+/** A sandbox shaped like a repository: a roadmap and a symlinked selector. */
+function sandbox(t, text) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "roadmap-tick-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(path.join(dir, "skills", "develop-next", "scripts"), {
+    recursive: true,
+  });
+  symlinkSync(SELECTOR, path.join(dir, SELECTOR_REL));
+  mkdirSync(path.join(dir, "docs", "development"), { recursive: true });
+  const file = path.join(dir, "docs", "development", "roadmap.md");
+  writeFileSync(file, text);
+  const change = path.join(dir, "change.md");
+  writeFileSync(change, "Landed the thing.\n");
+  return { dir, file, change };
+}
+
+function run(sb, args, cli = CLI) {
+  const r = spawnSync(
+    process.execPath,
+    [cli, "--file", sb.file, ...args, "--json"],
+    {
+      cwd: sb.dir,
+      encoding: "utf8",
+    },
+  );
+  let out = null;
+  try {
+    out = JSON.parse(r.stdout);
+  } catch (_) {}
+  return { status: r.status, out, stderr: r.stderr };
+}
+
+const tick = (sb, item, pr, extra = []) =>
+  run(sb, [
+    "--item",
+    item,
+    "--pr",
+    String(pr),
+    "--pr-url",
+    `https://example.invalid/pr/${pr}`,
+    "--detail",
+    "QA PASS 95/100",
+    "--change-file",
+    sb.change,
+    "--date",
+    "2026-02-01",
+    ...extra,
+  ]);
+
+const tableRows = (text) => {
+  const lines = text.split("\n");
+  const h = lines.findIndex((l) => /^\| *Date|^\| *Version/.test(l));
+  const out = [];
+  for (let i = h; i < lines.length && lines[i].startsWith("|"); i++)
+    out.push(lines[i]);
+  return out;
+};
+const cellCount = (line) => line.replace(/\\\|/g, "").split("|").length - 2;
+const leadRows = (text, id, pr) =>
+  tableRows(text).filter((l) =>
+    l.includes(`**${id} accepted + merged — PR #${pr}**`),
+  );
+
+// ── This repository's shape ──────────────────────────────────────────────────
+
+test("two-column table: one tick, row ticked with the marker, one row appended, still two columns", (t) => {
+  const sb = sandbox(t, TWO_COL);
+  const r = tick(sb, "T1", 7);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.out.reason, "ticked");
+  const text = readFileSync(sb.file, "utf8");
+  const row = text.split("\n").find((l) => l.includes("**T1**"));
+  assert.equal(
+    row,
+    `- [x] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md — ✅ **accepted + merged** ([PR #7](${URL7}), QA PASS 95/100)`,
+  );
+  const rows = tableRows(text);
+  assert.equal(rows.length, 5, "header, separator, two old rows, one new row");
+  assert.equal(
+    rows.at(-1),
+    "| 2026-02-01 | **T1 accepted + merged — PR #7** Landed the thing. |",
+  );
+  for (const l of rows) assert.equal(cellCount(l), 2, `reshaped: ${l}`);
+  assert.equal(
+    parseRoadmap(text).rows.find((x) => x.id === "T1").ticked,
+    true,
+    "round trip",
+  );
+});
+
+test("a note follows the marker; pipes and newlines in the change text stay inside one cell", (t) => {
+  const sb = sandbox(t, TWO_COL);
+  const note = path.join(sb.dir, "note.md");
+  writeFileSync(note, "Two\nlines.\n");
+  writeFileSync(sb.change, "a | b\nc\n");
+  const r = tick(sb, "T1", 7, ["--note-file", note]);
+  assert.equal(r.out.reason, "ticked");
+  const text = readFileSync(sb.file, "utf8");
+  assert.match(text, /QA PASS 95\/100\)\. Two lines\.\n/);
+  const last = tableRows(text).at(-1);
+  assert.equal(
+    last,
+    "| 2026-02-01 | **T1 accepted + merged — PR #7** a \\| b c |",
+  );
+  assert.equal(cellCount(last), 2);
+});
+
+// ── A versioned shape, and the column-order control ──────────────────────────
+
+test("versioned table: 1.23 → 1.24, columns filled by header name", (t) => {
+  const sb = sandbox(
+    t,
+    versioned("| Date | Version | Change | Author |", [
+      "| 2026-01-01 | 1.23 | Earlier | Claude |",
+    ]),
+  );
+  assert.equal(tick(sb, "T1", 7).out.reason, "ticked");
+  assert.equal(
+    tableRows(readFileSync(sb.file, "utf8")).at(-1),
+    "| 2026-02-01 | 1.24 | **T1 accepted + merged — PR #7** Landed the thing. | Claude |",
+  );
+});
+
+test("column-order control: | Version | Date | Description | Author | gets the same answer", (t) => {
+  const sb = sandbox(
+    t,
+    versioned("| Version | Date | Description | Author |", [
+      "| 1.23 | 2026-01-01 | Earlier | Claude |",
+    ]),
+  );
+  assert.equal(tick(sb, "T1", 7).out.reason, "ticked");
+  assert.equal(
+    tableRows(readFileSync(sb.file, "utf8")).at(-1),
+    "| 1.24 | 2026-02-01 | **T1 accepted + merged — PR #7** Landed the thing. | Claude |",
+  );
+});
+
+test("an integer version increments (7 → 8); a blank newest version is stepped over", (t) => {
+  const sb = sandbox(
+    t,
+    versioned("| Date | Version | Change | Author |", [
+      "| 2026-01-01 | 7 | Earlier | Claude |",
+      "| 2026-01-02 |  | Status change | Claude |",
+    ]),
+  );
+  const r = tick(sb, "T1", 7);
+  assert.equal(r.out.reason, "ticked");
+  assert.equal(r.out.version, "8");
+});
+
+// ── Idempotence ──────────────────────────────────────────────────────────────
+
+test("re-tick: the second call is `already`, the file is byte-identical, one lead row", (t) => {
+  const sb = sandbox(t, TWO_COL);
+  assert.equal(tick(sb, "T1", 7).out.reason, "ticked");
+  const once = readFileSync(sb.file, "utf8");
+  const r = tick(sb, "T1", 7);
+  assert.equal(r.status, 0);
+  assert.equal(r.out.reason, "already");
+  assert.equal(r.out.written, false);
+  assert.equal(readFileSync(sb.file, "utf8"), once);
+  assert.equal(leadRows(once, "T1", 7).length, 1);
+});
+
+test("crash between the two writes: row ticked with PR #5, no lead row → `completed`, one row", (t) => {
+  const sb = sandbox(t, TWO_COL);
+  const r = tick(sb, "T2", 5);
+  assert.equal(r.out.reason, "completed");
+  const text = readFileSync(sb.file, "utf8");
+  assert.equal(leadRows(text, "T2", 5).length, 1);
+  assert.equal(
+    text.split("\n").filter((l) => l.includes("**T2**")).length,
+    1,
+    "the row itself is not rewritten",
+  );
+  assert.equal(tick(sb, "T2", 5).out.reason, "already");
+});
+
+test("a non-tick row naming the item and the PR is not the tick's row → `completed`; control: with the lead row → `already`", (t) => {
+  // T1 ticked with PR #7 by hand; the only Change Log row naming T1 and PR #7 is the
+  // "Phase 1 opened" row, which is not the tick's.
+  const ticked = TWO_COL.replace(
+    "- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md",
+    `- [x] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md — ✅ **accepted + merged** ([PR #7](${URL7}))`,
+  );
+  const sb = sandbox(t, ticked);
+  const r = tick(sb, "T1", 7);
+  assert.equal(
+    r.out.reason,
+    "completed",
+    "a row that merely names T1 and PR #7 must not read as already",
+  );
+  assert.equal(leadRows(readFileSync(sb.file, "utf8"), "T1", 7).length, 1);
+
+  const withLead = ticked.replace(
+    "| 2026-01-02 | **Phase 1 opened** with T1 (PR #7 planned) |",
+    "| 2026-01-02 | **Phase 1 opened** with T1 (PR #7 planned) |\n| 2026-01-03 | **T1 accepted + merged — PR #7** done |",
+  );
+  const sb2 = sandbox(t, withLead);
+  assert.equal(tick(sb2, "T1", 7).out.reason, "already");
+  assert.equal(readFileSync(sb2.file, "utf8"), withLead);
+});
+
+// ── Refusals: exit 1, nothing written ────────────────────────────────────────
+
+const refusals = [
+  ["ticked-other", TWO_COL, "T2", 6],
+  ["no-row", TWO_COL, "T9", 7],
+  [
+    "duplicate-row",
+    TWO_COL.replace(
+      "## Change Log",
+      "- [ ] **T1** Again · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n\n## Change Log",
+    ),
+    "T1",
+    7,
+  ],
+  ["no-change-log", ROWS.join("\n"), "T1", 7],
+  [
+    "no-change-log",
+    [
+      ...ROWS,
+      "## Change Log",
+      "",
+      "| Date | Notes |",
+      "| --- | --- |",
+      "| 2026-01-01 | x |",
+      "",
+    ].join("\n"),
+    "T1",
+    7,
+  ],
+  [
+    "version-unparseable",
+    versioned("| Date | Version | Change | Author |", [
+      "| 2026-01-01 | v1-beta | Earlier | Claude |",
+    ]),
+    "T1",
+    7,
+  ],
+];
+for (const [reason, text, item, pr] of refusals) {
+  test(`${reason} (${item}, PR #${pr}): exit 1, the file is unchanged`, (t) => {
+    const sb = sandbox(t, text);
+    const r = tick(sb, item, pr);
+    assert.equal(r.status, 1, r.stderr);
+    assert.equal(r.out.reason, reason);
+    assert.equal(readFileSync(sb.file, "utf8"), text);
+  });
+}
+
+// ── Fences and recap rows (T337-QA-1, T337-QA-2) ─────────────────────────────
+
+const FENCED_EXAMPLE = [
+  "# Roadmap",
+  "",
+  "How a Change Log looks:",
+  "",
+  "```markdown",
+  "## Change Log",
+  "",
+  "| Date | Change |",
+  "| --- | --- |",
+  "| 2000-01-01 | example |",
+  "```",
+  "",
+  "~~~",
+  "| Date | Change |",
+  "| --- | --- |",
+  "~~~",
+  "",
+  ...ROWS.slice(2),
+  "## Change Log",
+  "",
+  "| Date       | Change |",
+  "| ---------- | ------ |",
+  "| 2026-01-01 | Roadmap created |",
+  "",
+].join("\n");
+
+test("a fenced example Change Log above the real one: the row lands in the real table, the fences are byte-identical", (t) => {
+  const sb = sandbox(t, FENCED_EXAMPLE);
+  const r = tick(sb, "T1", 7);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.out.reason, "ticked");
+  const before = FENCED_EXAMPLE.split("\n");
+  const after = readFileSync(sb.file, "utf8").split("\n");
+  assert.deepEqual(after.slice(0, 16), before.slice(0, 16), "fences untouched");
+  const realLog = after.lastIndexOf("## Change Log");
+  assert.equal(
+    after[realLog + 5],
+    "| 2026-02-01 | **T1 accepted + merged — PR #7** Landed the thing. |",
+  );
+  assert.equal(after.length, before.length + 1, "exactly one line added");
+  assert.equal(tick(sb, "T1", 7).out.reason, "already");
+});
+
+test("control: a fenced Change Log and no real one → `no-change-log`, file unchanged", (t) => {
+  const text = FENCED_EXAMPLE.slice(
+    0,
+    FENCED_EXAMPLE.lastIndexOf("## Change Log"),
+  );
+  const sb = sandbox(t, text);
+  const r = tick(sb, "T1", 7);
+  assert.equal(r.status, 1, r.stderr);
+  assert.equal(r.out.reason, "no-change-log");
+  assert.equal(readFileSync(sb.file, "utf8"), text);
+});
+
+const RECAP = TWO_COL.replace(
+  "## Change Log",
+  "## Recap\n\n- [x] **T1** First thing (recap of the phase above)\n\n## Change Log",
+);
+
+test("a ticked recap row restating the id: the outstanding row is ticked, the recap is untouched; re-tick is `already`", (t) => {
+  const sb = sandbox(t, RECAP);
+  const r = tick(sb, "T1", 7);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.out.reason, "ticked");
+  const text = readFileSync(sb.file, "utf8");
+  assert.ok(
+    text.includes("- [x] **T1** First thing (recap of the phase above)\n"),
+  );
+  const t1 = text
+    .split("\n")
+    .filter((l) => l.includes("**T1** First thing · deps"));
+  assert.equal(t1.length, 1);
+  assert.match(t1[0], /^- \[x\] .*\[PR #7\]/);
+  assert.equal(tick(sb, "T1", 7).out.reason, "already");
+  assert.equal(readFileSync(sb.file, "utf8"), text, "re-tick byte-identical");
+});
+
+test("control: two ticked rows for one id, neither naming this PR → `ticked-other`, file unchanged", (t) => {
+  const text = TWO_COL.replace("- [ ] **T1**", "- [x] **T1**").replace(
+    "## Change Log",
+    "- [x] **T1** recap\n\n## Change Log",
+  );
+  const sb = sandbox(t, text);
+  const r = tick(sb, "T1", 7);
+  assert.equal(r.status, 1, r.stderr);
+  assert.equal(r.out.reason, "ticked-other");
+  assert.equal(readFileSync(sb.file, "utf8"), text);
+});
+
+// ── QA cycle 2 (T337-QA-4 … -7) ──────────────────────────────────────────────
+
+test("a heading with a 20000-blank run is read in linear time; the log after it is still found", (t) => {
+  const text = TWO_COL.replace(
+    "## Change Log",
+    `# a${" ".repeat(20000)}b\n\n## Change Log`,
+  );
+  const sb = sandbox(t, text);
+  // A hard limit on the child: a backtracking match would otherwise hang the suite.
+  const r = spawnSync(
+    process.execPath,
+    [
+      CLI,
+      "--file",
+      sb.file,
+      "--item",
+      "T1",
+      "--pr",
+      "7",
+      "--pr-url",
+      URL7,
+      "--change-file",
+      sb.change,
+      "--date",
+      "2026-02-01",
+      "--json",
+    ],
+    {
+      cwd: sb.dir,
+      encoding: "utf8",
+      timeout: spawnBudget("ROADMAP_TICK").timeoutMs,
+      killSignal: "SIGKILL",
+    },
+  );
+  assert.equal(
+    r.signal,
+    null,
+    "killed at the spawn budget — the heading scan is not linear",
+  );
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(JSON.parse(r.stdout).reason, "ticked");
+  const { parseHeading } = createRequire(import.meta.url)("../roadmap-tick.js");
+  assert.deepEqual(parseHeading("## Change Log ##  "), {
+    depth: 2,
+    title: "Change Log",
+  });
+  assert.deepEqual(parseHeading("## C# notes"), {
+    depth: 2,
+    title: "C# notes",
+  });
+  assert.equal(parseHeading("#hashtag"), null);
+});
+
+test("parseHeading stays under a fixed in-process ceiling on long blank runs, with and without a mid-line CR (T337-QA-10, -11)", () => {
+  const { parseHeading } = createRequire(import.meta.url)("../roadmap-tick.js");
+  // A fixed ceiling, not the spawn budget: a linear scan of 64k characters takes
+  // well under a millisecond, the backtracking forms took seconds at 16k.
+  const lines = [
+    `# a${" ".repeat(64000)}b`,
+    `# ${" ".repeat(64000)}a\rb`,
+    `#${" \t".repeat(32000)}#`,
+  ];
+  for (const l of lines) {
+    const started = process.hrtime.bigint();
+    parseHeading(l);
+    const ms = Number(process.hrtime.bigint() - started) / 1e6;
+    assert.ok(
+      ms < 250,
+      loadSensitive(
+        `parseHeading on ${JSON.stringify(l.slice(0, 4))}… took ${ms.toFixed(0)} ms (ceiling 250 ms; linear is under 5 ms)`,
+      ),
+    );
+  }
+  assert.equal(parseHeading("# a\rb"), null, "a mid-line CR is not a heading");
+  assert.deepEqual(parseHeading("## Change Log\r"), {
+    depth: 2,
+    title: "Change Log",
+  });
+});
+
+test("parseHeading answers exactly what the original heading regex answered, over every short string of an alphabet holding each whitespace kind (T337-QA-12)", () => {
+  const { parseHeading } = createRequire(import.meta.url)("../roadmap-tick.js");
+  // The oracle: the regex the engine shipped with (af06c3df9), title trimmed.
+  const original = (l) => {
+    const m = /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(l);
+    return m ? { depth: m[1].length, title: m[2].trim() } : null;
+  };
+  const ch = (...cps) => String.fromCharCode(...cps);
+  // Built from code points: NBSP, U+3000, U+2028 and the controls stay visible.
+  const alphabet = [
+    "#",
+    " ",
+    "\t",
+    "a",
+    ch(0x0c),
+    ch(0x0b),
+    ch(0xa0),
+    ch(0x3000),
+    "\r",
+    ch(0x2028),
+  ];
+  let checked = 0;
+  const differ = [];
+  const walk = (s, left) => {
+    if (s) {
+      checked++;
+      const got = JSON.stringify(parseHeading(s));
+      const want = JSON.stringify(original(s));
+      if (got !== want && differ.length < 5)
+        differ.push(`${JSON.stringify(s)}: ${got} ≠ ${want}`);
+    }
+    if (left > 0) for (const c of alphabet) walk(s + c, left - 1);
+  };
+  walk("", 5);
+  assert.equal(checked, 111110, "every string of length 1 to 5 was compared");
+  assert.deepEqual(differ, []);
+  // Named cases from the review, so a reader sees what the fuzz holds.
+  assert.deepEqual(parseHeading(`## Change Log #${ch(0xa0)}`), {
+    depth: 2,
+    title: "Change Log",
+  });
+  assert.deepEqual(parseHeading(`# ${ch(0x2028)}Change Log`), {
+    depth: 1,
+    title: "Change Log",
+  });
+});
+
+const NOTED = (note) =>
+  TWO_COL.replace(
+    "- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md",
+    `- [x] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md — ✅ **accepted + merged** ([PR #5](https://example.invalid/pr/5))${note}`,
+  );
+
+test("a ticked row whose note names another PR: that PR is `ticked-other`, nothing written; control: the marker's PR is `completed`", (t) => {
+  const text = NOTED(". Supersedes PR #4");
+  const sb = sandbox(t, text);
+  const r = tick(sb, "T1", 4);
+  assert.equal(r.status, 1, r.stderr);
+  assert.equal(r.out.reason, "ticked-other");
+  assert.equal(readFileSync(sb.file, "utf8"), text);
+  const ok = tick(sb, "T1", 5);
+  assert.equal(ok.out.reason, "completed");
+  assert.equal(leadRows(readFileSync(sb.file, "utf8"), "T1", 4).length, 0);
+  assert.equal(leadRows(readFileSync(sb.file, "utf8"), "T1", 5).length, 1);
+});
+
+test("an outstanding row beside a row this engine ticked for the same PR → `duplicate-row`, nothing written; control: a recap that only mentions the PR is ticked past", (t) => {
+  const marked = TWO_COL.replace(
+    "## Change Log",
+    "## Recap\n\n- [x] **T1** recap — ✅ **accepted + merged** ([PR #7](https://example.invalid/pr/7))\n\n## Change Log",
+  );
+  const sb = sandbox(t, marked);
+  const r = tick(sb, "T1", 7);
+  assert.equal(r.status, 1, r.stderr);
+  assert.equal(r.out.reason, "duplicate-row");
+  assert.equal(readFileSync(sb.file, "utf8"), marked);
+  const mention = TWO_COL.replace(
+    "## Change Log",
+    "## Recap\n\n- [x] **T1** recap (PR #7)\n\n## Change Log",
+  );
+  const sb2 = sandbox(t, mention);
+  assert.equal(tick(sb2, "T1", 7).out.reason, "ticked");
+});
+
+test("a newest-first Version column → `version-unparseable`, nothing written; control: ascending gets the next version", (t) => {
+  const desc = versioned("| Date | Version | Change | Author |", [
+    "| 2026-01-03 | 1.2 | c | Claude |",
+    "| 2026-01-02 | 1.1 | b | Claude |",
+    "| 2026-01-01 | 1.0 | a | Claude |",
+  ]);
+  const sb = sandbox(t, desc);
+  const r = tick(sb, "T1", 7);
+  assert.equal(r.status, 1, r.stderr);
+  assert.equal(r.out.reason, "version-unparseable");
+  assert.match(r.out.message, /do not ascend/);
+  assert.equal(readFileSync(sb.file, "utf8"), desc);
+  const asc = versioned("| Date | Version | Change | Author |", [
+    "| 2026-01-01 | 1.0 | a | Claude |",
+    "| 2026-01-02 | 1.1 | b | Claude |",
+  ]);
+  const sb2 = sandbox(t, asc);
+  assert.equal(tick(sb2, "T1", 7).out.version, "1.2");
+});
+
+test("an older Version cell that is not a version is skipped: 1.0, draft, 1.1 → 1.2 (T337-QA-9); control: a bottom cell that is not a version is still refused", (t) => {
+  const mid = versioned("| Date | Version | Change | Author |", [
+    "| 2026-01-01 | 1.0 | a | Claude |",
+    "| 2026-01-02 | draft | b | Claude |",
+    "| 2026-01-03 | 1.1 | c | Claude |",
+  ]);
+  const sb = sandbox(t, mid);
+  const r = tick(sb, "T1", 7);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.out.reason, "ticked");
+  assert.equal(r.out.version, "1.2");
+  const bottom = versioned("| Date | Version | Change | Author |", [
+    "| 2026-01-01 | 1.0 | a | Claude |",
+    "| 2026-01-02 | draft | b | Claude |",
+  ]);
+  const sb2 = sandbox(t, bottom);
+  const r2 = tick(sb2, "T1", 7);
+  assert.equal(r2.status, 1, r2.stderr);
+  assert.equal(r2.out.reason, "version-unparseable");
+  assert.match(r2.out.message, /"draft"/);
+  assert.equal(readFileSync(sb2.file, "utf8"), bottom);
+});
+
+test("a four-backtick fence holding three-backtick lines and a Change Log stays fenced", (t) => {
+  // The lone ``` cannot close the ```` fence; a fence closed by any run would
+  // expose the example log below it.
+  const text = [
+    "````markdown",
+    "```",
+    "",
+    "",
+    "## Change Log",
+    "",
+    "| Date | Change |",
+    "| --- | --- |",
+    "| 2000-01-01 | example |",
+    "````",
+    "",
+    TWO_COL,
+  ].join("\n");
+  const sb = sandbox(t, text);
+  assert.equal(tick(sb, "T1", 7).out.reason, "ticked");
+  const after = readFileSync(sb.file, "utf8").split("\n");
+  assert.deepEqual(after.slice(0, 10), text.split("\n").slice(0, 10));
+  const at = after.findIndex((l) =>
+    l.includes("**T1 accepted + merged — PR #7**"),
+  );
+  assert.ok(
+    at > after.lastIndexOf("## Change Log"),
+    "the row is in the real log",
+  );
+  assert.equal(after.length, text.split("\n").length + 1);
+});
+
+// ── --check ──────────────────────────────────────────────────────────────────
+
+test("--check writes nothing in every state and answers what a run would", (t) => {
+  const cases = [
+    [TWO_COL, "T1", 7, "would-tick", 0],
+    [TWO_COL, "T2", 5, "would-complete", 0],
+    [TWO_COL, "T2", 6, "ticked-other", 1],
+    [TWO_COL, "T9", 7, "no-row", 1],
+  ];
+  for (const [text, item, pr, reason, status] of cases) {
+    const sb = sandbox(t, text);
+    const r = tick(sb, item, pr, ["--check"]);
+    assert.equal(r.out.reason, reason, `${item}/${pr}`);
+    assert.equal(r.status, status);
+    assert.equal(readFileSync(sb.file, "utf8"), text);
+  }
+  const sb = sandbox(t, TWO_COL);
+  tick(sb, "T1", 7);
+  const done = readFileSync(sb.file, "utf8");
+  assert.equal(tick(sb, "T1", 7, ["--check"]).out.reason, "already");
+  assert.equal(readFileSync(sb.file, "utf8"), done);
+});
+
+// ── Usage ────────────────────────────────────────────────────────────────────
+
+test("usage errors exit 2 and write nothing", (t) => {
+  const sb = sandbox(t, TWO_COL);
+  for (const args of [
+    ["--item", "T1", "--pr", "7", "--pr-url", URL7], // no --change-file
+    ["--item", "T1", "--pr", "x", "--pr-url", URL7, "--change-file", sb.change],
+    [
+      "--item",
+      "T1",
+      "--pr",
+      "7",
+      "--pr-url",
+      URL7,
+      "--change-file",
+      sb.change,
+      "--date",
+      "01/02/2026",
+    ],
+    [
+      "--item",
+      "T1",
+      "--pr",
+      "7",
+      "--pr-url",
+      URL7,
+      "--change-file",
+      sb.change,
+      "--bogus",
+    ],
+  ]) {
+    const r = run(sb, args);
+    assert.equal(r.status, 2, args.join(" "));
+    assert.equal(r.out.reason, "usage");
+  }
+  writeFileSync(sb.change, "  \n");
+  assert.equal(
+    tick(sb, "T1", 7).status,
+    2,
+    "an empty change text is a usage error",
+  );
+  assert.equal(readFileSync(sb.file, "utf8"), TWO_COL);
+});
+
+// ── Bundled resolution ───────────────────────────────────────────────────────
+
+test("a bundled copy under skills/develop-batch/references/ finds the selector by walking up", (t) => {
+  const sb = sandbox(t, TWO_COL);
+  const refs = path.join(sb.dir, "skills", "develop-batch", "references");
+  mkdirSync(refs, { recursive: true });
+  for (const f of ["roadmap-tick.js", "registry-tick.js", "yaml-subset.js"])
+    copyFileSync(path.join(RES, f), path.join(refs, f));
+  const r = tick({ ...sb }, "T1", 7, []);
+  assert.equal(r.out.reason, "ticked", "control: the source copy");
+  const sb2 = sandbox(t, TWO_COL);
+  const refs2 = path.join(sb2.dir, "skills", "develop-batch", "references");
+  mkdirSync(refs2, { recursive: true });
+  for (const f of ["roadmap-tick.js", "registry-tick.js", "yaml-subset.js"])
+    copyFileSync(path.join(RES, f), path.join(refs2, f));
+  const r2 = spawnSync(
+    process.execPath,
+    [
+      path.join(refs2, "roadmap-tick.js"),
+      "--file",
+      sb2.file,
+      "--item",
+      "T1",
+      "--pr",
+      "7",
+      "--pr-url",
+      URL7,
+      "--change-file",
+      sb2.change,
+      "--json",
+    ],
+    { cwd: sb2.dir, encoding: "utf8" },
+  );
+  assert.equal(JSON.parse(r2.stdout).reason, "ticked", r2.stderr);
+});
+
+test("no selector reachable → `unreadable`, exit 1, file unchanged", (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "roadmap-tick-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "roadmap.md");
+  const change = path.join(dir, "change.md");
+  writeFileSync(file, TWO_COL);
+  writeFileSync(change, "x\n");
+  const r = run({ dir, file }, [
+    "--item",
+    "T1",
+    "--pr",
+    "7",
+    "--pr-url",
+    URL7,
+    "--change-file",
+    change,
+  ]);
+  assert.equal(r.status, 1, r.stderr);
+  assert.equal(r.out.reason, "unreadable");
+  assert.equal(readFileSync(file, "utf8"), TWO_COL);
+});
+
+// ── Integration: this repository's roadmap ───────────────────────────────────
+
+test("on a copy of this repository's roadmap: the ticked row is no longer selected; the table keeps two columns", (t) => {
+  const real = readFileSync(
+    path.join(
+      REPO_ROOT,
+      "docs",
+      "development",
+      "project-completion-roadmap.md",
+    ),
+    "utf8",
+  );
+  // A synthetic outstanding phase row, so the test holds whatever the live roadmap's state.
+  const text = real.replace(
+    /\n## Deferred/,
+    "\n## PHASE 999 — roadmap-tick test\n\n- [ ] **T99999** Synthetic · deps: none · /develop-task docs/tasks/task.99999.x/task.99999.x.md\n\n## Deferred",
+  );
+  assert.notEqual(text, real, "the fixture inserted its phase");
+  const sb = sandbox(t, text);
+  const before = parseRoadmap(text).rows.find((r) => r.id === "T99999");
+  assert.equal(before.ticked, false);
+  const r = tick(sb, "T99999", 7);
+  assert.equal(r.out.reason, "ticked", r.stderr);
+  const after = readFileSync(sb.file, "utf8");
+  assert.equal(
+    parseRoadmap(after).rows.find((x) => x.id === "T99999").ticked,
+    true,
+  );
+  const sel = spawnSync(
+    process.execPath,
+    [SELECTOR, "--dry-run", "--roadmap", sb.file],
+    {
+      cwd: sb.dir,
+      encoding: "utf8",
+    },
+  );
+  const out = JSON.parse(sel.stdout);
+  assert.notEqual(
+    out.item && out.item.id,
+    "T99999",
+    "the ticked row is not selected again",
+  );
+  const rows = tableRows(after);
+  assert.ok(rows.length > 100, "the real Change Log table was found");
+  assert.equal(cellCount(rows[0]), 2, "the header still has two columns");
+  assert.equal(cellCount(rows.at(-1)), 2, "the appended row has two cells");
+  assert.ok(
+    rows.at(-1).includes("**T99999 accepted + merged — PR #7**"),
+    "appended last",
+  );
+  // Nothing but the row and the one appended line differs from the input.
+  const a = text.split("\n");
+  const b = after.split("\n");
+  assert.equal(b.length, a.length + 1, "exactly one line was added");
+  const changed = b.filter((l, i) => !a.includes(l));
+  assert.equal(
+    changed.length,
+    2,
+    "the ticked row and the new Change Log row, nothing else",
+  );
+});

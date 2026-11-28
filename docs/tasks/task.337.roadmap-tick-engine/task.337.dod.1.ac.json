@@ -1,0 +1,234 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "1a56bf718936438e573f6ef703a414ddc5410674",
+  "dirty_paths": [
+    "docs/tasks/task.337.roadmap-tick-engine/task.337.implementation.1.roadmap-tick-engine-initial-run.md",
+    "docs/tasks/task.337.roadmap-tick-engine/task.337.pr-review.1.roadmap-tick-engine.md",
+    "docs/tasks/task.337.roadmap-tick-engine/task.337.roadmap-tick-engine.md"
+  ],
+  "document": "docs/tasks/task.337.roadmap-tick-engine/task.337.roadmap-tick-engine.md",
+  "result": {
+    "bytes": 12329,
+    "sha256": "da9bf743c9891b700c03076224d34dd624b918e4b75f8508f30c2f7800d0059c",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 9,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "d8fb8d6d62b9cd54f9662c836940f7ee15b0c8f64fbb11391e17dd7cd0124318",
+      "status": "PASS",
+      "description": "Both SKILL.md roadmap arms call roadmap-tick.js; no restated row/Change Log format",
+      "code_citation": "skills/develop-next/SKILL.md:711",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [
+        {
+          "member": "develop-next Step 4 roadmap arm",
+          "evidence": "skills/develop-next/SKILL.md:711",
+          "status": "PASS"
+        },
+        {
+          "member": "develop-batch Step 3.5 roadmap arm",
+          "evidence": "skills/develop-batch/SKILL.md:653",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Documentation criterion: what each SKILL.md says. develop-next:711 says 'Tick the row and append its Change Log row with roadmap-tick.js — one engine call, never a hand edit', and the fenced block at :725 runs the engine. develop-batch:653-656 says to tick 'with roadmap-tick.js, exactly as develop-next Step 4 ... step 1 says', using references/roadmap-tick.js. Column layout, version and marker are left to the engine (develop-next:741-743). `git grep -n \\\"accepted-row convention\\\" -- 'skills/*/SKILL.md'` returns 0 lines (exit 1). No eval pins the call, and the pinned arm headings stay."
+    },
+    {
+      "id": "#2",
+      "text_hash": "447c058b02a8df7c434eceaaded266c2e6043a6b853158f4ac752b2f4182c2a7",
+      "status": "PASS",
+      "description": "A re-tick through the engine never writes a second Change Log row",
+      "code_citation": "shared/resources/roadmap-tick.js:337",
+      "test_citation": "shared/resources/tests/roadmap-tick.test.mjs:228",
+      "members": [],
+      "non_member_fail": null,
+      "note": "When the row is ticked with this PR and the lead row is present, the engine returns reason 'already' and writes nothing (:337-344). The row append is also guarded by `if (!hasLead)` (:392). The test 're-tick: the second call is `already`, the file is byte-identical, one lead row' covers it, with the control at :254. Lane: 'shared/resources/tests/*.test.mjs' is in package.json:27 test:suite, which npm test runs in .github/workflows/test.yml:57 'Hermetic test suite' (pull_request, no paths filter). Mutation 'drop the already return' turned it red (QA1:166)."
+    },
+    {
+      "id": "#3",
+      "text_hash": "a23e64291a2aa7730e4bb0f3a715c7dffbf50e4999b25fa11e1313d893d5ec6a",
+      "status": "PASS",
+      "description": "Two-column and versioned tables both append correctly, neither reshaped",
+      "code_citation": "shared/resources/roadmap-tick.js:394",
+      "test_citation": "shared/resources/tests/roadmap-tick.test.mjs:141",
+      "members": [
+        {
+          "member": "two-column | Date | Change | append",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:141",
+          "status": "PASS"
+        },
+        {
+          "member": "two-column table not reshaped",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:141",
+          "status": "PASS"
+        },
+        {
+          "member": "versioned | Date | Version | Change | Author | append (1.23 -> 1.24)",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:185",
+          "status": "PASS"
+        },
+        {
+          "member": "versioned table not reshaped (column-order control)",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:199",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Cells are built per header name (log.header.map at :394-400) and spliced after the table's last row (:402). The version comes from nextVersion (:223-249). The two-column test asserts cellCount==2 on every row. In the versioned and column-order tests the exact appended row is asserted with the same 4 cells in header order, which shows the table was not reshaped. Also covered: the integer version at :213, and the real repository roadmap keeping 2 columns at :785. Lane: test.yml:57 via package.json:27, per PR. Mutations 'by position' and 'upsertChangeLog' turned it red (QA1:167-168)."
+    },
+    {
+      "id": "#4",
+      "text_hash": "3ea804507c502da466530a4bdfff979be8662abed7bd4ca48fdf51d4dbbe8480",
+      "status": "PASS",
+      "description": "parseRoadmap reads every row the engine writes as ticked (round trip)",
+      "code_citation": "shared/resources/roadmap-tick.js:406",
+      "test_citation": "shared/resources/tests/roadmap-tick.test.mjs:160",
+      "members": [
+        {
+          "member": "row with --detail only",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:160",
+          "status": "PASS"
+        },
+        {
+          "member": "row with --note-file note",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:166",
+          "status": "PASS"
+        },
+        {
+          "member": "row written on a copy of the real roadmap",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:808",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Before it writes, the engine re-reads its own output through tickRoadmap with parseRoadmap and refuses anything that does not answer 'already' (:406-412, self-check-failed). So every written row has been read back as ticked. :160 asserts parseRoadmap(...).ticked === true directly. The note test (:166) reaches 'ticked', which is only possible after that self-check passes. :808 asserts ticked on the real roadmap, and select-next no longer selects the row. Lane: test.yml:57, per PR."
+    },
+    {
+      "id": "#5",
+      "text_hash": "3c934c68006e765c57ee9a9c3d88f01e8485c906b9183ad811c1613b861b6ed9",
+      "status": "PASS",
+      "description": "Performance: not applicable, single-file edit, no timing bound",
+      "code_citation": "docs/tasks/task.337.roadmap-tick-engine/task.337.roadmap-tick-engine.md:283",
+      "test_citation": "NOT_APPLICABLE: the task explicitly states no test applies (no timing bound)",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The § 9 Performance criterion says 'Not applicable: a single-file edit. There is no timing bound'. It states no bound, so there is nothing to measure or test. It passes as an explicit non-applicability declaration."
+    },
+    {
+      "id": "#6",
+      "text_hash": "b0060beec0c66b81483cabbfbfd7b47eba8d90bd8696214324a5b5c201f64a67",
+      "status": "PASS",
+      "description": "test:remote passes (also CI=true); bundle:check clean; quick_validate passes both skills",
+      "code_citation": "docs/tasks/task.337.roadmap-tick-engine/task.337.qa.5.roadmap-tick-engine.md:87",
+      "test_citation": ".github/workflows/test.yml:57",
+      "members": [
+        {
+          "member": "npm run test:remote under CI=true",
+          "evidence": "docs/tasks/task.337.roadmap-tick-engine/task.337.qa.5.roadmap-tick-engine.md:87",
+          "status": "PASS"
+        },
+        {
+          "member": "npm run bundle:check",
+          "evidence": ".github/workflows/validate.yml:128",
+          "status": "PASS"
+        },
+        {
+          "member": "quick_validate.py skills/develop-next",
+          "evidence": ".github/workflows/validate.yml:73",
+          "status": "PASS"
+        },
+        {
+          "member": "quick_validate.py skills/develop-batch",
+          "evidence": ".github/workflows/validate.yml:73",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Re-run record is none, so this is graded on the behaviour path. QA5:87 records 'Fast gate on the head (qa-fix cycle 4): 9086 tests, 9083 pass, 0 fail' at gate head 6da21ec4. Every file changed from 6da21ec4 to head 1a56bf718 is a docs/tasks/task.337 QA, gate or doc file, so the delta is docs only. The committed QA2:165 shows 'fast gate' means `CI=true npm run test:remote`. The suite gates every PR through test.yml:57 npm test (pull_request, no paths filter). ci:fast is format:check + npm test (package.json:25), so it does not cover bundle:check or quick_validate. Their last committed records are QA2:70 (bundle:check clean) and QA1:80 (quick_validate both ✓), both from before later code changes. Both run on every PR in validate.yml: :73 runs quick_validate on every skill and :128/:134 check bundle freshness. Its paths filter includes skills/** and shared/resources/**, which this PR touches."
+    },
+    {
+      "id": "#7",
+      "text_hash": "02b319df1dd52fbd3bd460a43c9fde001a71e1b26dc8ddeb1d9ca815070492bd",
+      "status": "PASS",
+      "description": "Each § 8 mutation turns its named test red (QA mutation table)",
+      "code_citation": "docs/tasks/task.337.roadmap-tick-engine/task.337.qa.1.roadmap-tick-engine.md:163",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "drop the already check -> re-tick test red",
+          "evidence": "docs/tasks/task.337.roadmap-tick-engine/task.337.qa.1.roadmap-tick-engine.md:166",
+          "status": "PASS"
+        },
+        {
+          "member": "detect Change Log row by PR #n not the lead -> non-tick-row test red",
+          "evidence": "docs/tasks/task.337.roadmap-tick-engine/task.337.qa.1.roadmap-tick-engine.md:169",
+          "status": "PASS"
+        },
+        {
+          "member": "append by position not header name -> column-order control red",
+          "evidence": "docs/tasks/task.337.roadmap-tick-engine/task.337.qa.1.roadmap-tick-engine.md:167",
+          "status": "PASS"
+        },
+        {
+          "member": "use change-log.js upsertChangeLog -> two-column test red",
+          "evidence": "docs/tasks/task.337.roadmap-tick-engine/task.337.qa.1.roadmap-tick-engine.md:168",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The units are the four § 8 'Mutations to prove'. Each QA1 line names the mutation applied, the named test that went red and the extra red count. They were re-run by QA in a scratch worktree, with baseline 19/19 green and each mutation reverted (QA1:172). QA1:81 records the criterion as PASS."
+    },
+    {
+      "id": "#8",
+      "text_hash": "073e41252d9ef7360a920b1a120a0d198998ecbfa06e6457587266cd0182944b",
+      "status": "PASS",
+      "description": "CHANGELOG.md [Unreleased] entry",
+      "code_citation": "CHANGELOG.md:9",
+      "test_citation": "evals/shared/tests/changelog-entry-drift.test.mjs:1",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Documentation criterion. CHANGELOG.md:9, under '## [Unreleased]' / '### Added' (:5-7), reads '**`roadmap-tick.js`: one engine writes the roadmap tick** (task 337)' and describes the engine, the two call sites and the 'already' idempotence. The corpus guard changelog-entry-drift.test.mjs checks that accepted merged tasks are cited under [Unreleased]. It runs in npm test, but it only bites after merge (window = merge commits since the last tag), so it is a post-merge guard."
+    },
+    {
+      "id": "#9",
+      "text_hash": "2e3adc3166169946cb7002fabaae269215216f49949b843b58fd76fed34f5e4f",
+      "status": "PASS",
+      "description": "Task 335 Phase 3 and task 336 Phase 2 name roadmap-tick.js as their write",
+      "code_citation": "docs/tasks/task.335.develop-next-ticks-inside-the-item-pr/task.335.develop-next-ticks-inside-the-item-pr.md:194",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [
+        {
+          "member": "task 335 Phase 3",
+          "evidence": "docs/tasks/task.335.develop-next-ticks-inside-the-item-pr/task.335.develop-next-ticks-inside-the-item-pr.md:194",
+          "status": "PASS"
+        },
+        {
+          "member": "task 336 Phase 2",
+          "evidence": "docs/tasks/task.336.develop-batch-ticks-inside-the-item-pr/task.336.develop-batch-ticks-inside-the-item-pr.md:129",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "task.335:194 sits under '### Phase 3: `/develop-next` SKILL.md' (:185) and reads 'The in-PR tick is written with `roadmap-tick.js` (task 337) ... it is not restated in prose'. task.336:129 sits under '### Phase 2: Engine and lane' (:124) and reads 'the tick itself is written with `roadmap-tick.js` (task 337)'. Both lines were added in this PR's diff."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "#6",
+      "note": "No committed record shows bundle:check or quick_validate.py at the final code head (6da21ec4). The last ones are QA2:70 and QA1:80, and SKILL.md and the engine changed after them, in cycles 2 to 4. QA3/4/5 record only the 'fast gate' (ci:fast = format:check + npm test, package.json:25), and they do not spell out CI=true (QA2:165 does). Both checks still gate every PR in validate.yml:73/:128/:134, so this rests on Step 6's CI reading."
+    },
+    {
+      "ac_id": "#7",
+      "note": "The four § 8 mutations were proven at the cycle-0 head (QA1:166-169). Later QA cycles proved their own fix mutations, but the committed reports do not re-run those four against the final engine. The named tests still exist (roadmap-tick.test.mjs:141, :199, :228, :254)."
+    }
+  ]
+}

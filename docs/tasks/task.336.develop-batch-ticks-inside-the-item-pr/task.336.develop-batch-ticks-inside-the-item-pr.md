@@ -126,7 +126,7 @@ None. API stable. Opt-in. Under `push` and `pr`, batch behaves as before.
 **Risk**: Medium. **Depends on**: Phase 1.
 
 - [ ] `route`: remove `batch-unsupported`
-- [ ] `develop-batch/SKILL.md` Step 3: the in-PR item after the rebase, each block with the input guard
+- [ ] `develop-batch/SKILL.md` Step 3: the in-PR item after the rebase, each block with the input guard; the tick itself is written with `roadmap-tick.js` (task 337), as task 335's in-PR route does
 - [ ] Step 0: the per-item `probe` and `row_state` reconcile; replace the "`ticked` is not reconciled here" sentence
 
 ### Phase 3: Docs and release

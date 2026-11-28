@@ -1,0 +1,85 @@
+schema: 2
+task: 'task.337.roadmap-tick-engine'
+task_title: 'One engine writes the roadmap tick'
+gate: CONCERNS
+status_reason: 'Engine, arms and tests deliver the task, and the boundary probe ran 15 cases. One medium: the Change Log locator ignores code fences, so a fenced example table above the real one gets the row and the engine still answers ticked.'
+reviewer: 'QA Engineer'
+head: '1581e4349adf345bde09627015ebee0219a02fe0'
+updated: '2026-11-28T16:06:36Z'
+
+top_issues:
+  - id: 'T337-QA-1'
+    severity: medium
+    file: 'shared/resources/roadmap-tick.js'
+    finding: 'findChangeLog (line 116) does not skip fenced code. A roadmap that shows a `## Change Log` table inside a fence above the real log gets the new row written into the fenced example, and the engine reports `ticked`. The self-check reads back the same wrong table, so it passes, and a re-tick answers `already`. Reproduced by QA (probe case roadmap-tick.fenced-change-log-example-first, accepted; hand run shows the row at the fence''s line 11). Control: the same roadmap without the fence writes the real table (unit tests).'
+    suggested_action: 'Track fence state in findChangeLog (and in the heading scan between the heading and the table), so headings and tables inside ``` or ~~~ fences are ignored. Add a unit test with a fenced example table above the real one: the row lands in the real table and the fence is byte-identical.'
+    suggested_owner: dev
+    status: open
+  - id: 'T337-QA-2'
+    severity: low
+    file: 'shared/resources/roadmap-tick.js'
+    finding: 'duplicate-row (line 176) counts every parsed row with the id, while the selector selects an id that has one outstanding row plus a ticked recap row (lintModel warns "recap/summary assumed"). Such an item would HALT after its PR has merged. Reproduced by QA: select-next --dry-run selects T1, and the engine answers duplicate-row. Control: without the recap row it answers ticked. origin: code-review CR-2, reproduced by QA (reviewer confidence low, unchanged).'
+    suggested_action: 'Choose the row the way the selector does: the one outstanding instance when exactly one exists, else the one ticked instance naming this PR (for already/completed). Keep duplicate-row for two outstanding instances, or two candidates of the same kind. Add a test with a recap row.'
+    suggested_owner: dev
+    status: open
+  - id: 'T337-QA-3'
+    severity: low
+    file: 'skills/develop-next/SKILL.md'
+    finding: 'Step 0.1 b (line 96) says an uncommitted tick is invisible to roadmap-tick.js, but the engine reads the working tree and answers `already` on it. The real risk is the Step 4 arm''s `already` route (line 734), which makes no commit. Under that route an uncommitted tick would be pushed without its commit and marked ticked: true. Today only Step 0.1''s `uncommitted` HALT (and develop-batch Step 0''s dirty-tree check) prevents it. origin: code-review CR-1 and CR-3. The engine half is measured (the re-tick unit test reads a working-tree tick as already); the arm route is read, not run.'
+    suggested_action: 'Correct the line-96 sentence. On `already`, check `git diff --quiet HEAD -- <roadmapPath>` and commit when it differs, as the registry arm does, in both develop-next Step 4 and develop-batch Step 3.5.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 90
+
+evidence:
+  tests_reviewed: 19
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [1]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 15
+    escaped: 0
+    boundary: true
+    boundary_signals: ["never"]
+    notes: 'cli: probe of roadmap-tick.js with 15 supplied roadmap cases (record task.337.qa.1.security.run.json). Totals: executed 15, reproduced 1 (T337-QA-1), escaped 0. Inputs reach the shell only through the single-quoted DETAIL. A by-hand run under bash and zsh with a backticked SHA and $(touch PWNED) in the detail left no PWNED.'
+  performance:
+    status: PASS
+    notes: 'One file read and one atomic rename per tick; not applicable beyond that.'
+  reliability:
+    status: CONCERNS
+    notes: 'T337-QA-1: a silent write to the wrong table is reported as success. Otherwise every refusal writes nothing (probe: 11 hostile cases rejected, file unchanged in the unit tests).'
+  maintainability:
+    status: PASS
+    notes: 'One engine replaces two prose copies. The selector is reused, not reimplemented.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T337-QA-1 (fence-aware Change Log locator) with a regression test.'
+      refs: ['shared/resources/roadmap-tick.js', 'shared/resources/tests/roadmap-tick.test.mjs']
+  future:
+    - action: 'CR-4: the bundled-resolution test''s first sandbox duplicates the second, and both find the selector by the same walk-up. Drop the duplicate, or add a no-walk-up bundled case that must answer unreadable, and rename the test to what it checks.'
+      refs: ['shared/resources/tests/roadmap-tick.test.mjs']
+      remedy: unverified
+    - action: 'parseRoadmap (select-next.mjs) also ignores fences: a `## Change Log` heading inside a fence ends the phase section, so rows after it are dropped (seen while building the probe fixture). This is pre-existing selector behaviour, outside this task.'
+      refs: ['skills/develop-next/scripts/select-next.mjs']
+      remedy: unverified
+      provenance: pre-existing
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T337-QA-1 fixed']

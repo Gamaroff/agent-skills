@@ -192,6 +192,7 @@ The marker is built by `loadSensitive()` in the shared `spawn-budget.mjs` (task 
 - `shared/resources/tests/payload-heredoc-ratchet.test.mjs`
 - `shared/resources/tests/qa-diminishing-returns.test.mjs`
 - `shared/resources/tests/qa-execute-snippets.test.mjs`
+- `shared/resources/tests/roadmap-tick.test.mjs`
 - `skills/session-handoff/tests/handoff-verify.test.js`
 - `tests/bundle-missing-source.test.js`
 - `tests/test-clean-checkout.test.js`

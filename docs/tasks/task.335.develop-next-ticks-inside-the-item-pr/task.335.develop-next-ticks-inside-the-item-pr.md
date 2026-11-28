@@ -191,6 +191,7 @@ None. API stable. `in-task-pr` is opt-in. `push` and `pr` behave as before. A ru
 - [ ] Step 0.1 b: under `in-task-pr` with `merged: false`, run `probe` against the item branch; Step 0.1 c gains the routes for its answers
 - [ ] Step 3: the in-PR block (Target Architecture steps 2–5, 7), placed after completeness and before the head-SHA check; on merge, write `merged: true` and `ticked: true`
 - [ ] Step 4: under `in-task-pr`, confirm the row on the base with the existing `row_state`; absent → the `pr` route. State the in-PR row and Change Log template (decision 3)
+- [ ] The in-PR tick is written with `roadmap-tick.js` (task 337), passing no merge SHA and no merge-gate figure in `--detail` (decision 3); it is not restated in prose
 - [ ] Every new fenced block binds its inputs and HALTs on an unsubstituted `{…}`, like the existing tick blocks
 
 ### Phase 4: Fallbacks, docs and release

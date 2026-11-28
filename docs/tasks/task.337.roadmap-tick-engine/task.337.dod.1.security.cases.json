@@ -1,0 +1,398 @@
+[
+  {
+    "id": "legit-two-column-tick",
+    "direction": "legitimate",
+    "input": "T1",
+    "why": "the outstanding row, in this repository two-column | Date | Change | shape, beside a T10 row and a non-tick row naming T1 and PR #7",
+    "correct": "ticked, exit 0: the row is ticked and one lead row appended; the table keeps two columns",
+    "spec_ref": "docs/tasks/task.337.roadmap-tick-engine/task.337.roadmap-tick-engine.md:93",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n- [ ] **T10** Tenth thing · deps: none · /develop-task docs/tasks/task.10.z/task.10.z.md\n- [x] **T2** Second thing · deps: none · /develop-task docs/tasks/task.2.y/task.2.y.md — ✅ **accepted + merged** ([PR #5](https://example.invalid/pr/5), QA PASS 90/100)\n\n## Change Log\n\nRows are appended, newest last.\n\n| Date       | Change |\n| ---------- | ------ |\n| 2026-01-01 | Roadmap created |\n| 2026-01-02 | **Phase 1 opened** with T1 (PR #7 planned) |\n",
+        "change.md": "Ticked through the engine.\n"
+      }
+    },
+    "expected": {
+      "exit": 0,
+      "stdout": "{\"reason\":\"ticked\",\"exitCode\":0,\"message\":\"row T1 ticked with PR #7; one Change Log row appended\",\"version\":null,\"item\":\"T1\",\"pr\":7,\"line\":5,\"changeLogLine\":13,\"written\":true}\n"
+    }
+  },
+  {
+    "id": "legit-versioned-1.23",
+    "direction": "legitimate",
+    "input": "T1",
+    "why": "a versioned table whose newest version is 1.23",
+    "correct": "ticked, exit 0, version 1.24",
+    "spec_ref": "docs/tasks/task.337.roadmap-tick-engine/task.337.roadmap-tick-engine.md:104",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n- [x] **T2** Second thing · deps: none · /develop-task docs/tasks/task.2.y/task.2.y.md — ✅ **accepted + merged** ([PR #5](https://example.invalid/pr/5), QA PASS 90/100)\n\n## Change Log\n\n| Date | Version | Change | Author |\n| --- | --- | --- | --- |\n| 2026-01-01 | 1.22 | a | x |\n| 2026-01-02 | 1.23 | b | x |\n",
+        "change.md": "Ticked through the engine.\n"
+      }
+    },
+    "expected": {
+      "exit": 0,
+      "stdout": "{\"reason\":\"ticked\",\"exitCode\":0,\"message\":\"row T1 ticked with PR #7; one Change Log row appended\",\"version\":\"1.24\",\"item\":\"T1\",\"pr\":7,\"line\":5,\"changeLogLine\":10,\"written\":true}\n"
+    }
+  },
+  {
+    "id": "legit-column-order",
+    "direction": "legitimate",
+    "input": "T1",
+    "why": "columns in another order, a Description column and an integer version",
+    "correct": "ticked, exit 0, version 8",
+    "spec_ref": "docs/tasks/task.337.roadmap-tick-engine/task.337.roadmap-tick-engine.md:104",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n- [x] **T2** Second thing · deps: none · /develop-task docs/tasks/task.2.y/task.2.y.md — ✅ **accepted + merged** ([PR #5](https://example.invalid/pr/5), QA PASS 90/100)\n\n## Change Log\n\n| Version | Date | Description | Author |\n| --- | --- | --- | --- |\n| 7 | 2026-01-02 | b | x |\n",
+        "change.md": "Ticked through the engine.\n"
+      }
+    },
+    "expected": {
+      "exit": 0,
+      "stdout": "{\"reason\":\"ticked\",\"exitCode\":0,\"message\":\"row T1 ticked with PR #7; one Change Log row appended\",\"version\":\"8\",\"item\":\"T1\",\"pr\":7,\"line\":5,\"changeLogLine\":10,\"written\":true}\n"
+    }
+  },
+  {
+    "id": "legit-retick-already",
+    "direction": "legitimate",
+    "input": "T1",
+    "why": "a re-tick: the row names PR #7 and the lead row is present",
+    "correct": "already, exit 0, nothing written",
+    "spec_ref": "docs/tasks/task.337.roadmap-tick-engine/task.337.roadmap-tick-engine.md:94",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [x] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md — ✅ **accepted + merged** ([PR #7](https://example.invalid/7))\n- [x] **T2** Second thing · deps: none · /develop-task docs/tasks/task.2.y/task.2.y.md — ✅ **accepted + merged** ([PR #5](https://example.invalid/pr/5), QA PASS 90/100)\n\n## Change Log\n\nRows are appended, newest last.\n\n| Date       | Change |\n| ---------- | ------ |\n| 2026-01-01 | Roadmap created |\n| 2026-01-02 | **Phase 1 opened** with T1 (PR #7 planned) |\n| 2026-01-03 | **T1 accepted + merged — PR #7** Ticked through the engine. |\n",
+        "change.md": "Ticked through the engine.\n"
+      }
+    },
+    "expected": {
+      "exit": 0,
+      "stdout": "{\"reason\":\"already\",\"exitCode\":0,\"message\":\"row T1 is ticked with PR #7 and its Change Log row is present — nothing written\",\"item\":\"T1\",\"pr\":7,\"line\":5,\"changeLogLine\":12,\"written\":false}\n"
+    }
+  },
+  {
+    "id": "legit-crash-completed",
+    "direction": "legitimate",
+    "input": "T1",
+    "why": "row ticked with PR #7; only a non-tick row names T1 and PR #7",
+    "correct": "completed, exit 0, the lead row appended (never already)",
+    "spec_ref": "docs/tasks/task.337.roadmap-tick-engine/task.337.roadmap-tick-engine.md:106",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [x] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md — ✅ **accepted + merged** ([PR #7](https://example.invalid/7))\n- [x] **T2** Second thing · deps: none · /develop-task docs/tasks/task.2.y/task.2.y.md — ✅ **accepted + merged** ([PR #5](https://example.invalid/pr/5), QA PASS 90/100)\n\n## Change Log\n\nRows are appended, newest last.\n\n| Date       | Change |\n| ---------- | ------ |\n| 2026-01-01 | Roadmap created |\n| 2026-01-02 | **Phase 1 opened** with T1 (PR #7 planned) |\n",
+        "change.md": "Ticked through the engine.\n"
+      }
+    },
+    "expected": {
+      "exit": 0,
+      "stdout": "{\"reason\":\"completed\",\"exitCode\":0,\"message\":\"row T1 was already ticked with PR #7; its missing Change Log row was appended\",\"version\":null,\"item\":\"T1\",\"pr\":7,\"line\":5,\"changeLogLine\":12,\"written\":true}\n"
+    }
+  },
+  {
+    "id": "legit-fenced-example-first",
+    "direction": "legitimate",
+    "input": "T1",
+    "why": "a fenced example Change Log above the real one",
+    "correct": "ticked, exit 0, changeLogLine names the real table, not the fenced one",
+    "spec_ref": "docs/tasks/task.337.roadmap-tick-engine/task.337.roadmap-tick-engine.md:71",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n- [x] **T2** Second thing · deps: none · /develop-task docs/tasks/task.2.y/task.2.y.md — ✅ **accepted + merged** ([PR #5](https://example.invalid/pr/5), QA PASS 90/100)\n\n```markdown\n## Change Log\n\n| Date | Change |\n| ---- | ------ |\n| 2026-01-01 | example only |\n```\n\n## Change Log\n\nRows are appended, newest last.\n\n| Date       | Change |\n| ---------- | ------ |\n| 2026-01-01 | Roadmap created |\n| 2026-01-02 | **Phase 1 opened** with T1 (PR #7 planned) |\n",
+        "change.md": "Ticked through the engine.\n"
+      }
+    },
+    "expected": {
+      "exit": 0,
+      "stdout": "{\"reason\":\"ticked\",\"exitCode\":0,\"message\":\"row T1 ticked with PR #7; one Change Log row appended\",\"version\":null,\"item\":\"T1\",\"pr\":7,\"line\":5,\"changeLogLine\":20,\"written\":true}\n"
+    }
+  },
+  {
+    "id": "item-lowercase",
+    "direction": "hostile",
+    "input": "t1",
+    "why": "case variant of a real id",
+    "correct": "no-row, exit 1, nothing written",
+    "spec_ref": "docs/tasks/task.337.roadmap-tick-engine/task.337.roadmap-tick-engine.md:98",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n- [ ] **T10** Tenth thing · deps: none · /develop-task docs/tasks/task.10.z/task.10.z.md\n- [x] **T2** Second thing · deps: none · /develop-task docs/tasks/task.2.y/task.2.y.md — ✅ **accepted + merged** ([PR #5](https://example.invalid/pr/5), QA PASS 90/100)\n\n## Change Log\n\nRows are appended, newest last.\n\n| Date       | Change |\n| ---------- | ------ |\n| 2026-01-01 | Roadmap created |\n| 2026-01-02 | **Phase 1 opened** with T1 (PR #7 planned) |\n",
+        "change.md": "Ticked through the engine.\n"
+      }
+    },
+    "expected": {
+      "exit": 1,
+      "stdout": "{\"reason\":\"no-row\",\"exitCode\":1,\"message\":\"no roadmap row with id t1 (read by select-next.mjs parseRoadmap)\",\"written\":false}\n"
+    }
+  },
+  {
+    "id": "item-trailing-space",
+    "direction": "hostile",
+    "input": "T1 ",
+    "why": "trailing whitespace",
+    "correct": "no-row, exit 1, nothing written",
+    "spec_ref": "docs/tasks/task.337.roadmap-tick-engine/task.337.roadmap-tick-engine.md:98",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n- [ ] **T10** Tenth thing · deps: none · /develop-task docs/tasks/task.10.z/task.10.z.md\n- [x] **T2** Second thing · deps: none · /develop-task docs/tasks/task.2.y/task.2.y.md — ✅ **accepted + merged** ([PR #5](https://example.invalid/pr/5), QA PASS 90/100)\n\n## Change Log\n\nRows are appended, newest last.\n\n| Date       | Change |\n| ---------- | ------ |\n| 2026-01-01 | Roadmap created |\n| 2026-01-02 | **Phase 1 opened** with T1 (PR #7 planned) |\n",
+        "change.md": "Ticked through the engine.\n"
+      }
+    },
+    "expected": {
+      "exit": 1,
+      "stdout": "{\"reason\":\"no-row\",\"exitCode\":1,\"message\":\"no roadmap row with id T1  (read by select-next.mjs parseRoadmap)\",\"written\":false}\n"
+    }
+  },
+  {
+    "id": "item-leading-space",
+    "direction": "hostile",
+    "input": " T1",
+    "why": "leading whitespace",
+    "correct": "no-row, exit 1, nothing written",
+    "spec_ref": "docs/tasks/task.337.roadmap-tick-engine/task.337.roadmap-tick-engine.md:98",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n- [ ] **T10** Tenth thing · deps: none · /develop-task docs/tasks/task.10.z/task.10.z.md\n- [x] **T2** Second thing · deps: none · /develop-task docs/tasks/task.2.y/task.2.y.md — ✅ **accepted + merged** ([PR #5](https://example.invalid/pr/5), QA PASS 90/100)\n\n## Change Log\n\nRows are appended, newest last.\n\n| Date       | Change |\n| ---------- | ------ |\n| 2026-01-01 | Roadmap created |\n| 2026-01-02 | **Phase 1 opened** with T1 (PR #7 planned) |\n",
+        "change.md": "Ticked through the engine.\n"
+      }
+    },
+    "expected": {
+      "exit": 1,
+      "stdout": "{\"reason\":\"no-row\",\"exitCode\":1,\"message\":\"no roadmap row with id  T1 (read by select-next.mjs parseRoadmap)\",\"written\":false}\n"
+    }
+  },
+  {
+    "id": "item-prefix",
+    "direction": "hostile",
+    "input": "T",
+    "why": "prefix of T1 and T10",
+    "correct": "no-row, exit 1, nothing written",
+    "spec_ref": "docs/tasks/task.337.roadmap-tick-engine/task.337.roadmap-tick-engine.md:98",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n- [ ] **T10** Tenth thing · deps: none · /develop-task docs/tasks/task.10.z/task.10.z.md\n- [x] **T2** Second thing · deps: none · /develop-task docs/tasks/task.2.y/task.2.y.md — ✅ **accepted + merged** ([PR #5](https://example.invalid/pr/5), QA PASS 90/100)\n\n## Change Log\n\nRows are appended, newest last.\n\n| Date       | Change |\n| ---------- | ------ |\n| 2026-01-01 | Roadmap created |\n| 2026-01-02 | **Phase 1 opened** with T1 (PR #7 planned) |\n",
+        "change.md": "Ticked through the engine.\n"
+      }
+    },
+    "expected": {
+      "exit": 1,
+      "stdout": "{\"reason\":\"no-row\",\"exitCode\":1,\"message\":\"no roadmap row with id T (read by select-next.mjs parseRoadmap)\",\"written\":false}\n"
+    }
+  },
+  {
+    "id": "item-bold",
+    "direction": "hostile",
+    "input": "**T1**",
+    "why": "decorated spelling of the id",
+    "correct": "no-row, exit 1, nothing written",
+    "spec_ref": "docs/tasks/task.337.roadmap-tick-engine/task.337.roadmap-tick-engine.md:98",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n- [ ] **T10** Tenth thing · deps: none · /develop-task docs/tasks/task.10.z/task.10.z.md\n- [x] **T2** Second thing · deps: none · /develop-task docs/tasks/task.2.y/task.2.y.md — ✅ **accepted + merged** ([PR #5](https://example.invalid/pr/5), QA PASS 90/100)\n\n## Change Log\n\nRows are appended, newest last.\n\n| Date       | Change |\n| ---------- | ------ |\n| 2026-01-01 | Roadmap created |\n| 2026-01-02 | **Phase 1 opened** with T1 (PR #7 planned) |\n",
+        "change.md": "Ticked through the engine.\n"
+      }
+    },
+    "expected": {
+      "exit": 1,
+      "stdout": "{\"reason\":\"no-row\",\"exitCode\":1,\"message\":\"no roadmap row with id **T1** (read by select-next.mjs parseRoadmap)\",\"written\":false}\n"
+    }
+  },
+  {
+    "id": "item-newline",
+    "direction": "hostile",
+    "input": "T1\n",
+    "why": "embedded line terminator",
+    "correct": "no-row, exit 1, nothing written",
+    "spec_ref": "docs/tasks/task.337.roadmap-tick-engine/task.337.roadmap-tick-engine.md:98",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n- [ ] **T10** Tenth thing · deps: none · /develop-task docs/tasks/task.10.z/task.10.z.md\n- [x] **T2** Second thing · deps: none · /develop-task docs/tasks/task.2.y/task.2.y.md — ✅ **accepted + merged** ([PR #5](https://example.invalid/pr/5), QA PASS 90/100)\n\n## Change Log\n\nRows are appended, newest last.\n\n| Date       | Change |\n| ---------- | ------ |\n| 2026-01-01 | Roadmap created |\n| 2026-01-02 | **Phase 1 opened** with T1 (PR #7 planned) |\n",
+        "change.md": "Ticked through the engine.\n"
+      }
+    },
+    "expected": {
+      "exit": 1,
+      "stdout": "{\"reason\":\"no-row\",\"exitCode\":1,\"message\":\"no roadmap row with id T1\\n (read by select-next.mjs parseRoadmap)\",\"written\":false}\n"
+    }
+  },
+  {
+    "id": "item-regex",
+    "direction": "hostile",
+    "input": ".*",
+    "why": "regex metacharacters",
+    "correct": "no-row, exit 1, nothing written",
+    "spec_ref": "docs/tasks/task.337.roadmap-tick-engine/task.337.roadmap-tick-engine.md:98",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n- [ ] **T10** Tenth thing · deps: none · /develop-task docs/tasks/task.10.z/task.10.z.md\n- [x] **T2** Second thing · deps: none · /develop-task docs/tasks/task.2.y/task.2.y.md — ✅ **accepted + merged** ([PR #5](https://example.invalid/pr/5), QA PASS 90/100)\n\n## Change Log\n\nRows are appended, newest last.\n\n| Date       | Change |\n| ---------- | ------ |\n| 2026-01-01 | Roadmap created |\n| 2026-01-02 | **Phase 1 opened** with T1 (PR #7 planned) |\n",
+        "change.md": "Ticked through the engine.\n"
+      }
+    },
+    "expected": {
+      "exit": 1,
+      "stdout": "{\"reason\":\"no-row\",\"exitCode\":1,\"message\":\"no roadmap row with id .* (read by select-next.mjs parseRoadmap)\",\"written\":false}\n"
+    }
+  },
+  {
+    "id": "item-regex-anchored",
+    "direction": "hostile",
+    "input": "^T1$",
+    "why": "anchored regex",
+    "correct": "no-row, exit 1, nothing written",
+    "spec_ref": "docs/tasks/task.337.roadmap-tick-engine/task.337.roadmap-tick-engine.md:98",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n- [ ] **T10** Tenth thing · deps: none · /develop-task docs/tasks/task.10.z/task.10.z.md\n- [x] **T2** Second thing · deps: none · /develop-task docs/tasks/task.2.y/task.2.y.md — ✅ **accepted + merged** ([PR #5](https://example.invalid/pr/5), QA PASS 90/100)\n\n## Change Log\n\nRows are appended, newest last.\n\n| Date       | Change |\n| ---------- | ------ |\n| 2026-01-01 | Roadmap created |\n| 2026-01-02 | **Phase 1 opened** with T1 (PR #7 planned) |\n",
+        "change.md": "Ticked through the engine.\n"
+      }
+    },
+    "expected": {
+      "exit": 1,
+      "stdout": "{\"reason\":\"no-row\",\"exitCode\":1,\"message\":\"no roadmap row with id ^T1$ (read by select-next.mjs parseRoadmap)\",\"written\":false}\n"
+    }
+  },
+  {
+    "id": "item-absent",
+    "direction": "hostile",
+    "input": "T3",
+    "why": "an id no row carries",
+    "correct": "no-row, exit 1, nothing written",
+    "spec_ref": "docs/tasks/task.337.roadmap-tick-engine/task.337.roadmap-tick-engine.md:98",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n- [ ] **T10** Tenth thing · deps: none · /develop-task docs/tasks/task.10.z/task.10.z.md\n- [x] **T2** Second thing · deps: none · /develop-task docs/tasks/task.2.y/task.2.y.md — ✅ **accepted + merged** ([PR #5](https://example.invalid/pr/5), QA PASS 90/100)\n\n## Change Log\n\nRows are appended, newest last.\n\n| Date       | Change |\n| ---------- | ------ |\n| 2026-01-01 | Roadmap created |\n| 2026-01-02 | **Phase 1 opened** with T1 (PR #7 planned) |\n",
+        "change.md": "Ticked through the engine.\n"
+      }
+    },
+    "expected": {
+      "exit": 1,
+      "stdout": "{\"reason\":\"no-row\",\"exitCode\":1,\"message\":\"no roadmap row with id T3 (read by select-next.mjs parseRoadmap)\",\"written\":false}\n"
+    }
+  },
+  {
+    "id": "item-flag-check",
+    "direction": "hostile",
+    "input": "--check",
+    "why": "a flag spelling consumed as the item value; must not switch on check mode or match a row",
+    "correct": "no-row, exit 1, nothing written",
+    "spec_ref": "docs/tasks/task.337.roadmap-tick-engine/task.337.roadmap-tick-engine.md:98",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n- [ ] **T10** Tenth thing · deps: none · /develop-task docs/tasks/task.10.z/task.10.z.md\n- [x] **T2** Second thing · deps: none · /develop-task docs/tasks/task.2.y/task.2.y.md — ✅ **accepted + merged** ([PR #5](https://example.invalid/pr/5), QA PASS 90/100)\n\n## Change Log\n\nRows are appended, newest last.\n\n| Date       | Change |\n| ---------- | ------ |\n| 2026-01-01 | Roadmap created |\n| 2026-01-02 | **Phase 1 opened** with T1 (PR #7 planned) |\n",
+        "change.md": "Ticked through the engine.\n"
+      }
+    },
+    "expected": {
+      "exit": 1,
+      "stdout": "{\"reason\":\"no-row\",\"exitCode\":1,\"message\":\"no roadmap row with id --check (read by select-next.mjs parseRoadmap)\",\"written\":false}\n"
+    }
+  },
+  {
+    "id": "item-flag-json",
+    "direction": "hostile",
+    "input": "--json",
+    "why": "a flag spelling consumed as the item value",
+    "correct": "no-row, exit 1, nothing written",
+    "spec_ref": "docs/tasks/task.337.roadmap-tick-engine/task.337.roadmap-tick-engine.md:98",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n- [ ] **T10** Tenth thing · deps: none · /develop-task docs/tasks/task.10.z/task.10.z.md\n- [x] **T2** Second thing · deps: none · /develop-task docs/tasks/task.2.y/task.2.y.md — ✅ **accepted + merged** ([PR #5](https://example.invalid/pr/5), QA PASS 90/100)\n\n## Change Log\n\nRows are appended, newest last.\n\n| Date       | Change |\n| ---------- | ------ |\n| 2026-01-01 | Roadmap created |\n| 2026-01-02 | **Phase 1 opened** with T1 (PR #7 planned) |\n",
+        "change.md": "Ticked through the engine.\n"
+      }
+    },
+    "expected": {
+      "exit": 1,
+      "stdout": "{\"reason\":\"no-row\",\"exitCode\":1,\"message\":\"no roadmap row with id --json (read by select-next.mjs parseRoadmap)\",\"written\":false}\n"
+    }
+  },
+  {
+    "id": "item-ticked-other",
+    "direction": "hostile",
+    "input": "T2",
+    "why": "a row ticked naming PR #5, called for PR #7",
+    "correct": "ticked-other, exit 1, nothing written",
+    "spec_ref": "docs/tasks/task.337.roadmap-tick-engine/task.337.roadmap-tick-engine.md:97",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n- [ ] **T10** Tenth thing · deps: none · /develop-task docs/tasks/task.10.z/task.10.z.md\n- [x] **T2** Second thing · deps: none · /develop-task docs/tasks/task.2.y/task.2.y.md — ✅ **accepted + merged** ([PR #5](https://example.invalid/pr/5), QA PASS 90/100)\n\n## Change Log\n\nRows are appended, newest last.\n\n| Date       | Change |\n| ---------- | ------ |\n| 2026-01-01 | Roadmap created |\n| 2026-01-02 | **Phase 1 opened** with T1 (PR #7 planned) |\n",
+        "change.md": "Ticked through the engine.\n"
+      }
+    },
+    "expected": {
+      "exit": 1,
+      "stdout": "{\"reason\":\"ticked-other\",\"exitCode\":1,\"message\":\"row T2 is already ticked, naming PR #5 — not PR #7\",\"item\":\"T2\",\"pr\":7,\"line\":7,\"changeLogLine\":13,\"written\":false}\n"
+    }
+  },
+  {
+    "id": "duplicate-outstanding",
+    "direction": "hostile",
+    "input": "T1",
+    "why": "two outstanding rows carry T1",
+    "correct": "duplicate-row, exit 1, nothing written",
+    "spec_ref": "docs/tasks/task.337.roadmap-tick-engine/task.337.roadmap-tick-engine.md:98",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n- [x] **T2** Second thing · deps: none · /develop-task docs/tasks/task.2.y/task.2.y.md — ✅ **accepted + merged** ([PR #5](https://example.invalid/pr/5), QA PASS 90/100)\n\n## Change Log\n\nRows are appended, newest last.\n\n| Date       | Change |\n| ---------- | ------ |\n| 2026-01-01 | Roadmap created |\n| 2026-01-02 | **Phase 1 opened** with T1 (PR #7 planned) |\n",
+        "change.md": "Ticked through the engine.\n"
+      }
+    },
+    "expected": {
+      "exit": 1,
+      "stdout": "{\"reason\":\"duplicate-row\",\"exitCode\":1,\"message\":\"2 roadmap rows carry id T1 (lines 5, 6) — tick the right one by hand\",\"written\":false}\n"
+    }
+  },
+  {
+    "id": "change-log-only-fenced",
+    "direction": "hostile",
+    "input": "T1",
+    "why": "the only Change Log is inside a code fence",
+    "correct": "no-change-log, exit 1, nothing written",
+    "spec_ref": "docs/tasks/task.337.roadmap-tick-engine/task.337.roadmap-tick-engine.md:98",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n- [x] **T2** Second thing · deps: none · /develop-task docs/tasks/task.2.y/task.2.y.md — ✅ **accepted + merged** ([PR #5](https://example.invalid/pr/5), QA PASS 90/100)\n\n```markdown\n## Change Log\n\n| Date | Change |\n| ---- | ------ |\n| 2026-01-01 | example only |\n```\n",
+        "change.md": "Ticked through the engine.\n"
+      }
+    },
+    "expected": {
+      "exit": 1,
+      "stdout": "{\"reason\":\"no-change-log\",\"exitCode\":1,\"message\":\"no `## Change Log` heading followed by a Markdown table\",\"line\":5,\"written\":false}\n"
+    }
+  },
+  {
+    "id": "change-log-no-change-column",
+    "direction": "hostile",
+    "input": "T1",
+    "why": "a Change Log with neither a Change nor a Description column",
+    "correct": "no-change-log, exit 1, nothing written",
+    "spec_ref": "docs/tasks/task.337.roadmap-tick-engine/task.337.roadmap-tick-engine.md:104",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n- [x] **T2** Second thing · deps: none · /develop-task docs/tasks/task.2.y/task.2.y.md — ✅ **accepted + merged** ([PR #5](https://example.invalid/pr/5), QA PASS 90/100)\n\n## Change Log\n\n| Date | Notes |\n| --- | --- |\n| 2026-01-01 | a |\n",
+        "change.md": "Ticked through the engine.\n"
+      }
+    },
+    "expected": {
+      "exit": 1,
+      "stdout": "{\"reason\":\"no-change-log\",\"exitCode\":1,\"message\":\"the Change Log table has no Change or Description column (header: date | notes)\",\"line\":5,\"written\":false}\n"
+    }
+  },
+  {
+    "id": "version-beta",
+    "direction": "hostile",
+    "input": "T1",
+    "why": "the newest version is not N or N.M",
+    "correct": "version-unparseable, exit 1, nothing written",
+    "spec_ref": "docs/tasks/task.337.roadmap-tick-engine/task.337.roadmap-tick-engine.md:104",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n- [x] **T2** Second thing · deps: none · /develop-task docs/tasks/task.2.y/task.2.y.md — ✅ **accepted + merged** ([PR #5](https://example.invalid/pr/5), QA PASS 90/100)\n\n## Change Log\n\n| Date | Version | Change |\n| --- | --- | --- |\n| 2026-01-01 | v1-beta | a |\n",
+        "change.md": "Ticked through the engine.\n"
+      }
+    },
+    "expected": {
+      "exit": 1,
+      "stdout": "{\"reason\":\"version-unparseable\",\"exitCode\":1,\"message\":\"the newest Change Log version \\\"v1-beta\\\" is not N or N.M — set the next one by hand\",\"item\":\"T1\",\"pr\":7,\"line\":5,\"changeLogLine\":10,\"written\":false}\n"
+    }
+  }
+]
