@@ -299,24 +299,23 @@ Results are recorded in the QA report and the gate file.
 **QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-11-28
-**Quality Score**: 80/100
+**Quality Score**: 90/100
 **Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.337.qa.2.roadmap-tick-engine.md](./task.337.qa.2.roadmap-tick-engine.md)
-- **Gate File**: [task.337.gate.2.roadmap-tick-engine.yml](./task.337.gate.2.roadmap-tick-engine.yml)
+- **Full Report**: [task.337.qa.3.roadmap-tick-engine.md](./task.337.qa.3.roadmap-tick-engine.md)
+- **Gate File**: [task.337.gate.3.roadmap-tick-engine.yml](./task.337.gate.3.roadmap-tick-engine.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 23 (unit + integration); fast gate 9078 tests, 9075 pass, 0 fail
+- **Tests Executed**: 28 (unit + integration); fast gate 9083 tests, 0 fail
 - **Phases Verified**: 3/3
 - **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: CONCERNS, Reliability: CONCERNS, Maintainability: PASS
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
-- Cycle 1's T337-QA-1 and T337-QA-2 are fixed and mutation-proven; T337-QA-3 is partly fixed (see T337-QA-8).
-- T337-QA-4 (medium): the Change Log heading regex backtracks for seconds on a long whitespace run.
-- T337-QA-5 (medium): any `PR #n` on a ticked row is read as the tick's PR, so a re-run for another PR appends a false Change Log row.
-- T337-QA-6, -7, -8 (low): a recap naming this PR halts as `self-check-failed`; a newest-first Version column gets a duplicate version; the commit-on-`already` route's crash case cannot reach Step 4 on a develop-next resume.
+- Cycle 2's T337-QA-4, -5, -6 and -8 are fixed and mutation-proven; T337-QA-7 is fixed but over-reaches (T337-QA-9).
+- T337-QA-9 (medium): the version-order check reads every Version cell, so a non-version cell anywhere in the log refuses a tick the gate-2 engine made.
+- T337-QA-10, -11 (low): the heading parse still backtracks when a CR sits mid-line; the timing test's only bound is the spawn budget.
 
 ## Change Log
 
@@ -332,6 +331,8 @@ Results are recorded in the QA report and the gate file.
 | 2026-11-28 |  | QA findings fixed — T337-QA-1 (fence-aware Change Log), T337-QA-2 (selector-style row choice), T337-QA-3 (`already` commits an uncommitted tick); 4 tests added; 1 iteration | qa-fix |
 | 2026-11-28 |  | QA gate CONCERNS (80/100) — 5 findings (2 medium, 3 low) | qa-task |
 | 2026-11-28 |  | QA findings fixed — T337-QA-4 (linear heading parse), T337-QA-5 (only the tick marker names the PR), T337-QA-6 (outstanding + marked row refused), T337-QA-7 (newest-first versions refused), T337-QA-8 (resume wording); 5 tests added; 2 iterations | qa-fix |
+| 2026-11-28 |  | QA gate CONCERNS (90/100) — 3 findings (1 medium, 2 low) | qa-task |
+| 2026-11-28 |  | QA findings fixed — T337-QA-9 (older non-version cells skipped in the order check), T337-QA-10 (heading title sliced by index), T337-QA-11 (fixed in-process timing ceiling); 2 tests added; 1 iteration | qa-fix |
 <!-- change-log-end -->
 
 ## Progress Tracking

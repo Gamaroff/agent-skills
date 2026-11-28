@@ -23,7 +23,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { spawnBudget } from "../spawn-budget.mjs";
+import { loadSensitive, spawnBudget } from "../spawn-budget.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..", "..", "..");
@@ -470,6 +470,33 @@ test("a heading with a 20000-blank run is read in linear time; the log after it 
   assert.equal(parseHeading("#hashtag"), null);
 });
 
+test("parseHeading stays under a fixed in-process ceiling on long blank runs, with and without a mid-line CR (T337-QA-10, -11)", () => {
+  const { parseHeading } = createRequire(import.meta.url)("../roadmap-tick.js");
+  // A fixed ceiling, not the spawn budget: a linear scan of 64k characters takes
+  // well under a millisecond, the backtracking forms took seconds at 16k.
+  const lines = [
+    `# a${" ".repeat(64000)}b`,
+    `# ${" ".repeat(64000)}a\rb`,
+    `#${" \t".repeat(32000)}#`,
+  ];
+  for (const l of lines) {
+    const started = process.hrtime.bigint();
+    parseHeading(l);
+    const ms = Number(process.hrtime.bigint() - started) / 1e6;
+    assert.ok(
+      ms < 250,
+      loadSensitive(
+        `parseHeading on ${JSON.stringify(l.slice(0, 4))}… took ${ms.toFixed(0)} ms (ceiling 250 ms; linear is under 5 ms)`,
+      ),
+    );
+  }
+  assert.equal(parseHeading("# a\rb"), null, "a mid-line CR is not a heading");
+  assert.deepEqual(parseHeading("## Change Log\r"), {
+    depth: 2,
+    title: "Change Log",
+  });
+});
+
 const NOTED = (note) =>
   TWO_COL.replace(
     "- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md",
@@ -525,6 +552,29 @@ test("a newest-first Version column → `version-unparseable`, nothing written; 
   ]);
   const sb2 = sandbox(t, asc);
   assert.equal(tick(sb2, "T1", 7).out.version, "1.2");
+});
+
+test("an older Version cell that is not a version is skipped: 1.0, draft, 1.1 → 1.2 (T337-QA-9); control: a bottom cell that is not a version is still refused", (t) => {
+  const mid = versioned("| Date | Version | Change | Author |", [
+    "| 2026-01-01 | 1.0 | a | Claude |",
+    "| 2026-01-02 | draft | b | Claude |",
+    "| 2026-01-03 | 1.1 | c | Claude |",
+  ]);
+  const sb = sandbox(t, mid);
+  const r = tick(sb, "T1", 7);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.out.reason, "ticked");
+  assert.equal(r.out.version, "1.2");
+  const bottom = versioned("| Date | Version | Change | Author |", [
+    "| 2026-01-01 | 1.0 | a | Claude |",
+    "| 2026-01-02 | draft | b | Claude |",
+  ]);
+  const sb2 = sandbox(t, bottom);
+  const r2 = tick(sb2, "T1", 7);
+  assert.equal(r2.status, 1, r2.stderr);
+  assert.equal(r2.out.reason, "version-unparseable");
+  assert.match(r2.out.message, /"draft"/);
+  assert.equal(readFileSync(sb2.file, "utf8"), bottom);
 });
 
 test("a four-backtick fence holding three-backtick lines and a Change Log stays fenced", (t) => {

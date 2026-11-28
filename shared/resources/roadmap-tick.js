@@ -67,9 +67,15 @@ const { locateSelector } = require("./registry-tick.js");
 
 const VERSION_RE = /^(\d+)(?:\.(\d+))?$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-// Linear on any input: no two quantifiers compete for the same characters
-// (T337-QA-4). The closing `#` run and the trailing blanks are stripped by hand.
-const HEADING_OPEN_RE = /^(#{1,6})\s+(.*)$/;
+// Only the opening `#` run is matched; the title is sliced by index and its
+// trailing blanks and closing `#` run are stripped by hand, so no quantifier
+// ever backtracks over the line (T337-QA-4, T337-QA-10).
+const HEADING_OPEN_RE = /^#{1,6}/;
+// The characters `.` does not match: a title holding one is not a heading, as
+// in select-next's HEADING_RE. Built from code points so the source stays ASCII.
+const LINE_END_CHARS = ["\r", "\n", String.fromCharCode(0x2028, 0x2029)].join(
+  "",
+);
 const CHANGE_LOG_TITLE_RE = /^(?:\d+[.)]?\s*)?change\s*log$/i;
 const ROW_BOX_RE = /^(\s*[-*]\s*)\[[ xX]\]/;
 // The marker this engine writes on a ticked row. Only it says which PR ticked
@@ -80,14 +86,18 @@ const TICK_MARKER_RE = /\*\*accepted \+ merged\*\* \(\[PR #(\d+)\]\(/g;
 function parseHeading(line) {
   const m = HEADING_OPEN_RE.exec(line);
   if (!m) return null;
-  const t = m[2];
+  const depth = m[0].length;
+  if (depth === line.length || !/\s/.test(line[depth])) return null;
+  // A trailing CR is a blank, as `\s*$` read it; one mid-line is not.
+  const t = line.slice(depth + 1).replace(/\r$/, "");
+  for (const c of LINE_END_CHARS) if (t.includes(c)) return null;
   const blank = (c) => c === " " || c === "\t";
   let end = t.length;
   while (end > 0 && blank(t[end - 1])) end--;
   let hashes = end;
   while (hashes > 0 && t[hashes - 1] === "#") hashes--;
   if (hashes < end && (hashes === 0 || blank(t[hashes - 1]))) end = hashes;
-  return { depth: m[1].length, title: t.slice(0, end).trim() };
+  return { depth, title: t.slice(0, end).trim() };
 }
 
 /** The PRs a row's tick marker names (never a PR its note mentions). */
@@ -197,23 +207,28 @@ function findChangeLog(lines) {
 /**
  * The next version after the bottom non-empty Version cell. The bottom one is
  * the newest only when the column ascends toward the bottom; a table written
- * newest-first would get a duplicate, so it is refused (T337-QA-7).
+ * newest-first would get a duplicate, so it is refused (T337-QA-7). Only the
+ * bottom cell has to be a version, as before: an older cell that is not one
+ * (a "draft", a "—") is history, not order, and is skipped (T337-QA-9).
  */
 function nextVersion(lines, log, versionCol) {
   const seen = [];
+  let bottom = null;
   for (let k = log.headerLine + 2; k <= log.lastLine; k++) {
     const cells = splitCells(lines[k].replace(/\r$/, ""));
     const v = (cells[versionCol] || "").trim();
     if (!v) continue;
+    bottom = v;
     const m = v.match(VERSION_RE);
-    if (!m) return { ok: false, found: v };
+    if (!m) continue;
     seen.push({
       v,
       major: Number(m[1]),
       minor: m[2] === undefined ? null : Number(m[2]),
     });
   }
-  if (seen.length === 0) return { ok: false, found: null };
+  if (bottom === null) return { ok: false, found: null };
+  if (!VERSION_RE.test(bottom)) return { ok: false, found: bottom };
   const key = (s) => [s.major, s.minor === null ? -1 : s.minor];
   const less = (a, b) => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
   for (let i = 1; i < seen.length; i++)
@@ -333,7 +348,7 @@ function tickRoadmap(text, opts, parseRoadmap) {
           ? "the Change Log has a Version column but no row with a version to increment"
           : v.descending
             ? `the Change Log's versions do not ascend toward the bottom ("${v.descending}" is followed by "${v.found}") — append and number the row by hand`
-            : `the Change Log version "${v.found}" is not N or N.M — set the next one by hand`,
+            : `the newest Change Log version "${v.found}" is not N or N.M — set the next one by hand`,
         facts,
       );
     version = v.version;
