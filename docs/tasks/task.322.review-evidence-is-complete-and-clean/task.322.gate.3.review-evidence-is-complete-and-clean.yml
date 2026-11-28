@@ -1,0 +1,82 @@
+schema: 2
+task: 'task.322.review-evidence-is-complete-and-clean'
+task_title: 'QA lists every new test, and reviewers end only their own processes'
+gate: CONCERNS
+status_reason: 'Cycle 2 fixes hold and are mutation-proved, and the red-first table checks ok (25/25). The re-review found three reproduced gaps in red-first.js: one medium (an empty TAP stream reads as no new tests) and two low (suite summary lines listed; REASONS omits needs-own-tap).'
+reviewer: 'QA Engineer'
+head: '9016f76bd0d4c1d2e442c44ec64b7e87fe6eb81b'
+updated: '2026-11-28T23:18:38Z'
+
+top_issues:
+  - id: 'T322-QA-8'
+    severity: medium
+    file: 'shared/resources/red-first.js'
+    finding: 'tap with an empty head (or own) TAP stream exits 0 and lists [], the same output as a real run with nothing new (reproduced; control: the base stream as head → rc 0, []). The listing block discards node stderr and cannot use its exit code, so a runner that wrote nothing drops its file''s tests silently. Origin: code-review CR-2 (confidence medium, unchanged), reproduced by QA (5d).'
+    suggested_action: 'Refuse a head or own stream with no top-level plan line (1..N) with its own reason; add a red case and a control.'
+    suggested_owner: dev
+    status: open
+  - id: 'T322-QA-9'
+    severity: low
+    file: 'shared/resources/red-first.js'
+    finding: 'A new describe("s", () => it("a")) lists s > a and s (reproduced on node 26; control: a flat new test lists one entry). Severity lowered from the reviewer''s medium: the suite goes red with its child, so a proof exists; the impact is extra rows, never a hidden test. Origin: code-review CR-1, reproduced by QA.'
+    suggested_action: 'Leave out a TAP line whose diagnostic block carries type: suite; update the suite-path test''s expected list.'
+    suggested_owner: dev
+    status: open
+  - id: 'T322-QA-10'
+    severity: low
+    file: 'shared/resources/red-first.js'
+    finding: 'The exported REASONS list omits needs-own-tap, which main emits with exit 3 (checked: line 547). Origin: code-review CR-3 (cleanup).'
+    suggested_action: 'Add needs-own-tap to REASONS and to the header reason table.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 80
+
+evidence:
+  tests_reviewed: 25
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: [1]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: internal
+    internal_reason: 'shared/resources/red-first.js#check reads only artefacts this pipeline writes — the names file the mutation-proving.md listing block writes and the QA report this skill writes; no corpus sink models a QA-report table, and markdown-structure models the implementation report, whose legitimate cases this check would refuse as the wrong document.'
+    boundary_signals: []
+    notes: 'Unchanged from cycles 1 and 2.'
+  performance:
+    status: PASS
+    notes: 'Unchanged.'
+  reliability:
+    status: CONCERNS
+    notes: 'T322-QA-8: a runner that writes nothing is indistinguishable from a file with nothing new.'
+  maintainability:
+    status: PASS
+    notes: 'The proof grammar replaced per-shape rules; no finding this cycle is in hasProof.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T322-QA-8 with a red test and a control.'
+      refs: ['shared/resources/red-first.js', 'shared/resources/tests/red-first.test.mjs']
+  future:
+    - action: 'Fix T322-QA-9 and T322-QA-10.'
+      refs: ['shared/resources/red-first.js']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T322-QA-8 fixed and re-reviewed']

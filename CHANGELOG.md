@@ -14,7 +14,10 @@ All notable changes to this project will be documented in this file. Format foll
   in a scratch worktree, and each new test is `red`, `green` (a skip counts as green) or
   `load-failure`. A test is named by its suite path (`suite > test`), and tests are counted, so a
   second test on a path the base has is listed. A moved test file is listed under its new path, and
-  lines in a YAML diagnostic block are not read as tests. `red-first.js table` writes the QA
+  lines in a YAML diagnostic block are not read as tests, nor is a `describe` suite's own summary
+  line. A test file whose TAP has no plan line (the runner did not finish) is refused as
+  `no-report`, so the listing halts instead of reading it as a file that adds nothing.
+  `red-first.js table` writes the QA
   report's rows and `red-first.js check` compares them with the list: `missing` names each test with
   no row, `unproven` each `green` or `load-failure` row with no proof of the form
   `<mutation> → <test that went red> → <outcome>` whose outcome is exactly `covered`, `no-tests` an

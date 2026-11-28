@@ -19,7 +19,12 @@
  *           --own-tap   the head's version over the head's source; read only when --head-tap is a
  *                       load failure, for the names the failed load hid. Without it a load failure
  *                       exits 3 (`needs-own-tap`) and writes nothing
- *         A new test is a name the head reports and the base does not. Its `result` is `red`
+ *         A --head-tap or --own-tap with no top-level plan line (`1..N`) exits 2 (`no-report`) and
+ *         writes nothing: node writes the plan even for a file with no tests, so a stream without
+ *         one is a runner that did not finish, not a file that adds nothing (T322-QA-8).
+ *         A new test is a name the head reports and the base does not. A suite's own summary line
+ *         (its diagnostic says `type: 'suite'`) is not a test: it fails only when a test in it
+ *         fails (T322-QA-9). Its `result` is `red`
  *         (`not ok` in --head-tap), `green` (`ok`, or a `# SKIP` / `# TODO` directive: a skipped
  *         test is neither red nor green, so it is treated as green and needs a proof), or
  *         `load-failure` (the file did not load over the merge base's source).
@@ -41,12 +46,15 @@
  *   ok           0   every entry has a row, and every `green` or `load-failure` row names a proof
  *   usage        2   an unreadable or malformed input, or a bad argument
  *
+ * `tap` answers `ok` (exit 0), `usage` (2), `no-report` (2) or `needs-own-tap` (3).
+ *
  * A row is a line of a Markdown table whose header names a `File` and a `Test` column, outside any
  * fenced block (the fence rule of `criteria-section.js`). The key is the file and the test name,
  * each trimmed, `\|` undone, a newline read as a space, and one surrounding code span removed from
- * the file. A test name is its suite path (`suite > test`). A proof counts when the outcome token of
- * the row's Proof cell — the text after its last `→` or `·` — is exactly `covered`, the one outcome
- * token of `mutation-proving.md` that means a held proof. `subject absent` in the Why column meets a
+ * the file. A test name is its suite path (`suite > test`). A proof counts when the row's Proof cell
+ * reads `<mutation> → <test that went red> → <outcome>` and its outcome token is exactly `covered`,
+ * the one outcome token of `mutation-proving.md` that means a held proof (see hasProof).
+ * `subject absent` in the Why column meets a
  * red-first criterion and is not a mutation proof.
  *
  * Peer of `finalise-record-preflight.js`: `--json` prints a `reason`; read `reason`, never the exit
@@ -65,6 +73,8 @@ const REASONS = Object.freeze([
   "unproven",
   "no-tests",
   "usage",
+  "no-report",
+  "needs-own-tap",
 ]);
 const COLUMNS = Object.freeze([
   "File",
@@ -84,6 +94,9 @@ class UsageError extends Error {}
 // `tap` met a load failure and was given no --own-tap: exit 3, so a caller can run the head's own
 // tree and call again, and tell this apart from a usage error (exit 2).
 class NeedsOwnTap extends Error {}
+// A head or own TAP stream with no top-level plan: the runner did not finish. Exit 2, like a usage
+// error, because nothing was read; its own reason, because the remedy is to rerun, not to fix a call.
+class NoReport extends Error {}
 
 // ---- keys ------------------------------------------------------------------------------------
 
@@ -342,18 +355,29 @@ function readTap(text) {
   const out = [];
   const suites = [];
   // A test's YAML diagnostic block runs from a `---` line to the `...` at the same indent. Its lines
-  // are data (an error message can quote `ok 1 - x`), never test lines (T322-QA-6).
+  // are data (an error message can quote `ok 1 - x`), never test lines (T322-QA-6). The one key read
+  // from it is the block's own `type: 'suite'`, which marks the test line just above as a suite.
   let yamlEnd = null;
+  let yamlKey = null;
+  let yamlOwner = -1;
+  let lastWasTest = false;
+  const suiteLines = new Set();
   for (const line of String(text ?? "").split(/\r?\n/)) {
     if (yamlEnd !== null) {
       if (line === yamlEnd) yamlEnd = null;
+      else if (yamlOwner >= 0 && line === `${yamlKey}type: 'suite'`)
+        suiteLines.add(yamlOwner);
       continue;
     }
     const y = /^( *)---$/.exec(line);
     if (y) {
       yamlEnd = `${y[1]}...`;
+      yamlKey = y[1];
+      yamlOwner = lastWasTest ? out.length - 1 : -1;
+      lastWasTest = false;
       continue;
     }
+    lastWasTest = false;
     const s = /^( *)# Subtest: (.*)$/.exec(line);
     if (s) {
       const depth = Math.floor(s[1].length / TAP_INDENT);
@@ -379,8 +403,16 @@ function readTap(text) {
       directive,
       depth,
     });
+    lastWasTest = true;
   }
-  return out;
+  // A suite's summary line fails only when a test in it fails, so it is not a test of its own
+  // (T322-QA-9). Its name still prefixes its children's paths through the `# Subtest:` lines.
+  return out.filter((_, i) => !suiteLines.has(i));
+}
+
+/** Node writes a top-level plan (`1..N`) at the end of every run it finishes, even one with no tests. */
+function hasPlan(text) {
+  return /^1\.\.\d+[ \t]*$/m.test(String(text ?? ""));
 }
 
 const sameFile = (a, b) => a.replace(/^\.\//, "") === b.replace(/^\.\//, "");
@@ -410,11 +442,20 @@ function readRequired(file, label) {
 
 function tapEntries(file, baseTap, headTap, ownTap) {
   const base = readTap(baseTap).filter((l) => !sameFile(l.name, file));
+  // An empty or cut-off stream would list nothing, exactly like a file that adds nothing (T322-QA-8).
+  if (!hasPlan(headTap))
+    throw new NoReport(
+      `${file}: the head's TAP has no plan line (1..N) — the runner did not finish; rerun it and read its stderr`,
+    );
   const head = readTap(headTap);
   if (isLoadFailure(head, file)) {
     if (ownTap === null)
       throw new NeedsOwnTap(
         `${file} failed to load over the merge base: run it in the head's own tree and pass --own-tap`,
+      );
+    if (!hasPlan(ownTap))
+      throw new NoReport(
+        `${file}: the head's own TAP has no plan line (1..N) — the runner did not finish; rerun it and read its stderr`,
       );
     const own = readTap(ownTap).filter((l) => !sameFile(l.name, file));
     return newTests(file, base, own, () => "load-failure");
@@ -543,6 +584,13 @@ function main(argv) {
     }
     throw new UsageError(`unknown command: ${opts.cmd ?? "(none)"}`);
   } catch (err) {
+    if (err instanceof NoReport) {
+      return emit(opts.json, {
+        reason: "no-report",
+        exitCode: 2,
+        message: err.message,
+      });
+    }
     if (err instanceof NeedsOwnTap) {
       return emit(opts.json, {
         reason: "needs-own-tap",

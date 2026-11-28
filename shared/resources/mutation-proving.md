@@ -563,8 +563,12 @@ base's. Names come from the runner, so the rule does not depend on a language. A
 name is the test's suite path (`suite > test`), so a test is new when its leaf name
 exists only under another suite. Tests are counted, so a second test with a suite
 path the base already has is new, and one path listed for several tests takes the
-result that needs a proof. Lines in a test's YAML diagnostic block are not tests. A
-moved test file is a new path: every test in it is listed. Each
+result that needs a proof. Lines in a test's YAML diagnostic block are not tests,
+and neither is a suite's own summary line (node marks it `type: 'suite'`): a suite
+fails only when a test in it fails. A run whose TAP has no top-level plan (`1..N`)
+did not finish, so `tap` refuses it (`no-report`) and the block halts, rather than
+read it as a file that adds nothing. A moved test file is a new path: every test in
+it is listed. Each
 new test gets a result, measured with **the head's test file over the merge base's
 source**:
 

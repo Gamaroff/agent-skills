@@ -224,6 +224,7 @@ test("two tests with one suite path are counted: a second copy of a base path is
       ...children,
       "    1..2",
       "ok 1 - s",
+      "1..1",
       "",
     ].join("\n");
   const dir = scratch(t);
@@ -292,6 +293,7 @@ test("a YAML diagnostic block is data: an error that quotes TAP test lines adds 
       "  ...",
       "# Subtest: after",
       "ok 2 - after",
+      "1..2",
       "",
     ].join("\n"),
   );
@@ -332,6 +334,7 @@ test("a test is keyed on its suite path: a leaf name new under another suite is 
       ]),
       "# Subtest: top",
       `ok ${suites.length + 1} - top`,
+      `1..${suites.length + 1}`,
       "",
     ].join("\n");
   const dir = scratch(t);
@@ -354,10 +357,103 @@ test("a test is keyed on its suite path: a leaf name new under another suite is 
   assert.equal(r.status, 0, r.stdout + r.stderr);
   // Should not merge: `s2 > t` is a new test although `s1 > t` has its leaf name.
   // Should merge: `s1 > t` and the top-level `top` are in both and are not listed.
+  // `s2` is a parent test, not a suite (no `type: 'suite'`), so it is listed too.
   assert.deepEqual(
     JSON.parse(fs.readFileSync(out, "utf8")).map((e) => e.name),
     ["s2 > t", "s2"],
   );
+});
+
+test("real node TAP: a new describe lists its tests and not the suite; a parent test is still listed", (t) => {
+  // Node's own output, not a hand-written stream: the suite marker is node's `type: 'suite'`.
+  const dir = scratch(t);
+  const run = (name, src) => {
+    fs.writeFileSync(path.join(dir, name), src);
+    const env = { ...process.env };
+    delete env.NODE_TEST_CONTEXT;
+    const r = spawnSync(
+      process.execPath,
+      ["--test", "--test-reporter=tap", name],
+      { cwd: dir, encoding: "utf8", env, timeout: SPAWN_TIMEOUT_MS },
+    );
+    const tapFile = path.join(dir, `${name}.tap`);
+    fs.writeFileSync(tapFile, r.stdout);
+    return tapFile;
+  };
+  const base = run(
+    "base.test.mjs",
+    'import { test } from "node:test";\ntest("old", () => {});\n',
+  );
+  const head = run(
+    "head.test.mjs",
+    'import { test, describe, it } from "node:test";\ntest("old", () => {});\n' +
+      'describe("s", () => { it("a", () => {}); });\n' +
+      'test("p", async (t) => { await t.test("c", () => {}); });\n',
+  );
+  const out = path.join(dir, "names.json");
+  const r = cli([
+    "tap",
+    "--file",
+    A,
+    "--base-tap",
+    base,
+    "--head-tap",
+    head,
+    "--out",
+    out,
+  ]);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  // Must now catch: the suite `s` is not a test of its own (T322-QA-9).
+  // Must still list: `s > a`, and the parent test `p` with its child.
+  assert.deepEqual(
+    JSON.parse(fs.readFileSync(out, "utf8")).map((e) => e.name),
+    ["s > a", "p > c", "p"],
+  );
+});
+
+test("a TAP stream with no plan line → no-report, exit 2, nothing written; a real run that adds nothing → ok, []", (t) => {
+  const dir = scratch(t);
+  const baseTap = path.join(dir, "base.tap");
+  const out = path.join(dir, "names.json");
+  const planned = "TAP version 13\n# Subtest: old\nok 1 - old\n1..1\n";
+  fs.writeFileSync(baseTap, planned);
+  const tapWith = (head, extra = []) => {
+    const headTap = path.join(dir, "head.tap");
+    fs.writeFileSync(headTap, head);
+    return cli([
+      "tap",
+      "--file",
+      A,
+      "--base-tap",
+      baseTap,
+      "--head-tap",
+      headTap,
+      "--out",
+      out,
+      "--json",
+      ...extra,
+    ]);
+  };
+  // Must now catch: an empty stream, and one cut off before its plan (T322-QA-8).
+  for (const head of ["", "TAP version 13\n# Subtest: old\nok 1 - old\n"]) {
+    const r = tapWith(head);
+    assert.equal(r.status, 2, r.stdout + r.stderr);
+    assert.equal(r.json.reason, "no-report");
+    assert.equal(fs.existsSync(out), false);
+  }
+  // Must now catch: a load failure whose own-tree stream has no plan.
+  const ownTap = path.join(dir, "own.tap");
+  fs.writeFileSync(ownTap, "");
+  const lf = tapWith(
+    `TAP version 13\n# Subtest: ${A}\nnot ok 1 - ${A}\n1..1\n`,
+    ["--own-tap", ownTap],
+  );
+  assert.equal(lf.status, 2, lf.stdout + lf.stderr);
+  assert.equal(lf.json.reason, "no-report");
+  // Must still hold: a finished run with nothing new is ok and lists nothing.
+  const clean = tapWith(planned);
+  assert.equal(clean.status, 0, clean.stdout + clean.stderr);
+  assert.deepEqual(JSON.parse(fs.readFileSync(out, "utf8")), []);
 });
 
 test("a load-failure entry with a proof → ok, and without one → unproven", (t) => {
