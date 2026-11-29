@@ -558,28 +558,33 @@ and `/finalise` found 45 new tests in no row (obs #177). Run this procedure only
 a criterion asks for red-first evidence; the QA step reads the criteria and decides.
 
 **The list.** For each test file the branch adds or changes, the new tests are the
-names the runner reports for the head's version of the file and not for the merge
-base's. Names come from the runner, so the rule does not depend on a language. A
+names the runner reports for the head's version of the file, run in the head's own
+tree, and not for the merge base's. The names always come from the head's own tree:
+a run over the merge base's source cannot be trusted to name them, because a file
+that does not load names none, a `describe` that throws hides the tests after the
+throw, and a file that declares tests from what the subject provides declares none
+there and fails nothing. Names come from the runner, so the rule does not depend on a language. A
 name is the test's suite path (`suite > test`), so a test is new when its leaf name
 exists only under another suite. Tests are counted, so a second test with a suite
 path the base already has is new, and one path listed for several tests takes the
 result that needs a proof. Lines in a test's YAML diagnostic block are not tests,
-and neither is a suite's own summary line (node marks it `type: 'suite'`): a suite
-fails only when a test in it fails. `tap` lists tests only from a run that
-finished and loaded the file, and it refuses every other run, so the block halts
-and never reads it as a file that adds nothing. A run whose TAP has no top-level
-plan (`1..N`) did not finish (`no-report`). A file that fails to load over the
-merge base and also in the head's own tree has no run that names its tests
-(`own-load-failure`). A moved test file is a new path: every test in
-it is listed. Each
-new test gets a result, measured with **the head's test file over the merge base's
-source**:
+and neither is a suite's own summary line (node marks it `type: 'suite'`). A suite
+that fails only because a test in it failed is marked `failureType: 'subtestsFailed'`;
+one that fails for any other reason ran code of its own that threw (a `describe`
+callback, or a hook), and the tests after the throw are not in the run. `tap`
+takes names only from an own-tree run that finished and hid none, and it refuses
+every other run, so the block halts and never reads it as a file that adds
+nothing. A run whose TAP has no top-level plan (`1..N`) did not finish
+(`no-report`). An own-tree run in which the file does not load, or a suite threw,
+does not name every test (`own-load-failure`). A moved test file is a new path:
+every test in it is listed. Each new test gets a result, measured with **the
+head's test file over the merge base's source**:
 
 | Result | When | What it shows |
 | :-- | :-- | :-- |
 | `red` | the test fails | red before the change. If the subject does not exist on the merge base, write `subject absent` in the Why column: that meets the criterion and is **not** a mutation proof |
 | `green` | the test passes, or is skipped | the test does not see the change. It needs a proof from the procedure above whose outcome is `covered` |
-| `load-failure` | the file does not load over the merge base's source | nothing about each test. The names come from the head's own tree, and each row needs a proof |
+| `load-failure` | the run over the merge base's source did not run the test: the file does not load there, the test is not declared there, or its suite threw | nothing about the test. Each row needs a proof |
 
 **The run.** In a scratch directory, never the working tree. The block lists, runs
 and writes the names file with `red-first.js`; the commands are `node --test`'s.
@@ -597,6 +602,8 @@ BASE="{merge-base}"; HEAD_SHA="{head}"; SCRATCH="{scratch}"; RF="{red-first}"; O
 rm -f "$OUT"
 git worktree add -q --detach "$SCRATCH/base" "$BASE" \
   || { echo "HALT: cannot add a worktree at $BASE"; exit 1; }
+git worktree add -q --detach "$SCRATCH/head" "$HEAD_SHA" \
+  || { git worktree remove --force "$SCRATCH/base"; echo "HALT: cannot add a worktree at $HEAD_SHA"; exit 1; }
 FAILED=""
 # --no-renames: under rename detection a moved test file is `R` and the filter would drop it and
 # every test it adds. Without it, the head path is `A`, and its tests are all listed as new.
@@ -612,33 +619,27 @@ while [ -z "$FAILED" ] && IFS= read -r f; do
   # The head's version of the file, over the merge base's source.
   git -C "$SCRATCH/base" checkout -q "$HEAD_SHA" -- "$f" || { FAILED="cannot check out $f at $HEAD_SHA"; break; }
   (cd "$SCRATCH/base" && command node --test --test-reporter=tap "$f") > "$SCRATCH/head.tap" 2>/dev/null
-  command node "$RF" tap --file "$f" --base-tap "$SCRATCH/base.tap" --head-tap "$SCRATCH/head.tap" --out "$OUT"
+  # The names come from the head's own tree; the run above gives only results.
+  (cd "$SCRATCH/head" && command node --test --test-reporter=tap "$f") > "$SCRATCH/own.tap" 2>/dev/null
+  command node "$RF" tap --file "$f" --base-tap "$SCRATCH/base.tap" --head-tap "$SCRATCH/head.tap" \
+    --own-tap "$SCRATCH/own.tap" --out "$OUT"
   rc=$?
-  if [ "$rc" -eq 3 ]; then
-    # A load failure hides the names: take them from the head's own tree.
-    [ -d "$SCRATCH/head" ] || git worktree add -q --detach "$SCRATCH/head" "$HEAD_SHA" \
-      || { FAILED="cannot add a worktree at $HEAD_SHA"; break; }
-    (cd "$SCRATCH/head" && command node --test --test-reporter=tap "$f") > "$SCRATCH/own.tap" 2>/dev/null
-    command node "$RF" tap --file "$f" --base-tap "$SCRATCH/base.tap" --head-tap "$SCRATCH/head.tap" \
-      --own-tap "$SCRATCH/own.tap" --out "$OUT"
-    rc=$?
-  fi
   [ "$rc" -eq 0 ] || { FAILED="red-first.js could not read the TAP of $f (exit $rc)"; break; }
 done < "$SCRATCH/files.txt"
 git worktree remove --force "$SCRATCH/base"
-[ -d "$SCRATCH/head" ] && git worktree remove --force "$SCRATCH/head"
+git worktree remove --force "$SCRATCH/head"
 [ -z "$FAILED" ] || { echo "HALT: $FAILED"; exit 1; }
 [ -f "$OUT" ] || echo "[]" > "$OUT"
 echo "names: $OUT"
 ```
 
-Neither worktree has installed dependencies: `$SCRATCH/base`, and `$SCRATCH/head`,
-which the block adds when a file fails to load. A suite that needs them gets a link
-in each, after its `worktree add`: `ln -s "$PWD/node_modules" "$SCRATCH/base/node_modules"`
-and the same for `$SCRATCH/head`. Each link is removed with its worktree. Without
-the head's link, every file that fails over the merge base also fails in its own
-tree, and `tap` halts the block with `own-load-failure`. Run it where the project runs heavy jobs: only the test
-files the branch adds or changes are run, but a slow suite is still slow.
+Neither worktree, `$SCRATCH/base` or `$SCRATCH/head`, has installed dependencies. A
+suite that needs them gets a link in each, after its `worktree add`:
+`ln -s "$PWD/node_modules" "$SCRATCH/base/node_modules"` and the same for
+`$SCRATCH/head`. Each link is removed with its worktree. Without the head's link,
+a file that needs a dependency fails to load in its own tree, and `tap` halts the
+block with `own-load-failure`. Run it where the project runs heavy jobs: each test
+file the branch adds or changes runs twice, and a slow suite is still slow.
 
 **The table.** `red-first.js table --names <out>` prints one row per new test, in
 the form the check reads. Paste it into the QA report, fill the Why column for each

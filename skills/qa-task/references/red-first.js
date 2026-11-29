@@ -16,18 +16,20 @@
  *           --base-tap  the merge base's version of the file, run over the merge base's source
  *                       (an absent or empty file: the test file is new on the branch)
  *           --head-tap  the head's version of the file, run over the merge base's source
- *           --own-tap   the head's version over the head's source; read only when --head-tap is a
- *                       load failure, for the names the failed load hid. Without it a load failure
- *                       exits 3 (`needs-own-tap`) and writes nothing
+ *           --own-tap   the head's version over the head's source: the run that NAMES the tests.
+ *                       Required; without it `tap` exits 3 (`needs-own-tap`) and writes nothing.
+ *                       --head-tap gives results only (see the table above tapEntries)
  *         A --head-tap or --own-tap with no top-level plan line (`1..N`) exits 2 (`no-report`) and
  *         writes nothing: node writes the plan even for a file with no tests, so a stream without
  *         one is a runner that did not finish, not a file that adds nothing (T322-QA-8).
- *         A new test is a name the head reports and the base does not. A suite's own summary line
- *         (its diagnostic says `type: 'suite'`) is not a test: it fails only when a test in it
- *         fails (T322-QA-9). Its `result` is `red`
- *         (`not ok` in --head-tap), `green` (`ok`, or a `# SKIP` / `# TODO` directive: a skipped
- *         test is neither red nor green, so it is treated as green and needs a proof), or
- *         `load-failure` (the file did not load over the merge base's source).
+ *         A new test is a name the own run reports and the base does not. A suite's own summary
+ *         line (its diagnostic says `type: 'suite'`) is not a test (T322-QA-9). An own run in which
+ *         the file did not load, or a suite failed for a reason other than `subtestsFailed` (it
+ *         threw outside its tests and hid some), exits 2 (`own-load-failure`). Its `result` is
+ *         `red` (`not ok` in --head-tap), `green` (`ok`, or a `# SKIP` / `# TODO` directive: a
+ *         skipped test is neither red nor green, so it is treated as green and needs a proof), or
+ *         `load-failure` (--head-tap did not run it: the file did not load over the merge base's
+ *         source, the test was never declared there, or its suite threw).
  *
  *   table --names <names.json>
  *         Print the QA report's table, one row per entry, in the form `check` reads. The Why and
@@ -356,21 +358,43 @@ const TAP_INDENT = 4;
  * name holds ` > ` can share a path with a nested one; the separator is chosen to make that rare.
  */
 function readTap(text) {
+  return parseTap(text).lines;
+}
+
+/**
+ * readTap's lines, and whether the stream hides tests: `hides` is true when a suite failed for a
+ * reason of its own. Node gives a failing suite `failureType: 'subtestsFailed'` when it failed only
+ * because a test in it failed, and every test it holds is then in the stream. Any other failing suite
+ * ran code of its own that threw: a describe callback (`testCodeFailure`), whose tests after the throw
+ * were never declared, or a hook (`hookFailed`). Those tests are not in the stream, and a suite with no
+ * test line shows nothing at all (T322-QA-14), so the stream is read as one that did not load. The
+ * rule names the one reason that proves nothing is hidden, not the reasons that hide: a reason node
+ * adds later is read as hiding, which asks for the own tree instead of listing too little.
+ */
+function parseTap(text) {
   const out = [];
   const suites = [];
   // A test's YAML diagnostic block runs from a `---` line to the `...` at the same indent. Its lines
-  // are data (an error message can quote `ok 1 - x`), never test lines (T322-QA-6). The one key read
-  // from it is the block's own `type: 'suite'`, which marks the test line just above as a suite.
+  // are data (an error message can quote `ok 1 - x`), never test lines (T322-QA-6). Two keys are read
+  // from it: `type: 'suite'`, which marks the test line just above as a suite, and its `failureType`.
   let yamlEnd = null;
   let yamlKey = null;
   let yamlOwner = -1;
   let lastWasTest = false;
   const suiteLines = new Set();
+  const failureOf = new Map();
   for (const line of String(text ?? "").split(/\r?\n/)) {
     if (yamlEnd !== null) {
       if (line === yamlEnd) yamlEnd = null;
       else if (yamlOwner >= 0 && line === `${yamlKey}type: 'suite'`)
         suiteLines.add(yamlOwner);
+      else if (yamlOwner >= 0 && line.startsWith(`${yamlKey}failureType: `))
+        failureOf.set(
+          yamlOwner,
+          line
+            .slice(`${yamlKey}failureType: `.length)
+            .replace(/^'(.*)'$/, "$1"),
+        );
       continue;
     }
     const y = /^( *)---$/.exec(line);
@@ -409,9 +433,19 @@ function readTap(text) {
     });
     lastWasTest = true;
   }
-  // A suite's summary line fails only when a test in it fails, so it is not a test of its own
-  // (T322-QA-9). Its name still prefixes its children's paths through the `# Subtest:` lines.
-  return out.filter((_, i) => !suiteLines.has(i));
+  // A suite's summary line is not a test of its own (T322-QA-9). Its name still prefixes its
+  // children's paths through the `# Subtest:` lines. One that failed for a reason of its own hides
+  // tests (see parseTap).
+  const hides = [...suiteLines].some(
+    (i) => !out[i].ok && failureOf.get(i) !== "subtestsFailed",
+  );
+  const lines = out
+    .map((l, i) => ({
+      ...l,
+      cancelled: failureOf.get(i) === "cancelledByParent",
+    }))
+    .filter((_, i) => !suiteLines.has(i));
+  return { lines, hides };
 }
 
 /** Node writes a top-level plan (`1..N`) at the end of every run it finishes, even one with no tests. */
@@ -445,51 +479,53 @@ function readRequired(file, label) {
 }
 
 /**
- * What one TAP stream shows about its run, from the two facts node writes: a top-level plan at the end
- * of every run it finishes, and one top-level `not ok` under the file's own name when the file does
- * not load.
+ * What one TAP stream shows about its run, from three facts node writes: a top-level plan at the end
+ * of every run it finishes, one top-level `not ok` under the file's own name when the file does not
+ * load, and a failing suite's `failureType`.
  *   unfinished    no plan: the runner was killed, crashed or never started
- *   load-failure  planned, and the file did not load: its tests are not in the stream
- *   finished      planned, and the file loaded: every test it holds is in the stream
+ *   load-failure  planned, and the file did not load, or a suite in it failed for a reason of its own
+ *                 (parseTap): some of its tests are not in the stream
+ *   finished      planned, and nothing hid a test: every test it holds is in the stream
  */
 function streamState(text, file) {
   if (!hasPlan(text)) return "unfinished";
-  return isLoadFailure(readTap(text), file) ? "load-failure" : "finished";
+  const { lines, hides } = parseTap(text);
+  return hides || isLoadFailure(lines, file) ? "load-failure" : "finished";
 }
 
 /**
- * The accepted shapes, a closed set: `tap` lists tests from a `finished` stream and from nothing else.
+ * One rule, and a closed set of streams it accepts. **The names come from the head's own tree, always;
+ * the run over the merge base gives only results.** A run over the base cannot be trusted to name the
+ * tests: a file that does not load names none, a `describe` that throws hides the tests after the
+ * throw, and a file that declares tests from what the subject provides (`for (k of lib.cases ?? {})`,
+ * `if (lib.newFn) describe(…)`) declares none, and that run fails nothing. Four QA cycles each found
+ * one more such shape (T322-QA-8, -11, -14, and the data-driven one); naming from the own tree closes
+ * the class instead of the next instance.
  *
  *   head          own              answer
- *   finished      (any, unread)    the head's new tests, red or green
- *   load-failure  finished         the own stream's new tests, each `load-failure`
- *   load-failure  (none given)     needs-own-tap, exit 3
- *   load-failure  load-failure     own-load-failure, exit 2: the file loads in neither tree, so no
- *                                  stream names its tests (a missing dependency link, T322-QA-12)
- *   load-failure  unfinished       no-report, exit 2
+ *   (any planned) finished         the own stream's new tests: the head's result for a test its run
+ *                                  ran (red or green), `load-failure` for one it did not
+ *   (any planned) (none given)     needs-own-tap, exit 3
+ *   (any planned) load-failure     own-load-failure, exit 2: no run names every test (a missing
+ *                                  dependency link, T322-QA-12, or a suite that throws there too)
+ *   (any planned) unfinished       no-report, exit 2
  *   unfinished    (any)            no-report, exit 2
  *
- * Every refusal names the file. Before this table, three cycles each found one more shape that listed
- * nothing at exit 0 — an empty stream, an unfinished one, an own tree that also failed to load
- * (T322-QA-8, -11); a closed set refuses the shapes nobody has named yet. A finished stream with no
- * test lines is a file that holds no tests, and lists nothing. The base stream is only subtracted: a
- * base that did not finish or did not load lists too much, never too little, so it is not refused.
+ * Every refusal names the file. A finished own stream with no test lines is a file that holds no
+ * tests, and lists nothing. The base stream is only subtracted: a base that did not finish or did not
+ * load lists too much, never too little, so it is not refused. A test cancelled because its suite threw
+ * did not run, so it has no result from the head (`load-failure`).
  */
 function tapEntries(file, baseTap, headTap, ownTap) {
   const base = readTap(baseTap).filter((l) => !sameFile(l.name, file));
-  const head = streamState(headTap, file);
-  if (head === "finished")
-    return newTests(file, base, readTap(headTap), (l) =>
-      l.ok || l.directive ? "green" : "red",
-    );
   const rerun = "rerun it and read its stderr";
-  if (head === "unfinished")
+  if (!hasPlan(headTap))
     throw new NoReport(
       `${file}: the head's TAP has no plan line (1..N) — the runner did not finish; ${rerun}`,
     );
   if (ownTap === null)
     throw new NeedsOwnTap(
-      `${file} failed to load over the merge base: run it in the head's own tree and pass --own-tap`,
+      `${file}: the names come from the head's own tree — run it there and pass --own-tap`,
     );
   const own = streamState(ownTap, file);
   if (own === "unfinished")
@@ -498,13 +534,22 @@ function tapEntries(file, baseTap, headTap, ownTap) {
     );
   if (own === "load-failure")
     throw new OwnLoadFailure(
-      `${file} does not load in the head's own tree either, so no run names its tests — link the project's dependencies into both worktrees, or fix the file; ${rerun}`,
+      `${file} does not load in the head's own tree, or a suite in it fails there outside its tests, so no run names every test — link the project's dependencies into both worktrees, or fix the file; ${rerun}`,
     );
+  // A test the head's run over the base ran keeps that run's result; one it did not run (never
+  // declared there, hidden, or cancelled by the suite that threw) is `load-failure`.
+  const ran = new Map();
+  for (const l of parseTap(headTap).lines) {
+    if (l.cancelled || sameFile(l.name, file)) continue;
+    const r = l.ok || l.directive ? "green" : "red";
+    const prior = ran.get(l.name);
+    if (!prior || RESULT_RANK[r] > RESULT_RANK[prior]) ran.set(l.name, r);
+  }
   return newTests(
     file,
     base,
     readTap(ownTap).filter((l) => !sameFile(l.name, file)),
-    () => "load-failure",
+    (l) => ran.get(l.name) || "load-failure",
   );
 }
 

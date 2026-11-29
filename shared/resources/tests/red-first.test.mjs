@@ -234,6 +234,7 @@ test("two tests with one suite path are counted: a second copy of a base path is
     const out = path.join(dir, "names.json");
     fs.writeFileSync(baseTap, base);
     fs.writeFileSync(headTap, head);
+    // The run over the base and the own run report the same tests here: this case is about reading.
     const r = cli([
       "tap",
       "--file",
@@ -241,6 +242,8 @@ test("two tests with one suite path are counted: a second copy of a base path is
       "--base-tap",
       baseTap,
       "--head-tap",
+      headTap,
+      "--own-tap",
       headTap,
       "--out",
       out,
@@ -305,6 +308,8 @@ test("a YAML diagnostic block is data: an error that quotes TAP test lines adds 
     baseTap,
     "--head-tap",
     headTap,
+    "--own-tap",
+    headTap,
     "--out",
     out,
   ]);
@@ -350,6 +355,8 @@ test("a test is keyed on its suite path: a leaf name new under another suite is 
     "--base-tap",
     baseTap,
     "--head-tap",
+    headTap,
+    "--own-tap",
     headTap,
     "--out",
     out,
@@ -398,6 +405,8 @@ test("real node TAP: a new describe lists its tests and not the suite; a parent 
     "--base-tap",
     base,
     "--head-tap",
+    head,
+    "--own-tap",
     head,
     "--out",
     out,
@@ -451,7 +460,7 @@ test("a TAP stream with no plan line → no-report, exit 2, nothing written; a r
   assert.equal(lf.status, 2, lf.stdout + lf.stderr);
   assert.equal(lf.json.reason, "no-report");
   // Must still hold: a finished run with nothing new is ok and lists nothing.
-  const clean = tapWith(planned);
+  const clean = tapWith(planned, ["--own-tap", path.join(dir, "head.tap")]);
   assert.equal(clean.status, 0, clean.stdout + clean.stderr);
   assert.deepEqual(JSON.parse(fs.readFileSync(out, "utf8")), []);
 });
@@ -517,6 +526,202 @@ test("real node TAP: a file that fails to load in its own tree too → own-load-
   assert.equal(listed.status, 0, listed.stdout + listed.stderr);
   assert.deepEqual(JSON.parse(fs.readFileSync(out, "utf8")), [
     { file, name: "x", result: "load-failure" },
+  ]);
+});
+
+test("real node TAP: a describe that throws over the merge base hides its tests → needs-own-tap; the own tree names them, and a test the base run ran keeps its result", (t) => {
+  // The usual red-first shape: a new describe calls a subject the merge base does not have.
+  const file = "s.test.mjs";
+  const src =
+    'import { test, describe } from "node:test";\nimport assert from "node:assert";\nimport * as lib from "./lib.mjs";\n' +
+    'describe("s", () => { const v = lib.newFn(); test("a", () => assert.ok(v)); test("b", () => {}); });\n' +
+    'describe("p", () => { test("a", () => {}); lib.newFn(); test("b", () => {}); });\n' +
+    'describe("q", () => { test("a", () => assert.ok(lib.newFn)); });\n' +
+    'test("c", () => assert.equal(typeof lib.newFn, "function"));\ntest("d", () => {});\n';
+  const tree = (name, lib) => {
+    const dir = path.join(scratch(t), name);
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, "lib.mjs"), lib);
+    fs.writeFileSync(path.join(dir, file), src);
+    const env = { ...process.env };
+    delete env.NODE_TEST_CONTEXT;
+    const r = spawnSync(
+      process.execPath,
+      ["--test", "--test-reporter=tap", file],
+      { cwd: dir, encoding: "utf8", env, timeout: SPAWN_TIMEOUT_MS },
+    );
+    const tapFile = path.join(dir, "run.tap");
+    fs.writeFileSync(tapFile, r.stdout);
+    return tapFile;
+  };
+  const overBase = tree("base", "export const old = 1;\n");
+  const own = tree("own", "export const newFn = () => true;\n");
+  const ownThrows = tree("own-throws", "export const old = 1;\n");
+  const dir = scratch(t);
+  const baseTap = path.join(dir, "base.tap");
+  fs.writeFileSync(baseTap, "");
+  const out = path.join(dir, "names.json");
+  const tap = (...extra) =>
+    cli([
+      "tap",
+      "--file",
+      file,
+      "--base-tap",
+      baseTap,
+      "--head-tap",
+      overBase,
+      ...extra,
+      "--out",
+      out,
+      "--json",
+    ]);
+  // Must now catch: `s` throws before declaring a test and `p` after one, so the run over the base
+  // does not name `s > a`, `s > b` or `p > b` (T322-QA-14 — before, this was exit 0 and only the
+  // tests that ran were listed).
+  const asked = tap();
+  assert.equal(asked.status, 3, asked.stdout + asked.stderr);
+  assert.equal(asked.json.reason, "needs-own-tap");
+  assert.equal(fs.existsSync(out), false);
+  // Must still list: every test from the own tree. `q > a` (its suite failed only because the test
+  // failed) and `c` and `d` ran over the base and keep that result; `p > a`, cancelled when its suite
+  // threw, did not run.
+  const listed = tap("--own-tap", own);
+  assert.equal(listed.status, 0, listed.stdout + listed.stderr);
+  assert.deepEqual(
+    Object.fromEntries(
+      JSON.parse(fs.readFileSync(out, "utf8")).map((e) => [e.name, e.result]),
+    ),
+    {
+      "s > a": "load-failure",
+      "s > b": "load-failure",
+      "p > a": "load-failure",
+      "p > b": "load-failure",
+      "q > a": "red",
+      c: "red",
+      d: "green",
+    },
+  );
+  fs.rmSync(out);
+  // Must now catch: an own tree whose describe throws too names no more than the base run did.
+  const refused = tap("--own-tap", ownThrows);
+  assert.equal(refused.status, 2, refused.stdout + refused.stderr);
+  assert.equal(refused.json.reason, "own-load-failure");
+  assert.equal(fs.existsSync(out), false);
+});
+
+test("real node TAP: a file that declares its tests from what the subject provides declares none over the base → its tests are named from the own tree, load-failure; without the own tree → needs-own-tap", (t) => {
+  // Over the base nothing fails and no suite throws: the run is finished and simply names fewer tests.
+  const file = "d.test.mjs";
+  const src =
+    'import { test, describe } from "node:test";\nimport * as lib from "./lib.mjs";\n' +
+    "for (const k of Object.keys(lib.cases ?? {})) test(k, () => {});\n" +
+    'if (lib.newFn) describe("s", () => { test("a", () => {}); });\n' +
+    'test("c", () => {});\n';
+  const tree = (name, lib) => {
+    const dir = path.join(scratch(t), name);
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, "lib.mjs"), lib);
+    fs.writeFileSync(path.join(dir, file), src);
+    const env = { ...process.env };
+    delete env.NODE_TEST_CONTEXT;
+    const tapFile = path.join(dir, "run.tap");
+    fs.writeFileSync(
+      tapFile,
+      spawnSync(process.execPath, ["--test", "--test-reporter=tap", file], {
+        cwd: dir,
+        encoding: "utf8",
+        env,
+        timeout: SPAWN_TIMEOUT_MS,
+      }).stdout,
+    );
+    return tapFile;
+  };
+  const overBase = tree("base", "export const old = 1;\n");
+  const own = tree(
+    "own",
+    "export const cases = { x: 1, y: 2 };\nexport const newFn = () => true;\n",
+  );
+  const dir = scratch(t);
+  const baseTap = path.join(dir, "base.tap");
+  fs.writeFileSync(baseTap, "");
+  const out = path.join(dir, "names.json");
+  const tap = (...extra) =>
+    cli([
+      "tap",
+      "--file",
+      file,
+      "--base-tap",
+      baseTap,
+      "--head-tap",
+      overBase,
+      ...extra,
+      "--out",
+      out,
+      "--json",
+    ]);
+  // Must now catch: a finished run over the base is not trusted to name the tests (before, this was
+  // exit 0 and only `c` was listed).
+  const asked = tap();
+  assert.equal(asked.status, 3, asked.stdout + asked.stderr);
+  assert.equal(asked.json.reason, "needs-own-tap");
+  assert.equal(fs.existsSync(out), false);
+  // Must still list: `c` with the result of its run over the base.
+  const listed = tap("--own-tap", own);
+  assert.equal(listed.status, 0, listed.stdout + listed.stderr);
+  assert.deepEqual(
+    Object.fromEntries(
+      JSON.parse(fs.readFileSync(out, "utf8")).map((e) => [e.name, e.result]),
+    ),
+    {
+      x: "load-failure",
+      y: "load-failure",
+      "s > a": "load-failure",
+      c: "green",
+    },
+  );
+});
+
+test("real node TAP: an own tree whose describe fails only because its own test failed names that test, red", (t) => {
+  // Control for the hidden-test rule: node marks this suite `failureType: 'subtestsFailed'`.
+  const dir = scratch(t);
+  const file = "f.test.mjs";
+  fs.writeFileSync(
+    path.join(dir, file),
+    'import { test, describe } from "node:test";\ndescribe("s", () => { test("a", () => { throw new Error("red"); }); });\n',
+  );
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;
+  const head = path.join(dir, "head.tap");
+  fs.writeFileSync(
+    head,
+    spawnSync(process.execPath, ["--test", "--test-reporter=tap", file], {
+      cwd: dir,
+      encoding: "utf8",
+      env,
+      timeout: SPAWN_TIMEOUT_MS,
+    }).stdout,
+  );
+  const baseTap = path.join(dir, "base.tap");
+  fs.writeFileSync(baseTap, "");
+  const out = path.join(dir, "names.json");
+  const r = cli([
+    "tap",
+    "--file",
+    file,
+    "--base-tap",
+    baseTap,
+    "--head-tap",
+    head,
+    "--own-tap",
+    head,
+    "--out",
+    out,
+    "--json",
+  ]);
+  // Must still list: a suite that failed only through its test hides nothing, so it is not refused.
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.deepEqual(JSON.parse(fs.readFileSync(out, "utf8")), [
+    { file, name: "s > a", result: "red" },
   ]);
 });
 

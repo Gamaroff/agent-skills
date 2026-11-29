@@ -37,7 +37,7 @@ First pipeline run: add `red-first.js` and its procedure, cite it from both QA s
 | 2. review-task             | ✅ Done    | `task.322.review.{N}.{name}.md` exists (or skip logged)               | `task.322.review.1.review-evidence-is-complete-and-clean.md` — READY TO IMPLEMENT 8/10; Planned → Ready for Development | —                    | 2026-11-28T21:25Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Inline (plan names every hunk); 13/13 plan items; fast gate green on run 3 (9107 tests, 0 fail); develop-complete comment posted | —                    | 2026-11-28T22:14Z |
 | 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #976: https://github.com/Gamaroff/agent-skills/pull/976 | —                    | 2026-11-28T22:16Z |
-| 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.322.qa.{N}.*.md`; `task.322.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | HALTED — QA loop limit reached at gate 5 (FAIL, T322-QA-14 open); see Issues Log | —                    |                 |
+| 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.322.qa.{N}.*.md`; `task.322.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | Halted at gate 5 (loop limit); resumed with 2 granted cycles — qa-fix cycle 5 applied, gate 6 next | —                    |                 |
 | 7. finalise                | ⏳ Pending | `task.322.dod.{N}.*.md`; task `status: accepted`                      |       | —                    |                 |
 | 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
 
@@ -135,6 +135,8 @@ First pipeline run: add `red-first.js` and its procedure, cite it from both QA s
 - Cycle 5 route:
   - HIGH sequence 0, 0, 0, 1, 1. Convergence does not trip (`HIGH_{N-2}` = 0).
   - FAIL would route to 5b, but N = QA_MAX_CYCLES = 5, so the budget test sends it to **Loop Escalation** (loop limit).
+- Re-entry 2026-11-29: the user approved the grant and the one-rule fix ("Go ahead"). Grant of 2 cycles; re-entry at 5b because no code moved since gate 5.
+- qa-fix cycle 5 first built the narrow rule (a failing suite not marked `subtestsFailed` hides tests). A second opinion pointed out that this was not the approved rule. A probe then showed the narrow rule still under-lists: a file that declares its tests from what the subject provides (`for (k of lib.cases ?? {})`) declares none over the base and fails nothing, so `tap` exited 0 and listed `c` only. The approved rule was then built: names always come from the own tree. The `failureType` reading stays, as the own-tree refusal.
 
 ---
 
@@ -321,7 +323,26 @@ _Track each QA review/fix cycle._
 **Traceability**: skipped (no Success Criteria table)
 **PR Review**: not reached — gate did not exit the loop
 **Loop exit**: n/a — this exit not taken
-**Action**: Escalating — loop limit reached
+**Action**: Escalating — loop limit reached. Resumed 2026-11-29 on the user's approval: `grant-qa-cycles.sh` granted 2 cycles (`qa_max_cycles` = 7, re-entry at 5b, `convergence_from_cycle` = 6).
+
+#### qa-fix (5b) — cycle 5 (granted re-entry)
+**Move** (one strike from the third-strike rule on `shared/resources/red-first.js`): **replace the mechanism**. Names always come from the head's own tree (`--own-tap` is required); the run over the merge base gives only results. This closes the class that T322-QA-8, -11 and -14 were instances of.
+- A test the run over the base executed keeps its `red`/`green`. One it did not execute is `load-failure`: never declared there, hidden by a suite that threw, or cancelled by it (`cancelledByParent`).
+- The own stream is refused when it is unfinished (`no-report`) or hides tests (`own-load-failure`). It hides tests when the file did not load, or when a suite failed for a reason other than `subtestsFailed`. Measured on node 26: a `describe` callback that throws gives `testCodeFailure` and a failing hook `hookFailed`. A throw *after* `test("a")` still shows `a` and hides `b`, so "a suite with no children" was not the rule. An unknown future reason is read as hiding.
+
+**Fixes Applied**:
+- T322-QA-14: a throwing `describe` is named from the own tree. An own tree that throws too → `own-load-failure`.
+- The same class, found by probe: a file that declares tests from data the subject provides is named from the own tree.
+
+**New tests**: 3 (real node TAP). Five parse-shape tests now pass their stream as `--own-tap` too. Mutation-proved, each red on the predicted test:
+- M19: names taken from a finished head run → red on `… declares its tests from what the subject provides …`.
+- M16: any failing suite hides (the `subtestsFailed` exception removed) → red on the control `… an own tree whose describe fails only because its own test failed …`.
+- M17: head results dropped (all `load-failure`) → red on 9 tests, including the hides and data-driven tests and the block under bash and zsh.
+- M18: cancelled tests keep the head result → red on `… a describe that throws over the merge base hides its tests …`.
+- M15: own-stream `hides` ignored → red on the same test (the own-tree-throws refusal).
+- M20: the listing block passes no `--own-tap` → red on the block's two cases, under bash and zsh.
+
+**Procedure**: the listing block now adds `$SCRATCH/head` up front and runs every file in it. It no longer branches on exit 3.
 
 ---
 

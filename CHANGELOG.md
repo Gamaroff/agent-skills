@@ -18,7 +18,13 @@ All notable changes to this project will be documented in this file. Format foll
   line. `tap` lists tests only from a run that finished and loaded the file, and it refuses every
   other run, so the listing halts instead of reading it as a file that adds nothing. A run with no
   plan line is `no-report`. A file that fails to load over the merge base and in the head's own tree
-  is `own-load-failure`. The procedure links dependencies into both scratch worktrees.
+  is `own-load-failure`. The names always come from the head's own tree (`--own-tap` is required),
+  and the run over the merge base gives only results: that run cannot be trusted to name the tests,
+  because a `describe` that throws hides the tests after the throw, and a file that declares its
+  tests from what the subject provides declares none there and fails nothing. A test that run did
+  not execute is `load-failure`. An own-tree run in which a suite fails outside its tests (node does
+  not mark it `subtestsFailed`) is refused as `own-load-failure`. The procedure links dependencies
+  into both scratch worktrees.
   `red-first.js table` writes the QA
   report's rows and `red-first.js check` compares them with the list: `missing` names each test with
   no row, `unproven` each `green` or `load-failure` row with no proof of the form
