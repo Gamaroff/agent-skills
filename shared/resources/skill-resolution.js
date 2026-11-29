@@ -46,7 +46,8 @@
  *
  * `at` is written as UTC ISO-8601 in whole seconds. Every time is compared as a moment, so a pause
  * spelled with fractions or an offset counts; equal is not later, and a pause whose time cannot be
- * read (or a `paused` mark with no `at`) is one no load follows. The record proves a load was not forgotten. It does not prove one was not faked, and a
+ * read (or a `paused` mark with no `at`) is one no load follows — until the next `check`, whose
+ * load follows it by construction and rewrites it to one second before its own record. The record proves a load was not forgotten. It does not prove one was not faked, and a
  * compaction is seen only through the PreCompact hook's `paused` mark.
  *
  * `classify` has no side effects; `main` is the only writer.
@@ -205,7 +206,33 @@ function recordLoad(lock, name, result) {
     !Array.isArray(cur.skill_loads)
       ? cur.skill_loads
       : {};
-  const entry = { at: nowSeconds(), reason: result.reason };
+  const at = nowSeconds();
+  // This load follows every pause the lock now holds: the clear above consumed the mark. Make the
+  // lock say so in a form judgeLoaded can read, or the load it is recording is refused (task 323
+  // QA cycle 2). Two shapes need it: a pause time that cannot be read, which no later write ever
+  // replaced, so every load read not-recorded for good (T323-QA-4); and a clear stamp in the same
+  // whole second as this record, which equal-is-not-later refused once (T323-QA-5). A `paused`
+  // that is not an object is a mark the helper cannot clear, so it is dropped here. A mark that is
+  // still an object means the clear did not run: nothing is rewritten and the load stays stale.
+  let pauseBehind = Object.hasOwn(cur, "last_pause_at");
+  // "Not an object" as the helper's jq reads it: an array is not one either.
+  if (
+    cur.paused !== undefined &&
+    cur.paused !== null &&
+    (typeof cur.paused !== "object" || Array.isArray(cur.paused))
+  ) {
+    delete cur.paused;
+    pauseBehind = true;
+  }
+  if (pauseBehind && (cur.paused === undefined || cur.paused === null)) {
+    const t = epoch(cur.last_pause_at);
+    const recMs = Date.parse(at);
+    if (t === null || !(recMs > t))
+      cur.last_pause_at = new Date(recMs - 1000)
+        .toISOString()
+        .replace(/\.\d{3}Z$/, "Z");
+  }
+  const entry = { at, reason: result.reason };
   if (result.baseDir) entry.base = result.baseDir;
   loads[name] = entry;
   cur.skill_loads = loads;

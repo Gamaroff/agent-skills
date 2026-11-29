@@ -440,6 +440,59 @@ test("load record: a pause in any time form is compared as a moment; an unreadab
   }
 });
 
+test("load record: a load after any unreadable or untimed pause is recorded on the first load, and a load before it stays stale (T323-QA-4, -5)", () => {
+  const root = makeRepo("finalise");
+  // Each shape is one no later write used to replace (QA-4), or a mark the clear stamps in the
+  // same second as the record (QA-5). One check, then loaded, must read recorded: a run told to
+  // "load it again" must be able to.
+  for (const pause of [
+    { last_pause_at: null },
+    { last_pause_at: "soon" },
+    { last_pause_at: "" },
+    { last_pause_at: 1764000000 },
+    { last_pause_at: "2026-11-10" },
+    { paused: { step: 7, reason: "precompact" } },
+    { paused: { at: "", step: 7 } },
+    { paused: { at: 1764000000, step: 7 } },
+    { paused: true },
+    { paused: "precompact" },
+    { paused: [] },
+  ]) {
+    const { lock } = lockDir();
+    writeLock(lock, {
+      current_step: 7,
+      skill_loads: { other: { at: PAST, reason: "repo" } },
+      ...pause,
+    });
+    const env = { PIPELINE_LOCK: lock };
+    assert.equal(checkRepo(root, "finalise", env).status, 0);
+    const l = loaded("finalise", env);
+    assert.equal(
+      l.reason,
+      "recorded",
+      `first load after ${JSON.stringify(pause)}: ${l.message}`,
+    );
+    const cur = readLockFile(lock);
+    assert.equal(
+      cur.paused,
+      undefined,
+      `mark gone after ${JSON.stringify(pause)}`,
+    );
+    // Must still catch: a record made before the pause is not revived by the repair.
+    assert.equal(
+      loaded("other", env).reason,
+      "not-recorded",
+      `older record stays stale after ${JSON.stringify(pause)}`,
+    );
+  }
+  // Must leave alone: a readable pause already earlier than the load keeps its value.
+  const { lock } = lockDir();
+  writeLock(lock, { current_step: 7, last_pause_at: PAST });
+  checkRepo(root, "finalise", { PIPELINE_LOCK: lock });
+  assert.equal(readLockFile(lock).last_pause_at, PAST);
+  assert.equal(loaded("finalise", { PIPELINE_LOCK: lock }).reason, "recorded");
+});
+
 test("load record: check, a halt, --restore → not-recorded", () => {
   const root = makeRepo("finalise");
   const { lock, snap, dir } = lockDir();

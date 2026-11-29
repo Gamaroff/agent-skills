@@ -475,26 +475,17 @@ A missing reason text or a wrong checklist line is fixed forward.
 
 ## QA Testing Results
 
-**QA Status**: CONCERNS
-**QA Engineer**: QA Engineer
-**Testing Date**: 2026-11-29
-**Quality Score**: 80/100
-**Gate Decision**: CONCERNS
-
-### QA Report
-- **Full Report**: [task.323.qa.1.pipeline-inputs-and-loads-have-a-check.md](./task.323.qa.1.pipeline-inputs-and-loads-have-a-check.md)
-- **Gate File**: [task.323.gate.1.pipeline-inputs-and-loads-have-a-check.yml](./task.323.gate.1.pipeline-inputs-and-loads-have-a-check.yml)
-
-### Test Coverage Summary
-- **Tests Executed**: 79 (plus 249 lock-test cases)
-- **Phases Verified**: 4/4
-- **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+**QA Date**: 2026-11-29
+**Gate Decision**: FAIL (60/100)
+**QA Report**: [task.323.qa.2.pipeline-inputs-and-loads-have-a-check.md](task.323.qa.2.pipeline-inputs-and-loads-have-a-check.md)
+**Gate File**: [task.323.gate.2.pipeline-inputs-and-loads-have-a-check.yml](task.323.gate.2.pipeline-inputs-and-loads-have-a-check.yml)
 
 ### Key Findings
-- T323-QA-1 (medium): `loaded` passes a stale load when the pause time is not whole-second UTC (reproduced).
-- T323-QA-2 (medium): success criterion Functional #3 was reworded after review with no approver, so it needs an owner decision.
-- T323-QA-3 (low): `clear_pause` nulls `last_pause_at` when the paused mark has no `at` (reproduced).
+
+- T323-QA-4 (high): an unreadable pause time makes every load read not-recorded, and nothing clears it. Introduced by the cycle 1 fix.
+- T323-QA-5 (medium): the load that clears a pause with no time is refused once (same-second stamp).
+- T323-QA-2 (medium): success criterion Functional #3 reworded with no approver; owner decision.
+- T323-QA-6 (low): tests judge static locks, never the check/loaded lifecycle.
 
 <!-- change-log-start -->
 ## Change Log
@@ -507,6 +498,7 @@ A missing reason text or a wrong checklist line is fixed forward.
 | 2026-11-29 |         | Implemented — 18 authored files (3 new) plus bundled copies; 2 new test files, 14 new lock-test cases, 18 new skill-resolution cases; globs bound inside each classifier block (each block is its own shell); status → ready-for-review | develop |
 | 2026-11-29 |         | QA gate CONCERNS (80/100) — 3 findings | qa-task |
 | 2026-11-29 |         | QA findings fixed — cycle 1, 2 of 3 findings (T323-QA-1, -3); T323-QA-2 left open for the owner | qa-fix |
+| 2026-11-29 |         | QA gate FAIL (60/100) — cycle 2, 4 findings (1 high introduced by the cycle 1 fix) | qa-task |
 <!-- change-log-end -->
 
 ---
