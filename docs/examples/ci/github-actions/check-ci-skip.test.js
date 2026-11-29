@@ -1,0 +1,550 @@
+/**
+ * Tests for check-ci-skip.mjs beside this file (agent-skills task.324): every row of task.324 § 8's
+ * guard table, plus the two self-checks of § 8 "Guard self-checks".
+ *
+ * Each case builds a REAL temporary git repository (the files are `git add`ed, so `git ls-files` sees
+ * them), copies this directory's classify-changes.sh into it as the consumer would, and runs the
+ * guard's CLI against it. What is asserted is the exit code and the rules named in the output.
+ */
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { spawnSync } = require("node:child_process");
+
+// CHECK_CI_SKIP_GUARD points the suite at a mutated copy (task.324 § 8 mutation tests).
+const GUARD =
+  process.env.CHECK_CI_SKIP_GUARD || path.join(__dirname, "check-ci-skip.mjs");
+const CLASSIFIER = fs.readFileSync(
+  path.join(__dirname, "classify-changes.sh"),
+  "utf8",
+);
+const SNIPPET = fs.readFileSync(
+  path.join(__dirname, "changes-job.yml"),
+  "utf8",
+);
+
+const tmpDirs = [];
+test.after(() => {
+  for (const d of tmpDirs) fs.rmSync(d, { recursive: true, force: true });
+});
+
+// ── Workflow builders ─────────────────────────────────────────────────────────────────────────
+
+const GATE = "needs.changes.outputs.code == 'true'";
+const ON = "on:\n  pull_request:\n  push:\n    branches: [main, develop]\n";
+
+/** One job's text. `needs` is a list or a scalar; `cond` is the `if:` or null. */
+function job(id, { needs = "changes", cond = GATE } = {}) {
+  const n = Array.isArray(needs) ? `[${needs.join(", ")}]` : needs;
+  return [
+    `  ${id}:`,
+    ...(needs === null ? [] : [`    needs: ${n}`]),
+    ...(cond === null ? [] : [`    if: ${cond}`]),
+    "    runs-on: ubuntu-latest",
+    "    steps:",
+    `      - run: echo ${id}`,
+    "",
+  ].join("\n");
+}
+
+/** The aggregate: `needs` it lists, `reads` the results its step reads, `cond` its `if:`. */
+function aggregate({ needs, reads = needs, cond = "always()" }) {
+  return [
+    "  ci-ok:",
+    `    needs: [${needs.join(", ")}]`,
+    ...(cond === null ? [] : [`    if: ${cond}`]),
+    "    runs-on: ubuntu-latest",
+    "    steps:",
+    "      - run: |",
+    `          echo "${reads.map((r) => `\${{ needs.${r}.result }}`).join(":")}"`,
+    "",
+  ].join("\n");
+}
+
+/** A whole workflow: `on`, the changes job (with `env` lines), `heavy` jobs, the aggregate. */
+function wf({ on = ON, env = "", heavy = [job("tests")], agg } = {}) {
+  const ids = heavy.map((h) => /^ {2}([\w-]+):/.exec(h)[1]);
+  return [
+    on.trimEnd(),
+    "jobs:",
+    "  changes:",
+    "    runs-on: ubuntu-latest",
+    "    steps:",
+    "      - id: filter",
+    "        env:",
+    "          CI_WORKFLOW_PATH: .github/workflows/ci.yml",
+    ...(env ? [env.trimEnd()] : []),
+    "        run: bash scripts/ci/classify-changes.sh",
+    ...heavy.map((h) => h.trimEnd()),
+    aggregate(agg ?? { needs: ["changes", ...ids] }).trimEnd(),
+    "",
+  ].join("\n");
+}
+
+// ── The repository and the run ───────────────────────────────────────────────────────────────
+
+const BASE_FILES = () => ({
+  ".github/workflows/ci.yml": wf(),
+  "scripts/ci/classify-changes.sh": CLASSIFIER,
+  "tests/a.test.js": "// reads nothing that is docs\n",
+  "docs/guide.md": "# guide\n",
+  "src/a.js": "export {};\n",
+});
+
+/** Builds a repository from the base files and `files` (null deletes one), then runs the guard. */
+function run(files = {}, args = []) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "check-ci-skip-"));
+  tmpDirs.push(dir);
+  const all = { ...BASE_FILES(), ...files };
+  for (const [f, body] of Object.entries(all)) {
+    if (body === null) continue;
+    fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
+    fs.writeFileSync(path.join(dir, f), body);
+  }
+  for (const a of [
+    ["init", "-q"],
+    ["add", "-A"],
+  ]) {
+    const g = spawnSync("git", a, { cwd: dir, encoding: "utf8" });
+    assert.equal(g.status, 0, g.stderr);
+  }
+  const r = spawnSync(
+    process.execPath,
+    [GUARD, "--workflow", ".github/workflows/ci.yml", "--root", dir, ...args],
+    { encoding: "utf8" },
+  );
+  const rules = [
+    ...new Set(
+      [...r.stdout.matchAll(/^rule (\d) /gm)].map((m) => Number(m[1])),
+    ),
+  ].sort();
+  return { status: r.status, out: r.stdout + r.stderr, rules, dir };
+}
+
+/** Asserts exit 1 with exactly `rule` firing, and every `named` substring in the output. */
+function fails(r, rule, ...named) {
+  assert.equal(r.status, 1, r.out);
+  assert.deepEqual(r.rules, [rule], r.out);
+  for (const n of named)
+    assert.ok(r.out.includes(n), `expected '${n}' in:\n${r.out}`);
+}
+
+function passes(r) {
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /ok: every rule passed/);
+}
+
+function unreadable(r, ...named) {
+  assert.equal(r.status, 2, r.out);
+  assert.match(r.out, /^cannot read: /m);
+  for (const n of named) assert.match(r.out, n);
+}
+
+// ── Pass ─────────────────────────────────────────────────────────────────────────────────────
+
+test("the shipped snippet passes", () => {
+  passes(run({ ".github/workflows/ci.yml": SNIPPET }));
+});
+
+test("a clean repository passes, and the summary counts the jobs", () => {
+  const r = run();
+  passes(r);
+  assert.match(
+    r.out,
+    /read 1 workflow: 3 jobs, 0 light, 1 heavy, aggregate ci-ok/,
+  );
+});
+
+test("needs as a block list and an if: wrapped in ${{ }} still read as gated", () => {
+  const heavy = [
+    [
+      "  tests:",
+      "    needs:",
+      "      - changes",
+      `    if: \${{ ${GATE} }}`,
+      "    runs-on: ubuntu-latest",
+      "    steps:",
+      "      - run: echo '# not a comment'",
+      "",
+    ].join("\n"),
+  ];
+  passes(run({ ".github/workflows/ci.yml": wf({ heavy }) }));
+});
+
+test("the push-or-gate form is accepted", () => {
+  const heavy = [
+    job("tests", { cond: `github.event_name == 'push' || ${GATE}` }),
+  ];
+  passes(run({ ".github/workflows/ci.yml": wf({ heavy }) }));
+});
+
+// ── Rule 1 ───────────────────────────────────────────────────────────────────────────────────
+
+for (const [name, cond] of [
+  ["no if:", null],
+  ["if: always()", "always()"],
+  ["a near miss (!= 'false')", "needs.changes.outputs.code != 'false'"],
+]) {
+  test(`rule 1: a heavy job with ${name} fails, and is named`, () => {
+    const heavy = [job("tests"), job("build", { cond })];
+    fails(run({ ".github/workflows/ci.yml": wf({ heavy }) }), 1, "job 'build'");
+  });
+}
+
+test("rule 1: a heavy job with the gate but no needs: changes fails", () => {
+  const heavy = [job("tests"), job("build", { needs: null })];
+  fails(
+    run({ ".github/workflows/ci.yml": wf({ heavy }) }),
+    1,
+    "job 'build'",
+    "does not need changes",
+  );
+});
+
+test("rule 1: an ungated job on the light list passes", () => {
+  const heavy = [job("tests"), job("lint", { needs: null, cond: null })];
+  const agg = { needs: ["changes", "tests"] };
+  passes(
+    run({ ".github/workflows/ci.yml": wf({ heavy, agg }) }, [
+      "--light",
+      "lint",
+    ]),
+  );
+});
+
+test("rule 1: a job that needs a gated job, with no if:, is gated through it", () => {
+  const heavy = [job("tests"), job("e2e", { needs: "tests", cond: null })];
+  passes(run({ ".github/workflows/ci.yml": wf({ heavy }) }));
+});
+
+test("rule 1: the same job with if: always() is not gated", () => {
+  const heavy = [
+    job("tests"),
+    job("e2e", { needs: "tests", cond: "always()" }),
+  ];
+  fails(run({ ".github/workflows/ci.yml": wf({ heavy }) }), 1, "job 'e2e'");
+});
+
+// ── Rule 2 ───────────────────────────────────────────────────────────────────────────────────
+
+const TWO = [job("tests"), job("build")];
+for (const [name, agg, named] of [
+  [
+    "without one heavy job",
+    { needs: ["changes", "tests"] },
+    "does not need 'build'",
+  ],
+  ["without changes", { needs: ["tests", "build"] }, "does not need 'changes'"],
+  [
+    "without if: always()",
+    { needs: ["changes", "tests", "build"], cond: null },
+    "lacks if: always()",
+  ],
+  [
+    "with a heavy job whose result no step reads",
+    { needs: ["changes", "tests", "build"], reads: ["changes", "tests"] },
+    "no step reads needs.build.result",
+  ],
+]) {
+  test(`rule 2: the aggregate ${name} fails`, () => {
+    fails(
+      run({ ".github/workflows/ci.yml": wf({ heavy: TWO, agg }) }),
+      2,
+      named,
+    );
+  });
+}
+
+// ── Rule 3 ───────────────────────────────────────────────────────────────────────────────────
+
+const ON_CASES = [
+  ["on: [push, pull_request]", "on: [push, pull_request]\n", "has no branches"],
+  [
+    "push: with no branches",
+    "on:\n  pull_request:\n  push:\n",
+    "has no branches",
+  ],
+  [
+    "push on feature/**",
+    "on:\n  push:\n    branches: [main, 'feature/**']\n",
+    "'feature/**'",
+  ],
+  ["push on **", "on:\n  push:\n    branches: ['**']\n", "'**'"],
+  [
+    "push with branches-ignore",
+    "on:\n  push:\n    branches-ignore: [wip]\n",
+    "branches-ignore",
+  ],
+];
+
+for (const [name, on, named] of ON_CASES) {
+  test(`rule 3: ${name} fails`, () => {
+    fails(run({ ".github/workflows/ci.yml": wf({ on }) }), 3, named);
+  });
+}
+
+/** A second, minimal workflow file. */
+const other = (on) =>
+  `${on.trimEnd()}\njobs:\n  x:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo x\n`;
+
+test("rule 3: the same trigger in a second workflow file fails, and names the file", () => {
+  const r = run({
+    ".github/workflows/nightly.yml": other("on: [push, pull_request]"),
+  });
+  fails(r, 3, ".github/workflows/nightly.yml");
+});
+
+test("rule 3: a push-only workflow on feature/** beside a pull-request one fails, and is named", () => {
+  const r = run({
+    ".github/workflows/push.yml": other(
+      "on:\n  push:\n    branches: ['feature/**']",
+    ),
+  });
+  fails(r, 3, ".github/workflows/push.yml", "'feature/**'");
+});
+
+test("rule 3: a push limited to tags passes", () => {
+  passes(
+    run({
+      ".github/workflows/release.yml": other("on:\n  push:\n    tags: ['v*']"),
+    }),
+  );
+});
+
+test("rule 3: a workflow on the exempt list passes", () => {
+  const files = { ".github/workflows/release.yml": other("on: [push]") };
+  fails(run(files), 3, "release.yml");
+  passes(run(files, ["--exempt", "release.yml"]));
+});
+
+// ── Rule 4 ───────────────────────────────────────────────────────────────────────────────────
+
+test("rule 4: DOCS_PATTERNS='*' with CODE_PATTERNS empty makes tests and scripts docs", () => {
+  const env = '          DOCS_PATTERNS: "*"\n          CODE_PATTERNS: ""\n';
+  fails(
+    run({ ".github/workflows/ci.yml": wf({ env }) }),
+    4,
+    "tests/a.test.js reads as docs",
+    "scripts/ci/classify-changes.sh reads as docs",
+    ".github/workflows/ci.yml reads as docs",
+  );
+});
+
+// ── Rule 5 ───────────────────────────────────────────────────────────────────────────────────
+
+const READERS = [
+  [
+    "a literal path",
+    { "tests/a.test.js": 'fs.readFileSync("docs/guide.md");\n' },
+    "tests/a.test.js docs/guide.md",
+  ],
+  [
+    "adjacent literals joined",
+    {
+      "tests/a.test.js":
+        'fs.readFileSync(path.join(ROOT, "docs", "guide.md"));\n',
+    },
+    "tests/a.test.js docs/guide.md",
+  ],
+  [
+    "a project input in a list",
+    {
+      "project.json": JSON.stringify({
+        targets: {
+          test: {
+            inputs: [
+              "{projectRoot}/src/**",
+              "{projectRoot}/docs/guide.md",
+              "default",
+            ],
+          },
+        },
+      }),
+    },
+    "project.json docs/guide.md",
+  ],
+  [
+    "a directory, in a file that reads a directory",
+    {
+      "tests/a.test.js":
+        'fs.readdirSync(path.join(__dirname, "..", "docs"));\n',
+    },
+    "tests/a.test.js docs/",
+  ],
+  [
+    "a same-directory file",
+    {
+      "apps/web/README.md": "# web\n",
+      "apps/web/jest.config.js": 'module.exports = { setup: "./README.md" };\n',
+    },
+    "apps/web/jest.config.js apps/web/README.md",
+  ],
+];
+
+for (const [name, files, finding] of READERS) {
+  test(`rule 5: ${name} is found, with reader and path named`, () => {
+    fails(run(files), 5, `rule 5 reader: ${finding}`);
+  });
+}
+
+test("rule 5: an accepted pair passes; an accept line that matches nothing fails", () => {
+  const reader = { "tests/a.test.js": 'fs.readFileSync("docs/guide.md");\n' };
+  const accept = (line) => ({ ".github/ci-skip-accept.txt": `${line}\n` });
+  const args = ["--accept", ".github/ci-skip-accept.txt"];
+  passes(
+    run(
+      {
+        ...reader,
+        ...accept("tests/a.test.js docs/guide.md  # read for its heading only"),
+      },
+      args,
+    ),
+  );
+  fails(
+    run(accept("tests/a.test.js docs/guide.md  # stale"), args),
+    5,
+    "matches no finding — remove it",
+  );
+});
+
+test("rule 5: a path in a comment or inside a longer message is not a finding", () => {
+  const body = [
+    "// see docs/guide.md for the format",
+    'throw new Error("missing docs/guide.md, run setup first");',
+    "",
+  ].join("\n");
+  passes(run({ "tests/a.test.js": body }));
+});
+
+test("rule 5: a directory name in a file that reads no directory is not a finding", () => {
+  passes(
+    run({ "tests/a.test.js": 'const where = path.join(ROOT, "docs");\n' }),
+  );
+});
+
+// ── Exit 2: shapes it cannot read ────────────────────────────────────────────────────────────
+
+const WF = ".github/workflows/ci.yml";
+
+for (const [name, text, named] of [
+  [
+    "flow-style jobs",
+    "on: [pull_request]\njobs: {changes: {runs-on: x}}\n",
+    /ci\.yml:2: a flow mapping of jobs/,
+  ],
+  [
+    "an anchor on a job",
+    wf().replace("  tests:\n", "  tests: &t\n"),
+    /ci\.yml:\d+: /,
+  ],
+  // An alias on a key nothing else reads: only the anchor/alias refusal stands between it and a pass.
+  [
+    "an alias in jobs:",
+    wf().replace(
+      "    runs-on: ubuntu-latest\n    steps:\n      - run: echo tests",
+      "    runs-on: *runner\n    steps:\n      - run: echo tests",
+    ),
+    /ci\.yml:\d+: an anchor or alias in jobs:/,
+  ],
+  // A merge key with a plain mapping value: only the merge-key refusal catches it.
+  [
+    "a merge key in jobs:",
+    wf().replace(
+      "    runs-on: ubuntu-latest\n    steps:\n      - run: echo tests",
+      "    <<:\n      timeout-minutes: 5\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo tests",
+    ),
+    /ci\.yml:\d+: a merge key/,
+  ],
+  [
+    "a tab in the indentation",
+    wf().replace("  tests:\n", "\ttests:\n"),
+    /ci\.yml:\d+: a tab/,
+  ],
+  [
+    "a duplicate key",
+    wf()
+      .replace("  tests:\n", "  tests:\n    runs-on: a\n")
+      .replace(
+        "    runs-on: a\n    needs",
+        "    runs-on: a\n    runs-on: b\n    needs",
+      ),
+    /ci\.yml:\d+: a duplicate key/,
+  ],
+  [
+    "an expression as DOCS_PATTERNS",
+    wf({ env: "          DOCS_PATTERNS: ${{ vars.DOCS }}\n" }),
+    /ci\.yml:\d+: DOCS_PATTERNS is an expression/,
+  ],
+  [
+    "a reusable-workflow job",
+    wf({
+      heavy: [
+        job("tests"),
+        "  deploy:\n    needs: changes\n    uses: ./.github/workflows/deploy.yml\n",
+      ],
+    }),
+    /ci\.yml:\d+: job 'deploy' is a reusable-workflow job/,
+  ],
+  [
+    "a folded if:",
+    wf({
+      heavy: [
+        job("tests", { cond: ">\n      needs.changes.outputs.code == 'true'" }),
+      ],
+    }),
+    /ci\.yml:\d+: job 'tests' has a block-scalar 'if:'/,
+  ],
+]) {
+  test(`exit 2: ${name}, with the line named`, () => {
+    unreadable(run({ [WF]: text }), named);
+  });
+}
+
+test("exit 2: a missing workflow, with the file named", () => {
+  unreadable(
+    run({ [WF]: null }),
+    /the workflow \.github\/workflows\/ci\.yml cannot be read/,
+  );
+});
+
+test("exit 2: no tracked docs file — the search looked at nothing", () => {
+  unreadable(run({ "docs/guide.md": null }), /no tracked file reads as docs/);
+});
+
+test("exit 2: no reader file at all — the search looked at nothing", () => {
+  unreadable(run({ "tests/a.test.js": null }), /no tracked test or build file/);
+});
+
+// ── Guard self-checks (task.324 § 8) ─────────────────────────────────────────────────────────
+
+test("--self-test exits 0 on the shipped guard", () => {
+  const r = spawnSync(
+    process.execPath,
+    [
+      GUARD,
+      "--self-test",
+      "--classifier",
+      path.join(__dirname, "classify-changes.sh"),
+    ],
+    { encoding: "utf8" },
+  );
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /^self-test ok: 6 cases$/m);
+});
+
+test("every import specifier in the guard begins with node:", () => {
+  const src = fs.readFileSync(GUARD, "utf8");
+  const specs = [
+    ...src.matchAll(/^\s*import\s[^;]*?from\s+["']([^"']+)["']/gm),
+    ...src.matchAll(/\b(?:require|import)\(\s*["']([^"']+)["']\s*\)/g),
+  ].map((m) => m[1]);
+  assert.ok(specs.length >= 1, "no import specifier found: the scan is broken");
+  assert.deepEqual(
+    specs.filter((s) => !s.startsWith("node:")),
+    [],
+  );
+});
