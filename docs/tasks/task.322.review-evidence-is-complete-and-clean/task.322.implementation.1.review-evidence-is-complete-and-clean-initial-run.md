@@ -137,6 +137,7 @@ First pipeline run: add `red-first.js` and its procedure, cite it from both QA s
   - FAIL would route to 5b, but N = QA_MAX_CYCLES = 5, so the budget test sends it to **Loop Escalation** (loop limit).
 - Re-entry 2026-11-29: the user approved the grant and the one-rule fix ("Go ahead"). Grant of 2 cycles; re-entry at 5b because no code moved since gate 5.
 - qa-fix cycle 5 first built the narrow rule (a failing suite not marked `subtestsFailed` hides tests). A second opinion pointed out that this was not the approved rule. A probe then showed the narrow rule still under-lists: a file that declares its tests from what the subject provides (`for (k of lib.cases ?? {})`) declares none over the base and fails nothing, so `tap` exited 0 and listed `c` only. The approved rule was then built: names always come from the own tree. The `failureType` reading stays, as the own-tree refusal.
+- QA residual accepted at the loop-limit escalation (cycle 9): gate.9 recorded as WAIVED (T322-QA-22); approved by Lorien Gamaroff on 2026-11-29 — Budget spent at gate 9 (CONCERNS); T322-QA-22 (runtime t.skip after a subtest hides later subtests) moves to follow-up task 338. Recorded by accept-qa-residual; the run resumes at Step 5c.
 
 ---
 
@@ -412,6 +413,16 @@ _Track each QA review/fix cycle._
 **Mutation-proved**:
 - M28 (keep only skipped suites, as before) → red on `real node TAP: a skipped describe is listed as one entry …`.
 - M26 (subtract every skipped entry) → red on the same test.
+
+### QA Cycle 9 — 2026-11-29
+**Gate Result**: CONCERNS (80/100)
+**Issues Found**: T322-QA-21 is FIXED (M26 and M28). New: T322-QA-22 (medium, reproduced by QA): a subtest declared after a runtime `t.skip()` is not listed.
+**HIGH findings**: 0
+**MEDIUM findings**: 1
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: residual accepted by Lorien Gamaroff on 2026-11-29 (accept-qa-residual)
+**Action**: Proceeding to 5c (PR conformance review)
 
 ---
 
