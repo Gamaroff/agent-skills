@@ -386,10 +386,17 @@ test("is_docs is identical to the GitHub Actions template's, default and overrid
   const cases = [
     [{}, "docs docs docs code code code docs"],
     [{ DOCS_PATTERNS: "*.md .agents/*" }, "docs code docs code code docs docs"],
+    // task.324: CODE_PATTERNS is read first, so a listed docs path turns code in both variants.
+    [
+      { CODE_PATTERNS: "README.md docs/a/*" },
+      "docs code code code code code docs",
+    ],
+    [{ CODE_PATTERNS: "" }, "docs docs docs code code code docs"],
   ];
   for (const [env, expected] of cases) {
     const e = { ...env };
     if (!("DOCS_PATTERNS" in e)) e.DOCS_PATTERNS = undefined;
+    if (!("CODE_PATTERNS" in e)) e.CODE_PATTERNS = undefined;
     const clean = Object.fromEntries(
       Object.entries({ ...process.env, ...e }).filter(
         ([, v]) => v !== undefined,
@@ -399,4 +406,104 @@ test("is_docs is identical to the GitHub Actions template's, default and overrid
     assert.equal(bb.trim().split("\n").join(" "), expected);
     assert.equal(bb, verdicts(GITHUB_SCRIPT, clean));
   }
+});
+
+// ── Template input: CODE_PATTERNS (task.324) ──────────────────────────────────────────
+// The GitHub Actions suite runs the same rows against its own script (task.324 § 8).
+
+/** A docs-or-code PR of `files` alone (develop holds app.ts), classified with `extra` env. */
+function prOf(files, extra = {}) {
+  const { dir, shas } = repo([files]);
+  const env = {
+    PATH: process.env.PATH,
+    BITBUCKET_PR_ID: "7",
+    BITBUCKET_PR_DESTINATION_BRANCH: "develop",
+    BITBUCKET_COMMIT: shas[0],
+    ...extra,
+  };
+  const r = spawnSync(BASH, [SCRIPT], { cwd: dir, encoding: "utf8", env });
+  const codes = [...r.stdout.matchAll(/^code=(true|false)$/gm)].map(
+    (m) => m[1],
+  );
+  assert.equal(codes.length, 1, `expected one code= line:\n${r.stdout}`);
+  return { code: codes[0], stdout: r.stdout };
+}
+
+const CODE_PATTERN_ROWS = [
+  [
+    "a PR of scripts/README.md only",
+    { "scripts/README.md": "r\n" },
+    {},
+    "true",
+  ],
+  [
+    "a PR of tests/fixtures/a.md only",
+    { "tests/fixtures/a.md": "a\n" },
+    {},
+    "true",
+  ],
+  ["a PR of docs/x.test.js only", { "docs/x.test.js": "x\n" }, {}, "true"],
+  [
+    "a PR of docs/scripts/build.sh only",
+    { "docs/scripts/build.sh": "b\n" },
+    {},
+    "true",
+  ],
+  [
+    "contest/a.md, a name that only contains test",
+    { "contest/a.md": "a\n" },
+    {},
+    "false",
+  ],
+  [
+    "CODE_PATTERNS='docs/catalogue.md', that file",
+    { "docs/catalogue.md": "c\n" },
+    { CODE_PATTERNS: "docs/catalogue.md" },
+    "true",
+  ],
+  [
+    "CODE_PATTERNS='docs/catalogue.md', its sibling",
+    { "docs/other.md": "o\n" },
+    { CODE_PATTERNS: "docs/catalogue.md" },
+    "false",
+  ],
+  [
+    "CODE_PATTERNS empty, scripts/README.md",
+    { "scripts/README.md": "r\n" },
+    { CODE_PATTERNS: "" },
+    "false",
+  ],
+  [
+    "a path on both lists is code",
+    { "docs/a.md": "a\n" },
+    { CODE_PATTERNS: "docs/*", DOCS_PATTERNS: "*.md docs/*" },
+    "true",
+  ],
+];
+
+for (const [name, files, env, expected] of CODE_PATTERN_ROWS) {
+  test(`CODE_PATTERNS: ${name} → code=${expected}`, () => {
+    assert.equal(prOf(files, env).code, expected);
+  });
+}
+
+test("CODE_PATTERNS: a pattern is matched, never glob-expanded against the runner's tree", () => {
+  // `a.test.js` in the working directory: an expanded `*.test.*` would become `a.test.js` and stop
+  // matching `docs/x.test.js`, which would then read as docs.
+  const cwd = tmp("bb-code-glob-");
+  fs.writeFileSync(path.join(cwd, "a.test.js"), "t\n");
+  const env = { ...process.env };
+  delete env.CODE_PATTERNS;
+  delete env.DOCS_PATTERNS;
+  const r = spawnSync(
+    "bash",
+    [
+      "-c",
+      'source "$1"; is_docs docs/x.test.js && echo docs || echo code',
+      "x",
+      SCRIPT,
+    ],
+    { cwd, encoding: "utf8", env },
+  );
+  assert.equal(r.stdout, "code\n");
 });

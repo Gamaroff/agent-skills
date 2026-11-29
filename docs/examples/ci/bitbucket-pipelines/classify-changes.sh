@@ -19,6 +19,8 @@
 #     BITBUCKET_APP_PASSWORD honoured as a fallback) — the same order as agent-skills'
 #     shared/resources/bitbucket-auth.sh. The token needs `read:pipeline:bitbucket`.
 #   DOCS_PATTERNS     — optional; as in the GitHub template. Unset means `*.md docs/*`.
+#   CODE_PATTERNS     — optional; as in the GitHub template. Read before DOCS_PATTERNS: a match is
+#                       code. Unset means scripts and test files; set but empty means none.
 #   BITBUCKET_API_URL — optional; default https://api.bitbucket.org/2.0 (tests point it elsewhere).
 #   CLASSIFY_OUTPUT   — optional; a file the decision line is also written to (a step artifact).
 # Output: `code=true|false` on stdout, and in $CLASSIFY_OUTPUT when it is set.
@@ -38,10 +40,15 @@ emit() {
 
 # ── DOCS PATTERNS — identical to the GitHub Actions template's is_docs ─────────────
 DEFAULT_DOCS_PATTERNS='*.md docs/*'
+DEFAULT_CODE_PATTERNS='scripts/* */scripts/* test/* */test/* tests/* */tests/* __tests__/* */__tests__/* *.test.* *.spec.*'
 is_docs() {
   local p hit=1 noglob_was_on=0
   case $- in *f*) noglob_was_on=1 ;; esac
   set -f
+  for p in ${CODE_PATTERNS-$DEFAULT_CODE_PATTERNS}; do
+    # shellcheck disable=SC2254 # $p is unquoted on purpose: it is a pattern, not a literal.
+    case "$1" in $p) [ "$noglob_was_on" -eq 1 ] || set +f; return 1 ;; esac
+  done
   for p in ${DOCS_PATTERNS-$DEFAULT_DOCS_PATTERNS}; do
     # shellcheck disable=SC2254 # $p is unquoted on purpose: it is a pattern, not a literal.
     case "$1" in $p) hit=0; break ;; esac
