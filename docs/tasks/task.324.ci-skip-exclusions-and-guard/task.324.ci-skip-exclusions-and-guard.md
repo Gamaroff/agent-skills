@@ -5,11 +5,11 @@ type: task
 description: "Give the docs-only CI skip template a list of paths that are always code, with scripts and test files on it by default, and an optional guard that fails on an ungated heavy job, a feature-branch push trigger, or a skip pattern over a file a test reads."
 tags: [ci, docs-only-skip, templates]
 category: infrastructure
-status: planned
+status: ready-for-review
 priority: Medium
 risk_level: medium
 created: 2026-11-25
-updated: 2026-11-25
+updated: 2026-11-29
 estimated_effort_hours: 8
 github_issue: 945
 ---
@@ -18,7 +18,8 @@ github_issue: 945
 
 **GitHub Issue**: [#945](https://github.com/Gamaroff/agent-skills/issues/945)
 
-**Status:** Planned
+**Status:** Ready for Review
+**Review**: ✅ All review recommendations from `task.324.review.1.ci-skip-exclusions-and-guard.md` implemented 2026-11-29
 
 ---
 
@@ -123,8 +124,12 @@ scripts/* */scripts/* test/* */test/* tests/* */tests/* __tests__/* */__tests__/
   It reads the block style the snippet uses. A shape it cannot read (a flow mapping of jobs, an anchor
   in `on:` or `jobs:`, an expression as `DOCS_PATTERNS`, a reusable-workflow job) is exit 2 and names
   the line.
-- **Lists are arguments**: `--light`, `--aggregate`, `--long-lived`, `--exempt` (workflow files),
-  `--accept <file>`. An accept line
+- **Rule 1's population** is every job except `changes`, the aggregate job and the light list. The
+  `changes` job and the aggregate are judged by rule 2 alone, so the shipped snippet's `changes` (no
+  gate) and `ci-ok` (`if: always()`) pass rule 1 by construction.
+- **Lists are arguments**, with these defaults: `--light` (none), `--aggregate` (`ci-ok`, the
+  snippet's), `--long-lived` (`main master develop release/**`), `--exempt` (none; workflow files),
+  `--accept <file>` (none). An accept line
   is `<reader> <path>  # <reason>`. A line that matches nothing fails, so the list cannot go stale.
 - Exit 0 pass, 1 a rule failed, 2 cannot read. `--self-test` builds one violating repository per rule
   and one clean one, and fails unless each rule fires on its own case only.
@@ -148,6 +153,12 @@ name counts only in a file that also calls a directory or glob read.
 
 - **Joining the text in place hid a reader.** It also joins the items of a JSON list, so a project
   input between two others was missed. Hence the raw text as well. The test holds this.
+- **Implementation correction (2026-11-29): the joined half is dropped.** A joined token's last literal
+  is itself a segment-boundary suffix of the same docs path, so the raw text already finds every pair
+  a join does. Measured with `check-ci-skip.mjs` at the implementation head over this repository's
+  tree (10,458 tracked, 8,485 docs, 647 readers): 27,277 findings with both halves, 27,277 raw only,
+  0 only through the join. The guard counts one finding per reader and docs path, so a bare
+  `"README.md"` counts every docs README; that is why the count is higher than the prototype's.
 - **This repository is the worst case**: its tests read its documents on purpose. The rule is for
   consumers, and this repository does not adopt the template.
 
@@ -228,11 +239,11 @@ task 320 edits the same file. A task of its own, after 320.
 - `docs/examples/ci/github-actions/docs-set-parity.test.js`
 
 **Changes**:
-- [ ] Write the failing cases first (§ 8)
-- [ ] Add the list to `is_docs` in both scripts, read before `DOCS_PATTERNS`
-- [ ] Clear `CODE_PATTERNS` in each test that clears `DOCS_PATTERNS`
-- [ ] Spell out the divergent paths in the parity test
-- [ ] Name the variable in both snippets and both script headers
+- [x] Write the failing cases first (§ 8)
+- [x] Add the list to `is_docs` in both scripts, read before `DOCS_PATTERNS`
+- [x] Clear `CODE_PATTERNS` in each test that clears `DOCS_PATTERNS`
+- [x] Spell out the divergent paths in the parity test
+- [x] Name the variable in both snippets and both script headers
 
 **Dependencies**: None
 
@@ -245,10 +256,10 @@ task 320 edits the same file. A task of its own, after 320.
 - `docs/examples/ci/github-actions/check-ci-skip.test.js` (new)
 
 **Changes**:
-- [ ] Write the failing cases first
-- [ ] Write the workflow reader: block style only, exit 2 and the line on anything else
-- [ ] Write rules 1 to 3
-- [ ] Assert that the shipped `changes-job.yml` snippet passes
+- [x] Write the failing cases first
+- [x] Write the workflow reader: block style only, exit 2 and the line on anything else
+- [x] Write rules 1 to 3
+- [x] Assert that the shipped `changes-job.yml` snippet passes
 
 **Dependencies**: None
 
@@ -260,10 +271,10 @@ task 320 edits the same file. A task of its own, after 320.
 - the same two
 
 **Changes**:
-- [ ] Write the failing cases first
-- [ ] Write rules 4 and 5 through the sourced classifier
-- [ ] Write the accept list, and fail on a line that matches nothing
-- [ ] Write `--self-test`
+- [x] Write the failing cases first
+- [x] Write rules 4 and 5 through the sourced classifier
+- [x] Write the accept list, and fail on a line that matches nothing
+- [x] Write `--self-test`
 
 **Dependencies**: Phases 1 and 2
 
@@ -276,10 +287,10 @@ task 320 edits the same file. A task of its own, after 320.
 - `CHANGELOG.md`
 
 **Changes**:
-- [ ] Document `CODE_PATTERNS`, and replace the "a pattern cannot exclude" and "nothing in this template notices" points
-- [ ] Add a guard section with its limits, and where to run it: in a job that is never skipped
-- [ ] Add the guard to step 2 of the adoption prompt
-- [ ] Write the CHANGELOG entry
+- [x] Document `CODE_PATTERNS`, and replace the "a pattern cannot exclude" and "nothing in this template notices" points
+- [x] Add a guard section with its limits, and where to run it: in a job that is never skipped
+- [x] Add the guard to step 2 of the adoption prompt
+- [x] Write the CHANGELOG entry
 
 **Dependencies**: Phases 1 to 3
 
@@ -358,8 +369,20 @@ None.
 ### Mutation Tests
 
 Each of these, alone, turns a named test red: the order of the two lists in `is_docs`; each guard rule
-disabled; the raw-text half of the reader search removed; the joined-text half removed; the exit 2 of
+disabled; the raw-text search removed (the joined-text half was dropped as an equivalent mutant,
+§ 3); the exit 2 of
 each unreadable shape turned into a pass; the stale accept line ignored.
+
+Each guard rule disabled, alone, also makes `--self-test` exit 1. That is the second half of the
+`--self-test` criterion, and it is recorded with the others in the QA report.
+
+### Guard self-checks
+
+`check-ci-skip.test.js` also holds two properties of the guard itself:
+
+- `--self-test` exits 0 on the shipped guard;
+- every `import`/`require` specifier in `check-ci-skip.mjs` begins with `node:`. The test asserts it
+  found at least one specifier, so a parse that finds none fails rather than passing.
 
 ### Consumer Tests
 
@@ -377,9 +400,12 @@ Not applicable. The prototype took 1.8 s on 9,802 tracked files, once.
 ### Functional
 
 - [ ] Every row of the two § 8 tables holds in a test that runs the script or the guard
-- [ ] `--self-test` exits 0, and exits 1 with any one rule disabled
-- [ ] `is_docs` is still identical in the two templates
-- [ ] The guard imports only Node built-in modules
+  (`classify-changes.test.js` in both templates, `docs-set-parity.test.js`, `check-ci-skip.test.js`)
+- [ ] `--self-test` exits 0 (`check-ci-skip.test.js`, § 8 Guard self-checks), and exits 1 with any one
+  rule disabled (a mutation per rule, recorded in the QA report)
+- [ ] `is_docs` is still identical in the two templates (`is_docs is identical to the GitHub Actions
+  template's, default and overridden`, extended with a `CODE_PATTERNS` case)
+- [ ] The guard imports only Node built-in modules (`check-ci-skip.test.js`, § 8 Guard self-checks)
 
 ### Performance
 
@@ -388,9 +414,12 @@ Not applicable. The prototype took 1.8 s on 9,802 tracked files, once.
 ### Code Quality
 
 - [ ] Every mutation in § 8 is recorded in the QA report with the test it turned red
-- [ ] `npm run test:remote` passes
-- [ ] `npm run lint:shell` passes
-- [ ] No shipped line names a consumer, its tickets or its product
+- [ ] The PR head's `Test` and `ShellCheck` CI jobs pass (`npm test` and `npm run lint:shell`); the
+  `npm run test:remote` result at that head is recorded in the QA report
+- [ ] No line this change adds names a consumer, its tickets or its product: the scan of the PR's added
+  lines (`git diff develop...HEAD`, the pattern of `tests/no-consumer-names.test.js`) and its result are
+  recorded in the QA report. That test excludes `docs/`, where every file here lives, and the existing
+  template already names one consumer in a comment, so the criterion covers added lines only
 
 ### Migration
 
@@ -473,6 +502,10 @@ A false finding of the guard is fixed forward; the accept list covers it meanwhi
 | Date       | Version | Description                                              | Author      |
 | ---------- | ------- | -------------------------------------------------------- | ----------- |
 | 2026-11-25 | 1.0     | Initial draft — from a consumer's CI adoption lessons    | create-task |
+| 2026-11-29 | 1.1     | Review passed (8/10) — rule 1's population and the list defaults stated; four criteria given a test or a record location | review-task |
+| 2026-11-29 |         | Status → ready-for-development                           | review-task |
+| 2026-11-29 |         | Reader search: joined-text half dropped as an equivalent mutant (0 of 27,277 findings differ), § 3 and § 8 corrected | develop |
+| 2026-11-29 |         | Implemented: `CODE_PATTERNS` in both templates, `check-ci-skip.mjs` and its tests, runbook guard section, CHANGELOG. Status → ready-for-review | develop |
 <!-- change-log-end -->
 
 ---
@@ -481,26 +514,26 @@ A false finding of the guard is fixed forward; the accept list covers it meanwhi
 
 ### Phase 1: `CODE_PATTERNS`
 
-- [ ] Failing cases
-- [ ] Both scripts
-- [ ] Parity test
+- [x] Failing cases
+- [x] Both scripts
+- [x] Parity test
 
 ### Phase 2: The guard's wiring rules
 
-- [ ] Failing cases
-- [ ] Workflow reader
-- [ ] Rules 1 to 3
+- [x] Failing cases
+- [x] Workflow reader
+- [x] Rules 1 to 3
 
 ### Phase 3: The guard's path rules
 
-- [ ] Failing cases
-- [ ] Rules 4 and 5
-- [ ] Accept list and self-test
+- [x] Failing cases
+- [x] Rules 4 and 5
+- [x] Accept list and self-test
 
 ### Phase 4: Runbook and records
 
-- [ ] Runbook
-- [ ] CHANGELOG
+- [x] Runbook
+- [x] CHANGELOG
 
 ---
 
