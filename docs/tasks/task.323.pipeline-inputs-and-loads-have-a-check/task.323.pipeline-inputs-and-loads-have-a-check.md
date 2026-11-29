@@ -476,16 +476,15 @@ A missing reason text or a wrong checklist line is fixed forward.
 ## QA Testing Results
 
 **QA Date**: 2026-11-29
-**Gate Decision**: CONCERNS (90/100)
-**QA Report**: [task.323.qa.4.pipeline-inputs-and-loads-have-a-check.md](task.323.qa.4.pipeline-inputs-and-loads-have-a-check.md)
-**Gate File**: [task.323.gate.4.pipeline-inputs-and-loads-have-a-check.yml](task.323.gate.4.pipeline-inputs-and-loads-have-a-check.yml)
-**NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+**Gate Decision**: CONCERNS (80/100), loop limit reached (escalated)
+**QA Report**: [task.323.qa.5.pipeline-inputs-and-loads-have-a-check.md](task.323.qa.5.pipeline-inputs-and-loads-have-a-check.md)
+**Gate File**: [task.323.gate.5.pipeline-inputs-and-loads-have-a-check.yml](task.323.gate.5.pipeline-inputs-and-loads-have-a-check.yml)
+**NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
 
-- T323-QA-2 (medium): success criterion Functional #3 reworded with no approver; owner decision.
-- T323-QA-9 (low): two pauses with the same stamped time read as one.
-- T323-QA-10 (low): a record made while the clear could not run goes stale when that pause is cleared (errs toward stale).
+- T323-QA-2 (medium): success criterion Functional #3 was reworded with no approver. The owner must decide.
+- T323-QA-11 (medium): on the no-helper path, a load followed by a repeat compaction reads as recorded after the clear. Introduced by the cycle 4 fix for T323-QA-10.
 
 <!-- change-log-start -->
 ## Change Log
@@ -503,6 +502,8 @@ A missing reason text or a wrong checklist line is fixed forward.
 | 2026-11-29 |         | QA gate CONCERNS (80/100) — cycle 3, 3 findings (1 medium introduced by the cycle 2 fix) | qa-task |
 | 2026-11-29 |         | QA findings fixed — cycle 3, 2 of 3 findings (T323-QA-7, -8); T323-QA-2 left open for the owner | qa-fix |
 | 2026-11-29 |         | QA gate CONCERNS (90/100) — cycle 4, 3 findings (1 medium awaiting the owner, 2 low) | qa-task |
+| 2026-11-29 |         | QA findings fixed — cycle 4, 2 of 3 findings (T323-QA-9, -10); T323-QA-2 left open for the owner | qa-fix |
+| 2026-11-29 |         | QA gate CONCERNS (80/100) — cycle 5, 2 medium findings; loop limit reached, escalated to the owner | qa-task |
 <!-- change-log-end -->
 
 ---
