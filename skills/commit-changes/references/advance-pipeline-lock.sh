@@ -46,6 +46,9 @@
 # that outlives its run is offered as a resume for merged work (obs #88). Read-only modes
 # (--paused-here, --hold-state, --restore --which) and `--skill commit-changes` (which
 # parses nothing) leave the mark alone. While the mark is set the Stop hook allows a stop.
+# Clearing keeps the pause's time as `last_pause_at`, and a `--restore` from a snapshot drops
+# `skill_loads`: skill-resolution.js `loaded` treats a load recorded before either as not made
+# (task 323). A finalise hold on a DoD that reads not-accepted drops `skill_loads.finalise`.
 #
 # Behaviour:
 #   • No lock file  → depends on the mode, and the split is deliberate (task.124):
@@ -526,7 +529,7 @@ restore_lock() {
   if ! jq --arg dir "$doc_dir" \
           '(.current_step = ((.halt_step // .current_step) | (tonumber? // .)))
            | .task_or_story_directory = ((.task_or_story_directory // "") | if . == "" then $dir else . end)
-           | del(.halted_at, .halt_reason, .halt_step, .paused_at, .pause_reason, .paused, .waiting_on)' "$chosen" > "$tmp"; then
+           | del(.halted_at, .halt_reason, .halt_step, .paused_at, .pause_reason, .paused, .waiting_on, .skill_loads)' "$chosen" > "$tmp"; then
     rm -f "$tmp"
     echo "advance-pipeline-lock: could not rebuild the lock from '$chosen'" >&2
     exit 1
@@ -615,7 +618,9 @@ clear_pause() {
     echo "advance-pipeline-lock: could not create temp file beside '$LOCK' — paused mark NOT cleared" >&2
     return 1
   }
-  if ! jq 'del(.paused)' "$LOCK" > "$tmp"; then
+  # The pause's time outlives the mark: skill-resolution.js `loaded` reads it, and a load
+  # recorded before it was made in the session the compaction ended (task 323).
+  if ! jq '.last_pause_at = .paused.at | del(.paused)' "$LOCK" > "$tmp"; then
     rm -f "$tmp"
     echo "advance-pipeline-lock: jq write failed — paused mark NOT cleared" >&2
     return 1
@@ -811,6 +816,7 @@ fi
 # idempotency check, so a lock already at 8 stays a silent noop.
 if [ "${SKILL_NAME:-}" = "finalise" ]; then
   HOLD=""
+  GAPS_READ=""
   if [ -z "$DOD_FLAG" ]; then
     HOLD="no --dod given"
   elif [ -z "$DOD_ARG" ]; then
@@ -819,8 +825,20 @@ if [ "${SKILL_NAME:-}" = "finalise" ]; then
     HOLD="$DOD_ARG is not a file"
   elif ! grep -q '^\*\*Final Status:\*\* ✅ ACCEPTED' "$DOD_ARG"; then
     HOLD="$DOD_ARG does not read **Final Status:** ✅ ACCEPTED"
+    GAPS_READ=1
   fi
   if [ -n "$HOLD" ]; then
+    # A DoD that was read and has gaps ends that finalise run: the next one needs its own
+    # load, so its record goes (task 323). The other three arms say nothing about a run.
+    if [ -n "${GAPS_READ:-}" ] && jq -e '(.skill_loads | type) == "object" and (.skill_loads | has("finalise"))' "$LOCK" >/dev/null 2>&1; then
+      HOLD_TMP=""
+      if ! { HOLD_TMP=$(mktemp "$(dirname "$LOCK")/.advance-pipeline-lock.XXXXXX") \
+               && jq 'del(.skill_loads.finalise)' "$LOCK" > "$HOLD_TMP" \
+               && mv "$HOLD_TMP" "$LOCK"; }; then
+        [ -n "$HOLD_TMP" ] && rm -f "$HOLD_TMP"
+        echo "advance-pipeline-lock: could not drop the finalise load record — the next finalise run must still be loaded" >&2
+      fi
+    fi
     echo "advance-pipeline-lock: finalise not accepted ($HOLD) — lock held at step $CURRENT" >&2
     exit 0
   fi

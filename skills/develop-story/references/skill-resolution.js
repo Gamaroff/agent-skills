@@ -28,13 +28,37 @@
  *   usage       a missing or malformed argument, or a root that is not
  *               a directory                                              exit 2
  *
- * The check has no side effects: it reads the filesystem and writes nothing.
+ * `check --name <skill> --no-base-dir --root <repo>` records `unreadable` for the two cases the rule
+ * treats as one: the tool's result has no `Base directory` line, or it says "Unknown skill".
+ *
+ * THE LOAD RECORD (task 323, obs #179). Inside a pipeline run — a lock at `$PIPELINE_LOCK`, else
+ * `<root>/.claude/state/develop-pipeline.lock` — `check` also writes
+ * `skill_loads.<name> = {at, reason, base}` on the lock. Its exit code and output do not change, and a
+ * failed write is one line on stderr. A paused mark is cleared first, through the sibling
+ * `advance-pipeline-lock.sh --clear-pause`, as set-waiting-on.sh does: a load is the first thing a
+ * session does after a compaction. A lock that is absent or not a JSON object is left alone.
+ *
+ *   loaded --name <skill> [--root <repo>] [--json]
+ *
+ *   recorded      a record later than `last_pause_at` (and than `paused.at` while set)  exit 0
+ *   not-recorded  no record, or one not later than the last pause                       exit 1
+ *   no-lock       no lock, or one that is not a JSON object: nothing to check           exit 1
+ *   usage         a malformed call                                                      exit 2
+ *
+ * `at` is UTC ISO-8601 in whole seconds, the form of `paused.at`, compared as strings; equal is not
+ * later. The record proves a load was not forgotten. It does not prove one was not faked, and a
+ * compaction is seen only through the PreCompact hook's `paused` mark.
+ *
+ * `classify` has no side effects; `main` is the only writer.
  */
 
 "use strict";
 
+// bundle-dependency: shared/resources/advance-pipeline-lock.sh
+
 const fs = require("fs");
 const path = require("path");
+const { spawnSync } = require("child_process");
 
 // Where a skill of a given name may live inside a repository: the source tree, the consumer
 // install, and the harness's own directory.
@@ -96,13 +120,147 @@ function classify({ name, baseDir, root }) {
 }
 
 function exitCodeFor(reason) {
-  if (reason === "repo") return 0;
+  if (reason === "repo" || reason === "recorded") return 0;
   if (reason === "usage") return 2;
   return 1;
 }
 
+const LOADED_REASONS = Object.freeze([
+  "recorded",
+  "not-recorded",
+  "no-lock",
+  "usage",
+]);
+
+/** The lock's path: `$PIPELINE_LOCK`, else under `<root>`. */
+function lockPath(root) {
+  return (
+    process.env.PIPELINE_LOCK ||
+    path.join(
+      root || process.cwd(),
+      ".claude",
+      "state",
+      "develop-pipeline.lock",
+    )
+  );
+}
+
+/** The lock as an object, or null when it is absent, unreadable or not a JSON object. */
+function readLock(p) {
+  let v;
+  try {
+    v = JSON.parse(fs.readFileSync(p, "utf8"));
+  } catch {
+    return null;
+  }
+  return v !== null && typeof v === "object" && !Array.isArray(v) ? v : null;
+}
+
+/** UTC ISO-8601 in whole seconds — the form the PreCompact hook writes `paused.at` in. */
+function nowSeconds() {
+  return new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+}
+
+const isTime = (s) =>
+  typeof s === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(s);
+
+/**
+ * Record a load on a present lock. Never throws and never changes the check's result: every
+ * failure is one line on stderr.
+ */
+function recordLoad(lock, name, result) {
+  if (!fs.existsSync(lock) || readLock(lock) === null) return;
+  // A load is this session carrying on: the PreCompact hook's paused mark goes first, through
+  // the one helper that clears it and consumes that pause's snapshot.
+  const helper = path.join(__dirname, "advance-pipeline-lock.sh");
+  if (fs.existsSync(helper)) {
+    const r = spawnSync("bash", [helper, "--clear-pause"], {
+      env: { ...process.env, PIPELINE_LOCK: lock },
+      encoding: "utf8",
+    });
+    if (r.stderr) process.stderr.write(r.stderr);
+    if (r.stdout) process.stderr.write(r.stdout);
+  }
+  const cur = readLock(lock);
+  if (cur === null) {
+    process.stderr.write(
+      `skill-resolution: ${lock} is not a JSON object — load not recorded\n`,
+    );
+    return;
+  }
+  const loads =
+    cur.skill_loads !== null &&
+    typeof cur.skill_loads === "object" &&
+    !Array.isArray(cur.skill_loads)
+      ? cur.skill_loads
+      : {};
+  const entry = { at: nowSeconds(), reason: result.reason };
+  if (result.baseDir) entry.base = result.baseDir;
+  loads[name] = entry;
+  cur.skill_loads = loads;
+  const tmp = path.join(
+    path.dirname(lock),
+    `.skill-resolution.${process.pid}.${Math.random().toString(36).slice(2, 10)}`,
+  );
+  try {
+    fs.writeFileSync(tmp, `${JSON.stringify(cur)}\n`, {
+      flag: "wx",
+      mode: 0o600,
+    });
+    fs.renameSync(tmp, lock);
+  } catch (e) {
+    try {
+      fs.rmSync(tmp, { force: true });
+    } catch {
+      // nothing to clean
+    }
+    process.stderr.write(
+      `skill-resolution: load not recorded on ${lock}: ${e.message}\n`,
+    );
+  }
+}
+
+/** `loaded`: is there a record for `name` later than the last pause? Pure over the lock object. */
+function judgeLoaded(lockObj, name) {
+  if (lockObj === null) {
+    return {
+      reason: "no-lock",
+      message: "no pipeline lock — nothing to check",
+    };
+  }
+  const loads = lockObj.skill_loads;
+  const rec =
+    loads !== null && typeof loads === "object" && Object.hasOwn(loads, name)
+      ? loads[name]
+      : null;
+  if (rec === null || typeof rec !== "object" || !isTime(rec.at)) {
+    return {
+      reason: "not-recorded",
+      message: `no load of ${name} is recorded on the lock`,
+    };
+  }
+  const pauses = [
+    lockObj.last_pause_at,
+    lockObj.paused && lockObj.paused.at,
+  ].filter(isTime);
+  const after = pauses.find((p) => !(rec.at > p));
+  if (after !== undefined) {
+    return {
+      reason: "not-recorded",
+      message: `${name} was loaded at ${rec.at}, not after the pause at ${after} — load it again`,
+      at: rec.at,
+    };
+  }
+  return {
+    reason: "recorded",
+    message: `${name} loaded at ${rec.at} (${rec.reason})`,
+    at: rec.at,
+    loadReason: rec.reason,
+  };
+}
+
 function parseArgs(argv) {
-  const out = { json: false };
+  const out = { json: false, noBaseDir: false };
   const valued = {
     "--name": "name",
     "--base-dir": "baseDir",
@@ -111,6 +269,7 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === "--json") out.json = true;
+    else if (a === "--no-base-dir") out.noBaseDir = true;
     else if (Object.prototype.hasOwnProperty.call(valued, a)) {
       const v = argv[i + 1];
       if (v === undefined || v.startsWith("--")) {
@@ -125,25 +284,60 @@ function parseArgs(argv) {
   return out;
 }
 
+const USAGE =
+  "usage: check --name <skill> (--base-dir <path> | --no-base-dir) --root <repo> [--json]  |  loaded --name <skill> [--root <repo>] [--json]";
+
 function main(argv) {
-  if (argv[0] !== "check") {
-    return finish(
-      {
-        reason: "usage",
-        message:
-          "usage: check --name <skill> --base-dir <path> --root <repo> [--json]",
-      },
-      argv.includes("--json"),
-    );
+  const json = argv.includes("--json");
+  if (argv[0] !== "check" && argv[0] !== "loaded") {
+    return finish({ reason: "usage", message: USAGE }, json);
   }
   const args = parseArgs(argv.slice(1));
   if (args.error) {
+    return finish({ reason: "usage", message: args.error }, json);
+  }
+  if (typeof args.name !== "string" || !NAME_PATTERN.test(args.name)) {
     return finish(
-      { reason: "usage", message: args.error },
-      argv.includes("--json"),
+      {
+        reason: "usage",
+        message: "--name must be a skill name (letters, digits, '.', '_', '-')",
+      },
+      json,
     );
   }
-  return finish(classify(args), args.json);
+  if (argv[0] === "loaded") {
+    if (args.baseDir !== undefined || args.noBaseDir) {
+      return finish(
+        { reason: "usage", message: "loaded takes --name and --root only" },
+        json,
+      );
+    }
+    return finish(judgeLoaded(readLock(lockPath(args.root)), args.name), json);
+  }
+  let result;
+  if (args.noBaseDir) {
+    if (args.baseDir !== undefined) {
+      return finish(
+        {
+          reason: "usage",
+          message: "--base-dir and --no-base-dir exclude each other",
+        },
+        json,
+      );
+    }
+    if (typeof args.root !== "string" || args.root === "") {
+      return finish({ reason: "usage", message: "--root is required" }, json);
+    }
+    result = {
+      reason: "unreadable",
+      message: `${args.name}: the Skill result named no base directory — identity unknown`,
+    };
+  } else {
+    result = classify(args);
+  }
+  if (result.reason !== "usage")
+    recordLoad(lockPath(args.root), args.name, result);
+  return finish(result, json);
 }
 
 function finish(result, json) {
@@ -156,7 +350,15 @@ function finish(result, json) {
   return exitCode;
 }
 
-module.exports = { classify, exitCodeFor, parseArgs, HOMES, REASONS };
+module.exports = {
+  classify,
+  exitCodeFor,
+  parseArgs,
+  judgeLoaded,
+  HOMES,
+  REASONS,
+  LOADED_REASONS,
+};
 
 if (require.main === module) {
   process.exitCode = main(process.argv.slice(2));

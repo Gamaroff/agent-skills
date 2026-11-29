@@ -6,6 +6,22 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Added
 
+- **`qa-test-globs.js`: the QA loop's globs have one reader, and a skill load leaves a record**
+  (task 323, observations #175 and #179). The QA loop's two classifier blocks once read
+  `qa.testArtifactGlobs` from a table that told the orchestrator to build the JSON itself. On task 319
+  a hand-written reader returned YAML text and the classifier threw. Each block now binds the value
+  itself, in its first statement, with `qa-test-globs.js`. That reader prints `[]` when the key is
+  absent, and the list when it is a block list. It refuses an inline `[..]` list, a scalar or a
+  non-string entry: exit 2, with the reason on stderr. On a refusal the route block answers `continue`
+  and the narrowing check folds nothing. Both blocks now run in tests, in bash and zsh.
+  `skill-resolution.js check` now also writes each sub-skill load on the pipeline lock
+  (`skill_loads.<name>`). A new `loaded --name <skill>` command reads it back. Three things make a
+  record invalid: a compaction pause (`last_pause_at`, kept by `clear_pause`), a `--restore` from a
+  snapshot, and a finalise hold on a DoD with gaps. The checklists of Step 7, Step 8 and develop-bug's
+  Step 7 now run `loaded` in place of the memory item "the skill was invoked". `check --no-base-dir`
+  records a load whose result carried no `Base directory` line. A compaction is seen only through the
+  PreCompact hook's `paused` mark.
+
 - **`red-first.js`: red-first evidence is checked against the list of new tests, not a sample**
   (task 322, observation #177). On task 319 eight QA gates passed "every new test was red before its
   change", and `/finalise` found 45 new tests in no row. A new section of `mutation-proving.md`

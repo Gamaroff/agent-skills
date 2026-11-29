@@ -56,7 +56,10 @@ its `catch`, write one line to stderr and keep `[]`.
 `tests/unbound-default-reads.test.js` scans these documents, and `qa-narrowing-offer-wiring.test.mjs`
 binds the variable from outside. Keep the block runnable with the variable already set:
 `${TEST_ARTIFACT_GLOBS_JSON-$(…)}` is **wrong** here, because it would keep a hand-typed value. Put the
-binding in its own fenced block above, and let the wiring test run the second block as it does now.
+binding in its own fenced block above. The wiring test's `bashBlock` takes the **first** ` ```bash `
+block under `#### Narrowing-residue offer` (`text.match(/```bash\n…/)`), so a binding block in that
+section would be the one it runs: change the extractor to select the block that calls
+`classifyNarrowingResidue`, and leave its cases as they are.
 
 ### Phase 2: The load record
 
@@ -99,8 +102,13 @@ Update the header comment's "paused mark" paragraph and the lock's field table i
   ```
 
 - Step 8: the same for `commit-changes`, worded "loaded since the last compaction", as an item and not inside the checklist's bash block. That block
-  is run by tests with no lock record.
-- `develop-bug/SKILL.md` Step 7: the same item.
+  is run by tests with no lock record. Step 8's checklist has no `- [ ]` items today: put the item as one
+  line between the paragraph under `## Step 8 Completion Checklist` and its bash block.
+- `skills/develop-bug/references/develop-bug-step-7-close-bug.md:127` (authored in the skill; there is no
+  `shared/resources/` source): replace its first item, "`/finalise --bug` invoked — DoD satisfied", the
+  same way.
+- `skill-resolution.md` § "The record": say that a compaction is seen only through the PreCompact hook's
+  `paused` mark, so without the hooks a compaction leaves the record valid.
 - `develop-pipeline-hooks.md`, beside "Why no `PostToolUse:Skill` auto-advance hook?": one sentence. A
   load is recorded by the check that reads it, so no hook is needed for that either.
 
