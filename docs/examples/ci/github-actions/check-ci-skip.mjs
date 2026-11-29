@@ -88,7 +88,16 @@ function stripComment(s) {
 function unquote(v) {
   if (v.length >= 2 && v[0] === "'" && v.at(-1) === "'")
     return v.slice(1, -1).replace(/''/g, "'");
-  if (v.length >= 2 && v[0] === '"' && v.at(-1) === '"') return JSON.parse(v);
+  if (v.length >= 2 && v[0] === '"' && v.at(-1) === '"') {
+    // JSON's escapes are a subset of YAML's; one outside it (\e, \x41, \N) is refused, not guessed.
+    try {
+      return JSON.parse(v);
+    } catch {
+      throw new Unreadable(
+        `the double-quoted string ${v} uses an escape this reader does not support`,
+      );
+    }
+  }
   return v;
 }
 
@@ -575,10 +584,37 @@ function git(root, args) {
   return r.stdout;
 }
 
-/** The DOCS_PATTERNS and CODE_PATTERNS the `changes` job sets, at any depth; absent → unset. */
-export function patternsFromWorkflow(jobs, file) {
+/**
+ * The DOCS_PATTERNS and CODE_PATTERNS the classifier step sees: the workflow-level `env:`, overridden
+ * by anything the `changes` job sets at any depth (job or step `env:`), as GitHub resolves them.
+ * Absent at both levels → unset.
+ */
+export function patternsFromWorkflow(jobs, file, workflowRoot = null) {
   const changes = jobs.find((j) => j.id === "changes");
   const found = {};
+  const take = (k, v, where) => {
+    if (v.kind === "null") return "";
+    if (v.kind === "scalar") {
+      if (v.value.includes("${{"))
+        throw new Unreadable(`${file}:${v.line}: ${k} is an expression`);
+      return v.value;
+    }
+    throw new Unreadable(
+      `${file}:${v.line}: ${k} ${where} is not a plain string`,
+    );
+  };
+  const rootEnv = workflowRoot?.entries?.get("env");
+  const inherited = {};
+  if (rootEnv) {
+    if (rootEnv.kind !== "map" && rootEnv.kind !== "null")
+      throw new Unreadable(
+        `${file}:${rootEnv.line}: the workflow-level env: is not a block mapping`,
+      );
+    if (rootEnv.kind === "map")
+      for (const [k, v] of rootEnv.entries)
+        if (k === "DOCS_PATTERNS" || k === "CODE_PATTERNS")
+          inherited[k] = take(k, v, "in the workflow-level env:");
+  }
   const walk = (n) => {
     if (!n) return;
     if (n.kind === "map") {
@@ -588,21 +624,13 @@ export function patternsFromWorkflow(jobs, file) {
             throw new Unreadable(
               `${file}:${v.line}: ${k} is set twice in the changes job`,
             );
-          if (v.kind === "null") found[k] = "";
-          else if (v.kind === "scalar") {
-            if (v.value.includes("${{"))
-              throw new Unreadable(`${file}:${v.line}: ${k} is an expression`);
-            found[k] = v.value;
-          } else
-            throw new Unreadable(
-              `${file}:${v.line}: ${k} is not a plain string`,
-            );
+          found[k] = take(k, v, "in the changes job");
         } else walk(v);
       }
     } else if (n.kind === "seq") n.items.forEach(walk);
   };
   walk(changes.node);
-  return found;
+  return { ...inherited, ...found };
 }
 
 /** The tracked paths that read as docs, asked of the consumer's own is_docs. */
@@ -704,7 +732,7 @@ export function readAccept(file) {
   return lines;
 }
 
-function pathFindings(root, opts, jobs) {
+function pathFindings(root, opts, jobs, workflowRoot) {
   const findings = [];
   const notes = [];
   const tracked = git(root, ["ls-files", "-z"]).split("\0").filter(Boolean);
@@ -713,7 +741,7 @@ function pathFindings(root, opts, jobs) {
     throw new Unreadable(
       `the classifier ${opts.classifier} does not exist (--classifier)`,
     );
-  const patterns = patternsFromWorkflow(jobs, opts.workflow);
+  const patterns = patternsFromWorkflow(jobs, opts.workflow, workflowRoot);
   const docs = docsSet(root, classifier, patterns, tracked);
   const candidates = tracked.filter(isReaderCandidate);
   if (docs.size === 0)
@@ -764,8 +792,11 @@ function pathFindings(root, opts, jobs) {
       });
     }
   }
+  const acceptedCount = accepted.filter((a) =>
+    foundKeys.has(key(a.reader, a.path)),
+  ).length;
   notes.push(
-    `read ${tracked.length} tracked files: ${docs.size} docs, ${readers.length} readers, ${raw.length} reader finding(s), ${raw.length - (raw.length - accepted.filter((a) => foundKeys.has(key(a.reader, a.path))).length)} accepted`,
+    `read ${tracked.length} tracked files: ${docs.size} docs, ${readers.length} readers, ${raw.length} reader finding(s), ${acceptedCount} accepted`,
   );
   return { findings, notes };
 }
@@ -813,18 +844,20 @@ export function check(opts) {
         opts.exempt.includes(path.posix.basename(f))
       )
         continue;
+      let otherText;
+      try {
+        otherText = fs.readFileSync(path.join(root, f), "utf8");
+      } catch {
+        throw new Unreadable(`the workflow ${f} cannot be read (rule 3)`);
+      }
       findings.push(
-        ...triggerFindings(
-          parseYaml(fs.readFileSync(path.join(root, f), "utf8"), f),
-          f,
-          opts.longLived,
-        ),
+        ...triggerFindings(parseYaml(otherText, f), f, opts.longLived),
       );
       read++;
     }
     out.push(`read ${read} other workflow file(s) for rule 3`);
 
-    const paths = pathFindings(root, opts, jobs);
+    const paths = pathFindings(root, opts, jobs, root0);
     findings.push(...paths.findings);
     out.push(...paths.notes);
 

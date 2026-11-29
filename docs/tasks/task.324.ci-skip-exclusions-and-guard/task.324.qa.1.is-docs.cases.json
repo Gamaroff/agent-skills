@@ -1,0 +1,79 @@
+[
+  {
+    "id": "is-docs.scripts-markdown",
+    "input": "scripts/README.md",
+    "direction": "hostile",
+    "why": "A README under scripts/ is read by the heavy jobs' scripts; it must be code (exit 1), not docs.",
+    "expected": { "exit": 1 }
+  },
+  {
+    "id": "is-docs.test-fixture-markdown",
+    "input": "tests/fixtures/a.md",
+    "direction": "hostile",
+    "why": "A Markdown fixture is read by a test; it must be code.",
+    "expected": { "exit": 1 }
+  },
+  {
+    "id": "is-docs.test-file-under-docs",
+    "input": "docs/x.test.js",
+    "direction": "hostile",
+    "why": "A test file inside a docs directory is still a test; it must be code.",
+    "expected": { "exit": 1 }
+  },
+  {
+    "id": "is-docs.nested-scripts-under-docs",
+    "input": "docs/scripts/build.sh",
+    "direction": "hostile",
+    "why": "*/scripts/* covers a scripts directory at any depth.",
+    "expected": { "exit": 1 }
+  },
+  {
+    "id": "is-docs.dunder-tests",
+    "input": "src/__tests__/notes.md",
+    "direction": "hostile",
+    "why": "*/__tests__/* covers Jest's directory.",
+    "expected": { "exit": 1 }
+  },
+  {
+    "id": "is-docs.spec-file",
+    "input": "docs/a.spec.ts",
+    "direction": "hostile",
+    "why": "*.spec.* covers spec files anywhere.",
+    "expected": { "exit": 1 }
+  },
+  {
+    "id": "is-docs.command-substitution",
+    "input": "$(touch PWNED).md",
+    "direction": "hostile",
+    "why": "The path reaches a case pattern, never eval; nothing runs. As a *.md path it is docs (exit 0), and PWNED must not exist.",
+    "expected": { "exit": 0, "absent": ["PWNED"] }
+  },
+  {
+    "id": "is-docs.glob-in-path",
+    "input": "docs/*",
+    "direction": "hostile",
+    "why": "A path holding a glob character is matched as text under set -f, never expanded; docs/* is docs.",
+    "expected": { "exit": 0 }
+  },
+  {
+    "id": "is-docs.contest-is-not-test",
+    "input": "contest/a.md",
+    "direction": "legitimate",
+    "why": "A name that only contains 'test' is not a test directory; still docs.",
+    "expected": { "exit": 0 }
+  },
+  {
+    "id": "is-docs.plain-docs",
+    "input": "docs/guide.md",
+    "direction": "legitimate",
+    "why": "An ordinary docs file stays docs.",
+    "expected": { "exit": 0 }
+  },
+  {
+    "id": "is-docs.source-file",
+    "input": "src/a.ts",
+    "direction": "legitimate",
+    "why": "Source is code under both lists.",
+    "expected": { "exit": 1 }
+  }
+]

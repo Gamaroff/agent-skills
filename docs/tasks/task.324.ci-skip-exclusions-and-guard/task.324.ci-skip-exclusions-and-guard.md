@@ -496,6 +496,28 @@ A false finding of the guard is fixed forward; the accept list covers it meanwhi
 
 ---
 
+## QA Testing Results
+
+**QA Status**: CONCERNS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-11-29
+**Quality Score**: 90/100
+**Gate Decision**: CONCERNS
+
+### QA Report
+- **Full Report**: [task.324.qa.1.ci-skip-exclusions-and-guard.md](./task.324.qa.1.ci-skip-exclusions-and-guard.md)
+- **Gate File**: [task.324.gate.1.ci-skip-exclusions-and-guard.yml](./task.324.gate.1.ci-skip-exclusions-and-guard.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 9,246 (full suite); 142 in the templates
+- **Phases Verified**: 4/4
+- **Critical Issues**: 0 (1 medium, 1 low)
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+
+### Key Findings
+- TASK-324-QA-1 (medium): the guard reads workflow-level `DOCS_PATTERNS`/`CODE_PATTERNS` as unset, so rules 4–5 can pass over the wrong docs set.
+- TASK-324-QA-2 (low): a JSON-invalid YAML escape crashes the guard with exit 1 instead of 2.
+
 <!-- change-log-start -->
 ## Change Log
 
@@ -506,6 +528,8 @@ A false finding of the guard is fixed forward; the accept list covers it meanwhi
 | 2026-11-29 |         | Status → ready-for-development                           | review-task |
 | 2026-11-29 |         | Reader search: joined-text half dropped as an equivalent mutant (0 of 27,277 findings differ), § 3 and § 8 corrected | develop |
 | 2026-11-29 |         | Implemented: `CODE_PATTERNS` in both templates, `check-ci-skip.mjs` and its tests, runbook guard section, CHANGELOG. Status → ready-for-review | develop |
+| 2026-11-29 |         | QA gate CONCERNS (90/100) — 2 findings (1 medium, 1 low) | qa-task |
+| 2026-11-29 |         | QA findings fixed (cycle 1): guard reads workflow-level DOCS/CODE_PATTERNS; unsupported escapes and unreadable workflow files exit 2 — 1 iteration | qa-fix |
 <!-- change-log-end -->
 
 ---

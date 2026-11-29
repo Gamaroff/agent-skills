@@ -334,6 +334,30 @@ test("rule 4: DOCS_PATTERNS='*' with CODE_PATTERNS empty makes tests and scripts
   );
 });
 
+// The classifier step inherits the workflow-level env:, so the guard must read it too (TASK-324-QA-1).
+const rootEnv = (lines) => wf().replace("\njobs:\n", `\nenv:\n${lines}jobs:\n`);
+
+test("rule 4: the same patterns in the workflow-level env: fail too", () => {
+  fails(
+    run({ [WF]: rootEnv('  DOCS_PATTERNS: "*"\n  CODE_PATTERNS: ""\n') }),
+    4,
+    "tests/a.test.js reads as docs",
+    ".github/workflows/ci.yml reads as docs",
+  );
+});
+
+test("rule 4: a step-level DOCS_PATTERNS overrides the workflow-level one; CODE_PATTERNS still inherits", () => {
+  const text = rootEnv('  DOCS_PATTERNS: "*"\n  CODE_PATTERNS: ""\n').replace(
+    "          CI_WORKFLOW_PATH:",
+    '          DOCS_PATTERNS: "*.md docs/*"\n          CI_WORKFLOW_PATH:',
+  );
+  passes(run({ [WF]: text }));
+});
+
+test("rule 4: a workflow-level env: without either variable changes nothing", () => {
+  passes(run({ [WF]: rootEnv("  NODE_ENV: test\n") }));
+});
+
 // ── Rule 5 ───────────────────────────────────────────────────────────────────────────────────
 
 const READERS = [
@@ -503,6 +527,33 @@ for (const [name, text, named] of [
     unreadable(run({ [WF]: text }), named);
   });
 }
+
+// A YAML escape JSON does not have was a SyntaxError and exit 1, the rule-failed code (TASK-324-QA-2).
+test("exit 2: a double-quoted escape the reader does not support, with the string named", () => {
+  unreadable(
+    run({ [WF]: rootEnv('  GREETING: "a \\e b"\n') }),
+    /the double-quoted string "a \\e b" uses an escape this reader does not support/,
+  );
+});
+
+test("a double-quoted escape JSON shares with YAML still reads", () => {
+  passes(run({ [WF]: rootEnv('  GREETING: "a \\n b"\n') }));
+});
+
+test("exit 2: a workflow-level env: that is not a mapping, with the line named", () => {
+  unreadable(
+    run({ [WF]: rootEnv("").replace("env:\n", "env: oops\n") }),
+    /ci\.yml:\d+: the workflow-level env: is not a block mapping/,
+  );
+});
+
+test("exit 2: another workflow file that cannot be read, with the file named", () => {
+  const r = run({ ".github/workflows/broken.yml/x.txt": "x\n" });
+  unreadable(
+    r,
+    /the workflow \.github\/workflows\/broken\.yml cannot be read \(rule 3\)/,
+  );
+});
 
 test("exit 2: a missing workflow, with the file named", () => {
   unreadable(
