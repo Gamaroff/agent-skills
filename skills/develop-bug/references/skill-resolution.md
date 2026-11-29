@@ -35,7 +35,7 @@ A Skill call that returns "Unknown skill" is the same situation from the other s
 
 ## The record
 
-Inside a pipeline run, `check` also writes the load on the lock: `skill_loads.{skill-name} = {at, reason, base}` (task 323). Its exit code and output do not change. Outside a run (no lock) it writes nothing. A step that must not run on a remembered copy of a skill reads the record back:
+Inside a pipeline run, `check` also writes the load on the lock: `skill_loads.{skill-name} = {at, reason, base, after_pause}` (task 323). Its exit code and output do not change. Outside a run (no lock) it writes nothing. A step that must not run on a remembered copy of a skill reads the record back:
 
 ```bash
 command node .agents/skills/{develop-story|develop-task|develop-bug}/references/skill-resolution.js loaded \
@@ -51,7 +51,7 @@ command node .agents/skills/{develop-story|develop-task|develop-bug}/references/
 
 **What makes a record invalid.** Three lock writes, each in `advance-pipeline-lock.sh`:
 
-- a cleared pause keeps its time as `last_pause_at` (a mark with no `at` keeps the moment it was cleared), and `loaded` reads a record made at or before it, or before a `paused.at` still set, as not made. Times are compared as moments, so a pause written with fractions or an offset counts, and a pause time that cannot be read counts as one no record follows. `check` is the way out: the load it records follows every pause on the lock, so it rewrites a pause time that is unreadable or not earlier than its record to one second before it, and drops a `paused` that is not an object. One more load therefore always clears a `not-recorded`, and a record made before the pause stays stale;
+- a pause. A cleared pause keeps its time as `last_pause_at` (a mark with no `at` keeps the moment it was cleared). Each record carries `after_pause`, the `last_pause_at` value its load followed, since `check` clears the mark before it records. `loaded` reads a record as not made once `last_pause_at` holds anything else, so a later pause in the same second, or one whose time does not parse, needs no clock. A `paused` that is not an object is a mark the helper cannot clear: `check` drops it and sets `last_pause_at` to its own record's time. A mark still set, an object the clear did not remove, is compared as a moment: a record not later than its `at`, or a mark with no readable `at`, reads as not made. A record with no `after_pause` is compared by time with `last_pause_at` too. So when the helper clears the mark, one more load clears a `not-recorded`, and a record made before the pause stays stale. When the helper is absent or cannot run (no `jq`), the mark stays and so does the `not-recorded`, until the mark is cleared or its time passes;
 - `--restore` from a snapshot deletes `skill_loads`, because the session is a new one;
 - a finalise hold on a DoD that does not read ACCEPTED deletes `skill_loads.finalise`, because the next finalise run needs its own load.
 

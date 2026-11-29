@@ -493,6 +493,54 @@ test("load record: a load after any unreadable or untimed pause is recorded on t
   assert.equal(loaded("finalise", { PIPELINE_LOCK: lock }).reason, "recorded");
 });
 
+test("load record: a pause between two skills' loads in one second leaves the first stale and the second current (T323-QA-7)", () => {
+  const root = makeRepo("a");
+  mkdirSync(join(root, "skills", "b"), { recursive: true });
+  const now = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+  // Must catch: `a` was loaded, then the hook paused, then `b` loaded, all in one whole second.
+  // Both record shapes `a` can carry: one written with the marker, and one written before it.
+  for (const aRec of [
+    { at: now, reason: "repo", after_pause: null },
+    { at: now, reason: "repo" },
+  ]) {
+    const { lock } = lockDir();
+    writeLock(lock, {
+      current_step: 7,
+      skill_loads: { a: aRec },
+      paused: { at: now, step: 7, reason: "precompact" },
+    });
+    const env = { PIPELINE_LOCK: lock };
+    assert.equal(checkRepo(root, "b", env).status, 0);
+    const cur = readLockFile(lock);
+    assert.equal(cur.last_pause_at, now, "the shared pause time is not moved");
+    assert.equal(
+      loaded("a", env).reason,
+      "not-recorded",
+      `a load before the pause stays stale (${JSON.stringify(aRec)})`,
+    );
+    assert.equal(
+      loaded("b", env).reason,
+      "recorded",
+      "the load after it is current",
+    );
+  }
+  // Must leave alone: two loads with no pause between them are both current, and a pause time
+  // in the future (clock skew) does not refuse the load that cleared it.
+  const { lock } = lockDir();
+  writeLock(lock, { current_step: 7, last_pause_at: PAST });
+  const env = { PIPELINE_LOCK: lock };
+  checkRepo(root, "a", env);
+  checkRepo(root, "b", env);
+  assert.equal(loaded("a", env).reason, "recorded");
+  assert.equal(loaded("b", env).reason, "recorded");
+  writeLock(lock, {
+    current_step: 7,
+    paused: { at: "2999-01-01T00:00:00Z", step: 7, reason: "precompact" },
+  });
+  checkRepo(root, "b", env);
+  assert.equal(loaded("b", env).reason, "recorded");
+});
+
 test("load record: check, a halt, --restore → not-recorded", () => {
   const root = makeRepo("finalise");
   const { lock, snap, dir } = lockDir();

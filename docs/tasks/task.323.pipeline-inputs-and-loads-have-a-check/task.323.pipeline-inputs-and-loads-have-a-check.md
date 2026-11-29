@@ -476,16 +476,16 @@ A missing reason text or a wrong checklist line is fixed forward.
 ## QA Testing Results
 
 **QA Date**: 2026-11-29
-**Gate Decision**: FAIL (60/100)
-**QA Report**: [task.323.qa.2.pipeline-inputs-and-loads-have-a-check.md](task.323.qa.2.pipeline-inputs-and-loads-have-a-check.md)
-**Gate File**: [task.323.gate.2.pipeline-inputs-and-loads-have-a-check.yml](task.323.gate.2.pipeline-inputs-and-loads-have-a-check.yml)
+**Gate Decision**: CONCERNS (80/100)
+**QA Report**: [task.323.qa.3.pipeline-inputs-and-loads-have-a-check.md](task.323.qa.3.pipeline-inputs-and-loads-have-a-check.md)
+**Gate File**: [task.323.gate.3.pipeline-inputs-and-loads-have-a-check.yml](task.323.gate.3.pipeline-inputs-and-loads-have-a-check.yml)
+**NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: CONCERNS
 
 ### Key Findings
 
-- T323-QA-4 (high): an unreadable pause time makes every load read not-recorded, and nothing clears it. Introduced by the cycle 1 fix.
-- T323-QA-5 (medium): the load that clears a pause with no time is refused once (same-second stamp).
+- T323-QA-7 (medium): the cycle 2 repair moves the shared pause time back, so a same-second pause can revive another skill's earlier record.
 - T323-QA-2 (medium): success criterion Functional #3 reworded with no approver; owner decision.
-- T323-QA-6 (low): tests judge static locks, never the check/loaded lifecycle.
+- T323-QA-8 (low): the engine doc overstates the guarantee.
 
 <!-- change-log-start -->
 ## Change Log
@@ -499,6 +499,8 @@ A missing reason text or a wrong checklist line is fixed forward.
 | 2026-11-29 |         | QA gate CONCERNS (80/100) — 3 findings | qa-task |
 | 2026-11-29 |         | QA findings fixed — cycle 1, 2 of 3 findings (T323-QA-1, -3); T323-QA-2 left open for the owner | qa-fix |
 | 2026-11-29 |         | QA gate FAIL (60/100) — cycle 2, 4 findings (1 high introduced by the cycle 1 fix) | qa-task |
+| 2026-11-29 |         | QA findings fixed — cycle 2, 3 of 4 findings (T323-QA-4, -5, -6); T323-QA-2 left open for the owner | qa-fix |
+| 2026-11-29 |         | QA gate CONCERNS (80/100) — cycle 3, 3 findings (1 medium introduced by the cycle 2 fix) | qa-task |
 <!-- change-log-end -->
 
 ---

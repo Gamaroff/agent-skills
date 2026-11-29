@@ -33,22 +33,26 @@
  *
  * THE LOAD RECORD (task 323, obs #179). Inside a pipeline run — a lock at `$PIPELINE_LOCK`, else
  * `<root>/.claude/state/develop-pipeline.lock` — `check` also writes
- * `skill_loads.<name> = {at, reason, base}` on the lock. Its exit code and output do not change, and a
+ * `skill_loads.<name> = {at, reason, base, after_pause}` on the lock. Its exit code and output do not change, and a
  * failed write is one line on stderr. A paused mark is cleared first, through the sibling
  * `advance-pipeline-lock.sh --clear-pause`, as set-waiting-on.sh does: a load is the first thing a
  * session does after a compaction. A lock that is absent or not a JSON object is left alone.
  *
  *   loaded --name <skill> [--root <repo>] [--json]
  *
- *   recorded      a record later than `last_pause_at` (and than `paused.at` while set)  exit 0
- *   not-recorded  no record, or one not later than the last pause                       exit 1
+ *   recorded      a record made after the last pause (and later than `paused.at` while set)  exit 0
+ *   not-recorded  no record, or one made before the last pause                               exit 1
  *   no-lock       no lock, or one that is not a JSON object: nothing to check           exit 1
  *   usage         a malformed call                                                      exit 2
  *
- * `at` is written as UTC ISO-8601 in whole seconds. Every time is compared as a moment, so a pause
- * spelled with fractions or an offset counts; equal is not later, and a pause whose time cannot be
- * read (or a `paused` mark with no `at`) is one no load follows — until the next `check`, whose
- * load follows it by construction and rewrites it to one second before its own record. The record proves a load was not forgotten. It does not prove one was not faked, and a
+ * `at` is written as UTC ISO-8601 in whole seconds. `after_pause` is the `last_pause_at` value the
+ * load followed (null when there was none): the clear runs first, so the load comes after it. A
+ * cleared pause is judged by identity — the record is current while `last_pause_at` still holds
+ * that value — so a pause in the same second as a load, or a pause time that does not parse, needs
+ * no clock. A `paused` mark still set (the clear did not run: the helper is absent or failed) is
+ * compared as a moment: equal is not later, and a mark with no readable `at` is one no load
+ * follows, so the load stays stale until the mark is cleared. A record with no `after_pause`
+ * (written before the field existed) is judged by time against `last_pause_at` too. The record proves a load was not forgotten. It does not prove one was not faked, and a
  * compaction is seen only through the PreCompact hook's `paused` mark.
  *
  * `classify` has no side effects; `main` is the only writer.
@@ -208,33 +212,28 @@ function recordLoad(lock, name, result) {
       ? cur.skill_loads
       : {};
   const at = nowSeconds();
-  // This load follows every pause the lock now holds: the clear above consumed the mark. Make the
-  // lock say so in a form judgeLoaded can read, or the load it is recording is refused (task 323
-  // QA cycle 2). Two shapes need it: a pause time that cannot be read, which no later write ever
-  // replaced, so every load read not-recorded for good (T323-QA-4); and a clear stamp in the same
-  // whole second as this record, which equal-is-not-later refused once (T323-QA-5). A `paused`
-  // that is not an object is a mark the helper cannot clear, so it is dropped here. A mark that is
-  // still an object means the clear did not run: nothing is rewritten and the load stays stale.
-  let pauseBehind = Object.hasOwn(cur, "last_pause_at");
-  // "Not an object" as the helper's jq reads it: an array is not one either.
+  // A `paused` that is not an object (as the helper's jq reads it, so an array counts) is a mark
+  // the helper cannot clear. Drop it here, and record it as a pause: `last_pause_at` takes a new
+  // value, so a record made before it no longer matches (task 323 QA cycle 2, T323-QA-4).
   if (
     cur.paused !== undefined &&
     cur.paused !== null &&
     (typeof cur.paused !== "object" || Array.isArray(cur.paused))
   ) {
     delete cur.paused;
-    pauseBehind = true;
-  }
-  if (pauseBehind && (cur.paused === undefined || cur.paused === null)) {
-    const t = epoch(cur.last_pause_at);
-    const recMs = Date.parse(at);
-    if (t === null || !(recMs > t))
-      cur.last_pause_at = new Date(recMs - 1000)
-        .toISOString()
-        .replace(/\.\d{3}Z$/, "Z");
+    cur.last_pause_at = at;
   }
   const entry = { at, reason: result.reason };
   if (result.baseDir) entry.base = result.baseDir;
+  // The pause this load follows, by identity rather than by time: the clear above has consumed any
+  // mark, so this load comes after whatever `last_pause_at` now holds, readable or not. judgeLoaded
+  // reads the record as current while that value is unchanged. A per-record marker, never a
+  // rewrite of the shared time: moving that time revived other skills' records made before the
+  // pause in the same second (task 323 QA cycle 3, T323-QA-7), and a time compare refused this
+  // load whenever the clear stamped its own second (T323-QA-5).
+  entry.after_pause = Object.hasOwn(cur, "last_pause_at")
+    ? cur.last_pause_at
+    : null;
   loads[name] = entry;
   cur.skill_loads = loads;
   const tmp = path.join(
@@ -278,12 +277,32 @@ function judgeLoaded(lockObj, name) {
       message: `no load of ${name} is recorded on the lock`,
     };
   }
-  // Every pause the lock carries is compared as a moment, whatever its spelling. A pause whose
-  // time cannot be read — a value that does not parse, or a `paused` mark with no `at` — is one
-  // no load can be shown to follow, so it invalidates rather than being skipped (task 323 QA
-  // cycle 1, T323-QA-1: a filter on the whole-second form passed a stale load).
+  // A cleared pause is judged by identity when the record names the one it followed: any change
+  // to `last_pause_at` since the record was written is a later pause (task 323 QA cycle 3,
+  // T323-QA-7). A record with no `after_pause` (written before that field existed) falls back to
+  // the time comparison below.
+  const current = Object.hasOwn(lockObj, "last_pause_at")
+    ? lockObj.last_pause_at
+    : null;
+  if (
+    Object.hasOwn(rec, "after_pause") &&
+    JSON.stringify(rec.after_pause) !== JSON.stringify(current)
+  ) {
+    return {
+      reason: "not-recorded",
+      message: `${name} was loaded at ${rec.at}, before the pause now recorded (${JSON.stringify(current)}) — load it again`,
+      at: rec.at,
+    };
+  }
+  // A mark still set, and a legacy record's cleared pause, are compared as moments, whatever their
+  // spelling. A time that cannot be read — a value that does not parse, or a `paused` mark with no
+  // `at` — is one no load can be shown to follow, so it invalidates rather than being skipped
+  // (task 323 QA cycle 1, T323-QA-1: a filter on the whole-second form passed a stale load).
   const pauses = [];
-  if (Object.hasOwn(lockObj, "last_pause_at"))
+  if (
+    !Object.hasOwn(rec, "after_pause") &&
+    Object.hasOwn(lockObj, "last_pause_at")
+  )
     pauses.push(lockObj.last_pause_at);
   if (lockObj.paused !== undefined && lockObj.paused !== null)
     pauses.push(
