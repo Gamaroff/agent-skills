@@ -362,12 +362,14 @@ node <ci-dir>/check-ci-skip.mjs --workflow .github/workflows/ci.yml \
 | 4 never docs | a tracked test file, script, build config or workflow reads as docs |
 | 5 reader | a test or build config names, in a quoted string, a tracked file that reads as docs |
 
-Rules 4 and 5 source your own `classify-changes.sh`, with the patterns the workflow sets — the
-workflow-level `env:`, overridden by the `changes` job's job- or step-level `env:`, as GitHub resolves
-them — so the guard and the classifier cannot disagree. Exit 0 passes, 1 is a finding, and 2 is a
-shape the guard cannot read: a flow mapping of jobs, an anchor or alias, a tab, a duplicate key, an
-expression as `DOCS_PATTERNS`, a reusable-workflow job, a folded `if:`, a double-quoted escape JSON
-does not share (`\e`, `\x41`), or a workflow file it cannot open. It never passes what it cannot read.
+Rules 4 and 5 source your own `classify-changes.sh`, with the patterns its step sees — the
+workflow-level `env:`, then the `changes` job's `env:`, then the `env:` of the one step whose `run:`
+calls the classifier, each overriding the last, as GitHub resolves them. Another step's `env:` is
+never read. So the guard and the classifier cannot disagree. Exit 0 passes, 1 is a finding, and 2 is
+a shape the guard cannot read: a flow mapping of jobs, an anchor or alias, a tab, a duplicate key, an
+expression as `DOCS_PATTERNS`, a reusable-workflow job, a folded `if:`, no step (or more than one)
+running the classifier, a double-quoted value a rule reads that JSON cannot read (`\e`, `\x41`, a
+literal tab), or a workflow file or directory it cannot open. It never passes what it cannot read.
 `--self-test` builds one repository per rule and checks that each rule fires on its own case only.
 
 A reader you have checked goes on the accept list, one per line: `<reader> <path>  # <reason>`.

@@ -85,20 +85,36 @@ function stripComment(s) {
   return s.trimEnd();
 }
 
-function unquote(v) {
+function unquote(v, file, line) {
   if (v.length >= 2 && v[0] === "'" && v.at(-1) === "'")
     return v.slice(1, -1).replace(/''/g, "'");
   if (v.length >= 2 && v[0] === '"' && v.at(-1) === '"') {
-    // JSON's escapes are a subset of YAML's; one outside it (\e, \x41, \N) is refused, not guessed.
+    // JSON's escapes are a subset of YAML's; one outside it (\e, \x41, a literal tab) is refused,
+    // not guessed.
     try {
       return JSON.parse(v);
     } catch {
       throw new Unreadable(
-        `the double-quoted string ${v} uses an escape this reader does not support`,
+        `${file}:${line}: the double-quoted string ${v} is not readable as a JSON string (an escape or control character this reader does not support)`,
       );
     }
   }
   return v;
+}
+
+/**
+ * A scalar node whose value is unquoted when a rule reads it, not when it is parsed: a string no
+ * rule reads (a step's `name:`) never refuses the file, and one a rule does read refuses with its
+ * line.
+ */
+function lazyScalar(raw, line, file) {
+  return {
+    kind: "scalar",
+    line,
+    get value() {
+      return unquote(raw, file, line);
+    },
+  };
 }
 
 /** Splits a one-line flow list's body on top-level commas, quote-aware. */
@@ -126,7 +142,7 @@ function splitFlow(body, line, file) {
       `${file}:${line}: an unterminated quote in a flow list`,
     );
   if (cur.trim() !== "") out.push(cur.trim());
-  return out.map((x) => unquote(x));
+  return out;
 }
 
 function scalar(raw, line, file) {
@@ -139,15 +155,13 @@ function scalar(raw, line, file) {
     return {
       kind: "list",
       line,
-      items: splitFlow(v.slice(1, -1), line, file).map((s) => ({
-        kind: "scalar",
-        line,
-        value: s,
-      })),
+      items: splitFlow(v.slice(1, -1), line, file).map((s) =>
+        lazyScalar(s, line, file),
+      ),
     };
   }
   if (v.startsWith("{")) return { kind: "flowmap", line, raw: v };
-  return { kind: "scalar", line, value: unquote(v) };
+  return lazyScalar(v, line, file);
 }
 
 /**
@@ -247,7 +261,7 @@ export function parseYaml(text, file = "workflow") {
         throw new Unreadable(
           `${file}:${item.no}: not a block mapping entry: ${body.trim()}`,
         );
-      const key = unquote(m[1].trim());
+      const key = unquote(m[1].trim(), file, item.no);
       if (key === "<<") throw new Unreadable(`${file}:${item.no}: a merge key`);
       if (entries.has(key))
         throw new Unreadable(`${file}:${item.no}: a duplicate key '${key}'`);
@@ -585,13 +599,34 @@ function git(root, args) {
 }
 
 /**
- * The DOCS_PATTERNS and CODE_PATTERNS the classifier step sees: the workflow-level `env:`, overridden
- * by anything the `changes` job sets at any depth (job or step `env:`), as GitHub resolves them.
- * Absent at both levels → unset.
+ * The DOCS_PATTERNS and CODE_PATTERNS the classifier step sees, resolved as GitHub resolves them:
+ * the workflow-level `env:`, then the changes job's `env:`, then the `env:` of the one step whose
+ * `run:` invokes the classifier — each level overriding the last. A sibling step's env is never
+ * read. No step, or several, running the classifier is exit 2: the guard does not guess which.
+ * Absent at every level → unset.
  */
-export function patternsFromWorkflow(jobs, file, workflowRoot = null) {
+export function patternsFromWorkflow(
+  jobs,
+  file,
+  workflowRoot = null,
+  classifier = DEFAULTS.classifier,
+) {
   const changes = jobs.find((j) => j.id === "changes");
-  const found = {};
+  const script = path.posix.basename(classifier);
+  const steps = changes.node.entries.get("steps");
+  if (!steps || steps.kind !== "seq")
+    throw new Unreadable(
+      `${file}:${changes.line}: the changes job has no steps: list`,
+    );
+  const runText = (n) =>
+    !n ? "" : n.kind === "scalar" ? n.value : n.kind === "block" ? n.text : "";
+  const runners = steps.items.filter(
+    (s) => s.kind === "map" && runText(s.entries.get("run")).includes(script),
+  );
+  if (runners.length !== 1)
+    throw new Unreadable(
+      `${file}:${changes.line}: ${runners.length} steps of the changes job run ${script} — the guard reads the patterns of exactly one`,
+    );
   const take = (k, v, where) => {
     if (v.kind === "null") return "";
     if (v.kind === "scalar") {
@@ -603,34 +638,23 @@ export function patternsFromWorkflow(jobs, file, workflowRoot = null) {
       `${file}:${v.line}: ${k} ${where} is not a plain string`,
     );
   };
-  const rootEnv = workflowRoot?.entries?.get("env");
-  const inherited = {};
-  if (rootEnv) {
-    if (rootEnv.kind !== "map" && rootEnv.kind !== "null")
+  const out = {};
+  for (const [where, holder] of [
+    ["workflow-level env:", workflowRoot],
+    ["changes job env:", changes.node],
+    ["classifier step env:", runners[0]],
+  ]) {
+    const env = holder?.entries?.get("env");
+    if (!env || env.kind === "null") continue;
+    if (env.kind !== "map")
       throw new Unreadable(
-        `${file}:${rootEnv.line}: the workflow-level env: is not a block mapping`,
+        `${file}:${env.line}: the ${where} is not a block mapping`,
       );
-    if (rootEnv.kind === "map")
-      for (const [k, v] of rootEnv.entries)
-        if (k === "DOCS_PATTERNS" || k === "CODE_PATTERNS")
-          inherited[k] = take(k, v, "in the workflow-level env:");
+    for (const k of ["DOCS_PATTERNS", "CODE_PATTERNS"])
+      if (env.entries.has(k))
+        out[k] = take(k, env.entries.get(k), `in the ${where}`);
   }
-  const walk = (n) => {
-    if (!n) return;
-    if (n.kind === "map") {
-      for (const [k, v] of n.entries) {
-        if (k === "DOCS_PATTERNS" || k === "CODE_PATTERNS") {
-          if (k in found)
-            throw new Unreadable(
-              `${file}:${v.line}: ${k} is set twice in the changes job`,
-            );
-          found[k] = take(k, v, "in the changes job");
-        } else walk(v);
-      }
-    } else if (n.kind === "seq") n.items.forEach(walk);
-  };
-  walk(changes.node);
-  return { ...inherited, ...found };
+  return out;
 }
 
 /** The tracked paths that read as docs, asked of the consumer's own is_docs. */
@@ -741,7 +765,12 @@ function pathFindings(root, opts, jobs, workflowRoot) {
     throw new Unreadable(
       `the classifier ${opts.classifier} does not exist (--classifier)`,
     );
-  const patterns = patternsFromWorkflow(jobs, opts.workflow, workflowRoot);
+  const patterns = patternsFromWorkflow(
+    jobs,
+    opts.workflow,
+    workflowRoot,
+    opts.classifier,
+  );
   const docs = docsSet(root, classifier, patterns, tracked);
   const candidates = tracked.filter(isReaderCandidate);
   if (docs.size === 0)
@@ -829,9 +858,15 @@ export function check(opts) {
 
     // Rule 3 over every other workflow file.
     const dir = path.join(root, ".github", "workflows");
+    const listDir = () => {
+      try {
+        return fs.readdirSync(dir);
+      } catch {
+        throw new Unreadable(`.github/workflows cannot be listed (rule 3)`);
+      }
+    };
     const others = fs.existsSync(dir)
-      ? fs
-          .readdirSync(dir)
+      ? listDir()
           .filter((f) => /\.ya?ml$/.test(f))
           .map((f) => path.posix.join(".github/workflows", f))
           .sort()

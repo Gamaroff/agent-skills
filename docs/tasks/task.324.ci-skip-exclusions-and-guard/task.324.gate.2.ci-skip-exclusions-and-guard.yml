@@ -1,0 +1,92 @@
+schema: 2
+task: 'task.324.ci-skip-exclusions-and-guard'
+task_title: 'CI skip: CODE_PATTERNS exclusions and a wiring guard'
+gate: FAIL
+status_reason: 'Cycle 1 fixes hold for the cases they named, but the refute pass found, and QA reproduced, that the pattern resolution reads every step of the changes job (a sibling step''s DOCS_PATTERNS gives a false pass, exit 0), that the new escape refusal fires on values no rule reads, and that job- plus step-level env is refused though GitHub resolves it.'
+reviewer: 'QA Engineer'
+head: 'a6f7d74708ea7aa0a4b09cc999feb8cedbf6572f'
+updated: '2026-11-29T19:20:26Z'
+
+top_issues:
+  - id: 'TASK-324-QA-3'
+    severity: high
+    file: 'docs/examples/ci/github-actions/check-ci-skip.mjs'
+    finding: 'patternsFromWorkflow collects DOCS_PATTERNS/CODE_PATTERNS from every step of the changes job, not the classifier step, so a sibling step''s value overrides the workflow-level one the classifier actually inherits. Reproduced: root env DOCS_PATTERNS "*", CODE_PATTERNS "", plus a sibling step env DOCS_PATTERNS "docs/*" → exit 0 "ok: every rule passed"; control without the sibling → exit 1, rule 4. origin: code-review CR-1, reproduced by QA.'
+    suggested_action: 'Resolve the patterns for the classifier step only — workflow env, then job env, then that step''s env, each overriding the last; identify the step as the one whose run invokes the classifier, and exit 2 when no single step does. Test a sibling step, and job + step together.'
+    suggested_owner: dev
+    status: open
+  - id: 'TASK-324-QA-4'
+    severity: medium
+    file: 'docs/examples/ci/github-actions/check-ci-skip.mjs'
+    finding: 'unquote() refuses an unsupported escape in any double-quoted scalar of any workflow, including values no rule reads: another workflow with a step name "\e[31m red" makes the guard exit 2, and the only way past it (--exempt) also switches rule 3 off for that file. Control: the same file with "\n" → exit 0. origin: code-review CR-2, reproduced by QA.'
+    suggested_action: 'Keep the raw text for an unsupported escape and refuse only where a rule reads the value (on:, needs, if:, the pattern variables).'
+    suggested_owner: dev
+    status: open
+  - id: 'TASK-324-QA-5'
+    severity: low
+    file: 'docs/examples/ci/github-actions/check-ci-skip.mjs'
+    finding: 'The escape refusal names no file or line, against the header''s "exit 2 with the line" (reproduced: "cannot read: the double-quoted string ""\e[31m red"" uses an escape…" — no path), and it calls a literal tab inside quotes an escape. origin: code-review CR-3.'
+    suggested_action: 'Pass file and line to the refusal; word it "not readable as a JSON string".'
+    suggested_owner: dev
+    status: open
+  - id: 'TASK-324-QA-6'
+    severity: low
+    file: 'docs/examples/ci/github-actions/check-ci-skip.mjs'
+    finding: 'A job-level DOCS_PATTERNS with a step-level override, which GitHub resolves step-wins, exits 2 "DOCS_PATTERNS is set twice in the changes job", while the docstring and runbook claim job or step env overrides "as GitHub resolves them". Control: step env alone → exit 0. origin: code-review CR-4, reproduced by QA.'
+    suggested_action: 'Apply job env then step env as ordered overrides (the TASK-324-QA-3 fix); keep "set twice" for one env: mapping.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 70
+
+evidence:
+  tests_reviewed: 67
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: [2, 3]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 22
+    escaped: 0
+    boundary_signals: []
+    notes: 'is_docs re-probed (shell-fn, record task.324.qa.2.security.run.json): bash lane as the contract says; zsh lane fails safe as on base (pre-existing, recommendations.future). The guard reads repository files its owner points it at; no untrusted-input boundary beyond is_docs.'
+  performance:
+    status: PASS
+    notes: 'Reviewer timed the reader search at growing N: linear (~10 ms). No bound is claimed.'
+  reliability:
+    status: FAIL
+    notes: 'TASK-324-QA-3: a false pass (exit 0) on a pattern the classifier never sees. TASK-324-QA-4: valid workflows the guard does not need to read make it exit 2.'
+  maintainability:
+    status: PASS
+    notes: 'Dependency-free; cycle 1 fixes mutation-proven (5/5) and the 18 earlier mutations still red.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix TASK-324-QA-3 (resolve patterns for the classifier step only) and TASK-324-QA-4 (refuse an unsupported escape only where a rule reads it); QA-5 and QA-6 fall out of the same change.'
+      refs: ['docs/examples/ci/github-actions/check-ci-skip.mjs']
+  future:
+    - action: 'CR-5 (advisory, not reproduced): readdirSync of .github/workflows is not wrapped in Unreadable. With --workflow inside that directory the main read fails first and exits 2, so it is reachable only with a workflow elsewhere; wrap it anyway.'
+      refs: ['docs/examples/ci/github-actions/check-ci-skip.mjs']
+      remedy: unverified
+    - action: 'is_docs gives every path "code" under zsh (no word splitting); base behaves the same. State "bash only" or split portably.'
+      refs: ['docs/examples/ci/github-actions/classify-changes.sh', 'docs/examples/ci/bitbucket-pipelines/classify-changes.sh']
+      provenance: pre-existing
+      remedy: unverified
+
+deployment_readiness:
+  staging: BLOCKED
+  production: BLOCKED
+  conditions:
+    - 'TASK-324-QA-3 and TASK-324-QA-4 fixed and re-gated'

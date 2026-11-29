@@ -358,6 +358,76 @@ test("rule 4: a workflow-level env: without either variable changes nothing", ()
   passes(run({ [WF]: rootEnv("  NODE_ENV: test\n") }));
 });
 
+// Only the classifier step's own chain counts: a sibling step's env is not what the classifier
+// sees, and job then step override in order (TASK-324-QA-3, TASK-324-QA-6).
+const BAD = '  DOCS_PATTERNS: "*"\n  CODE_PATTERNS: ""\n';
+const withSibling = (text, body) =>
+  text.replace(
+    "    steps:\n      - id: filter",
+    `    steps:\n${body}      - id: filter`,
+  );
+const withJobEnv = (text, lines) =>
+  text.replace(
+    "    steps:\n      - id: filter",
+    `    env:\n${lines}    steps:\n      - id: filter`,
+  );
+const withStepEnv = (text, lines) =>
+  text.replace(
+    "          CI_WORKFLOW_PATH:",
+    `${lines}          CI_WORKFLOW_PATH:`,
+  );
+const SIBLING_DOCS =
+  '      - name: show\n        env:\n          DOCS_PATTERNS: "docs/*"\n        run: echo hi\n';
+
+test("rule 4: a sibling step's DOCS_PATTERNS does not stand in for the classifier's", () => {
+  fails(
+    run({ [WF]: withSibling(rootEnv(BAD), SIBLING_DOCS) }),
+    4,
+    "tests/a.test.js reads as docs",
+  );
+});
+
+test("rule 4: the same sibling step leaves a clean workflow clean", () => {
+  passes(run({ [WF]: withSibling(wf(), SIBLING_DOCS) }));
+});
+
+test("rule 4: a job-level env: is read, and the classifier step's env: overrides it", () => {
+  const jobBad = withJobEnv(
+    wf(),
+    '      DOCS_PATTERNS: "*"\n      CODE_PATTERNS: ""\n',
+  );
+  fails(run({ [WF]: jobBad }), 4, "tests/a.test.js reads as docs");
+  passes(
+    run({
+      [WF]: withStepEnv(
+        jobBad,
+        '          DOCS_PATTERNS: "*.md docs/*"\n          CODE_PATTERNS: "tests/*"\n',
+      ),
+    }),
+  );
+});
+
+test("exit 2: no step of the changes job runs the classifier, with the line named", () => {
+  unreadable(
+    run({
+      [WF]: wf().replace(
+        "run: bash scripts/ci/classify-changes.sh",
+        "run: echo none",
+      ),
+    }),
+    /ci\.yml:\d+: 0 steps of the changes job run classify-changes\.sh/,
+  );
+});
+
+test("exit 2: two steps of the changes job run the classifier, with the line named", () => {
+  const second =
+    "      - name: again\n        run: bash scripts/ci/classify-changes.sh\n";
+  unreadable(
+    run({ [WF]: withSibling(wf(), second) }),
+    /ci\.yml:\d+: 2 steps of the changes job run classify-changes\.sh/,
+  );
+});
+
 // ── Rule 5 ───────────────────────────────────────────────────────────────────────────────────
 
 const READERS = [
@@ -529,11 +599,28 @@ for (const [name, text, named] of [
 }
 
 // A YAML escape JSON does not have was a SyntaxError and exit 1, the rule-failed code (TASK-324-QA-2).
-test("exit 2: a double-quoted escape the reader does not support, with the string named", () => {
+// …and is refused only where a rule reads the value, with the file and line (TASK-324-QA-4, -5).
+test("exit 2: an unsupported escape in a value a rule reads, with the file and line named", () => {
   unreadable(
-    run({ [WF]: rootEnv('  GREETING: "a \\e b"\n') }),
-    /the double-quoted string "a \\e b" uses an escape this reader does not support/,
+    run({ [WF]: withStepEnv(wf(), '          DOCS_PATTERNS: "docs/\\e"\n') }),
+    /ci\.yml:\d+: the double-quoted string "docs\/\\e" is not readable as a JSON string/,
   );
+});
+
+test("exit 2: a literal tab inside a double-quoted value a rule reads", () => {
+  unreadable(
+    run({
+      [WF]: withStepEnv(wf(), '          DOCS_PATTERNS: "docs/*\t*.md"\n'),
+    }),
+    /ci\.yml:\d+: the double-quoted string .* is not readable as a JSON string \(an escape or control character/,
+  );
+});
+
+test("an unsupported escape in a value no rule reads does not refuse the file", () => {
+  passes(run({ [WF]: rootEnv('  GREETING: "a \\e b"\n') }));
+  const other =
+    'on:\n  pull_request:\njobs:\n  x:\n    runs-on: x\n    steps:\n      - name: "\\e[31m red"\n        run: echo\n';
+  passes(run({ ".github/workflows/other.yml": other }));
 });
 
 test("a double-quoted escape JSON shares with YAML still reads", () => {
@@ -553,6 +640,18 @@ test("exit 2: another workflow file that cannot be read, with the file named", (
     r,
     /the workflow \.github\/workflows\/broken\.yml cannot be read \(rule 3\)/,
   );
+});
+
+test("exit 2: a .github/workflows that cannot be listed, named", () => {
+  const r = run(
+    {
+      ".github/workflows/ci.yml": null,
+      ".github/workflows": "not a directory\n",
+      "ci/ci.yml": wf(),
+    },
+    ["--workflow", "ci/ci.yml"],
+  );
+  unreadable(r, /\.github\/workflows cannot be listed \(rule 3\)/);
 });
 
 test("exit 2: a missing workflow, with the file named", () => {
