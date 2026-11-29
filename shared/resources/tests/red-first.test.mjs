@@ -713,12 +713,14 @@ test("real node TAP: a skipped describe is listed as one entry, a test behind a 
     'describe.skip("old", () => { it("x", () => {}); });\n' +
     'describe.skip("k", () => { it("a", () => {}); it("b", () => {}); });\n' +
     'describe("h", () => { beforeEach(() => { lib.newFn(); }); it("a", () => {}); });\n' +
-    'describe("s", () => { it("a", () => assert.ok(lib.newFn)); });\n';
+    'describe("s", () => { it("a", () => assert.ok(lib.newFn)); });\n' +
+    'test.skip("p", async (t) => { await t.test("c", () => {}); await t.test("c2", () => {}); });\n';
   const baseLib = "export const old = 1;\n";
   const baseTap = tapTree(
     t,
     file,
-    'import { describe, it } from "node:test";\ndescribe.skip("old", () => { it("x", () => {}); });\n',
+    'import { test, describe, it } from "node:test";\ndescribe.skip("old", () => { it("x", () => {}); });\n' +
+      'test("p", async (t) => { await t.test("c", () => {}); });\n',
     baseLib,
   );
   const overBase = tapTree(t, file, head, baseLib);
@@ -742,13 +744,20 @@ test("real node TAP: a skipped describe is listed as one entry, a test behind a 
   // Must now catch: the skipped suite `k` reports no tests, so it is listed itself, green, needing a
   // proof (T322-QA-15); `h > a` never ran its body over the base, so it is not red (T322-QA-17).
   // `old` is a skipped suite the base has too: no run shows what is in it now, so it is listed
-  // again rather than cancelled against the base (T322-QA-19).
+  // again rather than cancelled against the base (T322-QA-19). `p` is a skipped test() whose new
+  // subtest `c2` no run reports; the base's `p` is a different, running test (T322-QA-21).
   // Must still hold: `s > a` failed in its own body over the base, so it is red.
   assert.deepEqual(
     Object.fromEntries(
       JSON.parse(fs.readFileSync(out, "utf8")).map((e) => [e.name, e.result]),
     ),
-    { old: "green", k: "green", "h > a": "load-failure", "s > a": "red" },
+    {
+      old: "green",
+      k: "green",
+      "h > a": "load-failure",
+      "s > a": "red",
+      p: "green",
+    },
   );
 });
 

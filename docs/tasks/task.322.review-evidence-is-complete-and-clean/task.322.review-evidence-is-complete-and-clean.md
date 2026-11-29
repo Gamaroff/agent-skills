@@ -5,7 +5,7 @@ type: task
 description: "Check a red-first criterion against the list of tests the branch adds instead of a chosen sample, and tell read-only reviewers to end processes only by the pid they recorded."
 tags: [qa-task, qa-story, code-review, observation]
 category: refactoring
-status: in-progress
+status: ready-for-review
 priority: Medium
 risk_level: low
 created: 2026-11-25
@@ -18,7 +18,7 @@ github_issue: 942
 
 **GitHub Issue**: [#942](https://github.com/Gamaroff/agent-skills/issues/942)
 
-**Status:** In Progress
+**Status:** Ready for Review
 **Review**: ✅ All review recommendations from `task.322.review.1.review-evidence-is-complete-and-clean.md` implemented 2026-11-28
 
 ---
@@ -459,6 +459,7 @@ T322-QA-18 and -20 are fixed, and T322-QA-19 is fixed for a skipped `describe`. 
 | 2026-11-29 |         | QA gate FAIL (50/100) — 3 findings; Status → In Progress; QA budget (7) spent, escalated | qa-task |
 | 2026-11-29 |         | QA findings fixed — T322-QA-18 to T322-QA-20 (granted final cycle: no TODO exemption, skip entries never subtracted, runner env cleared), 2 new tests, 1 iteration; Status → Ready for Review | qa-fix |
 | 2026-11-29 |         | QA gate FAIL (70/100) — 1 finding; Status → In Progress; final budget (8) spent, escalated | qa-task |
+| 2026-11-29 |         | QA findings fixed — T322-QA-21 (granted cycle: no childless skipped entry is subtracted, suite or test), 0 new tests (1 extended), 1 iteration; Status → Ready for Review | qa-fix |
 <!-- change-log-end -->
 
 ---

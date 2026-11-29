@@ -401,6 +401,18 @@ _Track each QA review/fix cycle._
 - M27 (NODE_OPTIONS not cleared) → red on both `… NODE_OPTIONS=--test-only does not reach the block's runs …` tests.
 - M9 and M21 were re-pointed at the changed lines.
 
+### QA Cycle 8 — 2026-11-29
+**Gate**: FAIL (70/100) at `0aba1b397`. T322-QA-18 and -20 fixed; T322-QA-19 fixed for `describe.skip` only. New: T322-QA-21 (high): a skipped `test()` with subtests still cancels against the base. Reproduced by QA. The pre-agreed waive could not be recorded (`accept-qa-residual.sh` refuses a FAIL gate; obs #209).
+
+**Decision (user, 2026-11-29)**: grant 1 more cycle (budget 9) to finish T322-QA-19. If gate 9 finds anything, the PR stays open behind a follow-up task; no further cycle.
+
+#### qa-fix (5b) — cycle 8 (granted)
+**Fix Applied**: T322-QA-21: `newTests` never subtracts any skipped or todo entry that reports no children, whether a suite or a test (`unseen = l.directive && l.childless`). It over-lists, the safe direction.
+**Test**: the skipped-describe real-node test gains `test.skip("p")` with subtests `c` and `c2` over a base whose running `p` has `c`; it expects `p` listed green.
+**Mutation-proved**:
+- M28 (keep only skipped suites, as before) → red on `real node TAP: a skipped describe is listed as one entry …`.
+- M26 (subtract every skipped entry) → red on the same test.
+
 ---
 
 ## Completion

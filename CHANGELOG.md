@@ -27,8 +27,9 @@ All notable changes to this project will be documented in this file. Format foll
   when it passed in full, an allow-list with no exemptions: any `not ok` line in it, a failing
   `# TODO` included, or a line under the file's own name (a file that did not load, or a
   `process.exit`), is refused as `own-load-failure`, naming the line. A skipped `describe` that
-  reports no tests is listed under its own path, and never cancelled against the merge base's suite
-  of the same name. The procedure clears `NODE_OPTIONS` and `NODE_TEST_CONTEXT` before its runs, so
+  reports no tests is listed under its own path, and no skipped or todo entry that reports no
+  children (a suite, or a `test()` whose subtests never ran) is cancelled against the merge base's
+  entry of the same name. The procedure clears `NODE_OPTIONS` and `NODE_TEST_CONTEXT` before its runs, so
   a caller's `--test-only` cannot drop tests, and it links dependencies into both scratch worktrees.
   `red-first.js table` writes the QA
   report's rows and `red-first.js check` compares them with the list: `missing` names each test with
