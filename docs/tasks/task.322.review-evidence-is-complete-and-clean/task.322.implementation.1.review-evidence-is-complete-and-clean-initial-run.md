@@ -37,7 +37,7 @@ First pipeline run: add `red-first.js` and its procedure, cite it from both QA s
 | 2. review-task             | ✅ Done    | `task.322.review.{N}.{name}.md` exists (or skip logged)               | `task.322.review.1.review-evidence-is-complete-and-clean.md` — READY TO IMPLEMENT 8/10; Planned → Ready for Development | —                    | 2026-11-28T21:25Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Inline (plan names every hunk); 13/13 plan items; fast gate green on run 3 (9107 tests, 0 fail); develop-complete comment posted | —                    | 2026-11-28T22:14Z |
 | 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #976: https://github.com/Gamaroff/agent-skills/pull/976 | —                    | 2026-11-28T22:16Z |
-| 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.322.qa.{N}.*.md`; `task.322.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | Halted at gate 5 (loop limit); resumed with 2 granted cycles — qa-fix cycle 5 applied, gate 6 next | —                    |                 |
+| 5–6. qa-task / qa-fix loop | ✅ Done    | `task.322.qa.{N}.*.md`; `task.322.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 9 gates (4 cycles granted in all). Gate 9 CONCERNS 80; T322-QA-22 accepted as a residual by the owner (gate WAIVED) and moved to task 338. 5c `/review-pr`: CONCERNS, no open coverage finding (`task.322.pr-review.1.review-evidence-is-complete-and-clean.md`) | —                    | 2026-11-29T07:30Z |
 | 7. finalise                | ⏳ Pending | `task.322.dod.{N}.*.md`; task `status: accepted`                      |       | —                    |                 |
 | 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
 
@@ -420,7 +420,7 @@ _Track each QA review/fix cycle._
 **HIGH findings**: 0
 **MEDIUM findings**: 1
 **Traceability**: skipped (no Success Criteria table)
-**PR Review**: not reached — gate did not exit the loop
+**PR Review**: CONCERNS — 1 medium (PC-2), 3 low; OPEN_COVERAGE=0. PC-1 to PC-3 fixed in the acceptance commit; PC-4 is the registry row, left to `/finalise` (`task.322.pr-review.1.review-evidence-is-complete-and-clean.md`)
 **Loop exit**: residual accepted by Lorien Gamaroff on 2026-11-29 (accept-qa-residual)
 **Action**: Proceeding to 5c (PR conformance review)
 

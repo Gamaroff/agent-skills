@@ -12,6 +12,7 @@ created: 2026-11-25
 updated: 2026-11-29
 estimated_effort_hours: 8
 github_issue: 942
+pr_number: 976
 ---
 
 # Technical Task: QA lists every new test, and reviewers end only their own processes
@@ -416,11 +417,11 @@ A row form the script does not read is fixed forward.
 
 ## QA Testing Results
 
-**QA Status**: CONCERNS
+**QA Status**: WAIVED
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-11-29
 **Quality Score**: 80/100
-**Gate Decision**: CONCERNS
+**Gate Decision**: WAIVED (gate 9 read CONCERNS; the owner accepted T322-QA-22 as a residual, moved to task 338)
 
 ### QA Report
 - **Full Report**: [task.322.qa.9.review-evidence-is-complete-and-clean.md](./task.322.qa.9.review-evidence-is-complete-and-clean.md)
@@ -461,6 +462,7 @@ T322-QA-21 is fixed, and no high finding remains. One medium reproduces: a subte
 | 2026-11-29 |         | QA gate FAIL (70/100) — 1 finding; Status → In Progress; final budget (8) spent, escalated | qa-task |
 | 2026-11-29 |         | QA findings fixed — T322-QA-21 (granted cycle: no childless skipped entry is subtracted, suite or test), 0 new tests (1 extended), 1 iteration; Status → Ready for Review | qa-fix |
 | 2026-11-29 |         | QA gate CONCERNS (80/100) — 1 finding; budget (9) spent, escalated | qa-task |
+| 2026-11-29 |         | QA gate WAIVED (80/100) — 1 finding waived: the owner accepted T322-QA-22 as a residual, moved to task 338; PR review CONCERNS (no open coverage finding) | develop-task |
 <!-- change-log-end -->
 
 ---
