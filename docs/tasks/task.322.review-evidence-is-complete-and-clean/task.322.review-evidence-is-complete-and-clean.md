@@ -5,7 +5,8 @@ type: task
 description: "Check a red-first criterion against the list of tests the branch adds instead of a chosen sample, and tell read-only reviewers to end processes only by the pid they recorded."
 tags: [qa-task, qa-story, code-review, observation]
 category: refactoring
-status: ready-for-review
+status: accepted
+completed_date: 2026-11-29
 priority: Medium
 risk_level: low
 created: 2026-11-25
@@ -19,7 +20,7 @@ pr_number: 976
 
 **GitHub Issue**: [#942](https://github.com/Gamaroff/agent-skills/issues/942)
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.322.review.1.review-evidence-is-complete-and-clean.md` implemented 2026-11-28
 
 ---
@@ -436,11 +437,33 @@ A row form the script does not read is fixed forward.
 ### Key Findings
 T322-QA-21 is fixed, and no high finding remains. One medium reproduces: a subtest declared after a runtime `t.skip()` is not listed (T322-QA-22). The granted budget (9) is spent: escalated for an owner decision on the residual.
 
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.322.qa.9.review-evidence-is-complete-and-clean.md`
+**Gate File**: `task.322.gate.9.review-evidence-is-complete-and-clean.yml`
+**Gate Status**: WAIVED (80/100). The owner accepted residual T322-QA-22, moved to task 338.
+
+All Definition of Done criteria have been verified:
+
+✅ **Acceptance Criteria:** 10/10 met
+✅ **Tests:** `red-first.test.mjs` and `explore-prompts-no-write.test.js` run per PR; all 35 new tests are red-first proven
+✅ **PR Review:** PR #976. The 5c conformance review reads CONCERNS with no coverage finding, and its doc findings are fixed
+✅ **Documentation:** `mutation-proving.md` procedure, both QA skills cite it, and CHANGELOG has two entries
+✅ **Security Review:** PASS. Probe: 30 cases on the `tap` and `check` controls, 0 reproduced
+✅ **Compliance Review:** not applicable
+
+**Task marked as ACCEPTED on:** 2026-11-29
+
+**Detailed Verification Log:** See `task.322.dod.1.review-evidence-is-complete-and-clean.md` for complete verification evidence and timestamps.
 <!-- change-log-start -->
 ## Change Log
 
-| Date       | Version | Description                                      | Author      |
-| ---------- | ------- | ------------------------------------------------ | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-11-25 | 1.0     | Initial draft — cut from observations #176, #177 | create-task |
 | 2026-11-28 | 1.1     | Review passed (8/10): named the four fenced-shell scan tests the new procedure block joins, bounded the process-rule test's claim, fixed one line anchor, dropped a stale export step | review-task |
 | 2026-11-28 |         | Status → ready-for-development                   | review-task |
@@ -463,6 +486,7 @@ T322-QA-21 is fixed, and no high finding remains. One medium reproduces: a subte
 | 2026-11-29 |         | QA findings fixed — T322-QA-21 (granted cycle: no childless skipped entry is subtracted, suite or test), 0 new tests (1 extended), 1 iteration; Status → Ready for Review | qa-fix |
 | 2026-11-29 |         | QA gate CONCERNS (80/100) — 1 finding; budget (9) spent, escalated | qa-task |
 | 2026-11-29 |         | QA gate WAIVED (80/100) — 1 finding waived: the owner accepted T322-QA-22 as a residual, moved to task 338; PR review CONCERNS (no open coverage finding) | develop-task |
+| 2026-11-29 | 1.2 | DoD passed — accepted (PR #976) | finalise |
 <!-- change-log-end -->
 
 ---

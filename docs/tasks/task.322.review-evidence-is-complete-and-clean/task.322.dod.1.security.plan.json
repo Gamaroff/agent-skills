@@ -1,0 +1,30 @@
+[
+  {
+    "argv": [
+      "--sink",
+      "path",
+      "--entry",
+      "cli:shared/resources/red-first.js",
+      "--argv",
+      "[\"tap\",\"--file\",\"t.test.mjs\",\"--head-tap\",\"head.tap\",\"--own-tap\",\"{input}\",\"--out\",\"names.json\"]",
+      "--name",
+      "red-first tap own-run refusal"
+    ],
+    "cases_file": "task.322.dod.1.security.cases.1.json",
+    "cases_sha256": "55c3b16da7acb8b4475c8043b4b42d8e3c5e025bafd1f14b4c43683bc3db7385"
+  },
+  {
+    "argv": [
+      "--sink",
+      "markdown-structure",
+      "--entry",
+      "cli:shared/resources/red-first.js",
+      "--argv",
+      "[\"check\",\"--names\",\"names.json\",\"--report\",\"{input}\",\"--json\"]",
+      "--name",
+      "red-first check report rows"
+    ],
+    "cases_file": "task.322.dod.1.security.cases.2.json",
+    "cases_sha256": "06cc5df0b4d69eae2b3abdd5ec62c951176c18c50c6e230842e44248424c76c4"
+  }
+]
