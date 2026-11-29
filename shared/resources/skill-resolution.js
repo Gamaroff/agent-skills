@@ -48,14 +48,15 @@
  * load followed (null when there was none): the clear runs first, so the load comes after it. A
  * cleared pause is judged by identity — the record is current while `last_pause_at` still holds
  * that value — so a pause in the same second as a load, or a pause time that does not parse, needs
- * no clock. The identity is the value itself: two pauses that leave the same `last_pause_at` (two
- * marks stamped with one `at`, which the PreCompact hook writes only for two compactions inside one
- * wall-clock second) read as one pause. A `paused` mark still set (the clear did not run: the
- * helper is absent or failed) is compared as a moment: equal is not later, and a mark with no
- * readable `at` is one no load follows, so the load stays stale until the mark is cleared. Such a
- * load names the mark's `at` as `after_pause`, the value the clear will keep, so it stays current
- * once the same pause is cleared; a mark with no `at` is stamped at an unknown time, and that load
- * then reads stale. A record with no `after_pause`
+ * no clock. The identity is the value itself, so two pauses that leave the same `last_pause_at`
+ * read as one: two marks stamped with one `at`, or a second compaction on a lock already marked
+ * paused, where the PreCompact hook writes nothing. A `paused` mark still set (the clear did not
+ * run: the helper is absent or failed) is compared as a moment: equal is not later, and a mark with
+ * no readable `at` is one no load follows, so the load stays stale until the mark is cleared. A
+ * load made while a mark stands keeps the `last_pause_at` it found, so once that mark is cleared
+ * the load reads stale and is made again — the safe direction, accepted (task 323, T323-QA-10):
+ * naming the mark instead let a load made before a repeat compaction read as current
+ * (T323-QA-11). A record with no `after_pause`
  * (written before the field existed) is judged by time against `last_pause_at` too. The record proves a load was not forgotten. It does not prove one was not faked, and a
  * compaction is seen only through the PreCompact hook's `paused` mark.
  *
@@ -186,27 +187,6 @@ function epoch(s) {
 }
 
 /**
- * The value `clear_pause` will keep as `last_pause_at` for a mark still set: its `at`, read as
- * jq's `.paused.at // …` reads it (only null and false fall through). `has` is false when no mark
- * is set, when it is not an object, or when it has no such `at` — then the clear stamps an
- * unknown time.
- */
-function pendingPauseAt(lockObj) {
-  const p = lockObj.paused;
-  if (
-    p === undefined ||
-    p === null ||
-    typeof p !== "object" ||
-    Array.isArray(p) ||
-    p.at === undefined ||
-    p.at === null ||
-    p.at === false
-  )
-    return { has: false };
-  return { has: true, value: p.at };
-}
-
-/**
  * Record a load on a present lock. Never throws and never changes the check's result: every
  * failure is one line on stderr.
  */
@@ -259,14 +239,6 @@ function recordLoad(lock, name, result) {
   entry.after_pause = Object.hasOwn(cur, "last_pause_at")
     ? cur.last_pause_at
     : null;
-  // A mark still set means the clear did not run (the helper is absent, or jq is). This load is
-  // judged against the mark by time while it stands; once a later writer clears it, `clear_pause`
-  // writes `.paused.at // now`. Name that value now, so the same pause does not invalidate a load
-  // made after it (task 323 QA cycle 4, T323-QA-10). jq's `//` falls through on null and false
-  // only. A mark with no usable `at` will be stamped at an unknown clear time: the old value stays,
-  // and the load reads stale once that pause is cleared — the safe direction.
-  const pending = pendingPauseAt(cur);
-  if (pending.has) entry.after_pause = pending.value;
   loads[name] = entry;
   cur.skill_loads = loads;
   const tmp = path.join(
@@ -314,14 +286,9 @@ function judgeLoaded(lockObj, name) {
   // to `last_pause_at` since the record was written is a later pause (task 323 QA cycle 3,
   // T323-QA-7). A record with no `after_pause` (written before that field existed) falls back to
   // the time comparison below.
-  // A mark still set is read as the value its clear will keep (T323-QA-10), so a load made after
-  // it compares equal both before and after the clear.
-  const pending = pendingPauseAt(lockObj);
-  const current = pending.has
-    ? pending.value
-    : Object.hasOwn(lockObj, "last_pause_at")
-      ? lockObj.last_pause_at
-      : null;
+  const current = Object.hasOwn(lockObj, "last_pause_at")
+    ? lockObj.last_pause_at
+    : null;
   if (
     Object.hasOwn(rec, "after_pause") &&
     JSON.stringify(rec.after_pause) !== JSON.stringify(current)

@@ -391,7 +391,7 @@ Not applicable.
 
 - [ ] Every shape of the globs table holds in a test that drives the CLI
 - [ ] Both QA-loop blocks bind the value by the command, and neither table asks for a hand-made one
-- [ ] The existing cases of `qa-narrowing-offer-wiring.test.mjs` keep their outcomes. Their globs now come from `skills-config.yaml`, not the environment (changed in development: each block is its own shell)
+- [ ] The existing cases of `qa-narrowing-offer-wiring.test.mjs` keep their outcomes. Their globs now come from `skills-config.yaml`, not the environment (changed in development: each block is its own shell; approved by Lorien Gamaroff, 2026-11-29)
 - [ ] Every row of the load-record table holds
 - [ ] Step 7's and Step 8's checklists each name a command that exits non-zero with no record
 
@@ -504,6 +504,7 @@ A missing reason text or a wrong checklist line is fixed forward.
 | 2026-11-29 |         | QA gate CONCERNS (90/100) — cycle 4, 3 findings (1 medium awaiting the owner, 2 low) | qa-task |
 | 2026-11-29 |         | QA findings fixed — cycle 4, 2 of 3 findings (T323-QA-9, -10); T323-QA-2 left open for the owner | qa-fix |
 | 2026-11-29 |         | QA gate CONCERNS (80/100) — cycle 5, 2 medium findings; loop limit reached, escalated to the owner | qa-task |
+| 2026-11-29 |         | QA findings fixed — cycle 5 (owner grant), 2 of 2 findings (T323-QA-11 by reverting cycle 4; T323-QA-2 approved by the owner) | qa-fix |
 <!-- change-log-end -->
 
 ---

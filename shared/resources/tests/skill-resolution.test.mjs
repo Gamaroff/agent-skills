@@ -384,7 +384,7 @@ test("load record: with no advance-pipeline-lock.sh beside the script, the mark 
   );
 });
 
-test("load record: a load made while the clear could not run stays current once that pause is cleared (T323-QA-10)", () => {
+test("load record: a load made while the clear could not run reads stale once the mark is cleared, even after a repeat compaction (T323-QA-10, -11)", () => {
   const root = makeRepo("finalise");
   const alone = tmp("skill-resolution-alone-");
   const engine = join(alone, "skill-resolution.js");
@@ -399,19 +399,34 @@ test("load record: a load made while the clear could not run stays current once 
       },
       encoding: "utf8",
     });
-  // Must leave alone: a mark with a time, loaded after it with no helper, then cleared.
-  {
+  // Must catch (T323-QA-11): a load under a standing mark, then a second compaction — the
+  // PreCompact hook's already-paused branch writes nothing to the lock — then the clear. The load
+  // may have come before that compaction, so it must read stale.
+  for (const prior of [undefined, "2019-01-01T00:00:00Z"]) {
     const { lock, snap } = lockDir();
-    writeLock(lock, { current_step: 7, last_pause_at: "2019-01-01T00:00:00Z" });
+    writeLock(
+      lock,
+      prior === undefined
+        ? { current_step: 7 }
+        : { current_step: 7, last_pause_at: prior },
+    );
     pauseLock(lock, PAST);
     checkRepo(root, "finalise", { PIPELINE_LOCK: lock }, engine);
     assert.equal(readLockFile(lock).paused.at, PAST, "the mark stays");
+    // The repeat compaction: no write.
     assert.equal(clear(lock, snap).status, 0);
     assert.equal(readLockFile(lock).last_pause_at, PAST);
     assert.equal(
       loaded("finalise", { PIPELINE_LOCK: lock }).reason,
+      "not-recorded",
+      `prior last_pause_at ${prior}: a load that may precede a repeat compaction stays stale`,
+    );
+    // Must leave alone: one more load, with the helper, clears it.
+    checkRepo(root, "finalise", { PIPELINE_LOCK: lock });
+    assert.equal(
+      loaded("finalise", { PIPELINE_LOCK: lock }).reason,
       "recorded",
-      "the same pause, cleared later, does not invalidate a load made after it",
+      "a load after the clear is current",
     );
   }
   // Must still catch: a later pause after that clear.
