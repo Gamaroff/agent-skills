@@ -5,7 +5,7 @@ type: task
 description: "Give the docs-only CI skip template a list of paths that are always code, with scripts and test files on it by default, and an optional guard that fails on an ungated heavy job, a feature-branch push trigger, or a skip pattern over a file a test reads."
 tags: [ci, docs-only-skip, templates]
 category: infrastructure
-status: ready-for-review
+status: in-progress
 priority: Medium
 risk_level: medium
 created: 2026-11-25
@@ -18,7 +18,7 @@ github_issue: 945
 
 **GitHub Issue**: [#945](https://github.com/Gamaroff/agent-skills/issues/945)
 
-**Status:** Ready for Review
+**Status:** In Progress
 **Review**: ✅ All review recommendations from `task.324.review.1.ci-skip-exclusions-and-guard.md` implemented 2026-11-29
 
 ---
@@ -501,23 +501,24 @@ A false finding of the guard is fixed forward; the accept list covers it meanwhi
 **QA Status**: FAIL
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-11-29
-**Quality Score**: 60/100
+**Quality Score**: 65/100
 **Gate Decision**: FAIL
 
 ### QA Report
-- **Full Report**: [task.324.qa.6.ci-skip-exclusions-and-guard.md](./task.324.qa.6.ci-skip-exclusions-and-guard.md)
-- **Gate File**: [task.324.gate.6.ci-skip-exclusions-and-guard.yml](./task.324.gate.6.ci-skip-exclusions-and-guard.yml)
+- **Full Report**: [task.324.qa.7.ci-skip-exclusions-and-guard.md](./task.324.qa.7.ci-skip-exclusions-and-guard.md)
+- **Gate File**: [task.324.gate.7.ci-skip-exclusions-and-guard.yml](./task.324.gate.7.ci-skip-exclusions-and-guard.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 9,273 (full suite); 73 guard tests
+- **Tests Executed**: 9,270 (full suite); 74 guard tests
 - **Phases Verified**: 4/4
-- **Critical Issues**: 2 high (plus 2 medium)
+- **Critical Issues**: 2 high (plus 1 medium)
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: FAIL, Maintainability: CONCERNS
 
 ### Key Findings
-- TASK-324-QA-17, -18 (high): two tricks hide a pattern change from the mention count — false passes.
-- TASK-324-QA-19, -20 (medium): the classifier step can be made not to run the classifier.
-- Third strike on check-ci-skip.mjs: the accepting parsers are to be replaced with exact matches.
+- TASK-324-QA-17..20 fixed by the exact-match replacement.
+- TASK-324-QA-21 (high): BASH_ENV in an allowed env: sets the patterns from a file — false pass.
+- TASK-324-QA-22 (high): a trailing Unicode space survives JS trim into the path bash runs — false pass.
+- Loop limit reached: the claim (resisting deliberate concealment) is the decision to make.
 
 <!-- change-log-start -->
 ## Change Log
@@ -541,6 +542,7 @@ A false finding of the guard is fixed forward; the accept list covers it meanwhi
 | 2026-11-29 |         | QA findings fixed (cycle 5, after a 2-cycle grant): classifier-step selection replaced — the step outputs.code reads must invoke --classifier by path; DOCS_PATTERNS/CODE_PATTERNS refused outside env:; folded run: refused; quote-aware invocation reader. Status → ready-for-review — 1 iteration | qa-fix |
 | 2026-11-29 |         | QA gate FAIL (60/100) — 4 findings (2 high, 2 medium); third strike on check-ci-skip.mjs. Status → in-progress | qa-task |
 | 2026-11-30 |         | QA findings fixed (cycle 6, third-strike replace): shell parsing and text counting deleted; the classifier step is accepted in one exact shape (keys id/name/env/run, run: the one line bash <classifier>, no defaults.run); the pattern names allowed only as env: keys, checked on the parsed tree. Status → ready-for-review — 1 iteration | qa-fix |
+| 2026-11-30 |         | QA gate FAIL (65/100) — 3 findings (2 high, 1 medium); loop limit reached (gate 7 of 7), escalated. Status → in-progress | qa-task |
 <!-- change-log-end -->
 
 ---

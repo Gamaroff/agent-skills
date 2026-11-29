@@ -144,6 +144,31 @@ The pipeline ran 5 qa-task gates and 4 qa-fix cycles without a clean PASS. The l
 2. Or narrow the claim instead: say in the runbook and in `LIMITS` that rules 4 and 5 assume the shipped `changes`-job snippet, and list what they do not read (TASK-324-QA-14, -16). This fits if a general wiring check is more than this task should promise.
 3. Either way, PR #979 is not merged. The 4 local fix commits go up with the halt push, so the PR shows the current state.
 
+### QA Loop Limit Reached (after a grant of 2) — 2026-11-30
+
+The grant took the run to 7 gates and 6 qa-fix cycles. There is still no clean PASS, and gate 7's findings are unfixed.
+
+**Final gate status**: FAIL (65/100), gate 7 at `7d007742e`
+**HIGH findings per cycle**: 0, 1, 0, 1, 1, 2, 2
+
+**Remaining issues** (from gate 7):
+- TASK-324-QA-21, high. `BASH_ENV` in an allowed `env:` makes bash source a committed file that sets `DOCS_PATTERNS`. Reproduced: the guard exits 0, and `is_docs src/a.js` reads docs with that `BASH_ENV` and code without it. PATH, BASH_FUNC_*, BASHOPTS and a job `container:` are the same class.
+- TASK-324-QA-22, high. JS `.trim()` strips a trailing NBSP, which bash keeps. Reproduced: the guard exits 0 and bash runs the planted `classify-changes.sh<NBSP>`.
+- TASK-324-QA-23, medium. Symlink plus `..` in the path; a lower-case `docs_patterns` key (inference); the recorded escape trade.
+
+**What was attempted**:
+- Cycle 5: select the classifier step through `outputs.code`.
+- Cycle 6 (third strike): delete the shell parser and the counts. Accept one exact step shape, and allow the names only as `env:` keys.
+
+Each closed every case it targeted, and was mutation-proven.
+
+**Likely root cause**: the claim, not the code. Since gate 3 every review has found a new channel by which a *deliberate* author can make the classifier run with patterns a static read of the workflow does not see: the names, the step choice, the shell syntax, and now the shell's own startup environment. Each fix closes the channels found. The set of channels is open-ended (bash startup variables, PATH, containers, filenames), so patching will not converge.
+
+**Recommended next steps**:
+1. **Narrow the claim (recommended).** Rules 4 and 5 check honest wiring mistakes in the shipped snippet's shape. They do not try to resist an author hiding things from the guard. Name deliberate concealment as out of scope in `LIMITS` and the runbook (shell-startup variables in `env:`, a job `container:`, unusual characters in the path). Also fix the two cheap, honest-mistake-shaped cases: an ASCII-only trim with the path limited to `[\w./-]+` and no `.`/`..` segments, and a case-insensitive name match. One grant cycle covers it.
+2. Keep the full claim: refuse a closed list of bash startup variables (`BASH_ENV`, `ENV`, `PATH`, `BASH_FUNC_*`, `BASHOPTS`, `SHELLOPTS`, …) and `container:` on the changes job. Expect gate 8 to find the next channel.
+3. Either way, PR #979 is not merged. The halt push sends the local commits up.
+
 ---
 
 ## QA Iteration History
@@ -226,6 +251,45 @@ _Track each QA review/fix cycle._
 **Traceability**: skipped (not re-run — cycle 5)
 **PR Review**: not reached — gate did not exit the loop
 **Loop exit**: n/a — this exit not taken
+**Action**: Escalating — loop limit reached
+
+#### Resume — 2026-11-29: grant of 2 QA cycles
+The user approved option 1 of the escalation ("go ahead"). `grant-qa-cycles.sh … 2`: QA_CYCLE=5, qa_max_cycles=7, reenter_at=5b, convergence_from_cycle=6. develop-next run state `halted` cleared.
+
+#### qa-fix (5b) — cycle 5
+**Structural move (replace, per escalation step 1 — not a patch)**: the name-based selection was deleted. The classifier step is now the step `outputs.code` reads (`${{ steps.<id>.outputs.code }}`, exactly one step with that id). Its `run:` must invoke `--classifier` by normalised path, checked by a quote-aware `shellSegments()` reader. A folded `>` run: is refused, and so are `DOCS_PATTERNS`/`CODE_PATTERNS` anywhere in the changes job outside an `env:` key (export, `$GITHUB_ENV`, `shell:`, `container:` env). Each check can only refuse; none chooses a step.
+**Fixes**: QA-12 — the dash-line runner is now the step read (exit 1 on its bad env, not exit 0). QA-13 — an indirect filter beside a preview runner gives exit 2. QA-14 — stray variables give exit 2, and a new LIMITS line covers values built at run time. QA-15 — quote-aware split, folded block refused. QA-16 — path compare, and the runbook lists the accepted forms. Gate 3's QA-7 is restored: lint/cat/preview siblings pass again.
+**Tests**: 73 guard tests (the 6 name-based tests rewritten as 11; test template gained `outputs:`, as in the shipped snippet); template suites 168/168; self-test ok on both templates; gate 4 and 5 reproductions re-run and correct.
+**Mutations**: 8 — all red (the quote-tracking mutation first matched an identical branch in `splitFlow`; retargeted). 18 original still red.
+**Fast gate**: `CI=true npm run test:remote` — 9,273 tests, 9,269 pass, 1 fail: `tests/test-clean-checkout.test.js` 28,430 ms over its 20,000 ms budget (LOAD-SENSITIVE, second time this run); re-run alone → 13/13 in 5.7 s. Treated as load flake.
+**Commit**: `559a1130e` (push deferred: push-policy `qa-cycle` → defer)
+
+### QA Cycle 6 — 2026-11-29
+**Gate Result**: FAIL
+**Issues Found**: 4 — TASK-324-QA-17 (high: a mid-word shell quote hides an export from the comment-stripped mention count), TASK-324-QA-18 (high: an escaped env: key pads the decoded-key count and hides a $GITHUB_ENV write), TASK-324-QA-19 (medium: `echo \; bash …` accepted as a call), TASK-324-QA-20 (medium: `if:`/`shell:`/`working-directory:` on the classifier step not read); all reproduced with controls except the reviewer-only heredoc and `exec -a` forms (folded into QA-19)
+**HIGH findings**: 2
+**MEDIUM findings**: 2
+**Traceability**: skipped (not re-run — cycle 6)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 6 of 7)
+
+#### qa-fix (5b) — cycle 6
+**Third strike** (`check-ci-skip.mjs`, HIGH in gates 4, 5, 6 — the snippet printed it): permitted move taken: **replace** (advisor consulted). `shellSegments`, `invokes`, `LAUNCHERS` and the mention/key counting were deleted, not patched. Every false pass in cycles 3–6 had come from a parser saying yes.
+**Replacement**: the classifier step (still the one `outputs.code` reads) must match one exact shape. Its keys are a subset of {id, name, env, run}. Its `run:` is a single-line scalar equal to `bash <classifier>` (normalised path, `./` optional). No `defaults: run` may be set at the job or workflow level. The pattern names are checked on the parsed tree of the changes job: a name is allowed only as a key directly under the job `env:` or a step `env:`. A name anywhere in a value (raw and decoded scalar, block text) or under another key gives exit 2.
+**Deliberate trade, recorded in gate 6**: the walk decodes every changes-job value, so an undecodable double-quoted value there is refused again. The gate-3 QA-8 test is flipped and labelled. `sh`, `source`, `./x`, `cd && …`, blocks and flags are no longer accepted.
+**LIMITS**: the line now names what a static read cannot see: a `uses:` action or script writing `$GITHUB_ENV`, names assembled at run time, and `$GITHUB_PATH`.
+**Tests**: 74 guard tests; template suites + executable-instructions 174/174; self-test ok on both templates; the gate-6 reproductions all exit 2.
+**Mutations**: 9, all red; the 18 original still red.
+**Fast gate**: 9,269 pass, 1 fail — `tests/work-item-artifact-naming.test.js` §5 (Change Log row dated 2026-11-30 after frontmatter `updated: 2026-11-29`). Fixed by bumping `updated:`; the file re-run alone: 6/6.
+**Commit**: `7d007742e` (push deferred: push-policy `qa-cycle` → defer)
+
+### QA Cycle 7 — 2026-11-30
+**Gate Result**: FAIL (65/100)
+**Issues Found**: 3. TASK-324-QA-21 is high (BASH_ENV), TASK-324-QA-22 is high (Unicode trim), and TASK-324-QA-23 is medium. QA-21 and -22 were reproduced with controls.
+**HIGH findings**: 2
+**MEDIUM findings**: 1
+**PR Review**: not reached
 **Action**: Escalating — loop limit reached
 
 ---
