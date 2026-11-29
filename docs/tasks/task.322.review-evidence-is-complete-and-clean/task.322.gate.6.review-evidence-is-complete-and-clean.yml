@@ -1,0 +1,82 @@
+schema: 2
+task: 'task.322.review-evidence-is-complete-and-clean'
+task_title: 'QA lists every new test, and reviewers end only their own processes'
+gate: FAIL
+status_reason: 'T322-QA-14 is fixed (names come from the own tree, mutation-proved), but three more stream shapes reproduce: a skipped describe hides its tests at exit 0 (high), a process.exit in the own run lists nothing at exit 0, and a hook failure is labelled red. red-first.js is now HIGH in gates 4, 5 and 6: third strike on its TAP-shape reader.'
+reviewer: 'QA Engineer'
+head: 'a255267238649b7e3208eaa4ca22dbaf83d36ecc'
+updated: '2026-11-29T04:40:53Z'
+
+top_issues:
+  - id: 'T322-QA-15'
+    severity: high
+    file: 'shared/resources/red-first.js'
+    finding: 'A describe.skip suite in the own tree is reported as one `ok N - S # SKIP` suite line with no child test lines, so readTap drops it and its tests never appear; tap exits 0 without them (reproduced: describe.skip with it a and b, plus test c → ["c"]; control with it.skip a and b → ["S > a","S > b","c"]). Origin: code-review CR-1, reproduced by QA.'
+    suggested_action: 'Third strike: do not patch the TAP-shape reader again. Replace the mechanism, delete the feature, or waive with a documented reason.'
+    suggested_owner: dev
+    status: open
+  - id: 'T322-QA-16'
+    severity: medium
+    file: 'shared/resources/red-first.js'
+    finding: 'An own-tree run whose test calls process.exit(0) is reported as one `ok 1 - <file>` line under the file name and no test lines; isLoadFailure looks only for a failing file line, so the stream reads finished and tap lists nothing at exit 0 (reproduced: tests a, b (exits), c → []). Origin: code-review CR-2 (confidence high), reproduced by QA.'
+    suggested_action: 'Treat any top-level line under the file''s own name as a run that did not report its tests, and refuse it.'
+    suggested_owner: dev
+    status: open
+  - id: 'T322-QA-17'
+    severity: medium
+    file: 'shared/resources/red-first.js'
+    finding: 'In the run over the base, a test whose beforeEach throws is `not ok` with failureType hookFailed and its body never runs, but only cancelledByParent is excluded, so it is labelled red, which needs no proof (reproduced: beforeEach calls a subject absent on the base; own tree passes → a: red). Origin: code-review CR-3 (confidence medium), reproduced by QA.'
+    suggested_action: 'Give a test result only to a test whose own body ran (failureType testCodeFailure, or ok); every other failure is load-failure.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 50
+
+evidence:
+  tests_reviewed: 32
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: [1, 2]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: internal
+    internal_reason: 'shared/resources/red-first.js#check reads only artefacts this pipeline writes — the names file the mutation-proving.md listing block writes and the QA report this skill writes; no corpus sink models a QA-report table, and markdown-structure models the implementation report, whose legitimate cases this check would refuse as the wrong document.'
+    boundary_signals: []
+    notes: 'Unchanged from earlier cycles.'
+  performance:
+    status: PASS
+    notes: 'Each changed test file now runs twice in the listing (over the base and in its own tree); documented in the procedure.'
+  reliability:
+    status: FAIL
+    notes: 'T322-QA-15: a skipped describe hides its tests at exit 0. T322-QA-16 and -17 also reproduce.'
+  maintainability:
+    status: CONCERNS
+    notes: 'Third strike on the TAP-shape reader in red-first.js: six cycles have each found a stream shape that hides or mislabels tests.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Third-strike move on the TAP-shape reader in red-first.js: replace its mechanism, delete it, or waive T322-QA-15 to -17 with a documented reason.'
+      refs: ['shared/resources/red-first.js', 'shared/resources/mutation-proving.md']
+  future:
+    - action: 'CR-4 (cleanup): USAGE still shows --own-tap as optional, and the NeedsOwnTap comment still says it is raised on a load failure.'
+      refs: ['shared/resources/red-first.js']
+      remedy: unverified
+
+deployment_readiness:
+  staging: BLOCKED
+  production: BLOCKED
+  conditions: ['T322-QA-15 resolved by a third-strike move and re-reviewed at gate 7']

@@ -344,6 +344,19 @@ _Track each QA review/fix cycle._
 
 **Procedure**: the listing block now adds `$SCRATCH/head` up front and runs every file in it. It no longer branches on exit 3.
 
+**Commit**: `a25526723` (pushed — push-policy `qa-cycle`: push). Fast gate: 9121 tests, 0 failures.
+
+### QA Cycle 6 — 2026-11-29
+**Gate Result**: FAIL (50/100)
+**Issues Found**: T322-QA-14 is FIXED (M15, M18, M19). New, each reproduced by QA with a control: T322-QA-15 (high): a `describe.skip` hides its tests at exit 0. T322-QA-16 (medium): a `process.exit` own run lists nothing. T322-QA-17 (medium): a hook failure over the base is labelled `red`.
+**HIGH findings**: 1
+**MEDIUM findings**: 2
+**Red-first**: full table rebuilt at `a25526723`. 32 new tests, M1–M20 re-run at this head, `check` → `ok`.
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: third strike on `shared/resources/red-first.js`, which was HIGH in gates 4, 5 and 6. Struck mechanism: inferring which tests a file holds from the shapes node writes in TAP. The budget allows one more fix (cycle 6 of 7). The move (replace, delete or waive) is put to the user before 5b.
+
 ---
 
 ## Completion
