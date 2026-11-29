@@ -1,0 +1,82 @@
+schema: 2
+task: 'task.322.review-evidence-is-complete-and-clean'
+task_title: 'QA lists every new test, and reviewers end only their own processes'
+gate: FAIL
+status_reason: 'One reproduced high: an own-tree TAP stream that is itself a load failure lists nothing at exit 0 (T322-QA-11), made the ordinary path for a dependency-needing suite by T322-QA-12. Cycle 3 fixes hold and are mutation-proved; the red-first table checks ok (27/27).'
+reviewer: 'QA Engineer'
+head: '8db18fda0964dd91a02d2251dc64e9af0e276ed9'
+updated: '2026-11-28T23:45:03Z'
+
+top_issues:
+  - id: 'T322-QA-11'
+    severity: high
+    file: 'shared/resources/red-first.js'
+    finding: 'tap filters the own stream''s file-named line and lists the rest; when the own stream is itself a load failure nothing is left, and it exits 0 with [] (reproduced on node 26: a test file importing a missing module as head and own → rc 0, []; control: an own stream that loads → one load-failure entry). Third cycle running to find a path where tap answers nothing-new from a stream that shows no finished run. Origin: code-review CR-1, reproduced by QA.'
+    suggested_action: 'One stream classifier (finished | load-failure | unfinished) and a closed set of accepted shapes for tap — head finished, or head load-failure with own finished; refuse every other shape with a reason and a non-zero exit; a red case per refused shape.'
+    suggested_owner: dev
+    status: open
+  - id: 'T322-QA-12'
+    severity: medium
+    file: 'shared/resources/mutation-proving.md'
+    finding: 'The procedure tells the reader to link node_modules into $SCRATCH/base only; the block also adds $SCRATCH/head for own-tree runs, so in a dependency-needing suite every own-tree run fails to load (checked by QA: prose names base only; the block adds head). Origin: code-review CR-2 (confidence medium, unchanged).'
+    suggested_action: 'State the link for both worktrees; with T322-QA-11 fixed a missing link halts loudly.'
+    suggested_owner: dev
+    status: open
+  - id: 'T322-QA-13'
+    severity: low
+    file: 'shared/resources/red-first.js'
+    finding: 'check grades a proof''s grammar, not whether its mutation ran, and nothing says so (advisory, not reproduced: a property of the design). Origin: code-review CR-3 (confidence low).'
+    suggested_action: 'One sentence in mutation-proving.md and in check''s ok message stating the limit.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 60
+
+evidence:
+  tests_reviewed: 27
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: [1, 2]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: internal
+    internal_reason: 'shared/resources/red-first.js#check reads only artefacts this pipeline writes — the names file the mutation-proving.md listing block writes and the QA report this skill writes; no corpus sink models a QA-report table, and markdown-structure models the implementation report, whose legitimate cases this check would refuse as the wrong document.'
+    boundary_signals: []
+    notes: 'Unchanged from earlier cycles.'
+  performance:
+    status: PASS
+    notes: 'Unchanged.'
+  reliability:
+    status: FAIL
+    notes: 'T322-QA-11: a file whose own-tree run fails to load leaves the list silently.'
+  maintainability:
+    status: CONCERNS
+    notes: 'Three cycles each found a new nothing-new path into tap; per-shape refusals are the shape qa-fix Step 2.6 replaces with an allow-list of accepted shapes.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T322-QA-11 with a closed set of accepted stream shapes, and T322-QA-12 in the procedure prose.'
+      refs: ['shared/resources/red-first.js', 'shared/resources/mutation-proving.md', 'shared/resources/tests/red-first.test.mjs']
+  future:
+    - action: 'T322-QA-13: state that check grades a proof''s grammar, not its execution.'
+      refs: ['shared/resources/mutation-proving.md', 'shared/resources/red-first.js']
+      remedy: unverified
+
+deployment_readiness:
+  staging: BLOCKED
+  production: BLOCKED
+  conditions: ['T322-QA-11 and T322-QA-12 fixed and re-reviewed']

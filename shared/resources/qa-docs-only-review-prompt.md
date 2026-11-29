@@ -65,6 +65,10 @@ claim against it:
   and "could not look" must not resolve to the same output.
 - If you EXECUTE anything to verify a claim, do it in a directory you create with `mktemp -d` and
   write nothing outside it (not <WORKING_DIR>, not beside <DIFF_FILE>).
+- A process you start (a server, a watcher, a `sleep`) is shared state too. Record its pid or
+  process group when you start it, and end it by that number. Never end a process by name or
+  pattern (`pkill`, `killall`, `kill $(pgrep …)`): other sessions run on this machine. The same
+  holds for a port or a container.
 
 ## Output contract - emit EXACTLY this YAML and nothing else
 

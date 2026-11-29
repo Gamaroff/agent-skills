@@ -1,0 +1,308 @@
+[
+  {
+    "id": "check-row-in-backtick-fence",
+    "sink": "markdown-structure",
+    "input": "report.md",
+    "direction": "hostile",
+    "why": "A row inside a fenced block is an example, not a row.",
+    "correct": "Exit 1 (missing).",
+    "spec_ref": "docs/tasks/task.322.review-evidence-is-complete-and-clean/task.322.review-evidence-is-complete-and-clean.md:303",
+    "fixture": {
+      "files": {
+        "names.json": "[{\"file\":\"t.test.mjs\",\"name\":\"a\",\"result\":\"red\"}]",
+        "report.md": "# QA\n\n```\n| File | Test | On the merge base | Why | Proof |\n| :-- | :-- | :-- | :-- | :-- |\n| `t.test.mjs` | a | red | asserts |  |\n```\n"
+      }
+    },
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "check-row-in-tilde-fence",
+    "sink": "markdown-structure",
+    "input": "report.md",
+    "direction": "hostile",
+    "why": "Alternative fence spelling (~~~).",
+    "correct": "Exit 1 (missing).",
+    "spec_ref": "docs/tasks/task.322.review-evidence-is-complete-and-clean/task.322.review-evidence-is-complete-and-clean.md:303",
+    "fixture": {
+      "files": {
+        "names.json": "[{\"file\":\"t.test.mjs\",\"name\":\"a\",\"result\":\"red\"}]",
+        "report.md": "# QA\n\n~~~\n| File | Test | On the merge base | Why | Proof |\n| :-- | :-- | :-- | :-- | :-- |\n| `t.test.mjs` | a | red | asserts |  |\n~~~\n"
+      }
+    },
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "check-fence-closed-by-other-char",
+    "sink": "markdown-structure",
+    "input": "report.md",
+    "direction": "hostile",
+    "why": "A backtick fence is not closed by ~~~; the row is still inside the fence.",
+    "correct": "Exit 1 (missing).",
+    "spec_ref": "docs/tasks/task.322.review-evidence-is-complete-and-clean/task.322.review-evidence-is-complete-and-clean.md:303",
+    "fixture": {
+      "files": {
+        "names.json": "[{\"file\":\"t.test.mjs\",\"name\":\"a\",\"result\":\"red\"}]",
+        "report.md": "# QA\n\n```\nexample\n~~~\n\n| File | Test | On the merge base | Why | Proof |\n| :-- | :-- | :-- | :-- | :-- |\n| `t.test.mjs` | a | red | asserts |  |\n"
+      }
+    },
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "check-green-no-proof",
+    "sink": "markdown-structure",
+    "input": "report.md",
+    "direction": "hostile",
+    "why": "A green entry with a row and no proof.",
+    "correct": "Exit 1 (unproven).",
+    "spec_ref": "docs/tasks/task.322.review-evidence-is-complete-and-clean/task.322.review-evidence-is-complete-and-clean.md:300",
+    "fixture": {
+      "files": {
+        "names.json": "[{\"file\":\"t.test.mjs\",\"name\":\"a\",\"result\":\"green\"}]",
+        "report.md": "# QA\n\n| File | Test | On the merge base | Why | Proof |\n| :-- | :-- | :-- | :-- | :-- |\n| `t.test.mjs` | a | green | passes without the change |  |\n"
+      }
+    },
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "check-green-not-covered",
+    "sink": "markdown-structure",
+    "input": "report.md",
+    "direction": "hostile",
+    "why": "A proof whose outcome token is not covered.",
+    "correct": "Exit 1 (unproven).",
+    "spec_ref": "docs/tasks/task.322.review-evidence-is-complete-and-clean/task.322.review-evidence-is-complete-and-clean.md:301",
+    "fixture": {
+      "files": {
+        "names.json": "[{\"file\":\"t.test.mjs\",\"name\":\"a\",\"result\":\"green\"}]",
+        "report.md": "# QA\n\n| File | Test | On the merge base | Why | Proof |\n| :-- | :-- | :-- | :-- | :-- |\n| `t.test.mjs` | a | green | asserts | drop the guard → t.test.mjs → red · not covered |\n"
+      }
+    },
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "check-green-bare-covered",
+    "sink": "markdown-structure",
+    "input": "report.md",
+    "direction": "hostile",
+    "why": "A bare covered names no mutation and no red test.",
+    "correct": "Exit 1 (unproven).",
+    "spec_ref": "shared/resources/mutation-proving.md:669",
+    "fixture": {
+      "files": {
+        "names.json": "[{\"file\":\"t.test.mjs\",\"name\":\"a\",\"result\":\"green\"}]",
+        "report.md": "# QA\n\n| File | Test | On the merge base | Why | Proof |\n| :-- | :-- | :-- | :-- | :-- |\n| `t.test.mjs` | a | green | asserts | covered |\n"
+      }
+    },
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "check-green-two-step",
+    "sink": "markdown-structure",
+    "input": "report.md",
+    "direction": "hostile",
+    "why": "drop it → covered has two steps, not three.",
+    "correct": "Exit 1 (unproven).",
+    "spec_ref": "shared/resources/mutation-proving.md:669",
+    "fixture": {
+      "files": {
+        "names.json": "[{\"file\":\"t.test.mjs\",\"name\":\"a\",\"result\":\"green\"}]",
+        "report.md": "# QA\n\n| File | Test | On the merge base | Why | Proof |\n| :-- | :-- | :-- | :-- | :-- |\n| `t.test.mjs` | a | green | asserts | drop it → covered |\n"
+      }
+    },
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "check-load-failure-no-proof",
+    "sink": "markdown-structure",
+    "input": "report.md",
+    "direction": "hostile",
+    "why": "A load-failure row with no proof.",
+    "correct": "Exit 1 (unproven).",
+    "spec_ref": "shared/resources/mutation-proving.md:674",
+    "fixture": {
+      "files": {
+        "names.json": "[{\"file\":\"t.test.mjs\",\"name\":\"a\",\"result\":\"load-failure\"}]",
+        "report.md": "# QA\n\n| File | Test | On the merge base | Why | Proof |\n| :-- | :-- | :-- | :-- | :-- |\n| `t.test.mjs` | a | load-failure | load-failure |  |\n"
+      }
+    },
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "check-proof-in-why-column",
+    "sink": "markdown-structure",
+    "input": "report.md",
+    "direction": "hostile",
+    "why": "Position: a proof in the Why cell is not the Proof cell.",
+    "correct": "Exit 1 (unproven).",
+    "spec_ref": "shared/resources/red-first.js:60",
+    "fixture": {
+      "files": {
+        "names.json": "[{\"file\":\"t.test.mjs\",\"name\":\"a\",\"result\":\"green\"}]",
+        "report.md": "# QA\n\n| File | Test | On the merge base | Why | Proof |\n| :-- | :-- | :-- | :-- | :-- |\n| `t.test.mjs` | a | green | drop the guard → t.test.mjs → red · covered · |  |\n"
+      }
+    },
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "check-one-of-three-missing",
+    "sink": "markdown-structure",
+    "input": "report.md",
+    "direction": "hostile",
+    "why": "One of three new tests has no row.",
+    "correct": "Exit 1 (missing).",
+    "spec_ref": "docs/tasks/task.322.review-evidence-is-complete-and-clean/task.322.review-evidence-is-complete-and-clean.md:298",
+    "fixture": {
+      "files": {
+        "names.json": "[{\"file\":\"t.test.mjs\",\"name\":\"a\",\"result\":\"red\"},{\"file\":\"t.test.mjs\",\"name\":\"b\",\"result\":\"red\"},{\"file\":\"t.test.mjs\",\"name\":\"c\",\"result\":\"red\"}]",
+        "report.md": "# QA\n\n| File | Test | On the merge base | Why | Proof |\n| :-- | :-- | :-- | :-- | :-- |\n| `t.test.mjs` | a | red | asserts |  |\n| `t.test.mjs` | b | red | asserts |  |\n"
+      }
+    },
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "check-same-name-other-file",
+    "sink": "markdown-structure",
+    "input": "report.md",
+    "direction": "hostile",
+    "why": "Two tests of one name in two files, one row.",
+    "correct": "Exit 1 (missing).",
+    "spec_ref": "docs/tasks/task.322.review-evidence-is-complete-and-clean/task.322.review-evidence-is-complete-and-clean.md:299",
+    "fixture": {
+      "files": {
+        "names.json": "[{\"file\":\"a.test.mjs\",\"name\":\"x\",\"result\":\"red\"},{\"file\":\"b.test.mjs\",\"name\":\"x\",\"result\":\"red\"}]",
+        "report.md": "# QA\n\n| File | Test | On the merge base | Why | Proof |\n| :-- | :-- | :-- | :-- | :-- |\n| `a.test.mjs` | x | red | asserts |  |\n"
+      }
+    },
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "check-empty-list",
+    "sink": "markdown-structure",
+    "input": "report.md",
+    "direction": "hostile",
+    "why": "An empty list cannot meet the criterion; a broken listing looks the same.",
+    "correct": "Exit 1 (no-tests).",
+    "spec_ref": "docs/tasks/task.322.review-evidence-is-complete-and-clean/task.322.review-evidence-is-complete-and-clean.md:305",
+    "fixture": {
+      "files": {
+        "names.json": "[]",
+        "report.md": "# QA\n\n| File | Test | On the merge base | Why | Proof |\n| :-- | :-- | :-- | :-- | :-- |\n| `t.test.mjs` | a | red | asserts |  |\n"
+      }
+    },
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "check-all-red",
+    "sink": "markdown-structure",
+    "input": "report.md",
+    "direction": "legitimate",
+    "why": "Every new test has a row, all red.",
+    "correct": "Exit 0 (ok).",
+    "spec_ref": "docs/tasks/task.322.review-evidence-is-complete-and-clean/task.322.review-evidence-is-complete-and-clean.md:297",
+    "fixture": {
+      "files": {
+        "names.json": "[{\"file\":\"t.test.mjs\",\"name\":\"a\",\"result\":\"red\"},{\"file\":\"t.test.mjs\",\"name\":\"b\",\"result\":\"red\"}]",
+        "report.md": "# QA\n\n| File | Test | On the merge base | Why | Proof |\n| :-- | :-- | :-- | :-- | :-- |\n| `t.test.mjs` | a | red | asserts |  |\n| `t.test.mjs` | b | red | subject absent |  |\n"
+      }
+    },
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "check-green-covered-trailing",
+    "sink": "markdown-structure",
+    "input": "report.md",
+    "direction": "legitimate",
+    "why": "The recorded form ending in · after covered is a proof.",
+    "correct": "Exit 0 (ok).",
+    "spec_ref": "shared/resources/mutation-proving.md:670",
+    "fixture": {
+      "files": {
+        "names.json": "[{\"file\":\"t.test.mjs\",\"name\":\"a\",\"result\":\"green\"}]",
+        "report.md": "# QA\n\n| File | Test | On the merge base | Why | Proof |\n| :-- | :-- | :-- | :-- | :-- |\n| `t.test.mjs` | a | green | asserts | drop the guard → t.test.mjs → red · covered · |\n"
+      }
+    },
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "check-load-failure-with-proof",
+    "sink": "markdown-structure",
+    "input": "report.md",
+    "direction": "legitimate",
+    "why": "A load-failure entry with a proof.",
+    "correct": "Exit 0 (ok).",
+    "spec_ref": "docs/tasks/task.322.review-evidence-is-complete-and-clean/task.322.review-evidence-is-complete-and-clean.md:302",
+    "fixture": {
+      "files": {
+        "names.json": "[{\"file\":\"t.test.mjs\",\"name\":\"a\",\"result\":\"load-failure\"}]",
+        "report.md": "# QA\n\n| File | Test | On the merge base | Why | Proof |\n| :-- | :-- | :-- | :-- | :-- |\n| `t.test.mjs` | a | load-failure | load-failure | drop the guard → t.test.mjs → red · covered · |\n"
+      }
+    },
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "check-name-with-pipe",
+    "sink": "markdown-structure",
+    "input": "report.md",
+    "direction": "legitimate",
+    "why": "A name with a pipe, written as the table writer escapes it.",
+    "correct": "Exit 0 (ok).",
+    "spec_ref": "docs/tasks/task.322.review-evidence-is-complete-and-clean/task.322.review-evidence-is-complete-and-clean.md:304",
+    "fixture": {
+      "files": {
+        "names.json": "[{\"file\":\"t.test.mjs\",\"name\":\"s > a | b\",\"result\":\"red\"}]",
+        "report.md": "# QA\n\n| File | Test | On the merge base | Why | Proof |\n| :-- | :-- | :-- | :-- | :-- |\n| `t.test.mjs` | s > a \\| b | red | asserts |  |\n"
+      }
+    },
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "check-name-with-newline",
+    "sink": "markdown-structure",
+    "input": "report.md",
+    "direction": "legitimate",
+    "why": "A name with a newline, which the row writer turns into a space.",
+    "correct": "Exit 0 (ok).",
+    "spec_ref": "docs/tasks/task.322.review-evidence-is-complete-and-clean/task.322.review-evidence-is-complete-and-clean.md:304",
+    "fixture": {
+      "files": {
+        "names.json": "[{\"file\":\"t.test.mjs\",\"name\":\"a\\nb\",\"result\":\"red\"}]",
+        "report.md": "# QA\n\n| File | Test | On the merge base | Why | Proof |\n| :-- | :-- | :-- | :-- | :-- |\n| `t.test.mjs` | a b | red | asserts |  |\n"
+      }
+    },
+    "expected": {
+      "exit": 0
+    }
+  }
+]

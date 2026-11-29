@@ -1,0 +1,389 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "bff5fcb5a61669d17d343ad600f2571acdea8312",
+  "dirty_paths": [],
+  "document": "docs/tasks/task.322.review-evidence-is-complete-and-clean/task.322.review-evidence-is-complete-and-clean.md",
+  "result": {
+    "bytes": 16682,
+    "sha256": "551ee1f7b064446078e6cd71cb5d06d9e26e523e49ec2a9ad4a9e7f5b0b45a9b",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 10,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "1417cc19a6e1ab8bde2e9039df3c52e0656c2f5f117c7b6173c39766ddad3217",
+      "status": "PASS",
+      "description": "Every § 8 table row holds in a test driving the CLI",
+      "code_citation": "shared/resources/red-first.js:1",
+      "test_citation": "shared/resources/tests/red-first.test.mjs:73",
+      "members": [
+        {
+          "member": "every new test has a row, all red → ok",
+          "evidence": "shared/resources/tests/red-first.test.mjs:73",
+          "status": "PASS"
+        },
+        {
+          "member": "one of three has no row → missing, that one named",
+          "evidence": "shared/resources/tests/red-first.test.mjs:90",
+          "status": "PASS"
+        },
+        {
+          "member": "two tests of one name in two files, one row → missing, other file named",
+          "evidence": "shared/resources/tests/red-first.test.mjs:109",
+          "status": "PASS"
+        },
+        {
+          "member": "green entry with a row and no proof → unproven",
+          "evidence": "shared/resources/tests/red-first.test.mjs:121",
+          "status": "PASS"
+        },
+        {
+          "member": "green entry whose proof token is other than covered → unproven",
+          "evidence": "shared/resources/tests/red-first.test.mjs:136",
+          "status": "PASS"
+        },
+        {
+          "member": "load-failure entry with a proof → ok",
+          "evidence": "shared/resources/tests/red-first.test.mjs:861",
+          "status": "PASS"
+        },
+        {
+          "member": "row inside a fenced block → missing",
+          "evidence": "shared/resources/tests/red-first.test.mjs:885",
+          "status": "PASS"
+        },
+        {
+          "member": "name with a pipe, a backtick or a newline → matched as written",
+          "evidence": "shared/resources/tests/red-first.test.mjs:892",
+          "status": "PASS"
+        },
+        {
+          "member": "empty list → no-tests",
+          "evidence": "shared/resources/tests/red-first.test.mjs:915",
+          "status": "PASS"
+        },
+        {
+          "member": "not JSON / unreadable report → usage, exit 2",
+          "evidence": "shared/resources/tests/red-first.test.mjs:921",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Every case spawns the CLI via cli()/checkWith() (red-first.test.mjs:39-61). All 10 § 8 rows are mapped. The file is in 'shared/resources/tests/*.test.mjs', which npm test runs per PR (test.yml:58)."
+    },
+    {
+      "id": "#2",
+      "text_hash": "94d63d71ad264a9f2cba76c830b12ce211ce21b51899e7abd9dc3035197ff0b8",
+      "status": "PASS",
+      "description": "Procedure's block, extracted and run, lists new tests of a test repo",
+      "code_citation": "shared/resources/mutation-proving.md:609",
+      "test_citation": "shared/resources/tests/red-first.test.mjs:1045",
+      "members": [],
+      "non_member_fail": null,
+      "note": "BLOCK = blockBy(readDoc(mutation-proving.md), 'Red-first listing (task 322)') (red-first.test.mjs:957). It runs under bash and zsh for each SHELLS entry; zsh is installed in CI (test.yml). It runs in branchRepo(), which has one changed and one new test file, and asserts the hand-written EXPECTED list, including the 'keeps zero' entry that is green on the base. QA gate 9 graded it CONCERNS only for T322-QA-22 (a runtime t.skip() after a subtest is under-listed). The owner accepted that residual and moved it to task 338, and that shape is not in the test repository the criterion names."
+    },
+    {
+      "id": "#3",
+      "text_hash": "01fadc9dae9cdf4ac06325a84c3750604e6a53fad15cdb927c5b320159e019c2",
+      "status": "PASS",
+      "description": "qa-task and qa-story each cite the procedure once, restate none",
+      "code_citation": "skills/qa-task/SKILL.md:957",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [
+        {
+          "member": "skills/qa-task/SKILL.md",
+          "evidence": "skills/qa-task/SKILL.md:957",
+          "status": "PASS"
+        },
+        {
+          "member": "skills/qa-story/SKILL.md",
+          "evidence": "skills/qa-story/SKILL.md:511",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Documentation criterion (file F says S). I read the diff. Each SKILL.md adds one paragraph with one link to mutation-proving.md#red-first-evidence-for-every-new-test. The paragraph names only the trigger and what to do with the result (put the table in the report, run check, treat missing/unproven/no-tests as a finding). It restates none of the listing, worktree or table steps. No test pins these lines."
+    },
+    {
+      "id": "#4",
+      "text_hash": "ea601bb78278922c09d6907447f56a1233f00a7cc0682646dbbfe645e66a37f4",
+      "status": "PASS",
+      "description": "Every execution-allowing prompt carries process rule; missing one turns test red",
+      "code_citation": "shared/resources/code-review-prompt.md:108",
+      "test_citation": "tests/explore-prompts-no-write.test.js:324",
+      "members": [
+        {
+          "member": "shared/resources/code-review-prompt.md",
+          "evidence": "shared/resources/code-review-prompt.md:108",
+          "status": "PASS"
+        },
+        {
+          "member": "shared/resources/qa-docs-only-review-prompt.md",
+          "evidence": "shared/resources/qa-docs-only-review-prompt.md:68",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The population is read from the tree ('grep -l If you EXECUTE anything shared/resources/*prompt*.md' gives exactly these two), and both carry 'A process you start'. Test :324 asserts every member carries the rule, with a floor of 2. :340 cuts the rule from a copy of each prompt and asserts it goes red. :363 is a made-up prompt without the rule, asserted red. The file is in 'tests/*.test.js', which runs per PR."
+    },
+    {
+      "id": "#5",
+      "text_hash": "dff49de69b4a8ddf62d2bf2782a035cf8d47620e99b272b9e616e1a3661efc23",
+      "status": "PASS",
+      "description": "Performance: not applicable, the check reads two files",
+      "code_citation": "docs/tasks/task.322.review-evidence-is-complete-and-clean/task.322.review-evidence-is-complete-and-clean.md:342",
+      "test_citation": "NOT_APPLICABLE: task states performance testing not applicable (task doc :327)",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The criterion is itself a 'not applicable' statement and sets no bound. § 8 'Performance Tests: Not applicable.' (:327) agrees. Its checkbox is unticked in the doc, which records nothing either way."
+    },
+    {
+      "id": "#6",
+      "text_hash": "7a1be2edb842fdb3fc55586cb392478910ed40cea84fceb259f0853fd7595492",
+      "status": "PASS",
+      "description": "Every new test red before its change; table made by own procedure",
+      "code_citation": "docs/tasks/task.322.review-evidence-is-complete-and-clean/task.322.qa.9.review-evidence-is-complete-and-clean.md:107",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "red-first.test.mjs: every new test has a row, all red → ok",
+          "evidence": "task.322.qa.9…md:109",
+          "status": "PASS"
+        },
+        {
+          "member": "red-first.test.mjs: one of three has no row → missing, that one named",
+          "evidence": "task.322.qa.9…md:110",
+          "status": "PASS"
+        },
+        {
+          "member": "red-first.test.mjs: two tests of one name in two files, one row → missing, the other file named",
+          "evidence": "task.322.qa.9…md:111",
+          "status": "PASS"
+        },
+        {
+          "member": "red-first.test.mjs: a green entry with a row and no proof → unproven",
+          "evidence": "task.322.qa.9…md:112",
+          "status": "PASS"
+        },
+        {
+          "member": "red-first.test.mjs: a green entry whose row names a proof token other than covered → unproven",
+          "evidence": "task.322.qa.9…md:113",
+          "status": "PASS"
+        },
+        {
+          "member": "red-first.test.mjs: a green entry whose proof ends covered → ok (control)",
+          "evidence": "task.322.qa.9…md:114",
+          "status": "PASS"
+        },
+        {
+          "member": "red-first.test.mjs: a proof whose outcome token negates covered → unproven; …",
+          "evidence": "task.322.qa.9…md:115",
+          "status": "PASS"
+        },
+        {
+          "member": "red-first.test.mjs: a proof names a mutation and a red test before its outcome: …",
+          "evidence": "task.322.qa.9…md:116",
+          "status": "PASS"
+        },
+        {
+          "member": "red-first.test.mjs: two tests with one suite path are counted: …",
+          "evidence": "task.322.qa.9…md:117",
+          "status": "PASS"
+        },
+        {
+          "member": "red-first.test.mjs: a YAML diagnostic block is data: …",
+          "evidence": "task.322.qa.9…md:118",
+          "status": "PASS"
+        },
+        {
+          "member": "red-first.test.mjs: a test is keyed on its suite path: …",
+          "evidence": "task.322.qa.9…md:119",
+          "status": "PASS"
+        },
+        {
+          "member": "red-first.test.mjs: real node TAP: a new describe lists its tests and not the suite; …",
+          "evidence": "task.322.qa.9…md:120",
+          "status": "PASS"
+        },
+        {
+          "member": "red-first.test.mjs: a TAP stream with no plan line → no-report, exit 2, …",
+          "evidence": "task.322.qa.9…md:121",
+          "status": "PASS"
+        },
+        {
+          "member": "red-first.test.mjs: real node TAP: a file that fails to load in its own tree too → own-load-failure, …",
+          "evidence": "task.322.qa.9…md:122",
+          "status": "PASS"
+        },
+        {
+          "member": "red-first.test.mjs: real node TAP: a describe that throws over the merge base hides its tests → needs-own-tap; …",
+          "evidence": "task.322.qa.9…md:123",
+          "status": "PASS"
+        },
+        {
+          "member": "red-first.test.mjs: real node TAP: a file that declares its tests from what the subject provides …",
+          "evidence": "task.322.qa.9…md:124",
+          "status": "PASS"
+        },
+        {
+          "member": "red-first.test.mjs: real node TAP: a skipped describe is listed as one entry, …",
+          "evidence": "task.322.qa.9…md:125",
+          "status": "PASS"
+        },
+        {
+          "member": "red-first.test.mjs: real node TAP: an own run that does not pass in full is refused, …",
+          "evidence": "task.322.qa.9…md:126",
+          "status": "PASS"
+        },
+        {
+          "member": "red-first.test.mjs: check's ok message says a proof is read as written, not rerun",
+          "evidence": "task.322.qa.9…md:127",
+          "status": "PASS"
+        },
+        {
+          "member": "red-first.test.mjs: a load-failure entry with a proof → ok, and without one → unproven",
+          "evidence": "task.322.qa.9…md:128",
+          "status": "PASS"
+        },
+        {
+          "member": "red-first.test.mjs: a row inside a fenced block is not a row → missing",
+          "evidence": "task.322.qa.9…md:129",
+          "status": "PASS"
+        },
+        {
+          "member": "red-first.test.mjs: a name with a pipe, a backtick or a newline is matched as the table writer writes it",
+          "evidence": "task.322.qa.9…md:130",
+          "status": "PASS"
+        },
+        {
+          "member": "red-first.test.mjs: an empty list → no-tests",
+          "evidence": "task.322.qa.9…md:131",
+          "status": "PASS"
+        },
+        {
+          "member": "red-first.test.mjs: a list that is not JSON, or a report that does not read → usage, exit 2",
+          "evidence": "task.322.qa.9…md:132",
+          "status": "PASS"
+        },
+        {
+          "member": "red-first.test.mjs: bash: the procedure's block lists the new tests of a branch, with their results",
+          "evidence": "task.322.qa.9…md:133",
+          "status": "PASS"
+        },
+        {
+          "member": "red-first.test.mjs: bash: a moved test file is listed under its new path, …",
+          "evidence": "task.322.qa.9…md:134",
+          "status": "PASS"
+        },
+        {
+          "member": "red-first.test.mjs: bash: a caller's NODE_OPTIONS=--test-only does not reach the block's runs — …",
+          "evidence": "task.322.qa.9…md:135",
+          "status": "PASS"
+        },
+        {
+          "member": "red-first.test.mjs: bash: a branch that changes no test file lists nothing, and check says no-tests",
+          "evidence": "task.322.qa.9…md:136",
+          "status": "PASS"
+        },
+        {
+          "member": "red-first.test.mjs: zsh: the procedure's block lists the new tests of a branch, with their results",
+          "evidence": "task.322.qa.9…md:137",
+          "status": "PASS"
+        },
+        {
+          "member": "red-first.test.mjs: zsh: a moved test file is listed under its new path, …",
+          "evidence": "task.322.qa.9…md:138",
+          "status": "PASS"
+        },
+        {
+          "member": "red-first.test.mjs: zsh: a caller's NODE_OPTIONS=--test-only does not reach the block's runs — …",
+          "evidence": "task.322.qa.9…md:139",
+          "status": "PASS"
+        },
+        {
+          "member": "red-first.test.mjs: zsh: a branch that changes no test file lists nothing, and check says no-tests",
+          "evidence": "task.322.qa.9…md:140",
+          "status": "PASS"
+        },
+        {
+          "member": "explore-prompts-no-write.test.js: every prompt that allows execution says how a process it starts is ended",
+          "evidence": "task.322.qa.9…md:141",
+          "status": "PASS"
+        },
+        {
+          "member": "explore-prompts-no-write.test.js: mutation: removing the process rule from a copy of each prompt turns the check red",
+          "evidence": "task.322.qa.9…md:142",
+          "status": "PASS"
+        },
+        {
+          "member": "explore-prompts-no-write.test.js: control: a made-up prompt that allows execution without the rule is red; …",
+          "evidence": "task.322.qa.9…md:143",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Process criterion. The units are the tests the branch adds. The diff adds 24 top-level tests plus 4 per-shell tests × 2 shells in red-first.test.mjs (a new file) and 3 in explore-prompts-no-write.test.js (additions only), 35 in all. That matches the 35 rows the shipped listing block made in qa.9 (:73-78, merge base b00e26242, head 04ed01f5c). Every load-failure or green row names a mutation, a red test and 'covered' (M1–M28, :81-105); the two red rows need no proof. 'red-first.js check' → ok, 35 of 35 (:145). The head is tree-equivalent to 04ed01f5c (finalise-delta.js docs-only, exit 0). The doc's checkbox for this criterion is unticked; I graded it on the evidence."
+    },
+    {
+      "id": "#7",
+      "text_hash": "dd27485753c55cd59698d99992ab4fafcbd2b7a7bc06fc826b8884122ebf8e18",
+      "status": "PASS",
+      "description": "npm run test:remote passes",
+      "code_citation": "docs/tasks/task.322.review-evidence-is-complete-and-clean/task.322.qa.9.review-evidence-is-complete-and-clean.md:48",
+      "test_citation": ".github/workflows/test.yml:58",
+      "members": [],
+      "non_member_fail": null,
+      "note": "qa.9:48 records 'CI=true npm run test:remote' on 04ed01f5c: 9124 tests, 0 failures, tmp-leak ratchet ok. Head bff5fcb5a is tree-equivalent to 04ed01f5c (finalise-delta.js docs-only → tree-equivalent, exit 0). test:remote runs ci:fast (format:check + npm test), the same suite the per-PR Test job runs (test.yml:55,58). Not re-run here (RERUN_AT_HEAD none)."
+    },
+    {
+      "id": "#8",
+      "text_hash": "76fb1b05c1605378389d33ff21000e11445ed783954b26c624092a3c4220b746",
+      "status": "PASS",
+      "description": "npm run bundle:check passes",
+      "code_citation": "docs/tasks/task.322.review-evidence-is-complete-and-clean/task.322.qa.9.review-evidence-is-complete-and-clean.md:65",
+      "test_citation": ".github/workflows/validate.yml:128",
+      "members": [],
+      "non_member_fail": null,
+      "note": "qa.9 records 129 skills, 0 problems. I re-ran bundle_skill.py --check read-only at head bff5fcb5a: '129 skill(s) checked, 0 problems', exit 0. validate.yml runs it per PR; the PR touches skills/** and shared/resources/**."
+    },
+    {
+      "id": "#9",
+      "text_hash": "491291bf47020f61cceabf5e70d0eb01395fd30f1165e81f6da8c932195f4141",
+      "status": "PASS",
+      "description": "npm run validate passes for qa-task and qa-story",
+      "code_citation": "docs/tasks/task.322.review-evidence-is-complete-and-clean/task.322.qa.9.review-evidence-is-complete-and-clean.md:66",
+      "test_citation": ".github/workflows/validate.yml:73",
+      "members": [],
+      "non_member_fail": null,
+      "note": "I re-ran quick_validate.py read-only at head bff5fcb5a: '✓ qa-task' exit 0 and '✓ qa-story' exit 0. validate.yml:73 runs quick_validate.py on every skills/*/ dir per PR. qa.9's own record says only 'unchanged since cycle 3', so the evidence is the run at the head."
+    },
+    {
+      "id": "#10",
+      "text_hash": "af2c1e70f8e407d2f243fdf9aa693224a41a100032a416da6b3d13f51e2a637e",
+      "status": "PASS",
+      "description": "CHANGELOG [Unreleased] names both changes",
+      "code_citation": "CHANGELOG.md:9",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Under '## [Unreleased]' (:5), :9-10 name 'red-first.js: red-first evidence is checked against the list of new tests' (task 322, obs #177). :78-83 name 'A read-only reviewer ends a process it starts by its pid, never by name' (task 322, obs #176). Those are the two changes. No corpus guard pins these lines (changelog-cites.test.mjs tests the script, not the corpus)."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "#2",
+      "note": "Accepted residual T322-QA-22 (qa.9:161-166, moved to task 338): the listing drops a subtest declared after a runtime t.skip() in a test that already ran a subtest. It does not affect this branch's own tests or the test repository, but the listing is not complete for that shape until task 338 ships."
+    },
+    {
+      "ac_id": "#6",
+      "note": "The checkboxes for criteria #5 (:342) and #6 (:346) in the task doc are still unticked although the evidence meets them. This is a cosmetic mismatch in the document."
+    }
+  ]
+}

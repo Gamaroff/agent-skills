@@ -6,6 +6,40 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Added
 
+- **`red-first.js`: red-first evidence is checked against the list of new tests, not a sample**
+  (task 322, observation #177). On task 319 eight QA gates passed "every new test was red before its
+  change", and `/finalise` found 45 new tests in no row. A new section of `mutation-proving.md`
+  (§ Red-first evidence for every new test) lists every test the branch adds from the runner's own
+  output: the head's version of each added or changed test file is run over the merge base's source
+  in a scratch worktree, and each new test is `red`, `green` (a skip counts as green) or
+  `load-failure`. A test is named by its suite path (`suite > test`), and tests are counted, so a
+  second test on a path the base has is listed. A moved test file is listed under its new path, and
+  lines in a YAML diagnostic block are not read as tests, nor is a `describe` suite's own summary
+  line. `tap` lists tests only from a run that finished and loaded the file, and it refuses every
+  other run, so the listing halts instead of reading it as a file that adds nothing. A run with no
+  plan line is `no-report`. A file that fails to load over the merge base and in the head's own tree
+  is `own-load-failure`. The names always come from the head's own tree (`--own-tap` is required),
+  and the run over the merge base gives only results: that run cannot be trusted to name the tests,
+  because a `describe` that throws hides the tests after the throw, and a file that declares its
+  tests from what the subject provides declares none there and fails nothing. A test whose body that run did
+  not execute is `load-failure`: only a failure of the test's own code is `red`, so a test
+  behind a failing hook or cancelled by its suite needs a proof. The own-tree run is accepted only
+  when it passed in full, an allow-list with no exemptions: any `not ok` line in it, a failing
+  `# TODO` included, or a line under the file's own name (a file that did not load, or a
+  `process.exit`), is refused as `own-load-failure`, naming the line. A skipped `describe` that
+  reports no tests is listed under its own path, and no skipped or todo entry that reports no
+  children (a suite, or a `test()` whose subtests never ran) is cancelled against the merge base's
+  entry of the same name. The procedure clears `NODE_OPTIONS` and `NODE_TEST_CONTEXT` before its runs, so
+  a caller's `--test-only` cannot drop tests, and it links dependencies into both scratch worktrees.
+  `red-first.js table` writes the QA
+  report's rows and `red-first.js check` compares them with the list: `missing` names each test with
+  no row, `unproven` each `green` or `load-failure` row with no proof of the form
+  `<mutation> → <test that went red> → <outcome>` whose outcome is exactly `covered`, `no-tests` an
+  empty list; every answer but
+  `ok` is a gate finding. `check` reads a proof as written and does not rerun the mutation, and its
+  `ok` says so. `/qa-task` and `/qa-story` run it when a criterion asks for red-first
+  evidence. The listing block is run in a throwaway repository under bash and zsh.
+
 - **`roadmap-tick.js`: one engine writes the roadmap tick** (task 337). The tick of a merged roadmap
   item (row `[x]` with the `✅ **accepted + merged**` marker, one Change Log row, the next version
   where the table has a Version column) was prose in two places, `/develop-next` Step 4 and
@@ -40,6 +74,13 @@ All notable changes to this project will be documented in this file. Format foll
   `git-name` over `path` (task 329).
 
 ### Changed
+
+- **A read-only reviewer ends a process it starts by its pid, never by name** (task 322, observation
+  #176). On task 319's gate 7 a reviewer cleaned up with `pkill -f 'sleep 30'` and ended processes of
+  other sessions on the same machine. `code-review-prompt.md` and `qa-docs-only-review-prompt.md` now
+  say a process, port or container the reviewer starts is shared state: record its pid or process
+  group and end it by that number. `explore-prompts-no-write.test.js` fails on any
+  `shared/resources/*prompt*.md` that says `If you EXECUTE anything` without the rule.
 
 - **`/finalise` closes task 332's gate 3 advisories** (task 333). One breaking change: Step 3a's
   re-run-at-head record and out-dir are now `.claude/state/finalise-rerun-at-head-{stem}-{N}.json`

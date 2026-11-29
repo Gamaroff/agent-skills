@@ -1,0 +1,82 @@
+schema: 2
+task: 'task.322.review-evidence-is-complete-and-clean'
+task_title: 'QA lists every new test, and reviewers end only their own processes'
+gate: CONCERNS
+status_reason: 'Implementation complete, every suite green, and the red-first table for this branch checks ok (18/18). Three reproduced medium gaps let check answer ok while a new test is unaccounted for: a negated proof token, a renamed test file, and a leaf-name key.'
+reviewer: 'QA Engineer'
+head: 'f69373a136d9a8808868678fe50cc9b2a8026221'
+updated: '2026-11-28T22:23:55Z'
+
+top_issues:
+  - id: 'T322-QA-1'
+    severity: medium
+    file: 'shared/resources/red-first.js'
+    finding: 'hasProof reads only the last word of the Proof cell, so a green row whose proof is "drop it → not covered" makes check answer ok (reproduced; control "dev-only" → unproven). Origin: code-review CR-1, reproduced by QA.'
+    suggested_action: 'Read the outcome token after the last → or · separator and require exactly covered (or refuse a negated covered); add a red case for "not covered".'
+    suggested_owner: dev
+    status: open
+  - id: 'T322-QA-2'
+    severity: medium
+    file: 'shared/resources/mutation-proving.md'
+    finding: 'The listing block filters git diff with --diff-filter=AM under default rename detection, so a moved test file (status R083 in the reproduction) and every test it adds are dropped from the list (control: --no-renames lists the head path). Origin: code-review CR-2, reproduced by QA.'
+    suggested_action: 'Pass --no-renames to the listing git diff and add a renamed-file case to the block test in red-first.test.mjs.'
+    suggested_owner: dev
+    status: open
+  - id: 'T322-QA-3'
+    severity: medium
+    file: 'shared/resources/red-first.js'
+    finding: 'readTap keys a test by its leaf TAP name only, so a new s2 > t beside a base s1 > t lists only the suite s2, never t, and two same-named new tests in different suites merge (control: a new leaf u lists u). Origin: code-review CR-3 (confidence medium, unchanged), reproduced by QA (5d).'
+    suggested_action: 'Key each test on its suite path built from the TAP indentation, in both the base set and the head entries; add a red case with two suites sharing a leaf name.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 70
+
+evidence:
+  tests_reviewed: 18
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: [1, 2]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: internal
+    internal_reason: 'shared/resources/red-first.js#check reads only artefacts this pipeline writes — the names file the mutation-proving.md listing block writes and the QA report this skill writes; no corpus sink models a QA-report table, and markdown-structure models the implementation report, whose legitimate cases this check would refuse as the wrong document.'
+    boundary_signals: []
+    notes: 'The process rule narrows reviewer behaviour. The listing block takes its inputs as substituted placeholders, quotes every expansion, and writes only under {scratch} and {out}.'
+  performance:
+    status: PASS
+    notes: 'Only the test files the branch adds or changes are run (2 on this branch).'
+  reliability:
+    status: CONCERNS
+    notes: 'Worktrees are removed on success and on every HALT path; T322-QA-2 and T322-QA-3 are gaps in what the listing enumerates.'
+  maintainability:
+    status: PASS
+    notes: 'CLI follows the finalise-record-preflight.js pattern; one table writer, one reader; the procedure is cited, not restated.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T322-QA-1 to T322-QA-3, each with a red test.'
+      refs: ['shared/resources/red-first.js', 'shared/resources/mutation-proving.md', 'shared/resources/tests/red-first.test.mjs']
+  future:
+    - action: 'The listing prints "needs-own-tap: … failed to load" on stdout on the normal load-failure path before retrying; make it read as information.'
+      refs: ['shared/resources/red-first.js']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T322-QA-1, T322-QA-2 and T322-QA-3 fixed and re-reviewed']

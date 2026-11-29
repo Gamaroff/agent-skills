@@ -1,0 +1,68 @@
+schema: 2
+task: 'task.322.review-evidence-is-complete-and-clean'
+task_title: 'QA lists every new test, and reviewers end only their own processes'
+gate: WAIVED
+status_reason: 'T322-QA-21 is fixed and mutation-proved. One medium reproduces: a test that runs a subtest and then calls t.skip() and returns has children, so it is still cancelled against the base and a subtest after the skip is never listed. The granted budget (9) is spent.'
+reviewer: 'QA Engineer'
+head: '04ed01f5c412ffb4f581774deecd794813983d2e'
+updated: '2026-11-29T07:11:58Z'
+
+top_issues:
+  - id: 'T322-QA-22'
+    severity: medium
+    file: 'shared/resources/red-first.js'
+    finding: 'A test skipped at runtime after some of its subtests ran (`await t.test("c"); t.skip(); return; await t.test("c2")`) prints `ok N - rs # SKIP` with child `c`, so it is not childless and is subtracted against a base `rs > c`; tap exits 0 with [] and the new `c2` is never listed (reproduced on node 26). Origin: code-review CR-1 (confidence medium), reproduced by QA.'
+    suggested_action: 'Treat every entry that carries a SKIP or TODO directive as unseen, childless or not, and add a real-TAP test for the runtime t.skip()-then-return shape.'
+    suggested_owner: dev
+    status: waived
+
+waiver:
+  active: true
+  reason: 'Budget spent at gate 9 (CONCERNS); T322-QA-22 (runtime t.skip after a subtest hides later subtests) moves to follow-up task 338'
+  approved_by: 'Lorien Gamaroff'
+  approved_at: '2026-11-29'
+
+quality_score: 80
+
+evidence:
+  tests_reviewed: 35
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: [1]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: internal
+    internal_reason: 'shared/resources/red-first.js#check reads only artefacts this pipeline writes — the names file the mutation-proving.md listing block writes and the QA report this skill writes; no corpus sink models a QA-report table, and markdown-structure models the implementation report, whose legitimate cases this check would refuse as the wrong document.'
+    boundary_signals: []
+    notes: 'Unchanged from earlier cycles.'
+  performance:
+    status: PASS
+    notes: 'Unchanged.'
+  reliability:
+    status: CONCERNS
+    notes: 'T322-QA-22: a runtime t.skip() after a subtest hides later subtests at exit 0.'
+  maintainability:
+    status: CONCERNS
+    notes: 'red-first.js has had a finding at every gate since 4; this one is a variant of the skip-subtraction rule, not a new mechanism.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Budget spent. Owner decision: accept T322-QA-22 as a recorded residual (accept-qa-residual.sh) with a follow-up task, or hold #976 open behind that task.'
+      refs: ['shared/resources/red-first.js']
+  future: []
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T322-QA-22 accepted as a residual with a follow-up task, or fixed and gated']

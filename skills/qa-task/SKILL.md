@@ -950,6 +950,14 @@ reached `covered` only after a fixture was added says so. Do **not** write "ever
 invariant mutation-proven" unless every one was actually reverted; if you proved
 four of five, say four of five.
 
+**A criterion that asks that new tests were red before their change** is about the
+whole list of tests the branch adds, never a sample. Read the criteria and decide:
+a pattern alone is not the trigger, and a `record_criteria` entry naming the QA
+report is one way to see such a criterion. When one asks it, run
+[Red-first evidence for every new test](references/mutation-proving.md#red-first-evidence-for-every-new-test)
+with `references/red-first.js`, put its table in the QA report, and run its
+`check`. A `missing`, `unproven` or `no-tests` answer is a gate finding.
+
 ### Step 4: Run Tests
 
 Execute all tests mentioned in the testing strategy:

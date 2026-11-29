@@ -33,8 +33,8 @@ Row form, one per new test, in a table of the QA report:
 - A newline in a name is written as a space, by the procedure and by the reader.
 - A proof counts when its last token is `covered`, by the table in `mutation-proving.md`. Import no
   second list of tokens: the one word is enough here.
-- `makeFenceTracker` of `criteria-section.js` skips fenced lines. Task 320 exports it. If that task has
-  not landed, add the same one-line export.
+- `makeFenceTracker` of `criteria-section.js` skips fenced lines. It is already exported
+  (`criteria-section.js`, `module.exports`, checked at review on 2026-11-28): import it, add nothing.
 
 ### Phase 2: The procedure and its callers
 

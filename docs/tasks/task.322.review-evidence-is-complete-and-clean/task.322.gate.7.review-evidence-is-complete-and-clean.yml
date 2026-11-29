@@ -1,0 +1,79 @@
+schema: 2
+task: 'task.322.review-evidence-is-complete-and-clean'
+task_title: 'QA lists every new test, and reviewers end only their own processes'
+gate: FAIL
+status_reason: 'T322-QA-15 to -17 are fixed by the third-strike replace (an allow-list for the own run, mutation-proved), but three more shapes reproduce: a failing todo test or suite hides tests at exit 0 (high), a test added inside a skipped describe the base already has cancels out (medium), and NODE_OPTIONS=--test-only drops tests from a passing own run (medium). red-first.js is HIGH in gates 4 to 7. The QA budget (7) is spent.'
+reviewer: 'QA Engineer'
+head: 'c2649ecfe55206cf7e5fbc58d534c48daa8e62f3'
+updated: '2026-11-29T05:25:00Z'
+
+top_issues:
+  - id: 'T322-QA-18'
+    severity: high
+    file: 'shared/resources/red-first.js'
+    finding: 'ownProblem exempts a `not ok` line that carries `# TODO`, but a todo body that throws hides what it would have declared after the throw, and tap exits 0 without those tests (reproduced on node 26: `describe.todo("s", () => { it("a"); throw …; it("b") })` and `it.todo("q", async t => { throw …; await t.test("hidden") })` → rc 0, ["s > a", "q"]; `s > b` and `q > hidden` are never listed). Origin: code-review CR-1, reproduced by QA.'
+    suggested_action: 'Refuse every `not ok` line in the own run, `# TODO` included, with a test for each reproduction.'
+    suggested_owner: dev
+    status: open
+  - id: 'T322-QA-19'
+    severity: medium
+    file: 'shared/resources/red-first.js'
+    finding: 'A childless skipped suite is one entry under its own path, so when the base has the same `describe.skip("outer")`, a test the head adds inside it cancels against the base entry (reproduced: base outer > a, head outer > a, b_new, both skipped → rc 0, []). Origin: code-review CR-2, reproduced by QA.'
+    suggested_action: 'Never subtract a childless skipped or todo suite entry: always list it, so it needs a proof (over-lists, the safe direction).'
+    suggested_owner: dev
+    status: open
+  - id: 'T322-QA-20'
+    severity: medium
+    file: 'shared/resources/mutation-proving.md'
+    finding: 'The listing block runs node with the caller''s NODE_OPTIONS; under --test-only node leaves the non-only tests out of the TAP and the run still passes in full, and its own `# tests 1` summary agrees, so no count check catches it (reproduced: it o {only:true} and it n → rc 0, ["o"]). Origin: code-review CR-3 (confidence medium), reproduced by QA.'
+    suggested_action: 'Run each node invocation in the block under `env -u NODE_OPTIONS -u NODE_TEST_CONTEXT`.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 50
+
+evidence:
+  tests_reviewed: 33
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: [1, 2]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: internal
+    internal_reason: 'shared/resources/red-first.js#check reads only artefacts this pipeline writes — the names file the mutation-proving.md listing block writes and the QA report this skill writes; no corpus sink models a QA-report table, and markdown-structure models the implementation report, whose legitimate cases this check would refuse as the wrong document.'
+    boundary_signals: []
+    notes: 'Unchanged from earlier cycles.'
+  performance:
+    status: PASS
+    notes: 'Unchanged: each changed test file runs twice in the listing.'
+  reliability:
+    status: FAIL
+    notes: 'T322-QA-18: a failing todo hides tests at exit 0. T322-QA-19 and -20 also reproduce.'
+  maintainability:
+    status: CONCERNS
+    notes: 'red-first.js HIGH in gates 4 to 7. The allow-list closed every earlier shape; the new ones are a carve-out in it (TODO), base subtraction of a skip entry, and the runner environment.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'QA budget spent: escalate. Either grant one final bounded cycle for T322-QA-18 to -20 (anything new at gate 8 goes to a follow-up task under a waive), or accept the residual now with accept-qa-residual.sh and a follow-up task whose criteria are the three reproductions.'
+      refs: ['shared/resources/red-first.js', 'shared/resources/mutation-proving.md']
+  future: []
+
+deployment_readiness:
+  staging: BLOCKED
+  production: BLOCKED
+  conditions: ['T322-QA-18 fixed and gated, or accepted as a recorded residual by the user']
