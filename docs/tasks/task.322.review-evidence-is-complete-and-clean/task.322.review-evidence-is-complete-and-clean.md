@@ -5,7 +5,7 @@ type: task
 description: "Check a red-first criterion against the list of tests the branch adds instead of a chosen sample, and tell read-only reviewers to end processes only by the pid they recorded."
 tags: [qa-task, qa-story, code-review, observation]
 category: refactoring
-status: ready-for-review
+status: in-progress
 priority: Medium
 risk_level: low
 created: 2026-11-25
@@ -18,7 +18,7 @@ github_issue: 942
 
 **GitHub Issue**: [#942](https://github.com/Gamaroff/agent-skills/issues/942)
 
-**Status:** Ready for Review
+**Status:** In Progress
 **Review**: ✅ All review recommendations from `task.322.review.1.review-evidence-is-complete-and-clean.md` implemented 2026-11-28
 
 ---
@@ -419,21 +419,21 @@ A row form the script does not read is fixed forward.
 **QA Status**: FAIL
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-11-29
-**Quality Score**: 50/100
+**Quality Score**: 70/100
 **Gate Decision**: FAIL
 
 ### QA Report
-- **Full Report**: [task.322.qa.7.review-evidence-is-complete-and-clean.md](./task.322.qa.7.review-evidence-is-complete-and-clean.md)
-- **Gate File**: [task.322.gate.7.review-evidence-is-complete-and-clean.yml](./task.322.gate.7.review-evidence-is-complete-and-clean.yml)
+- **Full Report**: [task.322.qa.8.review-evidence-is-complete-and-clean.md](./task.322.qa.8.review-evidence-is-complete-and-clean.md)
+- **Gate File**: [task.322.gate.8.review-evidence-is-complete-and-clean.yml](./task.322.gate.8.review-evidence-is-complete-and-clean.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 9122 (fast gate); 33 new tests listed and mutation-proved
+- **Tests Executed**: 9124 (fast gate); 35 new tests listed and mutation-proved
 - **Phases Verified**: 4/4
 - **Critical Issues**: 1
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: FAIL, Maintainability: CONCERNS
 
 ### Key Findings
-The third-strike replace (an allow-list for the own run) fixes T322-QA-15 to -17. Three more shapes reproduce: a failing todo hides tests at exit 0 (T322-QA-18, high), a test added inside a skipped describe the base has cancels out (T322-QA-19), and `NODE_OPTIONS=--test-only` drops tests from the own run (T322-QA-20). The QA budget (7) is spent: escalated.
+T322-QA-18 and -20 are fixed, and T322-QA-19 is fixed for a skipped `describe`. The same gap reproduces for a skipped `test()` that holds subtests (T322-QA-21, high). The final granted budget (8) is spent, and `accept-qa-residual.sh` refuses a FAIL gate, so the pre-agreed waive cannot be recorded: escalated.
 
 <!-- change-log-start -->
 ## Change Log
@@ -458,6 +458,7 @@ The third-strike replace (an allow-list for the own run) fixes T322-QA-15 to -17
 | 2026-11-29 |         | QA findings fixed — T322-QA-15 to T322-QA-17 (third strike: the TAP-shape deny-list replaced with an allow-list), 2 new tests, 1 iteration; Status → Ready for Review | qa-fix |
 | 2026-11-29 |         | QA gate FAIL (50/100) — 3 findings; Status → In Progress; QA budget (7) spent, escalated | qa-task |
 | 2026-11-29 |         | QA findings fixed — T322-QA-18 to T322-QA-20 (granted final cycle: no TODO exemption, skip entries never subtracted, runner env cleared), 2 new tests, 1 iteration; Status → Ready for Review | qa-fix |
+| 2026-11-29 |         | QA gate FAIL (70/100) — 1 finding; Status → In Progress; final budget (8) spent, escalated | qa-task |
 <!-- change-log-end -->
 
 ---
