@@ -5,7 +5,7 @@ type: task
 description: "Give the docs-only CI skip template a list of paths that are always code, with scripts and test files on it by default, and an optional guard that fails on an ungated heavy job, a feature-branch push trigger, or a skip pattern over a file a test reads."
 tags: [ci, docs-only-skip, templates]
 category: infrastructure
-status: ready-for-review
+status: in-progress
 priority: Medium
 risk_level: medium
 created: 2026-11-25
@@ -18,7 +18,7 @@ github_issue: 945
 
 **GitHub Issue**: [#945](https://github.com/Gamaroff/agent-skills/issues/945)
 
-**Status:** Ready for Review
+**Status:** In Progress
 **Review**: ✅ All review recommendations from `task.324.review.1.ci-skip-exclusions-and-guard.md` implemented 2026-11-29
 
 ---
@@ -501,22 +501,23 @@ A false finding of the guard is fixed forward; the accept list covers it meanwhi
 **QA Status**: FAIL
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-11-29
-**Quality Score**: 70/100
-**Gate Decision**: FAIL
+**Quality Score**: 50/100
+**Gate Decision**: FAIL (loop limit reached — escalated)
 
 ### QA Report
-- **Full Report**: [task.324.qa.4.ci-skip-exclusions-and-guard.md](./task.324.qa.4.ci-skip-exclusions-and-guard.md)
-- **Gate File**: [task.324.gate.4.ci-skip-exclusions-and-guard.yml](./task.324.gate.4.ci-skip-exclusions-and-guard.yml)
+- **Full Report**: [task.324.qa.5.ci-skip-exclusions-and-guard.md](./task.324.qa.5.ci-skip-exclusions-and-guard.md)
+- **Gate File**: [task.324.gate.5.ci-skip-exclusions-and-guard.yml](./task.324.gate.5.ci-skip-exclusions-and-guard.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 9,264 (full suite, 0 fail); 65 guard tests
+- **Tests Executed**: 9,269 (full suite); 69 guard tests
 - **Phases Verified**: 4/4
-- **Critical Issues**: 1 high (plus 2 low)
+- **Critical Issues**: 1 high (plus 2 medium, 2 low)
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: FAIL, Maintainability: CONCERNS
 
 ### Key Findings
-- TASK-324-QA-9 (high): a classifier step in a form invokes() misses drops out of the runner count, so the guard reads another step's patterns and passes.
-- TASK-324-QA-10, -11 (low): quote-unaware comment strip (fail-safe); the runbook's "cannot disagree".
+- TASK-324-QA-12 (high): a classifier step written on its `- ` line is invisible to the name count, so a sibling is read instead — false pass.
+- TASK-324-QA-13 (medium): the chosen step is never tied to the one feeding `outputs.code` — false pass.
+- The guard's classifier-step selection did not converge over cycles 2–5; the recommended replacement is outputs-based selection.
 
 <!-- change-log-start -->
 ## Change Log
@@ -536,6 +537,7 @@ A false finding of the guard is fixed forward; the accept list covers it meanwhi
 | 2026-11-29 |         | QA findings fixed (cycle 3): the classifier step is the one whose run: invokes it (not mentions it), matched on source text — 1 iteration | qa-fix |
 | 2026-11-29 |         | QA gate FAIL (70/100) — 3 findings (1 high, 2 low). Status → in-progress | qa-task |
 | 2026-11-29 |         | QA findings fixed (cycle 4): classifier-step selection made monotone — exactly one changes-job step may name the classifier and must invoke it, else exit 2; quote-aware comment strip; runbook states the rule. Status → ready-for-review — 1 iteration | qa-fix |
+| 2026-11-29 |         | QA gate FAIL (50/100) — 5 findings (1 high, 2 medium, 2 low); loop limit reached (5 gates), escalated. Status → in-progress | qa-task |
 <!-- change-log-end -->
 
 ---
