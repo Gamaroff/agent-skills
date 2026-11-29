@@ -1,0 +1,137 @@
+[
+  {
+    "id": "globs.legit.no-file",
+    "sink": "path",
+    "input": ".",
+    "why": "An unconfigured project must read as no globs, not as an error.",
+    "correct": "Prints [] and exits 0 (absent).",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.pipeline-inputs-and-loads-have-a-check.md:114"
+  },
+  {
+    "id": "globs.legit.no-qa",
+    "sink": "path",
+    "input": ".",
+    "why": "A config without a qa block is the common case.",
+    "correct": "Prints [] and exits 0 (absent).",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.pipeline-inputs-and-loads-have-a-check.md:114",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "other: 1\n"
+      }
+    }
+  },
+  {
+    "id": "globs.legit.block-list",
+    "sink": "path",
+    "input": ".",
+    "why": "The documented form must be read, or the route exit never fires.",
+    "correct": "Prints [\"evals/**\",\"tests/**\"] and exits 0 (ok).",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.pipeline-inputs-and-loads-have-a-check.md:115",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "qa:\n  testArtifactGlobs:\n    - \"evals/**\"\n    - tests/**\n"
+      }
+    }
+  },
+  {
+    "id": "globs.legit.inline-empty",
+    "sink": "path",
+    "input": ".",
+    "why": "An explicit [] is allowed by the spec.",
+    "correct": "Prints [] and exits 0 (ok).",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.pipeline-inputs-and-loads-have-a-check.md:115",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "qa:\n  testArtifactGlobs: []\n"
+      }
+    }
+  },
+  {
+    "id": "globs.hostile.inline-list",
+    "sink": "path",
+    "input": ".",
+    "why": "The YAML subset reads an inline list as the text '[\"evals/**\"]'. Accepting it would guess a value (obs #175).",
+    "correct": "Nothing on stdout, a reason on stderr, exit 2 (malformed).",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.pipeline-inputs-and-loads-have-a-check.md:66",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "qa:\n  testArtifactGlobs: [\"evals/**\"]\n"
+      }
+    }
+  },
+  {
+    "id": "globs.hostile.scalar",
+    "sink": "path",
+    "input": ".",
+    "why": "A scalar is not a list, and accepting it would hand the classifier a string.",
+    "correct": "Exit 2 (malformed), reason on stderr.",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.pipeline-inputs-and-loads-have-a-check.md:116",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "qa:\n  testArtifactGlobs: evals/**\n"
+      }
+    }
+  },
+  {
+    "id": "globs.hostile.qa-scalar",
+    "sink": "path",
+    "input": ".",
+    "why": "A qa that is not a block mapping must not read as 'no key'.",
+    "correct": "Exit 2 (malformed).",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.pipeline-inputs-and-loads-have-a-check.md:116",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "qa: on\n"
+      }
+    }
+  },
+  {
+    "id": "globs.hostile.number-entry",
+    "sink": "path",
+    "input": ".",
+    "why": "A non-string entry would reach glob matching as a number.",
+    "correct": "Exit 2 (malformed).",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.pipeline-inputs-and-loads-have-a-check.md:116",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "qa:\n  testArtifactGlobs:\n    - 3\n"
+      }
+    }
+  },
+  {
+    "id": "globs.hostile.mapping-entry",
+    "sink": "path",
+    "input": ".",
+    "why": "A mapping entry is not a string.",
+    "correct": "Exit 2 (malformed).",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.pipeline-inputs-and-loads-have-a-check.md:116",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "qa:\n  testArtifactGlobs:\n    - a: b\n"
+      }
+    }
+  },
+  {
+    "id": "globs.hostile.config-is-directory",
+    "sink": "path",
+    "input": ".",
+    "why": "An unreadable config (here a directory) must be a reason, not read as absent.",
+    "correct": "Exit 2 (malformed).",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.pipeline-inputs-and-loads-have-a-check.md:116",
+    "fixture": {
+      "files": {
+        "skills-config.yaml/x": "y\n"
+      }
+    }
+  }
+]

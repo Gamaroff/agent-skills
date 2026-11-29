@@ -5,20 +5,22 @@ type: task
 description: "Give the QA loop's testArtifactGlobs input one command that prints the array or refuses with a reason, and record each sub-skill load on the pipeline lock so a step that followed remembered text is seen."
 tags: [develop-task, develop-story, develop-bug, qa-loop, observation]
 category: refactoring
-status: ready-for-review
+status: accepted
 priority: Medium
 risk_level: medium
 created: 2026-11-25
 updated: 2026-11-29
 estimated_effort_hours: 8
 github_issue: 943
+completed_date: 2026-11-29
+pr_number: 978
 ---
 
 # Technical Task: The QA loop's globs have a command, and a skill load leaves a record
 
 **GitHub Issue**: [#943](https://github.com/Gamaroff/agent-skills/issues/943)
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.323.review.1.pipeline-inputs-and-loads-have-a-check.md` implemented 2026-11-29
 
 ---
@@ -120,7 +122,7 @@ does not run and the loop goes on to 5b, by the rule that stands there today. Th
 with nothing folded. The Decisions Log gets the reason in both.
 
 **The load record.** On a present lock, `check` writes
-`skill_loads.<name> = {at, reason, base}`. The exit code and the JSON of `check` do not change. A lock that
+`skill_loads.<name> = {at, reason, base, after_pause}`. `after_pause` was added in QA cycle 3 (T323-QA-7). It is the `last_pause_at` value the load followed, and `loaded` compares it by identity, so a later pause makes the record stale without a clock. The exit code and the JSON of `check` do not change. A lock that
 is absent or is not an object is left alone. A paused mark is cleared before the write, through
 `advance-pipeline-lock.sh --clear-pause`, as `set-waiting-on.sh` and `set-qa-phase.sh` do. A load is
 the first thing a session does after a compaction, and while the mark is set the Stop hook allows every stop. `check --no-base-dir` records `unreadable`, for the two cases
@@ -486,11 +488,35 @@ A missing reason text or a wrong checklist line is fixed forward.
 - No open findings. T323-QA-11 was fixed by a revert. T323-QA-2 was approved by the owner.
 - Two advisory doc-wording cleanups are listed in the gate's recommendations.
 
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.323.qa.6.pipeline-inputs-and-loads-have-a-check.md`
+**Gate File**: `task.323.gate.6.pipeline-inputs-and-loads-have-a-check.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100
+
+All Definition of Done criteria have been verified:
+
+✅ **Acceptance Criteria:** 11/11 met (#3 reworded in development, approved by the owner)
+✅ **Tests:** CLI-driven tests for every globs shape; 15 load-record rows mapped to named cases; three lock changes mutation-proven
+✅ **PR Review:** PR #978; no review required on this host; `/review-pr` CONCERNS with two doc-only findings, both fixed
+✅ **CI:** SUCCESS on all 6 checks at `ccfddd16de7a`
+✅ **Documentation:** CHANGELOG `[Unreleased]`, `configuration.md`, `skill-resolution.md` and the pipeline step docs updated
+✅ **Security Review:** PASS; boundary probed by /finalise, 20 candidates executed, 0 reproduced
+⚠️ **Compliance Review:** not applicable (internal tooling, no personal, payment, UI or health data)
+
+**Task marked as ACCEPTED on:** 2026-11-29
+
+**Detailed Verification Log:** See `task.323.dod.1.pipeline-inputs-and-loads-have-a-check.md` for complete verification evidence and timestamps.
 <!-- change-log-start -->
 ## Change Log
 
-| Date       | Version | Description                                      | Author      |
-| ---------- | ------- | ------------------------------------------------ | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-11-25 | 1.0     | Initial draft — cut from observations #175, #179 | create-task |
 | 2026-11-29 | 1.1     | Review passed (8/10): wiring-test extractor picks the first bash block; develop-bug checklist file corrected; pause-table doc added; hook dependency of compaction detection stated; enumerating tests named | review-task |
 | 2026-11-29 |         | Status → ready-for-development | review-task |
@@ -506,6 +532,7 @@ A missing reason text or a wrong checklist line is fixed forward.
 | 2026-11-29 |         | QA gate CONCERNS (80/100) — cycle 5, 2 medium findings; loop limit reached, escalated to the owner | qa-task |
 | 2026-11-29 |         | QA findings fixed — cycle 5 (owner grant), 2 of 2 findings (T323-QA-11 by reverting cycle 4; T323-QA-2 approved by the owner) | qa-fix |
 | 2026-11-29 |         | QA gate PASS (100/100) — cycle 6 (owner grant), no open findings; 2 advisory cleanups | qa-task |
+| 2026-11-29 | 1.2 | DoD passed — accepted (PR #978) | finalise |
 <!-- change-log-end -->
 
 ---
