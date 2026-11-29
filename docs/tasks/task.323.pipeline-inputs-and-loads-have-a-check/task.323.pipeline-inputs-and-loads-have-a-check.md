@@ -476,15 +476,15 @@ A missing reason text or a wrong checklist line is fixed forward.
 ## QA Testing Results
 
 **QA Date**: 2026-11-29
-**Gate Decision**: CONCERNS (80/100), loop limit reached (escalated)
-**QA Report**: [task.323.qa.5.pipeline-inputs-and-loads-have-a-check.md](task.323.qa.5.pipeline-inputs-and-loads-have-a-check.md)
-**Gate File**: [task.323.gate.5.pipeline-inputs-and-loads-have-a-check.yml](task.323.gate.5.pipeline-inputs-and-loads-have-a-check.yml)
-**NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+**Gate Decision**: PASS (100/100)
+**QA Report**: [task.323.qa.6.pipeline-inputs-and-loads-have-a-check.md](task.323.qa.6.pipeline-inputs-and-loads-have-a-check.md)
+**Gate File**: [task.323.gate.6.pipeline-inputs-and-loads-have-a-check.yml](task.323.gate.6.pipeline-inputs-and-loads-have-a-check.yml)
+**NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
 
-- T323-QA-2 (medium): success criterion Functional #3 was reworded with no approver. The owner must decide.
-- T323-QA-11 (medium): on the no-helper path, a load followed by a repeat compaction reads as recorded after the clear. Introduced by the cycle 4 fix for T323-QA-10.
+- No open findings. T323-QA-11 was fixed by a revert. T323-QA-2 was approved by the owner.
+- Two advisory doc-wording cleanups are listed in the gate's recommendations.
 
 <!-- change-log-start -->
 ## Change Log
@@ -505,6 +505,7 @@ A missing reason text or a wrong checklist line is fixed forward.
 | 2026-11-29 |         | QA findings fixed — cycle 4, 2 of 3 findings (T323-QA-9, -10); T323-QA-2 left open for the owner | qa-fix |
 | 2026-11-29 |         | QA gate CONCERNS (80/100) — cycle 5, 2 medium findings; loop limit reached, escalated to the owner | qa-task |
 | 2026-11-29 |         | QA findings fixed — cycle 5 (owner grant), 2 of 2 findings (T323-QA-11 by reverting cycle 4; T323-QA-2 approved by the owner) | qa-fix |
+| 2026-11-29 |         | QA gate PASS (100/100) — cycle 6 (owner grant), no open findings; 2 advisory cleanups | qa-task |
 <!-- change-log-end -->
 
 ---
