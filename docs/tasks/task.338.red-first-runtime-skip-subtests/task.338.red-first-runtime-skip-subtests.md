@@ -11,11 +11,13 @@ risk_level: low
 created: 2026-11-29
 updated: 2026-11-29
 estimated_effort_hours: 2
+github_issue: 977
 ---
 
 # Technical Task: red-first.js lists subtests declared after a runtime t.skip()
 
 **Status:** Planned
+**GitHub Issue**: [#977](https://github.com/Gamaroff/agent-skills/issues/977)
 
 ---
 
@@ -209,6 +211,7 @@ None.
 | Date       | Version | Description                                     | Author      |
 | ---------- | ------- | ----------------------------------------------- | ----------- |
 | 2026-11-29 | 1.0     | Initial draft — task 322 QA residual T322-QA-22 | create-task |
+| 2026-11-29 |         | GitHub issue created (#977)                     | sync-github-task |
 <!-- change-log-end -->
 
 ## Progress Tracking
