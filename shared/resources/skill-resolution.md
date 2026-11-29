@@ -50,7 +50,7 @@ command node .agents/skills/{develop-story|develop-task|develop-bug}/references/
 
 **What makes a record invalid.** Three lock writes, each in `advance-pipeline-lock.sh`:
 
-- a cleared pause keeps its time as `last_pause_at`, and `loaded` reads a record made at or before it, or before a `paused.at` still set, as not made;
+- a cleared pause keeps its time as `last_pause_at` (a mark with no `at` keeps the moment it was cleared), and `loaded` reads a record made at or before it, or before a `paused.at` still set, as not made. Times are compared as moments, so a pause written with fractions or an offset counts, and a pause time that cannot be read counts as one no record follows;
 - `--restore` from a snapshot deletes `skill_loads`, because the session is a new one;
 - a finalise hold on a DoD that does not read ACCEPTED deletes `skill_loads.finalise`, because the next finalise run needs its own load.
 

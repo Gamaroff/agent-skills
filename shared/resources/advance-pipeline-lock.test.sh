@@ -1164,6 +1164,20 @@ run_task323_scenarios() {
     fail "[$SH] t323: clear_pause keeps last_pause_at" "rc=$RC lock=$(jq -c . "$L" 2>/dev/null)"
   fi
 
+  # 18a2. A mark with no `at` stamps the moment it is cleared — never null, which every earlier
+  # load would pass, and never the older pause it replaces (QA cycle 1, T323-QA-3).
+  printf '{"task_or_story_directory":"%s","current_step":5,"skill_loads":%s,"last_pause_at":"2026-11-10T00:00:01Z","paused":{"step":5,"reason":"precompact"}}\n' "$DOC" "$loads" > "$L"
+  BEFORE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  adv --clear-pause >/dev/null 2>&1; RC=$?
+  GOT=$(jq -r '.last_pause_at // "null"' "$L" 2>/dev/null)
+  if [ "$RC" -eq 0 ] && [ "$(jq -r 'has("paused")' "$L")" = false ] \
+     && printf '%s' "$GOT" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$' \
+     && ! [[ "$GOT" < "$BEFORE" ]]; then
+    pass "[$SH] t323: a paused mark with no at stamps the clear time as last_pause_at"
+  else
+    fail "[$SH] t323: no-at mark stamps the clear time" "rc=$RC last_pause_at=$GOT before=$BEFORE"
+  fi
+
   # 18b. --restore from a snapshot drops skill_loads.
   rm -f "$L"
   printf '{"task_or_story_directory":"%s","current_step":5,"skill_loads":%s,"halted_at":"t","halt_reason":"loop-limit","halt_step":"5"}\n' "$DOC" "$loads" > "$S"

@@ -1,0 +1,90 @@
+schema: 2
+task: 'task.323.pipeline-inputs-and-loads-have-a-check'
+task_title: "The QA loop's globs have a command, and a skill load leaves a record"
+gate: CONCERNS
+status_reason: 'Two medium findings. QA reproduced that a pause time not written in whole-second UTC lets a stale load read recorded (CR-1), and a success criterion was reworded after review with no approver. Tests, bundle, shellcheck and validate are green, and all three lock changes are mutation-proven.'
+reviewer: 'QA Engineer'
+head: '62645f5350596601f82777ee0a9fc6c8f443b473'
+updated: '2026-11-29T09:34:20Z'
+
+top_issues:
+  - id: 'T323-QA-1'
+    severity: medium
+    file: 'shared/resources/skill-resolution.js'
+    finding: 'judgeLoaded keeps only pause times matching whole-second UTC Z (isTime filter, line 244). A load at 2026-11-10T00:00:05Z reads recorded (exit 0) against last_pause_at 2026-11-10T00:00:09.123Z, against 2026-11-10T02:00:09+02:00, and against a paused mark with no at. The whole-second control reads not-recorded. Origin: code-review (CR-1, confidence high), reproduced by QA.'
+    suggested_action: 'Compare times as epochs (Date.parse). Treat a present but unparseable last_pause_at or paused.at, or a paused mark with no at, as invalidating (not-recorded). Add cases for each shape to skill-resolution.test.mjs.'
+    suggested_owner: dev
+    status: open
+  - id: 'T323-QA-2'
+    severity: medium
+    file: 'docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.pipeline-inputs-and-loads-have-a-check.md'
+    finding: 'Success criterion Functional #3 was reworded after Step 2 review with no approver: from "The existing cases of qa-narrowing-offer-wiring.test.mjs pass unchanged" (merge-base text) to "...keep their outcomes. Their globs now come from skills-config.yaml, not the environment (changed in development...)". The change relaxes the criterion, because the test cases themselves changed. criteria-drift.js read clean only because the review stamp reviewed_blob ce9af07e is not in the object store, so its base fell back to review-commit 7d5fd74e8, which already holds the rewording.'
+    suggested_action: 'Needs an approver: the owner either approves the reworded criterion (append "approved by <name>") or rejects it. qa-fix cannot supply this. Restoring the old text would make the criterion false, and writing an approval would forge it. Expect /finalise to stop here for the owner.'
+    suggested_owner: po
+    status: open
+  - id: 'T323-QA-3'
+    severity: low
+    file: 'shared/resources/advance-pipeline-lock.sh'
+    finding: 'clear_pause (line 622) writes last_pause_at: null when the paused mark has no at, wiping the earlier pause time. Reproduced: {last_pause_at:"2026-11-10T00:00:09Z",paused:{reason:"compact"}} then --clear-pause gives last_pause_at null. The control with paused.at keeps the new time. Origin: code-review (CR-2, confidence medium), reproduced by QA.'
+    suggested_action: 'Use .last_pause_at = (.paused.at // .last_pause_at), and add a lock-test case.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 80
+
+evidence:
+  tests_reviewed: 79
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: [2]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 10
+    escaped: 0
+    boundary: true
+    boundary_signals: []
+    notes: 'qa-test-globs.js (config-shape refusal) and judgeLoaded (pause comparison) are boundaries. The engine ran the path sink against --root of qa-test-globs.js: 10 executed, 4 hostile cases accepted (dot-dot-relative, encoded-traversal, symlink-escape, prefix-not-boundary), 0 escaped. --root names the repository to read and promises no containment, so those accepts are outside the contract and are not findings. No corpus sink models the config shape, which the 21 committed qa-test-globs cases hold. The judgeLoaded defect is T323-QA-1, an integrity finding rather than a security one: the record does not claim to resist forgery.'
+  performance:
+    status: PASS
+    notes: 'One small JSON read and write for each load. Not measured; the criterion is not applicable.'
+  reliability:
+    status: CONCERNS
+    notes: 'T323-QA-1 and T323-QA-3: malformed or missing pause times fail open.'
+  maintainability:
+    status: PASS
+    notes: 'One reader for the globs; the record is documented in skill-resolution.md. Shellcheck clean.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T323-QA-1 and T323-QA-3; get the owner decision for T323-QA-2'
+      refs: ['shared/resources/skill-resolution.js', 'shared/resources/advance-pipeline-lock.sh']
+  future:
+    - action: 'criteria-drift.js falls back to review-commit when reviewed_blob is absent from the object store, and that commit can already hold post-review edits. It read clean over a real rewording here. Fall back to the merge base, or refuse, when the stamped blob cannot be read.'
+      refs: ['shared/resources/criteria-drift.js']
+      remedy: unverified
+    - action: 'CR-3: Step 7 and Step 8 loaded calls pass no --root while check passes the toplevel; pass the same --root (advisory, not reproduced).'
+      refs: ['shared/resources/develop-pipeline-step-7-finalise.md', 'shared/resources/develop-pipeline-step-8-commit.md']
+      remedy: unverified
+    - action: 'CR-4: an unparseable lock reads as no-lock with no stderr line; give it its own reason (advisory).'
+      refs: ['shared/resources/skill-resolution.js']
+      remedy: unverified
+    - action: 'CR-5: the route block echoes ROUTE= when the classifier throws; fall back to continue (cleanup).'
+      refs: ['shared/resources/develop-pipeline-step-5-6-qa-loop.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T323-QA-1 fixed', 'owner decision on criterion Functional #3']

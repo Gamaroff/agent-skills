@@ -619,8 +619,10 @@ clear_pause() {
     return 1
   }
   # The pause's time outlives the mark: skill-resolution.js `loaded` reads it, and a load
-  # recorded before it was made in the session the compaction ended (task 323).
-  if ! jq '.last_pause_at = .paused.at | del(.paused)' "$LOCK" > "$tmp"; then
+  # recorded before it was made in the session the compaction ended (task 323). A mark with no
+  # `at` is a pause at an unknown time: stamp the moment it is cleared, which no earlier load can
+  # pass, rather than null, which every load would (task 323 QA cycle 1, T323-QA-3).
+  if ! jq '.last_pause_at = (.paused.at // (now | floor | todate)) | del(.paused)' "$LOCK" > "$tmp"; then
     rm -f "$tmp"
     echo "advance-pipeline-lock: jq write failed — paused mark NOT cleared" >&2
     return 1

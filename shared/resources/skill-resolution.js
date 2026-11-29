@@ -44,8 +44,9 @@
  *   no-lock       no lock, or one that is not a JSON object: nothing to check           exit 1
  *   usage         a malformed call                                                      exit 2
  *
- * `at` is UTC ISO-8601 in whole seconds, the form of `paused.at`, compared as strings; equal is not
- * later. The record proves a load was not forgotten. It does not prove one was not faked, and a
+ * `at` is written as UTC ISO-8601 in whole seconds. Every time is compared as a moment, so a pause
+ * spelled with fractions or an offset counts; equal is not later, and a pause whose time cannot be
+ * read (or a `paused` mark with no `at`) is one no load follows. The record proves a load was not forgotten. It does not prove one was not faked, and a
  * compaction is seen only through the PreCompact hook's `paused` mark.
  *
  * `classify` has no side effects; `main` is the only writer.
@@ -160,8 +161,19 @@ function nowSeconds() {
   return new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 
-const isTime = (s) =>
-  typeof s === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(s);
+/**
+ * An ISO-8601 date-time with a zone (`Z` or `±hh:mm`), as milliseconds; null for anything else.
+ * A bare date or a zone-less time is refused: `Date.parse` would read it in local time.
+ */
+function epoch(s) {
+  if (
+    typeof s !== "string" ||
+    !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)$/.test(s)
+  )
+    return null;
+  const t = Date.parse(s);
+  return Number.isFinite(t) ? t : null;
+}
 
 /**
  * Record a load on a present lock. Never throws and never changes the check's result: every
@@ -232,21 +244,35 @@ function judgeLoaded(lockObj, name) {
     loads !== null && typeof loads === "object" && Object.hasOwn(loads, name)
       ? loads[name]
       : null;
-  if (rec === null || typeof rec !== "object" || !isTime(rec.at)) {
+  if (rec === null || typeof rec !== "object" || epoch(rec.at) === null) {
     return {
       reason: "not-recorded",
       message: `no load of ${name} is recorded on the lock`,
     };
   }
-  const pauses = [
-    lockObj.last_pause_at,
-    lockObj.paused && lockObj.paused.at,
-  ].filter(isTime);
-  const after = pauses.find((p) => !(rec.at > p));
-  if (after !== undefined) {
+  // Every pause the lock carries is compared as a moment, whatever its spelling. A pause whose
+  // time cannot be read — a value that does not parse, or a `paused` mark with no `at` — is one
+  // no load can be shown to follow, so it invalidates rather than being skipped (task 323 QA
+  // cycle 1, T323-QA-1: a filter on the whole-second form passed a stale load).
+  const pauses = [];
+  if (Object.hasOwn(lockObj, "last_pause_at"))
+    pauses.push(lockObj.last_pause_at);
+  if (lockObj.paused !== undefined && lockObj.paused !== null)
+    pauses.push(
+      typeof lockObj.paused === "object" ? lockObj.paused.at : undefined,
+    );
+  const recAt = epoch(rec.at);
+  // findIndex, not find: the pause that blocks may itself be `undefined` (a mark with no `at`).
+  const blocking = pauses.findIndex((p) => {
+    const t = epoch(p);
+    return t === null || !(recAt > t);
+  });
+  if (blocking !== -1) {
+    const p = pauses[blocking];
+    const at = typeof p === "string" ? p : `an unreadable time (${String(p)})`;
     return {
       reason: "not-recorded",
-      message: `${name} was loaded at ${rec.at}, not after the pause at ${after} — load it again`,
+      message: `${name} was loaded at ${rec.at}, not after the pause at ${at} — load it again`,
       at: rec.at,
     };
   }

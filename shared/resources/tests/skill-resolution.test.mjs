@@ -405,6 +405,41 @@ test("load record: a record in the same second as the pause is not later → not
   assert.equal(loaded("finalise", { PIPELINE_LOCK: lock }).reason, "recorded");
 });
 
+test("load record: a pause in any time form is compared as a moment; an unreadable pause invalidates (T323-QA-1)", () => {
+  const { lock } = lockDir();
+  const rec = { finalise: { at: "2026-11-10T00:00:05Z", reason: "repo" } };
+  // Must now catch: a load before a pause spelled with fractions, with an offset, or not at all.
+  for (const pause of [
+    { last_pause_at: "2026-11-10T00:00:09.123Z" },
+    { last_pause_at: "2026-11-10T02:00:09+02:00" },
+    { paused: { reason: "precompact" } },
+    { paused: { at: "soon", reason: "precompact" } },
+    { last_pause_at: null },
+    { last_pause_at: "2026-11-10" },
+    { last_pause_at: "2026-11-10T00:00:09" },
+  ]) {
+    writeLock(lock, { current_step: 7, skill_loads: rec, ...pause });
+    assert.equal(
+      loaded("finalise", { PIPELINE_LOCK: lock }).reason,
+      "not-recorded",
+      `stale load against ${JSON.stringify(pause)}`,
+    );
+  }
+  // Must still leave alone: a load after a pause spelled the same ways, and a lock never paused.
+  for (const pause of [
+    { last_pause_at: "2026-11-10T00:00:04.999Z" },
+    { last_pause_at: "2026-11-10T01:59:00+02:00" },
+    {},
+  ]) {
+    writeLock(lock, { current_step: 7, skill_loads: rec, ...pause });
+    assert.equal(
+      loaded("finalise", { PIPELINE_LOCK: lock }).reason,
+      "recorded",
+      `fresh load against ${JSON.stringify(pause)}`,
+    );
+  }
+});
+
 test("load record: check, a halt, --restore → not-recorded", () => {
   const root = makeRepo("finalise");
   const { lock, snap, dir } = lockDir();
