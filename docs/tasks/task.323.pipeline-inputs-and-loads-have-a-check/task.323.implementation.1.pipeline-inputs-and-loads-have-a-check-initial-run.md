@@ -34,7 +34,7 @@ Give `qa.testArtifactGlobs` one reader command and record each sub-skill load on
 | -------------------------- | ---------- | ---------------------------------------------------------------------- | ----- | -------------------- | --------------- |
 | 1. create-branch           | ✅ Done    | Branch `feature/task.323.*` exists in git                              | Branch created at `9a359900b`; pushed | —                    | 2026-11-29T08:19Z |
 | 2. review-task             | ✅ Done    | `task.323.review.{N}.{name}.md` exists (or skip logged)                | `task.323.review.1.*` — READY TO IMPLEMENT 8/10; Planned → Ready for Development | —                    | 2026-11-29T08:45Z |
-| 3. develop                 | ⏳ Pending | Task status == `Ready for Review`                                      |       | —                    |                 |
+| 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Inline (plan + surface map); 4/4 phases; `7d5fd74e8`; fast gate green on .249 (9,168 pass) | —                    | 2026-11-29T09:24Z |
 | 4. create-pr               | ⏳ Pending | PR URL; issue comment posted                                           |       | —                    |                 |
 | 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.323.qa.{N}.*.md`; `task.323.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
 | 7. finalise                | ⏳ Pending | `task.323.dod.{N}.*.md`; task `status: accepted`                       |       | —                    |                 |
@@ -95,6 +95,16 @@ Give `qa.testArtifactGlobs` one reader command and record each sub-skill load on
   - `>=` in `loaded` → skill-resolution "a record in the same second as the pause".
 - Lock test suite: 249 passed (235 before, plus 14 new t323 cases in bash and zsh). `shellcheck` is clean on `advance-pipeline-lock.sh`.
 - A first draft of the t323 hold cases set `SKILL_NAME` in the environment. The helper reads `--skill`, so no hold ran and the three keep-arm cases passed vacuously. They were fixed to pass `--skill finalise`, with an anti-vacuity check on the hold's own stderr line.
+- Fast gate (`CI=true npm run test:remote`, ci:fast on .249) took three runs:
+  - Run 1 was red on Prettier (6 files). Fixed with `prettier --write`, then a re-bundle.
+  - Run 2 was red on 2 of 9,171 tests:
+    - `doc-links` resolves anchors against the git index, and the new `## The record` heading was not staged. Fixed by staging.
+    - `qa-loop-lock-fields-parity` pins the restore's `del(...)` list. `.skill_loads` was added to its regex. This guard is a source-text check: the behaviour itself is held by lock-test case 18b.
+  - Run 3 was green: 9,168 pass, 0 fail.
+- Loop audit performed inline, not by an Explore subagent (independence loss: the audit counted the Implementation Plan checkboxes, 17 checked and 0 unchecked). Status: Ready for Review → exit the loop.
+- CHANGELOG placement check: bullets below the first release heading: 987 at the merge base, 987 now. The new entry is under [Unreleased].
+- Change Log row written by the orchestrator (inline path). Implementation committed as `7d5fd74e8`.
+- Development completion comment posted to github issue 943 (`posted`).
 
 ---
 
