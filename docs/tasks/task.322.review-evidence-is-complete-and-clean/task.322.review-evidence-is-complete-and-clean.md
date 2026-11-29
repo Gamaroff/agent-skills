@@ -5,7 +5,7 @@ type: task
 description: "Check a red-first criterion against the list of tests the branch adds instead of a chosen sample, and tell read-only reviewers to end processes only by the pid they recorded."
 tags: [qa-task, qa-story, code-review, observation]
 category: refactoring
-status: ready-for-review
+status: in-progress
 priority: Medium
 risk_level: low
 created: 2026-11-25
@@ -18,7 +18,7 @@ github_issue: 942
 
 **GitHub Issue**: [#942](https://github.com/Gamaroff/agent-skills/issues/942)
 
-**Status:** Ready for Review
+**Status:** In Progress
 **Review**: ✅ All review recommendations from `task.322.review.1.review-evidence-is-complete-and-clean.md` implemented 2026-11-28
 
 ---
@@ -418,22 +418,22 @@ A row form the script does not read is fixed forward.
 
 **QA Status**: FAIL
 **QA Engineer**: QA Engineer
-**Testing Date**: 2026-11-28
+**Testing Date**: 2026-11-29
 **Quality Score**: 60/100
 **Gate Decision**: FAIL
 
 ### QA Report
-- **Full Report**: [task.322.qa.4.review-evidence-is-complete-and-clean.md](./task.322.qa.4.review-evidence-is-complete-and-clean.md)
-- **Gate File**: [task.322.gate.4.review-evidence-is-complete-and-clean.yml](./task.322.gate.4.review-evidence-is-complete-and-clean.yml)
+- **Full Report**: [task.322.qa.5.review-evidence-is-complete-and-clean.md](./task.322.qa.5.review-evidence-is-complete-and-clean.md)
+- **Gate File**: [task.322.gate.5.review-evidence-is-complete-and-clean.yml](./task.322.gate.5.review-evidence-is-complete-and-clean.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 27 new tests (fast gate: 9116, 0 failures)
+- **Tests Executed**: 29 new tests listed (fast gate: 9118, 0 failures)
 - **Phases Verified**: 4/4
 - **Critical Issues**: 1
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: FAIL, Maintainability: CONCERNS
 
 ### Key Findings
-Cycle 3's three fixes hold and are mutation-proved. One reproduced high: when a test file also fails to load in the head's own tree, `tap` lists nothing at exit 0, so its tests leave the list silently (T322-QA-11). The procedure links dependencies into one worktree of two (T322-QA-12, medium), which makes that the normal path for a suite that needs dependencies. `check` grades a proof's grammar, not its execution, and nothing says so (T322-QA-13, low, advisory). The red-first table checks `ok` (27/27).
+Cycle 4's three fixes hold and are mutation-proved. One reproduced high is left at the last gate of the budget. A `describe` whose callback throws over the merge base hides its tests, and `tap` lists none of them at exit 0 (T322-QA-14). The QA loop limit is reached, and the run escalates.
 
 <!-- change-log-start -->
 ## Change Log
@@ -452,6 +452,7 @@ Cycle 3's three fixes hold and are mutation-proved. One reproduced high: when a 
 | 2026-11-28 |         | QA findings fixed — T322-QA-8 to T322-QA-10, 2 new tests, 1 iteration | qa-fix |
 | 2026-11-28 |         | QA gate FAIL (60/100) — 3 findings; Status → In Progress | qa-task |
 | 2026-11-29 |         | QA findings fixed — T322-QA-11 to T322-QA-13, 2 new tests, 1 iteration; Status → Ready for Review | qa-fix |
+| 2026-11-29 |         | QA gate FAIL (60/100) — 1 finding; Status → In Progress; QA loop limit reached | qa-task |
 <!-- change-log-end -->
 
 ---

@@ -36,8 +36,8 @@ First pipeline run: add `red-first.js` and its procedure, cite it from both QA s
 | 1. create-branch           | ✅ Done    | Branch `feature/task.322.*` exists in git                             | Branch created at `b00e26242`; pushed with tracking | —                    | 2026-11-28T21:23Z |
 | 2. review-task             | ✅ Done    | `task.322.review.{N}.{name}.md` exists (or skip logged)               | `task.322.review.1.review-evidence-is-complete-and-clean.md` — READY TO IMPLEMENT 8/10; Planned → Ready for Development | —                    | 2026-11-28T21:25Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Inline (plan names every hunk); 13/13 plan items; fast gate green on run 3 (9107 tests, 0 fail); develop-complete comment posted | —                    | 2026-11-28T22:14Z |
-| 4. create-pr               | ⏳ Pending | PR URL; issue comment posted                                           |       | —                    |                 |
-| 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.322.qa.{N}.*.md`; `task.322.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
+| 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #976: https://github.com/Gamaroff/agent-skills/pull/976 | —                    | 2026-11-28T22:16Z |
+| 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.322.qa.{N}.*.md`; `task.322.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | HALTED — QA loop limit reached at gate 5 (FAIL, T322-QA-14 open); see Issues Log | —                    |                 |
 | 7. finalise                | ⏳ Pending | `task.322.dod.{N}.*.md`; task `status: accepted`                      |       | —                    |                 |
 | 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
 
@@ -93,6 +93,48 @@ First pipeline run: add `red-first.js` and its procedure, cite it from both QA s
 - Guards run locally with `CI=true`: fence-balance, unbound-default-reads, fenced-bash-optional-file-globs, payload-heredoc-ratchet, zsh-flag-expansion-guard, bundled-links, test-tmpdir, gating-rule-restatements, qa-re-review-scope-parity — 123/123 pass. `bundle:check` 0 problems; `quick_validate` passes for qa-task and qa-story.
 - Fast gate (`npm run test:remote`, LAN server): run 1 failed on Prettier (3 files, formatted); run 2 failed on `doc-links.test.mjs` (the anchor check reads the target from the git index, so the new heading was invisible until staged — staged) and `test-harness-concurrency.test.js` (a hard-coded spawn timeout — now `spawnBudget("RED_FIRST")`); run 3 green — 9107 tests, 9104 pass, 0 fail, tmp-leak ratchet ok.
 - Task status → Ready for Review.
+- Tracker: develop-complete comment → posted.
+
+### Step 4 — create-pr
+
+- Base pre-supplied: develop — no prompt.
+- Two commits: `b9777128b` feat(qa) red-first, then `f69373a13` feat(review-prompts). The order is forced: the pre-commit hook refuses any commit while the untracked generated `red-first.js` copies exist, so the commit carrying them went first.
+- Leak check: no file outside the scope (shared/, skills/, tests/, CHANGELOG.md, the task dir) in either commit.
+- PR body written inline from the diff; the `pr-body-summariser` Explore subagent was not dispatched.
+- PR created: https://github.com/Gamaroff/agent-skills/pull/976 — base develop.
+- Tracker: in-review comment → posted. GitHub board: in-review → stage-disabled.
+- Lock `pr_url` set; develop-next run state `prNumber: 976`.
+- Post-PR state check (inline `gh pr view`, no poller subagent): PR #976 state = OPEN. errors = 0.
+
+### Step 5–6 — QA loop
+
+- Cycle 1, 5a: traceability mapper not dispatched — the task's Success Criteria are a checklist, not a table (HAS_SUCCESS_CRITERIA_TABLE=false).
+- Record criteria: 1 listed — index 6, "Every new test was red before its change … (recorded in the QA report)", location qa-report, state location-absent (expected before QA writes the report).
+- Cycle 1 diff review: one Explore subagent, dispatched 2026-11-28T22:17:40Z, returned after 76973 ms. 3 findings, all anchors `ok`, all three reproduced by QA with a control.
+- Cycle 1 red-first record: the shipped listing block was run on this branch. It listed 18 new tests (15 load-failure, 2 red, 1 green), and QA mutations M1–M5 in a scratch worktree gave every non-red row a `covered` proof. `red-first.js check` → `ok`.
+- Cycle 1 route: convergence check not tripped (1 reading), route classifier `continue` (below cycle floor), budget 1 < 5 → 5b.
+- QA Cycle 1 — changes-requested: disabled (`stage-disabled`).
+- Cycle 2 diff review: a full-branch refute pass by one Explore subagent, dispatched 2026-11-28T22:44:48Z and returned after 146684 ms. It made 4 findings. All anchors are `ok`, all 4 were reproduced by QA with a control, and none predates the branch.
+- Cycle 2 red-first record: the shipped block listed 22 new tests at `7d284137d`. Mutations M1–M8, run in a scratch worktree, gave every non-red row a `covered` proof. `red-first.js check` → `ok`.
+- Cycle 2 route: HIGH sequence 0, 0, so the convergence check does not trip (it needs 3 readings). The route classifier runs only from cycle 3, so it gives `continue`. Budget 2 < 5 → 5b.
+- Cycle 3 diff review: scoped to the files changed since gate 2 (15 files). One Explore subagent, dispatched 2026-11-28T23:12:28Z, returned after 82396 ms with 3 findings. All anchors `ok`.
+- Cycle 3 red-first record: 25 new tests at `9016f76bd`. M1–M10 were re-run at this head. `check` → `ok`.
+- Cycle 3 route:
+  - Convergence: HIGH sequence 0, 0, 0, so no trip (HIGH_N = 0).
+  - `classifyLoopRoute` → `continue` (`not-a-pass-gate`; route 2 declined: `product-defect-signal`).
+  - Budget 3 < 5 → 5b.
+- Cycle 4 diff review: scoped to the files changed since gate 3 (15 files). One Explore subagent, dispatched 2026-11-28T23:37:51Z, returned after 91492 ms with 3 findings, all anchors `ok`.
+- A second opinion was sought on the reproduced high:
+  - Keep it high: through T322-QA-12, the own-tree path is the normal one for a suite that needs dependencies.
+  - Close the class, not this instance. Three cycles have each found a new silent-empty path into `tap`.
+  - Fix all three now, because cycle 5 is the last gate.
+- Cycle 4 red-first record: 27 new tests at `8db18fda0`, M1–M12 re-run at this head, `check` → `ok`.
+- Cycle 4 route: HIGH sequence 0, 0, 0, 1, so convergence does not trip (`HIGH_{N-2}` = 0, a first-time HIGH). FAIL → 5b. Budget: 4 gates written, so this is fix 4 of 4 and cycle 5 is the last gate.
+- Cycle 5 diff review: scoped to the files changed since gate 4 (15 files). One Explore subagent, dispatched 2026-11-29T00:03:24Z, returned after 84371 ms with 1 finding (high), which QA reproduced with a control.
+- Cycle 5 red-first: the listing at `e20c1184b` gives 29 new tests. M1–M3 were re-run at this head before the reproduction. The re-run then stopped: the gate fails at the loop limit, so a full table would serve no gate.
+- Cycle 5 route:
+  - HIGH sequence 0, 0, 0, 1, 1. Convergence does not trip (`HIGH_{N-2}` = 0).
+  - FAIL would route to 5b, but N = QA_MAX_CYCLES = 5, so the budget test sends it to **Loop Escalation** (loop limit).
 
 ---
 
@@ -100,11 +142,186 @@ First pipeline run: add `red-first.js` and its procedure, cite it from both QA s
 
 _Problems encountered and how they were resolved or escalated._
 
+### QA Loop Limit Reached — 2026-11-29
+
+The pipeline ran 5 qa-task gates and 4 qa-fix cycles without a clean PASS. The last gate's findings are unfixed.
+
+**Final gate status**: FAIL
+**HIGH findings per cycle**: 0, 0, 0, 1, 1. The count was flat at cycles 4 and 5, but each HIGH was new ground; neither is a repeat.
+
+**Remaining issues** (from `task.322.gate.5.review-evidence-is-complete-and-clean.yml`):
+- T322-QA-14 (high, `shared/resources/red-first.js`): a `describe` whose callback throws over the merge base is reported by node as one failing suite line with no child tests. `readTap` drops suite lines, so `tap` lists none of the suite's tests at exit 0. Reproduced on node 26, with a control.
+
+**What was attempted per cycle**:
+- Cycle 1: a negated proof token, a renamed test file, and the suite-path key (T322-QA-1 to -3).
+- Cycle 2: the proof grammar, counted suite paths, and YAML blocks treated as data (T322-QA-4 to -7).
+- Cycle 3: an unfinished TAP run is refused (`no-report`), suite summary lines are dropped, and `REASONS` was completed (T322-QA-8 to -10).
+- Cycle 4: a closed set of stream shapes (`streamState`), `own-load-failure`, dependency links in both worktrees, and the note that a proof is read as written (T322-QA-11 to -13).
+- Cycle 5: gate only. T322-QA-14 was found and reproduced, and no fix runs.
+
+**Likely root cause**: `tap` infers "which tests exist" from a TAP stream whose shape node does not document. Each cycle found one more shape where node's report of a failure hides the names: an empty stream, an unfinished one, a file that fails to load in both trees, and now a suite that threw during collection.
+
+Cycle 3's fix for T322-QA-9, which drops suite lines, is what opened this door. A failing suite with no children is the only report of the tests it hid.
+
+**Third-strike files**:
+- Gates 3, 4 and 5 compared: `shared/resources/red-first.js` is HIGH in gates 4 and 5 and not in gate 3, so nothing is struck.
+- `red-first.js` is one strike from the rule. A resumed 5b may fix it once more. A third HIGH there would need its mechanism replaced, not patched.
+
+**Recommended next steps**:
+1. Grant one re-entry (`grant-qa-cycles.sh`, `extra_cycles_granted` = 1 or 2) and fix T322-QA-14 at 5b.
+   - Rule: a failing `type: 'suite'` line with no child test lines means the suite's tests are hidden. Classify the stream as `load-failure`, so `--own-tap` names them from the head's own tree.
+   - Add a real-node regression test for a throwing `describe` callback.
+   - Mutation-prove it against the suite filter.
+2. Before that fix, decide whether `tap` should stop inferring names from the merge-base run at all, and always take the names from the head's own tree, using the merge-base run only for results. That one rule would close every hidden-names door found in cycles 3–5, rather than this one.
+3. Or accept the limitation: waive T322-QA-14 (Loop Escalation, option 2) and record a follow-up task. Every fix since cycle 1 holds and is mutation-proved.
+
 ---
 
 ## QA Iteration History
 
 _Track each QA review/fix cycle._
+
+### QA Cycle 1 — 2026-11-28
+**Gate Result**: CONCERNS (70/100)
+**Issues Found**: 3 medium, each reproduced by QA. T322-QA-1: a proof ending `not covered` counts as held. T322-QA-2: `--diff-filter=AM` drops a renamed test file. T322-QA-3: tests keyed by leaf TAP name only.
+**HIGH findings**: 0
+**MEDIUM findings**: 3
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 1 of 5)
+
+#### qa-fix (5b)
+- Findings ingested inline (3 entries, already in context from 5a). The findings-ingester subagent was not dispatched, so the ingest was not independent. No PR review report (`pr-review-current`: none). fix_cycle: not supplied, so it is derived from the gate.
+- T322-QA-1: `hasProof` reads the outcome token after the last `→` or `·` and requires exactly `covered`. Test: negated tokens → `unproven`; recorded forms → `ok`.
+- T322-QA-2: the listing passes `--no-renames`, so a moved file is `A` under its new path and all its tests are listed. This over-lists rather than under-lists, and keeps the shell block simple. Test: bash and zsh rename cases.
+- T322-QA-3: `readTap` names each test by its suite path (`s2 > t`), built from the `# Subtest:` lines (4 spaces per level, measured on node 26). Test: `s2 > t` listed (should not merge), `s1 > t` and top-level `top` not listed (should merge).
+- Mutation proofs: last-word `hasProof` → negated-token test red · covered. Leaf-only name → suite-path test red · covered. Without `--no-renames` → both rename tests red · covered.
+- Probe: phrases `last word`, `diff-filter=AM`, ``ending `covered` `` over the executed-doc population. 1 hit (`mutation-proving.md`, updated). `red-first.js`, CHANGELOG (updated) and both SKILL.md files (unaffected: they cite and restate nothing) were checked by hand. Population: 1, move: patch, because the findings are three distinct defects.
+- Narrowing residue: not applicable (cycle 1).
+- Guards with `CI=true`: 108/108. `bundle:check` clean, Prettier clean, red-first.test.mjs 19/19.
+- Fast gate: green (`npm run test:remote`: 9111 tests, 0 fail, tmp-leak ratchet ok). The CHANGELOG prose was edited after the sync; Prettier was checked locally.
+- PR and tracker comments: `qa-fix-1` posted on both.
+- Post-fix PR state (inline `gh pr view`, no poller subagent): OPEN, head `7d284137d`.
+
+**Fixes Applied**: T322-QA-1 (outcome token), T322-QA-2 (`--no-renames`), T322-QA-3 (suite-path key); 4 new tests
+**Commit**: `7d284137d` (pushed — push-policy `qa-cycle`: push)
+
+### QA Cycle 2 — 2026-11-28
+**Gate Result**: CONCERNS (75/100)
+**Issues Found**: T322-QA-1 to -3 are FIXED, each mutation-proved (M6, M7, M8). The refute pass found 4 new issues, each reproduced by QA with a control. T322-QA-4 (medium): a duplicated suite path collapses two tests into one entry. T322-QA-5 (medium): a bare `covered` cell counts as a held proof. T322-QA-6 (low): YAML diagnostic lines are read as tests. T322-QA-7 (low): the documented trailing `·` grades a held proof unproven.
+**HIGH findings**: 0
+**MEDIUM findings**: 2
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 2 of 5)
+
+#### qa-fix (5b)
+- Findings ingested inline (4 entries, already in context from 5a). The findings-ingester subagent was not dispatched, so the ingest was not independent. No PR review report. fix_cycle: not supplied, so it is derived from the gate.
+- Narrowing residue: `shared/resources/red-first.js` (repeat subject: `repeat-subject.mjs` → `["shared/resources/red-first.js"]`).
+- Move: narrow the contract. Three of the seven findings across two cycles were rules for one more proof shape. `hasProof` now parses one stated grammar, `<mutation> → <test> → <outcome>`, instead of adding a fourth rule. The TAP fixes (T322-QA-4, -6) are distinct defects and were patched.
+- T322-QA-5 and T322-QA-7: `hasProof` requires 3 or more non-empty `→` steps. It strips trailing `·`, `→`, whitespace and `.`, and the outcome is the last `·` part of the last step. Test: `covered`, a two-step proof and an empty step → `unproven`; the recorded `… · covered ·` form → `ok`; `· not covered ·` → `unproven`.
+- T322-QA-4: `newTests` counts suite-path occurrences on both sides and lists the head's extras. One path for several tests takes the result that needs a proof (green > load-failure > red). Test: a second `s > a` beside the base's is listed; red plus green `s > x` → one green entry; the same tests on both sides → none.
+- T322-QA-6: `readTap` skips the lines from `---` to the `...` at the same indent. Test (CLI): an error quoting `ok 1 - fake` adds no tests, and the test after the block is read.
+- Two existing proofs in the tests had only two steps (`drop the sort → covered.`, the block case's `drop it → covered`). The narrowed grammar refuses them, so they now name a test.
+- Mutation proofs:
+  - Drop the 3-step rule → the grammar test went red · covered.
+  - Keep trailing separators → the grammar test went red · covered.
+  - Set lookup instead of counts → the counting test went red · covered.
+  - No rank upgrade → the counting test went red · covered.
+  - YAML skip off → the YAML test went red · covered.
+- Probe phrases: ``ending `covered` ``, ``last `→` or `·` ``, `proof ending`, `dedupe`.
+  - `mutation-proving.md`: updated (the table prose, the list prose and the `green` row).
+  - The `dedupe` hits in 8 SKILL.md and prompt files are a generic identity-rule checklist: unaffected.
+  - Population 1; move: narrow the contract.
+- red-first.test.mjs: 22/22. `bundle:check` clean, Prettier clean. Guards with `CI=true`: 123/123 (the cycle 1 set of 9 files; cycle 1 counted 108, cause not checked).
+- Fast gate: green (`npm run test:remote`: 9114 tests, 9111 pass, 0 fail, 3 skipped, tmp-leak ratchet ok).
+- PR and tracker comments: `qa-fix-2` posted on both.
+- Post-fix PR state (inline `gh pr view`): OPEN, head `9016f76bd`.
+
+**Fixes Applied**: T322-QA-4 (counted suite paths), T322-QA-5 and T322-QA-7 (proof grammar), T322-QA-6 (YAML blocks); 3 new tests
+**Commit**: `9016f76bd` (pushed — push-policy `qa-cycle`: push)
+
+### QA Cycle 3 — 2026-11-28
+**Gate Result**: CONCERNS (80/100)
+**Issues Found**: T322-QA-4 to -7 are FIXED and mutation-proved (M6, M9, M10). The cycle 3 review made 3 findings, each reproduced or checked by QA:
+- T322-QA-8 (medium): an empty TAP stream reads as "no new tests".
+- T322-QA-9 (low, down from medium because a proof exists): a describe suite's summary line is listed as a test.
+- T322-QA-10 (low cleanup): `REASONS` leaves out `needs-own-tap`.
+**HIGH findings**: 0
+**MEDIUM findings**: 1
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 3 of 5)
+
+#### qa-fix (5b)
+- Findings ingested inline (3 entries, from 5a). The findings-ingester subagent was not dispatched, so the ingest was not independent. fix_cycle: derived from the gate.
+- Narrowing residue: `shared/resources/red-first.js` (repeat subject, second time).
+- Move: patch. The three findings are distinct defects in TAP reading and the reason list. None is another proof shape, so the grammar from cycle 2 holds. The TAP reader now keys on two facts node writes: the top-level plan and `type: 'suite'`. Both were measured on node 26.
+- T322-QA-8: `tap` refuses a head or own stream with no top-level `1..N` with `no-report` (exit 2), and writes nothing. The block already halts on a non-zero `tap` exit. Test: an empty stream and one cut off before its plan → `no-report`; a load failure with an empty own stream → `no-report`; control: a finished run with nothing new → `ok`, `[]`.
+- T322-QA-9: `readTap` drops a line whose own YAML block holds `type: 'suite'`. Test on real node 26 output: a new `describe("s")` lists `s > a` only; a parent `test("p")` is still listed with its child. The hand-written suite-path test keeps `s2`, because a parent test is not a suite.
+- T322-QA-10: `REASONS` holds `needs-own-tap` and `no-report`; the header documents `tap`'s answers. It is a list constant, so no test holds it.
+- Three hand-written fixtures lacked a top-level plan, which the new rule refuses. Each now has one.
+- Mutation proofs:
+  - Head plan check off → the no-report test went red · covered.
+  - Own plan check off → the no-report test went red · covered.
+  - Suite filter off → the real-node test went red · covered.
+- Probe phrases: `no new test`, `lists nothing`, `type: .suite`, `needs-own-tap`.
+  - `mutation-proving.md`: updated (the list prose).
+  - The `lists nothing` hit in `qa-fix/SKILL.md` is about `git ls-files`: unaffected.
+  - Population 1; move: patch.
+- red-first.test.mjs 24/24. Guards with `CI=true` 123/123. `bundle:check` clean, Prettier clean.
+- Fast gate: green (`npm run test:remote`: 9116 tests, 9113 pass, 0 fail, 3 skipped, tmp-leak ratchet ok).
+- PR and tracker comments: `qa-fix-3` posted on both. Post-fix PR state: OPEN, head `8db18fda0`.
+
+**Fixes Applied**: T322-QA-8 (`no-report` on an unplanned stream), T322-QA-9 (suite lines dropped), T322-QA-10 (`REASONS`); 2 new tests
+**Commit**: `8db18fda0` (pushed — push-policy `qa-cycle`: push)
+
+### QA Cycle 4 — 2026-11-28
+**Gate Result**: FAIL (60/100). Status → in-progress (qa-task's FAIL rule).
+**Issues Found**: T322-QA-8 to -10 are FIXED (M11 and M12 for the two behaviour fixes; T322-QA-10 is a constant). New this cycle:
+- T322-QA-11 (high, reproduced by QA): an own-tree TAP stream that is itself a load failure lists nothing at exit 0.
+- T322-QA-12 (medium): the dependency link covers only the base worktree.
+- T322-QA-13 (low, advisory): `check` grades a proof's grammar, not its execution.
+**HIGH findings**: 1
+**MEDIUM findings**: 1
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 4 of 5; the budget's last fix, so cycle 5 is the last gate)
+
+#### qa-fix (5b) — cycle 4
+**Move** (repeat-subject trigger on `shared/resources/red-first.js`): **consolidate into an allow-list**.
+- One classifier, `streamState`, returns `finished`, `load-failure` or `unfinished`.
+- `tap` accepts a closed set of shapes, documented as a table above `tapEntries`. The listing block is unchanged.
+
+**Fixes Applied**:
+- T322-QA-11: the new `own-load-failure` reason, exit 2.
+- T322-QA-12: the procedure links dependencies into both worktrees.
+- T322-QA-13: `check`'s `ok` message and the procedure say a proof is read as written, not rerun.
+
+**New tests**: 2. Mutation-proved:
+- M13: own-load-failure refusal off → red on `real node TAP: a file that fails to load in its own tree too → …`.
+- M14: ok note removed → red on `check's ok message says a proof is read as written, not rerun`.
+
+**Shapes walked**:
+- A base stream that did not finish or did not load is accepted: it is only subtracted, so it can over-list but never under-list.
+- A finished stream with no test lines lists nothing: node writes a plan for every finished run, so this is a file with no tests.
+- `--own-tap` beside a finished head is not read.
+
+**Commit**: `e20c1184b` (pushed — push-policy `qa-cycle`: push)
+
+### QA Cycle 5 — 2026-11-29
+**Gate Result**: FAIL (60/100)
+**Issues Found**: T322-QA-11 to -13 are FIXED (M13 and M14, plus the prose). New: T322-QA-14 (high, reproduced by QA): a throwing `describe` hides its tests at exit 0.
+**HIGH findings**: 1
+**MEDIUM findings**: 0
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Escalating — loop limit reached
 
 ---
 
@@ -113,7 +330,7 @@ _Track each QA review/fix cycle._
 **Finished**: {populated at end}
 **Final Status**: {Completed / Failed / Escalated}
 **Branch**: feature/task.322.review-evidence-is-complete-and-clean
-**PR**: {populated after Step 4}
+**PR**: https://github.com/Gamaroff/agent-skills/pull/976
 **QA Iterations**: {populated at end}
 **DoD Summary**: {populated after Step 7}
 **Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
