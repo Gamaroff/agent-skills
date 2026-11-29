@@ -1,0 +1,90 @@
+schema: 2
+task: 'task.323.pipeline-inputs-and-loads-have-a-check'
+task_title: "The QA loop's globs have a command, and a skill load leaves a record"
+gate: CONCERNS
+status_reason: 'Cycle 3 closed T323-QA-7 and -8: the per-record pause marker holds across the probed lifecycles (two loads, --restore, mixed legacy and marker records). Two low edges remain, a same-stamp pause collision and a record made while the clear could not run. T323-QA-2 (criterion reworded with no approver) is still open for the owner and keeps the gate at CONCERNS.'
+reviewer: 'QA Engineer'
+head: 'd18186ba89b2ba1cba3c805d739e565606d5e103'
+updated: '2026-11-29T12:46:24Z'
+
+top_issues:
+  - id: 'T323-QA-2'
+    severity: medium
+    file: 'docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.pipeline-inputs-and-loads-have-a-check.md'
+    finding: 'Re-measured against the merge base this cycle: success criterion Functional #3 still reads "keep their outcomes. Their globs now come from skills-config.yaml..." where the merge base reads "pass unchanged", with no approver. criteria-drift.js still reads clean (review-commit fallback).'
+    suggested_action: 'Owner decision: approve the reworded criterion or reject it. qa-fix cannot supply an approval.'
+    suggested_owner: po
+    status: open
+  - id: 'T323-QA-9'
+    severity: low
+    file: 'shared/resources/skill-resolution.js'
+    finding: 'The pause identity is its whole-second at, so a second pause stamped with the same value leaves last_pause_at unchanged and a stale record reads recorded once cleared. Reproduced by the reviewer 3 of 3 with hook-format marks (paused NOW, check a, paused NOW, --clear-pause). The hook can produce it only with two compactions and a load inside one wall-clock second; a no-at mark or a dropped non-object mark in the same second collides too, but only hand-written marks make those. Origin: code-review CR-1 (low, high).'
+    suggested_action: 'State in the engine header and skill-resolution.md that two pauses stamped with the same at are one pause, or give each pause a unique identity.'
+    suggested_owner: dev
+    status: open
+  - id: 'T323-QA-10'
+    severity: low
+    file: 'shared/resources/skill-resolution.js'
+    finding: 'When the clear does not run (jq missing, reproduced by the reviewer), the record stores the old last_pause_at while an object mark is still set: it reads recorded (later than paused.at), then turns not-recorded once a later writer clears that same pause. Errs toward stale, so safe, but contradicts the header. Origin: code-review CR-2 (low, high).'
+    suggested_action: 'When paused is still an object after the clear, set after_pause to the value clear_pause will write (paused.at when present).'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 90
+
+evidence:
+  tests_reviewed: 82
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: [3]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: true
+    boundary_signals: []
+    notes: 'No new boundary this cycle. The cycle 1 --root probe of qa-test-globs.js (10 executed, 0 escaped, out of contract) still covers the one path input. The record does not claim to resist forgery.'
+  performance:
+    status: PASS
+    notes: 'Unchanged.'
+  reliability:
+    status: PASS
+    notes: 'T323-QA-9 needs two pauses in one wall-clock second; T323-QA-10 errs toward stale. Neither is a reliability failure under the real writers.'
+  maintainability:
+    status: PASS
+    notes: 'CR-3 (advisory): skill-resolution.md lead-in names only advance-pipeline-lock.sh as a writer.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Owner decision on T323-QA-2'
+      refs: ['docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.pipeline-inputs-and-loads-have-a-check.md']
+  future:
+    - action: 'CR-3 (cleanup): skill-resolution.md line 51 says every invalidating write is in advance-pipeline-lock.sh; check also writes one. Name both writers.'
+      refs: ['shared/resources/skill-resolution.md']
+      remedy: unverified
+    - action: 'CR-2 from cycle 3 (low, medium confidence): recordLoad reads, edits and renames the lock with no shared lock, so a pause written between read and rename is erased.'
+      refs: ['shared/resources/skill-resolution.js']
+      remedy: unverified
+    - action: 'criteria-drift.js falls back to review-commit when reviewed_blob is absent from the object store, and read clean over a real rewording in all four cycles. Fall back to the merge base, or refuse.'
+      refs: ['shared/resources/criteria-drift.js']
+      remedy: unverified
+    - action: 'Carried advisories from cycle 1: CR-3 (Step 7/8 loaded calls pass no --root), CR-4 (unparseable lock reads as no-lock silently), CR-5 (route block echoes ROUTE= on a classifier throw).'
+      refs: ['shared/resources/develop-pipeline-step-7-finalise.md', 'shared/resources/skill-resolution.js', 'shared/resources/develop-pipeline-step-5-6-qa-loop.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['owner decision on criterion Functional #3']

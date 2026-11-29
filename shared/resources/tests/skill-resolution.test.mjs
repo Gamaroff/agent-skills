@@ -384,6 +384,52 @@ test("load record: with no advance-pipeline-lock.sh beside the script, the mark 
   );
 });
 
+test("load record: a load made while the clear could not run stays current once that pause is cleared (T323-QA-10)", () => {
+  const root = makeRepo("finalise");
+  const alone = tmp("skill-resolution-alone-");
+  const engine = join(alone, "skill-resolution.js");
+  copyFileSync(ENGINE_PATH, engine);
+  const helper = join(__dirname, "..", "advance-pipeline-lock.sh");
+  const clear = (lock, snap) =>
+    spawnSync("bash", [helper, "--clear-pause"], {
+      env: {
+        ...process.env,
+        PIPELINE_LOCK: lock,
+        PIPELINE_HALT_SNAPSHOT: snap,
+      },
+      encoding: "utf8",
+    });
+  // Must leave alone: a mark with a time, loaded after it with no helper, then cleared.
+  {
+    const { lock, snap } = lockDir();
+    writeLock(lock, { current_step: 7, last_pause_at: "2019-01-01T00:00:00Z" });
+    pauseLock(lock, PAST);
+    checkRepo(root, "finalise", { PIPELINE_LOCK: lock }, engine);
+    assert.equal(readLockFile(lock).paused.at, PAST, "the mark stays");
+    assert.equal(clear(lock, snap).status, 0);
+    assert.equal(readLockFile(lock).last_pause_at, PAST);
+    assert.equal(
+      loaded("finalise", { PIPELINE_LOCK: lock }).reason,
+      "recorded",
+      "the same pause, cleared later, does not invalidate a load made after it",
+    );
+  }
+  // Must still catch: a later pause after that clear.
+  {
+    const { lock, snap } = lockDir();
+    writeLock(lock, { current_step: 7 });
+    pauseLock(lock, PAST);
+    checkRepo(root, "finalise", { PIPELINE_LOCK: lock }, engine);
+    assert.equal(clear(lock, snap).status, 0);
+    pauseLock(lock, "2021-01-01T00:00:00Z");
+    assert.equal(clear(lock, snap).status, 0);
+    assert.equal(
+      loaded("finalise", { PIPELINE_LOCK: lock }).reason,
+      "not-recorded",
+    );
+  }
+});
+
 test("load record: a record in the same second as the pause is not later → not-recorded", () => {
   const { lock } = lockDir();
   const t = "2024-05-05T05:05:05Z";
