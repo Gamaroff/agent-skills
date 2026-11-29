@@ -365,7 +365,8 @@ node <ci-dir>/check-ci-skip.mjs --workflow .github/workflows/ci.yml \
 Rules 4 and 5 source your own `classify-changes.sh`, with the patterns its step sees — the
 workflow-level `env:`, then the `changes` job's `env:`, then the `env:` of the one step whose `run:`
 calls the classifier, each overriding the last, as GitHub resolves them. Another step's `env:` is
-never read. So the guard and the classifier cannot disagree. Exit 0 passes, 1 is a finding, and 2 is
+never read, and a step that only names the script (`shellcheck scripts/ci/classify-changes.sh`)
+does not count as calling it. So the guard and the classifier cannot disagree. Exit 0 passes, 1 is a finding, and 2 is
 a shape the guard cannot read: a flow mapping of jobs, an anchor or alias, a tab, a duplicate key, an
 expression as `DOCS_PATTERNS`, a reusable-workflow job, a folded `if:`, no step (or more than one)
 running the classifier, a double-quoted value a rule reads that JSON cannot read (`\e`, `\x41`, a

@@ -111,6 +111,7 @@ function lazyScalar(raw, line, file) {
   return {
     kind: "scalar",
     line,
+    raw,
     get value() {
       return unquote(raw, file, line);
     },
@@ -598,6 +599,32 @@ function git(root, args) {
   return r.stdout;
 }
 
+const LAUNCHERS = new Set(["bash", "sh", "zsh", "source", ".", "exec"]);
+
+/**
+ * Whether a `run:` script invokes `script` as a command — the command word of a line or of a
+ * `&&` / `||` / `;` / `|` segment, directly or after a shell launcher and its flags. A mention as
+ * another command's argument (`shellcheck classify-changes.sh`) is not an invocation, and nor is
+ * anything after a `#` comment.
+ */
+export function invokes(text, script) {
+  const code = text
+    .split("\n")
+    .map((l) => l.replace(/(^|\s)#.*$/, ""))
+    .join("\n");
+  for (const segment of code.split(/\n|&&|\|\||;|\|/)) {
+    const words = segment.trim().split(/\s+/);
+    let i = 0;
+    if (LAUNCHERS.has(words[0])) {
+      i = 1;
+      while (i < words.length && words[i].startsWith("-")) i++;
+    }
+    const cmd = (words[i] ?? "").replace(/^["']|["']$/g, "");
+    if (path.posix.basename(cmd) === script) return true;
+  }
+  return false;
+}
+
 /**
  * The DOCS_PATTERNS and CODE_PATTERNS the classifier step sees, resolved as GitHub resolves them:
  * the workflow-level `env:`, then the changes job's `env:`, then the `env:` of the one step whose
@@ -618,10 +645,17 @@ export function patternsFromWorkflow(
     throw new Unreadable(
       `${file}:${changes.line}: the changes job has no steps: list`,
     );
+  // Matched on the source text, so selecting the runner unquotes no `run:` value.
   const runText = (n) =>
-    !n ? "" : n.kind === "scalar" ? n.value : n.kind === "block" ? n.text : "";
+    !n
+      ? ""
+      : n.kind === "scalar"
+        ? n.raw.replace(/^(["'])([\s\S]*)\1$/, "$2")
+        : n.kind === "block"
+          ? n.text
+          : "";
   const runners = steps.items.filter(
-    (s) => s.kind === "map" && runText(s.entries.get("run")).includes(script),
+    (s) => s.kind === "map" && invokes(runText(s.entries.get("run")), script),
   );
   if (runners.length !== 1)
     throw new Unreadable(

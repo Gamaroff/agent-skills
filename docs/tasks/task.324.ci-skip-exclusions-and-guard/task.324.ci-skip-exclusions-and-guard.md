@@ -498,26 +498,25 @@ A false finding of the guard is fixed forward; the accept list covers it meanwhi
 
 ## QA Testing Results
 
-**QA Status**: FAIL
+**QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-11-29
-**Quality Score**: 70/100
-**Gate Decision**: FAIL
+**Quality Score**: 85/100
+**Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.324.qa.2.ci-skip-exclusions-and-guard.md](./task.324.qa.2.ci-skip-exclusions-and-guard.md)
-- **Gate File**: [task.324.gate.2.ci-skip-exclusions-and-guard.yml](./task.324.gate.2.ci-skip-exclusions-and-guard.yml)
+- **Full Report**: [task.324.qa.3.ci-skip-exclusions-and-guard.md](./task.324.qa.3.ci-skip-exclusions-and-guard.md)
+- **Gate File**: [task.324.gate.3.ci-skip-exclusions-and-guard.yml](./task.324.gate.3.ci-skip-exclusions-and-guard.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 9,253 (full suite); 149 in the templates
+- **Tests Executed**: 9,261 (full suite, 0 fail); 62 guard tests
 - **Phases Verified**: 4/4
-- **Critical Issues**: 1 high (plus 1 medium, 2 low)
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: FAIL, Maintainability: PASS
+- **Critical Issues**: 0 high (1 medium, 1 low)
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
-- TASK-324-QA-3 (high): the guard resolves DOCS_PATTERNS/CODE_PATTERNS across every step of the changes job, so a sibling step's value gives a false pass.
-- TASK-324-QA-4 (medium): the escape refusal fires on values no rule reads, so a valid other workflow makes the guard exit 2.
-- TASK-324-QA-5, -6 (low): the refusal names no line; job- plus step-level env is refused.
+- TASK-324-QA-7 (medium): a step that only names the classifier counts as running it (exit 2).
+- TASK-324-QA-8 (low): every changes-job run: is unquoted while selecting the runner (exit 2 on a YAML-only escape).
 
 <!-- change-log-start -->
 ## Change Log
@@ -533,6 +532,8 @@ A false finding of the guard is fixed forward; the accept list covers it meanwhi
 | 2026-11-29 |         | QA findings fixed (cycle 1): guard reads workflow-level DOCS/CODE_PATTERNS; unsupported escapes and unreadable workflow files exit 2 — 1 iteration | qa-fix |
 | 2026-11-29 |         | QA gate FAIL (70/100) — 4 findings (1 high, 1 medium, 2 low). Status → in-progress | qa-task |
 | 2026-11-29 |         | QA findings fixed (cycle 2): patterns resolved for the classifier step only (workflow → job → step); unsupported escapes refused only where a rule reads them, with the line. Status → ready-for-review — 1 iteration | qa-fix |
+| 2026-11-29 |         | QA gate CONCERNS (85/100) — 2 findings (1 medium, 1 low) | qa-task |
+| 2026-11-29 |         | QA findings fixed (cycle 3): the classifier step is the one whose run: invokes it (not mentions it), matched on source text — 1 iteration | qa-fix |
 <!-- change-log-end -->
 
 ---

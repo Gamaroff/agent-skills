@@ -428,6 +428,43 @@ test("exit 2: two steps of the changes job run the classifier, with the line nam
   );
 });
 
+// A step that names the classifier without running it is not the classifier step (TASK-324-QA-7).
+test("a sibling step that only mentions the classifier is not a second runner", () => {
+  for (const run_ of [
+    "shellcheck scripts/ci/classify-changes.sh",
+    "cat scripts/ci/classify-changes.sh | head",
+    // A block scalar keeps its comments for the shell; the plain-scalar reader already drops them.
+    "|\n          echo ok # skip; bash scripts/ci/classify-changes.sh",
+  ]) {
+    const sib = `      - name: mention\n        run: ${run_}\n`;
+    passes(run({ [WF]: withSibling(wf(), sib) }));
+  }
+});
+
+test("the classifier step is found however its run: invokes it", () => {
+  for (const run_ of [
+    "./scripts/ci/classify-changes.sh",
+    "cd . && bash -e scripts/ci/classify-changes.sh",
+    "source scripts/ci/classify-changes.sh",
+  ]) {
+    passes(
+      run({
+        [WF]: wf().replace(
+          "run: bash scripts/ci/classify-changes.sh",
+          `run: ${run_}`,
+        ),
+      }),
+    );
+  }
+});
+
+// Selecting the runner reads source text, so a sibling run: is never unquoted (TASK-324-QA-8).
+test("a YAML-only escape in a sibling step's run: does not refuse the file", () => {
+  const sib =
+    '      - name: banner\n        run: "printf \\"\\e[32mstart\\""\n';
+  passes(run({ [WF]: withSibling(wf(), sib) }));
+});
+
 // ── Rule 5 ───────────────────────────────────────────────────────────────────────────────────
 
 const READERS = [
