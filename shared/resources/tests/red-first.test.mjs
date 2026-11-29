@@ -456,6 +456,89 @@ test("a TAP stream with no plan line → no-report, exit 2, nothing written; a r
   assert.deepEqual(JSON.parse(fs.readFileSync(out, "utf8")), []);
 });
 
+test("real node TAP: a file that fails to load in its own tree too → own-load-failure, exit 2, nothing written; one that loads there → its tests listed load-failure", (t) => {
+  const dir = scratch(t);
+  const file = "lf.test.mjs";
+  const run = (src) => {
+    fs.writeFileSync(path.join(dir, file), src);
+    const env = { ...process.env };
+    delete env.NODE_TEST_CONTEXT;
+    return spawnSync(
+      process.execPath,
+      ["--test", "--test-reporter=tap", file],
+      {
+        cwd: dir,
+        encoding: "utf8",
+        env,
+        timeout: SPAWN_TIMEOUT_MS,
+      },
+    ).stdout;
+  };
+  const write = (name, text) => {
+    const p = path.join(dir, name);
+    fs.writeFileSync(p, text);
+    return p;
+  };
+  const failing = write(
+    "lf.tap",
+    run(
+      'import "./missing-dep.mjs";\nimport { test } from "node:test";\ntest("x", () => {});\n',
+    ),
+  );
+  const loading = write(
+    "good.tap",
+    run('import { test } from "node:test";\ntest("x", () => {});\n'),
+  );
+  const baseTap = write("base.tap", "");
+  const out = path.join(dir, "names.json");
+  const tap = (own) =>
+    cli([
+      "tap",
+      "--file",
+      file,
+      "--base-tap",
+      baseTap,
+      "--head-tap",
+      failing,
+      "--own-tap",
+      own,
+      "--out",
+      out,
+      "--json",
+    ]);
+  // Must now catch: no run names the file's tests, so nothing may be listed as "no new tests"
+  // (T322-QA-11 — before, this was exit 0 and []).
+  const refused = tap(failing);
+  assert.equal(refused.status, 2, refused.stdout + refused.stderr);
+  assert.equal(refused.json.reason, "own-load-failure");
+  assert.equal(fs.existsSync(out), false);
+  // Must still list: the same head with an own tree that loads.
+  const listed = tap(loading);
+  assert.equal(listed.status, 0, listed.stdout + listed.stderr);
+  assert.deepEqual(JSON.parse(fs.readFileSync(out, "utf8")), [
+    { file, name: "x", result: "load-failure" },
+  ]);
+});
+
+test("check's ok message says a proof is read as written, not rerun", (t) => {
+  const dir = scratch(t);
+  const names = path.join(dir, "names.json");
+  fs.writeFileSync(
+    names,
+    JSON.stringify([{ file: A, name: "t", result: "red" }]),
+  );
+  const report = path.join(dir, "report.md");
+  fs.writeFileSync(
+    report,
+    "| File | Test | On the merge base | Why | Proof |\n| :-- | :-- | :-- | :-- | :-- |\n" +
+      `| \`${A}\` | t | red | asserts | — |\n`,
+  );
+  const r = cli(["check", "--names", names, "--report", report, "--json"]);
+  assert.equal(r.json.reason, "ok", r.stdout + r.stderr);
+  // Must now say: ok is a claim about the table's grammar, not about any mutation run (T322-QA-13).
+  assert.match(r.json.message, /does not rerun a mutation/);
+});
+
 test("a load-failure entry with a proof → ok, and without one → unproven", (t) => {
   const names = [{ file: B, name: "negates", result: "load-failure" }];
   const proved = checkWith(

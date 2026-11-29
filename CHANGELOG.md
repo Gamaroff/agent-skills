@@ -15,14 +15,17 @@ All notable changes to this project will be documented in this file. Format foll
   `load-failure`. A test is named by its suite path (`suite > test`), and tests are counted, so a
   second test on a path the base has is listed. A moved test file is listed under its new path, and
   lines in a YAML diagnostic block are not read as tests, nor is a `describe` suite's own summary
-  line. A test file whose TAP has no plan line (the runner did not finish) is refused as
-  `no-report`, so the listing halts instead of reading it as a file that adds nothing.
+  line. `tap` lists tests only from a run that finished and loaded the file, and it refuses every
+  other run, so the listing halts instead of reading it as a file that adds nothing. A run with no
+  plan line is `no-report`. A file that fails to load over the merge base and in the head's own tree
+  is `own-load-failure`. The procedure links dependencies into both scratch worktrees.
   `red-first.js table` writes the QA
   report's rows and `red-first.js check` compares them with the list: `missing` names each test with
   no row, `unproven` each `green` or `load-failure` row with no proof of the form
   `<mutation> → <test that went red> → <outcome>` whose outcome is exactly `covered`, `no-tests` an
   empty list; every answer but
-  `ok` is a gate finding. `/qa-task` and `/qa-story` run it when a criterion asks for red-first
+  `ok` is a gate finding. `check` reads a proof as written and does not rerun the mutation, and its
+  `ok` says so. `/qa-task` and `/qa-story` run it when a criterion asks for red-first
   evidence. The listing block is run in a throwaway repository under bash and zsh.
 
 - **`roadmap-tick.js`: one engine writes the roadmap tick** (task 337). The tick of a merged roadmap

@@ -9,7 +9,7 @@ status: ready-for-review
 priority: Medium
 risk_level: low
 created: 2026-11-25
-updated: 2026-11-28
+updated: 2026-11-29
 estimated_effort_hours: 8
 github_issue: 942
 ---
@@ -416,24 +416,24 @@ A row form the script does not read is fixed forward.
 
 ## QA Testing Results
 
-**QA Status**: CONCERNS
+**QA Status**: FAIL
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-11-28
-**Quality Score**: 80/100
-**Gate Decision**: CONCERNS
+**Quality Score**: 60/100
+**Gate Decision**: FAIL
 
 ### QA Report
-- **Full Report**: [task.322.qa.3.review-evidence-is-complete-and-clean.md](./task.322.qa.3.review-evidence-is-complete-and-clean.md)
-- **Gate File**: [task.322.gate.3.review-evidence-is-complete-and-clean.yml](./task.322.gate.3.review-evidence-is-complete-and-clean.yml)
+- **Full Report**: [task.322.qa.4.review-evidence-is-complete-and-clean.md](./task.322.qa.4.review-evidence-is-complete-and-clean.md)
+- **Gate File**: [task.322.gate.4.review-evidence-is-complete-and-clean.yml](./task.322.gate.4.review-evidence-is-complete-and-clean.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 25 new tests (fast gate: 9114, 0 failures)
+- **Tests Executed**: 27 new tests (fast gate: 9116, 0 failures)
 - **Phases Verified**: 4/4
-- **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+- **Critical Issues**: 1
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: FAIL, Maintainability: CONCERNS
 
 ### Key Findings
-Cycle 2's four fixes hold, and each is mutation-proved. Three new gaps were found in `red-first.js`, each reproduced. One is medium: an empty TAP stream reads as "no new tests" (T322-QA-8). Two are low: suite summary lines are listed as tests (T322-QA-9), and `REASONS` leaves out `needs-own-tap` (T322-QA-10). The red-first table checks `ok` (25/25).
+Cycle 3's three fixes hold and are mutation-proved. One reproduced high: when a test file also fails to load in the head's own tree, `tap` lists nothing at exit 0, so its tests leave the list silently (T322-QA-11). The procedure links dependencies into one worktree of two (T322-QA-12, medium), which makes that the normal path for a suite that needs dependencies. `check` grades a proof's grammar, not its execution, and nothing says so (T322-QA-13, low, advisory). The red-first table checks `ok` (27/27).
 
 <!-- change-log-start -->
 ## Change Log
@@ -450,6 +450,8 @@ Cycle 2's four fixes hold, and each is mutation-proved. Three new gaps were foun
 | 2026-11-28 |         | QA findings fixed — T322-QA-4 to T322-QA-7, 3 new tests, 1 iteration | qa-fix |
 | 2026-11-28 |         | QA gate CONCERNS (80/100) — 3 findings | qa-task |
 | 2026-11-28 |         | QA findings fixed — T322-QA-8 to T322-QA-10, 2 new tests, 1 iteration | qa-fix |
+| 2026-11-28 |         | QA gate FAIL (60/100) — 3 findings; Status → In Progress | qa-task |
+| 2026-11-29 |         | QA findings fixed — T322-QA-11 to T322-QA-13, 2 new tests, 1 iteration; Status → Ready for Review | qa-fix |
 <!-- change-log-end -->
 
 ---

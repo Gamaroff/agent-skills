@@ -46,7 +46,8 @@
  *   ok           0   every entry has a row, and every `green` or `load-failure` row names a proof
  *   usage        2   an unreadable or malformed input, or a bad argument
  *
- * `tap` answers `ok` (exit 0), `usage` (2), `no-report` (2) or `needs-own-tap` (3).
+ * `tap` answers `ok` (exit 0), `usage` (2), `no-report` (2), `own-load-failure` (2) or
+ * `needs-own-tap` (3); which stream shapes it accepts is one closed table, above tapEntries.
  *
  * A row is a line of a Markdown table whose header names a `File` and a `Test` column, outside any
  * fenced block (the fence rule of `criteria-section.js`). The key is the file and the test name,
@@ -74,6 +75,7 @@ const REASONS = Object.freeze([
   "no-tests",
   "usage",
   "no-report",
+  "own-load-failure",
   "needs-own-tap",
 ]);
 const COLUMNS = Object.freeze([
@@ -97,6 +99,8 @@ class NeedsOwnTap extends Error {}
 // A head or own TAP stream with no top-level plan: the runner did not finish. Exit 2, like a usage
 // error, because nothing was read; its own reason, because the remedy is to rerun, not to fix a call.
 class NoReport extends Error {}
+// The head failed to load over the merge base AND in its own tree: no stream names its tests. Exit 2.
+class OwnLoadFailure extends Error {}
 
 // ---- keys ------------------------------------------------------------------------------------
 
@@ -301,7 +305,7 @@ function check(names, markdown) {
     exitCode: 0,
     missing,
     unproven,
-    message: `every one of ${total} new test(s) has a row; every green or load-failure row names a proof`,
+    message: `every one of ${total} new test(s) has a row; every green or load-failure row names a proof (proofs are read as written: check does not rerun a mutation)`,
   };
 }
 
@@ -440,28 +444,67 @@ function readRequired(file, label) {
   }
 }
 
+/**
+ * What one TAP stream shows about its run, from the two facts node writes: a top-level plan at the end
+ * of every run it finishes, and one top-level `not ok` under the file's own name when the file does
+ * not load.
+ *   unfinished    no plan: the runner was killed, crashed or never started
+ *   load-failure  planned, and the file did not load: its tests are not in the stream
+ *   finished      planned, and the file loaded: every test it holds is in the stream
+ */
+function streamState(text, file) {
+  if (!hasPlan(text)) return "unfinished";
+  return isLoadFailure(readTap(text), file) ? "load-failure" : "finished";
+}
+
+/**
+ * The accepted shapes, a closed set: `tap` lists tests from a `finished` stream and from nothing else.
+ *
+ *   head          own              answer
+ *   finished      (any, unread)    the head's new tests, red or green
+ *   load-failure  finished         the own stream's new tests, each `load-failure`
+ *   load-failure  (none given)     needs-own-tap, exit 3
+ *   load-failure  load-failure     own-load-failure, exit 2: the file loads in neither tree, so no
+ *                                  stream names its tests (a missing dependency link, T322-QA-12)
+ *   load-failure  unfinished       no-report, exit 2
+ *   unfinished    (any)            no-report, exit 2
+ *
+ * Every refusal names the file. Before this table, three cycles each found one more shape that listed
+ * nothing at exit 0 — an empty stream, an unfinished one, an own tree that also failed to load
+ * (T322-QA-8, -11); a closed set refuses the shapes nobody has named yet. A finished stream with no
+ * test lines is a file that holds no tests, and lists nothing. The base stream is only subtracted: a
+ * base that did not finish or did not load lists too much, never too little, so it is not refused.
+ */
 function tapEntries(file, baseTap, headTap, ownTap) {
   const base = readTap(baseTap).filter((l) => !sameFile(l.name, file));
-  // An empty or cut-off stream would list nothing, exactly like a file that adds nothing (T322-QA-8).
-  if (!hasPlan(headTap))
-    throw new NoReport(
-      `${file}: the head's TAP has no plan line (1..N) — the runner did not finish; rerun it and read its stderr`,
+  const head = streamState(headTap, file);
+  if (head === "finished")
+    return newTests(file, base, readTap(headTap), (l) =>
+      l.ok || l.directive ? "green" : "red",
     );
-  const head = readTap(headTap);
-  if (isLoadFailure(head, file)) {
-    if (ownTap === null)
-      throw new NeedsOwnTap(
-        `${file} failed to load over the merge base: run it in the head's own tree and pass --own-tap`,
-      );
-    if (!hasPlan(ownTap))
-      throw new NoReport(
-        `${file}: the head's own TAP has no plan line (1..N) — the runner did not finish; rerun it and read its stderr`,
-      );
-    const own = readTap(ownTap).filter((l) => !sameFile(l.name, file));
-    return newTests(file, base, own, () => "load-failure");
-  }
-  return newTests(file, base, head, (l) =>
-    l.ok || l.directive ? "green" : "red",
+  const rerun = "rerun it and read its stderr";
+  if (head === "unfinished")
+    throw new NoReport(
+      `${file}: the head's TAP has no plan line (1..N) — the runner did not finish; ${rerun}`,
+    );
+  if (ownTap === null)
+    throw new NeedsOwnTap(
+      `${file} failed to load over the merge base: run it in the head's own tree and pass --own-tap`,
+    );
+  const own = streamState(ownTap, file);
+  if (own === "unfinished")
+    throw new NoReport(
+      `${file}: the head's own TAP has no plan line (1..N) — the runner did not finish; ${rerun}`,
+    );
+  if (own === "load-failure")
+    throw new OwnLoadFailure(
+      `${file} does not load in the head's own tree either, so no run names its tests — link the project's dependencies into both worktrees, or fix the file; ${rerun}`,
+    );
+  return newTests(
+    file,
+    base,
+    readTap(ownTap).filter((l) => !sameFile(l.name, file)),
+    () => "load-failure",
   );
 }
 
@@ -584,6 +627,13 @@ function main(argv) {
     }
     throw new UsageError(`unknown command: ${opts.cmd ?? "(none)"}`);
   } catch (err) {
+    if (err instanceof OwnLoadFailure) {
+      return emit(opts.json, {
+        reason: "own-load-failure",
+        exitCode: 2,
+        message: err.message,
+      });
+    }
     if (err instanceof NoReport) {
       return emit(opts.json, {
         reason: "no-report",

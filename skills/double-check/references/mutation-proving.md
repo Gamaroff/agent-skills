@@ -566,9 +566,12 @@ exists only under another suite. Tests are counted, so a second test with a suit
 path the base already has is new, and one path listed for several tests takes the
 result that needs a proof. Lines in a test's YAML diagnostic block are not tests,
 and neither is a suite's own summary line (node marks it `type: 'suite'`): a suite
-fails only when a test in it fails. A run whose TAP has no top-level plan (`1..N`)
-did not finish, so `tap` refuses it (`no-report`) and the block halts, rather than
-read it as a file that adds nothing. A moved test file is a new path: every test in
+fails only when a test in it fails. `tap` lists tests only from a run that
+finished and loaded the file, and it refuses every other run, so the block halts
+and never reads it as a file that adds nothing. A run whose TAP has no top-level
+plan (`1..N`) did not finish (`no-report`). A file that fails to load over the
+merge base and also in the head's own tree has no run that names its tests
+(`own-load-failure`). A moved test file is a new path: every test in
 it is listed. Each
 new test gets a result, measured with **the head's test file over the merge base's
 source**:
@@ -630,9 +633,12 @@ git worktree remove --force "$SCRATCH/base"
 echo "names: $OUT"
 ```
 
-The worktree has no installed dependencies. A suite that needs them gets a link:
-`ln -s "$PWD/node_modules" "$SCRATCH/base/node_modules"` after the `worktree add`,
-removed with the worktree. Run it where the project runs heavy jobs: only the test
+Neither worktree has installed dependencies: `$SCRATCH/base`, and `$SCRATCH/head`,
+which the block adds when a file fails to load. A suite that needs them gets a link
+in each, after its `worktree add`: `ln -s "$PWD/node_modules" "$SCRATCH/base/node_modules"`
+and the same for `$SCRATCH/head`. Each link is removed with its worktree. Without
+the head's link, every file that fails over the merge base also fails in its own
+tree, and `tap` halts the block with `own-load-failure`. Run it where the project runs heavy jobs: only the test
 files the branch adds or changes are run, but a slow suite is still slow.
 
 **The table.** `red-first.js table --names <out>` prints one row per new test, in
@@ -652,7 +658,9 @@ Read `reason`: `ok` meets the criterion; `missing` names each test with no row,
 `no-tests` says the list is empty — a branch that adds no test cannot meet the
 criterion, and a broken listing reads the same. Every answer but `ok` is a gate
 finding. Write the missing rows or proofs, then run the check again; never trim the
-list to fit the table.
+list to fit the table. The check reads each proof as written: it confirms the
+proof names a mutation and a red test, not that the mutation ran. Its `ok` message
+says so. Running the mutation is QA's work, and the report is where QA records it.
 
 ## Recording it
 
