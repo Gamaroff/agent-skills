@@ -1142,17 +1142,103 @@ run_task276_scenarios() {
   OUT=$(adv --newest-dod "$D/does-not-exist"); [ -z "$OUT" ] && pass "[$SH] --newest-dod on a missing directory prints nothing" || fail "[$SH] --newest-dod missing" "got $OUT"
 }
 
+# ── 18. task 323 — what makes a skill-load record invalid ───────────────────────
+# skill-resolution.js `check` records `skill_loads.<name>`; `loaded` reads it. Three lock writes
+# make a record stale: a cleared pause keeps its time as `last_pause_at`; a --restore from a
+# snapshot drops `skill_loads` (a new session); a finalise hold on a DoD that was read and is not
+# accepted drops `skill_loads.finalise` (the next finalise run needs its own load).
+run_task323_scenarios() {
+  local SH="$1" D L S DOC RC
+  D="$TMPDIR_TEST/t323-$SH"; mkdir -p "$D/state"
+  L="$D/state/lock.json"; S="$D/state/snap.json"
+  DOC="$D/task.5.x"; mkdir -p "$DOC"
+  adv() { PIPELINE_LOCK="$L" PIPELINE_HALT_SNAPSHOT="$S" "$SH" "$SCRIPT" "$@"; }
+  loads='{"finalise":{"at":"2026-11-10T00:00:05Z","reason":"repo"},"qa-task":{"at":"2026-11-10T00:00:05Z","reason":"repo"}}'
+
+  # 18a. clear_pause keeps the pause's time.
+  printf '{"task_or_story_directory":"%s","current_step":5,"skill_loads":%s,"paused":{"at":"2026-11-10T00:00:09Z","step":5,"reason":"precompact"}}\n' "$DOC" "$loads" > "$L"
+  adv --clear-pause >/dev/null 2>&1; RC=$?
+  if [ "$RC" -eq 0 ] && [ "$(jq -c '[has("paused"), .last_pause_at, (.skill_loads | keys)]' "$L")" = '[false,"2026-11-10T00:00:09Z",["finalise","qa-task"]]' ]; then
+    pass "[$SH] t323: --clear-pause keeps the pause's time as last_pause_at and leaves skill_loads for loaded to judge"
+  else
+    fail "[$SH] t323: clear_pause keeps last_pause_at" "rc=$RC lock=$(jq -c . "$L" 2>/dev/null)"
+  fi
+
+  # 18a2. A mark with no `at` stamps the moment it is cleared — never null, which every earlier
+  # load would pass, and never the older pause it replaces (QA cycle 1, T323-QA-3).
+  printf '{"task_or_story_directory":"%s","current_step":5,"skill_loads":%s,"last_pause_at":"2026-11-10T00:00:01Z","paused":{"step":5,"reason":"precompact"}}\n' "$DOC" "$loads" > "$L"
+  BEFORE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  adv --clear-pause >/dev/null 2>&1; RC=$?
+  GOT=$(jq -r '.last_pause_at // "null"' "$L" 2>/dev/null)
+  if [ "$RC" -eq 0 ] && [ "$(jq -r 'has("paused")' "$L")" = false ] \
+     && printf '%s' "$GOT" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$' \
+     && ! [[ "$GOT" < "$BEFORE" ]]; then
+    pass "[$SH] t323: a paused mark with no at stamps the clear time as last_pause_at"
+  else
+    fail "[$SH] t323: no-at mark stamps the clear time" "rc=$RC last_pause_at=$GOT before=$BEFORE"
+  fi
+
+  # 18b. --restore from a snapshot drops skill_loads.
+  rm -f "$L"
+  printf '{"task_or_story_directory":"%s","current_step":5,"skill_loads":%s,"halted_at":"t","halt_reason":"loop-limit","halt_step":"5"}\n' "$DOC" "$loads" > "$S"
+  adv --restore "$DOC" >/dev/null 2>&1; RC=$?
+  if [ "$RC" -eq 0 ] && [ "$(jq -c '[has("skill_loads"), .current_step]' "$L")" = '[false,5]' ]; then
+    pass "[$SH] t323: --restore from a snapshot drops skill_loads (the session is a new one)"
+  else
+    fail "[$SH] t323: restore drops skill_loads" "rc=$RC lock=$(jq -c . "$L" 2>/dev/null)"
+  fi
+
+  # 18c. A finalise hold on a DoD that reads not-accepted drops only the finalise record.
+  printf '**Final Status:** ❌ GAPS\n' > "$DOC/task.5.dod.1.n.md"
+  printf '{"task_or_story_directory":"%s","current_step":7,"skill_loads":%s}\n' "$DOC" "$loads" > "$L"
+  adv --skill finalise --dod "$DOC/task.5.dod.1.n.md" >/dev/null 2>&1; RC=$?
+  if [ "$RC" -eq 0 ] && [ "$(jq -c '[.current_step, (.skill_loads | keys)]' "$L")" = '[7,["qa-task"]]' ]; then
+    pass "[$SH] t323: a finalise hold on a gaps DoD drops skill_loads.finalise, holds at 7, keeps the other records"
+  else
+    fail "[$SH] t323: gaps hold drops the finalise record" "rc=$RC lock=$(jq -c . "$L" 2>/dev/null)"
+  fi
+
+  # 18d. The other hold arms say nothing about a run: the record stays.
+  for arm in none empty missing; do
+    printf '{"task_or_story_directory":"%s","current_step":7,"skill_loads":%s}\n' "$DOC" "$loads" > "$L"
+    case $arm in
+      none) adv --skill finalise 2>"$D/err" >/dev/null ;;
+      empty) adv --skill finalise --dod "" 2>"$D/err" >/dev/null ;;
+      missing) adv --skill finalise --dod "$DOC/no-such-dod.md" 2>"$D/err" >/dev/null ;;
+    esac
+    # Anti-vacuity: the hold ran (its own stderr line), so "kept" is the hold keeping it.
+    if grep -q 'finalise not accepted' "$D/err" \
+       && [ "$(jq -c '[.current_step, (.skill_loads | keys)]' "$L")" = '[7,["finalise","qa-task"]]' ]; then
+      pass "[$SH] t323: a finalise hold with $arm --dod keeps skill_loads.finalise"
+    else
+      fail "[$SH] t323: $arm-arm hold keeps the record" "lock=$(jq -c . "$L" 2>/dev/null)"
+    fi
+  done
+
+  # 18e. An accepted advance keeps it.
+  printf '**Final Status:** ✅ ACCEPTED\n' > "$DOC/task.5.dod.2.n.md"
+  printf '{"task_or_story_directory":"%s","current_step":7,"skill_loads":%s}\n' "$DOC" "$loads" > "$L"
+  adv --skill finalise --dod "$DOC/task.5.dod.2.n.md" >/dev/null 2>&1; RC=$?
+  if [ "$RC" -eq 0 ] && [ "$(jq -c '[.current_step, (.skill_loads | keys)]' "$L")" = '[8,["finalise","qa-task"]]' ]; then
+    pass "[$SH] t323: an accepted finalise advance moves to 8 and keeps skill_loads.finalise"
+  else
+    fail "[$SH] t323: accepted advance keeps the record" "rc=$RC lock=$(jq -c . "$L" 2>/dev/null)"
+  fi
+}
+
 run_restore_scenarios bash
 run_no_lock_split bash
 run_complete_records bash
 run_paused_mark_scenarios bash
 run_task276_scenarios bash
+run_task323_scenarios bash
 if command -v zsh >/dev/null 2>&1; then
   run_restore_scenarios zsh
   run_no_lock_split zsh
   run_complete_records zsh
   run_paused_mark_scenarios zsh
   run_task276_scenarios zsh
+  run_task323_scenarios zsh
 else
   echo "  SKIP  zsh interpreter pass for scenarios 13-16 (zsh not on this host)"
 fi

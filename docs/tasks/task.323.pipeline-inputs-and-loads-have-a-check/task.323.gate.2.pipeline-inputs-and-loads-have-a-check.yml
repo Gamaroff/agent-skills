@@ -1,0 +1,91 @@
+schema: 2
+task: 'task.323.pipeline-inputs-and-loads-have-a-check'
+task_title: "The QA loop's globs have a command, and a skill load leaves a record"
+gate: FAIL
+status_reason: 'Cycle 1 fixed T323-QA-1 and T323-QA-3, but the T323-QA-1 fix introduced a high defect. A lock with an unreadable pause time now refuses every load, and no writer ever replaces that value, so it never recovers (CR-1, reproduced by execution). The combined fixes also refuse the very load that clears a pause with no time (CR-2, reproduced). T323-QA-2 (criterion reworded with no approver) is still open. All three lock changes are mutation-proven against this head.'
+reviewer: 'QA Engineer'
+head: 'be48a8376297e7ce6fd6fd872f7ea465d5e584ff'
+updated: '2026-11-29T11:05:00Z'
+
+top_issues:
+  - id: 'T323-QA-4'
+    severity: high
+    file: 'shared/resources/skill-resolution.js'
+    finding: 'judgeLoaded (line 268) treats an unreadable pause as invalidating every load, and nothing rewrites it: clear_pause returns early when paused is not an object, and restore_lock keeps last_pause_at. Reproduced: with last_pause_at null (which clear_pause at 7d5fd74e8 on this branch wrote) or "soon", check then loaded gives not-recorded, and still does after a second check+loaded. The reviewer also reproduced it with paused.at "" or 1764000000, and with paused true. This makes false the task section 10 mitigation that one more load lets the run go on, and the Step 7/8 loaded items could never pass. Introduced by the cycle 1 fix. Origin: code-review CR-1 (high, high), reproduced by QA.'
+    suggested_action: 'When recordLoad clears the pause, also rewrite an unreadable last_pause_at (and drop a paused that is not an object) to a readable time strictly earlier than the record. Add lifecycle tests: check, loaded, check, loaded on each unreadable shape; the second loaded must read recorded.'
+    suggested_owner: dev
+    status: open
+  - id: 'T323-QA-5'
+    severity: medium
+    file: 'shared/resources/advance-pipeline-lock.sh'
+    finding: 'clear_pause (line 624) stamps a no-at mark with the clear time in whole seconds; recordLoad then writes at in the same second, and judgeLoaded requires strictly later. So the load that clears the mark is refused at once. Reproduced: paused:{step:7,reason:"precompact"}, first load not-recorded (last_pause_at = at = 10:52:54Z), second load a second later recorded. Two cycle 1 fixes combined (T323-QA-1 strict compare, T323-QA-3 stamp). Origin: code-review CR-2 (medium, high), reproduced by QA.'
+    suggested_action: 'Stamp the cleared pause strictly before the record (for example pass the record time minus one second, or have recordLoad write the stamp), and test check-then-loaded on a no-at mark in a single pass.'
+    suggested_owner: dev
+    status: open
+  - id: 'T323-QA-2'
+    severity: medium
+    file: 'docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.pipeline-inputs-and-loads-have-a-check.md'
+    finding: 'Re-measured against the merge base this cycle: success criterion Functional #3 still reads "keep their outcomes. Their globs now come from skills-config.yaml..." where the merge base reads "pass unchanged", with no approver. criteria-drift.js still reads clean, falling back to review-commit 7d5fd74e8 because reviewed_blob ce9af07e is not in the object store.'
+    suggested_action: 'Owner decision: approve the reworded criterion or reject it. qa-fix cannot supply an approval.'
+    suggested_owner: po
+    status: open
+  - id: 'T323-QA-6'
+    severity: low
+    file: 'shared/resources/tests/skill-resolution.test.mjs'
+    finding: 'The cycle 1 tests call judgeLoaded on static locks only and never run check after an unreadable pause, so they assert the state is refused and never that it can be left. That is why T323-QA-4 and T323-QA-5 pass the suite. Origin: code-review CR-3 (low, medium).'
+    suggested_action: 'Lifecycle tests: check, loaded, check, loaded on each unreadable or missing-time pause.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 60
+
+evidence:
+  tests_reviewed: 80
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: [2, 3]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: true
+    boundary_signals: []
+    notes: 'No new boundary this cycle: the fix changed the pause comparison and the clear stamp only. The qa-test-globs.js --root probe from cycle 1 (10 executed, 0 escaped, out of contract) still covers the one path input. T323-QA-4 is a liveness defect, not a security one.'
+  performance:
+    status: PASS
+    notes: 'Unchanged: one small JSON read and write per load.'
+  reliability:
+    status: FAIL
+    notes: 'T323-QA-4: an unreadable pause blocks every load permanently. T323-QA-5: the load that clears a no-at mark is refused once.'
+  maintainability:
+    status: CONCERNS
+    notes: 'T323-QA-6: tests judge static locks, not the check/loaded lifecycle.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T323-QA-4 and T323-QA-5 with lifecycle tests (T323-QA-6); get the owner decision for T323-QA-2'
+      refs: ['shared/resources/skill-resolution.js', 'shared/resources/advance-pipeline-lock.sh', 'shared/resources/tests/skill-resolution.test.mjs']
+  future:
+    - action: 'criteria-drift.js falls back to review-commit when reviewed_blob is absent from the object store, and that commit can already hold post-review edits. It read clean over a real rewording here, in both cycles. Fall back to the merge base, or refuse, when the stamped blob cannot be read.'
+      refs: ['shared/resources/criteria-drift.js']
+      remedy: unverified
+    - action: 'Carried from cycle 1, advisory: CR-3 (Step 7/8 loaded calls pass no --root), CR-4 (unparseable lock reads as no-lock silently), CR-5 (route block echoes ROUTE= on a classifier throw).'
+      refs: ['shared/resources/develop-pipeline-step-7-finalise.md', 'shared/resources/skill-resolution.js', 'shared/resources/develop-pipeline-step-5-6-qa-loop.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: NOT_READY
+  production: NOT_READY
+  conditions: ['T323-QA-4 fixed', 'T323-QA-5 fixed', 'owner decision on criterion Functional #3']

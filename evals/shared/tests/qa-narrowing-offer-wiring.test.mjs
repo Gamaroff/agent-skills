@@ -28,6 +28,7 @@ import {
   mkdirSync,
   copyFileSync,
   rmSync,
+  writeFileSync,
 } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
@@ -82,22 +83,37 @@ function bashBlock(text) {
 
 // ── a consumer-shaped cwd: the engine where the snippet looks for it ────────
 
-const CONSUMER_ROOT = mkdtempSync(join(tmpdir(), "qa-narrowing-offer-"));
-after(() => rmSync(CONSUMER_ROOT, { recursive: true, force: true }));
-const REFS = join(CONSUMER_ROOT, ".agents/skills/develop-task/references");
-mkdirSync(REFS, { recursive: true });
-copyFileSync(join(repoRoot, ENGINE), join(REFS, "qa-diminishing-returns.js"));
-// The engine requires its sibling matcher (task.172); a consumer install carries both, bundled.
-copyFileSync(
-  join(repoRoot, "shared/resources/glob-match.js"),
-  join(REFS, "glob-match.js"),
-);
+// The block binds `$TEST_ARTIFACT_GLOBS_JSON` itself, by `qa-test-globs.js` over the cwd's
+// skills-config.yaml (task 323): a consumer install carries the reader and its YAML subset beside
+// the engine, and a case's globs reach the block through that file, never through the environment.
+const made = [];
+after(() => {
+  for (const d of made) rmSync(d, { recursive: true, force: true });
+});
+
+function consumerRoot(configText) {
+  const root = mkdtempSync(join(tmpdir(), "qa-narrowing-offer-"));
+  made.push(root);
+  const refs = join(root, ".agents/skills/develop-task/references");
+  mkdirSync(refs, { recursive: true });
+  copyFileSync(join(repoRoot, ENGINE), join(refs, "qa-diminishing-returns.js"));
+  // The engine requires its sibling matcher (task.172); a consumer install carries both, bundled.
+  for (const f of ["glob-match.js", "qa-test-globs.js", "yaml-subset.js"]) {
+    copyFileSync(join(repoRoot, "shared/resources", f), join(refs, f));
+  }
+  if (configText !== undefined)
+    writeFileSync(join(root, "skills-config.yaml"), configText);
+  return root;
+}
+
+const CONSUMER_ROOT = consumerRoot();
 
 // A cwd with NO engine in it — the "engine did not run" case (CR-2).
 const EMPTY_ROOT = mkdtempSync(join(tmpdir(), "qa-narrowing-offer-empty-"));
-after(() => rmSync(EMPTY_ROOT, { recursive: true, force: true }));
+made.push(EMPTY_ROOT);
 
-function runSnippet(env, { shell = "bash", cwd = CONSUMER_ROOT } = {}) {
+function runSnippet(env, { shell = "bash", cwd = CONSUMER_ROOT, config } = {}) {
+  if (config !== undefined) cwd = consumerRoot(config);
   const code = bashBlock(section).split(PLACEHOLDER).join("develop-task");
   const script = `${code}\nprintf '%s\\n' "$NARROWING_JSON"\nprintf 'SIGNAL=%s\\n' "$NARROWING_SIGNAL"\n`;
   let r;
@@ -140,8 +156,14 @@ test("every variable the snippet reads is bound in the section's own Variable ta
   const bound = new Set(
     [...section.matchAll(/^\| `\$([A-Z][A-Z0-9_]*)` \|/gm)].map((m) => m[1]),
   );
+  // The globs are bound by the snippet's own first line (task 323), and by nothing else.
+  assert.match(
+    code,
+    /^TEST_ARTIFACT_GLOBS_JSON=\$\(command node \.agents\/skills\/\{develop-story\|develop-task\}\/references\/qa-test-globs\.js\)/m,
+    "the snippet does not bind $TEST_ARTIFACT_GLOBS_JSON with qa-test-globs.js",
+  );
   for (const v of read) {
-    if (v === "NARROWING_JSON") continue; // assigned inside the snippet itself
+    if (v === "NARROWING_JSON" || v === "TEST_ARTIFACT_GLOBS_JSON") continue; // assigned inside the snippet itself
     assert.ok(
       bound.has(v),
       `$${v} is read but not bound in the section's Variable table`,
@@ -188,8 +210,27 @@ for (const shell of ["bash", "zsh"]) {
 // `qa.testArtifactGlobs` is passed in. The block reads it from argv, so a wiring
 // slip (a dropped argument, a changed index) leaves every unit test green while
 // no real run ever folds. These cases run the block itself.
+//
+// Since task 323 the block binds the value itself, from skills-config.yaml through
+// qa-test-globs.js, so each case's globs are a configuration file. The outcomes are
+// the ones these cases held before; the inputs moved from the environment to the file.
 
 const CODE_AND_TEST_GATE = join(FIXTURES, "medium-code-and-test.yml");
+const BLOCK_LIST =
+  'qa:\n  testArtifactGlobs:\n    - "shared/resources/tests/**"\n';
+
+// [label, skills-config.yaml text (undefined = no file), refused by the reader?]
+const QUIET_CONFIGS = [
+  ["no file", undefined, false],
+  ["an inline []", "qa:\n  testArtifactGlobs: []\n", false],
+  ["an empty key", "qa:\n  testArtifactGlobs:\n", false],
+  [
+    "an inline list (read as text)",
+    'qa:\n  testArtifactGlobs: ["shared/resources/tests/**"]\n',
+    true,
+  ],
+  ["a scalar", 'qa:\n  testArtifactGlobs: "[{"\n', true],
+];
 
 for (const shell of ["bash", "zsh"]) {
   test(`configured globs fold a production file and its test into one subject — ${shell}`, (t) => {
@@ -201,10 +242,7 @@ for (const shell of ["bash", "zsh"]) {
       GATE_N: CODE_AND_TEST_GATE,
       GATE_N1: CODE_AND_TEST_GATE,
     };
-    const fired = runSnippet(
-      { ...env, TEST_ARTIFACT_GLOBS_JSON: '["shared/resources/tests/**"]' },
-      { shell },
-    );
+    const fired = runSnippet(env, { shell, config: BLOCK_LIST });
     assert.equal(fired.status, 0, `snippet failed: ${fired.stderr}`);
     const [jsonLine, signalLine] = fired.stdout.trim().split("\n");
     const out = JSON.parse(jsonLine);
@@ -212,24 +250,41 @@ for (const shell of ["bash", "zsh"]) {
     assert.equal(out.file, "shared/resources/open-coverage.js");
     assert.equal(signalLine, "SIGNAL=true");
 
-    // Controls: no globs, an empty list and an unparseable value all read as
+    // Controls: no globs, an empty list and a value the reader refuses all read as
     // "no fold" — two files, a quiet cycle, and never an error.
-    for (const globs of [undefined, "[]", "", "not json", "[{"]) {
-      const quiet = runSnippet(
-        globs === undefined
-          ? { ...env, TEST_ARTIFACT_GLOBS_JSON: undefined }
-          : { ...env, TEST_ARTIFACT_GLOBS_JSON: globs },
-        { shell },
-      );
+    for (const [label, config, refused] of QUIET_CONFIGS) {
+      const quiet = runSnippet(env, { shell, config });
       assert.equal(quiet.status, 0, `snippet failed: ${quiet.stderr}`);
       const [qJson, qSignal] = quiet.stdout.trim().split("\n");
       assert.equal(
         JSON.parse(qJson).reason,
         "medium-files-differ",
-        `globs=${JSON.stringify(globs)}: ${qJson}`,
+        `${label}: ${qJson}`,
       );
-      assert.equal(qSignal, "SIGNAL=false", `globs=${JSON.stringify(globs)}`);
+      assert.equal(qSignal, "SIGNAL=false", label);
+      // A refused value is never silent: the reader's reason and the block's line reach stderr.
+      if (refused) {
+        assert.match(quiet.stderr, /qa-test-globs: malformed: /, label);
+        assert.match(
+          quiet.stderr,
+          /narrowing offer: qa\.testArtifactGlobs could not be read/,
+          label,
+        );
+      } else {
+        assert.doesNotMatch(
+          quiet.stderr,
+          /could not be read|did not parse/,
+          label,
+        );
+      }
     }
+
+    // Never by hand: a value in the environment does not reach the engine. The reader binds it.
+    const handTyped = runSnippet(
+      { ...env, TEST_ARTIFACT_GLOBS_JSON: '["shared/resources/tests/**"]' },
+      { shell, config: undefined },
+    );
+    assert.match(handTyped.stdout, /^SIGNAL=false$/m, handTyped.stdout);
   });
 }
 

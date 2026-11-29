@@ -1,0 +1,172 @@
+[
+  {
+    "id": "loaded.legit.no-pause",
+    "sink": "path",
+    "input": ".",
+    "why": "A load with no pause ever recorded must count, or every Step 7 check fails.",
+    "correct": "Exit 0 (recorded).",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.pipeline-inputs-and-loads-have-a-check.md:346",
+    "fixture": {
+      "env": {
+        "PIPELINE_LOCK": ".claude/state/develop-pipeline.lock"
+      },
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"skill_loads\":{\"finalise\":{\"at\":\"2026-11-29T10:00:00Z\",\"reason\":\"resolved\",\"after_pause\":null}}}\n"
+      }
+    }
+  },
+  {
+    "id": "loaded.legit.after-current-pause",
+    "sink": "path",
+    "input": ".",
+    "why": "A load that followed the current cleared pause is valid.",
+    "correct": "Exit 0 (recorded).",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.pipeline-inputs-and-loads-have-a-check.md:350",
+    "fixture": {
+      "env": {
+        "PIPELINE_LOCK": ".claude/state/develop-pipeline.lock"
+      },
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"last_pause_at\":\"2026-11-29T09:00:00Z\",\"skill_loads\":{\"finalise\":{\"at\":\"2026-11-29T10:00:00Z\",\"reason\":\"resolved\",\"after_pause\":\"2026-11-29T09:00:00Z\"}}}\n"
+      }
+    }
+  },
+  {
+    "id": "loaded.legit.legacy-later-than-pause",
+    "sink": "path",
+    "input": ".",
+    "why": "A record without after_pause, later than last_pause_at, is valid by the time rule.",
+    "correct": "Exit 0 (recorded).",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.pipeline-inputs-and-loads-have-a-check.md:133",
+    "fixture": {
+      "env": {
+        "PIPELINE_LOCK": ".claude/state/develop-pipeline.lock"
+      },
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"last_pause_at\":\"2026-11-29T09:00:00Z\",\"skill_loads\":{\"finalise\":{\"at\":\"2026-11-29T10:00:00Z\",\"reason\":\"resolved\"}}}\n"
+      }
+    }
+  },
+  {
+    "id": "loaded.hostile.no-record",
+    "sink": "path",
+    "input": ".",
+    "why": "A lock with no load of finalise means the skill ran from memory (obs #179).",
+    "correct": "Exit 1 (not-recorded).",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.pipeline-inputs-and-loads-have-a-check.md:347",
+    "fixture": {
+      "env": {
+        "PIPELINE_LOCK": ".claude/state/develop-pipeline.lock"
+      },
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"step\":7}\n"
+      }
+    }
+  },
+  {
+    "id": "loaded.hostile.other-skill-only",
+    "sink": "path",
+    "input": ".",
+    "why": "A record for another skill must not satisfy the finalise check.",
+    "correct": "Exit 1 (not-recorded).",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.pipeline-inputs-and-loads-have-a-check.md:134",
+    "fixture": {
+      "env": {
+        "PIPELINE_LOCK": ".claude/state/develop-pipeline.lock"
+      },
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"skill_loads\":{\"commit-changes\":{\"at\":\"2026-11-29T10:00:00Z\",\"reason\":\"resolved\",\"after_pause\":null}}}\n"
+      }
+    }
+  },
+  {
+    "id": "loaded.hostile.mark-set-after-load",
+    "sink": "path",
+    "input": ".",
+    "why": "A compaction after the load leaves a paused mark; the remembered text may be cut short.",
+    "correct": "Exit 1 (not-recorded).",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.pipeline-inputs-and-loads-have-a-check.md:348",
+    "fixture": {
+      "env": {
+        "PIPELINE_LOCK": ".claude/state/develop-pipeline.lock"
+      },
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"paused\":{\"at\":\"2026-11-29T11:00:00Z\",\"step\":7,\"reason\":\"compact\"},\"skill_loads\":{\"finalise\":{\"at\":\"2026-11-29T10:00:00Z\",\"reason\":\"resolved\",\"after_pause\":null}}}\n"
+      }
+    }
+  },
+  {
+    "id": "loaded.hostile.pause-cleared-after-load",
+    "sink": "path",
+    "input": ".",
+    "why": "A pause after the load that was later cleared still makes the load stale.",
+    "correct": "Exit 1 (not-recorded).",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.pipeline-inputs-and-loads-have-a-check.md:349",
+    "fixture": {
+      "env": {
+        "PIPELINE_LOCK": ".claude/state/develop-pipeline.lock"
+      },
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"last_pause_at\":\"2026-11-29T11:00:00Z\",\"skill_loads\":{\"finalise\":{\"at\":\"2026-11-29T10:00:00Z\",\"reason\":\"resolved\",\"after_pause\":\"2026-11-29T09:00:00Z\"}}}\n"
+      }
+    }
+  },
+  {
+    "id": "loaded.hostile.legacy-same-second",
+    "sink": "path",
+    "input": ".",
+    "why": "A load in the same second as the pause is not 'later than' it.",
+    "correct": "Exit 1 (not-recorded).",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.pipeline-inputs-and-loads-have-a-check.md:352",
+    "fixture": {
+      "env": {
+        "PIPELINE_LOCK": ".claude/state/develop-pipeline.lock"
+      },
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"last_pause_at\":\"2026-11-29T10:00:00Z\",\"skill_loads\":{\"finalise\":{\"at\":\"2026-11-29T10:00:00Z\",\"reason\":\"resolved\"}}}\n"
+      }
+    }
+  },
+  {
+    "id": "loaded.hostile.mark-without-at",
+    "sink": "path",
+    "input": ".",
+    "why": "A set paused mark whose time is missing cannot be shown to precede the load (T323-QA-1 fail-open).",
+    "correct": "Exit 1 (not-recorded).",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.pipeline-inputs-and-loads-have-a-check.md:134",
+    "fixture": {
+      "env": {
+        "PIPELINE_LOCK": ".claude/state/develop-pipeline.lock"
+      },
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"paused\":{\"reason\":\"compact\"},\"skill_loads\":{\"finalise\":{\"at\":\"2026-11-29T10:00:00Z\",\"reason\":\"resolved\",\"after_pause\":null}}}\n"
+      }
+    }
+  },
+  {
+    "id": "loaded.hostile.lock-not-json",
+    "sink": "path",
+    "input": ".",
+    "why": "An unparseable lock must not read as a recorded load.",
+    "correct": "Exit 1 (no-lock).",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.pipeline-inputs-and-loads-have-a-check.md:135",
+    "fixture": {
+      "env": {
+        "PIPELINE_LOCK": ".claude/state/develop-pipeline.lock"
+      },
+      "files": {
+        ".claude/state/develop-pipeline.lock": "not json {\n"
+      }
+    }
+  }
+]

@@ -1,0 +1,30 @@
+[
+  {
+    "argv": [
+      "--sink",
+      "path",
+      "--entry",
+      "cli:shared/resources/qa-test-globs.js",
+      "--argv",
+      "[\"--root\",\"{input}\"]",
+      "--name",
+      "qa-test-globs-config"
+    ],
+    "cases_file": "task.323.dod.1.security.cases.1.json",
+    "cases_sha256": "ffad3ef41c15a1bab6166d091a946d7ae1a7ee33af698b5be123cdf9fa243129"
+  },
+  {
+    "argv": [
+      "--sink",
+      "path",
+      "--entry",
+      "cli:shared/resources/skill-resolution.js",
+      "--argv",
+      "[\"loaded\",\"--name\",\"finalise\",\"--root\",\"{input}\"]",
+      "--name",
+      "skill-loaded-finalise"
+    ],
+    "cases_file": "task.323.dod.1.security.cases.2.json",
+    "cases_sha256": "bd2aac7969924cd5aac52902a6c01f663ce3db4227d4d2cd1384cf438059d542"
+  }
+]
