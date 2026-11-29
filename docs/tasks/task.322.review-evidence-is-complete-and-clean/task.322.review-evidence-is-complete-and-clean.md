@@ -5,7 +5,7 @@ type: task
 description: "Check a red-first criterion against the list of tests the branch adds instead of a chosen sample, and tell read-only reviewers to end processes only by the pid they recorded."
 tags: [qa-task, qa-story, code-review, observation]
 category: refactoring
-status: ready-for-review
+status: in-progress
 priority: Medium
 risk_level: low
 created: 2026-11-25
@@ -18,7 +18,7 @@ github_issue: 942
 
 **GitHub Issue**: [#942](https://github.com/Gamaroff/agent-skills/issues/942)
 
-**Status:** Ready for Review
+**Status:** In Progress
 **Review**: ✅ All review recommendations from `task.322.review.1.review-evidence-is-complete-and-clean.md` implemented 2026-11-28
 
 ---
@@ -423,17 +423,17 @@ A row form the script does not read is fixed forward.
 **Gate Decision**: FAIL
 
 ### QA Report
-- **Full Report**: [task.322.qa.6.review-evidence-is-complete-and-clean.md](./task.322.qa.6.review-evidence-is-complete-and-clean.md)
-- **Gate File**: [task.322.gate.6.review-evidence-is-complete-and-clean.yml](./task.322.gate.6.review-evidence-is-complete-and-clean.yml)
+- **Full Report**: [task.322.qa.7.review-evidence-is-complete-and-clean.md](./task.322.qa.7.review-evidence-is-complete-and-clean.md)
+- **Gate File**: [task.322.gate.7.review-evidence-is-complete-and-clean.yml](./task.322.gate.7.review-evidence-is-complete-and-clean.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 9121 (fast gate); 32 new tests listed and mutation-proved
+- **Tests Executed**: 9122 (fast gate); 33 new tests listed and mutation-proved
 - **Phases Verified**: 4/4
 - **Critical Issues**: 1
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: FAIL, Maintainability: CONCERNS
 
 ### Key Findings
-T322-QA-14 is fixed. Three more stream shapes reproduce: a skipped describe hides its tests (T322-QA-15, high), a `process.exit` own run lists nothing (T322-QA-16), and a hook failure is labelled red (T322-QA-17). Third strike on the TAP-shape reader in `red-first.js`.
+The third-strike replace (an allow-list for the own run) fixes T322-QA-15 to -17. Three more shapes reproduce: a failing todo hides tests at exit 0 (T322-QA-18, high), a test added inside a skipped describe the base has cancels out (T322-QA-19), and `NODE_OPTIONS=--test-only` drops tests from the own run (T322-QA-20). The QA budget (7) is spent: escalated.
 
 <!-- change-log-start -->
 ## Change Log
@@ -456,6 +456,7 @@ T322-QA-14 is fixed. Three more stream shapes reproduce: a skipped describe hide
 | 2026-11-29 |         | QA findings fixed — T322-QA-14 (names always from the head's own tree), 3 new tests, 1 iteration (granted re-entry, 2 cycles); Status → Ready for Review | qa-fix |
 | 2026-11-29 |         | QA gate FAIL (50/100) — 3 findings; Status → In Progress; third strike on red-first.js | qa-task |
 | 2026-11-29 |         | QA findings fixed — T322-QA-15 to T322-QA-17 (third strike: the TAP-shape deny-list replaced with an allow-list), 2 new tests, 1 iteration; Status → Ready for Review | qa-fix |
+| 2026-11-29 |         | QA gate FAIL (50/100) — 3 findings; Status → In Progress; QA budget (7) spent, escalated | qa-task |
 <!-- change-log-end -->
 
 ---
