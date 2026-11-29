@@ -3,7 +3,7 @@
 **Task**: `task.323.pipeline-inputs-and-loads-have-a-check.md`
 **Run Number**: 1
 **Started**: 2026-11-29 08:18
-**Status**: Escalated
+**Status**: Completed
 **Report format**: 2
 
 ---
@@ -36,9 +36,9 @@ Give `qa.testArtifactGlobs` one reader command and record each sub-skill load on
 | 2. review-task             | ✅ Done    | `task.323.review.{N}.{name}.md` exists (or skip logged)                | `task.323.review.1.*` — READY TO IMPLEMENT 8/10; Planned → Ready for Development | —                    | 2026-11-29T08:45Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Inline (plan + surface map); 4/4 phases; `7d5fd74e8`; fast gate green on .249 (9,168 pass) | —                    | 2026-11-29T09:24Z |
 | 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #978: https://github.com/Gamaroff/agent-skills/pull/978 | —                    | 2026-11-29T09:25Z |
-| 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.323.qa.{N}.*.md`; `task.323.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
-| 7. finalise                | ⏳ Pending | `task.323.dod.{N}.*.md`; task `status: accepted`                       |       | —                    |                 |
-| 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
+| 5–6. qa-task / qa-fix loop | ✅ Done    | `task.323.qa.{N}.*.md`; `task.323.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 6 cycles (6th owner-granted); gate 6 PASS 100; 5c CONCERNS, open coverage 0 | —                    | 2026-11-29T15:33Z |
+| 7. finalise                | ✅ Done    | `task.323.dod.{N}.*.md`; task `status: accepted`                       | `task.323.dod.1.*` ACCEPTED; acceptance commit `f015f4bc8`; #943 closed | —                    | 2026-11-29T15:50Z |
+| 8. commit-changes          | ✅ Done    | All artifacts committed and pushed                                     | Report committed via /commit-changes | —                    | 2026-11-29T15:53Z |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
 >
@@ -133,6 +133,15 @@ Give `qa.testArtifactGlobs` one reader command and record each sub-skill load on
 - QA Cycle 1 — changes-requested: stage-disabled.
 - Third-strike rule: not applicable (no HIGH findings).
 - Narrowing offer: `below-cycle-floor` (signal false). The globs were read from `skills-config.yaml` by `qa-test-globs.js` (4 entries).
+- Step 7 — `/finalise` loaded through the Skill tool (`skill-resolution.js check`: `repo`; `loaded --name finalise`: `recorded`). Preconditions `ok`. Record criteria `ok` (criterion #7's record confirmed in qa.1). Re-run at head: `not-configured`. Scope `full (no-prior-record)`, 11 criteria judged.
+- DoD summary: `task.323.dod.1.pipeline-inputs-and-loads-have-a-check.md` — ACCEPTED. AC PASS 11/11 (agent YAML extracted, hash verified), security PASS, compliance NOT_APPLICABLE, docs PASS.
+- Security probe: the agent returned `boundary: true` from two non-criteria signals. /finalise ran its plan: 2 controls, 20 executed, 0 reproduced, no escapes, no refusals. One spec challenge was recorded for the owner (a legacy record with a future `at`).
+- CI reading 1: SUCCESS @ `ccfddd16de7a` over 6 checks; CI reading 2: SUCCESS (tree-equivalent to ccfddd16de7a) @ `f015f4bc8901` over 6 checks after 30s.
+- Acceptance commit `f015f4bc8` (DoD, sprint review, security record, AC record; registry ticked; 5c review and the PC-2 doc fix carried), pushed. 6b assertions passed; 6d: `cites (task 323)`.
+- DoD body posted to PR: canonical summary issuecomment-7258435578.
+- Issue close: the #943 document link was already durable; `done` comment `posted`; #943 confirmed CLOSED.
+- Board transition: `gh-stage.js --stage done` → `already`.
+- Task completed: `status: accepted`; lock advanced to step 8 by `/finalise`.
 
 ---
 
@@ -166,6 +175,10 @@ The pipeline ran 5 qa-task gates and 4 qa-fix cycles without a clean PASS, and t
 2. **Delete** the cycle 4 `pendingPauseAt` use in `recordLoad` and `judgeLoaded`, together with the two doc sentences it added. Re-document T323-QA-10 as accepted, because it errs toward stale. Add a repeat-compaction test that expects `not-recorded` after the clear, and drop "only" from the same-value claim (CR-2).
 3. Alternative, a **replace** that touches a file outside this diff: the hook restamps the mark, or counts pauses, on a repeat compaction. That is the only option that closes the window while a mark stands, which is open under every engine so far.
 4. Do not merge PR #978 at `9bf1fe64f` by hand. On the T323-QA-11 path it is worse than `d18186ba8`.
+
+**Owner decision (2026-11-29)**: the owner replied "approve QA-2, option A".
+- T323-QA-2: criterion Functional #3 now carries "approved by Lorien Gamaroff, 2026-11-29". `criteria-drift.js` reads `drift` with `approved: true`.
+- One more cycle was granted with `grant-qa-cycles.sh <dir> 1`: `qa_max_cycles=6`, re-entry at 5b, `convergence_from_cycle=6`. Option A is recommended step 2 above (the delete move).
 
 ---
 
@@ -376,14 +389,61 @@ The pipeline ran 5 qa-task gates and 4 qa-fix cycles without a clean PASS, and t
 - Third-strike comparison: gates 3, 4 and 5 show no file struck and none at one strike. The detector was calibrated on gate 2, where it prints `shared/resources/skill-resolution.js`.
 - Escalation commit made with git directly (message from a file), not through `/commit-changes`. This is the same deviation as every earlier cycle. Gate 5, QA report 5, the task doc and this report are committed together. The push goes through `push-held.sh --site halt`.
 
+#### qa-fix (5b), granted cycle
+
+- Resumed under the owner's grant (see the Issues Log). Done inline.
+- **T323-QA-11, fixed (delete move).**
+  - The engine code was restored to its gate-4 state (`git checkout d18186ba8 -- shared/resources/skill-resolution.js`), which removes `pendingPauseAt` and both of its uses. `grep -c pendingPauseAt` returns 0.
+  - The header was then edited: the same-value collapse now names the repeat compaction as well as the same stamp (CR-2). T323-QA-10 is recorded as accepted because it errs toward stale.
+  - skill-resolution.md got the same two corrections. The CR-3 lead-in from cycle 4 is kept.
+- **T323-QA-2:** approved by the owner.
+- **Test.** The cycle 4 QA-10 test was replaced by "a load made while the clear could not run reads stale once the mark is cleared, even after a repeat compaction (T323-QA-10, -11)":
+  - It runs two prior `last_pause_at` shapes (absent, and a time).
+  - Must-catch: a no-helper load, then a repeat compaction (no write), then the clear → `not-recorded`.
+  - Must-leave-alone: one more load with the helper → `recorded`.
+  - The later-pause case is kept.
+- **Mutation proof.** With the cycle 4 engine (`9bf1fe64f`) swapped in, test #16 went red. Restored, and `cmp` shows no difference.
+- **Local runs:** 31/31 skill-resolution; 101/101 with related suites, including qa-narrowing-offer-wiring; 251/251 lock. Prettier is clean and the bundle is fresh.
+- **Fast gate** at `f573b6246` (.249): `GATE_EXIT=0`, 9,172 pass, 0 fail.
+- **Commit and push:** `f573b6246`, pushed via `push-policy --site qa-cycle` (`99f8c59e5..f573b6246`). Committed with git directly, as in every earlier cycle.
+- **Comments:** qa-fix PR comment (issuecomment-7258068967); tracker `qa-fix-5`: `posted`.
+
+**Fixes Applied**: T323-QA-11 (revert of the cycle 4 identity change); T323-QA-2 (approved by the owner)
+**Commit**: `f573b6246`
+
+### QA Cycle 6 — 2026-11-29
+
+**Gate**: PASS (100/100). See [task.323.gate.6.pipeline-inputs-and-loads-have-a-check.yml](task.323.gate.6.pipeline-inputs-and-loads-have-a-check.yml).
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: CONCERNS. See [task.323.pr-review.1.pipeline-inputs-and-loads-have-a-check.md](task.323.pr-review.1.pipeline-inputs-and-loads-have-a-check.md). No open coverage finding (`OPEN_COVERAGE=0`).
+**Loop exit**: route 1. A clean gate went to 5c, and 5c's CONCERNS with no coverage finding goes to Step 7.
+**Action**: Proceeding to 5c
+
+- **Code review.** One Explore reviewer covered the 3 files changed since gate 5's head, dispatched at 15:24:52Z and done in 279 s.
+  - It probed every must-catch and must-match lifecycle with real writers. The 9bf1fe64f control reproduces T323-QA-11, and HEAD does not.
+  - Two doc-wording cleanups were left advisory.
+- `criteria-drift.js`: `drift`, #3 `reworded`, `approved: true` (Lorien Gamaroff). The gate's `criteria_drift` block records it.
+  - The first draft named the criterion `Functional #3` with no `id`, and `qa-read-back.js` refused it. It was rewritten as `id: '#3'` and passed.
+- **Route classifier:** `continue (no-open-residue)`, the route-1 clean gate.
+- **Gate commit and push:** `ccfddd16d` (`push-policy --site qa-pre-5c`). Gate 6 and QA report 6 are both confirmed on `origin/<branch>`.
+- **Comments:** QA PR comment (issuecomment-7258150987); tracker `qa-gate-6`: `posted`.
+- **5c review** ran at `/review-pr --effort medium --comment --no-code`.
+  - The conformance lens returned CONCERNS with two findings: PC-1 (trail, medium) is this entry, and PC-2 (consistency, low) is the task doc's load-record shape.
+  - Both are doc-only. They are fixed here and ride the acceptance commit.
+  - PR review comment: issuecomment-7258184884.
+
 ---
 
 ## Completion
 
-**Finished**: {populated at end}
-**Final Status**: {Completed / Failed / Escalated}
+**Finished**: 2026-11-29T15:53Z
+**Final Status**: Completed
 **Branch**: feature/task.323.pipeline-inputs-and-loads-have-a-check
 **PR**: https://github.com/Gamaroff/agent-skills/pull/978
-**QA Iterations**: {populated at end}
-**DoD Summary**: {populated after Step 7}
-**Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
+**QA Iterations**: 6
+**DoD Summary**: task.323.dod.1.pipeline-inputs-and-loads-have-a-check.md
+**Tracker debt**: none
+
+**Completion Summary**: Implemented one reader for `qa.testArtifactGlobs` (`qa-test-globs.js`, which refuses with exit 2 what it cannot read) and a `skill_loads` record on the pipeline lock, with `skill-resolution.js loaded --name` checked in the Step 7 and Step 8 checklists. QA took six cycles. Fixes in cycles 1, 2 and 4 introduced new findings, and the loop limit at cycle 5 was escalated. The owner approved the reworded criterion #3 and a sixth cycle, which reverted the cycle 4 identity change (T323-QA-11) and reached PASS 100. /finalise probed both new predicates and they held.
