@@ -416,24 +416,24 @@ A row form the script does not read is fixed forward.
 
 ## QA Testing Results
 
-**QA Status**: FAIL
+**QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-11-29
-**Quality Score**: 70/100
-**Gate Decision**: FAIL
+**Quality Score**: 80/100
+**Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.322.qa.8.review-evidence-is-complete-and-clean.md](./task.322.qa.8.review-evidence-is-complete-and-clean.md)
-- **Gate File**: [task.322.gate.8.review-evidence-is-complete-and-clean.yml](./task.322.gate.8.review-evidence-is-complete-and-clean.yml)
+- **Full Report**: [task.322.qa.9.review-evidence-is-complete-and-clean.md](./task.322.qa.9.review-evidence-is-complete-and-clean.md)
+- **Gate File**: [task.322.gate.9.review-evidence-is-complete-and-clean.yml](./task.322.gate.9.review-evidence-is-complete-and-clean.yml)
 
 ### Test Coverage Summary
 - **Tests Executed**: 9124 (fast gate); 35 new tests listed and mutation-proved
 - **Phases Verified**: 4/4
-- **Critical Issues**: 1
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: FAIL, Maintainability: CONCERNS
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: CONCERNS
 
 ### Key Findings
-T322-QA-18 and -20 are fixed, and T322-QA-19 is fixed for a skipped `describe`. The same gap reproduces for a skipped `test()` that holds subtests (T322-QA-21, high). The final granted budget (8) is spent, and `accept-qa-residual.sh` refuses a FAIL gate, so the pre-agreed waive cannot be recorded: escalated.
+T322-QA-21 is fixed, and no high finding remains. One medium reproduces: a subtest declared after a runtime `t.skip()` is not listed (T322-QA-22). The granted budget (9) is spent: escalated for an owner decision on the residual.
 
 <!-- change-log-start -->
 ## Change Log
@@ -460,6 +460,7 @@ T322-QA-18 and -20 are fixed, and T322-QA-19 is fixed for a skipped `describe`. 
 | 2026-11-29 |         | QA findings fixed — T322-QA-18 to T322-QA-20 (granted final cycle: no TODO exemption, skip entries never subtracted, runner env cleared), 2 new tests, 1 iteration; Status → Ready for Review | qa-fix |
 | 2026-11-29 |         | QA gate FAIL (70/100) — 1 finding; Status → In Progress; final budget (8) spent, escalated | qa-task |
 | 2026-11-29 |         | QA findings fixed — T322-QA-21 (granted cycle: no childless skipped entry is subtracted, suite or test), 0 new tests (1 extended), 1 iteration; Status → Ready for Review | qa-fix |
+| 2026-11-29 |         | QA gate CONCERNS (80/100) — 1 finding; budget (9) spent, escalated | qa-task |
 <!-- change-log-end -->
 
 ---
