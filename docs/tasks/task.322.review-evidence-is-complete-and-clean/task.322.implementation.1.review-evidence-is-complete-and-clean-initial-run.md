@@ -3,7 +3,7 @@
 **Task**: `task.322.review-evidence-is-complete-and-clean.md`
 **Run Number**: 1
 **Started**: 2026-11-28 21:21
-**Status**: In Progress
+**Status**: Completed
 **Report format**: 2
 
 ---
@@ -38,8 +38,8 @@ First pipeline run: add `red-first.js` and its procedure, cite it from both QA s
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Inline (plan names every hunk); 13/13 plan items; fast gate green on run 3 (9107 tests, 0 fail); develop-complete comment posted | —                    | 2026-11-28T22:14Z |
 | 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #976: https://github.com/Gamaroff/agent-skills/pull/976 | —                    | 2026-11-28T22:16Z |
 | 5–6. qa-task / qa-fix loop | ✅ Done    | `task.322.qa.{N}.*.md`; `task.322.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 9 gates (4 cycles granted in all). Gate 9 CONCERNS 80; T322-QA-22 accepted as a residual by the owner (gate WAIVED) and moved to task 338. 5c `/review-pr`: CONCERNS, no open coverage finding (`task.322.pr-review.1.review-evidence-is-complete-and-clean.md`) | —                    | 2026-11-29T07:30Z |
-| 7. finalise                | ⏳ Pending | `task.322.dod.{N}.*.md`; task `status: accepted`                      |       | —                    |                 |
-| 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
+| 7. finalise                | ✅ Done    | `task.322.dod.{N}.*.md`; task `status: accepted`                      | `task.322.dod.1.review-evidence-is-complete-and-clean.md` — ACCEPTED; acceptance commit `c3dafbdbc`; issue #942 closed; board done (already) | —                    | 2026-11-29T07:33Z |
+| 8. commit-changes          | ✅ Done    | All artifacts committed and pushed                                     | Implementation report committed and pushed | —                    | 2026-11-29T07:37Z |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
 >
@@ -138,6 +138,11 @@ First pipeline run: add `red-first.js` and its procedure, cite it from both QA s
 - Re-entry 2026-11-29: the user approved the grant and the one-rule fix ("Go ahead"). Grant of 2 cycles; re-entry at 5b because no code moved since gate 5.
 - qa-fix cycle 5 first built the narrow rule (a failing suite not marked `subtestsFailed` hides tests). A second opinion pointed out that this was not the approved rule. A probe then showed the narrow rule still under-lists: a file that declares its tests from what the subject provides (`for (k of lib.cases ?? {})`) declares none over the base and fails nothing, so `tap` exited 0 and listed `c` only. The approved rule was then built: names always come from the own tree. The `failureType` reading stays, as the own-tree refusal.
 - QA residual accepted at the loop-limit escalation (cycle 9): gate.9 recorded as WAIVED (T322-QA-22); approved by Lorien Gamaroff on 2026-11-29 — Budget spent at gate 9 (CONCERNS); T322-QA-22 (runtime t.skip after a subtest hides later subtests) moves to follow-up task 338. Recorded by accept-qa-residual; the run resumes at Step 5c.
+- Step 5c `/review-pr --no-code`: CONCERNS (PC-2 medium, PC-1/3/4 low), OPEN_COVERAGE=0 → Step 7. PC-1 to PC-3 fixed in `bff5fcb5a`; PC-4 (registry row) was ticked by `/finalise`.
+- Task completed. `/finalise` DoD 1 ACCEPTED: AC 10/10, security PASS (the probe plan ran 30 cases on the `tap` and `check` controls, 0 reproduced, 0 escapes), compliance N/A, docs PASS.
+- CI reading 1: SUCCESS @ bff5fcb5a61669d17d343ad600f2571acdea8312; CI reading 2: SUCCESS (tree-equivalent to b53935450b25) @ c3dafbdbca1a8b78f7d0e6920d907d5d3313668d over 6 checks.
+- DoD body posted to PR — comment URL: https://github.com/Gamaroff/agent-skills/pull/976#issuecomment-7252589830. Canonical summary: https://github.com/Gamaroff/agent-skills/pull/976#issuecomment-7252580754.
+- GitHub Issue #942 — close: CLOSED ✅. Board: done → already.
 
 ---
 
@@ -382,6 +387,7 @@ _Track each QA review/fix cycle._
 
 ### QA Cycle 7 — 2026-11-29
 **Gate**: FAIL (50/100) at `c2649ecfe`. T322-QA-15 to -17 fixed. New: T322-QA-18 (high, a failing todo hides tests), T322-QA-19 (a skipped suite entry cancels against the base), T322-QA-20 (`NODE_OPTIONS=--test-only` drops tests). All reproduced by QA. Budget (7) spent, so the loop escalated.
+**Traceability**: skipped (no Success Criteria table)
 
 **Decision (user, 2026-11-29)**: option A. Grant 1 final bounded cycle (`grant-qa-cycles.sh`, budget 8) limited to T322-QA-18 to -20. Agreed in advance: any new shape gate 8 finds goes to a follow-up task under a recorded waive (`accept-qa-residual.sh`), never another cycle.
 
@@ -404,6 +410,7 @@ _Track each QA review/fix cycle._
 
 ### QA Cycle 8 — 2026-11-29
 **Gate**: FAIL (70/100) at `0aba1b397`. T322-QA-18 and -20 fixed; T322-QA-19 fixed for `describe.skip` only. New: T322-QA-21 (high): a skipped `test()` with subtests still cancels against the base. Reproduced by QA. The pre-agreed waive could not be recorded (`accept-qa-residual.sh` refuses a FAIL gate; obs #209).
+**Traceability**: skipped (no Success Criteria table)
 
 **Decision (user, 2026-11-29)**: grant 1 more cycle (budget 9) to finish T322-QA-19. If gate 9 finds anything, the PR stays open behind a follow-up task; no further cycle.
 
@@ -428,10 +435,12 @@ _Track each QA review/fix cycle._
 
 ## Completion
 
-**Finished**: {populated at end}
-**Final Status**: {Completed / Failed / Escalated}
+**Finished**: 2026-11-29T07:37Z
+**Final Status**: Completed
 **Branch**: feature/task.322.review-evidence-is-complete-and-clean
 **PR**: https://github.com/Gamaroff/agent-skills/pull/976
-**QA Iterations**: {populated at end}
-**DoD Summary**: {populated after Step 7}
-**Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
+**QA Iterations**: 9
+**DoD Summary**: `task.322.dod.1.review-evidence-is-complete-and-clean.md`
+**Tracker debt**: none
+
+**Completion Summary**: The run implemented `red-first.js` (`tap` lists the tests a branch adds from the head's own run; `check` checks the QA report's red-first table against that list), the procedure in `mutation-proving.md`, cited by both QA skills, and the reviewer rule to end only the processes they started, by pid. QA took 9 gates: the owner granted 4 cycles past the budget, and the gate-9 residual T322-QA-22 was accepted and moved to task 338. The PR review read CONCERNS with no coverage finding. `/finalise` accepted the task with both CI readings green.
