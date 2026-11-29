@@ -366,19 +366,28 @@ Rules 4 and 5 source your own `classify-changes.sh`, with the patterns its step 
 workflow-level `env:`, then the `changes` job's `env:`, then the `env:` of the classifier step, each
 overriding the last, as GitHub resolves them. The classifier step is **the step the `changes` job's
 `outputs.code` reads** (`${{ steps.<id>.outputs.code }}`), because that step's verdict is what decides
-whether the heavy jobs run. Its `run:` must call the classifier as a command: the command word of a
-line, or of a `;` / `&&` / `||` / `|` / `&` segment, is the path `--classifier` names (`./` optional,
-quotes allowed), on its own or after `bash`, `sh`, `zsh`, `source`, `.` or `exec` and their flags.
-Other steps may run, lint or print the script freely. Two more rules keep the guard from reading
-something other than what the step sees: **set `DOCS_PATTERNS` and `CODE_PATTERNS` only in an
-`env:` mapping** (an `export`, a `$GITHUB_ENV` write, a `shell:` prefix or a `container:` env in the
-`changes` job is refused), and use `|` or one line for that step's `run:`, not a folded `>` block.
+whether the heavy jobs run. The guard accepts that step in **exactly one shape**, the one the shipped
+snippet uses, and parses no shell:
+
+- its keys are only `id`, `name`, `env` and `run`. An `if:`, `shell:`, `working-directory:` or
+  `continue-on-error:` changes whether or what it runs, and is refused;
+- its `run:` is one line: `bash`, a space, and the path `--classifier` names (a leading `./` is
+  allowed). A block, a second command, a flag or another launcher is refused;
+- no `defaults: run` applies at the job or the workflow level;
+- `DOCS_PATTERNS` and `CODE_PATTERNS` appear in the `changes` job **only as keys of its `env:` or of
+  a step's `env:`**. Either name in any value (an `export`, a `$GITHUB_ENV` write, a `shell:`
+  prefix) or under any other key (a `container:` env) is refused.
+
+Other steps may run, lint or print the script freely. What a static read cannot see is listed under
+`LIMITS`: an earlier step that sets the variables without writing their names out (a `uses:` action
+or a script writing `$GITHUB_ENV`), or that changes what `bash` resolves to.
+
 Exit 0 passes, 1 is a finding, and 2 is a shape the guard cannot read: a flow mapping of jobs, an
 anchor or alias, a tab, a duplicate key, an expression as `DOCS_PATTERNS`, a reusable-workflow job,
-a folded `if:`, an `outputs.code` that does not name one step, a step that does not call the
-classifier (`if bash …; then`, `make classify`), the variables set outside `env:`, a double-quoted
-value a rule reads that JSON cannot read (`\e`, `\x41`, a literal tab), or a workflow file or
-directory it cannot open. It never passes what it cannot read.
+a folded `if:`, an `outputs.code` that does not name one step, a classifier step outside the shape
+above, a double-quoted value in the `changes` job (or one another rule reads) that JSON cannot read
+(`\e`, `\x41`, a literal tab), or a workflow file or directory it cannot open. It never passes what
+it cannot read.
 `--self-test` builds one repository per rule and checks that each rule fires on its own case only.
 
 A reader you have checked goes on the accept list, one per line: `<reader> <path>  # <reason>`.

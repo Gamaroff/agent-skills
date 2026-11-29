@@ -448,35 +448,78 @@ test("exit 2: two steps share the id outputs.code reads", () => {
   );
 });
 
-test("exit 2: the step outputs.code reads does not run the classifier", () => {
+// Acceptance is an exact match, never a parse (third strike, gate 6): every false pass in cycles
+// 3–6 sat where a shell parser or a text count said yes.
+const NOT_THE_LINE =
+  /ci\.yml:\d+: step filter's run: is not the one line `bash scripts\/ci\/classify-changes\.sh`/;
+
+test("exit 2: the classifier step's run: is anything but `bash <classifier>`", () => {
   for (const run_ of [
     "echo none",
     "make classify",
     "if bash scripts/ci/classify-changes.sh; then echo done; fi",
     "shellcheck scripts/ci/classify-changes.sh",
     'echo "; bash scripts/ci/classify-changes.sh"',
-    "echo '; bash scripts/ci/classify-changes.sh now'",
+    "echo \\; bash scripts/ci/classify-changes.sh",
+    "exec -a scripts/ci/classify-changes.sh true",
     "bash tools/classify-changes.sh",
-    // A block scalar keeps its comments for the shell; a call after # is not a call.
-    "|\n          echo ok # skip; bash scripts/ci/classify-changes.sh",
-  ]) {
-    unreadable(
-      run({ [WF]: withFilterRun(wf(), run_) }),
-      /ci\.yml:\d+: step filter \(the one outputs\.code reads\) does not run scripts\/ci\/classify-changes\.sh as a command/,
-    );
-  }
+    "bash -x scripts/ci/classify-changes.sh",
+    "sh scripts/ci/classify-changes.sh",
+    "source scripts/ci/classify-changes.sh",
+    "./scripts/ci/classify-changes.sh",
+    "cd . && bash scripts/ci/classify-changes.sh",
+    "|\n          bash scripts/ci/classify-changes.sh",
+    ">\n          echo start\n          bash scripts/ci/classify-changes.sh",
+    "|\n          cat <<'X'\n          bash scripts/ci/classify-changes.sh\n          X",
+  ])
+    unreadable(run({ [WF]: withFilterRun(wf(), run_) }), NOT_THE_LINE);
 });
 
-test("exit 2: a folded (>) run: on the classifier step", () => {
+test("exit 2: the classifier step carries a key that changes whether or what it runs", () => {
+  for (const key of [
+    "if: false",
+    "shell: cat {0}",
+    "working-directory: sub",
+    "continue-on-error: true",
+    "timeout-minutes: 1",
+  ])
+    unreadable(
+      run({
+        [WF]: wf().replace(`        ${RUN}`, `        ${key}\n        ${RUN}`),
+      }),
+      /step filter \(the one outputs\.code reads\) carries [\w-]+ — the classifier step may carry only id, name, env and run/,
+    );
+});
+
+test("exit 2: defaults: run at the job or the workflow level", () => {
   unreadable(
     run({
-      [WF]: withFilterRun(
-        wf(),
-        ">\n          echo start\n          bash scripts/ci/classify-changes.sh",
+      [WF]: wf().replace(
+        "    steps:\n      - id: filter",
+        "    defaults:\n      run:\n        shell: sh\n    steps:\n      - id: filter",
       ),
     }),
-    /step filter's run: is a folded \(>\) block/,
+    /the changes job sets defaults: run/,
   );
+  unreadable(
+    run({
+      [WF]: wf().replace(
+        "jobs:\n",
+        "defaults:\n  run:\n    working-directory: sub\njobs:\n",
+      ),
+    }),
+    /the workflow sets defaults: run/,
+  );
+});
+
+test("the accepted forms: bash <classifier>, with ./ or quotes on the whole line", () => {
+  for (const run_ of [
+    "bash scripts/ci/classify-changes.sh",
+    "bash ./scripts/ci/classify-changes.sh",
+    '"bash scripts/ci/classify-changes.sh"',
+    "bash scripts/ci/classify-changes.sh  ",
+  ])
+    passes(run({ [WF]: withFilterRun(wf(), run_) }));
 });
 
 test("the gate-4 false pass: an unrecognised filter form beside a preview runner exits 2", () => {
@@ -490,10 +533,7 @@ test("the gate-4 false pass: an unrecognised filter form beside a preview runner
     ),
     PREVIEW,
   );
-  unreadable(
-    run({ [WF]: text }),
-    /step filter \(the one outputs\.code reads\) does not run/,
-  );
+  unreadable(run({ [WF]: text }), NOT_THE_LINE);
 });
 
 test("the gate-5 false pass: a runner written on its dash line is the one read", () => {
@@ -521,10 +561,7 @@ test("the gate-5 false pass: an indirect filter beside a preview runner exits 2"
     ),
     PREVIEW,
   );
-  unreadable(
-    run({ [WF]: text }),
-    /step filter \(the one outputs\.code reads\) does not run/,
-  );
+  unreadable(run({ [WF]: text }), NOT_THE_LINE);
 });
 
 test("other steps that run, lint or cat the classifier do not affect the choice", () => {
@@ -536,66 +573,78 @@ test("other steps that run, lint or cat the classifier do not affect the choice"
     passes(run({ [WF]: withSibling(wf(), sib) }));
 });
 
-// The patterns come only from env: maps (TASK-324-QA-14).
-test("exit 2: DOCS_PATTERNS or CODE_PATTERNS set anywhere but an env: mapping", () => {
-  for (const text of [
-    withFilterRun(
-      wf(),
-      '|\n          export DOCS_PATTERNS="*"\n          bash scripts/ci/classify-changes.sh',
-    ),
-    withSibling(
-      wf(),
-      '      - name: leak\n        run: echo "CODE_PATTERNS=" >> "$GITHUB_ENV"\n',
-    ),
-    wf().replace(
-      "        run: bash scripts/ci/classify-changes.sh",
-      "        shell: env DOCS_PATTERNS=* bash -e {0}\n        run: bash scripts/ci/classify-changes.sh",
-    ),
-    wf().replace(
-      "    steps:\n      - id: filter",
-      '    container:\n      image: node:22\n      env:\n        DOCS_PATTERNS: "*"\n    steps:\n      - id: filter',
-    ),
+// The patterns come only from env: keys (TASK-324-QA-14, -17, -18). Walked on the parsed tree:
+// no comment strip to fool, no count to pad.
+test("exit 2: DOCS_PATTERNS or CODE_PATTERNS anywhere but as an env: key", () => {
+  const sib = (body) => withSibling(wf(), body);
+  for (const [text, how] of [
+    [
+      sib(
+        '      - name: leak\n        run: echo "CODE_PATTERNS=" >> "$GITHUB_ENV"\n',
+      ),
+      "appears in a value",
+    ],
+    // Only the decoded value names it: a YAML escape inside a double-quoted run:.
+    [
+      sib(
+        '      - name: leak\n        run: "echo DOCS\\u005fPATTERNS=* >> $GITHUB_ENV"\n',
+      ),
+      "appears in a value",
+    ],
+    [
+      sib(
+        '      - name: leak\n        run: |\n          echo a"b # "; echo DOCS_PATTERNS=* >> "$GITHUB_ENV"; echo c"\n          "\n',
+      ),
+      "appears in a value",
+    ],
+    [
+      sib(
+        '      - name: leak\n        env:\n          "DOCS\\u005fPATTERNS": unused\n        run: echo "DOCS_PATTERNS=*" >> "$GITHUB_ENV"\n',
+      ),
+      "appears in a value",
+    ],
+    [
+      sib(
+        "      - name: leak\n        with:\n          DOCS_PATTERNS: x\n        uses: ./a\n",
+      ),
+      "is a key outside an env: mapping",
+    ],
+    [
+      wf().replace(
+        "    steps:\n      - id: filter",
+        '    container:\n      image: node:22\n      env:\n        DOCS_PATTERNS: "*"\n    steps:\n      - id: filter',
+      ),
+      "is a key outside an env: mapping",
+    ],
   ])
     unreadable(
       run({ [WF]: text }),
-      /DOCS_PATTERNS or CODE_PATTERNS appears in the changes job outside an env: mapping/,
+      new RegExp(`DOCS_PATTERNS or CODE_PATTERNS ${how}`),
     );
 });
 
-test("a quoted # before the call does not hide it", () => {
-  passes(
+test("the names as env: keys, quoted or escaped, are read as the keys they decode to", () => {
+  fails(
     run({
-      [WF]: wf().replace(
-        "run: bash scripts/ci/classify-changes.sh",
-        'run: |\n          echo "see #1"; bash scripts/ci/classify-changes.sh',
+      [WF]: withStepEnv(
+        wf(),
+        '          "DOCS\\u005fPATTERNS": "*"\n          CODE_PATTERNS: ""\n',
       ),
     }),
+    4,
+    "tests/a.test.js reads as docs",
   );
 });
 
-test("the classifier step is found however its run: invokes it", () => {
-  for (const run_ of [
-    "./scripts/ci/classify-changes.sh",
-    "cd . && bash -e scripts/ci/classify-changes.sh",
-    "source scripts/ci/classify-changes.sh",
-    'bash "scripts/ci/classify-changes.sh"',
-  ]) {
-    passes(
-      run({
-        [WF]: wf().replace(
-          "run: bash scripts/ci/classify-changes.sh",
-          `run: ${run_}`,
-        ),
-      }),
-    );
-  }
-});
-
-// Selecting the runner reads source text, so a sibling run: is never unquoted (TASK-324-QA-8).
-test("a YAML-only escape in a sibling step's run: does not refuse the file", () => {
+// Traded deliberately (gate 6): the walk decodes every value of the changes job, so an escape the
+// reader cannot decode refuses there again. Outside the changes job it still does not (QA-4).
+test("exit 2: a YAML-only escape in a value of the changes job", () => {
   const sib =
     '      - name: banner\n        run: "printf \\"\\e[32mstart\\""\n';
-  passes(run({ [WF]: withSibling(wf(), sib) }));
+  unreadable(
+    run({ [WF]: withSibling(wf(), sib) }),
+    /is not readable as a JSON string/,
+  );
 });
 
 // ── Rule 5 ───────────────────────────────────────────────────────────────────────────────────

@@ -9,7 +9,7 @@ status: ready-for-review
 priority: Medium
 risk_level: medium
 created: 2026-11-25
-updated: 2026-11-29
+updated: 2026-11-30
 estimated_effort_hours: 8
 github_issue: 945
 ---
@@ -501,23 +501,23 @@ A false finding of the guard is fixed forward; the accept list covers it meanwhi
 **QA Status**: FAIL
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-11-29
-**Quality Score**: 50/100
-**Gate Decision**: FAIL (loop limit reached — escalated)
+**Quality Score**: 60/100
+**Gate Decision**: FAIL
 
 ### QA Report
-- **Full Report**: [task.324.qa.5.ci-skip-exclusions-and-guard.md](./task.324.qa.5.ci-skip-exclusions-and-guard.md)
-- **Gate File**: [task.324.gate.5.ci-skip-exclusions-and-guard.yml](./task.324.gate.5.ci-skip-exclusions-and-guard.yml)
+- **Full Report**: [task.324.qa.6.ci-skip-exclusions-and-guard.md](./task.324.qa.6.ci-skip-exclusions-and-guard.md)
+- **Gate File**: [task.324.gate.6.ci-skip-exclusions-and-guard.yml](./task.324.gate.6.ci-skip-exclusions-and-guard.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 9,269 (full suite); 69 guard tests
+- **Tests Executed**: 9,273 (full suite); 73 guard tests
 - **Phases Verified**: 4/4
-- **Critical Issues**: 1 high (plus 2 medium, 2 low)
+- **Critical Issues**: 2 high (plus 2 medium)
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: FAIL, Maintainability: CONCERNS
 
 ### Key Findings
-- TASK-324-QA-12 (high): a classifier step written on its `- ` line is invisible to the name count, so a sibling is read instead — false pass.
-- TASK-324-QA-13 (medium): the chosen step is never tied to the one feeding `outputs.code` — false pass.
-- The guard's classifier-step selection did not converge over cycles 2–5; the recommended replacement is outputs-based selection.
+- TASK-324-QA-17, -18 (high): two tricks hide a pattern change from the mention count — false passes.
+- TASK-324-QA-19, -20 (medium): the classifier step can be made not to run the classifier.
+- Third strike on check-ci-skip.mjs: the accepting parsers are to be replaced with exact matches.
 
 <!-- change-log-start -->
 ## Change Log
@@ -539,6 +539,8 @@ A false finding of the guard is fixed forward; the accept list covers it meanwhi
 | 2026-11-29 |         | QA findings fixed (cycle 4): classifier-step selection made monotone — exactly one changes-job step may name the classifier and must invoke it, else exit 2; quote-aware comment strip; runbook states the rule. Status → ready-for-review — 1 iteration | qa-fix |
 | 2026-11-29 |         | QA gate FAIL (50/100) — 5 findings (1 high, 2 medium, 2 low); loop limit reached (5 gates), escalated. Status → in-progress | qa-task |
 | 2026-11-29 |         | QA findings fixed (cycle 5, after a 2-cycle grant): classifier-step selection replaced — the step outputs.code reads must invoke --classifier by path; DOCS_PATTERNS/CODE_PATTERNS refused outside env:; folded run: refused; quote-aware invocation reader. Status → ready-for-review — 1 iteration | qa-fix |
+| 2026-11-29 |         | QA gate FAIL (60/100) — 4 findings (2 high, 2 medium); third strike on check-ci-skip.mjs. Status → in-progress | qa-task |
+| 2026-11-30 |         | QA findings fixed (cycle 6, third-strike replace): shell parsing and text counting deleted; the classifier step is accepted in one exact shape (keys id/name/env/run, run: the one line bash <classifier>, no defaults.run); the pattern names allowed only as env: keys, checked on the parsed tree. Status → ready-for-review — 1 iteration | qa-fix |
 <!-- change-log-end -->
 
 ---
