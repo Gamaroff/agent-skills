@@ -415,7 +415,7 @@ test("exit 2: no step of the changes job runs the classifier, with the line name
         "run: echo none",
       ),
     }),
-    /ci\.yml:\d+: 0 steps of the changes job run classify-changes\.sh/,
+    /ci\.yml:\d+: 0 steps of the changes job name classify-changes\.sh/,
   );
 });
 
@@ -424,21 +424,88 @@ test("exit 2: two steps of the changes job run the classifier, with the line nam
     "      - name: again\n        run: bash scripts/ci/classify-changes.sh\n";
   unreadable(
     run({ [WF]: withSibling(wf(), second) }),
-    /ci\.yml:\d+: 2 steps of the changes job run classify-changes\.sh/,
+    /ci\.yml:\d+: 2 steps of the changes job name classify-changes\.sh/,
   );
 });
 
-// A step that names the classifier without running it is not the classifier step (TASK-324-QA-7).
-test("a sibling step that only mentions the classifier is not a second runner", () => {
+// Selection is monotone (TASK-324-QA-9): a second step that names the classifier refuses, in any
+// form. A runner the invocation reader does not recognise must never drop out of the count.
+test("exit 2: a second runner in a form the reader does not recognise is still counted", () => {
+  const preview =
+    "      - name: preview\n        run: bash scripts/ci/classify-changes.sh\n";
+  const text = withSibling(
+    withStepEnv(
+      wf(),
+      '          DOCS_PATTERNS: "*"\n          CODE_PATTERNS: ""\n',
+    ),
+    preview,
+  ).replace(
+    "run: bash scripts/ci/classify-changes.sh\n  tests:",
+    "run: if bash scripts/ci/classify-changes.sh; then echo done; fi\n  tests:",
+  );
+  unreadable(
+    run({ [WF]: text }),
+    /2 steps of the changes job name classify-changes\.sh/,
+  );
+});
+
+// Traded deliberately (gate 4): a step that only mentions the classifier is refused, not
+// guessed past — a refusal costs a moved lint step, a false pass costs skipped tests.
+test("exit 2: a sibling step that only mentions the classifier, with the remedy named", () => {
   for (const run_ of [
     "shellcheck scripts/ci/classify-changes.sh",
     "cat scripts/ci/classify-changes.sh | head",
-    // A block scalar keeps its comments for the shell; the plain-scalar reader already drops them.
-    "|\n          echo ok # skip; bash scripts/ci/classify-changes.sh",
   ]) {
     const sib = `      - name: mention\n        run: ${run_}\n`;
-    passes(run({ [WF]: withSibling(wf(), sib) }));
+    unreadable(
+      run({ [WF]: withSibling(wf(), sib) }),
+      /2 steps of the changes job name classify-changes\.sh — exactly one may, and it must run it \(move a lint or cat of it to another job\)/,
+    );
   }
+});
+
+test("exit 2: the one step that names the classifier does not run it as a command", () => {
+  for (const run_ of [
+    "if bash scripts/ci/classify-changes.sh; then echo done; fi",
+    "shellcheck scripts/ci/classify-changes.sh",
+    // A # inside quotes is not a comment, but the reader must not guess past it either way.
+    "|\n          echo ok # skip; bash scripts/ci/classify-changes.sh",
+  ]) {
+    unreadable(
+      run({
+        [WF]: wf().replace(
+          "run: bash scripts/ci/classify-changes.sh",
+          `run: ${run_}`,
+        ),
+      }),
+      /ci\.yml:\d+: the one step of the changes job that names classify-changes\.sh does not run it as a command the guard recognises/,
+    );
+  }
+});
+
+test("indirect call plus a step that names the script: the naming step is refused, not read", () => {
+  const text = withSibling(
+    wf().replace(
+      "run: bash scripts/ci/classify-changes.sh",
+      "run: make classify",
+    ),
+    "      - name: lint\n        run: shellcheck scripts/ci/classify-changes.sh\n",
+  );
+  unreadable(
+    run({ [WF]: text }),
+    /does not run it as a command the guard recognises/,
+  );
+});
+
+test("a quoted # before the call does not hide it", () => {
+  passes(
+    run({
+      [WF]: wf().replace(
+        "run: bash scripts/ci/classify-changes.sh",
+        'run: |\n          echo "see #1"; bash scripts/ci/classify-changes.sh',
+      ),
+    }),
+  );
 });
 
 test("the classifier step is found however its run: invokes it", () => {

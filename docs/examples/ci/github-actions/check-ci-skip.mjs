@@ -608,10 +608,7 @@ const LAUNCHERS = new Set(["bash", "sh", "zsh", "source", ".", "exec"]);
  * anything after a `#` comment.
  */
 export function invokes(text, script) {
-  const code = text
-    .split("\n")
-    .map((l) => l.replace(/(^|\s)#.*$/, ""))
-    .join("\n");
+  const code = text.split("\n").map(stripComment).join("\n");
   for (const segment of code.split(/\n|&&|\|\||;|\|/)) {
     const words = segment.trim().split(/\s+/);
     let i = 0;
@@ -627,9 +624,10 @@ export function invokes(text, script) {
 
 /**
  * The DOCS_PATTERNS and CODE_PATTERNS the classifier step sees, resolved as GitHub resolves them:
- * the workflow-level `env:`, then the changes job's `env:`, then the `env:` of the one step whose
- * `run:` invokes the classifier — each level overriding the last. A sibling step's env is never
- * read. No step, or several, running the classifier is exit 2: the guard does not guess which.
+ * the workflow-level `env:`, then the changes job's `env:`, then the classifier step's `env:` — each
+ * level overriding the last. The classifier step is the one step of the changes job that names the
+ * script, and its `run:` must invoke it; any other shape is exit 2. A sibling step's env is never
+ * read, and the invocation reader can refuse the step but never choose a different one.
  * Absent at every level → unset.
  */
 export function patternsFromWorkflow(
@@ -654,12 +652,20 @@ export function patternsFromWorkflow(
         : n.kind === "block"
           ? n.text
           : "";
-  const runners = steps.items.filter(
-    (s) => s.kind === "map" && invokes(runText(s.entries.get("run")), script),
+  // Monotone by construction: the candidate is chosen by a plain mention anywhere in the step's
+  // source, and invokes() may only refuse it, never pick another. A runner form invokes() does
+  // not know therefore refuses (exit 2); it can never drop a real runner out of the count.
+  const candidates = steps.items.filter(
+    (s) => s.kind === "map" && (s.raw ?? "").includes(script),
   );
-  if (runners.length !== 1)
+  if (candidates.length !== 1)
     throw new Unreadable(
-      `${file}:${changes.line}: ${runners.length} steps of the changes job run ${script} — the guard reads the patterns of exactly one`,
+      `${file}:${changes.line}: ${candidates.length} steps of the changes job name ${script} — exactly one may, and it must run it (move a lint or cat of it to another job)`,
+    );
+  const runners = candidates;
+  if (!invokes(runText(runners[0].entries.get("run")), script))
+    throw new Unreadable(
+      `${file}:${runners[0].line}: the one step of the changes job that names ${script} does not run it as a command the guard recognises — call it as \`bash ${classifier}\``,
     );
   const take = (k, v, where) => {
     if (v.kind === "null") return "";
