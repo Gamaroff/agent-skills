@@ -568,23 +568,31 @@ name is the test's suite path (`suite > test`), so a test is new when its leaf n
 exists only under another suite. Tests are counted, so a second test with a suite
 path the base already has is new, and one path listed for several tests takes the
 result that needs a proof. Lines in a test's YAML diagnostic block are not tests,
-and neither is a suite's own summary line (node marks it `type: 'suite'`). A suite
-that fails only because a test in it failed is marked `failureType: 'subtestsFailed'`;
-one that fails for any other reason ran code of its own that threw (a `describe`
-callback, or a hook), and the tests after the throw are not in the run. `tap`
-takes names only from an own-tree run that finished and hid none, and it refuses
+and neither is a suite's own summary line (node marks it `type: 'suite'`), except
+a skipped or todo suite that reports no tests: node never ran its callback, so the
+suite is listed under its own path and needs a proof like any skipped test.
+
+`tap` takes names only from an own-tree run that **passed in full**, and refuses
 every other run, so the block halts and never reads it as a file that adds
-nothing. A run whose TAP has no top-level plan (`1..N`) did not finish
-(`no-report`). An own-tree run in which the file does not load, or a suite threw,
-does not name every test (`own-load-failure`). A moved test file is a new path:
-every test in it is listed. Each new test gets a result, measured with **the
-head's test file over the merge base's source**:
+nothing. This is an allow-list, not a list of the shapes that hide tests: a
+failing test or suite can hide what it would have declared after the failure,
+and a line under the file's own name means the file did not load, or exited
+before it reported its tests. A run whose TAP has no top-level plan (`1..N`) did
+not finish (`no-report`). An own-tree run with a `not ok` line (other than a
+`# TODO`) or a line under the file's own name is `own-load-failure`, and the
+refusal names the line. A moved test file is a new path: every test in it is
+listed. Each new test gets a result, measured with **the head's test file over
+the merge base's source**:
 
 | Result | When | What it shows |
 | :-- | :-- | :-- |
-| `red` | the test fails | red before the change. If the subject does not exist on the merge base, write `subject absent` in the Why column: that meets the criterion and is **not** a mutation proof |
+| `red` | the test's own body fails (node's `failureType: 'testCodeFailure'`) | red before the change. If the subject does not exist on the merge base, write `subject absent` in the Why column: that meets the criterion and is **not** a mutation proof |
 | `green` | the test passes, or is skipped | the test does not see the change. It needs a proof from the procedure above whose outcome is `covered` |
-| `load-failure` | the run over the merge base's source did not run the test: the file does not load there, the test is not declared there, or its suite threw | nothing about the test. Each row needs a proof |
+| `load-failure` | the run over the merge base's source did not run the test's body: the file does not load there, the test is not declared there, its suite threw, a hook failed, or it was cancelled | nothing about the test. Each row needs a proof |
+
+A test the runner never declares cannot be named by any run, only refused: the
+own run's names are what the runner reports for the head's tree, and nothing
+more.
 
 **The run.** In a scratch directory, never the working tree. The block lists, runs
 and writes the names file with `red-first.js`; the commands are `node --test`'s.

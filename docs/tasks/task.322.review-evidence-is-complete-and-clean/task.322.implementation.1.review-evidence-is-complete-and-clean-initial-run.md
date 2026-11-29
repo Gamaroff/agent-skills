@@ -355,7 +355,29 @@ _Track each QA review/fix cycle._
 **Traceability**: skipped (no Success Criteria table)
 **PR Review**: not reached — gate did not exit the loop
 **Loop exit**: n/a — this exit not taken
-**Action**: third strike on `shared/resources/red-first.js`, which was HIGH in gates 4, 5 and 6. Struck mechanism: inferring which tests a file holds from the shapes node writes in TAP. The budget allows one more fix (cycle 6 of 7). The move (replace, delete or waive) is put to the user before 5b.
+**Action**: third strike on `shared/resources/red-first.js`, which was HIGH in gates 4, 5 and 6. Struck mechanism: inferring which tests a file holds from the shapes node writes in TAP. The budget allows one more fix (cycle 6 of 7). Move: **replace** the deny-list of hiding shapes with an allow-list. Replace is on the pipeline's own menu and is covered by the approved grant; only a waive needs an approver.
+
+#### qa-fix (5b) — cycle 6 (third strike)
+**Struck mechanism**: the deny-list of TAP shapes that hide tests (`parseTap`'s `hides`, `streamState`, `isLoadFailure`, the `cancelled` special case). **Move**: replace it with an allow-list. Other findings in the file (CR-4) were fixed as usual.
+- **Own run (names)**: accepted only when it passed in full (`ownProblem`). A `not ok` line other than `# TODO`, or any line under the file's own name, is refused as `own-load-failure`, and the refusal names the line. No `failureType` is read here, so a reason node adds later refuses rather than lists.
+- **Entries**: the reported tests, plus a skipped or todo suite that reports no children, listed under its own path (`readTap`).
+- **Head run (results)**: only from a body that ran (`resultOf`). `ok` or a directive is `green`, `testCodeFailure` is `red`, and anything else is `load-failure`.
+
+**Fixes Applied**:
+- T322-QA-15: a `describe.skip` is listed as one entry that needs a proof.
+- T322-QA-16: a `process.exit` own run is refused.
+- T322-QA-17: a hook failure over the base is `load-failure`, not `red`.
+- CR-4: USAGE shows `--own-tap` as required, and the `NeedsOwnTap` comment says so.
+- Fixture defect the allow-list exposed: the block's moved-file case tested a `dbl` its head never added, so its own tree failed. The head now adds it.
+
+**New tests**: 2 (real node TAP). The counting and YAML cases now pass a separate own stream that passes; the YAML one carries the quoted `not ok` block in the own stream too. The old `subtestsFailed` control was replaced. Mutation-proved, each red on the predicted test:
+- M21: `ownProblem` accepts a failing line → red on `… an own run that does not pass in full is refused …` (including the made-up `failureType` case) and the throwing-describe test.
+- M22: only a failing file-name line is refused → red on the same refusal test (its `process.exit` case).
+- M23: any failure is `red` → red on `… a skipped describe is listed as one entry, a test behind a failing hook is load-failure …`.
+- M24: a skipped childless suite is dropped → red on the same test.
+- M13, M17 and M19 were re-pointed at the new code and are still red.
+
+**Residual, stated in the procedure**: a test the runner never declares cannot be named by any run, only refused.
 
 ---
 

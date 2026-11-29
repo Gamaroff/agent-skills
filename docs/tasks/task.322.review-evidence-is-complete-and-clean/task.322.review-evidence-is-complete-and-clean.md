@@ -5,7 +5,7 @@ type: task
 description: "Check a red-first criterion against the list of tests the branch adds instead of a chosen sample, and tell read-only reviewers to end processes only by the pid they recorded."
 tags: [qa-task, qa-story, code-review, observation]
 category: refactoring
-status: in-progress
+status: ready-for-review
 priority: Medium
 risk_level: low
 created: 2026-11-25
@@ -18,7 +18,7 @@ github_issue: 942
 
 **GitHub Issue**: [#942](https://github.com/Gamaroff/agent-skills/issues/942)
 
-**Status:** In Progress
+**Status:** Ready for Review
 **Review**: ✅ All review recommendations from `task.322.review.1.review-evidence-is-complete-and-clean.md` implemented 2026-11-28
 
 ---
@@ -455,6 +455,7 @@ T322-QA-14 is fixed. Three more stream shapes reproduce: a skipped describe hide
 | 2026-11-29 |         | QA gate FAIL (60/100) — 1 finding; Status → In Progress; QA loop limit reached | qa-task |
 | 2026-11-29 |         | QA findings fixed — T322-QA-14 (names always from the head's own tree), 3 new tests, 1 iteration (granted re-entry, 2 cycles); Status → Ready for Review | qa-fix |
 | 2026-11-29 |         | QA gate FAIL (50/100) — 3 findings; Status → In Progress; third strike on red-first.js | qa-task |
+| 2026-11-29 |         | QA findings fixed — T322-QA-15 to T322-QA-17 (third strike: the TAP-shape deny-list replaced with an allow-list), 2 new tests, 1 iteration; Status → Ready for Review | qa-fix |
 <!-- change-log-end -->
 
 ---

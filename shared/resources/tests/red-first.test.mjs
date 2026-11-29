@@ -232,9 +232,11 @@ test("two tests with one suite path are counted: a second copy of a base path is
     const baseTap = path.join(dir, "base.tap");
     const headTap = path.join(dir, "head.tap");
     const out = path.join(dir, "names.json");
+    const ownTap = path.join(dir, "own.tap");
     fs.writeFileSync(baseTap, base);
     fs.writeFileSync(headTap, head);
-    // The run over the base and the own run report the same tests here: this case is about reading.
+    // The own run names the same tests, and passes: this case is about reading and counting.
+    fs.writeFileSync(ownTap, head.replace(/not ok /g, "ok "));
     const r = cli([
       "tap",
       "--file",
@@ -244,7 +246,7 @@ test("two tests with one suite path are counted: a second copy of a base path is
       "--head-tap",
       headTap,
       "--own-tap",
-      headTap,
+      ownTap,
       "--out",
       out,
     ]);
@@ -282,14 +284,15 @@ test("a YAML diagnostic block is data: an error that quotes TAP test lines adds 
   const baseTap = path.join(dir, "base.tap");
   const headTap = path.join(dir, "head.tap");
   const out = path.join(dir, "names.json");
+  const ownTap = path.join(dir, "own.tap");
   fs.writeFileSync(baseTap, "TAP version 13\n");
-  fs.writeFileSync(
-    headTap,
+  const stream = (t) =>
     [
       "TAP version 13",
       "# Subtest: t",
-      "not ok 1 - t",
+      t,
       "  ---",
+      "  failureType: 'testCodeFailure'",
       "  error: |-",
       "    ok 1 - fake",
       "    not ok 2 - bogus",
@@ -298,8 +301,10 @@ test("a YAML diagnostic block is data: an error that quotes TAP test lines adds 
       "ok 2 - after",
       "1..2",
       "",
-    ].join("\n"),
-  );
+    ].join("\n");
+  fs.writeFileSync(headTap, stream("not ok 1 - t"));
+  // The own run passes, and carries the same block: a quoted `not ok` in it is not a failing test.
+  fs.writeFileSync(ownTap, stream("ok 1 - t"));
   const r = cli([
     "tap",
     "--file",
@@ -309,7 +314,7 @@ test("a YAML diagnostic block is data: an error that quotes TAP test lines adds 
     "--head-tap",
     headTap,
     "--own-tap",
-    headTap,
+    ownTap,
     "--out",
     out,
   ]);
@@ -681,19 +686,16 @@ test("real node TAP: a file that declares its tests from what the subject provid
   );
 });
 
-test("real node TAP: an own tree whose describe fails only because its own test failed names that test, red", (t) => {
-  // Control for the hidden-test rule: node marks this suite `failureType: 'subtestsFailed'`.
+/** Run one test file with node's TAP reporter in a fresh tree beside lib.mjs; return the TAP path. */
+function tapTree(t, file, src, lib) {
   const dir = scratch(t);
-  const file = "f.test.mjs";
-  fs.writeFileSync(
-    path.join(dir, file),
-    'import { test, describe } from "node:test";\ndescribe("s", () => { test("a", () => { throw new Error("red"); }); });\n',
-  );
+  fs.writeFileSync(path.join(dir, "lib.mjs"), lib);
+  fs.writeFileSync(path.join(dir, file), src);
   const env = { ...process.env };
   delete env.NODE_TEST_CONTEXT;
-  const head = path.join(dir, "head.tap");
+  const tapFile = path.join(dir, "run.tap");
   fs.writeFileSync(
-    head,
+    tapFile,
     spawnSync(process.execPath, ["--test", "--test-reporter=tap", file], {
       cwd: dir,
       encoding: "utf8",
@@ -701,9 +703,27 @@ test("real node TAP: an own tree whose describe fails only because its own test 
       timeout: SPAWN_TIMEOUT_MS,
     }).stdout,
   );
-  const baseTap = path.join(dir, "base.tap");
-  fs.writeFileSync(baseTap, "");
-  const out = path.join(dir, "names.json");
+  return tapFile;
+}
+
+test("real node TAP: a skipped describe is listed as one entry, a test behind a failing hook is load-failure, and only a failing test body is red", (t) => {
+  const file = "k.test.mjs";
+  const head =
+    'import { test, describe, it, beforeEach } from "node:test";\nimport assert from "node:assert";\nimport * as lib from "./lib.mjs";\n' +
+    'describe.skip("old", () => { it("x", () => {}); });\n' +
+    'describe.skip("k", () => { it("a", () => {}); it("b", () => {}); });\n' +
+    'describe("h", () => { beforeEach(() => { lib.newFn(); }); it("a", () => {}); });\n' +
+    'describe("s", () => { it("a", () => assert.ok(lib.newFn)); });\n';
+  const baseLib = "export const old = 1;\n";
+  const baseTap = tapTree(
+    t,
+    file,
+    'import { describe, it } from "node:test";\ndescribe.skip("old", () => { it("x", () => {}); });\n',
+    baseLib,
+  );
+  const overBase = tapTree(t, file, head, baseLib);
+  const own = tapTree(t, file, head, "export const newFn = () => true;\n");
+  const out = path.join(scratch(t), "names.json");
   const r = cli([
     "tap",
     "--file",
@@ -711,18 +731,87 @@ test("real node TAP: an own tree whose describe fails only because its own test 
     "--base-tap",
     baseTap,
     "--head-tap",
-    head,
+    overBase,
     "--own-tap",
-    head,
+    own,
     "--out",
     out,
     "--json",
   ]);
-  // Must still list: a suite that failed only through its test hides nothing, so it is not refused.
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.deepEqual(JSON.parse(fs.readFileSync(out, "utf8")), [
-    { file, name: "s > a", result: "red" },
-  ]);
+  // Must now catch: the skipped suite `k` reports no tests, so it is listed itself, green, needing a
+  // proof (T322-QA-15); `h > a` never ran its body over the base, so it is not red (T322-QA-17).
+  // Must still hold: `s > a` failed in its own body over the base, so it is red; the base's own
+  // skipped suite `old` is subtracted.
+  assert.deepEqual(
+    Object.fromEntries(
+      JSON.parse(fs.readFileSync(out, "utf8")).map((e) => [e.name, e.result]),
+    ),
+    { k: "green", "h > a": "load-failure", "s > a": "red" },
+  );
+});
+
+test("real node TAP: an own run that does not pass in full is refused, naming the line — a failing test, a process.exit, a failure node may name later", (t) => {
+  const file = "x.test.mjs";
+  const lib = "export const newFn = () => true;\n";
+  const dir = scratch(t);
+  const baseTap = path.join(dir, "base.tap");
+  fs.writeFileSync(baseTap, "");
+  const head = tapTree(
+    t,
+    file,
+    'import { test } from "node:test";\ntest("a", () => {});\n',
+    lib,
+  );
+  const tap = (own) =>
+    cli([
+      "tap",
+      "--file",
+      file,
+      "--base-tap",
+      baseTap,
+      "--head-tap",
+      head,
+      "--own-tap",
+      own,
+      "--out",
+      path.join(dir, "names.json"),
+      "--json",
+    ]);
+  const exits = tapTree(
+    t,
+    file,
+    'import { test } from "node:test";\ntest("a", () => {});\ntest("b", () => { process.exit(0); });\ntest("c", () => {});\n',
+    lib,
+  );
+  const fails = tapTree(
+    t,
+    file,
+    'import { test } from "node:test";\ntest("a", () => { throw new Error("x"); });\n',
+    lib,
+  );
+  // Hand-written: a failing suite with a failureType no node writes today. It must refuse, not list.
+  const madeUp = path.join(dir, "made-up.tap");
+  fs.writeFileSync(
+    madeUp,
+    "TAP version 13\n# Subtest: s\n    # Subtest: a\n    ok 1 - a\n    1..1\nnot ok 1 - s\n  ---\n  type: 'suite'\n  failureType: 'someLaterReason'\n  ...\n1..1\n",
+  );
+  // Must now catch: each of these named fewer tests than the file holds, or might have, at exit 0
+  // (T322-QA-16 for the process.exit; before, it listed []).
+  for (const [own, says] of [
+    [exits, `ok - ${file}`],
+    [fails, "not ok - a"],
+    [madeUp, "someLaterReason"],
+  ]) {
+    const r = tap(own);
+    assert.equal(r.status, 2, r.stdout + r.stderr);
+    assert.equal(r.json.reason, "own-load-failure");
+    assert.ok(r.json.message.includes(says), r.json.message);
+    assert.equal(fs.existsSync(path.join(dir, "names.json")), false);
+  }
+  // Must still list: the own run that passes.
+  const ok = tap(head);
+  assert.equal(ok.status, 0, ok.stdout + ok.stderr);
 });
 
 test("check's ok message says a proof is read as written, not rerun", (t) => {
@@ -991,6 +1080,12 @@ for (const shell of SHELLS) {
       work,
       "tests/new.test.mjs",
       lines(adds, 'test("doubles", () => assert.equal(m.dbl(2), 4));'),
+    );
+    // The head adds the subject too: the head's own run must pass for its names to count.
+    write(
+      work,
+      "src/sum.mjs",
+      "export const sum = (a, b) => a + b;\nexport const dbl = (a) => a * 2;\n",
     );
     git(work, "add", "-A");
     git(work, "commit", "-q", "-m", "head");

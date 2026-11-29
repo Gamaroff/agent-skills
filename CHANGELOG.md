@@ -21,10 +21,13 @@ All notable changes to this project will be documented in this file. Format foll
   is `own-load-failure`. The names always come from the head's own tree (`--own-tap` is required),
   and the run over the merge base gives only results: that run cannot be trusted to name the tests,
   because a `describe` that throws hides the tests after the throw, and a file that declares its
-  tests from what the subject provides declares none there and fails nothing. A test that run did
-  not execute is `load-failure`. An own-tree run in which a suite fails outside its tests (node does
-  not mark it `subtestsFailed`) is refused as `own-load-failure`. The procedure links dependencies
-  into both scratch worktrees.
+  tests from what the subject provides declares none there and fails nothing. A test whose body that run did
+  not execute is `load-failure`: only a failure of the test's own code is `red`, so a test
+  behind a failing hook or cancelled by its suite needs a proof. The own-tree run is accepted only
+  when it passed in full, an allow-list: a `not ok` line in it, or a line under the file's own name
+  (a file that did not load, or a `process.exit`), is refused as `own-load-failure`, naming the line.
+  A skipped `describe` that reports no tests is listed under its own path. The procedure links
+  dependencies into both scratch worktrees.
   `red-first.js table` writes the QA
   report's rows and `red-first.js check` compares them with the list: `missing` names each test with
   no row, `unproven` each `green` or `load-failure` row with no proof of the form
