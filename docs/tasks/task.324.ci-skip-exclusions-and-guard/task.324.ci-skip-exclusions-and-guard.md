@@ -5,7 +5,7 @@ type: task
 description: "Give the docs-only CI skip template a list of paths that are always code, with scripts and test files on it by default, and an optional guard that fails on an ungated heavy job, a feature-branch push trigger, or a skip pattern over a file a test reads."
 tags: [ci, docs-only-skip, templates]
 category: infrastructure
-status: in-progress
+status: ready-for-review
 priority: Medium
 risk_level: medium
 created: 2026-11-25
@@ -18,7 +18,7 @@ github_issue: 945
 
 **GitHub Issue**: [#945](https://github.com/Gamaroff/agent-skills/issues/945)
 
-**Status:** In Progress
+**Status:** Ready for Review
 **Review**: ✅ All review recommendations from `task.324.review.1.ci-skip-exclusions-and-guard.md` implemented 2026-11-29
 
 ---
@@ -538,6 +538,7 @@ A false finding of the guard is fixed forward; the accept list covers it meanwhi
 | 2026-11-29 |         | QA gate FAIL (70/100) — 3 findings (1 high, 2 low). Status → in-progress | qa-task |
 | 2026-11-29 |         | QA findings fixed (cycle 4): classifier-step selection made monotone — exactly one changes-job step may name the classifier and must invoke it, else exit 2; quote-aware comment strip; runbook states the rule. Status → ready-for-review — 1 iteration | qa-fix |
 | 2026-11-29 |         | QA gate FAIL (50/100) — 5 findings (1 high, 2 medium, 2 low); loop limit reached (5 gates), escalated. Status → in-progress | qa-task |
+| 2026-11-29 |         | QA findings fixed (cycle 5, after a 2-cycle grant): classifier-step selection replaced — the step outputs.code reads must invoke --classifier by path; DOCS_PATTERNS/CODE_PATTERNS refused outside env:; folded run: refused; quote-aware invocation reader. Status → ready-for-review — 1 iteration | qa-fix |
 <!-- change-log-end -->
 
 ---

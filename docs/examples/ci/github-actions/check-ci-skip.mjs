@@ -56,6 +56,7 @@ export const DEFAULTS = {
 export const LIMITS = [
   "rule 2 sees that each result is read, not what is done with it: a step that reads a failed result and exits 0 passes",
   "rule 5 is a search, not a proof: it cannot see a path built from variables, a script a heavy job runs, or a file read through another file",
+  "rules 4 and 5 read DOCS_PATTERNS and CODE_PATTERNS from env: and refuse the names anywhere else in the changes job; a value the step builds at run time (a name assembled from variables, or set by a script the step sources) is not seen",
 ];
 
 /** A shape the guard cannot read. Always exit 2. */
@@ -211,7 +212,12 @@ export function parseYaml(text, file = "workflow") {
   function value(rest, line, ownIndent) {
     const v = stripComment(rest).trim();
     if (/^[|>][-+0-9]*$/.test(v))
-      return { kind: "block", line, text: blockScalar(ownIndent) };
+      return {
+        kind: "block",
+        line,
+        style: v[0],
+        text: blockScalar(ownIndent),
+      };
     if (v !== "") return scalar(v, line, file);
     skipBlank();
     if (pos < lines.length && lines[pos].indent > ownIndent)
@@ -602,22 +608,63 @@ function git(root, args) {
 const LAUNCHERS = new Set(["bash", "sh", "zsh", "source", ".", "exec"]);
 
 /**
- * Whether a `run:` script invokes `script` as a command — the command word of a line or of a
- * `&&` / `||` / `;` / `|` segment, directly or after a shell launcher and its flags. A mention as
- * another command's argument (`shellcheck classify-changes.sh`) is not an invocation, and nor is
- * anything after a `#` comment.
+ * Splits shell text into command segments of words, quote-aware: a separator (newline, `;`, `&`,
+ * `|`, and so `&&` / `||`) or a space inside quotes is part of a word, and the quotes are dropped.
+ * `#` comments are removed first, also quote-aware.
  */
-export function invokes(text, script) {
-  const code = text.split("\n").map(stripComment).join("\n");
-  for (const segment of code.split(/\n|&&|\|\||;|\|/)) {
-    const words = segment.trim().split(/\s+/);
+function shellSegments(text) {
+  const src = text.split("\n").map(stripComment).join("\n");
+  const segments = [];
+  let words = [];
+  let word = null;
+  let q = null;
+  const endWord = () => {
+    if (word !== null) words.push(word);
+    word = null;
+  };
+  const endSegment = () => {
+    endWord();
+    if (words.length) segments.push(words);
+    words = [];
+  };
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (q) {
+      if (c === q) q = null;
+      else if (c === "\\" && q === '"' && i + 1 < src.length) word += src[++i];
+      else word += c;
+    } else if (c === '"' || c === "'") {
+      q = c;
+      word ??= "";
+    } else if (c === "\n" || c === ";" || c === "&" || c === "|") {
+      endSegment();
+    } else if (/\s/.test(c)) {
+      endWord();
+    } else {
+      word = (word ?? "") + c;
+    }
+  }
+  endSegment();
+  return segments;
+}
+
+const normal = (p) => path.posix.normalize(p).replace(/^\.\//, "");
+
+/**
+ * Whether a `run:` script invokes `classifier` as a command: the command word of a segment is the
+ * classifier's path (as `--classifier` names it, `./` optional), directly or after a shell launcher
+ * and its flags. A mention as another command's argument (`shellcheck …`), inside a quoted string,
+ * or after a `#` comment is not an invocation; nor is the same file name at another path.
+ */
+export function invokes(text, classifier) {
+  const want = normal(classifier);
+  for (const words of shellSegments(text)) {
     let i = 0;
     if (LAUNCHERS.has(words[0])) {
       i = 1;
       while (i < words.length && words[i].startsWith("-")) i++;
     }
-    const cmd = (words[i] ?? "").replace(/^["']|["']$/g, "");
-    if (path.posix.basename(cmd) === script) return true;
+    if (words[i] !== undefined && normal(words[i]) === want) return true;
   }
   return false;
 }
@@ -625,10 +672,14 @@ export function invokes(text, script) {
 /**
  * The DOCS_PATTERNS and CODE_PATTERNS the classifier step sees, resolved as GitHub resolves them:
  * the workflow-level `env:`, then the changes job's `env:`, then the classifier step's `env:` — each
- * level overriding the last. The classifier step is the one step of the changes job that names the
- * script, and its `run:` must invoke it; any other shape is exit 2. A sibling step's env is never
- * read, and the invocation reader can refuse the step but never choose a different one.
- * Absent at every level → unset.
+ * level overriding the last. Absent at every level → unset.
+ *
+ * The classifier step is not found by name. It is the step the job's own output reads —
+ * `outputs.code: ${{ steps.<id>.outputs.code }}` — because that is the step whose verdict decides
+ * whether the heavy jobs run. Its `run:` must invoke the classifier as a command; and neither
+ * variable may appear anywhere else in the changes job (an `export`, a `$GITHUB_ENV` write, a
+ * `shell:` or container `env:`), since the guard would not read it. Every other shape is exit 2:
+ * each check can only refuse, never choose a different step.
  */
 export function patternsFromWorkflow(
   jobs,
@@ -637,14 +688,13 @@ export function patternsFromWorkflow(
   classifier = DEFAULTS.classifier,
 ) {
   const changes = jobs.find((j) => j.id === "changes");
-  const script = path.posix.basename(classifier);
   const steps = changes.node.entries.get("steps");
   if (!steps || steps.kind !== "seq")
     throw new Unreadable(
       `${file}:${changes.line}: the changes job has no steps: list`,
     );
-  // Matched on the source text, so selecting the runner unquotes no `run:` value.
-  const runText = (n) =>
+  // Source text, never .value: reading a value no rule needs must not refuse the file.
+  const srcText = (n) =>
     !n
       ? ""
       : n.kind === "scalar"
@@ -652,21 +702,61 @@ export function patternsFromWorkflow(
         : n.kind === "block"
           ? n.text
           : "";
-  // Monotone by construction: the candidate is chosen by a plain mention anywhere in the step's
-  // source, and invokes() may only refuse it, never pick another. A runner form invokes() does
-  // not know therefore refuses (exit 2); it can never drop a real runner out of the count.
-  const candidates = steps.items.filter(
-    (s) => s.kind === "map" && (s.raw ?? "").includes(script),
+
+  // 1. The step the job's `code` output reads.
+  const outputs = changes.node.entries.get("outputs");
+  const code = outputs?.kind === "map" ? outputs.entries.get("code") : null;
+  const ref = /^\$\{\{\s*steps\.([\w-]+)\.outputs\.code\s*\}\}$/.exec(
+    srcText(code).trim(),
   );
-  if (candidates.length !== 1)
+  if (!ref)
     throw new Unreadable(
-      `${file}:${changes.line}: ${candidates.length} steps of the changes job name ${script} — exactly one may, and it must run it (move a lint or cat of it to another job)`,
+      `${file}:${(code ?? outputs ?? changes).line}: the changes job's outputs.code is not \${{ steps.<id>.outputs.code }} — the guard finds the classifier step through it`,
     );
-  const runners = candidates;
-  if (!invokes(runText(runners[0].entries.get("run")), script))
+  const matching = steps.items.filter(
+    (s) => s.kind === "map" && srcText(s.entries.get("id")) === ref[1],
+  );
+  if (matching.length !== 1)
     throw new Unreadable(
-      `${file}:${runners[0].line}: the one step of the changes job that names ${script} does not run it as a command the guard recognises — call it as \`bash ${classifier}\``,
+      `${file}:${changes.line}: outputs.code reads steps.${ref[1]}, and ${matching.length} steps of the changes job have id ${ref[1]}`,
     );
+  const step = matching[0];
+
+  // 2. That step runs the classifier — a literal, unfolded script the guard can read.
+  const run = step.entries.get("run");
+  if (run?.kind === "block" && run.style === ">")
+    throw new Unreadable(
+      `${file}:${run.line}: step ${ref[1]}'s run: is a folded (>) block — use | or one line`,
+    );
+  if (!invokes(srcText(run), classifier))
+    throw new Unreadable(
+      `${file}:${step.line}: step ${ref[1]} (the one outputs.code reads) does not run ${classifier} as a command — call it as \`bash ${classifier}\``,
+    );
+
+  // 3. No other source of the two variables in the job. Every mention outside a comment must be
+  //    a key of the job's env: or of some step's env: — a sibling step's env cannot reach the
+  //    classifier, so it is allowed; anything else (export, $GITHUB_ENV, shell:, container
+  //    env:) is a value the guard would not read.
+  const VARS = /\b(?:DOCS|CODE)_PATTERNS\b/g;
+  const mentions =
+    (changes.node.raw ?? "")
+      .split("\n")
+      .map(stripComment)
+      .join("\n")
+      .match(VARS)?.length ?? 0;
+  const envKeys = (n) =>
+    n?.entries?.get("env")?.kind === "map"
+      ? [...n.entries.get("env").entries.keys()].filter((k) =>
+          /^(?:DOCS|CODE)_PATTERNS$/.test(k),
+        ).length
+      : 0;
+  const declared =
+    envKeys(changes.node) + steps.items.reduce((n, s) => n + envKeys(s), 0);
+  if (mentions !== declared)
+    throw new Unreadable(
+      `${file}:${changes.line}: DOCS_PATTERNS or CODE_PATTERNS appears in the changes job outside an env: mapping (${mentions} mentions, ${declared} env: keys) — set them only in env:, where the guard reads them`,
+    );
+  const runners = [step];
   const take = (k, v, where) => {
     if (v.kind === "null") return "";
     if (v.kind === "scalar") {
