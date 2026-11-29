@@ -570,7 +570,9 @@ path the base already has is new, and one path listed for several tests takes th
 result that needs a proof. Lines in a test's YAML diagnostic block are not tests,
 and neither is a suite's own summary line (node marks it `type: 'suite'`), except
 a skipped or todo suite that reports no tests: node never ran its callback, so the
-suite is listed under its own path and needs a proof like any skipped test.
+suite is listed under its own path and needs a proof like any skipped test. It is
+listed even when the merge base has a suite of the same name, because no run
+shows what is inside it now.
 
 `tap` takes names only from an own-tree run that **passed in full**, and refuses
 every other run, so the block halts and never reads it as a file that adds
@@ -578,9 +580,11 @@ nothing. This is an allow-list, not a list of the shapes that hide tests: a
 failing test or suite can hide what it would have declared after the failure,
 and a line under the file's own name means the file did not load, or exited
 before it reported its tests. A run whose TAP has no top-level plan (`1..N`) did
-not finish (`no-report`). An own-tree run with a `not ok` line (other than a
-`# TODO`) or a line under the file's own name is `own-load-failure`, and the
-refusal names the line. A moved test file is a new path: every test in it is
+not finish (`no-report`). An own-tree run with any `not ok` line (a failing
+`# TODO` included: its body stops declaring at the throw too) or a line under the
+file's own name is `own-load-failure`, and the refusal names the line. The block
+clears `NODE_OPTIONS` and `NODE_TEST_CONTEXT` first: a `--test-only` or a name
+pattern inherited from the caller leaves tests out of a run that still passes. A moved test file is a new path: every test in it is
 listed. Each new test gets a result, measured with **the head's test file over
 the merge base's source**:
 
@@ -617,6 +621,10 @@ FAILED=""
 # every test it adds. Without it, the head path is `A`, and its tests are all listed as new.
 git diff --no-renames --name-only --diff-filter=AM "$BASE" "$HEAD_SHA" -- {test-pathspec} > "$SCRATCH/files.txt" \
   || FAILED="cannot list the test files changed between $BASE and $HEAD_SHA"
+# The caller's runner settings never reach these runs: --test-only or a name pattern in
+# NODE_OPTIONS leaves tests out of a run that still passes, and an inherited NODE_TEST_CONTEXT
+# runs no file at all.
+unset NODE_OPTIONS NODE_TEST_CONTEXT
 while [ -z "$FAILED" ] && IFS= read -r f; do
   [ -n "$f" ] || continue
   : > "$SCRATCH/base.tap"

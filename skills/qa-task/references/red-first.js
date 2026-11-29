@@ -24,8 +24,9 @@
  *         one is a runner that did not finish, not a file that adds nothing (T322-QA-8).
  *         A new test is a name the own run reports and the base does not. A suite's own summary
  *         line (its diagnostic says `type: 'suite'`) is not a test (T322-QA-9), except a skipped
- *         or todo suite that reports no children, which is listed under its own path (T322-QA-15).
- *         The own run must pass in full: a `not ok` line in it, or a line under the file's own
+ *         or todo suite that reports no children, which is listed under its own path (T322-QA-15)
+ *         and never subtracted against the base (T322-QA-19).
+ *         The own run must pass in full: any `not ok` line in it, `# TODO` included, or a line under the file's own
  *         name, exits 2 (`own-load-failure`), naming the line (see ownProblem). Its `result` is
  *         `red` (a failure of the test's own code over the merge base: `failureType:
  *         'testCodeFailure'`), `green` (`ok`, or a `# SKIP` / `# TODO` directive: a skipped test
@@ -458,9 +459,10 @@ const sameFile = (a, b) => a.replace(/^\.\//, "") === b.replace(/^\.\//, "");
  * it is accepted only when it passed in full:
  *   - no line under the file's own name. Node writes one, `ok` or `not ok`, only when the file did
  *     not report its tests itself: it failed to load, or exited before it reported them (T322-QA-16).
- *   - no `not ok` line, test or suite, unless it carries a `# TODO` directive (an expected failure).
- *     A failing test or suite can hide what it would have declared after the failure, and its
- *     `failureType` says which in words node may extend; none is read here.
+ *   - no `not ok` line, test or suite, with no exemption: a `# TODO` body that throws stops
+ *     declaring at the throw just as a plain failure does (T322-QA-18). A failing test or suite can
+ *     hide what it would have declared after the failure, and its `failureType` says which in words
+ *     node may extend; none is read here.
  * A skipped or todo suite is a line node writes for tests it never ran: readTap lists it as an entry.
  */
 function ownProblem(text, file) {
@@ -468,7 +470,7 @@ function ownProblem(text, file) {
     const line = `\`${l.ok ? "ok" : "not ok"} - ${l.name}\``;
     if (l.depth === 0 && sameFile(l.name, file))
       return `${line} is a line under the file's own name: the file did not load, or exited before it reported its tests`;
-    if (!l.ok && !l.directive)
+    if (!l.ok)
       return `${line}${l.failure ? ` (${l.failure})` : ""} fails, and a failing test or suite can hide what it would have declared`;
   }
   return null;
@@ -584,7 +586,9 @@ function newTests(file, baseLines, headLines, resultOf) {
   for (const l of headLines) {
     const n = (seenCount.get(l.name) || 0) + 1;
     seenCount.set(l.name, n);
-    if (n <= (baseCount.get(l.name) || 0)) continue;
+    // A skipped or todo suite entry stands for tests no run reported, so the base's entry of the
+    // same name says nothing about what is in it now: it is never subtracted (T322-QA-19).
+    if (!l.suite && n <= (baseCount.get(l.name) || 0)) continue;
     const result = resultOf(l);
     const prior = byName.get(l.name);
     if (!prior) byName.set(l.name, { file, name: l.name, result });

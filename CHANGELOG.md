@@ -24,10 +24,12 @@ All notable changes to this project will be documented in this file. Format foll
   tests from what the subject provides declares none there and fails nothing. A test whose body that run did
   not execute is `load-failure`: only a failure of the test's own code is `red`, so a test
   behind a failing hook or cancelled by its suite needs a proof. The own-tree run is accepted only
-  when it passed in full, an allow-list: a `not ok` line in it, or a line under the file's own name
-  (a file that did not load, or a `process.exit`), is refused as `own-load-failure`, naming the line.
-  A skipped `describe` that reports no tests is listed under its own path. The procedure links
-  dependencies into both scratch worktrees.
+  when it passed in full, an allow-list with no exemptions: any `not ok` line in it, a failing
+  `# TODO` included, or a line under the file's own name (a file that did not load, or a
+  `process.exit`), is refused as `own-load-failure`, naming the line. A skipped `describe` that
+  reports no tests is listed under its own path, and never cancelled against the merge base's suite
+  of the same name. The procedure clears `NODE_OPTIONS` and `NODE_TEST_CONTEXT` before its runs, so
+  a caller's `--test-only` cannot drop tests, and it links dependencies into both scratch worktrees.
   `red-first.js table` writes the QA
   report's rows and `red-first.js check` compares them with the list: `missing` names each test with
   no row, `unproven` each `green` or `load-failure` row with no proof of the form

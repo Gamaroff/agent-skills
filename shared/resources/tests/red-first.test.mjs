@@ -741,13 +741,14 @@ test("real node TAP: a skipped describe is listed as one entry, a test behind a 
   assert.equal(r.status, 0, r.stdout + r.stderr);
   // Must now catch: the skipped suite `k` reports no tests, so it is listed itself, green, needing a
   // proof (T322-QA-15); `h > a` never ran its body over the base, so it is not red (T322-QA-17).
-  // Must still hold: `s > a` failed in its own body over the base, so it is red; the base's own
-  // skipped suite `old` is subtracted.
+  // `old` is a skipped suite the base has too: no run shows what is in it now, so it is listed
+  // again rather than cancelled against the base (T322-QA-19).
+  // Must still hold: `s > a` failed in its own body over the base, so it is red.
   assert.deepEqual(
     Object.fromEntries(
       JSON.parse(fs.readFileSync(out, "utf8")).map((e) => [e.name, e.result]),
     ),
-    { k: "green", "h > a": "load-failure", "s > a": "red" },
+    { old: "green", k: "green", "h > a": "load-failure", "s > a": "red" },
   );
 });
 
@@ -790,6 +791,19 @@ test("real node TAP: an own run that does not pass in full is refused, naming th
     'import { test } from "node:test";\ntest("a", () => { throw new Error("x"); });\n',
     lib,
   );
+  // A todo body that throws stops declaring at the throw, like any failure (T322-QA-18).
+  const todoSuite = tapTree(
+    t,
+    file,
+    'import { describe, it } from "node:test";\ndescribe.todo("s", () => { it("a", () => {}); throw new Error("x"); });\n',
+    lib,
+  );
+  const todoTest = tapTree(
+    t,
+    file,
+    'import { it } from "node:test";\nit.todo("q", async (t) => { throw new Error("y"); });\n',
+    lib,
+  );
   // Hand-written: a failing suite with a failureType no node writes today. It must refuse, not list.
   const madeUp = path.join(dir, "made-up.tap");
   fs.writeFileSync(
@@ -802,6 +816,8 @@ test("real node TAP: an own run that does not pass in full is refused, naming th
     [exits, `ok - ${file}`],
     [fails, "not ok - a"],
     [madeUp, "someLaterReason"],
+    [todoSuite, "not ok - s"],
+    [todoTest, "not ok - q"],
   ]) {
     const r = tap(own);
     assert.equal(r.status, 2, r.stdout + r.stderr);
@@ -928,8 +944,8 @@ const BLOCK = blockBy(readDoc(DOC), "Red-first listing (task 322)");
 // The runner marks its children with NODE_TEST_CONTEXT, and a `node --test` that inherits it (even
 // as an empty string) skips running its files. A QA run is not inside a test runner, so the block
 // runs with the variable removed, as it would there. The shell argv is the harness's: no rc files.
-function runOutsideRunner(shell, script, cwd) {
-  const env = { ...process.env };
+function runOutsideRunner(shell, script, cwd, extraEnv = {}) {
+  const env = { ...process.env, ...extraEnv };
   delete env.NODE_TEST_CONTEXT;
   const argv =
     shell === "zsh"
@@ -1107,6 +1123,42 @@ for (const shell of SHELLS) {
       { file: "tests/new.test.mjs", name: "adds", result: "green" },
       { file: "tests/new.test.mjs", name: "doubles", result: "red" },
     ]);
+  });
+
+  test(`${shell}: a caller's NODE_OPTIONS=--test-only does not reach the block's runs — every new test is listed`, (t) => {
+    const { dir, work } = fixtureRepo();
+    t.after(() => cleanup(dir));
+    const base = git(work, "rev-parse", "HEAD").trim();
+    write(
+      work,
+      "tests/only.test.mjs",
+      'import test from "node:test";\ntest("o", { only: true }, () => {});\ntest("n", () => {});\n',
+    );
+    git(work, "add", "-A");
+    git(work, "commit", "-q", "-m", "head");
+    const head = git(work, "rev-parse", "HEAD").trim();
+    const scratchDir = path.join(dir, "scratch");
+    fs.mkdirSync(scratchDir);
+    const out = path.join(dir, "names.json");
+    const script = bind(BLOCK, {
+      "{merge-base}": base,
+      "{head}": head,
+      "{test-pathspec}": "'*.test.mjs'",
+      "{scratch}": scratchDir,
+      "{red-first}": CLI,
+      "{out}": out,
+    });
+    const r = runOutsideRunner(shell, script, work, {
+      NODE_OPTIONS: "--test-only",
+    });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    // Must now catch: under --test-only node leaves `n` out of a run that passes (T322-QA-20).
+    assert.deepEqual(
+      JSON.parse(fs.readFileSync(out, "utf8"))
+        .map((e) => e.name)
+        .sort(),
+      ["n", "o"],
+    );
   });
 
   test(`${shell}: a branch that changes no test file lists nothing, and check says no-tests`, (t) => {

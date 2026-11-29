@@ -379,6 +379,28 @@ _Track each QA review/fix cycle._
 
 **Residual, stated in the procedure**: a test the runner never declares cannot be named by any run, only refused.
 
+### QA Cycle 7 — 2026-11-29
+**Gate**: FAIL (50/100) at `c2649ecfe`. T322-QA-15 to -17 fixed. New: T322-QA-18 (high, a failing todo hides tests), T322-QA-19 (a skipped suite entry cancels against the base), T322-QA-20 (`NODE_OPTIONS=--test-only` drops tests). All reproduced by QA. Budget (7) spent, so the loop escalated.
+
+**Decision (user, 2026-11-29)**: option A. Grant 1 final bounded cycle (`grant-qa-cycles.sh`, budget 8) limited to T322-QA-18 to -20. Agreed in advance: any new shape gate 8 finds goes to a follow-up task under a recorded waive (`accept-qa-residual.sh`), never another cycle.
+
+#### qa-fix (5b) — cycle 7 (granted, final)
+**Fixes Applied**:
+- T322-QA-18: `ownProblem` refuses every `not ok` line. The `# TODO` exemption is gone, so the allow-list has no carve-outs.
+- T322-QA-19: `newTests` never subtracts a skipped or todo suite entry, so it is always listed and needs a proof. This over-lists, the safe direction.
+- T322-QA-20: the listing block runs `unset NODE_OPTIONS NODE_TEST_CONTEXT` before its runs.
+
+**Tests**:
+- The refusal test gains a `describe.todo` case and an `it.todo` case that throw.
+- The skipped-describe test now expects the base's `old` suite to be listed.
+- New bash and zsh block tests run under `NODE_OPTIONS=--test-only`.
+
+**Mutation-proved**, each red on the predicted test:
+- M25 (TODO exempt again) → red on `… an own run that does not pass in full is refused …`.
+- M26 (skip entry subtracted) → red on `… a skipped describe is listed as one entry …`.
+- M27 (NODE_OPTIONS not cleared) → red on both `… NODE_OPTIONS=--test-only does not reach the block's runs …` tests.
+- M9 and M21 were re-pointed at the changed lines.
+
 ---
 
 ## Completion
