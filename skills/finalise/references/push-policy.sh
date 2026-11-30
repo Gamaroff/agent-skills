@@ -64,7 +64,8 @@ finalise-entry	reader	/finalise takes CI reading 1 on the PR head, so a held com
 finalise-accept	reader	/finalise 6b asserts the artefacts on origin/<branch>; 6c compares the PR head and reads CI on it
 finalise-fix	reader	/finalise re-takes CI reading 1 on the fix head
 step8	end	verify-push-state.sh, the develop-next merge gate and its head check read the remote
-tick	reader	the next run'"'"'s resume reads the row on origin/<base>'
+tick	reader	the next run'"'"'s resume reads the row on origin/<base>
+tick-in-pr	reader	develop-next Step 3'"'"'s head-SHA check reads headRefOid, and a resume probes origin/<item-branch> (task.335)'
 RULES='reader end delta pause spent'
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
