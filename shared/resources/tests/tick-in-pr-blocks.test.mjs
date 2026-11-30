@@ -406,3 +406,166 @@ test("refusal DIRTY with a conflict outside the tick: the rebase is aborted and 
   );
   assert.equal(f.g("status", "--porcelain", "--untracked-files=no"), "");
 });
+
+// ── Step 4's in-task-pr confirm (task.335 QA cycle 1, CR-1 and QA-2) ─────────
+// Step 3 writes `merged: true` alone; this block is the only writer of
+// `ticked: true` under in-task-pr, so every route that committed no tick still
+// reaches the `pr` fallback, and a tick that did arrive is never written twice.
+
+/** The Step 4 block that confirms an in-PR tick arrived with the merge. */
+function step4Block() {
+  const skill = readFileSync(SKILL, "utf8");
+  const from = skill.indexOf("\n## Step 4");
+  const step4 = skill.slice(from, skill.indexOf("\n## Step 5", from));
+  const found = [...step4.matchAll(/^( *)```bash\n([\s\S]*?)^ *```$/gm)]
+    .map((m) => m[2])
+    .filter((b) => b.includes("# Step 4, in-task-pr:"));
+  assert.equal(found.length, 1, "exactly one Step 4 in-task-pr block");
+  return found[0];
+}
+
+/** Merge the item branch into develop the way the PR merge would, and record it. */
+function mergeItem(f, extraState = {}) {
+  f.g("checkout", "-q", "develop");
+  f.g("merge", "-q", "--no-ff", "-m", "Merge PR #7", BRANCH);
+  f.g("push", "-q", "origin", "develop");
+  const s = f.state();
+  writeFileSync(
+    join(f.wt, STATE),
+    JSON.stringify({ ...s, merged: true, ticked: false, ...extraState }),
+  );
+}
+
+const docsBranches = (f) =>
+  f
+    .g("for-each-ref", "--format=%(refname)", "refs/heads", "refs/remotes")
+    .split("\n")
+    .filter((r) => r.includes("docs/"));
+
+test("Step 4 in-task-pr: the tick arrived with the merge → TICKED, ticked: true, nothing written, no docs branch", (t) => {
+  const f = fixture(t);
+  f.writeTickFiles();
+  assert.equal(f.sh(bind(blocks().tick)).code, 0);
+  mergeItem(f);
+  const before = readFileSync(join(f.wt, ROADMAP), "utf8");
+  const head = f.g("rev-parse", "HEAD");
+  const r = f.sh(bind(step4Block()));
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, /^TICKED: /m);
+  assert.equal(f.state().ticked, true);
+  assert.equal(readFileSync(join(f.wt, ROADMAP), "utf8"), before);
+  assert.equal(f.g("rev-parse", "HEAD"), head, "no commit");
+  assert.deepEqual(docsBranches(f), []);
+});
+
+test("Step 4 in-task-pr: a tick in the merged wording on the base is the same tick → TICKED", (t) => {
+  const f = fixture(t);
+  f.g("checkout", "-q", "develop");
+  f.writeTickFiles();
+  const w = spawnSync(
+    "node",
+    [
+      ".agents/skills/develop-next/references/roadmap-tick.js",
+      "--file",
+      ROADMAP,
+      "--item",
+      "T1",
+      "--pr",
+      "7",
+      "--pr-url",
+      "https://example.invalid/pr/7",
+      "--change-file",
+      ".claude/state/tick-change.md",
+      "--json",
+    ],
+    { cwd: f.wt, env: GIT_ENV, encoding: "utf8" },
+  );
+  assert.equal(w.status, 0, w.stdout + w.stderr);
+  assert.match(readFileSync(join(f.wt, ROADMAP), "utf8"), /accepted \+ merged/);
+  writeFileSync(
+    join(f.wt, STATE),
+    JSON.stringify({ item: "T1", merged: true, ticked: false }),
+  );
+  const r = f.sh(bind(step4Block()));
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, /^TICKED: /m);
+  assert.equal(f.state().ticked, true);
+});
+
+test("Step 4 in-task-pr: merged with no in-PR tick (route pr) → ROUTE pr naming why; ticked stays false, nothing written", (t) => {
+  const f = fixture(t);
+  mergeItem(f, { tickCommit: null });
+  const r = f.sh(bind(step4Block()));
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, /^ROUTE pr: no in-PR tick was committed/m);
+  assert.equal(f.state().ticked, false);
+  assert.equal(readFileSync(join(f.wt, ROADMAP), "utf8"), ROADMAP_TEXT);
+  assert.deepEqual(docsBranches(f), []);
+});
+
+test("Step 4 in-task-pr: a tick commit that never reached the base → ROUTE pr naming the missing commit; ticked stays false", (t) => {
+  const f = fixture(t);
+  // The tick commit exists on the item branch, but the merge took the commit before it.
+  f.writeTickFiles();
+  assert.equal(f.sh(bind(blocks().tick)).code, 0);
+  const tick = f.state().tickCommit;
+  f.g("checkout", "-q", "develop");
+  f.g("merge", "-q", "--no-ff", "-m", "Merge PR #7", `${tick}^`);
+  writeFileSync(
+    join(f.wt, STATE),
+    JSON.stringify({
+      item: "T1",
+      merged: true,
+      ticked: false,
+      tickCommit: tick,
+    }),
+  );
+  const r = f.sh(bind(step4Block()));
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, /^ROUTE pr: the tick commit did not reach the base/m);
+  assert.equal(f.state().ticked, false);
+});
+
+test("Step 4 in-task-pr: a row ticked for another PR → HALT, ticked stays false", (t) => {
+  const f = fixture(t);
+  mergeItem(f);
+  const r = f.sh(
+    bind(step4Block()).replace('PR="7"', 'PR="8"').replace("/pr/7", "/pr/8"),
+  );
+  // The row is unticked here, so another PR's check reads would-tick; make it ticked by PR 7 first.
+  assert.equal(r.code, 0);
+  f.writeTickFiles();
+  const w = spawnSync(
+    "node",
+    [
+      ".agents/skills/develop-next/references/roadmap-tick.js",
+      "--file",
+      ROADMAP,
+      "--item",
+      "T1",
+      "--pr",
+      "7",
+      "--pr-url",
+      "https://example.invalid/pr/7",
+      "--change-file",
+      ".claude/state/tick-change.md",
+      "--json",
+    ],
+    { cwd: f.wt, env: GIT_ENV, encoding: "utf8" },
+  );
+  assert.equal(w.status, 0, w.stdout + w.stderr);
+  const h = f.sh(
+    bind(step4Block()).replace('PR="7"', 'PR="8"').replace("/pr/7", "/pr/8"),
+  );
+  assert.equal(h.code, 1, h.out + h.err);
+  assert.match(h.out, /^HALT: roadmap-tick\.js --check answered ticked-other/m);
+  assert.equal(f.state().ticked, false);
+});
+
+test("Step 4 in-task-pr block HALTs on an unsubstituted input, writing nothing", (t) => {
+  const f = fixture(t);
+  const r = f.sh(step4Block());
+  assert.equal(r.code, 1);
+  assert.match(r.out, /^HALT: /);
+  assert.equal(f.state().ticked, false);
+});

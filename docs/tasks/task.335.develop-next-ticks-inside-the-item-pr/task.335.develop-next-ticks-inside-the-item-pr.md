@@ -472,6 +472,29 @@ Deviations from the plan are recorded in the implementation report's Step 3 log:
 - `/develop-batch` support for `in-task-pr` is task 336. Until it lands, `route` answers `batch-unsupported` and the batch ticks via `pr`.
 - The real CI saving under the docs-only rule can only be observed after a real `in-task-pr` merge on a real base (see Notes).
 
+## QA Testing Results
+
+**QA Status**: CONCERNS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-11-30
+**Quality Score**: 70/100
+**Gate Decision**: CONCERNS
+
+### QA Report
+- **Full Report**: [task.335.qa.1.develop-next-ticks-inside-the-item-pr.md](./task.335.qa.1.develop-next-ticks-inside-the-item-pr.md)
+- **Gate File**: [task.335.gate.1.develop-next-ticks-inside-the-item-pr.yml](./task.335.gate.1.develop-next-ticks-inside-the-item-pr.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 412 (targeted); full suite 9,324 pass on `c1e4fc399`
+- **Phases Verified**: 5/5
+- **Critical Issues**: 0
+- **NFR Status**: Security: CONCERNS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+
+### Key Findings
+- T335-CR-1 (medium): the merge-success write marks `ticked: true` on in-task-pr paths that committed no tick.
+- T335-QA-1 (medium): no executed security probe against the `tick-in-pr.js` boundary.
+- T335-QA-2 (medium): the Step 4 in-task-pr routing is held by no committed test.
+
 ## Change Log
 
 <!-- change-log-start -->
@@ -484,6 +507,8 @@ Deviations from the plan are recorded in the implementation report's Step 3 log:
 |  |  | Status → ready-for-development | review-task |
 | 2026-11-30 |  | Implemented — 33 files (19 authored, 14 bundled copies), 43 tests | develop |
 |  |  | Status → ready-for-review | develop |
+| 2026-11-30 |  | QA gate CONCERNS (70/100) — 3 findings | qa-task |
+| 2026-11-30 |  | QA findings fixed — cycle 1, 3 findings (Step 4 in-task-pr confirm is now a tested block and the only writer of `ticked: true`; security-probe fixture for `tick-in-pr.js`) | qa-fix |
 <!-- change-log-end -->
 
 ## Progress Tracking

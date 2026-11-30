@@ -219,8 +219,10 @@ on `<baseBranch>`. `tickRetried` records that Step 3's one drop-and-retick retry
 
    Under `tickVia: in-task-pr` the `dispatched: true, merged: false`, `accepted` → Step 3 row is also the
    resume of a tick already committed on the item branch: Step 3's in-PR tick block reads `tickCommit`
-   and the branch through `probe`, and does not tick again. A `merged: true, ticked: false` item under
-   `in-task-pr` (merged by hand, or before its tick commit landed) takes Step 4's `pr` fallback.
+   and the branch through `probe`, and does not tick again. Every merged `in-task-pr` item reaches
+   Step 4 at `merged: true, ticked: false`. There, the in-task-pr block confirms the tick on the base,
+   or takes the `pr` route when the tick is absent: a route that committed none, an item merged by
+   hand, or one merged before its tick commit landed.
 
    The pipeline's own lock/resume machinery (item 2 below) still covers a pipeline that is mid-flight.
 2. **Pipeline lock check.** If `.claude/state/develop-pipeline.lock` exists, a pipeline run is mid-flight: re-enter that run (invoke the locked skill's resume path per its Phase 0b) — do **not** select a new item on top of it.
@@ -671,8 +673,12 @@ Every command below branches on `VCS` (resolved in Step 0). The GitHub path is u
    ```
 
    On merge failure (conflict, protection): **HALT** with the platform's output verbatim. Mark `merged: true` in the run state only on success.
-   Under `tickVia: in-task-pr` a successful merge also put the tick on the base: write `merged: true,
-   ticked: true` in **one** jq write, so no state between them exists.
+   Under `tickVia: in-task-pr` write `merged: true` **alone** here too, even when the tick rode the
+   merge. Step 4's in-task-pr block confirms the tick on the base and is the only writer of `ticked:
+   true`. A `ticked: true` written here would also cover the routes that committed no tick: the `pr`
+   route, a `bug-registry` item, and a registry note that did not annotate. A crash before Step 4
+   would then resume into Step 5, and the `pr`-route tick would never be written (task.335 QA
+   cycle 1, CR-1).
 
    **Under `tickVia: in-task-pr`, with `tickCommit` set, a merge refusal is first asked about** before it
    HALTs (task.335): another item's tick may have reached the base after this one was written, and
@@ -784,12 +790,37 @@ with different owners, and the step used to know only the first. Five registry-s
 #34, #35) before this branch existed.
 
 **Under `tickVia: in-task-pr`**, the tick normally arrived with the merge. Confirm it on the base rather
-than trust the flag: for a `roadmap` item, run the roadmap arm's `roadmap-tick.js` call with `--check`
-(no `--change-file`, `--note-file` or `--wording` needed) after the re-sync. It reads both wordings.
-`already` → the tick is on the base: mark `ticked: true` and go to Step 5. `would-tick` or
-`would-complete` → it did not arrive (an epic-integration PR, merged by hand, or merged before its tick
-commit landed): take the **`pr` route** below, written as the arm says, in the default `merged`
-wording. For a `task-registry` item, run the registry arm as written: its `already` reads the
+than trust a flag: Step 3 wrote `merged: true` alone, and this block is the only writer of `ticked:
+true` under `in-task-pr`. For a `roadmap` item, run it after the re-sync, on `<baseBranch>`. It asks
+`roadmap-tick.js --check`, which reads both wordings and writes nothing:
+```bash
+# Step 4, in-task-pr: did the tick arrive with the merge? INPUTS, substituted into THIS block: every {…}.
+FILE="{tickFile}"; ITEM="{id}"; PR="{pr}"; PR_URL="{prUrl}"
+case "$FILE$ITEM$PR$PR_URL" in *'{'*) echo "HALT: substitute every input into this block"; exit 1 ;; esac
+REFS=.agents/skills/develop-next/references
+STATE_FILE=.claude/state/develop-next.state.json
+OUT=$(command node "$REFS/roadmap-tick.js" --file "$FILE" --item "$ITEM" --pr "$PR" --pr-url "$PR_URL" \
+  --check --json); RC=$?
+echo "$OUT"
+REASON=$(printf '%s' "$OUT" | jq -r '.reason // empty' 2>/dev/null)
+case "$RC:$REASON" in
+  0:already)
+    jq '.ticked = true' "$STATE_FILE" > "$STATE_FILE.tmp" && mv "$STATE_FILE.tmp" "$STATE_FILE" \
+      || { rm -f "$STATE_FILE.tmp"; echo "HALT: ticked could not be recorded"; exit 1; }
+    echo "TICKED: the in-PR tick for $ITEM arrived with the merge — no second tick" ;;
+  0:would-tick|0:would-complete)
+    if [ -n "$(jq -r '.tickCommit // empty' "$STATE_FILE")" ]; then
+      WHY="the tick commit did not reach the base (merged by hand, or before the tick commit landed)"
+    else
+      WHY="no in-PR tick was committed (the route answered pr, e.g. an epic-integration PR)"
+    fi
+    echo "ROUTE pr: $WHY — tick $ITEM through the pr route below, in the merged wording" ;;
+  *) echo "HALT: roadmap-tick.js --check answered ${REASON:-nothing} (exit $RC) — the run state keeps merged: true, ticked: false"; exit 1 ;;
+esac
+```
+`TICKED` → go to Step 5. `ROUTE pr` → take the **`pr` route** below, written as the arm says, in the
+default `merged` wording, and copy the `ROUTE pr:` line into the run report: it names why the tick did
+not arrive. For a `task-registry` item, run the registry arm as written: its `already` reads the
 `PR #<n> accepted` note as done, and on a note that did not arrive it annotates through the `pr` route.
 
 ### How the tick is pushed: `developNext.tickVia`
