@@ -1,16 +1,18 @@
 ---
 type: bug
-status: new # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
+status: ready-for-qa # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
 severity: 'Major'
 priority: 'High'
 created: '2026-11-30'
 related: 'none — cross-cutting (no single owner)'
 description: 'setup-consumer.sh reads existing credentials only from ./.env, so a repo that keeps them in .secrets/tooling.env is prompted for blank values it already has'
+github_issue: 981
 ---
 
 **Bug ID**: bug.23.installer-prompts-ignore-secrets-file
+**GitHub**: [#981](https://github.com/Gamaroff/agent-skills/issues/981)
 **Related**: None — cross-cutting bug (no single owner)
-**Status**: 🆕 New
+**Status**: ✅ Ready for QA
 **Priority**: High
 **Severity**: Major
 **Created**: 2026-11-30
@@ -115,25 +117,42 @@ loss.
 
 #### Investigation (New → In Progress)
 
-**Date**: [Date]
-**Developer**: [Name]
+**Date**: 2026-11-30
+**Developer**: develop-bug (Claude)
 
-[Investigation notes, root cause analysis]
+**Reproduction**: `shared/resources/tests/setup-consumer-prompt-defaults.test.mjs` sources the wizard with `SETUP_CONSUMER_NO_MAIN=1` in a temp repo holding only `.secrets/tooling.env` and drives `prompt_secret` / `prompt_plain` with a bare Enter. On the unfixed code 3 of the 8 tests failed: the value came back empty (or `old` from the stale `.env`), and the prompt read `(input hidden)` instead of `[currently set — Enter to keep]`.
+
+**Root Cause Analysis**: `env_get` (`scripts/setup-consumer.sh`, formerly line 126) returned early unless `./.env` existed and grepped that file only. `CRED_FILE` was declared about 350 lines later, so even a reader that wanted it could not have used it. Task 48 moved credentials to `.secrets/tooling.env` and updated the loaders, not this reader.
+
+**Proposed Fix**: declare `CRED_FILE` beside `env_get`; make `env_get` search `CRED_FILE` then `.env`, returning the first non-empty value.
 
 #### Fix Implementation (In Progress → Ready for QA)
 
-**Date**: [Date]
+**Date**: 2026-11-30
 
-**Root Cause**: [Explanation]
+**Root Cause**: `env_get` read `./.env` only; the installer's own credential file was never consulted for prompt defaults.
 
-**Fix Description**: [What was changed]
+**Fix Description**:
+
+- `CRED_FILE` is now declared once, directly above `env_get`; the later duplicate declaration was removed and replaced with a pointer comment.
+- `env_get` checks `$CRED_FILE` first and `.env` second, per key, and returns the first non-empty value. An empty `KEY=` line in the first file does not hide a real value in the second.
+- Not done: refusing to write an empty value over a non-empty one in `write_env_files` (the bug's optional hardening). With the prompt fixed, Enter keeps the stored value, so the empty-overwrite path no longer arises from this defect; left for a separate decision.
 
 **Files Modified**:
 
-- [file1.ts]
-- [file2.ts]
+- `scripts/setup-consumer.sh` — `env_get` reads both files; `CRED_FILE` moved above it
+- `shared/resources/tests/setup-consumer-prompt-defaults.test.mjs` — added regression tests (8)
 
-**Testing**: [How the fix was tested]
+**Testing**:
+
+- Regression tests fail on the pre-fix script (3 red: secret kept, plain default, file order) and pass after the fix (8/8)
+- `setup-consumer-skill-exclusion.test.mjs` still passes (61/61); `bash -n` clean
+- Importer audit (item 4): `env_get` is local to the wizard and is not a shared parser, and the change newly reads `.secrets/tooling.env`. Its only writers, `prompt_plain` and `prompt_secret`, feed `write_env_files`; the newly read values are the ones that file already holds, so they are safe to write back.
+
+**Verification Steps for QA**:
+
+1. In a temp repo with only `.secrets/tooling.env` holding `BITBUCKET_API_TOKEN`, source the script with `SETUP_CONSUMER_NO_MAIN=1`, run `prompt_secret BITBUCKET_API_TOKEN x` and press Enter: the prompt shows `[currently set — Enter to keep]` and the variable holds the stored value.
+2. Run `CI=true node --test shared/resources/tests/setup-consumer-prompt-defaults.test.mjs`.
 
 #### QA Verification (Ready for QA → Closed/Reopened)
 
@@ -153,6 +172,9 @@ loss.
 | Date       | Status | Changed By | Notes       |
 | ---------- | ------ | ---------- | ----------- |
 | 2026-11-30 | New    | Claude     | Bug created |
+| 2026-11-30 | New | ensure-bug-github-issue | GitHub issue created (#981) |
+| 2026-11-30 | In Progress | develop-bug | Reproduced; investigation started |
+| 2026-11-30 | Ready for QA | develop-bug | Fix implemented + regression test |
 
 ---
 
