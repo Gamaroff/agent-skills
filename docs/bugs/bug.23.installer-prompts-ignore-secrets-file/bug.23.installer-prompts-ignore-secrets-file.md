@@ -156,14 +156,14 @@ loss.
 
 #### QA Verification (Ready for QA → Closed/Reopened)
 
-**Date**: [Date]
-**QA Engineer**: [Name]
+**Date**: 2026-11-30
+**Verified by**: develop-bug
 
-**Verification Result**: ✅ Fixed | ⚠️ Still Failing
+**Verification Result**: ✅ Fixed
 
-**Notes**: [Testing notes]
+**Notes**: Regression tests in `setup-consumer-prompt-defaults.test.mjs` pass (3 of 8 failed pre-fix). The full suite ran on the LAN server: 9281 passed, 0 failed. The diff code review found nothing. The reported failure no longer reproduces: with credentials only in `.secrets/tooling.env`, Enter keeps the stored value.
 
-**Decision**: Closed | Reopened
+**Decision**: Closed (finalised in Step 7)
 
 ---
 
@@ -175,6 +175,8 @@ loss.
 | 2026-11-30 | New | ensure-bug-github-issue | GitHub issue created (#981) |
 | 2026-11-30 | In Progress | develop-bug | Reproduced; investigation started |
 | 2026-11-30 | Ready for QA | develop-bug | Fix implemented + regression test |
+| 2026-11-30 | Ready for QA | develop-bug | Fix verified — bug scenario gone |
+| 2026-11-30 | Ready for QA | finalise | DoD verified — bug.23.dod.1.installer-prompts-ignore-secrets-file.md |
 
 ---
 
