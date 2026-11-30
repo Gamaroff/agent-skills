@@ -1,0 +1,40 @@
+{
+  "sink": "path",
+  "entry": "cli:shared/resources/tick-in-pr.js",
+  "name": "tick-in-pr-needs-rebase-file",
+  "call_site": null,
+  "verdict": "engages",
+  "reason": "hostile-rejected-legitimate-accepted",
+  "executed": 10,
+  "passed": 10,
+  "reproduced": 0,
+  "overblocked": 0,
+  "declined": 1,
+  "declined_cases": [
+    {
+      "id": "path.null-byte",
+      "reason": "case-errored",
+      "detail": "fixture: cannot materialise \"safe.txt\u0000.png\": input carries a NUL"
+    }
+  ],
+  "escaped": 0,
+  "observation_limits": [
+    "effects-after-accept"
+  ],
+  "shells": null,
+  "interpreter": null,
+  "fake_gh": null,
+  "argv": [
+    "needs-rebase",
+    "--base",
+    "develop",
+    "--file",
+    "{input}",
+    "--json"
+  ],
+  "args": null,
+  "slot": null,
+  "fixture_setup": "/home/gamaroff/Development/agent-skills/shared/resources/tests/fixtures/tick-in-pr-probe-setup.sh",
+  "fixture_copy": null,
+  "ran_at": "2026-11-30T13:35:15.339Z"
+}

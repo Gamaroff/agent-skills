@@ -27,7 +27,7 @@ Read once per run from the consumer project's `skills-config.yaml` (`developNext
 | `developNext.baseBranch`         | `develop`                                        | Steps 0, 3, 4     |
 | `developNext.qualityGateCommand` | `npm run ci`                                     | Step 3 merge gate |
 | `developNext.mergeStrategy`      | `merge` (one of `merge` / `squash` / `rebase`)   | Step 3            |
-| `developNext.tickVia`            | `push` (or `pr`)                                 | Steps 0, 4        |
+| `developNext.tickVia`            | `push` (or `pr`, or `in-task-pr`)                | Steps 0, 3, 4     |
 
 `mergeStrategy` is always written in `gh` vocabulary regardless of host; Step 3 translates it for Bitbucket (`merge` → `merge_commit`, `rebase` → `fast_forward`). Do not put Bitbucket strategy names in `skills-config.yaml`.
 
@@ -49,6 +49,8 @@ Apply any project-wide command conventions from the consumer project's own CLAUD
   "prNumber": null,
   "merged": false,
   "ticked": false,
+  "tickCommit": null,
+  "tickRetried": false,
   "halted": false,
   "haltKind": null,
   "startedAt": "<iso>"
@@ -61,7 +63,9 @@ pipeline has opened one, and a HALT recorded as a fact rather than inferred from
 **A file without them resumes unchanged** — a missing field reads as `false` / `null`, so a file
 written before these fields existed needs no migration. `source` is
 `item.source` from the selector (`roadmap` | `bug-registry` | `task-registry`) and is what Step 4
-reads on a resume — the work-item path alone cannot say which arm applies. This makes the merge→tick sequence recoverable (a crash between merge and tick can never cause the item to be re-selected and re-dispatched) and acts as develop-next's own single-flight lock.
+reads on a resume — the work-item path alone cannot say which arm applies. `tickCommit` is the SHA
+of a tick committed on the item branch under `tickVia: in-task-pr`; `ticked` still means the tick is
+on `<baseBranch>`. `tickRetried` records that Step 3's one drop-and-retick retry has been spent. This makes the merge→tick sequence recoverable (a crash between merge and tick can never cause the item to be re-selected and re-dispatched) and acts as develop-next's own single-flight lock.
 
 ## Step 0 — Preflight
 
@@ -130,6 +134,15 @@ reads on a resume — the work-item path alone cannot say which arm applies. Thi
        fi
      fi
      ```
+
+   - `merged: false` under `tickVia: in-task-pr` (task.335), source `roadmap` or `task-registry` → ask
+     whether the item branch already carries the tick before Step 3 writes one. Step 3's in-PR tick
+     block does exactly this: it checks out the item branch (its name is the PR's `headRefName` on
+     GitHub, `source.branch.name` on Bitbucket), runs `tick-in-pr.js probe`, and writes nothing unless
+     the answer is `none`. `on-branch` → `tickCommit` is recorded; `on-branch-unpushed` → it is pushed
+     (site `tick-in-pr`) and recorded; `uncommitted` or `unknown` → **HALT** with the engine's message,
+     because a failed read is never "not ticked". Reconciliation here only routes: the probe runs in
+     Step 3, in the one block that can act on its answer.
 
    - `merged: true, ticked: false`, `source: roadmap` → read the item's row on `origin/<baseBranch>`, and in the `roadmap-history.md` beside the roadmap (a row archived at phase close is gone from the roadmap). The row is matched by the item id the selector recorded, through the selector's own parser — never a loose pattern. A registry source needs nothing here: Step 4's registry arm answers `already` on its own.
 
@@ -203,6 +216,15 @@ reads on a resume — the work-item path alone cannot say which arm applies. Thi
    | `dispatched: true, merged: false`, document `accepted` (bug: `closed`) | Step 3 |
    | `dispatched: true, merged: false`, document not `accepted` (bug: not `closed`) | Step 2 with `--defaults` — the pipeline's Phase 0b offers its own resume option (after a finalise DoD-gaps halt: "Re-enter QA at 5a"); Step 3 would only HALT on "not accepted" (obs #9) |
    | otherwise | Step 2 |
+
+   Under `tickVia: in-task-pr` the `dispatched: true, merged: false`, `accepted` → Step 3 row is also the
+   resume of a tick already committed on the item branch: Step 3's in-PR tick block reads `tickCommit`
+   and the branch through `probe`, and does not tick again. Step 3 never writes `ticked: true` under
+   `in-task-pr`: a merged item leaves Step 3 at `merged: true, ticked: false`. Step 4's in-task-pr block
+   then confirms the tick on the base, or takes the `pr` route when the tick is absent: a route that
+   committed none, an item merged by hand, or one merged before its tick commit landed. On a resume,
+   reconciliation b above may set `ticked: true` first, from the row on `origin/<baseBranch>`. It
+   matches the row by id only, not by PR, so a row ticked for another PR also reads as ticked there.
 
    The pipeline's own lock/resume machinery (item 2 below) still covers a pipeline that is mid-flight.
 2. **Pipeline lock check.** If `.claude/state/develop-pipeline.lock` exists, a pipeline run is mid-flight: re-enter that run (invoke the locked skill's resume path per its Phase 0b) — do **not** select a new item on top of it.
@@ -369,6 +391,119 @@ Every command below branches on `VCS` (resolved in Step 0). The GitHub path is u
      node .agents/skills/develop-next/references/pipeline-completeness.js --report "$REPORT" \
        || { echo "HALT: pipeline incomplete — see the problems above"; exit 1; }
      ```
+   - **Under `tickVia: in-task-pr`, tick in the PR** (task.335). Skip this item under `push` and `pr`,
+     and for a `bug-registry` item (Step 4 has nothing to write for one). The tick becomes the item
+     branch's last commit, so it reaches `<baseBranch>` inside the item's own merge and every check
+     below (head SHA, CI, quality gate) runs on it. It is written in the **`accepted` wording**: it is
+     committed before the merge and must not claim one. Its detail is the QA score only, `QA PASS
+     {score}/100`, and the Change Log text may name the PR, the QA cycles and scores, the 5c verdict
+     and the DoD — **never a merge-commit SHA or a merge-gate result**, which do not exist yet.
+
+     First decide the route. `{prBase}` is the item PR's base: `baseRefName` on GitHub,
+     `destination.branch.name` on Bitbucket.
+     ```bash
+     # Step 3, in-PR tick: route. INPUTS, substituted into THIS block: every {…}.
+     PR_BASE="{prBase}"; BASE="{baseBranch}"
+     case "$PR_BASE$BASE" in *'{'*) echo "HALT: PR_BASE and BASE must be substituted into this block"; exit 1 ;; esac
+     command node .agents/skills/develop-next/references/tick-in-pr.js route --tick-via in-task-pr \
+       --skill develop-next --pr-base "$PR_BASE" --base "$BASE" --json \
+       || { echo "HALT: tick-in-pr.js route failed"; exit 1; }
+     ```
+     `in-task-pr` → run the tick block below. `pr` → log its `why` verbatim (`epic-integration`: the PR
+     targets an integration branch, whose merge does not reach the roadmap's base) and skip this item;
+     Step 4 ticks through the `pr` route after the merge.
+
+     Then the tick block. Write `.claude/state/tick-change.md` and `.claude/state/tick-note.md` first,
+     exactly as Step 4's roadmap arm describes (the registry arm needs neither). The block checks out
+     the item branch itself (a resume starts on `<baseBranch>`), asks `probe` before it writes, and
+     writes **only on `none`**: `on-branch` and `on-branch-unpushed` are a tick an earlier run already
+     committed, and a second one would add a second Change Log row. On `none` it first asks
+     `needs-rebase`, and rebases and force-pushes **only on `stale`**: the base changed the tick file,
+     so a tick written on the old base would conflict. The base moving in other files is no reason
+     to rebase.
+     ```bash
+     # Step 3, in-PR tick: probe, then write only on `none`. INPUTS, substituted into THIS block: every {…}.
+     # SOURCE is item.source (roadmap | task-registry); FILE is the roadmap path, or the task registry;
+     # ITEM is the roadmap id, or task.<N> for a registry item; DOC is item.commandArg.
+     SOURCE="{source}"; FILE="{tickFile}"; ITEM="{id}"; DOC="{commandArg}"; BRANCH="{prBranch}"
+     PR="{pr}"; PR_URL="{prUrl}"; DETAIL='{detail}'; BASE="{baseBranch}"
+     case "$SOURCE$FILE$ITEM$DOC$BRANCH$PR$PR_URL$DETAIL$BASE" in *'{'*) echo "HALT: substitute every input into this block"; exit 1 ;; esac
+     REFS=.agents/skills/develop-next/references
+     STATE_FILE=.claude/state/develop-next.state.json
+     [ -z "$(git status --porcelain --untracked-files=no)" ] \
+       || { echo "HALT: the tracked tree is dirty — commit or discard before the in-PR tick"; exit 1; }
+     [ "$(git rev-parse --abbrev-ref HEAD)" = "$BRANCH" ] || git checkout -q "$BRANCH" \
+       || { echo "HALT: could not check out the item branch $BRANCH"; exit 1; }
+     PROBE=$(command node "$REFS/tick-in-pr.js" probe --branch "$BRANCH" --source "$SOURCE" \
+       --file "$FILE" --item "$ITEM" --pr "$PR" --json); RC=$?
+     echo "$PROBE"
+     [ "$RC" -eq 0 ] || { echo "HALT: tick-in-pr.js probe answered $(printf '%s' "$PROBE" | jq -r '.reason // "nothing"') — the owner decides"; exit 1; }
+     case "$(printf '%s' "$PROBE" | jq -r '.reason')" in
+       none)
+         # Neither side carries a tick, but the two sides may still differ. A crash between the rebase
+         # below and its push leaves local on rebased commits origin lacks, and a tick written there
+         # could never be pushed (task.335 QA cycle 5, CR-501). Origin must be HEAD or behind it. Never
+         # fast-forward onto origin: the pipeline's own pushes never leave local behind, so commits
+         # only origin has were pushed from outside, and ticking on them would merge them unreviewed
+         # (QA cycle 6, CR-601).
+         if ! git merge-base --is-ancestor "origin/$BRANCH" HEAD; then
+           echo "Only on origin/$BRANCH:"; git log --oneline "HEAD..origin/$BRANCH"
+           echo "Only on local $BRANCH:"; git log --oneline "origin/$BRANCH..HEAD"
+           echo "HALT: origin/$BRANCH carries commits local $BRANCH lacks — nothing ticked. If they are the pre-rebase copies of the local commits above (a rebase that was never pushed), the owner force-pushes local with --force-with-lease to origin/$BRANCH and re-runs; otherwise someone else pushed, and their commits need review first"
+           exit 1
+         fi
+         # Before the tick: has the base changed the tick file since this branch left it? Only
+         # `stale` rebases (task.335 DoD #12); the base moving elsewhere is no reason to.
+         NR=$(command node "$REFS/tick-in-pr.js" needs-rebase --base "$BASE" --file "$FILE" --json); echo "$NR"
+         case "$(printf '%s' "$NR" | jq -r '.reason // empty')" in
+           fresh) ;;
+           stale)
+             git rebase -q "origin/$BASE" \
+               || { git rebase --abort; echo "HALT: the rebase onto origin/$BASE conflicts — the owner resolves it; nothing ticked"; exit 1; }
+             # Pushed now, before the tick, so origin and local agree and a resume probes `none` again.
+             # A crash between the rebase and this push leaves local diverged from origin: probe still
+             # answers `none`, and the divergence check above HALTs and names the owner's push (CR-501).
+             [ "$(bash "$REFS/push-policy.sh" --site tick-in-pr)" = defer ] \
+               || git push -q --force-with-lease="$BRANCH" origin "HEAD:$BRANCH" \
+               || { echo "HALT: the rebased branch could not be pushed — the owner pushes it (git push --force-with-lease origin HEAD:$BRANCH) and re-runs"; exit 1; } ;;
+           *) echo "HALT: tick-in-pr.js needs-rebase could not read origin/$BASE — nothing ticked"; exit 1 ;;
+         esac
+         if [ "$SOURCE" = roadmap ]; then
+           command node "$REFS/roadmap-tick.js" --file "$FILE" --item "$ITEM" --pr "$PR" --pr-url "$PR_URL" \
+             --detail "$DETAIL" --note-file .claude/state/tick-note.md \
+             --change-file .claude/state/tick-change.md --author Claude --wording accepted --json; RC=$?
+           rm -f .claude/state/tick-note.md .claude/state/tick-change.md
+           [ "$RC" -eq 0 ] || { echo "HALT: roadmap-tick.js refused (exit $RC) — nothing committed"; exit 1; }
+           git add "$FILE" && git commit -q -m "docs(roadmap): tick $ITEM [x] — accepted in PR #$PR" \
+             || { echo "HALT: the tick commit failed"; exit 1; }
+         else
+           ANN=$(command node "$REFS/registry-tick.js" --annotate --stage --wording accepted \
+             --file "$DOC" --pr "$PR" --json); echo "$ANN"
+           if [ "$(printf '%s' "$ANN" | jq -r '.reason')" != annotated ]; then
+             echo "in-PR tick: registry-tick.js answered $(printf '%s' "$ANN" | jq -r '.reason') — no tick commit; Step 4's registry arm records it after the merge"
+             exit 0
+           fi
+           git commit -q -m "docs(registry): record $ITEM — PR #$PR accepted" \
+             || { echo "HALT: the tick commit failed"; exit 1; }
+         fi
+         SHA=$(git rev-parse HEAD) ;;
+       on-branch|on-branch-unpushed)
+         SHA=$(printf '%s' "$PROBE" | jq -r '.sha')
+         # `on-branch` allows a local branch that lags origin's tick: a refusal block that HALTed at
+         # `drop`, its fetch or an aborted rebase leaves one. A HALT after a successful rebase does not:
+         # local then has commits origin lacks, which probe answers `unknown`. So this only fast-forwards.
+         [ "$(git rev-parse HEAD)" = "$SHA" ] || git merge -q --ff-only "$SHA" \
+           || { echo "HALT: local $BRANCH could not fast-forward to the tick $SHA"; exit 1; } ;;
+       *) echo "HALT: unexpected probe answer"; exit 1 ;;
+     esac
+     [ "$(bash "$REFS/push-policy.sh" --site tick-in-pr)" = defer ] || git push -q origin "HEAD:$BRANCH" \
+       || { echo "HALT: the tick commit could not be pushed to $BRANCH — tickCommit not recorded"; exit 1; }
+     jq --arg s "$SHA" '.tickCommit = $s' "$STATE_FILE" > "$STATE_FILE.tmp" && mv "$STATE_FILE.tmp" "$STATE_FILE" \
+       || { rm -f "$STATE_FILE.tmp"; echo "HALT: tickCommit could not be recorded"; exit 1; }
+     echo "in-PR tick: $SHA on $BRANCH"
+     ```
+     Then continue with the head-SHA check: the PR's head is now the tick commit, so CI and the quality
+     gate below run on it. On merge, the tick reaches the base with the item.
    - **Head-SHA check** — the PR's source commit must equal `git rev-parse HEAD` on the local PR branch. Mismatch means the branch moved since it was tested → **HALT** (never gate one commit and merge another).
 
      ```bash
@@ -577,6 +712,62 @@ Every command below branches on `VCS` (resolved in Step 0). The GitHub path is u
    ```
 
    On merge failure (conflict, protection): **HALT** with the platform's output verbatim. Mark `merged: true` in the run state only on success.
+   Under `tickVia: in-task-pr` write `merged: true` **alone** here too, even when the tick rode the
+   merge. `ticked: true` is written after the merge, never here: by Step 4's in-task-pr block, which
+   reads the row for this PR on the base, or on a resume by Step 0.1's reconciliation, which matches
+   the row by id only. A `ticked: true` written here would also cover the routes that committed no tick: the `pr`
+   route, a `bug-registry` item, and a registry note that did not annotate. A crash before Step 4
+   would then resume into Step 5, and the `pr`-route tick would never be written (task.335 QA
+   cycle 1, CR-1).
+
+   **Under `tickVia: in-task-pr`, with `tickCommit` set, a merge refusal is first asked about** before it
+   HALTs (task.335): another item's tick may have reached the base after this one was written, and
+   only the tick file conflicts. Run this block instead of halting; it answers what to do.
+   ```bash
+   # Step 3, in-PR merge refusal. INPUTS, substituted into THIS block: every {…}.
+   PR="{pr}"; BASE="{baseBranch}"; FILE="{tickFile}"; BRANCH="{prBranch}"
+   case "$PR$BASE$FILE$BRANCH" in *'{'*) echo "HALT: substitute every input into this block"; exit 1 ;; esac
+   REFS=.agents/skills/develop-next/references
+   STATE_FILE=.claude/state/develop-next.state.json
+   source "$REFS/resolve-platform.sh" || exit 1
+   SHA=$(jq -r '.tickCommit // empty' "$STATE_FILE")
+   [ -n "$SHA" ] || { echo "HALT: the merge was refused and no tick commit is recorded"; exit 1; }
+   ANSWER=$(command node "$REFS/tick-in-pr.js" refusal --pr "$PR" --base "$BASE" --file "$FILE" \
+     --vcs "$VCS" --json); echo "$ANSWER"
+   case "$(printf '%s' "$ANSWER" | jq -r '.reason // empty')" in
+     wait) echo "WAIT: required checks are pending — return to the CI wait, then merge again; the retry is not spent"; exit 0 ;;
+     retick) ;;
+     *) echo "HALT: the merge refusal is not one a re-tick cures — the run state keeps tickCommit and merged: false"; exit 1 ;;
+   esac
+   # tickRetried is spent the moment a retry starts, finished or not. A retry that HALTed part-way
+   # (a failed fetch, an aborted rebase) resumes onto the old tick, so this refusal recurs and lands here.
+   [ "$(jq -r '.tickRetried // false' "$STATE_FILE")" != true ] \
+     || { echo "HALT: refused again, and the one automatic re-tick is already spent (tickRetried: true) — the run state keeps tickCommit and merged: false; the owner resolves the branch"; exit 1; }
+   # Spend the retry BEFORE acting on it, so a crash cannot spend it twice.
+   jq '.tickRetried = true' "$STATE_FILE" > "$STATE_FILE.tmp" && mv "$STATE_FILE.tmp" "$STATE_FILE" \
+     || { rm -f "$STATE_FILE.tmp"; echo "HALT: tickRetried could not be recorded"; exit 1; }
+   command node "$REFS/tick-in-pr.js" drop --commit "$SHA" --file "$FILE" --json \
+     || { echo "HALT: tick-in-pr.js drop refused — nothing was reset"; exit 1; }
+   git fetch -q origin "$BASE" || { echo "HALT: could not fetch origin/$BASE"; exit 1; }
+   git rebase -q "origin/$BASE" \
+     || { git rebase --abort; echo "HALT: the rebase onto origin/$BASE conflicts outside the tick — the owner resolves it"; exit 1; }
+   # The old tick is still on origin until this push. A HALT at `drop`, the fetch or an aborted rebase
+   # leaves local behind origin's tick: probe then answers `on-branch` and the tick block fast-forwards.
+   # A HALT or crash AFTER a successful rebase leaves local on rebased commits origin lacks: probe
+   # answers `unknown` and the tick block HALTs. That one is the owner's: push the rebased branch.
+   [ "$(bash "$REFS/push-policy.sh" --site tick-in-pr)" = defer ] || git push -q --force-with-lease="$BRANCH" origin "HEAD:$BRANCH" \
+     || { echo "HALT: the rebased branch could not be pushed — the owner pushes it (git push --force-with-lease origin HEAD:$BRANCH) and re-runs; the tick block then re-ticks"; exit 1; }
+   jq '.tickCommit = null' "$STATE_FILE" > "$STATE_FILE.tmp" && mv "$STATE_FILE.tmp" "$STATE_FILE" \
+     || { rm -f "$STATE_FILE.tmp"; echo "HALT: tickCommit could not be cleared"; exit 1; }
+   echo "RETICK: rebased onto origin/$BASE without the tick"
+   ```
+   On GitHub, `refusal` answers `retick` for `DIRTY` or `BEHIND` only when `needs-rebase` answers
+   `stale`. When the base moved only outside the tick file it answers `halt` (`not-the-tick`), before
+   anything is dropped or the retry is spent: the owner updates the branch.
+   `WAIT` → back to the CI wait (its own bound applies), then merge again. `RETICK` → run the in-PR tick
+   block again (its `probe` now answers `none` and its `needs-rebase` `fresh`, so it does not rebase
+   again), then go back to the **head-SHA check**: CI and the quality
+   gate run again on the new head before the merge, never straight to the merge. A second refusal HALTs.
 
    > **The GitHub arm judges the merge by the PR's state, never by `gh pr merge`'s exit status: a
    > command can fail after the server merged, and claim success on a PR that did not.** It reads
@@ -646,6 +837,43 @@ field of the run-state file, written at Step 1 so a resume into this step (`merg
 false`) has it without re-deriving anything — the roadmap and the registries are different documents
 with different owners, and the step used to know only the first. Five registry-sourced runs each improvised the second (#30, #31,
 #34, #35) before this branch existed.
+
+**Under `tickVia: in-task-pr`**, the tick normally arrived with the merge. Confirm it on the base rather
+than trust a flag: Step 3 wrote `merged: true` alone, and on a fresh run this block is what writes
+`ticked: true` under `in-task-pr`. For a `roadmap` item, run it after the re-sync, on `<baseBranch>`. It asks
+`roadmap-tick.js --check`, which reads both wordings and writes nothing:
+```bash
+# Step 4, in-task-pr: did the tick arrive with the merge? INPUTS, substituted into THIS block: every {…}.
+FILE="{tickFile}"; ITEM="{id}"; PR="{pr}"; PR_URL="{prUrl}"
+case "$FILE$ITEM$PR$PR_URL" in *'{'*) echo "HALT: substitute every input into this block"; exit 1 ;; esac
+REFS=.agents/skills/develop-next/references
+STATE_FILE=.claude/state/develop-next.state.json
+OUT=$(command node "$REFS/roadmap-tick.js" --file "$FILE" --item "$ITEM" --pr "$PR" --pr-url "$PR_URL" \
+  --check --json); RC=$?
+echo "$OUT"
+REASON=$(printf '%s' "$OUT" | jq -r '.reason // empty' 2>/dev/null)
+case "$RC:$REASON" in
+  0:already)
+    jq '.ticked = true' "$STATE_FILE" > "$STATE_FILE.tmp" && mv "$STATE_FILE.tmp" "$STATE_FILE" \
+      || { rm -f "$STATE_FILE.tmp"; echo "HALT: ticked could not be recorded"; exit 1; }
+    echo "TICKED: the in-PR tick for $ITEM arrived with the merge — no second tick" ;;
+  0:would-tick|0:would-complete)
+    if [ -n "$(jq -r '.tickCommit // empty' "$STATE_FILE")" ]; then
+      WHY="the tick commit did not reach the base (merged by hand, or before the tick commit landed)"
+    else
+      WHY="no in-PR tick was committed (the route answered pr, e.g. an epic-integration PR)"
+    fi
+    echo "ROUTE pr: $WHY — tick $ITEM through the pr route below, in the merged wording" ;;
+  *) echo "HALT: roadmap-tick.js --check answered ${REASON:-nothing} (exit $RC) — the run state keeps merged: true, ticked: false"; exit 1 ;;
+esac
+```
+`TICKED` → go to Step 5. `ROUTE pr` → take the **`pr` route** below, written as the arm says, in the
+default `merged` wording, and copy the `ROUTE pr:` line into the run report: it names why the tick did
+not arrive. For a `task-registry` item, run the registry arm as written: its `already` reads the
+`PR #<n> accepted` note as done. A note that did not arrive is annotated by the arm with the
+**`tickVia: pr`** changes in "How the tick is pushed" below: the tick branch, `start`, `open` and `merge`.
+It is never pushed straight to `<baseBranch>`: `in-task-pr`'s fallback is the `pr` route, for the
+registry arm exactly as for the roadmap arm's `ROUTE pr`.
 
 ### How the tick is pushed: `developNext.tickVia`
 

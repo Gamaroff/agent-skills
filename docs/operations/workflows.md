@@ -84,6 +84,7 @@ level up and **choose the path for you**, reading `docs/development/project-comp
 develop-next
   └── select-next.mjs (deterministic) → /develop-story | /develop-task | /develop-bug
         → merge the green PR → tick the roadmap + Change Log
+          (tickVia: in-task-pr → the tick is the item PR's last commit and lands with the merge)
 ```
 
 ```

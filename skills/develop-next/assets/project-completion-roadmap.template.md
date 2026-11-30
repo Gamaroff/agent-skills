@@ -10,7 +10,9 @@ status: active
 **Purpose**: the single, ordered backlog of everything still outstanding to take
 <Project> to a finished product. Every item is one story or task — enumerated so
 `/develop-next` can pick it up, run its pipeline, and check it off. This file is a
-*living backlog*: when an item is accepted + merged, tick it `[x]`; once whole
+*living backlog*: when an item is accepted, tick it `[x]` — the tick reaches the
+base only with the item's merge, whether `/develop-next` writes it after the merge
+or as the last commit of the item's own PR; once whole
 milestones are done you may archive them out to a `roadmap-history.md`.
 
 ## How to use this document
@@ -24,8 +26,10 @@ milestones are done you may archive them out to a `roadmap-history.md`.
    `` `/develop-task` ``, bug reports → `` `/develop-bug` ``. The path is taken from
    the row's `[story](…)`/`[task](…)`/`[bug](…)` link (or an inline path after the
    command).
-5. **Tick `[x]` only when accepted** (QA PASS + DoD verified + merged), and add a
-   Change Log row.
+5. **Tick `[x]` only when accepted** (QA PASS + DoD verified), and add a Change Log
+   row. The tick lands on the base only with the merge: after it
+   (`✅ **accepted + merged**`), or inside the item's own PR
+   (`developNext.tickVia: in-task-pr`, `✅ **accepted**`).
 
 ### Legend
 - `[ ]` outstanding · `[x]` accepted · **deps:** prerequisites · **gate:** a ship

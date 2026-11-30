@@ -558,6 +558,7 @@ test("a remote reader and an end push a record-only commit; a spent push holds c
       "finalise-fix",
       "step8",
       "tick",
+      "tick-in-pr",
     ])
       assert.equal(policy(wt, ["--site", id]).out, "push", id);
     commit(wt, "src.js");

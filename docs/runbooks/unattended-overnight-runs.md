@@ -284,6 +284,8 @@ test ! -f .claude/state/loop-supervisor/current.json && echo "clean exit"
 jq -e . .claude/state/loop-supervisor/runs.jsonl > /dev/null && echo "ledger intact"
 
 # The roadmap ticks match the progress outcomes
+# (under tickVia: in-task-pr with a squash merge the tick commit is folded into the item's merge;
+#  count the Change Log rows instead)
 git log --oneline develop --grep 'docs(roadmap): tick'
 ```
 

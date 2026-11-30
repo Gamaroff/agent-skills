@@ -1,0 +1,16 @@
+[
+  {
+    "argv": [
+      "--sink",
+      "path",
+      "--entry",
+      "cli:shared/resources/tick-in-pr.js",
+      "--argv",
+      "[\"needs-rebase\",\"--base\",\"develop\",\"--file\",\"{input}\",\"--json\"]",
+      "--fixture-setup",
+      "shared/resources/tests/fixtures/tick-in-pr-probe-setup.sh",
+      "--name",
+      "tick-in-pr-needs-rebase-file"
+    ]
+  }
+]

@@ -931,3 +931,167 @@ test("on a copy of this repository's roadmap: the ticked row is no longer select
     "the ticked row and the new Change Log row, nothing else",
   );
 });
+
+// ── task.335: the pre-merge `accepted` wording ───────────────────────────────
+
+const WORDINGS = ["merged", "accepted"];
+const MARKER = {
+  merged: "**accepted + merged**",
+  accepted: "**accepted**",
+};
+const LEAD = {
+  merged: (id, pr) => `**${id} accepted + merged — PR #${pr}**`,
+  accepted: (id, pr) => `**${id} accepted, PR #${pr}**`,
+};
+const wordingArgs = (w) => (w === undefined ? [] : ["--wording", w]);
+
+test("--wording accepted writes `**accepted**` and the lead `**<id> accepted, PR #<n>**`, and no `merged` anywhere it wrote (task.335)", (t) => {
+  const sb = sandbox(t, TWO_COL);
+  const r = tick(sb, "T1", 7, ["--wording", "accepted"]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.out.reason, "ticked");
+  const text = readFileSync(sb.file, "utf8");
+  const row = text.split("\n").find((l) => l.includes("**T1**"));
+  assert.equal(
+    row,
+    `- [x] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md — ✅ **accepted** ([PR #7](${URL7}), QA PASS 95/100)`,
+  );
+  assert.equal(
+    tableRows(text).at(-1),
+    "| 2026-02-01 | **T1 accepted, PR #7** Landed the thing. |",
+  );
+  // Only the two lines the engine wrote are new; neither says `merged`.
+  const before = TWO_COL.split("\n");
+  const written = text.split("\n").filter((l) => !before.includes(l));
+  assert.equal(written.length, 2);
+  for (const l of written) assert.doesNotMatch(l, /merged/, l);
+});
+
+test("the default wording is byte-identical to `--wording merged`, and both are today's output (task.335)", (t) => {
+  const a = sandbox(t, TWO_COL);
+  const b = sandbox(t, TWO_COL);
+  assert.equal(tick(a, "T1", 7).out.reason, "ticked");
+  assert.equal(tick(b, "T1", 7, ["--wording", "merged"]).out.reason, "ticked");
+  const da = readFileSync(a.file, "utf8");
+  assert.equal(readFileSync(b.file, "utf8"), da);
+  assert.ok(da.includes("— ✅ **accepted + merged** ([PR #7]("));
+  assert.equal(leadRows(da, "T1", 7).length, 1);
+});
+
+test("cross-wording idempotency: a complete tick in either wording is `already` to a re-run in either wording, nothing written (task.335)", (t) => {
+  for (const written of WORDINGS)
+    for (const rerun of WORDINGS) {
+      const sb = sandbox(t, TWO_COL);
+      assert.equal(
+        tick(sb, "T1", 7, wordingArgs(written)).out.reason,
+        "ticked",
+      );
+      const once = readFileSync(sb.file, "utf8");
+      const r = tick(sb, "T1", 7, wordingArgs(rerun));
+      assert.equal(r.status, 0, `${written} → ${rerun}`);
+      assert.equal(r.out.reason, "already", `${written} → ${rerun}`);
+      assert.equal(
+        readFileSync(sb.file, "utf8"),
+        once,
+        `${written} → ${rerun}`,
+      );
+    }
+});
+
+test("cross-wording completion: a row ticked in one wording with no lead row → `completed`, exactly one lead row in the re-run's wording (task.335)", (t) => {
+  for (const written of WORDINGS)
+    for (const rerun of WORDINGS) {
+      const ticked = TWO_COL.replace(
+        "- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md",
+        `- [x] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md — ✅ ${MARKER[written]} ([PR #7](${URL7}), QA PASS 95/100)`,
+      );
+      assert.notEqual(ticked, TWO_COL, "fixture substituted");
+      const sb = sandbox(t, ticked);
+      const r = tick(sb, "T1", 7, wordingArgs(rerun));
+      assert.equal(r.out.reason, "completed", `${written} → ${rerun}`);
+      const text = readFileSync(sb.file, "utf8");
+      const leads = tableRows(text).filter(
+        (l) =>
+          l.includes(LEAD.merged("T1", 7)) ||
+          l.includes(LEAD.accepted("T1", 7)),
+      );
+      assert.equal(leads.length, 1, `${written} → ${rerun}`);
+      assert.ok(
+        leads[0].includes(LEAD[rerun]("T1", 7)),
+        `${written} → ${rerun}`,
+      );
+      assert.equal(
+        tick(sb, "T1", 7, wordingArgs(written)).out.reason,
+        "already",
+        `${written} → ${rerun}: re-read in the first wording`,
+      );
+    }
+});
+
+test("cross-wording ticked-other: a row ticked in either wording naming another PR is `ticked-other` to either wording, nothing written (task.335)", (t) => {
+  for (const written of WORDINGS)
+    for (const rerun of WORDINGS) {
+      const sb = sandbox(t, TWO_COL);
+      assert.equal(
+        tick(sb, "T1", 7, wordingArgs(written)).out.reason,
+        "ticked",
+      );
+      const once = readFileSync(sb.file, "utf8");
+      const r = tick(sb, "T1", 8, wordingArgs(rerun));
+      assert.equal(r.status, 1, `${written} → ${rerun}`);
+      assert.equal(r.out.reason, "ticked-other", `${written} → ${rerun}`);
+      assert.match(r.out.message, /PR #7/);
+      assert.equal(readFileSync(sb.file, "utf8"), once);
+    }
+});
+
+test("a lead for another PR or another item is not this tick's lead, in the accepted wording (task.335)", (t) => {
+  // PR #7's row is ticked; the Change Log holds the accepted lead of PR #77 and of T11.
+  const text = TWO_COL.replace(
+    "- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md",
+    `- [x] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md — ✅ **accepted** ([PR #7](${URL7}))`,
+  ).replace(
+    "| 2026-01-02 |",
+    "| 2026-01-03 | **T1 accepted, PR #77** x |\n| 2026-01-04 | **T11 accepted, PR #7** y |\n| 2026-01-02 |",
+  );
+  const sb = sandbox(t, text);
+  assert.equal(
+    tick(sb, "T1", 7, ["--wording", "accepted"]).out.reason,
+    "completed",
+  );
+});
+
+test("--wording takes merged or accepted; anything else is a usage error, exit 2, nothing written (task.335)", (t) => {
+  const sb = sandbox(t, TWO_COL);
+  for (const bad of ["bogus", "Merged", "accepted ", ""]) {
+    const r = tick(sb, "T1", 7, ["--wording", bad]);
+    assert.equal(r.status, 2, JSON.stringify(bad));
+    assert.equal(r.out.reason, "usage");
+    assert.match(r.out.message, /--wording/);
+  }
+  const r = run(sb, [
+    "--item",
+    "T1",
+    "--pr",
+    "7",
+    "--pr-url",
+    URL7,
+    "--change-file",
+    sb.change,
+    "--wording",
+  ]);
+  assert.equal(r.status, 2, "a missing value");
+  assert.equal(readFileSync(sb.file, "utf8"), TWO_COL);
+});
+
+test("leadFor keeps its two-argument form; the wording is an optional third (task.335)", () => {
+  const { leadFor, tickedPrs } = createRequire(import.meta.url)(
+    "../roadmap-tick.js",
+  );
+  assert.equal(leadFor("T1", 7), "**T1 accepted + merged — PR #7**");
+  assert.equal(leadFor("T1", 7, "merged"), "**T1 accepted + merged — PR #7**");
+  assert.equal(leadFor("T1", 7, "accepted"), "**T1 accepted, PR #7**");
+  assert.deepEqual(tickedPrs("x — ✅ **accepted** ([PR #7](u))"), [7]);
+  assert.deepEqual(tickedPrs("x — ✅ **accepted + merged** ([PR #7](u))"), [7]);
+  assert.deepEqual(tickedPrs("x — ✅ **accepted by hand** ([PR #7](u))"), []);
+});

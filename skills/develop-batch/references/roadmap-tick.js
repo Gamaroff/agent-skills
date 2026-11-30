@@ -16,6 +16,17 @@
  *                        [--note-file <file: prose after the marker>]
  *                        --change-file <file: the Change Log description>
  *                        [--date YYYY-MM-DD] [--author Claude] [--check] [--json]
+ *                        [--wording merged|accepted]   (default merged; else usage, exit 2)
+ *
+ * ## Two wordings, one recogniser (task.335)
+ *
+ * `--wording merged` (the default) writes exactly what is shown below. A tick
+ * written BEFORE the merge — `developNext.tickVia: in-task-pr`, where the tick is
+ * the item branch's last commit — must not claim a merge, so `--wording accepted`
+ * writes the marker `**accepted**` and the lead `**<id> accepted, PR #<n>**`
+ * instead. Only the writer chooses: recognition (`tickedPrs`, `hasLeadFor`)
+ * reads both wordings in every mode, so `already`, `completed` and
+ * `ticked-other` answer the same across a mode switch.
  *
  * ## What it writes
  *
@@ -85,8 +96,16 @@ const LINE_END_CHARS = ["\r", "\n", String.fromCharCode(0x2028, 0x2029)].join(
 const CHANGE_LOG_TITLE_RE = /^(?:\d+[.)]?\s*)?change\s*log$/i;
 const ROW_BOX_RE = /^(\s*[-*]\s*)\[[ xX]\]/;
 // The marker this engine writes on a ticked row. Only it says which PR ticked
-// the row: a note may name any PR (T337-QA-5).
-const TICK_MARKER_RE = /\*\*accepted \+ merged\*\* \(\[PR #(\d+)\]\(/g;
+// the row: a note may name any PR (T337-QA-5). It reads BOTH wordings, whatever
+// `--wording` this call writes (task.335): a tick written `accepted` on an item
+// branch and then merged must answer `already` to the `merged`-wording fallback,
+// never `would-tick`, or a resume ticks twice.
+const TICK_MARKER_RE = /\*\*accepted(?: \+ merged)?\*\* \(\[PR #(\d+)\]\(/g;
+// The two wordings. `merged` (the default) is today's output, byte for byte;
+// `accepted` is for a tick written before the merge (`tickVia: in-task-pr`),
+// which must not claim one.
+const WORDINGS = ["merged", "accepted"];
+const MARKERS = { merged: "**accepted + merged**", accepted: "**accepted**" };
 
 /**
  * An ATX heading's depth and title, or null: exactly what the earlier regex
@@ -121,9 +140,20 @@ function tickedPrs(line) {
   return [...line.matchAll(TICK_MARKER_RE)].map((m) => Number(m[1]));
 }
 
-/** The lead the engine writes into its Change Log row, and recognises. */
-function leadFor(item, pr) {
-  return `**${item} accepted + merged — PR #${pr}**`;
+/**
+ * The lead the engine writes into its Change Log row in one wording. The two
+ * shapes differ in more than one word (`+ merged —` against `,`), so each is
+ * built whole; recognition asks for either (`hasLeadFor`).
+ */
+function leadFor(item, pr, wording = "merged") {
+  return wording === "accepted"
+    ? `**${item} accepted, PR #${pr}**`
+    : `**${item} accepted + merged — PR #${pr}**`;
+}
+
+/** Whether a line carries this item's and PR's lead, in either wording. */
+function hasLeadFor(line, item, pr) {
+  return WORDINGS.some((w) => line.includes(leadFor(item, pr, w)));
 }
 
 /** One line: newlines become spaces, runs of whitespace collapse. */
@@ -261,6 +291,7 @@ function nextVersion(lines, log, versionCol) {
  */
 function tickRoadmap(text, opts, parseRoadmap) {
   const { item, pr, prUrl, detail, note, change, date, author, check } = opts;
+  const wording = opts.wording || "merged";
   const fail = (reason, message, extra = {}) => ({
     reason,
     exitCode: 1,
@@ -321,10 +352,10 @@ function tickRoadmap(text, opts, parseRoadmap) {
       { line: row.line },
     );
 
-  const lead = leadFor(item, pr);
+  const lead = leadFor(item, pr, wording);
   let hasLead = false;
   for (let k = log.headerLine + 2; k <= log.lastLine; k++)
-    if (lines[k].includes(lead)) hasLead = true;
+    if (hasLeadFor(lines[k], item, pr)) hasLead = true;
 
   const facts = { item, pr, line: row.line, changeLogLine: log.headerLine + 1 };
 
@@ -392,7 +423,7 @@ function tickRoadmap(text, opts, parseRoadmap) {
       .replace(ROW_BOX_RE, "$1[x]");
     const inner = `[PR #${pr}](${prUrl})${detail ? `, ${oneLine(detail)}` : ""}`;
     const tail = note ? `. ${oneLine(note)}` : "";
-    out[rowIdx] = `${base} — ✅ **accepted + merged** (${inner})${tail}${cr}`;
+    out[rowIdx] = `${base} — ✅ ${MARKERS[wording]} (${inner})${tail}${cr}`;
   }
   // An outstanding row whose lead row already exists (not reachable through this
   // engine, which writes both in one rename) gets its tick and no second row.
@@ -444,6 +475,7 @@ function parseArgs(argv) {
     "--change-file": "changeFile",
     "--date": "date",
     "--author": "author",
+    "--wording": "wording",
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -483,6 +515,10 @@ async function main(argv = process.argv.slice(2)) {
     );
   if (o.date !== undefined && !DATE_RE.test(o.date))
     return usage(`--date must be YYYY-MM-DD (got "${o.date}")`);
+  if (o.wording !== undefined && !WORDINGS.includes(o.wording))
+    return usage(
+      `--wording must be ${WORDINGS.join(" or ")} (got "${o.wording}")`,
+    );
   const date = o.date || new Date().toISOString().slice(0, 10);
 
   let text, note, change;
@@ -525,6 +561,7 @@ async function main(argv = process.argv.slice(2)) {
       date,
       author: o.author,
       check: o.check,
+      wording: o.wording || "merged",
     },
     parseRoadmap,
   );
@@ -564,6 +601,8 @@ if (require.main === module) {
 module.exports = {
   tickRoadmap,
   leadFor,
+  hasLeadFor,
+  WORDINGS,
   findChangeLog,
   parseHeading,
   tickedPrs,

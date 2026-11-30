@@ -1,0 +1,340 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "41d53c8e6eb6cfccf9f5907d10d19ff14a7559d5",
+  "dirty_paths": [
+    "docs/tasks/task.335.develop-next-ticks-inside-the-item-pr/task.335.develop-next-ticks-inside-the-item-pr.md",
+    "docs/tasks/task.335.develop-next-ticks-inside-the-item-pr/task.335.implementation.1.develop-next-ticks-inside-the-item-pr-initial-run.md",
+    "docs/tasks/task.335.develop-next-ticks-inside-the-item-pr/task.335.pr-review.1.develop-next-ticks-inside-the-item-pr.md"
+  ],
+  "document": "docs/tasks/task.335.develop-next-ticks-inside-the-item-pr/task.335.develop-next-ticks-inside-the-item-pr.md",
+  "result": {
+    "bytes": 19775,
+    "sha256": "3050167a08b7b5613c62f242c405c655e288147f163ca7a5ab27d361ceb30c31",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 18,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "1bc421946c0302c49ec65d43a7c22ca870c0e17c41e8133130fb524e7f700300",
+      "status": "PASS",
+      "description": "in-task-pr roadmap item merges as one PR, tick last, no docs branch",
+      "code_citation": "skills/develop-next/SKILL.md:394",
+      "test_citation": "shared/resources/tests/tick-in-pr-blocks.test.mjs:510",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The tick block (SKILL.md:421-473) commits the tick on the item branch and pushes it as HEAD. The test at blocks:253 asserts the tick is HEAD on the item branch and pushed. The test at blocks:510 asserts the merge carries it, Step 4 writes nothing, and no docs/ branch exists locally or on the remote. Both run per PR through npm test (package.json test:suite glob 'shared/resources/tests/*.test.mjs', .github/workflows/test.yml:58). criteria-drift: clean."
+    },
+    {
+      "id": "#2",
+      "text_hash": "28bd3dc97740a26e74dd016a8f2c936a91fb880a28a7ac26ca2bf80b10e7ed85",
+      "status": "PASS",
+      "description": "task-registry PR carries `PR #N accepted`; selector passes item over on base",
+      "code_citation": "skills/develop-next/SKILL.md:449",
+      "test_citation": "shared/resources/tests/tick-in-pr.test.mjs:663",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The registry arm calls registry-tick.js --annotate --stage --wording accepted. The § 8 registry end-to-end test annotates on the branch, merges into the bare base, and checks that registryFrontier on origin/develop passes T1 over with /PR #7 accepted/. The mergedPrNote widening is at select-next.mjs:1645. The SKILL.md registry branch itself is not run by the blocks test, whose binding is roadmap only. The criterion names § 8's engine sequence, and that sequence is what is tested."
+    },
+    {
+      "id": "#3",
+      "text_hash": "7d44dd190f7fc02b9dd9379fac6cd945bf0b5d836e4e381b6c02c46048b60e13",
+      "status": "PASS",
+      "description": "in-task-pr tick text has no `merged`; push/pr output byte-identical",
+      "code_citation": "shared/resources/roadmap-tick.js:148",
+      "test_citation": "shared/resources/tests/roadmap-tick.test.mjs:948",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The accepted wording writes the marker `**accepted**` (roadmap-tick.js:107) and the lead `**<id> accepted, PR #<n>**`. The commit message is 'accepted in PR #N' (SKILL.md:446). These tests pin it: roadmap-tick.test:948 (no `merged` anywhere written), blocks:268 (assert.doesNotMatch(text, /merged/) after the real block runs), and registry-tick.test:2466 (accepted writes `PR #n accepted`). Byte-identical push/pr output: roadmap-tick.test:970 (the default equals --wording merged and today's marker) and registry-tick.test:2466 (default and merged write `PR #n merged`)."
+    },
+    {
+      "id": "#4",
+      "text_hash": "a8461dc1900c6fe322ad9b97526f7bc1d0c1f478a2f4a93485702c137021be61",
+      "status": "PASS",
+      "description": "roadmap-tick answers `already` for complete tick in either wording",
+      "code_citation": "shared/resources/roadmap-tick.js:102",
+      "test_citation": "shared/resources/tests/roadmap-tick.test.mjs:981",
+      "members": [],
+      "non_member_fail": null,
+      "note": "TICK_MARKER_RE accepts both markers. The test loops {merged, accepted} x {merged, accepted}, asserts `already` with the file byte-identical, and has cross-wording siblings at :1001 (completed) and :1031 (ticked-other)."
+    },
+    {
+      "id": "#5",
+      "text_hash": "019c3578d18cc3da36d1ae055d8e2f564fdd56f7f00acb356718c01e7e3a1a0c",
+      "status": "PASS",
+      "description": "three resume states and two concurrent PRs each end with one tick",
+      "code_citation": "shared/resources/tick-in-pr.js:362",
+      "test_citation": "shared/resources/tests/tick-in-pr.test.mjs:585",
+      "members": [
+        {
+          "member": "resume 1: tick committed on branch, merge pending",
+          "evidence": "shared/resources/tests/tick-in-pr.test.mjs:548",
+          "status": "PASS"
+        },
+        {
+          "member": "resume 2: merged but not ticked → pr route",
+          "evidence": "shared/resources/tests/tick-in-pr-blocks.test.mjs:560",
+          "status": "PASS"
+        },
+        {
+          "member": "resume 3: merged and ticked (accepted), merged-wording call → already",
+          "evidence": "shared/resources/tests/tick-in-pr.test.mjs:548",
+          "status": "PASS"
+        },
+        {
+          "member": "two concurrent item PRs (Version column and the obs #176 no-Version control)",
+          "evidence": "shared/resources/tests/tick-in-pr.test.mjs:585",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The concurrent test runs for both headers. It asserts one row per item and, where there is a Version column, consecutive versions 1.1 and 1.2. The block-level analogue at blocks:315 asserts versions 1.0, 1.1, 1.2. For resume 2, the test shows ROUTE pr naming why with nothing written. The pr-route write is roadmap-tick's default-wording path, which roadmap-tick.test:228 pins as one lead row."
+    },
+    {
+      "id": "#6",
+      "text_hash": "0e17a47f0a39af0382edae79111f0066ff84c363a071046b55eb2105e03ac44b",
+      "status": "PASS",
+      "description": "every § 8 resume case ends with one Change Log row, ≤1 tick commit",
+      "code_citation": "skills/develop-next/SKILL.md:459",
+      "test_citation": "shared/resources/tests/tick-in-pr-blocks.test.mjs:271",
+      "members": [
+        {
+          "member": "resume after tick commit, before flag write",
+          "evidence": "shared/resources/tests/tick-in-pr-blocks.test.mjs:271",
+          "status": "PASS"
+        },
+        {
+          "member": "resume after tick commit, before its push (on-branch-unpushed)",
+          "evidence": "shared/resources/tests/tick-in-pr.test.mjs:326",
+          "status": "PASS"
+        },
+        {
+          "member": "base moves onto roadmap between tick and merge",
+          "evidence": "shared/resources/tests/tick-in-pr-blocks.test.mjs:315",
+          "status": "PASS"
+        },
+        {
+          "member": "second conflict → HALT, tickCommit kept",
+          "evidence": "shared/resources/tests/tick-in-pr-blocks.test.mjs:372",
+          "status": "PASS"
+        },
+        {
+          "member": "merge refused while checks pending (BLOCKED)",
+          "evidence": "shared/resources/tests/tick-in-pr-blocks.test.mjs:301",
+          "status": "PASS"
+        },
+        {
+          "member": "merged with no tick on base → pr route",
+          "evidence": "shared/resources/tests/tick-in-pr-blocks.test.mjs:560",
+          "status": "PASS"
+        },
+        {
+          "member": "registry arm end to end",
+          "evidence": "shared/resources/tests/tick-in-pr.test.mjs:663",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The on-branch-unpushed case is shown by composition. The probe answer is tested at :326, and SKILL.md:459 handles on-branch and on-branch-unpushed in one arm that writes nothing; blocks:271 shows that arm makes no second commit and leaves one lead row. Its push step is shared with the `none` path that blocks:253 asserts. No test runs the block in the unpushed state."
+    },
+    {
+      "id": "#7",
+      "text_hash": "46801c5fde42e6ccd8c890615b3781a666a361647ff1e9bbadf8cf7799b6477c",
+      "status": "PASS",
+      "description": "epic-integration, develop-batch, merged-without-tick take pr route, reason named",
+      "code_citation": "shared/resources/tick-in-pr.js:70",
+      "test_citation": "shared/resources/tests/tick-in-pr.test.mjs:249",
+      "members": [
+        {
+          "member": "epic-integration PR",
+          "evidence": "shared/resources/tests/tick-in-pr.test.mjs:266",
+          "status": "PASS"
+        },
+        {
+          "member": "develop-batch run",
+          "evidence": "shared/resources/tests/tick-in-pr.test.mjs:271",
+          "status": "PASS"
+        },
+        {
+          "member": "merged-without-tick",
+          "evidence": "shared/resources/tests/tick-in-pr-blocks.test.mjs:560",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "decideRoute returns why=epic-integration or why=batch-unsupported with a message. SKILL.md:412 logs the `why` verbatim, and SKILL.md:831/835 copies the `ROUTE pr:` line (with the why) into the run report. Blocks tests :560 and :571 assert both ROUTE pr reasons. develop-batch/SKILL.md:655 calls route without --pr-base/--base. I ran it read-only at head and it answered {\\\"reason\\\":\\\"pr\\\",\\\"why\\\":\\\"batch-unsupported\\\"} with exit 0, because the batch check comes before the base check. The develop-batch block itself is not run as written by any test; the implementation report lists it as an advisory left for later."
+    },
+    {
+      "id": "#8",
+      "text_hash": "cc4b54ad61ad7950dc73744932cc9026ed5ca3108a362a6efb07ba1ee14dea59",
+      "status": "PASS",
+      "description": "push and pr unchanged; tick-pr and push-policy suites pass unchanged",
+      "code_citation": "shared/resources/push-policy.sh:67",
+      "test_citation": "shared/resources/tests/push-policy.test.mjs:561",
+      "members": [],
+      "non_member_fail": null,
+      "note": "In the merge-base diff, tick-pr.test.mjs is not in the changed paths. push-policy.test.mjs has exactly one added line, 'tick-in-pr' in the site id list at :561, which is the new site row. The push/pr byte-identity is pinned by roadmap-tick.test:970 and registry-tick.test:2466. Both suites run per PR via npm test."
+    },
+    {
+      "id": "#9",
+      "text_hash": "28a3bffe2eceeee7c2ca3375ad85b0d15cb918692339a16c7912aa4baa12ffd7",
+      "status": "PASS",
+      "description": "one PR and one quality-gate run per item under in-task-pr",
+      "code_citation": "skills/develop-next/SKILL.md:396",
+      "test_citation": "shared/resources/tests/tick-in-pr-blocks.test.mjs:510",
+      "members": [],
+      "non_member_fail": null,
+      "note": "This is a behaviour criterion: a count a per-PR test can assert. The tick is the item branch's last commit, and the head-SHA check, CI and the quality gate run on it (SKILL.md:396-397, :474-475). blocks:510 asserts that after the merge no docs/ tick branch exists and Step 4 writes no second commit, so no second PR or gate is opened. A refusal re-tick does re-run CI and the gate on the new head (SKILL.md:733-735). That is the documented refusal path, not the normal one."
+    },
+    {
+      "id": "#10",
+      "text_hash": "488852f761b5b55e13314204b62a37363fa5cb2004fe9f15d3fb1ca163da6894",
+      "status": "PASS",
+      "description": "un-rebased tick commit changes exactly the tick file (docs-only precondition)",
+      "code_citation": "shared/resources/tick-in-pr.js:40",
+      "test_citation": "shared/resources/tests/tick-in-pr-blocks.test.mjs:263",
+      "members": [],
+      "non_member_fail": null,
+      "note": "blocks:263 runs the real tick block and asserts `git diff --name-only HEAD^ HEAD` is exactly [docs/development/roadmap.md]. The default ci.docsOnly.patterns ['**/*.md','docs/**'] (ci-tree-equivalence.js:87, configuration.md:308) match that path. The drop guards (tick-in-pr.test:460) and the needs-rebase fresh test (:408) also hold. Whether CI is really skipped is out of scope, per the criterion."
+    },
+    {
+      "id": "#11",
+      "text_hash": "e0a8f9a83402a008278caddb1ae7011f5b7c134fd71508d67e5547c363279b81",
+      "status": "PASS",
+      "description": "BLOCKED waits, no drop/rebase; DIRTY or BEHIND triggers exactly one",
+      "code_citation": "shared/resources/tick-in-pr.js:90",
+      "test_citation": "shared/resources/tests/tick-in-pr-blocks.test.mjs:301",
+      "members": [],
+      "non_member_fail": null,
+      "note": "classifyMergeState: DIRTY/BEHIND → retick, BLOCKED → wait, else halt. Tests: the engine at tick-in-pr.test:488 covers all states including BEHIND, with a stubbed gh. blocks:301 shows BLOCKED → WAIT with HEAD unmoved, the retry unspent and tickCommit kept. blocks:315 shows DIRTY → one drop, rebase and re-tick, and a second refusal HALTs (tickRetried guard, SKILL.md:713)."
+    },
+    {
+      "id": "#12",
+      "text_hash": "e6d105987f7ffc01cd29618955c4918fcf7e3a3b294848c7c693ae61579734b3",
+      "status": "FAIL",
+      "description": "rebase happens only when needs-rebase answers stale",
+      "code_citation": "skills/develop-next/SKILL.md:721",
+      "test_citation": "shared/resources/tests/tick-in-pr.test.mjs:408",
+      "members": [],
+      "non_member_fail": "On GitHub the code rebases without asking needs-rebase. skills/develop-next/SKILL.md never calls `needs-rebase` (grep finds none). The refusal block (SKILL.md:704-722) drops and runs `git rebase origin/$BASE` whenever `refusal` answers retick, and on GitHub classifyMergeState (tick-in-pr.js:92) answers retick on DIRTY or BEHIND alone. needs-rebase is consulted only on the Bitbucket arm (tick-in-pr.js:365-366). The committed test tick-in-pr-blocks.test.mjs:384 performs a rebase where the base moved only in other.txt, the case needs-rebase answers `fresh`. The pre-tick conditional rebase (Target Architecture step 4, decision 1: rebase only when the tick file changed on the base) is not in the tick block. The cited needs-rebase unit test pins the classifier, not where a rebase happens. QA qa.1:78 (P4) cited only that classifier test.",
+      "note": "The rebase is not gated on needs-rebase on the GitHub arm. Behaviour is wrong for that arm, so this is not low. It fails closed: the cost is an extra rebase, a CI and gate run, and the spent retry, and a second refusal HALTs. So not high. The task's own Phase 1 refusal bullet (task doc :213) specifies DIRTY/BEHIND → retick on GitHub, which conflicts with this criterion's wording; reconciling them needs either code (gate the GitHub retick, or the pre-tick rebase, on needs-rebase=stale) or an approved criterion amendment."
+    },
+    {
+      "id": "#13",
+      "text_hash": "fee0ad207979e5711418290146ef5389ade11b7e671add74f3c92787ad3e1437",
+      "status": "PASS",
+      "description": "npm run test:remote passes, also under CI=true",
+      "code_citation": ".github/workflows/test.yml:58",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ 41d53c8e6eb6cfccf9f5907d10d19ff14a7559d5 — This follows repository precedent: task.331 dod.2 #6 graded the same test:remote/bundle:check wording DEFERRED-CI. The CI half is `npm test` in test.yml, which runs with CI=true, read at /finalise Step 6. The LAN run is recorded in the committed QA report qa.4:86: CI=true npm run test:remote on f4b2fc315 gave 9,335 tests, 9,332 pass, 0 fail, 3 skipped. f4b2fc315 is not the PR head (41d53c8e6eb6), and no finalise.rerunAtHead record was supplied.",
+      "ci_reading": "CI reading 1: SUCCESS @ 41d53c8e6eb6cfccf9f5907d10d19ff14a7559d5"
+    },
+    {
+      "id": "#14",
+      "text_hash": "5b9d703ff15fadfd48b962f2573a4939d69847e0c1eca44c44f2b6dd4ea7bfa6",
+      "status": "PASS",
+      "description": "bundle:check clean; quick_validate passes for develop-next and develop-batch",
+      "code_citation": ".github/workflows/validate.yml:128",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ 41d53c8e6eb6cfccf9f5907d10d19ff14a7559d5 — validate.yml triggers on skills/** and shared/resources/** (both changed by this PR). It runs bundle_skill.py --check at :128, the same command as package.json:69 `bundle:check`, and loops quick_validate.py over the skills at :73. Graded from CI at Step 6. QA recorded quick_validate passing for both skills (qa.1:45, :193-194) and bundle:check clean at Step 3 (qa.1:80), not at head.",
+      "ci_reading": "CI reading 1: SUCCESS @ 41d53c8e6eb6cfccf9f5907d10d19ff14a7559d5"
+    },
+    {
+      "id": "#15",
+      "text_hash": "adecb8bddc5e05189c9164c5fbc72a6a526ce146530387f2558625ad75727e71",
+      "status": "FAIL",
+      "description": "each fix is mutation-proved: revert it, a named test goes red",
+      "code_citation": "docs/tasks/task.335.develop-next-ticks-inside-the-item-pr/task.335.qa.4.develop-next-ticks-inside-the-item-pr.md:80",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "T335-CR-1 (ticked:true only after merge, Step 4 confirm)",
+          "evidence": null,
+          "status": "FAIL"
+        },
+        {
+          "member": "T335-QA-2 (Step 4 in-task-pr routing as a tested block)",
+          "evidence": "docs/tasks/task.335.develop-next-ticks-inside-the-item-pr/task.335.qa.2.develop-next-ticks-inside-the-item-pr.md:111",
+          "status": "PASS"
+        },
+        {
+          "member": "T335-CR-201 (on-branch fast-forward of a lagging local)",
+          "evidence": "docs/tasks/task.335.develop-next-ticks-inside-the-item-pr/task.335.qa.3.develop-next-ticks-inside-the-item-pr.md:88",
+          "status": "PASS"
+        },
+        {
+          "member": "T335-CR-301 (post-rebase HALT recovery, probe ancestry guard)",
+          "evidence": "docs/tasks/task.335.develop-next-ticks-inside-the-item-pr/task.335.qa.4.develop-next-ticks-inside-the-item-pr.md:80",
+          "status": "PASS"
+        },
+        {
+          "member": "Phase 1 engine guards (dev mutations, incl. BEHIND classification)",
+          "evidence": "docs/tasks/task.335.develop-next-ticks-inside-the-item-pr/task.335.qa.1.develop-next-ticks-inside-the-item-pr.md:166",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The units are the code fixes the QA cycles name, plus the Phase 1 engine guards. Wording-only advisories (CR-202/203/302/303/304) and the QA-1 probe record are excluded: they change no tested behaviour. CR-1's mutation proof (`ticked: true` written on the ROUTE pr arm → 3 red) is recorded only in the implementation report (implementation.1:141). The qa.2 CR-1 row records tests, not a mutation, and no gate file records one. The task doc (:386) says results are recorded in the QA report or gate, never only the implementation report. Fix: record CR-1's revert-and-red result in a committed QA report or the DoD. The Phase 1 dev mutations are listed only in the implementation report (:90, :93); qa.1:81 refers to them, and qa.1:166 is QA's own spot check (BEHIND → red)."
+    },
+    {
+      "id": "#16",
+      "text_hash": "0177c6575d38b670efdb78c5b3c2f504678fdca5fdb6274751f3ce05a114848a",
+      "status": "FAIL",
+      "description": "configuration.md documents in-task-pr, three fallbacks, row template",
+      "code_citation": "docs/reference/configuration.md:320",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "configuration.md:320 (read) documents in-task-pr, its three pr fallbacks (epic-integration PR, develop-batch until task 336, merged with no tick on the base), and the drop/rebase/re-tick-once rule. :171 lists the value. For the row it gives only the marker wordings (`✅ **accepted**`, `PR #n accepted`). It gives neither the Change Log lead `**<id> accepted, PR #<N>**` nor decision 3's content rule (detail is the QA score only, with no merge-commit SHA or merge-gate result). grep for 'accepted, PR #' and 'QA PASS' in configuration.md finds nothing. The full template is stated only in SKILL.md:397-400. One doc line short, so low."
+    },
+    {
+      "id": "#17",
+      "text_hash": "af1d97975b056b7531501022fdb5b750c892e1856dc323abe06becf9e319340e",
+      "status": "PASS",
+      "description": "CHANGELOG [Unreleased] entry, minor release (additive, opt-in)",
+      "code_citation": "CHANGELOG.md:21",
+      "test_citation": "evals/shared/tests/changelog-entry-drift.test.mjs:1",
+      "members": [],
+      "non_member_fail": null,
+      "note": "CHANGELOG.md:21 (read) sits under `## [Unreleased]` (:5) → `### Added`, so it is a minor-release section. It describes the opt-in `developNext.tickVia: in-task-pr` (task 335), the --wording modes with merged as the byte-identical default, and the tick-in-pr.js engine. changelog-entry-drift.test.mjs is the corpus guard: it checks that accepted merged tasks are cited under [Unreleased], and it runs in npm test after merge (a post-merge guard)."
+    },
+    {
+      "id": "#18",
+      "text_hash": "5cddf93369bb8c8b3923be719a6d9f748ef90139b7d9ef7da8e651a43cf9589d",
+      "status": "PASS",
+      "description": "three runbook/workflow docs no longer say tick always after merge",
+      "code_citation": "docs/operations/workflows.md:87",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [
+        {
+          "member": "docs/operations/workflows.md",
+          "evidence": "docs/operations/workflows.md:87",
+          "status": "PASS"
+        },
+        {
+          "member": "docs/runbooks/unattended-overnight-runs.md",
+          "evidence": "docs/runbooks/unattended-overnight-runs.md:287",
+          "status": "PASS"
+        },
+        {
+          "member": "docs/runbooks/story-development.md",
+          "evidence": "docs/runbooks/story-development.md:223",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "workflows.md:87 adds 'tickVia: in-task-pr → the tick is the item PR's last commit and lands with the merge'. unattended-overnight-runs.md:287-288 qualifies the tick count for in-task-pr squash merges. story-development.md is unchanged. Its only tick line (:223) is about integration branches, which still tick after the epic lands, and says nothing about the tick always following the merge. The task doc (:278) records this sweep."
+    }
+  ],
+  "advisories": []
+}

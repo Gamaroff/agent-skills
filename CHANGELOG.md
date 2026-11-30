@@ -16,6 +16,22 @@ All notable changes to this project will be documented in this file. Format foll
   `shared/resources/tests/setup-consumer-prompt-defaults.test.mjs` drive both helpers against a repo that
   holds only `.secrets/tooling.env`.
 
+### Added
+
+- **`/develop-next` can tick inside the item's own PR: `developNext.tickVia: in-task-pr`** (task 335).
+  The roadmap tick, or the task-registry note, becomes the item branch's last commit, so it reaches the
+  base with the item's merge and the separate post-merge tick (a push, or a docs PR and its CI) goes
+  away. Because it is written before the merge it uses a new `accepted` wording: `roadmap-tick.js` and
+  `registry-tick.js --annotate` take `--wording merged|accepted` (default `merged`, byte-identical to
+  before), and every reader (the tick engines, `select-next.mjs`'s `mergedPrNote`) recognises both. A
+  new engine, `tick-in-pr.js`, holds the decisions: `route` (epic-integration PRs and `/develop-batch`
+  fall back to `pr`), `probe` (is the tick already on the item branch; a failed read is never "no"),
+  `needs-rebase` (the branch is rebased before the tick only when the base changed the tick file),
+  `drop` and `refusal` (a merge refused because another tick reached the base first is dropped,
+  rebased and re-ticked once; a `DIRTY` or `BEHIND` refusal where the base moved only outside the
+  tick file halts; `BLOCKED` waits; anything else halts). New push-policy site
+  `tick-in-pr` (rule `reader`).
+
 ## [v0.70.0] - 2026-11-30
 
 ### Added
