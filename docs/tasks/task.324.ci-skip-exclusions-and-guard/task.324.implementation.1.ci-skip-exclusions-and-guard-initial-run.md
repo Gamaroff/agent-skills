@@ -169,6 +169,17 @@ Each closed every case it targeted, and was mutation-proven.
 2. Keep the full claim: refuse a closed list of bash startup variables (`BASH_ENV`, `ENV`, `PATH`, `BASH_FUNC_*`, `BASHOPTS`, `SHELLOPTS`, …) and `container:` on the changes job. Expect gate 8 to find the next channel.
 3. Either way, PR #979 is not merged. The halt push sends the local commits up.
 
+### QA Loop Limit Reached (after a second grant of 1) — 2026-11-30
+
+The user chose recommendation 1 above, so the claim was narrowed and the cheap cases were fixed (cycle 7). Gate 8 reads CONCERNS with HIGH 0. The narrowed claim holds, with three small residuals open, and the gate-counted budget is spent.
+
+**HIGH findings per cycle**: 0, 1, 0, 1, 1, 2, 2, 0
+**Remaining issues** (gate 8): TASK-324-QA-24 (medium, workflow-level `env:` not covered by the case check, Windows only), TASK-324-QA-25 (medium, case wording), TASK-324-QA-26 (low, lower-case `docs_patterns.txt` in a value refused).
+
+**Recommended next steps**:
+1. **Grant 1 cycle and fix all three (recommended).** The fixes are mechanical: the value search stays case-sensitive, the key check covers the workflow `env:`, and the wording is corrected. Gate 9 reviews a small diff.
+2. Accept the three as residual (`accept-qa-residual.sh`) and proceed to 5c. None is a false pass on a Linux runner.
+
 ---
 
 ## QA Iteration History
@@ -289,6 +300,31 @@ The user approved option 1 of the escalation ("go ahead"). `grant-qa-cycles.sh �
 **Issues Found**: 3. TASK-324-QA-21 is high (BASH_ENV), TASK-324-QA-22 is high (Unicode trim), and TASK-324-QA-23 is medium. QA-21 and -22 were reproduced with controls.
 **HIGH findings**: 2
 **MEDIUM findings**: 1
+**PR Review**: not reached
+**Action**: Escalating — loop limit reached
+
+#### Resume — grant of 1 QA cycle (2026-11-30)
+The user approved recommendation 1 ("Go ahead"): narrow the claim and fix the cheap cases. `grant-qa-cycles.sh … 1` restored the lock. It reports `qa_max_cycles=8`, re-entering at 5b. Gate 8 is the last.
+
+#### qa-fix (5b) — cycle 7
+**Claim narrowed**: rules 4 and 5 check honest wiring mistakes and do not resist an author who deliberately hides a change from the guard. A new LIMITS entry and the runbook's "What the guard promises" paragraph name what is out of scope: shell-startup variables in `env:` (BASH_ENV, ENV, PATH, BASH_FUNC_*, BASHOPTS, SHELLOPTS), a `container:` image's environment, and a committed symlink in the path. This disposes of TASK-324-QA-21.
+**Cheap fixes**:
+- QA-22: `run:` is matched untrimmed, allowing only ASCII space or tab around it.
+- QA-23: the path is compared as written, with one leading `./` allowed and never normalised, so `..` and `./` inside the path are refused.
+- QA-23: the names are matched case-insensitively, and any spelling other than upper case exits 2.
+**Simplified after mutation**: the first version also had a path character class and a segment check. Both mutants survived, because comparing the path as written already refuses everything they did, so both were removed.
+**Tests**: 75 guard tests. The template suites plus executable-instructions pass 175/175, and the self-test is ok on both templates. The gate-7 reproductions: NBSP, `..` and lower-case all exit 2, and the ASCII-space control and the baseline exit 0.
+**Mutations**: 4, all red.
+**Fast gate**: 9,271 pass, 0 fail.
+**Commit**: `ac180f046` (push deferred)
+
+### QA Cycle 8 — 2026-11-30
+**Gate Result**: CONCERNS (85/100)
+**Issues Found**: 3. All are residuals in the new case check:
+- TASK-324-QA-24 (medium): the workflow-level `env:` is not covered. Reproduced: exit 0. It only matters on Windows runners.
+- TASK-324-QA-25 (medium): the case wording overstates GitHub's rule.
+- TASK-324-QA-26 (low): lower-case text such as `docs_patterns.txt` in a value is refused. Reproduced: exit 2.
+**HIGH findings**: 0, the first HIGH-0 gate since gate 3. The narrowed claim holds.
 **PR Review**: not reached
 **Action**: Escalating — loop limit reached
 
