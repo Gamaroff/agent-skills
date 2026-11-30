@@ -15,6 +15,20 @@ Put every decision in `tick-in-pr.js`: which route to take, whether a tick is al
 
 ## Phase-by-Phase Implementation Guide
 
+### Phase 0: the `--wording` mode (decision 2, revised 2026-11-30)
+
+- **`roadmap-tick.js`**: split the writer from the recogniser.
+  - `markerFor(wording)` returns `**accepted + merged**` or `**accepted**`. `leadFor(item, pr, wording)` returns `**<id> accepted + merged — PR #<n>**` or `**<id> accepted, PR #<n>**`.
+  - Recognition uses one regex for each: `/\*\*accepted(?: \+ merged)?\*\* \(\[PR #(\d+)\]\(/g` for the marker, and a lead matcher that accepts both lead shapes for the given item and PR.
+  - Keep the export names `leadFor` and `tickedPrs`, and add `wording` as an optional parameter defaulting to `merged`, so the existing tests keep passing unchanged.
+  - `self-check-failed` runs on the text in the chosen wording.
+- **`registry-tick.js`**: `prText = \`PR #${opts.pr} ${opts.wording}\``, where `opts.wording` defaults to `merged` and is validated in the argument parser.
+- **`select-next.mjs` `mergedPrNote`**: `/\bPR #(\d+) (merged|accepted)\b/`. Return `` `PR #${m[1]} ${m[2]}` `` so the skip reason quotes the actual phrase.
+- **Mutations to prove**:
+  - make the marker regex `merged`-only → resume state 3 and the cross-wording matrix go red;
+  - revert `mergedPrNote` → the `accepted` registry skip test goes red;
+  - default `--wording` to `accepted` → the byte-identical default test goes red.
+
 ### Phase 1: `shared/resources/tick-in-pr.js`
 
 Shape it like `ci-tree-equivalence.js`: a pure core plus thin git/forge thunks, `--json` printing `{ reason, … }`, and exit codes `0` for an answer, `1` for a guard or HALT answer, `2` for usage.
@@ -63,7 +77,7 @@ The changes:
    - `ticked` → nothing to write, go to Step 5.
    - `not-ticked` → take the `pr` route as written.
 
-   Add the explicit in-PR template to the roadmap arm: `✅ **accepted + merged** ([PR #N](url), QA PASS S/100)`. The Change Log description may name the PR, QA cycles and scores, the 5c verdict and the DoD, but **never a merge-commit SHA or a merge-gate result**.
+   Add the explicit in-PR template to the roadmap arm: `✅ **accepted** ([PR #N](url), QA PASS S/100)`, written by `roadmap-tick.js --wording accepted`. The Change Log description may name the PR, QA cycles and scores, the 5c verdict and the DoD, but **never a merge-commit SHA or a merge-gate result**.
 
 ### Phase 4: fallbacks, docs and release
 

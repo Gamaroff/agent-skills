@@ -9,7 +9,7 @@ status: planned
 priority: Medium
 risk_level: medium
 created: 2026-11-28
-updated: 2026-11-28
+updated: 2026-11-30
 assignee: Claude
 estimated_effort_hours: 16
 github_issue: 970
@@ -34,7 +34,8 @@ Under `developNext.tickVia: pr`, `/develop-next` ticks the roadmap after the ite
 - `tickVia: in-task-pr`: the roadmap arm and the task-registry arm write their tick on the item branch;
 - a new engine, `tick-in-pr.js`, decides the route, probes for an existing tick, and decides whether a rebase is needed;
 - Step 0.1 can tell "tick committed on the item branch, merge pending" from "merged but not ticked";
-- a re-tick never adds a second Change Log row, including after a rebase.
+- a re-tick never adds a second Change Log row, including after a rebase;
+- a tick written before the merge never says "merged": `roadmap-tick.js` and `registry-tick.js --annotate` gain a wording mode. The selector, and the engines' own idempotency checks, recognise both wordings.
 
 **Expected outcome**: under `in-task-pr`, one item costs one PR and one quality-gate run, not two of each. That saving is guaranteed. A CI saving depends on the base. When the item branch needs no rebase **and** the base requires no status check on the head, the tick commit is a docs-only commit on a green head, and `ci-tree-equivalence.js` satisfies develop-next's own gate without a wait. A base whose merge check needs a status on the head still runs CI on the tick head. `configuration.md`'s `ci.skipMarker` row already names that case: "Leave it empty when a merge check needs a status on the head".
 
@@ -74,6 +75,18 @@ Every name below was grepped on 2026-11-28 (`git grep -n` against `develop` at `
 - **`tickVia: pr` engine**: `shared/resources/tick-pr.sh`, with `start | open | merge | finish`. Tests are in `shared/resources/tests/tick-pr.test.mjs`. Its `:832` test, "develop-next's three tick blocks run as written", pins the fenced blocks under `### How the tick is pushed`.
 - **Push policy**: `shared/resources/push-policy.sh`, one row per push site. `--list` today: `pause, qa-cycle, qa-review-fix, qa-pre-5c, halt, finalise-entry, finalise-accept, finalise-fix, step8, tick`. `tick` targets the base branch.
 - **Selection reads merge evidence from the registry row.** `select-next.mjs:1639` `mergedPrNote` matches `/\bPR #(\d+) merged\b/`, and `:1746` passes over any registry row that carries it.
+- **Tick wording is hardcoded in both engines** (grepped 2026-11-30 against `develop` at `f4a9654f2`):
+  - `shared/resources/roadmap-tick.js:88` *(`TICK_MARKER_RE = /\*\*accepted \+ merged\*\* \(\[PR #(\d+)\]\(/g`)* finds an existing tick.
+  - `:124` *(`leadFor`, `**${item} accepted + merged — PR #${pr}**`)* finds the engine's own Change Log row.
+  - `:394` writes the row marker.
+  - So `already` and `completed` recognise only the `merged` wording today.
+  - `shared/resources/registry-tick.js:1093` *(`const prText = \`PR #${opts.pr} merged\``)* writes the registry note. Its idempotency check at `:1094` *(`new RegExp(\`PR #${opts.pr}\\b\`)`)* does not depend on the wording.
+- **Roadmap selection does not depend on the wording.** `parseRoadmap` decides from the checkbox alone: `select-next.mjs:500` *(`const ticked = rm[2].toLowerCase() === "x"`)*. Registry selection does depend on it, through `mergedPrNote` (`:1643`, `/\bPR #(\d+) merged\b/`). That function is pinned by `evals/develop-next/unit/select-next.test.mjs:1908-1925`.
+- **Merge-timing assumptions in selection docs** (req. 5 of the 2026-11-30 brief):
+  - `skills/develop-next/assets/project-completion-roadmap.template.md:13` *("when an item is accepted + merged, tick it `[x]`")*.
+  - The same file at `:27` *("Tick `[x]` only when accepted (QA PASS + DoD verified + merged)")*.
+  - `skills/develop-next/references/roadmap-selection.md` has none. Its `merged` hits (`:34`, `:106`, `:112`) are about gates and `blocked_on_external`, not about when a tick is written. Command: `grep -niE "merged|after (the )?merge" skills/develop-next/references/roadmap-selection.md`.
+- **No collision with existing text.** Measured with `grep -cE 'PR #[0-9]+ accepted' docs/tasks/task-registry.md docs/bugs/bug-registry.md`, which returned `0` for both files.
 - **Docs-only patterns**: `ci.docsOnly.patterns` default `["**/*.md", "docs/**"]` (`configuration.md:308`). Both the roadmap and the task registry are Markdown under `docs/`.
 
 ### What the handoff missed (verified, folded into scope)
@@ -86,12 +99,17 @@ Every name below was grepped on 2026-11-28 (`git grep -n` against `develop` at `
 | 4 | Each accepted roadmap row quotes the **merge commit** SHA and the merge-gate result, and neither exists before the merge | `git cat-file -p 03ba7eae \| grep -c '^parent'` → `2` (T333's row, roadmap Change Log 2026-11-28) |
 | 5 | Step 0.1 reads only `origin/<baseBranch>` and the local base, never the item branch | the `row_state` calls at `SKILL.md:175`, `:180` |
 
-The handoff also said the default is `pr`. It is `push` (`configuration.md:320`), and it stays `push`.
+The handoff also said the default is `pr`. It is `push` (`configuration.md:320`), and it stays `push`. The 2026-11-30 brief repeats "with pr as the default". This task does not adopt that, because the same brief also requires that "the default mode behaves as before".
 
 ### Decisions (settled with the owner, 2026-11-28)
 
 1. **Collision strategy: rebase-time tick.** The tick is written last, after the base has been brought in, and the Change Log version is derived from the base tip at that moment. The trigger is narrow: rebase **only when the tick's target file changed on the base since the merge-base** (`git diff --quiet $(git merge-base HEAD origin/<base>) origin/<base> -- <file>`). Otherwise the tick cannot conflict, and a rebase would only cost a full CI run, since "a rebased head rarely qualifies" for tree-equivalence (`develop-batch/SKILL.md:567`). If the merge then finds the base has moved onto the same file, the run drops its own tick commit, rebases, re-derives the tick and retries **once**. A second failure is a HALT. There is no post-merge write.
-2. **Wording: keep `PR #N merged` and `accepted + merged`.** The row reaches the base only through the merge, and selection reads only the base. The wording is premature on the unmerged branch, but nothing selects from the branch. `mergedPrNote` is unchanged.
+2. **Wording: a pre-merge tick says "accepted", never "merged".** *(Reversed by the owner on 2026-11-30. The 2026-11-28 decision kept the `merged` wording.)* A tick commit sits on the item branch before the merge, so it must not claim a merge. The wording becomes a mode of the engines rather than a second copy of them (Rule of Three, § 8):
+   - **`roadmap-tick.js --wording merged|accepted`**, default `merged`. Under `accepted` the row marker is `✅ **accepted** ([PR #N](url)<, detail>)`, and the Change Log lead is `**<id> accepted, PR #<N>**`.
+   - **`registry-tick.js --annotate --wording merged|accepted`**, default `merged`. Under `accepted` the note is `PR #N accepted`.
+   - **Recognition reads both wordings, whatever mode wrote them.** `TICK_MARKER_RE`, `leadFor`'s matcher and `mergedPrNote` each accept `merged` and `accepted`. This keeps the engines idempotent across a mode switch and across all three resume states: a tick written `accepted` on the branch and then merged answers `already`, never `would-tick`. Only the writer chooses a wording.
+   - `push` and `pr` keep writing `merged`, so their output is byte-identical to today's.
+   - Widening `mergedPrNote` is safe for two reasons. A registry note reaches the base only through the merge. And `--annotate` refuses a row that does not read `accepted` (`registry-tick.js:519`), so a `PR #N accepted` note is never a phantom dependency.
 3. **Row content: PR and QA only.** Under `in-task-pr` the roadmap row and its Change Log row quote only what is known when the tick is written: the PR, QA cycles and scores, the 5c verdict and the DoD. They never quote a merge-commit SHA or a merge-gate result. Step 4 states the template explicitly. "Copy an existing ✅ row" would otherwise lead a developer to invent both values, because this repository's rows carry them.
 4. **`ticked` keeps its meaning: on the base.** A new run-state field, `tickCommit` (SHA or `null`), records a tick committed on the item branch. Setting `ticked: true` early would create a `merged: false, ticked: true` state that no row of Step 0.1 c's route table handles.
 5. **Fallback is `pr`, never `push`.** Three cases leave the in-PR route: an epic-integration PR (its base is not `<baseBranch>`), develop-batch (until task 336), and an item found `merged: true` with no tick on the base (merged by hand, or before the tick commit landed). A base that needs `in-task-pr` refuses direct pushes, so `push` would only HALT.
@@ -108,7 +126,7 @@ Step 3 (tickVia: in-task-pr)
        uncommitted/unknown  → HALT
   4. tick-in-pr.js needs-rebase → fresh | stale
        stale → git rebase origin/<base>; push --force-with-lease (site tick-in-pr)
-  5. write the tick (roadmap arm | registry-tick.js --annotate), commit, push, record tickCommit
+  5. write the tick (roadmap-tick.js --wording accepted | registry-tick.js --annotate --wording accepted), commit, push, record tickCommit
   6. head-SHA, CI rollup + tree-equivalence, quality gate      (unchanged, on the new head)
   7. merge, judged by PR state; a refusal is classified by a named read, never by the error text
        GitHub: gh pr view --json mergeStateStatus
@@ -137,6 +155,8 @@ Step 4: re-sync; confirm the row on origin/<base> via the existing row_state; ab
 ### In Scope
 
 ✅ `tickVia: in-task-pr` in `/develop-next`, for the `roadmap` and `task-registry` arms
+✅ A `--wording merged|accepted` mode in `roadmap-tick.js` and `registry-tick.js --annotate`. Both wordings are recognised everywhere, and `mergedPrNote` in `select-next.mjs` is widened to match (decision 2)
+✅ The roadmap template's merge-timing lines (`project-completion-roadmap.template.md:13`, `:27`)
 ✅ `shared/resources/tick-in-pr.js` (`route`, `probe`, `needs-rebase`, `drop`) with GitHub and Bitbucket reads
 ✅ Run-state field `tickCommit`, and new Step 0.1 b/c rows
 ✅ A push-policy site for the item-branch pushes (`tick-in-pr`)
@@ -164,6 +184,16 @@ None. API stable. `in-task-pr` is opt-in. `push` and `pr` behave as before. A ru
 ## 6. Implementation Plan
 
 > Detailed implementation guide: [task.335.plan.develop-next-ticks-inside-the-item-pr.md](task.335.plan.develop-next-ticks-inside-the-item-pr.md)
+
+### Phase 0: Pre-merge wording in the tick engines, tests first
+
+**Risk**: Medium. **Depends on**: task 337 merged (it is). This phase is independent of Phases 1–2.
+
+- [ ] Write the failing tests first: `roadmap-tick.test.mjs`, `registry-tick.test.mjs` and `evals/develop-next/unit/select-next.test.mjs` (§ 8, "Wording")
+- [ ] `roadmap-tick.js`: add `--wording merged|accepted` (default `merged`; any other value is `usage`, exit 2). The writer picks the marker and the lead. The recognisers (`TICK_MARKER_RE`, the lead matcher, `tickedPrs`) accept both wordings. `self-check-failed` still holds: whatever the engine writes, in either wording, must read back as `already`
+- [ ] `registry-tick.js --annotate`: add `--wording merged|accepted` (default `merged`). `prText` follows the mode, and the `:1094` check stays wording-agnostic
+- [ ] `select-next.mjs` `mergedPrNote`: match `PR #N merged` or `PR #N accepted`, and return the phrase as written. `parseDepCell` must still read neither as a dependency
+- [ ] Template `:13` and `:27`: the tick is written when the item is accepted, and **reaches the base** only with the merge
 
 ### Phase 1: The engine (`tick-in-pr.js`), tests first
 
@@ -217,10 +247,15 @@ None. API stable. `in-task-pr` is opt-in. `push` and `pr` behave as before. A ru
 3. ✅ `skills/develop-next/SKILL.md`: config table, Run state, Step 0.1 b/c, Step 3, Step 4
 4. ✅ `skills/develop-batch/SKILL.md`: the Step 3.5 fallback line (`:647`) and the config table (`:51`)
 5. ✅ `shared/resources/push-policy.sh`: the site table
+5a. ✅ `shared/resources/roadmap-tick.js`: `--wording`, and recognition of both wordings
+5b. ✅ `shared/resources/registry-tick.js`: `--annotate --wording`
+5c. ✅ `skills/develop-next/scripts/select-next.mjs`: `mergedPrNote`
+5d. ✅ `skills/develop-next/assets/project-completion-roadmap.template.md`: `:13`, `:27`
 
 ### Files to Modify (Tests)
 
 6. ✅ `shared/resources/tests/push-policy.test.mjs`: the new site
+6a. ✅ `shared/resources/tests/roadmap-tick.test.mjs`, `shared/resources/tests/registry-tick.test.mjs`, `evals/develop-next/unit/select-next.test.mjs` (`:1908-1925` pins the `merged` skip; keep it and add the `accepted` sibling)
 7. ✅ `shared/resources/tests/tick-pr.test.mjs`: extend the `:832` "run as written" test to the new Step 3 blocks, or add a sibling test that does the same for them
 
 ### Tests that pin the touched documents (read before editing)
@@ -259,7 +294,27 @@ Each temp directory is removed in `t.after` (`scripts/test-tmpdir.mjs` rejects a
 - **needs-rebase**: base unchanged in `--file` since the merge-base → `fresh`, even when the base moved in other files; base changed in `--file` → `stale`
 - **drop**: refuses when `HEAD` is not the given SHA; refuses when the commit touches anything besides `--file`; otherwise leaves `HEAD` at the parent
 
+### Unit Tests: Wording (Phase 0)
+
+- **roadmap-tick, write**: `--wording accepted` writes `**accepted** ([PR #N](` and the lead `**<id> accepted, PR #<N>**`, and the output contains no `merged`. The default writes exactly what it writes today: compare byte for byte against the existing fixtures.
+- **roadmap-tick, cross-wording idempotency**: for each pair (written, re-run), with the wordings {merged, accepted} × {merged, accepted}:
+  - re-running on a complete tick → `already`, with nothing written;
+  - re-running on a tick with only the row → `completed`, appending exactly one lead row;
+  - a row ticked with the other wording naming another PR → `ticked-other`.
+- **roadmap-tick, bad wording**: `--wording bogus` → `usage`, exit 2.
+- **registry-tick**: `--wording accepted` writes `PR #N accepted`. Re-running in either wording leaves the note unchanged.
+- **select-next**: a non-terminal row whose note reads `· PR #867 accepted` is passed over, exactly as the `merged` sibling at `:1908` is. `parseDepCell("task.66 · PR #289 accepted", "task")` returns only task 66.
+
 ### Integration Tests (the resume and double-tick cases the handoff asked for)
+
+**The three resume states** (req. 3 of the 2026-11-30 brief). Each is a separate test, and each ends with exactly one tick row and one Change Log row on the base:
+
+1. **Tick committed on the branch, merge pending.** `probe` answers `on-branch`, and Step 3 writes no second commit.
+2. **Merged but not ticked.** Step 4's `row_state` answers `not-ticked`, and the `pr` route writes one `merged`-wording tick.
+3. **Merged and ticked.** Here the tick arrived through the merge, in the `accepted` wording. Step 0.1's `row_state` answers `ticked`. A `roadmap-tick.js` call in the `merged` wording (the `pr` fallback's call) then answers `already` and writes nothing. This test is the cross-wording guard: it goes red if recognition reads only one wording.
+
+**Two concurrent item PRs** (req. 4). Two item branches are cut from the same base, and each ticks with the same next version. A merges. B's merge is refused (`DIRTY`), so B runs `drop`, rebases, re-ticks and merges. The base ends with two Change Log rows, with consecutive versions and no duplicate. Run the control case below as well.
+
 
 Each runs the Step 3 sequence the way the SKILL.md blocks do, against a temp repo.
 
@@ -269,7 +324,7 @@ Each runs the Step 3 sequence the way the SKILL.md blocks do, against a temp rep
 - **Second conflict** → HALT; the run state keeps `tickCommit` and `merged: false`
 - **Merge refused while required checks are pending** (stubbed `gh`, `mergeStateStatus: BLOCKED`) → no `drop`, no rebase, the retry is not spent
 - **Merged with no tick on the base** → Step 4's `row_state` answers `not-ticked`, and the route is `pr`
-- **Registry arm, end to end**: annotate on the branch, merge into the bare base, then run `select-next.mjs` on the base: the row is passed over with `PR #N merged`
+- **Registry arm, end to end**: annotate on the branch with `--wording accepted`, merge into the bare base, then run `select-next.mjs` on the base. The row is passed over with `PR #N accepted`.
 
 **Control case** (obs #176): a Change Log whose table has **no** Version column (this repository's own shape, `| Date | Change |`) must also end with exactly one row after a rebase. The double-tick test must not pass only because it found a version number.
 
@@ -293,7 +348,10 @@ The handoff says "the Rule of Three applies" to this prompt edit. The owner conf
 ### Functional
 
 - [ ] Under `in-task-pr`, a roadmap item merges as **one** PR whose last commit is the tick, and no `docs/<roadmap>-tick-<id>` branch is created
-- [ ] Under `in-task-pr`, a task-registry item's PR carries the `· PR #N merged` annotation, and after the merge `select-next.mjs` on the base passes the item over (§ 8 registry end-to-end)
+- [ ] Under `in-task-pr`, a task-registry item's PR carries the `· PR #N accepted` annotation, and after the merge `select-next.mjs` on the base passes the item over (§ 8 registry end-to-end)
+- [ ] Under `in-task-pr`, no text the tick commit writes contains `merged`. Under `push` and `pr` the engines' output is byte-identical to today's (§ 8 Wording)
+- [ ] `roadmap-tick.js` answers `already` for a complete tick in either wording, whichever wording the call uses (Phase 0; § 8 Wording, cross-wording idempotency)
+- [ ] The three resume states and the two-concurrent-PRs case each end with exactly one tick per item and no duplicate Change Log version (§ 8 Integration)
 - [ ] Every resume case in § 8 ends with exactly one Change Log row and at most one tick commit
 - [ ] An epic-integration PR, a develop-batch run, and merged-without-tick each take the `pr` route, and the run report names the reason
 - [ ] `push` and `pr` behave exactly as before: the existing `tick-pr.test.mjs` and `push-policy.test.mjs` suites pass unchanged, apart from the new site row
@@ -334,7 +392,8 @@ Where each is recorded: the QA report and the gate file for test results; the Do
 ### Medium Risk Areas
 
 1. **The rebase force-push.** It rewrites the item branch after QA. Mitigation: only on `stale`; `--force-with-lease`; the full Step 3 verify block runs on the new head (the head-SHA check and a CI wait, because a rebased head rarely qualifies for tree-equivalence).
-2. **Premature "merged" wording on the unmerged branch.** A human reading the PR diff sees `PR #N merged` before it is true. Accepted by the owner (decision 2): selection reads only the base.
+2. **Widening `mergedPrNote`.** An author who writes `PR #N accepted` in a non-terminal row's note would get that row passed over. Mitigation: the measured count of such notes is 0, `--annotate` writes only on rows that read `accepted`, and the skip reason quotes the phrase, so the cause is visible.
+2a. **A recogniser that reads one wording.** A resume would then re-tick, which is the double-tick hazard again. Mitigation: § 8's cross-wording matrix and resume state 3 go red on it.
 3. **A row template that still invites invented values.** Mitigation: Step 4 states the in-PR template outright, and a review check grades a row quoting a SHA under `in-task-pr` as a finding.
 
 ### Low Risk Areas
@@ -374,9 +433,15 @@ Where each is recorded: the QA report and the gate file for test results; the Do
 |------|---------|-------------|--------|
 | 2026-11-28 | 1.0 | Initial draft — cut from a consumer handoff; collision, wording, row-format and split decisions settled with the owner | create-task |
 | 2026-11-28 | 1.1 | Merge-refusal read named (`mergeStateStatus`); CI saving scoped to bases with no required head status; Rule of Three resolved — the roadmap write moves to task 337's `roadmap-tick.js`, now a dependency | create-task |
+| 2026-11-30 | 1.2 | Decision 2 reversed by the owner. A pre-merge tick reads "accepted, PR #N", through a `--wording` mode in `roadmap-tick.js` and `registry-tick.js`, with both wordings recognised everywhere and `mergedPrNote` widened. Added Phase 0, the three-resume-state and two-concurrent-PR tests, and the template's merge-timing lines. The default stays `push` | owner amendment |
 <!-- change-log-end -->
 
 ## Progress Tracking
+
+### Phase 0: Pre-merge wording
+
+- [ ] Tests written and red
+- [ ] `roadmap-tick.js` and `registry-tick.js` `--wording`; `mergedPrNote`; template
 
 ### Phase 1: The engine
 
