@@ -1,6 +1,6 @@
 ---
 type: bug
-status: ready-for-qa # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
+status: closed # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
 severity: 'Major'
 priority: 'High'
 created: '2026-11-30'
@@ -12,7 +12,7 @@ github_issue: 981
 **Bug ID**: bug.23.installer-prompts-ignore-secrets-file
 **GitHub**: [#981](https://github.com/Gamaroff/agent-skills/issues/981)
 **Related**: None — cross-cutting bug (no single owner)
-**Status**: ✅ Ready for QA
+**Status**: ✅ Closed
 **Priority**: High
 **Severity**: Major
 **Created**: 2026-11-30
@@ -177,15 +177,14 @@ loss.
 | 2026-11-30 | Ready for QA | develop-bug | Fix implemented + regression test |
 | 2026-11-30 | Ready for QA | develop-bug | Fix verified — bug scenario gone |
 | 2026-11-30 | Ready for QA | finalise | DoD verified — bug.23.dod.1.installer-prompts-ignore-secrets-file.md |
+| 2026-11-30 | Closed | develop-bug | Fix accepted; PR #982; issue #981 closed |
 
 ---
 
 ## Resolution Summary
 
-[Will be completed when bug is closed]
-
-**Final Status**: [Closed status]
-**Total Iterations**: [Number]
-**Time to Resolution**: [Duration]
-**Final Fix Details**: [Summary]
-**Lessons Learned**: [Key takeaways]
+**Final Status**: Closed (fixed)
+**Total Iterations**: 1
+**Time to Resolution**: Same day (2026-11-30), about 30 minutes from branch to accepted DoD
+**Final Fix Details**: `env_get` in `scripts/setup-consumer.sh` now reads `.secrets/tooling.env` first and `.env` second and returns the first non-empty value; `CRED_FILE` is declared above it. Eight regression tests in `shared/resources/tests/setup-consumer-prompt-defaults.test.mjs` cover both prompt helpers (3 fail with the fix reverted). PR #982, issue #981, DoD `bug.23.dod.1.installer-prompts-ignore-secrets-file.md`, CI green on both readings.
+**Lessons Learned**: When task 48 moved the credential file it updated the loaders but not the prompt-default reader, and no test covered the prompt defaults, so the two drifted. A change to where state lives needs a sweep for every reader of the old path. The optional hardening (refuse to write an empty value over a non-empty one in `write_env_files`) was not done; it is a separate decision.
