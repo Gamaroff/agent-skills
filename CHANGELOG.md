@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+## [v0.71.0] - 2026-11-30
+
 ### Fixed
 
 - **The setup wizard's credential prompts now find values already held in `.secrets/tooling.env` (bug 23).**
