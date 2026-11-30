@@ -407,8 +407,34 @@ test("refusal DIRTY with a conflict outside the tick: the rebase is aborted and 
   assert.equal(f.g("status", "--porcelain", "--untracked-files=no"), "");
 });
 
+test("a resume after the refusal block HALTed past `drop` fast-forwards to origin's tick, pushes, and records it (task.335 QA cycle 2, CR-201)", (t) => {
+  const f = fixture(t);
+  f.writeTickFiles();
+  assert.equal(f.sh(bind(blocks().tick)).code, 0);
+  const tick = f.state().tickCommit;
+  f.advanceBase((o) => {
+    writeFileSync(join(o, "work.txt"), "a conflicting change\n");
+    writeFileSync(
+      join(o, ROADMAP),
+      `${readFileSync(join(o, ROADMAP), "utf8")}\n`,
+    );
+  }, "conflict");
+  writeFileSync(f.mergeState, "DIRTY\n");
+  assert.equal(f.sh(bind(blocks().refusal)).code, 1, "HALTs after drop");
+  // The strand: local is the dropped HEAD, origin still carries the tick.
+  assert.equal(f.g("rev-parse", "HEAD"), `${f.g("rev-parse", `${tick}^`)}`);
+  assert.equal(git(f.up, "rev-parse", `refs/heads/${BRANCH}`), tick);
+  f.writeTickFiles();
+  const r = f.sh(bind(blocks().tick));
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, /"reason":"on-branch"/);
+  assert.equal(f.g("rev-parse", "HEAD"), tick, "fast-forwarded to the tick");
+  assert.equal(f.state().tickCommit, tick);
+  assert.equal(leadRows(readFileSync(join(f.wt, ROADMAP), "utf8")).length, 1);
+});
+
 // ── Step 4's in-task-pr confirm (task.335 QA cycle 1, CR-1 and QA-2) ─────────
-// Step 3 writes `merged: true` alone; this block is the only writer of
+// Step 3 writes `merged: true` alone; on a fresh run this block is what writes
 // `ticked: true` under in-task-pr, so every route that committed no tick still
 // reaches the `pr` fallback, and a tick that did arrive is never written twice.
 

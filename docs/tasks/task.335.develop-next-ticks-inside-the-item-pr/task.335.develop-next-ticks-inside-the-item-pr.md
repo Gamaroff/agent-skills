@@ -477,23 +477,24 @@ Deviations from the plan are recorded in the implementation report's Step 3 log:
 **QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-11-30
-**Quality Score**: 70/100
+**Quality Score**: 80/100
 **Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.335.qa.1.develop-next-ticks-inside-the-item-pr.md](./task.335.qa.1.develop-next-ticks-inside-the-item-pr.md)
-- **Gate File**: [task.335.gate.1.develop-next-ticks-inside-the-item-pr.yml](./task.335.gate.1.develop-next-ticks-inside-the-item-pr.yml)
+
+- **Full Report**: [task.335.qa.2.develop-next-ticks-inside-the-item-pr.md](./task.335.qa.2.develop-next-ticks-inside-the-item-pr.md)
+- **Gate File**: [task.335.gate.2.develop-next-ticks-inside-the-item-pr.yml](./task.335.gate.2.develop-next-ticks-inside-the-item-pr.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 412 (targeted); full suite 9,324 pass on `c1e4fc399`
+
+- **Tests Executed**: 9333
 - **Phases Verified**: 5/5
 - **Critical Issues**: 0
-- **NFR Status**: Security: CONCERNS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
-- T335-CR-1 (medium): the merge-success write marks `ticked: true` on in-task-pr paths that committed no tick.
-- T335-QA-1 (medium): no executed security probe against the `tick-in-pr.js` boundary.
-- T335-QA-2 (medium): the Step 4 in-task-pr routing is held by no committed test.
+
+Cycle 1's three findings are fixed and verified. One medium finding is open: T335-CR-201. After a merge-refusal HALT that follows `drop`, the resume strands, because probe answers `on-branch` for a local branch that lags the ticked origin. Three advisory findings were recorded in the gate.
 
 ## Change Log
 
@@ -509,6 +510,8 @@ Deviations from the plan are recorded in the implementation report's Step 3 log:
 |  |  | Status → ready-for-review | develop |
 | 2026-11-30 |  | QA gate CONCERNS (70/100) — 3 findings | qa-task |
 | 2026-11-30 |  | QA findings fixed — cycle 1, 3 findings (Step 4 in-task-pr confirm is now a tested block and the only writer of `ticked: true`; security-probe fixture for `tick-in-pr.js`) | qa-fix |
+| 2026-11-30 |  | QA gate CONCERNS (80/100) — 1 finding | qa-task |
+| 2026-11-30 |  | QA findings fixed — cycle 2, 1 finding plus 2 advisory (tick block fast-forwards a branch left behind origin's tick; registry fallback and `ticked` writer wording) | qa-fix |
 <!-- change-log-end -->
 
 ## Progress Tracking
