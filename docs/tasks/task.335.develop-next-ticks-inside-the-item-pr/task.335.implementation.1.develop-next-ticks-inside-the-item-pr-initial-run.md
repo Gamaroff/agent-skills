@@ -265,7 +265,19 @@ _Track each QA review/fix cycle._
 **Action**: Escalating — loop limit reached
 
 - Scoped re-review (files changed since gate 5, 2 files). Reviewer `duration_ms` 73554. CR-501: FIXED. CI on ab5aa23ca: pending. PR comment and tracker comment `qa-gate-6`: posted.
-- Owner granted 1 cycle (`grant-qa-cycles.sh`: qa_max_cycles 7, re-enter at 5b). qa-fix 6: on probe `none` the block now HALTs whenever origin/$BRANCH is not an ancestor of HEAD, with no fast-forward (CR-601). It prints `HEAD..origin` and `origin..HEAD`, and advises a force-push only for an unpushed rebase (CR-602). The behind-origin test now expects the HALT with origin untouched; the crash test asserts both sides are printed. mutation-proven: the ff-only arm restored → "…commits pushed to origin from elsewhere: HALT, never a fast-forward…" red → covered. Blocks suite 22/22.
+- Owner granted 1 cycle (`grant-qa-cycles.sh`: qa_max_cycles 7, re-enter at 5b). qa-fix 6: on probe `none` the block now HALTs whenever origin/$BRANCH is not an ancestor of HEAD, with no fast-forward (CR-601). It prints `HEAD..origin` and `origin..HEAD`, and advises a force-push only for an unpushed rebase (CR-602). The behind-origin test now expects the HALT with origin untouched; the crash test asserts both sides are printed. mutation-proven: the ff-only arm restored → "…commits pushed to origin from elsewhere: HALT, never a fast-forward…" red → covered. Blocks suite 22/22. Commit `add857d96`; .249 full suite 9342 tests, 0 failures.
+
+### QA Cycle 7 — 2026-11-30
+**Gate Result**: PASS (100/100)
+**Issues Found**: none gating. 1 low cleanup (CR-701: show the divergence with `--cherry-mark --left-right`), future.
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: pending
+**Loop exit**: PASS with no open top_issues → Step 5c
+**Action**: Proceeding to 5c (PR conformance review)
+
+- Scoped re-review (files changed since gate 6, 2 files). Reviewer `duration_ms` 119295; it traced every healthy path past the new HALT. CR-601 and CR-602: FIXED. CI on add857d96: pending. PR comment and tracker comment `qa-gate-7`: posted.
 
 ---
 

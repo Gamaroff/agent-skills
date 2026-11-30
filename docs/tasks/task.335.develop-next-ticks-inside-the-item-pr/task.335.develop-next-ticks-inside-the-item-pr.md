@@ -5,7 +5,7 @@ type: task
 description: "Add developNext.tickVia: in-task-pr, which writes the roadmap or registry tick as the last commit on the item's own branch before Step 3's merge gate, so the tick lands atomically with the work and a protected base needs no second docs PR."
 tags: [develop-next, tick, merge-gate, handoff]
 category: infrastructure
-status: in-progress
+status: ready-for-review
 priority: Medium
 risk_level: medium
 created: 2026-11-28
@@ -19,7 +19,7 @@ github_issue: 970
 
 **GitHub Issue**: [#970](https://github.com/Gamaroff/agent-skills/issues/970)
 
-**Status:** In Progress
+**Status:** Ready for Review
 **Review**: ✅ All review recommendations from `task.335.review.1.develop-next-ticks-inside-the-item-pr.md` implemented 2026-11-30
 
 ---
@@ -475,27 +475,27 @@ Deviations from the plan are recorded in the implementation report's Step 3 log:
 
 ## QA Testing Results
 
-**QA Status**: FAIL
+**QA Status**: PASS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-11-30
-**Quality Score**: 80/100
-**Gate Decision**: FAIL
+**Quality Score**: 100/100
+**Gate Decision**: PASS
 
 ### QA Report
 
-- **Full Report**: [task.335.qa.6.develop-next-ticks-inside-the-item-pr.md](./task.335.qa.6.develop-next-ticks-inside-the-item-pr.md)
-- **Gate File**: [task.335.gate.6.develop-next-ticks-inside-the-item-pr.yml](./task.335.gate.6.develop-next-ticks-inside-the-item-pr.yml)
+- **Full Report**: [task.335.qa.7.develop-next-ticks-inside-the-item-pr.md](./task.335.qa.7.develop-next-ticks-inside-the-item-pr.md)
+- **Gate File**: [task.335.gate.7.develop-next-ticks-inside-the-item-pr.yml](./task.335.gate.7.develop-next-ticks-inside-the-item-pr.yml)
 
 ### Test Coverage Summary
 
 - **Tests Executed**: 9342
 - **Phases Verified**: 5/5
-- **Critical Issues**: 1
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
 
-T335-CR-601 (high): the fast-forward arm the cycle-5 fix added lets the in-PR tick carry commits someone else pushed to the item branch into the merge, unreviewed. This was the last gate in the QA budget, so the loop escalates.
+No open issues. The finalise gaps (#12, #15, #16), CR-501 and CR-601 are fixed and mutation-proved. Advisory follow-ups are in the gate's `recommendations.future`.
 
 ## Definition of Done - Gaps Identified
 
@@ -550,6 +550,7 @@ T335-CR-601 (high): the fast-forward arm the cycle-5 fix added lets the in-PR ti
 | 2026-11-30 |  | QA findings fixed — cycle 5, 1 finding (T335-CR-501: the tick block checks local against origin before ticking; behind → fast-forward, diverged → HALT naming the owner's push) | qa-fix |
 | 2026-11-30 |  | QA gate FAIL (80/100) — 1 finding | qa-task |
 | 2026-11-30 |  | QA findings fixed — cycle 6 (granted), 1 finding plus 1 advisory (T335-CR-601: no fast-forward onto origin, which HALTs instead; CR-602: the HALT prints both sides and advises a force-push only for an unpushed rebase) | qa-fix |
+| 2026-11-30 |  | QA gate PASS (100/100) — 0 findings | qa-task |
 <!-- change-log-end -->
 
 ## Progress Tracking
