@@ -373,9 +373,48 @@ test("refusal DIRTY after another tick reached the base: drop, rebase, push with
   const tick = f.state().tickCommit;
   const second = f.sh(bind(blocks().refusal));
   assert.equal(second.code, 1);
-  assert.match(second.out, /HALT: a second refusal/);
+  assert.match(
+    second.out,
+    /HALT: refused again, and the one automatic re-tick is already spent/,
+  );
   assert.equal(f.state().tickCommit, tick);
   assert.equal(f.g("rev-parse", "HEAD"), tick);
+});
+
+test("a HALT after a successful rebase (the force-push refused) resumes as probe `unknown`, never a fast-forward; the owner's push lets the tick block re-tick (task.335 QA cycle 3, CR-301)", (t) => {
+  const f = fixture(t);
+  f.writeTickFiles();
+  assert.equal(f.sh(bind(blocks().tick)).code, 0);
+  const oldTick = f.state().tickCommit;
+  f.advanceBase((o) => {
+    writeFileSync(join(o, "other.txt"), "another item landed\n");
+  }, "another item");
+  // origin refuses the rebased branch's force-push.
+  git(f.up, "config", "receive.denyNonFastForwards", "true");
+  writeFileSync(f.mergeState, "DIRTY\n");
+  const r = f.sh(bind(blocks().refusal));
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.match(
+    r.out,
+    /HALT: the rebased branch could not be pushed — the owner pushes it/,
+  );
+  assert.equal(git(f.up, "rev-parse", `refs/heads/${BRANCH}`), oldTick);
+  const rebased = f.g("rev-parse", "HEAD");
+  // Resume: local carries commits origin lacks, so probe answers unknown and nothing moves.
+  f.writeTickFiles();
+  const resume = f.sh(bind(blocks().tick));
+  assert.equal(resume.code, 1, resume.out + resume.err);
+  assert.match(resume.out, /HALT: tick-in-pr\.js probe answered unknown/);
+  assert.equal(f.g("rev-parse", "HEAD"), rebased, "no fast-forward, no reset");
+  // The owner's recovery, as the HALT names it, then the tick block re-ticks once.
+  git(f.up, "config", "receive.denyNonFastForwards", "false");
+  f.g("push", "-q", `--force-with-lease=${BRANCH}`, "origin", `HEAD:${BRANCH}`);
+  f.writeTickFiles();
+  const again = f.sh(bind(blocks().tick));
+  assert.equal(again.code, 0, again.out + again.err);
+  assert.match(again.out, /"reason":"none"/);
+  assert.equal(f.g("rev-parse", "HEAD^"), rebased);
+  assert.equal(leadRows(readFileSync(join(f.wt, ROADMAP), "utf8")).length, 1);
 });
 
 test("refusal DIRTY with a conflict outside the tick: the rebase is aborted and the run HALTs", (t) => {

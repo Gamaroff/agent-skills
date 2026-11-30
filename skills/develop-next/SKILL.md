@@ -458,9 +458,9 @@ Every command below branches on `VCS` (resolved in Step 0). The GitHub path is u
          SHA=$(git rev-parse HEAD) ;;
        on-branch|on-branch-unpushed)
          SHA=$(printf '%s' "$PROBE" | jq -r '.sha')
-         # `on-branch` allows a local branch that lags origin's tick: a refusal block that HALTed after
-         # `drop` (a failed fetch, an aborted rebase) or crashed before its force-push leaves one. probe
-         # has already refused a local branch with commits origin lacks, so this only fast-forwards.
+         # `on-branch` allows a local branch that lags origin's tick: a refusal block that HALTed at
+         # `drop`, its fetch or an aborted rebase leaves one. A HALT after a successful rebase does not:
+         # local then has commits origin lacks, which probe answers `unknown`. So this only fast-forwards.
          [ "$(git rev-parse HEAD)" = "$SHA" ] || git merge -q --ff-only "$SHA" \
            || { echo "HALT: local $BRANCH could not fast-forward to the tick $SHA"; exit 1; } ;;
        *) echo "HALT: unexpected probe answer"; exit 1 ;;
@@ -682,8 +682,9 @@ Every command below branches on `VCS` (resolved in Step 0). The GitHub path is u
 
    On merge failure (conflict, protection): **HALT** with the platform's output verbatim. Mark `merged: true` in the run state only on success.
    Under `tickVia: in-task-pr` write `merged: true` **alone** here too, even when the tick rode the
-   merge. `ticked: true` is written only once the tick has been read on the base: by Step 4's
-   in-task-pr block, or on a resume by Step 0.1's reconciliation. A `ticked: true` written here would also cover the routes that committed no tick: the `pr`
+   merge. `ticked: true` is written after the merge, never here: by Step 4's in-task-pr block, which
+   reads the row for this PR on the base, or on a resume by Step 0.1's reconciliation, which matches
+   the row by id only. A `ticked: true` written here would also cover the routes that committed no tick: the `pr`
    route, a `bug-registry` item, and a registry note that did not annotate. A crash before Step 4
    would then resume into Step 5, and the `pr`-route tick would never be written (task.335 QA
    cycle 1, CR-1).
@@ -707,8 +708,10 @@ Every command below branches on `VCS` (resolved in Step 0). The GitHub path is u
      retick) ;;
      *) echo "HALT: the merge refusal is not one a re-tick cures — the run state keeps tickCommit and merged: false"; exit 1 ;;
    esac
+   # tickRetried is spent the moment a retry starts, finished or not. A retry that HALTed part-way
+   # (a failed fetch, an aborted rebase) resumes onto the old tick, so this refusal recurs and lands here.
    [ "$(jq -r '.tickRetried // false' "$STATE_FILE")" != true ] \
-     || { echo "HALT: a second refusal after the one re-tick — the run state keeps tickCommit and merged: false"; exit 1; }
+     || { echo "HALT: refused again, and the one automatic re-tick is already spent (tickRetried: true) — the run state keeps tickCommit and merged: false; the owner resolves the branch"; exit 1; }
    # Spend the retry BEFORE acting on it, so a crash cannot spend it twice.
    jq '.tickRetried = true' "$STATE_FILE" > "$STATE_FILE.tmp" && mv "$STATE_FILE.tmp" "$STATE_FILE" \
      || { rm -f "$STATE_FILE.tmp"; echo "HALT: tickRetried could not be recorded"; exit 1; }
@@ -717,10 +720,12 @@ Every command below branches on `VCS` (resolved in Step 0). The GitHub path is u
    git fetch -q origin "$BASE" || { echo "HALT: could not fetch origin/$BASE"; exit 1; }
    git rebase -q "origin/$BASE" \
      || { git rebase --abort; echo "HALT: the rebase onto origin/$BASE conflicts outside the tick — the owner resolves it"; exit 1; }
-   # The old tick is still on origin until this push. A HALT or crash before it leaves local behind
-   # origin's tick: probe then answers `on-branch`, never `none`, and the tick block fast-forwards to it.
+   # The old tick is still on origin until this push. A HALT at `drop`, the fetch or an aborted rebase
+   # leaves local behind origin's tick: probe then answers `on-branch` and the tick block fast-forwards.
+   # A HALT or crash AFTER a successful rebase leaves local on rebased commits origin lacks: probe
+   # answers `unknown` and the tick block HALTs. That one is the owner's: push the rebased branch.
    [ "$(bash "$REFS/push-policy.sh" --site tick-in-pr)" = defer ] || git push -q --force-with-lease="$BRANCH" origin "HEAD:$BRANCH" \
-     || { echo "HALT: the rebased branch could not be pushed"; exit 1; }
+     || { echo "HALT: the rebased branch could not be pushed — the owner pushes it (git push --force-with-lease origin HEAD:$BRANCH) and re-runs; the tick block then re-ticks"; exit 1; }
    jq '.tickCommit = null' "$STATE_FILE" > "$STATE_FILE.tmp" && mv "$STATE_FILE.tmp" "$STATE_FILE" \
      || { rm -f "$STATE_FILE.tmp"; echo "HALT: tickCommit could not be cleared"; exit 1; }
    echo "RETICK: rebased onto origin/$BASE without the tick"
@@ -832,8 +837,8 @@ default `merged` wording, and copy the `ROUTE pr:` line into the run report: it 
 not arrive. For a `task-registry` item, run the registry arm as written: its `already` reads the
 `PR #<n> accepted` note as done. A note that did not arrive is annotated by the arm with the
 **`tickVia: pr`** changes in "How the tick is pushed" below: the tick branch, `start`, `open` and `merge`.
-It is never pushed straight to `<baseBranch>`. A base that needs `in-task-pr` refuses direct pushes, so
-the arm's `push` form would only HALT.
+It is never pushed straight to `<baseBranch>`: `in-task-pr`'s fallback is the `pr` route, for the
+registry arm exactly as for the roadmap arm's `ROUTE pr`.
 
 ### How the tick is pushed: `developNext.tickVia`
 
