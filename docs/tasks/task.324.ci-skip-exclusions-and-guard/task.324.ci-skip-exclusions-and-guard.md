@@ -507,26 +507,25 @@ A false finding of the guard is fixed forward; the accept list covers it meanwhi
 
 ## QA Testing Results
 
-**QA Status**: CONCERNS
+**QA Status**: PASS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-11-30
-**Quality Score**: 88/100
-**Gate Decision**: CONCERNS
+**Quality Score**: 92/100
+**Gate Decision**: PASS
 
 ### QA Report
-- **Full Report**: [task.324.qa.9.ci-skip-exclusions-and-guard.md](./task.324.qa.9.ci-skip-exclusions-and-guard.md)
-- **Gate File**: [task.324.gate.9.ci-skip-exclusions-and-guard.yml](./task.324.gate.9.ci-skip-exclusions-and-guard.yml)
+- **Full Report**: [task.324.qa.10.ci-skip-exclusions-and-guard.md](./task.324.qa.10.ci-skip-exclusions-and-guard.md)
+- **Gate File**: [task.324.gate.10.ci-skip-exclusions-and-guard.yml](./task.324.gate.10.ci-skip-exclusions-and-guard.yml)
 
 ### Test Coverage Summary
 - **Tests Executed**: 9,273 (full suite); 77 guard tests
 - **Phases Verified**: 4/4
-- **Critical Issues**: 0 high (1 medium, 2 low)
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-- HIGH 0 for the second gate running; the narrowed claim holds on Linux/macOS runners.
-- TASK-324-QA-27 (medium): Windows runners are not modelled.
-- TASK-324-QA-28, -29 (low): one misleading message; a lower-case with: input refused.
+- PR review 1 findings fixed (documents only); no code changed since gate 9.
+- Gate 9 residuals TASK-324-QA-27..29 accepted by the owner and carried to a follow-up task.
 
 <!-- change-log-start -->
 ## Change Log
@@ -557,6 +556,7 @@ A false finding of the guard is fixed forward; the accept list covers it meanwhi
 | 2026-11-30 |         | QA gate CONCERNS (88/100) — 3 findings (0 high, 1 medium, 2 low); loop limit reached (gate 9 of 9), escalated. Status → in-progress | qa-task |
 | 2026-11-30 |         | Gate 9 residuals TASK-324-QA-27..29 accepted by the owner (accept-qa-residual); gate 9 → WAIVED. PR review 1: CONCERNS, 4 document findings (PC-1 open coverage) — loop limit via review | develop-task |
 | 2026-11-30 |         | PR review findings fixed (cycle 10, grant of 1, documents only): Expected outcome and §3 state the narrowed claim; pr_number: 979 added; CHANGELOG states the claim. Status → ready-for-review — 1 iteration | qa-fix |
+| 2026-11-30 |         | QA gate PASS (92/100) — 0 findings | qa-task |
 <!-- change-log-end -->
 
 ---

@@ -383,6 +383,26 @@ The pipeline completed 9 cycles. The final gate read WAIVED (the owner accepted 
 1. **Grant 1 cycle (recommended).** 5b makes the four document edits. Gate 10 re-checks them (no code changed), then 5c runs again.
 2. Close the PR unmerged and fix the document on a fresh branch. This is not recommended, since the code is done.
 
+#### Resume — grant of 1 QA cycle (2026-11-30)
+The user approved recommendation 1 ("Go ahead"). `grant-qa-cycles.sh … 1` set `qa_max_cycles=10`.
+
+#### qa-fix (5b) — cycle 9 (PR review findings, documents only)
+- PC-1: the Expected outcome now reads "a later honest edit to the wiring" and points to §3. A new §3 bullet states the narrowed claim and the Linux/macOS runner assumption.
+- PC-2: `pr_number: 979` is added to the frontmatter.
+- PC-3: the QA Testing Results are rewritten by gate 10.
+- PC-4: the CHANGELOG entry states the claim and points to the runbook.
+No code changed.
+**Fast gate**: 9,272 pass, 1 fail: the `roadmap-tick.test.mjs` parseHeading ceiling (self-labelled LOAD-SENSITIVE, 335 ms against 250). It is unrelated, since no code changed. Re-run alone: 33/33 three times. Logged as a load flake.
+**Commit**: `bdb1fd8b3`. Before the commit, QA corrected one §3 sentence that claimed LIMITS states the runner assumption; it does not, because that is the accepted residual QA-27.
+
+### QA Cycle 10 — 2026-11-30
+**Gate Result**: PASS (92/100)
+**Issues Found**: 0. This cycle changed documents only, so no independent code review was run: no code changed since the cycle-9 review.
+**HIGH findings**: 0
+**PR Review**: pending — 5c not yet run
+**Loop exit**: route 1 (no open residue)
+**Action**: Proceeding to 5c (PR conformance review)
+
 ---
 
 ## Completion
