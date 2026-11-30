@@ -1,0 +1,349 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "fb9563fb6240a4e7ffad7d11f8b47aa0d2ece37f",
+  "dirty_paths": [
+    "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.implementation.1.ci-skip-exclusions-and-guard-initial-run.md",
+    "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.pr-review.2.ci-skip-exclusions-and-guard.md"
+  ],
+  "document": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md",
+  "result": {
+    "bytes": 15955,
+    "sha256": "33ee8a1ae87a9d66738ea99521b5e4726fc1f83832fd4e4c4c274e078571476a",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 10,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "da4aa869c023005d39054d53f92c4fb9f619952f29dfd1d3251982f94313f932",
+      "status": "PASS",
+      "description": "Every row of the two section 8 tables holds in a test",
+      "code_citation": "docs/examples/ci/github-actions/check-ci-skip.mjs:1",
+      "test_citation": "docs/examples/ci/github-actions/check-ci-skip.test.js:151",
+      "members": [
+        {
+          "member": "classifier: push/PR of scripts/README.md only -> code=true (both templates)",
+          "evidence": "docs/examples/ci/github-actions/classify-changes.test.js:855; docs/examples/ci/bitbucket-pipelines/classify-changes.test.js:434",
+          "status": "PASS"
+        },
+        {
+          "member": "classifier: tests/fixtures/a.md, or docs/x.test.js, only -> code=true",
+          "evidence": "docs/examples/ci/github-actions/classify-changes.test.js:861,866; docs/examples/ci/bitbucket-pipelines/classify-changes.test.js:440,445",
+          "status": "PASS"
+        },
+        {
+          "member": "classifier: contest/a.md -> code=false",
+          "evidence": "docs/examples/ci/github-actions/classify-changes.test.js:874; docs/examples/ci/bitbucket-pipelines/classify-changes.test.js:453",
+          "status": "PASS"
+        },
+        {
+          "member": "classifier: CODE_PATTERNS='docs/catalogue.md', that file -> code=true",
+          "evidence": "docs/examples/ci/github-actions/classify-changes.test.js:880; docs/examples/ci/bitbucket-pipelines/classify-changes.test.js:459",
+          "status": "PASS"
+        },
+        {
+          "member": "classifier: the same, its sibling -> code=false",
+          "evidence": "docs/examples/ci/github-actions/classify-changes.test.js:886; docs/examples/ci/bitbucket-pipelines/classify-changes.test.js:465",
+          "status": "PASS"
+        },
+        {
+          "member": "classifier: CODE_PATTERNS empty, scripts/README.md -> code=false",
+          "evidence": "docs/examples/ci/github-actions/classify-changes.test.js:892; docs/examples/ci/bitbucket-pipelines/classify-changes.test.js:471",
+          "status": "PASS"
+        },
+        {
+          "member": "classifier: a path on both lists -> code",
+          "evidence": "docs/examples/ci/github-actions/classify-changes.test.js:898; docs/examples/ci/bitbucket-pipelines/classify-changes.test.js:477",
+          "status": "PASS"
+        },
+        {
+          "member": "classifier: a pattern matching files in the runner's directory is never expanded",
+          "evidence": "docs/examples/ci/github-actions/classify-changes.test.js:916; docs/examples/ci/bitbucket-pipelines/classify-changes.test.js:490",
+          "status": "PASS"
+        },
+        {
+          "member": "guard: shipped snippet and a clean repository -> exit 0",
+          "evidence": "docs/examples/ci/github-actions/check-ci-skip.test.js:151,155",
+          "status": "PASS"
+        },
+        {
+          "member": "guard: heavy job with no if:, if: always(), near miss -> rule 1, job named",
+          "evidence": "docs/examples/ci/github-actions/check-ci-skip.test.js:194",
+          "status": "PASS"
+        },
+        {
+          "member": "guard: gate but no needs: changes -> rule 1",
+          "evidence": "docs/examples/ci/github-actions/check-ci-skip.test.js:200",
+          "status": "PASS"
+        },
+        {
+          "member": "guard: ungated job on the light list -> exit 0",
+          "evidence": "docs/examples/ci/github-actions/check-ci-skip.test.js:210",
+          "status": "PASS"
+        },
+        {
+          "member": "guard: job needing a gated job, no if: / if: always() -> exit 0 / exit 1",
+          "evidence": "docs/examples/ci/github-actions/check-ci-skip.test.js:221,226",
+          "status": "PASS"
+        },
+        {
+          "member": "guard: aggregate without a heavy job, without changes, without if: always() -> rule 2",
+          "evidence": "docs/examples/ci/github-actions/check-ci-skip.test.js:255",
+          "status": "PASS"
+        },
+        {
+          "member": "guard: heavy job in aggregate needs whose result no step reads -> rule 2, named",
+          "evidence": "docs/examples/ci/github-actions/check-ci-skip.test.js:255",
+          "status": "PASS"
+        },
+        {
+          "member": "guard: on: [push, pull_request]; push no branches; feature/**; **; branches-ignore -> rule 3",
+          "evidence": "docs/examples/ci/github-actions/check-ci-skip.test.js:287",
+          "status": "PASS"
+        },
+        {
+          "member": "guard: same trigger in a second workflow file -> rule 3, file named",
+          "evidence": "docs/examples/ci/github-actions/check-ci-skip.test.js:296",
+          "status": "PASS"
+        },
+        {
+          "member": "guard: push-only workflow on feature/** beside a PR one -> rule 3, file named",
+          "evidence": "docs/examples/ci/github-actions/check-ci-skip.test.js:303",
+          "status": "PASS"
+        },
+        {
+          "member": "guard: push: tags: only; workflow on the exempt list -> exit 0",
+          "evidence": "docs/examples/ci/github-actions/check-ci-skip.test.js:312,320",
+          "status": "PASS"
+        },
+        {
+          "member": "guard: DOCS_PATTERNS='*' with CODE_PATTERNS empty -> rule 4",
+          "evidence": "docs/examples/ci/github-actions/check-ci-skip.test.js:328",
+          "status": "PASS"
+        },
+        {
+          "member": "guard: each of the five readers -> rule 5, reader and path named",
+          "evidence": "docs/examples/ci/github-actions/check-ci-skip.test.js:757",
+          "status": "PASS"
+        },
+        {
+          "member": "guard: same reader accepted; accept line matching nothing -> exit 0; exit 1",
+          "evidence": "docs/examples/ci/github-actions/check-ci-skip.test.js:762",
+          "status": "PASS"
+        },
+        {
+          "member": "guard: path in a comment or inside a longer message -> exit 0",
+          "evidence": "docs/examples/ci/github-actions/check-ci-skip.test.js:782",
+          "status": "PASS"
+        },
+        {
+          "member": "guard: flow jobs, anchor in jobs:, expression as DOCS_PATTERNS, missing workflow -> exit 2, named",
+          "evidence": "docs/examples/ci/github-actions/check-ci-skip.test.js:870,931",
+          "status": "PASS"
+        },
+        {
+          "member": "guard: no tracked docs file, or no reader file -> exit 2",
+          "evidence": "docs/examples/ci/github-actions/check-ci-skip.test.js:938,942",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "All 8 classifier rows are in both templates (GitHub CODE_PATTERN_ROWS at classify-changes.test.js:853, Bitbucket at :432), plus the divergent-paths parity test docs-set-parity.test.js:88. All 17 guard rows map to check-ci-skip.test.js. No unmapped member. All run in test.yml's npm test (pull_request trigger, no path filter; the suite includes 'docs/examples/ci/*/*.test.js')."
+    },
+    {
+      "id": "#2",
+      "text_hash": "22469b7c40f00f62febc1f268ea0ee02e51b21493f667241014bc98940f3908b",
+      "status": "PASS",
+      "description": "--self-test exits 0, and exits 1 with any one rule disabled",
+      "code_citation": "docs/examples/ci/github-actions/check-ci-skip.mjs:1",
+      "test_citation": "docs/examples/ci/github-actions/check-ci-skip.test.js:948",
+      "members": [
+        {
+          "member": "--self-test exits 0 on the shipped guard",
+          "evidence": "docs/examples/ci/github-actions/check-ci-skip.test.js:948",
+          "status": "PASS"
+        },
+        {
+          "member": "rule 1 disabled -> self-test exit 1",
+          "evidence": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.qa.1.ci-skip-exclusions-and-guard.md:174",
+          "status": "PASS"
+        },
+        {
+          "member": "rule 2 disabled -> self-test exit 1",
+          "evidence": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.qa.1.ci-skip-exclusions-and-guard.md:175",
+          "status": "PASS"
+        },
+        {
+          "member": "rule 3 disabled -> self-test exit 1",
+          "evidence": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.qa.1.ci-skip-exclusions-and-guard.md:176",
+          "status": "PASS"
+        },
+        {
+          "member": "rule 4 disabled -> self-test exit 1",
+          "evidence": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.qa.1.ci-skip-exclusions-and-guard.md:177",
+          "status": "PASS"
+        },
+        {
+          "member": "rule 5 disabled -> self-test exit 1",
+          "evidence": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.qa.1.ci-skip-exclusions-and-guard.md:178",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The test asserts status 0 and 'self-test ok: 6 cases' and runs per PR. The per-rule exit-1 half is recorded as mutations in QA report 1 (lines 174-178) and re-run 18 of 18 at cycle 2 (qa.2:164). They were not recorded again after the cycle-6 rewrite of classifier-step selection."
+    },
+    {
+      "id": "#3",
+      "text_hash": "af47918ecf00c077f91186b97606fedbd259a64479a537bf26d43a53fc5c2465",
+      "status": "PASS",
+      "description": "is_docs still identical in both templates, extended with CODE_PATTERNS case",
+      "code_citation": "docs/examples/ci/bitbucket-pipelines/classify-changes.sh:44",
+      "test_citation": "docs/examples/ci/bitbucket-pipelines/classify-changes.test.js:360",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The test compares Bitbucket and GitHub is_docs (github-actions/classify-changes.sh:74) over 4 env cases, two of them CODE_PATTERNS ('README.md docs/a/*' and empty), each pinned and checked for equality. Runs in npm test per PR."
+    },
+    {
+      "id": "#4",
+      "text_hash": "544ef0dfefc54698cbce7ace902a7fa6d43f87cb8faa4a15257f4825660abd3a",
+      "status": "PASS",
+      "description": "The guard imports only Node built-in modules",
+      "code_citation": "docs/examples/ci/github-actions/check-ci-skip.mjs:39",
+      "test_citation": "docs/examples/ci/github-actions/check-ci-skip.test.js:963",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The guard's imports at lines 39-43 are all node: specifiers. The test scans import/require specifiers, asserts it found at least one, and that none lacks the node: prefix."
+    },
+    {
+      "id": "#5",
+      "text_hash": "3f4840e8e5357334d3ea4640273ec8c735da15b43ebaa0dbd95a1af07d077403",
+      "status": "PASS",
+      "description": "Performance: not applicable, no bound is claimed",
+      "code_citation": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md:403",
+      "test_citation": "NOT_APPLICABLE: no performance bound is claimed (task section 8 Performance Tests: 'Not applicable')",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The task explicitly states that no performance test or bound applies (section 8 Performance Tests line 403, criterion line 421). No bound exists to measure."
+    },
+    {
+      "id": "#6",
+      "text_hash": "416cfaa6810f7c0b13e1c445c2a5d6155cc78f55a42ac9860bd3e7181cb72d7f",
+      "status": "PASS",
+      "description": "Every section 8 mutation recorded in the QA report with its red test",
+      "code_citation": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.qa.1.ci-skip-exclusions-and-guard.md:172",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "order of the two lists in is_docs",
+          "evidence": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.qa.1.ci-skip-exclusions-and-guard.md:193",
+          "status": "PASS"
+        },
+        {
+          "member": "rule 1 disabled",
+          "evidence": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.qa.1.ci-skip-exclusions-and-guard.md:174",
+          "status": "PASS"
+        },
+        {
+          "member": "rule 2 disabled",
+          "evidence": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.qa.1.ci-skip-exclusions-and-guard.md:175",
+          "status": "PASS"
+        },
+        {
+          "member": "rule 3 disabled",
+          "evidence": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.qa.1.ci-skip-exclusions-and-guard.md:176",
+          "status": "PASS"
+        },
+        {
+          "member": "rule 4 disabled",
+          "evidence": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.qa.1.ci-skip-exclusions-and-guard.md:177",
+          "status": "PASS"
+        },
+        {
+          "member": "rule 5 disabled",
+          "evidence": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.qa.1.ci-skip-exclusions-and-guard.md:178",
+          "status": "PASS"
+        },
+        {
+          "member": "raw-text search removed",
+          "evidence": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.qa.1.ci-skip-exclusions-and-guard.md:179",
+          "status": "PASS"
+        },
+        {
+          "member": "joined-text half (equivalent mutant, dropped)",
+          "evidence": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.qa.1.ci-skip-exclusions-and-guard.md:180",
+          "status": "PASS"
+        },
+        {
+          "member": "exit 2 -> pass for each unreadable shape (flow jobs, anchor/alias, merge key, tab, duplicate key, expression, reusable job, folded if, missing workflow, no docs, no readers)",
+          "evidence": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.qa.1.ci-skip-exclusions-and-guard.md:182-192",
+          "status": "PASS"
+        },
+        {
+          "member": "stale accept line ignored",
+          "evidence": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.qa.1.ci-skip-exclusions-and-guard.md:181",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Each section 8 mutation unit has a committed record naming the test it turned red; the joined-text half is recorded as an equivalent mutant and dropped, as section 8 says. The set was re-run 18 of 18 at cycle 2 (qa.2:164). It was not recorded again after cycle 6 replaced the classifier-step selection; cycles 3-9 record mutation proofs only for their own fixes."
+    },
+    {
+      "id": "#7",
+      "text_hash": "6bdf862d3136887b4ee38794cf924cd6c3dd47d80c65f8b3b53aa4a04eb42a70",
+      "status": "PASS",
+      "description": "PR head Test and ShellCheck CI pass; test:remote at head recorded",
+      "code_citation": ".github/workflows/test.yml:1",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ fb9563fb6240a4e7ffad7d11f8b47aa0d2ece37f — CI half: the Test job (test.yml, npm test) and the ShellCheck job (.github/workflows/shellcheck.yml, npm run lint:shell) must pass at head fb9563fb6; graded from CI at /finalise Step 6. Document half (test:remote recorded) is met: qa.10:35 records CI=true npm run test:remote at 8045601 (9,272 pass, 1 load-sensitive fail that passed alone). finalise-delta.js docs-only --base 8045601 --head HEAD returned tree-equivalent (exit 0), so the record stands for the head. QA report 10 calls the head 339c1e4c7; the actual head fb9563fb6 adds only QA-report document lines.",
+      "ci_reading": "CI reading 1: SUCCESS @ fb9563fb6240a4e7ffad7d11f8b47aa0d2ece37f"
+    },
+    {
+      "id": "#8",
+      "text_hash": "1c470d1939124e16abdeb7676a7d1b8f3962d044c50fe9653ff801cb6a3c9f2c",
+      "status": "PASS",
+      "description": "No added line names a consumer; scan and result recorded",
+      "code_citation": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.qa.10.ci-skip-exclusions-and-guard.md:36",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "scan of the PR's added lines with the 4 patterns of tests/no-consumer-names.test.js, and its result",
+          "evidence": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.qa.10.ci-skip-exclusions-and-guard.md:36",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "QA report 10 records the scan of git diff origin/develop...339c1e4c7: 5,482 added lines, 1 hit, redacted, leaving 0. It was calibrated on planted samples. Re-checked here at head fb9563fb6 (bd571c2f9f02...fb9563fb6240): 5,484 added lines and 0 hits for the 4 patterns, and no changed path matches."
+    },
+    {
+      "id": "#9",
+      "text_hash": "7918be30bdd3ad8c1d769242943cf97d343c1ae27bac9eaac0bfdfa2ea60143c",
+      "status": "PASS",
+      "description": "CHANGELOG [Unreleased] names new default and the restoring setting",
+      "code_citation": "CHANGELOG.md:13",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The [Unreleased] Added entry (lines 9-21) gives the CODE_PATTERNS default list (lines 11-12) and says 'CODE_PATTERNS: \\\"\\\" restores the old behaviour' (line 13), which is the default and the restoring setting the criterion asks for. No changelog corpus guard pins this entry."
+    },
+    {
+      "id": "#10",
+      "text_hash": "b1141886b060f7bbc00cb2ecb1fcc325241d491b6a1155da0dd793f68a58fbf7",
+      "status": "PASS",
+      "description": "The runbook states what the reader search cannot see",
+      "code_citation": "docs/runbooks/ci-docs-only-skip.md:415",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Under 'What it cannot see:' (line 411), line 415 says rule 5 is a search, not a proof, and cannot see a path built from variables, a script a heavy job runs, or a file read through another file. It also covers bare-name false findings. Line 185 repeats the limits for the searches."
+    }
+  ],
+  "advisories": []
+}

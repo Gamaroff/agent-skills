@@ -5,7 +5,7 @@ type: task
 description: "Give the docs-only CI skip template a list of paths that are always code, with scripts and test files on it by default, and an optional guard that fails on an ungated heavy job, a feature-branch push trigger, or a skip pattern over a file a test reads."
 tags: [ci, docs-only-skip, templates]
 category: infrastructure
-status: ready-for-review
+status: accepted
 priority: Medium
 risk_level: medium
 created: 2026-11-25
@@ -13,13 +13,14 @@ updated: 2026-11-30
 estimated_effort_hours: 8
 github_issue: 945
 pr_number: 979
+completed_date: 2026-11-30
 ---
 
 # Technical Task: The CI skip template can exclude paths, and a guard holds its wiring
 
 **GitHub Issue**: [#945](https://github.com/Gamaroff/agent-skills/issues/945)
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.324.review.1.ci-skip-exclusions-and-guard.md` implemented 2026-11-29
 
 ---
@@ -527,11 +528,35 @@ A false finding of the guard is fixed forward; the accept list covers it meanwhi
 - PR review 1 findings fixed (documents only); no code changed since gate 9.
 - Gate 9 residuals TASK-324-QA-27..29 accepted by the owner and carried to a follow-up task.
 
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.324.qa.10.ci-skip-exclusions-and-guard.md`
+**Gate File**: `task.324.gate.10.ci-skip-exclusions-and-guard.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 92/100
+
+All Definition of Done criteria have been verified:
+
+✅ **Acceptance Criteria:** 10/10. #7 was graded from CI reading 1 (SUCCESS @ `fb9563fb6`).
+✅ **PR Review:** PR #979, `task.324.pr-review.2.ci-skip-exclusions-and-guard.md` APPROVE (0 findings); 40 files, +5,484/−51
+✅ **Documentation:** CHANGELOG `[Unreleased]` (task 324); runbook `docs/runbooks/ci-docs-only-skip.md`
+✅ **Security Review:** PASS. 75 probes, 0 escapes. 8 low-severity zsh `is_docs` cases (fail-safe, pre-existing) were deferred to task.339 by the owner.
+⚠️ **Compliance Review:** NOT_APPLICABLE (CI template tooling)
+
+**Follow-up:** task.339 (TASK-324-QA-27..29 and `is_docs` under zsh)
+
+**Detailed Verification Log:** See `task.324.dod.1.ci-skip-exclusions-and-guard.md` for complete verification evidence and timestamps.
+
+**Task marked as ACCEPTED on:** 2026-11-30
 <!-- change-log-start -->
 ## Change Log
 
-| Date       | Version | Description                                              | Author      |
-| ---------- | ------- | -------------------------------------------------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-11-25 | 1.0     | Initial draft — from a consumer's CI adoption lessons    | create-task |
 | 2026-11-29 | 1.1     | Review passed (8/10) — rule 1's population and the list defaults stated; four criteria given a test or a record location | review-task |
 | 2026-11-29 |         | Status → ready-for-development                           | review-task |
@@ -557,6 +582,7 @@ A false finding of the guard is fixed forward; the accept list covers it meanwhi
 | 2026-11-30 |         | Gate 9 residuals TASK-324-QA-27..29 accepted by the owner (accept-qa-residual); gate 9 → WAIVED. PR review 1: CONCERNS, 4 document findings (PC-1 open coverage) — loop limit via review | develop-task |
 | 2026-11-30 |         | PR review findings fixed (cycle 10, grant of 1, documents only): Expected outcome and §3 state the narrowed claim; pr_number: 979 added; CHANGELOG states the claim. Status → ready-for-review — 1 iteration | qa-fix |
 | 2026-11-30 |         | QA gate PASS (92/100) — 0 findings | qa-task |
+| 2026-11-30 | 1.2 | DoD passed — accepted (PR #979) | finalise |
 <!-- change-log-end -->
 
 ---

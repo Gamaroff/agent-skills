@@ -1,0 +1,34 @@
+{
+  "sink": null,
+  "entry": "cli:docs/examples/ci/github-actions/check-ci-skip.mjs",
+  "name": "check-ci-skip --workflow",
+  "call_site": null,
+  "verdict": "engages",
+  "reason": "hostile-rejected-legitimate-accepted",
+  "executed": 27,
+  "passed": 27,
+  "reproduced": 0,
+  "overblocked": 0,
+  "declined": 0,
+  "declined_cases": [],
+  "escaped": 0,
+  "observation_limits": [
+    "effects-after-accept"
+  ],
+  "shells": null,
+  "interpreter": null,
+  "fake_gh": null,
+  "argv": [
+    "--workflow",
+    "{input}",
+    "--classifier",
+    "docs/examples/ci/github-actions/classify-changes.sh"
+  ],
+  "args": null,
+  "slot": null,
+  "fixture_setup": "/home/gamaroff/Development/agent-skills/shared/resources/tests/fixtures/security-probe/setup-git-repo.sh",
+  "fixture_copy": [
+    "docs/examples/ci/github-actions/classify-changes.sh"
+  ],
+  "ran_at": "2026-11-30T05:56:10.035Z"
+}
