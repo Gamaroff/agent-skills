@@ -1,7 +1,7 @@
 # Task Review Report: Task 335 - develop-next ticks inside the item's own PR
 
 **Reviewed:** 2026-11-30
-**reviewed_blob:** dc51051cfcd7f85e47b2f39960ba5fa4ba67094f
+**reviewed_blob:** a11f4a77524b117bde07c9b48a43ab021639980f
 **Review Depth:** Standard
 **Task Status:** Planned → Ready for Development
 **Overall Assessment:** GOOD
@@ -30,7 +30,7 @@ Run autonomously by `/develop-task` Step 2. No question needed the owner: the on
 
 **D1: Bitbucket merge-refusal read.** Bitbucket Cloud exposes no field equivalent to GitHub's `mergeStateStatus` that this repository already reads. Decision: on Bitbucket, `refusal` reads no forge field; it fetches the base and runs the engine's own `needs-rebase` (`stale` → `retick`, `fresh` → `halt`). This fails safe: a refusal that is not about the tick file HALTs instead of dropping a commit.
 
-**D2: push-policy rule for `tick-in-pr`.** `reader`, the rule `tick` and `step8` use: it always answers `push`, which the head-SHA check needs.
+**D2: push-policy rule for `tick-in-pr`.** `reader`, the rule `tick` uses: it always answers `push`, which the head-SHA check needs.
 
 ---
 

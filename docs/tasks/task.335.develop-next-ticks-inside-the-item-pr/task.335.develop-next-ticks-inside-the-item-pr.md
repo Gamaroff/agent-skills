@@ -216,7 +216,7 @@ None. API stable. `in-task-pr` is opt-in. `push` and `pr` behave as before. A ru
 
 **Risk**: Low. **Depends on**: nothing.
 
-- [ ] Add a `tick-in-pr` row to `push-policy.sh`'s site table for the item-branch tick push and the post-rebase `--force-with-lease` push. Its rule must answer `push`: the head-SHA check reads the remote head, so a deferred push HALTs the gate. The rule is `reader` (a remote read follows: Step 3's head-SHA check reads `headRefOid`), the same rule `tick` and `step8` use
+- [ ] Add a `tick-in-pr` row to `push-policy.sh`'s site table for the item-branch tick push and the post-rebase `--force-with-lease` push. Its rule must answer `push`: the head-SHA check reads the remote head, so a deferred push HALTs the gate. The rule is `reader` (a remote read follows: Step 3's head-SHA check reads `headRefOid`), the same rule `tick` uses
 - [ ] `push-policy.sh --self-test` and `push-policy.test.mjs` pass with the new row. Two tests in that file enumerate the sites and react to it: "a remote reader and an end push a record-only commit…" (`:548`, a hard-coded id list — add `tick-in-pr` to it), and "a missing script pushes: every call site holds on `defer` and on nothing else (T319-CR-113)" (`:522`), which scans every authored block for `$(… push-policy.sh --site …)`. Each new develop-next call site must use the `= defer` form that test requires
 
 ### Phase 3: `/develop-next` SKILL.md

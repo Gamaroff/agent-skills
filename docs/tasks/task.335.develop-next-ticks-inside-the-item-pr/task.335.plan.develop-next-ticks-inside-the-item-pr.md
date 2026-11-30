@@ -56,7 +56,7 @@ tick-in-pr.js refusal      --pr <n> --base <b> --file <path> --json → retick |
 
 ### Phase 2: push-policy site
 
-Add a `tick-in-pr` row with the rule `reader` (decided at review, 2026-11-30): the tick push has to reach the remote before Step 3's head-SHA check reads `headRefOid`, and `reader` always answers `push`, as it does for `tick` and `step8`. Then run `bash shared/resources/push-policy.sh --self-test`.
+Add a `tick-in-pr` row with the rule `reader` (decided at review, 2026-11-30): the tick push has to reach the remote before Step 3's head-SHA check reads `headRefOid`, and `reader` always answers `push`, as it does for `tick` (`step8` uses `end`, which also pushes, but marks the run's end rather than a read). Then run `bash shared/resources/push-policy.sh --self-test`.
 
 Two tests in `shared/resources/tests/push-policy.test.mjs` enumerate sites: add `tick-in-pr` to the id list in "a remote reader and an end push a record-only commit…" (`:548`), and write every new develop-next call site in the `[ "$(… push-policy.sh --site tick-in-pr)" = defer ] || git push …` form, which "every call site holds on `defer`… (T319-CR-113)" (`:522`) scans authored blocks for.
 
