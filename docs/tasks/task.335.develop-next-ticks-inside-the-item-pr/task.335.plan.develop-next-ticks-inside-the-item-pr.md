@@ -11,7 +11,7 @@ task-ref: task.335.develop-next-ticks-inside-the-item-pr.md
 
 ## Overview
 
-Put every decision in `tick-in-pr.js`: which route to take, whether a tick is already there, whether a rebase is needed, and whether a commit may be dropped. Then the SKILL.md prose only calls the engine and acts on its `reason`. The edits stay where they are: the roadmap arm's prose and `registry-tick.js --annotate --stage`.
+Put every decision in `tick-in-pr.js`: which route to take, whether a tick is already there, whether a rebase is needed, whether a commit may be dropped, and how a refused merge is classified. Then the SKILL.md prose only calls the engine and acts on its `reason`. The edits stay in their engines: `roadmap-tick.js` (task.337) for the roadmap and `registry-tick.js --annotate --stage` for the registry. No row or Change Log format is restated in prose.
 
 ## Phase-by-Phase Implementation Guide
 
@@ -43,17 +43,22 @@ tick-in-pr.js probe        --branch <item-branch> --source <roadmap|task-registr
   | uncommitted | unknown {detail}                         (exit 1)
 tick-in-pr.js needs-rebase --base <b> --file <path> --json   → fresh | stale
 tick-in-pr.js drop         --commit <sha> --file <path> --json → dropped (exit 0) | refused {why} (exit 1)
+tick-in-pr.js refusal      --pr <n> --base <b> --file <path> --json → retick | wait (exit 0) | halt {why} (exit 1)
 ```
 
-- **probe, roadmap**: read `<file>` at `origin/<branch>`, then at the local `<branch>`, through `parseRoadmap` imported from `skills/develop-next/scripts/select-next.mjs`. Use the import path of the bundled copy, the same `SELECTOR` path the Step 0.1 block uses, so the item-branch and base readings cannot disagree. The row must be ticked, and the commit that ticked it must be found by `git log -1 --format=%H -- <file>` on that ref and must be the branch tip. A tick buried under later commits is `unknown`: someone committed on top, and the owner decides.
+- **Locating the parser**: `tick-in-pr.js` lives in `shared/resources/` and is bundled into skills, so it finds `select-next.mjs` the way `roadmap-tick.js` does: `const { locateSelector } = require("./registry-tick.js")`, then a dynamic `import(pathToFileURL(...))` (`roadmap-tick.js:67`, `:510-512`). A selector it cannot locate is `unknown`, never `none`. Never a relative import into `skills/`, which does not resolve from a bundled copy.
+- **probe, roadmap**: read `<file>` at `origin/<branch>`, then at the local `<branch>`, through `parseRoadmap` from the selector `locateSelector` finds, so the item-branch and base readings cannot disagree. The row must be ticked, and the commit that ticked it must be found by `git log -1 --format=%H -- <file>` on that ref and must be the branch tip. A tick buried under later commits is `unknown`: someone committed on top, and the owner decides.
 - **probe, task-registry**: the row's raw text is matched with `mergedPrNote` from the same module. Answer `on-branch` only when it names `--pr`.
 - **Dirty check first**: `git diff --quiet HEAD -- <file>`, exactly as Step 0.1's `uncommitted` rule does (`SKILL.md:151`).
 - **needs-rebase**: `mb=$(git merge-base HEAD origin/<base>)`, then `git diff --quiet "$mb" origin/<base> -- <file>`. Exit 0 → `fresh`, exit 1 → `stale`, anything else → `unknown` (exit 1). Fetch `origin/<base>` first and treat a failed fetch as `unknown`.
 - **drop**: require `git rev-parse HEAD` = `--commit` and `git diff --name-only <sha>^ <sha>` = exactly `<file>`. Then `git reset --hard <sha>^`. The guard is what makes `--hard` safe: the commit holds nothing but the tick.
+- **refusal**: branch on `VCS` from `resolve-platform.sh` (sourced as `source … || exit 1` by the calling block, or resolved by the engine the way `pr-inline-comment.js` resolves it). GitHub: `gh pr view <pr> --json mergeStateStatus` → `DIRTY`/`BEHIND` → `retick`, `BLOCKED` → `wait`, anything else → `halt`. Bitbucket: no forge field; fetch `origin/<base>` and run the `needs-rebase` core → `stale` → `retick`, `fresh` → `halt`. A failed read is `halt`, never `retick`: a wrong `retick` drops a commit and spends the one retry on a refusal it cannot cure. The tests stub `gh` (and `curl` for Bitbucket) with a fake on `PATH`, as `tick-pr.test.mjs` does (`:79`, `:122`), so the engine calls `gh` by name.
 
 ### Phase 2: push-policy site
 
-Read the `SITES` table at the top of `shared/resources/push-policy.sh` and the meaning of each rule (`reader`, `end`, `delta`, `spent`, `pause`). The tick push has to reach the remote before Step 3's head-SHA check reads `headRefOid`. Pick the rule that always answers `push` for that reason, and record the choice and why in the implementation report. Add the row, then run `bash shared/resources/push-policy.sh --self-test`.
+Add a `tick-in-pr` row with the rule `reader` (decided at review, 2026-11-30): the tick push has to reach the remote before Step 3's head-SHA check reads `headRefOid`, and `reader` always answers `push`, as it does for `tick` and `step8`. Then run `bash shared/resources/push-policy.sh --self-test`.
+
+Two tests in `shared/resources/tests/push-policy.test.mjs` enumerate sites: add `tick-in-pr` to the id list in "a remote reader and an end push a record-only commit…" (`:548`), and write every new develop-next call site in the `[ "$(… push-policy.sh --site tick-in-pr)" = defer ] || git push …` form, which "every call site holds on `defer`… (T319-CR-113)" (`:522`) scans authored blocks for.
 
 ### Phase 3: `skills/develop-next/SKILL.md`
 
@@ -72,7 +77,7 @@ The changes:
    - `uncommitted` / `unknown`: HALT.
 
    **Step 0.1 c**: the existing `dispatched: true, merged: false, accepted → Step 3` row already routes correctly. Add a sentence that Step 3's in-PR block reads `tickCommit` and does not re-tick.
-4. **Step 3**: a new item between "Pipeline completeness" and "Head-SHA check", titled "Under `tickVia: in-task-pr`, tick in the PR". Give it one fenced block per engine call, each with the `# INPUTS … case … *'{'*) HALT` guard the tick blocks use (`SKILL.md:664-666`). The merge-refusal retry goes after the existing "On merge failure" line (`:578`): one retry via `drop` → rebase → re-tick, then HALT. On a successful merge under in-PR, write `merged: true, ticked: true` in one jq write.
+4. **Step 3**: a new item between "Pipeline completeness" and "Head-SHA check", titled "Under `tickVia: in-task-pr`, tick in the PR". Give it one fenced block per engine call, each with the `# INPUTS … case … *'{'*) HALT` guard the tick blocks use (`SKILL.md:664-666`). The merge-refusal retry goes after the existing "On merge failure" handling in Step 3: call `tick-in-pr.js refusal` and act on its answer — `retick` (first time) → `drop` → rebase → re-tick; `wait` → the CI wait; `halt`, or a second `retick` → HALT. On a successful merge under in-PR, write `merged: true, ticked: true` in one jq write.
 5. **Step 4**: under `in-task-pr`, after the re-sync, run Step 0.1's `row_state` against `origin/<baseBranch>`.
    - `ticked` → nothing to write, go to Step 5.
    - `not-ticked` → take the `pr` route as written.
@@ -100,4 +105,6 @@ The changes:
   - make `probe` return `none` on a failed fetch → the `unknown` test goes red;
   - make `needs-rebase` ignore `--file` → the "base moved elsewhere" test goes red;
   - remove `drop`'s file guard → the "touches more than the file" test goes red;
+  - map a failed `gh` read to `retick` in `refusal` → the "`gh` exits non-zero → `halt`" test goes red;
+  - map `BLOCKED` to `retick` → the `BLOCKED` → `wait` test goes red;
   - skip the `probe` call in the resume path → the one-row test goes red.

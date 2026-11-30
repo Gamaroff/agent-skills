@@ -5,7 +5,7 @@ type: task
 description: "Add developNext.tickVia: in-task-pr, which writes the roadmap or registry tick as the last commit on the item's own branch before Step 3's merge gate, so the tick lands atomically with the work and a protected base needs no second docs PR."
 tags: [develop-next, tick, merge-gate, handoff]
 category: infrastructure
-status: planned
+status: ready-for-development
 priority: Medium
 risk_level: medium
 created: 2026-11-28
@@ -19,7 +19,8 @@ github_issue: 970
 
 **GitHub Issue**: [#970](https://github.com/Gamaroff/agent-skills/issues/970)
 
-**Status:** Planned
+**Status:** Ready for Development
+**Review**: ✅ All review recommendations from `task.335.review.1.develop-next-ticks-inside-the-item-pr.md` implemented 2026-11-30
 
 ---
 
@@ -69,9 +70,9 @@ Every name below was grepped on 2026-11-28 (`git grep -n` against `develop` at `
 - **Config key**: `developNext.tickVia`, `push` (default) or `pr`. `skills/develop-next/SKILL.md:30` *(`| developNext.tickVia | push (or pr)`)*, `docs/reference/configuration.md:171` and `:320`. **No script validates the value**: `git grep -n tickVia -- '*.js' '*.sh' '*.mjs'` hits only comments in `shared/resources/tick-pr.sh` and its test. The skill's prose reads "under `pr` …", so any other value behaves as `push` today.
 - **Run state**: `.claude/state/develop-next.state.json`, with `merged` and `ticked` (`SKILL.md:38-64`, § "Run state"). A missing field reads `false` / `null`.
 - **Step 0.1 b reconcile** (`SKILL.md:96-193`): the `merged` flag is read from the PR's state. The roadmap tick flag is read from `origin/<baseBranch>` and the local base through `select-next.mjs`'s `parseRoadmap`. It has five answers: `ticked`, `ticked-unpushed`, `not-ticked`, `uncommitted`, `unknown`. The last two HALT, because "Step 4's roadmap arm is not idempotent — a re-tick adds a second Change Log row" (`SKILL.md:96`).
-- **Step 3 merge gate** (`SKILL.md:294-625`), in this order: document/gate/`top_issues[]` table → pipeline completeness (`pipeline-completeness.js`) → head-SHA check (`PR_HEAD` vs `git rev-parse HEAD`) → CI rollup → the docs-only tree-equivalence rule (`ci-tree-equivalence.js`, task.172) → quality gate → merge → judge the merge by the PR's state.
-- **No rebase in develop-next.** `grep -n -i rebase skills/develop-next/SKILL.md` hits only the `mergeStrategy` vocabulary and Step 4's non-ff push retry (`:719`). develop-batch does rebase, item by item (`skills/develop-batch/SKILL.md:450-457`, Step 3.1).
-- **Step 4** (`SKILL.md:626-795`): re-sync, then branch on `item.source`. The roadmap arm (`:708-720`) ticks `[x]` and rewrites the row by "copy the format of an existing ✅ row". It falls back to `✅ **accepted + merged** ([PR #N](url), QA PASS S/100)`, adds a Change Log row with the "next version number", commits and pushes. The task-registry arm (`:722-783`) calls `registry-tick.js --annotate --stage`, which appends `· PR #<n> merged`. The bug-registry arm writes nothing.
+- **Step 3 merge gate** (`SKILL.md:295-626`, re-measured 2026-11-30 at `baafc4d55` after task.337 shifted the lines), in this order: document/gate/`top_issues[]` table → pipeline completeness (`pipeline-completeness.js`) → head-SHA check (`PR_HEAD` vs `git rev-parse HEAD`) → CI rollup → the docs-only tree-equivalence rule (`ci-tree-equivalence.js`, task.172) → quality gate → merge → judge the merge by the PR's state.
+- **No rebase in develop-next.** `grep -n -i rebase skills/develop-next/SKILL.md` hits only the `mergeStrategy` vocabulary and Step 4's non-ff push retry (`:751`). develop-batch does rebase, item by item (`skills/develop-batch/SKILL.md:450-457`, Step 3.1).
+- **Step 4** (`SKILL.md:627-828`): re-sync, then branch on `item.source`. The roadmap arm (`:709-752`) ticks the row and appends its Change Log row with one `roadmap-tick.js` call (task.337), passing `--detail` (at least `QA PASS {score}/100`, optionally a merge SHA and CI figures), then commits and pushes through `push-policy.sh --site tick`. The engine writes the marker `✅ **accepted + merged** ([PR #N](url), <detail>)` and the lead `**<id> accepted + merged — PR #<n>**`. The task-registry arm (`:754-815`) calls `registry-tick.js --annotate --stage`, which appends `· PR #<n> merged`. The bug-registry arm writes nothing.
 - **`tickVia: pr` engine**: `shared/resources/tick-pr.sh`, with `start | open | merge | finish`. Tests are in `shared/resources/tests/tick-pr.test.mjs`. Its `:832` test, "develop-next's three tick blocks run as written", pins the fenced blocks under `### How the tick is pushed`.
 - **Push policy**: `shared/resources/push-policy.sh`, one row per push site. `--list` today: `pause, qa-cycle, qa-review-fix, qa-pre-5c, halt, finalise-entry, finalise-accept, finalise-fix, step8, tick`. `tick` targets the base branch.
 - **Selection reads merge evidence from the registry row.** `select-next.mjs:1639` `mergedPrNote` matches `/\bPR #(\d+) merged\b/`, and `:1746` passes over any registry row that carries it.
@@ -109,7 +110,7 @@ The handoff also said the default is `pr`. It is `push` (`configuration.md:320`)
    - **`registry-tick.js --annotate --wording merged|accepted`**, default `merged`. Under `accepted` the note is `PR #N accepted`.
    - **Recognition reads both wordings, whatever mode wrote them.** `TICK_MARKER_RE`, `leadFor`'s matcher and `mergedPrNote` each accept `merged` and `accepted`. This keeps the engines idempotent across a mode switch and across all three resume states: a tick written `accepted` on the branch and then merged answers `already`, never `would-tick`. Only the writer chooses a wording.
    - `push` and `pr` keep writing `merged`, so their output is byte-identical to today's.
-   - Widening `mergedPrNote` is safe for two reasons. A registry note reaches the base only through the merge. And `--annotate` refuses a row that does not read `accepted` (`registry-tick.js:519`), so a `PR #N accepted` note is never a phantom dependency.
+   - Widening `mergedPrNote` is safe for two reasons. A registry note reaches the base only through the merge. And `--annotate` refuses a row that does not read `accepted` (`registry-tick.js:520`), so a `PR #N accepted` note is never a phantom dependency.
 3. **Row content: PR and QA only.** Under `in-task-pr` the roadmap row and its Change Log row quote only what is known when the tick is written: the PR, QA cycles and scores, the 5c verdict and the DoD. They never quote a merge-commit SHA or a merge-gate result. Step 4 states the template explicitly. "Copy an existing ✅ row" would otherwise lead a developer to invent both values, because this repository's rows carry them.
 4. **`ticked` keeps its meaning: on the base.** A new run-state field, `tickCommit` (SHA or `null`), records a tick committed on the item branch. Setting `ticked: true` early would create a `merged: false, ticked: true` state that no row of Step 0.1 c's route table handles.
 5. **Fallback is `pr`, never `push`.** Three cases leave the in-PR route: an epic-integration PR (its base is not `<baseBranch>`), develop-batch (until task 336), and an item found `merged: true` with no tick on the base (merged by hand, or before the tick commit landed). A base that needs `in-task-pr` refuses direct pushes, so `push` would only HALT.
@@ -128,12 +129,17 @@ Step 3 (tickVia: in-task-pr)
        stale → git rebase origin/<base>; push --force-with-lease (site tick-in-pr)
   5. write the tick (roadmap-tick.js --wording accepted | registry-tick.js --annotate --wording accepted), commit, push, record tickCommit
   6. head-SHA, CI rollup + tree-equivalence, quality gate      (unchanged, on the new head)
-  7. merge, judged by PR state; a refusal is classified by a named read, never by the error text
-       GitHub: gh pr view --json mergeStateStatus
-         DIRTY (conflict) | BEHIND (up-to-date required), first time → tick-in-pr.js drop --commit <tickCommit>; back to 4 forced
-         BLOCKED (required checks/reviews pending) → wait on CI as step 6 does; never drop, never spend the retry
-       Bitbucket: the equivalent read is UNVERIFIED — name the field in review before building on it
-       any other refusal, or a second DIRTY/BEHIND → HALT
+  7. merge, judged by PR state; a refusal is classified by tick-in-pr.js refusal, never by the error text
+       tick-in-pr.js refusal → retick | wait | halt
+         GitHub: gh pr view --json mergeStateStatus
+           DIRTY (conflict) | BEHIND (up-to-date required) → retick
+           BLOCKED (required checks/reviews pending)      → wait
+         Bitbucket: no mergeable-state field is read. After `git fetch origin <base>`, the engine runs
+           its own needs-rebase: stale → retick; fresh → halt (the refusal is not about the tick file)
+         anything else, or a read that fails → halt
+       retick, first time → tick-in-pr.js drop --commit <tickCommit>; back to 4 forced
+       wait → wait on CI as step 6 does; never drop, never spend the retry
+       halt, or a second retick → HALT
   8. merged → merged: true AND ticked: true (the tick is on the base by construction)
 Step 4: re-sync; confirm the row on origin/<base> via the existing row_state; absent → pr fallback
 ```
@@ -157,7 +163,7 @@ Step 4: re-sync; confirm the row on origin/<base> via the existing row_state; ab
 ✅ `tickVia: in-task-pr` in `/develop-next`, for the `roadmap` and `task-registry` arms
 ✅ A `--wording merged|accepted` mode in `roadmap-tick.js` and `registry-tick.js --annotate`. Both wordings are recognised everywhere, and `mergedPrNote` in `select-next.mjs` is widened to match (decision 2)
 ✅ The roadmap template's merge-timing lines (`project-completion-roadmap.template.md:13`, `:27`)
-✅ `shared/resources/tick-in-pr.js` (`route`, `probe`, `needs-rebase`, `drop`) with GitHub and Bitbucket reads
+✅ `shared/resources/tick-in-pr.js` (`route`, `probe`, `needs-rebase`, `drop`, `refusal`) with GitHub and Bitbucket reads
 ✅ Run-state field `tickCommit`, and new Step 0.1 b/c rows
 ✅ A push-policy site for the item-branch pushes (`tick-in-pr`)
 ✅ An explicit in-PR row and Change Log template in Step 4 (decision 3)
@@ -168,7 +174,7 @@ Step 4: re-sync; confirm the row on origin/<base> via the existing row_state; ab
 ### Out of Scope
 
 ❌ **`/develop-batch` in-PR ticking**: task 336. It needs the batch tick reconcile that task.188 deferred (`develop-batch/SKILL.md:150`).
-❌ **The bug-registry arm**: it has nothing to write (`SKILL.md:785-791`), and that is unchanged.
+❌ **The bug-registry arm**: it has nothing to write (`SKILL.md:817-827`), and that is unchanged.
 ❌ **Changing the default**: it stays `push`.
 ❌ **Validating every `tickVia` value at config read time**: a value an older install does not know falls through to `push`, which a protected base refuses and the run HALTs on. That is a safe failure. Strict validation is a separate change.
 ❌ **Changing `tick-pr.sh`**.
@@ -204,13 +210,14 @@ None. API stable. `in-task-pr` is opt-in. `push` and `pr` behave as before. A ru
 - [ ] `probe`: `--branch`, `--source roadmap|task-registry`, `--file`, `--item`, `--pr` → `none` | `on-branch` (with `sha`) | `on-branch-unpushed` | `uncommitted` | `unknown`; a failed read is never `none`
 - [ ] `needs-rebase`: `--base`, `--file` → `fresh` | `stale`
 - [ ] `drop`: `--commit <sha>` removes the tick commit only when it is `HEAD` and its tree differs from its parent's only in `--file`; anything else is refused (exit 1)
+- [ ] `refusal`: `--pr`, `--base`, `--file` → `retick` | `wait` | `halt`. On GitHub it reads `gh pr view <pr> --json mergeStateStatus` (`DIRTY`/`BEHIND` → `retick`, `BLOCKED` → `wait`). On Bitbucket it reads no forge field: it fetches the base and runs its own `needs-rebase` (`stale` → `retick`, `fresh` → `halt`). Any other state, or a failed read, → `halt` (exit 1). The platform comes from `resolve-platform.sh`'s `VCS`, the axis a PR lives on. The classification lives in the engine, not in prose, so the `BLOCKED` and `DIRTY` tests run it
 
 ### Phase 2: Push-policy site
 
 **Risk**: Low. **Depends on**: nothing.
 
-- [ ] Add a `tick-in-pr` row to `push-policy.sh`'s site table for the item-branch tick push and the post-rebase `--force-with-lease` push. Its rule must answer `push`: the head-SHA check reads the remote head, so a deferred push HALTs the gate. Choose the rule against the table's own semantics and say which one in the plan
-- [ ] `push-policy.sh --self-test` and `push-policy.test.mjs` pass with the new row
+- [ ] Add a `tick-in-pr` row to `push-policy.sh`'s site table for the item-branch tick push and the post-rebase `--force-with-lease` push. Its rule must answer `push`: the head-SHA check reads the remote head, so a deferred push HALTs the gate. The rule is `reader` (a remote read follows: Step 3's head-SHA check reads `headRefOid`), the same rule `tick` and `step8` use
+- [ ] `push-policy.sh --self-test` and `push-policy.test.mjs` pass with the new row. Two tests in that file enumerate the sites and react to it: "a remote reader and an end push a record-only commit…" (`:548`, a hard-coded id list — add `tick-in-pr` to it), and "a missing script pushes: every call site holds on `defer` and on nothing else (T319-CR-113)" (`:522`), which scans every authored block for `$(… push-policy.sh --site …)`. Each new develop-next call site must use the `= defer` form that test requires
 
 ### Phase 3: `/develop-next` SKILL.md
 
@@ -293,6 +300,7 @@ Each temp directory is removed in `t.after` (`scripts/test-tmpdir.mjs` rejects a
 - **probe, registry arm**: a branch whose registry row carries `PR #N merged` → `on-branch`; a row naming a different PR → `none`
 - **needs-rebase**: base unchanged in `--file` since the merge-base → `fresh`, even when the base moved in other files; base changed in `--file` → `stale`
 - **drop**: refuses when `HEAD` is not the given SHA; refuses when the commit touches anything besides `--file`; otherwise leaves `HEAD` at the parent
+- **refusal**: a stubbed `gh` returning `DIRTY` → `retick`, `BEHIND` → `retick`, `BLOCKED` → `wait`, `UNKNOWN` → `halt`, and a `gh` that exits non-zero → `halt`, **never `retick`**. Bitbucket arm (`VCS=bitbucket`): base moved in `--file` → `retick`; base moved elsewhere only → `halt`
 
 ### Unit Tests: Wording (Phase 0)
 
@@ -330,7 +338,7 @@ Each runs the Step 3 sequence the way the SKILL.md blocks do, against a temp rep
 
 ### Consumer Tests
 
-- One `/develop-next --dry-run` on this repository with `tickVia: in-task-pr` set in a scratch copy of `skills-config.yaml`; it should report the route it would take
+- One `tick-in-pr.js route --tick-via in-task-pr --skill develop-next --pr-base develop --base develop --json` run on this repository, recorded with its output in the QA report. It should answer `in-task-pr`. (A `/develop-next --dry-run` cannot show the route: it stops at Step 1, before Step 3 decides it.)
 - Bitbucket: every new PR read (`destination.branch.name`, `source.commit.hash`) is a REST call with a time limit, like the `tick-pr.test.mjs:297` rule
 
 ### Performance Tests
@@ -359,8 +367,8 @@ The handoff says "the Rule of Three applies" to this prompt edit. The owner conf
 ### Performance
 
 - [ ] One PR and one quality-gate run per item under `in-task-pr` (guaranteed)
-- [ ] On an un-rebased item **on a base with no required head status**, develop-next's gate is satisfied by the docs-only rule without a full CI wait (shown in the § 8 consumer run's report line). On a base that requires one, the report says CI ran on the tick head
-- [ ] A `BLOCKED` merge state waits and never triggers a drop or a rebase; a `DIRTY` or `BEHIND` state triggers exactly one (integration tests with a stubbed `gh`)
+- [ ] The precondition for the docs-only rule holds: on an un-rebased item the tick commit changes exactly one file, the tick target, which matches the default `ci.docsOnly.patterns`. Held by the `drop` tests (the commit touches only `--file`) and the `needs-rebase` `fresh` test. Whether a real base then skips the CI wait is observed on the first consumer run after merge and is not graded here (§ Notes)
+- [ ] A `BLOCKED` merge state waits and never triggers a drop or a rebase; a `DIRTY` or `BEHIND` state triggers exactly one (`tick-in-pr.js refusal` unit tests and the integration tests, both with a stubbed `gh`)
 - [ ] A rebase happens only when `needs-rebase` answers `stale` (unit test)
 
 ### Code Quality
@@ -399,7 +407,7 @@ Where each is recorded: the QA report and the gate file for test results; the Do
 ### Low Risk Areas
 
 1. **An older install reading `in-task-pr`** behaves as `push`. A protected base refuses that push and the run HALTs in Step 4. Documented in `configuration.md`.
-2. **Bitbucket PR-base read**. This is a new REST field (`destination.branch.name`), covered by a test with a time limit.
+2. **Bitbucket PR-base read**. This is a new REST field (`destination.branch.name`), covered by a test with a time limit. The Bitbucket merge-refusal classification reads no forge field at all: `refusal` falls back to the engine's own `needs-rebase` after a fetch, so a refusal unrelated to the tick file HALTs rather than re-ticking.
 
 ---
 
@@ -434,6 +442,8 @@ Where each is recorded: the QA report and the gate file for test results; the Do
 | 2026-11-28 | 1.0 | Initial draft — cut from a consumer handoff; collision, wording, row-format and split decisions settled with the owner | create-task |
 | 2026-11-28 | 1.1 | Merge-refusal read named (`mergeStateStatus`); CI saving scoped to bases with no required head status; Rule of Three resolved — the roadmap write moves to task 337's `roadmap-tick.js`, now a dependency | create-task |
 | 2026-11-30 | 1.2 | Decision 2 reversed by the owner. A pre-merge tick reads "accepted, PR #N", through a `--wording` mode in `roadmap-tick.js` and `registry-tick.js`, with both wordings recognised everywhere and `mergedPrNote` widened. Added Phase 0, the three-resume-state and two-concurrent-PR tests, and the template's merge-timing lines. The default stays `push` | owner amendment |
+| 2026-11-30 | 1.3 | Review passed (8/10) — merge-refusal classification moved into the engine as `tick-in-pr.js refusal` (Bitbucket via `needs-rebase`); consumer check via `route`, not `--dry-run`; the CI-saving criterion rescoped to its precondition; Step 4 description brought up to task.337; push-policy site rule `reader` and its enumerating tests named; anchors re-measured | review-task |
+|  |  | Status → ready-for-development | review-task |
 <!-- change-log-end -->
 
 ## Progress Tracking
@@ -446,7 +456,7 @@ Where each is recorded: the QA report and the gate file for test results; the Do
 ### Phase 1: The engine
 
 - [ ] Tests written and red
-- [ ] `route`, `probe`, `needs-rebase`, `drop`
+- [ ] `route`, `probe`, `needs-rebase`, `drop`, `refusal`
 
 ### Phase 2: Push-policy site
 
@@ -470,4 +480,5 @@ Where each is recorded: the QA report and the gate file for test results; the Do
 
 ## Notes
 
+- **Observed after merge, not graded**: whether a real base satisfies develop-next's CI gate on the tick head through the docs-only rule (`CI: SUCCESS (tree-equivalent to …)`) depends on that base's required checks. The first consumer run under `in-task-pr` shows it in its run report.
 - QA report: `task.335.qa.{N}.develop-next-ticks-inside-the-item-pr.md`; bugs: `task.335.bug.{N}.{name}.md`; gate: `task.335.gate.{N}.develop-next-ticks-inside-the-item-pr.yml`, all co-located here.
