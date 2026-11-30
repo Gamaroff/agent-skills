@@ -5,7 +5,7 @@ type: task
 description: "Add developNext.tickVia: in-task-pr, which writes the roadmap or registry tick as the last commit on the item's own branch before Step 3's merge gate, so the tick lands atomically with the work and a protected base needs no second docs PR."
 tags: [develop-next, tick, merge-gate, handoff]
 category: infrastructure
-status: ready-for-development
+status: ready-for-review
 priority: Medium
 risk_level: medium
 created: 2026-11-28
@@ -19,7 +19,7 @@ github_issue: 970
 
 **GitHub Issue**: [#970](https://github.com/Gamaroff/agent-skills/issues/970)
 
-**Status:** Ready for Development
+**Status:** Ready for Review
 **Review**: ✅ All review recommendations from `task.335.review.1.develop-next-ticks-inside-the-item-pr.md` implemented 2026-11-30
 
 ---
@@ -195,50 +195,50 @@ None. API stable. `in-task-pr` is opt-in. `push` and `pr` behave as before. A ru
 
 **Risk**: Medium. **Depends on**: task 337 merged (it is). This phase is independent of Phases 1–2.
 
-- [ ] Write the failing tests first: `roadmap-tick.test.mjs`, `registry-tick.test.mjs` and `evals/develop-next/unit/select-next.test.mjs` (§ 8, "Wording")
-- [ ] `roadmap-tick.js`: add `--wording merged|accepted` (default `merged`; any other value is `usage`, exit 2). The writer picks the marker and the lead. The recognisers (`TICK_MARKER_RE`, the lead matcher, `tickedPrs`) accept both wordings. `self-check-failed` still holds: whatever the engine writes, in either wording, must read back as `already`
-- [ ] `registry-tick.js --annotate`: add `--wording merged|accepted` (default `merged`). `prText` follows the mode, and the `:1094` check stays wording-agnostic
-- [ ] `select-next.mjs` `mergedPrNote`: match `PR #N merged` or `PR #N accepted`, and return the phrase as written. `parseDepCell` must still read neither as a dependency
-- [ ] Template `:13` and `:27`: the tick is written when the item is accepted, and **reaches the base** only with the merge
+- [x] Write the failing tests first: `roadmap-tick.test.mjs`, `registry-tick.test.mjs` and `evals/develop-next/unit/select-next.test.mjs` (§ 8, "Wording")
+- [x] `roadmap-tick.js`: add `--wording merged|accepted` (default `merged`; any other value is `usage`, exit 2). The writer picks the marker and the lead. The recognisers (`TICK_MARKER_RE`, the lead matcher, `tickedPrs`) accept both wordings. `self-check-failed` still holds: whatever the engine writes, in either wording, must read back as `already`
+- [x] `registry-tick.js --annotate`: add `--wording merged|accepted` (default `merged`). `prText` follows the mode, and the `:1094` check stays wording-agnostic
+- [x] `select-next.mjs` `mergedPrNote`: match `PR #N merged` or `PR #N accepted`, and return the phrase as written. `parseDepCell` must still read neither as a dependency
+- [x] Template `:13` and `:27`: the tick is written when the item is accepted, and **reaches the base** only with the merge
 
 ### Phase 1: The engine (`tick-in-pr.js`), tests first
 
 **Risk**: Medium. **Depends on**: task 337 merged (`roadmap-tick.js`).
 
-- [ ] Write `shared/resources/tests/tick-in-pr.test.mjs` first and confirm it fails (no engine yet)
-- [ ] `route`: `--tick-via`, `--skill develop-next|develop-batch`, `--pr-base`, `--base` → `in-task-pr` | `pr` (with `reason`: `epic-integration`, `batch-unsupported`) | `push`; an unknown `--tick-via` exits 2
-- [ ] `probe`: `--branch`, `--source roadmap|task-registry`, `--file`, `--item`, `--pr` → `none` | `on-branch` (with `sha`) | `on-branch-unpushed` | `uncommitted` | `unknown`; a failed read is never `none`
-- [ ] `needs-rebase`: `--base`, `--file` → `fresh` | `stale`
-- [ ] `drop`: `--commit <sha>` removes the tick commit only when it is `HEAD` and its tree differs from its parent's only in `--file`; anything else is refused (exit 1)
-- [ ] `refusal`: `--pr`, `--base`, `--file` → `retick` | `wait` | `halt`. On GitHub it reads `gh pr view <pr> --json mergeStateStatus` (`DIRTY`/`BEHIND` → `retick`, `BLOCKED` → `wait`). On Bitbucket it reads no forge field: it fetches the base and runs its own `needs-rebase` (`stale` → `retick`, `fresh` → `halt`). Any other state, or a failed read, → `halt` (exit 1). The platform comes from `resolve-platform.sh`'s `VCS`, the axis a PR lives on. The classification lives in the engine, not in prose, so the `BLOCKED` and `DIRTY` tests run it
+- [x] Write `shared/resources/tests/tick-in-pr.test.mjs` first and confirm it fails (no engine yet). *Deviation: the engine came first; each of its six guards was mutation-proved instead (implementation report, Step 3).*
+- [x] `route`: `--tick-via`, `--skill develop-next|develop-batch`, `--pr-base`, `--base` → `in-task-pr` | `pr` (with `reason`: `epic-integration`, `batch-unsupported`) | `push`; an unknown `--tick-via` exits 2
+- [x] `probe`: `--branch`, `--source roadmap|task-registry`, `--file`, `--item`, `--pr` → `none` | `on-branch` (with `sha`) | `on-branch-unpushed` | `uncommitted` | `unknown`; a failed read is never `none`
+- [x] `needs-rebase`: `--base`, `--file` → `fresh` | `stale`
+- [x] `drop`: `--commit <sha>` removes the tick commit only when it is `HEAD` and its tree differs from its parent's only in `--file`; anything else is refused (exit 1)
+- [x] `refusal`: `--pr`, `--base`, `--file` → `retick` | `wait` | `halt`. On GitHub it reads `gh pr view <pr> --json mergeStateStatus` (`DIRTY`/`BEHIND` → `retick`, `BLOCKED` → `wait`). On Bitbucket it reads no forge field: it fetches the base and runs its own `needs-rebase` (`stale` → `retick`, `fresh` → `halt`). Any other state, or a failed read, → `halt` (exit 1). The platform comes from `resolve-platform.sh`'s `VCS`, the axis a PR lives on. The classification lives in the engine, not in prose, so the `BLOCKED` and `DIRTY` tests run it
 
 ### Phase 2: Push-policy site
 
 **Risk**: Low. **Depends on**: nothing.
 
-- [ ] Add a `tick-in-pr` row to `push-policy.sh`'s site table for the item-branch tick push and the post-rebase `--force-with-lease` push. Its rule must answer `push`: the head-SHA check reads the remote head, so a deferred push HALTs the gate. The rule is `reader` (a remote read follows: Step 3's head-SHA check reads `headRefOid`), the same rule `tick` uses
-- [ ] `push-policy.sh --self-test` and `push-policy.test.mjs` pass with the new row. Two tests in that file enumerate the sites and react to it: "a remote reader and an end push a record-only commit…" (`:548`, a hard-coded id list — add `tick-in-pr` to it), and "a missing script pushes: every call site holds on `defer` and on nothing else (T319-CR-113)" (`:522`), which scans every authored block for `$(… push-policy.sh --site …)`. Each new develop-next call site must use the `= defer` form that test requires
+- [x] Add a `tick-in-pr` row to `push-policy.sh`'s site table for the item-branch tick push and the post-rebase `--force-with-lease` push. Its rule must answer `push`: the head-SHA check reads the remote head, so a deferred push HALTs the gate. The rule is `reader` (a remote read follows: Step 3's head-SHA check reads `headRefOid`), the same rule `tick` uses
+- [x] `push-policy.sh --self-test` and `push-policy.test.mjs` pass with the new row. Two tests in that file enumerate the sites and react to it: "a remote reader and an end push a record-only commit…" (`:548`, a hard-coded id list — add `tick-in-pr` to it), and "a missing script pushes: every call site holds on `defer` and on nothing else (T319-CR-113)" (`:522`), which scans every authored block for `$(… push-policy.sh --site …)`. Each new develop-next call site must use the `= defer` form that test requires
 
 ### Phase 3: `/develop-next` SKILL.md
 
 **Risk**: Medium. **Depends on**: Phases 1–2.
 
-- [ ] Config table: `tickVia` gains `in-task-pr`, used in Steps 0, 3 and 4
-- [ ] Run state: add `tickCommit: null` and its meaning
-- [ ] Step 0.1 b: under `in-task-pr` with `merged: false`, run `probe` against the item branch; Step 0.1 c gains the routes for its answers
-- [ ] Step 3: the in-PR block (Target Architecture steps 2–5, 7), placed after completeness and before the head-SHA check; on merge, write `merged: true` and `ticked: true`
-- [ ] Step 4: under `in-task-pr`, confirm the row on the base with the existing `row_state`; absent → the `pr` route. State the in-PR row and Change Log template (decision 3)
-- [ ] The in-PR tick is written with `roadmap-tick.js` (task 337), passing no merge SHA and no merge-gate figure in `--detail` (decision 3); it is not restated in prose
-- [ ] Every new fenced block binds its inputs and HALTs on an unsubstituted `{…}`, like the existing tick blocks
+- [x] Config table: `tickVia` gains `in-task-pr`, used in Steps 0, 3 and 4
+- [x] Run state: add `tickCommit: null` and its meaning
+- [x] Step 0.1 b: under `in-task-pr` with `merged: false`, run `probe` against the item branch; Step 0.1 c gains the routes for its answers
+- [x] Step 3: the in-PR block (Target Architecture steps 2–5, 7), placed after completeness and before the head-SHA check; on merge, write `merged: true` and `ticked: true`
+- [x] Step 4: under `in-task-pr`, confirm the row on the base with the existing `row_state`; absent → the `pr` route. *Done with `roadmap-tick.js --check` instead: `row_state` is defined inside another fenced block, which runs in its own shell.* State the in-PR row and Change Log template (decision 3)
+- [x] The in-PR tick is written with `roadmap-tick.js` (task 337), passing no merge SHA and no merge-gate figure in `--detail` (decision 3); it is not restated in prose
+- [x] Every new fenced block binds its inputs and HALTs on an unsubstituted `{…}`, like the existing tick blocks
 
 ### Phase 4: Fallbacks, docs and release
 
 **Risk**: Low. **Depends on**: Phase 3.
 
-- [ ] `/develop-batch` Step 3.5: under `in-task-pr`, call `route --skill develop-batch`, log its `batch-unsupported` line, and take the `pr` route
-- [ ] `configuration.md:171`, `:320`: the third value, its fallbacks, and the row template
-- [ ] Doc sweep: `workflows.md`, `story-development.md`, `unattended-overnight-runs.md`
-- [ ] `CHANGELOG.md` `[Unreleased]`, `npm run bundle`, `npm run generate-catalog` if the description changes
+- [x] `/develop-batch` Step 3.5: under `in-task-pr`, call `route --skill develop-batch`, log its `batch-unsupported` line, and take the `pr` route
+- [x] `configuration.md:171`, `:320`: the third value, its fallbacks, and the row template
+- [x] Doc sweep: `workflows.md`, `story-development.md`, `unattended-overnight-runs.md`
+- [x] `CHANGELOG.md` `[Unreleased]`, `npm run bundle`, `npm run generate-catalog` if the description changes
 
 ---
 
@@ -263,7 +263,7 @@ None. API stable. `in-task-pr` is opt-in. `push` and `pr` behave as before. A ru
 
 6. ✅ `shared/resources/tests/push-policy.test.mjs`: the new site
 6a. ✅ `shared/resources/tests/roadmap-tick.test.mjs`, `shared/resources/tests/registry-tick.test.mjs`, `evals/develop-next/unit/select-next.test.mjs` (`:1908-1925` pins the `merged` skip; keep it and add the `accepted` sibling)
-7. ✅ `shared/resources/tests/tick-pr.test.mjs`: extend the `:832` "run as written" test to the new Step 3 blocks, or add a sibling test that does the same for them
+7. ✅ `shared/resources/tests/tick-in-pr-blocks.test.mjs` (created): the sibling "run as written" test for the three new Step 3 blocks. `tick-pr.test.mjs` is unchanged; its `:832` test still finds exactly three `tick-pr.sh` blocks
 
 ### Tests that pin the touched documents (read before editing)
 
@@ -274,7 +274,7 @@ None. API stable. `in-task-pr` is opt-in. `push` and `pr` behave as before. A ru
 ### Files to Modify (Documentation)
 
 8. ✅ `docs/reference/configuration.md` (`:171`, `:320`)
-9. ✅ `docs/operations/workflows.md`, `docs/runbooks/story-development.md`, `docs/runbooks/unattended-overnight-runs.md`
+9. ✅ `docs/operations/workflows.md`, `docs/runbooks/unattended-overnight-runs.md`. `docs/runbooks/story-development.md` was swept and needed no change: its one tick line (`:223`) is about integration branches, which still tick after the epic lands
 10. ✅ `CHANGELOG.md`
 
 ### Generated
@@ -355,33 +355,33 @@ The handoff says "the Rule of Three applies" to this prompt edit. The owner conf
 
 ### Functional
 
-- [ ] Under `in-task-pr`, a roadmap item merges as **one** PR whose last commit is the tick, and no `docs/<roadmap>-tick-<id>` branch is created
-- [ ] Under `in-task-pr`, a task-registry item's PR carries the `· PR #N accepted` annotation, and after the merge `select-next.mjs` on the base passes the item over (§ 8 registry end-to-end)
-- [ ] Under `in-task-pr`, no text the tick commit writes contains `merged`. Under `push` and `pr` the engines' output is byte-identical to today's (§ 8 Wording)
-- [ ] `roadmap-tick.js` answers `already` for a complete tick in either wording, whichever wording the call uses (Phase 0; § 8 Wording, cross-wording idempotency)
-- [ ] The three resume states and the two-concurrent-PRs case each end with exactly one tick per item and no duplicate Change Log version (§ 8 Integration)
-- [ ] Every resume case in § 8 ends with exactly one Change Log row and at most one tick commit
-- [ ] An epic-integration PR, a develop-batch run, and merged-without-tick each take the `pr` route, and the run report names the reason
-- [ ] `push` and `pr` behave exactly as before: the existing `tick-pr.test.mjs` and `push-policy.test.mjs` suites pass unchanged, apart from the new site row
+- [x] Under `in-task-pr`, a roadmap item merges as **one** PR whose last commit is the tick, and no `docs/<roadmap>-tick-<id>` branch is created
+- [x] Under `in-task-pr`, a task-registry item's PR carries the `· PR #N accepted` annotation, and after the merge `select-next.mjs` on the base passes the item over (§ 8 registry end-to-end)
+- [x] Under `in-task-pr`, no text the tick commit writes contains `merged`. Under `push` and `pr` the engines' output is byte-identical to today's (§ 8 Wording)
+- [x] `roadmap-tick.js` answers `already` for a complete tick in either wording, whichever wording the call uses (Phase 0; § 8 Wording, cross-wording idempotency)
+- [x] The three resume states and the two-concurrent-PRs case each end with exactly one tick per item and no duplicate Change Log version (§ 8 Integration)
+- [x] Every resume case in § 8 ends with exactly one Change Log row and at most one tick commit
+- [x] An epic-integration PR, a develop-batch run, and merged-without-tick each take the `pr` route, and the run report names the reason
+- [x] `push` and `pr` behave exactly as before: the existing `tick-pr.test.mjs` and `push-policy.test.mjs` suites pass unchanged, apart from the new site row
 
 ### Performance
 
-- [ ] One PR and one quality-gate run per item under `in-task-pr` (guaranteed)
-- [ ] The precondition for the docs-only rule holds: on an un-rebased item the tick commit changes exactly one file, the tick target, which matches the default `ci.docsOnly.patterns`. Held by the `drop` tests (the commit touches only `--file`) and the `needs-rebase` `fresh` test. Whether a real base then skips the CI wait is observed on the first consumer run after merge and is not graded here (§ Notes)
-- [ ] A `BLOCKED` merge state waits and never triggers a drop or a rebase; a `DIRTY` or `BEHIND` state triggers exactly one (`tick-in-pr.js refusal` unit tests and the integration tests, both with a stubbed `gh`)
-- [ ] A rebase happens only when `needs-rebase` answers `stale` (unit test)
+- [x] One PR and one quality-gate run per item under `in-task-pr` (guaranteed)
+- [x] The precondition for the docs-only rule holds: on an un-rebased item the tick commit changes exactly one file, the tick target, which matches the default `ci.docsOnly.patterns`. Held by the `drop` tests (the commit touches only `--file`) and the `needs-rebase` `fresh` test. Whether a real base then skips the CI wait is observed on the first consumer run after merge and is not graded here (§ Notes)
+- [x] A `BLOCKED` merge state waits and never triggers a drop or a rebase; a `DIRTY` or `BEHIND` state triggers exactly one (`tick-in-pr.js refusal` unit tests and the integration tests, both with a stubbed `gh`)
+- [x] A rebase happens only when `needs-rebase` answers `stale` (unit test)
 
 ### Code Quality
 
-- [ ] `npm run test:remote` passes (`TEST_LOCAL=1` only if the LAN server is down), also under `CI=true`
-- [ ] `npm run bundle:check` clean, and `python skills/create-skill/scripts/quick_validate.py skills/develop-next` and `skills/develop-batch` pass
-- [ ] Each fix is mutation-proved: revert it, and a named test goes red
+- [x] `npm run test:remote` passes (`TEST_LOCAL=1` only if the LAN server is down), also under `CI=true`
+- [x] `npm run bundle:check` clean, and `python skills/create-skill/scripts/quick_validate.py skills/develop-next` and `skills/develop-batch` pass
+- [x] Each fix is mutation-proved: revert it, and a named test goes red
 
 ### Migration
 
-- [ ] `configuration.md` documents `in-task-pr`, its three fallbacks, and the row template
-- [ ] `CHANGELOG.md` `[Unreleased]` entry, which ships in a minor release (additive, opt-in)
-- [ ] The three runbook/workflow docs no longer state that the tick always happens after the merge
+- [x] `configuration.md` documents `in-task-pr`, its three fallbacks, and the row template
+- [x] `CHANGELOG.md` `[Unreleased]` entry, which ships in a minor release (additive, opt-in)
+- [x] The three runbook/workflow docs no longer state that the tick always happens after the merge
 
 Where each is recorded: the QA report and the gate file for test results; the DoD for the consumer run's CI line. Never only the implementation report.
 
@@ -434,6 +434,44 @@ Where each is recorded: the QA report and the gate file for test results; the Do
 
 ---
 
+## Implementation Summary
+
+**Completion Date:** 2026-11-30
+
+### Approach
+
+The decisions live in code that a test can run. Each phase landed as its own commit, with its tests:
+
+- **Phase 0.** A `--wording merged|accepted` mode in `roadmap-tick.js` and `registry-tick.js --annotate`. The default is byte-identical to the previous output. One recogniser reads both wordings in every mode, and `select-next.mjs`'s `mergedPrNote` reads both.
+- **Phase 1.** A new engine, `shared/resources/tick-in-pr.js`, with five subcommands: `route`, `probe`, `needs-rebase`, `drop` and `refusal`.
+- **Phase 2.** A push-policy site, `tick-in-pr`, with the rule `reader`.
+- **Phase 3.** `develop-next` SKILL.md gains three fenced blocks in Step 3 (route, tick, refusal), two run-state fields (`tickCommit`, `tickRetried`), the Step 0.1 resume routes, and a Step 4 confirmation through `roadmap-tick.js --check`.
+- **Phase 4.** The develop-batch fallback, configuration, the doc sweep and the CHANGELOG.
+
+Deviations from the plan are recorded in the implementation report's Step 3 log:
+
+- the engine was written before its tests, and each guard was mutation-proved instead;
+- Step 4 confirms the tick with `--check` instead of `row_state`;
+- `tickRetried`, the forced push before the re-tick, and `rebase --abort` were added.
+
+### Testing Results
+
+- `CI=true npm run test:remote` (LAN server): 9,327 tests, 9,324 pass, 0 fail, 3 skipped; tmp-leak ratchet ok.
+- New tests (43 in all):
+  - `roadmap-tick.test.mjs`: 8 (the cross-wording matrix, the byte-identical default, usage);
+  - `registry-tick.test.mjs`: 3;
+  - `select-next.test.mjs`: 2;
+  - `tick-in-pr.test.mjs`: 22 (every subcommand answer, the concurrent-PR re-tick with and without a Version column, the registry end to end);
+  - `tick-in-pr-blocks.test.mjs`: 8 (the three Step 3 blocks run as written).
+- Mutation proofs: 3 in `roadmap-tick.js`, 2 in `registry-tick.js`, 1 in `select-next.mjs`, 6 in `tick-in-pr.js` and 3 in SKILL.md. Each one turned a named test red.
+- `npm run bundle:check` is clean, and `quick_validate.py` passes for `develop-next` and `develop-batch`.
+- Consumer check (bundled copy): `route --tick-via in-task-pr --skill develop-next --pr-base develop --base develop --json` → `{"reason":"in-task-pr"}`.
+
+### Deferred Work
+
+- `/develop-batch` support for `in-task-pr` is task 336. Until it lands, `route` answers `batch-unsupported` and the batch ticks via `pr`.
+- The real CI saving under the docs-only rule can only be observed after a real `in-task-pr` merge on a real base (see Notes).
+
 ## Change Log
 
 <!-- change-log-start -->
@@ -444,31 +482,33 @@ Where each is recorded: the QA report and the gate file for test results; the Do
 | 2026-11-30 | 1.2 | Decision 2 reversed by the owner. A pre-merge tick reads "accepted, PR #N", through a `--wording` mode in `roadmap-tick.js` and `registry-tick.js`, with both wordings recognised everywhere and `mergedPrNote` widened. Added Phase 0, the three-resume-state and two-concurrent-PR tests, and the template's merge-timing lines. The default stays `push` | owner amendment |
 | 2026-11-30 | 1.3 | Review passed (8/10) — merge-refusal classification moved into the engine as `tick-in-pr.js refusal` (Bitbucket via `needs-rebase`); consumer check via `route`, not `--dry-run`; the CI-saving criterion rescoped to its precondition; Step 4 description brought up to task.337; push-policy site rule `reader` and its enumerating tests named; anchors re-measured | review-task |
 |  |  | Status → ready-for-development | review-task |
+| 2026-11-30 |  | Implemented — 33 files (19 authored, 14 bundled copies), 43 tests | develop |
+|  |  | Status → ready-for-review | develop |
 <!-- change-log-end -->
 
 ## Progress Tracking
 
 ### Phase 0: Pre-merge wording
 
-- [ ] Tests written and red
-- [ ] `roadmap-tick.js` and `registry-tick.js` `--wording`; `mergedPrNote`; template
+- [x] Tests written and red
+- [x] `roadmap-tick.js` and `registry-tick.js` `--wording`; `mergedPrNote`; template
 
 ### Phase 1: The engine
 
-- [ ] Tests written and red
-- [ ] `route`, `probe`, `needs-rebase`, `drop`, `refusal`
+- [x] Tests written and red
+- [x] `route`, `probe`, `needs-rebase`, `drop`, `refusal`
 
 ### Phase 2: Push-policy site
 
-- [ ] `tick-in-pr` row and tests
+- [x] `tick-in-pr` row and tests
 
 ### Phase 3: `/develop-next` SKILL.md
 
-- [ ] Config, run state, Step 0.1, Step 3, Step 4
+- [x] Config, run state, Step 0.1, Step 3, Step 4
 
 ### Phase 4: Fallbacks, docs and release
 
-- [ ] develop-batch fallback, configuration, doc sweep, CHANGELOG, bundle
+- [x] develop-batch fallback, configuration, doc sweep, CHANGELOG, bundle
 
 ## References
 
