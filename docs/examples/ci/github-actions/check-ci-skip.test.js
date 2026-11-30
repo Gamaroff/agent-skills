@@ -462,6 +462,13 @@ test("exit 2: the classifier step's run: is anything but `bash <classifier>`", (
     'echo "; bash scripts/ci/classify-changes.sh"',
     "echo \\; bash scripts/ci/classify-changes.sh",
     "exec -a scripts/ci/classify-changes.sh true",
+    // JS trim() strips these; bash keeps them as part of the path (TASK-324-QA-22).
+    '"bash scripts/ci/classify-changes.sh\\u00a0"',
+    '"\\ufeffbash scripts/ci/classify-changes.sh"',
+    // A committed symlink resolves .. after the link; normalising as text does not (QA-23).
+    "bash scripts/ci/x/../classify-changes.sh",
+    "bash scripts/ci/./classify-changes.sh",
+    "bash scripts//ci/classify-changes.sh",
     "bash tools/classify-changes.sh",
     "bash -x scripts/ci/classify-changes.sh",
     "sh scripts/ci/classify-changes.sh",
@@ -620,6 +627,15 @@ test("exit 2: DOCS_PATTERNS or CODE_PATTERNS anywhere but as an env: key", () =>
     unreadable(
       run({ [WF]: text }),
       new RegExp(`DOCS_PATTERNS or CODE_PATTERNS ${how}`),
+    );
+});
+
+// GitHub's env context is case-insensitive, so another spelling may stand in for the one read.
+test("exit 2: a pattern name spelt in any case but upper", () => {
+  for (const key of ["docs_patterns", "Code_Patterns"])
+    unreadable(
+      run({ [WF]: withStepEnv(wf(), `          ${key}: "*"\n`) }),
+      new RegExp(`is spelt ${key} \\(GitHub reads env names without case`),
     );
 });
 

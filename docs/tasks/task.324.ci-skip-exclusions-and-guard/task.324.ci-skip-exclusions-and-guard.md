@@ -5,7 +5,7 @@ type: task
 description: "Give the docs-only CI skip template a list of paths that are always code, with scripts and test files on it by default, and an optional guard that fails on an ungated heavy job, a feature-branch push trigger, or a skip pattern over a file a test reads."
 tags: [ci, docs-only-skip, templates]
 category: infrastructure
-status: in-progress
+status: ready-for-review
 priority: Medium
 risk_level: medium
 created: 2026-11-25
@@ -18,7 +18,7 @@ github_issue: 945
 
 **GitHub Issue**: [#945](https://github.com/Gamaroff/agent-skills/issues/945)
 
-**Status:** In Progress
+**Status:** Ready for Review
 **Review**: ✅ All review recommendations from `task.324.review.1.ci-skip-exclusions-and-guard.md` implemented 2026-11-29
 
 ---
@@ -543,6 +543,7 @@ A false finding of the guard is fixed forward; the accept list covers it meanwhi
 | 2026-11-29 |         | QA gate FAIL (60/100) — 4 findings (2 high, 2 medium); third strike on check-ci-skip.mjs. Status → in-progress | qa-task |
 | 2026-11-30 |         | QA findings fixed (cycle 6, third-strike replace): shell parsing and text counting deleted; the classifier step is accepted in one exact shape (keys id/name/env/run, run: the one line bash <classifier>, no defaults.run); the pattern names allowed only as env: keys, checked on the parsed tree. Status → ready-for-review — 1 iteration | qa-fix |
 | 2026-11-30 |         | QA gate FAIL (65/100) — 3 findings (2 high, 1 medium); loop limit reached (gate 7 of 7), escalated. Status → in-progress | qa-task |
+| 2026-11-30 |         | QA findings fixed (cycle 7, grant of 1, claim narrowed): rules 4 and 5 check honest wiring mistakes and do not resist deliberate concealment (named in LIMITS and the runbook: shell-startup variables, container:, symlinks); the run: path is matched untrimmed and compared as written; pattern names matched case-insensitively and accepted only in upper case. Status → ready-for-review — 1 iteration | qa-fix |
 <!-- change-log-end -->
 
 ---

@@ -57,6 +57,7 @@ export const LIMITS = [
   "rule 2 sees that each result is read, not what is done with it: a step that reads a failed result and exits 0 passes",
   "rule 5 is a search, not a proof: it cannot see a path built from variables, a script a heavy job runs, or a file read through another file",
   "rules 4 and 5 read DOCS_PATTERNS and CODE_PATTERNS from env: and refuse the names anywhere else in the changes job's text; what an earlier step does at run time without writing the names out is not seen: a uses: action or a script it runs writing $GITHUB_ENV, a name assembled from variables, or $GITHUB_PATH changing what bash resolves to",
+  "rules 4 and 5 check honest wiring mistakes in the shipped snippet's shape; they do not resist an author hiding a change from the guard: a shell-startup variable in env: (BASH_ENV, ENV, PATH, BASH_FUNC_*, BASHOPTS, SHELLOPTS), a container: image's own environment or shell, or a committed symlink in the classifier's path changes what runs without changing what the guard reads",
 ];
 
 /** A shape the guard cannot read. Always exit 2. */
@@ -610,7 +611,19 @@ const normal = (p) => path.posix.normalize(p).replace(/^\.\//, "");
 /** The keys a classifier step may carry. Any other key can change whether, or what, it runs. */
 const CLASSIFIER_STEP_KEYS = new Set(["id", "name", "env", "run"]);
 
-const PATTERN_VARS = /\b(?:DOCS|CODE)_PATTERNS\b/;
+// Case-insensitive: GitHub's env context is case-insensitive, so docs_patterns may stand in for
+// DOCS_PATTERNS. Only the exact upper-case key in an allowed env: is read; every other spelling
+// exits 2.
+const PATTERN_VARS = /\b(?:DOCS|CODE)_PATTERNS\b/i;
+const PATTERN_KEY = /^(?:DOCS|CODE)_PATTERNS$/;
+
+// The run: line, matched on the untrimmed value: only ASCII space and tab around it, because JS
+// trim() strips Unicode spaces (U+00A0, U+FEFF…) that bash keeps as part of the path.
+const BASH_LINE = /^[ \t]*bash +(\S+)[ \t]*$/;
+
+// The path is compared as written (one leading ./ allowed), never normalised: a committed symlink
+// resolves `..` after following the link, so folding it as text could name a different file.
+const asWritten = (p) => p.replace(/^\.\//, "");
 
 /**
  * The DOCS_PATTERNS and CODE_PATTERNS the classifier step sees, resolved as GitHub resolves them:
@@ -675,9 +688,8 @@ export function patternsFromWorkflow(
       `${file}:${step.line}: step ${ref[1]} (the one outputs.code reads) carries ${extra.join(", ")} — the classifier step may carry only id, name, env and run`,
     );
   const run = step.entries.get("run");
-  const cmd = run?.kind === "scalar" ? run.value.trim() : null;
-  const call = cmd === null ? null : /^bash +(\S+)$/.exec(cmd);
-  if (!call || normal(call[1]) !== normal(classifier))
+  const call = run?.kind === "scalar" ? BASH_LINE.exec(run.value) : null;
+  if (!call || asWritten(call[1]) !== normal(classifier))
     throw new Unreadable(
       `${file}:${(run ?? step).line}: step ${ref[1]}'s run: is not the one line \`bash ${classifier}\` — the guard accepts exactly that, so what it checks is what runs`,
     );
@@ -713,6 +725,11 @@ export function patternsFromWorkflow(
       for (const [k, v] of n.entries) {
         if (PATTERN_VARS.test(k) && !allowedEnvs.has(n))
           refuse(v?.line ?? n.line, `is a key outside an env: mapping (${k})`);
+        if (PATTERN_VARS.test(k) && !PATTERN_KEY.test(k))
+          refuse(
+            v?.line ?? n.line,
+            `is spelt ${k} (GitHub reads env names without case; write it in upper case)`,
+          );
         walk(v);
       }
     } else if (n.kind === "seq" || n.kind === "list") {

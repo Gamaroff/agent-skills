@@ -371,16 +371,26 @@ snippet uses, and parses no shell:
 
 - its keys are only `id`, `name`, `env` and `run`. An `if:`, `shell:`, `working-directory:` or
   `continue-on-error:` changes whether or what it runs, and is refused;
-- its `run:` is one line: `bash`, a space, and the path `--classifier` names (a leading `./` is
-  allowed). A block, a second command, a flag or another launcher is refused;
+- its `run:` is one line: `bash`, a space, and the path `--classifier` names, written as is (a
+  leading `./` is allowed; `..`, `./` inside the path, or a Unicode space is not). A block, a second
+  command, a flag or another launcher is refused;
 - no `defaults: run` applies at the job or the workflow level;
 - `DOCS_PATTERNS` and `CODE_PATTERNS` appear in the `changes` job **only as keys of its `env:` or of
   a step's `env:`**. Either name in any value (an `export`, a `$GITHUB_ENV` write, a `shell:`
-  prefix) or under any other key (a `container:` env) is refused.
+  prefix) or under any other key (a `container:` env) is refused. GitHub reads env names without
+  case, so they must be written in upper case.
 
-Other steps may run, lint or print the script freely. What a static read cannot see is listed under
-`LIMITS`: an earlier step that sets the variables without writing their names out (a `uses:` action
-or a script writing `$GITHUB_ENV`), or that changes what `bash` resolves to.
+Other steps may run, lint or print the script freely.
+
+**What the guard promises.** Rules 4 and 5 catch honest wiring mistakes: a snippet edited so the
+guard and the classifier step see different patterns, or the step stops running the classifier.
+They do **not** resist an author hiding a change from the guard. A static read of the workflow
+cannot see everything that changes what bash does, and `LIMITS` names what is out of scope: an
+earlier step that sets the variables without writing their names out (a `uses:` action or a script
+writing `$GITHUB_ENV`), a shell-startup variable in `env:` (`BASH_ENV`, `ENV`, `PATH`,
+`BASH_FUNC_*`, `BASHOPTS`, `SHELLOPTS`), a `container:` image's own environment, or a committed
+symlink in the classifier's path. Review a change to the `changes` job as you would a change to the
+classifier itself.
 
 Exit 0 passes, 1 is a finding, and 2 is a shape the guard cannot read: a flow mapping of jobs, an
 anchor or alias, a tab, a duplicate key, an expression as `DOCS_PATTERNS`, a reusable-workflow job,
