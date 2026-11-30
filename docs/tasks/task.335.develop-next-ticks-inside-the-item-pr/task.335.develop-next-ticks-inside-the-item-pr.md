@@ -5,11 +5,13 @@ type: task
 description: "Add developNext.tickVia: in-task-pr, which writes the roadmap or registry tick as the last commit on the item's own branch before Step 3's merge gate, so the tick lands atomically with the work and a protected base needs no second docs PR."
 tags: [develop-next, tick, merge-gate, handoff]
 category: infrastructure
-status: ready-for-review
+status: accepted
 priority: Medium
 risk_level: medium
 created: 2026-11-28
 updated: 2026-11-30
+completed_date: 2026-11-30
+pr_number: 983
 assignee: Claude
 estimated_effort_hours: 16
 github_issue: 970
@@ -19,7 +21,7 @@ github_issue: 970
 
 **GitHub Issue**: [#970](https://github.com/Gamaroff/agent-skills/issues/970)
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.335.review.1.develop-next-ticks-inside-the-item-pr.md` implemented 2026-11-30
 
 ---
@@ -497,9 +499,9 @@ Deviations from the plan are recorded in the implementation report's Step 3 log:
 
 No open issues. The finalise gaps (#12, #15, #16), CR-501 and CR-601 are fixed and mutation-proved. Advisory follow-ups are in the gate's `recommendations.future`.
 
-## Definition of Done - Gaps Identified
+## Definition of Done - Gaps Identified — run 1 (historical, superseded by run 2 below)
 
-**Status:** IN PROGRESS
+**Status:** IN PROGRESS (at run 1; all three gaps were since closed)
 
 ### QA Gate Status
 
@@ -525,6 +527,31 @@ No open issues. The finalise gaps (#12, #15, #16), CR-501 and CR-601 are fixed a
 
 **Gap Report Generated:** 2026-11-30
 **Detailed Verification Log:** See `task.335.dod.1.develop-next-ticks-inside-the-item-pr.md` for complete verification evidence.
+
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.335.qa.7.develop-next-ticks-inside-the-item-pr.md`
+**Gate File**: `task.335.gate.7.develop-next-ticks-inside-the-item-pr.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100. 7 QA cycles; the loop limit was reached at gate 6 and the owner granted one more cycle.
+
+All Definition of Done criteria have been verified:
+
+✅ **Acceptance Criteria:** 18/18. The run-1 gaps #12, #15 and #16 are closed. #13 and #14 were graded from CI reading 1.
+✅ **Tests & PR:** PR #983. The host requires no reviews, and `task.335.pr-review.2` is APPROVE. CI reading 1 is SUCCESS @ `a87bf4ff9` over 6 checks.
+✅ **Documentation:** `docs/reference/configuration.md:320`, `CHANGELOG.md:21`, and the workflow and runbook docs.
+✅ **Security Review:** PASS. The `--file` boundary probe ran 10 cases with 0 reproduced and 0 escapes.
+⚠️ **Compliance Review:** NOT_APPLICABLE (internal tooling).
+
+**Advisory:** criterion #11's wording ("exactly one" drop/rebase) predates the #12 fix. The behaviour is now at most one, and only on `stale`. The owner may want to reword it.
+
+**Task marked as ACCEPTED on:** 2026-11-30
+
+**Detailed Verification Log:** See `task.335.dod.2.develop-next-ticks-inside-the-item-pr.md` for complete verification evidence and timestamps.
 <!-- change-log-start -->
 ## Change Log
 
@@ -551,6 +578,7 @@ No open issues. The finalise gaps (#12, #15, #16), CR-501 and CR-601 are fixed a
 | 2026-11-30 |  | QA gate FAIL (80/100) — 1 finding | qa-task |
 | 2026-11-30 |  | QA findings fixed — cycle 6 (granted), 1 finding plus 1 advisory (T335-CR-601: no fast-forward onto origin, which HALTs instead; CR-602: the HALT prints both sides and advises a force-push only for an unpushed rebase) | qa-fix |
 | 2026-11-30 |  | QA gate PASS (100/100) — 0 findings | qa-task |
+| 2026-11-30 | 1.4 | DoD passed — accepted (PR #983) | finalise |
 <!-- change-log-end -->
 
 ## Progress Tracking
