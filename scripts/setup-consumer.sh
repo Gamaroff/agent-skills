@@ -120,13 +120,28 @@ touch_file() {
   fi
 }
 
-# ── .env parser ───────────────────────────────────────────────────────────────
-# Read a key from an existing .env without sourcing it.
-# Returns empty string if file absent or key not set.
+# ── credential parser ────────────────────────────────────────────────────────
+# Where the wizard writes live credentials (see write_env_files). Declared here,
+# above env_get, because the prompt helpers read it back: before bug.23 it was
+# defined 350 lines later and env_get looked at ./.env only, so a repo keeping
+# its credentials here was prompted for blank values it already held.
+CRED_FILE=".secrets/tooling.env"
+
+# Read a key from the existing credential files without sourcing them.
+# Searches $CRED_FILE first and ./.env second — the order the installed loaders
+# use — and returns the first NON-EMPTY value, so an empty `KEY=` line in the
+# first file does not hide a real value in the second.
+# Returns empty string if neither file exists or the key is not set.
 env_get() {
-  local key="$1"
-  [[ ! -f ".env" ]] && return
-  grep -E "^${key}=" ".env" 2>/dev/null | head -1 | cut -d'=' -f2- || true
+  local key="$1" file val
+  for file in "$CRED_FILE" ".env"; do
+    [[ -f "$file" ]] || continue
+    val="$(grep -E "^${key}=" "$file" 2>/dev/null | head -1 | cut -d'=' -f2- || true)"
+    if [[ -n "$val" ]]; then
+      printf '%s\n' "$val"
+      return
+    fi
+  done
 }
 
 # Prompt helper that shows an existing plain-text value as default.
@@ -472,7 +487,9 @@ collect_env_vars() {
 # changes here is only where a NEW consumer's credentials land. Until this, the
 # wizard taught every new consumer the location that release exists to move away
 # from.
-CRED_FILE=".secrets/tooling.env"
+#
+# CRED_FILE (".secrets/tooling.env") is declared once, beside env_get near the top
+# of this file, which reads it before this point.
 
 # Credentials in a legacy repo-root .env: report, and never move the file.
 #
