@@ -3,7 +3,7 @@
 **Task**: `task.335.develop-next-ticks-inside-the-item-pr.md`
 **Run Number**: 1
 **Started**: 2026-11-30 10:00
-**Status**: In Progress
+**Status**: Completed
 **Report format**: 2
 
 ---
@@ -37,9 +37,9 @@ Add `developNext.tickVia: in-task-pr` to `/develop-next`: the roadmap or registr
 | 2. review-task             | ✅ Done    | `task.335.review.{N}.{name}.md` exists (or skip logged)               | `task.335.review.1.develop-next-ticks-inside-the-item-pr.md` — 8/10 READY TO IMPLEMENT; 6 Important fixed | —                    | 2026-11-30T10:06Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Inline; 5 phases in 6 commits, 43 new tests, gate green (9,324 pass, 0 fail); audit 24/24 | `.summaries/step-3-iteration-audit-1.json` | 2026-11-30T10:51Z |
 | 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #983: https://github.com/Gamaroff/agent-skills/pull/983 | —                    | 2026-11-30T10:53Z |
-| 5–6. qa-task / qa-fix loop | ✅ Done    | `task.335.qa.{N}.*.md`; `task.335.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 4 cycles, gate 4 PASS 100; Step 5c CONCERNS (no coverage finding) | —                    | 2026-11-30T13:31Z |
-| 7. finalise                | ❌ HALT    | `task.335.dod.{N}.*.md`; task `status: accepted`                      | DoD gaps: `task.335.dod.1.develop-next-ticks-inside-the-item-pr.md` — 3 gaps (#12 medium, #15 low, #16 low); lock held at 7 | —                    |                 |
-| 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
+| 5–6. qa-task / qa-fix loop | ✅ Done    | `task.335.qa.{N}.*.md`; `task.335.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 4 cycles to gate 4 (PASS 100, 5c CONCERNS). Re-entered after the dod.1 gaps: gates 5–6 escalated at the loop limit, the owner granted 1 cycle, gate 7 PASS 100, 5c pr-review.2 APPROVE | —                    | 2026-11-30T13:31Z |
+| 7. finalise                | ✅ Done    | `task.335.dod.{N}.*.md`; task `status: accepted`                      | Run 1 (dod.1): 3 gaps, HALT. Run 2 (`task.335.dod.2.develop-next-ticks-inside-the-item-pr.md`): ACCEPTED, 18/18 | —                    | 2026-11-30T16:20Z |
+| 8. commit-changes          | ✅ Done    | All artifacts committed and pushed                                     | Report committed and pushed | —                    | 2026-11-30T16:24Z |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
 >
@@ -107,6 +107,21 @@ Add `developNext.tickVia: in-task-pr` to `/develop-next`: the roadmap or registr
 - Issue comment `in-review`: posted. GitHub board: in-review → stage-disabled.
 - Post-PR state check (inline `gh pr view`, not the poller subagent): PR #983 state = OPEN. errors = 0.
 - Lock `pr_url` recorded.
+
+### Step 5c — review-pr (after gate 7)
+
+- `/review-pr 983 --no-code` → `task.335.pr-review.2.develop-next-ticks-inside-the-item-pr.md`: ✅ APPROVE, 0 conformance findings, `reviewed_gate` gate.7.
+
+### Step 7 — finalise (run 2)
+
+- Preconditions ok. Re-run scope: scoped (prior-record), 14 re-judged and 4 carried. Re-run-at-head: not-configured.
+- AC first pass: FAIL #15 (low). The CR-501 revert-and-red proof was only in this report and predated CR-601. Re-proved at `a87bf4ff9`: `SKILL.md:449` divergence check → `if false` → the CR-501 and CR-601 block tests went red; after restore, 22/22. Recorded in dod.2 Step 1. The second AC pass found PASS. Only the second answer was merged (verified sha256).
+- Security: probe plan extracted, 10 executed, 0 reproduced, 0 escapes. Compliance N/A. Docs PASS.
+- CI reading 1: SUCCESS @ `a87bf4ff91a5` (6 checks). #13 and #14 graded PASS from it.
+- Acceptance commit `fe7293d5f` (registry ticked), pushed. CI reading 2: SUCCESS (tree-equivalent to 28949a336916) @ `fe7293d5f774`, 6 checks. 6d: CHANGELOG cites (task 335).
+- PR canonical summary: https://github.com/Gamaroff/agent-skills/pull/983#issuecomment-7284605701. DoD body on the PR: https://github.com/Gamaroff/agent-skills/pull/983#issuecomment-7284620957.
+- Issue #970: `done` comment posted, closed (state CLOSED verified). Board `done`: already.
+- Task completed.
 
 ## Issues Log
 
@@ -283,10 +298,29 @@ _Track each QA review/fix cycle._
 
 ## Completion
 
-**Finished**: {populated at end}
-**Final Status**: {Completed / Failed / Escalated}
+**Finished**: 2026-11-30T16:24Z
+**Final Status**: Completed
 **Branch**: feature/task.335.develop-next-ticks-inside-the-item-pr
 **PR**: #983 — https://github.com/Gamaroff/agent-skills/pull/983
-**QA Iterations**: {populated at end}
-**DoD Summary**: {populated after Step 7}
-**Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
+**QA Iterations**: 7 gates (base budget 5 + the 6th after the finalise re-entry + 1 owner-granted cycle)
+**DoD Summary**: `task.335.dod.2.develop-next-ticks-inside-the-item-pr.md` (ACCEPTED, 18/18). Superseded run: `task.335.dod.1.…` (3 gaps).
+**Tracker debt**: none
+
+### Completion Summary
+
+This run implemented `developNext.tickVia: in-task-pr`:
+- the `tick-in-pr.js` engine (`route`, `probe`, `needs-rebase`, `drop`, `refusal`);
+- the `--wording accepted` mode in `roadmap-tick.js` and `registry-tick.js`;
+- the develop-next Step 3/4 in-PR tick blocks, the develop-batch route call, the `tick-in-pr` push-policy site, and the doc sweep.
+
+QA took 7 gates.
+- The first `/finalise` found 3 gaps. #12 was that the pre-tick `needs-rebase` was never called. Fixing it re-entered QA.
+- Cycle 5 surfaced CR-501, a crash between the pre-tick rebase and its push. Its fix introduced CR-601, a fast-forward that could carry outside commits into the merge, and that hit the loop limit at gate 6.
+- The owner granted one cycle. The fast-forward arm was deleted (any origin-only commit now HALTs and both sides are printed), and gate 7 passed 100/100.
+
+`/finalise` run 2 accepted the task. Its first AC pass failed #15 on CR-501's mutation record, so the proof was re-run on the current code and recorded in dod.2.
+
+Notable decisions:
+- a pre-merge tick reads "accepted";
+- the branch is rebased only on `stale`;
+- an outside push HALTs instead of fast-forwarding.
