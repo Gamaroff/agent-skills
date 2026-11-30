@@ -440,6 +440,13 @@ Every command below branches on `VCS` (resolved in Step 0). The GitHub path is u
      [ "$RC" -eq 0 ] || { echo "HALT: tick-in-pr.js probe answered $(printf '%s' "$PROBE" | jq -r '.reason // "nothing"') — the owner decides"; exit 1; }
      case "$(printf '%s' "$PROBE" | jq -r '.reason')" in
        none)
+         # Neither side carries a tick, but the two sides may still differ. A crash between the rebase
+         # below and its push leaves local on rebased commits origin lacks, and a tick written there
+         # could never be pushed (task.335 QA cycle 5, CR-501). Behind origin → fast-forward; diverged → HALT.
+         if ! git merge-base --is-ancestor "origin/$BRANCH" HEAD; then
+           git merge-base --is-ancestor HEAD "origin/$BRANCH" && git merge -q --ff-only "origin/$BRANCH" \
+             || { echo "HALT: local $BRANCH has diverged from origin/$BRANCH (a rebase that was never pushed?) — nothing ticked; the owner checks it, force-pushes it with --force-with-lease to origin/$BRANCH, and re-runs"; exit 1; }
+         fi
          # Before the tick: has the base changed the tick file since this branch left it? Only
          # `stale` rebases (task.335 DoD #12); the base moving elsewhere is no reason to.
          NR=$(command node "$REFS/tick-in-pr.js" needs-rebase --base "$BASE" --file "$FILE" --json); echo "$NR"
@@ -449,8 +456,8 @@ Every command below branches on `VCS` (resolved in Step 0). The GitHub path is u
              git rebase -q "origin/$BASE" \
                || { git rebase --abort; echo "HALT: the rebase onto origin/$BASE conflicts — the owner resolves it; nothing ticked"; exit 1; }
              # Pushed now, before the tick, so origin and local agree and a resume probes `none` again.
-             # A crash between the rebase and this push leaves local ahead of origin: probe answers
-             # `unknown` and HALTs, the same owner path as the refusal block's (CR-301).
+             # A crash between the rebase and this push leaves local diverged from origin: probe still
+             # answers `none`, and the divergence check above HALTs and names the owner's push (CR-501).
              [ "$(bash "$REFS/push-policy.sh" --site tick-in-pr)" = defer ] \
                || git push -q --force-with-lease="$BRANCH" origin "HEAD:$BRANCH" \
                || { echo "HALT: the rebased branch could not be pushed — the owner pushes it (git push --force-with-lease origin HEAD:$BRANCH) and re-runs"; exit 1; } ;;

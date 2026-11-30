@@ -547,6 +547,7 @@ Cycle 5 re-entered QA after finalise DoD 1. Gaps #12, #15 and #16 are fixed, and
 | 2026-11-30 |  | DoD incomplete — 3 gaps identified | finalise |
 | 2026-11-30 |  | Finalise gaps fixed — #12 (refusal and pre-tick rebase gated on `needs-rebase` `stale`; design text amended to match), #15 (mutation proofs recorded), #16 (row template in configuration.md) | qa-fix |
 | 2026-11-30 |  | QA gate CONCERNS (90/100) — 1 finding | qa-task |
+| 2026-11-30 |  | QA findings fixed — cycle 5, 1 finding (T335-CR-501: the tick block checks local against origin before ticking; behind → fast-forward, diverged → HALT naming the owner's push) | qa-fix |
 <!-- change-log-end -->
 
 ## Progress Tracking

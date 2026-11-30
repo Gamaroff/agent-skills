@@ -229,6 +229,7 @@ _Track each QA review/fix cycle._
 **Action**: Running qa-fix
 
 - Scoped re-review: files changed since gate 4, head f4b2fc315. Reviewer `duration_ms` 76892. The probe re-run gave 10 executed / 0 escaped. DoD #12, #15 and #16: FIXED. CI on 8294b1f66: pending. PR comment and tracker comment `qa-gate-5`: posted.
+- qa-fix 5 (T335-CR-501): the tick block now checks `origin/$BRANCH` against HEAD on `none`, before `needs-rebase`. Behind → `merge --ff-only`. Diverged → HALT naming `git push --force-with-lease origin HEAD:$BRANCH`. The pre-tick comment is corrected. Two block tests: the crash between the rebase and the push (HALT, nothing ticked, then one tick after the owner's push), and local behind origin (fast-forward, tick on origin's tip). mutation-proven: the check disabled (`if false && …`) → both new tests red → covered. Blocks suite 22/22.
 
 ---
 

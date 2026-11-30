@@ -333,6 +333,60 @@ test("pre-tick needs-rebase `stale` with a conflict: the rebase is aborted, noth
   assert.equal(f.state().tickCommit, undefined);
 });
 
+test("a crash between the pre-tick rebase and its push: the resume HALTs on the divergence, ticks nothing and names the owner's push; after that push it ticks once (task.335 QA cycle 5, CR-501)", (t) => {
+  const f = fixture(t);
+  f.advanceBase(
+    (o) =>
+      writeFileSync(
+        join(o, ROADMAP),
+        `${readFileSync(join(o, ROADMAP), "utf8")}\n`,
+      ),
+    "roadmap moved",
+  );
+  // The crash: the block's rebase ran, its force-push did not.
+  f.g("fetch", "-q", "origin", "develop");
+  f.g("rebase", "-q", "origin/develop");
+  const rebased = f.g("rev-parse", "HEAD");
+  f.writeTickFiles();
+  const r = f.sh(bind(blocks().tick));
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.match(
+    r.out,
+    /HALT: local feature\/task\.1\.x has diverged from origin\/feature\/task\.1\.x .*force-pushes it with --force-with-lease to origin\/feature\/task\.1\.x/,
+  );
+  assert.equal(f.g("rev-parse", "HEAD"), rebased, "nothing ticked");
+  assert.equal(f.state().tickCommit, undefined);
+  // The owner's push, as the HALT names it; the tick block then ticks once.
+  f.g("push", "-q", `--force-with-lease=${BRANCH}`, "origin", `HEAD:${BRANCH}`);
+  f.writeTickFiles();
+  const again = f.sh(bind(blocks().tick));
+  assert.equal(again.code, 0, again.out + again.err);
+  assert.match(again.out, /"reason":"fresh"/);
+  assert.equal(f.g("rev-parse", "HEAD^"), rebased);
+  const head = f.g("rev-parse", "HEAD");
+  assert.equal(git(f.up, "rev-parse", `refs/heads/${BRANCH}`), head, "pushed");
+  assert.equal(leadRows(readFileSync(join(f.wt, ROADMAP), "utf8")).length, 1);
+});
+
+test("the tick block on `none` with local behind origin: fast-forwards, then ticks on origin's tip", (t) => {
+  const f = fixture(t);
+  const work = f.g("rev-parse", "HEAD");
+  writeFileSync(join(f.wt, "more.txt"), "pushed from elsewhere\n");
+  f.g("add", "more.txt");
+  f.g("commit", "-q", "-m", "more");
+  f.g("push", "-q", "origin", `HEAD:${BRANCH}`);
+  const tip = f.g("rev-parse", "HEAD");
+  f.g("reset", "-q", "--hard", work); // local now lags origin
+  f.writeTickFiles();
+  const r = f.sh(bind(blocks().tick));
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.equal(f.g("rev-parse", "HEAD^"), tip, "ticked on origin's tip");
+  assert.equal(
+    git(f.up, "rev-parse", `refs/heads/${BRANCH}`),
+    f.g("rev-parse", "HEAD"),
+  );
+});
+
 test("the tick block on a resume (`on-branch`): no second tick, no commit, tickCommit kept", (t) => {
   const f = fixture(t);
   f.writeTickFiles();
