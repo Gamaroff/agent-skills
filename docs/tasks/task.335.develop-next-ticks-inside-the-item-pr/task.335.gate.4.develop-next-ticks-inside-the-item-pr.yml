@@ -1,0 +1,70 @@
+schema: 2
+task: 'task.335.develop-next-ticks-inside-the-item-pr'
+task_title: 'develop-next ticks inside the item PR'
+gate: PASS
+status_reason: 'T335-CR-301 is fixed: the refusal-recovery comments say which HALTs a resume fast-forwards, the post-rebase push HALT names the owner''s recovery, and a committed test that was mutation-proved covers refuse → unknown → owner push → one re-tick. The cycle-4 review verified each claim and found one low wording cleanup.'
+reviewer: 'QA Engineer'
+head: 'f4b2fc315fc04e57517b02a17ea69f991557a1a3'
+updated: '2026-11-30T13:27:01Z'
+
+top_issues: []
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 9335
+  phases_verified: '5/5'
+  trace:
+    phases_covered: [0, 1, 2, 3, 4]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 10
+    escaped: 0
+    boundary: true
+    boundary_signals: ["never"]
+    notes: 'Unchanged since cycle 2: security-probe cli tick-in-pr.js needs-rebase --file, path sink, 10 executed, 0 escaped (run record task.335.qa.1.security-probe-tick-in-pr.run.json). No engine code changed since.'
+  performance:
+    status: PASS
+    notes: 'No change.'
+  reliability:
+    status: PASS
+    notes: 'Every merge-refusal recovery path fails closed and is named. A HALT at the fetch or an aborted rebase resumes by fast-forward (tested). A post-rebase push failure HALTs with the owner''s recovery named (tested). A part-way retry ends at the spent-retry HALT, which now says the owner resolves the branch. The cycle-4 reviewer traced the owner-push recovery through the Step 0.1 resume route.'
+  maintainability:
+    status: PASS
+    notes: 'Comments match the blocks; one low wording cleanup open (future).'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'CR-401 (cleanup, low): the refusal-block and tick-block comments (SKILL.md:723, 461) say a HALT at `drop` leaves local behind origin; a refused drop resets nothing, so it is a crash after a successful drop that does. Reword.'
+      refs: ['skills/develop-next/SKILL.md']
+      remedy: unverified
+    - action: 'CR-305 (cleanup): add a push-policy `defer` variant and a follow-on refusal run to the CR-201 resume test; assert tickCommit is rewritten after the owner-push re-tick.'
+      refs: ['shared/resources/tests/tick-in-pr-blocks.test.mjs']
+      remedy: unverified
+    - action: 'CR-302 (advisory): a resume after a transient fetch failure past drop ends at the spent-retry HALT (owner resolves); a resume could instead re-enter the refusal block''s fetch/rebase/push. Design choice for a follow-up.'
+      refs: ['skills/develop-next/SKILL.md']
+      remedy: unverified
+    - action: 'CR-204 (low): the registry hasTick reads only the first PR note in a row.'
+      refs: ['shared/resources/tick-in-pr.js']
+      remedy: unverified
+    - action: 'develop-batch SKILL.md changed block (route --skill develop-batch) is executed by no committed test; the engine answer is unit-tested.'
+      refs: ['skills/develop-batch/SKILL.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []

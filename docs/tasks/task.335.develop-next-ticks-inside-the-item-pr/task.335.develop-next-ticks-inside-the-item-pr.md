@@ -474,27 +474,27 @@ Deviations from the plan are recorded in the implementation report's Step 3 log:
 
 ## QA Testing Results
 
-**QA Status**: CONCERNS
+**QA Status**: PASS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-11-30
-**Quality Score**: 80/100
-**Gate Decision**: CONCERNS
+**Quality Score**: 100/100
+**Gate Decision**: PASS
 
 ### QA Report
 
-- **Full Report**: [task.335.qa.3.develop-next-ticks-inside-the-item-pr.md](./task.335.qa.3.develop-next-ticks-inside-the-item-pr.md)
-- **Gate File**: [task.335.gate.3.develop-next-ticks-inside-the-item-pr.yml](./task.335.gate.3.develop-next-ticks-inside-the-item-pr.yml)
+- **Full Report**: [task.335.qa.4.develop-next-ticks-inside-the-item-pr.md](./task.335.qa.4.develop-next-ticks-inside-the-item-pr.md)
+- **Gate File**: [task.335.gate.4.develop-next-ticks-inside-the-item-pr.yml](./task.335.gate.4.develop-next-ticks-inside-the-item-pr.yml)
 
 ### Test Coverage Summary
 
-- **Tests Executed**: 9334
+- **Tests Executed**: 9335
 - **Phases Verified**: 5/5
 - **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
 
-T335-CR-201 is fixed for the drop, fetch and rebase-abort HALTs. One medium finding is open (T335-CR-301): a HALT after a successful rebase reads as `unknown`, so the comments overclaim and the recovery is undocumented.
+No open issues. Across four cycles, QA fixed 6 gating findings. Advisory follow-ups are recorded in the gate's `recommendations.future`: a comment wording fix, `defer` test variants, automatic re-entry after a part-way retry, the registry first-note match, and the develop-batch block test.
 
 ## Change Log
 
@@ -514,6 +514,7 @@ T335-CR-201 is fixed for the drop, fetch and rebase-abort HALTs. One medium find
 | 2026-11-30 |  | QA findings fixed — cycle 2, 1 finding plus 2 advisory (tick block fast-forwards a branch left behind origin's tick; registry fallback and `ticked` writer wording) | qa-fix |
 | 2026-11-30 |  | QA gate CONCERNS (80/100) — 1 finding | qa-task |
 | 2026-11-30 |  | QA findings fixed — cycle 3, 1 finding plus 3 advisory (refusal-recovery comments bounded; post-rebase push HALT names the owner's recovery and is tested; spent-retry HALT reworded) | qa-fix |
+| 2026-11-30 |  | QA gate PASS (100/100) — 0 findings | qa-task |
 <!-- change-log-end -->
 
 ## Progress Tracking
