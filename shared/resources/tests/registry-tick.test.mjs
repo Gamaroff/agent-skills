@@ -364,7 +364,10 @@ test("no argument can make the tick conditional on pipeline mode", () => {
   // needs the same argument made for it. `--bug-status` (task 219) selects a
   // third write to a different registry; a task document still ticks.
   // `--stage` (task 245) adds an index write AFTER the tick; the tick itself
-  // is unchanged and still runs unconditionally.
+  // is unchanged and still runs unconditionally. `--wording` (task.335) is a
+  // third `--annotate` operand — it picks the note's word, `merged` or
+  // `accepted` — and is a usage error (exit 2) without `--annotate`, so it
+  // cannot reach the Status tick at all.
   assert.deepEqual(
     flags,
     [
@@ -378,6 +381,7 @@ test("no argument can make the tick conditional on pipeline mode", () => {
       "--pr",
       "--registry",
       "--stage",
+      "--wording",
     ],
     "registry-tick accepts no flag that makes the Status tick conditional; --annotate selects a different write, it does not skip this one",
   );
@@ -2445,5 +2449,93 @@ test("--stage: a registry with an unmerged index entry is `unmerged`, exit 0, in
     assert.equal(c.g("ls-files", "-s", "--", rel), before);
   } finally {
     rmSync(c.dir, { recursive: true, force: true });
+  }
+});
+
+// ── task.335: `--annotate --wording merged|accepted` ─────────────────────────
+
+const annotateArgs = (dir, f, pr, wording) => [
+  "--annotate",
+  "--file",
+  path.relative(dir, f),
+  "--pr",
+  String(pr),
+  ...(wording === undefined ? [] : ["--wording", wording]),
+];
+
+test("annotate --wording accepted writes `PR #n accepted`; the default and `merged` write `PR #n merged` (task.335)", () => {
+  for (const [wording, want] of [
+    [undefined, "PR #420 merged"],
+    ["merged", "PR #420 merged"],
+    ["accepted", "PR #420 accepted"],
+  ]) {
+    const { dir } = sandbox([row(50, "alpha", "accepted")]);
+    try {
+      const f = writeDoc(dir, 50, "alpha", { status: "accepted" });
+      const res = run(dir, annotateArgs(dir, f, 420, wording));
+      assert.equal(res.reason, "annotated", String(wording));
+      const cells = annotatedRow(dir, "docs/tasks/task-registry.md", 50).split(
+        "|",
+      );
+      assert.equal(cells[8].trim(), want, String(wording));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+test("annotate: a note in either wording is `already` to a re-run in either wording, registry byte-identical (task.335)", () => {
+  for (const first of ["merged", "accepted"])
+    for (const second of ["merged", "accepted"]) {
+      const { dir, registry } = sandbox([row(51, "beta", "accepted")]);
+      try {
+        const f = writeDoc(dir, 51, "beta", { status: "accepted" });
+        assert.equal(
+          run(dir, annotateArgs(dir, f, 421, first)).reason,
+          "annotated",
+        );
+        const before = readFileSync(registry, "utf8");
+        const res = run(dir, annotateArgs(dir, f, 421, second));
+        assert.equal(res.reason, "already", `${first} → ${second}`);
+        assert.equal(readFileSync(registry, "utf8"), before);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    }
+});
+
+test("--wording: a value other than merged/accepted, or --wording without --annotate, exits 2 and writes nothing (task.335)", () => {
+  const { dir, registry } = sandbox([row(52, "gamma", "accepted")]);
+  try {
+    const f = writeDoc(dir, 52, "gamma", { status: "accepted" });
+    const before = readFileSync(registry, "utf8");
+    for (const args of [
+      annotateArgs(dir, f, 422, "bogus"),
+      annotateArgs(dir, f, 422, "Accepted"),
+      ["--file", path.relative(dir, f), "--wording", "accepted"],
+      [
+        "--annotate",
+        "--file",
+        path.relative(dir, f),
+        "--pr",
+        "422",
+        "--wording",
+      ],
+    ]) {
+      let status = 0;
+      try {
+        execFileSync(process.execPath, [CLI, ...args, "--json"], {
+          cwd: dir,
+          encoding: "utf8",
+          stdio: "pipe",
+        });
+      } catch (e) {
+        status = e.status;
+      }
+      assert.equal(status, 2, args.join(" "));
+    }
+    assert.equal(readFileSync(registry, "utf8"), before);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });

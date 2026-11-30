@@ -1,0 +1,76 @@
+schema: 2
+task: 'task.335.develop-next-ticks-inside-the-item-pr'
+task_title: 'develop-next ticks inside the item PR'
+gate: CONCERNS
+status_reason: 'Cycle 1 findings are fixed and verified: Step 4 in-task-pr confirm is a tested block, and tick-in-pr.js has an executed probe (10, 0 escaped). The cycle-2 refute pass found one medium, high-confidence defect: a merge-refusal HALT after `drop` strands the resume, because probe answers on-branch for a local branch that lags the ticked origin and the tick block push then fails non-fast-forward.'
+reviewer: 'QA Engineer'
+head: '5b83044c009406726d3cdcd1391b0aeb2d5a16bf'
+updated: '2026-11-30T12:35:56Z'
+
+top_issues:
+  - id: 'T335-CR-201'
+    severity: medium
+    file: 'shared/resources/tick-in-pr.js'
+    finding: 'probe (tick-in-pr.js:273) answers `on-branch` when the local item branch is a strict ancestor of an origin tip that carries the tick. The Step 3 refusal block can leave exactly that state: it HALTs after `drop` when `git fetch` fails or the rebase conflicts (`git rebase --abort` returns to the dropped HEAD), or it crashes before the force-push. On resume the tick block runs `git push origin HEAD:$BRANCH` from the ancestor HEAD, git rejects it as non-fast-forward, and the block HALTs with "tickCommit not recorded" on every re-run. Under `defer` the head-SHA check HALTs instead. The SKILL.md comment (around line 712) that probe answers `unknown` in this window is false. This is cycle 1 advisory CR-2, now high confidence with a reachable crash path. origin: code-review (category bug, confidence high), promoted by code_review_blocking; not reproduced by execution.'
+    suggested_action: 'When local is a strict ancestor of an origin tip that carries the tick, either fast-forward it (`git merge --ff-only origin/<branch>`) before the push and head-SHA check, or have probe answer `unknown` with a reset hint. Correct the comment. Add a block test that resumes the tick block after the refusal block''s rebase-abort HALT.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 80
+
+evidence:
+  tests_reviewed: 9333
+  phases_verified: '5/5'
+  trace:
+    phases_covered: [0, 1, 2, 3, 4]
+    phases_with_issues: [3]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 10
+    escaped: 0
+    boundary: true
+    boundary_signals: ["never"]
+    notes: 'security-probe cli:shared/resources/tick-in-pr.js needs-rebase --file {input}, sink path, fixture tests/fixtures/tick-in-pr-probe-setup.sh: verdict engages, 10 executed, 0 reproduced, 0 escaped (path.null-byte errored, argv cannot carry NUL). Run record task.335.qa.1.security-probe-tick-in-pr.run.json. git is spawned with argument arrays and the parser refuses leading-dash values.'
+  performance:
+    status: PASS
+    notes: 'One PR and one quality-gate run per item under in-task-pr. Drop/rebase only on stale; BLOCKED waits.'
+  reliability:
+    status: CONCERNS
+    notes: 'Failed reads fail closed (unknown/halt). The resume after a refusal-block HALT strands (T335-CR-201); it fails closed, but every re-run HALTs until the operator resets the branch by hand.'
+  maintainability:
+    status: PASS
+    notes: 'One recogniser for both wordings; pure decideRoute/classifyMergeState; Step 4 confirm now a tested block; bundle:check clean.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T335-CR-201 (resume after a refusal-block HALT strands the tick block).'
+      refs: ['shared/resources/tick-in-pr.js', 'skills/develop-next/SKILL.md']
+  future:
+    - action: 'CR-202 (medium/low, advisory): Step 4 says the task-registry arm "annotates through the pr route", but the arm as written pushes straight to the base, and the pr changes are scoped to tickVia pr. State that an in-task-pr registry fallback applies the tickVia pr changes.'
+      refs: ['skills/develop-next/SKILL.md']
+      remedy: unverified
+    - action: 'CR-203 (low/medium, advisory): the claim that Step 4 is "the only writer of ticked: true" under in-task-pr is false. On resume, Step 0.1 row reconciliation sets ticked: true from the row id alone and routes to Step 5, skipping the --check that would HALT on a row ticked for another PR. Correct the wording, or route in-task-pr resumes to the Step 4 block.'
+      refs: ['skills/develop-next/SKILL.md']
+      remedy: unverified
+    - action: 'CR-204 (low/low, advisory): the registry arm of hasTick reads only the first PR #N merged|accepted phrase; a row naming an earlier PR first reads as none. Same as cycle 1 advisory CR-3. Match every PR #N (merged|accepted) occurrence.'
+      refs: ['shared/resources/tick-in-pr.js']
+      remedy: unverified
+    - action: 'develop-batch SKILL.md changed block (route --skill develop-batch) is executed by no committed test; the engine answer is unit-tested.'
+      refs: ['skills/develop-batch/SKILL.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T335-CR-201 resolved']

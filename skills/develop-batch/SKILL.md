@@ -48,7 +48,7 @@ batch runs never diverge), plus one batch-only key. Every key has a default:
 | `developNext.baseBranch`         | `develop`                                        | Steps 0, 2, 3     |
 | `developNext.qualityGateCommand` | `npm run ci`                                     | Step 3 merge gate |
 | `developNext.mergeStrategy`      | `merge` (one of `merge` / `squash` / `rebase`)   | Step 3            |
-| `developNext.tickVia`            | `push` (or `pr`)                                 | Step 3            |
+| `developNext.tickVia`            | `push` (or `pr`; `in-task-pr` reads as `pr`)     | Step 3            |
 | `developBatch.maxParallel`       | `4`                                              | Step 2            |
 | `developBatch.requireTouches`    | `false`                                          | Step 1            |
 | `developBatch.resources`         | *(unset — one implicit resource)*                | Step 2            |
@@ -649,7 +649,13 @@ merge gate (Step 3) and acceptance record (Step 4) verbatim per item:
    `.agents/skills/develop-batch/references/` (`references/tick-pr.sh`): `start` before the edit, `open`
    in place of the push, then `merge`, which runs the quality gate itself, **before the next item's
    rebase**; `landed`, and `finish` when there is nothing to commit, as that section says. A refused
-   merge halts the item with `merged: true, ticked: false`:
+   merge halts the item with `merged: true, ticked: false`. **`developNext.tickVia: in-task-pr`** is not
+   supported in a batch yet (task 336): ask the engine, log its answer, and take the `pr` route as above.
+   ```bash
+   command node .agents/skills/develop-batch/references/tick-in-pr.js route --tick-via in-task-pr \
+     --skill develop-batch --json   # → {"reason":"pr","why":"batch-unsupported",…}: log it, tick via `pr`
+   ```
+   Then:
    - **`source: roadmap`** — tick the row and append its Change Log row with `roadmap-tick.js`,
      exactly as `develop-next` Step 4 § `item.source` = `roadmap` step 1 says (the two Write-tool
      files, the fenced block, and what each `reason` routes to), with the script at

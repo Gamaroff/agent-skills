@@ -4,6 +4,36 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+## [v0.71.0] - 2026-11-30
+
+### Fixed
+
+- **The setup wizard's credential prompts now find values already held in `.secrets/tooling.env` (bug 23).**
+  `env_get` in `scripts/setup-consumer.sh` read only `./.env`, so a repo that keeps its credentials in
+  `.secrets/tooling.env` (where the wizard itself has written them since task 48) was prompted for blank
+  values it already had, and pressing Enter returned an empty string. `env_get` now reads
+  `.secrets/tooling.env` first and `.env` second, the order the installed loaders use, and takes the
+  first non-empty value. `prompt_secret` shows `[currently set — Enter to keep]` and `prompt_plain`
+  shows the stored value as its default again. Regression tests in
+  `shared/resources/tests/setup-consumer-prompt-defaults.test.mjs` drive both helpers against a repo that
+  holds only `.secrets/tooling.env`.
+
+### Added
+
+- **`/develop-next` can tick inside the item's own PR: `developNext.tickVia: in-task-pr`** (task 335).
+  The roadmap tick, or the task-registry note, becomes the item branch's last commit, so it reaches the
+  base with the item's merge and the separate post-merge tick (a push, or a docs PR and its CI) goes
+  away. Because it is written before the merge it uses a new `accepted` wording: `roadmap-tick.js` and
+  `registry-tick.js --annotate` take `--wording merged|accepted` (default `merged`, byte-identical to
+  before), and every reader (the tick engines, `select-next.mjs`'s `mergedPrNote`) recognises both. A
+  new engine, `tick-in-pr.js`, holds the decisions: `route` (epic-integration PRs and `/develop-batch`
+  fall back to `pr`), `probe` (is the tick already on the item branch; a failed read is never "no"),
+  `needs-rebase` (the branch is rebased before the tick only when the base changed the tick file),
+  `drop` and `refusal` (a merge refused because another tick reached the base first is dropped,
+  rebased and re-ticked once; a `DIRTY` or `BEHIND` refusal where the base moved only outside the
+  tick file halts; `BLOCKED` waits; anything else halts). New push-policy site
+  `tick-in-pr` (rule `reader`).
+
 ## [v0.70.0] - 2026-11-30
 
 ### Added
