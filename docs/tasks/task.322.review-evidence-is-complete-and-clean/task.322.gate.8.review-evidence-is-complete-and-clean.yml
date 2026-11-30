@@ -1,0 +1,65 @@
+schema: 2
+task: 'task.322.review-evidence-is-complete-and-clean'
+task_title: 'QA lists every new test, and reviewers end only their own processes'
+gate: FAIL
+status_reason: 'T322-QA-18 and -20 are fixed, and T322-QA-19 is fixed for a skipped describe, but the same gap reproduces for a skipped test() that holds subtests: tap exits 0 and lists nothing (high). The granted final budget (8) is spent.'
+reviewer: 'QA Engineer'
+head: '0aba1b39713604be2a01760864624db17c2c26f9'
+updated: '2026-11-29T06:15:00Z'
+
+top_issues:
+  - id: 'T322-QA-21'
+    severity: high
+    file: 'shared/resources/red-first.js'
+    finding: 'The T322-QA-19 exemption in newTests keys on `l.suite`, so a skipped `test()` that holds subtests (node writes one `ok 1 - p # SKIP`, `type: ''test''`, and never runs its body) is still subtracted against the base entry of the same name (reproduced on node 26: base test p with subtest c; head test.skip p with subtests c and c2 → rc 0, `0 new test(s)`, []; `p > c2` is never listed). Origin: code-review CR-1, reproduced by QA.'
+    suggested_action: 'Never subtract any childless entry that carries a SKIP or TODO directive, suite or test, and add a real-node test for the skipped test() with subtests.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 70
+
+evidence:
+  tests_reviewed: 35
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: [1]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: internal
+    internal_reason: 'shared/resources/red-first.js#check reads only artefacts this pipeline writes — the names file the mutation-proving.md listing block writes and the QA report this skill writes; no corpus sink models a QA-report table, and markdown-structure models the implementation report, whose legitimate cases this check would refuse as the wrong document.'
+    boundary_signals: []
+    notes: 'Unchanged from earlier cycles.'
+  performance:
+    status: PASS
+    notes: 'Unchanged.'
+  reliability:
+    status: FAIL
+    notes: 'T322-QA-21: a skipped test() with subtests hides a new subtest at exit 0.'
+  maintainability:
+    status: CONCERNS
+    notes: 'red-first.js HIGH in gates 4 to 8. This one is the T322-QA-19 fix applied to suites only, not a new mechanism.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Budget spent, and accept-qa-residual.sh refuses a FAIL gate, so the pre-agreed waive cannot be recorded. Owner decision: finish T322-QA-19 (one condition: drop `l.suite` from the exemption, plus one test), or hold #976 open behind a follow-up task.'
+      refs: ['shared/resources/red-first.js']
+  future: []
+
+deployment_readiness:
+  staging: BLOCKED
+  production: BLOCKED
+  conditions: ['T322-QA-21 fixed and gated, or an owner decision on how to ship with it']

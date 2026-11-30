@@ -122,6 +122,7 @@ Inputs (job `env`):
 | --- | --- | --- |
 | `CI_WORKFLOW_PATH` | yes | This workflow's own path, e.g. `.github/workflows/ci.yml`. Its successful `pull_request` runs are the evidence. |
 | `DOCS_PATTERNS` | no | Space-separated shell `case` patterns. Default `*.md docs/*`. Set but empty means nothing is docs. |
+| `CODE_PATTERNS` | no | Same syntax, read **first**: a path matching one is code whatever `DOCS_PATTERNS` says. Default `scripts/* */scripts/* test/* */test/* tests/* */tests/* __tests__/* */__tests__/* *.test.* *.spec.*`. Set but empty means no path is always code (the behaviour before task.324). |
 | `EVENT_NAME`, `EVENT_ACTION`, `BASE_REF`, `BEFORE_SHA`, `AFTER_SHA`, `GITHUB_TOKEN` | yes | From the event, as the snippet passes them. |
 | `CI_OK_LOOKUP_FILE` | **never** | Tests only: replaces the API call. A workflow that sets it decides from a file. |
 
@@ -151,7 +152,9 @@ The patterns are shell `case` patterns, and in a `case` pattern `*` matches `/`.
 `docs/examples/ci/github-actions/docs-set-parity.test.js` checks behaviour instead: the template's
 default and the pipeline rule's default (`["**/*.md", "docs/**"]`) give the same answer on a fixed
 path list (`skills/x/SKILL.md`, `docs/a/b.yml`, `README.md`, `.github/workflows/ci.yml`,
-`src/a.ts`).
+`src/a.ts`). The `CODE_PATTERNS` default diverges on purpose: scripts and test files are code here
+and docs to the pipeline rule. The test lists those paths one by one (`DIVERGENT_PATHS`). To match
+it there, add exclusions such as `- "!scripts/**"` to `ci.docsOnly.patterns`.
 
 If you widen or narrow one, do the same to the other. A path that CI calls docs and the pipeline
 calls code costs a wait. A path that the pipeline calls docs and CI calls code costs a run, **and the
@@ -189,17 +192,28 @@ DOCS_PATTERNS: "docs/tasks/* docs/prd/* docs/bugs/*"
 ```
 
 - **`scripts/` and test directories are never docs**, Markdown included. Heavy jobs run the first, and
-  fixtures live in the second. A `*.md` pattern covers both, so leave it out unless the searches show
-  that no test reads a `.md` file.
+  fixtures live in the second. The `CODE_PATTERNS` default keeps both code, and `*.test.*` and
+  `*.spec.*` files too, however wide `DOCS_PATTERNS` is. Setting `CODE_PATTERNS` replaces that
+  default, so keep its entries when you add your own.
 - **Listing fails safe.** A path nobody listed is code, so a new directory runs the suite until
   someone decides otherwise.
-- **A pattern cannot exclude.** `!docs/catalogue.md` excludes nothing. To keep one file of a directory
-  as code, list its siblings and leave it out.
+- **Exclude with `CODE_PATTERNS`, not with `!`.** In `DOCS_PATTERNS`, `!docs/catalogue.md` excludes
+  nothing. To keep one file of a docs directory as code, list it in `CODE_PATTERNS`:
+  `CODE_PATTERNS: "docs/catalogue.md scripts/* */scripts/* test/* */test/* tests/* */tests/* __tests__/* */__tests__/* *.test.* *.spec.*"`.
 - **Mirror the list in `ci.docsOnly.patterns`**, in its own syntax (`docs/tasks/**`). The default there
   is on, and as wide as this one
-  ([The docs-only CI rule](../reference/configuration.md#the-docs-only-ci-rule)).
+  ([The docs-only CI rule](../reference/configuration.md#the-docs-only-ci-rule)). That list **can**
+  exclude: `- "!docs/catalogue.md"` beside `- "docs/**"` keeps the one file as code, in any order, so
+  the pipelines wait for CI when it changes. Only `*`, `**` and `?` are wildcards there; every
+  other character matches itself. A list of exclusions only, a bare `!`, an exclusion whose path is
+  not in git's form (`! docs/x.md`, `!./docs/x.md`, `!/docs/x.md`, `!docs/dir/`, a leading space)
+  and an exclusion with braces, a character class, an extglob group (`@(`, `!(` or `+(`) or a `|`
+  (`!docs/{a,b}.md`, `!@(x)`) are refused. Write a directory
+  as `!docs/dir/**`, and list several files one exclusion each. For a file whose name holds a
+  bracket, write each literal `[` or `]` as `?`: `!docs/blog/?slug?.md` excludes `docs/blog/[slug].md`.
 
-Look again when a test starts to read a new file. Nothing in this template notices that for you.
+Look again when a test starts to read a new file. The guard below notices many of these on the pull
+request that adds the reader, though not all of them.
 
 ## The merge-result trade-off
 
@@ -327,6 +341,81 @@ This template's `classify-changes.sh` takes the second choice: a branch pipeline
 Risk 1 does not exist on GitHub, where `before..after` covers the whole push. Risk 2 does; see
 [`cancel-in-progress`](#cancel-in-progress) for what the push path gives up.
 
+## The guard: `check-ci-skip.mjs`
+
+An optional check that the wiring still holds after people change it.
+It is in `docs/examples/ci/github-actions/`, and it needs only Node. Copy it beside your copy of
+`classify-changes.sh` (`<ci-dir>` below; the snippet uses `scripts/ci`) and run it from the
+repository root:
+
+```bash
+node <ci-dir>/check-ci-skip.mjs --workflow .github/workflows/ci.yml \
+  [--classifier <ci-dir>/classify-changes.sh] \
+  [--light "lint secrets"] [--aggregate ci-ok] [--accept .github/ci-skip-accept.txt]
+```
+
+| Rule | Fails when |
+| --- | --- |
+| 1 gate | a heavy job (any job but `changes`, the aggregate and `--light`) lacks `needs: changes` or one of the two exact gate forms, unless it has no `if:` and needs a gated job |
+| 2 aggregate | the aggregate lacks `if: always()`, does not need `changes` and every heavy job, or no step reads `needs.<job>.result` for one of them |
+| 3 trigger | a workflow (not `--exempt`) runs on push with no `branches:`, with `branches-ignore:`, or on a branch outside `--long-lived` (`main master develop release/**`). A push on `tags:` only passes |
+| 4 never docs | a tracked test file, script, build config or workflow reads as docs |
+| 5 reader | a test or build config names, in a quoted string, a tracked file that reads as docs |
+
+Rules 4 and 5 source your own `classify-changes.sh`, with the patterns its step sees — the
+workflow-level `env:`, then the `changes` job's `env:`, then the `env:` of the classifier step, each
+overriding the last, as GitHub resolves them. The classifier step is **the step the `changes` job's
+`outputs.code` reads** (`${{ steps.<id>.outputs.code }}`), because that step's verdict is what decides
+whether the heavy jobs run. The guard accepts that step in **exactly one shape**, the one the shipped
+snippet uses, and parses no shell:
+
+- its keys are only `id`, `name`, `env` and `run`. An `if:`, `shell:`, `working-directory:` or
+  `continue-on-error:` changes whether or what it runs, and is refused;
+- its `run:` is one line: `bash`, a space, and the path `--classifier` names, written as is (a
+  leading `./` is allowed; `..`, `./` inside the path, or a Unicode space is not). A block, a second
+  command, a flag or another launcher is refused;
+- no `defaults: run` applies at the job or the workflow level;
+- `DOCS_PATTERNS` and `CODE_PATTERNS` appear in the `changes` job **only as keys of its `env:` or of
+  a step's `env:`**. Either name in any value (an `export`, a `$GITHUB_ENV` write, a `shell:`
+  prefix) or under any other key (a `container:` env) is refused. Write the keys in upper case at
+  every `env:` level: the `${{ env.* }}` context, and the environment on a Windows runner, read
+  names without case, so `docs_patterns` could stand in for the variable the guard reads. Lower-case
+  text in a value (a `docs_patterns.txt` file) is not the variable and is not refused.
+
+Other steps may run, lint or print the script freely.
+
+**What the guard promises.** Rules 4 and 5 catch honest wiring mistakes: a snippet edited so the
+guard and the classifier step see different patterns, or the step stops running the classifier.
+They do **not** resist an author hiding a change from the guard. A static read of the workflow
+cannot see everything that changes what bash does, and `LIMITS` names what is out of scope: an
+earlier step that sets the variables without writing their names out (a `uses:` action or a script
+writing `$GITHUB_ENV`), a shell-startup variable in `env:` (`BASH_ENV`, `ENV`, `PATH`,
+`BASH_FUNC_*`, `BASHOPTS`, `SHELLOPTS`), a `container:` image's own environment, or a committed
+symlink in the classifier's path. Review a change to the `changes` job as you would a change to the
+classifier itself.
+
+Exit 0 passes, 1 is a finding, and 2 is a shape the guard cannot read: a flow mapping of jobs, an
+anchor or alias, a tab, a duplicate key, an expression as `DOCS_PATTERNS`, a reusable-workflow job,
+a folded `if:`, an `outputs.code` that does not name one step, a classifier step outside the shape
+above, a double-quoted value in the `changes` job (or one another rule reads) that JSON cannot read
+(`\e`, `\x41`, a literal tab), or a workflow file or directory it cannot open. It never passes what
+it cannot read.
+`--self-test` builds one repository per rule and checks that each rule fires on its own case only.
+
+A reader you have checked goes on the accept list, one per line: `<reader> <path>  # <reason>`.
+A line that matches no finding fails, so the list cannot go stale.
+
+**Run it in a job that is never skipped**, on every pull request: a reader arrives in a code change,
+and a skipped guard sees nothing. It sits beside `changes`, not behind it.
+
+What it cannot see:
+
+- **Rule 2 sees that a result is read, not what is done with it.** A step that reads a failed result
+  and exits 0 passes.
+- **Rule 5 is a search, not a proof.** It cannot see a path built from variables, a script a heavy job
+  runs, or a file read through another file. A bare file name counts against every docs file of that
+  name, so expect findings to check by hand.
+
 ## Adoption prompt
 
 Paste this into an agent session opened in your own repository. It changes CI configuration, so read
@@ -350,7 +439,8 @@ and before you change branch protection or required checks.
    - limit the branch triggers to long-lived branches, and tell me what loses its run;
    - set DOCS_PATTERNS to directories that nothing reads, and ci.docsOnly.patterns in
      skills-config.yaml (if this repository has one) to the same set. scripts/ and test directories
-     are never docs;
+     are never docs; keep the CODE_PATTERNS default, and add to it any docs file a test reads;
+   - GitHub: copy check-ci-skip.mjs and run it in a job that is never skipped, and show me its output;
    - GitHub: the changes job, the gate on each heavy job, an aggregate job that fails when changes
      did not succeed, and the cancel-in-progress block exactly as the snippet has it;
    - Bitbucket: the changes step and the early exit in each heavy step, or Bitbucket's own

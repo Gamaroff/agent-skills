@@ -755,22 +755,29 @@ running the check at all, and should continue into 5b rather than guess:
 | `$CYCLE` | the QA cycle counter from **Loop Setup** — the cycle whose gate was just written |
 | `$HIGH_SEQUENCE_JSON` | the `**HIGH findings**` rows of the `### QA Cycle {N}` entries in QA Iteration History, oldest first, as a JSON array. This is the Convergence check's own recorded sequence; do **not** recount it from the gates |
 | `$LATEST_GATE` | the gate path resolved in **Loop Setup** (`…gate.{N}.{name}.yml`, highest `{N}`) |
-| `$TEST_ARTIFACT_GLOBS_JSON` | `qa.testArtifactGlobs` from the consumer's `skills-config.yaml`, as a JSON array. **Absent ⇒ `[]`**, which matches nothing and is why an unconfigured project never takes this exit |
+| `$TEST_ARTIFACT_GLOBS_JSON` | **Bound by the block itself**, never by hand: its first line runs `qa-test-globs.js`, the one reader of `qa.testArtifactGlobs` (task 323). It prints the JSON array (**absent ⇒ `[]`**, which matches nothing and is why an unconfigured project never takes this exit), or exits 2 with the reason on stderr for a value it cannot read — an inline `[..]` list, a scalar, an entry that is not a string. On exit 2 the classifier does not run, `ROUTE` is `continue`, and the loop goes on into 5b, by the rule above; write the stderr reason in the Decisions Log |
 
 ```bash
-ROUTE_JSON=$(command node -e '
-  const fs = require("fs");
-  const { classifyLoopRoute, describeLoopRoute } =
-    require("./.agents/skills/{develop-story|develop-task}/references/qa-diminishing-returns.js");
-  const r = classifyLoopRoute({
-    cycle:              Number(process.argv[1]),
-    highCounts:         JSON.parse(process.argv[2]),
-    latestGateContent:  fs.readFileSync(process.argv[3], "utf8"),
-    testArtifactGlobs:  JSON.parse(process.argv[4]),
-  });
-  console.log(JSON.stringify({ ...r, message: describeLoopRoute(r) }));
-' "$CYCLE" "$HIGH_SEQUENCE_JSON" "$LATEST_GATE" "$TEST_ARTIFACT_GLOBS_JSON")
-ROUTE=$(printf '%s' "$ROUTE_JSON" | jq -r '.route')
+# The globs, by their one reader (task 323): bound in THIS block, because each block is its own shell.
+ROUTE=continue
+if TEST_ARTIFACT_GLOBS_JSON=$(command node .agents/skills/{develop-story|develop-task}/references/qa-test-globs.js); then
+  ROUTE_JSON=$(command node -e '
+    const fs = require("fs");
+    const { classifyLoopRoute, describeLoopRoute } =
+      require("./.agents/skills/{develop-story|develop-task}/references/qa-diminishing-returns.js");
+    const r = classifyLoopRoute({
+      cycle:              Number(process.argv[1]),
+      highCounts:         JSON.parse(process.argv[2]),
+      latestGateContent:  fs.readFileSync(process.argv[3], "utf8"),
+      testArtifactGlobs:  JSON.parse(process.argv[4]),
+    });
+    console.log(JSON.stringify({ ...r, message: describeLoopRoute(r) }));
+  ' "$CYCLE" "$HIGH_SEQUENCE_JSON" "$LATEST_GATE" "$TEST_ARTIFACT_GLOBS_JSON")
+  ROUTE=$(printf '%s' "$ROUTE_JSON" | jq -r '.route')
+else
+  echo "⚠️ qa.testArtifactGlobs could not be read (reason above) — the route check did not run; continue into 5b and log the reason" >&2
+fi
+echo "ROUTE=$ROUTE"
 ```
 
 Engine source: `shared/resources/qa-diminishing-returns.js` (bundled into each skill as
@@ -1087,11 +1094,12 @@ before it writes another correction.
 re-entry, skip it: there the review's findings are the work, and the gate's residue has already been
 routed. A gate-derived offer would reopen what route 2 or 2b declined.
 
-Its five inputs come from the table below. None is assigned inside the block, and none is bound
-where this section sits: `$CYCLE` is the Loop Setup counter, `$HIGH_SEQUENCE_JSON` and
-`$TEST_ARTIFACT_GLOBS_JSON` are the values the Diminishing-returns exit's table defines, and the
-third-strike snippet above reads `$GATE_N` / `$GATE_N1` without binding them. Substitute each from
-its row before running the block:
+Its five inputs come from the table below. Four are not assigned inside the block, and none of
+them is bound where this section sits: `$CYCLE` is the Loop Setup counter, `$HIGH_SEQUENCE_JSON` is
+the value the Diminishing-returns exit's table defines, and the third-strike snippet above reads
+`$GATE_N` / `$GATE_N1` without binding them. Substitute each from its row before running the block.
+The fifth, `$TEST_ARTIFACT_GLOBS_JSON`, the block binds itself, by the same reader the
+Diminishing-returns exit's block runs (task 323):
 
 | Variable | Where it comes from |
 | :--- | :--- |
@@ -1099,9 +1107,12 @@ its row before running the block:
 | `$HIGH_SEQUENCE_JSON` | the `**HIGH findings**` rows of the `### QA Cycle {N}` entries in QA Iteration History, oldest first, as a JSON array — the same value the Diminishing-returns exit reads; do **not** recount it from the gates |
 | `$GATE_N` | cycle `N`'s gate — the path **Finding the Latest Gate File** resolves (`…gate.{N}.{name}.yml`); the same path the Diminishing-returns exit's table names `$LATEST_GATE` |
 | `$GATE_N1` | cycle `N-1`'s gate (`…gate.{N-1}.{name}.yml`, same directory). **Empty at cycle 1**, which the engine reads as `below-cycle-floor` — do not substitute another gate |
-| `$TEST_ARTIFACT_GLOBS_JSON` | `qa.testArtifactGlobs` as a JSON array, the same value the Diminishing-returns exit reads (**absent ⇒ `[]`**). It lets the engine count a production file and its own test (`<dir>/tests/<stem>.test.<ext>`, or `<stem>-<kind>.test.<ext>` for a named kind such as `differential`, `property` or `fuzz`) as one subject, so a MEDIUM on each is one mechanism, not two files; with `[]` nothing folds and the check reads exactly as before (task.278, obs #120) |
+| `$TEST_ARTIFACT_GLOBS_JSON` | **Bound by the block's first line**, never by hand: `qa-test-globs.js` prints `qa.testArtifactGlobs` as a JSON array (**absent ⇒ `[]`**), the same value the Diminishing-returns exit reads. A value the reader refuses (exit 2, the reason on stderr) folds nothing, and the block says so on stderr; log the reason in the Decisions Log. It lets the engine count a production file and its own test (`<dir>/tests/<stem>.test.<ext>`, or `<stem>-<kind>.test.<ext>` for a named kind such as `differential`, `property` or `fuzz`) as one subject, so a MEDIUM on each is one mechanism, not two files; with `[]` nothing folds and the check reads exactly as before (task.278, obs #120) |
 
 ```bash
+# The globs, by their one reader (task 323). A value it refuses folds nothing: the check still runs.
+TEST_ARTIFACT_GLOBS_JSON=$(command node .agents/skills/{develop-story|develop-task}/references/qa-test-globs.js) \
+  || { TEST_ARTIFACT_GLOBS_JSON="[]"; echo "⚠️  narrowing offer: qa.testArtifactGlobs could not be read (reason above) — nothing folds this cycle" >&2; }
 NARROWING_JSON=$(command node -e '
   const fs = require("fs");
   const { classifyNarrowingResidue, describeNarrowingResidue } =
@@ -1112,8 +1123,10 @@ NARROWING_JSON=$(command node -e '
   let highCounts;
   try { highCounts = JSON.parse(process.argv[2]); } catch { highCounts = process.argv[2]; }
   // A globs value that does not parse folds nothing: the check reads as it did before the fold.
+  // The reader above makes this a backstop; it still says why on stderr (task 323, obs #175).
   let testArtifactGlobs;
-  try { testArtifactGlobs = JSON.parse(process.argv[5] || "[]"); } catch { testArtifactGlobs = []; }
+  try { testArtifactGlobs = JSON.parse(process.argv[5] || "[]"); }
+  catch { testArtifactGlobs = []; console.error("⚠️  narrowing offer: the globs value did not parse — nothing folds"); }
   const r = classifyNarrowingResidue({
     cycle:               Number(process.argv[1]),
     highCounts,

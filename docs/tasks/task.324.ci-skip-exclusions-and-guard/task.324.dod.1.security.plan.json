@@ -1,0 +1,38 @@
+[
+  {
+    "argv": [
+      "--sink",
+      "filename",
+      "--entry",
+      "shell-fn:docs/examples/ci/github-actions/classify-changes.sh#is_docs"
+    ],
+    "cases_file": "task.324.dod.1.security.cases.1.json",
+    "cases_sha256": "90bb44c551b7e1e36171a5d03eb15fba3e32dcfe7950de13c864e231b02deddd"
+  },
+  {
+    "argv": [
+      "--sink",
+      "filename",
+      "--entry",
+      "shell-fn:docs/examples/ci/bitbucket-pipelines/classify-changes.sh#is_docs"
+    ],
+    "cases_file": "task.324.dod.1.security.cases.2.json",
+    "cases_sha256": "90bb44c551b7e1e36171a5d03eb15fba3e32dcfe7950de13c864e231b02deddd"
+  },
+  {
+    "argv": [
+      "--entry",
+      "cli:docs/examples/ci/github-actions/check-ci-skip.mjs",
+      "--argv",
+      "[\"--workflow\",\"{input}\",\"--classifier\",\"docs/examples/ci/github-actions/classify-changes.sh\"]",
+      "--fixture-setup",
+      "shared/resources/tests/fixtures/security-probe/setup-git-repo.sh",
+      "--fixture-copy",
+      "docs/examples/ci/github-actions/classify-changes.sh",
+      "--name",
+      "check-ci-skip --workflow"
+    ],
+    "cases_file": "task.324.dod.1.security.cases.3.json",
+    "cases_sha256": "a93f0d783e3e53d1547b77ec201f6ce0674d917528723e6fb5dfe1703f697ae7"
+  }
+]

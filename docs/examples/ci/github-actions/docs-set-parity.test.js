@@ -5,8 +5,9 @@
  * `/`, and a glob, where `**` crosses directories — so this compares BEHAVIOUR on a fixed path
  * list, never the strings.
  *
- * The fixed list is task.172 § 8's. A deliberate divergence would be spelled out here, path by
- * path; there is none.
+ * The fixed list is task.172 § 8's. A deliberate divergence is spelled out here, path by path:
+ * task.324's `CODE_PATTERNS` default makes scripts and test files code in the template, while the
+ * pipeline rule keeps calling them docs (DIVERGENT_PATHS below).
  */
 "use strict";
 
@@ -36,6 +37,7 @@ const FIXED_PATHS = [
 function templateVerdicts(paths, env = {}) {
   const env2 = { ...process.env, ...env };
   delete env2.DOCS_PATTERNS; // the default is what is compared
+  delete env2.CODE_PATTERNS; // and so is this one's
   const r = spawnSync(
     "bash",
     [
@@ -70,4 +72,27 @@ test("template DOCS_PATTERNS default and task.172 DEFAULT_PATTERNS agree on the 
     ["code", "docs"],
     "the fixed list must hold both docs and code paths",
   );
+});
+
+/**
+ * The deliberate divergence (task.324): path → [template verdict, pipeline verdict]. Each pair is
+ * asserted literally, so the divergence disappearing — either side moving — is red too.
+ */
+const DIVERGENT_PATHS = {
+  "scripts/README.md": ["code", "docs"],
+  "tests/fixtures/a.md": ["code", "docs"],
+  "docs/scripts/build.sh": ["code", "docs"],
+  "docs/x.test.js": ["code", "docs"],
+};
+
+test("template CODE_PATTERNS default diverges from DEFAULT_PATTERNS on scripts and test files, path by path", () => {
+  const paths = Object.keys(DIVERGENT_PATHS);
+  const template = templateVerdicts(paths);
+  const actual = Object.fromEntries(
+    paths.map((p, i) => [
+      p,
+      [template[i], matchesAnyGlob(p, DEFAULT_PATTERNS) ? "docs" : "code"],
+    ]),
+  );
+  assert.deepEqual(actual, DIVERGENT_PATHS);
 });

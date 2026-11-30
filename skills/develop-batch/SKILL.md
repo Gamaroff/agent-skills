@@ -650,12 +650,14 @@ merge gate (Step 3) and acceptance record (Step 4) verbatim per item:
    in place of the push, then `merge`, which runs the quality gate itself, **before the next item's
    rebase**; `landed`, and `finish` when there is nothing to commit, as that section says. A refused
    merge halts the item with `merged: true, ticked: false`:
-   - **`source: roadmap`** — tick the item `[x]` and rewrite its row in the roadmap's
-     accepted-row convention (copy an existing ✅ row's format; if none exists yet, use
-     `✅ **accepted + merged** ([PR #N](url), QA PASS S/100)`); add a Change Log row (next
-     version, same table format, author `Claude`); if an epic completed, update the
-     roadmap's status-snapshot table and the epic's section header the way prior completed
-     epics are recorded. Commit and push:
+   - **`source: roadmap`** — tick the row and append its Change Log row with `roadmap-tick.js`,
+     exactly as `develop-next` Step 4 § `item.source` = `roadmap` step 1 says (the two Write-tool
+     files, the fenced block, and what each `reason` routes to), with the script at
+     `.agents/skills/develop-batch/references/roadmap-tick.js`. Exit 1 halts the item with
+     `merged: true, ticked: false`; `already` commits when `git diff --quiet HEAD -- <roadmapPath>`
+     reports a difference (an uncommitted tick), and otherwise makes no commit and still pushes. If an epic
+     completed, update the roadmap's status-snapshot table and the epic's section header the way
+     prior completed epics are recorded. Commit and push:
      ```bash
      git add <roadmapPath>
      git commit -m "docs(roadmap): tick <id> [x] — <short summary>"

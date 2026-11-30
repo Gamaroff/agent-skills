@@ -525,11 +525,29 @@ PR_SOURCE=$(printf '%s' "$PR_JSON" | jq -r '.source // "none"')
 STORY_TYPE=$(grep '^type:' {story-file} | awk '{print $(2)}' | tr -d '"')
 [ -z "$STORY_TYPE" ] && STORY_TYPE="task"
 
-# Git diff for AC agent (best-effort — empty diff is handled gracefully by the agent)
-DIFF_FILE=".claude/state/pr-diff-$(date +%s).diff"
-[ -n "$PR_NUMBER" ] && gh pr diff "$PR_NUMBER" > "$DIFF_FILE" 2>/dev/null \
-  || git diff HEAD~1 HEAD > "$DIFF_FILE" 2>/dev/null || touch "$DIFF_FILE"
+# The PR's whole change, for the agents (task 321). Exit 1 leaves DIFF_FILE empty and is not a
+# HALT: the agents judge an empty change as "could not be read". Exit 2 is a wrong call.
+# A fixed path, so Step 3e's own shell can bind it again; the reader truncates both files each run.
+DIFF_FILE=".claude/state/finalise-pr.diff"
+DIFF_ARGS=(--out "$DIFF_FILE")
+[ -n "$PR_NUMBER" ] && DIFF_ARGS+=(--pr "$PR_NUMBER")
+DIFF_LINE=$(bash .agents/skills/finalise/references/finalise-diff.sh "${DIFF_ARGS[@]}")
+DIFF_RC=$?
+[ "$DIFF_RC" -ne 2 ] || { echo "HALT: finalise-diff.sh was called wrongly: $DIFF_LINE"; exit 1; }
+printf '**PR diff:** %s\n' "$DIFF_LINE"
 ```
+
+**The diff comes from `references/finalise-diff.sh`, never from `gh pr diff` alone or the last
+commit.** It diffs the merge base of the PR's base branch against the PR's head commit, on either
+forge, and asks the forge only when that head is not in this checkout or adds nothing (a merged
+PR); GitHub only. It writes the patch to `$DIFF_FILE` — without bundled `skills/*/references/`
+copies on `source=merge-base`, with them on `source=forge` — and every changed path, the copies
+included, NUL-delimited to `$DIFF_FILE.names`. When no
+change can be read it prints `unresolved: <reason>` and leaves both files empty; it never falls back
+to `HEAD~1`, which on PR #937 handed the agents 1 file of 250. The line it printed is `DIFF_LINE`:
+Step 3b passes it to the agents that read the patch as `<DIFF_LINE>` (its `source=` says whether the
+patch holds the bundled copies), and Step 3d's Append 1 writes it as `**PR diff:** {DIFF_LINE}` —
+the one place the running summary records it.
 
 **The PR number comes from `references/resolve-pr-number.sh`, never from the document body.** It
 reads, first answer wins: an explicit `--pr`, the PR whose head is the current branch (`pr-read.sh`),
@@ -589,20 +607,25 @@ criterion carries it as a code span; every other criterion keeps its own rule. E
 ```bash
 # RUN BACKGROUNDED (run_in_background): a listed command may be a full suite. The whole run is bounded
 # to 25 minutes (--timeout-seconds 1500, the engine's default), inside the 30-minute wait it marks.
-# INPUTS, substituted into THIS block: {document-path}, and DOD_N as Step 0 bound it.
+# INPUTS, substituted into THIS block: {document-path}, and STEM and DOD_N as Step 0 bound them.
 DOC_PATH="{document-path}"
+STEM="{story.{P}.{E}.{S} | task.{id}}"
 DOD_N="{Step 0's DOD_N}"
-case "$DOC_PATH$DOD_N" in *'{'*) echo "HALT: DOC_PATH and DOD_N must be substituted into this block (an unsubstituted placeholder found)"; exit 1 ;; esac
+case "$DOC_PATH$STEM$DOD_N" in *'{'*) echo "HALT: DOC_PATH, STEM and DOD_N must be substituted into this block (an unsubstituted placeholder found)"; exit 1 ;; esac
+[ -n "$STEM" ] || { echo "HALT: STEM is empty — substitute the work item's filename stem"; exit 1; }
 case "$DOD_N" in ''|*[!0-9]*) echo "HALT: DOD_N ('$DOD_N') is not Step 0's run number"; exit 1 ;; esac
 mkdir -p .claude/state
+# Stem-keyed, like the scope, extract, result and merged files: two items on one run number in one
+# checkout never share a record (task 333, gate 3 CR-3).
+RERUN_AT_HEAD_FILE=".claude/state/finalise-rerun-at-head-${STEM}-${DOD_N}.json"
 bash .agents/skills/finalise/references/set-waiting-on.sh "step-7 re-run at head" --kind task --budget-minutes 30
 command node .agents/skills/finalise/references/finalise-rerun-at-head.js \
-  --doc "$DOC_PATH" --out-dir ".claude/state/finalise-rerun-at-head-${DOD_N}" --json \
-  > ".claude/state/finalise-rerun-at-head-${DOD_N}.json"
+  --doc "$DOC_PATH" --out-dir ".claude/state/finalise-rerun-at-head-${STEM}-${DOD_N}" --json \
+  > "$RERUN_AT_HEAD_FILE"
 RERUN_EXIT=$?
 bash .agents/skills/finalise/references/set-waiting-on.sh --clear
 jq -r '"re-run at head: \(.reason)\(if .message then " — " + .message else "" end)", (.runs[] | "  \(.command) -> \(if .not_started then "not started" elif .timed_out then "timed out" elif .exit_code == null then "did not finish" else "exit \(.exit_code)" end)")' \
-  ".claude/state/finalise-rerun-at-head-${DOD_N}.json"
+  "$RERUN_AT_HEAD_FILE"
 [ "$RERUN_EXIT" -eq 0 ] || { echo "HALT: finalise-rerun-at-head.js (exit $RERUN_EXIT)"; exit 1; }
 ```
 
@@ -611,7 +634,7 @@ jq -r '"re-run at head: \(.reason)\(if .message then " — " + .message else "" 
 | `ran` | Append `run.md` from the out directory to the running summary under `## Step 1` **now** (agent 1 cites its lines; replace an earlier block on a re-run), and pass the absolute path of `run.json` as `<RERUN_AT_HEAD>`. The append is the one exception to "Do NOT write incrementally". A command that failed is data for the grading, never a HALT here. |
 | `none-named`, `not-configured` | Pass `none`. |
 | `dirty-tree` | **HALT.** Uncommitted code, a file the checkout leaves out (a sparse checkout), a listed command that wrote code, or a head that moved means a run would not be the head's; the message names which and when. Commit or discard it and re-run. |
-| `scan-broken`, `usage` | **HALT**: the document, or the `finalise.rerunAtHead` list, cannot be read, or a listed command stands in a criteria section of which the reader returns no criterion, or on an unindented line of a criterion, or after a backtick that has no partner; the message says which. |
+| `scan-broken`, `usage` | **HALT**: the document, or the `finalise.rerunAtHead` list, cannot be read; or the reader returns no criterion and a listed command stands under a criteria heading, or anywhere in the document when nothing says where its criteria are; or one stands on an unindented line of a criterion, or after a backtick that has no partner. The message says which. |
 | `failed` | **HALT**: the engine itself failed; the message says where. |
 
 **Bug mode (`rerun-at-head`):** skip — a bug report has no criteria list.
@@ -634,11 +657,11 @@ mkdir -p .claude/state
 source .agents/skills/finalise/references/newest-numbered.sh || exit 1
 PRIOR_AC_RECORD=$(newest_numbered "{document-directory}" dod -name "${STEM}.dod.*.ac.json")
 RERUN_HEAD=$(git rev-parse HEAD)   # the head this run's agents read; the record stores it
-RERUN_SCOPE_FILE=".claude/state/finalise-rerun-scope-${DOD_N}.json"
+RERUN_SCOPE_FILE=".claude/state/finalise-rerun-scope-${STEM}-${DOD_N}.json"   # stem-keyed: never another item's (task 332)
 # The previous block's record. A criterion it lists is re-judged on that run; another head's is refused.
 command node .agents/skills/finalise/references/finalise-rerun-scope.js scope \
   --doc "{document-path}" --head "$RERUN_HEAD" --prior "$PRIOR_AC_RECORD" \
-  --rerun-at-head ".claude/state/finalise-rerun-at-head-${DOD_N}.json" --json > "$RERUN_SCOPE_FILE"
+  --rerun-at-head ".claude/state/finalise-rerun-at-head-${STEM}-${DOD_N}.json" --json > "$RERUN_SCOPE_FILE"
 case $? in
   0) jq -r '"re-run scope: \(.mode) (\(.reason)) — \(.rejudge | length) to re-judge, \(.carry | length) carried"' "$RERUN_SCOPE_FILE" ;;
   *) echo "HALT: finalise-rerun-scope.js scope failed — see $RERUN_SCOPE_FILE"; exit 1 ;;
@@ -684,7 +707,7 @@ as off would drop an opted-in repository's changelog check with no line saying w
 
 | Agent                | Prompt file                                    | Key substitutions                                            |
 | -------------------- | ---------------------------------------------- | ------------------------------------------------------------ |
-| 1. AC traceability   | `references/finalise-dod-ac-prompt.md`         | `<STORY_FILE>`, `<PR_NUMBER>`, `<STORY_TYPE>`, `<DIFF_FILE>`, `<RERUN_SCOPE>` (Step 3a's `$RERUN_SCOPE`), `<RERUN_AT_HEAD>` (Step 3a's `run.json` path, or `none`) |
+| 1. AC traceability   | `references/finalise-dod-ac-prompt.md`         | `<STORY_FILE>`, `<PR_NUMBER>`, `<STORY_TYPE>`, `<DIFF_FILE>`, `<DIFF_LINE>` (Step 3a's `$DIFF_LINE`), `<RERUN_SCOPE>` (Step 3a's `$RERUN_SCOPE`), `<RERUN_AT_HEAD>` (Step 3a's `run.json` path, or `none`) |
 | 2. Security review   | `references/finalise-dod-security-prompt.md`   | `<STORY_FILE>`, `<STORY_TYPE>`, `<DOD_N>` (Step 0's `$DOD_N`) |
 | 3. Compliance review | `references/finalise-dod-compliance-prompt.md` | `<STORY_FILE>`                                               |
 | 4. Docs & changelog  | `references/finalise-dod-docs-prompt.md`       | `<STORY_FILE>`, `<PR_NUMBER>`, `<STORY_TYPE>`, `<DIFF_FILE>`, `<CHANGELOG_ENFORCE>` |
@@ -697,7 +720,7 @@ two engines, so QA and the DoD read one answer (task.248).
 
 **Bug mode (`ac-agent`):** skip — a bug report has no acceptance criteria, so agent 1's prompt has nothing to trace. Its slot is taken by the fix-evidence agent below; still four agents, still one message.
 
-**Bug mode (`fix-evidence`):** run — dispatch `references/finalise-dod-fix-evidence-prompt.md` as agent 1 with `<BUG_FILE>`, `<PR_NUMBER>`, `<DIFF_FILE>` and `<IMPL_REPORT>` (the newest implementation report beside the bug in **either** shape the pipeline has written — `{bug-prefix}.implementation.*.md` or `{bug-prefix}.{name}.implementation.*.md`, the two prefixes `references/bug-doc.js` accepts (TASK-125-BUG-13) — or empty). It checks the five things a bug fix must show — the expected behaviour is implemented, a regression test asserts it *and runs per PR*, the test is recorded red without the fix, a new guard states its scope, bundled copies match their source — and returns `fix_evidence:` YAML in the same PASS/FAIL-with-citation contract as `ac_traceability:`. Capture it **as `AC_RESULT`** so Steps 3c–6 read one variable: `AC_OVERALL` is `fix_evidence.overall`, and the Step 6 column "All Acceptance Criteria Met?" reads "all fix-evidence checks PASS". `STORY_TYPE` is `bug` for the other three agents, which need no bug variant.
+**Bug mode (`fix-evidence`):** run — dispatch `references/finalise-dod-fix-evidence-prompt.md` as agent 1 with `<BUG_FILE>`, `<PR_NUMBER>`, `<DIFF_FILE>`, `<DIFF_LINE>` and `<IMPL_REPORT>` (the newest implementation report beside the bug in **either** shape the pipeline has written — `{bug-prefix}.implementation.*.md` or `{bug-prefix}.{name}.implementation.*.md`, the two prefixes `references/bug-doc.js` accepts (TASK-125-BUG-13) — or empty). It checks the five things a bug fix must show — the expected behaviour is implemented, a regression test asserts it *and runs per PR*, the test is recorded red without the fix, a new guard states its scope, bundled copies match their source — and returns `fix_evidence:` YAML in the same PASS/FAIL-with-citation contract as `ac_traceability:`. Capture it **as `AC_RESULT`** so Steps 3c–6 read one variable: `AC_OVERALL` is `fix_evidence.overall`, and the Step 6 column "All Acceptance Criteria Met?" reads "all fix-evidence checks PASS". `STORY_TYPE` is `bug` for the other three agents, which need no bug variant.
 
 #### Step 3b.1: Run the security probe plan
 
@@ -726,10 +749,11 @@ Skip it when `boundary` is `false` or `internal`. Otherwise:
      --agent-id "$AGENT_ID" --block finalise-probe-plan --out .claude/state/probe-plan.json --json
    ```
 
-   Read `reason`. `extracted`: the plan is on disk and byte-exact; record its `bytes` and `sha256` in the
+   Read `reason`. `extracted`: the plan is on disk and byte-exact; record its `bytes`, `sha256` and
+   `reply` (`text`, or `handback` when the agent answered through a `SubagentHandback` call) in the
    DoD as "plan extracted from the agent's transcript". Anything else (`transcript-not-found`,
    `transcript-ambiguous`, `transcript-unreadable`, `no-block`, `empty-block`, `entity-escaped`): the
-   extract wrote nothing; fall back to the old route — save `SECURITY_RESULT.probe_plan` as a JSON array to
+   extract wrote nothing, and removed any earlier file at that path; fall back to the old route — save `SECURITY_RESULT.probe_plan` as a JSON array to
    `.claude/state/probe-plan.json` with the Write tool — and record "plan hand-copied (unverified):
    {reason}" in the DoD, so a reader can tell a copy from an extraction. An absent or empty plan under
    `boundary: true` is written as `[]`; it is not skipped.
@@ -1012,24 +1036,47 @@ Take agent 1's YAML out of its transcript — do not retype it (task 269). The A
 `finalise-ac-yaml` block (its prompt says so); `AC_AGENT_ID` is the id the Agent tool returned for it:
 
 ```bash
-# INPUTS, substituted into THIS block: {AC agent id}, and DOD_N exactly as Step 0 bound it.
+# INPUTS, substituted into THIS block: {AC agent id}, and STEM and DOD_N exactly as Step 0 bound them.
+# The result path carries the stem: two work items finalised in one checkout never share it (task 331).
 AC_AGENT_ID="{AC agent id}"
+STEM="{story.{P}.{E}.{S} | task.{id}}"
 DOD_N="{Step 0's DOD_N}"
-case "$AC_AGENT_ID$DOD_N" in ''|*'{'*) echo "HALT: AC_AGENT_ID and DOD_N must be substituted"; exit 1 ;; esac
+case "$AC_AGENT_ID$STEM$DOD_N" in *'{'*) echo "HALT: AC_AGENT_ID, STEM and DOD_N must be substituted"; exit 1 ;; esac
+[ -n "$AC_AGENT_ID" ] && [ -n "$STEM" ] && [ -n "$DOD_N" ] || { echo "HALT: AC_AGENT_ID, STEM and DOD_N must be substituted"; exit 1; }
 command node .agents/skills/finalise/references/finalise-rerun-scope.js extract \
-  --agent-id "$AC_AGENT_ID" --out ".claude/state/finalise-ac-result-${DOD_N}.yaml" --json \
-  | tee ".claude/state/finalise-ac-extract-${DOD_N}.json"
+  --agent-id "$AC_AGENT_ID" --out ".claude/state/finalise-ac-result-${STEM}-${DOD_N}.yaml" --json \
+  | tee ".claude/state/finalise-ac-extract-${STEM}-${DOD_N}.json"
 ```
 
-`reason: extracted`: the file is the agent's block byte for byte; read `sha256` from the output and
+`reason: extracted`: the file is the agent's block byte for byte, whether the agent replied in text or
+through a `SubagentHandback` call (the output's `reply` says which); read `sha256` from the output and
 pass it to `merge` below as `AC_SHA256` — `merge` re-hashes the file and answers `result-hash-mismatch`
 (nothing merged, nothing recorded) when it differs, then records `result.bytes`, `result.sha256` and
 `result.verified: true` in `…dod.{N}.ac.json`. Any other reason (`transcript-not-found`,
 `transcript-ambiguous`, `transcript-unreadable`, `no-block`, `empty-block`, `entity-escaped`) wrote
-nothing: fall back to saving agent 1's YAML, verbatim, to the same path with the file-write tool, leave
-`AC_SHA256` empty, and say "AC YAML hand-copied (unverified): {reason}" in the DoD. A record with
+nothing, and removed any earlier file at that path: fall back to saving agent 1's YAML, verbatim, to the same path with the file-write tool, and leave
+`AC_SHA256` empty. A record with
 `verified: false` says exactly that: its hash describes the file `merge` read, not proof it matches the
-agent's reply. Then:
+agent's reply. Whatever the route, `merge` also refuses a result whose `story_file` names another
+document than the scope's, or a file that does not exist (`result-document-mismatch`), and a result
+that names no document at all (`result-document-unnamed`): nothing merged, nothing recorded. A hand
+copy of the wrong agent's answer stops here instead of becoming this item's record (task 331, 332).
+`story_file` must be the exact document path; a basename or a re-cased spelling is refused. When the
+AC agent itself wrote the wrong or no `story_file`, re-extracting brings the same answer back, so
+both arms also name re-running the AC agent, with the path it must give. A hand copy over a file
+`extract` wrote also removes `finalise-ac-extract-${STEM}-${DOD_N}.json`: its hash is the extracted
+file's, so `merge` would refuse the copy as `result-hash-mismatch` (T332-CR2-1).
+
+**Every unverified record is disclosed, whichever route made it (task 333).** On `merged` the block
+below prints `AC_YAML_VERIFIED=<true|false>`, read from the record's `result.verified`. Whenever it
+prints `AC_YAML_VERIFIED=false`, the DoD's `**AC YAML:**` line says "AC YAML hand-copied (unverified):
+{reason}", with `{reason}` copied from the `AC_YAML_UNVERIFIED_REASON=` line the block prints beside
+it: `extract failed: <reason>` after a failed extract, or `extract record removed for a hand copy`
+after a hand copy. Before
+that, `merge` requires `--doc` and refuses a scope that is not this document's
+(`scope-document-mismatch`) or names no document (`scope-document-missing`, a scope written before
+task 331). The scope, extract, result and merged files all carry the work item's stem, so two items
+finalised in one checkout never share one (task 331, 332). Then:
 
 ```bash
 # INPUTS, substituted into THIS block, as in Step 3a: STEM and DOD_N exactly as Step 0 bound them.
@@ -1039,23 +1086,58 @@ DOD_N="{Step 0's DOD_N}"
 case "$STEM$DOD_N" in *'{'*) echo "HALT: STEM and DOD_N must be substituted into this block (an unsubstituted placeholder found)"; exit 1 ;; esac
 [ -n "$STEM" ] || { echo "HALT: STEM is empty — substitute the work item's filename stem"; exit 1; }
 case "$DOD_N" in ''|*[!0-9]*) echo "HALT: DOD_N ('$DOD_N') is not Step 0's run number"; exit 1 ;; esac
+# The document Step 3a's scope was computed for: merge refuses a scope that is another's (T331-CR-1).
+DOC_PATH="{document-path}"
+case "$DOC_PATH" in ''|*'{'*) echo "HALT: DOC_PATH ('$DOC_PATH') must be substituted with the work item's document path"; exit 1 ;; esac
 AC_RECORD="{document-directory}/${STEM}.dod.${DOD_N}.ac.json"
-AC_MERGED_FILE=".claude/state/finalise-ac-merged-${DOD_N}.json"
+AC_MERGED_FILE=".claude/state/finalise-ac-merged-${STEM}-${DOD_N}.json"
 # The hash `extract` printed, or empty after a hand copy. Read back from its own output, not retyped.
-AC_SHA256=$(jq -r 'select(.reason == "extracted") | .sha256' ".claude/state/finalise-ac-extract-${DOD_N}.json" 2>/dev/null)
+# A hand copy over an extracted file removes this record, or the old hash refuses it (T332-CR2-1).
+AC_EXTRACT_FILE=".claude/state/finalise-ac-extract-${STEM}-${DOD_N}.json"
+AC_SHA256=$(jq -r 'select(.reason == "extracted") | .sha256' "$AC_EXTRACT_FILE" 2>/dev/null)
+# An array, not ${AC_SHA256:+--sha256 "$AC_SHA256"}: zsh does not split that into two words, and
+# merge read "--sha256 <hex>" as one unknown flag on every extracted run (T332-CR2-2).
+AC_SHA_ARGS=(); [ -n "$AC_SHA256" ] && AC_SHA_ARGS=(--sha256 "$AC_SHA256")
 command node .agents/skills/finalise/references/finalise-rerun-scope.js merge \
-  --scope ".claude/state/finalise-rerun-scope-${DOD_N}.json" \
-  --result ".claude/state/finalise-ac-result-${DOD_N}.yaml" \
-  ${AC_SHA256:+--sha256 "$AC_SHA256"} \
+  --scope ".claude/state/finalise-rerun-scope-${STEM}-${DOD_N}.json" \
+  --result ".claude/state/finalise-ac-result-${STEM}-${DOD_N}.yaml" \
+  --doc "$DOC_PATH" \
+  "${AC_SHA_ARGS[@]}" \
   --dod-n "$DOD_N" --record-out "$AC_RECORD" --json > "$AC_MERGED_FILE"
 [ $? -eq 0 ] || { echo "HALT: finalise-rerun-scope.js merge failed — see $AC_MERGED_FILE"; exit 1; }
+AC_YAML_VERIFIED=""   # set only on merged: result-unparseable writes no record
 case "$(jq -r '.reason' "$AC_MERGED_FILE")" in
   merged)             AC_OVERALL=$(jq -r '.ac_result.ac_traceability.overall' "$AC_MERGED_FILE")
+                      AC_YAML_VERIFIED=$(jq -r '.result.verified' "$AC_RECORD")   # false: disclose it in the DoD (task 333)
                       RERUN_SCOPE_LINE=$(jq -r '.scope_line' "$AC_MERGED_FILE") ;;
   result-unparseable) AC_OVERALL=NEEDS_MANUAL_REVIEW; RERUN_SCOPE_LINE="" ;;   # no record is written
+  scope-document-missing)     # nothing merged, nothing recorded (task 332)
+                      echo "HALT: $(jq -r '.message' "$AC_MERGED_FILE") — re-run Step 3a, the AC agent and the extract above, then this block"; exit 1 ;;
+  scope-document-mismatch)    # nothing merged, nothing recorded (task 331, 332)
+                      echo "HALT: $(jq -r '.message' "$AC_MERGED_FILE") — --scope is not this item's: check STEM and DOD_N, re-run Step 3a for this item, then this block"; exit 1 ;;
+  result-document-unnamed)    # nothing merged, nothing recorded (task 332)
+                      echo "HALT: $(jq -r '.message' "$AC_MERGED_FILE") — re-run the extract above, or hand-copy THIS item's full AC agent answer to the result path and remove $AC_EXTRACT_FILE; if the agent's own answer names no story_file, re-run the AC agent (story_file must be exactly $DOC_PATH), then the extract; then re-run this block"; exit 1 ;;
+  result-document-mismatch)   # nothing merged, nothing recorded (task 331)
+                      echo "HALT: $(jq -r '.message' "$AC_MERGED_FILE") — re-run the extract above, or hand-copy THIS item's AC agent answer to the result path and remove $AC_EXTRACT_FILE; if the agent's own answer names a wrong or missing file, re-run the AC agent (story_file must be exactly $DOC_PATH), then the extract; then re-run this block; never merge another document's answer"; exit 1 ;;
+  result-hash-mismatch)       # nothing merged, nothing recorded (task 332, T332-CR2-1)
+                      echo "HALT: $(jq -r '.message' "$AC_MERGED_FILE") — the result file is not the one the extract wrote: re-run the extract above, or, for a deliberate hand copy, remove $AC_EXTRACT_FILE; then re-run this block"; exit 1 ;;
   *)                  echo "HALT: merge answered $(jq -r '.reason' "$AC_MERGED_FILE")"; exit 1 ;;
 esac
 echo "AC_OVERALL=$AC_OVERALL"
+# An `if`, not `[ … ] && echo`: on result-unparseable the test is false, and a trailing `&&` would
+# leave the block's exit status at 1.
+if [ -n "$AC_YAML_VERIFIED" ]; then echo "AC_YAML_VERIFIED=$AC_YAML_VERIFIED"; fi
+# The {reason} for the DoD's "AC YAML hand-copied (unverified): {reason}" line, read from the extract
+# record rather than recalled: a failed extract leaves its reason there, a hand copy removed it.
+if [ "$AC_YAML_VERIFIED" = false ]; then
+  AC_EXTRACT_REASON=$(jq -r '.reason // empty' "$AC_EXTRACT_FILE" 2>/dev/null)
+  case "$AC_EXTRACT_REASON" in
+    "")        AC_UNVERIFIED_REASON="extract record removed for a hand copy" ;;
+    extracted) AC_UNVERIFIED_REASON="extract record present but merge recorded the result unverified" ;;
+    *)         AC_UNVERIFIED_REASON="extract failed: $AC_EXTRACT_REASON" ;;
+  esac
+  echo "AC_YAML_UNVERIFIED_REASON=$AC_UNVERIFIED_REASON"
+fi
 ```
 
 On `merged`, `AC_RESULT` **is** `.ac_result.ac_traceability` from `$AC_MERGED_FILE`, not the agent's
@@ -1085,6 +1167,7 @@ Append sections to the running summary file. **One append per section** — not 
 
 **Overall AC Status:** {AC_OVERALL — ✅ PASS | ❌ FAIL | ⚠️ PARTIAL | 🔍 NEEDS_MANUAL_REVIEW}
 **PR Status:** {ac_result.pr_status} (PR #{PR_NUMBER})
+**PR diff:** {DIFF_LINE}
 **PR Review Decision:** {ac_result.pr_review_decision}
 {RERUN_SCOPE_LINE — e.g. **Re-run scope:** scoped (prior-record) — 2 re-judged, 9 carried; omit the line when it is empty}
 
@@ -1278,12 +1361,14 @@ specification is the owner's decision.
 #### Step 3e: Clean Up and Proceed
 
 ```bash
-rm -f "$DIFF_FILE"
+# Its own shell: Step 3a's DIFF_FILE is not bound here, so bind the same fixed path again.
+DIFF_FILE=".claude/state/finalise-pr.diff"
+rm -f -- "${DIFF_FILE:?}" "${DIFF_FILE:?}.names"
 ```
 
 After all 4 appends are complete, proceed directly to Step 6 (Make Acceptance Decision). The decision logic uses `AC_OVERALL`, `SEC_OVERALL`, `COMP_OVERALL`, and `DOCS_OVERALL`.
 
-**Idempotent re-run**: If the running summary already contains any of the `## Step 2:`, `## Step 3:`, `## Step 4:`, or `## Step 4b:` section headers (from a previous run), **skip** the corresponding append and reuse the existing content. This prevents duplicate sections on re-run.
+**Idempotent re-run**: If the running summary already contains any of the `## Step 2:`, `## Step 3:`, `## Step 4:`, or `## Step 4b:` section headers (from a previous run), **skip** the corresponding append and reuse the existing content — except its `**PR diff:**` line, which a re-run replaces with this run's `DIFF_LINE` (Edit that one line in the existing `## Step 2:` block): the agents judged this run's patch, so the record names this run's source. This prevents duplicate sections on re-run.
 
 ### Step 6: Make Acceptance Decision
 
@@ -1532,7 +1617,7 @@ echo "CI_ROLLUP=$CI_ROLLUP CI_TREE_EQ=$CI_TREE_EQ"
 
 The engine decides on four things and this step re-derives none of them: the head's rollup is
 `PENDING`/`NONE`; a first-parent ancestor has a green rollup **of its own checks**; every file changed
-since it matches `ci.docsOnly.patterns` (default `**/*.md`, `docs/**`), with a change to `skills-config.yaml`
+since it matches `ci.docsOnly.patterns` (default `**/*.md`, `docs/**`) and none of its `!` exclusions, with a change to `skills-config.yaml`
 or to a submodule pointer never counting as docs; and `ci.docsOnly.checkCommand`, when configured, passes
 (bounded by `ci.docsOnly.checkTimeoutSeconds`). Four things make it stricter than this head reduction, on
 purpose: an ancestor with **any** skipped or neutral check is `NONE`, not green (a paths-filter job can
@@ -1629,8 +1714,8 @@ reading 1: SUCCESS after one re-run (see the CI re-run line)`, never as plain `S
    Step 8a's retaken CI reading 1 on the fix head replaces the red reading rather than leaving its
    FAIL in place; an undecided retaken reading folds it as not met. **This run's AC record is the
    signal that Step 3c merged**: a bug run, or a Step 3c answer that was not `merged`, has none and
-   skips with `AC_OVERALL` unchanged. The merged-result file alone proves nothing, because it is keyed
-   by `DOD_N` and outlives its run, so with a record present the block also checks that the file's
+   skips with `AC_OVERALL` unchanged. The merged-result file alone proves nothing: it is keyed by the
+   stem and `DOD_N`, it outlives its run, and a stem is not a whole document name, so with a record present the block also checks that the file's
    `record.document` and `record.dod_n` are this run's, and HALTs when they are not. With no record but
    a merged result that *is* this run's, it HALTs too: the record is not where `DOC_DIR` points:
 
@@ -1654,10 +1739,11 @@ reading 1: SUCCESS after one re-run (see the CI re-run line)`, never as plain `S
    case "$DOD_N" in ''|*[!0-9]*) echo "HALT: DOD_N ('$DOD_N') is not Step 0's run number"; exit 1 ;; esac
    [ -n "$DOC_DIR" ] && [ -d "$DOC_DIR" ] || { echo "HALT: DOC_DIR ('$DOC_DIR') is not the work item's directory"; exit 1; }
    [ -n "$AC_OVERALL" ] || { echo "HALT: AC_OVERALL is empty — substitute Step 3c's verdict"; exit 1; }
-   AC_MERGED_FILE=".claude/state/finalise-ac-merged-${DOD_N}.json"
+   AC_MERGED_FILE=".claude/state/finalise-ac-merged-${STEM}-${DOD_N}.json"
    AC_RECORD="$DOC_DIR/${STEM}.dod.${DOD_N}.ac.json"
-   # Whose merged result is this? The file is keyed by DOD_N alone and never removed, so it can be
-   # another work item's from an earlier run (task 249, QA cycle 3, T249-QA-7).
+   # Whose merged result is this? The path carries the stem (task 331), but the file is never
+   # removed and a stem is not a whole document name, so the record's own document is still
+   # checked (task 249, QA cycle 3, T249-QA-7).
    MERGED_REASON=""; MERGED_DOC=""; MERGED_N=""
    if [ -f "$AC_MERGED_FILE" ]; then
      MERGED_REASON=$(jq -r '.reason' "$AC_MERGED_FILE" 2>/dev/null)

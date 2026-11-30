@@ -78,6 +78,20 @@ test("01: selects the first unticked row whose deps are shipped", () => {
   assert.equal(r.lint.errors.length, 0);
 });
 
+test("01: a CRLF roadmap parses as its LF twin — same rows, same line numbers, same selection", () => {
+  const lf = fixture("01-first-item.md").replace(/\r\n/g, "\n");
+  const crlf = lf.replace(/\n/g, "\r\n");
+  const a = parseRoadmap(lf);
+  const b = parseRoadmap(crlf);
+  assert.ok(a.rows.length > 0, "the fixture has rows (non-vacuity)");
+  assert.deepEqual(b.rows, a.rows);
+  assert.deepEqual(b.phases, a.phases);
+  const r = select(crlf);
+  assert.equal(r.status, "selected");
+  assert.equal(r.item.id, "5.1a");
+  assert.equal(r.item.commandArg, "docs/tasks/task.5.prod/task.5.prod.md");
+});
+
 test("01: manual row at the phase frontier stops the run — even with an eligible later phase", () => {
   const r = select(tick(fixture("01-first-item.md"), "5.1a"));
   assert.equal(r.status, "stop");

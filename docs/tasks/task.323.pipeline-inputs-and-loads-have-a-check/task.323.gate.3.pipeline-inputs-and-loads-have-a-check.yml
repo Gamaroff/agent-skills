@@ -1,0 +1,87 @@
+schema: 2
+task: 'task.323.pipeline-inputs-and-loads-have-a-check'
+task_title: "The QA loop's globs have a command, and a skill load leaves a record"
+gate: CONCERNS
+status_reason: 'Cycle 2 closed T323-QA-4/5/6, but its repair moves the shared pause time back one second, which can revive another skill''s record made before a pause in the same second (T323-QA-7, reproduced with a control). The engine doc overstates the guarantee (T323-QA-8). T323-QA-2 is still open for the owner.'
+reviewer: 'QA Engineer'
+head: '176e16dfd5d25a6874de3783940ede9dcc3bc09e'
+updated: '2026-11-29T11:42:21Z'
+
+top_issues:
+  - id: 'T323-QA-7'
+    severity: medium
+    file: 'shared/resources/skill-resolution.js'
+    finding: 'recordLoad (line 230) rewrites last_pause_at to one second before its record when the pause is not earlier than the record. That time is shared by every skill, so a record of another skill made before the pause, in the same whole second, then reads recorded. Reproduced: check a, the hook writes paused.at in that second, check b in that second, then a.at = b.at = 11:41:56Z, last_pause_at = 11:41:55Z, loaded a = recorded. Control, b checked 2 s later: last_pause_at = 11:41:56Z, loaded a = not-recorded. Introduced by the cycle 2 fix. Origin: code-review CR-1 (medium, high), reproduced by QA.'
+    suggested_action: 'Stop moving the shared pause time. Mark each record with the pause state it followed (the last_pause_at value after its own clear) and judge a record by whether that pause is still the latest, so T323-QA-5 is fixed per record rather than for every skill. Test two skills in one second around a pause.'
+    suggested_owner: dev
+    status: open
+  - id: 'T323-QA-2'
+    severity: medium
+    file: 'docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.pipeline-inputs-and-loads-have-a-check.md'
+    finding: 'Re-measured against the merge base this cycle: success criterion Functional #3 still reads "keep their outcomes. Their globs now come from skills-config.yaml..." where the merge base reads "pass unchanged", with no approver. criteria-drift.js still reads clean (review-commit fallback).'
+    suggested_action: 'Owner decision: approve the reworded criterion or reject it. qa-fix cannot supply an approval.'
+    suggested_owner: po
+    status: open
+  - id: 'T323-QA-8'
+    severity: low
+    file: 'shared/resources/skill-resolution.md'
+    finding: 'Line 53 says one more load "always" clears not-recorded and a record made before the pause "stays stale". Both are false: T323-QA-7 revives an earlier record, and with the clear helper absent or unable to run, a paused object with no at (or a future at) stays not-recorded across loads. Origin: code-review CR-3 (low, high).'
+    suggested_action: 'State the guarantee only for the case where the helper clears the mark, name the helper-missing outcome, and correct the second claim with the T323-QA-7 fix.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 80
+
+evidence:
+  tests_reviewed: 81
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: [3]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: true
+    boundary_signals: []
+    notes: 'No new boundary this cycle: the change is in the load record''s repair. The cycle 1 --root probe of qa-test-globs.js (10 executed, 0 escaped, out of contract) still covers the one path input. The record does not claim to resist forgery.'
+  performance:
+    status: PASS
+    notes: 'Unchanged: one small JSON read and write per load.'
+  reliability:
+    status: CONCERNS
+    notes: 'T323-QA-7: a same-second pause can revive an earlier record. CR-2 (advisory): an unlocked read-modify-write can erase a pause written mid-check.'
+  maintainability:
+    status: CONCERNS
+    notes: 'T323-QA-8: the engine doc states a guarantee the code does not keep.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T323-QA-7 per record, not by moving the shared pause time; correct T323-QA-8; owner decision on T323-QA-2'
+      refs: ['shared/resources/skill-resolution.js', 'shared/resources/skill-resolution.md']
+  future:
+    - action: 'CR-2 (low, medium confidence, not reproduced by QA): recordLoad reads, edits and renames the lock with no shared lock, so a PreCompact pause written between its read and its rename is erased. Re-read before the rename, or share a lock with the hook.'
+      refs: ['shared/resources/skill-resolution.js']
+      remedy: unverified
+    - action: 'criteria-drift.js falls back to review-commit when reviewed_blob is absent from the object store, and read clean over a real rewording in all three cycles. Fall back to the merge base, or refuse.'
+      refs: ['shared/resources/criteria-drift.js']
+      remedy: unverified
+    - action: 'Carried advisories from cycle 1: CR-3 (Step 7/8 loaded calls pass no --root), CR-4 (unparseable lock reads as no-lock silently), CR-5 (route block echoes ROUTE= on a classifier throw).'
+      refs: ['shared/resources/develop-pipeline-step-7-finalise.md', 'shared/resources/skill-resolution.js', 'shared/resources/develop-pipeline-step-5-6-qa-loop.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T323-QA-7 fixed', 'owner decision on criterion Functional #3']

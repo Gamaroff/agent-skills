@@ -1,0 +1,92 @@
+schema: 2
+task: 'task.322.review-evidence-is-complete-and-clean'
+task_title: 'QA lists every new test, and reviewers end only their own processes'
+gate: CONCERNS
+status_reason: 'Cycle 1 fixes hold and are mutation-proved, and the red-first table checks ok (22/22). The refute pass found four reproduced gaps in red-first.js: two medium (duplicated suite path; bare covered proof), two low (YAML diagnostic lines; trailing separator).'
+reviewer: 'QA Engineer'
+head: '7d284137dfd3cd8d9ecbe648e2a9ee823583cfd3'
+updated: '2026-11-28T22:50:50Z'
+
+top_issues:
+  - id: 'T322-QA-4'
+    severity: medium
+    file: 'shared/resources/red-first.js'
+    finding: 'tapEntries filters on base.has(name) and dedupe keys on file+name, so two tests with one suite path in a file collapse into one entry (red + green → one red entry, the green needs no proof), and a new test duplicating a base path is never listed (reproduced; control: a distinct new name is listed). Origin: code-review CR-1, reproduced by QA.'
+    suggested_action: 'Count occurrences per suite path on both sides and list the head extras with the worst result, or refuse a file with duplicated paths with its own reason; add a red case for each.'
+    suggested_owner: dev
+    status: open
+  - id: 'T322-QA-5'
+    severity: medium
+    file: 'shared/resources/red-first.js'
+    finding: 'hasProof("covered") is true: a cell with no → or · is all outcome token, so a proof naming no mutation and no red test is held (reproduced; controls: dev-only → false, a full proof → true). Origin: code-review CR-2 (confidence medium, unchanged), reproduced by QA (5d).'
+    suggested_action: 'Require at least one → segment (a mutation and a red test) before the outcome token; add a red case for a bare covered.'
+    suggested_owner: dev
+    status: open
+  - id: 'T322-QA-6'
+    severity: low
+    file: 'shared/resources/red-first.js'
+    finding: 'readTap reads lines inside a YAML diagnostic block as test lines: an error quoting ok 1 - fake yields phantom tests t > fake and t > bogus (reproduced; control: a plain error → t only). Origin: code-review CR-3, reproduced by QA.'
+    suggested_action: 'Skip lines between a --- and its ... in readTap; add a red case.'
+    suggested_owner: dev
+    status: open
+  - id: 'T322-QA-7'
+    severity: low
+    file: 'shared/resources/red-first.js'
+    finding: 'The documented Recording-it form ends with a trailing ·, so hasProof("write X → `t` → red · covered ·") is false and a held proof pasted as written is unproven (reproduced; control: without the trailing · → true). Origin: code-review CR-4, reproduced by QA.'
+    suggested_action: 'Strip trailing → / · separators and whitespace before taking the outcome token; test the documented form.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 75
+
+evidence:
+  tests_reviewed: 22
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: [1]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: internal
+    internal_reason: 'shared/resources/red-first.js#check reads only artefacts this pipeline writes — the names file the mutation-proving.md listing block writes and the QA report this skill writes; no corpus sink models a QA-report table, and markdown-structure models the implementation report, whose legitimate cases this check would refuse as the wrong document.'
+    boundary_signals: []
+    notes: 'Unchanged from cycle 1: the process rule narrows reviewer behaviour; the listing block quotes every expansion and writes only under {scratch} and {out}.'
+  performance:
+    status: PASS
+    notes: 'Only the test files the branch adds or changes are run (2 on this branch).'
+  reliability:
+    status: CONCERNS
+    notes: 'T322-QA-4 under-lists (duplicated suite path) and T322-QA-6 over-lists (YAML diagnostic lines) what the listing enumerates.'
+  maintainability:
+    status: CONCERNS
+    notes: 'Four of seven findings across two cycles are in hasProof and readTap, both free-text parsers narrowed one shape at a time; a stated proof grammar and a YAML-aware TAP reader would replace per-shape rules (qa-fix Step 2.6).'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T322-QA-4 and T322-QA-5, each with a red test.'
+      refs: ['shared/resources/red-first.js', 'shared/resources/tests/red-first.test.mjs']
+  future:
+    - action: 'The listing prints "needs-own-tap: … failed to load" on stdout on the normal load-failure path before retrying; make it read as information.'
+      refs: ['shared/resources/red-first.js']
+      remedy: unverified
+    - action: 'Consider the narrow-the-contract move for hasProof: one stated proof grammar (<mutation> → <test> → <outcome>), parsed once.'
+      refs: ['shared/resources/red-first.js', 'shared/resources/mutation-proving.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T322-QA-4 and T322-QA-5 fixed and re-reviewed']

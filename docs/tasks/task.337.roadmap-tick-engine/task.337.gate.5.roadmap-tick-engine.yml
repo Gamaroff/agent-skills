@@ -1,0 +1,71 @@
+schema: 2
+task: 'task.337.roadmap-tick-engine'
+task_title: 'One engine writes the roadmap tick'
+gate: PASS
+status_reason: 'Cycle 4''s finding is fixed and mutation-proven: parseHeading now answers exactly what the original heading regex answered (0 differences over 1,948,716 exhaustive strings, a further 402,233 on a wider alphabet run by QA, and 2,000,000 random strings up to length 22 run by the reviewer), linear on every long shape. The scoped review raised only two test cleanups, and the boundary probe ran 21 cases clean.'
+reviewer: 'QA Engineer'
+head: '6da21ec4110ebb1f26a11e7a3d94801b5eb803b1'
+updated: '2026-11-28T19:25:00Z'
+
+top_issues: []
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 31
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 21
+    escaped: 0
+    boundary: true
+    boundary_signals: ["never"]
+    notes: 'cli: probe of roadmap-tick.js with the 21 supplied roadmap cases (record task.337.qa.5.security.run.json): verdict engages, hostile-rejected-legitimate-accepted, 21 of 21 as required.'
+  performance:
+    status: PASS
+    notes: 'parseHeading linear: a 4M-character worst case in 170 ms (reviewer); the differential test runs in about 164 ms.'
+  reliability:
+    status: PASS
+    notes: 'Every refusal writes nothing; the heading language is the original one.'
+  maintainability:
+    status: PASS
+    notes: 'The equivalence is held by a test computing the original regex''s answer, not by a comment.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'CR-1 (cycle 5, cleanup): the differential test''s length cap of 5 never builds a 6- or 7-hash opening; add named assertions that "###### x" is depth 6 and "####### x" is null against the oracle (QA checked both by hand: they agree).'
+      refs: ['shared/resources/tests/roadmap-tick.test.mjs']
+      remedy: unverified
+    - action: 'CR-2 (cycle 5, cleanup): the test''s alphabet holds 7 of the 25 \s members and omits LF and U+2029 from LINE_END_CHARS; add them or reword the test name (QA ran a 13-character alphabet including both: 0 differences over 402,233 strings).'
+      refs: ['shared/resources/tests/roadmap-tick.test.mjs']
+      remedy: unverified
+    - action: 'CR-4 (cycle 3): a row ticked under the old prose may name its PR without the engine marker; it now reads ticked-other. 0 such rows in the live roadmap.'
+      refs: ['shared/resources/roadmap-tick.js']
+      remedy: unverified
+    - action: 'CR-6 (cycle 2): the \r handling never runs, because parseRoadmap returns no rows on a CRLF roadmap.'
+      refs: ['shared/resources/roadmap-tick.js']
+      remedy: unverified
+    - action: 'parseRoadmap (select-next.mjs) ignores fences, and its HEADING_RE backtracks on a mid-line CR. Pre-existing selector behaviour.'
+      refs: ['skills/develop-next/scripts/select-next.mjs']
+      remedy: unverified
+      provenance: pre-existing
+
+deployment_readiness:
+  staging: READY
+  production: READY
+  conditions: []

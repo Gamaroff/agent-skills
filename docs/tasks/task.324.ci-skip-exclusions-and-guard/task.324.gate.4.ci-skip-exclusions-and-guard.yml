@@ -1,0 +1,82 @@
+schema: 2
+task: 'task.324.ci-skip-exclusions-and-guard'
+task_title: 'CI skip: CODE_PATTERNS exclusions and a wiring guard'
+gate: FAIL
+status_reason: 'Cycle 3 made runner selection precise and so made it unsafe. A second step that runs the classifier in a form invokes() does not recognise drops out of the count, and the guard then reads the wrong step''s patterns and exits 0. That false pass was reproduced with controls.'
+reviewer: 'QA Engineer'
+head: 'ae3bd3cc1e178f7c958ad47aad919694fc4427d5'
+updated: '2026-11-29T20:35:37Z'
+
+top_issues:
+  - id: 'TASK-324-QA-9'
+    severity: high
+    file: 'docs/examples/ci/github-actions/check-ci-skip.mjs'
+    finding: 'Runner selection counts only the steps invokes() recognises, so one it misses disappears from the count. Reproduced: a preview step "bash scripts/ci/classify-changes.sh" plus the filter step (DOCS_PATTERNS "*", CODE_PATTERNS "") running "if bash scripts/ci/classify-changes.sh; then echo done; fi" → exit 0 "ok: every rule passed". Controls: the same with filter in the plain form → exit 2 (2 runners); the if-form filter alone → exit 2 (0 runners). origin: code-review CR-1, reproduced by QA.'
+    suggested_action: 'Make selection monotone: candidates are steps whose raw run: names the script; 0 or 2+ → exit 2; exactly one is used only if invokes() recognises it, otherwise exit 2. Parsing may add refusals, never change the choice.'
+    suggested_owner: dev
+    status: open
+  - id: 'TASK-324-QA-10'
+    severity: low
+    file: 'docs/examples/ci/github-actions/check-ci-skip.mjs'
+    finding: 'invokes() strips comments with a regex that ignores quotes. Reproduced as a refusal only: echo "see #1"; bash scripts/ci/classify-changes.sh in a block run: → exit 2 "0 steps". The heredoc decoy the reviewer described was not reproduced. The module already has a quote-aware stripComment. origin: code-review CR-2 + CR-4.'
+    suggested_action: 'Reuse stripComment per line; with the TASK-324-QA-9 rule a wrong strip can only refuse.'
+    suggested_owner: dev
+    status: open
+  - id: 'TASK-324-QA-11'
+    severity: low
+    file: 'docs/runbooks/ci-docs-only-skip.md'
+    finding: 'The runbook says the guard and the classifier "cannot disagree", which TASK-324-QA-9 falsifies. origin: code-review CR-3.'
+    suggested_action: 'Name the rule instead: exactly one step of the changes job may name the classifier, and it must call it as a command.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 70
+
+evidence:
+  tests_reviewed: 65
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: [3, 4]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 22
+    escaped: 0
+    boundary_signals: []
+    notes: 'No shell file changed since gate 2; is_docs record task.324.qa.2.security.run.json carried.'
+  performance:
+    status: PASS
+    notes: 'Unchanged.'
+  reliability:
+    status: FAIL
+    notes: 'TASK-324-QA-9 is a false pass.'
+  maintainability:
+    status: CONCERNS
+    notes: 'Three cycles have tightened the same selection logic (cycles 2-4); the fix must change its shape, not refine it.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix TASK-324-QA-9 with a monotone selection rule. This deliberately re-refuses the gate-3 QA-7 case (a shellcheck sibling in the changes job, exit 2): a refusal is traded for no false pass, and the runbook says so.'
+      refs: ['docs/examples/ci/github-actions/check-ci-skip.mjs', 'docs/runbooks/ci-docs-only-skip.md']
+  future:
+    - action: 'is_docs gives every path "code" under zsh (no word splitting); base behaves the same. State "bash only" or split portably.'
+      refs: ['docs/examples/ci/github-actions/classify-changes.sh', 'docs/examples/ci/bitbucket-pipelines/classify-changes.sh']
+      provenance: pre-existing
+      remedy: unverified
+
+deployment_readiness:
+  staging: BLOCKED
+  production: BLOCKED
+  conditions:
+    - 'TASK-324-QA-9 fixed and re-gated'

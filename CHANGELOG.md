@@ -4,7 +4,192 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+## [v0.70.0] - 2026-11-30
+
+### Added
+
+- **The docs-only CI skip template keeps scripts and tests as code, and ships a guard** (task 324).
+  `classify-changes.sh` (both templates) reads a new `CODE_PATTERNS` before `DOCS_PATTERNS`: a match
+  is code. Its default, `scripts/* */scripts/* test/* */test/* tests/* */tests/* __tests__/*
+  */__tests__/* *.test.* *.spec.*`, turns `scripts/README.md`, `tests/fixtures/a.md` and
+  `docs/x.test.js` from docs into code. **`CODE_PATTERNS: ""` restores the old behaviour.** It is also
+  how one file is kept out of a docs directory, which a `!path` in `DOCS_PATTERNS` never did. The
+  new `check-ci-skip.mjs` checks the wiring with five rules: every heavy job gated, the aggregate
+  complete, push limited to long-lived branches, no test or script read as docs, and no test or build
+  config naming a docs file. It needs only Node and exits 2 on a shape it cannot read. Rules 4 and 5
+  catch honest wiring mistakes on a Linux or macOS runner, not an author hiding a change from the
+  guard; the runbook's "What the guard promises" lists what is out of scope. The pipelines'
+  `ci.docsOnly` default is unchanged, and `docs-set-parity.test.js` lists the paths where the two
+  now differ. Guide: `docs/runbooks/ci-docs-only-skip.md`.
+
+- **`qa-test-globs.js`: the QA loop's globs have one reader, and a skill load leaves a record**
+  (task 323, observations #175 and #179). The QA loop's two classifier blocks once read
+  `qa.testArtifactGlobs` from a table that told the orchestrator to build the JSON itself. On task 319
+  a hand-written reader returned YAML text and the classifier threw. Each block now binds the value
+  itself, in its first statement, with `qa-test-globs.js`. That reader prints `[]` when the key is
+  absent, and the list when it is a block list. It refuses an inline `[..]` list, a scalar or a
+  non-string entry: exit 2, with the reason on stderr. On a refusal the route block answers `continue`
+  and the narrowing check folds nothing. Both blocks now run in tests, in bash and zsh.
+  `skill-resolution.js check` now also writes each sub-skill load on the pipeline lock
+  (`skill_loads.<name>`). A new `loaded --name <skill>` command reads it back. Three things make a
+  record invalid: a compaction pause (`last_pause_at`, kept by `clear_pause`), a `--restore` from a
+  snapshot, and a finalise hold on a DoD with gaps. The checklists of Step 7, Step 8 and develop-bug's
+  Step 7 now run `loaded` in place of the memory item "the skill was invoked". `check --no-base-dir`
+  records a load whose result carried no `Base directory` line. A compaction is seen only through the
+  PreCompact hook's `paused` mark.
+
+- **`red-first.js`: red-first evidence is checked against the list of new tests, not a sample**
+  (task 322, observation #177). On task 319 eight QA gates passed "every new test was red before its
+  change", and `/finalise` found 45 new tests in no row. A new section of `mutation-proving.md`
+  (§ Red-first evidence for every new test) lists every test the branch adds from the runner's own
+  output: the head's version of each added or changed test file is run over the merge base's source
+  in a scratch worktree, and each new test is `red`, `green` (a skip counts as green) or
+  `load-failure`. A test is named by its suite path (`suite > test`), and tests are counted, so a
+  second test on a path the base has is listed. A moved test file is listed under its new path, and
+  lines in a YAML diagnostic block are not read as tests, nor is a `describe` suite's own summary
+  line. `tap` lists tests only from a run that finished and loaded the file, and it refuses every
+  other run, so the listing halts instead of reading it as a file that adds nothing. A run with no
+  plan line is `no-report`. A file that fails to load over the merge base and in the head's own tree
+  is `own-load-failure`. The names always come from the head's own tree (`--own-tap` is required),
+  and the run over the merge base gives only results: that run cannot be trusted to name the tests,
+  because a `describe` that throws hides the tests after the throw, and a file that declares its
+  tests from what the subject provides declares none there and fails nothing. A test whose body that run did
+  not execute is `load-failure`: only a failure of the test's own code is `red`, so a test
+  behind a failing hook or cancelled by its suite needs a proof. The own-tree run is accepted only
+  when it passed in full, an allow-list with no exemptions: any `not ok` line in it, a failing
+  `# TODO` included, or a line under the file's own name (a file that did not load, or a
+  `process.exit`), is refused as `own-load-failure`, naming the line. A skipped `describe` that
+  reports no tests is listed under its own path, and no skipped or todo entry that reports no
+  children (a suite, or a `test()` whose subtests never ran) is cancelled against the merge base's
+  entry of the same name. The procedure clears `NODE_OPTIONS` and `NODE_TEST_CONTEXT` before its runs, so
+  a caller's `--test-only` cannot drop tests, and it links dependencies into both scratch worktrees.
+  `red-first.js table` writes the QA
+  report's rows and `red-first.js check` compares them with the list: `missing` names each test with
+  no row, `unproven` each `green` or `load-failure` row with no proof of the form
+  `<mutation> → <test that went red> → <outcome>` whose outcome is exactly `covered`, `no-tests` an
+  empty list; every answer but
+  `ok` is a gate finding. `check` reads a proof as written and does not rerun the mutation, and its
+  `ok` says so. `/qa-task` and `/qa-story` run it when a criterion asks for red-first
+  evidence. The listing block is run in a throwaway repository under bash and zsh.
+
+- **`roadmap-tick.js`: one engine writes the roadmap tick** (task 337). The tick of a merged roadmap
+  item (row `[x]` with the `✅ **accepted + merged**` marker, one Change Log row, the next version
+  where the table has a Version column) was prose in two places, `/develop-next` Step 4 and
+  `/develop-batch` Step 3.5; both now call the engine. It matches Change Log columns by header name and
+  never reshapes the table (`change-log.js` would widen this repository's `| Date | Change |` table).
+  It writes the lead `**<id> accepted + merged — PR #<n>**` and recognises its own row by that lead,
+  because other rows can name the same item and PR (T238 and PR #770 appear in two). A re-tick answers
+  `already` and writes nothing, so a second Change Log row cannot come through it; a crash between the
+  two writes answers `completed`. Every refusal (`ticked-other`, `no-row`, `duplicate-row`,
+  `no-change-log`, `version-unparseable`, `unreadable`) exits 1 and writes nothing. The row is found
+  with `select-next.mjs`'s own `parseRoadmap`, located through `registry-tick.js`'s `locateSelector`,
+  now exported. Behaviour is otherwise unchanged; tasks 335 and 336 will call it for their in-PR tick.
+
+- **A guard against zsh's unsplit `${X:+--flag "$X"}`** (task 333, observation #202). bash splits
+  that expansion into a flag and its value; zsh passes them as one word, which the callee reads as an
+  unknown flag. The trap was fixed site by site four times and was still live in `/review-story`'s two
+  Jira sync blocks, which now pass `--doc-branch` through a `PIN_ARGS` array.
+  `zsh-flag-expansion-guard.test.mjs` fails on any flag-opening `${X:+…}` alternative on a
+  non-comment line of a fenced `bash` block in a canonical source (every `SKILL.md`, every
+  `shared/resources/*.md` and every hand-authored `skills/*/references/*.md`, whitespace after `:+`
+  included), reads at least 700 blocks, and shows
+  the premise under zsh (1 argument for the bad form, 2 for the array). `docs/contributing/traps.md`
+  states the rule, including the spelling the guard does not see (`${X:+$FLAG "$X"}`).
+
+- **A `git-name` security-probe sink, for classifiers of repository names.** A function that only
+  compares a git-printed name against patterns, such as `ci-tree-equivalence.js#isDocsPath`, was
+  probed under `path`. The decoding and symlink cases then "reproduced", although such a function
+  never decodes or opens anything (task 325's DoD run 1). The new sink has 17 hostile names (the
+  repository's internals, including their NTFS stream spellings, non-canonical forms, C0 and C1
+  control characters, the config file) and 9 legitimate literal ones (task 330 added three and one). A test removes each `isDocsPath` refusal line in a scratch copy and asserts which
+  cases then reproduce. The DoD and review prompts and the probe boundary rule say when to choose
+  `git-name` over `path` (task 329).
+
 ### Changed
+
+- **A read-only reviewer ends a process it starts by its pid, never by name** (task 322, observation
+  #176). On task 319's gate 7 a reviewer cleaned up with `pkill -f 'sleep 30'` and ended processes of
+  other sessions on the same machine. `code-review-prompt.md` and `qa-docs-only-review-prompt.md` now
+  say a process, port or container the reviewer starts is shared state: record its pid or process
+  group and end it by that number. `explore-prompts-no-write.test.js` fails on any
+  `shared/resources/*prompt*.md` that says `If you EXECUTE anything` without the rule.
+
+- **`/finalise` closes task 332's gate 3 advisories** (task 333). One breaking change: Step 3a's
+  re-run-at-head record and out-dir are now `.claude/state/finalise-rerun-at-head-{stem}-{N}.json`
+  and `finalise-rerun-at-head-{stem}-{N}/`, so no `/finalise` state file is shared by two work items.
+  **Resume path:** a run halted between Step 3a's re-run-at-head block and its scope block when this
+  version is installed re-runs the re-run-at-head block, which is idempotent and writes the new name;
+  the old `finalise-rerun-at-head-{N}.json` is inert. Also: Step 3c prints `AC_YAML_VERIFIED=<true|false>`
+  on `merged`, and every `verified: false` record is disclosed in the DoD as "AC YAML hand-copied
+  (unverified): {reason}", including a hand copy over an extracted file, which merged silently before.
+  The AC prompt's `story_file` rule now says what `merge` refuses: a missing field, or a path that
+  does not resolve to the same file (an absolute or symlinked spelling of it is accepted). And one
+  `merge` CLI run parses the AC answer once, not twice: the CLI passes its read to `merge()` as
+  `opts.answer`.
+
+- **`/finalise`'s AC merge can no longer skip a document check by leaving something out**
+  (task 332). Three breaking changes. `finalise-rerun-scope.js merge` now requires `--doc`; without it
+  the call is a usage error (exit 2) and writes nothing. A result that names no document
+  (`ac_traceability.story_file`, or a root `story_file`, missing) is refused as
+  `result-document-unnamed` and writes nothing. Task 331 merged it, leaving only the optional
+  `--sha256` to guard it. A result whose parse holds no `acs` list still answers `result-unparseable`.
+  And Step 3a's scope file and the extract's output are now
+  `.claude/state/finalise-rerun-scope-{stem}-{N}.json` and `finalise-ac-extract-{stem}-{N}.json`,
+  so the scope, extract, result and merged files are never shared by two items finalised in one
+  checkout (the re-run-at-head files are still keyed by run number alone). In tinker-city,
+  task.163's DoD run 1 merged the result task.162 had left at `finalise-ac-result-1.yaml`. Also:
+  a scope with no document answers `scope-document-missing` (re-run Step 3a), apart from
+  `scope-document-mismatch` (another document's scope); a `story_file` naming a file that does not
+  exist says so; Step 3c has an arm and a remedy for each, and when the AC agent itself wrote a
+  wrong or missing `story_file` the remedy is to re-run it with the exact path; and the AC prompt says `story_file` is the
+  exact path it was given, because a basename or a re-cased spelling is refused. A run resumed
+  across the upgrade: before Step 3c, re-run Step 3a, the AC agent and the extract, then Step 3c
+  (the old scope and extract paths are not read, and an answer written to the old prompt may name
+  no document). Between Step 3c and Step 3d, and after Step 3d, nothing more is needed: only Step 3c
+  reads the renamed files, and its merged file was already stem-keyed. A run that stopped on a
+  pre-upgrade `result-unparseable` answer wrote no record: re-run Step 3a, the AC agent, the extract
+  and Step 3c. A hand copy over a file `extract` wrote now also removes that extract's record,
+  whose old hash would refuse it, and `result-hash-mismatch` has its own Step 3c arm and remedy.
+  Fixed on the way: under zsh, Step 3c passed `--sha256 <hex>` as one argument, so every merge after
+  a successful extract was a usage error (pre-existing since task 269).
+
+- **`/finalise`'s AC merge refuses another document's result, and its AC state files carry the work
+  item's stem (task 331).** `finalise-rerun-scope.js merge` now answers `result-document-mismatch`
+  and writes no record when the result's `ac_traceability.story_file` names another document than
+  the scope's (compared as resolved paths, so an absolute and a relative spelling of one document
+  agree). A result that names no document merges as before. Step 3c HALTs on the new reason and
+  names the remedy. Step 3c also passes `--doc`, and `merge` refuses a re-run scope that is another
+  document's (`scope-document-mismatch`, nothing written): the scope file is still keyed by the run
+  number alone, and another item's Step 3a can overwrite it. The AC result and merged files are now
+  `.claude/state/finalise-ac-result-{stem}-{N}.yaml` and `finalise-ac-merged-{stem}-{N}.json`, so
+  two work items finalised in one checkout never share a path: in task 329's DoD run 1 the merge
+  read the file task 325 had left at `finalise-ac-result-1.yaml`. A run resumed across the upgrade
+  finds nothing at the new paths. Before Step 3c, re-run the extract, then Step 3c. After Step 3c,
+  Step 6 action 2a HALTs because the AC record exists but the merged result is missing: move the
+  record aside, then re-run Step 3a, the AC agent and Step 3c.
+
+- **`ci.docsOnly.patterns` can exclude a path (task 325).** An entry that starts with `!` now makes the
+  path it matches code, in any list order, so `- "docs/**"` with `- "!docs/catalogue.md"` keeps one
+  tested file out of the docs-only rule and the pipelines wait for CI when it changes. Before, such an
+  entry was accepted and matched nothing. A project that already wrote one gets the exclusion it wrote:
+  it waits more, never less. A file whose name itself starts with `!` is still matched as a name.
+
+- **A `ci.docsOnly.patterns` list of exclusions only is refused (task 325).** Such a list, and an entry
+  that is `!` alone, is a usage error naming the key (exit 2). Before, it read as "nothing is
+  documentation". Write `ci.docsOnly.enabled: false`, which says the same. Two kinds of
+  exclusion that would silently exclude nothing are refused too: one whose path is not in git's
+  form (a space after the `!` or before it, `!./`, `!/`, a trailing `/`, an empty, `.` or `..`
+  segment; write a directory as `!docs/dir/**`), and one holding braces, a character class, an
+  extglob group (`@(`, `!(` or `+(`) or a `|`, which this matcher reads literally (only `*`, `**` and
+  `?` are wildcards; list each path instead, and write each literal `[` or `]` of a bracketed file
+  name as `?`).
+
+- **`isDocsPath` reads two more spellings as code (task 330).** A path with an NTFS alternate-stream
+  segment of `.git` (`.git::$INDEX_ALLOCATION`, `.git:x`), which NTFS reads as the repository's `.git`
+  directory, and a path holding a C1 control character (U+0080–U+009F) are no longer documentation:
+  the pipelines wait for CI on such a change. They wait more, never less. A colon in any other name
+  (`docs/a:b.md`) is unchanged. In `ci.docsOnly.patterns`, an exclusion holding a C1 control is now a
+  usage error naming the key (exit 2), as one holding a C0 control already was; remove the character.
 
 - **The docs-only CI skip runbook covers one run per push, unsafe docs sets and adoption.**
   [`ci-docs-only-skip.md`](./docs/runbooks/ci-docs-only-skip.md) now says how to remove a duplicate
@@ -12,6 +197,73 @@ All notable changes to this project will be documented in this file. Format foll
   Bitbucket's own step condition compares on a branch pipeline, and carries a paste-ready adoption
   prompt. Corrected: requiring a heavy job does not block a docs-only PR. GitHub counts a skipped job
   as passed, so it can merge untested code when the `changes` job fails. Require the aggregate job.
+
+- **Two spellings in `skills-config.yaml` are refused that were read past (task 320).** A top-level key
+  that is `ci`, `pipeline` or `finalise` with a YAML escape in it (`"c\x69":`) was ignored, and with it
+  an `enabled: false`: write the key plainly. So was any near miss of these names (`CI`) after a block
+  scalar (`note: |`), at which the parse stops, and the key in any spelling in a file indented whole,
+  after a lone CR, or behind an anchor, a tag or the `?` of an explicit key. A control or format character, or a space
+  that is not a plain one, at either end of `ci.skipMarker` (a BOM, a tab inside the quotes, a no-break
+  space) was dropped: delete it, and any control or format character in the row's comment too. Plain
+  spaces at the ends, and a tab outside the quotes, are still dropped.
+
+### Fixed
+
+- **`roadmap-tick.js --pr-url` must be an http(s) URL with no whitespace, `(` or `)`** (the
+  security spec challenge in task 337's DoD). The URL becomes the target of the row's
+  `[PR #n](url)` link, and the engine refused only whitespace. A `)` closed the link early and let
+  the rest of the value be read as Markdown: `…/7)](javascript:alert(1)` put a second link into the
+  roadmap row. An unbalanced `(` stops it being a link at all. Any such value is now a usage error,
+  exit 2, and nothing is written. Every URL `gh` or Bitbucket returns passes unchanged.
+
+- **A roadmap with Windows (CRLF) line endings is read and ticked** (task 337 follow-ups, gate 5
+  CR-6). `select-next.mjs`'s `parseRoadmap` found no rows in a CRLF roadmap, because no row regex
+  matches past a trailing `\r`. So `/develop-next` could select nothing from one, and `roadmap-tick.js`
+  answered `no-row`, which left its own CRLF-preserving code unreachable. The parser now strips the
+  trailing `\r` from each line. It never re-splits, so every `line` number stays valid. A CRLF roadmap
+  now selects and ticks exactly as its LF twin does, and every line keeps its CRLF. The same change
+  closes two test gaps from gate 5. The `parseHeading` differential test now covers all four line
+  terminators and U+FEFF (CR-2), and names the 6-hash and 7-hash bound (CR-1).
+
+- **`/finalise` judges the PR's whole change, or says it could not read it (task 321).** Step 3a
+  gave its agents `gh pr diff`, then `git diff HEAD~1 HEAD`, then an empty file, with errors
+  discarded. On PR #937 the forge refused the diff and the agents got 1 file of 250; on Bitbucket
+  every run was judged on its last commit; and an empty diff passed a criterion over a set. The new
+  `finalise-diff.sh` diffs the merge base against the PR's head on either forge, asks GitHub only
+  when that head is not checked out or adds nothing, leaves bundled `references/` copies out of the
+  merge-base patch (the forge's patch keeps them) but keeps every path in a names list, and
+  otherwise prints `unresolved: <reason>`. Its output flags are pinned, so a user's `color.ui` or
+  `diff.noprefix` never reaches the patch. The line it prints is passed to the agents as
+  `<DIFF_LINE>` and goes into the DoD as `**PR diff:**`, and the AC, docs and fix-evidence prompts fail a
+  check with "the change could not be read" when there is no change to read. Separately,
+  `dod-gap-count.sh --body` now ends the gap section at the change-log start marker, current or
+  legacy, so the marker no longer leaks into the PR comment.
+- **A measured figure is re-measured when the head moves (task 328).** The record preflight
+  (`finalise-record-preflight.js`) missed a bound written as "longer than", "shorter than",
+  "faster than", "slower than", "larger than", "smaller than" or "greater than" a number, with or
+  without a leading "no", so task 320's criterion 10 was never listed. It lists them now, and every
+  listed entry carries `measured: true` when its criterion states a numeric bound. `qa-task` and
+  `qa-story` grade a measured figure, new or carried from an earlier cycle, by finalise's
+  tree-equivalence rule (`finalise-dod-ac-prompt.md` Step 3, through `finalise-delta.js docs-only`),
+  and otherwise mark it unverified with "re-measure", one stage before `/finalise` (obs #186). Both
+  skills now bundle `finalise-delta.js`.
+- **What task 319 carried forward (task 320).** `/finalise`'s re-run refuses a listed command that a
+  fenced `## ` line, a heading that only contains "criteria", a criteria section that holds none, or a
+  stray backtick with an unindented line hid from it, and an untracked file in a directory that differs from a submodule's only in case.
+  `push-held.sh` no longer says a commit could not be fetched that was, or that a push failed which
+  reached the server while the script was stopped. `tick-pr.sh start` answers the same from a
+  subdirectory. The reference on `developNext.tickVia` says how to settle a tick PR that conflicts.
+
+- **`/finalise` extracts a subagent reply sent through `SubagentHandback` (task 327).** An async agent
+  that replies with a `SubagentHandback` tool call leaves no final assistant text, so both extracts
+  (the probe plan and the AC YAML) answered `transcript-unreadable` and every DoD run fell back to an
+  unverified hand copy. The reader now takes the later of the final-turn text and the last
+  `SubagentHandback` message, and says which in a new `reply` field (`text` or `handback`). Only that
+  tool name with a non-empty string `message` counts, and a new prompt drops an earlier turn's
+  hand-back. A failed extract now also removes any earlier
+  file at `--out`, so a stale plan can no longer be read as its output. An `--out` that is the
+  transcript (by path, symlink or hard link, or the transcript `--agent-id` finds) is a usage error,
+  and so is a directory `--out`.
 
 ## [v0.69.0] - 2026-11-25
 

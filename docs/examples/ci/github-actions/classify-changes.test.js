@@ -837,3 +837,127 @@ test("sourced, is_docs honours DOCS_PATTERNS from the environment", () => {
   );
   assert.equal(r.stdout, "docs\ncode\n");
 });
+
+// ── Template input: CODE_PATTERNS (task.324) ──────────────────────────────────────────
+// Paths that are always code, read before DOCS_PATTERNS. Each row is task.324 § 8's, and the
+// Bitbucket suite runs the same rows against its own script.
+
+/** process.env without the two pattern inputs, so a runner's own variable cannot decide. */
+function withoutPatterns() {
+  const env = { ...process.env };
+  delete env.DOCS_PATTERNS;
+  delete env.CODE_PATTERNS;
+  return env;
+}
+
+const CODE_PATTERN_ROWS = [
+  [
+    "a push of scripts/README.md only",
+    { "scripts/README.md": "r\n" },
+    {},
+    "true",
+  ],
+  [
+    "a push of tests/fixtures/a.md only",
+    { "tests/fixtures/a.md": "a\n" },
+    {},
+    "true",
+  ],
+  ["a push of docs/x.test.js only", { "docs/x.test.js": "x\n" }, {}, "true"],
+  [
+    "a push of docs/scripts/build.sh only",
+    { "docs/scripts/build.sh": "b\n" },
+    {},
+    "true",
+  ],
+  [
+    "contest/a.md, a name that only contains test",
+    { "contest/a.md": "a\n" },
+    {},
+    "false",
+  ],
+  [
+    "CODE_PATTERNS='docs/catalogue.md', that file",
+    { "docs/catalogue.md": "c\n" },
+    { CODE_PATTERNS: "docs/catalogue.md" },
+    "true",
+  ],
+  [
+    "CODE_PATTERNS='docs/catalogue.md', its sibling",
+    { "docs/other.md": "o\n" },
+    { CODE_PATTERNS: "docs/catalogue.md" },
+    "false",
+  ],
+  [
+    "CODE_PATTERNS empty, scripts/README.md",
+    { "scripts/README.md": "r\n" },
+    { CODE_PATTERNS: "" },
+    "false",
+  ],
+  [
+    "a path on both lists is code",
+    { "docs/a.md": "a\n" },
+    { CODE_PATTERNS: "docs/*", DOCS_PATTERNS: "*.md docs/*" },
+    "true",
+  ],
+];
+
+for (const [name, files, env, expected] of CODE_PATTERN_ROWS) {
+  test(`CODE_PATTERNS: ${name} → code=${expected}`, () => {
+    assert.equal(pushOf(files, env).code, expected);
+  });
+}
+
+test("CODE_PATTERNS: a code path is named as the first code file", () => {
+  const r = pushOf({ "scripts/README.md": "r\n" });
+  assert.match(r.stdout, /first code file: scripts\/README\.md/);
+});
+
+test("CODE_PATTERNS: a pattern is matched, never glob-expanded against the runner's tree", () => {
+  // `a.test.js` at the root of the checkout: an expanded `*.test.*` would become `a.test.js` and
+  // stop matching `docs/x.test.js`, which would then read as docs.
+  const { dir, shas } = repo([
+    { "a.test.js": "t\n" },
+    { "docs/x.test.js": "x\n" },
+  ]);
+  const r = classify(dir, {
+    EVENT_NAME: "push",
+    BEFORE_SHA: shas[0],
+    AFTER_SHA: shas[1],
+  });
+  assert.equal(r.code, "true");
+});
+
+test("sourced, is_docs honours CODE_PATTERNS from the environment", () => {
+  const cwd = tmp("sourced-code-patterns-");
+  const env = {
+    ...process.env,
+    CODE_PATTERNS: "notes.txt",
+    DOCS_PATTERNS: "*.txt",
+  };
+  const r = spawnSync(
+    "bash",
+    [
+      "-c",
+      'source "$1"; is_docs notes.txt || echo code; is_docs other.txt && echo docs',
+      "x",
+      SCRIPT,
+    ],
+    { cwd, encoding: "utf8", env },
+  );
+  assert.equal(r.stdout, "code\ndocs\n");
+});
+
+test("is_docs restores noglob on the early CODE_PATTERNS return", () => {
+  const r = spawnSync(
+    "bash",
+    [
+      "-c",
+      'source "$1"; is_docs scripts/x; case $- in *f*) echo on ;; *) echo off ;; esac; set -f; is_docs scripts/x; case $- in *f*) echo on ;; *) echo off ;; esac',
+      "x",
+      SCRIPT,
+    ],
+    { encoding: "utf8", env: withoutPatterns() },
+  );
+  assert.equal(r.stdout, "off\non\n");
+});

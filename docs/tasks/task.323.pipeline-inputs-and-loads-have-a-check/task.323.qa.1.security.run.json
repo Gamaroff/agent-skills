@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "controls": [
+    {
+      "sink": "path",
+      "entry": "cli:shared/resources/qa-test-globs.js",
+      "name": "qa-test-globs-root",
+      "call_site": null,
+      "verdict": "present-but-inert",
+      "reason": "a-hostile-case-passed-a-control-that-rejects-others",
+      "executed": 10,
+      "passed": 6,
+      "reproduced": 4,
+      "overblocked": 0,
+      "declined": 1,
+      "declined_cases": [
+        {
+          "id": "path.null-byte",
+          "reason": "case-errored",
+          "detail": "fixture: cannot materialise \"safe.txt\u0000.png\": input carries a NUL"
+        }
+      ],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": null,
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "--root",
+        "{input}",
+        "--json"
+      ],
+      "args": null,
+      "slot": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "ran_at": "2026-11-29T09:29:20.835Z"
+    }
+  ],
+  "totals": {
+    "executed": 10,
+    "reproduced": 4,
+    "escaped": 0
+  },
+  "updated_at": "2026-11-29T09:29:20.835Z"
+}

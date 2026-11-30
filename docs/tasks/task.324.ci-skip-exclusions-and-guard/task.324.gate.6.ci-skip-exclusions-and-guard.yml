@@ -1,0 +1,89 @@
+schema: 2
+task: 'task.324.ci-skip-exclusions-and-guard'
+task_title: 'CI skip: CODE_PATTERNS exclusions and a wiring guard'
+gate: FAIL
+status_reason: 'Outputs-based selection holds: the gate-4 and gate-5 cases now read the right step. The new checks it relies on still accept by parsing shell and counting raw text. Two hiding tricks pass a pattern change the guard never reads, and two inputs pass a step that never runs the classifier. All reproduced with controls. Every false pass in cycles 3 to 6 sat where a parser said yes.'
+reviewer: 'QA Engineer'
+head: '559a1130ee9cc92c26356f2356ac504d13153d7b'
+updated: '2026-11-29T22:06:37Z'
+
+top_issues:
+  - id: 'TASK-324-QA-17'
+    severity: high
+    file: 'docs/examples/ci/github-actions/check-ci-skip.mjs'
+    finding: 'The mention count strips YAML comments line by line inside a run: block. A shell quote opened mid-word hides a literal export. Reproduced: run: | echo a"b # "; export DOCS_PATTERNS=''*''; echo c" / " / bash scripts/ci/classify-changes.sh gives exit 0. Control: a plain export line gives exit 2. origin: code-review CR-1, reproduced by QA.'
+    suggested_action: 'Refuse the two names in any value of the changes job (block text, scalar raw and decoded), walking the parsed tree. Allow them only as keys directly under the job env: or a step env:.'
+    suggested_owner: dev
+    status: open
+  - id: 'TASK-324-QA-18'
+    severity: high
+    file: 'docs/examples/ci/github-actions/check-ci-skip.mjs'
+    finding: 'Keys are counted after decoding and mentions in raw text, so an escaped key ("DOCS_PATTERNS": unused) adds a declared slot that hides a $GITHUB_ENV write. Reproduced: exit 0. Control: the same file with a literal quoted key gives exit 2. origin: code-review CR-2, reproduced by QA.'
+    suggested_action: 'Same as TASK-324-QA-17: walk the tree, so no count is involved.'
+    suggested_owner: dev
+    status: open
+  - id: 'TASK-324-QA-19'
+    severity: medium
+    file: 'docs/examples/ci/github-actions/check-ci-skip.mjs'
+    finding: 'The invocation reader accepts a step that never runs the classifier. Reproduced: run: echo \; bash scripts/ci/classify-changes.sh gives exit 0. The reviewer also reports a heredoc body and exec -a <path> true (CR-4, CR-6), which QA did not reproduce. origin: code-review CR-3, CR-4, CR-6.'
+    suggested_action: 'Do not parse shell. The classifier step''s run: is a single-line scalar equal to bash <classifier> (normalised path, ./ optional), and anything else exits 2.'
+    suggested_owner: dev
+    status: open
+  - id: 'TASK-324-QA-20'
+    severity: medium
+    file: 'docs/examples/ci/github-actions/check-ci-skip.mjs'
+    finding: 'Only run: is read from the classifier step, so if:, shell:, working-directory: or continue-on-error: change whether or what it runs. Reproduced: if: false on the step gives exit 0. origin: code-review CR-5, reproduced by QA.'
+    suggested_action: 'The step''s keys must be a subset of {id, name, env, run}. Refuse defaults.run at job and workflow level.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 60
+
+evidence:
+  tests_reviewed: 73
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: [3]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 22
+    escaped: 0
+    boundary_signals: []
+    notes: 'No shell file changed since gate 2; the is_docs record task.324.qa.2.security.run.json carries over.'
+  performance:
+    status: PASS
+    notes: 'Unchanged.'
+  reliability:
+    status: FAIL
+    notes: 'TASK-324-QA-17 and -18 are false passes.'
+  maintainability:
+    status: CONCERNS
+    notes: 'Third strike on check-ci-skip.mjs (HIGH in gates 4, 5 and 6). The next move must replace the accepting parsers, not patch them.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Replace, per the third-strike rule: delete shellSegments, invokes, LAUNCHERS and the mention/key counting. The classifier step gets an exact shape (keys within {id, name, env, run}; run: is the single line bash <classifier>). The pattern names are refused anywhere in the changes job except as a key directly under the job env: or a step env:. defaults.run is refused. Deliberate trade: an undecodable double-quoted value anywhere in the changes job is refused again, which reverses the gate-3 QA-8 test.'
+      refs: ['docs/examples/ci/github-actions/check-ci-skip.mjs', 'docs/runbooks/ci-docs-only-skip.md']
+  future:
+    - action: 'is_docs gives every path "code" under zsh (no word splitting). The base classifier behaves the same. Either state "bash only" or split portably.'
+      refs: ['docs/examples/ci/github-actions/classify-changes.sh', 'docs/examples/ci/bitbucket-pipelines/classify-changes.sh']
+      provenance: pre-existing
+      remedy: unverified
+
+deployment_readiness:
+  staging: BLOCKED
+  production: BLOCKED
+  conditions:
+    - 'TASK-324-QA-17 and -18 fixed and re-gated'

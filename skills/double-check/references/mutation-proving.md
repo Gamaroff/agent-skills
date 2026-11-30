@@ -550,6 +550,136 @@ written.
 > check the fixture keeps the target alive past every point the test waits on:
 > no ref'd child handle, no inherited pipe the wait blocks on.
 
+## Red-first evidence for every new test
+
+A criterion that says "every new test was red before its change" is a claim about
+a **list**: the tests the branch adds. A proof of one test, or a table of the tests
+you chose to mention, is a sample. On task 319, eight QA gates passed that criterion
+and `/finalise` found 45 new tests in no row (obs #177). Run this procedure only when
+a criterion asks for red-first evidence; the QA step reads the criteria and decides.
+
+**The list.** For each test file the branch adds or changes, the new tests are the
+names the runner reports for the head's version of the file, run in the head's own
+tree, and not for the merge base's. The names always come from the head's own tree:
+a run over the merge base's source cannot be trusted to name them, because a file
+that does not load names none, a `describe` that throws hides the tests after the
+throw, and a file that declares tests from what the subject provides declares none
+there and fails nothing. Names come from the runner, so the rule does not depend on a language. A
+name is the test's suite path (`suite > test`), so a test is new when its leaf name
+exists only under another suite. Tests are counted, so a second test with a suite
+path the base already has is new, and one path listed for several tests takes the
+result that needs a proof. Lines in a test's YAML diagnostic block are not tests,
+and neither is a suite's own summary line (node marks it `type: 'suite'`), except
+a skipped or todo suite that reports no tests: node never ran its callback, so the
+suite is listed under its own path and needs a proof like any skipped test. A
+skipped or todo entry that reports no children, a suite or a `test()` whose
+subtests never ran, is listed even when the merge base has one of the same name,
+because no run shows what is inside it now.
+
+`tap` takes names only from an own-tree run that **passed in full**, and refuses
+every other run, so the block halts and never reads it as a file that adds
+nothing. This is an allow-list, not a list of the shapes that hide tests: a
+failing test or suite can hide what it would have declared after the failure,
+and a line under the file's own name means the file did not load, or exited
+before it reported its tests. A run whose TAP has no top-level plan (`1..N`) did
+not finish (`no-report`). An own-tree run with any `not ok` line (a failing
+`# TODO` included: its body stops declaring at the throw too) or a line under the
+file's own name is `own-load-failure`, and the refusal names the line. The block
+clears `NODE_OPTIONS` and `NODE_TEST_CONTEXT` first: a `--test-only` or a name
+pattern inherited from the caller leaves tests out of a run that still passes. A moved test file is a new path: every test in it is
+listed. Each new test gets a result, measured with **the head's test file over
+the merge base's source**:
+
+| Result | When | What it shows |
+| :-- | :-- | :-- |
+| `red` | the test's own body fails (node's `failureType: 'testCodeFailure'`) | red before the change. If the subject does not exist on the merge base, write `subject absent` in the Why column: that meets the criterion and is **not** a mutation proof |
+| `green` | the test passes, or is skipped | the test does not see the change. It needs a proof from the procedure above whose outcome is `covered` |
+| `load-failure` | the run over the merge base's source did not run the test's body: the file does not load there, the test is not declared there, its suite threw, a hook failed, or it was cancelled | nothing about the test. Each row needs a proof |
+
+A test the runner never declares cannot be named by any run, only refused: the
+own run's names are what the runner reports for the head's tree, and nothing
+more.
+
+**The run.** In a scratch directory, never the working tree. The block lists, runs
+and writes the names file with `red-first.js`; the commands are `node --test`'s.
+Another runner works when it can run one file and print one line per test as TAP
+(`ok N - <name>` or `not ok N - <name>`), and report a file that fails at load as
+one failure under the file's own name.
+
+```bash
+# Red-first listing (task 322) — every test the branch adds, each run over the merge base's source.
+# INPUTS, substituted into THIS block: {merge-base} and {head}, the two commits; {test-pathspec}, the
+# project's test files as quoted git pathspecs (e.g. '*.test.mjs' '*.test.js'); {scratch}, a new,
+# empty directory (beside the checkout when the suite refuses a checkout under /tmp); {red-first},
+# the path of red-first.js in the calling skill's references/; {out}, the names file to write.
+BASE="{merge-base}"; HEAD_SHA="{head}"; SCRATCH="{scratch}"; RF="{red-first}"; OUT="{out}"
+rm -f "$OUT"
+git worktree add -q --detach "$SCRATCH/base" "$BASE" \
+  || { echo "HALT: cannot add a worktree at $BASE"; exit 1; }
+git worktree add -q --detach "$SCRATCH/head" "$HEAD_SHA" \
+  || { git worktree remove --force "$SCRATCH/base"; echo "HALT: cannot add a worktree at $HEAD_SHA"; exit 1; }
+FAILED=""
+# --no-renames: under rename detection a moved test file is `R` and the filter would drop it and
+# every test it adds. Without it, the head path is `A`, and its tests are all listed as new.
+git diff --no-renames --name-only --diff-filter=AM "$BASE" "$HEAD_SHA" -- {test-pathspec} > "$SCRATCH/files.txt" \
+  || FAILED="cannot list the test files changed between $BASE and $HEAD_SHA"
+# The caller's runner settings never reach these runs: --test-only or a name pattern in
+# NODE_OPTIONS leaves tests out of a run that still passes, and an inherited NODE_TEST_CONTEXT
+# runs no file at all.
+unset NODE_OPTIONS NODE_TEST_CONTEXT
+while [ -z "$FAILED" ] && IFS= read -r f; do
+  [ -n "$f" ] || continue
+  : > "$SCRATCH/base.tap"
+  # The merge base's names, from its own version of the file (none when the file is new).
+  if git -C "$SCRATCH/base" cat-file -e "HEAD:$f" 2>/dev/null; then
+    (cd "$SCRATCH/base" && command node --test --test-reporter=tap "$f") > "$SCRATCH/base.tap" 2>/dev/null
+  fi
+  # The head's version of the file, over the merge base's source.
+  git -C "$SCRATCH/base" checkout -q "$HEAD_SHA" -- "$f" || { FAILED="cannot check out $f at $HEAD_SHA"; break; }
+  (cd "$SCRATCH/base" && command node --test --test-reporter=tap "$f") > "$SCRATCH/head.tap" 2>/dev/null
+  # The names come from the head's own tree; the run above gives only results.
+  (cd "$SCRATCH/head" && command node --test --test-reporter=tap "$f") > "$SCRATCH/own.tap" 2>/dev/null
+  command node "$RF" tap --file "$f" --base-tap "$SCRATCH/base.tap" --head-tap "$SCRATCH/head.tap" \
+    --own-tap "$SCRATCH/own.tap" --out "$OUT"
+  rc=$?
+  [ "$rc" -eq 0 ] || { FAILED="red-first.js could not read the TAP of $f (exit $rc)"; break; }
+done < "$SCRATCH/files.txt"
+git worktree remove --force "$SCRATCH/base"
+git worktree remove --force "$SCRATCH/head"
+[ -z "$FAILED" ] || { echo "HALT: $FAILED"; exit 1; }
+[ -f "$OUT" ] || echo "[]" > "$OUT"
+echo "names: $OUT"
+```
+
+Neither worktree, `$SCRATCH/base` or `$SCRATCH/head`, has installed dependencies. A
+suite that needs them gets a link in each, after its `worktree add`:
+`ln -s "$PWD/node_modules" "$SCRATCH/base/node_modules"` and the same for
+`$SCRATCH/head`. Each link is removed with its worktree. Without the head's link,
+a file that needs a dependency fails to load in its own tree, and `tap` halts the
+block with `own-load-failure`. Run it where the project runs heavy jobs: each test
+file the branch adds or changes runs twice, and a slow suite is still slow.
+
+**The table.** `red-first.js table --names <out>` prints one row per new test, in
+the form the check reads. Paste it into the QA report, fill the Why column for each
+row (`asserts`, `subject absent`, `passes without the change`, `load-failure`), and
+give each `green` and `load-failure` row a proof from the procedure above, written
+as in [Recording it](#recording-it) and ending with its outcome token. A proof has
+one grammar, `<what you reverted> → <the test that went red> → <outcome>`: at
+least three non-empty `→` steps. Its outcome token is the last `·` part of the
+last step, read after any trailing `·`, `→` or full stop. Only `covered` counts,
+so a bare `covered`, `drop it → covered` and `… → red · not covered` are not
+proofs, and `… → red · covered ·` is one.
+
+**The check.** `red-first.js check --names <out> --report <the QA report> --json`.
+Read `reason`: `ok` meets the criterion; `missing` names each test with no row,
+`unproven` each `green` or `load-failure` row with no proof whose outcome is `covered`, and
+`no-tests` says the list is empty — a branch that adds no test cannot meet the
+criterion, and a broken listing reads the same. Every answer but `ok` is a gate
+finding. Write the missing rows or proofs, then run the check again; never trim the
+list to fit the table. The check reads each proof as written: it confirms the
+proof names a mutation and a red test, not that the mutation ran. Its `ok` message
+says so. Running the mutation is QA's work, and the report is where QA records it.
+
 ## Recording it
 
 State it where the claim is made, in the words of what you reverted, **naming the

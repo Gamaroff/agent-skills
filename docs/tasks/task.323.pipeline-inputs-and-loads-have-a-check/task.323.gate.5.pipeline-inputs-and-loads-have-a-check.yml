@@ -1,0 +1,82 @@
+schema: 2
+task: 'task.323.pipeline-inputs-and-loads-have-a-check'
+task_title: "The QA loop's globs have a command, and a skill load leaves a record"
+gate: CONCERNS
+status_reason: 'Cycle 4 fixed T323-QA-10 by having a record made under an uncleared mark name that mark, which opened T323-QA-11: on the no-helper path a load made before a repeat compaction reads recorded even after the clear, a persistent false recorded where gate 4 gave a false not-recorded. T323-QA-2 (criterion reworded with no approver) is still open for the owner. Cycle 5 is the last in budget.'
+reviewer: 'QA Engineer'
+head: '9bf1fe64face780eefd759c89c8861fae59933c3'
+updated: '2026-11-29T14:05:10Z'
+
+top_issues:
+  - id: 'T323-QA-2'
+    severity: medium
+    file: 'docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.pipeline-inputs-and-loads-have-a-check.md'
+    finding: 'Re-measured: success criterion Functional #3 still reads "keep their outcomes. Their globs now come from skills-config.yaml..." where the merge base reads "pass unchanged", with no approver. criteria-drift.js reads clean (review-commit fallback).'
+    suggested_action: 'Owner decision: approve the reworded criterion or reject it.'
+    suggested_owner: po
+    status: open
+  - id: 'T323-QA-11'
+    severity: medium
+    file: 'shared/resources/skill-resolution.js'
+    finding: 'recordLoad names a standing mark''s at as after_pause (cycle 4, pendingPauseAt). The PreCompact hook''s already-paused branch (develop-pipeline-on-precompact.sh) writes nothing to the lock, so a second compaction after that load leaves the same value, and after the clear `loaded` reads recorded. Reproduced in-line: mark at 10:00:00Z, no-helper check, repeat compaction (no write), --clear-pause → HEAD engine recorded (after_pause = last_pause_at = 10:00:00Z); the gate-4 engine (d18186ba8) on the same steps reads not-recorded. Both engines read recorded while the mark stands, so the gap there predates cycle 4; cycle 4 makes it persist past the clear. Origin: code-review CR-1 (medium, high).'
+    suggested_action: 'Revert the cycle 4 pendingPauseAt use in recordLoad and judgeLoaded (QA-10 errs toward stale and was safe), or have the hook restamp the mark on a repeat compaction so a second pause is visible on the lock.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 80
+
+evidence:
+  tests_reviewed: 83
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: [3]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: true
+    boundary_signals: []
+    notes: 'No new boundary this cycle. The record does not claim to resist forgery.'
+  performance:
+    status: PASS
+    notes: 'Unchanged.'
+  reliability:
+    status: CONCERNS
+    notes: 'T323-QA-11: a missed compaction can read as a current load on the no-helper path.'
+  maintainability:
+    status: PASS
+    notes: 'CR-2 (advisory): the header and skill-resolution.md say two pauses collapse "only" for two compactions in one second; a repeat compaction on a paused lock collapses too, under either engine.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Owner decision on T323-QA-2'
+      refs: ['docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.pipeline-inputs-and-loads-have-a-check.md']
+    - action: 'T323-QA-11: revert cycle 4 pendingPauseAt (delete move), or restamp in the hook (replace move)'
+      refs: ['shared/resources/skill-resolution.js', 'shared/resources/develop-pipeline-on-precompact.sh']
+  future:
+    - action: 'CR-2 (cleanup): drop "only" from the same-value collapse claim, and name the repeat-compaction case, in the header and skill-resolution.md.'
+      refs: ['shared/resources/skill-resolution.js', 'shared/resources/skill-resolution.md']
+      remedy: unverified
+    - action: 'criteria-drift.js read clean over a real rewording in all five cycles (review-commit fallback). Fall back to the merge base, or refuse.'
+      refs: ['shared/resources/criteria-drift.js']
+      remedy: unverified
+    - action: 'Carried advisories from cycles 1 and 3: Step 7/8 loaded calls pass no --root; unparseable lock reads as no-lock silently; route block echoes ROUTE= on a classifier throw; recordLoad has no shared lock across read and rename.'
+      refs: ['shared/resources/skill-resolution.js', 'shared/resources/develop-pipeline-step-5-6-qa-loop.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['owner decision on criterion Functional #3', 'T323-QA-11 resolved — do not merge 9bf1fe64f by hand']

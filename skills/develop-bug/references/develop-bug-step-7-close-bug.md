@@ -126,7 +126,7 @@ node .agents/skills/sync-jira-bug/scripts/sync-jira-bug.js \
 
 ## Step 7 Completion Checklist (verify before marking ✅)
 
-- [ ] `/finalise --bug` invoked — DoD satisfied
+- [ ] `/finalise --bug` was loaded since the last compaction and the last gaps result, and the DoD is satisfied: `command node .agents/skills/develop-bug/references/skill-resolution.js loaded --name finalise` exits 0. On `not-recorded`, load it with the Skill tool, run `check`, and compare what was done with its text ([`skill-resolution.md#the-record`](skill-resolution.md#the-record))
 - [ ] `{bug-prefix}.dod.{N}.*.md` present, committed and on the remote (finalise's publish boundary)
 - [ ] Bug `## Status History` carries the `DoD verified — …` row from finalise
 - [ ] Bug `## Resolution Summary` fully written (no stub text remains)
