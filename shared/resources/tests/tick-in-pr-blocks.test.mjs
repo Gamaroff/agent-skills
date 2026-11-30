@@ -1,0 +1,408 @@
+/**
+ * develop-next Step 3's in-PR tick blocks (task.335), RUN as written.
+ *
+ * The three fenced blocks that call `tick-in-pr.js` are extracted from
+ * skills/develop-next/SKILL.md and run with `bash -u` in a temporary repository
+ * with a bare `origin`. The engines are the real ones (copied into the consumer's
+ * `.agents/skills/develop-next/references/`, as a bundled install has them); only
+ * the forge (`gh`), `push-policy.sh` and `resolve-platform.sh` are stubbed. No
+ * assertion greps the SKILL.md: each one reads what the block did to the repo.
+ *
+ * Run via: node --test shared/resources/tests/tick-in-pr-blocks.test.mjs
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { neverRan, spawnBudget } from "../spawn-budget.mjs";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const RES = resolve(HERE, "..");
+const REPO_ROOT = resolve(RES, "..", "..");
+const SKILL = join(REPO_ROOT, "skills", "develop-next", "SKILL.md");
+const SELECTOR = join(REPO_ROOT, "skills/develop-next/scripts/select-next.mjs");
+const BUDGET = spawnBudget("TICK_IN_PR_BLOCKS");
+const BRANCH = "feature/task.1.x";
+const ROADMAP = "docs/development/roadmap.md";
+const STATE = ".claude/state/develop-next.state.json";
+
+const GIT_ENV = {
+  ...process.env,
+  GIT_CONFIG_GLOBAL: "/dev/null",
+  GIT_CONFIG_SYSTEM: "/dev/null",
+  GIT_AUTHOR_NAME: "t",
+  GIT_AUTHOR_EMAIL: "t@example.com",
+  GIT_COMMITTER_NAME: "t",
+  GIT_COMMITTER_EMAIL: "t@example.com",
+};
+delete GIT_ENV.VCS;
+const git = (cwd, ...args) =>
+  execFileSync(
+    "git",
+    ["-c", "maintenance.auto=false", "-c", "gc.auto=0", ...args],
+    { cwd, env: GIT_ENV, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+  ).trim();
+
+/** The Step 3 blocks that call tick-in-pr.js, by subcommand. */
+function blocks() {
+  const skill = readFileSync(SKILL, "utf8");
+  const from = skill.indexOf("## Step 3 — Merge the green PR");
+  const step3 = skill.slice(from, skill.indexOf("\n## Step 4", from));
+  const found = [...step3.matchAll(/^( *)```bash\n([\s\S]*?)^ *```$/gm)]
+    .map((m) =>
+      m[2]
+        .split("\n")
+        .map((l) => (l.startsWith(m[1]) ? l.slice(m[1].length) : l))
+        .join("\n"),
+    )
+    .filter((b) => b.includes("tick-in-pr.js"));
+  const pick = (cmd) => {
+    const b = found.filter((x) =>
+      new RegExp(`tick-in-pr\\.js"? ${cmd} `).test(x),
+    );
+    assert.equal(
+      b.length,
+      1,
+      `exactly one Step 3 block runs tick-in-pr.js ${cmd}`,
+    );
+    return b[0];
+  };
+  assert.equal(found.length, 3, "route, the tick block and the refusal block");
+  return {
+    route: pick("route"),
+    tick: pick("probe"),
+    refusal: pick("refusal"),
+  };
+}
+
+const BIND = {
+  "{prBase}": "develop",
+  "{baseBranch}": "develop",
+  "{source}": "roadmap",
+  "{tickFile}": ROADMAP,
+  "{id}": "T1",
+  "{commandArg}": "docs/tasks/task.1.x/task.1.x.md",
+  "{prBranch}": BRANCH,
+  "{pr}": "7",
+  "{prUrl}": "https://example.invalid/pr/7",
+  "{detail}": "QA PASS 95/100",
+};
+const bind = (b) =>
+  Object.entries(BIND).reduce((s, [k, v]) => s.replaceAll(k, v), b);
+
+const ROADMAP_TEXT = [
+  "# Roadmap",
+  "",
+  "## PHASE 1 — test",
+  "",
+  "- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md",
+  "- [ ] **T2** Second thing · deps: none · /develop-task docs/tasks/task.2.y/task.2.y.md",
+  "",
+  "## Change Log",
+  "",
+  "| Date | Version | Change |",
+  "| --- | --- | --- |",
+  "| 2026-01-01 | 1.0 | Roadmap created |",
+  "",
+].join("\n");
+
+function fixture(t) {
+  const dir = mkdtempSync(join(tmpdir(), "tick-in-pr-blocks-"));
+  t.after(() =>
+    rmSync(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 5,
+      retryDelay: 100,
+    }),
+  );
+  const up = join(dir, "up.git");
+  const wt = join(dir, "wt");
+  const bin = join(dir, "bin");
+  mkdirSync(bin);
+  git(dir, "init", "-q", "--bare", "-b", "develop", up);
+  git(dir, "init", "-q", "-b", "develop", wt);
+  git(wt, "remote", "add", "origin", up);
+  writeFileSync(join(wt, ".git/info/exclude"), "skills/\n.agents/\n.claude/\n");
+  mkdirSync(join(wt, "skills/develop-next/scripts"), { recursive: true });
+  symlinkSync(
+    SELECTOR,
+    join(wt, "skills/develop-next/scripts/select-next.mjs"),
+  );
+  const refs = join(wt, ".agents/skills/develop-next/references");
+  mkdirSync(refs, { recursive: true });
+  // Every engine with its siblings, as a bundled references/ directory has them.
+  for (const f of readdirSync(RES).filter((n) => n.endsWith(".js")))
+    copyFileSync(join(RES, f), join(refs, f));
+  writeFileSync(join(refs, "push-policy.sh"), "echo push\n");
+  writeFileSync(join(refs, "resolve-platform.sh"), "VCS=github\n");
+  mkdirSync(join(wt, "docs/development"), { recursive: true });
+  mkdirSync(join(wt, "docs/tasks/task.1.x"), { recursive: true });
+  writeFileSync(join(wt, ROADMAP), ROADMAP_TEXT);
+  writeFileSync(
+    join(wt, "docs/tasks/task.1.x/task.1.x.md"),
+    "---\nstatus: accepted\n---\n",
+  );
+  writeFileSync(join(wt, "work.txt"), "base\n");
+  git(wt, "add", "-A");
+  git(wt, "commit", "-q", "-m", "base");
+  git(wt, "push", "-q", "-u", "origin", "develop");
+  git(wt, "checkout", "-q", "-b", BRANCH);
+  writeFileSync(join(wt, "work.txt"), "the item's work\n");
+  git(wt, "commit", "-q", "-am", "work");
+  git(wt, "push", "-q", "-u", "origin", BRANCH);
+  mkdirSync(join(wt, ".claude/state"), { recursive: true });
+  writeFileSync(
+    join(wt, STATE),
+    JSON.stringify({
+      item: "T1",
+      source: "roadmap",
+      merged: false,
+      ticked: false,
+    }),
+  );
+  const mergeState = join(dir, "merge-state");
+  writeFileSync(mergeState, "CLEAN\n");
+  writeFileSync(
+    join(bin, "gh"),
+    `#!/bin/sh\ncase "$*" in *mergeStateStatus*) cat "${mergeState}" ;; *) exit 3 ;; esac\n`,
+  );
+  chmodSync(join(bin, "gh"), 0o755);
+  const env = { ...GIT_ENV, PATH: `${bin}:${process.env.PATH}` };
+  const sh = (block) => {
+    let r;
+    for (let i = 0; i <= BUDGET.retries; i += 1) {
+      r = spawnSync("bash", ["-u", "-c", block], {
+        cwd: wt,
+        env,
+        encoding: "utf8",
+        timeout: BUDGET.timeoutMs,
+      });
+      if (!neverRan(r)) break;
+    }
+    return { code: r.status, out: r.stdout, err: r.stderr };
+  };
+  const writeTickFiles = () => {
+    writeFileSync(join(wt, ".claude/state/tick-change.md"), "Landed T1.\n");
+    writeFileSync(join(wt, ".claude/state/tick-note.md"), "");
+  };
+  const state = () => JSON.parse(readFileSync(join(wt, STATE), "utf8"));
+  const advanceBase = (mutate, msg) => {
+    const other = join(dir, `o-${Math.random().toString(36).slice(2)}`);
+    git(dir, "clone", "-q", "-b", "develop", up, other);
+    mkdirSync(join(other, "skills/develop-next/scripts"), { recursive: true });
+    symlinkSync(
+      SELECTOR,
+      join(other, "skills/develop-next/scripts/select-next.mjs"),
+    );
+    writeFileSync(join(other, ".git/info/exclude"), "skills/\n");
+    mutate(other);
+    git(other, "add", "-A");
+    git(other, "commit", "-q", "-m", msg);
+    git(other, "push", "-q", "origin", "develop");
+  };
+  return {
+    dir,
+    up,
+    wt,
+    mergeState,
+    sh,
+    writeTickFiles,
+    state,
+    advanceBase,
+    g: (...a) => git(wt, ...a),
+  };
+}
+
+const leadRows = (text) =>
+  text.split("\n").filter((l) => l.includes("**T1 accepted, PR #7**"));
+
+test("each in-PR block HALTs on an unsubstituted input, before any engine runs", (t) => {
+  const f = fixture(t);
+  const head = f.g("rev-parse", "HEAD");
+  for (const [name, b] of Object.entries(blocks())) {
+    const r = f.sh(b);
+    assert.equal(r.code, 1, name);
+    assert.match(r.out, /^HALT: /, name);
+  }
+  assert.equal(f.g("rev-parse", "HEAD"), head);
+  assert.equal(f.state().tickCommit, undefined);
+});
+
+test("route, bound: answers in-task-pr for a PR on the base", (t) => {
+  const f = fixture(t);
+  const r = f.sh(bind(blocks().route));
+  assert.equal(r.code, 0, r.err);
+  assert.equal(JSON.parse(r.out).reason, "in-task-pr");
+});
+
+test("the tick block on `none`: one accepted-wording commit, pushed, tickCommit recorded; from the base branch it checks out the item branch first", (t) => {
+  const f = fixture(t);
+  f.g("checkout", "-q", "develop"); // a resume starts on the base
+  f.writeTickFiles();
+  const r = f.sh(bind(blocks().tick));
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.equal(f.g("rev-parse", "--abbrev-ref", "HEAD"), BRANCH);
+  const head = f.g("rev-parse", "HEAD");
+  assert.equal(f.state().tickCommit, head);
+  assert.equal(git(f.up, "rev-parse", `refs/heads/${BRANCH}`), head, "pushed");
+  assert.deepEqual(f.g("diff", "--name-only", "HEAD^", "HEAD").split("\n"), [
+    ROADMAP,
+  ]);
+  const text = readFileSync(join(f.wt, ROADMAP), "utf8");
+  assert.equal(leadRows(text).length, 1);
+  assert.doesNotMatch(text, /merged/);
+});
+
+test("the tick block on a resume (`on-branch`): no second tick, no commit, tickCommit kept", (t) => {
+  const f = fixture(t);
+  f.writeTickFiles();
+  assert.equal(f.sh(bind(blocks().tick)).code, 0);
+  const head = f.g("rev-parse", "HEAD");
+  writeFileSync(
+    join(f.wt, STATE),
+    JSON.stringify({ item: "T1", merged: false }),
+  );
+  f.writeTickFiles();
+  const r = f.sh(bind(blocks().tick));
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, /"reason":"on-branch"/);
+  assert.equal(f.g("rev-parse", "HEAD"), head, "no second commit");
+  assert.equal(f.state().tickCommit, head, "recorded from the probe");
+  assert.equal(leadRows(readFileSync(join(f.wt, ROADMAP), "utf8")).length, 1);
+});
+
+test("the tick block HALTs when probe cannot read the branch (unreachable origin), writing nothing", (t) => {
+  const f = fixture(t);
+  f.g("remote", "set-url", "origin", join(f.dir, "missing.git"));
+  const head = f.g("rev-parse", "HEAD");
+  f.writeTickFiles();
+  const r = f.sh(bind(blocks().tick));
+  assert.equal(r.code, 1);
+  assert.match(r.out, /HALT: tick-in-pr\.js probe answered unknown/);
+  assert.equal(f.g("rev-parse", "HEAD"), head);
+  assert.equal(readFileSync(join(f.wt, ROADMAP), "utf8"), ROADMAP_TEXT);
+});
+
+test("refusal BLOCKED → WAIT: nothing dropped, the retry not spent", (t) => {
+  const f = fixture(t);
+  f.writeTickFiles();
+  assert.equal(f.sh(bind(blocks().tick)).code, 0);
+  const head = f.g("rev-parse", "HEAD");
+  writeFileSync(f.mergeState, "BLOCKED\n");
+  const r = f.sh(bind(blocks().refusal));
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, /^WAIT: /m);
+  assert.equal(f.g("rev-parse", "HEAD"), head);
+  assert.notEqual(f.state().tickRetried, true);
+  assert.equal(f.state().tickCommit, head);
+});
+
+test("refusal DIRTY after another tick reached the base: drop, rebase, push without the tick; the tick block then re-ticks once; a second refusal HALTs with the state kept", (t) => {
+  const f = fixture(t);
+  f.writeTickFiles();
+  assert.equal(f.sh(bind(blocks().tick)).code, 0);
+  f.advanceBase((o) => {
+    writeFileSync(join(o, "change.md"), "Landed T2.\n");
+    execFileSync(
+      process.execPath,
+      [
+        join(RES, "roadmap-tick.js"),
+        "--file",
+        ROADMAP,
+        "--item",
+        "T2",
+        "--pr",
+        "6",
+        "--pr-url",
+        "https://example.invalid/pr/6",
+        "--change-file",
+        join(o, "change.md"),
+        "--wording",
+        "accepted",
+        "--json",
+      ],
+      { cwd: o, env: GIT_ENV },
+    );
+    rmSync(join(o, "change.md"));
+  }, "T2 ticked");
+  writeFileSync(f.mergeState, "DIRTY\n");
+  const r = f.sh(bind(blocks().refusal));
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, /^RETICK: /m);
+  assert.equal(f.state().tickRetried, true);
+  assert.equal(f.state().tickCommit, null);
+  const head = f.g("rev-parse", "HEAD");
+  assert.equal(
+    git(f.up, "rev-parse", `refs/heads/${BRANCH}`),
+    head,
+    "rebased branch pushed",
+  );
+  assert.equal(
+    git(f.up, "rev-parse", "refs/heads/develop"),
+    f.g("rev-parse", "HEAD^"),
+    "rebased onto the base",
+  );
+  // The tick block again: probe now answers none, and one T1 row lands after T2's.
+  f.writeTickFiles();
+  const again = f.sh(bind(blocks().tick));
+  assert.equal(again.code, 0, again.out + again.err);
+  const rows = readFileSync(join(f.wt, ROADMAP), "utf8")
+    .split("\n")
+    .filter((l) => /^\| 20/.test(l));
+  assert.equal(leadRows(rows.join("\n")).length, 1);
+  assert.deepEqual(
+    rows.map((l) => l.split("|")[2].trim()),
+    ["1.0", "1.1", "1.2"],
+  );
+  // A second refusal HALTs and keeps the state.
+  const tick = f.state().tickCommit;
+  const second = f.sh(bind(blocks().refusal));
+  assert.equal(second.code, 1);
+  assert.match(second.out, /HALT: a second refusal/);
+  assert.equal(f.state().tickCommit, tick);
+  assert.equal(f.g("rev-parse", "HEAD"), tick);
+});
+
+test("refusal DIRTY with a conflict outside the tick: the rebase is aborted and the run HALTs", (t) => {
+  const f = fixture(t);
+  f.writeTickFiles();
+  assert.equal(f.sh(bind(blocks().tick)).code, 0);
+  f.advanceBase((o) => {
+    writeFileSync(join(o, "work.txt"), "a conflicting change\n");
+    writeFileSync(
+      join(o, ROADMAP),
+      `${readFileSync(join(o, ROADMAP), "utf8")}\n`,
+    );
+  }, "conflict");
+  writeFileSync(f.mergeState, "DIRTY\n");
+  const r = f.sh(bind(blocks().refusal));
+  assert.equal(r.code, 1);
+  assert.match(
+    r.out,
+    /HALT: the rebase onto origin\/develop conflicts outside the tick/,
+  );
+  assert.ok(
+    !existsSync(join(f.wt, ".git/rebase-merge")),
+    "no rebase left in progress",
+  );
+  assert.ok(
+    !existsSync(join(f.wt, ".git/rebase-apply")),
+    "no rebase left in progress",
+  );
+  assert.equal(f.g("status", "--porcelain", "--untracked-files=no"), "");
+});
