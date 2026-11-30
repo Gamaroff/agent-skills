@@ -57,6 +57,9 @@ jobs:
           CI_WORKFLOW_PATH: .github/workflows/ci.yml
           # Optional: space-separated shell `case` patterns (`*` matches `/`). Default `*.md docs/*`.
           # DOCS_PATTERNS: "*.md docs/* .agents/*"
+          # Optional: paths that are always code, read first. Default: scripts and test files.
+          # Set it empty to drop that default.
+          # CODE_PATTERNS: "docs/catalogue.md scripts/* tests/* *.test.*"
           # Never set CI_OK_LOOKUP_FILE here: it replaces the API lookup and exists for tests only.
         run: bash scripts/ci/classify-changes.sh
 

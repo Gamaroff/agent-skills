@@ -15,6 +15,9 @@
 #                      evidence, e.g. `.github/workflows/ci.yml`. Unset or empty runs the full suite.
 #   DOCS_PATTERNS    — optional. Space-separated shell `case` patterns; a file matching one is docs.
 #                      Unset means `*.md docs/*`. Set but empty means nothing is docs.
+#   CODE_PATTERNS    — optional. Space-separated shell `case` patterns; a file matching one is code,
+#                      whatever DOCS_PATTERNS says. Unset means scripts and test files (see is_docs).
+#                      Set but empty means no path is always code.
 #   CI_OK_LOOKUP_FILE — TESTS ONLY: a JSON workflow-runs response read in place of the API.
 #                       A workflow must never set it.
 # Output: `code=true|false` appended to $GITHUB_OUTPUT, or to stdout when it is unset.
@@ -61,11 +64,21 @@ emit() {
 # Every `git diff --name-only` below passes `--no-renames`. Rename detection is on by default
 # and prints only a rename's DESTINATION, so `git mv src/a.ts docs/a.ts` would list just
 # `docs/a.ts` and a change that removes code would read as docs-only (tinker-city task.127 BUG-1).
+#
+# CODE_PATTERNS is read FIRST: a path matching one of them is code whatever DOCS_PATTERNS says,
+# which is how one tested file is kept out of a docs directory (a `!path` in DOCS_PATTERNS excludes
+# nothing). The default puts scripts and test files there, fixtures and READMEs included. Same
+# syntax, same `set -f`; unset means the default, set but empty means no path is always code.
 DEFAULT_DOCS_PATTERNS='*.md docs/*'
+DEFAULT_CODE_PATTERNS='scripts/* */scripts/* test/* */test/* tests/* */tests/* __tests__/* */__tests__/* *.test.* *.spec.*'
 is_docs() {
   local p hit=1 noglob_was_on=0
   case $- in *f*) noglob_was_on=1 ;; esac
   set -f
+  for p in ${CODE_PATTERNS-$DEFAULT_CODE_PATTERNS}; do
+    # shellcheck disable=SC2254 # $p is unquoted on purpose: it is a pattern, not a literal.
+    case "$1" in $p) [ "$noglob_was_on" -eq 1 ] || set +f; return 1 ;; esac
+  done
   for p in ${DOCS_PATTERNS-$DEFAULT_DOCS_PATTERNS}; do
     # shellcheck disable=SC2254 # $p is unquoted on purpose: it is a pattern, not a literal.
     case "$1" in $p) hit=0; break ;; esac

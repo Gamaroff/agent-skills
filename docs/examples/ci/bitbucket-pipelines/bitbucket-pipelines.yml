@@ -23,6 +23,8 @@ definitions:
           # or BITBUCKET_USERNAME + BITBUCKET_API_TOKEN. Without read:pipeline the API answers 403;
           # the classifier reads that as "could not look", never as "no CI", and runs the suite.
           # Optional: DOCS_PATTERNS ("*.md docs/*" by default; `*` matches `/`).
+          # Optional: CODE_PATTERNS, paths that are always code, read first (scripts and test files
+          # by default; set it empty to drop that).
           - CLASSIFY_OUTPUT=ci-changes.env bash scripts/ci/classify-changes.sh
         artifacts:
           - ci-changes.env

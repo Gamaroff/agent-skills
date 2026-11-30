@@ -6,6 +6,20 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Added
 
+- **The docs-only CI skip template keeps scripts and tests as code, and ships a guard** (task 324).
+  `classify-changes.sh` (both templates) reads a new `CODE_PATTERNS` before `DOCS_PATTERNS`: a match
+  is code. Its default, `scripts/* */scripts/* test/* */test/* tests/* */tests/* __tests__/*
+  */__tests__/* *.test.* *.spec.*`, turns `scripts/README.md`, `tests/fixtures/a.md` and
+  `docs/x.test.js` from docs into code. **`CODE_PATTERNS: ""` restores the old behaviour.** It is also
+  how one file is kept out of a docs directory, which a `!path` in `DOCS_PATTERNS` never did. The
+  new `check-ci-skip.mjs` checks the wiring with five rules: every heavy job gated, the aggregate
+  complete, push limited to long-lived branches, no test or script read as docs, and no test or build
+  config naming a docs file. It needs only Node and exits 2 on a shape it cannot read. Rules 4 and 5
+  catch honest wiring mistakes on a Linux or macOS runner, not an author hiding a change from the
+  guard; the runbook's "What the guard promises" lists what is out of scope. The pipelines'
+  `ci.docsOnly` default is unchanged, and `docs-set-parity.test.js` lists the paths where the two
+  now differ. Guide: `docs/runbooks/ci-docs-only-skip.md`.
+
 - **`qa-test-globs.js`: the QA loop's globs have one reader, and a skill load leaves a record**
   (task 323, observations #175 and #179). The QA loop's two classifier blocks once read
   `qa.testArtifactGlobs` from a table that told the orchestrator to build the JSON itself. On task 319

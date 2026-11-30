@@ -1,0 +1,78 @@
+schema: 2
+task: 'task.324.ci-skip-exclusions-and-guard'
+task_title: 'CI skip: CODE_PATTERNS exclusions and a wiring guard'
+gate: CONCERNS
+status_reason: 'Every phase delivered and every guard mutation reds a named test, but the diff review found, and QA reproduced, two guard defects: workflow-level DOCS_PATTERNS/CODE_PATTERNS are read as unset (rules 4-5 check the wrong patterns, exit 0), and a JSON-invalid YAML escape crashes with exit 1 instead of 2.'
+reviewer: 'QA Engineer'
+head: '0b5af29ac487d166367751a1827fef85df8d6665'
+updated: '2026-11-29T18:51:07Z'
+
+top_issues:
+  - id: 'TASK-324-QA-1'
+    severity: medium
+    file: 'docs/examples/ci/github-actions/check-ci-skip.mjs'
+    finding: 'patternsFromWorkflow reads DOCS_PATTERNS and CODE_PATTERNS only inside the changes job, so values in the workflow-level env (which the classifier step inherits) count as unset: a workflow with root env DOCS_PATTERNS "*" and CODE_PATTERNS "" passes every rule (exit 0), while the same values at step level fail rule 4 (exit 1). origin: code-review CR-1, reproduced by QA.'
+    suggested_action: 'Read the root env too, with job- and step-level values overriding it as GitHub does, or refuse with exit 2 when either variable is set outside the changes job; add a test for each level.'
+    suggested_owner: dev
+    status: open
+  - id: 'TASK-324-QA-2'
+    severity: low
+    file: 'docs/examples/ci/github-actions/check-ci-skip.mjs'
+    finding: 'unquote() hands a YAML double-quoted scalar to JSON.parse, so a YAML-valid escape JSON rejects (run: "echo \e") throws a SyntaxError that check() rethrows: node exits 1, the rule-failed code, instead of 2; an unreadable other workflow file in the rule-3 loop ends the same way. Control: "echo \n" passes. origin: code-review CR-2, reproduced by QA.'
+    suggested_action: 'Turn those errors into Unreadable (or map any unexpected throw in main() to exit 2), and add a test that a JSON-invalid escape exits 2.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 90
+
+evidence:
+  tests_reviewed: 60
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: [2, 3]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 22
+    escaped: 0
+    boundary_signals: []
+    notes: 'is_docs probed with security-probe.mjs (shell-fn, cases task.324.qa.1.is-docs.cases.json, record task.324.qa.1.security.run.json): bash lane 11/11 as the contract says, including a command-substitution path (nothing ran) and a glob path (not expanded). The zsh lane disagrees on 4 cases because zsh does not word-split the pattern list; the base copy does the same, the templates are bash-only and that lane fails safe (every path code) — routed to recommendations.future. The guard reads repository files it is pointed at, run by the repository owner in CI; not an untrusted-input boundary beyond is_docs.'
+  performance:
+    status: PASS
+    notes: 'Guard over this repository (10,458 tracked files, 647 readers): 2.6 s wall, measured in Step 3. No bound is claimed.'
+  reliability:
+    status: CONCERNS
+    notes: 'TASK-324-QA-2: an unexpected parse error exits 1, the finding code, breaking the 0/1/2 contract. Every documented exit-2 shape is held by a test.'
+  maintainability:
+    status: PASS
+    notes: 'Dependency-free, node: imports only (tested); every rule and exit-2 shape mutation-proven; runbook states the limits.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix TASK-324-QA-1 (workflow-level patterns) and TASK-324-QA-2 (exit code on a parse error).'
+      refs: ['docs/examples/ci/github-actions/check-ci-skip.mjs']
+  future:
+    - action: 'is_docs gives every path "code" when sourced under zsh (no word splitting of the pattern list); the base copy behaves the same. Either state "bash only" beside is_docs or split with an array that both shells read.'
+      refs: ['docs/examples/ci/github-actions/classify-changes.sh', 'docs/examples/ci/bitbucket-pipelines/classify-changes.sh']
+      provenance: pre-existing
+      remedy: unverified
+    - action: 'CR-3 cleanup: the accepted count in the guard summary is raw.length - (raw.length - X); name X once.'
+      refs: ['docs/examples/ci/github-actions/check-ci-skip.mjs']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions:
+    - 'TASK-324-QA-1 and TASK-324-QA-2 fixed and re-gated'

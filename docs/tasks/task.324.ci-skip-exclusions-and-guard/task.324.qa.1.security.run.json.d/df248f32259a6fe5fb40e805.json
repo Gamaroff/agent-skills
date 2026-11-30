@@ -1,0 +1,30 @@
+{
+  "sink": "filename",
+  "entry": "shell-fn:docs/examples/ci/github-actions/classify-changes.sh#is_docs",
+  "name": null,
+  "call_site": null,
+  "verdict": "present-but-inert",
+  "reason": "a-hostile-case-passed-a-control-that-rejects-others",
+  "executed": 22,
+  "passed": 18,
+  "reproduced": 2,
+  "overblocked": 2,
+  "declined": 0,
+  "declined_cases": [],
+  "escaped": 0,
+  "observation_limits": [
+    "effects-after-accept"
+  ],
+  "shells": [
+    "bash",
+    "zsh"
+  ],
+  "interpreter": null,
+  "fake_gh": null,
+  "argv": null,
+  "args": null,
+  "slot": null,
+  "fixture_setup": null,
+  "fixture_copy": null,
+  "ran_at": "2026-11-29T18:47:02.260Z"
+}

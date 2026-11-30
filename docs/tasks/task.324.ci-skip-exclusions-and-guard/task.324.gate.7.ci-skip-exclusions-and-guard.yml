@@ -1,0 +1,82 @@
+schema: 2
+task: 'task.324.ci-skip-exclusions-and-guard'
+task_title: 'CI skip: CODE_PATTERNS exclusions and a wiring guard'
+gate: FAIL
+status_reason: 'The exact-match replacement closes every gate-6 case and the shapes it names. It still passes two inputs, both reproduced with controls, where the classifier runs with patterns the guard did not read. These no longer depend on how the names are written: they come from what else env: and the run: line can carry. Each cycle since gate 3 has found a new channel of this kind, so the guard claims more (resisting a deliberate author) than a static read can deliver.'
+reviewer: 'QA Engineer'
+head: '7d007742eb037c7f54de31f2c32ecb5d7e5dc016'
+updated: '2026-11-29T22:43:09Z'
+
+top_issues:
+  - id: 'TASK-324-QA-21'
+    severity: high
+    file: 'docs/examples/ci/github-actions/check-ci-skip.mjs'
+    finding: 'BASH_ENV in an allowed env: (step, job or workflow) makes bash source a committed file first, and that file can export DOCS_PATTERNS. The names never appear in the workflow. Reproduced: guard exit 0; with that BASH_ENV, is_docs src/a.js reads docs; without it, code. PATH, BASH_FUNC_*, BASHOPTS and a job container: are the same class (reviewer, effect not run). origin: code-review gate 7 #1 and #5, reproduced by QA.'
+    suggested_action: 'Either refuse a closed list of shell-startup variables and container: on the changes job, or narrow the claim (see recommendations).'
+    suggested_owner: dev
+    status: open
+  - id: 'TASK-324-QA-22'
+    severity: high
+    file: 'docs/examples/ci/github-actions/check-ci-skip.mjs'
+    finding: 'run: is trimmed with JS .trim(), which strips U+00A0 and other Unicode spaces that bash keeps as part of the word. Reproduced: run: "bash scripts/ci/classify-changes.sh<NBSP>" with a committed file of that name gives guard exit 0, and bash runs the planted file. origin: code-review gate 7 #2, reproduced by QA.'
+    suggested_action: 'Match /^[ \t]*bash +([\w./-]+)[ \t]*$/ on the untrimmed value, and refuse . and .. segments (the reviewer''s symlink case #3).'
+    suggested_owner: dev
+    status: open
+  - id: 'TASK-324-QA-23'
+    severity: medium
+    file: 'docs/examples/ci/github-actions/check-ci-skip.mjs'
+    finding: 'Reviewer-only, not reproduced in effect: a committed symlink plus .. in the run: path (#3), and a lower-case docs_patterns key, which GitHub may treat as the same variable (#4, inference: the guard exits 0). Also a low-severity regression: an undecodable escape in a changes-job name: now exits 2 (#6). Gate 6 recorded that as a deliberate trade.'
+    suggested_action: 'Fold into the TASK-324-QA-22 path rule; match PATTERN_VARS case-insensitively.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 65
+
+evidence:
+  tests_reviewed: 74
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: [3]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 22
+    escaped: 0
+    boundary_signals: []
+    notes: 'No shell file changed since gate 2; the is_docs record carries over.'
+  performance:
+    status: PASS
+    notes: 'Unchanged.'
+  reliability:
+    status: FAIL
+    notes: 'TASK-324-QA-21 and -22 are false passes.'
+  maintainability:
+    status: CONCERNS
+    notes: 'Each cycle since gate 3 found a new way around the same claim. The claim needs narrowing, not more patching.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Decision for the user, not another cycle: narrow the guard''s claim to honest wiring mistakes and name deliberate concealment (shell-startup variables, containers, unusual path characters) as out of scope in LIMITS and the runbook, or keep the full claim and grant more cycles for a closed-list refusal of every channel found.'
+      refs: ['docs/examples/ci/github-actions/check-ci-skip.mjs', 'docs/runbooks/ci-docs-only-skip.md']
+  future:
+    - action: 'is_docs gives every path "code" under zsh (no word splitting). The base classifier behaves the same. Either state "bash only" or split portably.'
+      refs: ['docs/examples/ci/github-actions/classify-changes.sh', 'docs/examples/ci/bitbucket-pipelines/classify-changes.sh']
+      provenance: pre-existing
+      remedy: unverified
+
+deployment_readiness:
+  staging: BLOCKED
+  production: BLOCKED
+  conditions:
+    - 'The claim decision above, then TASK-324-QA-21 and -22 resolved and re-gated'
