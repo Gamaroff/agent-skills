@@ -32,6 +32,8 @@ This cycle changed documents only. No code changed since gate 9 (`git diff 892c0
 
 - **Fast gate at `8045601`** (code-identical to the head): 9,272 pass, 1 fail. The failure is the `roadmap-tick.test.mjs` parseHeading ceiling, self-labelled LOAD-SENSITIVE (335 ms against 250). It is unrelated, and passed 33/33 three times when run alone.
 - **At the head**: `work-item-artifact-naming` and `executable-instructions` pass, 11/11.
+- **Criterion 7, at the PR head `339c1e4c7`**: `CI=true npm run test:remote` was last run at `8045601`, which has the same code as the head (only documents changed after it): 9,272 pass, 1 load-sensitive fail, which passed when run alone (above).
+- **Criterion 8, re-scanned at `/finalise`**: `git diff origin/develop...339c1e4c7`, the 4 patterns of `tests/no-consumer-names.test.js`: 5,482 added lines, 1 hit. The hit was QA report 1 quoting the calibration samples by name. It was redacted at `/finalise`, which leaves 0 hits. Calibrated: the same matcher finds 3 of 4 planted samples, the fourth being a word that only contains a pattern and must not match.
 
 ---
 

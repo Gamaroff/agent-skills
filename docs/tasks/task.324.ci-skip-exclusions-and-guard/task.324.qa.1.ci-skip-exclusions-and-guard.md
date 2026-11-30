@@ -73,7 +73,7 @@ Direct tools, plus one independent Explore reviewer for the diff (dispatched 18:
 | 5 | Performance | Not applicable: no bound claimed | N/A |
 | 6 | Every § 8 mutation recorded with the test it turned red | Mutations below | PASS |
 | 7 | PR head `Test`/`ShellCheck` pass; test:remote recorded | `npm run test:remote` (CI=true), run 2: 9,246 tests, 9,243 pass, 0 fail, ratchet ok. Run 2 was at the tree that became `0b5af29`, apart from the implementation report. `lint:shell` clean (150 scripts). PR CI: **pending** at `0b5af29` | unverified (CI pending) |
-| 8 | No added line names a consumer | `git diff origin/develop...HEAD`, the 4 patterns of `tests/no-consumer-names.test.js`: 2,267 added lines, 0 hits. Calibrated: the same matcher catches "Rebirth", "RBT-12" and "rapp" | PASS |
+| 8 | No added line names a consumer | `git diff origin/develop...HEAD`, the 4 patterns of `tests/no-consumer-names.test.js`: 2,267 added lines, 0 hits. Calibrated: the same matcher catches a sample of each pattern (the samples are not quoted here, since quoting them would itself add a consumer name) | PASS |
 | 9 | CHANGELOG names the new default and the restoring setting | `changelog-cites.sh task.324` → `cites (task 324)`; the entry names the default and `CODE_PATTERNS: ""` | PASS |
 | 10 | The runbook states what the reader search cannot see | `docs/runbooks/ci-docs-only-skip.md` § "The guard", "What it cannot see" | PASS |
 
