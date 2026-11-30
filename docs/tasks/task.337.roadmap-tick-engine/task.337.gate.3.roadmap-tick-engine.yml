@@ -1,0 +1,91 @@
+schema: 2
+task: 'task.337.roadmap-tick-engine'
+task_title: 'One engine writes the roadmap tick'
+gate: CONCERNS
+status_reason: 'Cycle 2''s five findings are fixed and mutation-proven, and the boundary probe ran 21 cases clean. The scoped review found that the new version-order check reads every Version cell, so one old non-version cell anywhere in the log now blocks every tick the base code made (reproduced: base 1.2, head version-unparseable).'
+reviewer: 'QA Engineer'
+head: '286031cdbe1c2b8234bcaf5cf9fac21e78633229'
+updated: '2026-11-28T18:12:00Z'
+
+top_issues:
+  - id: 'T337-QA-9'
+    severity: medium
+    file: 'shared/resources/roadmap-tick.js'
+    finding: 'nextVersion (line 209) now walks the Version column from the top and returns version-unparseable on the first cell that is not N or N.M, wherever it is. A log reading 1.0, draft, 1.1 ticked as 1.2 at the gate-2 head (daad2801c) and is refused at this head, with a message naming "draft" as if it were the newest version (reproduced by QA through the pure core against both engines). A regression introduced by the T337-QA-7 fix. origin: code-review CR-1, reproduced by QA (reviewer confidence high).'
+    suggested_action: 'Check order over the cells that parse only, ignoring other cells above the bottom version; keep refusing a bottom cell that is not a version, as the base did. Add a test with a non-version cell mid-log.'
+    suggested_owner: dev
+    status: open
+  - id: 'T337-QA-10'
+    severity: low
+    file: 'shared/resources/roadmap-tick.js'
+    finding: 'HEADING_OPEN_RE (line 72) is commented "linear on any input", but \s+ and .* still compete when .* cannot reach $ (a CR, U+2028 or U+2029 mid-line): "# " + 16000 blanks + "a\rb" took 509 ms in parseHeading (reproduced by QA; control: the 20000-blank heading without a CR takes 0 ms). select-next''s own HEADING_RE has the same cost. origin: code-review CR-2, reproduced by QA.'
+    suggested_action: 'Match only the opening run and slice the rest by index, so no quantifier backtracks; add the CR case to the timing test.'
+    suggested_owner: dev
+    status: open
+  - id: 'T337-QA-11'
+    severity: low
+    file: 'shared/resources/tests/roadmap-tick.test.mjs'
+    finding: 'The linear-time test fails only when the child is killed at the spawn budget (60 s by default, raisable by env), so a scan that slows to seconds still passes, and on a box with a raised budget the original backtracking regex could pass. The gate-2 action asked for "well under a second". origin: code-review CR-3 (reviewer confidence medium); verified by QA by reading the test.'
+    suggested_action: 'Time parseHeading in-process on the long lines against a small fixed ceiling; keep the spawn only to prove the log after the heading is found.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 90
+
+evidence:
+  tests_reviewed: 28
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [1]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 21
+    escaped: 0
+    boundary: true
+    boundary_signals: ["never"]
+    notes: 'cli: probe of roadmap-tick.js with cycle 2''s 21 supplied roadmap cases (record task.337.qa.3.security.run.json): verdict engages, hostile-rejected-legitimate-accepted, 21 of 21 as required.'
+  performance:
+    status: PASS
+    notes: 'T337-QA-4 fixed (a 20000-blank heading parses in 0 ms). T337-QA-10 needs a CR in the middle of a long heading line, in a repository-authored file; the selector the engine imports has the same cost.'
+  reliability:
+    status: CONCERNS
+    notes: 'T337-QA-9 refuses ticks the base code made (fails safe: nothing is written, but develop-next halts at Step 4). T337-QA-5/6/7 fixed.'
+  maintainability:
+    status: PASS
+    notes: 'parseHeading and tickedPrs are small, exported and tested.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T337-QA-9 (order check over parsing cells only) with a regression test.'
+      refs: ['shared/resources/roadmap-tick.js', 'shared/resources/tests/roadmap-tick.test.mjs']
+  future:
+    - action: 'CR-4: a row ticked under the old prose may name its PR without the engine marker; it now reads ticked-other and halts rather than resuming. The live roadmap has no such row (0 of 6 PR-bearing ticked rows), so this affects only a run interrupted before the engine shipped.'
+      refs: ['shared/resources/roadmap-tick.js', 'skills/develop-next/SKILL.md']
+      remedy: unverified
+    - action: 'CR-6 (cycle 2): the \r handling never runs, because parseRoadmap returns no rows on a CRLF roadmap.'
+      refs: ['shared/resources/roadmap-tick.js']
+      remedy: unverified
+    - action: 'CR-4 (cycle 1): the bundled-resolution test''s first sandbox duplicates the second.'
+      refs: ['shared/resources/tests/roadmap-tick.test.mjs']
+      remedy: unverified
+    - action: 'parseRoadmap (select-next.mjs) ignores fences, and its HEADING_RE shares the T337-QA-10 cost. Pre-existing selector behaviour.'
+      refs: ['skills/develop-next/scripts/select-next.mjs']
+      remedy: unverified
+      provenance: pre-existing
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T337-QA-9 fixed']

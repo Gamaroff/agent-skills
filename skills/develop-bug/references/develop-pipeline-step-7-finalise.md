@@ -553,7 +553,7 @@ days later, on any branch — ticks what someone already did, flags `divergent` 
 
 Before updating the Pipeline Progress row to ✅ Done, the orchestrator MUST verify every item below. If any item is missing, the row stays ⏳ and the orchestrator goes back and completes the missing action — do NOT mark ✅ with caveats in the Notes column.
 
-- [ ] `/finalise` skill was invoked (not inlined with `Write`)
+- [ ] `/finalise` was loaded since the last compaction and the last gaps result: `command node .agents/skills/{develop-story|develop-task}/references/skill-resolution.js loaded --name finalise` exits 0 (not inlined with `Write`). On `not-recorded`, load it with the Skill tool, run `check`, and compare what was done with its text ([`skill-resolution.md#the-record`](skill-resolution.md#the-record))
 - [ ] `*.dod.{N}.*.md` file is **tracked and on `origin/<branch>`** (`git ls-files --error-unmatch` + `git show origin/<branch>:<path>`), not merely present in the story/task directory
 - [ ] **Publish boundary crossed inside `/finalise`**: acceptance commit + push made at its 6a (the document, DoD summary, sprint review and — tasks — registry are clean in `git status`; only the implementation report is dirty); CI reading 2 read `SUCCESS` on that pushed head; both readings with their heads written to the Decisions Log and present on the PR canonical comment
 - [ ] DoD summary carries **one** status line — `**Final Status:**` in `## Verification Complete` — and no `**Status:** IN PROGRESS` header

@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "controls": [
+    {
+      "sink": "path",
+      "entry": "cli:shared/resources/roadmap-tick.js",
+      "name": "roadmap-tick-cli",
+      "call_site": "skills/develop-next/SKILL.md:718",
+      "verdict": "present-but-inert",
+      "reason": "a-hostile-case-passed-a-control-that-rejects-others",
+      "executed": 15,
+      "passed": 14,
+      "reproduced": 1,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": null,
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "--file",
+        "roadmap.md",
+        "--item",
+        "{input}",
+        "--pr",
+        "7",
+        "--pr-url",
+        "https://example.invalid/7",
+        "--change-file",
+        "change.md",
+        "--date",
+        "2026-02-01",
+        "--json"
+      ],
+      "args": null,
+      "slot": null,
+      "fixture_setup": null,
+      "fixture_copy": [
+        "skills/develop-next/scripts/select-next.mjs",
+        "skills/develop-next/references/doc-id.js"
+      ],
+      "ran_at": "2026-11-28T16:02:33.045Z"
+    }
+  ],
+  "totals": {
+    "executed": 15,
+    "reproduced": 1,
+    "escaped": 0
+  },
+  "updated_at": "2026-11-28T16:02:33.045Z"
+}

@@ -1,0 +1,310 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "ccfddd16de7aa89ba05624c46031db418072009a",
+  "dirty_paths": [
+    "docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.implementation.1.pipeline-inputs-and-loads-have-a-check-initial-run.md",
+    "docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.pipeline-inputs-and-loads-have-a-check.md",
+    "docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.pr-review.1.pipeline-inputs-and-loads-have-a-check.md"
+  ],
+  "document": "docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.pipeline-inputs-and-loads-have-a-check.md",
+  "result": {
+    "bytes": 14640,
+    "sha256": "6ecb976a474237b8badf8c537771da90b581b8fc56fdf05f45d601b2368cc85c",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 11,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "76dcebad69abc9f674885b4d61a8d9e54ccc8db6700c082d9b7533036d0aa1b3",
+      "status": "PASS",
+      "description": "Every shape of the globs table holds in a CLI-driven test",
+      "code_citation": "shared/resources/qa-test-globs.js:57",
+      "test_citation": "shared/resources/tests/qa-test-globs.test.mjs:50",
+      "members": [
+        {
+          "member": "absent: no file, no qa, no key, empty key -> [] exit 0",
+          "evidence": "shared/resources/tests/qa-test-globs.test.mjs:51",
+          "status": "PASS"
+        },
+        {
+          "member": "ok: a block list of strings, or [] -> the array exit 0",
+          "evidence": "shared/resources/tests/qa-test-globs.test.mjs:57",
+          "status": "PASS"
+        },
+        {
+          "member": "malformed: inline list",
+          "evidence": "shared/resources/tests/qa-test-globs.test.mjs:65",
+          "status": "PASS"
+        },
+        {
+          "member": "malformed: scalar",
+          "evidence": "shared/resources/tests/qa-test-globs.test.mjs:70",
+          "status": "PASS"
+        },
+        {
+          "member": "malformed: qa not a block mapping",
+          "evidence": "shared/resources/tests/qa-test-globs.test.mjs:71",
+          "status": "PASS"
+        },
+        {
+          "member": "malformed: entry not a string (number, empty, mapping)",
+          "evidence": "shared/resources/tests/qa-test-globs.test.mjs:73",
+          "status": "PASS"
+        },
+        {
+          "member": "malformed: unreadable file (directory, no read permission)",
+          "evidence": "shared/resources/tests/qa-test-globs.test.mjs:136",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Every case spawns the CLI over a real skills-config.yaml (run(), :43). Malformed cases assert exit 2, empty stdout and a reason on stderr (:97-100). The unreadable-file rows are at :136 (a directory) and :145 (no read permission). shared/resources/tests/*.test.mjs runs in npm test, which test.yml runs on every pull_request (no paths filter)."
+    },
+    {
+      "id": "#2",
+      "text_hash": "2217356e97dbce912e86f9106bc9589252fd97caada0c97960d42e39995f954b",
+      "status": "PASS",
+      "description": "Both QA-loop blocks bind globs by the command; no table asks for a hand-made value",
+      "code_citation": "shared/resources/develop-pipeline-step-5-6-qa-loop.md:763",
+      "test_citation": "evals/shared/tests/qa-loop-route-block-wiring.test.mjs:129",
+      "members": [
+        {
+          "member": "route block (classifyLoopRoute): binding + table row",
+          "evidence": "shared/resources/develop-pipeline-step-5-6-qa-loop.md:758,763; evals/shared/tests/qa-loop-route-block-wiring.test.mjs:129,178",
+          "status": "PASS"
+        },
+        {
+          "member": "narrowing block (classifyNarrowingResidue): binding + table row",
+          "evidence": "shared/resources/develop-pipeline-step-5-6-qa-loop.md:1110,1114; evals/shared/tests/qa-narrowing-offer-wiring.test.mjs:160,282",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Both table rows say the value is 'Bound by the block ... never by hand'. Both wiring tests run the extracted block in bash and zsh and check that a value typed into the environment does not reach the classifier. evals/shared/tests/*.test.mjs runs in npm test on every PR."
+    },
+    {
+      "id": "#3",
+      "text_hash": "43b53532f577ddbd864a556a3e30368e14ef42c96a7b4dd01e7d86ed91a4b6d5",
+      "status": "PASS",
+      "description": "Existing narrowing-wiring cases keep outcomes; globs now come from skills-config.yaml",
+      "code_citation": "evals/shared/tests/qa-narrowing-offer-wiring.test.mjs:222",
+      "test_citation": "evals/shared/tests/qa-narrowing-offer-wiring.test.mjs:236",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The diff against base 9a359900b331 keeps the outcomes the old cases asserted: the fold case is still SIGNAL=true on open-coverage.js, and each control is still reason medium-files-differ with SIGNAL=false and exit 0. Only the inputs moved, from env TEST_ARTIFACT_GLOBS_JSON to a skills-config.yaml (QUIET_CONFIGS :223-233). criteria-drift.js shows #3 as reworded with approved=true (approver Lorien Gamaroff), so the amendment rule is satisfied."
+    },
+    {
+      "id": "#4",
+      "text_hash": "59713895f0469afc70bca990405ba31c8e66f79c59af51746747a41f0aef5f63",
+      "status": "PASS",
+      "description": "Every row of the load-record table holds",
+      "code_citation": "shared/resources/skill-resolution.js:193",
+      "test_citation": "shared/resources/tests/skill-resolution.test.mjs:285",
+      "members": [
+        {
+          "member": "check after lock made -> recorded",
+          "evidence": "shared/resources/tests/skill-resolution.test.mjs:285",
+          "status": "PASS"
+        },
+        {
+          "member": "no check -> not-recorded",
+          "evidence": "shared/resources/tests/skill-resolution.test.mjs:299",
+          "status": "PASS"
+        },
+        {
+          "member": "check, then pause mark -> not-recorded",
+          "evidence": "shared/resources/tests/skill-resolution.test.mjs:310",
+          "status": "PASS"
+        },
+        {
+          "member": "check, pause, pause cleared -> not-recorded",
+          "evidence": "shared/resources/tests/skill-resolution.test.mjs:323",
+          "status": "PASS"
+        },
+        {
+          "member": "pause then check while mark set -> recorded; mark gone, snapshot consumed, last_pause_at kept",
+          "evidence": "shared/resources/tests/skill-resolution.test.mjs:345",
+          "status": "PASS"
+        },
+        {
+          "member": "same with no advance-pipeline-lock.sh beside -> recorded, mark stays",
+          "evidence": "shared/resources/tests/skill-resolution.test.mjs:369",
+          "status": "PASS"
+        },
+        {
+          "member": "check in same second as pause -> not-recorded",
+          "evidence": "shared/resources/tests/skill-resolution.test.mjs:448",
+          "status": "PASS"
+        },
+        {
+          "member": "check, halt, --restore -> not-recorded",
+          "evidence": "shared/resources/tests/skill-resolution.test.mjs:605",
+          "status": "PASS"
+        },
+        {
+          "member": "check finalise, hold on gaps DoD -> not-recorded",
+          "evidence": "shared/resources/tests/skill-resolution.test.mjs:631",
+          "status": "PASS"
+        },
+        {
+          "member": "check finalise, hold with no --dod -> recorded",
+          "evidence": "shared/resources/tests/skill-resolution.test.mjs:638",
+          "status": "PASS"
+        },
+        {
+          "member": "check finalise, accepted advance -> recorded",
+          "evidence": "shared/resources/tests/skill-resolution.test.mjs:639",
+          "status": "PASS"
+        },
+        {
+          "member": "check of shadowed skill -> recorded, reason kept",
+          "evidence": "shared/resources/tests/skill-resolution.test.mjs:667",
+          "status": "PASS"
+        },
+        {
+          "member": "check --no-base-dir -> recorded, unreadable",
+          "evidence": "shared/resources/tests/skill-resolution.test.mjs:692",
+          "status": "PASS"
+        },
+        {
+          "member": "no lock / non-JSON lock -> no-lock, file untouched",
+          "evidence": "shared/resources/tests/skill-resolution.test.mjs:726",
+          "status": "PASS"
+        },
+        {
+          "member": "check exit code and JSON as before",
+          "evidence": "shared/resources/tests/skill-resolution.test.mjs:748",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "All 15 rows of the section 8 table map to a named case. The lock-side tests are in shared/resources/advance-pipeline-lock.test.sh:1152-1225, in bash and zsh. The same-second row writes the record by hand and has a one-second-later control so it cannot pass vacuously. Both suites run in npm test (test:suite) on every PR."
+    },
+    {
+      "id": "#5",
+      "text_hash": "f3a5f812fcab24f4a33093a605df5b4e3f49e84c43a4c4035dc53ed5215e3082",
+      "status": "PASS",
+      "description": "Step 7 and Step 8 checklists name a command exiting non-zero without record",
+      "code_citation": "shared/resources/develop-pipeline-step-7-finalise.md:555",
+      "test_citation": "shared/resources/tests/skill-resolution.test.mjs:299",
+      "members": [
+        {
+          "member": "Step 7 checklist (develop-pipeline-step-7-finalise.md)",
+          "evidence": "shared/resources/develop-pipeline-step-7-finalise.md:555",
+          "status": "PASS"
+        },
+        {
+          "member": "Step 8 checklist (develop-pipeline-step-8-commit.md)",
+          "evidence": "shared/resources/develop-pipeline-step-8-commit.md:190",
+          "status": "PASS"
+        },
+        {
+          "member": "develop-bug Step 7 checklist (in scope per section 4)",
+          "evidence": "skills/develop-bug/references/develop-bug-step-7-close-bug.md:129",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Each checklist item runs `skill-resolution.js loaded --name <skill>` and requires exit 0. The test at :299 shows that with no record `loaded` answers not-recorded with exit 1, and the no-lock case (:726) also exits 1. No test pins the checklist lines themselves; see advisories."
+    },
+    {
+      "id": "#6",
+      "text_hash": "ae102521d4b63d79be33d55892f53cb1c1b5e51b8c5e7dba2b14e417c8d41ab8",
+      "status": "PASS",
+      "description": "Performance not applicable: one small JSON write per load",
+      "code_citation": "docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.pipeline-inputs-and-loads-have-a-check.md:384",
+      "test_citation": "NOT_APPLICABLE: the task states performance tests are not applicable (section 8 'Performance Tests: Not applicable.', line 384)",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The criterion states no numeric bound, and the task says so explicitly at :384 and :400. QA report 1 (task.323.qa.1...md:151) records 'One small JSON read and write per load. Not measured; the criterion says not applicable.' The gate 6 performance NFR is PASS."
+    },
+    {
+      "id": "#7",
+      "text_hash": "f0d750bd7a574fc2ec2be915ea935c5692524fa189480118f96bd1d3959c6c94",
+      "status": "PASS",
+      "description": "Reverting each of the three lock changes alone turns a named test red",
+      "code_citation": "docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.qa.2.pipeline-inputs-and-loads-have-a-check.md:77",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "clear_pause keeps last_pause_at",
+          "evidence": "docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.qa.2.pipeline-inputs-and-loads-have-a-check.md:77",
+          "status": "PASS"
+        },
+        {
+          "member": "restore_lock drops skill_loads",
+          "evidence": "docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.qa.2.pipeline-inputs-and-loads-have-a-check.md:78",
+          "status": "PASS"
+        },
+        {
+          "member": "finalise hold on a gaps DoD drops skill_loads.finalise",
+          "evidence": "docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.qa.2.pipeline-inputs-and-loads-have-a-check.md:79",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "QA report 2 records each mutation, run at be48a8376, with the tests that went red: the bash and zsh t323 lock tests and skill-resolution node cases #13/#14, #18 and #19. The first proof (qa.1:200-202, at 62645f535) came before cycle 1 changed clear_pause. `git diff be48a8376 HEAD` on advance-pipeline-lock.sh and its test is empty, so the qa.2 proofs describe the head; qa.3:58 and qa.4:48 confirm this. The named tests still exist at advance-pipeline-lock.test.sh:1164,1178,1188,1198."
+    },
+    {
+      "id": "#8",
+      "text_hash": "dd27485753c55cd59698d99992ab4fafcbd2b7a7bc06fc826b8884122ebf8e18",
+      "status": "PASS",
+      "description": "`npm run test:remote` passes",
+      "code_citation": "docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.qa.6.pipeline-inputs-and-loads-have-a-check.md:58",
+      "test_citation": ".github/workflows/test.yml:58",
+      "members": [],
+      "non_member_fail": null,
+      "note": "qa.6:58 records the fast gate (test:remote, ci:fast on .249) at f573b6246: 9,172 pass, 0 fail. `finalise-delta.js docs-only --base f573b6246 --head HEAD` returns tree-equivalent (exit 0); only 3 task docs changed. test.yml runs the same suite (npm test) on every pull_request, but the `test` check on PR 978 is still pending; see advisories."
+    },
+    {
+      "id": "#9",
+      "text_hash": "2f40ff97f28cda36ff5aa2d99585cf2c7087da5b6ce88911c15bd7837f176809",
+      "status": "PASS",
+      "description": "bundle:check passes, and shellcheck passes on advance-pipeline-lock.sh",
+      "code_citation": "docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.qa.1.pipeline-inputs-and-loads-have-a-check.md:87",
+      "test_citation": ".github/workflows/validate.yml:128",
+      "members": [],
+      "non_member_fail": null,
+      "note": "qa.1:87 records 'bundle freshness: 129 skill(s) checked, 0 problems' and shellcheck rc 0, but at 62645f535, which is not tree-equivalent to the head. The per-PR CI jobs cover the head: validate.yml:128 (bundle_skill.py --check) and shellcheck.yml:120 both pass on PR 978. A read-only re-run at ccfddd16d gave the same result: bundle:check printed '129 skill(s) checked, 0 problems' (exit 0), and shellcheck shared/resources/advance-pipeline-lock.sh exited 0."
+    },
+    {
+      "id": "#10",
+      "text_hash": "ceb30b770f062e2a27f9c21e744702eb95480619591bd9b628f97115af679f82",
+      "status": "PASS",
+      "description": "`npm run validate -- skills/develop-bug/` passes",
+      "code_citation": "docs/tasks/task.323.pipeline-inputs-and-loads-have-a-check/task.323.qa.1.pipeline-inputs-and-loads-have-a-check.md:88",
+      "test_citation": ".github/workflows/validate.yml:73",
+      "members": [],
+      "non_member_fail": null,
+      "note": "qa.1:88 records '✓ develop-bug, rc 0', at an earlier commit. validate.yml:73 runs quick_validate.py on every skill on each PR that touches skills/** (this one does), and the `validate` check on PR 978 passes. A read-only re-run at the head printed '✓ develop-bug'."
+    },
+    {
+      "id": "#11",
+      "text_hash": "a6cc2073b4315382be88e59d0fbc6811944876503b253ca4edd87dd0febb431d",
+      "status": "PASS",
+      "description": "CHANGELOG [Unreleased] and configuration.md name the changes",
+      "code_citation": "CHANGELOG.md:9",
+      "test_citation": "shared/resources/tests/changelog-cites.test.mjs",
+      "members": [],
+      "non_member_fail": null,
+      "note": "CHANGELOG.md:9-23 sits under '## [Unreleased]' (:5) and cites task 323. It names qa-test-globs.js, the inline-list, scalar and non-string refusal (exit 2), skill_loads, `loaded --name`, the three ways a record goes invalid, and the checklist changes. docs/reference/configuration.md:306 and :424 say an inline [..], a scalar or a non-string entry is refused by qa-test-globs.js with exit 2 (task 323). The changelog corpus guard changelog-cites.test.mjs runs in npm test on every PR."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "#5",
+      "note": "No test pins the checklist lines at develop-pipeline-step-7-finalise.md:555, develop-pipeline-step-8-commit.md:190 or develop-bug-step-7-close-bug.md:129. Only the command's exit is tested (skill-resolution.test.mjs:299). A later edit could drop the `loaded` item without anything going red."
+    },
+    {
+      "ac_id": "#8",
+      "note": "The `test` check on PR 978 (run 46278894634) was still pending when this ran. The evidence for #8 is the recorded test:remote result at f573b6246, which is tree-equivalent to the head. /finalise's CI reading should confirm it."
+    }
+  ]
+}

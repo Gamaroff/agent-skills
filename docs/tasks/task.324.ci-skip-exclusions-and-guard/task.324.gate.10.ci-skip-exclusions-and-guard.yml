@@ -1,0 +1,62 @@
+schema: 2
+task: 'task.324.ci-skip-exclusions-and-guard'
+task_title: 'CI skip: CODE_PATTERNS exclusions and a wiring guard'
+gate: PASS
+status_reason: 'Cycle 9 changed documents only (the task document and CHANGELOG.md); no code changed since gate 9, whose residuals the owner accepted. The PR review findings PC-1, PC-2 and PC-4 are fixed, and every claim the new text makes points at text that exists: the narrowed claim in LIMITS and the runbook''s "What the guard promises". The Linux/macOS runner assumption is named as the accepted residual TASK-324-QA-27 rather than claimed as documented.'
+reviewer: 'QA Engineer'
+head: 'bdb1fd8b37cb7c5e56b39d1dd5ef4392c9b973b3'
+updated: '2026-11-30T05:37:58Z'
+
+top_issues: []
+
+waiver:
+  active: false
+
+quality_score: 92
+
+evidence:
+  tests_reviewed: 77
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 22
+    escaped: 0
+    boundary_signals: []
+    notes: 'No shell file changed since gate 2.'
+  performance:
+    status: PASS
+    notes: 'Unchanged.'
+  reliability:
+    status: PASS
+    notes: 'No code changed since gate 9. TASK-324-QA-27..29 were accepted by the owner at gate 9 and are carried to a follow-up task.'
+  maintainability:
+    status: PASS
+    notes: 'The task document, CHANGELOG, LIMITS and the runbook now state one claim.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'Follow-up task: state the Linux/macOS runner assumption in LIMITS (TASK-324-QA-27); give a non-misspelt key such as DOCS_PATTERNS-x an accurate message (QA-28); restrict any-case key matching to env: maps and add the missing tests (QA-29).'
+      refs: ['docs/examples/ci/github-actions/check-ci-skip.mjs']
+      provenance: introduced
+      remedy: unverified
+    - action: 'is_docs gives every path "code" under zsh (no word splitting). The base classifier behaves the same. Either state "bash only" or split portably.'
+      refs: ['docs/examples/ci/github-actions/classify-changes.sh', 'docs/examples/ci/bitbucket-pipelines/classify-changes.sh']
+      provenance: pre-existing
+      remedy: unverified
+
+deployment_readiness:
+  staging: READY
+  production: READY
+  conditions: []

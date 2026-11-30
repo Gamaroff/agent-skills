@@ -107,6 +107,8 @@ const CI_KEYS = Object.freeze(["docsOnly", "skipMarker"]);
 const PIPELINE_KEYS = Object.freeze(["pushRecordCommits"]);
 const PUSH_RECORD_COMMITS = Object.freeze(["batched", "eager"]);
 const SKIP_MARKER_MAX = 80;
+const UNPRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}]/u;
+const MARKER_RULE = `ci.skipMarker must be one printable line of at most ${SKIP_MARKER_MAX} characters, with nothing but plain spaces at its ends`;
 
 const USAGE =
   "usage: ci-tree-equivalence.js --head-rollup <PENDING|NONE|...> [--head <sha>] [--pr <n>] " +
@@ -127,13 +129,17 @@ const CONFIG_BASENAME = "skills-config.yaml";
  * Is one path segment a spelling of `.git`? Git itself refuses these names (is_hfs_dotgit /
  * is_ntfs_dotgit), because on a case-insensitive or Unicode-folding filesystem they ARE the
  * repository directory: any case, HFS+-ignorable code points (zero-width and directional marks,
- * U+FEFF), trailing dots or spaces, and the NTFS short name `git~1`. A path through one names the
+ * U+FEFF), trailing dots or spaces, the NTFS short name `git~1`, and an NTFS alternate data stream
+ * (`.git::$INDEX_ALLOCATION`, `.git:x`): everything from the first `:` is dropped before the other
+ * folds, as git's own NTFS check does (task.330). Only the `.git` comparison is folded, so
+ * `docs/a:b.md` stays a name. A path through one names the
  * repository's internals, never documentation, so no pattern may accept it.
  */
 const DOTGIT_IGNORABLE = /[\u200b-\u200f\u202a-\u202e\u206a-\u206f\ufeff]/g;
 function isDotGitSegment(seg) {
   const folded = seg
     .replace(DOTGIT_IGNORABLE, "")
+    .replace(/:.*$/s, "")
     .replace(/[. ]+$/, "")
     .toLowerCase();
   return folded === ".git" || folded === "git~1";
@@ -150,7 +156,8 @@ function isDotGitSegment(seg) {
  *    hand-typed gate values: it trims, strips a leading `/` and turns `\` into `/`. Git emits paths
  *    verbatim, so a file literally named `docs\evil.js` or ` docs/x.js` must not be normalised into
  *    `docs/**` (CR-4).
- *  - It contains a control character (U+0000–U+001F, U+007F). Git never emits a NUL, but a caller
+ *  - It contains a control character (`\p{Cc}`: U+0000–U+001F, U+007F, and C1 U+0080–U+009F,
+ *    task.330 — the class `UNPRINTABLE` already refuses in `ci.skipMarker`). Git never emits a NUL, but a caller
  *    that hands this predicate a path read from a document can: the 5c classify block reads a review
  *    report's `ref`, and under zsh a NUL survives `read` while `git` sees the argument cut at it, so
  *    `src/a.js<NUL>.md` matched the default markdown glob here and then passed git's tracked-and-clean test as
@@ -161,18 +168,51 @@ function isDotGitSegment(seg) {
  *  - It has a segment that is a spelling of `.git` (`isDotGitSegment`): the repository's own
  *    internals. Git refuses to track such a path, so the 5c classifier already recorded it, but the
  *    predicate accepted it under `docs/**` (task.173 DoD run 4, a pre-existing LOW).
- *  - It matches none of the patterns.
+ *  - It matches a pattern that starts with `!`, read without the `!` (task.325). An exclusion wins
+ *    in any list order: it is not last-match-wins, so no later inclusion can undo it, and the answer
+ *    an exclusion gives is the one that waits for CI. Only a PATTERN is read this way; a path whose
+ *    name starts with `!` is matched as a name. Every reader of `ci.docsOnly.patterns` must ask this
+ *    function, never `matchesAnyGlob` with the patterns, or it reads `!docs/x.md` as a literal name
+ *    and the exclusion is ignored.
+ *  - It matches none of the other patterns.
  */
+/**
+ * Is `p` in a form isDocsPath refuses before it matches anything: a control character, an empty,
+ * `.` or `..` segment, or a spelling `normalisePath` would rewrite? Defined once, because
+ * `interpretConfig` asks the same question of an exclusion's remainder: an exclusion in such a form
+ * can only match a path this predicate already refused, so it would exclude nothing (task.325 QA
+ * cycles 2–3, T325-CR-201/301 — the second cycle copied part of this list by hand and missed the
+ * rest).
+ */
+function hasPathFormDefect(p) {
+  if (/\p{Cc}/u.test(p)) return true; // control characters (C0, DEL, C1): never documentation
+  if (p.split("/").some((seg) => seg === "" || seg === "." || seg === ".."))
+    return true;
+  return normalisePath(p) !== p;
+}
+
 function isDocsPath(file, globs) {
   if (typeof file !== "string" || file === "") return false;
-  if (/[\u0000-\u001f\u007f]/.test(file)) return false; // control characters: never documentation
-  if (file.split("/").some((seg) => seg === "" || seg === "." || seg === ".."))
-    return false;
+  if (hasPathFormDefect(file)) return false;
   if (file.startsWith(GITLINK_PREFIX)) return false; // a submodule pointer: no pattern may accept it (CR3-8)
   if (file.split("/").some(isDotGitSegment)) return false; // the repository's internals, in any spelling
   if (file.split("/").pop() === CONFIG_BASENAME) return false;
-  if (normalisePath(file) !== file) return false;
-  return matchesAnyGlob(file, globs);
+  if (!Array.isArray(globs)) return false;
+  const excluded = globs.filter(
+    (g) => typeof g === "string" && g.startsWith("!"),
+  );
+  if (
+    excluded.length &&
+    matchesAnyGlob(
+      file,
+      excluded.map((g) => g.slice(1)),
+    )
+  )
+    return false;
+  return matchesAnyGlob(
+    file,
+    globs.filter((g) => !excluded.includes(g)),
+  );
 }
 
 /**
@@ -396,7 +436,18 @@ class UsageError extends Error {}
  * defaults, because a typo'd `patterns` that quietly widened to the default is a rule applied to
  * files its owner did not choose.
  */
-const normKey = (k) => String(k).toLowerCase().replace(/[-_]/g, "");
+const normKey = (k) => unescaped(k).toLowerCase().replace(/[-_]/g, "");
+
+/**
+ * Text with YAML's character escapes read. The YAML subset keeps one in a quoted key as text, so a block
+ * under `"c\x69"` was neither read nor refused (task 320).
+ */
+const unescaped = (s) =>
+  String(s).replace(
+    /\\(?:x([0-9a-fA-F]{2})|u([0-9a-fA-F]{4})|U([0-9a-fA-F]{8}))/g,
+    (_, x, u, U) =>
+      String.fromCodePoint(Math.min(parseInt(x ?? u ?? U, 16), 0xfffd)),
+  );
 
 function defaultConfig() {
   return {
@@ -431,6 +482,33 @@ function significantLines(text) {
 function topLevelKey(line) {
   const m = /^(?:"([^"]+)"|'([^']+)'|([\w.-]+))\s*:/.exec(line);
   return m ? (m[1] ?? m[2] ?? m[3]) : null;
+}
+
+/**
+ * The keys the file writes at its top level: every key row of the source at the first row's indent or under
+ * it. The parse has fewer: it stops at a row it does not read (the text of a block scalar), and what stood
+ * after it was neither read nor refused (task 320). A lone CR ends a line here, and an anchor, a tag or the
+ * `?` of an explicit key stands before one, as they do in YAML and not in the parse.
+ */
+function writtenKeys(text) {
+  const rows = significantLines(text.replace(/\r(?!\n)/g, "\n"));
+  const indent = (l) => l.length - l.trimStart().length;
+  return rows
+    .filter((l) => indent(l) <= indent(rows[0]))
+    .map((l) =>
+      topLevelKey(
+        l
+          .trimStart()
+          .replace(/^\?\s+(.*)/, "$1:")
+          .replace(/^(?:[&!]\S*\s+)+/, ""),
+      ),
+    )
+    .filter((k) => k !== null);
+}
+
+/** Every top-level key, as the parse reads the file and as the file writes it: near misses are looked for in both. */
+function topLevelKeys(text, parsed) {
+  return [...Object.keys(parsed), ...writtenKeys(text)];
 }
 
 /**
@@ -512,6 +590,13 @@ function assertBlockRows(text, parsed, key) {
       `${CONFIG_BASENAME} has ${rows} row(s) under ${key} but the parse accounts for ${consumed}: a row is mis-indented, duplicated or in a form the YAML subset does not read (a list goes one level deeper than its key); the rule will not guess which`,
     );
   }
+  // A block in a file that is indented whole, or after a lone CR, has no row at column 0 to count (T320-CR-502).
+  const written = writtenKeys(text).filter((k) => k === key).length;
+  if (written > (consumed > 0 ? 1 : 0)) {
+    throw new UsageError(
+      `${CONFIG_BASENAME} writes ${key} ${written} time(s) and the parse reads it ${consumed > 0 ? 1 : 0} time(s): write it once, at column 0, before any row the YAML subset does not read (a block scalar, for one)`,
+    );
+  }
 }
 
 /**
@@ -529,9 +614,34 @@ function parseConfig(rawText) {
   assertMapping(text, parsed);
   // The specific diagnostics (a block scalar, an unknown key) are produced first so they name the
   // cause; the completeness check below is the net under all of them.
-  const cfg = interpretConfig(parsed);
+  const cfg = interpretConfig(parsed, topLevelKeys(text, parsed));
   assertBlockRows(text, parsed, "ci");
+  assertMarkerRow(text);
   return cfg;
+}
+
+/**
+ * Refuse a `skipMarker` row with a control or format character anywhere in it, its comment included, or
+ * with a space other than U+0020 at the value's ends: the parse trims both outside the quotes, so
+ * `skipMarkerOf` never sees them (T320-CR-104, T320-CR-206). A tab there parts the value from what stands
+ * beside it.
+ */
+function assertMarkerRow(text) {
+  let block = null;
+  for (const l of text.split(/\r?\n|\r$/)) {
+    block = topLevelKey(l) ?? block;
+    const row = /^\s+["']?skipMarker["']?\s*:(.*)/s.exec(l);
+    if (block !== "ci" || !row) continue;
+    // What is inside the quotes is skipMarkerOf's to judge, and a space in the comment is no one's.
+    const outside = row[1]
+      .replace(/^(\s*)(?:"[^"]*"|'[^']*')/, '$1""')
+      .replace(/(^|\s)#.*$/s, "$1");
+    if (
+      UNPRINTABLE.test(l.replace(/\t/g, "")) ||
+      /^[ \t]*[^\S \t]|[^\S \t][ \t]*$/.test(outside)
+    )
+      throw new UsageError(MARKER_RULE);
+  }
 }
 
 /**
@@ -547,10 +657,15 @@ function skipMarkerOf(v) {
     throw new UsageError("ci.skipMarker must be a string (empty means off)");
   }
   const m = v.trim();
-  if (/[\p{Cc}\p{Cf}\p{Cs}]/u.test(m) || [...m].length > SKIP_MARKER_MAX) {
-    throw new UsageError(
-      `ci.skipMarker must be one printable line of at most ${SKIP_MARKER_MAX} characters`,
-    );
+  // trim() drops a tab, a BOM and every kind of space; only U+0020 is dropped in silence (task 320)
+  const dropped =
+    v.slice(0, v.length - v.trimStart().length) + v.slice(v.trimEnd().length);
+  if (
+    UNPRINTABLE.test(m) ||
+    /[^ ]/.test(dropped) ||
+    [...m].length > SKIP_MARKER_MAX
+  ) {
+    throw new UsageError(MARKER_RULE);
   }
   if (/^[>|][+\-0-9]*$/.test(m)) {
     throw new UsageError(
@@ -571,7 +686,7 @@ function parsePipelineConfig(rawText) {
   const parsed = parseYamlSubset(text) || {};
   const cfg = { pushRecordCommits: "batched" };
   if (typeof parsed !== "object" || Array.isArray(parsed)) return cfg;
-  for (const k of Object.keys(parsed)) {
+  for (const k of topLevelKeys(text, parsed)) {
     if (k !== "pipeline" && normKey(k) === "pipeline") {
       throw new UsageError(
         `${k} looks like pipeline; the key is exactly "pipeline"`,
@@ -626,10 +741,10 @@ function statedMergeStrategy(rawText) {
   return typeof v === "string" && v !== "" ? v : null;
 }
 
-/** Interpret a parsed top-level mapping as the ci.docsOnly configuration. */
-function interpretConfig(parsed) {
+/** Interpret a parsed top-level mapping, and the file's top-level keys, as the ci.docsOnly configuration. */
+function interpretConfig(parsed, keys) {
   const cfg = defaultConfig();
-  for (const k of Object.keys(parsed)) {
+  for (const k of keys) {
     if (k !== "ci" && normKey(k) === "ci") {
       throw new UsageError(`${k} looks like ci; the key is exactly "ci"`);
     }
@@ -678,6 +793,52 @@ function interpretConfig(parsed) {
       throw new UsageError(
         "ci.docsOnly.patterns must be a block list of non-empty globs " +
           '(`- "docs/**"` on its own lines; the YAML subset reads an inline [..] as a string)',
+      );
+    }
+    // task.325: a `!` pattern is an exclusion. `!` alone excludes nothing, and a list of exclusions
+    // only makes nothing documentation, which `enabled: false` says plainly. The length test comes
+    // first: `[].every` is true, and an empty list is not "a list of exclusions only".
+    if (p.includes("!")) {
+      throw new UsageError(
+        'ci.docsOnly.patterns holds a bare "!": an exclusion names the path it excludes (`- "!docs/x.md"`)',
+      );
+    }
+    // An exclusion isDocsPath can never match excludes nothing, silently. Its remainder is asked the
+    // same question isDocsPath asks of a path before matching (hasPathFormDefect, one definition),
+    // so `! docs/x.md`, `!./docs/x.md`, `!/docs/x.md`, `!docs/dir/` and `!docs//x.md` are refused
+    // and the two cannot drift (QA cycles 2–3, T325-CR-201/301). A leading space makes the entry an
+    // inclusion, so it is refused too. `!!x` stays legal: it excludes a file named `!x`.
+    // Inclusions are not checked here: their meaning is unchanged by task.325.
+    for (const g of p) {
+      const excl = g.startsWith("!");
+      if (
+        (!excl && g.trimStart().startsWith("!")) ||
+        (excl && hasPathFormDefect(g.slice(1)))
+      ) {
+        throw new UsageError(
+          `ci.docsOnly.patterns holds ${JSON.stringify(g)}, an exclusion that can never match: ` +
+            'write "!" then the path in git\'s form, with no space, "./", leading or trailing "/" or empty segment ' +
+            '(`- "!docs/x.md"`; a directory is `- "!docs/dir/**"`)',
+        );
+      }
+      // glob-match's only wildcards are `*`, `**` and `?`; every other character is literal. A
+      // brace list, character class, extglob group (`@(`, `!(`, `+(`) or `|` alternative written in
+      // another dialect's habit would exclude nothing (QA cycle 4, T325-CR-401). A bare `(` stays
+      // legal: doc names hold one (`notes (draft).md`). An inclusion so written fails closed, so it
+      // is left alone.
+      if (excl && /[{}[\]|]|[@!+]\(/.test(g.slice(1))) {
+        throw new UsageError(
+          `ci.docsOnly.patterns holds ${JSON.stringify(g)}: braces, character classes, extglob groups (@(, !(, +() and | are not supported ` +
+            "(only *, ** and ? are wildcards; every other character matches itself). " +
+            'List each path as its own exclusion (`- "!docs/a.md"`, `- "!docs/b.md"`), or use * or ?. ' +
+            'For a file whose name holds a bracket, write each literal `[` or `]` as `?` (`- "!docs/blog/?slug?.md"` excludes docs/blog/[slug].md)',
+        );
+      }
+    }
+    if (p.length > 0 && p.every((g) => g.startsWith("!"))) {
+      throw new UsageError(
+        "ci.docsOnly.patterns holds only exclusions (entries starting with !), so nothing is documentation: " +
+          "add the patterns that are, or write `enabled: false` to turn the rule off",
       );
     }
     cfg.patterns = p;
@@ -1531,9 +1692,11 @@ module.exports = {
   // The bounded runner and the block reader's refusals, for finalise-rerun-at-head.js (task.319).
   UsageError,
   normKey,
+  unescaped,
   assertMapping,
   assertBlockRows,
   topLevelKey,
+  topLevelKeys,
   spawnCheck,
   killProcessGroup,
   settle,

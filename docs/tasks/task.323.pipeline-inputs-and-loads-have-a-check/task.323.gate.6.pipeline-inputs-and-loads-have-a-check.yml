@@ -1,0 +1,74 @@
+schema: 2
+task: 'task.323.pipeline-inputs-and-loads-have-a-check'
+task_title: "The QA loop's globs have a command, and a skill load leaves a record"
+gate: PASS
+status_reason: 'Owner-granted cycle. T323-QA-11 is fixed by reverting the cycle 4 identity change, which puts the engine code back to its gate-4 state. The reviewer re-probed every must-catch and must-match lifecycle with real writers, and none reads a load made before a pause as current. T323-QA-2 is resolved: the owner approved the reworded criterion, and criteria-drift.js reads it as approved. Two low doc-wording cleanups remain advisory.'
+reviewer: 'QA Engineer'
+head: 'f573b6246ad06d8ef9d41fa8d1a9856e7dea20c4'
+updated: '2026-11-29T15:29:49Z'
+
+top_issues: []
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 83
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: true
+    boundary_signals: []
+    notes: 'No new boundary. The record does not claim to resist forgery.'
+  performance:
+    status: PASS
+    notes: 'Unchanged.'
+  reliability:
+    status: PASS
+    notes: 'Every probed lifecycle errs toward stale. The same-at double pause collapses, and the docs say so.'
+  maintainability:
+    status: PASS
+    notes: 'Two advisory wording cleanups (see recommendations).'
+
+criteria_drift:
+  reason: drift
+  base: review-commit
+  changed:
+    - id: '#3'
+      kind: reworded
+      approved: true
+      approver: 'Lorien Gamaroff'
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'CR-1 (cleanup): the header and skill-resolution.md say the hook''s already-paused branch "writes nothing". It refreshes the snapshot, so say "writes nothing to the lock".'
+      refs: ['shared/resources/skill-resolution.js', 'shared/resources/skill-resolution.md']
+      remedy: unverified
+    - action: 'CR-2 (cleanup): the header cites T323-QA-10 as accepted, but no gate records that acceptance. Cite task doc section 10, Medium Risk #2 (a false not-recorded is mitigated by loading again) instead.'
+      refs: ['shared/resources/skill-resolution.js']
+      remedy: unverified
+    - action: 'Option B (owner may file it separately): the PreCompact hook restamps or counts on a repeat compaction, so a second pause shows on the lock while a mark stands.'
+      refs: ['shared/resources/develop-pipeline-on-precompact.sh']
+      remedy: unverified
+    - action: 'criteria-drift.js read clean over a real rewording in cycles 1-5 (review-commit fallback). Fall back to the merge base, or refuse.'
+      refs: ['shared/resources/criteria-drift.js']
+      remedy: unverified
+    - action: 'Carried advisories: Step 7/8 loaded calls pass no --root; an unparseable lock reads as no-lock silently; the route block echoes ROUTE= on a classifier throw; recordLoad has no shared lock across read and rename.'
+      refs: ['shared/resources/skill-resolution.js', 'shared/resources/develop-pipeline-step-5-6-qa-loop.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: READY
+  production: READY
+  conditions: []

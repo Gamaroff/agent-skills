@@ -15,6 +15,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
   existsSync,
 } from "node:fs";
@@ -1708,15 +1709,24 @@ test("scope → merge → scope: a cited file the agents read uncommitted, then 
 
 // ── merge ─────────────────────────────────────────────────────────────────
 
-function agentYaml(acs, { docs = "  docs: []", overall = "PASS" } = {}) {
+function agentYaml(
+  acs,
+  { docs = "  docs: []", overall = "PASS", storyFile } = {},
+) {
   const body = acs
     .map(
       (a) =>
         `    - ac_id: "${a.id}"\n      status: ${a.status}\n      code_citation: ${a.code ?? '"src/a.js:1"'}\n      test_citation: ${a.test ?? '"tests/a.test.mjs:1"'}\n      note: "${a.note ?? ""}"`,
     )
     .join("\n");
-  return `ac_traceability:\n  acs:\n${body}\n${docs}\n  overall: ${overall}\n`;
+  // The CLI's merge refuses an answer that names no document (task 332); the library merge()
+  // does not read story_file, so only CLI cases pass one.
+  const named = storyFile ? `  story_file: "${storyFile}"\n` : "";
+  return `ac_traceability:\n${named}  acs:\n${body}\n${docs}\n  overall: ${overall}\n`;
 }
+
+// A scope as the CLI's `scope --doc` writes it: with its document (task 331, 332).
+const docScope = (dir) => ({ ...scopeAt(dir, null), document: DOC });
 
 function scopedAllPass() {
   const dir = mkRepo();
@@ -1860,10 +1870,11 @@ test("computeOverall: PASS, PARTIAL and FAIL", () => {
 test("merge: unparseable output writes no record (CLI)", () => {
   const dir = mkRepo();
   try {
-    writeFileSync(
-      join(dir, "scope.json"),
-      JSON.stringify({ ...scopeAt(dir, null) }),
-    );
+    writeFileSync(join(dir, "scope.json"), JSON.stringify(docScope(dir)));
+    // Prose, not YAML. The parser returns {} for it rather than throwing, so this is the case that
+    // holds the order: the document checks run only on an answer merge() can read (task 332).
+    // Mutation target: checking story_file on every parsed result turns this into
+    // result-document-unnamed. It names no document on purpose — leave it so.
     writeFileSync(
       join(dir, "agent.yaml"),
       "this is not the YAML you asked for\n",
@@ -1875,6 +1886,8 @@ test("merge: unparseable output writes no record (CLI)", () => {
       "scope.json",
       "--result",
       "agent.yaml",
+      "--doc",
+      DOC,
       "--dod-n",
       "1",
       "--record-out",
@@ -1889,6 +1902,7 @@ test("merge: unparseable output writes no record (CLI)", () => {
       join(dir, "agent.yaml"),
       agentYaml(
         ["SC-1", "SC-2", "SC-3", "SC-4"].map((id) => ({ id, status: "PASS" })),
+        { storyFile: DOC },
       ),
     );
     const ok = cli(dir, [
@@ -1897,6 +1911,8 @@ test("merge: unparseable output writes no record (CLI)", () => {
       "scope.json",
       "--result",
       "agent.yaml",
+      "--doc",
+      DOC,
       "--dod-n",
       "1",
       "--record-out",
@@ -1947,6 +1963,7 @@ function ac4() {
       status: "PASS",
       note: `a long note for ${id}, which a hand copy would shorten`,
     })),
+    { storyFile: DOC },
   );
 }
 
@@ -1974,7 +1991,7 @@ test("extract: the AC block is written byte for byte, its hash recorded, and a c
     // The extracted file is the agent's block exactly (the fence's own line break is not part of it).
     assert.equal(readFileSync(join(dir, "ac.yaml"), "utf8"), yaml);
     assert.equal(e.bytes, Buffer.byteLength(yaml));
-    writeFileSync(join(dir, "scope.json"), JSON.stringify(scopeAt(dir, null)));
+    writeFileSync(join(dir, "scope.json"), JSON.stringify(docScope(dir)));
     const rec = "docs/tasks/task.9.demo/task.9.dod.1.ac.json";
     const merge = (sha) =>
       JSON.parse(
@@ -1984,6 +2001,8 @@ test("extract: the AC block is written byte for byte, its hash recorded, and a c
           "scope.json",
           "--result",
           "ac.yaml",
+          "--doc",
+          DOC,
           ...(sha ? ["--sha256", sha] : []),
           "--dod-n",
           "1",
@@ -2002,6 +2021,8 @@ test("extract: the AC block is written byte for byte, its hash recorded, and a c
         "scope.json",
         "--result",
         "tampered.yaml",
+        "--doc",
+        DOC,
         "--sha256",
         e.sha256,
         "--dod-n",
@@ -2027,6 +2048,114 @@ test("extract: the AC block is written byte for byte, its hash recorded, and a c
     assert.equal(hand.reason, "merged");
     assert.equal(hand.record.result.verified, false);
     assert.equal(hand.record.result.sha256, e.sha256);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test("extract: a SubagentHandback reply is extracted, and merge with its sha256 records verified: true (CLI, task 327)", () => {
+  const dir = mkRepo();
+  try {
+    const yaml = ac4();
+    // The measured host shape: thinking, the hand-back tool call, its tool_result, an attachment.
+    const d = join(dir, "projects", "proj", "sess", "subagents");
+    mkdirSync(d, { recursive: true });
+    const lines = [
+      { type: "user", message: { role: "user", content: "go" } },
+      {
+        type: "assistant",
+        message: {
+          role: "assistant",
+          content: [{ type: "thinking", thinking: "…" }],
+        },
+      },
+      {
+        type: "assistant",
+        message: {
+          role: "assistant",
+          content: [
+            {
+              type: "tool_use",
+              name: "SubagentHandback",
+              input: {
+                message: "Done.\n```finalise-ac-yaml\n" + yaml + "```\n",
+              },
+            },
+          ],
+        },
+      },
+      {
+        type: "user",
+        message: { role: "user", content: [{ type: "tool_result" }] },
+      },
+      { type: "attachment", attachment: { type: "x" } },
+    ];
+    writeFileSync(
+      join(d, "agent-hb12.jsonl"),
+      lines.map((l) => JSON.stringify(l)).join("\n") + "\n",
+    );
+    const e = JSON.parse(
+      cli(dir, [
+        "extract",
+        "--agent-id",
+        "hb12",
+        "--projects-root",
+        "projects",
+        "--out",
+        "ac.yaml",
+        "--json",
+      ]).stdout,
+    );
+    assert.equal(e.reason, "extracted");
+    assert.equal(e.reply, "handback");
+    assert.equal(readFileSync(join(dir, "ac.yaml"), "utf8"), yaml);
+    writeFileSync(join(dir, "scope.json"), JSON.stringify(docScope(dir)));
+    const rec = "docs/tasks/task.9.demo/task.9.dod.1.ac.json";
+    const ok = JSON.parse(
+      cli(dir, [
+        "merge",
+        "--scope",
+        "scope.json",
+        "--result",
+        "ac.yaml",
+        "--doc",
+        DOC,
+        "--sha256",
+        e.sha256,
+        "--dod-n",
+        "1",
+        "--record-out",
+        rec,
+        "--json",
+      ]).stdout,
+    );
+    assert.equal(ok.reason, "merged");
+    assert.equal(ok.record.result.verified, true);
+    assert.equal(ok.record.result.sha256, e.sha256);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test("extract: a failed extract removes a stale --out file (CLI, task 327)", () => {
+  const dir = mkRepo();
+  try {
+    writeFileSync(join(dir, "ac.yaml"), "an earlier run's AC YAML\n");
+    writeTranscript(dir, "st12", "no block here\n");
+    const e = JSON.parse(
+      cli(dir, [
+        "extract",
+        "--agent-id",
+        "st12",
+        "--projects-root",
+        "projects",
+        "--out",
+        "ac.yaml",
+        "--json",
+      ]).stdout,
+    );
+    assert.equal(e.reason, "no-block");
+    assert.equal(existsSync(join(dir, "ac.yaml")), false);
   } finally {
     cleanup(dir);
   }
@@ -2169,6 +2298,203 @@ const agentDoc = (entries) =>
 const acOf = (merged, id) =>
   merged.ac_result.ac_traceability.acs.find((x) => x.ac_id === id);
 
+// ── merge refuses another document's result (task 331, 332) ────────────────
+// A result whose story_file names another document, names a file that does not exist, or names no
+// document is refused, and writes nothing; the same document named absolutely or through a symlink
+// merges; the hash is checked first. --doc defaults to this document (it is required, task 332);
+// `doc: null` leaves it out. OTHER exists in the repository, so "another document" is a real one.
+const OTHER = "docs/tasks/task.8.other/task.8.other.md";
+function mergeDocCase(
+  storyFile,
+  { sha256, scopeDoc = DOC, doc = DOC, rootStoryFile, setup } = {},
+) {
+  const dir = mkRepo({ [OTHER]: "# task 8\n" });
+  try {
+    if (setup) setup(dir);
+    const entries = ["SC-1", "SC-2", "SC-3", "SC-4"].map((id) =>
+      acEntry(id, "PASS"),
+    );
+    let yaml = agentDoc(entries);
+    const line = `  story_file: "${DOC}"`;
+    assert.ok(yaml.includes(line), "the fixture carries the test's own DOC");
+    yaml = yaml.replace(
+      line + "\n",
+      storyFile === null
+        ? ""
+        : `  story_file: "${typeof storyFile === "function" ? storyFile(dir) : storyFile}"\n`,
+    );
+    if (rootStoryFile !== undefined)
+      yaml = `story_file: "${rootStoryFile}"\n` + yaml;
+    writeFileSync(join(dir, "ac.yaml"), yaml);
+    writeFileSync(
+      join(dir, "scope.json"),
+      JSON.stringify({ ...scopeAt(dir, null), document: scopeDoc }),
+    );
+    const rec = "docs/tasks/task.9.demo/task.9.dod.1.ac.json";
+    const r = cli(dir, [
+      "merge",
+      "--scope",
+      "scope.json",
+      "--result",
+      "ac.yaml",
+      ...(sha256 ? ["--sha256", sha256] : []),
+      ...(doc === null
+        ? []
+        : ["--doc", typeof doc === "function" ? doc(dir) : doc]),
+      "--dod-n",
+      "1",
+      "--record-out",
+      rec,
+      "--json",
+    ]);
+    return {
+      status: r.status,
+      out: JSON.parse(r.stdout),
+      recorded: existsSync(join(dir, rec)),
+    };
+  } finally {
+    cleanup(dir);
+  }
+}
+
+test("merge: a result whose story_file names another document is refused and nothing is recorded (CLI, task 331)", () => {
+  // Mutation target: the refusal. Without it this result merges under task 9's ids.
+  const m = mergeDocCase("docs/tasks/task.8.other/task.8.other.md");
+  assert.equal(m.status, 0);
+  assert.equal(m.out.reason, "result-document-mismatch");
+  assert.equal(m.out.exitCode, 0);
+  assert.match(m.out.message, /task\.8\.other\.md/);
+  assert.match(m.out.message, /task\.9\.demo\.md/);
+  assert.equal(m.recorded, false, "nothing is recorded");
+});
+
+test("merge: story_file naming the same document by absolute path merges (CLI, task 331)", () => {
+  // Mutation target: the path folding. Compared as raw strings, the absolute and relative
+  // spellings of one document differ and this result would be refused.
+  const m = mergeDocCase((dir) => join(dir, DOC));
+  assert.equal(m.out.reason, "merged");
+  assert.equal(m.recorded, true);
+});
+
+test("merge: a result with no story_file is refused as result-document-unnamed and nothing is recorded (CLI, task 332)", () => {
+  // Reverses task 331's "merges as before". Mutation target: the refusal. Without it this answer
+  // merges, guarded only by the optional --sha256 (S1).
+  const m = mergeDocCase(null);
+  assert.equal(m.status, 0);
+  assert.equal(m.out.reason, "result-document-unnamed");
+  assert.equal(m.out.exitCode, 0);
+  assert.match(m.out.message, /names no document/);
+  assert.equal(m.recorded, false, "nothing is recorded");
+});
+
+test("merge: a mismatched story_file and a wrong --sha256 answer result-hash-mismatch — the hash is checked first (CLI, task 331)", () => {
+  const m = mergeDocCase("docs/tasks/task.8.other/task.8.other.md", {
+    sha256: "0".repeat(64),
+  });
+  assert.equal(m.out.reason, "result-hash-mismatch");
+  assert.equal(m.recorded, false);
+});
+
+test("merge: a result naming no document and a wrong --sha256 answer result-hash-mismatch — the hash is still checked first (CLI, task 332)", () => {
+  const m = mergeDocCase(null, { sha256: "0".repeat(64) });
+  assert.equal(m.out.reason, "result-hash-mismatch");
+  assert.equal(m.recorded, false);
+});
+
+test("merge with no --doc is a usage error, exit 2, and nothing is recorded (CLI, task 332)", () => {
+  // Mutation target: --doc made optional again. Without --doc the scope check is skipped (S2).
+  const m = mergeDocCase(DOC, { doc: null });
+  assert.equal(m.status, 2);
+  assert.equal(m.out.reason, "usage");
+  assert.match(m.out.message, /--doc/);
+  assert.equal(m.recorded, false);
+});
+
+test("merge: a root story_file beside an ac_traceability block that lacks one is checked (CLI, task 332)", () => {
+  // Mutation target: the root fallback in storyFileOf. Without it both answers read as naming no
+  // document: the first is refused as unnamed instead of merging, the second as unnamed instead
+  // of as another document's answer.
+  const same = mergeDocCase(null, { rootStoryFile: DOC });
+  assert.equal(same.out.reason, "merged");
+  assert.equal(same.recorded, true);
+  const other = mergeDocCase(null, { rootStoryFile: OTHER });
+  assert.equal(other.out.reason, "result-document-mismatch");
+  assert.match(other.out.message, /another document's answer/);
+  assert.equal(other.recorded, false);
+});
+
+test("merge: a story_file naming a file that does not exist is refused, and the message says so (CLI, task 332)", () => {
+  const m = mergeDocCase("docs/tasks/task.9.x/nope.md");
+  assert.equal(m.out.reason, "result-document-mismatch");
+  assert.match(m.out.message, /nope\.md, which does not exist/);
+  assert.doesNotMatch(m.out.message, /another document's answer/);
+  assert.equal(m.recorded, false);
+});
+
+test("merge: story_file naming the document through a symlink merges (CLI, task 332)", () => {
+  // Mutation target: the realpath branch of sameDocument. Without it the two spellings resolve
+  // to different paths and this correct answer is refused as another document's.
+  const m = mergeDocCase("link.md", {
+    setup: (dir) => symlinkSync(join(dir, DOC), join(dir, "link.md")),
+  });
+  assert.equal(m.out.reason, "merged");
+  assert.equal(m.recorded, true);
+});
+
+test("merge --doc: another document's scope is refused although the result names no document — nothing is recorded (CLI, T331-CR-1)", () => {
+  // Mutation target: the scope check. Without it this merges, and task 9's record is written
+  // from task 8's scope and carried verdicts.
+  const m = mergeDocCase(null, {
+    scopeDoc: "docs/tasks/task.8.other/task.8.other.md",
+    doc: DOC,
+  });
+  assert.equal(m.status, 0);
+  assert.equal(m.out.reason, "scope-document-mismatch");
+  assert.match(m.out.message, /task\.8\.other\.md/);
+  assert.match(m.out.message, /task\.9\.demo\.md/);
+  assert.equal(m.recorded, false, "nothing is recorded");
+});
+
+test("merge --doc: a stale scope is named as the scope, not as this item's correct answer (CLI, T331-CR-1)", () => {
+  // The result names THIS document; the old answer called it another document's.
+  const m = mergeDocCase(DOC, {
+    scopeDoc: "docs/tasks/task.8.other/task.8.other.md",
+    doc: DOC,
+  });
+  assert.equal(m.out.reason, "scope-document-mismatch");
+  assert.equal(m.recorded, false);
+});
+
+test("merge --doc: must differ — task.91's scope is not task.9's (CLI, T331-CR-1)", () => {
+  const m = mergeDocCase(DOC, {
+    scopeDoc: "docs/tasks/task.91.demo/task.91.demo.md",
+  });
+  assert.equal(m.out.reason, "scope-document-mismatch");
+  assert.equal(m.recorded, false);
+});
+
+test("merge --doc: a scope with no document is scope-document-missing, not another document's scope (CLI, task 332)", () => {
+  // Mutation target: folding scope-document-missing back into scope-document-mismatch (G3-2).
+  const m = mergeDocCase(DOC, { scopeDoc: null });
+  assert.equal(m.status, 0);
+  assert.equal(m.out.reason, "scope-document-missing");
+  assert.match(m.out.message, /re-run Step 3a/);
+  assert.equal(m.recorded, false);
+});
+
+test("merge --doc: must match — the same document by absolute path merges (CLI, T331-CR-1)", () => {
+  const m = mergeDocCase(DOC, { doc: (dir) => join(dir, DOC) });
+  assert.equal(m.out.reason, "merged");
+  assert.equal(m.recorded, true);
+});
+
+test("merge --doc '' is a usage error, never read as no check (CLI, T331-CR-1)", () => {
+  const m = mergeDocCase(null, { doc: "" });
+  assert.equal(m.status, 2);
+  assert.equal(m.out.reason, "usage");
+  assert.equal(m.recorded, false);
+});
+
 test("severity (full run): a low AC FAIL keeps its grade; a FAIL with none stays ungraded (task 257)", () => {
   const dir = mkRepo();
   try {
@@ -2274,6 +2600,71 @@ test("severity (end to end): a merged low AC FAIL is read by the evaluator as lo
       evaluateFixAndRecheck(finding(sev)).failed.map((f) => f.id);
     assert.ok(!idsFailed(acOf(m, "SC-3").severity).includes("severity-low"));
     assert.ok(idsFailed(acOf(m, "SC-4").severity).includes("severity-low"));
+  } finally {
+    cleanup(dir);
+  }
+});
+
+// ── task 333: one merge CLI run parses the AC answer once (gate 3 CR-4) ────────
+// The CLI reads the answer for its document checks and hands it to merge(). A preloaded module
+// wraps yaml-subset.js's parseYamlSubset with a counter before finalise-rerun-scope.js loads and
+// destructures it, so the count is every parse the run made. Mutation target: merge() calling
+// readAnswer(agentYaml) again, ignoring opts.answer — the count reads 2.
+test("merge (CLI): one run parses the AC answer exactly once (task 333)", () => {
+  const dir = mkRepo();
+  try {
+    const counter = join(dir, "count-parses.cjs");
+    writeFileSync(
+      counter,
+      [
+        "const m = require(process.env.YAML_SUBSET_PATH);",
+        "const real = m.parseYamlSubset;",
+        "let n = 0;",
+        "m.parseYamlSubset = (...a) => { n += 1; return real(...a); };",
+        'process.on("exit", () => process.stderr.write(`PARSE_COUNT=${n}\\n`));',
+        "",
+      ].join("\n"),
+    );
+    writeFileSync(
+      join(dir, "ac.yaml"),
+      agentDoc(
+        ["SC-1", "SC-2", "SC-3", "SC-4"].map((id) => acEntry(id, "PASS")),
+      ),
+    );
+    writeFileSync(
+      join(dir, "scope.json"),
+      JSON.stringify({ ...scopeAt(dir, null), document: DOC }),
+    );
+    const r = spawnSync(
+      process.execPath,
+      [
+        "--require",
+        counter,
+        ENGINE_PATH,
+        "merge",
+        "--scope",
+        "scope.json",
+        "--result",
+        "ac.yaml",
+        "--doc",
+        DOC,
+        "--dod-n",
+        "1",
+        "--json",
+      ],
+      {
+        cwd: dir,
+        encoding: "utf8",
+        timeout: CLI_BUDGET.timeoutMs,
+        env: {
+          ...process.env,
+          YAML_SUBSET_PATH: join(__dirname, "..", "yaml-subset.js"),
+        },
+      },
+    );
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(JSON.parse(r.stdout).reason, "merged");
+    assert.match(r.stderr, /^PARSE_COUNT=1$/m, r.stderr);
   } finally {
     cleanup(dir);
   }

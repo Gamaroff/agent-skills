@@ -1,0 +1,82 @@
+schema: 2
+task: 'task.324.ci-skip-exclusions-and-guard'
+task_title: 'CI skip: CODE_PATTERNS exclusions and a wiring guard'
+gate: CONCERNS
+status_reason: 'The claim is narrowed to honest wiring mistakes and holds: no false exit 0 on the shipped snippet in scope (HIGH 0). Three small residuals in the new case check remain: it does not reach the workflow-level env:, its wording overstates GitHub''s case rule, and it refuses lower-case text such as a docs_patterns.txt file name.'
+reviewer: 'QA Engineer'
+head: 'ac180f046abd6947eba1a4ef57b540fdabc32aa0'
+updated: '2026-11-30T03:59:27Z'
+
+top_issues:
+  - id: 'TASK-324-QA-24'
+    severity: medium
+    file: 'docs/examples/ci/github-actions/check-ci-skip.mjs'
+    finding: 'The upper-case spelling check walks only the changes job, but the patterns also resolve from the workflow-level env:. Reproduced: a top-level env: with docs_patterns: "*" gives exit 0. That only changes what bash sees on a Windows runner, where the environment ignores case. origin: code-review gate 8 #1, reproduced by QA.'
+    suggested_action: 'Apply the PATTERN_KEY check to the workflow-level env: keys as well.'
+    suggested_owner: dev
+    status: open
+  - id: 'TASK-324-QA-25'
+    severity: medium
+    file: 'docs/runbooks/ci-docs-only-skip.md'
+    finding: '"GitHub reads env names without case" overstates the rule. The ${{ env.* }} expression context ignores case; the process environment on a Linux or macOS runner does not. The same wording is in the check-ci-skip.mjs comment and exit-2 message. origin: code-review gate 8 #2.'
+    suggested_action: 'Reword to: the env context, and the environment on Windows runners, read names without case.'
+    suggested_owner: dev
+    status: open
+  - id: 'TASK-324-QA-26'
+    severity: low
+    file: 'docs/examples/ci/github-actions/check-ci-skip.mjs'
+    finding: 'The value search is now case-insensitive, so ordinary lower-case text is refused. Reproduced: a sibling step with run: cat ci/docs_patterns.txt gives exit 2, with a message naming DOCS_PATTERNS. The workflow passed before cycle 7. origin: code-review gate 8 #3, reproduced by QA.'
+    suggested_action: 'Keep the value search case-sensitive and use the case-insensitive match for keys only.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 85
+
+evidence:
+  tests_reviewed: 75
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: [3]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 22
+    escaped: 0
+    boundary_signals: []
+    notes: 'No shell file changed since gate 2.'
+  performance:
+    status: PASS
+    notes: 'Unchanged.'
+  reliability:
+    status: CONCERNS
+    notes: 'TASK-324-QA-24: a Windows-runner case gap.'
+  maintainability:
+    status: PASS
+    notes: 'The claim now matches what a static read can deliver.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Small, contained fixes: the case check also covers the workflow env:; the value search stays case-sensitive; the case wording is corrected.'
+      refs: ['docs/examples/ci/github-actions/check-ci-skip.mjs', 'docs/runbooks/ci-docs-only-skip.md']
+  future:
+    - action: 'is_docs gives every path "code" under zsh (no word splitting). The base classifier behaves the same. Either state "bash only" or split portably.'
+      refs: ['docs/examples/ci/github-actions/classify-changes.sh', 'docs/examples/ci/bitbucket-pipelines/classify-changes.sh']
+      provenance: pre-existing
+      remedy: unverified
+
+deployment_readiness:
+  staging: READY
+  production: BLOCKED
+  conditions:
+    - 'TASK-324-QA-24 to -26 fixed or accepted as residual'

@@ -1,0 +1,6 @@
+{ "deferrals": [
+  { "case": "is-docs.command-substitution", "deferred_to": "task.339", "approved_by": "Lorien Gamaroff", "approved_on": "2026-11-30" },
+  { "case": "is-docs.glob-in-path", "deferred_to": "task.339", "approved_by": "Lorien Gamaroff", "approved_on": "2026-11-30" },
+  { "case": "is-docs.contest-is-not-test", "deferred_to": "task.339", "approved_by": "Lorien Gamaroff", "approved_on": "2026-11-30" },
+  { "case": "is-docs.apps-readme", "deferred_to": "task.339", "approved_by": "Lorien Gamaroff", "approved_on": "2026-11-30" }
+] }

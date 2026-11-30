@@ -10,9 +10,10 @@ description: Read-only Explore-subagent prompt + route rule for the QA diff revi
 
 `/qa-task` Step 3b and `/qa-story` Phase 1.6 take this route **instead of** `code-review-prompt.md`
 when **every** path in the change set is documentation, as `ci.docsOnly` defines it: each changed path
-matches `ci.docsOnly.patterns` (default `**/*.md`, `docs/**`), and none is a path the rule never
-treats as documentation (a `skills-config.yaml` anywhere in the delta, a path in an unusual form, a
-submodule pointer). The rule and its exceptions are stated once, in `docs/reference/configuration.md`
+matches `ci.docsOnly.patterns` (default `**/*.md`, `docs/**`) and no exclusion in it (an entry
+starting with `!`, such as `!docs/catalogue.md`: a path it names is code whatever the other entries
+say), and none is a path the rule never treats as documentation (a `skills-config.yaml` anywhere in
+the delta, a path in an unusual form, a submodule pointer). The rule and its exceptions are stated once, in `docs/reference/configuration.md`
 under `ci.docsOnly`; do not write a second matcher. One code file in the change set sends the whole
 review down the code-review route.
 
@@ -65,6 +66,10 @@ claim against it:
   and "could not look" must not resolve to the same output.
 - If you EXECUTE anything to verify a claim, do it in a directory you create with `mktemp -d` and
   write nothing outside it (not <WORKING_DIR>, not beside <DIFF_FILE>).
+- A process you start (a server, a watcher, a `sleep`) is shared state too. Record its pid or
+  process group when you start it, and end it by that number. Never end a process by name or
+  pattern (`pkill`, `killall`, `kill $(pgrep …)`): other sessions run on this machine. The same
+  holds for a port or a container.
 
 ## Output contract - emit EXACTLY this YAML and nothing else
 

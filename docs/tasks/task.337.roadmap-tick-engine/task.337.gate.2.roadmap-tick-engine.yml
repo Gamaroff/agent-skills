@@ -1,0 +1,105 @@
+schema: 2
+task: 'task.337.roadmap-tick-engine'
+task_title: 'One engine writes the roadmap tick'
+gate: CONCERNS
+status_reason: 'Cycle 1''s three findings are fixed and mutation-proven, and the boundary probe ran 21 cases clean. The refute pass found two medium defects QA reproduced: the heading regex backtracks for seconds on a long whitespace run, and any "PR #n" on a ticked row is read as the tick''s PR, so a re-run for another PR writes a false Change Log row.'
+reviewer: 'QA Engineer'
+head: 'daad2801ccc0fde00ee111496d3ab4d39232fba7'
+updated: '2026-11-28T17:08:42Z'
+
+top_issues:
+  - id: 'T337-QA-4'
+    severity: medium
+    file: 'shared/resources/roadmap-tick.js'
+    finding: 'HEADING_LINE_RE (line 70) backtracks super-linearly: the lazy (.*?) and the two \s* runs around an empty-matching #* compete for the same spaces. findChangeLog runs it on every unfenced line, and one heading "# a" + N spaces + "b" took 411 ms at N=500, 611 ms at N=1000 and 4792 ms at N=2000 (reproduced by QA; control: a short heading takes 0 ms). origin: code-review CR-1, reproduced by QA (reviewer confidence high).'
+    suggested_action: 'Match headings with a linear pattern (^(#{1,6})\s+(.*)$, as select-next does), then trim the title and strip a closing #-run in a separate linear step. Add a test that a heading with a 20000-space run is located in well under a second.'
+    suggested_owner: dev
+    status: open
+  - id: 'T337-QA-5'
+    severity: medium
+    file: 'shared/resources/roadmap-tick.js'
+    finding: 'The "ticked by this PR" check (line 264) and namesPr (lines 215-218, the duplicate chooser) accept any "PR #n" anywhere on the row. A row the engine ticked for PR #5 whose note says "Supersedes PR #4", re-run with --pr 4, answers `completed` and appends a false "**T1 accepted + merged — PR #4**" Change Log row; the self-check passes it (reproduced by QA; control: the same row without the PR #4 mention answers `ticked-other`, unchanged). origin: code-review CR-2, reproduced by QA (reviewer confidence high).'
+    suggested_action: 'Treat a row as ticked by PR n only when it carries the marker the engine writes, "**accepted + merged** ([PR #n](", in both the ticked-other check and the duplicate chooser. Add a test with a note naming another PR.'
+    suggested_owner: dev
+    status: open
+  - id: 'T337-QA-6'
+    severity: low
+    file: 'shared/resources/roadmap-tick.js'
+    finding: 'The duplicate chooser (line 222) ticks the one outstanding row even when another row with the same id already names this PR (a recap "(PR #7)"); the self-check then sees two ticked rows naming the PR and answers `self-check-failed` (reproduced by QA: exit 1, file unchanged; control: the recap naming no PR answers `ticked`). It fails safe, but a valid tick halts with a reason that names the engine instead of the roadmap. origin: code-review CR-3, reproduced by QA.'
+    suggested_action: 'Refuse up front with `duplicate-row` (naming both lines) when an outstanding row and a ticked row naming this PR both exist; with T337-QA-5''s marker rule a recap that only mentions the PR no longer counts. Add a test.'
+    suggested_owner: dev
+    status: open
+  - id: 'T337-QA-7'
+    severity: low
+    file: 'shared/resources/roadmap-tick.js'
+    finding: 'nextVersion (line 175) increments the bottom row''s version, so on a newest-first table (1.2, 1.1, 1.0) it appends version 1.1 at the bottom, a duplicate (reproduced by QA; control: an ascending table appends 1.2 after 1.1). origin: code-review CR-4 (reviewer confidence medium), reproduced by QA.'
+    suggested_action: 'Refuse with version-unparseable when the Version column does not ascend toward the bottom (or take the highest version), and add a newest-first test.'
+    suggested_owner: dev
+    status: open
+  - id: 'T337-QA-8'
+    severity: low
+    file: 'skills/develop-next/SKILL.md'
+    finding: 'Cycle 1''s fix says Step 4 commits an `already` tick that differs from HEAD, "a crash after the write and before the commit" (line 735; Step 0.1 b at line 96 says the same). In develop-next a resume never reaches Step 4 in that state: Step 0.1 b''s tick check HALTs on uncommitted roadmap edits (line 153). The route is reachable only as an in-session retry (and in develop-batch, whose resume has no such check). origin: code-review CR-5 (reviewer confidence medium); verified by QA by reading line 153, not by execution.'
+    suggested_action: 'Reword lines 96 and 735 so the commit-on-already route is described as what it is (an in-session retry; the resume path halts at Step 0.1 b by design), or let Step 0.1 b route an uncommitted tick the engine reads as `already` to Step 4''s commit.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 80
+
+evidence:
+  tests_reviewed: 23
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [1, 2]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 21
+    escaped: 0
+    boundary: true
+    boundary_signals: ["never"]
+    notes: 'cli: probe of roadmap-tick.js with 21 supplied roadmap cases (record task.337.qa.2.security.run.json): cycle 1''s 15, the fenced example reclassified legitimate after T337-QA-1, plus tilde fence, fenced-only and unclosed-fence logs, a recap row and two two-ticked shapes. Totals: executed 21, reproduced 0, escaped 0. The T337-QA-5 false write is not visible to an exit-status probe (it exits 0); it was reproduced by hand.'
+  performance:
+    status: CONCERNS
+    notes: 'T337-QA-4: a long whitespace run in a heading costs seconds per line. Roadmaps are repository-authored, so this is a latent hang rather than an exposed one.'
+  reliability:
+    status: CONCERNS
+    notes: 'T337-QA-5 writes a false Change Log row and reports success; T337-QA-7 writes a duplicate version. T337-QA-6 fails safe. Every refusal still writes nothing (probe: 14 hostile cases rejected).'
+  maintainability:
+    status: PASS
+    notes: 'One engine; fence and duplicate rules now documented in the code. Advisory CR-6: the CRLF handling cannot run, because parseRoadmap returns no rows on a CRLF roadmap.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T337-QA-4 (linear heading match) and T337-QA-5 (match the engine''s own marker, not any "PR #n"), each with a regression test.'
+      refs: ['shared/resources/roadmap-tick.js', 'shared/resources/tests/roadmap-tick.test.mjs']
+  future:
+    - action: 'CR-6: the \r handling (lines 120, 148, 317, 337) never runs, because select-next''s row regex cannot match past a trailing \r, so a CRLF roadmap answers no-row. Remove it, or normalise line endings before parseRoadmap and add a CRLF test.'
+      refs: ['shared/resources/roadmap-tick.js']
+      remedy: unverified
+    - action: 'No test holds the closing-fence length rule in fencedLines (mutation: dropping it reds nothing). QA checked it by hand (a ```` fence holding ``` lines resolves the real log). Add a nested-fence test.'
+      refs: ['shared/resources/tests/roadmap-tick.test.mjs']
+      remedy: unverified
+    - action: 'CR-4 (cycle 1): the bundled-resolution test''s first sandbox duplicates the second.'
+      refs: ['shared/resources/tests/roadmap-tick.test.mjs']
+      remedy: unverified
+    - action: 'parseRoadmap (select-next.mjs) ignores fences: a `## Change Log` heading inside a fence ends the phase section. Pre-existing selector behaviour.'
+      refs: ['skills/develop-next/scripts/select-next.mjs']
+      remedy: unverified
+      provenance: pre-existing
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T337-QA-4 fixed', 'T337-QA-5 fixed']

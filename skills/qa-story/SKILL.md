@@ -505,6 +505,13 @@ reached `covered` only after a fixture was added says so. Do **not** write "ever
 invariant mutation-proven" unless every one was actually reverted; if you proved
 four of five, say four of five.
 
+**A criterion that asks that new tests were red before their change** is about the
+whole list of tests the branch adds, never a sample. Read the criteria and decide:
+a pattern alone is not the trigger. When one asks it, run
+[Red-first evidence for every new test](references/mutation-proving.md#red-first-evidence-for-every-new-test)
+with `references/red-first.js`, put its table in the QA report, and run its
+`check`. A `missing`, `unproven` or `no-tests` answer is a gate finding.
+
 ## Story Review Process
 
 Perform a comprehensive test architecture review with quality assessment. This adaptive, risk-aware review creates both a QA report and a detailed gate file.
@@ -1112,7 +1119,7 @@ Adversarially review the story's change set **diff** for **correctness bugs** (l
    change with what cycle 1 learned. On one observed task, four narrowed re-reviews walked past a
    defect that had been present in the *original* commit and surfaced only at cycle 5.
 
-2. **Choose the route, then dispatch a read-only Explore subagent.** **Docs-only change set → the claim-check prompt.** When every path in `git diff --name-only "$BASE...HEAD"` is documentation as `ci.docsOnly` defines it (every path matches `ci.docsOnly.patterns`, default `**/*.md` and `docs/**`; none is a path that rule never treats as docs, such as a `skills-config.yaml` in the delta — the rule and its exceptions are in `docs/reference/configuration.md`, so do not write a second matcher), dispatch the prompt from `references/qa-docs-only-review-prompt.md` instead: it checks each changed claim against the source it names and returns the same `code_review:` block. One code path in the set takes the code route below for the whole diff. Record the route in Review Methodology as `Diff review: docs-only claim check (every changed path matches ci.docsOnly.patterns)` or `Diff review: code review`; each cycle takes the route its own change set gives (obs #74). **Code route:** dispatch with the prompt from `references/code-review-prompt.md` (the single source of truth — pass it verbatim), substituting `<DIFF_FILE>` and `<WORKING_DIR>` (repo root). It returns a `code_review:` YAML findings block. Never read the raw diff into main context.
+2. **Choose the route, then dispatch a read-only Explore subagent.** **Docs-only change set → the claim-check prompt.** When every path in `git diff --name-only "$BASE...HEAD"` is documentation as `ci.docsOnly` defines it (every path matches `ci.docsOnly.patterns`, default `**/*.md` and `docs/**`, and no exclusion in it — a path an entry starting with `!` names is code, in any order; none is a path that rule never treats as docs, such as a `skills-config.yaml` in the delta — the rule and its exceptions are in `docs/reference/configuration.md`, so do not write a second matcher), dispatch the prompt from `references/qa-docs-only-review-prompt.md` instead: it checks each changed claim against the source it names and returns the same `code_review:` block. One code path in the set takes the code route below for the whole diff. Record the route in Review Methodology as `Diff review: docs-only claim check (every changed path matches ci.docsOnly.patterns)` or `Diff review: code review`; each cycle takes the route its own change set gives (obs #74). **Code route:** dispatch with the prompt from `references/code-review-prompt.md` (the single source of truth — pass it verbatim), substituting `<DIFF_FILE>` and `<WORKING_DIR>` (repo root). It returns a `code_review:` YAML findings block. Never read the raw diff into main context.
 
    **Mark the wait on the pipeline lock** beside this dispatch — `bash .agents/skills/qa-story/references/set-waiting-on.sh "5a qa-story code review"` — and clear it (`… set-waiting-on.sh --clear`) as the first action after the `code_review:` block is read (source: `references/set-waiting-on.sh`; task.124 QA cycle 1, CR-3). Inside a `/develop-*` pipeline this skill runs as Step 5a, and a turn yielded while the reviewer runs is a wait the Stop hook would otherwise re-prompt as a stall; standalone there is no lock and both calls are silent no-ops.
 
@@ -1626,6 +1633,21 @@ Performance and structural criteria ("defined once", "one pass", "offline") are 
 because no test carries them (obs #210). A behaviour criterion whose only evidence is a hand run,
 with no committed per-PR test, is a **MEDIUM** finding in `top_issues[]`, so it enters the fix loop
 rather than halting at finalise (obs #224).
+
+**A measured figure counts for this head only as finalise grades it** (task 328, obs #186). A figure
+taken this cycle or carried from an earlier cycle or QA report, is graded here by the
+measured-criterion rule of `finalise-dod-ac-prompt.md` Step 3, in the `finalise` skill, applied
+whole. That rule decides whether a criterion is measured, which figures it holds to the head, what
+each must record, and the note each failure carries; this file restates none of it. Where the rule
+lets a figure from an earlier commit M count, run its check from the repository root,
+`command node .agents/skills/qa-story/references/finalise-delta.js docs-only --base <M> --head HEAD --json`,
+and read the answer as Step 3 reads it. "No engine changed" is not that answer: run the command.
+Decide whether the figure counts before reading it against the bound. A figure the rule does not
+accept as this head's evidence leaves the criterion **unverified** with "re-measure", or with the
+other note Step 3 gives it, whatever its value, and a **MEDIUM** entry in `top_issues[]`. Step 3
+grades such a figure `FAIL`; QA records it as unverified on purpose, so it enters the fix loop
+rather than halting at finalise. Only a figure the rule accepts that misses the criterion's bound
+fails the criterion, graded as any failed criterion is.
 
 **A "tool X passes on files Y" criterion is confirmed by one probe that X processes Y, before PASS is
 recorded** (obs #78). A formatter, linter or checker skips what its ignore file excludes and exits 0

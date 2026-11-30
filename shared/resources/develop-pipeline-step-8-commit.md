@@ -187,6 +187,8 @@ fi
 
 Run these post-condition checks. **If any fails, do NOT emit "Story/Task Development Complete" — fix the gap and re-check.** Checks 2–5 run first. Only when all of them pass does the block run `advance-pipeline-lock.sh --complete`, and check 1 then confirms the lock is gone. A failed check exits before `--complete`, so the lock stays at `current_step` 8: the Stop hook keeps guarding the step, and a HALT from here snapshots it as `halt_step: 8` (task 161).
 
+- [ ] `/commit-changes` was loaded since the last compaction: `command node .agents/skills/{develop-story|develop-task|develop-bug}/references/skill-resolution.js loaded --name commit-changes` exits 0. This proves less than Step 7's item: Steps 4 to 6 load `commit-changes` too, so a record says only that no compaction came after the last load. On `not-recorded`, load it with the Skill tool, run `check`, and compare the Step 8 commit with its text ([`skill-resolution.md#the-record`](skill-resolution.md#the-record)). Run it before the block below, while the lock is still there
+
 ```bash
 # 2. Test-output logs cleaned (`find`, not `ls <glob>`: an unmatched glob aborts under zsh)
 [ -z "$(find .claude/state -maxdepth 1 -name 'test-output-*.log' 2>/dev/null)" ] || { echo "❌ Step 8 incomplete: test-output logs remain"; exit 1; }

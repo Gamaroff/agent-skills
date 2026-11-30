@@ -1,0 +1,64 @@
+schema: 2
+task: 'task.322.review-evidence-is-complete-and-clean'
+task_title: 'QA lists every new test, and reviewers end only their own processes'
+gate: FAIL
+status_reason: 'One reproduced high at the last gate of the budget: a describe whose callback throws over the merge base hides its tests, and tap lists none of them at exit 0 (T322-QA-14). Cycle 4 fixes hold and are mutation-proved. Loop limit reached.'
+reviewer: 'QA Engineer'
+head: 'e20c1184b3dd1630932d9a2376a2b1da0aee4218'
+updated: '2026-11-29T00:06:02Z'
+
+top_issues:
+  - id: 'T322-QA-14'
+    severity: high
+    file: 'shared/resources/red-first.js'
+    finding: 'readTap drops every type: suite line, but node reports a describe whose callback throws as one failing suite line with no child tests, and streamState still reads the stream as finished, so tap exits 0 and lists none of the suite''s tests (reproduced on node 26: throwing describe → rc 0, ["c"]; control with the callback running → ["s > a","s > b","c"]). Origin: code-review CR-1, reproduced by QA.'
+    suggested_action: 'Treat a failing suite line with no child test lines as hidden tests — classify the stream load-failure so the own tree names them, or refuse it — with a real-node regression test for a throwing describe callback.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 60
+
+evidence:
+  tests_reviewed: 29
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: [1, 2]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: internal
+    internal_reason: 'shared/resources/red-first.js#check reads only artefacts this pipeline writes — the names file the mutation-proving.md listing block writes and the QA report this skill writes; no corpus sink models a QA-report table, and markdown-structure models the implementation report, whose legitimate cases this check would refuse as the wrong document.'
+    boundary_signals: []
+    notes: 'Unchanged from earlier cycles.'
+  performance:
+    status: PASS
+    notes: 'Unchanged.'
+  reliability:
+    status: FAIL
+    notes: 'T322-QA-14: a throwing describe hides its tests at exit 0.'
+  maintainability:
+    status: CONCERNS
+    notes: 'The closed set of stream shapes covers whole streams; shapes inside a finished stream that hide tests need a rule of their own.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T322-QA-14: a failing suite with no child tests is a hidden-test signal, not a non-test.'
+      refs: ['shared/resources/red-first.js', 'shared/resources/tests/red-first.test.mjs']
+
+deployment_readiness:
+  staging: BLOCKED
+  production: BLOCKED
+  conditions: ['T322-QA-14 fixed and re-reviewed (needs a granted re-entry)']

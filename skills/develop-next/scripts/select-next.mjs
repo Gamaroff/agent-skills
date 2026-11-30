@@ -417,7 +417,10 @@ function isPrdHref(href) {
  * @returns {object} model: { phases, rows, flows, epicSections, byId, errors, warnings }
  */
 export function parseRoadmap(text) {
-  const lines = text.split("\n");
+  // A CRLF roadmap reads as its LF twin: no row regex matches past a trailing
+  // \r. Stripping per line, never re-splitting, keeps every `line` number valid
+  // for a caller that indexes text.split("\n") (roadmap-tick.js).
+  const lines = text.split("\n").map((l) => l.replace(/\r$/, ""));
   const model = {
     phases: [], // { index, name, line }
     rows: [], // see row shape below
