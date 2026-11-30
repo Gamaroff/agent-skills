@@ -2,7 +2,7 @@
 
 **Purpose:** Central tracking for all task numbers in this repo.
 **Last Updated:** 2026-11-29
-**Next Available Task Number:** **340**
+**Next Available Task Number:** **341**
 
 ## How to use
 
@@ -381,6 +381,7 @@ grep -i "<keyword>" docs/tasks/task-registry.md
 | 337 | [One engine writes the roadmap tick](task.337.roadmap-tick-engine/task.337.roadmap-tick-engine.md) | accepted | refactoring | Medium | 2026-11-28 | [#972](https://github.com/Gamaroff/agent-skills/issues/972) | Rule of Three ahead of task.335: the roadmap tick (row + Change Log row, next version) moves from two prose copies into an idempotent `roadmap-tick.js`; develop-next Step 4 and develop-batch Step 3.5 call it, no behaviour change · three phases |
 | 338 | [red-first.js lists subtests declared after a runtime t.skip()](task.338.red-first-runtime-skip-subtests/task.338.red-first-runtime-skip-subtests.md) | planned | testing | Medium | 2026-11-29 | [#977](https://github.com/Gamaroff/agent-skills/issues/977) | task.322 QA residual T322-QA-22 (accepted at gate 9): keep every skipped or todo entry out of base subtraction, childless or not · two phases |
 | 339 | [CI skip guard: task 324 residuals and is_docs under zsh](task.339.ci-skip-guard-residuals-and-zsh/task.339.ci-skip-guard-residuals-and-zsh.md) | planned | infrastructure | Medium | 2026-11-30 | — | task.324 residuals TASK-324-QA-27..29 (accepted at gate 9) plus the 8 zsh `is_docs` probe cases /finalise deferred: runner assumption in LIMITS, accurate non-misspelt message, any-case keys in env: only, `emulate sh` under zsh · three phases |
+| 340 | [doc-id reads request and input records](task.340.request-and-input-records/task.340.request-and-input-records.md) | planned | refactoring | Medium | 2026-11-25 | — | `request` and `input` join `ARTIFACTS`; `finalise` still refuses to edit either; tried, 534 tests green before and after, so none holds it · three phases · renumbered from 326, which `develop` gave to task 320's residual |
 
 - **Tasks 145 and 146 are task.144's observation follow-ups (obs #168, #169)**, filed 2026-09-24 — one shippable unit each, independent of each other. **145** makes review check that a criterion's stated outcome is one the deciding function can return (task.144's accept-all fixture was promised `present-but-inert` and could only score `absent`); **146** makes a fix to an identity rule prove both directions, because task.144's record key was patched once per direction for four QA cycles. Both are prose checks held by a population test; neither touches runtime code. Each observation is set `actioned` when its task's PR merges.
 
