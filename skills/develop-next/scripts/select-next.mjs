@@ -1637,11 +1637,14 @@ const SOURCE_FOR = { bug: "bug-registry", task: "task-registry" };
  */
 /**
  * The `PR #N merged` phrase a registry row's notes cell carries after a merge, or
- * null. Pure; reads the row's raw line only.
+ * null. Pure; reads the row's raw line only. `PR #N accepted` is the same fact
+ * written before the merge (task.335, `tickVia: in-task-pr`): the note rides the
+ * item's own PR, so it reaches the base only with that merge. The phrase is
+ * returned as written, so a skip reason quotes what the row says.
  */
 export function mergedPrNote(rawRow) {
-  const m = /\bPR #(\d+) merged\b/.exec(String(rawRow ?? ""));
-  return m ? `PR #${m[1]} merged` : null;
+  const m = /\bPR #(\d+) (merged|accepted)\b/.exec(String(rawRow ?? ""));
+  return m ? `PR #${m[1]} ${m[2]}` : null;
 }
 
 export function registryFrontier(registries, opts = {}) {

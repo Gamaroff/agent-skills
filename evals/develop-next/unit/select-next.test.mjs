@@ -1925,6 +1925,48 @@ test("obs 174: a row whose notes cell records a merged PR is not re-selected, wh
   assert.match(skipped.reason, /PR #867 merged/);
 });
 
+test("task.335: a row whose notes cell reads `PR #N accepted` (an in-PR tick that reached the base with its merge) is passed over, and the reason quotes that phrase", () => {
+  const rows = [
+    taskRow(1, "a", "planned", "High", "· PR #867 accepted"),
+    taskRow(2, "b", "ready-for-development"),
+  ];
+  const docs = {
+    "docs/tasks/task.1.a/task.1.a.md": "in-progress",
+    "docs/tasks/task.2.b/task.2.b.md": "ready-for-development",
+  };
+  const { opts } = registryOpts({ tasks: taskRegistry(rows), docs });
+  const sel = registryFrontier(opts.registries);
+  assert.equal(sel.selected.id, "T2");
+  const skipped = sel.passedOver.find((p) => p.n === 1);
+  assert.equal(skipped.eligible, false);
+  assert.match(skipped.reason, /PR #867 accepted/);
+});
+
+test("task.335: mergedPrNote reads both wordings and returns the phrase as written; parseDepCell reads neither as a dependency", async () => {
+  const { mergedPrNote, parseDepCell: dep } = await import(
+    pathToFileURL(
+      path.join(
+        path.dirname(fileURLToPath(import.meta.url)),
+        "..",
+        "..",
+        "..",
+        "skills/develop-next/scripts/select-next.mjs",
+      ),
+    ).href
+  );
+  assert.equal(mergedPrNote("| 1 | x | · PR #12 merged |"), "PR #12 merged");
+  assert.equal(
+    mergedPrNote("| 1 | x | · PR #12 accepted |"),
+    "PR #12 accepted",
+  );
+  assert.equal(mergedPrNote("| 1 | x | PR #12 opened |"), null);
+  assert.equal(mergedPrNote("| 1 | x | PR #12 acceptedly |"), null);
+  for (const w of ["merged", "accepted"])
+    assert.deepEqual(dep(`task.66 · PR #289 ${w}`, "task"), [
+      { kind: "task", n: 66 },
+    ]);
+});
+
 test("obs 174: a row with no merge note and an in-progress document is still selected", () => {
   // The negative half: the check must not widen into skipping all in-progress work.
   const rows = [taskRow(1, "a", "planned", "High", "task 5")];

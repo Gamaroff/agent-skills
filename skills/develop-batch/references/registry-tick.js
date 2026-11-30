@@ -226,7 +226,7 @@ function normaliseBugRegistryStatus(cell) {
 
 function usage(msg) {
   process.stderr.write(
-    `registry-tick: ${msg}\n\nUsage:\n  node registry-tick.js --file <document.md> [--registry <path>] [--dry-run | --stage] [--json]\n  node registry-tick.js --annotate --file <document.md> --pr <n> [--issue <ref>] [--registry <path>] [--dry-run | --stage] [--json]\n  node registry-tick.js --bug-status --file <bug.md> [--registry <path>] [--dry-run | --stage] [--json]\n`,
+    `registry-tick: ${msg}\n\nUsage:\n  node registry-tick.js --file <document.md> [--registry <path>] [--dry-run | --stage] [--json]\n  node registry-tick.js --annotate --file <document.md> --pr <n> [--issue <ref>] [--wording merged|accepted] [--registry <path>] [--dry-run | --stage] [--json]\n  node registry-tick.js --bug-status --file <bug.md> [--registry <path>] [--dry-run | --stage] [--json]\n`,
   );
   process.exitCode = 2;
 }
@@ -242,6 +242,7 @@ function parseArgs(argv) {
     bugStatus: false,
     pr: null,
     issue: null,
+    wording: null,
   };
   // A value-taking flag whose next token is missing or is itself a flag has no
   // value. Without this, `--issue --json` would take `--json` as the issue
@@ -263,6 +264,7 @@ function parseArgs(argv) {
       else if (a === "--bug-status") out.bugStatus = true;
       else if (a === "--pr") out.pr = takeValue(a, i++);
       else if (a === "--issue") out.issue = takeValue(a, i++);
+      else if (a === "--wording") out.wording = takeValue(a, i++);
       else if (a === "--dry-run") out.dryRun = true;
       else if (a === "--stage") out.stage = true;
       else if (a === "--json") out.json = true;
@@ -372,8 +374,10 @@ async function main() {
     if (opts.annotate) {
       return usage("--bug-status and --annotate select different writes");
     }
-    if (opts.pr !== null || opts.issue !== null) {
-      return usage("--pr and --issue are only meaningful with --annotate");
+    if (opts.pr !== null || opts.issue !== null || opts.wording !== null) {
+      return usage(
+        "--pr, --issue and --wording are only meaningful with --annotate",
+      );
     }
     return bugStatus(opts);
   }
@@ -385,6 +389,15 @@ async function main() {
       return usage("--annotate requires --pr <n> (a pull request number)");
     }
     opts.pr = String(opts.pr).replace(/^#/, "");
+    // task.335: a note written BEFORE the merge (`tickVia: in-task-pr`) must not
+    // claim one, so it reads `PR #n accepted`. Only the note's word changes:
+    // the `already` check below matches `PR #n` whatever word follows it.
+    if (opts.wording === null) opts.wording = "merged";
+    if (!["merged", "accepted"].includes(opts.wording)) {
+      return usage(
+        `--wording must be merged or accepted (got ${JSON.stringify(opts.wording)})`,
+      );
+    }
     // `--issue` is written into a markdown table cell verbatim, so the two
     // characters that break a table are refused here, once, rather than
     // trusted to every caller. (A MISSING value is already a parseArgs error;
@@ -400,8 +413,10 @@ async function main() {
       }
       opts.issue = v;
     }
-  } else if (opts.pr !== null || opts.issue !== null) {
-    return usage("--pr and --issue are only meaningful with --annotate");
+  } else if (opts.pr !== null || opts.issue !== null || opts.wording !== null) {
+    return usage(
+      "--pr, --issue and --wording are only meaningful with --annotate",
+    );
   }
 
   const base = path.basename(opts.file);
@@ -1091,7 +1106,7 @@ function annotate(
   }
   const issueCol = header.findIndex((c) => c.trim().toLowerCase() === "issue");
 
-  const prText = `PR #${opts.pr} merged`;
+  const prText = `PR #${opts.pr} ${opts.wording || "merged"}`;
   const notesHas = new RegExp(`PR #${opts.pr}\\b`).test(cells[last]);
   let notes = "unchanged";
   if (!notesHas) {
