@@ -91,6 +91,7 @@ Add `CODE_PATTERNS` exclusions to the docs-only CI skip templates and an optiona
 - Tracker: in-review comment on #945 `posted`. GitHub board: in-review → stage-disabled.
 - Post-PR state check (inline `gh pr view`, not the poller subagent): PR #979 state = OPEN, MERGEABLE. errors = 0.
 - Lock `pr_url` set; develop-next run state `prNumber: 979`.
+- QA residual accepted at the loop-limit escalation (cycle 9): gate.9 recorded as WAIVED (TASK-324-QA-27, TASK-324-QA-28, TASK-324-QA-29); approved by Lorien Gamaroff on 2026-11-30 — Gate 9 residuals TASK-324-QA-27..29 accepted: HIGH 0 for two gates; none is a false pass on the shipped ubuntu-latest snippet; carried to a follow-up task. Recorded by accept-qa-residual; the run resumes at Step 5c.
 
 ---
 
@@ -363,7 +364,8 @@ The user approved recommendation 1 ("Go ahead"). `grant-qa-cycles.sh … 1` set 
 All three reproduced.
 **HIGH findings**: 0 (second HIGH-0 gate running)
 **PR Review**: not reached
-**Action**: Escalating — loop limit reached
+**Loop exit**: residual accepted by Lorien Gamaroff on 2026-11-30 (accept-qa-residual)
+**Action**: Proceeding to 5c (PR conformance review)
 
 ---
 
