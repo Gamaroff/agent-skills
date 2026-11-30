@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+## [v0.70.0] - 2026-11-30
+
 ### Added
 
 - **The docs-only CI skip template keeps scripts and tests as code, and ships a guard** (task 324).
