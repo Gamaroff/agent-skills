@@ -226,7 +226,7 @@ None. API stable. `in-task-pr` is opt-in. `push` and `pr` behave as before. A ru
 - [x] Config table: `tickVia` gains `in-task-pr`, used in Steps 0, 3 and 4
 - [x] Run state: add `tickCommit: null` and its meaning
 - [x] Step 0.1 b: under `in-task-pr` with `merged: false`, run `probe` against the item branch; Step 0.1 c gains the routes for its answers
-- [x] Step 3: the in-PR block (Target Architecture steps 2–5, 7), placed after completeness and before the head-SHA check; on merge, write `merged: true` and `ticked: true`
+- [x] Step 3: the in-PR block (Target Architecture steps 2–5, 7), placed after completeness and before the head-SHA check; on merge, write `merged: true` alone. *Amended at QA cycle 1 (T335-CR-1): `ticked: true` is written after the merge by Step 4's in-task-pr confirm block, or on a resume by Step 0.1's reconciliation.*
 - [x] Step 4: under `in-task-pr`, confirm the row on the base with the existing `row_state`; absent → the `pr` route. *Done with `roadmap-tick.js --check` instead: `row_state` is defined inside another fenced block, which runs in its own shell.* State the in-PR row and Change Log template (decision 3)
 - [x] The in-PR tick is written with `roadmap-tick.js` (task 337), passing no merge SHA and no merge-gate figure in `--detail` (decision 3); it is not restated in prose
 - [x] Every new fenced block binds its inputs and HALTs on an unsubstituted `{…}`, like the existing tick blocks
@@ -322,7 +322,6 @@ Each temp directory is removed in `t.after` (`scripts/test-tmpdir.mjs` rejects a
 3. **Merged and ticked.** Here the tick arrived through the merge, in the `accepted` wording. Step 0.1's `row_state` answers `ticked`. A `roadmap-tick.js` call in the `merged` wording (the `pr` fallback's call) then answers `already` and writes nothing. This test is the cross-wording guard: it goes red if recognition reads only one wording.
 
 **Two concurrent item PRs** (req. 4). Two item branches are cut from the same base, and each ticks with the same next version. A merges. B's merge is refused (`DIRTY`), so B runs `drop`, rebases, re-ticks and merges. The base ends with two Change Log rows, with consecutive versions and no duplicate. Run the control case below as well.
-
 
 Each runs the Step 3 sequence the way the SKILL.md blocks do, against a temp repo.
 
@@ -496,9 +495,37 @@ Deviations from the plan are recorded in the implementation report's Step 3 log:
 
 No open issues. Across four cycles, QA fixed 6 gating findings. Advisory follow-ups are recorded in the gate's `recommendations.future`: a comment wording fix, `defer` test variants, automatic re-entry after a part-way retry, the registry first-note match, and the develop-batch block test.
 
+## Definition of Done - Gaps Identified
+
+**Status:** IN PROGRESS
+
+### QA Gate Status
+
+**QA Report**: `task.335.qa.4.develop-next-ticks-inside-the-item-pr.md`
+**Gate File**: `task.335.gate.4.develop-next-ticks-inside-the-item-pr.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100
+
+### Missing Criteria:
+
+1. **Acceptance Criteria:**
+   - [ ] #12 (medium): Target Architecture step 4 is not implemented. That step runs `needs-rebase` before the tick and rebases only on `stale`. `skills/develop-next/SKILL.md` never calls `needs-rebase`, and the GitHub retick rebases on DIRTY/BEHIND alone.
+   - [ ] #15 (low): CR-1's mutation proof is recorded only in the implementation report, not in a committed QA report or the DoD
+   - [ ] #16 (low): `docs/reference/configuration.md` does not state the in-task-pr row template: the Change Log lead `**<id> accepted, PR #<N>**`, and the decision 3 detail rule (QA score only)
+
+### Next Steps:
+
+- [ ] Implement the pre-tick `needs-rebase` step and gate the retick rebase on `stale`, or get the owner to amend criterion #12 (a code change re-enters QA)
+- [ ] Record CR-1's revert-and-red result in a committed QA record
+- [ ] Add the row template to `configuration.md`
+
+**Estimated Effort:** Medium. #12 is a code change plus a QA pass; #15 and #16 are documentation.
+
+**Gap Report Generated:** 2026-11-30
+**Detailed Verification Log:** See `task.335.dod.1.develop-next-ticks-inside-the-item-pr.md` for complete verification evidence.
+<!-- change-log-start -->
 ## Change Log
 
-<!-- change-log-start -->
 | Date | Version | Description | Author |
 |------|---------|-------------|--------|
 | 2026-11-28 | 1.0 | Initial draft — cut from a consumer handoff; collision, wording, row-format and split decisions settled with the owner | create-task |
@@ -515,6 +542,7 @@ No open issues. Across four cycles, QA fixed 6 gating findings. Advisory follow-
 | 2026-11-30 |  | QA gate CONCERNS (80/100) — 1 finding | qa-task |
 | 2026-11-30 |  | QA findings fixed — cycle 3, 1 finding plus 3 advisory (refusal-recovery comments bounded; post-rebase push HALT names the owner's recovery and is tested; spent-retry HALT reworded) | qa-fix |
 | 2026-11-30 |  | QA gate PASS (100/100) — 0 findings | qa-task |
+| 2026-11-30 |  | DoD incomplete — 3 gaps identified | finalise |
 <!-- change-log-end -->
 
 ## Progress Tracking

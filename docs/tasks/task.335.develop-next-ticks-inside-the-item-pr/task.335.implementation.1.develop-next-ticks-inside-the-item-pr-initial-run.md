@@ -36,9 +36,9 @@ Add `developNext.tickVia: in-task-pr` to `/develop-next`: the roadmap or registr
 | 1. create-branch           | ✅ Done    | Branch `feature/task.335.*` exists in git                             | Branch created at `baafc4d55`; pushed with tracking | —                    | 2026-11-30T10:01Z |
 | 2. review-task             | ✅ Done    | `task.335.review.{N}.{name}.md` exists (or skip logged)               | `task.335.review.1.develop-next-ticks-inside-the-item-pr.md` — 8/10 READY TO IMPLEMENT; 6 Important fixed | —                    | 2026-11-30T10:06Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Inline; 5 phases in 6 commits, 43 new tests, gate green (9,324 pass, 0 fail); audit 24/24 | `.summaries/step-3-iteration-audit-1.json` | 2026-11-30T10:51Z |
-| 4. create-pr               | ⏳ Pending | PR URL; issue comment posted                                           |       | —                    |                 |
-| 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.335.qa.{N}.*.md`; `task.335.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
-| 7. finalise                | ⏳ Pending | `task.335.dod.{N}.*.md`; task `status: accepted`                      |       | —                    |                 |
+| 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #983: https://github.com/Gamaroff/agent-skills/pull/983 | —                    | 2026-11-30T10:53Z |
+| 5–6. qa-task / qa-fix loop | ✅ Done    | `task.335.qa.{N}.*.md`; `task.335.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 4 cycles, gate 4 PASS 100; Step 5c CONCERNS (no coverage finding) | —                    | 2026-11-30T13:31Z |
+| 7. finalise                | ❌ HALT    | `task.335.dod.{N}.*.md`; task `status: accepted`                      | DoD gaps: `task.335.dod.1.develop-next-ticks-inside-the-item-pr.md` — 3 gaps (#12 medium, #15 low, #16 low); lock held at 7 | —                    |                 |
 | 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
@@ -99,15 +99,113 @@ Add `developNext.tickVia: in-task-pr` to `/develop-next`: the roadmap or registr
 
 ---
 
+### Step 4 — create-pr
+
+- SCOPE_PATHS: the work-item dir plus 18 changed dirs/files (`.claude/state/step4-scope-paths.txt`). Pre-flight guard: nothing held (the only untracked file was the report, in scope). Report links: 0 relative, ok.
+- Commit `fa4125dc9` (task doc + implementation report, its first commit). Branch pushed. Leak check: OK.
+- PR #983: https://github.com/Gamaroff/agent-skills/pull/983 (base develop, `Closes #970`). The PR body was written by the orchestrator from the commits, not by the summariser subagent.
+- Issue comment `in-review`: posted. GitHub board: in-review → stage-disabled.
+- Post-PR state check (inline `gh pr view`, not the poller subagent): PR #983 state = OPEN. errors = 0.
+- Lock `pr_url` recorded.
+
 ## Issues Log
 
 _Problems encountered and how they were resolved or escalated._
+
+- **Step 5c carry, out of order (2026-11-30).** The PC-2 fix to the task document was made before the classify block ran. It was set aside, classified on a clean tree (cleared), restored, and carried by the stage block.
+- **Step 7 `/finalise` — DoD gaps, HALT (2026-11-30).** `task.335.dod.1.develop-next-ticks-inside-the-item-pr.md`: AC PARTIAL (15/18). Security PASS (probe re-run: 10 executed, 0 reproduced), Compliance N/A, Docs PASS. CI reading 1: SUCCESS @ 41d53c8e6eb6. Fix-and-recheck does not apply (#12 is medium; three findings are open).
+  - **#12 (medium):** "A rebase happens only when `needs-rebase` answers `stale`." Target Architecture step 4 (the pre-tick `needs-rebase` → rebase on `stale`) is not in the Step 3 tick block. `skills/develop-next/SKILL.md` calls `needs-rebase` nowhere (verified in-line: 0 matches). The GitHub retick rebases on DIRTY/BEHIND alone. Four QA cycles missed this: QA cycle 1 cited only the classifier's unit test. Close it in code (a gap closed by code re-enters QA at 5a), or by an owner amendment of the criterion.
+  - **#15 (low):** CR-1's mutation proof is recorded only in this report. It needs a committed QA record.
+  - **#16 (low):** `docs/reference/configuration.md` does not state the in-task-pr row template (the Change Log lead, and decision 3's detail rule).
+  - Security agent spec challenges (not findings): `--base`/`--branch` reach `git fetch` without ref-name validation. Low risk; recorded in the DoD.
 
 ---
 
 ## QA Iteration History
 
 _Track each QA review/fix cycle._
+
+### QA Cycle 1 — 2026-11-30
+**Gate Result**: CONCERNS (70/100)
+**Issues Found**: 3 medium:
+- T335-CR-1: `ticked: true` is written on in-task-pr merges that committed no tick.
+- T335-QA-1: no executed probe of the `tick-in-pr.js` boundary.
+- T335-QA-2: the Step 4 in-task-pr routing is held by no committed test.
+
+2 low findings are advisory.
+**HIGH findings**: 0
+**MEDIUM findings**: 3
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 1 of 5)
+
+#### qa-fix (5b)
+
+- Findings ingested inline (gate small: 3 medium, 0 high). PR review report: none. Changes-requested: disabled.
+- T335-CR-1: Step 3's merge-success write is now `merged: true` alone under `in-task-pr`. Step 4's in-task-pr block is the only writer of `ticked: true`. Step 0.1's note was updated to match. Probe population for the restated rule: 2 executed documents (`develop-next/SKILL.md` edited; `develop-batch/SKILL.md` checked, its own arms, no restatement).
+- T335-QA-2: the Step 4 in-task-pr confirm is now a fenced block (`roadmap-tick.js --check` → `TICKED` / `ROUTE pr: <why>` / HALT). 6 new tests in `tick-in-pr-blocks.test.mjs` run it: accepted tick arrived, merged-wording tick, no in-PR tick, tick commit missed the merge, ticked by another PR (HALT), unsubstituted input.
+- Mutation proofs (each restored, `cmp` clean): `ticked: true` written on the `ROUTE pr` arm → 3 red; `ticked-other` routed instead of HALT → 1 red; the `already` arm not writing `ticked` → 2 red.
+- T335-QA-1: committed fixture `shared/resources/tests/fixtures/tick-in-pr-probe-setup.sh` (repo + bare origin + `/etc` symlink). Probe `cli:shared/resources/tick-in-pr.js needs-rebase --base develop --file {input}`, sink `path`: verdict `engages`, 10 executed, 0 reproduced, 0 escaped (`path.null-byte` errored — a NUL cannot be passed as argv). Run JSON: `task.335.qa.1.security-probe-tick-in-pr.run.json`. Deviation: the gate suggested the `git-name` sink over `--base`/`--branch`; `--file` is the input that names a path, and the `path` sink's legitimate cases are the ones the CLI can accept.
+- Not fixed (advisory, future): CR-2, CR-3, the untested develop-batch block.
+- Gate: `CI=true npm run test:remote` → 9,333 tests, 9,330 pass, 0 fail, 3 skipped (first run was stopped by local memory pressure at ~test 1,608, re-run on request). Commit `5b83044c0`, pushed. PR comment and tracker comment `qa-fix-1`: posted.
+- Process slip: the new tests were appended with a quoted shell heredoc instead of the Edit tool (user rule). Content checked by Prettier and the test run.
+
+### QA Cycle 2 — 2026-11-30
+**Gate Result**: CONCERNS (80/100)
+**Issues Found**: 1 medium, T335-CR-201: after a merge-refusal HALT that follows `drop`, the resume strands, because probe answers `on-branch` for a local branch that lags the ticked origin. 3 advisory findings (CR-202 registry-fallback wording, CR-203 "only writer" wording, CR-204 first-note-only match).
+**HIGH findings**: 0
+**MEDIUM findings**: 1
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 2 of 5)
+
+- Refute pass, unscoped (whole branch, 41 files). Independent Explore reviewer: 204,977 ms, anchors all `ok`. Cycle 1 fixes are verified (Re-Review Context: 3/3 FIXED). QA mutation spot check in a scratch worktree: `covered`. Security now `measured` (10 probes, 0 escaped). CI on head: pending. PR comment and tracker comment `qa-gate-2`: posted.
+
+#### qa-fix (5b)
+
+- Findings ingested inline (1 medium plus 3 advisory). PR review report: none.
+- T335-CR-201: the tick block's `on-branch` arm now fast-forwards a local branch that lags origin's tick (`git merge --ff-only`). probe already refuses one with commits origin lacks. The refusal block's comment was corrected. New block test: the tick block resumes after the refusal block's rebase-abort HALT, and fast-forwards, pushes and records `tickCommit`. Mutation: fast-forward replaced with `true` → that test red → covered; restored, `cmp` clean.
+- CR-202 (advisory, fixed): Step 4 now says a task-registry note that did not arrive is annotated with the `tickVia: pr` changes, never pushed straight to the base.
+- CR-203 (advisory, fixed): the "only writer of `ticked: true`" wording was corrected in three places. Step 0.1's resume reconciliation also writes it, matching the row by id only. This is now stated.
+- CR-204 (advisory, low): not fixed; future.
+- Gate: `CI=true npm run test:remote` → 9,334 tests, 9,331 pass, 0 fail, 3 skipped. Commit `55bf0a2dc`, pushed. PR comment and tracker comment `qa-fix-2`: posted.
+
+### QA Cycle 3 — 2026-11-30
+**Gate Result**: CONCERNS (80/100)
+**Issues Found**: 1 medium, T335-CR-301: the comments claim any pre-push HALT fast-forwards, but a HALT after a successful rebase reads `unknown` and has no documented recovery. 4 advisory findings (CR-302 spent-retry HALT after a fetch failure, CR-303 protected-base assumption, CR-304 by-id wording, CR-305 test variants).
+**HIGH findings**: 0
+**MEDIUM findings**: 1
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken. Convergence check: HIGH 0 → does not trip. Route classifier: the residue is product prose, not test machinery → no Diminishing-returns exit. The gate is CONCERNS, not PASS → no Cosmetic-residue exit.
+**Action**: Running qa-fix (cycle 3 of 5)
+
+- Scoped re-review (files changed since gate 2, 5 files). Reviewer `duration_ms` 112154, anchors `ok`. CR-201: PARTIAL. QA mutation (scratch worktree): fast-forward target → `HEAD`, CR-201 test red → covered. PR comment and tracker comment `qa-gate-3`: posted.
+
+#### qa-fix (5b)
+
+- Findings ingested inline (1 medium plus 4 advisory). PR review report: none.
+- T335-CR-301: the refusal-block and tick-block comments now name the HALTs they hold for: `drop`, the fetch and an aborted rebase fast-forward on resume. A HALT or crash after a successful rebase reads `unknown`. The force-push HALT now names the owner's recovery (`git push --force-with-lease origin HEAD:<branch>`, then re-run). New block test: force-push refused by origin → HALT naming the recovery; the resume answers probe `unknown` with no move; after the owner's push the tick block re-ticks once. Mutation: probe's ancestry guard disabled in `tick-in-pr.js` → the new test red (plus two engine concurrency tests) → covered; restored, `cmp` clean.
+- CR-302 (advisory, wording): the spent-retry HALT no longer claims a completed re-tick. It says the one automatic re-tick is already spent and the owner resolves the branch, and a comment says why a part-way retry lands there. The existing test's assertion was updated to the new text.
+- CR-303, CR-304 (advisory, wording): the registry fallback is grounded on `in-task-pr`'s own `pr` fallback, not an assumed protected base. The Step 3 `ticked` sentence says what each writer matches (this PR's row vs the id only).
+- CR-305 (cleanup) and CR-204: not done; future.
+- Gate: `CI=true npm run test:remote` → 9,335 tests, 9,332 pass, 0 fail, 3 skipped. Commit `f4b2fc315`, pushed. PR comment and tracker comment `qa-fix-3`: posted.
+
+### QA Cycle 4 — 2026-11-30
+**Gate Result**: PASS (100/100)
+**Issues Found**: none gating. 1 low cleanup (CR-401: "a HALT at `drop`" should read "a crash after `drop`"), future.
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: CONCERNS — task.335.pr-review.1.develop-next-ticks-inside-the-item-pr.md (1 medium trail, 2 low; no open coverage finding)
+**Loop exit**: PASS with no open top_issues → Step 5c
+**Action**: Proceeding to 5c (PR conformance review)
+
+- Gate 4 + QA report 4 committed (`41d53c8e6`) and pushed (site `qa-pre-5c`) before `/review-pr`.
+- Step 5c: `/review-pr 983` with the conformance lens only (`--no-code`: QA ran the code reviewer every cycle). 15 generated `*/references/*` copies excluded from the diff. Verdict CONCERNS. Findings: PC-1, medium trail — this entry's Action and PR Review rows were outside the loop's closed set (fixed here); PC-2, low — the task's Step 3 checkbox still said Step 3 writes `ticked: true` (fixed in the task document); PC-3, low — no `pr_number:` (finalise writes it). No coverage finding → exit to Step 7.
+- Scoped re-review (files changed since gate 3, 5 files). Reviewer `duration_ms` 62326; it traced the owner-push recovery through the Step 0.1 resume route. CR-301: FIXED. CI on f4b2fc315: test pending, other lanes pass. PR comment and tracker comment `qa-gate-4`: posted.
 
 ---
 
@@ -116,7 +214,7 @@ _Track each QA review/fix cycle._
 **Finished**: {populated at end}
 **Final Status**: {Completed / Failed / Escalated}
 **Branch**: feature/task.335.develop-next-ticks-inside-the-item-pr
-**PR**: {populated after Step 4}
+**PR**: #983 — https://github.com/Gamaroff/agent-skills/pull/983
 **QA Iterations**: {populated at end}
 **DoD Summary**: {populated after Step 7}
 **Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
