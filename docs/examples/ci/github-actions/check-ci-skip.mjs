@@ -611,11 +611,15 @@ const normal = (p) => path.posix.normalize(p).replace(/^\.\//, "");
 /** The keys a classifier step may carry. Any other key can change whether, or what, it runs. */
 const CLASSIFIER_STEP_KEYS = new Set(["id", "name", "env", "run"]);
 
-// Case-insensitive: GitHub's env context is case-insensitive, so docs_patterns may stand in for
-// DOCS_PATTERNS. Only the exact upper-case key in an allowed env: is read; every other spelling
-// exits 2.
-const PATTERN_VARS = /\b(?:DOCS|CODE)_PATTERNS\b/i;
+// The names in a value are matched in upper case only: lower-case text (a docs_patterns.txt file)
+// is not the variable. Keys are matched in any case, because the ${{ env.* }} context — and the
+// environment itself on a Windows runner — reads names without case, so docs_patterns may stand in
+// for DOCS_PATTERNS. Only the exact upper-case key is read; any other spelling exits 2.
+const PATTERN_VARS = /\b(?:DOCS|CODE)_PATTERNS\b/;
+const PATTERN_KEY_ANY_CASE = /^(?:DOCS|CODE)_PATTERNS$/i;
 const PATTERN_KEY = /^(?:DOCS|CODE)_PATTERNS$/;
+const MISSPELT = (k) =>
+  `is spelt ${k} (the env context, and the environment on Windows runners, read names without case; write it in upper case)`;
 
 // The run: line, matched on the untrimmed value: only ASCII space and tab around it, because JS
 // trim() strips Unicode spaces (U+00A0, U+FEFF…) that bash keeps as part of the path.
@@ -723,13 +727,11 @@ export function patternsFromWorkflow(
     if (!n) return;
     if (n.kind === "map") {
       for (const [k, v] of n.entries) {
-        if (PATTERN_VARS.test(k) && !allowedEnvs.has(n))
+        const named = PATTERN_VARS.test(k) || PATTERN_KEY_ANY_CASE.test(k);
+        if (named && !allowedEnvs.has(n))
           refuse(v?.line ?? n.line, `is a key outside an env: mapping (${k})`);
-        if (PATTERN_VARS.test(k) && !PATTERN_KEY.test(k))
-          refuse(
-            v?.line ?? n.line,
-            `is spelt ${k} (GitHub reads env names without case; write it in upper case)`,
-          );
+        if (named && !PATTERN_KEY.test(k))
+          refuse(v?.line ?? n.line, MISSPELT(k));
         walk(v);
       }
     } else if (n.kind === "seq" || n.kind === "list") {
@@ -744,6 +746,14 @@ export function patternsFromWorkflow(
     }
   };
   walk(changes.node);
+  // The workflow-level env: also reaches the step, so its keys get the same spelling check.
+  const rootEnv = workflowRoot?.entries?.get("env");
+  if (rootEnv?.kind === "map")
+    for (const [k, v] of rootEnv.entries)
+      if (PATTERN_KEY_ANY_CASE.test(k) && !PATTERN_KEY.test(k))
+        throw new Unreadable(
+          `${file}:${v?.line ?? rootEnv.line}: DOCS_PATTERNS or CODE_PATTERNS ${MISSPELT(k)} in the workflow-level env:`,
+        );
   const runners = [step];
   const take = (k, v, where) => {
     if (v.kind === "null") return "";

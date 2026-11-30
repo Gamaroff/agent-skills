@@ -630,13 +630,52 @@ test("exit 2: DOCS_PATTERNS or CODE_PATTERNS anywhere but as an env: key", () =>
     );
 });
 
-// GitHub's env context is case-insensitive, so another spelling may stand in for the one read.
-test("exit 2: a pattern name spelt in any case but upper", () => {
-  for (const key of ["docs_patterns", "Code_Patterns"])
+// The env context (and a Windows runner's environment) reads names without case, so another
+// spelling may stand in for the one read — at every level the patterns resolve from (QA-23, -24).
+test("exit 2: a pattern name spelt in any case but upper, as a key at any env: level", () => {
+  const MISSPELT = (key) =>
+    new RegExp(
+      `is spelt ${key} \\(the env context, and the environment on Windows runners, read names without case`,
+    );
+  for (const key of ["docs_patterns", "Code_Patterns"]) {
     unreadable(
       run({ [WF]: withStepEnv(wf(), `          ${key}: "*"\n`) }),
-      new RegExp(`is spelt ${key} \\(GitHub reads env names without case`),
+      MISSPELT(key),
     );
+    unreadable(
+      run({
+        [WF]: withSibling(
+          wf(),
+          `      - name: other\n        env:\n          ${key}: x\n        run: echo hi\n`,
+        ),
+      }),
+      MISSPELT(key),
+    );
+    unreadable(
+      run({ [WF]: rootEnv(`  ${key}: "*"\n`) }),
+      new RegExp(`${MISSPELT(key).source}.*in the workflow-level env:`),
+    );
+  }
+});
+
+// A value is searched for the upper-case names only: lower-case text is not the variable (QA-26).
+test("lower-case text in a value of the changes job is not refused", () => {
+  passes(
+    run({
+      [WF]: withSibling(
+        wf(),
+        "      - name: lint docs_patterns.txt\n        run: cat ci/docs_patterns.txt\n",
+      ),
+    }),
+  );
+});
+
+test("leading spaces or a tab before bash on the classifier's run: line are accepted", () => {
+  for (const run_ of [
+    '"  bash scripts/ci/classify-changes.sh"',
+    '"\\tbash scripts/ci/classify-changes.sh"',
+  ])
+    passes(run({ [WF]: withFilterRun(wf(), run_) }));
 });
 
 test("the names as env: keys, quoted or escaped, are read as the keys they decode to", () => {

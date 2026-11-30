@@ -377,8 +377,10 @@ snippet uses, and parses no shell:
 - no `defaults: run` applies at the job or the workflow level;
 - `DOCS_PATTERNS` and `CODE_PATTERNS` appear in the `changes` job **only as keys of its `env:` or of
   a step's `env:`**. Either name in any value (an `export`, a `$GITHUB_ENV` write, a `shell:`
-  prefix) or under any other key (a `container:` env) is refused. GitHub reads env names without
-  case, so they must be written in upper case.
+  prefix) or under any other key (a `container:` env) is refused. Write the keys in upper case at
+  every `env:` level: the `${{ env.* }}` context, and the environment on a Windows runner, read
+  names without case, so `docs_patterns` could stand in for the variable the guard reads. Lower-case
+  text in a value (a `docs_patterns.txt` file) is not the variable and is not refused.
 
 Other steps may run, lint or print the script freely.
 
