@@ -363,9 +363,25 @@ The user approved recommendation 1 ("Go ahead"). `grant-qa-cycles.sh … 1` set 
 - TASK-324-QA-29 (low): a lower-case `with:` input is refused.
 All three reproduced.
 **HIGH findings**: 0 (second HIGH-0 gate running)
-**PR Review**: not reached
+**PR Review**: CONCERNS — task.324.pr-review.1.ci-skip-exclusions-and-guard.md. 4 findings, all in documents: PC-1 (coverage, medium), PC-2 (medium), PC-3 and PC-4 (low). OPEN_COVERAGE=1.
 **Loop exit**: residual accepted by Lorien Gamaroff on 2026-11-30 (accept-qa-residual)
-**Action**: Proceeding to 5c (PR conformance review)
+**Action**: Escalating — loop limit reached
+
+### QA Loop Limit Reached via review — 2026-11-30
+
+The pipeline completed 9 cycles. The final gate read WAIVED (the owner accepted residuals), but Step 5c returned CONCERNS with an open `coverage` finding on cycle 9. That takes the REQUEST CHANGES arm, and at `N == QA_MAX_CYCLES` the findings are handed over unfixed.
+
+**Remaining issues** (from the PR review, all document edits):
+- PC-1, coverage, medium. The task's Expected outcome (line 42) still states the claim from before the narrowing, and §3 does not mention the limit.
+- PC-2, consistency, medium. The frontmatter has no `pr_number: 979`.
+- PC-3, consistency, low. The QA Testing Results read CONCERNS, but gate 9 is WAIVED.
+- PC-4, consistency, low. The CHANGELOG entry omits the narrowed claim.
+
+**Likely root cause**: the cycle-7 narrowing updated the code, LIMITS and the runbook, but not the task document's own outcome statement.
+
+**Recommended next steps**:
+1. **Grant 1 cycle (recommended).** 5b makes the four document edits. Gate 10 re-checks them (no code changed), then 5c runs again.
+2. Close the PR unmerged and fix the document on a fresh branch. This is not recommended, since the code is done.
 
 ---
 
