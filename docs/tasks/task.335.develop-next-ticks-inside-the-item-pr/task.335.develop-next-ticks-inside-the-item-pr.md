@@ -549,6 +549,7 @@ T335-CR-601 (high): the fast-forward arm the cycle-5 fix added lets the in-PR ti
 | 2026-11-30 |  | QA gate CONCERNS (90/100) — 1 finding | qa-task |
 | 2026-11-30 |  | QA findings fixed — cycle 5, 1 finding (T335-CR-501: the tick block checks local against origin before ticking; behind → fast-forward, diverged → HALT naming the owner's push) | qa-fix |
 | 2026-11-30 |  | QA gate FAIL (80/100) — 1 finding | qa-task |
+| 2026-11-30 |  | QA findings fixed — cycle 6 (granted), 1 finding plus 1 advisory (T335-CR-601: no fast-forward onto origin, which HALTs instead; CR-602: the HALT prints both sides and advises a force-push only for an unpushed rebase) | qa-fix |
 <!-- change-log-end -->
 
 ## Progress Tracking

@@ -265,6 +265,7 @@ _Track each QA review/fix cycle._
 **Action**: Escalating — loop limit reached
 
 - Scoped re-review (files changed since gate 5, 2 files). Reviewer `duration_ms` 73554. CR-501: FIXED. CI on ab5aa23ca: pending. PR comment and tracker comment `qa-gate-6`: posted.
+- Owner granted 1 cycle (`grant-qa-cycles.sh`: qa_max_cycles 7, re-enter at 5b). qa-fix 6: on probe `none` the block now HALTs whenever origin/$BRANCH is not an ancestor of HEAD, with no fast-forward (CR-601). It prints `HEAD..origin` and `origin..HEAD`, and advises a force-push only for an unpushed rebase (CR-602). The behind-origin test now expects the HALT with origin untouched; the crash test asserts both sides are printed. mutation-proven: the ff-only arm restored → "…commits pushed to origin from elsewhere: HALT, never a fast-forward…" red → covered. Blocks suite 22/22.
 
 ---
 

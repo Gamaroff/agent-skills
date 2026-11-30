@@ -442,10 +442,15 @@ Every command below branches on `VCS` (resolved in Step 0). The GitHub path is u
        none)
          # Neither side carries a tick, but the two sides may still differ. A crash between the rebase
          # below and its push leaves local on rebased commits origin lacks, and a tick written there
-         # could never be pushed (task.335 QA cycle 5, CR-501). Behind origin → fast-forward; diverged → HALT.
+         # could never be pushed (task.335 QA cycle 5, CR-501). Origin must be HEAD or behind it. Never
+         # fast-forward onto origin: the pipeline's own pushes never leave local behind, so commits
+         # only origin has were pushed from outside, and ticking on them would merge them unreviewed
+         # (QA cycle 6, CR-601).
          if ! git merge-base --is-ancestor "origin/$BRANCH" HEAD; then
-           git merge-base --is-ancestor HEAD "origin/$BRANCH" && git merge -q --ff-only "origin/$BRANCH" \
-             || { echo "HALT: local $BRANCH has diverged from origin/$BRANCH (a rebase that was never pushed?) — nothing ticked; the owner checks it, force-pushes it with --force-with-lease to origin/$BRANCH, and re-runs"; exit 1; }
+           echo "Only on origin/$BRANCH:"; git log --oneline "HEAD..origin/$BRANCH"
+           echo "Only on local $BRANCH:"; git log --oneline "origin/$BRANCH..HEAD"
+           echo "HALT: origin/$BRANCH carries commits local $BRANCH lacks — nothing ticked. If they are the pre-rebase copies of the local commits above (a rebase that was never pushed), the owner force-pushes local with --force-with-lease to origin/$BRANCH and re-runs; otherwise someone else pushed, and their commits need review first"
+           exit 1
          fi
          # Before the tick: has the base changed the tick file since this branch left it? Only
          # `stale` rebases (task.335 DoD #12); the base moving elsewhere is no reason to.

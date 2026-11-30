@@ -352,8 +352,11 @@ test("a crash between the pre-tick rebase and its push: the resume HALTs on the 
   assert.equal(r.code, 1, r.out + r.err);
   assert.match(
     r.out,
-    /HALT: local feature\/task\.1\.x has diverged from origin\/feature\/task\.1\.x .*force-pushes it with --force-with-lease to origin\/feature\/task\.1\.x/,
+    /HALT: origin\/feature\/task\.1\.x carries commits local feature\/task\.1\.x lacks — nothing ticked\. If they are the pre-rebase copies .*--force-with-lease to origin\/feature\/task\.1\.x/,
   );
+  // Both sides are named, so the owner can tell an unpushed rebase from someone else's push (CR-602).
+  assert.match(r.out, /Only on origin\/feature\/task\.1\.x:\n[0-9a-f]+ work\n/);
+  assert.match(r.out, /Only on local feature\/task\.1\.x:\n[0-9a-f]+ work\n/);
   assert.equal(f.g("rev-parse", "HEAD"), rebased, "nothing ticked");
   assert.equal(f.state().tickCommit, undefined);
   // The owner's push, as the HALT names it; the tick block then ticks once.
@@ -368,23 +371,33 @@ test("a crash between the pre-tick rebase and its push: the resume HALTs on the 
   assert.equal(leadRows(readFileSync(join(f.wt, ROADMAP), "utf8")).length, 1);
 });
 
-test("the tick block on `none` with local behind origin: fast-forwards, then ticks on origin's tip", (t) => {
+test("the tick block on `none` with commits pushed to origin from elsewhere: HALT, never a fast-forward — nothing ticked, origin untouched (task.335 QA cycle 6, CR-601)", (t) => {
   const f = fixture(t);
   const work = f.g("rev-parse", "HEAD");
   writeFileSync(join(f.wt, "more.txt"), "pushed from elsewhere\n");
   f.g("add", "more.txt");
-  f.g("commit", "-q", "-m", "more");
+  f.g("commit", "-q", "-m", "outside");
   f.g("push", "-q", "origin", `HEAD:${BRANCH}`);
-  const tip = f.g("rev-parse", "HEAD");
+  const outside = f.g("rev-parse", "HEAD");
   f.g("reset", "-q", "--hard", work); // local now lags origin
   f.writeTickFiles();
   const r = f.sh(bind(blocks().tick));
-  assert.equal(r.code, 0, r.out + r.err);
-  assert.equal(f.g("rev-parse", "HEAD^"), tip, "ticked on origin's tip");
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.match(
+    r.out,
+    /Only on origin\/feature\/task\.1\.x:\n[0-9a-f]+ outside\n/,
+  );
+  assert.match(
+    r.out,
+    /otherwise someone else pushed, and their commits need review first/,
+  );
+  assert.equal(f.g("rev-parse", "HEAD"), work, "no fast-forward, no tick");
   assert.equal(
     git(f.up, "rev-parse", `refs/heads/${BRANCH}`),
-    f.g("rev-parse", "HEAD"),
+    outside,
+    "origin untouched",
   );
+  assert.equal(f.state().tickCommit, undefined);
 });
 
 test("the tick block on a resume (`on-branch`): no second tick, no commit, tickCommit kept", (t) => {
