@@ -14,7 +14,9 @@ All notable changes to this project will be documented in this file. Format foll
   how one file is kept out of a docs directory, which a `!path` in `DOCS_PATTERNS` never did. The
   new `check-ci-skip.mjs` checks the wiring with five rules: every heavy job gated, the aggregate
   complete, push limited to long-lived branches, no test or script read as docs, and no test or build
-  config naming a docs file. It needs only Node and exits 2 on a shape it cannot read. The pipelines'
+  config naming a docs file. It needs only Node and exits 2 on a shape it cannot read. Rules 4 and 5
+  catch honest wiring mistakes on a Linux or macOS runner, not an author hiding a change from the
+  guard; the runbook's "What the guard promises" lists what is out of scope. The pipelines'
   `ci.docsOnly` default is unchanged, and `docs-set-parity.test.js` lists the paths where the two
   now differ. Guide: `docs/runbooks/ci-docs-only-skip.md`.
 

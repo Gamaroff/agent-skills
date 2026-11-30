@@ -5,20 +5,21 @@ type: task
 description: "Give the docs-only CI skip template a list of paths that are always code, with scripts and test files on it by default, and an optional guard that fails on an ungated heavy job, a feature-branch push trigger, or a skip pattern over a file a test reads."
 tags: [ci, docs-only-skip, templates]
 category: infrastructure
-status: in-progress
+status: ready-for-review
 priority: Medium
 risk_level: medium
 created: 2026-11-25
 updated: 2026-11-30
 estimated_effort_hours: 8
 github_issue: 945
+pr_number: 979
 ---
 
 # Technical Task: The CI skip template can exclude paths, and a guard holds its wiring
 
 **GitHub Issue**: [#945](https://github.com/Gamaroff/agent-skills/issues/945)
 
-**Status:** In Progress
+**Status:** Ready for Review
 **Review**: ✅ All review recommendations from `task.324.review.1.ci-skip-exclusions-and-guard.md` implemented 2026-11-29
 
 ---
@@ -39,8 +40,9 @@ exclusion and an optional guard.
 - `check-ci-skip.mjs`: a guard with no dependencies, a self-test and an accept list;
 - the runbook and its adoption prompt use both.
 
-**Expected outcome**: a consumer can keep one file out of the skip, and a later edit that opens a way
-to merge untested code fails a check.
+**Expected outcome**: a consumer can keep one file out of the skip, and a later honest edit to the
+wiring that opens a way to merge untested code fails a check. The guard does not resist an author
+hiding a change from it (see §3).
 
 ---
 
@@ -180,6 +182,13 @@ name counts only in a file that also calls a directory or glob read.
   exits 0 passes the guard. The guard's output and the runbook say so.
 - **Rule 5 is a search, not a proof.** It cannot see a path built from variables, a script a heavy job
   runs, or a file read through another file. The guard's output and the runbook say so.
+- **Rules 4 and 5 catch honest wiring mistakes, not concealment.** The claim was narrowed during QA
+  (cycle 7, owner decision): a static read of the workflow cannot see everything that changes what
+  bash does. Shell-startup variables in `env:`, a `container:` image's environment, committed
+  symlinks and run-time `$GITHUB_ENV` writes are out of scope; `LIMITS` and the runbook's "What
+  the guard promises" say so. The rules also assume a Linux or macOS runner, as the shipped
+  `ubuntu-latest` snippet does. Stating that in `LIMITS` is TASK-324-QA-27, accepted as residual
+  and carried to a follow-up task.
 
 ---
 
@@ -546,6 +555,8 @@ A false finding of the guard is fixed forward; the accept list covers it meanwhi
 | 2026-11-30 |         | QA gate CONCERNS (85/100) — 3 findings (0 high, 2 medium, 1 low); loop limit reached (gate 8 of 8), escalated. Status → in-progress | qa-task |
 | 2026-11-30 |         | QA findings fixed (cycle 8, grant of 1): values searched for the upper-case names only; keys checked in any case at the job, step and workflow env: levels; the case wording corrected (env context and Windows runners). Status → ready-for-review — 1 iteration | qa-fix |
 | 2026-11-30 |         | QA gate CONCERNS (88/100) — 3 findings (0 high, 1 medium, 2 low); loop limit reached (gate 9 of 9), escalated. Status → in-progress | qa-task |
+| 2026-11-30 |         | Gate 9 residuals TASK-324-QA-27..29 accepted by the owner (accept-qa-residual); gate 9 → WAIVED. PR review 1: CONCERNS, 4 document findings (PC-1 open coverage) — loop limit via review | develop-task |
+| 2026-11-30 |         | PR review findings fixed (cycle 10, grant of 1, documents only): Expected outcome and §3 state the narrowed claim; pr_number: 979 added; CHANGELOG states the claim. Status → ready-for-review — 1 iteration | qa-fix |
 <!-- change-log-end -->
 
 ---
