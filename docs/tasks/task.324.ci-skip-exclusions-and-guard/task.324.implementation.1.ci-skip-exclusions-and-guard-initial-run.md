@@ -3,7 +3,7 @@
 **Task**: `task.324.ci-skip-exclusions-and-guard.md`
 **Run Number**: 1
 **Started**: 2026-11-29 17:49
-**Status**: Escalated
+**Status**: Completed
 **Report format**: 2
 
 ---
@@ -37,9 +37,9 @@ Add `CODE_PATTERNS` exclusions to the docs-only CI skip templates and an optiona
 | 2. review-task             | ✅ Done    | `task.324.review.{N}.{name}.md` exists (or skip logged)                | `task.324.review.1.ci-skip-exclusions-and-guard.md` — READY TO IMPLEMENT 8/10; 5 Important fixed; Planned → Ready for Development | —                    | 2026-11-29T17:53Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Inline (plan names every hunk); 4/4 phases; joined half dropped as equivalent mutant; ci:fast 9,243/0 | —                    | 2026-11-29T18:41Z |
 | 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #979: https://github.com/Gamaroff/agent-skills/pull/979 | —                    | 2026-11-29T18:42Z |
-| 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.324.qa.{N}.*.md`; `task.324.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
-| 7. finalise                | ⏳ Pending | `task.324.dod.{N}.*.md`; task `status: accepted`                       |       | —                    |                 |
-| 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
+| 5–6. qa-task / qa-fix loop | ✅ Done    | `task.324.qa.{N}.*.md`; `task.324.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 10 cycles; gate 10 PASS 92/100; gate 9 WAIVED (QA-27..29 by the owner); pr-review.2 APPROVE | —                    | 2026-11-30T05:40Z |
+| 7. finalise                | ✅ Done    | `task.324.dod.{N}.*.md`; task `status: accepted`                       | `task.324.dod.1.*` ACCEPTED; 8 zsh probe cases deferred to task.339; acceptance commit `f1efab87d` | —                    | 2026-11-30T06:28Z |
+| 8. commit-changes          | ✅ Done    | All artifacts committed and pushed                                     | Implementation report only | —                    | 2026-11-30T06:30Z |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
 >
@@ -107,6 +107,15 @@ Add `CODE_PATTERNS` exclusions to the docs-only CI skip templates and an optiona
 - PR state after qa-fix 1: checked inline with `gh pr view` (poller subagent not dispatched).
 - QA Cycle 2 (refute pass, Explore reviewer 19:16Z→19:19Z, 191 s): FAIL 70/100. Route: `continue (not-a-pass-gate)`; convergence check below cycle floor. Narrowing offer: `high-findings-remain`. Repeat subject (qa-fix Step 2.6 trigger b): `check-ci-skip.mjs` → the structural-move offer applies. changes-requested: stage-disabled.
 - QA Cycle 3 (scoped, Explore reviewer, 85 s): CONCERNS 85/100. Route `continue (not-a-pass-gate)`; narrowing offer not signalled; third strike n/a (HIGH-only, HIGH 0). PR CI not counted (head mismatch — fix commits deferred by push-policy).
+
+### Step 7 — finalise (2026-11-30)
+
+- DoD: ACCEPTED — `task.324.dod.1.ci-skip-exclusions-and-guard.md`. AC 10/10 (#7 graded from CI reading 1), docs PASS, compliance N/A, security PASS.
+- Security probe: 75 executed, 8 reproduced, all the zsh leg of `is_docs`, graded low and fail-safe. The owner deferred them to task.339, recorded in `deferrals.json`. The deferral matcher rejects `@` in `--case`, so the record names the case id without the `@zsh` suffix (recorded as a deviation in the DoD).
+- Follow-up task.339 written (QA-27..29 plus `is_docs` under zsh). It is uncommitted on this branch and goes to develop after the merge, so it stays out of PR #979.
+- CI reading 1: SUCCESS @ `fb9563fb6240` (5 checks). CI reading 2: SUCCESS (tree-equivalent to fb9563fb6240) @ `f1efab87d1d1` over 5 checks after 30s.
+- Registry row ticked (`ticked`, `staged`). 6d: cites (task 324).
+- PR canonical comment posted (issuecomment-7270698710). Issue #945: `done` comment posted, closed (state CLOSED), board `already`. Document link: no change needed.
 
 ## Issues Log
 
@@ -311,6 +320,7 @@ The user approved option 1 of the escalation ("go ahead"). `grant-qa-cycles.sh �
 
 ### QA Cycle 7 — 2026-11-30
 **Gate Result**: FAIL (65/100)
+**Traceability**: skipped (not re-run — cycle 7)
 **Issues Found**: 3. TASK-324-QA-21 is high (BASH_ENV), TASK-324-QA-22 is high (Unicode trim), and TASK-324-QA-23 is medium. QA-21 and -22 were reproduced with controls.
 **HIGH findings**: 2
 **MEDIUM findings**: 1
@@ -334,6 +344,7 @@ The user approved recommendation 1 ("Go ahead"): narrow the claim and fix the ch
 
 ### QA Cycle 8 — 2026-11-30
 **Gate Result**: CONCERNS (85/100)
+**Traceability**: skipped (not re-run — cycle 8)
 **Issues Found**: 3. All are residuals in the new case check:
 - TASK-324-QA-24 (medium): the workflow-level `env:` is not covered. Reproduced: exit 0. It only matters on Windows runners.
 - TASK-324-QA-25 (medium): the case wording overstates GitHub's rule.
@@ -357,6 +368,7 @@ The user approved recommendation 1 ("Go ahead"). `grant-qa-cycles.sh … 1` set 
 
 ### QA Cycle 9 — 2026-11-30
 **Gate Result**: CONCERNS (88/100)
+**Traceability**: skipped (not re-run — cycle 9)
 **Issues Found**: 3.
 - TASK-324-QA-27 (medium): Windows runners are not modelled. A lower-case `$GITHUB_ENV` write exits 0, which is correct on Linux.
 - TASK-324-QA-28 (low): `DOCS_PATTERNS-x` gets "write it in upper case".
@@ -397,6 +409,7 @@ No code changed.
 
 ### QA Cycle 10 — 2026-11-30
 **Gate Result**: PASS (92/100)
+**Traceability**: skipped (not re-run — cycle 10)
 **Issues Found**: 0. This cycle changed documents only, so no independent code review was run: no code changed since the cycle-9 review.
 **HIGH findings**: 0
 **PR Review**: APPROVE — task.324.pr-review.2.ci-skip-exclusions-and-guard.md (0 findings; PR review 1's PC-1..PC-4 resolved). Signal `ready-for-merge`; proceeding to Step 7.
@@ -407,10 +420,12 @@ No code changed.
 
 ## Completion
 
-**Finished**: {populated at end}
-**Final Status**: {Completed / Failed / Escalated}
+**Finished**: 2026-11-30T06:30Z
+**Final Status**: Completed
 **Branch**: feature/task.324.ci-skip-exclusions-and-guard
 **PR**: https://github.com/Gamaroff/agent-skills/pull/979
-**QA Iterations**: {populated at end}
-**DoD Summary**: {populated after Step 7}
-**Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
+**QA Iterations**: 10
+**DoD Summary**: `task.324.dod.1.ci-skip-exclusions-and-guard.md` (ACCEPTED)
+**Tracker debt**: none
+
+**Completion Summary**: Implemented `CODE_PATTERNS` exclusions in both docs-only CI skip templates, plus the optional wiring guard `check-ci-skip.mjs` with its tests and runbook section. The run took 10 QA cycles. Cycles 6-8 showed that a static guard cannot keep up with a deliberate author, so the claim was narrowed to honest wiring mistakes. The owner accepted residuals QA-27..29 at gate 9, and they moved to task.339 together with the 8 zsh `is_docs` probe cases deferred at finalise.
