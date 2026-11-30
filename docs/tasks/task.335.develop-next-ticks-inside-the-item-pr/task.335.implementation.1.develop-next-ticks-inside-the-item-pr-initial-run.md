@@ -207,6 +207,16 @@ _Track each QA review/fix cycle._
 - Step 5c: `/review-pr 983` with the conformance lens only (`--no-code`: QA ran the code reviewer every cycle). 15 generated `*/references/*` copies excluded from the diff. Verdict CONCERNS. Findings: PC-1, medium trail — this entry's Action and PR Review rows were outside the loop's closed set (fixed here); PC-2, low — the task's Step 3 checkbox still said Step 3 writes `ticked: true` (fixed in the task document); PC-3, low — no `pr_number:` (finalise writes it). No coverage finding → exit to Step 7.
 - Scoped re-review (files changed since gate 3, 5 files). Reviewer `duration_ms` 62326; it traced the owner-push recovery through the Step 0.1 resume route. CR-301: FIXED. CI on f4b2fc315: test pending, other lanes pass. PR comment and tracker comment `qa-gate-4`: posted.
 
+### Finalise gap fix (owner approved, 2026-11-30)
+
+- **#12, code.** `tick-in-pr.js refusal` (GitHub arm): `DIRTY`/`BEHIND` now asks `needsRebase`, and only `stale` answers `retick`. `fresh` → `halt` (`not-the-tick`), unread → `halt` (`unread`). `BLOCKED` and an unrecognised state read no git. The Step 3 tick block runs `needs-rebase` on `none` and, only on `stale`, rebases and force-pushes before the tick (push site `tick-in-pr`). Behaviour change: a GitHub refusal where the base moved only outside the tick file used to retick; it now HALTs before `drop`, with the retry unspent.
+- **Tests.** Engine: the GitHub refusal table re-run with the base moved elsewhere and then in the roadmap, and an unread-base/no-git-read test. Blocks: pre-tick `fresh` (no rebase), `stale` (rebase, push, one row), `stale` with a conflict (abort, nothing ticked), and refusal DIRTY/BEHIND moved-elsewhere (HALT, nothing dropped). The DIRTY-retick and CR-301 fixtures now move the roadmap on the base. The DIRTY-retick test asserts that the re-tick answers `fresh` and does not rebase again.
+- **Mutation proofs (#15).**
+  - M1: the engine gate forced to `retick` → 3 red: both engine refusal tests and "refusal DIRTY or BEHIND when the base moved only outside the tick file".
+  - M2: the pre-tick `stale` arm made a no-op → 2 red: "pre-tick needs-rebase `stale`…" and "…`stale` with a conflict".
+  - M3 (CR-1 re-run): `ticked = true` written on Step 4's `ROUTE pr` arm → 3 red: "merged with no in-PR tick (route pr)", "a tick commit that never reached the base", "a row ticked for another PR". All restored and green: 23/23 and 20/20.
+- **#16, docs.** `configuration.md` states the row template (lead `**<id> accepted, PR #<N>**`, detail `QA PASS <score>/100` only) and the new refusal rule. The SKILL.md prose, CHANGELOG and the task's design text (Target Architecture step 7, Phase 1 `refusal` bullet, refusal test plan) match. Criterion #12's wording is unchanged.
+
 ---
 
 ## Completion

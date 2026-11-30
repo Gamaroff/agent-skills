@@ -26,8 +26,10 @@ All notable changes to this project will be documented in this file. Format foll
   before), and every reader (the tick engines, `select-next.mjs`'s `mergedPrNote`) recognises both. A
   new engine, `tick-in-pr.js`, holds the decisions: `route` (epic-integration PRs and `/develop-batch`
   fall back to `pr`), `probe` (is the tick already on the item branch; a failed read is never "no"),
-  `needs-rebase`, `drop` and `refusal` (a merge refused because another tick reached the base first
-  is dropped, rebased and re-ticked once; `BLOCKED` waits; anything else halts). New push-policy site
+  `needs-rebase` (the branch is rebased before the tick only when the base changed the tick file),
+  `drop` and `refusal` (a merge refused because another tick reached the base first is dropped,
+  rebased and re-ticked once; a `DIRTY` or `BEHIND` refusal where the base moved only outside the
+  tick file halts; `BLOCKED` waits; anything else halts). New push-policy site
   `tick-in-pr` (rule `reader`).
 
 ## [v0.70.0] - 2026-11-30

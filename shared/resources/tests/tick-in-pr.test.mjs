@@ -485,25 +485,71 @@ test("drop: refuses on a dirty tracked tree, which a hard reset would discard", 
 
 // ── refusal ──────────────────────────────────────────────────────────────────
 
-test("refusal (GitHub): DIRTY and BEHIND → retick; BLOCKED → wait; UNKNOWN → halt; a failed gh read → halt, never retick", (t) => {
+test("refusal (GitHub): DIRTY and BEHIND → retick only when the base changed the roadmap; BLOCKED → wait; UNKNOWN → halt; a failed gh read → halt, never retick", (t) => {
   const f = fixture(t);
   const refusal = () =>
     f.cli(["refusal", "--pr", "7", "--base", "develop", "--file", ROADMAP], {
       VCS: "github",
     });
-  for (const [state, reason, code] of [
+  const answers = (rows) => {
+    for (const [state, reason, code, why] of rows) {
+      writeFileSync(f.state, `${state}\n`);
+      const r = refusal();
+      assert.equal(r.out.reason, reason, state);
+      assert.equal(r.code, code, state);
+      if (why) assert.equal(r.out.why, why, state);
+    }
+  };
+  // The base moved only in another file: DIRTY or BEHIND is not about the tick (task.335 DoD #12).
+  f.advanceBase((o) => writeFileSync(join(o, "other.txt"), "moved\n"));
+  answers([
+    ["DIRTY", "halt", 1, "not-the-tick"],
+    ["BEHIND", "halt", 1, "not-the-tick"],
+    ["BLOCKED", "wait", 0],
+    ["UNKNOWN", "halt", 1, "unrecognised-merge-state"],
+    ["CLEAN", "halt", 1],
+    ["FAIL", "halt", 1, "unread"],
+  ]);
+  // The base changed the roadmap: now, and only now, a re-tick.
+  f.advanceBase((o) =>
+    writeFileSync(
+      join(o, ROADMAP),
+      `${readFileSync(join(o, ROADMAP), "utf8")}\n`,
+    ),
+  );
+  answers([
     ["DIRTY", "retick", 0],
     ["BEHIND", "retick", 0],
-    ["BLOCKED", "wait", 0],
-    ["UNKNOWN", "halt", 1],
-    ["CLEAN", "halt", 1],
-    ["FAIL", "halt", 1],
-  ]) {
+  ]);
+});
+
+test("refusal (GitHub): an unread base is a halt, never a retick; BLOCKED and an unknown state read no git", (t) => {
+  const f = fixture(t);
+  f.git("remote", "set-url", "origin", join(f.dir, "no-such-origin.git"));
+  const refusal = (state) => {
     writeFileSync(f.state, `${state}\n`);
-    const r = refusal();
-    assert.equal(r.out.reason, reason, state);
-    assert.equal(r.code, code, state);
+    return f.cli(
+      ["refusal", "--pr", "7", "--base", "develop", "--file", ROADMAP],
+      {
+        VCS: "github",
+      },
+    );
+  };
+  for (const state of ["DIRTY", "BEHIND"]) {
+    const r = refusal(state);
+    assert.deepEqual(
+      [r.code, r.out.reason, r.out.why],
+      [1, "halt", "unread"],
+      state,
+    );
   }
+  // With no origin to fetch, any git read would fail: these answers prove none was made.
+  assert.deepEqual(
+    [refusal("BLOCKED").out.reason, refusal("BLOCKED").code],
+    ["wait", 0],
+  );
+  const u = refusal("UNKNOWN");
+  assert.deepEqual([u.code, u.out.why], [1, "unrecognised-merge-state"]);
 });
 
 test("refusal (Bitbucket): the base changed the roadmap → retick; the base moved only elsewhere → halt", (t) => {

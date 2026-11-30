@@ -43,7 +43,10 @@
  * - `refusal` maps a failed or unrecognised read to `halt`, never `retick`: a
  *   wrong `retick` drops a commit and spends the one retry on a refusal a rebase
  *   cannot cure. Bitbucket exposes no merge-state field this repository reads,
- *   so there it asks `needs-rebase`: `stale` → `retick`, `fresh` → `halt`.
+ *   so there it asks `needs-rebase`: `stale` → `retick`, `fresh` → `halt`. On
+ *   GitHub a `DIRTY` or `BEHIND` state asks `needs-rebase` too, and only `stale`
+ *   is a `retick`: a rebase happens only when the base changed the tick file.
+ *   `BLOCKED` and an unrecognised state are answered without reading git.
  *
  * The roadmap and registry rows are read by the selector's own parsers
  * (`parseRoadmap`, `parseRegistry`, `mergedPrNote` from `select-next.mjs`),
@@ -400,11 +403,30 @@ function refusal(exec, cwd, o, env) {
       message: `could not read PR #${o.pr}'s mergeStateStatus (${r.err || `exit ${r.code}`}) — HALT, never a re-tick on an unread refusal`,
     };
   const c = classifyMergeState(r.out);
+  const mergeStateStatus = r.out.trim();
+  if (c.reason !== "retick")
+    return {
+      ...c,
+      exitCode: c.reason === "halt" ? 1 : 0,
+      vcs,
+      mergeStateStatus,
+    };
+  // DIRTY or BEHIND says the base moved, not that it moved in the tick file. A rebase happens only
+  // when needs-rebase answers `stale` (task.335 DoD #12): a base that moved in other files alone is
+  // not a refusal a re-tick cures, and dropping the tick for it would spend the one retry.
+  const nr = needsRebase(exec, o.base, rel);
+  if (nr.reason === "stale")
+    return { ...c, exitCode: 0, vcs, mergeStateStatus };
   return {
-    ...c,
-    exitCode: c.reason === "halt" ? 1 : 0,
+    reason: "halt",
+    exitCode: 1,
     vcs,
-    mergeStateStatus: r.out.trim(),
+    mergeStateStatus,
+    why: nr.reason === "fresh" ? "not-the-tick" : "unread",
+    message:
+      nr.reason === "fresh"
+        ? `mergeStateStatus ${mergeStateStatus}, but origin/${o.base} has not changed ${rel} since the merge-base: the refusal is not about the tick — HALT; the owner updates the branch`
+        : `mergeStateStatus ${mergeStateStatus}, and ${nr.message} — HALT`,
   };
 }
 

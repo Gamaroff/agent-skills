@@ -417,14 +417,17 @@ Every command below branches on `VCS` (resolved in Step 0). The GitHub path is u
      exactly as Step 4's roadmap arm describes (the registry arm needs neither). The block checks out
      the item branch itself (a resume starts on `<baseBranch>`), asks `probe` before it writes, and
      writes **only on `none`**: `on-branch` and `on-branch-unpushed` are a tick an earlier run already
-     committed, and a second one would add a second Change Log row.
+     committed, and a second one would add a second Change Log row. On `none` it first asks
+     `needs-rebase`, and rebases and force-pushes **only on `stale`**: the base changed the tick file,
+     so a tick written on the old base would conflict. The base moving in other files is no reason
+     to rebase.
      ```bash
      # Step 3, in-PR tick: probe, then write only on `none`. INPUTS, substituted into THIS block: every {…}.
      # SOURCE is item.source (roadmap | task-registry); FILE is the roadmap path, or the task registry;
      # ITEM is the roadmap id, or task.<N> for a registry item; DOC is item.commandArg.
      SOURCE="{source}"; FILE="{tickFile}"; ITEM="{id}"; DOC="{commandArg}"; BRANCH="{prBranch}"
-     PR="{pr}"; PR_URL="{prUrl}"; DETAIL='{detail}'
-     case "$SOURCE$FILE$ITEM$DOC$BRANCH$PR$PR_URL$DETAIL" in *'{'*) echo "HALT: substitute every input into this block"; exit 1 ;; esac
+     PR="{pr}"; PR_URL="{prUrl}"; DETAIL='{detail}'; BASE="{baseBranch}"
+     case "$SOURCE$FILE$ITEM$DOC$BRANCH$PR$PR_URL$DETAIL$BASE" in *'{'*) echo "HALT: substitute every input into this block"; exit 1 ;; esac
      REFS=.agents/skills/develop-next/references
      STATE_FILE=.claude/state/develop-next.state.json
      [ -z "$(git status --porcelain --untracked-files=no)" ] \
@@ -437,6 +440,22 @@ Every command below branches on `VCS` (resolved in Step 0). The GitHub path is u
      [ "$RC" -eq 0 ] || { echo "HALT: tick-in-pr.js probe answered $(printf '%s' "$PROBE" | jq -r '.reason // "nothing"') — the owner decides"; exit 1; }
      case "$(printf '%s' "$PROBE" | jq -r '.reason')" in
        none)
+         # Before the tick: has the base changed the tick file since this branch left it? Only
+         # `stale` rebases (task.335 DoD #12); the base moving elsewhere is no reason to.
+         NR=$(command node "$REFS/tick-in-pr.js" needs-rebase --base "$BASE" --file "$FILE" --json); echo "$NR"
+         case "$(printf '%s' "$NR" | jq -r '.reason // empty')" in
+           fresh) ;;
+           stale)
+             git rebase -q "origin/$BASE" \
+               || { git rebase --abort; echo "HALT: the rebase onto origin/$BASE conflicts — the owner resolves it; nothing ticked"; exit 1; }
+             # Pushed now, before the tick, so origin and local agree and a resume probes `none` again.
+             # A crash between the rebase and this push leaves local ahead of origin: probe answers
+             # `unknown` and HALTs, the same owner path as the refusal block's (CR-301).
+             [ "$(bash "$REFS/push-policy.sh" --site tick-in-pr)" = defer ] \
+               || git push -q --force-with-lease="$BRANCH" origin "HEAD:$BRANCH" \
+               || { echo "HALT: the rebased branch could not be pushed — the owner pushes it (git push --force-with-lease origin HEAD:$BRANCH) and re-runs"; exit 1; } ;;
+           *) echo "HALT: tick-in-pr.js needs-rebase could not read origin/$BASE — nothing ticked"; exit 1 ;;
+         esac
          if [ "$SOURCE" = roadmap ]; then
            command node "$REFS/roadmap-tick.js" --file "$FILE" --item "$ITEM" --pr "$PR" --pr-url "$PR_URL" \
              --detail "$DETAIL" --note-file .claude/state/tick-note.md \
@@ -730,8 +749,12 @@ Every command below branches on `VCS` (resolved in Step 0). The GitHub path is u
      || { rm -f "$STATE_FILE.tmp"; echo "HALT: tickCommit could not be cleared"; exit 1; }
    echo "RETICK: rebased onto origin/$BASE without the tick"
    ```
+   On GitHub, `refusal` answers `retick` for `DIRTY` or `BEHIND` only when `needs-rebase` answers
+   `stale`. When the base moved only outside the tick file it answers `halt` (`not-the-tick`), before
+   anything is dropped or the retry is spent: the owner updates the branch.
    `WAIT` → back to the CI wait (its own bound applies), then merge again. `RETICK` → run the in-PR tick
-   block again (its `probe` now answers `none`), then go back to the **head-SHA check**: CI and the quality
+   block again (its `probe` now answers `none` and its `needs-rebase` `fresh`, so it does not rebase
+   again), then go back to the **head-SHA check**: CI and the quality
    gate run again on the new head before the merge, never straight to the merge. A second refusal HALTs.
 
    > **The GitHub arm judges the merge by the PR's state, never by `gh pr merge`'s exit status: a

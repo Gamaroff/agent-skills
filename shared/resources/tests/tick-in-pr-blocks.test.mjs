@@ -268,6 +268,71 @@ test("the tick block on `none`: one accepted-wording commit, pushed, tickCommit 
   assert.doesNotMatch(text, /merged/);
 });
 
+test("pre-tick needs-rebase `fresh` (the base moved only elsewhere): no rebase — the tick's parent is the original head (task.335 DoD #12)", (t) => {
+  const f = fixture(t);
+  const work = f.g("rev-parse", "HEAD");
+  f.advanceBase(
+    (o) => writeFileSync(join(o, "elsewhere.txt"), "moved\n"),
+    "elsewhere",
+  );
+  f.writeTickFiles();
+  const r = f.sh(bind(blocks().tick));
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, /"reason":"fresh"/);
+  assert.equal(f.g("rev-parse", "HEAD^"), work, "not rebased");
+  assert.equal(
+    git(f.up, "rev-parse", `refs/heads/${BRANCH}`),
+    f.g("rev-parse", "HEAD"),
+  );
+});
+
+test("pre-tick needs-rebase `stale` (the base changed the roadmap): rebase, push, then one tick on the new base (task.335 DoD #12)", (t) => {
+  const f = fixture(t);
+  f.advanceBase(
+    (o) =>
+      writeFileSync(
+        join(o, ROADMAP),
+        `${readFileSync(join(o, ROADMAP), "utf8")}\n`,
+      ),
+    "roadmap moved",
+  );
+  f.writeTickFiles();
+  const r = f.sh(bind(blocks().tick));
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, /"reason":"stale"/);
+  const head = f.g("rev-parse", "HEAD");
+  assert.equal(f.state().tickCommit, head);
+  assert.equal(git(f.up, "rev-parse", `refs/heads/${BRANCH}`), head, "pushed");
+  assert.equal(
+    f.g("merge-base", "HEAD", "origin/develop"),
+    git(f.up, "rev-parse", "refs/heads/develop"),
+    "rebased onto the base",
+  );
+  assert.deepEqual(f.g("diff", "--name-only", "HEAD^", "HEAD").split("\n"), [
+    ROADMAP,
+  ]);
+  assert.equal(leadRows(readFileSync(join(f.wt, ROADMAP), "utf8")).length, 1);
+});
+
+test("pre-tick needs-rebase `stale` with a conflict: the rebase is aborted, nothing ticked, the run HALTs", (t) => {
+  const f = fixture(t);
+  const work = f.g("rev-parse", "HEAD");
+  f.advanceBase((o) => {
+    writeFileSync(join(o, "work.txt"), "a conflicting change\n");
+    writeFileSync(
+      join(o, ROADMAP),
+      `${readFileSync(join(o, ROADMAP), "utf8")}\n`,
+    );
+  }, "conflict");
+  f.writeTickFiles();
+  const r = f.sh(bind(blocks().tick));
+  assert.equal(r.code, 1);
+  assert.match(r.out, /HALT: the rebase onto origin\/develop conflicts/);
+  assert.equal(f.g("rev-parse", "HEAD"), work);
+  assert.ok(!existsSync(join(f.wt, ".git/rebase-merge")));
+  assert.equal(f.state().tickCommit, undefined);
+});
+
 test("the tick block on a resume (`on-branch`): no second tick, no commit, tickCommit kept", (t) => {
   const f = fixture(t);
   f.writeTickFiles();
@@ -361,6 +426,16 @@ test("refusal DIRTY after another tick reached the base: drop, rebase, push with
   f.writeTickFiles();
   const again = f.sh(bind(blocks().tick));
   assert.equal(again.code, 0, again.out + again.err);
+  assert.match(
+    again.out,
+    /"reason":"fresh"/,
+    "the refusal already rebased: no second rebase",
+  );
+  assert.equal(
+    f.g("rev-parse", "HEAD^"),
+    head,
+    "the re-tick sits on the refusal's rebased head",
+  );
   const rows = readFileSync(join(f.wt, ROADMAP), "utf8")
     .split("\n")
     .filter((l) => /^\| 20/.test(l));
@@ -369,8 +444,16 @@ test("refusal DIRTY after another tick reached the base: drop, rebase, push with
     rows.map((l) => l.split("|")[2].trim()),
     ["1.0", "1.1", "1.2"],
   );
-  // A second refusal HALTs and keeps the state.
+  // A second refusal, the base having changed the roadmap again: it HALTs and keeps the state.
   const tick = f.state().tickCommit;
+  f.advanceBase(
+    (o) =>
+      writeFileSync(
+        join(o, ROADMAP),
+        `${readFileSync(join(o, ROADMAP), "utf8")}\n`,
+      ),
+    "roadmap moved again",
+  );
   const second = f.sh(bind(blocks().refusal));
   assert.equal(second.code, 1);
   assert.match(
@@ -387,8 +470,11 @@ test("a HALT after a successful rebase (the force-push refused) resumes as probe
   assert.equal(f.sh(bind(blocks().tick)).code, 0);
   const oldTick = f.state().tickCommit;
   f.advanceBase((o) => {
-    writeFileSync(join(o, "other.txt"), "another item landed\n");
-  }, "another item");
+    writeFileSync(
+      join(o, ROADMAP),
+      `${readFileSync(join(o, ROADMAP), "utf8")}\n`,
+    );
+  }, "another item touched the roadmap");
   // origin refuses the rebased branch's force-push.
   git(f.up, "config", "receive.denyNonFastForwards", "true");
   writeFileSync(f.mergeState, "DIRTY\n");
@@ -415,6 +501,35 @@ test("a HALT after a successful rebase (the force-push refused) resumes as probe
   assert.match(again.out, /"reason":"none"/);
   assert.equal(f.g("rev-parse", "HEAD^"), rebased);
   assert.equal(leadRows(readFileSync(join(f.wt, ROADMAP), "utf8")).length, 1);
+});
+
+test("refusal DIRTY or BEHIND when the base moved only outside the tick file: HALT before drop — nothing reset, the retry unspent, tickCommit kept (task.335 DoD #12)", (t) => {
+  const f = fixture(t);
+  f.writeTickFiles();
+  assert.equal(f.sh(bind(blocks().tick)).code, 0);
+  const tick = f.state().tickCommit;
+  f.advanceBase(
+    (o) => writeFileSync(join(o, "elsewhere.txt"), "moved\n"),
+    "elsewhere",
+  );
+  for (const state of ["DIRTY", "BEHIND"]) {
+    writeFileSync(f.mergeState, `${state}\n`);
+    const r = f.sh(bind(blocks().refusal));
+    assert.equal(r.code, 1, state);
+    assert.match(r.out, /"why":"not-the-tick"/, state);
+    assert.match(
+      r.out,
+      /HALT: the merge refusal is not one a re-tick cures/,
+      state,
+    );
+    assert.equal(f.g("rev-parse", "HEAD"), tick, `${state}: nothing dropped`);
+    assert.notEqual(
+      f.state().tickRetried,
+      true,
+      `${state}: the retry is not spent`,
+    );
+    assert.equal(f.state().tickCommit, tick, `${state}: tickCommit kept`);
+  }
 });
 
 test("refusal DIRTY with a conflict outside the tick: the rebase is aborted and the run HALTs", (t) => {

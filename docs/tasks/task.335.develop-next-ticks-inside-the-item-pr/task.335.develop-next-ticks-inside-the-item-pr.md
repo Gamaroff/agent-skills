@@ -132,12 +132,14 @@ Step 3 (tickVia: in-task-pr)
   7. merge, judged by PR state; a refusal is classified by tick-in-pr.js refusal, never by the error text
        tick-in-pr.js refusal → retick | wait | halt
          GitHub: gh pr view --json mergeStateStatus
-           DIRTY (conflict) | BEHIND (up-to-date required) → retick
+           DIRTY (conflict) | BEHIND (up-to-date required) → its own needs-rebase:
+             stale → retick; fresh → halt (the base moved only outside the tick file)
            BLOCKED (required checks/reviews pending)      → wait
          Bitbucket: no mergeable-state field is read. After `git fetch origin <base>`, the engine runs
            its own needs-rebase: stale → retick; fresh → halt (the refusal is not about the tick file)
          anything else, or a read that fails → halt
-       retick, first time → tick-in-pr.js drop --commit <tickCommit>; back to 4 forced
+       retick, first time → tick-in-pr.js drop --commit <tickCommit>, rebase onto origin/<base>, push
+         --force-with-lease; back to 4, which now answers fresh
        wait → wait on CI as step 6 does; never drop, never spend the retry
        halt, or a second retick → HALT
   8. merged → merged: true AND ticked: true (the tick is on the base by construction)
@@ -210,7 +212,7 @@ None. API stable. `in-task-pr` is opt-in. `push` and `pr` behave as before. A ru
 - [x] `probe`: `--branch`, `--source roadmap|task-registry`, `--file`, `--item`, `--pr` → `none` | `on-branch` (with `sha`) | `on-branch-unpushed` | `uncommitted` | `unknown`; a failed read is never `none`
 - [x] `needs-rebase`: `--base`, `--file` → `fresh` | `stale`
 - [x] `drop`: `--commit <sha>` removes the tick commit only when it is `HEAD` and its tree differs from its parent's only in `--file`; anything else is refused (exit 1)
-- [x] `refusal`: `--pr`, `--base`, `--file` → `retick` | `wait` | `halt`. On GitHub it reads `gh pr view <pr> --json mergeStateStatus` (`DIRTY`/`BEHIND` → `retick`, `BLOCKED` → `wait`). On Bitbucket it reads no forge field: it fetches the base and runs its own `needs-rebase` (`stale` → `retick`, `fresh` → `halt`). Any other state, or a failed read, → `halt` (exit 1). The platform comes from `resolve-platform.sh`'s `VCS`, the axis a PR lives on. The classification lives in the engine, not in prose, so the `BLOCKED` and `DIRTY` tests run it
+- [x] `refusal`: `--pr`, `--base`, `--file` → `retick` | `wait` | `halt`. On GitHub it reads `gh pr view <pr> --json mergeStateStatus` (`DIRTY`/`BEHIND` → its own `needs-rebase`: `stale` → `retick`, `fresh` → `halt`; `BLOCKED` → `wait`, with no git read). *Amended at finalise gap #12: `DIRTY`/`BEHIND` used to retick alone.* On Bitbucket it reads no forge field: it fetches the base and runs its own `needs-rebase` (`stale` → `retick`, `fresh` → `halt`). Any other state, or a failed read, → `halt` (exit 1). The platform comes from `resolve-platform.sh`'s `VCS`, the axis a PR lives on. The classification lives in the engine, not in prose, so the `BLOCKED` and `DIRTY` tests run it
 
 ### Phase 2: Push-policy site
 
@@ -300,7 +302,7 @@ Each temp directory is removed in `t.after` (`scripts/test-tmpdir.mjs` rejects a
 - **probe, registry arm**: a branch whose registry row carries `PR #N merged` → `on-branch`; a row naming a different PR → `none`
 - **needs-rebase**: base unchanged in `--file` since the merge-base → `fresh`, even when the base moved in other files; base changed in `--file` → `stale`
 - **drop**: refuses when `HEAD` is not the given SHA; refuses when the commit touches anything besides `--file`; otherwise leaves `HEAD` at the parent
-- **refusal**: a stubbed `gh` returning `DIRTY` → `retick`, `BEHIND` → `retick`, `BLOCKED` → `wait`, `UNKNOWN` → `halt`, and a `gh` that exits non-zero → `halt`, **never `retick`**. Bitbucket arm (`VCS=bitbucket`): base moved in `--file` → `retick`; base moved elsewhere only → `halt`
+- **refusal**: a stubbed `gh` returning `DIRTY` or `BEHIND` → `retick` when the base changed `--file`, `halt` (`not-the-tick`) when it moved only elsewhere, `halt` (`unread`) when the base cannot be fetched; `BLOCKED` → `wait`, `UNKNOWN` → `halt`, and a `gh` that exits non-zero → `halt`, **never `retick`**. Bitbucket arm (`VCS=bitbucket`): base moved in `--file` → `retick`; base moved elsewhere only → `halt`
 
 ### Unit Tests: Wording (Phase 0)
 
@@ -543,6 +545,7 @@ No open issues. Across four cycles, QA fixed 6 gating findings. Advisory follow-
 | 2026-11-30 |  | QA findings fixed — cycle 3, 1 finding plus 3 advisory (refusal-recovery comments bounded; post-rebase push HALT names the owner's recovery and is tested; spent-retry HALT reworded) | qa-fix |
 | 2026-11-30 |  | QA gate PASS (100/100) — 0 findings | qa-task |
 | 2026-11-30 |  | DoD incomplete — 3 gaps identified | finalise |
+| 2026-11-30 |  | Finalise gaps fixed — #12 (refusal and pre-tick rebase gated on `needs-rebase` `stale`; design text amended to match), #15 (mutation proofs recorded), #16 (row template in configuration.md) | qa-fix |
 <!-- change-log-end -->
 
 ## Progress Tracking
