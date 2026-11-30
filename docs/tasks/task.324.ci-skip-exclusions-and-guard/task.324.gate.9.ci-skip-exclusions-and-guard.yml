@@ -1,0 +1,82 @@
+schema: 2
+task: 'task.324.ci-skip-exclusions-and-guard'
+task_title: 'CI skip: CODE_PATTERNS exclusions and a wiring guard'
+gate: CONCERNS
+status_reason: 'Gate-8 residuals fixed and mutation-proven. HIGH 0 for the second gate running: the narrowed claim holds on the shipped ubuntu-latest snippet. Three small residuals: the case model assumes Windows behaviour the value scan does not apply, one message gives wrong advice, and a lower-case with: input is refused.'
+reviewer: 'QA Engineer'
+head: '892c09507ff90a796c71dd403c849368e13f07bc'
+updated: '2026-11-30T04:36:16Z'
+
+top_issues:
+  - id: 'TASK-324-QA-27'
+    severity: medium
+    file: 'docs/examples/ci/github-actions/check-ci-skip.mjs'
+    finding: 'The guard treats key case as significant because a Windows runner''s environment ignores case, but it searches values case-sensitively and never reads runs-on. A sibling step writing echo "docs_patterns=src/**" >> "$GITHUB_ENV" gives exit 0. That is correct on Linux; on Windows the write could shadow the variable the guard read (the reviewer''s inference, not run on Windows). origin: code-review gate 9 #1, exit 0 reproduced by QA.'
+    suggested_action: 'State in LIMITS and the runbook that rules 4 and 5 assume a Linux or macOS runner (the shipped snippet uses ubuntu-latest), or refuse any-case names in values when runs-on is not a Linux label.'
+    suggested_owner: dev
+    status: open
+  - id: 'TASK-324-QA-28'
+    severity: low
+    file: 'docs/examples/ci/github-actions/check-ci-skip.mjs'
+    finding: 'A key such as DOCS_PATTERNS-x (\b matches across - and .) gets the misspelling message "write it in upper case", but it already is upper case. Reproduced: exit 2 with that message. origin: code-review gate 9 #2.'
+    suggested_action: 'Give the misspelling message only when PATTERN_KEY_ANY_CASE matches; otherwise say the key is not the exact name.'
+    suggested_owner: dev
+    status: open
+  - id: 'TASK-324-QA-29'
+    severity: low
+    file: 'docs/examples/ci/github-actions/check-ci-skip.mjs'
+    finding: 'Any-case key matching also applies outside env: maps, so a with: input docs_patterns (which becomes INPUT_DOCS_PATTERNS, never the variable) is refused. Reproduced: exit 2. Untested branches: a lower-case key outside env:, and keys MY_DOCS_PATTERNS and docs_patterns_x passing (they do). origin: code-review gate 9 #3, #4.'
+    suggested_action: 'Apply any-case matching to env: maps only, and add the two tests.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 88
+
+evidence:
+  tests_reviewed: 77
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: [3]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 22
+    escaped: 0
+    boundary_signals: []
+    notes: 'No shell file changed since gate 2.'
+  performance:
+    status: PASS
+    notes: 'Unchanged.'
+  reliability:
+    status: CONCERNS
+    notes: 'TASK-324-QA-27: Windows runners are not modelled.'
+  maintainability:
+    status: PASS
+    notes: 'Small, contained residuals.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'State the Linux/macOS runner assumption in LIMITS and the runbook; fix the misspelling message and restrict any-case key matching to env: maps.'
+      refs: ['docs/examples/ci/github-actions/check-ci-skip.mjs', 'docs/runbooks/ci-docs-only-skip.md']
+  future:
+    - action: 'is_docs gives every path "code" under zsh (no word splitting). The base classifier behaves the same. Either state "bash only" or split portably.'
+      refs: ['docs/examples/ci/github-actions/classify-changes.sh', 'docs/examples/ci/bitbucket-pipelines/classify-changes.sh']
+      provenance: pre-existing
+      remedy: unverified
+
+deployment_readiness:
+  staging: READY
+  production: READY
+  conditions:
+    - 'Ready on Linux and macOS runners; TASK-324-QA-27 open for Windows'

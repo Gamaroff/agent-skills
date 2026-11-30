@@ -180,6 +180,19 @@ The user chose recommendation 1 above, so the claim was narrowed and the cheap c
 1. **Grant 1 cycle and fix all three (recommended).** The fixes are mechanical: the value search stays case-sensitive, the key check covers the workflow `env:`, and the wording is corrected. Gate 9 reviews a small diff.
 2. Accept the three as residual (`accept-qa-residual.sh`) and proceed to 5c. None is a false pass on a Linux runner.
 
+### QA Loop Limit Reached (after a third grant of 1) — 2026-11-30
+
+The user chose recommendation 1 above, and cycle 8 fixed all three gate-8 residuals. Gate 9 reads CONCERNS with HIGH 0, the second HIGH-0 gate running, and three new residuals in the case model.
+
+**HIGH findings per cycle**: 0, 1, 0, 1, 1, 2, 2, 0, 0
+**Remaining issues** (gate 9): TASK-324-QA-27 (medium, Windows runners not modelled), TASK-324-QA-28 (low, misleading message for `DOCS_PATTERNS-x`), TASK-324-QA-29 (low, lower-case `with:` input refused).
+
+**Pattern**: each cycle since the narrowing fixes its residuals, and the next review finds smaller ones in the same case-matching code. The severity is falling (high → medium → low), but the count is not.
+
+**Recommended next steps**:
+1. **Accept the three as residual and proceed to 5c (recommended).** `accept-qa-residual.sh` records the owner's acceptance. None is a false pass on the shipped `ubuntu-latest` snippet. File a follow-up task for QA-27 to -29: a one-line Linux/macOS assumption in LIMITS and two small message and scope fixes.
+2. Grant 1 more cycle and fix them here. Expect gate 10 to find another residual of the same size.
+
 ---
 
 ## QA Iteration History
@@ -325,6 +338,30 @@ The user approved recommendation 1 ("Go ahead"): narrow the claim and fix the ch
 - TASK-324-QA-25 (medium): the case wording overstates GitHub's rule.
 - TASK-324-QA-26 (low): lower-case text such as `docs_patterns.txt` in a value is refused. Reproduced: exit 2.
 **HIGH findings**: 0, the first HIGH-0 gate since gate 3. The narrowed claim holds.
+**PR Review**: not reached
+**Action**: Escalating — loop limit reached
+
+#### Resume — grant of 1 QA cycle (2026-11-30)
+The user approved recommendation 1 ("Go ahead"). `grant-qa-cycles.sh … 1` set `qa_max_cycles=9`. Gate 9 is the last.
+
+#### qa-fix (5b) — cycle 8
+- QA-26: values are searched for the upper-case names only, so `cat ci/docs_patterns.txt` passes again.
+- QA-24: keys are matched in any case at every `env:` level, now including the workflow level, and a misspelt key exits 2.
+- QA-25: the wording in the code comment, the exit-2 message and the runbook now names the `${{ env.* }}` context and Windows runners.
+- Tests added: a lower-case key in a sibling step env and at workflow level; lower-case text in a value; leading spaces or a tab before `bash`.
+**Tests**: 77 guard tests. Template suites + executable-instructions 177/177; self-test ok on both templates. The r9a reproduction now exits 2, and r9c exits 0.
+**Mutations**: 7, all red.
+**Fast gate**: 9,273 pass, 0 fail.
+**Commit**: `892c09507` (push deferred)
+
+### QA Cycle 9 — 2026-11-30
+**Gate Result**: CONCERNS (88/100)
+**Issues Found**: 3.
+- TASK-324-QA-27 (medium): Windows runners are not modelled. A lower-case `$GITHUB_ENV` write exits 0, which is correct on Linux.
+- TASK-324-QA-28 (low): `DOCS_PATTERNS-x` gets "write it in upper case".
+- TASK-324-QA-29 (low): a lower-case `with:` input is refused.
+All three reproduced.
+**HIGH findings**: 0 (second HIGH-0 gate running)
 **PR Review**: not reached
 **Action**: Escalating — loop limit reached
 
