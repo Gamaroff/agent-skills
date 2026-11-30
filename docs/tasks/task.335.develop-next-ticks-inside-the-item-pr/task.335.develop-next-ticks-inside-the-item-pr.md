@@ -475,27 +475,27 @@ Deviations from the plan are recorded in the implementation report's Step 3 log:
 
 ## QA Testing Results
 
-**QA Status**: PASS
+**QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-11-30
-**Quality Score**: 100/100
-**Gate Decision**: PASS
+**Quality Score**: 90/100
+**Gate Decision**: CONCERNS
 
 ### QA Report
 
-- **Full Report**: [task.335.qa.4.develop-next-ticks-inside-the-item-pr.md](./task.335.qa.4.develop-next-ticks-inside-the-item-pr.md)
-- **Gate File**: [task.335.gate.4.develop-next-ticks-inside-the-item-pr.yml](./task.335.gate.4.develop-next-ticks-inside-the-item-pr.yml)
+- **Full Report**: [task.335.qa.5.develop-next-ticks-inside-the-item-pr.md](./task.335.qa.5.develop-next-ticks-inside-the-item-pr.md)
+- **Gate File**: [task.335.gate.5.develop-next-ticks-inside-the-item-pr.yml](./task.335.gate.5.develop-next-ticks-inside-the-item-pr.yml)
 
 ### Test Coverage Summary
 
-- **Tests Executed**: 9335
+- **Tests Executed**: 9340
 - **Phases Verified**: 5/5
 - **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
 
-No open issues. Across four cycles, QA fixed 6 gating findings. Advisory follow-ups are recorded in the gate's `recommendations.future`: a comment wording fix, `defer` test variants, automatic re-entry after a part-way retry, the registry first-note match, and the develop-batch block test.
+Cycle 5 re-entered QA after finalise DoD 1. Gaps #12, #15 and #16 are fixed, and the new rebase rule is mutation-proved. One reproduced medium finding is open: T335-CR-501, where a crash between the new pre-tick rebase and its push strands the run on a HALT that does not name its recovery.
 
 ## Definition of Done - Gaps Identified
 
@@ -546,6 +546,7 @@ No open issues. Across four cycles, QA fixed 6 gating findings. Advisory follow-
 | 2026-11-30 |  | QA gate PASS (100/100) — 0 findings | qa-task |
 | 2026-11-30 |  | DoD incomplete — 3 gaps identified | finalise |
 | 2026-11-30 |  | Finalise gaps fixed — #12 (refusal and pre-tick rebase gated on `needs-rebase` `stale`; design text amended to match), #15 (mutation proofs recorded), #16 (row template in configuration.md) | qa-fix |
+| 2026-11-30 |  | QA gate CONCERNS (90/100) — 1 finding | qa-task |
 <!-- change-log-end -->
 
 ## Progress Tracking

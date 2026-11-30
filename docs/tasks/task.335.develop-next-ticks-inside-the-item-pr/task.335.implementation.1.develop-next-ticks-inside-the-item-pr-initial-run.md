@@ -216,6 +216,19 @@ _Track each QA review/fix cycle._
   - M2: the pre-tick `stale` arm made a no-op → 2 red: "pre-tick needs-rebase `stale`…" and "…`stale` with a conflict".
   - M3 (CR-1 re-run): `ticked = true` written on Step 4's `ROUTE pr` arm → 3 red: "merged with no in-PR tick (route pr)", "a tick commit that never reached the base", "a row ticked for another PR". All restored and green: 23/23 and 20/20.
 - **#16, docs.** `configuration.md` states the row template (lead `**<id> accepted, PR #<N>**`, detail `QA PASS <score>/100` only) and the new refusal rule. The SKILL.md prose, CHANGELOG and the task's design text (Target Architecture step 7, Phase 1 `refusal` bullet, refusal test plan) match. Criterion #12's wording is unchanged.
+- Committed `8294b1f66` and pushed. `CI=true npm run test:remote`: tests 9340, pass 9337, fail 0. The first run failed on prettier formatting in 3 files, which were formatted and re-run. `reenter-qa-after-finalise.sh` re-entered QA at 5a, `qa_max_cycles` 6. The halt snapshot was written late: the gaps halt had skipped `--halt`, so it ran before the re-entry.
+
+### QA Cycle 5 — 2026-11-30
+**Gate Result**: CONCERNS (90/100)
+**Issues Found**: T335-CR-501 (medium, reproduced by QA): a crash between the pre-tick rebase and its push leaves a diverged branch; each resume answers `none` → `fresh`, ticks, and the plain push is rejected, with a HALT that never names the force-push.
+**HIGH findings**: 0
+**MEDIUM findings**: 1
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not yet run
+**Loop exit**: CONCERNS with an open top_issue → 5b
+**Action**: Running qa-fix
+
+- Scoped re-review: files changed since gate 4, head f4b2fc315. Reviewer `duration_ms` 76892. The probe re-run gave 10 executed / 0 escaped. DoD #12, #15 and #16: FIXED. CI on 8294b1f66: pending. PR comment and tracker comment `qa-gate-5`: posted.
 
 ---
 
