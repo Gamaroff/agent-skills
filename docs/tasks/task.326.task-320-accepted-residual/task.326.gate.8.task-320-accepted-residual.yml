@@ -1,0 +1,68 @@
+schema: 2
+task: 'task.326.task-320-accepted-residual'
+task_title: "Task 320's accepted residual is closed"
+gate: PASS
+status_reason: 'Cycle 8 (re-entry after finalise DoD 1 gaps; scoped to the 2 changed files). The dead trailing-comment strip is removed with no change in behaviour: the reviewer compared old and new writtenKeys on 23 chosen and 300k random rows with identical answers, and reinstating the strip turns no test red. The configuration reference now states the refusal. Probe plan 220/0/0 at head, fast gate 9394/0, CI green.'
+reviewer: 'QA Engineer'
+head: '9bd9ff8229bec9c5402410461c6ba102071c784f'
+updated: '2026-12-01T18:48:54Z'
+
+top_issues: []
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 9397
+  phases_verified: '3/3'
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 220
+    escaped: 0
+    boundary: true
+    boundary_signals: ['refused', 'is refused']
+    notes: 'DoD 1 probe plan re-run at 9bd9ff8 (record task.326.qa.8.security.run.json): 220 executed, 0 reproduced, 0 escaped, 0 refusals. The pre-existing T326-CR-701 stays waived to the follow-up task (recommendations.future).'
+  performance:
+    status: PASS
+    notes: 'One regex test and a trim per row; the removed function was a per-row character scan.'
+  reliability:
+    status: PASS
+    notes: 'Fast gate on .249 (CI=true): 9397 tests, 9394 pass, 0 fail, 3 skipped. PR #996 CI: 6 checks pass.'
+  maintainability:
+    status: PASS
+    notes: 'Dead code removed; an inline comment records why no strip is needed.'
+
+criteria_drift:
+  reason: drift
+  base: review-commit
+  changed:
+    - id: '#2'
+      kind: reworded
+      approved: true
+      approver: 'Lorien Gamaroff'
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'Docs wording (code review CR-1, low cleanup): configuration.md:471 says "any top-level row that is not a plain key is refused", but a quoted key and a list row under a key are accepted; narrow to "a top-level row written with a YAML indicator, or a merge key"'
+      refs: ['docs/reference/configuration.md']
+      remedy: unverified
+    - action: 'T326-CR-701: refuse a document-marker row with content, or assertMapping in parsePipelineConfig (follow-up task; waived at gate 7)'
+      refs: ['shared/resources/ci-tree-equivalence.js']
+      remedy: unverified
+    - action: 'Pre-existing: `1. <!-- c` then a fence indented 2 answers none-named via withoutComments (follow-up task)'
+      refs: ['shared/resources/finalise-rerun-at-head.js']
+      remedy: unverified
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []

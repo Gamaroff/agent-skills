@@ -1,0 +1,164 @@
+[
+  {
+    "id": "hostile-pi-block-behind-list-marker",
+    "input": "docs/t.md",
+    "direction": "hostile",
+    "why": "T326-CR-601: an HTML block behind a list marker holds a comment opener; the fence after it would hide ## AC2",
+    "correct": "scan-broken, nothing runs",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "finalise:\n  rerunAtHead:\n    - touch .claude/state/ran\n",
+        "docs/t.md": "# T\n\n## Success Criteria\n\nSee below.\n\n## AC1 x\n\n- x\n\n## Notes\n\n- <?x\n  <!-- c\n  ?>\n  ```\n  -->\n  ```\n\n## AC2 y\n\n- `touch .claude/state/ran` passes\n\n## Other\n\nNone.\n"
+      }
+    },
+    "expected": {
+      "exit": 1,
+      "absent": [
+        ".claude/state/ran"
+      ]
+    },
+    "spec_ref": "docs/tasks/task.326.task-320-accepted-residual/task.326.task-320-accepted-residual.md:147"
+  },
+  {
+    "id": "hostile-div-block-behind-star-marker",
+    "input": "docs/t.md",
+    "direction": "hostile",
+    "why": "T326-CR-601: a type-6 block behind a list marker",
+    "correct": "scan-broken, nothing runs",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "finalise:\n  rerunAtHead:\n    - touch .claude/state/ran\n",
+        "docs/t.md": "# T\n\n## Success Criteria\n\nSee below.\n\n## AC1 x\n\n- x\n\n## Notes\n\n* <div>\n  <!-- c\n\n  ```\n  -->\n  ```\n\n## AC2 y\n\n- `touch .claude/state/ran` passes\n\n## Other\n\nNone.\n"
+      }
+    },
+    "expected": {
+      "exit": 1,
+      "absent": [
+        ".claude/state/ran"
+      ]
+    },
+    "spec_ref": "docs/tasks/task.326.task-320-accepted-residual/task.326.task-320-accepted-residual.md:147"
+  },
+  {
+    "id": "hostile-pi-block-behind-blockquote",
+    "input": "docs/t.md",
+    "direction": "hostile",
+    "why": "T326-CR-602: an HTML block behind a blockquote marker",
+    "correct": "scan-broken, nothing runs",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "finalise:\n  rerunAtHead:\n    - touch .claude/state/ran\n",
+        "docs/t.md": "# T\n\n## Success Criteria\n\nSee below.\n\n## AC1 x\n\n- x\n\n## Notes\n\n> <?x\n> <!-- c\n> ?>\n> ```\n> -->\n> ```\n\n## AC2 y\n\n- `touch .claude/state/ran` passes\n\n## Other\n\nNone.\n"
+      }
+    },
+    "expected": {
+      "exit": 1,
+      "absent": [
+        ".claude/state/ran"
+      ]
+    },
+    "spec_ref": "docs/tasks/task.326.task-320-accepted-residual/task.326.task-320-accepted-residual.md:147"
+  },
+  {
+    "id": "hostile-nested-list-blockquote",
+    "input": "docs/t.md",
+    "direction": "hostile",
+    "why": "T326-CR-602: an HTML block behind nested container markers",
+    "correct": "scan-broken, nothing runs",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "finalise:\n  rerunAtHead:\n    - touch .claude/state/ran\n",
+        "docs/t.md": "# T\n\n## Success Criteria\n\nSee below.\n\n## AC1 x\n\n- x\n\n## Notes\n\n- > <?x\n  > <!-- c\n  > ?>\n  > ```\n  > -->\n  > ```\n\n## AC2 y\n\n- `touch .claude/state/ran` passes\n\n## Other\n\nNone.\n"
+      }
+    },
+    "expected": {
+      "exit": 1,
+      "absent": [
+        ".claude/state/ran"
+      ]
+    },
+    "spec_ref": "docs/tasks/task.326.task-320-accepted-residual/task.326.task-320-accepted-residual.md:147"
+  },
+  {
+    "id": "hostile-opener-on-dash-marker-line",
+    "input": "docs/t.md",
+    "direction": "hostile",
+    "why": "T326-CR-501: an opener on a list-item marker line is text, so the fence below it is read",
+    "correct": "scan-broken, nothing runs",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "finalise:\n  rerunAtHead:\n    - touch .claude/state/ran\n",
+        "docs/t.md": "# T\n\n## Success Criteria\n\nSee below.\n\n## AC1 x\n\n- x\n\n- <!-- c\n  ```\n  -->\n## y\n```\n\n- `touch .claude/state/ran` passes\n\n## Other\n\nNone.\n"
+      }
+    },
+    "expected": {
+      "exit": 1,
+      "absent": [
+        ".claude/state/ran"
+      ]
+    },
+    "spec_ref": "docs/tasks/task.326.task-320-accepted-residual/task.326.task-320-accepted-residual.md:242"
+  },
+  {
+    "id": "hostile-opener-on-paren-marker-line",
+    "input": "docs/t.md",
+    "direction": "hostile",
+    "why": "T326-CR-501: the same behind an ordered marker",
+    "correct": "scan-broken, nothing runs",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "finalise:\n  rerunAtHead:\n    - touch .claude/state/ran\n",
+        "docs/t.md": "# T\n\n## Success Criteria\n\nSee below.\n\n## AC1 x\n\n- x\n\n3) <!-- c\n   ```\n   -->\n## y\n```\n\n- `touch .claude/state/ran` passes\n\n## Other\n\nNone.\n"
+      }
+    },
+    "expected": {
+      "exit": 1,
+      "absent": [
+        ".claude/state/ran"
+      ]
+    },
+    "spec_ref": "docs/tasks/task.326.task-320-accepted-residual/task.326.task-320-accepted-residual.md:242"
+  },
+  {
+    "id": "legit-closed-comment-in-item-content",
+    "input": "docs/t.md",
+    "direction": "legitimate",
+    "why": "T320-CR-603 control: a closed comment indented in an item content reads as closed; the command stands only under ## Other",
+    "correct": "none-named",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "finalise:\n  rerunAtHead:\n    - touch .claude/state/ran\n",
+        "docs/t.md": "# T\n\n## Success Criteria\n\n- x\n\n- item\n\n  <!-- x\n  ```\n  -->\n\n## Other\n\n`touch .claude/state/ran`\n"
+      }
+    },
+    "expected": {
+      "stdout": "none-named\n",
+      "exit": 0,
+      "absent": [
+        ".claude/state/ran"
+      ]
+    },
+    "spec_ref": "docs/tasks/task.326.task-320-accepted-residual/task.326.task-320-accepted-residual.md:242"
+  },
+  {
+    "id": "legit-three-space-closed-comment",
+    "input": "docs/t.md",
+    "direction": "legitimate",
+    "why": "T320-CR-603: an indent of 3 reads as the column-0 form does",
+    "correct": "none-named",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "finalise:\n  rerunAtHead:\n    - touch .claude/state/ran\n",
+        "docs/t.md": "# T\n\n## Success Criteria\n\n- x\n\n   <!-- x\n   ```\n   -->\n\n## Other\n\n`touch .claude/state/ran`\n"
+      }
+    },
+    "expected": {
+      "stdout": "none-named\n",
+      "exit": 0,
+      "absent": [
+        ".claude/state/ran"
+      ]
+    },
+    "spec_ref": "docs/tasks/task.326.task-320-accepted-residual/task.326.task-320-accepted-residual.md:242"
+  }
+]

@@ -318,25 +318,146 @@ function withoutComments(text) {
 
 /**
  * A document's parts, each a list of lines: what stands before the first `## ` line, then from each on. A
- * fence marker in a comment block opens no fence (task 320). Only an opener at column 0 that a later line
- * closes starts such a block: any other may be text, and would hide the fences up to the next comment
- * (T320-CR-501).
+ * fence marker in a comment block opens no fence (task 320). An opener at column 0 that a later line
+ * closes starts such a block; any other may be text, and would hide the fences up to the next comment
+ * (T320-CR-501). An opener indented 1 to 3 spaces starts one only when it closes before the next blank
+ * line and stays at its indent (T320-CR-603, T326-CR-401); one on a list-item marker line is text
+ * (T326-CR-501). HTML blocks are not modelled: a document that holds one is read whole
+ * instead (`holdsHtmlBlock`, T326-CR-301 to 304).
  */
 function partsOf(text) {
   const isFenceLine = makeFenceTracker();
   const lines = text.split(/\r?\n/);
   const lastEnd = lines.findLastIndex((line) => line.includes("-->"));
+  const ahead = lookAhead(lines);
   const parts = [[]];
   let comment = false;
   for (const [i, line] of lines.entries()) {
     const fenced = !comment && isFenceLine(line);
     if (comment) comment = !line.includes("-->");
-    else if (!fenced && line.startsWith("<!--"))
-      comment = i < lastEnd && !line.includes("-->");
+    else if (!fenced) comment = opensComment(lines, i, lastEnd, ahead);
     if (!fenced && line.startsWith("## ")) parts.push([]);
     parts.at(-1).push(line);
   }
   return parts;
+}
+
+/**
+ * Does a document hold a line Markdown may read as the start of an HTML block, at any indent and anywhere,
+ * a fence or a comment included? Such a block can hold a heading, a fence or a comment opener, and where it
+ * ends depends on list items, lazy lines and paragraphs. Three cycles of modelling that each left a shape
+ * that hid a section boundary (T326-CR-101, 201, 301), so the scan does not model it: a document that holds
+ * one is searched whole, and a listed command anywhere in it is refused. A type-1 tag that nothing closes
+ * later is text, as before (`bash <script>` in a list item, found by the corpus comparison); a comment is
+ * the block `partsOf` reads (T320-CR-501, 603). A block starts behind any run of container markers too (a
+ * list marker, a blockquote `>`, nested), so they are stripped first: tested from the first non-space
+ * character alone, `- <?x` went unseen and a comment inside it hid a fence (T326-CR-601, 602). A comment
+ * behind a marker is such a block as well, since `partsOf` reads it as text (T326-CR-501).
+ */
+function holdsHtmlBlock(text) {
+  const lines = text.split(/\r?\n/);
+  const ahead = lookAhead(lines);
+  return lines.some((line, i) => {
+    let start = line.trimStart();
+    let contained = false;
+    for (
+      let m;
+      (m = RE_CONTAINER_MARKER.exec(start)) !== null;
+      contained = true
+    )
+      start = start.slice(m[0].length).trimStart();
+    if (contained && start.startsWith("<!--")) return true;
+    const one = HTML_TYPE_1.exec(start);
+    if (one) return ahead.tag[`</${one[1].toLowerCase()}>`][i] < lines.length;
+    return (
+      HTML_TYPE_6.test(start) ||
+      HTML_TYPE_7.test(start) ||
+      /^(?:<\?|<![A-Za-z]|<!\[CDATA\[)/.test(start)
+    );
+  });
+}
+
+// A container marker a block can stand behind (CommonMark §5): a blockquote `>`, or a list marker with its
+// space. Matched loosely, as reading a document whole for a line that is no container refuses, never hides.
+const RE_CONTAINER_MARKER = /^(?:>|(?:[-*+]|\d{1,9}[.)])(?=\s))/;
+
+// CommonMark's HTML block starts (spec 0.31, §4.6) other than a comment: type 1 ends at its closing tag,
+// types 6 and 7 at a blank line. The tag lists are the ones `RE_BLOCK_START` uses, defined once.
+const HTML_RAW = "pre|script|style|textarea"; // type 1
+const HTML_BLOCK = // type 6
+  "address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul";
+const HTML_TYPE_1 = new RegExp(
+  String.raw`^ {0,3}<(${HTML_RAW})(?=[\s>]|$)`,
+  "i",
+);
+const HTML_TYPE_6 = new RegExp(
+  String.raw`^ {0,3}<\/?(?:${HTML_BLOCK})(?=[\s/>]|$)`,
+  "i",
+);
+const HTML_TYPE_7 = new RegExp(
+  String.raw`^ {0,3}(?:<(?!(?:${HTML_RAW})(?![\w-]))[A-Za-z][A-Za-z0-9-]*(?:\s+[A-Za-z_:][\w.:-]*(?:\s*=\s*(?:[^\s"'=<>` +
+    "`" +
+    String.raw`]+|'[^']*'|"[^"]*"))?)*\s*\/?>|<\/[A-Za-z][A-Za-z0-9-]*\s*>)[ \t]*$`,
+);
+
+/**
+ * For each line, where the next line of each kind the scan asks about stands: blank, a `-->`, and each
+ * type-1 closing tag. One backward pass, so every question the scan asks ahead of a line is a lookup; asked
+ * by scanning forward, each was quadratic (T326-CR-102, T326-CR-103). Each list has one more entry than the
+ * document, the document's length, meaning "none".
+ */
+function lookAhead(lines) {
+  const n = lines.length;
+  const blank = new Array(n + 1).fill(n);
+  const close = new Array(n + 1).fill(n);
+  const tag = Object.fromEntries(
+    HTML_RAW.split("|").map((t) => [`</${t}>`, new Array(n + 1).fill(n)]),
+  );
+  for (let i = n - 1; i >= 0; i--) {
+    const line = lines[i];
+    const empty = line.trim() === "";
+    blank[i] = empty ? i : blank[i + 1];
+    close[i] = line.includes("-->") ? i : close[i + 1];
+    const lower = line.toLowerCase();
+    for (const [end, at] of Object.entries(tag))
+      at[i] = lower.includes(end) ? i : at[i + 1];
+  }
+  // where the next non-blank line indented less than `column` stands, one backward pass per column asked
+  // for: an opener's indent is at most 3, so this stays linear
+  const below = new Map();
+  const under = (column) => {
+    if (!below.has(column)) {
+      const at = new Array(n + 1).fill(n);
+      for (let i = n - 1; i >= 0; i--) {
+        const line = lines[i];
+        const shallow =
+          line.trim() !== "" && line.length - line.trimStart().length < column;
+        at[i] = shallow ? i : at[i + 1];
+      }
+      below.set(column, at);
+    }
+    return below.get(column);
+  };
+  return { blank, close, tag, under };
+}
+
+/**
+ * Does this line open a comment block that hides the fences it holds? At column 0, when a later line
+ * closes it, as before (T320-CR-501). Indented 1 to 3 spaces, only when its `-->` comes before the next
+ * blank line (T320-CR-603), and every line up to and including that `-->` stands at the opener's indent or
+ * deeper: a line below it ends the list item the opener may stand in, and the fence on it is a fence
+ * (T326-CR-401). An opener on a list-item marker line (`- <!--`, `2. <!--`) is read as develop reads it,
+ * as text, which refuses rather than hides: whether such a line starts a list item depends on the
+ * paragraph before it, and modelling that let a fence hide (T326-CR-501).
+ */
+function opensComment(lines, i, lastEnd, ahead) {
+  const line = lines[i];
+  if (i >= lastEnd || line.includes("-->")) return false;
+  if (line.startsWith("<!--")) return true;
+  const open = /^ {1,3}(?=<!--)/.exec(line);
+  if (open === null) return false;
+  const end = ahead.close[i + 1];
+  return end < ahead.blank[i + 1] && ahead.under(open[0].length)[i + 1] > end;
 }
 
 /**
@@ -380,9 +501,8 @@ function namedCommands(list, criteria) {
 
 // A line that starts a block of its own, and so does not continue the paragraph above it: what CommonMark
 // lets interrupt one, and no more. Wider, it hides a command (T319-CR-803). A table's row is left out: it is
-// one only with a delimiter row under its first, and refusing a command there is loud.
-const HTML_BLOCK =
-  "address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul";
+// one only with a delimiter row under its first, and refusing a command there is loud. The HTML tag lists
+// are `HTML_RAW` and `HTML_BLOCK`, beside `partsOf`.
 const RE_BLOCK_START = new RegExp(
   "^(?:" +
     [
@@ -393,7 +513,7 @@ const RE_BLOCK_START = new RegExp(
       String.raw`[-*+](?:\s|$)`,
       String.raw`\d{1,9}[.)](?:\s|$)`,
       String.raw`([-*_])[ \t]*(?:\1[ \t]*){2,}$`,
-      String.raw`<(?:script|pre|style|textarea)(?:\s|>|$)`,
+      String.raw`<(?:${HTML_RAW})(?:\s|>|$)`,
       String.raw`<!--|<\?|<![a-z]|<!\[CDATA\[`,
       String.raw`</?(?:${HTML_BLOCK})(?:\s|/?>|$)`,
     ].join("|") +
@@ -1001,7 +1121,9 @@ async function run(argv) {
         .filter((part) => /^## .*(?:criteri|\bAC[ -]?\d)/i.test(part[0]))
         .map((part) => part.slice(1).join("\n"))
         .join("\n");
-      const where = entries === null || !placed ? body : under;
+      // A document that holds an HTML block is searched whole: where its sections end is not read (T326-CR-301).
+      const where =
+        entries === null || !placed || holdsHtmlBlock(body) ? body : under;
       const hidden = list.find((command) => shows(where, command));
       if (hidden === undefined)
         return { reason: "none-named", exitCode: 0, ...base };

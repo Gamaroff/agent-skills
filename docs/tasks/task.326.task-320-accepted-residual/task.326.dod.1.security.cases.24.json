@@ -1,0 +1,50 @@
+[
+  {
+    "id": "hostile-alias-key-tagged-anchor",
+    "input": "a: !!str &k pipeline\n*k :\n  pushRecordCommits: eager\n",
+    "direction": "hostile",
+    "why": "T326-CR-104: an alias key whose anchor stands behind a tag",
+    "correct": "refused",
+    "spec_ref": "docs/tasks/task.326.task-320-accepted-residual/task.326.task-320-accepted-residual.md:142"
+  },
+  {
+    "id": "hostile-alias-key-anchor-in-flow",
+    "input": "a: [&k pipeline]\n*k :\n  pushRecordCommits: eager\n",
+    "direction": "hostile",
+    "why": "T326-CR-104: an alias key whose anchor stands inside a flow sequence",
+    "correct": "refused",
+    "spec_ref": "docs/tasks/task.326.task-320-accepted-residual/task.326.task-320-accepted-residual.md:142"
+  },
+  {
+    "id": "hostile-alias-key-nested-anchor",
+    "input": "a:\n  b: &k pipeline\n*k :\n  pushRecordCommits: eager\n",
+    "direction": "hostile",
+    "why": "T326-CR-104: an alias key whose anchor is nested",
+    "correct": "refused",
+    "spec_ref": "docs/tasks/task.326.task-320-accepted-residual/task.326.task-320-accepted-residual.md:142"
+  },
+  {
+    "id": "hostile-anchored-key-then-alias",
+    "input": "&k pipeline: 1\n*k :\n  pushRecordCommits: eager\n",
+    "direction": "hostile",
+    "why": "T326-CR-502: an anchor written on the key side, then its alias as a key",
+    "correct": "refused",
+    "spec_ref": "docs/tasks/task.326.task-320-accepted-residual/task.326.task-320-accepted-residual.md:142"
+  },
+  {
+    "id": "legit-plain-pipeline-block",
+    "input": "pipeline:\n  pushRecordCommits: eager\n",
+    "direction": "legitimate",
+    "why": "control: the key written plainly",
+    "correct": "accepted",
+    "spec_ref": "docs/tasks/task.326.task-320-accepted-residual/task.326.task-320-accepted-residual.md:143"
+  },
+  {
+    "id": "legit-hash-in-quoted-key",
+    "input": "\"pipeline #x\": 1\npipeline:\n  pushRecordCommits: eager\n",
+    "direction": "legitimate",
+    "why": "a # inside a quoted key is part of the key (Section 8 control case)",
+    "correct": "accepted",
+    "spec_ref": "docs/tasks/task.326.task-320-accepted-residual/task.326.task-320-accepted-residual.md:234"
+  }
+]

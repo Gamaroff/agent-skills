@@ -4,6 +4,35 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+### Fixed
+
+- **`finalise-rerun-at-head.js` reads comment blocks by Markdown's rule (task 326).** A `<!--` inside an
+  HTML block (`<details>`, `<div>`, `<table>`, a type-7 tag, a `<pre>` up to its `</pre>`, or `<?`,
+  `<!X`, `<![CDATA[`) can no longer hide a fenced `## ` line or a heading. The scan does not model
+  where an HTML block ends: a document that holds one, at any indent or behind a list marker or a
+  blockquote `>` (T326-CR-601, T326-CR-602), is searched whole, so a listed
+  command anywhere in it is refused instead of answering `none-named` (T320-CR-601, T326-CR-101,
+  T326-CR-201, T326-CR-202, T326-CR-301 to 304). This also refuses a few documents Markdown reads
+  correctly, such as a column-0 `<div>` that holds the criteria heading; no tracked document is one. A
+  closed comment holding a fence marker, indented 1–3 spaces (also in a list item's content), now
+  answers as the column-0 form does instead of `scan-broken` (T320-CR-603). Such an opener counts only
+  when its `-->` comes before the next blank line and every line up to it keeps the opener's indent, so
+  a column-0 fence that ends the list item is still read (T326-CR-401), and every T320-CR-501 case
+  answers as before. An opener on a list-item marker line (`- <!--`, `2. <!--`) is still text, as
+  before: whether that line starts a list item depends on the paragraph above it (T326-CR-501). The
+  scan stays linear on a run of unclosed tags or openers (T326-CR-102, T326-CR-103).
+
+### Changed
+
+- **`ci-tree-equivalence.js` refuses every top-level key it cannot read plainly (task 326,
+  T320-CR-602).** An explicit key with a trailing comment (`? ci # c` then `: docsOnly:`) and an alias
+  key (`a: &k ci` then `*k :`), and the same for `pipeline`, were read as the defaults. Spellings
+  refused one by one kept leaving another (T326-CR-104, 203, 303, 305, 402, 502 to 504), so the rule
+  is now the YAML grammar's own: a top-level row that starts with an indicator no plain scalar can
+  start with (an explicit `?` key, an alias, an anchor, a tag, a flow collection, a block scalar) or
+  that is a merge key `<<` is a usage error. Breaking: write every top-level key plainly, `key:` or a
+  quoted key; anchors and aliases in values are unaffected.
+
 ## [v0.73.0] - 2026-12-01
 
 ### Changed

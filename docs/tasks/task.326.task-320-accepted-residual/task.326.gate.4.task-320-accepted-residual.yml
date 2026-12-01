@@ -1,0 +1,73 @@
+schema: 2
+task: 'task.326.task-320-accepted-residual'
+task_title: "Task 320's accepted residual is closed"
+gate: FAIL
+status_reason: 'Cycle 4 (safety re-probe, whole branch, after the narrowed-contract fix). The narrowed HTML rule holds, and every cycle-3 shape fails closed. Two HIGHs are open. The T320-CR-603 rule reads a list-item comment opener as a closed comment even when a column-0 line ends the item before its closer, so a column-0 fence is hidden (none-named; develop gave scan-broken). Cycle 3 refuses the merge key only before tag and anchor stripping, so !!merge << and &m << still read as the defaults. Probe plan 194/0/0, CI green.'
+reviewer: 'QA Engineer'
+head: 'ff2249bac3f2f3479db725990d826b3e8d3d75ef'
+updated: '2026-12-01T15:56:44Z'
+
+top_issues:
+  - id: 'T326-CR-401'
+    severity: high
+    file: 'shared/resources/finalise-rerun-at-head.js'
+    finding: 'Line 424: opensComment reads a list-item or indented <!-- opener as a comment block whenever --> comes before the next blank line, without checking that the lines up to the closer stay inside the item. A column-0 fence between them ends the item in Markdown and is a real fence, but partsOf hides it. Reproduced: - x, blank, - <!-- c, a column-0 fence, -->, ## y, fence close, then the command gives none-named at HEAD and 36fe4aea4 and scan-broken at develop (also for the nested opener); the control with an indented fence and closer gives scan-broken. Introduced by the T320-CR-603 change on this branch. (code review CR-1, high/high, reproduced by QA)'
+    suggested_action: 'Count an indented or list-item opener only when every line up to and including its --> is indented at least to the opener content column; otherwise read the lines as develop does. Keep it a lookup, not a forward scan (T326-CR-103).'
+    suggested_owner: dev
+    status: open
+  - id: 'T326-CR-402'
+    severity: high
+    file: 'shared/resources/ci-tree-equivalence.js'
+    finding: 'Line 521: writtenKeys tests the raw row for a merge key before it strips tags and anchors, so !!merge <<: *d and &m <<: *d over a mapping holding ci.docsOnly.enabled false are neither refused nor read: parseConfig returns enabled true, the defaults, where js-yaml reads false. Reproduced at develop, 36fe4aea4 and HEAD; the plain <<: *d control is refused at HEAD. The T326-CR-305 fix was incomplete. (code review CR-2, high/high, reproduced by QA)'
+    suggested_action: 'Test for the merge key on the row after the ? unwrap and the tag and anchor strip that the key gets.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 60
+
+evidence:
+  tests_reviewed: 9394
+  phases_verified: '3/3'
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [1, 2]
+
+nfr_validation:
+  security:
+    status: FAIL
+    evidence: measured
+    probes_executed: 194
+    escaped: 0
+    boundary: true
+    boundary_signals: ['refused', 'is refused']
+    notes: 'Task 320 DoD 2 probe plan re-run at ff2249bac: 22 controls, 194 executed, 194 passed, 0 reproduced, 0 over-blocked, 0 declined, 0 escaped; 21 engages, 1 unverifiable (from the plan). The re-probe found two bypasses outside the plan: T326-CR-401 (introduced on this branch) and T326-CR-402 (an incomplete cycle-3 fix).'
+  performance:
+    status: PASS
+    notes: 'holdsHtmlBlock is one pass over the lookAhead arrays; the linearity test passes.'
+  reliability:
+    status: PASS
+    notes: 'Corpus vs develop: 5246 md, 1317 yml, 0 changed answers; 0 of 26 tracked documents with an HTML block can change answer (calibrated counter). Fast gate 9391 pass, 0 fail.'
+  maintainability:
+    status: PASS
+    notes: 'Cycle 3 deleted the HTML block, list-item and paragraph tracking in partsOf.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T326-CR-401: bound the list-item comment opener by the item content column, as a lookup'
+      refs: ['shared/resources/finalise-rerun-at-head.js']
+    - action: 'Fix T326-CR-402: refuse a merge key after tag and anchor stripping'
+      refs: ['shared/resources/ci-tree-equivalence.js']
+  future: []
+
+deployment_readiness:
+  staging: BLOCKED
+  production: BLOCKED
+  conditions: []

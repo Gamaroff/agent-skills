@@ -1,0 +1,73 @@
+schema: 2
+task: 'task.326.task-320-accepted-residual'
+task_title: "Task 320's accepted residual is closed"
+gate: WAIVED
+status_reason: 'Cycle 7 (safety re-probe, whole branch; last gate of the grant). Every cycle-6 fix holds and nothing this branch introduced is open. One medium remains, pre-existing at develop: a document-start row that carries its node (`--- {pipeline: …}`) gets past writtenKeys, and parsePipelineConfig (which never calls assertMapping) reads it as the defaults. The ci path refuses the same shape. Probe plan 194/0/0, CI green, criteria drift approved.'
+reviewer: 'QA Engineer'
+head: 'b8204461a8d1e212243d7ba11e15997d22a8ebe8'
+updated: '2026-12-01T17:49:27Z'
+
+top_issues:
+  - id: 'T326-CR-701'
+    severity: medium
+    file: 'shared/resources/ci-tree-equivalence.js'
+    finding: 'Line 496: a `--- {pipeline: {pushRecordCommits: eager}}` row starts with `-`, so RE_NOT_PLAIN_KEY passes it. parsePipelineConfig has no assertMapping, so it returns the default `batched`. Reproduced at develop and at HEAD, so it is pre-existing. The ci path (parseConfig) refuses the same shape via assertMapping. (code review CR-1, medium/high, reproduced by QA)'
+    suggested_action: 'Refuse a document marker row that carries content (`/^(?:---|\.\.\.)\s+\S/`) in writtenKeys, or call assertMapping in parsePipelineConfig; add a regression test.'
+    suggested_owner: dev
+    status: waived
+
+waiver:
+  active: true
+  reason: 'T326-CR-701 is pre-existing on develop (the ci path already refuses the shape); it and the withoutComments shape go to a follow-up task'
+  approved_by: 'Lorien Gamaroff'
+  approved_at: '2026-12-01'
+
+quality_score: 90
+
+evidence:
+  tests_reviewed: 9397
+  phases_verified: '3/3'
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [2]
+
+nfr_validation:
+  security:
+    status: CONCERNS
+    evidence: measured
+    probes_executed: 194
+    escaped: 0
+    boundary: true
+    boundary_signals: ['refused', 'is refused']
+    notes: 'Task 320 DoD 2 probe plan re-run at b820446: 194 executed, 194 passed, 0 reproduced, 0 over-blocked, 0 declined, 0 escaped. The re-probe found 1 pre-existing pipeline-config bypass (T326-CR-701) and nothing introduced by this branch. The reviewer compared 1320 tracked YAML files HEAD vs develop: 0 changed answers.'
+  performance:
+    status: PASS
+    notes: 'Linearity test passes.'
+  reliability:
+    status: PASS
+    notes: 'Corpus vs develop: 0 changed answers. Fast gate 9394 pass, 0 fail.'
+  maintainability:
+    status: PASS
+    notes: 'One grammar rule per engine; the instrument hook that leaked into the engine is removed.'
+
+criteria_drift:
+  reason: drift
+  base: review-commit
+  changed:
+    - id: '#2'
+      kind: reworded
+      approved: true
+      approver: 'Lorien Gamaroff'
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'T326-CR-701: refuse a document-marker row with content, or assertMapping in parsePipelineConfig (follow-up task)'
+      refs: ['shared/resources/ci-tree-equivalence.js']
+    - action: 'Pre-existing: `1. <!-- c` then a fence indented 2 answers none-named via withoutComments (follow-up task)'
+      refs: ['shared/resources/finalise-rerun-at-head.js']
+
+deployment_readiness:
+  staging: READY
+  production: READY
+  conditions: ['T326-CR-701 and the withoutComments shape go to a follow-up task']

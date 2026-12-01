@@ -485,25 +485,40 @@ function topLevelKey(line) {
 }
 
 /**
+ * A top-level row that is not a plain key: it starts with a YAML indicator, which no plain scalar can
+ * (an explicit `?` key, an alias, an anchor, a tag, a flow collection, a block scalar, a directive), or it
+ * is a merge key. Each of these writes a key this reader cannot see, and a key read as absent let its
+ * block fall back to the defaults. Listing the spellings one by one never closed the class: every review
+ * found one more (T320-CR-602, T326-CR-104, 203, 303, 305, 402, 502 to 504). The grammar closes it, as a
+ * plain scalar cannot start with an indicator. A list row (`- x`) is the value of the key above it, and so
+ * is a row that goes on with a flow collection (`,`, `]`, `}`): the collection was opened as a value, since a
+ * row that opens one is refused (the multi-line `access: {` of a tracked fixture, found by the corpus).
+ */
+const RE_NOT_PLAIN_KEY = /^(?:[?:](?:\s|$)|[[{&*!|>%@`]|<<\s*:)/;
+
+/**
  * The keys the file writes at its top level: every key row of the source at the first row's indent or under
  * it. The parse has fewer: it stops at a row it does not read (the text of a block scalar), and what stood
- * after it was neither read nor refused (task 320). A lone CR ends a line here, and an anchor, a tag or the
- * `?` of an explicit key stands before one, as they do in YAML and not in the parse.
+ * after it was neither read nor refused (task 320). A lone CR ends a line here, as it does in YAML and not
+ * in the parse. A top-level row that is not a plain key is refused, not read as no key (`RE_NOT_PLAIN_KEY`).
  */
 function writtenKeys(text) {
   const rows = significantLines(text.replace(/\r(?!\n)/g, "\n"));
   const indent = (l) => l.length - l.trimStart().length;
-  return rows
-    .filter((l) => indent(l) <= indent(rows[0]))
-    .map((l) =>
-      topLevelKey(
-        l
-          .trimStart()
-          .replace(/^\?\s+(.*)/, "$1:")
-          .replace(/^(?:[&!]\S*\s+)+/, ""),
-      ),
-    )
-    .filter((k) => k !== null);
+  const keys = [];
+  for (const raw of rows) {
+    if (indent(raw) > indent(rows[0])) continue;
+    // No trailing-comment strip: `RE_NOT_PLAIN_KEY` reads only the row's start, which a comment never
+    // reaches, so a strip decided nothing once that rule existed (task 326 DoD 1, criterion 7).
+    const row = raw.trim();
+    if (RE_NOT_PLAIN_KEY.test(row))
+      throw new UsageError(
+        `${CONFIG_BASENAME} has a top-level row that is not a plain key (${JSON.stringify(row.slice(0, 40))}): an explicit ? key, an alias, an anchor, a tag, a merge key or a flow collection is not read here; write the key plainly`,
+      );
+    const key = topLevelKey(row);
+    if (key !== null) keys.push(key);
+  }
+  return keys;
 }
 
 /** Every top-level key, as the parse reads the file and as the file writes it: near misses are looked for in both. */

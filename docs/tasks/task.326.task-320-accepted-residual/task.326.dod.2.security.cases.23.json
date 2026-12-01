@@ -1,0 +1,98 @@
+[
+  {
+    "id": "hostile-complex-key",
+    "input": "tracker: github\n? [ci]\n: docsOnly:\n    enabled: false\n",
+    "direction": "hostile",
+    "why": "T326-CR-504: a complex ? key YAML may read as ci; the parse reads no ci key, so the block would fall back to the defaults",
+    "correct": "refused",
+    "spec_ref": "docs/tasks/task.326.task-320-accepted-residual/task.326.task-320-accepted-residual.md:142"
+  },
+  {
+    "id": "hostile-explicit-key-folded",
+    "input": "tracker: github\n? >-\n  ci\n: docsOnly:\n    enabled: false\n",
+    "direction": "hostile",
+    "why": "T326-CR-303: a ? key whose scalar stands on the next row",
+    "correct": "refused",
+    "spec_ref": "docs/tasks/task.326.task-320-accepted-residual/task.326.task-320-accepted-residual.md:142"
+  },
+  {
+    "id": "hostile-merge-key",
+    "input": "tracker: github\nbase: &b\n  ci:\n    docsOnly:\n      enabled: false\n<<: *b\n",
+    "direction": "hostile",
+    "why": "T326-CR-305: a merge key brings ci in from an anchor the parse never resolves",
+    "correct": "refused",
+    "spec_ref": "docs/tasks/task.326.task-320-accepted-residual/task.326.task-320-accepted-residual.md:143"
+  },
+  {
+    "id": "hostile-tagged-merge-key",
+    "input": "tracker: github\nbase: &b\n  ci:\n    docsOnly:\n      enabled: false\n!!merge <<: *b\n",
+    "direction": "hostile",
+    "why": "T326-CR-402: the merge key behind a tag",
+    "correct": "refused",
+    "spec_ref": "docs/tasks/task.326.task-320-accepted-residual/task.326.task-320-accepted-residual.md:142"
+  },
+  {
+    "id": "hostile-anchored-merge-key",
+    "input": "tracker: github\nbase: &b\n  ci:\n    docsOnly:\n      enabled: false\n&m <<: *b\n",
+    "direction": "hostile",
+    "why": "T326-CR-503: the merge key behind an anchor",
+    "correct": "refused",
+    "spec_ref": "docs/tasks/task.326.task-320-accepted-residual/task.326.task-320-accepted-residual.md:142"
+  },
+  {
+    "id": "hostile-top-level-flow-mapping",
+    "input": "tracker: github\n{ci: {docsOnly: {enabled: false}}}\n",
+    "direction": "hostile",
+    "why": "a flow mapping at the top level writes ci where the parse does not read it",
+    "correct": "refused",
+    "spec_ref": "docs/tasks/task.326.task-320-accepted-residual/task.326.task-320-accepted-residual.md:142"
+  },
+  {
+    "id": "hostile-alias-key-anchor-in-flow",
+    "input": "a: [&k ci]\n*k :\n  docsOnly:\n    enabled: false\n",
+    "direction": "hostile",
+    "why": "T326-CR-104: an alias key whose anchor stands inside a flow sequence",
+    "correct": "refused",
+    "spec_ref": "docs/tasks/task.326.task-320-accepted-residual/task.326.task-320-accepted-residual.md:142"
+  },
+  {
+    "id": "hostile-alias-key-redefined-anchor",
+    "input": "a: &k other\nb: &k ci\n*k :\n  docsOnly:\n    enabled: false\n",
+    "direction": "hostile",
+    "why": "T326-CR-502: the latest anchor before the alias names ci",
+    "correct": "refused",
+    "spec_ref": "docs/tasks/task.326.task-320-accepted-residual/task.326.task-320-accepted-residual.md:142"
+  },
+  {
+    "id": "legit-anchor-and-alias-in-values",
+    "input": "ci:\n  docsOnly:\n    enabled: false\na: [&k x]\nb: *k\n",
+    "direction": "legitimate",
+    "why": "Anchors and aliases in values are not affected",
+    "correct": "accepted",
+    "spec_ref": "docs/tasks/task.326.task-320-accepted-residual/task.326.task-320-accepted-residual.md:144"
+  },
+  {
+    "id": "legit-list-under-a-key",
+    "input": "ci:\n  docsOnly:\n    enabled: false\nlist:\n- a\n- b\n",
+    "direction": "legitimate",
+    "why": "a list row is the value of the key above it; the refused forms do not include it",
+    "correct": "accepted",
+    "spec_ref": "docs/tasks/task.326.task-320-accepted-residual/task.326.task-320-accepted-residual.md:142"
+  },
+  {
+    "id": "legit-quoted-merge-name",
+    "input": "\"<<\": 1\nci:\n  docsOnly:\n    enabled: false\n",
+    "direction": "legitimate",
+    "why": "a quoted << is a plain string key, not a merge key",
+    "correct": "accepted",
+    "spec_ref": "docs/tasks/task.326.task-320-accepted-residual/task.326.task-320-accepted-residual.md:143"
+  },
+  {
+    "id": "legit-hash-in-quoted-key",
+    "input": "\"ci #x\": 1\nci:\n  docsOnly:\n    enabled: false\n",
+    "direction": "legitimate",
+    "why": "a # inside a quoted key is part of the key (Section 8 control case)",
+    "correct": "accepted",
+    "spec_ref": "docs/tasks/task.326.task-320-accepted-residual/task.326.task-320-accepted-residual.md:234"
+  }
+]
