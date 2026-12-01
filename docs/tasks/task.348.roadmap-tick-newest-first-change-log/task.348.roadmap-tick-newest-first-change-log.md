@@ -448,6 +448,28 @@ None.
 - Critical: any write to an unselected table, or a duplicate version.
 - Non-critical: a refusal that should have been a tick. It fails safe, so fix it forward.
 
+## QA Testing Results
+
+**QA Status**: CONCERNS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-01
+**Quality Score**: 90/100
+**Gate Decision**: CONCERNS
+
+### QA Report
+- **Full Report**: [task.348.qa.1.roadmap-tick-newest-first-change-log.md](./task.348.qa.1.roadmap-tick-newest-first-change-log.md)
+- **Gate File**: [task.348.gate.1.roadmap-tick-newest-first-change-log.yml](./task.348.gate.1.roadmap-tick-newest-first-change-log.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 114
+- **Phases Verified**: 3/3
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+- T348-QA-1 (medium): `configuration.md` says the heading is not passed with the roadmap's own path; it is passed and refused as `usage`.
+- T348-QA-2 (low): `headingAnchors` can issue a duplicate anchor when a heading's own slug ends in `-1`.
+
 ## Change Log
 
 | Date       | Version | Description   | Author      |
@@ -456,6 +478,7 @@ None.
 | 2026-12-01 | 1.1     | Review passed (8/10) — performance criteria rescoped to not-applicable, CI and quick_validate criteria given their evidence location, the all-empty Version column case stated | review-task |
 | 2026-12-01 |         | Status → ready-for-development | review-task |
 | 2026-12-01 |  | Implemented — 9 files, 114 tests | develop |
+| 2026-12-01 |  | QA gate CONCERNS (90/100) — 2 findings | qa-task |
 
 ## Progress Tracking
 
