@@ -1,0 +1,276 @@
+---
+id: task.347
+title: "Task 326's waived residual is closed"
+type: task
+description: "Refuse a skills-config.yaml document-marker row that carries content (`--- {pipeline: …}`), which today reads as the ci and pipeline defaults, and classify the unconfirmed `1. <!-- c` criteria-scan finding before fixing it."
+tags: [ci, skills-config, finalise]
+category: refactoring
+status: planned
+priority: Low
+risk_level: low
+created: 2026-12-01
+updated: 2026-12-01
+estimated_effort_hours: 4
+github_issue: 997
+---
+
+# Technical Task: Task 326's waived residual is closed
+
+**Status:** Planned
+**GitHub Issue**: [#997](https://github.com/Gamaroff/agent-skills/issues/997)
+
+---
+
+## 1. Overview
+
+Close the two findings that task 326's gate 7 waived to a follow-up task (approved by Lorien Gamaroff, 2026-12-01). The first is reproduced: a top-level YAML document-marker row that carries content (`--- {pipeline: {pushRecordCommits: eager}}`) is read as no key, so `skills-config.yaml` silently yields the defaults. The second, the `1. <!-- c` "withoutComments" shape, did not reproduce as described when this task was written, so it is diagnosed before anything is changed.
+
+**Scope**: `writtenKeys` in `shared/resources/ci-tree-equivalence.js` refuses a document-marker row with content, on both the `ci` and the `pipeline` path. The `1. <!-- c` finding is reproduced and classified, and is fixed here only if it is a real wrong answer with a small fix.
+
+---
+
+## 2. Motivation
+
+### Current Problems
+
+1. **A document-marker row with content reads as the pipeline defaults (T326-CR-701, medium).** `RE_NOT_PLAIN_KEY` (`shared/resources/ci-tree-equivalence.js:496`) does not match a row starting with `-`. `parseYamlSubset` drops the row, and `parsePipelineConfig` (`:698`) returns `{ pushRecordCommits: "batched" }`. A file holding `--- {pipeline: {pushRecordCommits: eager}}` asked for `eager`.
+2. **The ci path has the same hole, wider than gate 7 recorded.** Gate 7 says the ci path "already refuses the shape via assertMapping". That holds only when the row is the file's only content. With any second top-level key, `assertMapping` (`:574`) sees a non-empty mapping and passes, and `parseConfig` (`:623`) returns the `ci.docsOnly` defaults. Measured below.
+3. **The `1. <!-- c` finding is recorded with an unverified remedy and a cause that does not hold.** Gate 8 lists "`1. <!-- c` then a fence indented 2 answers none-named via withoutComments" with `remedy: unverified`. The same `none-named` answer appears with no comment at all, so the stated cause is wrong (measured below).
+
+### Benefits
+
+- A configuration that asks for `eager`, or opts out of the docs-only rule, is either read or refused, never silently replaced by the defaults.
+- One rule in `writtenKeys` covers both config paths, as `RE_NOT_PLAIN_KEY` already does for the other non-plain spellings.
+- The second finding is either fixed with a named cause or closed with evidence, rather than left as a recommendation nobody ran.
+
+---
+
+## 3. Technical Background
+
+### Current Architecture
+
+- `writtenKeys(text)` (`shared/resources/ci-tree-equivalence.js:504`) walks the top-level rows and throws a `UsageError` on any row `RE_NOT_PLAIN_KEY` (`:496`, `/^(?:[?:](?:\s|$)|[[{&*!|>%@`]|<<\s*:)/`) matches. A row starting with `-` or `.` is not matched.
+- `topLevelKeys(text, parsed)` (`:524`) feeds both `parseConfig` (`:623`) and `parsePipelineConfig` (`:698`).
+- `assertMapping(text, parsed)` (`:574`) refuses content that parses to no mapping. `parseConfig` calls it; `parsePipelineConfig` does not.
+- Since task 326 (`4feab2e82`), `writtenKeys` tests `raw.trim()` with no trailing-comment strip (`:510-513`).
+
+**Reproduction of T326-CR-701 (run on develop at `27531e201`, 2026-12-01):**
+
+```bash
+command node -e '
+const m=require("./shared/resources/ci-tree-equivalence.js");
+const show=(n,f,t)=>{try{console.log(n,JSON.stringify(f(t)))}catch(e){console.log(n,"THROWS")}};
+show("pipe only",  m.parsePipelineConfig, "--- {pipeline: {pushRecordCommits: eager}}\n");
+show("ci only",    m.parseConfig,         "--- {pipeline: {pushRecordCommits: eager}}\n");
+show("pipe+key",   m.parsePipelineConfig, "--- {pipeline: {pushRecordCommits: eager}}\nother: 1\n");
+show("ci+key",     m.parseConfig,         "--- {ci: {docsOnly: {enabled: false}}}\nother: 1\n");
+show("... +key",   m.parsePipelineConfig, "... {pipeline: {pushRecordCommits: eager}}\nother: 1\n");
+show("bare ---",   m.parsePipelineConfig, "---\npipeline:\n  pushRecordCommits: eager\n");'
+```
+
+| Input | Function | Today |
+| --- | --- | --- |
+| `--- {pipeline: …}` alone | `parsePipelineConfig` | `batched` (defaults) ❌ |
+| `--- {pipeline: …}` alone | `parseConfig` | refused by `assertMapping` ✅ |
+| `--- {pipeline: …}` + `other: 1` | `parsePipelineConfig` | `batched` (defaults) ❌ |
+| `--- {ci: {docsOnly: {enabled: false}}}` + `other: 1` | `parseConfig` | `enabled: true` (defaults) ❌ |
+| `... {pipeline: …}` + `other: 1` | `parsePipelineConfig` | `batched` (defaults) ❌ |
+| bare `---` then a block `pipeline:` (control) | `parsePipelineConfig` | `eager` ✅ |
+
+**Corpus:** no tracked YAML file carries the shape. `git ls-files '*.yaml' '*.yml' | xargs grep -lE '^(---|\.\.\.)[[:space:]]+[^[:space:]]'` returned nothing over 1322 files on 2026-12-01. A bare `---` or `...` row is legitimate and must keep working.
+
+**The `1. <!-- c` finding, probed (2026-12-01, develop at `27531e201`).** It was run through the `reader()` helper in `shared/resources/tests/finalise-rerun-at-head.test.mjs:1181`, in a scratch copy of the suite (removed after). Config `finalise.rerunAtHead: [echo a]`, document `# T / ## Success Criteria / See below. / {block} / ## AC1 x / - \`echo a\` passes / ## Other / None.`:
+
+| `{block}` | Answer |
+| --- | --- |
+| `1. <!-- c` / two-space fence / `  -->` / two-space fence | `none-named` |
+| `1. text` / two-space fence / `  x` / two-space fence (**no comment**) | `none-named` |
+| `1. <!-- c` / three-space fence / `   -->` / three-space fence | `none-named` |
+| `- <!-- c` / two-space fence / `  -->` / two-space fence | `scan-broken` |
+| (empty: no block) | `scan-broken` |
+| column-0 `<!-- c` / fence / `-->` | `scan-broken` |
+
+Because the comment-free `1. text` row gives the same answer, the cause is not `withoutComments` (`shared/resources/finalise-rerun-at-head.js:294`). The likelier cause is that `readCriteriaEntries` (imported from `criteria-section.js`, `finalise-rerun-at-head.js:95`) reads a numbered item in the criteria section as a criterion. Then `entries` is non-empty (`:1102`), the whole-document search is skipped, and a command under a later `## AC1` heading is not searched. That may be correct behaviour. This is **unverified**, and Phase 1 decides it.
+
+### Target Architecture
+
+- `writtenKeys` refuses a top-level row that is a document marker followed by content: `/^(?:---|\.\.\.)\s+\S/`. A bare `---` or `...` row (optionally followed by a comment) is not refused. Both config paths go through `writtenKeys` via `topLevelKeys`, so one rule covers both.
+- The `1. <!-- c` finding ends in one of two states. Either it is fixed, with a named cause and a test. Or it is closed as correct behaviour, with the probe table above, re-run, recorded in the QA report.
+
+### Existing mechanisms this sits beside
+
+`RE_NOT_PLAIN_KEY` is the one refusal for non-plain top-level rows. The new pattern extends that rule (a second alternative or a sibling regex tested in the same place), not a second mechanism. `assertMapping` stays as it is. Adding it to `parsePipelineConfig` would cover only the alone-in-the-file case (table rows 1 and 2), so it is not the fix.
+
+---
+
+## 4. Scope
+
+### In Scope
+
+✅ `writtenKeys` refuses a document-marker row with content, for `ci` and `pipeline`
+✅ Regression tests in `ci-tree-equivalence.test.mjs` and `push-policy.test.mjs`, with bare-marker controls
+✅ Bundled `references/` copies regenerated (`npm run bundle`)
+✅ `docs/reference/configuration.md` and CHANGELOG updated
+✅ Reproduce and classify the `1. <!-- c` finding; fix it only if Phase 1 finds a wrong answer with a small, local fix
+
+### Out of Scope
+
+❌ Multi-document YAML support (a `skills-config.yaml` is one document)
+❌ A rewrite of `readCriteriaEntries` or `criteria-section.js`. If Phase 1 finds a real defect there that needs more than a local fix, file it as its own task
+❌ Changing `assertMapping`
+
+---
+
+## 5. Breaking Changes
+
+### A document-marker row with content is refused
+
+**Before:** `--- {pipeline: {pushRecordCommits: eager}}` reads as the defaults (`batched`), with no message.
+**After:** the same file is refused with a `UsageError` (exit 2) naming the row.
+
+**Affected:** a `skills-config.yaml` that puts content on its `---` or `...` line. No tracked file does (corpus count above).
+
+**Migration path:** move the content to its own line under a bare `---`, as a block mapping:
+
+```yaml
+---
+pipeline:
+  pushRecordCommits: eager
+```
+
+---
+
+## 6. Implementation Plan
+
+> Detailed implementation guide: [task.347.plan.task-326-waived-residual.md](task.347.plan.task-326-waived-residual.md)
+
+### Phase 1: Classify the `1. <!-- c` finding (Risk: Low)
+
+- [ ] Re-run the probe table in § 3 at the branch head, in a scratch copy of the suite, and record it in the QA report
+- [ ] Find what makes the `1.` rows answer `none-named`: read `readCriteriaEntries` in `shared/resources/criteria-section.js` and name the line
+- [ ] Decide whether `none-named` is wrong for that document (a command the document shows as a criterion that is never re-run), and record the decision with its reason
+- [ ] Wrong, with a local fix: add a test that is red first, then fix. Correct, or the fix is not local: record the decision; for the second case, file a task
+
+### Phase 2: Refuse a document-marker row with content (Risk: Low)
+
+- [ ] Add the document-marker refusal next to `RE_NOT_PLAIN_KEY` in `writtenKeys`, with an error that names the row and the migration
+- [ ] Tests red before the change: every ❌ row of the § 3 table refused, on both paths, `---` and `...`
+- [ ] Controls green before and after: a bare `---`, a bare `...`, `--- # comment`, and a block mapping after a bare marker
+- [ ] `npm run bundle`
+
+### Phase 3: Docs and changelog (Risk: Low)
+
+- [ ] `docs/reference/configuration.md` (the not-plain-key paragraph, `:471`): add the document-marker row with content
+- [ ] CHANGELOG `[Unreleased]`: one entry citing (task 347), marked Breaking, naming the refused spelling and the migration
+
+---
+
+## 7. Files Summary
+
+**Core implementation:**
+1. `shared/resources/ci-tree-equivalence.js` — the refusal in `writtenKeys`
+2. `shared/resources/criteria-section.js` or `shared/resources/finalise-rerun-at-head.js` — only if Phase 1 fixes something
+
+**Tests:**
+3. `shared/resources/tests/ci-tree-equivalence.test.mjs` — ci-path cases (beside the T320-CR-602 test, `:3947`)
+4. `shared/resources/tests/push-policy.test.mjs` — pipeline-path cases (beside the T320-CR-602 test, `:1982`)
+5. `shared/resources/tests/finalise-rerun-at-head.test.mjs` — only if Phase 1 fixes something
+
+**Generated:**
+6. `skills/*/references/ci-tree-equivalence.js` and `.agents/skills/*/references/` copies — via `npm run bundle`
+
+**Documentation:**
+7. `docs/reference/configuration.md`
+8. `CHANGELOG.md`
+
+---
+
+## 8. Testing Strategy
+
+**Unit tests:** `command node --test shared/resources/tests/ci-tree-equivalence.test.mjs shared/resources/tests/push-policy.test.mjs`. Each new refusal case is red before Phase 2's change and green after. The bare-marker controls are green throughout.
+
+**Mutation proof:** remove the new pattern; the new refusal tests turn red and the controls stay green. Widen it to refuse a bare `---`; a control turns red.
+
+**Corpus:** run every tracked YAML file through `parseConfig` and `parsePipelineConfig` on develop and on the branch; no answer changes. Record the counts in the QA report.
+
+**Phase 1:** the probe table, re-run at the head with a control that has no comment. Any fix gets a test that is red first.
+
+**Full suite:** `CI=true npm run test:remote`.
+
+---
+
+## 9. Success Criteria
+
+### Functional
+
+- [ ] Every ❌ row of § 3's T326-CR-701 table is refused (exit 2, `UsageError`) by the function in its row, for both `---` and `...`
+- [ ] A bare `---`, a bare `...`, and `--- # comment` before a block mapping are read as today
+- [ ] The `1. <!-- c` finding is either fixed (a named cause, a test red before the fix) or closed with its decision and the re-run probe table recorded in the QA report
+
+### Quality
+
+- [ ] Every new test was red before its change; the red runs are recorded in the QA report
+- [ ] Reverting the new pattern turns a named test red
+- [ ] `npm test` passes under `CI=true`; `npm run bundle` leaves no diff
+
+### Migration
+
+- [ ] The corpus comparison with `develop` (every tracked YAML file through both parses) shows no changed answer, recorded in the QA report
+- [ ] CHANGELOG `[Unreleased]` cites (task 347) and names the refused spelling and the migration
+- [ ] `docs/reference/configuration.md` lists the document-marker row with content among the refused rows
+
+---
+
+## 10. Risk Assessment
+
+### Medium
+
+1. **Refusing a legitimate marker row.** A pattern that also matches `---` followed only by a comment, or trailing spaces, would refuse a valid file. Mitigation: the controls in § 8, and `\s+\S` with a comment excluded. Rollback: revert the commit.
+
+### Low
+
+1. **Phase 1 widens.** The cause may sit in `readCriteriaEntries`, which other engines import. Mitigation: a fix here must be local; anything wider is filed as its own task (§ 4).
+2. **Bundle drift.** Mitigation: `npm run bundle`, checked by CI's bundle-freshness lane.
+
+---
+
+## 11. Rollback Plan
+
+**Immediate (< 1 hour):** revert the merge commit on `develop`. Triggers: a tracked or consumer `skills-config.yaml` refused after merge; any CI lane red on the change.
+
+**Partial:** Phases 1 and 2 are independent. Revert the Phase 1 fix alone if it changes a criteria answer the corpus did not predict.
+
+**Forward fix:** a refusal message that is unclear but correct is fixed forward.
+
+---
+
+## Change Log
+
+<!-- change-log-start -->
+
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
+| 2026-12-01 | 1.0 | Initial draft: task 326's waived residual (T326-CR-701 reproduced and widened to the ci path; the `1. <!-- c` finding probed, cause not confirmed) | create-task |
+
+<!-- change-log-end -->
+
+## Progress Tracking
+
+- [ ] Phase 1: Classify the `1. <!-- c` finding
+- [ ] Phase 2: Refuse a document-marker row with content
+- [ ] Phase 3: Docs and changelog
+
+---
+
+## References
+
+- Task 326: [`task.326.task-320-accepted-residual.md`](../task.326.task-320-accepted-residual/task.326.task-320-accepted-residual.md)
+- Gate 7 (T326-CR-701, waiver): [`task.326.gate.7.task-320-accepted-residual.yml`](../task.326.task-320-accepted-residual/task.326.gate.7.task-320-accepted-residual.yml)
+- Gate 8 (`recommendations.future`): [`task.326.gate.8.task-320-accepted-residual.yml`](../task.326.task-320-accepted-residual/task.326.gate.8.task-320-accepted-residual.yml)
+
+---
+
+## Notes
+
+- QA artifacts land beside this document: `task.347.qa.{N}.task-326-waived-residual.md`, `task.347.gate.{N}.task-326-waived-residual.yml`, and bug reports as `task.347.bug.{N}.{name}.md`.
+- Gate 7 said the ci path "already refuses" this shape. It does only when the row is the file's only content; § 3's table shows the rest.

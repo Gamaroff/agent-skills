@@ -2,7 +2,7 @@
 
 **Purpose:** Central tracking for all task numbers in this repo.
 **Last Updated:** 2026-12-01
-**Next Available Task Number:** **347**
+**Next Available Task Number:** **348**
 
 ## How to use
 
@@ -388,6 +388,7 @@ grep -i "<keyword>" docs/tasks/task-registry.md
 | 344 | [tick-in-pr refuses a --base or --branch that is not a branch name](task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md) | planned | infrastructure | Low | 2026-12-01 | [#992](https://github.com/Gamaroff/agent-skills/issues/992) | task.335 · task.335 DoD 1 security spec challenges: a `--base`/`--branch` that is not a branch name (refspec `develop:refs/heads/main`, single-dash `-m`, `a..b`, `@{-1}`) refused as `usage` before any git call, reusing `pipeline-answers.js` `isRefName`; bundles `pipeline-answers.js` into develop-next/develop-batch · two phases · touches `tick-in-pr.js`, which task.336 also edits |
 | 345 | [develop-next's divergence HALT marks pre-rebase copies](task.345.develop-next-divergence-halt-listing/task.345.develop-next-divergence-halt-listing.md) | planned | refactoring | Low | 2026-12-01 | [#993](https://github.com/Gamaroff/agent-skills/issues/993) | task.335 · CR-701 and CR-401 from gate 7 `recommendations.future`: the divergence HALT lists each side with `--cherry-mark` and `^origin/$BASE`, so an unpushed rebase reads all `=` and an outside push shows `+`; two comments that blamed a refused `drop` now name a crash after a successful one; CR-302 dropped by the owner (HALT kept) · three phases |
 | 346 | [tick-in-pr reads every registry PR note](task.346.tick-in-pr-registry-notes-and-resume-tests/task.346.tick-in-pr-registry-notes-and-resume-tests.md) | planned | infrastructure | Low | 2026-12-01 | [#994](https://github.com/Gamaroff/agent-skills/issues/994) | task.335 · T335-CR-204: `probe` reads every `PR #N merged\|accepted` note in a registry row via a new selector export `mergedPrNotes`; T335-CR-305: the CR-201 resume test gets a follow-on spent-retry refusal, and the CR-301 test asserts `tickCommit` is the re-tick; `defer` variant out of scope (unreachable) · three phases · touches `tick-in-pr.js`, which task.336 also edits |
+| 347 | [Task 326's waived residual is closed](task.347.task-326-waived-residual/task.347.task-326-waived-residual.md) | planned | refactoring | Low | 2026-12-01 | [#997](https://github.com/Gamaroff/agent-skills/issues/997) | task.326 · gate 7 waiver: T326-CR-701, a `--- {pipeline: …}` / `... {…}` document-marker row read as the defaults, on the pipeline path and (with a second key) the ci path too, refused in `writtenKeys`; the `1. <!-- c` finding probed first (cause not `withoutComments`; classify, fix only if local) · three phases |
 
 - **Tasks 145 and 146 are task.144's observation follow-ups (obs #168, #169)**, filed 2026-09-24 — one shippable unit each, independent of each other. **145** makes review check that a criterion's stated outcome is one the deciding function can return (task.144's accept-all fixture was promised `present-but-inert` and could only score `absent`); **146** makes a fix to an identity rule prove both directions, because task.144's record key was patched once per direction for four QA cycles. Both are prose checks held by a population test; neither touches runtime code. Each observation is set `actioned` when its task's PR merges.
 
