@@ -5,11 +5,12 @@ type: task
 description: "Close the three findings the owner accepted at task 320's QA loop limit: a comment opener inside an HTML block that hides a fenced heading, an exact ci or pipeline key behind `?` or an alias that reads as the defaults, and a closed comment holding a fence marker that is refused."
 tags: [finalise, ci, skills-config]
 category: refactoring
-status: ready-for-review
+status: accepted
 priority: Low
 risk_level: low
 created: 2026-11-26
 updated: 2026-12-01
+completed_date: 2026-12-01
 estimated_effort_hours: 4
 github_issue: 995
 pr_number: 996
@@ -17,7 +18,7 @@ pr_number: 996
 
 # Technical Task: Task 320's accepted residual is closed
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.326.review.1.task-320-accepted-residual.md` implemented 2026-12-01
 **GitHub Issue**: [#995](https://github.com/Gamaroff/agent-skills/issues/995)
 
@@ -299,36 +300,31 @@ YAML file is refused. Steps: revert the phase's commit, run `npm run bundle`, re
 ### Key Findings
 Cycle 8 re-entered QA after DoD 1. The dead trailing-comment strip is removed with no change in behaviour, and the configuration reference states the refusal. One low docs cleanup is advisory. T326-CR-701 stays waived to a follow-up task.
 
-## Definition of Done - Gaps Identified
+## Definition of Done - PASSED ✅
 
-**Status:** IN PROGRESS
+**Status:** ACCEPTED
 
-### QA Gate Status
+### QA Report Summary
 
-**QA Report**: `task.326.qa.7.task-320-accepted-residual.md`
-**Gate File**: `task.326.gate.7.task-320-accepted-residual.yml`
-**Gate Status**: WAIVED (approved by Lorien Gamaroff, 2026-12-01)
-**Quality Score**: 90/100
+**QA Report**: `task.326.qa.8.task-320-accepted-residual.md`
+**Gate File**: `task.326.gate.8.task-320-accepted-residual.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100
+**PR Review**: `task.326.pr-review.2.task-320-accepted-residual.md` — APPROVE
 
-### Missing Criteria:
+All Definition of Done criteria have been verified (DoD run 2; run 1's two gaps were closed by `4feab2e82` and `aaa7ade30`):
 
-1. **Acceptance Criteria:**
-   - [ ] Criterion #7: the trailing-comment strip in `writtenKeys` (`shared/resources/ci-tree-equivalence.js:510`) has no test that goes red on its revert; `RE_NOT_PLAIN_KEY` now decides every case first, so the strip is dead.
+✅ **Acceptance Criteria:** 11/11 met (4 re-judged, 7 carried from run 1; #8 graded from CI)
+✅ **Tests & PR:** PR #996; 180/180 in the two engine suites at head; CI green on `7966d6f00` (all 6 checks, `test` after one recorded re-run of an unrelated red)
+✅ **Documentation:** `docs/reference/configuration.md:471` states the refusal; CHANGELOG `[Unreleased]` cites (task 326)
+✅ **Security Review:** PASS — probe plan re-run at head: 220 executed, 0 reproduced, 0 escaped
+✅ **Compliance Review:** NOT_APPLICABLE — internal parsers only
 
-2. **Documentation:**
-   - [ ] `docs/reference/configuration.md:471` does not state that every top-level key that is not plain is refused (alias, explicit `?` with a comment, merge key, flow collection, block scalar).
+**Carried forward:** T326-CR-701 (waived at gate 7) and the `1. <!-- c` withoutComments shape go to one follow-up task.
 
-### Next Steps:
+**Task marked as ACCEPTED on:** 2026-12-01
 
-- Remove the dead strip from `writtenKeys` (a code change: one QA cycle before /finalise re-runs)
-- Update the configuration reference to describe the delivered rule (document-only)
-- Re-run /finalise
-
-**Estimated Effort:** Small (under 1 hour), plus one QA cycle
-
-**Gap Report Generated:** 2026-12-01
-
-**Detailed Verification Log:** See `task.326.dod.1.task-320-accepted-residual.md` for complete verification evidence and timestamps.
+**Detailed Verification Log:** See `task.326.dod.2.task-320-accepted-residual.md` for complete verification evidence and timestamps. Run 1's gap report is `task.326.dod.1.task-320-accepted-residual.md`.
 <!-- change-log-start -->
 ## Change Log
 
@@ -363,6 +359,7 @@ Cycle 8 re-entered QA after DoD 1. The dead trailing-comment strip is removed wi
 | 2026-12-01 |  | PR review CONCERNS: overview, target architecture, Phase 1 and Breaking Changes brought into line with the delivered contract; pr_number added (PC-1 to PC-4) | review-pr |
 | 2026-12-01 |  | DoD incomplete — 2 gaps identified (criterion #7, configuration reference) | finalise |
 | 2026-12-01 |  | QA gate PASS (100/100) — 0 findings; DoD 1 gaps closed (cycle 8) | qa-task |
+| 2026-12-01 | 1.2 | DoD passed — accepted (PR #996) | finalise |
 <!-- change-log-end -->
 
 ## Progress Tracking
