@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+## [v0.72.0] - 2026-12-01
+
 ### Added
 
 - **A roadmap tick no longer needs a Change Log in the roadmap (task 341).** New key
