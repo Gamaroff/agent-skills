@@ -659,13 +659,18 @@ merge gate (Step 3) and acceptance record (Step 4) verbatim per item:
    - **`source: roadmap`** — tick the row and append its Change Log row with `roadmap-tick.js`,
      exactly as `develop-next` Step 4 § `item.source` = `roadmap` step 1 says (the two Write-tool
      files, the fenced block, and what each `reason` routes to), with the script at
-     `.agents/skills/develop-batch/references/roadmap-tick.js`. Exit 1 halts the item with
+     `.agents/skills/develop-batch/references/roadmap-tick.js` — including its `{roadmapChangeLog}`
+     input, `developNext.roadmapChangeLog` (task.341). Exit 1 halts the item with
      `merged: true, ticked: false`; `already` commits when `git diff --quiet HEAD -- <roadmapPath>`
+     (plus the `roadmapChangeLog` file when it is a path)
      reports a difference (an uncommitted tick), and otherwise makes no commit and still pushes. If an epic
      completed, update the roadmap's status-snapshot table and the epic's section header the way
      prior completed epics are recorded. Commit and push:
      ```bash
-     git add <roadmapPath>
+     # The roadmap, plus the developNext.roadmapChangeLog file when that key is a path (task.341);
+     # <roadmapChangeLog> is empty when the key is unset. An array, never ${X:+…} (zsh, obs #202).
+     ADD=("<roadmapPath>"); case "<roadmapChangeLog>" in ""|none) ;; *) ADD+=("<roadmapChangeLog>") ;; esac
+     git add "${ADD[@]}"
      git commit -m "docs(roadmap): tick <id> [x] — <short summary>"
      [ "$(bash .agents/skills/develop-batch/references/push-policy.sh --site tick)" = defer ] || git push origin <baseBranch>
      ```

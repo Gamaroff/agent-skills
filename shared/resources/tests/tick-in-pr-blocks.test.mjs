@@ -100,9 +100,25 @@ const BIND = {
   "{pr}": "7",
   "{prUrl}": "https://example.invalid/pr/7",
   "{detail}": "QA PASS 95/100",
+  // developNext.roadmapChangeLog, unset: the blocks receive it empty (task.341).
+  "{roadmapChangeLog}": "",
 };
-const bind = (b) =>
-  Object.entries(BIND).reduce((s, [k, v]) => s.replaceAll(k, v), b);
+const bind = (b, over = {}) =>
+  Object.entries({ ...BIND, ...over }).reduce(
+    (s, [k, v]) => s.replaceAll(k, v),
+    b,
+  );
+const HISTORY = "docs/development/roadmap-history.md";
+const HISTORY_TEXT = [
+  "# Roadmap history",
+  "",
+  "## Change Log",
+  "",
+  "| Date | Change |",
+  "| --- | --- |",
+  "| 2026-01-01 | History moved out of the roadmap |",
+  "",
+].join("\n");
 
 const ROADMAP_TEXT = [
   "# Roadmap",
@@ -153,6 +169,7 @@ function fixture(t) {
   mkdirSync(join(wt, "docs/development"), { recursive: true });
   mkdirSync(join(wt, "docs/tasks/task.1.x"), { recursive: true });
   writeFileSync(join(wt, ROADMAP), ROADMAP_TEXT);
+  writeFileSync(join(wt, HISTORY), HISTORY_TEXT);
   writeFileSync(
     join(wt, "docs/tasks/task.1.x/task.1.x.md"),
     "---\nstatus: accepted\n---\n",
@@ -815,4 +832,70 @@ test("Step 4 in-task-pr block HALTs on an unsubstituted input, writing nothing",
   assert.equal(r.code, 1);
   assert.match(r.out, /^HALT: /);
   assert.equal(f.state().ticked, false);
+});
+
+// ── developNext.roadmapChangeLog (task.341) ──────────────────────────────────
+
+test("the tick block in path mode: one commit holding the roadmap and the history file, the log row in the history file", (t) => {
+  const f = fixture(t);
+  f.writeTickFiles();
+  const r = f.sh(bind(blocks().tick, { "{roadmapChangeLog}": HISTORY }));
+  assert.equal(r.code, 0, r.out + r.err);
+  const head = f.g("rev-parse", "HEAD");
+  assert.equal(f.state().tickCommit, head);
+  assert.deepEqual(
+    f.g("diff", "--name-only", "HEAD^", "HEAD").split("\n").sort(),
+    [HISTORY, ROADMAP].sort(),
+  );
+  assert.equal(leadRows(readFileSync(join(f.wt, HISTORY), "utf8")).length, 1);
+  const roadmap = readFileSync(join(f.wt, ROADMAP), "utf8");
+  assert.equal(
+    leadRows(roadmap).length,
+    0,
+    "no log row in the roadmap's own table",
+  );
+  assert.match(roadmap, /- \[x\] \*\*T1\*\*/);
+  assert.equal(
+    f.g("status", "--porcelain", "--untracked-files=no"),
+    "",
+    "nothing left unstaged",
+  );
+});
+
+test("the tick block in `none` mode: the row ticked, no log row anywhere, one file in the commit", (t) => {
+  const f = fixture(t);
+  f.writeTickFiles();
+  const r = f.sh(bind(blocks().tick, { "{roadmapChangeLog}": "none" }));
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, /"reason":"ticked-no-log"/);
+  assert.deepEqual(f.g("diff", "--name-only", "HEAD^", "HEAD").split("\n"), [
+    ROADMAP,
+  ]);
+  assert.equal(leadRows(readFileSync(join(f.wt, ROADMAP), "utf8")).length, 0);
+  assert.equal(readFileSync(join(f.wt, HISTORY), "utf8"), HISTORY_TEXT);
+});
+
+test("Step 4 in-task-pr in `none` mode: merged with no in-PR tick → would-tick-no-log routes to ROUTE pr", (t) => {
+  const f = fixture(t);
+  mergeItem(f, { tickCommit: null });
+  const r = f.sh(bind(step4Block(), { "{roadmapChangeLog}": "none" }));
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, /"reason":"would-tick-no-log"/);
+  assert.match(r.out, /^ROUTE pr: no in-PR tick was committed/m);
+  assert.equal(f.state().ticked, false);
+  assert.equal(readFileSync(join(f.wt, ROADMAP), "utf8"), ROADMAP_TEXT);
+});
+
+test("Step 4 in-task-pr in path mode: the two-file tick arrived with the merge → TICKED", (t) => {
+  const f = fixture(t);
+  f.writeTickFiles();
+  assert.equal(
+    f.sh(bind(blocks().tick, { "{roadmapChangeLog}": HISTORY })).code,
+    0,
+  );
+  mergeItem(f);
+  const r = f.sh(bind(step4Block(), { "{roadmapChangeLog}": HISTORY }));
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, /^TICKED:/m);
+  assert.equal(f.state().ticked, true);
 });

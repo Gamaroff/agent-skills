@@ -607,6 +607,22 @@ describe(
           commitLocal: true,
           label: "committed locally, not pushed",
         },
+        // task.341: developNext.roadmapChangeLog is a path, and the engine crashed between its two
+        // writes — the log file is dirty, the roadmap is clean. Not inferred from: halt.
+        {
+          item: "T12",
+          want: "uncommitted",
+          changeLog: "docs/history/log.md",
+          dirtyLog: true,
+          label: "change-log file edited, not committed",
+        },
+        // Calibration for the case above: the same dirty file with the key unset is not watched.
+        {
+          item: "T12",
+          want: "not-ticked",
+          dirtyLog: true,
+          label: "an unwatched file edited",
+        },
         {
           item: "T9",
           want: "ticked",
@@ -650,9 +666,20 @@ describe(
                 "docs/development/roadmap-history.md",
                 "# Roadmap History\n\n## PHASE 0 — archived\n\n- [x] **T11** Archived row · deps: none\n",
               );
+            write(
+              fx.work,
+              "docs/history/log.md",
+              "# Log\n\n## Change Log\n\n| Date | Change |\n| --- | --- |\n",
+            );
             git(fx.work, "add", "-A");
             git(fx.work, "commit", "-q", "-m", "roadmap");
             git(fx.work, "push", "-q", "origin", "develop");
+            if (c.dirtyLog)
+              write(
+                fx.work,
+                "docs/history/log.md",
+                "# Log\n\n## Change Log\n\n| Date | Change |\n| --- | --- |\n| 2026-01-01 | x |\n",
+              );
             // T12 is ticked locally only: left uncommitted (dirty) or committed and never pushed.
             if (c.dirty || c.commitLocal)
               write(
@@ -681,6 +708,8 @@ describe(
               {
                 "<baseBranch>": c.base ?? "develop",
                 "<roadmapPath>": c.roadmap ?? "docs/development/roadmap.md",
+                // developNext.roadmapChangeLog (task.341): empty when unset.
+                "<roadmapChangeLog>": c.changeLog ?? "",
                 "<item>": c.item,
                 "$PWD/.agents/skills/develop-next/scripts/select-next.mjs":
                   c.selector ?? SELECTOR,

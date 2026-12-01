@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+### Added
+
+- **A roadmap tick no longer needs a Change Log in the roadmap (task 341).** New key
+  `developNext.roadmapChangeLog`: unset keeps today's behaviour; `none` ticks the row and writes no
+  log row (`roadmap-tick.js --change-log none` answers `ticked-no-log`, and `would-tick-no-log` under
+  `--check`); a repository-relative path puts the log row in that file's Change Log table, written
+  before the roadmap and committed with it. A path file with several Change Log tables is refused
+  with `ambiguous-change-log`, and a path outside the repository is refused as `usage`. A roadmap
+  write that fails after the log row landed answers `partial-write`, which a re-run finishes without
+  a second log row. `tick-in-pr.js` takes `--log-file` so `probe`, `needs-rebase`, `drop`
+  and `refusal` cover both files, and every develop-next / develop-batch tick call and tick commit
+  passes the key.
+
 ## [v0.71.0] - 2026-11-30
 
 ### Fixed

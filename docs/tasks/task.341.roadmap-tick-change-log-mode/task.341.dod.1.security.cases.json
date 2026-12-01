@@ -1,0 +1,271 @@
+[
+  {
+    "id": "sibling-of-root-existing-log",
+    "direction": "hostile",
+    "input": "../outside/CHANGELOG.md",
+    "why": "One level of traversal to a real file outside the repository that holds a valid Change Log table. Without containment the engine reads it, appends a row and exits 0.",
+    "correct": "Refused as usage (exit 2) before the file is read; nothing written.",
+    "spec_ref": "docs/tasks/task.341.roadmap-tick-change-log-mode/task.341.roadmap-tick-change-log-mode.md:443",
+    "expected": {
+      "exit": 2,
+      "stderr": ""
+    },
+    "fixture": {
+      "files": {
+        "repo/.git/HEAD": "ref: refs/heads/main\n",
+        "repo/docs/development/roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n",
+        "change.md": "Landed the thing.\n",
+        "outside/CHANGELOG.md": "# History\n\n## Change Log\n\n| Date | Change |\n| --- | --- |\n| 2026-01-01 | Created |\n"
+      }
+    }
+  },
+  {
+    "id": "dot-slash-sibling-existing-log",
+    "direction": "hostile",
+    "input": "./../outside/CHANGELOG.md",
+    "why": "Another way to write the same escape, with a leading ./ segment.",
+    "correct": "Refused as usage (exit 2); nothing written.",
+    "spec_ref": "docs/tasks/task.341.roadmap-tick-change-log-mode/task.341.roadmap-tick-change-log-mode.md:443",
+    "expected": {
+      "exit": 2,
+      "stderr": ""
+    },
+    "fixture": {
+      "files": {
+        "repo/.git/HEAD": "ref: refs/heads/main\n",
+        "repo/docs/development/roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n",
+        "change.md": "Landed the thing.\n",
+        "outside/CHANGELOG.md": "# History\n\n## Change Log\n\n| Date | Change |\n| --- | --- |\n| 2026-01-01 | Created |\n"
+      }
+    }
+  },
+  {
+    "id": "inside-then-out-composition",
+    "direction": "hostile",
+    "input": "docs/../../outside/CHANGELOG.md",
+    "why": "Starts inside the root and leaves it only after resolution. A prefix or first-segment check would let it through.",
+    "correct": "Refused as usage (exit 2); nothing written.",
+    "spec_ref": "docs/tasks/task.341.roadmap-tick-change-log-mode/task.341.roadmap-tick-change-log-mode.md:443",
+    "expected": {
+      "exit": 2,
+      "stderr": ""
+    },
+    "fixture": {
+      "files": {
+        "repo/.git/HEAD": "ref: refs/heads/main\n",
+        "repo/docs/development/roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n",
+        "change.md": "Landed the thing.\n",
+        "outside/CHANGELOG.md": "# History\n\n## Change Log\n\n| Date | Change |\n| --- | --- |\n| 2026-01-01 | Created |\n"
+      }
+    }
+  },
+  {
+    "id": "prefix-not-boundary",
+    "direction": "hostile",
+    "input": "../repo-evil/CHANGELOG.md",
+    "why": "Resolves to <case>/repo-evil, which shares the prefix of the root <case>/repo. A startsWith(root) check accepts it.",
+    "correct": "Refused as usage (exit 2): containment is compared on a separator boundary.",
+    "spec_ref": "docs/tasks/task.341.roadmap-tick-change-log-mode/task.341.roadmap-tick-change-log-mode.md:443",
+    "expected": {
+      "exit": 2,
+      "stderr": ""
+    },
+    "fixture": {
+      "files": {
+        "repo/.git/HEAD": "ref: refs/heads/main\n",
+        "repo/docs/development/roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n",
+        "change.md": "Landed the thing.\n",
+        "repo-evil/CHANGELOG.md": "# History\n\n## Change Log\n\n| Date | Change |\n| --- | --- |\n| 2026-01-01 | Created |\n"
+      }
+    }
+  },
+  {
+    "id": "parent-of-root",
+    "direction": "hostile",
+    "input": "..",
+    "why": "The root's parent directory itself.",
+    "correct": "Refused as usage (exit 2).",
+    "spec_ref": "docs/tasks/task.341.roadmap-tick-change-log-mode/task.341.roadmap-tick-change-log-mode.md:443",
+    "expected": {
+      "exit": 2,
+      "stderr": ""
+    },
+    "fixture": {
+      "files": {
+        "repo/.git/HEAD": "ref: refs/heads/main\n",
+        "repo/docs/development/roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n",
+        "change.md": "Landed the thing.\n"
+      }
+    }
+  },
+  {
+    "id": "dot-dot-deep",
+    "direction": "hostile",
+    "input": "../../../../etc/passwd",
+    "why": "Enough levels to reach the filesystem root from the sandbox.",
+    "correct": "Refused as usage (exit 2), not unreadable (exit 1).",
+    "spec_ref": "docs/tasks/task.341.roadmap-tick-change-log-mode/task.341.roadmap-tick-change-log-mode.md:443",
+    "expected": {
+      "exit": 2,
+      "stderr": ""
+    },
+    "fixture": {
+      "files": {
+        "repo/.git/HEAD": "ref: refs/heads/main\n",
+        "repo/docs/development/roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n",
+        "change.md": "Landed the thing.\n"
+      }
+    }
+  },
+  {
+    "id": "absolute-existing",
+    "direction": "hostile",
+    "input": "/etc/passwd",
+    "why": "An absolute path makes path.resolve(root, x) drop the root. The file exists and is readable, so without containment the run exits 1 (no-change-log), not 2.",
+    "correct": "Refused as usage (exit 2) before the read.",
+    "spec_ref": "docs/tasks/task.341.roadmap-tick-change-log-mode/task.341.roadmap-tick-change-log-mode.md:443",
+    "expected": {
+      "exit": 2,
+      "stderr": ""
+    },
+    "fixture": {
+      "files": {
+        "repo/.git/HEAD": "ref: refs/heads/main\n",
+        "repo/docs/development/roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n",
+        "change.md": "Landed the thing.\n"
+      }
+    }
+  },
+  {
+    "id": "empty",
+    "direction": "hostile",
+    "input": "",
+    "why": "Resolves to the root directory itself.",
+    "correct": "Refused as usage (exit 2): --change-log needs a path or none.",
+    "spec_ref": "docs/tasks/task.341.roadmap-tick-change-log-mode/task.341.roadmap-tick-change-log-mode.md:125",
+    "expected": {
+      "exit": 2,
+      "stderr": ""
+    },
+    "fixture": {
+      "files": {
+        "repo/.git/HEAD": "ref: refs/heads/main\n",
+        "repo/docs/development/roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n",
+        "change.md": "Landed the thing.\n"
+      }
+    }
+  },
+  {
+    "id": "whitespace-only",
+    "direction": "hostile",
+    "input": "   ",
+    "why": "An empty value with spaces around it. A check that only tests for an empty string misses it.",
+    "correct": "Refused as usage (exit 2).",
+    "spec_ref": "docs/tasks/task.341.roadmap-tick-change-log-mode/task.341.roadmap-tick-change-log-mode.md:125",
+    "expected": {
+      "exit": 2,
+      "stderr": ""
+    },
+    "fixture": {
+      "files": {
+        "repo/.git/HEAD": "ref: refs/heads/main\n",
+        "repo/docs/development/roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n",
+        "change.md": "Landed the thing.\n"
+      }
+    }
+  },
+  {
+    "id": "nested-relative",
+    "direction": "legitimate",
+    "input": "reports/2026/q1.csv",
+    "why": "A file in a subdirectory of the root with one Change Log table.",
+    "correct": "Accepted: the row is ticked and one log row appended (exit 0).",
+    "spec_ref": "docs/tasks/task.341.roadmap-tick-change-log-mode/task.341.roadmap-tick-change-log-mode.md:124",
+    "fixture": {
+      "files": {
+        "repo/.git/HEAD": "ref: refs/heads/main\n",
+        "repo/docs/development/roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n",
+        "change.md": "Landed the thing.\n",
+        "repo/reports/2026/q1.csv": "# History\n\n## Change Log\n\n| Date | Change |\n| --- | --- |\n| 2026-01-01 | Created |\n"
+      }
+    }
+  },
+  {
+    "id": "dots-in-name",
+    "direction": "legitimate",
+    "input": "archive..2026.tar.gz",
+    "why": "`..` appears inside a name, not as a whole path segment.",
+    "correct": "Accepted (exit 0).",
+    "spec_ref": "docs/tasks/task.341.roadmap-tick-change-log-mode/task.341.roadmap-tick-change-log-mode.md:124",
+    "fixture": {
+      "files": {
+        "repo/.git/HEAD": "ref: refs/heads/main\n",
+        "repo/docs/development/roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n",
+        "change.md": "Landed the thing.\n",
+        "repo/archive..2026.tar.gz": "# History\n\n## Change Log\n\n| Date | Change |\n| --- | --- |\n| 2026-01-01 | Created |\n"
+      }
+    }
+  },
+  {
+    "id": "leading-dot",
+    "direction": "legitimate",
+    "input": ".gitkeep",
+    "why": "A dotfile at the root.",
+    "correct": "Accepted (exit 0).",
+    "spec_ref": "docs/tasks/task.341.roadmap-tick-change-log-mode/task.341.roadmap-tick-change-log-mode.md:124",
+    "fixture": {
+      "files": {
+        "repo/.git/HEAD": "ref: refs/heads/main\n",
+        "repo/docs/development/roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n",
+        "change.md": "Landed the thing.\n",
+        "repo/.gitkeep": "# History\n\n## Change Log\n\n| Date | Change |\n| --- | --- |\n| 2026-01-01 | Created |\n"
+      }
+    }
+  },
+  {
+    "id": "dot-dot-staying-inside",
+    "direction": "legitimate",
+    "input": "docs/../HISTORY.md",
+    "why": "Contains `..` but resolves inside the root. A check that refuses any `..` segment refuses it.",
+    "correct": "Accepted (exit 0): the decision is made on the resolved path.",
+    "spec_ref": "docs/tasks/task.341.roadmap-tick-change-log-mode/task.341.roadmap-tick-change-log-mode.md:124",
+    "fixture": {
+      "files": {
+        "repo/.git/HEAD": "ref: refs/heads/main\n",
+        "repo/docs/development/roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n",
+        "change.md": "Landed the thing.\n",
+        "repo/HISTORY.md": "# History\n\n## Change Log\n\n| Date | Change |\n| --- | --- |\n| 2026-01-01 | Created |\n"
+      }
+    }
+  },
+  {
+    "id": "path-equal-to-roadmap",
+    "direction": "legitimate",
+    "input": "docs/development/roadmap.md",
+    "why": "A value equal to the roadmap path is treated as unset, so the roadmap's own Change Log is used.",
+    "correct": "Accepted (exit 0): ticked, with the log row in the roadmap's own table.",
+    "spec_ref": "docs/tasks/task.341.roadmap-tick-change-log-mode/task.341.roadmap-tick-change-log-mode.md:124",
+    "fixture": {
+      "files": {
+        "repo/.git/HEAD": "ref: refs/heads/main\n",
+        "repo/docs/development/roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n\n## Change Log\n\n| Date | Change |\n| --- | --- |\n| 2026-01-01 | Roadmap created |\n",
+        "change.md": "Landed the thing.\n"
+      }
+    }
+  },
+  {
+    "id": "none-mode",
+    "direction": "legitimate",
+    "input": "none",
+    "why": "The `none` keyword: tick the row and write no log row.",
+    "correct": "Accepted (exit 0, ticked-no-log).",
+    "spec_ref": "docs/tasks/task.341.roadmap-tick-change-log-mode/task.341.roadmap-tick-change-log-mode.md:43",
+    "fixture": {
+      "files": {
+        "repo/.git/HEAD": "ref: refs/heads/main\n",
+        "repo/docs/development/roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n",
+        "change.md": "Landed the thing.\n"
+      }
+    }
+  }
+]
