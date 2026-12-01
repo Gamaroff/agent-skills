@@ -484,67 +484,35 @@ function topLevelKey(line) {
 }
 
 /**
+ * A top-level row that is not a plain key: it starts with a YAML indicator, which no plain scalar can
+ * (an explicit `?` key, an alias, an anchor, a tag, a flow collection, a block scalar, a directive), or it
+ * is a merge key. Each of these writes a key this reader cannot see, and a key read as absent let its
+ * block fall back to the defaults. Listing the spellings one by one never closed the class: every review
+ * found one more (T320-CR-602, T326-CR-104, 203, 303, 305, 402, 502 to 504). The grammar closes it, as a
+ * plain scalar cannot start with an indicator. A list row (`- x`) is the value of the key above it, and so
+ * is a row that goes on with a flow collection (`,`, `]`, `}`): the collection was opened as a value, since a
+ * row that opens one is refused (the multi-line `access: {` of a tracked fixture, found by the corpus).
+ */
+const RE_NOT_PLAIN_KEY = /^(?:[?:](?:\s|$)|[[{&*!|>%@`]|<<\s*:)/;
+
+/**
  * The keys the file writes at its top level: every key row of the source at the first row's indent or under
  * it. The parse has fewer: it stops at a row it does not read (the text of a block scalar), and what stood
- * after it was neither read nor refused (task 320). A lone CR ends a line here, and an anchor, a tag or the
- * `?` of an explicit key stands before one, as they do in YAML and not in the parse.
+ * after it was neither read nor refused (task 320). A lone CR ends a line here, as it does in YAML and not
+ * in the parse. A top-level row that is not a plain key is refused, not read as no key (`RE_NOT_PLAIN_KEY`).
  */
 function writtenKeys(text) {
   const rows = significantLines(text.replace(/\r(?!\n)/g, "\n"));
   const indent = (l) => l.length - l.trimStart().length;
   const keys = [];
-  // An alias key (`*k :`) is the scalar its anchor names, and an anchor names what its LATEST definition
-  // before the alias says. Only one definition is read: a plain key on a top-level row (`&k ci: 1`, or a
-  // value `a: &k ci`). Any other definition, at any depth (a tag, a flow or nested value, a non-key
-  // scalar), leaves the anchor unknown, and an alias key on an unknown anchor is refused rather than
-  // read as no key: read as no key, its block fell back to the defaults (T320-CR-602, T326-CR-104).
-  const anchors = new Map();
-  // A value is one scalar only when it is a whole key-grammar scalar and the next row does not continue
-  // it: `ci:x`, and `ci` above an indented `more`, are other scalars to YAML (T326-CR-203).
-  const scalar = (value, next) =>
-    next !== undefined && indent(next) > indent(rows[0])
-      ? null
-      : ((/^(?:"([^"]+)"|'([^']+)'|([\w.-]+))$/.exec(value) ?? [])
-          .slice(1)
-          .find((s) => s !== undefined) ?? null);
-  for (const [n, raw] of rows.entries()) {
+  for (const raw of rows) {
+    if (indent(raw) > indent(rows[0])) continue;
     const row = withoutTrailingComment(raw).trim();
-    const top = indent(raw) <= indent(rows[0]);
-    if (top) {
-      // A key this reader cannot see on its row is refused, not read as no key (T326-CR-303, 305): a `?`
-      // whose key stands on the next row (bare, behind a comment, a tag or an anchor, or a block scalar),
-      // and a merge key, whose keys are another mapping's.
-      if (/^\?(?:\s+(?:[&!]\S*\s*)*(?:[|>][-+0-9]*)?)?$/.test(row))
-        throw new UsageError(
-          `${CONFIG_BASENAME} has a top-level ? key that is not written on its row; write the key plainly`,
-        );
-      const key = row
-        .replace(/^\?\s+(.*)/, "$1:")
-        .replace(/^(?:[&!]\S*\s+)+/, "");
-      // after the ? unwrap and the tag and anchor strip, as the key itself is read (T326-CR-402)
-      if (/^<<\s*:(?:\s|$)/.test(key))
-        throw new UsageError(
-          `${CONFIG_BASENAME} has a top-level merge key <<; write the keys plainly`,
-        );
-      const alias = /^\*([^\s,[\]{}]+?)\s*:(?:\s|$)/.exec(key);
-      if (alias) {
-        if (!anchors.has(alias[1]) || anchors.get(alias[1]) === null)
-          throw new UsageError(
-            `${CONFIG_BASENAME} has the alias key *${alias[1]} at its top level, and its anchor is not a plain key on a top-level row; write the key plainly`,
-          );
-        keys.push(anchors.get(alias[1]));
-      } else if (topLevelKey(key) !== null) keys.push(topLevelKey(key));
-    }
-    const onKey = top ? /^&([^\s,[\]{}]+)\s+(.+)$/.exec(row) : null;
-    const onValue = top ? /:\s+&([^\s,[\]{}]+)\s+(.+)$/.exec(row) : null;
-    const plain =
-      onKey && topLevelKey(onKey[2]) !== null
-        ? [onKey[1], topLevelKey(onKey[2])]
-        : onValue && scalar(onValue[2], rows[n + 1]) !== null
-          ? [onValue[1], scalar(onValue[2], rows[n + 1])]
-          : null;
-    for (const m of row.matchAll(/(?:^|[\s[{,])&([^\s,[\]{}]+)/g))
-      anchors.set(m[1], plain && plain[0] === m[1] ? plain[1] : null);
+    if (RE_NOT_PLAIN_KEY.test(row))
+      throw new UsageError(
+        `${CONFIG_BASENAME} has a top-level row that is not a plain key (${JSON.stringify(row.slice(0, 40))}): an explicit ? key, an alias, an anchor, a tag, a merge key or a flow collection is not read here; write the key plainly`,
+      );
+    if (topLevelKey(row) !== null) keys.push(topLevelKey(row));
   }
   return keys;
 }

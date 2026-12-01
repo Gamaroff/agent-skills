@@ -5,7 +5,7 @@ type: task
 description: "Close the three findings the owner accepted at task 320's QA loop limit: a comment opener inside an HTML block that hides a fenced heading, an exact ci or pipeline key behind `?` or an alias that reads as the defaults, and a closed comment holding a fence marker that is refused."
 tags: [finalise, ci, skills-config]
 category: refactoring
-status: in-progress
+status: ready-for-review
 priority: Low
 risk_level: low
 created: 2026-11-26
@@ -16,7 +16,7 @@ github_issue: 995
 
 # Technical Task: Task 320's accepted residual is closed
 
-**Status:** In Progress
+**Status:** Ready for Review
 **Review**: ✅ All review recommendations from `task.326.review.1.task-320-accepted-residual.md` implemented 2026-12-01
 **GitHub Issue**: [#995](https://github.com/Gamaroff/agent-skills/issues/995)
 
@@ -219,7 +219,7 @@ alone.
 **Functional:**
 
 - [ ] A criteria section whose HTML block holds a column-0 `<!--`, then a fence holding `## y`, then a listed command, is refused, with and without a later closer (T320-CR-601)
-- [ ] A closed comment holding a fence marker, indented 1–3 spaces or in a list item, answers as the column-0 form does (T320-CR-603)
+- [ ] A closed comment holding a fence marker, indented 1–3 spaces at document level, answers as the column-0 form does (T320-CR-603); one opened on a list-item marker line is read as `develop` reads it and is refused (T326-CR-501, amended 2026-12-01 by user decision)
 - [ ] An exact `ci` or `pipeline` key behind `?` with a comment, or as an alias, is refused (T320-CR-602)
 - [ ] The DoD 2 probe plan of task 320 runs 194 cases with 0 reproduced and 0 over-blocked, recorded in the QA report
 - [ ] Every T320-CR-501 assertion in `finalise-rerun-at-head.test.mjs` holds unchanged, and a list-item opener whose only closer stands after the item ends answers `scan-broken` (held by that test)
@@ -303,6 +303,8 @@ The cycle-4 fixes hold. Still open: a `2.` line that cannot start a list item is
 | 2026-12-01 |  | QA findings fixed — T326-CR-401, 402, 1 new test and 4 cases; cycle 4; Status → ready-for-review | qa-fix |
 | 2026-12-01 |  | QA gate FAIL (50/100) — 4 findings; loop limit reached | qa-task |
 | 2026-12-01 |  | Status → in-progress | qa-task |
+| 2026-12-01 |  | Success criterion 2 amended: a list-item comment opener is read as on develop and refused (T326-CR-501; user decision at the loop-limit escalation) | develop-task |
+| 2026-12-01 |  | QA findings fixed — T326-CR-501 to 504, 1 new test and 9 cases; cycle 5; Status → ready-for-review | qa-fix |
 <!-- change-log-end -->
 
 ## Progress Tracking

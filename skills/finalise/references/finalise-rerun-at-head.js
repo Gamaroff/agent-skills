@@ -321,8 +321,9 @@ function withoutComments(text) {
  * A document's parts, each a list of lines: what stands before the first `## ` line, then from each on. A
  * fence marker in a comment block opens no fence (task 320). An opener at column 0 that a later line
  * closes starts such a block; any other may be text, and would hide the fences up to the next comment
- * (T320-CR-501). An opener indented 1 to 3 spaces or in a list item starts one only when it closes before
- * the next blank line (T320-CR-603). HTML blocks are not modelled: a document that holds one is read whole
+ * (T320-CR-501). An opener indented 1 to 3 spaces starts one only when it closes before the next blank
+ * line and stays at its indent (T320-CR-603, T326-CR-401); one on a list-item marker line is text
+ * (T326-CR-501). HTML blocks are not modelled: a document that holds one is read whole
  * instead (`holdsHtmlBlock`, T326-CR-301 to 304).
  */
 function partsOf(text) {
@@ -408,7 +409,7 @@ function lookAhead(lines) {
       at[i] = lower.includes(end) ? i : at[i + 1];
   }
   // where the next non-blank line indented less than `column` stands, one backward pass per column asked
-  // for: an opener's content column is at most 3 + 9 + 2 + 4, so this stays linear
+  // for: an opener's indent is at most 3, so this stays linear
   const below = new Map();
   const under = (column) => {
     if (!below.has(column)) {
@@ -428,20 +429,18 @@ function lookAhead(lines) {
 
 /**
  * Does this line open a comment block that hides the fences it holds? At column 0, when a later line
- * closes it, as before (T320-CR-501). Indented 1 to 3 spaces, or in a list item's content, only when its
- * `-->` comes before the next blank line (T320-CR-603): a list item's comment ends with the item, so an
- * opener whose only closer is far away must not hide the fences up to it. And only when every line up to
- * and including that `-->` stands at the opener's content column or deeper: a line below it ends a list
- * item, and the fence on it is a fence (T326-CR-401). An opener that is not shown to stay inside is read as
- * develop reads it, as text, which refuses rather than hides.
+ * closes it, as before (T320-CR-501). Indented 1 to 3 spaces, only when its `-->` comes before the next
+ * blank line (T320-CR-603), and every line up to and including that `-->` stands at the opener's indent or
+ * deeper: a line below it ends the list item the opener may stand in, and the fence on it is a fence
+ * (T326-CR-401). An opener on a list-item marker line (`- <!--`, `2. <!--`) is read as develop reads it,
+ * as text, which refuses rather than hides: whether such a line starts a list item depends on the
+ * paragraph before it, and modelling that let a fence hide (T326-CR-501).
  */
 function opensComment(lines, i, lastEnd, ahead) {
   const line = lines[i];
   if (i >= lastEnd || line.includes("-->")) return false;
   if (line.startsWith("<!--")) return true;
-  const open = /^(?: {1,3}| {0,3}(?:[-*+]|\d{1,9}[.)]) {1,4})(?=<!--)/.exec(
-    line,
-  );
+  const open = /^ {1,3}(?=<!--)/.exec(line);
   if (open === null) return false;
   const end = ahead.close[i + 1];
   return end < ahead.blank[i + 1] && ahead.under(open[0].length)[i + 1] > end;
@@ -1245,3 +1244,6 @@ module.exports = {
   run,
   USAGE,
 };
+
+module.exports.__partsOf = partsOf;
+module.exports.__withoutComments = withoutComments;

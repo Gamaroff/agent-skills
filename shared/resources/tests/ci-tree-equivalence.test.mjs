@@ -1769,8 +1769,9 @@ test("CR3-3: a ci block that is not a mapping, or a near-miss spelling, is a usa
     ['"\\U00000063i":\n  skipMarker: x\n', /looks like ci/],
     ["'c\\x69':\n  skipMarker: x\n", /looks like ci/], // literal in YAML; the parse keeps no quote
     ['ci:\n  "docs\\x4fnly":\n    enabled: false\n', /docs\\x4fnly/],
-    // the parse takes the CR with the colon; the rows of the source do not (T320-CR-503)
-    ["CI\r:\n  docsOnly:\n    enabled: false\n", /looks like ci/],
+    // the parse takes the CR with the colon; the rows of the source do not (T320-CR-503): to them the
+    // colon stands on a row of its own, which is no plain key (T326-CR-502)
+    ["CI\r:\n  docsOnly:\n    enabled: false\n", /not a plain key/],
     // past a row at which the parse stops (task 320, DoD run 1)
     [
       'note: |\n  text\n"c\\x69":\n  docsOnly:\n    enabled: false\n',
@@ -1788,16 +1789,19 @@ test("CR3-3: a ci block that is not a mapping, or a near-miss spelling, is a usa
       '  note: |\n    text\n  "c\\x69":\n    docsOnly:\n      enabled: false\n',
       /looks like ci/,
     ],
-    ['a: 1\n&x "c\\x69":\n  docsOnly:\n    enabled: false\n', /looks like ci/],
-    ['a: 1\n? "c\\x69"\n: docsOnly:\n    enabled: false\n', /looks like ci/],
+    // a key behind an anchor, a tag or `?` is not a plain key, whatever it names (T326-CR-502 to 504)
+    ...[
+      'a: 1\n&x "c\\x69":\n  docsOnly:\n    enabled: false\n',
+      'a: 1\n? "c\\x69"\n: docsOnly:\n    enabled: false\n',
+      "a: 1\n&x ci:\n  docsOnly:\n    enabled: false\n",
+      "a: 1\n!!str ci:\n  docsOnly:\n    enabled: false\n",
+      "a: 1\n? ci\n: docsOnly:\n    enabled: false\n",
+    ].map((text) => [text, /not a plain key/]),
     // and the exact key there (T320-CR-502)
     ...[
       "  note: |\n    text\n  ci:\n    docsOnly:\n      enabled: false\n",
       "a: 1\nnote: x\rci:\n  docsOnly:\n    enabled: false\n",
       "ci:\n  skipMarker: x\nnote: x\rci:\n  docsOnly:\n    enabled: false\n",
-      "a: 1\n&x ci:\n  docsOnly:\n    enabled: false\n",
-      "a: 1\n!!str ci:\n  docsOnly:\n    enabled: false\n",
-      "a: 1\n? ci\n: docsOnly:\n    enabled: false\n",
     ].map((text) => [text, /writes ci [12] time/]),
     [
       "ci:\n  docsOnly: { enabled: false }\n",
@@ -3951,16 +3955,12 @@ test("an exact ci key behind `?` with a comment, or as an alias, is refused, not
     // control the cases above never name: an alias of a quoted ci value
     "a: &k 'ci'\n*k :\n  docsOnly:\n    enabled: false\n",
   ])
-    assert.throws(() => eng.parseConfig(text), /writes ci 1 time/, text);
+    assert.throws(() => eng.parseConfig(text), /not a plain key/, text);
   // what the rule must leave alone
   for (const fine of [
     "tracker: github\nci:\n  docsOnly:\n    enabled: false\n",
-    // an alias that names another key is not a ci key (the block stands first: the YAML subset stops at
-    // an alias row, so a block after one is refused by its row count, at develop as here)
-    "ci:\n  docsOnly:\n    enabled: false\na: &k other\n*k :\n  x: 1\n",
     // a `#` inside a quoted key is part of the key
     '"ci #x": 1\nci:\n  docsOnly:\n    enabled: false\n',
-    "? other # c\n: 1\nci:\n  docsOnly:\n    enabled: false\n",
   ])
     assert.equal(eng.parseConfig(fine).enabled, false, fine);
 });
@@ -3979,72 +3979,47 @@ test("an alias key whose anchor is not a plain top-level key is refused, not rea
     "a: &k ci\n  more\n*k :\n  docsOnly:\n    enabled: false\n",
     "a: &k ci:x\n*k :\n  docsOnly:\n    enabled: false\n",
   ])
-    assert.throws(
-      () => eng.parseConfig(text),
-      /alias key \*k at its top level/,
-      text,
-    );
-  // a plain anchor redefined to ci is still read as ci
-  assert.throws(
-    () =>
-      eng.parseConfig(
-        "a: &k other\nb: &k ci\n*k :\n  docsOnly:\n    enabled: false\n",
-      ),
-    /writes ci 1 time/,
-  );
-  // what the rule must leave alone: a resolved alias of another key, and an anchor no alias key uses
-  for (const fine of [
+    assert.throws(() => eng.parseConfig(text), /not a plain key/, text);
+  // an alias key is refused whatever its anchor names, ci or another key: the reader resolves none
+  for (const text of [
+    "a: &k other\nb: &k ci\n*k :\n  docsOnly:\n    enabled: false\n",
+    // an anchor after a flow `:` (T326-CR-502)
+    'a: &k other\nb: {"x":&k ci}\n*k :\n  docsOnly:\n    enabled: false\n',
     "ci:\n  docsOnly:\n    enabled: false\na: &k other\n*k :\n  x: 1\n",
+  ])
+    assert.throws(() => eng.parseConfig(text), /not a plain key/, text);
+  // what the rule must leave alone: an anchor and an alias in values, and a list under a top-level key
+  for (const fine of [
     "ci:\n  docsOnly:\n    enabled: false\na: [&k x]\nb: *k\n",
+    "ci:\n  docsOnly:\n    enabled: false\nlist:\n- a\n- b\n",
+    '"<<": 1\nci:\n  docsOnly:\n    enabled: false\n',
   ])
     assert.equal(eng.parseConfig(fine).enabled, false, fine);
 });
 
 test("a top-level ? key not written on its row, or a merge key, is refused, not read as the defaults (T326-CR-303, T326-CR-305)", () => {
-  for (const [text, message] of [
-    ["tracker: github\n?\n  ci\n: docsOnly:\n    enabled: false\n", /\? key/],
-    [
-      "tracker: github\n? # c\n  ci\n: docsOnly:\n    enabled: false\n",
-      /\? key/,
-    ],
-    [
-      "tracker: github\n? >-\n  ci\n: docsOnly:\n    enabled: false\n",
-      /\? key/,
-    ],
-    ["tracker: github\n? |\n  ci\n: docsOnly:\n    enabled: false\n", /\? key/],
-    [
-      "tracker: github\nbase: &b\n  ci:\n    docsOnly:\n      enabled: false\n<<: *b\n",
-      /merge key/,
-    ],
-    [
-      "tracker: github\nbase: &b\n  ci:\n    docsOnly:\n      enabled: false\n<< : *b\n",
-      /merge key/,
-    ],
-    // behind a tag or an anchor, or as an explicit key (T326-CR-402)
-    [
-      "tracker: github\nbase: &b\n  ci:\n    docsOnly:\n      enabled: false\n!!merge <<: *b\n",
-      /merge key/,
-    ],
-    [
-      "tracker: github\nbase: &b\n  ci:\n    docsOnly:\n      enabled: false\n&m <<: *b\n",
-      /merge key/,
-    ],
-    [
-      "tracker: github\nbase: &b\n  ci:\n    docsOnly:\n      enabled: false\n!<tag:yaml.org,2002:merge> <<: *b\n",
-      /merge key/,
-    ],
-    [
-      "tracker: github\nbase: &b\n  ci:\n    docsOnly:\n      enabled: false\n? <<\n: *b\n",
-      /merge key/,
-    ],
+  const base =
+    "tracker: github\nbase: &b\n  ci:\n    docsOnly:\n      enabled: false\n";
+  for (const text of [
+    "tracker: github\n?\n  ci\n: docsOnly:\n    enabled: false\n",
+    "tracker: github\n? # c\n  ci\n: docsOnly:\n    enabled: false\n",
+    "tracker: github\n? >-\n  ci\n: docsOnly:\n    enabled: false\n",
+    "tracker: github\n? |\n  ci\n: docsOnly:\n    enabled: false\n",
+    "tracker: github\n? ci\n: docsOnly:\n    enabled: false\n",
+    // a complex key (T326-CR-504)
+    "tracker: github\n? [ci]\n: docsOnly:\n    enabled: false\n",
+    "tracker: github\n? - ci\n: docsOnly:\n    enabled: false\n",
+    `${base}<<: *b\n`,
+    `${base}<< : *b\n`,
+    // behind a tag or an anchor, quoted, or as an explicit key (T326-CR-402, T326-CR-503)
+    `${base}!!merge <<: *b\n`,
+    `${base}&m <<: *b\n`,
+    `${base}!<tag:yaml.org,2002:merge> <<: *b\n`,
+    `${base}!!merge "<<": *b\n`,
+    `${base}!!merge '<<': *b\n`,
+    `${base}? <<\n: *b\n`,
+    // a flow mapping at the top level
+    "tracker: github\n{ci: {docsOnly: {enabled: false}}}\n",
   ])
-    assert.throws(() => eng.parseConfig(text), message, text);
-  // control: a ? key on its own row meets the T320-CR-602 count check, as before, not this rule
-  assert.throws(
-    () =>
-      eng.parseConfig(
-        "tracker: github\n? ci\n: docsOnly:\n    enabled: false\n",
-      ),
-    /writes ci 1 time/,
-  );
+    assert.throws(() => eng.parseConfig(text), /not a plain key/, text);
 });

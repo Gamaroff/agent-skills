@@ -1446,14 +1446,13 @@ test("an HTML block indented 1 to 3 spaces outside a list item, or a type-7 tag 
   );
 });
 
-test("a closed comment holding a fence marker reads as closed at an indent of 1 to 3 and in a list item (T320-CR-603)", (t) => {
+test("a closed comment holding a fence marker reads as closed at an indent of 1 to 3, also in a list item's content (T320-CR-603)", (t) => {
   const read = reader(t);
   for (const block of [
     "<!-- x\n```\n-->", // column 0, as before
     " <!-- x\n ```\n -->",
     "   <!-- x\n   ```\n   -->",
     "- item\n\n  <!-- x\n  ```\n  -->",
-    "- <!-- x\n  ```\n  -->",
     "1. item\n\n   <!-- x\n   ```\n   -->",
     // an indent of 4 is code: a fence marker there is no fence either
     "    <!-- x\n    ```\n    -->",
@@ -1479,6 +1478,28 @@ test("an indented or list-item comment opener counts only when every line up to 
     "- <!-- c\n  text\n-->\n```",
   ])
     assert.equal(read(doc(block)).reason, "scan-broken", block);
+});
+
+test("a comment opener on a list-item marker line is text, as on develop, so the fence below it is read (T326-CR-501)", (t) => {
+  const read = reader(t);
+  const doc = (block) =>
+    `# T\n\n## Success Criteria\n\nSee below.\n\n## AC1 x\n\n- x\n\n${block}\n## y\n\`\`\`\n\n- \`echo a\` passes\n\n## Other\n\nNone.\n`;
+  for (const block of [
+    // after a paragraph, `2.` cannot start a list item: the line is paragraph text
+    "Text\n2. <!-- c\n   ```\n   -->",
+    "Text\n1. <!-- c\n   ```\n   -->",
+    "- <!-- c\n  ```\n  -->",
+    "* <!-- c\n  ```\n  -->",
+    "3) <!-- c\n   ```\n   -->",
+  ])
+    assert.equal(read(doc(block)).reason, "scan-broken", block);
+  // control: the same comment indented in the item's content still reads as closed
+  assert.equal(
+    read(
+      `# T\n\n## Success Criteria\n\n- x\n\n- item\n\n  <!-- x\n  \`\`\`\n  -->\n\n## Other\n\n\`echo a\`\n`,
+    ).reason,
+    "none-named",
+  );
 });
 
 test("an HTML block opened in a list item ends with the item, so it hides no heading after it (T326-CR-101)", (t) => {
