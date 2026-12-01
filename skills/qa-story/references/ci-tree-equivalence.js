@@ -508,7 +508,9 @@ function writtenKeys(text) {
   const keys = [];
   for (const raw of rows) {
     if (indent(raw) > indent(rows[0])) continue;
-    const row = withoutTrailingComment(raw).trim();
+    // No trailing-comment strip: `RE_NOT_PLAIN_KEY` reads only the row's start, which a comment never
+    // reaches, so a strip decided nothing once that rule existed (task 326 DoD 1, criterion 7).
+    const row = raw.trim();
     if (RE_NOT_PLAIN_KEY.test(row))
       throw new UsageError(
         `${CONFIG_BASENAME} has a top-level row that is not a plain key (${JSON.stringify(row.slice(0, 40))}): an explicit ? key, an alias, an anchor, a tag, a merge key or a flow collection is not read here; write the key plainly`,
@@ -517,29 +519,6 @@ function writtenKeys(text) {
     if (key !== null) keys.push(key);
   }
   return keys;
-}
-
-/**
- * A row without its trailing comment: a `#` that starts the line or follows a space, outside quotes. A
- * `?` key read with its comment was no key, and the block it opened was read as the defaults
- * (T320-CR-602).
- */
-function withoutTrailingComment(line) {
-  let quote = null;
-  for (let i = 0; i < line.length; i++) {
-    const c = line[i];
-    if (quote !== null) {
-      if (quote === '"' && c === "\\") i++;
-      else if (c === quote) quote = null;
-    } else if (
-      (c === '"' || c === "'") &&
-      (i === 0 || /[\s[{,]/.test(line[i - 1]))
-    )
-      quote = c; // a quote opens only where a scalar starts: `don't` is a plain scalar
-    else if (c === "#" && (i === 0 || /\s/.test(line[i - 1])))
-      return line.slice(0, i);
-  }
-  return line;
 }
 
 /** Every top-level key, as the parse reads the file and as the file writes it: near misses are looked for in both. */
