@@ -34,7 +34,8 @@ Read once per run from the consumer project's `skills-config.yaml` (`developNext
 own table, as before; `none` → no log row (the row tick alone); a path, relative to the repository
 root → that file's single Change Log table, written and committed with the roadmap. Blocks take it as
 `{roadmapChangeLog}` / `<roadmapChangeLog>`, **empty** when the key is unset. A path file holding more
-than one Change Log table is refused (`ambiguous-change-log`).
+than one Change Log table is refused (`ambiguous-change-log`), and a path that resolves outside the
+repository (absolute, `..`, or through a symlink) is refused as `usage` before anything is written.
 
 `mergeStrategy` is always written in `gh` vocabulary regardless of host; Step 3 translates it for Bitbucket (`merge` → `merge_commit`, `rebase` → `fast_forward`). Do not put Bitbucket strategy names in `skills-config.yaml`.
 
@@ -997,7 +998,10 @@ arm's `already`).
    commit" case, so run `finish`). Exit 1
    (`ticked-other`, `no-row`, `duplicate-row`, `no-change-log`, `ambiguous-change-log`,
    `version-unparseable`, `unreadable`, `self-check-failed`) → **HALT** with the engine's `message`: it
-   wrote nothing, and the operator ticks by hand. `no-change-log` on a roadmap that keeps no Change Log
+   wrote nothing, and the operator ticks by hand. `partial-write` (path mode only) is the one exit 1
+   that wrote something: the log row landed and the roadmap write failed. **HALT** with its `message`,
+   and do **not** tick by hand — a hand tick adds a second Change Log row. Once the roadmap is
+   writable, re-run this step: the engine sees the log row already present and ticks the row alone. `no-change-log` on a roadmap that keeps no Change Log
    is cured by setting `developNext.roadmapChangeLog` (`none`, or the history file's path), not by hand. Column layout, version numbering and the row marker are the engine's, not the agent's:
    the table is appended in the layout it already has and is never reshaped.
 2. If an epic completed: update the roadmap's status-snapshot table and the epic's section header the same way previously completed epics are recorded.

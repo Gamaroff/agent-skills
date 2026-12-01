@@ -1268,45 +1268,131 @@ test("path mode: a missing file → unreadable, roadmap unchanged; a path naming
   assert.equal(leadRows(readFileSync(sb.file, "utf8"), "T1", 7).length, 1);
 });
 
-test("path mode crash state: the log row written, the roadmap not → re-run ticks the row, no second log row", (t) => {
+/**
+ * Run one path-mode tick with the roadmap's directory read-only, so the engine
+ * itself fails between its two writes (T341-QA-3: the crash is produced, never
+ * written by hand, so the write order decides what is left). The log sits in
+ * another directory. Returns null under root, which ignores directory modes.
+ */
+function tickWithRoadmapUnwritable(t) {
   const sb = withHistory(t, NO_LOG, HIST_ONE);
+  mkdirSync(path.join(sb.dir, "logs"));
+  const hist = path.join(sb.dir, "logs", "history.md");
+  writeFileSync(hist, HIST_ONE);
+  if (process.getuid && process.getuid() === 0) return null;
+  const roadmapDir = path.dirname(sb.file);
+  chmodSync(roadmapDir, 0o555);
+  try {
+    return {
+      sb,
+      hist,
+      r: tick(sb, "T1", 7, ["--change-log", "logs/history.md"]),
+    };
+  } finally {
+    chmodSync(roadmapDir, 0o755); // before the sandbox's own removal
+  }
+}
+
+test("path mode crash state: the engine fails between its writes → partial-write, the log row written, the roadmap not; a re-run ticks the row, no second log row", (t) => {
+  const run = tickWithRoadmapUnwritable(t);
+  if (!run) return t.skip("root ignores directory modes");
+  const { sb, hist, r } = run;
+  assert.equal(r.out.reason, "partial-write", JSON.stringify(r.out));
+  assert.equal(r.status, 1);
+  assert.equal(r.out.changeLogFile, "logs/history.md");
   assert.equal(
-    tick(sb, "T1", 7, ["--change-log", HIST_REL]).out.reason,
-    "ticked",
+    readFileSync(sb.file, "utf8"),
+    NO_LOG,
+    "the roadmap is untouched",
   );
-  // Simulate the crash between the two renames: the log landed, the roadmap did not.
-  writeFileSync(sb.file, NO_LOG);
-  const r = tick(sb, "T1", 7, ["--change-log", HIST_REL]);
-  assert.equal(r.out.reason, "ticked");
+  assert.equal(leadRows(readFileSync(hist, "utf8"), "T1", 7).length, 1);
+  // The directory is writable again: the re-run the message asks for.
+  const again = tick(sb, "T1", 7, ["--change-log", "logs/history.md"]);
+  assert.equal(again.out.reason, "ticked");
   assert.match(readFileSync(sb.file, "utf8"), /- \[x\] \*\*T1\*\*/);
-  assert.equal(leadRows(readFileSync(sb.hist, "utf8"), "T1", 7).length, 1);
+  assert.equal(leadRows(readFileSync(hist, "utf8"), "T1", 7).length, 1);
 });
 
 test("path mode writes the log before the roadmap (the crash order the re-run finishes)", (t) => {
-  // Make the roadmap's rename fail: its directory is read-only after the log is
-  // written elsewhere. The log must already hold the row when the roadmap fails.
+  const run = tickWithRoadmapUnwritable(t);
+  if (!run) return t.skip("root ignores directory modes");
+  assert.equal(
+    leadRows(readFileSync(run.hist, "utf8"), "T1", 7).length,
+    1,
+    "the log was written first",
+  );
+});
+
+test("a failed FIRST write is still `unreadable` and leaves both files untouched (control for partial-write)", (t) => {
   const sb = withHistory(t, NO_LOG, HIST_ONE);
-  const logDir = path.join(sb.dir, "logs");
-  mkdirSync(logDir);
-  const hist = path.join(logDir, "history.md");
+  mkdirSync(path.join(sb.dir, "logs"));
+  const hist = path.join(sb.dir, "logs", "history.md");
   writeFileSync(hist, HIST_ONE);
   if (process.getuid && process.getuid() === 0)
     return t.skip("root ignores directory modes");
-  const roadmapDir = path.dirname(sb.file);
-  chmodSync(roadmapDir, 0o555);
+  chmodSync(path.dirname(hist), 0o555);
   let r;
   try {
     r = tick(sb, "T1", 7, ["--change-log", "logs/history.md"]);
   } finally {
-    chmodSync(roadmapDir, 0o755); // before the sandbox's own removal
+    chmodSync(path.dirname(hist), 0o755);
   }
   assert.equal(r.out.reason, "unreadable", JSON.stringify(r.out));
+  assert.equal(readFileSync(hist, "utf8"), HIST_ONE);
+  assert.equal(readFileSync(sb.file, "utf8"), NO_LOG);
+});
+
+test("--change-log outside the repository is refused before anything is read or written: absolute, ../ and a symlink out (T341-QA-2)", (t) => {
+  const outside = mkdtempSync(path.join(os.tmpdir(), "roadmap-tick-out-"));
+  t.after(() => rmSync(outside, { recursive: true, force: true }));
+  const out = path.join(outside, "history.md");
+  writeFileSync(out, HIST_ONE);
+  const sb = withHistory(t, NO_LOG, HIST_ONE);
+  symlinkSync(outside, path.join(sb.dir, "escape"));
+  for (const value of [out, path.relative(sb.dir, out), "escape/history.md"]) {
+    const r = tick(sb, "T1", 7, ["--change-log", value]);
+    assert.equal(r.out.reason, "usage", value);
+    assert.equal(r.status, 2, value);
+    assert.match(r.out.message, /outside the repository/, value);
+  }
   assert.equal(
-    leadRows(readFileSync(hist, "utf8"), "T1", 7).length,
-    1,
-    "the log was written first",
+    readFileSync(out, "utf8"),
+    HIST_ONE,
+    "the outside file is untouched",
   );
   assert.equal(readFileSync(sb.file, "utf8"), NO_LOG);
+  // Control: a path inside the repository, and one whose name only starts with
+  // `..`, still tick.
+  writeFileSync(path.join(sb.dir, "..history.md"), HIST_ONE);
+  assert.equal(
+    tick(sb, "T1", 7, ["--change-log", "..history.md", "--check"]).out.reason,
+    "would-tick",
+  );
+  assert.equal(
+    tick(sb, "T1", 7, ["--change-log", HIST_REL]).out.reason,
+    "ticked",
+  );
+});
+
+test("path mode: a prose Change Log heading before the tabled one → the tabled one is the log (T341-QA-4)", (t) => {
+  const hist = [
+    "# History",
+    "",
+    "## Change Log",
+    "",
+    "The table moved below.",
+    "",
+    "## Change Log",
+    "",
+    "| Date | Version | Description | Author |",
+    "| ---- | ------- | ----------- | ------ |",
+    "| 2026-01-01 | 1.0 | Created | someone |",
+    "",
+  ].join("\n");
+  const sb = withHistory(t, NO_LOG, hist);
+  const r = tick(sb, "T1", 7, ["--change-log", HIST_REL]);
+  assert.equal(r.out.reason, "ticked", JSON.stringify(r.out));
+  assert.equal(leadRows(readFileSync(sb.hist, "utf8"), "T1", 7).length, 1);
 });
 
 test("--check matches a real run in path mode: would-tick ↔ ticked, already ↔ already", (t) => {

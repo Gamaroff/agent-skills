@@ -403,6 +403,30 @@ branches of Phase 4; keep `none`.
 **Forward fix** — A wrong reason routing in prose, or a missed call site found later: fix forward with a
 test.
 
+## QA Testing Results
+
+**QA Status**: CONCERNS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-01
+**Quality Score**: 70/100
+**Gate Decision**: CONCERNS
+
+### QA Report
+- **Full Report**: [task.341.qa.1.roadmap-tick-change-log-mode.md](./task.341.qa.1.roadmap-tick-change-log-mode.md)
+- **Gate File**: [task.341.gate.1.roadmap-tick-change-log-mode.yml](./task.341.gate.1.roadmap-tick-change-log-mode.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 111 (roadmap-tick 53, tick-in-pr 27, tick-in-pr-blocks 26, roadmap-tick-call-sites 5); full suite 9368/9371 pass, 0 fail
+- **Phases Verified**: 4/4
+- **Critical Issues**: 0 high, 3 medium, 1 low
+- **NFR Status**: Security: CONCERNS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+
+### Key Findings
+- T341-QA-1: a failed roadmap write after the log write reports `unreadable`, and Step 4 calls it "wrote nothing".
+- T341-QA-2: a `--change-log` path outside the repository is accepted and written.
+- T341-QA-3: Q1 is 4/5; the write-order mutation reds a different test than the named crash-state test.
+- T341-QA-4 (low): `findChangeLog` and `countChangeLogs` disagree on which Change Log heading counts.
+
 ## Change Log
 
 <!-- change-log-start -->
@@ -413,6 +437,8 @@ test.
 | 2026-12-01 | 1.1 | Review 1 (8/10): mode substituted from config, not a run-state field; F6 held by a new call-site test and `tick-in-pr-blocks.test.mjs` block runs; Performance marked not applicable; resume states and the removed-literal sweep listed | review-task |
 | 2026-12-01 |  | Status → ready-for-development | review-task |
 | 2026-12-01 |  | Implemented Phases 1–4: `--change-log none\|<path>` in `roadmap-tick.js`, `--log-file` in `tick-in-pr.js`, every develop-next / develop-batch tick site; new `roadmap-tick-call-sites.test.mjs`. Status → ready-for-review | develop-task |
+| 2026-12-01 |  | QA gate CONCERNS (70/100) — 3 medium, 1 low (partial write reported as unreadable; change-log path outside the repo accepted; Q1 4/5) | qa-task |
+| 2026-12-01 |  | QA findings fixed (cycle 1, 1 iteration): `partial-write` reason for a write that fails after the log landed, `--change-log` outside the repository refused as `usage`, crash-state test produces the crash through the engine, one Change Log heading rule | qa-fix |
 
 <!-- change-log-end -->
 

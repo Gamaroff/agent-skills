@@ -1,0 +1,97 @@
+schema: 2
+task: 'task.341.roadmap-tick-change-log-mode'
+task_title: 'The roadmap tick works without a Change Log in the roadmap'
+gate: CONCERNS
+status_reason: 'Three medium findings and one low, no high. A failed roadmap write after the log write reports unreadable while SKILL.md says nothing was written; a --change-log path outside the repository is accepted and written; Q1 is unmet because the write-order mutation reds a different test than the named crash-state test.'
+reviewer: 'QA Engineer'
+head: 'a86ea2a3d5d42d6014f4f7965a5e92f878fa767a'
+updated: '2026-12-01T04:43:58Z'
+
+top_issues:
+  - id: 'T341-QA-1'
+    severity: medium
+    file: 'shared/resources/roadmap-tick.js'
+    finding: 'Path mode writes the log, then the roadmap. When the roadmap write fails, the engine returns reason unreadable (exit 1) with the log row already on disk. develop-next Step 4 (skills/develop-next/SKILL.md:1000) reads every exit 1 as "it wrote nothing, and the operator ticks by hand", and a hand tick then adds a second Change Log row. Reproduced: roadmap directory chmod 555, log directory writable: unreadable, 1 log row on disk, row not ticked. Control: an automated re-run with the directory writable answers ticked and leaves 1 log row. origin: code-review CR-1 (confidence high), reproduced by QA.'
+    suggested_action: 'Return a distinct reason (for example partial-write, exit 1, with changeLogFile) when a write fails after an earlier write landed, and route it in Step 4 prose to "re-run the step" rather than a hand tick. Keep unreadable for the case where nothing was written. Add a test that induces the failure through the engine.'
+    suggested_owner: dev
+    status: open
+  - id: 'T341-QA-2'
+    severity: medium
+    file: 'shared/resources/roadmap-tick.js'
+    finding: 'The --change-log path is resolved with path.resolve(repoRoot, value) and never checked for containment, so an absolute path or a ../ path outside the repository is accepted, read and written. Reproduced: --change-log /tmp/<dir>/h.md answered ticked and appended the row to the file outside the repository (changeLogFile ../tmp.<dir>/h.md). The configuration reference says the path is relative to the repository root, tick-in-pr.js already refuses the same path as outside the repository, and the push arm then fails at git add after both files were written.'
+    suggested_action: 'Refuse a --change-log value that resolves outside the repository root (after realpath, so a symlink cannot escape) with a usage or new reason, before anything is read or written; document the refusal in docs/reference/configuration.md and test an absolute path, a ../ path and a symlink.'
+    suggested_owner: dev
+    status: open
+  - id: 'T341-QA-3'
+    severity: medium
+    file: 'shared/resources/tests/roadmap-tick.test.mjs'
+    finding: 'Criterion Q1 is unmet for one item. Section 8 names the crash-state test for the mutation "write the roadmap before the log". Run this cycle, that mutation turned only "path mode writes the log before the roadmap" red; "path mode crash state: the log row written, the roadmap not" stayed green, because it writes the crash state by hand (writeFileSync) instead of letting the engine produce it. Outcome token: wrong-test-red.'
+    suggested_action: 'Make the crash-state test produce the crash through the engine (an unwritable roadmap directory, as in T341-QA-1), then restore and re-run, so the write order decides the state it checks. Do not reword Q1; if the owner prefers to change the criterion, that needs an approver.'
+    suggested_owner: dev
+    status: open
+  - id: 'T341-QA-4'
+    severity: low
+    file: 'shared/resources/roadmap-tick.js'
+    finding: 'countChangeLogs counts only Change Log headings followed by a table, but findChangeLog stops at the first Change Log heading. A log file whose first "## Change Log" is prose and whose second holds the table passes the ambiguity check and is refused no-change-log, with a message that says the file has no such heading. Reproduced with that fixture. Fails closed, nothing written. origin: code-review CR-3 (confidence medium), reproduced by QA.'
+    suggested_action: 'Have findChangeLog return the first Change Log heading that has a table, the rule countChangeLogs uses, and add the fixture as a test.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 70
+
+evidence:
+  tests_reviewed: 111
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: [2, 4]
+
+nfr_validation:
+  security:
+    status: CONCERNS
+    evidence: reasoned
+    probes_executed: 10
+    escaped: 0
+    boundary: true
+    boundary_signals: ["refused", "is refused"]
+    notes: 'boundary: true (the --change-log path input). security-probe.mjs cli form, path sink: 10 executed, 0 escaped, verdict unverifiable (rejects-every-input): every corpus path names a file the fixture lacks, so hostile and legitimate cases alike fail as unreadable and the run cannot tell them apart. The verdict is therefore reasoned from a hand reproduction, which shows an absolute path outside the repository accepted and written (T341-QA-2).'
+  performance:
+    status: PASS
+    notes: 'P1 not applicable. Unset mode keeps one read and one write.'
+  reliability:
+    status: CONCERNS
+    notes: 'A partial two-file write is reported as unreadable and routed to a hand tick (T341-QA-1). The automated re-run path is correct.'
+  maintainability:
+    status: PASS
+    notes: 'One marker builder (tickedRowLine); call sites held by a population test with floors. Advisory cleanups CR-4 and CR-5 recorded.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T341-QA-1, T341-QA-2 and T341-QA-3 before 5c.'
+      refs: ['shared/resources/roadmap-tick.js', 'skills/develop-next/SKILL.md', 'shared/resources/tests/roadmap-tick.test.mjs']
+  future:
+    - action: 'develop-batch configuration table has no developNext.roadmapChangeLog row; Step 3 names the key inline at :662-663 (CR-2, advisory).'
+      refs: ['skills/develop-batch/SKILL.md']
+      remedy: unverified
+    - action: 'tick-in-pr.js tickPaths reuses repoRelative, whose error names --file for a bad --log-file (CR-4, advisory).'
+      refs: ['shared/resources/tick-in-pr.js']
+      remedy: unverified
+    - action: 'The in-PR refusal block (develop-next SKILL.md:747) is run by block tests only in unset mode; its --log-file arm is held at engine level by tick-in-pr.test.mjs.'
+      refs: ['shared/resources/tests/tick-in-pr-blocks.test.mjs']
+      remedy: unverified
+    - action: 'Give the probe meaningful cases: a --cases-file whose legitimate inputs exist in the fixture with one Change Log table, so the path sink can separate refusal from unreadable.'
+      refs: ['shared/resources/roadmap-tick.js']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T341-QA-1, T341-QA-2 and T341-QA-3 fixed and re-gated']

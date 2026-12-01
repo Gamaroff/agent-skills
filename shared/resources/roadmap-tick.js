@@ -75,9 +75,11 @@
  *   ambiguous-change-log  the --change-log file holds several Change Log tables (exit 1)
  *   no-row | duplicate-row | no-change-log | version-unparseable | unreadable (exit 1)
  *   self-check-failed  the text the engine built did not read back as `already` (exit 1, nothing written)
- *   usage                                                                    (exit 2)
+ *   partial-write  path mode: the log was written, then the roadmap write failed (exit 1;
+ *                  a re-run finishes the tick with no second log row — never tick by hand)
+ *   usage          includes a --change-log path outside the repository       (exit 2)
  *
- * Every exit-1 reason writes nothing. Unlike the registry tick, a roadmap tick
+ * Every exit-1 reason except `partial-write` writes nothing. Unlike the registry tick, a roadmap tick
  * that cannot be written is a HALT, not a skip: a roadmap row left outstanding is
  * selected again, so the loop would re-dispatch merged work.
  *
@@ -232,15 +234,18 @@ function fencedLines(lines) {
 
 /**
  * Locate the Change Log table: the first `## Change Log` heading (any depth,
- * optional numbering), then the first header row after it — prose may sit
- * between — and the end of that table. Headings and tables inside a code fence
+ * optional numbering) that has a table under it, that table's header row —
+ * prose may sit between — and the end of that table. Headings and tables inside a code fence
  * are not the log (T337-QA-1). Returns null when there is none.
  */
 function findChangeLog(lines) {
   const fenced = fencedLines(lines);
   for (let i = 0; i < lines.length; i++) {
     if (fenced[i] || !isChangeLogHeading(lines[i])) continue;
-    return changeLogAt(lines, i, fenced);
+    // The first heading that HAS a table — the rule countChangeLogs counts by,
+    // so a count of 1 always finds that one (task.341 QA cycle 1, T341-QA-4).
+    const log = changeLogAt(lines, i, fenced);
+    if (log) return log;
   }
   return null;
 }
@@ -693,10 +698,15 @@ async function main(argv = process.argv.slice(2)) {
   let logFile = null;
   if (noLog) changeLog = { mode: "none" };
   else if (o.changeLog !== undefined) {
-    const abs = path.resolve(
-      repoRoot(path.dirname(path.resolve(o.file))),
-      o.changeLog,
-    );
+    const root = repoRoot(path.dirname(path.resolve(o.file)));
+    const abs = path.resolve(root, o.changeLog);
+    // Inside the repository or refused, before anything is read or written
+    // (task.341 QA cycle 1, T341-QA-2): an absolute or `..` value, or a symlink
+    // that leaves the tree, would be written there and then fail at `git add`.
+    if (!inside(realish(root), realish(abs)))
+      return usage(
+        `--change-log ${o.changeLog} resolves outside the repository (${root}) — it must name a file inside it, relative to the repository root, or be none`,
+      );
     if (sameFile(abs, path.resolve(o.file))) changeLog = { mode: "roadmap" };
     else {
       try {
@@ -752,8 +762,18 @@ async function main(argv = process.argv.slice(2)) {
   const writes = [];
   if (result.logText !== undefined) writes.push([logFile, result.logText]);
   if (result.text !== undefined) writes.push([o.file, result.text]);
-  for (const [file, body] of writes) {
+  for (const [n, [file, body]] of writes.entries()) {
     const err = atomicWrite(file, body);
+    if (err && n > 0)
+      // An earlier write landed (task.341 QA cycle 1, T341-QA-1): this is not
+      // "nothing written". Re-running the step finishes it without a second
+      // Change Log row; a hand tick would add one.
+      return emit(json, {
+        reason: "partial-write",
+        exitCode: 1,
+        message: `wrote ${writes[0][0]}, then could not write ${file}: ${err.message} — re-run the tick once the file is writable; it finishes the tick without a second Change Log row. Do not tick by hand`,
+        ...(logFile ? { changeLogFile: result.changeLogFile } : {}),
+      });
     if (err)
       return emit(json, {
         reason: "unreadable",
@@ -788,6 +808,29 @@ function repoRoot(dir) {
     if (fs.existsSync(path.join(d, ".git"))) return d;
     if (path.dirname(d) === d) return process.cwd();
   }
+}
+
+/**
+ * `p` with every symlink resolved: the real path when it exists, else the
+ * real path of its nearest existing ancestor with the rest appended.
+ */
+function realish(p) {
+  const abs = path.resolve(p);
+  try {
+    return fs.realpathSync(abs);
+  } catch (_) {
+    const up = path.dirname(abs);
+    return up === abs ? abs : path.join(realish(up), path.basename(abs));
+  }
+}
+
+/** Whether `child` is `parent` or below it (both absolute, resolved). */
+function inside(parent, child) {
+  const rel = path.relative(parent, child);
+  return (
+    rel === "" ||
+    (rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel))
+  );
 }
 
 function sameFile(a, b) {
