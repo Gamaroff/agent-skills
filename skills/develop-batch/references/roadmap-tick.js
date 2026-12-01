@@ -18,6 +18,7 @@
  *                        [--date YYYY-MM-DD] [--author Claude] [--check] [--json]
  *                        [--wording merged|accepted]   (default merged; else usage, exit 2)
  *                        [--change-log <path>|none]    (default: the roadmap's own; task.341)
+ *                        [--change-log-heading <anchor>]  (with a --change-log path; task.348)
  *
  * ## Where the Change Log lives (task.341)
  *
@@ -30,6 +31,18 @@
  * (`ticked`, no second log row). A log file with more than one Change Log table
  * is refused (`ambiguous-change-log`): which one is the log is not decidable.
  * The JSON then carries `changeLogFile`, the log's repository-relative path.
+ *
+ * ## Choosing one table of several (task.348)
+ *
+ * `--change-log-heading <anchor>` names the table by its heading's GitHub-style
+ * anchor: lowercased, punctuation removed, whitespace → `-`, and a repeated
+ * anchor numbered `-1`, `-2`, … in document order (`change-log`,
+ * `change-log-1`). Only unfenced ATX headings count; setext headings do not.
+ * The heading must be a Change Log heading that carries a table, else
+ * `no-change-log`, whose message lists the anchors that would work. It is valid
+ * only with a `--change-log` path that is not the roadmap; with unset, `none`,
+ * the roadmap's own path, an empty value or one holding whitespace it is
+ * `usage`. With it, the several-tables refusal is not consulted.
  *
  * ## Two wordings, one recogniser (task.335)
  *
@@ -47,7 +60,10 @@
  *
  *   - [x] <the row unchanged> — ✅ **accepted + merged** ([PR #n](url)<, detail>)<. note>
  *
- * and one Change Log row, appended after the table's last row. Columns are
+ * and one Change Log row at the table's newest end: after the last row, or
+ * directly under the separator when the table is newest-first (task.348). The
+ * end holding the greatest version is the newest; with fewer than two versions
+ * the Date column decides, and otherwise the row is appended. Columns are
  * matched BY HEADER NAME, never by position, and the table is never reshaped:
  * `Date` gets `--date`, `Version` the next version where that column exists, the
  * column named `Change` or `Description` gets the lead plus the `--change-file`
@@ -74,7 +90,10 @@
  *   would-tick-no-log  --check with --change-log none: row outstanding        (exit 0)
  *   ticked-other   row ticked, naming another PR or none                     (exit 1)
  *   ambiguous-change-log  the --change-log file holds several Change Log tables (exit 1)
- *   no-row | duplicate-row | no-change-log | version-unparseable | unreadable (exit 1)
+ *   version-unparseable  the newest end's Version cell is not N or N.M, there is no
+ *                  versioned row, or the greatest version is at neither end alone
+ *                  (in the middle, or at both ends; task.348)                 (exit 1)
+ *   no-row | duplicate-row | no-change-log | unreadable                       (exit 1)
  *   self-check-failed  the text the engine built did not read back as `already` (exit 1, nothing written)
  *   partial-write  path mode: the log was written, then the roadmap write failed (exit 1;
  *                  a re-run finishes the tick with no second log row — never tick by hand)
@@ -291,9 +310,11 @@ function changeLogAt(lines, i, fenced) {
 
 /**
  * How many Change Log headings carry a table (task.341). A history file may
- * hold several — one consumer's holds three, oldest first — and
- * `findChangeLog` takes the first, so path mode refuses more than one rather
- * than append to a table that stopped being the log months ago.
+ * hold several Change Log tables, and which one is live varies: the first
+ * (a newest-first file with archives below it), or the last. Without
+ * `--change-log-heading`, path mode refuses more than one rather than write to
+ * a table that stopped being the log months ago (task.341); with it, the named
+ * table is used and this count is not consulted (task.348).
  */
 function countChangeLogs(lines) {
   const fenced = fencedLines(lines);
@@ -309,38 +330,119 @@ function countChangeLogs(lines) {
 }
 
 /**
- * The next version after the bottom non-empty Version cell. The bottom one is
- * the newest only when the column ascends toward the bottom; a table written
- * newest-first would get a duplicate, so it is refused (T337-QA-7). Only the
- * bottom cell has to be a version, as before: an older cell that is not one
- * (a "draft", a "—") is history, not order, and is skipped (T337-QA-9).
+ * The GitHub-style anchors of the unfenced ATX headings, in document order:
+ * [{ line, anchor }] (task.348). The title is lowercased, every character that
+ * is not a letter, digit, space, `_` or `-` is removed, and each whitespace
+ * character becomes `-`. A repeated anchor gets `-1`, `-2`, … in document
+ * order, so every anchor is unique. Setext headings are not counted.
  */
-function nextVersion(lines, log, versionCol) {
-  const seen = [];
-  let bottom = null;
-  for (let k = log.headerLine + 2; k <= log.lastLine; k++) {
-    const cells = splitCells(lines[k].replace(/\r$/, ""));
-    const v = (cells[versionCol] || "").trim();
-    if (!v) continue;
-    bottom = v;
-    const m = v.match(VERSION_RE);
-    if (!m) continue;
-    seen.push({
-      v,
-      major: Number(m[1]),
-      minor: m[2] === undefined ? null : Number(m[2]),
-    });
+function headingAnchors(lines) {
+  const fenced = fencedLines(lines);
+  const seen = new Map();
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (fenced[i]) continue;
+    const h = parseHeading(lines[i].replace(/\r$/, ""));
+    if (!h) continue;
+    const base = h.title
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+      .replace(/\s/g, "-");
+    const n = seen.get(base) || 0;
+    seen.set(base, n + 1);
+    out.push({ line: i, anchor: n ? `${base}-${n}` : base });
   }
-  if (bottom === null) return { ok: false, found: null };
-  if (!VERSION_RE.test(bottom)) return { ok: false, found: bottom };
-  const key = (s) => [s.major, s.minor === null ? -1 : s.minor];
-  const less = (a, b) => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
-  for (let i = 1; i < seen.length; i++)
-    if (less(key(seen[i]), key(seen[i - 1])))
-      return { ok: false, found: seen[i].v, descending: seen[i - 1].v };
-  const last = seen[seen.length - 1];
-  if (last.minor === null) return { ok: true, version: String(last.major + 1) };
-  return { ok: true, version: `${last.major}.${last.minor + 1}` };
+  return out;
+}
+
+/**
+ * The Change Log table under the heading whose anchor is `slug`, or null
+ * (task.348). The heading must be a Change Log heading and carry a table.
+ */
+function changeLogByAnchor(lines, slug) {
+  const fenced = fencedLines(lines);
+  const hit = headingAnchors(lines).find((a) => a.anchor === slug);
+  if (!hit || !isChangeLogHeading(lines[hit.line])) return null;
+  return changeLogAt(lines, hit.line, fenced);
+}
+
+/** The anchors of the Change Log headings that carry a table (for a refusal). */
+function changeLogAnchors(lines) {
+  const fenced = fencedLines(lines);
+  return headingAnchors(lines)
+    .filter(
+      (a) =>
+        isChangeLogHeading(lines[a.line]) && changeLogAt(lines, a.line, fenced),
+    )
+    .map((a) => a.anchor);
+}
+
+/**
+ * The table's order and its next version, read from its ENDS (task.348). It
+ * replaces task.337's whole-column rule, which refused every newest-first table
+ * and any oldest-first one with an inversion in its history.
+ *
+ * With two or more parseable Version cells, the end holding the greatest
+ * version is the newest end: the top → `newest-first`, the bottom →
+ * `oldest-first`. The greatest at neither end alone (in the middle, or at both
+ * ends) is refused: which end is newest is not decidable. Duplicates and
+ * inversions between the ends are history, not order, and are allowed. With one
+ * parseable cell or none, the order comes from the Date column's first and last
+ * `YYYY-MM-DD` cells (a later top date → newest-first); every other case, and a
+ * table with no Date column, is oldest-first, today's append.
+ *
+ * The newest end's non-empty Version cell must itself be a version (T337-QA-9,
+ * applied to whichever end is newest): an older cell that is not one (a
+ * "draft", a "—") is history and is skipped. The next version is max + 1 in the
+ * max cell's own form, so it can never already be in the column (T337-QA-7).
+ *
+ * Returns { ok: true, order, version } (version null with no Version column),
+ * or { ok: false, found } (found null: no versioned row), or { ok: false, ends }.
+ */
+function logOrder(lines, log, versionCol, dateCol) {
+  const rows = [];
+  for (let k = log.headerLine + 2; k <= log.lastLine; k++)
+    rows.push(splitCells(lines[k].replace(/\r$/, "")));
+  const cellAt = (r, c) => (c >= 0 ? (r[c] || "").trim() : "");
+  const key = (m) => [Number(m[1]), m[2] === undefined ? -1 : Number(m[2])];
+  const cmp = (a, b) => a[0] - b[0] || a[1] - b[1];
+  const vers = [];
+  for (const r of rows) {
+    const v = cellAt(r, versionCol);
+    const m = v.match(VERSION_RE);
+    if (m) vers.push({ v, key: key(m) });
+  }
+  const max = vers.reduce(
+    (a, b) => (a && cmp(a.key, b.key) >= 0 ? a : b),
+    null,
+  );
+  let order = "oldest-first";
+  if (vers.length >= 2) {
+    const top = vers[0];
+    const bottom = vers[vers.length - 1];
+    const topMax = cmp(top.key, max.key) === 0;
+    const bottomMax = cmp(bottom.key, max.key) === 0;
+    if (topMax && !bottomMax) order = "newest-first";
+    else if (!(bottomMax && !topMax))
+      return { ok: false, ends: [top.v, bottom.v] };
+  } else {
+    const dates = rows
+      .map((r) => cellAt(r, dateCol))
+      .filter((d) => DATE_RE.test(d));
+    if (dates.length >= 2 && dates[0] > dates[dates.length - 1])
+      order = "newest-first";
+  }
+  if (versionCol < 0) return { ok: true, order, version: null };
+  const filled = rows.map((r) => cellAt(r, versionCol)).filter(Boolean);
+  if (!filled.length) return { ok: false, found: null };
+  const newest =
+    order === "newest-first" ? filled[0] : filled[filled.length - 1];
+  if (!VERSION_RE.test(newest)) return { ok: false, found: newest };
+  const version =
+    max.key[1] === -1
+      ? String(max.key[0] + 1)
+      : `${max.key[0]}.${max.key[1] + 1}`;
+  return { ok: true, order, version };
 }
 
 /** The row line ticked, with the marker appended — the one place it is built. */
@@ -468,13 +570,27 @@ function tickRoadmap(text, opts, parseRoadmap) {
   // `file`: the log row goes in another file's table; the row stays here.
   const logLines =
     mode === "file" ? String(opts.changeLog.text).split("\n") : lines;
-  if (mode === "file" && countChangeLogs(logLines) > 1)
+  // A named table (task.348): chosen by its heading's anchor, and the
+  // several-tables refusal is not consulted.
+  const heading = mode === "file" ? opts.changeLog.heading : undefined;
+  if (heading) {
+    if (!changeLogByAnchor(logLines, heading)) {
+      const anchors = changeLogAnchors(logLines);
+      return fail(
+        "no-change-log",
+        `no Change Log heading with anchor "${heading}" carries a table — Change Log anchors here: ${anchors.length ? anchors.join(", ") : "none"}`,
+        { line: row.line },
+      );
+    }
+  } else if (mode === "file" && countChangeLogs(logLines) > 1)
     return fail(
       "ambiguous-change-log",
-      `the Change Log file holds ${countChangeLogs(logLines)} Change Log tables — which one is the log is not decidable here; point roadmapChangeLog at a file with one, or set it to none`,
+      `the Change Log file holds ${countChangeLogs(logLines)} Change Log tables — which one is the log is not decidable here; name it with roadmapChangeLogHeading, point roadmapChangeLog at a file with one, or set it to none`,
       { line: row.line },
     );
-  const log = findChangeLog(logLines, { skipTableless: mode === "file" });
+  const log = heading
+    ? changeLogByAnchor(logLines, heading)
+    : findChangeLog(logLines, { skipTableless: mode === "file" });
   if (!log)
     return fail(
       "no-change-log",
@@ -526,21 +642,25 @@ function tickRoadmap(text, opts, parseRoadmap) {
 
   // Everything that can refuse is decided before the --check exit, so --check
   // answers what a real run would.
+  // The order decides where the row goes, so it is read whenever a row will be
+  // written, Version column or not (task.348).
   const versionCol = col(["version"]);
   let version = null;
-  if (versionCol >= 0 && !(state === "outstanding" && hasLead)) {
-    const v = nextVersion(logLines, log, versionCol);
+  let order = "oldest-first";
+  if (!hasLead) {
+    const v = logOrder(logLines, log, versionCol, col(["date"]));
     if (!v.ok)
       return fail(
         "version-unparseable",
-        v.found === null
-          ? "the Change Log has a Version column but no row with a version to increment"
-          : v.descending
-            ? `the Change Log's versions do not ascend toward the bottom ("${v.descending}" is followed by "${v.found}") — append and number the row by hand`
+        v.ends
+          ? `the Change Log's newest row is not at either end (top "${v.ends[0]}", bottom "${v.ends[1]}") — insert and number the row by hand`
+          : v.found === null
+            ? "the Change Log has a Version column but no row with a version to increment"
             : `the newest Change Log version "${v.found}" is not N or N.M — set the next one by hand`,
         facts,
       );
     version = v.version;
+    order = v.order;
   }
 
   if (check) {
@@ -552,6 +672,7 @@ function tickRoadmap(text, opts, parseRoadmap) {
           ? `row ${item} is outstanding — a run would tick it and append one Change Log row`
           : `row ${item} is ticked with PR #${pr} but has no Change Log row — a run would append it`,
       version,
+      ...(hasLead ? {} : { order }),
       ...facts,
     };
   }
@@ -582,8 +703,13 @@ function tickRoadmap(text, opts, parseRoadmap) {
       if (h === "author") return cell(author);
       return "";
     });
-    const cr = logLines[log.lastLine].endsWith("\r") ? "\r" : "";
-    logOut.splice(log.lastLine + 1, 0, `| ${cells.join(" | ")} |${cr}`);
+    // The newest end (task.348): under the separator for a newest-first table,
+    // after the last row otherwise. The line ending is the neighbour's.
+    const top = order === "newest-first";
+    const at = top ? log.headerLine + 2 : log.lastLine + 1;
+    const crFrom = top ? log.headerLine + 1 : log.lastLine;
+    const cr = logLines[crFrom].endsWith("\r") ? "\r" : "";
+    logOut.splice(at, 0, `| ${cells.join(" | ")} |${cr}`);
   }
   const newText = out.join("\n");
   const newLog = mode === "file" ? logOut.join("\n") : undefined;
@@ -596,7 +722,9 @@ function tickRoadmap(text, opts, parseRoadmap) {
       ...opts,
       check: false,
       changeLog:
-        mode === "file" ? { mode: "file", text: newLog } : opts.changeLog,
+        mode === "file"
+          ? { mode: "file", text: newLog, heading }
+          : opts.changeLog,
     },
     parseRoadmap,
   );
@@ -617,6 +745,7 @@ function tickRoadmap(text, opts, parseRoadmap) {
           : `row ${item} ticked with PR #${pr}; one Change Log row appended`
         : `row ${item} was already ticked with PR #${pr}; its missing Change Log row was appended`,
     version,
+    ...(hasLead ? {} : { order }),
     text: newText,
     ...(mode === "file" ? { logText: newLog } : {}),
     ...facts,
@@ -637,6 +766,7 @@ function parseArgs(argv) {
     "--author": "author",
     "--wording": "wording",
     "--change-log": "changeLog",
+    "--change-log-heading": "changeLogHeading",
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -680,6 +810,18 @@ async function main(argv = process.argv.slice(2)) {
       `--change-log ${o.changeLog}: the keyword is lower-case none — write none to tick without a log row, or give a file's path`,
     );
   const noLog = o.changeLog === "none";
+  // `--change-log-heading` names one table of several in a --change-log FILE
+  // (task.348). An anchor holds no whitespace, so one that does is a mistake.
+  if (o.changeLogHeading !== undefined) {
+    if (!o.changeLogHeading || /\s/.test(o.changeLogHeading))
+      return usage(
+        `--change-log-heading needs a heading anchor with no whitespace (got "${o.changeLogHeading}") — e.g. change-log, change-log-1`,
+      );
+    if (o.changeLog === undefined || noLog)
+      return usage(
+        "--change-log-heading names a table in a --change-log file — give a --change-log path, or drop the heading",
+      );
+  }
   if (!o.check && !noLog && !o.changeFile)
     return usage("--change-file is required");
   if (!/^[1-9]\d{0,8}$/.test(o.pr))
@@ -739,10 +881,19 @@ async function main(argv = process.argv.slice(2)) {
       return usage(
         `--change-log ${o.changeLog} is inside a .git directory — git never stages it, so the log row would not be committed; name a tracked file, or use none`,
       );
-    if (sameFile(abs, path.resolve(o.file))) changeLog = { mode: "roadmap" };
-    else {
+    if (sameFile(abs, path.resolve(o.file))) {
+      if (o.changeLogHeading !== undefined)
+        return usage(
+          `--change-log ${o.changeLog} is the roadmap itself, which reads as unset — --change-log-heading applies only to a separate Change Log file`,
+        );
+      changeLog = { mode: "roadmap" };
+    } else {
       try {
-        changeLog = { mode: "file", text: fs.readFileSync(abs, "utf8") };
+        changeLog = {
+          mode: "file",
+          text: fs.readFileSync(abs, "utf8"),
+          heading: o.changeLogHeading,
+        };
         logFile = abs;
       } catch (err) {
         return emit(json, {
@@ -899,6 +1050,7 @@ module.exports = {
   WORDINGS,
   findChangeLog,
   countChangeLogs,
+  headingAnchors,
   tickedRowLine,
   parseHeading,
   tickedPrs,

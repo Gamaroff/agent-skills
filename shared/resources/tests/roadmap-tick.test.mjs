@@ -625,18 +625,32 @@ test("an outstanding row beside a row this engine ticked for the same PR → `du
   assert.equal(tick(sb2, "T1", 7).out.reason, "ticked");
 });
 
-test("a newest-first Version column → `version-unparseable`, nothing written; control: ascending gets the next version", (t) => {
+test("fixture 1 (task.348, was T337-QA-7's refusal): a newest-first Version column gets 1.3 directly under the separator; a re-run is `already`; control: ascending gets 1.2 appended", (t) => {
   const desc = versioned("| Date | Version | Change | Author |", [
     "| 2026-01-03 | 1.2 | c | Claude |",
     "| 2026-01-02 | 1.1 | b | Claude |",
     "| 2026-01-01 | 1.0 | a | Claude |",
   ]);
   const sb = sandbox(t, desc);
+  const check = tick(sb, "T1", 7, ["--check"]);
+  assert.equal(check.out.reason, "would-tick");
+  assert.equal(check.out.version, "1.3");
+  assert.equal(check.out.order, "newest-first");
   const r = tick(sb, "T1", 7);
-  assert.equal(r.status, 1, r.stderr);
-  assert.equal(r.out.reason, "version-unparseable");
-  assert.match(r.out.message, /do not ascend/);
-  assert.equal(readFileSync(sb.file, "utf8"), desc);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.out.reason, "ticked");
+  assert.equal(r.out.version, "1.3");
+  const after = readFileSync(sb.file, "utf8");
+  const lines = after.split("\n");
+  const header = lines.findIndex((l) => l.startsWith("| Date | Version |"));
+  assert.match(
+    lines[header + 2],
+    /^\| 2026-02-01 \| 1\.3 \| \*\*T1 accepted \+ merged — PR #7\*\*/,
+  );
+  assert.match(lines[header + 3], /\| 1\.2 \|/);
+  const again = tick(sb, "T1", 7);
+  assert.equal(again.out.reason, "already");
+  assert.equal(readFileSync(sb.file, "utf8"), after);
   const asc = versioned("| Date | Version | Change | Author |", [
     "| 2026-01-01 | 1.0 | a | Claude |",
     "| 2026-01-02 | 1.1 | b | Claude |",
@@ -1570,4 +1584,327 @@ test("--change-log with an empty value is a usage error", (t) => {
   const r = tick(sb, "T1", 7, ["--change-log", ""]);
   assert.equal(r.status, 2);
   assert.equal(r.out.reason, "usage");
+});
+
+// ── task.348: order from the newest row, and the named table ────────────────
+
+const LEAD7 = "**T1 accepted + merged — PR #7**";
+const V_HEAD = "| Date | Version | Change | Author |";
+
+/**
+ * Ticks a fresh sandbox twice — `--check`, then a real run — and asserts the
+ * two agree (§ 8: every fixture runs both ways). `make(t)` builds the sandbox.
+ * Returns the real run and the sandbox.
+ */
+function bothWays(t, make, extra = []) {
+  const sb = make(t);
+  const before = readFileSync(sb.file, "utf8");
+  const beforeHist = sb.hist ? readFileSync(sb.hist, "utf8") : null;
+  const check = tick(sb, "T1", 7, [...extra, "--check"]);
+  assert.equal(readFileSync(sb.file, "utf8"), before, "--check writes nothing");
+  if (sb.hist) assert.equal(readFileSync(sb.hist, "utf8"), beforeHist);
+  const real = tick(sb, "T1", 7, extra);
+  const pair = { "would-tick": "ticked" };
+  assert.equal(
+    pair[check.out.reason] || check.out.reason,
+    real.out.reason,
+    `--check ${check.out.reason} vs run ${real.out.reason}`,
+  );
+  assert.equal(check.status, real.status);
+  if (real.out.reason === "ticked") {
+    assert.equal(check.out.version, real.out.version);
+    assert.equal(check.out.order, real.out.order);
+  }
+  return { real, sb, before, beforeHist };
+}
+
+/** Index of the new lead row, and of the header row of the table holding it. */
+function landed(text) {
+  const lines = text.split("\n");
+  const at = lines.findIndex((l) => l.includes(LEAD7));
+  let header = at;
+  while (header > 0 && !isSep(lines[header - 1])) header--;
+  return { lines, at, header: header - 2 };
+}
+const isSep = (l) => /^\|\s*:?-{3,}/.test(l);
+
+test("fixture 2: oldest-first 1.0, 1.1 → 1.2 appended after the last row (unchanged)", (t) => {
+  const text = versioned(V_HEAD, [
+    "| 2026-01-01 | 1.0 | a | Claude |",
+    "| 2026-01-02 | 1.1 | b | Claude |",
+  ]);
+  const { real, sb } = bothWays(t, (tt) => sandbox(tt, text));
+  assert.equal(real.out.version, "1.2");
+  assert.equal(real.out.order, "oldest-first");
+  const { lines, at } = landed(readFileSync(sb.file, "utf8"));
+  assert.match(lines[at - 1], /\| 1\.1 \|/);
+  assert.equal(lines[at + 1], "");
+});
+
+test("fixture 3: newest-first with history quirks (duplicate, inversion, older oldest-first run, trailing draft) → 9.4 at the top", (t) => {
+  const text = versioned(V_HEAD, [
+    "| 2026-01-09 | 9.3 | i | Claude |",
+    "| 2026-01-08 | 9.2 | h | Claude |",
+    "| 2026-01-07 | 9.2 | g | Claude |",
+    "| 2026-01-06 | 8.1 | f | Claude |",
+    "| 2026-01-05 | 8.5 | e | Claude |",
+    "| 2026-01-04 | 1.0 | d | Claude |",
+    "| 2026-01-03 | 1.1 | c | Claude |",
+    "| 2026-01-02 | draft | b | Claude |",
+  ]);
+  const { real, sb } = bothWays(t, (tt) => sandbox(tt, text));
+  assert.equal(real.out.reason, "ticked", real.out.message);
+  assert.equal(real.out.version, "9.4");
+  const { lines, at, header } = landed(readFileSync(sb.file, "utf8"));
+  assert.equal(at, header + 2);
+  assert.match(lines[at + 1], /\| 9\.3 \|/);
+});
+
+test("fixtures 4 and 5: the greatest version in the middle, or at both ends → version-unparseable naming both ends, nothing written", (t) => {
+  for (const [rows, ends] of [
+    [
+      ["1.0", "2.0", "1.5"],
+      ["1.0", "1.5"],
+    ],
+    [
+      ["2.0", "1.0", "2.0"],
+      ["2.0", "2.0"],
+    ],
+  ]) {
+    const text = versioned(
+      V_HEAD,
+      rows.map((v, i) => `| 2026-01-0${i + 1} | ${v} | x | Claude |`),
+    );
+    const { real, sb, before } = bothWays(t, (tt) => sandbox(tt, text));
+    assert.equal(real.status, 1);
+    assert.equal(real.out.reason, "version-unparseable");
+    assert.ok(
+      real.out.message.includes(`top "${ends[0]}", bottom "${ends[1]}"`),
+      real.out.message,
+    );
+    assert.equal(readFileSync(sb.file, "utf8"), before);
+  }
+});
+
+test("fixture 6: one versioned row, dates newest-first through an older version-less row → top insert, next version", (t) => {
+  const text = versioned(V_HEAD, [
+    "| 2026-01-03 | 1.0 | b | Claude |",
+    "| 2026-01-01 |  | a | Claude |",
+  ]);
+  const { real, sb } = bothWays(t, (tt) => sandbox(tt, text));
+  assert.equal(real.out.order, "newest-first");
+  assert.equal(real.out.version, "1.1");
+  const { at, header } = landed(readFileSync(sb.file, "utf8"));
+  assert.equal(at, header + 2);
+});
+
+test("fixture 7: one row, no Date column → appended (today)", (t) => {
+  const text = versioned("| Version | Change |", ["| 1.0 | a |"]);
+  const { real, sb } = bothWays(t, (tt) => sandbox(tt, text));
+  assert.equal(real.out.order, "oldest-first");
+  assert.equal(real.out.version, "1.1");
+  const { lines, at } = landed(readFileSync(sb.file, "utf8"));
+  assert.match(lines[at - 1], /^\| 1\.0 \| a \|$/);
+});
+
+test("fixture 8: a version-less `| Date | Change |` table with dates newest-first → top insert; control: oldest-first appends", (t) => {
+  const desc = versioned("| Date | Change |", [
+    "| 2026-01-02 | b |",
+    "| 2026-01-01 | a |",
+  ]);
+  const r1 = bothWays(t, (tt) => sandbox(tt, desc));
+  assert.equal(r1.real.out.order, "newest-first");
+  const top = landed(readFileSync(r1.sb.file, "utf8"));
+  assert.equal(top.at, top.header + 2);
+  const asc = versioned("| Date | Change |", [
+    "| 2026-01-01 | a |",
+    "| 2026-01-02 | b |",
+  ]);
+  const r2 = bothWays(t, (tt) => sandbox(tt, asc));
+  assert.equal(r2.real.out.order, "oldest-first");
+  const bottom = landed(readFileSync(r2.sb.file, "utf8"));
+  assert.match(bottom.lines[bottom.at - 1], /2026-01-02/);
+});
+
+test("fixture 9: a CRLF newest-first table → the inserted line ends \\r and no line loses its \\r", (t) => {
+  const text = versioned(V_HEAD, [
+    "| 2026-01-02 | 1.1 | b | Claude |",
+    "| 2026-01-01 | 1.0 | a | Claude |",
+  ])
+    .split("\n")
+    .join("\r\n");
+  const { real, sb } = bothWays(t, (tt) => sandbox(tt, text));
+  assert.equal(real.out.reason, "ticked", real.out.message);
+  const out = readFileSync(sb.file, "utf8").split("\n");
+  const at = out.findIndex((l) => l.includes(LEAD7));
+  assert.ok(out[at].endsWith("\r"));
+  assert.match(out[at - 1], /^\| *---/);
+  for (const l of out.slice(0, -1))
+    assert.ok(l.endsWith("\r"), JSON.stringify(l));
+});
+
+test("fixture 10: T337-QA-9 applied to the newest end — a newest-first table whose top cell is `draft` → version-unparseable naming it", (t) => {
+  const text = versioned(V_HEAD, [
+    "| 2026-01-03 | draft | c | Claude |",
+    "| 2026-01-02 | 1.2 | b | Claude |",
+    "| 2026-01-01 | 1.1 | a | Claude |",
+  ]);
+  const { real, sb, before } = bothWays(t, (tt) => sandbox(tt, text));
+  assert.equal(real.status, 1);
+  assert.equal(real.out.reason, "version-unparseable");
+  assert.match(real.out.message, /"draft"/);
+  assert.equal(readFileSync(sb.file, "utf8"), before);
+});
+
+const TABLE = (rows) => [V_HEAD, "| --- | --- | --- | --- |", ...rows];
+const THREE = [
+  "# History",
+  "",
+  "```markdown",
+  "## Change Log",
+  "",
+  "| Date | Version | Change | Author |",
+  "| --- | --- | --- | --- |",
+  "| 2026-01-01 | 0.1 | example in a fence | Claude |",
+  "```",
+  "",
+  "## Change Log",
+  "",
+  ...TABLE([
+    "| 2026-01-06 | 3.1 | live b | Claude |",
+    "| 2026-01-05 | 3.0 | live a | Claude |",
+  ]),
+  "",
+  "## Change Log (continued) — v2.0–v2.x",
+  "",
+  ...TABLE([
+    "| 2026-01-04 | 2.1 | cont b | Claude |",
+    "| 2026-01-03 | 2.0 | cont a | Claude |",
+  ]),
+  "",
+  "## Change Log",
+  "",
+  ...TABLE([
+    "| 2026-01-02 | 1.1 | arch b | Claude |",
+    "| 2026-01-01 | 1.0 | arch a | Claude |",
+  ]),
+  "",
+].join("\n");
+
+test("headingAnchors: GitHub-style slugs, repeats numbered, fenced headings not counted (fixture 16's rule)", () => {
+  const { headingAnchors } = createRequire(import.meta.url)(CLI);
+  assert.deepEqual(
+    headingAnchors(THREE.split("\n")).map((a) => a.anchor),
+    ["history", "change-log", "change-log-continued--v20v2x", "change-log-1"],
+  );
+  assert.deepEqual(
+    headingAnchors(["## Change Log (continued) — v6.0–v9.x"]).map(
+      (a) => a.anchor,
+    ),
+    ["change-log-continued--v60v9x"],
+  );
+});
+
+test("fixtures 11 and 16: --change-log-heading change-log writes only the first live table (a fenced `## Change Log` before it is not counted); the others are byte-identical", (t) => {
+  const { real, sb, beforeHist } = bothWays(
+    t,
+    (tt) => withHistory(tt, NO_LOG, THREE),
+    ["--change-log", HIST_REL, "--change-log-heading", "change-log"],
+  );
+  assert.equal(real.out.reason, "ticked", real.out.message);
+  assert.equal(real.out.version, "3.2");
+  const after = readFileSync(sb.hist, "utf8");
+  const a = after.split("\n");
+  const b = beforeHist.split("\n");
+  assert.equal(a.length, b.length + 1);
+  const at = a.findIndex((l) => l.includes(LEAD7));
+  assert.match(a[at - 1], /^\| --- /);
+  assert.match(a[at + 1], /\| 3\.1 \| live b \|/);
+  assert.deepEqual(
+    [...a.slice(0, at), ...a.slice(at + 1)],
+    b,
+    "only one line added",
+  );
+  const again = tick(sb, "T1", 7, [
+    "--change-log",
+    HIST_REL,
+    "--change-log-heading",
+    "change-log",
+  ]);
+  assert.equal(again.out.reason, "already");
+  assert.equal(readFileSync(sb.hist, "utf8"), after);
+});
+
+test("fixture 12: --change-log-heading change-log-1 writes the third table", (t) => {
+  const { real, sb } = bothWays(t, (tt) => withHistory(tt, NO_LOG, THREE), [
+    "--change-log",
+    HIST_REL,
+    "--change-log-heading",
+    "change-log-1",
+  ]);
+  assert.equal(real.out.version, "1.2");
+  const a = readFileSync(sb.hist, "utf8").split("\n");
+  const at = a.findIndex((l) => l.includes(LEAD7));
+  assert.match(a[at + 1], /\| 1\.1 \| arch b \|/);
+});
+
+test("fixture 13: an anchor that is not a Change Log heading, or matches nothing → no-change-log listing the Change Log anchors, nothing written", (t) => {
+  for (const slug of ["change-log-continued--v20v2x", "nope", "history"]) {
+    const { real, sb, before, beforeHist } = bothWays(
+      t,
+      (tt) => withHistory(tt, NO_LOG, THREE),
+      ["--change-log", HIST_REL, "--change-log-heading", slug],
+    );
+    assert.equal(real.status, 1);
+    assert.equal(real.out.reason, "no-change-log");
+    assert.ok(real.out.message.includes(`"${slug}"`), real.out.message);
+    assert.match(real.out.message, /anchors here: change-log, change-log-1$/);
+    assert.equal(readFileSync(sb.file, "utf8"), before);
+    assert.equal(readFileSync(sb.hist, "utf8"), beforeHist);
+  }
+});
+
+test("fixture 14: three tables and no heading → ambiguous-change-log (task.341, unchanged)", (t) => {
+  const { real, before, beforeHist, sb } = bothWays(
+    t,
+    (tt) => withHistory(tt, NO_LOG, THREE),
+    ["--change-log", HIST_REL],
+  );
+  assert.equal(real.out.reason, "ambiguous-change-log");
+  assert.equal(readFileSync(sb.file, "utf8"), before);
+  assert.equal(readFileSync(sb.hist, "utf8"), beforeHist);
+});
+
+test("fixture 15: --change-log-heading without a path, with none, with the roadmap's own path, empty, or holding whitespace → usage, nothing written", (t) => {
+  const cases = [
+    ["--change-log-heading", "change-log"],
+    ["--change-log", "none", "--change-log-heading", "change-log"],
+    [
+      "--change-log",
+      "docs/development/roadmap.md",
+      "--change-log-heading",
+      "change-log",
+    ],
+    ["--change-log", HIST_REL, "--change-log-heading", ""],
+    ["--change-log", HIST_REL, "--change-log-heading", "a b"],
+  ];
+  for (const extra of cases) {
+    const sb = withHistory(t, NO_LOG, THREE);
+    const r = tick(sb, "T1", 7, extra);
+    assert.equal(r.status, 2, JSON.stringify(extra));
+    assert.equal(r.out.reason, "usage", JSON.stringify(extra));
+    assert.equal(readFileSync(sb.file, "utf8"), NO_LOG);
+    assert.equal(readFileSync(sb.hist, "utf8"), THREE);
+  }
+});
+
+test("fixture 17: the roadmap's own Change Log written newest-first (unset mode) → top insert in the roadmap", (t) => {
+  const text = versioned(V_HEAD, [
+    "| 2026-01-02 | 2 | b | Claude |",
+    "| 2026-01-01 | 1 | a | Claude |",
+  ]);
+  const { real, sb } = bothWays(t, (tt) => sandbox(tt, text));
+  assert.equal(real.out.version, "3");
+  const { at, header } = landed(readFileSync(sb.file, "utf8"));
+  assert.equal(at, header + 2);
 });

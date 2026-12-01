@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+### Added
+
+- **`roadmap-tick.js` writes to a newest-first Change Log, and to a named table of several (task 348).**
+  The table's order is read from its ends: the end holding the greatest version is the newest, and the
+  row goes there — under the separator for a newest-first table, after the last row otherwise. With
+  fewer than two versions the Date column decides. A table whose greatest version is at neither end
+  alone is refused (`version-unparseable`, naming both ends). Task 337's rule, which refused every
+  newest-first table and any oldest-first one with an inversion in its history, is gone. New
+  `--change-log-heading <anchor>` and config key `developNext.roadmapChangeLogHeading` pick one Change
+  Log table of several in a `roadmapChangeLog` file by its GitHub-style anchor; an anchor that names
+  no such table is `no-change-log`, listing the anchors that would work.
+
 ### Fixed
 
 - **`finalise-rerun-at-head.js` reads comment blocks by Markdown's rule (task 326).** A `<!--` inside an

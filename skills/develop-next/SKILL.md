@@ -29,6 +29,7 @@ Read once per run from the consumer project's `skills-config.yaml` (`developNext
 | `developNext.mergeStrategy`      | `merge` (one of `merge` / `squash` / `rebase`)   | Step 3            |
 | `developNext.tickVia`            | `push` (or `pr`, or `in-task-pr`)                | Steps 0, 3, 4     |
 | `developNext.roadmapChangeLog`   | unset (the roadmap's own `## Change Log`)        | Steps 0, 3, 4     |
+| `developNext.roadmapChangeLogHeading` | unset (the file's only Change Log table)    | Steps 3, 4        |
 
 `roadmapChangeLog` says where a roadmap tick's Change Log row goes (task.341): unset → the roadmap's
 own table, as before; `none` → no log row (the row tick alone); a path, relative to the repository
@@ -36,6 +37,12 @@ root → that file's single Change Log table, written and committed with the roa
 `{roadmapChangeLog}` / `<roadmapChangeLog>`, **empty** when the key is unset. A path file holding more
 than one Change Log table is refused (`ambiguous-change-log`), and a path that resolves outside the
 repository (absolute, `..`, or through a symlink) is refused as `usage` before anything is written.
+`roadmapChangeLogHeading` (task.348) names one table of several in that path file by its heading's
+GitHub anchor (`change-log`, `change-log-1`, …); it applies only with a path, blocks take it as
+`{roadmapChangeLogHeading}` (**empty** when unset), and an anchor that names no Change Log table is
+`no-change-log`, whose message lists the anchors that would work. Either way the row goes at the
+table's newest end: under the separator when the table is written newest-first, after the last row
+otherwise.
 
 `mergeStrategy` is always written in `gh` vocabulary regardless of host; Step 3 translates it for Bitbucket (`merge` → `merge_commit`, `rebase` → `fast_forward`). Do not put Bitbucket strategy names in `skills-config.yaml`.
 
@@ -442,12 +449,16 @@ Every command below branches on `VCS` (resolved in Step 0). The GitHub path is u
      PR="{pr}"; PR_URL="{prUrl}"; DETAIL='{detail}'; BASE="{baseBranch}"
      # CL is developNext.roadmapChangeLog: empty when unset, `none`, or a repo-relative path (task.341).
      CL="{roadmapChangeLog}"
-     case "$SOURCE$FILE$ITEM$DOC$BRANCH$PR$PR_URL$DETAIL$BASE$CL" in *'{'*) echo "HALT: substitute every input into this block"; exit 1 ;; esac
+     # CLH is developNext.roadmapChangeLogHeading: empty when unset, or the anchor of one table of
+     # several in the CL file (task.348). Passed only with a CL path.
+     CLH="{roadmapChangeLogHeading}"
+     case "$SOURCE$FILE$ITEM$DOC$BRANCH$PR$PR_URL$DETAIL$BASE$CL$CLH" in *'{'*) echo "HALT: substitute every input into this block"; exit 1 ;; esac
      # Arrays, never a ${X:+…} expansion: zsh does not split one (obs #202). A registry tick has no log.
      CL_ARGS=(); LF_ARGS=(); ADD=("$FILE")
      if [ "$SOURCE" = roadmap ] && [ -n "$CL" ]; then
        CL_ARGS=(--change-log "$CL")
        [ "$CL" = none ] || { LF_ARGS=(--log-file "$CL"); ADD+=("$CL"); }
+       case "$CL" in none) ;; *) [ -z "$CLH" ] || CL_ARGS+=(--change-log-heading "$CLH") ;; esac
      fi
      REFS=.agents/skills/develop-next/references
      STATE_FILE=.claude/state/develop-next.state.json
@@ -871,8 +882,10 @@ than trust a flag: Step 3 wrote `merged: true` alone, and on a fresh run this bl
 # Step 4, in-task-pr: did the tick arrive with the merge? INPUTS, substituted into THIS block: every {…}.
 FILE="{tickFile}"; ITEM="{id}"; PR="{pr}"; PR_URL="{prUrl}"
 CL="{roadmapChangeLog}"   # developNext.roadmapChangeLog: empty, none, or a path (task.341)
-case "$FILE$ITEM$PR$PR_URL$CL" in *'{'*) echo "HALT: substitute every input into this block"; exit 1 ;; esac
+CLH="{roadmapChangeLogHeading}"   # developNext.roadmapChangeLogHeading: empty, or a table's anchor (task.348)
+case "$FILE$ITEM$PR$PR_URL$CL$CLH" in *'{'*) echo "HALT: substitute every input into this block"; exit 1 ;; esac
 CL_ARGS=(); [ -z "$CL" ] || CL_ARGS=(--change-log "$CL")   # an array, never ${X:+…} (zsh, obs #202)
+case "$CL" in ""|none) ;; *) [ -z "$CLH" ] || CL_ARGS+=(--change-log-heading "$CLH") ;; esac
 REFS=.agents/skills/develop-next/references
 STATE_FILE=.claude/state/develop-next.state.json
 OUT=$(command node "$REFS/roadmap-tick.js" --file "$FILE" --item "$ITEM" --pr "$PR" --pr-url "$PR_URL" \
@@ -977,8 +990,10 @@ arm's `already`).
    # INPUTS, substituted into THIS block: every {…}. DETAIL is single-quoted on purpose.
    ROADMAP="{roadmapPath}"; ITEM="{id}"; PR="{pr}"; PR_URL="{prUrl}"; DETAIL='{detail}'
    CL="{roadmapChangeLog}"   # developNext.roadmapChangeLog: empty, none, or a path (task.341)
-   case "$ROADMAP$ITEM$PR$PR_URL$DETAIL$CL" in *'{'*) echo "HALT: substitute every input into this block"; exit 1 ;; esac
+   CLH="{roadmapChangeLogHeading}"   # developNext.roadmapChangeLogHeading: empty, or a table's anchor (task.348)
+   case "$ROADMAP$ITEM$PR$PR_URL$DETAIL$CL$CLH" in *'{'*) echo "HALT: substitute every input into this block"; exit 1 ;; esac
    CL_ARGS=(); [ -z "$CL" ] || CL_ARGS=(--change-log "$CL")   # an array, never ${X:+…} (zsh, obs #202)
+   case "$CL" in ""|none) ;; *) [ -z "$CLH" ] || CL_ARGS+=(--change-log-heading "$CLH") ;; esac
    command node .agents/skills/develop-next/references/roadmap-tick.js --file "$ROADMAP" --item "$ITEM" \
      --pr "$PR" --pr-url "$PR_URL" --detail "$DETAIL" "${CL_ARGS[@]}" \
      --note-file .claude/state/tick-note.md --change-file .claude/state/tick-change.md --author Claude --json
