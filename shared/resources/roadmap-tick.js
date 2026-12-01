@@ -37,8 +37,13 @@
  * anchor: lowercased, punctuation removed, whitespace → `-`, and a repeated
  * anchor numbered `-1`, `-2`, … in document order (`change-log`,
  * `change-log-1`). Only unfenced ATX headings count; setext headings do not.
- * The heading must be a Change Log heading that carries a table, else
- * `no-change-log`, whose message lists the anchors that would work. It is valid
+ * The anchor is computed from the heading's source, so it matches GitHub's only
+ * while no heading at or above the chosen one holds inline markup (`*`, `_`, a
+ * code span, a link, HTML, an entity, an escape, `~`, `:emoji:`) or is setext;
+ * such a heading makes every later anchor undecidable here, and selecting one
+ * is refused (`no-change-log`, nothing written) rather than guessed
+ * (T348-QA-3). The heading must be a Change Log heading that carries a table,
+ * else `no-change-log`, whose message lists the anchors that would work. It is valid
  * only with a `--change-log` path that is not the roadmap; with unset, `none`,
  * the roadmap's own path, an empty value or one holding whitespace it is
  * `usage`. With it, the several-tables refusal is not consulted.
@@ -331,11 +336,16 @@ function countChangeLogs(lines) {
 /**
  * The GitHub-style anchors of the unfenced ATX headings, in document order:
  * [{ line, anchor }] (task.348). The title is lowercased, every character that
- * is not a letter, digit, space, `_` or `-` is removed, and each whitespace
- * character becomes `-`. A repeated anchor gets `-1`, `-2`, … in document
- * order, skipping any suffix another heading already took as its own slug
- * (github-slugger's rule), so every anchor is unique and matches GitHub's.
- * Setext headings are not counted.
+ * is not a letter, mark, digit, space, `_` or `-` is removed, and each space
+ * becomes `-`. A repeated anchor gets `-1`, `-2`, … in document order,
+ * skipping any suffix another heading already took as its own slug
+ * (github-slugger's rule), so every anchor is unique. Setext headings are not
+ * counted.
+ *
+ * GitHub slugs the RENDERED heading, this slugs its source. The two agree only
+ * while no heading holds inline markup and none is setext — see
+ * `undecidableHeadingLine`, which the selector uses to refuse rather than
+ * guess (T348-QA-3).
  */
 function headingAnchors(lines) {
   const fenced = fencedLines(lines);
@@ -347,8 +357,8 @@ function headingAnchors(lines) {
     if (!h) continue;
     const base = h.title
       .toLowerCase()
-      .replace(/[^\p{L}\p{N}\s_-]/gu, "")
-      .replace(/\s/g, "-");
+      .replace(/[^\p{L}\p{M}\p{N} _-]/gu, "")
+      .replace(/ /g, "-");
     // github-slugger's rule (T348-QA-2): while the candidate is already issued
     // (as a repeat OR as another heading's own slug), bump this base's counter.
     let anchor = base;
@@ -362,26 +372,72 @@ function headingAnchors(lines) {
   return out;
 }
 
+// Source that GitHub's renderer changes before it slugs a heading: emphasis,
+// code spans, links and images, inline HTML, entities, escapes, strikethrough,
+// emoji shortcodes, and any whitespace other than a plain space (T348-QA-3).
+const RENDERED_DIFFERS_RE = /[*_`[\]<>&\\~]|:[a-z0-9_+-]+:|[^\S ]/i;
+
 /**
- * The Change Log table under the heading whose anchor is `slug`, or null
- * (task.348). The heading must be a Change Log heading and carry a table.
+ * The first line, in document order, of a heading whose GitHub anchor cannot
+ * be decided from its source, or -1 (T348-QA-3): an unfenced ATX heading whose
+ * title holds markup the renderer changes, or an unfenced setext heading (a
+ * non-blank line under which stands `===` or `---`; GitHub numbers those, this
+ * engine does not). Every anchor GitHub numbers at or after that line may
+ * differ from `headingAnchors`, so a selection there is refused, not guessed.
+ * Over-matching (a `---` rule under a paragraph) refuses, never misplaces.
  */
-function changeLogByAnchor(lines, slug) {
+function undecidableHeadingLine(lines) {
   const fenced = fencedLines(lines);
-  const hit = headingAnchors(lines).find((a) => a.anchor === slug);
-  if (!hit || !isChangeLogHeading(lines[hit.line])) return null;
-  return changeLogAt(lines, hit.line, fenced);
+  for (let i = 0; i < lines.length; i++) {
+    if (fenced[i]) continue;
+    const line = lines[i].replace(/\r$/, "");
+    const h = parseHeading(line);
+    if (h && RENDERED_DIFFERS_RE.test(h.title)) return i;
+    if (
+      i > 0 &&
+      !fenced[i - 1] &&
+      /^ {0,3}(=+|-+)[ \t]*$/.test(line) &&
+      lines[i - 1].trim() !== "" &&
+      !parseHeading(lines[i - 1].replace(/\r$/, ""))
+    )
+      return i - 1;
+  }
+  return -1;
 }
 
-/** The anchors of the Change Log headings that carry a table (for a refusal). */
-function changeLogAnchors(lines) {
+/**
+ * The Change Log table named by `slug` (task.348): `{ log }`, or `{ message }`
+ * for a `no-change-log` refusal. The heading must be a Change Log heading that
+ * carries a table, and no heading at or above it may be undecidable
+ * (T348-QA-3) — there GitHub's anchor and this one can name different tables.
+ * The refusal lists only the anchors that are decidable.
+ */
+function selectChangeLogByAnchor(lines, slug) {
   const fenced = fencedLines(lines);
-  return headingAnchors(lines)
+  const anchors = headingAnchors(lines);
+  const stop = undecidableHeadingLine(lines);
+  const decidable = (a) => stop < 0 || a.line < stop;
+  const hit = anchors.find((a) => a.anchor === slug);
+  const log =
+    hit && isChangeLogHeading(lines[hit.line])
+      ? changeLogAt(lines, hit.line, fenced)
+      : null;
+  if (log && decidable(hit)) return { log };
+  const listed = anchors
     .filter(
       (a) =>
-        isChangeLogHeading(lines[a.line]) && changeLogAt(lines, a.line, fenced),
+        decidable(a) &&
+        isChangeLogHeading(lines[a.line]) &&
+        changeLogAt(lines, a.line, fenced),
     )
     .map((a) => a.anchor);
+  const why =
+    stop >= 0 && (log || listed.length === 0 || !hit || !decidable(hit))
+      ? ` — the heading at line ${stop + 1} (${JSON.stringify(lines[stop].trim())}) is setext or holds inline markup, so GitHub's anchors from there on cannot be decided from the source; remove the markup or the setext underline, or leave roadmapChangeLogHeading unset`
+      : "";
+  return {
+    message: `no Change Log heading with anchor "${slug}" carries a table — Change Log anchors here: ${listed.length ? listed.join(", ") : "none"}${why}`,
+  };
 }
 
 /**
@@ -580,23 +636,17 @@ function tickRoadmap(text, opts, parseRoadmap) {
   // A named table (task.348): chosen by its heading's anchor, and the
   // several-tables refusal is not consulted.
   const heading = mode === "file" ? opts.changeLog.heading : undefined;
-  if (heading) {
-    if (!changeLogByAnchor(logLines, heading)) {
-      const anchors = changeLogAnchors(logLines);
-      return fail(
-        "no-change-log",
-        `no Change Log heading with anchor "${heading}" carries a table — Change Log anchors here: ${anchors.length ? anchors.join(", ") : "none"}`,
-        { line: row.line },
-      );
-    }
-  } else if (mode === "file" && countChangeLogs(logLines) > 1)
+  const named = heading ? selectChangeLogByAnchor(logLines, heading) : null;
+  if (named && !named.log)
+    return fail("no-change-log", named.message, { line: row.line });
+  if (!heading && mode === "file" && countChangeLogs(logLines) > 1)
     return fail(
       "ambiguous-change-log",
       `the Change Log file holds ${countChangeLogs(logLines)} Change Log tables — which one is the log is not decidable here; name it with roadmapChangeLogHeading, point roadmapChangeLog at a file with one, or set it to none`,
       { line: row.line },
     );
-  const log = heading
-    ? changeLogByAnchor(logLines, heading)
+  const log = named
+    ? named.log
     : findChangeLog(logLines, { skipTableless: mode === "file" });
   if (!log)
     return fail(

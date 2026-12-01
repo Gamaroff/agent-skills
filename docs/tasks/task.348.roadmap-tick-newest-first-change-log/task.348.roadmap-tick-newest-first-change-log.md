@@ -482,6 +482,7 @@ None.
 | 2026-12-01 |  | QA gate CONCERNS (90/100) — 2 findings | qa-task |
 | 2026-12-01 |  | QA findings fixed — T348-QA-1 (doc), T348-QA-2 (anchor collision), 1 iteration | qa-fix |
 | 2026-12-01 |  | QA gate FAIL (70/100) — 2 findings, 1 high | qa-task |
+| 2026-12-01 |  | QA findings fixed — T348-QA-3 (undecidable anchors refused), T348-QA-4 (doc), 1 iteration | qa-fix |
 
 ## Progress Tracking
 

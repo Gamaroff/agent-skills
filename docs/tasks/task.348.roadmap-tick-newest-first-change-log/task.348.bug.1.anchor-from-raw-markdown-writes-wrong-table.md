@@ -1,6 +1,6 @@
 ---
 type: bug
-status: new
+status: ready-for-qa
 severity: high
 updated: 2026-12-01
 ---
@@ -11,7 +11,7 @@ updated: 2026-12-01
 **Bug ID**: TASK-348-BUG-1
 **Severity**: HIGH
 **Priority**: P1
-**Status**: 🆕 New
+**Status**: 🔍 Ready for QA
 **Found By**: QA Engineer (cycle 2 refute pass, code-review CR-1)
 **Date Found**: 2026-12-01
 
@@ -53,10 +53,49 @@ renderer would change.
 
 ## Developer Fix Cycle
 
-_Filled by qa-fix._
+### Iteration 1
+
+#### Investigation (New → In Progress)
+
+**Date**: 2026-12-01
+
+**Root cause**: the slug is computed from source text, and GitHub's renderer changes the text before
+slugging. Any heading the renderer changes shifts the numbering of every later repeat. Setext headings
+are a second case of the same thing: GitHub numbers them, the engine does not count them. The task's
+Risk #2 assumed every mismatch produces an anchor that does not exist; a shifted repeat number does
+exist.
+
+#### Fix Implementation (In Progress → Ready for QA)
+
+**Move**: narrow the contract (qa-fix Step 2.6, trigger b: `roadmap-tick.js` and `configuration.md`
+repeat from gate 1). No new stripping rules. The engine refuses any table whose anchor it cannot
+decide.
+
+- `undecidableHeadingLine(lines)`: the first unfenced heading that is setext, or whose ATX title
+  matches `RENDERED_DIFFERS_RE` (`* _ \` [ ] < > & \ ~`, `:shortcode:`, whitespace other than a
+  space).
+- `selectChangeLogByAnchor(lines, slug)` replaces `changeLogByAnchor` and `changeLogAnchors`. A hit
+  at or after that line is refused as `no-change-log`. The message names the heading, and lists only
+  the anchors before it. It runs once per tick, which also folds in CR-3.
+- The slug keeps `\p{M}` and turns only spaces into `-`, as github-slugger does.
+
+**Files**: `shared/resources/roadmap-tick.js` (+ bundled copies), `shared/resources/tests/roadmap-tick.test.mjs`,
+`docs/reference/configuration.md`, `skills/develop-next/SKILL.md`, `CHANGELOG.md`.
+
+**Testing**:
+
+- Fixture 18: 11 heading shapes above the target × 3 anchors. Every one is `no-change-log`, the
+  message names line 3, and both files are byte-identical. That includes this report's repro
+  (`## _Change Log_`, `change-log-1`).
+- Fixture 19 (must still leave alone): markup in a heading **after** the target, and `( ) . — – :`
+  above it. The tick lands in the live table.
+- THREE fixture and fixture 16 stay green.
+- Mutations: markup branch off → fixture 18 red at `## _Change Log_`; setext branch off → fixture 18
+  red at `Change Log / ---`. Both restored byte-identical.
 
 ## Status History
 
-| Date       | Status | Changed By | Notes                 |
-| ---------- | ------ | ---------- | --------------------- |
-| 2026-12-01 | New    | qa-task    | QA cycle 2, from CR-1 |
+| Date       | Status       | Changed By | Notes                 |
+| ---------- | ------------ | ---------- | --------------------- |
+| 2026-12-01 | New          | qa-task    | QA cycle 2, from CR-1 |
+| 2026-12-01 | Ready for QA | qa-fix     | qa-fix cycle 2        |

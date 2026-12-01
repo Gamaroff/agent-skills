@@ -1878,6 +1878,88 @@ test("fixture 13: an anchor that is not a Change Log heading, or matches nothing
   }
 });
 
+// T348-QA-3: GitHub slugs the rendered heading, the engine its source. A
+// heading at or above the target that the renderer changes (inline markup, or
+// a setext heading GitHub numbers and the engine does not) makes the target's
+// anchor undecidable: refused, nothing written — never a guess at a table.
+const MARKUP_ABOVE = (above) =>
+  [
+    "# History",
+    "",
+    ...above,
+    "",
+    "Prose only.",
+    "",
+    "## Change Log",
+    "",
+    ...TABLE(["| 2026-01-06 | 3.1 | live | Claude |"]),
+    "",
+    "## Change Log",
+    "",
+    ...TABLE(["| 2026-01-02 | 1.1 | archive | Claude |"]),
+    "",
+  ].join("\n");
+
+test("fixture 18 (T348-QA-3): a heading with inline markup, or a setext heading, above the target → no-change-log naming it, nothing written, for every anchor at or after it", (t) => {
+  const shapes = [
+    ["## _Change Log_"],
+    ["## *Change Log*"],
+    ["## `Change Log`"],
+    ["## [Change Log](x.md)"],
+    ["## Change Log <br>"],
+    ["## Change Log &amp; notes"],
+    ["## ~~Change Log~~"],
+    ["## Change Log :tada:"],
+    ["## Change\\_Log"],
+    ["Change Log", "----------"],
+    ["Change Log", "=========="],
+  ];
+  for (const above of shapes) {
+    // GitHub's anchor for the live table, the engine's for it, and the archive.
+    for (const slug of ["change-log", "change-log-1", "change-log-2"]) {
+      const { real, sb, before, beforeHist } = bothWays(
+        t,
+        (tt) => withHistory(tt, NO_LOG, MARKUP_ABOVE(above)),
+        ["--change-log", HIST_REL, "--change-log-heading", slug],
+      );
+      const label = `${JSON.stringify(above)} / ${slug}`;
+      assert.equal(real.status, 1, label);
+      assert.equal(real.out.reason, "no-change-log", label);
+      assert.match(real.out.message, /heading at line 3 /, label);
+      assert.equal(readFileSync(sb.file, "utf8"), before, label);
+      assert.equal(readFileSync(sb.hist, "utf8"), beforeHist, label);
+    }
+  }
+});
+
+test("fixture 19 (T348-QA-3, must still leave alone): markup in a heading AFTER the target, and ( ) . — – : in any heading, still tick", (t) => {
+  const after = [
+    "# History",
+    "",
+    "## Notes: v3.0 (draft) — 2026–2027",
+    "",
+    "## Change Log",
+    "",
+    ...TABLE(["| 2026-01-06 | 3.1 | live | Claude |"]),
+    "",
+    "## _Archived_ Change Log",
+    "",
+    ...TABLE(["| 2026-01-02 | 1.1 | archive | Claude |"]),
+    "",
+  ].join("\n");
+  const { real, sb } = bothWays(t, (tt) => withHistory(tt, NO_LOG, after), [
+    "--change-log",
+    HIST_REL,
+    "--change-log-heading",
+    "change-log",
+  ]);
+  assert.equal(real.out.reason, "ticked", real.out.message);
+  const a = readFileSync(sb.hist, "utf8").split("\n");
+  const at = a.findIndex((l) => l.includes(LEAD7));
+  assert.match(a[at - 1], /\| 3\.1 \| live \|/, "appended to the live table");
+  assert.ok(at < a.indexOf("## _Archived_ Change Log"));
+});
+
 test("fixture 14: three tables and no heading → ambiguous-change-log (task.341, unchanged)", (t) => {
   const { real, before, beforeHist, sb } = bothWays(
     t,
