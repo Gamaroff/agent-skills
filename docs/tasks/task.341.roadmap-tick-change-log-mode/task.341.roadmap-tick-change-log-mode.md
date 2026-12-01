@@ -5,7 +5,7 @@ type: task
 description: "Add developNext.roadmapChangeLog (a path, `none`, or unset) so roadmap-tick.js ticks a row when the roadmap has no Change Log table: `none` ticks the row alone (reason ticked-no-log), a path appends the row to another file's table, unset keeps today's behaviour; every caller and commit site learns the second file."
 tags: [develop-next, develop-batch, tick, roadmap, handoff, consumer]
 category: infrastructure
-status: planned
+status: ready-for-review
 priority: High
 risk_level: medium
 created: 2026-12-01
@@ -19,7 +19,8 @@ github_issue: 985
 
 **GitHub Issue**: [#985](https://github.com/Gamaroff/agent-skills/issues/985)
 
-**Status:** Planned
+**Status:** Ready for Review
+**Review**: ✅ All review recommendations from `task.341.review.1.roadmap-tick-change-log-mode.md` implemented 2026-12-01
 
 ---
 
@@ -129,6 +130,35 @@ The read-back self-check covers both texts.
 
 `none` idempotency: `already` means the row is ticked naming this PR. There is no `completed` state.
 
+### How callers learn the mode
+
+`developNext.roadmapChangeLog` is substituted into the SKILL.md blocks as `{roadmapChangeLog}`, the
+same way `{roadmapPath}` is (empty when unset). No run-state field is added: `{tickFile}` is a
+placeholder, not a run-state key (`grep -n tickFile skills/develop-next/SKILL.md` finds only the
+placeholder at `:428`, `:728`, `:847`), so there is no legacy run-state shape to handle.
+
+### Resume states the guards must hold in
+
+Step 0.1 b's uncommitted guard and the `in-task-pr` resume `--check` must hold in each of these:
+
+1. **Unset** — guard and check as today.
+2. **`none`** — only the roadmap is written; the guard reads the roadmap; `--check` answers
+   `would-tick-no-log` or `already`.
+3. **Path, log dirty, roadmap clean** — a crash after the log rename, before the roadmap rename. The
+   guard must read `uncommitted` (it diffs the configured path), never `not-ticked`.
+4. **Path, both dirty** — a crash before the commit. `uncommitted`.
+5. **Path, log row present, roadmap row outstanding, both committed** — reachable only by a hand
+   commit, since one commit stages both files. The engine's `:427` branch ticks the row without a
+   second log row (`ticked`).
+
+### Literals this task rewrites (check 15 sweep)
+
+- The resume `case` pattern `0:would-tick|0:would-complete)` (`develop-next/SKILL.md:860`):
+  `git grep -n "would-tick|0:would-complete" -- skills shared evals tests` (bundled copies excluded)
+  hits only that line.
+- The exit-1 reason list in Step 4's prose gains `ambiguous-change-log`. `no-change-log` is pinned by
+  `roadmap-tick.test.mjs:317`, `:319`, `:397`, `:405`; those tests run in unset mode and stay valid.
+
 ### Other mechanisms that do this job
 
 - `change-log.js` normalises a document's log to four columns; task.337 rejected it for roadmaps
@@ -174,48 +204,55 @@ An install older than this task does not pass `--change-log`, so it keeps today'
 
 Files: `shared/resources/roadmap-tick.js`, `shared/resources/tests/roadmap-tick.test.mjs`
 
-- [ ] Parse `--change-log <value>`; `none` sets the mode, absent keeps today's.
-- [ ] In `none` mode skip `findChangeLog`: `outstanding` → `ticked-no-log` (exit 0); ticked naming this
+- [x] Parse `--change-log <value>`; `none` sets the mode, absent keeps today's.
+- [x] In `none` mode skip `findChangeLog`: `outstanding` → `ticked-no-log` (exit 0); ticked naming this
       PR → `already`; ticked naming another → `ticked-other`; `--check` on an outstanding row →
       `would-tick-no-log`. `--change-file` is optional in `none` mode.
-- [ ] Self-check: the built text reads back `already` in `none` mode.
-- [ ] JSON carries `changeLog: "none"`.
+- [x] Self-check: the built text reads back `already` in `none` mode.
+- [x] JSON carries `changeLog: "none"`.
 
 ### Phase 2: path mode in the engine (Risk: Medium; depends on Phase 1)
 
 Files: `roadmap-tick.js`, its test
 
-- [ ] `--change-log <path>`: read the file (missing → `unreadable`, exit 1); find its tables; more than
+- [x] `--change-log <path>`: read the file (missing → `unreadable`, exit 1); find its tables; more than
       one Change Log heading with a table → `ambiguous-change-log` (exit 1); none →
       `no-change-log`.
-- [ ] Core takes the roadmap text and the log text and returns both. Reasons and states as today, with
+- [x] Core takes the roadmap text and the log text and returns both. Reasons and states as today, with
       `hasLead` read from the log text.
-- [ ] Write the log file first, then the roadmap, each by temp + rename. Self-check both.
-- [ ] JSON carries `changeLogFile` (repository-relative) so callers stage it.
+- [x] Write the log file first, then the roadmap, each by temp + rename. Self-check both.
+- [x] JSON carries `changeLogFile` (repository-relative) so callers stage it.
 
 ### Phase 3: `tick-in-pr.js` learns the second file (Risk: Medium; depends on Phase 2)
 
 Files: `shared/resources/tick-in-pr.js`, `shared/resources/tests/tick-in-pr.test.mjs`
 
-- [ ] Optional `--log-file <path>` on `drop`, `needs-rebase`, `refusal` and `probe`.
-- [ ] `drop`: a tick-only commit changes exactly `{file}` or exactly `{file, log-file}`.
-- [ ] `needs-rebase` / `refusal`: `stale` when the base changed either file.
-- [ ] `probe`: `uncommitted` when either file is dirty.
+- [x] Optional `--log-file <path>` on `drop`, `needs-rebase`, `refusal` and `probe`.
+- [x] `drop`: a tick-only commit changes exactly `{file}` or exactly `{file, log-file}`.
+- [x] `needs-rebase` / `refusal`: `stale` when the base changed either file.
+- [x] `probe`: `uncommitted` when either file is dirty.
 
 ### Phase 4: callers, config and docs (Risk: Medium; depends on Phases 1–3)
 
 Files: `skills/develop-next/SKILL.md`, `skills/develop-batch/SKILL.md`, `docs/reference/configuration.md`,
 `CHANGELOG.md`, bundled `references/` copies
 
-- [ ] Config table row and Step 1: record the resolved mode as `tickChangeLog` in the run state.
-- [ ] Every `roadmap-tick.js` call passes `--change-log` from an **array**, never a `${X:+…}` expansion
+- [x] Config table row for `developNext.roadmapChangeLog`; blocks take it as `{roadmapChangeLog}`
+      (empty when unset), like `{roadmapPath}`. No run-state field.
+- [x] Every `roadmap-tick.js` call passes `--change-log` from an **array**, never a `${X:+…}` expansion
       (zsh does not split it; obs #202).
-- [ ] Every tick `git add` stages the log file in path mode.
-- [ ] Reason routing: `ticked-no-log` routes as `ticked`; the resume `--check` case accepts
+- [x] `shared/resources/tests/tick-in-pr-blocks.test.mjs`: add `"{roadmapChangeLog}"` to its placeholder
+      map, and run the in-task-pr tick block in path mode (the tick commit holds both files) and the
+      Step 4 resume block in `none` mode (`would-tick-no-log` → `ROUTE pr`).
+- [x] New `shared/resources/tests/roadmap-tick-call-sites.test.mjs`: every fenced-block invocation of
+      `roadmap-tick.js` in both SKILL.md files passes the mode array, and every roadmap tick `git add`
+      stages the log; non-vacuity floor on the number of invocations found.
+- [x] Every tick `git add` stages the log file in path mode.
+- [x] Reason routing: `ticked-no-log` routes as `ticked`; the resume `--check` case accepts
       `0:would-tick-no-log`; `ambiguous-change-log` joins the exit-1 HALT list.
-- [ ] Step 0.1 b's uncommitted guard covers the configured path (the `row_state` history lookup stays).
-- [ ] Step 3's `refusal` and `drop` blocks pass `--log-file` in path mode.
-- [ ] `configuration.md` row; CHANGELOG `[Unreleased]` entry naming the key and the new reasons;
+- [x] Step 0.1 b's uncommitted guard covers the configured path (the `row_state` history lookup stays).
+- [x] Step 3's `refusal` and `drop` blocks pass `--log-file` in path mode.
+- [x] `configuration.md` row; CHANGELOG `[Unreleased]` entry naming the key and the new reasons;
       `npm run bundle`.
 
 ## 7. Files Summary
@@ -236,20 +273,23 @@ returned 3: `develop-next/SKILL.md:477` (in-task-pr), `:975` (push arm), `develo
 
 3. `shared/resources/tests/roadmap-tick.test.mjs`
 4. `shared/resources/tests/tick-in-pr.test.mjs`
-5. `shared/resources/tests/tick-in-pr-blocks.test.mjs` — if it executes the SKILL.md blocks it must
-   see the new argument (developer confirms)
+5. `shared/resources/tests/tick-in-pr-blocks.test.mjs` — runs develop-next's in-PR blocks with a
+   placeholder map (`"{tickFile}": ROADMAP`, its line 96) and HALTs on any unsubstituted input (its
+   tests at lines 234 and 812), so it needs `{roadmapChangeLog}` in the map; it also hosts F6's block runs
+6. `shared/resources/tests/roadmap-tick-call-sites.test.mjs` (new) — F6's call-site test; reached by
+   the `'shared/resources/tests/*.test.mjs'` glob in `package.json` `test:suite`
 
 **Skills**
 
-6. `skills/develop-next/SKILL.md`
-7. `skills/develop-batch/SKILL.md`
-8. `skills/*/references/roadmap-tick.js`, `skills/*/references/tick-in-pr.js` — regenerated by
+7. `skills/develop-next/SKILL.md`
+8. `skills/develop-batch/SKILL.md`
+9. `skills/*/references/roadmap-tick.js`, `skills/*/references/tick-in-pr.js` — regenerated by
    `npm run bundle`, never edited
 
 **Documentation**
 
-9. `docs/reference/configuration.md`
-10. `CHANGELOG.md`
+10. `docs/reference/configuration.md`
+11. `CHANGELOG.md` — `[Unreleased]` → `### Added`
 
 ## 8. Testing Strategy
 
@@ -277,7 +317,13 @@ when it changed neither; `probe` is `uncommitted` when only the log file is dirt
   `none` tests go red;
 - drop the log-file branch in `drop` → the two-file drop test goes red;
 - make `needsRebase` ignore the log file → the log-only stale test goes red;
-- write the roadmap before the log → the crash-state test's expectation changes (record which).
+- write the roadmap before the log → the crash-state test goes red (the crash state becomes "row
+  ticked, no log row", which a re-run answers `completed`, not `ticked`);
+- drop `{roadmapChangeLog}` from one SKILL.md engine call → `roadmap-tick-call-sites.test.mjs` goes red.
+
+**Block runs** — `tick-in-pr-blocks.test.mjs` runs the in-task-pr tick block in path mode and asserts
+the tick commit changes both files, and the Step 4 resume block in `none` mode on an outstanding row
+and asserts it prints `ROUTE pr`.
 
 **Regression**: the existing 46-odd roadmap-tick and tick-in-pr tests stay green unchanged (the
 developer records the exact counts from the test runner, obs #117).
@@ -300,13 +346,15 @@ developer records the exact counts from the test runner, obs #117).
       Log tables is refused with `ambiguous-change-log` and nothing written (Phase 2).
 - [ ] **F5** `tick-in-pr.js drop` drops a two-file tick commit; `needs-rebase` answers `stale` for a base
       that changed only the log file (Phase 3).
-- [ ] **F6** Every `roadmap-tick.js` call in both SKILL.md files passes the mode, every tick commit site
-      stages the log file, and the resume `--check` case accepts `would-tick-no-log`.
+- [ ] **F6** Every `roadmap-tick.js` call in both SKILL.md files passes the mode and every roadmap tick
+      `git add` stages the log file (held by `roadmap-tick-call-sites.test.mjs`); the in-task-pr tick
+      block commits both files in path mode, and the resume `--check` block routes `would-tick-no-log`
+      to `ROUTE pr` (held by `tick-in-pr-blocks.test.mjs`).
 
 ### Performance
 
-- [ ] **P1** No new I/O in unset mode (one file read, one write, as today).
-- [ ] **P2** Path mode reads and writes at most two files.
+- [ ] **P1** Not applicable: no performance bound is claimed. Unset mode keeps today's single read and
+      write, which F2's byte-identity tests hold; path mode's two files are F4's.
 
 ### Code Quality
 
@@ -362,15 +410,18 @@ test.
 | Date | Version | Description | Author |
 |------|---------|-------------|--------|
 | 2026-12-01 | 1.0 | Initial draft from a consumer hand-off: owner chose a task document and the `none` + path scope | create-task |
+| 2026-12-01 | 1.1 | Review 1 (8/10): mode substituted from config, not a run-state field; F6 held by a new call-site test and `tick-in-pr-blocks.test.mjs` block runs; Performance marked not applicable; resume states and the removed-literal sweep listed | review-task |
+| 2026-12-01 |  | Status → ready-for-development | review-task |
+| 2026-12-01 |  | Implemented Phases 1–4: `--change-log none\|<path>` in `roadmap-tick.js`, `--log-file` in `tick-in-pr.js`, every develop-next / develop-batch tick site; new `roadmap-tick-call-sites.test.mjs`. Status → ready-for-review | develop-task |
 
 <!-- change-log-end -->
 
 ## Progress Tracking
 
-- [ ] Phase 1
-- [ ] Phase 2
-- [ ] Phase 3
-- [ ] Phase 4
+- [x] Phase 1
+- [x] Phase 2
+- [x] Phase 3
+- [x] Phase 4
 
 ## References
 

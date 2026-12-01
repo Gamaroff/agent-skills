@@ -76,11 +76,13 @@ grep -n "roadmap-tick.js\|tick-in-pr.js\|git add" skills/develop-next/SKILL.md s
 ```
 
 - Config table (`develop-next/SKILL.md:26` area): add `developNext.roadmapChangeLog`.
-- Step 1 run state: record `tickChangeLog` (`""`, `none`, or the path) beside `tickFile`.
+- No run-state field: `{tickFile}` is a placeholder, not a run-state key. Each block takes
+  `{roadmapChangeLog}`, substituted from `developNext.roadmapChangeLog` like `{roadmapPath}` (empty
+  when unset).
 - In every block that calls the engine or `tick-in-pr.js`, build the flag as an array:
 
   ```bash
-  CL="{tickChangeLog}"   # substituted; empty when unset
+  CL="{roadmapChangeLog}"   # substituted; empty when unset
   CL_ARGS=(); [ -n "$CL" ] && CL_ARGS=(--change-log "$CL")
   LF_ARGS=(); case "$CL" in ""|none) ;; *) LF_ARGS=(--log-file "$CL") ;; esac
   ```

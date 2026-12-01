@@ -10,6 +10,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  chmodSync,
   copyFileSync,
   mkdtempSync,
   mkdirSync,
@@ -124,7 +125,7 @@ const tick = (sb, item, pr, extra = []) =>
 
 const tableRows = (text) => {
   const lines = text.split("\n");
-  const h = lines.findIndex((l) => /^\| *Date|^\| *Version/.test(l));
+  const h = lines.findIndex((l) => /^\| *(?:Date|Version|Change) *\|/.test(l));
   const out = [];
   for (let i = h; i < lines.length && lines[i].startsWith("|"); i++)
     out.push(lines[i]);
@@ -1094,4 +1095,240 @@ test("leadFor keeps its two-argument form; the wording is an optional third (tas
   assert.deepEqual(tickedPrs("x — ✅ **accepted** ([PR #7](u))"), [7]);
   assert.deepEqual(tickedPrs("x — ✅ **accepted + merged** ([PR #7](u))"), [7]);
   assert.deepEqual(tickedPrs("x — ✅ **accepted by hand** ([PR #7](u))"), []);
+});
+
+// ── Where the Change Log lives (task.341) ────────────────────────────────────
+
+const NO_LOG = ROWS.join("\n");
+const HIST_REL = "docs/development/roadmap-history.md";
+const HIST_ONE = [
+  "# Roadmap history",
+  "",
+  "## Change Log",
+  "",
+  "| Change | Date |",
+  "| --- | --- |",
+  "| Roadmap restructured | 2026-01-01 |",
+  "",
+].join("\n");
+
+function withHistory(t, roadmap, history) {
+  const sb = sandbox(t, roadmap);
+  const hist = path.join(sb.dir, HIST_REL);
+  writeFileSync(hist, history);
+  return { ...sb, hist };
+}
+
+test("no Change Log in the roadmap: unset refuses, `none` ticks the row only, a path ticks and logs there", (t) => {
+  const unset = sandbox(t, NO_LOG);
+  const r0 = tick(unset, "T1", 7);
+  assert.equal(r0.out.reason, "no-change-log");
+  assert.equal(r0.status, 1);
+  assert.equal(readFileSync(unset.file, "utf8"), NO_LOG);
+
+  const none = sandbox(t, NO_LOG);
+  const r1 = tick(none, "T1", 7, ["--change-log", "none"]);
+  assert.equal(r1.out.reason, "ticked-no-log");
+  assert.equal(r1.status, 0);
+  const after = readFileSync(none.file, "utf8").split("\n");
+  const before = NO_LOG.split("\n");
+  assert.equal(after.length, before.length);
+  const changed = after.filter((l, i) => l !== before[i]);
+  assert.equal(changed.length, 1, "only the row line changes");
+  assert.match(
+    changed[0],
+    /^- \[x\] \*\*T1\*\* .* — ✅ \*\*accepted \+ merged\*\* \(\[PR #7\]\(https:\/\/example\.invalid\/pr\/7\), QA PASS 95\/100\)$/,
+  );
+
+  const file = withHistory(t, NO_LOG, HIST_ONE);
+  const r2 = tick(file, "T1", 7, ["--change-log", HIST_REL]);
+  assert.equal(r2.out.reason, "ticked");
+  assert.equal(r2.out.changeLogFile, HIST_REL);
+  assert.match(readFileSync(file.file, "utf8"), /- \[x\] \*\*T1\*\*/);
+  assert.doesNotMatch(readFileSync(file.file, "utf8"), /Change Log/);
+  const hist = readFileSync(file.hist, "utf8");
+  assert.equal(leadRows(hist, "T1", 7).length, 1);
+});
+
+test("`none` without --change-file: re-run is `already`, byte-identical; --check answers would-tick-no-log then already", (t) => {
+  const sb = sandbox(t, NO_LOG);
+  const args = (extra = []) => [
+    "--item",
+    "T1",
+    "--pr",
+    "7",
+    "--pr-url",
+    URL7,
+    "--change-log",
+    "none",
+    ...extra,
+  ];
+  assert.equal(run(sb, args(["--check"])).out.reason, "would-tick-no-log");
+  assert.equal(readFileSync(sb.file, "utf8"), NO_LOG, "--check writes nothing");
+  const r = run(sb, args());
+  assert.equal(r.out.reason, "ticked-no-log", JSON.stringify(r.out));
+  const once = readFileSync(sb.file, "utf8");
+  assert.equal(run(sb, args()).out.reason, "already");
+  assert.equal(run(sb, args(["--check"])).out.reason, "already");
+  assert.equal(readFileSync(sb.file, "utf8"), once);
+});
+
+test("`none` on a row ticked for another PR → ticked-other, exit 1, nothing written", (t) => {
+  const sb = sandbox(t, NO_LOG);
+  const r = tick(sb, "T2", 7, ["--change-log", "none"]);
+  assert.equal(r.out.reason, "ticked-other");
+  assert.equal(r.status, 1);
+  assert.equal(readFileSync(sb.file, "utf8"), NO_LOG);
+});
+
+test("`none` on a roadmap that HAS a Change Log leaves the table alone", (t) => {
+  const sb = sandbox(t, TWO_COL);
+  assert.equal(
+    tick(sb, "T1", 7, ["--change-log", "none"]).out.reason,
+    "ticked-no-log",
+  );
+  assert.deepEqual(
+    tableRows(readFileSync(sb.file, "utf8")),
+    tableRows(TWO_COL),
+  );
+});
+
+test("F1: a consumer-shaped bug row, outstanding, no Change Log anywhere → `none` ticks it (task.341)", (t) => {
+  const roadmap = [
+    "# Completion roadmap",
+    "",
+    "## Phase 8 — hardening",
+    "",
+    "- [ ] **8.4.4-bug1** Fix the stale cache on resume · deps: 8.4.4 · /develop-bug docs/bugs/bug.3.stale-cache/bug.3.stale-cache.md",
+    "",
+  ].join("\n");
+  const sb = sandbox(t, roadmap);
+  const r = tick(sb, "8.4.4-bug1", 7, ["--change-log", "none"]);
+  assert.equal(r.status, 0);
+  assert.equal(r.out.reason, "ticked-no-log");
+  assert.match(
+    readFileSync(sb.file, "utf8"),
+    /^- \[x\] \*\*8\.4\.4-bug1\*\* .*\*\*accepted \+ merged\*\* \(\[PR #7\]/m,
+  );
+});
+
+test("path mode: columns matched by header name in the other file, table not reshaped; re-run is `already`", (t) => {
+  const sb = withHistory(t, NO_LOG, HIST_ONE);
+  const r = tick(sb, "T1", 7, ["--change-log", HIST_REL]);
+  assert.equal(r.out.reason, "ticked");
+  const hist = readFileSync(sb.hist, "utf8");
+  const rows = tableRows(hist);
+  assert.equal(rows.length, 4);
+  assert.equal(cellCount(rows[3]), 2, "two columns, not widened");
+  assert.match(
+    rows[3],
+    /^\| \*\*T1 accepted \+ merged — PR #7\*\* Landed the thing\. \| 2026-02-01 \|$/,
+  );
+  const [r1, h1] = [readFileSync(sb.file, "utf8"), hist];
+  const again = tick(sb, "T1", 7, ["--change-log", HIST_REL]);
+  assert.equal(again.out.reason, "already");
+  assert.equal(readFileSync(sb.file, "utf8"), r1);
+  assert.equal(readFileSync(sb.hist, "utf8"), h1);
+});
+
+test("path mode: a file with two Change Log tables → ambiguous-change-log, both files unchanged", (t) => {
+  const two = [
+    HIST_ONE,
+    "## Later",
+    "",
+    "## Change Log",
+    "",
+    "| Date | Change |",
+    "| --- | --- |",
+    "| 2026-03-01 | Second table |",
+    "",
+  ].join("\n");
+  const sb = withHistory(t, NO_LOG, two);
+  for (const extra of [[], ["--check"]]) {
+    const r = tick(sb, "T1", 7, ["--change-log", HIST_REL, ...extra]);
+    assert.equal(r.out.reason, "ambiguous-change-log", JSON.stringify(extra));
+    assert.equal(r.status, 1);
+  }
+  assert.equal(readFileSync(sb.file, "utf8"), NO_LOG);
+  assert.equal(readFileSync(sb.hist, "utf8"), two);
+});
+
+test("path mode: a missing file → unreadable, roadmap unchanged; a path naming the roadmap reads as unset", (t) => {
+  const sb = sandbox(t, TWO_COL);
+  const r = tick(sb, "T1", 7, ["--change-log", "docs/development/nope.md"]);
+  assert.equal(r.out.reason, "unreadable");
+  assert.equal(r.status, 1);
+  assert.equal(readFileSync(sb.file, "utf8"), TWO_COL);
+  const self = tick(sb, "T1", 7, [
+    "--change-log",
+    "docs/development/roadmap.md",
+  ]);
+  assert.equal(self.out.reason, "ticked");
+  assert.equal(self.out.changeLogFile, undefined);
+  assert.equal(leadRows(readFileSync(sb.file, "utf8"), "T1", 7).length, 1);
+});
+
+test("path mode crash state: the log row written, the roadmap not → re-run ticks the row, no second log row", (t) => {
+  const sb = withHistory(t, NO_LOG, HIST_ONE);
+  assert.equal(
+    tick(sb, "T1", 7, ["--change-log", HIST_REL]).out.reason,
+    "ticked",
+  );
+  // Simulate the crash between the two renames: the log landed, the roadmap did not.
+  writeFileSync(sb.file, NO_LOG);
+  const r = tick(sb, "T1", 7, ["--change-log", HIST_REL]);
+  assert.equal(r.out.reason, "ticked");
+  assert.match(readFileSync(sb.file, "utf8"), /- \[x\] \*\*T1\*\*/);
+  assert.equal(leadRows(readFileSync(sb.hist, "utf8"), "T1", 7).length, 1);
+});
+
+test("path mode writes the log before the roadmap (the crash order the re-run finishes)", (t) => {
+  // Make the roadmap's rename fail: its directory is read-only after the log is
+  // written elsewhere. The log must already hold the row when the roadmap fails.
+  const sb = withHistory(t, NO_LOG, HIST_ONE);
+  const logDir = path.join(sb.dir, "logs");
+  mkdirSync(logDir);
+  const hist = path.join(logDir, "history.md");
+  writeFileSync(hist, HIST_ONE);
+  if (process.getuid && process.getuid() === 0)
+    return t.skip("root ignores directory modes");
+  const roadmapDir = path.dirname(sb.file);
+  chmodSync(roadmapDir, 0o555);
+  let r;
+  try {
+    r = tick(sb, "T1", 7, ["--change-log", "logs/history.md"]);
+  } finally {
+    chmodSync(roadmapDir, 0o755); // before the sandbox's own removal
+  }
+  assert.equal(r.out.reason, "unreadable", JSON.stringify(r.out));
+  assert.equal(
+    leadRows(readFileSync(hist, "utf8"), "T1", 7).length,
+    1,
+    "the log was written first",
+  );
+  assert.equal(readFileSync(sb.file, "utf8"), NO_LOG);
+});
+
+test("--check matches a real run in path mode: would-tick ↔ ticked, already ↔ already", (t) => {
+  const sb = withHistory(t, NO_LOG, HIST_ONE);
+  assert.equal(
+    tick(sb, "T1", 7, ["--change-log", HIST_REL, "--check"]).out.reason,
+    "would-tick",
+  );
+  assert.equal(readFileSync(sb.hist, "utf8"), HIST_ONE);
+  assert.equal(
+    tick(sb, "T1", 7, ["--change-log", HIST_REL]).out.reason,
+    "ticked",
+  );
+  assert.equal(
+    tick(sb, "T1", 7, ["--change-log", HIST_REL, "--check"]).out.reason,
+    "already",
+  );
+});
+
+test("--change-log with an empty value is a usage error", (t) => {
+  const sb = sandbox(t, NO_LOG);
+  const r = tick(sb, "T1", 7, ["--change-log", ""]);
+  assert.equal(r.status, 2);
+  assert.equal(r.out.reason, "usage");
 });

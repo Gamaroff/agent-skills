@@ -28,6 +28,13 @@ Read once per run from the consumer project's `skills-config.yaml` (`developNext
 | `developNext.qualityGateCommand` | `npm run ci`                                     | Step 3 merge gate |
 | `developNext.mergeStrategy`      | `merge` (one of `merge` / `squash` / `rebase`)   | Step 3            |
 | `developNext.tickVia`            | `push` (or `pr`, or `in-task-pr`)                | Steps 0, 3, 4     |
+| `developNext.roadmapChangeLog`   | unset (the roadmap's own `## Change Log`)        | Steps 0, 3, 4     |
+
+`roadmapChangeLog` says where a roadmap tick's Change Log row goes (task.341): unset → the roadmap's
+own table, as before; `none` → no log row (the row tick alone); a path, relative to the repository
+root → that file's single Change Log table, written and committed with the roadmap. Blocks take it as
+`{roadmapChangeLog}` / `<roadmapChangeLog>`, **empty** when the key is unset. A path file holding more
+than one Change Log table is refused (`ambiguous-change-log`).
 
 `mergeStrategy` is always written in `gh` vocabulary regardless of host; Step 3 translates it for Bitbucket (`merge` → `merge_commit`, `rebase` → `fast_forward`). Do not put Bitbucket strategy names in `skills-config.yaml`.
 
@@ -161,8 +168,13 @@ on `<baseBranch>`. `tickRetried` records that Step 3's one drop-and-retick retry
      ROW="roadmap row <item> on <baseBranch>"
      SCRATCH=.claude/state/dn-roadmap-row.md
      # Uncommitted roadmap edits are not inferred from — they are the operator's to commit or discard
-     # (task.188 QA cycle 3, CR3-1). Staged or not: compare the working tree against HEAD.
-     git diff --quiet HEAD -- "<roadmapPath>" "$(dirname "<roadmapPath>")/roadmap-history.md" 2>/dev/null \
+     # (task.188 QA cycle 3, CR3-1). Staged or not: compare the working tree against HEAD. The
+     # developNext.roadmapChangeLog file counts too when it is a path (task.341): the engine writes it
+     # first, so a crash between its two writes leaves only that file dirty. <roadmapChangeLog> is
+     # empty when the key is unset. An array, never ${X:+…} (zsh, obs #202).
+     DIRTY=("<roadmapPath>" "$(dirname "<roadmapPath>")/roadmap-history.md")
+     case "<roadmapChangeLog>" in ""|none) ;; *) DIRTY+=("<roadmapChangeLog>") ;; esac
+     git diff --quiet HEAD -- "${DIRTY[@]}" 2>/dev/null \
        || { echo "$ROW: uncommitted (the roadmap has uncommitted edits — commit or discard them, then resume)"; exit 1; }
      SELECTOR="$PWD/.agents/skills/develop-next/scripts/select-next.mjs"
      # row_state — reads the ref named by $REF (a variable, not a positional: the harness substitutes
@@ -427,7 +439,15 @@ Every command below branches on `VCS` (resolved in Step 0). The GitHub path is u
      # ITEM is the roadmap id, or task.<N> for a registry item; DOC is item.commandArg.
      SOURCE="{source}"; FILE="{tickFile}"; ITEM="{id}"; DOC="{commandArg}"; BRANCH="{prBranch}"
      PR="{pr}"; PR_URL="{prUrl}"; DETAIL='{detail}'; BASE="{baseBranch}"
-     case "$SOURCE$FILE$ITEM$DOC$BRANCH$PR$PR_URL$DETAIL$BASE" in *'{'*) echo "HALT: substitute every input into this block"; exit 1 ;; esac
+     # CL is developNext.roadmapChangeLog: empty when unset, `none`, or a repo-relative path (task.341).
+     CL="{roadmapChangeLog}"
+     case "$SOURCE$FILE$ITEM$DOC$BRANCH$PR$PR_URL$DETAIL$BASE$CL" in *'{'*) echo "HALT: substitute every input into this block"; exit 1 ;; esac
+     # Arrays, never a ${X:+…} expansion: zsh does not split one (obs #202). A registry tick has no log.
+     CL_ARGS=(); LF_ARGS=(); ADD=("$FILE")
+     if [ "$SOURCE" = roadmap ] && [ -n "$CL" ]; then
+       CL_ARGS=(--change-log "$CL")
+       [ "$CL" = none ] || { LF_ARGS=(--log-file "$CL"); ADD+=("$CL"); }
+     fi
      REFS=.agents/skills/develop-next/references
      STATE_FILE=.claude/state/develop-next.state.json
      [ -z "$(git status --porcelain --untracked-files=no)" ] \
@@ -435,7 +455,7 @@ Every command below branches on `VCS` (resolved in Step 0). The GitHub path is u
      [ "$(git rev-parse --abbrev-ref HEAD)" = "$BRANCH" ] || git checkout -q "$BRANCH" \
        || { echo "HALT: could not check out the item branch $BRANCH"; exit 1; }
      PROBE=$(command node "$REFS/tick-in-pr.js" probe --branch "$BRANCH" --source "$SOURCE" \
-       --file "$FILE" --item "$ITEM" --pr "$PR" --json); RC=$?
+       --file "$FILE" "${LF_ARGS[@]}" --item "$ITEM" --pr "$PR" --json); RC=$?
      echo "$PROBE"
      [ "$RC" -eq 0 ] || { echo "HALT: tick-in-pr.js probe answered $(printf '%s' "$PROBE" | jq -r '.reason // "nothing"') — the owner decides"; exit 1; }
      case "$(printf '%s' "$PROBE" | jq -r '.reason')" in
@@ -454,7 +474,7 @@ Every command below branches on `VCS` (resolved in Step 0). The GitHub path is u
          fi
          # Before the tick: has the base changed the tick file since this branch left it? Only
          # `stale` rebases (task.335 DoD #12); the base moving elsewhere is no reason to.
-         NR=$(command node "$REFS/tick-in-pr.js" needs-rebase --base "$BASE" --file "$FILE" --json); echo "$NR"
+         NR=$(command node "$REFS/tick-in-pr.js" needs-rebase --base "$BASE" --file "$FILE" "${LF_ARGS[@]}" --json); echo "$NR"
          case "$(printf '%s' "$NR" | jq -r '.reason // empty')" in
            fresh) ;;
            stale)
@@ -471,10 +491,11 @@ Every command below branches on `VCS` (resolved in Step 0). The GitHub path is u
          if [ "$SOURCE" = roadmap ]; then
            command node "$REFS/roadmap-tick.js" --file "$FILE" --item "$ITEM" --pr "$PR" --pr-url "$PR_URL" \
              --detail "$DETAIL" --note-file .claude/state/tick-note.md \
-             --change-file .claude/state/tick-change.md --author Claude --wording accepted --json; RC=$?
+             --change-file .claude/state/tick-change.md --author Claude --wording accepted \
+             "${CL_ARGS[@]}" --json; RC=$?
            rm -f .claude/state/tick-note.md .claude/state/tick-change.md
            [ "$RC" -eq 0 ] || { echo "HALT: roadmap-tick.js refused (exit $RC) — nothing committed"; exit 1; }
-           git add "$FILE" && git commit -q -m "docs(roadmap): tick $ITEM [x] — accepted in PR #$PR" \
+           git add "${ADD[@]}" && git commit -q -m "docs(roadmap): tick $ITEM [x] — accepted in PR #$PR" \
              || { echo "HALT: the tick commit failed"; exit 1; }
          else
            ANN=$(command node "$REFS/registry-tick.js" --annotate --stage --wording accepted \
@@ -726,14 +747,17 @@ Every command below branches on `VCS` (resolved in Step 0). The GitHub path is u
    ```bash
    # Step 3, in-PR merge refusal. INPUTS, substituted into THIS block: every {…}.
    PR="{pr}"; BASE="{baseBranch}"; FILE="{tickFile}"; BRANCH="{prBranch}"
-   case "$PR$BASE$FILE$BRANCH" in *'{'*) echo "HALT: substitute every input into this block"; exit 1 ;; esac
+   SOURCE="{source}"; CL="{roadmapChangeLog}"   # CL: developNext.roadmapChangeLog (task.341)
+   case "$PR$BASE$FILE$BRANCH$SOURCE$CL" in *'{'*) echo "HALT: substitute every input into this block"; exit 1 ;; esac
+   LF_ARGS=()   # an array, never ${X:+…} (zsh, obs #202); only a roadmap tick with a log path has one
+   if [ "$SOURCE" = roadmap ]; then case "$CL" in ""|none) ;; *) LF_ARGS=(--log-file "$CL") ;; esac; fi
    REFS=.agents/skills/develop-next/references
    STATE_FILE=.claude/state/develop-next.state.json
    source "$REFS/resolve-platform.sh" || exit 1
    SHA=$(jq -r '.tickCommit // empty' "$STATE_FILE")
    [ -n "$SHA" ] || { echo "HALT: the merge was refused and no tick commit is recorded"; exit 1; }
    ANSWER=$(command node "$REFS/tick-in-pr.js" refusal --pr "$PR" --base "$BASE" --file "$FILE" \
-     --vcs "$VCS" --json); echo "$ANSWER"
+     "${LF_ARGS[@]}" --vcs "$VCS" --json); echo "$ANSWER"
    case "$(printf '%s' "$ANSWER" | jq -r '.reason // empty')" in
      wait) echo "WAIT: required checks are pending — return to the CI wait, then merge again; the retry is not spent"; exit 0 ;;
      retick) ;;
@@ -746,7 +770,7 @@ Every command below branches on `VCS` (resolved in Step 0). The GitHub path is u
    # Spend the retry BEFORE acting on it, so a crash cannot spend it twice.
    jq '.tickRetried = true' "$STATE_FILE" > "$STATE_FILE.tmp" && mv "$STATE_FILE.tmp" "$STATE_FILE" \
      || { rm -f "$STATE_FILE.tmp"; echo "HALT: tickRetried could not be recorded"; exit 1; }
-   command node "$REFS/tick-in-pr.js" drop --commit "$SHA" --file "$FILE" --json \
+   command node "$REFS/tick-in-pr.js" drop --commit "$SHA" --file "$FILE" "${LF_ARGS[@]}" --json \
      || { echo "HALT: tick-in-pr.js drop refused — nothing was reset"; exit 1; }
    git fetch -q origin "$BASE" || { echo "HALT: could not fetch origin/$BASE"; exit 1; }
    git rebase -q "origin/$BASE" \
@@ -845,11 +869,13 @@ than trust a flag: Step 3 wrote `merged: true` alone, and on a fresh run this bl
 ```bash
 # Step 4, in-task-pr: did the tick arrive with the merge? INPUTS, substituted into THIS block: every {…}.
 FILE="{tickFile}"; ITEM="{id}"; PR="{pr}"; PR_URL="{prUrl}"
-case "$FILE$ITEM$PR$PR_URL" in *'{'*) echo "HALT: substitute every input into this block"; exit 1 ;; esac
+CL="{roadmapChangeLog}"   # developNext.roadmapChangeLog: empty, none, or a path (task.341)
+case "$FILE$ITEM$PR$PR_URL$CL" in *'{'*) echo "HALT: substitute every input into this block"; exit 1 ;; esac
+CL_ARGS=(); [ -z "$CL" ] || CL_ARGS=(--change-log "$CL")   # an array, never ${X:+…} (zsh, obs #202)
 REFS=.agents/skills/develop-next/references
 STATE_FILE=.claude/state/develop-next.state.json
 OUT=$(command node "$REFS/roadmap-tick.js" --file "$FILE" --item "$ITEM" --pr "$PR" --pr-url "$PR_URL" \
-  --check --json); RC=$?
+  "${CL_ARGS[@]}" --check --json); RC=$?
 echo "$OUT"
 REASON=$(printf '%s' "$OUT" | jq -r '.reason // empty' 2>/dev/null)
 case "$RC:$REASON" in
@@ -857,7 +883,7 @@ case "$RC:$REASON" in
     jq '.ticked = true' "$STATE_FILE" > "$STATE_FILE.tmp" && mv "$STATE_FILE.tmp" "$STATE_FILE" \
       || { rm -f "$STATE_FILE.tmp"; echo "HALT: ticked could not be recorded"; exit 1; }
     echo "TICKED: the in-PR tick for $ITEM arrived with the merge — no second tick" ;;
-  0:would-tick|0:would-complete)
+  0:would-tick|0:would-complete|0:would-tick-no-log)
     if [ -n "$(jq -r '.tickCommit // empty' "$STATE_FILE")" ]; then
       WHY="the tick commit did not reach the base (merged by hand, or before the tick commit landed)"
     else
@@ -949,30 +975,38 @@ arm's `already`).
    ```bash
    # INPUTS, substituted into THIS block: every {…}. DETAIL is single-quoted on purpose.
    ROADMAP="{roadmapPath}"; ITEM="{id}"; PR="{pr}"; PR_URL="{prUrl}"; DETAIL='{detail}'
-   case "$ROADMAP$ITEM$PR$PR_URL$DETAIL" in *'{'*) echo "HALT: substitute every input into this block"; exit 1 ;; esac
+   CL="{roadmapChangeLog}"   # developNext.roadmapChangeLog: empty, none, or a path (task.341)
+   case "$ROADMAP$ITEM$PR$PR_URL$DETAIL$CL" in *'{'*) echo "HALT: substitute every input into this block"; exit 1 ;; esac
+   CL_ARGS=(); [ -z "$CL" ] || CL_ARGS=(--change-log "$CL")   # an array, never ${X:+…} (zsh, obs #202)
    command node .agents/skills/develop-next/references/roadmap-tick.js --file "$ROADMAP" --item "$ITEM" \
-     --pr "$PR" --pr-url "$PR_URL" --detail "$DETAIL" \
+     --pr "$PR" --pr-url "$PR_URL" --detail "$DETAIL" "${CL_ARGS[@]}" \
      --note-file .claude/state/tick-note.md --change-file .claude/state/tick-change.md --author Claude --json
    RC=$?
    rm -f .claude/state/tick-note.md .claude/state/tick-change.md   # used once: a later tick writes its own
    [ "$RC" -eq 0 ] || { echo "HALT: roadmap-tick.js refused (exit $RC) — see its reason above; the run state keeps merged: true, ticked: false"; exit 1; }
    ```
-   Read `reason`. `ticked` and `completed` (the row was already ticked with this PR and its Change Log
+   Read `reason`. `ticked`, `ticked-no-log` (`roadmapChangeLog: none`: the row is ticked and no log row
+   is kept) and `completed` (the row was already ticked with this PR and its Change Log
    row was missing: a crash between the two writes) → go on to step 2. `already` → the row and its
    Change Log row both name this PR and the engine wrote nothing. Then ask git whether that tick is
-   committed: `git diff --quiet HEAD -- "<roadmapPath>"`. It differs (this step is being re-run within
+   committed: `git diff --quiet HEAD -- "<roadmapPath>"`, plus the `roadmapChangeLog` file when it is a
+   path. It differs (this step is being re-run within
    one run after its write and before its commit; a resume halts at Step 0.1 b's `uncommitted` first)
    → go on to step 2 and commit as for `ticked`. It matches → make no commit, skip to the
    push in step 3 (a resume after the commit; under `tickVia: pr` it is the "`new` with nothing to
    commit" case, so run `finish`). Exit 1
-   (`ticked-other`, `no-row`, `duplicate-row`, `no-change-log`, `version-unparseable`, `unreadable`,
-   `self-check-failed`) → **HALT** with the engine's `message`: it wrote nothing, and the operator ticks
-   by hand. Column layout, version numbering and the row marker are the engine's, not the agent's:
+   (`ticked-other`, `no-row`, `duplicate-row`, `no-change-log`, `ambiguous-change-log`,
+   `version-unparseable`, `unreadable`, `self-check-failed`) → **HALT** with the engine's `message`: it
+   wrote nothing, and the operator ticks by hand. `no-change-log` on a roadmap that keeps no Change Log
+   is cured by setting `developNext.roadmapChangeLog` (`none`, or the history file's path), not by hand. Column layout, version numbering and the row marker are the engine's, not the agent's:
    the table is appended in the layout it already has and is never reshaped.
 2. If an epic completed: update the roadmap's status-snapshot table and the epic's section header the same way previously completed epics are recorded.
 3. Commit and push (on an `already` whose roadmap matches `HEAD`, the push only):
    ```bash
-   git add <roadmapPath>
+   # The roadmap, plus the developNext.roadmapChangeLog file when that key is a path (task.341);
+   # <roadmapChangeLog> is empty when the key is unset. An array, never ${X:+…} (zsh, obs #202).
+   ADD=("<roadmapPath>"); case "<roadmapChangeLog>" in ""|none) ;; *) ADD+=("<roadmapChangeLog>") ;; esac
+   git add "${ADD[@]}"
    git commit -m "docs(roadmap): tick <id> [x] — <short summary>"
    [ "$(bash .agents/skills/develop-next/references/push-policy.sh --site tick)" = defer ] || git push origin <baseBranch>
    ```
