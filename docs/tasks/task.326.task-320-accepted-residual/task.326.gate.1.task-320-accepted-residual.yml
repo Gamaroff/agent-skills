@@ -1,0 +1,89 @@
+schema: 2
+task: 'task.326.task-320-accepted-residual'
+task_title: "Task 320's accepted residual is closed"
+gate: FAIL
+status_reason: 'The diff review found one high-confidence correctness bug (CR-1): an HTML block opened inside a list item does not end with the item, so a later closing tag can hide a criteria heading and turn scan-broken into none-named. It also found three medium findings: two quadratic scans (CR-2, CR-3) and an anchor map that misses tagged, flow, nested and redefined anchors (CR-4). The probe plan, the corpus comparison and CI are all clean.'
+reviewer: 'QA Engineer'
+head: '5418aec43dcc738860c58cadab62dcd0bd775156'
+updated: '2026-12-01T13:39:20Z'
+
+top_issues:
+  - id: 'T326-CR-101'
+    severity: high
+    file: 'shared/resources/finalise-rerun-at-head.js'
+    finding: 'Line 404: an HTML block opened from a list item (- wrap output in, then two-space-indented <pre>) is not closed when the item ends. When any later line mentions </pre>, the block swallows the next ## Success Criteria heading and the scan answers none-named where develop answers scan-broken. The doc without the later </pre> stays scan-broken (control). - item, then two-space-indented <div>, then ## Success Criteria flips the same way. (code review CR-1, high/high, anchor ok)'
+    suggested_action: 'Open an HTML block from an indented or list-item line only when its end lies inside the same container: stop at the first blank line, or at the first column-0 line that is not a lazy continuation. Add both shapes as tests that expect scan-broken.'
+    suggested_owner: dev
+    status: open
+  - id: 'T326-CR-102'
+    severity: medium
+    file: 'shared/resources/finalise-rerun-at-head.js'
+    finding: 'Line 404: for each type-1 opener with no closer, htmlBlockStart rescans and copies the rest of the document, so the cost is quadratic. 40,000 <pre> lines take 32.6 s at head and 0.73 s at base. (code review CR-2, medium/high, anchor ok)'
+    suggested_action: 'Before the loop, compute the last line index of each type-1 closing tag once, the way lastEnd is computed, and compare i with it.'
+    suggested_owner: dev
+    status: open
+  - id: 'T326-CR-103'
+    severity: medium
+    file: 'shared/resources/finalise-rerun-at-head.js'
+    finding: 'Line 425: for each indented or list-item opener, opensComment scans forward to the next blank line, so a run of indented <!-- x lines is quadratic. 40,000 such lines take 54.6 s at head and 0.29 s at base. (code review CR-3, medium/high, anchor ok)'
+    suggested_action: 'Precompute, in one backward pass, whether a --> comes before the next blank line, and look that value up for each line.'
+    suggested_owner: dev
+    status: open
+  - id: 'T326-CR-104'
+    severity: medium
+    file: 'shared/resources/ci-tree-equivalence.js'
+    finding: 'Line 503: the anchor map in writtenKeys misses an anchor with a tag (a: !!str &k ci, a: &k !!str ci), an anchor in a flow or nested value (a: [&k ci], a: then two-space-indented b: &k ci), and an anchor redefined later in the file. In each case *k : followed by a docsOnly block is read as the defaults, which is the silent fallback T320-CR-602 set out to close. (code review CR-4, medium/high, anchor ok)'
+    suggested_action: 'Fail closed: refuse any top-level alias key whose anchor does not resolve to a known key that is neither ci nor pipeline. Add the tag, flow, nested and redefinition cases as tests.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 70
+
+evidence:
+  tests_reviewed: 225
+  phases_verified: '3/3'
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [1, 2]
+
+nfr_validation:
+  security:
+    status: FAIL
+    evidence: measured
+    probes_executed: 194
+    escaped: 0
+    boundary: true
+    boundary_signals: ['refused', 'is refused']
+    notes: 'The task 320 DoD 2 probe plan was re-run with security-probe-plan.mjs: 22 controls, 194 executed, 194 passed, 0 reproduced, 0 over-blocked, 0 escaped. One control, pipeline qa.6, reads unverifiable (no-legitimate-evidence) because its cases file holds only hostile cases; the earlier run gives the same verdict. The diff review found two bypasses of the same class that the plan does not cover: T326-CR-101 and T326-CR-104.'
+  performance:
+    status: CONCERNS
+    notes: 'Two quadratic scans on hostile input (T326-CR-102, T326-CR-103); both are linear at base.'
+  reliability:
+    status: PASS
+    notes: 'Corpus comparison with develop: 5241 md and 1314 yml, 0 changed answers.'
+  maintainability:
+    status: PASS
+    notes: 'Reuses the existing HTML_BLOCK list; the rebuilt regex sources are identical to the old literals.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T326-CR-101 (container-bounded HTML blocks) with tests expecting scan-broken'
+      refs: ['shared/resources/finalise-rerun-at-head.js']
+    - action: 'Make the type-1 closer and the before-blank lookups linear (T326-CR-102, T326-CR-103)'
+      refs: ['shared/resources/finalise-rerun-at-head.js']
+    - action: 'Refuse unresolved alias keys fail-closed (T326-CR-104)'
+      refs: ['shared/resources/ci-tree-equivalence.js']
+  future: []
+
+deployment_readiness:
+  staging: BLOCKED
+  production: BLOCKED
+  conditions: []

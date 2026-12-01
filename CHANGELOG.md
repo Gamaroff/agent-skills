@@ -12,15 +12,18 @@ All notable changes to this project will be documented in this file. Format foll
   command after one is refused instead of answering `none-named` (T320-CR-601). A closed comment
   holding a fence marker, indented 1–3 spaces or in a list item, now answers as the column-0 form does
   instead of `scan-broken` (T320-CR-603). Such an opener counts only when its `-->` comes before the
-  next blank line, so every T320-CR-501 case answers as before.
+  next blank line, so every T320-CR-501 case answers as before. An HTML block opened in a list item ends
+  with the item, so it no longer hides a heading after the item (T326-CR-101). The scan stays linear on
+  a run of unclosed tags or openers (T326-CR-102, T326-CR-103).
 
 ### Changed
 
 - **`ci-tree-equivalence.js` refuses two more spellings of an exact `ci` or `pipeline` key (task 326,
   T320-CR-602).** An explicit key with a trailing comment (`? ci # c` then `: docsOnly:`) and an alias
   key (`a: &k ci` then `*k :`), and the same for `pipeline`, were read as the defaults. They are now
-  refused as a usage error, as `? ci` alone already was. Breaking: write the key plainly, `ci:` or
-  `pipeline:`.
+  refused as a usage error, as `? ci` alone already was. Any top-level alias key whose anchor is not a
+  plain key on a top-level row (a tag, a flow or nested value, or a later redefinition) is refused too
+  (T326-CR-104). Breaking: write the key plainly, `ci:` or `pipeline:`.
 
 ## [v0.73.0] - 2026-12-01
 

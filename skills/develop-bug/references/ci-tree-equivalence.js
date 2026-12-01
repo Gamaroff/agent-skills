@@ -493,29 +493,41 @@ function topLevelKey(line) {
 function writtenKeys(text) {
   const rows = significantLines(text.replace(/\r(?!\n)/g, "\n"));
   const indent = (l) => l.length - l.trimStart().length;
-  const top = rows
-    .filter((l) => indent(l) <= indent(rows[0]))
-    .map((l) => withoutTrailingComment(l).trim());
-  // An alias key (`*k :`) is the scalar its anchor names. Only an anchor on a top-level row is read: on
-  // its key (`&k ci: 1`) or on its value (`a: &k ci`). Anything else stays no key, as before (T320-CR-602).
+  const keys = [];
+  // An alias key (`*k :`) is the scalar its anchor names, and an anchor names what its LATEST definition
+  // before the alias says. Only one definition is read: a plain key on a top-level row (`&k ci: 1`, or a
+  // value `a: &k ci`). Any other definition, at any depth (a tag, a flow or nested value, a non-key
+  // scalar), leaves the anchor unknown, and an alias key on an unknown anchor is refused rather than
+  // read as no key: read as no key, its block fell back to the defaults (T320-CR-602, T326-CR-104).
   const anchors = new Map();
-  for (const row of top) {
-    const onKey = /^&(\S+)\s+(.+)$/.exec(row);
-    const onValue = /:\s+&(\S+)\s+(.+)$/.exec(row);
-    if (onKey && topLevelKey(onKey[2]) !== null)
-      anchors.set(onKey[1], topLevelKey(onKey[2]));
-    if (onValue && topLevelKey(`${onValue[2]}:`) !== null)
-      anchors.set(onValue[1], topLevelKey(`${onValue[2]}:`));
-  }
-  return top
-    .map((row) => {
+  for (const raw of rows) {
+    const row = withoutTrailingComment(raw).trim();
+    const top = indent(raw) <= indent(rows[0]);
+    if (top) {
       const key = row
         .replace(/^\?\s+(.*)/, "$1:")
         .replace(/^(?:[&!]\S*\s+)+/, "");
       const alias = /^\*([^\s,[\]{}]+?)\s*:(?:\s|$)/.exec(key);
-      return alias ? (anchors.get(alias[1]) ?? null) : topLevelKey(key);
-    })
-    .filter((k) => k !== null);
+      if (alias) {
+        if (!anchors.has(alias[1]) || anchors.get(alias[1]) === null)
+          throw new UsageError(
+            `${CONFIG_BASENAME} has the alias key *${alias[1]} at its top level, and its anchor is not a plain key on a top-level row; write the key plainly`,
+          );
+        keys.push(anchors.get(alias[1]));
+      } else if (topLevelKey(key) !== null) keys.push(topLevelKey(key));
+    }
+    const onKey = top ? /^&([^\s,[\]{}]+)\s+(.+)$/.exec(row) : null;
+    const onValue = top ? /:\s+&([^\s,[\]{}]+)\s+(.+)$/.exec(row) : null;
+    const plain =
+      onKey && topLevelKey(onKey[2]) !== null
+        ? [onKey[1], topLevelKey(onKey[2])]
+        : onValue && topLevelKey(`${onValue[2]}:`) !== null
+          ? [onValue[1], topLevelKey(`${onValue[2]}:`)]
+          : null;
+    for (const m of row.matchAll(/(?:^|[\s[{,])&([^\s,[\]{}]+)/g))
+      anchors.set(m[1], plain && plain[0] === m[1] ? plain[1] : null);
+  }
+  return keys;
 }
 
 /**

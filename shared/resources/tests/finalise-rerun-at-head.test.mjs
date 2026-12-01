@@ -1398,6 +1398,58 @@ test("a closed comment holding a fence marker reads as closed at an indent of 1 
     );
 });
 
+test("an HTML block opened in a list item ends with the item, so it hides no heading after it (T326-CR-101)", (t) => {
+  const read = reader(t);
+  // the criteria section holds a shape the reader cannot read, so only the parts under its heading are
+  // searched: a heading hidden in an HTML block takes the command out of them
+  const doc = (notes, tail) =>
+    `# T\n\n## Notes\n\n${notes}\n## Success Criteria\n\n- x\n\n\`\`\`\n## y\n\`\`\`\n\n- \`echo a\` passes\n\n## Other\n\n${tail}\n`;
+  for (const [notes, tail] of [
+    // a type-1 tag in a list item, with a closing tag only after the item has ended
+    ["- wrap output in\n  <pre>\n", "Close it with </pre>."],
+    ["- wrap output in\n  <pre>", "</pre>"],
+    // a type-6 tag in a list item, with no blank line before the heading
+    ["- item\n  <div>", "None."],
+    ["1. item\n   <section>", "None."],
+  ])
+    assert.equal(
+      read(doc(notes, tail)).reason,
+      "scan-broken",
+      `${notes} / ${tail}`,
+    );
+  // control: at column 0 the same tags are blocks of the document, which run to their end and hold the
+  // heading, as Markdown reads them
+  for (const [notes, tail] of [
+    ["<pre>\n", "</pre>"],
+    ["<div>", "None."],
+  ])
+    assert.equal(
+      read(doc(notes, tail)).reason,
+      "none-named",
+      `${notes} / ${tail}`,
+    );
+  // control: an indented block closed inside its item still holds what it holds
+  assert.equal(
+    read(
+      "# T\n\n## Success Criteria\n\n- x\n\n- item\n  <pre>\n  <!-- x\n  </pre>\n\n```\n## y\n```\n\n- `echo a` passes\n\n## Other\n\n<!-- note -->\n",
+    ).reason,
+    "scan-broken",
+  );
+});
+
+test(// each run is bounded by the spawn budget, so a quadratic scan fails on time
+"the scan stays linear on a run of unclosed type-1 tags or indented comment openers (T326-CR-102, T326-CR-103)", (t) => {
+  const read = reader(t);
+  for (const body of [
+    "<pre>\n".repeat(200000),
+    `${" <!-- x\n".repeat(200000)}\n-->\n`,
+  ])
+    assert.equal(
+      read(`# T\n\n## Success Criteria\n\n${body}`).reason,
+      "none-named",
+    );
+});
+
 test("a backtick with no partner hides a command of a criterion, and that is refused, unless it is escaped (T319-CR-1005)", (t) => {
   const read = reader(t);
   for (const [criterion, reason] of [

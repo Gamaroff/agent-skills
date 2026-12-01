@@ -258,6 +258,31 @@ YAML file is refused. Steps: revert the phase's commit, run `npm run bundle`, re
 
 **Forward fix.** A new spelling that slips past either rule is a forward fix with its own case.
 
+## QA Testing Results
+
+**QA Status**: FAIL
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-01
+**Quality Score**: 70/100
+**Gate Decision**: FAIL
+
+### QA Report
+- **Full Report**: [task.326.qa.1.task-320-accepted-residual.md](./task.326.qa.1.task-320-accepted-residual.md)
+- **Gate File**: [task.326.gate.1.task-320-accepted-residual.yml](./task.326.gate.1.task-320-accepted-residual.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 225 (task suites); 9387 (ci:fast)
+- **Phases Verified**: 3/3
+- **Critical Issues**: 1
+- **NFR Status**: Security: FAIL, Performance: CONCERNS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+- **Clean:** the probe plan runs 194 cases with 0 reproduced and 0 over-blocked; the corpus answers are unchanged; every new test was red first.
+- **The diff review found four issues:**
+  - T326-CR-101 (high): an HTML block opened in a list item outlives the item and hides a criteria heading.
+  - T326-CR-102 and T326-CR-103 (medium): two quadratic scans.
+  - T326-CR-104 (medium): tagged, flow, nested and redefined anchors are missed in alias-key resolution.
+
 <!-- change-log-start -->
 ## Change Log
 
@@ -268,6 +293,9 @@ YAML file is refused. Steps: revert the phase's commit, run `npm run bundle`, re
 | 2026-12-01 |  | Status → ready-for-development | review-task |
 | 2026-12-01 |  | Implemented — 2 engines, 3 test suites (4 new tests); probe plan 194/0 reproduced/0 over-blocked; corpus unchanged | develop |
 | 2026-12-01 |  | Status → ready-for-review | develop |
+| 2026-12-01 |  | QA gate FAIL (70/100) — 4 findings | qa-task |
+| 2026-12-01 |  | Status → in-progress | qa-task |
+| 2026-12-01 |  | QA findings fixed — T326-CR-101 to 104, 4 new tests; cycle 1; Status → ready-for-review | qa-fix |
 <!-- change-log-end -->
 
 ## Progress Tracking

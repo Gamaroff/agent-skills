@@ -1998,3 +1998,17 @@ test("config: an exact pipeline key behind `?` with a comment, or as an alias, i
       fine,
     );
 });
+
+test("config: an alias key whose anchor is not a plain top-level key is refused (T326-CR-104)", () => {
+  for (const text of [
+    "a: !!str &k pipeline\n*k :\n  pushRecordCommits: eager\n",
+    "a: [&k pipeline]\n*k :\n  pushRecordCommits: eager\n",
+    "a:\n  b: &k pipeline\n*k :\n  pushRecordCommits: eager\n",
+    "a: &k other\nb: [&k pipeline]\n*k :\n  pushRecordCommits: eager\n",
+  ])
+    assert.throws(
+      () => eng.parsePipelineConfig(text),
+      /alias key \*k at its top level/,
+      text,
+    );
+});

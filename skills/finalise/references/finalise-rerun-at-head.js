@@ -328,12 +328,16 @@ function partsOf(text) {
   const isFenceLine = makeFenceTracker();
   const lines = text.split(/\r?\n/);
   const lastEnd = lines.findLastIndex((line) => line.includes("-->"));
+  const ahead = lookAhead(lines);
   const parts = [[]];
   let comment = false;
   let html = null; // the open HTML block's end: "blank", or the closing tag of a type-1 block
+  let bounded = false; // the open block began indented, so a line at column 0 ends its container
   let paragraph = false;
   for (const [i, line] of lines.entries()) {
-    // Inside an HTML block nothing opens: no comment, no fence, no section (T320-CR-601).
+    // Inside an HTML block nothing opens: no comment, no fence, no section (T320-CR-601). A block opened
+    // indented (in a list item, say) also ends at a line at column 0, which is read as usual: the list
+    // item ends there, and the block with it (T326-CR-101).
     if (html !== null) {
       if (
         html === "blank"
@@ -342,22 +346,29 @@ function partsOf(text) {
       ) {
         html = null;
         paragraph = false;
+        parts.at(-1).push(line);
+        continue;
       }
-      parts.at(-1).push(line);
-      continue;
+      if (!bounded || !/^\S/.test(line)) {
+        parts.at(-1).push(line);
+        continue;
+      }
+      html = null;
+      paragraph = false;
     }
     const fenced = !comment && isFenceLine(line);
     const inComment = comment;
     if (comment) comment = !line.includes("-->");
     else if (!fenced) {
-      html = htmlBlockStart(lines, i, paragraph);
+      html = htmlBlockStart(lines, i, paragraph, ahead);
       if (html !== null) {
+        bounded = /^\s/.test(line);
         if (html !== "blank" && line.toLowerCase().includes(html)) html = null;
         paragraph = false;
         parts.at(-1).push(line);
         continue;
       }
-      comment = opensComment(lines, i, lastEnd);
+      comment = opensComment(lines, i, lastEnd, ahead);
     }
     if (!fenced && line.startsWith("## ")) parts.push([]);
     parts.at(-1).push(line);
@@ -393,18 +404,42 @@ const HTML_TYPE_7 = new RegExp(
 );
 
 /**
+ * For each line, where the next line of each kind the scan asks about stands: blank, a `-->`, and each
+ * type-1 closing tag. One backward pass, so every question the scan asks ahead of a line is a lookup; asked
+ * by scanning forward, each was quadratic (T326-CR-102, T326-CR-103). Each list has one more entry than the
+ * document, the document's length, meaning "none".
+ */
+function lookAhead(lines) {
+  const n = lines.length;
+  const blank = new Array(n + 1).fill(n);
+  const close = new Array(n + 1).fill(n);
+  const tag = Object.fromEntries(
+    HTML_RAW.split("|").map((t) => [`</${t}>`, new Array(n + 1).fill(n)]),
+  );
+  for (let i = n - 1; i >= 0; i--) {
+    const line = lines[i];
+    const empty = line.trim() === "";
+    blank[i] = empty ? i : blank[i + 1];
+    close[i] = line.includes("-->") ? i : close[i + 1];
+    const lower = line.toLowerCase();
+    for (const [end, at] of Object.entries(tag))
+      at[i] = lower.includes(end) ? i : at[i + 1];
+  }
+  return { blank, close, tag };
+}
+
+/**
  * The end of the HTML block a line opens ("blank", or a type-1 closing tag in lower case), or null. A
  * type-1 tag that nothing closes later opens nothing, as a comment opener does not (T320-CR-501): it may
  * be text (`` `bash <script>` `` in a list item), and read as a block it would hide every section after it.
+ * A block opened indented also ends with its container, at a line at column 0 (`partsOf`, T326-CR-101).
  */
-function htmlBlockStart(lines, i, paragraph) {
+function htmlBlockStart(lines, i, paragraph, ahead) {
   const line = lines[i];
   const one = HTML_TYPE_1.exec(line);
   if (one) {
     const end = `</${one[1].toLowerCase()}>`;
-    return lines.slice(i).some((l) => l.toLowerCase().includes(end))
-      ? end
-      : null;
+    return ahead.tag[end][i] === lines.length ? null : end;
   }
   if (HTML_TYPE_6.test(line)) return "blank";
   if (!paragraph && HTML_TYPE_7.test(line)) return "blank";
@@ -417,15 +452,13 @@ function htmlBlockStart(lines, i, paragraph) {
  * `-->` comes before the next blank line (T320-CR-603): a list item's comment ends with the item, so an
  * opener whose only closer is far away must not hide the fences up to it.
  */
-function opensComment(lines, i, lastEnd) {
+function opensComment(lines, i, lastEnd, ahead) {
   const line = lines[i];
   if (i >= lastEnd || line.includes("-->")) return false;
   if (line.startsWith("<!--")) return true;
   if (!/^(?: {1,3}| {0,3}(?:[-*+]|\d{1,9}[.)]) {1,4})<!--/.test(line))
     return false;
-  for (let j = i + 1; j < lines.length && lines[j].trim() !== ""; j++)
-    if (lines[j].includes("-->")) return true;
-  return false;
+  return ahead.close[i + 1] < ahead.blank[i + 1];
 }
 
 /**

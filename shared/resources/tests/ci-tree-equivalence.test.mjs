@@ -3964,3 +3964,35 @@ test("an exact ci key behind `?` with a comment, or as an alias, is refused, not
   ])
     assert.equal(eng.parseConfig(fine).enabled, false, fine);
 });
+
+test("an alias key whose anchor is not a plain top-level key is refused, not read as the defaults (T326-CR-104)", () => {
+  for (const text of [
+    "a: !!str &k ci\n*k :\n  docsOnly:\n    enabled: false\n",
+    "a: &k !!str ci\n*k :\n  docsOnly:\n    enabled: false\n",
+    "a: [&k ci]\n*k :\n  docsOnly:\n    enabled: false\n",
+    "a:\n  b: &k ci\n*k :\n  docsOnly:\n    enabled: false\n",
+    // redefined: the latest definition before the alias is the one it names
+    "a: &k other\nb: [&k ci]\n*k :\n  docsOnly:\n    enabled: false\n",
+    // control the cases above never name: an alias with no anchor at all
+    "a: 1\n*k :\n  docsOnly:\n    enabled: false\n",
+  ])
+    assert.throws(
+      () => eng.parseConfig(text),
+      /alias key \*k at its top level/,
+      text,
+    );
+  // a plain anchor redefined to ci is still read as ci
+  assert.throws(
+    () =>
+      eng.parseConfig(
+        "a: &k other\nb: &k ci\n*k :\n  docsOnly:\n    enabled: false\n",
+      ),
+    /writes ci 1 time/,
+  );
+  // what the rule must leave alone: a resolved alias of another key, and an anchor no alias key uses
+  for (const fine of [
+    "ci:\n  docsOnly:\n    enabled: false\na: &k other\n*k :\n  x: 1\n",
+    "ci:\n  docsOnly:\n    enabled: false\na: [&k x]\nb: *k\n",
+  ])
+    assert.equal(eng.parseConfig(fine).enabled, false, fine);
+});
