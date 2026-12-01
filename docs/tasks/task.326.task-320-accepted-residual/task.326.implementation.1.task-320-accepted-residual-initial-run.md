@@ -37,8 +37,8 @@ Close task 320's three accepted findings: an HTML-block comment opener hiding a 
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Inline (plan + map); 1 iteration; ci:fast 9387/9387 after one guard fix | —                    | 2026-12-01T13:23Z |
 | 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #996: https://github.com/Gamaroff/agent-skills/pull/996 | —                    | 2026-12-01T13:25Z |
 | 5–6. qa-task / qa-fix loop | ✅ Done    | `task.326.qa.{N}.*.md`; `task.326.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 7 gates; gate 7 WAIVED (residual accepted); PR review CONCERNS, no coverage finding | —                    | 2026-12-01T17:51Z |
-| 7. finalise                | ⚠️ Halted  | `task.326.dod.{N}.*.md`; task `status: accepted`                       | DoD 1: GAPS — 2 low (criterion #7, configuration reference); see Issues Log | —                    |                 |
-| 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
+| 7. finalise                | ✅ Done    | `task.326.dod.{N}.*.md`; task `status: accepted`                       | DoD 1: GAPS (2 low, fixed in QA cycle 8); DoD 2: ACCEPTED | —                    | 2026-12-01T19:16Z |
+| 8. commit-changes          | ✅ Done    | All artifacts committed and pushed                                     | Implementation report committed and pushed | —                    | 2026-12-01T19:17Z |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
 >
@@ -133,6 +133,10 @@ Close task 320's three accepted findings: an HTML-block comment opener hiding a 
 - Post-PR state check: PR #996 state = OPEN, errors = 0. Checked inline with `gh pr view`; no poller was dispatched.
 - Leak check across the branch's commits: no out-of-scope paths.
 - QA residual accepted at the loop-limit escalation (cycle 7): gate.7 recorded as WAIVED (T326-CR-701); approved by Lorien Gamaroff on 2026-12-01 — T326-CR-701 is pre-existing on develop (the ci path already refuses the shape); it and the withoutComments shape go to a follow-up task. Recorded by accept-qa-residual; the run resumes at Step 5c.
+- Finalise DoD 2 (2026-12-01): ACCEPTED. AC 11/11 (4 re-judged, 7 carried; #8 graded from CI), security PASS (probe plan re-run at head: 220 executed, 0 reproduced, 0 escapes), compliance not applicable, docs PASS. The DoD 1 gaps section in the task document was replaced by the PASSED section (PC-2).
+- CI re-run: attempt 1 FAILURE on `test` (`tests/test-remote-runner.test.js`, "lockctl take is atomic: of eight simultaneous takes exactly one wins", outside this PR's diff) @ 7966d6f00c6c; delta from green 9bd9ff8229be is docs-only (`rerun-eligible` → eligible); attempt 2 SUCCESS.
+- CI reading 1: SUCCESS after one re-run @ 7966d6f00c6c; CI reading 2: SUCCESS (tree-equivalent to aaa7ade30322) @ 4faba7da556f over 6 checks.
+- Step 7 side-effects: PR canonical comment posted; #995 document link re-pointed to develop; `done` comment posted; issue closed (state CLOSED); board `done` → already; registry row ticked (planned → accepted).
 
 ---
 
@@ -549,14 +553,33 @@ Third strike: `shared/resources/finalise-rerun-at-head.js` carried HIGH findings
   - Budget test: N = 7 = `qa_max_cycles`, so the loop limit is reached.
 - PR comment issuecomment-7319640465. Tracker issue #995: `posted` (stage qa-gate-7).
 
+### QA Cycle 8 — 2026-12-01
+**Gate Result**: PASS (100/100)
+**Issues Found**: 0
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: APPROVE — task.326.pr-review.2.task-320-accepted-residual.md (2 low consistency findings; OPEN_COVERAGE=0; PC-1 fixed by the carry as a bug 5 correction row, PC-2 left for /finalise to replace the gaps section)
+**Action**: Proceeding to 5c (PR conformance review)
+
+- **Docs cleanup before 5c:** `aaa7ade30` narrowed `configuration.md:471` (the cycle 8 code-review cleanup), docs-only.
+- **Re-entry:** after the finalise DoD 1 gaps halt, via `reenter-qa-after-finalise.sh` (budget 7 → 9, on the user's "Go ahead"). The fix is `4feab2e82` plus `9bd9ff822`.
+- **Scope:** the 2 files changed since gate 7's head. Explore reviewer dispatched 18:32:30Z, `duration_ms` 72786: 0 bugs, 1 low docs cleanup (advisory).
+- **Evidence at `9bd9ff822`:**
+  - fast gate on .249: 9394 pass, 0 fail;
+  - probe plan: 220 executed, 0 reproduced, 0 escaped (the first run omitted `--repo-root`, exited 0 and wrote nothing; it was re-run);
+  - mutation: reinstating the strip reds nothing (`no-red-dead`, expected for a dead-code removal);
+  - CI: 6 checks pass.
+- PR comment issuecomment-7321659452. Tracker issue #995: `posted` (stage qa-gate-8).
+
 ---
 
 ## Completion
 
-**Finished**: 2026-12-01 (halted at 5a, QA cycle 7: loop limit on a CONCERNS gate; earlier halts at cycles 3 and 5 were resumed with grants)
-**Final Status**: Escalated
+**Finished**: 2026-12-01T19:17Z (earlier halts at QA cycles 3, 5 and 7 and at DoD 1 were resumed with the owner's decisions)
+**Final Status**: Accepted
 **Branch**: feature/task.326.task-320-accepted-residual
 **PR**: #996
-**QA Iterations**: 7 gates, 6 qa-fix cycles
-**DoD Summary**: {populated after Step 7}
-**Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
+**QA Iterations**: 8 gates, 6 qa-fix cycles plus one DoD-gap fix
+**DoD Summary**: `task.326.dod.2.task-320-accepted-residual.md` (ACCEPTED); run 1 `task.326.dod.1.task-320-accepted-residual.md` (GAPS)
+**Tracker debt**: none
