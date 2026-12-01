@@ -132,6 +132,7 @@ Close task 320's three accepted findings: an HTML-block comment opener hiding a 
 - in-review comment on #995: `posted`. GitHub board in-review → stage-disabled.
 - Post-PR state check: PR #996 state = OPEN, errors = 0. Checked inline with `gh pr view`; no poller was dispatched.
 - Leak check across the branch's commits: no out-of-scope paths.
+- QA residual accepted at the loop-limit escalation (cycle 7): gate.7 recorded as WAIVED (T326-CR-701); approved by Lorien Gamaroff on 2026-12-01 — T326-CR-701 is pre-existing on develop (the ci path already refuses the shape); it and the withoutComments shape go to a follow-up task. Recorded by accept-qa-residual; the run resumes at Step 5c.
 
 ---
 
@@ -522,8 +523,8 @@ Third strike: `shared/resources/finalise-rerun-at-head.js` carried HIGH findings
 **MEDIUM findings**: 1
 **Traceability**: skipped (no Success Criteria table)
 **PR Review**: not reached — gate did not exit the loop
-**Loop exit**: n/a — this exit not taken
-**Action**: Escalating — loop limit reached
+**Loop exit**: residual accepted by Lorien Gamaroff on 2026-12-01 (accept-qa-residual)
+**Action**: Proceeding to 5c (PR conformance review)
 
 - **Scope:** a safety re-probe of the whole branch. The Explore reviewer was dispatched at 17:28:17Z and ran for 428 s. It compared all 1320 tracked YAML files between HEAD and develop and found 0 changed answers.
 - **Evidence at `b8204461a`:**
