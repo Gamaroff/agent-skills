@@ -486,6 +486,7 @@ None.
 | 2026-12-01 |  | QA gate FAIL (70/100) — 2 findings, 1 high | qa-task |
 | 2026-12-01 |  | QA findings fixed — T348-QA-3 (undecidable anchors refused), T348-QA-4 (doc), 1 iteration | qa-fix |
 | 2026-12-01 |  | QA gate FAIL (50/100) — 4 findings, 2 high | qa-task |
+| 2026-12-01 |  | QA findings fixed — T348-QA-5..8 (anchor deny-list replaced by an allow-list), 1 iteration | qa-fix |
 
 ## Progress Tracking
 

@@ -14,9 +14,9 @@ All notable changes to this project will be documented in this file. Format foll
   newest-first table and any oldest-first one with an inversion in its history, is gone. New
   `--change-log-heading <anchor>` and config key `developNext.roadmapChangeLogHeading` pick one Change
   Log table of several in a `roadmapChangeLog` file by its GitHub-style anchor; an anchor that names
-  no such table is `no-change-log`, listing the anchors that would work. A table below a heading
-  with inline markup or a setext heading is refused, since its GitHub anchor cannot be decided from
-  the source.
+  no such table is `no-change-log`, listing the anchors that would work. A table with any line
+  above it that is not a plain shape (blank, fenced, front matter, a plain `#` heading, a `|` row, a
+  plain paragraph line) is refused, since its GitHub anchor cannot be decided from the source.
 
 ### Fixed
 

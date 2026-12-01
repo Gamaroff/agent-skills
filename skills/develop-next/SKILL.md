@@ -39,9 +39,10 @@ than one Change Log table is refused (`ambiguous-change-log`) unless `roadmapCha
 one, and a path that resolves outside the
 repository (absolute, `..`, or through a symlink) is refused as `usage` before anything is written.
 `roadmapChangeLogHeading` (task.348) names one table of several in that path file by its heading's
-GitHub anchor (`change-log`, `change-log-1`, …), computed from the source: a heading at or above the
-table that holds inline markup or is setext makes it undecidable, and the selection is refused
-(`no-change-log`), never guessed. Set it only with a path to a separate file: unset or `none` drops
+GitHub anchor (`change-log`, `change-log-1`, …), computed from the source: every line above the table
+must be a plain shape (blank, fenced, front matter, a plain `#` heading, a `|` row, a plain paragraph
+line, `---` after a blank), else the selection is refused (`no-change-log`, naming the line), never
+guessed. Set it only with a path to a separate file: unset or `none` drops
 it, but with `roadmapChangeLog` naming the roadmap itself it is refused as `usage` and the tick HALTs
 (before the merge under `in-task-pr`, after it under `push` or `pr`). Blocks take it as
 `{roadmapChangeLogHeading}` (**empty** when unset), and an anchor that names no Change Log table is

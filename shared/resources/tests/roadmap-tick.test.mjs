@@ -1911,10 +1911,31 @@ test("fixture 18 (T348-QA-3): a heading with inline markup, or a setext heading,
     ["## ~~Change Log~~"],
     ["## Change Log :tada:"],
     ["## Change\\_Log"],
+    ["## Change Log ##"],
+    // T348-QA-5: HTML blocks GitHub renders raw (a commented-out table).
+    [
+      "<!--",
+      "## Change Log",
+      "",
+      ...TABLE(["| 2026-01-01 | 1.0 | OLD | C |"]),
+      "-->",
+    ],
+    ["<details>", "## Change Log", "</details>"],
+    // T348-QA-6: headings GitHub numbers inside containers or indented.
+    ["> ## Change Log"],
+    ["- ## Change Log"],
+    ["1. ## Change Log"],
+    ["  ## Change Log"],
+    // T348-QA-8: NBSP after the hashes is not a heading to CommonMark.
+    ["# Change Log"],
+  ];
+  // Setext: the underline (line 4) is the unaccepted line, not the text.
+  const setext = [
     ["Change Log", "----------"],
     ["Change Log", "=========="],
   ];
-  for (const above of shapes) {
+  for (const above of [...shapes, ...setext]) {
+    const line = setext.includes(above) ? 4 : 3;
     // GitHub's anchor for the live table, the engine's for it, and the archive.
     for (const slug of ["change-log", "change-log-1", "change-log-2"]) {
       const { real, sb, before, beforeHist } = bothWays(
@@ -1925,7 +1946,7 @@ test("fixture 18 (T348-QA-3): a heading with inline markup, or a setext heading,
       const label = `${JSON.stringify(above)} / ${slug}`;
       assert.equal(real.status, 1, label);
       assert.equal(real.out.reason, "no-change-log", label);
-      assert.match(real.out.message, /heading at line 3 /, label);
+      assert.match(real.out.message, new RegExp(`— line ${line} \\(`), label);
       assert.equal(readFileSync(sb.file, "utf8"), before, label);
       assert.equal(readFileSync(sb.hist, "utf8"), beforeHist, label);
     }
@@ -1933,8 +1954,23 @@ test("fixture 18 (T348-QA-3): a heading with inline markup, or a setext heading,
 });
 
 test("fixture 19 (T348-QA-3, must still leave alone): markup in a heading AFTER the target, and ( ) . — – : in any heading, still tick", (t) => {
+  // T348-QA-7: front matter, a paragraph, a fenced example and a `---` rule
+  // after a blank line are accepted shapes above the target.
   const after = [
+    "---",
+    "title: History",
+    "type: log",
+    "---",
+    "",
     "# History",
+    "",
+    "Plain prose about the log, 2026.",
+    "",
+    "```markdown",
+    "> ## Change Log in a fence",
+    "```",
+    "",
+    "---",
     "",
     "## Notes: v3.0 (draft) — 2026–2027",
     "",

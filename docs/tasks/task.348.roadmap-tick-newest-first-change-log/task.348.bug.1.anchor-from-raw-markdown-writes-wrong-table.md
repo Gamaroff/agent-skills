@@ -93,9 +93,40 @@ decide.
 - Mutations: markup branch off → fixture 18 red at `## _Change Log_`; setext branch off → fixture 18
   red at `Change Log / ---`. Both restored byte-identical.
 
+### Iteration 2
+
+#### Re-Investigation (Reopened → In Progress)
+
+**Date**: 2026-12-01
+
+**QA reopening reason** (gate 3): the iteration-1 refusal is a deny-list. It misses a `## Change Log`
+table inside an HTML comment (T348-QA-5) and headings in a blockquote, a list item or an indented
+line (T348-QA-6). Both made a GitHub anchor pick another table, and both were reproduced by QA. It also
+over-refuses front matter (T348-QA-7) and treats an NBSP after `#` as a heading (T348-QA-8).
+
+**Root cause**: the deny-list mirrors a Markdown parser one shape at a time, and any shape not named
+passes. qa-fix Step 2.6 names this case: the move is an allow-list of accepted shapes (obs #276).
+
+#### Fix Implementation (In Progress → Ready for QA)
+
+- `firstUnacceptedLine(lines)` replaces `undecidableHeadingLine`. It accepts only blank lines, fenced
+  lines, leading front matter (with no `#` line), a column-1 ATX heading with a space or tab after
+  the hashes, a plain title and no further `#`, `|` table rows, plain paragraph lines (letter or
+  digit first, not `1.`/`1)`), and a `---`/`***`/`___` rule after a blank line. Any other line
+  refuses every anchor at or after it, and the message names that line.
+- Fixture 18 gains HTML comment, `<details>`, `>`, `-`, `1.`, indented, NBSP and `## x ##` shapes.
+  Setext now refuses at its underline (line 4).
+- Fixture 19 (must still tick) gains front matter, a paragraph, a fenced `> ##` example and a `---`
+  rule after a blank line.
+- Mutations: M9 (every other shape accepted) → fixture 18 red at the HTML comment; M10 (front-matter
+  skip off) → fixture 19 red at line 1. Both restored byte-identical.
+- Cycle-3 repros re-run on the fix: both `no-change-log`, nothing written.
+
 ## Status History
 
 | Date       | Status       | Changed By | Notes                 |
 | ---------- | ------------ | ---------- | --------------------- |
 | 2026-12-01 | New          | qa-task    | QA cycle 2, from CR-1 |
 | 2026-12-01 | Ready for QA | qa-fix     | qa-fix cycle 2        |
+| 2026-12-01 | Reopened     | qa-task    | QA cycle 3            |
+| 2026-12-01 | Ready for QA | qa-fix     | qa-fix cycle 3        |

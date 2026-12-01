@@ -37,12 +37,14 @@
  * anchor: lowercased, punctuation removed, whitespace → `-`, and a repeated
  * anchor numbered `-1`, `-2`, … in document order (`change-log`,
  * `change-log-1`). Only unfenced ATX headings count; setext headings do not.
- * The anchor is computed from the heading's source, so it matches GitHub's only
- * while no heading at or above the chosen one holds inline markup (`*`, `_`, a
- * code span, a link, HTML, an entity, an escape, `~`, `:emoji:`) or is setext;
- * such a heading makes every later anchor undecidable here, and selecting one
- * is refused (`no-change-log`, nothing written) rather than guessed
- * (T348-QA-3). The heading must be a Change Log heading that carries a table,
+ * The anchor is computed from the source, so it matches GitHub's only while
+ * every line at or above the chosen heading is a shape GitHub renders as this
+ * engine reads it: blank, fenced, leading front matter, a plain column-1 ATX
+ * heading, a pipe-table row, a plain paragraph line, or a thematic break after
+ * a blank line (an allow-list — `firstUnacceptedLine`). Any other line above it
+ * (inline markup in a heading, setext, HTML, a blockquote, a list, indentation)
+ * refuses the selection (`no-change-log`, nothing written) rather than guess
+ * (T348-QA-3, T348-QA-5..8). The heading must be a Change Log heading that carries a table,
  * else `no-change-log`, whose message lists the anchors that would work. It is valid
  * only with a `--change-log` path that is not the roadmap; with unset, `none`,
  * the roadmap's own path, an empty value or one holding whitespace it is
@@ -343,9 +345,8 @@ function countChangeLogs(lines) {
  * counted.
  *
  * GitHub slugs the RENDERED heading, this slugs its source. The two agree only
- * while no heading holds inline markup and none is setext — see
- * `undecidableHeadingLine`, which the selector uses to refuse rather than
- * guess (T348-QA-3).
+ * over the shapes `firstUnacceptedLine` accepts, which the selector uses to
+ * refuse rather than guess (T348-QA-3).
  */
 function headingAnchors(lines) {
   const fenced = fencedLines(lines);
@@ -372,35 +373,66 @@ function headingAnchors(lines) {
   return out;
 }
 
-// Source that GitHub's renderer changes before it slugs a heading: emphasis,
-// code spans, links and images, inline HTML, entities, escapes, strikethrough,
-// emoji shortcodes, and any whitespace other than a plain space (T348-QA-3).
-const RENDERED_DIFFERS_RE = /[*_`[\]<>&\\~]|:[a-z0-9_+-]+:|[^\S ]/i;
+// A heading title GitHub renders differently from its source: emphasis, code
+// spans, links and images, inline HTML, entities, escapes, strikethrough,
+// emoji shortcodes, a `#`, and any whitespace other than a space (T348-QA-3).
+const RENDERED_DIFFERS_RE = /[*_`[\]<>&\\~#]|:[a-z0-9_+-]+:|[^\S ]/i;
 
 /**
- * The first line, in document order, of a heading whose GitHub anchor cannot
- * be decided from its source, or -1 (T348-QA-3): an unfenced ATX heading whose
- * title holds markup the renderer changes, or an unfenced setext heading (a
- * non-blank line under which stands `===` or `---`; GitHub numbers those, this
- * engine does not). Every anchor GitHub numbers at or after that line may
- * differ from `headingAnchors`, so a selection there is refused, not guessed.
- * Over-matching (a `---` rule under a paragraph) refuses, never misplaces.
+ * The first line that is not an ACCEPTED shape, or -1 (T348-QA-3, T348-QA-5..8).
+ * An allow-list, not a deny-list: a line is accepted only when GitHub's block
+ * structure for it is the one this engine sees, so its effect on heading
+ * numbering is the same on both sides. Accepted:
+ *
+ * - a blank line, and any line `fencedLines` marks (fences are skipped by both);
+ * - a leading YAML front-matter block (`---` at line 1 to the next `---`/`...`)
+ *   holding no line that starts with `#`;
+ * - an ATX heading: `#`–`######` in column 1, then a space, a tab or the end,
+ *   with a title free of `RENDERED_DIFFERS_RE` and no further `#`;
+ * - a pipe-table row (starts with `|`);
+ * - a plain paragraph line: starts with a letter or digit, and is not an
+ *   ordered-list marker (`1.`, `1)`);
+ * - a thematic break (`---`, `***`, `___`) right after a blank line.
+ *
+ * Anything else — indentation, `>`, a list marker, `<` (an HTML block),
+ * a setext underline, NBSP after `#` — refuses every anchor at or after it.
+ * Over-refusal is the price: it refuses, it never misplaces.
  */
-function undecidableHeadingLine(lines) {
+function firstUnacceptedLine(lines) {
   const fenced = fencedLines(lines);
-  for (let i = 0; i < lines.length; i++) {
+  const at = (k) => lines[k].replace(/\r$/, "");
+  let i = 0;
+  if (lines.length && /^---[ \t]*$/.test(at(0))) {
+    for (i = 1; i < lines.length && !/^(---|\.\.\.)[ \t]*$/.test(at(i)); i++)
+      if (/^\s*#/.test(at(i))) return i;
+    if (i >= lines.length) return 0;
+    i++;
+  }
+  for (; i < lines.length; i++) {
     if (fenced[i]) continue;
-    const line = lines[i].replace(/\r$/, "");
-    const h = parseHeading(line);
-    if (h && RENDERED_DIFFERS_RE.test(h.title)) return i;
+    const line = at(i);
+    if (line.trim() === "") continue;
+    const hm = /^(#{1,6})(?:[ \t]|$)/.exec(line);
+    if (hm) {
+      const h = parseHeading(line);
+      if (
+        h &&
+        !line.slice(hm[1].length).includes("#") &&
+        !RENDERED_DIFFERS_RE.test(h.title)
+      )
+        continue;
+      return i;
+    }
+    if (line[0] === "|") continue;
+    if (/^[\p{L}\p{N}]/u.test(line) && !/^\d{1,9}[.)](?:[ \t]|$)/.test(line))
+      continue;
     if (
+      /^(-{3,}|\*{3,}|_{3,})[ \t]*$/.test(line) &&
       i > 0 &&
-      !fenced[i - 1] &&
-      /^ {0,3}(=+|-+)[ \t]*$/.test(line) &&
-      lines[i - 1].trim() !== "" &&
-      !parseHeading(lines[i - 1].replace(/\r$/, ""))
+      at(i - 1).trim() === ""
     )
-      return i - 1;
+      continue;
+    return i;
   }
   return -1;
 }
@@ -408,14 +440,14 @@ function undecidableHeadingLine(lines) {
 /**
  * The Change Log table named by `slug` (task.348): `{ log }`, or `{ message }`
  * for a `no-change-log` refusal. The heading must be a Change Log heading that
- * carries a table, and no heading at or above it may be undecidable
- * (T348-QA-3) — there GitHub's anchor and this one can name different tables.
- * The refusal lists only the anchors that are decidable.
+ * carries a table, and every line above it must be accepted by
+ * `firstUnacceptedLine` — past an unaccepted line GitHub's anchor and this one
+ * can name different tables. The refusal lists only the anchors before it.
  */
 function selectChangeLogByAnchor(lines, slug) {
   const fenced = fencedLines(lines);
   const anchors = headingAnchors(lines);
-  const stop = undecidableHeadingLine(lines);
+  const stop = firstUnacceptedLine(lines);
   const decidable = (a) => stop < 0 || a.line < stop;
   const hit = anchors.find((a) => a.anchor === slug);
   const log =
@@ -433,7 +465,7 @@ function selectChangeLogByAnchor(lines, slug) {
     .map((a) => a.anchor);
   const why =
     stop >= 0 && (log || listed.length === 0 || !hit || !decidable(hit))
-      ? ` — the heading at line ${stop + 1} (${JSON.stringify(lines[stop].trim())}) is setext or holds inline markup, so GitHub's anchors from there on cannot be decided from the source; remove the markup or the setext underline, or leave roadmapChangeLogHeading unset`
+      ? ` — line ${stop + 1} (${JSON.stringify(lines[stop].trim())}) is not a shape whose GitHub anchor numbering can be decided from the source, so no anchor from there on is selectable (accepted above the table: blank lines, fences, front matter, plain \`#\` headings, \`|\` table rows, plain paragraph lines, \`---\` after a blank line); rewrite that line or leave roadmapChangeLogHeading unset`
       : "";
   return {
     message: `no Change Log heading with anchor "${slug}" carries a table — Change Log anchors here: ${listed.length ? listed.join(", ") : "none"}${why}`,
