@@ -5,11 +5,13 @@ type: task
 description: "roadmap-tick.js refuses, as usage (exit 2) before any read or write, a --change-log path with a .git segment and a case variant of the none keyword; today the first ticks with an unstaged log row and the second fails unreadable, or silently logs into a file named NONE."
 tags: [develop-next, develop-batch, tick, roadmap, security-review-follow-up]
 category: infrastructure
-status: ready-for-review
+status: accepted
 priority: Medium
 risk_level: low
 created: 2026-12-01
 updated: 2026-12-01
+completed_date: 2026-12-01
+pr_number: 989
 assignee: Claude
 estimated_effort_hours: 4
 github_issue: 987
@@ -19,7 +21,7 @@ github_issue: 987
 
 **GitHub Issue**: [#987](https://github.com/Gamaroff/agent-skills/issues/987)
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.342.review.1.roadmap-tick-change-log-value-guards.md` implemented 2026-12-01
 
 ---
@@ -344,18 +346,42 @@ plan gave them:
 ### Key Findings
 No open findings. The probe engine executed 11 cases (`engages`, 0 escaped; the base engine reads `absent`), and the 5 of 5 § 8 mutations each redden only the named test. One advisory cleanup (T342-CR-1): the Test D comment gives the wrong reason it is Linux-only.
 
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.342.qa.1.roadmap-tick-change-log-value-guards.md`
+**Gate File**: `task.342.gate.1.roadmap-tick-change-log-value-guards.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100
+
+All Definition of Done criteria have been verified:
+
+✅ **Acceptance Criteria:** 9/9 — F1–F3, P1, Q1–Q2, M1–M2 with code and test evidence; Q3 graded from CI reading 1 (SUCCESS @ `0e03ed357162`, 6 checks)
+✅ **Tests:** Tests A–F in `shared/resources/tests/roadmap-tick.test.mjs` (65/65), each § 8 mutation reddens only its named test
+✅ **PR Review:** PR #989; Step 5c review APPROVE, 0 findings
+✅ **Documentation:** `docs/reference/configuration.md` row and `CHANGELOG.md` `[Unreleased]` entry citing `(task 342)`
+✅ **Security Review:** ✅ PASS — boundary probed, 25 cases across a run and a `--check` control, 0 reproduced, 0 escapes
+⚠️ **Compliance Review:** NOT_APPLICABLE — internal CLI validation, no personal, payment, UI or health data
+
+**Owner recommendations (not gaps):** T342-CR-1 (Test D comment reason); a whitespace-padded `none ` still takes the path branch — consider trimming before the keyword test.
+
+**Detailed Verification Log:** See `task.342.dod.1.roadmap-tick-change-log-value-guards.md` for complete verification evidence and timestamps.
+
+**Task marked as ACCEPTED on:** 2026-12-01
+<!-- change-log-start -->
 ## Change Log
 
-<!-- change-log-start -->
-
-| Date       | Version | Description   | Author      |
-| ---------- | ------- | ------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-01 | 1.0     | Initial draft | create-task |
 | 2026-12-01 | 1.1     | Review passed (9/10): tests split so each mutation reddens one test; validate names its two skills; CI criterion graded on the PR's CI; header line :80, `### Changed`, :754 witness and its grep added; gitignored/submodule paths out of scope | review-task |
 | 2026-12-01 |         | Status → ready-for-development | review-task |
 | 2026-12-01 |         | Implemented — 6 files (2 bundled copies), 6 tests; status → ready-for-review | develop |
 | 2026-12-01 |         | QA gate PASS (100/100) — 0 findings, 1 advisory cleanup | qa-task |
-
+| 2026-12-01 | 1.2 | DoD passed — accepted (PR #989) | finalise |
 <!-- change-log-end -->
 
 ## Progress Tracking
