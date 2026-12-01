@@ -11,7 +11,7 @@ risk_level: low
 created: 2026-12-01
 updated: 2026-12-01
 assignee: Claude
-estimated_effort_hours: 8
+estimated_effort_hours: 2
 github_issue: 992
 ---
 
@@ -320,6 +320,7 @@ reaches both callers.
 | Date       | Version | Description   | Author      |
 | ---------- | ------- | ------------- | ----------- |
 | 2026-12-01 | 1.0     | Initial draft | create-task |
+| 2026-12-01 | 1.1 | Effort lowered from 8h (rubric) to 2h: one reused validator and two call sites (approved by the owner) | owner amendment |
 
 <!-- change-log-end -->
 
