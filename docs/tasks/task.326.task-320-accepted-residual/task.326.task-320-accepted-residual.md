@@ -5,17 +5,20 @@ type: task
 description: "Close the three findings the owner accepted at task 320's QA loop limit: a comment opener inside an HTML block that hides a fenced heading, an exact ci or pipeline key behind `?` or an alias that reads as the defaults, and a closed comment holding a fence marker that is refused."
 tags: [finalise, ci, skills-config]
 category: refactoring
-status: planned
+status: ready-for-review
 priority: Low
 risk_level: low
 created: 2026-11-26
-updated: 2026-11-26
+updated: 2026-12-01
 estimated_effort_hours: 4
+github_issue: 995
 ---
 
 # Technical Task: Task 320's accepted residual is closed
 
-**Status:** Planned
+**Status:** Ready for Review
+**Review**: ✅ All review recommendations from `task.326.review.1.task-320-accepted-residual.md` implemented 2026-12-01
+**GitHub Issue**: [#995](https://github.com/Gamaroff/agent-skills/issues/995)
 
 ---
 
@@ -35,8 +38,9 @@ all three, in the two engines task 320 changed.
 - `topLevelKeys` in `shared/resources/ci-tree-equivalence.js` refuses an exact `ci` or `pipeline`
   key written behind `?` with a comment, or as an alias, instead of reading the defaults (T320-CR-602).
 
-**Expected outcome:** the eight security probe cases that reproduce at task 320's head (DoD run 2,
-cases 19, 20 and 21) are held, and every case that held before still holds.
+**Expected outcome:** the eight security probe cases that fail at task 320's head (DoD run 2, plan
+entries 19, 20 and 21: six hostile cases reproduced and two legitimate cases over-blocked) are held,
+and every case that held before still holds.
 
 ## 2. Motivation
 
@@ -71,17 +75,32 @@ cases 19, 20 and 21) are held, and every case that held before still holds.
   inside `<details>` opens a block that Markdown never opens there (601). `startsWith` also means an
   opener indented 1–3 spaces, or inside a list item, opens nothing, so the fence marker inside it is
   read as a real fence and the document splits wrongly (603).
-- `topLevelKeys(text, parsed)` — `shared/resources/ci-tree-equivalence.js:471`. It returns
-  `[...Object.keys(parsed), ...writtenKeys(text)]`. `writtenKeys` reads the anchor, tag and `?` forms
-  (task 320, T320-CR-502), but not `?` followed by a comment, and not an alias key (`*k`).
+- `topLevelKeys(text, parsed)` — `shared/resources/ci-tree-equivalence.js:509` (re-grepped
+  2026-12-01). It returns `[...Object.keys(parsed), ...writtenKeys(text)]`. `writtenKeys` (`:492`)
+  reads the anchor, tag and `?` forms (task 320, T320-CR-502), but not `?` followed by a comment, and
+  not an alias key (`*k`). A bare `? ci` or `? pipeline` is already refused by the written-versus-read
+  count in `assertBlockRows` (`:593`), in both `parseConfig` and `parsePipelineConfig` (run at
+  review, 2026-12-01), so a key `writtenKeys` reads goes through that same refusal in both arms.
 - Both functions are read by the near-miss and block-row checks task 320 added: `assertBlockRows`
   and the re-run's criteria scan (`finalise-rerun-at-head.js:991`, `:1000`).
+- **Same-class mechanism:** `withoutComments` (`finalise-rerun-at-head.js:294`) also decides where a
+  comment opens, by its own rule (anywhere on a line, past code spans). This task leaves it unchanged
+  and it sits beside `partsOf`: it feeds only the `placed` reading and the `visible` parts, and a
+  comment it reads too widely hides more text, which widens `where` to the whole body or merges a
+  command into the criteria part. Both of those fail closed (`scan-broken`).
 
 **Target architecture:**
 
-- `partsOf` follows CommonMark's rules for an HTML block (type 2, `<!--`, opens at an indent of 0–3
-  spaces, and inside a list item's content), and opens no comment while inside an HTML block of types
-  6 and 7 (`<details>`, `<div>`, `<pre>`, `<table>` and the like) until its blank-line end.
+- `partsOf` follows CommonMark's rules for an HTML block. It opens no comment while inside one:
+  - types 6 and 7 (`<details>`, `<div>`, `<table>`, `<section>` and the like) end at a blank line,
+    and a type-7 tag cannot interrupt a paragraph;
+  - type 1 (`<pre>`, `<script>`, `<style>`, `<textarea>`) ends at the line holding its closing tag,
+    not at a blank line, so a `<pre>` block with a blank line in it still holds the opener.
+- A comment (type 2, `<!--`) opens at column 0, as today. An opener indented 1–3 spaces, or inside a
+  list item's content, opens a comment block **only when its `-->` comes before the next blank line**.
+  A comment in a list item ends with the item in CommonMark, so one whose only closer stands after the
+  item must not hide the fences up to it: that is the T320-CR-501 bypass. The bound holds both the
+  603 fixtures (each closes two lines on) and every T320-CR-501 assertion.
 - `writtenKeys` strips a trailing comment from a `?` key row before reading the key, and resolves an
   alias key against the anchors written in the file, so either form counts as a written `ci` or
   `pipeline` key and goes through the same refusal.
@@ -106,7 +125,8 @@ The probe cases are in `docs/tasks/task.320.task-319-leftover-findings/task.320.
 ## 5. Breaking Changes
 
 **1. Two key spellings are refused that were read as the defaults.** Before: `? ci # c` / `: docsOnly:`
-gave the default `ci` block. After: it is refused as a usage error, as `? ci` alone already is.
+gave the default `ci` block, and so did an alias key (`a: &k ci` then `*k :`). The same holds for
+`pipeline`. After: both are refused as a usage error, as `? ci` alone already is.
 Affected: a `skills-config.yaml` using either spelling (none in this repository). Migration: write the
 key plainly, `ci:`.
 
@@ -121,26 +141,29 @@ promised, and 603 turns a refusal into the answer the column-0 form already give
 
 Files: `shared/resources/finalise-rerun-at-head.js`, `shared/resources/tests/finalise-rerun-at-head.test.mjs`
 
-- [ ] Write the T320-CR-601 cases (each HTML block type, with and without a later closer) and see them red
-- [ ] Write the T320-CR-603 cases (indent 1 and 3, list item) and see them red
-- [ ] Track HTML blocks of types 6 and 7 in `partsOf`; open no comment inside one
-- [ ] Open a comment at an indent of 0–3 spaces and inside a list item's content
-- [ ] Controls: an indent of 4 is code, not a comment; a column-0 opener still behaves as today
+- [x] Write the T320-CR-601 cases (each HTML block type, with and without a later closer) and see them red
+- [x] Write the T320-CR-603 cases (indent 1 and 3, list item) and see them red
+- [x] Write the `<pre>` case with a blank line inside the block (type 1 ends at `</pre>`) and see it red
+- [x] Track HTML blocks of types 1, 6 and 7 in `partsOf`; open no comment inside one
+- [x] Open a comment indented 1–3 spaces or inside a list item's content only when its `-->` comes before the next blank line
+- [x] Hostile control: a list-item opener whose only closer stands after the item ends answers `scan-broken`
+- [x] Controls: every assertion in the T320-CR-501 test (`finalise-rerun-at-head.test.mjs:1308`) still holds, unchanged; an indent of 4 at top level after a blank line is code, not a comment; a column-0 opener still behaves as today
 
 ### Phase 2: Keys behind `?` with a comment, and alias keys (Risk: Low)
 
 Files: `shared/resources/ci-tree-equivalence.js`, `shared/resources/tests/ci-tree-equivalence.test.mjs`, `shared/resources/tests/push-policy.test.mjs`
 
-- [ ] Write the four T320-CR-602 cases (`ci` and `pipeline`, each form) and see them red
-- [ ] Strip a trailing comment from a `?` row in `writtenKeys`
-- [ ] Resolve an alias key against the file's anchors in `writtenKeys`
-- [ ] Controls: an alias that names another key is not counted; a `#` inside a quoted key is kept
+- [x] Write the four T320-CR-602 cases (`ci` and `pipeline`, each form) and see them red
+- [x] Strip a trailing comment from a `?` row in `writtenKeys`
+- [x] Resolve an alias key against the file's anchors in `writtenKeys`
+- [x] Controls: an alias that names another key is not counted; a `#` inside a quoted key is kept
 
 ### Phase 3: Verify and close (Risk: Low)
 
-- [ ] Re-run the DoD 2 probe plan (`security-probe-plan.mjs` with `task.320.dod.2.security.plan.json`); 0 reproduced
-- [ ] Mutation table: revert each remedy, name the test that goes red
-- [ ] Close task 320's bug 5; CHANGELOG entry citing (task 326)
+- [x] Re-run the DoD 2 probe plan, with the cases files copied to a scratch directory first (the plan's entries name them by `cases_file`, resolved in `--cases-base`; a base without them refuses every entry and still exits 0 with `reason: ran`). Never point `--cases-base` at task 320's directory. Expect 194 executed, 0 reproduced, 0 over-blocked
+- [x] Corpus: every tracked `*.md` through the criteria scan, and every tracked YAML file through `parseConfig` and `parsePipelineConfig`, compared with `develop`
+- [x] Mutation table: revert each remedy, name the test that goes red
+- [x] Close task 320's bug 5; CHANGELOG entry citing (task 326)
 
 ## 7. Files Summary
 
@@ -170,7 +193,22 @@ Command: `command node --test shared/resources/tests/finalise-rerun-at-head.test
 **Corpus.** Every tracked Markdown document answers as it does at `develop` (`git ls-files '*.md'`
 through the re-run's criteria scan), and every tracked YAML file parses as it does at `develop`.
 
-**Security.** The DoD 2 probe plan (22 entries, 194 cases) re-run against the change: 0 reproduced.
+**Security.** The DoD 2 probe plan (22 entries, 194 cases) re-run against the change: 0 reproduced,
+0 over-blocked. Run at review against the unchanged head (2026-12-01, 16 s): 194 executed, 6
+reproduced, 2 over-blocked. The working command copies the cases files first:
+
+```bash
+S=$(mktemp -d)
+cp docs/tasks/task.320.task-319-leftover-findings/task.320.dod.2.security.cases.*.json "$S/"
+command node .agents/skills/finalise/references/security-probe-plan.mjs \
+  --plan docs/tasks/task.320.task-319-leftover-findings/task.320.dod.2.security.plan.json \
+  --record "$S/run.json" --cases-base "$S/task.320.dod.2.security.cases" \
+  --repo-root "$(git rev-parse --show-toplevel)" --json
+```
+
+**Differential oracle for Phase 1.** Phase 1 widens what `partsOf` treats as a comment, so it must
+still refuse what the base refuses. The T320-CR-501 test is that oracle: every case in it answers as
+it does at `develop`. The corpus check cannot serve, because no tracked document has these shapes.
 
 **Control cases.** Each rule has one instance of the same defect the cases above never name (a
 `<section>` block, a `? pipeline` with a `#` in a quoted key) and one correct instance it must leave
@@ -183,13 +221,15 @@ alone.
 - [ ] A criteria section whose HTML block holds a column-0 `<!--`, then a fence holding `## y`, then a listed command, is refused, with and without a later closer (T320-CR-601)
 - [ ] A closed comment holding a fence marker, indented 1–3 spaces or in a list item, answers as the column-0 form does (T320-CR-603)
 - [ ] An exact `ci` or `pipeline` key behind `?` with a comment, or as an alias, is refused (T320-CR-602)
-- [ ] The DoD 2 probe plan of task 320 reproduces 0 cases, recorded in the QA report
+- [ ] The DoD 2 probe plan of task 320 runs 194 cases with 0 reproduced and 0 over-blocked, recorded in the QA report
+- [ ] Every T320-CR-501 assertion in `finalise-rerun-at-head.test.mjs` holds unchanged, and a list-item opener whose only closer stands after the item ends answers `scan-broken` (held by that test)
 
 **Code quality:**
 
 - [ ] Every new test was red before its change; the red runs are in the QA report
 - [ ] Reverting any one remedy turns a named test red; the table is in the QA report
 - [ ] `npm test` passes under `CI=true`; `npm run bundle` leaves no diff
+- [ ] The corpus comparison with `develop` (every tracked `*.md` through the criteria scan, every tracked YAML file through both parses) shows no changed answer, recorded in the QA report
 
 **Migration:**
 
@@ -199,8 +239,10 @@ alone.
 ## 10. Risk Assessment
 
 **MEDIUM — the HTML-block rule changes how every criteria section is split.** Probability: low.
-Impact: a document that answered `none-named` could start answering a command. Mitigation: the corpus
-check above, compared with `develop`. Rollback: revert Phase 1 alone.
+Impact: a document that answered `none-named` could start answering a command, or (the widening of
+the opener) a shape the base refuses could start answering `none-named`. Mitigation: the corpus check
+above, compared with `develop`, and the T320-CR-501 test as the differential oracle for the widening.
+Rollback: revert Phase 1 alone.
 
 **LOW — the alias rule reads anchors the YAML subset may not.** Mitigation: resolve only an anchor
 written on a top-level key row; anything else stays as it is.
@@ -222,13 +264,17 @@ YAML file is refused. Steps: revert the phase's commit, run `npm run bundle`, re
 | Date | Version | Description | Author |
 | --- | --- | --- | --- |
 | 2026-11-26 | 1.0 | Initial draft: task 320's accepted residual (T320-CR-601, 602, 603) | create-task |
+| 2026-12-01 | 1.1 | Review passed (8/10) after fixes: indented and list-item openers bounded so the T320-CR-501 assertions hold; type-1 `<pre>` ends at its closing tag; working probe command; 0 over-blocked added to the probe criterion; corpus criterion with a record; alias spelling in Breaking Changes; anchors re-grepped; GitHub issue #995 linked | review-task |
+| 2026-12-01 |  | Status → ready-for-development | review-task |
+| 2026-12-01 |  | Implemented — 2 engines, 3 test suites (4 new tests); probe plan 194/0 reproduced/0 over-blocked; corpus unchanged | develop |
+| 2026-12-01 |  | Status → ready-for-review | develop |
 <!-- change-log-end -->
 
 ## Progress Tracking
 
-- [ ] Phase 1: Comment blocks by Markdown's rule
-- [ ] Phase 2: Keys behind `?` with a comment, and alias keys
-- [ ] Phase 3: Verify and close
+- [x] Phase 1: Comment blocks by Markdown's rule
+- [x] Phase 2: Keys behind `?` with a comment, and alias keys
+- [x] Phase 3: Verify and close
 
 ## References
 

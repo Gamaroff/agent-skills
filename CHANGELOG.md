@@ -4,6 +4,24 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+### Fixed
+
+- **`finalise-rerun-at-head.js` reads comment blocks by Markdown's rule (task 326).** A `<!--` inside an
+  HTML block (`<details>`, `<div>`, `<table>`, a type-7 tag, or a `<pre>` up to its `</pre>`) no longer
+  starts a comment block that hides a fenced `## ` line, so a criteria section that names a listed
+  command after one is refused instead of answering `none-named` (T320-CR-601). A closed comment
+  holding a fence marker, indented 1–3 spaces or in a list item, now answers as the column-0 form does
+  instead of `scan-broken` (T320-CR-603). Such an opener counts only when its `-->` comes before the
+  next blank line, so every T320-CR-501 case answers as before.
+
+### Changed
+
+- **`ci-tree-equivalence.js` refuses two more spellings of an exact `ci` or `pipeline` key (task 326,
+  T320-CR-602).** An explicit key with a trailing comment (`? ci # c` then `: docsOnly:`) and an alias
+  key (`a: &k ci` then `*k :`), and the same for `pipeline`, were read as the defaults. They are now
+  refused as a usage error, as `? ci` alone already was. Breaking: write the key plainly, `ci:` or
+  `pipeline:`.
+
 ## [v0.73.0] - 2026-12-01
 
 ### Changed
