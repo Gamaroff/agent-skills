@@ -20,7 +20,7 @@ finished work. Rules:
 §"Registry fallback frontier".
 
 Add a phase only to express *sequencing* the registries cannot: a deliberate order, a dependency
-chain, a human gate. Phase 28 is open (opened 2026-12-01): T326, T334, T338, T336, T340, T339, T315, T316, T343.
+chain, a human gate. Phase 28 is open (opened 2026-12-01): T326, T334, T338, T336, T340, T339, T315, T316, T343, T344, T345, T346.
 
 > ⚠️ **A phase costs upkeep that a registry row does not, and the cost is not obvious.** Roadmap rows
 > are matched on the **checkbox alone** — they do **not** consult the target document's frontmatter.
@@ -85,6 +85,9 @@ registry's priority-then-number order, which would run T334 first and put T326 s
 5. **Edge cases.** T315 then T316 (a submodule whose path git quotes; a submodule inside a
    submodule). T316 edits the read T315 introduces, so it carries `deps: T315`. T343 last: a padded
    `none` reaches the engine only through a quoted config value or a hand-typed flag.
+6. **Task 335's gate 7 follow-ups (added 2026-12-01).** T344, T345 and T346 are Low and independent.
+   T344 and T346 edit `tick-in-pr.js`, as T336 does, so they rank after it and the second to merge
+   rebases.
 
 T210 waits on a real Mac and sits under "Deferred / human-gated". The rows are independent except
 T316. **Tick each row `[x]` when its task is accepted, and archive the phase at close.**
@@ -98,6 +101,9 @@ T316. **Tick each row `[x]` when its task is accepted, and archive the phase at 
 - [ ] **T315** qa-fix Step 4 guard reads quoted gitlink paths · deps: none · touches: test-harness~, bundles~ · /develop-task docs/tasks/task.315.qa-fix-step4-guard-reads-quoted-gitlink-paths/task.315.qa-fix-step4-guard-reads-quoted-gitlink-paths.md
 - [ ] **T316** qa-fix Step 4 guard looks inside nested gitlinks · deps: T315 · touches: test-harness~, bundles~ · /develop-task docs/tasks/task.316.qa-fix-step4-guard-looks-inside-nested-gitlinks/task.316.qa-fix-step4-guard-looks-inside-nested-gitlinks.md
 - [ ] **T343** roadmap-tick refuses a whitespace-padded none · deps: none · touches: docs-config~, test-harness~, bundles~ · /develop-task docs/tasks/task.343.roadmap-tick-padded-none-keyword/task.343.roadmap-tick-padded-none-keyword.md
+- [ ] **T344** tick-in-pr refuses a --base or --branch that is not a branch name · deps: none · touches: test-harness~, bundles~ · /develop-task docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md
+- [ ] **T345** develop-next's divergence HALT marks pre-rebase copies · deps: none · touches: orchestrators~, test-harness~ · /develop-task docs/tasks/task.345.develop-next-divergence-halt-listing/task.345.develop-next-divergence-halt-listing.md
+- [ ] **T346** tick-in-pr reads every registry PR note · deps: none · touches: selection~, test-harness~, bundles~ · /develop-task docs/tasks/task.346.tick-in-pr-registry-notes-and-resume-tests/task.346.tick-in-pr-registry-notes-and-resume-tests.md
 
 ## Deferred / human-gated
 
@@ -301,3 +307,4 @@ fallback (T99–T105, T107) have no row here and that is correct; do not backfil
 | 2026-11-28 | **Phase 27 opened** with T337, on the owner's request. T337 (task 337, issue #972) moves the roadmap tick into one idempotent `roadmap-tick.js` and moves develop-next Step 4 and develop-batch Step 3.5 onto it (the Rule of Three, since task 335 would have added a third prose copy). It goes ahead of the registry fallback, whose next pick was T322, because tasks 335 and 336 depend on it. |
 | 2026-11-28 | **T337 accepted + merged — PR #973** `roadmap-tick.js` is now the one writer of the roadmap tick and its Change Log row; `develop-next` Step 4 and `develop-batch` Step 3.5 call it instead of restating the format, and a re-tick answers `already` without writing a second row. |
 | 2026-12-01 | **Phases 25–27 archived** to `roadmap-history.md` (all 7 rows ticked, moved verbatim with close dates). **Phase 28 opened** on the owner's request: the nine planned registry tasks ranked by value — T326 (the only item with reproduced probe escapes), T334 and T338 (instrument fixes), T336 (batch PR cost), T340, T339, T315 → T316 (`deps: T315`), T343. T210 moved to "Deferred / human-gated" (needs a real Mac). The stale "Phase N is open" sentence now names Phase 28 only. |
+| 2026-12-01 | **T344, T345, T346 added to Phase 28** on the owner's request: task 335's gate 7 follow-ups (ref-name guard, divergence HALT listing, registry PR notes), ranked last as group 6. They are independent of each other, and T344/T346 rank after T336 because they edit the same engine. |
