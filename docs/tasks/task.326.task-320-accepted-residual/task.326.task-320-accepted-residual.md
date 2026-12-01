@@ -174,7 +174,7 @@ Files: `shared/resources/finalise-rerun-at-head.js`, `shared/resources/tests/fin
 Files: `shared/resources/ci-tree-equivalence.js`, `shared/resources/tests/ci-tree-equivalence.test.mjs`, `shared/resources/tests/push-policy.test.mjs`
 
 - [x] Write the four T320-CR-602 cases (`ci` and `pipeline`, each form) and see them red
-- [x] Strip a trailing comment from a `?` row in `writtenKeys`
+- [x] Strip a trailing comment from a `?` row in `writtenKeys`. Removed after DoD 1: `RE_NOT_PLAIN_KEY` refuses every `?` row by its start, so the strip decided nothing (criterion 7)
 - [x] Resolve an alias key against the file's anchors in `writtenKeys`
 - [x] Controls: an alias that names another key is not counted; a `#` inside a quoted key is kept
 
