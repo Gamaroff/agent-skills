@@ -1,0 +1,218 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "0e03ed357162cb74e85678baa808198d1a3920b7",
+  "dirty_paths": [
+    "docs/tasks/task.342.roadmap-tick-change-log-value-guards/task.342.implementation.1.roadmap-tick-change-log-value-guards-initial-run.md",
+    "docs/tasks/task.342.roadmap-tick-change-log-value-guards/task.342.pr-review.1.roadmap-tick-change-log-value-guards.md"
+  ],
+  "document": "docs/tasks/task.342.roadmap-tick-change-log-value-guards/task.342.roadmap-tick-change-log-value-guards.md",
+  "result": {
+    "bytes": 9867,
+    "sha256": "200022be0c52bd54f6469555010b966b03c9f98d830ac8a80a9b17d9df42ea31",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 9,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "F1",
+      "text_hash": "86c79471bf1f74b820acdc76299d456f754ab1102fdfdd5516d24a63cdd881fc",
+      "status": "PASS",
+      "description": "NONE/None/nOnE --change-log answers usage, exit 2, writes nothing",
+      "code_citation": "shared/resources/roadmap-tick.js:671",
+      "test_citation": "shared/resources/tests/roadmap-tick.test.mjs:1409",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Keyword refusal at roadmap-tick.js:671-680 runs before any read. Test A covers NONE, None and nOnE under a run and under --check, plus the case where a file named NONE exists, through assertRefused (:1395): reason usage, status 2, message, roadmap byte-identical, target unchanged. The test runs per PR because npm test includes 'shared/resources/tests/*.test.mjs' and .github/workflows/test.yml runs on pull_request."
+    },
+    {
+      "id": "F2",
+      "text_hash": "d3272bb6a55c6898c51515b4af016062b1c3976145cdcb896a2d1002b8bcbae2",
+      "status": "PASS",
+      "description": ".git segment path (direct, nested, .GIT, symlink) refused as usage",
+      "code_citation": "shared/resources/roadmap-tick.js:729",
+      "test_citation": "shared/resources/tests/roadmap-tick.test.mjs:1429",
+      "members": [
+        {
+          "member": "direct .git/info/history.md",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1429",
+          "status": "PASS"
+        },
+        {
+          "member": "nested sub/.git/h.md",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1429",
+          "status": "PASS"
+        },
+        {
+          "member": ".GIT/h.md",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1439",
+          "status": "PASS"
+        },
+        {
+          "member": "symlink logs -> .git",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1449",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The segment check on realRoot/realLog (:729-740), placed after containment and before the read, lower-cases each segment of path.relative. Tests C, D and E each assert usage, exit 2 and no write, under a run and under --check. Test D is Linux-only, and CI runs on ubuntu-latest."
+    },
+    {
+      "id": "F3",
+      "text_hash": "7ba5f6b9d6ae8fe3132c383d7bb2ea3c0dedf593050e47260ed2fd662567384c",
+      "status": "PASS",
+      "description": "none, ordinary path, .github, git/, .gitignore-notes.md unchanged (controls)",
+      "code_citation": "shared/resources/roadmap-tick.js:736",
+      "test_citation": "shared/resources/tests/roadmap-tick.test.mjs:1457",
+      "members": [
+        {
+          "member": "none",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1421",
+          "status": "PASS"
+        },
+        {
+          "member": "ordinary path",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1388",
+          "status": "PASS"
+        },
+        {
+          "member": ".github/history.md",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1457",
+          "status": "PASS"
+        },
+        {
+          "member": "git/history.md",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1457",
+          "status": "PASS"
+        },
+        {
+          "member": ".gitignore-notes.md",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1457",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Whole-segment equality (seg.toLowerCase() === '.git') keeps the prefix-named paths accepted. Test B asserts ticked-no-log for none. Test F asserts ticked for all three prefix-named controls. The ordinary path HIST_REL ticks at :1388 (T341-QA-2 control), and the rest of the path-mode suite also covers ordinary paths."
+    },
+    {
+      "id": "P1",
+      "text_hash": "39d42ec255f1acf4e74764a173b608918290ac9722f1e071176daaa996d05e3a",
+      "status": "PASS",
+      "description": "No performance bound; checks are a string compare and one path.relative",
+      "code_citation": "shared/resources/roadmap-tick.js:671",
+      "test_citation": "shared/resources/tests/roadmap-tick.test.mjs:1409",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The criterion states no numeric bound, so it is not a measured criterion. It is judged on the code: the keyword check (:671-680) is a string compare, and the segment check (:733-736) is one path.relative plus a split and compare, using realish values that the containment check already computed. Tests A-F exercise both checks per PR."
+    },
+    {
+      "id": "Q1",
+      "text_hash": "e63575a970268ece569fbc69807960738103b1eadc4ecef5d64ecb9cbb9438a2",
+      "status": "PASS",
+      "description": "Each § 8 mutation reddens only the tests it names; recorded in QA report",
+      "code_citation": "docs/tasks/task.342.roadmap-tick-change-log-value-guards/task.342.qa.1.roadmap-tick-change-log-value-guards.md:158",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "delete the keyword refusal -> Test A only",
+          "evidence": "docs/tasks/task.342.roadmap-tick-change-log-value-guards/task.342.qa.1.roadmap-tick-change-log-value-guards.md:161",
+          "status": "PASS"
+        },
+        {
+          "member": "delete the segment check -> Tests C, D, E",
+          "evidence": "docs/tasks/task.342.roadmap-tick-change-log-value-guards/task.342.qa.1.roadmap-tick-change-log-value-guards.md:162",
+          "status": "PASS"
+        },
+        {
+          "member": "unresolved abs instead of realish -> Test E only",
+          "evidence": "docs/tasks/task.342.roadmap-tick-change-log-value-guards/task.342.qa.1.roadmap-tick-change-log-value-guards.md:165",
+          "status": "PASS"
+        },
+        {
+          "member": "no lower-casing -> Test D only",
+          "evidence": "docs/tasks/task.342.roadmap-tick-change-log-value-guards/task.342.qa.1.roadmap-tick-change-log-value-guards.md:163",
+          "status": "PASS"
+        },
+        {
+          "member": ".git as prefix -> Test F only",
+          "evidence": "docs/tasks/task.342.roadmap-tick-change-log-value-guards/task.342.qa.1.roadmap-tick-change-log-value-guards.md:164",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The committed QA report (in the PR diff) records all 5 of the 5 § 8 mutations. Each line names the mutation and the test that went red. The mutations were reverted, and the baseline was 65/65 afterwards (:158-159)."
+    },
+    {
+      "id": "Q2",
+      "text_hash": "66c4d0aefee84a98d94f18942f20b1cf40fb76cf1ec56e180b55fe27d333c6e3",
+      "status": "PASS",
+      "description": "bundle:check clean; validate both skills exit 0; recorded in QA report",
+      "code_citation": "docs/tasks/task.342.roadmap-tick-change-log-value-guards/task.342.qa.1.roadmap-tick-change-log-value-guards.md:79",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "npm run bundle:check clean",
+          "evidence": "docs/tasks/task.342.roadmap-tick-change-log-value-guards/task.342.qa.1.roadmap-tick-change-log-value-guards.md:79",
+          "status": "PASS"
+        },
+        {
+          "member": "npm run validate -- skills/develop-next exit 0",
+          "evidence": "docs/tasks/task.342.roadmap-tick-change-log-value-guards/task.342.qa.1.roadmap-tick-change-log-value-guards.md:79",
+          "status": "PASS"
+        },
+        {
+          "member": "npm run validate -- skills/develop-batch exit 0",
+          "evidence": "docs/tasks/task.342.roadmap-tick-change-log-value-guards/task.342.qa.1.roadmap-tick-change-log-value-guards.md:79",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "QA report :79 records bundle:check as 129 skills with 0 problems, validate rc 0 for both skills, and bare validate exiting 1 with its usage message. Step 0b re-run record is none, so this is graded from the committed QA record. The bundle check also runs per PR in .github/workflows/validate.yml:128 (bundle_skill.py --check)."
+    },
+    {
+      "id": "Q3",
+      "text_hash": "44c7d57b031e9f5c898fe905449d768ff6fc0a8c00ba9b3e9a5fb6b72cd3c215",
+      "status": "PASS",
+      "description": "PR CI run green; pre-push test:remote recorded in QA report",
+      "code_citation": ".github/workflows/test.yml:1",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ 0e03ed357162cb74e85678baa808198d1a3920b7 — The criterion asks that the PR #989 CI run (Test/Validate workflows) be green, and /finalise Step 6 grades that. The recording half is met: QA report :80 records CI=true npm run test:remote with 9383 tests, 9380 pass, 0 fail, 3 skipped.",
+      "ci_reading": "CI reading 1: SUCCESS @ 0e03ed357162cb74e85678baa808198d1a3920b7"
+    },
+    {
+      "id": "M1",
+      "text_hash": "aaa963ab386b4ab15e368a372be7f354d9c3e731b08523d8beef0dba6a2a50d5",
+      "status": "PASS",
+      "description": "configuration.md states both refusals",
+      "code_citation": "docs/reference/configuration.md:318",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The developNext.roadmapChangeLog row (:318) states two things, which are the two refusals. First, a path under any .git directory (including through a symlink, and .GIT) is refused, because git never stages it (task.342). Second, the keyword is lower-case none, and NONE or another case variant is usage, never read as a path."
+    },
+    {
+      "id": "M2",
+      "text_hash": "77e3db1c691c5c726b7132197f12ed8689a2447b5b54bc96cf99f488e96ee44f",
+      "status": "PASS",
+      "description": "CHANGELOG [Unreleased] entry citing (task 342)",
+      "code_citation": "CHANGELOG.md:9",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "[Unreleased] has a new '### Changed' subsection (:7) with one entry (:9-13) that cites '(task 342)'. It describes both refusals and the breaking-change migration. The implementation summary records that changelog-cites.sh task.342 exits 0, and the repo has a changelog-cites guard (shared/resources/tests/changelog-cites.test.mjs tests the script, not this entry)."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "Q3",
+      "note": "The working tree at the head has uncommitted changes: the implementation report is modified, a staged pr-review.1 report is not yet committed, and the untracked dod.1 file is present. None of the evidence cited here depends on them."
+    }
+  ]
+}

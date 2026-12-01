@@ -1,0 +1,38 @@
+[
+  {
+    "argv": [
+      "--sink",
+      "path",
+      "--entry",
+      "cli:shared/resources/roadmap-tick.js",
+      "--argv",
+      "[\"--file\",\"docs/development/roadmap.md\",\"--item\",\"T1\",\"--pr\",\"7\",\"--pr-url\",\"https://example.invalid/pr/7\",\"--change-file\",\"change.md\",\"--date\",\"2026-12-01\",\"--change-log\",\"{input}\",\"--json\"]",
+      "--fixture-copy",
+      "skills/develop-next/scripts/select-next.mjs",
+      "--fixture-copy",
+      "skills/develop-next/references/doc-id.js",
+      "--name",
+      "change-log-value"
+    ],
+    "cases_file": "task.342.dod.1.security.cases.1.json",
+    "cases_sha256": "647494b634bfc467adb29c120b627fd97ef24cf75e3fcfee4d018f6a2a55c9db"
+  },
+  {
+    "argv": [
+      "--sink",
+      "path",
+      "--entry",
+      "cli:shared/resources/roadmap-tick.js",
+      "--argv",
+      "[\"--file\",\"docs/development/roadmap.md\",\"--item\",\"T1\",\"--pr\",\"7\",\"--pr-url\",\"https://example.invalid/pr/7\",\"--date\",\"2026-12-01\",\"--change-log\",\"{input}\",\"--check\",\"--json\"]",
+      "--fixture-copy",
+      "skills/develop-next/scripts/select-next.mjs",
+      "--fixture-copy",
+      "skills/develop-next/references/doc-id.js",
+      "--name",
+      "change-log-value-check"
+    ],
+    "cases_file": "task.342.dod.1.security.cases.2.json",
+    "cases_sha256": "51e9d16ae8bf0fc51d89f67a532b95016b106ced4a05edc5a80325968143ac51"
+  }
+]

@@ -1,0 +1,63 @@
+schema: 2
+task: 'task.342.roadmap-tick-change-log-value-guards'
+task_title: 'roadmap-tick refuses a .git log path and a mis-cased none'
+gate: PASS
+status_reason: 'No open findings. Both refusals engage under the probe engine (11 cases, 6 hostile refused, 5 legitimate accepted, 0 escaped; the same cases on the base engine read absent), and each of the five § 8 mutations reddens only the test it names. One advisory cleanup: the Test D comment gives the wrong reason it is Linux-only.'
+reviewer: 'QA Engineer'
+head: '0464096ed9bb4e07f0747799702faa9fd76f30e6'
+updated: '2026-12-01T09:31:22Z'
+
+top_issues: []
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 65
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 11
+    escaped: 0
+    boundary: true
+    boundary_signals: []
+    notes: 'boundary: true (the --change-log value is refused or accepted). Probed through the cli: form against shared/resources/roadmap-tick.js with a git-rooted fixture per case (record: task.342.qa.1.security.run.json): verdict engages, 6/6 hostile rejected, 5/5 legitimate accepted, 0 escaped. Calibrated: the same cases against the origin/develop engine read absent (all 6 hostile accepted). The symlink-into-.git case is not expressible as a fixture file; Test E holds it, mutation-proven.'
+  performance:
+    status: PASS
+    notes: 'One string compare and one path.relative over the realish results already computed for containment.'
+  reliability:
+    status: PASS
+    notes: 'Both refusals run before the log file is read and before any write; every refusal test asserts the roadmap byte-identical and the target unchanged, under a run and under --check.'
+  maintainability:
+    status: PASS
+    notes: 'realish results bound once and shared by both path checks; header usage line names both refusals; bundled copies match (bundle:check clean).'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - id: 'T342-CR-1'
+      action: 'The Test D comment says mkdirSync would throw EEXIST on a case-insensitive filesystem; mkdirSync with recursive: true does not throw on an existing directory (verified), so on macOS the test writes into the sandbox .git and passes without telling .GIT from .git. Correct the comment, or skip the test when .GIT resolves to .git.'
+      refs: ['shared/resources/tests/roadmap-tick.test.mjs']
+      remedy: unverified
+    - action: 'Pre-existing (T341-QA-10): under a TMPDIR inside a git checkout, the "no selector reachable" test fails (64 pass, 1 fail); unchanged from develop, not introduced here.'
+      refs: ['shared/resources/tests/roadmap-tick.test.mjs']
+      remedy: unverified
+      provenance: pre-existing
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []

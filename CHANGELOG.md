@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+### Changed
+
+- **`roadmap-tick.js --change-log` refuses a path inside a `.git` directory and a mis-cased `none`
+  (task 342).** Both now answer `usage`, exit 2, with nothing written. A `.git` path (direct, nested,
+  `.GIT`, or through a symlink) used to tick with a log row git never stages; `NONE` used to fail
+  `unreadable`, or, with a file of that name present, silently use that file as the log. Breaking:
+  point `developNext.roadmapChangeLog` at a tracked file, or write lower-case `none`.
+
 ## [v0.72.0] - 2026-12-01
 
 ### Added

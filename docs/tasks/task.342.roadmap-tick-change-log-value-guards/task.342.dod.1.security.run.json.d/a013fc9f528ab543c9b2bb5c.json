@@ -1,0 +1,45 @@
+{
+  "sink": "path",
+  "entry": "cli:shared/resources/roadmap-tick.js",
+  "name": "change-log-value-check",
+  "call_site": null,
+  "verdict": "engages",
+  "reason": "hostile-rejected-legitimate-accepted",
+  "executed": 7,
+  "passed": 7,
+  "reproduced": 0,
+  "overblocked": 0,
+  "declined": 0,
+  "declined_cases": [],
+  "escaped": 0,
+  "observation_limits": [
+    "effects-after-accept"
+  ],
+  "shells": null,
+  "interpreter": null,
+  "fake_gh": null,
+  "argv": [
+    "--file",
+    "docs/development/roadmap.md",
+    "--item",
+    "T1",
+    "--pr",
+    "7",
+    "--pr-url",
+    "https://example.invalid/pr/7",
+    "--date",
+    "2026-12-01",
+    "--change-log",
+    "{input}",
+    "--check",
+    "--json"
+  ],
+  "args": null,
+  "slot": null,
+  "fixture_setup": null,
+  "fixture_copy": [
+    "skills/develop-next/scripts/select-next.mjs",
+    "skills/develop-next/references/doc-id.js"
+  ],
+  "ran_at": "2026-12-01T09:38:47.340Z"
+}
