@@ -5,7 +5,7 @@ type: task
 description: "Close the three findings the owner accepted at task 320's QA loop limit: a comment opener inside an HTML block that hides a fenced heading, an exact ci or pipeline key behind `?` or an alias that reads as the defaults, and a closed comment holding a fence marker that is refused."
 tags: [finalise, ci, skills-config]
 category: refactoring
-status: ready-for-review
+status: in-progress
 priority: Low
 risk_level: low
 created: 2026-11-26
@@ -16,7 +16,7 @@ github_issue: 995
 
 # Technical Task: Task 320's accepted residual is closed
 
-**Status:** Ready for Review
+**Status:** In Progress
 **Review**: ✅ All review recommendations from `task.326.review.1.task-320-accepted-residual.md` implemented 2026-12-01
 **GitHub Issue**: [#995](https://github.com/Gamaroff/agent-skills/issues/995)
 
@@ -263,21 +263,21 @@ YAML file is refused. Steps: revert the phase's commit, run `npm run bundle`, re
 **QA Status**: FAIL
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-01
-**Quality Score**: 60/100
+**Quality Score**: 50/100
 **Gate Decision**: FAIL
 
 ### QA Report
-- **Full Report**: [task.326.qa.4.task-320-accepted-residual.md](./task.326.qa.4.task-320-accepted-residual.md)
-- **Gate File**: [task.326.gate.4.task-320-accepted-residual.yml](./task.326.gate.4.task-320-accepted-residual.yml)
+- **Full Report**: [task.326.qa.5.task-320-accepted-residual.md](./task.326.qa.5.task-320-accepted-residual.md)
+- **Gate File**: [task.326.gate.5.task-320-accepted-residual.yml](./task.326.gate.5.task-320-accepted-residual.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 9394 (fast gate; 9391 pass, 0 fail)
+- **Tests Executed**: 9395 (fast gate; 9392 pass, 0 fail)
 - **Phases Verified**: 3/3
-- **Critical Issues**: 2
-- **NFR Status**: Security: FAIL, Performance: PASS, Reliability: PASS, Maintainability: PASS
+- **Critical Issues**: 3
+- **NFR Status**: Security: FAIL, Performance: PASS, Reliability: PASS, Maintainability: CONCERNS
 
 ### Key Findings
-The narrowed HTML rule holds: every cycle-3 shape fails closed, and no tracked document changes answer. Two HIGHs are open. A list-item comment opener counts as closed across a column-0 line that ends the item (T326-CR-401, from this branch's T320-CR-603 rule). A tagged or anchored merge key slips past the cycle-3 refusal (T326-CR-402).
+The cycle-4 fixes hold. Still open: a `2.` line that cannot start a list item is taken as one, which hides a fence develop read (T326-CR-501, from this branch). Three more top-level YAML spellings read as the defaults (T326-CR-502 to 504, pre-existing). The loop limit is reached, and the pipeline escalated.
 
 <!-- change-log-start -->
 ## Change Log
@@ -301,6 +301,8 @@ The narrowed HTML rule holds: every cycle-3 shape fails closed, and no tracked d
 | 2026-12-01 |  | QA gate FAIL (60/100) — 2 findings | qa-task |
 | 2026-12-01 |  | Status → in-progress | qa-task |
 | 2026-12-01 |  | QA findings fixed — T326-CR-401, 402, 1 new test and 4 cases; cycle 4; Status → ready-for-review | qa-fix |
+| 2026-12-01 |  | QA gate FAIL (50/100) — 4 findings; loop limit reached | qa-task |
+| 2026-12-01 |  | Status → in-progress | qa-task |
 <!-- change-log-end -->
 
 ## Progress Tracking

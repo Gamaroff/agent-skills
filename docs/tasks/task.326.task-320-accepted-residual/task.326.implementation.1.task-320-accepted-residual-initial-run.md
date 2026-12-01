@@ -139,6 +139,39 @@ Close task 320's three accepted findings: an HTML-block comment opener hiding a 
 
 _Problems encountered and how they were resolved or escalated._
 
+### QA Loop Limit Reached — 2026-12-01
+
+The pipeline ran 5 qa-task gates and 4 qa-fix cycles without a clean PASS; the last gate's findings are unfixed.
+
+**Final gate status**: FAIL
+**HIGH findings per cycle**: 1, 1, 3 | 2, 3 — grant at cycle 3
+**Remaining issues** (from gate 5):
+- T326-CR-501, high, `shared/resources/finalise-rerun-at-head.js`: an ordered marker other than `1.` after a paragraph cannot start a list item, yet `opensComment` takes it as one and hides a fence develop read. Introduced on this branch by the T320-CR-603 rule.
+- T326-CR-502, high, `shared/resources/ci-tree-equivalence.js`: an anchor written after a flow colon is missed, so `*k` resolves to an older definition. Pre-existing.
+- T326-CR-503, high, `shared/resources/ci-tree-equivalence.js`: `!!merge "<<"` is not refused. Pre-existing.
+- T326-CR-504, medium, `shared/resources/ci-tree-equivalence.js`: `? [ci]` and `? - ci` read as no key. Pre-existing.
+
+**What was attempted per cycle**:
+- Cycle 1: list-item HTML blocks, linear scans, unresolved alias keys (T326-CR-101 to 104).
+- Cycle 2: list-item context, paragraph state, one-scalar anchors (T326-CR-201 to 203).
+- Cycle 3: after the escalation, the contract was narrowed (user decision): HTML block modelling deleted, and a document that holds an HTML block is read whole. Off-row `?` keys and plain merge keys refused (T326-CR-301 to 305).
+- Cycle 4: the list-item comment opener is bounded by its content column; tagged and anchored merge keys are refused (T326-CR-401, 402).
+- Cycle 5: gate only. The loop limit was reached.
+
+**Likely root cause**: both engines decide by listing the shapes they understand, and every whole-branch re-probe finds one more.
+
+- **`finalise-rerun-at-head.js`:** narrowing removed the HTML grammar, which was the largest such list. The T320-CR-603 relaxation (a list-item comment answers as column 0) is the last place the scan still models list items, and T326-CR-401 and 501 both sit there.
+- **`ci-tree-equivalence.js`:** `writtenKeys` refuses spellings one by one (`?`, alias, merge, tag). YAML has more spellings than a deny-list can name.
+
+**Third-strike files**:
+- `shared/resources/finalise-rerun-at-head.js` (struck, gates 3 to 5). Mechanism: the list-item modelling in the T320-CR-603 rule of `opensComment`.
+- `shared/resources/ci-tree-equivalence.js` (struck, gates 3 to 5). Mechanism: the deny-list of top-level key spellings in `writtenKeys`.
+
+**Recommended next steps**:
+1. **`finalise-rerun-at-head.js`: delete the list-marker form of the T320-CR-603 relaxation.** Keep only the 1–3-space indent form. A list-item comment then reads as develop reads it, as text, which refuses. Criterion 2 would need amending to drop "or in a list item".
+2. **`ci-tree-equivalence.js`: replace the deny-list with an allow-list.** A top-level row must be a plain or quoted scalar key the reader can see (`key:` or `key: value`). Anything else (`?`, `*`, `&`, `!`, `<<`, a flow collection) is refused at the top level. The corpus check confirms no tracked YAML file is affected.
+3. **Or waive** T326-CR-502 to 504 as pre-existing debt into a follow-up task, and fix only T326-CR-501 via step 1. Resuming needs a grant (`grant-qa-cycles.sh`).
+
 ### QA Loop Not Converging — 2026-12-01
 
 The pipeline stopped after 3 qa-task gates and 2 qa-fix cycles. The HIGH finding count failed to strictly decrease across two consecutive cycles, so the loop was no longer converging. The remaining findings are NOT accepted; they are handed over below.
@@ -298,15 +331,113 @@ _Track each QA review/fix cycle._
   - CI: green.
 - Reproduction: `qa3repro/probe.mjs` was run on the develop, `36fe4aea4` and HEAD engines.
 - PR comment issuecomment-7315685542 was posted on the second try; the first failed with a GitHub GraphQL error. Tracker issue #995: `posted` (stage qa-gate-3).
+- **User decision (2026-12-01):** narrow the contract. `grant-qa-cycles.sh` granted 2 cycles, so `convergence_from_cycle` is 4 and the loop re-entered at 5b.
+
+#### qa-fix (5b)
+
+Third strike: `shared/resources/finalise-rerun-at-head.js` carried HIGH findings in cycles 1, 2 and 3.
+
+- **Struck mechanism:** the hand-rolled CommonMark block-structure tracking in `partsOf` (list items, HTML blocks, paragraph state).
+- **Move:** replace, by narrowing the contract.
+  - `partsOf` now tracks only fences and comments. Its state for HTML blocks, list items and paragraphs is deleted, along with `htmlBlockStart` and `RE_NO_PARAGRAPH`.
+  - The new `holdsHtmlBlock` asks one question: does the document hold a line that may start an HTML block, at any indent? That means a type-1 tag closed later, a type-6 tag, a type-7 line, or `<?` / `<!X` / `<![CDATA[`. If it does, the criteria scan searches the whole document.
+- **Other findings, fixed as usual:**
+  - T326-CR-303 and 305, in `ci-tree-equivalence.js`: `writtenKeys` now refuses a top-level `?` whose key is not on its row, and a top-level `<<` merge key.
+  - T326-CR-304 needed no change of its own: the list-item regex it named is deleted.
+- **Tests:**
+  - New: "a document that holds an HTML block is read whole…", in finalise; "a top-level ? key not written on its row, or a merge key…", in ci. Both were red before the change.
+  - Two earlier assertions flipped from none-named to scan-broken. These are the accepted over-refusals: a column-0 `<pre>` or `<div>` holding the heading (T326-CR-101 test), and `Text` then `<span>` (T320-CR-601 test). A control without the tag still gives none-named.
+- **Mutations**, each reverted with Edit:
+
+  | # | Remedy reverted | Test that goes red |
+  | --- | --- | --- |
+  | M17 | the `holdsHtmlBlock` fallback in `where` | T326-CR-301 to 304 test and T320-CR-601 test |
+  | M18 | type 3–5 openers in `holdsHtmlBlock` | T326-CR-301 to 304 test, `<?x` case |
+  | M19 | type 1 needs a later closer | T326-CR-301 to 304 test (the `bash <script>` control) and T320-CR-601 test |
+  | M20 | refusal of a `?` key not on its row | T326-CR-303/305 test |
+  | M21 | refusal of a top-level merge key | T326-CR-303/305 test |
+
+- **Impact on tracked files:**
+  - The corpus shows 0 changed answers: 5246 md and 1317 yml.
+  - `compare.js` compares only `partsOf`, so the fallback was measured separately with `html-impact.js`. 26 tracked documents hold an HTML block; 0 of them have unread criteria placed, so 0 answers can change. The instrument was calibrated on the T326-CR-301 shape, which it counts (1 of 1).
+- **Reproduction probe:** `qa3repro` at the working tree gives scan-broken for every finalise shape, and the CR-4 and CR-5 configs are refused. The plain `ci:` control reads `false`.
+- **Other checks:** the three suites pass 232/232, `prettier --check` is clean, and `npm run bundle` was run.
+- Fast gate (`CI=true npm run test:remote`, .249): 9391 pass, 0 fail, exit 0.
+- Commit `ff2249bac` carries the fix. push-policy `--site qa-cycle` answered `push`; pushed.
+- Fix summary posted to PR #996 (issuecomment-7316447702) and to #995 (`posted`, stage qa-fix-3).
+
+### QA Cycle 4 — 2026-12-01
+**Gate Result**: FAIL (60/100)
+**Issues Found**: 2
+- T326-CR-401 (high): a list-item comment opener counts as closed across a column-0 line. This came from the T320-CR-603 rule on this branch.
+- T326-CR-402 (high): a tagged or anchored merge key is not refused. The cycle-3 fix was incomplete.
+**HIGH findings**: 2
+**MEDIUM findings**: 0
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 4 of 5)
+
+- Scope: a safety re-probe of the whole branch. The Explore reviewer was dispatched at 15:45:23Z and ran for 203 s. Its prompt carried the narrowed contract: over-refusal is accepted, and under-refusal is the bug class.
+- Evidence at `ff2249bac`:
+  - probe plan: 194 executed, 0 reproduced, 0 over-blocked, 0 escaped;
+  - red-first: 9 of 11 tests red. The 2 green are the linearity test (M12) and the T326-CR-101 test, now a regression guard (M17);
+  - criteria-drift: clean;
+  - CI: green.
+- Convergence: `convergence_from_cycle` is 4, so gate 4 is the first post-grant reading and the check cannot trip.
+- Third strike: `finalise-rerun-at-head.js` carries a HIGH on gates 2, 3 and 4. T326-CR-401 is in the same family as the struck mechanism (list-item context), so it is narrowed, not patched.
+- PR comment issuecomment-7316812867. Tracker issue #995: `posted` (stage qa-gate-4).
+
+#### qa-fix (5b)
+
+- **Struck mechanism:** list-item context modelling in `finalise-rerun-at-head.js`. Move: **narrow the contract.**
+  - `opensComment`'s T320-CR-603 relaxation now applies only when every line up to and including the `-->` keeps the opener's content column.
+  - Otherwise the opener is read as develop reads it, as text, and the scan refuses.
+  - The check is a lookup: `lookAhead().under(column)` does one backward pass per column asked for, and a column is at most 18, so the scan stays linear.
+- **T326-CR-402, fixed:** the merge-key test now runs on `key`, after the `?` unwrap and the tag and anchor strip.
+- **Tests:**
+  - New: the T326-CR-401 test, 4 cases.
+  - The T326-CR-303/305 test gained 4 merge spellings: `!!merge`, `&m`, a verbatim tag, and `? <<`.
+  - Each was red without its engine change: with both engine files stashed, both tests fail (M22: the `under` condition; M23: the merge test on `key`).
+- **Scope held back:** `1. <!-- c`, then a fence indented 2, then `   -->` gives none-named on develop as well. It goes through `withoutComments` and the criteria reader, not `opensComment`. It is pre-existing and outside T326-CR-401; it is recorded for a follow-up task, not fixed in the last fix cycle.
+- **Checks:**
+  - Suites: 233/233.
+  - Corpus: 5247 md and 1318 yml, 0 changed answers.
+  - Bundle and Prettier: clean.
+  - Fast gate (`CI=true npm run test:remote`, .249): 9392 pass, 0 fail, exit 0.
+- Commit `be5734189` carries gate 4 and QA report 4. push-policy answered `push`; pushed.
+- Fix summary posted to PR #996 (issuecomment-7317375781) and to #995 (`posted`, stage qa-fix-4).
+
+### QA Cycle 5 — 2026-12-01
+**Gate Result**: FAIL (50/100)
+**Issues Found**: 4
+- T326-CR-501 (high): a `2.` line that cannot start a list item is taken as one. This came from the T320-CR-603 rule on this branch.
+- T326-CR-502 (high): an anchor after a flow colon is missed. Pre-existing.
+- T326-CR-503 (high): a quoted `"<<"` merge key is not refused. Pre-existing.
+- T326-CR-504 (medium): the complex keys `? [ci]` and `? - ci` read as no key. Pre-existing.
+**HIGH findings**: 3
+**MEDIUM findings**: 1
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Escalating — loop limit reached
+
+- Scope: a safety re-probe of the whole branch. The Explore reviewer was dispatched at 16:18:14Z and ran for 267 s. It was told to report only under-refusals this branch introduces, or defects in the change set's own code.
+- Evidence at `be5734189`:
+  - probe plan: 194 executed, 0 reproduced, 0 escaped;
+  - red-first: 9 of 12 tests red; the 3 green are held by M22, M17 and M12;
+  - criteria-drift: clean;
+  - CI: green.
+- PR comment issuecomment-7317714983. Tracker issue #995: `posted` (stage qa-gate-5).
 
 ---
 
 ## Completion
 
-**Finished**: 2026-12-01 (halted at 5a, QA cycle 3)
+**Finished**: 2026-12-01 (halted at 5a, QA cycle 5: loop limit; an earlier halt at cycle 3 was resumed with a grant)
 **Final Status**: Escalated
 **Branch**: feature/task.326.task-320-accepted-residual
 **PR**: #996
-**QA Iterations**: 3 gates, 2 qa-fix cycles
+**QA Iterations**: 5 gates, 4 qa-fix cycles
 **DoD Summary**: {populated after Step 7}
 **Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
