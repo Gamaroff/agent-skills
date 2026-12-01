@@ -319,9 +319,10 @@ function withoutComments(text) {
 
 /**
  * A document's parts, each a list of lines: what stands before the first `## ` line, then from each on. A
- * fence marker in a comment block opens no fence (task 320). Only an opener at column 0 that a later line
- * closes starts such a block: any other may be text, and would hide the fences up to the next comment
- * (T320-CR-501).
+ * fence marker in a comment block opens no fence (task 320). An opener at column 0 that a later line
+ * closes starts such a block; any other may be text, and would hide the fences up to the next comment
+ * (T320-CR-501). An opener indented 1 to 3 spaces or in a list item starts one only when it closes before
+ * the next blank line (T320-CR-603), and inside an HTML block nothing starts one (T320-CR-601).
  */
 function partsOf(text) {
   const isFenceLine = makeFenceTracker();
@@ -329,15 +330,102 @@ function partsOf(text) {
   const lastEnd = lines.findLastIndex((line) => line.includes("-->"));
   const parts = [[]];
   let comment = false;
+  let html = null; // the open HTML block's end: "blank", or the closing tag of a type-1 block
+  let paragraph = false;
   for (const [i, line] of lines.entries()) {
+    // Inside an HTML block nothing opens: no comment, no fence, no section (T320-CR-601).
+    if (html !== null) {
+      if (
+        html === "blank"
+          ? line.trim() === ""
+          : line.toLowerCase().includes(html)
+      ) {
+        html = null;
+        paragraph = false;
+      }
+      parts.at(-1).push(line);
+      continue;
+    }
     const fenced = !comment && isFenceLine(line);
+    const inComment = comment;
     if (comment) comment = !line.includes("-->");
-    else if (!fenced && line.startsWith("<!--"))
-      comment = i < lastEnd && !line.includes("-->");
+    else if (!fenced) {
+      html = htmlBlockStart(lines, i, paragraph);
+      if (html !== null) {
+        if (html !== "blank" && line.toLowerCase().includes(html)) html = null;
+        paragraph = false;
+        parts.at(-1).push(line);
+        continue;
+      }
+      comment = opensComment(lines, i, lastEnd);
+    }
     if (!fenced && line.startsWith("## ")) parts.push([]);
     parts.at(-1).push(line);
+    paragraph =
+      !fenced &&
+      !inComment &&
+      !comment &&
+      line.trim() !== "" &&
+      !/^ {0,3}#{1,6}(?:\s|$)/.test(line);
   }
   return parts;
+}
+
+// CommonMark's HTML blocks that can hide an opener (spec 0.31, §4.6). Type 1 ends at its closing tag;
+// types 6 and 7 end at a blank line, and type 7 cannot interrupt a paragraph. Types 2 to 5 (a comment,
+// `<?`, `<!X`, `<![CDATA[`) are not tracked here: a comment is the block this reader is about. The tag
+// lists are the ones `RE_BLOCK_START` uses, defined once.
+const HTML_RAW = "pre|script|style|textarea"; // type 1
+const HTML_BLOCK = // type 6
+  "address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul";
+const HTML_TYPE_1 = new RegExp(
+  String.raw`^ {0,3}<(${HTML_RAW})(?=[\s>]|$)`,
+  "i",
+);
+const HTML_TYPE_6 = new RegExp(
+  String.raw`^ {0,3}<\/?(?:${HTML_BLOCK})(?=[\s/>]|$)`,
+  "i",
+);
+const HTML_TYPE_7 = new RegExp(
+  String.raw`^ {0,3}(?:<(?!(?:${HTML_RAW})(?![\w-]))[A-Za-z][A-Za-z0-9-]*(?:\s+[A-Za-z_:][\w.:-]*(?:\s*=\s*(?:[^\s"'=<>` +
+    "`" +
+    String.raw`]+|'[^']*'|"[^"]*"))?)*\s*\/?>|<\/[A-Za-z][A-Za-z0-9-]*\s*>)[ \t]*$`,
+);
+
+/**
+ * The end of the HTML block a line opens ("blank", or a type-1 closing tag in lower case), or null. A
+ * type-1 tag that nothing closes later opens nothing, as a comment opener does not (T320-CR-501): it may
+ * be text (`` `bash <script>` `` in a list item), and read as a block it would hide every section after it.
+ */
+function htmlBlockStart(lines, i, paragraph) {
+  const line = lines[i];
+  const one = HTML_TYPE_1.exec(line);
+  if (one) {
+    const end = `</${one[1].toLowerCase()}>`;
+    return lines.slice(i).some((l) => l.toLowerCase().includes(end))
+      ? end
+      : null;
+  }
+  if (HTML_TYPE_6.test(line)) return "blank";
+  if (!paragraph && HTML_TYPE_7.test(line)) return "blank";
+  return null;
+}
+
+/**
+ * Does this line open a comment block that hides the fences it holds? At column 0, when a later line
+ * closes it, as before (T320-CR-501). Indented 1 to 3 spaces, or in a list item's content, only when its
+ * `-->` comes before the next blank line (T320-CR-603): a list item's comment ends with the item, so an
+ * opener whose only closer is far away must not hide the fences up to it.
+ */
+function opensComment(lines, i, lastEnd) {
+  const line = lines[i];
+  if (i >= lastEnd || line.includes("-->")) return false;
+  if (line.startsWith("<!--")) return true;
+  if (!/^(?: {1,3}| {0,3}(?:[-*+]|\d{1,9}[.)]) {1,4})<!--/.test(line))
+    return false;
+  for (let j = i + 1; j < lines.length && lines[j].trim() !== ""; j++)
+    if (lines[j].includes("-->")) return true;
+  return false;
 }
 
 /**
@@ -381,9 +469,8 @@ function namedCommands(list, criteria) {
 
 // A line that starts a block of its own, and so does not continue the paragraph above it: what CommonMark
 // lets interrupt one, and no more. Wider, it hides a command (T319-CR-803). A table's row is left out: it is
-// one only with a delimiter row under its first, and refusing a command there is loud.
-const HTML_BLOCK =
-  "address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul";
+// one only with a delimiter row under its first, and refusing a command there is loud. The HTML tag lists
+// are `HTML_RAW` and `HTML_BLOCK`, beside `partsOf`.
 const RE_BLOCK_START = new RegExp(
   "^(?:" +
     [
@@ -394,7 +481,7 @@ const RE_BLOCK_START = new RegExp(
       String.raw`[-*+](?:\s|$)`,
       String.raw`\d{1,9}[.)](?:\s|$)`,
       String.raw`([-*_])[ \t]*(?:\1[ \t]*){2,}$`,
-      String.raw`<(?:script|pre|style|textarea)(?:\s|>|$)`,
+      String.raw`<(?:${HTML_RAW})(?:\s|>|$)`,
       String.raw`<!--|<\?|<![a-z]|<!\[CDATA\[`,
       String.raw`</?(?:${HTML_BLOCK})(?:\s|/?>|$)`,
     ].join("|") +

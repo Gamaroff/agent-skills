@@ -1341,6 +1341,63 @@ test("an opener that starts no comment block hides no fence, whatever closes it 
     );
 });
 
+test("an opener inside an HTML block starts no comment block, so the fence after it ends no section (T320-CR-601)", (t) => {
+  const read = reader(t);
+  const doc = (block, closer) =>
+    `# T\n\n## Success Criteria\n\n- x\n\n${block}\n\n\`\`\`\n## y\n\`\`\`\n\n- \`echo a\` passes\n\n## Other\n\n${closer}\n`;
+  for (const block of [
+    "<details>\n<!-- x\n</details>",
+    "<div>\n<!-- x",
+    "<table>\n<!-- x",
+    // controls the probe cases never name: another type-6 tag, a type-7 tag, and a type-1 block that a
+    // blank line does not end
+    "<section>\n<!-- x",
+    '<span class="a">\n<!-- x',
+    "<pre>\ntext\n\n<!-- x\n</pre>",
+  ])
+    for (const closer of ["<!-- note -->", "None."])
+      assert.equal(
+        read(doc(block, closer)).reason,
+        "scan-broken",
+        `${block} / ${closer}`,
+      );
+  // a type-1 tag that nothing closes opens no block: the sections after it still split (found by the
+  // corpus comparison, in probe-boundary-rule.md)
+  assert.equal(
+    read(
+      "# T\n\n## Success Criteria\n\n- x runs `bash\n  <script>` on it\n\n## Other\n\n`echo a`\n",
+    ).reason,
+    "none-named",
+  );
+  // a type-7 tag cannot interrupt a paragraph: the opener after it starts a comment block, as at column 0,
+  // and that block runs to the later closer
+  assert.equal(
+    read(doc("Text\n<span>\n<!-- x", "<!-- note -->")).reason,
+    "none-named",
+  );
+});
+
+test("a closed comment holding a fence marker reads as closed at an indent of 1 to 3 and in a list item (T320-CR-603)", (t) => {
+  const read = reader(t);
+  for (const block of [
+    "<!-- x\n```\n-->", // column 0, as before
+    " <!-- x\n ```\n -->",
+    "   <!-- x\n   ```\n   -->",
+    "- item\n\n  <!-- x\n  ```\n  -->",
+    "- <!-- x\n  ```\n  -->",
+    "1. item\n\n   <!-- x\n   ```\n   -->",
+    // an indent of 4 is code: a fence marker there is no fence either
+    "    <!-- x\n    ```\n    -->",
+  ])
+    assert.equal(
+      read(
+        `# T\n\n## Success Criteria\n\n- x\n\n${block}\n\n## Other\n\n\`echo a\`\n`,
+      ).reason,
+      "none-named",
+      block,
+    );
+});
+
 test("a backtick with no partner hides a command of a criterion, and that is refused, unless it is escaped (T319-CR-1005)", (t) => {
   const read = reader(t);
   for (const [criterion, reason] of [
