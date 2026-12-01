@@ -5,7 +5,7 @@ type: task
 description: "Close the three findings the owner accepted at task 320's QA loop limit: a comment opener inside an HTML block that hides a fenced heading, an exact ci or pipeline key behind `?` or an alias that reads as the defaults, and a closed comment holding a fence marker that is refused."
 tags: [finalise, ci, skills-config]
 category: refactoring
-status: ready-for-review
+status: in-progress
 priority: Low
 risk_level: low
 created: 2026-11-26
@@ -16,7 +16,7 @@ github_issue: 995
 
 # Technical Task: Task 320's accepted residual is closed
 
-**Status:** Ready for Review
+**Status:** In Progress
 **Review**: ✅ All review recommendations from `task.326.review.1.task-320-accepted-residual.md` implemented 2026-12-01
 **GitHub Issue**: [#995](https://github.com/Gamaroff/agent-skills/issues/995)
 
@@ -263,21 +263,21 @@ YAML file is refused. Steps: revert the phase's commit, run `npm run bundle`, re
 **QA Status**: FAIL
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-01
-**Quality Score**: 80/100
+**Quality Score**: 50/100
 **Gate Decision**: FAIL
 
 ### QA Report
-- **Full Report**: [task.326.qa.2.task-320-accepted-residual.md](./task.326.qa.2.task-320-accepted-residual.md)
-- **Gate File**: [task.326.gate.2.task-320-accepted-residual.yml](./task.326.gate.2.task-320-accepted-residual.yml)
+- **Full Report**: [task.326.qa.3.task-320-accepted-residual.md](./task.326.qa.3.task-320-accepted-residual.md)
+- **Gate File**: [task.326.gate.3.task-320-accepted-residual.yml](./task.326.gate.3.task-320-accepted-residual.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 9391 (fast gate; 9388 pass, 0 fail, 3 skipped)
+- **Tests Executed**: 9392 (fast gate; 9389 pass, 0 fail)
 - **Phases Verified**: 3/3
-- **Critical Issues**: 1
-- **NFR Status**: Security: FAIL, Performance: PASS, Reliability: PASS, Maintainability: PASS
+- **Critical Issues**: 3
+- **NFR Status**: Security: FAIL, Performance: PASS, Reliability: PASS, Maintainability: CONCERNS
 
 ### Key Findings
-Cycle 1's four fixes hold, but the T326-CR-101 fix regresses T320-CR-601 for HTML blocks indented 1 to 3 spaces at document level (T326-CR-201, high). A pre-existing type-7 shape after a one-line block or a thematic break is still open (T326-CR-202, medium). An anchor message is inaccurate (T326-CR-203, low). The probe plan runs 194/0/0, the corpus is clean and CI is green.
+Cycle 2's fixes hold, but the safety re-probe found more shapes of the same class. A `===` with no paragraph above it is read as a setext underline (T326-CR-301, introduced in cycle 2). The paragraph state is wrong after indented code or a type 3–5 closer (T326-CR-302, pre-existing). A `?` key not on its row reads as no key (T326-CR-303, pre-existing). HIGH counts read 1, 1, 3, so the convergence check trips, and `finalise-rerun-at-head.js` is on its third strike. The pipeline escalated.
 
 <!-- change-log-start -->
 ## Change Log
@@ -295,6 +295,8 @@ Cycle 1's four fixes hold, but the T326-CR-101 fix regresses T320-CR-601 for HTM
 | 2026-12-01 |  | QA gate FAIL (80/100) — 3 findings | qa-task |
 | 2026-12-01 |  | Status → in-progress | qa-task |
 | 2026-12-01 |  | QA findings fixed — T326-CR-201 to 203, 1 new test and 2 cases; cycle 2; Status → ready-for-review | qa-fix |
+| 2026-12-01 |  | QA gate FAIL (50/100) — 5 findings | qa-task |
+| 2026-12-01 |  | Status → in-progress | qa-task |
 <!-- change-log-end -->
 
 ## Progress Tracking

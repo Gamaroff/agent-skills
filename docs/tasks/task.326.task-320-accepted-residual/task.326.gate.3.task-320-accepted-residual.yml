@@ -1,0 +1,94 @@
+schema: 2
+task: 'task.326.task-320-accepted-residual'
+task_title: "Task 320's accepted residual is closed"
+gate: FAIL
+status_reason: 'Cycle 3 (safety re-probe, whole branch) found that the hand-rolled CommonMark block tracking in partsOf is still open. Cycle 2 introduced one more bypass: a === line with no paragraph above it is read as a setext underline. A pre-existing one is still open: the paragraph state after indented code or a multi-line type 3-5 block. ci-tree-equivalence reads a ? key written on the next line as no key (pre-existing, T320-CR-602 class). HIGH count across gates 1 to 3 is 1, 1, 3: the convergence check trips, and finalise-rerun-at-head.js is on its third strike. Probe plan 194/0/0.'
+reviewer: 'QA Engineer'
+head: '517d0567c7180f6c3ca47dd8e29b6fc4dd881509'
+updated: '2026-12-01T15:16:06Z'
+
+top_issues:
+  - id: 'T326-CR-301'
+    severity: high
+    file: 'shared/resources/finalise-rerun-at-head.js'
+    finding: 'Line 429: RE_NO_PARAGRAPH reads any === line as a setext underline that ends a paragraph, even with no paragraph above it, where Markdown reads it as paragraph text; a type-7 tag on the next line then opens an HTML block that hides the real ## Success Criteria heading. Reproduced: Text, blank, ===, <span>, then the criteria section gives none-named at HEAD and scan-broken at develop and 36fe4aea4; the control with a real setext underline gives none-named (correct). Introduced by cycle 2 (517d0567c). (code review CR-1, high/high, reproduced by QA)'
+    suggested_action: 'Count a === or --- line as ending a paragraph only when a paragraph was open on the line before; add the shape as a regression case.'
+    suggested_owner: dev
+    status: open
+  - id: 'T326-CR-302'
+    severity: high
+    file: 'shared/resources/finalise-rerun-at-head.js'
+    finding: 'Line 395: paragraph is true after lines Markdown does not read as paragraph text: an indented code line, and the closing line of a multi-line type 3-5 block (<?x then ?>). A type-7 <span> after them therefore opens no block, and the <!-- x inside hides the fence. Reproduced: none-named at develop, 36fe4aea4 and HEAD; the Text then <span> control holds. Pre-existing, and the same class as T326-CR-202, so it is kept in scope. (code review CR-2, high/high, reproduced by QA)'
+    suggested_action: 'Derive paragraph state from block structure (indented code, open type 3-5 blocks) rather than from a per-line pattern.'
+    suggested_owner: dev
+    status: open
+  - id: 'T326-CR-303'
+    severity: high
+    file: 'shared/resources/ci-tree-equivalence.js'
+    finding: 'Line 514: writtenKeys reads only a key written on the ? row itself. A bare ?, a ? followed only by a comment, or a ? >- block-scalar key, each with ci on the next line, reads as no key: parseConfig returns the defaults (enabled true) where js-yaml reads enabled false. Reproduced at develop, 36fe4aea4 and HEAD; the plain ci: control reads false. Pre-existing, but the T320-CR-602 class is this task scope. (code review CR-4, high/high, reproduced by QA)'
+    suggested_action: 'Refuse with a UsageError any top-level ? row whose key is not a plain scalar on that row.'
+    suggested_owner: dev
+    status: open
+  - id: 'T326-CR-304'
+    severity: medium
+    file: 'shared/resources/finalise-rerun-at-head.js'
+    finding: 'Line 365: the list-marker regex also matches a thematic break (* * *, - - -), so item context survives a break that ends the list. Not separated by QA: the reviewer shape gives none-named at develop, 36fe4aea4 and HEAD, and so does the control where Markdown keeps the block open, so the probe cannot tell the two apart. Gated on the reviewer claim under code_review_blocking. (code review CR-3, medium/high)'
+    suggested_action: 'Test a line for a thematic break before reading it as a list marker, and end the item there.'
+    suggested_owner: dev
+    status: open
+  - id: 'T326-CR-305'
+    severity: medium
+    file: 'shared/resources/ci-tree-equivalence.js'
+    finding: 'Line 514: a top-level merge key (<<: *b over an anchored mapping holding ci) is another spelling of ci that YAML 1.1 readers load, but writtenKeys skips the << row and parseConfig returns the defaults. Reproduced at develop, 36fe4aea4 and HEAD. Pre-existing, T320-CR-602 class. (code review CR-5, medium/medium, reproduced by QA)'
+    suggested_action: 'Refuse with a UsageError a top-level << key or an alias used as a top-level value.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 50
+
+evidence:
+  tests_reviewed: 9392
+  phases_verified: '3/3'
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [1, 2]
+
+nfr_validation:
+  security:
+    status: FAIL
+    evidence: measured
+    probes_executed: 194
+    escaped: 0
+    boundary: true
+    boundary_signals: ['refused', 'is refused']
+    notes: 'Task 320 DoD 2 probe plan re-run at 517d0567c: 22 controls, 194 executed, 194 passed, 0 reproduced, 0 over-blocked, 0 declined, 0 escaped; 21 engages, 1 unverifiable (pipeline qa.6, from the plan). The safety re-probe found three bypasses outside the plan: T326-CR-301 (introduced in cycle 2), T326-CR-302 and T326-CR-303 (pre-existing).'
+  performance:
+    status: PASS
+    notes: 'The cycle-2 change adds a per-line regex and constant state; the linearity test passes in the fast gate.'
+  reliability:
+    status: PASS
+    notes: 'Corpus vs develop after cycle 2: 5245 md, 1316 yml, 0 changed answers. Fast gate 9389 pass, 0 fail.'
+  maintainability:
+    status: CONCERNS
+    notes: 'Three cycles have each patched the hand-rolled block tracking in partsOf, and each patch opened a new shape of the same class. That is the third-strike pattern.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Stop patching partsOf block tracking: replace the mechanism (a real CommonMark reader), narrow the contract, or waive the residual'
+      refs: ['shared/resources/finalise-rerun-at-head.js']
+    - action: 'Fix T326-CR-303 and T326-CR-305: refuse ? keys not on their row, and top-level merge keys'
+      refs: ['shared/resources/ci-tree-equivalence.js']
+  future: []
+
+deployment_readiness:
+  staging: BLOCKED
+  production: BLOCKED
+  conditions: []
