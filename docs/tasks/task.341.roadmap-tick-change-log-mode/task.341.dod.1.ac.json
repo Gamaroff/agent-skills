@@ -1,0 +1,262 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "b99251cd503b48f860bcadb5f92abc2d2aafbdaf",
+  "dirty_paths": [
+    "docs/tasks/task.341.roadmap-tick-change-log-mode/task.341.implementation.1.roadmap-tick-change-log-mode-initial-run.md",
+    "docs/tasks/task.341.roadmap-tick-change-log-mode/task.341.pr-review.1.roadmap-tick-change-log-mode.md"
+  ],
+  "document": "docs/tasks/task.341.roadmap-tick-change-log-mode/task.341.roadmap-tick-change-log-mode.md",
+  "result": {
+    "bytes": 12181,
+    "sha256": "39fe2552b30bf1d9ef8ed294ea77b5418057a5742bcf4fdc69b9d9fdada8e79f",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 12,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "F1",
+      "text_hash": "94bc9d40c99e3a8ffb4050919e7dcdb220c729235f6322f0f9b64b78a2b5d3ae",
+      "status": "PASS",
+      "description": "Consumer-shaped fixture, no Change Log: `--change-log none` ticks, exit 0, ticked-no-log",
+      "code_citation": "shared/resources/roadmap-tick.js:404",
+      "test_citation": "shared/resources/tests/roadmap-tick.test.mjs:1200",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Test 'F1: a consumer-shaped bug row, outstanding, no Change Log anywhere' builds an outstanding 8.4.4-bug1 row with no `✅ **closed + merged**` suffix and no Change Log, then asserts status 0, reason ticked-no-log and the row ticked. It uses no ticked-other fixture. shared/resources/tests/*.test.mjs runs per-PR in test.yml (`npm test` → test:suite), and test.yml has no paths filter."
+    },
+    {
+      "id": "F2",
+      "text_hash": "1afac4c7aaf37655d0373024371530549f5dc9169c531a55054df7d80301a05e",
+      "status": "PASS",
+      "description": "Unset mode: existing roadmap-tick tests pass unchanged; output byte-identical",
+      "code_citation": "shared/resources/roadmap-tick.js:609",
+      "test_citation": "shared/resources/tests/roadmap-tick.test.mjs:975",
+      "members": [
+        {
+          "member": "existing tests roadmap-tick.test.mjs:146–1092 (pre-task.341 suite)",
+          "evidence": "git diff c8c087efa838 b99251cd503b: the only hunks above the task.341 block are helpers at :10 (chmodSync import), :77 (sandbox gets .git), :124 (tableRows header regex); no test body changed",
+          "status": "PASS"
+        },
+        {
+          "member": "byte-identical unset output on a roadmap with a Change Log",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:146 (exact row and lead-row strings pinned) and :975 (default output equals --wording merged)",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The engine's unset path is unchanged. Existing tests assert exact row and table text, so any output drift would turn them red. They run per-PR in test.yml."
+    },
+    {
+      "id": "F3",
+      "text_hash": "ed8030cff7c33710aacb6789325f835e9e9f8b676aa851a81ad94399fb5c81b1",
+      "status": "FAIL",
+      "description": "`--check` answers what a real run would, in all three modes",
+      "code_citation": "shared/resources/roadmap-tick.js:544",
+      "test_citation": "shared/resources/tests/roadmap-tick.test.mjs:1444",
+      "members": [
+        {
+          "member": "unset mode (would-tick↔ticked, would-complete↔completed, already↔already)",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:704 with :146 and :269",
+          "status": "PASS"
+        },
+        {
+          "member": "none mode (would-tick-no-log↔ticked-no-log, already↔already)",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1157",
+          "status": "PASS"
+        },
+        {
+          "member": "path mode (would-tick↔ticked, would-complete↔completed, already↔already)",
+          "evidence": null,
+          "status": "FAIL"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Path mode can answer completed and would-complete (task §3 line 120). The path-mode parity test at :1444 asserts only would-tick↔ticked and already↔already. No test runs --check in path mode on a roadmap row ticked with this PR whose log file lacks the lead row. The code (roadmap-tick.js:546/609) is shared with unset mode, which is tested, so behaviour is likely right. Only the path-mode test for this pair is missing. Unmapped: path mode would-complete↔completed."
+    },
+    {
+      "id": "F4",
+      "text_hash": "a682de6513d7a277fda13a4bfc38a73f10cd7d17a3d6e0a4a9b86020d81d4aa9",
+      "status": "PASS",
+      "description": "Path mode appends by header name; two Change Log tables → ambiguous-change-log, nothing written",
+      "code_citation": "shared/resources/roadmap-tick.js:471",
+      "test_citation": "shared/resources/tests/roadmap-tick.test.mjs:1219",
+      "members": [],
+      "non_member_fail": null,
+      "note": ":1219 uses a `| Change | Date |` table (the non-default column order) and asserts the row is matched by header and the table stays two columns. :1238 asserts ambiguous-change-log, exit 1, for both a run and --check, and that both files are byte-unchanged. Both run per-PR in test.yml."
+    },
+    {
+      "id": "F5",
+      "text_hash": "c0f9d1fc47d56972b6188bc64a55a6092f6fcfec64774e9cb14956661b00c503",
+      "status": "PASS",
+      "description": "tick-in-pr drop drops two-file tick commit; needs-rebase stale on log-only base change",
+      "code_citation": "shared/resources/tick-in-pr.js:350",
+      "test_citation": "shared/resources/tests/tick-in-pr.test.mjs:750",
+      "members": [],
+      "non_member_fail": null,
+      "note": "drop accepts [file] or [file, log] (tick-in-pr.js:350–353). needsRebase (tick-in-pr.js:172) takes both paths. Tests: :750 (drop --log-file two-file commit → dropped; three files → not-tick-only) and :796 (needs-rebase --log-file, base changed only the log → stale). Both run per-PR."
+    },
+    {
+      "id": "F6",
+      "text_hash": "58423ebd62804c6e222c6191d1b71d488452c684099642e146b5b9588d5c36f1",
+      "status": "PASS",
+      "description": "Every SKILL.md roadmap-tick call passes mode; tick git add stages log; block runs",
+      "code_citation": "skills/develop-next/SKILL.md:982",
+      "test_citation": "shared/resources/tests/roadmap-tick-call-sites.test.mjs:94",
+      "members": [
+        {
+          "member": "develop-next SKILL.md:493 in-task-pr tick engine call",
+          "evidence": "\\\"${CL_ARGS[@]}\\\" at SKILL.md:496; CL bound :444; held by roadmap-tick-call-sites.test.mjs:94",
+          "status": "PASS"
+        },
+        {
+          "member": "develop-next SKILL.md:878 Step 4 resume --check call",
+          "evidence": "\\\"${CL_ARGS[@]}\\\" at :879; CL bound :873; roadmap-tick-call-sites.test.mjs:94",
+          "status": "PASS"
+        },
+        {
+          "member": "develop-next SKILL.md:982 Step 4 push-arm engine call",
+          "evidence": "\\\"${CL_ARGS[@]}\\\" at :983; CL bound :979; roadmap-tick-call-sites.test.mjs:94 and :259",
+          "status": "PASS"
+        },
+        {
+          "member": "develop-batch SKILL.md:659-662 (delegates to develop-next Step 4 with its bundled script, naming {roadmapChangeLog})",
+          "evidence": "skills/develop-batch/SKILL.md:662; the call-site test scans both skills (roadmap-tick-call-sites.test.mjs:35)",
+          "status": "PASS"
+        },
+        {
+          "member": "develop-next SKILL.md:499 tick commit git add",
+          "evidence": "ADD=(\\\"$FILE\\\") and ADD+=(\\\"$CL\\\") at :447/:450; roadmap-tick-call-sites.test.mjs:132",
+          "status": "PASS"
+        },
+        {
+          "member": "develop-next SKILL.md:1016 tick commit git add",
+          "evidence": "ADD at :1015; roadmap-tick-call-sites.test.mjs:132",
+          "status": "PASS"
+        },
+        {
+          "member": "develop-batch SKILL.md:673 tick commit git add",
+          "evidence": "ADD at :672; roadmap-tick-call-sites.test.mjs:132",
+          "status": "PASS"
+        },
+        {
+          "member": "in-task-pr tick block commits both files in path mode",
+          "evidence": "shared/resources/tests/tick-in-pr-blocks.test.mjs:839",
+          "status": "PASS"
+        },
+        {
+          "member": "resume --check block routes would-tick-no-log to ROUTE pr",
+          "evidence": "skills/develop-next/SKILL.md:885; shared/resources/tests/tick-in-pr-blocks.test.mjs:878",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "All call sites and tick-commit git add sites in both SKILL.md files are mapped. Both test files run per-PR in test.yml."
+    },
+    {
+      "id": "P1",
+      "text_hash": "a9050459236ea54a1a0fdcf29e2cdd89d10d5049cd36fed9f4f51461a31d0110",
+      "status": "PASS",
+      "description": "Not applicable: no performance bound; unset single read/write held by F2",
+      "code_citation": "docs/tasks/task.341.roadmap-tick-change-log-mode/task.341.roadmap-tick-change-log-mode.md:356",
+      "test_citation": "shared/resources/tests/roadmap-tick.test.mjs:975",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The criterion claims no numeric bound, so it is not a measured criterion. What it does claim (unset output unchanged) is held by F2's byte-identity tests (:146, :975), which run per-PR. Path mode's two files are covered under F4."
+    },
+    {
+      "id": "Q1",
+      "text_hash": "1dfbbb74af4a18bbdb97d2d99d7695ee22c6f9da7b05447d83b83dfbac38a1eb",
+      "status": "PASS",
+      "description": "Each §8 mutation turns its named test red; recorded in QA report",
+      "code_citation": "docs/tasks/task.341.roadmap-tick-change-log-mode/task.341.qa.2.roadmap-tick-change-log-mode.md:59",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "reintroduce hard Change Log requirement → none tests red",
+          "evidence": "task.341.qa.2.roadmap-tick-change-log-mode.md:63",
+          "status": "PASS"
+        },
+        {
+          "member": "drop the log-file branch in drop → two-file drop test red",
+          "evidence": "task.341.qa.2.roadmap-tick-change-log-mode.md:64 (carried from qa.1:103)",
+          "status": "PASS"
+        },
+        {
+          "member": "needsRebase ignores log file → log-only stale test red",
+          "evidence": "task.341.qa.2.roadmap-tick-change-log-mode.md:65 (carried from qa.1:104)",
+          "status": "PASS"
+        },
+        {
+          "member": "write roadmap before log → crash-state test red",
+          "evidence": "task.341.qa.2.roadmap-tick-change-log-mode.md:66 (re-run at 3983a7b0d; named crash-state test red, closing T341-QA-3)",
+          "status": "PASS"
+        },
+        {
+          "member": "drop {roadmapChangeLog} from a SKILL.md engine call → call-sites test red",
+          "evidence": "task.341.qa.2.roadmap-tick-change-log-mode.md:67 (carried from qa.1:106)",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Each record names the mutation applied, the test file run and the named test that went red. qa.3:22 and qa.4:21 carry the 5/5 record because no mutation-site line changed in cycles 2–3."
+    },
+    {
+      "id": "Q2",
+      "text_hash": "4d33df7a01ea9e74d2e86263a26444b932f8a00aaba67ba6e462d3ed1d5ed07d",
+      "status": "PASS",
+      "description": "bundle:check clean; validate passes for develop-next and develop-batch",
+      "code_citation": ".github/workflows/validate.yml:128",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ dfdc96067d24fd8432cae1e804c1b268ee537abd — RERUN_AT_HEAD is none, so no run at the head exists. The PR's evidence is the Validate Skills workflow: it triggers on skills/** and shared/resources/** (validate.yml:4-24), runs quick_validate.py on every skill dir (:68-75) and bundle_skill.py --check (:128). That run must succeed on head b99251cd503b. qa.1:88 recorded both clean at an earlier head.",
+      "ci_reading": "CI reading 1: SUCCESS @ dfdc96067d24fd8432cae1e804c1b268ee537abd"
+    },
+    {
+      "id": "Q3",
+      "text_hash": "6019c4f837168613fabea63b102f38b790ddd7908d024c3685f1e9e9f243d990",
+      "status": "PASS",
+      "description": "Full suite passes under CI=true",
+      "code_citation": ".github/workflows/test.yml:56",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ dfdc96067d24fd8432cae1e804c1b268ee537abd — The full suite is test.yml's `npm test` step. GitHub Actions sets CI=true. It must be green on the PR head. qa.1:89 recorded 9368/9371 passing (0 fail) at eba4f9cde, which is not the current head.",
+      "ci_reading": "CI reading 1: SUCCESS @ dfdc96067d24fd8432cae1e804c1b268ee537abd"
+    },
+    {
+      "id": "M1",
+      "text_hash": "753f837003f737b1364445369b4d12bd7ba891529c63aafa277a88578e26bff7",
+      "status": "PASS",
+      "description": "configuration.md documents developNext.roadmapChangeLog (values, default, path base, refusals)",
+      "code_citation": "docs/reference/configuration.md:318",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The row gives the values (path | none), the default (unset: the roadmap's own ## Change Log), the path base (relative to the repository root) and the refusals (no-change-log, ambiguous-change-log, unreadable, usage for an outside path, partial-write recovery). The example key is at :172."
+    },
+    {
+      "id": "M2",
+      "text_hash": "c9773733d18e3d5800d76ae8f5853abdf475cebb5a4fcde440e4878d6838a756",
+      "status": "PASS",
+      "description": "CHANGELOG [Unreleased] names the key and three reasons",
+      "code_citation": "CHANGELOG.md:9",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The entry under [Unreleased] (CHANGELOG.md:5) at lines 9-14 names `developNext.roadmapChangeLog`, `ticked-no-log`, `would-tick-no-log` and `ambiguous-change-log`, and cites task 341."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "F2",
+      "note": "'Passes unchanged' holds for test bodies, but two shared helpers changed: sandbox() now creates .git (roadmap-tick.test.mjs:81-84, T341-QA-9), and tableRows' header regex changed from /^\\\\| *Date|^\\\\| *Version/ to /^\\\\| *(?:Date|Version|Change) *\\\\|/ (:132). Both are benign for the existing fixtures. A strict reading of 'unchanged' may want this noted."
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+schema: 2
+task: 'task.341.roadmap-tick-change-log-mode'
+task_title: 'The roadmap tick works without a Change Log in the roadmap'
+gate: CONCERNS
+status_reason: 'One medium finding, no high: the cycle-2 fix rooted only the containment test, so every other path-mode test still resolves --change-log against an outer repository when TMPDIR sits inside one (9 of 58 fail). The engine is unaffected; the finding is in the test harness.'
+reviewer: 'QA Engineer'
+head: 'e991f8b9198615343f8603efc491246dca69debc'
+updated: '2026-12-01T05:36:25Z'
+
+top_issues:
+  - id: 'T341-QA-9'
+    severity: medium
+    file: 'shared/resources/tests/roadmap-tick.test.mjs'
+    finding: 'platform-variance. sandbox() makes no .git, so repoRoot walks up from the sandbox; under a TMPDIR inside a git repository the root is that outer repository and path-mode tests resolve --change-log against it. Reproduced: git init D; TMPDIR=D/tmp node --test shared/resources/tests/roadmap-tick.test.mjs → 49 pass, 9 fail (all path mode, including the partial-write crash-state and T341-QA-7 recovery tests); 0 fail with the default TMPDIR. The cycle-2 fix for T341-QA-6 rooted only the containment test. origin: code-review CR-1 (confidence high), reproduced by QA.'
+    suggested_action: 'Create the .git marker in sandbox() so every test is rooted in its own sandbox, and drop the one-off mkdirSync from the containment test.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 90
+
+evidence:
+  tests_reviewed: 58
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: [4]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: true
+    boundary_signals: ["refused", "is refused"]
+    notes: 'boundary: true (the --change-log path input). Containment holds and its test is rooted (cycle 2); mutation-proven under a git-rooted TMPDIR. The probe engine was not re-run (cycle 1: it cannot separate refusal from unreadable for this sink).'
+  performance:
+    status: PASS
+    notes: 'Unchanged.'
+  reliability:
+    status: PASS
+    notes: 'The reviewer traced the partial-write recovery at Step 4, the Step 3 in-PR block and under tickVia pr and raised nothing.'
+  maintainability:
+    status: CONCERNS
+    notes: 'Test-harness platform variance (T341-QA-9).'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T341-QA-9 before 5c.'
+      refs: ['shared/resources/tests/roadmap-tick.test.mjs']
+  future:
+    - action: 'Identical-bytes write in the completed state (cycle 2 CR-6, advisory).'
+      refs: ['shared/resources/roadmap-tick.js']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T341-QA-9 fixed and re-gated']

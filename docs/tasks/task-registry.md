@@ -1,8 +1,8 @@
 # Task Registry
 
 **Purpose:** Central tracking for all task numbers in this repo.
-**Last Updated:** 2026-11-29
-**Next Available Task Number:** **341**
+**Last Updated:** 2026-12-01
+**Next Available Task Number:** **343**
 
 ## How to use
 
@@ -382,6 +382,8 @@ grep -i "<keyword>" docs/tasks/task-registry.md
 | 338 | [red-first.js lists subtests declared after a runtime t.skip()](task.338.red-first-runtime-skip-subtests/task.338.red-first-runtime-skip-subtests.md) | planned | testing | Medium | 2026-11-29 | [#977](https://github.com/Gamaroff/agent-skills/issues/977) | task.322 QA residual T322-QA-22 (accepted at gate 9): keep every skipped or todo entry out of base subtraction, childless or not · two phases |
 | 339 | [CI skip guard: task 324 residuals and is_docs under zsh](task.339.ci-skip-guard-residuals-and-zsh/task.339.ci-skip-guard-residuals-and-zsh.md) | planned | infrastructure | Medium | 2026-11-30 | — | task.324 residuals TASK-324-QA-27..29 (accepted at gate 9) plus the 8 zsh `is_docs` probe cases /finalise deferred: runner assumption in LIMITS, accurate non-misspelt message, any-case keys in env: only, `emulate sh` under zsh · three phases |
 | 340 | [doc-id reads request and input records](task.340.request-and-input-records/task.340.request-and-input-records.md) | planned | refactoring | Medium | 2026-11-25 | — | `request` and `input` join `ARTIFACTS`; `finalise` still refuses to edit either; tried, 534 tests green before and after, so none holds it · three phases · renumbered from 326, which `develop` gave to task 320's residual |
+| 341 | [The roadmap tick works without a Change Log in the roadmap](task.341.roadmap-tick-change-log-mode/task.341.roadmap-tick-change-log-mode.md) | accepted | infrastructure | High | 2026-12-01 | [#985](https://github.com/Gamaroff/agent-skills/issues/985) | task.337 · consumer handoff: `developNext.roadmapChangeLog` (path \| `none` \| unset) so `roadmap-tick.js` stops HALTing on a roadmap with no Change Log; `tick-in-pr.js` and every tick commit site learn the second file · four phases · touches the file task.336 edits |
+| 342 | [roadmap-tick refuses a .git log path and a mis-cased none](task.342.roadmap-tick-change-log-value-guards/task.342.roadmap-tick-change-log-value-guards.md) | planned | infrastructure | Medium | 2026-12-01 | [#987](https://github.com/Gamaroff/agent-skills/issues/987) | task.341 · task.341 DoD security owner questions: `--change-log` under a `.git` segment and `NONE`/`None` refused as `usage`, nothing written · three phases |
 
 - **Tasks 145 and 146 are task.144's observation follow-ups (obs #168, #169)**, filed 2026-09-24 — one shippable unit each, independent of each other. **145** makes review check that a criterion's stated outcome is one the deciding function can return (task.144's accept-all fixture was promised `present-but-inert` and could only score `absent`); **146** makes a fix to an identity rule prove both directions, because task.144's record key was patched once per direction for four QA cycles. Both are prose checks held by a population test; neither touches runtime code. Each observation is set `actioned` when its task's PR merges.
 

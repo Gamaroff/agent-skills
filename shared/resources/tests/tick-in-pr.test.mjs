@@ -738,3 +738,96 @@ test("registry arm, end to end: the `PR #N accepted` note merged into the base i
   assert.match(t1.reason, /PR #7 accepted/);
   assert.equal(fr.selected && fr.selected.id, "T2");
 });
+
+// ── --log-file: the Change Log in another file (task.341) ────────────────────
+
+// A tracked file of the fixture's base stands in for the history file: what is
+// asserted is which paths each command looks at, not the file's contents.
+const LOG = "other.txt";
+const append = (wt, rel, s = "x\n") =>
+  writeFileSync(join(wt, rel), `${readFileSync(join(wt, rel), "utf8")}${s}`);
+
+test("drop --log-file: a tick commit of the roadmap and the log → dropped; without the flag → not-tick-only; a third file → not-tick-only", (t) => {
+  const f = fixture(t);
+  const parent = f.git("rev-parse", "HEAD");
+  append(f.wt, ROADMAP);
+  append(f.wt, LOG);
+  f.git("commit", "-q", "-am", "two-file tick");
+  const sha = f.git("rev-parse", "HEAD");
+
+  const bare = f.cli(["drop", "--commit", sha, "--file", ROADMAP]);
+  assert.deepEqual(
+    [bare.out.reason, bare.out.why],
+    ["refused", "not-tick-only"],
+  );
+  assert.equal(f.git("rev-parse", "HEAD"), sha);
+
+  const r = f.cli([
+    "drop",
+    "--commit",
+    sha,
+    "--file",
+    ROADMAP,
+    "--log-file",
+    LOG,
+  ]);
+  assert.equal(r.code, 0, r.err);
+  assert.equal(r.out.reason, "dropped");
+  assert.equal(f.git("rev-parse", "HEAD"), parent);
+
+  append(f.wt, ROADMAP);
+  append(f.wt, LOG);
+  append(f.wt, "work.txt");
+  f.git("commit", "-q", "-am", "tick plus work");
+  const three = f.git("rev-parse", "HEAD");
+  const r3 = f.cli([
+    "drop",
+    "--commit",
+    three,
+    "--file",
+    ROADMAP,
+    "--log-file",
+    LOG,
+  ]);
+  assert.deepEqual([r3.out.reason, r3.out.why], ["refused", "not-tick-only"]);
+  assert.equal(f.git("rev-parse", "HEAD"), three);
+});
+
+test("needs-rebase --log-file: a base that changed only the log file → stale; without the flag → fresh", (t) => {
+  const f = fixture(t);
+  const nr = (extra = []) =>
+    f.cli(["needs-rebase", "--base", "develop", "--file", ROADMAP, ...extra]);
+  assert.equal(nr(["--log-file", LOG]).out.reason, "fresh", "nothing moved");
+  f.advanceBase((o) => append(o, LOG, "moved\n"));
+  assert.equal(nr().out.reason, "fresh", "the roadmap alone did not move");
+  const stale = nr(["--log-file", LOG]);
+  assert.equal(stale.code, 0);
+  assert.equal(stale.out.reason, "stale");
+});
+
+test("refusal --log-file (Bitbucket): a base that changed only the log file → retick", (t) => {
+  const f = fixture(t);
+  f.advanceBase((o) => append(o, LOG, "moved\n"));
+  const args = [
+    "refusal",
+    "--pr",
+    "7",
+    "--base",
+    "develop",
+    "--file",
+    ROADMAP,
+    "--vcs",
+    "bitbucket",
+  ];
+  assert.equal(f.cli(args).out.reason, "halt");
+  assert.equal(f.cli([...args, "--log-file", LOG]).out.reason, "retick");
+});
+
+test("probe --log-file: only the log file dirty (a crash between the engine's renames) → uncommitted; without the flag → none", (t) => {
+  const f = fixture(t);
+  append(f.wt, LOG);
+  assert.equal(f.cli(probeArgs()).out.reason, "none");
+  const r = f.cli([...probeArgs(), "--log-file", LOG]);
+  assert.equal(r.code, 1);
+  assert.equal(r.out.reason, "uncommitted");
+});

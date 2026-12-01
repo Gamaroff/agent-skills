@@ -26,6 +26,12 @@
  *   node tick-in-pr.js refusal --pr <n> --base <b> --file <path> [--vcs github|bitbucket] [--json]
  *     → retick | wait (exit 0) | halt {why} (exit 1)
  *
+ *   probe, needs-rebase, drop and refusal take [--log-file <path>] (task.341):
+ *   the Change Log file the roadmap tick also writes when
+ *   `developNext.roadmapChangeLog` is a path. With it, `probe`'s dirty check,
+ *   `needs-rebase` and `refusal` cover both files, and `drop` accepts a tick
+ *   commit that changed `--file` and `--log-file` (or `--file` alone).
+ *
  * ## Why each answer is shaped the way it is
  *
  * - `route` keeps the fallback `pr`, never `push`: a base that needs the tick
@@ -152,8 +158,21 @@ function repoRelative(exec, cwd, file) {
   return rel.split(path.sep).join("/");
 }
 
-/** `fresh` | `stale` | `unknown`, after fetching the base. */
-function needsRebase(exec, base, rel) {
+/**
+ * The files a tick commit writes: `--file`, plus `--log-file` when the Change
+ * Log lives in another file (task.341). Repository-relative, deduplicated.
+ */
+function tickPaths(exec, cwd, o) {
+  const rel = repoRelative(exec, cwd, o.file);
+  if (!o.logFile) return [rel];
+  const logRel = repoRelative(exec, cwd, o.logFile);
+  return logRel === rel ? [rel] : [rel, logRel];
+}
+
+/** `fresh` | `stale` | `unknown`, after fetching the base. `rels`: one path or several. */
+function needsRebase(exec, base, rels) {
+  const list = [].concat(rels);
+  const rel = list.join(", ");
   const f = exec("git", ["fetch", "-q", "origin", base]);
   if (f.code !== 0)
     return unknown(
@@ -168,7 +187,7 @@ function needsRebase(exec, base, rel) {
     mb.out,
     `origin/${base}`,
     "--",
-    rel,
+    ...list,
   ]);
   if (d.code === 0)
     return {
@@ -209,19 +228,22 @@ function hasTick(text, { source, item, pr }, selector) {
 }
 
 async function probe(exec, cwd, o) {
-  const rel = repoRelative(exec, cwd, o.file);
+  const rels = tickPaths(exec, cwd, o);
+  const rel = rels[0];
   // Dirty first, exactly as Step 0.1's `uncommitted` rule: an uncommitted edit
-  // to the file is neither a tick nor its absence.
-  const dirty = exec("git", ["diff", "--quiet", "HEAD", "--", rel]);
+  // to the file — or to the Change Log file a tick also writes (task.341: a
+  // crash between the engine's two renames leaves only the log dirty) — is
+  // neither a tick nor its absence.
+  const dirty = exec("git", ["diff", "--quiet", "HEAD", "--", ...rels]);
   if (dirty.code === 1)
     return {
       reason: "uncommitted",
       exitCode: 1,
-      message: `${rel} has uncommitted changes — neither a tick nor its absence; the owner decides`,
+      message: `${rels.join(" or ")} has uncommitted changes — neither a tick nor its absence; the owner decides`,
     };
   if (dirty.code !== 0)
     return unknown(
-      `git diff on ${rel} failed (exit ${dirty.code}): ${dirty.err}`,
+      `git diff on ${rels.join(", ")} failed (exit ${dirty.code}): ${dirty.err}`,
     );
 
   const selPath = locateSelector(path.dirname(path.resolve(cwd, o.file)));
@@ -298,7 +320,8 @@ async function probe(exec, cwd, o) {
 // ── drop ─────────────────────────────────────────────────────────────────────
 
 function drop(exec, cwd, o) {
-  const rel = repoRelative(exec, cwd, o.file);
+  const rels = tickPaths(exec, cwd, o);
+  const rel = rels.join(" + ");
   const refused = (why, message) => ({
     reason: "refused",
     exitCode: 1,
@@ -326,7 +349,11 @@ function drop(exec, cwd, o) {
       `could not list the files ${sha.out.slice(0, 12)} changed`,
     );
   const changed = names.out.split("\n").filter(Boolean);
-  if (changed.length !== 1 || changed[0] !== rel)
+  // A tick-only commit changes exactly the tick file, or (task.341) exactly the
+  // tick file and its Change Log file. Without --log-file only the first is a tick.
+  const key = (a) => [...a].sort().join("\n");
+  const allowed = [[rels[0]], rels].map(key);
+  if (!allowed.includes(key(changed)))
     return refused(
       "not-tick-only",
       `${sha.out.slice(0, 12)} changes ${changed.join(", ") || "nothing"}, not exactly ${rel} — it is not a tick-only commit`,
@@ -364,10 +391,11 @@ function resolveVcs(exec, explicit, env) {
 }
 
 function refusal(exec, cwd, o, env) {
-  const rel = repoRelative(exec, cwd, o.file);
+  const rels = tickPaths(exec, cwd, o);
+  const rel = rels.join(" or ");
   const vcs = resolveVcs(exec, o.vcs, env);
   if (vcs === "bitbucket") {
-    const nr = needsRebase(exec, o.base, rel);
+    const nr = needsRebase(exec, o.base, rels);
     if (nr.reason === "stale")
       return {
         reason: "retick",
@@ -415,7 +443,7 @@ function refusal(exec, cwd, o, env) {
   // DIRTY or BEHIND says the base moved, not that it moved in the tick file. A rebase happens only
   // when needs-rebase answers `stale` (task.335 DoD #12): a base that moved in other files alone is
   // not a refusal a re-tick cures, and dropping the tick for it would spend the one retry.
-  const nr = needsRebase(exec, o.base, rel);
+  const nr = needsRebase(exec, o.base, rels);
   if (nr.reason === "stale")
     return { ...c, exitCode: 0, vcs, mergeStateStatus };
   return {
@@ -445,6 +473,7 @@ const FLAGS = {
   "--pr": "pr",
   "--commit": "commit",
   "--vcs": "vcs",
+  "--log-file": "logFile",
 };
 const REQUIRED = {
   route: ["tickVia", "skill"],
@@ -525,7 +554,7 @@ async function run({ argv, cwd = process.cwd(), env = process.env, exec }) {
     if (o.cmd === "route") result = { ...decideRoute(o), exitCode: 0 };
     else if (o.cmd === "probe") result = await probe(x, cwd, o);
     else if (o.cmd === "needs-rebase")
-      result = needsRebase(x, o.base, repoRelative(x, cwd, o.file));
+      result = needsRebase(x, o.base, tickPaths(x, cwd, o));
     else if (o.cmd === "drop") result = drop(x, cwd, o);
     else result = refusal(x, cwd, o, env);
   } catch (e) {

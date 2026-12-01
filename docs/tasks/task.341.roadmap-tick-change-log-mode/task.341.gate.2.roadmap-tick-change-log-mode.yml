@@ -1,0 +1,91 @@
+schema: 2
+task: 'task.341.roadmap-tick-change-log-mode'
+task_title: 'The roadmap tick works without a Change Log in the roadmap'
+gate: CONCERNS
+status_reason: 'Three medium findings and one low, no high, all in the cycle-1 fixes. The heading-rule fix changed unset mode; the containment test passes vacuously when the temp directory sits inside a git repository; and the partial-write recovery the docs give cannot be followed, because a resumed run halts on the uncommitted log file first.'
+reviewer: 'QA Engineer'
+head: '3983a7b0d4d38c13935cd8305e23099d9e91315a'
+updated: '2026-12-01T05:10:21Z'
+
+top_issues:
+  - id: 'T341-QA-5'
+    severity: medium
+    file: 'shared/resources/roadmap-tick.js'
+    finding: 'The cycle-1 fix for T341-QA-4 made findChangeLog return the first Change Log heading that has a table, in every mode. Unset mode has no ambiguity count, so a roadmap whose `## Change Log` is a prose note and which keeps a tabled Change Log under a later section now appends the tick row to that later table; before, it refused no-change-log. Reproduced with a new test: expected no-change-log, actual ticked. origin: code-review CR-1 (confidence high), reproduced by QA with a corrected fixture (the reviewer''s nested-heading fixture read the nested table under the old rule too).'
+    suggested_action: 'Apply the first-heading-with-a-table rule only in path mode, where countChangeLogs guards it; keep unset mode on the first Change Log heading. Keep the new unset-mode test.'
+    suggested_owner: dev
+    status: open
+  - id: 'T341-QA-6'
+    severity: medium
+    file: 'shared/resources/tests/roadmap-tick.test.mjs'
+    finding: 'The containment test''s sandbox has no .git, so repoRoot falls back and the repository branch of the check is never exercised. With TMPDIR inside a git repository the outside directory counts as inside and the engine ticks: reproduced (git init D; TMPDIR=D/tmp node --test --test-name-pattern=outside...) → not ok, ticked !== usage. platform-variance. origin: code-review CR-2 (confidence high), reproduced by QA.'
+    suggested_action: 'Give the sandbox its own .git directory so the root comes from the repository branch, and keep the outside directory in a separate mkdtemp.'
+    suggested_owner: dev
+    status: open
+  - id: 'T341-QA-7'
+    severity: medium
+    file: 'skills/develop-next/SKILL.md'
+    finding: 'After partial-write the log file is written and uncommitted. The run halts with merged: true, ticked: false, and a resume reaches Step 0.1 b first, whose tick check HALTs uncommitted ("commit or discard them, then resume", SKILL.md:179). So the advice "re-run this step" at Step 4 cannot be followed as written, and the Step 3 in-PR block (:498), which can now also get partial-write, reports a generic refusal. Verified by reading the Step 0.1 b block. origin: code-review CR-3 (confidence medium) and CR-4 (confidence medium), confirmed by QA by reading.'
+    suggested_action: 'Give the actual recovery at every call site that can get partial-write: discard the log file edit (git checkout -- <roadmapChangeLog>), then resume; the next tick writes the log row once. Name it in the Step 4 prose and in the Step 3 in-PR block''s HALT line; develop-batch defers to Step 4.'
+    suggested_owner: dev
+    status: open
+  - id: 'T341-QA-8'
+    severity: low
+    file: 'shared/resources/roadmap-tick.js'
+    finding: 'The containment comment, the configuration reference and the test title say the check runs "before anything is read", but the roadmap, note and change files are read before it, so a bad --change-log plus an unreadable input answers unreadable, not usage. Nothing is written in either case. origin: code-review CR-5 (confidence high), confirmed by QA by reading.'
+    suggested_action: 'Say "before anything is written" in the comment, the configuration reference and the test title.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 70
+
+evidence:
+  tests_reviewed: 57
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: [2, 4]
+
+nfr_validation:
+  security:
+    status: CONCERNS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: true
+    boundary_signals: ["refused", "is refused"]
+    notes: 'boundary: true (the --change-log path input). The containment check holds in a correctly rooted sandbox (absolute, ../ and symlink-out refused; mutation-proven in cycle 1), but its test does not pin the repository root, so it passes vacuously under a TMPDIR inside a git repository (T341-QA-6). The probe engine was not re-run: cycle 1 showed it cannot separate refusal from unreadable for this sink without a cases file.'
+  performance:
+    status: PASS
+    notes: 'Unchanged. realish recursion ends at the filesystem root.'
+  reliability:
+    status: CONCERNS
+    notes: 'partial-write is reported correctly, but the documented recovery is unreachable on resume (T341-QA-7).'
+  maintainability:
+    status: PASS
+    notes: 'Advisory CR-6 recorded.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T341-QA-5, T341-QA-6 and T341-QA-7 before 5c.'
+      refs: ['shared/resources/roadmap-tick.js', 'shared/resources/tests/roadmap-tick.test.mjs', 'skills/develop-next/SKILL.md']
+  future:
+    - action: 'In the completed state one of the two writes rewrites identical bytes, so a failure there can halt a tick that needed no write; skip a write whose text equals what was read (CR-6, advisory).'
+      refs: ['shared/resources/roadmap-tick.js']
+      remedy: unverified
+    - action: 'develop-batch configuration table has no developNext.roadmapChangeLog row (cycle 1 CR-2, advisory).'
+      refs: ['skills/develop-batch/SKILL.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T341-QA-5, T341-QA-6 and T341-QA-7 fixed and re-gated']

@@ -17,6 +17,19 @@
  *                        --change-file <file: the Change Log description>
  *                        [--date YYYY-MM-DD] [--author Claude] [--check] [--json]
  *                        [--wording merged|accepted]   (default merged; else usage, exit 2)
+ *                        [--change-log <path>|none]    (default: the roadmap's own; task.341)
+ *
+ * ## Where the Change Log lives (task.341)
+ *
+ * Unset, the log row goes into the roadmap's own `## Change Log`, exactly as
+ * before. `none` ticks the row and writes no log row anywhere (`--change-file`
+ * is then not required). A path — relative to the repository root — puts the
+ * log row in that file's Change Log and the tick in the roadmap; a path that is
+ * the roadmap itself reads as unset. The log is written first, then the
+ * roadmap, so a crash between the two renames leaves a state a re-run finishes
+ * (`ticked`, no second log row). A log file with more than one Change Log table
+ * is refused (`ambiguous-change-log`): which one is the log is not decidable.
+ * The JSON then carries `changeLogFile`, the log's repository-relative path.
  *
  * ## Two wordings, one recogniser (task.335)
  *
@@ -57,12 +70,17 @@
  *   completed      row ticked naming PR #n, lead row missing → appended      (exit 0; a crash between writes)
  *   would-tick     --check: the row is outstanding; nothing written          (exit 0)
  *   would-complete --check: the `completed` state; nothing written           (exit 0)
+ *   ticked-no-log  --change-log none: row ticked, no Change Log row written  (exit 0)
+ *   would-tick-no-log  --check with --change-log none: row outstanding        (exit 0)
  *   ticked-other   row ticked, naming another PR or none                     (exit 1)
+ *   ambiguous-change-log  the --change-log file holds several Change Log tables (exit 1)
  *   no-row | duplicate-row | no-change-log | version-unparseable | unreadable (exit 1)
  *   self-check-failed  the text the engine built did not read back as `already` (exit 1, nothing written)
- *   usage                                                                    (exit 2)
+ *   partial-write  path mode: the log was written, then the roadmap write failed (exit 1;
+ *                  a re-run finishes the tick with no second log row — never tick by hand)
+ *   usage          includes a --change-log path outside the repository       (exit 2)
  *
- * Every exit-1 reason writes nothing. Unlike the registry tick, a roadmap tick
+ * Every exit-1 reason except `partial-write` writes nothing. Unlike the registry tick, a roadmap tick
  * that cannot be written is a HALT, not a skip: a roadmap row left outstanding is
  * selected again, so the loop would re-dispatch merged work.
  *
@@ -220,34 +238,73 @@ function fencedLines(lines) {
  * optional numbering), then the first header row after it — prose may sit
  * between — and the end of that table. Headings and tables inside a code fence
  * are not the log (T337-QA-1). Returns null when there is none.
+ *
+ * `skipTableless` (path mode only) passes over a Change Log heading with no
+ * table and takes the first that has one — the rule countChangeLogs counts by,
+ * so a count of 1 always finds that one (task.341 QA cycle 1, T341-QA-4).
+ * Unset mode keeps the first heading: it has no count guarding it, and a
+ * roadmap whose `## Change Log` is a "moved elsewhere" note must refuse, not
+ * log into some later section's table (task.341 QA cycle 2, T341-QA-5).
  */
-function findChangeLog(lines) {
+function findChangeLog(lines, { skipTableless = false } = {}) {
   const fenced = fencedLines(lines);
   for (let i = 0; i < lines.length; i++) {
-    if (fenced[i]) continue;
-    const h = parseHeading(lines[i].replace(/\r$/, ""));
-    if (!h || !CHANGE_LOG_TITLE_RE.test(h.title)) continue;
-    const depth = h.depth;
-    for (let j = i + 1; j < lines.length; j++) {
-      if (fenced[j]) continue;
-      const l = lines[j].replace(/\r$/, "");
-      const hj = parseHeading(l);
-      if (hj && hj.depth <= depth) return null;
-      if (!isTableLine(l)) continue;
-      const sep = (lines[j + 1] || "").replace(/\r$/, "");
-      if (!isSeparator(sep)) return null;
-      let last = j + 1;
-      while (
-        last + 1 < lines.length &&
-        isTableLine(lines[last + 1].replace(/\r$/, ""))
-      )
-        last++;
-      const header = splitCells(l).map((c) => c.toLowerCase());
-      return { headingLine: i, headerLine: j, lastLine: last, header };
-    }
-    return null;
+    if (fenced[i] || !isChangeLogHeading(lines[i])) continue;
+    const log = changeLogAt(lines, i, fenced);
+    if (log || !skipTableless) return log;
   }
   return null;
+}
+
+/** Whether a line is a Change Log heading (any depth, optional numbering). */
+function isChangeLogHeading(line) {
+  const h = parseHeading(line.replace(/\r$/, ""));
+  return Boolean(h && CHANGE_LOG_TITLE_RE.test(h.title));
+}
+
+/**
+ * The table under the Change Log heading at line `i`, or null: the first
+ * header row after it (prose may sit between) up to the end of that table.
+ */
+function changeLogAt(lines, i, fenced) {
+  const depth = parseHeading(lines[i].replace(/\r$/, "")).depth;
+  for (let j = i + 1; j < lines.length; j++) {
+    if (fenced[j]) continue;
+    const l = lines[j].replace(/\r$/, "");
+    const hj = parseHeading(l);
+    if (hj && hj.depth <= depth) return null;
+    if (!isTableLine(l)) continue;
+    const sep = (lines[j + 1] || "").replace(/\r$/, "");
+    if (!isSeparator(sep)) return null;
+    let last = j + 1;
+    while (
+      last + 1 < lines.length &&
+      isTableLine(lines[last + 1].replace(/\r$/, ""))
+    )
+      last++;
+    const header = splitCells(l).map((c) => c.toLowerCase());
+    return { headingLine: i, headerLine: j, lastLine: last, header };
+  }
+  return null;
+}
+
+/**
+ * How many Change Log headings carry a table (task.341). A history file may
+ * hold several — one consumer's holds three, oldest first — and
+ * `findChangeLog` takes the first, so path mode refuses more than one rather
+ * than append to a table that stopped being the log months ago.
+ */
+function countChangeLogs(lines) {
+  const fenced = fencedLines(lines);
+  let n = 0;
+  for (let i = 0; i < lines.length; i++)
+    if (
+      !fenced[i] &&
+      isChangeLogHeading(lines[i]) &&
+      changeLogAt(lines, i, fenced)
+    )
+      n++;
+  return n;
 }
 
 /**
@@ -283,6 +340,74 @@ function nextVersion(lines, log, versionCol) {
   const last = seen[seen.length - 1];
   if (last.minor === null) return { ok: true, version: String(last.major + 1) };
   return { ok: true, version: `${last.major}.${last.minor + 1}` };
+}
+
+/** The row line ticked, with the marker appended — the one place it is built. */
+function tickedRowLine(rowLine, { pr, prUrl, detail, note, wording }) {
+  const cr = rowLine.endsWith("\r") ? "\r" : "";
+  const base = rowLine
+    .replace(/\r$/, "")
+    .replace(/\s+$/, "")
+    .replace(ROW_BOX_RE, "$1[x]");
+  const inner = `[PR #${pr}](${prUrl})${detail ? `, ${oneLine(detail)}` : ""}`;
+  const tail = note ? `. ${oneLine(note)}` : "";
+  return `${base} — ✅ ${MARKERS[wording || "merged"]} (${inner})${tail}${cr}`;
+}
+
+/**
+ * `--change-log none` (task.341): tick the row and write no Change Log row
+ * anywhere. `already` is the row ticked naming this PR; there is no
+ * `completed` state, because there is no second write to have missed.
+ */
+function tickRowOnly(text, opts, parseRoadmap, row) {
+  const { item, pr, check } = opts;
+  const lines = text.split("\n");
+  const rowIdx = row.line - 1;
+  const rowLine = lines[rowIdx];
+  const facts = { item, pr, line: row.line, changeLog: "none" };
+  if (row.ticked) {
+    const named = tickedPrs(rowLine);
+    if (!named.includes(pr))
+      return {
+        reason: "ticked-other",
+        exitCode: 1,
+        message: named.length
+          ? `row ${item} is already ticked, naming PR #${named.join(", #")} — not PR #${pr}`
+          : `row ${item} is already ticked and carries no tick marker naming a PR — it was not ticked by this engine for PR #${pr}`,
+        ...facts,
+      };
+    return {
+      reason: "already",
+      exitCode: 0,
+      message: `row ${item} is ticked with PR #${pr} (no Change Log is kept) — nothing written`,
+      ...facts,
+    };
+  }
+  if (check)
+    return {
+      reason: "would-tick-no-log",
+      exitCode: 0,
+      message: `row ${item} is outstanding — a run would tick it and write no Change Log row`,
+      ...facts,
+    };
+  const out = lines.slice();
+  out[rowIdx] = tickedRowLine(rowLine, { ...opts, wording: opts.wording });
+  const newText = out.join("\n");
+  const back = tickRoadmap(newText, { ...opts, check: false }, parseRoadmap);
+  if (back.reason !== "already")
+    return {
+      reason: "self-check-failed",
+      exitCode: 1,
+      message: `the edited roadmap did not read back as already-ticked (${back.reason}: ${back.message}) — nothing written`,
+      ...facts,
+    };
+  return {
+    reason: "ticked-no-log",
+    exitCode: 0,
+    message: `row ${item} ticked with PR #${pr}; no Change Log row written (roadmapChangeLog: none)`,
+    text: newText,
+    ...facts,
+  };
 }
 
 /**
@@ -333,12 +458,28 @@ function tickRoadmap(text, opts, parseRoadmap) {
   const lines = text.split("\n");
   const rowIdx = row.line - 1;
   const rowLine = lines[rowIdx];
+  const mode = (opts.changeLog && opts.changeLog.mode) || "roadmap";
 
-  const log = findChangeLog(lines);
+  // `none` (task.341): the row is the whole tick. Decided before any Change
+  // Log is looked for, so a roadmap without one is never refused here.
+  if (mode === "none") return tickRowOnly(text, opts, parseRoadmap, row);
+
+  // `file`: the log row goes in another file's table; the row stays here.
+  const logLines =
+    mode === "file" ? String(opts.changeLog.text).split("\n") : lines;
+  if (mode === "file" && countChangeLogs(logLines) > 1)
+    return fail(
+      "ambiguous-change-log",
+      `the Change Log file holds ${countChangeLogs(logLines)} Change Log tables — which one is the log is not decidable here; point roadmapChangeLog at a file with one, or set it to none`,
+      { line: row.line },
+    );
+  const log = findChangeLog(logLines, { skipTableless: mode === "file" });
   if (!log)
     return fail(
       "no-change-log",
-      "no `## Change Log` heading followed by a Markdown table",
+      mode === "file"
+        ? "the Change Log file has no `## Change Log` heading followed by a Markdown table"
+        : "no `## Change Log` heading followed by a Markdown table",
       {
         line: row.line,
       },
@@ -355,7 +496,7 @@ function tickRoadmap(text, opts, parseRoadmap) {
   const lead = leadFor(item, pr, wording);
   let hasLead = false;
   for (let k = log.headerLine + 2; k <= log.lastLine; k++)
-    if (hasLeadFor(lines[k], item, pr)) hasLead = true;
+    if (hasLeadFor(logLines[k], item, pr)) hasLead = true;
 
   const facts = { item, pr, line: row.line, changeLogLine: log.headerLine + 1 };
 
@@ -387,7 +528,7 @@ function tickRoadmap(text, opts, parseRoadmap) {
   const versionCol = col(["version"]);
   let version = null;
   if (versionCol >= 0 && !(state === "outstanding" && hasLead)) {
-    const v = nextVersion(lines, log, versionCol);
+    const v = nextVersion(logLines, log, versionCol);
     if (!v.ok)
       return fail(
         "version-unparseable",
@@ -415,18 +556,22 @@ function tickRoadmap(text, opts, parseRoadmap) {
   }
 
   const out = lines.slice();
-  if (state === "outstanding") {
-    const cr = rowLine.endsWith("\r") ? "\r" : "";
-    const base = rowLine
-      .replace(/\r$/, "")
-      .replace(/\s+$/, "")
-      .replace(ROW_BOX_RE, "$1[x]");
-    const inner = `[PR #${pr}](${prUrl})${detail ? `, ${oneLine(detail)}` : ""}`;
-    const tail = note ? `. ${oneLine(note)}` : "";
-    out[rowIdx] = `${base} — ✅ ${MARKERS[wording]} (${inner})${tail}${cr}`;
-  }
-  // An outstanding row whose lead row already exists (not reachable through this
-  // engine, which writes both in one rename) gets its tick and no second row.
+  // In `file` mode the log row goes into the other file's lines; otherwise
+  // into the roadmap's own, exactly as before.
+  const logOut = mode === "file" ? logLines.slice() : out;
+  if (state === "outstanding")
+    out[rowIdx] = tickedRowLine(rowLine, {
+      pr,
+      prUrl,
+      detail,
+      note,
+      wording,
+    });
+  // An outstanding row whose lead row already exists gets its tick and no
+  // second row. One file is written in one rename, so in the roadmap mode this
+  // is reached only by a hand edit. In `file` mode it is also the state a crash
+  // between the two renames leaves (the log is written first), so a re-run
+  // finishes the tick without a second log row (task.341).
   if (!hasLead) {
     const cell = (s) => oneLine(s).replace(/(?<!\\)\|/g, "\\|");
     const cells = log.header.map((h, i) => {
@@ -436,13 +581,24 @@ function tickRoadmap(text, opts, parseRoadmap) {
       if (h === "author") return cell(author);
       return "";
     });
-    const cr = lines[log.lastLine].endsWith("\r") ? "\r" : "";
-    out.splice(log.lastLine + 1, 0, `| ${cells.join(" | ")} |${cr}`);
+    const cr = logLines[log.lastLine].endsWith("\r") ? "\r" : "";
+    logOut.splice(log.lastLine + 1, 0, `| ${cells.join(" | ")} |${cr}`);
   }
   const newText = out.join("\n");
+  const newLog = mode === "file" ? logOut.join("\n") : undefined;
 
-  // The writer accepts its own output: what it built must read back as `already`.
-  const back = tickRoadmap(newText, { ...opts, check: false }, parseRoadmap);
+  // The writer accepts its own output: what it built must read back as `already`
+  // (both files, in `file` mode).
+  const back = tickRoadmap(
+    newText,
+    {
+      ...opts,
+      check: false,
+      changeLog:
+        mode === "file" ? { mode: "file", text: newLog } : opts.changeLog,
+    },
+    parseRoadmap,
+  );
   if (back.reason !== "already")
     return fail(
       "self-check-failed",
@@ -455,10 +611,13 @@ function tickRoadmap(text, opts, parseRoadmap) {
     exitCode: 0,
     message:
       state === "outstanding"
-        ? `row ${item} ticked with PR #${pr}; one Change Log row appended`
+        ? hasLead
+          ? `row ${item} ticked with PR #${pr}; its Change Log row was already present, so none was appended`
+          : `row ${item} ticked with PR #${pr}; one Change Log row appended`
         : `row ${item} was already ticked with PR #${pr}; its missing Change Log row was appended`,
     version,
     text: newText,
+    ...(mode === "file" ? { logText: newLog } : {}),
     ...facts,
   };
 }
@@ -476,6 +635,7 @@ function parseArgs(argv) {
     "--date": "date",
     "--author": "author",
     "--wording": "wording",
+    "--change-log": "changeLog",
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -490,7 +650,7 @@ function parseArgs(argv) {
 }
 
 function emit(json, payload) {
-  const { text, ...shown } = payload;
+  const { text, logText, ...shown } = payload;
   if (json) process.stdout.write(`${JSON.stringify(shown)}\n`);
   else
     process.stdout.write(`roadmap-tick: ${shown.reason} — ${shown.message}\n`);
@@ -506,7 +666,11 @@ async function main(argv = process.argv.slice(2)) {
   const o = parsed.opts;
   for (const k of ["file", "item", "pr", "prUrl"])
     if (!o[k]) return usage(`--${k === "prUrl" ? "pr-url" : k} is required`);
-  if (!o.check && !o.changeFile) return usage("--change-file is required");
+  if (o.changeLog !== undefined && !String(o.changeLog).trim())
+    return usage("--change-log needs a path or none");
+  const noLog = o.changeLog === "none";
+  if (!o.check && !noLog && !o.changeFile)
+    return usage("--change-file is required");
   if (!/^[1-9]\d{0,8}$/.test(o.pr))
     return usage(`--pr must be a positive integer (got "${o.pr}")`);
   if (!PR_URL_RE.test(o.prUrl))
@@ -533,7 +697,39 @@ async function main(argv = process.argv.slice(2)) {
       message: `could not read an input: ${err.message}`,
     });
   }
-  if (!o.check && !oneLine(change))
+  // Where the Change Log lives (task.341): unset → the roadmap's own; `none` →
+  // nowhere; a path → that file, relative to the repository root. A path that
+  // is the roadmap itself reads as unset.
+  let changeLog = { mode: "roadmap" };
+  let logFile = null;
+  if (noLog) changeLog = { mode: "none" };
+  else if (o.changeLog !== undefined) {
+    const root = repoRoot(path.dirname(path.resolve(o.file)));
+    const abs = path.resolve(root, o.changeLog);
+    // Inside the repository or refused, before the log file is read and before
+    // anything is written (task.341 QA cycle 1, T341-QA-2; the roadmap and
+    // the note files are read above, T341-QA-8): an absolute or `..` value, or a symlink
+    // that leaves the tree, would be written there and then fail at `git add`.
+    if (!inside(realish(root), realish(abs)))
+      return usage(
+        `--change-log ${o.changeLog} resolves outside the repository (${root}) — it must name a file inside it, relative to the repository root, or be none`,
+      );
+    if (sameFile(abs, path.resolve(o.file))) changeLog = { mode: "roadmap" };
+    else {
+      try {
+        changeLog = { mode: "file", text: fs.readFileSync(abs, "utf8") };
+        logFile = abs;
+      } catch (err) {
+        return emit(json, {
+          reason: "unreadable",
+          exitCode: 1,
+          message: `could not read the Change Log file ${o.changeLog}: ${err.message}`,
+        });
+      }
+    }
+  }
+
+  if (!o.check && !noLog && !oneLine(change))
     return usage(
       `--change-file ${o.changeFile} is empty — the Change Log row needs a description`,
     );
@@ -562,30 +758,103 @@ async function main(argv = process.argv.slice(2)) {
       author: o.author,
       check: o.check,
       wording: o.wording || "merged",
+      changeLog,
     },
     parseRoadmap,
   );
-  if (result.text !== undefined) {
-    const dir = path.dirname(path.resolve(o.file));
-    const tmp = path.join(
-      dir,
-      `.${path.basename(o.file)}.roadmap-tick.${process.pid}.tmp`,
-    );
-    try {
-      fs.writeFileSync(tmp, result.text);
-      fs.renameSync(tmp, o.file);
-    } catch (err) {
-      try {
-        fs.rmSync(tmp, { force: true });
-      } catch (_) {}
+  if (logFile) result.changeLogFile = repoRelative(o.file, logFile);
+  // The log first, then the roadmap: a crash between the two leaves the log row
+  // present and the row outstanding, which a re-run ticks without a second row.
+  // The reverse order would leave a ticked row a re-run answers `completed`.
+  const writes = [];
+  if (result.logText !== undefined) writes.push([logFile, result.logText]);
+  if (result.text !== undefined) writes.push([o.file, result.text]);
+  for (const [n, [file, body]] of writes.entries()) {
+    const err = atomicWrite(file, body);
+    if (err && n > 0)
+      // An earlier write landed (task.341 QA cycle 1, T341-QA-1): this is not
+      // "nothing written". Re-running the step finishes it without a second
+      // Change Log row; a hand tick would add one.
+      return emit(json, {
+        reason: "partial-write",
+        exitCode: 1,
+        message: `wrote ${writes[0][0]}, then could not write ${file}: ${err.message} — re-run the tick once the file is writable (it adds no second Change Log row), or discard the edit to ${writes[0][0]} and re-run from clean. Do not tick by hand`,
+        ...(logFile ? { changeLogFile: result.changeLogFile } : {}),
+      });
+    if (err)
       return emit(json, {
         reason: "unreadable",
         exitCode: 1,
-        message: `could not write ${o.file}: ${err.message}`,
+        message: `could not write ${file}: ${err.message}`,
       });
-    }
   }
   emit(json, { ...result, written: result.text !== undefined });
+}
+
+/** Write via a temp file beside the target and a rename; the error, or null. */
+function atomicWrite(file, body) {
+  const tmp = path.join(
+    path.dirname(path.resolve(file)),
+    `.${path.basename(file)}.roadmap-tick.${process.pid}.tmp`,
+  );
+  try {
+    fs.writeFileSync(tmp, body);
+    fs.renameSync(tmp, file);
+    return null;
+  } catch (err) {
+    try {
+      fs.rmSync(tmp, { force: true });
+    } catch (_) {}
+    return err;
+  }
+}
+
+/** The repository root above `dir`, or the working directory outside one. */
+function repoRoot(dir) {
+  for (let d = dir; ; d = path.dirname(d)) {
+    if (fs.existsSync(path.join(d, ".git"))) return d;
+    if (path.dirname(d) === d) return process.cwd();
+  }
+}
+
+/**
+ * `p` with every symlink resolved: the real path when it exists, else the
+ * real path of its nearest existing ancestor with the rest appended.
+ */
+function realish(p) {
+  const abs = path.resolve(p);
+  try {
+    return fs.realpathSync(abs);
+  } catch (_) {
+    const up = path.dirname(abs);
+    return up === abs ? abs : path.join(realish(up), path.basename(abs));
+  }
+}
+
+/** Whether `child` is `parent` or below it (both absolute, resolved). */
+function inside(parent, child) {
+  const rel = path.relative(parent, child);
+  return (
+    rel === "" ||
+    (rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel))
+  );
+}
+
+function sameFile(a, b) {
+  const real = (p) => {
+    try {
+      return fs.realpathSync(p);
+    } catch (_) {
+      return path.resolve(p);
+    }
+  };
+  return real(a) === real(b);
+}
+
+/** `abs` relative to the repository root holding `roadmap`, `/`-separated. */
+function repoRelative(roadmap, abs) {
+  const root = repoRoot(path.dirname(path.resolve(roadmap)));
+  return path.relative(root, abs).split(path.sep).join("/");
 }
 
 // Run only as a CLI: requiring this file must neither print nor write.
@@ -604,6 +873,8 @@ module.exports = {
   hasLeadFor,
   WORDINGS,
   findChangeLog,
+  countChangeLogs,
+  tickedRowLine,
   parseHeading,
   tickedPrs,
   splitCells,
