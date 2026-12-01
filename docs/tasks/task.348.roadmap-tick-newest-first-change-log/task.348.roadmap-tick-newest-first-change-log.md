@@ -453,23 +453,25 @@ None.
 **QA Status**: FAIL
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-01
-**Quality Score**: 70/100
+**Quality Score**: 50/100
 **Gate Decision**: FAIL
 
 ### QA Report
-- **Full Report**: [task.348.qa.2.roadmap-tick-newest-first-change-log.md](./task.348.qa.2.roadmap-tick-newest-first-change-log.md)
-- **Gate File**: [task.348.gate.2.roadmap-tick-newest-first-change-log.yml](./task.348.gate.2.roadmap-tick-newest-first-change-log.yml)
+- **Full Report**: [task.348.qa.3.roadmap-tick-newest-first-change-log.md](./task.348.qa.3.roadmap-tick-newest-first-change-log.md)
+- **Gate File**: [task.348.gate.3.roadmap-tick-newest-first-change-log.yml](./task.348.gate.3.roadmap-tick-newest-first-change-log.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 114
+- **Tests Executed**: 116
 - **Phases Verified**: 3/3
-- **Critical Issues**: 1
+- **Critical Issues**: 2
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: FAIL, Maintainability: PASS
 
 ### Key Findings
-- T348-QA-3 (high): anchors are slugged from raw Markdown, so a GitHub anchor can write the row into a different table ([bug 1](./task.348.bug.1.anchor-from-raw-markdown-writes-wrong-table.md)).
-- T348-QA-4 (low): `configuration.md` says the HALT comes after the merge; under `in-task-pr` it comes before.
-- T348-QA-2 resolved; T348-QA-1 partial (its residual is T348-QA-4).
+- T348-QA-5 (high): a Change Log inside an HTML comment is counted; a GitHub anchor writes the commented-out table.
+- T348-QA-6 (high): headings in a blockquote, a list item or indented are numbered by GitHub but not seen.
+- T348-QA-7 (medium): front matter's closing `---` reads as setext; every named anchor refuses.
+- T348-QA-8 (low): NBSP after `#` counts as a heading here, not on GitHub.
+- All four reopen [bug 1](./task.348.bug.1.anchor-from-raw-markdown-writes-wrong-table.md). T348-QA-4 resolved.
 
 ## Change Log
 
@@ -483,6 +485,7 @@ None.
 | 2026-12-01 |  | QA findings fixed — T348-QA-1 (doc), T348-QA-2 (anchor collision), 1 iteration | qa-fix |
 | 2026-12-01 |  | QA gate FAIL (70/100) — 2 findings, 1 high | qa-task |
 | 2026-12-01 |  | QA findings fixed — T348-QA-3 (undecidable anchors refused), T348-QA-4 (doc), 1 iteration | qa-fix |
+| 2026-12-01 |  | QA gate FAIL (50/100) — 4 findings, 2 high | qa-task |
 
 ## Progress Tracking
 

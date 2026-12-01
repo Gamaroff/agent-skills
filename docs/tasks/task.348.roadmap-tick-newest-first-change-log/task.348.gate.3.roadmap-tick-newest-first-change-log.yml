@@ -1,0 +1,90 @@
+schema: 2
+task: 'task.348.roadmap-tick-newest-first-change-log'
+task_title: 'roadmap-tick writes to a newest-first Change Log and a named table'
+gate: FAIL
+status_reason: 'The cycle-2 refusal is a deny-list over Markdown and misses shapes GitHub renders differently from the engine: a Change Log inside an HTML comment, and headings in a blockquote, a list item or indented 1-3 spaces. Each makes a GitHub anchor write the row into another table (both reproduced). It also over-refuses a file with YAML front matter. T348-QA-3 is therefore partial; T348-QA-4 is resolved.'
+reviewer: 'QA Engineer'
+head: 'eb64d339d55af2f4e546817f4a1571c1c89bbdc4'
+updated: '2026-12-01T22:17:54Z'
+
+top_issues:
+  - id: 'T348-QA-5'
+    severity: high
+    file: 'shared/resources/roadmap-tick.js'
+    finding: 'A "## Change Log" + table inside a multi-line <!-- --> comment (or a <details> block with no blank line) is raw HTML on GitHub but is counted by headingAnchors and passed by undecidableHeadingLine. Run: commented-out 1.0 table above the live 3.1 table, --change-log-heading change-log → --check would-complete, version 1.1 (the commented-out table). Bug: task.348.bug.1 (reopened). origin: code-review CR-1, reproduced by QA.'
+    suggested_action: 'Replace the deny-list with an allow-list: above the target accept only shapes whose rendering equals their source (blank, column-0 plain ATX heading, a pipe table row, a fenced block, a plain paragraph line, leading front matter) and refuse anything else.'
+    suggested_owner: dev
+    status: open
+  - id: 'T348-QA-6'
+    severity: high
+    file: 'shared/resources/roadmap-tick.js'
+    finding: 'Headings GitHub renders and numbers but parseHeading does not see — "> ## Change Log", "- ## Change Log", "  ## Change Log" — pass as decidable and shift every later repeat number. Run: "> ## Change Log" above two tables, --change-log-heading change-log-1 (GitHub: the live table) → --check would-complete, version 2.1 (the next table). Bug: task.348.bug.1 (reopened). origin: code-review CR-2, reproduced by QA.'
+    suggested_action: 'The same allow-list: a line starting with >, a list marker, < or indentation is not an accepted shape and refuses.'
+    suggested_owner: dev
+    status: open
+  - id: 'T348-QA-7'
+    severity: medium
+    file: 'shared/resources/roadmap-tick.js'
+    finding: 'The setext check reads the closing --- of a leading YAML front-matter block as a setext underline, so a history file with front matter refuses every named anchor although GitHub renders front matter as a table with no heading. origin: code-review CR-3.'
+    suggested_action: 'Skip a leading front-matter block before the scan; add a front-matter file to the must-still-tick fixture.'
+    suggested_owner: dev
+    status: open
+  - id: 'T348-QA-8'
+    severity: low
+    file: 'shared/resources/roadmap-tick.js'
+    finding: 'parseHeading accepts any \s after the hashes (e.g. NBSP), which CommonMark does not treat as a heading; the engine counts a heading GitHub does not. origin: code-review CR-4.'
+    suggested_action: 'In the allow-list, accept a heading only with a space, a tab or end-of-line after the hashes.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 50
+
+evidence:
+  tests_reviewed: 116
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [2]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 12
+    escaped: 0
+    boundary: true
+    boundary_signals: ["refuses"]
+    notes: 'Cycle 1 probe stands; the flag accepts the same values.'
+  performance:
+    status: PASS
+    notes: 'One linear scan per tick.'
+  reliability:
+    status: FAIL
+    notes: 'T348-QA-5 and T348-QA-6 write to the wrong table with exit 0.'
+  maintainability:
+    status: PASS
+    notes: 'CR-3 (computed twice) folded in by cycle 2.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+re_review:
+  previous_gate: 'task.348.gate.2.roadmap-tick-newest-first-change-log.yml'
+  resolved: ['T348-QA-4']
+  partial: ['T348-QA-3 (markup and setext refused; HTML and container headings missed: T348-QA-5, T348-QA-6)']
+
+recommendations:
+  immediate:
+    - action: 'Replace the deny-list with an allow-list of the shapes above the target (T348-QA-5 to T348-QA-8 in one move).'
+      refs: ['shared/resources/roadmap-tick.js']
+  future: []
+
+deployment_readiness:
+  staging: NOT_READY
+  production: NOT_READY
+  conditions: ['T348-QA-5 and T348-QA-6 fixed']
