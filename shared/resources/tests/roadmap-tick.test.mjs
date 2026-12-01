@@ -78,6 +78,10 @@ function versioned(header, rows) {
 function sandbox(t, text) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "roadmap-tick-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
+  // Root every test in its own sandbox (T341-QA-9): without a .git here,
+  // repoRoot walks up and, under a TMPDIR inside some git repository, resolves
+  // --change-log against that repository instead.
+  mkdirSync(path.join(dir, ".git"));
   mkdirSync(path.join(dir, "skills", "develop-next", "scripts"), {
     recursive: true,
   });
@@ -1361,10 +1365,7 @@ test("--change-log outside the repository is refused before anything is written,
   const out = path.join(outside, "history.md");
   writeFileSync(out, HIST_ONE);
   const sb = withHistory(t, NO_LOG, HIST_ONE);
-  // Pin the repository root to the sandbox (T341-QA-6): without its own .git,
-  // repoRoot walks up and, under a TMPDIR inside some git repository, finds that
-  // repository — which contains `outside` too, so nothing is refused.
-  mkdirSync(path.join(sb.dir, ".git"));
+  // sandbox() roots the repository at sb.dir (T341-QA-6, T341-QA-9).
   symlinkSync(outside, path.join(sb.dir, "escape"));
   for (const value of [out, path.relative(sb.dir, out), "escape/history.md"]) {
     const r = tick(sb, "T1", 7, ["--change-log", value]);

@@ -408,21 +408,21 @@ test.
 **QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-01
-**Quality Score**: 70/100
+**Quality Score**: 90/100
 **Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.341.qa.2.roadmap-tick-change-log-mode.md](./task.341.qa.2.roadmap-tick-change-log-mode.md)
-- **Gate File**: [task.341.gate.2.roadmap-tick-change-log-mode.yml](./task.341.gate.2.roadmap-tick-change-log-mode.yml)
+- **Full Report**: [task.341.qa.3.roadmap-tick-change-log-mode.md](./task.341.qa.3.roadmap-tick-change-log-mode.md)
+- **Gate File**: [task.341.gate.3.roadmap-tick-change-log-mode.yml](./task.341.gate.3.roadmap-tick-change-log-mode.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 9374 (fast gate at 3983a7b0d; 0 fail)
+- **Tests Executed**: 9376 (fast gate at e991f8b91; 0 fail)
 - **Phases Verified**: 4/4
 - **Critical Issues**: 0
-- **NFR Status**: Security: CONCERNS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: CONCERNS
 
 ### Key Findings
-Cycle 2 refute pass: all four cycle-1 findings closed; three new medium findings, all in the cycle-1 fixes — the heading-rule fix changed unset mode (T341-QA-5), the containment test passes vacuously under a TMPDIR inside a git repository (T341-QA-6), and the partial-write recovery is unreachable on resume (T341-QA-7). Q1 5/5.
+Cycle 3 refute pass: all four cycle-2 findings closed. One medium finding in the test harness: path-mode tests are not rooted in their sandbox, so 9 fail under a TMPDIR inside a git repository (T341-QA-9). Q1 5/5.
 
 ## Change Log
 
@@ -438,6 +438,8 @@ Cycle 2 refute pass: all four cycle-1 findings closed; three new medium findings
 | 2026-12-01 |  | QA findings fixed (cycle 1, 1 iteration): `partial-write` reason for a write that fails after the log landed, `--change-log` outside the repository refused as `usage`, crash-state test produces the crash through the engine, one Change Log heading rule | qa-fix |
 | 2026-12-01 |  | QA gate CONCERNS (70/100) — 3 medium, 1 low, all in the cycle-1 fixes (unset mode changed by the heading rule; containment test not rooted; partial-write recovery unreachable on resume) | qa-task |
 | 2026-12-01 |  | QA findings fixed (cycle 2, 1 iteration): the first-heading-with-a-table rule applies in path mode only, containment test rooted with its own .git, partial-write recovery stated (discard the log edit, then resume) at Step 4, the Step 3 in-PR HALT and the engine message, "before anything is written" wording | qa-fix |
+| 2026-12-01 |  | QA gate CONCERNS (90/100) — 1 medium (path-mode tests not rooted in their sandbox; 9 fail under a TMPDIR inside a git repository) | qa-task |
+| 2026-12-01 |  | QA findings fixed (cycle 3, 1 iteration): sandbox() makes its own .git, so every roadmap-tick test is rooted in its sandbox under any TMPDIR | qa-fix |
 
 <!-- change-log-end -->
 
