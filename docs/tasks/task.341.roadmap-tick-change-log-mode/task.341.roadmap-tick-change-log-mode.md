@@ -5,11 +5,13 @@ type: task
 description: "Add developNext.roadmapChangeLog (a path, `none`, or unset) so roadmap-tick.js ticks a row when the roadmap has no Change Log table: `none` ticks the row alone (reason ticked-no-log), a path appends the row to another file's table, unset keeps today's behaviour; every caller and commit site learns the second file."
 tags: [develop-next, develop-batch, tick, roadmap, handoff, consumer]
 category: infrastructure
-status: ready-for-review
+status: accepted
 priority: High
 risk_level: medium
 created: 2026-12-01
 updated: 2026-12-01
+completed_date: 2026-12-01
+pr_number: 986
 assignee: Claude
 estimated_effort_hours: 8
 github_issue: 985
@@ -19,7 +21,7 @@ github_issue: 985
 
 **GitHub Issue**: [#985](https://github.com/Gamaroff/agent-skills/issues/985)
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.341.review.1.roadmap-tick-change-log-mode.md` implemented 2026-12-01
 
 ---
@@ -429,6 +431,33 @@ Cycle 4 refute pass: T341-QA-9 closed. Two low wording findings remain — the c
 - **T341-QA-10** (LOW) — carried to gate 4 `recommendations.future` (route 2b, cycle 4): the cycle-3 "every roadmap-tick test is rooted" claim is too broad; the pre-existing no-selector test skips `sandbox()`
 - **T341-QA-11** (LOW) — carried to gate 4 `recommendations.future` (route 2b, cycle 4): `--check` says a run would append a Change Log row in the partial-write state, where the run appends none
 
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.341.qa.4.roadmap-tick-change-log-mode.md`
+**Gate File**: `task.341.gate.4.roadmap-tick-change-log-mode.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 90/100
+
+All Definition of Done criteria have been verified:
+
+✅ **Success Criteria:** 12/12 met. F3's path-mode `--check` pair was untested at the review head; a test was added during `/finalise` (fix-and-recheck, `dfdc96067`, mutation-proven). Q2 and Q3 were graded from CI.
+✅ **Tests:** 59 `roadmap-tick.test.mjs` tests; full suite 9377 tests, 0 fail (`CI=true`, LAN server)
+✅ **PR Review:** PR #986 — `task.341.pr-review.1.roadmap-tick-change-log-mode.md` APPROVE
+✅ **Documentation:** `docs/reference/configuration.md` `developNext.roadmapChangeLog` row; CHANGELOG `[Unreleased]` (task 341)
+✅ **Security Review:** PASS — `--change-log` containment probed, 15 executed, 0 reproduced
+✅ **Compliance Review:** NOT_APPLICABLE — internal tooling
+✅ **CI:** SUCCESS on `dfdc96067`
+
+**Deferred:** T341-QA-10, T341-QA-11 (low, wording) — see Deferred Work. Two owner spec questions from the security review (a `.git/` path passes containment; `NONE` is read as a path) are in the DoD file.
+
+**Task marked as ACCEPTED on:** 2026-12-01
+
+**Detailed Verification Log:** See `task.341.dod.1.roadmap-tick-change-log-mode.md` for complete verification evidence and timestamps.
+
 ## Change Log
 
 <!-- change-log-start -->
@@ -446,6 +475,7 @@ Cycle 4 refute pass: T341-QA-9 closed. Two low wording findings remain — the c
 | 2026-12-01 |  | QA gate CONCERNS (90/100) — 1 medium (path-mode tests not rooted in their sandbox; 9 fail under a TMPDIR inside a git repository) | qa-task |
 | 2026-12-01 |  | QA findings fixed (cycle 3, 1 iteration): sandbox() makes its own .git, so every roadmap-tick test is rooted in its sandbox under any TMPDIR | qa-fix |
 | 2026-12-01 |  | QA gate PASS (90/100) — 2 low (the cycle-3 "every test is rooted" claim is too broad; --check misdescribes the crash-recovery state) | qa-task |
+| 2026-12-01 | 1.2 | DoD passed — accepted (PR #986); F3 path-mode `--check` test added by fix-and-recheck | finalise |
 
 <!-- change-log-end -->
 
