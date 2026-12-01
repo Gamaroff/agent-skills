@@ -1978,3 +1978,23 @@ test("scan: every exemption still matches a line in its file", () => {
     );
   }
 });
+
+test("config: an exact pipeline key behind `?` with a comment, or as an alias, is refused, not read as the defaults (T320-CR-602)", () => {
+  for (const text of [
+    "tracker: github\n? pipeline # c\n: pushRecordCommits: eager\n",
+    "a: &k pipeline\n*k :\n  pushRecordCommits: eager\n",
+    // control the cases above never name: an alias written on the key side
+    "&k pipeline: 1\n*k :\n  pushRecordCommits: eager\n",
+  ])
+    assert.throws(() => eng.parsePipelineConfig(text), /writes pipeline/, text);
+  for (const fine of [
+    "pipeline:\n  pushRecordCommits: eager\n",
+    "pipeline:\n  pushRecordCommits: eager\na: &k other\n*k :\n  x: 1\n",
+    '"pipeline #x": 1\npipeline:\n  pushRecordCommits: eager\n',
+  ])
+    assert.equal(
+      eng.parsePipelineConfig(fine).pushRecordCommits,
+      "eager",
+      fine,
+    );
+});

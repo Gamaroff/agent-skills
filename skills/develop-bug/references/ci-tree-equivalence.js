@@ -493,17 +493,52 @@ function topLevelKey(line) {
 function writtenKeys(text) {
   const rows = significantLines(text.replace(/\r(?!\n)/g, "\n"));
   const indent = (l) => l.length - l.trimStart().length;
-  return rows
+  const top = rows
     .filter((l) => indent(l) <= indent(rows[0]))
-    .map((l) =>
-      topLevelKey(
-        l
-          .trimStart()
-          .replace(/^\?\s+(.*)/, "$1:")
-          .replace(/^(?:[&!]\S*\s+)+/, ""),
-      ),
-    )
+    .map((l) => withoutTrailingComment(l).trim());
+  // An alias key (`*k :`) is the scalar its anchor names. Only an anchor on a top-level row is read: on
+  // its key (`&k ci: 1`) or on its value (`a: &k ci`). Anything else stays no key, as before (T320-CR-602).
+  const anchors = new Map();
+  for (const row of top) {
+    const onKey = /^&(\S+)\s+(.+)$/.exec(row);
+    const onValue = /:\s+&(\S+)\s+(.+)$/.exec(row);
+    if (onKey && topLevelKey(onKey[2]) !== null)
+      anchors.set(onKey[1], topLevelKey(onKey[2]));
+    if (onValue && topLevelKey(`${onValue[2]}:`) !== null)
+      anchors.set(onValue[1], topLevelKey(`${onValue[2]}:`));
+  }
+  return top
+    .map((row) => {
+      const key = row
+        .replace(/^\?\s+(.*)/, "$1:")
+        .replace(/^(?:[&!]\S*\s+)+/, "");
+      const alias = /^\*([^\s,[\]{}]+?)\s*:(?:\s|$)/.exec(key);
+      return alias ? (anchors.get(alias[1]) ?? null) : topLevelKey(key);
+    })
     .filter((k) => k !== null);
+}
+
+/**
+ * A row without its trailing comment: a `#` that starts the line or follows a space, outside quotes. A
+ * `?` key read with its comment was no key, and the block it opened was read as the defaults
+ * (T320-CR-602).
+ */
+function withoutTrailingComment(line) {
+  let quote = null;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (quote !== null) {
+      if (quote === '"' && c === "\\") i++;
+      else if (c === quote) quote = null;
+    } else if (
+      (c === '"' || c === "'") &&
+      (i === 0 || /[\s[{,]/.test(line[i - 1]))
+    )
+      quote = c; // a quote opens only where a scalar starts: `don't` is a plain scalar
+    else if (c === "#" && (i === 0 || /\s/.test(line[i - 1])))
+      return line.slice(0, i);
+  }
+  return line;
 }
 
 /** Every top-level key, as the parse reads the file and as the file writes it: near misses are looked for in both. */

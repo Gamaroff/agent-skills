@@ -3939,3 +3939,28 @@ test("fixPathTarget: every spelling of the work-item directory matches its own f
     assert.equal(eng.fixPathTarget(file, dir, globs), null, dir);
   }
 });
+
+test("an exact ci key behind `?` with a comment, or as an alias, is refused, not read as the defaults (T320-CR-602)", () => {
+  for (const text of [
+    "tracker: github\n? ci # c\n: docsOnly:\n    enabled: false\n",
+    "tracker: github\n? ci #c\n: docsOnly:\n    enabled: false\n",
+    "a: &k ci\n*k :\n  docsOnly:\n    enabled: false\n",
+    "a: &k ci # note\n*k :\n  docsOnly:\n    enabled: false\n",
+    'a: &k "ci"\n*k :\n  docsOnly:\n    enabled: false\n',
+    "a: &k ci\n? *k\n: docsOnly:\n    enabled: false\n",
+    // control the cases above never name: an alias of a quoted ci value
+    "a: &k 'ci'\n*k :\n  docsOnly:\n    enabled: false\n",
+  ])
+    assert.throws(() => eng.parseConfig(text), /writes ci 1 time/, text);
+  // what the rule must leave alone
+  for (const fine of [
+    "tracker: github\nci:\n  docsOnly:\n    enabled: false\n",
+    // an alias that names another key is not a ci key (the block stands first: the YAML subset stops at
+    // an alias row, so a block after one is refused by its row count, at develop as here)
+    "ci:\n  docsOnly:\n    enabled: false\na: &k other\n*k :\n  x: 1\n",
+    // a `#` inside a quoted key is part of the key
+    '"ci #x": 1\nci:\n  docsOnly:\n    enabled: false\n',
+    "? other # c\n: 1\nci:\n  docsOnly:\n    enabled: false\n",
+  ])
+    assert.equal(eng.parseConfig(fine).enabled, false, fine);
+});
