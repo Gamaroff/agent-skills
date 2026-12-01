@@ -333,7 +333,9 @@ function countChangeLogs(lines) {
  * [{ line, anchor }] (task.348). The title is lowercased, every character that
  * is not a letter, digit, space, `_` or `-` is removed, and each whitespace
  * character becomes `-`. A repeated anchor gets `-1`, `-2`, … in document
- * order, so every anchor is unique. Setext headings are not counted.
+ * order, skipping any suffix another heading already took as its own slug
+ * (github-slugger's rule), so every anchor is unique and matches GitHub's.
+ * Setext headings are not counted.
  */
 function headingAnchors(lines) {
   const fenced = fencedLines(lines);
@@ -347,9 +349,15 @@ function headingAnchors(lines) {
       .toLowerCase()
       .replace(/[^\p{L}\p{N}\s_-]/gu, "")
       .replace(/\s/g, "-");
-    const n = seen.get(base) || 0;
-    seen.set(base, n + 1);
-    out.push({ line: i, anchor: n ? `${base}-${n}` : base });
+    // github-slugger's rule (T348-QA-2): while the candidate is already issued
+    // (as a repeat OR as another heading's own slug), bump this base's counter.
+    let anchor = base;
+    while (seen.has(anchor)) {
+      seen.set(base, seen.get(base) + 1);
+      anchor = `${base}-${seen.get(base)}`;
+    }
+    seen.set(anchor, 0);
+    out.push({ line: i, anchor });
   }
   return out;
 }

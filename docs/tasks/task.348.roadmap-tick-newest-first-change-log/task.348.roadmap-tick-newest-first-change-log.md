@@ -479,6 +479,7 @@ None.
 | 2026-12-01 |         | Status → ready-for-development | review-task |
 | 2026-12-01 |  | Implemented — 9 files, 114 tests | develop |
 | 2026-12-01 |  | QA gate CONCERNS (90/100) — 2 findings | qa-task |
+| 2026-12-01 |  | QA findings fixed — T348-QA-1 (doc), T348-QA-2 (anchor collision), 1 iteration | qa-fix |
 
 ## Progress Tracking
 

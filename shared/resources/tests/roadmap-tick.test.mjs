@@ -1803,6 +1803,20 @@ test("headingAnchors: GitHub-style slugs, repeats numbered, fenced headings not 
     ),
     ["change-log-continued--v60v9x"],
   );
+  // T348-QA-2: a repeat skips a suffix another heading took as its own slug
+  // (github-slugger). Both directions: own slug first, and own slug last.
+  assert.deepEqual(
+    headingAnchors(["## Change Log 1", "## Change Log", "## Change Log"]).map(
+      (a) => a.anchor,
+    ),
+    ["change-log-1", "change-log", "change-log-2"],
+  );
+  assert.deepEqual(
+    headingAnchors(["## Change Log", "## Change Log", "## Change Log 1"]).map(
+      (a) => a.anchor,
+    ),
+    ["change-log", "change-log-1", "change-log-1-1"],
+  );
 });
 
 test("fixtures 11 and 16: --change-log-heading change-log writes only the first live table (a fenced `## Change Log` before it is not counted); the others are byte-identical", (t) => {

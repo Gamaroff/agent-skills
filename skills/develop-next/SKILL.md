@@ -35,10 +35,13 @@ Read once per run from the consumer project's `skills-config.yaml` (`developNext
 own table, as before; `none` → no log row (the row tick alone); a path, relative to the repository
 root → that file's single Change Log table, written and committed with the roadmap. Blocks take it as
 `{roadmapChangeLog}` / `<roadmapChangeLog>`, **empty** when the key is unset. A path file holding more
-than one Change Log table is refused (`ambiguous-change-log`), and a path that resolves outside the
+than one Change Log table is refused (`ambiguous-change-log`) unless `roadmapChangeLogHeading` names
+one, and a path that resolves outside the
 repository (absolute, `..`, or through a symlink) is refused as `usage` before anything is written.
 `roadmapChangeLogHeading` (task.348) names one table of several in that path file by its heading's
-GitHub anchor (`change-log`, `change-log-1`, …); it applies only with a path, blocks take it as
+GitHub anchor (`change-log`, `change-log-1`, …). Set it only with a path to a separate file: unset or
+`none` drops it, but with `roadmapChangeLog` naming the roadmap itself it is refused as `usage` and
+the tick HALTs. Blocks take it as
 `{roadmapChangeLogHeading}` (**empty** when unset), and an anchor that names no Change Log table is
 `no-change-log`, whose message lists the anchors that would work. Either way the row goes at the
 table's newest end: under the separator when the table is written newest-first, after the last row
