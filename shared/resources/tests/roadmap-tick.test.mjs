@@ -1392,6 +1392,86 @@ test("--change-log outside the repository is refused before anything is written,
   );
 });
 
+// task.342: a refusal is usage, exit 2, a message naming the cause, and no write.
+function assertRefused(sb, value, target, cause) {
+  for (const extra of [[], ["--check"]]) {
+    const r = tick(sb, "T1", 7, ["--change-log", value, ...extra]);
+    const label = `${value} ${extra.join(" ")}`;
+    assert.equal(r.out.reason, "usage", `${label}: ${JSON.stringify(r.out)}`);
+    assert.equal(r.status, 2, label);
+    assert.match(r.out.message, cause, label);
+  }
+  assert.equal(readFileSync(sb.file, "utf8"), NO_LOG, `${value}: roadmap`);
+  if (target)
+    assert.equal(readFileSync(target, "utf8"), HIST_ONE, `${value}: target`);
+}
+
+test("Test A — --change-log NONE / None / nOnE is a usage error, nothing written, even with a file of that name (task.342)", (t) => {
+  for (const value of ["NONE", "None", "nOnE"]) {
+    const sb = withHistory(t, NO_LOG, HIST_ONE);
+    assertRefused(sb, value, null, /lower-case none/);
+  }
+  // A file named NONE is neither read as the log nor written.
+  const sb = withHistory(t, NO_LOG, HIST_ONE);
+  const named = path.join(sb.dir, "NONE");
+  writeFileSync(named, HIST_ONE);
+  assertRefused(sb, "NONE", named, /lower-case none/);
+});
+
+test("Test B — --change-log none still ticks with no log row (task.342 control)", (t) => {
+  const sb = withHistory(t, NO_LOG, HIST_ONE);
+  assert.equal(
+    tick(sb, "T1", 7, ["--change-log", "none"]).out.reason,
+    "ticked-no-log",
+  );
+});
+
+test("Test C — --change-log inside .git, direct or nested, is a usage error, nothing written (task.342)", (t) => {
+  for (const rel of [".git/info/history.md", "sub/.git/h.md"]) {
+    const sb = withHistory(t, NO_LOG, HIST_ONE);
+    const target = path.join(sb.dir, rel);
+    mkdirSync(path.dirname(target), { recursive: true });
+    writeFileSync(target, HIST_ONE);
+    assertRefused(sb, rel, target, /inside a \.git directory/);
+  }
+});
+
+test("Test D — --change-log under .GIT is a usage error: the segment compares lower-case (task.342)", (t) => {
+  // Linux only: on a case-insensitive filesystem .GIT is the sandbox's .git, and
+  // mkdirSync would throw EEXIST. CI is Linux.
+  const sb = withHistory(t, NO_LOG, HIST_ONE);
+  const target = path.join(sb.dir, ".GIT", "h.md");
+  mkdirSync(path.dirname(target), { recursive: true });
+  writeFileSync(target, HIST_ONE);
+  assertRefused(sb, ".GIT/h.md", target, /inside a \.git directory/);
+});
+
+test("Test E — --change-log through a symlink into .git is a usage error: the resolved path is checked (task.342)", (t) => {
+  const sb = withHistory(t, NO_LOG, HIST_ONE);
+  symlinkSync(path.join(sb.dir, ".git"), path.join(sb.dir, "logs"));
+  const target = path.join(sb.dir, ".git", "history.md");
+  writeFileSync(target, HIST_ONE);
+  assertRefused(sb, "logs/history.md", target, /inside a \.git directory/);
+});
+
+test("Test F — .github/, git/ and .gitignore-notes.md are not .git segments and still tick (task.342 control)", (t) => {
+  for (const rel of [
+    ".github/history.md",
+    "git/history.md",
+    ".gitignore-notes.md",
+  ]) {
+    const sb = withHistory(t, NO_LOG, HIST_ONE);
+    const target = path.join(sb.dir, rel);
+    mkdirSync(path.dirname(target), { recursive: true });
+    writeFileSync(target, HIST_ONE);
+    assert.equal(
+      tick(sb, "T1", 7, ["--change-log", rel]).out.reason,
+      "ticked",
+      rel,
+    );
+  }
+});
+
 test("path mode: a prose Change Log heading before the tabled one → the tabled one is the log (T341-QA-4)", (t) => {
   const hist = [
     "# History",

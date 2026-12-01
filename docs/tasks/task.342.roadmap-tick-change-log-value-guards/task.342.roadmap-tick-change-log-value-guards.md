@@ -5,7 +5,7 @@ type: task
 description: "roadmap-tick.js refuses, as usage (exit 2) before any read or write, a --change-log path with a .git segment and a case variant of the none keyword; today the first ticks with an unstaged log row and the second fails unreadable, or silently logs into a file named NONE."
 tags: [develop-next, develop-batch, tick, roadmap, security-review-follow-up]
 category: infrastructure
-status: ready-for-development
+status: ready-for-review
 priority: Medium
 risk_level: low
 created: 2026-12-01
@@ -19,7 +19,7 @@ github_issue: 987
 
 **GitHub Issue**: [#987](https://github.com/Gamaroff/agent-skills/issues/987)
 
-**Status:** Ready for Development
+**Status:** Ready for Review
 **Review**: ✅ All review recommendations from `task.342.review.1.roadmap-tick-change-log-value-guards.md` implemented 2026-12-01
 
 ---
@@ -162,18 +162,18 @@ No other value changes outcome, and unset mode is untouched.
 
 ### Phase 1: refuse a mis-cased keyword (Risk: Low)
 
-- [ ] Add the refusal after `:668`. Its message names the lower-case keyword.
-- [ ] Add the mis-cased keyword to the header comment's `usage` line (`:80`).
-- [ ] Test A: `NONE`, `None` and `nOnE` → `usage`, exit 2, roadmap byte-identical, under a real run
+- [x] Add the refusal after `:668`. Its message names the lower-case keyword.
+- [x] Add the mis-cased keyword to the header comment's `usage` line (`:80`).
+- [x] Test A: `NONE`, `None` and `nOnE` → `usage`, exit 2, roadmap byte-identical, under a real run
       and under `--check`. Include the case where a file named `NONE` is present, which must not be
       read or written.
-- [ ] Test B (a separate `test()`), the control: `none` still answers `ticked-no-log`.
+- [x] Test B (a separate `test()`), the control: `none` still answers `ticked-no-log`.
 
 ### Phase 2: refuse a `.git` segment (Risk: Low; independent of Phase 1)
 
-- [ ] Add the segment check after the containment refusal, on the `realish` paths.
-- [ ] Add the `.git` segment to the header comment's `usage` line (`:80`).
-- [ ] Four refusal tests and one control test, each its own `test()`, so each § 8 mutation turns one
+- [x] Add the segment check after the containment refusal, on the `realish` paths.
+- [x] Add the `.git` segment to the header comment's `usage` line (`:80`).
+- [x] Four refusal tests and one control test, each its own `test()`, so each § 8 mutation turns one
       named test red. Every refusal answers `usage`, exit 2, with the roadmap byte-identical and the
       target file unchanged or not created:
   - Test C: `.git/info/history.md` and a nested `sub/.git/h.md`.
@@ -185,12 +185,12 @@ No other value changes outcome, and unset mode is untouched.
 
 ### Phase 3: docs and bundle (Risk: Low; after Phases 1–2)
 
-- [ ] `docs/reference/configuration.md`: in the `developNext.roadmapChangeLog` row, add that a path
+- [x] `docs/reference/configuration.md`: in the `developNext.roadmapChangeLog` row, add that a path
       under any `.git` directory is refused as `usage`, and that the keyword is lower-case `none`
       (a case variant is `usage`).
-- [ ] `CHANGELOG.md` `[Unreleased]` is empty today: create a `### Changed` subsection (this is a
+- [x] `CHANGELOG.md` `[Unreleased]` is empty today: create a `### Changed` subsection (this is a
       breaking change, § 5) with one entry citing `(task 342)`.
-- [ ] `npm run bundle`, then `npm run bundle:check` clean.
+- [x] `npm run bundle`, then `npm run bundle:check` clean.
 
 ## 7. Files Summary
 
@@ -236,24 +236,24 @@ The review probe ran each mutation over these inputs. Each is caught by the inpu
 
 ### Functional
 
-- [ ] F1: `--change-log` set to `NONE`, `None` or `nOnE` answers `usage`, exit 2, and writes nothing, under a run and under `--check`, including when a file of that name exists (Phase 1).
-- [ ] F2: `--change-log` set to a path with a `.git` segment (direct, nested, `.GIT`, or through a symlink) answers `usage`, exit 2, and writes nothing (Phase 2).
-- [ ] F3: `none`, an ordinary path, `.github/…`, `git/…` and `.gitignore-notes.md` behave exactly as before (controls).
+- [x] F1: `--change-log` set to `NONE`, `None` or `nOnE` answers `usage`, exit 2, and writes nothing, under a run and under `--check`, including when a file of that name exists (Phase 1).
+- [x] F2: `--change-log` set to a path with a `.git` segment (direct, nested, `.GIT`, or through a symlink) answers `usage`, exit 2, and writes nothing (Phase 2).
+- [x] F3: `none`, an ordinary path, `.github/…`, `git/…` and `.gitignore-notes.md` behave exactly as before (controls).
 
 ### Performance
 
-- [ ] P1: no performance bound is claimed; the checks are a string compare and one `path.relative`.
+- [x] P1: no performance bound is claimed; the checks are a string compare and one `path.relative`.
 
 ### Code Quality
 
-- [ ] Q1: each mutation in § 8 turns red only the tests it names (Tests A–F). Record each result in the QA report's mutation table.
-- [ ] Q2: `npm run bundle:check` is clean, and `npm run validate -- skills/develop-next` and `npm run validate -- skills/develop-batch` each exit 0. Run bare, `npm run validate` exits 1 with a usage message. Record both results in the QA report.
+- [x] Q1: each mutation in § 8 turns red only the tests it names (Tests A–F). Record each result in the QA report's mutation table.
+- [x] Q2: `npm run bundle:check` is clean, and `npm run validate -- skills/develop-next` and `npm run validate -- skills/develop-batch` each exit 0. Run bare, `npm run validate` exits 1 with a usage message. Record both results in the QA report.
 - [ ] Q3: the PR's CI run is green (CI-state criterion). Also record the result of the pre-push `CI=true npm run test:remote` run in the QA report.
 
 ### Migration
 
-- [ ] M1: `docs/reference/configuration.md` states both refusals.
-- [ ] M2: `CHANGELOG.md` `[Unreleased]` has the entry, citing `(task 342)`.
+- [x] M1: `docs/reference/configuration.md` states both refusals.
+- [x] M2: `CHANGELOG.md` `[Unreleased]` has the entry, citing `(task 342)`.
 
 ## 10. Risk Assessment
 
@@ -283,6 +283,46 @@ that misfires and keep the other.
 
 **Forward fix:** a message wording problem is fixed forward.
 
+## Implementation Summary
+
+**Completion Date:** 2026-12-01
+
+**Approach.** The tests went in first. Tests A, C, D and E were red on the unchanged engine, and the
+controls B and F were green. Then the two refusals went into `roadmap-tick.js`'s CLI entry, as the
+plan gave them:
+
+- The keyword refusal sits directly after the empty-value check. Any value that is not `none` but
+  lower-cases to `none` is `usage`. `noLog` is unchanged.
+- The segment check sits directly after the containment refusal. The two `realish` results are
+  bound once (`realRoot`, `realLog`), and both checks read them. Any segment of
+  `path.relative(realRoot, realLog)` that lower-cases to `.git` is `usage`.
+- The header comment's `usage` line names both refusals.
+
+**Testing Results.**
+
+- `roadmap-tick.test.mjs`: 65/65 pass (6 new: Tests A–F, each its own `test()`, sharing an
+  `assertRefused` helper that checks reason, exit 2, message, the roadmap byte-identical and the
+  target unchanged, under a run and under `--check`).
+- The § 8 mutations were applied with the edit tool and reverted. Each turned red only the test it names:
+
+| Mutation | Red |
+| --- | --- |
+| keyword refusal never matches | Test A only |
+| segment check never matches | Tests C, D, E |
+| segments compared without lower-casing | Test D only |
+| `.git` matched as a prefix | Test F only |
+| check on the unresolved `abs` | Test E only |
+
+- `npm run bundle` refreshed `skills/develop-next/references/roadmap-tick.js` and
+  `skills/develop-batch/references/roadmap-tick.js`. `npm run bundle:check` reports 129 skills and 0
+  problems. `npm run validate -- skills/develop-next` and `-- skills/develop-batch` both exit 0.
+- `changelog-cites.sh task.342` exits 0.
+- `CI=true npm run test:remote` (`ci:fast` on the LAN server): 9383 tests, 9380 pass, 0 fail, 3
+  skipped. The first run failed `format:check` on the test file, and `prettier --write` fixed it.
+  Q3's PR-CI half is graded at the PR.
+
+**Deferred Work.** None.
+
 ## Change Log
 
 <!-- change-log-start -->
@@ -292,14 +332,15 @@ that misfires and keep the other.
 | 2026-12-01 | 1.0     | Initial draft | create-task |
 | 2026-12-01 | 1.1     | Review passed (9/10): tests split so each mutation reddens one test; validate names its two skills; CI criterion graded on the PR's CI; header line :80, `### Changed`, :754 witness and its grep added; gitignored/submodule paths out of scope | review-task |
 | 2026-12-01 |         | Status → ready-for-development | review-task |
+| 2026-12-01 |         | Implemented — 6 files (2 bundled copies), 6 tests; status → ready-for-review | develop |
 
 <!-- change-log-end -->
 
 ## Progress Tracking
 
-- [ ] Phase 1: mis-cased keyword refused
-- [ ] Phase 2: `.git` segment refused
-- [ ] Phase 3: docs and bundle
+- [x] Phase 1: mis-cased keyword refused
+- [x] Phase 2: `.git` segment refused
+- [x] Phase 3: docs and bundle
 
 QA artifacts will land in this directory: `task.342.qa.{N}.roadmap-tick-change-log-value-guards.md`,
 `task.342.gate.{N}.roadmap-tick-change-log-value-guards.yml`, and bug reports as
