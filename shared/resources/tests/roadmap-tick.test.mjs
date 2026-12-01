@@ -1313,6 +1313,19 @@ test("path mode crash state: the engine fails between its writes → partial-wri
   assert.equal(leadRows(readFileSync(hist, "utf8"), "T1", 7).length, 1);
 });
 
+test("partial-write, the documented develop-next recovery: discard the log edit, re-run from clean → ticked, one log row (T341-QA-7)", (t) => {
+  const run = tickWithRoadmapUnwritable(t);
+  if (!run) return t.skip("root ignores directory modes");
+  const { sb, hist, r } = run;
+  assert.equal(r.out.reason, "partial-write", JSON.stringify(r.out));
+  assert.match(r.out.message, /discard the edit/);
+  writeFileSync(hist, HIST_ONE); // what `git checkout -- <log file>` leaves
+  const again = tick(sb, "T1", 7, ["--change-log", "logs/history.md"]);
+  assert.equal(again.out.reason, "ticked");
+  assert.match(readFileSync(sb.file, "utf8"), /- \[x\] \*\*T1\*\*/);
+  assert.equal(leadRows(readFileSync(hist, "utf8"), "T1", 7).length, 1);
+});
+
 test("path mode writes the log before the roadmap (the crash order the re-run finishes)", (t) => {
   const run = tickWithRoadmapUnwritable(t);
   if (!run) return t.skip("root ignores directory modes");
@@ -1342,12 +1355,16 @@ test("a failed FIRST write is still `unreadable` and leaves both files untouched
   assert.equal(readFileSync(sb.file, "utf8"), NO_LOG);
 });
 
-test("--change-log outside the repository is refused before anything is read or written: absolute, ../ and a symlink out (T341-QA-2)", (t) => {
+test("--change-log outside the repository is refused before anything is written, and the outside file is never read: absolute, ../ and a symlink out (T341-QA-2)", (t) => {
   const outside = mkdtempSync(path.join(os.tmpdir(), "roadmap-tick-out-"));
   t.after(() => rmSync(outside, { recursive: true, force: true }));
   const out = path.join(outside, "history.md");
   writeFileSync(out, HIST_ONE);
   const sb = withHistory(t, NO_LOG, HIST_ONE);
+  // Pin the repository root to the sandbox (T341-QA-6): without its own .git,
+  // repoRoot walks up and, under a TMPDIR inside some git repository, finds that
+  // repository — which contains `outside` too, so nothing is refused.
+  mkdirSync(path.join(sb.dir, ".git"));
   symlinkSync(outside, path.join(sb.dir, "escape"));
   for (const value of [out, path.relative(sb.dir, out), "escape/history.md"]) {
     const r = tick(sb, "T1", 7, ["--change-log", value]);
@@ -1393,6 +1410,34 @@ test("path mode: a prose Change Log heading before the tabled one → the tabled
   const r = tick(sb, "T1", 7, ["--change-log", HIST_REL]);
   assert.equal(r.out.reason, "ticked", JSON.stringify(r.out));
   assert.equal(leadRows(readFileSync(sb.hist, "utf8"), "T1", 7).length, 1);
+});
+
+test("unset mode keeps its rule: a prose `## Change Log` in the roadmap is no-change-log, even with a tabled Change Log later (T341 QA cycle 2)", (t) => {
+  // The roadmap moved its log elsewhere and left a note; an epic section further
+  // down keeps its own small Change Log table. Unset mode must not append the
+  // tick row to that epic's table: it refuses, and the operator sets the key.
+  const roadmap = [
+    ...ROWS,
+    "## Change Log",
+    "",
+    "Moved to roadmap-history.md.",
+    "",
+    "## Epic notes",
+    "",
+    "### Change Log",
+    "",
+    "| Date | Change |",
+    "| --- | --- |",
+    "| 2026-01-01 | Epic created |",
+    "",
+  ].join("\n");
+  const sb = sandbox(t, roadmap);
+  for (const extra of [[], ["--check"]]) {
+    const r = tick(sb, "T1", 7, extra);
+    assert.equal(r.out.reason, "no-change-log", JSON.stringify(extra));
+    assert.equal(r.status, 1);
+  }
+  assert.equal(readFileSync(sb.file, "utf8"), roadmap);
 });
 
 test("--check matches a real run in path mode: would-tick ↔ ticked, already ↔ already", (t) => {

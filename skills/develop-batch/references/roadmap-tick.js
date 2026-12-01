@@ -235,18 +235,23 @@ function fencedLines(lines) {
 
 /**
  * Locate the Change Log table: the first `## Change Log` heading (any depth,
- * optional numbering) that has a table under it, that table's header row —
- * prose may sit between — and the end of that table. Headings and tables inside a code fence
+ * optional numbering), then the first header row after it — prose may sit
+ * between — and the end of that table. Headings and tables inside a code fence
  * are not the log (T337-QA-1). Returns null when there is none.
+ *
+ * `skipTableless` (path mode only) passes over a Change Log heading with no
+ * table and takes the first that has one — the rule countChangeLogs counts by,
+ * so a count of 1 always finds that one (task.341 QA cycle 1, T341-QA-4).
+ * Unset mode keeps the first heading: it has no count guarding it, and a
+ * roadmap whose `## Change Log` is a "moved elsewhere" note must refuse, not
+ * log into some later section's table (task.341 QA cycle 2, T341-QA-5).
  */
-function findChangeLog(lines) {
+function findChangeLog(lines, { skipTableless = false } = {}) {
   const fenced = fencedLines(lines);
   for (let i = 0; i < lines.length; i++) {
     if (fenced[i] || !isChangeLogHeading(lines[i])) continue;
-    // The first heading that HAS a table — the rule countChangeLogs counts by,
-    // so a count of 1 always finds that one (task.341 QA cycle 1, T341-QA-4).
     const log = changeLogAt(lines, i, fenced);
-    if (log) return log;
+    if (log || !skipTableless) return log;
   }
   return null;
 }
@@ -468,7 +473,7 @@ function tickRoadmap(text, opts, parseRoadmap) {
       `the Change Log file holds ${countChangeLogs(logLines)} Change Log tables — which one is the log is not decidable here; point roadmapChangeLog at a file with one, or set it to none`,
       { line: row.line },
     );
-  const log = findChangeLog(logLines);
+  const log = findChangeLog(logLines, { skipTableless: mode === "file" });
   if (!log)
     return fail(
       "no-change-log",
@@ -701,8 +706,9 @@ async function main(argv = process.argv.slice(2)) {
   else if (o.changeLog !== undefined) {
     const root = repoRoot(path.dirname(path.resolve(o.file)));
     const abs = path.resolve(root, o.changeLog);
-    // Inside the repository or refused, before anything is read or written
-    // (task.341 QA cycle 1, T341-QA-2): an absolute or `..` value, or a symlink
+    // Inside the repository or refused, before the log file is read and before
+    // anything is written (task.341 QA cycle 1, T341-QA-2; the roadmap and
+    // the note files are read above, T341-QA-8): an absolute or `..` value, or a symlink
     // that leaves the tree, would be written there and then fail at `git add`.
     if (!inside(realish(root), realish(abs)))
       return usage(
@@ -772,7 +778,7 @@ async function main(argv = process.argv.slice(2)) {
       return emit(json, {
         reason: "partial-write",
         exitCode: 1,
-        message: `wrote ${writes[0][0]}, then could not write ${file}: ${err.message} — re-run the tick once the file is writable; it finishes the tick without a second Change Log row. Do not tick by hand`,
+        message: `wrote ${writes[0][0]}, then could not write ${file}: ${err.message} — re-run the tick once the file is writable (it adds no second Change Log row), or discard the edit to ${writes[0][0]} and re-run from clean. Do not tick by hand`,
         ...(logFile ? { changeLogFile: result.changeLogFile } : {}),
       });
     if (err)

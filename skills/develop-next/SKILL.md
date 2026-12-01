@@ -495,7 +495,7 @@ Every command below branches on `VCS` (resolved in Step 0). The GitHub path is u
              --change-file .claude/state/tick-change.md --author Claude --wording accepted \
              "${CL_ARGS[@]}" --json; RC=$?
            rm -f .claude/state/tick-note.md .claude/state/tick-change.md
-           [ "$RC" -eq 0 ] || { echo "HALT: roadmap-tick.js refused (exit $RC) — nothing committed"; exit 1; }
+           [ "$RC" -eq 0 ] || { echo "HALT: roadmap-tick.js refused (exit $RC) — nothing committed. On partial-write, the log file is written and uncommitted: discard it (git checkout -- the roadmapChangeLog file), then resume. Never tick by hand"; exit 1; }
            git add "${ADD[@]}" && git commit -q -m "docs(roadmap): tick $ITEM [x] — accepted in PR #$PR" \
              || { echo "HALT: the tick commit failed"; exit 1; }
          else
@@ -1000,8 +1000,11 @@ arm's `already`).
    `version-unparseable`, `unreadable`, `self-check-failed`) → **HALT** with the engine's `message`: it
    wrote nothing, and the operator ticks by hand. `partial-write` (path mode only) is the one exit 1
    that wrote something: the log row landed and the roadmap write failed. **HALT** with its `message`,
-   and do **not** tick by hand — a hand tick adds a second Change Log row. Once the roadmap is
-   writable, re-run this step: the engine sees the log row already present and ticks the row alone. `no-change-log` on a roadmap that keeps no Change Log
+   and do **not** tick by hand — a hand tick adds a second Change Log row. The recovery is to
+   discard the log file's edit (`git checkout -- <roadmapChangeLog>`), make the roadmap writable, and
+   resume. A resume with the edit still there halts at Step 0.1 b's `uncommitted` check before it
+   reaches this step; once the edit is discarded, this step runs again from a clean tree and writes
+   the log row once. `no-change-log` on a roadmap that keeps no Change Log
    is cured by setting `developNext.roadmapChangeLog` (`none`, or the history file's path), not by hand. Column layout, version numbering and the row marker are the engine's, not the agent's:
    the table is appended in the layout it already has and is never reshaped.
 2. If an epic completed: update the roadmap's status-snapshot table and the epic's section header the same way previously completed epics are recorded.
