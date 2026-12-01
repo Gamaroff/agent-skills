@@ -5,11 +5,13 @@ type: task
 description: "roadmap-tick.js refuses, as usage (exit 2) before any read or write, a --change-log path with a .git segment and a case variant of the none keyword; today the first ticks with an unstaged log row and the second fails unreadable, or silently logs into a file named NONE."
 tags: [develop-next, develop-batch, tick, roadmap, security-review-follow-up]
 category: infrastructure
-status: planned
+status: accepted
 priority: Medium
 risk_level: low
 created: 2026-12-01
 updated: 2026-12-01
+completed_date: 2026-12-01
+pr_number: 989
 assignee: Claude
 estimated_effort_hours: 4
 github_issue: 987
@@ -19,7 +21,8 @@ github_issue: 987
 
 **GitHub Issue**: [#987](https://github.com/Gamaroff/agent-skills/issues/987)
 
-**Status:** Planned
+**Status:** Accepted
+**Review**: ✅ All review recommendations from `task.342.review.1.roadmap-tick-change-log-value-guards.md` implemented 2026-12-01
 
 ---
 
@@ -38,8 +41,8 @@ both a `usage` refusal (exit 2) raised before anything is read or written:
 `shared/resources/tests/roadmap-tick.test.mjs` that are mutation-proven; the configuration reference
 and CHANGELOG updated.
 
-**Outcome:** every `--change-log` value is either acted on as documented or refused with a message
-that names the fix.
+**Outcome:** neither of these two values reaches a write any more. Each is refused with a message
+that names the fix. (Gitignored and submodule paths are out of scope: see § 4.)
 
 Source: the two owner questions in the task.341 DoD security review
 (`../task.341.roadmap-tick-change-log-mode/task.341.dod.1.roadmap-tick-change-log-mode.md`,
@@ -76,8 +79,12 @@ All three are measured by running the engine (probe in § 3, run on 2026-12-01 a
 - The empty-value refusal is `:668` (`--change-log needs a path or none`).
 - The call sites compare the keyword literally and case-sensitively. Witnesses:
   `skills/develop-next/SKILL.md:177` and `:1015`, `skills/develop-batch/SKILL.md:672`
-  (`case "<roadmapChangeLog>" in ""|none)`), and `skills/develop-next/SKILL.md:450` (`[ "$CL" = none ]`).
+  (`case "<roadmapChangeLog>" in ""|none)`), `skills/develop-next/SKILL.md:450` (`[ "$CL" = none ]`),
+  and `skills/develop-next/SKILL.md:754`. Line 754 is the merge-refusal arm. It runs only once a tick
+  commit is recorded, so the engine has already refused the value.
   Each of these treats `NONE` as a path: it would pass `--log-file NONE` and stage `NONE`.
+  Search: `git grep -nE '(roadmapChangeLog|\$CL|CHANGE_LOG)[^|]*\bnone\b|""\|none\)' -- 'skills/*/SKILL.md' 'shared/resources/*.md' 'shared/resources/*.js'`
+  (excluding `references/` copies).
 - The develop-next Step 0 dirty check (`SKILL.md:177-179`) runs `git diff --quiet HEAD --` on the
   value. Measured: it exits 0 for `NONE`, `.git/info/history.md` and `docs/x/.git/h.md`. So it raises
   no false "uncommitted" HALT, and the engine is the first place either value is refused.
@@ -124,7 +131,8 @@ containment already refuses it.
 
 ### In Scope
 
-✅ The two refusals in `shared/resources/roadmap-tick.js`, plus its header comment if it lists the reasons.
+✅ The two refusals in `shared/resources/roadmap-tick.js`, plus its header comment's `usage` line (`:80`),
+which today lists only the outside-the-repository refusal.
 ✅ Tests in `shared/resources/tests/roadmap-tick.test.mjs`, with controls.
 ✅ `docs/reference/configuration.md` (`developNext.roadmapChangeLog` row) and `CHANGELOG.md` `[Unreleased]`.
 ✅ `npm run bundle` to refresh the bundled `references/roadmap-tick.js` copies.
@@ -136,6 +144,8 @@ accepted them. A guard there would be a second definition of the rule.
 ❌ A Step 0 configuration check in develop-next. The engine refusal at the first tick writes nothing and names the fix.
 ❌ T341-QA-10 and T341-QA-11 (task.341 Deferred Work, low wording findings). They concern different text.
 ❌ Editing the accepted task.341 document.
+❌ A gitignored path, or a path inside a submodule. The log row is not staged there either, but
+`git add` fails loudly, so the failure is not silent.
 
 ## 5. Breaking Changes
 
@@ -154,31 +164,40 @@ No other value changes outcome, and unset mode is untouched.
 
 ### Phase 1: refuse a mis-cased keyword (Risk: Low)
 
-- [ ] Add the refusal after `:668`. Its message names the lower-case keyword.
-- [ ] Tests: `NONE`, `None` and `nOnE` → `usage`, exit 2, roadmap byte-identical, under a real run and
-      under `--check`. One more with a file named `NONE` present, which must not be read or written.
-      Control: `none` still answers `ticked-no-log`.
+- [x] Add the refusal after `:668`. Its message names the lower-case keyword.
+- [x] Add the mis-cased keyword to the header comment's `usage` line (`:80`).
+- [x] Test A: `NONE`, `None` and `nOnE` → `usage`, exit 2, roadmap byte-identical, under a real run
+      and under `--check`. Include the case where a file named `NONE` is present, which must not be
+      read or written.
+- [x] Test B (a separate `test()`), the control: `none` still answers `ticked-no-log`.
 
 ### Phase 2: refuse a `.git` segment (Risk: Low; independent of Phase 1)
 
-- [ ] Add the segment check after the containment refusal, on the `realish` paths.
-- [ ] Tests: `.git/info/history.md`, a nested `sub/.git/h.md`, `.GIT/h.md`, and a symlink
-      `logs → .git` used as `logs/history.md` → `usage`, exit 2, roadmap byte-identical, the target
-      file unchanged or not created. Controls: `.github/history.md`, `git/history.md` and
-      `.gitignore-notes.md` (each with a Change Log table) tick.
+- [x] Add the segment check after the containment refusal, on the `realish` paths.
+- [x] Add the `.git` segment to the header comment's `usage` line (`:80`).
+- [x] Four refusal tests and one control test, each its own `test()`, so each § 8 mutation turns one
+      named test red. Every refusal answers `usage`, exit 2, with the roadmap byte-identical and the
+      target file unchanged or not created:
+  - Test C: `.git/info/history.md` and a nested `sub/.git/h.md`.
+  - Test D: `.GIT/h.md`. Linux only: on a case-insensitive filesystem `mkdirSync(".GIT")` throws
+    EEXIST beside the sandbox's `.git`. CI is Linux.
+  - Test E: a symlink `logs → .git`, used as `logs/history.md`.
+  - Test F (the control): `.github/history.md`, `git/history.md` and `.gitignore-notes.md`, each with a
+    Change Log table, each tick.
 
 ### Phase 3: docs and bundle (Risk: Low; after Phases 1–2)
 
-- [ ] `docs/reference/configuration.md`: in the `developNext.roadmapChangeLog` row, add that a path
+- [x] `docs/reference/configuration.md`: in the `developNext.roadmapChangeLog` row, add that a path
       under any `.git` directory is refused as `usage`, and that the keyword is lower-case `none`
       (a case variant is `usage`).
-- [ ] `CHANGELOG.md` `[Unreleased]`: one entry citing `(task 342)`.
-- [ ] `npm run bundle`, then `npm run bundle:check` clean.
+- [x] `CHANGELOG.md` `[Unreleased]` is empty today: create a `### Changed` subsection (this is a
+      breaking change, § 5) with one entry citing `(task 342)`.
+- [x] `npm run bundle`, then `npm run bundle:check` clean.
 
 ## 7. Files Summary
 
 Core implementation:
-1. ✅ `shared/resources/roadmap-tick.js`: the two refusals.
+1. ✅ `shared/resources/roadmap-tick.js`: the two refusals, and the header comment's `usage` line (`:80`).
 
 Tests:
 2. ✅ `shared/resources/tests/roadmap-tick.test.mjs`: Phase 1 and 2 tests, with controls.
@@ -205,11 +224,13 @@ containment never fires on it.
 
 | Mutation | Test that must go red |
 | --- | --- |
-| delete the keyword refusal | the `NONE` tests (`unreadable`, or `ticked` with the file present) |
-| delete the segment check | every `.git` test |
-| run the segment check on the unresolved path (`abs`, not `realish`) | only the symlink test |
-| compare segments without lower-casing | only the `.GIT` test |
-| match `.git` as a prefix, not a whole segment | the `.github` / `.gitignore-notes.md` controls |
+| delete the keyword refusal | Test A only (`unreadable`, or `ticked` with the file present) |
+| delete the segment check | Tests C, D and E |
+| run the segment check on the unresolved path (`abs`, not `realish`) | Test E only (the symlink) |
+| compare segments without lower-casing | Test D only (`.GIT`) |
+| match `.git` as a prefix, not a whole segment | Test F only (the `.github` / `.gitignore-notes.md` controls) |
+
+The review probe ran each mutation over these inputs. Each is caught by the input named above.
 
 **Regression:** the full suite under `CI=true` via `npm run test:remote`.
 
@@ -217,24 +238,24 @@ containment never fires on it.
 
 ### Functional
 
-- [ ] F1: `--change-log` set to `NONE`, `None` or `nOnE` answers `usage`, exit 2, and writes nothing, under a run and under `--check`, including when a file of that name exists (Phase 1).
-- [ ] F2: `--change-log` set to a path with a `.git` segment (direct, nested, `.GIT`, or through a symlink) answers `usage`, exit 2, and writes nothing (Phase 2).
-- [ ] F3: `none`, an ordinary path, `.github/…`, `git/…` and `.gitignore-notes.md` behave exactly as before (controls).
+- [x] F1: `--change-log` set to `NONE`, `None` or `nOnE` answers `usage`, exit 2, and writes nothing, under a run and under `--check`, including when a file of that name exists (Phase 1).
+- [x] F2: `--change-log` set to a path with a `.git` segment (direct, nested, `.GIT`, or through a symlink) answers `usage`, exit 2, and writes nothing (Phase 2).
+- [x] F3: `none`, an ordinary path, `.github/…`, `git/…` and `.gitignore-notes.md` behave exactly as before (controls).
 
 ### Performance
 
-- [ ] P1: no performance bound is claimed; the checks are a string compare and one `path.relative`.
+- [x] P1: no performance bound is claimed; the checks are a string compare and one `path.relative`.
 
 ### Code Quality
 
-- [ ] Q1: each mutation in § 8 turns red only the test it names. Record each result in the QA report.
-- [ ] Q2: `npm run bundle:check` is clean and `npm run validate` passes.
-- [ ] Q3: the full suite passes under `CI=true` (`npm run test:remote`).
+- [x] Q1: each mutation in § 8 turns red only the tests it names (Tests A–F). Record each result in the QA report's mutation table.
+- [x] Q2: `npm run bundle:check` is clean, and `npm run validate -- skills/develop-next` and `npm run validate -- skills/develop-batch` each exit 0. Run bare, `npm run validate` exits 1 with a usage message. Record both results in the QA report.
+- [ ] Q3: the PR's CI run is green (CI-state criterion). Also record the result of the pre-push `CI=true npm run test:remote` run in the QA report.
 
 ### Migration
 
-- [ ] M1: `docs/reference/configuration.md` states both refusals.
-- [ ] M2: `CHANGELOG.md` `[Unreleased]` has the entry, citing `(task 342)`.
+- [x] M1: `docs/reference/configuration.md` states both refusals.
+- [x] M2: `CHANGELOG.md` `[Unreleased]` has the entry, citing `(task 342)`.
 
 ## 10. Risk Assessment
 
@@ -264,21 +285,110 @@ that misfires and keep the other.
 
 **Forward fix:** a message wording problem is fixed forward.
 
+## Implementation Summary
+
+**Completion Date:** 2026-12-01
+
+**Approach.** The tests went in first. Tests A, C, D and E were red on the unchanged engine, and the
+controls B and F were green. Then the two refusals went into `roadmap-tick.js`'s CLI entry, as the
+plan gave them:
+
+- The keyword refusal sits directly after the empty-value check. Any value that is not `none` but
+  lower-cases to `none` is `usage`. `noLog` is unchanged.
+- The segment check sits directly after the containment refusal. The two `realish` results are
+  bound once (`realRoot`, `realLog`), and both checks read them. Any segment of
+  `path.relative(realRoot, realLog)` that lower-cases to `.git` is `usage`.
+- The header comment's `usage` line names both refusals.
+
+**Testing Results.**
+
+- `roadmap-tick.test.mjs`: 65/65 pass (6 new: Tests A–F, each its own `test()`, sharing an
+  `assertRefused` helper that checks reason, exit 2, message, the roadmap byte-identical and the
+  target unchanged, under a run and under `--check`).
+- The § 8 mutations were applied with the edit tool and reverted. Each turned red only the test it names:
+
+| Mutation | Red |
+| --- | --- |
+| keyword refusal never matches | Test A only |
+| segment check never matches | Tests C, D, E |
+| segments compared without lower-casing | Test D only |
+| `.git` matched as a prefix | Test F only |
+| check on the unresolved `abs` | Test E only |
+
+- `npm run bundle` refreshed `skills/develop-next/references/roadmap-tick.js` and
+  `skills/develop-batch/references/roadmap-tick.js`. `npm run bundle:check` reports 129 skills and 0
+  problems. `npm run validate -- skills/develop-next` and `-- skills/develop-batch` both exit 0.
+- `changelog-cites.sh task.342` exits 0.
+- `CI=true npm run test:remote` (`ci:fast` on the LAN server): 9383 tests, 9380 pass, 0 fail, 3
+  skipped. The first run failed `format:check` on the test file, and `prettier --write` fixed it.
+  Q3's PR-CI half is graded at the PR.
+
+**Deferred Work.** None.
+
+## QA Testing Results
+
+**QA Status**: PASS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-01
+**Quality Score**: 100/100
+**Gate Decision**: PASS
+
+### QA Report
+- **Full Report**: [task.342.qa.1.roadmap-tick-change-log-value-guards.md](./task.342.qa.1.roadmap-tick-change-log-value-guards.md)
+- **Gate File**: [task.342.gate.1.roadmap-tick-change-log-value-guards.yml](./task.342.gate.1.roadmap-tick-change-log-value-guards.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 65
+- **Phases Verified**: 3/3
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+No open findings. The probe engine executed 11 cases (`engages`, 0 escaped; the base engine reads `absent`), and the 5 of 5 § 8 mutations each redden only the named test. One advisory cleanup (T342-CR-1): the Test D comment gives the wrong reason it is Linux-only.
+
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.342.qa.1.roadmap-tick-change-log-value-guards.md`
+**Gate File**: `task.342.gate.1.roadmap-tick-change-log-value-guards.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100
+
+All Definition of Done criteria have been verified:
+
+✅ **Acceptance Criteria:** 9/9 — F1–F3, P1, Q1–Q2, M1–M2 with code and test evidence; Q3 graded from CI reading 1 (SUCCESS @ `0e03ed357162`, 6 checks)
+✅ **Tests:** Tests A–F in `shared/resources/tests/roadmap-tick.test.mjs` (65/65), each § 8 mutation reddens only its named test
+✅ **PR Review:** PR #989; Step 5c review APPROVE, 0 findings
+✅ **Documentation:** `docs/reference/configuration.md` row and `CHANGELOG.md` `[Unreleased]` entry citing `(task 342)`
+✅ **Security Review:** ✅ PASS — boundary probed, 25 cases across a run and a `--check` control, 0 reproduced, 0 escapes
+⚠️ **Compliance Review:** NOT_APPLICABLE — internal CLI validation, no personal, payment, UI or health data
+
+**Owner recommendations (not gaps):** T342-CR-1 (Test D comment reason); a whitespace-padded `none ` still takes the path branch — consider trimming before the keyword test.
+
+**Detailed Verification Log:** See `task.342.dod.1.roadmap-tick-change-log-value-guards.md` for complete verification evidence and timestamps.
+
+**Task marked as ACCEPTED on:** 2026-12-01
+<!-- change-log-start -->
 ## Change Log
 
-<!-- change-log-start -->
-
-| Date       | Version | Description   | Author      |
-| ---------- | ------- | ------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-01 | 1.0     | Initial draft | create-task |
-
+| 2026-12-01 | 1.1     | Review passed (9/10): tests split so each mutation reddens one test; validate names its two skills; CI criterion graded on the PR's CI; header line :80, `### Changed`, :754 witness and its grep added; gitignored/submodule paths out of scope | review-task |
+| 2026-12-01 |         | Status → ready-for-development | review-task |
+| 2026-12-01 |         | Implemented — 6 files (2 bundled copies), 6 tests; status → ready-for-review | develop |
+| 2026-12-01 |         | QA gate PASS (100/100) — 0 findings, 1 advisory cleanup | qa-task |
+| 2026-12-01 | 1.2 | DoD passed — accepted (PR #989) | finalise |
 <!-- change-log-end -->
 
 ## Progress Tracking
 
-- [ ] Phase 1: mis-cased keyword refused
-- [ ] Phase 2: `.git` segment refused
-- [ ] Phase 3: docs and bundle
+- [x] Phase 1: mis-cased keyword refused
+- [x] Phase 2: `.git` segment refused
+- [x] Phase 3: docs and bundle
 
 QA artifacts will land in this directory: `task.342.qa.{N}.roadmap-tick-change-log-value-guards.md`,
 `task.342.gate.{N}.roadmap-tick-change-log-value-guards.yml`, and bug reports as

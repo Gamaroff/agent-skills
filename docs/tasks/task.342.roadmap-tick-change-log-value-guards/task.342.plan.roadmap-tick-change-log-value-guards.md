@@ -56,7 +56,10 @@ check: the symlink test and its mutation hold that.
 - `docs/reference/configuration.md`, the `developNext.roadmapChangeLog` row, beside the outside-the-repository
   sentence: "A path under any `.git` directory (including through a symlink) is refused as `usage`: git
   never stages it. The keyword is lower-case `none`; `NONE` or another case variant is `usage`."
-- `CHANGELOG.md` `[Unreleased]`, under Fixed or Changed to match the file's current sections:
+- `roadmap-tick.js` header comment, the `usage` line (`:80`). Add the two new refusals beside the
+  outside-the-repository one.
+- `CHANGELOG.md` `[Unreleased]`, under a new `### Changed` subsection (`[Unreleased]` is empty today,
+  and this is a breaking change):
   "`roadmap-tick.js --change-log` refuses a path inside a `.git` directory and a mis-cased `none` as
   `usage`, exit 2, with nothing written (task 342)."
 - `npm run bundle`, then `npm run bundle:check`.
@@ -89,16 +92,27 @@ test("--change-log NONE / None / nOnE is a usage error, nothing written, even wi
   assert.equal(tick(sb, "T1", 7, ["--change-log", "NONE"]).out.reason, "usage");
   assert.equal(readFileSync(path.join(sb.dir, "NONE"), "utf8"), HIST_ONE);
   assert.equal(readFileSync(sb.file, "utf8"), NO_LOG);
-  // Control: the keyword itself.
+});
+
+// Test B, its own test() so the keyword-refusal mutation reddens Test A alone (task.342 review, Q1).
+test("--change-log none still ticks with no log row (task.342 control)", (t) => {
+  const sb = withHistory(t, NO_LOG, HIST_ONE);
   assert.equal(tick(sb, "T1", 7, ["--change-log", "none"]).out.reason, "ticked-no-log");
 });
 ```
 
-The `.git` test follows the same shape over `.git/info/history.md`, `sub/.git/h.md`, `.GIT/h.md`
-and `logs/history.md`, where `symlinkSync(path.join(sb.dir, ".git"), path.join(sb.dir, "logs"))`.
-Write `HIST_ONE` into each target first, then assert it is unchanged. Write the controls the same way:
-`.github/history.md`, `git/history.md` and `.gitignore-notes.md` must each answer `ticked`. Use a fresh
-sandbox per control, because one tick changes the row.
+The `.git` cases are four separate `test()`s plus one control `test()` (Tests C–F in task § 6), so each
+§ 8 mutation reddens only the test it names:
+
+- **Test C:** `.git/info/history.md` and `sub/.git/h.md` (`mkdirSync` the parents).
+- **Test D:** `.GIT/h.md`. This works on Linux only: on a case-insensitive filesystem the `.GIT`
+  `mkdirSync` throws EEXIST, because `sandbox()` has already made `.git`.
+- **Test E:** `logs/history.md`, where `symlinkSync(path.join(sb.dir, ".git"), path.join(sb.dir, "logs"))`.
+- **Test F (controls):** `.github/history.md`, `git/history.md` and `.gitignore-notes.md` must each
+  answer `ticked`. `mkdirSync` the directories. Use a fresh sandbox per control, because one tick
+  changes the row.
+
+In each refusal test, write `HIST_ONE` into the target first, then assert it is unchanged.
 
 Confirm each new test is red on the current engine before Phase 1 or 2 lands, then run the § 8
 mutations.

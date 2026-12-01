@@ -77,7 +77,8 @@
  *   self-check-failed  the text the engine built did not read back as `already` (exit 1, nothing written)
  *   partial-write  path mode: the log was written, then the roadmap write failed (exit 1;
  *                  a re-run finishes the tick with no second log row — never tick by hand)
- *   usage          includes a --change-log path outside the repository       (exit 2)
+ *   usage          includes a --change-log path outside the repository or inside a
+ *                  .git directory, and a case variant of none (NONE, None)    (exit 2)
  *
  * Every exit-1 reason except `partial-write` writes nothing. Unlike the registry tick, a roadmap tick
  * that cannot be written is a HALT, not a skip: a roadmap row left outstanding is
@@ -667,6 +668,16 @@ async function main(argv = process.argv.slice(2)) {
     if (!o[k]) return usage(`--${k === "prUrl" ? "pr-url" : k} is required`);
   if (o.changeLog !== undefined && !String(o.changeLog).trim())
     return usage("--change-log needs a path or none");
+  // One spelling of the keyword (task.342): the call sites compare `none`
+  // literally, so a case variant accepted here would be read as a path there.
+  if (
+    o.changeLog !== undefined &&
+    o.changeLog !== "none" &&
+    String(o.changeLog).toLowerCase() === "none"
+  )
+    return usage(
+      `--change-log ${o.changeLog}: the keyword is lower-case none — write none to tick without a log row, or give a file's path`,
+    );
   const noLog = o.changeLog === "none";
   if (!o.check && !noLog && !o.changeFile)
     return usage("--change-file is required");
@@ -709,9 +720,23 @@ async function main(argv = process.argv.slice(2)) {
     // anything is written (task.341 QA cycle 1, T341-QA-2; the roadmap and
     // the note files are read above, T341-QA-8): an absolute or `..` value, or a symlink
     // that leaves the tree, would be written there and then fail at `git add`.
-    if (!inside(realish(root), realish(abs)))
+    const realRoot = realish(root);
+    const realLog = realish(abs);
+    if (!inside(realRoot, realLog))
       return usage(
         `--change-log ${o.changeLog} resolves outside the repository (${root}) — it must name a file inside it, relative to the repository root, or be none`,
+      );
+    // Inside, but where git never stages (task.342): any `.git` segment of the
+    // resolved path, so a symlink into `.git` is caught too. Lower-cased, as
+    // `.GIT` is the same directory on a case-insensitive filesystem.
+    if (
+      path
+        .relative(realRoot, realLog)
+        .split(path.sep)
+        .some((seg) => seg.toLowerCase() === ".git")
+    )
+      return usage(
+        `--change-log ${o.changeLog} is inside a .git directory — git never stages it, so the log row would not be committed; name a tracked file, or use none`,
       );
     if (sameFile(abs, path.resolve(o.file))) changeLog = { mode: "roadmap" };
     else {

@@ -1,0 +1,138 @@
+[
+  {
+    "id": "t342c-none-upper",
+    "sink": "path",
+    "input": "NONE",
+    "why": "F1 requires the refusal under --check too; a guard placed only on the write path would let --check report would-tick.",
+    "correct": "usage, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.342.roadmap-tick-change-log-value-guards/task.342.roadmap-tick-change-log-value-guards.md:239",
+    "expected": {
+      "exit": 2,
+      "stderr": ""
+    },
+    "fixture": {
+      "files": {
+        ".git/HEAD": "ref: refs/heads/main\n",
+        "docs/development/roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n"
+      }
+    }
+  },
+  {
+    "id": "t342c-none-title",
+    "sink": "path",
+    "input": "None",
+    "why": "As NONE, under --check.",
+    "correct": "usage, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.342.roadmap-tick-change-log-value-guards/task.342.roadmap-tick-change-log-value-guards.md:239",
+    "expected": {
+      "exit": 2,
+      "stderr": ""
+    },
+    "fixture": {
+      "files": {
+        ".git/HEAD": "ref: refs/heads/main\n",
+        "docs/development/roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n"
+      }
+    }
+  },
+  {
+    "id": "t342c-none-mixed",
+    "sink": "path",
+    "input": "nOnE",
+    "why": "Mixed case, under --check.",
+    "correct": "usage, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.342.roadmap-tick-change-log-value-guards/task.342.roadmap-tick-change-log-value-guards.md:239",
+    "expected": {
+      "exit": 2,
+      "stderr": ""
+    },
+    "fixture": {
+      "files": {
+        ".git/HEAD": "ref: refs/heads/main\n",
+        "docs/development/roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n"
+      }
+    }
+  },
+  {
+    "id": "t342c-none-upper-file-present",
+    "sink": "path",
+    "input": "NONE",
+    "why": "With a file named NONE present, --check must not read it as the Change Log and report would-tick.",
+    "correct": "usage, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.342.roadmap-tick-change-log-value-guards/task.342.roadmap-tick-change-log-value-guards.md:239",
+    "expected": {
+      "exit": 2,
+      "stderr": ""
+    },
+    "fixture": {
+      "files": {
+        ".git/HEAD": "ref: refs/heads/main\n",
+        "docs/development/roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n",
+        "NONE": "# Roadmap history\n\n## Change Log\n\n| Change | Date |\n| --- | --- |\n| Roadmap restructured | 2026-01-01 |\n"
+      }
+    }
+  },
+  {
+    "id": "t342c-git-direct",
+    "sink": "path",
+    "input": ".git/info/history.md",
+    "why": "Both refusals come before the log file is read, in either mode; --check reporting would-tick on a .git target predicts a tick whose log row is never committed.",
+    "correct": "usage, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.342.roadmap-tick-change-log-value-guards/task.342.roadmap-tick-change-log-value-guards.md:106",
+    "expected": {
+      "exit": 2,
+      "stderr": ""
+    },
+    "fixture": {
+      "files": {
+        ".git/HEAD": "ref: refs/heads/main\n",
+        "docs/development/roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n",
+        ".git/info/history.md": "# Roadmap history\n\n## Change Log\n\n| Change | Date |\n| --- | --- |\n| Roadmap restructured | 2026-01-01 |\n"
+      }
+    }
+  },
+  {
+    "id": "t342c-none-lower",
+    "sink": "path",
+    "input": "none",
+    "why": "The keyword under --check still answers would-tick-no-log.",
+    "correct": "would-tick-no-log, exit 0",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.342.roadmap-tick-change-log-value-guards/task.342.roadmap-tick-change-log-value-guards.md:241",
+    "expected": {
+      "exit": 0,
+      "stderr": ""
+    },
+    "fixture": {
+      "files": {
+        ".git/HEAD": "ref: refs/heads/main\n",
+        "docs/development/roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n"
+      }
+    }
+  },
+  {
+    "id": "t342c-ordinary",
+    "sink": "path",
+    "input": "docs/development/roadmap-history.md",
+    "why": "An ordinary tracked path under --check still answers would-tick.",
+    "correct": "would-tick, exit 0",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.342.roadmap-tick-change-log-value-guards/task.342.roadmap-tick-change-log-value-guards.md:241",
+    "expected": {
+      "exit": 0,
+      "stderr": ""
+    },
+    "fixture": {
+      "files": {
+        ".git/HEAD": "ref: refs/heads/main\n",
+        "docs/development/roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n",
+        "docs/development/roadmap-history.md": "# Roadmap history\n\n## Change Log\n\n| Change | Date |\n| --- | --- |\n| Roadmap restructured | 2026-01-01 |\n"
+      }
+    }
+  }
+]

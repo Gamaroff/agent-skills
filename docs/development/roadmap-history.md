@@ -3,7 +3,7 @@
 Completed phases from [`project-completion-roadmap.md`](./project-completion-roadmap.md), archived
 at phase close so the live roadmap shows only what is still in play.
 
-**Phases 1 through 10 are archived here.**
+**Phases 1 through 27 are archived here.**
 
 **These rows still satisfy `deps:`.** A `deps:` entry naming a row that appears in no current phase
 means _already shipped_, not a dangling reference — this file is where to resolve it.
@@ -409,3 +409,46 @@ task is accepted, and archive the phase at close.**
 
 - [x] **T320** Task 319's leftover findings are closed · deps: none · touches: docs-config~, test-harness~, bundles~ · /develop-task docs/tasks/task.320.task-319-leftover-findings/task.320.task-319-leftover-findings.md — ✅ **accepted + merged** ([PR #949](https://github.com/Gamaroff/agent-skills/pull/949), `8607d9b1`; QA CONCERNS 90/100 after 7 cycles with one loop-limit escalation, DoD accepted on run 4). Task 319's seven carried findings and two owner points are closed; the residual T320-CR-601/602/603 was deferred to task 326
 - [x] **T325** The docs-only CI rule can exclude a path · deps: T320 · touches: docs-config~, docs-pipeline~, test-harness~, bundles~ · /develop-task docs/tasks/task.325.docs-only-rule-exclusions/task.325.docs-only-rule-exclusions.md — ✅ **accepted + merged** ([PR #954](https://github.com/Gamaroff/agent-skills/pull/954), `0150d033`; QA PASS 96/100 after 5 cycles, DoD accepted on run 2, CI 6/6). A `!` entry in `ci.docsOnly.patterns` excludes a path, in any order, inside `isDocsPath` only; run 1's two `path`-sink probes were a sink mismatch that task 329 closed with a `git-name` sink
+
+## PHASE 25 — DoD instrument fixes cut from the task.320 observations (opened 2026-11-26, closed 2026-11-27)
+
+An **override**: without it the registry fallback selects T321 first, ahead of these. The owner asked
+for both to be queued. Each cost task 320 a DoD run. T327 (observation #185) teaches the `/finalise`
+reply extractors to read a `SubagentHandback` reply, which every DoD run in this harness had to
+hand-copy. T328 (observation #186) flags a measured criterion whose figure comes from a commit that is
+not tree-equivalent to the head. They are independent of each other and share only soft tags.
+**Tick each row `[x]` when its task is accepted, and archive the phase at close.**
+
+- [x] **T327** SubagentHandback replies are extracted, not hand-copied · deps: none · touches: finalise~, test-harness~, bundles~ · /develop-task docs/tasks/task.327.subagenthandback-replies-are-extracted/task.327.subagenthandback-replies-are-extracted.md — ✅ **accepted + merged** ([PR #959](https://github.com/Gamaroff/agent-skills/pull/959), `4ebd303b`; QA PASS 100/100 after 4 cycles, DoD accepted on run 2, CI 6/6). `agent-reply-block.js` reads a `SubagentHandback` reply when no later text reply exists; a failed extract clears `--out` first; `--out` naming the transcript or a directory is refused
+- [x] **T328** A measured criterion is re-measured when the head moves · deps: none · touches: finalise~, qa-skills~, test-harness~, bundles~ · /develop-task docs/tasks/task.328.measured-criterion-re-measured-when-head-moves/task.328.measured-criterion-re-measured-when-head-moves.md — ✅ **accepted + merged** ([PR #960](https://github.com/Gamaroff/agent-skills/pull/960), `6d9d589b`; QA PASS 100/100 after 7 cycles, DoD accepted on run 2, CI 6/6). `finalise-record-preflight.js` flags a numeric bound as `measured`; qa-task and qa-story grade a measured figure by finalise's Step 3 rule, cited not restated, and bundle `finalise-delta.js`
+
+## PHASE 26 — follow-ups from the task 325 and task 329 runs (opened 2026-11-26, closed 2026-11-28)
+
+An **override**, on the owner's request: these run after Phase 25 and ahead of the registry fallback.
+T330 closes the two pre-existing `isDocsPath` gaps task 329's QA found (a `.git:` stream segment and a
+C1 control, both read as documentation), with the four LOW findings tasks 325 and 329 deferred to it.
+T331 (observation #191) makes the AC merge refuse another document's result. It edits
+`finalise-rerun-scope.js` and the Step 3c prose after T327, so it carries `deps: T327`.
+T332 closes task 331's follow-ups: its DoD run 2 security spec challenges (`merge --doc` required, a
+result must name its `story_file`) and its QA gate advisories. It edits the same files as T331, so it
+carries `deps: T331`.
+T333 closes task 332's follow-ups: observation #202's zsh `${X:+--flag "$X"}` trap (the two
+review-story sites and a calibrated fence guard) and gate 3's advisories. It edits the finalise files
+T332 edited, so it carries `deps: T332`.
+**Tick each row `[x]` when its task is accepted, and archive the phase at close.**
+
+- [x] **T330** isDocsPath refuses the NTFS .git stream and C1 controls · deps: none · touches: docs-pipeline~, test-harness~, bundles~ · /develop-task docs/tasks/task.330.docs-path-stream-and-c1-refusals/task.330.docs-path-stream-and-c1-refusals.md — ✅ **accepted + merged** ([PR #961](https://github.com/Gamaroff/agent-skills/pull/961), `7d3edb5d`; QA PASS 100/100 after 1 cycle, DoD accepted on run 1, CI 6/6). `isDotGitSegment` folds a `.git:` stream suffix and the path-form check uses `\p{Cc}`, so a `.git:` stream segment or a C1 control is code; a C1 control in an exclusion is a usage error
+- [x] **T331** The AC merge refuses another document's result · deps: T327 · touches: finalise~, test-harness~, bundles~ · /develop-task docs/tasks/task.331.ac-merge-refuses-another-documents-result/task.331.ac-merge-refuses-another-documents-result.md — ✅ **accepted + merged** ([PR #962](https://github.com/Gamaroff/agent-skills/pull/962), `4325238e`; QA PASS 95/100 after 4 cycles, DoD accepted on run 2, CI 6/6). `finalise-rerun-scope.js merge` refuses an AC result whose `story_file` names another document, and with `--doc` a scope computed for another; `/finalise`'s AC state files are keyed by work-item stem
+- [x] **T332** The AC merge closes task 331's follow-ups · deps: T331 · touches: finalise~, test-harness~, bundles~ · /develop-task docs/tasks/task.332.ac-merge-closes-task-331-follow-ups/task.332.ac-merge-closes-task-331-follow-ups.md — ✅ **accepted + merged** ([PR #964](https://github.com/Gamaroff/agent-skills/pull/964), `77bbde27`; QA PASS 100/100 after 3 cycles, DoD accepted on run 1, CI 6/6). `merge` requires `--doc`, refuses a result with no `story_file` (`result-document-unnamed`) and tells a pre-task-331 scope apart (`scope-document-missing`); the scope and extract state files are keyed by work-item stem
+- [x] **T333** Close task 332's follow-ups and guard the zsh flag trap · deps: T332 · touches: finalise~, review-story~, test-harness~, bundles~ · /develop-task docs/tasks/task.333.close-task-332-follow-ups-and-zsh-flag-guard/task.333.close-task-332-follow-ups-and-zsh-flag-guard.md — ✅ **accepted + merged** ([PR #966](https://github.com/Gamaroff/agent-skills/pull/966), `03ba7eae`; QA PASS 100/100 after 2 cycles, DoD accepted on run 1, CI 6/6). Both review-story `${PIN_BRANCH:+--doc-branch …}` sites use a `PIN_ARGS` array; `zsh-flag-expansion-guard.test.mjs` fails on any new `${X:+--flag "$X"}` site (spaced form too) in every SKILL.md, `shared/resources/*.md` and hand-authored `references/*.md`; `/finalise` discloses `AC_YAML_VERIFIED=false`, stem-keys its re-run-at-head files and parses the AC answer once
+
+## PHASE 27 — the roadmap tick moves into one engine (opened 2026-11-28, closed 2026-11-28)
+
+An **override**, on the owner's request: without it the registry fallback selects T322 first. T337
+(task 337, issue #972) extracts the roadmap tick from its two prose copies (develop-next Step 4,
+develop-batch Step 3.5) into an idempotent `roadmap-tick.js`, with no behaviour change. It runs
+first because tasks 335 and 336 (in-PR ticking, issues #970 and #971) both depend on it. Their
+registry rows carry `task.337`, so the fallback holds them until it is accepted.
+**Tick the row `[x]` when its task is accepted, and archive the phase at close.**
+
+- [x] **T337** One engine writes the roadmap tick · deps: none · touches: orchestrators~, selection~, test-harness~, bundles~ · /develop-task docs/tasks/task.337.roadmap-tick-engine/task.337.roadmap-tick-engine.md — ✅ **accepted + merged** ([PR #973](https://github.com/Gamaroff/agent-skills/pull/973), `2bc60ba3`; QA PASS 100/100 after 5 cycles, DoD accepted on run 1, CI 6/6). One engine (`roadmap-tick.js`) writes the row and its Change Log entry, idempotently; tasks 335 and 336 build on it. Owner decision open: `--pr-url` accepts a `)`, which could break the row's link.
