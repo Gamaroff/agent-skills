@@ -519,13 +519,14 @@ function writtenKeys(text) {
         throw new UsageError(
           `${CONFIG_BASENAME} has a top-level ? key that is not written on its row; write the key plainly`,
         );
-      if (/^<<\s*:(?:\s|$)/.test(row))
-        throw new UsageError(
-          `${CONFIG_BASENAME} has a top-level merge key <<; write the keys plainly`,
-        );
       const key = row
         .replace(/^\?\s+(.*)/, "$1:")
         .replace(/^(?:[&!]\S*\s+)+/, "");
+      // after the ? unwrap and the tag and anchor strip, as the key itself is read (T326-CR-402)
+      if (/^<<\s*:(?:\s|$)/.test(key))
+        throw new UsageError(
+          `${CONFIG_BASENAME} has a top-level merge key <<; write the keys plainly`,
+        );
       const alias = /^\*([^\s,[\]{}]+?)\s*:(?:\s|$)/.exec(key);
       if (alias) {
         if (!anchors.has(alias[1]) || anchors.get(alias[1]) === null)

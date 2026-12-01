@@ -1467,6 +1467,20 @@ test("a closed comment holding a fence marker reads as closed at an indent of 1 
     );
 });
 
+test("an indented or list-item comment opener counts only when every line up to its closer stays at its indent, so a column-0 fence ends it (T326-CR-401)", (t) => {
+  const read = reader(t);
+  const doc = (block) =>
+    `# T\n\n## Success Criteria\n\n- x\n\n${block}\n## y\n\`\`\`\n\n- \`echo a\` passes\n\n## Other\n\nNone.\n`;
+  for (const block of [
+    "- <!-- c\n```\n-->",
+    "- x\n  - <!-- c\n```\n-->",
+    " <!-- c\n```\n-->",
+    // the closer itself below the opener's indent
+    "- <!-- c\n  text\n-->\n```",
+  ])
+    assert.equal(read(doc(block)).reason, "scan-broken", block);
+});
+
 test("an HTML block opened in a list item ends with the item, so it hides no heading after it (T326-CR-101)", (t) => {
   const read = reader(t);
   // the criteria section holds a shape the reader cannot read, so only the parts under its heading are

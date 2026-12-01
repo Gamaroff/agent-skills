@@ -407,22 +407,44 @@ function lookAhead(lines) {
     for (const [end, at] of Object.entries(tag))
       at[i] = lower.includes(end) ? i : at[i + 1];
   }
-  return { blank, close, tag };
+  // where the next non-blank line indented less than `column` stands, one backward pass per column asked
+  // for: an opener's content column is at most 3 + 9 + 2 + 4, so this stays linear
+  const below = new Map();
+  const under = (column) => {
+    if (!below.has(column)) {
+      const at = new Array(n + 1).fill(n);
+      for (let i = n - 1; i >= 0; i--) {
+        const line = lines[i];
+        const shallow =
+          line.trim() !== "" && line.length - line.trimStart().length < column;
+        at[i] = shallow ? i : at[i + 1];
+      }
+      below.set(column, at);
+    }
+    return below.get(column);
+  };
+  return { blank, close, tag, under };
 }
 
 /**
  * Does this line open a comment block that hides the fences it holds? At column 0, when a later line
  * closes it, as before (T320-CR-501). Indented 1 to 3 spaces, or in a list item's content, only when its
  * `-->` comes before the next blank line (T320-CR-603): a list item's comment ends with the item, so an
- * opener whose only closer is far away must not hide the fences up to it.
+ * opener whose only closer is far away must not hide the fences up to it. And only when every line up to
+ * and including that `-->` stands at the opener's content column or deeper: a line below it ends a list
+ * item, and the fence on it is a fence (T326-CR-401). An opener that is not shown to stay inside is read as
+ * develop reads it, as text, which refuses rather than hides.
  */
 function opensComment(lines, i, lastEnd, ahead) {
   const line = lines[i];
   if (i >= lastEnd || line.includes("-->")) return false;
   if (line.startsWith("<!--")) return true;
-  if (!/^(?: {1,3}| {0,3}(?:[-*+]|\d{1,9}[.)]) {1,4})<!--/.test(line))
-    return false;
-  return ahead.close[i + 1] < ahead.blank[i + 1];
+  const open = /^(?: {1,3}| {0,3}(?:[-*+]|\d{1,9}[.)]) {1,4})(?=<!--)/.exec(
+    line,
+  );
+  if (open === null) return false;
+  const end = ahead.close[i + 1];
+  return end < ahead.blank[i + 1] && ahead.under(open[0].length)[i + 1] > end;
 }
 
 /**

@@ -263,21 +263,21 @@ YAML file is refused. Steps: revert the phase's commit, run `npm run bundle`, re
 **QA Status**: FAIL
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-01
-**Quality Score**: 50/100
+**Quality Score**: 60/100
 **Gate Decision**: FAIL
 
 ### QA Report
-- **Full Report**: [task.326.qa.3.task-320-accepted-residual.md](./task.326.qa.3.task-320-accepted-residual.md)
-- **Gate File**: [task.326.gate.3.task-320-accepted-residual.yml](./task.326.gate.3.task-320-accepted-residual.yml)
+- **Full Report**: [task.326.qa.4.task-320-accepted-residual.md](./task.326.qa.4.task-320-accepted-residual.md)
+- **Gate File**: [task.326.gate.4.task-320-accepted-residual.yml](./task.326.gate.4.task-320-accepted-residual.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 9392 (fast gate; 9389 pass, 0 fail)
+- **Tests Executed**: 9394 (fast gate; 9391 pass, 0 fail)
 - **Phases Verified**: 3/3
-- **Critical Issues**: 3
-- **NFR Status**: Security: FAIL, Performance: PASS, Reliability: PASS, Maintainability: CONCERNS
+- **Critical Issues**: 2
+- **NFR Status**: Security: FAIL, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-Cycle 2's fixes hold, but the safety re-probe found more shapes of the same class. A `===` with no paragraph above it is read as a setext underline (T326-CR-301, introduced in cycle 2). The paragraph state is wrong after indented code or a type 3–5 closer (T326-CR-302, pre-existing). A `?` key not on its row reads as no key (T326-CR-303, pre-existing). HIGH counts read 1, 1, 3, so the convergence check trips, and `finalise-rerun-at-head.js` is on its third strike. The pipeline escalated.
+The narrowed HTML rule holds: every cycle-3 shape fails closed, and no tracked document changes answer. Two HIGHs are open. A list-item comment opener counts as closed across a column-0 line that ends the item (T326-CR-401, from this branch's T320-CR-603 rule). A tagged or anchored merge key slips past the cycle-3 refusal (T326-CR-402).
 
 <!-- change-log-start -->
 ## Change Log
@@ -298,6 +298,9 @@ Cycle 2's fixes hold, but the safety re-probe found more shapes of the same clas
 | 2026-12-01 |  | QA gate FAIL (50/100) — 5 findings | qa-task |
 | 2026-12-01 |  | Status → in-progress | qa-task |
 | 2026-12-01 |  | QA findings fixed — T326-CR-301 to 305 by narrowing the contract (third strike, user decision); cycle 3; Status → ready-for-review | qa-fix |
+| 2026-12-01 |  | QA gate FAIL (60/100) — 2 findings | qa-task |
+| 2026-12-01 |  | Status → in-progress | qa-task |
+| 2026-12-01 |  | QA findings fixed — T326-CR-401, 402, 1 new test and 4 cases; cycle 4; Status → ready-for-review | qa-fix |
 <!-- change-log-end -->
 
 ## Progress Tracking

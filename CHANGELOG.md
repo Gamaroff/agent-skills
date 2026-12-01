@@ -15,7 +15,9 @@ All notable changes to this project will be documented in this file. Format foll
   correctly, such as a column-0 `<div>` that holds the criteria heading; no tracked document is one. A
   closed comment holding a fence marker, indented 1–3 spaces or in a list item, now answers as the
   column-0 form does instead of `scan-broken` (T320-CR-603). Such an opener counts only when its `-->`
-  comes before the next blank line, so every T320-CR-501 case answers as before. The scan stays linear on
+  comes before the next blank line and every line up to it keeps the opener's indent, so a column-0
+  fence that ends the list item is still read (T326-CR-401), and every T320-CR-501 case answers as
+  before. The scan stays linear on
   a run of unclosed tags or openers (T326-CR-102, T326-CR-103).
 
 ### Changed
@@ -26,8 +28,8 @@ All notable changes to this project will be documented in this file. Format foll
   refused as a usage error, as `? ci` alone already was. Any top-level alias key whose anchor is not a
   plain key on a top-level row (a tag, a flow or nested value, a later redefinition, or a value YAML reads
   as another scalar) is refused too (T326-CR-104, T326-CR-203). So is a top-level `?` whose key stands
-  on the next row (bare, behind a comment, or a block scalar), and a top-level merge key `<<`
-  (T326-CR-303, T326-CR-305). Breaking: write the key plainly, `ci:` or `pipeline:`.
+  on the next row (bare, behind a comment, or a block scalar), and a top-level merge key `<<`, also
+  behind a tag or an anchor (T326-CR-303, T326-CR-305, T326-CR-402). Breaking: write the key plainly, `ci:` or `pipeline:`.
 
 ## [v0.73.0] - 2026-12-01
 

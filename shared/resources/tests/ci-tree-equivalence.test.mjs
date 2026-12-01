@@ -4020,6 +4020,23 @@ test("a top-level ? key not written on its row, or a merge key, is refused, not 
       "tracker: github\nbase: &b\n  ci:\n    docsOnly:\n      enabled: false\n<< : *b\n",
       /merge key/,
     ],
+    // behind a tag or an anchor, or as an explicit key (T326-CR-402)
+    [
+      "tracker: github\nbase: &b\n  ci:\n    docsOnly:\n      enabled: false\n!!merge <<: *b\n",
+      /merge key/,
+    ],
+    [
+      "tracker: github\nbase: &b\n  ci:\n    docsOnly:\n      enabled: false\n&m <<: *b\n",
+      /merge key/,
+    ],
+    [
+      "tracker: github\nbase: &b\n  ci:\n    docsOnly:\n      enabled: false\n!<tag:yaml.org,2002:merge> <<: *b\n",
+      /merge key/,
+    ],
+    [
+      "tracker: github\nbase: &b\n  ci:\n    docsOnly:\n      enabled: false\n? <<\n: *b\n",
+      /merge key/,
+    ],
   ])
     assert.throws(() => eng.parseConfig(text), message, text);
   // control: a ? key on its own row meets the T320-CR-602 count check, as before, not this rule
