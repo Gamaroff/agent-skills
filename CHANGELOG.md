@@ -9,7 +9,8 @@ All notable changes to this project will be documented in this file. Format foll
 - **`finalise-rerun-at-head.js` reads comment blocks by Markdown's rule (task 326).** A `<!--` inside an
   HTML block (`<details>`, `<div>`, `<table>`, a type-7 tag, a `<pre>` up to its `</pre>`, or `<?`,
   `<!X`, `<![CDATA[`) can no longer hide a fenced `## ` line or a heading. The scan does not model
-  where an HTML block ends: a document that holds one, at any indent, is searched whole, so a listed
+  where an HTML block ends: a document that holds one, at any indent or behind a list marker or a
+  blockquote `>` (T326-CR-601, T326-CR-602), is searched whole, so a listed
   command anywhere in it is refused instead of answering `none-named` (T320-CR-601, T326-CR-101,
   T326-CR-201, T326-CR-202, T326-CR-301 to 304). This also refuses a few documents Markdown reads
   correctly, such as a column-0 `<div>` that holds the criteria heading; no tracked document is one. A

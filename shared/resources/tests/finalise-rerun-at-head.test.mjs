@@ -1480,6 +1480,22 @@ test("an indented or list-item comment opener counts only when every line up to 
     assert.equal(read(doc(block)).reason, "scan-broken", block);
 });
 
+test("an HTML block behind a list marker or a blockquote is seen, so the document is read whole (T326-CR-601, T326-CR-602)", (t) => {
+  const read = reader(t);
+  const doc = (notes) =>
+    `# T\n\n## Success Criteria\n\nSee below.\n\n## AC1 x\n\n- x\n\n## Notes\n\n${notes}\n\n## AC2 y\n\n- \`echo a\` passes\n\n## Other\n\nNone.\n`;
+  // each block ends before the indented comment closes, and the fence after it would hide `## AC2`
+  for (const notes of [
+    "- <?x\n  <!-- c\n  ?>\n  ```\n  -->\n  ```",
+    "- <pre>\n  <!-- c\n  </pre> x\n  ```\n  -->\n  ```",
+    "1. <!X\n   <!-- c\n   >\n   ```\n   -->\n   ```",
+    "* <div>\n  <!-- c\n\n  ```\n  -->\n  ```",
+    "> <?x\n> <!-- c\n> ?>\n> ```\n> -->\n> ```",
+    "- > <?x\n  > <!-- c\n  > ?>\n  > ```\n  > -->\n  > ```",
+  ])
+    assert.equal(read(doc(notes)).reason, "scan-broken", notes);
+});
+
 test("a comment opener on a list-item marker line is text, as on develop, so the fence below it is read (T326-CR-501)", (t) => {
   const read = reader(t);
   const doc = (block) =>

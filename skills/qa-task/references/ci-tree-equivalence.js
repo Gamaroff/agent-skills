@@ -513,7 +513,8 @@ function writtenKeys(text) {
       throw new UsageError(
         `${CONFIG_BASENAME} has a top-level row that is not a plain key (${JSON.stringify(row.slice(0, 40))}): an explicit ? key, an alias, an anchor, a tag, a merge key or a flow collection is not read here; write the key plainly`,
       );
-    if (topLevelKey(row) !== null) keys.push(topLevelKey(row));
+    const key = topLevelKey(row);
+    if (key !== null) keys.push(key);
   }
   return keys;
 }

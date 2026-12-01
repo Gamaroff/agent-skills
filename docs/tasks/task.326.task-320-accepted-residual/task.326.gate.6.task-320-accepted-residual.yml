@@ -1,0 +1,77 @@
+schema: 2
+task: 'task.326.task-320-accepted-residual'
+task_title: "Task 320's accepted residual is closed"
+gate: FAIL
+status_reason: 'Cycle 6 (safety re-probe, whole branch; budget 7 after the grant). The cycle-5 fixes hold: list-marker comment openers read as text, and writtenKeys refuses every top-level row that is not a plain key. Still open: holdsHtmlBlock tests a line only from its first non-space character. An HTML block opened after a list marker (`- <?x`, `- <pre>`, `1. <!X`) is missed, so an indented comment opener inside it hides a fence that develop read. Probe plan 194/0/0, CI green, criteria drift approved.'
+reviewer: 'QA Engineer'
+head: '3dc10a90281c55f58116c39e440c11224bc907e5'
+updated: '2026-12-01T17:09:29Z'
+
+top_issues:
+  - id: 'T326-CR-601'
+    severity: high
+    file: 'shared/resources/finalise-rerun-at-head.js'
+    finding: 'Line 445: holdsHtmlBlock never looks past a list marker. A `- <?x`, `- <pre>` or `1. <!X` block that ends before an indented `<!--` closes is not seen, so opensComment counts the opener and hides the fence after the block. That fence swallows the `## AC2` heading. Reproduced with probe6: HEAD answers none-named on all 3 shapes and develop answers scan-broken. markdown-it renders AC2 with the command under it. (code review CR-1, high/high, reproduced by QA)'
+    suggested_action: 'Strip any run of container prefixes (list markers and blockquote `>`) before testing the HTML block starts, so every such document is read whole.'
+    suggested_owner: dev
+    status: open
+  - id: 'T326-CR-602'
+    severity: medium
+    file: 'shared/resources/finalise-rerun-at-head.js'
+    finding: 'Line 358: the population of container prefixes in front of an HTML block start (list markers, blockquote `>`, and nested combinations) is unlisted and untested. The blockquote members give scan-broken at HEAD (probe6), so only the list-marker members reach an under-refusal (T326-CR-601). (code review CR-2, medium/medium)'
+    suggested_action: 'Cover every prefix with the same stripping rule, and add a test that walks the HTML types with each prefix.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 70
+
+evidence:
+  tests_reviewed: 9396
+  phases_verified: '3/3'
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [1]
+
+nfr_validation:
+  security:
+    status: FAIL
+    evidence: measured
+    probes_executed: 194
+    escaped: 0
+    boundary: true
+    boundary_signals: ['refused', 'is refused']
+    notes: 'Task 320 DoD 2 probe plan re-run at 3dc10a9: 194 executed, 194 passed, 0 reproduced, 0 over-blocked, 0 declined, 0 escaped. The re-probe found 1 under-refusal outside the plan: T326-CR-601, introduced on this branch.'
+  performance:
+    status: PASS
+    notes: 'Linearity test passes.'
+  reliability:
+    status: PASS
+    notes: 'Corpus vs develop: 5248 md, 1319 yml, 0 changed answers. Fast gate 9393 pass, 0 fail.'
+  maintainability:
+    status: PASS
+    notes: 'writtenKeys is now one grammar rule, with the deny-list and anchor resolution deleted. Advisory cleanups: dead __partsOf/__withoutComments exports, and topLevelKey computed twice.'
+
+criteria_drift:
+  reason: drift
+  base: review-commit
+  changed:
+    - id: '#2'
+      kind: reworded
+      approved: true
+      approver: 'Lorien Gamaroff'
+
+recommendations:
+  immediate:
+    - action: 'T326-CR-601/602: strip container prefixes in holdsHtmlBlock'
+      refs: ['shared/resources/finalise-rerun-at-head.js']
+  future:
+    - action: 'Remove the unused __partsOf/__withoutComments exports, and compute topLevelKey once'
+      refs: ['shared/resources/finalise-rerun-at-head.js', 'shared/resources/ci-tree-equivalence.js']
+
+deployment_readiness:
+  staging: BLOCKED
+  production: BLOCKED
+  conditions: []

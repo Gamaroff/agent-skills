@@ -219,7 +219,7 @@ alone.
 **Functional:**
 
 - [ ] A criteria section whose HTML block holds a column-0 `<!--`, then a fence holding `## y`, then a listed command, is refused, with and without a later closer (T320-CR-601)
-- [ ] A closed comment holding a fence marker, indented 1–3 spaces at document level, answers as the column-0 form does (T320-CR-603); one opened on a list-item marker line is read as `develop` reads it and is refused (T326-CR-501, amended 2026-12-01 by user decision)
+- [ ] A closed comment holding a fence marker, indented 1–3 spaces at document level, answers as the column-0 form does (T320-CR-603); one opened on a list-item marker line is read as `develop` reads it and is refused (approved by Lorien Gamaroff; amended 2026-12-01 for T326-CR-501)
 - [ ] An exact `ci` or `pipeline` key behind `?` with a comment, or as an alias, is refused (T320-CR-602)
 - [ ] The DoD 2 probe plan of task 320 runs 194 cases with 0 reproduced and 0 over-blocked, recorded in the QA report
 - [ ] Every T320-CR-501 assertion in `finalise-rerun-at-head.test.mjs` holds unchanged, and a list-item opener whose only closer stands after the item ends answers `scan-broken` (held by that test)
@@ -263,21 +263,21 @@ YAML file is refused. Steps: revert the phase's commit, run `npm run bundle`, re
 **QA Status**: FAIL
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-01
-**Quality Score**: 50/100
+**Quality Score**: 70/100
 **Gate Decision**: FAIL
 
 ### QA Report
-- **Full Report**: [task.326.qa.5.task-320-accepted-residual.md](./task.326.qa.5.task-320-accepted-residual.md)
-- **Gate File**: [task.326.gate.5.task-320-accepted-residual.yml](./task.326.gate.5.task-320-accepted-residual.yml)
+- **Full Report**: [task.326.qa.6.task-320-accepted-residual.md](./task.326.qa.6.task-320-accepted-residual.md)
+- **Gate File**: [task.326.gate.6.task-320-accepted-residual.yml](./task.326.gate.6.task-320-accepted-residual.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 9395 (fast gate; 9392 pass, 0 fail)
+- **Tests Executed**: 9396 (fast gate; 9393 pass, 0 fail)
 - **Phases Verified**: 3/3
-- **Critical Issues**: 3
-- **NFR Status**: Security: FAIL, Performance: PASS, Reliability: PASS, Maintainability: CONCERNS
+- **Critical Issues**: 1
+- **NFR Status**: Security: FAIL, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-The cycle-4 fixes hold. Still open: a `2.` line that cannot start a list item is taken as one, which hides a fence develop read (T326-CR-501, from this branch). Three more top-level YAML spellings read as the defaults (T326-CR-502 to 504, pre-existing). The loop limit is reached, and the pipeline escalated.
+The cycle-5 fixes hold. Still open: `holdsHtmlBlock` does not look past a list marker, so an HTML block on a marker line can hide a fence that develop read (T326-CR-601).
 
 <!-- change-log-start -->
 ## Change Log
@@ -305,6 +305,9 @@ The cycle-4 fixes hold. Still open: a `2.` line that cannot start a list item is
 | 2026-12-01 |  | Status → in-progress | qa-task |
 | 2026-12-01 |  | Success criterion 2 amended: a list-item comment opener is read as on develop and refused (T326-CR-501; user decision at the loop-limit escalation) | develop-task |
 | 2026-12-01 |  | QA findings fixed — T326-CR-501 to 504, 1 new test and 9 cases; cycle 5; Status → ready-for-review | qa-fix |
+| 2026-12-01 |  | QA gate FAIL (70/100) — 2 findings | qa-task |
+| 2026-12-01 |  | Status → in-progress | qa-task |
+| 2026-12-01 |  | QA findings fixed — T326-CR-601, 602, 1 new test; cycle 6; Status → ready-for-review | qa-fix |
 <!-- change-log-end -->
 
 ## Progress Tracking

@@ -349,13 +349,24 @@ function partsOf(text) {
  * that hid a section boundary (T326-CR-101, 201, 301), so the scan does not model it: a document that holds
  * one is searched whole, and a listed command anywhere in it is refused. A type-1 tag that nothing closes
  * later is text, as before (`bash <script>` in a list item, found by the corpus comparison); a comment is
- * the block `partsOf` reads (T320-CR-501, 603).
+ * the block `partsOf` reads (T320-CR-501, 603). A block starts behind any run of container markers too (a
+ * list marker, a blockquote `>`, nested), so they are stripped first: tested from the first non-space
+ * character alone, `- <?x` went unseen and a comment inside it hid a fence (T326-CR-601, 602). A comment
+ * behind a marker is such a block as well, since `partsOf` reads it as text (T326-CR-501).
  */
 function holdsHtmlBlock(text) {
   const lines = text.split(/\r?\n/);
   const ahead = lookAhead(lines);
   return lines.some((line, i) => {
-    const start = line.trimStart();
+    let start = line.trimStart();
+    let contained = false;
+    for (
+      let m;
+      (m = RE_CONTAINER_MARKER.exec(start)) !== null;
+      contained = true
+    )
+      start = start.slice(m[0].length).trimStart();
+    if (contained && start.startsWith("<!--")) return true;
     const one = HTML_TYPE_1.exec(start);
     if (one) return ahead.tag[`</${one[1].toLowerCase()}>`][i] < lines.length;
     return (
@@ -365,6 +376,10 @@ function holdsHtmlBlock(text) {
     );
   });
 }
+
+// A container marker a block can stand behind (CommonMark §5): a blockquote `>`, or a list marker with its
+// space. Matched loosely, as reading a document whole for a line that is no container refuses, never hides.
+const RE_CONTAINER_MARKER = /^(?:>|(?:[-*+]|\d{1,9}[.)])(?=\s))/;
 
 // CommonMark's HTML block starts (spec 0.31, §4.6) other than a comment: type 1 ends at its closing tag,
 // types 6 and 7 at a blank line. The tag lists are the ones `RE_BLOCK_START` uses, defined once.
@@ -1243,6 +1258,3 @@ module.exports = {
   run,
   USAGE,
 };
-
-module.exports.__partsOf = partsOf;
-module.exports.__withoutComments = withoutComments;
