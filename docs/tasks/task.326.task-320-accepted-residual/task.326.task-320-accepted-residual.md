@@ -263,25 +263,21 @@ YAML file is refused. Steps: revert the phase's commit, run `npm run bundle`, re
 **QA Status**: FAIL
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-01
-**Quality Score**: 70/100
+**Quality Score**: 80/100
 **Gate Decision**: FAIL
 
 ### QA Report
-- **Full Report**: [task.326.qa.1.task-320-accepted-residual.md](./task.326.qa.1.task-320-accepted-residual.md)
-- **Gate File**: [task.326.gate.1.task-320-accepted-residual.yml](./task.326.gate.1.task-320-accepted-residual.yml)
+- **Full Report**: [task.326.qa.2.task-320-accepted-residual.md](./task.326.qa.2.task-320-accepted-residual.md)
+- **Gate File**: [task.326.gate.2.task-320-accepted-residual.yml](./task.326.gate.2.task-320-accepted-residual.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 225 (task suites); 9387 (ci:fast)
+- **Tests Executed**: 9391 (fast gate; 9388 pass, 0 fail, 3 skipped)
 - **Phases Verified**: 3/3
 - **Critical Issues**: 1
-- **NFR Status**: Security: FAIL, Performance: CONCERNS, Reliability: PASS, Maintainability: PASS
+- **NFR Status**: Security: FAIL, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-- **Clean:** the probe plan runs 194 cases with 0 reproduced and 0 over-blocked; the corpus answers are unchanged; every new test was red first.
-- **The diff review found four issues:**
-  - T326-CR-101 (high): an HTML block opened in a list item outlives the item and hides a criteria heading.
-  - T326-CR-102 and T326-CR-103 (medium): two quadratic scans.
-  - T326-CR-104 (medium): tagged, flow, nested and redefined anchors are missed in alias-key resolution.
+Cycle 1's four fixes hold, but the T326-CR-101 fix regresses T320-CR-601 for HTML blocks indented 1 to 3 spaces at document level (T326-CR-201, high). A pre-existing type-7 shape after a one-line block or a thematic break is still open (T326-CR-202, medium). An anchor message is inaccurate (T326-CR-203, low). The probe plan runs 194/0/0, the corpus is clean and CI is green.
 
 <!-- change-log-start -->
 ## Change Log
@@ -296,6 +292,9 @@ YAML file is refused. Steps: revert the phase's commit, run `npm run bundle`, re
 | 2026-12-01 |  | QA gate FAIL (70/100) — 4 findings | qa-task |
 | 2026-12-01 |  | Status → in-progress | qa-task |
 | 2026-12-01 |  | QA findings fixed — T326-CR-101 to 104, 4 new tests; cycle 1; Status → ready-for-review | qa-fix |
+| 2026-12-01 |  | QA gate FAIL (80/100) — 3 findings | qa-task |
+| 2026-12-01 |  | Status → in-progress | qa-task |
+| 2026-12-01 |  | QA findings fixed — T326-CR-201 to 203, 1 new test and 2 cases; cycle 2; Status → ready-for-review | qa-fix |
 <!-- change-log-end -->
 
 ## Progress Tracking

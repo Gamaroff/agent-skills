@@ -500,7 +500,15 @@ function writtenKeys(text) {
   // scalar), leaves the anchor unknown, and an alias key on an unknown anchor is refused rather than
   // read as no key: read as no key, its block fell back to the defaults (T320-CR-602, T326-CR-104).
   const anchors = new Map();
-  for (const raw of rows) {
+  // A value is one scalar only when it is a whole key-grammar scalar and the next row does not continue
+  // it: `ci:x`, and `ci` above an indented `more`, are other scalars to YAML (T326-CR-203).
+  const scalar = (value, next) =>
+    next !== undefined && indent(next) > indent(rows[0])
+      ? null
+      : ((/^(?:"([^"]+)"|'([^']+)'|([\w.-]+))$/.exec(value) ?? [])
+          .slice(1)
+          .find((s) => s !== undefined) ?? null);
+  for (const [n, raw] of rows.entries()) {
     const row = withoutTrailingComment(raw).trim();
     const top = indent(raw) <= indent(rows[0]);
     if (top) {
@@ -521,8 +529,8 @@ function writtenKeys(text) {
     const plain =
       onKey && topLevelKey(onKey[2]) !== null
         ? [onKey[1], topLevelKey(onKey[2])]
-        : onValue && topLevelKey(`${onValue[2]}:`) !== null
-          ? [onValue[1], topLevelKey(`${onValue[2]}:`)]
+        : onValue && scalar(onValue[2], rows[n + 1]) !== null
+          ? [onValue[1], scalar(onValue[2], rows[n + 1])]
           : null;
     for (const m of row.matchAll(/(?:^|[\s[{,])&([^\s,[\]{}]+)/g))
       anchors.set(m[1], plain && plain[0] === m[1] ? plain[1] : null);

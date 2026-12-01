@@ -3975,6 +3975,9 @@ test("an alias key whose anchor is not a plain top-level key is refused, not rea
     "a: &k other\nb: [&k ci]\n*k :\n  docsOnly:\n    enabled: false\n",
     // control the cases above never name: an alias with no anchor at all
     "a: 1\n*k :\n  docsOnly:\n    enabled: false\n",
+    // a value YAML reads as another scalar: `ci more` over two lines, and `ci:x` (T326-CR-203)
+    "a: &k ci\n  more\n*k :\n  docsOnly:\n    enabled: false\n",
+    "a: &k ci:x\n*k :\n  docsOnly:\n    enabled: false\n",
   ])
     assert.throws(
       () => eng.parseConfig(text),

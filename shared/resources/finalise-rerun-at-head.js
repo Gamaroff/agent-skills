@@ -331,12 +331,16 @@ function partsOf(text) {
   const parts = [[]];
   let comment = false;
   let html = null; // the open HTML block's end: "blank", or the closing tag of a type-1 block
-  let bounded = false; // the open block began indented, so a line at column 0 ends its container
+  let bound = -1; // the content column of the list item the open block is in, or -1 outside one
+  let item = -1; // the content column of the open list item, or -1
   let paragraph = false;
+  let blank = true;
   for (const [i, line] of lines.entries()) {
-    // Inside an HTML block nothing opens: no comment, no fence, no section (T320-CR-601). A block opened
-    // indented (in a list item, say) also ends at a line at column 0, which is read as usual: the list
-    // item ends there, and the block with it (T326-CR-101).
+    const indent = line.length - line.trimStart().length;
+    // Inside an HTML block nothing opens: no comment, no fence, no section (T320-CR-601). A block opened in
+    // a list item also ends at a line indented less than the item's content, which is read as usual: the
+    // item ends there, and the block with it (T326-CR-101). Outside a list item a block runs to its own end,
+    // however it is indented (T326-CR-201).
     if (html !== null) {
       if (
         html === "blank"
@@ -345,23 +349,38 @@ function partsOf(text) {
       ) {
         html = null;
         paragraph = false;
+        blank = line.trim() === "";
         parts.at(-1).push(line);
         continue;
       }
-      if (!bounded || !/^\S/.test(line)) {
+      if (bound < 0 || line.trim() === "" || indent >= bound) {
         parts.at(-1).push(line);
         continue;
       }
       html = null;
       paragraph = false;
     }
+    // The open list item: a marker line opens one, and a line indented less than its content ends it,
+    // unless it is a lazy line that continues the item's paragraph.
+    const marker = /^ {0,3}(?:[-*+]|\d{1,9}[.)])(?: {1,4}(?=\S)|[ \t]*$)/.exec(
+      line,
+    );
+    if (marker) item = marker[0].length;
+    else if (
+      item >= 0 &&
+      line.trim() !== "" &&
+      indent < item &&
+      (blank || !paragraph || RE_BLOCK_START.test(line.trimStart()))
+    )
+      item = -1;
+    blank = line.trim() === "";
     const fenced = !comment && isFenceLine(line);
     const inComment = comment;
     if (comment) comment = !line.includes("-->");
     else if (!fenced) {
       html = htmlBlockStart(lines, i, paragraph, ahead);
       if (html !== null) {
-        bounded = /^\s/.test(line);
+        bound = item >= 0 && indent >= item ? item : -1;
         if (html !== "blank" && line.toLowerCase().includes(html)) html = null;
         paragraph = false;
         parts.at(-1).push(line);
@@ -371,12 +390,14 @@ function partsOf(text) {
     }
     if (!fenced && line.startsWith("## ")) parts.push([]);
     parts.at(-1).push(line);
+    // A heading, a thematic break, a setext underline or a one-line HTML block of types 2 to 5 is no
+    // paragraph, so a type-7 tag after it may open a block (T326-CR-202).
     paragraph =
       !fenced &&
       !inComment &&
       !comment &&
       line.trim() !== "" &&
-      !/^ {0,3}#{1,6}(?:\s|$)/.test(line);
+      !RE_NO_PARAGRAPH.test(line);
   }
   return parts;
 }
@@ -401,6 +422,12 @@ const HTML_TYPE_7 = new RegExp(
     "`" +
     String.raw`]+|'[^']*'|"[^"]*"))?)*\s*\/?>|<\/[A-Za-z][A-Za-z0-9-]*\s*>)[ \t]*$`,
 );
+
+// A line that leaves no open paragraph behind it: an ATX heading, a thematic break, a setext underline, or
+// the start of an HTML block of types 2 to 5 (a comment, `<?`, `<!X`, `<![CDATA[`). An unclosed one of
+// these is the comment block `partsOf` tracks, or text; closed on its line, it is a block of its own.
+const RE_NO_PARAGRAPH =
+  /^ {0,3}(?:#{1,6}(?:\s|$)|([-*_])[ \t]*(?:\1[ \t]*){2,}$|=+[ \t]*$|<!--|<\?|<![A-Za-z]|<!\[CDATA\[)/;
 
 /**
  * For each line, where the next line of each kind the scan asks about stands: blank, a `-->`, and each

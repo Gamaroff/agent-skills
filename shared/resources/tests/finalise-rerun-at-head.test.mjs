@@ -1377,6 +1377,40 @@ test("an opener inside an HTML block starts no comment block, so the fence after
   );
 });
 
+test("an HTML block indented 1 to 3 spaces outside a list item, or a type-7 tag after a block that is no paragraph, still hides no fence (T326-CR-201, T326-CR-202)", (t) => {
+  const read = reader(t);
+  const doc = (block) =>
+    `# T\n\n## Success Criteria\n\n- x\n\n${block}\n\n\`\`\`\n## y\n\`\`\`\n\n- \`echo a\` passes\n\n## Other\n\n<!-- note -->\n`;
+  for (const block of [
+    // indented at document level: the block runs to its own end, as at column 0 (T326-CR-201)
+    " <div>\n<!-- x",
+    // (after `- x` and a blank line, three spaces would be the item's content: a paragraph ends the item)
+    "Text\n\n   <table>\n<!-- x",
+    " <details>\n<!-- x\n</details>",
+    " <pre>\ntext\n\n<!-- x\n</pre>",
+    // a one-line comment, a thematic break or a setext underline ends no paragraph that a type-7 tag
+    // cannot interrupt: there is none (T326-CR-202)
+    "<!-- a -->\n<span>\n<!-- x",
+    "***\n<span>\n<!-- x",
+    "Title\n===\n<span>\n<!-- x",
+  ])
+    assert.equal(read(doc(block)).reason, "scan-broken", block);
+  // control: in a list item, after a blank line, indented content is the item's, and the block ends with it
+  assert.equal(
+    read(
+      "# T\n\n## Notes\n\n- item\n\n  <div>\n## Success Criteria\n\n- x\n\n```\n## y\n```\n\n- `echo a` passes\n\n## Other\n\nNone.\n",
+    ).reason,
+    "scan-broken",
+  );
+  // control: a lazy line continues the item's paragraph, so the block after it is still the item's
+  assert.equal(
+    read(
+      "# T\n\n## Notes\n\n- item\ntext\n  <div>\n## Success Criteria\n\n- x\n\n```\n## y\n```\n\n- `echo a` passes\n\n## Other\n\nNone.\n",
+    ).reason,
+    "scan-broken",
+  );
+});
+
 test("a closed comment holding a fence marker reads as closed at an indent of 1 to 3 and in a list item (T320-CR-603)", (t) => {
   const read = reader(t);
   for (const block of [
