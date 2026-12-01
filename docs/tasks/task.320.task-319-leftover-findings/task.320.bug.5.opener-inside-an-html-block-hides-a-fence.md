@@ -38,6 +38,6 @@ Start no comment block while an HTML block is open, reusing the HTML block lists
 | Date | Status | Changed By | Notes |
 | --- | --- | --- | --- |
 | 2026-11-25 | New | qa-task | Raised by task.320.qa.6.task-319-leftover-findings.md as T320-CR-601 |
-| 2026-12-01 | Closed | develop | Fixed by task 326: `partsOf` starts no comment block inside an HTML block (types 1, 6 and 7), reusing the file's `HTML_BLOCK` list; held by the T320-CR-601 test in `finalise-rerun-at-head.test.mjs` |
 | 2026-11-26 | New | Lorien Gamaroff | Not fixed in task.320: residual accepted at the QA loop-limit escalation (task.320.gate.6.task-319-leftover-findings.yml waiver). Left open for a follow-up |
 | 2026-11-26 | New | Lorien Gamaroff | Deferred to task.326 (task.326.task-320-accepted-residual.md); task.320 criterion 1 amended to match |
+| 2026-12-01 | Closed | develop | Fixed by task 326: `partsOf` starts no comment block inside an HTML block (types 1, 6 and 7), reusing the file's `HTML_BLOCK` list; held by the T320-CR-601 test in `finalise-rerun-at-head.test.mjs` |
