@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+## [v0.73.0] - 2026-12-01
+
 ### Changed
 
 - **`roadmap-tick.js --change-log` refuses a path inside a `.git` directory and a mis-cased `none`
