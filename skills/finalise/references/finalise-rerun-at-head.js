@@ -322,7 +322,8 @@ function withoutComments(text) {
  * fence marker in a comment block opens no fence (task 320). An opener at column 0 that a later line
  * closes starts such a block; any other may be text, and would hide the fences up to the next comment
  * (T320-CR-501). An opener indented 1 to 3 spaces or in a list item starts one only when it closes before
- * the next blank line (T320-CR-603), and inside an HTML block nothing starts one (T320-CR-601).
+ * the next blank line (T320-CR-603). HTML blocks are not modelled: a document that holds one is read whole
+ * instead (`holdsHtmlBlock`, T326-CR-301 to 304).
  */
 function partsOf(text) {
   const isFenceLine = makeFenceTracker();
@@ -331,82 +332,42 @@ function partsOf(text) {
   const ahead = lookAhead(lines);
   const parts = [[]];
   let comment = false;
-  let html = null; // the open HTML block's end: "blank", or the closing tag of a type-1 block
-  let bound = -1; // the content column of the list item the open block is in, or -1 outside one
-  let item = -1; // the content column of the open list item, or -1
-  let paragraph = false;
-  let blank = true;
   for (const [i, line] of lines.entries()) {
-    const indent = line.length - line.trimStart().length;
-    // Inside an HTML block nothing opens: no comment, no fence, no section (T320-CR-601). A block opened in
-    // a list item also ends at a line indented less than the item's content, which is read as usual: the
-    // item ends there, and the block with it (T326-CR-101). Outside a list item a block runs to its own end,
-    // however it is indented (T326-CR-201).
-    if (html !== null) {
-      if (
-        html === "blank"
-          ? line.trim() === ""
-          : line.toLowerCase().includes(html)
-      ) {
-        html = null;
-        paragraph = false;
-        blank = line.trim() === "";
-        parts.at(-1).push(line);
-        continue;
-      }
-      if (bound < 0 || line.trim() === "" || indent >= bound) {
-        parts.at(-1).push(line);
-        continue;
-      }
-      html = null;
-      paragraph = false;
-    }
-    // The open list item: a marker line opens one, and a line indented less than its content ends it,
-    // unless it is a lazy line that continues the item's paragraph.
-    const marker = /^ {0,3}(?:[-*+]|\d{1,9}[.)])(?: {1,4}(?=\S)|[ \t]*$)/.exec(
-      line,
-    );
-    if (marker) item = marker[0].length;
-    else if (
-      item >= 0 &&
-      line.trim() !== "" &&
-      indent < item &&
-      (blank || !paragraph || RE_BLOCK_START.test(line.trimStart()))
-    )
-      item = -1;
-    blank = line.trim() === "";
     const fenced = !comment && isFenceLine(line);
-    const inComment = comment;
     if (comment) comment = !line.includes("-->");
-    else if (!fenced) {
-      html = htmlBlockStart(lines, i, paragraph, ahead);
-      if (html !== null) {
-        bound = item >= 0 && indent >= item ? item : -1;
-        if (html !== "blank" && line.toLowerCase().includes(html)) html = null;
-        paragraph = false;
-        parts.at(-1).push(line);
-        continue;
-      }
-      comment = opensComment(lines, i, lastEnd, ahead);
-    }
+    else if (!fenced) comment = opensComment(lines, i, lastEnd, ahead);
     if (!fenced && line.startsWith("## ")) parts.push([]);
     parts.at(-1).push(line);
-    // A heading, a thematic break, a setext underline or a one-line HTML block of types 2 to 5 is no
-    // paragraph, so a type-7 tag after it may open a block (T326-CR-202).
-    paragraph =
-      !fenced &&
-      !inComment &&
-      !comment &&
-      line.trim() !== "" &&
-      !RE_NO_PARAGRAPH.test(line);
   }
   return parts;
 }
 
-// CommonMark's HTML blocks that can hide an opener (spec 0.31, §4.6). Type 1 ends at its closing tag;
-// types 6 and 7 end at a blank line, and type 7 cannot interrupt a paragraph. Types 2 to 5 (a comment,
-// `<?`, `<!X`, `<![CDATA[`) are not tracked here: a comment is the block this reader is about. The tag
-// lists are the ones `RE_BLOCK_START` uses, defined once.
+/**
+ * Does a document hold a line Markdown may read as the start of an HTML block, at any indent and anywhere,
+ * a fence or a comment included? Such a block can hold a heading, a fence or a comment opener, and where it
+ * ends depends on list items, lazy lines and paragraphs. Three cycles of modelling that each left a shape
+ * that hid a section boundary (T326-CR-101, 201, 301), so the scan does not model it: a document that holds
+ * one is searched whole, and a listed command anywhere in it is refused. A type-1 tag that nothing closes
+ * later is text, as before (`bash <script>` in a list item, found by the corpus comparison); a comment is
+ * the block `partsOf` reads (T320-CR-501, 603).
+ */
+function holdsHtmlBlock(text) {
+  const lines = text.split(/\r?\n/);
+  const ahead = lookAhead(lines);
+  return lines.some((line, i) => {
+    const start = line.trimStart();
+    const one = HTML_TYPE_1.exec(start);
+    if (one) return ahead.tag[`</${one[1].toLowerCase()}>`][i] < lines.length;
+    return (
+      HTML_TYPE_6.test(start) ||
+      HTML_TYPE_7.test(start) ||
+      /^(?:<\?|<![A-Za-z]|<!\[CDATA\[)/.test(start)
+    );
+  });
+}
+
+// CommonMark's HTML block starts (spec 0.31, §4.6) other than a comment: type 1 ends at its closing tag,
+// types 6 and 7 at a blank line. The tag lists are the ones `RE_BLOCK_START` uses, defined once.
 const HTML_RAW = "pre|script|style|textarea"; // type 1
 const HTML_BLOCK = // type 6
   "address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul";
@@ -423,12 +384,6 @@ const HTML_TYPE_7 = new RegExp(
     "`" +
     String.raw`]+|'[^']*'|"[^"]*"))?)*\s*\/?>|<\/[A-Za-z][A-Za-z0-9-]*\s*>)[ \t]*$`,
 );
-
-// A line that leaves no open paragraph behind it: an ATX heading, a thematic break, a setext underline, or
-// the start of an HTML block of types 2 to 5 (a comment, `<?`, `<!X`, `<![CDATA[`). An unclosed one of
-// these is the comment block `partsOf` tracks, or text; closed on its line, it is a block of its own.
-const RE_NO_PARAGRAPH =
-  /^ {0,3}(?:#{1,6}(?:\s|$)|([-*_])[ \t]*(?:\1[ \t]*){2,}$|=+[ \t]*$|<!--|<\?|<![A-Za-z]|<!\[CDATA\[)/;
 
 /**
  * For each line, where the next line of each kind the scan asks about stands: blank, a `-->`, and each
@@ -453,24 +408,6 @@ function lookAhead(lines) {
       at[i] = lower.includes(end) ? i : at[i + 1];
   }
   return { blank, close, tag };
-}
-
-/**
- * The end of the HTML block a line opens ("blank", or a type-1 closing tag in lower case), or null. A
- * type-1 tag that nothing closes later opens nothing, as a comment opener does not (T320-CR-501): it may
- * be text (`` `bash <script>` `` in a list item), and read as a block it would hide every section after it.
- * A block opened indented also ends with its container, at a line at column 0 (`partsOf`, T326-CR-101).
- */
-function htmlBlockStart(lines, i, paragraph, ahead) {
-  const line = lines[i];
-  const one = HTML_TYPE_1.exec(line);
-  if (one) {
-    const end = `</${one[1].toLowerCase()}>`;
-    return ahead.tag[end][i] === lines.length ? null : end;
-  }
-  if (HTML_TYPE_6.test(line)) return "blank";
-  if (!paragraph && HTML_TYPE_7.test(line)) return "blank";
-  return null;
 }
 
 /**
@@ -1149,7 +1086,9 @@ async function run(argv) {
         .filter((part) => /^## .*(?:criteri|\bAC[ -]?\d)/i.test(part[0]))
         .map((part) => part.slice(1).join("\n"))
         .join("\n");
-      const where = entries === null || !placed ? body : under;
+      // A document that holds an HTML block is searched whole: where its sections end is not read (T326-CR-301).
+      const where =
+        entries === null || !placed || holdsHtmlBlock(body) ? body : under;
       const hidden = list.find((command) => shows(where, command));
       if (hidden === undefined)
         return { reason: "none-named", exitCode: 0, ...base };

@@ -5,7 +5,7 @@ type: task
 description: "Close the three findings the owner accepted at task 320's QA loop limit: a comment opener inside an HTML block that hides a fenced heading, an exact ci or pipeline key behind `?` or an alias that reads as the defaults, and a closed comment holding a fence marker that is refused."
 tags: [finalise, ci, skills-config]
 category: refactoring
-status: in-progress
+status: ready-for-review
 priority: Low
 risk_level: low
 created: 2026-11-26
@@ -16,7 +16,7 @@ github_issue: 995
 
 # Technical Task: Task 320's accepted residual is closed
 
-**Status:** In Progress
+**Status:** Ready for Review
 **Review**: ✅ All review recommendations from `task.326.review.1.task-320-accepted-residual.md` implemented 2026-12-01
 **GitHub Issue**: [#995](https://github.com/Gamaroff/agent-skills/issues/995)
 
@@ -297,6 +297,7 @@ Cycle 2's fixes hold, but the safety re-probe found more shapes of the same clas
 | 2026-12-01 |  | QA findings fixed — T326-CR-201 to 203, 1 new test and 2 cases; cycle 2; Status → ready-for-review | qa-fix |
 | 2026-12-01 |  | QA gate FAIL (50/100) — 5 findings | qa-task |
 | 2026-12-01 |  | Status → in-progress | qa-task |
+| 2026-12-01 |  | QA findings fixed — T326-CR-301 to 305 by narrowing the contract (third strike, user decision); cycle 3; Status → ready-for-review | qa-fix |
 <!-- change-log-end -->
 
 ## Progress Tracking

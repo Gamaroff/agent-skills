@@ -7,16 +7,16 @@ All notable changes to this project will be documented in this file. Format foll
 ### Fixed
 
 - **`finalise-rerun-at-head.js` reads comment blocks by Markdown's rule (task 326).** A `<!--` inside an
-  HTML block (`<details>`, `<div>`, `<table>`, a type-7 tag, or a `<pre>` up to its `</pre>`) no longer
-  starts a comment block that hides a fenced `## ` line, so a criteria section that names a listed
-  command after one is refused instead of answering `none-named` (T320-CR-601). A closed comment
-  holding a fence marker, indented 1–3 spaces or in a list item, now answers as the column-0 form does
-  instead of `scan-broken` (T320-CR-603). Such an opener counts only when its `-->` comes before the
-  next blank line, so every T320-CR-501 case answers as before. An HTML block opened in a list item ends
-  with the item, so it no longer hides a heading after the item (T326-CR-101). Outside a list item, a
-  block indented 1 to 3 spaces still runs to its own end (T326-CR-201). A type-7 tag after a one-line
-  comment, a thematic break or a setext underline now opens a block, as Markdown reads it (T326-CR-202).
-  The scan stays linear on a run of unclosed tags or openers (T326-CR-102, T326-CR-103).
+  HTML block (`<details>`, `<div>`, `<table>`, a type-7 tag, a `<pre>` up to its `</pre>`, or `<?`,
+  `<!X`, `<![CDATA[`) can no longer hide a fenced `## ` line or a heading. The scan does not model
+  where an HTML block ends: a document that holds one, at any indent, is searched whole, so a listed
+  command anywhere in it is refused instead of answering `none-named` (T320-CR-601, T326-CR-101,
+  T326-CR-201, T326-CR-202, T326-CR-301 to 304). This also refuses a few documents Markdown reads
+  correctly, such as a column-0 `<div>` that holds the criteria heading; no tracked document is one. A
+  closed comment holding a fence marker, indented 1–3 spaces or in a list item, now answers as the
+  column-0 form does instead of `scan-broken` (T320-CR-603). Such an opener counts only when its `-->`
+  comes before the next blank line, so every T320-CR-501 case answers as before. The scan stays linear on
+  a run of unclosed tags or openers (T326-CR-102, T326-CR-103).
 
 ### Changed
 
@@ -25,7 +25,9 @@ All notable changes to this project will be documented in this file. Format foll
   key (`a: &k ci` then `*k :`), and the same for `pipeline`, were read as the defaults. They are now
   refused as a usage error, as `? ci` alone already was. Any top-level alias key whose anchor is not a
   plain key on a top-level row (a tag, a flow or nested value, a later redefinition, or a value YAML reads
-  as another scalar) is refused too (T326-CR-104, T326-CR-203). Breaking: write the key plainly, `ci:` or `pipeline:`.
+  as another scalar) is refused too (T326-CR-104, T326-CR-203). So is a top-level `?` whose key stands
+  on the next row (bare, behind a comment, or a block scalar), and a top-level merge key `<<`
+  (T326-CR-303, T326-CR-305). Breaking: write the key plainly, `ci:` or `pipeline:`.
 
 ## [v0.73.0] - 2026-12-01
 

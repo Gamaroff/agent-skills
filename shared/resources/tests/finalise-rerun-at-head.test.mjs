@@ -1369,12 +1369,47 @@ test("an opener inside an HTML block starts no comment block, so the fence after
     ).reason,
     "none-named",
   );
-  // a type-7 tag cannot interrupt a paragraph: the opener after it starts a comment block, as at column 0,
-  // and that block runs to the later closer
+  // a type-7 tag cannot interrupt a paragraph, so Markdown hides the command in the comment block after
+  // it; the scan models no HTML block, so the tag alone sends it to the whole document (T326-CR-301 to 304)
   assert.equal(
     read(doc("Text\n<span>\n<!-- x", "<!-- note -->")).reason,
+    "scan-broken",
+  );
+  // control: without the tag the comment block runs to the later closer, and hides the command
+  assert.equal(
+    read(doc("Text\nspan\n<!-- x", "<!-- note -->")).reason,
     "none-named",
   );
+});
+
+test("a document that holds an HTML block is read whole, so no shape of block hides a section boundary (T326-CR-301 to 304)", (t) => {
+  const read = reader(t);
+  const tail =
+    "## Success Criteria\n\n- x\n\n```\n## y\n```\n\n- `echo a` passes\n\n## Other\n\nNone.\n";
+  const doc = (block) =>
+    `# T\n\n## Success Criteria\n\n- x\n\n${block}\n\n\`\`\`\n## y\n\`\`\`\n\n- \`echo a\` passes\n\n## Other\n\n<!-- note -->\n`;
+  for (const text of [
+    // a === with no paragraph above it is paragraph text, not a setext underline (T326-CR-301)
+    `# T\n\n## Notes\n\nText\n\n===\n<span>\n${tail}`,
+    // indented code, then a type-7 tag; a type 3 block, then a type-7 tag (T326-CR-302)
+    doc("Text\n\n    code\n<span>\n<!-- x"),
+    doc("<?x\n?>\n<span>\n<!-- x"),
+    // a type 3 to 5 opener alone
+    doc("<?x\n<!-- x"),
+    doc("<!DOCTYPE html>\n<!-- x"),
+    // a thematic break that also reads as a list marker (T326-CR-304)
+    "# T\n\n## Success Criteria\n\n- item\n* * *\n  <div>\n## z\n- `echo a` passes\n\n## Other\n\nNone.\n",
+    // a block indented 4 or more, which a nested list item can hold
+    "# T\n\n## Success Criteria\n\n- a\n  - b\n\n      <div>\n## z\n- `echo a` passes\n\n## Other\n\nNone.\n",
+  ])
+    assert.equal(read(text).reason, "scan-broken", text);
+  // controls: inline HTML opens no block, and a type-1 tag that nothing closes is text (as before); with
+  // the criteria placed, a command outside them is not searched for
+  for (const text of [
+    "# T\n\n## Success Criteria\n\n- x runs `bash` <kbd>a</kbd>\n- y\n\n```\n## y\n```\n\n## Other\n\n`echo a`\n",
+    "# T\n\n## Success Criteria\n\n- x runs `bash\n  <script>` on it\n\n## Other\n\n`echo a`\n",
+  ])
+    assert.equal(read(text).reason, "none-named", text);
 });
 
 test("an HTML block indented 1 to 3 spaces outside a list item, or a type-7 tag after a block that is no paragraph, still hides no fence (T326-CR-201, T326-CR-202)", (t) => {
@@ -1451,15 +1486,16 @@ test("an HTML block opened in a list item ends with the item, so it hides no hea
       "scan-broken",
       `${notes} / ${tail}`,
     );
-  // control: at column 0 the same tags are blocks of the document, which run to their end and hold the
-  // heading, as Markdown reads them
+  // at column 0 the same tags are blocks of the document that hold the heading, so Markdown names no
+  // command. The scan models no HTML block: it reads the whole document and refuses, which is the
+  // narrowed contract's cost (T326-CR-301 to 304)
   for (const [notes, tail] of [
     ["<pre>\n", "</pre>"],
     ["<div>", "None."],
   ])
     assert.equal(
       read(doc(notes, tail)).reason,
-      "none-named",
+      "scan-broken",
       `${notes} / ${tail}`,
     );
   // control: an indented block closed inside its item still holds what it holds

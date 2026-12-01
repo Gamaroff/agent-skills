@@ -3999,3 +3999,35 @@ test("an alias key whose anchor is not a plain top-level key is refused, not rea
   ])
     assert.equal(eng.parseConfig(fine).enabled, false, fine);
 });
+
+test("a top-level ? key not written on its row, or a merge key, is refused, not read as the defaults (T326-CR-303, T326-CR-305)", () => {
+  for (const [text, message] of [
+    ["tracker: github\n?\n  ci\n: docsOnly:\n    enabled: false\n", /\? key/],
+    [
+      "tracker: github\n? # c\n  ci\n: docsOnly:\n    enabled: false\n",
+      /\? key/,
+    ],
+    [
+      "tracker: github\n? >-\n  ci\n: docsOnly:\n    enabled: false\n",
+      /\? key/,
+    ],
+    ["tracker: github\n? |\n  ci\n: docsOnly:\n    enabled: false\n", /\? key/],
+    [
+      "tracker: github\nbase: &b\n  ci:\n    docsOnly:\n      enabled: false\n<<: *b\n",
+      /merge key/,
+    ],
+    [
+      "tracker: github\nbase: &b\n  ci:\n    docsOnly:\n      enabled: false\n<< : *b\n",
+      /merge key/,
+    ],
+  ])
+    assert.throws(() => eng.parseConfig(text), message, text);
+  // control: a ? key on its own row meets the T320-CR-602 count check, as before, not this rule
+  assert.throws(
+    () =>
+      eng.parseConfig(
+        "tracker: github\n? ci\n: docsOnly:\n    enabled: false\n",
+      ),
+    /writes ci 1 time/,
+  );
+});

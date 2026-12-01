@@ -511,6 +511,17 @@ function writtenKeys(text) {
     const row = withoutTrailingComment(raw).trim();
     const top = indent(raw) <= indent(rows[0]);
     if (top) {
+      // A key this reader cannot see on its row is refused, not read as no key (T326-CR-303, 305): a `?`
+      // whose key stands on the next row (bare, behind a comment, a tag or an anchor, or a block scalar),
+      // and a merge key, whose keys are another mapping's.
+      if (/^\?(?:\s+(?:[&!]\S*\s*)*(?:[|>][-+0-9]*)?)?$/.test(row))
+        throw new UsageError(
+          `${CONFIG_BASENAME} has a top-level ? key that is not written on its row; write the key plainly`,
+        );
+      if (/^<<\s*:(?:\s|$)/.test(row))
+        throw new UsageError(
+          `${CONFIG_BASENAME} has a top-level merge key <<; write the keys plainly`,
+        );
       const key = row
         .replace(/^\?\s+(.*)/, "$1:")
         .replace(/^(?:[&!]\S*\s+)+/, "");
