@@ -450,25 +450,26 @@ None.
 
 ## QA Testing Results
 
-**QA Status**: CONCERNS
+**QA Status**: FAIL
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-01
-**Quality Score**: 90/100
-**Gate Decision**: CONCERNS
+**Quality Score**: 70/100
+**Gate Decision**: FAIL
 
 ### QA Report
-- **Full Report**: [task.348.qa.1.roadmap-tick-newest-first-change-log.md](./task.348.qa.1.roadmap-tick-newest-first-change-log.md)
-- **Gate File**: [task.348.gate.1.roadmap-tick-newest-first-change-log.yml](./task.348.gate.1.roadmap-tick-newest-first-change-log.yml)
+- **Full Report**: [task.348.qa.2.roadmap-tick-newest-first-change-log.md](./task.348.qa.2.roadmap-tick-newest-first-change-log.md)
+- **Gate File**: [task.348.gate.2.roadmap-tick-newest-first-change-log.yml](./task.348.gate.2.roadmap-tick-newest-first-change-log.yml)
 
 ### Test Coverage Summary
 - **Tests Executed**: 114
 - **Phases Verified**: 3/3
-- **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+- **Critical Issues**: 1
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: FAIL, Maintainability: PASS
 
 ### Key Findings
-- T348-QA-1 (medium): `configuration.md` says the heading is not passed with the roadmap's own path; it is passed and refused as `usage`.
-- T348-QA-2 (low): `headingAnchors` can issue a duplicate anchor when a heading's own slug ends in `-1`.
+- T348-QA-3 (high): anchors are slugged from raw Markdown, so a GitHub anchor can write the row into a different table ([bug 1](./task.348.bug.1.anchor-from-raw-markdown-writes-wrong-table.md)).
+- T348-QA-4 (low): `configuration.md` says the HALT comes after the merge; under `in-task-pr` it comes before.
+- T348-QA-2 resolved; T348-QA-1 partial (its residual is T348-QA-4).
 
 ## Change Log
 
@@ -480,6 +481,7 @@ None.
 | 2026-12-01 |  | Implemented — 9 files, 114 tests | develop |
 | 2026-12-01 |  | QA gate CONCERNS (90/100) — 2 findings | qa-task |
 | 2026-12-01 |  | QA findings fixed — T348-QA-1 (doc), T348-QA-2 (anchor collision), 1 iteration | qa-fix |
+| 2026-12-01 |  | QA gate FAIL (70/100) — 2 findings, 1 high | qa-task |
 
 ## Progress Tracking
 
