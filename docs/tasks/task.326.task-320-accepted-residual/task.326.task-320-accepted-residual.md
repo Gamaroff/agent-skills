@@ -12,6 +12,7 @@ created: 2026-11-26
 updated: 2026-12-01
 estimated_effort_hours: 4
 github_issue: 995
+pr_number: 996
 ---
 
 # Technical Task: Task 320's accepted residual is closed
@@ -33,10 +34,17 @@ all three, in the two engines task 320 changed.
 - `partsOf` in `shared/resources/finalise-rerun-at-head.js` opens a comment block only where Markdown
   does, so a comment opener inside an HTML block no longer hides a fenced `## ` line (T320-CR-601,
   [bug 5](../task.320.task-319-leftover-findings/task.320.bug.5.opener-inside-an-html-block-hides-a-fence.md)).
-- `partsOf` reads a closed comment as closed at any indent Markdown allows and inside a list item, so a
-  legitimate document is no longer refused as `scan-broken` (T320-CR-603).
+- `partsOf` reads a closed comment as closed at an indent of 1–3 spaces, also in a list item's content,
+  so a legitimate document is no longer refused as `scan-broken` (T320-CR-603). An opener on a
+  list-item marker line is read as develop reads it, and is refused (T326-CR-501, amended criterion 2).
 - `topLevelKeys` in `shared/resources/ci-tree-equivalence.js` refuses an exact `ci` or `pipeline`
   key written behind `?` with a comment, or as an alias, instead of reading the defaults (T320-CR-602).
+  As delivered, the rule is wider: any top-level row that is not a plain key is refused (T326-CR-502 to 504).
+
+**As delivered (QA cycles 3–6, by owner decision):** the HTML-block tracking planned in §3 was
+replaced by a narrower contract. A document that holds any line that may start an HTML block, at any
+indent or behind a container marker, is searched whole. This accepts over-refusal (a valid document
+answering `scan-broken`), and refuses all under-refusal. See §5.
 
 **Expected outcome:** the eight security probe cases that fail at task 320's head (DoD run 2, plan
 entries 19, 20 and 21: six hostile cases reproduced and two legitimate cases over-blocked) are held,
@@ -130,8 +138,20 @@ gave the default `ci` block, and so did an alias key (`a: &k ci` then `*k :`). T
 Affected: a `skills-config.yaml` using either spelling (none in this repository). Migration: write the
 key plainly, `ci:`.
 
-No other change is breaking: 601 turns a silent `none-named` into the refusal criterion 1 always
-promised, and 603 turns a refusal into the answer the column-0 form already gives.
+**2. As delivered, every top-level key that is not plain is refused.** QA cycles 3–5 replaced the
+spelling list with one grammar rule. A top-level row that starts with a YAML indicator (an explicit
+`?` key, an alias, an anchor, a tag, a flow collection, a block scalar) or that is a merge key `<<` is a
+usage error. Migration: write every top-level key plainly. Anchors and aliases in values are not
+affected.
+
+**3. As delivered, a document that holds an HTML block is searched whole.** A listed command anywhere
+in it is refused (`scan-broken`). This includes a few documents that Markdown reads correctly, such as
+a column-0 `<div>` holding the criteria heading. The owner accepted this over-refusal at the cycle-3
+escalation. The corpus comparison showed no tracked document changing its answer.
+
+Neither change is breaking for a correct reader: 601 turns a silent `none-named` into the refusal
+that criterion 1 always promised, and 603 turns a refusal into the answer the column-0 form already
+gives.
 
 ## 6. Implementation Plan
 
@@ -144,8 +164,8 @@ Files: `shared/resources/finalise-rerun-at-head.js`, `shared/resources/tests/fin
 - [x] Write the T320-CR-601 cases (each HTML block type, with and without a later closer) and see them red
 - [x] Write the T320-CR-603 cases (indent 1 and 3, list item) and see them red
 - [x] Write the `<pre>` case with a blank line inside the block (type 1 ends at `</pre>`) and see it red
-- [x] Track HTML blocks of types 1, 6 and 7 in `partsOf`; open no comment inside one
-- [x] Open a comment indented 1–3 spaces or inside a list item's content only when its `-->` comes before the next blank line
+- [x] Track HTML blocks of types 1, 6 and 7 in `partsOf`; open no comment inside one. Superseded at QA cycle 3: HTML blocks are not modelled, and a document that holds one is searched whole (`holdsHtmlBlock`)
+- [x] Open a comment indented 1–3 spaces only when its `-->` comes before the next blank line and every line up to it keeps the indent. An opener on a list-item marker line is text (T326-CR-401, T326-CR-501)
 - [x] Hostile control: a list-item opener whose only closer stands after the item ends answers `scan-broken`
 - [x] Controls: every assertion in the T320-CR-501 test (`finalise-rerun-at-head.test.mjs:1308`) still holds, unchanged; an indent of 4 at top level after a blank line is code, not a comment; a column-0 opener still behaves as today
 
@@ -279,11 +299,41 @@ YAML file is refused. Steps: revert the phase's commit, run `npm run bundle`, re
 ### Key Findings
 Every fix holds, and nothing this branch introduced is open. One medium finding is pre-existing: a `--- {pipeline: …}` document-marker row reads as the pipeline defaults (T326-CR-701). It goes to a follow-up task.
 
+## Definition of Done - Gaps Identified
+
+**Status:** IN PROGRESS
+
+### QA Gate Status
+
+**QA Report**: `task.326.qa.7.task-320-accepted-residual.md`
+**Gate File**: `task.326.gate.7.task-320-accepted-residual.yml`
+**Gate Status**: WAIVED (approved by Lorien Gamaroff, 2026-12-01)
+**Quality Score**: 90/100
+
+### Missing Criteria:
+
+1. **Acceptance Criteria:**
+   - [ ] Criterion #7: the trailing-comment strip in `writtenKeys` (`shared/resources/ci-tree-equivalence.js:510`) has no test that goes red on its revert; `RE_NOT_PLAIN_KEY` now decides every case first, so the strip is dead.
+
+2. **Documentation:**
+   - [ ] `docs/reference/configuration.md:471` does not state that every top-level key that is not plain is refused (alias, explicit `?` with a comment, merge key, flow collection, block scalar).
+
+### Next Steps:
+
+- Remove the dead strip from `writtenKeys` (a code change: one QA cycle before /finalise re-runs)
+- Update the configuration reference to describe the delivered rule (document-only)
+- Re-run /finalise
+
+**Estimated Effort:** Small (under 1 hour), plus one QA cycle
+
+**Gap Report Generated:** 2026-12-01
+
+**Detailed Verification Log:** See `task.326.dod.1.task-320-accepted-residual.md` for complete verification evidence and timestamps.
 <!-- change-log-start -->
 ## Change Log
 
 | Date | Version | Description | Author |
-| --- | --- | --- | --- |
+|------|---------|-------------|--------|
 | 2026-11-26 | 1.0 | Initial draft: task 320's accepted residual (T320-CR-601, 602, 603) | create-task |
 | 2026-12-01 | 1.1 | Review passed (8/10) after fixes: indented and list-item openers bounded so the T320-CR-501 assertions hold; type-1 `<pre>` ends at its closing tag; working probe command; 0 over-blocked added to the probe criterion; corpus criterion with a record; alias spelling in Breaking Changes; anchors re-grepped; GitHub issue #995 linked | review-task |
 | 2026-12-01 |  | Status → ready-for-development | review-task |
@@ -309,6 +359,9 @@ Every fix holds, and nothing this branch introduced is open. One medium finding 
 | 2026-12-01 |  | Status → in-progress | qa-task |
 | 2026-12-01 |  | QA findings fixed — T326-CR-601, 602, 1 new test; cycle 6; Status → ready-for-review | qa-fix |
 | 2026-12-01 |  | QA gate CONCERNS (90/100) — 1 finding (pre-existing) | qa-task |
+| 2026-12-01 |  | Gate 7 residual accepted (WAIVED, approved by Lorien Gamaroff): T326-CR-701 goes to a follow-up task | develop-task |
+| 2026-12-01 |  | PR review CONCERNS: overview, target architecture, Phase 1 and Breaking Changes brought into line with the delivered contract; pr_number added (PC-1 to PC-4) | review-pr |
+| 2026-12-01 |  | DoD incomplete — 2 gaps identified (criterion #7, configuration reference) | finalise |
 <!-- change-log-end -->
 
 ## Progress Tracking

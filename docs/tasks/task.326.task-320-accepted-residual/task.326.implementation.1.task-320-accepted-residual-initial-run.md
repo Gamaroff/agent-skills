@@ -36,8 +36,8 @@ Close task 320's three accepted findings: an HTML-block comment opener hiding a 
 | 2. review-task             | ✅ Done    | `task.326.review.{N}.{name}.md` exists (or skip logged)                | READY TO IMPLEMENT 8/10; 7 Important fixed; Planned → Ready for Development; issue #995 created | —                    | 2026-12-01T12:01Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Inline (plan + map); 1 iteration; ci:fast 9387/9387 after one guard fix | —                    | 2026-12-01T13:23Z |
 | 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #996: https://github.com/Gamaroff/agent-skills/pull/996 | —                    | 2026-12-01T13:25Z |
-| 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.326.qa.{N}.*.md`; `task.326.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
-| 7. finalise                | ⏳ Pending | `task.326.dod.{N}.*.md`; task `status: accepted`                       |       | —                    |                 |
+| 5–6. qa-task / qa-fix loop | ✅ Done    | `task.326.qa.{N}.*.md`; `task.326.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 7 gates; gate 7 WAIVED (residual accepted); PR review CONCERNS, no coverage finding | —                    | 2026-12-01T17:51Z |
+| 7. finalise                | ⚠️ Halted  | `task.326.dod.{N}.*.md`; task `status: accepted`                       | DoD 1: GAPS — 2 low (criterion #7, configuration reference); see Issues Log | —                    |                 |
 | 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
@@ -139,6 +139,15 @@ Close task 320's three accepted findings: an HTML-block comment opener hiding a 
 ## Issues Log
 
 _Problems encountered and how they were resolved or escalated._
+
+### Finalise DoD Gaps — 2026-12-01 (DoD 1)
+
+`/finalise` returned GAPS IDENTIFIED (`task.326.dod.1.task-320-accepted-residual.md`). Both gaps are low severity, in two sections, so Step 8a (one section only) did not apply.
+
+1. **Criterion #7 (acceptance criteria):** the trailing-comment strip in `writtenKeys` (`shared/resources/ci-tree-equivalence.js:510`) has no test that goes red on its revert. `RE_NOT_PLAIN_KEY` now decides every case first, so the strip is dead. Its proof (M1) was measured before `RE_NOT_PLAIN_KEY` existed. Reproduced in-line: with the strip removed, 9 candidate inputs gave the same answers on both parsers.
+2. **Docs:** `docs/reference/configuration.md:471` still describes only a `ci`, `pipeline` or `finalise` key behind an anchor, a tag or `?`, and not the delivered rule that refuses every top-level key that is not plain.
+
+Everything else passed: security probe plan 220 executed, 0 reproduced, 0 escapes; CI reading 1 SUCCESS @ `db38b6d23a65` over 6 checks; compliance not applicable. Gaps PR comment posted. Fix 1 changes code, so the resume re-enters QA at 5a. Fix 2 is document-only.
 
 ### QA Loop Limit Reached — 2026-12-01 (after the second grant)
 
@@ -522,7 +531,7 @@ Third strike: `shared/resources/finalise-rerun-at-head.js` carried HIGH findings
 **HIGH findings**: 0
 **MEDIUM findings**: 1
 **Traceability**: skipped (no Success Criteria table)
-**PR Review**: not reached — gate did not exit the loop
+**PR Review**: CONCERNS — task.326.pr-review.1.task-320-accepted-residual.md (4 consistency findings: 2 medium, 2 low; OPEN_COVERAGE=0; all fixed in the work item document by the carry)
 **Loop exit**: residual accepted by Lorien Gamaroff on 2026-12-01 (accept-qa-residual)
 **Action**: Proceeding to 5c (PR conformance review)
 
