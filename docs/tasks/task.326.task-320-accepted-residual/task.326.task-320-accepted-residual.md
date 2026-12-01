@@ -260,24 +260,24 @@ YAML file is refused. Steps: revert the phase's commit, run `npm run bundle`, re
 
 ## QA Testing Results
 
-**QA Status**: FAIL
+**QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-01
-**Quality Score**: 70/100
-**Gate Decision**: FAIL
+**Quality Score**: 90/100
+**Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.326.qa.6.task-320-accepted-residual.md](./task.326.qa.6.task-320-accepted-residual.md)
-- **Gate File**: [task.326.gate.6.task-320-accepted-residual.yml](./task.326.gate.6.task-320-accepted-residual.yml)
+- **Full Report**: [task.326.qa.7.task-320-accepted-residual.md](./task.326.qa.7.task-320-accepted-residual.md)
+- **Gate File**: [task.326.gate.7.task-320-accepted-residual.yml](./task.326.gate.7.task-320-accepted-residual.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 9396 (fast gate; 9393 pass, 0 fail)
+- **Tests Executed**: 9397 (fast gate; 9394 pass, 0 fail)
 - **Phases Verified**: 3/3
-- **Critical Issues**: 1
-- **NFR Status**: Security: FAIL, Performance: PASS, Reliability: PASS, Maintainability: PASS
+- **Critical Issues**: 0
+- **NFR Status**: Security: CONCERNS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-The cycle-5 fixes hold. Still open: `holdsHtmlBlock` does not look past a list marker, so an HTML block on a marker line can hide a fence that develop read (T326-CR-601).
+Every fix holds, and nothing this branch introduced is open. One medium finding is pre-existing: a `--- {pipeline: …}` document-marker row reads as the pipeline defaults (T326-CR-701). It goes to a follow-up task.
 
 <!-- change-log-start -->
 ## Change Log
@@ -308,6 +308,7 @@ The cycle-5 fixes hold. Still open: `holdsHtmlBlock` does not look past a list m
 | 2026-12-01 |  | QA gate FAIL (70/100) — 2 findings | qa-task |
 | 2026-12-01 |  | Status → in-progress | qa-task |
 | 2026-12-01 |  | QA findings fixed — T326-CR-601, 602, 1 new test; cycle 6; Status → ready-for-review | qa-fix |
+| 2026-12-01 |  | QA gate CONCERNS (90/100) — 1 finding (pre-existing) | qa-task |
 <!-- change-log-end -->
 
 ## Progress Tracking

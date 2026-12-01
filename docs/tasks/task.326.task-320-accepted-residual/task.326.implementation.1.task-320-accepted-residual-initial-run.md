@@ -139,6 +139,25 @@ Close task 320's three accepted findings: an HTML-block comment opener hiding a 
 
 _Problems encountered and how they were resolved or escalated._
 
+### QA Loop Limit Reached — 2026-12-01 (after the second grant)
+
+The pipeline ran 7 qa-task gates and 6 qa-fix cycles. The last gate reads CONCERNS with one open finding, and nothing this branch introduced is open.
+
+**Final gate status**: CONCERNS (90/100)
+**HIGH findings per cycle**: 1, 1, 3 | 2, 3 | 1, 0 (grants at cycles 3 and 5)
+**Remaining issues** (from gate 7):
+- **T326-CR-701** (medium), `shared/resources/ci-tree-equivalence.js`.
+  - A `--- {pipeline: …}` document-marker row reads as the pipeline defaults, because `parsePipelineConfig` never calls `assertMapping`.
+  - It is pre-existing: develop gives the same answer. The ci path refuses the same shape.
+
+**What was attempted, cycles 5–6** (after the second grant):
+- Cycle 5: the list-marker comment relaxation was deleted; `writtenKeys` became one grammar rule (T326-CR-501 to 504).
+- Cycle 6: `holdsHtmlBlock` strips container markers (T326-CR-601, 602). A debugging hook my corpus script had written into the engine was removed.
+
+**Recommended next steps**:
+1. **Accept the residual** (`accept-qa-residual.sh`). Gate 7 becomes WAIVED, and the run goes on to 5c and `/finalise`. T326-CR-701 and the pre-existing `withoutComments` shape go to a follow-up task.
+2. Grant 1 more cycle to fix T326-CR-701 here. It is a one-line `assertMapping` call, but a new gate re-probes the whole branch again.
+
 ### QA Loop Limit Reached — 2026-12-01
 
 The pipeline ran 5 qa-task gates and 4 qa-fix cycles without a clean PASS; the last gate's findings are unfixed.
@@ -429,15 +448,105 @@ Third strike: `shared/resources/finalise-rerun-at-head.js` carried HIGH findings
   - criteria-drift: clean;
   - CI: green.
 - PR comment issuecomment-7317714983. Tracker issue #995: `posted` (stage qa-gate-5).
+- **User decision (loop-limit escalation):** narrow both remaining rules and grant 2 more cycles (option 1). Criterion 2 amended. The grant reads `qa_max_cycles=7`, `convergence_from_cycle=6`, re-entry at 5b.
+
+#### qa-fix (5b)
+
+- **Third strike, both files.** Move: **delete or replace the struck mechanism**, never patch it.
+  - **`finalise-rerun-at-head.js` (T326-CR-501): deleted** the list-marker form of the T320-CR-603 relaxation.
+    - `opensComment` now matches only ` {1,3}<!--`. An opener on a marker line (`- <!--`, `2. <!--`) is read as develop reads it: as text, so the scan refuses.
+    - The indent form keeps its T326-CR-401 `under` bound.
+  - **`ci-tree-equivalence.js` (T326-CR-502 to 504): replaced** the deny-list in `writtenKeys`, together with the anchor-resolution machinery, with one grammar rule, `RE_NOT_PLAIN_KEY`.
+    - A top-level row that starts with a YAML indicator no plain scalar can start with (`? : [ { & * ! | > % @` and backtick) is a usage error, and so is a merge key `<<`.
+    - A list row and a flow-collection continuation (`,`, `]`, `}`) are allowed: they are values, since a row that opens a collection is refused.
+- **Tests:**
+  - New: the T326-CR-501 test, 5 marker-line cases and an indented-content control.
+  - The T320-CR-603 test drops its `- <!--` case.
+  - The ci and push-policy tests now expect `not a plain key`. They gain the T326-CR-502 to 504 shapes, a quoted `!!merge "<<"`, and a top-level flow mapping. A quoted `"<<"` key, a list under a key, and anchors and aliases in values stay accepted.
+- **Mutation proofs:**
+  - M24: with `finalise-rerun-at-head.js` restored to HEAD, the T326-CR-501 test goes red.
+  - M25: with `ci-tree-equivalence.js` restored to HEAD, the T320-CR-602, T326-CR-104 and T326-CR-303/305 tests go red. On the old engine, `probe5.mjs` confirms the failure is behavioural, not only a message change: it reads `enabled=true`.
+- **Corpus against develop:**
+  - The first run found 1 changed answer, `tests/fixtures/access-config-multiline-flow.yaml`: a multi-line flow mapping whose `}` stands at column 0. Flow continuations were allowed after that.
+  - Re-run: 5248 md and 1319 yml, 0 changed answers.
+  - `html-impact.js`: 26 documents hold HTML, and 0 can change their answer.
+- **Not checked:** `js-yaml` is not installed here. That a quoted `"<<"` is a plain string key, and not a merge key, rests on YAML 1.1's merge type, which applies to the plain `<<` only. `!!merge "<<"` is refused either way.
+- **Checks:** suites 234/234 after the needle update. Bundle check and Prettier are clean.
+- Fast gate (.249, `CI=true`): 9393 pass, 0 fail.
+- Commit `3dc10a902`, pushed (policy `push`).
+- Fix summary: PR #996 issuecomment-7318553250; #995 `posted` (stage qa-fix-5).
+- Criterion 2's amendment gained `approved by Lorien Gamaroff`, so criteria-drift reads it as approved.
+
+### QA Cycle 6 — 2026-12-01
+**Gate Result**: FAIL (70/100)
+**Issues Found**: 2
+- T326-CR-601 (high): an HTML block behind a list marker is missed by `holdsHtmlBlock`. This came from this branch.
+- T326-CR-602 (medium): the population of container prefixes is unlisted.
+**HIGH findings**: 1
+**MEDIUM findings**: 1
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 6 of 7)
+
+- Scope: a safety re-probe of the whole branch. The Explore reviewer was dispatched at 16:58:54Z and ran for 291 s.
+- Evidence at `3dc10a902`:
+  - probe plan: 194 executed, 0 escaped;
+  - red-first: 10 red, and the 3 green are held by M22, M17 and M12;
+  - criteria-drift: #2 reworded and approved;
+  - CI: green.
+- `probe6.mjs` reproduces T326-CR-601: HEAD answers none-named on 3 shapes, and develop answers scan-broken. The blockquote members already read scan-broken.
+- Convergence: HIGH counts after the grant read 3 at gate 5 and 1 at gate 6, a falling count, so the check does not trip.
+- PR comment issuecomment-7318877323. Tracker issue #995: `posted` (stage qa-gate-6).
+
+#### qa-fix (5b)
+
+- **T326-CR-601/602:** `holdsHtmlBlock` now strips any run of container markers before it tests the HTML starts. The markers are `RE_CONTAINER_MARKER`: a blockquote `>`, or a list marker followed by a space. A comment behind a marker also counts as a block, because `partsOf` reads it as text. The over-refusal this adds is accepted under the narrowed contract.
+- **Tests:**
+  - New: the T326-CR-601/602 test, 6 shapes covering list markers, a blockquote and nested containers.
+  - M26: with `finalise-rerun-at-head.js` restored to `3dc10a902`, it goes red.
+- **Cleanups:** `topLevelKey` is computed once.
+- **Instrument defect found and fixed:**
+  - `corpus/compare.js` appended `__partsOf`/`__withoutComments` exports to the engine file in place. The cycle-5 commit picked them up, so the reviewer found them as dead exports.
+  - The exports are removed from the engine. The script now copies the engines into a temp directory first.
+- **Corpus** (with the fixed instrument): 5249 md and 1320 yml, 0 changed answers. `html-impact.js`: 0 documents can change their answer.
+- **Suites:** 235/235. Bundle and Prettier are clean.
+- Fast gate (.249, `CI=true`): 9394 pass, 0 fail. Commit `b8204461a`, pushed (policy `push`).
+- Fix summary posted to PR #996 (issuecomment-7319348801) and to #995 (`posted`, stage qa-fix-6).
+
+### QA Cycle 7 — 2026-12-01
+**Gate Result**: CONCERNS (90/100)
+**Issues Found**: 1
+- T326-CR-701 (medium): a `--- {pipeline: …}` document-marker row reads as the pipeline defaults. It is pre-existing on develop.
+**HIGH findings**: 0
+**MEDIUM findings**: 1
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Escalating — loop limit reached
+
+- **Scope:** a safety re-probe of the whole branch. The Explore reviewer was dispatched at 17:28:17Z and ran for 428 s. It compared all 1320 tracked YAML files between HEAD and develop and found 0 changed answers.
+- **Evidence at `b8204461a`:**
+  - probe plan: 194 executed, 0 escaped;
+  - red-first: 10 red, and the 4 green are held by M22, M26, M17 and M12;
+  - criteria drift: #2 approved;
+  - CI: green.
+- **QA reproduced T326-CR-701:** `batched` at develop and at HEAD; the ci path refuses the same shape.
+- **Routing:**
+  - The gate is CONCERNS with an open entry, so it routes toward 5b.
+  - Convergence check: HIGH counts after the grant read 1 then 0, so it does not trip.
+  - Diminishing-returns exit: does not fire, because gate 6 had a HIGH.
+  - Budget test: N = 7 = `qa_max_cycles`, so the loop limit is reached.
+- PR comment issuecomment-7319640465. Tracker issue #995: `posted` (stage qa-gate-7).
 
 ---
 
 ## Completion
 
-**Finished**: 2026-12-01 (halted at 5a, QA cycle 5: loop limit; an earlier halt at cycle 3 was resumed with a grant)
+**Finished**: 2026-12-01 (halted at 5a, QA cycle 7: loop limit on a CONCERNS gate; earlier halts at cycles 3 and 5 were resumed with grants)
 **Final Status**: Escalated
 **Branch**: feature/task.326.task-320-accepted-residual
 **PR**: #996
-**QA Iterations**: 5 gates, 4 qa-fix cycles
+**QA Iterations**: 7 gates, 6 qa-fix cycles
 **DoD Summary**: {populated after Step 7}
 **Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
