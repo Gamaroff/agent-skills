@@ -1458,6 +1458,33 @@ test("--check matches a real run in path mode: would-tick ↔ ticked, already �
   );
 });
 
+test("--check matches a real run in path mode: would-complete ↔ completed, then already", (t) => {
+  const sb = withHistory(t, NO_LOG, HIST_ONE);
+  assert.equal(
+    tick(sb, "T1", 7, ["--change-log", HIST_REL]).out.reason,
+    "ticked",
+  );
+  // The roadmap row stays ticked with PR #7; the log file loses its lead row.
+  writeFileSync(sb.hist, HIST_ONE);
+  const ticked = readFileSync(sb.file, "utf8");
+  const check = tick(sb, "T1", 7, ["--change-log", HIST_REL, "--check"]);
+  assert.equal(check.out.reason, "would-complete");
+  assert.equal(check.status, 0);
+  assert.equal(readFileSync(sb.hist, "utf8"), HIST_ONE);
+  assert.equal(readFileSync(sb.file, "utf8"), ticked);
+  const run = tick(sb, "T1", 7, ["--change-log", HIST_REL]);
+  assert.equal(run.out.reason, "completed");
+  assert.equal(readFileSync(sb.file, "utf8"), ticked);
+  const lead = readFileSync(sb.hist, "utf8")
+    .split("\n")
+    .filter((l) => l.includes("PR #7"));
+  assert.equal(lead.length, 1, "exactly one lead row in the log file");
+  assert.equal(
+    tick(sb, "T1", 7, ["--change-log", HIST_REL, "--check"]).out.reason,
+    "already",
+  );
+});
+
 test("--change-log with an empty value is a usage error", (t) => {
   const sb = sandbox(t, NO_LOG);
   const r = tick(sb, "T1", 7, ["--change-log", ""]);
