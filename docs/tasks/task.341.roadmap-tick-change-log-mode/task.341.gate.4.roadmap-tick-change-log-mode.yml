@@ -1,0 +1,84 @@
+schema: 2
+task: 'task.341.roadmap-tick-change-log-mode'
+task_title: 'The roadmap tick works without a Change Log in the roadmap'
+gate: PASS
+status_reason: 'No high or medium findings. Two low findings, both wording: a cycle-3 record overstates which tests are rooted in their sandbox, and --check describes the crash-recovery state as appending a Change Log row it will not append.'
+reviewer: 'QA Engineer'
+head: '7a94f60bb4aed36a64cfa9e62e8be8a8bb7c2c95'
+updated: '2026-12-01T06:08:45Z'
+
+top_issues:
+  - id: 'T341-QA-10'
+    severity: low
+    file: 'shared/resources/tests/roadmap-tick.test.mjs'
+    finding: 'platform-variance. The cycle-3 Change Log row and the sandbox() comment claim every roadmap-tick test is rooted in its sandbox under any TMPDIR. The pre-existing "no selector reachable" test (:856) builds its directory with a bare mkdtempSync, so under a TMPDIR inside a checkout that holds skills/develop-next/scripts/select-next.mjs it finds that selector and fails (reviewer: 57 pass, 1 fail). The test is unchanged from develop; the false part is the claim. origin: code-review CR-1 (confidence high), confirmed by QA by reading.'
+    suggested_action: 'Narrow the claim to the sandbox() tests, or give the no-selector test a boundary locateSelector cannot walk past.'
+    suggested_owner: dev
+    status: closed
+    resolution: 'carried to recommendations.future (route 2b)'
+  - id: 'T341-QA-11'
+    severity: low
+    file: 'shared/resources/roadmap-tick.js'
+    finding: 'In path mode a crash between the two writes leaves the row outstanding with its log row present. --check then says "a run would tick it and append one Change Log row", while the run appends none and its ticked message says the row was already present. Nothing is written by --check; the message is wrong. origin: code-review CR-2 (confidence medium), confirmed by QA by reading (:544-552, hasLead at :496).'
+    suggested_action: 'Branch the would-tick message on hasLead, as the ticked message does.'
+    suggested_owner: dev
+    status: closed
+    resolution: 'carried to recommendations.future (route 2b)'
+
+waiver:
+  active: false
+
+quality_score: 90
+
+evidence:
+  tests_reviewed: 58
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: true
+    boundary_signals: ["refused", "is refused"]
+    notes: 'boundary: true (the --change-log path input). Containment holds and every path-mode test is rooted (cycle 3); mutation-proven under a git-rooted TMPDIR. The probe engine was not re-run (cycle 1: it cannot separate refusal from unreadable for this sink).'
+  performance:
+    status: PASS
+    notes: 'Unchanged.'
+  reliability:
+    status: PASS
+    notes: 'Recovery after partial-write traced at every call site in cycle 3; --check wording for that state is T341-QA-11 (low).'
+  maintainability:
+    status: PASS
+    notes: 'The reviewer checked that no test depends on repoRoot missing the sandbox.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - id: 'T341-QA-10'
+      action: 'The cycle-3 Change Log row and the sandbox() comment claim every roadmap-tick test is rooted under any TMPDIR; the pre-existing "no selector reachable" test skips sandbox() and fails under a TMPDIR inside a checkout holding select-next.mjs. Narrow the claim, or give that test a boundary locateSelector cannot walk past.'
+      refs: ['shared/resources/tests/roadmap-tick.test.mjs']
+      remedy: unverified
+      carried_from: 'top_issues (route 2b, cycle 4)'
+    - id: 'T341-QA-11'
+      action: '--check says a run "would tick it and append one Change Log row" for an outstanding row whose log row is already present (the partial-write state); the run appends none. Branch the would-tick message on hasLead.'
+      refs: ['shared/resources/roadmap-tick.js']
+      remedy: unverified
+      carried_from: 'top_issues (route 2b, cycle 4)'
+    - action: 'Identical-bytes write in the completed state (cycle 2 CR-6, advisory).'
+      refs: ['shared/resources/roadmap-tick.js']
+      remedy: unverified
+
+deployment_readiness:
+  staging: READY
+  production: READY
+  conditions: []

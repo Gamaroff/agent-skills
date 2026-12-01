@@ -405,24 +405,29 @@ test.
 
 ## QA Testing Results
 
-**QA Status**: CONCERNS
+**QA Status**: PASS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-01
 **Quality Score**: 90/100
-**Gate Decision**: CONCERNS
+**Gate Decision**: PASS
 
 ### QA Report
-- **Full Report**: [task.341.qa.3.roadmap-tick-change-log-mode.md](./task.341.qa.3.roadmap-tick-change-log-mode.md)
-- **Gate File**: [task.341.gate.3.roadmap-tick-change-log-mode.yml](./task.341.gate.3.roadmap-tick-change-log-mode.yml)
+- **Full Report**: [task.341.qa.4.roadmap-tick-change-log-mode.md](./task.341.qa.4.roadmap-tick-change-log-mode.md)
+- **Gate File**: [task.341.gate.4.roadmap-tick-change-log-mode.yml](./task.341.gate.4.roadmap-tick-change-log-mode.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 9376 (fast gate at e991f8b91; 0 fail)
+- **Tests Executed**: 9376 (fast gate at 7a94f60bb; 0 fail)
 - **Phases Verified**: 4/4
 - **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: CONCERNS
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-Cycle 3 refute pass: all four cycle-2 findings closed. One medium finding in the test harness: path-mode tests are not rooted in their sandbox, so 9 fail under a TMPDIR inside a git repository (T341-QA-9). Q1 5/5.
+Cycle 4 refute pass: T341-QA-9 closed. Two low wording findings remain — the cycle-3 "every test is rooted" claim is too broad (T341-QA-10), and --check misdescribes the crash-recovery state (T341-QA-11). Q1 5/5.
+
+## Deferred Work
+
+- **T341-QA-10** (LOW) — carried to gate 4 `recommendations.future` (route 2b, cycle 4): the cycle-3 "every roadmap-tick test is rooted" claim is too broad; the pre-existing no-selector test skips `sandbox()`
+- **T341-QA-11** (LOW) — carried to gate 4 `recommendations.future` (route 2b, cycle 4): `--check` says a run would append a Change Log row in the partial-write state, where the run appends none
 
 ## Change Log
 
@@ -440,6 +445,7 @@ Cycle 3 refute pass: all four cycle-2 findings closed. One medium finding in the
 | 2026-12-01 |  | QA findings fixed (cycle 2, 1 iteration): the first-heading-with-a-table rule applies in path mode only, containment test rooted with its own .git, partial-write recovery stated (discard the log edit, then resume) at Step 4, the Step 3 in-PR HALT and the engine message, "before anything is written" wording | qa-fix |
 | 2026-12-01 |  | QA gate CONCERNS (90/100) — 1 medium (path-mode tests not rooted in their sandbox; 9 fail under a TMPDIR inside a git repository) | qa-task |
 | 2026-12-01 |  | QA findings fixed (cycle 3, 1 iteration): sandbox() makes its own .git, so every roadmap-tick test is rooted in its sandbox under any TMPDIR | qa-fix |
+| 2026-12-01 |  | QA gate PASS (90/100) — 2 low (the cycle-3 "every test is rooted" claim is too broad; --check misdescribes the crash-recovery state) | qa-task |
 
 <!-- change-log-end -->
 
