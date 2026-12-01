@@ -5,7 +5,7 @@ type: task
 description: "roadmap-tick.js reads a Change Log's order from where its newest row sits and inserts a newest-first table's row under the separator, and a new developNext.roadmapChangeLogHeading key names one table of several by its GitHub-style heading slug, so a consumer whose live history log is the first of three newest-first tables can use the path mode."
 tags: [develop-next, develop-batch, tick, roadmap, consumer-handoff]
 category: infrastructure
-status: planned
+status: ready-for-review
 priority: High
 risk_level: medium
 created: 2026-12-01
@@ -19,7 +19,8 @@ github_issue: 998
 
 **GitHub Issue**: [#998](https://github.com/Gamaroff/agent-skills/issues/998)
 
-**Status:** Planned
+**Status:** Ready for Review
+**Review**: ✅ All review recommendations from `task.348.review.1.roadmap-tick-newest-first-change-log.md` implemented 2026-12-01
 
 ---
 
@@ -154,6 +155,8 @@ It returns either `{ ok: true, order: "newest-first" | "oldest-first", version }
 5. `version` = `max + 1` in the max cell's own form (`N` → `N+1`; `N.M` → `N.(M+1)`). It cannot
    already exist, because it is greater than every cell (QA-7's hazard).
 6. A table with **no Version column** takes its order from step 3, and gets no version.
+7. A Version column whose cells are **all empty** keeps today's answer: `version-unparseable` with no
+   cell named (`nextVersion`'s `found: null`, message at `roadmap-tick.js:535`). It is not a new state.
 
 **Insert.** Newest-first inserts at index `log.headerLine + 2`, directly under the separator, taking
 `cr` from the separator line. Oldest-first inserts at `log.lastLine + 1`, taking `cr` from `lastLine`,
@@ -236,12 +239,12 @@ The configuration key is new and unset by default, so existing configurations be
 
 Files: `shared/resources/roadmap-tick.js`, `shared/resources/tests/roadmap-tick.test.mjs`
 
-- [ ] Replace `nextVersion` with `logOrder` per Target Architecture A, steps 1–6.
-- [ ] Insert at `headerLine + 2` for newest-first (`cr` from the separator) and at `lastLine + 1`
+- [x] Replace `nextVersion` with `logOrder` per Target Architecture A, steps 1–6.
+- [x] Insert at `headerLine + 2` for newest-first (`cr` from the separator) and at `lastLine + 1`
       otherwise.
-- [ ] Use `logOrder` for a version-less table too (the order comes from Date).
-- [ ] Rewrite test `:628` as described in Technical Background, and add the Phase 1 fixtures (§ 8).
-- [ ] Update the file header ("What it writes", "Reasons" → `version-unparseable` wording).
+- [x] Use `logOrder` for a version-less table too (the order comes from Date).
+- [x] Rewrite test `:628` as described in Technical Background, and add the Phase 1 fixtures (§ 8).
+- [x] Update the file header ("What it writes", "Reasons" → `version-unparseable` wording).
 
 Dependencies: none.
 
@@ -249,13 +252,13 @@ Dependencies: none.
 
 Files: `shared/resources/roadmap-tick.js`, `shared/resources/tests/roadmap-tick.test.mjs`
 
-- [ ] `headingAnchors(lines)`: the GitHub-style slug with the `-N` suffix for repeats, over unfenced
+- [x] `headingAnchors(lines)`: the GitHub-style slug with the `-N` suffix for repeats, over unfenced
       ATX headings, reusing `parseHeading` and `fencedLines`.
-- [ ] `--change-log-heading` in `parseArgs`, plus `usage` guards: no path, `none`, unset, a path that
+- [x] `--change-log-heading` in `parseArgs`, plus `usage` guards: no path, `none`, unset, a path that
       reads as unset, empty, whitespace.
-- [ ] In `tickRoadmap` `file` mode with a slug: select by anchor, and refuse `no-change-log`
+- [x] In `tickRoadmap` `file` mode with a slug: select by anchor, and refuse `no-change-log`
       (listing the anchors) when nothing matches. Skip `countChangeLogs` with a slug.
-- [ ] Correct the `countChangeLogs` doc comment. Name no consumer: `tests/no-consumer-names.test.js`
+- [x] Correct the `countChangeLogs` doc comment. Name no consumer: `tests/no-consumer-names.test.js`
       scans `skills/` and `shared/`.
 
 Dependencies: Phase 1, because the three-table fixture is newest-first.
@@ -266,20 +269,20 @@ Files: `skills/develop-next/SKILL.md`, `skills/develop-batch/SKILL.md`,
 `docs/reference/configuration.md`, `CHANGELOG.md`, `shared/resources/tests/roadmap-tick-call-sites.test.mjs`,
 bundled `references/roadmap-tick.js` copies.
 
-- [ ] Add a row for `developNext.roadmapChangeLogHeading` to the develop-next key table, with one
+- [x] Add a row for `developNext.roadmapChangeLogHeading` to the develop-next key table, with one
       sentence under the existing `roadmapChangeLog` paragraph.
-- [ ] Update the blocks at `:449`, `:875` and `:981`: `CLH="{roadmapChangeLogHeading}"`, add it to
+- [x] Update the blocks at `:449`, `:875` and `:981`: `CLH="{roadmapChangeLogHeading}"`, add it to
       the `case … *'{'*` substitution guard, and append `--change-log-heading "$CLH"` to `CL_ARGS`
       when `CLH` is non-empty and `CL` is neither empty nor `none`. Use arrays, never `${X:+…}`
       (zsh, obs #202).
-- [ ] develop-batch `:662`: one sentence naming `{roadmapChangeLogHeading}` beside
+- [x] develop-batch `:662`: one sentence naming `{roadmapChangeLogHeading}` beside
       `{roadmapChangeLog}`.
-- [ ] `docs/reference/configuration.md`: a key row, an example-block line, and a correction to the
+- [x] `docs/reference/configuration.md`: a key row, an example-block line, and a correction to the
       `roadmapChangeLog` row's "point the key at a file with one table" advice.
-- [ ] CHANGELOG `[Unreleased]`: the new behaviour, the new key and the flag.
-- [ ] Extend `roadmap-tick-call-sites.test.mjs` so every block that passes `--change-log` also
+- [x] CHANGELOG `[Unreleased]`: the new behaviour, the new key and the flag.
+- [x] Extend `roadmap-tick-call-sites.test.mjs` so every block that passes `--change-log` also
       substitutes and passes the heading.
-- [ ] `npm run bundle`, then `npm run bundle:check`.
+- [x] `npm run bundle`, then `npm run bundle:check`.
 
 Dependencies: Phase 2.
 
@@ -371,17 +374,17 @@ This is recorded as owner-verified and is not part of CI.
 
 ### Performance
 
-- [ ] No new pass over the file beyond one anchor scan. A 2,000-line history file ticks in well under
-      a second on the test host. This is not a measured bound, and none is claimed.
-- [ ] No change to the engine's I/O: one read per file and one atomic write per file.
+- [ ] Not applicable: this task claims no performance bound and adds no per-PR performance test. The
+      engine's I/O is unchanged (one read per file, one atomic write per file) and the selector adds
+      one anchor scan; both are design notes, not graded bounds.
 
 ### Code Quality
 
 - [ ] Mutations M1–M6 each turn their named test red, recorded in the QA report.
-- [ ] `npm run bundle:check` is clean, and `tests/no-consumer-names.test.js` passes.
-- [ ] `npm run test:remote` passes under `CI=true`.
+- [ ] The PR's CI run is green. It runs `bundle:check`, `tests/no-consumer-names.test.js` and the full
+      suite (CI-state criterion).
 - [ ] `python skills/create-skill/scripts/quick_validate.py` passes for `skills/develop-next` and
-      `skills/develop-batch`.
+      `skills/develop-batch`, with both outputs recorded in the QA report.
 
 ### Migration
 
@@ -450,12 +453,15 @@ None.
 | Date       | Version | Description   | Author      |
 | ---------- | ------- | ------------- | ----------- |
 | 2026-12-01 | 1.0     | Initial draft | create-task |
+| 2026-12-01 | 1.1     | Review passed (8/10) — performance criteria rescoped to not-applicable, CI and quick_validate criteria given their evidence location, the all-empty Version column case stated | review-task |
+| 2026-12-01 |         | Status → ready-for-development | review-task |
+| 2026-12-01 |  | Implemented — 9 files, 114 tests | develop |
 
 ## Progress Tracking
 
-- [ ] Phase 1: order from the newest row, and the top insert
-- [ ] Phase 2: the heading selector
-- [ ] Phase 3: config key, call sites, docs, bundle
+- [x] Phase 1: order from the newest row, and the top insert
+- [x] Phase 2: the heading selector
+- [x] Phase 3: config key, call sites, docs, bundle
 
 ## References
 
