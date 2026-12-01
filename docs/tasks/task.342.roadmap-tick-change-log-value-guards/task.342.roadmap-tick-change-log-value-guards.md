@@ -1,0 +1,296 @@
+---
+id: task.342
+title: "roadmap-tick refuses a .git log path and a mis-cased none"
+type: task
+description: "roadmap-tick.js refuses, as usage (exit 2) before any read or write, a --change-log path with a .git segment and a case variant of the none keyword; today the first ticks with an unstaged log row and the second fails unreadable, or silently logs into a file named NONE."
+tags: [develop-next, develop-batch, tick, roadmap, security-review-follow-up]
+category: infrastructure
+status: planned
+priority: Medium
+risk_level: low
+created: 2026-12-01
+updated: 2026-12-01
+assignee: Claude
+estimated_effort_hours: 4
+github_issue: 987
+---
+
+# Technical Task: roadmap-tick refuses a .git log path and a mis-cased none
+
+**GitHub Issue**: [#987](https://github.com/Gamaroff/agent-skills/issues/987)
+
+**Status:** Planned
+
+---
+
+## 1. Overview
+
+`roadmap-tick.js --change-log <value>` (task.341) accepts two values it should refuse. This task makes
+both a `usage` refusal (exit 2) raised before anything is read or written:
+
+- **A path with a `.git` segment** (`.git/info/history.md`, `sub/.git/h.md`, or a symlink that
+  resolves into one). Today it passes the containment check, so the engine writes the log row where
+  `git add` never stages it. The tick reports `ticked`, but the log row is never committed.
+- **A case variant of `none`** (`NONE`, `None`). Today it is read as a path. It fails `unreadable`
+  (exit 1), and if a file of that name exists it is **used as the log** and the tick succeeds.
+
+**Deliverables:** the two guards in `shared/resources/roadmap-tick.js`; tests in
+`shared/resources/tests/roadmap-tick.test.mjs` that are mutation-proven; the configuration reference
+and CHANGELOG updated.
+
+**Outcome:** every `--change-log` value is either acted on as documented or refused with a message
+that names the fix.
+
+Source: the two owner questions in the task.341 DoD security review
+(`../task.341.roadmap-tick-change-log-mode/task.341.dod.1.roadmap-tick-change-log-mode.md`,
+§ "Recommendations for the owner").
+
+## 2. Motivation
+
+### Current Problems
+
+All three are measured by running the engine (probe in § 3, run on 2026-12-01 at `develop` `5e9ea1e70`):
+
+| `--change-log` value | Today | Problem |
+| --- | --- | --- |
+| `.git/info/history.md` | `ticked`, exit 0, roadmap ticked | the log row is written inside `.git/`, where no commit can carry it; the run reports success |
+| `NONE`, `None` | `unreadable`, exit 1 | the message blames a missing file, not the spelling |
+| `NONE`, with a file named `NONE` present | `ticked`, exit 0 | an arbitrary file becomes the Change Log, silently |
+
+### Benefits
+
+- A tick that reports success always leaves a committable log row, or none by request.
+- A configuration typo gets a `usage` message naming the keyword, at the first tick, with nothing written.
+- The engine's accepted spelling matches the call sites, which compare `none` literally (§ 3).
+
+## 3. Technical Background
+
+### Current architecture (each name grepped)
+
+- The keyword test is exact: `const noLog = o.changeLog === "none";` at `shared/resources/roadmap-tick.js:670`.
+  Any other value goes down the path branch.
+- The path branch (`roadmap-tick.js:705-727`) resolves the value against `repoRoot(...)`
+  and refuses it as `usage` when `!inside(realish(root), realish(abs))` (`:712`). `realish` (`:823`)
+  resolves symlinks via the nearest existing ancestor; `inside` (`:834`) is a `path.relative` test. Nothing looks
+  at the segments inside the repository, so `.git/...` is "inside".
+- The empty-value refusal is `:668` (`--change-log needs a path or none`).
+- The call sites compare the keyword literally and case-sensitively. Witnesses:
+  `skills/develop-next/SKILL.md:177` and `:1015`, `skills/develop-batch/SKILL.md:672`
+  (`case "<roadmapChangeLog>" in ""|none)`), and `skills/develop-next/SKILL.md:450` (`[ "$CL" = none ]`).
+  Each of these treats `NONE` as a path: it would pass `--log-file NONE` and stage `NONE`.
+- The develop-next Step 0 dirty check (`SKILL.md:177-179`) runs `git diff --quiet HEAD --` on the
+  value. Measured: it exits 0 for `NONE`, `.git/info/history.md` and `docs/x/.git/h.md`. So it raises
+  no false "uncommitted" HALT, and the engine is the first place either value is refused.
+- task.341 recorded the case rule (`task.341…md:125`: "`none` is case-sensitive; any other non-path value is a
+  usage error"). The engine implements only the first half: a non-path spelling of the keyword reaches the
+  path branch.
+
+### Probe (run, not inferred)
+
+A scratch copy of the test sandbox (a `.git` directory, a roadmap with no Change Log, the real CLI) at `develop` `5e9ea1e70`:
+
+```
+.git/info/history.md: reason=ticked exit=0 roadmapTicked=true
+NONE: reason=unreadable exit=1 roadmapTicked=false
+None: reason=unreadable exit=1 roadmapTicked=false
+NONE (file named NONE exists): reason=ticked exit=0 roadmapTicked=true
+```
+
+### Target architecture
+
+Two refusals, both `usage`, exit 2, before the log file is read and before anything is written:
+
+1. **Keyword spelling.** Right after the empty-value check (`:668`): if the value is not `none` and its
+   lower-case form is `none`, refuse it with ``--change-log NONE: the keyword is lower-case `none` …``.
+   **Decision: refuse, don't accept case-insensitively.** If the engine accepted `NONE`, the call sites
+   above would still treat it as a path, passing `--log-file NONE` to `tick-in-pr.js` and staging
+   `NONE`. The classifier and the writer would then read one value two ways. Refusing keeps a single
+   spelling, so the call sites need no change.
+2. **`.git` segment.** In the path branch, after the containment refusal (`:712`) and before
+   `sameFile` and the read: compute `path.relative(realish(root), realish(abs))`, split it into
+   segments, and refuse when any segment lower-cased is `.git`. The check reads the **resolved** path,
+   so a symlink into `.git` is caught too. It compares lower-case, because `.GIT` is the same directory
+   on a case-insensitive filesystem (macOS default). `.github/`, `git/` and `.gitignore-notes.md` are
+   not `.git` segments and stay accepted.
+
+### Other mechanisms that do this job
+
+The containment refusal (`:712`) is the only path guard. The new segment check sits beside it and does
+not replace it: containment answers "outside the repository", the segment check answers "inside, but
+somewhere git does not track". A linked worktree's git directory lies outside the worktree root, so
+containment already refuses it.
+
+## 4. Scope
+
+### In Scope
+
+✅ The two refusals in `shared/resources/roadmap-tick.js`, plus its header comment if it lists the reasons.
+✅ Tests in `shared/resources/tests/roadmap-tick.test.mjs`, with controls.
+✅ `docs/reference/configuration.md` (`developNext.roadmapChangeLog` row) and `CHANGELOG.md` `[Unreleased]`.
+✅ `npm run bundle` to refresh the bundled `references/roadmap-tick.js` copies.
+
+### Out of Scope
+
+❌ `tick-in-pr.js --log-file`. It receives only values the call sites pass after the engine has
+accepted them. A guard there would be a second definition of the rule.
+❌ A Step 0 configuration check in develop-next. The engine refusal at the first tick writes nothing and names the fix.
+❌ T341-QA-10 and T341-QA-11 (task.341 Deferred Work, low wording findings). They concern different text.
+❌ Editing the accepted task.341 document.
+
+## 5. Breaking Changes
+
+Two values that were accepted now exit 2:
+
+- A `--change-log` path with a `.git` segment. Before: `ticked`, with the log row inside `.git/`.
+  After: `usage`. Migration: point `developNext.roadmapChangeLog` at a tracked file, or set it to `none`.
+- `NONE` or another case variant, when a file of that name exists. Before: that file was used as the
+  log. After: `usage`. Migration: write `none`, or rename the file and give its path.
+
+No other value changes outcome, and unset mode is untouched.
+
+## 6. Implementation Plan
+
+> Detailed implementation guide: [task.342.plan.roadmap-tick-change-log-value-guards.md](task.342.plan.roadmap-tick-change-log-value-guards.md)
+
+### Phase 1: refuse a mis-cased keyword (Risk: Low)
+
+- [ ] Add the refusal after `:668`. Its message names the lower-case keyword.
+- [ ] Tests: `NONE`, `None` and `nOnE` → `usage`, exit 2, roadmap byte-identical, under a real run and
+      under `--check`. One more with a file named `NONE` present, which must not be read or written.
+      Control: `none` still answers `ticked-no-log`.
+
+### Phase 2: refuse a `.git` segment (Risk: Low; independent of Phase 1)
+
+- [ ] Add the segment check after the containment refusal, on the `realish` paths.
+- [ ] Tests: `.git/info/history.md`, a nested `sub/.git/h.md`, `.GIT/h.md`, and a symlink
+      `logs → .git` used as `logs/history.md` → `usage`, exit 2, roadmap byte-identical, the target
+      file unchanged or not created. Controls: `.github/history.md`, `git/history.md` and
+      `.gitignore-notes.md` (each with a Change Log table) tick.
+
+### Phase 3: docs and bundle (Risk: Low; after Phases 1–2)
+
+- [ ] `docs/reference/configuration.md`: in the `developNext.roadmapChangeLog` row, add that a path
+      under any `.git` directory is refused as `usage`, and that the keyword is lower-case `none`
+      (a case variant is `usage`).
+- [ ] `CHANGELOG.md` `[Unreleased]`: one entry citing `(task 342)`.
+- [ ] `npm run bundle`, then `npm run bundle:check` clean.
+
+## 7. Files Summary
+
+Core implementation:
+1. ✅ `shared/resources/roadmap-tick.js`: the two refusals.
+
+Tests:
+2. ✅ `shared/resources/tests/roadmap-tick.test.mjs`: Phase 1 and 2 tests, with controls.
+
+Documentation:
+3. ✅ `docs/reference/configuration.md`
+4. ✅ `CHANGELOG.md`
+
+Generated (by `npm run bundle`, not edited by hand):
+5. ✅ `skills/*/references/roadmap-tick.js`: the bundled copies.
+
+## 8. Testing Strategy
+
+**Unit tests** (`command node --test shared/resources/tests/roadmap-tick.test.mjs`): the cases in
+§ 6. Every refusal asserts four things: reason `usage`, exit 2, a message naming the cause, and no
+write (the roadmap is byte-identical, the target file unchanged or absent). Each test creates its temp
+paths through `sandbox()`, which removes them in `t.after`. The symlink is created inside the sandbox.
+
+**Second layer of defence.** The segment check sits behind containment. A `.git` path inside the
+repository already **passes** containment, so every `.git` test reaches the segment check on its own:
+containment never fires on it.
+
+**Mutations** (record each in the QA report, naming the test that went red):
+
+| Mutation | Test that must go red |
+| --- | --- |
+| delete the keyword refusal | the `NONE` tests (`unreadable`, or `ticked` with the file present) |
+| delete the segment check | every `.git` test |
+| run the segment check on the unresolved path (`abs`, not `realish`) | only the symlink test |
+| compare segments without lower-casing | only the `.GIT` test |
+| match `.git` as a prefix, not a whole segment | the `.github` / `.gitignore-notes.md` controls |
+
+**Regression:** the full suite under `CI=true` via `npm run test:remote`.
+
+## 9. Success Criteria
+
+### Functional
+
+- [ ] F1: `--change-log` set to `NONE`, `None` or `nOnE` answers `usage`, exit 2, and writes nothing, under a run and under `--check`, including when a file of that name exists (Phase 1).
+- [ ] F2: `--change-log` set to a path with a `.git` segment (direct, nested, `.GIT`, or through a symlink) answers `usage`, exit 2, and writes nothing (Phase 2).
+- [ ] F3: `none`, an ordinary path, `.github/…`, `git/…` and `.gitignore-notes.md` behave exactly as before (controls).
+
+### Performance
+
+- [ ] P1: no performance bound is claimed; the checks are a string compare and one `path.relative`.
+
+### Code Quality
+
+- [ ] Q1: each mutation in § 8 turns red only the test it names. Record each result in the QA report.
+- [ ] Q2: `npm run bundle:check` is clean and `npm run validate` passes.
+- [ ] Q3: the full suite passes under `CI=true` (`npm run test:remote`).
+
+### Migration
+
+- [ ] M1: `docs/reference/configuration.md` states both refusals.
+- [ ] M2: `CHANGELOG.md` `[Unreleased]` has the entry, citing `(task 342)`.
+
+## 10. Risk Assessment
+
+### HIGH
+
+None.
+
+### MEDIUM
+
+1. **A consumer already points the key at a path under `.git` or at a file named `NONE`.**
+   - Probability: low. Both are recent (task.341 merged 2026-12-01), and neither produces a committed log row.
+   - Impact: the next tick refuses with `usage`.
+   - Mitigation: the message names the fix, and the CHANGELOG entry states the change.
+
+### LOW
+
+1. **A segment check that over-matches** (`.github`, `.gitkeep`). Held by the prefix mutation and its controls.
+2. **A Windows separator.** The check splits `path.relative` output on `path.sep`, the same separator `inside` uses.
+
+## 11. Rollback Plan
+
+**Immediate rollback (< 1 hour):** revert the task's merge commit on `develop`. Trigger: a legitimate
+configuration now refused. Validation: `roadmap-tick.test.mjs` passes on the reverted tree.
+
+**Partial rollback:** the two guards are independent (Phases 1 and 2), so revert the lines of the one
+that misfires and keep the other.
+
+**Forward fix:** a message wording problem is fixed forward.
+
+## Change Log
+
+<!-- change-log-start -->
+
+| Date       | Version | Description   | Author      |
+| ---------- | ------- | ------------- | ----------- |
+| 2026-12-01 | 1.0     | Initial draft | create-task |
+
+<!-- change-log-end -->
+
+## Progress Tracking
+
+- [ ] Phase 1: mis-cased keyword refused
+- [ ] Phase 2: `.git` segment refused
+- [ ] Phase 3: docs and bundle
+
+QA artifacts will land in this directory: `task.342.qa.{N}.roadmap-tick-change-log-value-guards.md`,
+`task.342.gate.{N}.roadmap-tick-change-log-value-guards.yml`, and bug reports as
+`task.342.bug.{N}.{name}.md`.
+
+## References
+
+- task.341 DoD security review: `../task.341.roadmap-tick-change-log-mode/task.341.dod.1.roadmap-tick-change-log-mode.md`
+- task.341 task document: `../task.341.roadmap-tick-change-log-mode/task.341.roadmap-tick-change-log-mode.md`
+- PR #986 (task.341, merged 2026-12-01)
+
+## Notes
+
+Cut from the two "Recommendations for the owner" in task.341's DoD. Both were confirmed by running the
+engine (§ 3). The third case, a present file named `NONE` being used as the log, was found by that probe.
