@@ -571,9 +571,11 @@ result that needs a proof. Lines in a test's YAML diagnostic block are not tests
 and neither is a suite's own summary line (node marks it `type: 'suite'`), except
 a skipped or todo suite that reports no tests: node never ran its callback, so the
 suite is listed under its own path and needs a proof like any skipped test. A
-skipped or todo entry that reports no children, a suite or a `test()` whose
-subtests never ran, is listed even when the merge base has one of the same name,
-because no run shows what is inside it now.
+skipped or todo entry, a suite or a `test()`, is listed even when the merge base
+has one of the same name, whether or not it reports children: a test that ran a
+subtest and then called `t.skip()` reports that child, and no run shows the
+subtests declared after the skip. Its children are still matched against the
+base as usual.
 
 `tap` takes names only from an own-tree run that **passed in full**, and refuses
 every other run, so the block halts and never reads it as a file that adds

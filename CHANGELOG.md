@@ -14,6 +14,12 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Fixed
 
+- **`red-first.js tap` lists a test skipped at runtime after a subtest ran (task 338).** A test that
+  ran a subtest and then called `t.skip()` reports that child, so it was cancelled against the merge
+  base's test of the same name, and a subtest declared after the skip was never listed: `tap` exited
+  0 with nothing to prove. Every skipped or todo entry is now kept from base subtraction, children or
+  not.
+
 - **`release.sh --tag` no longer claims the workflow attaches a source tarball.** `release.yml` uploads
   no assets; consumers install from the tag's own archive (`archive/refs/tags/vX.Y.Z.tar.gz`). The
   closing message now says that, and lists the checks the workflow actually runs.
