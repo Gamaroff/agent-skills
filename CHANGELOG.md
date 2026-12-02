@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+## [v0.74.0] - 2026-12-02
+
 ### Added
 
 - **`roadmap-tick.js` writes to a newest-first Change Log, and to a named table of several (task 348).**
