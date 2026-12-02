@@ -293,17 +293,16 @@ declines `unbound-placeholder` wrongly, or a `security-probe.test.mjs` case regr
 **Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.334.qa.2.probe-fence-blocks-with-several-inputs.md](./task.334.qa.2.probe-fence-blocks-with-several-inputs.md)
-- **Gate File**: [task.334.gate.2.probe-fence-blocks-with-several-inputs.yml](./task.334.gate.2.probe-fence-blocks-with-several-inputs.yml)
+- **Full Report**: [task.334.qa.3.probe-fence-blocks-with-several-inputs.md](./task.334.qa.3.probe-fence-blocks-with-several-inputs.md)
+- **Gate File**: [task.334.gate.3.probe-fence-blocks-with-several-inputs.yml](./task.334.gate.3.probe-fence-blocks-with-several-inputs.yml)
 
 ### Test Coverage Summary
-- Probe test file plus create-task seed test: 338/338 pass at `7481a237f`.
-- Gate 1 findings closed: TASK-334-001 and -003 (tests, mutation proofs F1, F1b, F2), -002 (owner's approved rewording).
+- Probe test file plus create-task seed test: 342/342 pass at `260be99e6`.
+- Gate 2 findings closed: TASK-334-004 to -006 (tests, mutation proofs G1 to G5).
 
 ### Key Findings
-- TASK-334-004 (medium): binds are applied in order, so the bound block depends on bind order while the record key sorts them.
-- TASK-334-005 (medium): one bind can consume another's token without a `bad-bind` decline.
-- TASK-334-006 (low): a bind value starting with `{` is declined as an unbound placeholder.
+- TASK-334-007 (medium): a placeholder in the middle of a quoted value is not declined, and the probe reports a false `absent`.
+- TASK-334-008 (medium): a token that loses some occurrences to a neighbouring token is bound partly, with no decline.
 
 ## Change Log
 
@@ -317,6 +316,8 @@ declines `unbound-placeholder` wrongly, or a `security-probe.test.mjs` case regr
 | 2026-12-02 |         | QA findings fixed — TASK-334-001 and -003 (2 tests, 3 mutation proofs), TASK-334-002 criterion reworded by the owner; 1 iteration | qa-fix |
 | 2026-12-02 |         | QA gate CONCERNS (80/100) — cycle 1 findings closed, 3 new | qa-task |
 | 2026-12-02 |         | QA findings fixed — TASK-334-004 to -006 (one-pass binding, overlap refusals, neutralised scan; 4 tests, 5 mutation proofs); 1 iteration | qa-fix |
+| 2026-12-02 |         | QA gate CONCERNS (80/100) — cycle 2 findings closed, 2 new | qa-task |
+| 2026-12-02 |         | QA findings fixed — TASK-334-007 (mid-value placeholder) and -008 (partial match); 2 tests, 3 mutation proofs; 1 iteration | qa-fix |
 
 ## Progress Tracking
 
@@ -337,6 +338,9 @@ token neutralised (not replaced by its value, since QA cycle 2), and declines `u
 before any case runs. The result and the run record carry `binds`. QA cycles 1 and 2 added: binds as
 part of an unnamed control's record key; one-pass binding, with nested or slot-overlapping tokens
 refused; and a `bad-bind` decline when a token is never matched or the binds change the slot count.
+QA cycle 3 added: a token must be matched at every occurrence, and the placeholder pattern now reads
+any `{` in a quoted assignment value that is not a `${…}` expansion's, not only a leading one (so
+§ 3's pattern above is the original design; the shipped one is in `security-probe.mjs`).
 
 **Testing results.** 8 new tests in `security-probe.test.mjs`; the existing 322 still pass. Each § 8
 mutation was applied and reverted, and turned its named test red:

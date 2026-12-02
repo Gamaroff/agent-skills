@@ -1930,16 +1930,20 @@ export function parseBinds(raw, slot) {
 }
 
 /**
- * A substituted-input assignment whose value still starts with `{` — the
- * repository's spelling of a placeholder a reader fills in (`NAME="{…}"` or
- * `NAME='{…}'`). Unanchored, and the value is read to its closing quote, not
- * to a closing brace: placeholders carry trailing comments, share a line with
- * other assignments, nest braces (`STEM="{story.{P}.{E}.{S} | …}"`) and take a
- * suffix (`AC_RECORD="{document-directory}/…"`). `${X}` and a `{a,b}` brace list
- * are not assignments of a `{` value, so they stay legal (task.334).
+ * A substituted-input assignment whose quoted value still holds a `{` that is
+ * not the brace of a `${…}` expansion — the repository's spelling of a
+ * placeholder a reader fills in, at the start of the value (`NAME="{…}"`) or
+ * inside it (`TICK_BRANCH="docs/{roadmap}-tick-{id}"`, QA cycle 3,
+ * TASK-334-007: the block's own `*'{'*` HALT fires on either). Unanchored, and
+ * the value is read to its closing quote, not to a closing brace: placeholders
+ * carry trailing comments, share a line with other assignments, nest braces
+ * (`STEM="{story.{P}.{E}.{S} | …}"`) and take a suffix
+ * (`AC_RECORD="{document-directory}/…"`). `${X}`, an unquoted `{a,b}` brace
+ * list and a `*'{'*` case pattern are not quoted assignment values holding such
+ * a `{`, so they stay legal (task.334).
  */
 const UNBOUND_PLACEHOLDER =
-  /(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)=(?:"(\{[^"]*)"|'(\{[^']*)')/g;
+  /(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)=(?:"([^"]*?(?<!\$)\{[^"]*)"|'([^']*?(?<!\$)\{[^']*)')/g;
 
 /**
  * The placeholders a fence: block still assigns once the slot is removed:
@@ -2486,14 +2490,27 @@ export function runProbeSpec({
       // A token present in the block but never matched (its text is shared
       // with a neighbouring token's match) substitutes nothing, the same as an
       // absent one (TASK-334-005): counted from the pass, not from the block.
-      const missed = fenceBinds.find((b) => !hits.get(b.token));
+      // Every occurrence, not only one (QA cycle 3, TASK-334-008): a token
+      // that loses SOME occurrences to a neighbouring token's match is bound
+      // partly, and the block runs with its text left verbatim there.
+      const occurrences = (t) => extracted.code.split(t).length - 1;
+      // Zero occurrences is the absent token: 0 hits equal 0 occurrences, so
+      // it is declined on its own clause, not by the comparison.
+      const missed = fenceBinds.find((b) => {
+        const seen = occurrences(b.token);
+        return seen === 0 || (hits.get(b.token) ?? 0) !== seen;
+      });
       if (missed) {
         const where = `the block under "${resolved.heading}" (line ${extracted.line})`;
+        const seen = occurrences(missed.token);
+        const got = hits.get(missed.token) ?? 0;
         return decline(
           "bad-bind",
-          extracted.code.includes(missed.token)
-            ? `bind token "${missed.token}" is not matched in ${where}: every occurrence shares text with another bind token's match — a bind that substitutes nothing`
-            : `bind token "${missed.token}" does not appear in ${where} — a bind that substitutes nothing`,
+          seen === 0
+            ? `bind token "${missed.token}" does not appear in ${where} — a bind that substitutes nothing`
+            : got === 0
+              ? `bind token "${missed.token}" is not matched in ${where}: every occurrence shares text with another bind token's match — a bind that substitutes nothing`
+              : `bind token "${missed.token}" is matched ${got} of ${seen} times in ${where}: the rest share text with another bind token's match — a bind that substitutes only partly`,
         );
       }
       // What the unbound-placeholder scan reads: each token neutralised, not

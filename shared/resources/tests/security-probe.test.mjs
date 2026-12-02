@@ -5802,6 +5802,21 @@ const BIND_DOC = [
   bindGuard('[ "$X" = "1>" ]'),
   "```",
   "",
+  "### Partial",
+  "",
+  "```bash",
+  'X="<ab>"; Y="b>"; GATE="<slot>"',
+  bindGuard('[ "$Y" = "2" ]'),
+  "```",
+  "",
+  "### Mid",
+  "",
+  "```bash",
+  'GATE="<slot>"; T="docs/{roadmap}-tick"',
+  "case \"$T\" in *'{'*) echo HALT; exit 1 ;; esac",
+  '[ "$GATE" = "ok" ] || { echo REFUSED; exit 1; }',
+  "```",
+  "",
   "### Json",
   "",
   "```bash",
@@ -5886,6 +5901,53 @@ test("fence --bind: a bind value that starts with { is not read as an unbound pl
     const unbound = bindRun(root, "Json", undefined);
     assert.equal(unbound.reason, "unbound-placeholder");
     assert.equal(unbound.executed, 0);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("fence --bind: a token that loses some occurrences to a neighbouring token declines bad-bind, naming the count (TASK-334-008)", () => {
+  const root = fenceRoot({ "doc.md": BIND_DOC });
+  try {
+    // "b>" is matched once (Y="b>") and shadowed once (inside "<ab>").
+    for (const binds of [
+      ["<ab=1", "b>=2"],
+      ["b>=2", "<ab=1"],
+    ]) {
+      const r = bindRun(root, "Partial", binds);
+      assert.equal(r.reason, "bad-bind", binds.join(" "));
+      assert.match(r.declined[0].detail, /"b>" is matched 1 of 2 times/);
+      assert.equal(r.executed, 0);
+    }
+    // Must still accept: every occurrence of every token matched.
+    const clean = bindRun(root, "Order", ["<a>=<b>", "<b>=Y"]);
+    assert.equal(clean.verdict, "engages", JSON.stringify(clean));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("fence --bind: a placeholder in the middle of a quoted value is unbound; a ${…} expansion is not (TASK-334-007)", () => {
+  const names = (block, slot) =>
+    unboundPlaceholders(block, slot).map((p) => p.name);
+  // Must now catch: develop-next's tick-branch shape and a brace after an expansion.
+  assert.deepEqual(names('TICK_BRANCH="docs/{roadmap}-tick-{id}"'), [
+    "TICK_BRANCH",
+  ]);
+  assert.deepEqual(names('X="${A}{y}"'), ["X"]);
+  assert.deepEqual(names("Y='pre-{y}'"), ["Y"]);
+  // Must still leave alone: expansions, an unquoted brace list, a case pattern.
+  assert.deepEqual(
+    names('X="${HOME}/x"; Y="pre${A}post${B:-z}"; for f in {a,b}; do :; done'),
+    [],
+  );
+  assert.deepEqual(names("case \"$T\" in *'{'*) echo HALT ;; esac"), []);
+  // End to end: the block runs into its own HALT unless the scan declines it.
+  const root = fenceRoot({ "doc.md": BIND_DOC });
+  try {
+    const r = bindRun(root, "Mid", undefined);
+    assert.equal(r.reason, "unbound-placeholder", JSON.stringify(r));
+    assert.equal(r.executed, 0);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

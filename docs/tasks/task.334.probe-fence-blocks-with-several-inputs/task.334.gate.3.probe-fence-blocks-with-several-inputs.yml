@@ -1,0 +1,103 @@
+schema: 2
+task: 'task.334.probe-fence-blocks-with-several-inputs'
+task_title: 'Probe fenced blocks that take several inputs'
+gate: CONCERNS
+status_reason: 'Cycle 2 fixes hold (TASK-334-004 to -006 tested and mutation-proven), but the cycle 3 refute pass reproduced two defects: the unbound-placeholder scan misses a placeholder in the middle of a quoted value, so the probe runs and reports a false absent, and a bind token that loses only some of its occurrences to a neighbouring token is bound partly with no decline.'
+reviewer: 'QA Engineer'
+head: '260be99e66aacf0915f13154cfbe1f10ab735cfe'
+updated: '2026-12-02T19:05:13Z'
+
+top_issues:
+  - id: 'TASK-334-004'
+    severity: medium
+    file: 'shared/resources/security-probe.mjs'
+    finding: 'Bound block depended on bind order.'
+    suggested_action: 'Fixed in 260be99e6: one-pass binding; test and mutation proof G1.'
+    suggested_owner: dev
+    status: closed
+    fixed_date: '2026-12-02'
+  - id: 'TASK-334-005'
+    severity: medium
+    file: 'shared/resources/security-probe.mjs'
+    finding: 'A bind could consume another bind''s token silently.'
+    suggested_action: 'Fixed in 260be99e6: nested tokens refused, never-matched token declined; tests and mutation proofs G1, G2.'
+    suggested_owner: dev
+    status: closed
+    fixed_date: '2026-12-02'
+  - id: 'TASK-334-006'
+    severity: low
+    file: 'shared/resources/security-probe.mjs'
+    finding: 'A {-leading bind value was declined as an unbound placeholder.'
+    suggested_action: 'Fixed in 260be99e6: scan reads the block with tokens neutralised; test and mutation proof G3.'
+    suggested_owner: dev
+    status: closed
+    fixed_date: '2026-12-02'
+  - id: 'TASK-334-007'
+    severity: medium
+    file: 'shared/resources/security-probe.mjs'
+    finding: 'UNBOUND_PLACEHOLDER matches only a quoted value that starts with {, so a placeholder later in the value (develop-next''s TICK_BRANCH="docs/{roadmap}-tick-{id}" shape) is not declined; every case then hits the block''s own *''{''* HALT and the probe reports a false absent (reproduced: T="docs/{roadmap}-tick" with no bind gives verdict absent, reason no-hostile-case-was-rejected, 4 cases executed; the control T="{roadmap}" declines unbound-placeholder with 0 executed). origin: code-review CR-1 (cycle 3), reproduced by QA.'
+    suggested_action: 'Match a quoted assignment value holding a { not preceded by $, keeping ${X}, an unquoted {a,b} brace list and a case pattern legal; add the TICK_BRANCH shape and a ${X}{y} shape to the calibration test.'
+    suggested_owner: dev
+    status: open
+  - id: 'TASK-334-008'
+    severity: medium
+    file: 'shared/resources/security-probe.mjs'
+    finding: 'The never-matched check declines only a token with zero hits, so a token that matches once but loses another occurrence to a neighbouring token is bound partly and silently (reproduced: binds "<ab=1" and "b>=2" on X="<ab>"; Y="b>" run 4 cases with no decline while X becomes "1>"). origin: code-review CR-2 (cycle 3), reproduced by QA.'
+    suggested_action: 'Decline bad-bind when a token''s hit count differs from its occurrence count in the original block; add a test where the shadowed token also matches elsewhere.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 80
+
+evidence:
+  tests_reviewed: 342
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [2]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: internal
+    internal_reason: 'shared/resources/security-probe.mjs#parseBinds and shared/resources/security-probe.mjs#unboundPlaceholders validate the probe engine''s own invocation: the --bind arguments a QA or finalise step composes, and the fenced bash blocks of this repository''s own step docs. No corpus sink models a token=value CLI operand or a shell assignment placeholder, so no sink''s legitimate cases are inputs these predicates are meant to accept. Their shapes are held by the calibration test, mutation-proven.'
+    boundary_signals: []
+    notes: 'No new attack surface. TASK-334-007 and -008 are reliability defects of a QA instrument.'
+  performance:
+    status: PASS
+    notes: 'Unchanged. 342/342.'
+  reliability:
+    status: CONCERNS
+    notes: 'A false absent on a mid-value placeholder (TASK-334-007); a partly bound token with no decline (TASK-334-008).'
+  maintainability:
+    status: PASS
+    notes: 'Docs, header and bundles in step with the cycle 2 fixes.'
+
+criteria_drift:
+  reason: drift
+  base: reviewed-blob
+  changed:
+    - id: '#7'
+      kind: reworded
+      approved: true
+
+recommendations:
+  immediate:
+    - action: 'Fix TASK-334-007 (widen the placeholder pattern to a non-$ { anywhere in a quoted value) and TASK-334-008 (hit count equals occurrence count), each with a test and a mutation proof.'
+      refs: ['shared/resources/security-probe.mjs', 'shared/resources/tests/security-probe.test.mjs']
+  future:
+    - action: 'record-reviewed-blob.js stamps a git hash-object without writing the object (carried; observation #193).'
+      refs: ['shared/resources/record-reviewed-blob.js', 'shared/resources/criteria-drift.js']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions:
+    - 'TASK-334-007 and -008 fixed'

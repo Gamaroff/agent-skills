@@ -181,7 +181,7 @@ Declining conditions, each reported with its reason:
 | `bad-args` | `--args-json` is not a JSON array, or was given with a `shell:` / `shell-fn:` / `cli:` / `shell-argv:` / `fence:` / `eslint:` entry, which cannot append an argument to a call. |
 | `bad-slot` | A `fence:` entry with no `--slot`, a `--slot` the block does not contain (a slot that substitutes nothing tests nothing), or a `--slot` given with any other form. |
 | `bad-bind` | A `--bind` with no `=`, an empty token, a token that overlaps the slot (equal to it, inside it, or holding it), a token given twice, two tokens where one contains the other, or a `--bind` given with any form but `fence:` (all exit 2 from the CLI); or a bind token the block does not contain, or one whose every occurrence shares text with another token's match (a bind that substitutes nothing), or binds that change how often the slot occurs in the block (a token or value that overlaps the slot would erase it, or add an occurrence the cases then fill), declined once the block is read (task.334). |
-| `unbound-placeholder` | A `fence:` block that still assigns a `{…}` placeholder (`NAME="{…}"` or `NAME='{…}'`) once the slot and every `--bind` are applied. Left verbatim, it trips the block's own `*'{'*` HALT and every case reads as a refusal: a probe that cannot fail. Bind each one with `--bind '<token>=<value>'` (task.334). |
+| `unbound-placeholder` | A `fence:` block that still assigns a `{…}` placeholder (a quoted value holding a `{` that is not a `${…}` expansion's, at its start or inside it: `NAME="{…}"`, `NAME='{…}'`, `NAME="docs/{…}-x"`) once the slot and every `--bind` are set aside. Left verbatim, it trips the block's own `*'{'*` HALT and every case reads as a refusal: a probe that cannot fail. Bind each one with `--bind '<token>=<value>'` (task.334). |
 | `bad-fixture-setup` | A `--fixture-setup` given with any form but `cli:` and `shell-argv:`, or one outside the containment root, under `node_modules`, not a readable regular file, or (on `cli:`) naming `gh`. |
 | `bad-fixture-copy` | A `--fixture-copy` given with any form but `cli:`, `shell-argv:` and `fence:`, or one that is absolute, holds a `..`, leaves the containment root, is under `node_modules`, is a symbolic link, or is not a readable regular file (task.274). |
 
@@ -682,10 +682,12 @@ takes it.
   and the bind order never changes the result; tokens that contain one another are
   refused, since which one matched would then be a choice. The unbound-placeholder
   check below reads the block with each token neutralised, so a bind value that
-  starts with `{` is not mistaken for a placeholder. Binds are part of an unnamed
+  holds a `{` is not mistaken for a placeholder. A token is matched at every one of
+  its occurrences or the probe declines `bad-bind`. Binds are part of an unnamed
   control's identity: two runs of one block and slot with different binds are two
   record entries, and the same binds in any order are one. A placeholder left unbound —
-  an assignment whose value starts with `{`, wherever it sits on its line — would
+  a quoted assignment value holding a `{` that is not a `${…}` expansion's, at its
+  start or inside it, wherever the assignment sits on its line — would
   stay verbatim, trip the block's own `*'{'*` HALT and read every case as a refusal,
   so the probe declines it `unbound-placeholder` before any case runs. A `${X}` or a
   `{a,b}` brace list is not such an assignment, and stays legal — under the work dir
