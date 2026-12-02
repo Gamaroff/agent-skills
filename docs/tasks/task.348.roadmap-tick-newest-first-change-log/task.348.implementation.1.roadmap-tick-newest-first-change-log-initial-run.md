@@ -3,7 +3,7 @@
 **Task**: `task.348.roadmap-tick-newest-first-change-log.md`
 **Run Number**: 1
 **Started**: 2026-12-01 20:51
-**Status**: In Progress
+**Status**: Complete
 **Report format**: 2
 
 ---
@@ -37,9 +37,9 @@ Run the task through the full pipeline: newest-first Change Log ordering, the to
 | 2. review-task             | ✅ Done | `task.348.review.{N}.{name}.md` exists (or skip logged)               | `task.348.review.1.roadmap-tick-newest-first-change-log.md` — READY TO IMPLEMENT 8/10; Planned → Ready for Development | —                    | 2026-12-01T20:54Z |
 | 3. develop                 | ✅ Done | Task status == `Ready for Review`                                      | Inline (plan names every hunk); 114/114; M1–M6 red; fast gate green on iteration 1 (2nd run — 1st failed Prettier only) | —                    | 2026-12-01T21:30Z |
 | 4. create-pr               | ✅ Done | PR URL; issue comment posted                                           | [PR #999](https://github.com/Gamaroff/agent-skills/pull/999); in-review comment on #998 `posted` | —                    | 2026-12-01T21:31Z |
-| 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.348.qa.{N}.*.md`; `task.348.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
-| 7. finalise                | ⏳ Pending | `task.348.dod.{N}.*.md`; task `status: accepted`                      |       | —                    |                 |
-| 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
+| 5–6. qa-task / qa-fix loop | ✅ Done | `task.348.qa.{N}.*.md`; `task.348.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 7 gates (budget extended twice by the owner); gate 7 PASS 100/100; 5c `task.348.pr-review.1.*` APPROVE | —                    | 2026-12-02T06:27Z |
+| 7. finalise                | ✅ Done | `task.348.dod.{N}.*.md`; task `status: accepted`                      | `task.348.dod.1.*` ACCEPTED; one fix-and-recheck (`edf7b8812`); acceptance commit `f41146ebe`; CI reading 2 SUCCESS | —                    | 2026-12-02T06:54Z |
+| 8. commit-changes          | ✅ Done | All artifacts committed and pushed                                     | Implementation report committed and pushed | —                    | 2026-12-02T07:02Z |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
 >
