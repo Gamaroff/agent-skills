@@ -5,11 +5,11 @@ type: task
 description: "Let /develop-batch honour developNext.tickVia: in-task-pr by ticking each item after its existing per-item rebase, and add the batch tick reconcile that task.188 deferred."
 tags: [develop-batch, tick, merge-gate, handoff]
 category: infrastructure
-status: planned
+status: ready-for-review
 priority: Medium
 risk_level: medium
 created: 2026-11-28
-updated: 2026-12-01
+updated: 2026-12-03
 assignee: Claude
 estimated_effort_hours: 8
 github_issue: 971
@@ -19,7 +19,8 @@ github_issue: 971
 
 **GitHub Issue**: [#971](https://github.com/Gamaroff/agent-skills/issues/971)
 
-**Status:** Planned
+**Status:** Ready for Review
+**Review**: ✅ All review recommendations from `task.336.review.1.develop-batch-ticks-inside-the-item-pr.md` implemented 2026-12-02
 
 ---
 
@@ -85,6 +86,56 @@ Step 0 runs `probe` on each non-terminal item's branch and records `tickCommit`.
 
 - `develop-next` Step 0.1's reconcile. Batch **calls the same engine** and does not restate it. The SKILL.md cites `develop-next` for the answers' meaning, the way `:648` already does for `tickVia: pr`.
 
+### Design constraints (review 1, 2026-12-02)
+
+1. **Batch carries its own fenced blocks; the prose cites `develop-next`.** The engine calls are
+   batch-specific (paths under `.agents/skills/develop-batch/references/`, a per-item state file), and a
+   block test can only run a block that is in `skills/develop-batch/SKILL.md` (obs #258). "Cited, not
+   restated" applies to what each engine answer *means*, not to the block that calls it.
+2. **The in-PR tick runs in the item's worktree, and the state lives in the main tree.** The item
+   branch is checked out in `<worktreeRoot>/batch-<slug>`, so the main tree cannot `git checkout` it
+   (git refuses a branch checked out in another worktree). The block runs with the worktree as its
+   cwd, as Step 3.1's rebase and the `ci-tree-equivalence.js` block already do. It binds
+   `STATE_FILE` to the main tree's `.claude/state/develop-batch.state.json` (for example from
+   `git rev-parse --git-common-dir`), and reads and writes the item by `id`
+   (`(.items[] | select(.id == $id) | .tickCommit) = $sha`).
+3. **Per-item run-state fields.** `tickCommit` (string or `null`) and `tickRetried` (boolean) are added to
+   each `items[]` entry in the Run state schema. A missing field reads as `null` / `false`, so a v2
+   state file resumes without migration.
+4. **The base half of the Step 0 reconcile reads the row through an engine.** `develop-next`'s
+   `row_state` is an inline shell function, not an engine. Prefer `roadmap-tick.js --check` on the base
+   after the pull, as `develop-next` Step 4's in-task-pr block does (`already` → `ticked: true`;
+   `would-tick` → the `pr` route). Either way, never a new row pattern.
+5. **Parity with `develop-next` Step 3's in-PR tick: guard list.** Read off `skills/develop-next/SKILL.md`
+   Step 3 (the route block, the tick block and the merge-refusal block). Each guard is **kept** in the
+   batch block, unless a disposition says otherwise:
+   - the input-substitution guard (`*'{'*` → HALT);
+   - the `route` call (`--pr-base` / `--base`). Batch items always target `<baseBranch>` (bug.18), so
+     `route` answers `in-task-pr` once `batch-unsupported` is gone;
+   - the tracked-tree-clean check (in the worktree);
+   - the branch checkout: **different**, because the worktree already has the branch checked out.
+     Assert `HEAD` is the item branch, and HALT otherwise;
+   - `probe`: a non-zero exit HALTs, and nothing is written unless it answers `none`;
+   - the divergence check (`origin/<branch>` must be an ancestor of `HEAD`);
+   - `needs-rebase`: rebase and `--force-with-lease` push only on `stale`, HALT on `unknown`;
+   - `roadmap-tick.js --wording accepted` with the `CL_ARGS` / `LF_ARGS` / `CLT` arrays (task.341, task.348)
+     and the partial-write HALT;
+   - `on-branch` / `on-branch-unpushed`: fast-forward only;
+   - the push through `push-policy.sh --site tick-in-pr`, then recording `tickCommit`;
+   - the merge-refusal block: `refusal` → `wait` / `retick` / HALT, with `tickRetried` spent before
+     `drop`, then the fetch, rebase and lease push, and `tickCommit` cleared;
+   - the registry arm: **dropped**, because batch selects from the roadmap only (§ 4 Out of Scope).
+6. **Reconstruction states the resume must hold in** (each one ends with one ticked row and one
+   Change Log row per item):
+   (a) a tick written and uncommitted in the worktree → `probe` answers `uncommitted` → HALT;
+   (b) a tick committed and unpushed → `on-branch-unpushed` → push and record;
+   (c) a tick pushed with `tickCommit` unrecorded → `on-branch` → record;
+   (d) `tickCommit` recorded and the merge not yet run → the lane resumes at verify, with no re-tick;
+   (e) a refusal whose retry is spent, with the run halted part-way through `drop` or the rebase →
+       the next refusal HALTs (`tickRetried: true`);
+   (f) merged on the platform, with `merged: false` → the existing Step 0 PR-state reconcile;
+   (g) `merged: true, ticked: false` → the base read (constraint 4) → `ticked: true` and no re-tick.
+
 ---
 
 ## 4. Scope
@@ -118,23 +169,23 @@ None. API stable. Opt-in. Under `push` and `pr`, batch behaves as before.
 
 **Risk**: Low. **Depends on**: task 335 merged.
 
-- [ ] Batch-shaped integration tests in `shared/resources/tests/tick-in-pr.test.mjs`: two items whose roadmap rows are adjacent, merged serially, end with exactly two Change Log rows and two ticked rows; a resume after item 1's tick commit writes no second row
-- [ ] `route --skill develop-batch --tick-via in-task-pr` → `in-task-pr`, which goes red against task 335's engine
-- [ ] A block test for develop-batch, in the style of `shared/resources/tests/tick-in-pr-blocks.test.mjs` (which extracts develop-next's fenced `tick-in-pr.js` blocks and runs them with `bash -u` against a temporary repo with a bare `origin`). It extracts the new Step 0 reconcile block and Step 3 in-PR tick block from `skills/develop-batch/SKILL.md` and runs them as written, asserting on the repo, not on the SKILL.md text (task.335 gate 7: the develop-batch block "is executed by no committed test")
+- [x] Batch-shaped integration tests: two items whose roadmap rows are adjacent, merged serially, end with exactly two Change Log rows and two ticked rows; a resume after item 1's tick commit writes no second row. **Deviation:** written in `shared/resources/tests/tick-in-pr-batch-blocks.test.mjs`, not `tick-in-pr.test.mjs`, because they run the SKILL.md blocks themselves rather than the engine alone
+- [x] `route --skill develop-batch --tick-via in-task-pr` → `in-task-pr`, which goes red against task 335's engine
+- [x] A block test for develop-batch, in the style of `shared/resources/tests/tick-in-pr-blocks.test.mjs` (which extracts develop-next's fenced `tick-in-pr.js` blocks and runs them with `bash -u` against a temporary repo with a bare `origin`). It extracts the new Step 0 reconcile block and Step 3 in-PR tick block from `skills/develop-batch/SKILL.md` and runs them as written, asserting on the repo, not on the SKILL.md text (task.335 gate 7: the develop-batch block "is executed by no committed test")
 
 ### Phase 2: Engine and lane
 
 **Risk**: Medium. **Depends on**: Phase 1.
 
-- [ ] `route`: remove `batch-unsupported`
-- [ ] `develop-batch/SKILL.md` Step 3: the in-PR item after the rebase, each block with the input guard; the tick itself is written with `roadmap-tick.js` (task 337), as task 335's in-PR route does
-- [ ] Step 0: the per-item `probe` and `row_state` reconcile; replace the "`ticked` is not reconciled here" sentence
+- [x] `route`: remove `batch-unsupported`
+- [x] `develop-batch/SKILL.md` Step 3: the in-PR item after the rebase, each block with the input guard; the tick itself is written with `roadmap-tick.js` (task 337), as task 335's in-PR route does
+- [x] Step 0: the per-item `probe` reconcile, with the base half through `roadmap-tick.js --check` (design constraint 4) rather than `row_state`; replace the "`ticked` is not reconciled here" sentence
 
 ### Phase 3: Docs and release
 
 **Risk**: Low. **Depends on**: Phase 2.
 
-- [ ] Config table `:51`, `configuration.md` fallback list, `CHANGELOG.md` `[Unreleased]`, `npm run bundle`
+- [x] Config table `:51`, `configuration.md` fallback list, `CHANGELOG.md` `[Unreleased]`, `npm run bundle`
 
 ---
 
@@ -153,14 +204,20 @@ None. API stable. Opt-in. Under `push` and `pr`, batch behaves as before.
 ### Tests that pin the touched documents (read before editing)
 
 - `evals/develop-batch/protocol/*.test.mjs` and `evals/develop-batch/unit/*.test.mjs`: grep for `ticked`, `tickVia` and `tick-pr`
+- Removed-literal sweep (review 1; `git grep -n -e batch-unsupported -e "not reconciled here" -e "not supported in a batch" -- '*.test.*' 'evals/**' 'tests/**'`): `shared/resources/tests/tick-in-pr.test.mjs:274` (`[0, "pr", "batch-unsupported"]`) is the only hit, and it is updated in Phase 1
+- `shared/resources/tests/roadmap-tick-call-sites.test.mjs`: reads **every** bash block of develop-batch's SKILL.md. Each new block that calls `roadmap-tick.js` or a file-reading `tick-in-pr.js` command must pass the `CL_ARGS` / `LF_ARGS` arrays and bind `CLT` (floors 3 and 4 are minima, so the new blocks raise the counts)
+- `shared/resources/tests/push-policy.test.mjs`: every `git push` in develop-batch's SKILL.md must ask `push-policy.sh` or be exempt. The new pushes ask `--site tick-in-pr`, and the `tick-in-pr` row of `shared/resources/push-policy.sh`'s site table (`:67`, which names develop-next only) gains develop-batch
+- `shared/resources/tests/tick-in-pr-blocks.test.mjs`: hard-codes develop-next's SKILL.md. Reuse its extract-and-run helpers for the batch test rather than copying them; copied helpers must keep its `t.after` temp-dir removal (`scripts/test-tmpdir.mjs` ratchet)
+- `docs/reference/configuration.md`: `:171` (the example comment) and `:324` (the `developNext.tickVia` row: "`in-task-pr` (task.335, `develop-next` only)" and "`develop-batch` (until task 336)")
 
 ### Files to Modify (Documentation)
 
-5. ✅ `docs/reference/configuration.md`, `CHANGELOG.md`
+5. ✅ `docs/reference/configuration.md` (`:171`, `:324`), `CHANGELOG.md` (`[Unreleased]`, above `## [v0.74.0]`)
+6. ✅ `shared/resources/push-policy.sh`: the `tick-in-pr` site row names develop-batch too
 
 ### Generated
 
-6. ✅ `skills/develop-batch/references/tick-in-pr.js` (`npm run bundle`)
+7. ✅ `skills/develop-batch/references/tick-in-pr.js` and other bundled copies (`npm run bundle`)
 
 ---
 
@@ -177,6 +234,8 @@ None. API stable. Opt-in. Under `push` and `pr`, batch behaves as before.
 - Resume after item 1's merge, before its flag → Step 0 reads `row_state` on the base → `ticked: true`, and no re-tick
 - Control: a roadmap Change Log with no Version column, with the same counts
 - Block test: develop-batch's Step 0 and Step 3 `tick-in-pr.js` blocks are extracted from `skills/develop-batch/SKILL.md` and run as written (bash `-u`, stubbed `gh`, `push-policy.sh` and `resolve-platform.sh`, real engines). The test fails when it extracts zero blocks (a non-vacuity floor), and a mutation in a block turns it red
+- Block test, worktree shape (design constraint 2): the Step 3 tick block runs with an item **worktree** as its cwd and a main-tree state file holding two items. It asserts that the tick commit is the worktree branch's `HEAD` and is pushed to `origin`, that only that item's `tickCommit` is written, and that no `docs/*-tick-*` branch exists locally or on `origin`
+- Reconstruction states (a)–(g) of design constraint 6: one case each, asserting one ticked row and one Change Log row per item
 
 ### Consumer Tests
 
@@ -188,14 +247,14 @@ None. API stable. Opt-in. Under `push` and `pr`, batch behaves as before.
 
 ### Functional
 
-- [ ] Under `in-task-pr`, a batch of N roadmap items opens N PRs and no `docs/*-tick-*` branch
-- [ ] Every resume case in § 8 ends with one Change Log row per item
+- [ ] Under `in-task-pr`, a batch of N roadmap items opens N PRs and no `docs/*-tick-*` branch. Held by the two-item integration test and the worktree-shape block test (§ 8), which assert that no `docs/*-tick-*` branch exists
+- [ ] Every resume case in § 8 ends with one Change Log row per item, including reconstruction states (a)–(g) of design constraint 6
 - [ ] `push`/`pr` batch behaviour unchanged: the existing batch suites pass
 - [ ] Every `tick-in-pr.js` block in `skills/develop-batch/SKILL.md` is run as written by a committed block test that asserts on the repo state and fails when it extracts no blocks (task.335 gate 7 future item)
 
 ### Performance
 
-- [ ] The tick adds no CI wait beyond the one the rebase already costs (the QA report notes the CI line per item)
+- [ ] The tick adds no CI wait beyond the one the rebase already costs. In Step 3 the in-PR tick block sits before the verify-green step, so the head that CI and the quality gate read is the tick commit and only one CI run covers both. Held by the worktree-shape block test, which asserts the pushed head is the tick commit, and by the QA report's per-item CI line
 
 ### Code Quality
 
@@ -255,13 +314,16 @@ Results are recorded in the QA report and the gate file.
 |------|---------|-------------|--------|
 | 2026-11-28 | 1.0 | Initial draft — split from task 335 (develop-batch support) with the owner | create-task |
 | 2026-12-01 | 1.1 | Added a block test for develop-batch's `tick-in-pr.js` blocks (Phase 1, § 8, a Functional criterion, Files). It is folded in from task.335 gate 7's future item, "develop-batch SKILL.md changed block is executed by no committed test", because this task replaces that block (approved by the owner) | owner amendment |
+| 2026-12-02 | 1.2 | Review passed (8/10). Added design constraints (batch keeps its own blocks, which run in the item worktree; per-item `tickCommit` / `tickRetried`; the base reconcile goes through an engine; a parity guard list; reconstruction states a–g), the pinning tests found by the removed-literal sweep, the worktree-shape block test, and test-backed wording for two criteria | review-task |
+| 2026-12-02 |  | Status → ready-for-development | review-task |
+| 2026-12-03 |  | Implemented: `route` answers `in-task-pr` for develop-batch and needs both bases; develop-batch Steps 0 and 3 tick in each item's PR from its worktree; block test `tick-in-pr-batch-blocks.test.mjs`. Status → ready-for-review | develop |
 <!-- change-log-end -->
 
 ## Progress Tracking
 
-- [ ] Phase 1: tests first
-- [ ] Phase 2: engine and lane
-- [ ] Phase 3: docs and release
+- [x] Phase 1: tests first
+- [x] Phase 2: engine and lane
+- [x] Phase 3: docs and release
 
 ## References
 
