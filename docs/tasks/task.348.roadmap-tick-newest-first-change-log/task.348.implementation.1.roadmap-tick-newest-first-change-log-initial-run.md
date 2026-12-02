@@ -36,7 +36,7 @@ Run the task through the full pipeline: newest-first Change Log ordering, the to
 | 1. create-branch           | ✅ Done | Branch `feature/task.348.*` exists in git                             | Branch created at `a00cc2f8f`; pushed with tracking | —                    | 2026-12-01T20:52Z |
 | 2. review-task             | ✅ Done | `task.348.review.{N}.{name}.md` exists (or skip logged)               | `task.348.review.1.roadmap-tick-newest-first-change-log.md` — READY TO IMPLEMENT 8/10; Planned → Ready for Development | —                    | 2026-12-01T20:54Z |
 | 3. develop                 | ✅ Done | Task status == `Ready for Review`                                      | Inline (plan names every hunk); 114/114; M1–M6 red; fast gate green on iteration 1 (2nd run — 1st failed Prettier only) | —                    | 2026-12-01T21:30Z |
-| 4. create-pr               | ⏳ Pending | PR URL; issue comment posted                                           |       | —                    |                 |
+| 4. create-pr               | ✅ Done | PR URL; issue comment posted                                           | [PR #999](https://github.com/Gamaroff/agent-skills/pull/999); in-review comment on #998 `posted` | —                    | 2026-12-01T21:31Z |
 | 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.348.qa.{N}.*.md`; `task.348.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
 | 7. finalise                | ⏳ Pending | `task.348.dod.{N}.*.md`; task `status: accepted`                      |       | —                    |                 |
 | 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
@@ -105,6 +105,72 @@ _Problems encountered and how they were resolved or escalated._
 
 _Track each QA review/fix cycle._
 
+### QA Cycle 1
+
+- **Gate**: CONCERNS 90/100 — `task.348.gate.1.roadmap-tick-newest-first-change-log.yml` (head `4350b2b8ae6d`)
+- **Findings**: T348-QA-1 (medium, configuration.md roadmap-own-path claim), T348-QA-2 (low, anchor collision); both reproduced by QA from code-review CR-1/CR-2. CR-3 (by design), CR-4, CR-5 advisory.
+- **Security probe**: 12 executed, 0 reproduced, 0 escaped (`--change-log-heading`, cli form).
+- **Diff reviewer**: Explore subagent, returned after 125 s (completion notice).
+- **Comments**: PR #999 comment posted; #998 `qa-gate-1` posted.
+- **qa-fix cycle 1** (`0076cfcbd`): T348-QA-1 doc corrected in configuration.md and develop-next (plus the stale `ambiguous-change-log` sibling found by the population probe, population 2); T348-QA-2 github-slugger rule with both-direction tests. Mutation of the collision loop → 3 tests red, restored. Ingester subagent not dispatched: the two findings were already in the orchestrator's context (independence lost). PR comment and #998 `qa-fix-1` posted.
+
+### QA Cycle 2 (refute pass)
+
+- **Gate**: FAIL 70/100 — `task.348.gate.2.roadmap-tick-newest-first-change-log.yml` (head `0076cfcbd4c3`), committed `468d89d8b`.
+- **Findings**: T348-QA-3 (high, anchors from raw Markdown write the wrong table — reproduced by CLI run; bug `task.348.bug.1`), T348-QA-4 (low, HALT timing under in-task-pr — reproduced, rc=2). T348-QA-2 resolved; T348-QA-1 partial.
+- **Diff reviewer**: Explore subagent, returned after 197 s (completion notice).
+- **Advisor** consulted on the fix shape: narrow the contract, not stripping rules.
+- **qa-fix cycle 2** (`eb64d339d`): Step 2.6 trigger (b) fired (`repeat-subject.mjs`: roadmap-tick.js, configuration.md) → move: narrow the contract. `undecidableHeadingLine` + `selectChangeLogByAnchor` (also folds CR-3); slug keeps `\p{M}`. Fixtures 18 (11 shapes × 3 anchors refuse, byte-identical) and 19 (must still leave alone). Mutations M7 (markup off) and M8 (setext off) → fixture 18 red; restored. Fast gate run 3 TEST_EXIT=0. PR comment and #998 `qa-fix-2` posted.
+- **Not edited**: task doc Risk #2 (outside qa-fix's authorised sections); its premise now holds by construction.
+
+### QA Cycle 3
+
+- **Gate**: FAIL 50/100 (head `eb64d339d55a`), committed `e1850ccbd`. T348-QA-5 (high, HTML block), T348-QA-6 (high, container/indented headings), both reproduced by CLI; T348-QA-7 (medium), T348-QA-8 (low). Bug 1 reopened. Diff reviewer returned after 130 s.
+- **qa-fix cycle 3** (`0e0c23af1`): deny-list → allow-list (`firstUnacceptedLine`, Step 2.6 consolidate, obs #276). Fixtures 18/19 extended; M9, M10 red then restored; fast gate run 4 TEST_EXIT=0.
+
+### QA Cycle 4 — escalated
+
+- **Gate**: FAIL 70/100 (head `0e0c23af19a8`), committed `d9ba90340`. T348-QA-9 (high): a fence line inside accepted front matter opens a fence only the engine sees, reproduced by CLI (version 2.1, wrong table). T348-QA-5..8 resolved.
+- **Third strike**: HIGH on one mechanism (deciding GitHub anchors from source) at gates 2, 3, 4. Per qa-fix Step 2.5 no further patch. Budget used: 4/5 gates, 3/4 fixes. Pipeline halted for a human decision (delete / replace / waive).
+- **Owner decision (2026-12-02)**: "Replace: pick by order". The table is selected by a 1-based number counted by the engine; no GitHub-equivalence claim. Task summary, § 9 and risk 2 amended with the approval noted.
+- **qa-fix cycle 4** (`dc8e34e0f`): `--change-log-table <n>` / `developNext.roadmapChangeLogTable`; anchor code deleted; leading front matter opaque in `fencedLines`; result carries `table: { n, line, heading }`. M11–M13 red then restored; 116/116; fast gate run 5 TEST_EXIT=0. Comments posted (PR #999, issue #998 `qa-fix-4`). Budget used: 4/5 gates, 4/4 fixes.
+
+### QA Cycle 5 — budget exhausted
+
+- **Gate**: CONCERNS 20/100 (head `dc8e34e0f6d6`), committed `c349dab4b`. **HIGH findings**: 0. T348-QA-9 resolved, bug 1 closed. T348-QA-10 (medium, bug 2): a leading `---` rule with a later `---` is read as front matter and hides a table. Reviewer CR-1, reproduced by QA against a control, new in `dc8e34e0f`. T348-QA-11..16 (medium): `criteria-drift.js` reads six reworded criteria as unapproved, because the owner's approval sits in a note above § 9 and not in each criterion's text. Table-number probe: 16 executed, 0 reproduced, 0 escaped. Diff reviewer: 142518 ms.
+- **Loop exit**: none applies. A CONCERNS gate with open mediums takes neither route 2 nor 2b. Budget used: 5/5 gates, 4/4 fixes. Pipeline halted for the owner's decision.
+- **Owner decision (2026-12-02)**: "One more round": the budget is extended by one fix and one gate.
+- **qa-fix cycle 5** (`fc3547723`): `fencedLines` skips the leading block only when it holds no Change Log heading or `|` row (fixture 20; M14 red then restored). The six criteria now carry inline approval marks. CR-3 note corrected. 117/117; fast gate run 6 TEST_EXIT=0.
+
+### QA Cycle 6 — extended budget exhausted
+
+- **Gate**: FAIL 50/100 (head `fc354772`), committed `d2cd19d50`. **HIGH findings**: 1. T348-QA-10 and QA-11..16 resolved; bug 2 closed. T348-QA-17 (high, bug 3): the content check is a deny-list, and an indented `|` block-scalar line un-skips real YAML front matter, so its fence hides every table. T348-QA-18 (medium): a `#` YAML comment counts as a heading. Both reproduced against `dc8e34e0f`. Diff reviewer: 71580 ms.
+- Budget used: 6/6 gates, 5/5 fixes. Halted for the owner.
+- **Owner decision (2026-12-02)**: "Allow-list by YAML shape": budget extended by one fix and one gate.
+- **qa-fix cycle 6** (`c63e865af`): `isYamlShaped` allow-list; fixture 21; M15–M17 red then restored; 118/118; fast gate run 7 TEST_EXIT=0.
+
+### QA Cycle 7
+
+- **Gate**: PASS 100/100 (head `c63e865af02a`), committed `ef10655c2`. **HIGH findings**: 0. T348-QA-17/-18 resolved; bug 3 closed. Three LOW reviewer findings (non-ASCII or spaced YAML keys, a `#` heading in a ruled block, a UTF-8 BOM), not reproduced, carried to `recommendations.future`. Diff reviewer: 137403 ms.
+- **Action**: Proceeding to 5c (PR conformance review).
+- **PR Review**: ✅ APPROVE (conformance lens only, `--no-code`) — `task.348.pr-review.1.roadmap-tick-newest-first-change-log.md`. PC-1 and PC-2 (low, consistency: "named table" → "numbered table"; § 1 Deliverables still named the heading selector) fixed in the task doc, the registry row, PR #999's title and issue #998's title. Exit to Step 7.
+
+### Step 7 — Finalise
+
+- **DoD**: ✅ ACCEPTED, recorded in `task.348.dod.1.roadmap-tick-newest-first-change-log.md`. The four DoD agents ran in parallel:
+  - Acceptance criteria: 9/11 at first pass.
+  - Security: PASS; the probe plan ran 16 cases with 0 reproduced.
+  - Compliance: not applicable.
+  - Docs: PASS.
+- **Fix-and-recheck (Step 8a)**: AC #1 FAIL (low). Fixture 15 never ran its usage refusals with `--check`.
+  - Fixed in `edf7b8812` by adding a `--check` assertion per case.
+  - M18 mutation: `--check` skipping the number validation turned fixture 15 red; the file was restored byte for byte.
+  - Fast gate run 8: TEST_EXIT=0 (9,416 pass, 0 fail).
+  - Evaluator exit 0 before the commit and with `--git-base ef10655c24be` after it.
+- **Decisions Log**: CI reading 1: SUCCESS @ `edf7b8812eef` (fix head); CI reading 2: SUCCESS (tree-equivalent to `edf7b8812eef`) @ `f41146ebef99`.
+- **Acceptance commit**: `f41146ebe` (DoD, sprint review, registry tick, 5c review carried).
+- **Side-effects**: canonical PR comment posted; issue #998 done comment posted and issue closed; board `done` → `already`.
+
 ---
 
 ## Completion
@@ -112,7 +178,7 @@ _Track each QA review/fix cycle._
 **Finished**: {populated at end}
 **Final Status**: {Completed / Failed / Escalated}
 **Branch**: feature/task.348.roadmap-tick-newest-first-change-log
-**PR**: {populated after Step 4}
+**PR**: [#999](https://github.com/Gamaroff/agent-skills/pull/999)
 **QA Iterations**: {populated at end}
 **DoD Summary**: {populated after Step 7}
 **Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
