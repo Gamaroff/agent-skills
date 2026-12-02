@@ -631,9 +631,11 @@ else
   fi
   echo ""
   echo "  GitHub Actions will now:"
-  echo "    1. Validate all skills"
-  echo "    2. Create the GitHub release with auto-generated notes"
-  echo "    3. Attach the source tarball (consumers will pick it up automatically)"
+  echo "    1. Run the tests, check the catalog and dependency graph, validate all skills"
+  echo "    2. Create the GitHub release with auto-generated notes (no assets are uploaded)"
+  echo ""
+  echo "  Consumers install from the tag's archive (archive/refs/tags/${NEXT_VERSION}.tar.gz),"
+  echo "  which GitHub serves as soon as the tag is pushed."
   echo ""
   echo "  Monitor: https://github.com/${REPO_SLUG}/actions"
 fi

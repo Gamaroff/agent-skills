@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+### Fixed
+
+- **`release.sh --tag` no longer claims the workflow attaches a source tarball.** `release.yml` uploads
+  no assets; consumers install from the tag's own archive (`archive/refs/tags/vX.Y.Z.tar.gz`). The
+  closing message now says that, and lists the checks the workflow actually runs.
+
 ## [v0.74.0] - 2026-12-02
 
 ### Added
