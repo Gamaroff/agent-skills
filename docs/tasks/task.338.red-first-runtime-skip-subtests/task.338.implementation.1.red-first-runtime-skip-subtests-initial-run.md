@@ -3,7 +3,7 @@
 **Task**: `task.338.red-first-runtime-skip-subtests.md`
 **Run Number**: 1
 **Started**: 2026-12-02 21:03
-**Status**: In Progress
+**Status**: Completed
 **Report format**: 2
 
 ---
@@ -35,10 +35,10 @@ Keep every skipped or todo TAP entry out of base subtraction in `red-first.js ta
 | 1. create-branch           | ✅ Done    | Branch `feature/task.338.*` exists in git                             | Branch created at `999a96627` | —                    | 2026-12-02T21:04Z |
 | 2. review-task             | ✅ Done    | `task.338.review.{N}.{name}.md` exists (or skip logged)               | READY TO IMPLEMENT 9/10; Planned → Ready for Development | —                    | 2026-12-02T21:06Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Inline, 1 iteration; audit 7/7, ready-for-review; fast gate green (9437 tests, 0 fail) | —                    | 2026-12-02T21:22Z |
-| 4. create-pr               | ⏳ Pending | PR URL; issue comment posted                                           |       | —                    |                 |
-| 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.338.qa.{N}.*.md`; `task.338.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
-| 7. finalise                | ⏳ Pending | `task.338.dod.{N}.*.md`; task `status: accepted`                      |       | —                    |                 |
-| 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
+| 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #1003: https://github.com/Gamaroff/agent-skills/pull/1003 | —                    | 2026-12-02T21:24Z |
+| 5–6. qa-task / qa-fix loop | ✅ Done    | `task.338.qa.{N}.*.md`; `task.338.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 1 cycle: gate 1 PASS 100; 5c APPROVE (0 findings) | —                    | 2026-12-02T21:30Z |
+| 7. finalise                | ✅ Done    | `task.338.dod.{N}.*.md`; task `status: accepted`                      | DoD 1 ACCEPTED (7/7); acceptance commit `15fcd4948`; #977 closed; board Done | —                    | 2026-12-02T21:45Z |
+| 8. commit-changes          | ✅ Done    | All artifacts committed and pushed                                     | Implementation report committed and pushed | —                    | 2026-12-02T21:46Z |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
 >
@@ -68,6 +68,10 @@ Keep every skipped or todo TAP entry out of base subtraction in `red-first.js ta
 - Red first: the new test failed on the unchanged code (`actual: []`, expected `rs` green). Mutation: restoring `const unseen = l.directive && l.childless;` made exactly the new test fail (32 pass, 1 fail); the fix was restored with the Edit tool.
 - CHANGELOG placement: the new bullet sits under `## [Unreleased]` (line 17; first release heading line 27; bullets below it: base 1015, head 1015).
 - Development completion comment posted to github issue 977 (`posted`).
+- Step 4: SCOPE_PATHS = task dir, CHANGELOG.md, shared/resources, shared/resources/tests, skills/{develop,double-check,finalise,qa-story,qa-task,review-security}/references. No out-of-scope untracked files held. Commit `107561b78` via /commit-changes (scope mode; pre-commit bundle in sync), pushed. PR body written directly from the diff (small, one-concern diff; the summariser subagent was not dispatched). PR #1003 opened against develop (state OPEN). Leak check OK. in-review comment `posted`; GitHub board: in-review → stage-disabled. Lock `pr_url` set.
+- Steps 5–6: lite mode (direct tools; traceability mapper skipped — lite). GitHub board QA-start re-assert → stage-disabled. record_criteria: 1 listed (criterion 3, QA report) — recorded. QA cycle 1: gate PASS 100, 0 open entries; diff reviewer (1 Explore subagent, 40.8 s) returned 2 low advisory findings, anchors ok. Red-first: 1 new test, red on the merge base. Mutation: old condition → only the new test red (32/1); restored, `cmp` clean. CI on 107561b78114: pending (read once). PR + tracker QA comments posted. Gate + report committed `9e14afc6f` and pushed (push-policy qa-pre-5c: push).
+- Step 5c: `/review-pr --effort low --comment --no-code` — conformance lens only (1 Explore subagent, 25.3 s): APPROVE, 0 findings, OPEN_COVERAGE=0. Report `task.338.pr-review.1.red-first-runtime-skip-subtests.md` staged for the acceptance commit; nothing to carry. PR comment posted. ready-for-merge → stage-disabled.
+- Step 7: `/finalise` invoked via the Skill tool. Preconditions ok; record criteria ok (#3 in the QA report); re-run at head not-configured; re-run scope full (no prior record). 4 Explore DoD agents: AC PASS 7/7 (YAML extracted from the transcript, verified), security PASS (boundary false), compliance NOT_APPLICABLE, docs PASS. CI reading 1: SUCCESS @ 9e14afc6f945 (6 checks); CI reading 2: SUCCESS (tree-equivalent to 107561b78114) @ 15fcd4948 (6 checks). Acceptance commit `15fcd4948` (registry ticked; 5c review carried), pushed; 6b assertions ok; 6d cites (task 338). Canonical PR comment posted; DoD body posted to PR (https://github.com/Gamaroff/agent-skills/pull/1003#issuecomment-7359752690). #977: done comment `posted`, issue CLOSED, board done → transitioned. Task completed.
 - Tracker #977: work-started comment `posted`; GitHub board: work-started → transitioned (reads In Progress). Priority already P2 Medium — default block not needed.
 
 ---
@@ -82,14 +86,26 @@ _Problems encountered and how they were resolved or escalated._
 
 _Track each QA review/fix cycle._
 
+### QA Cycle 1 — 2026-12-02
+**Gate Result**: PASS (100/100)
+**Issues Found**: none in the gate; 2 low advisory diff-review findings (CR-1 todo-parent over-listing, accepted by the task; CR-2 todo prose)
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (lite mode)
+**PR Review**: APPROVE — task.338.pr-review.1.red-first-runtime-skip-subtests.md (0 findings, OPEN_COVERAGE=0)
+**Loop exit**: n/a — this exit not taken
+**Action**: Proceeding to 5c (PR conformance review)
+
 ---
 
 ## Completion
 
-**Finished**: {populated at end}
-**Final Status**: {Completed / Failed / Escalated}
+**Finished**: 2026-12-02T21:46Z
+**Final Status**: Completed
 **Branch**: feature/task.338.red-first-runtime-skip-subtests
-**PR**: {populated after Step 4}
-**QA Iterations**: {populated at end}
-**DoD Summary**: {populated after Step 7}
-**Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
+**PR**: https://github.com/Gamaroff/agent-skills/pull/1003
+**QA Iterations**: 1
+**DoD Summary**: ACCEPTED — task.338.dod.1.red-first-runtime-skip-subtests.md (7/7 criteria; CI reading 1 SUCCESS @ 9e14afc6f945; CI reading 2 SUCCESS (tree-equivalent to 107561b78114) @ 15fcd4948)
+**Tracker debt**: none
+
+**Completion Summary**: Implemented the one-condition fix in `newTests` (`Boolean(l.directive)`), so `red-first.js tap` lists a test skipped at runtime after a subtest ran. Added one real-node TAP test (red on the merge base, the only test the old condition turns red), and updated the procedure prose, the header doc and CHANGELOG. QA passed on the first cycle (gate PASS 100); 5c APPROVE with 0 findings. Two low advisory findings remain (CR-2: todo-parent prose precision).
