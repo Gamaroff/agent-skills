@@ -45,7 +45,7 @@ Signals — any **one** is sufficient:
 - a named allow-list or deny-list in any form (array, regex alternation, `switch`, set membership)
 - a function whose own tests are mostly of the shape "X is refused"
 - a work-item document whose Success Criteria contain *never*, *must not*, *fails closed*, or *refused*
-- a script or function whose own header or doc comment says it *refuses*, *never guesses*, or *fails closed* — in any language; a bash script is a boundary by its own words, and "not importable" routes it to the engine's `shell:` entry form — or, for a **sourced library** (a header that says *source it*, or functions with no top-level call), the `shell-fn:path#function` form with `--cases-file` and, when the body names `gh`, `--fake-gh` (Step 4; the signal that tells the two apart is stated once, in `probe-boundary-rule.md` §5); a **Node CLI** — or a **Python CLI** (`.py`, run under `python3`) — whose decision sits behind its flags routes to the `cli:path` form with an `--argv` template; a **shell script that takes several arguments or flags** routes to the `shell-argv:path` form with an `--argv` template and, when it reads a repository, `--fixture-setup <setup.sh>`; a **fenced bash block in a step doc** (a precondition, refusal or guard shipped as Markdown) routes to the `fence:<doc.md>#<heading>` form with `--slot <placeholder>` — never to `boundary: false`
+- a script or function whose own header or doc comment says it *refuses*, *never guesses*, or *fails closed* — in any language; a bash script is a boundary by its own words, and "not importable" routes it to the engine's `shell:` entry form — or, for a **sourced library** (a header that says *source it*, or functions with no top-level call), the `shell-fn:path#function` form with `--cases-file` and, when the body names `gh`, `--fake-gh` (Step 4; the signal that tells the two apart is stated once, in `probe-boundary-rule.md` §5); a **Node CLI** — or a **Python CLI** (`.py`, run under `python3`) — whose decision sits behind its flags routes to the `cli:path` form with an `--argv` template; a **shell script that takes several arguments or flags** routes to the `shell-argv:path` form with an `--argv` template and, when it reads a repository, `--fixture-setup <setup.sh>`; a **fenced bash block in a step doc** (a precondition, refusal or guard shipped as Markdown) routes to the `fence:<doc.md>#<heading>` form with `--slot <placeholder>` (and `--bind <token>=<value>` for each other placeholder the block assigns) — never to `boundary: false`
 
 The list is data as well as prose: `probe-boundary-signals.mjs` (beside `security-probe.mjs`) exports it, and `classifyBoundaryText` applies the text-shaped signals to a header or a criteria section. Five QA gates on task.121 read a bash script that says "refuses rather than guesses" and recorded no boundary, because every signal above the last one is JS-shaped; the last one is what a script's own words match.
 
@@ -294,8 +294,11 @@ cases: [ … ]
 # the block reads besides the slot — env, files such as a package.json — comes from each case's
 # `fixture: {env, files}`. A side effect or a cleanup is asserted with `absent` / `removed`, as in
 # the shell-argv block above. Return `cases`; the record's entry resolves in every checkout.
+# A block with SEVERAL substituted inputs takes one --bind per input the slot does not vary
+# (task.334): each token is fixed to its value in every case, before the slot. A placeholder left
+# unbound is declined `unbound-placeholder` — it would only ever hit the block's own placeholder HALT.
 argv: ["--sink", "filename", "--entry", "fence:<doc-path-from-repo-root>#<heading text>",
-       "--slot", "<placeholder>", "--name", "<control name>"]
+       "--slot", "<placeholder>", "--bind", "<other-placeholder>=<value>", "--name", "<control name>"]
 cases: [ … ]
 ```
 
