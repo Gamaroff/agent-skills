@@ -1,0 +1,100 @@
+schema: 2
+task: 'task.348.roadmap-tick-newest-first-change-log'
+task_title: 'roadmap-tick writes to a newest-first Change Log and a numbered table'
+gate: FAIL
+status_reason: 'T348-QA-10 and the six criteria approvals are resolved, but the T348-QA-10 fix is a content deny-list over front matter and regresses real YAML: an indented | line in a block scalar un-skips the front matter, and its fence hides every table (HIGH, reproduced). A # comment counts as a Change Log heading (MEDIUM, reproduced). The extended budget (6 gates, 5 fixes) is exhausted.'
+reviewer: 'QA Engineer'
+head: 'fc354772328285be51e73e8cec6dd2ed447bc5e4'
+updated: '2026-12-02T05:47:09Z'
+
+top_issues:
+  - id: 'T348-QA-17'
+    severity: high
+    file: 'shared/resources/roadmap-tick.js'
+    finding: 'fencedLines treats a leading --- block as content when any line in it matches isTableLine (/^\s*\|/), which an indented line in a YAML block scalar does. The block is then scanned, and a fence-looking line inside it opens a fence. Run (changeLogTables): ---, notes: |, "  | a | b |", "  ```", ---, ## Change Log + table → HEAD none, dc8e34e0f line 7. Control: plain YAML front matter → line 5 at both. New in fc3547723. origin: code-review CR-1 (high/high), reproduced by QA.'
+    suggested_action: 'Decide front matter by YAML shape (allow-list): every non-blank line is a comment, an indented continuation, a list item or a key:, so a column-0 | row or a non-YAML line ends it. Add the block-scalar, folded-scalar, # comment and CRLF cases as fixtures.'
+    suggested_owner: dev
+    status: open
+  - id: 'T348-QA-18'
+    severity: medium
+    file: 'shared/resources/roadmap-tick.js'
+    finding: 'A YAML comment such as # Changelog inside real front matter passes isChangeLogHeading, so the block is not skipped and the comment is counted as a heading. Run (changeLogTables): ---, # Changelog, title: T, ---, ## Change Log + table → HEAD lines 2 and 6, dc8e34e0f line 6. One table reads as two, so a path run refuses ambiguous-change-log and table numbers shift by one. New in fc3547723. origin: code-review CR-2 (medium/high), reproduced by QA.'
+    suggested_action: 'Same remedy as T348-QA-17: never run the Markdown heading parser on front-matter lines; # is a YAML comment.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 50 # 100 - 20 x 1 high - 10 x 1 medium - 20 x reliability FAIL
+
+evidence:
+  tests_reviewed: 117
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [2]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 16
+    escaped: 0
+    boundary: true
+    boundary_signals: ["refuses"]
+    notes: 'Table-number probe re-run at fc3547723: cli:shared/resources/roadmap-tick.js --change-log-table {input}, 16 cases, verdict engages, 0 reproduced, 0 escaped. Record: task.348.qa.6.security.run.json.'
+  performance:
+    status: PASS
+    notes: 'One table scan per tick.'
+  reliability:
+    status: FAIL
+    notes: 'T348-QA-17: real YAML front matter with a block scalar hides every Change Log table (no-change-log or a wrong count).'
+  maintainability:
+    status: PASS
+    notes: 'The front-matter rule is a content deny-list; the remedy is an allow-list (obs #276 consolidate move).'
+
+criteria_drift:
+  reason: drift
+  base: review-commit
+  changed:
+    - id: '#1'
+      kind: reworded
+      approved: true
+    - id: '#3'
+      kind: reworded
+      approved: true
+    - id: '#5'
+      kind: reworded
+      approved: true
+    - id: '#6'
+      kind: reworded
+      approved: true
+    - id: '#9'
+      kind: reworded
+      approved: true
+    - id: '#10'
+      kind: reworded
+      approved: true
+
+re_review:
+  previous_gate: 'task.348.gate.5.roadmap-tick-newest-first-change-log.yml'
+  resolved: ['T348-QA-10', 'T348-QA-11', 'T348-QA-12', 'T348-QA-13', 'T348-QA-14', 'T348-QA-15', 'T348-QA-16']
+  partial: []
+
+recommendations:
+  immediate:
+    - action: 'Owner decision: the extended budget is exhausted. Either a YAML-shape allow-list for front matter, or drop the front-matter skip and rely on the documented "engine count + --check names the table" contract.'
+      refs: ['shared/resources/roadmap-tick.js']
+  future:
+    - action: 'CR-3 (low/medium): fixture 20 real-YAML control holds only title: T; add | and # controls whichever remedy is chosen.'
+      refs: ['shared/resources/tests/roadmap-tick.test.mjs']
+      remedy: unverified
+    - action: 'Gate 5 CR-2: number distinct physical tables (nested heading counted twice).'
+      refs: ['shared/resources/roadmap-tick.js']
+      remedy: unverified
+
+deployment_readiness:
+  staging: BLOCKED
+  production: BLOCKED
+  conditions: ['T348-QA-17', 'T348-QA-18']

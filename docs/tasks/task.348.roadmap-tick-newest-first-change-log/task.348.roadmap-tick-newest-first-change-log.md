@@ -465,29 +465,30 @@ None.
 
 ## QA Testing Results
 
-**QA Status**: CONCERNS
+**QA Status**: FAIL
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-02
-**Quality Score**: 20/100
-**Gate Decision**: CONCERNS
+**Quality Score**: 50/100
+**Gate Decision**: FAIL
 
 ### QA Report
 
-- **Full Report**: [task.348.qa.5.roadmap-tick-newest-first-change-log.md](./task.348.qa.5.roadmap-tick-newest-first-change-log.md)
-- **Gate File**: [task.348.gate.5.roadmap-tick-newest-first-change-log.yml](./task.348.gate.5.roadmap-tick-newest-first-change-log.yml)
+- **Full Report**: [task.348.qa.6.roadmap-tick-newest-first-change-log.md](./task.348.qa.6.roadmap-tick-newest-first-change-log.md)
+- **Gate File**: [task.348.gate.6.roadmap-tick-newest-first-change-log.yml](./task.348.gate.6.roadmap-tick-newest-first-change-log.yml)
 
 ### Test Coverage Summary
 
-- **Tests Executed**: 116
+- **Tests Executed**: 117
 - **Phases Verified**: 3/3
-- **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+- **Critical Issues**: 1
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: FAIL, Maintainability: PASS
 
 ### Key Findings
 
-The table-number replacement resolves T348-QA-9. T348-QA-10 (medium, bug 2): a leading `---` rule
-with a later `---` is read as front matter and hides a table. T348-QA-11..16 (medium): six
-reworded criteria lack an approver mark in their own text. The QA budget is exhausted.
+T348-QA-10 and the criteria approvals are resolved. T348-QA-17 (high, bug 3): the front-matter
+content check regresses real YAML, so a block-scalar `|` line un-skips the block and its fence hides
+every table. T348-QA-18 (medium): a `#` YAML comment counts as a Change Log heading. The extended
+budget is exhausted.
 
 ## Change Log
 
@@ -507,6 +508,7 @@ reworded criteria lack an approver mark in their own text. The QA budget is exha
 | 2026-12-02 |  | Owner decision: replace the anchor selector with a table number; summary, § 9 criteria and risk 2 amended (approved by Lorien Gamaroff) | qa-fix |
 | 2026-12-02 |  | QA gate CONCERNS (20/100) — 7 findings, QA budget exhausted | qa-task |
 | 2026-12-02 |  | Owner extended the QA budget by one fix and one gate; T348-QA-10 fixed; six reworded criteria marked approved (approved by Lorien Gamaroff) | qa-fix |
+| 2026-12-02 |  | QA gate FAIL (50/100) — 2 findings, extended QA budget exhausted | qa-task |
 
 ## Progress Tracking
 

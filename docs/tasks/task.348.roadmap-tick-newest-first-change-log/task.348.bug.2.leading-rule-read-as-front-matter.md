@@ -1,6 +1,6 @@
 ---
 type: bug
-status: ready-for-qa
+status: closed
 severity: medium
 updated: 2026-12-02
 ---
@@ -11,7 +11,7 @@ updated: 2026-12-02
 **Bug ID**: TASK-348-BUG-2
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: 🔍 Ready for QA
+**Status**: ✅ Closed
 **Found By**: QA Engineer (cycle 5, code-review CR-1, reproduced by QA)
 **Date Found**: 2026-12-02
 
@@ -71,3 +71,4 @@ red, and the restored file matches its snapshot byte for byte.
 | ---------- | ------ | ---------- | ---------- |
 | 2026-12-02 | New    | qa-task    | QA cycle 5 |
 | 2026-12-02 | Ready for QA | qa-fix | qa-fix cycle 5 (budget extended by owner) |
+| 2026-12-02 | Closed | qa-task | Verified by task.348.qa.6.roadmap-tick-newest-first-change-log.md |
