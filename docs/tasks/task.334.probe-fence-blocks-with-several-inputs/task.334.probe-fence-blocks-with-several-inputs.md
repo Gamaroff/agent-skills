@@ -249,7 +249,14 @@ where installed, zsh (the `fence:` form already runs both).
 
 ### Performance
 
-- [ ] No measurable change: the binds are a few string replacements per case. No timing criterion.
+Design note, not a criterion: `--bind` adds one pass of string replacements over the extracted block,
+made once per run before the case loop (`runProbeSpec` in `shared/resources/security-probe.mjs`).
+There is no per-case cost to bound, so this task sets no timing criterion.
+
+- [ ] The design note above records why this task sets no timing criterion. (Reworded 2026-12-02
+      from "No measurable change: the binds are a few string replacements per case. No timing
+      criterion.": a line with no bound and no test cannot be graded, /finalise DoD gap in
+      `task.334.dod.1`; approved by Lorien Gamaroff.)
 
 ### Code quality
 
@@ -327,7 +334,6 @@ declines `unbound-placeholder` wrongly, or a `security-probe.test.mjs` case regr
 **Gap Report Generated:** 2026-12-02
 
 **Detailed Verification Log:** See `task.334.dod.1.probe-fence-blocks-with-several-inputs.md` for complete verification evidence and timestamps.
-
 <!-- change-log-start -->
 ## Change Log
 
@@ -347,6 +353,7 @@ declines `unbound-placeholder` wrongly, or a `security-probe.test.mjs` case regr
 | 2026-12-02 |         | QA findings fixed — TASK-334-009 (mid-value placeholder rule scoped to a NAME-shaped {word}); 1 test, 3 mutation proofs; 1 iteration | qa-fix |
 | 2026-12-02 |         | QA gate PASS (95/100) — all 9 findings closed, 2 low cleanups deferred | qa-task |
 | 2026-12-02 |  | DoD incomplete — 1 gap identified (criterion #6 has no test) | finalise |
+| 2026-12-02 |  | Criterion #6 reworded to a documentation criterion; the unbounded performance line moved to a design note (owner-approved, closes the dod.1 gap) | develop-task |
 <!-- change-log-end -->
 
 ## Progress Tracking
