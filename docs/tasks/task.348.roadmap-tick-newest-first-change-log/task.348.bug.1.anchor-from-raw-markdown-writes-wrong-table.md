@@ -1,6 +1,6 @@
 ---
 type: bug
-status: ready-for-qa
+status: closed
 severity: high
 updated: 2026-12-01
 ---
@@ -11,7 +11,7 @@ updated: 2026-12-01
 **Bug ID**: TASK-348-BUG-1
 **Severity**: HIGH
 **Priority**: P1
-**Status**: 🔍 Ready for QA
+**Status**: ✅ Closed
 **Found By**: QA Engineer (cycle 2 refute pass, code-review CR-1)
 **Date Found**: 2026-12-01
 
@@ -157,3 +157,4 @@ Lorien Gamaroff, chose **replace**: select the table by number, with no GitHub c
 | 2026-12-01 | Ready for QA | qa-fix     | qa-fix cycle 3        |
 | 2026-12-01 | Reopened     | qa-task    | QA cycle 4, third strike |
 | 2026-12-02 | Ready for QA | qa-fix     | mechanism replaced (owner decision) |
+| 2026-12-02 | Closed | qa-task | Verified by task.348.qa.5.roadmap-tick-newest-first-change-log.md (mechanism replaced) |

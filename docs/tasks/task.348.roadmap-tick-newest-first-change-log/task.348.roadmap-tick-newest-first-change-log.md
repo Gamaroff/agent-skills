@@ -461,28 +461,29 @@ None.
 
 ## QA Testing Results
 
-**QA Status**: FAIL
+**QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
-**Testing Date**: 2026-12-01
-**Quality Score**: 50/100
-**Gate Decision**: FAIL
+**Testing Date**: 2026-12-02
+**Quality Score**: 20/100
+**Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.348.qa.3.roadmap-tick-newest-first-change-log.md](./task.348.qa.3.roadmap-tick-newest-first-change-log.md)
-- **Gate File**: [task.348.gate.3.roadmap-tick-newest-first-change-log.yml](./task.348.gate.3.roadmap-tick-newest-first-change-log.yml)
+
+- **Full Report**: [task.348.qa.5.roadmap-tick-newest-first-change-log.md](./task.348.qa.5.roadmap-tick-newest-first-change-log.md)
+- **Gate File**: [task.348.gate.5.roadmap-tick-newest-first-change-log.yml](./task.348.gate.5.roadmap-tick-newest-first-change-log.yml)
 
 ### Test Coverage Summary
+
 - **Tests Executed**: 116
 - **Phases Verified**: 3/3
-- **Critical Issues**: 2
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: FAIL, Maintainability: PASS
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
-- T348-QA-5 (high): a Change Log inside an HTML comment is counted; a GitHub anchor writes the commented-out table.
-- T348-QA-6 (high): headings in a blockquote, a list item or indented are numbered by GitHub but not seen.
-- T348-QA-7 (medium): front matter's closing `---` reads as setext; every named anchor refuses.
-- T348-QA-8 (low): NBSP after `#` counts as a heading here, not on GitHub.
-- All four reopen [bug 1](./task.348.bug.1.anchor-from-raw-markdown-writes-wrong-table.md). T348-QA-4 resolved.
+
+The table-number replacement resolves T348-QA-9. T348-QA-10 (medium, bug 2): a leading `---` rule
+with a later `---` is read as front matter and hides a table. T348-QA-11..16 (medium): six
+reworded criteria lack an approver mark in their own text. The QA budget is exhausted.
 
 ## Change Log
 
@@ -500,6 +501,7 @@ None.
 | 2026-12-01 |  | QA findings fixed — T348-QA-5..8 (anchor deny-list replaced by an allow-list), 1 iteration | qa-fix |
 | 2026-12-01 |  | QA gate FAIL (70/100) — third strike on the anchor mechanism, escalated | qa-task |
 | 2026-12-02 |  | Owner decision: replace the anchor selector with a table number; summary, § 9 criteria and risk 2 amended (approved by Lorien Gamaroff) | qa-fix |
+| 2026-12-02 |  | QA gate CONCERNS (20/100) — 7 findings, QA budget exhausted | qa-task |
 
 ## Progress Tracking
 
