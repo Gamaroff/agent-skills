@@ -5728,6 +5728,9 @@ test("fence --bind: unnamed controls with different binds are two record entries
     recordRun(record, { ...story, binds: [y, x] });
     rec = readRecord(record);
     assert.equal(rec.controls.length, 3, "bind order is not identity");
+    // The [y, x] run was recorded last; its name still lists the binds in the
+    // key's sorted order, so one control has one name (cycle 2 CR-4).
+    assert.match(emitBlock(rec), /\{x\}=1, \{y\}=2/);
     // A control with no binds keeps the key it always had: binds: null is not
     // a third shape of the same control.
     recordRun(record, { ...story, binds: null });
@@ -5742,13 +5745,18 @@ test("fence --bind: a bind that changes how often the slot occurs declines bad-b
   const root = fenceRoot({}, { copy: [RS_DOC] });
   try {
     const shapes = {
-      // The token is a prefix of the slot: binding it erases the slot, and
-      // every case would run one script and read a false `absent`.
-      "token inside the slot": "{PIN_BRANCH as=Q",
-      // The value is the slot text: binding it adds an occurrence.
-      "value holds the slot": `${RS_STORY_TOKEN}=${RS_PIN_TOKEN}`,
+      // The token is a prefix of the slot: binding it would erase the slot, and
+      // every case would run one script and read a false `absent`. Refused by
+      // parseBinds since cycle 2 (the token overlaps the slot).
+      "token inside the slot": [
+        "{PIN_BRANCH as=Q",
+        /^--bind token "\{PIN_BRANCH as" overlaps the slot/,
+      ],
+      // The value is the slot text: binding it adds an occurrence. Only the
+      // slot-count check after binding can see this one.
+      "value holds the slot": [`${RS_STORY_TOKEN}=${RS_PIN_TOKEN}`, /occurs/],
     };
-    for (const [name, bind] of Object.entries(shapes)) {
+    for (const [name, [bind, detail]] of Object.entries(shapes)) {
       const binds =
         name === "token inside the slot"
           ? [`${RS_STORY_TOKEN}=story.md`, bind]
@@ -5763,8 +5771,121 @@ test("fence --bind: a bind that changes how often the slot occurs declines bad-b
       assert.equal(r.verdict, "unverifiable", name);
       assert.equal(r.reason, "bad-bind", name);
       assert.equal(r.executed, 0, name);
-      assert.match(r.declined[0].detail, /occurs/, name);
+      assert.match(r.declined[0].detail, detail, name);
     }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// Cycle 2 fixtures (TASK-334-004 to -006). Each guard admits only when the slot
+// is "ok" AND the bound values are the ones the caller meant, so the verdict
+// shows what the binds produced.
+const bindGuard = (cond) =>
+  `{ [ "$GATE" = "ok" ] && ${cond}; } || { echo REFUSED; exit 1; }`;
+const BIND_DOC = [
+  "# Bind fixtures",
+  "",
+  "### Order",
+  "",
+  "```bash",
+  'A="<a>"; B="<b>"; GATE="<slot>"',
+  // The expected "<b>" is built at run time: written literally, the guard's
+  // own text would be bound too.
+  bindGuard(`[ "$A" = "$(printf '<%s>' b)" ] && [ "$B" = "Y" ]`),
+  "```",
+  "",
+  "### Shared",
+  "",
+  "```bash",
+  'X="<ab>"; GATE="<slot>"',
+  bindGuard('[ "$X" = "1>" ]'),
+  "```",
+  "",
+  "### Json",
+  "",
+  "```bash",
+  "J='{json}'; GATE=\"<slot>\"",
+  bindGuard('[ "$J" = \'{"k":1}\' ]'),
+  "```",
+  "",
+].join("\n");
+const bindRun = (root, heading, binds) =>
+  runProbeSpec({
+    entry: `fence:doc.md#${heading}`,
+    slot: "<slot>",
+    binds,
+    cases: ADMIT_CASES,
+    repoRoot: root,
+  });
+
+test("fence --bind: binding is one pass over the block — a value holding another token stays literal, and every bind order gives one result (TASK-334-004)", () => {
+  const root = fenceRoot({ "doc.md": BIND_DOC });
+  try {
+    const forward = bindRun(root, "Order", ["<a>=<b>", "<b>=Y"]);
+    const reverse = bindRun(root, "Order", ["<b>=Y", "<a>=<b>"]);
+    for (const [name, r] of [
+      ["forward", forward],
+      ["reverse", reverse],
+    ]) {
+      assert.equal(r.verdict, "engages", `${name}: ${JSON.stringify(r)}`);
+      assert.deepEqual(r.overblocked, [], name);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("fence --bind: tokens that contain one another are refused, in either order, from parseBinds and the CLI (TASK-334-005)", () => {
+  for (const binds of [
+    ["<P>=7", "<outer <P> end>=O"],
+    ["<outer <P> end>=O", "<P>=7"],
+  ]) {
+    const p = parseBinds(binds, "<slot>");
+    assert.equal(p.ok, false, binds.join(" "));
+    assert.match(p.detail, /overlap/);
+  }
+  // Must still accept: two tokens that share no text.
+  assert.equal(parseBinds(["<a>=1", "<b>=2"], "<slot>").ok, true);
+  const root = fenceRoot({ "doc.md": BIND_DOC });
+  try {
+    const r = bindRun(root, "Order", ["<a>=1", "<a>>=2"]);
+    assert.equal(r.reason, "bad-bind");
+    assert.equal(r.executed, 0);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("fence --bind: a token present in the block but never matched (its text taken by a neighbouring token) declines bad-bind (TASK-334-005)", () => {
+  const root = fenceRoot({ "doc.md": BIND_DOC });
+  try {
+    // "<ab" and "b>" share the b of "<ab>"; neither contains the other.
+    assert.ok('X="<ab>"'.includes("b>"), "premise: the token is in the block");
+    assert.equal(parseBinds(["<ab=1", "b>=2"], "<slot>").ok, true);
+    for (const binds of [
+      ["<ab=1", "b>=2"],
+      ["b>=2", "<ab=1"],
+    ]) {
+      const r = bindRun(root, "Shared", binds);
+      assert.equal(r.reason, "bad-bind", binds.join(" "));
+      assert.match(r.declined[0].detail, /"b>" is not matched/);
+      assert.equal(r.executed, 0);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("fence --bind: a bind value that starts with { is not read as an unbound placeholder (TASK-334-006)", () => {
+  const root = fenceRoot({ "doc.md": BIND_DOC });
+  try {
+    const bound = bindRun(root, "Json", ['{json}={"k":1}']);
+    assert.equal(bound.verdict, "engages", JSON.stringify(bound));
+    // Must still catch: the same block with the placeholder left unbound.
+    const unbound = bindRun(root, "Json", undefined);
+    assert.equal(unbound.reason, "unbound-placeholder");
+    assert.equal(unbound.executed, 0);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

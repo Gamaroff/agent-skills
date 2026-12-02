@@ -45,14 +45,16 @@
  *                        fence:, refused (exit 2, `bad-slot`) with every other form
  *   --bind <token>=<value> the fence: form's other placeholders (task.334): the
  *                        literal <token> in the block is replaced by <value> in
- *                        every case, before the slot. Split on the FIRST `=`.
- *                        Repeatable. A missing `=`, an empty token, the slot's
- *                        own token, a duplicate token, or any other form is
- *                        refused (exit 2, `bad-bind`); a token the block does
- *                        not contain, or binds that change how often the slot
+ *                        every case, before the slot, all binds in one pass
+ *                        over the original block. Split on the FIRST `=`.
+ *                        Repeatable. A missing `=`, an empty token, a token
+ *                        that overlaps the slot, a duplicate token, two tokens
+ *                        where one contains the other, or any other form is
+ *                        refused (exit 2, `bad-bind`); a token the pass never
+ *                        matches, or binds that change how often the slot
  *                        occurs, is a `bad-bind` decline. A block that
  *                        still assigns a `{…}` placeholder once the slot and
- *                        the binds are applied is declined `unbound-placeholder`
+ *                        the bind tokens are set aside is declined `unbound-placeholder`
  *                        before any case runs. Recorded as `binds`
  *   --argv <json>        the cli: and shell-argv: forms' argv template — a JSON
  *                        array of strings with exactly one "{input}" element and
@@ -1858,8 +1860,9 @@ export function uniformFailure(caseResults, sandboxRoot) {
  * Parse `--bind` operands (`token=value`, split on the FIRST `=`) into
  * `[{token, value}]`. ONE parser for `main()` (exit 2) and `runProbeSpec`
  * (a `bad-bind` decline), so the two cannot disagree. Refuses a missing `=`,
- * an empty token, the slot's own token, and a duplicate token. A value may be
- * empty and may contain `=`.
+ * an empty token, a token that overlaps the slot, a duplicate token, and two
+ * tokens where one contains the other. A value may be empty, may contain `=`,
+ * and may contain another token (binding is one pass, so it stays literal).
  *
  * @param {unknown} raw   the operands, an array of strings
  * @param {string} [slot] the fence: form's slot token
@@ -1897,6 +1900,30 @@ export function parseBinds(raw, slot) {
     }
     if (binds.some((x) => x.token === token)) {
       return { ok: false, detail: `--bind token "${token}" is given twice` };
+    }
+    // Overlapping tokens make the bound block depend on which one is matched
+    // first: the contract refuses them rather than picking an order (task.334
+    // QA cycle 2, TASK-334-004/-005). With no token inside another, at most one
+    // token can match at any position, so the single-pass substitution in
+    // runProbeSpec gives one result for every bind order.
+    if (
+      typeof slot === "string" &&
+      slot !== "" &&
+      (slot.includes(token) || token.includes(slot))
+    ) {
+      return {
+        ok: false,
+        detail: `--bind token "${token}" overlaps the slot "${slot}" — binding it would rewrite the text each case varies`,
+      };
+    }
+    const nested = binds.find(
+      (x) => x.token.includes(token) || token.includes(x.token),
+    );
+    if (nested) {
+      return {
+        ok: false,
+        detail: `--bind tokens "${nested.token}" and "${token}" overlap — one contains the other, so the result would depend on which is bound first`,
+      };
     }
     binds.push({ token, value });
   }
@@ -2440,15 +2467,40 @@ export function runProbeSpec({
     // Binds are applied HERE, once, so every case's substitution of the slot
     // runs on the bound block: binds first by construction, and a case input
     // that happens to contain a bind token is never rewritten (task.334).
+    // ONE pass over the original block (task.334 QA cycle 2, TASK-334-004):
+    // no bind ever reads another bind's output, so a value that holds a token
+    // stays literal and the result does not depend on bind order. parseBinds
+    // refuses nested tokens, so at most one token matches at any position.
     let bound = extracted.code;
-    for (const b of fenceBinds) {
-      if (!extracted.code.includes(b.token)) {
+    let scanned = extracted.code;
+    if (fenceBinds.length > 0) {
+      const values = new Map(fenceBinds.map((b) => [b.token, b.value]));
+      const pattern = new RegExp(
+        fenceBinds.map((b) => escapeRegExp(b.token)).join("|"),
+        "g",
+      );
+      const hits = new Map();
+      bound = extracted.code.replace(pattern, (m) => {
+        hits.set(m, (hits.get(m) ?? 0) + 1);
+        return values.get(m);
+      });
+      // A token present in the block but never matched (its text is shared
+      // with a neighbouring token's match) substitutes nothing, the same as an
+      // absent one (TASK-334-005): counted from the pass, not from the block.
+      const missed = fenceBinds.find((b) => !hits.get(b.token));
+      if (missed) {
+        const where = `the block under "${resolved.heading}" (line ${extracted.line})`;
         return decline(
           "bad-bind",
-          `bind token "${b.token}" does not appear in the block under "${resolved.heading}" (line ${extracted.line}) — a bind that substitutes nothing`,
+          extracted.code.includes(missed.token)
+            ? `bind token "${missed.token}" is not matched in ${where}: every occurrence shares text with another bind token's match — a bind that substitutes nothing`
+            : `bind token "${missed.token}" does not appear in ${where} — a bind that substitutes nothing`,
         );
       }
-      bound = bound.replaceAll(b.token, () => b.value);
+      // What the unbound-placeholder scan reads: each token neutralised, not
+      // replaced by its value, so a value the caller supplied that starts with
+      // `{` is never read as a placeholder nobody filled (TASK-334-006).
+      scanned = extracted.code.replace(pattern, () => "BOUND");
     }
     // The slot was checked on the unbound block, so a bind that overlaps it
     // could erase it (every case then runs one script and the verdict reads a
@@ -2465,7 +2517,7 @@ export function runProbeSpec({
     // A placeholder neither the slot nor a bind fills stays verbatim, trips the
     // block's own `*'{'*` HALT, and every case reads as a refusal: a probe that
     // cannot fail. Declined before any case runs (task.334).
-    const left = unboundPlaceholders(bound, slot);
+    const left = unboundPlaceholders(scanned, slot);
     if (left.length > 0) {
       const named = left
         .map((p) => `${p.name}="${p.value}" (block line ${p.line})`)
@@ -5334,10 +5386,14 @@ function defaultControlName(c) {
       ? `${c.sink}:${tail} [${c.slot}]`
       : `${c.sink}:${tail}`;
   // Two unnamed controls on one block and slot differ by their binds alone
-  // (task.334 QA cycle 1, TASK-334-001): the name shows them.
-  return Array.isArray(c.binds) && c.binds.length > 0
-    ? `${named} {${c.binds.map((b) => `${b.token}=${b.value}`).join(", ")}}`
-    : named;
+  // (task.334 QA cycle 1, TASK-334-001): the name shows them, in the order
+  // bindsKey sorts them, so one control has one name (cycle 2 CR-4).
+  const binds = bindsKey(c.binds);
+  return binds === null
+    ? named
+    : `${named} {${JSON.parse(binds)
+        .map(([token, value]) => `${token}=${value}`)
+        .join(", ")}}`;
 }
 
 // ── CLI ──────────────────────────────────────────────────────────────────────

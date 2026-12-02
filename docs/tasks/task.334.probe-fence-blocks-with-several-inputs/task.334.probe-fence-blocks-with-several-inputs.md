@@ -293,17 +293,17 @@ declines `unbound-placeholder` wrongly, or a `security-probe.test.mjs` case regr
 **Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.334.qa.1.probe-fence-blocks-with-several-inputs.md](./task.334.qa.1.probe-fence-blocks-with-several-inputs.md)
-- **Gate File**: [task.334.gate.1.probe-fence-blocks-with-several-inputs.yml](./task.334.gate.1.probe-fence-blocks-with-several-inputs.yml)
+- **Full Report**: [task.334.qa.2.probe-fence-blocks-with-several-inputs.md](./task.334.qa.2.probe-fence-blocks-with-several-inputs.md)
+- **Gate File**: [task.334.gate.2.probe-fence-blocks-with-several-inputs.yml](./task.334.gate.2.probe-fence-blocks-with-several-inputs.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 330 (probe tests); full suite 9427
-- **Phases Verified**: 3/3
-- **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+- Probe test file plus create-task seed test: 338/338 pass at `7481a237f`.
+- Gate 1 findings closed: TASK-334-001 and -003 (tests, mutation proofs F1, F1b, F2), -002 (owner's approved rewording).
 
 ### Key Findings
-Two reproduced bugs in the new `--bind` path: an unnamed `fence:` control with different binds is silently replaced in the run record (TASK-334-001, medium), and a bind that overlaps the slot erases it and gives a false `absent` (TASK-334-003, low). The criterion naming `npm run lint` cannot be verified, because the script does not exist (TASK-334-002, medium, owner). All six § 8 mutations are covered.
+- TASK-334-004 (medium): binds are applied in order, so the bound block depends on bind order while the record key sorts them.
+- TASK-334-005 (medium): one bind can consume another's token without a `bad-bind` decline.
+- TASK-334-006 (low): a bind value starting with `{` is declined as an unbound placeholder.
 
 ## Change Log
 
@@ -315,6 +315,8 @@ Two reproduced bugs in the new `--bind` path: an unnamed `fence:` control with d
 | 2026-12-02 |         | Implemented — 15 files (5 sources + 10 bundled copies), 8 tests; status → ready-for-review | develop |
 | 2026-12-02 |         | QA gate CONCERNS (80/100) — 3 findings | qa-task |
 | 2026-12-02 |         | QA findings fixed — TASK-334-001 and -003 (2 tests, 3 mutation proofs), TASK-334-002 criterion reworded by the owner; 1 iteration | qa-fix |
+| 2026-12-02 |         | QA gate CONCERNS (80/100) — cycle 1 findings closed, 3 new | qa-task |
+| 2026-12-02 |         | QA findings fixed — TASK-334-004 to -006 (one-pass binding, overlap refusals, neutralised scan; 4 tests, 5 mutation proofs); 1 iteration | qa-fix |
 
 ## Progress Tracking
 
@@ -330,8 +332,11 @@ Two reproduced bugs in the new `--bind` path: an unnamed `fence:` control with d
 `bad-bind` decline), so the two cannot disagree. Binds are applied once, to the extracted block,
 before any case runs: the per-case slot substitution then runs on the bound block, so binds come
 first by construction and a case input that holds a bind token is never rewritten. The unbound check
-(`unboundPlaceholders`, exported for its test) runs over the bound block with the slot removed, and
-declines `unbound-placeholder` before any case runs. The result and the run record carry `binds`.
+(`unboundPlaceholders`, exported for its test) runs over the block with the slot removed and each bind
+token neutralised (not replaced by its value, since QA cycle 2), and declines `unbound-placeholder`
+before any case runs. The result and the run record carry `binds`. QA cycles 1 and 2 added: binds as
+part of an unnamed control's record key; one-pass binding, with nested or slot-overlapping tokens
+refused; and a `bad-bind` decline when a token is never matched or the binds change the slot count.
 
 **Testing results.** 8 new tests in `security-probe.test.mjs`; the existing 322 still pass. Each § 8
 mutation was applied and reverted, and turned its named test red:
