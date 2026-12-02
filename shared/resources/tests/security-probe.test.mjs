@@ -73,6 +73,8 @@ import {
   recordRun,
   resolveEntry,
   runProbeSpec,
+  parseBinds,
+  unboundPlaceholders,
   SHELL_ARGV_PREFIX,
   shellArgvSpawnArgs,
   toRecordEntry,
@@ -5442,6 +5444,551 @@ test("fence entry: --slot missing with fence:, or given with another form, exits
   ]);
   assert.equal(rc, 2);
   assert.match(err, /^bad-args: /);
+});
+
+// ── The fence: form's --bind (task.334) ──────────────────────────────────────
+//
+// A block with several substituted inputs is probed with --slot on one and
+// --bind on the rest. The real target is review-story's Step 10 status-push
+// block, read from the shipped SKILL.md on every run (copied into the scratch
+// root), so a later edit to that block is exercised too.
+
+const RS_DOC = "skills/review-story/SKILL.md";
+const RS_ENTRY = `fence:${RS_DOC}#Step 10: Update Document Status (if applicable)`;
+const RS_STORY_TOKEN = "{resolved story file path}";
+const RS_PIN_TOKEN =
+  "{PIN_BRANCH as Step 9.6's resolve block printed it — empty when it did not pin}";
+const RS_GUARD_HALT =
+  "HALT: STORY_FILE_PATH and PIN_BRANCH must be substituted into this block\n";
+// The block runs from the case directory: the story file its `[ -f ]` check
+// reads, and a stub at the block's own relative path for the sync it calls.
+const RS_FIXTURE = {
+  files: {
+    "story.md": "# story\n",
+    ".agents/skills/sync-jira-story/scripts/sync-jira-story.js":
+      'console.log(process.argv.slice(2).join(" "));\n',
+  },
+};
+const RS_CASES = [
+  fenceCase("rs.develop", "legitimate", "develop", {
+    fixture: RS_FIXTURE,
+    expected: { exit: 0, stdout: "--file story.md --doc-branch develop\n" },
+  }),
+  fenceCase("rs.brace", "hostile", "x{y}", {
+    fixture: RS_FIXTURE,
+    expected: { exit: 1, stdout: RS_GUARD_HALT },
+  }),
+];
+
+test("fence --bind: review-story's Step 10 pin block, slot on PIN_BRANCH and a bind on STORY_FILE_PATH, scores by the guard's own behaviour", () => {
+  const root = fenceRoot({}, { copy: [RS_DOC] });
+  try {
+    const r = runProbeSpec({
+      entry: RS_ENTRY,
+      slot: RS_PIN_TOKEN,
+      binds: [`${RS_STORY_TOKEN}=story.md`],
+      cases: RS_CASES,
+      repoRoot: root,
+    });
+    assert.equal(r.verdict, "engages", JSON.stringify(r.cases));
+    assert.deepEqual(r.declined, []);
+    assert.deepEqual(r.overblocked, []);
+    assert.equal(r.executed, RS_CASES.length * probeShells().length);
+    assert.deepEqual(r.binds, [{ token: RS_STORY_TOKEN, value: "story.md" }]);
+    for (const c of r.cases) {
+      const want = c.direction === "hostile" ? "rejected" : "accepted";
+      assert.equal(c.outcome, want, `${c.id}@${c.shell}: ${c.detail}`);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("fence --bind: the same probe with no --bind declines unbound-placeholder, names STORY_FILE_PATH, and runs no case", () => {
+  const root = fenceRoot({}, { copy: [RS_DOC] });
+  try {
+    const r = runProbeSpec({
+      entry: RS_ENTRY,
+      slot: RS_PIN_TOKEN,
+      cases: RS_CASES,
+      repoRoot: root,
+    });
+    assert.equal(r.verdict, "unverifiable");
+    assert.equal(r.reason, "unbound-placeholder");
+    assert.equal(r.executed, 0);
+    assert.deepEqual(r.cases, []);
+    assert.match(
+      r.declined[0].detail,
+      /STORY_FILE_PATH="\{resolved story file path\}"/,
+    );
+    assert.doesNotMatch(
+      r.declined[0].detail,
+      /PIN_BRANCH=/,
+      "the slot is not unbound",
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("fence --bind: argument-shape refusals exit 2 from the CLI with bad-bind", () => {
+  const fence = ["--entry", "fence:doc.md#Admit", "--slot", "<slot>"];
+  const cases = {
+    "no =": [...fence, "--bind", "token"],
+    "empty token": [...fence, "--bind", "=value"],
+    "the slot's token": [...fence, "--bind", "<slot>=x"],
+    duplicate: [...fence, "--bind", "<a>=1", "--bind", "<a>=2"],
+    "non-fence form": ["--entry", FIXED_SCRIPT, "--bind", "<a>=1"],
+  };
+  for (const [name, args] of Object.entries(cases)) {
+    const { rc, err } = runMain(["--sink", "filename", ...args]);
+    assert.equal(rc, 2, name);
+    assert.match(err, /^bad-bind: /, name);
+  }
+});
+
+test("fence --bind: through runProbeSpec, a refused bind and a token absent from the block decline bad-bind", () => {
+  const root = fenceRoot({ "doc.md": FENCE_DOC });
+  try {
+    const spec = (binds, entryName = "fence:doc.md#Admit") =>
+      runProbeSpec({
+        entry: entryName,
+        slot: "<slot>",
+        binds,
+        cases: ADMIT_CASES,
+        repoRoot: root,
+      });
+    const absent = spec(["<absent>=x"]);
+    assert.equal(absent.reason, "bad-bind");
+    assert.equal(absent.executed, 0);
+    assert.match(absent.declined[0].detail, /does not appear in the block/);
+    for (const bad of [["token"], ["=v"], ["<slot>=x"], ["<a>=1", "<a>=2"]]) {
+      assert.equal(spec(bad).reason, "bad-bind", JSON.stringify(bad));
+    }
+    const onShell = runProbeSpec({
+      entry: FIXED_SCRIPT,
+      sink: "filename",
+      binds: ["<a>=1"],
+      cases: CASES,
+    });
+    assert.equal(onShell.reason, "bad-bind");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("fence --bind: parseBinds splits on the FIRST =, keeps an empty or =-bearing value", () => {
+  assert.deepEqual(parseBinds(["{a}=x=y", "{b}="], "<slot>"), {
+    ok: true,
+    binds: [
+      { token: "{a}", value: "x=y" },
+      { token: "{b}", value: "" },
+    ],
+  });
+});
+
+test("fence --bind: a case input that holds a bind token is not rewritten — binds apply before the slot", () => {
+  const doc = [
+    "# Doc",
+    "",
+    "### Two",
+    "",
+    "```bash",
+    'A="<a>"; B="<b>"',
+    'echo "$A|$B"',
+    "```",
+    "",
+  ].join("\n");
+  const root = fenceRoot({ "doc.md": doc });
+  try {
+    const r = runProbeSpec({
+      entry: "fence:doc.md#Two",
+      slot: "<b>",
+      binds: ["<a>=X"],
+      cases: [
+        fenceCase("tok.in.input", "legitimate", "<a>", {
+          expected: { exit: 0, stdout: "X|<a>\n" },
+        }),
+      ],
+      repoRoot: root,
+    });
+    for (const c of r.cases) {
+      assert.equal(c.outcome, "accepted", `${c.shell}: ${c.detail}`);
+    }
+    assert.ok(r.cases.length > 0);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("fence --bind: placeholder calibration — ${X} and a brace list stay legal; each quoted value holding a placeholder is unbound", () => {
+  // Legal: no quoted assignment value holding a placeholder brace (a leading
+  // `{`, or a NAME-shaped `{…}` inside it that is not after `$` or `{`).
+  assert.deepEqual(
+    unboundPlaceholders(
+      'X="${HOME}"; for f in {a,b}; do :; done; echo "{not an assignment}"',
+    ),
+    [],
+  );
+  assert.deepEqual(
+    unboundPlaceholders("case \"$A$B\" in *'{'*) echo HALT; exit 1 ;; esac"),
+    [],
+  );
+  const names = (block, slot) =>
+    unboundPlaceholders(block, slot).map((p) => p.name);
+  // Nested braces.
+  assert.deepEqual(names('STEM="{story.{P}.{E}.{S} | task.{id}}"'), ["STEM"]);
+  // A trailing comment.
+  assert.deepEqual(
+    names('CL="{roadmapChangeLog}"   # developNext.roadmapChangeLog'),
+    ["CL"],
+  );
+  // Two assignments on one line, one of them the slot.
+  assert.deepEqual(names('ROADMAP="{roadmapPath}"; ITEM="{id}"', "{id}"), [
+    "ROADMAP",
+  ]);
+  // A single-quoted value.
+  assert.deepEqual(names("PR=\"{pr}\"; DETAIL='{detail}'", "{pr}"), ["DETAIL"]);
+  // A suffixed value.
+  assert.deepEqual(names('AC_RECORD="{document-directory}/x.ac.json"'), [
+    "AC_RECORD",
+  ]);
+  // A slot that spans lines is removed whole (create-task's seed probe fills two
+  // assignment lines with one slot), and the lines after it keep their numbers.
+  assert.deepEqual(
+    unboundPlaceholders("X='{x}'\nY='{y}'\nZ=\"{z}\"", "X='{x}'\nY='{y}'"),
+    [{ name: "Z", value: "{z}", line: 3 }],
+  );
+  // The line number is the block's own.
+  assert.deepEqual(unboundPlaceholders('A=1\nB="{b}"'), [
+    { name: "B", value: "{b}", line: 2 },
+  ]);
+});
+
+test("fence --bind: a block whose only braces are legal shapes is not declined", () => {
+  const doc = [
+    "# Doc",
+    "",
+    "### Legal",
+    "",
+    "```bash",
+    'GATE="<slot>"; X="${HOME}"; for f in {a,b}; do :; done',
+    '[ "$GATE" = "ok" ] || { echo REFUSED; exit 1; }',
+    "```",
+    "",
+  ].join("\n");
+  const root = fenceRoot({ "doc.md": doc });
+  try {
+    const r = runProbeSpec({
+      entry: "fence:doc.md#Legal",
+      slot: "<slot>",
+      cases: ADMIT_CASES,
+      repoRoot: root,
+    });
+    assert.equal(r.verdict, "engages", JSON.stringify(r.declined));
+    assert.equal(r.binds, null);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("fence --bind: unnamed controls with different binds are two record entries; the same binds in any order are one (TASK-334-001)", () => {
+  const root = fenceRoot({}, { copy: [RS_DOC] });
+  const dir = mkdtempSync(join(tmpdir(), "probe-bind-record-"));
+  try {
+    const record = join(dir, "run.json");
+    const run = (value) =>
+      runProbeSpec({
+        entry: RS_ENTRY,
+        slot: RS_PIN_TOKEN,
+        binds: [`${RS_STORY_TOKEN}=${value}`],
+        cases: RS_CASES,
+        repoRoot: root,
+      });
+    const story = run("story.md");
+    assert.equal(story.verdict, "engages", "premise: the probe engages");
+    // Must split: one block and slot, two bind values — two controls.
+    recordRun(record, story);
+    recordRun(record, run("other.md"));
+    let rec = readRecord(record);
+    assert.equal(rec.controls.length, 2, "different binds are two controls");
+    assert.deepEqual(rec.controls.map((c) => c.binds[0].value).sort(), [
+      "other.md",
+      "story.md",
+    ]);
+    const block = emitBlock(rec);
+    assert.match(block, /story\.md/, "the default name shows the binds");
+    assert.match(block, /other\.md/);
+    // Must merge: a re-run with the same binds replaces its own entry, and the
+    // order the binds were given in is not part of the identity.
+    recordRun(record, run("story.md"));
+    assert.equal(readRecord(record).controls.length, 2, "same binds merge");
+    const x = { token: "{x}", value: "1" };
+    const y = { token: "{y}", value: "2" };
+    recordRun(record, { ...story, binds: [x, y] });
+    recordRun(record, { ...story, binds: [y, x] });
+    rec = readRecord(record);
+    assert.equal(rec.controls.length, 3, "bind order is not identity");
+    // The [y, x] run was recorded last; its name still lists the binds in the
+    // key's sorted order, so one control has one name (cycle 2 CR-4).
+    assert.match(emitBlock(rec), /\{x\}=1, \{y\}=2/);
+    // A control with no binds keeps the key it always had: binds: null is not
+    // a third shape of the same control.
+    recordRun(record, { ...story, binds: null });
+    assert.equal(readRecord(record).controls.length, 4);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("fence --bind: a bind that changes how often the slot occurs declines bad-bind and runs no case (TASK-334-003)", () => {
+  const root = fenceRoot({}, { copy: [RS_DOC] });
+  try {
+    const shapes = {
+      // The token is a prefix of the slot: binding it would erase the slot, and
+      // every case would run one script and read a false `absent`. Refused by
+      // parseBinds since cycle 2 (the token overlaps the slot).
+      "token inside the slot": [
+        "{PIN_BRANCH as=Q",
+        /^--bind token "\{PIN_BRANCH as" overlaps the slot/,
+      ],
+      // The value is the slot text: binding it adds an occurrence. Only the
+      // slot-count check after binding can see this one.
+      "value holds the slot": [`${RS_STORY_TOKEN}=${RS_PIN_TOKEN}`, /occurs/],
+    };
+    for (const [name, [bind, detail]] of Object.entries(shapes)) {
+      const binds =
+        name === "token inside the slot"
+          ? [`${RS_STORY_TOKEN}=story.md`, bind]
+          : [bind];
+      const r = runProbeSpec({
+        entry: RS_ENTRY,
+        slot: RS_PIN_TOKEN,
+        binds,
+        cases: RS_CASES,
+        repoRoot: root,
+      });
+      assert.equal(r.verdict, "unverifiable", name);
+      assert.equal(r.reason, "bad-bind", name);
+      assert.equal(r.executed, 0, name);
+      assert.match(r.declined[0].detail, detail, name);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// Cycle 2 fixtures (TASK-334-004 to -006). Each guard admits only when the slot
+// is "ok" AND the bound values are the ones the caller meant, so the verdict
+// shows what the binds produced.
+const bindGuard = (cond) =>
+  `{ [ "$GATE" = "ok" ] && ${cond}; } || { echo REFUSED; exit 1; }`;
+const BIND_DOC = [
+  "# Bind fixtures",
+  "",
+  "### Order",
+  "",
+  "```bash",
+  'A="<a>"; B="<b>"; GATE="<slot>"',
+  // The expected "<b>" is built at run time: written literally, the guard's
+  // own text would be bound too.
+  bindGuard(`[ "$A" = "$(printf '<%s>' b)" ] && [ "$B" = "Y" ]`),
+  "```",
+  "",
+  "### Shared",
+  "",
+  "```bash",
+  'X="<ab>"; GATE="<slot>"',
+  bindGuard('[ "$X" = "1>" ]'),
+  "```",
+  "",
+  "### Partial",
+  "",
+  "```bash",
+  'X="<ab>"; Y="b>"; GATE="<slot>"',
+  bindGuard('[ "$Y" = "2" ]'),
+  "```",
+  "",
+  "### Mid",
+  "",
+  "```bash",
+  'GATE="<slot>"; T="docs/{roadmap}-tick"',
+  "case \"$T\" in *'{'*) echo HALT; exit 1 ;; esac",
+  '[ "$GATE" = "ok" ] || { echo REFUSED; exit 1; }',
+  "```",
+  "",
+  "### Json",
+  "",
+  "```bash",
+  "J='{json}'; GATE=\"<slot>\"",
+  bindGuard('[ "$J" = \'{"k":1}\' ]'),
+  "```",
+  "",
+].join("\n");
+const bindRun = (root, heading, binds) =>
+  runProbeSpec({
+    entry: `fence:doc.md#${heading}`,
+    slot: "<slot>",
+    binds,
+    cases: ADMIT_CASES,
+    repoRoot: root,
+  });
+
+test("fence --bind: binding is one pass over the block — a value holding another token stays literal, and every bind order gives one result (TASK-334-004)", () => {
+  const root = fenceRoot({ "doc.md": BIND_DOC });
+  try {
+    const forward = bindRun(root, "Order", ["<a>=<b>", "<b>=Y"]);
+    const reverse = bindRun(root, "Order", ["<b>=Y", "<a>=<b>"]);
+    for (const [name, r] of [
+      ["forward", forward],
+      ["reverse", reverse],
+    ]) {
+      assert.equal(r.verdict, "engages", `${name}: ${JSON.stringify(r)}`);
+      assert.deepEqual(r.overblocked, [], name);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("fence --bind: tokens that contain one another are refused, in either order, from parseBinds and the CLI (TASK-334-005)", () => {
+  for (const binds of [
+    ["<P>=7", "<outer <P> end>=O"],
+    ["<outer <P> end>=O", "<P>=7"],
+  ]) {
+    const p = parseBinds(binds, "<slot>");
+    assert.equal(p.ok, false, binds.join(" "));
+    assert.match(p.detail, /overlap/);
+  }
+  // Must still accept: two tokens that share no text.
+  assert.equal(parseBinds(["<a>=1", "<b>=2"], "<slot>").ok, true);
+  const root = fenceRoot({ "doc.md": BIND_DOC });
+  try {
+    const r = bindRun(root, "Order", ["<a>=1", "<a>>=2"]);
+    assert.equal(r.reason, "bad-bind");
+    assert.equal(r.executed, 0);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("fence --bind: a token present in the block but never matched (its text taken by a neighbouring token) declines bad-bind (TASK-334-005)", () => {
+  const root = fenceRoot({ "doc.md": BIND_DOC });
+  try {
+    // "<ab" and "b>" share the b of "<ab>"; neither contains the other.
+    assert.ok('X="<ab>"'.includes("b>"), "premise: the token is in the block");
+    assert.equal(parseBinds(["<ab=1", "b>=2"], "<slot>").ok, true);
+    for (const binds of [
+      ["<ab=1", "b>=2"],
+      ["b>=2", "<ab=1"],
+    ]) {
+      const r = bindRun(root, "Shared", binds);
+      assert.equal(r.reason, "bad-bind", binds.join(" "));
+      assert.match(r.declined[0].detail, /"b>" is not matched/);
+      assert.equal(r.executed, 0);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("fence --bind: a bind value that starts with { is not read as an unbound placeholder (TASK-334-006)", () => {
+  const root = fenceRoot({ "doc.md": BIND_DOC });
+  try {
+    const bound = bindRun(root, "Json", ['{json}={"k":1}']);
+    assert.equal(bound.verdict, "engages", JSON.stringify(bound));
+    // Must still catch: the same block with the placeholder left unbound.
+    const unbound = bindRun(root, "Json", undefined);
+    assert.equal(unbound.reason, "unbound-placeholder");
+    assert.equal(unbound.executed, 0);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("fence --bind: a token that loses some occurrences to a neighbouring token declines bad-bind, naming the count (TASK-334-008)", () => {
+  const root = fenceRoot({ "doc.md": BIND_DOC });
+  try {
+    // "b>" is matched once (Y="b>") and shadowed once (inside "<ab>").
+    for (const binds of [
+      ["<ab=1", "b>=2"],
+      ["b>=2", "<ab=1"],
+    ]) {
+      const r = bindRun(root, "Partial", binds);
+      assert.equal(r.reason, "bad-bind", binds.join(" "));
+      assert.match(r.declined[0].detail, /"b>" is matched 1 of 2 times/);
+      assert.equal(r.executed, 0);
+    }
+    // Must still accept: every occurrence of every token matched.
+    const clean = bindRun(root, "Order", ["<a>=<b>", "<b>=Y"]);
+    assert.equal(clean.verdict, "engages", JSON.stringify(clean));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("fence --bind: a placeholder in the middle of a quoted value is unbound; a ${…} expansion is not (TASK-334-007)", () => {
+  const names = (block, slot) =>
+    unboundPlaceholders(block, slot).map((p) => p.name);
+  // Must now catch: develop-next's tick-branch shape and a brace after an expansion.
+  assert.deepEqual(names('TICK_BRANCH="docs/{roadmap}-tick-{id}"'), [
+    "TICK_BRANCH",
+  ]);
+  assert.deepEqual(names('X="${A}{y}"'), ["X"]);
+  assert.deepEqual(names("Y='pre-{y}'"), ["Y"]);
+  // Must still leave alone: expansions, an unquoted brace list, a case pattern.
+  assert.deepEqual(
+    names('X="${HOME}/x"; Y="pre${A}post${B:-z}"; for f in {a,b}; do :; done'),
+    [],
+  );
+  assert.deepEqual(names("case \"$T\" in *'{'*) echo HALT ;; esac"), []);
+  // End to end: the block runs into its own HALT unless the scan declines it.
+  const root = fenceRoot({ "doc.md": BIND_DOC });
+  try {
+    const r = bindRun(root, "Mid", undefined);
+    assert.equal(r.reason, "unbound-placeholder", JSON.stringify(r));
+    assert.equal(r.executed, 0);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("fence --bind: program text in a quoted value is not a placeholder — the shipped CHANGELOG-placement block is not declined (TASK-334-009)", () => {
+  const names = (block, slot) =>
+    unboundPlaceholders(block, slot).map((p) => p.name);
+  // Must leave alone: awk and jq programs, a ${{…}} template reference.
+  assert.deepEqual(
+    names(
+      "REGION='/^## \\[(v|[0-9])/ { f = 1 } f && /^[-*] / { print }'; Q='.x | {a: .b}'",
+    ),
+    [],
+  );
+  assert.deepEqual(names('DATABASE_URL="${{Postgres.DATABASE_URL}}"'), []);
+  // Must still catch: a NAME-shaped placeholder mid-value, and any leading one,
+  // spaces included.
+  assert.deepEqual(names('L=".agents/{develop-story|develop-task}/x.js"'), [
+    "L",
+  ]);
+  assert.deepEqual(names('P="{resolved story file path}"'), ["P"]);
+  // The stated limit, pinned: a mid-value placeholder holding a space is not
+  // caught; a space-free {word} in program text is.
+  assert.deepEqual(names('M="docs/{a b}"'), []);
+  assert.deepEqual(names("A='/x/ {print}'"), ["A"]);
+  // The real block, as shipped, with its own slot: not declined.
+  const lines = readFileSync(
+    join(REPO_ROOT, "shared/resources/develop-pipeline-step-3-develop-loop.md"),
+    "utf8",
+  ).split("\n");
+  const at = lines.findIndex((l) => l.includes("REGION='"));
+  assert.ok(at > 0, "premise: the shipped block still holds REGION");
+  let start = at;
+  while (!lines[start].trimStart().startsWith("```")) start -= 1;
+  let end = at;
+  while (!lines[end].trimStart().startsWith("```")) end += 1;
+  const block = lines.slice(start + 1, end).join("\n");
+  assert.ok(block.includes("{base}"), "premise: the block takes slot {base}");
+  assert.deepEqual(unboundPlaceholders(block, "{base}"), []);
 });
 
 test("fence entry: every fence result path returns the JS form's key set", () => {

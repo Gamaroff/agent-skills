@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+### Added
+
+- **The security probe's `fence:` form takes `--bind` for a block with several inputs (task 334).**
+  A fenced bash block that substitutes more than one placeholder used to HALT on its own placeholder
+  guard in every case, so the probe could not fail. `--bind '<token>=<value>'` (repeatable) fixes each
+  input the slot does not vary, before the slot, and is recorded as `binds`. A placeholder left
+  unbound is declined `unbound-placeholder` before any case runs; a malformed bind is `bad-bind`.
+
 ### Fixed
 
 - **`release.sh --tag` no longer claims the workflow attaches a source tarball.** `release.yml` uploads

@@ -1,0 +1,86 @@
+schema: 2
+task: 'task.334.probe-fence-blocks-with-several-inputs'
+task_title: 'Probe fenced blocks that take several inputs'
+gate: CONCERNS
+status_reason: 'All phases, tests and mutation proofs hold, but QA reproduced two code-review bugs in the new --bind path (an unnamed fence control with different binds is silently replaced in the run record; a bind token inside the slot erases it and the probe reports a false absent), and one success criterion names a script the repository does not have (npm run lint).'
+reviewer: 'QA Engineer'
+head: '7871cd38fb5d3723d145d97167e7d05aabf07548'
+updated: '2026-12-02T18:30:52Z'
+
+top_issues:
+  - id: 'TASK-334-001'
+    severity: medium
+    file: 'shared/resources/security-probe.mjs'
+    finding: 'An unnamed fence: control is keyed on sink + entry + slot only, so two runs of the same block and slot with different --bind values write one record entry and the second silently replaces the first (reproduced: two runs, story.md then other.md, leave controls.length 1 holding only other.md, with no replacement notice). origin: code-review CR-1, reproduced by QA.'
+    suggested_action: 'Key an unnamed fence: control on its binds too (sorted token=value pairs) and show them in its default name, or report the replacement as recordRun does for a cli: control whose argv differs; add a test that records two different-bind runs.'
+    suggested_owner: dev
+    status: open
+  - id: 'TASK-334-002'
+    severity: medium
+    file: 'docs/tasks/task.334.probe-fence-blocks-with-several-inputs/task.334.probe-fence-blocks-with-several-inputs.md'
+    finding: 'Success criterion "npm run lint and npm run format:check pass" names a script this repository does not have: npm run lint exits 1 with "Missing script: lint". format:check passes; the repository lint scripts lint:shell and lint:secrets pass. The criterion cannot be verified as written.'
+    suggested_action: 'The owner amends the criterion to name the repository lint commands (npm run lint:shell, npm run lint:secrets) or drops the lint half, with an approved-by note; QA does not edit criteria.'
+    suggested_owner: po
+    status: open
+  - id: 'TASK-334-003'
+    severity: low
+    file: 'shared/resources/security-probe.mjs'
+    finding: 'The slot-presence check runs before the binds are applied, so a bind token that overlaps the slot erases it; every case then runs the same script and the probe reports a false verdict absent (reproduced: --bind "{PIN_BRANCH as=Q" on the review-story Step 10 probe gives verdict absent, reason no-hostile-case-was-rejected; the control without it gives engages). origin: code-review CR-2, reproduced by QA.'
+    suggested_action: 'After applying the binds, decline bad-bind when the bound block no longer contains the slot, and refuse a bind token that overlaps the slot text; add a test for it.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 80
+
+evidence:
+  tests_reviewed: 330
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [1]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: internal
+    internal_reason: 'shared/resources/security-probe.mjs#parseBinds and shared/resources/security-probe.mjs#unboundPlaceholders validate the probe engine''s own invocation: the --bind arguments a QA or finalise step composes, and the fenced bash blocks of this repository''s own step docs. No corpus sink models a token=value CLI operand or a shell assignment placeholder, so no sink''s legitimate cases are inputs these predicates are meant to accept. Their shapes are held by the calibration test, mutation-proven.'
+    boundary_signals: []
+    notes: 'No new attack surface: the change adds an argument to a QA instrument. The two reproduced defects are reliability defects of the instrument (TASK-334-001, -003), not vulnerabilities.'
+  performance:
+    status: PASS
+    notes: 'Binds are a few string replacements per run, applied once before the cases. Probe test file 330 tests pass; full suite 9427 tests, 0 failures, 648 s on the LAN server.'
+  reliability:
+    status: CONCERNS
+    notes: 'A record entry silently replaced (TASK-334-001) and a false absent verdict when a bind erases the slot (TASK-334-003).'
+  maintainability:
+    status: PASS
+    notes: 'One parser (parseBinds) serves the CLI and runProbeSpec; decline table and both prompts updated; 10 bundled copies in sync.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix TASK-334-001 and TASK-334-003 in the probe engine, with tests.'
+      refs: ['shared/resources/security-probe.mjs', 'shared/resources/tests/security-probe.test.mjs']
+    - action: 'Owner decision on the npm run lint criterion (TASK-334-002).'
+      refs: ['docs/tasks/task.334.probe-fence-blocks-with-several-inputs/task.334.probe-fence-blocks-with-several-inputs.md']
+  future:
+    - action: 'record-reviewed-blob.js stamps a git hash-object without writing the object, so criteria-drift.js can read the reviewed text only from a commit that carries those exact bytes. This branch committed the review report before the reviewed document, so drift fell back to the pre-review document and reported the review''s own fixes as unapproved drift. QA rebuilt the reviewed bytes (hash matched a6bf6080) and stored them with git hash-object -w. Writing the object at stamp time would remove the dependency on commit layout.'
+      refs: ['shared/resources/record-reviewed-blob.js', 'shared/resources/criteria-drift.js']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions:
+    - 'TASK-334-001 and TASK-334-003 fixed'
+    - 'TASK-334-002 criterion amended by the owner'
