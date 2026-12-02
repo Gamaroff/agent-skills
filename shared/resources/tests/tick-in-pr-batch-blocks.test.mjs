@@ -644,6 +644,110 @@ test("Step 3.1 never force-pushes over a commit only origin has; once it is loca
   );
 });
 
+/**
+ * Make the push-policy stub push a "race" commit to `id`'s branch from another clone before it
+ * answers `push`: the push the block is about to make then meets a branch that moved after its fetch.
+ */
+function raceOnPush(f, id) {
+  const { branch } = f.item(id);
+  const other = join(f.dir, `racer-${id}`);
+  git(f.dir, "clone", "-q", "-b", branch, f.up, other);
+  writeFileSync(
+    f.policy,
+    [
+      `git -C "${other}" fetch -q origin "${branch}" >/dev/null 2>&1`,
+      `git -C "${other}" reset -q --hard "origin/${branch}" >/dev/null 2>&1`,
+      `git -C "${other}" commit -q --allow-empty -m "race commit" >/dev/null 2>&1`,
+      `git -C "${other}" push -q origin "HEAD:${branch}" >/dev/null 2>&1`,
+      "echo push",
+      "",
+    ].join("\n"),
+  );
+  return () => git(f.up, "log", "--format=%s", `refs/heads/${branch}`);
+}
+
+/**
+ * The recovery a HALT prints, run as the owner would: force-push local HEAD to the item's branch with
+ * the lease the HALT names. A HALT that names no pinned lease (`--force-with-lease=<branch>:<sha>`)
+ * fails here.
+ */
+function runRecovery(f, id, out) {
+  const { branch } = f.item(id);
+  const m = out.match(/--force-with-lease=(\S+?):([0-9a-f]{40})\b/);
+  assert.ok(m, `a pinned recovery lease is printed: ${out}`);
+  assert.equal(m[1], branch);
+  return f.sh(
+    `git push -q --force-with-lease=${m[1]}:${m[2]} origin HEAD:${branch}`,
+    f.wt(id),
+  );
+}
+
+for (const [where, run] of [
+  ["Step 3.1's push", (f) => f.rebase("T2")],
+  ["item 1a's stale-arm push", (f) => f.tick("T2")],
+]) {
+  test(`${where}: a push to the branch after the fetch is refused, and the printed recovery cannot delete it (QA cycle 3)`, (t) => {
+    const f = fixture(t);
+    writeFileSync(
+      join(f.main, ROADMAP),
+      `${readFileSync(join(f.main, ROADMAP), "utf8")}\n`,
+    );
+    git(f.main, "commit", "-q", "-am", "roadmap moved"); // 3.1 rewrites; 1a answers stale
+    git(f.main, "push", "-q", "origin", "develop");
+    const originLog = raceOnPush(f, "T2");
+    const r = run(f);
+    assert.equal(r.code, 1, r.out + r.err);
+    assert.match(r.out, /HALT: the rebased \S+ could not be pushed/);
+    assert.match(originLog(), /race commit/, "the racer's commit survived");
+    writeFileSync(f.policy, "echo push\n");
+    const rec = runRecovery(f, "T2", r.out);
+    assert.notEqual(rec.code, 0, "the pinned recovery is refused");
+    assert.match(originLog(), /race commit/, "and still survives");
+  });
+}
+
+test("Step 3.3's refusal push is pinned to the tick commit: a racer's push survives (QA cycle 3)", (t) => {
+  const f = fixture(t);
+  assert.equal(f.tick("T1").code, 0);
+  assert.equal(f.tick("T2").code, 0);
+  f.merge("T1");
+  writeFileSync(f.mergeState, "DIRTY\n");
+  const originLog = raceOnPush(f, "T2");
+  const r = f.sh(f.bind(blocks().refusal, "T2"), f.wt("T2"));
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.match(r.out, /HALT: the rebased branch could not be pushed/);
+  assert.match(originLog(), /race commit/);
+  writeFileSync(f.policy, "echo push\n");
+  assert.notEqual(runRecovery(f, "T2", r.out).code, 0);
+  assert.match(originLog(), /race commit/);
+});
+
+test("Step 3.1 resume after a crash between its rebase and its push: HALT lists the item's own commits, and the printed recovery completes it", (t) => {
+  const f = fixture(t);
+  writeFileSync(join(f.main, "work.txt"), "base moved\n");
+  git(f.main, "commit", "-q", "-am", "base moved");
+  git(f.main, "push", "-q", "origin", "develop");
+  // The crashed run: rebased, never pushed.
+  f.g("T2", "fetch", "-q", "origin");
+  f.g("T2", "rebase", "-q", "origin/develop");
+  let r = f.rebase("T2");
+  assert.equal(r.code, 1);
+  const local = r.out.split("Only on local")[1].split("HALT:")[0];
+  assert.match(local, /T2 work/);
+  assert.doesNotMatch(
+    local,
+    /base moved/,
+    "the base's commits are not listed as the item's",
+  );
+  assert.equal(runRecovery(f, "T2", r.out).code, 0);
+  r = f.rebase("T2");
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.equal(
+    git(f.up, "rev-parse", `refs/heads/${f.item("T2").branch}`),
+    f.g("T2", "rev-parse", "HEAD"),
+  );
+});
+
 test("Step 3.1 names a rebase left in progress instead of blaming the worktree (CR-6)", (t) => {
   const f = fixture(t);
   const marker = resolve(

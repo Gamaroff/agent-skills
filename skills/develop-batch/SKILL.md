@@ -505,7 +505,7 @@ with `pipelineDone: true` and not `halted`, in `batch[]` order, reusing `develop
 merge gate (Step 3) and acceptance record (Step 4) verbatim per item:
 
 1. **Rebase on the current tip** (for the 2nd and later merges): run the block below in the item's
-   worktree. It rebases the `feature/…` branch onto `origin/<baseBranch>` and pushes the result.
+   worktree. It runs `git rebase origin/<baseBranch>` on the `feature/…` branch and pushes the result.
    Every batch item is based on `<baseBranch>`, and `epic-integration` stories never enter a batch,
    so this never replays an integration branch's commits (bug.18). The rebase
    trivially resolves the `softOverlaps[]` (a new Prisma model, an appended `imports:[]`
@@ -523,7 +523,10 @@ merge gate (Step 3) and acceptance record (Step 4) verbatim per item:
 
    **The push never deletes a commit it has not read** (QA cycle 2, T336-CR-5). After the fetch,
    origin's copy of the branch must be HEAD or behind it: the same guard as item 1a, and develop-next
-   Step 3, CR-501 and CR-601. The lease is pinned to the SHA that guard checked, so a push to the
+   Step 3, CR-501 and CR-601. **Every force-push in this skill, and every recovery command a HALT
+   prints, names the SHA origin is expected to hold** (`--force-with-lease=<branch>:<sha>`), never a
+   bare lease: after a fetch, a bare lease matches whatever origin holds, and a pasted recovery
+   command would delete a commit pushed in between (QA cycle 3). The lease is pinned to the SHA that guard checked, so a push to the
    branch made after the fetch is refused rather than overwritten. A run that died after the rebase
    and before the push halts here too: the message names that case.
    ```bash
@@ -548,8 +551,8 @@ merge gate (Step 3) and acceptance record (Step 4) verbatim per item:
    # Origin must be HEAD or behind it before anything is rewritten (T336-CR-5; item 1a, CR-501/CR-601).
    if ! git merge-base --is-ancestor "$LEASE" HEAD; then
      echo "Only on origin/$BRANCH:"; git log --oneline "HEAD..$LEASE"
-     echo "Only on local $BRANCH:"; git log --oneline "$LEASE..HEAD"
-     echo "HALT: origin/$BRANCH carries commits local $BRANCH lacks — nothing rebased or pushed. If they are the pre-rebase copies of the local commits above (a run that died after its rebase and before its push), the owner force-pushes local with --force-with-lease to origin/$BRANCH and re-runs; otherwise someone else pushed, and their commits need review first"
+     echo "Only on local $BRANCH (its own commits):"; git log --oneline "origin/$BASE..HEAD"
+     echo "HALT: origin/$BRANCH carries commits local $BRANCH lacks — nothing rebased or pushed. If they are the pre-rebase copies of the local commits above (a run that died after its rebase and before its push), the owner force-pushes local HEAD to origin/$BRANCH with --force-with-lease=$BRANCH:$LEASE and re-runs; otherwise someone else pushed, and their commits need review first"
      exit 1
    fi
    git rebase -q "origin/$BASE" \
@@ -557,7 +560,7 @@ merge gate (Step 3) and acceptance record (Step 4) verbatim per item:
    if [ "$(git rev-parse HEAD)" != "$LEASE" ]; then
      [ "$(bash "$REFS/push-policy.sh" --site batch-rebase)" = defer ] \
        || git push -q --force-with-lease="$BRANCH:$LEASE" origin "HEAD:$BRANCH" \
-       || { echo "HALT: the rebased $BRANCH could not be pushed — the owner pushes it (git push --force-with-lease origin HEAD:$BRANCH) and re-runs"; exit 1; }
+       || { echo "HALT: the rebased $BRANCH could not be pushed. If origin/$BRANCH still holds $LEASE (a network or auth failure), the owner runs git push --force-with-lease=$BRANCH:$LEASE origin HEAD:$BRANCH and re-runs; if that is refused too, someone pushed after the fetch, and their commits need review first"; exit 1; }
    fi
    echo "rebased: $BRANCH on origin/$BASE at $(git rev-parse --short HEAD)"
    ```
@@ -625,10 +628,12 @@ merge gate (Step 3) and acceptance record (Step 4) verbatim per item:
    case "$(printf '%s' "$PROBE" | jq -r '.reason')" in
      none)
        # Origin must be HEAD or behind it (develop-next Step 3, CR-501 and CR-601).
-       if ! git merge-base --is-ancestor "origin/$BRANCH" HEAD; then
-         echo "Only on origin/$BRANCH:"; git log --oneline "HEAD..origin/$BRANCH"
-         echo "Only on local $BRANCH:"; git log --oneline "origin/$BRANCH..HEAD"
-         echo "HALT: origin/$BRANCH carries commits local $BRANCH lacks — nothing ticked. If they are the pre-rebase copies of the local commits above (a rebase that was never pushed), the owner force-pushes local with --force-with-lease to origin/$BRANCH and re-runs; otherwise someone else pushed, and their commits need review first"
+       # The SHA checked here is the one every lease below is pinned to (QA cycle 3).
+       LEASE=$(git rev-parse "origin/$BRANCH") || { echo "HALT: origin/$BRANCH could not be read — nothing ticked"; exit 1; }
+       if ! git merge-base --is-ancestor "$LEASE" HEAD; then
+         echo "Only on origin/$BRANCH:"; git log --oneline "HEAD..$LEASE"
+         echo "Only on local $BRANCH:"; git log --oneline "$LEASE..HEAD"
+         echo "HALT: origin/$BRANCH carries commits local $BRANCH lacks — nothing ticked. If they are the pre-rebase copies of the local commits above (a rebase that was never pushed), the owner force-pushes local HEAD to origin/$BRANCH with --force-with-lease=$BRANCH:$LEASE and re-runs; otherwise someone else pushed, and their commits need review first"
          exit 1
        fi
        NR=$(command node "$REFS/tick-in-pr.js" needs-rebase --base "$BASE" --file "$FILE" "${LF_ARGS[@]}" --json); echo "$NR"
@@ -638,8 +643,8 @@ merge gate (Step 3) and acceptance record (Step 4) verbatim per item:
            git rebase -q "origin/$BASE" \
              || { git rebase --abort; echo "HALT: the rebase onto origin/$BASE conflicts — the owner resolves it; nothing ticked"; exit 1; }
            [ "$(bash "$REFS/push-policy.sh" --site tick-in-pr)" = defer ] \
-             || git push -q --force-with-lease="$BRANCH" origin "HEAD:$BRANCH" \
-             || { echo "HALT: the rebased branch could not be pushed — the owner pushes it (git push --force-with-lease origin HEAD:$BRANCH) and re-runs"; exit 1; } ;;
+             || git push -q --force-with-lease="$BRANCH:$LEASE" origin "HEAD:$BRANCH" \
+             || { echo "HALT: the rebased branch could not be pushed. If origin/$BRANCH still holds $LEASE (a network or auth failure), the owner runs git push --force-with-lease=$BRANCH:$LEASE origin HEAD:$BRANCH and re-runs; if that is refused too, someone pushed, and their commits need review first"; exit 1; } ;;
          *) echo "HALT: tick-in-pr.js needs-rebase could not read origin/$BASE — nothing ticked"; exit 1 ;;
        esac
        command node "$REFS/roadmap-tick.js" --file "$FILE" --item "$ID" --pr "$PR" --pr-url "$PR_URL" \
@@ -862,8 +867,9 @@ merge gate (Step 3) and acceptance record (Step 4) verbatim per item:
    git fetch -q origin "$BASE" || { echo "HALT: could not fetch origin/$BASE"; exit 1; }
    git rebase -q "origin/$BASE" \
      || { git rebase --abort; echo "HALT: the rebase onto origin/$BASE conflicts outside the tick — the owner resolves it"; exit 1; }
-   [ "$(bash "$REFS/push-policy.sh" --site tick-in-pr)" = defer ] || git push -q --force-with-lease="$BRANCH" origin "HEAD:$BRANCH" \
-     || { echo "HALT: the rebased branch could not be pushed — the owner pushes it (git push --force-with-lease origin HEAD:$BRANCH) and re-runs; the tick block then re-ticks"; exit 1; }
+   # Pinned to the tick commit: the PR head the platform just refused, so origin is expected to hold it (QA cycle 3).
+   [ "$(bash "$REFS/push-policy.sh" --site tick-in-pr)" = defer ] || git push -q --force-with-lease="$BRANCH:$SHA" origin "HEAD:$BRANCH" \
+     || { echo "HALT: the rebased branch could not be pushed. If origin/$BRANCH still holds $SHA (a network or auth failure), the owner runs git push --force-with-lease=$BRANCH:$SHA origin HEAD:$BRANCH and re-runs, and the tick block then re-ticks; if that is refused too, someone pushed, and their commits need review first"; exit 1; }
    jq --arg id "$ID" "($ITEM_Q | .tickCommit) = null" "$STATE_FILE" > "$STATE_FILE.tmp" && mv "$STATE_FILE.tmp" "$STATE_FILE" \
      || { rm -f "$STATE_FILE.tmp"; echo "HALT: tickCommit could not be cleared"; exit 1; }
    echo "RETICK: rebased onto origin/$BASE without the tick"
