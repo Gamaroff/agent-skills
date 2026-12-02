@@ -38,8 +38,9 @@ duplicate-version guard they were protecting:
   `--change-log-table <n>`, numbers one table of several: `1` is the first Change Log table in file
   order, counted by the engine. *(Amended 2026-12-02, approved by Lorien Gamaroff: the original
   design named the table by its GitHub heading anchor; QA gates 2–4 showed a source reader cannot
-  reproduce GitHub's anchors, and the third strike replaced it. § 4 Phase 2 and § 8's fixture table
-  record the original design; § 9 states the delivered one.)*
+  reproduce GitHub's anchors, and the third strike replaced it. § 3, § 4, § 6 (Phases 2–3), § 7 and § 8's
+  fixture table record the original design, and their ✅ / [x] marks for the anchor selector are
+  history; § 9 states the delivered one.)*
 
 **Deliverables:** the order detection, the top insert and the heading selector in
 `shared/resources/roadmap-tick.js`; the key threaded through `develop-next`'s three engine call sites
@@ -372,12 +373,12 @@ This is recorded as owner-verified and is not part of CI.
 
 ### Functional
 
-- [ ] Fixtures 1–19 pass, and `--check` agrees with a real run on each (§ 8).
+- [ ] Fixtures 1–19 pass, and `--check` agrees with a real run on each (§ 8). (Reworded 2026-12-02, approved by Lorien Gamaroff)
 - [ ] A newest-first table gets its row at exactly `headerLine + 2`, and a re-run answers `already`
       (fixture 1).
 - [ ] With `--change-log-table 1`, a three-table file is written only in its first table, and the
       result names that table's heading and line (fixture 11). Without a number, it still refuses
-      `ambiguous-change-log` (fixture 14).
+      `ambiguous-change-log` (fixture 14). (Reworded 2026-12-02, approved by Lorien Gamaroff)
 - [ ] The existing roadmap-tick tests pass, except `:628`, which is rewritten per Technical
       Background.
 
@@ -385,11 +386,13 @@ This is recorded as owner-verified and is not part of CI.
 
 - [ ] Not applicable: this task claims no performance bound and adds no per-PR performance test. The
       engine's I/O is unchanged (one read per file, one atomic write per file) and the selector adds
-      one table scan; both are design notes, not graded bounds.
+      one table scan; both are design notes, not graded bounds. (Reworded 2026-12-02, approved by
+      Lorien Gamaroff)
 
 ### Code Quality
 
-- [ ] Mutations M1–M3 and M11–M13 each turn their named test red, recorded in the QA report.
+- [ ] Mutations M1–M3 and M11–M13 each turn their named test red, recorded in the QA report. (Reworded 2026-12-02,
+      approved by Lorien Gamaroff)
 - [ ] The PR's CI run is green. It runs `bundle:check`, `tests/no-consumer-names.test.js` and the full
       suite (CI-state criterion).
 - [ ] `python skills/create-skill/scripts/quick_validate.py` passes for `skills/develop-next` and
@@ -398,9 +401,10 @@ This is recorded as owner-verified and is not part of CI.
 ### Migration
 
 - [ ] CHANGELOG `[Unreleased]` names the newest-first behaviour, `--change-log-table` and
-      `developNext.roadmapChangeLogTable`.
+      `developNext.roadmapChangeLogTable`. (Reworded 2026-12-02, approved by Lorien Gamaroff)
 - [ ] `docs/reference/configuration.md` documents the key and the counting rule, and the
-      `roadmapChangeLog` row points multi-table files at it.
+      `roadmapChangeLog` row points multi-table files at it. (Reworded 2026-12-02, approved by
+      Lorien Gamaroff)
 - [ ] The owner's acceptance repro (§ 8) is recorded in the QA report as owner-verified, or as
       pending re-vendor.
 
@@ -502,6 +506,7 @@ reworded criteria lack an approver mark in their own text. The QA budget is exha
 | 2026-12-01 |  | QA gate FAIL (70/100) — third strike on the anchor mechanism, escalated | qa-task |
 | 2026-12-02 |  | Owner decision: replace the anchor selector with a table number; summary, § 9 criteria and risk 2 amended (approved by Lorien Gamaroff) | qa-fix |
 | 2026-12-02 |  | QA gate CONCERNS (20/100) — 7 findings, QA budget exhausted | qa-task |
+| 2026-12-02 |  | Owner extended the QA budget by one fix and one gate; T348-QA-10 fixed; six reworded criteria marked approved (approved by Lorien Gamaroff) | qa-fix |
 
 ## Progress Tracking
 

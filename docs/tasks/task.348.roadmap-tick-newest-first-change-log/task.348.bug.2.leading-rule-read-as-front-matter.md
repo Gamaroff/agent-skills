@@ -1,6 +1,6 @@
 ---
 type: bug
-status: new
+status: ready-for-qa
 severity: medium
 updated: 2026-12-02
 ---
@@ -11,7 +11,7 @@ updated: 2026-12-02
 **Bug ID**: TASK-348-BUG-2
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: New
+**Status**: 🔍 Ready for QA
 **Found By**: QA Engineer (cycle 5, code-review CR-1, reproduced by QA)
 **Date Found**: 2026-12-02
 
@@ -47,8 +47,27 @@ with exit 0. This is new in `dc8e34e0f`: origin/develop has no front-matter skip
 Skip the leading block only when no line inside it is a Change Log heading or a `|` table row, and
 add the case beside fixture 19.
 
+## Developer Fix Cycle
+
+### Iteration 1
+
+**Date**: 2026-12-02
+
+**Root cause**: the front-matter rule (added in qa-fix cycle 4 for T348-QA-9) accepted any closed
+`---` block on line 1 without looking inside it, so a thematic break above content read as front
+matter.
+
+**Fix**: `fencedLines` skips the leading block only when none of its lines is a Change Log heading or
+a `|` row. Real YAML front matter stays opaque, so fixture 18 (the T348-QA-9 input) is unchanged.
+
+**Testing**: fixture 20 covers this bug's input. With no number it refuses `ambiguous-change-log`.
+With `--change-log-table 1` it ticks the first table at line 2. A `|` row inside the block also
+cancels the skip, while plain YAML is still skipped. M14 (content check removed) turns fixture 20
+red, and the restored file matches its snapshot byte for byte.
+
 ## Status History
 
 | Date       | Status | Changed By | Notes      |
 | ---------- | ------ | ---------- | ---------- |
 | 2026-12-02 | New    | qa-task    | QA cycle 5 |
+| 2026-12-02 | Ready for QA | qa-fix | qa-fix cycle 5 (budget extended by owner) |

@@ -1936,6 +1936,60 @@ test("fixture 18 (T348-QA-9): front matter is opaque — a fence-looking line in
   assert.match(two.out.message, /holds 1 Change Log table, so table 2/);
 });
 
+test("fixture 20 (T348-QA-10): a `---` rule on line 1 with a Change Log table before the next `---` is not front matter — both tables count", (t) => {
+  const ruled = [
+    "---",
+    "## Change Log",
+    "",
+    ...TABLE(["| 2026-01-01 | 1.0 | first | Claude |"]),
+    "",
+    "---",
+    "",
+    "## Change Log",
+    "",
+    ...TABLE(["| 2026-01-02 | 5.0 | second | Claude |"]),
+    "",
+  ].join("\n");
+  const none = bothWays(t, (tt) => withHistory(tt, NO_LOG, ruled), [
+    "--change-log",
+    HIST_REL,
+  ]).real;
+  assert.equal(none.out.reason, "ambiguous-change-log", none.out.message);
+  const one = bothWays(t, (tt) => withHistory(tt, NO_LOG, ruled), [
+    "--change-log",
+    HIST_REL,
+    "--change-log-table",
+    "1",
+  ]);
+  assert.equal(one.real.out.reason, "ticked", one.real.out.message);
+  assert.deepEqual(one.real.out.table, {
+    n: 1,
+    line: 2,
+    heading: "## Change Log",
+  });
+  const a = readFileSync(one.sb.hist, "utf8").split("\n");
+  const at = a.findIndex((l) => l.includes(LEAD7));
+  assert.match(a[at - 1], /\| 1\.0 \| first \|/, "landed in the first table");
+  // A `|` row inside the block is content too, and real YAML front matter
+  // stays opaque (fixture 18 holds the T348-QA-9 shape).
+  const { changeLogTables } = createRequire(import.meta.url)(
+    "../roadmap-tick.js",
+  );
+  const rowAbove = [
+    "---",
+    "| x | y |",
+    "---",
+    "",
+    "## Change Log",
+    "",
+    ...TABLE(["| 2026-01-01 | 1.0 | a | Claude |"]),
+  ];
+  assert.equal(changeLogTables(rowAbove).length, 1);
+  assert.equal(changeLogTables(rowAbove)[0].headingLine, 4);
+  const yaml = ["---", "title: T", "---", "", ...rowAbove.slice(4)];
+  assert.equal(changeLogTables(yaml)[0].headingLine, 4);
+});
+
 test("fixture 19: an unclosed `---` on line 1 is not front matter; a heading with markup is not a Change Log heading and is not counted", (t) => {
   const text = [
     "## _Change Log_",

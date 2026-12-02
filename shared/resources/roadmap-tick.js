@@ -239,12 +239,16 @@ function fencedLines(lines) {
   let open = null;
   // A leading YAML front-matter block (`---` on line 1 to the next `---` or
   // `...`) is opaque, as GitHub renders it: no heading, table or fence opens
-  // inside it (T348-QA-9). With no closing line it is not front matter.
+  // inside it (T348-QA-9). With no closing line it is not front matter, and
+  // neither is a block holding a Change Log heading or a `|` row: that is a
+  // `---` rule above content, and skipping it would hide a table (T348-QA-10).
   let start = 0;
   if (lines.length && /^---[ \t]*\r?$/.test(lines[0])) {
     let k = 1;
     while (k < lines.length && !/^(---|\.\.\.)[ \t]*\r?$/.test(lines[k])) k++;
-    if (k < lines.length) {
+    const body = lines.slice(1, k);
+    const content = body.some((l) => isChangeLogHeading(l) || isTableLine(l));
+    if (k < lines.length && !content) {
       for (let j = 0; j <= k; j++) fenced[j] = true;
       start = k + 1;
     }
