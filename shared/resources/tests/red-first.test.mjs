@@ -761,6 +761,42 @@ test("real node TAP: a skipped describe is listed as one entry, a test behind a 
   );
 });
 
+test("real node TAP: a test skipped at runtime after a subtest ran is listed, and a subtest declared after the skip needs its proof", (t) => {
+  const file = "r.test.mjs";
+  const lib = "export const x = 1;\n";
+  const baseTap = tapTree(
+    t,
+    file,
+    'import test from "node:test";\ntest("rs", async (t) => { await t.test("c", () => {}); });\n',
+    lib,
+  );
+  const head =
+    'import test from "node:test";\ntest("rs", async (t) => { await t.test("c", () => {}); t.skip(); return; await t.test("c2", () => {}); });\n';
+  const headTap = tapTree(t, file, head, lib);
+  const out = path.join(scratch(t), "names.json");
+  const r = cli([
+    "tap",
+    "--file",
+    file,
+    "--base-tap",
+    baseTap,
+    "--head-tap",
+    headTap,
+    "--own-tap",
+    headTap,
+    "--out",
+    out,
+    "--json",
+  ]);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  // Must now catch: `rs # SKIP` has the child `c`, so the childless rule cancelled it against the
+  // base's `rs`, and `c2`, declared after the skip, was never listed: [] (T322-QA-22, task 338).
+  // Must still hold: the child `c` itself is cancelled against the base as usual.
+  assert.deepEqual(JSON.parse(fs.readFileSync(out, "utf8")), [
+    { file, name: "rs", result: "green" },
+  ]);
+});
+
 test("real node TAP: an own run that does not pass in full is refused, naming the line — a failing test, a process.exit, a failure node may name later", (t) => {
   const file = "x.test.mjs";
   const lib = "export const newFn = () => true;\n";

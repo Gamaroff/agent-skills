@@ -24,8 +24,8 @@
  *         A new test is a name the own run reports and the base does not. A suite's own summary
  *         line (its diagnostic says `type: 'suite'`) is not a test (T322-QA-9), except a skipped
  *         or todo suite that reports no children, which is listed under its own path (T322-QA-15)
- *         A skipped or todo entry with no children, suite or test, is never subtracted against
- *         the base (T322-QA-19, T322-QA-21).
+ *         A skipped or todo entry, suite or test, with children or without, is never subtracted
+ *         against the base (T322-QA-19, T322-QA-21, T322-QA-22).
  *         The own run must pass in full: any `not ok` line in it, `# TODO` included, or a line under the file's own
  *         name, exits 2 (`own-load-failure`), naming the line (see ownProblem). Its `result` is
  *         `red` (a failure of the test's own code over the merge base: `failureType:
@@ -586,10 +586,11 @@ function newTests(file, baseLines, headLines, resultOf) {
   for (const l of headLines) {
     const n = (seenCount.get(l.name) || 0) + 1;
     seenCount.set(l.name, n);
-    // A skipped or todo entry that reports no children (a suite, or a test whose subtests never ran)
-    // stands for tests no run reported, so the base's entry of the same name says nothing about what
-    // is in it now: it is never subtracted (T322-QA-19, T322-QA-21).
-    const unseen = l.directive && l.childless;
+    // A skipped or todo entry stands for a body that did not finish: no run shows everything in it,
+    // so the base's entry of the same name says nothing about it now, children or not. A test that
+    // ran a subtest and then called t.skip() reports that child, and was cancelled until task 338
+    // (T322-QA-19, -21, -22). Its children are still subtracted as usual.
+    const unseen = Boolean(l.directive);
     if (!unseen && n <= (baseCount.get(l.name) || 0)) continue;
     const result = resultOf(l);
     const prior = byName.get(l.name);
