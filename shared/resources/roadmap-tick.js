@@ -228,6 +228,23 @@ const isTableLine = (l) => /^\s*\|/.test(l);
 const isSeparator = (l) =>
   /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/.test(l);
 
+// A YAML mapping key at column 0: a plain key (no spaces), or a quoted one.
+const YAML_KEY_RE = /^(?:[A-Za-z0-9_$./-]+|"[^"]*"|'[^']*')[ \t]*:(?:[ \t]|$)/;
+
+/**
+ * Whether a front-matter body reads as YAML: every line is blank, a `#`
+ * comment, indented (a continuation or block-scalar line), a `- ` list item or
+ * a `key:`, and at least one line is a `key:` (task.348, T348-QA-17).
+ */
+function isYamlShaped(body) {
+  let keys = 0;
+  for (const l of body) {
+    if (YAML_KEY_RE.test(l)) keys++;
+    else if (!/^(?:[ \t]*$|#|[ \t]|-(?:[ \t]|$))/.test(l)) return false;
+  }
+  return keys > 0;
+}
+
 /**
  * Which lines sit inside a fenced code block (``` or ~~~, up to three spaces
  * of indent; closed by the same character, at least as long). The fence lines
@@ -239,16 +256,17 @@ function fencedLines(lines) {
   let open = null;
   // A leading YAML front-matter block (`---` on line 1 to the next `---` or
   // `...`) is opaque, as GitHub renders it: no heading, table or fence opens
-  // inside it (T348-QA-9). With no closing line it is not front matter, and
-  // neither is a block holding a Change Log heading or a `|` row: that is a
-  // `---` rule above content, and skipping it would hide a table (T348-QA-10).
+  // inside it (T348-QA-9). Front matter is decided by YAML shape, an
+  // allow-list: every line is blank, a comment, indented, a list item or a
+  // `key:`, and at least one is a `key:`. Anything else (a `|` row or prose at
+  // column 0) makes it a `---` rule above content (T348-QA-10), and a content
+  // deny-list misread real YAML (T348-QA-17, -18). Unclosed: not front matter.
   let start = 0;
   if (lines.length && /^---[ \t]*\r?$/.test(lines[0])) {
     let k = 1;
     while (k < lines.length && !/^(---|\.\.\.)[ \t]*\r?$/.test(lines[k])) k++;
-    const body = lines.slice(1, k);
-    const content = body.some((l) => isChangeLogHeading(l) || isTableLine(l));
-    if (k < lines.length && !content) {
+    const body = lines.slice(1, k).map((l) => l.replace(/\r$/, ""));
+    if (k < lines.length && isYamlShaped(body)) {
       for (let j = 0; j <= k; j++) fenced[j] = true;
       start = k + 1;
     }

@@ -509,6 +509,7 @@ budget is exhausted.
 | 2026-12-02 |  | QA gate CONCERNS (20/100) — 7 findings, QA budget exhausted | qa-task |
 | 2026-12-02 |  | Owner extended the QA budget by one fix and one gate; T348-QA-10 fixed; six reworded criteria marked approved (approved by Lorien Gamaroff) | qa-fix |
 | 2026-12-02 |  | QA gate FAIL (50/100) — 2 findings, extended QA budget exhausted | qa-task |
+| 2026-12-02 |  | Owner extended the budget again (approved by Lorien Gamaroff); T348-QA-17/-18 fixed — front matter decided by YAML shape | qa-fix |
 
 ## Progress Tracking
 

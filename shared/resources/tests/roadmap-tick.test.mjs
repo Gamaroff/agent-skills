@@ -1990,6 +1990,73 @@ test("fixture 20 (T348-QA-10): a `---` rule on line 1 with a Change Log table be
   assert.equal(changeLogTables(yaml)[0].headingLine, 4);
 });
 
+test("fixture 21 (T348-QA-17, -18): front matter is decided by YAML shape — block scalars, folded scalars, # comments and CRLF stay opaque; a | row or prose at column 0 is content", () => {
+  const { changeLogTables } = createRequire(import.meta.url)(
+    "../roadmap-tick.js",
+  );
+  const LOG = [
+    "## Change Log",
+    "",
+    "| Date | Version | Change | Author |",
+    "| --- | --- | --- | --- |",
+    "| 2026-01-01 | 1.0 | a | Claude |",
+    "",
+  ];
+  const lines = (fm) => (fm ? [...fm, "", ...LOG] : LOG);
+  const at = (fm) => changeLogTables(lines(fm)).map((t) => t.headingLine + 1);
+  const head = (fm) => (fm ? fm.length + 2 : 1); // the ## Change Log line, 1-based
+  const opaque = {
+    "block scalar with a |-leading line and a fence (QA-17)": [
+      "---",
+      "notes: |",
+      "  | a | b |",
+      "  ```",
+      "---",
+    ],
+    "folded scalar": ["---", "notes: >", "  |x", "  ```", "---"],
+    "# comment, including # Changelog (QA-18)": [
+      "---",
+      "# Changelog",
+      "title: T",
+      "---",
+    ],
+    "list, quoted key, ... closer": [
+      "---",
+      "tags:",
+      "  - a",
+      "- b",
+      '"quoted key": x',
+      "...",
+    ],
+  };
+  for (const [name, fm] of Object.entries(opaque))
+    assert.deepEqual(at(fm), [head(fm)], name);
+  const crlf = ["---\r", "notes: |\r", "  | a |\r", "  ```\r", "---\r"];
+  assert.deepEqual(
+    changeLogTables([...crlf, "\r", ...LOG.map((l) => `${l}\r`)]).map(
+      (t) => t.headingLine + 1,
+    ),
+    [7],
+    "CRLF",
+  );
+  // Not YAML-shaped → not front matter → scanned as Markdown.
+  const ruled = ["---", "## Change Log", "", ...LOG.slice(2), "---"];
+  assert.deepEqual(at(ruled), [2, 10], "a | row at column 0 (QA-10)");
+  assert.deepEqual(
+    at(["---", "Some prose here.", "---"]),
+    [5],
+    "prose: not front matter, nothing hidden",
+  );
+  // Comments only, no key: not front matter, so the heading in it is scanned.
+  assert.deepEqual(
+    changeLogTables(["---", "## Change Log", "---", ...LOG.slice(2)]).map(
+      (t) => t.headingLine + 1,
+    ),
+    [2],
+    "a comments-only block is not front matter",
+  );
+});
+
 test("fixture 19: an unclosed `---` on line 1 is not front matter; a heading with markup is not a Change Log heading and is not counted", (t) => {
   const text = [
     "## _Change Log_",
