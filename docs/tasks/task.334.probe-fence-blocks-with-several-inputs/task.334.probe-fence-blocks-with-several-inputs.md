@@ -286,22 +286,22 @@ declines `unbound-placeholder` wrongly, or a `security-probe.test.mjs` case regr
 
 ## QA Testing Results
 
-**QA Status**: CONCERNS
+**QA Status**: PASS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-02
-**Quality Score**: 90/100
-**Gate Decision**: CONCERNS
+**Quality Score**: 95/100
+**Gate Decision**: PASS
 
 ### QA Report
-- **Full Report**: [task.334.qa.4.probe-fence-blocks-with-several-inputs.md](./task.334.qa.4.probe-fence-blocks-with-several-inputs.md)
-- **Gate File**: [task.334.gate.4.probe-fence-blocks-with-several-inputs.yml](./task.334.gate.4.probe-fence-blocks-with-several-inputs.yml)
+- **Full Report**: [task.334.qa.5.probe-fence-blocks-with-several-inputs.md](./task.334.qa.5.probe-fence-blocks-with-several-inputs.md)
+- **Gate File**: [task.334.gate.5.probe-fence-blocks-with-several-inputs.yml](./task.334.gate.5.probe-fence-blocks-with-several-inputs.yml)
 
 ### Test Coverage Summary
-- Probe file plus seed test: 344/344 at `40d8e8e25`. Full suite on the LAN server: 9431 pass (one untracked-file guard failure, cleared).
-- Gate 3 findings closed: TASK-334-007, -008.
+- Probe file plus seed test: 346/346. Full suite on the LAN server: 9433 pass, 0 fail.
+- Nine findings across five cycles, all closed (TASK-334-001 to -009).
 
 ### Key Findings
-- TASK-334-009 (medium): the widened placeholder pattern declines the shipped CHANGELOG-placement block (its awk program reads as a placeholder).
+- No open findings. Two low cleanups recorded as follow-ups in the gate's `recommendations.future`.
 
 ## Change Log
 
@@ -319,6 +319,7 @@ declines `unbound-placeholder` wrongly, or a `security-probe.test.mjs` case regr
 | 2026-12-02 |         | QA findings fixed — TASK-334-007 (mid-value placeholder) and -008 (partial match); 2 tests, 3 mutation proofs; 1 iteration | qa-fix |
 | 2026-12-02 |         | QA gate CONCERNS (90/100) — cycle 3 findings closed, 1 new | qa-task |
 | 2026-12-02 |         | QA findings fixed — TASK-334-009 (mid-value placeholder rule scoped to a NAME-shaped {word}); 1 test, 3 mutation proofs; 1 iteration | qa-fix |
+| 2026-12-02 |         | QA gate PASS (95/100) — all 9 findings closed, 2 low cleanups deferred | qa-task |
 
 ## Progress Tracking
 

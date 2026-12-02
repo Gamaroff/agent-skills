@@ -1,0 +1,76 @@
+schema: 2
+task: 'task.334.probe-fence-blocks-with-several-inputs'
+task_title: 'Probe fenced blocks that take several inputs'
+gate: PASS
+status_reason: 'All findings from cycles 1-4 are closed with tests and mutation proofs. The cycle 5 refute pass found no bugs; it ran the documented self-bind escape hatch end to end (declined without the bind, engages with it) and timed the regex. Two low cleanups are recorded as follow-ups. Full suite on the LAN server at this head: 9433 pass, 0 fail.'
+reviewer: 'QA Engineer'
+head: 'a1b4c07f873f9f91541c3513e754f1df6e847f48'
+updated: '2026-12-02T19:57:40Z'
+
+top_issues:
+  - id: 'TASK-334-009'
+    severity: medium
+    file: 'shared/resources/security-probe.mjs'
+    finding: 'The widened placeholder rule declined the shipped CHANGELOG-placement block.'
+    suggested_action: 'Fixed in a1b4c07f8: mid-value rule scoped to a NAME-shaped {word}; real-block test; mutation proofs I1-I3; survey of 2,035 shipped blocks.'
+    suggested_owner: dev
+    status: closed
+    fixed_date: '2026-12-02'
+
+waiver:
+  active: false
+
+quality_score: 95
+
+evidence:
+  tests_reviewed: 346
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: internal
+    internal_reason: 'shared/resources/security-probe.mjs#parseBinds and shared/resources/security-probe.mjs#unboundPlaceholders validate the probe engine''s own invocation: the --bind arguments a QA or finalise step composes, and the fenced bash blocks of this repository''s own step docs. No corpus sink models a token=value CLI operand or a shell assignment placeholder, so no sink''s legitimate cases are inputs these predicates are meant to accept. Their shapes are held by the calibration test, mutation-proven.'
+    boundary_signals: []
+    notes: 'No new attack surface: the change adds an argument to a QA instrument.'
+  performance:
+    status: PASS
+    notes: 'The reviewer timed the placeholder regex: quadratic only on an unterminated quote with tens of thousands of {a} repeats (about 6 s at 32k), not reachable on a real block line. Full suite 9433 pass on the LAN server.'
+  reliability:
+    status: PASS
+    notes: 'Binding is one pass and order-free; overlapping and partly matched tokens decline; the placeholder rule is scoped with its limit stated and tested both ways.'
+  maintainability:
+    status: PASS
+    notes: 'One parser for the CLI and runProbeSpec; decline table, section 5 and header in step with the code except the follow-up below; bundles in sync.'
+
+criteria_drift:
+  reason: drift
+  base: reviewed-blob
+  changed:
+    - id: '#7'
+      kind: reworded
+      approved: true
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'Cycle 5 CR-1 (cleanup): the bad-bind row in probe-boundary-rule.md and the engine header list the absent and fully shadowed token but not one matched at only some of its occurrences (TASK-334-008); add it.'
+      refs: ['shared/resources/probe-boundary-rule.md', 'shared/resources/security-probe.mjs']
+      remedy: unverified
+    - action: 'Cycle 5 CR-2 (cleanup): add an end-to-end test of the self-bind escape hatch (P=''/x/ {print}'' declines without a bind, engages with --bind ''{print}={print}''); verified by hand in cycle 5.'
+      refs: ['shared/resources/tests/security-probe.test.mjs']
+      remedy: unverified
+    - action: 'record-reviewed-blob.js stamps a git hash-object without writing the object (carried; observation #193).'
+      refs: ['shared/resources/record-reviewed-blob.js', 'shared/resources/criteria-drift.js']
+      remedy: unverified
+
+deployment_readiness:
+  staging: READY
+  production: READY
+  conditions: []
