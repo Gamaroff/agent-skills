@@ -2124,6 +2124,10 @@ test("fixture 15: --change-log-table without a path, with none, with the roadmap
   ];
   for (const extra of cases) {
     const sb = withHistory(t, NO_LOG, THREE);
+    // --check must agree with the real run: the same usage refusal, nothing written.
+    const c = tick(sb, "T1", 7, [...extra, "--check"]);
+    assert.equal(c.status, 2, `--check ${JSON.stringify(extra)}`);
+    assert.equal(c.out.reason, "usage", `--check ${JSON.stringify(extra)}`);
     const r = tick(sb, "T1", 7, extra);
     assert.equal(r.status, 2, JSON.stringify(extra));
     assert.equal(r.out.reason, "usage", JSON.stringify(extra));
