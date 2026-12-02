@@ -64,6 +64,7 @@ finalise-accept	reader	/finalise 6b asserts the artefacts on origin/<branch>; 6c
 finalise-fix	reader	/finalise re-takes CI reading 1 on the fix head
 step8	end	verify-push-state.sh, the develop-next merge gate and its head check read the remote
 tick	reader	the next run'"'"'s resume reads the row on origin/<base>
+batch-rebase	reader	develop-batch Step 3.2'"'"'s head-SHA check and CI read the rebased PR head, and Step 3.1a refuses while origin holds the pre-rebase commits (task.336)
 tick-in-pr	reader	develop-next Step 3'"'"'s and develop-batch Step 3'"'"'s head-SHA checks read headRefOid, and a resume probes origin/<item-branch> (task.335, task.336)'
 RULES='reader end delta pause spent'
 

@@ -307,6 +307,27 @@ Results are recorded in the QA report and the gate file.
 
 ---
 
+## QA Testing Results
+
+**QA Status**: FAIL
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-02
+**Quality Score**: 80/100
+**Gate Decision**: FAIL
+
+### QA Report
+- **Full Report**: [task.336.qa.1.develop-batch-ticks-inside-the-item-pr.md](./task.336.qa.1.develop-batch-ticks-inside-the-item-pr.md)
+- **Gate File**: [task.336.gate.1.develop-batch-ticks-inside-the-item-pr.yml](./task.336.gate.1.develop-batch-ticks-inside-the-item-pr.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 15 block tests, plus the full `ci:fast` (9,449 pass, 0 fail)
+- **Phases Verified**: 3/3 (1 with an issue)
+- **Critical Issues**: 1
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: FAIL, Maintainability: PASS
+
+### Key Findings
+T336-CR-1 (high): Step 3.1 rebases each later item but never pushes it, so the in-PR tick block halts every 2nd-and-later item. The two-item test hides this, because its rebase helper pushes.
+
 ## Change Log
 
 <!-- change-log-start -->
@@ -317,6 +338,8 @@ Results are recorded in the QA report and the gate file.
 | 2026-12-02 | 1.2 | Review passed (8/10). Added design constraints (batch keeps its own blocks, which run in the item worktree; per-item `tickCommit` / `tickRetried`; the base reconcile goes through an engine; a parity guard list; reconstruction states a–g), the pinning tests found by the removed-literal sweep, the worktree-shape block test, and test-backed wording for two criteria | review-task |
 | 2026-12-02 |  | Status → ready-for-development | review-task |
 | 2026-12-03 |  | Implemented: `route` answers `in-task-pr` for develop-batch and needs both bases; develop-batch Steps 0 and 3 tick in each item's PR from its worktree; block test `tick-in-pr-batch-blocks.test.mjs`. Status → ready-for-review | develop |
+| 2026-12-03 |  | QA gate FAIL (80/100) — 1 finding (T336-CR-1: Step 3.1's rebase is never pushed). Status → in-progress | qa-task |
+| 2026-12-03 |  | QA findings fixed — cycle 1, 1 iteration. T336-CR-1: Step 3.1 is now a fenced block that rebases and pushes (new push-policy site `batch-rebase`), and the two-item test runs that block. CR-4: the main-tree path is derived from an absolute `--git-common-dir` with a non-empty check. Status → ready-for-review | qa-fix |
 <!-- change-log-end -->
 
 ## Progress Tracking

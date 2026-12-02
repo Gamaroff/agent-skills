@@ -96,6 +96,10 @@ function blocks() {
     route: one("Step 3 route", (x) => x.inStep3 && runs("route")(x)),
     tick: one("Step 3 tick", (x) => x.inStep3 && runs("probe")(x)),
     refusal: one("Step 3 refusal", (x) => x.inStep3 && runs("refusal")(x)),
+    rebase: one(
+      "Step 3.1 rebase",
+      (x) => x.inStep3 && /push-policy\.sh"? --site batch-rebase/.test(x.body),
+    ),
     confirm: one(
       "Step 3.5 --check confirm",
       (x) => x.inStep3 && /roadmap-tick\.js[\s\S]*--check --json/.test(x.body),
@@ -287,19 +291,8 @@ function fixture(t, { versioned = true } = {}) {
       `${readFileSync(mergedPrs, "utf8")}${item(id).pr}\n`,
     );
   };
-  /** Step 3.1: rebase the item onto the base tip in its worktree, and push. */
-  const rebase = (id) => {
-    git(wt(id), "fetch", "-q", "origin");
-    git(wt(id), "rebase", "-q", "origin/develop");
-    git(
-      wt(id),
-      "push",
-      "-q",
-      "--force-with-lease",
-      "origin",
-      `HEAD:${item(id).branch}`,
-    );
-  };
+  /** Step 3.1, run as written: the SKILL.md's own rebase block, in the item's worktree (T336-CR-1). */
+  const rebase = (id) => sh(bind(blocks().rebase, id), wt(id));
   const tick = (id) => {
     writeTickFiles(id);
     return sh(bind(blocks().tick, id), wt(id));
@@ -346,7 +339,10 @@ test("each batch block HALTs on an unsubstituted input, before any engine runs",
   const before = JSON.stringify(f.state());
   for (const [name, b] of Object.entries(blocks())) {
     const cwd =
-      name === "tick" || name === "refusal" || name === "route"
+      name === "tick" ||
+      name === "refusal" ||
+      name === "route" ||
+      name === "rebase"
         ? f.wt("T1")
         : f.main;
     const r = f.sh(b, cwd);
@@ -391,7 +387,14 @@ for (const versioned of [true, false])
     assert.match(r.out, /^TICKED: /m);
     assert.equal(f.entry("T1").ticked, true);
     // Item 2: Step 3.1 rebases it onto the new base (T1's code and tick), so item 1a answers fresh.
-    f.rebase("T2");
+    r = f.rebase("T2");
+    assert.equal(r.code, 0, r.out + r.err);
+    assert.match(r.out, /^rebased: /m);
+    assert.equal(
+      git(f.up, "rev-parse", `refs/heads/${f.item("T2").branch}`),
+      f.g("T2", "rev-parse", "HEAD"),
+      "the rebased head is on origin before the tick runs (T336-CR-1)",
+    );
     r = f.tick("T2");
     assert.equal(r.code, 0, r.out + r.err);
     assert.match(r.out, /"reason":"fresh"/);

@@ -504,10 +504,10 @@ The discipline that makes soft overlaps harmless: **merge one PR at a time.** Fo
 with `pipelineDone: true` and not `halted`, in `batch[]` order, reusing `develop-next`'s
 merge gate (Step 3) and acceptance record (Step 4) verbatim per item:
 
-1. **Rebase on the current tip** (for the 2nd and later merges): in the item's worktree,
-   `git fetch origin && git rebase origin/<baseBranch>` onto its `feature/…` branch (every
-   batch item is based on `<baseBranch>`; `epic-integration` stories never enter a batch,
-   so this never replays an integration branch's commits — bug.18). This
+1. **Rebase on the current tip** (for the 2nd and later merges): run the block below in the item's
+   worktree. It rebases the `feature/…` branch onto `origin/<baseBranch>` and pushes the result.
+   Every batch item is based on `<baseBranch>`, and `epic-integration` stories never enter a batch,
+   so this never replays an integration branch's commits (bug.18). The rebase
    trivially resolves the `softOverlaps[]` (a new Prisma model, an appended `imports:[]`
    line, another registry row) against whatever earlier items in this batch already landed.
    A non-trivial rebase conflict → mark the item `halted`, report it, and continue with the
@@ -515,6 +515,33 @@ merge gate (Step 3) and acceptance record (Step 4) verbatim per item:
    earlier items' code, and item 1a's `needs-rebase` reads only the tick file. After it, item 1a
    normally answers `fresh`. It answers `stale` for the first item when the base changed the tick
    file since the branch left it, and after a merge refusal.
+
+   **The push is not optional** (task.336 QA cycle 1, T336-CR-1). Item 2's head-SHA check and CI
+   read the PR head on origin, and item 1a refuses to tick while origin holds commits that HEAD
+   lacks. An unpushed rebase leaves the pre-rebase commits there, and the item halts with nothing
+   ticked.
+   ```bash
+   # develop-batch Step 3.1, rebase on the current tip. RUN IN THE ITEM'S WORKTREE.
+   # INPUTS, substituted into THIS block: every {…}.
+   ID="{id}"; BRANCH="{prBranch}"; BASE="{baseBranch}"
+   case "$ID$BRANCH$BASE" in *'{'*) echo "HALT: substitute every input into this block"; exit 1 ;; esac
+   GCD=$(git rev-parse --path-format=absolute --git-common-dir) && [ -n "$GCD" ] && MAIN=$(cd "$GCD/.." && pwd -P) \
+     || { echo "HALT: the main tree could not be found"; exit 1; }
+   REFS="$MAIN/.agents/skills/develop-batch/references"
+   [ "$(git rev-parse --abbrev-ref HEAD)" = "$BRANCH" ] \
+     || { echo "HALT: this is not $ID's worktree — HEAD is not $BRANCH; run the block in the item's worktree"; exit 1; }
+   [ -z "$(git status --porcelain --untracked-files=no)" ] \
+     || { echo "HALT: the worktree's tracked tree is dirty — commit or discard before the rebase"; exit 1; }
+   git fetch -q origin "$BASE" "$BRANCH" || { echo "HALT: could not fetch origin/$BASE and origin/$BRANCH"; exit 1; }
+   git rebase -q "origin/$BASE" \
+     || { git rebase --abort; echo "HALT: the rebase of $ID onto origin/$BASE conflicts — mark the item halted and continue with the next"; exit 1; }
+   if [ "$(git rev-parse HEAD)" != "$(git rev-parse "origin/$BRANCH")" ]; then
+     [ "$(bash "$REFS/push-policy.sh" --site batch-rebase)" = defer ] \
+       || git push -q --force-with-lease="$BRANCH" origin "HEAD:$BRANCH" \
+       || { echo "HALT: the rebased $BRANCH could not be pushed — the owner pushes it (git push --force-with-lease origin HEAD:$BRANCH) and re-runs"; exit 1; }
+   fi
+   echo "rebased: $BRANCH on origin/$BASE at $(git rev-parse --short HEAD)"
+   ```
 1a. **Under `developNext.tickVia: in-task-pr`, tick in the item's PR** (task.336). Skip this item
    under `push` and `pr`. The tick becomes the item branch's last commit, so it reaches the base
    inside the item's own merge, and every check in item 2 (head SHA, CI, quality gate) runs on it.
@@ -531,7 +558,8 @@ merge gate (Step 3) and acceptance record (Step 4) verbatim per item:
    # develop-batch Step 3.1a, in-PR tick: route. INPUTS, substituted into THIS block: every {…}.
    PR_BASE="{prBase}"; BASE="{baseBranch}"
    case "$PR_BASE$BASE" in *'{'*) echo "HALT: PR_BASE and BASE must be substituted into this block"; exit 1 ;; esac
-   MAIN=$(cd "$(git rev-parse --git-common-dir)/.." && pwd -P) || { echo "HALT: the main tree could not be found"; exit 1; }
+   GCD=$(git rev-parse --path-format=absolute --git-common-dir) && [ -n "$GCD" ] && MAIN=$(cd "$GCD/.." && pwd -P) \
+     || { echo "HALT: the main tree could not be found"; exit 1; }
    command node "$MAIN/.agents/skills/develop-batch/references/tick-in-pr.js" route --tick-via in-task-pr \
      --skill develop-batch --pr-base "$PR_BASE" --base "$BASE" --json \
      || { echo "HALT: tick-in-pr.js route failed"; exit 1; }
@@ -562,7 +590,8 @@ merge gate (Step 3) and acceptance record (Step 4) verbatim per item:
      [ "$CL" = none ] || { LF_ARGS=(--log-file "$CL"); ADD+=("$CL"); }
      case "$CL" in none) ;; *) [ -z "$CLT" ] || CL_ARGS+=(--change-log-table "$CLT") ;; esac
    fi
-   MAIN=$(cd "$(git rev-parse --git-common-dir)/.." && pwd -P) || { echo "HALT: the main tree could not be found"; exit 1; }
+   GCD=$(git rev-parse --path-format=absolute --git-common-dir) && [ -n "$GCD" ] && MAIN=$(cd "$GCD/.." && pwd -P) \
+     || { echo "HALT: the main tree could not be found"; exit 1; }
    REFS="$MAIN/.agents/skills/develop-batch/references"
    STATE_FILE="$MAIN/.claude/state/develop-batch.state.json"
    NOTE="$MAIN/.claude/state/tick-note.md"; CHANGE="$MAIN/.claude/state/tick-change.md"
@@ -787,7 +816,8 @@ merge gate (Step 3) and acceptance record (Step 4) verbatim per item:
    case "$PR$BASE$FILE$BRANCH$ID$CL" in *'{'*) echo "HALT: substitute every input into this block"; exit 1 ;; esac
    LF_ARGS=()   # an array, never ${X:+…} (zsh, obs #202); only a log path adds one
    case "$CL" in ""|none) ;; *) LF_ARGS=(--log-file "$CL") ;; esac
-   MAIN=$(cd "$(git rev-parse --git-common-dir)/.." && pwd -P) || { echo "HALT: the main tree could not be found"; exit 1; }
+   GCD=$(git rev-parse --path-format=absolute --git-common-dir) && [ -n "$GCD" ] && MAIN=$(cd "$GCD/.." && pwd -P) \
+     || { echo "HALT: the main tree could not be found"; exit 1; }
    REFS="$MAIN/.agents/skills/develop-batch/references"
    STATE_FILE="$MAIN/.claude/state/develop-batch.state.json"
    source "$REFS/resolve-platform.sh" || exit 1
