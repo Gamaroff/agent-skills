@@ -12,6 +12,17 @@ All notable changes to this project will be documented in this file. Format foll
   input the slot does not vary, before the slot, and is recorded as `binds`. A placeholder left
   unbound is declined `unbound-placeholder` before any case runs; a malformed bind is `bad-bind`.
 
+- **`develop-batch` ticks the roadmap inside each item's own PR under `tickVia: in-task-pr` (task 336).**
+  The batch used to answer `batch-unsupported` and tick every item through a separate docs PR after
+  its merge. Now each item's tick is committed and pushed in its own worktree, as the branch's last
+  commit, before the merge gate runs, so CI and the quality gate check it and no `docs/*-tick-*`
+  branch is made. Each later item is still rebased onto the base tip first, so it carries the earlier
+  items' code and ticks; `needs-rebase` rebases the first item only when the base changed the
+  roadmap since its branch left it. Each item records its own `tickCommit` and `tickRetried`, so a resume finds a pushed or
+  unpushed tick instead of writing a second row, and a refused merge gets one drop-and-retick. After
+  the merge, `roadmap-tick.js --check` confirms the tick on the base. `tick-in-pr.js route` now needs
+  `--pr-base` and `--base` for both skills.
+
 ### Fixed
 
 - **`red-first.js tap` lists a test skipped at runtime after a subtest ran (task 338).** A test that

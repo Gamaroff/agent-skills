@@ -48,7 +48,9 @@ batch runs never diverge), plus one batch-only key. Every key has a default:
 | `developNext.baseBranch`         | `develop`                                        | Steps 0, 2, 3     |
 | `developNext.qualityGateCommand` | `npm run ci`                                     | Step 3 merge gate |
 | `developNext.mergeStrategy`      | `merge` (one of `merge` / `squash` / `rebase`)   | Step 3            |
-| `developNext.tickVia`            | `push` (or `pr`; `in-task-pr` reads as `pr`)     | Step 3            |
+| `developNext.tickVia`            | `push` (or `pr`, or `in-task-pr`)                | Steps 0, 3        |
+| `developNext.roadmapChangeLog`   | unset (the roadmap's own `## Change Log`)        | Steps 0, 3        |
+| `developNext.roadmapChangeLogTable` | unset (the file's only Change Log table)      | Step 3            |
 | `developBatch.maxParallel`       | `4`                                              | Step 2            |
 | `developBatch.requireTouches`    | `false`                                          | Step 1            |
 | `developBatch.resources`         | *(unset — one implicit resource)*                | Step 2            |
@@ -113,6 +115,8 @@ project's own `CLAUDE.md`/`AGENTS.md` when running these (e.g. a required prefix
       "pipelineDone": false,
       "merged": false,
       "ticked": false,
+      "tickCommit": null,
+      "tickRetried": false,
       "worktreeRemoved": false,
       "halted": false
     }
@@ -121,7 +125,10 @@ project's own `CLAUDE.md`/`AGENTS.md` when running these (e.g. a required prefix
 ```
 
 The booleans remain the source of truth — `resource`/`testCommand`/`attempts`/`interrupted`/
-`haltKind` are additive, and a v1 state file (no `schemaVersion`, no `resource`) resumes without
+`haltKind` are additive, and so are `tickCommit` and `tickRetried` (task.336). They mean what they
+mean in `develop-next`'s run state, per item, and are written only under `tickVia: in-task-pr`: the SHA
+of the tick committed on the item branch, and whether the one drop-and-retick retry is spent. A
+missing one reads as `null` / `false`. A v1 state file (no `schemaVersion`, no `resource`) resumes without
 migration: a missing `resource` attributes to the first configured resource, never a HALT.
 **Never persist a slot counter** — in-flight is always *derived* from the item flags
 (`schedule.mjs computeInflight`), which is what makes slot accounting crash-safe.
@@ -146,8 +153,18 @@ independently via its own Phase 0b machinery.
    merged, and routing on that flag would merge it again. For each non-terminal item (not
    `ticked`, not `halted`) with a `prNumber` and `merged: false`, read the PR's state —
    `MERGED` → set `merged: true`. Reconciliation only advances a flag, never clears one; a
-   query that fails leaves the item as recorded. The rule is `develop-next` Step 0.1's;
-   `ticked` is not reconciled here (a Future Improvement in task.188).
+   query that fails leaves the item as recorded. The rule is `develop-next` Step 0.1's.
+   Under `tickVia: in-task-pr` the tick is reconciled too (task.336), in two halves, after the
+   merge reconcile below:
+
+   - **On the item branch**, the second block below: for each non-terminal item with
+     `merged: false` and a `prNumber`, it asks `tick-in-pr.js probe` in the item's worktree and
+     records the tick an earlier run committed (`tickCommit`). It writes nothing to the branch;
+     Step 3's tick block pushes an `on-branch-unpushed` tick when the lane reaches the item.
+   - **On the base**, for an item at `merged: true, ticked: false`: the resume routes it to the
+     tick (Step 3 item 5), whose in-task-pr block asks `roadmap-tick.js --check` on the base after
+     the pull and writes `ticked: true` on `already`. It never ticks twice. Under `push` and `pr`,
+     `ticked` is still not reconciled here (a Future Improvement in task.188).
 
    ```bash
    # Step 0.1 reconciliation (develop-batch): merged ← the PR's state, per non-terminal item.
@@ -162,6 +179,46 @@ independently via its own Phase 0b machinery.
        echo "reconciled: PR #$PR_NUMBER is MERGED — merged: true"
      fi
    done
+   ```
+
+   ```bash
+   # Step 0.1 tick reconcile (develop-batch, tickVia: in-task-pr only — task.336): the item branch half.
+   # INPUTS, substituted into THIS block: every {…}. Run from the main tree.
+   FILE="{roadmapPath}"; CL="{roadmapChangeLog}"
+   case "$FILE$CL" in *'{'*) echo "HALT: substitute every input into this block"; exit 1 ;; esac
+   LF_ARGS=()   # an array, never ${X:+…} (zsh, obs #202); only a log path adds one
+   case "$CL" in ""|none) ;; *) LF_ARGS=(--log-file "$CL") ;; esac
+   MAIN=$(pwd -P)
+   REFS="$MAIN/.agents/skills/develop-batch/references"
+   STATE_FILE="$MAIN/.claude/state/develop-batch.state.json"
+   jq -r '.items[]
+       | select((.ticked // false) != true and (.halted // false) != true
+                and (.merged // false) != true and .prNumber != null and (.dir // "") != "")
+       | [.id, .prNumber, .branch, .dir] | @tsv' "$STATE_FILE" > "$STATE_FILE.items" \
+     || { rm -f "$STATE_FILE.items"; echo "HALT: the run state could not be read"; exit 1; }
+   while IFS="$(printf '\t')" read -r ID PR BRANCH DIR; do
+     # The probe reads the item's worktree; the engine is the main tree's copy, which finds the selector.
+     # </dev/null: the loop reads its items on stdin, and a child that read it would skip the rest.
+     ANSWER=$(cd "$DIR" && command node "$REFS/tick-in-pr.js" probe --branch "$BRANCH" --source roadmap \
+       --file "$FILE" "${LF_ARGS[@]}" --item "$ID" --pr "$PR" --json </dev/null); RC=$?
+     REASON=$(printf '%s' "$ANSWER" | jq -r '.reason // empty' 2>/dev/null)
+     case "$RC:$REASON" in
+       0:none) echo "$ID: no tick on $BRANCH" ;;
+       0:on-branch|0:on-branch-unpushed)
+         SHA=$(printf '%s' "$ANSWER" | jq -r '.sha')
+         jq --arg id "$ID" --arg s "$SHA" '(.items[] | select(.id == $id) | .tickCommit) = $s' \
+           "$STATE_FILE" > "$STATE_FILE.tmp" && mv "$STATE_FILE.tmp" "$STATE_FILE" \
+           || { rm -f "$STATE_FILE.tmp" "$STATE_FILE.items"; echo "HALT: tickCommit could not be recorded for $ID"; exit 1; }
+         echo "$ID: reconciled — tick $SHA on $BRANCH ($REASON)" ;;
+       *)
+         # uncommitted, unknown or no answer: this item halts, the batch does not (Step 2's rule).
+         jq --arg id "$ID" '(.items[] | select(.id == $id)) |= (.halted = true | .haltKind = "tick-reconcile")' \
+           "$STATE_FILE" > "$STATE_FILE.tmp" && mv "$STATE_FILE.tmp" "$STATE_FILE" \
+           || { rm -f "$STATE_FILE.tmp" "$STATE_FILE.items"; echo "HALT: $ID could not be marked halted"; exit 1; }
+         echo "$ID: HALT — tick-in-pr.js probe answered ${REASON:-nothing} (exit $RC); the owner decides" ;;
+     esac
+   done < "$STATE_FILE.items"
+   rm -f "$STATE_FILE.items"
    ```
 
    **Resume**: skip items already
@@ -454,7 +511,113 @@ merge gate (Step 3) and acceptance record (Step 4) verbatim per item:
    trivially resolves the `softOverlaps[]` (a new Prisma model, an appended `imports:[]`
    line, another registry row) against whatever earlier items in this batch already landed.
    A non-trivial rebase conflict → mark the item `halted`, report it, and continue with the
-   remaining items.
+   remaining items. This rebase runs under every `tickVia`: it is what puts each item on the
+   earlier items' code, and item 1a's `needs-rebase` reads only the tick file. After it, item 1a
+   normally answers `fresh`. It answers `stale` for the first item when the base changed the tick
+   file since the branch left it, and after a merge refusal.
+1a. **Under `developNext.tickVia: in-task-pr`, tick in the item's PR** (task.336). Skip this item
+   under `push` and `pr`. The tick becomes the item branch's last commit, so it reaches the base
+   inside the item's own merge, and every check in item 2 (head SHA, CI, quality gate) runs on it.
+   No `docs/*-tick-*` branch and no second PR are created. Each block below is `develop-next` Step
+   3's block for the same moment, with batch's paths and per-item state. What each engine answer
+   means, and why each guard is there, is said there and not restated here. Two differences.
+   First, the item branch is checked out in the item's worktree, so **run each block with the
+   worktree as its working directory**. The main tree cannot check that branch out, so the block
+   asserts `HEAD` instead of checking the branch out. Second, the run state is the main tree's, and
+   the block writes this item's entry by `id`.
+
+   First the route. `{prBase}` is the item PR's `baseRefName`:
+   ```bash
+   # develop-batch Step 3.1a, in-PR tick: route. INPUTS, substituted into THIS block: every {…}.
+   PR_BASE="{prBase}"; BASE="{baseBranch}"
+   case "$PR_BASE$BASE" in *'{'*) echo "HALT: PR_BASE and BASE must be substituted into this block"; exit 1 ;; esac
+   MAIN=$(cd "$(git rev-parse --git-common-dir)/.." && pwd -P) || { echo "HALT: the main tree could not be found"; exit 1; }
+   command node "$MAIN/.agents/skills/develop-batch/references/tick-in-pr.js" route --tick-via in-task-pr \
+     --skill develop-batch --pr-base "$PR_BASE" --base "$BASE" --json \
+     || { echo "HALT: tick-in-pr.js route failed"; exit 1; }
+   ```
+   `in-task-pr` → run the tick block below. `pr` → log its `why` verbatim, skip it, and tick after
+   the merge through the `pr` route (item 5). A batch PR always targets `<baseBranch>` (bug.18), so
+   `pr` here means the PR's base was misread.
+
+   Then the tick block. First write the main tree's `.claude/state/tick-change.md` and
+   `.claude/state/tick-note.md` with the Write tool, exactly as `develop-next` Step 4's roadmap arm
+   describes. The tick is written in the **`accepted` wording** (`--wording accepted`): it is
+   committed before the merge and must not claim one. `{detail}` is `QA PASS {score}/100`, and never
+   a merge SHA or a merge-gate result.
+   ```bash
+   # develop-batch Step 3.1a, in-PR tick: probe, then write only on `none`. RUN IN THE ITEM'S WORKTREE.
+   # INPUTS, substituted into THIS block: every {…}. ID is the item's id, which is its roadmap row id.
+   FILE="{roadmapPath}"; ID="{id}"; BRANCH="{prBranch}"
+   PR="{pr}"; PR_URL="{prUrl}"; DETAIL='{detail}'; BASE="{baseBranch}"
+   # CL is developNext.roadmapChangeLog: empty when unset, `none`, or a repo-relative path (task.341).
+   CL="{roadmapChangeLog}"
+   # CLT is developNext.roadmapChangeLogTable: empty when unset, or a table's 1-based number (task.348).
+   CLT="{roadmapChangeLogTable}"
+   case "$FILE$ID$BRANCH$PR$PR_URL$DETAIL$BASE$CL$CLT" in *'{'*) echo "HALT: substitute every input into this block"; exit 1 ;; esac
+   # Arrays, never a ${X:+…} expansion: zsh does not split one (obs #202).
+   CL_ARGS=(); LF_ARGS=(); ADD=("$FILE")
+   if [ -n "$CL" ]; then
+     CL_ARGS=(--change-log "$CL")
+     [ "$CL" = none ] || { LF_ARGS=(--log-file "$CL"); ADD+=("$CL"); }
+     case "$CL" in none) ;; *) [ -z "$CLT" ] || CL_ARGS+=(--change-log-table "$CLT") ;; esac
+   fi
+   MAIN=$(cd "$(git rev-parse --git-common-dir)/.." && pwd -P) || { echo "HALT: the main tree could not be found"; exit 1; }
+   REFS="$MAIN/.agents/skills/develop-batch/references"
+   STATE_FILE="$MAIN/.claude/state/develop-batch.state.json"
+   NOTE="$MAIN/.claude/state/tick-note.md"; CHANGE="$MAIN/.claude/state/tick-change.md"
+   [ "$(git rev-parse --abbrev-ref HEAD)" = "$BRANCH" ] \
+     || { echo "HALT: this is not $ID's worktree — HEAD is not $BRANCH; run the block in the item's worktree"; exit 1; }
+   [ -z "$(git status --porcelain --untracked-files=no)" ] \
+     || { echo "HALT: the worktree's tracked tree is dirty — commit or discard before the in-PR tick"; exit 1; }
+   PROBE=$(command node "$REFS/tick-in-pr.js" probe --branch "$BRANCH" --source roadmap \
+     --file "$FILE" "${LF_ARGS[@]}" --item "$ID" --pr "$PR" --json); RC=$?
+   echo "$PROBE"
+   [ "$RC" -eq 0 ] || { echo "HALT: tick-in-pr.js probe answered $(printf '%s' "$PROBE" | jq -r '.reason // "nothing"') — the owner decides"; exit 1; }
+   case "$(printf '%s' "$PROBE" | jq -r '.reason')" in
+     none)
+       # Origin must be HEAD or behind it (develop-next Step 3, CR-501 and CR-601).
+       if ! git merge-base --is-ancestor "origin/$BRANCH" HEAD; then
+         echo "Only on origin/$BRANCH:"; git log --oneline "HEAD..origin/$BRANCH"
+         echo "Only on local $BRANCH:"; git log --oneline "origin/$BRANCH..HEAD"
+         echo "HALT: origin/$BRANCH carries commits local $BRANCH lacks — nothing ticked. If they are the pre-rebase copies of the local commits above (a rebase that was never pushed), the owner force-pushes local with --force-with-lease to origin/$BRANCH and re-runs; otherwise someone else pushed, and their commits need review first"
+         exit 1
+       fi
+       NR=$(command node "$REFS/tick-in-pr.js" needs-rebase --base "$BASE" --file "$FILE" "${LF_ARGS[@]}" --json); echo "$NR"
+       case "$(printf '%s' "$NR" | jq -r '.reason // empty')" in
+         fresh) ;;
+         stale)
+           git rebase -q "origin/$BASE" \
+             || { git rebase --abort; echo "HALT: the rebase onto origin/$BASE conflicts — the owner resolves it; nothing ticked"; exit 1; }
+           [ "$(bash "$REFS/push-policy.sh" --site tick-in-pr)" = defer ] \
+             || git push -q --force-with-lease="$BRANCH" origin "HEAD:$BRANCH" \
+             || { echo "HALT: the rebased branch could not be pushed — the owner pushes it (git push --force-with-lease origin HEAD:$BRANCH) and re-runs"; exit 1; } ;;
+         *) echo "HALT: tick-in-pr.js needs-rebase could not read origin/$BASE — nothing ticked"; exit 1 ;;
+       esac
+       command node "$REFS/roadmap-tick.js" --file "$FILE" --item "$ID" --pr "$PR" --pr-url "$PR_URL" \
+         --detail "$DETAIL" --note-file "$NOTE" \
+         --change-file "$CHANGE" --author Claude --wording accepted \
+         "${CL_ARGS[@]}" --json; RC=$?
+       rm -f "$NOTE" "$CHANGE"
+       [ "$RC" -eq 0 ] || { echo "HALT: roadmap-tick.js refused (exit $RC) — nothing committed. On partial-write, the log file is written and uncommitted: discard it (git checkout -- the roadmapChangeLog file), then resume. Never tick by hand"; exit 1; }
+       git add "${ADD[@]}" && git commit -q -m "docs(roadmap): tick $ID [x] — accepted in PR #$PR" \
+         || { echo "HALT: the tick commit failed"; exit 1; }
+       SHA=$(git rev-parse HEAD) ;;
+     on-branch|on-branch-unpushed)
+       SHA=$(printf '%s' "$PROBE" | jq -r '.sha')
+       [ "$(git rev-parse HEAD)" = "$SHA" ] || git merge -q --ff-only "$SHA" \
+         || { echo "HALT: local $BRANCH could not fast-forward to the tick $SHA"; exit 1; } ;;
+     *) echo "HALT: unexpected probe answer"; exit 1 ;;
+   esac
+   [ "$(bash "$REFS/push-policy.sh" --site tick-in-pr)" = defer ] || git push -q origin "HEAD:$BRANCH" \
+     || { echo "HALT: the tick commit could not be pushed to $BRANCH — tickCommit not recorded"; exit 1; }
+   jq --arg id "$ID" --arg s "$SHA" '(.items[] | select(.id == $id) | .tickCommit) = $s' \
+     "$STATE_FILE" > "$STATE_FILE.tmp" && mv "$STATE_FILE.tmp" "$STATE_FILE" \
+     || { rm -f "$STATE_FILE.tmp"; echo "HALT: tickCommit could not be recorded"; exit 1; }
+   echo "in-PR tick: $SHA on $BRANCH"
+   ```
+   A `HALT` from this block halts **this item** (`halted: true`, `tickCommit` as recorded), and the
+   lane continues with the next one. Then item 2, on the new head.
 2. **Verify green** (all must hold, else HALT this item and continue):
    - Document frontmatter `accepted` **and** the QA gate is not `FAIL` **and** the gate's
      `top_issues[]` holds no entry still `open`. `accepted` is `/finalise`'s verdict and it
@@ -612,6 +775,50 @@ merge gate (Step 3) and acceptance record (Step 4) verbatim per item:
    The merge is judged by the PR's state, never by `gh pr merge`'s exit status — the rule is
    stated once, in `develop-next` Step 3, beside its Bitbucket parsing note. On merge failure
    (the PR is not `MERGED`: a conflict, protection): mark the item `halted`, report, continue.
+   **Under `tickVia: in-task-pr` with the item's `tickCommit` set, ask about the refusal first** —
+   `develop-next` Step 3's merge-refusal rule, run in the item's worktree. `WAIT` → back to the CI
+   wait, then merge again. `RETICK` → run item 1a's tick block again (its `probe` now answers `none`
+   and its `needs-rebase` `fresh`), then go back to item 2: CI and the quality gate run again on the
+   new head before the merge. Anything else, or a second refusal, halts the item.
+   ```bash
+   # develop-batch Step 3.3, in-PR merge refusal. RUN IN THE ITEM'S WORKTREE. INPUTS: every {…}.
+   PR="{pr}"; BASE="{baseBranch}"; FILE="{roadmapPath}"; BRANCH="{prBranch}"; ID="{id}"
+   CL="{roadmapChangeLog}"   # developNext.roadmapChangeLog (task.341)
+   case "$PR$BASE$FILE$BRANCH$ID$CL" in *'{'*) echo "HALT: substitute every input into this block"; exit 1 ;; esac
+   LF_ARGS=()   # an array, never ${X:+…} (zsh, obs #202); only a log path adds one
+   case "$CL" in ""|none) ;; *) LF_ARGS=(--log-file "$CL") ;; esac
+   MAIN=$(cd "$(git rev-parse --git-common-dir)/.." && pwd -P) || { echo "HALT: the main tree could not be found"; exit 1; }
+   REFS="$MAIN/.agents/skills/develop-batch/references"
+   STATE_FILE="$MAIN/.claude/state/develop-batch.state.json"
+   source "$REFS/resolve-platform.sh" || exit 1
+   [ "$(git rev-parse --abbrev-ref HEAD)" = "$BRANCH" ] \
+     || { echo "HALT: this is not $ID's worktree — HEAD is not $BRANCH"; exit 1; }
+   ITEM_Q='.items[] | select(.id == $id)'
+   SHA=$(jq -r --arg id "$ID" "$ITEM_Q | .tickCommit // empty" "$STATE_FILE")
+   [ -n "$SHA" ] || { echo "HALT: the merge was refused and no tick commit is recorded for $ID"; exit 1; }
+   ANSWER=$(command node "$REFS/tick-in-pr.js" refusal --pr "$PR" --base "$BASE" --file "$FILE" \
+     "${LF_ARGS[@]}" --vcs "$VCS" --json); echo "$ANSWER"
+   case "$(printf '%s' "$ANSWER" | jq -r '.reason // empty')" in
+     wait) echo "WAIT: required checks are pending — return to the CI wait, then merge again; the retry is not spent"; exit 0 ;;
+     retick) ;;
+     *) echo "HALT: the merge refusal is not one a re-tick cures — the item keeps tickCommit and merged: false"; exit 1 ;;
+   esac
+   [ "$(jq -r --arg id "$ID" "$ITEM_Q | .tickRetried // false" "$STATE_FILE")" != true ] \
+     || { echo "HALT: refused again, and $ID's one automatic re-tick is already spent (tickRetried: true) — the owner resolves the branch"; exit 1; }
+   # Spend the retry BEFORE acting on it, so a crash cannot spend it twice.
+   jq --arg id "$ID" "($ITEM_Q | .tickRetried) = true" "$STATE_FILE" > "$STATE_FILE.tmp" && mv "$STATE_FILE.tmp" "$STATE_FILE" \
+     || { rm -f "$STATE_FILE.tmp"; echo "HALT: tickRetried could not be recorded"; exit 1; }
+   command node "$REFS/tick-in-pr.js" drop --commit "$SHA" --file "$FILE" "${LF_ARGS[@]}" --json \
+     || { echo "HALT: tick-in-pr.js drop refused — nothing was reset"; exit 1; }
+   git fetch -q origin "$BASE" || { echo "HALT: could not fetch origin/$BASE"; exit 1; }
+   git rebase -q "origin/$BASE" \
+     || { git rebase --abort; echo "HALT: the rebase onto origin/$BASE conflicts outside the tick — the owner resolves it"; exit 1; }
+   [ "$(bash "$REFS/push-policy.sh" --site tick-in-pr)" = defer ] || git push -q --force-with-lease="$BRANCH" origin "HEAD:$BRANCH" \
+     || { echo "HALT: the rebased branch could not be pushed — the owner pushes it (git push --force-with-lease origin HEAD:$BRANCH) and re-runs; the tick block then re-ticks"; exit 1; }
+   jq --arg id "$ID" "($ITEM_Q | .tickCommit) = null" "$STATE_FILE" > "$STATE_FILE.tmp" && mv "$STATE_FILE.tmp" "$STATE_FILE" \
+     || { rm -f "$STATE_FILE.tmp"; echo "HALT: tickCommit could not be cleared"; exit 1; }
+   echo "RETICK: rebased onto origin/$BASE without the tick"
+   ```
    Mark `merged: true`. Every batch PR targets `<baseBranch>` directly: the selector keeps
    `epic-integration` stories, whose PRs target their epic's integration branch, out of a
    batch (bug.18).
@@ -649,13 +856,35 @@ merge gate (Step 3) and acceptance record (Step 4) verbatim per item:
    `.agents/skills/develop-batch/references/` (`references/tick-pr.sh`): `start` before the edit, `open`
    in place of the push, then `merge`, which runs the quality gate itself, **before the next item's
    rebase**; `landed`, and `finish` when there is nothing to commit, as that section says. A refused
-   merge halts the item with `merged: true, ticked: false`. **`developNext.tickVia: in-task-pr`** is not
-   supported in a batch yet (task 336): ask the engine, log its answer, and take the `pr` route as above.
+   merge halts the item with `merged: true, ticked: false`. **`developNext.tickVia: in-task-pr`**: the
+   tick normally arrived with the merge (item 1a). Confirm it on the base rather than trust a flag, as
+   `develop-next` Step 4's in-task-pr block does. Run it in the main tree after the pull:
    ```bash
-   command node .agents/skills/develop-batch/references/tick-in-pr.js route --tick-via in-task-pr \
-     --skill develop-batch --json   # → {"reason":"pr","why":"batch-unsupported",…}: log it, tick via `pr`
+   # develop-batch Step 3.5, in-task-pr: did the tick arrive with the merge? INPUTS: every {…}.
+   FILE="{roadmapPath}"; ID="{id}"; PR="{pr}"; PR_URL="{prUrl}"
+   CL="{roadmapChangeLog}"   # developNext.roadmapChangeLog: empty, none, or a path (task.341)
+   CLT="{roadmapChangeLogTable}"   # developNext.roadmapChangeLogTable: empty, or a table's number (task.348)
+   case "$FILE$ID$PR$PR_URL$CL$CLT" in *'{'*) echo "HALT: substitute every input into this block"; exit 1 ;; esac
+   CL_ARGS=(); [ -z "$CL" ] || CL_ARGS=(--change-log "$CL")   # an array, never ${X:+…} (zsh, obs #202)
+   case "$CL" in ""|none) ;; *) [ -z "$CLT" ] || CL_ARGS+=(--change-log-table "$CLT") ;; esac
+   STATE_FILE=.claude/state/develop-batch.state.json
+   OUT=$(command node .agents/skills/develop-batch/references/roadmap-tick.js --file "$FILE" --item "$ID" \
+     --pr "$PR" --pr-url "$PR_URL" "${CL_ARGS[@]}" --check --json); RC=$?
+   echo "$OUT"
+   REASON=$(printf '%s' "$OUT" | jq -r '.reason // empty' 2>/dev/null)
+   case "$RC:$REASON" in
+     0:already)
+       jq --arg id "$ID" '(.items[] | select(.id == $id) | .ticked) = true' "$STATE_FILE" > "$STATE_FILE.tmp" \
+         && mv "$STATE_FILE.tmp" "$STATE_FILE" \
+         || { rm -f "$STATE_FILE.tmp"; echo "HALT: ticked could not be recorded for $ID"; exit 1; }
+       echo "TICKED: the in-PR tick for $ID arrived with the merge — no second tick" ;;
+     0:would-tick|0:would-complete|0:would-tick-no-log)
+       echo "ROUTE pr: no in-PR tick for $ID reached the base — tick it through the pr route below, in the merged wording" ;;
+     *) echo "HALT: roadmap-tick.js --check answered ${REASON:-nothing} (exit $RC) — $ID keeps merged: true, ticked: false"; exit 1 ;;
+   esac
    ```
-   Then:
+   `TICKED` → this item is done; go to the next item. `ROUTE pr` → take the `pr` route as above and
+   copy the `ROUTE pr:` line into the run report. Then, under `push`, `pr`, and `ROUTE pr`:
    - **`source: roadmap`** — tick the row and append its Change Log row with `roadmap-tick.js`,
      exactly as `develop-next` Step 4 § `item.source` = `roadmap` step 1 says (the two Write-tool
      files, the fenced block, and what each `reason` routes to), with the script at

@@ -1,0 +1,657 @@
+/**
+ * develop-batch's in-PR tick blocks (task.336), RUN as written.
+ *
+ * The blocks that call `tick-in-pr.js` (Step 0.1's tick reconcile, Step 3.1a's
+ * route and tick, Step 3.3's merge refusal) and Step 3.5's `roadmap-tick.js
+ * --check` confirm are extracted from skills/develop-batch/SKILL.md and run
+ * with `bash -u` in a temporary repository shaped like a batch: a main tree, a
+ * bare `origin`, and one linked worktree per item, holding that item's branch.
+ * The engines are the real ones, copied into the main tree's
+ * `.agents/skills/develop-batch/references/`; only the forge (`gh`),
+ * `push-policy.sh` and `resolve-platform.sh` are stubbed. No assertion greps the
+ * SKILL.md: each one reads what the blocks did to the repositories and the run
+ * state.
+ *
+ * Run via: node --test shared/resources/tests/tick-in-pr-batch-blocks.test.mjs
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+  chmodSync,
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { neverRan, spawnBudget } from "../spawn-budget.mjs";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const RES = resolve(HERE, "..");
+const REPO_ROOT = resolve(RES, "..", "..");
+const SKILL = join(REPO_ROOT, "skills", "develop-batch", "SKILL.md");
+const SELECTOR = join(REPO_ROOT, "skills/develop-next/scripts/select-next.mjs");
+const BUDGET = spawnBudget("TICK_IN_PR_BATCH_BLOCKS");
+const ROADMAP = "docs/development/roadmap.md";
+const STATE = ".claude/state/develop-batch.state.json";
+const ITEMS = [
+  { id: "T1", pr: 7, branch: "feature/task.1.x", dir: ".worktrees/batch-t1" },
+  { id: "T2", pr: 8, branch: "feature/task.2.y", dir: ".worktrees/batch-t2" },
+];
+
+const GIT_ENV = {
+  ...process.env,
+  GIT_CONFIG_GLOBAL: "/dev/null",
+  GIT_CONFIG_SYSTEM: "/dev/null",
+  GIT_AUTHOR_NAME: "t",
+  GIT_AUTHOR_EMAIL: "t@example.com",
+  GIT_COMMITTER_NAME: "t",
+  GIT_COMMITTER_EMAIL: "t@example.com",
+};
+delete GIT_ENV.VCS;
+const git = (cwd, ...args) =>
+  execFileSync(
+    "git",
+    ["-c", "maintenance.auto=false", "-c", "gc.auto=0", ...args],
+    { cwd, env: GIT_ENV, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+  ).trim();
+
+/** Every fenced bash block of the SKILL.md, de-indented, with its section. */
+function allBlocks() {
+  const skill = readFileSync(SKILL, "utf8");
+  const step3 = skill.indexOf("## Step 3 — Serial finalize lane");
+  const step4 = skill.indexOf("\n## Step 4", step3);
+  return [...skill.matchAll(/^( *)```bash\n([\s\S]*?)^ *```$/gm)].map((m) => ({
+    inStep3: m.index > step3 && m.index < step4,
+    inStep0: m.index < skill.indexOf("## Step 1 — Select the batch"),
+    body: m[2]
+      .split("\n")
+      .map((l) => (l.startsWith(m[1]) ? l.slice(m[1].length) : l))
+      .join("\n"),
+  }));
+}
+
+/** The blocks under test, by name — exactly one each, or the test fails (non-vacuity floor). */
+function blocks() {
+  const all = allBlocks();
+  const one = (name, pred) => {
+    const b = all.filter(pred);
+    assert.equal(b.length, 1, `exactly one develop-batch block: ${name}`);
+    return b[0].body;
+  };
+  const runs = (cmd) => (x) =>
+    new RegExp(`tick-in-pr\\.js"? ${cmd} `).test(x.body);
+  return {
+    reconcile: one(
+      "Step 0 probe reconcile",
+      (x) => x.inStep0 && runs("probe")(x),
+    ),
+    route: one("Step 3 route", (x) => x.inStep3 && runs("route")(x)),
+    tick: one("Step 3 tick", (x) => x.inStep3 && runs("probe")(x)),
+    refusal: one("Step 3 refusal", (x) => x.inStep3 && runs("refusal")(x)),
+    confirm: one(
+      "Step 3.5 --check confirm",
+      (x) => x.inStep3 && /roadmap-tick\.js[\s\S]*--check --json/.test(x.body),
+    ),
+  };
+}
+
+/** Step 0.1's merge reconcile (unchanged by task.336, no inputs): it answers state (f). */
+function mergeReconcileBlock() {
+  const b = allBlocks().filter(
+    (x) => x.inStep0 && /gh pr view "\$PR_NUMBER" --json state/.test(x.body),
+  );
+  assert.equal(
+    b.length,
+    1,
+    "exactly one develop-batch Step 0 merge reconcile block",
+  );
+  return b[0].body;
+}
+
+const roadmapText = (versioned) =>
+  [
+    "# Roadmap",
+    "",
+    "## PHASE 1 — test",
+    "",
+    "- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md",
+    "- [ ] **T2** Second thing · deps: none · /develop-task docs/tasks/task.2.y/task.2.y.md",
+    "",
+    "## Change Log",
+    "",
+    versioned ? "| Date | Version | Change |" : "| Date | Change |",
+    versioned ? "| --- | --- | --- |" : "| --- | --- |",
+    versioned
+      ? "| 2026-01-01 | 1.0 | Roadmap created |"
+      : "| 2026-01-01 | Roadmap created |",
+    "",
+  ].join("\n");
+
+function fixture(t, { versioned = true } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), "tick-in-pr-batch-blocks-"));
+  t.after(() =>
+    rmSync(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 5,
+      retryDelay: 100,
+    }),
+  );
+  const up = join(dir, "up.git");
+  const main = join(dir, "main");
+  const bin = join(dir, "bin");
+  mkdirSync(bin);
+  git(dir, "init", "-q", "--bare", "-b", "develop", up);
+  git(dir, "init", "-q", "-b", "develop", main);
+  git(main, "remote", "add", "origin", up);
+  writeFileSync(
+    join(main, ".git/info/exclude"),
+    "skills/\n.agents/\n.claude/\n.worktrees/\n",
+  );
+  mkdirSync(join(main, "skills/develop-next/scripts"), { recursive: true });
+  symlinkSync(
+    SELECTOR,
+    join(main, "skills/develop-next/scripts/select-next.mjs"),
+  );
+  const refs = join(main, ".agents/skills/develop-batch/references");
+  mkdirSync(refs, { recursive: true });
+  for (const f of readdirSync(RES).filter((n) => n.endsWith(".js")))
+    copyFileSync(join(RES, f), join(refs, f));
+  const policy = join(refs, "push-policy.sh");
+  writeFileSync(policy, "echo push\n");
+  writeFileSync(join(refs, "resolve-platform.sh"), "VCS=github\n");
+  mkdirSync(join(main, "docs/development"), { recursive: true });
+  writeFileSync(join(main, ROADMAP), roadmapText(versioned));
+  writeFileSync(join(main, "work.txt"), "base\n");
+  git(main, "add", "-A");
+  git(main, "commit", "-q", "-m", "base");
+  git(main, "push", "-q", "-u", "origin", "develop");
+  for (const it of ITEMS) {
+    git(main, "branch", "-q", it.branch, "develop");
+    git(main, "worktree", "add", "-q", it.dir, it.branch);
+    const wt = join(main, it.dir);
+    writeFileSync(join(wt, `${it.id}.txt`), `${it.id}'s work\n`);
+    git(wt, "add", "-A");
+    git(wt, "commit", "-q", "-m", `${it.id} work`);
+    git(wt, "push", "-q", "-u", "origin", it.branch);
+  }
+  mkdirSync(join(main, ".claude/state"), { recursive: true });
+  writeFileSync(
+    join(main, STATE),
+    JSON.stringify({
+      schemaVersion: 2,
+      items: ITEMS.map((it) => ({
+        id: it.id,
+        source: "roadmap",
+        dir: it.dir,
+        branch: it.branch,
+        prNumber: it.pr,
+        pipelineDone: true,
+        merged: false,
+        ticked: false,
+        halted: false,
+      })),
+    }),
+  );
+  const mergeState = join(dir, "merge-state");
+  writeFileSync(mergeState, "CLEAN\n");
+  // PR numbers the platform reports MERGED, one per line (`gh pr view <n> --json state`).
+  const mergedPrs = join(dir, "merged-prs");
+  writeFileSync(mergedPrs, "");
+  writeFileSync(
+    join(bin, "gh"),
+    [
+      "#!/bin/sh",
+      'case "$*" in',
+      `  *mergeStateStatus*) cat "${mergeState}" ;;`,
+      `  "pr view "*" --json state"*) if grep -qx "$3" "${mergedPrs}"; then echo MERGED; else echo OPEN; fi ;;`,
+      "  *) exit 3 ;;",
+      "esac",
+      "",
+    ].join("\n"),
+  );
+  chmodSync(join(bin, "gh"), 0o755);
+  const env = { ...GIT_ENV, PATH: `${bin}:${process.env.PATH}` };
+  const sh = (block, cwd = main) => {
+    let r;
+    for (let i = 0; i <= BUDGET.retries; i += 1) {
+      r = spawnSync("bash", ["-u", "-c", block], {
+        cwd,
+        env,
+        encoding: "utf8",
+        timeout: BUDGET.timeoutMs,
+      });
+      if (!neverRan(r)) break;
+    }
+    return { code: r.status, out: r.stdout, err: r.stderr };
+  };
+  const item = (id) => ITEMS.find((x) => x.id === id);
+  const wt = (id) => join(main, item(id).dir);
+  const bind = (b, id, over = {}) => {
+    const it = item(id);
+    const map = {
+      "{prBase}": "develop",
+      "{baseBranch}": "develop",
+      "{roadmapPath}": ROADMAP,
+      "{id}": it.id,
+      "{prBranch}": it.branch,
+      "{pr}": String(it.pr),
+      "{prUrl}": `https://example.invalid/pr/${it.pr}`,
+      "{detail}": "QA PASS 95/100",
+      "{roadmapChangeLog}": "",
+      "{roadmapChangeLogTable}": "",
+      ...over,
+    };
+    return Object.entries(map).reduce((s, [k, v]) => s.replaceAll(k, v), b);
+  };
+  const writeTickFiles = (id) => {
+    writeFileSync(
+      join(main, ".claude/state/tick-change.md"),
+      `Landed ${id}.\n`,
+    );
+    writeFileSync(join(main, ".claude/state/tick-note.md"), "");
+  };
+  const state = () => JSON.parse(readFileSync(join(main, STATE), "utf8"));
+  const entry = (id) => state().items.find((x) => x.id === id);
+  const setEntry = (id, patch) => {
+    const s = state();
+    Object.assign(
+      s.items.find((x) => x.id === id),
+      patch,
+    );
+    writeFileSync(join(main, STATE), JSON.stringify(s));
+  };
+  /** The platform's merge of an item PR into the base, then the main tree's pull. */
+  const merge = (id) => {
+    git(main, "fetch", "-q", "origin");
+    git(
+      main,
+      "merge",
+      "-q",
+      "--no-ff",
+      "-m",
+      `Merge ${id}`,
+      `origin/${item(id).branch}`,
+    );
+    git(main, "push", "-q", "origin", "develop");
+    writeFileSync(
+      mergedPrs,
+      `${readFileSync(mergedPrs, "utf8")}${item(id).pr}\n`,
+    );
+  };
+  /** Step 3.1: rebase the item onto the base tip in its worktree, and push. */
+  const rebase = (id) => {
+    git(wt(id), "fetch", "-q", "origin");
+    git(wt(id), "rebase", "-q", "origin/develop");
+    git(
+      wt(id),
+      "push",
+      "-q",
+      "--force-with-lease",
+      "origin",
+      `HEAD:${item(id).branch}`,
+    );
+  };
+  const tick = (id) => {
+    writeTickFiles(id);
+    return sh(bind(blocks().tick, id), wt(id));
+  };
+  const originRoadmap = () => git(up, "show", `develop:${ROADMAP}`);
+  const tickBranches = () =>
+    [
+      git(main, "branch", "--list", "docs/*-tick-*"),
+      git(up, "branch", "--list", "docs/*-tick-*"),
+    ]
+      .join("")
+      .trim();
+  return {
+    dir,
+    up,
+    main,
+    policy,
+    mergeState,
+    sh,
+    bind,
+    wt,
+    item,
+    tick,
+    merge,
+    rebase,
+    state,
+    entry,
+    setEntry,
+    originRoadmap,
+    tickBranches,
+    g: (id, ...a) => git(wt(id), ...a),
+  };
+}
+
+const leadRows = (text, id, pr) =>
+  text.split("\n").filter((l) => l.includes(`**${id} accepted, PR #${pr}**`));
+const tickedRow = (text, id) =>
+  text
+    .split("\n")
+    .filter((l) => new RegExp(`^- \\[x\\] \\*\\*${id}\\*\\*`).test(l));
+
+test("each batch block HALTs on an unsubstituted input, before any engine runs", (t) => {
+  const f = fixture(t);
+  const before = JSON.stringify(f.state());
+  for (const [name, b] of Object.entries(blocks())) {
+    const cwd =
+      name === "tick" || name === "refusal" || name === "route"
+        ? f.wt("T1")
+        : f.main;
+    const r = f.sh(b, cwd);
+    assert.equal(r.code, 1, name);
+    assert.match(r.out, /HALT: /, name);
+  }
+  assert.equal(JSON.stringify(f.state()), before);
+});
+
+test("route, bound for develop-batch: answers in-task-pr for a PR on the base", (t) => {
+  const f = fixture(t);
+  const r = f.sh(f.bind(blocks().route, "T1"), f.wt("T1"));
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.equal(JSON.parse(r.out).reason, "in-task-pr");
+});
+
+for (const versioned of [true, false])
+  test(`two-item serial batch (${versioned ? "versioned" : "no Version column — control"}): two ticked rows, two Change Log rows, no tick branch, each tick the pushed head`, (t) => {
+    const f = fixture(t, { versioned });
+    // Item 1: tick in its worktree; the tick is the pushed head, only T1's tickCommit is written.
+    let r = f.tick("T1");
+    assert.equal(r.code, 0, r.out + r.err);
+    const t1 = f.g("T1", "rev-parse", "HEAD");
+    assert.equal(
+      git(f.up, "rev-parse", `refs/heads/${f.item("T1").branch}`),
+      t1,
+      "pushed",
+    );
+    assert.equal(f.entry("T1").tickCommit, t1);
+    assert.equal(
+      f.entry("T2").tickCommit,
+      undefined,
+      "the other item is untouched",
+    );
+    assert.deepEqual(
+      f.g("T1", "diff", "--name-only", "HEAD^", "HEAD").split("\n"),
+      [ROADMAP],
+    );
+    f.merge("T1");
+    r = f.sh(f.bind(blocks().confirm, "T1"));
+    assert.equal(r.code, 0, r.out + r.err);
+    assert.match(r.out, /^TICKED: /m);
+    assert.equal(f.entry("T1").ticked, true);
+    // Item 2: Step 3.1 rebases it onto the new base (T1's code and tick), so item 1a answers fresh.
+    f.rebase("T2");
+    r = f.tick("T2");
+    assert.equal(r.code, 0, r.out + r.err);
+    assert.match(r.out, /"reason":"fresh"/);
+    assert.equal(
+      f.g("T2", "merge-base", "HEAD", "origin/develop"),
+      git(f.up, "rev-parse", "refs/heads/develop"),
+      "item 2 sits on the base tip that carries item 1",
+    );
+    const t2 = f.g("T2", "rev-parse", "HEAD");
+    assert.equal(
+      git(f.up, "rev-parse", `refs/heads/${f.item("T2").branch}`),
+      t2,
+      "pushed",
+    );
+    f.merge("T2");
+    r = f.sh(f.bind(blocks().confirm, "T2"));
+    assert.equal(r.code, 0, r.out + r.err);
+    assert.equal(f.entry("T2").ticked, true);
+    const text = f.originRoadmap();
+    assert.equal(tickedRow(text, "T1").length, 1);
+    assert.equal(tickedRow(text, "T2").length, 1);
+    assert.equal(leadRows(text, "T1", 7).length, 1);
+    assert.equal(leadRows(text, "T2", 8).length, 1);
+    if (versioned) {
+      const v = (id, pr) => leadRows(text, id, pr)[0].split("|")[2].trim();
+      // Item 2's version is derived after item 1's tick reached its base: strictly later.
+      assert.ok(
+        Number(v("T2", 8)) > Number(v("T1", 7)),
+        `T1 ${v("T1", 7)}, T2 ${v("T2", 8)}`,
+      );
+    }
+    assert.equal(f.tickBranches(), "", "no docs/*-tick-* branch");
+    assert.doesNotMatch(
+      git(f.main, "status", "--porcelain", "--untracked-files=no"),
+      /\S/,
+    );
+  });
+
+test("state (c): resume after the tick was pushed, before tickCommit was recorded — Step 0 records it, the tick block writes no second row", (t) => {
+  const f = fixture(t);
+  assert.equal(f.tick("T1").code, 0);
+  const sha = f.g("T1", "rev-parse", "HEAD");
+  f.setEntry("T1", { tickCommit: null }); // the crash: the flag write never happened
+  const r = f.sh(f.bind(blocks().reconcile, "T1"));
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.equal(f.entry("T1").tickCommit, sha);
+  assert.match(
+    r.out,
+    /^T2: no tick on feature\/task\.2\.y$/m,
+    "T2 was probed, not skipped",
+  );
+  assert.equal(f.entry("T2").tickCommit, undefined, "T2 has no tick: none");
+  assert.equal(f.tick("T1").code, 0);
+  assert.equal(f.g("T1", "rev-parse", "HEAD"), sha, "no second tick commit");
+  f.merge("T1");
+  assert.equal(leadRows(f.originRoadmap(), "T1", 7).length, 1);
+});
+
+test("state (d): tickCommit recorded, merge not yet run — re-running the tick block (the lane resuming at verify) writes no second tick", (t) => {
+  const f = fixture(t);
+  assert.equal(f.tick("T1").code, 0);
+  const sha = f.g("T1", "rev-parse", "HEAD");
+  assert.equal(f.entry("T1").tickCommit, sha);
+  const r = f.tick("T1");
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, /"reason":"on-branch"/);
+  assert.equal(f.g("T1", "rev-parse", "HEAD"), sha, "no second tick commit");
+  assert.equal(f.entry("T1").tickCommit, sha);
+  f.merge("T1");
+  const text = f.originRoadmap();
+  assert.equal(tickedRow(text, "T1").length, 1);
+  assert.equal(leadRows(text, "T1", 7).length, 1);
+});
+
+test("state (b): a tick committed and never pushed — Step 0 records it, the tick block pushes it, one row", (t) => {
+  const f = fixture(t);
+  writeFileSync(f.policy, "echo defer\n");
+  assert.equal(f.tick("T1").code, 0);
+  const sha = f.g("T1", "rev-parse", "HEAD");
+  assert.notEqual(
+    git(f.up, "rev-parse", `refs/heads/${f.item("T1").branch}`),
+    sha,
+    "not pushed",
+  );
+  f.setEntry("T1", { tickCommit: null });
+  writeFileSync(f.policy, "echo push\n");
+  let r = f.sh(f.bind(blocks().reconcile, "T1"));
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, /on-branch-unpushed/);
+  assert.equal(f.entry("T1").tickCommit, sha);
+  r = f.tick("T1");
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.equal(
+    git(f.up, "rev-parse", `refs/heads/${f.item("T1").branch}`),
+    sha,
+    "pushed now",
+  );
+  assert.equal(
+    leadRows(readFileSync(join(f.wt("T1"), ROADMAP), "utf8"), "T1", 7).length,
+    1,
+  );
+});
+
+test("state (a): an uncommitted tick edit in a worktree — Step 0 halts that item only", (t) => {
+  const f = fixture(t);
+  writeFileSync(
+    join(f.wt("T1"), ROADMAP),
+    `${readFileSync(join(f.wt("T1"), ROADMAP), "utf8")}x\n`,
+  );
+  const r = f.sh(f.bind(blocks().reconcile, "T1"));
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.equal(f.entry("T1").halted, true);
+  assert.equal(f.entry("T1").haltKind, "tick-reconcile");
+  assert.match(
+    r.out,
+    /^T2: no tick on feature\/task\.2\.y$/m,
+    "T2 was probed, not skipped",
+  );
+  assert.equal(f.entry("T2").halted, false, "the batch is not sunk");
+});
+
+test("Step 0 reconcile: two items with pushed, unrecorded ticks — both recorded, each to its own entry", (t) => {
+  const f = fixture(t);
+  assert.equal(f.tick("T1").code, 0);
+  assert.equal(f.tick("T2").code, 0);
+  const sha = {
+    T1: f.g("T1", "rev-parse", "HEAD"),
+    T2: f.g("T2", "rev-parse", "HEAD"),
+  };
+  f.setEntry("T1", { tickCommit: null });
+  f.setEntry("T2", { tickCommit: null });
+  const r = f.sh(f.bind(blocks().reconcile, "T1"));
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.equal(f.entry("T1").tickCommit, sha.T1);
+  assert.equal(f.entry("T2").tickCommit, sha.T2);
+});
+
+test("first item, base changed the roadmap since the branch left it: needs-rebase `stale` — rebase, push, one tick on the new base", (t) => {
+  const f = fixture(t);
+  writeFileSync(
+    join(f.main, ROADMAP),
+    `${readFileSync(join(f.main, ROADMAP), "utf8")}\n`,
+  );
+  git(f.main, "commit", "-q", "-am", "roadmap moved");
+  git(f.main, "push", "-q", "origin", "develop");
+  const r = f.tick("T1");
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, /"reason":"stale"/);
+  const head = f.g("T1", "rev-parse", "HEAD");
+  assert.equal(
+    git(f.up, "rev-parse", `refs/heads/${f.item("T1").branch}`),
+    head,
+    "pushed",
+  );
+  assert.equal(
+    f.g("T1", "merge-base", "HEAD", "origin/develop"),
+    git(f.up, "rev-parse", "refs/heads/develop"),
+    "rebased onto the base",
+  );
+  assert.equal(
+    leadRows(readFileSync(join(f.wt("T1"), ROADMAP), "utf8"), "T1", 7).length,
+    1,
+  );
+});
+
+test("state (f): merged on the platform with merged: false — the merge reconcile sets merged, the confirm reads the tick, one row", (t) => {
+  const f = fixture(t);
+  assert.equal(f.tick("T1").code, 0);
+  f.merge("T1"); // the crash: merged on the platform, the flag never written
+  assert.equal(f.entry("T1").merged, false);
+  let r = f.sh(mergeReconcileBlock());
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.equal(f.entry("T1").merged, true);
+  assert.equal(f.entry("T2").merged, false, "T2's PR is open");
+  r = f.sh(f.bind(blocks().confirm, "T1"));
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, /^TICKED: /m);
+  assert.equal(f.entry("T1").ticked, true);
+  assert.equal(
+    leadRows(readFileSync(join(f.main, ROADMAP), "utf8"), "T1", 7).length,
+    1,
+  );
+});
+
+test("state (g): merged, ticked flag lost — the confirm block reads the tick on the base, twice, and never writes a row", (t) => {
+  const f = fixture(t);
+  assert.equal(f.tick("T1").code, 0);
+  f.merge("T1");
+  f.setEntry("T1", { merged: true, ticked: false });
+  const head = git(f.main, "rev-parse", "HEAD");
+  for (let i = 0; i < 2; i += 1) {
+    const r = f.sh(f.bind(blocks().confirm, "T1"));
+    assert.equal(r.code, 0, r.out + r.err);
+    assert.match(r.out, /^TICKED: /m);
+  }
+  assert.equal(f.entry("T1").ticked, true);
+  assert.equal(git(f.main, "rev-parse", "HEAD"), head, "nothing committed");
+  assert.equal(
+    leadRows(readFileSync(join(f.main, ROADMAP), "utf8"), "T1", 7).length,
+    1,
+  );
+});
+
+test("an item merged with no in-PR tick: the confirm block answers ROUTE pr and writes nothing", (t) => {
+  const f = fixture(t);
+  f.merge("T1");
+  const r = f.sh(f.bind(blocks().confirm, "T1"));
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, /^ROUTE pr: /m);
+  assert.notEqual(f.entry("T1").ticked, true);
+});
+
+test("the tick block refuses to run outside the item's worktree", (t) => {
+  const f = fixture(t);
+  const head = git(f.main, "rev-parse", "HEAD");
+  writeFileSync(join(f.main, ".claude/state/tick-change.md"), "x\n");
+  writeFileSync(join(f.main, ".claude/state/tick-note.md"), "");
+  const r = f.sh(f.bind(blocks().tick, "T1"), f.main);
+  assert.equal(r.code, 1);
+  assert.match(r.out, /HALT: this is not T1's worktree/);
+  assert.equal(git(f.main, "rev-parse", "HEAD"), head);
+  assert.equal(f.entry("T1").tickCommit, undefined);
+});
+
+test("states (d)–(e): a refused merge drops, rebases and re-ticks once; a second refusal HALTs with the retry spent", (t) => {
+  const f = fixture(t);
+  assert.equal(f.tick("T1").code, 0);
+  assert.equal(f.tick("T2").code, 0);
+  f.merge("T1"); // T1's tick changes the roadmap on the base: T2's PR now conflicts
+  writeFileSync(f.mergeState, "DIRTY\n");
+  let r = f.sh(f.bind(blocks().refusal, "T2"), f.wt("T2"));
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, /^RETICK: /m);
+  assert.equal(f.entry("T2").tickRetried, true);
+  assert.equal(f.entry("T2").tickCommit, null);
+  assert.equal(f.entry("T1").tickRetried, undefined, "only T2's entry");
+  assert.equal(
+    leadRows(readFileSync(join(f.wt("T2"), ROADMAP), "utf8"), "T2", 8).length,
+    0,
+    "the tick was dropped",
+  );
+  r = f.tick("T2");
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, /"reason":"fresh"/);
+  const sha = f.g("T2", "rev-parse", "HEAD");
+  assert.equal(f.entry("T2").tickCommit, sha);
+  assert.equal(
+    leadRows(readFileSync(join(f.wt("T2"), ROADMAP), "utf8"), "T2", 8).length,
+    1,
+    "one row after the re-tick",
+  );
+  // The base changes the roadmap again: a second refusal a re-tick would cure, but the retry is spent.
+  writeFileSync(
+    join(f.main, ROADMAP),
+    `${readFileSync(join(f.main, ROADMAP), "utf8")}\n`,
+  );
+  git(f.main, "commit", "-q", "-am", "another roadmap edit");
+  git(f.main, "push", "-q", "origin", "develop");
+  r = f.sh(f.bind(blocks().refusal, "T2"), f.wt("T2"));
+  assert.equal(r.code, 1);
+  assert.match(r.out, /already spent/);
+  assert.equal(f.g("T2", "rev-parse", "HEAD"), sha, "nothing reset");
+});
