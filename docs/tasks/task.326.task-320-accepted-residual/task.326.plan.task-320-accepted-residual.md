@@ -33,15 +33,18 @@ Change:
   list) or a type-7 complete tag alone on its line, sets `htmlBlock = true`. A blank line clears it.
   `<pre` is type 1 and ends at `</pre>`, not at a blank line.
 - While `htmlBlock`, open no comment and split no part.
-- Replace `line.startsWith("<!--")` with a test of the line after stripping up to 3 spaces, or a list
-  marker (`- `, `* `, `+ `, `1. `) and its content indent.
+- Keep `line.startsWith("<!--")` for column 0. For a line that opens `<!--` after 1–3 spaces, or after
+  a list marker (`- `, `* `, `+ `, `1. `) and its content indent, open a comment block only when a
+  `-->` stands before the next blank line. A list item's comment ends with the item in CommonMark, and
+  an opener whose only closer is far away must keep the T320-CR-501 answer (`scan-broken`). Every
+  assertion in that test (`finalise-rerun-at-head.test.mjs:1308`) holds unchanged.
 
 Inputs for the tests: `task.320.dod.2.security.cases.22.json` (plan entry 21, cases
 `hostile-opener-inside-a-details-block`, `hostile-opener-inside-a-div-block`,
 `legit-indented-closed-comment-with-a-fence-marker`, `legit-closed-comment-in-a-list-item`), plus the
 QA report 6 variants with `<pre>` and `<table>` and with no later closer.
 
-### Phase 2: `writtenKeys` (`shared/resources/ci-tree-equivalence.js`, read by `topLevelKeys` at `:471`)
+### Phase 2: `writtenKeys` (`shared/resources/ci-tree-equivalence.js:492`, read by `topLevelKeys` at `:509`)
 
 - For a `?` key row, strip ` #…` outside quotes before reading the key.
 - Collect `&name` anchors from top-level key rows and their values (`a: &k ci`). For a `*name` key row,
@@ -59,6 +62,7 @@ Inputs: `task.320.dod.2.security.cases.20.json` and `.21.json` (plan entries 19 
 ## Testing Approach
 
 - Each case red first, against the unmodified engine.
-- Re-run the probe plan:
-  `command node .agents/skills/finalise/references/security-probe-plan.mjs --plan docs/tasks/task.320.task-319-leftover-findings/task.320.dod.2.security.plan.json --record <scratch>/run.json --cases-base <scratch>/cases --repo-root "$(git rev-parse --show-toplevel)" --json`.
+- Re-run the probe plan with the command in the task's Testing Strategy (§8). It copies the 22 cases
+  files into a scratch directory first: the entries name them by `cases_file`, and a `--cases-base`
+  without them refuses every entry while still exiting 0 with `reason: ran` (run at review).
 - Corpus: compare every tracked document's answer with `develop`.

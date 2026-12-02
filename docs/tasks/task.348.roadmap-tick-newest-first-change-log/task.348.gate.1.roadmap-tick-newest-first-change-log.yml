@@ -1,0 +1,81 @@
+schema: 2
+task: 'task.348.roadmap-tick-newest-first-change-log'
+task_title: 'roadmap-tick writes to a newest-first Change Log and a named table'
+gate: CONCERNS
+status_reason: 'Implementation matches the plan and all 17 fixtures pass; one medium documentation defect (the heading with the roadmap own path is refused, not ignored) and one low anchor-collision bug, both reproduced by QA.'
+reviewer: 'QA Engineer'
+head: '4350b2b8ae6da8a22320969ee34739a72227725a'
+updated: '2026-12-01T21:34:20Z'
+
+top_issues:
+  - id: 'T348-QA-1'
+    severity: medium
+    file: 'docs/reference/configuration.md'
+    finding: 'The roadmapChangeLogHeading row says the heading is not passed when roadmapChangeLog is the roadmap own path; the three develop-next blocks do pass it, and roadmap-tick.js refuses that combination as usage (fixture 15), so a config the doc calls harmless HALTs every tick after the merge. origin: code-review CR-1, reproduced by QA.'
+    suggested_action: 'Correct configuration.md and the develop-next paragraph to say the heading with the roadmap own path is refused as usage (the task spec rule), so the operator sets it only with a separate file.'
+    suggested_owner: dev
+    status: open
+  - id: 'T348-QA-2'
+    severity: low
+    file: 'shared/resources/roadmap-tick.js'
+    finding: 'headingAnchors numbers repeats from per-base counts only, so headings "Change Log 1", "Change Log", "Change Log" yield [change-log-1, change-log, change-log-1] (GitHub: change-log-2 for the third); the doc comment claims every anchor is unique. Control: two plain "Change Log" headings give [change-log, change-log-1]. Not on base (headingAnchors is new). origin: code-review CR-2, reproduced by QA.'
+    suggested_action: 'Track every issued slug and, while a candidate is taken, increment its base counter and retry (github-slugger rule); add a fixture for the collision.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 90
+
+evidence:
+  tests_reviewed: 114
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [2, 3]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 12
+    escaped: 0
+    boundary: true
+    boundary_signals: ["refuses"]
+    notes: 'cli: probe of --change-log-heading (run record task.348.qa.1.security.run.json): 12 executed, 0 reproduced, 0 escaped; both legitimate anchors accepted, 10 hostile refused. The NUL case could not be materialised (argv cannot carry NUL) and is recorded as errored.'
+  performance:
+    status: PASS
+    notes: 'Not applicable by the task criteria; headingAnchors and logOrder are linear in the file.'
+  reliability:
+    status: PASS
+    notes: 'Every refusal writes nothing (asserted per fixture); --check agrees with a real run on every fixture.'
+  maintainability:
+    status: PASS
+    notes: 'Header, doc comments and the config reference updated; CR-4 and CR-5 are advisory cleanups.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T348-QA-1 (doc) and T348-QA-2 (anchor collision).'
+      refs: ['docs/reference/configuration.md', 'shared/resources/roadmap-tick.js']
+  future:
+    - action: 'CR-3: a table whose greatest version is at both ends (e.g. two rows both 1.0) is refused; the old nextVersion appended. The task spec chose refusal (fixture 5). Consider a Date-column fallback before refusing.'
+      refs: ['shared/resources/roadmap-tick.js']
+      provenance: by-design
+      remedy: unverified
+    - action: 'CR-4: the anchor slug drops combining marks (\p{M}) and slugs raw Markdown (a linked heading), unlike GitHub; document it or keep \p{M} and strip inline syntax.'
+      refs: ['shared/resources/roadmap-tick.js']
+      remedy: unverified
+    - action: 'CR-5: changeLogByAnchor runs twice per tick; compute the log once.'
+      refs: ['shared/resources/roadmap-tick.js']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T348-QA-1 fixed']

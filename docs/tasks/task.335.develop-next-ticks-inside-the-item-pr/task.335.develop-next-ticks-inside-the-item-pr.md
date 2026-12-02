@@ -9,7 +9,7 @@ status: accepted
 priority: Medium
 risk_level: medium
 created: 2026-11-28
-updated: 2026-11-30
+updated: 2026-12-01
 completed_date: 2026-11-30
 pr_number: 983
 assignee: Claude
@@ -371,7 +371,7 @@ The handoff says "the Rule of Three applies" to this prompt edit. The owner conf
 
 - [x] One PR and one quality-gate run per item under `in-task-pr` (guaranteed)
 - [x] The precondition for the docs-only rule holds: on an un-rebased item the tick commit changes exactly one file, the tick target, which matches the default `ci.docsOnly.patterns`. Held by the `drop` tests (the commit touches only `--file`) and the `needs-rebase` `fresh` test. Whether a real base then skips the CI wait is observed on the first consumer run after merge and is not graded here (§ Notes)
-- [x] A `BLOCKED` merge state waits and never triggers a drop or a rebase; a `DIRTY` or `BEHIND` state triggers exactly one (`tick-in-pr.js refusal` unit tests and the integration tests, both with a stubbed `gh`)
+- [x] A `BLOCKED` merge state waits and never triggers a drop or a rebase; a `DIRTY` or `BEHIND` state triggers at most one, and only when `needs-rebase` answers `stale` (`tick-in-pr.js refusal` unit tests and the integration tests, both with a stubbed `gh`)
 - [x] A rebase happens only when `needs-rebase` answers `stale` (unit test)
 
 ### Code Quality
@@ -579,6 +579,7 @@ All Definition of Done criteria have been verified:
 | 2026-11-30 |  | QA findings fixed — cycle 6 (granted), 1 finding plus 1 advisory (T335-CR-601: no fast-forward onto origin, which HALTs instead; CR-602: the HALT prints both sides and advises a force-push only for an unpushed rebase) | qa-fix |
 | 2026-11-30 |  | QA gate PASS (100/100) — 0 findings | qa-task |
 | 2026-11-30 | 1.4 | DoD passed — accepted (PR #983) | finalise |
+| 2026-12-01 | 1.5 | Criterion #11 amended (approved by the owner): DIRTY/BEHIND triggers "at most one, and only when `needs-rebase` answers `stale`", not "exactly one". The wording went stale with the #12 fix; the code is unchanged (DoD 2 advisory) | owner amendment |
 <!-- change-log-end -->
 
 ## Progress Tracking

@@ -1,0 +1,87 @@
+schema: 2
+task: 'task.326.task-320-accepted-residual'
+task_title: "Task 320's accepted residual is closed"
+gate: FAIL
+status_reason: 'Cycle 5 (safety re-probe, whole branch, last gate of the budget). The cycle-4 fixes hold. Still open: the T320-CR-603 rule reads a 2. line that cannot start a list item as one, so it hides a fence develop read (introduced on this branch). Three more top-level YAML spellings read as the defaults: an anchor after a flow colon, a quoted merge key behind !!merge, and the complex keys ? [ci] and ? - ci. All three are pre-existing at develop and in the T320-CR-602 class. The loop limit is reached. Probe plan 194/0/0, CI green.'
+reviewer: 'QA Engineer'
+head: 'be5734189e324429e4fc65def880a2abda2bf907'
+updated: '2026-12-01T16:29:03Z'
+
+top_issues:
+  - id: 'T326-CR-501'
+    severity: high
+    file: 'shared/resources/finalise-rerun-at-head.js'
+    finding: 'Line 441: opensComment takes any ordered marker as a list item, but CommonMark does not let a marker other than 1. interrupt a paragraph. After a paragraph line, a 2. <!-- c line is paragraph text, and the indented fence below it is a real fence that the scan now hides. Reproduced: Text, then 2. <!-- c with an indented fence and closer, gives none-named at HEAD and scan-broken at develop. The 1. control gives none-named, which is correct (a real item). Introduced by the T320-CR-603 rule on this branch. (code review CR-1, high/high, reproduced by QA)'
+    suggested_action: 'Narrow the list-marker form of the T320-CR-603 relaxation, or delete it, so an opener that is not provably a list item is read as develop reads it.'
+    suggested_owner: dev
+    status: open
+  - id: 'T326-CR-502'
+    severity: high
+    file: 'shared/resources/ci-tree-equivalence.js'
+    finding: 'Line 546: the anchor scan misses an anchor written straight after a flow colon (b: {"x":&k ci}), so *k resolves to an older definition and the file reads as the defaults. Reproduced: enabled true at develop and at HEAD; the plain ci: control reads false. Pre-existing, T320-CR-602 class. (code review CR-2, high/high, reproduced by QA)'
+    suggested_action: 'Turn the top-level key reading into an allow-list: refuse every top-level row that is not a plain or quoted scalar key the reader can see.'
+    suggested_owner: dev
+    status: open
+  - id: 'T326-CR-503'
+    severity: high
+    file: 'shared/resources/ci-tree-equivalence.js'
+    finding: 'Line 525: the merge-key refusal matches only an unquoted <<, so !!merge "<<": *b reads as the defaults where js-yaml merges it. Reproduced: enabled true at develop and at HEAD. Pre-existing, T320-CR-602 class. (code review CR-3, high/high, reproduced by QA)'
+    suggested_action: 'The allow-list of T326-CR-502 covers it: a tagged key is not a plain scalar key.'
+    suggested_owner: dev
+    status: open
+  - id: 'T326-CR-504'
+    severity: medium
+    file: 'shared/resources/ci-tree-equivalence.js'
+    finding: 'Line 517: the ? refusal lists the shapes it refuses, so ? [ci] and ? - ci read as no key. Reproduced: enabled true at develop and at HEAD. Pre-existing, T320-CR-602 class. (code review CR-4, medium/high, reproduced by QA)'
+    suggested_action: 'The allow-list of T326-CR-502 covers it.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 50
+
+evidence:
+  tests_reviewed: 9395
+  phases_verified: '3/3'
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [1, 2]
+
+nfr_validation:
+  security:
+    status: FAIL
+    evidence: measured
+    probes_executed: 194
+    escaped: 0
+    boundary: true
+    boundary_signals: ['refused', 'is refused']
+    notes: 'Task 320 DoD 2 probe plan re-run at be5734189: 194 executed, 194 passed, 0 reproduced, 0 over-blocked, 0 declined, 0 escaped. The re-probe found four bypasses outside the plan: T326-CR-501 (introduced on this branch) and T326-CR-502 to 504 (pre-existing).'
+  performance:
+    status: PASS
+    notes: 'lookAhead().under adds one backward pass per column asked; the linearity test passes.'
+  reliability:
+    status: PASS
+    notes: 'Corpus vs develop: 5247 md, 1318 yml, 0 changed answers. Fast gate 9392 pass, 0 fail.'
+  maintainability:
+    status: CONCERNS
+    notes: 'ci-tree-equivalence refuses by listing the spellings it knows. Every cycle since 3 found another, which is the enumeration class.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'T326-CR-501: narrow or delete the list-marker form of the T320-CR-603 relaxation'
+      refs: ['shared/resources/finalise-rerun-at-head.js']
+    - action: 'T326-CR-502 to 504: turn writtenKeys into an allow-list of plain top-level keys'
+      refs: ['shared/resources/ci-tree-equivalence.js']
+  future: []
+
+deployment_readiness:
+  staging: BLOCKED
+  production: BLOCKED
+  conditions: []

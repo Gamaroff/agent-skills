@@ -20,7 +20,7 @@ finished work. Rules:
 §"Registry fallback frontier".
 
 Add a phase only to express *sequencing* the registries cannot: a deliberate order, a dependency
-chain, a human gate. Phase 28 is open (opened 2026-12-01): T326, T334, T338, T336, T340, T339, T315, T316, T343.
+chain, a human gate. Phase 28 is open (opened 2026-12-01): T326, T334, T338, T336, T340, T339, T315, T316, T343, T344, T345, T346.
 
 > ⚠️ **A phase costs upkeep that a registry row does not, and the cost is not obvious.** Roadmap rows
 > are matched on the **checkbox alone** — they do **not** consult the target document's frontmatter.
@@ -85,11 +85,20 @@ registry's priority-then-number order, which would run T334 first and put T326 s
 5. **Edge cases.** T315 then T316 (a submodule whose path git quotes; a submodule inside a
    submodule). T316 edits the read T315 introduces, so it carries `deps: T315`. T343 last: a padded
    `none` reaches the engine only through a quoted config value or a hand-typed flag.
+6. **Task 335's gate 7 follow-ups (added 2026-12-01).** T344, T345 and T346 are Low and independent.
+   T344 and T346 edit `tick-in-pr.js`, as T336 does, so they rank after it and the second to merge
+   rebases.
+
+**T348 runs first (added 2026-12-01, on the owner's request).** A consumer is blocked: its history
+file's live Change Log is newest-first and the first of three tables, and `roadmap-tick.js` refuses
+both. T348 edits the same `--change-log` parsing in `main` as T343, so whichever merges second
+rebases.
 
 T210 waits on a real Mac and sits under "Deferred / human-gated". The rows are independent except
 T316. **Tick each row `[x]` when its task is accepted, and archive the phase at close.**
 
-- [ ] **T326** Task 320's accepted residual is closed · deps: none · touches: test-harness~, bundles~ · /develop-task docs/tasks/task.326.task-320-accepted-residual/task.326.task-320-accepted-residual.md
+- [x] **T326** Task 320's accepted residual is closed · deps: none · touches: test-harness~, bundles~ · /develop-task docs/tasks/task.326.task-320-accepted-residual/task.326.task-320-accepted-residual.md — ✅ **accepted + merged** ([PR #996](https://github.com/Gamaroff/agent-skills/pull/996), `92ca45dc1` · QA PASS 100/100 · CI 6/6 green)
+- [x] **T348** roadmap-tick writes to a newest-first Change Log and a named table · deps: none · touches: orchestrators~, docs-config~, test-harness~, bundles~ · /develop-task docs/tasks/task.348.roadmap-tick-newest-first-change-log/task.348.roadmap-tick-newest-first-change-log.md — ✅ **accepted + merged** ([PR #999](https://github.com/Gamaroff/agent-skills/pull/999), `f7b688b6` · QA PASS 100/100 · CI 6/6)
 - [ ] **T334** Probe fenced blocks that take several inputs · deps: none · touches: finalise~, test-harness~, bundles~ · /develop-task docs/tasks/task.334.probe-fence-blocks-with-several-inputs/task.334.probe-fence-blocks-with-several-inputs.md
 - [ ] **T338** red-first.js lists subtests declared after a runtime t.skip() · deps: none · touches: test-harness~, bundles~ · /develop-task docs/tasks/task.338.red-first-runtime-skip-subtests/task.338.red-first-runtime-skip-subtests.md
 - [ ] **T336** develop-batch ticks inside the item's own PR · deps: none · touches: orchestrators~, test-harness~, bundles~ · /develop-task docs/tasks/task.336.develop-batch-ticks-inside-the-item-pr/task.336.develop-batch-ticks-inside-the-item-pr.md
@@ -98,6 +107,9 @@ T316. **Tick each row `[x]` when its task is accepted, and archive the phase at 
 - [ ] **T315** qa-fix Step 4 guard reads quoted gitlink paths · deps: none · touches: test-harness~, bundles~ · /develop-task docs/tasks/task.315.qa-fix-step4-guard-reads-quoted-gitlink-paths/task.315.qa-fix-step4-guard-reads-quoted-gitlink-paths.md
 - [ ] **T316** qa-fix Step 4 guard looks inside nested gitlinks · deps: T315 · touches: test-harness~, bundles~ · /develop-task docs/tasks/task.316.qa-fix-step4-guard-looks-inside-nested-gitlinks/task.316.qa-fix-step4-guard-looks-inside-nested-gitlinks.md
 - [ ] **T343** roadmap-tick refuses a whitespace-padded none · deps: none · touches: docs-config~, test-harness~, bundles~ · /develop-task docs/tasks/task.343.roadmap-tick-padded-none-keyword/task.343.roadmap-tick-padded-none-keyword.md
+- [ ] **T344** tick-in-pr refuses a --base or --branch that is not a branch name · deps: none · touches: test-harness~, bundles~ · /develop-task docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md
+- [ ] **T345** develop-next's divergence HALT marks pre-rebase copies · deps: none · touches: orchestrators~, test-harness~ · /develop-task docs/tasks/task.345.develop-next-divergence-halt-listing/task.345.develop-next-divergence-halt-listing.md
+- [ ] **T346** tick-in-pr reads every registry PR note · deps: none · touches: selection~, test-harness~, bundles~ · /develop-task docs/tasks/task.346.tick-in-pr-registry-notes-and-resume-tests/task.346.tick-in-pr-registry-notes-and-resume-tests.md
 
 ## Deferred / human-gated
 
@@ -301,3 +313,7 @@ fallback (T99–T105, T107) have no row here and that is correct; do not backfil
 | 2026-11-28 | **Phase 27 opened** with T337, on the owner's request. T337 (task 337, issue #972) moves the roadmap tick into one idempotent `roadmap-tick.js` and moves develop-next Step 4 and develop-batch Step 3.5 onto it (the Rule of Three, since task 335 would have added a third prose copy). It goes ahead of the registry fallback, whose next pick was T322, because tasks 335 and 336 depend on it. |
 | 2026-11-28 | **T337 accepted + merged — PR #973** `roadmap-tick.js` is now the one writer of the roadmap tick and its Change Log row; `develop-next` Step 4 and `develop-batch` Step 3.5 call it instead of restating the format, and a re-tick answers `already` without writing a second row. |
 | 2026-12-01 | **Phases 25–27 archived** to `roadmap-history.md` (all 7 rows ticked, moved verbatim with close dates). **Phase 28 opened** on the owner's request: the nine planned registry tasks ranked by value — T326 (the only item with reproduced probe escapes), T334 and T338 (instrument fixes), T336 (batch PR cost), T340, T339, T315 → T316 (`deps: T315`), T343. T210 moved to "Deferred / human-gated" (needs a real Mac). The stale "Phase N is open" sentence now names Phase 28 only. |
+| 2026-12-01 | **T344, T345, T346 added to Phase 28** on the owner's request: task 335's gate 7 follow-ups (ref-name guard, divergence HALT listing, registry PR notes), ranked last as group 6. They are independent of each other, and T344/T346 rank after T336 because they edit the same engine. |
+| 2026-12-01 | **T326 accepted + merged — PR #996** Task 320's accepted residual closed: the re-run criteria scan reads comment and HTML blocks by Markdown's rules (a document holding an HTML block is searched whole), and the CI config reader refuses every top-level key it cannot read plainly. 8 QA gates (final PASS 100), DoD 2 accepted; T326-CR-701 and the `1. <!-- c` withoutComments shape go to a follow-up task. |
+| 2026-12-01 | **T348 added to Phase 28, ranked first** on the owner's request: a consumer handoff. `roadmap-tick.js` reads a Change Log's order from where its newest row sits (a newest-first table gets its row under the separator), and a new `developNext.roadmapChangeLogHeading` key picks one table of several by its GitHub anchor. It overlaps T343 in `main`. |
+| 2026-12-02 | **T348 accepted + merged — PR #999** `roadmap-tick.js` reads a Change Log's order from where its newest row sits and writes a newest-first row under the separator; the new `developNext.roadmapChangeLogTable` key (`--change-log-table <n>`) picks one table of several by number (replacing the heading-anchor design, owner-approved 2026-12-02). 7 QA gates, final PASS 100/100; 5c APPROVE; DoD accepted after one fix-and-recheck. |

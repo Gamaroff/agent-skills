@@ -1,0 +1,80 @@
+schema: 2
+task: 'task.326.task-320-accepted-residual'
+task_title: "Task 320's accepted residual is closed"
+gate: FAIL
+status_reason: 'The cycle-2 refute pass found that the cycle-1 fix for T326-CR-101 regresses T320-CR-601: an HTML block opened 1 to 3 spaces in at document level now ends at the next column-0 line, so a comment opener after it hides the fence again (none-named, where 5418aec43 gave scan-broken). Also open: a type-7 tag after a one-line comment or a thematic break opens no block (medium, in scope, same at develop), and an anchor on a multi-line or colon-bearing value resolves to ci (low). Probe plan 194/0/0, corpus clean, CI green.'
+reviewer: 'QA Engineer'
+head: '36fe4aea4a7d35b9bf49a959db5e5afa8f438134'
+updated: '2026-12-01T14:39:49Z'
+
+top_issues:
+  - id: 'T326-CR-201'
+    severity: high
+    file: 'shared/resources/finalise-rerun-at-head.js'
+    finding: 'Line 364: bounded is set from leading whitespace alone, so an HTML block opened 1 to 3 spaces in at document level (a leading-space <div>, a three-space <table>, a leading-space <details> closed later) ends at the next column-0 line, and the <!-- x after it opens a comment that hides the fence. Reproduced: none-named at HEAD, scan-broken at 5418aec43, none-named at develop; the column-0 <div> and list-item controls hold. Cycle 1 fix 36fe4aea4 combined with 45d214b35. (code review CR-1, high/high, reproduced by QA)'
+    suggested_action: 'Bound the block only when its opener is inside a list item: track list-item context (the marker line and its content column), not leading whitespace. Add the leading-space <div>, three-space <table> and leading-space <details>...</details> shapes to the T320-CR-601 test, expecting scan-broken.'
+    suggested_owner: dev
+    status: open
+  - id: 'T326-CR-202'
+    severity: medium
+    file: 'shared/resources/finalise-rerun-at-head.js'
+    finding: 'Line 374: paragraph is true after any non-blank, non-heading line, including a one-line <!-- a --> block and a thematic break ***, so a type-7 tag on the next line opens no HTML block and the <!-- x inside it hides the fence. CommonMark (markdown-it) opens an html_block there. Reproduced: none-named at develop, 5418aec43 and HEAD. Pre-existing on develop, but the T320-CR-601 class is in this task scope, so it is kept. (code review CR-2, medium/high, reproduced by QA)'
+    suggested_action: 'Set paragraph only for a line that opens or continues a paragraph: not after a one-line HTML or comment block, a thematic break or a setext underline (the block starts RE_BLOCK_START lists). Add both shapes as tests expecting scan-broken, and keep the Text then <span> control.'
+    suggested_owner: dev
+    status: open
+  - id: 'T326-CR-203'
+    severity: low
+    file: 'shared/resources/ci-tree-equivalence.js'
+    finding: 'Line 519: an anchor on a value YAML reads as another scalar (a multi-line plain a: &k ci followed by an indented more, or a: &k ci:x) resolves to ci, so the refusal names a key the file never wrote. The failure is loud (UsageError); nothing is hidden. (code review CR-3, low/high)'
+    suggested_action: 'Resolve an anchor only when the rest of the row is one key-grammar scalar and the next significant row is not an indented continuation; otherwise store null so the not-a-plain-key refusal fires with an accurate message.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 80
+
+evidence:
+  tests_reviewed: 9391
+  phases_verified: '3/3'
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [1, 2]
+
+nfr_validation:
+  security:
+    status: FAIL
+    evidence: measured
+    probes_executed: 194
+    escaped: 0
+    boundary: true
+    boundary_signals: ['refused', 'is refused']
+    notes: 'Task 320 DoD 2 probe plan re-run at 36fe4aea4: 22 controls, 194 executed, 194 passed, 0 reproduced, 0 over-blocked, 0 declined, 0 escaped; 21 engages, 1 unverifiable (pipeline qa.6, no-legitimate-evidence, from the plan). The refute pass found two bypasses of the criteria scan the plan does not cover: T326-CR-201 (introduced by cycle 1) and T326-CR-202 (pre-existing).'
+  performance:
+    status: PASS
+    notes: 'T326-CR-102/103 closed: one backward pass; 200,000-line hostile inputs finish in about 6 s. The reviewer timed HTML_TYPE_7, writtenKeys and the CLI at growing N: all linear.'
+  reliability:
+    status: PASS
+    notes: 'Corpus vs develop: 5244 md, 1315 yml, 0 changed answers. New UsageErrors reach the CLI as usage, exit 2.'
+  maintainability:
+    status: PASS
+    notes: 'A rule that survived its mutation was removed as dead code in cycle 1.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T326-CR-201: bound HTML blocks by list-item context, not leading whitespace'
+      refs: ['shared/resources/finalise-rerun-at-head.js']
+    - action: 'Fix T326-CR-202: paragraph state after one-line HTML blocks and thematic breaks'
+      refs: ['shared/resources/finalise-rerun-at-head.js']
+  future: []
+
+deployment_readiness:
+  staging: BLOCKED
+  production: BLOCKED
+  conditions: []

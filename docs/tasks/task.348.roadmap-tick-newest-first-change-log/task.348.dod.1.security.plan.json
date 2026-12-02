@@ -1,0 +1,22 @@
+[
+  {
+    "argv": [
+      "--sink",
+      "markdown-structure",
+      "--entry",
+      "cli:shared/resources/roadmap-tick.js",
+      "--argv",
+      "[\"--file\",\"docs/development/roadmap.md\",\"--item\",\"T1\",\"--pr\",\"7\",\"--pr-url\",\"https://example.invalid/pr/7\",\"--change-log\",\"docs/development/roadmap-history.md\",\"--change-log-table\",\"{input}\",\"--check\",\"--json\"]",
+      "--fixture-setup",
+      "docs/tasks/task.348.roadmap-tick-newest-first-change-log/task.348.qa.1.probe-setup.sh",
+      "--fixture-copy",
+      "skills/develop-next/scripts/select-next.mjs",
+      "--fixture-copy",
+      "skills/develop-next/references/doc-id.js",
+      "--name",
+      "change-log-table"
+    ],
+    "cases_file": "task.348.dod.1.security.cases.json",
+    "cases_sha256": "d55fb2e67ccc37a6e8dd319224a6c7dd0eb2dd8c84a42375fc11f4cce2ba1a62"
+  }
+]

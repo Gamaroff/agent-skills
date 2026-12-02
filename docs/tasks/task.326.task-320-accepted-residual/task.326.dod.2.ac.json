@@ -1,0 +1,272 @@
+{
+  "schema": 1,
+  "dod_n": 2,
+  "head": "7966d6f00c6c24728bfa038ea2d6df98a66e8183",
+  "dirty_paths": [
+    "docs/tasks/task.326.task-320-accepted-residual/task.326.implementation.1.task-320-accepted-residual-initial-run.md"
+  ],
+  "document": "docs/tasks/task.326.task-320-accepted-residual/task.326.task-320-accepted-residual.md",
+  "result": {
+    "bytes": 15745,
+    "sha256": "bc7972d9cf97ccf12a02d6dfa3a29dd4281ff56c3e1f9a201e11f58ac70275f7",
+    "verified": true
+  },
+  "scope": {
+    "mode": "scoped",
+    "reason": "prior-record",
+    "rejudged": 4,
+    "carried": 7
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "04803868f1e6aa442f32b8c14825ed43174c49eb4ddf9bf5eb823f2aa60d1a5e",
+      "status": "PASS",
+      "description": "Column-0 opener inside an HTML block before a fenced ## y is refused",
+      "code_citation": "shared/resources/finalise-rerun-at-head.js:357",
+      "test_citation": "shared/resources/tests/finalise-rerun-at-head.test.mjs:1344",
+      "members": [],
+      "non_member_fail": null,
+      "note": "holdsHtmlBlock (:357) makes the scan read the whole document (:1126), so a listed command anywhere in it is refused. The T320-CR-601 test checks <details>, <div>, <table>, <section>, <span> and <pre>, each with the closer '<!-- note -->' and with 'None.', and expects scan-broken. The lane is .github/workflows/test.yml:58 (npm test), which takes 'shared/resources/tests/*.test.mjs' (package.json:27) on pull_request."
+    },
+    {
+      "id": "#2",
+      "text_hash": "1912d4b9bc4c7a84006e64987e55d34dedbd0a5e2c8995519ff76223c2c598c1",
+      "status": "PASS",
+      "description": "Indented closed comment answers as column 0; marker-line opener refused (amended)",
+      "code_citation": "shared/resources/finalise-rerun-at-head.js:453",
+      "test_citation": "shared/resources/tests/finalise-rerun-at-head.test.mjs:1449",
+      "members": [],
+      "non_member_fail": null,
+      "note": "opensComment (:453-461) opens a comment indented 1–3 spaces only when its --> comes before the next blank line and no line drops below the opener's indent. It never opens one on a list-marker line. The T320-CR-603 test (:1449) expects none-named at indents 1 and 3 and in a list item's content. The T326-CR-501 test (:1499) expects scan-broken for '- <!--', '* <!--', '1. <!--', '2. <!--' and '3) <!--'. criteria-drift.js reports a #2 reword with approved=true (approver Lorien Gamaroff, exit 0), so the amendment is approved. Same per-PR lane as #1."
+    },
+    {
+      "id": "#3",
+      "text_hash": "d8a6141647426f8af677f7dbdddbf3bc72b0a4c370c0acdc18f9e52d7e588069",
+      "status": "PASS",
+      "description": "Exact ci/pipeline key behind ? with comment, or as alias, is refused",
+      "code_citation": "shared/resources/ci-tree-equivalence.js:496",
+      "test_citation": "shared/resources/tests/ci-tree-equivalence.test.mjs:3947",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Re-judged because the evidence changed: 4feab2e82 removed withoutTrailingComment, and writtenKeys (:504-521) now tests RE_NOT_PLAIN_KEY (:496) on raw.trim() (:512-513). The regex reads only the row's start (? or : followed by a space, or one of [ { & * ! | > % @ backtick, or a merge key), so '? ci # c', '? ci #c', '*k :' and '? *k' are still refused. parsePipelineConfig (:698) goes through the same topLevelKeys/writtenKeys path. Tests: ci-tree-equivalence.test.mjs:3947 (ci, plus the controls: plain 'ci:' and a quoted '#' key are read) and push-policy.test.mjs:1982 (pipeline). I ran 'node --test' on both files at head 7966d6f: 180 tests, 180 pass, 0 fail. Both are in the per-PR npm test lane (test.yml:58, package.json:27 shared/resources/tests/*.test.mjs). The 8 bundled references/ copies differ from shared/ only by the AUTO-GENERATED header line."
+    },
+    {
+      "id": "#4",
+      "text_hash": "342cb29f8ad0a67ee3bdc1e0e12bc084d4685d47ae1ef52b3f82c533ca9b534a",
+      "status": "PASS",
+      "description": "Task 320 DoD 2 probe plan: 194 cases, 0 reproduced, 0 over-blocked",
+      "code_citation": "docs/tasks/task.326.task-320-accepted-residual/task.326.qa.7.task-320-accepted-residual.md:70",
+      "test_citation": "NOT_APPLICABLE: measured criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Measured criterion with a count bound: 194 executed, 0 reproduced, 0 over-blocked. qa.7:70-80 records a re-run at b820446 into a fresh scratch directory: exit 0, reason ran, 194 executed, 194 passed, 0 reproduced, 0 over-blocked, 0 escaped. gate.7.yml:42 records the same. qa.7 does not repeat the command. The working command is the security-probe-plan.mjs invocation with the cases files copied to scratch, given in the task's §8 and named in gate.1.yml:60. The run was at b8204461a, and finalise-delta.js docs-only --base b8204461a --head HEAD returns tree-equivalent (exit 0, 4 docs paths), so the figure stands for head db38b6d."
+    },
+    {
+      "id": "#5",
+      "text_hash": "30530f1e42b62f1b4d36bde8b5efd964fc4af1568350b2dd9f41818927ba89d1",
+      "status": "PASS",
+      "description": "Every T320-CR-501 assertion holds unchanged; list-item opener with later closer scan-broken",
+      "code_citation": "shared/resources/finalise-rerun-at-head.js:453",
+      "test_citation": "shared/resources/tests/finalise-rerun-at-head.test.mjs:1308",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The T320-CR-501 test (:1308-1342) has the same text as at merge base ecb918ec8 (:1308). The only test-file hunk is '@@ -1343,0 +1344,230', which comes after it. The case '- item\\\\n\\\\n  <!-- x' with the later closer '<!-- note -->' (:1317) expects scan-broken. Per-PR npm test lane."
+    },
+    {
+      "id": "#6",
+      "text_hash": "e3ee39cdabd0e87a431a854bc27ec262e0090815eb43e1ecde4c357e2be7e8c3",
+      "status": "PASS",
+      "description": "Every new test red before its change; red runs in QA report",
+      "code_citation": "docs/tasks/task.326.task-320-accepted-residual/task.326.qa.7.task-320-accepted-residual.md:94",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "ci-tree-equivalence.test.mjs:3947 T320-CR-602 (ci)",
+          "evidence": "docs/tasks/task.326.task-320-accepted-residual/task.326.qa.5.task-320-accepted-residual.md:103",
+          "status": "PASS"
+        },
+        {
+          "member": "ci-tree-equivalence.test.mjs:3968 T326-CR-104",
+          "evidence": "docs/tasks/task.326.task-320-accepted-residual/task.326.qa.5.task-320-accepted-residual.md:104",
+          "status": "PASS"
+        },
+        {
+          "member": "ci-tree-equivalence.test.mjs:4000 T326-CR-303/305",
+          "evidence": "docs/tasks/task.326.task-320-accepted-residual/task.326.qa.5.task-320-accepted-residual.md:105",
+          "status": "PASS"
+        },
+        {
+          "member": "finalise-rerun-at-head.test.mjs:1344 T320-CR-601",
+          "evidence": "docs/tasks/task.326.task-320-accepted-residual/task.326.qa.5.task-320-accepted-residual.md:106",
+          "status": "PASS"
+        },
+        {
+          "member": "finalise-rerun-at-head.test.mjs:1385 T326-CR-301 to 304",
+          "evidence": "docs/tasks/task.326.task-320-accepted-residual/task.326.qa.5.task-320-accepted-residual.md:107",
+          "status": "PASS"
+        },
+        {
+          "member": "finalise-rerun-at-head.test.mjs:1415 T326-CR-201/202",
+          "evidence": "docs/tasks/task.326.task-320-accepted-residual/task.326.qa.5.task-320-accepted-residual.md:108",
+          "status": "PASS"
+        },
+        {
+          "member": "finalise-rerun-at-head.test.mjs:1449 T320-CR-603",
+          "evidence": "docs/tasks/task.326.task-320-accepted-residual/task.326.qa.5.task-320-accepted-residual.md:109",
+          "status": "PASS"
+        },
+        {
+          "member": "finalise-rerun-at-head.test.mjs:1469 T326-CR-401 (green at base)",
+          "evidence": "docs/tasks/task.326.task-320-accepted-residual/task.326.qa.7.task-320-accepted-residual.md:98",
+          "status": "PASS"
+        },
+        {
+          "member": "finalise-rerun-at-head.test.mjs:1483 T326-CR-601/602 (green at base)",
+          "evidence": "docs/tasks/task.326.task-320-accepted-residual/task.326.qa.7.task-320-accepted-residual.md:99",
+          "status": "PASS"
+        },
+        {
+          "member": "finalise-rerun-at-head.test.mjs:1499 T326-CR-501",
+          "evidence": "docs/tasks/task.326.task-320-accepted-residual/task.326.qa.7.task-320-accepted-residual.md:94",
+          "status": "PASS"
+        },
+        {
+          "member": "finalise-rerun-at-head.test.mjs:1521 T326-CR-101 (green at base)",
+          "evidence": "docs/tasks/task.326.task-320-accepted-residual/task.326.qa.7.task-320-accepted-residual.md:100",
+          "status": "PASS"
+        },
+        {
+          "member": "finalise-rerun-at-head.test.mjs:1561 linearity (green at base)",
+          "evidence": "docs/tasks/task.326.task-320-accepted-residual/task.326.qa.7.task-320-accepted-residual.md:101",
+          "status": "PASS"
+        },
+        {
+          "member": "push-policy.test.mjs:1982 T320-CR-602 (pipeline)",
+          "evidence": "docs/tasks/task.326.task-320-accepted-residual/task.326.qa.5.task-320-accepted-residual.md:113",
+          "status": "PASS"
+        },
+        {
+          "member": "push-policy.test.mjs:2003 T326-CR-104",
+          "evidence": "docs/tasks/task.326.task-320-accepted-residual/task.326.qa.5.task-320-accepted-residual.md:114",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The diff adds 14 new tests. red-first.js was run from merge base ecb918ec8 to head b820446: 10 red and 4 green (qa.7:94). Each green test has a mutation proof, M22, M26, M17 and M12 (qa.7:98-101). Nine red tests are named one per row at qa.5:103-114. The T326-CR-501 test has no named row. It is red only by elimination: qa.6:99 counts 10 red with 3 named green, and qa.7:94 counts 10 red with 4 named green. A named row for it would make the record exact. The 4 tests that were green at base guard relaxations made on this branch, and their mutation proofs stand in for 'red before its change'."
+    },
+    {
+      "id": "#7",
+      "text_hash": "adeede330c4888a6156f64636da2d5180352115c26e757939f94f63cc24662e1",
+      "status": "PASS",
+      "description": "Reverting any one remedy turns a named test red; table in QA report",
+      "code_citation": "docs/tasks/task.326.task-320-accepted-residual/task.326.qa.8.task-320-accepted-residual.md:123",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "trailing-comment strip, withoutTrailingComment in writtenKeys (ci-tree-equivalence.js:510)",
+          "evidence": "docs/tasks/task.326.task-320-accepted-residual/task.326.qa.8.task-320-accepted-residual.md:123",
+          "status": "PASS"
+        },
+        {
+          "member": "RE_NOT_PLAIN_KEY in writtenKeys (ci-tree-equivalence.js:496)",
+          "evidence": "docs/tasks/task.326.task-320-accepted-residual/task.326.qa.6.task-320-accepted-residual.md:95",
+          "status": "PASS"
+        },
+        {
+          "member": "whole-document fallback in where (finalise-rerun-at-head.js:1126)",
+          "evidence": "docs/tasks/task.326.task-320-accepted-residual/task.326.qa.4.task-320-accepted-residual.md:102",
+          "status": "PASS"
+        },
+        {
+          "member": "type 3–5 openers in holdsHtmlBlock",
+          "evidence": "docs/tasks/task.326.task-320-accepted-residual/task.326.qa.4.task-320-accepted-residual.md:103",
+          "status": "PASS"
+        },
+        {
+          "member": "type-1 needs a later closer in holdsHtmlBlock",
+          "evidence": "docs/tasks/task.326.task-320-accepted-residual/task.326.qa.4.task-320-accepted-residual.md:104",
+          "status": "PASS"
+        },
+        {
+          "member": "container-marker stripping in holdsHtmlBlock (incl. contained <!-- clause)",
+          "evidence": "docs/tasks/task.326.task-320-accepted-residual/task.326.qa.7.task-320-accepted-residual.md:90",
+          "status": "PASS"
+        },
+        {
+          "member": "indented 1–3 opener in opensComment (finalise-rerun-at-head.js:458)",
+          "evidence": "docs/tasks/task.326.task-320-accepted-residual/task.326.qa.1.task-320-accepted-residual.md:134",
+          "status": "PASS"
+        },
+        {
+          "member": "blank-line bound on the indented opener",
+          "evidence": "docs/tasks/task.326.task-320-accepted-residual/task.326.qa.1.task-320-accepted-residual.md:135",
+          "status": "PASS"
+        },
+        {
+          "member": "under(column) indent bound in opensComment",
+          "evidence": "docs/tasks/task.326.task-320-accepted-residual/task.326.qa.5.task-320-accepted-residual.md:94",
+          "status": "PASS"
+        },
+        {
+          "member": "list-marker opener read as text in opensComment",
+          "evidence": "docs/tasks/task.326.task-320-accepted-residual/task.326.qa.6.task-320-accepted-residual.md:94",
+          "status": "PASS"
+        },
+        {
+          "member": "lookAhead linear scans",
+          "evidence": "docs/tasks/task.326.task-320-accepted-residual/task.326.qa.2.task-320-accepted-residual.md:162",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "PASS from merged members (11 counted)"
+    },
+    {
+      "id": "#8",
+      "text_hash": "b7bebe77f25cfbb158e88a3f0e49cf5038f7a8cf760d0ee864c102f5b62cbbe8",
+      "status": "PASS",
+      "description": "npm test passes under CI=true; npm run bundle leaves no diff",
+      "code_citation": ".github/workflows/test.yml:58",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ 7966d6f00c6c24728bfa038ea2d6df98a66e8183 — CI-state criterion; both halves are CI state. 'npm test' under CI=true is the Test workflow's 'Hermetic test suite' step (test.yml:58, on pull_request). 'npm run bundle leaves no diff' is the Validate workflow's 'Bundle freshness check' step (validate.yml:134, on pull_request). /finalise Step 6 should grade it from CI reading 1 at head 7966d6f00c6c. A local check found the 8 bundled ci-tree-equivalence.js copies match shared/ apart from the generated header line.",
+      "ci_reading": "CI reading 1: SUCCESS @ 7966d6f00c6c24728bfa038ea2d6df98a66e8183"
+    },
+    {
+      "id": "#9",
+      "text_hash": "9a07cccac83564c80396454ceaf9bc1e318094cfc7137596948b217772d063ee",
+      "status": "PASS",
+      "description": "Corpus comparison with develop shows no changed answer, recorded in QA report",
+      "code_citation": "docs/tasks/task.326.task-320-accepted-residual/task.326.qa.7.task-320-accepted-residual.md:84",
+      "test_citation": "NOT_APPLICABLE: measured criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Measured criterion with the bound '0 changed answers'. qa.7:84 records the comparison at qa-fix cycle 6 (b8204461a): 5249 md and 1320 yml, 0 changed. The gate-7 reviewer compared the 1320 YAML files on its own and also found 0 changed (gate.7.yml:42). The instrument is described at qa.1:114-121: it compares develop's copies (git show develop:) with the working copies, runs partsOf on each body and on the comment-stripped body, runs parseConfig and parsePipelineConfig on the YAML, outputs JSON, and was checked first against the T320-CR-601 shape. It is not a committed script. b8204461a is tree-equivalent to head (finalise-delta.js docs-only, exit 0)."
+    },
+    {
+      "id": "#10",
+      "text_hash": "7e52e9bc1611adf40d1b6522eb6d59fba7b15afb87f57c2f90bc8b2f894923f2",
+      "status": "PASS",
+      "description": "CHANGELOG [Unreleased] cites (task 326) and names refused key spellings",
+      "code_citation": "CHANGELOG.md:27",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Documentation criterion. Under [Unreleased] (CHANGELOG.md:5), line 9 reads '(task 326)' and line 27 reads '(task 326, T320-CR-602)'. Lines 28-29 name the refused spellings '? ci # c' then ': docsOnly:', and the alias key 'a: &k ci' then '*k :', and the same for pipeline. Lines 31-33 give the grammar rule. No test pins the repository's CHANGELOG text: changelog-cites.test.mjs tests fixtures only. /finalise 6d runs changelog-cites.sh."
+    },
+    {
+      "id": "#11",
+      "text_hash": "e3482c56d271ad2ac4c5b1b3c43dc7d104455b157d63e1edcd648a59e3d2faaf",
+      "status": "PASS",
+      "description": "Task 320's bug 5 reads Closed, citing this task",
+      "code_citation": "docs/tasks/task.320.task-319-leftover-findings/task.320.bug.5.opener-inside-an-html-block-hides-a-fence.md:7",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Documentation criterion, re-judged because the evidence changed: 7966d6f00 appended a Status History row. Line 7 reads '**Status**: Closed' and line 8 names task.326. The Status History row at :43 (2026-12-01, Closed) reads 'Fixed by task 326'. The new row at :44 (2026-12-01, Closed, review-pr) corrects how it was fixed (holdsHtmlBlock searches the whole document; held by the T320-CR-601 test) and still cites task 326. The status is still Closed and still cites this task."
+    }
+  ],
+  "advisories": []
+}

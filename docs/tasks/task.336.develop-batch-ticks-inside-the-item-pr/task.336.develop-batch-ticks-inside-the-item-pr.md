@@ -9,7 +9,7 @@ status: planned
 priority: Medium
 risk_level: medium
 created: 2026-11-28
-updated: 2026-11-28
+updated: 2026-12-01
 assignee: Claude
 estimated_effort_hours: 8
 github_issue: 971
@@ -120,6 +120,7 @@ None. API stable. Opt-in. Under `push` and `pr`, batch behaves as before.
 
 - [ ] Batch-shaped integration tests in `shared/resources/tests/tick-in-pr.test.mjs`: two items whose roadmap rows are adjacent, merged serially, end with exactly two Change Log rows and two ticked rows; a resume after item 1's tick commit writes no second row
 - [ ] `route --skill develop-batch --tick-via in-task-pr` → `in-task-pr`, which goes red against task 335's engine
+- [ ] A block test for develop-batch, in the style of `shared/resources/tests/tick-in-pr-blocks.test.mjs` (which extracts develop-next's fenced `tick-in-pr.js` blocks and runs them with `bash -u` against a temporary repo with a bare `origin`). It extracts the new Step 0 reconcile block and Step 3 in-PR tick block from `skills/develop-batch/SKILL.md` and runs them as written, asserting on the repo, not on the SKILL.md text (task.335 gate 7: the develop-batch block "is executed by no committed test")
 
 ### Phase 2: Engine and lane
 
@@ -147,6 +148,7 @@ None. API stable. Opt-in. Under `push` and `pr`, batch behaves as before.
 ### Files to Modify (Tests)
 
 3. ✅ `shared/resources/tests/tick-in-pr.test.mjs`
+4. ✅ `shared/resources/tests/tick-in-pr-batch-blocks.test.mjs` (new, or a develop-batch section in `tick-in-pr-blocks.test.mjs` sharing its extract-and-run helpers)
 
 ### Tests that pin the touched documents (read before editing)
 
@@ -154,11 +156,11 @@ None. API stable. Opt-in. Under `push` and `pr`, batch behaves as before.
 
 ### Files to Modify (Documentation)
 
-4. ✅ `docs/reference/configuration.md`, `CHANGELOG.md`
+5. ✅ `docs/reference/configuration.md`, `CHANGELOG.md`
 
 ### Generated
 
-5. ✅ `skills/develop-batch/references/tick-in-pr.js` (`npm run bundle`)
+6. ✅ `skills/develop-batch/references/tick-in-pr.js` (`npm run bundle`)
 
 ---
 
@@ -174,6 +176,7 @@ None. API stable. Opt-in. Under `push` and `pr`, batch behaves as before.
 - Resume after item 1's tick commit, before its flag → no second row
 - Resume after item 1's merge, before its flag → Step 0 reads `row_state` on the base → `ticked: true`, and no re-tick
 - Control: a roadmap Change Log with no Version column, with the same counts
+- Block test: develop-batch's Step 0 and Step 3 `tick-in-pr.js` blocks are extracted from `skills/develop-batch/SKILL.md` and run as written (bash `-u`, stubbed `gh`, `push-policy.sh` and `resolve-platform.sh`, real engines). The test fails when it extracts zero blocks (a non-vacuity floor), and a mutation in a block turns it red
 
 ### Consumer Tests
 
@@ -188,6 +191,7 @@ None. API stable. Opt-in. Under `push` and `pr`, batch behaves as before.
 - [ ] Under `in-task-pr`, a batch of N roadmap items opens N PRs and no `docs/*-tick-*` branch
 - [ ] Every resume case in § 8 ends with one Change Log row per item
 - [ ] `push`/`pr` batch behaviour unchanged: the existing batch suites pass
+- [ ] Every `tick-in-pr.js` block in `skills/develop-batch/SKILL.md` is run as written by a committed block test that asserts on the repo state and fails when it extracts no blocks (task.335 gate 7 future item)
 
 ### Performance
 
@@ -250,6 +254,7 @@ Results are recorded in the QA report and the gate file.
 | Date | Version | Description | Author |
 |------|---------|-------------|--------|
 | 2026-11-28 | 1.0 | Initial draft — split from task 335 (develop-batch support) with the owner | create-task |
+| 2026-12-01 | 1.1 | Added a block test for develop-batch's `tick-in-pr.js` blocks (Phase 1, § 8, a Functional criterion, Files). It is folded in from task.335 gate 7's future item, "develop-batch SKILL.md changed block is executed by no committed test", because this task replaces that block (approved by the owner) | owner amendment |
 <!-- change-log-end -->
 
 ## Progress Tracking

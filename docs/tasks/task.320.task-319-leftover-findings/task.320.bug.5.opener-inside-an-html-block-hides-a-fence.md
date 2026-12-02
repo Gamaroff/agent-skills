@@ -4,7 +4,7 @@
 **Bug ID**: TASK-320-BUG-5
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: New
+**Status**: Closed
 **Deferred To**: task.326 (approved by Lorien Gamaroff, 2026-11-26). Unfixed here; closed when task 326 lands.
 **Found By**: QA Engineer
 **Date Found**: 2026-11-25
@@ -40,3 +40,5 @@ Start no comment block while an HTML block is open, reusing the HTML block lists
 | 2026-11-25 | New | qa-task | Raised by task.320.qa.6.task-319-leftover-findings.md as T320-CR-601 |
 | 2026-11-26 | New | Lorien Gamaroff | Not fixed in task.320: residual accepted at the QA loop-limit escalation (task.320.gate.6.task-319-leftover-findings.yml waiver). Left open for a follow-up |
 | 2026-11-26 | New | Lorien Gamaroff | Deferred to task.326 (task.326.task-320-accepted-residual.md); task.320 criterion 1 amended to match |
+| 2026-12-01 | Closed | develop | Fixed by task 326: `partsOf` starts no comment block inside an HTML block (types 1, 6 and 7), reusing the file's `HTML_BLOCK` list; held by the T320-CR-601 test in `finalise-rerun-at-head.test.mjs` |
+| 2026-12-01 | Closed | review-pr | Correction to the row above: task 326 QA cycle 3 replaced that design (T326-CR-301 to 304). A document holding any HTML block is now searched whole (`holdsHtmlBlock`), so the command it lists is refused as `scan-broken`; still held by the T320-CR-601 test |
