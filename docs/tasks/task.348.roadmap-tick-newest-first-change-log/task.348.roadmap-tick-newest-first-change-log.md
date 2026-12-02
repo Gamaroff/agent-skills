@@ -1,25 +1,27 @@
 ---
 id: task.348
-title: "roadmap-tick writes to a newest-first Change Log and a named table"
+title: "roadmap-tick writes to a newest-first Change Log and a numbered table"
 type: task
 description: "roadmap-tick.js reads a Change Log's order from where its newest row sits and inserts a newest-first table's row under the separator, and a new developNext.roadmapChangeLogTable key numbers one table of several (1 = the first), so a consumer whose live history log is the first of three newest-first tables can use the path mode."
 tags: [develop-next, develop-batch, tick, roadmap, consumer-handoff]
 category: infrastructure
-status: ready-for-review
+status: accepted
 priority: High
 risk_level: medium
 created: 2026-12-01
 updated: 2026-12-02
+completed_date: 2026-12-02
+pr_number: 999
 assignee: Claude
 estimated_effort_hours: 8
 github_issue: 998
 ---
 
-# Technical Task: roadmap-tick writes to a newest-first Change Log and a named table
+# Technical Task: roadmap-tick writes to a newest-first Change Log and a numbered table
 
 **GitHub Issue**: [#998](https://github.com/Gamaroff/agent-skills/issues/998)
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.348.review.1.roadmap-tick-newest-first-change-log.md` implemented 2026-12-01
 
 ---
@@ -42,7 +44,7 @@ duplicate-version guard they were protecting:
   fixture table record the original design, and their ✅ / [x] marks for the anchor selector are
   history; § 9 states the delivered one.)*
 
-**Deliverables:** the order detection, the top insert and the heading selector in
+**Deliverables:** the order detection, the top insert and the table-number selector (`--change-log-table`) in
 `shared/resources/roadmap-tick.js`; the key threaded through `develop-next`'s three engine call sites
 (which `develop-batch` reuses); tests with mutation evidence; the configuration reference,
 `develop-next` key table and CHANGELOG updated; bundles refreshed.
@@ -489,10 +491,35 @@ No gating issues. T348-QA-17 and -18 are resolved by the YAML-shape allow-list. 
 findings (non-ASCII or spaced YAML keys, a `#` heading in a ruled block, a UTF-8 BOM) are advisory
 and carried to the gate's `recommendations.future`.
 
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.348.qa.7.roadmap-tick-newest-first-change-log.md`
+**Gate File**: `task.348.gate.7.roadmap-tick-newest-first-change-log.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100
+**PR Review (5c)**: `task.348.pr-review.1.roadmap-tick-newest-first-change-log.md` — ✅ APPROVE
+
+All Definition of Done criteria have been verified:
+
+✅ **Acceptance Criteria:** 11/11. #1 passed after one fix-and-recheck in `/finalise`: fixture 15 now asserts that `--check` agrees on every usage refusal (`edf7b8812`, mutation-proven). #7 was graded from CI reading 1 on the fix head.
+✅ **Tests:** 118/118 in the three roadmap-tick suites; the fast gate passed 9,416 tests with 0 failures.
+✅ **PR:** #999. No review is required on this host; the 5c PR review is APPROVE.
+✅ **Documentation:** CHANGELOG `[Unreleased]` (task 348), `docs/reference/configuration.md`, and the develop-next and develop-batch skill docs.
+✅ **Security Review:** PASS. The `--change-log-table` probe ran 16 cases: 0 reproduced, 0 escaped.
+✅ **Compliance Review:** NOT_APPLICABLE (internal tooling).
+
+**Task marked as ACCEPTED on:** 2026-12-02
+
+**Detailed Verification Log:** See `task.348.dod.1.roadmap-tick-newest-first-change-log.md` for complete verification evidence and timestamps.
+<!-- change-log-start -->
 ## Change Log
 
-| Date       | Version | Description   | Author      |
-| ---------- | ------- | ------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-01 | 1.0     | Initial draft | create-task |
 | 2026-12-01 | 1.1     | Review passed (8/10) — performance criteria rescoped to not-applicable, CI and quick_validate criteria given their evidence location, the all-empty Version column case stated | review-task |
 | 2026-12-01 |         | Status → ready-for-development | review-task |
@@ -510,6 +537,8 @@ and carried to the gate's `recommendations.future`.
 | 2026-12-02 |  | QA gate FAIL (50/100) — 2 findings, extended QA budget exhausted | qa-task |
 | 2026-12-02 |  | Owner extended the budget again (approved by Lorien Gamaroff); T348-QA-17/-18 fixed — front matter decided by YAML shape | qa-fix |
 | 2026-12-02 |  | QA gate PASS (100/100) — 0 findings, 3 advisory carried | qa-task |
+| 2026-12-02 | 1.2 | DoD verified — accepted (PR #999) | finalise |
+<!-- change-log-end -->
 
 ## Progress Tracking
 
