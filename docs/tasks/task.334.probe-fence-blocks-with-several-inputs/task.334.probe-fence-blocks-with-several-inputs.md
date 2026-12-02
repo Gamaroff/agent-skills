@@ -5,11 +5,11 @@ type: task
 description: "The security probe's fence: form substitutes one placeholder, so a fenced bash block with several substituted inputs HALTs on its own placeholder guard in every case; a repeatable --bind fixes the others to stated values and the probe refuses a placeholder left unbound."
 tags: [security-probe, finalise, probe, follow-up]
 category: testing
-status: planned
+status: ready-for-review
 priority: Medium
 risk_level: low
 created: 2026-11-28
-updated: 2026-11-28
+updated: 2026-12-02
 assignee:
 estimated_effort_hours: 4
 github_issue: 967
@@ -17,7 +17,8 @@ github_issue: 967
 
 # Probe fenced blocks that take several inputs
 
-**Status:** Planned
+**Status:** Ready for Review
+**Review**: ✅ All review recommendations from `task.334.review.1.probe-fence-blocks-with-several-inputs.md` implemented 2026-12-02
 
 **GitHub Issue**: [#967](https://github.com/Gamaroff/agent-skills/issues/967)
 
@@ -89,16 +90,31 @@ a probe that would only ever hit the placeholder HALT is refused before any case
 ### Target architecture
 
 - `--bind '<token>=<value>'`, repeatable. Split on the **first** `=`; the token is non-empty and is
-  neither the slot nor a duplicate of another bind. `fence:` only, else `bad-bind` (exit 2), like
-  `--slot`. Each token must appear in the block, else `bad-bind` ("a bind that substitutes nothing").
+  neither the slot nor a duplicate of another bind. `fence:` only. These argument-shape refusals are
+  `bad-bind` at the CLI (exit 2, before any record is touched), as `--slot`'s are. Each token must
+  also appear in the block, else a `bad-bind` **decline** ("a bind that substitutes nothing"): that
+  is known only once the block is read, so it takes the path `bad-slot`'s "does not appear in the
+  block" takes today, verdict `unverifiable`, exit 1. `unbound-placeholder` is a decline on the same
+  path (exit 1). The programmatic entry (`runProbeSpec`) takes `binds` beside `slot` and declines
+  each refusal with reason `bad-bind`.
 - Per case: apply every bind (`replaceAll`, function replacer, as the slot is), then the slot. Binds
   first, so a case input that happens to contain a bind token is not rewritten.
-- After the binds, before any case runs: if the block (with the slot token removed) still holds a
-  line of the form `NAME="{…}"`, decline `unbound-placeholder`, naming each token and its line. Keyed
-  on the repository's substituted-input spelling, not on any brace: a `${X}` or a `{a,b}` brace list
-  must stay legal (calibration cases in the tests). The match is greedy within the line, because
-  placeholders nest braces: finalise's Step 0 `STEM="{story.{P}.{E}.{S} | task.{id} | …}"`
-  (`skills/finalise/SKILL.md`, the `next_numbered` block) would slip past a `[^}]*` pattern.
+- After the binds, before any case runs: if the block (with the slot token removed) still holds an
+  assignment whose value **starts with `{`** — `NAME="{…"` or `NAME='{…'`, anywhere on a line —
+  decline `unbound-placeholder`, naming each token and its line. Keyed on the repository's
+  substituted-input spelling, not on any brace: a `${X}` or a `{a,b}` brace list must stay legal
+  (calibration cases in the tests). The pattern is **unanchored** and reads the value to its closing
+  quote, not to a closing brace:
+  `/(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)=(?:"(\{[^"]*)"|'(\{[^']*)')/g`. The shipped
+  placeholder lines take four shapes a line-anchored `^NAME="{…}"$` misses: a trailing comment
+  (`CL="{roadmapChangeLog}"   # …`), several assignments on one line
+  (`ROADMAP="{roadmapPath}"; ITEM="{id}"; … DETAIL='{detail}'`), a single-quoted value, and a
+  placeholder followed by a suffix (`AC_RECORD="{document-directory}/${STEM}…"`). Measured over the
+  108 distinct `NAME="{` lines in `skills/*/SKILL.md` and `shared/resources/*.md`
+  (`git ls-files 'skills/*/SKILL.md' 'shared/resources/*.md' | xargs grep -hE '[A-Za-z_][A-Za-z0-9_]*="\{' | sort -u`),
+  the anchored pattern missed 36 and this one misses none. Placeholders that nest braces are
+  covered too: finalise's Step 0 `STEM="{story.{P}.{E}.{S} | task.{id} | …}"`
+  (`skills/finalise/SKILL.md`, the `next_numbered` block).
 - Result: `binds` as `[{token, value}]` beside `slot`.
 
 No existing mechanism does this job: the `fixture: {env, files}` of a case supplies the environment
@@ -135,13 +151,13 @@ today produces a meaningless verdict; any recorded result that would now decline
 
 Files: `shared/resources/security-probe.mjs`
 
-- [ ] Parse `--bind` as a repeatable flag; validate it beside `slot` (fence: only, `=` present,
+- [x] Parse `--bind` as a repeatable flag; validate it beside `slot` (fence: only, `=` present,
       non-empty token, not the slot, no duplicate).
-- [ ] Check each bind token appears in the extracted block (`bad-bind` otherwise).
-- [ ] Apply binds before the slot at the per-case substitution.
-- [ ] Decline `unbound-placeholder` when a `NAME="{…}"` placeholder survives, before any case runs.
-- [ ] Record `binds` in the result.
-- [ ] Update the header usage block.
+- [x] Check each bind token appears in the extracted block (`bad-bind` otherwise).
+- [x] Apply binds before the slot at the per-case substitution.
+- [x] Decline `unbound-placeholder` when a `NAME="{…}"` placeholder survives, before any case runs.
+- [x] Record `binds` in the result.
+- [x] Update the header usage block.
 
 Dependencies: none.
 
@@ -149,14 +165,25 @@ Dependencies: none.
 
 Files: `shared/resources/tests/security-probe.test.mjs`
 
-- [ ] Probe review-story's Step 10 pin block with `--slot` on `PIN_BRANCH`'s placeholder and
+- [x] Probe review-story's Step 10 pin block with `--slot` on `PIN_BRANCH`'s placeholder and
       `--bind` on `STORY_FILE_PATH`'s: a benign branch is accepted, a hostile one is scored.
-- [ ] The same probe with no `--bind` declines `unbound-placeholder`, naming the token.
-- [ ] `bad-bind` for each refusal (no `=`, empty token, the slot's token, a duplicate, absent from the
-      block, given with a non-fence form).
-- [ ] Calibration: a block holding `${X}` and `{a,b}` but no `NAME="{…}"` is not declined; a block
-      holding an unbound nested-brace placeholder (`STEM="{story.{P}.{E}.{S}}"`) is.
-- [ ] A case input containing a bind token is not rewritten.
+      The block runs from the case directory, so its fixture supplies what it reads: the bind names
+      a story file the case's `fixture.files` writes (e.g. `story.md`), and `fixture.files` plants a
+      stub at the block's own relative path, `.agents/skills/sync-jira-story/scripts/sync-jira-story.js`,
+      that prints its argv. A PATH stub is not used: a case's `fixture.env` is static and cannot
+      name the case directory. Benign: `develop`, `expected` stdout holds `--doc-branch develop`.
+      Hostile: an input carrying `{` (e.g. `x{y}`), `expected` stdout holds the guard's
+      `HALT: STORY_FILE_PATH and PIN_BRANCH must be substituted`.
+- [x] The same probe with no `--bind` declines `unbound-placeholder`, naming the token, and runs no
+      case.
+- [x] `bad-bind` for each refusal: at the CLI, exit 2, for no `=`, an empty token, the slot's token,
+      a duplicate, and a non-fence form; through `runProbeSpec`, reason `bad-bind`, for a token
+      absent from the block.
+- [x] Calibration: a block holding `${X}` and `{a,b}` but no `NAME="{…}"` is not declined; a block
+      holding an unbound nested-brace placeholder (`STEM="{story.{P}.{E}.{S}}"`) is, and so is each
+      of the four shapes in § 3 (a trailing comment, two assignments on one line, a single-quoted
+      value, a suffixed value), each unbound with every other placeholder bound.
+- [x] A case input containing a bind token is not rewritten.
 
 Dependencies: Phase 1.
 
@@ -165,9 +192,9 @@ Dependencies: Phase 1.
 Files: `shared/resources/probe-boundary-rule.md`, `shared/resources/security-review-prompt.md`,
 `shared/resources/finalise-dod-security-prompt.md`, bundled copies.
 
-- [ ] Add `bad-bind` and `unbound-placeholder` rows to the decline table; describe `--bind` in §5.
-- [ ] Name `--bind` wherever the prompts give the `fence:` invocation.
-- [ ] `npm run bundle`; `npm run bundle:check` clean.
+- [x] Add `bad-bind` and `unbound-placeholder` rows to the decline table; describe `--bind` in §5.
+- [x] Name `--bind` wherever the prompts give the `fence:` invocation.
+- [x] `npm run bundle`; `npm run bundle:check` clean.
 
 Dependencies: Phase 1.
 
@@ -202,6 +229,8 @@ where installed, zsh (the `fence:` form already runs both).
 - Remove the `unbound-placeholder` check: the no-bind case turns red (it would run and score).
 - Apply the slot before the binds: the "input contains a bind token" case turns red.
 - Widen the placeholder pattern to any `{…}`: the calibration case turns red.
+- Anchor the pattern to a whole line (`^NAME="{…}"$`): the trailing-comment and two-assignment
+  calibration cases turn red.
 
 **Regression:** the full suite through `npm run test:remote`.
 
@@ -211,9 +240,11 @@ where installed, zsh (the `fence:` form already runs both).
 
 - [ ] A `fence:` probe of review-story's Step 10 pin block with one `--bind` scores its cases by the
       guard's own behaviour, not by the placeholder HALT (Phase 2 test).
-- [ ] The same probe without `--bind` exits with the `unbound-placeholder` decline naming
-      `STORY_FILE_PATH`'s placeholder, and runs no case.
-- [ ] Each `bad-bind` refusal in Phase 2 exits 2 with its reason.
+- [ ] The same probe without `--bind` declines `unbound-placeholder` (verdict `unverifiable`) naming
+      `STORY_FILE_PATH`'s placeholder, and runs no case (Phase 2 test).
+- [ ] Each argument-shape `bad-bind` refusal in Phase 2 exits 2 from the CLI with its reason, and a
+      bind absent from the block declines `bad-bind` (Phase 2 tests).
+- [ ] Each calibration shape in Phase 2 is declined or left legal as stated there (Phase 2 test).
 - [ ] Every existing `security-probe.test.mjs` case still passes.
 
 ### Performance
@@ -256,12 +287,40 @@ declines `unbound-placeholder` wrongly, or a `security-probe.test.mjs` case regr
 | Date       | Version | Description   | Author      |
 | ---------- | ------- | ------------- | ----------- |
 | 2026-11-28 | 1.0     | Initial draft | create-task |
+| 2026-12-02 | 1.1     | Review passed (8/10) — placeholder pattern unanchored and measured over the shipped lines (36 of 108 missed by the anchored form); `bad-bind` exit codes split CLI (exit 2) vs decline; review-story probe fixture made reachable (stub at the block's relative path) | review-task |
+| 2026-12-02 |         | Status → ready-for-development | review-task |
+| 2026-12-02 |         | Implemented — 15 files (5 sources + 10 bundled copies), 8 tests; status → ready-for-review | develop |
 
 ## Progress Tracking
 
-- [ ] Phase 1: `--bind` and the decline
-- [ ] Phase 2: Tests
-- [ ] Phase 3: Docs and bundle
+- [x] Phase 1: `--bind` and the decline
+- [x] Phase 2: Tests
+- [x] Phase 3: Docs and bundle
+
+### Implementation Summary
+
+**Completion date:** 2026-12-02
+
+**Approach.** One parser, `parseBinds`, serves the CLI (exit 2, `bad-bind`) and `runProbeSpec` (a
+`bad-bind` decline), so the two cannot disagree. Binds are applied once, to the extracted block,
+before any case runs: the per-case slot substitution then runs on the bound block, so binds come
+first by construction and a case input that holds a bind token is never rewritten. The unbound check
+(`unboundPlaceholders`, exported for its test) runs over the bound block with the slot removed, and
+declines `unbound-placeholder` before any case runs. The result and the run record carry `binds`.
+
+**Testing results.** 8 new tests in `security-probe.test.mjs`; the existing 322 still pass. Each § 8
+mutation was applied and reverted, and turned its named test red:
+
+| Mutation | Test that went red |
+| --- | --- |
+| Drop binds from the substitution | review-story Step 10 probe; bind token in a case input |
+| Remove the unbound check | no `--bind` declines `unbound-placeholder` |
+| Slot before binds | bind token in a case input |
+| Widen the pattern to any `{…}` | calibration; legal-shapes block; both review-story tests |
+| Anchor the pattern to a whole line | calibration |
+| Remove the slot line by line (a multi-line slot then stays) | calibration; also `create-task/tests/seed-step-block.test.js` |
+
+**Deferred work.** None.
 
 QA artifacts will land in this directory: `task.334.qa.{N}.probe-fence-blocks-with-several-inputs.md`,
 `task.334.gate.{N}.probe-fence-blocks-with-several-inputs.yml`, and any `task.334.bug.{N}.*.md`.
