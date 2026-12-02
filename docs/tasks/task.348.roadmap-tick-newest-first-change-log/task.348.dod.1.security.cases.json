@@ -1,0 +1,146 @@
+[
+  {
+    "id": "table.first",
+    "sink": "markdown-structure",
+    "input": "1",
+    "direction": "legitimate",
+    "why": "The first Change Log table (the live one).",
+    "correct": "Accepted: would-tick, exit 0.",
+    "spec_ref": "docs/tasks/task.348.roadmap-tick-newest-first-change-log/task.348.roadmap-tick-newest-first-change-log.md:38"
+  },
+  {
+    "id": "table.last",
+    "sink": "markdown-structure",
+    "input": "2",
+    "direction": "legitimate",
+    "why": "The second Change Log table; the (continued) heading is not a Change Log title.",
+    "correct": "Accepted: would-tick, exit 0.",
+    "spec_ref": "shared/resources/tests/roadmap-tick.test.mjs:1858"
+  },
+  {
+    "id": "table.past-last",
+    "sink": "markdown-structure",
+    "input": "3",
+    "direction": "hostile",
+    "why": "One past the last table must never fall back to some table.",
+    "correct": "no-change-log, exit 1.",
+    "spec_ref": "docs/tasks/task.348.roadmap-tick-newest-first-change-log/task.348.roadmap-tick-newest-first-change-log.md:429"
+  },
+  {
+    "id": "table.empty",
+    "sink": "markdown-structure",
+    "input": "",
+    "direction": "hostile",
+    "why": "An empty number must not read as table 0 or as unset.",
+    "correct": "usage, exit 2.",
+    "spec_ref": "shared/resources/tests/roadmap-tick.test.mjs:2113"
+  },
+  {
+    "id": "table.zero",
+    "sink": "markdown-structure",
+    "input": "0",
+    "direction": "hostile",
+    "why": "Numbering is 1-based; 0 would index tables[-1].",
+    "correct": "usage, exit 2.",
+    "spec_ref": "shared/resources/tests/roadmap-tick.test.mjs:2114"
+  },
+  {
+    "id": "table.leading-zero",
+    "sink": "markdown-structure",
+    "input": "01",
+    "direction": "hostile",
+    "why": "Two spellings of one number.",
+    "correct": "usage, exit 2.",
+    "spec_ref": "shared/resources/tests/roadmap-tick.test.mjs:2115"
+  },
+  {
+    "id": "table.negative",
+    "sink": "markdown-structure",
+    "input": "-1",
+    "direction": "hostile",
+    "why": "A negative index would count from the end.",
+    "correct": "usage, exit 2.",
+    "spec_ref": "shared/resources/tests/roadmap-tick.test.mjs:2116"
+  },
+  {
+    "id": "table.plus",
+    "sink": "markdown-structure",
+    "input": "+1",
+    "direction": "hostile",
+    "why": "Number() accepts a sign the regex must not.",
+    "correct": "usage, exit 2.",
+    "spec_ref": "shared/resources/tests/roadmap-tick.test.mjs:2107"
+  },
+  {
+    "id": "table.fraction",
+    "sink": "markdown-structure",
+    "input": "1.5",
+    "direction": "hostile",
+    "why": "A fractional index reads undefined.",
+    "correct": "usage, exit 2.",
+    "spec_ref": "shared/resources/tests/roadmap-tick.test.mjs:2117"
+  },
+  {
+    "id": "table.exponent",
+    "sink": "markdown-structure",
+    "input": "1e0",
+    "direction": "hostile",
+    "why": "Number('1e0') is 1; the spelling must be refused.",
+    "correct": "usage, exit 2.",
+    "spec_ref": "shared/resources/tests/roadmap-tick.test.mjs:2107"
+  },
+  {
+    "id": "table.hex",
+    "sink": "markdown-structure",
+    "input": "0x1",
+    "direction": "hostile",
+    "why": "Number('0x1') is 1; the spelling must be refused.",
+    "correct": "usage, exit 2.",
+    "spec_ref": "shared/resources/tests/roadmap-tick.test.mjs:2107"
+  },
+  {
+    "id": "table.padded",
+    "sink": "markdown-structure",
+    "input": " 1",
+    "direction": "hostile",
+    "why": "Number(' 1') is 1; whitespace must be refused.",
+    "correct": "usage, exit 2.",
+    "spec_ref": "shared/resources/tests/roadmap-tick.test.mjs:2119"
+  },
+  {
+    "id": "table.trailing-newline",
+    "sink": "markdown-structure",
+    "input": "1\n",
+    "direction": "hostile",
+    "why": "A $-anchored regex without the m flag still matches before a final newline in some engines.",
+    "correct": "usage, exit 2.",
+    "spec_ref": "shared/resources/tests/roadmap-tick.test.mjs:2107"
+  },
+  {
+    "id": "table.fullwidth",
+    "sink": "markdown-structure",
+    "input": "１",
+    "direction": "hostile",
+    "why": "A fullwidth digit is not \\d in a non-unicode JS regex, but must be checked.",
+    "correct": "usage, exit 2.",
+    "spec_ref": "shared/resources/tests/roadmap-tick.test.mjs:2107"
+  },
+  {
+    "id": "table.word",
+    "sink": "markdown-structure",
+    "input": "change-log",
+    "direction": "hostile",
+    "why": "The removed anchor syntax must not be silently accepted.",
+    "correct": "usage, exit 2.",
+    "spec_ref": "shared/resources/tests/roadmap-tick.test.mjs:2121"
+  },
+  {
+    "id": "table.huge",
+    "sink": "markdown-structure",
+    "input": "99999999",
+    "direction": "hostile",
+    "why": "Past the six-digit bound.",
+    "correct": "usage, exit 2.",
+    "spec_ref": "shared/resources/tests/roadmap-tick.test.mjs:2122"
+  }
+]

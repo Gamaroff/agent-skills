@@ -1,0 +1,137 @@
+schema: 2
+task: 'task.348.roadmap-tick-newest-first-change-log'
+task_title: 'roadmap-tick writes to a newest-first Change Log and a numbered table'
+gate: CONCERNS
+status_reason: 'The table-number replacement holds: T348-QA-9 is resolved, 116/116 pass, and the table-number probe engages on 16 of 16 cases. Two issues stay open, neither HIGH. The new front-matter skip hides a table when line 1 of the history file is a --- rule (reproduced; new this cycle). Six reworded criteria carry no per-criterion approver mark, so criteria-drift.js reads them as unapproved. The QA budget is exhausted (5/5 gates, 4/4 fixes).'
+reviewer: 'QA Engineer'
+head: 'dc8e34e0f6d6f12d4931d57bfe13a84749cf386c'
+updated: '2026-12-02T05:26:44Z'
+
+top_issues:
+  - id: 'T348-QA-10'
+    severity: medium
+    file: 'shared/resources/roadmap-tick.js'
+    finding: 'fencedLines treats any file whose line 1 is --- and that has a later --- line as front matter, hiding a Change Log table between the two. Run: ---, ## Change Log + table (1.0), ---, ## Change Log + table (5.0), no table number → --check would-tick 5.1 (the second table); --change-log-table 2 → no-change-log. Control: the same file with # History on line 1 → ambiguous-change-log, and table 2 → would-tick 5.1 at line 10. The skip is new in dc8e34e0f (origin/develop and 0e0c23af1 have none). origin: code-review CR-1 (medium/medium), reproduced by QA.'
+    suggested_action: 'Treat the leading block as front matter only when no line in it is a Change Log heading or a | table row (otherwise do not skip it), and add the case beside fixture 19.'
+    suggested_owner: dev
+    status: open
+  - id: 'T348-QA-11'
+    severity: medium
+    file: 'docs/tasks/task.348.roadmap-tick-newest-first-change-log/task.348.roadmap-tick-newest-first-change-log.md'
+    finding: 'criteria-drift.js (base: review commit 4350b2b8a): criterion #1 reworded (Fixtures 1–17 → 1–19) without an approved-by mark in its own text.'
+    suggested_action: 'The owner approved the replacement; mark the criterion "(approved by <name>)" in its own text, or restore it.'
+    suggested_owner: po
+    status: open
+  - id: 'T348-QA-12'
+    severity: medium
+    file: 'docs/tasks/task.348.roadmap-tick-newest-first-change-log/task.348.roadmap-tick-newest-first-change-log.md'
+    finding: 'criteria-drift.js: criterion #3 reworded (--change-log-heading change-log → --change-log-table 1) without an approved-by mark in its own text.'
+    suggested_action: 'Mark the criterion "(approved by <name>)" in its own text, or restore it.'
+    suggested_owner: po
+    status: open
+  - id: 'T348-QA-13'
+    severity: medium
+    file: 'docs/tasks/task.348.roadmap-tick-newest-first-change-log/task.348.roadmap-tick-newest-first-change-log.md'
+    finding: 'criteria-drift.js: criterion #5 reworded (one anchor scan → one table scan) without an approved-by mark in its own text.'
+    suggested_action: 'Mark the criterion "(approved by <name>)" in its own text, or restore it.'
+    suggested_owner: po
+    status: open
+  - id: 'T348-QA-14'
+    severity: medium
+    file: 'docs/tasks/task.348.roadmap-tick-newest-first-change-log/task.348.roadmap-tick-newest-first-change-log.md'
+    finding: 'criteria-drift.js: criterion #6 reworded (M1–M6 → M1–M3 and M11–M13) without an approved-by mark in its own text.'
+    suggested_action: 'Mark the criterion "(approved by <name>)" in its own text, or restore it.'
+    suggested_owner: po
+    status: open
+  - id: 'T348-QA-15'
+    severity: medium
+    file: 'docs/tasks/task.348.roadmap-tick-newest-first-change-log/task.348.roadmap-tick-newest-first-change-log.md'
+    finding: 'criteria-drift.js: criterion #9 reworded (CHANGELOG names --change-log-table / roadmapChangeLogTable) without an approved-by mark in its own text.'
+    suggested_action: 'Mark the criterion "(approved by <name>)" in its own text, or restore it.'
+    suggested_owner: po
+    status: open
+  - id: 'T348-QA-16'
+    severity: medium
+    file: 'docs/tasks/task.348.roadmap-tick-newest-first-change-log/task.348.roadmap-tick-newest-first-change-log.md'
+    finding: 'criteria-drift.js: criterion #10 reworded (anchor rule → counting rule) without an approved-by mark in its own text.'
+    suggested_action: 'Mark the criterion "(approved by <name>)" in its own text, or restore it.'
+    suggested_owner: po
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 20 # 100 - 10 x 7 medium top_issues - 10 x 1 NFR CONCERNS (reliability)
+
+evidence:
+  tests_reviewed: 116
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [2]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 16
+    escaped: 0
+    boundary: true
+    boundary_signals: ["refuses"]
+    notes: 'Re-probed this cycle on the new flag (the cycle-1 record named the removed --change-log-heading): cli:shared/resources/roadmap-tick.js --change-log-table {input}, 16 cases (2 legitimate, 14 hostile incl. 0, 01, -1, +1, 1.5, 1e0, 0x1, padded, trailing newline, fullwidth digit, past last table), verdict engages, 0 reproduced, 0 escaped. Record: task.348.qa.5.security.run.json.'
+  performance:
+    status: PASS
+    notes: 'One table scan per tick; I/O unchanged.'
+  reliability:
+    status: CONCERNS
+    notes: 'T348-QA-10: a leading --- rule with a later --- hides a table and turns an ambiguous-change-log refusal into a write to another table (exit 0).'
+  maintainability:
+    status: PASS
+    notes: 'Anchor code deleted (net -243 lines in the engine). CR-3: stale delivered marks for the removed design in § 3/4/6/7 of the task doc (advisory).'
+
+criteria_drift:
+  reason: drift
+  base: review-commit
+  changed:
+    - id: '#1'
+      kind: reworded
+      approved: false
+    - id: '#3'
+      kind: reworded
+      approved: false
+    - id: '#5'
+      kind: reworded
+      approved: false
+    - id: '#6'
+      kind: reworded
+      approved: false
+    - id: '#9'
+      kind: reworded
+      approved: false
+    - id: '#10'
+      kind: reworded
+      approved: false
+
+re_review:
+  previous_gate: 'task.348.gate.4.roadmap-tick-newest-first-change-log.yml'
+  resolved: ['T348-QA-9']
+  partial: []
+
+recommendations:
+  immediate:
+    - action: 'T348-QA-10: do not skip a leading --- block that holds a Change Log heading or a table row.'
+      refs: ['shared/resources/roadmap-tick.js']
+    - action: 'T348-QA-11..16: owner marks each reworded criterion approved, in its own text.'
+      refs: ['docs/tasks/task.348.roadmap-tick-newest-first-change-log/task.348.roadmap-tick-newest-first-change-log.md']
+  future:
+    - action: 'CR-2: number distinct physical tables (a tableless ## Change Log above a ### Change Log with a table is counted twice, both resolving to the same table). Not reproduced by QA; --check names the table chosen.'
+      refs: ['shared/resources/roadmap-tick.js']
+      remedy: unverified
+    - action: 'CR-3: correct the amendment note section references and annotate the anchor-era delivered marks in the task doc.'
+      refs: ['docs/tasks/task.348.roadmap-tick-newest-first-change-log/task.348.roadmap-tick-newest-first-change-log.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T348-QA-10 fixed', 'criteria approvals marked (T348-QA-11..16)']

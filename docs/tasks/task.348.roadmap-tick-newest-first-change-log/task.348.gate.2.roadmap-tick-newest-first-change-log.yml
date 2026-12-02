@@ -1,0 +1,79 @@
+schema: 2
+task: 'task.348.roadmap-tick-newest-first-change-log'
+task_title: 'roadmap-tick writes to a newest-first Change Log and a named table'
+gate: FAIL
+status_reason: 'Refute pass: a heading with inline markup above the selected table shifts the engine anchors away from GitHub, so a GitHub anchor writes the row into a different table with no error (reproduced). The cycle-1 doc fix also states the HALT timing wrongly for in-task-pr. T348-QA-2 is fixed.'
+reviewer: 'QA Engineer'
+head: '0076cfcbd4c3c4768fa4573d7061769b50ce71b8'
+updated: '2026-12-01T21:45:05Z'
+
+top_issues:
+  - id: 'T348-QA-3'
+    severity: high
+    file: 'shared/resources/roadmap-tick.js'
+    finding: 'headingAnchors slugs the heading source, GitHub slugs the rendered text. With "## _Change Log_" (prose) above two tabled "## Change Log" headings, the engine issues _change-log_, change-log, change-log-1 and GitHub issues change-log, change-log-1, change-log-2; --change-log-heading change-log-1 (GitHub, live table) returned ticked and wrote the row into the archive table. The task Risk #2 assumed a mismatch fails safe as no-change-log; it does not. Bug: task.348.bug.1. origin: code-review CR-1, reproduced by QA.'
+    suggested_action: 'Scope the GitHub claim to headings without inline markup and refuse, nothing written, when a heading at or above the selected one holds characters the renderer changes. Do not add stripping rules. Test: the repro writes nothing to either table; the THREE fixture and fixture 16 stay green.'
+    suggested_owner: dev
+    status: open
+  - id: 'T348-QA-4'
+    severity: low
+    file: 'docs/reference/configuration.md'
+    finding: 'The cycle-1 fix says the heading with roadmapChangeLog naming the roadmap HALTs every tick after the merge. Under tickVia in-task-pr the Step 3 in-PR tick block passes it, and roadmap-tick.js refuses it as usage (run: rc=2), so it HALTs before the merge. origin: code-review CR-2, reproduced by QA.'
+    suggested_action: 'Say it HALTs as usage: before the merge under in-task-pr, after it under push or pr.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 70
+
+evidence:
+  tests_reviewed: 114
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [2, 3]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 12
+    escaped: 0
+    boundary: true
+    boundary_signals: ["refuses"]
+    notes: 'Cycle 1 probe stands: the cycle-1 fix changed slug numbering only, not what the flag accepts.'
+  performance:
+    status: PASS
+    notes: 'Reviewer probe: 40k repeated headings, 96 ms, every anchor unique.'
+  reliability:
+    status: FAIL
+    notes: 'T348-QA-3 writes to the wrong table with a passing self-check.'
+  maintainability:
+    status: PASS
+    notes: 'CR-3 (changeLogByAnchor runs twice) is advisory.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+re_review:
+  previous_gate: 'task.348.gate.1.roadmap-tick-newest-first-change-log.yml'
+  resolved: ['T348-QA-2']
+  partial: ['T348-QA-1 (the fix stated the HALT timing wrongly: T348-QA-4)']
+
+recommendations:
+  immediate:
+    - action: 'Fix T348-QA-3 (fail-safe refusal) and T348-QA-4 (doc wording).'
+      refs: ['shared/resources/roadmap-tick.js', 'docs/reference/configuration.md']
+  future:
+    - action: 'CR-3: compute the named table once per tick.'
+      refs: ['shared/resources/roadmap-tick.js']
+      remedy: unverified
+
+deployment_readiness:
+  staging: NOT_READY
+  production: NOT_READY
+  conditions: ['T348-QA-3 fixed']

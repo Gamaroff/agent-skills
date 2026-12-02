@@ -1,0 +1,74 @@
+schema: 2
+task: 'task.348.roadmap-tick-newest-first-change-log'
+task_title: 'roadmap-tick writes to a newest-first Change Log and a named table'
+gate: FAIL
+status_reason: 'Third consecutive HIGH on one mechanism (matching GitHub heading anchors from source in roadmap-tick.js): a fence-looking line inside accepted front matter opens a fence in the engine that GitHub never sees, so a GitHub anchor writes the row into another table (reproduced). Third strike — no further patch to this mechanism; escalated for a decision.'
+reviewer: 'QA Engineer'
+head: '0e0c23af19a8cc4e6e4ad897f8d32a1f535bb6b9'
+updated: '2026-12-01T22:38:41Z'
+
+top_issues:
+  - id: 'T348-QA-9'
+    severity: high
+    file: 'shared/resources/roadmap-tick.js'
+    finding: 'fencedLines scans inside the leading front matter that firstUnacceptedLine accepts. Front matter holding "  ```" (a YAML block scalar) opens a fence in the engine only. Run: front matter with that line, live 3.1 table, a lone ``` line, then a 2.0 table; --change-log-heading change-log (GitHub: the live table) → --check would-complete, version 2.1 (the other table). origin: code-review CR-1, reproduced by QA.'
+    suggested_action: 'Third strike on the mechanism: do not patch. Choose delete, replace or waive.'
+    suggested_owner: dev
+    status: open
+
+third_strike:
+  file: 'shared/resources/roadmap-tick.js'
+  mechanism: 'deciding GitHub heading anchors from Markdown source (headingAnchors / fencedLines / firstUnacceptedLine)'
+  gates: [2, 3, 4]
+
+waiver:
+  active: false
+
+quality_score: 70
+
+evidence:
+  tests_reviewed: 116
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [2]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 12
+    escaped: 0
+    boundary: true
+    boundary_signals: ["refuses"]
+    notes: 'Cycle 1 probe stands.'
+  performance:
+    status: PASS
+    notes: 'One scan per tick.'
+  reliability:
+    status: FAIL
+    notes: 'T348-QA-9 writes to the wrong table with exit 0.'
+  maintainability:
+    status: PASS
+    notes: '—'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+re_review:
+  previous_gate: 'task.348.gate.3.roadmap-tick-newest-first-change-log.yml'
+  resolved: ['T348-QA-5', 'T348-QA-6', 'T348-QA-7', 'T348-QA-8']
+  partial: []
+
+recommendations:
+  immediate:
+    - action: 'Human decision on the struck mechanism (delete / replace / waive).'
+      refs: ['shared/resources/roadmap-tick.js']
+  future: []
+
+deployment_readiness:
+  staging: NOT_READY
+  production: NOT_READY
+  conditions: ['decision on T348-QA-9']

@@ -29,13 +29,26 @@ Read once per run from the consumer project's `skills-config.yaml` (`developNext
 | `developNext.mergeStrategy`      | `merge` (one of `merge` / `squash` / `rebase`)   | Step 3            |
 | `developNext.tickVia`            | `push` (or `pr`, or `in-task-pr`)                | Steps 0, 3, 4     |
 | `developNext.roadmapChangeLog`   | unset (the roadmap's own `## Change Log`)        | Steps 0, 3, 4     |
+| `developNext.roadmapChangeLogTable` | unset (the file's only Change Log table)      | Steps 3, 4        |
 
 `roadmapChangeLog` says where a roadmap tick's Change Log row goes (task.341): unset → the roadmap's
 own table, as before; `none` → no log row (the row tick alone); a path, relative to the repository
 root → that file's single Change Log table, written and committed with the roadmap. Blocks take it as
 `{roadmapChangeLog}` / `<roadmapChangeLog>`, **empty** when the key is unset. A path file holding more
-than one Change Log table is refused (`ambiguous-change-log`), and a path that resolves outside the
+than one Change Log table is refused (`ambiguous-change-log`) unless `roadmapChangeLogTable` numbers
+one, and a path that resolves outside the
 repository (absolute, `..`, or through a symlink) is refused as `usage` before anything is written.
+`roadmapChangeLogTable` (task.348) numbers one table of several in that path file: `1` is the first
+Change Log table in file order, counted by the engine (an unfenced `Change Log` heading that carries a
+table; front matter and fenced blocks are skipped). It is the engine's own count, not a GitHub anchor
+— a table inside an HTML comment still counts — so confirm the choice with `roadmap-tick.js --check`,
+whose result names the table's heading and line. Set it only with a path to a separate file: unset or
+`none` drops it, but with `roadmapChangeLog` naming the roadmap itself it is refused as `usage` and the
+tick HALTs (before the merge under `in-task-pr`, after it under `push` or `pr`). Blocks take it as
+`{roadmapChangeLogTable}` (**empty** when unset), and a number past the last table is `no-change-log`,
+whose message lists every table with its heading and line. Either way the row goes at the
+table's newest end: under the separator when the table is written newest-first, after the last row
+otherwise.
 
 `mergeStrategy` is always written in `gh` vocabulary regardless of host; Step 3 translates it for Bitbucket (`merge` → `merge_commit`, `rebase` → `fast_forward`). Do not put Bitbucket strategy names in `skills-config.yaml`.
 
@@ -442,12 +455,16 @@ Every command below branches on `VCS` (resolved in Step 0). The GitHub path is u
      PR="{pr}"; PR_URL="{prUrl}"; DETAIL='{detail}'; BASE="{baseBranch}"
      # CL is developNext.roadmapChangeLog: empty when unset, `none`, or a repo-relative path (task.341).
      CL="{roadmapChangeLog}"
-     case "$SOURCE$FILE$ITEM$DOC$BRANCH$PR$PR_URL$DETAIL$BASE$CL" in *'{'*) echo "HALT: substitute every input into this block"; exit 1 ;; esac
+     # CLT is developNext.roadmapChangeLogTable: empty when unset, or the 1-based number of one
+     # Change Log table of several in the CL file (task.348). Passed only with a CL path.
+     CLT="{roadmapChangeLogTable}"
+     case "$SOURCE$FILE$ITEM$DOC$BRANCH$PR$PR_URL$DETAIL$BASE$CL$CLT" in *'{'*) echo "HALT: substitute every input into this block"; exit 1 ;; esac
      # Arrays, never a ${X:+…} expansion: zsh does not split one (obs #202). A registry tick has no log.
      CL_ARGS=(); LF_ARGS=(); ADD=("$FILE")
      if [ "$SOURCE" = roadmap ] && [ -n "$CL" ]; then
        CL_ARGS=(--change-log "$CL")
        [ "$CL" = none ] || { LF_ARGS=(--log-file "$CL"); ADD+=("$CL"); }
+       case "$CL" in none) ;; *) [ -z "$CLT" ] || CL_ARGS+=(--change-log-table "$CLT") ;; esac
      fi
      REFS=.agents/skills/develop-next/references
      STATE_FILE=.claude/state/develop-next.state.json
@@ -871,8 +888,10 @@ than trust a flag: Step 3 wrote `merged: true` alone, and on a fresh run this bl
 # Step 4, in-task-pr: did the tick arrive with the merge? INPUTS, substituted into THIS block: every {…}.
 FILE="{tickFile}"; ITEM="{id}"; PR="{pr}"; PR_URL="{prUrl}"
 CL="{roadmapChangeLog}"   # developNext.roadmapChangeLog: empty, none, or a path (task.341)
-case "$FILE$ITEM$PR$PR_URL$CL" in *'{'*) echo "HALT: substitute every input into this block"; exit 1 ;; esac
+CLT="{roadmapChangeLogTable}"   # developNext.roadmapChangeLogTable: empty, or a table's 1-based number (task.348)
+case "$FILE$ITEM$PR$PR_URL$CL$CLT" in *'{'*) echo "HALT: substitute every input into this block"; exit 1 ;; esac
 CL_ARGS=(); [ -z "$CL" ] || CL_ARGS=(--change-log "$CL")   # an array, never ${X:+…} (zsh, obs #202)
+case "$CL" in ""|none) ;; *) [ -z "$CLT" ] || CL_ARGS+=(--change-log-table "$CLT") ;; esac
 REFS=.agents/skills/develop-next/references
 STATE_FILE=.claude/state/develop-next.state.json
 OUT=$(command node "$REFS/roadmap-tick.js" --file "$FILE" --item "$ITEM" --pr "$PR" --pr-url "$PR_URL" \
@@ -977,8 +996,10 @@ arm's `already`).
    # INPUTS, substituted into THIS block: every {…}. DETAIL is single-quoted on purpose.
    ROADMAP="{roadmapPath}"; ITEM="{id}"; PR="{pr}"; PR_URL="{prUrl}"; DETAIL='{detail}'
    CL="{roadmapChangeLog}"   # developNext.roadmapChangeLog: empty, none, or a path (task.341)
-   case "$ROADMAP$ITEM$PR$PR_URL$DETAIL$CL" in *'{'*) echo "HALT: substitute every input into this block"; exit 1 ;; esac
+   CLT="{roadmapChangeLogTable}"   # developNext.roadmapChangeLogTable: empty, or a table's 1-based number (task.348)
+   case "$ROADMAP$ITEM$PR$PR_URL$DETAIL$CL$CLT" in *'{'*) echo "HALT: substitute every input into this block"; exit 1 ;; esac
    CL_ARGS=(); [ -z "$CL" ] || CL_ARGS=(--change-log "$CL")   # an array, never ${X:+…} (zsh, obs #202)
+   case "$CL" in ""|none) ;; *) [ -z "$CLT" ] || CL_ARGS+=(--change-log-table "$CLT") ;; esac
    command node .agents/skills/develop-next/references/roadmap-tick.js --file "$ROADMAP" --item "$ITEM" \
      --pr "$PR" --pr-url "$PR_URL" --detail "$DETAIL" "${CL_ARGS[@]}" \
      --note-file .claude/state/tick-note.md --change-file .claude/state/tick-change.md --author Claude --json

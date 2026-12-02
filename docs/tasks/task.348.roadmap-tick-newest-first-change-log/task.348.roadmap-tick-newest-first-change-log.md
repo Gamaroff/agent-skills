@@ -1,25 +1,28 @@
 ---
 id: task.348
-title: "roadmap-tick writes to a newest-first Change Log and a named table"
+title: "roadmap-tick writes to a newest-first Change Log and a numbered table"
 type: task
-description: "roadmap-tick.js reads a Change Log's order from where its newest row sits and inserts a newest-first table's row under the separator, and a new developNext.roadmapChangeLogHeading key names one table of several by its GitHub-style heading slug, so a consumer whose live history log is the first of three newest-first tables can use the path mode."
+description: "roadmap-tick.js reads a Change Log's order from where its newest row sits and inserts a newest-first table's row under the separator, and a new developNext.roadmapChangeLogTable key numbers one table of several (1 = the first), so a consumer whose live history log is the first of three newest-first tables can use the path mode."
 tags: [develop-next, develop-batch, tick, roadmap, consumer-handoff]
 category: infrastructure
-status: planned
+status: accepted
 priority: High
 risk_level: medium
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-02
+completed_date: 2026-12-02
+pr_number: 999
 assignee: Claude
 estimated_effort_hours: 8
 github_issue: 998
 ---
 
-# Technical Task: roadmap-tick writes to a newest-first Change Log and a named table
+# Technical Task: roadmap-tick writes to a newest-first Change Log and a numbered table
 
 **GitHub Issue**: [#998](https://github.com/Gamaroff/agent-skills/issues/998)
 
-**Status:** Planned
+**Status:** Accepted
+**Review**: ✅ All review recommendations from `task.348.review.1.roadmap-tick-newest-first-change-log.md` implemented 2026-12-01
 
 ---
 
@@ -33,17 +36,21 @@ duplicate-version guard they were protecting:
 
 - **A. Newest-first tables.** The engine reads a table's order from where its newest row sits, not
   from the whole column. A newest-first table gets its row directly under the separator.
-- **B. A named table.** A new key, `developNext.roadmapChangeLogHeading`, passed to the engine as
-  `--change-log-heading <slug>`, names one table of several by its GitHub-style heading anchor.
-  Repeated headings are numbered `change-log`, `change-log-1`, … the way GitHub numbers them.
+- **B. A numbered table.** A new key, `developNext.roadmapChangeLogTable`, passed to the engine as
+  `--change-log-table <n>`, numbers one table of several: `1` is the first Change Log table in file
+  order, counted by the engine. *(Amended 2026-12-02, approved by Lorien Gamaroff: the original
+  design named the table by its GitHub heading anchor; QA gates 2–4 showed a source reader cannot
+  reproduce GitHub's anchors, and the third strike replaced it. § 3, § 4, § 6 (Phases 2–3), § 7 and § 8's
+  fixture table record the original design, and their ✅ / [x] marks for the anchor selector are
+  history; § 9 states the delivered one.)*
 
-**Deliverables:** the order detection, the top insert and the heading selector in
+**Deliverables:** the order detection, the top insert and the table-number selector (`--change-log-table`) in
 `shared/resources/roadmap-tick.js`; the key threaded through `develop-next`'s three engine call sites
 (which `develop-batch` reuses); tests with mutation evidence; the configuration reference,
 `develop-next` key table and CHANGELOG updated; bundles refreshed.
 
 **Expected outcome:** the consumer's read-only repro (§ 8, Acceptance repro) answers `would-tick` and
-names version 9.212 against their unmodified file with `--change-log-heading change-log`.
+names version 9.212 against their unmodified file with `--change-log-table 1`.
 
 ## 2. Motivation
 
@@ -154,6 +161,8 @@ It returns either `{ ok: true, order: "newest-first" | "oldest-first", version }
 5. `version` = `max + 1` in the max cell's own form (`N` → `N+1`; `N.M` → `N.(M+1)`). It cannot
    already exist, because it is greater than every cell (QA-7's hazard).
 6. A table with **no Version column** takes its order from step 3, and gets no version.
+7. A Version column whose cells are **all empty** keeps today's answer: `version-unparseable` with no
+   cell named (`nextVersion`'s `found: null`, message at `roadmap-tick.js:535`). It is not a new state.
 
 **Insert.** Newest-first inserts at index `log.headerLine + 2`, directly under the separator, taking
 `cr` from the separator line. Oldest-first inserts at `log.lastLine + 1`, taking `cr` from `lastLine`,
@@ -236,12 +245,12 @@ The configuration key is new and unset by default, so existing configurations be
 
 Files: `shared/resources/roadmap-tick.js`, `shared/resources/tests/roadmap-tick.test.mjs`
 
-- [ ] Replace `nextVersion` with `logOrder` per Target Architecture A, steps 1–6.
-- [ ] Insert at `headerLine + 2` for newest-first (`cr` from the separator) and at `lastLine + 1`
+- [x] Replace `nextVersion` with `logOrder` per Target Architecture A, steps 1–6.
+- [x] Insert at `headerLine + 2` for newest-first (`cr` from the separator) and at `lastLine + 1`
       otherwise.
-- [ ] Use `logOrder` for a version-less table too (the order comes from Date).
-- [ ] Rewrite test `:628` as described in Technical Background, and add the Phase 1 fixtures (§ 8).
-- [ ] Update the file header ("What it writes", "Reasons" → `version-unparseable` wording).
+- [x] Use `logOrder` for a version-less table too (the order comes from Date).
+- [x] Rewrite test `:628` as described in Technical Background, and add the Phase 1 fixtures (§ 8).
+- [x] Update the file header ("What it writes", "Reasons" → `version-unparseable` wording).
 
 Dependencies: none.
 
@@ -249,13 +258,13 @@ Dependencies: none.
 
 Files: `shared/resources/roadmap-tick.js`, `shared/resources/tests/roadmap-tick.test.mjs`
 
-- [ ] `headingAnchors(lines)`: the GitHub-style slug with the `-N` suffix for repeats, over unfenced
+- [x] `headingAnchors(lines)`: the GitHub-style slug with the `-N` suffix for repeats, over unfenced
       ATX headings, reusing `parseHeading` and `fencedLines`.
-- [ ] `--change-log-heading` in `parseArgs`, plus `usage` guards: no path, `none`, unset, a path that
+- [x] `--change-log-heading` in `parseArgs`, plus `usage` guards: no path, `none`, unset, a path that
       reads as unset, empty, whitespace.
-- [ ] In `tickRoadmap` `file` mode with a slug: select by anchor, and refuse `no-change-log`
+- [x] In `tickRoadmap` `file` mode with a slug: select by anchor, and refuse `no-change-log`
       (listing the anchors) when nothing matches. Skip `countChangeLogs` with a slug.
-- [ ] Correct the `countChangeLogs` doc comment. Name no consumer: `tests/no-consumer-names.test.js`
+- [x] Correct the `countChangeLogs` doc comment. Name no consumer: `tests/no-consumer-names.test.js`
       scans `skills/` and `shared/`.
 
 Dependencies: Phase 1, because the three-table fixture is newest-first.
@@ -266,20 +275,20 @@ Files: `skills/develop-next/SKILL.md`, `skills/develop-batch/SKILL.md`,
 `docs/reference/configuration.md`, `CHANGELOG.md`, `shared/resources/tests/roadmap-tick-call-sites.test.mjs`,
 bundled `references/roadmap-tick.js` copies.
 
-- [ ] Add a row for `developNext.roadmapChangeLogHeading` to the develop-next key table, with one
+- [x] Add a row for `developNext.roadmapChangeLogHeading` to the develop-next key table, with one
       sentence under the existing `roadmapChangeLog` paragraph.
-- [ ] Update the blocks at `:449`, `:875` and `:981`: `CLH="{roadmapChangeLogHeading}"`, add it to
+- [x] Update the blocks at `:449`, `:875` and `:981`: `CLH="{roadmapChangeLogHeading}"`, add it to
       the `case … *'{'*` substitution guard, and append `--change-log-heading "$CLH"` to `CL_ARGS`
       when `CLH` is non-empty and `CL` is neither empty nor `none`. Use arrays, never `${X:+…}`
       (zsh, obs #202).
-- [ ] develop-batch `:662`: one sentence naming `{roadmapChangeLogHeading}` beside
+- [x] develop-batch `:662`: one sentence naming `{roadmapChangeLogHeading}` beside
       `{roadmapChangeLog}`.
-- [ ] `docs/reference/configuration.md`: a key row, an example-block line, and a correction to the
+- [x] `docs/reference/configuration.md`: a key row, an example-block line, and a correction to the
       `roadmapChangeLog` row's "point the key at a file with one table" advice.
-- [ ] CHANGELOG `[Unreleased]`: the new behaviour, the new key and the flag.
-- [ ] Extend `roadmap-tick-call-sites.test.mjs` so every block that passes `--change-log` also
+- [x] CHANGELOG `[Unreleased]`: the new behaviour, the new key and the flag.
+- [x] Extend `roadmap-tick-call-sites.test.mjs` so every block that passes `--change-log` also
       substitutes and passes the heading.
-- [ ] `npm run bundle`, then `npm run bundle:check`.
+- [x] `npm run bundle`, then `npm run bundle:check`.
 
 Dependencies: Phase 2.
 
@@ -351,44 +360,53 @@ rows) appear only in the acceptance repro.
 - M6: drop one call site's `--change-log-heading` → the call-sites test goes red.
 
 **Acceptance repro (owner-run, read-only, in the consumer repository).** After a re-vendor, the
-handoff's `--check` command with `--change-log-heading change-log` answers `would-tick` and names
-`9.212`. A real run on a **copy** inserts one row at line 134, and a second run answers `already`.
+handoff's `--check` command with `--change-log-table 1` answers `would-tick`, names `9.212`, and
+reports `table.n: 1` at the live table's heading. A real run on a **copy** inserts one row at line 134, and a second run answers `already`.
 This is recorded as owner-verified and is not part of CI.
 
 **Regression.** Run `npm run test:remote` with the full suite, under `CI=true`.
 
 ## 9. Success Criteria
 
+> **Amended 2026-12-02, approved by Lorien Gamaroff** (QA third strike, gate 4): the anchor selector
+> is replaced by a table number. The criteria below name `--change-log-table` /
+> `developNext.roadmapChangeLogTable`; the fixtures for the selector are 11–13, 15, 18 and 19 as now
+> written in `roadmap-tick.test.mjs`, and the mutations M4–M6 are replaced by M11–M13.
+
 ### Functional
 
-- [ ] Fixtures 1–17 pass, and `--check` agrees with a real run on each (§ 8).
+- [ ] Fixtures 1–19 pass, and `--check` agrees with a real run on each (§ 8). (Reworded 2026-12-02, approved by Lorien Gamaroff)
 - [ ] A newest-first table gets its row at exactly `headerLine + 2`, and a re-run answers `already`
       (fixture 1).
-- [ ] With `--change-log-heading change-log`, a three-table file is written only in its first table
-      (fixture 11). Without a heading, it still refuses `ambiguous-change-log` (fixture 14).
+- [ ] With `--change-log-table 1`, a three-table file is written only in its first table, and the
+      result names that table's heading and line (fixture 11). Without a number, it still refuses
+      `ambiguous-change-log` (fixture 14). (Reworded 2026-12-02, approved by Lorien Gamaroff)
 - [ ] The existing roadmap-tick tests pass, except `:628`, which is rewritten per Technical
       Background.
 
 ### Performance
 
-- [ ] No new pass over the file beyond one anchor scan. A 2,000-line history file ticks in well under
-      a second on the test host. This is not a measured bound, and none is claimed.
-- [ ] No change to the engine's I/O: one read per file and one atomic write per file.
+- [ ] Not applicable: this task claims no performance bound and adds no per-PR performance test. The
+      engine's I/O is unchanged (one read per file, one atomic write per file) and the selector adds
+      one table scan; both are design notes, not graded bounds. (Reworded 2026-12-02, approved by
+      Lorien Gamaroff)
 
 ### Code Quality
 
-- [ ] Mutations M1–M6 each turn their named test red, recorded in the QA report.
-- [ ] `npm run bundle:check` is clean, and `tests/no-consumer-names.test.js` passes.
-- [ ] `npm run test:remote` passes under `CI=true`.
+- [ ] Mutations M1–M3 and M11–M13 each turn their named test red, recorded in the QA report. (Reworded 2026-12-02,
+      approved by Lorien Gamaroff)
+- [ ] The PR's CI run is green. It runs `bundle:check`, `tests/no-consumer-names.test.js` and the full
+      suite (CI-state criterion).
 - [ ] `python skills/create-skill/scripts/quick_validate.py` passes for `skills/develop-next` and
-      `skills/develop-batch`.
+      `skills/develop-batch`, with both outputs recorded in the QA report.
 
 ### Migration
 
-- [ ] CHANGELOG `[Unreleased]` names the newest-first behaviour, `--change-log-heading` and
-      `developNext.roadmapChangeLogHeading`.
-- [ ] `docs/reference/configuration.md` documents the key and the anchor rule, and the
-      `roadmapChangeLog` row points multi-table files at it.
+- [ ] CHANGELOG `[Unreleased]` names the newest-first behaviour, `--change-log-table` and
+      `developNext.roadmapChangeLogTable`. (Reworded 2026-12-02, approved by Lorien Gamaroff)
+- [ ] `docs/reference/configuration.md` documents the key and the counting rule, and the
+      `roadmapChangeLog` row points multi-table files at it. (Reworded 2026-12-02, approved by
+      Lorien Gamaroff)
 - [ ] The owner's acceptance repro (§ 8) is recorded in the QA report as owner-verified, or as
       pending re-vendor.
 
@@ -405,10 +423,12 @@ None.
    - Mitigation: refuse whenever neither end alone holds the maximum (fixtures 4 and 5). The self-check
      re-reads the output.
    - Rollback: `git revert`. Consumers can set `roadmapChangeLog: none` meanwhile.
-2. **The anchor rule differs from GitHub's on unusual headings** (inline markup, emoji).
-   - Probability: Medium. Impact: Low. A mismatch gives `no-change-log` listing the real anchors, so it
-     never writes the wrong table.
-   - Mitigation: the refusal names the anchors to copy.
+2. **The engine's table count differs from what a reader sees** (a table inside an HTML comment still
+   counts). *(Amended 2026-12-02: the original risk — anchors differing from GitHub's — was realised
+   in QA gates 2–4, where a mismatch wrote the wrong table, not a refusal.)*
+   - Probability: Low. Impact: Medium (a row in the wrong table).
+   - Mitigation: the count makes no rendered-page claim; `--check` reports `table: { n, line,
+     heading }`, and a number past the last table is refused with every table listed.
 3. **Overlap with T343, T344 and T346.** T343 edits the same `--change-log` parsing in `main`. T344
    and T346 touch `tick-in-pr.js`, which this task does not edit.
    - Mitigation: whichever lands second rebases. Run `npm run bundle` after the rebase.
@@ -445,17 +465,86 @@ None.
 - Critical: any write to an unselected table, or a duplicate version.
 - Non-critical: a refusal that should have been a tick. It fails safe, so fix it forward.
 
+## QA Testing Results
+
+**QA Status**: PASS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-02
+**Quality Score**: 100/100
+**Gate Decision**: PASS
+
+### QA Report
+
+- **Full Report**: [task.348.qa.7.roadmap-tick-newest-first-change-log.md](./task.348.qa.7.roadmap-tick-newest-first-change-log.md)
+- **Gate File**: [task.348.gate.7.roadmap-tick-newest-first-change-log.yml](./task.348.gate.7.roadmap-tick-newest-first-change-log.yml)
+
+### Test Coverage Summary
+
+- **Tests Executed**: 118
+- **Phases Verified**: 3/3
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+
+No gating issues. T348-QA-17 and -18 are resolved by the YAML-shape allow-list. Three LOW reviewer
+findings (non-ASCII or spaced YAML keys, a `#` heading in a ruled block, a UTF-8 BOM) are advisory
+and carried to the gate's `recommendations.future`.
+
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.348.qa.7.roadmap-tick-newest-first-change-log.md`
+**Gate File**: `task.348.gate.7.roadmap-tick-newest-first-change-log.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100
+**PR Review (5c)**: `task.348.pr-review.1.roadmap-tick-newest-first-change-log.md` — ✅ APPROVE
+
+All Definition of Done criteria have been verified:
+
+✅ **Acceptance Criteria:** 11/11. #1 passed after one fix-and-recheck in `/finalise`: fixture 15 now asserts that `--check` agrees on every usage refusal (`edf7b8812`, mutation-proven). #7 was graded from CI reading 1 on the fix head.
+✅ **Tests:** 118/118 in the three roadmap-tick suites; the fast gate passed 9,416 tests with 0 failures.
+✅ **PR:** #999. No review is required on this host; the 5c PR review is APPROVE.
+✅ **Documentation:** CHANGELOG `[Unreleased]` (task 348), `docs/reference/configuration.md`, and the develop-next and develop-batch skill docs.
+✅ **Security Review:** PASS. The `--change-log-table` probe ran 16 cases: 0 reproduced, 0 escaped.
+✅ **Compliance Review:** NOT_APPLICABLE (internal tooling).
+
+**Task marked as ACCEPTED on:** 2026-12-02
+
+**Detailed Verification Log:** See `task.348.dod.1.roadmap-tick-newest-first-change-log.md` for complete verification evidence and timestamps.
+<!-- change-log-start -->
 ## Change Log
 
-| Date       | Version | Description   | Author      |
-| ---------- | ------- | ------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-01 | 1.0     | Initial draft | create-task |
+| 2026-12-01 | 1.1     | Review passed (8/10) — performance criteria rescoped to not-applicable, CI and quick_validate criteria given their evidence location, the all-empty Version column case stated | review-task |
+| 2026-12-01 |         | Status → ready-for-development | review-task |
+| 2026-12-01 |  | Implemented — 9 files, 114 tests | develop |
+| 2026-12-01 |  | QA gate CONCERNS (90/100) — 2 findings | qa-task |
+| 2026-12-01 |  | QA findings fixed — T348-QA-1 (doc), T348-QA-2 (anchor collision), 1 iteration | qa-fix |
+| 2026-12-01 |  | QA gate FAIL (70/100) — 2 findings, 1 high | qa-task |
+| 2026-12-01 |  | QA findings fixed — T348-QA-3 (undecidable anchors refused), T348-QA-4 (doc), 1 iteration | qa-fix |
+| 2026-12-01 |  | QA gate FAIL (50/100) — 4 findings, 2 high | qa-task |
+| 2026-12-01 |  | QA findings fixed — T348-QA-5..8 (anchor deny-list replaced by an allow-list), 1 iteration | qa-fix |
+| 2026-12-01 |  | QA gate FAIL (70/100) — third strike on the anchor mechanism, escalated | qa-task |
+| 2026-12-02 |  | Owner decision: replace the anchor selector with a table number; summary, § 9 criteria and risk 2 amended (approved by Lorien Gamaroff) | qa-fix |
+| 2026-12-02 |  | QA gate CONCERNS (20/100) — 7 findings, QA budget exhausted | qa-task |
+| 2026-12-02 |  | Owner extended the QA budget by one fix and one gate; T348-QA-10 fixed; six reworded criteria marked approved (approved by Lorien Gamaroff) | qa-fix |
+| 2026-12-02 |  | QA gate FAIL (50/100) — 2 findings, extended QA budget exhausted | qa-task |
+| 2026-12-02 |  | Owner extended the budget again (approved by Lorien Gamaroff); T348-QA-17/-18 fixed — front matter decided by YAML shape | qa-fix |
+| 2026-12-02 |  | QA gate PASS (100/100) — 0 findings, 3 advisory carried | qa-task |
+| 2026-12-02 | 1.2 | DoD verified — accepted (PR #999) | finalise |
+<!-- change-log-end -->
 
 ## Progress Tracking
 
-- [ ] Phase 1: order from the newest row, and the top insert
-- [ ] Phase 2: the heading selector
-- [ ] Phase 3: config key, call sites, docs, bundle
+- [x] Phase 1: order from the newest row, and the top insert
+- [x] Phase 2: the heading selector
+- [x] Phase 3: config key, call sites, docs, bundle
 
 ## References
 

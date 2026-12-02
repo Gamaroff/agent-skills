@@ -1,0 +1,280 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "ef10655c24be6acb175b1d04615e6153c7ee21f7",
+  "dirty_paths": [
+    "docs/tasks/task-registry.md",
+    "docs/tasks/task.348.roadmap-tick-newest-first-change-log/task.348.implementation.1.roadmap-tick-newest-first-change-log-initial-run.md",
+    "docs/tasks/task.348.roadmap-tick-newest-first-change-log/task.348.pr-review.1.roadmap-tick-newest-first-change-log.md",
+    "docs/tasks/task.348.roadmap-tick-newest-first-change-log/task.348.roadmap-tick-newest-first-change-log.md"
+  ],
+  "document": "docs/tasks/task.348.roadmap-tick-newest-first-change-log/task.348.roadmap-tick-newest-first-change-log.md",
+  "result": {
+    "bytes": 12255,
+    "sha256": "f8f97c061f060c55ee2dc4b97fde97896f584e77da1b6171c0baced1cb93f95e",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 11,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "939444a2e41bc745ecab52cfb76e3d84987d5d87e44e26865d70ce403481fcb8",
+      "status": "FAIL",
+      "description": "Fixtures 1–19 pass; --check agrees with a real run on each",
+      "code_citation": "shared/resources/roadmap-tick.js:728",
+      "test_citation": "shared/resources/tests/roadmap-tick.test.mjs:1599",
+      "members": [
+        {
+          "member": "fixture 1",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:628",
+          "status": "PASS"
+        },
+        {
+          "member": "fixture 2",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1631",
+          "status": "PASS"
+        },
+        {
+          "member": "fixture 3",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1644",
+          "status": "PASS"
+        },
+        {
+          "member": "fixture 4",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1663",
+          "status": "PASS"
+        },
+        {
+          "member": "fixture 5",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1663",
+          "status": "PASS"
+        },
+        {
+          "member": "fixture 6",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1689",
+          "status": "PASS"
+        },
+        {
+          "member": "fixture 7",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1701",
+          "status": "PASS"
+        },
+        {
+          "member": "fixture 8",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1710",
+          "status": "PASS"
+        },
+        {
+          "member": "fixture 9",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1729",
+          "status": "PASS"
+        },
+        {
+          "member": "fixture 10",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1746",
+          "status": "PASS"
+        },
+        {
+          "member": "fixture 11",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1823",
+          "status": "PASS"
+        },
+        {
+          "member": "fixture 12",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1858",
+          "status": "PASS"
+        },
+        {
+          "member": "fixture 13",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1872",
+          "status": "PASS"
+        },
+        {
+          "member": "fixture 14",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:2096",
+          "status": "PASS"
+        },
+        {
+          "member": "fixture 15",
+          "evidence": null,
+          "status": "FAIL"
+        },
+        {
+          "member": "fixture 16",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1823",
+          "status": "PASS"
+        },
+        {
+          "member": "fixture 17",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:2135",
+          "status": "PASS"
+        },
+        {
+          "member": "fixture 18",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1918",
+          "status": "PASS"
+        },
+        {
+          "member": "fixture 19",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:2060",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Unmapped member: fixture 15 (roadmap-tick.test.mjs:2107). It calls tick() only without --check, so nothing tests that --check agrees with a real run for the usage refusals. The other 18 fixtures run both ways: bothWays (:1599) asserts the same reason, status, version and order, and fixture 1 at :628 makes the same comparison by hand. Fixture 16 is tested inside the fixture 11 test at :1823. The code itself is right: the usage guards at roadmap-tick.js:835-843 do not read o.check, so the gap is test-only and the code fails closed. All fixtures pass (QA 7: 84/84 in this file). Only docs changed between c63e865af and the head. CI runs the file on every PR: test.yml calls npm test, whose glob includes shared/resources/tests/*.test.mjs. criteria-drift: rewording approved."
+    },
+    {
+      "id": "#2",
+      "text_hash": "cec7930c1c6e709d0e420af95e4fb8f8a086b2e5bac41ea37f3830a1367c65f1",
+      "status": "PASS",
+      "description": "Newest-first row lands at headerLine + 2; a re-run answers already",
+      "code_citation": "shared/resources/roadmap-tick.js:728",
+      "test_citation": "shared/resources/tests/roadmap-tick.test.mjs:628",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Line :728 puts the row at log.headerLine + 2 when the order is newest-first. Fixture 1 asserts the row sits at lines[header + 2], that the re-run answers already, and that the file is byte-identical afterwards. test.yml runs it through npm test."
+    },
+    {
+      "id": "#3",
+      "text_hash": "8595fa2bc97dbed2abc2da12c5e9b3b952f818fbba84a8b90db0747e11c09e8b",
+      "status": "PASS",
+      "description": "--change-log-table 1 writes only the first table and names it; no number is ambiguous",
+      "code_citation": "shared/resources/roadmap-tick.js:385",
+      "test_citation": "shared/resources/tests/roadmap-tick.test.mjs:1823",
+      "members": [],
+      "non_member_fail": null,
+      "note": "selectChangeLogByOrder (:385) picks the table and :605 refuses with ambiguous-change-log. The test at :1823 asserts table {n:1, line, heading}, that exactly one line was added and that the other tables are byte-identical. Fixture 14 (:2096) asserts ambiguous-change-log with nothing written. criteria-drift: rewording approved."
+    },
+    {
+      "id": "#4",
+      "text_hash": "cae996d9b877ded3055f14239ee61f48f7bdad9129fb5d83ceb898c7993bd612",
+      "status": "PASS",
+      "description": "Existing roadmap-tick tests pass; only :628 rewritten",
+      "code_citation": "shared/resources/roadmap-tick.js:425",
+      "test_citation": "shared/resources/tests/roadmap-tick.test.mjs:628",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Over a00cc2f8..HEAD, the only test removed from roadmap-tick.test.mjs is the old newest-first refusal, now :628. In roadmap-tick-call-sites.test.mjs the bind helper gained an optional table parameter and every existing assertion still stands. tick-in-pr-blocks.test.mjs has additions only. QA 7 records 118/118 across the three suites at c63e865af, and only docs changed after that commit. All three suites run per PR through npm test."
+    },
+    {
+      "id": "#5",
+      "text_hash": "9f12c3c0a1e96293a5c0b7886aeb849f9d8a41fe05cfd02aab404af80246a70f",
+      "status": "PASS",
+      "description": "Performance not applicable; no bound claimed",
+      "code_citation": "docs/tasks/task.348.roadmap-tick-newest-first-change-log/task.348.roadmap-tick-newest-first-change-log.md:387",
+      "test_citation": "NOT_APPLICABLE: the task states no performance bound and no per-PR performance test (task line 387)",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The criterion itself says no bound is claimed and no performance test is added. It states no numeric bound, so it is not a measured criterion. criteria-drift: rewording approved."
+    },
+    {
+      "id": "#6",
+      "text_hash": "006fa6bfffff1a22ea9e0fe837cabb8bcf96ca5e11255b1e58593ce1f9260456",
+      "status": "PASS",
+      "description": "Mutations M1–M3, M11–M13 each turn their named test red, recorded in QA",
+      "code_citation": "docs/tasks/task.348.roadmap-tick-newest-first-change-log/task.348.qa.1.roadmap-tick-newest-first-change-log.md:82",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "M1 insert forced to lastLine + 1",
+          "evidence": "docs/tasks/task.348.roadmap-tick-newest-first-change-log/task.348.qa.1.roadmap-tick-newest-first-change-log.md:82",
+          "status": "PASS"
+        },
+        {
+          "member": "M2 whole-column monotonic check",
+          "evidence": "docs/tasks/task.348.roadmap-tick-newest-first-change-log/task.348.qa.1.roadmap-tick-newest-first-change-log.md:83",
+          "status": "PASS"
+        },
+        {
+          "member": "M3 newest-end parse rule disabled",
+          "evidence": "docs/tasks/task.348.roadmap-tick-newest-first-change-log/task.348.qa.1.roadmap-tick-newest-first-change-log.md:84",
+          "status": "PASS"
+        },
+        {
+          "member": "M11 tables[n-1] to tables[n]",
+          "evidence": "docs/tasks/task.348.roadmap-tick-newest-first-change-log/task.348.qa.5.roadmap-tick-newest-first-change-log.md:211",
+          "status": "PASS"
+        },
+        {
+          "member": "M12 front-matter skip off",
+          "evidence": "docs/tasks/task.348.roadmap-tick-newest-first-change-log/task.348.qa.5.roadmap-tick-newest-first-change-log.md:212",
+          "status": "PASS"
+        },
+        {
+          "member": "M13 push arm drops --change-log-table",
+          "evidence": "docs/tasks/task.348.roadmap-tick-newest-first-change-log/task.348.qa.5.roadmap-tick-newest-first-change-log.md:213",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Each record names the mutation and the tests that went red: M1 turned fixtures 1, 3, 9 and 11 red, M2 fixture 3, M3 fixture 10. M11–M13 have no labels in the QA reports. They are mapped through bug.1:146-147 and recorded again at qa.7:120-122. criteria-drift: rewording approved."
+    },
+    {
+      "id": "#7",
+      "text_hash": "80dee4e57b76a96128ced6ab21ec30e2b33247ef4da2aaf4d46012a6783bca61",
+      "status": "PASS",
+      "description": "PR CI run green (bundle:check, no-consumer-names, full suite)",
+      "code_citation": ".github/workflows/test.yml:1",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ edf7b8812eef2974fef919b624f0d9c7782a4c59 — CI-state criterion: it asks for a green CI run on the head ef10655c. gh pr checks 999 shows test pending, while validate (which runs bundle:check), shellcheck, link-check, secret-scan and branch-policy pass. /finalise Step 6 grades it.",
+      "ci_reading": "CI reading 1: SUCCESS @ edf7b8812eef2974fef919b624f0d9c7782a4c59"
+    },
+    {
+      "id": "#8",
+      "text_hash": "f1379fe42511c36350272b1b85e1c1e93e7e8ffab38b98fb4e03b12a20dcc256",
+      "status": "PASS",
+      "description": "quick_validate passes for develop-next and develop-batch, recorded in QA",
+      "code_citation": "docs/tasks/task.348.roadmap-tick-newest-first-change-log/task.348.qa.5.roadmap-tick-newest-first-change-log.md:98",
+      "test_citation": ".github/workflows/validate.yml:73",
+      "members": [],
+      "non_member_fail": null,
+      "note": "QA 5 records ✓ develop-next and ✓ develop-batch, with the commands at qa.5:239-240. Both SKILL.md files last changed in dc8e34e0f, before QA 5, so the record matches the current files. validate.yml runs quick_validate on every skill for any PR touching skills/**, and gh pr checks shows validate passing."
+    },
+    {
+      "id": "#9",
+      "text_hash": "25b63e5ca67310618cc0848a56f744d0c732aa84af1ade9008f0a19ab50c4f41",
+      "status": "PASS",
+      "description": "CHANGELOG [Unreleased] names newest-first, --change-log-table, roadmapChangeLogTable",
+      "code_citation": "CHANGELOG.md:9",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The [Unreleased] Added entry (lines 9-19) describes the newest-first insert, '--change-log-table <n>' and 'developNext.roadmapChangeLogTable', and cites task 348. changelog-cites.test.mjs only tests the script on fixtures, so it does not pin the real file. criteria-drift: rewording approved."
+    },
+    {
+      "id": "#10",
+      "text_hash": "8c9578fd57daa47bd8f6baacb3f48ad13f707952f146765d206d9cdfd7d6f078",
+      "status": "PASS",
+      "description": "configuration.md documents key and counting rule; roadmapChangeLog row points to it",
+      "code_citation": "docs/reference/configuration.md:320",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The row at :320 documents roadmapChangeLogTable and the counting rule: unfenced Change Log headings that carry a table, front matter and fences skipped, the engine's own count rather than a GitHub anchor. The roadmapChangeLog row at :319 says a multi-table file is refused 'unless roadmapChangeLogTable numbers one'. The example block at :173 also shows the key. criteria-drift: rewording approved."
+    },
+    {
+      "id": "#11",
+      "text_hash": "28955c378386c55ad93e3f93de32e26e3b998ceb67294b435f192debeace4161",
+      "status": "PASS",
+      "description": "Owner acceptance repro recorded as owner-verified or pending re-vendor",
+      "code_citation": "docs/tasks/task.348.roadmap-tick-newest-first-change-log/task.348.qa.7.roadmap-tick-newest-first-change-log.md:81",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "QA 7 row #11 reads 'pending | Pending re-vendor (`--check --change-log-table 1`)'. The criterion explicitly accepts that state."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "#6",
+      "note": "M1–M3 were proven at the cycle-1 head (qa.1:82-84). Later cycles changed roadmap-tick.js. qa.5:216 says the order-detection and top-insert code is unchanged since then, but no later cycle re-ran M1–M3."
+    }
+  ]
+}
