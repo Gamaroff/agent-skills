@@ -5,11 +5,13 @@ type: task
 description: "The security probe's fence: form substitutes one placeholder, so a fenced bash block with several substituted inputs HALTs on its own placeholder guard in every case; a repeatable --bind fixes the others to stated values and the probe refuses a placeholder left unbound."
 tags: [security-probe, finalise, probe, follow-up]
 category: testing
-status: ready-for-review
+status: accepted
 priority: Medium
 risk_level: low
 created: 2026-11-28
 updated: 2026-12-02
+completed_date: 2026-12-02
+pr_number: 1002
 assignee:
 estimated_effort_hours: 4
 github_issue: 967
@@ -17,7 +19,7 @@ github_issue: 967
 
 # Probe fenced blocks that take several inputs
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.334.review.1.probe-fence-blocks-with-several-inputs.md` implemented 2026-12-02
 
 **GitHub Issue**: [#967](https://github.com/Gamaroff/agent-skills/issues/967)
@@ -310,30 +312,30 @@ declines `unbound-placeholder` wrongly, or a `security-probe.test.mjs` case regr
 ### Key Findings
 - No open findings. Two low cleanups recorded as follow-ups in the gate's `recommendations.future`.
 
-## Definition of Done - Gaps Identified
+## Definition of Done - PASSED ✅
 
-**Status:** IN PROGRESS
+**Status:** ACCEPTED
 
-### QA Gate Status
+### QA Report Summary
 
 **QA Report**: `task.334.qa.5.probe-fence-blocks-with-several-inputs.md`
 **Gate File**: `task.334.gate.5.probe-fence-blocks-with-several-inputs.yml`
 **Gate Status**: ✅ PASS
 **Quality Score**: 95/100
+**PR Review**: `task.334.pr-review.1.probe-fence-blocks-with-several-inputs.md`: ✅ APPROVE
 
-### Missing Criteria:
+All Definition of Done criteria have been verified:
 
-- [ ] Success criterion #6 ("No measurable change … No timing criterion") states no numeric bound and no test asserts it, so the DoD rule fails it (low). The code behaves as designed: binds are applied once per run, before the case loop.
+✅ **Success Criteria:** 11 of 11 met. #6 and #7 were reworded with owner approval. The first DoD run (`task.334.dod.1`) found #6 untestable as written, and the amendment in `dc8ba50ad` closed that gap.
+✅ **Tests:** The new probe tests in `shared/resources/tests/security-probe.test.mjs` run on every PR. The full suite passed 9433/0 at `a1b4c07f8`, and every later commit changes documentation only.
+✅ **PR Review:** PR #1002. Nine QA findings were closed over five cycles, and 5c returned APPROVE.
+✅ **Documentation:** CHANGELOG cites task 334. The `probe-boundary-rule.md` decline table and both security prompts document `--bind`.
+✅ **Security Review:** ✅ PASS, with an internal boundary (`security-probe.mjs#parseBinds`).
+⚠️ **Compliance Review:** NOT_APPLICABLE (internal developer tooling).
 
-### Next Steps:
+**Task marked as ACCEPTED on:** 2026-12-02
 
-- Owner decision on #6: an approved amendment (document-only, resumes at `/finalise`), or a behaviour test (a code change, which re-enters QA at 5a).
-
-**Estimated Effort:** Small (amendment) or Medium (test plus a QA cycle)
-
-**Gap Report Generated:** 2026-12-02
-
-**Detailed Verification Log:** See `task.334.dod.1.probe-fence-blocks-with-several-inputs.md` for complete verification evidence and timestamps.
+**Detailed Verification Log:** See `task.334.dod.2.probe-fence-blocks-with-several-inputs.md` for complete verification evidence and timestamps. Run 1's gap is in `task.334.dod.1.probe-fence-blocks-with-several-inputs.md`.
 <!-- change-log-start -->
 ## Change Log
 
@@ -354,6 +356,7 @@ declines `unbound-placeholder` wrongly, or a `security-probe.test.mjs` case regr
 | 2026-12-02 |         | QA gate PASS (95/100) — all 9 findings closed, 2 low cleanups deferred | qa-task |
 | 2026-12-02 |  | DoD incomplete — 1 gap identified (criterion #6 has no test) | finalise |
 | 2026-12-02 |  | Criterion #6 reworded to a documentation criterion; the unbounded performance line moved to a design note (owner-approved, closes the dod.1 gap) | develop-task |
+| 2026-12-02 | 1.2 | DoD passed — accepted (PR #1002) | finalise |
 <!-- change-log-end -->
 
 ## Progress Tracking

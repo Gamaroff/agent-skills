@@ -1,0 +1,244 @@
+{
+  "schema": 1,
+  "dod_n": 2,
+  "head": "dc8ba50add0ba785d393102c8247a5d020547420",
+  "dirty_paths": [],
+  "document": "docs/tasks/task.334.probe-fence-blocks-with-several-inputs/task.334.probe-fence-blocks-with-several-inputs.md",
+  "result": {
+    "bytes": 10398,
+    "sha256": "c356a2955d234b456052fb5602a61c342741e3e8b04f2cc7cc8b5201f483297c",
+    "verified": true
+  },
+  "scope": {
+    "mode": "scoped",
+    "reason": "prior-record",
+    "rejudged": 1,
+    "carried": 10
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "83d2d1fa8a5c38c833f6098209645a7c2eedc836212481e37dd2e7d9bc67d763",
+      "status": "PASS",
+      "description": "fence: probe of review-story Step 10 with one --bind scores by guard",
+      "code_citation": "shared/resources/security-probe.mjs:2498",
+      "test_citation": "shared/resources/tests/security-probe.test.mjs:5483",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Binds are applied once to the extracted block (security-probe.mjs:2489-2501) before the per-case slot substitution. The test reads the shipped skills/review-story/SKILL.md Step 10 block with the slot on PIN_BRANCH and a bind on STORY_FILE_PATH. It asserts verdict engages, no declined or overblocked cases, binds recorded, benign 'develop' accepted (stdout '--doc-branch develop') and hostile 'x{y}' rejected through the guard's own HALT. It runs per PR: test.yml:58 runs `npm test`, whose glob includes shared/resources/tests/*.test.mjs."
+    },
+    {
+      "id": "#2",
+      "text_hash": "6bef150bd9ec26babe23ab9ff9df4555549b0f1d1fb98dbe20112775b3dea268",
+      "status": "PASS",
+      "description": "Same probe without --bind declines unbound-placeholder, names STORY_FILE_PATH, runs nothing",
+      "code_citation": "shared/resources/security-probe.mjs:2546",
+      "test_citation": "shared/resources/tests/security-probe.test.mjs:5507",
+      "members": [],
+      "non_member_fail": null,
+      "note": "unboundPlaceholders is run on the block with the slot removed and declines `unbound-placeholder` (2546-2557). The test asserts verdict unverifiable, reason unbound-placeholder, executed 0, no cases, the detail names STORY_FILE_PATH=\\\"{resolved story file path}\\\" and the detail does not name PIN_BRANCH. Lane: test.yml:58 `npm test`."
+    },
+    {
+      "id": "#3",
+      "text_hash": "842a0f802867c97d6b4980f5af7c4fe59cf78fee2a015cbddfa9c80cb98ca184",
+      "status": "PASS",
+      "description": "Each argument-shape bad-bind exits 2 at CLI; absent bind declines bad-bind",
+      "code_citation": "shared/resources/security-probe.mjs:5616",
+      "test_citation": "shared/resources/tests/security-probe.test.mjs:5534",
+      "members": [
+        {
+          "member": "no =",
+          "evidence": "shared/resources/tests/security-probe.test.mjs:5537",
+          "status": "PASS"
+        },
+        {
+          "member": "empty token",
+          "evidence": "shared/resources/tests/security-probe.test.mjs:5538",
+          "status": "PASS"
+        },
+        {
+          "member": "the slot's token",
+          "evidence": "shared/resources/tests/security-probe.test.mjs:5539",
+          "status": "PASS"
+        },
+        {
+          "member": "duplicate",
+          "evidence": "shared/resources/tests/security-probe.test.mjs:5540",
+          "status": "PASS"
+        },
+        {
+          "member": "non-fence form",
+          "evidence": "shared/resources/tests/security-probe.test.mjs:5541",
+          "status": "PASS"
+        },
+        {
+          "member": "token absent from the block (runProbeSpec decline)",
+          "evidence": "shared/resources/tests/security-probe.test.mjs:5561",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The CLI refusals are at security-probe.mjs:5612-5622: rc 2 with stderr starting 'bad-bind: '. Assertions are at test lines 5545-5546. The absent-token decline is at security-probe.mjs:2520 ('does not appear in … a bind that substitutes nothing'), asserted at test lines 5562-5564. No member is unmapped. Lane: test.yml:58."
+    },
+    {
+      "id": "#4",
+      "text_hash": "451b8d5fe3effd63177a9e4606c9eb2e191138b40bd774ea198fcb4daf830cc7",
+      "status": "PASS",
+      "description": "Each calibration shape is declined or left legal as stated",
+      "code_citation": "shared/resources/security-probe.mjs:1964",
+      "test_citation": "shared/resources/tests/security-probe.test.mjs:5624",
+      "members": [
+        {
+          "member": "${X} and {a,b} brace list stay legal",
+          "evidence": "shared/resources/tests/security-probe.test.mjs:5627",
+          "status": "PASS"
+        },
+        {
+          "member": "legal-shapes block not declined end to end",
+          "evidence": "shared/resources/tests/security-probe.test.mjs:5668",
+          "status": "PASS"
+        },
+        {
+          "member": "nested-brace STEM placeholder declined",
+          "evidence": "shared/resources/tests/security-probe.test.mjs:5640",
+          "status": "PASS"
+        },
+        {
+          "member": "trailing comment",
+          "evidence": "shared/resources/tests/security-probe.test.mjs:5642",
+          "status": "PASS"
+        },
+        {
+          "member": "two assignments on one line",
+          "evidence": "shared/resources/tests/security-probe.test.mjs:5647",
+          "status": "PASS"
+        },
+        {
+          "member": "single-quoted value",
+          "evidence": "shared/resources/tests/security-probe.test.mjs:5651",
+          "status": "PASS"
+        },
+        {
+          "member": "suffixed value",
+          "evidence": "shared/resources/tests/security-probe.test.mjs:5653",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Every Phase 2 calibration shape maps to an assertion. Lane: test.yml:58."
+    },
+    {
+      "id": "#5",
+      "text_hash": "3d91830bdce0bce3d8946481adef59b1af07dbcd7326de862b29a6abf988c1da",
+      "status": "PASS",
+      "description": "Every existing security-probe.test.mjs case still passes",
+      "code_citation": "shared/resources/security-probe.mjs:2489",
+      "test_citation": "shared/resources/tests/security-probe.test.mjs:1",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The whole file runs per PR (test.yml:58 `npm test`, glob shared/resources/tests/*.test.mjs). QA recorded 346/346 for the probe file plus the seed test, and a full suite of 9433 pass, 0 fail at a1b4c07f8 (task.334.qa.5…md:44-45). Head dcba2de8d differs from a1b4c07f8 only in three docs files (git diff --stat). The CI `test` check on the head was pending when this ran."
+    },
+    {
+      "id": "#6",
+      "text_hash": "6ad55ba1aafcb2d02e81a08d6dc90e3ac1706afac9b66e015b287c3e034ee0de",
+      "status": "PASS",
+      "description": "Design note records why the task sets no timing criterion",
+      "code_citation": "docs/tasks/task.334.probe-fence-blocks-with-several-inputs/task.334.probe-fence-blocks-with-several-inputs.md:252",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Documentation criterion: the requirement is that the task file says S. criteria-drift.js exit 0 shows #6 reworded with approved true (approver Lorien Gamaroff), and #7 likewise, so neither is an unapproved amendment. Lines 252-254 of the task document, under § 9 ### Performance directly above the criterion, state that --bind adds one pass of string replacements over the extracted block, made once per run before the case loop in runProbeSpec. With no per-case cost to bound, the task sets no timing criterion. That is the 'why' the criterion requires. The code confirms the claim: security-probe.mjs:2489-2501 builds `bound` with a single replace over extracted.code, :2558 assigns fenceBlock = bound, and the case loop at :2685 passes that same fenceBlock to runFenceCase (:2688) without re-binding. No test pins this document."
+    },
+    {
+      "id": "#7",
+      "text_hash": "d6f4e30a314de2fea291140800740e73e5dfbbffc03940e2a9da6555951a488a",
+      "status": "PASS",
+      "description": "lint:shell, lint:secrets and format:check pass (owner-approved rewording)",
+      "code_citation": "package.json:57",
+      "test_citation": ".github/workflows/test.yml:55",
+      "members": [],
+      "non_member_fail": null,
+      "note": "criteria-drift.js exit 0: #7 reworded, approved true (approver Lorien Gamaroff). No unapproved amendments. Per-PR lanes: format:check at test.yml:55, lint:secrets at secret-scan.yml:77 (check passed on the head), and shellcheck.yml:120, the CI twin of scripts/lint-shell.sh (check passed on the head). qa.5:46 records rc 0 for all three at a1b4c07f8. The head delta is three docs files with no shell sources. Running `prettier --check` on those three files returned 'All matched files use Prettier code style'."
+    },
+    {
+      "id": "#8",
+      "text_hash": "8c36bd31daf51f2f3ff73a3dc32c6b4cea94f71d58f7d3703f58688628645578",
+      "status": "PASS",
+      "description": "bundle:check reports no drift and no UNREACHED copy",
+      "code_citation": "package.json:69",
+      "test_citation": ".github/workflows/validate.yml:128",
+      "members": [],
+      "non_member_fail": null,
+      "note": "validate.yml runs `bundle_skill.py --check` on PRs that touch skills/** or shared/resources/**, and this PR touches both. The `validate` check passed on head dcba2de8d (gh pr checks). qa.5:46 also records bundle:check rc 0."
+    },
+    {
+      "id": "#9",
+      "text_hash": "61f1a287edb79872825edb6acb715237c82f6f957a8b5e935ab9dbda9b5f9e93",
+      "status": "PASS",
+      "description": "Each § 8 mutation turns its named test red, recorded in QA",
+      "code_citation": "docs/tasks/task.334.probe-fence-blocks-with-several-inputs/task.334.qa.1.probe-fence-blocks-with-several-inputs.md:153",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "Drop binds from substitution",
+          "evidence": "docs/tasks/task.334.probe-fence-blocks-with-several-inputs/task.334.qa.1.probe-fence-blocks-with-several-inputs.md:155",
+          "status": "PASS"
+        },
+        {
+          "member": "Remove unbound-placeholder check",
+          "evidence": "docs/tasks/task.334.probe-fence-blocks-with-several-inputs/task.334.qa.1.probe-fence-blocks-with-several-inputs.md:156",
+          "status": "PASS"
+        },
+        {
+          "member": "Slot before binds",
+          "evidence": "docs/tasks/task.334.probe-fence-blocks-with-several-inputs/task.334.qa.1.probe-fence-blocks-with-several-inputs.md:157",
+          "status": "PASS"
+        },
+        {
+          "member": "Widen pattern to any {…}",
+          "evidence": "docs/tasks/task.334.probe-fence-blocks-with-several-inputs/task.334.qa.1.probe-fence-blocks-with-several-inputs.md:158",
+          "status": "PASS"
+        },
+        {
+          "member": "Anchor pattern to whole line",
+          "evidence": "docs/tasks/task.334.probe-fence-blocks-with-several-inputs/task.334.qa.1.probe-fence-blocks-with-several-inputs.md:159",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "QA report 1 records each mutation as applied in a scratch worktree at 7871cd38f, reverted, and checked with cmp. Each line names the test that went red. All five § 8 mutations are covered."
+    },
+    {
+      "id": "#10",
+      "text_hash": "9e16bb0fb0fda45d83a4b67cace257fe1e1abbd417594721b2fe0e7ba07f3eb3",
+      "status": "PASS",
+      "description": "probe-boundary-rule decline table lists bad-bind and unbound-placeholder",
+      "code_citation": "shared/resources/probe-boundary-rule.md:182",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Line 182 is the `bad-bind` table row and line 183 is the `unbound-placeholder` row, each with its trigger conditions. That is exactly what the criterion requires."
+    },
+    {
+      "id": "#11",
+      "text_hash": "53d4f74af45caa1a82fa1f3690812055c9426b3647143d4bc5c2109363e95575",
+      "status": "PASS",
+      "description": "Both security prompts show --bind in the fence: invocation",
+      "code_citation": "shared/resources/security-review-prompt.md:185",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "security-review-prompt.md:125 and :185 give the fence: invocation `--entry 'fence:…' --slot '<placeholder>'` plus `--bind '<token>=<value>'`, and :281 repeats it. finalise-dod-security-prompt.md:48 routes fence: with `--bind <token>=<value>`, and :301 shows the argv with \\\"--bind\\\", \\\"<other-placeholder>=<value>\\\". Both prompts name the flag in the invocation."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "#5",
+      "note": "The CI `test` job is still pending on head dc8ba50ad (gh pr checks 1002); secret-scan, shellcheck, validate and link-check pass. The evidence that existing tests pass remains the run at a1b4c07f8 (qa.5:45), and every commit since then (dcba2de8d, 84109c3f0, dc8ba50ad) changes docs only."
+    },
+    {
+      "ac_id": "#9",
+      "note": "Restated from the prior run: the § 8 mutation proofs ran at 7871cd38f, before QA cycles 2-4 changed the placeholder pattern. M5's recorded test name (qa.1:159) differs from the current test name at security-probe.test.mjs:5624. The § 8 set was not re-run at the final head."
+    }
+  ]
+}
