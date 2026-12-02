@@ -465,30 +465,29 @@ None.
 
 ## QA Testing Results
 
-**QA Status**: FAIL
+**QA Status**: PASS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-02
-**Quality Score**: 50/100
-**Gate Decision**: FAIL
+**Quality Score**: 100/100
+**Gate Decision**: PASS
 
 ### QA Report
 
-- **Full Report**: [task.348.qa.6.roadmap-tick-newest-first-change-log.md](./task.348.qa.6.roadmap-tick-newest-first-change-log.md)
-- **Gate File**: [task.348.gate.6.roadmap-tick-newest-first-change-log.yml](./task.348.gate.6.roadmap-tick-newest-first-change-log.yml)
+- **Full Report**: [task.348.qa.7.roadmap-tick-newest-first-change-log.md](./task.348.qa.7.roadmap-tick-newest-first-change-log.md)
+- **Gate File**: [task.348.gate.7.roadmap-tick-newest-first-change-log.yml](./task.348.gate.7.roadmap-tick-newest-first-change-log.yml)
 
 ### Test Coverage Summary
 
-- **Tests Executed**: 117
+- **Tests Executed**: 118
 - **Phases Verified**: 3/3
-- **Critical Issues**: 1
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: FAIL, Maintainability: PASS
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
 
-T348-QA-10 and the criteria approvals are resolved. T348-QA-17 (high, bug 3): the front-matter
-content check regresses real YAML, so a block-scalar `|` line un-skips the block and its fence hides
-every table. T348-QA-18 (medium): a `#` YAML comment counts as a Change Log heading. The extended
-budget is exhausted.
+No gating issues. T348-QA-17 and -18 are resolved by the YAML-shape allow-list. Three LOW reviewer
+findings (non-ASCII or spaced YAML keys, a `#` heading in a ruled block, a UTF-8 BOM) are advisory
+and carried to the gate's `recommendations.future`.
 
 ## Change Log
 
@@ -510,6 +509,7 @@ budget is exhausted.
 | 2026-12-02 |  | Owner extended the QA budget by one fix and one gate; T348-QA-10 fixed; six reworded criteria marked approved (approved by Lorien Gamaroff) | qa-fix |
 | 2026-12-02 |  | QA gate FAIL (50/100) — 2 findings, extended QA budget exhausted | qa-task |
 | 2026-12-02 |  | Owner extended the budget again (approved by Lorien Gamaroff); T348-QA-17/-18 fixed — front matter decided by YAML shape | qa-fix |
+| 2026-12-02 |  | QA gate PASS (100/100) — 0 findings, 3 advisory carried | qa-task |
 
 ## Progress Tracking
 

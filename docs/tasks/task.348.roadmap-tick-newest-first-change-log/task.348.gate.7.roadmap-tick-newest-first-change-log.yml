@@ -1,0 +1,90 @@
+schema: 2
+task: 'task.348.roadmap-tick-newest-first-change-log'
+task_title: 'roadmap-tick writes to a newest-first Change Log and a numbered table'
+gate: PASS
+status_reason: 'T348-QA-17 and -18 are resolved by the YAML-shape allow-list (fixture 21; M15–M17 red then restored). 118/118 pass and the table-number probe engages on 16 of 16 cases. The reviewer raised three LOW findings at medium or low confidence (non-ASCII or spaced YAML keys, a # heading inside a ruled block, a UTF-8 BOM). None is high-confidence and none was reproduced, so all are advisory and carried to recommendations.future.'
+reviewer: 'QA Engineer'
+head: 'c63e865af02a61d73e18dbdb2e9624aa2fa8cfd0'
+updated: '2026-12-02T06:24:09Z'
+
+top_issues: []
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 118
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 16
+    escaped: 0
+    boundary: true
+    boundary_signals: ["refuses"]
+    notes: 'Table-number probe re-run at c63e865af: cli:shared/resources/roadmap-tick.js --change-log-table {input}, 16 cases, verdict engages, 0 reproduced, 0 escaped. Record: task.348.qa.7.security.run.json.'
+  performance:
+    status: PASS
+    notes: 'One table scan per tick; isYamlShaped is one pass over the front-matter lines.'
+  reliability:
+    status: PASS
+    notes: 'Front matter decided by YAML shape; the reproduced shapes from gates 4–6 are fixtures 18, 20 and 21.'
+  maintainability:
+    status: PASS
+    notes: 'Allow-list in one function (isYamlShaped) with one key regex.'
+
+criteria_drift:
+  reason: drift
+  base: review-commit
+  changed:
+    - id: '#1'
+      kind: reworded
+      approved: true
+    - id: '#3'
+      kind: reworded
+      approved: true
+    - id: '#5'
+      kind: reworded
+      approved: true
+    - id: '#6'
+      kind: reworded
+      approved: true
+    - id: '#9'
+      kind: reworded
+      approved: true
+    - id: '#10'
+      kind: reworded
+      approved: true
+
+re_review:
+  previous_gate: 'task.348.gate.6.roadmap-tick-newest-first-change-log.yml'
+  resolved: ['T348-QA-17', 'T348-QA-18']
+  partial: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'Gate 7 CR-1 (low/medium): YAML_KEY_RE rejects valid keys that are non-ASCII (título:), a merge key (<<:) or contain a space (my key:), so that front matter is scanned as Markdown. Widen the plain-key class and add one fixture per key form.'
+      refs: ['shared/resources/roadmap-tick.js']
+      remedy: unverified
+    - action: 'Gate 7 CR-2 (low/medium): a ruled block holding a key-like prose line and a ## Change Log heading is taken as front matter, hiding the heading. Treat a column-0 # followed by a Change Log title as Markdown, or refuse when a hidden region holds a Change Log heading.'
+      refs: ['shared/resources/roadmap-tick.js']
+      remedy: unverified
+    - action: 'Gate 7 CR-3 (low/low): a UTF-8 BOM on line 1 prevents the opening --- from matching; strip U+FEFF first.'
+      refs: ['shared/resources/roadmap-tick.js']
+      remedy: unverified
+    - action: 'Gate 5 CR-2 (low/low): number distinct physical tables (a nested heading over the same table is counted twice).'
+      refs: ['shared/resources/roadmap-tick.js']
+      remedy: unverified
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []

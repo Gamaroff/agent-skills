@@ -1,6 +1,6 @@
 ---
 type: bug
-status: ready-for-qa
+status: closed
 severity: high
 updated: 2026-12-02
 ---
@@ -11,7 +11,7 @@ updated: 2026-12-02
 **Bug ID**: TASK-348-BUG-3
 **Severity**: HIGH
 **Priority**: P1
-**Status**: 🔍 Ready for QA
+**Status**: ✅ Closed
 **Found By**: QA Engineer (cycle 6, code-review CR-1 and CR-2, reproduced by QA)
 **Date Found**: 2026-12-02
 
@@ -77,3 +77,4 @@ and 21 red. Each file was restored byte for byte. 118/118.
 | ---------- | ------ | ---------- | ---------- |
 | 2026-12-02 | New    | qa-task    | QA cycle 6 |
 | 2026-12-02 | Ready for QA | qa-fix | qa-fix cycle 6 (YAML-shape allow-list, owner decision) |
+| 2026-12-02 | Closed | qa-task | Verified by task.348.qa.7.roadmap-tick-newest-first-change-log.md |
