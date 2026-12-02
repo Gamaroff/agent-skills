@@ -520,6 +520,12 @@ merge gate (Step 3) and acceptance record (Step 4) verbatim per item:
    read the PR head on origin, and item 1a refuses to tick while origin holds commits that HEAD
    lacks. An unpushed rebase leaves the pre-rebase commits there, and the item halts with nothing
    ticked.
+
+   **The push never deletes a commit it has not read** (QA cycle 2, T336-CR-5). After the fetch,
+   origin's copy of the branch must be HEAD or behind it: the same guard as item 1a, and develop-next
+   Step 3, CR-501 and CR-601. The lease is pinned to the SHA that guard checked, so a push to the
+   branch made after the fetch is refused rather than overwritten. A run that died after the rebase
+   and before the push halts here too: the message names that case.
    ```bash
    # develop-batch Step 3.1, rebase on the current tip. RUN IN THE ITEM'S WORKTREE.
    # INPUTS, substituted into THIS block: every {…}.
@@ -528,16 +534,29 @@ merge gate (Step 3) and acceptance record (Step 4) verbatim per item:
    GCD=$(git rev-parse --path-format=absolute --git-common-dir) && [ -n "$GCD" ] && MAIN=$(cd "$GCD/.." && pwd -P) \
      || { echo "HALT: the main tree could not be found"; exit 1; }
    REFS="$MAIN/.agents/skills/develop-batch/references"
+   # A run killed mid-rebase leaves HEAD detached: name that, not "the wrong worktree" (CR-6).
+   for d in rebase-merge rebase-apply; do
+     [ ! -e "$(git rev-parse --git-path "$d")" ] \
+       || { echo "HALT: a rebase is still in progress in $ID's worktree — the owner runs git rebase --abort (or finishes it) and re-runs"; exit 1; }
+   done
    [ "$(git rev-parse --abbrev-ref HEAD)" = "$BRANCH" ] \
      || { echo "HALT: this is not $ID's worktree — HEAD is not $BRANCH; run the block in the item's worktree"; exit 1; }
    [ -z "$(git status --porcelain --untracked-files=no)" ] \
      || { echo "HALT: the worktree's tracked tree is dirty — commit or discard before the rebase"; exit 1; }
    git fetch -q origin "$BASE" "$BRANCH" || { echo "HALT: could not fetch origin/$BASE and origin/$BRANCH"; exit 1; }
+   LEASE=$(git rev-parse "origin/$BRANCH") || { echo "HALT: origin/$BRANCH could not be read"; exit 1; }
+   # Origin must be HEAD or behind it before anything is rewritten (T336-CR-5; item 1a, CR-501/CR-601).
+   if ! git merge-base --is-ancestor "$LEASE" HEAD; then
+     echo "Only on origin/$BRANCH:"; git log --oneline "HEAD..$LEASE"
+     echo "Only on local $BRANCH:"; git log --oneline "$LEASE..HEAD"
+     echo "HALT: origin/$BRANCH carries commits local $BRANCH lacks — nothing rebased or pushed. If they are the pre-rebase copies of the local commits above (a run that died after its rebase and before its push), the owner force-pushes local with --force-with-lease to origin/$BRANCH and re-runs; otherwise someone else pushed, and their commits need review first"
+     exit 1
+   fi
    git rebase -q "origin/$BASE" \
      || { git rebase --abort; echo "HALT: the rebase of $ID onto origin/$BASE conflicts — mark the item halted and continue with the next"; exit 1; }
-   if [ "$(git rev-parse HEAD)" != "$(git rev-parse "origin/$BRANCH")" ]; then
+   if [ "$(git rev-parse HEAD)" != "$LEASE" ]; then
      [ "$(bash "$REFS/push-policy.sh" --site batch-rebase)" = defer ] \
-       || git push -q --force-with-lease="$BRANCH" origin "HEAD:$BRANCH" \
+       || git push -q --force-with-lease="$BRANCH:$LEASE" origin "HEAD:$BRANCH" \
        || { echo "HALT: the rebased $BRANCH could not be pushed — the owner pushes it (git push --force-with-lease origin HEAD:$BRANCH) and re-runs"; exit 1; }
    fi
    echo "rebased: $BRANCH on origin/$BASE at $(git rev-parse --short HEAD)"

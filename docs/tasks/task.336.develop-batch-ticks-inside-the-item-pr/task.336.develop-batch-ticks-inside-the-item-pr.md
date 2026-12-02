@@ -340,6 +340,8 @@ T336-CR-1 (high): Step 3.1 rebases each later item but never pushes it, so the i
 | 2026-12-03 |  | Implemented: `route` answers `in-task-pr` for develop-batch and needs both bases; develop-batch Steps 0 and 3 tick in each item's PR from its worktree; block test `tick-in-pr-batch-blocks.test.mjs`. Status → ready-for-review | develop |
 | 2026-12-03 |  | QA gate FAIL (80/100) — 1 finding (T336-CR-1: Step 3.1's rebase is never pushed). Status → in-progress | qa-task |
 | 2026-12-03 |  | QA findings fixed — cycle 1, 1 iteration. T336-CR-1: Step 3.1 is now a fenced block that rebases and pushes (new push-policy site `batch-rebase`), and the two-item test runs that block. CR-4: the main-tree path is derived from an absolute `--git-common-dir` with a non-empty check. Status → ready-for-review | qa-fix |
+| 2026-12-03 |  | QA gate FAIL (80/100), cycle 2 refute: T336-CR-1 closed. New finding T336-CR-5: Step 3.1's force-push can delete commits that exist only on origin | qa-task |
+| 2026-12-03 |  | QA findings fixed — cycle 2, 1 iteration. T336-CR-5: Step 3.1 halts when origin/<branch> is not an ancestor of HEAD, and pins the lease to the SHA it checked. CR-6: it names a rebase left in progress. Both are tested and mutation-proven | qa-fix |
 <!-- change-log-end -->
 
 ## Progress Tracking

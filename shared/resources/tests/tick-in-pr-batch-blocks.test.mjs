@@ -607,6 +607,55 @@ test("an item merged with no in-PR tick: the confirm block answers ROUTE pr and 
   assert.notEqual(f.entry("T1").ticked, true);
 });
 
+test("Step 3.1 never force-pushes over a commit only origin has; once it is local, the rebase keeps it (T336-CR-5)", (t) => {
+  const f = fixture(t);
+  const { branch } = f.item("T2");
+  // A reviewer pushes to T2's branch from another clone.
+  const other = join(f.dir, "other");
+  git(f.dir, "clone", "-q", "-b", branch, f.up, other);
+  writeFileSync(join(other, "review.txt"), "a reviewer's fix\n");
+  git(other, "add", "-A");
+  git(other, "commit", "-q", "-m", "reviewer fix");
+  git(other, "push", "-q", "origin", branch);
+  const reviewed = git(other, "rev-parse", "HEAD");
+  // The base moves, so the rebase would rewrite T2 and push.
+  writeFileSync(join(f.main, "work.txt"), "base moved\n");
+  git(f.main, "commit", "-q", "-am", "base moved");
+  git(f.main, "push", "-q", "origin", "develop");
+  // Should not merge: the reviewer's commit and local T2 are two histories — HALT, nothing pushed.
+  const local = f.g("T2", "rev-parse", "HEAD");
+  let r = f.rebase("T2");
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.match(r.out, /HALT: origin\/\S+ carries commits local \S+ lacks/);
+  assert.match(r.out, /reviewer fix/);
+  assert.equal(git(f.up, "rev-parse", `refs/heads/${branch}`), reviewed);
+  assert.equal(f.g("T2", "rev-parse", "HEAD"), local, "nothing rebased");
+  // Should merge: once the reviewer's commit is in local T2, the rebase and push carry it.
+  f.g("T2", "merge", "-q", "--ff-only", `origin/${branch}`);
+  r = f.rebase("T2");
+  assert.equal(r.code, 0, r.out + r.err);
+  const pushed = git(f.up, "rev-parse", `refs/heads/${branch}`);
+  assert.equal(pushed, f.g("T2", "rev-parse", "HEAD"));
+  assert.match(git(f.up, "log", "--format=%s", pushed), /reviewer fix/);
+  assert.equal(
+    git(f.up, "merge-base", pushed, "refs/heads/develop"),
+    git(f.up, "rev-parse", "refs/heads/develop"),
+    "rebased onto the moved base",
+  );
+});
+
+test("Step 3.1 names a rebase left in progress instead of blaming the worktree (CR-6)", (t) => {
+  const f = fixture(t);
+  const marker = resolve(
+    f.wt("T2"),
+    f.g("T2", "rev-parse", "--git-path", "rebase-merge"),
+  );
+  mkdirSync(marker, { recursive: true });
+  const r = f.rebase("T2");
+  assert.equal(r.code, 1);
+  assert.match(r.out, /HALT: a rebase is still in progress in T2's worktree/);
+});
+
 test("the tick block refuses to run outside the item's worktree", (t) => {
   const f = fixture(t);
   const head = git(f.main, "rev-parse", "HEAD");

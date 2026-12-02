@@ -1,0 +1,80 @@
+schema: 2
+task: 'task.336.develop-batch-ticks-inside-the-item-pr'
+task_title: 'develop-batch ticks inside the item PR'
+gate: FAIL
+status_reason: 'The cycle-2 refute review found a high-confidence data-loss bug in the cycle-1 fix. Step 3.1 fetches origin/<branch> and then force-pushes the rebased HEAD with a lease taken from that same fetch, so a commit that exists only on origin is deleted without a check. Because 3.1 runs before item 1a, it also makes 1a''s "someone else pushed" guard unreachable. T336-CR-1 is closed.'
+reviewer: 'QA Engineer'
+head: 'fc584905bebcb47857d78f260c72a937e32ba56f'
+updated: '2026-12-02T23:35:16Z'
+
+top_issues:
+  - id: 'T336-CR-1'
+    severity: high
+    file: 'skills/develop-batch/SKILL.md'
+    finding: 'Step 3.1 never pushed the rebased branch.'
+    suggested_action: 'Fixed in fc584905b: 3.1 is a tested block that rebases and pushes.'
+    suggested_owner: dev
+    status: closed
+  - id: 'T336-CR-5'
+    severity: high
+    file: 'skills/develop-batch/SKILL.md'
+    finding: 'Step 3.1 runs `git fetch origin <base> <branch>` and then `git push --force-with-lease=<branch>`. The lease is checked against the ref that fetch just refreshed, so it always matches, and nothing first checks that origin/<branch> is an ancestor of the pre-rebase HEAD. A commit that exists only on origin, such as one a reviewer pushed, is deleted while the block exits 0. The reviewer reproduced this by running the extracted block. Because 3.1 now runs under every tickVia before 1a, it also leaves 1a''s CR-501/CR-601 guard unreachable for every 2nd and later item. (origin: code-review, high/high, promoted by code_review_blocking=true)'
+    suggested_action: 'After the fetch and before the rebase, halt the item when origin/<branch> is not an ancestor of HEAD, printing both one-sided logs as 1a does. Pin the lease to the checked SHA (--force-with-lease=<branch>:<sha>). Add a test where a commit exists only on origin and must survive.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 80
+
+evidence:
+  tests_reviewed: 15
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [2]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 10
+    escaped: 0
+    boundary: true
+    boundary_signals: []
+    notes: 'The engine did not change this cycle, so the cycle-1 path-sink probe stands (task.336.qa.1.security.run.json). The new 3.1 block takes no caller path.'
+  performance:
+    status: PASS
+    notes: 'Unchanged from cycle 1.'
+  reliability:
+    status: FAIL
+    notes: 'T336-CR-5: a force-push can delete commits that exist only on origin. Low (advisory): a run killed mid-rebase leaves a detached HEAD, and 3.1''s HEAD assertion then names the wrong cause.'
+  maintainability:
+    status: PASS
+    notes: 'CR-4 (main-tree derivation) fixed in cycle 1.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T336-CR-5: guard 3.1 on origin ancestry before the rebase, pin the lease, and test a commit that exists only on origin.'
+      refs: ['skills/develop-batch/SKILL.md', 'shared/resources/tests/tick-in-pr-batch-blocks.test.mjs']
+  future:
+    - action: 'CR-6 (low/medium): detect a rebase in progress before 3.1''s HEAD assertion and name it.'
+      refs: ['skills/develop-batch/SKILL.md']
+      remedy: unverified
+    - action: 'CR-2 (low/low): filter the Step 0.1 tick reconcile and the 3.1a tick to roadmap-source items.'
+      refs: ['skills/develop-batch/SKILL.md']
+      remedy: unverified
+    - action: 'CR-3: check exactly one run-state entry has the id before each per-item jq write.'
+      refs: ['skills/develop-batch/SKILL.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: BLOCKED
+  production: BLOCKED
+  conditions: []
