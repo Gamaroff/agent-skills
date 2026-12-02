@@ -289,20 +289,19 @@ declines `unbound-placeholder` wrongly, or a `security-probe.test.mjs` case regr
 **QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-02
-**Quality Score**: 80/100
+**Quality Score**: 90/100
 **Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.334.qa.3.probe-fence-blocks-with-several-inputs.md](./task.334.qa.3.probe-fence-blocks-with-several-inputs.md)
-- **Gate File**: [task.334.gate.3.probe-fence-blocks-with-several-inputs.yml](./task.334.gate.3.probe-fence-blocks-with-several-inputs.yml)
+- **Full Report**: [task.334.qa.4.probe-fence-blocks-with-several-inputs.md](./task.334.qa.4.probe-fence-blocks-with-several-inputs.md)
+- **Gate File**: [task.334.gate.4.probe-fence-blocks-with-several-inputs.yml](./task.334.gate.4.probe-fence-blocks-with-several-inputs.yml)
 
 ### Test Coverage Summary
-- Probe test file plus create-task seed test: 342/342 pass at `260be99e6`.
-- Gate 2 findings closed: TASK-334-004 to -006 (tests, mutation proofs G1 to G5).
+- Probe file plus seed test: 344/344 at `40d8e8e25`. Full suite on the LAN server: 9431 pass (one untracked-file guard failure, cleared).
+- Gate 3 findings closed: TASK-334-007, -008.
 
 ### Key Findings
-- TASK-334-007 (medium): a placeholder in the middle of a quoted value is not declined, and the probe reports a false `absent`.
-- TASK-334-008 (medium): a token that loses some occurrences to a neighbouring token is bound partly, with no decline.
+- TASK-334-009 (medium): the widened placeholder pattern declines the shipped CHANGELOG-placement block (its awk program reads as a placeholder).
 
 ## Change Log
 
@@ -318,6 +317,8 @@ declines `unbound-placeholder` wrongly, or a `security-probe.test.mjs` case regr
 | 2026-12-02 |         | QA findings fixed — TASK-334-004 to -006 (one-pass binding, overlap refusals, neutralised scan; 4 tests, 5 mutation proofs); 1 iteration | qa-fix |
 | 2026-12-02 |         | QA gate CONCERNS (80/100) — cycle 2 findings closed, 2 new | qa-task |
 | 2026-12-02 |         | QA findings fixed — TASK-334-007 (mid-value placeholder) and -008 (partial match); 2 tests, 3 mutation proofs; 1 iteration | qa-fix |
+| 2026-12-02 |         | QA gate CONCERNS (90/100) — cycle 3 findings closed, 1 new | qa-task |
+| 2026-12-02 |         | QA findings fixed — TASK-334-009 (mid-value placeholder rule scoped to a NAME-shaped {word}); 1 test, 3 mutation proofs; 1 iteration | qa-fix |
 
 ## Progress Tracking
 
@@ -338,9 +339,10 @@ token neutralised (not replaced by its value, since QA cycle 2), and declines `u
 before any case runs. The result and the run record carry `binds`. QA cycles 1 and 2 added: binds as
 part of an unnamed control's record key; one-pass binding, with nested or slot-overlapping tokens
 refused; and a `bad-bind` decline when a token is never matched or the binds change the slot count.
-QA cycle 3 added: a token must be matched at every occurrence, and the placeholder pattern now reads
-any `{` in a quoted assignment value that is not a `${…}` expansion's, not only a leading one (so
-§ 3's pattern above is the original design; the shipped one is in `security-probe.mjs`).
+QA cycle 3 added: a token must be matched at every occurrence. QA cycles 3 and 4 widened then scoped
+the placeholder pattern: a quoted value that starts with `{`, or holds a NAME-shaped `{word}` inside it
+(not after `$` or `{`), so program text such as an awk `{ f = 1 }` stays legal (§ 3's pattern above
+is the original design; the shipped one and its stated limit are in `security-probe.mjs`).
 
 **Testing results.** 8 new tests in `security-probe.test.mjs`; the existing 322 still pass. Each § 8
 mutation was applied and reverted, and turned its named test red:

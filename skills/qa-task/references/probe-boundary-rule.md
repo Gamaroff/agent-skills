@@ -181,7 +181,7 @@ Declining conditions, each reported with its reason:
 | `bad-args` | `--args-json` is not a JSON array, or was given with a `shell:` / `shell-fn:` / `cli:` / `shell-argv:` / `fence:` / `eslint:` entry, which cannot append an argument to a call. |
 | `bad-slot` | A `fence:` entry with no `--slot`, a `--slot` the block does not contain (a slot that substitutes nothing tests nothing), or a `--slot` given with any other form. |
 | `bad-bind` | A `--bind` with no `=`, an empty token, a token that overlaps the slot (equal to it, inside it, or holding it), a token given twice, two tokens where one contains the other, or a `--bind` given with any form but `fence:` (all exit 2 from the CLI); or a bind token the block does not contain, or one whose every occurrence shares text with another token's match (a bind that substitutes nothing), or binds that change how often the slot occurs in the block (a token or value that overlaps the slot would erase it, or add an occurrence the cases then fill), declined once the block is read (task.334). |
-| `unbound-placeholder` | A `fence:` block that still assigns a `{…}` placeholder (a quoted value holding a `{` that is not a `${…}` expansion's, at its start or inside it: `NAME="{…}"`, `NAME='{…}'`, `NAME="docs/{…}-x"`) once the slot and every `--bind` are set aside. Left verbatim, it trips the block's own `*'{'*` HALT and every case reads as a refusal: a probe that cannot fail. Bind each one with `--bind '<token>=<value>'` (task.334). |
+| `unbound-placeholder` | A `fence:` block that still assigns a `{…}` placeholder (a quoted value that starts with `{` — `NAME="{…}"`, `NAME='{…}'` — or holds a NAME-shaped `{word}` inside it, not after `$` or `{`: `NAME="docs/{roadmap}-x"`; program text such as an awk `{ f = 1 }` is not one) once the slot and every `--bind` are set aside. Left verbatim, it trips the block's own `*'{'*` HALT and every case reads as a refusal: a probe that cannot fail. Bind each one with `--bind '<token>=<value>'` (task.334). |
 | `bad-fixture-setup` | A `--fixture-setup` given with any form but `cli:` and `shell-argv:`, or one outside the containment root, under `node_modules`, not a readable regular file, or (on `cli:`) naming `gh`. |
 | `bad-fixture-copy` | A `--fixture-copy` given with any form but `cli:`, `shell-argv:` and `fence:`, or one that is absolute, holds a `..`, leaves the containment root, is under `node_modules`, is a symbolic link, or is not a readable regular file (task.274). |
 
@@ -673,7 +673,8 @@ takes it.
   cwd the case's own directory. **The slot is source substitution, not data:**
   the input becomes script text, exactly as it does for the document's reader,
   so a `$(…)` in it runs; its effects land in the case directory, inside the
-  sandbox, and a write elsewhere in the sandbox is an escape. **A block that takes
+  sandbox, and a write elsewhere in the sandbox is an escape — under the work dir
+  that holds the case directories, so is a deletion or a new directory. **A block that takes
   several substituted inputs** gets one `--bind '<token>=<value>'` per input the slot
   does not vary (task.334): each bind's token is replaced by its value in every case,
   **before** the slot, so a case input that happens to hold a bind token is not
@@ -686,12 +687,15 @@ takes it.
   its occurrences or the probe declines `bad-bind`. Binds are part of an unnamed
   control's identity: two runs of one block and slot with different binds are two
   record entries, and the same binds in any order are one. A placeholder left unbound —
-  a quoted assignment value holding a `{` that is not a `${…}` expansion's, at its
-  start or inside it, wherever the assignment sits on its line — would
+  a quoted assignment value that starts with `{`, or holds a NAME-shaped `{word}`
+  (a letter, then letters, digits and `_ . | / -`) inside it, wherever the assignment
+  sits on its line — would
   stay verbatim, trip the block's own `*'{'*` HALT and read every case as a refusal,
   so the probe declines it `unbound-placeholder` before any case runs. A `${X}` or a
-  `{a,b}` brace list is not such an assignment, and stays legal — under the work dir
-  that holds the case directories, so is a deletion or a new directory. **A write
+  `{a,b}` brace list is not such an assignment, and stays legal. Stated limit: a
+  mid-value placeholder holding a space is not caught, and a space-free `{word}` in
+  program text (an awk `{print}`) is; bind it to itself
+  (`--bind '{print}={print}'`) to run such a block. **A write
   to an absolute path outside the sandbox is not observed** (an injected
   `$(touch /abs/x)`): it is a stated limit, pinned by a test, and `expected.absent`
   cannot name such a path. The engine's `OBSERVATION_LIMITS` (in `security-probe.mjs`)

@@ -1,0 +1,94 @@
+schema: 2
+task: 'task.334.probe-fence-blocks-with-several-inputs'
+task_title: 'Probe fenced blocks that take several inputs'
+gate: CONCERNS
+status_reason: 'Cycle 3 fixes hold for the cases they named, but widening the placeholder pattern to any non-${ brace made it decline a real shipped guard: the CHANGELOG-placement block''s awk program (REGION=''/…/ { f = 1 } …'') is read as an unbound placeholder, so a probe of that block is declined before any case runs. The classifier swung from missing a mid-value placeholder to over-blocking program text.'
+reviewer: 'QA Engineer'
+head: '40d8e8e25a7801bcf9605b36a3b98c02a4386953'
+updated: '2026-12-02T19:36:55Z'
+
+top_issues:
+  - id: 'TASK-334-007'
+    severity: medium
+    file: 'shared/resources/security-probe.mjs'
+    finding: 'A mid-value placeholder was not declined.'
+    suggested_action: 'Fixed in 40d8e8e25 (mid-value test; mutation H2). Its widening is what TASK-334-009 narrows.'
+    suggested_owner: dev
+    status: closed
+    fixed_date: '2026-12-02'
+  - id: 'TASK-334-008'
+    severity: medium
+    file: 'shared/resources/security-probe.mjs'
+    finding: 'A partly shadowed bind token was not declined.'
+    suggested_action: 'Fixed in 40d8e8e25 (partial-match test; mutation H1).'
+    suggested_owner: dev
+    status: closed
+    fixed_date: '2026-12-02'
+  - id: 'TASK-334-009'
+    severity: medium
+    file: 'shared/resources/security-probe.mjs'
+    finding: 'UNBOUND_PLACEHOLDER reads any { not after $ inside a quoted value, so program text in a value is read as an unfilled placeholder: the shipped CHANGELOG-placement block (shared/resources/develop-pipeline-step-3-develop-loop.md, REGION awk program, slot {base}) is declined unbound-placeholder (reproduced: unboundPlaceholders(block, "{base}") returns REGION at block line 30; the control with the awk text removed returns []). origin: code-review CR-1 (cycle 4), reproduced by QA.'
+    suggested_action: 'Scope the mid-value rule to a NAME-shaped {word} (no space, no colon) not after $ or {, keep the leading-{ rule as it was, state the limit in both directions, and test against the real block.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 90
+
+evidence:
+  tests_reviewed: 344
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [2]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: internal
+    internal_reason: 'shared/resources/security-probe.mjs#parseBinds and shared/resources/security-probe.mjs#unboundPlaceholders validate the probe engine''s own invocation: the --bind arguments a QA or finalise step composes, and the fenced bash blocks of this repository''s own step docs. No corpus sink models a token=value CLI operand or a shell assignment placeholder, so no sink''s legitimate cases are inputs these predicates are meant to accept. Their shapes are held by the calibration test, mutation-proven.'
+    boundary_signals: []
+    notes: 'No new attack surface. TASK-334-009 is a false decline of a QA instrument: conservative (no verdict is produced), never a false pass.'
+  performance:
+    status: PASS
+    notes: 'Full suite on the LAN server at the cycle 3 fix: 9431 pass, 3 skip; the one failure was the untracked-file link guard, cleared by git add -N.'
+  reliability:
+    status: CONCERNS
+    notes: 'A real shipped block declined unbound-placeholder (TASK-334-009).'
+  maintainability:
+    status: PASS
+    notes: 'Docs and bundles in step with cycle 3.'
+
+criteria_drift:
+  reason: drift
+  base: reviewed-blob
+  changed:
+    - id: '#7'
+      kind: reworded
+      approved: true
+
+recommendations:
+  immediate:
+    - action: 'Fix TASK-334-009 by scoping the mid-value rule (Step 2.6: scope the claim), with a test against the shipped block and mutation proofs in both directions.'
+      refs: ['shared/resources/security-probe.mjs', 'shared/resources/tests/security-probe.test.mjs']
+  future:
+    - action: 'Cycle 4 CR-2 (not a defect): tokens that share text in the block (xa and aa on xaaaa) are declined "matched 1 of 2". The block is ambiguous between two readings, so declining is the contract; recorded so a later reviewer does not re-raise it.'
+      refs: ['shared/resources/security-probe.mjs']
+      remedy: unverified
+    - action: 'probe-boundary-rule.md §5: the original --bind paragraph had been inserted into the middle of an existing sentence ("…is an escape — under the work dir…"); repaired in the cycle 4 fix.'
+      refs: ['shared/resources/probe-boundary-rule.md']
+      remedy: unverified
+    - action: 'record-reviewed-blob.js stamps a git hash-object without writing the object (carried; observation #193).'
+      refs: ['shared/resources/record-reviewed-blob.js', 'shared/resources/criteria-drift.js']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions:
+    - 'TASK-334-009 fixed'

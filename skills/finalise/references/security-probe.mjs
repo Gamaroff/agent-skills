@@ -1931,20 +1931,32 @@ export function parseBinds(raw, slot) {
 }
 
 /**
- * A substituted-input assignment whose quoted value still holds a `{` that is
- * not the brace of a `${…}` expansion — the repository's spelling of a
- * placeholder a reader fills in, at the start of the value (`NAME="{…}"`) or
- * inside it (`TICK_BRANCH="docs/{roadmap}-tick-{id}"`, QA cycle 3,
- * TASK-334-007: the block's own `*'{'*` HALT fires on either). Unanchored, and
- * the value is read to its closing quote, not to a closing brace: placeholders
- * carry trailing comments, share a line with other assignments, nest braces
- * (`STEM="{story.{P}.{E}.{S} | …}"`) and take a suffix
- * (`AC_RECORD="{document-directory}/…"`). `${X}`, an unquoted `{a,b}` brace
- * list and a `*'{'*` case pattern are not quoted assignment values holding such
- * a `{`, so they stay legal (task.334).
+ * A substituted-input assignment whose quoted value still holds a placeholder
+ * a reader fills in. Two shapes (task.334):
+ *
+ * - At the START of the value, any `{…}` (`NAME="{…}"`, `NAME='{…}'`): the
+ *   repository's own spelling, which may hold spaces, nest braces
+ *   (`STEM="{story.{P}.{E}.{S} | …}"`) and take a suffix
+ *   (`AC_RECORD="{document-directory}/…"`).
+ * - INSIDE the value, only a NAME-shaped one: `{` (not after `$` or `{`, so a
+ *   `${…}` expansion and a `${{…}}` template reference are not read as one),
+ *   a letter, then letters, digits and `_ . | / -`, then `}` — so
+ *   `TICK_BRANCH="docs/{roadmap}-tick-{id}"` is caught (QA cycle 3,
+ *   TASK-334-007: the block's own `*'{'*` HALT fires on it), while program text
+ *   held in a value stays legal: an awk `{ f = 1 }` or a jq `{a: .b}` has a
+ *   space or a colon (QA cycle 4, TASK-334-009: the shipped CHANGELOG-placement
+ *   block's REGION awk program was declined by the any-brace rule).
+ *
+ * The stated limit, in both directions: a mid-value placeholder holding a space
+ * is not caught, and a space-free `{word}` in program text (an awk `{print}`)
+ * is read as a placeholder; bind it to itself (`--bind '{print}={print}'`) to
+ * run such a block. Unanchored, and the value is read to its closing quote:
+ * placeholders carry trailing comments and share a line with other
+ * assignments. `${X}`, an unquoted `{a,b}` brace list and a `*'{'*` case
+ * pattern stay legal.
  */
 const UNBOUND_PLACEHOLDER =
-  /(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)=(?:"([^"]*?(?<!\$)\{[^"]*)"|'([^']*?(?<!\$)\{[^']*)')/g;
+  /(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)=(?:"(\{[^"]*|[^"]*?(?<![${])\{[A-Za-z][A-Za-z0-9_.|\/-]*\}[^"]*)"|'(\{[^']*|[^']*?(?<![${])\{[A-Za-z][A-Za-z0-9_.|\/-]*\}[^']*)')/g;
 
 /**
  * The placeholders a fence: block still assigns once the slot is removed:

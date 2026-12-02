@@ -5621,8 +5621,9 @@ test("fence --bind: a case input that holds a bind token is not rewritten — bi
   }
 });
 
-test("fence --bind: placeholder calibration — ${X} and a brace list stay legal; each assignment of a { value is unbound", () => {
-  // Legal: no assignment whose value starts with `{`.
+test("fence --bind: placeholder calibration — ${X} and a brace list stay legal; each quoted value holding a placeholder is unbound", () => {
+  // Legal: no quoted assignment value holding a placeholder brace (a leading
+  // `{`, or a NAME-shaped `{…}` inside it that is not after `$` or `{`).
   assert.deepEqual(
     unboundPlaceholders(
       'X="${HOME}"; for f in {a,b}; do :; done; echo "{not an assignment}"',
@@ -5951,6 +5952,43 @@ test("fence --bind: a placeholder in the middle of a quoted value is unbound; a 
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("fence --bind: program text in a quoted value is not a placeholder — the shipped CHANGELOG-placement block is not declined (TASK-334-009)", () => {
+  const names = (block, slot) =>
+    unboundPlaceholders(block, slot).map((p) => p.name);
+  // Must leave alone: awk and jq programs, a ${{…}} template reference.
+  assert.deepEqual(
+    names(
+      "REGION='/^## \\[(v|[0-9])/ { f = 1 } f && /^[-*] / { print }'; Q='.x | {a: .b}'",
+    ),
+    [],
+  );
+  assert.deepEqual(names('DATABASE_URL="${{Postgres.DATABASE_URL}}"'), []);
+  // Must still catch: a NAME-shaped placeholder mid-value, and any leading one,
+  // spaces included.
+  assert.deepEqual(names('L=".agents/{develop-story|develop-task}/x.js"'), [
+    "L",
+  ]);
+  assert.deepEqual(names('P="{resolved story file path}"'), ["P"]);
+  // The stated limit, pinned: a mid-value placeholder holding a space is not
+  // caught; a space-free {word} in program text is.
+  assert.deepEqual(names('M="docs/{a b}"'), []);
+  assert.deepEqual(names("A='/x/ {print}'"), ["A"]);
+  // The real block, as shipped, with its own slot: not declined.
+  const lines = readFileSync(
+    join(REPO_ROOT, "shared/resources/develop-pipeline-step-3-develop-loop.md"),
+    "utf8",
+  ).split("\n");
+  const at = lines.findIndex((l) => l.includes("REGION='"));
+  assert.ok(at > 0, "premise: the shipped block still holds REGION");
+  let start = at;
+  while (!lines[start].trimStart().startsWith("```")) start -= 1;
+  let end = at;
+  while (!lines[end].trimStart().startsWith("```")) end += 1;
+  const block = lines.slice(start + 1, end).join("\n");
+  assert.ok(block.includes("{base}"), "premise: the block takes slot {base}");
+  assert.deepEqual(unboundPlaceholders(block, "{base}"), []);
 });
 
 test("fence entry: every fence result path returns the JS form's key set", () => {
