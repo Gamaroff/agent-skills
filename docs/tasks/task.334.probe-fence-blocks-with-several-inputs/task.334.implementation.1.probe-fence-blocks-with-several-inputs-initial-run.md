@@ -38,8 +38,8 @@ Add a repeatable `--bind` to the security probe's `fence:` form and an `unbound-
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Inline; 15 files, 8 tests; gate green on iter 6 (9427/0 fail) | —                    | 2026-12-02T18:18Z |
 | 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #1002: https://github.com/Gamaroff/agent-skills/pull/1002 | —                    | 2026-12-02T18:19Z |
 | 5–6. qa-task / qa-fix loop | ✅ Done    | `task.334.qa.{N}.*.md`; `task.334.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 5 gates, 4 fixes; gate 5 PASS 95/100; 5c APPROVE | —                    | 2026-12-02T19:59Z |
-| 7. finalise                | ❌ Halted  | `task.334.dod.{N}.*.md`; task `status: accepted`                       | DoD gaps: criterion #6 has no test (dod.1) | —                    |                 |
-| 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
+| 7. finalise                | ✅ Done    | `task.334.dod.{N}.*.md`; task `status: accepted`                       | dod.1 gaps (#6) → owner-approved amendment → dod.2 ACCEPTED | —                    | 2026-12-02T20:30Z |
+| 8. commit-changes          | ✅ Done    | All artifacts committed and pushed                                     | Report commit + push | —                    | 2026-12-02T20:31Z |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
 >
@@ -118,6 +118,14 @@ Add a repeatable `--bind` to the security probe's `fence:` form and an `unbound-
 - CI reading 1: PENDING @ `dcba2de8d` (only `test` in progress; link-check, secret-scan, shellcheck and validate passed). `resolve-ci`: none-deferred.
 - Decision: **GAPS**. Criterion #6 ("No measurable change … No timing criterion") states no bound and has no test, and the AC prompt's Step 3 rule fails it on the behaviour path. Step 8a does not apply: the finding is a missing test, not one this run produced by execution.
 - Gap path: DoD `task.334.dod.1…` filled. Change Log gaps row added (Version blank). Body section `## Definition of Done - Gaps Identified` added. Gaps PR comment posted (1 gap). Lock held at 7.
+- Owner answered 2026-12-02: "Amend #6 (Recommended)". #6 was reworded in place as a documentation criterion, and the design note now sits under § 9 Performance. A removal would read `removed`, which criteria-drift never approves. Recorded with "approved by Lorien Gamaroff". Committed in `dc8ba50ad` and pushed.
+
+### Step 7 — finalise run 2 (2026-12-02T20:10Z–20:30Z)
+
+- Re-run scope `scoped (prior-record)`: #6 re-judged, 10 carried. AC PASS 11/11 (criteria-drift: #6 and #7 reworded, approved). Security PASS (internal), Compliance N/A, Docs PASS.
+- CI reading 1: SUCCESS (tree-equivalent to `dcba2de8db35`) @ `dc8ba50add0b`; CI reading 2: SUCCESS (tree-equivalent to `84109c3f0831`) @ `c197bf8995ae`, over 6 checks.
+- Accepted. Acceptance commit `c197bf899` (registry ticked) pushed. 6b assertions ok; 6d CHANGELOG cites (task 334).
+- Canonical PR comment posted. Issue #967: `done` comment `posted`, closed (CLOSED confirmed), Document link unchanged (no feature-branch link to re-point), board `already` at done.
 
 ---
 
@@ -224,10 +232,12 @@ _Track each QA review/fix cycle._
 
 ## Completion
 
-**Finished**: {populated at end}
-**Final Status**: {Completed / Failed / Escalated}
+**Finished**: 2026-12-02T20:31Z
+**Final Status**: Completed
 **Branch**: feature/task.334.probe-fence-blocks-with-several-inputs
 **PR**: #1002 — https://github.com/Gamaroff/agent-skills/pull/1002
-**QA Iterations**: {populated at end}
-**DoD Summary**: {populated after Step 7}
-**Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
+**QA Iterations**: 5 gates, 4 fixes (final gate PASS 95/100)
+**DoD Summary**: `task.334.dod.2.probe-fence-blocks-with-several-inputs.md` (✅ ACCEPTED; run 1 `task.334.dod.1` had 1 gap)
+**Tracker debt**: none
+
+**Completion Summary**: Implemented a repeatable `--bind TOKEN=VALUE` for the security probe's `fence:` form, with an `unbound-placeholder` decline and `bad-bind` refusals. Tests, docs and bundled copies were updated. QA took five gates and closed nine findings. `/finalise` first stopped on criterion #6, a design note phrased as an untestable criterion. After the owner-approved rewording, the second run accepted the task.
