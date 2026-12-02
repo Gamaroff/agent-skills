@@ -1791,42 +1791,48 @@ const THREE = [
   "",
 ].join("\n");
 
-test("headingAnchors: GitHub-style slugs, repeats numbered, fenced headings not counted (fixture 16's rule)", () => {
-  const { headingAnchors } = createRequire(import.meta.url)(CLI);
-  assert.deepEqual(
-    headingAnchors(THREE.split("\n")).map((a) => a.anchor),
-    ["history", "change-log", "change-log-continued--v20v2x", "change-log-1"],
+test("changeLogTables: Change Log tables in file order, numbered from 1; fenced, tableless and non-Change-Log headings not counted (fixture 16's rule)", () => {
+  const { changeLogTables, countChangeLogs } = createRequire(import.meta.url)(
+    CLI,
   );
+  const lines = THREE.split("\n");
+  const t = changeLogTables(lines);
   assert.deepEqual(
-    headingAnchors(["## Change Log (continued) — v6.0–v9.x"]).map(
-      (a) => a.anchor,
-    ),
-    ["change-log-continued--v60v9x"],
+    t.map((x) => [x.n, lines[x.headingLine]]),
+    [
+      [1, "## Change Log"],
+      [2, "## Change Log"],
+    ],
   );
-  // T348-QA-2: a repeat skips a suffix another heading took as its own slug
-  // (github-slugger). Both directions: own slug first, and own slug last.
-  assert.deepEqual(
-    headingAnchors(["## Change Log 1", "## Change Log", "## Change Log"]).map(
-      (a) => a.anchor,
-    ),
-    ["change-log-1", "change-log", "change-log-2"],
-  );
-  assert.deepEqual(
-    headingAnchors(["## Change Log", "## Change Log", "## Change Log 1"]).map(
-      (a) => a.anchor,
-    ),
-    ["change-log", "change-log-1", "change-log-1-1"],
+  assert.ok(t[0].headingLine < t[1].headingLine);
+  assert.equal(countChangeLogs(lines), t.length, "one count, two readers");
+  // A Change Log heading with no table is not a table.
+  assert.equal(
+    changeLogTables([
+      "## Change Log",
+      "",
+      "prose",
+      "## Change Log",
+      "",
+      ...TABLE([]),
+    ]).length,
+    1,
   );
 });
 
-test("fixtures 11 and 16: --change-log-heading change-log writes only the first live table (a fenced `## Change Log` before it is not counted); the others are byte-identical", (t) => {
+test("fixtures 11 and 16: --change-log-table 1 writes only the first live table (a fenced `## Change Log` before it is not counted); the others are byte-identical", (t) => {
   const { real, sb, beforeHist } = bothWays(
     t,
     (tt) => withHistory(tt, NO_LOG, THREE),
-    ["--change-log", HIST_REL, "--change-log-heading", "change-log"],
+    ["--change-log", HIST_REL, "--change-log-table", "1"],
   );
   assert.equal(real.out.reason, "ticked", real.out.message);
   assert.equal(real.out.version, "3.2");
+  assert.deepEqual(real.out.table, {
+    n: 1,
+    line: THREE.split("\n").indexOf("## Change Log", 10) + 1,
+    heading: "## Change Log",
+  });
   const after = readFileSync(sb.hist, "utf8");
   const a = after.split("\n");
   const b = beforeHist.split("\n");
@@ -1842,158 +1848,128 @@ test("fixtures 11 and 16: --change-log-heading change-log writes only the first 
   const again = tick(sb, "T1", 7, [
     "--change-log",
     HIST_REL,
-    "--change-log-heading",
-    "change-log",
+    "--change-log-table",
+    "1",
   ]);
   assert.equal(again.out.reason, "already");
   assert.equal(readFileSync(sb.hist, "utf8"), after);
 });
 
-test("fixture 12: --change-log-heading change-log-1 writes the third table", (t) => {
+test("fixture 12: --change-log-table 2 writes the last table (the `(continued)` heading is not a Change Log heading, so it is not counted)", (t) => {
   const { real, sb } = bothWays(t, (tt) => withHistory(tt, NO_LOG, THREE), [
     "--change-log",
     HIST_REL,
-    "--change-log-heading",
-    "change-log-1",
+    "--change-log-table",
+    "2",
   ]);
   assert.equal(real.out.version, "1.2");
+  assert.equal(real.out.table.n, 2);
   const a = readFileSync(sb.hist, "utf8").split("\n");
   const at = a.findIndex((l) => l.includes(LEAD7));
   assert.match(a[at + 1], /\| 1\.1 \| arch b \|/);
 });
 
-test("fixture 13: an anchor that is not a Change Log heading, or matches nothing → no-change-log listing the Change Log anchors, nothing written", (t) => {
-  for (const slug of ["change-log-continued--v20v2x", "nope", "history"]) {
+test("fixture 13: a table number past the last table → no-change-log listing every table with its heading and line, nothing written", (t) => {
+  for (const n of ["3", "999999"]) {
     const { real, sb, before, beforeHist } = bothWays(
       t,
       (tt) => withHistory(tt, NO_LOG, THREE),
-      ["--change-log", HIST_REL, "--change-log-heading", slug],
+      ["--change-log", HIST_REL, "--change-log-table", n],
     );
     assert.equal(real.status, 1);
     assert.equal(real.out.reason, "no-change-log");
-    assert.ok(real.out.message.includes(`"${slug}"`), real.out.message);
-    assert.match(real.out.message, /anchors here: change-log, change-log-1$/);
+    assert.ok(
+      real.out.message.includes(`table ${n} does not exist`),
+      real.out.message,
+    );
+    assert.match(
+      real.out.message,
+      /holds 2 Change Log tables.*tables here: 1 = "## Change Log" \(line \d+\), 2 = "## Change Log" \(line \d+\)$/,
+    );
     assert.equal(readFileSync(sb.file, "utf8"), before);
     assert.equal(readFileSync(sb.hist, "utf8"), beforeHist);
   }
 });
 
-// T348-QA-3: GitHub slugs the rendered heading, the engine its source. A
-// heading at or above the target that the renderer changes (inline markup, or
-// a setext heading GitHub numbers and the engine does not) makes the target's
-// anchor undecidable: refused, nothing written — never a guess at a table.
-const MARKUP_ABOVE = (above) =>
-  [
-    "# History",
-    "",
-    ...above,
-    "",
-    "Prose only.",
-    "",
-    "## Change Log",
-    "",
-    ...TABLE(["| 2026-01-06 | 3.1 | live | Claude |"]),
-    "",
-    "## Change Log",
-    "",
-    ...TABLE(["| 2026-01-02 | 1.1 | archive | Claude |"]),
-    "",
-  ].join("\n");
+// T348-QA-9: GitHub renders leading front matter as opaque, so nothing inside
+// it opens a fence. Before the fix the engine opened one at "  ```", which
+// closed at the lone ``` below the live table, hiding the live table: table 1
+// became the next one.
+const FRONT_MATTER_FENCE = [
+  "---",
+  "title: T",
+  "notes: |",
+  "  ```",
+  "  # not a heading",
+  "---",
+  "",
+  "## Change Log",
+  "",
+  ...TABLE(["| 2026-01-06 | 3.1 | live | Claude |"]),
+  "",
+  "```",
+  "",
+  "## Change Log",
+  "",
+  ...TABLE(["| 2026-01-02 | 2.0 | after an unclosed fence | Claude |"]),
+  "",
+].join("\n");
 
-test("fixture 18 (T348-QA-3): a heading with inline markup, or a setext heading, above the target → no-change-log naming it, nothing written, for every anchor at or after it", (t) => {
-  const shapes = [
-    ["## _Change Log_"],
-    ["## *Change Log*"],
-    ["## `Change Log`"],
-    ["## [Change Log](x.md)"],
-    ["## Change Log <br>"],
-    ["## Change Log &amp; notes"],
-    ["## ~~Change Log~~"],
-    ["## Change Log :tada:"],
-    ["## Change\\_Log"],
-    ["## Change Log ##"],
-    // T348-QA-5: HTML blocks GitHub renders raw (a commented-out table).
-    [
-      "<!--",
-      "## Change Log",
-      "",
-      ...TABLE(["| 2026-01-01 | 1.0 | OLD | C |"]),
-      "-->",
-    ],
-    ["<details>", "## Change Log", "</details>"],
-    // T348-QA-6: headings GitHub numbers inside containers or indented.
-    ["> ## Change Log"],
-    ["- ## Change Log"],
-    ["1. ## Change Log"],
-    ["  ## Change Log"],
-    // T348-QA-8: NBSP after the hashes is not a heading to CommonMark.
-    ["# Change Log"],
-  ];
-  // Setext: the underline (line 4) is the unaccepted line, not the text.
-  const setext = [
-    ["Change Log", "----------"],
-    ["Change Log", "=========="],
-  ];
-  for (const above of [...shapes, ...setext]) {
-    const line = setext.includes(above) ? 4 : 3;
-    // GitHub's anchor for the live table, the engine's for it, and the archive.
-    for (const slug of ["change-log", "change-log-1", "change-log-2"]) {
-      const { real, sb, before, beforeHist } = bothWays(
-        t,
-        (tt) => withHistory(tt, NO_LOG, MARKUP_ABOVE(above)),
-        ["--change-log", HIST_REL, "--change-log-heading", slug],
-      );
-      const label = `${JSON.stringify(above)} / ${slug}`;
-      assert.equal(real.status, 1, label);
-      assert.equal(real.out.reason, "no-change-log", label);
-      assert.match(real.out.message, new RegExp(`— line ${line} \\(`), label);
-      assert.equal(readFileSync(sb.file, "utf8"), before, label);
-      assert.equal(readFileSync(sb.hist, "utf8"), beforeHist, label);
-    }
-  }
-});
-
-test("fixture 19 (T348-QA-3, must still leave alone): markup in a heading AFTER the target, and ( ) . — – : in any heading, still tick", (t) => {
-  // T348-QA-7: front matter, a paragraph, a fenced example and a `---` rule
-  // after a blank line are accepted shapes above the target.
-  const after = [
-    "---",
-    "title: History",
-    "type: log",
-    "---",
-    "",
-    "# History",
-    "",
-    "Plain prose about the log, 2026.",
-    "",
-    "```markdown",
-    "> ## Change Log in a fence",
-    "```",
-    "",
-    "---",
-    "",
-    "## Notes: v3.0 (draft) — 2026–2027",
-    "",
-    "## Change Log",
-    "",
-    ...TABLE(["| 2026-01-06 | 3.1 | live | Claude |"]),
-    "",
-    "## _Archived_ Change Log",
-    "",
-    ...TABLE(["| 2026-01-02 | 1.1 | archive | Claude |"]),
-    "",
-  ].join("\n");
-  const { real, sb } = bothWays(t, (tt) => withHistory(tt, NO_LOG, after), [
-    "--change-log",
-    HIST_REL,
-    "--change-log-heading",
-    "change-log",
-  ]);
+test("fixture 18 (T348-QA-9): front matter is opaque — a fence-looking line in it opens no fence, so table 1 is the live table, and the unclosed fence below hides the rest", (t) => {
+  const { real, sb } = bothWays(
+    t,
+    (tt) => withHistory(tt, NO_LOG, FRONT_MATTER_FENCE),
+    ["--change-log", HIST_REL, "--change-log-table", "1"],
+  );
   assert.equal(real.out.reason, "ticked", real.out.message);
+  assert.deepEqual(real.out.table, { n: 1, line: 8, heading: "## Change Log" });
   const a = readFileSync(sb.hist, "utf8").split("\n");
   const at = a.findIndex((l) => l.includes(LEAD7));
-  assert.match(a[at - 1], /\| 3\.1 \| live \|/, "appended to the live table");
-  assert.ok(at < a.indexOf("## _Archived_ Change Log"));
+  assert.match(a[at - 1], /\| 3\.1 \| live \|/);
+  const two = bothWays(t, (tt) => withHistory(tt, NO_LOG, FRONT_MATTER_FENCE), [
+    "--change-log",
+    HIST_REL,
+    "--change-log-table",
+    "2",
+  ]).real;
+  assert.equal(two.out.reason, "no-change-log");
+  assert.match(two.out.message, /holds 1 Change Log table, so table 2/);
+});
+
+test("fixture 19: an unclosed `---` on line 1 is not front matter; a heading with markup is not a Change Log heading and is not counted", (t) => {
+  const text = [
+    "## _Change Log_",
+    "",
+    ...TABLE(["| 2026-01-09 | 9.0 | not counted | Claude |"]),
+    "",
+    "## Change Log",
+    "",
+    ...TABLE(["| 2026-01-06 | 3.1 | live | Claude |"]),
+    "",
+  ].join("\n");
+  const { real } = bothWays(t, (tt) => withHistory(tt, NO_LOG, text), [
+    "--change-log",
+    HIST_REL,
+    "--change-log-table",
+    "1",
+  ]);
+  assert.equal(real.out.reason, "ticked", real.out.message);
+  assert.equal(real.out.table.line, 7);
+  const unclosed = [
+    "---",
+    "## Change Log",
+    "",
+    ...TABLE(["| 2026-01-06 | 3.1 | live | Claude |"]),
+    "",
+  ].join("\n");
+  const r = bothWays(t, (tt) => withHistory(tt, NO_LOG, unclosed), [
+    "--change-log",
+    HIST_REL,
+    "--change-log-table",
+    "1",
+  ]).real;
+  assert.equal(r.out.reason, "ticked", JSON.stringify(r.out));
+  assert.equal(r.out.table.line, 2);
 });
 
 test("fixture 14: three tables and no heading → ambiguous-change-log (task.341, unchanged)", (t) => {
@@ -2007,18 +1983,23 @@ test("fixture 14: three tables and no heading → ambiguous-change-log (task.341
   assert.equal(readFileSync(sb.hist, "utf8"), beforeHist);
 });
 
-test("fixture 15: --change-log-heading without a path, with none, with the roadmap's own path, empty, or holding whitespace → usage, nothing written", (t) => {
+test("fixture 15: --change-log-table without a path, with none, with the roadmap's own path, or not a positive integer → usage, nothing written", (t) => {
   const cases = [
-    ["--change-log-heading", "change-log"],
-    ["--change-log", "none", "--change-log-heading", "change-log"],
-    [
-      "--change-log",
-      "docs/development/roadmap.md",
-      "--change-log-heading",
+    ["--change-log-table", "1"],
+    ["--change-log", "none", "--change-log-table", "1"],
+    ["--change-log", "docs/development/roadmap.md", "--change-log-table", "1"],
+    ...[
+      "",
+      "0",
+      "01",
+      "-1",
+      "1.5",
+      "a",
+      " 1",
+      "1 ",
       "change-log",
-    ],
-    ["--change-log", HIST_REL, "--change-log-heading", ""],
-    ["--change-log", HIST_REL, "--change-log-heading", "a b"],
+      "1234567",
+    ].map((v) => ["--change-log", HIST_REL, "--change-log-table", v]),
   ];
   for (const extra of cases) {
     const sb = withHistory(t, NO_LOG, THREE);

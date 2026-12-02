@@ -122,6 +122,31 @@ passes. qa-fix Step 2.6 names this case: the move is an allow-list of accepted s
   skip off) → fixture 19 red at line 1. Both restored byte-identical.
 - Cycle-3 repros re-run on the fix: both `no-change-log`, nothing written.
 
+### Iteration 3 — third strike, mechanism replaced
+
+#### Decision (Reopened → In Progress)
+
+**Date**: 2026-12-02
+
+Gate 4 reopened this bug a third time (T348-QA-9: a fence-looking line inside front matter opened a
+fence only the engine saw). Gates 2, 3 and 4 each carried a HIGH on one mechanism: deciding GitHub's
+heading anchors from Markdown source. Under qa-fix Step 2.5 it could not be patched again. The owner,
+Lorien Gamaroff, chose **replace**: select the table by number, with no GitHub claim.
+
+#### Fix Implementation (In Progress → Ready for QA)
+
+- `--change-log-table <n>` / `developNext.roadmapChangeLogTable` replaces `--change-log-heading` /
+  `roadmapChangeLogHeading`. Table `n` is the n-th entry of `changeLogTables` (the list
+  `countChangeLogs` now counts), and the result carries `table: { n, line, heading }`. A number past
+  the last table is `no-change-log`, listing every table. `headingAnchors`, `firstUnacceptedLine` and
+  `selectChangeLogByAnchor` are deleted.
+- `fencedLines` treats a closed leading front-matter block as opaque. That fixes T348-QA-9's input for
+  the table count, since the live table is no longer hidden.
+- Fixtures 11–13, 15, 18 (the T348-QA-9 input) and 19 (an unclosed `---`; a marked-up heading is not
+  counted). Mutations: M11 off-by-one → fixtures 11, 12, 18, 19 red; M12 front-matter skip off →
+  fixture 18 red; M13 push arm drops the flag → population and push-arm tests red. All restored,
+  116/116.
+
 ## Status History
 
 | Date       | Status       | Changed By | Notes                 |
@@ -130,3 +155,5 @@ passes. qa-fix Step 2.6 names this case: the move is an allow-list of accepted s
 | 2026-12-01 | Ready for QA | qa-fix     | qa-fix cycle 2        |
 | 2026-12-01 | Reopened     | qa-task    | QA cycle 3            |
 | 2026-12-01 | Ready for QA | qa-fix     | qa-fix cycle 3        |
+| 2026-12-01 | Reopened     | qa-task    | QA cycle 4, third strike |
+| 2026-12-02 | Ready for QA | qa-fix     | mechanism replaced (owner decision) |

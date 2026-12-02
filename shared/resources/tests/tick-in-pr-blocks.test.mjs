@@ -102,8 +102,8 @@ const BIND = {
   "{detail}": "QA PASS 95/100",
   // developNext.roadmapChangeLog, unset: the blocks receive it empty (task.341).
   "{roadmapChangeLog}": "",
-  // developNext.roadmapChangeLogHeading, unset: empty too (task.348).
-  "{roadmapChangeLogHeading}": "",
+  // developNext.roadmapChangeLogTable, unset: empty too (task.348).
+  "{roadmapChangeLogTable}": "",
 };
 const bind = (b, over = {}) =>
   Object.entries({ ...BIND, ...over }).reduce(
@@ -864,23 +864,24 @@ test("the tick block in path mode: one commit holding the roadmap and the histor
   );
 });
 
-test("task.348: the Step 3 tick block passes roadmapChangeLogHeading with a path — a wrong anchor is no-change-log, the right one ticks; with none it is not passed", (t) => {
+test("task.348: the Step 3 tick block passes roadmapChangeLogTable with a path — a number past the last table is no-change-log, table 1 ticks; with none it is not passed", (t) => {
   const f = fixture(t);
   f.writeTickFiles();
   const bad = f.sh(
     bind(blocks().tick, {
       "{roadmapChangeLog}": HISTORY,
-      "{roadmapChangeLogHeading}": "nope",
+      "{roadmapChangeLogTable}": "9",
     }),
   );
   assert.notEqual(bad.code, 0, bad.out + bad.err);
-  assert.match(bad.out + bad.err, /no-change-log|anchors here/);
+  assert.match(bad.out + bad.err, /no-change-log/);
+  assert.match(bad.out + bad.err, /table 9 does not exist/);
   assert.equal(leadRows(readFileSync(join(f.wt, HISTORY), "utf8")).length, 0);
   f.writeTickFiles(); // the block removes them after a run
   const good = f.sh(
     bind(blocks().tick, {
       "{roadmapChangeLog}": HISTORY,
-      "{roadmapChangeLogHeading}": "change-log",
+      "{roadmapChangeLogTable}": "1",
     }),
   );
   assert.equal(good.code, 0, good.out + good.err);
@@ -890,14 +891,14 @@ test("task.348: the Step 3 tick block passes roadmapChangeLogHeading with a path
   const none = g.sh(
     bind(blocks().tick, {
       "{roadmapChangeLog}": "none",
-      "{roadmapChangeLogHeading}": "change-log",
+      "{roadmapChangeLogTable}": "1",
     }),
   );
   assert.equal(none.code, 0, none.out + none.err);
   assert.match(none.out, /"reason":"ticked-no-log"/);
 });
 
-test("task.348: Step 4 in-task-pr passes roadmapChangeLogHeading — a wrong anchor never reads as TICKED", (t) => {
+test("task.348: Step 4 in-task-pr passes roadmapChangeLogTable — a number past the last table never reads as TICKED", (t) => {
   const f = fixture(t);
   f.writeTickFiles();
   assert.equal(
@@ -908,7 +909,7 @@ test("task.348: Step 4 in-task-pr passes roadmapChangeLogHeading — a wrong anc
   const bad = f.sh(
     bind(step4Block(), {
       "{roadmapChangeLog}": HISTORY,
-      "{roadmapChangeLogHeading}": "nope",
+      "{roadmapChangeLogTable}": "9",
     }),
   );
   assert.doesNotMatch(bad.out, /^TICKED:/m);
@@ -917,7 +918,7 @@ test("task.348: Step 4 in-task-pr passes roadmapChangeLogHeading — a wrong anc
   const good = f.sh(
     bind(step4Block(), {
       "{roadmapChangeLog}": HISTORY,
-      "{roadmapChangeLogHeading}": "change-log",
+      "{roadmapChangeLogTable}": "1",
     }),
   );
   assert.equal(good.code, 0, good.out + good.err);

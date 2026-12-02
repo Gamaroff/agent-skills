@@ -113,7 +113,7 @@ test("population: every roadmap-tick.js call passes the mode array, bound from r
   }
 });
 
-test("population: every block that calls roadmap-tick.js binds CLH from roadmapChangeLogHeading and passes it only with a path (task.348, floor 3)", () => {
+test("population: every block that calls roadmap-tick.js binds CLT from roadmapChangeLogTable and passes it only with a path (task.348, floor 3)", () => {
   const blocks = ALL.filter(
     (b) =>
       b.skill === "develop-next" &&
@@ -126,16 +126,16 @@ test("population: every block that calls roadmap-tick.js binds CLH from roadmapC
   );
   for (const b of blocks) {
     const first = b.body.split("\n")[0];
-    assert.match(b.body, /CLH="\{roadmapChangeLogHeading\}"/, first);
+    assert.match(b.body, /CLT="\{roadmapChangeLogTable\}"/, first);
     assert.match(
       b.body,
-      /\$CL\$CLH"? in \*'\{'\*\)/,
-      `${first}: CLH not in the substitution guard`,
+      /\$CL\$CLT"? in \*'\{'\*\)/,
+      `${first}: CLT not in the substitution guard`,
     );
     assert.match(
       b.body,
-      /\[ -z "\$CLH" \] \|\| CL_ARGS\+=\(--change-log-heading "\$CLH"\)/,
-      `${first}: CLH never reaches CL_ARGS`,
+      /\[ -z "\$CLT" \] \|\| CL_ARGS\+=\(--change-log-table "\$CLT"\)/,
+      `${first}: CLT never reaches CL_ARGS`,
     );
   }
 });
@@ -291,7 +291,7 @@ test("the Step 4 push arm's engine block, run: a roadmap with no Change Log tick
       ENGINE_RE.test(b.body),
   );
   assert.equal(arm.length, 1, "exactly one push-arm engine block");
-  const bind = (mode, heading = "") =>
+  const bind = (mode, table = "") =>
     subst(arm[0].body, {
       "{roadmapPath}": ROADMAP,
       "{id}": "T1",
@@ -299,27 +299,27 @@ test("the Step 4 push arm's engine block, run: a roadmap with no Change Log tick
       "{prUrl}": "https://example.invalid/pr/7",
       "{detail}": "QA PASS 95/100",
       "{roadmapChangeLog}": mode,
-      "{roadmapChangeLogHeading}": heading,
+      "{roadmapChangeLogTable}": table,
     });
-  // task.348: the heading reaches the engine with a path, and is dropped with none.
+  // task.348: the table number reaches the engine with a path, and is dropped with none.
   {
     const r = repo(t);
     writeFileSync(join(r.wt, ".claude/state/tick-change.md"), "Landed T1.\n");
     writeFileSync(join(r.wt, ".claude/state/tick-note.md"), "");
-    const bad = r.sh(bind(HISTORY, "nope"));
+    const bad = r.sh(bind(HISTORY, "9"));
     assert.equal(bad.code, 1, `${bad.out}${bad.err}`);
     assert.match(bad.out, /"reason":"no-change-log"/);
-    assert.match(bad.out, /anchors here: change-log/);
+    assert.match(bad.out, /table 9 does not exist/);
     // The block removes the tick files after a run.
     writeFileSync(join(r.wt, ".claude/state/tick-change.md"), "Landed T1.\n");
     writeFileSync(join(r.wt, ".claude/state/tick-note.md"), "");
-    const good = r.sh(bind(HISTORY, "change-log"));
+    const good = r.sh(bind(HISTORY, "1"));
     assert.equal(good.code, 0, `${good.out}${good.err}`);
     assert.match(good.out, /"reason":"ticked"/);
     const r2 = repo(t);
     writeFileSync(join(r2.wt, ".claude/state/tick-change.md"), "Landed T1.\n");
     writeFileSync(join(r2.wt, ".claude/state/tick-note.md"), "");
-    const none = r2.sh(bind("none", "change-log"));
+    const none = r2.sh(bind("none", "1"));
     assert.equal(none.code, 0, `${none.out}${none.err}`);
     assert.match(none.out, /"reason":"ticked-no-log"/);
   }

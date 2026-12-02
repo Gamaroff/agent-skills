@@ -12,11 +12,11 @@ All notable changes to this project will be documented in this file. Format foll
   fewer than two versions the Date column decides. A table whose greatest version is at neither end
   alone is refused (`version-unparseable`, naming both ends). Task 337's rule, which refused every
   newest-first table and any oldest-first one with an inversion in its history, is gone. New
-  `--change-log-heading <anchor>` and config key `developNext.roadmapChangeLogHeading` pick one Change
-  Log table of several in a `roadmapChangeLog` file by its GitHub-style anchor; an anchor that names
-  no such table is `no-change-log`, listing the anchors that would work. A table with any line
-  above it that is not a plain shape (blank, fenced, front matter, a plain `#` heading, a `|` row, a
-  plain paragraph line) is refused, since its GitHub anchor cannot be decided from the source.
+  `--change-log-table <n>` and config key `developNext.roadmapChangeLogTable` pick one Change Log
+  table of several in a `roadmapChangeLog` file by number (`1` = the first, in file order); a number
+  past the last table is `no-change-log`, listing every table with its heading and line, and the
+  result names the table chosen. Leading front matter is now opaque to the Change Log scan, so a
+  fence-looking line inside it no longer hides a table.
 
 ### Fixed
 

@@ -18,7 +18,7 @@
  *                        [--date YYYY-MM-DD] [--author Claude] [--check] [--json]
  *                        [--wording merged|accepted]   (default merged; else usage, exit 2)
  *                        [--change-log <path>|none]    (default: the roadmap's own; task.341)
- *                        [--change-log-heading <anchor>]  (with a --change-log path; task.348)
+ *                        [--change-log-table <n>]  (with a --change-log path; task.348)
  *
  * ## Where the Change Log lives (task.341)
  *
@@ -34,21 +34,17 @@
  *
  * ## Choosing one table of several (task.348)
  *
- * `--change-log-heading <anchor>` names the table by its heading's GitHub-style
- * anchor: lowercased, punctuation removed, whitespace → `-`, and a repeated
- * anchor numbered `-1`, `-2`, … in document order (`change-log`,
- * `change-log-1`). Only unfenced ATX headings count; setext headings do not.
- * The anchor is computed from the source, so it matches GitHub's only while
- * every line at or above the chosen heading is a shape GitHub renders as this
- * engine reads it: blank, fenced, leading front matter, a plain column-1 ATX
- * heading, a pipe-table row, a plain paragraph line, or a thematic break after
- * a blank line (an allow-list — `firstUnacceptedLine`). Any other line above it
- * (inline markup in a heading, setext, HTML, a blockquote, a list, indentation)
- * refuses the selection (`no-change-log`, nothing written) rather than guess
- * (T348-QA-3, T348-QA-5..8). The heading must be a Change Log heading that carries a table,
- * else `no-change-log`, whose message lists the anchors that would work. It is valid
+ * `--change-log-table <n>` numbers the table: 1 is the file's first Change Log
+ * table, in file order, counted exactly as the several-tables refusal counts
+ * them (an unfenced Change Log heading, any depth, that carries a table). The
+ * number is this engine's own count, not a GitHub anchor: QA gates 2–4 showed
+ * a source reader cannot reproduce GitHub's anchors (T348-QA-3, -5, -6, -9), so
+ * the selector makes no claim about the rendered page. The `--check` and run
+ * results carry `table: { n, line, heading }` so the operator can confirm the
+ * choice. A number past the last table is `no-change-log` (nothing written),
+ * and the message lists every table with its heading and line. It is valid
  * only with a `--change-log` path that is not the roadmap; with unset, `none`,
- * the roadmap's own path, an empty value or one holding whitespace it is
+ * the roadmap's own path, or a value that is not a positive integer it is
  * `usage`. With it, the several-tables refusal is not consulted.
  *
  * ## Two wordings, one recogniser (task.335)
@@ -237,11 +233,24 @@ const isSeparator = (l) =>
  * Which lines sit inside a fenced code block (``` or ~~~, up to three spaces
  * of indent; closed by the same character, at least as long). The fence lines
  * themselves count as fenced. An unclosed fence runs to the end of the file.
+ * A closed leading front-matter block counts as fenced too (task.348).
  */
 function fencedLines(lines) {
   const fenced = new Array(lines.length).fill(false);
   let open = null;
-  for (let i = 0; i < lines.length; i++) {
+  // A leading YAML front-matter block (`---` on line 1 to the next `---` or
+  // `...`) is opaque, as GitHub renders it: no heading, table or fence opens
+  // inside it (T348-QA-9). With no closing line it is not front matter.
+  let start = 0;
+  if (lines.length && /^---[ \t]*\r?$/.test(lines[0])) {
+    let k = 1;
+    while (k < lines.length && !/^(---|\.\.\.)[ \t]*\r?$/.test(lines[k])) k++;
+    if (k < lines.length) {
+      for (let j = 0; j <= k; j++) fenced[j] = true;
+      start = k + 1;
+    }
+  }
+  for (let i = start; i < lines.length; i++) {
     const m = lines[i].replace(/\r$/, "").match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
     if (open) {
       fenced[i] = true;
@@ -319,157 +328,54 @@ function changeLogAt(lines, i, fenced) {
  * How many Change Log headings carry a table (task.341). A history file may
  * hold several Change Log tables, and which one is live varies: the first
  * (a newest-first file with archives below it), or the last. Without
- * `--change-log-heading`, path mode refuses more than one rather than write to
- * a table that stopped being the log months ago (task.341); with it, the named
- * table is used and this count is not consulted (task.348).
+ * `--change-log-table`, path mode refuses more than one rather than write to
+ * a table that stopped being the log months ago (task.341); with it, the
+ * numbered table is used and this count is not consulted (task.348).
  */
 function countChangeLogs(lines) {
-  const fenced = fencedLines(lines);
-  let n = 0;
-  for (let i = 0; i < lines.length; i++)
-    if (
-      !fenced[i] &&
-      isChangeLogHeading(lines[i]) &&
-      changeLogAt(lines, i, fenced)
-    )
-      n++;
-  return n;
+  return changeLogTables(lines).length;
 }
 
 /**
- * The GitHub-style anchors of the unfenced ATX headings, in document order:
- * [{ line, anchor }] (task.348). The title is lowercased, every character that
- * is not a letter, mark, digit, space, `_` or `-` is removed, and each space
- * becomes `-`. A repeated anchor gets `-1`, `-2`, … in document order,
- * skipping any suffix another heading already took as its own slug
- * (github-slugger's rule), so every anchor is unique. Setext headings are not
- * counted.
- *
- * GitHub slugs the RENDERED heading, this slugs its source. The two agree only
- * over the shapes `firstUnacceptedLine` accepts, which the selector uses to
- * refuse rather than guess (T348-QA-3).
+ * The Change Log tables, in file order (task.348): [{ n, headingLine, log }],
+ * numbered from 1. A table is exactly what `countChangeLogs` counts: an
+ * unfenced Change Log heading (any depth, optional numbering) that carries a
+ * table. The number is this engine's own count, not a claim about the rendered
+ * page — gates 2–4 showed a source reader cannot reproduce GitHub's heading
+ * anchors (T348-QA-3, -5, -6, -9), so the selector does not try. `--check`
+ * reports the chosen table's heading and line so the operator can confirm it.
  */
-function headingAnchors(lines) {
+function changeLogTables(lines) {
   const fenced = fencedLines(lines);
-  const seen = new Map();
   const out = [];
   for (let i = 0; i < lines.length; i++) {
-    if (fenced[i]) continue;
-    const h = parseHeading(lines[i].replace(/\r$/, ""));
-    if (!h) continue;
-    const base = h.title
-      .toLowerCase()
-      .replace(/[^\p{L}\p{M}\p{N} _-]/gu, "")
-      .replace(/ /g, "-");
-    // github-slugger's rule (T348-QA-2): while the candidate is already issued
-    // (as a repeat OR as another heading's own slug), bump this base's counter.
-    let anchor = base;
-    while (seen.has(anchor)) {
-      seen.set(base, seen.get(base) + 1);
-      anchor = `${base}-${seen.get(base)}`;
-    }
-    seen.set(anchor, 0);
-    out.push({ line: i, anchor });
+    if (fenced[i] || !isChangeLogHeading(lines[i])) continue;
+    const log = changeLogAt(lines, i, fenced);
+    if (log) out.push({ n: out.length + 1, headingLine: i, log });
   }
   return out;
 }
 
-// A heading title GitHub renders differently from its source: emphasis, code
-// spans, links and images, inline HTML, entities, escapes, strikethrough,
-// emoji shortcodes, a `#`, and any whitespace other than a space (T348-QA-3).
-const RENDERED_DIFFERS_RE = /[*_`[\]<>&\\~#]|:[a-z0-9_+-]+:|[^\S ]/i;
-
 /**
- * The first line that is not an ACCEPTED shape, or -1 (T348-QA-3, T348-QA-5..8).
- * An allow-list, not a deny-list: a line is accepted only when GitHub's block
- * structure for it is the one this engine sees, so its effect on heading
- * numbering is the same on both sides. Accepted:
- *
- * - a blank line, and any line `fencedLines` marks (fences are skipped by both);
- * - a leading YAML front-matter block (`---` at line 1 to the next `---`/`...`)
- *   holding no line that starts with `#`;
- * - an ATX heading: `#`–`######` in column 1, then a space, a tab or the end,
- *   with a title free of `RENDERED_DIFFERS_RE` and no further `#`;
- * - a pipe-table row (starts with `|`);
- * - a plain paragraph line: starts with a letter or digit, and is not an
- *   ordered-list marker (`1.`, `1)`);
- * - a thematic break (`---`, `***`, `___`) right after a blank line.
- *
- * Anything else — indentation, `>`, a list marker, `<` (an HTML block),
- * a setext underline, NBSP after `#` — refuses every anchor at or after it.
- * Over-refusal is the price: it refuses, it never misplaces.
+ * Table `n` (1-based) of `changeLogTables` (task.348): `{ log, table }` with
+ * `table` = { n, line (1-based), heading }, or `{ message }` for a
+ * `no-change-log` refusal that lists every table with its heading and line.
  */
-function firstUnacceptedLine(lines) {
-  const fenced = fencedLines(lines);
-  const at = (k) => lines[k].replace(/\r$/, "");
-  let i = 0;
-  if (lines.length && /^---[ \t]*$/.test(at(0))) {
-    for (i = 1; i < lines.length && !/^(---|\.\.\.)[ \t]*$/.test(at(i)); i++)
-      if (/^\s*#/.test(at(i))) return i;
-    if (i >= lines.length) return 0;
-    i++;
-  }
-  for (; i < lines.length; i++) {
-    if (fenced[i]) continue;
-    const line = at(i);
-    if (line.trim() === "") continue;
-    const hm = /^(#{1,6})(?:[ \t]|$)/.exec(line);
-    if (hm) {
-      const h = parseHeading(line);
-      if (
-        h &&
-        !line.slice(hm[1].length).includes("#") &&
-        !RENDERED_DIFFERS_RE.test(h.title)
-      )
-        continue;
-      return i;
-    }
-    if (line[0] === "|") continue;
-    if (/^[\p{L}\p{N}]/u.test(line) && !/^\d{1,9}[.)](?:[ \t]|$)/.test(line))
-      continue;
-    if (
-      /^(-{3,}|\*{3,}|_{3,})[ \t]*$/.test(line) &&
-      i > 0 &&
-      at(i - 1).trim() === ""
-    )
-      continue;
-    return i;
-  }
-  return -1;
-}
-
-/**
- * The Change Log table named by `slug` (task.348): `{ log }`, or `{ message }`
- * for a `no-change-log` refusal. The heading must be a Change Log heading that
- * carries a table, and every line above it must be accepted by
- * `firstUnacceptedLine` — past an unaccepted line GitHub's anchor and this one
- * can name different tables. The refusal lists only the anchors before it.
- */
-function selectChangeLogByAnchor(lines, slug) {
-  const fenced = fencedLines(lines);
-  const anchors = headingAnchors(lines);
-  const stop = firstUnacceptedLine(lines);
-  const decidable = (a) => stop < 0 || a.line < stop;
-  const hit = anchors.find((a) => a.anchor === slug);
-  const log =
-    hit && isChangeLogHeading(lines[hit.line])
-      ? changeLogAt(lines, hit.line, fenced)
-      : null;
-  if (log && decidable(hit)) return { log };
-  const listed = anchors
-    .filter(
-      (a) =>
-        decidable(a) &&
-        isChangeLogHeading(lines[a.line]) &&
-        changeLogAt(lines, a.line, fenced),
-    )
-    .map((a) => a.anchor);
-  const why =
-    stop >= 0 && (log || listed.length === 0 || !hit || !decidable(hit))
-      ? ` — line ${stop + 1} (${JSON.stringify(lines[stop].trim())}) is not a shape whose GitHub anchor numbering can be decided from the source, so no anchor from there on is selectable (accepted above the table: blank lines, fences, front matter, plain \`#\` headings, \`|\` table rows, plain paragraph lines, \`---\` after a blank line); rewrite that line or leave roadmapChangeLogHeading unset`
-      : "";
+function selectChangeLogByOrder(lines, n) {
+  const tables = changeLogTables(lines);
+  const describe = (t) => ({
+    n: t.n,
+    line: t.headingLine + 1,
+    heading: lines[t.headingLine].replace(/\r$/, "").trim(),
+  });
+  const hit = tables[n - 1];
+  if (hit) return { log: hit.log, table: describe(hit) };
+  const listed = tables.map((t) => {
+    const d = describe(t);
+    return `${d.n} = ${JSON.stringify(d.heading)} (line ${d.line})`;
+  });
   return {
-    message: `no Change Log heading with anchor "${slug}" carries a table — Change Log anchors here: ${listed.length ? listed.join(", ") : "none"}${why}`,
+    message: `the Change Log file holds ${tables.length} Change Log table${tables.length === 1 ? "" : "s"}, so table ${n} does not exist — tables here: ${listed.length ? listed.join(", ") : "none"}`,
   };
 }
 
@@ -666,16 +572,17 @@ function tickRoadmap(text, opts, parseRoadmap) {
   // `file`: the log row goes in another file's table; the row stays here.
   const logLines =
     mode === "file" ? String(opts.changeLog.text).split("\n") : lines;
-  // A named table (task.348): chosen by its heading's anchor, and the
-  // several-tables refusal is not consulted.
-  const heading = mode === "file" ? opts.changeLog.heading : undefined;
-  const named = heading ? selectChangeLogByAnchor(logLines, heading) : null;
+  // A numbered table (task.348): table N of the file's Change Log tables, in
+  // file order, and the several-tables refusal is not consulted.
+  const tableN = mode === "file" ? opts.changeLog.table : undefined;
+  const named = tableN ? selectChangeLogByOrder(logLines, tableN) : null;
   if (named && !named.log)
     return fail("no-change-log", named.message, { line: row.line });
-  if (!heading && mode === "file" && countChangeLogs(logLines) > 1)
+  const picked = named ? { table: named.table } : {};
+  if (!tableN && mode === "file" && countChangeLogs(logLines) > 1)
     return fail(
       "ambiguous-change-log",
-      `the Change Log file holds ${countChangeLogs(logLines)} Change Log tables — which one is the log is not decidable here; name it with roadmapChangeLogHeading, point roadmapChangeLog at a file with one, or set it to none`,
+      `the Change Log file holds ${countChangeLogs(logLines)} Change Log tables — which one is the log is not decidable here; number it with roadmapChangeLogTable, point roadmapChangeLog at a file with one, or set it to none`,
       { line: row.line },
     );
   const log = named
@@ -763,6 +670,7 @@ function tickRoadmap(text, opts, parseRoadmap) {
           : `row ${item} is ticked with PR #${pr} but has no Change Log row — a run would append it`,
       version,
       ...(hasLead ? {} : { order }),
+      ...picked,
       ...facts,
     };
   }
@@ -813,7 +721,7 @@ function tickRoadmap(text, opts, parseRoadmap) {
       check: false,
       changeLog:
         mode === "file"
-          ? { mode: "file", text: newLog, heading }
+          ? { mode: "file", text: newLog, table: tableN }
           : opts.changeLog,
     },
     parseRoadmap,
@@ -836,6 +744,7 @@ function tickRoadmap(text, opts, parseRoadmap) {
         : `row ${item} was already ticked with PR #${pr}; its missing Change Log row was appended`,
     version,
     ...(hasLead ? {} : { order }),
+    ...picked,
     text: newText,
     ...(mode === "file" ? { logText: newLog } : {}),
     ...facts,
@@ -856,7 +765,7 @@ function parseArgs(argv) {
     "--author": "author",
     "--wording": "wording",
     "--change-log": "changeLog",
-    "--change-log-heading": "changeLogHeading",
+    "--change-log-table": "changeLogTable",
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -900,16 +809,16 @@ async function main(argv = process.argv.slice(2)) {
       `--change-log ${o.changeLog}: the keyword is lower-case none — write none to tick without a log row, or give a file's path`,
     );
   const noLog = o.changeLog === "none";
-  // `--change-log-heading` names one table of several in a --change-log FILE
-  // (task.348). An anchor holds no whitespace, so one that does is a mistake.
-  if (o.changeLogHeading !== undefined) {
-    if (!o.changeLogHeading || /\s/.test(o.changeLogHeading))
+  // `--change-log-table` numbers one table of several in a --change-log FILE
+  // (task.348): 1 is the first Change Log table in file order.
+  if (o.changeLogTable !== undefined) {
+    if (!/^[1-9]\d{0,5}$/.test(o.changeLogTable))
       return usage(
-        `--change-log-heading needs a heading anchor with no whitespace (got "${o.changeLogHeading}") — e.g. change-log, change-log-1`,
+        `--change-log-table needs a positive table number (got "${o.changeLogTable}") — e.g. 1 for the file's first Change Log table`,
       );
     if (o.changeLog === undefined || noLog)
       return usage(
-        "--change-log-heading names a table in a --change-log file — give a --change-log path, or drop the heading",
+        "--change-log-table numbers a table in a --change-log file — give a --change-log path, or drop the table number",
       );
   }
   if (!o.check && !noLog && !o.changeFile)
@@ -972,9 +881,9 @@ async function main(argv = process.argv.slice(2)) {
         `--change-log ${o.changeLog} is inside a .git directory — git never stages it, so the log row would not be committed; name a tracked file, or use none`,
       );
     if (sameFile(abs, path.resolve(o.file))) {
-      if (o.changeLogHeading !== undefined)
+      if (o.changeLogTable !== undefined)
         return usage(
-          `--change-log ${o.changeLog} is the roadmap itself, which reads as unset — --change-log-heading applies only to a separate Change Log file`,
+          `--change-log ${o.changeLog} is the roadmap itself, which reads as unset — --change-log-table applies only to a separate Change Log file`,
         );
       changeLog = { mode: "roadmap" };
     } else {
@@ -982,7 +891,10 @@ async function main(argv = process.argv.slice(2)) {
         changeLog = {
           mode: "file",
           text: fs.readFileSync(abs, "utf8"),
-          heading: o.changeLogHeading,
+          table:
+            o.changeLogTable === undefined
+              ? undefined
+              : Number(o.changeLogTable),
         };
         logFile = abs;
       } catch (err) {
@@ -1140,7 +1052,7 @@ module.exports = {
   WORDINGS,
   findChangeLog,
   countChangeLogs,
-  headingAnchors,
+  changeLogTables,
   tickedRowLine,
   parseHeading,
   tickedPrs,

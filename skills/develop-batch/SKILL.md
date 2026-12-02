@@ -660,8 +660,8 @@ merge gate (Step 3) and acceptance record (Step 4) verbatim per item:
      exactly as `develop-next` Step 4 § `item.source` = `roadmap` step 1 says (the two Write-tool
      files, the fenced block, and what each `reason` routes to), with the script at
      `.agents/skills/develop-batch/references/roadmap-tick.js` — including its `{roadmapChangeLog}`
-     input, `developNext.roadmapChangeLog` (task.341), and its `{roadmapChangeLogHeading}` input,
-     `developNext.roadmapChangeLogHeading` (task.348). Exit 1 halts the item with
+     input, `developNext.roadmapChangeLog` (task.341), and its `{roadmapChangeLogTable}` input,
+     `developNext.roadmapChangeLogTable` (task.348). Exit 1 halts the item with
      `merged: true, ticked: false`; `already` commits when `git diff --quiet HEAD -- <roadmapPath>`
      (plus the `roadmapChangeLog` file when it is a path)
      reports a difference (an uncommitted tick), and otherwise makes no commit and still pushes. If an epic
