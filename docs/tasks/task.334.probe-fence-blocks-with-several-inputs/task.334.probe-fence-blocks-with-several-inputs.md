@@ -303,10 +303,36 @@ declines `unbound-placeholder` wrongly, or a `security-probe.test.mjs` case regr
 ### Key Findings
 - No open findings. Two low cleanups recorded as follow-ups in the gate's `recommendations.future`.
 
+## Definition of Done - Gaps Identified
+
+**Status:** IN PROGRESS
+
+### QA Gate Status
+
+**QA Report**: `task.334.qa.5.probe-fence-blocks-with-several-inputs.md`
+**Gate File**: `task.334.gate.5.probe-fence-blocks-with-several-inputs.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 95/100
+
+### Missing Criteria:
+
+- [ ] Success criterion #6 ("No measurable change … No timing criterion") states no numeric bound and no test asserts it, so the DoD rule fails it (low). The code behaves as designed: binds are applied once per run, before the case loop.
+
+### Next Steps:
+
+- Owner decision on #6: an approved amendment (document-only, resumes at `/finalise`), or a behaviour test (a code change, which re-enters QA at 5a).
+
+**Estimated Effort:** Small (amendment) or Medium (test plus a QA cycle)
+
+**Gap Report Generated:** 2026-12-02
+
+**Detailed Verification Log:** See `task.334.dod.1.probe-fence-blocks-with-several-inputs.md` for complete verification evidence and timestamps.
+
+<!-- change-log-start -->
 ## Change Log
 
-| Date       | Version | Description   | Author      |
-| ---------- | ------- | ------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-11-28 | 1.0     | Initial draft | create-task |
 | 2026-12-02 | 1.1     | Review passed (8/10) — placeholder pattern unanchored and measured over the shipped lines (36 of 108 missed by the anchored form); `bad-bind` exit codes split CLI (exit 2) vs decline; review-story probe fixture made reachable (stub at the block's relative path) | review-task |
 | 2026-12-02 |         | Status → ready-for-development | review-task |
@@ -320,6 +346,8 @@ declines `unbound-placeholder` wrongly, or a `security-probe.test.mjs` case regr
 | 2026-12-02 |         | QA gate CONCERNS (90/100) — cycle 3 findings closed, 1 new | qa-task |
 | 2026-12-02 |         | QA findings fixed — TASK-334-009 (mid-value placeholder rule scoped to a NAME-shaped {word}); 1 test, 3 mutation proofs; 1 iteration | qa-fix |
 | 2026-12-02 |         | QA gate PASS (95/100) — all 9 findings closed, 2 low cleanups deferred | qa-task |
+| 2026-12-02 |  | DoD incomplete — 1 gap identified (criterion #6 has no test) | finalise |
+<!-- change-log-end -->
 
 ## Progress Tracking
 
