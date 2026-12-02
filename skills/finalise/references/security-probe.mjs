@@ -49,7 +49,8 @@
  *                        Repeatable. A missing `=`, an empty token, the slot's
  *                        own token, a duplicate token, or any other form is
  *                        refused (exit 2, `bad-bind`); a token the block does
- *                        not contain is a `bad-bind` decline. A block that
+ *                        not contain, or binds that change how often the slot
+ *                        occurs, is a `bad-bind` decline. A block that
  *                        still assigns a `{…}` placeholder once the slot and
  *                        the binds are applied is declined `unbound-placeholder`
  *                        before any case runs. Recorded as `binds`
@@ -2449,6 +2450,18 @@ export function runProbeSpec({
       }
       bound = bound.replaceAll(b.token, () => b.value);
     }
+    // The slot was checked on the unbound block, so a bind that overlaps it
+    // could erase it (every case then runs one script and the verdict reads a
+    // false `absent`), and a bind whose value holds the slot text would add an
+    // occurrence the cases then fill. The slot must occur in the bound block
+    // exactly as often as in the block (task.334 QA cycle 1, TASK-334-003).
+    const slotCount = (text) => text.split(slot).length - 1;
+    if (slotCount(bound) !== slotCount(extracted.code)) {
+      return decline(
+        "bad-bind",
+        `the binds change how often slot "${slot}" occurs in the block under "${resolved.heading}" (line ${extracted.line}): ${slotCount(extracted.code)} before, ${slotCount(bound)} after — a bind token or value overlaps the slot`,
+      );
+    }
     // A placeholder neither the slot nor a bind fills stays verbatim, trips the
     // block's own `*'{'*` HALT, and every case reads as a refusal: a probe that
     // cannot fail. Declined before any case runs (task.334).
@@ -4843,7 +4856,15 @@ const controlKey = (c) => {
   if (typeof c.entry === "string" && c.entry.startsWith(FENCE_PREFIX)) {
     const name = cliControlName(c);
     if (name !== null) return `${base}\u0000name:${name}`;
-    return typeof c.slot === "string" ? `${base}\u0000slot:${c.slot}` : base;
+    const slotted =
+      typeof c.slot === "string" ? `${base}\u0000slot:${c.slot}` : base;
+    // Its binds are part of how an unnamed block was called: two runs of one
+    // block and slot with different binds are two controls, and keyed without
+    // them the second silently replaced the first (task.334 QA cycle 1,
+    // TASK-334-001). Order-free, so the same binds given in another order are
+    // one control. No binds keeps the key, and the entry-file name, it had.
+    const binds = bindsKey(c.binds);
+    return binds === null ? slotted : `${slotted}\u0000binds:${binds}`;
   }
   const isCli =
     Array.isArray(c.argv) ||
@@ -4859,6 +4880,20 @@ const controlKey = (c) => {
   if (name !== null) return `${base}\u0000name:${name}`;
   return Array.isArray(c.argv) ? `${base}\u0000${cliControlKey(c.argv)}` : base;
 };
+
+/**
+ * A fence: control's binds as an order-free key — sorted `[token, value]`
+ * pairs, JSON — or null when it has none (task.334 QA cycle 1). Tokens are
+ * unique within one run (parseBinds refuses a duplicate), so the sort is total.
+ */
+function bindsKey(binds) {
+  if (!Array.isArray(binds) || binds.length === 0) return null;
+  return JSON.stringify(
+    binds
+      .map((b) => [String(b?.token ?? ""), String(b?.value ?? "")])
+      .sort((x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0)),
+  );
+}
 
 /**
  * A cli: control's stated identity — its `--name`, trimmed — or null when it
@@ -5294,9 +5329,15 @@ function defaultControlName(c) {
   const entry = String(c.entry ?? "");
   const hash = entry.indexOf("#");
   const tail = hash < 0 ? entry : entry.slice(hash + 1);
-  return typeof c.slot === "string"
-    ? `${c.sink}:${tail} [${c.slot}]`
-    : `${c.sink}:${tail}`;
+  const named =
+    typeof c.slot === "string"
+      ? `${c.sink}:${tail} [${c.slot}]`
+      : `${c.sink}:${tail}`;
+  // Two unnamed controls on one block and slot differ by their binds alone
+  // (task.334 QA cycle 1, TASK-334-001): the name shows them.
+  return Array.isArray(c.binds) && c.binds.length > 0
+    ? `${named} {${c.binds.map((b) => `${b.token}=${b.value}`).join(", ")}}`
+    : named;
 }
 
 // ── CLI ──────────────────────────────────────────────────────────────────────

@@ -253,7 +253,9 @@ where installed, zsh (the `fence:` form already runs both).
 
 ### Code quality
 
-- [ ] `npm run lint` and `npm run format:check` pass.
+- [ ] `npm run lint:shell`, `npm run lint:secrets` and `npm run format:check` pass. (Reworded
+      2026-12-02 from "`npm run lint` and …": the repository has no `lint` script, TASK-334-002;
+      approved by Lorien Gamaroff.)
 - [ ] `npm run bundle:check` reports no drift and no `UNREACHED` copy.
 - [ ] Each mutation in § 8 turns its named test red, recorded in the QA report with the test name.
 
@@ -282,6 +284,27 @@ declines `unbound-placeholder` wrongly, or a `security-probe.test.mjs` case regr
 
 **Forward fix:** a calibration miss in the pattern is fixed forward with a new pinned case.
 
+## QA Testing Results
+
+**QA Status**: CONCERNS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-02
+**Quality Score**: 80/100
+**Gate Decision**: CONCERNS
+
+### QA Report
+- **Full Report**: [task.334.qa.1.probe-fence-blocks-with-several-inputs.md](./task.334.qa.1.probe-fence-blocks-with-several-inputs.md)
+- **Gate File**: [task.334.gate.1.probe-fence-blocks-with-several-inputs.yml](./task.334.gate.1.probe-fence-blocks-with-several-inputs.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 330 (probe tests); full suite 9427
+- **Phases Verified**: 3/3
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+
+### Key Findings
+Two reproduced bugs in the new `--bind` path: an unnamed `fence:` control with different binds is silently replaced in the run record (TASK-334-001, medium), and a bind that overlaps the slot erases it and gives a false `absent` (TASK-334-003, low). The criterion naming `npm run lint` cannot be verified, because the script does not exist (TASK-334-002, medium, owner). All six § 8 mutations are covered.
+
 ## Change Log
 
 | Date       | Version | Description   | Author      |
@@ -290,6 +313,8 @@ declines `unbound-placeholder` wrongly, or a `security-probe.test.mjs` case regr
 | 2026-12-02 | 1.1     | Review passed (8/10) — placeholder pattern unanchored and measured over the shipped lines (36 of 108 missed by the anchored form); `bad-bind` exit codes split CLI (exit 2) vs decline; review-story probe fixture made reachable (stub at the block's relative path) | review-task |
 | 2026-12-02 |         | Status → ready-for-development | review-task |
 | 2026-12-02 |         | Implemented — 15 files (5 sources + 10 bundled copies), 8 tests; status → ready-for-review | develop |
+| 2026-12-02 |         | QA gate CONCERNS (80/100) — 3 findings | qa-task |
+| 2026-12-02 |         | QA findings fixed — TASK-334-001 and -003 (2 tests, 3 mutation proofs), TASK-334-002 criterion reworded by the owner; 1 iteration | qa-fix |
 
 ## Progress Tracking
 

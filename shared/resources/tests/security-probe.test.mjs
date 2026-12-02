@@ -5691,6 +5691,85 @@ test("fence --bind: a block whose only braces are legal shapes is not declined",
   }
 });
 
+test("fence --bind: unnamed controls with different binds are two record entries; the same binds in any order are one (TASK-334-001)", () => {
+  const root = fenceRoot({}, { copy: [RS_DOC] });
+  const dir = mkdtempSync(join(tmpdir(), "probe-bind-record-"));
+  try {
+    const record = join(dir, "run.json");
+    const run = (value) =>
+      runProbeSpec({
+        entry: RS_ENTRY,
+        slot: RS_PIN_TOKEN,
+        binds: [`${RS_STORY_TOKEN}=${value}`],
+        cases: RS_CASES,
+        repoRoot: root,
+      });
+    const story = run("story.md");
+    assert.equal(story.verdict, "engages", "premise: the probe engages");
+    // Must split: one block and slot, two bind values — two controls.
+    recordRun(record, story);
+    recordRun(record, run("other.md"));
+    let rec = readRecord(record);
+    assert.equal(rec.controls.length, 2, "different binds are two controls");
+    assert.deepEqual(rec.controls.map((c) => c.binds[0].value).sort(), [
+      "other.md",
+      "story.md",
+    ]);
+    const block = emitBlock(rec);
+    assert.match(block, /story\.md/, "the default name shows the binds");
+    assert.match(block, /other\.md/);
+    // Must merge: a re-run with the same binds replaces its own entry, and the
+    // order the binds were given in is not part of the identity.
+    recordRun(record, run("story.md"));
+    assert.equal(readRecord(record).controls.length, 2, "same binds merge");
+    const x = { token: "{x}", value: "1" };
+    const y = { token: "{y}", value: "2" };
+    recordRun(record, { ...story, binds: [x, y] });
+    recordRun(record, { ...story, binds: [y, x] });
+    rec = readRecord(record);
+    assert.equal(rec.controls.length, 3, "bind order is not identity");
+    // A control with no binds keeps the key it always had: binds: null is not
+    // a third shape of the same control.
+    recordRun(record, { ...story, binds: null });
+    assert.equal(readRecord(record).controls.length, 4);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("fence --bind: a bind that changes how often the slot occurs declines bad-bind and runs no case (TASK-334-003)", () => {
+  const root = fenceRoot({}, { copy: [RS_DOC] });
+  try {
+    const shapes = {
+      // The token is a prefix of the slot: binding it erases the slot, and
+      // every case would run one script and read a false `absent`.
+      "token inside the slot": "{PIN_BRANCH as=Q",
+      // The value is the slot text: binding it adds an occurrence.
+      "value holds the slot": `${RS_STORY_TOKEN}=${RS_PIN_TOKEN}`,
+    };
+    for (const [name, bind] of Object.entries(shapes)) {
+      const binds =
+        name === "token inside the slot"
+          ? [`${RS_STORY_TOKEN}=story.md`, bind]
+          : [bind];
+      const r = runProbeSpec({
+        entry: RS_ENTRY,
+        slot: RS_PIN_TOKEN,
+        binds,
+        cases: RS_CASES,
+        repoRoot: root,
+      });
+      assert.equal(r.verdict, "unverifiable", name);
+      assert.equal(r.reason, "bad-bind", name);
+      assert.equal(r.executed, 0, name);
+      assert.match(r.declined[0].detail, /occurs/, name);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("fence entry: every fence result path returns the JS form's key set", () => {
   const root = fenceRoot({ "doc.md": FENCE_DOC });
   try {
