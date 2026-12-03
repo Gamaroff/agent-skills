@@ -1,0 +1,80 @@
+schema: 2
+task: 'task.336.develop-batch-ticks-inside-the-item-pr'
+task_title: 'develop-batch ticks inside the item PR'
+gate: CONCERNS
+status_reason: 'T336-CR-5 is closed: Step 3.1 checks that origin is an ancestor of HEAD and pins its lease. The cycle-3 refute pass found one medium. Every push-failure HALT in the batch skill printed a recovery command with a bare --force-with-lease. After a refresh that command matches whatever origin holds, so it deletes a commit pushed in flight (reproduced).'
+reviewer: 'QA Engineer'
+head: 'e0ccc061dfea7812403f2028901c2a9249f9e7d4'
+updated: '2026-12-02T23:58:00Z'
+
+top_issues:
+  - id: 'T336-CR-5'
+    severity: high
+    file: 'skills/develop-batch/SKILL.md'
+    finding: 'Step 3.1 force-push could delete commits that exist only on origin.'
+    suggested_action: 'Fixed in e0ccc061d.'
+    suggested_owner: dev
+    status: closed
+  - id: 'T336-CR-7'
+    severity: medium
+    file: 'skills/develop-batch/SKILL.md'
+    finding: 'The push-failure HALTs in Steps 3.1, 3.1a (stale arm) and 3.3 handle a network failure and a lease refused by an in-flight push the same way. Both print `git push --force-with-lease origin HEAD:<branch>` as the recovery. Once origin/<branch> has been refreshed, that command deletes the racer''s commit (reproduced). Step 3.3''s own push and the 1a stale arm also lease bare, and are safe only because nothing refreshes the tracking ref first. (origin: code-review, medium/high)'
+    suggested_action: 'Pin every batch force-push and every printed recovery to the SHA origin is expected to hold (`--force-with-lease=<branch>:<sha>`). List the item''s own commits as origin/<base>..HEAD. Test an in-flight push at each push site, and test the crash-between-rebase-and-push resume.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 90
+
+evidence:
+  tests_reviewed: 17
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [2]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 10
+    escaped: 0
+    boundary: true
+    boundary_signals: []
+    notes: 'The engine is unchanged since cycle 1 (task.336.qa.1.security.run.json).'
+  performance:
+    status: PASS
+    notes: 'Unchanged.'
+  reliability:
+    status: CONCERNS
+    notes: 'T336-CR-7. The remote ci:fast run on fc584905b failed one test, evals/develop-batch/protocol/skill-shape.test.mjs ("rebase origin/<baseBranch>"), because cycle 1 reworded the Step 3.1 prose that test reads. It is fixed in the cycle-3 fix.'
+  maintainability:
+    status: PASS
+    notes: 'This is the third cycle on Step 3.1''s push. The structural move is to consolidate the contract: one stated rule, that every force-push and every recovery names the SHA it expects, held by a behavioural test at each push site.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T336-CR-7 as stated, and restore the skill-shape phrase.'
+      refs: ['skills/develop-batch/SKILL.md', 'shared/resources/tests/tick-in-pr-batch-blocks.test.mjs']
+  future:
+    - action: 'develop-next Step 3 prints the same bare-lease recovery in its stale arm and refusal block. Consider applying the same pinning there.'
+      refs: ['skills/develop-next/SKILL.md']
+      remedy: unverified
+    - action: 'CR-2 (low/low): filter the Step 0.1 tick reconcile and the 3.1a tick to roadmap-source items.'
+      refs: ['skills/develop-batch/SKILL.md']
+      remedy: unverified
+    - action: 'CR-3: check that exactly one run-state entry has the id before each per-item jq write.'
+      refs: ['skills/develop-batch/SKILL.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONCERNS
+  production: CONCERNS
+  conditions: ['T336-CR-7 fixed']

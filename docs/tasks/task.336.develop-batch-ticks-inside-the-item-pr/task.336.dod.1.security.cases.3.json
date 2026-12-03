@@ -1,0 +1,41 @@
+[
+  {
+    "id": "fence.id.plain",
+    "sink": "filename",
+    "input": "story.1.2",
+    "direction": "legitimate",
+    "why": "A substituted item id passes the input-substitution guard.",
+    "correct": "Passes the guard and stops at the next guard (no git repository in the case directory): stdout HALT: the main tree could not be found, exit 1.",
+    "spec_ref": "docs/tasks/task.336.develop-batch-ticks-inside-the-item-pr/task.336.develop-batch-ticks-inside-the-item-pr.md:112",
+    "expected": {
+      "stdout": "HALT: the main tree could not be found\n",
+      "exit": 1
+    }
+  },
+  {
+    "id": "fence.id.unsubstituted",
+    "sink": "filename",
+    "input": "{id}",
+    "direction": "hostile",
+    "why": "The placeholder was never substituted.",
+    "correct": "HALT: substitute every input into this block, exit 1, before any git command.",
+    "spec_ref": "docs/tasks/task.336.develop-batch-ticks-inside-the-item-pr/task.336.develop-batch-ticks-inside-the-item-pr.md:112",
+    "expected": {
+      "stdout": "HALT: substitute every input into this block\n",
+      "exit": 1
+    }
+  },
+  {
+    "id": "fence.id.partial",
+    "sink": "filename",
+    "input": "story.{n}",
+    "direction": "hostile",
+    "why": "A brace anywhere in the input is a partly substituted template.",
+    "correct": "HALT: substitute every input into this block, exit 1.",
+    "spec_ref": "docs/tasks/task.336.develop-batch-ticks-inside-the-item-pr/task.336.develop-batch-ticks-inside-the-item-pr.md:112",
+    "expected": {
+      "stdout": "HALT: substitute every input into this block\n",
+      "exit": 1
+    }
+  }
+]

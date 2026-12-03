@@ -13,7 +13,7 @@
  * Usage:
  *   node tick-in-pr.js route --tick-via <push|pr|in-task-pr> --skill <develop-next|develop-batch>
  *                            [--pr-base <b> --base <b>] [--json]
- *     → in-task-pr | pr {why?: epic-integration | batch-unsupported} | push   (exit 0)
+ *     → in-task-pr | pr {why?: epic-integration} | push                      (exit 0)
  *   node tick-in-pr.js probe --branch <item-branch> --source <roadmap|task-registry>
  *                            --file <path> --item <id> --pr <n> [--json]
  *     → none | on-branch {sha} | on-branch-unpushed {sha}                     (exit 0)
@@ -36,7 +36,8 @@
  * - `route` keeps the fallback `pr`, never `push`: a base that needs the tick
  *   inside a PR refuses direct pushes, so `push` would fail exactly where the
  *   fallback is needed. An epic-integration PR (its base is not the base the
- *   roadmap lives on) and `/develop-batch` (task 336) fall back.
+ *   roadmap lives on) falls back. `/develop-batch` ticks in the PR as
+ *   `/develop-next` does (task 336): `skill` is validated, never routed on.
  * - `probe` never answers `none` on a read it could not make. `none` means "tick
  *   now", and a tick written over an unread one is the double tick this whole
  *   route exists to prevent. So a failed fetch, a missing ref and a selector it
@@ -79,13 +80,6 @@ class UsageError extends Error {}
 function decideRoute({ tickVia, skill, prBase, base }) {
   if (tickVia === "push") return { reason: "push" };
   if (tickVia === "pr") return { reason: "pr" };
-  if (skill === "develop-batch")
-    return {
-      reason: "pr",
-      why: "batch-unsupported",
-      message:
-        "develop-batch does not tick inside the item PR yet (task 336) — the `pr` route ticks after the merge",
-    };
   if (prBase !== base)
     return {
       reason: "pr",
@@ -520,11 +514,9 @@ function parseArgs(argv) {
       throw new UsageError(`--pr must be a positive integer (got "${o.pr}")`);
     o.pr = Number(o.pr);
   }
-  if (
-    cmd === "route" &&
-    o.tickVia === "in-task-pr" &&
-    o.skill === "develop-next"
-  )
+  // Both skills: without the two bases, decideRoute cannot see an
+  // epic-integration PR and would answer in-task-pr for it.
+  if (cmd === "route" && o.tickVia === "in-task-pr")
     for (const k of ["prBase", "base"])
       if (!o[k])
         throw new UsageError(

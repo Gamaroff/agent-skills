@@ -92,6 +92,7 @@ develop-batch
   └── select-next.mjs --batch → N write-disjoint items
         → one git worktree each, pipelines (/develop-story | /develop-task | /develop-bug) run concurrently
         → merge serially, rebasing each on the new base tip
+          (tickVia: in-task-pr → each item's tick is its PR's last commit, written in its worktree)
 ```
 
 Selection is executed by the script, never by eye — only `[ ]` rows are candidates, and `deps:`

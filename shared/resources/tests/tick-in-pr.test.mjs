@@ -246,7 +246,7 @@ const probeArgs = (source = "roadmap", pr = 7, file = ROADMAP, item = "T1") => [
 
 // ── route ────────────────────────────────────────────────────────────────────
 
-test("route: in-task-pr on the base → in-task-pr; an epic-integration PR or develop-batch → pr with its why; push and pr pass through; a bad value exits 2", (t) => {
+test("route: in-task-pr on the base → in-task-pr for either skill (develop-batch since task.336); an epic-integration PR → pr with its why; push and pr pass through; a bad value or a missing base exits 2", (t) => {
   const f = fixture(t);
   const route = (via, skill, prBase = "develop", base = "develop") =>
     f.cli([
@@ -268,10 +268,17 @@ test("route: in-task-pr on the base → in-task-pr; an epic-integration PR or de
     [r.code, r.out.reason, r.out.why],
     [0, "pr", "epic-integration"],
   );
+  // task.336: develop-batch ticks inside the item PR too, under the same
+  // epic-integration fallback (a batch PR targets the base, bug.18).
   r = route("in-task-pr", "develop-batch");
   assert.deepEqual(
     [r.code, r.out.reason, r.out.why],
-    [0, "pr", "batch-unsupported"],
+    [0, "in-task-pr", undefined],
+  );
+  r = route("in-task-pr", "develop-batch", "epic/1.2.x");
+  assert.deepEqual(
+    [r.code, r.out.reason, r.out.why],
+    [0, "pr", "epic-integration"],
   );
   assert.equal(route("push", "develop-next").out.reason, "push");
   assert.equal(route("pr", "develop-next").out.reason, "pr");
@@ -289,6 +296,7 @@ test("route: in-task-pr on the base → in-task-pr; an epic-integration PR or de
       "develop",
     ],
     ["route", "--tick-via", "in-task-pr", "--skill", "develop-next"],
+    ["route", "--tick-via", "in-task-pr", "--skill", "develop-batch"],
     ["nonsense"],
   ]) {
     const u = f.cli(bad);

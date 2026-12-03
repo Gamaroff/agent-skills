@@ -113,16 +113,21 @@ test("population: every roadmap-tick.js call passes the mode array, bound from r
   }
 });
 
-test("population: every block that calls roadmap-tick.js binds CLT from roadmapChangeLogTable and passes it only with a path (task.348, floor 3)", () => {
+test("population: every block that calls roadmap-tick.js binds CLT from roadmapChangeLogTable and passes it only with a path (task.348, floor 3; develop-batch's in-PR blocks since task.336, floor 2)", () => {
   const blocks = ALL.filter(
     (b) =>
-      b.skill === "develop-next" &&
+      (b.skill === "develop-next" || b.skill === "develop-batch") &&
       /CL="\{roadmapChangeLog\}"/.test(b.body) &&
       ENGINE_RE.test(b.body),
   );
+  const count = (skill) => blocks.filter((b) => b.skill === skill).length;
   assert.ok(
-    blocks.length >= 3,
-    `found ${blocks.length} develop-next engine blocks binding CL, expected at least 3`,
+    count("develop-next") >= 3,
+    `found ${count("develop-next")} develop-next engine blocks binding CL, expected at least 3`,
+  );
+  assert.ok(
+    count("develop-batch") >= 2,
+    `found ${count("develop-batch")} develop-batch engine blocks binding CL, expected at least 2`,
   );
   for (const b of blocks) {
     const first = b.body.split("\n")[0];
