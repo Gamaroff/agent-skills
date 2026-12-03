@@ -1,0 +1,55 @@
+schema: 2
+task: 'task.339.ci-skip-guard-residuals-and-zsh'
+task_title: 'CI skip guard: task 324 residuals and is_docs under zsh'
+gate: PASS
+status_reason: 'All three phases verified. The 174 tests in the three suites pass, five mutations each turned their named test red, and task 324 probe plan re-run gives 75 executed, 0 reproduced, 0 overblocked, 0 escaped. The diff review found nothing.'
+reviewer: 'QA Engineer'
+head: 'fcf2a2c2aba02ef1b75ccfc0686927124b55dbce'
+updated: '2026-12-03T12:57:03Z'
+
+top_issues: []
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 174
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 75
+    escaped: 0
+    boundary: true
+    boundary_signals: ['refused', 'is refused']
+    notes: 'Boundaries: is_docs in both templates (shell-fn) and check-ci-skip.mjs --workflow (cli). Run record task.339.qa.1.security.run.json: 24 + 24 + 27 executed, 0 reproduced, 0 overblocked, 0 escaped.'
+  performance:
+    status: PASS
+    notes: 'No bound claimed. One extra option save and restore per is_docs call under zsh, none under bash.'
+  reliability:
+    status: PASS
+    notes: 'emulate -L sh is local to is_docs; a test pins that the caller options are unchanged. Fails safe as before.'
+  maintainability:
+    status: PASS
+    notes: 'The two is_docs bodies stay identical (parity test). Each change has a committed test that a mutation turns red.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future: []
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []

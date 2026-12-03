@@ -160,6 +160,27 @@ None. A workflow refused today only because of a `with:` key named like a patter
 - **Immediate**: revert the merge commit. Every change is in the guard, the templates and their docs, and nothing else reads them.
 - **Trigger**: a template classifies differently under bash after the change, or the parity test fails.
 
+## QA Testing Results
+
+**QA Status**: PASS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-03
+**Quality Score**: 100/100
+**Gate Decision**: PASS
+
+### QA Report
+- **Full Report**: [task.339.qa.1.ci-skip-guard-residuals-and-zsh.md](./task.339.qa.1.ci-skip-guard-residuals-and-zsh.md)
+- **Gate File**: [task.339.gate.1.ci-skip-guard-residuals-and-zsh.yml](./task.339.gate.1.ci-skip-guard-residuals-and-zsh.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 174
+- **Phases Verified**: 3/3
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+No critical issues identified. Five mutations each turned their named test red. Task 324's probe plan re-run: 75 executed, 0 reproduced, 0 overblocked, 0 escaped. CI on the head was pending at review; `/finalise` grades it.
+
 <!-- change-log-start -->
 ## Change Log
 
@@ -169,6 +190,7 @@ None. A workflow refused today only because of a `with:` key named like a patter
 | 2026-12-03 | 1.1     | Review passed (8/10): probe criterion now names `overblocked` (the record already reads 0 reproduced); the 8 deferred cases stated as 4 inputs × 2 templates; zsh tests run on CI; `env:`-map test defined by the parent key | review-task |
 | 2026-12-03 |         | Status → ready-for-development | review-task |
 | 2026-12-03 |         | Implemented — 8 files, 9 tests (5 guard, 2 zsh × 2 templates); probe re-run 0 overblocked / 0 reproduced. Status → ready-for-review | develop |
+| 2026-12-03 |         | QA gate PASS (100/100) — 0 findings; 5/5 mutations covered; probe 75 executed, 0 reproduced | qa-task |
 <!-- change-log-end -->
 
 ## Progress Tracking
