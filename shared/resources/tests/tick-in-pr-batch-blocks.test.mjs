@@ -647,6 +647,10 @@ test("Step 3.1 never force-pushes over a commit only origin has; once it is loca
 /**
  * Make the push-policy stub push a "race" commit to `id`'s branch from another clone before it
  * answers `push`: the push the block is about to make then meets a branch that moved after its fetch.
+ * The item's worktree then fetches too (an IDE or a background fetch), so its tracking ref holds the
+ * racer's commit: a bare `--force-with-lease=<branch>` would now match and delete it, and only a lease
+ * pinned to the SHA the block checked is refused (QA cycle 4: without this fetch the bare and pinned
+ * forms behave alike and the test cannot tell them apart).
  */
 function raceOnPush(f, id) {
   const { branch } = f.item(id);
@@ -659,6 +663,7 @@ function raceOnPush(f, id) {
       `git -C "${other}" reset -q --hard "origin/${branch}" >/dev/null 2>&1`,
       `git -C "${other}" commit -q --allow-empty -m "race commit" >/dev/null 2>&1`,
       `git -C "${other}" push -q origin "HEAD:${branch}" >/dev/null 2>&1`,
+      `git -C "${f.wt(id)}" fetch -q origin "${branch}" >/dev/null 2>&1`,
       "echo push",
       "",
     ].join("\n"),
@@ -676,8 +681,9 @@ function runRecovery(f, id, out) {
   const m = out.match(/--force-with-lease=(\S+?):([0-9a-f]{40})\b/);
   assert.ok(m, `a pinned recovery lease is printed: ${out}`);
   assert.equal(m[1], branch);
+  // The owner's tree has fetched by now, so a bare lease would match whatever origin holds.
   return f.sh(
-    `git push -q --force-with-lease=${m[1]}:${m[2]} origin HEAD:${branch}`,
+    `git fetch -q origin ${branch} && git push -q --force-with-lease=${m[1]}:${m[2]} origin HEAD:${branch}`,
     f.wt(id),
   );
 }
@@ -746,6 +752,24 @@ test("Step 3.1 resume after a crash between its rebase and its push: HALT lists 
     git(f.up, "rev-parse", `refs/heads/${f.item("T2").branch}`),
     f.g("T2", "rev-parse", "HEAD"),
   );
+});
+
+test("item 1a after a rebase that was never pushed: HALT lists the item's own commits, nothing ticked, and the printed recovery completes it", (t) => {
+  const f = fixture(t);
+  writeFileSync(join(f.main, "work.txt"), "base moved\n");
+  git(f.main, "commit", "-q", "-am", "base moved");
+  git(f.main, "push", "-q", "origin", "develop");
+  f.g("T2", "fetch", "-q", "origin");
+  f.g("T2", "rebase", "-q", "origin/develop");
+  let r = f.tick("T2");
+  assert.equal(r.code, 1);
+  assert.match(r.out, /nothing ticked/);
+  const local = r.out.split("Only on local")[1].split("HALT:")[0];
+  assert.match(local, /T2 work/);
+  assert.doesNotMatch(local, /base moved/);
+  assert.equal(runRecovery(f, "T2", r.out).code, 0);
+  r = f.tick("T2");
+  assert.equal(r.code, 0, r.out + r.err);
 });
 
 test("Step 3.1 names a rebase left in progress instead of blaming the worktree (CR-6)", (t) => {

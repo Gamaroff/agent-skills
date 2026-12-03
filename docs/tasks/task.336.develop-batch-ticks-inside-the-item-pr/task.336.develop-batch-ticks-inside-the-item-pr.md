@@ -344,6 +344,8 @@ T336-CR-1 (high): Step 3.1 rebases each later item but never pushes it, so the i
 | 2026-12-03 |  | QA findings fixed — cycle 2, 1 iteration. T336-CR-5: Step 3.1 halts when origin/<branch> is not an ancestor of HEAD, and pins the lease to the SHA it checked. CR-6: it names a rebase left in progress. Both are tested and mutation-proven | qa-fix |
 | 2026-12-03 |  | QA gate CONCERNS (90/100), cycle 3: T336-CR-5 closed. New finding T336-CR-7 (medium): the push-failure recovery commands lease bare | qa-task |
 | 2026-12-03 |  | QA findings fixed — cycle 3, 1 iteration. T336-CR-7: every batch force-push and every printed recovery is pinned to the SHA origin should hold, with a race test at each push site and a resume test. The skill-shape phrase is restored | qa-fix |
+| 2026-12-03 |  | QA gate CONCERNS (90/100), cycle 4: T336-CR-7 closed. New findings: T336-CR-8 (medium), the race tests do not hold the push-site pin; T336-CR-9 (low), the 1a HALT lists the base's commits as the item's own | qa-task |
+| 2026-12-03 |  | QA findings fixed — cycle 4, 1 iteration. The race tests now refresh the worktree's tracking ref after the race, so each push site's pin is held; with all three pushes reverted to bare leases, all three tests go red. The 1a HALT lists origin/<base>..HEAD, and a new 1a resume test covers it | qa-fix |
 <!-- change-log-end -->
 
 ## Progress Tracking

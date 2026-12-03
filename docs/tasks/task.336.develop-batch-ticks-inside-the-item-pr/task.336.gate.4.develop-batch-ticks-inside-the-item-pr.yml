@@ -1,0 +1,87 @@
+schema: 2
+task: 'task.336.develop-batch-ticks-inside-the-item-pr'
+task_title: 'develop-batch ticks inside the item PR'
+gate: CONCERNS
+status_reason: 'T336-CR-7 is closed in the SKILL.md: every batch force-push and printed recovery is pinned. The cycle-4 refute pass found that the race tests do not hold the pin at the push sites. With all three pushes reverted to bare leases, the tests still passed, because nothing refreshed the worktree''s tracking ref after the race. The 1a ancestry HALT also still listed the base''s commits as the item''s own.'
+reviewer: 'QA Engineer'
+head: '86e8d7ef4'
+updated: '2026-12-03T00:12:00Z'
+
+top_issues:
+  - id: 'T336-CR-7'
+    severity: medium
+    file: 'skills/develop-batch/SKILL.md'
+    finding: 'The recovery commands leased bare.'
+    suggested_action: 'Fixed in 86e8d7ef4.'
+    suggested_owner: dev
+    status: closed
+  - id: 'T336-CR-8'
+    severity: medium
+    file: 'shared/resources/tests/tick-in-pr-batch-blocks.test.mjs'
+    finding: 'The three race tests pass with every push site reverted to a bare --force-with-lease (reproduced in a mktemp copy). After the racer''s push, the worktree''s tracking ref still holds the checked SHA, so a bare lease is refused too. Only the printed-message regex tells the two forms apart, and the push-site pin itself is not held. (origin: code-review, medium/high)'
+    suggested_action: 'Have raceOnPush also fetch into the item worktree after the race, and have runRecovery fetch before it pushes, so a bare lease would delete the race commit.'
+    suggested_owner: dev
+    status: open
+  - id: 'T336-CR-9'
+    severity: low
+    file: 'skills/develop-batch/SKILL.md'
+    finding: 'Item 1a''s ancestry HALT lists "Only on local" as $LEASE..HEAD, which includes the new base''s commits in the unpushed-rebase case it names. 3.1 was corrected in cycle 3, and 1a was missed.'
+    suggested_action: 'Use origin/$BASE..HEAD in 1a, and test the 1a resume.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 90
+
+evidence:
+  tests_reviewed: 21
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [2]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 10
+    escaped: 0
+    boundary: true
+    boundary_signals: []
+    notes: 'The engine is unchanged since cycle 1 (task.336.qa.1.security.run.json).'
+  performance:
+    status: PASS
+    notes: 'Unchanged.'
+  reliability:
+    status: CONCERNS
+    notes: 'T336-CR-8: the push-site pin has no test that fails without it.'
+  maintainability:
+    status: PASS
+    notes: 'The single stated rule (pinned leases) holds across the skill.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T336-CR-8 and T336-CR-9, and mutation-prove each push site.'
+      refs: ['shared/resources/tests/tick-in-pr-batch-blocks.test.mjs', 'skills/develop-batch/SKILL.md']
+  future:
+    - action: 'Apply the same pinning to the bare-lease recovery in develop-next Step 3.'
+      refs: ['skills/develop-next/SKILL.md']
+      remedy: unverified
+    - action: 'CR-2 (low/low): filter the Step 0.1 tick reconcile and the 3.1a tick to roadmap-source items.'
+      refs: ['skills/develop-batch/SKILL.md']
+      remedy: unverified
+    - action: 'CR-3: check that exactly one run-state entry has the id before each per-item jq write.'
+      refs: ['skills/develop-batch/SKILL.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONCERNS
+  production: CONCERNS
+  conditions: ['T336-CR-8 fixed']

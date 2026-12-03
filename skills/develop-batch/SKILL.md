@@ -632,7 +632,7 @@ merge gate (Step 3) and acceptance record (Step 4) verbatim per item:
        LEASE=$(git rev-parse "origin/$BRANCH") || { echo "HALT: origin/$BRANCH could not be read — nothing ticked"; exit 1; }
        if ! git merge-base --is-ancestor "$LEASE" HEAD; then
          echo "Only on origin/$BRANCH:"; git log --oneline "HEAD..$LEASE"
-         echo "Only on local $BRANCH:"; git log --oneline "$LEASE..HEAD"
+         echo "Only on local $BRANCH (its own commits):"; git log --oneline "origin/$BASE..HEAD"
          echo "HALT: origin/$BRANCH carries commits local $BRANCH lacks — nothing ticked. If they are the pre-rebase copies of the local commits above (a rebase that was never pushed), the owner force-pushes local HEAD to origin/$BRANCH with --force-with-lease=$BRANCH:$LEASE and re-runs; otherwise someone else pushed, and their commits need review first"
          exit 1
        fi
