@@ -371,11 +371,20 @@ test("a crash between the pre-tick rebase and its push: the resume HALTs on the 
   assert.equal(r.code, 1, r.out + r.err);
   assert.match(
     r.out,
-    /HALT: origin\/feature\/task\.1\.x carries commits local feature\/task\.1\.x lacks — nothing ticked\. If they are the pre-rebase copies .*--force-with-lease to origin\/feature\/task\.1\.x/,
+    /HALT: origin\/feature\/task\.1\.x carries commits local feature\/task\.1\.x lacks — nothing ticked\. If every origin line is marked = .*--force-with-lease to origin\/feature\/task\.1\.x/,
   );
   // Both sides are named, so the owner can tell an unpushed rebase from someone else's push (CR-602).
-  assert.match(r.out, /Only on origin\/feature\/task\.1\.x:\n[0-9a-f]+ work\n/);
-  assert.match(r.out, /Only on local feature\/task\.1\.x:\n[0-9a-f]+ work\n/);
+  // Pre-rebase copies are marked `=`, and the base's own commit is not listed (CR-701, task.345):
+  // each list is exactly one line, so a base commit that leaked back in breaks the match.
+  assert.match(
+    r.out,
+    /Only on origin\/feature\/task\.1\.x:\n= [0-9a-f]+ work\nOnly on local/,
+  );
+  assert.match(
+    r.out,
+    /Only on local feature\/task\.1\.x:\n= [0-9a-f]+ work\nHALT:/,
+  );
+  assert.doesNotMatch(r.out, /roadmap moved/);
   assert.equal(f.g("rev-parse", "HEAD"), rebased, "nothing ticked");
   assert.equal(f.state().tickCommit, undefined);
   // The owner's push, as the HALT names it; the tick block then ticks once.
@@ -404,11 +413,11 @@ test("the tick block on `none` with commits pushed to origin from elsewhere: HAL
   assert.equal(r.code, 1, r.out + r.err);
   assert.match(
     r.out,
-    /Only on origin\/feature\/task\.1\.x:\n[0-9a-f]+ outside\n/,
+    /Only on origin\/feature\/task\.1\.x:\n\+ [0-9a-f]+ outside\n/,
   );
   assert.match(
     r.out,
-    /otherwise someone else pushed, and their commits need review first/,
+    /a line marked \+ on origin is a commit someone else pushed, and it needs review first/,
   );
   assert.equal(f.g("rev-parse", "HEAD"), work, "no fast-forward, no tick");
   assert.equal(

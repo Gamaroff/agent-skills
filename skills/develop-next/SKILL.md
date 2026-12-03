@@ -485,9 +485,11 @@ Every command below branches on `VCS` (resolved in Step 0). The GitHub path is u
          # only origin has were pushed from outside, and ticking on them would merge them unreviewed
          # (QA cycle 6, CR-601).
          if ! git merge-base --is-ancestor "origin/$BRANCH" HEAD; then
-           echo "Only on origin/$BRANCH:"; git log --oneline "HEAD..origin/$BRANCH"
-           echo "Only on local $BRANCH:"; git log --oneline "origin/$BRANCH..HEAD"
-           echo "HALT: origin/$BRANCH carries commits local $BRANCH lacks — nothing ticked. If they are the pre-rebase copies of the local commits above (a rebase that was never pushed), the owner force-pushes local with --force-with-lease to origin/$BRANCH and re-runs; otherwise someone else pushed, and their commits need review first"
+           # `=` marks a commit with an equivalent on the other side, `+` one without; the base's own
+           # commits are left out, since the rebase brought them in and the base already holds them (CR-701).
+           echo "Only on origin/$BRANCH:"; git log --oneline --cherry-mark --left-only "origin/$BRANCH...HEAD" "^origin/$BASE"
+           echo "Only on local $BRANCH:"; git log --oneline --cherry-mark --right-only "origin/$BRANCH...HEAD" "^origin/$BASE"
+           echo "HALT: origin/$BRANCH carries commits local $BRANCH lacks — nothing ticked. If every origin line is marked = (the pre-rebase copies of local commits: a rebase that was never pushed), the owner force-pushes local with --force-with-lease to origin/$BRANCH and re-runs; a line marked + on origin is a commit someone else pushed, and it needs review first"
            exit 1
          fi
          # Before the tick: has the base changed the tick file since this branch left it? Only
@@ -528,8 +530,9 @@ Every command below branches on `VCS` (resolved in Step 0). The GitHub path is u
          SHA=$(git rev-parse HEAD) ;;
        on-branch|on-branch-unpushed)
          SHA=$(printf '%s' "$PROBE" | jq -r '.sha')
-         # `on-branch` allows a local branch that lags origin's tick: a refusal block that HALTed at
-         # `drop`, its fetch or an aborted rebase leaves one. A HALT after a successful rebase does not:
+         # `on-branch` allows a local branch that lags origin's tick: a refusal block that crashed after a
+         # successful `drop`, or HALTed at its fetch or an aborted rebase, leaves one (a refused `drop`
+         # resets nothing). A HALT after a successful rebase does not:
          # local then has commits origin lacks, which probe answers `unknown`. So this only fast-forwards.
          [ "$(git rev-parse HEAD)" = "$SHA" ] || git merge -q --ff-only "$SHA" \
            || { echo "HALT: local $BRANCH could not fast-forward to the tick $SHA"; exit 1; } ;;
@@ -793,8 +796,9 @@ Every command below branches on `VCS` (resolved in Step 0). The GitHub path is u
    git fetch -q origin "$BASE" || { echo "HALT: could not fetch origin/$BASE"; exit 1; }
    git rebase -q "origin/$BASE" \
      || { git rebase --abort; echo "HALT: the rebase onto origin/$BASE conflicts outside the tick — the owner resolves it"; exit 1; }
-   # The old tick is still on origin until this push. A HALT at `drop`, the fetch or an aborted rebase
-   # leaves local behind origin's tick: probe then answers `on-branch` and the tick block fast-forwards.
+   # The old tick is still on origin until this push. A crash after a successful `drop`, a HALT at the
+   # fetch or an aborted rebase leaves local behind origin's tick (a refused `drop` resets nothing):
+   # probe then answers `on-branch` and the tick block fast-forwards.
    # A HALT or crash AFTER a successful rebase leaves local on rebased commits origin lacks: probe
    # answers `unknown` and the tick block HALTs. That one is the owner's: push the rebased branch.
    [ "$(bash "$REFS/push-policy.sh" --site tick-in-pr)" = defer ] || git push -q --force-with-lease="$BRANCH" origin "HEAD:$BRANCH" \
