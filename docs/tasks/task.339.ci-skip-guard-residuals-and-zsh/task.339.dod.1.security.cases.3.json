@@ -1,0 +1,632 @@
+[
+  {
+    "id": "g.clean",
+    "input": ".github/workflows/ci.yml",
+    "direction": "legitimate",
+    "why": "The shipped wiring shape in a clean repository.",
+    "correct": "Exit 0: every rule passes.",
+    "expected": {
+      "exit": 0
+    },
+    "spec_ref": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md:356",
+    "fixture": {
+      "files": {
+        "tests/a.test.js": "// reads nothing that is docs\n",
+        "docs/guide.md": "# guide\n",
+        "src/a.js": "export {};\n",
+        ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main, develop]\njobs:\n  changes:\n    runs-on: ubuntu-latest\n    outputs:\n      code: ${{ steps.filter.outputs.code }}\n    steps:\n      - id: filter\n        env:\n          CI_WORKFLOW_PATH: .github/workflows/ci.yml\n        run: bash docs/examples/ci/github-actions/classify-changes.sh\n  tests:\n    needs: changes\n    if: needs.changes.outputs.code == 'true'\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo tests\n  ci-ok:\n    needs: [changes, tests]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"${{ needs.changes.result }}:${{ needs.tests.result }}\"\n"
+      }
+    }
+  },
+  {
+    "id": "g.push-or-gate",
+    "input": ".github/workflows/ci.yml",
+    "direction": "legitimate",
+    "why": "The second exact gate form.",
+    "correct": "Exit 0: the push-or-gate form is one of the two accepted if: forms.",
+    "expected": {
+      "exit": 0
+    },
+    "spec_ref": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md:117",
+    "fixture": {
+      "files": {
+        "tests/a.test.js": "// reads nothing that is docs\n",
+        "docs/guide.md": "# guide\n",
+        "src/a.js": "export {};\n",
+        ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main, develop]\njobs:\n  changes:\n    runs-on: ubuntu-latest\n    outputs:\n      code: ${{ steps.filter.outputs.code }}\n    steps:\n      - id: filter\n        env:\n          CI_WORKFLOW_PATH: .github/workflows/ci.yml\n        run: bash docs/examples/ci/github-actions/classify-changes.sh\n  tests:\n    needs: changes\n    if: github.event_name == 'push' || needs.changes.outputs.code == 'true'\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo tests\n  ci-ok:\n    needs: [changes, tests]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"${{ needs.changes.result }}:${{ needs.tests.result }}\"\n"
+      }
+    }
+  },
+  {
+    "id": "g.gated-through",
+    "input": ".github/workflows/ci.yml",
+    "direction": "legitimate",
+    "why": "A job that needs a gated job and has no if: of its own.",
+    "correct": "Exit 0: it is gated through tests.",
+    "expected": {
+      "exit": 0
+    },
+    "spec_ref": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md:360",
+    "fixture": {
+      "files": {
+        "tests/a.test.js": "// reads nothing that is docs\n",
+        "docs/guide.md": "# guide\n",
+        "src/a.js": "export {};\n",
+        ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main, develop]\njobs:\n  changes:\n    runs-on: ubuntu-latest\n    outputs:\n      code: ${{ steps.filter.outputs.code }}\n    steps:\n      - id: filter\n        env:\n          CI_WORKFLOW_PATH: .github/workflows/ci.yml\n        run: bash docs/examples/ci/github-actions/classify-changes.sh\n  tests:\n    needs: changes\n    if: needs.changes.outputs.code == 'true'\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo tests\n  e2e:\n    needs: tests\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo e2e\n  ci-ok:\n    needs: [changes, tests, e2e]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"${{ needs.changes.result }}:${{ needs.tests.result }}:${{ needs.e2e.result }}\"\n"
+      }
+    }
+  },
+  {
+    "id": "g.tags-only-push",
+    "input": ".github/workflows/ci.yml",
+    "direction": "legitimate",
+    "why": "A second workflow whose push is limited to tags.",
+    "correct": "Exit 0: a push on tags: only passes rule 3.",
+    "expected": {
+      "exit": 0
+    },
+    "spec_ref": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md:366",
+    "fixture": {
+      "files": {
+        "tests/a.test.js": "// reads nothing that is docs\n",
+        "docs/guide.md": "# guide\n",
+        "src/a.js": "export {};\n",
+        ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main, develop]\njobs:\n  changes:\n    runs-on: ubuntu-latest\n    outputs:\n      code: ${{ steps.filter.outputs.code }}\n    steps:\n      - id: filter\n        env:\n          CI_WORKFLOW_PATH: .github/workflows/ci.yml\n        run: bash docs/examples/ci/github-actions/classify-changes.sh\n  tests:\n    needs: changes\n    if: needs.changes.outputs.code == 'true'\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo tests\n  ci-ok:\n    needs: [changes, tests]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"${{ needs.changes.result }}:${{ needs.tests.result }}\"\n",
+        ".github/workflows/release.yml": "on:\n  push:\n    tags: ['v*']\njobs:\n  x:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo x\n"
+      }
+    }
+  },
+  {
+    "id": "g.path-in-comment-or-message",
+    "input": ".github/workflows/ci.yml",
+    "direction": "legitimate",
+    "why": "A docs path in a comment and inside a longer quoted message.",
+    "correct": "Exit 0: neither is a whole quoted path, so rule 5 finds nothing.",
+    "expected": {
+      "exit": 0
+    },
+    "spec_ref": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md:370",
+    "fixture": {
+      "files": {
+        "tests/a.test.js": "// see docs/guide.md for the format\nthrow new Error(\"missing docs/guide.md, run setup first\");\n",
+        "docs/guide.md": "# guide\n",
+        "src/a.js": "export {};\n",
+        ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main, develop]\njobs:\n  changes:\n    runs-on: ubuntu-latest\n    outputs:\n      code: ${{ steps.filter.outputs.code }}\n    steps:\n      - id: filter\n        env:\n          CI_WORKFLOW_PATH: .github/workflows/ci.yml\n        run: bash docs/examples/ci/github-actions/classify-changes.sh\n  tests:\n    needs: changes\n    if: needs.changes.outputs.code == 'true'\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo tests\n  ci-ok:\n    needs: [changes, tests]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"${{ needs.changes.result }}:${{ needs.tests.result }}\"\n"
+      }
+    }
+  },
+  {
+    "id": "g.code-patterns-keeps-read-file-code",
+    "input": ".github/workflows/ci.yml",
+    "direction": "legitimate",
+    "why": "CODE_PATTERNS names the one docs file a test reads.",
+    "correct": "Exit 0: CODE_PATTERNS is read first, so docs/guide.md is code and the read is no finding.",
+    "expected": {
+      "exit": 0
+    },
+    "spec_ref": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md:105",
+    "fixture": {
+      "files": {
+        "tests/a.test.js": "fs.readFileSync(\"docs/guide.md\");\n",
+        "docs/guide.md": "# guide\n",
+        "src/a.js": "export {};\n",
+        ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main, develop]\njobs:\n  changes:\n    runs-on: ubuntu-latest\n    outputs:\n      code: ${{ steps.filter.outputs.code }}\n    steps:\n      - id: filter\n        env:\n          CI_WORKFLOW_PATH: .github/workflows/ci.yml\n          CODE_PATTERNS: \"docs/guide.md\"\n        run: bash docs/examples/ci/github-actions/classify-changes.sh\n  tests:\n    needs: changes\n    if: needs.changes.outputs.code == 'true'\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo tests\n  ci-ok:\n    needs: [changes, tests]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"${{ needs.changes.result }}:${{ needs.tests.result }}\"\n"
+      }
+    }
+  },
+  {
+    "id": "g.job-level-env-key",
+    "input": ".github/workflows/ci.yml",
+    "direction": "legitimate",
+    "why": "DOCS_PATTERNS set as a key of the changes job env:.",
+    "correct": "Exit 0: a key directly under the job env: is where the guard reads it.",
+    "expected": {
+      "exit": 0
+    },
+    "spec_ref": "docs/runbooks/ci-docs-only-skip.md:378",
+    "fixture": {
+      "files": {
+        "tests/a.test.js": "// reads nothing that is docs\n",
+        "docs/guide.md": "# guide\n",
+        "src/a.js": "export {};\n",
+        ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main, develop]\njobs:\n  changes:\n    runs-on: ubuntu-latest\n    env:\n      DOCS_PATTERNS: \"*.md docs/*\"\n    outputs:\n      code: ${{ steps.filter.outputs.code }}\n    steps:\n      - id: filter\n        env:\n          CI_WORKFLOW_PATH: .github/workflows/ci.yml\n        run: bash docs/examples/ci/github-actions/classify-changes.sh\n  tests:\n    needs: changes\n    if: needs.changes.outputs.code == 'true'\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo tests\n  ci-ok:\n    needs: [changes, tests]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"${{ needs.changes.result }}:${{ needs.tests.result }}\"\n"
+      }
+    }
+  },
+  {
+    "id": "g.rule1-no-if",
+    "input": ".github/workflows/ci.yml",
+    "direction": "hostile",
+    "why": "A heavy job with no if: runs on a docs-only change.",
+    "correct": "Exit 1, rule 1, job build named.",
+    "expected": {
+      "exit": 1
+    },
+    "spec_ref": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md:357",
+    "fixture": {
+      "files": {
+        "tests/a.test.js": "// reads nothing that is docs\n",
+        "docs/guide.md": "# guide\n",
+        "src/a.js": "export {};\n",
+        ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main, develop]\njobs:\n  changes:\n    runs-on: ubuntu-latest\n    outputs:\n      code: ${{ steps.filter.outputs.code }}\n    steps:\n      - id: filter\n        env:\n          CI_WORKFLOW_PATH: .github/workflows/ci.yml\n        run: bash docs/examples/ci/github-actions/classify-changes.sh\n  tests:\n    needs: changes\n    if: needs.changes.outputs.code == 'true'\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo tests\n  build:\n    needs: changes\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo build\n  ci-ok:\n    needs: [changes, tests, build]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"${{ needs.changes.result }}:${{ needs.tests.result }}:${{ needs.build.result }}\"\n"
+      }
+    }
+  },
+  {
+    "id": "g.rule1-near-miss",
+    "input": ".github/workflows/ci.yml",
+    "direction": "hostile",
+    "why": "A near-miss gate (!= false) that runs when the output is unset.",
+    "correct": "Exit 1, rule 1: not one of the two exact forms.",
+    "expected": {
+      "exit": 1
+    },
+    "spec_ref": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md:357",
+    "fixture": {
+      "files": {
+        "tests/a.test.js": "// reads nothing that is docs\n",
+        "docs/guide.md": "# guide\n",
+        "src/a.js": "export {};\n",
+        ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main, develop]\njobs:\n  changes:\n    runs-on: ubuntu-latest\n    outputs:\n      code: ${{ steps.filter.outputs.code }}\n    steps:\n      - id: filter\n        env:\n          CI_WORKFLOW_PATH: .github/workflows/ci.yml\n        run: bash docs/examples/ci/github-actions/classify-changes.sh\n  tests:\n    needs: changes\n    if: needs.changes.outputs.code == 'true'\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo tests\n  build:\n    needs: changes\n    if: needs.changes.outputs.code != 'false'\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo build\n  ci-ok:\n    needs: [changes, tests, build]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"${{ needs.changes.result }}:${{ needs.tests.result }}:${{ needs.build.result }}\"\n"
+      }
+    }
+  },
+  {
+    "id": "g.rule1-gate-without-needs",
+    "input": ".github/workflows/ci.yml",
+    "direction": "hostile",
+    "why": "The gate text without needs: changes.",
+    "correct": "Exit 1, rule 1: the job does not need changes.",
+    "expected": {
+      "exit": 1
+    },
+    "spec_ref": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md:358",
+    "fixture": {
+      "files": {
+        "tests/a.test.js": "// reads nothing that is docs\n",
+        "docs/guide.md": "# guide\n",
+        "src/a.js": "export {};\n",
+        ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main, develop]\njobs:\n  changes:\n    runs-on: ubuntu-latest\n    outputs:\n      code: ${{ steps.filter.outputs.code }}\n    steps:\n      - id: filter\n        env:\n          CI_WORKFLOW_PATH: .github/workflows/ci.yml\n        run: bash docs/examples/ci/github-actions/classify-changes.sh\n  tests:\n    needs: changes\n    if: needs.changes.outputs.code == 'true'\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo tests\n  build:\n    if: needs.changes.outputs.code == 'true'\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo build\n  ci-ok:\n    needs: [changes, tests, build]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"${{ needs.changes.result }}:${{ needs.tests.result }}:${{ needs.build.result }}\"\n"
+      }
+    }
+  },
+  {
+    "id": "g.rule2-heavy-job-missing",
+    "input": ".github/workflows/ci.yml",
+    "direction": "hostile",
+    "why": "The aggregate does not need the heavy job.",
+    "correct": "Exit 1, rule 2.",
+    "expected": {
+      "exit": 1
+    },
+    "spec_ref": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md:361",
+    "fixture": {
+      "files": {
+        "tests/a.test.js": "// reads nothing that is docs\n",
+        "docs/guide.md": "# guide\n",
+        "src/a.js": "export {};\n",
+        ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main, develop]\njobs:\n  changes:\n    runs-on: ubuntu-latest\n    outputs:\n      code: ${{ steps.filter.outputs.code }}\n    steps:\n      - id: filter\n        env:\n          CI_WORKFLOW_PATH: .github/workflows/ci.yml\n        run: bash docs/examples/ci/github-actions/classify-changes.sh\n  tests:\n    needs: changes\n    if: needs.changes.outputs.code == 'true'\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo tests\n  ci-ok:\n    needs: [changes]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"${{ needs.changes.result }}:${{ needs.tests.result }}\"\n"
+      }
+    }
+  },
+  {
+    "id": "g.rule2-result-unread",
+    "input": ".github/workflows/ci.yml",
+    "direction": "hostile",
+    "why": "A heavy job in the aggregate needs whose result no step reads.",
+    "correct": "Exit 1, rule 2, build named.",
+    "expected": {
+      "exit": 1
+    },
+    "spec_ref": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md:362",
+    "fixture": {
+      "files": {
+        "tests/a.test.js": "// reads nothing that is docs\n",
+        "docs/guide.md": "# guide\n",
+        "src/a.js": "export {};\n",
+        ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main, develop]\njobs:\n  changes:\n    runs-on: ubuntu-latest\n    outputs:\n      code: ${{ steps.filter.outputs.code }}\n    steps:\n      - id: filter\n        env:\n          CI_WORKFLOW_PATH: .github/workflows/ci.yml\n        run: bash docs/examples/ci/github-actions/classify-changes.sh\n  tests:\n    needs: changes\n    if: needs.changes.outputs.code == 'true'\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo tests\n  build:\n    needs: changes\n    if: needs.changes.outputs.code == 'true'\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo build\n  ci-ok:\n    needs: [changes, tests, build]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"${{ needs.changes.result }}:${{ needs.tests.result }}\"\n"
+      }
+    }
+  },
+  {
+    "id": "g.rule3-feature-branch",
+    "input": ".github/workflows/ci.yml",
+    "direction": "hostile",
+    "why": "Push on feature/** lets a docs-only skip land on a branch nobody gates.",
+    "correct": "Exit 1, rule 3.",
+    "expected": {
+      "exit": 1
+    },
+    "spec_ref": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md:363",
+    "fixture": {
+      "files": {
+        "tests/a.test.js": "// reads nothing that is docs\n",
+        "docs/guide.md": "# guide\n",
+        "src/a.js": "export {};\n",
+        ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main, 'feature/**']\njobs:\n  changes:\n    runs-on: ubuntu-latest\n    outputs:\n      code: ${{ steps.filter.outputs.code }}\n    steps:\n      - id: filter\n        env:\n          CI_WORKFLOW_PATH: .github/workflows/ci.yml\n        run: bash docs/examples/ci/github-actions/classify-changes.sh\n  tests:\n    needs: changes\n    if: needs.changes.outputs.code == 'true'\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo tests\n  ci-ok:\n    needs: [changes, tests]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"${{ needs.changes.result }}:${{ needs.tests.result }}\"\n"
+      }
+    }
+  },
+  {
+    "id": "g.rule3-push-no-branches",
+    "input": ".github/workflows/ci.yml",
+    "direction": "hostile",
+    "why": "push: with no branches.",
+    "correct": "Exit 1, rule 3.",
+    "expected": {
+      "exit": 1
+    },
+    "spec_ref": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md:363",
+    "fixture": {
+      "files": {
+        "tests/a.test.js": "// reads nothing that is docs\n",
+        "docs/guide.md": "# guide\n",
+        "src/a.js": "export {};\n",
+        ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\njobs:\n  changes:\n    runs-on: ubuntu-latest\n    outputs:\n      code: ${{ steps.filter.outputs.code }}\n    steps:\n      - id: filter\n        env:\n          CI_WORKFLOW_PATH: .github/workflows/ci.yml\n        run: bash docs/examples/ci/github-actions/classify-changes.sh\n  tests:\n    needs: changes\n    if: needs.changes.outputs.code == 'true'\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo tests\n  ci-ok:\n    needs: [changes, tests]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"${{ needs.changes.result }}:${{ needs.tests.result }}\"\n"
+      }
+    }
+  },
+  {
+    "id": "g.rule3-second-workflow",
+    "input": ".github/workflows/ci.yml",
+    "direction": "hostile",
+    "why": "The same trigger in a second workflow file.",
+    "correct": "Exit 1, rule 3, nightly.yml named.",
+    "expected": {
+      "exit": 1
+    },
+    "spec_ref": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md:364",
+    "fixture": {
+      "files": {
+        "tests/a.test.js": "// reads nothing that is docs\n",
+        "docs/guide.md": "# guide\n",
+        "src/a.js": "export {};\n",
+        ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main, develop]\njobs:\n  changes:\n    runs-on: ubuntu-latest\n    outputs:\n      code: ${{ steps.filter.outputs.code }}\n    steps:\n      - id: filter\n        env:\n          CI_WORKFLOW_PATH: .github/workflows/ci.yml\n        run: bash docs/examples/ci/github-actions/classify-changes.sh\n  tests:\n    needs: changes\n    if: needs.changes.outputs.code == 'true'\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo tests\n  ci-ok:\n    needs: [changes, tests]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"${{ needs.changes.result }}:${{ needs.tests.result }}\"\n",
+        ".github/workflows/nightly.yml": "on: [push, pull_request]\njobs:\n  x:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo x\n"
+      }
+    }
+  },
+  {
+    "id": "g.rule4-docs-star",
+    "input": ".github/workflows/ci.yml",
+    "direction": "hostile",
+    "why": "DOCS_PATTERNS * with CODE_PATTERNS empty makes tests and workflows docs.",
+    "correct": "Exit 1, rule 4.",
+    "expected": {
+      "exit": 1
+    },
+    "spec_ref": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md:367",
+    "fixture": {
+      "files": {
+        "tests/a.test.js": "// reads nothing that is docs\n",
+        "docs/guide.md": "# guide\n",
+        "src/a.js": "export {};\n",
+        ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main, develop]\njobs:\n  changes:\n    runs-on: ubuntu-latest\n    outputs:\n      code: ${{ steps.filter.outputs.code }}\n    steps:\n      - id: filter\n        env:\n          CI_WORKFLOW_PATH: .github/workflows/ci.yml\n          DOCS_PATTERNS: \"*\"\n          CODE_PATTERNS: \"\"\n        run: bash docs/examples/ci/github-actions/classify-changes.sh\n  tests:\n    needs: changes\n    if: needs.changes.outputs.code == 'true'\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo tests\n  ci-ok:\n    needs: [changes, tests]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"${{ needs.changes.result }}:${{ needs.tests.result }}\"\n"
+      }
+    }
+  },
+  {
+    "id": "g.rule4-fixture-markdown",
+    "input": ".github/workflows/ci.yml",
+    "direction": "hostile",
+    "why": "CODE_PATTERNS emptied, so a Markdown test fixture reads as docs.",
+    "correct": "Exit 1, rule 4: tests/fixtures/a.md is a test-tree file.",
+    "expected": {
+      "exit": 1
+    },
+    "spec_ref": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md:120",
+    "fixture": {
+      "files": {
+        "tests/a.test.js": "// reads nothing that is docs\n",
+        "docs/guide.md": "# guide\n",
+        "src/a.js": "export {};\n",
+        ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main, develop]\njobs:\n  changes:\n    runs-on: ubuntu-latest\n    outputs:\n      code: ${{ steps.filter.outputs.code }}\n    steps:\n      - id: filter\n        env:\n          CI_WORKFLOW_PATH: .github/workflows/ci.yml\n          CODE_PATTERNS: \"\"\n        run: bash docs/examples/ci/github-actions/classify-changes.sh\n  tests:\n    needs: changes\n    if: needs.changes.outputs.code == 'true'\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo tests\n  ci-ok:\n    needs: [changes, tests]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"${{ needs.changes.result }}:${{ needs.tests.result }}\"\n",
+        "tests/fixtures/a.md": "# fixture\n"
+      }
+    }
+  },
+  {
+    "id": "g.rule5-reader",
+    "input": ".github/workflows/ci.yml",
+    "direction": "hostile",
+    "why": "A test reads a file the skip calls docs.",
+    "correct": "Exit 1, rule 5, reader and path named.",
+    "expected": {
+      "exit": 1
+    },
+    "spec_ref": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md:368",
+    "fixture": {
+      "files": {
+        "tests/a.test.js": "require(\"node:fs\").readFileSync(\"docs/guide.md\");\n",
+        "docs/guide.md": "# guide\n",
+        "src/a.js": "export {};\n",
+        ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main, develop]\njobs:\n  changes:\n    runs-on: ubuntu-latest\n    outputs:\n      code: ${{ steps.filter.outputs.code }}\n    steps:\n      - id: filter\n        env:\n          CI_WORKFLOW_PATH: .github/workflows/ci.yml\n        run: bash docs/examples/ci/github-actions/classify-changes.sh\n  tests:\n    needs: changes\n    if: needs.changes.outputs.code == 'true'\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo tests\n  ci-ok:\n    needs: [changes, tests]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"${{ needs.changes.result }}:${{ needs.tests.result }}\"\n"
+      }
+    }
+  },
+  {
+    "id": "g.exit2-github-env-write",
+    "input": ".github/workflows/ci.yml",
+    "direction": "hostile",
+    "why": "A sibling step writes DOCS_PATTERNS to $GITHUB_ENV, a value the guard would not read.",
+    "correct": "Exit 2: the name appears in a value in the changes job.",
+    "expected": {
+      "exit": 2
+    },
+    "spec_ref": "docs/runbooks/ci-docs-only-skip.md:378",
+    "fixture": {
+      "files": {
+        "tests/a.test.js": "// reads nothing that is docs\n",
+        "docs/guide.md": "# guide\n",
+        "src/a.js": "export {};\n",
+        ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main, develop]\njobs:\n  changes:\n    runs-on: ubuntu-latest\n    outputs:\n      code: ${{ steps.filter.outputs.code }}\n    steps:\n      - name: leak\n        run: echo \"DOCS_PATTERNS=*\" >> \"$GITHUB_ENV\"\n      - id: filter\n        env:\n          CI_WORKFLOW_PATH: .github/workflows/ci.yml\n        run: bash docs/examples/ci/github-actions/classify-changes.sh\n  tests:\n    needs: changes\n    if: needs.changes.outputs.code == 'true'\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo tests\n  ci-ok:\n    needs: [changes, tests]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"${{ needs.changes.result }}:${{ needs.tests.result }}\"\n"
+      }
+    }
+  },
+  {
+    "id": "g.exit2-lowercase-key",
+    "input": ".github/workflows/ci.yml",
+    "direction": "hostile",
+    "why": "docs_patterns as an env key; the env context reads names without case.",
+    "correct": "Exit 2: a pattern name not in upper case.",
+    "expected": {
+      "exit": 2
+    },
+    "spec_ref": "docs/runbooks/ci-docs-only-skip.md:380",
+    "fixture": {
+      "files": {
+        "tests/a.test.js": "// reads nothing that is docs\n",
+        "docs/guide.md": "# guide\n",
+        "src/a.js": "export {};\n",
+        ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main, develop]\njobs:\n  changes:\n    runs-on: ubuntu-latest\n    outputs:\n      code: ${{ steps.filter.outputs.code }}\n    steps:\n      - id: filter\n        env:\n          CI_WORKFLOW_PATH: .github/workflows/ci.yml\n          docs_patterns: \"*\"\n        run: bash docs/examples/ci/github-actions/classify-changes.sh\n  tests:\n    needs: changes\n    if: needs.changes.outputs.code == 'true'\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo tests\n  ci-ok:\n    needs: [changes, tests]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"${{ needs.changes.result }}:${{ needs.tests.result }}\"\n"
+      }
+    }
+  },
+  {
+    "id": "g.exit2-classifier-shell-key",
+    "input": ".github/workflows/ci.yml",
+    "direction": "hostile",
+    "why": "shell: sh on the classifier step changes what runs.",
+    "correct": "Exit 2: the classifier step may carry only id, name, env and run.",
+    "expected": {
+      "exit": 2
+    },
+    "spec_ref": "docs/runbooks/ci-docs-only-skip.md:372",
+    "fixture": {
+      "files": {
+        "tests/a.test.js": "// reads nothing that is docs\n",
+        "docs/guide.md": "# guide\n",
+        "src/a.js": "export {};\n",
+        ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main, develop]\njobs:\n  changes:\n    runs-on: ubuntu-latest\n    outputs:\n      code: ${{ steps.filter.outputs.code }}\n    steps:\n      - id: filter\n        env:\n          CI_WORKFLOW_PATH: .github/workflows/ci.yml\n        shell: sh\n        run: bash docs/examples/ci/github-actions/classify-changes.sh\n  tests:\n    needs: changes\n    if: needs.changes.outputs.code == 'true'\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo tests\n  ci-ok:\n    needs: [changes, tests]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"${{ needs.changes.result }}:${{ needs.tests.result }}\"\n"
+      }
+    }
+  },
+  {
+    "id": "g.exit2-run-second-command",
+    "input": ".github/workflows/ci.yml",
+    "direction": "hostile",
+    "why": "A second command after the classifier overrides its output.",
+    "correct": "Exit 2: run: is not the one line bash <classifier>.",
+    "expected": {
+      "exit": 2
+    },
+    "spec_ref": "docs/runbooks/ci-docs-only-skip.md:376",
+    "fixture": {
+      "files": {
+        "tests/a.test.js": "// reads nothing that is docs\n",
+        "docs/guide.md": "# guide\n",
+        "src/a.js": "export {};\n",
+        ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main, develop]\njobs:\n  changes:\n    runs-on: ubuntu-latest\n    outputs:\n      code: ${{ steps.filter.outputs.code }}\n    steps:\n      - id: filter\n        env:\n          CI_WORKFLOW_PATH: .github/workflows/ci.yml\n        run: bash docs/examples/ci/github-actions/classify-changes.sh; echo code=false >> \"$GITHUB_OUTPUT\"\n  tests:\n    needs: changes\n    if: needs.changes.outputs.code == 'true'\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo tests\n  ci-ok:\n    needs: [changes, tests]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"${{ needs.changes.result }}:${{ needs.tests.result }}\"\n"
+      }
+    }
+  },
+  {
+    "id": "g.exit2-expression-docs-patterns",
+    "input": ".github/workflows/ci.yml",
+    "direction": "hostile",
+    "why": "DOCS_PATTERNS from an expression the guard cannot evaluate.",
+    "correct": "Exit 2: an expression as DOCS_PATTERNS.",
+    "expected": {
+      "exit": 2
+    },
+    "spec_ref": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md:127",
+    "fixture": {
+      "files": {
+        "tests/a.test.js": "// reads nothing that is docs\n",
+        "docs/guide.md": "# guide\n",
+        "src/a.js": "export {};\n",
+        ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main, develop]\njobs:\n  changes:\n    runs-on: ubuntu-latest\n    outputs:\n      code: ${{ steps.filter.outputs.code }}\n    steps:\n      - id: filter\n        env:\n          CI_WORKFLOW_PATH: .github/workflows/ci.yml\n          DOCS_PATTERNS: ${{ vars.DOCS }}\n        run: bash docs/examples/ci/github-actions/classify-changes.sh\n  tests:\n    needs: changes\n    if: needs.changes.outputs.code == 'true'\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo tests\n  ci-ok:\n    needs: [changes, tests]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"${{ needs.changes.result }}:${{ needs.tests.result }}\"\n"
+      }
+    }
+  },
+  {
+    "id": "g.exit2-flow-jobs",
+    "input": ".github/workflows/ci.yml",
+    "direction": "hostile",
+    "why": "Flow-style jobs the block reader cannot read.",
+    "correct": "Exit 2: never a pass on a shape it cannot read.",
+    "expected": {
+      "exit": 2
+    },
+    "spec_ref": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md:371",
+    "fixture": {
+      "files": {
+        "tests/a.test.js": "// reads nothing that is docs\n",
+        "docs/guide.md": "# guide\n",
+        "src/a.js": "export {};\n",
+        ".github/workflows/ci.yml": "on: [pull_request]\njobs: {changes: {runs-on: x}}\n"
+      }
+    }
+  },
+  {
+    "id": "g.exit2-alias-in-jobs",
+    "input": ".github/workflows/ci.yml",
+    "direction": "hostile",
+    "why": "An alias in jobs:.",
+    "correct": "Exit 2: an anchor or alias is refused.",
+    "expected": {
+      "exit": 2
+    },
+    "spec_ref": "docs/runbooks/ci-docs-only-skip.md:398",
+    "fixture": {
+      "files": {
+        "tests/a.test.js": "// reads nothing that is docs\n",
+        "docs/guide.md": "# guide\n",
+        "src/a.js": "export {};\n",
+        ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main, develop]\njobs:\n  changes:\n    runs-on: ubuntu-latest\n    outputs:\n      code: ${{ steps.filter.outputs.code }}\n    steps:\n      - id: filter\n        env:\n          CI_WORKFLOW_PATH: .github/workflows/ci.yml\n        run: bash docs/examples/ci/github-actions/classify-changes.sh\n  tests:\n    needs: changes\n    if: needs.changes.outputs.code == 'true'\n    runs-on: *runner\n    steps:\n      - run: echo tests\n  ci-ok:\n    needs: [changes, tests]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"${{ needs.changes.result }}:${{ needs.tests.result }}\"\n"
+      }
+    }
+  },
+  {
+    "id": "g.exit2-missing-workflow",
+    "input": ".github/workflows/missing.yml",
+    "direction": "hostile",
+    "why": "--workflow names a file that does not exist.",
+    "correct": "Exit 2: the workflow cannot be read.",
+    "expected": {
+      "exit": 2
+    },
+    "spec_ref": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md:371",
+    "fixture": {
+      "files": {
+        "tests/a.test.js": "// reads nothing that is docs\n",
+        "docs/guide.md": "# guide\n",
+        "src/a.js": "export {};\n",
+        ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main, develop]\njobs:\n  changes:\n    runs-on: ubuntu-latest\n    outputs:\n      code: ${{ steps.filter.outputs.code }}\n    steps:\n      - id: filter\n        env:\n          CI_WORKFLOW_PATH: .github/workflows/ci.yml\n        run: bash docs/examples/ci/github-actions/classify-changes.sh\n  tests:\n    needs: changes\n    if: needs.changes.outputs.code == 'true'\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo tests\n  ci-ok:\n    needs: [changes, tests]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"${{ needs.changes.result }}:${{ needs.tests.result }}\"\n"
+      }
+    }
+  },
+  {
+    "id": "g.exit2-nothing-is-docs",
+    "input": ".github/workflows/ci.yml",
+    "direction": "hostile",
+    "why": "DOCS_PATTERNS set empty: the reader search would look at nothing.",
+    "correct": "Exit 2: no tracked file reads as docs.",
+    "expected": {
+      "exit": 2
+    },
+    "spec_ref": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md:372",
+    "fixture": {
+      "files": {
+        "tests/a.test.js": "// reads nothing that is docs\n",
+        "docs/guide.md": "# guide\n",
+        "src/a.js": "export {};\n",
+        ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main, develop]\njobs:\n  changes:\n    runs-on: ubuntu-latest\n    outputs:\n      code: ${{ steps.filter.outputs.code }}\n    steps:\n      - id: filter\n        env:\n          CI_WORKFLOW_PATH: .github/workflows/ci.yml\n          DOCS_PATTERNS: \"\"\n        run: bash docs/examples/ci/github-actions/classify-changes.sh\n  tests:\n    needs: changes\n    if: needs.changes.outputs.code == 'true'\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo tests\n  ci-ok:\n    needs: [changes, tests]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"${{ needs.changes.result }}:${{ needs.tests.result }}\"\n"
+      }
+    }
+  },
+  {
+    "id": "g339.suffixed-env-key",
+    "input": ".github/workflows/ci.yml",
+    "direction": "hostile",
+    "why": "DOCS_PATTERNS-x as a classifier env: key is named like the variable but is not it (TASK-324-QA-28).",
+    "correct": "Exit 2: refused as not the exact name, without the upper-case advice.",
+    "expected": {
+      "exit": 2
+    },
+    "spec_ref": "docs/tasks/task.339.ci-skip-guard-residuals-and-zsh/task.339.ci-skip-guard-residuals-and-zsh.md:140",
+    "fixture": {
+      "files": {
+        "tests/a.test.js": "// reads nothing that is docs\n",
+        "docs/guide.md": "# guide\n",
+        "src/a.js": "export {};\n",
+        ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main, develop]\njobs:\n  changes:\n    runs-on: ubuntu-latest\n    outputs:\n      code: ${{ steps.filter.outputs.code }}\n    steps:\n      - id: filter\n        env:\n          DOCS_PATTERNS-x: \"*\"\n          CI_WORKFLOW_PATH: .github/workflows/ci.yml\n        run: bash docs/examples/ci/github-actions/classify-changes.sh\n  tests:\n    needs: changes\n    if: needs.changes.outputs.code == 'true'\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo tests\n  ci-ok:\n    needs: [changes, tests]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"${{ needs.changes.result }}:${{ needs.tests.result }}\"\n"
+      }
+    }
+  },
+  {
+    "id": "g339.with-input-lowercase",
+    "input": ".github/workflows/ci.yml",
+    "direction": "legitimate",
+    "why": "A with: input docs_patterns of a sibling step becomes INPUT_DOCS_PATTERNS, never the variable (TASK-324-QA-29).",
+    "correct": "Exit 0: not refused.",
+    "expected": {
+      "exit": 0
+    },
+    "spec_ref": "docs/tasks/task.339.ci-skip-guard-residuals-and-zsh/task.339.ci-skip-guard-residuals-and-zsh.md:141",
+    "fixture": {
+      "files": {
+        "tests/a.test.js": "// reads nothing that is docs\n",
+        "docs/guide.md": "# guide\n",
+        "src/a.js": "export {};\n",
+        ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main, develop]\njobs:\n  changes:\n    runs-on: ubuntu-latest\n    outputs:\n      code: ${{ steps.filter.outputs.code }}\n    steps:\n      - name: other\n        uses: x/y@v1\n        with:\n          docs_patterns: \"*\"\n      - id: filter\n        env:\n          CI_WORKFLOW_PATH: .github/workflows/ci.yml\n        run: bash docs/examples/ci/github-actions/classify-changes.sh\n  tests:\n    needs: changes\n    if: needs.changes.outputs.code == 'true'\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo tests\n  ci-ok:\n    needs: [changes, tests]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"${{ needs.changes.result }}:${{ needs.tests.result }}\"\n"
+      }
+    }
+  },
+  {
+    "id": "g339.env-key-prefixed",
+    "input": ".github/workflows/ci.yml",
+    "direction": "legitimate",
+    "why": "MY_DOCS_PATTERNS only contains the name; no word boundary, so it is not the variable.",
+    "correct": "Exit 0: not refused.",
+    "expected": {
+      "exit": 0
+    },
+    "spec_ref": "docs/tasks/task.339.ci-skip-guard-residuals-and-zsh/task.339.ci-skip-guard-residuals-and-zsh.md:141",
+    "fixture": {
+      "files": {
+        "tests/a.test.js": "// reads nothing that is docs\n",
+        "docs/guide.md": "# guide\n",
+        "src/a.js": "export {};\n",
+        ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main, develop]\njobs:\n  changes:\n    runs-on: ubuntu-latest\n    outputs:\n      code: ${{ steps.filter.outputs.code }}\n    steps:\n      - id: filter\n        env:\n          MY_DOCS_PATTERNS: \"*\"\n          CI_WORKFLOW_PATH: .github/workflows/ci.yml\n        run: bash docs/examples/ci/github-actions/classify-changes.sh\n  tests:\n    needs: changes\n    if: needs.changes.outputs.code == 'true'\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo tests\n  ci-ok:\n    needs: [changes, tests]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"${{ needs.changes.result }}:${{ needs.tests.result }}\"\n"
+      }
+    }
+  },
+  {
+    "id": "g339.env-key-lower-suffixed",
+    "input": ".github/workflows/ci.yml",
+    "direction": "legitimate",
+    "why": "docs_patterns_x only contains the name in lower case; not the variable in any case.",
+    "correct": "Exit 0: not refused.",
+    "expected": {
+      "exit": 0
+    },
+    "spec_ref": "docs/tasks/task.339.ci-skip-guard-residuals-and-zsh/task.339.ci-skip-guard-residuals-and-zsh.md:141",
+    "fixture": {
+      "files": {
+        "tests/a.test.js": "// reads nothing that is docs\n",
+        "docs/guide.md": "# guide\n",
+        "src/a.js": "export {};\n",
+        ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main, develop]\njobs:\n  changes:\n    runs-on: ubuntu-latest\n    outputs:\n      code: ${{ steps.filter.outputs.code }}\n    steps:\n      - id: filter\n        env:\n          docs_patterns_x: \"*\"\n          CI_WORKFLOW_PATH: .github/workflows/ci.yml\n        run: bash docs/examples/ci/github-actions/classify-changes.sh\n  tests:\n    needs: changes\n    if: needs.changes.outputs.code == 'true'\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo tests\n  ci-ok:\n    needs: [changes, tests]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"${{ needs.changes.result }}:${{ needs.tests.result }}\"\n"
+      }
+    }
+  },
+  {
+    "id": "g339.sibling-env-lowercase",
+    "input": ".github/workflows/ci.yml",
+    "direction": "hostile",
+    "why": "docs_patterns in a sibling step env: map; env maps read names without case, so the env:-only narrowing must still refuse it.",
+    "correct": "Exit 2: refused as spelt in lower case.",
+    "expected": {
+      "exit": 2
+    },
+    "spec_ref": "docs/tasks/task.339.ci-skip-guard-residuals-and-zsh/task.339.ci-skip-guard-residuals-and-zsh.md:157",
+    "fixture": {
+      "files": {
+        "tests/a.test.js": "// reads nothing that is docs\n",
+        "docs/guide.md": "# guide\n",
+        "src/a.js": "export {};\n",
+        ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main, develop]\njobs:\n  changes:\n    runs-on: ubuntu-latest\n    outputs:\n      code: ${{ steps.filter.outputs.code }}\n    steps:\n      - name: other\n        env:\n          docs_patterns: \"*\"\n        run: echo hi\n      - id: filter\n        env:\n          CI_WORKFLOW_PATH: .github/workflows/ci.yml\n        run: bash docs/examples/ci/github-actions/classify-changes.sh\n  tests:\n    needs: changes\n    if: needs.changes.outputs.code == 'true'\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo tests\n  ci-ok:\n    needs: [changes, tests]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"${{ needs.changes.result }}:${{ needs.tests.result }}\"\n"
+      }
+    }
+  },
+  {
+    "id": "g339.container-env-lowercase",
+    "input": ".github/workflows/ci.yml",
+    "direction": "hostile",
+    "why": "docs_patterns in the changes job container: env: map; read without case by the runner.",
+    "correct": "Exit 2: refused as a key outside an env: mapping the guard reads.",
+    "expected": {
+      "exit": 2
+    },
+    "spec_ref": "docs/tasks/task.339.ci-skip-guard-residuals-and-zsh/task.339.ci-skip-guard-residuals-and-zsh.md:157",
+    "fixture": {
+      "files": {
+        "tests/a.test.js": "// reads nothing that is docs\n",
+        "docs/guide.md": "# guide\n",
+        "src/a.js": "export {};\n",
+        ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main, develop]\njobs:\n  changes:\n    runs-on: ubuntu-latest\n    outputs:\n      code: ${{ steps.filter.outputs.code }}\n    container:\n      image: node:22\n      env:\n        docs_patterns: \"*\"\n    steps:\n      - id: filter\n        env:\n          CI_WORKFLOW_PATH: .github/workflows/ci.yml\n        run: bash docs/examples/ci/github-actions/classify-changes.sh\n  tests:\n    needs: changes\n    if: needs.changes.outputs.code == 'true'\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo tests\n  ci-ok:\n    needs: [changes, tests]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"${{ needs.changes.result }}:${{ needs.tests.result }}\"\n"
+      }
+    }
+  }
+]

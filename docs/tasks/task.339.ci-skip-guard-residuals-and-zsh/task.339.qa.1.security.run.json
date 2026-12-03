@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "controls": [
+    {
+      "sink": "filename",
+      "entry": "shell-fn:docs/examples/ci/bitbucket-pipelines/classify-changes.sh#is_docs",
+      "name": null,
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 24,
+      "passed": 24,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": null,
+      "args": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "ran_at": "2026-12-03T12:56:53.292Z"
+    },
+    {
+      "sink": null,
+      "entry": "cli:docs/examples/ci/github-actions/check-ci-skip.mjs",
+      "name": "check-ci-skip --workflow",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 27,
+      "passed": 27,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": null,
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "--workflow",
+        "{input}",
+        "--classifier",
+        "docs/examples/ci/github-actions/classify-changes.sh"
+      ],
+      "args": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": "/home/gamaroff/Development/agent-skills/shared/resources/tests/fixtures/security-probe/setup-git-repo.sh",
+      "fixture_copy": [
+        "docs/examples/ci/github-actions/classify-changes.sh"
+      ],
+      "ran_at": "2026-12-03T12:56:56.295Z"
+    },
+    {
+      "sink": "filename",
+      "entry": "shell-fn:docs/examples/ci/github-actions/classify-changes.sh#is_docs",
+      "name": null,
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 24,
+      "passed": 24,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": null,
+      "args": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "ran_at": "2026-12-03T12:56:53.047Z"
+    }
+  ],
+  "totals": {
+    "executed": 75,
+    "reproduced": 0,
+    "escaped": 0
+  },
+  "updated_at": "2026-12-03T12:56:56.295Z"
+}

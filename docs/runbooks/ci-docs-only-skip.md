@@ -392,7 +392,9 @@ earlier step that sets the variables without writing their names out (a `uses:` 
 writing `$GITHUB_ENV`), a shell-startup variable in `env:` (`BASH_ENV`, `ENV`, `PATH`,
 `BASH_FUNC_*`, `BASHOPTS`, `SHELLOPTS`), a `container:` image's own environment, or a committed
 symlink in the classifier's path. Review a change to the `changes` job as you would a change to the
-classifier itself.
+classifier itself. Rules 4 and 5 also assume a Linux or macOS runner, as the snippet's
+`ubuntu-latest` does: the guard does not read `runs-on:`, and a Windows runner's environment reads
+names without case while the guard searches values with case.
 
 Exit 0 passes, 1 is a finding, and 2 is a shape the guard cannot read: a flow mapping of jobs, an
 anchor or alias, a tab, a duplicate key, an expression as `DOCS_PATTERNS`, a reusable-workflow job,

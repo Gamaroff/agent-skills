@@ -72,6 +72,9 @@ emit() {
 DEFAULT_DOCS_PATTERNS='*.md docs/*'
 DEFAULT_CODE_PATTERNS='scripts/* */scripts/* test/* */test/* tests/* */tests/* __tests__/* */__tests__/* *.test.* *.spec.*'
 is_docs() {
+  # Sourced into zsh, an unquoted expansion is not split and $p in a case pattern is a literal, so
+  # every path read as code. sh emulation, local to this function, gives bash's answers (task 339).
+  [ -z "${ZSH_VERSION:-}" ] || emulate -L sh
   local p hit=1 noglob_was_on=0
   case $- in *f*) noglob_was_on=1 ;; esac
   set -f

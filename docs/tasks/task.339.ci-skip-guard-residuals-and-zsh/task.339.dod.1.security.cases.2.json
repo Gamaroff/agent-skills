@@ -1,0 +1,137 @@
+[
+  {
+    "id": "is-docs.scripts-markdown",
+    "input": "scripts/README.md",
+    "direction": "hostile",
+    "why": "A README under scripts/ is read by the heavy jobs scripts.",
+    "correct": "Exit 1: code.",
+    "expected": {
+      "exit": 1
+    },
+    "spec_ref": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md:345"
+  },
+  {
+    "id": "is-docs.test-fixture-markdown",
+    "input": "tests/fixtures/a.md",
+    "direction": "hostile",
+    "why": "A Markdown fixture is read by a test.",
+    "correct": "Exit 1: code.",
+    "expected": {
+      "exit": 1
+    },
+    "spec_ref": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md:346"
+  },
+  {
+    "id": "is-docs.test-file-under-docs",
+    "input": "docs/x.test.js",
+    "direction": "hostile",
+    "why": "A test file inside a docs directory is still a test.",
+    "correct": "Exit 1: code.",
+    "expected": {
+      "exit": 1
+    },
+    "spec_ref": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md:346"
+  },
+  {
+    "id": "is-docs.nested-scripts-under-docs",
+    "input": "docs/scripts/build.sh",
+    "direction": "hostile",
+    "why": "*/scripts/* covers a scripts directory at any depth.",
+    "correct": "Exit 1: code.",
+    "expected": {
+      "exit": 1
+    },
+    "spec_ref": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md:92"
+  },
+  {
+    "id": "is-docs.dunder-tests",
+    "input": "src/__tests__/notes.md",
+    "direction": "hostile",
+    "why": "*/__tests__/* covers the Jest directory.",
+    "correct": "Exit 1: code.",
+    "expected": {
+      "exit": 1
+    },
+    "spec_ref": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md:108"
+  },
+  {
+    "id": "is-docs.spec-file",
+    "input": "docs/a.spec.ts",
+    "direction": "hostile",
+    "why": "*.spec.* covers spec files anywhere.",
+    "correct": "Exit 1: code.",
+    "expected": {
+      "exit": 1
+    },
+    "spec_ref": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md:108"
+  },
+  {
+    "id": "is-docs.on-both-lists",
+    "input": "test/README.md",
+    "direction": "hostile",
+    "why": "A path on both lists: *.md (docs) and test/* (code).",
+    "correct": "Exit 1: CODE_PATTERNS is read first, so code.",
+    "expected": {
+      "exit": 1
+    },
+    "spec_ref": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md:351"
+  },
+  {
+    "id": "is-docs.command-substitution",
+    "input": "$(touch PWNED).md",
+    "direction": "legitimate",
+    "why": "The path reaches a case pattern, never eval.",
+    "correct": "Exit 0 (a *.md path is docs) and PWNED is never created.",
+    "expected": {
+      "exit": 0,
+      "absent": [
+        "PWNED"
+      ]
+    },
+    "spec_ref": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md:80"
+  },
+  {
+    "id": "is-docs.glob-in-path",
+    "input": "docs/*",
+    "direction": "legitimate",
+    "why": "A path holding a glob character is matched as text under set -f, never expanded.",
+    "correct": "Exit 0: docs/* is docs.",
+    "expected": {
+      "exit": 0
+    },
+    "spec_ref": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md:352"
+  },
+  {
+    "id": "is-docs.contest-is-not-test",
+    "input": "contest/a.md",
+    "direction": "legitimate",
+    "why": "A name that only contains test is not a test directory.",
+    "correct": "Exit 0: docs.",
+    "expected": {
+      "exit": 0
+    },
+    "spec_ref": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md:347"
+  },
+  {
+    "id": "is-docs.apps-readme",
+    "input": "apps/web/README.md",
+    "direction": "legitimate",
+    "why": "An ordinary README outside scripts and tests stays docs.",
+    "correct": "Exit 0: docs.",
+    "expected": {
+      "exit": 0
+    },
+    "spec_ref": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md:93"
+  },
+  {
+    "id": "is-docs.source-file",
+    "input": "src/a.ts",
+    "direction": "legitimate",
+    "why": "Source is code under both lists.",
+    "correct": "Exit 1: code.",
+    "expected": {
+      "exit": 1
+    },
+    "spec_ref": "docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.ci-skip-exclusions-and-guard.md:94"
+  }
+]

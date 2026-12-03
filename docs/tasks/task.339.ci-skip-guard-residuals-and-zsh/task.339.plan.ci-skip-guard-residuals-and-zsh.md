@@ -61,9 +61,9 @@ Keep the two `is_docs` bodies identical. The parity test in `bitbucket-pipelines
 
 Run ShellCheck on both templates (`npm run lint:shell`). `emulate` is not POSIX, and the `ZSH_VERSION` guard may need a `# shellcheck disable=` with a reason.
 
-Tests: in each `classify-changes.test.js`, a `zsh` block that runs the classifier rows and the 8 deferred inputs (`$(touch PWNED).md`, `docs/*`, `contest/a.md`, `apps/web/README.md`, plus the hostile four) through `is_docs` under zsh, and asserts bash's answer. Skip it with a stated reason when `zsh` is not installed, and say in the QA report whether CI ran it. If CI has no zsh, the local run is the evidence.
+Tests: in each `classify-changes.test.js`, a `zsh` block that runs the classifier rows and the 4 deferred inputs (`$(touch PWNED).md`, `docs/*`, `contest/a.md`, `apps/web/README.md`) through `is_docs` under zsh, and asserts bash's answer. The 8 deferred cases are these 4 inputs in each of the 2 templates. Skip it with a stated reason when `zsh` is not installed locally. CI installs zsh (`.github/workflows/test.yml`, "Install awk variants and zsh"), and `tests/ci-tool-skips.test.js` fails any zsh skip under `CI=true`, so probe with `command -v zsh` (a form that test finds) and expect CI to run the block. Verified at review: under zsh, `emulate sh` before sourcing gives bash's answer on all 4 inputs, and `scripts/README.md` stays code.
 
-Probe: re-run `docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.dod.1.security.plan.json` entries 0 and 1 through `.agents/skills/finalise/references/security-probe-plan.mjs` into a scratch record. Expect 0 reproduced. Record the command and result in the QA report.
+Probe: re-run `docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.dod.1.security.plan.json` on its two `is_docs` entries through `.agents/skills/finalise/references/security-probe-plan.mjs` into a scratch record. Task 324's record reads `reproduced: 0, overblocked: 4` on each; the deferred zsh cases are the `overblocked` count. Expect 0 overblocked and 0 reproduced. Record the command and result in the QA report.
 
 ## Testing Approach
 
