@@ -273,6 +273,49 @@ test("prose wiring: the agent is told to copy the names, and Step 3b.2 writes th
   );
 });
 
+test("prose wiring: the Deferred line renders in the compliance append, not the security one (task 351, phase 2b)", () => {
+  // Phase 2 shipped the loop inside Append 2, under the security section's spec-challenge
+  // conditional: the wrong section, and rendered only when the security agent happened to return a
+  // spec challenge. Step 3b.2 says the line renders in the compliance section, beside the checks.
+  const skill = readDoc("skills/finalise/SKILL.md");
+  const a2 = skill.indexOf("**Append 2 — Security section**");
+  const a3 = skill.indexOf("**Append 3 — Compliance section**");
+  const a4 = skill.indexOf("**Append 4 — Docs section**");
+  assert.ok(a2 > 0 && a3 > a2 && a4 > a3, "the four appends sit in order");
+  const security = skill.slice(a2, a3);
+  const compliance = skill.slice(a3, a4);
+  // The slice is the security append: it still holds its own spec-challenge loop, so an empty
+  // match below means the loop left it, not that the slice missed it.
+  assert.match(security, /for each c in security_result\.spec_challenges/);
+  assert.doesNotMatch(security, /deferred_checks/);
+  const loop = compliance.indexOf(
+    "{for each entry in compliance_result.deferred_checks",
+  );
+  assert.ok(loop > 0, "Append 3 carries the Deferred loop");
+  assert.match(
+    compliance,
+    /\*\*Deferred\*\*: \{entry\.area\}: \{entry\.check\}/,
+  );
+  // Not inside a conditional: every {if} opened before the loop is closed before it.
+  const before = compliance.slice(0, loop);
+  const opened = (before.match(/\{if /g) || []).length;
+  const closed = (before.match(/\{endif\}/g) || []).length;
+  assert.equal(
+    opened,
+    closed,
+    "the Deferred loop is not nested in an {if} block",
+  );
+  // After the check list, before the agent summary.
+  assert.ok(
+    loop > compliance.indexOf("{for each check in compliance_result.checks"),
+    "the loop follows the check list",
+  );
+  assert.ok(
+    loop < compliance.indexOf("**Agent summary:**"),
+    "the loop precedes the agent summary",
+  );
+});
+
 // ── The SKILL.md Step 3b.2 block, executed. The engine tests above prove the matcher; these prove the
 // prose a /finalise run follows reaches it, in both shells, with the values an agent actually hands it.
 const BLOCK = blockBy(
