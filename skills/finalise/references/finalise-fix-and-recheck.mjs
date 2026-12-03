@@ -377,7 +377,12 @@ function readProofRun(m) {
  */
 export function gitFacts(base, cwd = process.cwd()) {
   const run = (args) =>
-    spawnSync("git", args, { cwd, encoding: "utf8", input: "" });
+    spawnSync("git", args, {
+      cwd,
+      encoding: "utf8",
+      input: "",
+      maxBuffer: 256 * 1024 * 1024,
+    });
   const count = run(["rev-list", "--count", `${base}..HEAD`]);
   const names = run(["diff", "--name-only", `${base}..HEAD`]);
   if (count.status !== 0 || names.status !== 0) return null;

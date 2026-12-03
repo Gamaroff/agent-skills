@@ -85,7 +85,12 @@ function load() {
 }
 
 function git(args, cwd) {
-  const r = spawnSync("git", args, { cwd, encoding: "utf8" });
+  // A tracked-path listing of a large repository exceeds Node's 1 MiB default (task 351).
+  const r = spawnSync("git", args, {
+    cwd,
+    encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
+  });
   return { status: r.status, stdout: r.stdout || "", stderr: r.stderr || "" };
 }
 

@@ -1065,7 +1065,11 @@ async function run(argv) {
     const root = path.resolve(o.root);
     const outDir = path.resolve(root, o.outDir);
     const git = (...a) =>
-      execFileSync("git", a, { cwd: root, encoding: "utf8" }).trim();
+      execFileSync("git", a, {
+        cwd: root,
+        encoding: "utf8",
+        maxBuffer: 256 * 1024 * 1024,
+      }).trim();
     let head;
     try {
       head = git("rev-parse", "--verify", "HEAD^{commit}");

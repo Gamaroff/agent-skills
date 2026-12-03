@@ -1204,6 +1204,7 @@ function stageRow({ registryRel, parseRegistry, kind, id, text, line }) {
       input,
       encoding: "utf8",
       stdio: ["pipe", "pipe", "pipe"],
+      maxBuffer: 256 * 1024 * 1024,
     });
   let entries;
   try {
