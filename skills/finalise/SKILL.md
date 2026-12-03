@@ -1332,10 +1332,6 @@ boundary rule's §5.1) is evidence for that override, labelled so, never a closu
 {if security_result.spec_challenges or security_result.spec_questions is non-empty:}
 ### Recommendations for the owner
 
-{for each entry in compliance_result.deferred_checks (Step 3b.2):}
-**Deferred**: {entry.area}: {entry.check} — {entry.rendered} — {entry.source}
-{endfor}
-
 These are not security findings, and they do not count against the verdict above. Each is an input the
 work item's specification allows, which may be a risk (task 249, obs #81). Tightening the
 specification is the owner's decision.
@@ -1375,6 +1371,10 @@ specification is the owner's decision.
 **Status:** {✅ PASS | ❌ FAIL | ⚠️ NOT_APPLICABLE}
 {check.citation ? "- Evidence: `" + check.citation + "`" : "- No citation found"}
 {check.note ? "- Note: " + check.note : ""}
+{endfor}
+
+{for each entry in compliance_result.deferred_checks (Step 3b.2):}
+**Deferred**: {entry.area}: {entry.check} — {entry.rendered} — {entry.source}
 {endfor}
 
 **Agent summary:** {compliance_result.summary}
