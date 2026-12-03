@@ -109,6 +109,11 @@ _Problems encountered and how they were resolved or escalated._
 - **Success criterion 6:** no committed record shows `npm run test:remote` green, plain and `CI=true`, on the code at the PR head. The last recorded runs, on `86e8d7ef4`, each had the one gate-head-freshness failure that `e83d64442` fixed. A run on `8801b1716` was in flight during the DoD; it is the last code change, and only docs change between it and HEAD. `bundle:check` was last recorded clean at QA cycle 1.
 - **Success criterion 7:** the cycle-1 CR-4 fix (main-tree derivation via `--path-format=absolute --git-common-dir` and the non-empty `GCD` check, SKILL.md :537/:583/:615/:843) was recorded as "fixed in passing", with no revert-and-red proof. The DoD AC check also found that Step 3's "7 mutations proved" lists 6.
 
+**After the halt (2026-12-03):**
+
+- **Criterion 6 evidence.** `npm run test:remote` on `8801b1716`, the last commit that changed code, passed plain (9,459 tests, 9,456 pass, 0 fail) and under `CI=true` (9,459 tests, 9,456 pass, 0 fail); only docs change from there to HEAD. `npm run bundle:check` is clean: 129 skills checked, 0 problems. Both are document-only records, so they close criterion 6 on the next `/finalise` run.
+- **Criterion 7 probe.** CR-4 was reverted at all four sites (back to `MAIN=$(cd "$(git rev-parse --git-common-dir)/.." && pwd -P)`) and `tick-in-pr-batch-blocks.test.mjs` was run: 22 of 22 pass. SKILL.md was then restored from a snapshot. **No test holds CR-4.** Closing criterion 7 needs a new test that goes red without the derivation. That is a code change, so it re-enters QA at 5a as cycle 7, past the owner's one-cycle grant. The run is held for the owner's decision.
+
 Step 8a (fix-and-recheck) did not apply, because two findings are open. Per Step 7's gaps rule the run halts at 7. On resume, a document-only fix (recording the remote run and an existing test's red on revert) resumes at 7. A new test is a code change, and that re-enters QA at 5a.
 
 ---
