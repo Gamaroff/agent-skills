@@ -5,11 +5,11 @@ type: task
 description: "The in-PR tick block's divergence HALT lists each side with --cherry-mark and without the base's commits, so an unpushed rebase reads as all `=` lines and an outside push stands out as `+`; two comments that blame a refused drop for leaving local behind origin are corrected to a crash after a successful drop."
 tags: [develop-next, tick, in-task-pr, halt, qa-follow-up]
 category: refactoring
-status: planned
+status: ready-for-review
 priority: Low
 risk_level: low
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-03
 assignee: Claude
 estimated_effort_hours: 4
 github_issue: 993
@@ -19,7 +19,8 @@ github_issue: 993
 
 **GitHub Issue**: [#993](https://github.com/Gamaroff/agent-skills/issues/993)
 
-**Status:** Planned
+**Status:** Ready for Review
+**Review**: ✅ All review recommendations from `task.345.review.1.develop-next-divergence-halt-listing.md` implemented 2026-12-03
 
 ---
 
@@ -74,7 +75,9 @@ gate 7 `recommendations.future`.
 
 ### Current Architecture
 
-All citations are against `develop` `b90998e01`.
+All citations are against `develop` `b90998e01`. At review (`18e781241`) every `SKILL.md`
+coordinate below had moved by +17 (listing `:488–490`, `on-branch` comment `:531`, refusal comment
+`:796`) and the two tests by +2 (`:355`, `:393`); re-grep by the quoted text before editing.
 
 - **Divergence check, tick block `none` arm:** `skills/develop-next/SKILL.md:470`
   *(`if ! git merge-base --is-ancestor "origin/$BRANCH" HEAD; then`)*. The listings are `:471`
@@ -207,25 +210,25 @@ this output.
 
 Files: `shared/resources/tests/tick-in-pr-blocks.test.mjs`, `skills/develop-next/SKILL.md`.
 
-- [ ] Change the tests first and confirm each is red on the unchanged block: the CR-501 test expects
+- [x] Change the tests first and confirm each is red on the unchanged block: the CR-501 test expects
       `= ` before `work` on both sides and no `roadmap moved` line; the CR-601 test expects `+ ` before
       `outside` on the origin side.
-- [ ] Replace the two `git log` lines with the `--cherry-mark --left-only` / `--right-only` forms
+- [x] Replace the two `git log` lines with the `--cherry-mark --left-only` / `--right-only` forms
       that exclude `^origin/$BASE`.
-- [ ] Reword the HALT message to name the markers.
+- [x] Reword the HALT message to name the markers.
 
 ### Phase 2: correct the CR-401 comments (Risk: Low; independent of Phase 1)
 
 File: `skills/develop-next/SKILL.md`.
 
-- [ ] The `on-branch` comment in the tick block: a crash after a successful `drop`, a HALT at the
+- [x] The `on-branch` comment in the tick block: a crash after a successful `drop`, a HALT at the
       fetch, or an aborted rebase leaves the lagging branch; a refused `drop` resets nothing.
-- [ ] The comment above the push in the refusal block: the same correction.
+- [x] The comment above the push in the refusal block: the same correction.
 
 ### Phase 3: docs (Risk: Low; after Phase 1)
 
-- [ ] `CHANGELOG.md` `[Unreleased]`: an entry citing `(task 345)`.
-- [ ] `npm run validate -- skills/develop-next`.
+- [x] `CHANGELOG.md` `[Unreleased]`: an entry citing `(task 345)`.
+- [x] `npm run validate -- skills/develop-next`.
 
 ## 7. Files Summary
 
@@ -250,7 +253,9 @@ block extracted from `SKILL.md`, so it tests the shipped text, not a copy.
   line, `= <sha> work`; the local list is exactly one line, `= <sha> work`; no line of the output
   contains `roadmap moved`.
 - **CR-601 test (outside push, no rebase):** the origin list holds `+ <sha> outside`; the HALT message
-  still names the review case.
+  still names the review case. Its regex pins the old phrase `otherwise someone else pushed, and
+  their commits need review first`, which the new HALT sentence drops, so it is updated with the
+  block (plan § Phase 1), as is the CR-501 test's `If they are the pre-rebase copies` regex.
 - **Unchanged:** both tests keep their existing assertions on exit code, `HEAD`, origin and
   `tickCommit`.
 
@@ -330,14 +335,17 @@ the listing misleads.
 | ---------- | ------- | ------------- | ----------- |
 | 2026-12-01 | 1.0     | Initial draft | create-task |
 | 2026-12-01 | 1.1 | Effort lowered from 8h (rubric) to 4h: one listing change, two comments, two test updates (approved by the owner) | owner amendment |
+| 2026-12-03 | 1.2 | Review passed (9/10): the CR-601 test's pinned HALT phrase added to the plan's test edits; line anchors re-measured (+17); proposed `git log` forms re-run in a scratch repo | review-task |
+|            |     | Status → ready-for-development | review-task |
+| 2026-12-03 |  | Implemented — 3 files (SKILL.md listing + HALT + 2 comments, block test, CHANGELOG), 2 tests tightened, 3 mutations proven | develop |
 
 <!-- change-log-end -->
 
 ## Progress Tracking
 
-- [ ] Phase 1: mark the listing
-- [ ] Phase 2: correct the CR-401 comments
-- [ ] Phase 3: docs
+- [x] Phase 1: mark the listing
+- [x] Phase 2: correct the CR-401 comments
+- [x] Phase 3: docs
 
 ## References
 
@@ -348,4 +356,6 @@ the listing misleads.
 
 ## Notes
 
+- task.350 (pinned lease) rewrites the same divergence block (`SKILL.md:488–490`). Whichever lands
+  second rebases onto the other and keeps both changes: this task's marked listing, task.350's lease.
 - QA report: `task.345.qa.{N}.develop-next-divergence-halt-listing.md`; gate: `task.345.gate.{N}.develop-next-divergence-halt-listing.yml`; bugs: `task.345.bug.{N}.{name}.md`, all co-located here.
