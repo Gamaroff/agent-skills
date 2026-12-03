@@ -347,6 +347,7 @@ T336-CR-1 (high): Step 3.1 rebases each later item but never pushes it, so the i
 | 2026-12-03 |  | QA gate CONCERNS (90/100), cycle 4: T336-CR-7 closed. New findings: T336-CR-8 (medium), the race tests do not hold the push-site pin; T336-CR-9 (low), the 1a HALT lists the base's commits as the item's own | qa-task |
 | 2026-12-03 |  | QA findings fixed — cycle 4, 1 iteration. The race tests now refresh the worktree's tracking ref after the race, so each push site's pin is held; with all three pushes reverted to bare leases, all three tests go red. The 1a HALT lists origin/<base>..HEAD, and a new 1a resume test covers it | qa-fix |
 | 2026-12-03 |  | QA gate PASS (95/100), cycle 5: T336-CR-8 and T336-CR-9 closed, no new findings | qa-task |
+| 2026-12-03 |  | QA findings fixed — cycle 6, 1 iteration. PR review PC-1: the § 8 consumer test (`/develop-batch --dry-run` under a scratch `tickVia: in-task-pr` config) was run read-only and recorded in the implementation report. PC-2 is left to this cycle's QA run | qa-fix |
 <!-- change-log-end -->
 
 ## Progress Tracking
