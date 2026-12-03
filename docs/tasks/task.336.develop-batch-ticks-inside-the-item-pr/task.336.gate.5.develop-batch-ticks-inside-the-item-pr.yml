@@ -1,0 +1,70 @@
+schema: 2
+task: 'task.336.develop-batch-ticks-inside-the-item-pr'
+task_title: 'develop-batch ticks inside the item PR'
+gate: PASS
+status_reason: 'T336-CR-8 and T336-CR-9 are closed. The cycle-5 refute pass over the whole in-PR tick flow found no defects. In a temporary copy, reverting each push site to a bare lease failed exactly one test per site, and reverting the 1a listing failed the 1a resume test. The advisories left (source filter, id-miss writes, develop-next parity) are low and recorded as future work.'
+reviewer: 'QA Engineer'
+head: 'bc0c2630b'
+updated: '2026-12-03T00:25:00Z'
+
+top_issues: []
+
+closed_issues:
+  - id: 'T336-CR-8'
+    status: closed
+  - id: 'T336-CR-9'
+    status: closed
+
+waiver:
+  active: false
+
+quality_score: 95
+
+evidence:
+  tests_reviewed: 22
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 10
+    escaped: 0
+    boundary: true
+    boundary_signals: []
+    notes: 'The engine is unchanged since cycle 1 (task.336.qa.1.security.run.json). Every force-push in the batch skill is pinned to the SHA origin is expected to hold, so no step and no printed recovery can delete a commit it has not read.'
+  performance:
+    status: PASS
+    notes: 'The block suite has 22 tests and takes about 14 s locally.'
+  reliability:
+    status: PASS
+    notes: 'Each push site has an in-flight race test and each ancestry HALT has a resume test. All are mutation-proven.'
+  maintainability:
+    status: PASS
+    notes: 'One stated rule: every force-push and every recovery names its SHA.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'Apply the same lease pinning to develop-next Step 3''s stale arm and refusal recovery.'
+      refs: ['skills/develop-next/SKILL.md']
+      remedy: unverified
+    - action: 'CR-2 (low/low): filter the Step 0.1 tick reconcile and the 3.1a tick to roadmap-source items.'
+      refs: ['skills/develop-batch/SKILL.md']
+      remedy: unverified
+    - action: 'CR-3: check that exactly one run-state entry has the id before each per-item jq write.'
+      refs: ['skills/develop-batch/SKILL.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: READY
+  production: READY
+  conditions: []
