@@ -328,9 +328,36 @@ Results are recorded in the QA report and the gate file.
 ### Key Findings
 No critical issues identified. Cycle 6 closes PR review PC-1: the § 8 consumer test is recorded, and the dry run was read-only. One advisory wording cleanup (CR-1, low) is listed under the gate's future recommendations. The findings from cycles 1–5 (T336-CR-1, CR-5, CR-7, CR-8, CR-9) are closed.
 
+## Definition of Done - Gaps Identified
+
+**Status:** IN PROGRESS
+
+### QA Gate Status
+
+**QA Report**: `task.336.qa.6.develop-batch-ticks-inside-the-item-pr.md`
+**Gate File**: `task.336.gate.6.develop-batch-ticks-inside-the-item-pr.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 95/100
+
+### Missing Criteria:
+
+- [ ] Success criterion 6: no committed record shows `npm run test:remote` green, plain and under `CI=true`, on the code at the PR head, and `npm run bundle:check` was last recorded clean only at QA cycle 1.
+- [ ] Success criterion 7: the cycle-1 CR-4 fix (main-tree derivation with `--path-format=absolute --git-common-dir` and the non-empty check) has no mutation proof on record.
+
+### Next Steps:
+
+- [ ] Record the remote suite result (plain and `CI=true`) on the current code, and a fresh `bundle:check`, in a committed artifact.
+- [ ] Mutation-prove CR-4: revert its hunk and confirm a test that exercises the derivation goes red. If no test goes red, add one (a code change that re-enters QA).
+- [ ] Re-run `/finalise`.
+
+**Estimated Effort:** Small, if a test already holds CR-4. Medium, if one must be written.
+
+**Gap Report Generated:** 2026-12-03
+
+**Detailed Verification Log:** See `task.336.dod.1.develop-batch-ticks-inside-the-item-pr.md` for the full verification evidence.
+<!-- change-log-start -->
 ## Change Log
 
-<!-- change-log-start -->
 | Date | Version | Description | Author |
 |------|---------|-------------|--------|
 | 2026-11-28 | 1.0 | Initial draft — split from task 335 (develop-batch support) with the owner | create-task |
@@ -349,6 +376,7 @@ No critical issues identified. Cycle 6 closes PR review PC-1: the § 8 consumer 
 | 2026-12-03 |  | QA gate PASS (95/100), cycle 5: T336-CR-8 and T336-CR-9 closed, no new findings | qa-task |
 | 2026-12-03 |  | QA findings fixed — cycle 6, 1 iteration. PR review PC-1: the § 8 consumer test (`/develop-batch --dry-run` under a scratch `tickVia: in-task-pr` config) was run read-only and recorded in the implementation report. PC-2 is left to this cycle's QA run | qa-fix |
 | 2026-12-03 |  | QA gate PASS (95/100), cycle 6: PR review PC-1 and PC-2 closed, 0 open findings (1 advisory cleanup) | qa-task |
+| 2026-12-03 |  | DoD incomplete — 2 gaps identified (criteria 6 and 7) | finalise |
 <!-- change-log-end -->
 
 ## Progress Tracking

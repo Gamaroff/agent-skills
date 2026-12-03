@@ -1,0 +1,48 @@
+[
+  {
+    "argv": [
+      "--sink",
+      "git-name",
+      "--entry",
+      "cli:shared/resources/tick-in-pr.js",
+      "--argv",
+      "[\"route\",\"--tick-via\",\"in-task-pr\",\"--skill\",\"develop-batch\",\"--base\",\"develop\",\"--pr-base\",\"{input}\",\"--json\"]",
+      "--name",
+      "tick-in-pr-route-develop-batch-pr-base"
+    ],
+    "cases_file": "task.336.dod.1.security.cases.1.json",
+    "cases_sha256": "e66e54d960a9747303e78bb869fe777dad7bb67047f8afee5113fc7e017c7d49"
+  },
+  {
+    "argv": [
+      "--sink",
+      "path",
+      "--entry",
+      "cli:shared/resources/tick-in-pr.js",
+      "--argv",
+      "[\"needs-rebase\",\"--base\",\"develop\",\"--file\",\"{input}\",\"--json\"]",
+      "--fixture-setup",
+      "shared/resources/tests/fixtures/tick-in-pr-probe-setup.sh",
+      "--name",
+      "tick-in-pr-needs-rebase-file"
+    ]
+  },
+  {
+    "argv": [
+      "--sink",
+      "filename",
+      "--entry",
+      "fence:skills/develop-batch/SKILL.md#Step 3 — Serial finalize lane (merge → tick, one item at a time)",
+      "--slot",
+      "{id}",
+      "--bind",
+      "{prBranch}=feature/story.1.2-probe",
+      "--bind",
+      "{baseBranch}=develop",
+      "--name",
+      "develop-batch-step-3.1-input-guard"
+    ],
+    "cases_file": "task.336.dod.1.security.cases.3.json",
+    "cases_sha256": "c68dacb478fc4828e6c7e77cfa47dd90e1568e4591cef3bf54cde4685f93a9d7"
+  }
+]

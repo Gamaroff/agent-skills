@@ -37,8 +37,8 @@ Let `/develop-batch` honour `developNext.tickVia: in-task-pr` by ticking each it
 | 2. review-task             | ✅ Done    | `task.336.review.{N}.{name}.md` exists (or skip logged)                | `task.336.review.1.develop-batch-ticks-inside-the-item-pr.md` — READY TO IMPLEMENT 8/10; 7 Important fixes applied; Planned → Ready for Development | —                    | 2026-12-02T22:31Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Engine + develop-batch Steps 0/3 in-PR tick; 15-test block suite; 7 mutations proved; `test:remote` green plain and `CI=true` (9,449 pass, 0 fail) | —                    | 2026-12-02T23:21Z |
 | 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | [PR #1004](https://github.com/Gamaroff/agent-skills/pull/1004) → develop; commits `cdfa5a112`, `056fddd62` (committed inline, two logical commits); #971 `in-review` comment `posted` | —                    | 2026-12-02T23:22Z |
-| 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.336.qa.{N}.*.md`; `task.336.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
-| 7. finalise                | ⏳ Pending | `task.336.dod.{N}.*.md`; task `status: accepted`                       |       | —                    |                 |
+| 5–6. qa-task / qa-fix loop | ✅ Done    | `task.336.qa.{N}.*.md`; `task.336.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 6 cycles (one granted by the owner after the loop-limit escalation); gate 6 PASS 95/100; pr-review.2 APPROVE | —                    | 2026-12-03T03:58Z |
+| 7. finalise                | ⚠️ Gaps    | `task.336.dod.{N}.*.md`; task `status: accepted`                       | `task.336.dod.1` — NOT ACCEPTED, 2 gaps (success criteria 6 and 7); see Issues Log | —                    |                 |
 | 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
@@ -101,6 +101,15 @@ Let `/develop-batch` honour `developNext.tickVia: in-task-pr` by ticking each it
 ## Issues Log
 
 _Problems encountered and how they were resolved or escalated._
+
+### Step 7: finalise gaps — 2026-12-03
+
+`/finalise` run 1 (`task.336.dod.1.develop-batch-ticks-inside-the-item-pr.md`) did not accept. Security passed (24 probes executed, 0 reproduced), docs passed, and compliance does not apply. The AC check passed 6 of 8 criteria:
+
+- **Success criterion 6:** no committed record shows `npm run test:remote` green, plain and `CI=true`, on the code at the PR head. The last recorded runs, on `86e8d7ef4`, each had the one gate-head-freshness failure that `e83d64442` fixed. A run on `8801b1716` was in flight during the DoD; it is the last code change, and only docs change between it and HEAD. `bundle:check` was last recorded clean at QA cycle 1.
+- **Success criterion 7:** the cycle-1 CR-4 fix (main-tree derivation via `--path-format=absolute --git-common-dir` and the non-empty `GCD` check, SKILL.md :537/:583/:615/:843) was recorded as "fixed in passing", with no revert-and-red proof. The DoD AC check also found that Step 3's "7 mutations proved" lists 6.
+
+Step 8a (fix-and-recheck) did not apply, because two findings are open. Per Step 7's gaps rule the run halts at 7. On resume, a document-only fix (recording the remote run and an existing test's red on revert) resumes at 7. A new test is a code change, and that re-enters QA at 5a.
 
 ---
 
