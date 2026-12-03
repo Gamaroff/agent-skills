@@ -5,16 +5,18 @@ type: task
 description: "Stop the qa-fix Step 4 guard refusing a clean, checked-out gitlink for the wrong reason when its path holds a non-ASCII byte, a double quote or a backslash: git C-quotes such a path and cd cannot follow it."
 tags: [qa-fix, develop-task, deferred-work]
 category: refactoring
-status: ready-for-review
+status: accepted
 priority: Low
 created: 2026-11-21
 updated: 2026-12-03
+completed_date: 2026-12-03
+pr_number: 1014
 estimated_effort_hours: 2
 ---
 
 # Task 315: qa-fix Step 4 guard reads quoted gitlink paths
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.315.review.1.qa-fix-step4-guard-reads-quoted-gitlink-paths.md` implemented 2026-12-03
 
 ---
@@ -176,23 +178,23 @@ None.
 
 ### Functional
 
-- [ ] A clean, checked-out gitlink at a non-ASCII path beneath a changed directory is admitted, in bash and zsh, held by a committed scenario.
-- [ ] A clean gitlink whose path holds a double quote is admitted, held by a committed scenario.
-- [ ] A clean gitlink whose path holds a backslash is admitted, held by a committed scenario.
-- [ ] A gitlink at a non-ASCII path holding an untracked file is refused, held by a committed scenario.
+- [x] A clean, checked-out gitlink at a non-ASCII path beneath a changed directory is admitted, in bash and zsh, held by a committed scenario.
+- [x] A clean gitlink whose path holds a double quote is admitted, held by a committed scenario.
+- [x] A clean gitlink whose path holds a backslash is admitted, held by a committed scenario.
+- [x] A gitlink at a non-ASCII path holding an untracked file is refused, held by a committed scenario.
 
 ### Performance
 
-- [ ] No performance criterion applies; the block runs once per fix cycle. (Not applicable: no bound to meet.)
+- [x] No performance criterion applies; the block runs once per fix cycle. (Not applicable: no bound to meet.)
 
 ### Code Quality
 
-- [ ] The NUL-delimited read has a mutant that turns a committed scenario red.
-- [ ] `npm run validate -- skills/qa-fix/` and `npm run ci:fast` pass.
+- [x] The NUL-delimited read has a mutant that turns a committed scenario red.
+- [x] `npm run validate -- skills/qa-fix/` and `npm run ci:fast` pass.
 
 ### Migration
 
-- [ ] CHANGELOG.md has an `[Unreleased]` entry citing (task 315).
+- [x] CHANGELOG.md has an `[Unreleased]` entry citing (task 315).
 
 ---
 
@@ -260,16 +262,40 @@ None.
 ### Key Findings
 No critical issues identified. The diff review raised four advisory items (one low-confidence bug, three cleanups), which are routed to the gate's future recommendations.
 
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.315.qa.1.qa-fix-step4-guard-reads-quoted-gitlink-paths.md`
+**Gate File**: `task.315.gate.1.qa-fix-step4-guard-reads-quoted-gitlink-paths.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100
+
+All Definition of Done criteria have been verified:
+
+✅ **Acceptance Criteria:** 8/8 met — four scenarios under bash and zsh, the NUL-read mutant, validate + CI green, CHANGELOG entry
+✅ **PR Review:** PR #1014 — 5c conformance review APPROVE (the host requires no reviews)
+✅ **CI:** reading 1 SUCCESS @ `7fe825c1ff3c` (6 checks)
+✅ **Documentation:** qa-fix Step 4 prose updated; CHANGELOG `[Unreleased]` cites (task 315)
+✅ **Security Review:** ✅ PASS — probe engaged, 36 executed, 0 reproduced, 0 escaped
+✅ **Compliance Review:** not applicable (internal guard fix)
+
+**Task marked as ACCEPTED on:** 2026-12-03
+
+**Detailed Verification Log:** See `task.315.dod.1.qa-fix-step4-guard-reads-quoted-gitlink-paths.md` for complete verification evidence and timestamps.
+<!-- change-log-start -->
 ## Change Log
 
-<!-- change-log-start -->
-| Date       | Version | Description    | Author      |
-| ---------- | ------- | -------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-11-21 | 1.0     | Initial draft — cut from task 286 QA gate 1 `recommendations.future` (non-ASCII gitlink path); remedy widened to `-z` after measurement | create-task |
 | 2026-12-03 | 1.1     | Review passed (8/10) — pinned the `-z` read to a pipe (bash drops NUL from a command substitution, measured), kept the existing listing as the could-not-look gate, added a backslash-path scenario and criterion | review-task |
 | 2026-12-03 |         | Status → ready-for-development | review-task |
 | 2026-12-03 |         | Implemented — 3 files (qa-fix Step 4 block + prose, guard test, CHANGELOG), 4 scenarios + 1 mutant; status → ready-for-review | develop |
 | 2026-12-03 |         | QA gate PASS (100/100) — 0 findings in the gate, 4 advisory | qa-task |
+| 2026-12-03 | 1.2 | DoD passed — accepted (PR #1014) | finalise |
 <!-- change-log-end -->
 
 ---
