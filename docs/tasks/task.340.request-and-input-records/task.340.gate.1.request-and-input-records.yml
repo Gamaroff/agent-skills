@@ -1,0 +1,68 @@
+schema: 2
+task: 'task.340.request-and-input-records'
+task_title: 'doc-id reads request and input records'
+gate: PASS
+status_reason: 'All three phases hold, and every § 8 mutation turns a named test red. PR CI is green on this head, and bundle:check reports 0 problems. One low finding is open (CR-1): the finalise exclusion matches the word in any dot segment, so a QA report whose slug is the bare word is refused. Reproduced, new to this change, and it fails safe: finalise declines to edit, it never edits a record.'
+reviewer: 'QA Engineer'
+head: 'cb7a459f865c89cfee498ef943adc709e27ec9e2'
+updated: '2026-12-03T11:21:00Z'
+
+top_issues:
+  - id: 'CR-1'
+    severity: low
+    file: 'shared/resources/finalise-fix-and-recheck.mjs'
+    finding: 'isCoLocatedArtifact excludes on /\.(bug|request|input)\./, which matches the word in any dot segment. task.139.qa.1.input.md and task.139.dod.1.request.md read false at this head and true on develop (reproduced in a worktree of origin/develop). The control qa.1.x.md reads true on both. (origin: code-review, low/medium)'
+    suggested_action: 'Exclude on the artifact kind doc-id parses, not a substring of the name; add the two names above as cases.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 95
+
+evidence:
+  tests_reviewed: 6
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [2]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 10
+    escaped: 0
+    boundary: true
+    boundary_signals: [refuses]
+    notes: 'security-probe ran 10 cases on isWorkItemDocument (task.340.qa.1.security.cases.json, run record task.340.qa.1.security.run.json): every hostile name refused, every legitimate one accepted. isCoLocatedArtifact takes the name as its second argument, which the engine cannot address; its refusal is held by the unit test and the two exclusion mutations instead.'
+  performance:
+    status: PASS
+    notes: 'Not applicable: no bound is claimed.'
+  reliability:
+    status: PASS
+    notes: 'PR CI test job green on cb7a459f8 (run 47084756945). The QA test:remote run hit its 60-minute limit on .249 at load 38 with 0 failures in 5753 tests: a server timeout, not a verdict.'
+  maintainability:
+    status: PASS
+    notes: 'Three hand-kept artifact lists remain outside doc-id (CR-2). § 4 puts unifying them out of scope.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'CR-1: exclude on the parsed artifact kind in isCoLocatedArtifact.'
+      refs: ['shared/resources/finalise-fix-and-recheck.mjs']
+      remedy: unverified
+    - action: 'CR-2 (low/medium, pre-existing): finalise-preconditions.js ARTIFACT, tests/work-item-artifact-naming.test.js and the review-pr key-lookup filter keep hand-kept lists without input. Read them from doc-id ARTIFACTS.'
+      refs: ['shared/resources/finalise-preconditions.js', 'tests/work-item-artifact-naming.test.js']
+      remedy: unverified
+
+deployment_readiness:
+  staging: PASS
+  production: PASS
+  conditions: []

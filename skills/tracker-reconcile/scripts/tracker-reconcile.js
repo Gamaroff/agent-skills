@@ -157,7 +157,7 @@ function workItemDocFor(sidecarPath) {
     .filter(
       (f) =>
         f.endsWith(".md") &&
-        !/\.(qa|gate|bug|implementation|review|dod|handover|handoff|plan|pr-review)\./.test(
+        !/\.(qa|gate|bug|implementation|review|dod|handover|handoff|plan|pr-review|request|input)\./.test(
           f,
         ),
     );

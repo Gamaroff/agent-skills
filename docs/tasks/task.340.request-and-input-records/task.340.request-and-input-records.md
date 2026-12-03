@@ -5,20 +5,23 @@ type: task
 description: "Add request and input to doc-id's artifact vocabulary, so a question register or a filed source document beside a PRD, epic, story or task is read as an artifact and not reported as a badly named document."
 tags: [doc-id, numbering, artifacts, review-prd]
 category: refactoring
-status: planned
+status: accepted
 priority: Medium
 risk_level: low
 created: 2026-11-25
-updated: 2026-11-25
+updated: 2026-12-03
 estimated_effort_hours: 3
 github_issue: 950
+completed_date: 2026-12-03
+pr_number: 1008
 ---
 
 # Technical Task: doc-id reads request and input records
 
 **GitHub Issue**: [#950](https://github.com/Gamaroff/agent-skills/issues/950)
 
-**Status:** Planned
+**Status:** Accepted
+**Review**: ✅ All review recommendations from `task.340.review.1.request-and-input-records.md` implemented 2026-12-03
 
 ---
 
@@ -114,6 +117,11 @@ test holds this behaviour today, including the admission change.**
 - **The admission must not widen.** A request or an input records what somebody else asked or sent.
   `finalise` must not rewrite it to clear a link fault.
 - **The word is a whole dot segment.** A slug that contains it (`new-input-form`) is not affected.
+- **A slug that is the bare word is a document to `doc-id`, not to `finalise`.** `doc-id.js parse` still
+  reads `task.5.request.md` as a document. `isWorkItemDocument` tests `WORK_ITEM_ARTIFACT_RE` on the
+  basename, which matches `.request.` in it, so after the change it answers `false` (today: `true`). That is
+  how every artifact word already behaves: `isWorkItemDocument` of `docs/tasks/task.5.plan/task.5.plan.md`
+  is `false` today. No tracked file is named with either word. Narrowing the regex is out of scope.
 
 ---
 
@@ -162,8 +170,8 @@ reading as a document.
 - `shared/resources/tests/doc-id.test.mjs`
 
 **Changes**:
-- [ ] Write the failing cases first (§ 8)
-- [ ] Add `request` and `input`
+- [x] Write the failing cases first (§ 8)
+- [x] Add `request` and `input`
 
 **Dependencies**: none
 
@@ -176,8 +184,8 @@ reading as a document.
 - `shared/resources/tests/finalise-fix-and-recheck.test.mjs`
 
 **Changes**:
-- [ ] Exclude both words in `isCoLocatedArtifact`, and say so in its comment
-- [ ] Assert both are refused
+- [x] Exclude both words in `isCoLocatedArtifact`, and say so in its comment
+- [x] Assert both are refused
 
 **Dependencies**: Phase 1, in the same commit
 
@@ -192,10 +200,10 @@ reading as a document.
 - Generated copies under `skills/*/references/`
 
 **Changes**:
-- [ ] Assert the migrator raises no blocker for either record in a PRD directory
-- [ ] List both records in the naming standard, for PRD, epic, story and task
-- [ ] Write the CHANGELOG entry
-- [ ] Run `npm run bundle`, then `npm run bundle:check`
+- [x] Assert the migrator raises no blocker for either record in a PRD directory
+- [x] List both records in the naming standard, for PRD, epic, story and task
+- [x] Write the CHANGELOG entry
+- [x] Run `npm run bundle`, then `npm run bundle:check`
 
 **Dependencies**: Phases 1 and 2
 
@@ -211,6 +219,11 @@ None.
 
 1. `shared/resources/doc-id.js` - the list
 2. `shared/resources/finalise-fix-and-recheck.mjs` - the exclusion
+2a. `skills/tracker-reconcile/scripts/tracker-reconcile.js` - `request` and `input` added to
+    `workItemDocFor`'s hand-kept exclusion. Found at develop: once the standard registers the words,
+    `tests/work-item-artifact-naming.test.js` §6 fails until this reader skips them, and without it
+    the reader could write its Change Log row into a record. Making it read `ARTIFACTS` stays out of
+    scope (§ 4).
 
 ### Files to Modify (Tests)
 
@@ -244,6 +257,7 @@ None.
 | `isWorkItemDocument` on a request and on an input | `false` | `false` |
 | the migrator's check on a PRD directory that holds each record | blocker (to confirm) | no blocker |
 | a slug that contains the word (`prd.1.new-input-form`) | document | document |
+| `isWorkItemDocument` of `docs/tasks/task.5.request/task.5.request.md` (slug is the bare word) | `true` | `false`, as for `task.5.plan.md` today |
 
 **Command**: `command node --test shared/resources/tests/doc-id.test.mjs shared/resources/tests/finalise-fix-and-recheck.test.mjs shared/resources/tests/migrate-doc-numbering.test.mjs`
 
@@ -339,12 +353,66 @@ Wording of the standard.
 
 ---
 
+## QA Testing Results
+
+**QA Status**: PASS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-03
+**Quality Score**: 95/100
+**Gate Decision**: PASS
+
+### QA Report
+- **Full Report**: [task.340.qa.3.request-and-input-records.md](./task.340.qa.3.request-and-input-records.md)
+- **Gate File**: [task.340.gate.3.request-and-input-records.yml](./task.340.gate.3.request-and-input-records.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: importing suites 409/409; refute probe on about 80 names, plus a 3,855-pair tree scan
+- **Phases Verified**: 3/3
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+CR-1, CR2-1 and CR2-2 are closed. The refute pass found no admitted record and no newly refused artifact in the tree.
+
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.340.qa.3.request-and-input-records.md`
+**Gate File**: `task.340.gate.3.request-and-input-records.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 95/100
+**PR Review**: `task.340.pr-review.1.request-and-input-records.md` — ✅ APPROVE (PC-1 fixed)
+
+All Definition of Done criteria have been verified:
+
+✅ **Acceptance Criteria:** 7/7 met. #5 was graded from CI on the acceptance-decision head (SUCCESS @ `8ed2ef24a`)
+✅ **Tests:** every § 8 row holds in a test; four mutation proofs recorded in QA cycle 1, and the cycle-1 and cycle-2 fixes mutation-proved
+✅ **PR Review:** PR #1008; no host review required; Step 5c review APPROVE
+✅ **Documentation:** naming standard (`docs/standards/file-naming.md`) and CHANGELOG `[Unreleased]` updated
+✅ **Security Review:** ✅ PASS — the boundary was probed (20 candidates on `isWorkItemDocument` and `doc-id.js#parse`, 0 reproduced)
+✅ **Compliance Review:** not applicable (internal tooling)
+
+**Task marked as ACCEPTED on:** 2026-12-03
+
+**Detailed Verification Log:** See `task.340.dod.1.request-and-input-records.md` for complete verification evidence and timestamps.
 <!-- change-log-start -->
 ## Change Log
 
-| Date       | Version | Description                                                  | Author      |
-| ---------- | ------- | ------------------------------------------------------------ | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-11-25 | 1.0     | Initial draft — cut from a consumer's PRD numbering findings | create-task |
+| 2026-12-03 | 1.1     | Review passed (9/10) — stated and pinned that `isWorkItemDocument` refuses a document whose slug is the bare word | review-task |
+| 2026-12-03 |         | Status → ready-for-development                               | review-task |
+| 2026-12-03 |         | Implemented — 4 source files (+ bundled copies), 5 tests across 3 suites, standard and CHANGELOG; status → ready-for-review | develop |
+| 2026-12-03 |         | QA gate PASS (95/100) — 1 finding                            | qa-task |
+| 2026-12-03 |         | QA findings fixed — CR-1 (exclusion keyed on the parsed artifact kind), 1 iteration | qa-fix |
+| 2026-12-03 |         | QA gate CONCERNS (80/100) — 2 findings                       | qa-task |
+| 2026-12-03 |         | QA findings fixed — CR2-1, CR2-2 (record word allowed only as the canonical trailing slug), 1 iteration | qa-fix |
+| 2026-12-03 |         | QA gate PASS (95/100) — 0 findings                           | qa-task |
+| 2026-12-03 | 1.2 | DoD passed — accepted (PR #1008) | finalise |
 <!-- change-log-end -->
 
 ---
@@ -353,19 +421,19 @@ Wording of the standard.
 
 ### Phase 1: The vocabulary
 
-- [ ] Failing cases
-- [ ] Two words
+- [x] Failing cases
+- [x] Two words
 
 ### Phase 2: The admission rule
 
-- [ ] Exclusion and tests
+- [x] Exclusion and tests
 
 ### Phase 3: The migrator, records and bundle
 
-- [ ] Migrator case
-- [ ] Standard
-- [ ] CHANGELOG
-- [ ] Bundle
+- [x] Migrator case
+- [x] Standard
+- [x] CHANGELOG
+- [x] Bundle
 
 ---
 

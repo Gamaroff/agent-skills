@@ -46,6 +46,8 @@ sub-story carries a capital-letter suffix on `S`: `story.1.2.3A.core-ui.md`.
 | Continuation handoff | `story.{P}.{E}.{S}.handoff.{n}.{name}.md` | `story.1.2.3.handoff.1.add-footer-link.md` |
 | Definition of Done | `story.{P}.{E}.{S}.dod.{n}.{name}.md` | `story.1.2.3.dod.1.add-footer-link.md` |
 | Tracker handover | `story.{P}.{E}.{S}.handover.{n}.{name}.{md,sh,json}` | `story.1.2.3.handover.1.add-footer-link.md` |
+| Request record | `story.{P}.{E}.{S}.request.{n}.{name}.md` | `story.1.2.3.request.1.vendor-questions.md` |
+| Input record | `story.{P}.{E}.{S}.input.{n}.{name}.md` | `story.1.2.3.input.1.vendor-notes.md` |
 
 ### Task artifacts
 
@@ -61,6 +63,15 @@ sub-story carries a capital-letter suffix on `S`: `story.1.2.3A.core-ui.md`.
 | Continuation handoff | `task.{n}.handoff.{n}.{name}.md` | `task.44.handoff.1.database-migration.md` |
 | Definition of Done | `task.{n}.dod.{n}.{name}.md` | `task.44.dod.1.database-migration.md` |
 | Tracker handover | `task.{n}.handover.{n}.{name}.{md,sh,json}` | `task.44.handover.1.database-migration.md` |
+| Request record | `task.{n}.request.{n}.{name}.md` | `task.44.request.1.vendor-questions.md` |
+| Input record | `task.{n}.input.{n}.{name}.md` | `task.44.input.1.vendor-notes.md` |
+
+A **request record** holds questions put to somebody outside the work item, with their answers. An
+**input record** is a source document filed beside the work item as it was received. Both are
+records of what somebody else asked or sent: `/finalise` never edits either one, as it never edits a
+bug report beside the item. The word must be a whole dot segment: `task.5.new-input-form.md` is a
+document. A document whose slug is the bare word (`task.5.request.md`) still parses as a document,
+but `/finalise` reads it as an artifact, as it does `task.5.plan.md`; avoid those slugs.
 
 ### General bug artifacts
 
@@ -82,6 +93,8 @@ implementation report also accept the full-stem form older runs wrote. No PR rev
 |---|---|---|
 | Epic review report | `epic.{P}.{E}.review.{n}.{name}.md` | `epic.1.3.review.1.notifications.md` |
 | PRD review report | `prd.{P}.{name}.review.{n}.{name}.md` | `prd.1.onboarding.review.1.pm-check.md` |
+| Epic request / input record | `epic.{P}.{E}.{request\|input}.{n}.{name}.md` | `epic.1.3.request.1.vendor-questions.md` |
+| PRD request / input record | `prd.{P}.{request\|input}.{n}.{name}.md`, or with the PRD's name: `prd.{P}.{name}.{request\|input}.{n}.{name}.md` | `prd.1.request.1.vendor-questions.md`, `prd.1.onboarding.input.1.vendor-notes.md` |
 
 ### Change management
 

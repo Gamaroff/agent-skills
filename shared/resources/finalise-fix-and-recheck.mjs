@@ -225,7 +225,9 @@ export const isWorkItemDocument = (p) =>
  *      never admits `task.10.` and `story.1.2.3.` never admits `story.1.2.30.`,
  *      `story.1.2.4.` or the sub-story `story.1.2.3A.`;
  *   4. it is a pipeline artifact (WORK_ITEM_ARTIFACT_RE) but not a `.bug.` report,
- *      which is a work item with its own lifecycle and its own `/finalise --bug`;
+ *      which is a work item with its own lifecycle and its own `/finalise --bug`,
+ *      and not a `.request.` or `.input.` record, which records what somebody else
+ *      asked or sent, so finalise never rewrites it (task.340);
  *   5. it ends in `.md` (docs-link-check reads nothing else — a gate `.yml` is out);
  *   6. it carries no `..` and no NUL.
  */
@@ -238,6 +240,13 @@ export const isWorkItemDocument = (p) =>
  */
 export const UNPREFIXED_ARTIFACTS = Object.freeze(["sprint-review-summary.md"]);
 
+// Artifact kinds finalise never edits: a bug report has its own lifecycle, and a
+// request or input record is what somebody else asked or sent (task.340).
+const NOT_FINALISED_ARTIFACTS = Object.freeze(["bug", "request", "input"]);
+const RECORD_SEGMENT_RE = new RegExp(
+  `\\.(${NOT_FINALISED_ARTIFACTS.join("|")})\\.`,
+);
+
 export const isCoLocatedArtifact = (documentPath, p) => {
   if (!isWorkItemDocument(documentPath) || typeof p !== "string") return false;
   if (p.includes("..") || /[\0\r\n]/.test(p) || !p.endsWith(".md"))
@@ -249,7 +258,20 @@ export const isCoLocatedArtifact = (documentPath, p) => {
   if (UNPREFIXED_ARTIFACTS.includes(base)) return true;
   const id = parseWorkItemName(documentPath);
   if (!id || !base.startsWith(`${id.id}.`)) return false;
-  return WORK_ITEM_ARTIFACT_RE.test(base) && !/\.bug\./.test(base);
+  if (!WORK_ITEM_ARTIFACT_RE.test(base)) return false;
+  const parsed = parseWorkItemName(base);
+  const kind = parsed?.artifact ?? null;
+  if (kind !== null && NOT_FINALISED_ARTIFACTS.includes(kind)) return false;
+  // The word may stand only as the canonical trailing slug of an admitted kind, so
+  // `task.139.qa.1.input.md` is a QA report (task.340 QA CR-1). Anywhere else — a
+  // segment before the kind, which doc-id reads as a document slug no real document
+  // carries, or any segment of a name doc-id reads no canonical shape from — it
+  // marks a record, and the name is refused (QA cycle 2, CR2-1).
+  const checked =
+    kind !== null && parsed.canonical
+      ? `${base.slice(0, -`.${parsed.slug}.md`.length)}.`
+      : base;
+  return !RECORD_SEGMENT_RE.test(checked);
 };
 
 /**
