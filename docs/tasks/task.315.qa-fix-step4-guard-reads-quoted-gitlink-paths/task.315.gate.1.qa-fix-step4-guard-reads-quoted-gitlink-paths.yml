@@ -1,0 +1,64 @@
+schema: 2
+task: 'task.315.qa-fix-step4-guard-reads-quoted-gitlink-paths'
+task_title: 'qa-fix Step 4 guard reads quoted gitlink paths'
+gate: PASS
+status_reason: 'All three phases verified, every success criterion holds with a committed scenario or mutant, probe engine engages (36 cases, 0 escaped). The diff review raised one low-confidence bug and three cleanups, all advisory.'
+reviewer: 'QA Engineer'
+head: '77b05d794cbdd37dd465aead3232f27d17c89f9f'
+updated: '2026-12-03T15:53:28Z'
+
+top_issues: []
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 52
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 36
+    escaped: 0
+    boundary: true
+    boundary_signals: ["refused", "is refused"]
+    notes: 'security-probe.mjs fence form on "Step 4: Validate" with the task 286 dod.3 cases: verdict engages (hostile-rejected-legitimate-accepted), run record task.315.qa.1.*.security.run.json.'
+  performance:
+    status: PASS
+    notes: 'The block runs once per fix cycle. It now lists the index twice per changed directory (CR-3, advisory).'
+  reliability:
+    status: PASS
+    notes: 'The could-not-look gate is kept. A failure of the second (-z) listing alone would read as admitted (CR-1, low confidence, not reproduced).'
+  maintainability:
+    status: PASS
+    notes: 'Prose explains the pipe and the kept gate; the listing mutant was re-anchored and a new mutant holds the NUL read.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'CR-1: carry the -z listing failure through the pipe in one git call (e.g. a FAIL record on failure) so a second-call failure cannot read as admitted; this also removes the status-only listing (CR-3).'
+      refs: ['skills/qa-fix/SKILL.md']
+      remedy: unverified
+    - action: 'CR-2: the refused non-ASCII scenario also passes on the pre-change read; reword its comment as a no-regression check or add a mutant that disables the untracked check.'
+      refs: ['tests/qa-fix-step4-guard.test.js']
+      remedy: unverified
+    - action: 'CR-4: bind TAB once instead of $(printf tab) per gitlink record.'
+      refs: ['skills/qa-fix/SKILL.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []
