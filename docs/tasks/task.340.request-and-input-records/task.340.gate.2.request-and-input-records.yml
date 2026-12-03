@@ -5,7 +5,7 @@ gate: CONCERNS
 status_reason: 'The cycle-1 fix for CR-1 opened a new hole. Once the exclusion keyed on the parsed kind, a record word standing before an admitted kind was admitted: doc-id reads that word as the document slug. task.139.request.qa.1.x.md is now true, and on develop it was false (reproduced). Non-canonical names such as task.139.qa.request.md are admitted the same way.'
 reviewer: 'QA Engineer'
 head: '7e102cee9f25a2ba346ba47b837b4f073b57c28a'
-updated: '2026-12-03T12:05:00Z'
+updated: '2026-12-03T11:30:16Z' # bound: authored with commit 0596450ae; was typed as 12:05Z (PR review PC-1)
 
 top_issues:
   - id: 'CR-1'

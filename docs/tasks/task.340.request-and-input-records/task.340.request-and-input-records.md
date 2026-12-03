@@ -5,20 +5,22 @@ type: task
 description: "Add request and input to doc-id's artifact vocabulary, so a question register or a filed source document beside a PRD, epic, story or task is read as an artifact and not reported as a badly named document."
 tags: [doc-id, numbering, artifacts, review-prd]
 category: refactoring
-status: ready-for-review
+status: accepted
 priority: Medium
 risk_level: low
 created: 2026-11-25
 updated: 2026-12-03
 estimated_effort_hours: 3
 github_issue: 950
+completed_date: 2026-12-03
+pr_number: 1008
 ---
 
 # Technical Task: doc-id reads request and input records
 
 **GitHub Issue**: [#950](https://github.com/Gamaroff/agent-skills/issues/950)
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.340.review.1.request-and-input-records.md` implemented 2026-12-03
 
 ---
@@ -372,11 +374,35 @@ Wording of the standard.
 ### Key Findings
 CR-1, CR2-1 and CR2-2 are closed. The refute pass found no admitted record and no newly refused artifact in the tree.
 
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.340.qa.3.request-and-input-records.md`
+**Gate File**: `task.340.gate.3.request-and-input-records.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 95/100
+**PR Review**: `task.340.pr-review.1.request-and-input-records.md` — ✅ APPROVE (PC-1 fixed)
+
+All Definition of Done criteria have been verified:
+
+✅ **Acceptance Criteria:** 7/7 met. #5 was graded from CI on the acceptance-decision head (SUCCESS @ `8ed2ef24a`)
+✅ **Tests:** every § 8 row holds in a test; four mutation proofs recorded in QA cycle 1, and the cycle-1 and cycle-2 fixes mutation-proved
+✅ **PR Review:** PR #1008; no host review required; Step 5c review APPROVE
+✅ **Documentation:** naming standard (`docs/standards/file-naming.md`) and CHANGELOG `[Unreleased]` updated
+✅ **Security Review:** ✅ PASS — the boundary was probed (20 candidates on `isWorkItemDocument` and `doc-id.js#parse`, 0 reproduced)
+✅ **Compliance Review:** not applicable (internal tooling)
+
+**Task marked as ACCEPTED on:** 2026-12-03
+
+**Detailed Verification Log:** See `task.340.dod.1.request-and-input-records.md` for complete verification evidence and timestamps.
 <!-- change-log-start -->
 ## Change Log
 
-| Date       | Version | Description                                                  | Author      |
-| ---------- | ------- | ------------------------------------------------------------ | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-11-25 | 1.0     | Initial draft — cut from a consumer's PRD numbering findings | create-task |
 | 2026-12-03 | 1.1     | Review passed (9/10) — stated and pinned that `isWorkItemDocument` refuses a document whose slug is the bare word | review-task |
 | 2026-12-03 |         | Status → ready-for-development                               | review-task |
@@ -385,7 +411,9 @@ CR-1, CR2-1 and CR2-2 are closed. The refute pass found no admitted record and n
 | 2026-12-03 |         | QA findings fixed — CR-1 (exclusion keyed on the parsed artifact kind), 1 iteration | qa-fix |
 | 2026-12-03 |         | QA gate CONCERNS (80/100) — 2 findings                       | qa-task |
 | 2026-12-03 |         | QA findings fixed — CR2-1, CR2-2 (record word allowed only as the canonical trailing slug), 1 iteration | qa-fix |
-| 2026-12-03 |         | QA gate PASS (95/100) — 0 findings                           | qa-task |<!-- change-log-end -->
+| 2026-12-03 |         | QA gate PASS (95/100) — 0 findings                           | qa-task |
+| 2026-12-03 | 1.2 | DoD passed — accepted (PR #1008) | finalise |
+<!-- change-log-end -->
 
 ---
 

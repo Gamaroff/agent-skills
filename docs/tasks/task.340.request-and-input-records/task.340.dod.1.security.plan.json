@@ -1,0 +1,22 @@
+[
+  {
+    "argv": [
+      "--sink",
+      "git-name",
+      "--entry",
+      "shared/resources/finalise-fix-and-recheck.mjs#isWorkItemDocument"
+    ],
+    "cases_file": "task.340.dod.1.security.cases.1.json",
+    "cases_sha256": "140d739e923a2e4d3bc257d628c974aff88e0f322a5ea19477a3f8d482046c54"
+  },
+  {
+    "argv": [
+      "--sink",
+      "git-name",
+      "--entry",
+      "shared/resources/doc-id.js#parse"
+    ],
+    "cases_file": "task.340.dod.1.security.cases.2.json",
+    "cases_sha256": "7b2cee1757180fee42cec9bbd0e2dd89d422a272a85c1a8aa72125b98608ac81"
+  }
+]
