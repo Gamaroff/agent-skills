@@ -38,8 +38,8 @@ Let `/develop-batch` honour `developNext.tickVia: in-task-pr` by ticking each it
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Engine + develop-batch Steps 0/3 in-PR tick; 15-test block suite; 7 mutations proved; `test:remote` green plain and `CI=true` (9,449 pass, 0 fail) | —                    | 2026-12-02T23:21Z |
 | 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | [PR #1004](https://github.com/Gamaroff/agent-skills/pull/1004) → develop; commits `cdfa5a112`, `056fddd62` (committed inline, two logical commits); #971 `in-review` comment `posted` | —                    | 2026-12-02T23:22Z |
 | 5–6. qa-task / qa-fix loop | ✅ Done    | `task.336.qa.{N}.*.md`; `task.336.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 7 cycles (cycle 6 granted after the loop-limit escalation; cycle 7 granted after finalise run 1's gaps); gate 7 PASS 95/100; pr-review.3 CONCERNS (doc-only, no coverage finding) | —                    | 2026-12-03T04:45Z |
-| 7. finalise                | ⚠️ Gaps    | `task.336.dod.{N}.*.md`; task `status: accepted`                       | `task.336.dod.1` — NOT ACCEPTED, 2 gaps (success criteria 6 and 7); see Issues Log | —                    |                 |
-| 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
+| 7. finalise                | ✅ Done    | `task.336.dod.{N}.*.md`; task `status: accepted`                       | `task.336.dod.1` had 2 gaps (criteria 6, 7), closed by QA cycle 7 and the final-head suite; `task.336.dod.2`: ACCEPTED 8/8. Acceptance commit `f79a3e441` | —                    | 2026-12-03T05:20Z |
+| 8. commit-changes          | ✅ Done    | All artifacts committed and pushed                                     | Implementation report only (docs) | —                    | 2026-12-03T05:22Z |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
 >
@@ -48,6 +48,8 @@ Let `/develop-batch` honour `developNext.tickVia: in-task-pr` by ticking each it
 ---
 
 ## Decisions Log
+
+- **Step 7 (finalise run 2), 2026-12-03:** ACCEPTED (`task.336.dod.2`). CI reading 1: SUCCESS @ `829eca198f8e` over 6 checks. CI reading 2: SUCCESS (tree-equivalent to `aa41a0ddec23`) @ `f79a3e441478` over 6 checks. The security probe plan was reused from dod.1 (24 executed, 0 reproduced). The PR canonical comment was posted. Issue #971: `done` comment posted, issue closed (CLOSED confirmed), board `done` → `already`. The Document link was unchanged.
 
 ### Pipeline Startup — 2026-12-02
 
@@ -256,10 +258,17 @@ The owner chose "grant one more cycle". The CR-4 test was committed (`34fce3b7e`
 
 ## Completion
 
-**Finished**: {populated at end}
-**Final Status**: {Completed / Failed / Escalated}
+**Finished**: 2026-12-03T05:22Z
+**Final Status**: Completed
 **Branch**: feature/task.336.develop-batch-ticks-inside-the-item-pr
 **PR**: [#1004](https://github.com/Gamaroff/agent-skills/pull/1004)
-**QA Iterations**: {populated at end}
-**DoD Summary**: {populated after Step 7}
-**Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
+**QA Iterations**: 7
+**DoD Summary**: `task.336.dod.2.develop-batch-ticks-inside-the-item-pr.md` (ACCEPTED). Run 1 is `task.336.dod.1` (gaps).
+**Tracker debt**: none
+
+**Completion Summary**: Implemented develop-batch ticking inside each item's own PR under `tickVia: in-task-pr`:
+- `tick-in-pr.js route` answers `in-task-pr` for develop-batch and needs both bases.
+- Step 0 reconciles half-written ticks.
+- Step 3 rebases and pushes under a pinned lease and an ancestry guard, ticks in the item worktree, and drops and re-ticks once on a refused merge.
+
+A block test runs the shipped SKILL.md blocks against real worktrees. It took seven QA cycles. Cycle 6 was granted after the loop limit, and cycle 7 after finalise run 1 found two gaps; cycle 7 added a mutation-proved CR-4 test. Future items, from gate 7: CR-1, CR-2, CR-3 and develop-next lease pinning.
