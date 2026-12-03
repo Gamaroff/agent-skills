@@ -25,6 +25,12 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Fixed
 
+- **`npm run test:remote -- --run ci` no longer times out by default (obs #214).** The route's default
+  limit was 30 minutes, sized for `ci:fast`, and the full `ci` merge gate takes 40-60 minutes on the
+  server. It was killed mid-suite twice, with no test failed. The default is now 75 minutes whenever
+  `ci` is among the scripts. `--timeout-min` and `TEST_REMOTE_TIMEOUT_MIN` still win. The testing doc
+  now says an exit of 124 is not a test verdict.
+
 - **`red-first.js tap` lists a test skipped at runtime after a subtest ran (task 338).** A test that
   ran a subtest and then called `t.skip()` reports that child, so it was cancelled against the merge
   base's test of the same name, and a subtest declared after the skip was never listed: `tap` exited
