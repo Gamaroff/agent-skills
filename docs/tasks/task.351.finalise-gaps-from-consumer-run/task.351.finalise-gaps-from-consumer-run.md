@@ -93,7 +93,7 @@ independent and each phase ships alone. If review prefers four cards, split alon
 | criteria-drift.js | 182 | `execFileSync("git", args, …)` |
 | finalise-record-preflight.js | 200 | `execFileSync("git", args, …)` |
 | doc-links.js | 312 | `spawnSync("git", args, …)` |
-| change-log.js | 1280 | `git show` of a whole file |
+| change-log.js | 1280 | `git show` of a whole file. **Already bounded** (64 MiB); the table was wrong, from an older vendored copy |
 | qa-read-back.js (qa-story) | n/a | the same defect |
 
 `finalise-rerun-at-head.js` already sets `maxBuffer`; its shape is the model.
@@ -179,10 +179,10 @@ keep their meaning. Item 4 adds a branch taken only when `gh` is absent.
 
 **Risk**: Low. **Dependencies**: none.
 
-- [ ] Re-measure the sites with the plan's grep against `shared/resources/` and `skills/*/scripts/`
-- [ ] Fix each site; prefer a membership test where the whole list is not needed
-- [ ] Add the guard test and mutation-prove it
-- [ ] Re-bundle
+- [x] Re-measure the sites with the plan's grep against `shared/resources/` and `skills/*/scripts/` (14 unbounded calls, not 6; `change-log.js` was already bounded)
+- [x] Fix each site (`maxBuffer` of 256 MiB at all 14; no membership-test rewrite, to keep the change to the bug)
+- [x] Add the guard test and mutation-prove it (`git-output-bounded.test.mjs`; four mutants went red, one of them on the guard alone)
+- [x] Re-bundle (`bundle --check`: 129 skills, 0 problems)
 
 ### Phase 2: Compliance deferral route
 
@@ -342,12 +342,13 @@ None.
 | Date       | Version | Description   | Author      |
 | ---------- | ------- | ------------- | ----------- |
 | 2026-12-03 | 1.0     | Initial draft | create-task |
+| 2026-12-03 | 1.1     | Phase 1 done: `maxBuffer` at 14 git call sites, `git-output-bounded.test.mjs`; the `change-log.js` row of section 3 corrected (already bounded); phases 2 to 4 open | develop-task |
 
 <!-- change-log-end -->
 
 ## Progress Tracking
 
-- [ ] Phase 1: ENOBUFS
+- [x] Phase 1: ENOBUFS
 - [ ] Phase 2: Compliance deferral route
 - [ ] Phase 3: Probe engine, returns-the-offending-key predicate
 - [ ] Phase 4: Bitbucket without `gh`
