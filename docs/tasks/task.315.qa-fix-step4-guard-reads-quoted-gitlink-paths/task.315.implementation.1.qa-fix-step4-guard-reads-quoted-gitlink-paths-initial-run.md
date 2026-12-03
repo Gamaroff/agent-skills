@@ -3,7 +3,7 @@
 **Task**: `task.315.qa-fix-step4-guard-reads-quoted-gitlink-paths.md`
 **Run Number**: 1
 **Started**: 2026-12-03 14:15
-**Status**: In Progress
+**Status**: Completed
 **Report format**: 2
 
 ---
@@ -35,10 +35,10 @@ Read the qa-fix Step 4 gitlink listing NUL-delimited so a clean gitlink at a C-q
 | 1. create-branch           | ✅ Done    | Branch `feature/task.{id}.*` exists in git                             | Branch created at `30d739691` | —                    | 2026-12-03T14:15Z |
 | 2. review-task             | ✅ Done    | `task.{id}.review.{N}.{name}.md` exists (or skip logged)               | `task.315.review.1.…md` — READY TO IMPLEMENT 8/10; Planned → Ready for Development | —                    | 2026-12-03T14:17Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Inline, 1 iteration; fast gate green (9172 tests) | —                    | 2026-12-03T15:49Z |
-| 4. create-pr               | ⏳ Pending | PR URL; issue comment posted                                           |       | —                    |                 |
-| 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.{id}.qa.{N}.*.md`; `task.{id}.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
-| 7. finalise                | ⏳ Pending | `task.{id}.dod.{N}.*.md`; task `status: accepted`                      |       | —                    |                 |
-| 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
+| 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #1014: https://github.com/Gamaroff/agent-skills/pull/1014 | —                    | 2026-12-03T15:51Z |
+| 5–6. qa-task / qa-fix loop | ✅ Done    | `task.{id}.qa.{N}.*.md`; `task.{id}.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 1 cycle: gate PASS (100); PR review APPROVE | —                    | 2026-12-03T15:56Z |
+| 7. finalise                | ✅ Done    | `task.{id}.dod.{N}.*.md`; task `status: accepted`                      | `task.315.dod.1.…md` — ACCEPTED; acceptance commit `41b35dda8` | —                    | 2026-12-03T16:12Z |
+| 8. commit-changes          | ✅ Done    | All artifacts committed and pushed                                     | Implementation report committed and pushed | —                    | 2026-12-03T16:14Z |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
 >
@@ -88,6 +88,39 @@ Read the qa-fix Step 4 gitlink listing NUL-delimited so a clean gitlink at a C-q
 - CHANGELOG placement: bullets below the first release heading base=1015, head=1015 — new entry is under `[Unreleased]`.
 - Change Log row written by the inline path (one row).
 
+### Step 4 — create-pr
+
+- Base branch pre-supplied: develop — no prompt. No tracker issue — no `--issue`, no issue comment, no board move.
+- SCOPE_PATHS: `docs/tasks/task.315…`, `CHANGELOG.md`, `skills/qa-fix`, `tests`. Pre-flight guard: 0 untracked out-of-scope files held.
+- Report links: doc-links ok (implementation and review reports).
+- Two commits: `5e7be2dd9` (review 1), `77b05d794` (fix + tests + CHANGELOG + task docs). Pushed; remote matches HEAD.
+- Leak check: OK (every file in `develop...HEAD` is in scope).
+- PR body written by hand from the diff (no summariser subagent: the diff is two files the run already holds in full).
+- PR created: https://github.com/Gamaroff/agent-skills/pull/1014. Post-PR state check: PR #1014 state = OPEN, errors = 0 (checked inline with `gh pr view`).
+
+### Steps 5–6 — QA loop
+
+- Traceability mapper skipped: Success Criteria is a checklist, not a table. `record_criteria`: preflight ok, `listed` empty.
+- Cycle 1 `/qa-task` (`code_review_blocking=true`): gate PASS 100/100, 0 open entries → route 1 → 5c.
+- Diff reviewer: one Explore subagent, `duration_ms` 63207; all 4 anchors `ok`.
+- Criteria drift first read `drift` (backslash criterion `added`, base `review-commit`): the review's `reviewed_blob` was never written to the object store, and Step 4 committed the review report apart from the reviewed document. The reviewed text was rebuilt; its hash equals the stamp `ba7d722…`; stored with `git hash-object -w` (local clone only) → `clean`, base `reviewed-blob`.
+- Security probe (fence form, task 286 dod.3 cases): 36 executed, 0 escaped, `engages`; record committed with the gate.
+- Step 4b: changed block is `mutating` (0 executed); the committed guard suite runs that block from disk under bash and zsh.
+- 5c `/review-pr --effort medium --comment --no-code`: conformance lens (one Explore subagent, `duration_ms` 27723) → 0 findings → ✅ APPROVE. `OPEN_COVERAGE=0`. Report `task.315.pr-review.1.…md` staged for the acceptance commit; summary comment posted on PR #1014. Carry: 0 doc-only findings, nothing fixed.
+- ready-for-merge signal: skipped (no tracker issue).
+
+### Step 7 — finalise
+
+- `push-held.sh --site finalise-entry`: nothing held. Preconditions preflight: ok.
+- Record criteria: none demand a record. Re-run at head: not configured. Re-run scope: full (no prior record), 8 judged.
+- Four DoD agents ran in one message. AC: 7/8 PASS plus #7 DEFERRED-CI. Security: PASS, boundary true. Compliance: NOT_APPLICABLE. Docs: PASS. The AC YAML and the probe plan were both extracted from the transcripts (verified hashes).
+- Probe plan: the task.286 cases on the Step 4 fence. 36 executed, 0 reproduced, 0 escaped, 0 refusals.
+- CI reading 1: PENDING at first (`test` running). Waited in the background. Result: SUCCESS @ `7fe825c1f` over 6 checks; #7 graded PASS; AC_OVERALL PASS → ACCEPTED.
+- Acceptance commit `41b35dda8` (DoD, sprint review, AC record, security record/plan/cases, registry ticked, 5c review carried). Pushed; artefacts asserted on origin.
+- CI reading 1: SUCCESS @ `7fe825c1f`; CI reading 2: SUCCESS (tree-equivalent to `77b05d794cbd`) @ `41b35dda8` over 6 checks.
+- 6d: `cites (task 315)`. Canonical PR comment posted. No tracker issue, so no tracker comment, close or board move.
+- Task completed.
+
 ---
 
 ## Issues Log
@@ -100,14 +133,28 @@ _Problems encountered and how they were resolved or escalated._
 
 _Track each QA review/fix cycle._
 
+### QA Cycle 1 — 2026-12-03
+**Gate Result**: PASS
+**Issues Found**: none in the gate; 4 advisory (CR-1 low/low bug, CR-2..4 cleanups) routed to `recommendations.future`
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: APPROVE
+**Loop exit**: n/a — this exit not taken
+**Action**: 5c APPROVE → proceeding to Step 7 (finalise)
+
 ---
 
 ## Completion
 
-**Finished**: {populated at end}
-**Final Status**: {Completed / Failed / Escalated}
+**Finished**: 2026-12-03T16:14Z
+**Final Status**: Completed
 **Branch**: feature/task.315.qa-fix-step4-guard-reads-quoted-gitlink-paths
-**PR**: {populated after Step 4}
-**QA Iterations**: {populated at end}
-**DoD Summary**: {populated after Step 7}
-**Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
+**PR**: https://github.com/Gamaroff/agent-skills/pull/1014
+**QA Iterations**: 1
+**DoD Summary**: `task.315.dod.1.qa-fix-step4-guard-reads-quoted-gitlink-paths.md` — ACCEPTED
+**Tracker debt**: none (no tracker issue linked)
+
+### Completion Summary
+
+The qa-fix Step 4 guard used to refuse clean, checked-out gitlinks at C-quoted paths (non-ASCII, `"`, `\`) for the wrong reason. It now reads the gitlink listing NUL-delimited through a pipe. The listing it already did stays as the could-not-look gate. Four bash/zsh scenarios and a new mutant hold the change. It took one QA cycle (gate PASS 100, four advisory items left in `recommendations.future`), and the 5c review approved. The notable decision was the criteria-drift repair: the review's `reviewed_blob` had never been written to the object store, so it was rebuilt, checked against its stamp and stored locally.
