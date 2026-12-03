@@ -226,7 +226,9 @@ export const isWorkItemDocument = (p) =>
  *      never admits `task.10.` and `story.1.2.3.` never admits `story.1.2.30.`,
  *      `story.1.2.4.` or the sub-story `story.1.2.3A.`;
  *   4. it is a pipeline artifact (WORK_ITEM_ARTIFACT_RE) but not a `.bug.` report,
- *      which is a work item with its own lifecycle and its own `/finalise --bug`;
+ *      which is a work item with its own lifecycle and its own `/finalise --bug`,
+ *      and not a `.request.` or `.input.` record, which records what somebody else
+ *      asked or sent, so finalise never rewrites it (task.340);
  *   5. it ends in `.md` (docs-link-check reads nothing else — a gate `.yml` is out);
  *   6. it carries no `..` and no NUL.
  */
@@ -250,7 +252,9 @@ export const isCoLocatedArtifact = (documentPath, p) => {
   if (UNPREFIXED_ARTIFACTS.includes(base)) return true;
   const id = parseWorkItemName(documentPath);
   if (!id || !base.startsWith(`${id.id}.`)) return false;
-  return WORK_ITEM_ARTIFACT_RE.test(base) && !/\.bug\./.test(base);
+  return (
+    WORK_ITEM_ARTIFACT_RE.test(base) && !/\.(bug|request|input)\./.test(base)
+  );
 };
 
 /**

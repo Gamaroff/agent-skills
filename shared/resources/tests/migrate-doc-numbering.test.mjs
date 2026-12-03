@@ -2200,6 +2200,26 @@ test("task.252: discovery records every rejected name, each with a reason, and l
   assert.doesNotMatch(byPath[BAD_CONTROL], /try "/);
 });
 
+test("task.340: a request or an input record beside a numbered PRD is not an unclassified document", () => {
+  const PRD_DIR = `${R}/vendor/prd.6.shop`;
+  const records = [
+    `${PRD_DIR}/prd.6.request.1.vendor-questions.md`,
+    `${PRD_DIR}/prd.6.shop.input.1.vendor-notes.md`,
+  ];
+  // A word task.340 does not add: the walk still reports it, so an empty answer
+  // above is the classification and not a walk that never reached the directory.
+  const control = `${PRD_DIR}/prd.6.security-override.1.x.md`;
+  const tree = {
+    [`${PRD_DIR}/prd.6.shop.md`]: DOC252("Shop"),
+    ...Object.fromEntries(records.map((p) => [p, "# record\n"])),
+    [control]: "# override\n",
+  };
+  const disc = m.discover(R, memIo(tree), { names: new Map() });
+  const flagged = disc.unclassified.map((u) => u.path);
+  for (const p of records) assert.ok(!flagged.includes(p), `${p} flagged`);
+  assert.deepEqual(flagged, [control]);
+});
+
 test("task.252: a clean tree records nothing, skips 0, and walks each directory once", () => {
   const io = memIo(l2Tree());
   const disc = m.discover(R, io, { names: new Map() });

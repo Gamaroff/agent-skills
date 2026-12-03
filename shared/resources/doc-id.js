@@ -60,6 +60,11 @@ const ARTIFACTS = Object.freeze([
   "test-design",
   "validate",
   "sprint-review-summary",
+  // Records filed beside a work item (task.340): questions put to somebody outside
+  // it and their answers, and a source document as it was received. finalise's
+  // isCoLocatedArtifact refuses both, as it refuses a bug report.
+  "request",
+  "input",
 ]);
 
 const ID_RE = Object.freeze({

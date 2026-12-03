@@ -34,6 +34,7 @@ import {
   isCoLocatedArtifact,
   parseWorkItemName,
   pathInScope,
+  WORK_ITEM_ARTIFACT_RE,
 } from "../finalise-fix-and-recheck.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -275,6 +276,46 @@ test("inside-files-summary: artifactPaths refuses every path outside the documen
       `${why}: ${p} must not be admitted`,
     );
   }
+});
+
+test("isCoLocatedArtifact refuses a request or an input record: finalise never rewrites what somebody else asked or sent (task.340)", () => {
+  const story =
+    "docs/prd/a/epics/epic.1.2.x/stories/story.1.2.1.y/story.1.2.1.y.md";
+  const dir = story.slice(0, story.lastIndexOf("/") + 1);
+  for (const [doc, p] of [
+    [TASK_DOC, TASK_DOC.replace(/[^/]+$/, "task.139.request.1.vendor.md")],
+    [TASK_DOC, TASK_DOC.replace(/[^/]+$/, "task.139.input.1.vendor-sheet.md")],
+    [story, `${dir}story.1.2.1.request.1.vendor.md`],
+    [story, `${dir}story.1.2.1.input.2.brief.md`],
+  ]) {
+    // Each name is an artifact to doc-id, so only the exclusion refuses it.
+    assert.ok(WORK_ITEM_ARTIFACT_RE.test(p.slice(p.lastIndexOf("/") + 1)), p);
+    assert.equal(isCoLocatedArtifact(doc, p), false, p);
+    assert.equal(isWorkItemDocument(p), false, p);
+  }
+  // The exclusion is a whole dot segment: the QA report beside it is still admitted.
+  assert.equal(
+    isCoLocatedArtifact(
+      TASK_DOC,
+      TASK_DOC.replace(/[^/]+$/, "task.139.qa.1.vendor.md"),
+    ),
+    true,
+  );
+});
+
+test("isWorkItemDocument: a slug that is the bare artifact word is refused, as every artifact word is (task.340)", () => {
+  for (const p of [
+    "docs/tasks/task.5.request/task.5.request.md",
+    "docs/tasks/task.5.input/task.5.input.md",
+    "docs/tasks/task.5.plan/task.5.plan.md",
+  ])
+    assert.equal(isWorkItemDocument(p), false, p);
+  assert.equal(
+    isWorkItemDocument(
+      "docs/tasks/task.5.new-input-form/task.5.new-input-form.md",
+    ),
+    true,
+  );
 });
 
 test("inside-files-summary: artifactPaths admits nothing without a valid documentPath, and a listed path is not enough on its own (task.152)", () => {

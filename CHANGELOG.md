@@ -6,6 +6,16 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Added
 
+- **`doc-id` reads `request` and `input` records beside a PRD, epic, story or task (task 340).**
+  `{id}.request.{n}.{name}.md` (questions put to somebody outside the work item, and their answers)
+  and `{id}.input.{n}.{name}.md` (a source document filed as it was received) are now artifacts, not
+  `bad-artifact` documents, so `review-prd`'s numbering check, `doc-id.js check --corpus` and the
+  migrator no longer report them. `finalise` does not edit either one: `isCoLocatedArtifact` refuses
+  both, as it refuses a bug report. `tracker-reconcile` skips both when it looks for the work-item
+  document, so it never writes its Change Log row into a record. A document whose slug is the bare word (`task.5.request.md`) still
+  parses as a document, but `finalise` reads it as an artifact, as it already does `task.5.plan.md`.
+  The naming standard lists both records.
+
 - **The security probe's `fence:` form takes `--bind` for a block with several inputs (task 334).**
   A fenced bash block that substitutes more than one placeholder used to HALT on its own placeholder
   guard in every case, so the probe could not fail. `--bind '<token>=<value>'` (repeatable) fixes each
