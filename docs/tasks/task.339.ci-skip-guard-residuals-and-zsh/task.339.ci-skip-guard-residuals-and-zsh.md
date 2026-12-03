@@ -5,17 +5,18 @@ type: task
 description: "Close the four items task 324 left open: the runner assumption in LIMITS, an accurate message for a non-misspelt key, any-case key matching only in env: maps, and is_docs agreeing with bash under zsh."
 tags: [ci, docs-only-skip, check-ci-skip, qa-residual, zsh]
 category: infrastructure
-status: planned
+status: ready-for-development
 priority: Medium
 risk_level: low
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-03
 estimated_effort_hours: 4
 ---
 
 # Technical Task: CI skip guard: task 324 residuals and is_docs under zsh
 
-**Status:** Planned
+**Status:** Ready for Development
+**Review**: ✅ All review recommendations from `task.339.review.1.ci-skip-guard-residuals-and-zsh.md` implemented 2026-12-03
 
 ---
 
@@ -103,7 +104,7 @@ None. A workflow refused today only because of a `with:` key named like a patter
 
 ### Phase 1: Guard messages and scope (QA-28, QA-29) — Risk: Low
 - [ ] Give `MISSPELT` only for a key that `PATTERN_KEY_ANY_CASE` matches; any other named key that is not exact says it is not the exact name.
-- [ ] Apply the any-case test only to `env:` maps.
+- [ ] Apply the any-case test only to `env:` maps: a map that is the value of an `env` key, found by passing the parent key down the walk (so a sibling step's, a `container:`'s or a service's `env:` still refuses a lower-case key, as today).
 - [ ] Tests: `DOCS_PATTERNS-x` message, a lower-case key outside `env:` (a `with:` input passes), `MY_DOCS_PATTERNS` and `docs_patterns_x` passing.
 
 ### Phase 2: The runner assumption (QA-27) — Risk: Low
@@ -112,8 +113,8 @@ None. A workflow refused today only because of a `with:` key named like a patter
 
 ### Phase 3: is_docs under zsh — Risk: Low
 - [ ] Make `is_docs` split and match the same way under zsh, in both templates, kept identical.
-- [ ] Tests: run `is_docs` under zsh, skipped with a stated reason where zsh is absent, over the 8 deferred cases and the classifier rows.
-- [ ] Re-run task 324's probe plan (`docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.dod.1.security.plan.json`) on the two `is_docs` entries: 0 reproduced.
+- [ ] Tests: run `is_docs` under zsh over the 4 deferred inputs (`$(touch PWNED).md`, `docs/*`, `contest/a.md`, `apps/web/README.md`) and the classifier rows, in each template (8 deferred cases in all). Skipped with a stated reason where zsh is absent locally; CI installs zsh (`.github/workflows/test.yml` "Install awk variants and zsh"), and `tests/ci-tool-skips.test.js` fails a zsh skip under `CI=true`, so the probe must be a form that test sees (`command -v zsh`).
+- [ ] Re-run task 324's probe plan (`docs/tasks/task.324.ci-skip-exclusions-and-guard/task.324.dod.1.security.plan.json`) on the two `is_docs` entries: 0 overblocked and 0 reproduced. Task 324's record (`task.324.dod.1.security.run.json`) has `overblocked: 4` on each `is_docs` entry; those 8 are the deferred zsh cases (4 inputs × 2 templates).
 
 ## 7. Files Summary
 
@@ -143,7 +144,7 @@ None. A workflow refused today only because of a `with:` key named like a patter
 
 ### Quality
 - [ ] Every mutation in § 8 is recorded in the QA report with the test it turned red.
-- [ ] The re-run of task 324's `is_docs` probe entries reproduces 0 cases, recorded in the QA report.
+- [ ] The re-run of task 324's `is_docs` probe entries reports 0 overblocked and 0 reproduced cases on both entries, recorded in the QA report. (`reproduced` is already 0 in task 324's record; the 8 deferred zsh cases are its `overblocked` count, 4 per entry, so `overblocked` is the figure that must move.)
 - [ ] The PR head's `Test` and `ShellCheck` CI jobs pass.
 
 ### Migration
@@ -165,6 +166,8 @@ None. A workflow refused today only because of a `with:` key named like a patter
 | Date       | Version | Description                                                                 | Author      |
 | ---------- | ------- | --------------------------------------------------------------------------- | ----------- |
 | 2026-11-30 | 1.0     | Initial draft — task 324 residuals QA-27..29 and the deferred zsh probe cases | create-task |
+| 2026-12-03 | 1.1     | Review passed (8/10): probe criterion now names `overblocked` (the record already reads 0 reproduced); the 8 deferred cases stated as 4 inputs × 2 templates; zsh tests run on CI; `env:`-map test defined by the parent key | review-task |
+| 2026-12-03 |         | Status → ready-for-development | review-task |
 <!-- change-log-end -->
 
 ## Progress Tracking
