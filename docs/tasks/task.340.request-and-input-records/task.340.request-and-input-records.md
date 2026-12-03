@@ -353,24 +353,24 @@ Wording of the standard.
 
 ## QA Testing Results
 
-**QA Status**: CONCERNS
+**QA Status**: PASS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-03
-**Quality Score**: 80/100
-**Gate Decision**: CONCERNS
+**Quality Score**: 95/100
+**Gate Decision**: PASS
 
 ### QA Report
-- **Full Report**: [task.340.qa.2.request-and-input-records.md](./task.340.qa.2.request-and-input-records.md)
-- **Gate File**: [task.340.gate.2.request-and-input-records.yml](./task.340.gate.2.request-and-input-records.yml)
+- **Full Report**: [task.340.qa.3.request-and-input-records.md](./task.340.qa.3.request-and-input-records.md)
+- **Gate File**: [task.340.gate.3.request-and-input-records.yml](./task.340.gate.3.request-and-input-records.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: refute pass on the cycle-1 fix delta; importing suites 303/303
+- **Tests Executed**: importing suites 409/409; refute probe on about 80 names, plus a 3,855-pair tree scan
 - **Phases Verified**: 3/3
 - **Critical Issues**: 0
-- **NFR Status**: Security: CONCERNS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-CR-1 is closed. CR2-1 (medium): the cycle-1 fix admits a record whose word stands before an admitted kind (`task.139.request.qa.1.x.md`). CR2-2 (low): non-canonical names admit a trailing record word.
+CR-1, CR2-1 and CR2-2 are closed. The refute pass found no admitted record and no newly refused artifact in the tree.
 
 <!-- change-log-start -->
 ## Change Log
@@ -384,7 +384,8 @@ CR-1 is closed. CR2-1 (medium): the cycle-1 fix admits a record whose word stand
 | 2026-12-03 |         | QA gate PASS (95/100) — 1 finding                            | qa-task |
 | 2026-12-03 |         | QA findings fixed — CR-1 (exclusion keyed on the parsed artifact kind), 1 iteration | qa-fix |
 | 2026-12-03 |         | QA gate CONCERNS (80/100) — 2 findings                       | qa-task |
-| 2026-12-03 |         | QA findings fixed — CR2-1, CR2-2 (record word allowed only as the canonical trailing slug), 1 iteration | qa-fix |<!-- change-log-end -->
+| 2026-12-03 |         | QA findings fixed — CR2-1, CR2-2 (record word allowed only as the canonical trailing slug), 1 iteration | qa-fix |
+| 2026-12-03 |         | QA gate PASS (95/100) — 0 findings                           | qa-task |<!-- change-log-end -->
 
 ---
 
