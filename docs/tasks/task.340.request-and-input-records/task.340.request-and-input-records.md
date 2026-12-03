@@ -353,24 +353,24 @@ Wording of the standard.
 
 ## QA Testing Results
 
-**QA Status**: PASS
+**QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-03
-**Quality Score**: 95/100
-**Gate Decision**: PASS
+**Quality Score**: 80/100
+**Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.340.qa.1.request-and-input-records.md](./task.340.qa.1.request-and-input-records.md)
-- **Gate File**: [task.340.gate.1.request-and-input-records.yml](./task.340.gate.1.request-and-input-records.yml)
+- **Full Report**: [task.340.qa.2.request-and-input-records.md](./task.340.qa.2.request-and-input-records.md)
+- **Gate File**: [task.340.gate.2.request-and-input-records.yml](./task.340.gate.2.request-and-input-records.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 6 targeted tests across 4 suites; full suite green in PR CI
+- **Tests Executed**: refute pass on the cycle-1 fix delta; importing suites 303/303
 - **Phases Verified**: 3/3
 - **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+- **NFR Status**: Security: CONCERNS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-All four § 8 mutations are covered. One low finding (CR-1): the finalise exclusion matches the word in any dot segment, so it also refuses a QA report whose slug is `input`. It fails safe.
+CR-1 is closed. CR2-1 (medium): the cycle-1 fix admits a record whose word stands before an admitted kind (`task.139.request.qa.1.x.md`). CR2-2 (low): non-canonical names admit a trailing record word.
 
 <!-- change-log-start -->
 ## Change Log
@@ -383,7 +383,8 @@ All four § 8 mutations are covered. One low finding (CR-1): the finalise exclus
 | 2026-12-03 |         | Implemented — 4 source files (+ bundled copies), 5 tests across 3 suites, standard and CHANGELOG; status → ready-for-review | develop |
 | 2026-12-03 |         | QA gate PASS (95/100) — 1 finding                            | qa-task |
 | 2026-12-03 |         | QA findings fixed — CR-1 (exclusion keyed on the parsed artifact kind), 1 iteration | qa-fix |
-<!-- change-log-end -->
+| 2026-12-03 |         | QA gate CONCERNS (80/100) — 2 findings                       | qa-task |
+| 2026-12-03 |         | QA findings fixed — CR2-1, CR2-2 (record word allowed only as the canonical trailing slug), 1 iteration | qa-fix |<!-- change-log-end -->
 
 ---
 

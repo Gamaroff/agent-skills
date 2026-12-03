@@ -320,8 +320,29 @@ test("isCoLocatedArtifact excludes on the kind doc-id reads, not on the word any
     "task.139.input.1.dod.md",
     "task.139.bug.1.qa.md",
     "task.139.request.md",
+    // The word before an admitted kind: doc-id reads it as the document slug, which
+    // no real document carries (isWorkItemDocument refuses it) — QA cycle 2, CR2-1.
+    "task.139.request.qa.1.x.md",
+    "task.139.input.review.1.notes.md",
+    "task.139.bug.qa.1.x.md",
+    // A non-canonical name: doc-id reads the first artifact word as the kind.
+    "task.139.qa.request.md",
+    "task.139.dod.input.md",
+    "task.139.qa.bug.md",
   ])
     assert.equal(isCoLocatedArtifact(TASK_DOC, at(name)), false, name);
+  // The same on a sub-story: the slug is admitted, the word before the kind is not.
+  const sub =
+    "docs/prd/a/epics/epic.1.2.x/stories/story.1.2.3A.y/story.1.2.3A.y.md";
+  const sdir = sub.slice(0, sub.lastIndexOf("/") + 1);
+  assert.equal(
+    isCoLocatedArtifact(sub, `${sdir}story.1.2.3A.qa.1.input.md`),
+    true,
+  );
+  assert.equal(
+    isCoLocatedArtifact(sub, `${sdir}story.1.2.3A.request.qa.1.x.md`),
+    false,
+  );
 });
 
 test("isWorkItemDocument: a slug that is the bare artifact word is refused, as every artifact word is (task.340)", () => {
