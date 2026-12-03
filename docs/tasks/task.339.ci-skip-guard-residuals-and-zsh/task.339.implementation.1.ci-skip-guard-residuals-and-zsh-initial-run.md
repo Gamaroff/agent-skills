@@ -3,7 +3,7 @@
 **Task**: `task.339.ci-skip-guard-residuals-and-zsh.md`
 **Run Number**: 1
 **Started**: 2026-12-03 12:28
-**Status**: In Progress
+**Status**: Completed
 **Report format**: 2
 
 ---
@@ -35,10 +35,10 @@ Close task 324's three accepted QA residuals (QA-27..29) in the CI skip guard an
 | 1. create-branch           | ✅ Done | Branch `feature/task.{id}.*` exists in git                             | Branch created at `0da60eb1f` | —                    | 2026-12-03T12:29Z |
 | 2. review-task             | ✅ Done | `task.{id}.review.{N}.{name}.md` exists (or skip logged)               | READY TO IMPLEMENT 8/10; 3 Important + 1 Optional fixed; Planned → Ready for Development (`0b5b01738`) | —                    | 2026-12-03T12:31Z |
 | 3. develop                 | ✅ Done | Task status == `Ready for Review`                                      | Inline, 1 iteration; fast gate 9473 tests / 0 fail (2nd run, after Prettier); `da218106d` | —                    | 2026-12-03T12:52Z |
-| 4. create-pr               | ⏳ Pending | PR URL; issue comment posted                                           |       | —                    |                 |
-| 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.{id}.qa.{N}.*.md`; `task.{id}.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
-| 7. finalise                | ⏳ Pending | `task.{id}.dod.{N}.*.md`; task `status: accepted`                      |       | —                    |                 |
-| 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
+| 4. create-pr               | ✅ Done | PR URL; issue comment posted                                           | PR #1009 → develop; no tracker issue, no comment | —                    | 2026-12-03T12:52Z |
+| 5–6. qa-task / qa-fix loop | ✅ Done | `task.{id}.qa.{N}.*.md`; `task.{id}.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 1 cycle: gate 1 PASS 100/100 (0 findings); 5c APPROVE (2 low doc-only findings fixed in the carry) | —                    | 2026-12-03T13:01Z |
+| 7. finalise                | ✅ Done | `task.{id}.dod.{N}.*.md`; task `status: accepted`                      | DoD 1 ACCEPTED (9/9; security 81 probes, 0 reproduced); acceptance `52eca0f0d`; CI reading 2 SUCCESS | —                    | 2026-12-03T13:17Z |
+| 8. commit-changes          | ✅ Done | All artifacts committed and pushed                                     | Report commit + push | —                    | 2026-12-03T13:17Z |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
 >
@@ -77,6 +77,19 @@ Close task 324's three accepted QA residuals (QA-27..29) in the CI skip guard an
 - CHANGELOG placement check: bullets below the first release heading 1015 at merge base and now — placement ok.
 - ShellCheck (`npm run lint:shell`): clean.
 
+### Step 4 — Create PR
+
+- Code was committed and pushed at Step 3 (`da218106d`), so the staging-scope/hold machinery had nothing to stage; the implementation report's first commit (`fcf2a2c2a`) went in here. PR opened with `gh pr create` directly (`--base develop`): https://github.com/Gamaroff/agent-skills/pull/1009. Lock `pr_url` written. No tracker issue: no `--issue`, no in-review signal.
+- Post-PR state check: PR #1009 state = OPEN.
+
+### Step 7 — Finalise
+
+- DoD `task.339.dod.1.ci-skip-guard-residuals-and-zsh.md`: ACCEPTED. AC 9/9 (#8 graded from CI reading 1), docs PASS, compliance N/A, security PASS. The probe plan was extracted from the agent's transcript: 3 controls, 81 executed, 0 reproduced, 0 escaped.
+- CI reading 1: SUCCESS @ `d06228cb46f2` over 5 checks; CI reading 2: SUCCESS (tree-equivalent to fcf2a2c2aba0) @ `52eca0f0de0e` over 5 checks.
+- The acceptance commit `52eca0f0d` carried the 5c set (the PR review report, plus the task doc's PC-1/PC-2 fixes). The registry row was ticked by `registry-tick.js --stage`.
+- Canonical PR comment posted (issuecomment-7379596447). No tracker issue, so no close or board move.
+- Four DoD agents dispatched as Explore subagents, read-only; rerun-at-head not configured.
+
 ---
 
 ## Issues Log
@@ -92,14 +105,31 @@ _Problems encountered and how they were resolved or escalated._
 
 _Track each QA review/fix cycle._
 
+### QA Cycle 1 — 2026-12-03
+**Gate Result**: PASS (100/100)
+**Issues Found**: none in `top_issues[]`; one LOW, report-only (the Change Log `develop` row says 9 new tests; there are 7)
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (mapper not dispatched — inline run; criteria mapped internally by qa-task)
+**PR Review**: APPROVE — `task.339.pr-review.1.ci-skip-guard-residuals-and-zsh.md` (conformance lens only, `--no-code`; 2 low consistency findings, both doc-only and fixed in the carry)
+**Carried to 6a**: docs/tasks/task.339.ci-skip-guard-residuals-and-zsh/task.339.pr-review.1.ci-skip-guard-residuals-and-zsh.md docs/tasks/task.339.ci-skip-guard-residuals-and-zsh/task.339.ci-skip-guard-residuals-and-zsh.md (PC-1: `pr_number: 1009` added; PC-2: correcting Change Log row appended)
+**Loop exit**: n/a — this exit not taken
+**Action**: Proceeding to 5c (PR conformance review)
+
+- Gate `task.339.gate.1…yml`, report `task.339.qa.1…md`, probe record `task.339.qa.1.security.run.json` committed in `d06228cb4` and pushed (`qa-pre-5c`).
+- Diff review: Explore subagent, code route, 0 findings (`duration_ms` 55027). Mutations 5/5 `covered` (scratch worktree). Probe re-run (all three task 324 entries): 75 executed, 0 reproduced, 0 overblocked, 0 escaped.
+- CI on `fcf2a2c2a` was pending at the gate; `/finalise` grades criterion Q3.
+
 ---
 
 ## Completion
 
-**Finished**: {populated at end}
-**Final Status**: {Completed / Failed / Escalated}
+**Finished**: 2026-12-03T13:17Z
+**Final Status**: Completed
 **Branch**: feature/task.339.ci-skip-guard-residuals-and-zsh
-**PR**: {populated after Step 4}
-**QA Iterations**: {populated at end}
-**DoD Summary**: {populated after Step 7}
-**Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
+**PR**: https://github.com/Gamaroff/agent-skills/pull/1009
+**QA Iterations**: 1
+**DoD Summary**: ACCEPTED — `task.339.dod.1.ci-skip-guard-residuals-and-zsh.md` (AC 9/9, security PASS, docs PASS, compliance N/A)
+**Tracker debt**: none
+
+**Completion Summary**: Implemented the four items task 324 left open. They are an env:-only any-case key rule and an accurate `NOT_THE_NAME` message in `check-ci-skip.mjs`, the Linux/macOS runner assumption in `LIMITS` and the runbook, and a function-local `emulate -L sh` that makes `is_docs` agree with bash under zsh in both templates. The work took 7 new tests, 1 QA cycle (gate PASS 100/100, 5/5 mutations covered) and a 5c APPROVE whose two doc-only findings were fixed in the carry. The DoD accepted 9/9 criteria; its probe plan ran 81 cases with 0 reproduced.
