@@ -35,6 +35,12 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Fixed
 
+- **`qa-fix` Step 4 guard reads quoted gitlink paths (task 315).** The gitlink look beneath a
+  changed directory read `git ls-files -s` line by line, and git C-quotes a path holding a non-ASCII
+  byte, a double quote or a backslash, so `cd` could not follow it and a clean, checked-out gitlink
+  was refused as "not checked out". The gitlinks are now read NUL-delimited (`ls-files -s -z`)
+  through a pipe, and the first listing stays as the could-not-look gate. Three admitted scenarios,
+  one refused scenario and one mutant hold it under bash and zsh.
 - **The docs-only CI skip templates and guard close task 324's open items (task 339).** `is_docs` in
   both `classify-changes.sh` templates now gives bash's answer when sourced into zsh (it read every
   path as code), through `emulate -L sh` local to the function. The guard `check-ci-skip.mjs` reads

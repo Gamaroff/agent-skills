@@ -891,7 +891,11 @@ is not refused. A changed **directory** is asked a third question, because its o
 repository's and so tells nothing about a nested repository further down: the index is listed for
 gitlinks (mode `160000`) at or beneath it, and each is looked into. A gitlink that is not its own
 top level (not checked out) or that holds an untracked file refuses the directory, naming it; a
-clean checked-out gitlink is admitted (T286-CR-1). An absolute path that reaches the repository
+clean checked-out gitlink is admitted (T286-CR-1). The gitlinks are read NUL-delimited
+(`ls-files -s -z`, through a pipe, since a shell variable cannot hold a NUL): the newline listing
+C-quotes a path holding a non-ASCII byte, a double quote or a backslash, and `cd` cannot follow the
+quoted text, so a clean gitlink at such a path was refused as "not checked out". The first listing
+stays as the could-not-look gate, because a pipe hides git's exit status (task 315). An absolute path that reaches the repository
 through a symlink **outside** it is refused by git itself ("could not look"), and that is intended:
 the route through the repository's own path is the one the guard judges (T286-CR-3). The inside test
 strips a trailing `/` from the top level first, so a repository rooted at `/` still judges paths
@@ -936,9 +940,11 @@ if [ -n "$TOP" ]; then
         [ -z "$NEST" ] || NEST=$(cd -P -- "$NEST" 2>/dev/null && pwd -P) || NEST=""
         if [ -n "$INSIDE" ] && [ -n "$NEST" ] && [ "$NEST" != "$TOP" ]; then printf '%s\n' "$p"; fi
         if [ -n "$INSIDE" ] && [ -d "$p" ] && [ "$NEST" = "$TOP" ]; then
-          GLIST=$(git --literal-pathspecs ls-files -s -- "$p") || { printf '%s\n' "$p"; continue; }
-          GLBAD=$(printf '%s\n' "$GLIST" | grep -E '^160000 ' | cut -f2- \
-            | while IFS= read -r g; do
+          git --literal-pathspecs ls-files -s -- "$p" >/dev/null || { printf '%s\n' "$p"; continue; }
+          GLBAD=$(git --literal-pathspecs ls-files -s -z -- "$p" 2>/dev/null \
+            | while IFS= read -r -d '' rec; do
+                case "$rec" in 160000\ *) ;; *) continue ;; esac
+                g=${rec#*"$(printf '\t')"}
                 GP=$(cd -P -- "$g" 2>/dev/null && pwd -P) || GP=""
                 GT=$(cd -P -- "$g" 2>/dev/null && git rev-parse --show-toplevel 2>/dev/null) || GT=""
                 if [ -z "$GP" ] || [ "$GT" != "$GP" ]; then echo 1; break; fi

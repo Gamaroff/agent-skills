@@ -5,16 +5,17 @@ type: task
 description: "Stop the qa-fix Step 4 guard refusing a clean, checked-out gitlink for the wrong reason when its path holds a non-ASCII byte, a double quote or a backslash: git C-quotes such a path and cd cannot follow it."
 tags: [qa-fix, develop-task, deferred-work]
 category: refactoring
-status: planned
+status: ready-for-review
 priority: Low
 created: 2026-11-21
-updated: 2026-11-21
+updated: 2026-12-03
 estimated_effort_hours: 2
 ---
 
 # Task 315: qa-fix Step 4 guard reads quoted gitlink paths
 
-**Status:** Planned
+**Status:** Ready for Review
+**Review**: ✅ All review recommendations from `task.315.review.1.qa-fix-step4-guard-reads-quoted-gitlink-paths.md` implemented 2026-12-03
 
 ---
 
@@ -69,6 +70,8 @@ So the gate's `core.quotePath=false` is a partial remedy and `-z` is the complet
 
 Read the gitlink list NUL-delimited: `git --literal-pathspecs ls-files -s -z -- "$p"` piped into `while IFS= read -r -d '' rec`, then split each record in the shell: the mode is `${rec%% *}`, and the path is everything after the first tab. Test the mode with `case`, so the block needs no `grep -z` or `cut -z` (the GNU-only form measured in the last table row; Phase 1 confirms the shell split under bash and zsh). Everything after the read is unchanged. A path holding a newline is then read whole, as well.
 
+**The NUL-delimited listing must be read through a pipe, never through a variable.** Bash drops NUL bytes from a command substitution (`X=$(git ls-files -s -z -- pkg)` prints `warning: command substitution: ignored null byte in input` and joins the records), so the existing `GLIST=$(…)` cannot carry the `-z` output. Keep the existing `GLIST=$(git --literal-pathspecs ls-files -s -- "$p") || { printf '%s\n' "$p"; continue; }` line unchanged as the could-not-look gate (git's exit status, which a pipe would hide), and feed the `while IFS= read -r -d '' rec` loop from a second `git --literal-pathspecs ls-files -s -z -- "$p"` call in the pipe. Measured 2026-12-03 (review 1) in a scratch repository with gitlinks at `pkg/sé`, `pkg/a"b` and `pkg/c\d`: the piped `read -r -d ''` loop with the `case` split and `${rec#*<tab>}` reached all three with `cd -P` under bash and under zsh.
+
 ### Important Clarifications
 
 - **Property claimed, then run.** The wrong refusal was reproduced and the three remedies measured before being written down (table above).
@@ -106,26 +109,26 @@ None. The guard admits a clean gitlink it previously refused with the wrong reas
 
 **Risk**: Low
 
-- [ ] Re-run the three listing forms in a scratch repository under bash and zsh and confirm the table in Technical Background.
-- [ ] Decide `-z` (complete) over `core.quotePath=false` (partial) and record it.
+- [x] Re-run the three listing forms in a scratch repository under bash and zsh and confirm the table in Technical Background.
+- [x] Decide `-z` (complete) over `core.quotePath=false` (partial) and record it.
 
 ### Phase 2: Read the listing NUL-delimited
 
 **Risk**: Medium
 
-- [ ] Change the listing, filter, cut and read at `skills/qa-fix/SKILL.md:939-947` to the `-z` form.
-- [ ] Keep the block free of positional `$0`–`$9` tokens (the CI guard fails on them).
-- [ ] Update the literal copies the mutants revert by exact match (the listing mutant's `from` string at `tests/qa-fix-step4-guard.test.js:907`) in the same edit.
-- [ ] Update the prose paragraph above the block.
+- [x] Change the listing, filter, cut and read at `skills/qa-fix/SKILL.md:939-947` to the `-z` form.
+- [x] Keep the block free of positional `$0`–`$9` tokens (the CI guard fails on them).
+- [x] Update the literal copies the mutants revert by exact match (the listing mutant's `from` string at `tests/qa-fix-step4-guard.test.js:907`) in the same edit.
+- [x] Update the prose paragraph above the block.
 
 ### Phase 3: Hold it with tests
 
 **Risk**: Low
 
-- [ ] Add admitted scenarios: a clean gitlink at `pkg2/sé` and at `pkg2/a"b`, beneath `pkg2`.
-- [ ] Add a refused scenario: a gitlink at `pkg2/sé` holding an untracked file.
-- [ ] Add one mutant that restores the newline-delimited read and confirm the admitted scenarios turn red under it.
-- [ ] Re-run the probe engine against the block with the task 286 cases file; the verdict stays `engages`.
+- [x] Add admitted scenarios: a clean gitlink at `pkg2/sé`, at `pkg2/a"b` and at `pkg2/c\d`, beneath `pkg2`.
+- [x] Add a refused scenario: a gitlink at `pkg2/sé` holding an untracked file.
+- [x] Add one mutant that restores the newline-delimited read and confirm the admitted scenarios turn red under it.
+- [x] Re-run the probe engine against the block with the task 286 cases file; the verdict stays `engages`.
 
 ---
 
@@ -175,6 +178,7 @@ None.
 
 - [ ] A clean, checked-out gitlink at a non-ASCII path beneath a changed directory is admitted, in bash and zsh, held by a committed scenario.
 - [ ] A clean gitlink whose path holds a double quote is admitted, held by a committed scenario.
+- [ ] A clean gitlink whose path holds a backslash is admitted, held by a committed scenario.
 - [ ] A gitlink at a non-ASCII path holding an untracked file is refused, held by a committed scenario.
 
 ### Performance
@@ -241,15 +245,18 @@ None.
 | Date       | Version | Description    | Author      |
 | ---------- | ------- | -------------- | ----------- |
 | 2026-11-21 | 1.0     | Initial draft — cut from task 286 QA gate 1 `recommendations.future` (non-ASCII gitlink path); remedy widened to `-z` after measurement | create-task |
+| 2026-12-03 | 1.1     | Review passed (8/10) — pinned the `-z` read to a pipe (bash drops NUL from a command substitution, measured), kept the existing listing as the could-not-look gate, added a backslash-path scenario and criterion | review-task |
+| 2026-12-03 |         | Status → ready-for-development | review-task |
+| 2026-12-03 |         | Implemented — 3 files (qa-fix Step 4 block + prose, guard test, CHANGELOG), 4 scenarios + 1 mutant; status → ready-for-review | develop |
 <!-- change-log-end -->
 
 ---
 
 ## Progress Tracking
 
-- [ ] Phase 1: Reproduce and decide
-- [ ] Phase 2: Read the listing NUL-delimited
-- [ ] Phase 3: Hold it with tests
+- [x] Phase 1: Reproduce and decide
+- [x] Phase 2: Read the listing NUL-delimited
+- [x] Phase 3: Hold it with tests
 
 ---
 

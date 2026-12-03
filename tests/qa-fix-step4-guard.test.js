@@ -507,6 +507,24 @@ const ADMITTED = [
     setup: (d) => gitlinkAt(d, "pkg2/sm"),
     input: () => "pkg2",
   },
+  // Task 315: git C-quotes a gitlink path holding a non-ASCII byte, a double quote or a backslash in
+  // the newline listing ("pkg2/s\303\251"), and `cd` cannot follow the quoted text. The NUL-delimited
+  // read gets the real bytes, so each clean gitlink is admitted.
+  {
+    id: "clean-gitlink-non-ascii-under-dir",
+    setup: (d) => gitlinkAt(d, "pkg2/sé"),
+    input: () => "pkg2",
+  },
+  {
+    id: "clean-gitlink-quote-in-name-under-dir",
+    setup: (d) => gitlinkAt(d, 'pkg2/a"b'),
+    input: () => "pkg2",
+  },
+  {
+    id: "clean-gitlink-backslash-in-name-under-dir",
+    setup: (d) => gitlinkAt(d, "pkg2/c\\d"),
+    input: () => "pkg2",
+  },
   {
     id: "tracked",
     setup: (d) => {
@@ -660,6 +678,15 @@ const REFUSED = [
     // look", never "clean".
     id: "gitlink-under-dir-not-checked-out",
     setup: (d) => gitlinkAt(d, "pkg2/sm", { checkedOut: false }),
+    input: () => "pkg2",
+    expect: (r, input) =>
+      r.status === 1 && r.stdout === BOUNDARY_REFUSAL + input + "\n",
+  },
+  {
+    // Task 315: reading the quoted path's real bytes must not admit a gitlink that holds an
+    // untracked file — the look inside still runs on it.
+    id: "gitlink-non-ascii-under-dir",
+    setup: (d) => gitlinkAt(d, "pkg2/sé", { untracked: true }),
     input: () => "pkg2",
     expect: (r, input) =>
       r.status === 1 && r.stdout === BOUNDARY_REFUSAL + input + "\n",
@@ -904,10 +931,21 @@ const DIRECT_MUTANTS = [
   },
   {
     name: "the gitlink listing (no gitlink is found beneath a changed directory)",
-    from: "grep -E '^160000 '",
-    to: "grep -E '^NO-SUCH-MODE '",
+    from: 'case "$rec" in 160000\\ *) ;; *) continue ;; esac',
+    to: 'case "$rec" in NO-SUCH-MODE\\ *) ;; *) continue ;; esac',
     scenario: REFUSED_BY("gitlink-under-dir"),
     broken: (r) => r.status === 0,
+  },
+  {
+    // Task 315: the newline-delimited read, as it was before. Git C-quotes the non-ASCII path, `cd`
+    // cannot follow it, and the clean gitlink is refused as "not checked out".
+    name: "the NUL-delimited gitlink read (a clean gitlink at a quoted path is refused)",
+    from: "git --literal-pathspecs ls-files -s -z -- \"$p\" 2>/dev/null \\\n            | while IFS= read -r -d '' rec; do",
+    to: 'git --literal-pathspecs ls-files -s -- "$p" 2>/dev/null \\\n            | while IFS= read -r rec; do',
+    scenario: ADMITTED.find(
+      (c) => c.id === "clean-gitlink-non-ascii-under-dir",
+    ),
+    broken: (r) => r.status !== 0,
   },
   {
     name: "the strictly-the-repository's-own-level gate (a gitlink named as the path itself is reported twice)",
