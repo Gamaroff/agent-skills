@@ -198,10 +198,10 @@ keep their meaning. Item 4 adds a branch taken only when `gh` is absent.
 
 Found 2026-12-03, on the first consumer run to use the route (one story's DoD run 3). The route worked: the matcher returned `matched` and the check moved to `deferred_checks[]`. The rendering is wrong: in `skills/finalise/SKILL.md` at v0.75.0 (line 1335) the `**Deferred**` loop sits inside Append 2, the security section, under the `{if security_result.spec_challenges or spec_questions is non-empty}` block. That is wrong twice. It is the wrong section (Step 3b.2 says the line renders under the compliance section), and it renders only when the security agent happens to return a spec challenge. Append 3, the compliance section, has no deferred loop. The run rendered the line by hand.
 
-- [ ] Move the loop into Append 3, beside the check list, outside any security conditional
-- [ ] Add a test that the loop sits between the `Append 3` and `Append 4` headings, and that no `deferred_checks` loop remains in Append 2. The Phase 2 prose-wiring test missed this because it asserts that the loop exists, not where
-- [ ] Mutation-prove it: put the loop back in Append 2 and confirm the new test goes red
-- [ ] Re-bundle and release
+- [x] Move the loop into Append 3, beside the check list, outside any security conditional
+- [x] Add a test that the loop sits between the `Append 3` and `Append 4` headings, and that no `deferred_checks` loop remains in Append 2. The Phase 2 prose-wiring test missed this because it asserts that the loop exists, not where
+- [x] Mutation-prove it: the test was red before the move (22 pass, 1 fail, on the security append still holding `deferred_checks`). Three more mutants each went red on their own assertion: the loop wrapped in an `{if}` in Append 3 (not nested), the loop after the agent summary (precedes the summary), the loop removed from Append 3 (Append 3 carries it)
+- [ ] Release (`SKILL.md` is not a bundled copy, so there is nothing to re-bundle)
 
 ### Phase 3: Probe engine, returns-the-offending-key predicate
 
@@ -360,6 +360,7 @@ None.
 | 2026-12-03 | 1.1     | Phase 1 done: `maxBuffer` at 14 git call sites, `git-output-bounded.test.mjs`; the `change-log.js` row of section 3 corrected (already bounded); phases 2 to 4 open | develop-task |
 | 2026-12-03 | 1.2     | Phase 2 done: a failing compliance check is deferred through `deferrals.json` by `--area`/`--check`, finalise Step 3b.2 renders it `Deferred`, and the block is tested under bash and zsh; phases 3 and 4 open | Lorien Gamaroff |
 | 2026-12-03 | 1.3     | Phase 2b added after Phase 2's first real use: the `**Deferred**` loop is in the security append, not the compliance one (v0.75.0, `SKILL.md:1335`); evidence added to phases 3 and 4; Progress Tracking now ticks Phase 2 | Lorien Gamaroff |
+| 2026-12-03 | 1.4     | Phase 2b built: the `**Deferred**` loop moved from the security append to the compliance append of `finalise` `SKILL.md`, with a placement test, mutation-proved four ways; release still to cut | Lorien Gamaroff |
 
 <!-- change-log-end -->
 
