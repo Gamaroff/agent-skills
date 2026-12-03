@@ -12,11 +12,13 @@ created: 2026-12-03
 updated: 2026-12-03
 assignee: Claude
 estimated_effort_hours: 24
+github_issue: 1011
 ---
 
 # Technical Task: Close four /finalise gaps found running it in a large consumer monorepo
 
 **Status:** Planned
+**GitHub Issue**: [#1011](https://github.com/Gamaroff/agent-skills/issues/1011)
 
 > Detailed implementation guide: [task.351.plan.finalise-gaps-from-consumer-run.md](task.351.plan.finalise-gaps-from-consumer-run.md)
 
