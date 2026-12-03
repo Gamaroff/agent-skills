@@ -5,18 +5,21 @@ type: task
 description: "Keep every skipped or todo entry out of base subtraction, childless or not, so a subtest declared after a runtime t.skip() is listed and needs a proof."
 tags: [qa-task, qa-story, red-first, qa-residual]
 category: testing
-status: planned
+status: accepted
 priority: Medium
 risk_level: low
 created: 2026-11-29
-updated: 2026-11-29
+updated: 2026-12-02
+completed_date: 2026-12-02
 estimated_effort_hours: 2
 github_issue: 977
+pr_number: 1003
 ---
 
 # Technical Task: red-first.js lists subtests declared after a runtime t.skip()
 
-**Status:** Planned
+**Status:** Accepted
+**Review**: ✅ All review recommendations from `task.338.review.1.red-first-runtime-skip-subtests.md` implemented 2026-12-02
 **GitHub Issue**: [#977](https://github.com/Gamaroff/agent-skills/issues/977)
 
 ---
@@ -60,7 +63,7 @@ This is the QA residual T322-QA-22, accepted by the owner at task 322's gate 9 (
 - base `test("rs", async t => { await t.test("c", () => {}); })`
 - head `test("rs", async t => { await t.test("c", () => {}); t.skip(); return; await t.test("c2", () => {}); })`
 - the head's TAP: `    ok 1 - c` then `ok 1 - rs # SKIP`
-- `red-first.js tap --file f.test.mjs --base-tap b.tap --head-tap h.tap --own-tap h.tap` → rc 0, `0 new test(s)`, `[]`.
+- `red-first.js tap --file f.test.mjs --base-tap b.tap --head-tap h.tap --own-tap h.tap --out n.json` → rc 0, `0 new test(s)`, `n.json` holds `[]`. (`tap` refuses a call without `--out`, exit 2. Re-run on node v26.14.0 at review 1, 2026-12-02: `n.json` holds `[]`.)
 
 ### Target Architecture
 
@@ -99,9 +102,9 @@ None. `tap` may list one more entry for an unchanged skipped test, which asks fo
 **Risk**: Low
 **Files**: `shared/resources/red-first.js`, `shared/resources/tests/red-first.test.mjs`
 
-- [ ] Add a real-node TAP test for the reproduction. Confirm it is red first, against the current code.
-- [ ] Change `unseen` in `newTests` to `Boolean(l.directive)`, and update its comment.
-- [ ] Confirm the existing skipped-describe test still passes.
+- [x] Add a real-node TAP test for the reproduction. Confirm it is red first, against the current code.
+- [x] Change `unseen` in `newTests` to `Boolean(l.directive)`, and update its comment.
+- [x] Confirm the existing skipped-describe test still passes.
 
 **Dependencies**: none.
 
@@ -110,10 +113,10 @@ None. `tap` may list one more entry for an unchanged skipped test, which asks fo
 **Risk**: Low
 **Files**: `shared/resources/mutation-proving.md`, `CHANGELOG.md`, bundled `references/` copies
 
-- [ ] State the rule in the procedure and in `red-first.js`'s header doc: every skipped or todo entry is kept from base subtraction.
-- [ ] Add a CHANGELOG entry.
-- [ ] Run `npm run bundle`.
-- [ ] Mutation-prove the change: restore `l.directive && l.childless`, and confirm the new test turns red.
+- [x] State the rule in the procedure and in `red-first.js`'s header doc: every skipped or todo entry is kept from base subtraction.
+- [x] Add a CHANGELOG entry.
+- [x] Run `npm run bundle`.
+- [x] Mutation-prove the change: restore `l.directive && l.childless`, and confirm the new test turns red.
 
 **Dependencies**: Phase 1.
 
@@ -169,7 +172,7 @@ None. The change is one boolean.
 - [ ] Restoring `const unseen = l.directive && l.childless;` turns that test red (recorded in the QA report).
 
 ### Performance
-- [ ] No measurable change: the change is one boolean condition.
+- Not applicable — no performance criterion and no performance test: the change is one boolean condition in an existing loop.
 
 ### Code Quality
 - [ ] `npm run test:remote` passes.
@@ -205,19 +208,68 @@ None.
 ### Forward Fix
 - Preferred for any over-listing complaint, since over-listing is the intended trade.
 
+## QA Testing Results
+
+**QA Status**: PASS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-02
+**Quality Score**: 100/100
+**Gate Decision**: PASS
+
+### QA Report
+- **Full Report**: [task.338.qa.1.red-first-runtime-skip-subtests.md](./task.338.qa.1.red-first-runtime-skip-subtests.md)
+- **Gate File**: [task.338.gate.1.red-first-runtime-skip-subtests.yml](./task.338.gate.1.red-first-runtime-skip-subtests.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 33
+- **Phases Verified**: 2/2
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+No critical issues identified. The new test was red on the merge base and is the only test the mutation turns red. Two low diff-review findings about todo parents are advisory.
+
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.338.qa.1.red-first-runtime-skip-subtests.md`
+**Gate File**: `task.338.gate.1.red-first-runtime-skip-subtests.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100
+
+All Definition of Done criteria have been verified:
+
+✅ **Success Criteria:** 7/7 met (the reproduction lists `rs` green; real-node test red on the merge base; mutation recorded)
+✅ **Tests:** 1 new real-node TAP test, runs per PR; CI green on `9e14afc6f945`
+✅ **PR Review:** PR #1003 — `/review-pr` APPROVE, 0 findings (the repository requires no reviews)
+✅ **Documentation:** `mutation-proving.md`, the `red-first.js` header doc and CHANGELOG state the rule
+✅ **Security Review:** PASS — not a boundary; no secrets, unsafe patterns or dependency changes
+✅ **Compliance Review:** not applicable (internal tooling)
+
+**Task marked as ACCEPTED on:** 2026-12-02
+
+**Detailed Verification Log:** See `task.338.dod.1.red-first-runtime-skip-subtests.md` for complete verification evidence and timestamps.
 <!-- change-log-start -->
 ## Change Log
 
-| Date       | Version | Description                                     | Author      |
-| ---------- | ------- | ----------------------------------------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-11-29 | 1.0     | Initial draft — task 322 QA residual T322-QA-22 | create-task |
 | 2026-11-29 |         | GitHub issue created (#977)                     | sync-github-task |
+| 2026-12-02 | 1.1     | Review passed (9/10) — reproduction re-run and confirmed; added the missing `--out` to its command; Performance criterion rescoped to not applicable | review-task |
+| 2026-12-02 |         | Status → ready-for-development                  | review-task |
+| 2026-12-02 |         | Implemented — 4 source files (+ 8 bundled copies), 1 test; status → ready-for-review | develop |
+| 2026-12-02 |         | QA gate PASS (100/100) — 0 findings in gate; 2 low advisory | qa-task |
+| 2026-12-02 | 1.2 | DoD passed — accepted (PR #1003) | finalise |
 <!-- change-log-end -->
 
 ## Progress Tracking
 
-- [ ] Phase 1: the rule and its test
-- [ ] Phase 2: prose, bundle and proof
+- [x] Phase 1: the rule and its test
+- [x] Phase 2: prose, bundle and proof
 
 ## References
 

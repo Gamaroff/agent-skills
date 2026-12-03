@@ -86,7 +86,12 @@ exit 0
  * and failed the tests that expect the ssh path (14 of 19). A test that wants it passes it in `env`.
  */
 function baseEnv() {
-  const { TEST_LOCAL: _dropped, ...rest } = process.env;
+  // A caller's own TEST_REMOTE_TIMEOUT_MIN would mask the per-script default under test.
+  const {
+    TEST_LOCAL: _dropped,
+    TEST_REMOTE_TIMEOUT_MIN: _limit,
+    ...rest
+  } = process.env;
   return rest;
 }
 
@@ -287,6 +292,26 @@ test("the default target is ci:fast", (t) => {
   assert.ok(runCall, "a container run call is expected");
   assert.match(runCall, /container\.sh ci:fast$/);
   assert.match(runCall, /--cpu-shares 128/);
+});
+
+test("the default limit fits the scripts: 30m for ci:fast, 75m when ci is asked for (obs #214)", (t) => {
+  const limitOf = (args, env) => {
+    const r = run(t, args, env);
+    assert.equal(r.status, 0, r.stderr);
+    const runCall = r.calls.find((c) => c.includes("container.sh"));
+    assert.ok(runCall, "a container run call is expected");
+    return runCall.match(/timeout -k 30s (\d+)m /)[1];
+  };
+  assert.equal(limitOf([]), "30");
+  assert.equal(limitOf(["--run", "eval:all"]), "30");
+  assert.equal(limitOf(["--run", "ci"]), "75");
+  assert.equal(limitOf(["--run", "lint", "--run", "ci"]), "75");
+  // An explicit limit, by flag or environment, always wins over the per-script default.
+  assert.equal(limitOf(["--run", "ci", "--timeout-min", "20"]), "20");
+  assert.equal(
+    limitOf(["--run", "ci"], { TEST_REMOTE_TIMEOUT_MIN: "45" }),
+    "45",
+  );
 });
 
 test("the run is named, bounded inside the container, and reaped by --init", (t) => {

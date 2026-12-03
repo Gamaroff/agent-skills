@@ -154,6 +154,61 @@ test("parse: canonical artifacts, the seq-less plan, and a bug report as a task 
   );
 });
 
+test("parse: request and input records are artifacts of every kind; the bare word and a slug containing it stay documents (task.340)", () => {
+  // [name, artifact, seq, canonical, slug, docSlug]
+  const artifacts = [
+    [
+      "prd.6.request.1.vendor-questions.md",
+      "request",
+      1,
+      true,
+      "vendor-questions",
+      null,
+    ],
+    [
+      "prd.6.shop.input.1.vendor-notes.md",
+      "input",
+      1,
+      true,
+      "vendor-notes",
+      "shop",
+    ],
+    ["epic.1.2.request.1.x.md", "request", 1, true, "x", null],
+    ["story.1.2.3.request.1.vendor.md", "request", 1, true, "vendor", null],
+    ["story.1.2.3.input.2.brief.md", "input", 2, true, "brief", null],
+    ["task.9.request.1.vendor.md", "request", 1, true, "vendor", null],
+    ["task.9.input.1.vendor-sheet.md", "input", 1, true, "vendor-sheet", null],
+    ["prd.6.request.vendor-questions.md", "request", null, false, null, null],
+  ];
+  for (const [name, artifact, seq, canonical, slug, docSlug] of artifacts) {
+    const p = d.parse(name);
+    assert.equal(p.ok, true, `${name}: ${p.reason}`);
+    assert.deepEqual(
+      [p.artifact, p.seq, p.canonical, p.slug, p.docSlug],
+      [artifact, seq, canonical, slug, docSlug],
+      name,
+    );
+  }
+  // Still documents: a single trailing segment is the slug, and a slug that only
+  // contains the word is not a dot segment.
+  for (const [name, slug] of [
+    ["task.5.request.md", "request"],
+    ["prd.3.request.md", "request"],
+    ["task.5.input.md", "input"],
+    ["prd.1.new-input-form.md", "new-input-form"],
+  ]) {
+    const p = d.parse(name);
+    assert.equal(p.ok, true, name);
+    assert.equal(p.artifact, null, name);
+    assert.equal(p.slug, slug, name);
+  }
+  // A word this task does not add stays refused.
+  assert.equal(
+    d.parse("prd.6.security-override.1.x.md").reason,
+    "bad-artifact",
+  );
+});
+
 test("parse: non-canonical artifacts in today's tree are artifacts, never documents", () => {
   for (const name of [
     "task.12.review.2026-05-06.md", // dated

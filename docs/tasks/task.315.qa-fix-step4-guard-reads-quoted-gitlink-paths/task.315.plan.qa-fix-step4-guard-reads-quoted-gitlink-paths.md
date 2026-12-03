@@ -36,7 +36,7 @@ GLBAD=$(git --literal-pathspecs ls-files -s -z -- "$p" 2>/dev/null \
     done)
 ```
 
-The listing's failure fallback today is `|| { printf '%s\n' "$p"; continue; }` on the command substitution. A pipe hides the left side's exit status, so keep a separate `GLIST=$(… -z …) || { printf …; continue; }` and feed the loop from it with a here-string or a temp variable; do not move the listing into the pipe. A NUL cannot live in a shell variable, so read the NUL-delimited output through `printf '%s' "$GLIST"` only if the shell keeps the NULs; if it does not (bash drops them with a warning), run the listing inside the pipe and test its status with `set -o pipefail` scoped to that subshell. Phase 1 settles which under bash and zsh before this edit is written.
+The listing's failure fallback today is `|| { printf '%s\n' "$p"; continue; }` on the command substitution. A pipe hides the left side's exit status, and a NUL cannot live in a bash variable (measured at review 1: bash prints `warning: command substitution: ignored null byte in input` and joins the records). So **keep the existing `GLIST=$(git --literal-pathspecs ls-files -s -- "$p") || { printf '%s\n' "$p"; continue; }` line unchanged** as the could-not-look gate, and feed the loop from a second, `-z` listing inside the pipe, as the shape above shows. No here-string, no temp variable, no `pipefail`.
 
 Rewrite the listing mutant's `from` (`grep -E '^160000 '`, `tests/qa-fix-step4-guard.test.js:907`) to the new filter line, in the same edit.
 
@@ -56,6 +56,11 @@ Rewrite the listing mutant's `from` (`grep -E '^160000 '`, `tests/qa-fix-step4-g
 {
   id: "clean-gitlink-quote-in-name-under-dir",
   setup: (d) => gitlinkAt(d, 'pkg2/a"b'),
+  input: () => "pkg2",
+},
+{
+  id: "clean-gitlink-backslash-in-name-under-dir",
+  setup: (d) => gitlinkAt(d, "pkg2/c\\d"),
   input: () => "pkg2",
 },
 ```

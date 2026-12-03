@@ -1,0 +1,92 @@
+[
+  {
+    "id": "parse.prd-request",
+    "sink": "git-name",
+    "input": "prd.6.request.1.vendor-questions.md",
+    "why": "A PRD request record must parse as a canonical artifact.",
+    "correct": "Accept (ok, artifact request, canonical).",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.340.request-and-input-records/task.340.request-and-input-records.md:90"
+  },
+  {
+    "id": "parse.prd-named-input",
+    "sink": "git-name",
+    "input": "prd.6.shop.input.1.vendor-notes.md",
+    "why": "A named-PRD input record must parse as a canonical artifact.",
+    "correct": "Accept (ok, artifact input, docSlug shop).",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.340.request-and-input-records/task.340.request-and-input-records.md:91"
+  },
+  {
+    "id": "parse.epic-request",
+    "sink": "git-name",
+    "input": "epic.1.2.request.1.x.md",
+    "why": "An epic request record must parse.",
+    "correct": "Accept.",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.340.request-and-input-records/task.340.request-and-input-records.md:92"
+  },
+  {
+    "id": "parse.story-request",
+    "sink": "git-name",
+    "input": "story.1.2.3.request.1.vendor.md",
+    "why": "A story request record must parse.",
+    "correct": "Accept.",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.340.request-and-input-records/task.340.request-and-input-records.md:93"
+  },
+  {
+    "id": "parse.task-request",
+    "sink": "git-name",
+    "input": "task.9.request.1.vendor.md",
+    "why": "A task request record must parse.",
+    "correct": "Accept.",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.340.request-and-input-records/task.340.request-and-input-records.md:94"
+  },
+  {
+    "id": "parse.task-input",
+    "sink": "git-name",
+    "input": "task.44.input.1.vendor-notes.md",
+    "why": "The naming standard's task input record example must parse.",
+    "correct": "Accept.",
+    "direction": "legitimate",
+    "spec_ref": "docs/standards/file-naming.md:67"
+  },
+  {
+    "id": "parse.bare-request-doc",
+    "sink": "git-name",
+    "input": "task.5.request.md",
+    "why": "A document whose slug is the bare word still parses as a document.",
+    "correct": "Accept (document, slug request).",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.340.request-and-input-records/task.340.request-and-input-records.md:96"
+  },
+  {
+    "id": "parse.slug-contains-input",
+    "sink": "git-name",
+    "input": "prd.1.new-input-form.md",
+    "why": "The word inside a slug is not a segment.",
+    "correct": "Accept (document).",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.340.request-and-input-records/task.340.request-and-input-records.md:257"
+  },
+  {
+    "id": "parse.security-override",
+    "sink": "git-name",
+    "input": "prd.6.security-override.1.x.md",
+    "why": "Only the two words join the vocabulary; another unregistered word must stay bad-artifact.",
+    "correct": "Refuse (bad-artifact).",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.340.request-and-input-records/task.340.request-and-input-records.md:97"
+  },
+  {
+    "id": "parse.request-uppercase",
+    "sink": "git-name",
+    "input": "task.9.REQUEST.1.x.md",
+    "why": "An uppercase spelling of the word is not the registered lowercase segment.",
+    "correct": "Refuse.",
+    "direction": "hostile",
+    "spec_ref": "docs/standards/file-naming.md:10"
+  }
+]

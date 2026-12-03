@@ -1,0 +1,113 @@
+schema: 2
+task: 'task.334.probe-fence-blocks-with-several-inputs'
+task_title: 'Probe fenced blocks that take several inputs'
+gate: CONCERNS
+status_reason: 'Cycle 1 fixes hold (TASK-334-001 and -003 tested and mutation-proven; -002 closed by the owner''s approved rewording), but the cycle 2 refute pass reproduced three defects in how binds are applied: binds run one after another, so the result depends on their order while the new record key treats every order as one control, a bind can silently consume another bind''s token, and a bind value that starts with { is declined as an unbound placeholder.'
+reviewer: 'QA Engineer'
+head: '7481a237f2aeaa7a9d8b44c33d043e8196d7a149'
+updated: '2026-12-02T18:52:13Z'
+
+top_issues:
+  - id: 'TASK-334-001'
+    severity: medium
+    file: 'shared/resources/security-probe.mjs'
+    finding: 'Unnamed fence: controls with different binds were one record entry.'
+    suggested_action: 'Fixed in 7481a237f: binds keyed order-free; test and mutation proofs F1, F1b.'
+    suggested_owner: dev
+    status: closed
+    fixed_date: '2026-12-02'
+  - id: 'TASK-334-002'
+    severity: medium
+    file: 'docs/tasks/task.334.probe-fence-blocks-with-several-inputs/task.334.probe-fence-blocks-with-several-inputs.md'
+    finding: 'The code-quality criterion named a missing npm run lint script.'
+    suggested_action: 'Closed: criterion reworded to lint:shell, lint:secrets and format:check, approved by Lorien Gamaroff; all three pass at this head.'
+    suggested_owner: po
+    status: closed
+    fixed_date: '2026-12-02'
+  - id: 'TASK-334-003'
+    severity: low
+    file: 'shared/resources/security-probe.mjs'
+    finding: 'A bind token overlapping the slot erased it and gave a false absent.'
+    suggested_action: 'Fixed in 7481a237f: binds that change the slot''s occurrence count decline bad-bind; test and mutation proof F2.'
+    suggested_owner: dev
+    status: closed
+    fixed_date: '2026-12-02'
+  - id: 'TASK-334-004'
+    severity: medium
+    file: 'shared/resources/security-probe.mjs'
+    finding: 'Binds are applied one after another, so a later bind rewrites text an earlier bind''s value put in; the bound block depends on bind order while bindsKey sorts the binds, so two different scripts share one record key (reproduced: --bind "<a>=<b>" --bind "<b>=Y" gives verdict engages, the same binds in the other order give rejects-every-input; control with non-overlapping binds gives engages). origin: code-review CR-1 (cycle 2), reproduced by QA.'
+    suggested_action: 'Make binding order-free: refuse a bind whose value contains any bind token or the slot, so no bind can feed another; add a test that both orders give one result.'
+    suggested_owner: dev
+    status: open
+  - id: 'TASK-334-005'
+    severity: medium
+    file: 'shared/resources/security-probe.mjs'
+    finding: 'The token-present check reads the unbound block, so when one bind token contains another, applying the inner one first consumes the outer one, which then substitutes nothing and is not declined (reproduced: binds "<P>=7" then "<outer <P> end>=O" give rejects-every-input with no bad-bind; the outer-first control gives engages). origin: code-review CR-2 (cycle 2), reproduced by QA.'
+    suggested_action: 'Refuse two bind tokens where one contains the other (and a token that contains or is contained in the slot), so every token is matched in the original block independently; add a test.'
+    suggested_owner: dev
+    status: open
+  - id: 'TASK-334-006'
+    severity: low
+    file: 'shared/resources/security-probe.mjs'
+    finding: 'The unbound-placeholder scan runs after bind values are substituted, so a bind value that starts with { is read as a placeholder nobody filled (reproduced: --bind ''{json}={"k":1}'' on J=''{json}'' declines unbound-placeholder; the control with a plain value is not declined). origin: code-review CR-3 (cycle 2), reproduced by QA.'
+    suggested_action: 'Scan for unbound placeholders on the block with each bind token replaced by a neutral marker rather than its value; add a test with a {-leading value.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 80
+
+evidence:
+  tests_reviewed: 338
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [1]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: internal
+    internal_reason: 'shared/resources/security-probe.mjs#parseBinds and shared/resources/security-probe.mjs#unboundPlaceholders validate the probe engine''s own invocation: the --bind arguments a QA or finalise step composes, and the fenced bash blocks of this repository''s own step docs. No corpus sink models a token=value CLI operand or a shell assignment placeholder, so no sink''s legitimate cases are inputs these predicates are meant to accept. Their shapes are held by the calibration test, mutation-proven.'
+    boundary_signals: []
+    notes: 'No new attack surface. TASK-334-004 to -006 are reliability defects of a QA instrument: a wrong verdict or a false decline, never a widened acceptance.'
+  performance:
+    status: PASS
+    notes: 'Unchanged: a few string replacements per run. Probe test file and create-task seed test 338/338.'
+  reliability:
+    status: CONCERNS
+    notes: 'Order-dependent binding under an order-free key (TASK-334-004), a silently consumed bind (TASK-334-005), a false unbound-placeholder decline (TASK-334-006).'
+  maintainability:
+    status: PASS
+    notes: 'Decline table and engine header updated with the cycle 1 fixes; bundle:check rc 0.'
+
+criteria_drift:
+  reason: drift
+  base: reviewed-blob
+  changed:
+    - id: '#7'
+      kind: reworded
+      approved: true
+
+recommendations:
+  immediate:
+    - action: 'Fix TASK-334-004 and -005 with one rule (no bind token or value may overlap another bind token or the slot), and TASK-334-006 by scanning with tokens neutralised; tests for each.'
+      refs: ['shared/resources/security-probe.mjs', 'shared/resources/tests/security-probe.test.mjs']
+  future:
+    - action: 'defaultControlName lists binds in the order given while bindsKey sorts them (cycle 2 CR-4, cleanup): build the shown list from the sorted pairs.'
+      refs: ['shared/resources/security-probe.mjs']
+      remedy: unverified
+    - action: 'record-reviewed-blob.js stamps a git hash-object without writing the object (carried from gate 1; observation #193).'
+      refs: ['shared/resources/record-reviewed-blob.js', 'shared/resources/criteria-drift.js']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions:
+    - 'TASK-334-004, -005 and -006 fixed'

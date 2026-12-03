@@ -651,7 +651,7 @@ export function reusePlan({ priorPlan, priorHead, repoRoot, enginePaths }) {
       "--quiet",
       `${priorHead}^{commit}`,
     ],
-    { encoding: "utf8" },
+    { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
   );
   if (rev.status !== 0) return no("git-unreadable");
   // A path that matches nothing makes `git diff --quiet` exit 0, which would read as "unchanged".
@@ -663,7 +663,7 @@ export function reusePlan({ priorPlan, priorHead, repoRoot, enginePaths }) {
       const has = spawnSync(
         "git",
         ["-C", repoRoot, "cat-file", "-e", `${at}:${p}`],
-        { encoding: "utf8" },
+        { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
       );
       if (has.status !== 0) return no("engine-path-missing");
     }
@@ -673,7 +673,7 @@ export function reusePlan({ priorPlan, priorHead, repoRoot, enginePaths }) {
   const diff = spawnSync(
     "git",
     ["-C", repoRoot, "diff", "--quiet", priorHead, "--", ...enginePaths],
-    { encoding: "utf8" },
+    { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
   );
   if (diff.status === 1) return no("engine-changed");
   if (diff.status !== 0) return no("git-unreadable");

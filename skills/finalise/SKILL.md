@@ -1013,6 +1013,47 @@ The record and every cases file are under the work-item directory, numbered by t
 > being empty — an entry carrying `reproduced: false` must not be able to suppress the verdict line by
 > making the list non-empty. See `references/finalise-dod-security-prompt.md`.
 
+#### Step 3b.2: Render an owner-deferred compliance check as deferred, not FAIL (task 351)
+
+A failing compliance check had no deferral route: the owner could approve leaving a control unbuilt
+(GDPR "Right to delete" on a schema-only story, say), and the DoD still ended on gaps with nothing
+recording the decision. The route is the one security probes already use: the same `deferrals.json`,
+the same `finalise.deferralApprover`, the same matcher, and the same rule that **you never judge a
+deferral yourself**. Only the case id differs, and it is derived, never typed.
+
+For each `compliance_result.checks[]` entry with `status: FAIL`, ask the matcher with the entry's own
+`area` and `check` strings (it derives the id: lower case, runs of other characters become one hyphen,
+so `GDPR` / `Right to delete` is the case `gdpr.right-to-delete`, the id the owner writes in
+`deferrals.json`):
+
+```bash
+# Step 3b.2 — INPUTS, substituted into THIS block: {area} and {check} (the failing entry's strings,
+# verbatim), {record-file} (`deferrals.json` in the work-item directory). Substitute {area} and
+# {check} INSIDE the single quotes below, writing each `'` in the value as `'\''`; nothing else needs
+# escaping, and a `$`, a backtick or a `"` in a check name stays inert.
+[ -f "{record-file}" ] || { echo '{"reason":"no-match","detail":"no deferrals.json beside the work item"}'; exit 1; }
+source .agents/skills/finalise/references/read-config.sh || exit 1
+OWNERS=$(read_nested_config_key finalise deferralApprover)
+OWNER_FLAGS=()
+while IFS= read -r o; do [ -n "${o// }" ] && OWNER_FLAGS+=(--approver "$o"); done < <(printf '%s\n' "$OWNERS" | tr ',' '\n')
+command node .agents/skills/finalise/references/finalise-deferral-match.js \
+  --area '{area}' --check '{check}' --record "{record-file}" \
+  ${OWNER_FLAGS[@]+"${OWNER_FLAGS[@]}"} --json
+```
+
+Exit 0 with `reason: matched` is the only deferral. Move that check out of `checks[]` and into
+`COMPLIANCE_RESULT.deferred_checks[]` as `{area, check, rendered, task, owner, date, source}` (the
+`rendered` line is `deferred (owner {name}, {date}, {task})`). **Every other answer leaves the check a
+FAIL**: `no-match`, `unapproved`, `no-approver-configured`, `unverifiable` (name the `reason` and
+`detail` beside it), and **exit 2 (a usage error, for instance an `area` or `check` with no letters or
+digits) is also a FAIL**, never a deferral. A deferred check is **not a PASS**: it renders under the
+compliance section as `**Deferred**: {area}: {check} — {rendered} — {source}`, beside the check list.
+Recompute `compliance_result.overall` after the moves, exactly as item 6 does for the security result:
+FAIL if any check still FAILs, otherwise PASS (or NOT_APPLICABLE when the agent said so); a check moved
+to `deferred_checks[]` does not count. Step 3c then reads that field into `COMP_OVERALL`, so write the
+result here and never set `COMP_OVERALL` directly. The record format, the approver rule and withdrawal
+are exactly item 5a's in Step 3b.1.
+
 #### Step 3c: Aggregate Results
 
 After all 4 agents complete, parse each YAML result. Handle agent failures:
@@ -1290,6 +1331,10 @@ boundary rule's §5.1) is evidence for that override, labelled so, never a closu
 
 {if security_result.spec_challenges or security_result.spec_questions is non-empty:}
 ### Recommendations for the owner
+
+{for each entry in compliance_result.deferred_checks (Step 3b.2):}
+**Deferred**: {entry.area}: {entry.check} — {entry.rendered} — {entry.source}
+{endfor}
 
 These are not security findings, and they do not count against the verdict above. Each is an input the
 work item's specification allows, which may be a risk (task 249, obs #81). Tightening the

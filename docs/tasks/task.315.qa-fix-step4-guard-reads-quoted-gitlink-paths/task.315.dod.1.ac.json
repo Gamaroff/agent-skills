@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "7fe825c1ff3c470bfdeee85b805d18ce53d7f1a1",
+  "dirty_paths": [
+    "docs/tasks/task.315.qa-fix-step4-guard-reads-quoted-gitlink-paths/task.315.implementation.1.qa-fix-step4-guard-reads-quoted-gitlink-paths-initial-run.md",
+    "docs/tasks/task.315.qa-fix-step4-guard-reads-quoted-gitlink-paths/task.315.pr-review.1.qa-fix-step4-guard-reads-quoted-gitlink-paths.md"
+  ],
+  "document": "docs/tasks/task.315.qa-fix-step4-guard-reads-quoted-gitlink-paths/task.315.qa-fix-step4-guard-reads-quoted-gitlink-paths.md",
+  "result": {
+    "bytes": 6161,
+    "sha256": "8a2cbc90a0342f63635a4428b24ec17c11f768c4ff66172fc806283ee1662a54",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 8,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "def57b8f1225f4517344b0e72e6fe46a9df0b0fd3e4a6a37873c5c894be4ce6f",
+      "status": "PASS",
+      "description": "Clean checked-out non-ASCII gitlink beneath changed dir admitted, bash and zsh",
+      "code_citation": "skills/qa-fix/SKILL.md:943-947",
+      "test_citation": "tests/qa-fix-step4-guard.test.js:514",
+      "members": [],
+      "non_member_fail": null,
+      "note": "At head 7fe825c1f, SKILL.md:943 keeps the listing as the could-not-look gate. Lines 944-945 read `ls-files -s -z` through a pipe with `read -r -d ''''`, line 946 filters with case, and line 947 strips the path at the tab. Scenario clean-gitlink-non-ascii-under-dir (gitlinkAt pkg2/sé) runs in the ADMITTED loop at :610 under each of SHELLS (:412-415: bash, plus zsh when installed). test.yml:40-46 installs zsh, and test.yml runs on pull_request with `npm test` (tests/*.test.js is in test:suite), so the scenario gates every PR."
+    },
+    {
+      "id": "#2",
+      "text_hash": "28b13d2d6ad4b5161cbf668717b8bfee0623c44b4c5d030259c37aa99b4b6ffb",
+      "status": "PASS",
+      "description": "Clean gitlink with double quote in path admitted",
+      "code_citation": "skills/qa-fix/SKILL.md:944-947",
+      "test_citation": "tests/qa-fix-step4-guard.test.js:519",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Scenario clean-gitlink-quote-in-name-under-dir (gitlinkAt pkg2/a\"b) runs in the ADMITTED loop at :610 and asserts [0, \"\"] under bash and zsh. The per-PR lane is test.yml `npm test`."
+    },
+    {
+      "id": "#3",
+      "text_hash": "8c0b868d1c9c99c4af6ca7de4e809df9668f9ca23afe56731acad1f68b7bac99",
+      "status": "PASS",
+      "description": "Clean gitlink with backslash in path admitted",
+      "code_citation": "skills/qa-fix/SKILL.md:944-947",
+      "test_citation": "tests/qa-fix-step4-guard.test.js:524",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Scenario clean-gitlink-backslash-in-name-under-dir (gitlinkAt pkg2/c\\d) runs in the ADMITTED loop at :610 under bash and zsh. The per-PR lane is test.yml `npm test`."
+    },
+    {
+      "id": "#4",
+      "text_hash": "8a69c4a6535166661b954f0a4cd4a4c81d91efe9a4644ae396cd8c27fd29d017",
+      "status": "PASS",
+      "description": "Non-ASCII gitlink holding an untracked file is refused",
+      "code_citation": "skills/qa-fix/SKILL.md:944-950",
+      "test_citation": "tests/qa-fix-step4-guard.test.js:688",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Scenario gitlink-non-ascii-under-dir (gitlinkAt pkg2/sé, untracked: true) runs in the REFUSED loop at :812 and expects status 1 with the directory named. This meets the criterion as worded, which asks only that the gitlink is refused. QA CR-2 (qa.1:126, advisory): the same scenario also passes on the pre-change read, so it does not show which refusal reason fired. No mutant disables the untracked check for the quoted path."
+    },
+    {
+      "id": "#5",
+      "text_hash": "a710e2a4793fd3350f2aad96e9f36ac0c73ae43a74a1b93963a5ee656672c2e1",
+      "status": "PASS",
+      "description": "No performance criterion applies (no bound)",
+      "code_citation": "docs/tasks/task.315.qa-fix-step4-guard-reads-quoted-gitlink-paths/task.315.qa-fix-step4-guard-reads-quoted-gitlink-paths.md:186",
+      "test_citation": "NOT_APPLICABLE: no unit tests applicable — task states 'Not applicable: no bound to meet' (:186) and §8 Performance Tests 'None.' (:165-167)",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The task explicitly says this criterion is not applicable. It sets no numeric bound, so it is not a measured criterion."
+    },
+    {
+      "id": "#6",
+      "text_hash": "3981e1ffb0cefc1f7d71dc1f9c26376aaa958696eca8a29ce0c8a05922dad439",
+      "status": "PASS",
+      "description": "NUL-delimited read has a mutant turning a committed scenario red",
+      "code_citation": "skills/qa-fix/SKILL.md:944-945",
+      "test_citation": "tests/qa-fix-step4-guard.test.js:942",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The DIRECT_MUTANT \"the NUL-delimited gitlink read\" (:942-948) puts back the newline listing and `read -r rec`, with scenario clean-gitlink-non-ascii-under-dir and broken = status !== 0. The loop at :1003 asserts that the from-string is present, that the mutation applied, and that every shell result is broken. The per-PR lane is test.yml `npm test`. QA qa.1:132 records the mutation proof."
+    },
+    {
+      "id": "#7",
+      "text_hash": "eb01af7fae265308e7bb1b83ece4fbd8a183abade3b791cd571d3f61d5f54a57",
+      "status": "PASS",
+      "description": "npm run validate -- skills/qa-fix/ and npm run ci:fast pass",
+      "code_citation": ".github/workflows/test.yml:1",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ 7fe825c1ff3c470bfdeee85b805d18ce53d7f1a1 — Validate half: met. QA ran `npm run validate -- skills/qa-fix/` (✓, qa.1:158), and the CI validate check passed at head. ci:fast half: RERUN_AT_HEAD is none. The only figure (exit 0, 9172 tests, LAN server) is relayed in qa.1:66 and :144 from the implementation report (implementation.1:86), which names no commit for the run. The head is tree-equivalent to 77b05d794 (finalise-delta docs-only, exit 0), but the run cannot be tied to that commit. ci:fast is format:check + npm test, the same two steps as test.yml:55-58 on pull_request. The test job was pending at head when read, so Step 6 should grade this from CI reading 1.",
+      "ci_reading": "CI reading 1: SUCCESS @ 7fe825c1ff3c470bfdeee85b805d18ce53d7f1a1"
+    },
+    {
+      "id": "#8",
+      "text_hash": "525911c2b5f2da80882dc1d94a95b5420ee3f8710d38cddb5be61e50b37df4b8",
+      "status": "PASS",
+      "description": "CHANGELOG [Unreleased] entry cites (task 315)",
+      "code_citation": "CHANGELOG.md:38",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "CHANGELOG.md:38 reads \"**`qa-fix` Step 4 guard reads quoted gitlink paths (task 315).**\" under ### Fixed. It sits inside [Unreleased] (heading at :5, next version heading [v0.74.0] at :68), so the cited text meets the criterion. shared/resources/tests/changelog-cites.test.mjs tests fixtures, not this file, so no test pins it."
+    }
+  ],
+  "advisories": []
+}

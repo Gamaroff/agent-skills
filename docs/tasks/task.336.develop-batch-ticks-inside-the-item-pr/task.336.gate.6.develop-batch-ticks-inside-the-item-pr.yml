@@ -1,0 +1,67 @@
+schema: 2
+task: 'task.336.develop-batch-ticks-inside-the-item-pr'
+task_title: 'develop-batch ticks inside the item PR'
+gate: PASS
+status_reason: 'Cycle 6 is a documentation-only re-review. No code has changed since gate 5 (head bc0c2630b). It closes PR review PC-1: the section 8 consumer test, a develop-batch dry run under a scratch tickVia in-task-pr config, is recorded in the implementation report and was read-only. PC-2 is closed by this cycle replacing the QA Testing Results section. The docs-only claim check found one low-severity wording cleanup, which is advisory.'
+reviewer: 'QA Engineer'
+head: '8801b1716ed49913e131c1dfb346df49233eea2c'
+updated: '2026-12-03T03:54:50Z'
+
+top_issues: []
+
+waiver:
+  active: false
+
+quality_score: 95
+
+evidence:
+  tests_reviewed: 59
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 10
+    escaped: 0
+    boundary: true
+    boundary_signals: []
+    notes: 'The probed engine is unchanged since cycle 1 (task.336.qa.1.security.run.json: totals.executed 10, escaped 0). No code changed in this cycle.'
+  performance:
+    status: PASS
+    notes: 'Unchanged. The block suites, 59 tests over three files, pass locally.'
+  reliability:
+    status: PASS
+    notes: 'Unchanged since gate 5. The dry run was read-only: worktrees, local branches, batch state and git status were the same before and after.'
+  maintainability:
+    status: PASS
+    notes: 'One low cleanup on the wording of the dry-run record (advisory).'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'Implementation report cycle-6 entry: say that route used to answer pr with why batch-unsupported, and that the route unit test now asserts in-task-pr for develop-batch (CR-1, cleanup).'
+      refs: ['docs/tasks/task.336.develop-batch-ticks-inside-the-item-pr/task.336.implementation.1.develop-batch-ticks-inside-the-item-pr-initial-run.md']
+      remedy: unverified
+    - action: 'Apply the same lease pinning to develop-next Step 3''s stale arm and refusal recovery.'
+      refs: ['skills/develop-next/SKILL.md']
+      remedy: unverified
+    - action: 'CR-2 (low/low): filter the Step 0.1 tick reconcile and the 3.1a tick to roadmap-source items.'
+      refs: ['skills/develop-batch/SKILL.md']
+      remedy: unverified
+    - action: 'CR-3: check that exactly one run-state entry has the id before each per-item jq write.'
+      refs: ['skills/develop-batch/SKILL.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []

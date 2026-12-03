@@ -1,0 +1,82 @@
+schema: 2
+task: 'task.340.request-and-input-records'
+task_title: 'doc-id reads request and input records'
+gate: PASS
+status_reason: 'CR2-1 and CR2-2 are closed. The refute pass found no admitted record and no newly refused artifact in the tree. It probed about 80 crafted names against this head and origin/develop, and scanned 3,855 document-and-sibling pairs: 0 differences from develop.'
+reviewer: 'QA Engineer'
+head: '0596450ae830fba588722f8b81b98f15e000597d'
+updated: '2026-12-03T11:32:48Z'
+
+top_issues:
+  - id: 'CR-1'
+    severity: low
+    file: 'shared/resources/finalise-fix-and-recheck.mjs'
+    finding: 'A QA or DoD report whose slug is the bare word was refused.'
+    suggested_action: 'Fixed in 7e102cee9.'
+    suggested_owner: dev
+    status: closed
+  - id: 'CR2-1'
+    severity: medium
+    file: 'shared/resources/finalise-fix-and-recheck.mjs'
+    finding: 'A record word before an admitted kind was admitted (task.139.request.qa.1.x.md).'
+    suggested_action: 'Fixed in 0596450ae.'
+    suggested_owner: dev
+    status: closed
+  - id: 'CR2-2'
+    severity: low
+    file: 'shared/resources/finalise-fix-and-recheck.mjs'
+    finding: 'A non-canonical name ignored a trailing record word (task.139.qa.request.md).'
+    suggested_action: 'Fixed in 0596450ae.'
+    suggested_owner: dev
+    status: closed
+
+waiver:
+  active: false
+
+quality_score: 95
+
+evidence:
+  tests_reviewed: 62
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 10
+    escaped: 0
+    boundary: true
+    boundary_signals: [refuses]
+    notes: 'isWorkItemDocument is unchanged since cycle 1 (task.340.qa.1.security.run.json). The probe engine cannot address isCoLocatedArtifact. It was refute-probed with about 80 hand-built hostile and legitimate names. None admitted a record, and the tree scan found 0 differences from develop.'
+  performance:
+    status: PASS
+    notes: 'Not applicable.'
+  reliability:
+    status: PASS
+    notes: 'Every suite that imports the engine passes at this head (409/409). PR CI test is pending on this head; finalise reads CI.'
+  maintainability:
+    status: PASS
+    notes: 'The rule is narrowed. The record word is admitted in exactly one position, the canonical trailing slug.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'N1: for a canonical name with no slug (task.139.sprint-review-summary.md), the code slices off a ".null.md" length. It is harmless, because such a name has no segment after its kind; probed: task.139.sprint-review-summary.md admitted, the .request. variants refused. Guard the slice on a string slug.'
+      refs: ['shared/resources/finalise-fix-and-recheck.mjs']
+      remedy: unverified
+    - action: 'CR-2 (pre-existing): read the hand-kept artifact lists from doc-id ARTIFACTS.'
+      refs: ['shared/resources/finalise-preconditions.js', 'tests/work-item-artifact-naming.test.js']
+      remedy: unverified
+
+deployment_readiness:
+  staging: PASS
+  production: PASS
+  conditions: []

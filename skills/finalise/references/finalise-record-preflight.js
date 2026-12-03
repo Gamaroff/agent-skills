@@ -201,6 +201,8 @@ function git(cwd, args) {
     cwd,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
+    // A listing of a large directory exceeds Node's 1 MiB default (task 351).
+    maxBuffer: 256 * 1024 * 1024,
   });
 }
 

@@ -1,0 +1,81 @@
+schema: 2
+task: 'task.340.request-and-input-records'
+task_title: 'doc-id reads request and input records'
+gate: CONCERNS
+status_reason: 'The cycle-1 fix for CR-1 opened a new hole. Once the exclusion keyed on the parsed kind, a record word standing before an admitted kind was admitted: doc-id reads that word as the document slug. task.139.request.qa.1.x.md is now true, and on develop it was false (reproduced). Non-canonical names such as task.139.qa.request.md are admitted the same way.'
+reviewer: 'QA Engineer'
+head: '7e102cee9f25a2ba346ba47b837b4f073b57c28a'
+updated: '2026-12-03T11:30:16Z' # bound: authored with commit 0596450ae; was typed as 12:05Z (PR review PC-1)
+
+top_issues:
+  - id: 'CR-1'
+    severity: low
+    file: 'shared/resources/finalise-fix-and-recheck.mjs'
+    finding: 'A QA or DoD report whose slug is the bare word was refused.'
+    suggested_action: 'Fixed in 7e102cee9.'
+    suggested_owner: dev
+    status: closed
+  - id: 'CR2-1'
+    severity: medium
+    file: 'shared/resources/finalise-fix-and-recheck.mjs'
+    finding: 'isCoLocatedArtifact admits a request, input or bug record followed by an admitted kind. Reproduced at 7e102cee9: task.139.request.qa.1.x.md, task.139.input.review.1.notes.md, task.139.bug.qa.1.x.md and story.1.2.3A.request.qa.1.x.md all return true, and all were false on cb7a459f8. doc-id reads the record word as docSlug, and no real document carries that slug, because isWorkItemDocument refuses it. (origin: code-review, medium/high)'
+    suggested_action: 'Let the word stand only as the canonical trailing slug of an admitted kind. Test every other segment for the word, and test the whole name when doc-id reads no canonical shape.'
+    suggested_owner: dev
+    status: open
+  - id: 'CR2-2'
+    severity: low
+    file: 'shared/resources/finalise-fix-and-recheck.mjs'
+    finding: 'For a non-canonical name, doc-id takes the first artifact word as the kind, so a trailing record word is ignored. task.139.qa.request.md, task.139.dod.input.md and task.139.qa.bug.md return true, and all were false before. (origin: code-review, low/medium)'
+    suggested_action: 'Covered by the CR2-1 fix: a non-canonical name is tested whole.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 80
+
+evidence:
+  tests_reviewed: 1
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [2]
+
+nfr_validation:
+  security:
+    status: CONCERNS
+    evidence: measured
+    probes_executed: 10
+    escaped: 0
+    boundary: true
+    boundary_signals: [refuses]
+    notes: 'isWorkItemDocument is unchanged since cycle 1 (task.340.qa.1.security.run.json). The regression is in isCoLocatedArtifact, which the probe engine cannot address: it admits a record that finalise could then edit (CR2-1).'
+  performance:
+    status: PASS
+    notes: 'Not applicable.'
+  reliability:
+    status: PASS
+    notes: 'Every importing suite passes at 7e102cee9.'
+  maintainability:
+    status: PASS
+    notes: 'Unchanged from cycle 1.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix CR2-1 and CR2-2 as stated, with should-refuse cases for both shapes and a sub-story case.'
+      refs: ['shared/resources/finalise-fix-and-recheck.mjs', 'shared/resources/tests/finalise-fix-and-recheck.test.mjs']
+  future:
+    - action: 'CR-2 (pre-existing): read the hand-kept artifact lists from doc-id ARTIFACTS.'
+      refs: ['shared/resources/finalise-preconditions.js', 'tests/work-item-artifact-naming.test.js']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONCERNS
+  production: CONCERNS
+  conditions: ['CR2-1 fixed']

@@ -1,0 +1,195 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "8ed2ef24afbed1f413bb366f143dfd821cbac082",
+  "dirty_paths": [
+    "docs/tasks/task.340.request-and-input-records/task.340.gate.2.request-and-input-records.yml",
+    "docs/tasks/task.340.request-and-input-records/task.340.implementation.1.request-and-input-records-initial-run.md",
+    "docs/tasks/task.340.request-and-input-records/task.340.pr-review.1.request-and-input-records.md"
+  ],
+  "document": "docs/tasks/task.340.request-and-input-records/task.340.request-and-input-records.md",
+  "result": {
+    "bytes": 9646,
+    "sha256": "405c3e7967e831445faafee75d2f45dcbae24b6a34da4a2c59f074c5038fc9c5",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 7,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "a35860ec481f9c9af93aa29b62d705124c2e0bb6545f2d8b4f446419356ca3ab",
+      "status": "PASS",
+      "description": "Every row of the § 8 table holds in a test",
+      "code_citation": "shared/resources/doc-id.js:66",
+      "test_citation": "shared/resources/tests/doc-id.test.mjs:157",
+      "members": [
+        {
+          "member": "§3 row prd.6.request.1.vendor-questions.md -> request, seq 1, canonical",
+          "evidence": "shared/resources/tests/doc-id.test.mjs:161",
+          "status": "PASS"
+        },
+        {
+          "member": "§3 row prd.6.shop.input.1.vendor-notes.md -> input, seq 1, canonical, docSlug shop",
+          "evidence": "shared/resources/tests/doc-id.test.mjs:169",
+          "status": "PASS"
+        },
+        {
+          "member": "§3 row epic.1.2.request.1.x.md -> request, seq 1, canonical",
+          "evidence": "shared/resources/tests/doc-id.test.mjs:176",
+          "status": "PASS"
+        },
+        {
+          "member": "§3 row story.1.2.3.request.1.vendor.md -> request, seq 1, canonical",
+          "evidence": "shared/resources/tests/doc-id.test.mjs:177",
+          "status": "PASS"
+        },
+        {
+          "member": "§3 row task.9.request.1.vendor.md -> request, seq 1, canonical",
+          "evidence": "shared/resources/tests/doc-id.test.mjs:179",
+          "status": "PASS"
+        },
+        {
+          "member": "§3 row prd.6.request.vendor-questions.md -> request, not canonical",
+          "evidence": "shared/resources/tests/doc-id.test.mjs:181",
+          "status": "PASS"
+        },
+        {
+          "member": "§3 row task.5.request.md, prd.3.request.md -> still a document, slug request",
+          "evidence": "shared/resources/tests/doc-id.test.mjs:195",
+          "status": "PASS"
+        },
+        {
+          "member": "§3 row prd.6.security-override.1.x.md -> still bad-artifact",
+          "evidence": "shared/resources/tests/doc-id.test.mjs:207",
+          "status": "PASS"
+        },
+        {
+          "member": "isCoLocatedArtifact on a request and on an input -> false",
+          "evidence": "shared/resources/tests/finalise-fix-and-recheck.test.mjs:281",
+          "status": "PASS"
+        },
+        {
+          "member": "isWorkItemDocument on a request and on an input -> false",
+          "evidence": "shared/resources/tests/finalise-fix-and-recheck.test.mjs:294",
+          "status": "PASS"
+        },
+        {
+          "member": "migrator check on a PRD directory holding each record -> no blocker",
+          "evidence": "shared/resources/tests/migrate-doc-numbering.test.mjs:2203",
+          "status": "PASS"
+        },
+        {
+          "member": "slug containing the word (prd.1.new-input-form) -> document",
+          "evidence": "shared/resources/tests/doc-id.test.mjs:198",
+          "status": "PASS"
+        },
+        {
+          "member": "isWorkItemDocument of docs/tasks/task.5.request/task.5.request.md -> false",
+          "evidence": "shared/resources/tests/finalise-fix-and-recheck.test.mjs:348",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Every § 8 row, and each sub-row of the first § 3 table that row 1 expands into, maps to an assertion. Implementation: ARTIFACTS gains request/input (doc-id.js:66-67), and the exclusion is at finalise-fix-and-recheck.mjs:245-274. Unmapped members: none. All three files run in the per-PR test.yml job ('Hermetic test suite' -> npm test -> test:suite glob 'shared/resources/tests/*.test.mjs'), and test.yml has no paths filter on pull_request. criteria-drift: clean (exit 0, no changed entries)."
+    },
+    {
+      "id": "#2",
+      "text_hash": "d4b0564ae110e5ea3839bbd3ee416f2acf9f333cc68260d6285cd392cdcb143d",
+      "status": "PASS",
+      "description": "isCoLocatedArtifact refuses both records",
+      "code_citation": "shared/resources/finalise-fix-and-recheck.mjs:245",
+      "test_citation": "shared/resources/tests/finalise-fix-and-recheck.test.mjs:281",
+      "members": [],
+      "non_member_fail": null,
+      "note": "NOT_FINALISED_ARTIFACTS = [bug, request, input]. Line 264 refuses a parsed request/input kind, and RECORD_SEGMENT_RE (line 274) refuses the word in a non-slug segment. Test 281 first asserts that each task and story request/input name matches WORK_ITEM_ARTIFACT_RE, so only the exclusion refuses it, then asserts isCoLocatedArtifact is false. Test 306 covers the slug-is-the-word and word-before-kind edge cases (CR-1, CR2-1). The tests run per-PR in test.yml via npm test."
+    },
+    {
+      "id": "#3",
+      "text_hash": "3f4840e8e5357334d3ea4640273ec8c735da15b43ebaa0dbd95a1af07d077403",
+      "status": "PASS",
+      "description": "Performance: not applicable, no bound is claimed",
+      "code_citation": "docs/tasks/task.340.request-and-input-records/task.340.request-and-input-records.md:273",
+      "test_citation": "NOT_APPLICABLE: the task states performance tests are not applicable (§ 8 Performance Tests)",
+      "members": [],
+      "non_member_fail": null,
+      "note": "§ 8 'Performance Tests: Not applicable.' (line 273) and § 9 line 286 claim no numeric bound, so there is nothing to measure or test. The diff changes a word list and a name-admission predicate, with no performance-relevant path."
+    },
+    {
+      "id": "#4",
+      "text_hash": "416cfaa6810f7c0b13e1c445c2a5d6155cc78f55a42ac9860bd3e7181cb72d7f",
+      "status": "PASS",
+      "description": "Every § 8 mutation recorded in QA report with test turned red",
+      "code_citation": "docs/tasks/task.340.request-and-input-records/task.340.qa.1.request-and-input-records.md:142",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "request removed from ARTIFACTS",
+          "evidence": "docs/tasks/task.340.request-and-input-records/task.340.qa.1.request-and-input-records.md:146",
+          "status": "PASS"
+        },
+        {
+          "member": "input removed from ARTIFACTS",
+          "evidence": "docs/tasks/task.340.request-and-input-records/task.340.qa.1.request-and-input-records.md:147",
+          "status": "PASS"
+        },
+        {
+          "member": "admission exclusion removed for request",
+          "evidence": "docs/tasks/task.340.request-and-input-records/task.340.qa.1.request-and-input-records.md:148",
+          "status": "PASS"
+        },
+        {
+          "member": "admission exclusion removed for input",
+          "evidence": "docs/tasks/task.340.request-and-input-records/task.340.qa.1.request-and-input-records.md:149",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Units are the four mutations listed in § 8 'Mutation Tests' (task doc line 264). For each, the qa.1 'Mutation proofs' table records that it was applied in a scratch worktree and reverted, and names the test that turned red (the doc-id parse test, 'isCoLocatedArtifact refuses a request or an input record…', the isWorkItemDocument bare-word test). qa.1 is committed in this PR. The exclusion was reworked after cycle 1. At head, removing a word from NOT_FINALISED_ARTIFACTS still turns test 281 red, because that word's kind is then admitted and RECORD_SEGMENT_RE no longer matches it. qa.3:58 confirms."
+    },
+    {
+      "id": "#5",
+      "text_hash": "4999c165b79021a23c9d1010200e422554cb68ede31c8b2797ca34a95f6dccd8",
+      "status": "PASS",
+      "description": "npm run test:remote and npm run bundle:check pass",
+      "code_citation": ".github/workflows/test.yml:1",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ 8ed2ef24afbed1f413bb366f143dfd821cbac082 — Asks that the full suite and bundle freshness pass on the PR head. test:remote runs the same npm test suite on the LAN server, and that run timed out during QA, so the only evidence for it is the test.yml 'test' job (npm test plus eval:all). That job is pending on this head per gh pr checks. bundle:check (bundle_skill.py --check) runs in validate.yml:128; the 'validate' check passed on this head. qa.3:59 recorded bundle:check with 0 problems on 0596450ae. /finalise Step 6 decides from the CI reading.",
+      "ci_reading": "CI reading 1: SUCCESS @ 8ed2ef24afbed1f413bb366f143dfd821cbac082"
+    },
+    {
+      "id": "#6",
+      "text_hash": "d1956ae211de5f44208df30661d04f1859c169685760bf5c314a28e5441a831e",
+      "status": "PASS",
+      "description": "The naming standard lists both records",
+      "code_citation": "docs/standards/file-naming.md:66",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Read: file-naming.md:49-50 (story), :66-67 (task), :96 (epic) and :97 (PRD, with and without the PRD name) list the 'Request record' and 'Input record' patterns. :69-74 define both and state that /finalise never edits either. Together these cover all four levels § 6 Phase 3 names. tests/work-item-artifact-naming.test.js reads its registered segments from this file (§1, §6), but no assertion names request/input in the standard, so it is not cited as a pin."
+    },
+    {
+      "id": "#7",
+      "text_hash": "763274878accdc68e38fa1ef63c63da779f8e3060b6f9c458d884522b1365e7b",
+      "status": "PASS",
+      "description": "CHANGELOG [Unreleased] names both words and finalise does not edit them",
+      "code_citation": "CHANGELOG.md:9",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Read: CHANGELOG.md:9-17 sits under '## [Unreleased]' (line 5). It names `request` and `input`, cites task 340, and says '`finalise` does not edit either one: `isCoLocatedArtifact` refuses both', which meets both halves of the criterion. No corpus guard pins it: changelog-cites.test.mjs tests the script against fixtures, not this file."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "#1",
+      "note": "PR-scope note: the names list also holds tracker-reconcile.js:160 (request|input added to workItemDocFor's exclusion). § 7 item 2a records this scope addition. Its proof is tests/work-item-artifact-naming.test.js §6 (line 377), per qa.1:150; not a fault."
+    }
+  ]
+}

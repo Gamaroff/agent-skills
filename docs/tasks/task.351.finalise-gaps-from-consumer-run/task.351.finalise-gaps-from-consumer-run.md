@@ -1,0 +1,371 @@
+---
+id: task.351
+title: "Close four /finalise gaps found running it in a large consumer monorepo"
+type: task
+description: "Fix the git ENOBUFS failures that block /finalise and the QA read-back in repositories with a large tracked-path list, give compliance findings an owner-deferral route like security probe cases have, let the probe engine model a returns-the-offending-key predicate, and remove the gh assumption from the Bitbucket-hosted finalise steps."
+tags: [finalise, qa-story, probe-engine, deferral, bitbucket, consumer-feedback]
+category: infrastructure
+status: planned
+priority: High
+risk_level: medium
+created: 2026-12-03
+updated: 2026-12-03
+assignee: Claude
+estimated_effort_hours: 24
+github_issue: 1011
+---
+
+# Technical Task: Close four /finalise gaps found running it in a large consumer monorepo
+
+**Status:** Planned
+**GitHub Issue**: [#1011](https://github.com/Gamaroff/agent-skills/issues/1011)
+
+> Detailed implementation guide: [task.351.plan.finalise-gaps-from-consumer-run.md](task.351.plan.finalise-gaps-from-consumer-run.md)
+
+---
+
+## 1. Overview
+
+A consumer repository with about 3,400 tracked documents ran `/finalise` twice and the QA read-back three
+times on one story. It surfaced four problems in the shipped skills. One is a bug that stops `/finalise`
+outright, one is a missing route that ends an otherwise sound run on gaps only the owner can close, one is a
+probe engine limit, and one is friction on a Bitbucket host with no `gh`. Nothing here is specific to that
+repository. The vendored copies were never edited in place; patched copies ran from a scratch directory, and
+this task replaces those patches with fixes in the source.
+
+**Scope**: `shared/resources/` sources for the finalise and qa-story reference scripts (and their bundled
+copies), the finalise skill's Step 0b, Step 3b and Step 8a prose, and the probe engine's JS-export adapter.
+
+**Why one task.** The four items share a root cause (a skill written for a smaller repository than the one
+that ran it) and one evidence run, and they are filed together so the evidence stays together. They are
+independent and each phase ships alone. If review prefers four cards, split along the phases below.
+
+---
+
+## 2. Motivation
+
+### Current Problems
+
+1. **ENOBUFS blocks `/finalise` and the QA read-back.** `finalise-rerun-scope.js merge` exits 2 with
+   `Error: spawnSync git ENOBUFS` because `git ls-files -z` printed 1,109,563 bytes, past Node's 1 MiB
+   default `maxBuffer`. Without the merge there is no AC record, so Step 3c, Step 6 action 2a and the commit
+   of `dod.{N}.ac.json` cannot run. `qa-read-back.js` fails the same way (seen on 3 QA cycles in the same
+   run). It gets worse as a repository grows.
+2. **A compliance finding cannot be deferred.** A reproduced security probe case can be deferred by the
+   owner through a `deferrals.json` that `finalise-deferral-match.js` matches mechanically. A compliance
+   finding has no such route. On a schema-only story the GDPR "Right to delete" check returned one low FAIL
+   because erasure belongs to a later story, even though the owner had approved the deferral in writing and
+   the schema fails closed. The compliance agent graded it correctly: an approved deferral makes a gap known,
+   not closed. Step 8a (fix-and-recheck) did not fit either: it needs a mutation proof, which is impossible
+   when the missing control is another work item's feature. The run ended on gaps and the owner merged outside
+   the pipeline.
+3. **The probe engine cannot model a "returns the offending key, or null" predicate.** For an exported
+   predicate shaped `fn(value: unknown): string | null`, where `null` means "nothing refused" and any string
+   (including `""`) means "refused", the `filename` sink reads `null` as "rejected" and feeds each case as a
+   string. Every legitimate filename then read as rejected: 14 candidates executed, 5 reproduced, all five the
+   instrument and not the code. With `boundary: true` there is no honest outcome: the run reads as FAIL, or
+   `probes_executed: 0` takes the zero-guard FAIL, and no override format exists for a TypeScript entry.
+4. **`gh` is assumed in several finalise steps.** On a Bitbucket remote with no `gh`, each needed a manual
+   workaround (section 3).
+
+### Benefits
+
+1. `/finalise` runs to the end in a repository of any size, and the guard test stops the defect returning.
+2. A story whose only open finding is an owner-approved deferral can be closed by a record the DoD reads,
+   instead of a merge outside the pipeline. The deferred check is listed beside the verdict and never reads PASS.
+3. A security probe on a payload-key predicate returns an honest result, so a reproduced probe means a defect.
+4. Bitbucket-hosted runs need no hand-passed PR state.
+
+---
+
+## 3. Technical Background
+
+### Current Architecture
+
+**Item 1: the git helpers.** The failing stack is `git()` (`finalise-rerun-scope.js:260`) from `tracked()`
+(`:297`, `git ls-files -z`) from `merge()` (`:812`). Line numbers are from the consumer run's vendored copy
+(bundled from `shared/resources/`); re-measure against the source with the grep in the plan. Calls with no
+`maxBuffer` found by grep across `finalise/references` and `qa-story/references`:
+
+| File | Line | Call |
+|---|---|---|
+| finalise-rerun-scope.js | 260 | `git()` helper, used for `ls-files -z` and `diff --name-only -z` (the failing one) |
+| criteria-drift.js | 182 | `execFileSync("git", args, …)` |
+| finalise-record-preflight.js | 200 | `execFileSync("git", args, …)` |
+| doc-links.js | 312 | `spawnSync("git", args, …)` |
+| change-log.js | 1280 | `git show` of a whole file. **Already bounded** (64 MiB); the table was wrong, from an older vendored copy |
+| qa-read-back.js (qa-story) | n/a | the same defect |
+
+`finalise-rerun-at-head.js` already sets `maxBuffer`; its shape is the model.
+
+**Item 2: the deferral route.** Security probe cases defer through `{ "deferrals": [ { "case", "deferred_to",
+"approved_by", "approved_on" } ] }`. The approver must equal `finalise.deferralApprover` in `skills-config.yaml`;
+the engine reads no configuration itself. Compliance checks come back from the compliance agent as YAML with a
+`status` and `severity` and have no equivalent record.
+
+**Item 3: the JS-export form.** The `filename` sink models a validator that returns `null` for "rejected" and
+passes each case as a string. No sink models object-input payload predicates.
+
+**Item 4: where `gh` is assumed.**
+
+- Step 0b takes `PR_STATE` and `REVIEW_DECISION` from `gh pr view`; without `gh` they read `unknown`, and the
+  preconditions engine then reports the PR as missing unless `--pr`, `--pr-state` and `--review-decision` are
+  passed by hand.
+- The AC agent prompt (Step 2) tells the agent to run `gh pr view`, and its amendment rule runs
+  `criteria-drift.js … --base-from-review "$(gh pr view …)"`. The caller had to override both in the agent brief.
+- `resolve-pr-number.sh` needs the Bitbucket credential in the environment; without it every rung prints
+  "no Bitbucket credential" and the PR reads as unresolved. Step 0b could source `bitbucket-auth.sh` first, as
+  Step 6 already does.
+
+### Target Architecture
+
+1. **Items 1:** a shared git helper with a large `maxBuffer`, or a membership test where the list is not needed
+   (`git ls-files --error-unmatch`, `git cat-file -e`), used at every site above; a guard test that fails on any
+   new unbounded `execFileSync("git"` / `spawnSync("git"` in `references/*.js`.
+2. **Item 2 (pick one in Phase 2):**
+   - extend the deferral record to compliance checks: the same JSON shape keyed by check id (for example
+     `gdpr.right-to-delete`), matched by the same engine and the same configured approver; a matched check reads
+     `DEFERRED`, is shown in the DoD with its task, approver and date, and never reads PASS; or
+   - let Step 8a accept a documented follow-up task in place of a mutation proof when the finding is low
+     severity and the control is out of the change's scope. The proof stays required for defects.
+3. **Item 3 (pick one in Phase 3):** a sink for object-input predicates with a corpus of hostile and legitimate
+   key names; or an adapter option on the JS-export form declaring the verdict direction (`refusal: non-null`
+   versus `refusal: null`) and the argument shape (string versus object built from the case); or a documented
+   override record for `entry-not-probeable` and adapter mismatch.
+4. **Item 4:** a Bitbucket branch (REST `pullrequests/{id}`) beside each `gh pr view` call, and `bitbucket-auth.sh`
+   sourced before `resolve-pr-number.sh` in Step 0b.
+
+### Important Clarifications
+
+- **The security agent returning `probes_executed: 0` is by design.** It plans the probes and `/finalise` runs
+  them; the counts come from the engine's record. That is not part of item 3.
+- **The guardrails for item 2 are not optional.** Deferral is the owner's act, never the agent's. The approver is
+  read from configuration, not from the record. An unmatched or unapproved record leaves the FAIL standing.
+  The DoD lists every deferred check beside the verdict, so an accepted story cannot hide an unbuilt control.
+
+---
+
+## 4. Scope
+
+### In Scope
+
+✅ A `maxBuffer` (or membership-test) fix at every site in the table, in `shared/resources/`, re-bundled
+✅ A guard test for unbounded git calls in `references/*.js`
+✅ A deferral route for compliance checks, with its engine change, prose and tests
+✅ A probe engine change for a returns-the-offending-key predicate
+✅ A Bitbucket path for Step 0b and the AC agent's `gh pr view` calls
+
+### Out of Scope
+
+❌ Editing any consumer's vendored copy (consumers pick the fixes up through `setup-consumer.sh --update`)
+❌ Changing what the compliance agent grades (a deferral changes the verdict's route, not its finding)
+❌ A general-purpose Bitbucket client (only the calls the finalise steps already make)
+
+---
+
+## 5. Breaking Changes
+
+**None expected.** Item 1 raises a buffer limit. Item 2 adds a record and, if chosen, a Step 8a branch; a repo
+that writes no compliance deferral sees no change. Item 3 adds a sink or an adapter option, so existing plans
+keep their meaning. Item 4 adds a branch taken only when `gh` is absent.
+
+---
+
+## 6. Implementation Plan
+
+> Detailed implementation guide: [task.351.plan.finalise-gaps-from-consumer-run.md](task.351.plan.finalise-gaps-from-consumer-run.md)
+
+### Phase 1: ENOBUFS (ships first; it blocks every finalise run in a large repository)
+
+**Risk**: Low. **Dependencies**: none.
+
+- [x] Re-measure the sites with the plan's grep against `shared/resources/` and `skills/*/scripts/` (14 unbounded calls, not 6; `change-log.js` was already bounded)
+- [x] Fix each site (`maxBuffer` of 256 MiB at all 14; no membership-test rewrite, to keep the change to the bug)
+- [x] Add the guard test and mutation-prove it (`git-output-bounded.test.mjs`; four mutants went red, one of them on the guard alone)
+- [x] Re-bundle (`bundle --check`: 129 skills, 0 problems)
+
+### Phase 2: Compliance deferral route
+
+**Risk**: Medium. **Dependencies**: none (Phase 1 first by priority).
+
+- [x] Choose between the two routes in the target architecture: **route 1, extend the deferral record.** Route 2 would let a documented follow-up replace the mutation proof for every low finding, which weakens Step 8a for defects as well as for out-of-scope controls, and it records no owner approval. Route 1 reuses the audited matcher, the one record and the one configured approver
+- [x] Implement the engine change (`--area`/`--check`, `complianceCheckId`), the finalise prose (new Step 3b.2) and the DoD listing (a `**Deferred**` line in the compliance section). **The route depends on name stability**: the id is derived from the compliance agent's `area` and `check` strings, and a real run already wrote "Data minimisation" where the prompt says "minimization". The compliance prompt now carries a Name rule (copy the Step 2 names verbatim); a paraphrase fails safe, to a `no-match` and a standing FAIL, never to a wrong deferral
+- [x] Tests: matched, `no-match` (unlisted check), `unapproved` (wrong approver), `no-approver-configured`, usage errors, and the Step 3b.2 block executed under bash and zsh with a hostile check name; mutation-proved (the engine tests were red before the change; swapping the block's single quotes for double quotes turned the hostile-name test red in both shells, and the mutated block ran the injected command)
+
+### Phase 3: Probe engine, returns-the-offending-key predicate
+
+**Risk**: Medium. **Dependencies**: none.
+
+- [ ] Choose among the three asks, and write the chosen contract in the sink or adapter's header
+- [ ] Add a corpus of hostile and legitimate key names with a `spec_ref` for each case
+- [ ] Prove it on a predicate shaped `fn(value): string | null`: no false overblock on legitimate keys
+
+### Phase 4: Bitbucket without `gh`
+
+**Risk**: Low. **Dependencies**: none.
+
+- [ ] Add the REST branch to Step 0b, the AC agent prompt and its amendment rule
+- [ ] Source `bitbucket-auth.sh` before `resolve-pr-number.sh` in Step 0b
+- [ ] Test the `gh`-absent path with a stub
+
+---
+
+## 7. Files Summary
+
+The list is the plan; the count is measured by `git diff --name-only origin/develop...HEAD` at the head under test.
+
+Core Implementation:
+
+1. `shared/resources/finalise-rerun-scope.js`, `criteria-drift.js`, `finalise-record-preflight.js`,
+   `doc-links.js`, `change-log.js`, `qa-read-back.js` — Phase 1
+2. `shared/resources/finalise-deferral-match.js` and the finalise skill's Step 3b.1 / Step 8a prose — Phase 2
+3. `shared/resources/security-probe.mjs` (and its sink or adapter) — Phase 3
+4. `skills/finalise/SKILL.md` Step 0b, `shared/resources/finalise-dod-ac-prompt.md`, `resolve-pr-number.sh` — Phase 4
+
+Tests:
+
+5. A unit test per phase under `evals/shared/tests/`, plus the Phase 1 guard test
+
+Generated:
+
+6. Bundled copies under `skills/*/references/`, produced by `npm run bundle`
+
+---
+
+## 8. Testing Strategy
+
+### Unit Tests
+
+- **Phase 1**: stub the git call to return more than 1 MiB and assert the merge completes; the guard test
+  fails on any new `execFileSync("git"` or `spawnSync("git"` with no `maxBuffer` in `references/*.js`
+- **Phase 2**: a record naming the check and the configured approver matches; an unlisted check id returns
+  `no-match`; a wrong approver returns `unapproved`
+- **Phase 3**: a predicate returning `null` for "nothing refused" yields no false overblock on legitimate keys
+- **Phase 4**: with `gh` absent, Step 0b still resolves the PR state through the REST branch
+
+### Mutation Proofs
+
+Revert each behaviour and confirm the named test goes red: the `maxBuffer` option (Phase 1), the compliance
+lookup (Phase 2, the matched case goes back to FAIL), the verdict-direction handling (Phase 3), the REST branch
+(Phase 4). A green suite with a reverted behaviour is a failed proof.
+
+### Commands
+
+`command npm test`, `command npm run ci:fast`, `command npm run bundle -- --check`.
+
+---
+
+## 9. Success Criteria
+
+### Functional
+
+- [ ] `finalise-rerun-scope.js merge` and `qa-read-back.js` complete on a repository whose tracked-path list
+      exceeds 1 MiB, and no `references/*.js` git call is unbounded
+- [x] A compliance check named in an owner-written record reads `DEFERRED` in the DoD, with task, approver and
+      date, and never PASS; an unlisted check or a wrong approver leaves the FAIL standing
+- [ ] A probe on a `fn(value): string | null` predicate reports no false overblock on legitimate keys
+- [ ] `/finalise` on a Bitbucket remote with no `gh` resolves the PR state without hand-passed flags
+
+### Performance
+
+- [ ] No measurable change in `finalise-rerun-scope.js` runtime on a small repository
+- [ ] The membership-test replacements do not read the whole path list into memory
+- [ ] No extra network call is added when `gh` is present
+
+### Code Quality
+
+- [ ] `command npm test` and `command npm run ci:fast` pass
+- [ ] `command npm run bundle -- --check` reports 0 problems
+- [ ] Every new test is mutation-proved
+
+### Migration
+
+- [ ] No consumer action is needed beyond `setup-consumer.sh --update`
+- [ ] The CHANGELOG records each of the four fixes
+- [ ] The deferral record's new key is documented where `deferrals.json` is documented
+
+---
+
+## 10. Risk Assessment
+
+### HIGH RISK
+
+None.
+
+### MEDIUM RISK
+
+1. **A compliance deferral that hides an unbuilt control**
+   - Probability: Low. Impact: Medium
+   - Mitigation: the owner writes the record, the approver comes from configuration, the DoD lists every
+     deferred check, and a deferred check never reads PASS
+   - Rollback: revert Phase 2; the FAIL stands again
+2. **The probe engine change alters existing plans' results**
+   - Probability: Low. Impact: Medium
+   - Mitigation: add a sink or an opt-in adapter option; leave the `filename` sink's behaviour unchanged
+   - Rollback: revert Phase 3
+
+### LOW RISK
+
+1. **A raised `maxBuffer` hides a runaway output** — pick a bound, not unlimited.
+2. **A Bitbucket branch drifts from the GitHub one** — one shared test per call site.
+
+---
+
+## 11. Rollback Plan
+
+### Immediate Rollback (under 1 hour)
+
+- **Triggers**: `/finalise` fails on a repository it ran on before; a bundled copy drifts from its source
+- **Steps**: revert the PR; `npm run bundle`; consumers re-run `setup-consumer.sh --update`
+- **Validation**: `command npm run bundle -- --check` reports 0 problems; the previous suite is green
+
+### Partial Rollback (1 to 2 hours)
+
+- **When**: one phase misbehaves; the phases are independent
+- **Steps**: revert that phase's commit only
+
+### Forward Fix
+
+- **When**: a missed git call site — add the option and extend the guard test
+
+### Rollback Triggers
+
+- **Critical**: `/finalise` blocked in a consumer
+- **Non-critical**: a documentation gap, a test that needs a wider case set
+
+---
+
+## Change Log
+
+<!-- change-log-start -->
+
+| Date       | Version | Description   | Author      |
+| ---------- | ------- | ------------- | ----------- |
+| 2026-12-03 | 1.0     | Initial draft | create-task |
+| 2026-12-03 | 1.1     | Phase 1 done: `maxBuffer` at 14 git call sites, `git-output-bounded.test.mjs`; the `change-log.js` row of section 3 corrected (already bounded); phases 2 to 4 open | develop-task |
+| 2026-12-03 | 1.2     | Phase 2 done: a failing compliance check is deferred through `deferrals.json` by `--area`/`--check`, finalise Step 3b.2 renders it `Deferred`, and the block is tested under bash and zsh; phases 3 and 4 open | Lorien Gamaroff |
+
+<!-- change-log-end -->
+
+## Progress Tracking
+
+- [x] Phase 1: ENOBUFS
+- [ ] Phase 2: Compliance deferral route
+- [ ] Phase 3: Probe engine, returns-the-offending-key predicate
+- [ ] Phase 4: Bitbucket without `gh`
+
+## References
+
+- The probe deferral engine this extends: `shared/resources/finalise-deferral-match.js`
+- The git call that already sets `maxBuffer`: `shared/resources/finalise-rerun-at-head.js`
+- Evidence: one consumer story's DoD runs 1 and 2 and its QA cycles (finalise runs, 2026-12-03)
+
+## Notes
+
+- QA report: `task.351.qa.{N}.finalise-gaps-from-consumer-run.md`; gate: `task.351.gate.{N}.finalise-gaps-from-consumer-run.yml`; bugs: `task.351.bug.{N}.{name}.md`, all co-located here.
+- Suggested order: Phase 1 (blocks every finalise run in a big repository), then Phase 2 (ends a run on gaps only the owner can close), then Phase 3, then Phase 4.
+- The line numbers in section 3 are from a consumer's vendored copy and must be re-measured against the source before editing.
+
+---
+
+**Status:** Planned

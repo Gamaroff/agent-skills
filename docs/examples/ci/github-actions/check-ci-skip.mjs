@@ -57,6 +57,7 @@ export const LIMITS = [
   "rule 2 sees that each result is read, not what is done with it: a step that reads a failed result and exits 0 passes",
   "rule 5 is a search, not a proof: it cannot see a path built from variables, a script a heavy job runs, or a file read through another file",
   "rules 4 and 5 read DOCS_PATTERNS and CODE_PATTERNS from env: and refuse the names anywhere else in the changes job's text; what an earlier step does at run time without writing the names out is not seen: a uses: action or a script it runs writing $GITHUB_ENV, a name assembled from variables, or $GITHUB_PATH changing what bash resolves to",
+  "rules 4 and 5 assume a Linux or macOS runner, as the shipped snippet's ubuntu-latest does: the guard does not read runs-on:, and on a Windows runner the environment reads names without case while the guard searches values with case",
   "rules 4 and 5 check honest wiring mistakes in the shipped snippet's shape; they do not resist an author hiding a change from the guard: a shell-startup variable in env: (BASH_ENV, ENV, PATH, BASH_FUNC_*, BASHOPTS, SHELLOPTS), a container: image's own environment or shell, or a committed symlink in the classifier's path changes what runs without changing what the guard reads",
 ];
 
@@ -612,14 +613,17 @@ const normal = (p) => path.posix.normalize(p).replace(/^\.\//, "");
 const CLASSIFIER_STEP_KEYS = new Set(["id", "name", "env", "run"]);
 
 // The names in a value are matched in upper case only: lower-case text (a docs_patterns.txt file)
-// is not the variable. Keys are matched in any case, because the ${{ env.* }} context — and the
-// environment itself on a Windows runner — reads names without case, so docs_patterns may stand in
-// for DOCS_PATTERNS. Only the exact upper-case key is read; any other spelling exits 2.
+// is not the variable. Keys of an env: map are matched in any case, because the ${{ env.* }}
+// context — and the environment itself on a Windows runner — reads names without case, so
+// docs_patterns may stand in for DOCS_PATTERNS there. Only the exact upper-case key is read; any
+// other spelling of an env: key exits 2. Outside env: maps a key is matched in upper case only.
 const PATTERN_VARS = /\b(?:DOCS|CODE)_PATTERNS\b/;
 const PATTERN_KEY_ANY_CASE = /^(?:DOCS|CODE)_PATTERNS$/i;
 const PATTERN_KEY = /^(?:DOCS|CODE)_PATTERNS$/;
 const MISSPELT = (k) =>
   `is spelt ${k} (the env context, and the environment on Windows runners, read names without case; write it in upper case)`;
+const NOT_THE_NAME = (k) =>
+  `is a key named like the variable but not the exact name DOCS_PATTERNS or CODE_PATTERNS (${k})`;
 
 // The run: line, matched on the untrimmed value: only ASCII space and tab around it, because JS
 // trim() strips Unicode spaces (U+00A0, U+FEFF…) that bash keeps as part of the path.
@@ -723,19 +727,27 @@ export function patternsFromWorkflow(
       `${file}:${line}: DOCS_PATTERNS or CODE_PATTERNS ${how} in the changes job — set them only as env: keys, where the guard reads them`,
     );
   };
-  const walk = (n) => {
+  // `parentKey` is the key this node is the value of. Only a map under an `env` key is read without
+  // case (the env context, and a Windows runner's environment), so only there does another
+  // spelling of the name stand in for it (TASK-324-QA-29). A `with:` input `docs_patterns` becomes
+  // INPUT_DOCS_PATTERNS, never the variable, and is not refused.
+  const walk = (n, parentKey) => {
     if (!n) return;
     if (n.kind === "map") {
+      const isEnvMap = parentKey === "env";
       for (const [k, v] of n.entries) {
-        const named = PATTERN_VARS.test(k) || PATTERN_KEY_ANY_CASE.test(k);
+        const anyCase = isEnvMap && PATTERN_KEY_ANY_CASE.test(k);
+        const named = PATTERN_VARS.test(k) || anyCase;
         if (named && !allowedEnvs.has(n))
           refuse(v?.line ?? n.line, `is a key outside an env: mapping (${k})`);
+        // MISSPELT says "write it in upper case", true only of a key that is the name in another
+        // case. Any other named key (DOCS_PATTERNS-x) is simply not the name (TASK-324-QA-28).
         if (named && !PATTERN_KEY.test(k))
-          refuse(v?.line ?? n.line, MISSPELT(k));
-        walk(v);
+          refuse(v?.line ?? n.line, anyCase ? MISSPELT(k) : NOT_THE_NAME(k));
+        walk(v, k);
       }
     } else if (n.kind === "seq" || n.kind === "list") {
-      n.items.forEach(walk);
+      n.items.forEach((item) => walk(item));
     } else if (n.kind === "scalar") {
       if (PATTERN_VARS.test(n.raw) || PATTERN_VARS.test(n.value))
         refuse(n.line, "appears in a value");

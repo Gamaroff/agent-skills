@@ -1,0 +1,116 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "9e14afc6f945f80e230011ed2ac075a9fa9954fe",
+  "dirty_paths": [
+    "docs/tasks/task.338.red-first-runtime-skip-subtests/task.338.implementation.1.red-first-runtime-skip-subtests-initial-run.md",
+    "docs/tasks/task.338.red-first-runtime-skip-subtests/task.338.pr-review.1.red-first-runtime-skip-subtests.md"
+  ],
+  "document": "docs/tasks/task.338.red-first-runtime-skip-subtests/task.338.red-first-runtime-skip-subtests.md",
+  "result": {
+    "bytes": 7580,
+    "sha256": "47da303aba44c28b2eda2fdc962b46a6c758a45e1967930f5e7cc506372bd433",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 7,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "36b16905376cc9c5cd7b5590501a65917a650f19ab67f00f0e59f9abc71fd2b1",
+      "status": "PASS",
+      "description": "The § 3 reproduction lists rs with result green",
+      "code_citation": "shared/resources/red-first.js:593",
+      "test_citation": "shared/resources/tests/red-first.test.mjs:764",
+      "members": [],
+      "non_member_fail": null,
+      "note": "red-first.js:593 now reads `const unseen = Boolean(l.directive);`. The test at :764 runs the exact § 3 reproduction: base rs{c}, head rs{c; t.skip(); return; c2} (:774). It runs it through real node TAP and `cli tap … --out`, then asserts `[{ file, name: \\\"rs\\\", result: \\\"green\\\" }]` (:795-797). The file matches the 'shared/resources/tests/*.test.mjs' glob in package.json test:suite. That glob runs through `npm test` in .github/workflows/test.yml:58, which triggers on every pull_request."
+    },
+    {
+      "id": "#2",
+      "text_hash": "7ace373c386f92aea1c094e5391cee00e10afb28ed14ec0c5e1d14312023c323",
+      "status": "PASS",
+      "description": "Real-node TAP test covers runtime t.skip()-then-return, red before the change",
+      "code_citation": "docs/tasks/task.338.red-first-runtime-skip-subtests/task.338.qa.1.red-first-runtime-skip-subtests.md:96",
+      "test_citation": "shared/resources/tests/red-first.test.mjs:764",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The test at :764 covers the runtime-skip shape: `t.skip(); return;` after subtest c, with c2 declared after the skip. The QA red-first table (qa.1:92-96) comes from a listing run in scratch worktrees at the merge base and 107561b78. It records that this is the branch's only new test and that it was 'red' (asserts) on the merge base. The test runs per PR in test.yml:58 (npm test → test:suite glob shared/resources/tests/*.test.mjs)."
+    },
+    {
+      "id": "#3",
+      "text_hash": "c43bc11e50477a40aba037e50851335bc1976124e6c9b85fda3b4116a2e0cc0d",
+      "status": "PASS",
+      "description": "Restoring the old unseen condition turns the test red, recorded in QA",
+      "code_citation": "docs/tasks/task.338.red-first-runtime-skip-subtests/task.338.qa.1.red-first-runtime-skip-subtests.md:103",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "mutation: restore `const unseen = l.directive && l.childless;` at red-first.js:593",
+          "evidence": "docs/tasks/task.338.red-first-runtime-skip-subtests/task.338.qa.1.red-first-runtime-skip-subtests.md:103-107",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Process/record criterion with one unit, the single mutation. The committed QA record (qa.1:98-110) names the mutated line (:103) and the command (:104). It shows the new test as the only failure: `not ok 18 - real node TAP: a test skipped at runtime after a subtest ran…` (:105), pass 32 / fail 1 (:106), and 33 pass after the restore (:107). The gate file at the same head records PASS."
+    },
+    {
+      "id": "#4",
+      "text_hash": "ce70b1c197db0a2ed8a85ba0adcb84e7775bad46beb6a126cb0aae2350ff2824",
+      "status": "PASS",
+      "description": "npm run test:remote passes",
+      "code_citation": "docs/tasks/task.338.red-first-runtime-skip-subtests/task.338.qa.1.red-first-runtime-skip-subtests.md:78",
+      "test_citation": ".github/workflows/test.yml:58",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The QA record shows `CI=true npm run test:remote` with TEST_EXIT=0, 9437 tests and 0 failures, on content identical to 107561b78. `finalise-delta.js docs-only --base 107561b78 --head HEAD` returned reason tree-equivalent (exit 0): only the 3 task-directory docs changed. So the recorded result holds for head 9e14afc6f945. The same suite (npm test) runs per PR at test.yml:58. That CI `test` job is still pending at the head (run 46974802188, headSha 9e14afc6f945)."
+    },
+    {
+      "id": "#5",
+      "text_hash": "9a23bb691a35a8210222f7f7f55b0247cbda594aa19dff28ebed1d7903590c31",
+      "status": "PASS",
+      "description": "npm run bundle:check passes",
+      "code_citation": "docs/tasks/task.338.red-first-runtime-skip-subtests/task.338.qa.1.red-first-runtime-skip-subtests.md:79",
+      "test_citation": ".github/workflows/validate.yml:128",
+      "members": [],
+      "non_member_fail": null,
+      "note": "QA recorded 0 problems across 129 skills at 107561b78, which is tree-equivalent to the head. validate.yml runs on pull_request for paths shared/resources/** and skills/**, which this PR changes. Its step at :128 runs `python3 skills/create-skill/scripts/bundle_skill.py --check` (the same command as bundle:check). The `validate` check is pass on PR #1003."
+    },
+    {
+      "id": "#6",
+      "text_hash": "310456ce262800ccf5d6617c2c9998eae096540fe6bd462be97bcab28a9fe000",
+      "status": "PASS",
+      "description": "prettier --check passes on the changed files",
+      "code_citation": "docs/tasks/task.338.red-first-runtime-skip-subtests/task.338.qa.1.red-first-runtime-skip-subtests.md:80",
+      "test_citation": ".github/workflows/test.yml:55",
+      "members": [],
+      "non_member_fail": null,
+      "note": "QA ran `prettier --check` on red-first.js and red-first.test.mjs and both came back clean. `--file-info` shows both files ignored:false with the babel parser. The changed .md files are excluded by .prettierignore (`*.md`). The head adds only docs since 107561b78 (tree-equivalent), so the result still holds. test.yml:55 runs `npm run format:check` (`prettier --check .`) per PR. That `test` job is pending at the head."
+    },
+    {
+      "id": "#7",
+      "text_hash": "fd636e17a1a6ab03578cd79abb6118c1bc04b4db6ef41ec3d2698af118028420",
+      "status": "PASS",
+      "description": "mutation-proving.md and CHANGELOG.md state the rule",
+      "code_citation": "shared/resources/mutation-proving.md:574",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Documentation criterion. mutation-proving.md:574-578 says: 'A skipped or todo entry, a suite or a test(), is listed even when the merge base has one of the same name, whether or not it reports children… Its children are still matched against the base as usual.' CHANGELOG.md:17-21, under Fixed and citing task 338, says: 'Every skipped or todo entry is now kept from base subtraction, children or not.' Both state the rule. red-first.js:27-28 states it in the header doc too. No test pins the wording: changelog-cites.test.mjs tests the script against fixtures, not the repository's CHANGELOG."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "#7",
+      "note": "QA CR-2 (advisory, qa.1:164) says the new prose 'Its children are still matched against the base as usual' (mutation-proving.md:577), and the 'body that did not finish' comment at red-first.js:589, are imprecise for todo parents. Node marks every child of a todo test `# TODO`, so those children are listed too. The rule as the criterion asks for it is stated correctly. This is a precision note for a future change."
+    },
+    {
+      "ac_id": "#4",
+      "note": "The CI `test` job (runs npm test and format:check) is pending at head 9e14afc6f945 (run 46974802188). #4 and #6 rest on the QA record at tree-equivalent 107561b78, and /finalise Step 6's CI reading should confirm them."
+    }
+  ]
+}

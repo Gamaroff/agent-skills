@@ -408,6 +408,93 @@ test("is_docs is identical to the GitHub Actions template's, default and overrid
   }
 });
 
+// Sourced into zsh, an unquoted expansion is not split and $p in a case pattern is a literal, so
+// before task 339 every path read as code. The first four inputs are task 324's deferred /finalise
+// probe cases (four inputs in each of the two templates: eight in all). The GitHub Actions suite
+// runs the same test against its own script.
+const ZSH = spawnSync("bash", ["-c", "command -v zsh"], {
+  encoding: "utf8",
+}).stdout.trim();
+test(
+  "sourced into zsh, is_docs gives bash's answers and leaves the caller's options alone",
+  {
+    skip: ZSH
+      ? false
+      : "zsh is not installed — CI installs it (.github/workflows/test.yml)",
+  },
+  () => {
+    const paths = [
+      "$(touch PWNED).md",
+      "docs/*",
+      "contest/a.md",
+      "apps/web/README.md",
+      "scripts/README.md",
+      "tests/a.test.js",
+      "skills/x/SKILL.md",
+      "docs/a/b.yml",
+      "README.md",
+      ".github/workflows/ci.yml",
+      "src/a.ts",
+      ".agents/notes.txt",
+    ];
+    const body =
+      'source "$1"; shift; for p in "$@"; do if is_docs "$p"; then echo docs; else echo code; fi; done';
+    const cases = [
+      [{}, "docs docs docs docs code code docs docs docs code code code"],
+      [
+        { DOCS_PATTERNS: "*.md .agents/*" },
+        "docs code docs docs code code docs code docs code code docs",
+      ],
+      [
+        { CODE_PATTERNS: "README.md docs/a/*" },
+        "docs docs docs docs docs code docs code code code code code",
+      ],
+      [
+        { CODE_PATTERNS: "" },
+        "docs docs docs docs docs code docs docs docs code code code",
+      ],
+    ];
+    for (const [env, expected] of cases) {
+      const clean = Object.fromEntries(
+        Object.entries({ ...process.env, ...env }).filter(
+          ([k]) => k in env || (k !== "DOCS_PATTERNS" && k !== "CODE_PATTERNS"),
+        ),
+      );
+      // A scratch cwd holding a *.md file: an unwanted glob would expand to it, and a $(…) that
+      // ran would leave PWNED here.
+      const cwd = tmp("bb-zsh-");
+      fs.writeFileSync(path.join(cwd, "decoy.md"), "");
+      const run = (shell) =>
+        spawnSync(shell, ["-c", body, "x", SCRIPT, ...paths], {
+          cwd,
+          env: clean,
+          encoding: "utf8",
+        });
+      const b = run("bash");
+      const z = run(ZSH);
+      assert.equal(z.status, 0, z.stderr);
+      assert.equal(z.stdout.trim().split("\n").join(" "), expected, z.stderr);
+      assert.equal(z.stdout, b.stdout);
+      assert.ok(
+        !fs.existsSync(path.join(cwd, "PWNED")),
+        "a $(…) in a path ran",
+      );
+    }
+    // `emulate -L sh` is local to is_docs: the zsh caller's options are as they were.
+    const opts = spawnSync(
+      ZSH,
+      [
+        "-c",
+        'source "$1"; is_docs README.md; is_docs scripts/x; [[ -o shwordsplit ]] && echo shwordsplit; [[ -o noglob ]] && echo noglob; [[ -o globsubst ]] && echo globsubst; echo end',
+        "x",
+        SCRIPT,
+      ],
+      { encoding: "utf8" },
+    );
+    assert.equal(opts.stdout, "end\n", opts.stderr);
+  },
+);
+
 // ── Template input: CODE_PATTERNS (task.324) ──────────────────────────────────────────
 // The GitHub Actions suite runs the same rows against its own script (task.324 § 8).
 

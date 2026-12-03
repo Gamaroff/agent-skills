@@ -4,6 +4,79 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+## [v0.75.0] - 2026-12-03
+
+### Added
+
+- **`doc-id` reads `request` and `input` records beside a PRD, epic, story or task (task 340).**
+  `{id}.request.{n}.{name}.md` (questions put to somebody outside the work item, and their answers)
+  and `{id}.input.{n}.{name}.md` (a source document filed as it was received) are now artifacts, not
+  `bad-artifact` documents, so `review-prd`'s numbering check, `doc-id.js check --corpus` and the
+  migrator no longer report them. `finalise` does not edit either one: `isCoLocatedArtifact` refuses
+  both, as it refuses a bug report. `tracker-reconcile` skips both when it looks for the work-item
+  document, so it never writes its Change Log row into a record. A document whose slug is the bare word (`task.5.request.md`) still
+  parses as a document, but `finalise` reads it as an artifact, as it already does `task.5.plan.md`.
+  The naming standard lists both records.
+
+- **The security probe's `fence:` form takes `--bind` for a block with several inputs (task 334).**
+  A fenced bash block that substitutes more than one placeholder used to HALT on its own placeholder
+  guard in every case, so the probe could not fail. `--bind '<token>=<value>'` (repeatable) fixes each
+  input the slot does not vary, before the slot, and is recorded as `binds`. A placeholder left
+  unbound is declined `unbound-placeholder` before any case runs; a malformed bind is `bad-bind`.
+
+- **`develop-batch` ticks the roadmap inside each item's own PR under `tickVia: in-task-pr` (task 336).**
+  The batch used to answer `batch-unsupported` and tick every item through a separate docs PR after
+  its merge. Now each item's tick is committed and pushed in its own worktree, as the branch's last
+  commit, before the merge gate runs, so CI and the quality gate check it and no `docs/*-tick-*`
+  branch is made. Each later item is still rebased onto the base tip first, so it carries the earlier
+  items' code and ticks; `needs-rebase` rebases the first item only when the base changed the
+  roadmap since its branch left it. Each item records its own `tickCommit` and `tickRetried`, so a resume finds a pushed or
+  unpushed tick instead of writing a second row, and a refused merge gets one drop-and-retick. After
+  the merge, `roadmap-tick.js --check` confirms the tick on the base. `tick-in-pr.js route` now needs
+  `--pr-base` and `--base` for both skills.
+
+### Fixed
+
+- **`qa-fix` Step 4 guard reads quoted gitlink paths (task 315).** The gitlink look beneath a
+  changed directory read `git ls-files -s` line by line, and git C-quotes a path holding a non-ASCII
+  byte, a double quote or a backslash, so `cd` could not follow it and a clean, checked-out gitlink
+  was refused as "not checked out". The gitlinks are now read NUL-delimited (`ls-files -s -z`)
+  through a pipe, and the first listing stays as the could-not-look gate. Three admitted scenarios,
+  one refused scenario and one mutant hold it under bash and zsh.
+- **The review stamp stores the reviewed document, so criteria drift stops flagging the review's own
+  criteria (obs #193).** `record-reviewed-blob.js` stamped `**reviewed_blob:**` with a bare
+  `git hash-object`, so no object was ever written. By QA time Step 3 had edited the document, and
+  `criteria-drift.js` fell back to the commit that added the review report, which predates the
+  review's fixes. Every criterion the review added then read as unapproved drift; this happened on
+  tasks 327, 334 and 315. The stamp is now `hash-object -w`, run in the document's own repository,
+  and the result reports `stored`. The blob lives only in the clone that ran the review, so
+  `criteria-drift.js` keeps its fallback for other clones and for older stamps. A test runs the
+  pipeline's real order (review, stamp, Step 3 edit, report committed apart from the document) and
+  goes red without `-w`.
+- **The docs-only CI skip templates and guard close task 324's open items (task 339).** `is_docs` in
+  both `classify-changes.sh` templates now gives bash's answer when sourced into zsh (it read every
+  path as code), through `emulate -L sh` local to the function. The guard `check-ci-skip.mjs` reads
+  a pattern name in any case only in an `env:` map, so a `with:` input `docs_patterns` is no longer
+  refused; a key such as `DOCS_PATTERNS-x` is told it is not the exact name instead of to "write it
+  in upper case"; and `LIMITS` and the runbook state that rules 4 and 5 assume a Linux or macOS
+  runner.
+
+- **`npm run test:remote -- --run ci` no longer times out by default (obs #214).** The route's default
+  limit was 30 minutes, sized for `ci:fast`, and the full `ci` merge gate takes 40-60 minutes on the
+  server. It was killed mid-suite twice, with no test failed. The default is now 75 minutes whenever
+  `ci` is among the scripts. `--timeout-min` and `TEST_REMOTE_TIMEOUT_MIN` still win. The testing doc
+  now says an exit of 124 is not a test verdict.
+
+- **`red-first.js tap` lists a test skipped at runtime after a subtest ran (task 338).** A test that
+  ran a subtest and then called `t.skip()` reports that child, so it was cancelled against the merge
+  base's test of the same name, and a subtest declared after the skip was never listed: `tap` exited
+  0 with nothing to prove. Every skipped or todo entry is now kept from base subtraction, children or
+  not.
+
+- **`release.sh --tag` no longer claims the workflow attaches a source tarball.** `release.yml` uploads
+  no assets; consumers install from the tag's own archive (`archive/refs/tags/vX.Y.Z.tar.gz`). The
+  closing message now says that, and lists the checks the workflow actually runs.
+
 ## [v0.74.0] - 2026-12-02
 
 ### Added

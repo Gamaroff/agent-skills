@@ -4820,7 +4820,7 @@ export function changedLineRanges(filePath, rev) {
       "--",
       abs,
     ],
-    { cwd: dirname(abs), encoding: "utf8" },
+    { cwd: dirname(abs), encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
   );
   if (r.status !== 0)
     throw new Error(
@@ -4848,6 +4848,7 @@ export function isUntracked(filePath) {
   const r = spawnSync("git", ["ls-files", "--error-unmatch", "--", abs], {
     cwd: dirname(abs),
     encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
   });
   return r.status !== 0;
 }

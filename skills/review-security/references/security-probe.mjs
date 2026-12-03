@@ -43,6 +43,19 @@
  *   --slot <token>       the fence: form's placeholder — the literal text in the
  *                        block that each case's input replaces. Required with
  *                        fence:, refused (exit 2, `bad-slot`) with every other form
+ *   --bind <token>=<value> the fence: form's other placeholders (task.334): the
+ *                        literal <token> in the block is replaced by <value> in
+ *                        every case, before the slot, all binds in one pass
+ *                        over the original block. Split on the FIRST `=`.
+ *                        Repeatable. A missing `=`, an empty token, a token
+ *                        that overlaps the slot, a duplicate token, two tokens
+ *                        where one contains the other, or any other form is
+ *                        refused (exit 2, `bad-bind`); a token the pass never
+ *                        matches, or binds that change how often the slot
+ *                        occurs, is a `bad-bind` decline. A block that
+ *                        still assigns a `{…}` placeholder once the slot and
+ *                        the bind tokens are set aside is declined `unbound-placeholder`
+ *                        before any case runs. Recorded as `binds`
  *   --argv <json>        the cli: and shell-argv: forms' argv template — a JSON
  *                        array of strings with exactly one "{input}" element and
  *                        optionally "{fixture}" elements. Required with cli: and
@@ -1841,6 +1854,133 @@ export function uniformFailure(caseResults, sandboxRoot) {
   return `every case exited ${first._failure.status} with the same stderr, hostile and legitimate alike, so no input reached the control. Check the entry form and its argv: ${line}`;
 }
 
+// ── The fence: form's binds (task.334) ───────────────────────────────────────
+
+/**
+ * Parse `--bind` operands (`token=value`, split on the FIRST `=`) into
+ * `[{token, value}]`. ONE parser for `main()` (exit 2) and `runProbeSpec`
+ * (a `bad-bind` decline), so the two cannot disagree. Refuses a missing `=`,
+ * an empty token, a token that overlaps the slot, a duplicate token, and two
+ * tokens where one contains the other. A value may be empty, may contain `=`,
+ * and may contain another token (binding is one pass, so it stays literal).
+ *
+ * @param {unknown} raw   the operands, an array of strings
+ * @param {string} [slot] the fence: form's slot token
+ * @returns {{ok: true, binds: Array<{token: string, value: string}>} | {ok: false, detail: string}}
+ */
+export function parseBinds(raw, slot) {
+  if (!Array.isArray(raw)) {
+    return {
+      ok: false,
+      detail: "binds must be an array of '<token>=<value>' strings",
+    };
+  }
+  const binds = [];
+  for (const b of raw) {
+    if (typeof b !== "string") {
+      return {
+        ok: false,
+        detail: "each bind must be a '<token>=<value>' string",
+      };
+    }
+    const i = b.indexOf("=");
+    if (i <= 0) {
+      return {
+        ok: false,
+        detail: `--bind "${b}" needs <token>=<value> with a non-empty token`,
+      };
+    }
+    const token = b.slice(0, i);
+    const value = b.slice(i + 1);
+    if (typeof slot === "string" && token === slot) {
+      return {
+        ok: false,
+        detail: `--bind token "${token}" is the slot — the slot is what each case varies, a bind fixes what it does not`,
+      };
+    }
+    if (binds.some((x) => x.token === token)) {
+      return { ok: false, detail: `--bind token "${token}" is given twice` };
+    }
+    // Overlapping tokens make the bound block depend on which one is matched
+    // first: the contract refuses them rather than picking an order (task.334
+    // QA cycle 2, TASK-334-004/-005). With no token inside another, at most one
+    // token can match at any position, so the single-pass substitution in
+    // runProbeSpec gives one result for every bind order.
+    if (
+      typeof slot === "string" &&
+      slot !== "" &&
+      (slot.includes(token) || token.includes(slot))
+    ) {
+      return {
+        ok: false,
+        detail: `--bind token "${token}" overlaps the slot "${slot}" — binding it would rewrite the text each case varies`,
+      };
+    }
+    const nested = binds.find(
+      (x) => x.token.includes(token) || token.includes(x.token),
+    );
+    if (nested) {
+      return {
+        ok: false,
+        detail: `--bind tokens "${nested.token}" and "${token}" overlap — one contains the other, so the result would depend on which is bound first`,
+      };
+    }
+    binds.push({ token, value });
+  }
+  return { ok: true, binds };
+}
+
+/**
+ * A substituted-input assignment whose quoted value still holds a placeholder
+ * a reader fills in. Two shapes (task.334):
+ *
+ * - At the START of the value, any `{…}` (`NAME="{…}"`, `NAME='{…}'`): the
+ *   repository's own spelling, which may hold spaces, nest braces
+ *   (`STEM="{story.{P}.{E}.{S} | …}"`) and take a suffix
+ *   (`AC_RECORD="{document-directory}/…"`).
+ * - INSIDE the value, only a NAME-shaped one: `{` (not after `$` or `{`, so a
+ *   `${…}` expansion and a `${{…}}` template reference are not read as one),
+ *   a letter, then letters, digits and `_ . | / -`, then `}` — so
+ *   `TICK_BRANCH="docs/{roadmap}-tick-{id}"` is caught (QA cycle 3,
+ *   TASK-334-007: the block's own `*'{'*` HALT fires on it), while program text
+ *   held in a value stays legal: an awk `{ f = 1 }` or a jq `{a: .b}` has a
+ *   space or a colon (QA cycle 4, TASK-334-009: the shipped CHANGELOG-placement
+ *   block's REGION awk program was declined by the any-brace rule).
+ *
+ * The stated limit, in both directions: a mid-value placeholder holding a space
+ * is not caught, and a space-free `{word}` in program text (an awk `{print}`)
+ * is read as a placeholder; bind it to itself (`--bind '{print}={print}'`) to
+ * run such a block. Unanchored, and the value is read to its closing quote:
+ * placeholders carry trailing comments and share a line with other
+ * assignments. `${X}`, an unquoted `{a,b}` brace list and a `*'{'*` case
+ * pattern stay legal.
+ */
+const UNBOUND_PLACEHOLDER =
+  /(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)=(?:"(\{[^"]*|[^"]*?(?<![${])\{[A-Za-z][A-Za-z0-9_.|\/-]*\}[^"]*)"|'(\{[^']*|[^']*?(?<![${])\{[A-Za-z][A-Za-z0-9_.|\/-]*\}[^']*)')/g;
+
+/**
+ * The placeholders a fence: block still assigns once the slot is removed:
+ * `[{name, value, line}]`, `line` 1-based within the block. Exported for its test.
+ */
+export function unboundPlaceholders(block, slot) {
+  const found = [];
+  // The slot is removed from the WHOLE block, never line by line: a slot may
+  // span lines (create-task's seed probe fills two assignment lines with one
+  // slot), and a per-line removal finds no whole slot on either line. Its
+  // newlines are kept, so the line numbers below stay the block's own.
+  const unslotted =
+    typeof slot === "string" && slot !== ""
+      ? block.replaceAll(slot, () => slot.replace(/[^\n]/g, ""))
+      : block;
+  const lines = unslotted.split("\n");
+  for (let n = 0; n < lines.length; n += 1) {
+    for (const m of lines[n].matchAll(UNBOUND_PLACEHOLDER)) {
+      found.push({ name: m[1], value: m[2] ?? m[3], line: n + 1 });
+    }
+  }
+  return found;
+}
+
 // ── The runner ───────────────────────────────────────────────────────────────
 
 /**
@@ -1858,6 +1998,8 @@ export function uniformFailure(caseResults, sandboxRoot) {
  *                                 (task.131) — the JS form only, a `bad-args` decline otherwise
  * @param {string} [spec.slot]     the fence: form's placeholder token (task.180) — required
  *                                 with fence:, a `bad-slot` decline with any other form
+ * @param {string[]} [spec.binds]  the fence: form's fixed placeholders, `token=value` each
+ *                                 (task.334) — a `bad-bind` decline with any other form
  * @param {number} [spec.timeoutMs] per-case timeout; defaults to the shared spawn budget
  * @param {string} [spec.repoRoot] containment root; defaults to the repository root
  * @returns {{sink, entry, verdict, reason, executed, passed, reproduced, overblocked, declined, cases}}
@@ -1870,6 +2012,7 @@ export function runProbeSpec({
   argv,
   args,
   slot,
+  binds,
   fixtureSetup,
   fixtureCopy,
   timeoutMs,
@@ -1924,6 +2067,9 @@ export function runProbeSpec({
     args: null,
     // The fence: form's placeholder token, or null (task.180).
     slot: null,
+    // The fence: form's fixed placeholders `[{token, value}]`, or null (task.334).
+    // Stated so the record says what the other inputs were held at.
+    binds: null,
     // The per-run setup script (its real path) of the shell-argv: and cli:
     // forms, or null (task.181; the cli: form since task.254). Stated so the
     // record says what built each case directory.
@@ -1995,6 +2141,21 @@ export function runProbeSpec({
       "bad-slot",
       "--slot applies to the fence: entry form only — the other forms take their input from the case",
     );
+  }
+  // `binds` (task.334) — the fence: form's other placeholders, validated by the
+  // parser `main()` uses, so the two cannot disagree.
+  let fenceBinds = [];
+  if (binds !== undefined && binds !== null) {
+    if (!isFenceForm) {
+      return decline(
+        "bad-bind",
+        "--bind applies to the fence: entry form only — the other forms take their input from the case",
+      );
+    }
+    const parsedBinds = parseBinds(binds, slot);
+    if (!parsedBinds.ok) return decline("bad-bind", parsedBinds.detail);
+    fenceBinds = parsedBinds.binds;
+    if (fenceBinds.length > 0) base.binds = fenceBinds.map((b) => ({ ...b }));
   }
   // `argv` is validated HERE as well as in `main()`: this is the boundary a
   // library caller crosses, and the CLI's exit 2 would otherwise be the only
@@ -2319,7 +2480,83 @@ export function runProbeSpec({
         `slot "${slot}" does not appear in the block under "${resolved.heading}" (line ${extracted.line}) — a slot that substitutes nothing tests nothing`,
       );
     }
-    fenceBlock = extracted.code;
+    // Binds are applied HERE, once, so every case's substitution of the slot
+    // runs on the bound block: binds first by construction, and a case input
+    // that happens to contain a bind token is never rewritten (task.334).
+    // ONE pass over the original block (task.334 QA cycle 2, TASK-334-004):
+    // no bind ever reads another bind's output, so a value that holds a token
+    // stays literal and the result does not depend on bind order. parseBinds
+    // refuses nested tokens, so at most one token matches at any position.
+    let bound = extracted.code;
+    let scanned = extracted.code;
+    if (fenceBinds.length > 0) {
+      const values = new Map(fenceBinds.map((b) => [b.token, b.value]));
+      const pattern = new RegExp(
+        fenceBinds.map((b) => escapeRegExp(b.token)).join("|"),
+        "g",
+      );
+      const hits = new Map();
+      bound = extracted.code.replace(pattern, (m) => {
+        hits.set(m, (hits.get(m) ?? 0) + 1);
+        return values.get(m);
+      });
+      // A token present in the block but never matched (its text is shared
+      // with a neighbouring token's match) substitutes nothing, the same as an
+      // absent one (TASK-334-005): counted from the pass, not from the block.
+      // Every occurrence, not only one (QA cycle 3, TASK-334-008): a token
+      // that loses SOME occurrences to a neighbouring token's match is bound
+      // partly, and the block runs with its text left verbatim there.
+      const occurrences = (t) => extracted.code.split(t).length - 1;
+      // Zero occurrences is the absent token: 0 hits equal 0 occurrences, so
+      // it is declined on its own clause, not by the comparison.
+      const missed = fenceBinds.find((b) => {
+        const seen = occurrences(b.token);
+        return seen === 0 || (hits.get(b.token) ?? 0) !== seen;
+      });
+      if (missed) {
+        const where = `the block under "${resolved.heading}" (line ${extracted.line})`;
+        const seen = occurrences(missed.token);
+        const got = hits.get(missed.token) ?? 0;
+        return decline(
+          "bad-bind",
+          seen === 0
+            ? `bind token "${missed.token}" does not appear in ${where} — a bind that substitutes nothing`
+            : got === 0
+              ? `bind token "${missed.token}" is not matched in ${where}: every occurrence shares text with another bind token's match — a bind that substitutes nothing`
+              : `bind token "${missed.token}" is matched ${got} of ${seen} times in ${where}: the rest share text with another bind token's match — a bind that substitutes only partly`,
+        );
+      }
+      // What the unbound-placeholder scan reads: each token neutralised, not
+      // replaced by its value, so a value the caller supplied that starts with
+      // `{` is never read as a placeholder nobody filled (TASK-334-006).
+      scanned = extracted.code.replace(pattern, () => "BOUND");
+    }
+    // The slot was checked on the unbound block, so a bind that overlaps it
+    // could erase it (every case then runs one script and the verdict reads a
+    // false `absent`), and a bind whose value holds the slot text would add an
+    // occurrence the cases then fill. The slot must occur in the bound block
+    // exactly as often as in the block (task.334 QA cycle 1, TASK-334-003).
+    const slotCount = (text) => text.split(slot).length - 1;
+    if (slotCount(bound) !== slotCount(extracted.code)) {
+      return decline(
+        "bad-bind",
+        `the binds change how often slot "${slot}" occurs in the block under "${resolved.heading}" (line ${extracted.line}): ${slotCount(extracted.code)} before, ${slotCount(bound)} after — a bind token or value overlaps the slot`,
+      );
+    }
+    // A placeholder neither the slot nor a bind fills stays verbatim, trips the
+    // block's own `*'{'*` HALT, and every case reads as a refusal: a probe that
+    // cannot fail. Declined before any case runs (task.334).
+    const left = unboundPlaceholders(scanned, slot);
+    if (left.length > 0) {
+      const named = left
+        .map((p) => `${p.name}="${p.value}" (block line ${p.line})`)
+        .join(", ");
+      return decline(
+        "unbound-placeholder",
+        `the block under "${resolved.heading}" (line ${extracted.line}) still holds ${named} — bind each with --bind '<token>=<value>', or every case reads as the placeholder HALT`,
+      );
+    }
+    fenceBlock = bound;
   }
 
   let probeCases;
@@ -2744,6 +2981,7 @@ export function runProbeSpec({
     argv: template,
     args: base.args,
     slot: base.slot,
+    binds: base.binds,
     fixtureSetup: base.fixtureSetup,
     fixtureCopy: base.fixtureCopy,
   };
@@ -4699,7 +4937,15 @@ const controlKey = (c) => {
   if (typeof c.entry === "string" && c.entry.startsWith(FENCE_PREFIX)) {
     const name = cliControlName(c);
     if (name !== null) return `${base}\u0000name:${name}`;
-    return typeof c.slot === "string" ? `${base}\u0000slot:${c.slot}` : base;
+    const slotted =
+      typeof c.slot === "string" ? `${base}\u0000slot:${c.slot}` : base;
+    // Its binds are part of how an unnamed block was called: two runs of one
+    // block and slot with different binds are two controls, and keyed without
+    // them the second silently replaced the first (task.334 QA cycle 1,
+    // TASK-334-001). Order-free, so the same binds given in another order are
+    // one control. No binds keeps the key, and the entry-file name, it had.
+    const binds = bindsKey(c.binds);
+    return binds === null ? slotted : `${slotted}\u0000binds:${binds}`;
   }
   const isCli =
     Array.isArray(c.argv) ||
@@ -4715,6 +4961,20 @@ const controlKey = (c) => {
   if (name !== null) return `${base}\u0000name:${name}`;
   return Array.isArray(c.argv) ? `${base}\u0000${cliControlKey(c.argv)}` : base;
 };
+
+/**
+ * A fence: control's binds as an order-free key — sorted `[token, value]`
+ * pairs, JSON — or null when it has none (task.334 QA cycle 1). Tokens are
+ * unique within one run (parseBinds refuses a duplicate), so the sort is total.
+ */
+function bindsKey(binds) {
+  if (!Array.isArray(binds) || binds.length === 0) return null;
+  return JSON.stringify(
+    binds
+      .map((b) => [String(b?.token ?? ""), String(b?.value ?? "")])
+      .sort((x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0)),
+  );
+}
 
 /**
  * A cli: control's stated identity — its `--name`, trimmed — or null when it
@@ -4785,6 +5045,11 @@ export function toRecordEntry(result, { name, callSite } = {}) {
     // The fence: form's placeholder token (task.180), or null for every other
     // form. Part of an unnamed fence: control's key — see controlKey.
     slot: typeof result.slot === "string" ? result.slot : null,
+    // The fence: form's fixed placeholders (task.334), or null — the record
+    // says what the block's other inputs were held at.
+    binds: Array.isArray(result.binds)
+      ? result.binds.map((b) => ({ token: b.token, value: b.value }))
+      : null,
     // The shell-argv: form's setup script (task.181), or null for every other
     // form — the record says what built each case directory.
     fixture_setup:
@@ -5145,9 +5410,19 @@ function defaultControlName(c) {
   const entry = String(c.entry ?? "");
   const hash = entry.indexOf("#");
   const tail = hash < 0 ? entry : entry.slice(hash + 1);
-  return typeof c.slot === "string"
-    ? `${c.sink}:${tail} [${c.slot}]`
-    : `${c.sink}:${tail}`;
+  const named =
+    typeof c.slot === "string"
+      ? `${c.sink}:${tail} [${c.slot}]`
+      : `${c.sink}:${tail}`;
+  // Two unnamed controls on one block and slot differ by their binds alone
+  // (task.334 QA cycle 1, TASK-334-001): the name shows them, in the order
+  // bindsKey sorts them, so one control has one name (cycle 2 CR-4).
+  const binds = bindsKey(c.binds);
+  return binds === null
+    ? named
+    : `${named} {${JSON.parse(binds)
+        .map(([token, value]) => `${token}=${value}`)
+        .join(", ")}}`;
 }
 
 // ── CLI ──────────────────────────────────────────────────────────────────────
@@ -5184,6 +5459,16 @@ export function main(argv = process.argv.slice(2)) {
         return 2;
       }
       (opts.fixtureCopy ??= []).push(operand);
+      i += 1;
+    } else if (a === "--bind") {
+      // Repeatable (task.334), collected as --fixture-copy is. A value may start
+      // with `-` but not `--`, the shape every other operand check here refuses.
+      const operand = argv[i + 1];
+      if (operand === undefined || operand.startsWith("--")) {
+        process.stderr.write(`${a} requires an operand\n`);
+        return 2;
+      }
+      (opts.bind ??= []).push(operand);
       i += 1;
     } else if (Object.hasOwn(OPERAND_FLAGS, a)) {
       // Checked at parse time: `argv[++i]` on a trailing flag yields undefined,
@@ -5323,6 +5608,22 @@ export function main(argv = process.argv.slice(2)) {
     );
     return 2;
   }
+  // `--bind` (task.334): the argument-shape refusals are exit 2 here, through
+  // the parser runProbeSpec uses. A token absent from the block is known only
+  // once the block is read, and is runProbeSpec's `bad-bind` decline.
+  if (opts.bind !== undefined) {
+    if (!isFenceEntry) {
+      process.stderr.write(
+        "bad-bind: --bind applies to the fence: entry form only\n",
+      );
+      return 2;
+    }
+    const parsedBinds = parseBinds(opts.bind, opts.slot);
+    if (!parsedBinds.ok) {
+      process.stderr.write(`bad-bind: ${parsedBinds.detail}\n`);
+      return 2;
+    }
+  }
 
   // `--args-json` shape errors are ARGUMENT errors, like --argv's: exit 2 before
   // any case runs and before any record is touched.
@@ -5408,6 +5709,7 @@ export function main(argv = process.argv.slice(2)) {
     argv: opts.argv,
     args: extraArgs,
     slot: opts.slot,
+    binds: opts.bind,
     fixtureSetup: opts.fixtureSetup,
     fixtureCopy: opts.fixtureCopy,
     timeoutMs: opts.timeoutMs,

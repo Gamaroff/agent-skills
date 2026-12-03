@@ -1,0 +1,73 @@
+schema: 2
+task: 'task.336.develop-batch-ticks-inside-the-item-pr'
+task_title: 'develop-batch ticks inside the item PR'
+gate: FAIL
+status_reason: 'One high-confidence correctness bug from the diff review: Step 3.1 rebases each later item but never pushes it, so the in-PR tick block halts every 2nd-and-later item on its origin-ancestry guard. The two-item test passes only because its rebase helper pushes, a step the SKILL.md does not state.'
+reviewer: 'QA Engineer'
+head: '056fddd62617a2e5177d2ee62554df90ccc84555'
+updated: '2026-12-02T23:25:23Z'
+
+top_issues:
+  - id: 'T336-CR-1'
+    severity: high
+    file: 'skills/develop-batch/SKILL.md'
+    finding: 'Step 3.1 rebases each 2nd-and-later item in its worktree but never pushes. Item 1a runs right after it, and its "origin must be HEAD or behind it" guard sees origin/<branch> still holding the pre-rebase commits, so it HALTs every later item with nothing ticked. tick-in-pr-batch-blocks.test.mjs hides this: its rebase helper pushes with --force-with-lease, which the SKILL.md never says to do. (origin: code-review, high/high, promoted by code_review_blocking=true)'
+    suggested_action: 'Make Step 3.1 a fenced block that rebases and pushes the rebased branch (force-with-lease, asking push-policy.sh --site tick-in-pr), and have the two-item test run that block instead of its own helper.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 80
+
+evidence:
+  tests_reviewed: 15
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [2]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 10
+    escaped: 0
+    boundary: true
+    boundary_signals: []
+    notes: 'The engine changed this cycle (route usage), so the established path-sink probe of tick-in-pr.js needs-rebase --file was re-run against it: 10 executed, 10 passed, 0 reproduced, 0 escaped (task.336.qa.1.security.run.json). The batch blocks pass the same repo-relative --file to probe and needs-rebase. The new SKILL.md blocks are reachable by no engine entry form (they sit in list items, not under their own heading); the committed block test runs each of them, including the refusal paths.'
+  performance:
+    status: PASS
+    notes: 'The tick block sits before verify green, so one CI run covers the tick commit. The new block test file has 15 tests and takes about 11 s on an idle machine.'
+  reliability:
+    status: FAIL
+    notes: 'T336-CR-1: under in-task-pr, every 2nd-and-later batch item halts at the tick. Resume states (a)-(g) are each covered by a case.'
+  maintainability:
+    status: PASS
+    notes: 'The blocks mirror develop-next Step 3 and cite it rather than restate it. Two advisory cleanups (CR-3 silent id-miss writes, CR-4 git-common-dir derivation) are recorded in the QA report.'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T336-CR-1: push the rebased branch in Step 3.1 as a documented, tested block.'
+      refs: ['skills/develop-batch/SKILL.md', 'shared/resources/tests/tick-in-pr-batch-blocks.test.mjs']
+  future:
+    - action: 'CR-2 (low/low): filter the Step 0.1 tick reconcile and the 3.1a tick to source roadmap items, so a registry item in a batch is not probed against the roadmap.'
+      refs: ['skills/develop-batch/SKILL.md']
+      remedy: unverified
+    - action: 'CR-3: check exactly one run-state entry has the id before each per-item jq write.'
+      refs: ['skills/develop-batch/SKILL.md']
+      remedy: unverified
+    - action: 'CR-4: derive MAIN with --path-format=absolute --git-common-dir and a non-empty check.'
+      refs: ['skills/develop-batch/SKILL.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: BLOCKED
+  production: BLOCKED
+  conditions: []
