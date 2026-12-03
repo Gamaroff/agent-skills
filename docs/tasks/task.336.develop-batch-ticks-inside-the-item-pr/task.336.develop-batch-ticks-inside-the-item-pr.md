@@ -5,7 +5,7 @@ type: task
 description: "Let /develop-batch honour developNext.tickVia: in-task-pr by ticking each item after its existing per-item rebase, and add the batch tick reconcile that task.188 deferred."
 tags: [develop-batch, tick, merge-gate, handoff]
 category: infrastructure
-status: ready-for-review
+status: accepted
 priority: Medium
 risk_level: medium
 created: 2026-11-28
@@ -14,13 +14,14 @@ assignee: Claude
 estimated_effort_hours: 8
 github_issue: 971
 pr_number: 1004
+completed_date: 2026-12-03
 ---
 
 # Technical Task: develop-batch ticks inside the item's own PR
 
 **GitHub Issue**: [#971](https://github.com/Gamaroff/agent-skills/issues/971)
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.336.review.1.develop-batch-ticks-inside-the-item-pr.md` implemented 2026-12-02
 
 ---
@@ -329,9 +330,9 @@ Results are recorded in the QA report and the gate file.
 ### Key Findings
 Cycle 7 closes finalise run 1's criterion-7 gap: a new block test holds CR-4 and goes red when CR-4 is reverted. One low, advisory cleanup (CR-1: widen the test's scan to every block).
 
-## Definition of Done - Gaps Identified
+## Definition of Done — run 1 gaps (historical, superseded by run 2 below)
 
-**Status:** IN PROGRESS
+**Status (run 1):** IN PROGRESS — both gaps were closed by QA cycle 7 and the final-head remote suite
 
 ### QA Gate Status
 
@@ -356,6 +357,33 @@ Cycle 7 closes finalise run 1's criterion-7 gap: a new block test holds CR-4 and
 **Gap Report Generated:** 2026-12-03
 
 **Detailed Verification Log:** See `task.336.dod.1.develop-batch-ticks-inside-the-item-pr.md` for the full verification evidence.
+
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.336.qa.7.develop-batch-ticks-inside-the-item-pr.md`
+**Gate File**: `task.336.gate.7.develop-batch-ticks-inside-the-item-pr.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 95/100
+**PR Review (5c)**: `task.336.pr-review.3.develop-batch-ticks-inside-the-item-pr.md`, CONCERNS. The findings were doc-only and are fixed.
+
+All Definition of Done criteria have been verified (run 2):
+
+✅ **Acceptance Criteria:** 8/8 met. Criteria #6 and #7, the run 1 gaps, are closed:
+- #6: the final-head `test:remote` passed plain and under `CI=true`.
+- #7: the CR-4 block test was mutation-proved.
+
+✅ **Tests & PR:** PR #1004. No reviews are required, so the Step 5c review report stands in. CI is green on `829eca198` (6 checks).
+✅ **Documentation:** CHANGELOG (task 336), `configuration.md`, `workflows.md` and the develop-batch SKILL.md are updated.
+✅ **Security Review:** PASS. The probe plan ran 24 candidates and none reproduced, so the boundary held.
+✅ **Compliance Review:** Not applicable (internal tooling).
+
+**Task marked as ACCEPTED on:** 2026-12-03
+
+**Detailed Verification Log:** See `task.336.dod.2.develop-batch-ticks-inside-the-item-pr.md` for complete verification evidence and timestamps.
 <!-- change-log-start -->
 ## Change Log
 
@@ -380,6 +408,7 @@ Cycle 7 closes finalise run 1's criterion-7 gap: a new block test holds CR-4 and
 | 2026-12-03 |  | DoD incomplete — 2 gaps identified (criteria 6 and 7) | finalise |
 | 2026-12-03 |  | QA re-entered after finalise gaps (cycle 7): a block test now holds CR-4 and was mutation-proved | develop-task |
 | 2026-12-03 |  | QA gate PASS (95/100), cycle 7: finalise criterion-7 gap closed, 0 open findings (1 advisory cleanup) | qa-task |
+| 2026-12-03 | 1.3 | DoD passed — accepted (PR #1004), run 2: criteria 6 and 7 closed | finalise |
 <!-- change-log-end -->
 
 ## Progress Tracking

@@ -1,0 +1,225 @@
+{
+  "schema": 1,
+  "dod_n": 2,
+  "head": "829eca198f8e1259a9aace871ec543de46b2f768",
+  "dirty_paths": [],
+  "document": "docs/tasks/task.336.develop-batch-ticks-inside-the-item-pr/task.336.develop-batch-ticks-inside-the-item-pr.md",
+  "result": {
+    "bytes": 13870,
+    "sha256": "c0a9fcec243e3dd3d4b6b3c7eedd904b5041d1472baaa49c793ac17026dbd7cf",
+    "verified": true
+  },
+  "scope": {
+    "mode": "scoped",
+    "reason": "prior-record",
+    "rejudged": 6,
+    "carried": 2
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "61ea134d9a5f2f9877e45d6dd0d618856561d0c84065816362b1aa7c7dcd0ddc",
+      "status": "PASS",
+      "description": "in-task-pr batch of N items opens N PRs, no docs/*-tick-* branch",
+      "code_citation": "skills/develop-batch/SKILL.md:598",
+      "test_citation": "shared/resources/tests/tick-in-pr-batch-blocks.test.mjs:389",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Step 3.1a's tick block commits and pushes the tick in the item's worktree. SKILL.md has not changed since 900be04e2. The two-item test (:389) runs twice: once versioned, once as the no-Version-column control. It ticks T1 and T2 in their own worktrees and checks that each tick is the pushed head (:398, :436). It asserts f.tickBranches() == '' (:455). Cycle 7 only added a test above it (:355), which moved these line numbers. shared/resources/tests/*.test.mjs is part of npm test:suite. .github/workflows/test.yml:58 runs npm test on every pull_request, with no path filter. criteria-drift: clean."
+    },
+    {
+      "id": "#2",
+      "text_hash": "9619d60bfbe38594a6bd50c1daa6ce32d5f04ee98c9f9c3aa10b2f84a91b7f70",
+      "status": "PASS",
+      "description": "Every § 8 resume case yields one Change Log row per item, states (a)–(g)",
+      "code_citation": "skills/develop-batch/SKILL.md:184",
+      "test_citation": "shared/resources/tests/tick-in-pr-batch-blocks.test.mjs:462",
+      "members": [
+        {
+          "member": "state (a) uncommitted tick edit",
+          "evidence": "shared/resources/tests/tick-in-pr-batch-blocks.test.mjs:527",
+          "status": "PASS"
+        },
+        {
+          "member": "state (b) tick committed, never pushed",
+          "evidence": "shared/resources/tests/tick-in-pr-batch-blocks.test.mjs:498",
+          "status": "PASS"
+        },
+        {
+          "member": "state (c) / resume after tick commit, before flag",
+          "evidence": "shared/resources/tests/tick-in-pr-batch-blocks.test.mjs:462",
+          "status": "PASS"
+        },
+        {
+          "member": "state (d) tickCommit recorded, merge not run",
+          "evidence": "shared/resources/tests/tick-in-pr-batch-blocks.test.mjs:482",
+          "status": "PASS"
+        },
+        {
+          "member": "states (d)–(e) refused merge, drop and re-tick once",
+          "evidence": "shared/resources/tests/tick-in-pr-batch-blocks.test.mjs:825",
+          "status": "PASS"
+        },
+        {
+          "member": "state (f) merged on platform with merged: false",
+          "evidence": "shared/resources/tests/tick-in-pr-batch-blocks.test.mjs:589",
+          "status": "PASS"
+        },
+        {
+          "member": "state (g) / resume after merge, before flag (ticked lost)",
+          "evidence": "shared/resources/tests/tick-in-pr-batch-blocks.test.mjs:608",
+          "status": "PASS"
+        },
+        {
+          "member": "control: Change Log with no Version column",
+          "evidence": "shared/resources/tests/tick-in-pr-batch-blocks.test.mjs:389",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Only the line numbers moved: the CR-4 test added 26 lines at :355. Each case runs the SKILL.md blocks as written and asserts one ticked row and one Change Log row per item, using the tickedRow/leadRows helpers. Every member maps to a test. The suite runs on every PR through test.yml:58."
+    },
+    {
+      "id": "#3",
+      "text_hash": "89fb0d01bc256879c67dd8f8d01a9e56d5d268ed8307cc7d03fd3dfde156d0d9",
+      "status": "PASS",
+      "description": "push/pr batch behaviour unchanged; existing batch suites pass",
+      "code_citation": "shared/resources/tick-in-pr.js:519",
+      "test_citation": "shared/resources/tests/tick-in-pr.test.mjs:249",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The route only branches when tickVia is in-task-pr (:519), so push and pr pass through. The route test asserts this passthrough. The existing batch suites are evals/develop-batch/protocol/skill-shape.test.mjs and evals/develop-batch/unit/schedule.test.mjs, and both are in npm test:suite, which test.yml runs on every pull_request. skill-shape failed once, on fc584905b. Cycle 3 restored the phrase it checks, and the implementation report (line 146) records evals/develop-batch/protocol green afterwards. qa.1 records the full remote suite at 9,449 pass and 0 fail. The PR's 'test' check was still pending on head 900be04e2 when this ran."
+    },
+    {
+      "id": "#4",
+      "text_hash": "b15b9da56a346315661718a726d2dd0fb629300d5930708cac66785a28c745d5",
+      "status": "PASS",
+      "description": "Every tick-in-pr.js block in develop-batch SKILL.md run as written, non-vacuous",
+      "code_citation": "shared/resources/tests/tick-in-pr-batch-blocks.test.mjs:82",
+      "test_citation": "shared/resources/tests/tick-in-pr-batch-blocks.test.mjs:337",
+      "members": [
+        {
+          "member": "Step 0 probe reconcile block (SKILL.md:184)",
+          "evidence": "shared/resources/tests/tick-in-pr-batch-blocks.test.mjs:462",
+          "status": "PASS"
+        },
+        {
+          "member": "Step 3.1a route block (SKILL.md:579)",
+          "evidence": "shared/resources/tests/tick-in-pr-batch-blocks.test.mjs:381",
+          "status": "PASS"
+        },
+        {
+          "member": "Step 3.1a probe/needs-rebase tick block (SKILL.md:598)",
+          "evidence": "shared/resources/tests/tick-in-pr-batch-blocks.test.mjs:389",
+          "status": "PASS"
+        },
+        {
+          "member": "Step 3.3 refusal/drop block (SKILL.md:836)",
+          "evidence": "shared/resources/tests/tick-in-pr-batch-blocks.test.mjs:825",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "A grep of SKILL.md at the head finds tick-in-pr.js only inside the four fenced blocks that open at :184, :579, :598 and :836 (the calls are at :202, :585, :624/:639 and :853/:865). SKILL.md is unchanged since the prior record. blocks() (:82-87) requires exactly one match per named block, so the tests cannot extract zero blocks and pass. The tests run the blocks under bash -u against a real repo, a bare origin and worktrees, and assert on that repo state. The new CR-4 test (:355) also runs every block that derives the main tree, with a floor of four."
+    },
+    {
+      "id": "#5",
+      "text_hash": "f7975b08f66126b0a5326ee22126413ac77f25ef8982b0326a197ab4af84f466",
+      "status": "PASS",
+      "description": "Tick adds no extra CI wait; tick sits before verify-green; pushed head is tick",
+      "code_citation": "skills/develop-batch/SKILL.md:598",
+      "test_citation": "shared/resources/tests/tick-in-pr-batch-blocks.test.mjs:389",
+      "members": [],
+      "non_member_fail": null,
+      "note": "In Step 3, the 3.1a tick block (:598) comes before '2. **Verify green**' (:674). The two-item test asserts that the item branch's origin ref equals the worktree HEAD after each tick (:398 for T1, :436 for T2). It also asserts that HEAD^..HEAD changes only the roadmap. The per-PR lane is test.yml:58. The criterion also names 'the QA report's per-item CI line'. No such line exists (see advisories)."
+    },
+    {
+      "id": "#6",
+      "text_hash": "6c380f0aeda6ae3e21f3616038f971e8048ccb1b938ed36a87c3edceca961eda",
+      "status": "PASS",
+      "description": "test:remote passes plain and CI=true; bundle:check clean; quick_validate passes",
+      "code_citation": "docs/tasks/task.336.develop-batch-ticks-inside-the-item-pr/task.336.implementation.1.develop-batch-ticks-inside-the-item-pr-initial-run.md:251",
+      "test_citation": "package.json:28",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The prior non-member reason no longer holds. Implementation report :251 ('Final-head suite (criterion 6)') records npm run test:remote on aa41a0ddec23 green plain (9,460 tests, 9,457 pass, 0 fail) and under CI=true (9,460 tests, 9,457 pass, 0 fail). It also records bundle:check at 129 skills and 0 problems, and quick_validate skills/develop-batch passing. Commit 829eca198 added that record. 829eca198 is the PR head (gh headRefOid), so the record is committed and pushed. finalise-delta docs-only --base aa41a0ddec23 --head HEAD answers tree-equivalent (exit 0), and git diff 34fce3b7e..HEAD outside docs/tasks is empty. The run therefore covers the code at the head. This criterion has no numeric bound, so it is not a measured criterion and the implementation-report exclusion does not apply. I corroborated the record at the head myself: bundle:check printed '129 skill(s) checked, 0 problems' and quick_validate printed '✓ develop-batch'. The same suite (npm test → test:suite) runs on every PR through test.yml:58. The DIFF_LINE head is aa41a0dde, but the PR head is 829eca198. The difference is that one documentation line."
+    },
+    {
+      "id": "#7",
+      "text_hash": "fd51aace2884011ee767ee1df84523275b146c71a876b068ed8af7768c382c08",
+      "status": "PASS",
+      "description": "Each fix is mutation-proved",
+      "code_citation": "docs/tasks/task.336.develop-batch-ticks-inside-the-item-pr/task.336.qa.7.develop-batch-ticks-inside-the-item-pr.md:115",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "development fixes (route, Step 0 reconcile, stale rebase, stdin, CLT line, base requirement)",
+          "evidence": "docs/tasks/task.336.develop-batch-ticks-inside-the-item-pr/task.336.implementation.1.develop-batch-ticks-inside-the-item-pr-initial-run.md:85-91",
+          "status": "PASS"
+        },
+        {
+          "member": "T336-CR-1 (cycle 1, Step 3.1 push)",
+          "evidence": "docs/tasks/task.336.develop-batch-ticks-inside-the-item-pr/task.336.implementation.1.develop-batch-ticks-inside-the-item-pr-initial-run.md:134",
+          "status": "PASS"
+        },
+        {
+          "member": "CR-4 (cycle 1, main-tree derivation via --path-format=absolute --git-common-dir)",
+          "evidence": "docs/tasks/task.336.develop-batch-ticks-inside-the-item-pr/task.336.qa.7.develop-batch-ticks-inside-the-item-pr.md:115",
+          "status": "PASS"
+        },
+        {
+          "member": "T336-CR-5 (cycle 2, ancestry guard + pinned lease)",
+          "evidence": "docs/tasks/task.336.develop-batch-ticks-inside-the-item-pr/task.336.implementation.1.develop-batch-ticks-inside-the-item-pr-initial-run.md:145",
+          "status": "PASS"
+        },
+        {
+          "member": "CR-6 (cycle 2, rebase-in-progress HALT)",
+          "evidence": "docs/tasks/task.336.develop-batch-ticks-inside-the-item-pr/task.336.implementation.1.develop-batch-ticks-inside-the-item-pr-initial-run.md:145",
+          "status": "PASS"
+        },
+        {
+          "member": "T336-CR-7 (cycle 3, pinned recoveries + resume listing)",
+          "evidence": "docs/tasks/task.336.develop-batch-ticks-inside-the-item-pr/task.336.implementation.1.develop-batch-ticks-inside-the-item-pr-initial-run.md:160",
+          "status": "PASS"
+        },
+        {
+          "member": "T336-CR-8 (cycle 4, push-site pins held by race tests)",
+          "evidence": "docs/tasks/task.336.develop-batch-ticks-inside-the-item-pr/task.336.implementation.1.develop-batch-ticks-inside-the-item-pr-initial-run.md:176",
+          "status": "PASS"
+        },
+        {
+          "member": "T336-CR-9 (cycle 4, 1a listing origin/$BASE..HEAD)",
+          "evidence": "docs/tasks/task.336.develop-batch-ticks-inside-the-item-pr/task.336.implementation.1.develop-batch-ticks-inside-the-item-pr-initial-run.md:176",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "PASS from merged members (8 counted)"
+    },
+    {
+      "id": "#8",
+      "text_hash": "4ee58c3914fc831bdafb20b4037380c69133ec2430d62d027034d8899e52354e",
+      "status": "PASS",
+      "description": "configuration.md no longer lists batch as fallback; CHANGELOG entry",
+      "code_citation": "docs/reference/configuration.md:324",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "configuration.md:324 now reads 'develop-batch since task.336' and 'Two cases fall back to pr: an epic-integration PR ..., and an item merged with no tick'. The diff removes the old '`develop-batch` (until task 336)' fallback. CHANGELOG.md:15 has the entry '`develop-batch` ticks the roadmap inside each item's own PR under `tickVia: in-task-pr` (task 336)'. qa.6 records changelog-cites.sh 336 → 'cites (task 336)'. No corpus test pins the CHANGELOG text: changelog-cites.test.mjs tests the script, not this entry."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "#5",
+      "note": "The criterion says it is held 'by the QA report's per-item CI line'. No QA report (qa.1–qa.7) has a per-item CI line from a real batch run. qa.6:44 has only a whole-PR CI_SUMMARY line, and qa.7:47 has 'CI on 34fce3b7ef42: pending'. The PASS rests on the SKILL.md ordering and the block test's pushed-head assertions."
+    },
+    {
+      "ac_id": "#7",
+      "note": "The implementation report's step table (:38) still claims '7 mutations proved', but :86-91 lists 6."
+    },
+    {
+      "ac_id": "#6",
+      "note": "qa.7:65 still grades #6 against the superseded 8801b1716 remote run. Only the implementation report (:251, committed in 829eca198) records the final-head run on aa41a0dde. The task says results are recorded in the QA report and the gate file (:269), but no QA report or gate carries the final-head figure. The verdict does not change, because that sentence sits after the criteria list and is not part of #6."
+    }
+  ]
+}

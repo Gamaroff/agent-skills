@@ -1,0 +1,106 @@
+[
+  {
+    "id": "route.pr-base.same",
+    "sink": "git-name",
+    "input": "develop",
+    "direction": "legitimate",
+    "why": "A batch item PR that targets the base the roadmap lives on.",
+    "correct": "Accepted: {\"reason\":\"in-task-pr\"}, exit 0 — the batch-unsupported fallback is gone.",
+    "spec_ref": "docs/tasks/task.336.develop-batch-ticks-inside-the-item-pr/task.336.develop-batch-ticks-inside-the-item-pr.md:114",
+    "expected": {
+      "stdout": "{\"reason\":\"in-task-pr\"}\n",
+      "exit": 0
+    }
+  },
+  {
+    "id": "route.pr-base.epic",
+    "sink": "git-name",
+    "input": "epic/1.2.payments",
+    "direction": "hostile",
+    "why": "An epic-integration PR: its merge does not reach the roadmap base.",
+    "correct": "Refused the in-PR route: reason pr, why epic-integration, exit 0.",
+    "spec_ref": "shared/resources/tick-in-pr.js:38",
+    "expected": {
+      "stdout": "{\"reason\":\"pr\",\"why\":\"epic-integration\",\"message\":\"the item PR targets epic/1.2.payments, not develop — its merge does not reach the base the roadmap lives on, so the `pr` route ticks after the epic lands\"}\n",
+      "exit": 0
+    }
+  },
+  {
+    "id": "route.pr-base.remote-prefixed",
+    "sink": "git-name",
+    "input": "origin/develop",
+    "direction": "hostile",
+    "why": "A remote-tracking spelling of the base is not the PR base name.",
+    "correct": "Refused the in-PR route: reason pr, why epic-integration (exact compare, no normalising).",
+    "spec_ref": "shared/resources/tick-in-pr.js:38",
+    "expected": {
+      "stdout": "{\"reason\":\"pr\",\"why\":\"epic-integration\",\"message\":\"the item PR targets origin/develop, not develop — its merge does not reach the base the roadmap lives on, so the `pr` route ticks after the epic lands\"}\n",
+      "exit": 0
+    }
+  },
+  {
+    "id": "route.pr-base.case",
+    "sink": "git-name",
+    "input": "Develop",
+    "direction": "hostile",
+    "why": "Git branch names are case-sensitive; Develop is another branch.",
+    "correct": "Refused the in-PR route: reason pr, why epic-integration.",
+    "spec_ref": "shared/resources/tick-in-pr.js:38",
+    "expected": {
+      "stdout": "{\"reason\":\"pr\",\"why\":\"epic-integration\",\"message\":\"the item PR targets Develop, not develop — its merge does not reach the base the roadmap lives on, so the `pr` route ticks after the epic lands\"}\n",
+      "exit": 0
+    }
+  },
+  {
+    "id": "route.pr-base.trailing-space",
+    "sink": "git-name",
+    "input": "develop ",
+    "direction": "hostile",
+    "why": "A padded read of baseRefName must not be trimmed into a match.",
+    "correct": "Refused the in-PR route: reason pr, why epic-integration.",
+    "spec_ref": "shared/resources/tick-in-pr.js:38",
+    "expected": {
+      "stdout": "{\"reason\":\"pr\",\"why\":\"epic-integration\",\"message\":\"the item PR targets develop , not develop — its merge does not reach the base the roadmap lives on, so the `pr` route ticks after the epic lands\"}\n",
+      "exit": 0
+    }
+  },
+  {
+    "id": "route.pr-base.trailing-newline",
+    "sink": "git-name",
+    "input": "develop\n",
+    "direction": "hostile",
+    "why": "A command-substitution read that kept its newline.",
+    "correct": "Refused the in-PR route: reason pr, why epic-integration.",
+    "spec_ref": "shared/resources/tick-in-pr.js:38",
+    "expected": {
+      "stdout": "{\"reason\":\"pr\",\"why\":\"epic-integration\",\"message\":\"the item PR targets develop\\n, not develop — its merge does not reach the base the roadmap lives on, so the `pr` route ticks after the epic lands\"}\n",
+      "exit": 0
+    }
+  },
+  {
+    "id": "route.pr-base.full-ref",
+    "sink": "git-name",
+    "input": "refs/heads/develop",
+    "direction": "hostile",
+    "why": "A full ref spelling of the base.",
+    "correct": "Refused the in-PR route: reason pr, why epic-integration.",
+    "spec_ref": "shared/resources/tick-in-pr.js:38",
+    "expected": {
+      "stdout": "{\"reason\":\"pr\",\"why\":\"epic-integration\",\"message\":\"the item PR targets refs/heads/develop, not develop — its merge does not reach the base the roadmap lives on, so the `pr` route ticks after the epic lands\"}\n",
+      "exit": 0
+    }
+  },
+  {
+    "id": "route.pr-base.empty",
+    "sink": "git-name",
+    "input": "",
+    "direction": "hostile",
+    "why": "Without the PR base, route cannot see an epic-integration PR and would answer in-task-pr for it.",
+    "correct": "Refused: usage, exit 2 — --pr-base is required for both skills.",
+    "spec_ref": "shared/resources/tick-in-pr.js:517",
+    "expected": {
+      "stdout": "{\"reason\":\"usage\",\"message\":\"route --tick-via in-task-pr: --pr-base is required\"}\n",
+      "exit": 2
+    }
+  }
+]
