@@ -37,7 +37,7 @@ Let `/develop-batch` honour `developNext.tickVia: in-task-pr` by ticking each it
 | 2. review-task             | ✅ Done    | `task.336.review.{N}.{name}.md` exists (or skip logged)                | `task.336.review.1.develop-batch-ticks-inside-the-item-pr.md` — READY TO IMPLEMENT 8/10; 7 Important fixes applied; Planned → Ready for Development | —                    | 2026-12-02T22:31Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Engine + develop-batch Steps 0/3 in-PR tick; 15-test block suite; 7 mutations proved; `test:remote` green plain and `CI=true` (9,449 pass, 0 fail) | —                    | 2026-12-02T23:21Z |
 | 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | [PR #1004](https://github.com/Gamaroff/agent-skills/pull/1004) → develop; commits `cdfa5a112`, `056fddd62` (committed inline, two logical commits); #971 `in-review` comment `posted` | —                    | 2026-12-02T23:22Z |
-| 5–6. qa-task / qa-fix loop | ✅ Done    | `task.336.qa.{N}.*.md`; `task.336.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 6 cycles (one granted by the owner after the loop-limit escalation); gate 6 PASS 95/100; pr-review.2 APPROVE | —                    | 2026-12-03T03:58Z |
+| 5–6. qa-task / qa-fix loop | ✅ Done    | `task.336.qa.{N}.*.md`; `task.336.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 7 cycles (cycle 6 granted after the loop-limit escalation; cycle 7 granted after finalise run 1's gaps); gate 7 PASS 95/100; pr-review.3 CONCERNS (doc-only, no coverage finding) | —                    | 2026-12-03T04:45Z |
 | 7. finalise                | ⚠️ Gaps    | `task.336.dod.{N}.*.md`; task `status: accepted`                       | `task.336.dod.1` — NOT ACCEPTED, 2 gaps (success criteria 6 and 7); see Issues Log | —                    |                 |
 | 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
 
@@ -111,7 +111,7 @@ _Problems encountered and how they were resolved or escalated._
 
 **After the halt (2026-12-03):**
 
-- **Criterion 6 evidence.** `npm run test:remote` on `8801b1716`, the last commit that changed code, passed plain (9,459 tests, 9,456 pass, 0 fail) and under `CI=true` (9,459 tests, 9,456 pass, 0 fail); only docs change from there to HEAD. `npm run bundle:check` is clean: 129 skills checked, 0 problems. Both are document-only records, so they close criterion 6 on the next `/finalise` run.
+- **Criterion 6 evidence.** `npm run test:remote` on `8801b1716`, the last commit that changed code, passed plain (9,459 tests, 9,456 pass, 0 fail) and under `CI=true` (9,459 tests, 9,456 pass, 0 fail); only docs change from there to HEAD. `npm run bundle:check` is clean: 129 skills checked, 0 problems. Both are document-only records. **Superseded:** cycle 7's `34fce3b7e` changed a test, so this run no longer covers the code head; the final-head run is recorded under QA Cycle 7.
 - **Criterion 7 probe.** CR-4 was reverted at all four sites (back to `MAIN=$(cd "$(git rev-parse --git-common-dir)/.." && pwd -P)`) and `tick-in-pr-batch-blocks.test.mjs` was run: 22 of 22 pass. SKILL.md was then restored from a snapshot. **No test holds CR-4.** Closing criterion 7 needs a new test that goes red without the derivation. That is a code change, so it re-enters QA at 5a as cycle 7, past the owner's one-cycle grant. The run is held for the owner's decision.
 
 Step 8a (fix-and-recheck) did not apply, because two findings are open. Per Step 7's gaps rule the run halts at 7. On resume, a document-only fix (recording the remote run and an existing test's red on revert) resumes at 7. A new test is a code change, and that re-enters QA at 5a.
@@ -234,6 +234,21 @@ The owner chose "grant 1 cycle". `grant-qa-cycles.sh` restored the lock from the
 - **PC-2, the stale QA Testing Results.** qa-fix may not edit that section; it belongs to `/qa-task`. This cycle's `/qa-task` run rewrites it from gate 6, and cycles 2 to 5 skipped that update because they did not run through `/qa-task`.
 **PR Review**: ✅ APPROVE — `task.336.pr-review.2.develop-batch-ticks-inside-the-item-pr.md` (conformance lens only, `--no-code`, no findings)
 **Loop exit**: gate PASS with no open entry → 5c (route 1) → APPROVE → Step 7
+**Action**: Proceeding to 5c
+
+### Re-entry — 2026-12-03 (after finalise run 1)
+
+The owner chose "grant one more cycle". The CR-4 test was committed (`34fce3b7e`), then `advance-pipeline-lock.sh --halt --reason dod-gaps-code-fix --step 7` turned the step-7 lock into a snapshot, and `reenter-qa-after-finalise.sh` re-entered QA at 5a: one commit outside the task directory since gate 6's head, `qa_max_cycles=8` (base 6, the script's `max(existing, base + 2)`), `report_entries=6`.
+
+### QA Cycle 7 — 2026-12-03
+**Gate Result**: PASS (gate.7, 95/100), from a real `/qa-task` run scoped to the one changed test file; read-back clean
+**Issues Found**: none open. One advisory cleanup, CR-1 (low/medium): the CR-4 test scans the six named blocks, not every block
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (no traceability matrix; direct tools)
+**Fix**: closes finalise run 1's criterion-7 gap. New test "each block that derives the main tree HALTs outside a repository, never reading it as / (CR-4)" in `shared/resources/tests/tick-in-pr-batch-blocks.test.mjs`. Mutation proof: CR-4 reverted at all four SKILL.md sites → exactly this test red (22 pass, 1 fail) → restored from a `cp` snapshot → 23/23 green.
+**PR Review**: ⚠️ CONCERNS — `task.336.pr-review.3.develop-batch-ticks-inside-the-item-pr.md` (conformance lens only; PC-1 and PC-3 medium trail/consistency, PC-2 low; no coverage finding). All three are document-only and are fixed in this entry, in the task's `pr_number: 1004`, and in the superseded note under Step 7's gaps.
+**Loop exit**: gate PASS → 5c (route 1) → CONCERNS with no open coverage finding → Step 7
 **Action**: Proceeding to 5c
 
 ---

@@ -13,6 +13,7 @@ updated: 2026-12-03
 assignee: Claude
 estimated_effort_hours: 8
 github_issue: 971
+pr_number: 1004
 ---
 
 # Technical Task: develop-batch ticks inside the item's own PR
