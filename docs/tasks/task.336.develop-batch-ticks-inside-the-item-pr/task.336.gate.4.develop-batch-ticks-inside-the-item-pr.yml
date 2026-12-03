@@ -4,7 +4,7 @@ task_title: 'develop-batch ticks inside the item PR'
 gate: CONCERNS
 status_reason: 'T336-CR-7 is closed in the SKILL.md: every batch force-push and printed recovery is pinned. The cycle-4 refute pass found that the race tests do not hold the pin at the push sites. With all three pushes reverted to bare leases, the tests still passed, because nothing refreshed the worktree''s tracking ref after the race. The 1a ancestry HALT also still listed the base''s commits as the item''s own.'
 reviewer: 'QA Engineer'
-head: '86e8d7ef4'
+head: '86e8d7ef4066695007edff84e1bb8a67501b5825'
 updated: '2026-12-03T00:12:00Z'
 
 top_issues:

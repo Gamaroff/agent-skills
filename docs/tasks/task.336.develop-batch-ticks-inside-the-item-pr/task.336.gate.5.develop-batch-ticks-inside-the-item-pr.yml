@@ -4,7 +4,7 @@ task_title: 'develop-batch ticks inside the item PR'
 gate: PASS
 status_reason: 'T336-CR-8 and T336-CR-9 are closed. The cycle-5 refute pass over the whole in-PR tick flow found no defects. In a temporary copy, reverting each push site to a bare lease failed exactly one test per site, and reverting the 1a listing failed the 1a resume test. The advisories left (source filter, id-miss writes, develop-next parity) are low and recorded as future work.'
 reviewer: 'QA Engineer'
-head: 'bc0c2630b'
+head: 'bc0c2630bee700a6974c3562012ed66b5ddb2eab'
 updated: '2026-12-03T00:25:00Z'
 
 top_issues: []

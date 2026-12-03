@@ -4,7 +4,7 @@ task_title: 'develop-batch ticks inside the item PR'
 gate: CONCERNS
 status_reason: 'T336-CR-5 is closed: Step 3.1 checks that origin is an ancestor of HEAD and pins its lease. The cycle-3 refute pass found one medium. Every push-failure HALT in the batch skill printed a recovery command with a bare --force-with-lease. After a refresh that command matches whatever origin holds, so it deletes a commit pushed in flight (reproduced).'
 reviewer: 'QA Engineer'
-head: 'e0ccc061d'
+head: 'e0ccc061dfea7812403f2028901c2a9249f9e7d4'
 updated: '2026-12-02T23:58:00Z'
 
 top_issues:
