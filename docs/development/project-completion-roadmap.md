@@ -20,7 +20,7 @@ finished work. Rules:
 §"Registry fallback frontier".
 
 Add a phase only to express *sequencing* the registries cannot: a deliberate order, a dependency
-chain, a human gate. Phase 28 is open (opened 2026-12-01): T326, T334, T338, T336, T340, T339, T315, T316, T343, T344, T345, T346.
+chain, a human gate. Phase 28 is open (opened 2026-12-01): T326, T334, T338, T336, T340, T339, T315, T316, T343, T344, T345, T346, T349, T350.
 
 > ⚠️ **A phase costs upkeep that a registry row does not, and the cost is not obvious.** Roadmap rows
 > are matched on the **checkbox alone** — they do **not** consult the target document's frontmatter.
@@ -88,6 +88,9 @@ registry's priority-then-number order, which would run T334 first and put T326 s
 6. **Task 335's gate 7 follow-ups (added 2026-12-01).** T344, T345 and T346 are Low and independent.
    T344 and T346 edit `tick-in-pr.js`, as T336 does, so they rank after it and the second to merge
    rebases.
+7. **Task 336's gate 7 follow-ups (added 2026-12-03).** T349 (develop-batch: CR-1, CR-2, CR-3) and
+   T350 (develop-next lease pinning) are Low. T350 edits the HALT lines T345 rewrites, so it carries
+   `deps: T345`.
 
 **T348 runs first (added 2026-12-01, on the owner's request).** A consumer is blocked: its history
 file's live Change Log is newest-first and the first of three tables, and `roadmap-tick.js` refuses
@@ -95,7 +98,7 @@ both. T348 edits the same `--change-log` parsing in `main` as T343, so whichever
 rebases.
 
 T210 waits on a real Mac and sits under "Deferred / human-gated". The rows are independent except
-T316. **Tick each row `[x]` when its task is accepted, and archive the phase at close.**
+T316 and T350. **Tick each row `[x]` when its task is accepted, and archive the phase at close.**
 
 - [x] **T326** Task 320's accepted residual is closed · deps: none · touches: test-harness~, bundles~ · /develop-task docs/tasks/task.326.task-320-accepted-residual/task.326.task-320-accepted-residual.md — ✅ **accepted + merged** ([PR #996](https://github.com/Gamaroff/agent-skills/pull/996), `92ca45dc1` · QA PASS 100/100 · CI 6/6 green)
 - [x] **T348** roadmap-tick writes to a newest-first Change Log and a named table · deps: none · touches: orchestrators~, docs-config~, test-harness~, bundles~ · /develop-task docs/tasks/task.348.roadmap-tick-newest-first-change-log/task.348.roadmap-tick-newest-first-change-log.md — ✅ **accepted + merged** ([PR #999](https://github.com/Gamaroff/agent-skills/pull/999), `f7b688b6` · QA PASS 100/100 · CI 6/6)
@@ -110,6 +113,8 @@ T316. **Tick each row `[x]` when its task is accepted, and archive the phase at 
 - [ ] **T344** tick-in-pr refuses a --base or --branch that is not a branch name · deps: none · touches: test-harness~, bundles~ · /develop-task docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md
 - [ ] **T345** develop-next's divergence HALT marks pre-rebase copies · deps: none · touches: orchestrators~, test-harness~ · /develop-task docs/tasks/task.345.develop-next-divergence-halt-listing/task.345.develop-next-divergence-halt-listing.md
 - [ ] **T346** tick-in-pr reads every registry PR note · deps: none · touches: selection~, test-harness~, bundles~ · /develop-task docs/tasks/task.346.tick-in-pr-registry-notes-and-resume-tests/task.346.tick-in-pr-registry-notes-and-resume-tests.md
+- [ ] **T349** develop-batch in-PR tick hardening · deps: none · touches: orchestrators~, test-harness~ · /develop-task docs/tasks/task.349.develop-batch-in-pr-tick-hardening/task.349.develop-batch-in-pr-tick-hardening.md
+- [ ] **T350** develop-next pins every force-push lease to the SHA it checked · deps: T345 · touches: orchestrators~, test-harness~ · /develop-task docs/tasks/task.350.develop-next-pinned-lease/task.350.develop-next-pinned-lease.md
 
 ## Deferred / human-gated
 
@@ -320,3 +325,4 @@ fallback (T99–T105, T107) have no row here and that is correct; do not backfil
 | 2026-12-02 | **T334 accepted + merged — PR #1002** The security probe's `fence:` form takes a repeatable `--bind TOKEN=VALUE`, so a fenced block with several substituted inputs can be probed. A placeholder left unbound now declines `unbound-placeholder`, and a malformed bind declines `bad-bind`. Five QA gates closed nine findings (final PASS 95/100). `/finalise` accepted on its second run, after the owner approved rewording criterion #6. |
 | 2026-12-02 | **T338 accepted + merged — PR #1003** `red-first.js tap` keeps every skipped or todo entry out of base subtraction, so a subtest declared after a runtime `t.skip()` is listed and needs a proof. QA 1 cycle (PASS 100), 5c APPROVE, DoD accepted 7/7. |
 | 2026-12-03 | **T336 accepted + merged — PR #1004** `/develop-batch` now honours `tickVia: in-task-pr`: each item's tick is the last commit of its own PR, written in its worktree, so a batch of N items costs N PRs, not 2N. 7 QA cycles (gate 7 PASS 95/100), 5c CONCERNS doc-only fixed, DoD run 2 accepted 8/8; `npm run ci` green on the LAN server. |
+| 2026-12-03 | **T349 and T350 added to Phase 28** on the owner's request: task 336's gate 7 follow-ups, ranked last as group 7. T349 closes develop-batch's CR-1, CR-2 and CR-3. T350 pins develop-next Step 3's force-push leases and carries `deps: T345`, because both edit the same HALT lines. |
