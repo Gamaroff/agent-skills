@@ -159,8 +159,9 @@ $ git log --oneline --cherry-mark --right-only origin/feature...HEAD
 ### Target Architecture
 
 - The two listing lines become:
-  - `git log --oneline --cherry-mark --left-only "origin/$BRANCH...HEAD" "^origin/$BASE"` under
-    `Only on origin/$BRANCH:`
+  - `git log --oneline --cherry-mark --left-only "origin/$BRANCH...HEAD"` under
+    `Only on origin/$BRANCH:` (QA cycle 1, T345-QA-1: the `^origin/$BASE` this line first carried
+    hid the base from the comparison, so a copy the base already holds read `+`)
   - `git log --oneline --cherry-mark --right-only "origin/$BRANCH...HEAD" "^origin/$BASE"` under
     `Only on local $BRANCH:`
 - Keeping the two headings keeps the owner's question per side ("what is only on origin?") and keeps
@@ -193,7 +194,9 @@ $ git log --oneline --cherry-mark --right-only origin/feature...HEAD
   automatic re-entry of the refusal block's fetch, rebase and push.
 - ❌ Changing when the HALT fires. The ancestry check stays exactly as it is; only what it prints
   changes.
-- ❌ `/develop-batch`. It has no in-PR tick block today; task 336 adds one and can reuse this listing.
+- ❌ `/develop-batch`. Its divergence HALTs (`skills/develop-batch/SKILL.md`, the rebase block and the
+  in-PR tick block task 336 added) keep the unmarked listing; applying this one there is a follow-up
+  (QA cycle 1, T345-QA-3: this line first said develop-batch had no in-PR tick block).
 - ❌ Any other gate 7 future item (CR-305, CR-204, ref-name validation, the develop-batch block test).
 
 ## 5. Breaking Changes
@@ -327,6 +330,27 @@ the listing misleads.
 
 **Forward fix:** wording problems in the HALT message are fixed forward.
 
+## QA Testing Results
+
+**QA Status**: CONCERNS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-03
+**Quality Score**: 80/100
+**Gate Decision**: CONCERNS
+
+### QA Report
+- **Full Report**: [task.345.qa.1.develop-next-divergence-halt-listing.md](./task.345.qa.1.develop-next-divergence-halt-listing.md)
+- **Gate File**: [task.345.gate.1.develop-next-divergence-halt-listing.yml](./task.345.gate.1.develop-next-divergence-halt-listing.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 28
+- **Phases Verified**: 3/3
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+Two medium findings, both reproduced: an already-upstreamed pre-rebase copy lists as `+` on origin (T345-QA-1), and a failed listing meets the force-push rule vacuously (T345-QA-2). One low: the Out of Scope line about develop-batch is stale (T345-QA-3).
+
 ## Change Log
 
 <!-- change-log-start -->
@@ -338,6 +362,8 @@ the listing misleads.
 | 2026-12-03 | 1.2 | Review passed (9/10): the CR-601 test's pinned HALT phrase added to the plan's test edits; line anchors re-measured (+17); proposed `git log` forms re-run in a scratch repo | review-task |
 |            |     | Status → ready-for-development | review-task |
 | 2026-12-03 |  | Implemented — 3 files (SKILL.md listing + HALT + 2 comments, block test, CHANGELOG), 2 tests tightened, 3 mutations proven | develop |
+| 2026-12-03 |  | QA gate CONCERNS (80/100) — 3 findings | qa-task |
+| 2026-12-03 |  | QA findings fixed — cycle 1, 3 findings (origin list compared with the base, listing failures HALT, scope line corrected), 2 tests added | qa-fix |
 
 <!-- change-log-end -->
 

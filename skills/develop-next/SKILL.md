@@ -485,11 +485,17 @@ Every command below branches on `VCS` (resolved in Step 0). The GitHub path is u
          # only origin has were pushed from outside, and ticking on them would merge them unreviewed
          # (QA cycle 6, CR-601).
          if ! git merge-base --is-ancestor "origin/$BRANCH" HEAD; then
-           # `=` marks a commit with an equivalent on the other side, `+` one without; the base's own
-           # commits are left out, since the rebase brought them in and the base already holds them (CR-701).
-           echo "Only on origin/$BRANCH:"; git log --oneline --cherry-mark --left-only "origin/$BRANCH...HEAD" "^origin/$BASE"
-           echo "Only on local $BRANCH:"; git log --oneline --cherry-mark --right-only "origin/$BRANCH...HEAD" "^origin/$BASE"
-           echo "HALT: origin/$BRANCH carries commits local $BRANCH lacks — nothing ticked. If every origin line is marked = (the pre-rebase copies of local commits: a rebase that was never pushed), the owner force-pushes local with --force-with-lease to origin/$BRANCH and re-runs; a line marked + on origin is a commit someone else pushed, and it needs review first"
+           # `=` marks a commit with an equivalent on the other side, `+` one without. The origin list is
+           # compared with all of local, base included, so a pre-rebase copy the rebase dropped because the
+           # base already holds it still reads `=`. The local list leaves the base's own commits out, since
+           # the rebase brought them in (CR-701; task.345 QA cycle 1). A listing git cannot produce HALTs on
+           # its own: an empty origin list would read as "every line is =" (T345-QA-2).
+           ORIGIN_ONLY=$(git log --oneline --cherry-mark --left-only "origin/$BRANCH...HEAD") \
+             && LOCAL_ONLY=$(git log --oneline --cherry-mark --right-only "origin/$BRANCH...HEAD" "^origin/$BASE") \
+             || { echo "HALT: origin/$BRANCH carries commits local $BRANCH lacks — nothing ticked, and git log could not list the two sides (its error is above): compare them by hand before any force-push"; exit 1; }
+           echo "Only on origin/$BRANCH:"; printf '%s\n' "$ORIGIN_ONLY"
+           echo "Only on local $BRANCH:"; [ -z "$LOCAL_ONLY" ] || printf '%s\n' "$LOCAL_ONLY"
+           echo "HALT: origin/$BRANCH carries commits local $BRANCH lacks — nothing ticked. If every origin line is marked = (pre-rebase copies of commits local or the base already holds: a rebase that was never pushed), the owner force-pushes local with --force-with-lease to origin/$BRANCH and re-runs; a line marked + on origin is a commit someone else pushed, and it needs review first"
            exit 1
          fi
          # Before the tick: has the base changed the tick file since this branch left it? Only

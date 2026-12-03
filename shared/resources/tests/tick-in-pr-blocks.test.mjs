@@ -428,6 +428,63 @@ test("the tick block on `none` with commits pushed to origin from elsewhere: HAL
   assert.equal(f.state().tickCommit, undefined);
 });
 
+test("the divergence listing marks a pre-rebase copy the base already holds `=`, and an outside push `+`, in one origin list (task.345 QA cycle 1, T345-QA-1)", (t) => {
+  const f = fixture(t);
+  // A second branch commit whose change the base then takes too: the rebase drops it.
+  writeFileSync(join(f.wt, "up.txt"), "upstreamed\n");
+  f.g("add", "up.txt");
+  f.g("commit", "-q", "-m", "already");
+  f.g("push", "-q", "origin", `HEAD:${BRANCH}`);
+  f.advanceBase(
+    (o) => writeFileSync(join(o, "up.txt"), "upstreamed\n"),
+    "base takes it",
+  );
+  // Someone else pushes to the branch, then the local rebase runs and is never pushed.
+  const other = join(f.dir, "outsider");
+  git(f.dir, "clone", "-q", "-b", BRANCH, f.up, other);
+  writeFileSync(join(other, "more.txt"), "pushed from elsewhere\n");
+  git(other, "add", "more.txt");
+  git(other, "commit", "-q", "-m", "outside");
+  git(other, "push", "-q", "origin", BRANCH);
+  f.g("fetch", "-q", "origin");
+  f.g("rebase", "-q", "origin/develop");
+  const rebased = f.g("rev-parse", "HEAD");
+  f.writeTickFiles();
+  const r = f.sh(bind(blocks().tick));
+  assert.equal(r.code, 1, r.out + r.err);
+  // Exactly these three origin lines, newest first: the outside commit is the only `+`.
+  assert.match(
+    r.out,
+    /Only on origin\/feature\/task\.1\.x:\n\+ [0-9a-f]+ outside\n= [0-9a-f]+ already\n= [0-9a-f]+ work\nOnly on local/,
+  );
+  assert.match(
+    r.out,
+    /Only on local feature\/task\.1\.x:\n= [0-9a-f]+ work\nHALT:/,
+  );
+  assert.equal(f.g("rev-parse", "HEAD"), rebased, "nothing ticked");
+});
+
+test("the divergence listing HALTs on its own when git log cannot list a side — never the force-push advice over an empty list (task.345 QA cycle 1, T345-QA-2)", (t) => {
+  const f = fixture(t);
+  writeFileSync(join(f.wt, "more.txt"), "pushed from elsewhere\n");
+  f.g("add", "more.txt");
+  f.g("commit", "-q", "-m", "outside");
+  f.g("push", "-q", "origin", `HEAD:${BRANCH}`);
+  f.g("reset", "-q", "--hard", "HEAD^"); // local lags origin
+  const work = f.g("rev-parse", "HEAD");
+  f.writeTickFiles();
+  // A base whose remote ref does not exist: the local listing's `^origin/$BASE` fails.
+  const r = f.sh(bind(blocks().tick, { "{baseBranch}": "no-such-base" }));
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.match(
+    r.out,
+    /HALT: origin\/feature\/task\.1\.x carries commits local feature\/task\.1\.x lacks — nothing ticked, and git log could not list the two sides/,
+  );
+  assert.doesNotMatch(r.out, /--force-with-lease/);
+  assert.doesNotMatch(r.out, /Only on origin/);
+  assert.equal(f.g("rev-parse", "HEAD"), work, "nothing ticked");
+});
+
 test("the tick block on a resume (`on-branch`): no second tick, no commit, tickCommit kept", (t) => {
   const f = fixture(t);
   f.writeTickFiles();
