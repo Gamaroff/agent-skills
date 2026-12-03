@@ -417,7 +417,7 @@ test("the tick block on `none` with commits pushed to origin from elsewhere: HAL
   );
   assert.match(
     r.out,
-    /a line marked \+ on origin is a commit someone else pushed, and it needs review first/,
+    /A line marked \+ has no copy among local's own commits — an outside push, a merge, or a commit the base took in another form — and it needs review first/,
   );
   assert.equal(f.g("rev-parse", "HEAD"), work, "no fast-forward, no tick");
   assert.equal(
@@ -428,7 +428,7 @@ test("the tick block on `none` with commits pushed to origin from elsewhere: HAL
   assert.equal(f.state().tickCommit, undefined);
 });
 
-test("the divergence listing marks a pre-rebase copy the base already holds `=`, and an outside push `+`, in one origin list (task.345 QA cycle 1, T345-QA-1)", (t) => {
+test("the divergence listing marks `=` only for copies of local's own commits: a copy the base already holds reads `+`, beside an outside push (task.345 QA cycle 2, T345-QA-1/T345-QA-4)", (t) => {
   const f = fixture(t);
   // A second branch commit whose change the base then takes too: the rebase drops it.
   writeFileSync(join(f.wt, "up.txt"), "upstreamed\n");
@@ -452,16 +452,67 @@ test("the divergence listing marks a pre-rebase copy the base already holds `=`,
   f.writeTickFiles();
   const r = f.sh(bind(blocks().tick));
   assert.equal(r.code, 1, r.out + r.err);
-  // Exactly these three origin lines, newest first: the outside commit is the only `+`.
+  // Exactly these three origin lines, newest first. `already` has no copy among local's own
+  // commits (the rebase dropped it), so it reads `+`: the safe direction, review asked for.
   assert.match(
     r.out,
-    /Only on origin\/feature\/task\.1\.x:\n\+ [0-9a-f]+ outside\n= [0-9a-f]+ already\n= [0-9a-f]+ work\nOnly on local/,
+    /Only on origin\/feature\/task\.1\.x:\n\+ [0-9a-f]+ outside\n\+ [0-9a-f]+ already\n= [0-9a-f]+ work\nOnly on local/,
   );
   assert.match(
     r.out,
     /Only on local feature\/task\.1\.x:\n= [0-9a-f]+ work\nHALT:/,
   );
   assert.equal(f.g("rev-parse", "HEAD"), rebased, "nothing ticked");
+});
+
+test("an outside commit whose patch matches a base commit the base later reverted reads `+`, never `=` (task.345 QA cycle 2, T345-QA-4)", (t) => {
+  const f = fixture(t);
+  f.advanceBase(
+    (o) => writeFileSync(join(o, "feature.txt"), "feature\n"),
+    "feature",
+  );
+  f.advanceBase((o) => rmSync(join(o, "feature.txt")), "revert feature");
+  // Someone else re-applies the same change on the branch; local rebases and never pushes.
+  const other = join(f.dir, "outsider");
+  git(f.dir, "clone", "-q", "-b", BRANCH, f.up, other);
+  writeFileSync(join(other, "feature.txt"), "feature\n");
+  git(other, "add", "feature.txt");
+  git(other, "commit", "-q", "-m", "reapply feature");
+  git(other, "push", "-q", "origin", BRANCH);
+  f.g("fetch", "-q", "origin");
+  f.g("rebase", "-q", "origin/develop");
+  const rebased = f.g("rev-parse", "HEAD");
+  f.writeTickFiles();
+  const r = f.sh(bind(blocks().tick));
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.match(
+    r.out,
+    /Only on origin\/feature\/task\.1\.x:\n\+ [0-9a-f]+ reapply feature\n= [0-9a-f]+ work\nOnly on local/,
+  );
+  assert.equal(f.g("rev-parse", "HEAD"), rebased, "nothing ticked");
+  assert.ok(!existsSync(join(f.wt, "feature.txt")), "local lacks the change");
+});
+
+test("the divergence listing HALTs on its own when origin moved only onto base commits — an empty origin list never draws the force-push advice (task.345 QA cycle 2)", (t) => {
+  const f = fixture(t);
+  const work = f.g("rev-parse", "HEAD");
+  f.advanceBase(
+    (o) => writeFileSync(join(o, "elsewhere.txt"), "moved\n"),
+    "elsewhere",
+  );
+  // origin's branch is reset to the newer base: nothing on it lies outside origin/develop.
+  f.g("fetch", "-q", "origin");
+  f.g("push", "-q", "-f", "origin", `origin/develop:refs/heads/${BRANCH}`);
+  f.writeTickFiles();
+  const r = f.sh(bind(blocks().tick));
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.match(
+    r.out,
+    /HALT: origin\/feature\/task\.1\.x carries commits local feature\/task\.1\.x lacks — nothing ticked, and they could not be listed outside origin\/develop/,
+  );
+  assert.doesNotMatch(r.out, /--force-with-lease/);
+  assert.doesNotMatch(r.out, /Only on origin/);
+  assert.equal(f.g("rev-parse", "HEAD"), work, "nothing ticked");
 });
 
 test("the divergence listing HALTs on its own when git log cannot list a side — never the force-push advice over an empty list (task.345 QA cycle 1, T345-QA-2)", (t) => {
@@ -478,7 +529,7 @@ test("the divergence listing HALTs on its own when git log cannot list a side �
   assert.equal(r.code, 1, r.out + r.err);
   assert.match(
     r.out,
-    /HALT: origin\/feature\/task\.1\.x carries commits local feature\/task\.1\.x lacks — nothing ticked, and git log could not list the two sides/,
+    /HALT: origin\/feature\/task\.1\.x carries commits local feature\/task\.1\.x lacks — nothing ticked, and they could not be listed outside origin\/no-such-base/,
   );
   assert.doesNotMatch(r.out, /--force-with-lease/);
   assert.doesNotMatch(r.out, /Only on origin/);

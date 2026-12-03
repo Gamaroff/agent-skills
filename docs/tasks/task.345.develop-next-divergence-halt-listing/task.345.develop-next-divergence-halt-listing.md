@@ -159,16 +159,19 @@ $ git log --oneline --cherry-mark --right-only origin/feature...HEAD
 ### Target Architecture
 
 - The two listing lines become:
-  - `git log --oneline --cherry-mark --left-only "origin/$BRANCH...HEAD"` under
-    `Only on origin/$BRANCH:` (QA cycle 1, T345-QA-1: the `^origin/$BASE` this line first carried
-    hid the base from the comparison, so a copy the base already holds read `+`)
+  - `git log --oneline --cherry-mark --left-only "origin/$BRANCH...HEAD" "^origin/$BASE"` under
+    `Only on origin/$BRANCH:` (QA cycle 2, T345-QA-4: QA cycle 1 dropped this exclusion so a copy
+    the base already holds would read `=`, but then an outside commit matching any base commit read
+    `=` too and drew the force-push advice; the exclusion is restored, and such a copy reads `+`,
+    which only asks for review)
   - `git log --oneline --cherry-mark --right-only "origin/$BRANCH...HEAD" "^origin/$BASE"` under
     `Only on local $BRANCH:`
 - Keeping the two headings keeps the owner's question per side ("what is only on origin?") and keeps
   both tests' heading anchors. Each line now starts with `=` or `+`.
 - The HALT message reads the markers: a list where every origin line is `=` is an unpushed rebase,
-  and the owner force-pushes; a `+` line on the origin side is a commit nobody on this side made,
-  and it needs review first.
+  and the owner force-pushes; a `+` line on the origin side has no copy among local's own commits
+  (an outside push, a merge, or a commit the base took in another form), and it needs review first.
+  An empty origin list HALTs on its own (QA cycle 2).
 - **Why excluding `origin/$BASE` is safe.** The unpushed rebase was onto `origin/$BASE`, so every
   base commit it brought in is reachable from that ref. A commit hidden on the origin side is one the
   base already holds, so it was reviewed when it reached the base. If the local `origin/$BASE` ref is
@@ -332,24 +335,24 @@ the listing misleads.
 
 ## QA Testing Results
 
-**QA Status**: CONCERNS
+**QA Status**: FAIL
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-03
 **Quality Score**: 80/100
-**Gate Decision**: CONCERNS
+**Gate Decision**: FAIL
 
 ### QA Report
-- **Full Report**: [task.345.qa.1.develop-next-divergence-halt-listing.md](./task.345.qa.1.develop-next-divergence-halt-listing.md)
-- **Gate File**: [task.345.gate.1.develop-next-divergence-halt-listing.yml](./task.345.gate.1.develop-next-divergence-halt-listing.yml)
+- **Full Report**: [task.345.qa.2.develop-next-divergence-halt-listing.md](./task.345.qa.2.develop-next-divergence-halt-listing.md)
+- **Gate File**: [task.345.gate.2.develop-next-divergence-halt-listing.yml](./task.345.gate.2.develop-next-divergence-halt-listing.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 28
+- **Tests Executed**: 30
 - **Phases Verified**: 3/3
-- **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+- **Critical Issues**: 1
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: FAIL, Maintainability: PASS
 
 ### Key Findings
-Two medium findings, both reproduced: an already-upstreamed pre-rebase copy lists as `+` on origin (T345-QA-1), and a failed listing meets the force-push rule vacuously (T345-QA-2). One low: the Out of Scope line about develop-batch is stale (T345-QA-3).
+Cycle 1's fix for T345-QA-1 compares the origin list with the base, so an outside commit whose patch matches a base commit reads `=` and the HALT advises a force-push that discards it (T345-QA-4, HIGH, reproduced). The `+` wording also overclaims (T345-QA-5, low). T345-QA-2 and T345-QA-3 are fixed.
 
 ## Change Log
 
@@ -364,6 +367,9 @@ Two medium findings, both reproduced: an already-upstreamed pre-rebase copy list
 | 2026-12-03 |  | Implemented — 3 files (SKILL.md listing + HALT + 2 comments, block test, CHANGELOG), 2 tests tightened, 3 mutations proven | develop |
 | 2026-12-03 |  | QA gate CONCERNS (80/100) — 3 findings | qa-task |
 | 2026-12-03 |  | QA findings fixed — cycle 1, 3 findings (origin list compared with the base, listing failures HALT, scope line corrected), 2 tests added | qa-fix |
+| 2026-12-03 |  | QA gate FAIL (80/100) — 2 findings | qa-task |
+|            |     | Status → in-progress | qa-task |
+| 2026-12-03 |  | QA findings fixed — cycle 2, 2 findings (origin-list exclusion restored, empty list HALTs, `+` wording scoped), 2 tests added; Status → ready-for-review | qa-fix |
 
 <!-- change-log-end -->
 

@@ -76,9 +76,30 @@ comparison widens. The local list keeps the exclusion (CR-701).
 
 **Testing**: suite 30/0. Mutation: `^origin/$BASE` restored on the origin line → the new test red (29/1), restored.
 
+### Iteration 2
+
+**QA Reopening Reason**: QA cycle 2 (T345-QA-4, bug 3): comparing the origin list with the base let
+an outside commit matching any base commit read `=` and draw the force-push advice.
+
+**Revised Approach**: Iteration 1 is reverted. The origin line excludes `origin/$BASE` again, so `=`
+means a copy of one of local's own commits. An already-upstreamed copy now reads `+` on purpose: a
+false `+` only asks for review, a false `=` advises a force-push. The bug's actual defect, the HALT
+calling every `+` "a commit someone else pushed", is fixed in the wording: a `+` line "has no copy
+among local's own commits — an outside push, a merge, or a commit the base took in another form —
+and it needs review first" (T345-QA-5).
+
+**Files Modified**: `skills/develop-next/SKILL.md` (origin line, comment, HALT `+` clause);
+`shared/resources/tests/tick-in-pr-blocks.test.mjs` (the cycle-1 test now asserts `+ already`; CR-601
+regex on the new wording); `CHANGELOG.md`, task § Target Architecture.
+
+**Testing**: suite 32/0. Mutation: exclusion dropped from the origin line → this test and the
+reverted-base test red (29/3 with the empty-list test), restored.
+
 ## Status History
 
 | Date | Status | Changed By | Notes |
 | ---- | ------ | ---------- | ----- |
 | 2026-12-03 | New | qa-task | Found by task.345.qa.1.develop-next-divergence-halt-listing.md |
 | 2026-12-03 | Ready for QA | qa-fix | Fix cycle 1 |
+| 2026-12-03 | Reopened | qa-task | Not fixed by task.345.qa.2.develop-next-divergence-halt-listing.md — remedy unsafe (T345-QA-4) |
+| 2026-12-03 | Ready for QA | qa-fix | Fix cycle 2 — exclusion restored, + wording scoped |

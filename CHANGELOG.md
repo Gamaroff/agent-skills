@@ -9,9 +9,10 @@ All notable changes to this project will be documented in this file. Format foll
 - **`/develop-next`'s divergence HALT marks pre-rebase copies `=` and outside commits `+`, and no
   longer lists the base's commits (task 345).** When the in-PR tick block finds `origin/<branch>`
   ahead of local, both lists now come from `git log --cherry-mark --left-only` / `--right-only` over
-  `origin/<branch>...HEAD`, with `origin/<base>` excluded from the local list. After an unpushed
-  rebase every line reads `=`, including a copy the rebase dropped because the base already holds it;
-  a commit someone else pushed reads `+` on the origin side. A listing git cannot produce HALTs with
+  `origin/<branch>...HEAD`, with `origin/<base>` excluded from both. `=` on the origin side means a
+  copy of one of local's own commits, so after an unpushed rebase every line reads `=`; a line with no
+  such copy (an outside push, a merge, or a commit the base took in another form) reads `+` and asks
+  for review before any force-push. A listing git cannot produce, or an empty origin list, HALTs with
   its own message instead of the force-push advice. The HALT condition is unchanged.
   Two comments that blamed a refused `drop` for leaving local behind origin now name a crash after a
   successful one.
