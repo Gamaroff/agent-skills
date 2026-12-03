@@ -11,7 +11,7 @@
 #
 # Options: --run SCRIPT   --host USER@HOST   --timeout-min N   --reap DAYS   --unlock
 #          --prune-images   -h|--help
-# Environment: TEST_REMOTE_HOST (default ci@192.168.1.249), TEST_REMOTE_TIMEOUT_MIN (default 30),
+# Environment: TEST_REMOTE_HOST (default ci@192.168.1.249), TEST_REMOTE_TIMEOUT_MIN (default 30; 75 with --run ci),
 #              TEST_REMOTE_LOCK_MARGIN_MIN (default 10), TEST_LOCAL=1 (run here; the only way to
 #              run locally).
 #
@@ -34,7 +34,8 @@ REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 source "$REPO_ROOT/scripts/remote-test/server-lib.sh"
 
 HOST="${TEST_REMOTE_HOST:-ci@192.168.1.249}"
-TIMEOUT_MIN="${TEST_REMOTE_TIMEOUT_MIN:-30}"
+# Empty until the scripts are known: the default depends on them (see below).
+TIMEOUT_MIN="${TEST_REMOTE_TIMEOUT_MIN:-}"
 SCRIPTS=()
 REAP_DAYS=""
 UNLOCK=0
@@ -92,6 +93,19 @@ while [ $# -gt 0 ]; do
 done
 
 [[ "$HOST" =~ ^[A-Za-z0-9._@:-]+$ && "$HOST" != -* ]] || usage_error "host '$HOST' is not a plain USER@HOST"
+# The default limit fits the longest script asked for (obs #214). `ci` is the merge gate (ci:fast
+# plus eval:all, validate:all and the lint lanes); on the server it takes 40-60 minutes, and a 30
+# minute default killed it twice mid-suite with no test failed. --timeout-min and
+# TEST_REMOTE_TIMEOUT_MIN still win.
+if [ -z "$TIMEOUT_MIN" ]; then
+  TIMEOUT_MIN=30
+  # The length guard keeps an empty array from tripping `set -u` on bash 3.2.
+  if [ "${#SCRIPTS[@]}" -gt 0 ]; then
+    for s in "${SCRIPTS[@]}"; do
+      [ "$s" = ci ] && TIMEOUT_MIN=75
+    done
+  fi
+fi
 # At most four digits, and base 10: a leading zero ("08") is invalid octal to bash arithmetic.
 [[ "$TIMEOUT_MIN" =~ ^[0-9]{1,4}$ && "$((10#$TIMEOUT_MIN))" -gt 0 ]] || usage_error "timeout '$TIMEOUT_MIN' must be a positive whole number of minutes (1 to 9999)"
 TIMEOUT_MIN=$((10#$TIMEOUT_MIN))
