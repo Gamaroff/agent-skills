@@ -35,6 +35,14 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Fixed
 
+- **The docs-only CI skip templates and guard close task 324's open items (task 339).** `is_docs` in
+  both `classify-changes.sh` templates now gives bash's answer when sourced into zsh (it read every
+  path as code), through `emulate -L sh` local to the function. The guard `check-ci-skip.mjs` reads
+  a pattern name in any case only in an `env:` map, so a `with:` input `docs_patterns` is no longer
+  refused; a key such as `DOCS_PATTERNS-x` is told it is not the exact name instead of to "write it
+  in upper case"; and `LIMITS` and the runbook state that rules 4 and 5 assume a Linux or macOS
+  runner.
+
 - **`npm run test:remote -- --run ci` no longer times out by default (obs #214).** The route's default
   limit was 30 minutes, sized for `ci:fast`, and the full `ci` merge gate takes 40-60 minutes on the
   server. It was killed mid-suite twice, with no test failed. The default is now 75 minutes whenever

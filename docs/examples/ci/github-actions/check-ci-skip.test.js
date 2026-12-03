@@ -658,6 +658,68 @@ test("exit 2: a pattern name spelt in any case but upper, as a key at any env: l
   }
 });
 
+// A key named like the variable but not it gets a message true of it: it is already upper case, so
+// "write it in upper case" would be false (TASK-324-QA-28, task 339).
+test("exit 2: DOCS_PATTERNS-x as an env: key is not the exact name, and is not told to use upper case", () => {
+  const r = run({
+    [WF]: withStepEnv(wf(), '          DOCS_PATTERNS-x: "*"\n'),
+  });
+  unreadable(
+    r,
+    /is a key named like the variable but not the exact name DOCS_PATTERNS or CODE_PATTERNS \(DOCS_PATTERNS-x\)/,
+  );
+  assert.doesNotMatch(r.out, /upper case/);
+});
+
+// Any case counts only in an env: map, where the name is read without case. A with: input becomes
+// INPUT_<NAME>, never the variable (TASK-324-QA-29, task 339).
+test("a lower-case pattern name as a with: input of a sibling step passes", () => {
+  passes(
+    run({
+      [WF]: withSibling(
+        wf(),
+        '      - name: other\n        uses: x/y@v1\n        with:\n          docs_patterns: "*"\n',
+      ),
+    }),
+  );
+});
+
+test("names that only contain the pattern name pass as classifier env: keys", () => {
+  for (const key of ["MY_DOCS_PATTERNS", "docs_patterns_x"])
+    passes(run({ [WF]: withStepEnv(wf(), `          ${key}: "*"\n`) }));
+});
+
+test("exit 2: a lower-case pattern name in a sibling step's or a container's env: is still refused", () => {
+  unreadable(
+    run({
+      [WF]: withSibling(
+        wf(),
+        '      - name: other\n        env:\n          docs_patterns: "*"\n        run: echo hi\n',
+      ),
+    }),
+    /is spelt docs_patterns/,
+  );
+  unreadable(
+    run({
+      [WF]: wf().replace(
+        "    steps:\n      - id: filter",
+        '    container:\n      image: node:22\n      env:\n        docs_patterns: "*"\n    steps:\n      - id: filter',
+      ),
+    }),
+    /is a key outside an env: mapping \(docs_patterns\)/,
+  );
+});
+
+// The rules' runner assumption is printed with the other limits (TASK-324-QA-27, task 339).
+test("the limits printed with every result state the Linux or macOS runner assumption", () => {
+  const r = run();
+  passes(r);
+  assert.match(
+    r.out,
+    /^note: rules 4 and 5 assume a Linux or macOS runner, as the shipped snippet's ubuntu-latest does/m,
+  );
+});
+
 // A value is searched for the upper-case names only: lower-case text is not the variable (QA-26).
 test("lower-case text in a value of the changes job is not refused", () => {
   passes(
