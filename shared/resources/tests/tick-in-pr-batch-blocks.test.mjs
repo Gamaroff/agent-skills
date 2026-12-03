@@ -352,6 +352,32 @@ test("each batch block HALTs on an unsubstituted input, before any engine runs",
   assert.equal(JSON.stringify(f.state()), before);
 });
 
+test("each block that derives the main tree HALTs outside a repository, never reading it as / (CR-4)", (t) => {
+  const f = fixture(t);
+  const outside = join(f.dir, "not-a-repo");
+  mkdirSync(outside);
+  // The premise: git must refuse here, or the case proves nothing.
+  const probe = f.sh("git rev-parse --git-common-dir", outside);
+  assert.notEqual(
+    probe.code,
+    0,
+    "the probe directory must not be inside a repository",
+  );
+  const deriving = Object.entries(blocks()).filter(([, b]) =>
+    b.includes("--git-common-dir"),
+  );
+  // Non-vacuity floor: the rebase, route, tick and refusal blocks each derive it.
+  assert.ok(
+    deriving.length >= 4,
+    `blocks deriving the main tree: ${deriving.length}`,
+  );
+  for (const [name, b] of deriving) {
+    const r = f.sh(f.bind(b, "T1"), outside);
+    assert.equal(r.code, 1, name);
+    assert.match(r.out, /^HALT: the main tree could not be found$/m, name);
+  }
+});
+
 test("route, bound for develop-batch: answers in-task-pr for a PR on the base", (t) => {
   const f = fixture(t);
   const r = f.sh(f.bind(blocks().route, "T1"), f.wt("T1"));
