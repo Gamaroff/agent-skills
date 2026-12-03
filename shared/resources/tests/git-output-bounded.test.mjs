@@ -1,0 +1,247 @@
+// git-output-bounded — task 351, phase 1.
+//
+// Node's `execFileSync` and `spawnSync` cap a child's output at 1 MiB unless the call sets
+// `maxBuffer`. A repository whose `git ls-files -z` prints more than that made
+// `finalise-rerun-scope.js merge` exit 2 with `spawnSync git ENOBUFS`, and `qa-read-back.js` fail
+// the same way. `doc-links.js` was worse: `spawnSync` reports the overflow as a null status, and
+// its helper turns a null status into `null`, so an oversized listing read as "git said no".
+//
+// Two checks, because each catches what the other cannot:
+//   1. Behaviour — a real repository whose index lists more than 1 MiB of paths, read through the
+//      exported functions that list it.
+//   2. A guard — every git call in shared/resources either sets `maxBuffer` or runs a subcommand
+//      whose output is bounded by construction. The guard's scanner is calibrated on fixtures
+//      first: a guard that has not caught a known-bad call proves nothing.
+
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const require = createRequire(import.meta.url);
+const HERE = dirname(fileURLToPath(import.meta.url));
+const RES = join(HERE, "..");
+
+// ── 1. behaviour ────────────────────────────────────────────────────────────
+
+const ONE_MIB = 1024 * 1024;
+const PATHS = 18000;
+
+/** A repository whose index holds PATHS long names and no working-tree file for any of them. */
+function bigRepo() {
+  const dir = mkdtempSync(join(tmpdir(), "git-bounded-"));
+  const run = (args, input) => {
+    const r = spawnSync("git", args, {
+      cwd: dir,
+      input,
+      encoding: "utf8",
+      maxBuffer: 256 * ONE_MIB,
+    });
+    assert.equal(r.status, 0, `git ${args.join(" ")}: ${r.stderr}`);
+    return r.stdout;
+  };
+  run(["init", "-q"]);
+  const blob = run(["hash-object", "-w", "--stdin"], "x\n").trim();
+  const pad = "n".repeat(48);
+  let lines = "";
+  for (let i = 0; i < PATHS; i++) {
+    lines += `100644 ${blob} 0\tdocs/${pad}/file-${String(i).padStart(6, "0")}.md\n`;
+  }
+  run(["update-index", "--add", "--index-info"], lines);
+  const listed = run(["ls-files", "-z"]);
+  assert.ok(
+    Buffer.byteLength(listed) > ONE_MIB,
+    `fixture too small to exercise the limit: ${Buffer.byteLength(listed)} bytes`,
+  );
+  return dir;
+}
+
+test("the fixture's path list is larger than Node's default 1 MiB buffer", () => {
+  const dir = bigRepo();
+  try {
+    const r = spawnSync("git", ["ls-files", "-z"], { cwd: dir });
+    assert.equal(
+      r.error && r.error.code,
+      "ENOBUFS",
+      "without maxBuffer this listing must overflow, or the cases below prove nothing",
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("finalise-rerun-scope reads a tracked list larger than 1 MiB", () => {
+  const dir = bigRepo();
+  try {
+    const { gitIo } = require(join(RES, "finalise-rerun-scope.js"));
+    assert.equal(gitIo(dir).tracked().length, PATHS);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("finalise-record-preflight lists a directory larger than 1 MiB", () => {
+  const dir = bigRepo();
+  try {
+    const { readListings } = require(join(RES, "finalise-record-preflight.js"));
+    const { tracked, changed } = readListings(dir, "docs");
+    assert.equal(tracked.length, PATHS);
+    assert.equal(changed.length, PATHS, "every path is absent from the tree");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("doc-links reads a tracked set larger than 1 MiB, not null", () => {
+  const dir = bigRepo();
+  try {
+    const { trackedSet } = require(join(RES, "doc-links.js"));
+    const set = trackedSet(dir);
+    assert.notEqual(
+      set,
+      null,
+      "an oversized listing must not read as git failing",
+    );
+    assert.equal(set.size, PATHS);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ── 2. the guard ────────────────────────────────────────────────────────────
+
+/** Subcommands whose output is small by construction, so a default buffer is enough. */
+const BOUNDED = new Set([
+  "add",
+  "check-ignore",
+  "checkout",
+  "commit",
+  "config",
+  "fetch",
+  "hash-object",
+  "init",
+  "merge-base",
+  "push",
+  "remote",
+  "rev-parse",
+  "switch",
+  "symbolic-ref",
+  "update-index",
+  "worktree",
+  "--version",
+]);
+
+/** The text of the call whose `(` is at `open`, found by balancing parentheses outside strings and comments. */
+function callText(src, open) {
+  let depth = 0;
+  let i = open;
+  while (i < src.length) {
+    const c = src[i];
+    const two = src.slice(i, i + 2);
+    if (two === "//") {
+      i = src.indexOf("\n", i);
+      if (i < 0) break;
+      continue;
+    }
+    if (two === "/*") {
+      i = src.indexOf("*/", i) + 2;
+      continue;
+    }
+    if (c === '"' || c === "'" || c === "`") {
+      const q = c;
+      i++;
+      while (i < src.length && src[i] !== q) {
+        if (src[i] === "\\") i++;
+        i++;
+      }
+    } else if (c === "(") {
+      depth++;
+    } else if (c === ")") {
+      depth--;
+      if (depth === 0) return src.slice(open, i + 1);
+    }
+    i++;
+  }
+  return src.slice(open);
+}
+
+/** Every git call in `src` that can print without bound and sets no `maxBuffer`: `[{ line, call }]`. */
+export function unboundedGitCalls(src) {
+  const found = [];
+  const argv = /\b(execFileSync|spawnSync|execFile|spawn)\(\s*["']git["']\s*,/g;
+  const shell = /\b(execSync|exec)\(\s*[`"']git\s/g;
+  for (const [re, shape] of [
+    [argv, "argv"],
+    [shell, "shell"],
+  ]) {
+    let m;
+    while ((m = re.exec(src))) {
+      // A match on a comment line is prose, not a call. Only comments are skipped: a string or a
+      // regex literal could hide a real call, so those stay flagged (the guard errs toward red).
+      const lineStart = src.lastIndexOf("\n", m.index) + 1;
+      if (/\/\/|^\s*\*|^\s*\/\*/.test(src.slice(lineStart, m.index))) continue;
+      const open = m.index + m[0].indexOf("(");
+      const call = callText(src, open);
+      if (/\bmaxBuffer\b/.test(call)) continue;
+      const first =
+        shape === "argv"
+          ? /,\s*\[\s*["'`]([A-Za-z-]+)["'`]/.exec(call)
+          : /^\(\s*[`"']git\s+([A-Za-z-]+)/.exec(call);
+      if (first && BOUNDED.has(first[1])) continue;
+      const line = src.slice(0, m.index).split("\n").length;
+      found.push({ line, call: call.replace(/\s+/g, " ").slice(0, 90) });
+    }
+  }
+  return found;
+}
+
+test("guard calibration: the scanner flags a known-bad call and passes the bounded ones", () => {
+  const bad = `const out = execFileSync("git", ["ls-files", "-z"], { cwd, encoding: "utf8" });`;
+  assert.equal(unboundedGitCalls(bad).length, 1, "ls-files with no maxBuffer");
+  const viaVariable = `function git(a){ return execFileSync("git", a, { cwd }); }`;
+  assert.equal(unboundedGitCalls(viaVariable).length, 1, "args unknown");
+  const spread = `spawnSync("git", [...GIT, ...args], { cwd });`;
+  assert.equal(unboundedGitCalls(spread).length, 1, "spread args unknown");
+  const shellBad = "execSync(`git log --oneline`, { encoding: 'utf8' });";
+  assert.equal(unboundedGitCalls(shellBad).length, 1, "shell form, log");
+  const multiline = `spawnSync("git", ["diff", "--name-only"], {\n  cwd,\n  encoding: "utf8",\n});`;
+  assert.equal(
+    unboundedGitCalls(multiline).length,
+    1,
+    "options on later lines",
+  );
+
+  const bounded = `execFileSync("git", ["ls-files"], { cwd, maxBuffer: 1 << 28 });`;
+  assert.equal(unboundedGitCalls(bounded).length, 0, "maxBuffer set");
+  const small = `spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd });`;
+  assert.equal(unboundedGitCalls(small).length, 0, "rev-parse is bounded");
+  const quoted = `// execFileSync("git", ["ls-files"])\n * spawnSync("git", ["diff"])`;
+  assert.equal(
+    unboundedGitCalls(quoted).length,
+    0,
+    "a comment or a string is not a call",
+  );
+});
+
+test("every git call in shared/resources sets maxBuffer, or runs a bounded subcommand", () => {
+  const files = readdirSync(RES).filter((f) => /\.(js|mjs)$/.test(f));
+  assert.ok(
+    files.length > 50,
+    `scanned ${files.length} files: the directory read failed`,
+  );
+  const offenders = [];
+  for (const f of files) {
+    for (const o of unboundedGitCalls(readFileSync(join(RES, f), "utf8"))) {
+      offenders.push(`${f}:${o.line}  ${o.call}`);
+    }
+  }
+  assert.deepEqual(
+    offenders,
+    [],
+    "these git calls cap their output at Node's 1 MiB default; add `maxBuffer` (bounded, e.g. 256 MiB)",
+  );
+});

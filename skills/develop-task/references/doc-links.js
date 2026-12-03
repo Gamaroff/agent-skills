@@ -309,7 +309,13 @@ function decodeSafe(s) {
 }
 
 function git(args, cwd) {
-  const r = spawnSync("git", args, { cwd, encoding: "utf8" });
+  // Past Node's 1 MiB default, spawnSync reports the overflow as a null status, which this helper
+  // would read as "git said no" and return null, silently (task 351).
+  const r = spawnSync("git", args, {
+    cwd,
+    encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
+  });
   return r.status === 0 ? r.stdout : null;
 }
 

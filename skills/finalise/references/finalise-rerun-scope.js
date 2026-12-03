@@ -261,6 +261,8 @@ function git(cwd, args) {
     cwd,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
+    // `ls-files -z` of a large repository prints more than Node's 1 MiB default (task 351).
+    maxBuffer: 256 * 1024 * 1024,
   });
 }
 

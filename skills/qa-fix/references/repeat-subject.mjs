@@ -129,7 +129,7 @@ function cli(argv) {
     const r = spawnSync(
       "git",
       ["diff-tree", "--no-commit-id", "--name-only", "-r", commit],
-      { encoding: "utf8" },
+      { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
     );
     if (r.status !== 0)
       fail(1, `could not list the files of ${commit}: ${r.stderr.trim()}`);
