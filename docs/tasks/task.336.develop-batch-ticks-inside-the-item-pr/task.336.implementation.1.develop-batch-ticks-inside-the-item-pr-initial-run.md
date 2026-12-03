@@ -218,6 +218,9 @@ The owner chose "grant 1 cycle". `grant-qa-cycles.sh` restored the lock from the
   ```
   The run was read-only. Worktrees, local branches, `.claude/state/develop-batch*` and `git status --porcelain` were snapshotted before and after, and `diff` showed nothing. The batch route answers `in-task-pr`. Before this task it answered `pr` with why `batch-unsupported`. The `route` unit test (`tick-in-pr.test.mjs`) now asserts `in-task-pr` for develop-batch. Limit: the dry-run output itself does not change with `tickVia`, because the tick route is consulted only in Step 3. The route call is therefore the part of the test that exercises this task's change.
 - **PC-2, the stale QA Testing Results.** qa-fix may not edit that section; it belongs to `/qa-task`. This cycle's `/qa-task` run rewrites it from gate 6, and cycles 2 to 5 skipped that update because they did not run through `/qa-task`.
+**PR Review**: ✅ APPROVE — `task.336.pr-review.2.develop-batch-ticks-inside-the-item-pr.md` (conformance lens only, `--no-code`, no findings)
+**Loop exit**: gate PASS with no open entry → 5c (route 1) → APPROVE → Step 7
+**Action**: Proceeding to 5c
 
 ---
 
