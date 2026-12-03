@@ -320,9 +320,10 @@ function resolveBase(opts, p) {
           body: showBlob(rb.sha, p),
         };
       } catch {
-        // The stamp is a `git hash-object` of the document; nothing writes that
-        // object to the store, so it is readable only once a commit carries the
-        // exact reviewed bytes. Next best: the commit that added the report.
+        // record-reviewed-blob.js stores the stamped blob (`hash-object -w`, obs
+        // #193), but only in the clone that ran the review: a push does not carry
+        // an unreachable object, gc prunes it, and stamps written before the fix
+        // name a hash alone. Next best: the commit that added the report.
       }
     }
     const added = reportCommit(rb.report, p);

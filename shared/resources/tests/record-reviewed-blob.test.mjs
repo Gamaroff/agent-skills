@@ -19,6 +19,7 @@ import {
   readFileSync,
   mkdtempSync,
   appendFileSync,
+  rmSync,
 } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -79,6 +80,11 @@ test("2: a stamped report is fresh for its document and stale once the document 
     ),
   );
   assert.equal(out.reason, "written");
+  assert.equal(
+    out.stored,
+    false,
+    "outside a repository the stamp is the hash alone",
+  );
   const blobNow = () =>
     execFileSync("git", ["hash-object", doc], { encoding: "utf8" }).trim();
   const verdict = () =>
@@ -90,6 +96,37 @@ test("2: a stamped report is fresh for its document and stale once the document 
   assert.equal(verdict().reason, "blob-match");
   appendFileSync(doc, "\nedited the same day\n");
   assert.equal(verdict().reason, "blob-mismatch");
+});
+
+// obs #193: a stamp nothing stored cannot be read back, so criteria-drift fell
+// back to a base older than the review. The blob goes into the document's own
+// repository, whatever the caller's cwd.
+test("2b: in a repository the reviewed bytes are stored as the stamped blob, in the document's repository", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "rrb-repo-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  execFileSync("git", ["init", "-q"], { cwd: dir });
+  const doc = join(dir, "task.1.x.md");
+  const report = join(dir, "task.1.review.1.x.md");
+  const body =
+    "---\nupdated: 2026-12-03\n---\n# T\n\n- [ ] reviewed criterion\n";
+  writeFileSync(doc, body);
+  writeFileSync(report, "# Review\n\n**Reviewed:** 2026-12-03\n");
+  const out = JSON.parse(
+    execFileSync(
+      process.execPath,
+      [CLI, "--doc", doc, "--report", report, "--json"],
+      { encoding: "utf8", cwd: tmpdir() },
+    ),
+  );
+  assert.equal(out.reason, "written");
+  assert.equal(out.stored, true);
+  assert.equal(reportReviewedBlob(readFileSync(report, "utf8")).blob, out.blob);
+  // Edit the document, as Step 3 does: the stored blob still holds the reviewed bytes.
+  appendFileSync(doc, "\nStep 3 ticked something\n");
+  const git = (...a) =>
+    execFileSync("git", ["-C", dir, ...a], { encoding: "utf8" });
+  assert.equal(git("cat-file", "-t", out.blob).trim(), "blob");
+  assert.equal(git("cat-file", "blob", out.blob), body);
 });
 
 test("3: a missing input reports its reason and exits 0; bad usage exits 2", () => {

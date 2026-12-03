@@ -2568,7 +2568,9 @@ command node .agents/skills/review-story/references/record-reviewed-blob.js \
 > Engine source: `references/record-reviewed-blob.js` (bundled into each skill as `references/record-reviewed-blob.js`).
 
 It writes `**reviewed_blob:** <git hash-object of the document>` under the report's `**Reviewed:**`
-line, and reads it back. Read `reason`: `written` needs nothing; any other value (`no-doc`,
+line, and reads it back. It also stores the reviewed bytes as that blob (`hash-object -w`, reported as
+`stored: true`), so QA's criteria-drift base is the document exactly as reviewed even after later
+steps edit it (obs #193). Read `reason`: `written` needs nothing; any other value (`no-doc`,
 `no-report`, `git-failed`, `unreadable-after-write`) is logged and the review continues — the cost of
 a missing stamp is one re-review, never a halt. **Edit the document after this step and the stamp is
 stale by design**: Step 2 then reviews it again.

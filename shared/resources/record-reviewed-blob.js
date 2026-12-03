@@ -25,9 +25,13 @@
  * Exit codes: 0 for every outcome below (a review never halts over this line —
  * the cost of a missing stamp is one re-review); 2 for a usage error.
  *   reason: written | no-doc | no-report | git-failed | unreadable-after-write
+ *   stored: true when the reviewed bytes were written to the document's object
+ *           store (`git hash-object -w`), so criteria-drift.js can read them back;
+ *           false outside a repository, where the stamp is the hash alone.
  */
 
 const fs = require("node:fs");
+const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const {
   reportReviewedBlob,
@@ -97,18 +101,39 @@ function record(doc, report) {
   if (!doc || !fs.existsSync(doc)) return { reason: "no-doc", blob: null };
   if (!report || !fs.existsSync(report))
     return { reason: "no-report", blob: null };
-  let blob;
-  try {
-    blob = execFileSync("git", ["hash-object", doc], {
+  // `-w` stores the reviewed bytes as a blob, so criteria-drift.js can read the
+  // document exactly as reviewed. A bare hash named an object nothing wrote: by
+  // the time QA read it, Step 3 had edited the document, and the drift base fell
+  // back to a commit that predates the review's own fixes — every criterion the
+  // review added read as unapproved drift (obs #193, three recurrences).
+  // git runs in the DOCUMENT's directory: `-w` writes to the repository of its
+  // cwd, and the caller's cwd need not be the document's repository. Outside any
+  // repository `-w` fails; the stamp is still the plain hash (stored: false).
+  const g = (args) =>
+    execFileSync("git", args, {
       encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
+      cwd: path.dirname(path.resolve(doc)),
+      stdio: ["ignore", "pipe", "ignore"],
     }).trim();
+  const base = path.basename(doc);
+  let blob;
+  let stored = true;
+  try {
+    blob = g(["hash-object", "-w", "--", base]);
   } catch {
-    return { reason: "git-failed", blob: null };
+    stored = false;
+    try {
+      blob = g(["hash-object", "--", base]);
+    } catch {
+      return { reason: "git-failed", blob: null, stored };
+    }
   }
   fs.writeFileSync(report, stampReport(fs.readFileSync(report, "utf8"), blob));
   const back = reportReviewedBlob(fs.readFileSync(report, "utf8"));
-  if (back.blob !== blob) return { reason: "unreadable-after-write", blob };
-  return { reason: "written", blob };
+  if (back.blob !== blob)
+    return { reason: "unreadable-after-write", blob, stored };
+  return { reason: "written", blob, stored };
 }
 
 function main(argv) {

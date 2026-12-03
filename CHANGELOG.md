@@ -41,6 +41,16 @@ All notable changes to this project will be documented in this file. Format foll
   was refused as "not checked out". The gitlinks are now read NUL-delimited (`ls-files -s -z`)
   through a pipe, and the first listing stays as the could-not-look gate. Three admitted scenarios,
   one refused scenario and one mutant hold it under bash and zsh.
+- **The review stamp stores the reviewed document, so criteria drift stops flagging the review's own
+  criteria (obs #193).** `record-reviewed-blob.js` stamped `**reviewed_blob:**` with a bare
+  `git hash-object`, so no object was ever written. By QA time Step 3 had edited the document, and
+  `criteria-drift.js` fell back to the commit that added the review report, which predates the
+  review's fixes. Every criterion the review added then read as unapproved drift; this happened on
+  tasks 327, 334 and 315. The stamp is now `hash-object -w`, run in the document's own repository,
+  and the result reports `stored`. The blob lives only in the clone that ran the review, so
+  `criteria-drift.js` keeps its fallback for other clones and for older stamps. A test runs the
+  pipeline's real order (review, stamp, Step 3 edit, report committed apart from the document) and
+  goes red without `-w`.
 - **The docs-only CI skip templates and guard close task 324's open items (task 339).** `is_docs` in
   both `classify-changes.sh` templates now gives bash's answer when sourced into zsh (it read every
   path as code), through `emulate -L sh` local to the function. The guard `check-ci-skip.mjs` reads
