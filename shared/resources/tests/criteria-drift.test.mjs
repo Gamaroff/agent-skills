@@ -276,6 +276,57 @@ test("CLI: --base-from-review prefers the reviewed blob, then the review's commi
   assert.equal(r.j.changed[0].kind, "reworded");
 });
 
+// obs #193: the pipeline's real order. The review adds a criterion and stamps the
+// report; Step 3 then ticks the document before anything is committed; Step 4
+// commits the report apart from the document. The stamp is the only record of the
+// reviewed bytes, so it must name a stored blob — or the review's own criterion
+// reads as unapproved drift against the review commit (tasks 327, 334, 315).
+test("obs #193: a stamp taken by record-reviewed-blob is the base after Step 3 edits the document", (t) => {
+  const { dir, g } = repo();
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const doc = join(dir, "task.1.x.md");
+  const report = join(dir, "task.1.review.1.x.md");
+  const added = "- [ ] A criterion the review itself added.";
+  const reviewed = fx("reviewed").replace(
+    "### Performance",
+    `${added}\n\n### Performance`,
+  );
+  writeFileSync(doc, fx("reviewed"));
+  g("add", ".");
+  g("commit", "-qm", "base");
+  g("update-ref", "refs/remotes/origin/develop", "HEAD");
+  // The review: add the criterion, write the report, stamp it — from a cwd that
+  // is not the document's repository, as a skill run from elsewhere would.
+  writeFileSync(doc, reviewed);
+  writeFileSync(report, "# Review\n\n**Reviewed:** 2026-12-03\n");
+  const stamp = spawnSync(
+    process.execPath,
+    [
+      join(here, "..", "record-reviewed-blob.js"),
+      "--doc",
+      doc,
+      "--report",
+      report,
+      "--json",
+    ],
+    { cwd: tmpdir(), encoding: "utf8" },
+  );
+  const s = JSON.parse(stamp.stdout);
+  assert.equal(s.reason, "written");
+  assert.equal(s.stored, true);
+  // Step 3 ticks the boxes; Step 4 commits the report first, the document after.
+  writeFileSync(doc, reviewed.replaceAll("- [ ]", "- [x]"));
+  g("add", report);
+  g("commit", "-qm", "review report");
+  g("add", doc);
+  g("commit", "-qm", "develop");
+  const r = cli(dir, "--doc", doc, "--base-from-review", "develop");
+  assert.equal(r.j.base.kind, "reviewed-blob");
+  assert.equal(r.j.base.ref, s.blob);
+  assert.deepEqual(r.j.changed, []);
+  assert.equal(r.j.reason, "clean");
+});
+
 // task.248 QA cycle 1, T248-QA-1: a review never halts over a missing stamp, so
 // an unstamped report is normal. Its commit is the base, not the merge-base —
 // otherwise the review's own edit reads as an unapproved rewording.
