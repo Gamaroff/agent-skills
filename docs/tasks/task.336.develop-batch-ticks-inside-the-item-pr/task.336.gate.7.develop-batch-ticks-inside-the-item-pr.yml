@@ -1,0 +1,67 @@
+schema: 2
+task: 'task.336.develop-batch-ticks-inside-the-item-pr'
+task_title: 'develop-batch ticks inside the item PR'
+gate: PASS
+status_reason: 'Cycle 7 re-enters QA after finalise run 1 found that no test held the CR-4 fix. One test file changed: a new block test runs every develop-batch block that derives the main tree outside a repository and asserts the HALT. Reverting CR-4 at all four sites turns exactly this test red. The diff reviewer raised one low, medium-confidence coverage cleanup, which is advisory.'
+reviewer: 'QA Engineer'
+head: '34fce3b7ef42a5f23b5d43a9a4dfb3256c6a69a6'
+updated: '2026-12-03T04:35:47Z'
+
+top_issues: []
+
+waiver:
+  active: false
+
+quality_score: 95
+
+evidence:
+  tests_reviewed: 50
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 10
+    escaped: 0
+    boundary: true
+    boundary_signals: []
+    notes: 'The probed engine is unchanged since cycle 1 (task.336.qa.1.security.run.json: totals.executed 10, escaped 0). This cycle adds a test only. The new test holds the Step 3 main-tree guard, a repo-state boundary, by execution.'
+  performance:
+    status: PASS
+    notes: 'The block suite and the tick-in-pr suite, 50 tests, pass locally. The new test adds about 0.2 s.'
+  reliability:
+    status: PASS
+    notes: 'The CR-4 guard now has a committed test that fails when it is reverted.'
+  maintainability:
+    status: PASS
+    notes: 'One low cleanup: the new test scans the six named blocks, not every block (advisory).'
+
+criteria_drift:
+  reason: clean
+  base: review-commit
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'CR-1 (cycle 7, low/medium): make the CR-4 test scan allBlocks() for --git-common-dir and require exactly the four named blocks, listing any other match as a named exception.'
+      refs: ['shared/resources/tests/tick-in-pr-batch-blocks.test.mjs']
+      remedy: unverified
+    - action: 'Apply the same lease pinning to develop-next Step 3''s stale arm and refusal recovery.'
+      refs: ['skills/develop-next/SKILL.md']
+      remedy: unverified
+    - action: 'CR-2 (low/low): filter the Step 0.1 tick reconcile and the 3.1a tick to roadmap-source items.'
+      refs: ['skills/develop-batch/SKILL.md']
+      remedy: unverified
+    - action: 'CR-3: check that exactly one run-state entry has the id before each per-item jq write.'
+      refs: ['skills/develop-batch/SKILL.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []
