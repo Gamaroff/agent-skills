@@ -347,19 +347,22 @@ the listing misleads.
 **Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.345.qa.4.develop-next-divergence-halt-listing.md](./task.345.qa.4.develop-next-divergence-halt-listing.md)
-- **Gate File**: [task.345.gate.4.develop-next-divergence-halt-listing.yml](./task.345.gate.4.develop-next-divergence-halt-listing.yml)
+- **Full Report**: [task.345.qa.5.develop-next-divergence-halt-listing.md](./task.345.qa.5.develop-next-divergence-halt-listing.md)
+- **Gate File**: [task.345.gate.5.develop-next-divergence-halt-listing.yml](./task.345.gate.5.develop-next-divergence-halt-listing.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 33
+- **Tests Executed**: 34
 - **Phases Verified**: 3/3
 - **Critical Issues**: 0
 - **NFR Status**: Security PASS, Performance PASS, Reliability CONCERNS, Maintainability PASS
 
 ### Key Findings
-- Cycle 3's fixes hold: T345-QA-6 and T345-QA-7 are fixed, and bug 4 is closed.
-- **T345-QA-8** (medium, reproduced): the `git range-diff` named in the HALT skips merge commits, so an outside merge cannot be seen with it.
-- **T345-QA-9 and T345-QA-10** (low): two wording overclaims.
+Cycle 4's fixes hold (T345-QA-8, -9 and -10; bug 5 closed). Two findings remain:
+
+- **T345-QA-11** (medium, reproduced): a clean rebase that changes a branch commit's context lines makes both copies read `+`. The HALT's closed list of `+` causes then names someone else as the author. This error leads to a review, never to a force-push.
+- **T345-QA-12** (low): wording.
+
+The 5-gate budget is spent, so the loop escalated.
 
 ## Change Log
 
@@ -381,6 +384,7 @@ the listing misleads.
 | 2026-12-03 |  | QA findings fixed — cycle 3, 2 findings (the HALT no longer certifies a force-push on `=`; it names the range-diff comparison; test comment corrected), 1 test added | qa-fix |
 | 2026-12-03 |  | QA gate CONCERNS (90/100) — 3 findings | qa-task |
 | 2026-12-04 |  | QA findings fixed — cycle 4, 3 findings (the HALT says range-diff skips merges, the marker definitions are scoped to each list, the "every line `=`" claim is corrected), 1 test added | qa-fix |
+| 2026-12-04 |  | QA gate CONCERNS (90/100) — 2 findings; loop limit reached, escalated | qa-task |
 
 <!-- change-log-end -->
 
