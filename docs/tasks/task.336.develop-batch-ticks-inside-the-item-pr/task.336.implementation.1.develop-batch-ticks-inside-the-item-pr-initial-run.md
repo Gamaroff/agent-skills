@@ -204,7 +204,10 @@ Loop limit via review: the pipeline completed 5 cycles. The final gate read PASS
 The owner chose "grant 1 cycle". `grant-qa-cycles.sh` restored the lock from the halt snapshot: `QA_CYCLE=5`, `extra_cycles_granted=1`, `qa_max_cycles=6`, re-entry at 5b. The snapshot's `pr_url` was empty, which is why the HALT commit was not pushed by `push-held.sh`. The lock now records PR #1004 through Step 4's writer.
 
 ### QA Cycle 6 — 2026-12-03
-**Gate Result**: {pending 5a}
+**Gate Result**: PASS (gate.6, 95/100), from a real `/qa-task` run: docs-only claim check, read-back clean, QA Testing Results replaced from gate 6 (closes PC-2)
+**Issues Found**: none open. One advisory cleanup, CR-1 (low), on the wording of the route sentence below, now corrected here
+**HIGH findings**: 0
+**MEDIUM findings**: 0
 **Traceability**: skipped (no traceability matrix; direct tools)
 **Fix (5b)**: answers `task.336.pr-review.1` (PC-1, PC-2). No code change.
 - **PC-1, the § 8 consumer test, run and recorded here.** The scratch config at `$SCRATCH/t336-dryrun/skills-config.yaml` sets `developNext.tickVia: in-task-pr`, `baseBranch: develop`, the repository's `roadmapPath`, and `worktreeRoot: .worktrees`. The run followed develop-batch Step 0's dry-run short-circuit: `git fetch origin develop`, then Step 1's selector call. It also ran Step 3.1a's route call with the config's `tickVia`. Every step exited 0. Output:
@@ -213,7 +216,7 @@ The owner chose "grant 1 cycle". `grant-qa-cycles.sh` restored the lock from the
   select-next.mjs --batch → {"status":"batch","batch":["T336","T340","T339","T315","T343","T344","T345","T346"],"excluded":0,"softOverlaps":50,"worktrees":8,"warnings":0}
   tick-in-pr.js route --tick-via in-task-pr --skill develop-batch --pr-base develop --base develop → {"reason":"in-task-pr"}
   ```
-  The run was read-only. Worktrees, local branches, `.claude/state/develop-batch*` and `git status --porcelain` were snapshotted before and after, and `diff` showed nothing. The batch route answers `in-task-pr`; before this task it answered `batch-unsupported`, and the `route` unit test holds that. Limit: the dry-run output itself does not change with `tickVia`, because the tick route is consulted only in Step 3. The route call is therefore the part of the test that exercises this task's change.
+  The run was read-only. Worktrees, local branches, `.claude/state/develop-batch*` and `git status --porcelain` were snapshotted before and after, and `diff` showed nothing. The batch route answers `in-task-pr`. Before this task it answered `pr` with why `batch-unsupported`. The `route` unit test (`tick-in-pr.test.mjs`) now asserts `in-task-pr` for develop-batch. Limit: the dry-run output itself does not change with `tickVia`, because the tick route is consulted only in Step 3. The route call is therefore the part of the test that exercises this task's change.
 - **PC-2, the stale QA Testing Results.** qa-fix may not edit that section; it belongs to `/qa-task`. This cycle's `/qa-task` run rewrites it from gate 6, and cycles 2 to 5 skipped that update because they did not run through `/qa-task`.
 
 ---

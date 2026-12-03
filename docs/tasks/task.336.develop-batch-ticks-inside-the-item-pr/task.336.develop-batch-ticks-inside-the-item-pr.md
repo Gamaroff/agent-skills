@@ -309,24 +309,24 @@ Results are recorded in the QA report and the gate file.
 
 ## QA Testing Results
 
-**QA Status**: FAIL
+**QA Status**: PASS
 **QA Engineer**: QA Engineer
-**Testing Date**: 2026-12-02
-**Quality Score**: 80/100
-**Gate Decision**: FAIL
+**Testing Date**: 2026-12-03
+**Quality Score**: 95/100
+**Gate Decision**: PASS
 
 ### QA Report
-- **Full Report**: [task.336.qa.1.develop-batch-ticks-inside-the-item-pr.md](./task.336.qa.1.develop-batch-ticks-inside-the-item-pr.md)
-- **Gate File**: [task.336.gate.1.develop-batch-ticks-inside-the-item-pr.yml](./task.336.gate.1.develop-batch-ticks-inside-the-item-pr.yml)
+- **Full Report**: [task.336.qa.6.develop-batch-ticks-inside-the-item-pr.md](./task.336.qa.6.develop-batch-ticks-inside-the-item-pr.md)
+- **Gate File**: [task.336.gate.6.develop-batch-ticks-inside-the-item-pr.yml](./task.336.gate.6.develop-batch-ticks-inside-the-item-pr.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 15 block tests, plus the full `ci:fast` (9,449 pass, 0 fail)
-- **Phases Verified**: 3/3 (1 with an issue)
-- **Critical Issues**: 1
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: FAIL, Maintainability: PASS
+- **Tests Executed**: 59 tests across the block, route and gate-freshness suites, plus the § 8 dry run
+- **Phases Verified**: 3/3
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-T336-CR-1 (high): Step 3.1 rebases each later item but never pushes it, so the in-PR tick block halts every 2nd-and-later item. The two-item test hides this, because its rebase helper pushes.
+No critical issues identified. Cycle 6 closes PR review PC-1: the § 8 consumer test is recorded, and the dry run was read-only. One advisory wording cleanup (CR-1, low) is listed under the gate's future recommendations. The findings from cycles 1–5 (T336-CR-1, CR-5, CR-7, CR-8, CR-9) are closed.
 
 ## Change Log
 
@@ -348,6 +348,7 @@ T336-CR-1 (high): Step 3.1 rebases each later item but never pushes it, so the i
 | 2026-12-03 |  | QA findings fixed — cycle 4, 1 iteration. The race tests now refresh the worktree's tracking ref after the race, so each push site's pin is held; with all three pushes reverted to bare leases, all three tests go red. The 1a HALT lists origin/<base>..HEAD, and a new 1a resume test covers it | qa-fix |
 | 2026-12-03 |  | QA gate PASS (95/100), cycle 5: T336-CR-8 and T336-CR-9 closed, no new findings | qa-task |
 | 2026-12-03 |  | QA findings fixed — cycle 6, 1 iteration. PR review PC-1: the § 8 consumer test (`/develop-batch --dry-run` under a scratch `tickVia: in-task-pr` config) was run read-only and recorded in the implementation report. PC-2 is left to this cycle's QA run | qa-fix |
+| 2026-12-03 |  | QA gate PASS (95/100), cycle 6: PR review PC-1 and PC-2 closed, 0 open findings (1 advisory cleanup) | qa-task |
 <!-- change-log-end -->
 
 ## Progress Tracking
