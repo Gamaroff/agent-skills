@@ -1,0 +1,367 @@
+---
+id: task.352
+title: "Commit the reviewed document with its review report at the end of Step 2"
+type: task
+description: "Make the review stamp portable: the develop pipelines commit the task or story document together with its review report at the end of Step 2, before Step 3 edits it, so the reviewed_blob stamp names a reachable blob in every clone, not only the one that ran the review."
+tags: [develop-task, develop-story, review, criteria-drift, reviewed-blob, observation-193]
+category: infrastructure
+status: planned
+priority: Medium
+risk_level: low
+created: 2026-12-03
+updated: 2026-12-03
+assignee: Claude
+estimated_effort_hours: 4
+github_issue: 1018
+---
+
+# Technical Task: Commit the reviewed document with its review report at the end of Step 2
+
+**Status:** Planned
+**GitHub Issue**: [#1018](https://github.com/Gamaroff/agent-skills/issues/1018)
+
+> Detailed implementation guide: [task.352.plan.commit-reviewed-document-at-step-2.md](task.352.plan.commit-reviewed-document-at-step-2.md)
+
+---
+
+## 1. Overview
+
+The develop pipelines commit the task or story document together with its review report at the end of
+Step 2, before Step 3 edits the document. The `**reviewed_blob:**` stamp then names a blob that a
+commit reaches. A push carries it, and QA's criteria drift check reads the document exactly as
+reviewed in every clone.
+
+**Scope:** `develop-task` and `develop-story` Step 2, through the shared step document and one small
+engine that makes and checks the commit.
+
+**Key deliverables:**
+
+- `shared/resources/commit-reviewed-doc.sh`. It commits exactly the document and the newest review
+  report, only when the document still hashes to the report's stamp, and then checks that the
+  commit's copy of the document is the stamped blob.
+- A Step 2 section in `develop-pipeline-step-2-review.md` that runs the engine after a review and
+  logs its `reason`.
+- A test that runs the pipeline's real order in a fresh `git clone` and gets base `reviewed-blob`.
+
+**Expected outcome:** the drift check no longer depends on a loose object that a push cannot carry
+and gc prunes.
+
+## 2. Motivation
+
+### Current problems
+
+- **The stamp resolves only in the clone that ran the review.** PR #1016 (merge `c861dc33c`) made
+  `record-reviewed-blob.js` store the reviewed bytes with `git hash-object -w`
+  (`shared/resources/record-reviewed-blob.js:123`, the `hash-object", "-w"` call). That object is
+  loose and unreachable. A push does not send it, so another clone or a later CI reader falls back to
+  the review commit.
+- **gc prunes it.** An unreachable loose object is eligible for pruning after `gc.pruneExpire`
+  (two weeks by default). A long-running task, or a QA re-entry after a pause, can lose the base in
+  the very clone that made it.
+- **The fallback is the wrong base by construction.** In both pipelines Step 4 commits the review
+  report apart from the document. The document is first committed only after Step 3 has edited it.
+  The fallback, the commit that added the report (`shared/resources/criteria-drift.js:291`,
+  `reportCommit`), therefore holds the pre-review document, and every criterion the review added
+  reads as unapproved drift. This happened on tasks 327, 334 and 315 (observation #193). Each time QA
+  rebuilt the reviewed bytes by hand.
+- **Readers act on the verdict.** `/finalise` fails every unapproved `added` or `reworded` criterion
+  (`shared/resources/finalise-dod-ac-prompt.md:62`, the amendment rule). A false drift is a false
+  FAIL.
+
+### Benefits
+
+- The stamp names a reachable blob, so `criteria-drift.js` takes its `reviewed-blob` branch
+  (`shared/resources/criteria-drift.js:319`) in any clone that has the branch.
+- The `review-commit` fallback becomes exact too, because the commit that adds the report also holds
+  the reviewed document (`exact: true` at `criteria-drift.js:338`).
+- No more manual rebuilds of the reviewed bytes in QA.
+- Nothing changes for a run that skips the review: the reused report's stamp was committed by the run
+  that wrote it.
+
+## 3. Technical Background
+
+### Current architecture
+
+1. **Step 2 (review).** `review-task` / `review-story` edit the document, write
+   `{prefix}.review.{N}.{name}.md`, and as their last edit run `record-reviewed-blob.js`
+   (`skills/review-task/SKILL.md:2260`, `skills/review-story/SKILL.md:2564`). That writes
+   `**reviewed_blob:** <sha>` and, since PR #1016, stores the blob locally. Step 2 commits nothing,
+   except on a blocking HALT (`shared/resources/develop-pipeline-step-2-review.md`, § Handling
+   Findings: `/commit-changes` before the HALT).
+2. **Step 3 (develop).** The develop loop edits the document: ticks, status `in-progress`, a Change
+   Log row.
+3. **Step 4 (create PR).** `/create-pr` commits the work item's directory and code. The
+   implementation report's first commit belongs here and only here
+   (`shared/resources/develop-pipeline-step-4-create-pr.md:213`, § "The implementation report IS
+   committed here").
+4. **QA, finalise.** `qa-task` (`skills/qa-task/SKILL.md:1138`), `qa-story`
+   (`skills/qa-story/SKILL.md:1672`) and `/finalise` (`finalise-dod-ac-prompt.md:62`) run
+   `criteria-drift.js --base-from-review`. `resolveBase` tries the stamp's blob, then the commit that
+   added the report, then the merge-base.
+
+### Target architecture
+
+Steps 1, 3, 4 and the readers are unchanged. Step 2 gains one action after the review, and before
+§ Post Review Outcome to Tracker Issue:
+
+- Run `commit-reviewed-doc.sh --doc <document> --report <newest review report>`.
+- The engine reads the stamp through `review-report-freshness.js` (`reportReviewedBlob`). It is the
+  same reader `record-reviewed-blob.js` uses, so writer and committer cannot disagree about the
+  line.
+- It commits only when the document's current hash equals the stamp. If they differ, something
+  edited the document after the review, and committing would give that later text the reviewed
+  name. Then it commits nothing and answers `stale-stamp`.
+- It stages exactly the two paths, never the implementation report, which belongs to Step 4.
+- After the commit it checks that `git rev-parse HEAD:<document>` equals the stamp.
+- It is non-blocking, like the stamp itself: every outcome exits 0, and only a usage error exits 2.
+  The cost of a missing commit is today's fallback, not a halt.
+
+**Reasons** (one `--json` object, the same shape as the other engines):
+
+| reason | meaning | Step 2 action |
+| --- | --- | --- |
+| `committed` | both paths committed; `HEAD:<doc>` is the stamped blob | log the commit SHA |
+| `already-committed` | `HEAD` already holds both, the document as the stamped blob | log; nothing to do (a resume) |
+| `stale-stamp` | the document no longer hashes to the stamp | log as an Issue; continue |
+| `no-stamp` | the report carries no `reviewed_blob` line | log; continue |
+| `no-report` / `no-doc` | an input is missing | log; continue |
+| `commit-failed` | `git commit` exited non-zero (a hook refusal) | log git's output as an Issue; continue |
+| `unverified` | committed, but `HEAD:<doc>` is not the stamp | log as an Issue; continue |
+
+**Existing mechanisms (§ 3.5, obs #103).** Three already exist, and the new one sits beside them:
+
+- `record-reviewed-blob.js` writes the stamp and stores the blob. It is unchanged; the new engine
+  reads its line.
+- `criteria-drift.js` `resolveBase` reads it. It is unchanged; this task makes its first branch
+  succeed in other clones.
+- `/commit-changes` is the general committer. It is not used here because this commit needs exactly
+  two paths, a precondition (the stamp matches) and a post-check (`HEAD:<doc>` is the stamp), and
+  `--scope` cannot express the last two. The pre-commit hook (`.githooks/pre-commit`) still runs.
+
+**Why not commit inside `review-task` itself.** A standalone `/review-task` run is often on
+`develop`, or on a branch the user has not chosen. A review skill that commits there is the obs #188
+hazard, documents riding into an unrelated PR. The pipelines know they are on the work item's own
+branch: Step 1 cut it.
+
+**Out of scope, with reason:** `develop-bug`. `review-bug` stamps too, but no bug-mode reader runs
+`criteria-drift.js` (`grep -rln criteria-drift skills/develop-bug/` returns nothing). A bug report
+has no criteria list.
+
+## 4. Scope
+
+**In scope**
+
+- ✅ `shared/resources/commit-reviewed-doc.sh` (new engine) and its test.
+- ✅ `shared/resources/develop-pipeline-step-2-review.md`: a new section after § Handling Findings.
+- ✅ Bundled copies into `develop-task` and `develop-story` (`npm run bundle`).
+- ✅ The fresh-clone regression test through `criteria-drift.js`.
+- ✅ CHANGELOG `[Unreleased]`.
+
+**Out of scope**
+
+- ❌ `develop-bug` / `review-bug` (no drift reader; see § 3).
+- ❌ Standalone `/review-task`, `/review-story` runs: the user owns that commit.
+- ❌ Any change to `criteria-drift.js` or `record-reviewed-blob.js` behaviour.
+- ❌ Re-stamping old reports.
+
+## 5. Breaking Changes
+
+None. A pipeline run gains one docs-only commit on the work item's own branch, between Step 2 and
+Step 4. No consumer-visible interface, flag or file name changes. The PR gains one commit, which a
+squash merge folds away.
+
+## 6. Implementation Plan
+
+> Detailed implementation guide: [task.352.plan.commit-reviewed-document-at-step-2.md](task.352.plan.commit-reviewed-document-at-step-2.md)
+
+### Phase 1: The engine (Risk: Low)
+
+Files: `shared/resources/commit-reviewed-doc.sh`, `shared/resources/tests/commit-reviewed-doc.test.mjs`
+
+- [ ] Parse `--doc`, `--report`, `--json`. An unknown flag or a missing value is `usage`, exit 2.
+- [ ] Read the stamp with `review-report-freshness.js` (`reportReviewedBlob`) via `command node`.
+- [ ] Hash the document in its own repository (`git -C <dir> hash-object`) and compare it with the
+      stamp. A mismatch is `stale-stamp` and nothing is staged.
+- [ ] `already-committed` when `git diff --quiet HEAD -- <doc> <report>` holds and `HEAD:<doc>` is the
+      stamp.
+- [ ] `git add -- <doc> <report>` then `git commit -m "docs(<id>): review — reviewed document and report"`.
+      Only these two paths are passed: nothing else is staged even when other files are dirty or
+      already staged. The commit uses `git commit -- <doc> <report>` so a pre-staged unrelated path is
+      not swept in.
+- [ ] Post-check `git rev-parse HEAD:<rel-doc>` against the stamp: `committed` or `unverified`.
+- [ ] Every reason exits 0, and only `usage` exits 2.
+
+Dependencies: none.
+
+### Phase 2: Wire it into Step 2 (Risk: Low)
+
+Files: `shared/resources/develop-pipeline-step-2-review.md`
+
+- [ ] Add § "Commit the Reviewed Document" after § Handling Findings and before § Post Review Outcome
+      to Tracker Issue. It runs on every path that proceeds to Step 3, whether the review ran this run
+      or a current report was reused: on a resume the engine answers `already-committed`, and an
+      unstamped legacy report answers `no-stamp`. A blocking HALT does not reach it.
+- [ ] Give the reason table above and the action for each reason.
+- [ ] State that the implementation report is not staged, citing Step 4's rule.
+
+Dependencies: Phase 1.
+
+### Phase 3: The fresh-clone regression and the bundle (Risk: Low)
+
+Files: `shared/resources/tests/criteria-drift.test.mjs`, the bundled copies, `CHANGELOG.md`
+
+- [ ] Test: run the review, stamp, the engine, Step 3 ticks, then a Step 4-style commit of the
+      document. Push to a bare remote, `git clone` it fresh, and run `criteria-drift.js
+      --base-from-review` in the clone. Expect base `reviewed-blob` and `clean`.
+- [ ] `npm run bundle`; `npm run bundle:check` passes.
+- [ ] CHANGELOG `[Unreleased]` Fixed entry citing (task 352) and obs #193.
+
+Dependencies: Phases 1 and 2.
+
+## 7. Files Summary
+
+**Core implementation**
+
+1. ✅ `shared/resources/commit-reviewed-doc.sh` (new): commits the reviewed document with its report.
+2. ✅ `shared/resources/develop-pipeline-step-2-review.md`: the new Step 2 section.
+
+**Tests**
+
+3. ✅ `shared/resources/tests/commit-reviewed-doc.test.mjs` (new): one case per reason, under bash and zsh.
+4. ✅ `shared/resources/tests/criteria-drift.test.mjs`: the fresh-clone regression.
+
+**Generated (by `npm run bundle`)**
+
+5. ✅ `skills/develop-task/references/commit-reviewed-doc.sh`, `skills/develop-story/references/commit-reviewed-doc.sh`
+6. ✅ `skills/develop-task/references/develop-pipeline-step-2-review.md`, `skills/develop-story/references/develop-pipeline-step-2-review.md`
+
+**Documentation**
+
+7. ✅ `CHANGELOG.md`
+
+**Not edited:** `record-reviewed-blob.js`, `criteria-drift.js`, `review-*/SKILL.md`, `develop-bug`.
+
+## 8. Testing Strategy
+
+**Unit (engine).** `node --test shared/resources/tests/commit-reviewed-doc.test.mjs`, each case in a
+temp repository removed with `t.after` (obs #137):
+
+- one case per reason in the § 3 table;
+- a dirty unrelated tracked file and a pre-staged unrelated file both stay out of the commit;
+- the implementation report beside the document stays out;
+- the engine invoked from a cwd outside the repository still commits in the document's repository;
+- both shells: run under `bash` and `zsh` (the shell matrix the repository's shell engines use).
+
+**Integration.** The fresh-clone test in `criteria-drift.test.mjs`, the pipeline's real order end to
+end.
+
+**Mutation list** (each must turn a named test red):
+
+- Drop the stamp comparison: `stale-stamp` case red, because it commits an edited document.
+- Stage the directory instead of the two paths: the unrelated-file and implementation-report cases
+  red.
+- Skip the commit, so nothing reaches the clone: the fresh-clone case red, because the base falls back
+  to `review-commit` with `added` unapproved.
+- Drop the post-check: `unverified` case red.
+
+**Performance.** Not applicable: one `git commit` per run, no bound to meet.
+
+## 9. Success Criteria
+
+### Functional
+
+- [ ] In a fresh `git clone` of a branch that ran Step 2 then Step 3, `criteria-drift.js
+      --base-from-review` answers base `reviewed-blob` and `clean` for criteria the review added
+      (Phase 3 test).
+- [ ] `commit-reviewed-doc.sh` returns each reason in the § 3 table for its stated input, and stages
+      no path other than the document and the report (Phase 1 tests).
+- [ ] A document edited after its stamp is not committed (`stale-stamp`).
+
+### Performance
+
+- [ ] Not applicable: no bound to meet.
+
+### Code quality
+
+- [ ] Every mutation in § 8 turns its named test red. The red run is recorded in the QA report.
+- [ ] `npm run validate -- skills/develop-task/`, `npm run validate -- skills/develop-story/` and
+      `npm run ci:fast` pass.
+- [ ] `npm run lint:shell` passes on the new engine.
+
+### Migration
+
+- [ ] `npm run bundle:check` passes (bundled copies current).
+- [ ] CHANGELOG.md `[Unreleased]` entry cites (task 352).
+
+## 10. Risk Assessment
+
+**HIGH:** none.
+
+**MEDIUM**
+
+1. **The pre-commit hook refuses the commit.**
+   - Probability: Low. Impact: Medium (no commit, so today's fallback).
+   - Mitigation: `commit-failed` is logged as an Issue with git's output, and the run continues. The
+     hook's refusal is the signal to read, not to bypass. Never `--no-verify`.
+2. **A step later than Step 2 assumes the branch's first commit is Step 4's.**
+   - Probability: Low. Step 4's rule is about the implementation report's first commit, which this
+     commit does not touch.
+   - Mitigation: grep the Step 3–8 documents and resume logic for `rev-list --count` /
+     `first commit` before Phase 2. Today it returns only Step 4:140 and :213, both about the
+     implementation report.
+
+**LOW**
+
+1. **One extra commit per PR.** Informational; a squash merge folds it.
+
+## 11. Rollback Plan
+
+**Immediate rollback (< 1 hour)**
+
+- Triggers: a Step 2 HALT or a Step 4 failure traced to the new commit.
+- Steps: revert the PR's merge commit on `develop`; `npm run bundle`; commit.
+- Validation: `npm run bundle:check` and `npm run ci:fast` pass; a pipeline run commits nothing at
+  Step 2.
+
+**Partial rollback**
+
+- When the engine is sound but the Step 2 call misfires, remove only the § "Commit the Reviewed
+  Document" section. The engine is then unreferenced and `bundle:check` reports it `UNREACHED`;
+  `git rm` its copies.
+
+**Forward fix**
+
+- For a wrong `reason` or a missing log line, fix forward: every outcome is already non-blocking.
+
+**Rollback triggers**
+
+- Critical: any pipeline HALT caused by Step 2's commit.
+- Non-critical: a `stale-stamp` or `commit-failed` logged where none is expected. Fix forward.
+
+## Change Log
+
+<!-- change-log-start -->
+
+| Date       | Version | Description                                                                 | Author      |
+| ---------- | ------- | --------------------------------------------------------------------------- | ----------- |
+| 2026-12-03 | 1.0     | Initial draft — portable follow-up to observation #193 (after PR #1016)     | create-task |
+
+<!-- change-log-end -->
+
+## Progress Tracking
+
+- [ ] Phase 1: The engine
+- [ ] Phase 2: Wire it into Step 2
+- [ ] Phase 3: The fresh-clone regression and the bundle
+
+## References
+
+- Observation #193 (actioned 2026-12-03): review-task stamps reviewed_blob without storing the blob.
+- PR #1016 (merge `c861dc33c`): the same-clone fix, `hash-object -w`.
+- `shared/resources/criteria-drift.js` `resolveBase`; `shared/resources/record-reviewed-blob.js`.
+
+## Notes
+
+- QA report: `task.352.qa.{N}.commit-reviewed-document-at-step-2.md`
+- Bug reports: `task.352.bug.{N}.{name}.md`
+- Quality gate: `task.352.gate.{N}.commit-reviewed-document-at-step-2.yml` (co-located)

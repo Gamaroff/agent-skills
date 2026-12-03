@@ -20,7 +20,7 @@ finished work. Rules:
 §"Registry fallback frontier".
 
 Add a phase only to express *sequencing* the registries cannot: a deliberate order, a dependency
-chain, a human gate. Phase 28 is open (opened 2026-12-01): T326, T334, T338, T336, T340, T339, T315, T316, T343, T344, T345, T346, T349, T350.
+chain, a human gate. Phase 28 is open (opened 2026-12-01): T326, T334, T338, T336, T340, T339, T315, T316, T343, T344, T345, T346, T349, T350, T352.
 
 > ⚠️ **A phase costs upkeep that a registry row does not, and the cost is not obvious.** Roadmap rows
 > are matched on the **checkbox alone** — they do **not** consult the target document's frontmatter.
@@ -91,6 +91,10 @@ registry's priority-then-number order, which would run T334 first and put T326 s
 7. **Task 336's gate 7 follow-ups (added 2026-12-03).** T349 (develop-batch: CR-1, CR-2, CR-3) and
    T350 (develop-next lease pinning) are Low. T350 edits the HALT lines T345 rewrites, so it carries
    `deps: T345`.
+8. **Observation #193's portable follow-up (added 2026-12-03).** T352 commits the reviewed document
+   with its review report at the end of Step 2, so the `reviewed_blob` stamp resolves in every clone.
+   PR #1016 already fixed the same-clone case, so T352 is Medium and ranks last. It is independent of
+   the rows above.
 
 **T348 runs first (added 2026-12-01, on the owner's request).** A consumer is blocked: its history
 file's live Change Log is newest-first and the first of three tables, and `roadmap-tick.js` refuses
@@ -115,6 +119,7 @@ T316 and T350. **Tick each row `[x]` when its task is accepted, and archive the 
 - [ ] **T346** tick-in-pr reads every registry PR note · deps: none · touches: selection~, test-harness~, bundles~ · /develop-task docs/tasks/task.346.tick-in-pr-registry-notes-and-resume-tests/task.346.tick-in-pr-registry-notes-and-resume-tests.md
 - [ ] **T349** develop-batch in-PR tick hardening · deps: none · touches: orchestrators~, test-harness~ · /develop-task docs/tasks/task.349.develop-batch-in-pr-tick-hardening/task.349.develop-batch-in-pr-tick-hardening.md
 - [ ] **T350** develop-next pins every force-push lease to the SHA it checked · deps: T345 · touches: orchestrators~, test-harness~ · /develop-task docs/tasks/task.350.develop-next-pinned-lease/task.350.develop-next-pinned-lease.md
+- [ ] **T352** Commit the reviewed document with its review report at the end of Step 2 · deps: none · touches: test-harness~, bundles~ · /develop-task docs/tasks/task.352.commit-reviewed-document-at-step-2/task.352.commit-reviewed-document-at-step-2.md
 
 ## Deferred / human-gated
 
@@ -329,3 +334,4 @@ fallback (T99–T105, T107) have no row here and that is correct; do not backfil
 | 2026-12-03 | **T340 accepted + merged — PR #1008** `request` and `input` are doc-id artifact words; `finalise` and `tracker-reconcile` read both records as artifacts they never edit. 3 QA cycles (CR-1, CR2-1/CR2-2 fixed and mutation-proved), gate 3 PASS 95, 5c APPROVE, DoD accepted (20 probes, 0 reproduced). Future: N1 null-slug guard, CR-2 derive the hand-kept artifact lists from `ARTIFACTS`. |
 | 2026-12-03 | **T339 accepted + merged — PR #1009** Task 339 closes task 324's open items in the docs-only CI skip. The wiring guard applies any-case key matching only in `env:` maps, gives an accurate message for a key that is not the exact variable name, and states its Linux/macOS runner assumption. `is_docs` now gives bash's answers under zsh in both classifier templates. QA PASS 100/100 in 1 cycle, 5c APPROVE, DoD accepted 9/9. |
 | 2026-12-03 | **T315 accepted + merged — PR #1014** The qa-fix Step 4 guard now reads the gitlink listing NUL-delimited (`git ls-files -s -z`, through a pipe), so a clean, checked-out gitlink whose path holds a non-ASCII byte, a double quote or a backslash is admitted instead of being refused as "not checked out". Four bash/zsh scenarios and a mutant hold it. 1 QA cycle (PASS 100/100), 5c APPROVE, DoD dod.1 ACCEPTED; merge gate `npm run ci` green on re-run (the first run's one red was the load-sensitive call-sites timing test, green 3/3 alone). |
+| 2026-12-03 | **T352 added to Phase 28**, on the owner's request, ranked last as group 8. T352 is the portable follow-up to observation #193: the develop pipelines commit the reviewed document with its review report at the end of Step 2, so the `reviewed_blob` stamp resolves in every clone. PR #1016 already stores the blob in the reviewing clone. |

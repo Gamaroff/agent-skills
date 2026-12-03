@@ -2,7 +2,7 @@
 
 **Purpose:** Central tracking for all task numbers in this repo.
 **Last Updated:** 2026-12-03
-**Next Available Task Number:** **352**
+**Next Available Task Number:** **353**
 
 ## How to use
 
@@ -393,6 +393,7 @@ grep -i "<keyword>" docs/tasks/task-registry.md
 | 349 | [develop-batch in-PR tick hardening](task.349.develop-batch-in-pr-tick-hardening/task.349.develop-batch-in-pr-tick-hardening.md) | planned | infrastructure | Low | 2026-12-03 | [#1006](https://github.com/Gamaroff/agent-skills/issues/1006) | task.336 · gate 7 CR-1 (the CR-4 test scans every block), CR-2 (in-PR tick and reconcile for roadmap items only), CR-3 (one run-state entry per id before each of the six writes) |
 | 350 | [develop-next pins every force-push lease to the SHA it checked](task.350.develop-next-pinned-lease/task.350.develop-next-pinned-lease.md) | planned | infrastructure | Low | 2026-12-03 | [#1007](https://github.com/Gamaroff/agent-skills/issues/1007) | task.336 · gate 7 future: develop-next Step 3's stale arm and refusal recovery, pinned as develop-batch is · after task.345 (same HALT lines) |
 | 351 | [Close four /finalise gaps found running it in a large consumer monorepo](task.351.finalise-gaps-from-consumer-run/task.351.finalise-gaps-from-consumer-run.md) | planned | infrastructure | High | 2026-12-03 | [#1011](https://github.com/Gamaroff/agent-skills/issues/1011) | consumer-run feedback · four independent phases (ENOBUFS first: it blocks every finalise run in a large repository; then a compliance deferral route; then the probe engine; then Bitbucket without gh) |
+| 352 | [Commit the reviewed document with its review report at the end of Step 2](task.352.commit-reviewed-document-at-step-2/task.352.commit-reviewed-document-at-step-2.md) | planned | infrastructure | Medium | 2026-12-03 | [#1018](https://github.com/Gamaroff/agent-skills/issues/1018) | obs #193 portable follow-up (after PR #1016's same-clone `hash-object -w`): the reviewed_blob stamp resolves in every clone |
 
 - **Tasks 145 and 146 are task.144's observation follow-ups (obs #168, #169)**, filed 2026-09-24 — one shippable unit each, independent of each other. **145** makes review check that a criterion's stated outcome is one the deciding function can return (task.144's accept-all fixture was promised `present-but-inert` and could only score `absent`); **146** makes a fix to an identity rule prove both directions, because task.144's record key was patched once per direction for four QA cycles. Both are prose checks held by a population test; neither touches runtime code. Each observation is set `actioned` when its task's PR merges.
 
