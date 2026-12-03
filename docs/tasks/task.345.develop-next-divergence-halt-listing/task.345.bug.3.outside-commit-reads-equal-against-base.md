@@ -1,6 +1,6 @@
 ---
 type: bug
-status: ready-for-qa
+status: closed
 severity: high
 priority: P1
 task: task.345
@@ -13,7 +13,7 @@ updated: 2026-12-03
 **Bug ID**: TASK-345-BUG-3
 **Severity**: HIGH
 **Priority**: P1
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer (qa-task cycle 2 refute pass, CR-1, reproduced)
 **Date Found**: 2026-12-03
 
@@ -88,3 +88,4 @@ meeting "every line is =" vacuously.
 | ---- | ------ | ---------- | ----- |
 | 2026-12-03 | New | qa-task | Found by task.345.qa.2.develop-next-divergence-halt-listing.md |
 | 2026-12-03 | Ready for QA | qa-fix | Fix cycle 2 |
+| 2026-12-03 | Closed | qa-task | Verified by task.345.qa.3.develop-next-divergence-halt-listing.md |

@@ -485,20 +485,22 @@ Every command below branches on `VCS` (resolved in Step 0). The GitHub path is u
          # only origin has were pushed from outside, and ticking on them would merge them unreviewed
          # (QA cycle 6, CR-601).
          if ! git merge-base --is-ancestor "origin/$BRANCH" HEAD; then
-           # `=` marks a commit with an equivalent on the other side, `+` one without. Both lists leave the
-           # base's own commits out (CR-701), so `=` on origin means a copy of one of local's own commits
-           # and nothing wider: compared with the base too, an outside commit matching any base commit,
-           # even a reverted one, read `=` and drew the force-push advice (task.345 QA cycle 2,
-           # T345-QA-4). A false `+` only asks for review. A listing git cannot produce, or an empty
-           # origin list (origin moved only onto base commits local lacks), HALTs on its own: either
-           # would read as "every line is =" (T345-QA-2).
+           # `=` marks a commit with a patch-id match on the other side, `+` one without. Both lists leave
+           # the base's own commits out (CR-701), so an origin `=` matches only local's own commits:
+           # compared with the base too, an outside commit matching any base commit, even a reverted one,
+           # read `=` (task.345 QA cycle 2, T345-QA-4). A patch-id ignores whitespace and pairs every
+           # empty commit, so `=` is a hint, never proof of identical text, and the HALT certifies no
+           # force-push: it names a comparison the owner runs first (QA cycle 3, T345-QA-6). A false `+`
+           # only asks for review. A listing git cannot produce, or an empty origin list (origin moved
+           # only onto base commits local lacks), HALTs on its own: either would print no line to review
+           # (T345-QA-2).
            ORIGIN_ONLY=$(git log --oneline --cherry-mark --left-only "origin/$BRANCH...HEAD" "^origin/$BASE") \
              && LOCAL_ONLY=$(git log --oneline --cherry-mark --right-only "origin/$BRANCH...HEAD" "^origin/$BASE") \
              && [ -n "$ORIGIN_ONLY" ] \
              || { echo "HALT: origin/$BRANCH carries commits local $BRANCH lacks — nothing ticked, and they could not be listed outside origin/$BASE (any git error is above): compare the two sides by hand before any force-push"; exit 1; }
            echo "Only on origin/$BRANCH:"; printf '%s\n' "$ORIGIN_ONLY"
            echo "Only on local $BRANCH:"; [ -z "$LOCAL_ONLY" ] || printf '%s\n' "$LOCAL_ONLY"
-           echo "HALT: origin/$BRANCH carries commits local $BRANCH lacks — nothing ticked. If every origin line is marked = (pre-rebase copies of local's own commits: a rebase that was never pushed), the owner force-pushes local with --force-with-lease to origin/$BRANCH and re-runs. A line marked + has no copy among local's own commits — an outside push, a merge, or a commit the base took in another form — and it needs review first"
+           echo "HALT: origin/$BRANCH carries commits local $BRANCH lacks — nothing ticked. A line marked = matches one of local's own commits by patch-id, which ignores whitespace and pairs empty commits: a hint that it is a pre-rebase copy (a rebase that was never pushed), not proof. Before any force-push, compare the two sides — git range-diff origin/$BASE origin/$BRANCH HEAD — and only when origin holds nothing but local's own commits, unchanged, does the owner force-push local with --force-with-lease to origin/$BRANCH and re-run. A line marked + has no copy among local's own commits — an outside push, a merge, or a commit the base took in another form — and it needs review first"
            exit 1
          fi
          # Before the tick: has the base changed the tick file since this branch left it? Only

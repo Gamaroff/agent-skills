@@ -168,8 +168,10 @@ $ git log --oneline --cherry-mark --right-only origin/feature...HEAD
     `Only on local $BRANCH:`
 - Keeping the two headings keeps the owner's question per side ("what is only on origin?") and keeps
   both tests' heading anchors. Each line now starts with `=` or `+`.
-- The HALT message reads the markers: a list where every origin line is `=` is an unpushed rebase,
-  and the owner force-pushes; a `+` line on the origin side has no copy among local's own commits
+- The HALT message reads the markers: an origin line marked `=` is a patch-id match with one of
+  local's own commits, a hint that it is a pre-rebase copy; since a patch-id ignores whitespace and
+  pairs empty commits, the HALT names `git range-diff origin/$BASE origin/$BRANCH HEAD` as the
+  comparison to run before any force-push (QA cycle 3, T345-QA-6); a `+` line on the origin side has no copy among local's own commits
   (an outside push, a merge, or a commit the base took in another form), and it needs review first.
   An empty origin list HALTs on its own (QA cycle 2).
 - **Why excluding `origin/$BASE` is safe.** The unpushed rebase was onto `origin/$BASE`, so every
@@ -335,24 +337,24 @@ the listing misleads.
 
 ## QA Testing Results
 
-**QA Status**: FAIL
+**QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-03
-**Quality Score**: 80/100
-**Gate Decision**: FAIL
+**Quality Score**: 90/100
+**Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.345.qa.2.develop-next-divergence-halt-listing.md](./task.345.qa.2.develop-next-divergence-halt-listing.md)
-- **Gate File**: [task.345.gate.2.develop-next-divergence-halt-listing.yml](./task.345.gate.2.develop-next-divergence-halt-listing.yml)
+- **Full Report**: [task.345.qa.3.develop-next-divergence-halt-listing.md](./task.345.qa.3.develop-next-divergence-halt-listing.md)
+- **Gate File**: [task.345.gate.3.develop-next-divergence-halt-listing.yml](./task.345.gate.3.develop-next-divergence-halt-listing.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 30
+- **Tests Executed**: 32
 - **Phases Verified**: 3/3
-- **Critical Issues**: 1
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: FAIL, Maintainability: PASS
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
-Cycle 1's fix for T345-QA-1 compares the origin list with the base, so an outside commit whose patch matches a base commit reads `=` and the HALT advises a force-push that discards it (T345-QA-4, HIGH, reproduced). The `+` wording also overclaims (T345-QA-5, low). T345-QA-2 and T345-QA-3 are fixed.
+Cycle 2's fixes hold (T345-QA-4, -5; bugs 1 and 3 closed). An origin `=` is a patch-id match. Patch-ids ignore whitespace and pair empty commits, so an outside indentation-only amend still draws the force-push advice (T345-QA-6, medium, reproduced). There is also one stale test comment (T345-QA-7, low).
 
 ## Change Log
 
@@ -370,6 +372,8 @@ Cycle 1's fix for T345-QA-1 compares the origin list with the base, so an outsid
 | 2026-12-03 |  | QA gate FAIL (80/100) — 2 findings | qa-task |
 |            |     | Status → in-progress | qa-task |
 | 2026-12-03 |  | QA findings fixed — cycle 2, 2 findings (origin-list exclusion restored, empty list HALTs, `+` wording scoped), 2 tests added; Status → ready-for-review | qa-fix |
+| 2026-12-03 |  | QA gate CONCERNS (90/100) — 2 findings | qa-task |
+| 2026-12-03 |  | QA findings fixed — cycle 3, 2 findings (the HALT no longer certifies a force-push on `=`; it names the range-diff comparison; test comment corrected), 1 test added | qa-fix |
 
 <!-- change-log-end -->
 

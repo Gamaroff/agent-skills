@@ -371,7 +371,7 @@ test("a crash between the pre-tick rebase and its push: the resume HALTs on the 
   assert.equal(r.code, 1, r.out + r.err);
   assert.match(
     r.out,
-    /HALT: origin\/feature\/task\.1\.x carries commits local feature\/task\.1\.x lacks — nothing ticked\. If every origin line is marked = .*--force-with-lease to origin\/feature\/task\.1\.x/,
+    /HALT: origin\/feature\/task\.1\.x carries commits local feature\/task\.1\.x lacks — nothing ticked\. A line marked = matches .*git range-diff origin\/develop origin\/feature\/task\.1\.x HEAD .*--force-with-lease to origin\/feature\/task\.1\.x/,
   );
   // Both sides are named, so the owner can tell an unpushed rebase from someone else's push (CR-602).
   // Pre-rebase copies are marked `=`, and the base's own commit is not listed (CR-701, task.345):
@@ -493,6 +493,46 @@ test("an outside commit whose patch matches a base commit the base later reverte
   assert.ok(!existsSync(join(f.wt, "feature.txt")), "local lacks the change");
 });
 
+test("an outside amend that only re-indents a line reads `=` (a patch-id ignores whitespace), so the HALT certifies no force-push: it names the range-diff comparison first (task.345 QA cycle 3, T345-QA-6)", (t) => {
+  const f = fixture(t);
+  writeFileSync(join(f.wt, "a.py"), "if x:\n  y()\nz()\n");
+  f.g("add", "a.py");
+  f.g("commit", "-q", "-m", "indent");
+  f.g("push", "-q", "origin", `HEAD:${BRANCH}`);
+  f.advanceBase(
+    (o) => writeFileSync(join(o, "elsewhere.txt"), "moved\n"),
+    "elsewhere",
+  );
+  // Someone else amends `indent` so z() moves under the if, and force-pushes.
+  const other = join(f.dir, "outsider");
+  git(f.dir, "clone", "-q", "-b", BRANCH, f.up, other);
+  writeFileSync(join(other, "a.py"), "if x:\n  y()\n  z()\n");
+  git(other, "commit", "-q", "-a", "--amend", "--no-edit");
+  git(other, "push", "-q", "-f", "origin", BRANCH);
+  f.g("fetch", "-q", "origin");
+  f.g("rebase", "-q", "origin/develop");
+  const rebased = f.g("rev-parse", "HEAD");
+  f.writeTickFiles();
+  const r = f.sh(bind(blocks().tick));
+  assert.equal(r.code, 1, r.out + r.err);
+  // The limitation the caveat exists for: the changed commit still reads `=`.
+  assert.match(
+    r.out,
+    /Only on origin\/feature\/task\.1\.x:\n= [0-9a-f]+ indent\n= [0-9a-f]+ work\nOnly on local/,
+  );
+  assert.match(
+    r.out,
+    /patch-id, which ignores whitespace and pairs empty commits: a hint .* not proof\. Before any force-push, compare the two sides — git range-diff origin\/develop origin\/feature\/task\.1\.x HEAD/,
+  );
+  assert.doesNotMatch(r.out, /If every origin line is marked =/);
+  assert.equal(f.g("rev-parse", "HEAD"), rebased, "nothing ticked");
+  assert.equal(
+    readFileSync(join(f.wt, "a.py"), "utf8"),
+    "if x:\n  y()\nz()\n",
+    "local lacks the outside edit",
+  );
+});
+
 test("the divergence listing HALTs on its own when origin moved only onto base commits — an empty origin list never draws the force-push advice (task.345 QA cycle 2)", (t) => {
   const f = fixture(t);
   const work = f.g("rev-parse", "HEAD");
@@ -524,7 +564,8 @@ test("the divergence listing HALTs on its own when git log cannot list a side �
   f.g("reset", "-q", "--hard", "HEAD^"); // local lags origin
   const work = f.g("rev-parse", "HEAD");
   f.writeTickFiles();
-  // A base whose remote ref does not exist: the local listing's `^origin/$BASE` fails.
+  // A base whose remote ref does not exist: both listings carry `^origin/$BASE`, and the origin one
+  // fails first (T345-QA-7).
   const r = f.sh(bind(blocks().tick, { "{baseBranch}": "no-such-base" }));
   assert.equal(r.code, 1, r.out + r.err);
   assert.match(

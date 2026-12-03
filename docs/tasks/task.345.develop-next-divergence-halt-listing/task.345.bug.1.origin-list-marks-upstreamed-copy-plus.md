@@ -1,6 +1,6 @@
 ---
 type: bug
-status: ready-for-qa
+status: closed
 severity: medium
 priority: P2
 task: task.345
@@ -13,7 +13,7 @@ updated: 2026-12-03
 **Bug ID**: TASK-345-BUG-1
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer (qa-task cycle 1, code review CR-1, reproduced)
 **Date Found**: 2026-12-03
 
@@ -103,3 +103,4 @@ reverted-base test red (29/3 with the empty-list test), restored.
 | 2026-12-03 | Ready for QA | qa-fix | Fix cycle 1 |
 | 2026-12-03 | Reopened | qa-task | Not fixed by task.345.qa.2.develop-next-divergence-halt-listing.md — remedy unsafe (T345-QA-4) |
 | 2026-12-03 | Ready for QA | qa-fix | Fix cycle 2 — exclusion restored, + wording scoped |
+| 2026-12-03 | Closed | qa-task | Verified by task.345.qa.3.develop-next-divergence-halt-listing.md |
