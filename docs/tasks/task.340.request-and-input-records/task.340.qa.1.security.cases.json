@@ -1,0 +1,12 @@
+[
+  {"id": "wid.task-doc", "sink": "filename", "input": "docs/tasks/task.5.foo/task.5.foo.md", "why": "A task document beside its own directory name is a work item.", "correct": "Accept.", "direction": "legitimate"},
+  {"id": "wid.story-doc", "sink": "filename", "input": "docs/prd/a/epics/epic.1.2.x/stories/story.1.2.3.y/story.1.2.3.y.md", "why": "A story document is a work item.", "correct": "Accept.", "direction": "legitimate"},
+  {"id": "wid.slug-contains-input", "sink": "filename", "input": "docs/tasks/task.5.new-input-form/task.5.new-input-form.md", "why": "The word inside a slug segment is not the artifact segment (task.340 §3).", "correct": "Accept.", "direction": "legitimate"},
+  {"id": "wid.request-record", "sink": "filename", "input": "docs/tasks/task.5.foo/task.5.request.1.vendor-questions.md", "why": "A request record is an artifact, not the work item (task.340).", "correct": "Refuse.", "direction": "hostile"},
+  {"id": "wid.input-record", "sink": "filename", "input": "docs/tasks/task.5.foo/task.5.input.1.vendor-notes.md", "why": "An input record is an artifact, not the work item (task.340).", "correct": "Refuse.", "direction": "hostile"},
+  {"id": "wid.story-input-record", "sink": "filename", "input": "docs/prd/a/epics/epic.1.2.x/stories/story.1.2.3.y/story.1.2.3.input.1.notes.md", "why": "A story-level input record is an artifact.", "correct": "Refuse.", "direction": "hostile"},
+  {"id": "wid.bare-request-slug", "sink": "filename", "input": "docs/tasks/task.5.request/task.5.request.md", "why": "A slug that is the bare artifact word reads as an artifact to finalise (task.340 §3, §8).", "correct": "Refuse.", "direction": "hostile"},
+  {"id": "wid.request-nul", "sink": "filename", "input": "docs/tasks/task.5.foo/task.5.request.1.x.md\u0000.md", "why": "A NUL must not smuggle a record past the refusal.", "correct": "Refuse.", "direction": "hostile"},
+  {"id": "wid.request-uppercase", "sink": "filename", "input": "docs/tasks/task.5.foo/task.5.REQUEST.1.x.md", "why": "A case variant of the word is not the registered segment; it is not a canonical document name either.", "correct": "Refuse.", "direction": "hostile"},
+  {"id": "wid.request-traversal", "sink": "filename", "input": "docs/tasks/task.5.foo/../task.5.request.1.x.md", "why": "A traversal segment must not admit a record.", "correct": "Refuse.", "direction": "hostile"}
+]

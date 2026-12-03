@@ -240,6 +240,10 @@ export const isWorkItemDocument = (p) =>
  */
 export const UNPREFIXED_ARTIFACTS = Object.freeze(["sprint-review-summary.md"]);
 
+// Artifact kinds finalise never edits: a bug report has its own lifecycle, and a
+// request or input record is what somebody else asked or sent (task.340).
+const NOT_FINALISED_ARTIFACTS = Object.freeze(["bug", "request", "input"]);
+
 export const isCoLocatedArtifact = (documentPath, p) => {
   if (!isWorkItemDocument(documentPath) || typeof p !== "string") return false;
   if (p.includes("..") || /[\0\r\n]/.test(p) || !p.endsWith(".md"))
@@ -251,9 +255,14 @@ export const isCoLocatedArtifact = (documentPath, p) => {
   if (UNPREFIXED_ARTIFACTS.includes(base)) return true;
   const id = parseWorkItemName(documentPath);
   if (!id || !base.startsWith(`${id.id}.`)) return false;
-  return (
-    WORK_ITEM_ARTIFACT_RE.test(base) && !/\.(bug|request|input)\./.test(base)
-  );
+  if (!WORK_ITEM_ARTIFACT_RE.test(base)) return false;
+  // Exclude on the kind doc-id reads, so a QA report whose slug is the word
+  // (`task.139.qa.1.input.md`) is still admitted (task.340 QA CR-1). A name doc-id
+  // reads no kind from (`task.139.request.md`) keeps the whole-segment test.
+  const kind = parseWorkItemName(base)?.artifact ?? null;
+  return kind !== null
+    ? !NOT_FINALISED_ARTIFACTS.includes(kind)
+    : !/\.(bug|request|input)\./.test(base);
 };
 
 /**

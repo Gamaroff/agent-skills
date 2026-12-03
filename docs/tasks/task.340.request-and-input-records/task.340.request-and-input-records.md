@@ -351,6 +351,27 @@ Wording of the standard.
 
 ---
 
+## QA Testing Results
+
+**QA Status**: PASS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-03
+**Quality Score**: 95/100
+**Gate Decision**: PASS
+
+### QA Report
+- **Full Report**: [task.340.qa.1.request-and-input-records.md](./task.340.qa.1.request-and-input-records.md)
+- **Gate File**: [task.340.gate.1.request-and-input-records.yml](./task.340.gate.1.request-and-input-records.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 6 targeted tests across 4 suites; full suite green in PR CI
+- **Phases Verified**: 3/3
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+All four § 8 mutations are covered. One low finding (CR-1): the finalise exclusion matches the word in any dot segment, so it also refuses a QA report whose slug is `input`. It fails safe.
+
 <!-- change-log-start -->
 ## Change Log
 
@@ -360,6 +381,8 @@ Wording of the standard.
 | 2026-12-03 | 1.1     | Review passed (9/10) — stated and pinned that `isWorkItemDocument` refuses a document whose slug is the bare word | review-task |
 | 2026-12-03 |         | Status → ready-for-development                               | review-task |
 | 2026-12-03 |         | Implemented — 4 source files (+ bundled copies), 5 tests across 3 suites, standard and CHANGELOG; status → ready-for-review | develop |
+| 2026-12-03 |         | QA gate PASS (95/100) — 1 finding                            | qa-task |
+| 2026-12-03 |         | QA findings fixed — CR-1 (exclusion keyed on the parsed artifact kind), 1 iteration | qa-fix |
 <!-- change-log-end -->
 
 ---

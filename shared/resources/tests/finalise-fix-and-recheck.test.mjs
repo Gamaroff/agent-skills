@@ -303,6 +303,27 @@ test("isCoLocatedArtifact refuses a request or an input record: finalise never r
   );
 });
 
+test("isCoLocatedArtifact excludes on the kind doc-id reads, not on the word anywhere in the name (task.340 QA CR-1)", () => {
+  const at = (name) => TASK_DOC.replace(/[^/]+$/, name);
+  // Should still be admitted: an artifact of an admitted kind whose SLUG is the word.
+  for (const name of [
+    "task.139.qa.1.input.md",
+    "task.139.dod.1.request.md",
+    "task.139.qa.1.bug.md",
+    "task.139.review.2.input-form.md",
+  ])
+    assert.equal(isCoLocatedArtifact(TASK_DOC, at(name)), true, name);
+  // Should still be refused: the record kinds themselves, and a name doc-id reads
+  // no kind from whose own segment is the word.
+  for (const name of [
+    "task.139.request.1.qa.md",
+    "task.139.input.1.dod.md",
+    "task.139.bug.1.qa.md",
+    "task.139.request.md",
+  ])
+    assert.equal(isCoLocatedArtifact(TASK_DOC, at(name)), false, name);
+});
+
 test("isWorkItemDocument: a slug that is the bare artifact word is refused, as every artifact word is (task.340)", () => {
   for (const p of [
     "docs/tasks/task.5.request/task.5.request.md",
