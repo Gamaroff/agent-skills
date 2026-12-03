@@ -248,6 +248,7 @@ The owner chose "grant one more cycle". The CR-4 test was committed (`34fce3b7e`
 **Traceability**: skipped (no traceability matrix; direct tools)
 **Fix**: closes finalise run 1's criterion-7 gap. New test "each block that derives the main tree HALTs outside a repository, never reading it as / (CR-4)" in `shared/resources/tests/tick-in-pr-batch-blocks.test.mjs`. Mutation proof: CR-4 reverted at all four SKILL.md sites → exactly this test red (22 pass, 1 fail) → restored from a `cp` snapshot → 23/23 green.
 **PR Review**: ⚠️ CONCERNS — `task.336.pr-review.3.develop-batch-ticks-inside-the-item-pr.md` (conformance lens only; PC-1 and PC-3 medium trail/consistency, PC-2 low; no coverage finding). All three are document-only and are fixed in this entry, in the task's `pr_number: 1004`, and in the superseded note under Step 7's gaps.
+**Final-head suite (criterion 6)**: `npm run test:remote` on `aa41a0ddec23` (code unchanged since `34fce3b7e`; later commits are docs only) passed plain (9,460 tests, 9,457 pass, 0 fail) and under `CI=true` (9,460 tests, 9,457 pass, 0 fail). `npm run bundle:check`: 129 skills checked, 0 problems. `quick_validate skills/develop-batch` passes.
 **Loop exit**: gate PASS → 5c (route 1) → CONCERNS with no open coverage finding → Step 7
 **Action**: Proceeding to 5c
 
