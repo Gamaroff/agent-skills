@@ -41,8 +41,16 @@
  * exits 2), so a shell `if` cannot round a "no" up to a deferral. `--gate` and `--work-item`, the
  * retired sources, are refused (exit 2): a caller still passing one learns the contract changed.
  *
+ * A COMPLIANCE CHECK is deferred through the same record and the same approver (task 351). The case
+ * is the check's id, derived mechanically from its area and name so no one types it:
+ * `--area "GDPR" --check "Right to delete"` is the case `gdpr.right-to-delete` (lower case, runs of
+ * anything else become one hyphen, diacritics dropped). `--case` and `--area`/`--check` are one
+ * choice, never both, and a name that leaves nothing to identify the check is a usage error (exit 2),
+ * never a match. A deferred check is still not a pass: the caller renders it as deferred, with the
+ * owner, the date and the task this prints, and never as PASS.
+ *
  * Usage:
- *   finalise-deferral-match.js --case <id> --record <deferrals.json>
+ *   finalise-deferral-match.js (--case <id> | --area <name> --check <name>) --record <deferrals.json>
  *                              --approver <name> [--approver <name> ...] [--json]
  *
  * `--json` prints { reason, case, owner, date, task, source, rendered, candidates, detail } and
@@ -60,7 +68,7 @@
 const fs = require("fs");
 
 const USAGE =
-  "usage: finalise-deferral-match.js --case <id> --record <deferrals.json> --approver <name> [--approver <name> ...] [--json]";
+  "usage: finalise-deferral-match.js (--case <id> | --area <name> --check <name>) --record <deferrals.json> --approver <name> [--approver <name> ...] [--json]";
 
 class UsageError extends Error {}
 
@@ -99,8 +107,36 @@ function isRealPastDate(s, now = Date.now()) {
   return t <= now;
 }
 
+/** One name as a lower-case id part: diacritics dropped, each run of other characters one hyphen. */
+function slug(s) {
+  return String(s ?? "")
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+/**
+ * The case id of a compliance check, `<area>.<check>`, or null when either name leaves nothing
+ * to identify it. Pure and deterministic, so the id the owner writes in `deferrals.json` is the id
+ * this derives from the compliance agent's own `area` and `check` strings.
+ */
+function complianceCheckId(area, check) {
+  const a = slug(area);
+  const c = slug(check);
+  return a && c ? `${a}.${c}` : null;
+}
+
 function parseArgs(argv) {
-  const out = { caseId: "", record: "", approvers: [], json: false };
+  const out = {
+    caseId: "",
+    area: "",
+    check: "",
+    record: "",
+    approvers: [],
+    json: false,
+  };
   const need = (i, flag) => {
     const v = argv[i + 1];
     if (v === undefined || v.startsWith("--")) {
@@ -112,9 +148,26 @@ function parseArgs(argv) {
     const a = argv[i];
     if (a === "--json") out.json = true;
     else if (a === "--case") out.caseId = need(i++, a);
+    else if (a === "--area") out.area = need(i++, a);
+    else if (a === "--check") out.check = need(i++, a);
     else if (a === "--record") out.record = need(i++, a);
     else if (a === "--approver") out.approvers.push(need(i++, a));
     else throw new UsageError(`unknown argument "${a}"`);
+  }
+  if (out.area || out.check) {
+    if (out.caseId) {
+      throw new UsageError("--case cannot be combined with --area/--check");
+    }
+    if (!out.area || !out.check) {
+      throw new UsageError("--area and --check must be given together");
+    }
+    const id = complianceCheckId(out.area, out.check);
+    if (id === null) {
+      throw new UsageError(
+        "--area and --check leave nothing to identify the check (letters or digits are needed in each)",
+      );
+    }
+    out.caseId = id;
   }
   if (!CASE_ID_RE.test(out.caseId)) {
     throw new UsageError(
@@ -390,6 +443,7 @@ if (require.main === module) {
 module.exports = {
   REASONS,
   USAGE,
+  complianceCheckId,
   parseArgs,
   judge,
   recordCandidates,

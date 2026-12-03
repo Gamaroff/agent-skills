@@ -188,9 +188,9 @@ keep their meaning. Item 4 adds a branch taken only when `gh` is absent.
 
 **Risk**: Medium. **Dependencies**: none (Phase 1 first by priority).
 
-- [ ] Choose between the two routes in the target architecture and record the choice in Notes
-- [ ] Implement the engine change, the finalise prose (Step 3b.1 or Step 8a) and the DoD listing
-- [ ] Tests: matched, `no-match` (unlisted check id), `unapproved` (wrong approver); mutation-prove
+- [x] Choose between the two routes in the target architecture: **route 1, extend the deferral record.** Route 2 would let a documented follow-up replace the mutation proof for every low finding, which weakens Step 8a for defects as well as for out-of-scope controls, and it records no owner approval. Route 1 reuses the audited matcher, the one record and the one configured approver
+- [x] Implement the engine change (`--area`/`--check`, `complianceCheckId`), the finalise prose (new Step 3b.2) and the DoD listing (a `**Deferred**` line in the compliance section). **The route depends on name stability**: the id is derived from the compliance agent's `area` and `check` strings, and a real run already wrote "Data minimisation" where the prompt says "minimization". The compliance prompt now carries a Name rule (copy the Step 2 names verbatim); a paraphrase fails safe, to a `no-match` and a standing FAIL, never to a wrong deferral
+- [x] Tests: matched, `no-match` (unlisted check), `unapproved` (wrong approver), `no-approver-configured`, usage errors, and the Step 3b.2 block executed under bash and zsh with a hostile check name; mutation-proved (the engine tests were red before the change; swapping the block's single quotes for double quotes turned the hostile-name test red in both shells, and the mutated block ran the injected command)
 
 ### Phase 3: Probe engine, returns-the-offending-key predicate
 
@@ -261,7 +261,7 @@ lookup (Phase 2, the matched case goes back to FAIL), the verdict-direction hand
 
 - [ ] `finalise-rerun-scope.js merge` and `qa-read-back.js` complete on a repository whose tracked-path list
       exceeds 1 MiB, and no `references/*.js` git call is unbounded
-- [ ] A compliance check named in an owner-written record reads `DEFERRED` in the DoD, with task, approver and
+- [x] A compliance check named in an owner-written record reads `DEFERRED` in the DoD, with task, approver and
       date, and never PASS; an unlisted check or a wrong approver leaves the FAIL standing
 - [ ] A probe on a `fn(value): string | null` predicate reports no false overblock on legitimate keys
 - [ ] `/finalise` on a Bitbucket remote with no `gh` resolves the PR state without hand-passed flags
@@ -343,6 +343,7 @@ None.
 | ---------- | ------- | ------------- | ----------- |
 | 2026-12-03 | 1.0     | Initial draft | create-task |
 | 2026-12-03 | 1.1     | Phase 1 done: `maxBuffer` at 14 git call sites, `git-output-bounded.test.mjs`; the `change-log.js` row of section 3 corrected (already bounded); phases 2 to 4 open | develop-task |
+| 2026-12-03 | 1.2     | Phase 2 done: a failing compliance check is deferred through `deferrals.json` by `--area`/`--check`, finalise Step 3b.2 renders it `Deferred`, and the block is tested under bash and zsh; phases 3 and 4 open | Lorien Gamaroff |
 
 <!-- change-log-end -->
 
