@@ -1,0 +1,161 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "d06228cb46f26ca84b8c82ff58a42cc7f108f0df",
+  "dirty_paths": [
+    "docs/tasks/task.339.ci-skip-guard-residuals-and-zsh/task.339.ci-skip-guard-residuals-and-zsh.md",
+    "docs/tasks/task.339.ci-skip-guard-residuals-and-zsh/task.339.implementation.1.ci-skip-guard-residuals-and-zsh-initial-run.md",
+    "docs/tasks/task.339.ci-skip-guard-residuals-and-zsh/task.339.pr-review.1.ci-skip-guard-residuals-and-zsh.md"
+  ],
+  "document": "docs/tasks/task.339.ci-skip-guard-residuals-and-zsh/task.339.ci-skip-guard-residuals-and-zsh.md",
+  "result": {
+    "bytes": 8675,
+    "sha256": "ed6f20a69e8320b47a35eb9176806676e4f0bf6a543e55774e2a15260fb35d3d",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 9,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "f8f264343f87980c3ec27613d9d19a091790aa2752dd7fe5d24892897f6f5b56",
+      "status": "PASS",
+      "description": "DOCS_PATTERNS-x refused without the 'write it in upper case' message",
+      "code_citation": "docs/examples/ci/github-actions/check-ci-skip.mjs:746",
+      "test_citation": "docs/examples/ci/github-actions/check-ci-skip.test.js:663",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Line 746 gives MISSPELT only when anyCase is true and NOT_THE_NAME (line 626) to any other named key. The test expects exit 2 with 'is a key named like the variable but not the exact name ... (DOCS_PATTERNS-x)' and asserts doesNotMatch /upper case/. It runs in test.yml (no path filter) through npm test's 'docs/examples/ci/*/*.test.js' glob. It passed locally at d06228cb4 (174/174)."
+    },
+    {
+      "id": "#2",
+      "text_hash": "1c6da8e7afa9cf43f2bb2faa29e06db0f900e87cd3b2b163ed0bd556389f780b",
+      "status": "PASS",
+      "description": "with: input docs_patterns passes; MY_DOCS_PATTERNS and docs_patterns_x pass",
+      "code_citation": "docs/examples/ci/github-actions/check-ci-skip.mjs:737",
+      "test_citation": "docs/examples/ci/github-actions/check-ci-skip.test.js:676",
+      "members": [],
+      "non_member_fail": null,
+      "note": "isEnvMap = parentKey === 'env' (737) gates the any-case test (739). Test 676 checks that a with: input docs_patterns passes. Test 687 checks that MY_DOCS_PATTERNS and docs_patterns_x pass as env: keys. Test 692 checks that an env: map still refuses a lower-case key. All of them run per PR in test.yml through npm test."
+    },
+    {
+      "id": "#3",
+      "text_hash": "49d3179cefc0439c1ebde6755c9de272c4f730e989c5384e4be94517a550c480",
+      "status": "PASS",
+      "description": "LIMITS and runbook state the Linux/macOS runner assumption",
+      "code_citation": "docs/examples/ci/github-actions/check-ci-skip.mjs:60",
+      "test_citation": "docs/examples/ci/github-actions/check-ci-skip.test.js:714",
+      "members": [],
+      "non_member_fail": null,
+      "note": "LIMITS line 60 reads 'rules 4 and 5 assume a Linux or macOS runner, as the shipped snippet's ubuntu-latest does ...'. docs/runbooks/ci-docs-only-skip.md:395-397, under 'What the guard promises', says 'Rules 4 and 5 also assume a Linux or macOS runner, as the snippet's ubuntu-latest does'. I read both lines. Test 714 asserts the printed 'note: rules 4 and 5 assume a Linux or macOS runner' line and runs per PR. No test pins the runbook sentence; it is the documentation half and is met by the cited text."
+    },
+    {
+      "id": "#4",
+      "text_hash": "07a2016bc69cc9f66ca17209630240acedae3a7332303238877be33f73c4d52d",
+      "status": "PASS",
+      "description": "Under zsh, is_docs matches bash for every row and 8 deferred cases",
+      "code_citation": "docs/examples/ci/github-actions/classify-changes.sh:77",
+      "test_citation": "docs/examples/ci/github-actions/classify-changes.test.js:973",
+      "members": [
+        {
+          "member": "github-actions template: 4 deferred inputs + classifier rows under zsh",
+          "evidence": "docs/examples/ci/github-actions/classify-changes.test.js:973",
+          "status": "PASS"
+        },
+        {
+          "member": "bitbucket-pipelines template: 4 deferred inputs + classifier rows under zsh",
+          "evidence": "docs/examples/ci/bitbucket-pipelines/classify-changes.test.js:419",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Both templates call `[ -z \\\"${ZSH_VERSION:-}\\\" ] || emulate -L sh` inside is_docs (github :77, bitbucket :47). Each zsh test runs 12 paths, the 4 deferred inputs ($(touch PWNED).md, docs/*, contest/a.md, apps/web/README.md) plus the classifier rows, under 4 pattern settings. It pins the expected verdicts, asserts zsh stdout equals bash stdout and checks that no PWNED file appears. That is 4 inputs x 2 templates = the 8 cases. The skip probe is `command -v zsh`, and test.yml line 40 'Install awk variants and zsh' installs zsh, so the test runs per PR. Both tests ran (not skipped) locally."
+    },
+    {
+      "id": "#5",
+      "text_hash": "88778a848185d006e14148bcdf389158c57fa78061e904656785076e5e2f71d9",
+      "status": "PASS",
+      "description": "The two is_docs bodies remain identical (parity test)",
+      "code_citation": "docs/examples/ci/bitbucket-pipelines/classify-changes.sh:44",
+      "test_citation": "docs/examples/ci/bitbucket-pipelines/classify-changes.test.js:360",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The parity test pins verdicts for both scripts and asserts bitbucket output equals github output under 4 pattern settings. It runs per PR through npm test. I also ran a textual diff of the two is_docs() function bodies at head d06228cb4: they are identical. The parity test compares behaviour, not text."
+    },
+    {
+      "id": "#6",
+      "text_hash": "58b514625145a545c9e7734a1bdc406038023fd74a9e9c9cd81fbb3bd9798270",
+      "status": "PASS",
+      "description": "Every § 8 mutation recorded in QA report with the test turned red",
+      "code_citation": "docs/tasks/task.339.ci-skip-guard-residuals-and-zsh/task.339.qa.1.ci-skip-guard-residuals-and-zsh.md:83",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "remove the env:-only condition",
+          "evidence": "docs/tasks/task.339.ci-skip-guard-residuals-and-zsh/task.339.qa.1.ci-skip-guard-residuals-and-zsh.md:83",
+          "status": "PASS"
+        },
+        {
+          "member": "restore the old MISSPELT branch",
+          "evidence": "docs/tasks/task.339.ci-skip-guard-residuals-and-zsh/task.339.qa.1.ci-skip-guard-residuals-and-zsh.md:84",
+          "status": "PASS"
+        },
+        {
+          "member": "drop the zsh fix",
+          "evidence": "docs/tasks/task.339.ci-skip-guard-residuals-and-zsh/task.339.qa.1.ci-skip-guard-residuals-and-zsh.md:87",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The units are the 3 mutations § 8 names. Each line in the committed QA report (d06228cb4) names the revert and the test that went red ('covered'). Lines 85-86 record two extra mutations."
+    },
+    {
+      "id": "#7",
+      "text_hash": "62e1cbde8993783bd59f39ed1e8f3ba6cb1f6de438239770ccb03563d53f570a",
+      "status": "PASS",
+      "description": "Task 324 is_docs probe re-run: 0 overblocked, 0 reproduced",
+      "code_citation": "docs/tasks/task.339.ci-skip-guard-residuals-and-zsh/task.339.qa.1.ci-skip-guard-residuals-and-zsh.md:107",
+      "test_citation": "NOT_APPLICABLE: measured criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Bound: 0 overblocked and 0 reproduced on both is_docs entries. QA report lines 107-108 record each shell-fn is_docs entry as executed 24, reproduced 0, overblocked 0, escaped 0, against task 324's overblocked 4, and line 97 names the command (security-probe-plan.mjs --plan ...). I read the committed run record task.339.qa.1.security.run.json, which is in the PR's changed files. Its controls show both is_docs entries with overblocked 0 and reproduced 0. Not a wall-clock bound."
+    },
+    {
+      "id": "#8",
+      "text_hash": "478f47d12d7c70404ed51613606339d08ded869ca40cb36ff45d9d5f52f14e2f",
+      "status": "PASS",
+      "description": "PR head's Test and ShellCheck CI jobs pass",
+      "code_citation": ".github/workflows/test.yml:1",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ d06228cb46f26ca84b8c82ff58a42cc7f108f0df — Asks that the 'Test' job (.github/workflows/test.yml) and the 'ShellCheck' job (.github/workflows/shellcheck.yml, not path-filtered) pass on PR head d06228cb4. /finalise Step 6 grades it from the CI reading.",
+      "ci_reading": "CI reading 1: SUCCESS @ d06228cb46f26ca84b8c82ff58a42cc7f108f0df"
+    },
+    {
+      "id": "#9",
+      "text_hash": "c76cbac033c1b007d3b26626f05bd97cc070e0e49f4964581ffa143747045f8c",
+      "status": "PASS",
+      "description": "CHANGELOG.md [Unreleased] cites (task 339)",
+      "code_citation": "CHANGELOG.md:38",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "CHANGELOG.md:38 opens the bullet '**The docs-only CI skip templates and guard close task 324's open items (task 339).**' under '### Fixed'. It sits inside '## [Unreleased]', which starts at line 5 and runs until '## [v0.74.0]' at line 62. I found no changelog corpus guard that pins this entry."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "#5",
+      "note": "The criterion says the bodies are 'identical', but the cited parity test (bitbucket classify-changes.test.js:360) compares verdicts, not text. A non-textual drift that keeps the same verdicts would pass it. The bodies are textually identical at d06228cb4 (sed-extracted is_docs() diff is empty). The docs-set-parity.test.js test also exercises is_docs."
+    },
+    {
+      "ac_id": "PR",
+      "note": "reviewDecision is empty (the host requires no reviews), so pr_review_decision is null. The co-located task.339.pr-review.1 report (APPROVE) is staged, not committed. The task file has a staged edit: pr_number plus one Change Log row. criteria-drift.js reports 'clean' with no changed criteria (exit 0)."
+    }
+  ]
+}

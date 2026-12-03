@@ -5,17 +5,19 @@ type: task
 description: "Close the four items task 324 left open: the runner assumption in LIMITS, an accurate message for a non-misspelt key, any-case key matching only in env: maps, and is_docs agreeing with bash under zsh."
 tags: [ci, docs-only-skip, check-ci-skip, qa-residual, zsh]
 category: infrastructure
-status: ready-for-review
+status: accepted
 priority: Medium
 risk_level: low
 created: 2026-11-30
 updated: 2026-12-03
+completed_date: 2026-12-03
 estimated_effort_hours: 4
+pr_number: 1009
 ---
 
 # Technical Task: CI skip guard: task 324 residuals and is_docs under zsh
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.339.review.1.ci-skip-guard-residuals-and-zsh.md` implemented 2026-12-03
 
 ---
@@ -136,19 +138,19 @@ None. A workflow refused today only because of a `with:` key named like a patter
 ## 9. Success Criteria
 
 ### Functional
-- [ ] `DOCS_PATTERNS-x` is refused with a message that does not say "write it in upper case" (`check-ci-skip.test.js`).
-- [ ] A `with:` input `docs_patterns` passes; `MY_DOCS_PATTERNS` and `docs_patterns_x` pass (`check-ci-skip.test.js`).
-- [ ] `LIMITS` and the runbook state the Linux/macOS runner assumption.
-- [ ] Under zsh, `is_docs` gives bash's answer for every classifier row and the 8 deferred cases, in both templates (the zsh tests).
-- [ ] The two `is_docs` bodies are still identical (`classify-changes.test.js` parity test).
+- [x] `DOCS_PATTERNS-x` is refused with a message that does not say "write it in upper case" (`check-ci-skip.test.js`).
+- [x] A `with:` input `docs_patterns` passes; `MY_DOCS_PATTERNS` and `docs_patterns_x` pass (`check-ci-skip.test.js`).
+- [x] `LIMITS` and the runbook state the Linux/macOS runner assumption.
+- [x] Under zsh, `is_docs` gives bash's answer for every classifier row and the 8 deferred cases, in both templates (the zsh tests).
+- [x] The two `is_docs` bodies are still identical (`classify-changes.test.js` parity test).
 
 ### Quality
-- [ ] Every mutation in § 8 is recorded in the QA report with the test it turned red.
-- [ ] The re-run of task 324's `is_docs` probe entries reports 0 overblocked and 0 reproduced cases on both entries, recorded in the QA report. (`reproduced` is already 0 in task 324's record; the 8 deferred zsh cases are its `overblocked` count, 4 per entry, so `overblocked` is the figure that must move.)
-- [ ] The PR head's `Test` and `ShellCheck` CI jobs pass.
+- [x] Every mutation in § 8 is recorded in the QA report with the test it turned red.
+- [x] The re-run of task 324's `is_docs` probe entries reports 0 overblocked and 0 reproduced cases on both entries, recorded in the QA report. (`reproduced` is already 0 in task 324's record; the 8 deferred zsh cases are its `overblocked` count, 4 per entry, so `overblocked` is the figure that must move.)
+- [x] The PR head's `Test` and `ShellCheck` CI jobs pass.
 
 ### Migration
-- [ ] `CHANGELOG.md` `[Unreleased]` cites (task 339).
+- [x] `CHANGELOG.md` `[Unreleased]` cites (task 339).
 
 ## 10. Risk Assessment
 
@@ -181,16 +183,40 @@ None. A workflow refused today only because of a `with:` key named like a patter
 ### Key Findings
 No critical issues identified. Five mutations each turned their named test red. Task 324's probe plan re-run: 75 executed, 0 reproduced, 0 overblocked, 0 escaped. CI on the head was pending at review; `/finalise` grades it.
 
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.339.qa.1.ci-skip-guard-residuals-and-zsh.md`
+**Gate File**: `task.339.gate.1.ci-skip-guard-residuals-and-zsh.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100
+
+All Definition of Done criteria have been verified:
+
+✅ **Acceptance Criteria:** All 9 success criteria are met, #8 graded from CI on `d06228cb4`
+✅ **Tests & PR Review:** PR #1009. The `/review-pr` report reads APPROVE. CI is SUCCESS over 5 checks.
+✅ **Documentation:** The CHANGELOG cites task 339. The runbook states the runner assumption.
+✅ **Security Review:** PASS. 81 probe cases across 3 controls: 0 reproduced, 0 escaped.
+⚠️ **Compliance Review:** NOT_APPLICABLE (internal CI tooling)
+
+**Task marked as ACCEPTED on:** 2026-12-03
+
+**Detailed Verification Log:** See `task.339.dod.1.ci-skip-guard-residuals-and-zsh.md` for complete verification evidence and timestamps.
 <!-- change-log-start -->
 ## Change Log
 
-| Date       | Version | Description                                                                 | Author      |
-| ---------- | ------- | --------------------------------------------------------------------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-11-30 | 1.0     | Initial draft — task 324 residuals QA-27..29 and the deferred zsh probe cases | create-task |
 | 2026-12-03 | 1.1     | Review passed (8/10): probe criterion now names `overblocked` (the record already reads 0 reproduced); the 8 deferred cases stated as 4 inputs × 2 templates; zsh tests run on CI; `env:`-map test defined by the parent key | review-task |
 | 2026-12-03 |         | Status → ready-for-development | review-task |
 | 2026-12-03 |         | Implemented — 8 files, 9 tests (5 guard, 2 zsh × 2 templates); probe re-run 0 overblocked / 0 reproduced. Status → ready-for-review | develop |
 | 2026-12-03 |         | QA gate PASS (100/100) — 0 findings; 5/5 mutations covered; probe 75 executed, 0 reproduced | qa-task |
+| 2026-12-03 |         | Correction to the develop row: the branch adds 7 tests (5 guard, 1 zsh per template), not 9; `pr_number: 1009` recorded (PR review 1, PC-1/PC-2) | develop-task |
+| 2026-12-03 | 1.2 | DoD passed — accepted (PR #1009) | finalise |
 <!-- change-log-end -->
 
 ## Progress Tracking
