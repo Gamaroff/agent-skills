@@ -1,6 +1,6 @@
 ---
 type: bug
-status: ready-for-qa
+status: closed
 severity: medium
 priority: P2
 task: task.345
@@ -13,7 +13,7 @@ updated: 2026-12-03
 **Bug ID**: TASK-345-BUG-4
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer (qa-task cycle 3 refute pass, CR-1 and CR-2, reproduced)
 **Date Found**: 2026-12-03
 
@@ -80,3 +80,4 @@ such as merges, binary changes and a failed invocation.
 | ---- | ------ | ---------- | ----- |
 | 2026-12-03 | New | qa-task | Found by task.345.qa.3.develop-next-divergence-halt-listing.md |
 | 2026-12-03 | Ready for QA | qa-fix | Fix cycle 3 |
+| 2026-12-03 | Closed | qa-task | Verified by task.345.qa.4.develop-next-divergence-halt-listing.md |

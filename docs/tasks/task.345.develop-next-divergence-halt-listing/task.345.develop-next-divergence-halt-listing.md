@@ -2,14 +2,14 @@
 id: task.345
 title: "develop-next's divergence HALT marks pre-rebase copies"
 type: task
-description: "The in-PR tick block's divergence HALT lists each side with --cherry-mark and without the base's commits, so an unpushed rebase reads as all `=` lines and an outside push stands out as `+`; two comments that blame a refused drop for leaving local behind origin are corrected to a crash after a successful drop."
+description: "The in-PR tick block's divergence HALT lists each side with --cherry-mark and without the base's commits, so after an unpushed rebase the branch's own commits read `=` and an outside push stands out as `+`; two comments that blame a refused drop for leaving local behind origin are corrected to a crash after a successful drop."
 tags: [develop-next, tick, in-task-pr, halt, qa-follow-up]
 category: refactoring
 status: ready-for-review
 priority: Low
 risk_level: low
 created: 2026-12-01
-updated: 2026-12-03
+updated: 2026-12-04
 assignee: Claude
 estimated_effort_hours: 4
 github_issue: 993
@@ -41,8 +41,8 @@ refused `drop` resets nothing; it is a crash **after** a successful `drop` that 
 corrected comments in the same file; updated assertions in
 `shared/resources/tests/tick-in-pr-blocks.test.mjs`; a CHANGELOG entry.
 
-**Outcome:** after an unpushed rebase, every line in both lists is marked `=`, and no base commit is
-listed. After an outside push, the outside commit is marked `+` on the origin side.
+**Outcome:** after an unpushed rebase, each of the branch's own commits is marked `=` in both lists,
+and no base commit is listed. After an outside push, the outside commit is marked `+` on the origin side.
 
 Source: CR-701 in task.335 QA cycle 7 and gate 7 `recommendations.future`; CR-401 in gate 4 and
 gate 7 `recommendations.future`.
@@ -66,8 +66,9 @@ gate 7 `recommendations.future`.
 
 **Benefits:**
 
-- The owner reads the cause off the markers: all `=` is an unpushed rebase; any `+` on the origin
-  side is someone else's commit.
+- The owner reads the likely cause off the markers: an origin `=` hints at a pre-rebase copy; any `+`
+  on the origin side needs review (QA cycles 3–4: the markers are a hint, confirmed by the comparison
+  the HALT names).
 - The base's commits no longer pad the local list.
 - The comments match the code they describe.
 
@@ -171,9 +172,11 @@ $ git log --oneline --cherry-mark --right-only origin/feature...HEAD
 - The HALT message reads the markers: an origin line marked `=` is a patch-id match with one of
   local's own commits, a hint that it is a pre-rebase copy; since a patch-id ignores whitespace and
   pairs empty commits, the HALT names `git range-diff origin/$BASE origin/$BRANCH HEAD` as the
-  comparison to run before any force-push (QA cycle 3, T345-QA-6); a `+` line on the origin side has no copy among local's own commits
-  (an outside push, a merge, or a commit the base took in another form), and it needs review first.
-  An empty origin list HALTs on its own (QA cycle 2).
+  comparison to run before any force-push (QA cycle 3, T345-QA-6). range-diff skips merge commits,
+  so every `+` line is reviewed on its own as well (QA cycle 4, T345-QA-8). An origin `+` line
+  matches none of local's own commits (an outside push, a merge, or a commit the base already took),
+  and it needs review first; on the local list, `=` has a match on origin and `+` is not on origin
+  yet (T345-QA-9). An empty origin list HALTs on its own (QA cycle 2).
 - **Why excluding `origin/$BASE` is safe.** The unpushed rebase was onto `origin/$BASE`, so every
   base commit it brought in is reachable from that ref. A commit hidden on the origin side is one the
   base already holds, so it was reviewed when it reached the base. If the local `origin/$BASE` ref is
@@ -344,17 +347,19 @@ the listing misleads.
 **Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.345.qa.3.develop-next-divergence-halt-listing.md](./task.345.qa.3.develop-next-divergence-halt-listing.md)
-- **Gate File**: [task.345.gate.3.develop-next-divergence-halt-listing.yml](./task.345.gate.3.develop-next-divergence-halt-listing.yml)
+- **Full Report**: [task.345.qa.4.develop-next-divergence-halt-listing.md](./task.345.qa.4.develop-next-divergence-halt-listing.md)
+- **Gate File**: [task.345.gate.4.develop-next-divergence-halt-listing.yml](./task.345.gate.4.develop-next-divergence-halt-listing.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 32
+- **Tests Executed**: 33
 - **Phases Verified**: 3/3
 - **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+- **NFR Status**: Security PASS, Performance PASS, Reliability CONCERNS, Maintainability PASS
 
 ### Key Findings
-Cycle 2's fixes hold (T345-QA-4, -5; bugs 1 and 3 closed). An origin `=` is a patch-id match. Patch-ids ignore whitespace and pair empty commits, so an outside indentation-only amend still draws the force-push advice (T345-QA-6, medium, reproduced). There is also one stale test comment (T345-QA-7, low).
+- Cycle 3's fixes hold: T345-QA-6 and T345-QA-7 are fixed, and bug 4 is closed.
+- **T345-QA-8** (medium, reproduced): the `git range-diff` named in the HALT skips merge commits, so an outside merge cannot be seen with it.
+- **T345-QA-9 and T345-QA-10** (low): two wording overclaims.
 
 ## Change Log
 
@@ -374,6 +379,8 @@ Cycle 2's fixes hold (T345-QA-4, -5; bugs 1 and 3 closed). An origin `=` is a pa
 | 2026-12-03 |  | QA findings fixed — cycle 2, 2 findings (origin-list exclusion restored, empty list HALTs, `+` wording scoped), 2 tests added; Status → ready-for-review | qa-fix |
 | 2026-12-03 |  | QA gate CONCERNS (90/100) — 2 findings | qa-task |
 | 2026-12-03 |  | QA findings fixed — cycle 3, 2 findings (the HALT no longer certifies a force-push on `=`; it names the range-diff comparison; test comment corrected), 1 test added | qa-fix |
+| 2026-12-03 |  | QA gate CONCERNS (90/100) — 3 findings | qa-task |
+| 2026-12-04 |  | QA findings fixed — cycle 4, 3 findings (the HALT says range-diff skips merges, the marker definitions are scoped to each list, the "every line `=`" claim is corrected), 1 test added | qa-fix |
 
 <!-- change-log-end -->
 

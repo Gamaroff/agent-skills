@@ -371,7 +371,7 @@ test("a crash between the pre-tick rebase and its push: the resume HALTs on the 
   assert.equal(r.code, 1, r.out + r.err);
   assert.match(
     r.out,
-    /HALT: origin\/feature\/task\.1\.x carries commits local feature\/task\.1\.x lacks — nothing ticked\. A line marked = matches .*git range-diff origin\/develop origin\/feature\/task\.1\.x HEAD .*--force-with-lease to origin\/feature\/task\.1\.x/,
+    /HALT: origin\/feature\/task\.1\.x carries commits local feature\/task\.1\.x lacks — nothing ticked\. An origin line marked = matches .*git range-diff origin\/develop origin\/feature\/task\.1\.x HEAD, .*--force-with-lease to origin\/feature\/task\.1\.x/,
   );
   // Both sides are named, so the owner can tell an unpushed rebase from someone else's push (CR-602).
   // Pre-rebase copies are marked `=`, and the base's own commit is not listed (CR-701, task.345):
@@ -417,7 +417,7 @@ test("the tick block on `none` with commits pushed to origin from elsewhere: HAL
   );
   assert.match(
     r.out,
-    /A line marked \+ has no copy among local's own commits — an outside push, a merge, or a commit the base took in another form — and it needs review first/,
+    /An origin line marked \+ matches none of local's own commits — an outside push, a merge, or a commit the base already took — and it needs review first/,
   );
   assert.equal(f.g("rev-parse", "HEAD"), work, "no fast-forward, no tick");
   assert.equal(
@@ -522,7 +522,7 @@ test("an outside amend that only re-indents a line reads `=` (a patch-id ignores
   );
   assert.match(
     r.out,
-    /patch-id, which ignores whitespace and pairs empty commits: a hint .* not proof\. Before any force-push, compare the two sides — git range-diff origin\/develop origin\/feature\/task\.1\.x HEAD/,
+    /patch-id, which ignores whitespace and pairs empty commits: a hint .* not proof\..* Before any force-push, compare the two sides with git range-diff origin\/develop origin\/feature\/task\.1\.x HEAD/,
   );
   assert.doesNotMatch(r.out, /If every origin line is marked =/);
   assert.equal(f.g("rev-parse", "HEAD"), rebased, "nothing ticked");
@@ -531,6 +531,38 @@ test("an outside amend that only re-indents a line reads `=` (a patch-id ignores
     "if x:\n  y()\nz()\n",
     "local lacks the outside edit",
   );
+});
+
+test("an outside merge on origin reads `+`, and the HALT says the range-diff it names skips merges, so every `+` line is reviewed on its own (task.345 QA cycle 4, T345-QA-8)", (t) => {
+  const f = fixture(t);
+  f.advanceBase(
+    (o) => writeFileSync(join(o, "elsewhere.txt"), "moved\n"),
+    "elsewhere",
+  );
+  // Someone else merges the moved base into the branch, adding a file in the merge, and pushes.
+  const other = join(f.dir, "outsider");
+  git(f.dir, "clone", "-q", "-b", BRANCH, f.up, other);
+  git(other, "merge", "-q", "--no-ff", "--no-commit", "origin/develop");
+  writeFileSync(join(other, "evil.txt"), "only in the merge\n");
+  git(other, "add", "evil.txt");
+  git(other, "commit", "-q", "-m", "Merge develop");
+  git(other, "push", "-q", "origin", BRANCH);
+  f.g("fetch", "-q", "origin");
+  f.g("rebase", "-q", "origin/develop");
+  const rebased = f.g("rev-parse", "HEAD");
+  f.writeTickFiles();
+  const r = f.sh(bind(blocks().tick));
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.match(
+    r.out,
+    /Only on origin\/feature\/task\.1\.x:\n\+ [0-9a-f]+ Merge develop\n= [0-9a-f]+ work\nOnly on local/,
+  );
+  assert.match(
+    r.out,
+    /git range-diff origin\/develop origin\/feature\/task\.1\.x HEAD, which skips merge commits, so review every \+ line on its own too/,
+  );
+  assert.equal(f.g("rev-parse", "HEAD"), rebased, "nothing ticked");
+  assert.ok(!existsSync(join(f.wt, "evil.txt")), "local lacks the merge");
 });
 
 test("the divergence listing HALTs on its own when origin moved only onto base commits — an empty origin list never draws the force-push advice (task.345 QA cycle 2)", (t) => {

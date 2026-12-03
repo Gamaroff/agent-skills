@@ -10,9 +10,10 @@ All notable changes to this project will be documented in this file. Format foll
   longer lists the base's commits (task 345).** When the in-PR tick block finds `origin/<branch>`
   ahead of local, both lists now come from `git log --cherry-mark --left-only` / `--right-only` over
   `origin/<branch>...HEAD`, with `origin/<base>` excluded from both. `=` on the origin side is a
-  patch-id match with one of local's own commits, so after an unpushed rebase every line reads `=`; a
-  line with no such match (an outside push, a merge, or a commit the base took in another form) reads
-  `+` and asks for review. A patch-id ignores whitespace and pairs empty commits, so `=` is a hint:
+  patch-id match with one of local's own commits, so after an unpushed rebase each of local's own
+  commits reads `=`; a line with no such match (an outside push, a merge, or a commit the base already
+  took) reads `+` and asks for review. `git range-diff` skips merge commits, so the HALT has every `+`
+  line reviewed on its own as well. A patch-id ignores whitespace and pairs empty commits, so `=` is a hint:
   the HALT names `git range-diff origin/<base> origin/<branch> HEAD` as the comparison to run before
   any force-push. A listing git cannot produce, or an empty origin list, HALTs with its own message. The HALT condition is unchanged.
   Two comments that blamed a refused `drop` for leaving local behind origin now name a crash after a
