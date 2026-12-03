@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+## [v0.75.0] - 2026-12-03
+
 ### Added
 
 - **`doc-id` reads `request` and `input` records beside a PRD, epic, story or task (task 340).**
