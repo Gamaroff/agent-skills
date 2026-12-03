@@ -20,7 +20,7 @@ finished work. Rules:
 §"Registry fallback frontier".
 
 Add a phase only to express *sequencing* the registries cannot: a deliberate order, a dependency
-chain, a human gate. Phase 28 is open (opened 2026-12-01): T326, T334, T338, T336, T340, T339, T315, T316, T343, T344, T345, T346, T349, T350, T352.
+chain, a human gate. Phase 28 is open (opened 2026-12-01): T326, T334, T338, T336, T340, T339, T315; open, in run order (re-ranked 2026-12-03): T345, T350, T344, T316, T352, T349, T346, T343.
 
 > ⚠️ **A phase costs upkeep that a registry row does not, and the cost is not obvious.** Roadmap rows
 > are matched on the **checkbox alone** — they do **not** consult the target document's frontmatter.
@@ -82,27 +82,41 @@ registry's priority-then-number order, which would run T334 first and put T326 s
    largest item, and its dependency T335 is accepted).
 4. **Consumer-facing gaps, each small and fail-safe today.** T340 (a project's `request`/`input`
    records read as bad names), T339 (the CI skip guard's messages and zsh `is_docs`; zsh fails safe).
-5. **Edge cases.** T315 then T316 (a submodule whose path git quotes; a submodule inside a
-   submodule). T316 edits the read T315 introduces, so it carries `deps: T315`. T343 last: a padded
-   `none` reaches the engine only through a quoted config value or a hand-typed flag.
-6. **Task 335's gate 7 follow-ups (added 2026-12-01).** T344, T345 and T346 are Low and independent.
-   T344 and T346 edit `tick-in-pr.js`, as T336 does, so they rank after it and the second to merge
-   rebases.
-7. **Task 336's gate 7 follow-ups (added 2026-12-03).** T349 (develop-batch: CR-1, CR-2, CR-3) and
-   T350 (develop-next lease pinning) are Low. T350 edits the HALT lines T345 rewrites, so it carries
-   `deps: T345`.
-8. **Observation #193's portable follow-up (added 2026-12-03).** T352 commits the reviewed document
-   with its review report at the end of Step 2, so the `reviewed_blob` stamp resolves in every clone.
-   PR #1016 already fixed the same-clone case, so T352 is Medium and ranks last. It is independent of
-   the rows above.
+5. **Re-ranked 2026-12-03, on the owner's request: the eight open rows, by the harm of their
+   failure.** Items 1–4 and T315 are done. The rows below are in this order, and the selector takes
+   them top to bottom.
+   1. **T345, then T350: develop-next's force-pushes.** develop-next runs unattended and merges.
+      T350 closes a lease that can overwrite a commit nobody reviewed, the one data-loss path left in
+      the open backlog. T345 fixes the divergence HALT whose listing makes the owner judge an unpushed
+      rebase against an outside push by eye; a wrong call there discards commits or merges them
+      unreviewed. T350 edits the HALT lines T345 rewrites, so it keeps `deps: T345`.
+   2. **T344: a malformed `--base` writes a ref.** A refspec value made the fetch create
+      `refs/heads/main` in a scratch clone. The run failed closed, but it had changed the
+      repository first.
+   3. **T316: a false clean in a safety guard.** An untracked file two gitlinks deep is read as
+      absent. That fails open, but only on a submodule nested inside another; this repository has no
+      gitlinks at all (`git ls-files -s | awk '$1==160000'` lists none).
+   4. **T352: a false drift FAIL in another clone.** PR #1016 fixed the clone that runs the review,
+      which is where every current reader runs, so the open case is a fresh clone or a blob pruned
+      after two weeks. It fails closed: a criterion is graded FAIL, never passed.
+   5. **T349: develop-batch advisories.** Each is safe today, because `--batch` selects from the
+      roadmap only. They harden it before a registry-aware batch exists.
+   6. **T346: a second PR note in a registry row.** It costs only the in-PR tick; the post-merge
+      route records the row anyway.
+   7. **T343 last: a padded `none`.** It reaches the engine only through a quoted config value or a
+      hand-typed flag, and the result is an unhelpful refusal.
+
+   T344 and T346 both edit `tick-in-pr.js`, and T345, T350 and T349 the orchestrators' HALT and tick
+   blocks, so in each pair the second to merge rebases. **Task 351** (High; the `/finalise` gaps from a
+   consumer run) is not a row: its phases ship as their own PRs (#1013, #1015) outside this queue.
 
 **T348 runs first (added 2026-12-01, on the owner's request).** A consumer is blocked: its history
 file's live Change Log is newest-first and the first of three tables, and `roadmap-tick.js` refuses
 both. T348 edits the same `--change-log` parsing in `main` as T343, so whichever merges second
 rebases.
 
-T210 waits on a real Mac and sits under "Deferred / human-gated". The rows are independent except
-T316 and T350. **Tick each row `[x]` when its task is accepted, and archive the phase at close.**
+T210 waits on a real Mac and sits under "Deferred / human-gated". The open rows are independent except
+T350, which waits on T345. **Tick each row `[x]` when its task is accepted, and archive the phase at close.**
 
 - [x] **T326** Task 320's accepted residual is closed · deps: none · touches: test-harness~, bundles~ · /develop-task docs/tasks/task.326.task-320-accepted-residual/task.326.task-320-accepted-residual.md — ✅ **accepted + merged** ([PR #996](https://github.com/Gamaroff/agent-skills/pull/996), `92ca45dc1` · QA PASS 100/100 · CI 6/6 green)
 - [x] **T348** roadmap-tick writes to a newest-first Change Log and a named table · deps: none · touches: orchestrators~, docs-config~, test-harness~, bundles~ · /develop-task docs/tasks/task.348.roadmap-tick-newest-first-change-log/task.348.roadmap-tick-newest-first-change-log.md — ✅ **accepted + merged** ([PR #999](https://github.com/Gamaroff/agent-skills/pull/999), `f7b688b6` · QA PASS 100/100 · CI 6/6)
@@ -112,14 +126,14 @@ T316 and T350. **Tick each row `[x]` when its task is accepted, and archive the 
 - [x] **T340** doc-id reads request and input records · deps: none · touches: finalise~, test-harness~, bundles~ · /develop-task docs/tasks/task.340.request-and-input-records/task.340.request-and-input-records.md — ✅ **accepted + merged** ([PR #1008](https://github.com/Gamaroff/agent-skills/pull/1008), `37b1f3b9b` · QA PASS 95/100 · CI 6/6)
 - [x] **T339** CI skip guard: task 324 residuals and is_docs under zsh · deps: none · touches: docs-pipeline~, test-harness~, bundles~ · /develop-task docs/tasks/task.339.ci-skip-guard-residuals-and-zsh/task.339.ci-skip-guard-residuals-and-zsh.md — ✅ **accepted + merged** ([PR #1009](https://github.com/Gamaroff/agent-skills/pull/1009), `e0e6e0c2c` QA PASS 100/100)
 - [x] **T315** qa-fix Step 4 guard reads quoted gitlink paths · deps: none · touches: test-harness~, bundles~ · /develop-task docs/tasks/task.315.qa-fix-step4-guard-reads-quoted-gitlink-paths/task.315.qa-fix-step4-guard-reads-quoted-gitlink-paths.md — ✅ **accepted + merged** ([PR #1014](https://github.com/Gamaroff/agent-skills/pull/1014), `f9a09cbdc` QA PASS 100/100)
-- [ ] **T316** qa-fix Step 4 guard looks inside nested gitlinks · deps: T315 · touches: test-harness~, bundles~ · /develop-task docs/tasks/task.316.qa-fix-step4-guard-looks-inside-nested-gitlinks/task.316.qa-fix-step4-guard-looks-inside-nested-gitlinks.md
-- [ ] **T343** roadmap-tick refuses a whitespace-padded none · deps: none · touches: docs-config~, test-harness~, bundles~ · /develop-task docs/tasks/task.343.roadmap-tick-padded-none-keyword/task.343.roadmap-tick-padded-none-keyword.md
-- [ ] **T344** tick-in-pr refuses a --base or --branch that is not a branch name · deps: none · touches: test-harness~, bundles~ · /develop-task docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md
 - [ ] **T345** develop-next's divergence HALT marks pre-rebase copies · deps: none · touches: orchestrators~, test-harness~ · /develop-task docs/tasks/task.345.develop-next-divergence-halt-listing/task.345.develop-next-divergence-halt-listing.md
-- [ ] **T346** tick-in-pr reads every registry PR note · deps: none · touches: selection~, test-harness~, bundles~ · /develop-task docs/tasks/task.346.tick-in-pr-registry-notes-and-resume-tests/task.346.tick-in-pr-registry-notes-and-resume-tests.md
-- [ ] **T349** develop-batch in-PR tick hardening · deps: none · touches: orchestrators~, test-harness~ · /develop-task docs/tasks/task.349.develop-batch-in-pr-tick-hardening/task.349.develop-batch-in-pr-tick-hardening.md
 - [ ] **T350** develop-next pins every force-push lease to the SHA it checked · deps: T345 · touches: orchestrators~, test-harness~ · /develop-task docs/tasks/task.350.develop-next-pinned-lease/task.350.develop-next-pinned-lease.md
+- [ ] **T344** tick-in-pr refuses a --base or --branch that is not a branch name · deps: none · touches: test-harness~, bundles~ · /develop-task docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md
+- [ ] **T316** qa-fix Step 4 guard looks inside nested gitlinks · deps: T315 · touches: test-harness~, bundles~ · /develop-task docs/tasks/task.316.qa-fix-step4-guard-looks-inside-nested-gitlinks/task.316.qa-fix-step4-guard-looks-inside-nested-gitlinks.md
 - [ ] **T352** Commit the reviewed document with its review report at the end of Step 2 · deps: none · touches: test-harness~, bundles~ · /develop-task docs/tasks/task.352.commit-reviewed-document-at-step-2/task.352.commit-reviewed-document-at-step-2.md
+- [ ] **T349** develop-batch in-PR tick hardening · deps: none · touches: orchestrators~, test-harness~ · /develop-task docs/tasks/task.349.develop-batch-in-pr-tick-hardening/task.349.develop-batch-in-pr-tick-hardening.md
+- [ ] **T346** tick-in-pr reads every registry PR note · deps: none · touches: selection~, test-harness~, bundles~ · /develop-task docs/tasks/task.346.tick-in-pr-registry-notes-and-resume-tests/task.346.tick-in-pr-registry-notes-and-resume-tests.md
+- [ ] **T343** roadmap-tick refuses a whitespace-padded none · deps: none · touches: docs-config~, test-harness~, bundles~ · /develop-task docs/tasks/task.343.roadmap-tick-padded-none-keyword/task.343.roadmap-tick-padded-none-keyword.md
 
 ## Deferred / human-gated
 
@@ -335,3 +349,4 @@ fallback (T99–T105, T107) have no row here and that is correct; do not backfil
 | 2026-12-03 | **T339 accepted + merged — PR #1009** Task 339 closes task 324's open items in the docs-only CI skip. The wiring guard applies any-case key matching only in `env:` maps, gives an accurate message for a key that is not the exact variable name, and states its Linux/macOS runner assumption. `is_docs` now gives bash's answers under zsh in both classifier templates. QA PASS 100/100 in 1 cycle, 5c APPROVE, DoD accepted 9/9. |
 | 2026-12-03 | **T315 accepted + merged — PR #1014** The qa-fix Step 4 guard now reads the gitlink listing NUL-delimited (`git ls-files -s -z`, through a pipe), so a clean, checked-out gitlink whose path holds a non-ASCII byte, a double quote or a backslash is admitted instead of being refused as "not checked out". Four bash/zsh scenarios and a mutant hold it. 1 QA cycle (PASS 100/100), 5c APPROVE, DoD dod.1 ACCEPTED; merge gate `npm run ci` green on re-run (the first run's one red was the load-sensitive call-sites timing test, green 3/3 alone). |
 | 2026-12-03 | **T352 added to Phase 28**, on the owner's request, ranked last as group 8. T352 is the portable follow-up to observation #193: the develop pipelines commit the reviewed document with its review report at the end of Step 2, so the `reviewed_blob` stamp resolves in every clone. PR #1016 already stores the blob in the reviewing clone. |
+| 2026-12-03 | **Phase 28's open rows re-ranked**, on the owner's request, by the harm of their failure: T345 → T350 (develop-next's force-pushes; T350 closes the last data-loss path), T344 (a malformed `--base` writes a ref), T316 (a fail-open guard, nested submodules only), T352 (a fail-closed drift FAIL outside the reviewing clone), T349, T346, T343. Task 351 stays off the roadmap; its phases ship as their own PRs. |
