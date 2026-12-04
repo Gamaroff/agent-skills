@@ -3,7 +3,7 @@
 **Task**: `task.316.qa-fix-step4-guard-looks-inside-nested-gitlinks.md`
 **Run Number**: 1
 **Started**: 2026-12-04 19:11
-**Status**: In Progress
+**Status**: Completed
 **Report format**: 2
 
 ---
@@ -35,10 +35,10 @@ Make the qa-fix Step 4 guard's per-gitlink look recursive (to a depth cap) so an
 | 1. create-branch           | ✅ Done | Branch `feature/task.316.*` exists in git                              | Branch created at `aeaf6bdf7` |  —                    | 2026-12-04T17:12Z |
 | 2. review-task             | ✅ Done | `task.316.review.{N}.{name}.md` exists (or skip logged)                | Review 1: READY TO IMPLEMENT 9/10; 1 important fixed; status → ready-for-development | — | 2026-12-04T17:13Z |
 | 3. develop                 | ✅ Done | Task status == `Ready for Review`                                      | Inline; 3 files; 69/69 local, 9536/0 remote | — | 2026-12-04T18:29Z |
-| 4. create-pr               | ⏳ Pending | PR URL; issue comment posted                                           |       | —                    |                 |
-| 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.316.qa.{N}.*.md`; `task.316.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
-| 7. finalise                | ⏳ Pending | `task.316.dod.{N}.*.md`; task `status: accepted`                       |       | —                    |                 |
-| 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
+| 4. create-pr               | ✅ Done | PR URL; issue comment posted                                           | PR #1028: https://github.com/Gamaroff/agent-skills/pull/1028 | — | 2026-12-04T18:31Z |
+| 5–6. qa-task / qa-fix loop | ✅ Done | `task.316.qa.{N}.*.md`; `task.316.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 2 QA cycles; gate 2 PASS 100/100; 5c PR review APPROVE | —                    | 2026-12-04T19:01Z |
+| 7. finalise                | ✅ Done | `task.316.dod.{N}.*.md`; task `status: accepted`                       | DoD 1 ACCEPTED; 8/8 criteria; 36 probes, 0 reproduced; acceptance commit `a0ecc1137` | — | 2026-12-04T21:57Z |
+| 8. commit-changes          | ✅ Done | All artifacts committed and pushed                                     | Implementation report committed and pushed | — | 2026-12-04T21:59Z |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
 >
@@ -78,6 +78,12 @@ Make the qa-fix Step 4 guard's per-gitlink look recursive (to a depth cap) so an
 - Inline path: one Change Log row (`Implemented — 3 files…`) written by the orchestrator, `/develop` not invoked.
 - Mid-step correction: the first CHANGELOG entry was placed under the shipped v0.75.0 heading; `changelog-cites.sh` reported `missing`; moved under `[Unreleased]`, now `cites (task 316)`.
 
+### Step 4 — Create PR — 2026-12-04
+
+- SCOPE_PATHS: the work-item dir, `CHANGELOG.md`, `skills/qa-fix`, `tests`. No out-of-scope untracked files, so nothing was held. Report links check: 0 relative links, all resolve.
+- `/create-pr --base develop`, no `--issue` (no tracker issue linked). Two commits (`53386d345` fix, `2080637f3` docs), pushed; PR #1028 opened. The PR-body Explore subagent was not dispatched; the body was written inline from the known diff.
+- Leak check: OK. Post-PR state: OPEN, merge state UNSTABLE (CI running). Held-files restore: nothing to restore. `prNumber` 1028 recorded in the run state; `pr_url` recorded in the lock.
+
 ---
 
 ## Issues Log
@@ -90,14 +96,46 @@ _Problems encountered and how they were resolved or escalated._
 
 _Track each QA review/fix cycle._
 
+### QA Cycle 1 — 2026-12-04
+
+**Traceability**: skipped (the task has no Success Criteria table)
+
+- Gate: `task.316.gate.1.qa-fix-step4-guard-looks-inside-nested-gitlinks.yml` — CONCERNS, 90/100. Open: T316-QA-1 (medium, six success criteria edited without an approver), T316-QA-2 (low, the cap value 8 is not pinned by a test).
+- Proof: probe engine 36 of 36 engaged under bash and zsh; guard test file 69 of 69; `ci:fast` on the LAN server 9536, 0 failed. The traceability mapper was skipped (the task has no Success Criteria table). The Step 4b engine refused the changed block as unparseable, so the committed fence harness and the probe engine stand in for it.
+- Diff review: one Explore subagent, one low-confidence finding with a pre-existing shape, routed to `recommendations.future`.
+- PR comment posted on #1028. No tracker issue, so no tracker comment.
+
+#### qa-fix (5b)
+
+- Commit `b69f20f66`, pushed. T316-QA-1: six criteria restored to reviewed wording (`criteria-drift.js` clean). T316-QA-2: cap-value pin test; setting the on-disk `GL_CAP` to 7 turns exactly that test red, file restored byte-identical. 70 of 70 guard tests, `validate` and prettier pass.
+- CR-1 left as a future recommendation (pre-existing shape). Fix summary posted on #1028.
+
+### QA Cycle 2 — 2026-12-04
+
+**Traceability**: skipped (the task has no Success Criteria table)
+
+- Gate: `task.316.gate.2.qa-fix-step4-guard-looks-inside-nested-gitlinks.yml` — PASS, 100/100, no open findings. Both cycle 1 findings closed (`criteria-drift.js` clean; the cap pin is mutation-proven).
+- Proof: probe engine 36 of 36 engaged; guard test file 70 of 70; `validate` passes. The Step 4b engine again refused the changed block as unparseable, so the fence harness and the probe engine stand in for it.
+- Diff review: one Explore subagent, whole-branch refute pass, one low-confidence finding with a shape already on the base; routed to `recommendations.future` (CR-1).
+- PR comment posted on #1028. No tracker issue.
+- **Action**: Proceeding to 5c
+- **PR Review**: APPROVE — `task.316.pr-review.1.qa-fix-step4-guard-looks-inside-nested-gitlinks.md`; conformance lens only, two low findings (PC-1 `pr_number` missing, PC-2 an unrelated roadmap commit rode in on the branch), both closed by doc edits in the work item.
+
 ---
 
 ## Completion
 
-**Finished**: {populated at end}
-**Final Status**: {Completed / Failed / Escalated}
-**Branch**: {populated after Step 1}
-**PR**: {populated after Step 4}
-**QA Iterations**: {populated at end}
-**DoD Summary**: {populated after Step 7}
-**Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
+**Finished**: 2026-12-04T21:59Z
+**Final Status**: Completed
+**Branch**: `feature/task.316.qa-fix-step4-guard-looks-inside-nested-gitlinks`
+**PR**: #1028 — https://github.com/Gamaroff/agent-skills/pull/1028
+**QA Iterations**: 2 (gate 1 CONCERNS 90, gate 2 PASS 100)
+**DoD Summary**: `task.316.dod.1.qa-fix-step4-guard-looks-inside-nested-gitlinks.md`
+**Tracker debt**: none (no tracker issue linked)
+
+**CI reading 1**: SUCCESS @ `b69f20f66737` (acceptance decision). **CI reading 2**: SUCCESS @ `a0ecc1137` over 6 checks (the poll first read it tree-equivalent to `b69f20f66737`; all six checks on the head itself then completed SUCCESS).
+
+### Step 7 — Finalise — 2026-12-04
+
+- Criterion #7 (validate and `ci:fast`) was graded a low FAIL by the AC agent for lack of a head run. `/finalise` regraded it from head evidence (`validate` and `format:check` at HEAD, CI `test` SUCCESS) and re-merged the AC record by the hand-copy route, so the record reads `verified: false`. Disclosed in the DoD file.
+- The probe fence form cannot build a real gitlink, so the recursion rests on the committed scenarios and mutants. Disclosed in the DoD file.
