@@ -305,6 +305,65 @@ test("route: in-task-pr on the base → in-task-pr for either skill (develop-bat
   }
 });
 
+// ── ref names (task.344) ─────────────────────────────────────────────────────
+
+test("ref names: a --base or --branch that is not a branch name exits 2 before any git call, and writes no ref (task.344)", (t) => {
+  const f = fixture(t);
+  // `-m` and the two refspecs pass the generic `/^--/` "needs a value" guard,
+  // so they hold the new check on their own (obs #154).
+  const BAD = [
+    "develop:refs/heads/main",
+    "+develop:refs/heads/main",
+    "-m",
+    "a..b",
+    "foo.lock",
+    "a b",
+    "@{-1}",
+  ];
+  for (const v of BAD) {
+    for (const [flag, args] of [
+      ["--base", ["needs-rebase", "--base", v, "--file", ROADMAP]],
+      ["--base", ["refusal", "--pr", "7", "--base", v, "--file", ROADMAP]],
+      [
+        "--branch",
+        probeArgs().map((a, i, all) => (all[i - 1] === "--branch" ? v : a)),
+      ],
+    ]) {
+      const r = f.cli(args);
+      const what = `${args[0]} ${flag} ${JSON.stringify(v)}`;
+      assert.equal(r.code, 2, what);
+      assert.equal(r.out.reason, "usage", what);
+      assert.match(r.out.message, /must be a branch name/, what);
+      assert.ok(r.out.message.startsWith(flag), `${what}: names the flag`);
+    }
+  }
+  // The behaviour the guard exists for: a refspec fetch must not write a ref.
+  assert.throws(
+    () => f.git("rev-parse", "-q", "--verify", "refs/heads/main"),
+    undefined,
+    "refs/heads/main must not exist after the refspec runs",
+  );
+
+  // Controls: a slash name and a dotted version name are still accepted as
+  // --base (through route, which touches no git), and the fixture's own
+  // `feature/task.1.x` as --branch (probe answers none, exit 0).
+  for (const ok of ["epic/1.2.x", "hotfix/v0.73.1"]) {
+    const r = f.cli([
+      "route",
+      "--tick-via",
+      "in-task-pr",
+      "--skill",
+      "develop-next",
+      "--pr-base",
+      "develop",
+      "--base",
+      ok,
+    ]);
+    assert.equal(r.code, 0, ok);
+  }
+  assert.equal(f.cli(probeArgs()).code, 0, ITEM_BRANCH);
+});
+
 // ── probe ────────────────────────────────────────────────────────────────────
 
 test("probe: no tick on the item branch → none (exit 0)", (t) => {

@@ -68,6 +68,10 @@ const path = require("path");
 const { spawnSync } = require("child_process");
 const { locateSelector } = require("./registry-tick.js");
 const { tickedPrs } = require("./roadmap-tick.js");
+// The repository's one branch-name rule (task.344): a --base or --branch value
+// reaches `git fetch origin <value>`, where a refspec writes a ref and a
+// leading dash is an option.
+const { isRefName } = require("./pipeline-answers.js");
 
 const TICK_VIAS = ["push", "pr", "in-task-pr"];
 const SKILLS = ["develop-next", "develop-batch"];
@@ -515,6 +519,12 @@ function parseArgs(argv) {
       throw new UsageError(`--pr must be a positive integer (got "${o.pr}")`);
     o.pr = Number(o.pr);
   }
+  // Before any git call: `run` builds its exec only after parseArgs returns.
+  for (const k of ["base", "branch"])
+    if (o[k] !== undefined && !isRefName(o[k]))
+      throw new UsageError(
+        `${flagOf(k)} must be a branch name (got ${JSON.stringify(o[k])})`,
+      );
   // Both skills: without the two bases, decideRoute cannot see an
   // epic-integration PR and would answer in-task-pr for it.
   if (cmd === "route" && o.tickVia === "in-task-pr")

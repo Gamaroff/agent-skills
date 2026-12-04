@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking (narrow): `tick-in-pr.js` refuses a `--base` or `--branch` that is not a branch name
+  (task 344).** A refspec (`develop:refs/heads/main`), a single-dash value (`-m`) or any other
+  malformed name now answers `usage`, exit 2, before any git command runs. Before, the engine passed
+  the value to `git fetch origin <value>`, where a refspec wrote a local ref and a leading dash was
+  read as an option. The rule is `isRefName` from `pipeline-answers.js`, the one the pipelines'
+  up-front answers already use, so `develop-next` and `develop-batch` now bundle that file too.
+  Migration: only a caller passing such a value is affected — pass the plain branch name
+  (`develop`, not `develop:refs/heads/develop`).
+
 ### Fixed
 
 - **`/develop-next` pins every force-push lease to the SHA it checked (task 350).** The in-PR tick
