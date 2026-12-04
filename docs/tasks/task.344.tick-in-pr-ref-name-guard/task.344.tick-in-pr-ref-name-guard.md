@@ -5,11 +5,11 @@ type: task
 description: "tick-in-pr.js refuses, as usage (exit 2) and before any git call, a --base or --branch value that is not a plain branch name, reusing pipeline-answers.js isRefName; today a refspec value (develop:refs/heads/main) makes git fetch write a local ref, and a single-dash value (-m) is read by git fetch as an option."
 tags: [develop-next, develop-batch, tick, tick-in-pr, security-review-follow-up]
 category: infrastructure
-status: planned
+status: ready-for-review
 priority: Low
 risk_level: low
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-04
 assignee: Claude
 estimated_effort_hours: 2
 github_issue: 992
@@ -19,7 +19,8 @@ github_issue: 992
 
 **GitHub Issue**: [#992](https://github.com/Gamaroff/agent-skills/issues/992)
 
-**Status:** Planned
+**Status:** Ready for Review
+**Review**: ✅ All review recommendations from `task.344.review.1.tick-in-pr-ref-name-guard.md` implemented 2026-12-04
 
 ---
 
@@ -72,19 +73,20 @@ in gate 7's `recommendations.future` as `remedy: unverified`. The remedy was run
 
 ### Current Architecture
 
-All citations are against `develop` `b90998e01`.
+Citations were taken against `develop` `b90998e01` and re-anchored on 2026-12-04 against
+`0101183a4` (task.336 had moved them by six lines).
 
-- **The only value guard:** `shared/resources/tick-in-pr.js:498`
-  *(`if (v === undefined || /^--/.test(v))`)* in `parseArgs` (`:486`). It refuses a missing value
+- **The only value guard:** `shared/resources/tick-in-pr.js:492`
+  *(`if (v === undefined || /^--/.test(v))`)* in `parseArgs` (`:480`). It refuses a missing value
   or one starting with `--`, and nothing else for `--base` or `--branch`.
-- **`--base` reaches git** in `needsRebase` (`:172`): `exec("git", ["fetch", "-q", "origin", base])`
-  at `:175`, then `merge-base HEAD origin/${base}` and `diff … origin/${base}`. `needsRebase` is
-  called by the `needs-rebase` command (`:556`) and by `refusal` (`:397` on Bitbucket, `:445` on
-  GitHub).
-- **`--branch` reaches git** in `probe` (`:229`): `exec("git", ["fetch", "-q", "origin", o.branch])`
-  at `:256`, then `refs/remotes/origin/${o.branch}` and `refs/heads/${o.branch}`.
-- **`--pr-base`** is only compared with `--base` in `decideRoute` (`:89`) and printed (`:93`). It
-  never reaches git.
+- **`--base` reaches git** in `needsRebase` (`:166`): `exec("git", ["fetch", "-q", "origin", base])`
+  at `:169`, then `merge-base HEAD origin/${base}` and `diff … origin/${base}`. `needsRebase` is
+  called by the `needs-rebase` command (in `run`) and by `refusal` (both its Bitbucket and GitHub
+  arms).
+- **`--branch` reaches git** in `probe` (`:223`): `exec("git", ["fetch", "-q", "origin", o.branch])`
+  at `:250`, then `refs/remotes/origin/${o.branch}` and `refs/heads/${o.branch}`.
+- **`--pr-base`** is only compared with `--base` in `decideRoute` (`:80`) and printed. It never
+  reaches git.
 - **The existing rule:** `shared/resources/pipeline-answers.js:133` *(`function isRefName(value)`)*.
   It is git's ref-name rules narrowed to `[A-Za-z0-9._/-]`. It refuses an empty value, a leading `-`
   or `/`, a trailing `/` or `.`, a `.lock` suffix, `..`, `//`, and a component starting with `.`. It
@@ -131,9 +133,9 @@ uses it and spawns no extra `git`.
 - `parseArgs` refuses a `--base` or `--branch` value for which `isRefName` is false. It answers
   `usage`, exit 2, with a message naming the flag and the value (`JSON.stringify`), for example
   `--base must be a branch name (got "develop:refs/heads/main")`. The check sits beside the existing
-  `--tick-via`, `--skill`, `--source` and `--pr` value checks (`:507–521`), for every command that
+  `--tick-via`, `--skill`, `--source` and `--pr` value checks (`:500–516`), for every command that
   takes the flag. `route` takes `--base` too, and is checked the same way.
-- Because `parseArgs` runs before `makeExec` (`run`, `:539–550`), no git command runs for a refused
+- Because `parseArgs` runs before `makeExec` (`run`, `:528–542`), no git command runs for a refused
   value. That includes the fetch that writes the ref.
 - The `/^--/` guard stays. It is the generic "flag with no value" check, and it covers flags
   `isRefName` does not read (`--file`, `--item`).
@@ -179,22 +181,22 @@ uses it and spawns no extra `git`.
 
 Files: `shared/resources/tick-in-pr.js`, `shared/resources/tests/tick-in-pr.test.mjs`.
 
-- [ ] Add the new test first and confirm it is red on the unchanged engine. It covers
+- [x] Add the new test first and confirm it is red on the unchanged engine. It covers
       `needs-rebase --base`, `refusal --base` and `probe --branch`, with the hostile values from
       § 3. Include the two that pass the existing `/^--/` guard and were confirmed harmful:
       `develop:refs/heads/main` and `-m`.
-- [ ] In the same test, run `needs-rebase --base 'develop:refs/heads/main'` in the fixture and
+- [x] In the same test, run `needs-rebase --base 'develop:refs/heads/main'` in the fixture and
       assert that `refs/heads/main` does not exist afterwards (`git rev-parse -q --verify` fails).
       This is the behaviour the guard exists for, not only its exit code.
-- [ ] Import `isRefName` from `./pipeline-answers.js` and add the check for `o.base` and `o.branch`
+- [x] Import `isRefName` from `./pipeline-answers.js` and add the check for `o.base` and `o.branch`
       in `parseArgs`.
 
 ### Phase 2: bundle and docs (Risk: Low; after Phase 1)
 
-- [ ] `npm run bundle`. This refreshes `tick-in-pr.js` in `skills/develop-next/references/` and
+- [x] `npm run bundle`. This refreshes `tick-in-pr.js` in `skills/develop-next/references/` and
       `skills/develop-batch/references/`, and adds `pipeline-answers.js` to both. Commit the new
       copies (the pre-commit hook refuses an untracked generated copy).
-- [ ] `CHANGELOG.md` `[Unreleased]`: an entry citing `(task 344)`, flagged breaking.
+- [x] `CHANGELOG.md` `[Unreleased]`: an entry citing `(task 344)`, flagged breaking.
 
 ## 7. Files Summary
 
@@ -260,7 +262,8 @@ red only the test named:
       (Phase 1).
 - [ ] F3: `develop`, `feature/task.1.x`, `epic/1.2.x` and `hotfix/v0.73.1` are still accepted as
       `--base` or `--branch`, and
-      every existing `tick-in-pr.test.mjs` and `tick-in-pr-blocks.test.mjs` test passes.
+      every existing `tick-in-pr.test.mjs`, `tick-in-pr-blocks.test.mjs` and
+      `tick-in-pr-batch-blocks.test.mjs` test passes.
 
 ### Performance
 
@@ -275,7 +278,10 @@ red only the test named:
       `npm run validate -- skills/develop-batch` each exit 0. Record both in the QA report.
 - [ ] Q3: the PR's CI run is green (CI-state criterion). Record the pre-push
       `CI=true npm run test:remote` result in the QA report.
-- [ ] Q4: `tick-in-pr.js` defines no branch-name regex of its own. It calls `isRefName`.
+- [ ] Q4: `tick-in-pr.js` takes its branch-name rule from `pipeline-answers.js`: the file
+      `shared/resources/tick-in-pr.js` says `require("./pipeline-answers.js")` and calls
+      `isRefName` for `o.base` and `o.branch` (documentation criterion). The behaviour is held by
+      § 8's third mutation, which swaps `isRefName` for a regex and turns the new test red.
 
 ### Migration
 
@@ -321,13 +327,16 @@ reaches both callers.
 | ---------- | ------- | ------------- | ----------- |
 | 2026-12-01 | 1.0     | Initial draft | create-task |
 | 2026-12-01 | 1.1 | Effort lowered from 8h (rubric) to 2h: one reused validator and two call sites (approved by the owner) | owner amendment |
+| 2026-12-04 | 1.2 | Review passed (9/10) — Q4 rescoped to a documentation criterion held by § 8's third mutation; line anchors re-measured after task.336; F3 names the batch-blocks suite | review-task |
+| 2026-12-04 |  | Status → ready-for-development | review-task |
+| 2026-12-04 |  | Implemented — 7 files (engine, test, 4 bundled copies, CHANGELOG), 1 test; Status → ready-for-review | develop |
 
 <!-- change-log-end -->
 
 ## Progress Tracking
 
-- [ ] Phase 1: refuse a non-branch-name value
-- [ ] Phase 2: bundle and docs
+- [x] Phase 1: refuse a non-branch-name value
+- [x] Phase 2: bundle and docs
 
 ## References
 
@@ -338,5 +347,5 @@ reaches both callers.
 ## Notes
 
 - QA report: `task.344.qa.{N}.tick-in-pr-ref-name-guard.md`; gate: `task.344.gate.{N}.tick-in-pr-ref-name-guard.yml`; bugs: `task.344.bug.{N}.{name}.md`, all co-located here.
-- task.336 also edits `tick-in-pr.js` (`route`). The two changes touch different functions. Whichever
-  merges second rebases.
+- task.336 also edited `tick-in-pr.js` (`route`) and merged first (`cdfa5a112`); this branch is cut
+  after it, so no rebase is owed.
