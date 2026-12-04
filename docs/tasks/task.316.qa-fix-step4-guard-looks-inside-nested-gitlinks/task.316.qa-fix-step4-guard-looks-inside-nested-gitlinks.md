@@ -180,20 +180,18 @@ None.
 
 ### Functional
 
-- [x] A changed directory over a gitlink that holds a gitlink with an untracked file is refused in bash and zsh, naming the path, held by a committed scenario. (If Phase 1 decides the one-level limit instead, this criterion is replaced by one stating the limit in the prose, with the decision recorded in the Change Log.) Held by `nested-gitlink-untracked`, `…-trailing-slash` and `…-three-deep`.
-- [x] The same shape, clean, is admitted, held by a committed scenario. Held by `nested-gitlink-clean` and `nested-gitlink-clean-siblings`.
-- [x] A chain deeper than the cap is refused as "could not look", held by a committed scenario; a chain of exactly the cap is admitted when clean (the cap's boundary is held on both sides). Held by `nested-gitlink-beyond-cap` and `nested-gitlink-clean-at-cap`.
-- [x] A clean and an untracked-file nested gitlink at a quoted (non-ASCII) path are admitted and refused respectively, held by committed scenarios. Held by `nested-gitlink-non-ascii-clean` and `nested-gitlink-non-ascii-untracked`.
-
+- [x] A changed directory over a gitlink that holds a gitlink with an untracked file is refused in bash and zsh, naming the path, held by a committed scenario. (If Phase 1 decides the one-level limit instead, this criterion is replaced by one stating the limit in the prose, with the decision recorded in the Change Log.)
+- [x] The same shape, clean, is admitted, held by a committed scenario.
+- [x] A chain deeper than the cap is refused as "could not look", held by a committed scenario; a chain of exactly the cap is admitted when clean (the cap's boundary is held on both sides).
+- [x] A clean and an untracked-file nested gitlink at a quoted (non-ASCII) path are admitted and refused respectively, held by committed scenarios.
 ### Performance
 
 - [x] No performance criterion applies; the block runs once per fix cycle. (Not applicable: no bound to meet.)
 
 ### Code Quality
 
-- [x] Each new clause has a mutant that turns a committed test red. Eight new mutants in `DIRECT_MUTANTS`: the nested NUL read, the recursion's verdict (two depths), the cap test, the cap value (high and low), the nested path join and the recursion's own scope.
-- [x] `npm run validate -- skills/qa-fix/` and `npm run ci:fast` pass. (`validate`: ✓ qa-fix; `ci:fast` on the LAN server via `npm run test:remote -- --timeout-min 75`: 9536 tests, 0 failed; the first run hit the default 30-minute limit with 0 failures and was repeated with a longer ceiling.)
-
+- [x] Each new clause has a mutant that turns a committed test red.
+- [x] `npm run validate -- skills/qa-fix/` and `npm run ci:fast` pass.
 ### Migration
 
 - [x] CHANGELOG.md has an `[Unreleased]` entry citing (task 316).
@@ -243,6 +241,27 @@ None.
 
 ---
 
+## QA Testing Results
+
+**QA Status**: CONCERNS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-04
+**Quality Score**: 90/100
+**Gate Decision**: CONCERNS
+
+### QA Report
+- **Full Report**: [task.316.qa.1.qa-fix-step4-guard-looks-inside-nested-gitlinks.md](./task.316.qa.1.qa-fix-step4-guard-looks-inside-nested-gitlinks.md)
+- **Gate File**: [task.316.gate.1.qa-fix-step4-guard-looks-inside-nested-gitlinks.yml](./task.316.gate.1.qa-fix-step4-guard-looks-inside-nested-gitlinks.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 69
+- **Phases Verified**: 3/3
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+Two open findings: six success criteria were edited with no approver (medium), and the cap value 8 is not pinned by a test (low).
+
 ## Change Log
 
 <!-- change-log-start -->
@@ -252,6 +271,8 @@ None.
 | 2026-12-04 | 1.1     | Review passed (9/10) — line anchors re-measured after task 315; nested listing must be NUL-delimited (scenario, mutant, criterion added); cap boundary held both sides | review-task |
 | 2026-12-04 |         | Status → ready-for-development | review-task |
 | 2026-12-04 |         | Implemented — 3 files (SKILL.md, test, CHANGELOG), 5 refused + 4 admitted scenarios, 8 mutants | develop |
+| 2026-12-04 |         | QA gate CONCERNS (90/100) — 2 findings | qa-task |
+| 2026-12-04 |         | QA findings fixed — 2 of 2, 1 iteration | qa-fix |
 <!-- change-log-end -->
 
 ---
@@ -284,7 +305,7 @@ None.
 - `tests/qa-fix-step4-guard.test.js` — `gitlinkChainAt` builder; 4 admitted scenarios (clean, clean at the cap, clean siblings, clean non-ASCII) and 5 refused scenarios (untracked two deep, trailing slash, three deep, non-ASCII untracked, beyond the cap); 8 new mutants; the NUL-read mutant's `from` updated; the could-not-look mutant gained an `also` edit and the runner supports it.
 - `CHANGELOG.md` — an `[Unreleased]` entry citing (task 316).
 
-**Testing Results.** `CI=true node --test tests/qa-fix-step4-guard.test.js`: 69 tests, 0 failed (the task recorded 47 at authoring). The probe engine with task 286's cases file: verdict `engages`. `npm run bundle:check`: 129 skills, 0 problems. `npm run validate -- skills/qa-fix/`: ✓. `ci:fast` on the LAN server: 9536 tests, 0 failed.
+**Testing Results.** `CI=true node --test tests/qa-fix-step4-guard.test.js`: 70 tests, 0 failed after QA cycle 1 added the cap-value pin (69 before; the task recorded 47 at authoring). The probe engine with task 286's cases file: verdict `engages`. `npm run bundle:check`: 129 skills, 0 problems. `npm run validate -- skills/qa-fix/`: ✓. `ci:fast` on the LAN server: 9536 tests, 0 failed.
 
 **Decisions.** Recursion with a cap of 8, rather than a stated one-level limit. The could-not-look mutant needed a second edit (`also`) because, with that clause removed, an empty unchecked-out directory lists itself as a gitlink and recurses until the cap refuses it: an accidental backstop that made the single-edit mutant equivalent.
 

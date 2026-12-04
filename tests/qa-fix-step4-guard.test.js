@@ -503,6 +503,13 @@ function gitlinkAt(d, rel, { untracked = false, checkedOut = true } = {}) {
 // restating it, so a change to the cap moves the chains with it. The mutants change the literal.
 const GL_CAP = Number(/^GL_CAP=(\d+)$/m.exec(SKILL_SRC)[1]);
 
+// The chains and the cap mutants above all follow GL_CAP, so none of them can tell 8 from 7 or 50.
+// The decision is a cap of exactly 8 (task 316), and the prose names the same number: pin both.
+test("Step 4 guard: the depth cap is the recorded decision, 8, and the prose names the same number", () => {
+  assert.equal(GL_CAP, 8);
+  assert.match(SKILL_SRC, /to a depth of `GL_CAP` \(8\) gitlinks/);
+});
+
 const commitIn = (dir) =>
   git(
     dir,
