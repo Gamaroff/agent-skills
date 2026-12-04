@@ -261,6 +261,27 @@ None.
 - **Triggers:** an in-PR tick that HALTs on a lease refusal with no outside push. That would mean
   `LEASE` or `SHA` was read wrongly.
 
+## QA Testing Results
+
+**QA Status**: WAIVED
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-04
+**Quality Score**: 90/100
+**Gate Decision**: WAIVED
+
+### QA Report
+- **Full Report**: [task.350.qa.1.develop-next-pinned-lease.md](./task.350.qa.1.develop-next-pinned-lease.md)
+- **Gate File**: [task.350.gate.1.develop-next-pinned-lease.yml](./task.350.gate.1.develop-next-pinned-lease.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 36 (block tests) + 9517 (ci:fast, plain and CI=true)
+- **Phases Verified**: 3/3
+- **Critical Issues**: 0
+- **NFR Status**: Security: CONCERNS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+QA-1 (medium): the changed refusal blocks are a repo-state boundary that no probe-engine form reaches — waived by the owner (2026-12-04), citing the two committed race tests that execute the refusal. Both pins mutation-proved by their race tests. CR-1 and CR-2 are advisory.
+
 ## Change Log
 
 <!-- change-log-start -->
@@ -271,6 +292,8 @@ None.
 | 2026-12-04 | 1.1     | Review passed (8/10) — citations re-measured after task 345 merged, listing kept in T345's format reading `$LEASE`, `:761` literal pin listed, race injection named as the `push-policy.sh` stub | review-task |
 | 2026-12-04 |         | Status → ready-for-development | review-task |
 | 2026-12-04 |         | Implemented — 3 files (develop-next Step 3, its block tests, CHANGELOG), 2 new race tests, 4 updated; each push site mutation-proved | develop |
+| 2026-12-04 |         | QA gate CONCERNS (90/100) — 1 finding | qa-task |
+| 2026-12-04 |         | QA gate WAIVED (90/100) — QA-1 waived by owner | qa-task |
 
 <!-- change-log-end -->
 
