@@ -5,10 +5,12 @@ type: task
 description: "Close the pre-existing false clean in the qa-fix Step 4 guard: a gitlink nested inside a checked-out gitlink is not looked into, so an untracked file two levels down reads clean."
 tags: [qa-fix, develop-task, security, deferred-work]
 category: refactoring
-status: ready-for-review
+status: accepted
+pr_number: 1028
 priority: Low
 created: 2026-11-21
 updated: 2026-12-04
+completed_date: 2026-12-04
 estimated_effort_hours: 4
 ---
 
@@ -149,6 +151,8 @@ Bundled copies: `npm run bundle:check` reports no copy of this block (129 skills
 Documentation:
 3. `CHANGELOG.md` — an `[Unreleased]` entry citing (task 316). (Modified.)
 
+Incidental: `docs/development/project-completion-roadmap.md` — commit `aeaf6bdf7` (roadmap rows for tasks 353 and 354) was unpushed on local `develop` when this branch was cut, so PR #1028 carries it. It is not part of this task's work.
+
 Created: none. Deleted: none.
 
 ---
@@ -243,36 +247,61 @@ None.
 
 ## QA Testing Results
 
-**QA Status**: CONCERNS
+**QA Status**: PASS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-04
-**Quality Score**: 90/100
-**Gate Decision**: CONCERNS
+**Quality Score**: 100/100
+**Gate Decision**: PASS
 
 ### QA Report
-- **Full Report**: [task.316.qa.1.qa-fix-step4-guard-looks-inside-nested-gitlinks.md](./task.316.qa.1.qa-fix-step4-guard-looks-inside-nested-gitlinks.md)
-- **Gate File**: [task.316.gate.1.qa-fix-step4-guard-looks-inside-nested-gitlinks.yml](./task.316.gate.1.qa-fix-step4-guard-looks-inside-nested-gitlinks.yml)
+- **Full Report**: [task.316.qa.2.qa-fix-step4-guard-looks-inside-nested-gitlinks.md](./task.316.qa.2.qa-fix-step4-guard-looks-inside-nested-gitlinks.md)
+- **Gate File**: [task.316.gate.2.qa-fix-step4-guard-looks-inside-nested-gitlinks.yml](./task.316.gate.2.qa-fix-step4-guard-looks-inside-nested-gitlinks.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 69
+- **Tests Executed**: 70
 - **Phases Verified**: 3/3
 - **Critical Issues**: 0
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-Two open findings: six success criteria were edited with no approver (medium), and the cap value 8 is not pinned by a test (low).
+No open findings. Both cycle 1 findings are closed. One pre-existing low-confidence note is recorded as a future recommendation.
+## Definition of Done - PASSED ✅
 
-## Change Log
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.316.qa.2.qa-fix-step4-guard-looks-inside-nested-gitlinks.md`
+**Gate File**: `task.316.gate.2.qa-fix-step4-guard-looks-inside-nested-gitlinks.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100
+**PR Review**: `task.316.pr-review.1.qa-fix-step4-guard-looks-inside-nested-gitlinks.md` is APPROVE
+
+All Definition of Done criteria have been verified:
+
+✅ **Acceptance Criteria:** all 8 met (#7 regraded from head evidence: `validate` and `format:check` at HEAD, CI `test` SUCCESS on `b69f20f66`)
+✅ **Tests:** 70 of 70 guard tests, 9536 on the LAN server at the develop step, CI green on PR #1028
+✅ **Documentation:** CHANGELOG entry citing (task 316); Step 4 prose names the recursion and the cap of 8
+✅ **Security Review:** 36 probes executed, 0 reproduced, 0 escaped
+✅ **Compliance Review:** not applicable (no data, UI, payment or health surface)
+
+**Detailed Verification Log:** See `task.316.dod.1.qa-fix-step4-guard-looks-inside-nested-gitlinks.md` for the evidence and timestamps.
+
+**Task marked as ACCEPTED on:** 2026-12-04
 
 <!-- change-log-start -->
-| Date       | Version | Description    | Author      |
-| ---------- | ------- | -------------- | ----------- |
+## Change Log
+
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-11-21 | 1.0     | Initial draft — cut from task 286 QA gate 1 `recommendations.future` (nested gitlink); the `foreach --recursive` remedy measured and rejected | create-task |
 | 2026-12-04 | 1.1     | Review passed (9/10) — line anchors re-measured after task 315; nested listing must be NUL-delimited (scenario, mutant, criterion added); cap boundary held both sides | review-task |
 | 2026-12-04 |         | Status → ready-for-development | review-task |
 | 2026-12-04 |         | Implemented — 3 files (SKILL.md, test, CHANGELOG), 5 refused + 4 admitted scenarios, 8 mutants | develop |
 | 2026-12-04 |         | QA gate CONCERNS (90/100) — 2 findings | qa-task |
 | 2026-12-04 |         | QA findings fixed — 2 of 2, 1 iteration | qa-fix |
+| 2026-12-04 |         | QA gate PASS (100/100) — 0 findings | qa-task |
+| 2026-12-04 | 1.2 | DoD passed — accepted (PR #1028) | finalise |
 <!-- change-log-end -->
 
 ---
