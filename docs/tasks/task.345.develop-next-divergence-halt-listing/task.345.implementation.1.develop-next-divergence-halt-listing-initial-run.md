@@ -3,7 +3,7 @@
 **Task**: `task.345.develop-next-divergence-halt-listing.md`
 **Run Number**: 1
 **Started**: 2026-12-03 19:29
-**Status**: Escalated
+**Status**: Completed
 **Report format**: 2
 
 ---
@@ -36,9 +36,9 @@ Mark the in-PR tick block's divergence HALT listings with `--cherry-mark` (base 
 | 2. review-task             | ✅ Done | `task.345.review.{N}.{name}.md` exists (or skip logged)               | READY TO IMPLEMENT 9/10; `task.345.review.1.…md`; Planned → Ready for Development | —                    | 2026-12-03T19:32Z |
 | 3. develop                 | ✅ Done | Task status == `Ready for Review`                                      | Inline (plan names every hunk); 1 iteration; 7/7 phases; ci:fast green on iter 2 (iter 1: prettier) | —                    | 2026-12-03T19:53Z |
 | 4. create-pr               | ✅ Done | PR URL; issue comment posted                                           | PR #1019: https://github.com/Gamaroff/agent-skills/pull/1019 | —                    | 2026-12-03T19:54Z |
-| 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.345.qa.{N}.*.md`; `task.345.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
-| 7. finalise                | ⏳ Pending | `task.345.dod.{N}.*.md`; task `status: accepted`                      |       | —                    |                 |
-| 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
+| 5–6. qa-task / qa-fix loop | ✅ Done | `task.345.qa.{N}.*.md`; `task.345.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 5 gates and 4 fixes. The loop limit escalated, then the owner accepted the residual (gate 5 WAIVED). 5c PR review: CONCERNS, doc-only | —                    | 2026-12-04T05:44Z |
+| 7. finalise                | ✅ Done | `task.345.dod.{N}.*.md`; task `status: accepted`                      | ACCEPTED, `task.345.dod.1.…md`. CI reading 1: SUCCESS @ b00d6e57. CI reading 2: SUCCESS (tree-equivalent to 2123263e2e74) @ 7cc2d468. Issue #993 closed | —                    | 2026-12-04T06:00Z |
+| 8. commit-changes          | ✅ Done | All artifacts committed and pushed                                     | Final report commit | —                    | 2026-12-04T06:01Z |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
 >
@@ -77,6 +77,11 @@ Mark the in-PR tick block's divergence HALT listings with `--cherry-mark` (base 
 - Tracker: in-review comment posted. GitHub board: in-review → stage-disabled
 - Tracker comment (work-started): posted. GitHub board: work-started → transitioned. Priority default block not run (task carries `priority: Low`)
 - QA residual accepted at the loop-limit escalation (cycle 5): gate.5 recorded as WAIVED (T345-QA-11, T345-QA-12); approved by Lorien Gamaroff on 2026-12-04 — T345-QA-11/12 err only toward review, never toward a force-push; the + cause list wording goes to a follow-up task. Recorded by accept-qa-residual; the run resumes at Step 5c.
+- 5c PR review: CONCERNS, with no open coverage finding. PC-1 and PC-2 were document-only and were fixed and carried into the 6a commit. PC-3 (`pr_number`) was written by /finalise. The ready-for-merge stage reported stage-disabled.
+- Task completed. The /finalise DoD was ACCEPTED: AC 9/9, Security PASS, Compliance N/A, Docs PASS, gate WAIVED.
+  - CI reading 1: SUCCESS @ b00d6e57da89
+  - CI reading 2: SUCCESS (tree-equivalent to 2123263e2e74) @ 7cc2d468b39a
+  - Canonical PR comment posted. Issue #993 closed, and the board `done` stage reported `already`. The registry row is ticked. 6d CHANGELOG cites (task 345).
 
 ---
 
@@ -267,16 +272,20 @@ T345-QA-8, -9 and -10 were verified fixed, and bug 5 is closed.
 **HIGH findings**: 0
 **MEDIUM findings**: 1
 **Traceability**: skipped (no Success Criteria table)
-**PR Review**: not reached — gate did not exit the loop
+**PR Review**: CONCERNS. Report: `task.345.pr-review.1.develop-next-divergence-halt-listing.md`. Findings PC-1 (medium) and PC-2 (low) were document-only and were fixed and carried into the 6a commit. PC-3 (low, `pr_number`) is recorded and left for /finalise. There were no open coverage findings.
 **Loop exit**: residual accepted by Lorien Gamaroff on 2026-12-04 (accept-qa-residual)
 **Action**: Proceeding to 5c (PR conformance review)
 
 ## Completion
 
-**Finished**: {populated at end}
-**Final Status**: {Completed / Failed / Escalated}
+**Finished**: 2026-12-04T06:01Z
+**Final Status**: Completed
 **Branch**: feature/task.345.develop-next-divergence-halt-listing
 **PR**: https://github.com/Gamaroff/agent-skills/pull/1019
-**QA Iterations**: {populated at end}
-**DoD Summary**: {populated after Step 7}
-**Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
+**QA Iterations**: 5 gates, 4 qa-fix cycles
+**DoD Summary**: `task.345.dod.1.develop-next-divergence-halt-listing.md` (ACCEPTED)
+**Tracker debt**: none
+
+**Completion Summary**: The divergence HALT in develop-next now marks each side's commits with `--cherry-mark` and leaves the base's commits out. It names `git range-diff` as the check to run before any force-push, along with that check's merge blind spot. A listing git cannot produce, or an empty origin list, now HALTs on its own. Two CR-401 comments were corrected.
+
+QA ran the full budget. Each refute pass found another way patch-id markers diverge from copy identity: base commits, whitespace, merges, and context lines. The fixes narrowed the HALT's claim until it certifies no force-push. The last finding (T345-QA-11/12) concerns wording only and errs toward review. The owner accepted it through `accept-qa-residual`, and bug 6 is the follow-up. CI was green on both readings.
