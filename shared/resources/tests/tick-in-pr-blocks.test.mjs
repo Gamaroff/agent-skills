@@ -856,6 +856,78 @@ test("refusal block push: a push to the branch after the tick is refused, the st
   );
 });
 
+/**
+ * Wrap git on the blocks' PATH so every network-shaped call (fetch, ls-remote, pull, remote) is
+ * logged, with the command that ran it, before the real git runs. Installed per test, never in
+ * fixture(). The real git is resolved
+ * from the test's own PATH, which does not hold the fixture's bin, so the shim cannot call itself.
+ */
+function logNetworkGit(f) {
+  const real = execFileSync("sh", ["-c", "command -v git"], {
+    encoding: "utf8",
+  }).trim();
+  const log = join(f.dir, "git-network.log");
+  writeFileSync(log, "");
+  const shim = join(f.dir, "bin", "git");
+  writeFileSync(
+    shim,
+    [
+      "#!/bin/sh",
+      'for a in "$@"; do',
+      `  case "$a" in fetch|ls-remote|pull|remote) printf '%s %s\\n' "$(ps -o comm= -p $PPID | tr -d ' ')" "$*" >> "${log}"; break ;; esac`,
+      "done",
+      `exec "${real}" "$@"`,
+      "",
+    ].join("\n"),
+  );
+  chmodSync(shim, 0o755);
+  return () => readFileSync(log, "utf8");
+}
+
+test("the pinned leases add no network call on the item branch: the stale arm and the refusal block neither fetch nor ls-remote it (task.350 P1)", (t) => {
+  const f = fixture(t);
+  f.advanceBase(
+    (o) =>
+      writeFileSync(
+        join(o, ROADMAP),
+        `${readFileSync(join(o, ROADMAP), "utf8")}\n`,
+      ),
+    "roadmap moved",
+  );
+  f.writeTickFiles();
+  const network = logNetworkGit(f);
+  const tick = f.sh(bind(blocks().tick));
+  assert.equal(tick.code, 0, tick.out + tick.err);
+  assert.match(tick.out, /"reason":"stale"/);
+  f.advanceBase(
+    (o) =>
+      writeFileSync(
+        join(o, ROADMAP),
+        `${readFileSync(join(o, ROADMAP), "utf8")}\n`,
+      ),
+    "another item touched the roadmap",
+  );
+  writeFileSync(f.mergeState, "DIRTY\n");
+  const refusal = f.sh(bind(blocks().refusal));
+  assert.equal(refusal.code, 0, refusal.out + refusal.err);
+  // Each line is "<parent command> <git args>". The engines (node) fetch the branch and the base by
+  // design and are unchanged by task.350; what P1 holds is the blocks' own shell lines.
+  const own = network()
+    .split("\n")
+    .filter((l) => l && !/^\S*node/.test(l));
+  // Calibration: the refusal block's own `git fetch -q origin "$BASE"` is logged, so the shim and
+  // the parent split both work.
+  assert.ok(
+    own.some((l) => /fetch -q origin develop$/.test(l)),
+    `the shim saw the blocks' own fetch: ${own.join(" | ")}`,
+  );
+  assert.deepEqual(
+    own.filter((l) => l.includes(BRANCH)),
+    [],
+    "no network call of the blocks' own names the item branch",
+  );
+});
+
 test("a HALT after a successful rebase (the force-push refused) resumes as probe `unknown`, never a fast-forward; the owner's push lets the tick block re-tick (task.335 QA cycle 3, CR-301)", (t) => {
   const f = fixture(t);
   f.writeTickFiles();
