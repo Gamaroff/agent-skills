@@ -1,0 +1,158 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "c0f0465746450808997889cc25de11d0f3d2e416",
+  "dirty_paths": [
+    "docs/tasks/task.350.develop-next-pinned-lease/task.350.implementation.1.develop-next-pinned-lease-initial-run.md",
+    "docs/tasks/task.350.develop-next-pinned-lease/task.350.pr-review.1.develop-next-pinned-lease.md"
+  ],
+  "document": "docs/tasks/task.350.develop-next-pinned-lease/task.350.develop-next-pinned-lease.md",
+  "result": {
+    "bytes": 6810,
+    "sha256": "9ce52f7cb829feb8a2e74891bd9789c1b69bbbda9444c07dc56c56c61257b5d0",
+    "verified": true
+  },
+  "scope": {
+    "mode": "scoped",
+    "reason": "prior-record",
+    "rejudged": 5,
+    "carried": 3
+  },
+  "criteria": [
+    {
+      "id": "F1",
+      "text_hash": "6eeb875a338616bec2165e0911be7498b66a130efd09a9af0cb399af16b43c61",
+      "status": "PASS",
+      "description": "No bare force-with-lease in develop-next SKILL.md; each names branch:sha",
+      "code_citation": "skills/develop-next/SKILL.md:524",
+      "test_citation": "shared/resources/tests/tick-in-pr-blocks.test.mjs:397",
+      "members": [
+        {
+          "member": "SKILL.md:509 divergence HALT (--force-with-lease=$BRANCH:$LEASE)",
+          "evidence": "shared/resources/tests/tick-in-pr-blocks.test.mjs:451",
+          "status": "PASS"
+        },
+        {
+          "member": "SKILL.md:524 stale arm push (--force-with-lease=\\\"$BRANCH:$LEASE\\\")",
+          "evidence": "shared/resources/tests/tick-in-pr-blocks.test.mjs:397",
+          "status": "PASS"
+        },
+        {
+          "member": "SKILL.md:525 stale arm HALT recovery command",
+          "evidence": "shared/resources/tests/tick-in-pr-blocks.test.mjs:416",
+          "status": "PASS"
+        },
+        {
+          "member": "SKILL.md:822 refusal block push (--force-with-lease=\\\"$BRANCH:$SHA\\\")",
+          "evidence": "shared/resources/tests/tick-in-pr-blocks.test.mjs:822",
+          "status": "PASS"
+        },
+        {
+          "member": "SKILL.md:823 refusal block HALT recovery command",
+          "evidence": "shared/resources/tests/tick-in-pr-blocks.test.mjs:843",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "At head c0f046574, `grep -n force-with-lease skills/develop-next/SKILL.md` finds the prose rule at :450 and the five sites at :509, :524, :525, :822 and :823. Every one is pinned and none is bare. The delta 8591c5403..c0f046574 only adds lines to the test file after :856, so SKILL.md and the cited test lines are unchanged. The tests run under `npm test` (package.json test:suite selects 'shared/resources/tests/*.test.mjs'), which .github/workflows/test.yml:58 runs on the PR. The `test` check passes on c0f046574."
+    },
+    {
+      "id": "F2",
+      "text_hash": "08b289ef67dee5db401bbe1607ec931f91457d476449adf1c5dc50dfaa01161b",
+      "status": "PASS",
+      "description": "Stale arm push refused after an outside push; outside commit survives",
+      "code_citation": "skills/develop-next/SKILL.md:524",
+      "test_citation": "shared/resources/tests/tick-in-pr-blocks.test.mjs:397",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The race test (raceOnPush) fetches the racer's commit, so the remote-tracking ref is fresh. It then asserts three things: the HALT names the guard's SHA, the outside commit survives on origin, and the pinned recovery command is refused. The test is unchanged by the fix commit, which inserted lines after :856. It runs per PR in test.yml:58 `npm test`, which passes on c0f046574."
+    },
+    {
+      "id": "F3",
+      "text_hash": "065f0942e7fe833654a550a68fad06500478a536cf5c1ab62179509c98f60b45",
+      "status": "PASS",
+      "description": "Refusal block push refused after an outside push; outside commit survives",
+      "code_citation": "skills/develop-next/SKILL.md:822",
+      "test_citation": "shared/resources/tests/tick-in-pr-blocks.test.mjs:822",
+      "members": [],
+      "non_member_fail": null,
+      "note": "This uses the same raceOnPush pattern on blocks().refusal. It asserts that the HALT names the tick SHA (:843), that the racer's commit survives, and that the pinned recovery is refused. The test is unchanged at head and runs per PR in test.yml:58. CI `test` passes on c0f046574."
+    },
+    {
+      "id": "F4",
+      "text_hash": "e02a6061515981fc6ccd4be20df8709c54078edfb5199dadb41f803bfdc6e844",
+      "status": "PASS",
+      "description": "With no outside push, stale arm and refusal flow behave as today",
+      "code_citation": "skills/develop-next/SKILL.md:524",
+      "test_citation": "shared/resources/tests/tick-in-pr-blocks.test.mjs:350",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The task cites tests at ':308' and ':656'. They now sit at :350 (pre-tick needs-rebase `stale`: rebase, push, one tick) and :735 (refusal DIRTY: drop, rebase, push, re-tick). Both run as controls in the per-PR file. Both are listed as passing (✔) in .claude/state/finalise-mutation-proof.log, and CI `test` passes on c0f046574."
+    },
+    {
+      "id": "P1",
+      "text_hash": "8cb27d7c2f695c66591407955e049873846e9200bb713598a5c2a39eafe70c60",
+      "status": "PASS",
+      "description": "No new fetch or network call; LEASE is a local rev-parse",
+      "code_citation": "skills/develop-next/SKILL.md:492",
+      "test_citation": "shared/resources/tests/tick-in-pr-blocks.test.mjs:887",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The code takes LEASE with a local `git rev-parse \\\"origin/$BRANCH\\\"` (:492). The only network calls left in the blocks are the existing base fetch (:813) and the pushes. The new test at :887 replaces git on the blocks' PATH with a wrapper, logNetworkGit (:865). The wrapper logs every fetch, ls-remote, pull or remote call together with its parent command, then runs the real git. The test drives the stale arm (asserting reason stale) and the refusal DIRTY flow. It drops the node engines' calls, which fetch by design and are not changed by this PR. A calibration step requires the refusal block's own `fetch -q origin develop` to appear in the log. The test then asserts that none of the blocks' own network calls names the item branch. The mutation record (.claude/state/finalise-mutation-proof.log:21,40-41,55) shows that adding a fetch of the item branch turns exactly this test red: 36 pass, 1 fail, with actual 'bash fetch -q origin feature/task.1.x'. The test sits in shared/resources/tests/*.test.mjs, which `npm test` runs on every PR (test.yml:58). CI `test` passes on c0f046574."
+    },
+    {
+      "id": "Q1",
+      "text_hash": "a6fce053addb119a6976ca82d72f37c5cb50cab9680da6e459eaf6cc9fb80422",
+      "status": "PASS",
+      "description": "Each push site mutation-proved by its race test; QA names red test",
+      "code_citation": "docs/tasks/task.350.develop-next-pinned-lease/task.350.qa.1.develop-next-pinned-lease.md:175",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "tick-block stale arm push (SKILL.md:524)",
+          "evidence": "docs/tasks/task.350.develop-next-pinned-lease/task.350.qa.1.develop-next-pinned-lease.md:175",
+          "status": "PASS"
+        },
+        {
+          "member": "refusal block push (SKILL.md:822)",
+          "evidence": "docs/tasks/task.350.develop-next-pinned-lease/task.350.qa.1.develop-next-pinned-lease.md:176",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The units are the two push sites (task §3 table; Phase 3 'revert each push to the bare lease'). QA lines :175 and :176 each record the revert to bare `\\\"$BRANCH\\\"` and name the single test that went red. Line :178 records 35 pass / 1 fail per run and 36/36 after restore. The QA report is committed at head 8591c5403."
+    },
+    {
+      "id": "Q2",
+      "text_hash": "750df353041fac9ce044bc96a3ed8a904020aab452137ddf9008f1f1e512f7f6",
+      "status": "PASS",
+      "description": "test:remote passes plain and CI=true; bundle:check and quick_validate pass",
+      "code_citation": "docs/tasks/task.350.develop-next-pinned-lease/task.350.qa.1.develop-next-pinned-lease.md:87",
+      "test_citation": ".github/workflows/test.yml:58",
+      "members": [],
+      "non_member_fail": null,
+      "note": "QA :87 records four results. `npm run test:remote` gave 9517 tests, 0 fail. `CI=true npm run test:remote` gave 9517 tests, 9514 pass, 3 skipped, exit 0. `npm run bundle:check` gave 129 skills, 0 problems. quick_validate on skills/develop-next passed. These were measured at QA head e31084b2a. The delta to head 8591c5403 is docs only: the task file, gate and QA report under docs/tasks/task.350. The same suites gate the PR. test.yml:55/:58 run format:check and npm test, which is ci:fast. validate.yml:73 runs quick_validate and validate.yml:128 runs bundle_skill.py --check, both on pull_request for paths skills/**. RERUN_AT_HEAD is none."
+    },
+    {
+      "id": "M1",
+      "text_hash": "f683c6ad1250e3ae4ff52d0971e3aa0140a5d6e224994452556275f344fd892f",
+      "status": "PASS",
+      "description": "CHANGELOG [Unreleased] entry citing (task 350)",
+      "code_citation": "CHANGELOG.md:9",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "CHANGELOG.md:9 is under `## [Unreleased]` / `### Fixed` (:5–7). It reads '`/develop-next` pins every force-push lease to the SHA it checked (task 350)' and cites the task as required. No changelog corpus guard pins this entry; changelog-cites.test.mjs tests the script, not the corpus."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "P1",
+      "note": "The test is narrower than the criterion. Its final assertion only rejects network calls whose arguments contain the item branch name (tick-in-pr-blocks.test.mjs:924, `own.filter((l) => l.includes(BRANCH))`). A new bare `git fetch origin` or `git fetch` would update origin/$BRANCH without naming it, and the test would still pass. Asserting the exact set of the blocks' own network calls (only the base fetch) would close this. The code itself is correct, so P1 still passes."
+    },
+    {
+      "ac_id": "P1",
+      "note": "The ls-remote mutation is not on record. .claude/state/finalise-mutation-proof.log (72 lines) holds one run, and its only failure is the `fetch -q origin feature/task.1.x` mutation. There is no run for the `git ls-remote origin \\\"$BRANCH\\\"` mutation in the refusal block that the caller describes."
+    }
+  ]
+}
