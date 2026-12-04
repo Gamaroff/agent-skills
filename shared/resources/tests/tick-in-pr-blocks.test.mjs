@@ -238,6 +238,7 @@ function fixture(t) {
     dir,
     up,
     wt,
+    policy: join(refs, "push-policy.sh"),
     mergeState,
     sh,
     writeTickFiles,
@@ -249,6 +250,47 @@ function fixture(t) {
 
 const leadRows = (text) =>
   text.split("\n").filter((l) => l.includes("**T1 accepted, PR #7**"));
+
+/**
+ * Make the push-policy stub push a "race" commit to the item branch from another clone before it
+ * answers `push`, so the force-push the block is about to make meets a branch that moved after its
+ * guard read it. The fixture checkout then fetches too (an IDE or a background fetch): its tracking
+ * ref holds the racer's commit, so a bare `--force-with-lease=<branch>` would match and delete it,
+ * and only a lease pinned to the SHA the block checked is refused. Without that fetch the bare and
+ * pinned forms behave alike and the test could not tell them apart (task.350; develop-batch's
+ * `raceOnPush` in tick-in-pr-batch-blocks.test.mjs is the same shape).
+ */
+function raceOnPush(f) {
+  const other = join(f.dir, "racer");
+  git(f.dir, "clone", "-q", "-b", BRANCH, f.up, other);
+  writeFileSync(
+    f.policy,
+    [
+      `git -C "${other}" fetch -q origin "${BRANCH}" >/dev/null 2>&1`,
+      `git -C "${other}" reset -q --hard "origin/${BRANCH}" >/dev/null 2>&1`,
+      `git -C "${other}" commit -q --allow-empty -m "race commit" >/dev/null 2>&1`,
+      `git -C "${other}" push -q origin "HEAD:${BRANCH}" >/dev/null 2>&1`,
+      `git -C "${f.wt}" fetch -q origin "${BRANCH}" >/dev/null 2>&1`,
+      "echo push",
+      "",
+    ].join("\n"),
+  );
+  return () => git(f.up, "log", "--format=%s", `refs/heads/${BRANCH}`);
+}
+
+/**
+ * The recovery a HALT prints, run as the owner would paste it, after a fetch: force-push local HEAD
+ * with the lease the HALT names. A HALT that names no pinned lease
+ * (`--force-with-lease=<branch>:<sha>`) fails here (task.350).
+ */
+function runRecovery(f, out) {
+  const m = out.match(/--force-with-lease=(\S+?):([0-9a-f]{40})\b/);
+  assert.ok(m, `a pinned recovery lease is printed: ${out}`);
+  assert.equal(m[1], BRANCH);
+  return f.sh(
+    `git fetch -q origin ${BRANCH} && git push -q --force-with-lease=${m[1]}:${m[2]} origin HEAD:${BRANCH}`,
+  );
+}
 
 test("each in-PR block HALTs on an unsubstituted input, before any engine runs", (t) => {
   const f = fixture(t);
@@ -352,6 +394,41 @@ test("pre-tick needs-rebase `stale` with a conflict: the rebase is aborted, noth
   assert.equal(f.state().tickCommit, undefined);
 });
 
+test("pre-tick `stale` push: a push to the branch after the guard is refused, nothing ticked, and the printed recovery cannot delete it either (task.350)", (t) => {
+  const f = fixture(t);
+  f.advanceBase(
+    (o) =>
+      writeFileSync(
+        join(o, ROADMAP),
+        `${readFileSync(join(o, ROADMAP), "utf8")}\n`,
+      ),
+    "roadmap moved",
+  );
+  const lease = git(f.up, "rev-parse", `refs/heads/${BRANCH}`);
+  const originLog = raceOnPush(f);
+  f.writeTickFiles();
+  const r = f.sh(bind(blocks().tick));
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.match(r.out, /"reason":"stale"/);
+  assert.match(
+    r.out,
+    new RegExp(
+      `HALT: the rebased branch could not be pushed\\. If origin/feature/task\\.1\\.x still holds ${lease} .*--force-with-lease=feature/task\\.1\\.x:${lease} origin HEAD:feature/task\\.1\\.x`,
+    ),
+    "the HALT names the SHA the guard checked",
+  );
+  assert.match(originLog(), /race commit/, "the racer's commit survived");
+  assert.equal(f.state().tickCommit, undefined, "nothing ticked");
+  writeFileSync(f.policy, "echo push\n");
+  const rec = runRecovery(f, r.out);
+  assert.notEqual(rec.code, 0, "the pinned recovery is refused");
+  assert.match(
+    originLog(),
+    /race commit/,
+    "and the racer's commit still survives",
+  );
+});
+
 test("a crash between the pre-tick rebase and its push: the resume HALTs on the divergence, ticks nothing and names the owner's push; after that push it ticks once (task.335 QA cycle 5, CR-501)", (t) => {
   const f = fixture(t);
   f.advanceBase(
@@ -371,7 +448,7 @@ test("a crash between the pre-tick rebase and its push: the resume HALTs on the 
   assert.equal(r.code, 1, r.out + r.err);
   assert.match(
     r.out,
-    /HALT: origin\/feature\/task\.1\.x carries commits local feature\/task\.1\.x lacks — nothing ticked\. An origin line marked = matches .*git range-diff origin\/develop origin\/feature\/task\.1\.x HEAD, .*--force-with-lease to origin\/feature\/task\.1\.x/,
+    /HALT: origin\/feature\/task\.1\.x carries commits local feature\/task\.1\.x lacks — nothing ticked\. An origin line marked = matches .*git range-diff origin\/develop origin\/feature\/task\.1\.x HEAD, .*force-push local HEAD to origin\/feature\/task\.1\.x with --force-with-lease=feature\/task\.1\.x:[0-9a-f]{40} and re-run/,
   );
   // Both sides are named, so the owner can tell an unpushed rebase from someone else's push (CR-602).
   // Pre-rebase copies are marked `=`, and the base's own commit is not listed (CR-701, task.345):
@@ -387,8 +464,10 @@ test("a crash between the pre-tick rebase and its push: the resume HALTs on the 
   assert.doesNotMatch(r.out, /roadmap moved/);
   assert.equal(f.g("rev-parse", "HEAD"), rebased, "nothing ticked");
   assert.equal(f.state().tickCommit, undefined);
-  // The owner's push, as the HALT names it; the tick block then ticks once.
-  f.g("push", "-q", `--force-with-lease=${BRANCH}`, "origin", `HEAD:${BRANCH}`);
+  // The owner's push, as the HALT names it (pinned to the SHA the guard checked, task.350); the
+  // tick block then ticks once.
+  const rec = runRecovery(f, r.out);
+  assert.equal(rec.code, 0, rec.out + rec.err);
   f.writeTickFiles();
   const again = f.sh(bind(blocks().tick));
   assert.equal(again.code, 0, again.out + again.err);
@@ -740,6 +819,43 @@ test("refusal DIRTY after another tick reached the base: drop, rebase, push with
   assert.equal(f.g("rev-parse", "HEAD"), tick);
 });
 
+test("refusal block push: a push to the branch after the tick is refused, the state kept for the owner, and the printed recovery cannot delete it either (task.350)", (t) => {
+  const f = fixture(t);
+  f.writeTickFiles();
+  assert.equal(f.sh(bind(blocks().tick)).code, 0);
+  const tick = f.state().tickCommit;
+  assert.equal(git(f.up, "rev-parse", `refs/heads/${BRANCH}`), tick);
+  f.advanceBase(
+    (o) =>
+      writeFileSync(
+        join(o, ROADMAP),
+        `${readFileSync(join(o, ROADMAP), "utf8")}\n`,
+      ),
+    "another item touched the roadmap",
+  );
+  writeFileSync(f.mergeState, "DIRTY\n");
+  const originLog = raceOnPush(f);
+  const r = f.sh(bind(blocks().refusal));
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.match(
+    r.out,
+    new RegExp(
+      `HALT: the rebased branch could not be pushed\\. If origin/feature/task\\.1\\.x still holds ${tick} .*--force-with-lease=feature/task\\.1\\.x:${tick} origin HEAD:feature/task\\.1\\.x`,
+    ),
+    "the HALT names the refused tick commit",
+  );
+  assert.match(originLog(), /race commit/, "the racer's commit survived");
+  assert.equal(f.state().tickCommit, tick, "tickCommit kept");
+  writeFileSync(f.policy, "echo push\n");
+  const rec = runRecovery(f, r.out);
+  assert.notEqual(rec.code, 0, "the pinned recovery is refused");
+  assert.match(
+    originLog(),
+    /race commit/,
+    "and the racer's commit still survives",
+  );
+});
+
 test("a HALT after a successful rebase (the force-push refused) resumes as probe `unknown`, never a fast-forward; the owner's push lets the tick block re-tick (task.335 QA cycle 3, CR-301)", (t) => {
   const f = fixture(t);
   f.writeTickFiles();
@@ -758,7 +874,7 @@ test("a HALT after a successful rebase (the force-push refused) resumes as probe
   assert.equal(r.code, 1, r.out + r.err);
   assert.match(
     r.out,
-    /HALT: the rebased branch could not be pushed — the owner pushes it/,
+    /HALT: the rebased branch could not be pushed\. If origin\/feature\/task\.1\.x still holds [0-9a-f]{40} .*--force-with-lease=feature\/task\.1\.x:[0-9a-f]{40} origin HEAD:feature\/task\.1\.x/,
   );
   assert.equal(git(f.up, "rev-parse", `refs/heads/${BRANCH}`), oldTick);
   const rebased = f.g("rev-parse", "HEAD");
@@ -770,7 +886,8 @@ test("a HALT after a successful rebase (the force-push refused) resumes as probe
   assert.equal(f.g("rev-parse", "HEAD"), rebased, "no fast-forward, no reset");
   // The owner's recovery, as the HALT names it, then the tick block re-ticks once.
   git(f.up, "config", "receive.denyNonFastForwards", "false");
-  f.g("push", "-q", `--force-with-lease=${BRANCH}`, "origin", `HEAD:${BRANCH}`);
+  const rec = runRecovery(f, r.out);
+  assert.equal(rec.code, 0, rec.out + rec.err);
   f.writeTickFiles();
   const again = f.sh(bind(blocks().tick));
   assert.equal(again.code, 0, again.out + again.err);

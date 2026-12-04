@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+### Fixed
+
+- **`/develop-next` pins every force-push lease to the SHA it checked (task 350).** The in-PR tick
+  block's `stale` arm and the merge-refusal block used a bare `--force-with-lease=<branch>`, which,
+  after a fetch, matches whatever origin holds: a push to the item branch made between the guard and
+  the force-push was overwritten. The tick block now reads `origin/<branch>` once into `LEASE` at its
+  divergence guard and pins its push to it; the refusal block pins its push to the refused tick
+  commit. Every recovery command a HALT prints names the same `--force-with-lease=<branch>:<sha>`, so
+  a command pasted after a fetch is refused rather than deleting someone else's commit. This is the
+  rule develop-batch has followed since task 336; the two orchestrators now state it the same way.
+
 ## [v0.75.1] - 2026-12-04
 
 ### Changed
