@@ -18,8 +18,8 @@ state, so they are a boundary, and no probe-engine form reaches them. The `fence
 first bash block under a heading, and these blocks are the third and the ninth under
 `## Step 3 — Merge the green PR`. That is the zero-guard finding QA-1.
 
-**Overall Assessment**: CONCERNS
-**Deployment Recommendation**: CONDITIONAL — on QA-1 (reach the blocks with the probe engine, or record the DoD override).
+**Overall Assessment**: CONCERNS, then WAIVED (QA-1 waived by the owner — see Waiver)
+**Deployment Recommendation**: APPROVED — QA-1's condition met by the recorded waiver.
 
 ---
 
@@ -215,7 +215,7 @@ Not measured (prose and test-only change; no coverage tool in this lane).
 ## Recommendations
 
 ### Immediate Actions (Blocking)
-1. QA-1 — reach the blocks with a probe form, or record the DoD override.
+None — QA-1 waived by the owner (see Waiver).
 
 ### Short-term Actions (Non-Blocking)
 1. CR-1 — HALT wording: name branch protection as a cause, check `ls-remote` first.
@@ -239,5 +239,5 @@ gate's `recommendations.future`: a `fence:` block selector.
 medium finding: the boundary has no engine probe.
 **Quality Score**: 90/100
 
-**Deployment Recommendation**: CONDITIONAL
-**Conditions**: QA-1 resolved.
+**Deployment Recommendation**: APPROVED
+**Conditions**: none (QA-1 waived).
