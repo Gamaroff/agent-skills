@@ -19,6 +19,16 @@ All notable changes to this project will be documented in this file. Format foll
   Two comments that blamed a refused `drop` for leaving local behind origin now name a crash after a
   successful one.
 
+### Fixed
+
+- **`/finalise` now always shows a deferred compliance check in the compliance section (task 351).**
+  The `**Deferred**` line for a compliance check moved to Append 3, the compliance section of the DoD
+  report. Before, it sat in the security section under the spec-challenge block, so it appeared only
+  when the security agent happened to return a spec challenge. The deferral route itself (v0.75.0)
+  was already correct; only where the line rendered was wrong. A new placement test in
+  `shared/resources/tests/finalise-deferral-match-compliance.test.mjs` pins the line between the
+  Append 3 and Append 4 headings and checks that no deferred loop remains in the security section.
+
 ## [v0.75.0] - 2026-12-03
 
 ### Added
