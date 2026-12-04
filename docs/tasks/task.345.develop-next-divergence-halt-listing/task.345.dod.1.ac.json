@@ -1,0 +1,152 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "b00d6e57da8937e7b6f80f54d02df096bb5c32b1",
+  "dirty_paths": [
+    "docs/tasks/task.345.develop-next-divergence-halt-listing/task.345.develop-next-divergence-halt-listing.md",
+    "docs/tasks/task.345.develop-next-divergence-halt-listing/task.345.implementation.1.develop-next-divergence-halt-listing-initial-run.md",
+    "docs/tasks/task.345.develop-next-divergence-halt-listing/task.345.pr-review.1.develop-next-divergence-halt-listing.md"
+  ],
+  "document": "docs/tasks/task.345.develop-next-divergence-halt-listing/task.345.develop-next-divergence-halt-listing.md",
+  "result": {
+    "bytes": 8921,
+    "sha256": "691c9c8d0aff162b87255cc710ec1f1bae1356278541b76335998b36f9a5cfa8",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 9,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "F1",
+      "text_hash": "870fdd5c92e22931f9c0362bad4f4b74f872fee8509e9ef9075b0a71a88b93df",
+      "status": "PASS",
+      "description": "Unpushed rebase: both lists show only own commit marked =, no base commit",
+      "code_citation": "skills/develop-next/SKILL.md:497",
+      "test_citation": "shared/resources/tests/tick-in-pr-blocks.test.mjs:381",
+      "members": [],
+      "non_member_fail": null,
+      "note": "SKILL.md:497-498 run git log --cherry-mark --left-only/--right-only over origin/$BRANCH...HEAD with ^origin/$BASE excluded. In the CR-501 test (:355), :381 and :385 require exactly one '= <sha> work' line under each heading, and :387 asserts that 'roadmap moved' does not appear. Lane: test.yml (pull_request, no paths filter) runs npm test (test.yml:58), whose test:suite (package.json:27) includes shared/resources/tests/*.test.mjs. Criteria-drift is clean. Caveat: the criterion's general claim fails for a context-shifted rebase, where both copies read + (T345-QA-11, reproduced in qa.5). That case is waived under gate 5, and bug 6 is the follow-up. It fails toward review, never toward a force-push."
+    },
+    {
+      "id": "F2",
+      "text_hash": "72a14335bd25e2d4003d6f452d7db98c9bad76c8567c3f50a7cda7480a08a1d7",
+      "status": "PASS",
+      "description": "Outside push: origin list marks it +, HALT says + needs review",
+      "code_citation": "skills/develop-next/SKILL.md:503",
+      "test_citation": "shared/resources/tests/tick-in-pr-blocks.test.mjs:416",
+      "members": [],
+      "non_member_fail": null,
+      "note": "SKILL.md:503 says an origin line marked + matches none of local's own commits and needs review first. In the CR-601 test (:402), :416 asserts '+ <sha> outside' under the origin heading and :420 asserts the review sentence. The test runs per PR through test.yml npm test."
+    },
+    {
+      "id": "F3",
+      "text_hash": "4584d8e4a77a7fa5ad287ca6e2cf15c6f80191eef1ce754f50e73d323601b685",
+      "status": "PASS",
+      "description": "HALT condition and exit code unchanged; existing HEAD/origin/tickCommit assertions pass",
+      "code_citation": "skills/develop-next/SKILL.md:487",
+      "test_citation": "shared/resources/tests/tick-in-pr-blocks.test.mjs:371",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The ancestor check at SKILL.md:487 ('if ! git merge-base --is-ancestor \\\"origin/$BRANCH\\\" HEAD') is not in the merge-base diff, and the HALT still exits 1 at :504. CR-501 keeps its assertions on code 1 (:371), HEAD (:388) and tickCommit (:389), plus the post-push re-tick (:393-399). CR-601 keeps its assertions on code 1 (:413), HEAD (:423), origin untouched (:424-427) and tickCommit (:428). QA cycle 5 recorded 34/0. Both tests run per PR through test.yml npm test."
+    },
+    {
+      "id": "F4",
+      "text_hash": "41c73ce1da77cd85741a29544ba5092168e3a0e2af73d71379c0f4cc6f07b9fe",
+      "status": "PASS",
+      "description": "Neither CR-401 comment blames drop HALT; both name crash after successful drop",
+      "code_citation": "skills/develop-next/SKILL.md:544",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [
+        {
+          "member": "tick block on-branch comment",
+          "evidence": "skills/develop-next/SKILL.md:544",
+          "status": "PASS"
+        },
+        {
+          "member": "refusal block comment above the push",
+          "evidence": "skills/develop-next/SKILL.md:810",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "I read both comments. :544-546 says a refusal block 'that crashed after a successful `drop`, or HALTed at its fetch or an aborted rebase, leaves one (a refused `drop` resets nothing)'. :810-811 says 'A crash after a successful `drop`, a HALT at the fetch or an aborted rebase leaves local behind origin's tick (a refused `drop` resets nothing)'. Neither one blames a HALT at drop any more."
+    },
+    {
+      "id": "P1",
+      "text_hash": "f51c22146208acb7a42f1bde74dc03ac60414f80e24b5f3bcd37ac5ff226fb3a",
+      "status": "PASS",
+      "description": "No bound claimed; HALT path runs two git log calls as today",
+      "code_citation": "skills/develop-next/SKILL.md:497",
+      "test_citation": "shared/resources/tests/tick-in-pr-blocks.test.mjs:385",
+      "members": [],
+      "non_member_fail": null,
+      "note": "There is no numeric bound, so this is a behaviour criterion, not a measured one. The HALT path makes exactly two git log calls (SKILL.md:497 and :498). The merge-base diff removes exactly two 'git log --oneline' lines, so the count is unchanged. The CR-501 test (:381, :385) runs that path on every PR and pins each list's output to one line per heading. No test counts the git invocations directly."
+    },
+    {
+      "id": "Q1",
+      "text_hash": "9ec01afe3419028291fd54f917d461f89ee5aecba7e3c7cbb3c71b8827905163",
+      "status": "PASS",
+      "description": "Each § 8 mutation turns its named tests red; recorded in QA report",
+      "code_citation": "docs/tasks/task.345.develop-next-divergence-halt-listing/task.345.qa.1.develop-next-divergence-halt-listing.md:165",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "drop --cherry-mark from both lines (CR-501 and CR-601 red)",
+          "evidence": "docs/tasks/task.345.develop-next-divergence-halt-listing/task.345.qa.1.develop-next-divergence-halt-listing.md:167",
+          "status": "PASS"
+        },
+        {
+          "member": "drop ^origin/$BASE from the local line (CR-501 only red)",
+          "evidence": "docs/tasks/task.345.develop-next-divergence-halt-listing/task.345.qa.1.develop-next-divergence-halt-listing.md:168",
+          "status": "PASS"
+        },
+        {
+          "member": "swap --left-only and --right-only (CR-601 origin + assertion red)",
+          "evidence": "docs/tasks/task.345.develop-next-divergence-halt-listing/task.345.qa.1.develop-next-divergence-halt-listing.md:169",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Each record names the mutation, the test that went red and the red count (26/2, 27/1, 27/1), and each matches the tests § 8 names. The proofs were taken in a scratch worktree at the QA cycle 1 head. The listing lines were later wrapped into ORIGIN_ONLY/LOCAL_ONLY assignments in qa-fix cycles 1-2, but the mutated flags are unchanged. Later cycles add mutation proofs D-H (qa.2:149-150, qa.3:29, qa.4:28, qa.5:29)."
+    },
+    {
+      "id": "Q2",
+      "text_hash": "59ff879c322c3a87bc54d781c5d65e7f6c19f2738da1adb68cc46ea02c795078",
+      "status": "PASS",
+      "description": "npm run validate -- skills/develop-next exits 0; recorded in QA report",
+      "code_citation": "docs/tasks/task.345.develop-next-divergence-halt-listing/task.345.qa.2.develop-next-divergence-halt-listing.md:164",
+      "test_citation": ".github/workflows/validate.yml:73",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The QA reports record exit 0 (qa.1:190, qa.2:81/:164, qa.3:67 'exit 0 (qa-fix cycle 2)'). The newest record comes before the qa-fix cycle 3 and 4 edits to SKILL.md (167ba187f, 2fac39962). For the head, the per-PR lane covers it: validate.yml triggers on pull_request for skills/**, and its 'Validate all skills' step runs quick_validate.py on every skill dir (:73). gh pr checks 1019 shows 'validate pass' at head b00d6e57."
+    },
+    {
+      "id": "Q3",
+      "text_hash": "585d0b8b262b6335dd03e153322e895caef019273ece3343513ec25b1ce52ef8",
+      "status": "PASS",
+      "description": "PR CI run green; pre-push CI=true test:remote recorded in QA report",
+      "code_citation": ".github/workflows/test.yml:1",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ b00d6e57da8937e7b6f80f54d02df096bb5c32b1 — The CI half asks for the PR's CI run to be green. gh pr checks 1019 currently shows 'test' pending; the other checks pass. /finalise Step 6 grades this half. The record half is graded on its own as a documentation criterion and is met: qa.1:90 records the pre-push 'CI=true npm run test:remote' (ci:fast) at TEST_EXIT=0, 710 s, and qa.5:42 records the cycle 4 fast gate at 9511 pass / 1 LOAD-SENSITIVE fail that passes alone.",
+      "ci_reading": "CI reading 1: SUCCESS @ b00d6e57da8937e7b6f80f54d02df096bb5c32b1"
+    },
+    {
+      "id": "M1",
+      "text_hash": "b9fbe758091b5eb13dc5a61f66a7217a38ed68388a0f747ab99933694351f149",
+      "status": "PASS",
+      "description": "CHANGELOG [Unreleased] entry citing (task 345)",
+      "code_citation": "CHANGELOG.md:9",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The entry is under '## [Unreleased]' / '### Changed' (CHANGELOG.md:5-7), and :9-10 reads '...no longer lists the base's commits (task 345).' That meets the criterion. No corpus guard pins the root CHANGELOG: changelog-cites.test.mjs only writes fixtures (:69). Caveat: :12-13 still says 'each of local's own commits reads `=`', which overclaims for the context-shift case (T345-QA-12, low). It is waived under gate 5, with bug 6 as the follow-up. The criterion asks only for the entry and the citation."
+    }
+  ],
+  "advisories": []
+}

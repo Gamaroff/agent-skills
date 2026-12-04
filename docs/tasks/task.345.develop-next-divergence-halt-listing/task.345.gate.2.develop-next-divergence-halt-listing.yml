@@ -1,0 +1,81 @@
+schema: 2
+task: 'task.345.develop-next-divergence-halt-listing'
+task_title: "develop-next's divergence HALT marks pre-rebase copies"
+gate: FAIL
+status_reason: 'Cycle 1 fixed T345-QA-2 and T345-QA-3, but its fix for T345-QA-1 (comparing the origin list with the base) makes an outside commit whose patch matches any base commit read =, so the HALT advises a force-push that discards it (reproduced). The safe direction is the one cycle 0 had: a false + only asks for review.'
+reviewer: 'QA Engineer'
+head: '3358f5b7125b8f785d2619e0c6f881e220d7bdd9'
+updated: '2026-12-03T20:35:52Z'
+
+top_issues:
+  - id: 'T345-QA-4'
+    severity: high
+    file: 'skills/develop-next/SKILL.md'
+    finding: 'The origin (--left-only) listing compares with the base (no ^origin/$BASE since cycle 1), so an outside commit whose patch matches a base commit, even one the base reverted, reads = and the HALT advises a force-push that discards it. Reproduced in a scratch repo: = reapply feature / = work, HEAD lacks the change; with ^origin/develop it reads + (control). origin: code-review CR-1 (reviewer severity medium, raised to high by QA: data-loss direction), reproduced by QA. Bug: task.345.bug.3.outside-commit-reads-equal-against-base.md'
+    suggested_action: 'Restore ^origin/$BASE on the origin line so = means a copy of one of local own commits; scope the + clause (CR-2 / T345-QA-5) instead of widening the comparison; add a test: an outside commit matching a reverted base commit reads + and draws no force-push advice. Remove or rewrite the cycle-1 already-upstreamed test accordingly.'
+    suggested_owner: dev
+    status: open
+  - id: 'T345-QA-5'
+    severity: low
+    file: 'skills/develop-next/SKILL.md'
+    finding: 'The HALT says "a line marked + on origin is a commit someone else pushed", which is false for a branch commit the base took in another form (squash) and for a merge of the base into origin/$BRANCH; the error is in the conservative direction (review asked for). origin: code-review CR-2.'
+    suggested_action: 'Word + as "no copy among local own commits: an outside push, a merge, or a commit the base took in another form; review before any force-push".'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 80
+
+evidence:
+  tests_reviewed: 30
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [1]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: false
+    boundary_signals: []
+    boundary_reason: 'The diff adds no predicate that gates an action. The HALT decision (git merge-base --is-ancestor) is unchanged; the listing and its advice are text the owner reads. The failure listing check exits the block in every outcome. Candidates named: none.'
+    notes: 'The changed block is executed as written under bash -u by the committed suite.'
+  performance:
+    status: PASS
+    notes: 'Two git log calls on the HALT path, as before.'
+  reliability:
+    status: FAIL
+    notes: 'T345-QA-4: the HALT advice can lead the owner to discard an outside commit.'
+  maintainability:
+    status: PASS
+    notes: 'Comments describe the code; tests assert behaviour.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+bug_resolution:
+  T345-QA-1: 'symptom fixed, remedy unsafe — superseded by T345-QA-4; bug 1 reopened'
+  T345-QA-2: 'fixed — verified by the new test and mutation D; bug 2 closed'
+  T345-QA-3: 'fixed — scope line corrected'
+
+recommendations:
+  immediate:
+    - action: 'Fix T345-QA-4 by restoring the exclusion and scoping the + wording (T345-QA-5).'
+      refs: ['skills/develop-next/SKILL.md']
+  future:
+    - action: 'Apply the marked listing to develop-batch divergence HALTs (pre-existing on base; out of this task scope).'
+      refs: ['skills/develop-batch/SKILL.md']
+      provenance: pre-existing
+      remedy: unverified
+
+deployment_readiness:
+  staging: BLOCKED
+  production: BLOCKED
+  conditions: ['T345-QA-4 fixed']

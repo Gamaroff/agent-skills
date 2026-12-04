@@ -192,9 +192,22 @@ keep their meaning. Item 4 adds a branch taken only when `gh` is absent.
 - [x] Implement the engine change (`--area`/`--check`, `complianceCheckId`), the finalise prose (new Step 3b.2) and the DoD listing (a `**Deferred**` line in the compliance section). **The route depends on name stability**: the id is derived from the compliance agent's `area` and `check` strings, and a real run already wrote "Data minimisation" where the prompt says "minimization". The compliance prompt now carries a Name rule (copy the Step 2 names verbatim); a paraphrase fails safe, to a `no-match` and a standing FAIL, never to a wrong deferral
 - [x] Tests: matched, `no-match` (unlisted check), `unapproved` (wrong approver), `no-approver-configured`, usage errors, and the Step 3b.2 block executed under bash and zsh with a hostile check name; mutation-proved (the engine tests were red before the change; swapping the block's single quotes for double quotes turned the hostile-name test red in both shells, and the mutated block ran the injected command)
 
+### Phase 2b: Render the deferred check in the compliance section (found by Phase 2's first real use)
+
+**Risk**: Low. **Dependencies**: Phase 2 (shipped in v0.75.0).
+
+Found 2026-12-03, on the first consumer run to use the route (one story's DoD run 3). The route worked: the matcher returned `matched` and the check moved to `deferred_checks[]`. The rendering is wrong: in `skills/finalise/SKILL.md` at v0.75.0 (line 1335) the `**Deferred**` loop sits inside Append 2, the security section, under the `{if security_result.spec_challenges or spec_questions is non-empty}` block. That is wrong twice. It is the wrong section (Step 3b.2 says the line renders under the compliance section), and it renders only when the security agent happens to return a spec challenge. Append 3, the compliance section, has no deferred loop. The run rendered the line by hand.
+
+- [x] Move the loop into Append 3, beside the check list, outside any security conditional
+- [x] Add a test that the loop sits between the `Append 3` and `Append 4` headings, and that no `deferred_checks` loop remains in Append 2. The Phase 2 prose-wiring test missed this because it asserts that the loop exists, not where
+- [x] Mutation-prove it: the test was red before the move (22 pass, 1 fail, on the security append still holding `deferred_checks`). Three more mutants each went red on their own assertion: the loop wrapped in an `{if}` in Append 3 (not nested), the loop after the agent summary (precedes the summary), the loop removed from Append 3 (Append 3 carries it)
+- [ ] Release (`SKILL.md` is not a bundled copy, so there is nothing to re-bundle)
+
 ### Phase 3: Probe engine, returns-the-offending-key predicate
 
 **Risk**: Medium. **Dependencies**: none.
+
+Seen again 2026-12-03, same consumer story, runs 2 and 3: the corpus `filename` sink reported 5 overblocked cases against a predicate shaped `fn(value): string | null`, and the security agent said why: the predicate returns a path string when it refuses and `null` when it accepts, and the engine reads `null` as rejected. Both runs ended with the owner deferring the 5 cases to a follow-up task instead of the engine being fixed.
 
 - [ ] Choose among the three asks, and write the chosen contract in the sink or adapter's header
 - [ ] Add a corpus of hostile and legitimate key names with a `spec_ref` for each case
@@ -203,6 +216,8 @@ keep their meaning. Item 4 adds a branch taken only when `gh` is absent.
 ### Phase 4: Bitbucket without `gh`
 
 **Risk**: Low. **Dependencies**: none.
+
+Seen again 2026-12-03, same consumer story, run 3, on a **merged** Bitbucket PR. Four places needed a hand route: `finalise-diff.sh` answered `unresolved` (the forge fallback is GitHub-only, and a merged PR's merge base equals its head); `resolve-pr-number.sh` refused the PR the body cites; Step 0b could not read the PR state; and Step 6c compares the PR head with the pushed head using `gh`, which cannot run on a merged PR. The hand route was the PR's merge commit for the diff, and `/pullrequests/{id}/statuses` read by key (`prs:**:develop`) for CI. Add a merged-PR route for both forges, and decide what CI reading 2 is when the PR is already merged.
 
 - [ ] Add the REST branch to Step 0b, the AC agent prompt and its amendment rule
 - [ ] Source `bitbucket-auth.sh` before `resolve-pr-number.sh` in Step 0b
@@ -344,13 +359,16 @@ None.
 | 2026-12-03 | 1.0     | Initial draft | create-task |
 | 2026-12-03 | 1.1     | Phase 1 done: `maxBuffer` at 14 git call sites, `git-output-bounded.test.mjs`; the `change-log.js` row of section 3 corrected (already bounded); phases 2 to 4 open | develop-task |
 | 2026-12-03 | 1.2     | Phase 2 done: a failing compliance check is deferred through `deferrals.json` by `--area`/`--check`, finalise Step 3b.2 renders it `Deferred`, and the block is tested under bash and zsh; phases 3 and 4 open | Lorien Gamaroff |
+| 2026-12-03 | 1.3     | Phase 2b added after Phase 2's first real use: the `**Deferred**` loop is in the security append, not the compliance one (v0.75.0, `SKILL.md:1335`); evidence added to phases 3 and 4; Progress Tracking now ticks Phase 2 | Lorien Gamaroff |
+| 2026-12-03 | 1.4     | Phase 2b built: the `**Deferred**` loop moved from the security append to the compliance append of `finalise` `SKILL.md`, with a placement test, mutation-proved four ways; release still to cut | Lorien Gamaroff |
 
 <!-- change-log-end -->
 
 ## Progress Tracking
 
 - [x] Phase 1: ENOBUFS
-- [ ] Phase 2: Compliance deferral route
+- [x] Phase 2: Compliance deferral route
+- [ ] Phase 2b: Render the deferred check in the compliance section
 - [ ] Phase 3: Probe engine, returns-the-offending-key predicate
 - [ ] Phase 4: Bitbucket without `gh`
 

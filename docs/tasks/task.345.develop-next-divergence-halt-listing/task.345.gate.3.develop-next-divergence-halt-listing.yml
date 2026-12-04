@@ -1,0 +1,81 @@
+schema: 2
+task: 'task.345.develop-next-divergence-halt-listing'
+task_title: "develop-next's divergence HALT marks pre-rebase copies"
+gate: CONCERNS
+status_reason: 'Cycle 2 fixed T345-QA-4 and T345-QA-5 (verified, mutation-proven). The refute pass found that an origin = line still does not mean the text is identical: --cherry-mark matches by patch-id, which ignores whitespace, so an outside indentation-only amend reads = and the HALT advises a force-push that discards it (reproduced; git range-diff shows !).'
+reviewer: 'QA Engineer'
+head: '7b5f4c1b5fcfc9dd015655b2ed59b7cf55749896'
+updated: '2026-12-03T21:00:40Z'
+
+top_issues:
+  - id: 'T345-QA-6'
+    severity: medium
+    file: 'skills/develop-next/SKILL.md'
+    finding: 'An origin = line is a patch-id match, which ignores whitespace and pairs all empty commits, so an outside amend that only re-indents a line (meaning-changing in Python, YAML, Makefile) reads = and the HALT advises a force-push that discards it. Reproduced: origin list "= work" after an outside indentation-only amend; git range-diff origin/develop origin/feat HEAD shows "!". origin: code-review CR-1 and CR-2 (empty commits), reproduced by QA. Bug: task.345.bug.4.patch-id-equal-is-not-identical.md'
+    suggested_action: 'Advise the force-push only when git range-diff origin/$BASE origin/$BRANCH HEAD pairs every origin commit with an identical local one (no < or ! line); otherwise the HALT asks for review and names the range-diff command. Add an indentation-only amend test asserting no force-push advice.'
+    suggested_owner: dev
+    status: open
+  - id: 'T345-QA-7'
+    severity: low
+    file: 'shared/resources/tests/tick-in-pr-blocks.test.mjs'
+    finding: 'The missing-base test comment says the local listing fails, but the origin listing (which now also carries ^origin/$BASE) fails first. origin: code-review CR-3.'
+    suggested_action: 'Correct the comment.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 90
+
+evidence:
+  tests_reviewed: 32
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [1]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: false
+    boundary_signals: []
+    boundary_reason: 'The listing and its advice are text the owner reads; no predicate in the diff gates an action. The HALT decision (git merge-base --is-ancestor) is unchanged. Candidates named: none.'
+    notes: 'The changed block is executed as written under bash -u by the committed suite.'
+  performance:
+    status: PASS
+    notes: 'HALT path only.'
+  reliability:
+    status: CONCERNS
+    notes: 'T345-QA-6: the force-push advice can still fire for a whitespace-only outside change.'
+  maintainability:
+    status: PASS
+    notes: 'One stale test comment (T345-QA-7).'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+bug_resolution:
+  T345-QA-4: 'fixed — reverted-base test, mutation E reds 3 tests; bug 3 closed'
+  T345-QA-5: 'fixed — CR-601 regex pins the scoped wording'
+  T345-QA-1: 'resolved by scoping — an upstreamed copy reads + by design and the wording covers it; bug 1 closed'
+
+recommendations:
+  immediate:
+    - action: 'Gate the force-push advice on git range-diff (T345-QA-6).'
+      refs: ['skills/develop-next/SKILL.md']
+  future:
+    - action: 'Apply the marked listing to develop-batch divergence HALTs (pre-existing on base; out of this task scope).'
+      refs: ['skills/develop-batch/SKILL.md']
+      provenance: pre-existing
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T345-QA-6 fixed']

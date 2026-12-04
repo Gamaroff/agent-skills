@@ -4,6 +4,33 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+## [v0.75.1] - 2026-12-04
+
+### Changed
+
+- **`/develop-next`'s divergence HALT marks pre-rebase copies `=` and outside commits `+`, and no
+  longer lists the base's commits (task 345).** When the in-PR tick block finds `origin/<branch>`
+  ahead of local, both lists now come from `git log --cherry-mark --left-only` / `--right-only` over
+  `origin/<branch>...HEAD`, with `origin/<base>` excluded from both. `=` on the origin side is a
+  patch-id match with one of local's own commits, so after an unpushed rebase each of local's own
+  commits reads `=`; a line with no such match (an outside push, a merge, or a commit the base already
+  took) reads `+` and asks for review. `git range-diff` skips merge commits, so the HALT has every `+`
+  line reviewed on its own as well. A patch-id ignores whitespace and pairs empty commits, so `=` is a hint:
+  the HALT names `git range-diff origin/<base> origin/<branch> HEAD` as the comparison to run before
+  any force-push. A listing git cannot produce, or an empty origin list, HALTs with its own message. The HALT condition is unchanged.
+  Two comments that blamed a refused `drop` for leaving local behind origin now name a crash after a
+  successful one.
+
+### Fixed
+
+- **`/finalise` now always shows a deferred compliance check in the compliance section (task 351).**
+  The `**Deferred**` line for a compliance check moved to Append 3, the compliance section of the DoD
+  report. Before, it sat in the security section under the spec-challenge block, so it appeared only
+  when the security agent happened to return a spec challenge. The deferral route itself (v0.75.0)
+  was already correct; only where the line rendered was wrong. A new placement test in
+  `shared/resources/tests/finalise-deferral-match-compliance.test.mjs` pins the line between the
+  Append 3 and Append 4 headings and checks that no deferred loop remains in the security section.
+
 ## [v0.75.0] - 2026-12-03
 
 ### Added
