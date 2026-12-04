@@ -499,7 +499,93 @@ function gitlinkAt(d, rel, { untracked = false, checkedOut = true } = {}) {
   }
 }
 
+// Task 316: the depth cap is a literal in the block, and the scenarios follow it rather than
+// restating it, so a change to the cap moves the chains with it. The mutants change the literal.
+const GL_CAP = Number(/^GL_CAP=(\d+)$/m.exec(SKILL_SRC)[1]);
+
+// The chains and the cap mutants above all follow GL_CAP, so none of them can tell 8 from 7 or 50.
+// The decision is a cap of exactly 8 (task 316), and the prose names the same number: pin both.
+test("Step 4 guard: the depth cap is the recorded decision, 8, and the prose names the same number", () => {
+  assert.equal(GL_CAP, 8);
+  assert.match(SKILL_SRC, /to a depth of `GL_CAP` \(8\) gitlinks/);
+});
+
+const commitIn = (dir) =>
+  git(
+    dir,
+    "-c",
+    "user.name=t",
+    "-c",
+    "user.email=t@t",
+    "commit",
+    "-q",
+    "--allow-empty",
+    "-m",
+    "i",
+  );
+
+// A chain of `depth` gitlinks, each nested in the one before: `rel` is the outermost (a gitlink of
+// the top repository), and every later one is a gitlink of the repository before it. `names` renames
+// the nested ones (the default is n2, n3 …), `siblings` adds clean gitlinks beside the deepest one,
+// and `untracked` puts a file in the deepest, which no outer index can see. With depth 1 this is
+// `gitlinkAt`. Built top-down (init), committed bottom-up, so each commit records a gitlink whose
+// own commit already exists.
+function gitlinkChainAt(
+  d,
+  rel,
+  depth,
+  { untracked = false, names = [], siblings = [] } = {},
+) {
+  const dirs = [rel];
+  const kids = [];
+  for (let k = 2; k <= depth; k++) {
+    const kid = names[k - 2] || `n${k}`;
+    kids.push(kid);
+    dirs.push(`${dirs[k - 2]}/${kid}`);
+  }
+  for (const p of dirs) git(d, "init", "-q", p);
+  for (const s of siblings) git(d, "init", "-q", `${dirs[depth - 2]}/${s}`);
+  commitIn(path.join(d, dirs[depth - 1]));
+  for (const s of siblings) commitIn(path.join(d, dirs[depth - 2], s));
+  for (let k = depth - 1; k >= 1; k--) {
+    const here = path.join(d, dirs[k - 1]);
+    git(here, "add", "-f", kids[k - 1]);
+    if (k === depth - 1) for (const s of siblings) git(here, "add", "-f", s);
+    commitIn(here);
+  }
+  git(d, "add", rel);
+  if (untracked) write(d, dirs[depth - 1] + "/untr");
+}
+
 const ADMITTED = [
+  // Task 316: a gitlink inside a gitlink is looked into, to the depth cap. Clean chains are admitted
+  // up to and including the cap, or a project with nested submodules could not change a directory
+  // above them.
+  {
+    id: "nested-gitlink-clean",
+    setup: (d) => gitlinkChainAt(d, "pkg2/sm", 2),
+    input: () => "pkg2",
+  },
+  {
+    id: "nested-gitlink-clean-at-cap",
+    setup: (d) => gitlinkChainAt(d, "pkg2/sm", GL_CAP),
+    input: () => "pkg2",
+  },
+  // Two clean gitlinks side by side inside one gitlink: the second is judged after the first has
+  // been recursed into, so a recursion that left its variables behind (zsh runs the last stage of a
+  // pipeline in the current shell) would join the second path wrongly and refuse it.
+  {
+    id: "nested-gitlink-clean-siblings",
+    setup: (d) => gitlinkChainAt(d, "pkg2/sm", 2, { siblings: ["n2b"] }),
+    input: () => "pkg2",
+  },
+  // The nested listing is NUL-delimited too: the newline listing C-quotes a non-ASCII byte, and `cd`
+  // cannot follow the quoted text (task 315, one level down).
+  {
+    id: "nested-gitlink-non-ascii-clean",
+    setup: (d) => gitlinkChainAt(d, "pkg2/sm", 2, { names: ["sé"] }),
+    input: () => "pkg2",
+  },
   {
     // Task 286: a directory above a CLEAN checked-out gitlink is admitted. Refusing every gitlink
     // would block every change to a directory that happens to hold a submodule.
@@ -644,6 +730,48 @@ test("Step 4 guard: refuses a path below a symlinked directory, naming it", asyn
 // T285-QA-2 (a link back to the root), T285-QA-3 (a link that leaves the repo and returns, a link
 // followed by `..`, a trailing slash on a link).
 const REFUSED = [
+  // Task 316: an untracked file two gitlinks down. `git -C mid ls-files --others` lists nothing for
+  // it, so the guard has to look inside `mid`'s own gitlinks.
+  {
+    id: "nested-gitlink-untracked",
+    setup: (d) => gitlinkChainAt(d, "pkg2/sm", 2, { untracked: true }),
+    input: () => "pkg2",
+    expect: (r, input) =>
+      r.status === 1 && r.stdout === BOUNDARY_REFUSAL + input + "\n",
+  },
+  {
+    id: "nested-gitlink-untracked-trailing-slash",
+    setup: (d) => gitlinkChainAt(d, "pkg2/sm", 2, { untracked: true }),
+    input: () => "pkg2/",
+    expect: (r, input) =>
+      r.status === 1 && r.stdout === BOUNDARY_REFUSAL + input + "\n",
+  },
+  {
+    // Three deep, so the recursion itself recurses.
+    id: "nested-gitlink-untracked-three-deep",
+    setup: (d) => gitlinkChainAt(d, "pkg2/sm", 3, { untracked: true }),
+    input: () => "pkg2",
+    expect: (r, input) =>
+      r.status === 1 && r.stdout === BOUNDARY_REFUSAL + input + "\n",
+  },
+  {
+    // The nested gitlink's path is C-quoted by the newline listing: reading its real bytes must not
+    // admit an untracked file inside it.
+    id: "nested-gitlink-non-ascii-untracked",
+    setup: (d) =>
+      gitlinkChainAt(d, "pkg2/sm", 2, { names: ["sé"], untracked: true }),
+    input: () => "pkg2",
+    expect: (r, input) =>
+      r.status === 1 && r.stdout === BOUNDARY_REFUSAL + input + "\n",
+  },
+  {
+    // A chain one longer than the cap cannot be looked into to its end: "could not look", never clean.
+    id: "nested-gitlink-beyond-cap",
+    setup: (d) => gitlinkChainAt(d, "pkg2/sm", GL_CAP + 1),
+    input: () => "pkg2",
+    expect: (r, input) =>
+      r.status === 1 && r.stdout === BOUNDARY_REFUSAL + input + "\n",
+  },
   // Task 286 (CR-1): a changed DIRECTORY whose subtree holds a gitlink. The path's own directory
   // reports the outer top level, so the nested-repository test passes, and the outer untracked
   // listing does not descend into the gitlink: both read "clean" with an untracked file inside it.
@@ -923,9 +1051,14 @@ const DIRECT_MUTANTS = [
     broken: (r) => r.status === 0,
   },
   {
+    // Task 316: without this clause an empty, unchecked-out directory is listed as if it were a
+    // repository, finds itself as a gitlink, and recurses until the depth cap refuses it. That
+    // backstop is accidental, so the mutant also switches the recursion off: what it then tests is
+    // this clause alone, as it was before the recursion existed.
     name: "the could-not-look test (a gitlink that is not checked out reads clean)",
     from: 'if [ -z "$GP" ] || [ "$GT" != "$GP" ]; then echo 1; break; fi',
     to: ":",
+    also: { from: 'if [ -n "$GN" ]; then echo 1; break; fi', to: ":" },
     scenario: REFUSED_BY("gitlink-under-dir-not-checked-out"),
     broken: (r) => r.status === 0,
   },
@@ -940,11 +1073,68 @@ const DIRECT_MUTANTS = [
     // Task 315: the newline-delimited read, as it was before. Git C-quotes the non-ASCII path, `cd`
     // cannot follow it, and the clean gitlink is refused as "not checked out".
     name: "the NUL-delimited gitlink read (a clean gitlink at a quoted path is refused)",
-    from: "git --literal-pathspecs ls-files -s -z -- \"$p\" 2>/dev/null \\\n            | while IFS= read -r -d '' rec; do",
-    to: 'git --literal-pathspecs ls-files -s -- "$p" 2>/dev/null \\\n            | while IFS= read -r rec; do',
+    from: 'git -C "$GL_ROOT" --literal-pathspecs ls-files -s -z -- "$GL_SPEC" 2>/dev/null \\\n    | while IFS= read -r -d \'\' rec; do',
+    to: 'git -C "$GL_ROOT" --literal-pathspecs ls-files -s -- "$GL_SPEC" 2>/dev/null \\\n    | while IFS= read -r rec; do',
     scenario: ADMITTED.find(
       (c) => c.id === "clean-gitlink-non-ascii-under-dir",
     ),
+    broken: (r) => r.status !== 0,
+  },
+  // Task 316: one mutant per clause of the recursion.
+  {
+    name: "the nested NUL-delimited read (a clean nested gitlink at a quoted path is refused)",
+    from: 'git -C "$GL_ROOT" --literal-pathspecs ls-files -s -z -- "$GL_SPEC" 2>/dev/null \\\n    | while IFS= read -r -d \'\' rec; do',
+    to: 'git -C "$GL_ROOT" --literal-pathspecs ls-files -s -- "$GL_SPEC" 2>/dev/null \\\n    | while IFS= read -r rec; do',
+    scenario: ADMITTED.find((c) => c.id === "nested-gitlink-non-ascii-clean"),
+    broken: (r) => r.status !== 0,
+  },
+  {
+    name: "the recursion's verdict (an untracked file two gitlinks down reads clean)",
+    from: 'if [ -n "$GN" ]; then echo 1; break; fi',
+    to: ":",
+    scenario: REFUSED_BY("nested-gitlink-untracked"),
+    broken: (r) => r.status === 0,
+  },
+  {
+    name: "the recursion's verdict (a third level is never reached)",
+    from: 'if [ -n "$GN" ]; then echo 1; break; fi',
+    to: ":",
+    scenario: REFUSED_BY("nested-gitlink-untracked-three-deep"),
+    broken: (r) => r.status === 0,
+  },
+  {
+    name: "the depth-cap test (a chain longer than the cap reads clean)",
+    from: 'if [ "$GL_DEPTH" -gt "$GL_CAP" ]; then echo 1; break; fi',
+    to: ":",
+    scenario: REFUSED_BY("nested-gitlink-beyond-cap"),
+    broken: (r) => r.status === 0,
+  },
+  {
+    name: "the depth cap's value, one too high (a chain one longer than the cap reads clean)",
+    from: `GL_CAP=${GL_CAP}\n`,
+    to: `GL_CAP=${GL_CAP + 1}\n`,
+    scenario: REFUSED_BY("nested-gitlink-beyond-cap"),
+    broken: (r) => r.status === 0,
+  },
+  {
+    name: "the depth cap's value, one too low (a clean chain of exactly the cap is refused)",
+    from: `GL_CAP=${GL_CAP}\n`,
+    to: `GL_CAP=${GL_CAP - 1}\n`,
+    scenario: ADMITTED.find((c) => c.id === "nested-gitlink-clean-at-cap"),
+    broken: (r) => r.status !== 0,
+  },
+  {
+    name: "the nested path join (a clean nested gitlink is looked for relative to the wrong directory)",
+    from: "g=${GL_BASE}${rec#*\"$(printf '\\t')\"}",
+    to: "g=${rec#*\"$(printf '\\t')\"}",
+    scenario: ADMITTED.find((c) => c.id === "nested-gitlink-clean"),
+    broken: (r) => r.status !== 0,
+  },
+  {
+    name: "the recursion's own scope (a second sibling is joined with the first one's variables)",
+    from: "GN=$(GL_ROOT=$g; GL_SPEC=.; GL_BASE=$g/; GL_DEPTH=$((GL_DEPTH + 1)); look_gitlinks)",
+    to: "GL_ROOT=$g; GL_SPEC=.; GL_BASE=$g/; GL_DEPTH=$((GL_DEPTH + 1)); GN=$(look_gitlinks)",
+    scenario: ADMITTED.find((c) => c.id === "nested-gitlink-clean-siblings"),
     broken: (r) => r.status !== 0,
   },
   {
@@ -1003,8 +1193,15 @@ test("Step 4 guard: the inside test holds when the repository top level is / (CR
 for (const m of DIRECT_MUTANTS) {
   test(`Step 4 guard: caught when the clause is reverted — ${m.name}`, async () => {
     assert.ok(SKILL_SRC.includes(m.from), "the line under mutation is present");
-    const src = SKILL_SRC.replace(m.from, () => m.to);
+    let src = SKILL_SRC.replace(m.from, () => m.to);
     assert.notEqual(src, SKILL_SRC, "the mutation applied");
+    if (m.also) {
+      assert.ok(
+        src.includes(m.also.from),
+        "the second line under mutation is present",
+      );
+      src = src.replace(m.also.from, () => m.also.to);
+    }
     const results = runDirect(
       await stepBlock(src),
       m.scenario.setup,
