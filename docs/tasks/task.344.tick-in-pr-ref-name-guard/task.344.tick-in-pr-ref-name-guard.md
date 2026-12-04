@@ -319,6 +319,27 @@ tree, and `npm run bundle:check` is clean.
 **Forward fix:** if a real branch shape is refused, widen `isRefName` with a test case in 11b. That
 reaches both callers.
 
+## QA Testing Results
+
+**QA Status**: PASS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-04
+**Quality Score**: 100/100
+**Gate Decision**: PASS
+
+### QA Report
+- **Full Report**: [task.344.qa.1.tick-in-pr-ref-name-guard.md](./task.344.qa.1.tick-in-pr-ref-name-guard.md)
+- **Gate File**: [task.344.gate.1.tick-in-pr-ref-name-guard.yml](./task.344.gate.1.tick-in-pr-ref-name-guard.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 147
+- **Phases Verified**: 2/2
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+No open issues. Three of three named mutations are covered. One advisory code-review finding: `isRefName` is narrower than git, which is by design per § 3, so it goes to future recommendations. PR CI is pending and is graded at `/finalise`.
+
 ## Change Log
 
 <!-- change-log-start -->
@@ -330,6 +351,7 @@ reaches both callers.
 | 2026-12-04 | 1.2 | Review passed (9/10) — Q4 rescoped to a documentation criterion held by § 8's third mutation; line anchors re-measured after task.336; F3 names the batch-blocks suite | review-task |
 | 2026-12-04 |  | Status → ready-for-development | review-task |
 | 2026-12-04 |  | Implemented — 7 files (engine, test, 4 bundled copies, CHANGELOG), 1 test; Status → ready-for-review | develop |
+| 2026-12-04 |  | QA gate PASS (100/100) — 0 findings | qa-task |
 
 <!-- change-log-end -->
 
