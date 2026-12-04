@@ -76,6 +76,7 @@ Mark the in-PR tick block's divergence HALT listings with `--cherry-mark` (base 
 - PR created: https://github.com/Gamaroff/agent-skills/pull/1019 (base develop, Closes #993). Post-PR state check: PR #1019 state = OPEN (read directly with `gh pr view`, no poller subagent). errors = 0
 - Tracker: in-review comment posted. GitHub board: in-review → stage-disabled
 - Tracker comment (work-started): posted. GitHub board: work-started → transitioned. Priority default block not run (task carries `priority: Low`)
+- QA residual accepted at the loop-limit escalation (cycle 5): gate.5 recorded as WAIVED (T345-QA-11, T345-QA-12); approved by Lorien Gamaroff on 2026-12-04 — T345-QA-11/12 err only toward review, never toward a force-push; the + cause list wording goes to a follow-up task. Recorded by accept-qa-residual; the run resumes at Step 5c.
 
 ---
 
@@ -267,8 +268,8 @@ T345-QA-8, -9 and -10 were verified fixed, and bug 5 is closed.
 **MEDIUM findings**: 1
 **Traceability**: skipped (no Success Criteria table)
 **PR Review**: not reached — gate did not exit the loop
-**Loop exit**: n/a — this exit not taken (route classifier: `continue (not-a-pass-gate)`; route 2 declined: product-defect-signal)
-**Action**: Escalating — loop limit reached
+**Loop exit**: residual accepted by Lorien Gamaroff on 2026-12-04 (accept-qa-residual)
+**Action**: Proceeding to 5c (PR conformance review)
 
 ## Completion
 

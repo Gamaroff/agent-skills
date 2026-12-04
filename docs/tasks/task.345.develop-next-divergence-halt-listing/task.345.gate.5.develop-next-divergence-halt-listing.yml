@@ -1,11 +1,11 @@
 schema: 2
 task: 'task.345.develop-next-divergence-halt-listing'
 task_title: "develop-next's divergence HALT marks pre-rebase copies"
-gate: CONCERNS
+gate: WAIVED
 status_reason: 'Cycle 4 fixed T345-QA-8, -9 and -10 (verified, mutation-proven). The refute pass found that the HALT lists the causes of an origin + line as closed (an outside push, a merge, or a commit the base already took), but a clean unpushed rebase also makes the branch own commit read + on both sides when the base changed lines in its diff context, because a patch-id hashes context lines (reproduced). The owner is then told it is someone else and, by the closing rule, kept from the correct force-push. Fails toward review, never toward a force-push.'
 reviewer: 'QA Engineer'
 head: '2fac39962df145df883dfeb7b49bd0e2cd086af3'
-updated: '2026-12-03T23:04:48Z'
+updated: '2026-12-04T05:42:20Z'
 
 top_issues:
   - id: 'T345-QA-11'
@@ -14,17 +14,20 @@ top_issues:
     finding: 'The HALT gives a closed list of causes for an origin + line, but a clean, conflict-free unpushed rebase also reads + on both sides when the base edited lines inside the diff context of a branch commit (patch-ids hash context). Reproduced: base seq 1 20; branch changes line 10, push; develop changes line 8; rebase; listings print "ORIGIN: + work" and "LOCAL: + work". Fails toward review, not toward a force-push. origin: code-review CR-1, reproduced by QA. Bug: task.345.bug.6.context-shift-reads-plus.md'
     suggested_action: 'Make the + cause list non-exhaustive and name "a pre-rebase copy of local own commit whose context the rebase changed"; say a range-diff ! pair that differs only in context lines is still local own commit.'
     suggested_owner: dev
-    status: open
+    status: waived
   - id: 'T345-QA-12'
     severity: low
     file: 'CHANGELOG.md'
     finding: 'CHANGELOG and the task (description, Outcome) say that after an unpushed rebase each of local own commits reads =; false when the rebase changed a commit context lines (T345-QA-11 reproduction). origin: code-review CR-2.'
     suggested_action: 'Say local commits read = when the rebase leaves their diffs, context included, unchanged.'
     suggested_owner: dev
-    status: open
+    status: waived
 
 waiver:
-  active: false
+  active: true
+  reason: 'T345-QA-11/12 err only toward review, never toward a force-push; the + cause list wording goes to a follow-up task'
+  approved_by: 'Lorien Gamaroff'
+  approved_at: '2026-12-04'
 
 quality_score: 90
 
