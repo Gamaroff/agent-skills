@@ -17,6 +17,14 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Fixed
 
+- **`qa-fix` Step 4 guard looks inside nested gitlinks (task 316).** The gitlink look beneath a
+  changed directory judged one level: a gitlink inside a checked-out gitlink was never listed, so an
+  untracked file two levels down read clean and the directory above it was admitted. The look is
+  now a recursive helper (`look_gitlinks`) that applies the same questions to every gitlink it
+  finds, down to a literal cap of 8 gitlinks (`GL_CAP`); a chain longer than the cap is refused as
+  "could not look", never admitted. `git submodule foreach --recursive` was measured and rejected: it
+  visits registered submodules only. The nested listing is NUL-delimited too, so a nested gitlink at
+  a quoted path is judged. Scenarios and one mutant per clause hold it under bash and zsh.
 - **`/develop-next` pins every force-push lease to the SHA it checked (task 350).** The in-PR tick
   block's `stale` arm and the merge-refusal block used a bare `--force-with-lease=<branch>`, which,
   after a fetch, matches whatever origin holds: a push to the item branch made between the guard and

@@ -889,10 +889,15 @@ another top level means a nested repository, which covers a submodule or nested 
 path itself and anything below it (T285-QA-6). A directory git cannot report on, such as `.git`,
 is not refused. A changed **directory** is asked a third question, because its own top level is the
 repository's and so tells nothing about a nested repository further down: the index is listed for
-gitlinks (mode `160000`) at or beneath it, and each is looked into. A gitlink that is not its own
-top level (not checked out) or that holds an untracked file refuses the directory, naming it; a
-clean checked-out gitlink is admitted (T286-CR-1). The gitlinks are read NUL-delimited
-(`ls-files -s -z`, through a pipe, since a shell variable cannot hold a NUL): the newline listing
+gitlinks (mode `160000`) at or beneath it, and each is looked into, and then each gitlink it holds
+in turn, to a depth of `GL_CAP` (8) gitlinks: the listing of one gitlink does not descend into the
+gitlinks inside it, so an untracked file two levels down read clean (task 316). A gitlink that is
+not its own top level (not checked out) or that holds an untracked file refuses the directory,
+naming it, and so does a chain longer than the cap, which cannot be looked into to its end and is
+"could not look", never clean; a clean checked-out gitlink is admitted at every depth up to the cap
+(T286-CR-1). `git submodule foreach --recursive` is not used: it visits registered submodules only,
+and fails on a gitlink with no `.gitmodules` entry. The gitlinks are read NUL-delimited
+(`ls-files -s -z`, through a pipe, since a shell variable cannot hold a NUL, at every depth): the newline listing
 C-quotes a path holding a non-ASCII byte, a double quote or a backslash, and `cd` cannot follow the
 quoted text, so a clean gitlink at such a path was refused as "not checked out". The first listing
 stays as the could-not-look gate, because a pipe hides git's exit status (task 315). An absolute path that reaches the repository
@@ -922,6 +927,23 @@ TOP=$(git rev-parse --show-toplevel 2>/dev/null) || TOP=""
 [ -z "$TOP" ] || TOP=$(cd -P -- "$TOP" 2>/dev/null && pwd -P) || TOP=""
 norm() { awk -F/ '{ n = 0; for (i = 1; i <= NF; i++) { if ($i == "" || $i == ".") continue; if ($i == "..") { if (n > 0) n--; continue }; s[++n] = $i }; out = ""; for (i = 1; i <= n; i++) out = out "/" s[i]; print (out == "" ? "/" : out) }'; }
 CWD_PHYS=$(pwd -P)
+GL_CAP=8
+look_gitlinks() {
+  git -C "$GL_ROOT" --literal-pathspecs ls-files -s -- "$GL_SPEC" >/dev/null || { echo 1; return; }
+  git -C "$GL_ROOT" --literal-pathspecs ls-files -s -z -- "$GL_SPEC" 2>/dev/null \
+    | while IFS= read -r -d '' rec; do
+        case "$rec" in 160000\ *) ;; *) continue ;; esac
+        if [ "$GL_DEPTH" -gt "$GL_CAP" ]; then echo 1; break; fi
+        g=${GL_BASE}${rec#*"$(printf '\t')"}
+        GP=$(cd -P -- "$g" 2>/dev/null && pwd -P) || GP=""
+        GT=$(cd -P -- "$g" 2>/dev/null && git rev-parse --show-toplevel 2>/dev/null) || GT=""
+        if [ -z "$GP" ] || [ "$GT" != "$GP" ]; then echo 1; break; fi
+        GU=$(git -C "$g" ls-files --others --exclude-standard 2>/dev/null) || { echo 1; break; }
+        if [ -n "$GU" ]; then echo 1; break; fi
+        GN=$(GL_ROOT=$g; GL_SPEC=.; GL_BASE=$g/; GL_DEPTH=$((GL_DEPTH + 1)); look_gitlinks)
+        if [ -n "$GN" ]; then echo 1; break; fi
+      done
+}
 BOUNDARY=""
 if [ -n "$TOP" ]; then
   BOUNDARY=$(printf '%s\n' "$CHANGED_PATHS" | tr -s ' \t' '\n\n' | grep -v '^$' \
@@ -940,17 +962,7 @@ if [ -n "$TOP" ]; then
         [ -z "$NEST" ] || NEST=$(cd -P -- "$NEST" 2>/dev/null && pwd -P) || NEST=""
         if [ -n "$INSIDE" ] && [ -n "$NEST" ] && [ "$NEST" != "$TOP" ]; then printf '%s\n' "$p"; fi
         if [ -n "$INSIDE" ] && [ -d "$p" ] && [ "$NEST" = "$TOP" ]; then
-          git --literal-pathspecs ls-files -s -- "$p" >/dev/null || { printf '%s\n' "$p"; continue; }
-          GLBAD=$(git --literal-pathspecs ls-files -s -z -- "$p" 2>/dev/null \
-            | while IFS= read -r -d '' rec; do
-                case "$rec" in 160000\ *) ;; *) continue ;; esac
-                g=${rec#*"$(printf '\t')"}
-                GP=$(cd -P -- "$g" 2>/dev/null && pwd -P) || GP=""
-                GT=$(cd -P -- "$g" 2>/dev/null && git rev-parse --show-toplevel 2>/dev/null) || GT=""
-                if [ -z "$GP" ] || [ "$GT" != "$GP" ]; then echo 1; break; fi
-                GU=$(git -C "$g" ls-files --others --exclude-standard 2>/dev/null) || { echo 1; break; }
-                if [ -n "$GU" ]; then echo 1; break; fi
-              done)
+          GLBAD=$(GL_ROOT=.; GL_SPEC=$p; GL_BASE=; GL_DEPTH=1; look_gitlinks)
           [ -z "$GLBAD" ] || printf '%s\n' "$p"
         fi
       done)
