@@ -5,7 +5,7 @@ type: task
 description: "The in-PR tick block's divergence HALT lists each side with --cherry-mark and without the base's commits, so after an unpushed rebase the branch's own commits read `=` and an outside push stands out as `+`; two comments that blame a refused drop for leaving local behind origin are corrected to a crash after a successful drop."
 tags: [develop-next, tick, in-task-pr, halt, qa-follow-up]
 category: refactoring
-status: ready-for-review
+status: accepted
 priority: Low
 risk_level: low
 created: 2026-12-01
@@ -13,13 +13,15 @@ updated: 2026-12-04
 assignee: Claude
 estimated_effort_hours: 4
 github_issue: 993
+completed_date: 2026-12-04
+pr_number: 1019
 ---
 
 # Technical Task: develop-next's divergence HALT marks pre-rebase copies
 
 **GitHub Issue**: [#993](https://github.com/Gamaroff/agent-skills/issues/993)
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.345.review.1.develop-next-divergence-halt-listing.md` implemented 2026-12-03
 
 ---
@@ -344,7 +346,7 @@ the listing misleads.
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-03
 **Quality Score**: 90/100
-**Gate Decision**: CONCERNS
+**Gate Decision**: WAIVED. Gate 5 read CONCERNS at the loop limit. On 2026-12-04 the owner accepted the residual through `accept-qa-residual`: T345-QA-11 and T345-QA-12 are waived because they err toward review and never toward a force-push. The wording fix is followed up in bug 6.
 
 ### QA Report
 - **Full Report**: [task.345.qa.5.develop-next-divergence-halt-listing.md](./task.345.qa.5.develop-next-divergence-halt-listing.md)
@@ -364,12 +366,35 @@ Cycle 4's fixes hold (T345-QA-8, -9 and -10; bug 5 closed). Two findings remain:
 
 The 5-gate budget is spent, so the loop escalated.
 
-## Change Log
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.345.qa.5.develop-next-divergence-halt-listing.md`
+**Gate File**: `task.345.gate.5.develop-next-divergence-halt-listing.yml`
+**Gate Status**: WAIVED (90/100)
+**Waiver**: T345-QA-11 and T345-QA-12 are wording-only, and both err toward review, never toward a force-push. Bug 6 is the follow-up. Approved by Lorien Gamaroff.
+
+All Definition of Done criteria have been verified:
+
+✅ **Acceptance Criteria:** 9/9 met (F1–F4, P1, Q1–Q3, M1). Q3 was graded on CI reading 1, SUCCESS @ `b00d6e57da89`.
+✅ **PR Review:** PR #1019. The host requires no reviews, so the 5c report `task.345.pr-review.1.develop-next-divergence-halt-listing.md` (CONCERNS, doc-only findings fixed) stands in.
+✅ **Tests:** `tick-in-pr-blocks.test.mjs` 34/0. Mutations A–H are recorded in QA reports 1–5.
+✅ **Documentation:** the `CHANGELOG.md` `[Unreleased]` entry cites (task 345), and the skill file has been updated.
+✅ **Security Review:** PASS (no boundary; secrets and unsafe-pattern scans clean).
+⚠️ **Compliance Review:** not applicable.
+
+**Task marked as ACCEPTED on:** 2026-12-04
+
+**Detailed Verification Log:** See `task.345.dod.1.develop-next-divergence-halt-listing.md` for the full verification evidence and timestamps.
 
 <!-- change-log-start -->
+## Change Log
 
-| Date       | Version | Description   | Author      |
-| ---------- | ------- | ------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-01 | 1.0     | Initial draft | create-task |
 | 2026-12-01 | 1.1 | Effort lowered from 8h (rubric) to 4h: one listing change, two comments, two test updates (approved by the owner) | owner amendment |
 | 2026-12-03 | 1.2 | Review passed (9/10): the CR-601 test's pinned HALT phrase added to the plan's test edits; line anchors re-measured (+17); proposed `git log` forms re-run in a scratch repo | review-task |
@@ -385,7 +410,8 @@ The 5-gate budget is spent, so the loop escalated.
 | 2026-12-03 |  | QA gate CONCERNS (90/100) — 3 findings | qa-task |
 | 2026-12-04 |  | QA findings fixed — cycle 4, 3 findings (the HALT says range-diff skips merges, the marker definitions are scoped to each list, the "every line `=`" claim is corrected), 1 test added | qa-fix |
 | 2026-12-04 |  | QA gate CONCERNS (90/100) — 2 findings; loop limit reached, escalated | qa-task |
-
+| 2026-12-04 |  | QA residual accepted by owner — gate 5 WAIVED (T345-QA-11/12; follow-up bug 6); PR review CONCERNS (doc-only, fixed) | develop-task |
+| 2026-12-04 | 1.3 | DoD passed — accepted (PR #1019); gate 5 WAIVED by owner, follow-up bug 6 | finalise |
 <!-- change-log-end -->
 
 ## Progress Tracking
