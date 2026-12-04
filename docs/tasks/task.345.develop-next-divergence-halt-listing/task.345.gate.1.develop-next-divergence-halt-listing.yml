@@ -1,0 +1,83 @@
+schema: 2
+task: 'task.345.develop-next-divergence-halt-listing'
+task_title: "develop-next's divergence HALT marks pre-rebase copies"
+gate: CONCERNS
+status_reason: 'The listing works for the cases the tests pin (all-= after an unpushed rebase, + for an outside push), and all three planned mutations are covered. Two medium defects remain in the new HALT text: an already-upstreamed pre-rebase copy lists as + (reproduced), and a failed listing satisfies the force-push rule vacuously.'
+reviewer: 'QA Engineer'
+head: 'e692582dbbb0e0c6b06ef7b2add975aa8a6d6f93'
+updated: '2026-12-03T19:58:46Z'
+
+top_issues:
+  - id: 'T345-QA-1'
+    severity: medium
+    file: 'skills/develop-next/SKILL.md'
+    finding: 'The origin (--left-only) listing excludes ^origin/$BASE, which also removes base commits from the --cherry-mark comparison: a pre-rebase commit already cherry-picked into the base lists as + and the HALT says someone else pushed it (reproduced in a scratch repo; = without the exclusion). origin: code-review CR-1, reproduced by QA. Bug: task.345.bug.1.origin-list-marks-upstreamed-copy-plus.md'
+    suggested_action: 'Drop "^origin/$BASE" from the origin line only (the left side holds no base commit after a rebase onto origin/$BASE); add a CR-501-style fixture with an already-upstreamed commit and a mixed = / + origin list (CR-4), asserting the marks.'
+    suggested_owner: dev
+    status: open
+  - id: 'T345-QA-2'
+    severity: medium
+    file: 'skills/develop-next/SKILL.md'
+    finding: 'The two git log listings are unchecked; a failed listing (e.g. exit 128 on a missing origin/$BASE ref, reproduced) prints an empty origin list, which meets the force-push rule "every origin line is marked =" vacuously. origin: code-review CR-2 (confidence medium), reproduced by QA. Bug: task.345.bug.2.unchecked-listing-reads-as-all-copies.md'
+    suggested_action: 'Check each listing exit status and HALT with a distinct could-not-list message; word the advice as applying to a non-empty origin list whose every line is =. Cover the failure with a test.'
+    suggested_owner: dev
+    status: open
+  - id: 'T345-QA-3'
+    severity: low
+    file: 'docs/tasks/task.345.develop-next-divergence-halt-listing/task.345.develop-next-divergence-halt-listing.md'
+    finding: 'Out of Scope says /develop-batch "has no in-PR tick block today", but skills/develop-batch/SKILL.md:628-640 is one (task 336), and its divergence HALTs (:553-555, :634-636) keep the unmarked listing. origin: code-review CR-3.'
+    suggested_action: 'Correct the Out of Scope line to name the develop-batch sites as a follow-up (recommendations.future below), without widening this task.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 80
+
+evidence:
+  tests_reviewed: 28
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [1]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: false
+    boundary_signals: []
+    boundary_reason: 'The diff adds no predicate. The HALT decision (git merge-base --is-ancestor) is unchanged; the change is the diagnostic listing and advice text printed inside that HALT branch. Candidates named: none added.'
+    notes: 'No new input handling. The changed block is executed as written under bash -u by the committed tick-in-pr-blocks suite.'
+  performance:
+    status: PASS
+    notes: 'Two git log calls on the HALT path, as before (P1).'
+  reliability:
+    status: PASS
+    notes: 'HALT condition and exit code unchanged (F3, 28/28). The message-accuracy defects are tracked as T345-QA-1/2.'
+  maintainability:
+    status: PASS
+    notes: 'Comments describe the code; tests assert behaviour, not SKILL.md text.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T345-QA-1 and T345-QA-2 in the divergence listing.'
+      refs: ['skills/develop-next/SKILL.md']
+  future:
+    - action: 'Apply the marked listing to develop-batch divergence HALTs (pre-existing on base; out of this task scope).'
+      refs: ['skills/develop-batch/SKILL.md']
+      provenance: pre-existing
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T345-QA-1 and T345-QA-2 fixed']

@@ -2,24 +2,27 @@
 id: task.345
 title: "develop-next's divergence HALT marks pre-rebase copies"
 type: task
-description: "The in-PR tick block's divergence HALT lists each side with --cherry-mark and without the base's commits, so an unpushed rebase reads as all `=` lines and an outside push stands out as `+`; two comments that blame a refused drop for leaving local behind origin are corrected to a crash after a successful drop."
+description: "The in-PR tick block's divergence HALT lists each side with --cherry-mark and without the base's commits, so after an unpushed rebase the branch's own commits read `=` and an outside push stands out as `+`; two comments that blame a refused drop for leaving local behind origin are corrected to a crash after a successful drop."
 tags: [develop-next, tick, in-task-pr, halt, qa-follow-up]
 category: refactoring
-status: planned
+status: accepted
 priority: Low
 risk_level: low
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-04
 assignee: Claude
 estimated_effort_hours: 4
 github_issue: 993
+completed_date: 2026-12-04
+pr_number: 1019
 ---
 
 # Technical Task: develop-next's divergence HALT marks pre-rebase copies
 
 **GitHub Issue**: [#993](https://github.com/Gamaroff/agent-skills/issues/993)
 
-**Status:** Planned
+**Status:** Accepted
+**Review**: ✅ All review recommendations from `task.345.review.1.develop-next-divergence-halt-listing.md` implemented 2026-12-03
 
 ---
 
@@ -40,8 +43,8 @@ refused `drop` resets nothing; it is a crash **after** a successful `drop` that 
 corrected comments in the same file; updated assertions in
 `shared/resources/tests/tick-in-pr-blocks.test.mjs`; a CHANGELOG entry.
 
-**Outcome:** after an unpushed rebase, every line in both lists is marked `=`, and no base commit is
-listed. After an outside push, the outside commit is marked `+` on the origin side.
+**Outcome:** after an unpushed rebase, each of the branch's own commits is marked `=` in both lists,
+and no base commit is listed. After an outside push, the outside commit is marked `+` on the origin side.
 
 Source: CR-701 in task.335 QA cycle 7 and gate 7 `recommendations.future`; CR-401 in gate 4 and
 gate 7 `recommendations.future`.
@@ -65,8 +68,9 @@ gate 7 `recommendations.future`.
 
 **Benefits:**
 
-- The owner reads the cause off the markers: all `=` is an unpushed rebase; any `+` on the origin
-  side is someone else's commit.
+- The owner reads the likely cause off the markers: an origin `=` hints at a pre-rebase copy; any `+`
+  on the origin side needs review (QA cycles 3–4: the markers are a hint, confirmed by the comparison
+  the HALT names).
 - The base's commits no longer pad the local list.
 - The comments match the code they describe.
 
@@ -74,7 +78,9 @@ gate 7 `recommendations.future`.
 
 ### Current Architecture
 
-All citations are against `develop` `b90998e01`.
+All citations are against `develop` `b90998e01`. At review (`18e781241`) every `SKILL.md`
+coordinate below had moved by +17 (listing `:488–490`, `on-branch` comment `:531`, refusal comment
+`:796`) and the two tests by +2 (`:355`, `:393`); re-grep by the quoted text before editing.
 
 - **Divergence check, tick block `none` arm:** `skills/develop-next/SKILL.md:470`
   *(`if ! git merge-base --is-ancestor "origin/$BRANCH" HEAD; then`)*. The listings are `:471`
@@ -157,14 +163,22 @@ $ git log --oneline --cherry-mark --right-only origin/feature...HEAD
 
 - The two listing lines become:
   - `git log --oneline --cherry-mark --left-only "origin/$BRANCH...HEAD" "^origin/$BASE"` under
-    `Only on origin/$BRANCH:`
+    `Only on origin/$BRANCH:` (QA cycle 2, T345-QA-4: QA cycle 1 dropped this exclusion so a copy
+    the base already holds would read `=`, but then an outside commit matching any base commit read
+    `=` too and drew the force-push advice; the exclusion is restored, and such a copy reads `+`,
+    which only asks for review)
   - `git log --oneline --cherry-mark --right-only "origin/$BRANCH...HEAD" "^origin/$BASE"` under
     `Only on local $BRANCH:`
 - Keeping the two headings keeps the owner's question per side ("what is only on origin?") and keeps
   both tests' heading anchors. Each line now starts with `=` or `+`.
-- The HALT message reads the markers: a list where every origin line is `=` is an unpushed rebase,
-  and the owner force-pushes; a `+` line on the origin side is a commit nobody on this side made,
-  and it needs review first.
+- The HALT message reads the markers: an origin line marked `=` is a patch-id match with one of
+  local's own commits, a hint that it is a pre-rebase copy; since a patch-id ignores whitespace and
+  pairs empty commits, the HALT names `git range-diff origin/$BASE origin/$BRANCH HEAD` as the
+  comparison to run before any force-push (QA cycle 3, T345-QA-6). range-diff skips merge commits,
+  so every `+` line is reviewed on its own as well (QA cycle 4, T345-QA-8). An origin `+` line
+  matches none of local's own commits (an outside push, a merge, or a commit the base already took),
+  and it needs review first; on the local list, `=` has a match on origin and `+` is not on origin
+  yet (T345-QA-9). An empty origin list HALTs on its own (QA cycle 2).
 - **Why excluding `origin/$BASE` is safe.** The unpushed rebase was onto `origin/$BASE`, so every
   base commit it brought in is reachable from that ref. A commit hidden on the origin side is one the
   base already holds, so it was reviewed when it reached the base. If the local `origin/$BASE` ref is
@@ -190,7 +204,9 @@ $ git log --oneline --cherry-mark --right-only origin/feature...HEAD
   automatic re-entry of the refusal block's fetch, rebase and push.
 - ❌ Changing when the HALT fires. The ancestry check stays exactly as it is; only what it prints
   changes.
-- ❌ `/develop-batch`. It has no in-PR tick block today; task 336 adds one and can reuse this listing.
+- ❌ `/develop-batch`. Its divergence HALTs (`skills/develop-batch/SKILL.md`, the rebase block and the
+  in-PR tick block task 336 added) keep the unmarked listing; applying this one there is a follow-up
+  (QA cycle 1, T345-QA-3: this line first said develop-batch had no in-PR tick block).
 - ❌ Any other gate 7 future item (CR-305, CR-204, ref-name validation, the develop-batch block test).
 
 ## 5. Breaking Changes
@@ -207,25 +223,25 @@ this output.
 
 Files: `shared/resources/tests/tick-in-pr-blocks.test.mjs`, `skills/develop-next/SKILL.md`.
 
-- [ ] Change the tests first and confirm each is red on the unchanged block: the CR-501 test expects
+- [x] Change the tests first and confirm each is red on the unchanged block: the CR-501 test expects
       `= ` before `work` on both sides and no `roadmap moved` line; the CR-601 test expects `+ ` before
       `outside` on the origin side.
-- [ ] Replace the two `git log` lines with the `--cherry-mark --left-only` / `--right-only` forms
+- [x] Replace the two `git log` lines with the `--cherry-mark --left-only` / `--right-only` forms
       that exclude `^origin/$BASE`.
-- [ ] Reword the HALT message to name the markers.
+- [x] Reword the HALT message to name the markers.
 
 ### Phase 2: correct the CR-401 comments (Risk: Low; independent of Phase 1)
 
 File: `skills/develop-next/SKILL.md`.
 
-- [ ] The `on-branch` comment in the tick block: a crash after a successful `drop`, a HALT at the
+- [x] The `on-branch` comment in the tick block: a crash after a successful `drop`, a HALT at the
       fetch, or an aborted rebase leaves the lagging branch; a refused `drop` resets nothing.
-- [ ] The comment above the push in the refusal block: the same correction.
+- [x] The comment above the push in the refusal block: the same correction.
 
 ### Phase 3: docs (Risk: Low; after Phase 1)
 
-- [ ] `CHANGELOG.md` `[Unreleased]`: an entry citing `(task 345)`.
-- [ ] `npm run validate -- skills/develop-next`.
+- [x] `CHANGELOG.md` `[Unreleased]`: an entry citing `(task 345)`.
+- [x] `npm run validate -- skills/develop-next`.
 
 ## 7. Files Summary
 
@@ -250,7 +266,9 @@ block extracted from `SKILL.md`, so it tests the shipped text, not a copy.
   line, `= <sha> work`; the local list is exactly one line, `= <sha> work`; no line of the output
   contains `roadmap moved`.
 - **CR-601 test (outside push, no rebase):** the origin list holds `+ <sha> outside`; the HALT message
-  still names the review case.
+  still names the review case. Its regex pins the old phrase `otherwise someone else pushed, and
+  their commits need review first`, which the new HALT sentence drops, so it is updated with the
+  block (plan § Phase 1), as is the CR-501 test's `If they are the pre-rebase copies` regex.
 - **Unchanged:** both tests keep their existing assertions on exit code, `HEAD`, origin and
   `tickCommit`.
 
@@ -322,22 +340,85 @@ the listing misleads.
 
 **Forward fix:** wording problems in the HALT message are fixed forward.
 
-## Change Log
+## QA Testing Results
+
+**QA Status**: CONCERNS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-03
+**Quality Score**: 90/100
+**Gate Decision**: WAIVED. Gate 5 read CONCERNS at the loop limit. On 2026-12-04 the owner accepted the residual through `accept-qa-residual`: T345-QA-11 and T345-QA-12 are waived because they err toward review and never toward a force-push. The wording fix is followed up in bug 6.
+
+### QA Report
+- **Full Report**: [task.345.qa.5.develop-next-divergence-halt-listing.md](./task.345.qa.5.develop-next-divergence-halt-listing.md)
+- **Gate File**: [task.345.gate.5.develop-next-divergence-halt-listing.yml](./task.345.gate.5.develop-next-divergence-halt-listing.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 34
+- **Phases Verified**: 3/3
+- **Critical Issues**: 0
+- **NFR Status**: Security PASS, Performance PASS, Reliability CONCERNS, Maintainability PASS
+
+### Key Findings
+Cycle 4's fixes hold (T345-QA-8, -9 and -10; bug 5 closed). Two findings remain:
+
+- **T345-QA-11** (medium, reproduced): a clean rebase that changes a branch commit's context lines makes both copies read `+`. The HALT's closed list of `+` causes then names someone else as the author. This error leads to a review, never to a force-push.
+- **T345-QA-12** (low): wording.
+
+The 5-gate budget is spent, so the loop escalated.
+
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.345.qa.5.develop-next-divergence-halt-listing.md`
+**Gate File**: `task.345.gate.5.develop-next-divergence-halt-listing.yml`
+**Gate Status**: WAIVED (90/100)
+**Waiver**: T345-QA-11 and T345-QA-12 are wording-only, and both err toward review, never toward a force-push. Bug 6 is the follow-up. Approved by Lorien Gamaroff.
+
+All Definition of Done criteria have been verified:
+
+✅ **Acceptance Criteria:** 9/9 met (F1–F4, P1, Q1–Q3, M1). Q3 was graded on CI reading 1, SUCCESS @ `b00d6e57da89`.
+✅ **PR Review:** PR #1019. The host requires no reviews, so the 5c report `task.345.pr-review.1.develop-next-divergence-halt-listing.md` (CONCERNS, doc-only findings fixed) stands in.
+✅ **Tests:** `tick-in-pr-blocks.test.mjs` 34/0. Mutations A–H are recorded in QA reports 1–5.
+✅ **Documentation:** the `CHANGELOG.md` `[Unreleased]` entry cites (task 345), and the skill file has been updated.
+✅ **Security Review:** PASS (no boundary; secrets and unsafe-pattern scans clean).
+⚠️ **Compliance Review:** not applicable.
+
+**Task marked as ACCEPTED on:** 2026-12-04
+
+**Detailed Verification Log:** See `task.345.dod.1.develop-next-divergence-halt-listing.md` for the full verification evidence and timestamps.
 
 <!-- change-log-start -->
+## Change Log
 
-| Date       | Version | Description   | Author      |
-| ---------- | ------- | ------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-01 | 1.0     | Initial draft | create-task |
 | 2026-12-01 | 1.1 | Effort lowered from 8h (rubric) to 4h: one listing change, two comments, two test updates (approved by the owner) | owner amendment |
-
+| 2026-12-03 | 1.2 | Review passed (9/10): the CR-601 test's pinned HALT phrase added to the plan's test edits; line anchors re-measured (+17); proposed `git log` forms re-run in a scratch repo | review-task |
+|            |     | Status → ready-for-development | review-task |
+| 2026-12-03 |  | Implemented — 3 files (SKILL.md listing + HALT + 2 comments, block test, CHANGELOG), 2 tests tightened, 3 mutations proven | develop |
+| 2026-12-03 |  | QA gate CONCERNS (80/100) — 3 findings | qa-task |
+| 2026-12-03 |  | QA findings fixed — cycle 1, 3 findings (origin list compared with the base, listing failures HALT, scope line corrected), 2 tests added | qa-fix |
+| 2026-12-03 |  | QA gate FAIL (80/100) — 2 findings | qa-task |
+|            |     | Status → in-progress | qa-task |
+| 2026-12-03 |  | QA findings fixed — cycle 2, 2 findings (origin-list exclusion restored, empty list HALTs, `+` wording scoped), 2 tests added; Status → ready-for-review | qa-fix |
+| 2026-12-03 |  | QA gate CONCERNS (90/100) — 2 findings | qa-task |
+| 2026-12-03 |  | QA findings fixed — cycle 3, 2 findings (the HALT no longer certifies a force-push on `=`; it names the range-diff comparison; test comment corrected), 1 test added | qa-fix |
+| 2026-12-03 |  | QA gate CONCERNS (90/100) — 3 findings | qa-task |
+| 2026-12-04 |  | QA findings fixed — cycle 4, 3 findings (the HALT says range-diff skips merges, the marker definitions are scoped to each list, the "every line `=`" claim is corrected), 1 test added | qa-fix |
+| 2026-12-04 |  | QA gate CONCERNS (90/100) — 2 findings; loop limit reached, escalated | qa-task |
+| 2026-12-04 |  | QA residual accepted by owner — gate 5 WAIVED (T345-QA-11/12; follow-up bug 6); PR review CONCERNS (doc-only, fixed) | develop-task |
+| 2026-12-04 | 1.3 | DoD passed — accepted (PR #1019); gate 5 WAIVED by owner, follow-up bug 6 | finalise |
 <!-- change-log-end -->
 
 ## Progress Tracking
 
-- [ ] Phase 1: mark the listing
-- [ ] Phase 2: correct the CR-401 comments
-- [ ] Phase 3: docs
+- [x] Phase 1: mark the listing
+- [x] Phase 2: correct the CR-401 comments
+- [x] Phase 3: docs
 
 ## References
 
@@ -348,4 +429,6 @@ the listing misleads.
 
 ## Notes
 
+- task.350 (pinned lease) rewrites the same divergence block (`SKILL.md:488–490`). Whichever lands
+  second rebases onto the other and keeps both changes: this task's marked listing, task.350's lease.
 - QA report: `task.345.qa.{N}.develop-next-divergence-halt-listing.md`; gate: `task.345.gate.{N}.develop-next-divergence-halt-listing.yml`; bugs: `task.345.bug.{N}.{name}.md`, all co-located here.

@@ -14,7 +14,9 @@ task-ref: task.345.develop-next-divergence-halt-listing.md
 Tests first: tighten the two existing listing assertions in `tick-in-pr-blocks.test.mjs` and watch
 them go red. Then change two `git log` lines and the HALT message in `skills/develop-next/SKILL.md`,
 and reword two comments. Coordinates are against `develop` `b90998e01`; re-grep by the quoted
-identifier before editing.
+identifier before editing. At review (`develop` `18e781241`, after tasks 341 and 348) every
+`SKILL.md` coordinate had moved by +17: the listing is `:488–490`, the `on-branch` comment `:531`,
+the refusal comment `:796`. The test coordinates (`:355`, `:393`) moved by +2.
 
 ## Phase-by-Phase Implementation Guide
 
@@ -72,9 +74,16 @@ echo "HALT: origin/$BRANCH carries commits local $BRANCH lacks — nothing ticke
 ```
 
 Keep the phrases the tests match: `nothing ticked`, `--force-with-lease to origin/$BRANCH`, and
-`needs review first`. The CR-501 test's regex reads
-`nothing ticked\. If they are the pre-rebase copies .*--force-with-lease to origin\/…`; update it to
-the new sentence in the same edit as the block.
+`needs review first`. Two tests pin the old sentence, found by searching the test tree for its
+literals (`git grep -n "pre-rebase copies\|need review first" -- '*.test.*'`), and both are updated in
+the same edit as the block:
+
+- the CR-501 test's regex reads
+  `nothing ticked\. If they are the pre-rebase copies .*--force-with-lease to origin\/…`; it becomes
+  `nothing ticked\. If every origin line is marked = .*--force-with-lease to origin\/…`;
+- the CR-601 test's regex reads `otherwise someone else pushed, and their commits need review first`,
+  a phrase the new sentence drops; it becomes
+  `a line marked \+ on origin is a commit someone else pushed, and it needs review first`.
 
 ### Phase 2: correct the CR-401 comments
 
@@ -114,7 +123,8 @@ Comments only: `git diff` for this phase shows no change to a non-comment line.
 
 ### Phase 3: docs
 
-- `CHANGELOG.md` `[Unreleased]` under `### Changed`: "`/develop-next`'s divergence HALT marks
+- `CHANGELOG.md` `[Unreleased]` under `### Changed` (the section is empty after v0.75.0; add the
+  heading): "`/develop-next`'s divergence HALT marks
   pre-rebase copies `=` and outside commits `+`, and no longer lists the base's commits (task 345)."
 - `npm run validate -- skills/develop-next`.
 
@@ -131,6 +141,7 @@ Comments only: `git diff` for this phase shows no change to a non-comment line.
 - Suite: `command node --test shared/resources/tests/tick-in-pr-blocks.test.mjs`.
 - Mutations (edit tool, run, revert, `git diff` clean):
   1. drop `--cherry-mark` from both lines → CR-501 and CR-601 listing assertions red;
-  2. drop `"^origin/$BASE"` from the local line → CR-501's `roadmap moved` assertion red;
+  2. drop `"^origin/$BASE"` from the local line → CR-501's `roadmap moved` assertion red (its
+     one-line local-list anchor goes red with it);
   3. swap `--left-only` and `--right-only` → CR-601's origin-side `+ outside` assertion red.
 - Full suite: `CI=true npm run test:remote`.
