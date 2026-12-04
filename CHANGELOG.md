@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+## [v0.75.1] - 2026-12-04
+
 ### Changed
 
 - **`/develop-next`'s divergence HALT marks pre-rebase copies `=` and outside commits `+`, and no
