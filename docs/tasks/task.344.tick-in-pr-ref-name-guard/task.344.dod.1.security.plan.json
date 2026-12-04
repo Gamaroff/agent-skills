@@ -1,0 +1,30 @@
+[
+  {
+    "argv": [
+      "--sink",
+      "git-name",
+      "--entry",
+      "cli:shared/resources/tick-in-pr.js",
+      "--argv",
+      "[\"route\",\"--tick-via\",\"in-task-pr\",\"--skill\",\"develop-next\",\"--pr-base\",\"develop\",\"--base\",\"{input}\"]",
+      "--name",
+      "tick-in-pr-base-ref-name"
+    ],
+    "cases_file": "task.344.dod.1.security.cases.1.json",
+    "cases_sha256": "fd151e96375c2d8b85709b9eb4f70ca731ee0383da9ef0852b1a3faf92978e7b"
+  },
+  {
+    "argv": [
+      "--sink",
+      "git-name",
+      "--entry",
+      "cli:shared/resources/tick-in-pr.js",
+      "--argv",
+      "[\"route\",\"--tick-via\",\"push\",\"--skill\",\"develop-next\",\"--branch\",\"{input}\"]",
+      "--name",
+      "tick-in-pr-branch-ref-name"
+    ],
+    "cases_file": "task.344.dod.1.security.cases.2.json",
+    "cases_sha256": "6948f83376c4ce4b1300a8c267b2905f306e3676dd75d1dd60458f8a2add7ee8"
+  }
+]

@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "controls": [
+    {
+      "sink": "git-name",
+      "entry": "cli:shared/resources/tick-in-pr.js",
+      "name": "tick-in-pr-base-ref-name",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 21,
+      "passed": 21,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": null,
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "route",
+        "--tick-via",
+        "in-task-pr",
+        "--skill",
+        "develop-next",
+        "--pr-base",
+        "develop",
+        "--base",
+        "{input}"
+      ],
+      "args": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "ran_at": "2026-12-04T16:09:08.828Z"
+    },
+    {
+      "sink": "git-name",
+      "entry": "cli:shared/resources/tick-in-pr.js",
+      "name": "tick-in-pr-branch-ref-name",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 14,
+      "passed": 14,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": null,
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "route",
+        "--tick-via",
+        "push",
+        "--skill",
+        "develop-next",
+        "--branch",
+        "{input}"
+      ],
+      "args": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "ran_at": "2026-12-04T16:09:10.042Z"
+    }
+  ],
+  "totals": {
+    "executed": 35,
+    "reproduced": 0,
+    "escaped": 0
+  },
+  "updated_at": "2026-12-04T16:09:10.042Z"
+}

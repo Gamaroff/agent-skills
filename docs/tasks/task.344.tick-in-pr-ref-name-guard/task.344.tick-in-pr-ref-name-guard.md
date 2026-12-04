@@ -5,7 +5,7 @@ type: task
 description: "tick-in-pr.js refuses, as usage (exit 2) and before any git call, a --base or --branch value that is not a plain branch name, reusing pipeline-answers.js isRefName; today a refspec value (develop:refs/heads/main) makes git fetch write a local ref, and a single-dash value (-m) is read by git fetch as an option."
 tags: [develop-next, develop-batch, tick, tick-in-pr, security-review-follow-up]
 category: infrastructure
-status: ready-for-review
+status: accepted
 priority: Low
 risk_level: low
 created: 2026-12-01
@@ -13,13 +13,15 @@ updated: 2026-12-04
 assignee: Claude
 estimated_effort_hours: 2
 github_issue: 992
+completed_date: 2026-12-04
+pr_number: 1025
 ---
 
 # Technical Task: tick-in-pr refuses a --base or --branch that is not a branch name
 
 **GitHub Issue**: [#992](https://github.com/Gamaroff/agent-skills/issues/992)
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.344.review.1.tick-in-pr-ref-name-guard.md` implemented 2026-12-04
 
 ---
@@ -340,19 +342,41 @@ reaches both callers.
 ### Key Findings
 No open issues. Three of three named mutations are covered. One advisory code-review finding: `isRefName` is narrower than git, which is by design per § 3, so it goes to future recommendations. PR CI is pending and is graded at `/finalise`.
 
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.344.qa.1.tick-in-pr-ref-name-guard.md`
+**Gate File**: `task.344.gate.1.tick-in-pr-ref-name-guard.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100
+
+All Definition of Done criteria have been verified:
+
+✅ **Success Criteria:** 9/9 met (F1–F3, P1, Q1–Q4, M1; Q3 graded from CI reading 1, SUCCESS @ `30d6df0548a6`)
+✅ **Tests:** task.344 test in `shared/resources/tests/tick-in-pr.test.mjs`; suites 28/37/23/59 pass; 3/3 named mutations red
+✅ **PR Review:** PR #1025; `/review-pr` 5c verdict APPROVE (no host review required)
+✅ **Documentation:** CHANGELOG `[Unreleased]` entry cites (task 344), flagged breaking, with migration note
+✅ **Security Review:** PASS — boundary probed by /finalise, 35 candidates executed, 0 reproduced, 0 escaped
+✅ **Compliance Review:** not applicable (developer-tooling CLI guard)
+
+**Task marked as ACCEPTED on:** 2026-12-04
+
+**Detailed Verification Log:** See `task.344.dod.1.tick-in-pr-ref-name-guard.md` for complete verification evidence and timestamps.
+<!-- change-log-start -->
 ## Change Log
 
-<!-- change-log-start -->
-
-| Date       | Version | Description   | Author      |
-| ---------- | ------- | ------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-01 | 1.0     | Initial draft | create-task |
 | 2026-12-01 | 1.1 | Effort lowered from 8h (rubric) to 2h: one reused validator and two call sites (approved by the owner) | owner amendment |
 | 2026-12-04 | 1.2 | Review passed (9/10) — Q4 rescoped to a documentation criterion held by § 8's third mutation; line anchors re-measured after task.336; F3 names the batch-blocks suite | review-task |
 | 2026-12-04 |  | Status → ready-for-development | review-task |
 | 2026-12-04 |  | Implemented — 7 files (engine, test, 4 bundled copies, CHANGELOG), 1 test; Status → ready-for-review | develop |
 | 2026-12-04 |  | QA gate PASS (100/100) — 0 findings | qa-task |
-
+| 2026-12-04 | 1.3 | DoD passed — accepted (PR #1025) | finalise |
 <!-- change-log-end -->
 
 ## Progress Tracking

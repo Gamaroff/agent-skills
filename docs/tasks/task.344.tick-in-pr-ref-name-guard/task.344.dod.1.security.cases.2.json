@@ -1,0 +1,158 @@
+[
+  {
+    "id": "t344-branch-refspec",
+    "sink": "git-name",
+    "input": "develop:refs/heads/main",
+    "why": "probe runs `git fetch origin <branch>`. A refspec writes a local ref.",
+    "correct": "usage, exit 2, before any git call",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md:258",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "t344-branch-forced-refspec",
+    "sink": "git-name",
+    "input": "+develop:refs/heads/main",
+    "why": "A forced refspec.",
+    "correct": "usage, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md:258",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "t344-branch-single-dash",
+    "sink": "git-name",
+    "input": "-m",
+    "why": "Gets past the /^--/ guard and is read by git fetch as an option.",
+    "correct": "usage, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md:258",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "t344-branch-dotdot",
+    "sink": "git-name",
+    "input": "a..b",
+    "why": "A revision range.",
+    "correct": "usage, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md:258",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "t344-branch-lock",
+    "sink": "git-name",
+    "input": "foo.lock",
+    "why": "A .lock suffix.",
+    "correct": "usage, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md:258",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "t344-branch-space",
+    "sink": "git-name",
+    "input": "a b",
+    "why": "Whitespace.",
+    "correct": "usage, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md:258",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "t344-branch-reflog-nth",
+    "sink": "git-name",
+    "input": "@{-1}",
+    "why": "git resolves it to the previous branch inside a repo.",
+    "correct": "usage, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md:117",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "t344-branch-traversal",
+    "sink": "git-name",
+    "input": "refs/../x",
+    "why": "A `..` component.",
+    "correct": "usage, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md:63",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "t344-branch-empty",
+    "sink": "git-name",
+    "input": "",
+    "why": "An empty branch value.",
+    "correct": "usage, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md:91",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "t344-branch-dot-component",
+    "sink": "git-name",
+    "input": "feature/.hidden",
+    "why": "A component starting with `.`.",
+    "correct": "usage, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md:92",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "t344-branch-ok-feature",
+    "sink": "git-name",
+    "input": "feature/task.1.x",
+    "why": "The fixture's own item branch (ITEM_BRANCH).",
+    "correct": "accepted, exit 0",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md:263"
+  },
+  {
+    "id": "t344-branch-ok-develop",
+    "sink": "git-name",
+    "input": "develop",
+    "why": "A plain branch name.",
+    "correct": "accepted, exit 0",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md:263"
+  },
+  {
+    "id": "t344-branch-ok-epic",
+    "sink": "git-name",
+    "input": "epic/1.2.x",
+    "why": "A slash name.",
+    "correct": "accepted, exit 0",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md:263"
+  },
+  {
+    "id": "t344-branch-ok-hotfix",
+    "sink": "git-name",
+    "input": "hotfix/v0.73.1",
+    "why": "A dotted version name.",
+    "correct": "accepted, exit 0",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md:263"
+  }
+]
