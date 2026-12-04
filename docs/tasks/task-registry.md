@@ -1,8 +1,8 @@
 # Task Registry
 
 **Purpose:** Central tracking for all task numbers in this repo.
-**Last Updated:** 2026-12-03
-**Next Available Task Number:** **353**
+**Last Updated:** 2026-12-04
+**Next Available Task Number:** **355**
 
 ## How to use
 
@@ -394,6 +394,8 @@ grep -i "<keyword>" docs/tasks/task-registry.md
 | 350 | [develop-next pins every force-push lease to the SHA it checked](task.350.develop-next-pinned-lease/task.350.develop-next-pinned-lease.md) | accepted | infrastructure | Low | 2026-12-03 | [#1007](https://github.com/Gamaroff/agent-skills/issues/1007) | task.336 · gate 7 future: develop-next Step 3's stale arm and refusal recovery, pinned as develop-batch is · after task.345 (same HALT lines) |
 | 351 | [Close four /finalise gaps found running it in a large consumer monorepo](task.351.finalise-gaps-from-consumer-run/task.351.finalise-gaps-from-consumer-run.md) | planned | infrastructure | High | 2026-12-03 | [#1011](https://github.com/Gamaroff/agent-skills/issues/1011) | consumer-run feedback · four independent phases (ENOBUFS first: it blocks every finalise run in a large repository; then a compliance deferral route; then the probe engine; then Bitbucket without gh) |
 | 352 | [Commit the reviewed document with its review report at the end of Step 2](task.352.commit-reviewed-document-at-step-2/task.352.commit-reviewed-document-at-step-2.md) | planned | infrastructure | Medium | 2026-12-03 | [#1018](https://github.com/Gamaroff/agent-skills/issues/1018) | obs #193 portable follow-up (after PR #1016's same-clone `hash-object -w`): the reviewed_blob stamp resolves in every clone |
+| 353 | [tick-in-pr answers a refused ref name with a reason of its own](task.353.tick-in-pr-ref-name-refusal-reason/task.353.tick-in-pr-ref-name-refusal-reason.md) | planned | infrastructure | Low | 2026-12-04 | [#1026](https://github.com/Gamaroff/agent-skills/issues/1026) | task.344 gate 1 follow-up (CR-1): `reason: ref-name-refused`, message names the accepted set |
+| 354 | [A git-ref-name sink in the security-input corpus](task.354.ref-name-corpus-sink/task.354.ref-name-corpus-sink.md) | planned | testing | Low | 2026-12-04 | [#1027](https://github.com/Gamaroff/agent-skills/issues/1027) | task.344 gate 1 follow-up: a ref guard probed against the right model, proved like task 329's `git-name` |
 
 - **Tasks 145 and 146 are task.144's observation follow-ups (obs #168, #169)**, filed 2026-09-24 — one shippable unit each, independent of each other. **145** makes review check that a criterion's stated outcome is one the deciding function can return (task.144's accept-all fixture was promised `present-but-inert` and could only score `absent`); **146** makes a fix to an identity rule prove both directions, because task.144's record key was patched once per direction for four QA cycles. Both are prose checks held by a population test; neither touches runtime code. Each observation is set `actioned` when its task's PR merges.
 
@@ -411,6 +413,7 @@ grep -i "<keyword>" docs/tasks/task-registry.md
 
 ## Notes
 
+- **Tasks 353 and 354 are task.344's gate 1 follow-ups (2026-12-04)**, filed on the owner's request. They are one shippable unit each and independent of each other. **353** gives `tick-in-pr.js`'s ref-name refusal a reason of its own (`ref-name-refused`) and a message that names the accepted set. **354** adds a `git-ref-name` sink to the security-input corpus, so a ref guard such as `isRefName` is probed against the right model. 354 does not change `isRefName` and does not depend on 353.
 - **Tasks 349 and 350 are task.336's gate 7 follow-ups (2026-12-03)**, split by skill on the owner's choice. They are one shippable unit each and independent of each other. **349** closes develop-batch's three advisories (CR-1, CR-2, CR-3) in one SKILL.md and one block test. **350** pins develop-next Step 3's force-push leases. It edits the same HALT message and refusal-block lines as task.345, so it lands **after 345**.
 - **Tasks 344–346 are task.335's gate 7 follow-ups (2026-12-01)**, selected by the owner. They are one shippable unit each and independent of each other. 344 is the ref-name guard, 345 the develop-next divergence HALT listing, and 346 the registry PR-note read plus two resume-test assertions. 344 and 346 both edit `tick-in-pr.js`, as task.336 does, so whichever lands second rebases. The fourth item, the develop-batch block test, was folded into task.336 (v1.1), which replaces that block.
 - **Tasks 335–337 were cut from a consumer handoff (2026-11-28)**, primitive → migration: one shippable unit each, in dependency order **337 → 335 → 336**. **337** lands first: it extracts the roadmap tick into `roadmap-tick.js` (the Rule of Three, since 335 would have added a third prose copy) with no behaviour change. **335** depends on 337 and ships `tickVia: in-task-pr` for `/develop-next` and the `tick-in-pr.js` engine; `/develop-batch` falls back to `pr` until **336**, which depends on 335 and adds the batch lane and the batch tick reconcile.
