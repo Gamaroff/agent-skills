@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "controls": [
+    {
+      "sink": "git-name",
+      "entry": "shared/resources/pipeline-answers.js#isRefName",
+      "name": null,
+      "call_site": null,
+      "verdict": "present-but-inert",
+      "reason": "a-hostile-case-passed-a-control-that-rejects-others",
+      "executed": 26,
+      "passed": 16,
+      "reproduced": 2,
+      "overblocked": 8,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": null,
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": null,
+      "args": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "ran_at": "2026-12-04T16:00:26.229Z"
+    }
+  ],
+  "totals": {
+    "executed": 26,
+    "reproduced": 2,
+    "escaped": 0
+  },
+  "updated_at": "2026-12-04T16:00:26.229Z"
+}
