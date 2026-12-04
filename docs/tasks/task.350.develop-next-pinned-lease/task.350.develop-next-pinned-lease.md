@@ -5,11 +5,13 @@ type: task
 description: "Pin develop-next Step 3's force-pushes and the recovery commands its HALTs print to the SHA origin is expected to hold, as develop-batch does since task 336, so a push made after the fetch is refused rather than overwritten."
 tags: [develop-next, tick-in-pr, force-push, qa-residual]
 category: infrastructure
-status: ready-for-review
+status: accepted
 priority: Low
 risk_level: low
 created: 2026-12-03
 updated: 2026-12-04
+completed_date: 2026-12-04
+pr_number: 1024
 assignee: Claude
 estimated_effort_hours: 8
 github_issue: 1007
@@ -17,7 +19,7 @@ github_issue: 1007
 
 # Technical Task: develop-next pins every force-push lease to the SHA it checked
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.350.review.1.develop-next-pinned-lease.md` implemented 2026-12-04
 **GitHub Issue**: [#1007](https://github.com/Gamaroff/agent-skills/issues/1007)
 
@@ -282,19 +284,42 @@ None.
 ### Key Findings
 QA-1 (medium): the changed refusal blocks are a repo-state boundary that no probe-engine form reaches — waived by the owner (2026-12-04), citing the two committed race tests that execute the refusal. Both pins mutation-proved by their race tests. CR-1 and CR-2 are advisory.
 
-## Change Log
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.350.qa.1.develop-next-pinned-lease.md`
+**Gate File**: `task.350.gate.1.develop-next-pinned-lease.yml`
+**Gate Status**: WAIVED (decided CONCERNS). QA-1 was waived by the owner (Lorien Gamaroff), 2026-12-04.
+**Quality Score**: 90/100
+
+All Definition of Done criteria have been verified:
+
+✅ **Success Criteria:** 8/8 met. F1–F4 are held by the block and race tests, and P1 by a network-call test added during `/finalise` (Step 8a, `c0f046574`). Q1 is held by the QA mutation records, Q2 by the QA record plus CI, and M1 by `CHANGELOG.md:9`.
+✅ **PR Review:** PR #1024. No review is required on this repo; the Step 5c `/review-pr` report reads APPROVE with 0 findings.
+✅ **CI:** SUCCESS on `c0f046574` (6/6 checks).
+✅ **Documentation:** CHANGELOG cites `(task 350)`, and the develop-next Step 3 prose states the pinned-lease rule.
+✅ **Security Review:** PASS by recorded override. The only finding is the probe zero-guard, which the owner's waiver covers.
+➖ **Compliance Review:** not applicable.
+
+**Task marked as ACCEPTED on:** 2026-12-04
+
+**Detailed Verification Log:** See `task.350.dod.1.develop-next-pinned-lease.md` for the complete verification evidence, the deviations and the timestamps.
 
 <!-- change-log-start -->
+## Change Log
 
-| Date       | Version | Description   | Author      |
-| ---------- | ------- | ------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-03 | 1.0     | Initial draft | create-task |
 | 2026-12-04 | 1.1     | Review passed (8/10) — citations re-measured after task 345 merged, listing kept in T345's format reading `$LEASE`, `:761` literal pin listed, race injection named as the `push-policy.sh` stub | review-task |
 | 2026-12-04 |         | Status → ready-for-development | review-task |
 | 2026-12-04 |         | Implemented — 3 files (develop-next Step 3, its block tests, CHANGELOG), 2 new race tests, 4 updated; each push site mutation-proved | develop |
 | 2026-12-04 |         | QA gate CONCERNS (90/100) — 1 finding | qa-task |
 | 2026-12-04 |         | QA gate WAIVED (90/100) — QA-1 waived by owner | qa-task |
-
+| 2026-12-04 | 1.2 | DoD passed — accepted (PR #1024) | finalise |
 <!-- change-log-end -->
 
 ## Progress Tracking
