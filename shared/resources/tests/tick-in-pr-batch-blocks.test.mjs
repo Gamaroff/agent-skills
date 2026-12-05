@@ -20,6 +20,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import {
   chmodSync,
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -363,18 +364,41 @@ test("each block that derives the main tree HALTs outside a repository, never re
     0,
     "the probe directory must not be inside a repository",
   );
-  const deriving = Object.entries(blocks()).filter(([, b]) =>
-    b.includes("--git-common-dir"),
+  // Every fenced bash block of the SKILL.md, not a fixed list of named ones (task.349, CR-1): a
+  // seventh block that derives the main tree is caught here without anyone editing this test.
+  // The one block that reads --git-common-dir WITHOUT deriving the main tree appends to
+  // info/exclude (Step 0, the worktree root's gitignore): it never walks up from the common
+  // directory, so there is nothing to read as "/" and nothing to HALT. Named by content, so a
+  // reworded line fails loudly instead of silently joining the exception.
+  const NOT_DERIVING = [(body) => body.includes("/info/exclude")];
+  const matching = allBlocks().filter(({ body }) =>
+    body.includes("--git-common-dir"),
   );
-  // Non-vacuity floor: the rebase, route, tick and refusal blocks each derive it.
-  assert.ok(
-    deriving.length >= 4,
-    `blocks deriving the main tree: ${deriving.length}`,
+  const deriving = matching.filter(
+    ({ body }) => !NOT_DERIVING.some((is) => is(body)),
   );
-  for (const [name, b] of deriving) {
-    const r = f.sh(f.bind(b, "T1"), outside);
-    assert.equal(r.code, 1, name);
-    assert.match(r.out, /^HALT: the main tree could not be found$/m, name);
+  // Exactly the rebase, route, tick and refusal blocks. Not "at least": a fifth is a block someone
+  // added, and it either joins this set or is listed above as an exception with its reason.
+  assert.equal(
+    deriving.length,
+    4,
+    `blocks deriving the main tree (expected the 3.1 rebase, 3.1a route, 3.1a tick and 3.3 refusal):\n${deriving
+      .map(({ body }) => body.split("\n")[0])
+      .join("\n")}`,
+  );
+  assert.equal(
+    matching.length - deriving.length,
+    NOT_DERIVING.length,
+    "the info/exclude exception matches exactly one block",
+  );
+  for (const { body } of deriving) {
+    const r = f.sh(f.bind(body, "T1"), outside);
+    assert.equal(r.code, 1, body.split("\n")[0]);
+    assert.match(
+      r.out,
+      /^HALT: the main tree could not be found$/m,
+      body.split("\n")[0],
+    );
   }
 });
 
@@ -860,4 +884,237 @@ test("states (d)–(e): a refused merge drops, rebases and re-ticks once; a seco
   assert.equal(r.code, 1);
   assert.match(r.out, /already spent/);
   assert.equal(f.g("T2", "rev-parse", "HEAD"), sha, "nothing reset");
+});
+
+// ---------------------------------------------------------------------------------------------
+// task.349 — CR-2 (roadmap-only reconcile and tick) and CR-3 (one entry per id before each write).
+// Every case runs the shipped block as written, against the real repositories of `fixture()`.
+// ---------------------------------------------------------------------------------------------
+
+const stateBytes = (f) => readFileSync(join(f.main, STATE), "utf8");
+const writeState = (f, s) =>
+  writeFileSync(join(f.main, STATE), JSON.stringify(s));
+/** The id's entry twice: what a hand edit or a double append leaves behind. */
+const dupEntry = (f, id) => {
+  const s = f.state();
+  s.items.push({ ...s.items.find((x) => x.id === id) });
+  writeState(f, s);
+};
+/** The id's entry gone: what a hand edit or a renumbered batch leaves behind. */
+const dropEntry = (f, id) => {
+  const s = f.state();
+  s.items = s.items.filter((x) => x.id !== id);
+  writeState(f, s);
+};
+const HALT_ENTRIES = (n, id) =>
+  new RegExp(
+    `^HALT: run state holds ${n} entries for ${id} — nothing written$`,
+    "m",
+  );
+
+test("CR-2 Step 0.1: a non-roadmap item is not probed and the skip is named; a legacy item with no source is reconciled (control)", (t) => {
+  const f = fixture(t);
+  assert.equal(f.tick("T1").code, 0);
+  assert.equal(f.tick("T2").code, 0);
+  f.setEntry("T1", { tickCommit: null });
+  f.setEntry("T2", { tickCommit: null, source: "task-registry" });
+  let r = f.sh(f.bind(blocks().reconcile, "T1"));
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(
+    r.out,
+    /^T2: not reconciled — source task-registry is not roadmap$/m,
+  );
+  assert.doesNotMatch(
+    r.out,
+    /^T2: (no tick|reconciled)/m,
+    "T2 was never probed",
+  );
+  assert.equal(f.entry("T2").tickCommit, null, "T2's entry is untouched");
+  assert.equal(
+    f.entry("T1").tickCommit,
+    f.g("T1", "rev-parse", "HEAD"),
+    "the roadmap item beside it is still reconciled",
+  );
+  // Control: a run state written before `source` existed has no field, and every such item was a roadmap item.
+  f.setEntry("T1", { tickCommit: null });
+  f.setEntry("T2", { source: undefined });
+  r = f.sh(f.bind(blocks().reconcile, "T1"));
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.doesNotMatch(r.out, /not reconciled/);
+  assert.equal(f.entry("T1").tickCommit, f.g("T1", "rev-parse", "HEAD"));
+  assert.equal(f.entry("T2").tickCommit, f.g("T2", "rev-parse", "HEAD"));
+});
+
+test("CR-2 Step 3.1a: the route and the tick skip a non-roadmap item and commit nothing; a legacy item with no source is ticked (control)", (t) => {
+  const f = fixture(t);
+  f.setEntry("T1", { source: "task-registry" });
+  const head = f.g("T1", "rev-parse", "HEAD");
+  const upBranch = () =>
+    git(f.up, "rev-parse", `refs/heads/${f.item("T1").branch}`);
+  const pushed = upBranch();
+  let r = f.sh(f.bind(blocks().route, "T1"), f.wt("T1"));
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(
+    r.out,
+    /^SKIP: T1 is task-registry-sourced — no in-PR tick; Step 5 ticks it after the merge$/m,
+  );
+  assert.doesNotMatch(r.out, /in-task-pr/, "the route engine was never asked");
+  r = f.tick("T1");
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, /^SKIP: T1 is task-registry-sourced/m);
+  assert.equal(f.g("T1", "rev-parse", "HEAD"), head, "no tick commit");
+  assert.equal(upBranch(), pushed, "nothing pushed");
+  assert.equal(f.entry("T1").tickCommit, undefined);
+  // Control: no `source` field at all.
+  f.setEntry("T1", { source: undefined });
+  r = f.sh(f.bind(blocks().route, "T1"), f.wt("T1"));
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.equal(JSON.parse(r.out).reason, "in-task-pr");
+  r = f.tick("T1");
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.equal(f.entry("T1").tickCommit, f.g("T1", "rev-parse", "HEAD"));
+  assert.notEqual(
+    f.g("T1", "rev-parse", "HEAD"),
+    head,
+    "the legacy item was ticked",
+  );
+});
+
+test("CR-3 Step 0.1: an id held twice HALTs before either reconcile write, and the run state is byte-identical", (t) => {
+  const f = fixture(t);
+  assert.equal(f.tick("T1").code, 0);
+  f.setEntry("T1", { tickCommit: null });
+  dupEntry(f, "T1");
+  let before = stateBytes(f);
+  let r = f.sh(f.bind(blocks().reconcile, "T1"));
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.match(r.out, HALT_ENTRIES(2, "T1"));
+  assert.equal(stateBytes(f), before, "the tickCommit write did not happen");
+  assert.equal(
+    existsSync(join(f.main, `${STATE}.items`)),
+    false,
+    "scratch removed",
+  );
+  // The other write: an uncommitted tick edit halts the item, and the halt mark needs one entry too.
+  writeFileSync(
+    join(f.wt("T2"), ROADMAP),
+    `${readFileSync(join(f.wt("T2"), ROADMAP), "utf8")}x\n`,
+  );
+  dropEntry(f, "T1");
+  dupEntry(f, "T2");
+  before = stateBytes(f);
+  r = f.sh(f.bind(blocks().reconcile, "T1"));
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.match(r.out, HALT_ENTRIES(2, "T2"));
+  assert.equal(stateBytes(f), before, "the halt mark was not written");
+});
+
+test("CR-3 Step 3.1a: an id held twice or not at all HALTs in the route and the tick before anything is committed or pushed", (t) => {
+  const f = fixture(t);
+  const head = f.g("T1", "rev-parse", "HEAD");
+  const pushed = git(f.up, "rev-parse", `refs/heads/${f.item("T1").branch}`);
+  dupEntry(f, "T1");
+  let before = stateBytes(f);
+  for (const [name, run, n] of [
+    ["route", () => f.sh(f.bind(blocks().route, "T1"), f.wt("T1")), 2],
+    ["tick", () => f.tick("T1"), 2],
+  ]) {
+    const r = run();
+    assert.equal(r.code, 1, `${name}: ${r.out}${r.err}`);
+    assert.match(r.out, HALT_ENTRIES(n, "T1"), name);
+  }
+  assert.equal(stateBytes(f), before);
+  dropEntry(f, "T1");
+  dropEntry(f, "T1");
+  before = stateBytes(f);
+  for (const [name, run] of [
+    ["route", () => f.sh(f.bind(blocks().route, "T1"), f.wt("T1"))],
+    ["tick", () => f.tick("T1")],
+  ]) {
+    const r = run();
+    assert.equal(r.code, 1, `${name}: ${r.out}${r.err}`);
+    assert.match(r.out, HALT_ENTRIES(0, "T1"), name);
+  }
+  assert.equal(stateBytes(f), before);
+  assert.equal(f.g("T1", "rev-parse", "HEAD"), head, "no tick commit");
+  assert.equal(
+    git(f.up, "rev-parse", `refs/heads/${f.item("T1").branch}`),
+    pushed,
+    "nothing pushed",
+  );
+});
+
+test("CR-3 Step 3.3: an id held twice HALTs before the retry is spent; a state that gains a twin mid-block HALTs before tickCommit is cleared", (t) => {
+  const f = fixture(t);
+  assert.equal(f.tick("T1").code, 0);
+  assert.equal(f.tick("T2").code, 0);
+  f.merge("T1"); // T1's tick changes the roadmap on the base: T2's PR now conflicts
+  writeFileSync(f.mergeState, "DIRTY\n");
+  const sha = f.g("T2", "rev-parse", "HEAD");
+  // 1. The twin is there from the start: the tickRetried write is refused.
+  dupEntry(f, "T2");
+  const before = stateBytes(f);
+  let r = f.sh(f.bind(blocks().refusal, "T2"), f.wt("T2"));
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.match(r.out, HALT_ENTRIES(2, "T2"));
+  assert.equal(stateBytes(f), before, "tickRetried was not spent");
+  assert.equal(f.g("T2", "rev-parse", "HEAD"), sha, "nothing reset");
+  // 2. The twin appears while the block runs (its `drop` step): the tickCommit write is refused.
+  writeState(f, {
+    ...f.state(),
+    items: f
+      .state()
+      .items.filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i),
+  });
+  const real = join(
+    f.main,
+    ".agents/skills/develop-batch/references/tick-in-pr.js",
+  );
+  copyFileSync(real, `${real}.real`);
+  writeFileSync(
+    real,
+    [
+      'const fs = require("fs"), path = require("path"), cp = require("child_process");',
+      'if (process.argv[2] === "drop") {',
+      '  const p = path.join(__dirname, "../../../../.claude/state/develop-batch.state.json");',
+      "  const s = JSON.parse(fs.readFileSync(p, 'utf8'));",
+      '  s.items.push({ ...s.items.find((x) => x.id === "T2") });',
+      "  fs.writeFileSync(p, JSON.stringify(s));",
+      "}",
+      'const r = cp.spawnSync(process.execPath, [real, ...process.argv.slice(2)], { stdio: "inherit" });',
+      "process.exit(r.status === null ? 1 : r.status);",
+    ]
+      .join("\n")
+      .replace("[real,", `[${JSON.stringify(`${real}.real`)},`),
+  );
+  r = f.sh(f.bind(blocks().refusal, "T2"), f.wt("T2"));
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.match(r.out, HALT_ENTRIES(2, "T2"));
+  assert.ok(
+    f
+      .state()
+      .items.filter((x) => x.id === "T2")
+      .every((x) => x.tickCommit === sha),
+    "tickCommit was not cleared on either entry",
+  );
+});
+
+test("CR-3 Step 3.5: an id held twice or not at all HALTs before ticked is written", (t) => {
+  const f = fixture(t);
+  assert.equal(f.tick("T1").code, 0);
+  f.merge("T1");
+  f.setEntry("T1", { merged: true, ticked: false });
+  dupEntry(f, "T1");
+  let before = stateBytes(f);
+  let r = f.sh(f.bind(blocks().confirm, "T1"));
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.match(r.out, HALT_ENTRIES(2, "T1"));
+  assert.equal(stateBytes(f), before, "ticked was not written");
+  dropEntry(f, "T1");
+  dropEntry(f, "T1");
+  before = stateBytes(f);
+  r = f.sh(f.bind(blocks().confirm, "T1"));
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.match(r.out, HALT_ENTRIES(0, "T1"));
+  assert.equal(stateBytes(f), before);
 });

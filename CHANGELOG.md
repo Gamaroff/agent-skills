@@ -17,6 +17,16 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Fixed
 
+- **`develop-batch`'s in-PR tick is hardened against three gaps from task 336's QA (task 349).** The
+  block test that checks the "outside a repository" HALT now scans every bash block of the SKILL.md
+  for `--git-common-dir` and asserts exactly four deriving blocks, naming the one exception (the
+  `info/exclude` write), so a fifth block fails the test instead of going unchecked. The Step 0.1 tick
+  reconcile and the Step 3.1a route and tick now act on `roadmap`-sourced items only: any other
+  `source` is skipped with a named line (a run state with no `source` field is still treated as
+  `roadmap`). Each per-item run-state write (Steps 0.1, 3.1a, 3.3 and 3.5) now HALTs with
+  `run state holds N entries for <id> — nothing written` when the id matches none or several entries,
+  where it used to exit 0 having lost the write or written both entries. Held by new block tests, each
+  mutation-proved.
 - **The develop pipelines commit the reviewed document with its review report at the end of Step 2
   (task 352, obs #193).** `record-reviewed-blob.js` stores the reviewed bytes as a loose object, which
   a push does not carry and gc prunes, so in any other clone the criteria-drift base fell back to the
