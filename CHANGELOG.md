@@ -17,6 +17,24 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Fixed
 
+- **The develop pipelines commit the reviewed document with its review report at the end of Step 2
+  (task 352, obs #193).** `record-reviewed-blob.js` stores the reviewed bytes as a loose object, which
+  a push does not carry and gc prunes, so in any other clone the criteria-drift base fell back to the
+  commit that added the report: the pre-review document. Every criterion the review added then read as
+  unapproved drift and `/finalise` failed it (tasks 327, 334, 315). A new engine,
+  `commit-reviewed-doc.sh`, commits exactly the document and the newest review report, only while the
+  document still hashes to the report's stamp, and checks that `HEAD:<document>` is the stamped blob.
+  `develop-task` and `develop-story` Step 2 call it on every path that proceeds to Step 3. Every
+  outcome is non-blocking (`committed`, `already-committed`, `stale-stamp`, `no-stamp`, `no-report`,
+  `no-doc`, `git-failed`, `commit-failed`, `unverified`); a hook refusal is reported, never bypassed.
+  A fresh-clone test reads base `reviewed-blob` with the commit and `review-commit` with unapproved
+  drift without it. The Step 2 block refuses an unsubstituted skill name in the script path as well
+  as in its two inputs, the engine runs no `jq` (its JSON and the work item id come from `node`, so a
+  missing or failing `jq` can neither silence the answer nor turn the commit subject into
+  `docs(work-item)`, and the values reach `node` on stdin, so a hook output past the 128 KB
+  argument limit arrives whole), and a relative path that starts with a dash, or one that a set `CDPATH` would
+  redirect, is read as the path it is. `develop-bug` is unchanged: no bug-mode
+  reader runs `criteria-drift.js`.
 - **`qa-fix` Step 4 guard looks inside nested gitlinks (task 316).** The gitlink look beneath a
   changed directory judged one level: a gitlink inside a checked-out gitlink was never listed, so an
   untracked file two levels down read clean and the directory above it was admitted. The look is

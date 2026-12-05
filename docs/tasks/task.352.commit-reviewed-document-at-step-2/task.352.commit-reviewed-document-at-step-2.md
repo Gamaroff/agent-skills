@@ -5,19 +5,22 @@ type: task
 description: "Make the review stamp portable: the develop pipelines commit the task or story document together with its review report at the end of Step 2, before Step 3 edits it, so the reviewed_blob stamp names a reachable blob in every clone, not only the one that ran the review."
 tags: [develop-task, develop-story, review, criteria-drift, reviewed-blob, observation-193]
 category: infrastructure
-status: planned
+status: accepted
 priority: Medium
 risk_level: low
 created: 2026-12-03
-updated: 2026-12-03
+updated: 2026-12-05
 assignee: Claude
 estimated_effort_hours: 4
 github_issue: 1018
+completed_date: 2026-12-05
+pr_number: 1030
 ---
 
 # Technical Task: Commit the reviewed document with its review report at the end of Step 2
 
-**Status:** Planned
+**Status:** Accepted
+**Review**: ✅ All review recommendations from `task.352.review.1.commit-reviewed-document-at-step-2.md` implemented 2026-12-05
 **GitHub Issue**: [#1018](https://github.com/Gamaroff/agent-skills/issues/1018)
 
 > Detailed implementation guide: [task.352.plan.commit-reviewed-document-at-step-2.md](task.352.plan.commit-reviewed-document-at-step-2.md)
@@ -125,6 +128,7 @@ Steps 1, 3, 4 and the readers are unchanged. Step 2 gains one action after the r
 | `stale-stamp` | the document no longer hashes to the stamp | log as an Issue; continue |
 | `no-stamp` | the report carries no `reviewed_blob` line | log; continue |
 | `no-report` / `no-doc` | an input is missing | log; continue |
+| `git-failed` | the document is not inside a git repository, or a git read failed (the name `record-reviewed-blob.js` uses) | log as an Issue; continue |
 | `commit-failed` | `git commit` exited non-zero (a hook refusal) | log git's output as an Issue; continue |
 | `unverified` | committed, but `HEAD:<doc>` is not the stamp | log as an Issue; continue |
 
@@ -178,18 +182,18 @@ squash merge folds away.
 
 Files: `shared/resources/commit-reviewed-doc.sh`, `shared/resources/tests/commit-reviewed-doc.test.mjs`
 
-- [ ] Parse `--doc`, `--report`, `--json`. An unknown flag or a missing value is `usage`, exit 2.
-- [ ] Read the stamp with `review-report-freshness.js` (`reportReviewedBlob`) via `command node`.
-- [ ] Hash the document in its own repository (`git -C <dir> hash-object`) and compare it with the
+- [x] Parse `--doc`, `--report`, `--json`. An unknown flag or a missing value is `usage`, exit 2.
+- [x] Read the stamp with `review-report-freshness.js` (`reportReviewedBlob`) via `command node`.
+- [x] Hash the document in its own repository (`git -C <dir> hash-object`) and compare it with the
       stamp. A mismatch is `stale-stamp` and nothing is staged.
-- [ ] `already-committed` when `git diff --quiet HEAD -- <doc> <report>` holds and `HEAD:<doc>` is the
+- [x] `already-committed` when `git diff --quiet HEAD -- <doc> <report>` holds and `HEAD:<doc>` is the
       stamp.
-- [ ] `git add -- <doc> <report>` then `git commit -m "docs(<id>): review — reviewed document and report"`.
+- [x] `git add -- <doc> <report>` then `git commit -m "docs(<id>): review — reviewed document and report"`.
       Only these two paths are passed: nothing else is staged even when other files are dirty or
       already staged. The commit uses `git commit -- <doc> <report>` so a pre-staged unrelated path is
       not swept in.
-- [ ] Post-check `git rev-parse HEAD:<rel-doc>` against the stamp: `committed` or `unverified`.
-- [ ] Every reason exits 0, and only `usage` exits 2.
+- [x] Post-check `git rev-parse HEAD:<rel-doc>` against the stamp: `committed` or `unverified`.
+- [x] Every reason exits 0, and only `usage` exits 2.
 
 Dependencies: none.
 
@@ -197,12 +201,19 @@ Dependencies: none.
 
 Files: `shared/resources/develop-pipeline-step-2-review.md`
 
-- [ ] Add § "Commit the Reviewed Document" after § Handling Findings and before § Post Review Outcome
+- [x] Add § "Commit the Reviewed Document" after § Handling Findings and before § Post Review Outcome
       to Tracker Issue. It runs on every path that proceeds to Step 3, whether the review ran this run
       or a current report was reused: on a resume the engine answers `already-committed`, and an
       unstamped legacy report answers `no-stamp`. A blocking HALT does not reach it.
-- [ ] Give the reason table above and the action for each reason.
-- [ ] State that the implementation report is not staged, citing Step 4's rule.
+- [x] Spell the call as `.agents/skills/{develop-task|develop-story}/references/commit-reviewed-doc.sh`
+      in a fenced block, so the bundler reaches the engine from both skills (a bare `{placeholder}`
+      spelling reaches nothing and `bundle:check` reports `UNREACHED`), and so a test can extract and
+      run the shipped block (Phase 3).
+- [x] The block uses no `find` or glob: the report path is the value Step 2 already resolved, so
+      `evals/shared/tests/optional-file-lookups.test.mjs` (which pins the section's two `find` lookups
+      by needle) is unaffected.
+- [x] Give the reason table above and the action for each reason.
+- [x] State that the implementation report is not staged, citing Step 4's rule.
 
 Dependencies: Phase 1.
 
@@ -210,11 +221,15 @@ Dependencies: Phase 1.
 
 Files: `shared/resources/tests/criteria-drift.test.mjs`, the bundled copies, `CHANGELOG.md`
 
-- [ ] Test: run the review, stamp, the engine, Step 3 ticks, then a Step 4-style commit of the
+- [x] Test (fresh clone): run the review, stamp, the engine, Step 3 ticks, then a Step 4-style commit of the
       document. Push to a bare remote, `git clone` it fresh, and run `criteria-drift.js
       --base-from-review` in the clone. Expect base `reviewed-blob` and `clean`.
-- [ ] `npm run bundle`; `npm run bundle:check` passes.
-- [ ] CHANGELOG `[Unreleased]` Fixed entry citing (task 352) and obs #193.
+- [x] Test: extract the fenced `commit-reviewed-doc.sh` block from the shipped
+      `develop-pipeline-step-2-review.md` (`extractBlocks` from `qa-execute-snippets.mjs`), substitute
+      `DOC` and `REPORT` in a temp repository, run it, and expect `committed`. This is the only test
+      that holds the Step 2 call itself; the engine tests call the engine directly.
+- [x] `npm run bundle`; `npm run bundle:check` passes.
+- [x] CHANGELOG `[Unreleased]` Fixed entry citing (task 352) and obs #193.
 
 Dependencies: Phases 1 and 2.
 
@@ -253,7 +268,18 @@ temp repository removed with `t.after` (obs #137):
 - both shells: run under `bash` and `zsh` (the shell matrix the repository's shell engines use).
 
 **Integration.** The fresh-clone test in `criteria-drift.test.mjs`, the pipeline's real order end to
-end.
+end, and the extracted-block test that runs the Step 2 call as shipped.
+
+**Tests that already read the Step 2 document (found with `git grep -l "step-2-review"`).** Run each
+after Phase 2: `evals/shared/tests/optional-file-lookups.test.mjs`,
+`evals/shared/tests/transition-protocol-parity.test.mjs`,
+`evals/develop-task/protocol/step-contract.test.mjs`, `evals/develop-story/protocol/step-contract.test.mjs`,
+`evals/develop-task/protocol/pipeline-shape.test.mjs`, `evals/develop-story/protocol/pipeline-shape.test.mjs`,
+`shared/resources/tests/review-report-freshness.test.mjs` and
+`shared/resources/tests/pipeline-answers-docs.test.mjs`. None pins the new section; the run confirms
+it. The engine uses no `mktemp` (`mktemp-template-portable.test.mjs`) and takes the id from
+`doc-id.js` (`.id`, which reads `task.352` for this task), so `tests/doc-id-chokepoint.test.js` stays
+green.
 
 **Mutation list** (each must turn a named test red):
 
@@ -263,6 +289,7 @@ end.
 - Skip the commit, so nothing reaches the clone: the fresh-clone case red, because the base falls back
   to `review-commit` with `added` unapproved.
 - Drop the post-check: `unverified` case red.
+- Remove the engine call (or the whole section) from the Step 2 document: the extracted-block test red.
 
 **Performance.** Not applicable: one `git commit` per run, no bound to meet.
 
@@ -270,28 +297,31 @@ end.
 
 ### Functional
 
-- [ ] In a fresh `git clone` of a branch that ran Step 2 then Step 3, `criteria-drift.js
+- [x] In a fresh `git clone` of a branch that ran Step 2 then Step 3, `criteria-drift.js
       --base-from-review` answers base `reviewed-blob` and `clean` for criteria the review added
       (Phase 3 test).
-- [ ] `commit-reviewed-doc.sh` returns each reason in the § 3 table for its stated input, and stages
+- [x] `commit-reviewed-doc.sh` returns each reason in the § 3 table for its stated input, and stages
       no path other than the document and the report (Phase 1 tests).
-- [ ] A document edited after its stamp is not committed (`stale-stamp`).
+- [x] A document edited after its stamp is not committed (`stale-stamp`).
+- [x] The Step 2 call, extracted from the shipped `develop-pipeline-step-2-review.md` and run in a
+      temp repository, commits the document and report (`committed`). Held by the extracted-block test
+      (Phase 3).
 
 ### Performance
 
-- [ ] Not applicable: no bound to meet.
+- [x] Not applicable: no bound to meet.
 
 ### Code quality
 
-- [ ] Every mutation in § 8 turns its named test red. The red run is recorded in the QA report.
-- [ ] `npm run validate -- skills/develop-task/`, `npm run validate -- skills/develop-story/` and
+- [x] Every mutation in § 8 turns its named test red. The red run is recorded in the QA report.
+- [x] `npm run validate -- skills/develop-task/`, `npm run validate -- skills/develop-story/` and
       `npm run ci:fast` pass.
-- [ ] `npm run lint:shell` passes on the new engine.
+- [x] `npm run lint:shell` passes on the new engine.
 
 ### Migration
 
-- [ ] `npm run bundle:check` passes (bundled copies current).
-- [ ] CHANGELOG.md `[Unreleased]` entry cites (task 352).
+- [x] `npm run bundle:check` passes (bundled copies current).
+- [x] CHANGELOG.md `[Unreleased]` entry cites (task 352).
 
 ## 10. Risk Assessment
 
@@ -338,21 +368,93 @@ end.
 - Critical: any pipeline HALT caused by Step 2's commit.
 - Non-critical: a `stale-stamp` or `commit-failed` logged where none is expected. Fix forward.
 
+## Implementation Summary
+
+`shared/resources/commit-reviewed-doc.sh` commits the reviewed document and its newest review report
+while the document still hashes to the report's stamp, and checks that `HEAD:<document>` is the
+stamped blob. Step 2 of both pipelines calls it from a new § "Commit the Reviewed Document", reached
+from § Handling Findings and from § If Skipping. `commit-reviewed-doc.test.mjs` holds 25 cases (each
+reason, containment, a foreign cwd, bash and zsh, and the Step 2 block extracted from the shipped
+document); `criteria-drift.test.mjs` holds the fresh-clone test and its control, which reads
+`review-commit` with unapproved drift when the commit is absent. Five mutations were each run and each
+turned its named test red: the stamp comparison, staging more than the two paths, skipping the commit,
+the post-check, and the Step 2 call. The fast gate passed on the LAN server (9561 passed, 0 failed, 3
+skipped). **Completion date:** 2026-12-05. **Deferred work:** none at implementation; two low QA findings were carried later, see `## Deferred Work`.
+
+## QA Testing Results
+
+**QA Status**: PASS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-05
+**Quality Score**: 100/100
+**Gate Decision**: PASS
+
+### QA Report
+- **Full Report**: [task.352.qa.4.commit-reviewed-document-at-step-2.md](./task.352.qa.4.commit-reviewed-document-at-step-2.md) (cycle 4; earlier: [qa.3](./task.352.qa.3.commit-reviewed-document-at-step-2.md), [qa.2](./task.352.qa.2.commit-reviewed-document-at-step-2.md), [qa.1](./task.352.qa.1.commit-reviewed-document-at-step-2.md))
+- **Gate File**: [task.352.gate.4.commit-reviewed-document-at-step-2.yml](./task.352.gate.4.commit-reviewed-document-at-step-2.yml) (earlier: [gate.3](./task.352.gate.3.commit-reviewed-document-at-step-2.yml), [gate.2](./task.352.gate.2.commit-reviewed-document-at-step-2.yml), [gate.1](./task.352.gate.1.commit-reviewed-document-at-step-2.yml))
+
+### Test Coverage Summary
+- **Tests Executed**: 54
+- **Phases Verified**: 3/3
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+Cycle 1 found the Step 2 block's unguarded script-path placeholder (T352-QA-1), a missing `jq` making `--json` print nothing (T352-QA-2) and a dash-leading relative path (T352-QA-3); all three were fixed and re-proved by reverting each. Cycle 2 reproduced two medium findings and one low in the same engine file: the work item id is still read through `jq`, so with `jq` absent the commit is made as `docs(work-item)` (T352-QA-4); a `jq` that is present but fails prints nothing (T352-QA-5); and `CDPATH` misdirects a relative path (T352-QA-6). The fix is one move, removing `jq` from the engine. Cycle 3 closed those and reproduced two more: a hook output over about 128 KB degraded the `--json` answer to the reason alone (T352-QA-7), and a host global `core.hooksPath` turned four tests red (T352-QA-8). Both were fixed (the values reach `node` on stdin; the fixture sets `core.hooksPath` locally). Cycle 4 reproduced no medium or high finding and two low ones, carried to the gate's `recommendations.future` by the Cosmetic-residue exit (T352-QA-9, T352-QA-10); the gate is PASS.
+
+## Deferred Work
+
+- **T352-QA-9** (LOW) — carried to gate 4 `recommendations.future` (route 2b, cycle 4): `emit` prints a second, degraded JSON line when `node` prints its object and then exits non-zero (reproduced with a stub only)
+- **T352-QA-10** (LOW) — carried to gate 4 `recommendations.future` (route 2b, cycle 4): the Step 2 block's `ENGINE` path is relative to the working directory, so another directory exits 127 with no JSON
+
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.352.qa.4.commit-reviewed-document-at-step-2.md`
+**Gate File**: `task.352.gate.4.commit-reviewed-document-at-step-2.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100
+
+All Definition of Done criteria have been verified:
+
+✅ **Acceptance Criteria:** All 10 success criteria met (#7 to #9 graded from CI reading 1)
+✅ **Tests:** 33 engine tests and 21 criteria-drift tests, run per PR by `npm test`; every § 8 mutation turned its named test red
+✅ **PR Review:** PR #1030, Step 5c verdict APPROVE (`task.352.pr-review.1.commit-reviewed-document-at-step-2.md`)
+✅ **Documentation:** Step 2 section added to the shared step document, bundled into both pipelines; CHANGELOG cites (task 352)
+✅ **Security Review:** PASS — the stale-stamp guard was probed (4 executed, 0 reproduced)
+⚠️ **Compliance Review:** NOT_APPLICABLE — internal developer tooling
+✅ **CI:** reading 1 SUCCESS at `94cbf2fc70d8`
+
+**Detailed Verification Log:** See `task.352.dod.1.commit-reviewed-document-at-step-2.md` for complete verification evidence and timestamps.
+
+**Task marked as ACCEPTED on:** 2026-12-05
+<!-- change-log-start -->
 ## Change Log
 
-<!-- change-log-start -->
-
-| Date       | Version | Description                                                                 | Author      |
-| ---------- | ------- | --------------------------------------------------------------------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-03 | 1.0     | Initial draft — portable follow-up to observation #193 (after PR #1016)     | create-task |
-
+| 2026-12-05 | 1.1     | Review passed (8/10) — added the extracted-block test for the Step 2 call, the `git-failed` reason, and the list of tests that read the Step 2 document | review-task |
+| 2026-12-05 |         | Status → ready-for-development                                              | review-task |
+| 2026-12-05 |         | Implemented — 11 files (1 engine, 1 doc section, 2 test files, 2 bundled engine copies, 2 bundled doc copies, CHANGELOG, task docs), 27 tests added | develop |
+| 2026-12-05 |         | QA gate CONCERNS (90/100) — 3 findings (2 medium, 1 low) | qa-task |
+| 2026-12-05 |         | QA findings fixed — gate CONCERNS (90/100), 1 iteration | qa-fix |
+| 2026-12-05 |         | QA gate CONCERNS (90/100) — 3 findings (2 medium, 1 low) | qa-task |
+| 2026-12-05 |         | QA findings fixed — gate CONCERNS (90/100), 2 iterations | qa-fix |
+| 2026-12-05 |         | QA gate CONCERNS (90/100) — 2 findings (1 medium, 1 low) | qa-task |
+| 2026-12-05 |         | QA findings fixed — gate CONCERNS (90/100), 3 iterations | qa-fix |
+| 2026-12-05 |         | QA gate PASS (100/100) — 2 low findings carried to recommendations.future (route 2b) | qa-task |
+| 2026-12-05 | 1.2 | DoD passed — accepted (PR #1030) | finalise |
 <!-- change-log-end -->
 
 ## Progress Tracking
 
-- [ ] Phase 1: The engine
-- [ ] Phase 2: Wire it into Step 2
-- [ ] Phase 3: The fresh-clone regression and the bundle
+- [x] Phase 1: The engine
+- [x] Phase 2: Wire it into Step 2
+- [x] Phase 3: The fresh-clone regression and the bundle
 
 ## References
 

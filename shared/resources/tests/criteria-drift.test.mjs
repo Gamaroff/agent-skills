@@ -327,6 +327,109 @@ test("obs #193: a stamp taken by record-reviewed-blob is the base after Step 3 e
   assert.equal(r.j.reason, "clean");
 });
 
+// task.352: the same pipeline order, read in a FRESH CLONE. A loose blob stored by
+// record-reviewed-blob is not pushed and gc prunes it, so the stamp only resolves in the clone
+// that ran the review. The Step 2 commit of the document with its report makes the blob
+// reachable. `withCommit` is the one difference between the test and its control: the control
+// must fail the way the bug did, or the test cannot see what it guards against.
+function freshCloneBase(t, { withCommit }) {
+  const { dir, g } = repo();
+  const remote = mkdtempSync(join(tmpdir(), "criteria-drift-remote-"));
+  const clone = mkdtempSync(join(tmpdir(), "criteria-drift-clone-"));
+  t.after(() => {
+    for (const d of [dir, remote, clone])
+      rmSync(d, { recursive: true, force: true });
+  });
+  const git = (cwd, ...a) => {
+    const r = spawnSync("git", a, { cwd, encoding: "utf8" });
+    assert.equal(r.status, 0, `git ${a.join(" ")}: ${r.stderr}`);
+    return r.stdout.trim();
+  };
+  git(remote, "init", "-q", "--bare", "-b", "develop");
+  const doc = join(dir, "task.1.x.md");
+  const report = join(dir, "task.1.review.1.x.md");
+  const added = "- [ ] A criterion the review itself added.";
+  const reviewed = fx("reviewed").replace(
+    "### Performance",
+    `${added}\n\n### Performance`,
+  );
+  writeFileSync(doc, fx("reviewed"));
+  g("add", ".");
+  g("commit", "-qm", "base");
+  g("remote", "add", "origin", remote);
+  g("push", "-q", "-u", "origin", "develop");
+  g("checkout", "-q", "-b", "feature/task.1.x");
+  // Step 2: the review adds a criterion, writes the report and stamps it.
+  writeFileSync(doc, reviewed);
+  writeFileSync(report, "# Review\n\n**Reviewed:** 2026-12-05\n");
+  const s = JSON.parse(
+    spawnSync(
+      process.execPath,
+      [
+        join(here, "..", "record-reviewed-blob.js"),
+        "--doc",
+        doc,
+        "--report",
+        report,
+        "--json",
+      ],
+      { cwd: tmpdir(), encoding: "utf8" },
+    ).stdout,
+  );
+  assert.equal(s.reason, "written");
+  if (withCommit) {
+    const c = spawnSync(
+      "bash",
+      [
+        join(here, "..", "commit-reviewed-doc.sh"),
+        "--doc",
+        doc,
+        "--report",
+        report,
+        "--json",
+      ],
+      { cwd: tmpdir(), encoding: "utf8" },
+    );
+    assert.equal(JSON.parse(c.stdout).reason, "committed");
+  }
+  // Step 3 ticks the boxes; Step 4 commits the report, then the document (a no-op for the
+  // report when Step 2 already committed it).
+  writeFileSync(doc, reviewed.replaceAll("- [ ]", "- [x]"));
+  g("add", report);
+  if (g("diff", "--cached", "--name-only") !== "")
+    g("commit", "-qm", "review report");
+  g("add", doc);
+  g("commit", "-qm", "develop");
+  g("push", "-q", "-u", "origin", "feature/task.1.x");
+  git(clone, "clone", "-q", "--branch", "feature/task.1.x", remote, ".");
+  const r = cli(
+    clone,
+    "--doc",
+    join(clone, "task.1.x.md"),
+    "--base-from-review",
+    "develop",
+  );
+  return { r, stamp: s.blob };
+}
+
+test("task.352: in a fresh clone the stamp names a reachable blob once Step 2 commits the document", (t) => {
+  const { r, stamp } = freshCloneBase(t, { withCommit: true });
+  assert.equal(r.j.base.kind, "reviewed-blob");
+  assert.equal(r.j.base.ref, stamp);
+  assert.deepEqual(r.j.changed, []);
+  assert.equal(r.j.reason, "clean");
+});
+
+test("task.352 control: without the Step 2 commit a fresh clone falls back and reads the review's own criterion as drift", (t) => {
+  const { r } = freshCloneBase(t, { withCommit: false });
+  assert.equal(r.j.base.kind, "review-commit");
+  assert.equal(r.j.reason, "drift");
+  assert.ok(
+    r.j.changed.some((c) => c.kind === "added" && c.approved === false),
+    JSON.stringify(r.j.changed),
+  );
+});
+
 // task.248 QA cycle 1, T248-QA-1: a review never halts over a missing stamp, so
 // an unstamped report is normal. Its commit is the base, not the merge-base —
 // otherwise the review's own edit reads as an unapproved rewording.

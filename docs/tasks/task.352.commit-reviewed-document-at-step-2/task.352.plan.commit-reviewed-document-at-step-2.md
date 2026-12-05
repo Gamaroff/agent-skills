@@ -22,12 +22,13 @@ clone.
 ### Phase 1: `shared/resources/commit-reviewed-doc.sh`
 
 Shape it on the other shared engines: `set -u`, a `usage()` that exits 2, `--json` output built with
-`jq -n`, and every non-usage outcome exits 0.
+`node` (the engine already needs it for the stamp and the id; it runs no `jq`, so a missing or failing `jq` cannot silence
+the answer), and every non-usage outcome exits 0.
 
 ```bash
 # commit-reviewed-doc.sh --doc <document> --report <review report> [--json]
 DIR=$(cd "$(dirname "$DOC")" && pwd -P)
-TOP=$(git -C "$DIR" rev-parse --show-toplevel) || reason no-repo   # report as git-failed? see below
+TOP=$(git -C "$DIR" rev-parse --show-toplevel) || emit git-failed   # not in a repository: the name record-reviewed-blob.js uses
 REL_DOC=$(git -C "$TOP" ls-files --full-name -- "$DOC")   # or realpath-relative; must work for an untracked doc
 STAMP=$(command node -e '
   const { reportReviewedBlob } = require(process.argv[1]);
@@ -75,8 +76,9 @@ Run this on every path that proceeds to Step 3 …
 ```bash
 # INPUTS, substituted into THIS block: every {…}.
 DOC="{task-file | story-file}"; REPORT="{the newest review report}"
-case "$DOC$REPORT" in *'{'*) echo "HALT: substitute DOC and REPORT"; exit 1 ;; esac
-bash .agents/skills/{develop-task|develop-story}/references/commit-reviewed-doc.sh --doc "$DOC" --report "$REPORT" --json
+ENGINE=".agents/skills/{develop-task|develop-story}/references/commit-reviewed-doc.sh"
+case "$DOC$REPORT$ENGINE" in *'{'*) echo "HALT: substitute DOC, REPORT and the skill name in ENGINE into this block"; exit 1 ;; esac
+bash "$ENGINE" --doc "$DOC" --report "$REPORT" --json
 ```
 ````
 
@@ -100,6 +102,11 @@ In `shared/resources/tests/criteria-drift.test.mjs`, next to the obs #193 test:
    `t.after`) and set its `origin/develop`.
 6. Run `criteria-drift.js --doc <clone doc> --base-from-review develop`. Expect base `reviewed-blob`,
    `changed: []`, reason `clean`.
+
+Second test, in `commit-reviewed-doc.test.mjs`: read `develop-pipeline-step-2-review.md`, take the
+fenced block that calls `commit-reviewed-doc.sh` with `extractBlocks` (`qa-execute-snippets.mjs`),
+substitute `DOC` and `REPORT` and the skill name, run it in a temp repository with the engine on the
+path the block names, and expect `committed`. Removing the call from the document turns it red.
 
 Control: the same flow without step 3 must give base `review-commit` with an unapproved `added`
 entry. That proves the test can see the failure it guards against.

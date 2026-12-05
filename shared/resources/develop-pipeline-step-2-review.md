@@ -215,6 +215,8 @@ done, so its verdict is earned.
 #### develop-story
 - Log in Decisions Log: "review-story skipped — story status is `{status}` and review report exists at `{path}`"
 - Update Pipeline Progress: ✅ review-story (skipped — already reviewed)
+- Run § Commit the Reviewed Document before the skip notice: a reused current report is not committed
+  until it is, and on a resume it answers `already-committed`.
 
 #### develop-task
 - Log in Decisions Log: "review-task skipped — task status is `{status}` and review report exists at `{path}`"
@@ -223,6 +225,8 @@ done, so its verdict is earned.
   A skip on `Planned` that does not record both dates is indistinguishable in the log from the
   status-only skip this row replaced.
 - Update Pipeline Progress: ✅ review-task (skipped — already reviewed)
+- Run § Commit the Reviewed Document before the skip notice: a reused current report is not committed
+  until it is, and on a resume it answers `already-committed`.
 
 **Post skip notice to tracker issue** (non-blocking — skip if `TRACKER_ISSUE` is empty):
 
@@ -464,6 +468,48 @@ deliverable is executed by a reader; a gap in it is a branch, not an omission.
   > `/review-task` never promotes out of `planned`, and filed a report against the wrong cause. The
   > three lines above are the three facts that distinguish "the review failed" from "the review
   > passed and a gate withheld the promotion", which need opposite responses.
+
+---
+
+## Commit the Reviewed Document
+
+Runs on **every path that proceeds to Step 3**: after Handling Findings when the review ran, and from
+§ If Skipping when a current report was reused. A blocking HALT never reaches it. It does not run under
+`--skip review`, which leaves no report.
+
+`record-reviewed-blob.js` stamps the report with the hash of the reviewed document and stores those
+bytes as a loose object. A push does not carry a loose object and gc prunes it, so in any other clone
+the criteria-drift base falls back to the commit that added the report. Step 4 commits the report apart
+from the document, and the document is first committed after Step 3 has edited it, so that commit holds
+the pre-review text and every criterion the review added reads as unapproved drift (obs #193). One
+commit of the document together with its report, made here, makes the stamp name a reachable blob.
+
+```bash
+# INPUTS, substituted into THIS block: every {…}. REPORT is the review report Step 2 already resolved
+# (the highest review.{N}. index, or the report this run wrote): never pick it again with a glob.
+DOC="{task-file | story-file}"; REPORT="{the newest review report}"
+ENGINE=".agents/skills/{develop-task|develop-story}/references/commit-reviewed-doc.sh"
+case "$DOC$REPORT$ENGINE" in *'{'*) echo "HALT: substitute DOC, REPORT and the skill name in ENGINE into this block"; exit 1 ;; esac
+bash "$ENGINE" --doc "$DOC" --report "$REPORT" --json
+```
+
+It commits only the document and the report, and only while the document still hashes to the report's
+stamp. It never stages the implementation report: Step 4 owns that report's first commit (§ "The
+implementation report IS committed here"). Every outcome exits 0, so none of the answers below halts
+the run: the cost of a missing commit is today's fallback. Read `reason` and act:
+
+| `reason` | Meaning | Action |
+| --- | --- | --- |
+| `committed` | both paths committed; `HEAD:<doc>` is the stamped blob | log the commit SHA in the Decisions Log |
+| `already-committed` | `HEAD` already holds both, the document as the stamped blob | log it; nothing to do (a resume) |
+| `stale-stamp` | the document no longer hashes to the stamp | log as an Issue; continue |
+| `no-stamp` | the report carries no single `reviewed_blob` line | log; continue |
+| `no-report` / `no-doc` | an input is missing | log; continue |
+| `git-failed` | the document is not inside a git repository, or a git read failed | log as an Issue; continue |
+| `commit-failed` | `git commit` exited non-zero (a hook refusal) | log git's output as an Issue; continue. Never bypass the hook |
+| `unverified` | committed, but `HEAD:<doc>` is not the stamped blob | log as an Issue; continue |
+
+Log `Reviewed document committed: {reason}` in the Decisions Log.
 
 ---
 
