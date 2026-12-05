@@ -1118,3 +1118,51 @@ test("CR-3 Step 3.5: an id held twice or not at all HALTs before ticked is writt
   assert.match(r.out, HALT_ENTRIES(0, "T1"));
   assert.equal(stateBytes(f), before);
 });
+
+test("P1: the new guards make no network call — gh, curl, wget, ssh and nc are logged, and every refusal and skip path leaves the log empty", (t) => {
+  const f = fixture(t);
+  const bin = join(f.dir, "bin");
+  const log = join(f.dir, "net.log");
+  writeFileSync(log, "");
+  // gh keeps its fixture behaviour but now logs each call; the others fail loudly if reached.
+  copyFileSync(join(bin, "gh"), join(bin, "gh.real"));
+  chmodSync(join(bin, "gh.real"), 0o755);
+  writeFileSync(
+    join(bin, "gh"),
+    `#!/bin/sh\necho "gh $*" >> "${log}"\nexec "$0.real" "$@"\n`,
+  );
+  chmodSync(join(bin, "gh"), 0o755);
+  for (const n of ["curl", "wget", "ssh", "nc"]) {
+    writeFileSync(
+      join(bin, n),
+      `#!/bin/sh\necho "${n} $*" >> "${log}"\nexit 9\n`,
+    );
+    chmodSync(join(bin, n), 0o755);
+  }
+  const calls = () => readFileSync(log, "utf8");
+  // Positive control: the logger records a call, so an empty log below means something.
+  f.sh("gh pr view 7 --json state");
+  assert.match(calls(), /^gh pr view 7/m, "the logger sees a gh call");
+  // Setup, outside the measured window: T1 gets its tick so the reconcile has a write to refuse.
+  assert.equal(f.tick("T1").code, 0);
+  f.merge("T1");
+  f.setEntry("T1", { tickCommit: null });
+  writeFileSync(log, "");
+  // Skip paths: a non-roadmap item at the route and the tick.
+  f.setEntry("T2", { source: "task-registry" });
+  assert.equal(f.sh(f.bind(blocks().route, "T2"), f.wt("T2")).code, 0);
+  assert.equal(f.tick("T2").code, 0);
+  // Refusal paths: an id held twice at the reconcile, the route, the tick and the confirm.
+  dupEntry(f, "T1");
+  assert.equal(f.sh(f.bind(blocks().reconcile, "T1")).code, 1);
+  assert.equal(f.sh(f.bind(blocks().route, "T1"), f.wt("T1")).code, 1);
+  assert.equal(f.tick("T1").code, 1);
+  // The confirm only reaches its write once the item is merged: mark both twins merged.
+  const s = f.state();
+  s.items = s.items.map((x) =>
+    x.id === "T1" ? { ...x, merged: true, ticked: false } : x,
+  );
+  writeState(f, s);
+  assert.equal(f.sh(f.bind(blocks().confirm, "T1")).code, 1);
+  assert.equal(calls(), "", "no network tool was called on any guard path");
+});
