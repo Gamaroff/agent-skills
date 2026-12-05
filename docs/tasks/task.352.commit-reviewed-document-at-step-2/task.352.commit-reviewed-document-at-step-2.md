@@ -388,8 +388,8 @@ skipped). **Completion date:** 2026-12-05. **Deferred work:** none.
 **Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.352.qa.2.commit-reviewed-document-at-step-2.md](./task.352.qa.2.commit-reviewed-document-at-step-2.md) (cycle 2; cycle 1: [task.352.qa.1.commit-reviewed-document-at-step-2.md](./task.352.qa.1.commit-reviewed-document-at-step-2.md))
-- **Gate File**: [task.352.gate.2.commit-reviewed-document-at-step-2.yml](./task.352.gate.2.commit-reviewed-document-at-step-2.yml) (cycle 1: [task.352.gate.1.commit-reviewed-document-at-step-2.yml](./task.352.gate.1.commit-reviewed-document-at-step-2.yml))
+- **Full Report**: [task.352.qa.3.commit-reviewed-document-at-step-2.md](./task.352.qa.3.commit-reviewed-document-at-step-2.md) (cycle 3; earlier: [qa.2](./task.352.qa.2.commit-reviewed-document-at-step-2.md), [qa.1](./task.352.qa.1.commit-reviewed-document-at-step-2.md))
+- **Gate File**: [task.352.gate.3.commit-reviewed-document-at-step-2.yml](./task.352.gate.3.commit-reviewed-document-at-step-2.yml) (earlier: [gate.2](./task.352.gate.2.commit-reviewed-document-at-step-2.yml), [gate.1](./task.352.gate.1.commit-reviewed-document-at-step-2.yml))
 
 ### Test Coverage Summary
 - **Tests Executed**: 50
@@ -398,7 +398,7 @@ skipped). **Completion date:** 2026-12-05. **Deferred work:** none.
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-Cycle 1 found the Step 2 block's unguarded script-path placeholder (T352-QA-1), a missing `jq` making `--json` print nothing (T352-QA-2) and a dash-leading relative path (T352-QA-3); all three were fixed and re-proved by reverting each. Cycle 2 reproduced two medium findings and one low in the same engine file: the work item id is still read through `jq`, so with `jq` absent the commit is made as `docs(work-item)` (T352-QA-4); a `jq` that is present but fails prints nothing (T352-QA-5); and `CDPATH` misdirects a relative path (T352-QA-6). The fix is one move, removing `jq` from the engine.
+Cycle 1 found the Step 2 block's unguarded script-path placeholder (T352-QA-1), a missing `jq` making `--json` print nothing (T352-QA-2) and a dash-leading relative path (T352-QA-3); all three were fixed and re-proved by reverting each. Cycle 2 reproduced two medium findings and one low in the same engine file: the work item id is still read through `jq`, so with `jq` absent the commit is made as `docs(work-item)` (T352-QA-4); a `jq` that is present but fails prints nothing (T352-QA-5); and `CDPATH` misdirects a relative path (T352-QA-6). The fix is one move, removing `jq` from the engine. Cycle 3 closed those and reproduced two more: a hook output over about 128 KB degraded the `--json` answer to the reason alone (T352-QA-7), and a host global `core.hooksPath` turned four tests red (T352-QA-8).
 
 ## Change Log
 
@@ -414,6 +414,8 @@ Cycle 1 found the Step 2 block's unguarded script-path placeholder (T352-QA-1), 
 | 2026-12-05 |         | QA findings fixed — gate CONCERNS (90/100), 1 iteration | qa-fix |
 | 2026-12-05 |         | QA gate CONCERNS (90/100) — 3 findings (2 medium, 1 low) | qa-task |
 | 2026-12-05 |         | QA findings fixed — gate CONCERNS (90/100), 2 iterations | qa-fix |
+| 2026-12-05 |         | QA gate CONCERNS (90/100) — 2 findings (1 medium, 1 low) | qa-task |
+| 2026-12-05 |         | QA findings fixed — gate CONCERNS (90/100), 3 iterations | qa-fix |
 
 <!-- change-log-end -->
 

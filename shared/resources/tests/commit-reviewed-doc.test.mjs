@@ -53,6 +53,9 @@ function fixture(t, { committedDoc = false, stamp = true } = {}) {
   g("config", "user.email", "t@example.com");
   g("config", "user.name", "t");
   g("config", "commit.gpgsign", "false");
+  // A global core.hooksPath would replace this repository's hooks directory and the hook cases below
+  // would never fire their hooks (T352-QA-8); the local value wins over the global one.
+  g("config", "core.hooksPath", join(dir, ".git", "hooks"));
   mkdirSync(join(dir, "docs", "tasks", "task.9.x"), { recursive: true });
   writeFileSync(join(dir, "README.md"), "base\n");
   writeFileSync(join(dir, "other.txt"), "other\n");
@@ -306,6 +309,52 @@ test("--json carries the full answer and the work item id, and jq is never run",
   assert.equal(j.commit, f.g("rev-parse", "HEAD"));
   assert.match(f.g("log", "-1", "--format=%s"), /^docs\(task\.9\): review/);
   assert.equal(existsSync(marker), false, "the engine ran jq");
+});
+
+// T352-QA-7: a hook that prints more than one argument can carry (about 128 KB). The values reach
+// node on stdin, so the whole output arrives and nothing marks the answer as degraded. Control: the
+// same run with a small hook is every `commit-failed` case above.
+test("--json carries a hook output far over the argument limit, whole", (t) => {
+  const f = fixture(t);
+  const hook = join(f.dir, ".git", "hooks", "pre-commit");
+  writeFileSync(
+    hook,
+    '#!/bin/sh\nhead -c 300000 /dev/zero | tr "\\0" x\necho\nexit 1\n',
+  );
+  chmodSync(hook, 0o755);
+  const r = go("bash", f);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.j.reason, "commit-failed");
+  assert.equal(r.j.doc, f.doc);
+  assert.equal(r.j.report, f.report);
+  assert.ok(r.j.detail.length >= 300000, `detail is ${r.j.detail.length} long`);
+  assert.equal(r.j.degraded, undefined);
+});
+
+// The same contract when node cannot run: a reason-only line that says so. A stub `node` that fails
+// stands in for a host without one; the engine needs node for the stamp, so the run ends in
+// no-stamp, and both the stamp reader and the emit path fall through to the fallback.
+test("--json marks the reason-only fallback as degraded when node cannot run", (t) => {
+  const f = fixture(t);
+  const bin = mkdtempSync(join(tmpdir(), "commit-reviewed-doc-stubnode-"));
+  t.after(() => rmSync(bin, { recursive: true, force: true }));
+  writeFileSync(join(bin, "node"), "#!/bin/sh\nexit 1\n");
+  chmodSync(join(bin, "node"), 0o755);
+  const r = spawnSync(
+    "bash",
+    [ENGINE, "--doc", f.doc, "--report", f.report, "--json"],
+    {
+      cwd: tmpdir(),
+      encoding: "utf8",
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+    },
+  );
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout), {
+    reason: "no-stamp",
+    exitCode: 0,
+    degraded: true,
+  });
 });
 
 // T352-QA-6: with CDPATH set, a relative path with no ./ prefix resolved through it, `cd` printed the

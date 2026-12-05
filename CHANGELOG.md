@@ -31,7 +31,8 @@ All notable changes to this project will be documented in this file. Format foll
   drift without it. The Step 2 block refuses an unsubstituted skill name in the script path as well
   as in its two inputs, the engine runs no `jq` (its JSON and the work item id come from `node`, so a
   missing or failing `jq` can neither silence the answer nor turn the commit subject into
-  `docs(work-item)`), and a relative path that starts with a dash, or one that a set `CDPATH` would
+  `docs(work-item)`, and the values reach `node` on stdin, so a hook output past the 128 KB
+  argument limit arrives whole), and a relative path that starts with a dash, or one that a set `CDPATH` would
   redirect, is read as the path it is. `develop-bug` is unchanged: no bug-mode
   reader runs `criteria-drift.js`.
 - **`qa-fix` Step 4 guard looks inside nested gitlinks (task 316).** The gitlink look beneath a

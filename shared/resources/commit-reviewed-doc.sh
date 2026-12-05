@@ -67,15 +67,23 @@ emit() {
     # second tool sits between the outcome and the caller (T352-QA-2, -4, -5). The fallback line
     # carries the reason alone, so the exit-0 contract holds even when node itself cannot run;
     # `reason` is always one of this script's own tokens and needs no escaping.
-    command node -e '
-      const [reason, doc, report, stamp, commit, detail] = process.argv.slice(1);
-      process.stdout.write(JSON.stringify({
-        reason, doc, report,
-        stamp: stamp || null, commit: commit || null, detail: detail || null,
-        exitCode: 0,
-      }) + "\n");
-    ' "$reason" "$DOC" "$REPORT" "$STAMP" "$COMMIT" "$detail" 2>/dev/null \
-      || printf '{"reason":"%s","exitCode":0}\n' "$reason"
+    # The values travel on stdin, NUL-separated, never as arguments: one argument over about 128 KB
+    # cannot be exec-ed (E2BIG), and a verbose hook's output is exactly such a value (T352-QA-7).
+    # The fallback marks itself `degraded`, so it cannot be taken for a full answer.
+    printf '%s\0%s\0%s\0%s\0%s\0%s\0' "$reason" "$DOC" "$REPORT" "$STAMP" "$COMMIT" "$detail" \
+      | command node -e '
+        const chunks = [];
+        process.stdin.on("data", (d) => chunks.push(d)).on("end", () => {
+          const [reason, doc, report, stamp, commit, detail] =
+            Buffer.concat(chunks).toString("utf8").split("\0");
+          process.stdout.write(JSON.stringify({
+            reason, doc, report,
+            stamp: stamp || null, commit: commit || null, detail: detail || null,
+            exitCode: 0,
+          }) + "\n");
+        });
+      ' 2>/dev/null \
+      || printf '{"reason":"%s","exitCode":0,"degraded":true}\n' "$reason"
   else
     echo "commit-reviewed-doc: $reason${detail:+ — $detail}"
   fi
