@@ -5,7 +5,7 @@ type: task
 description: "Close task 336's three develop-batch advisories: the CR-4 test scans every block, the in-PR tick and its reconcile run for roadmap items only, and every per-item run-state write refuses an id that matches no entry or several."
 tags: [develop-batch, tick-in-pr, run-state, qa-residual]
 category: infrastructure
-status: ready-for-review
+status: accepted
 priority: Low
 risk_level: low
 created: 2026-12-03
@@ -13,11 +13,13 @@ updated: 2026-12-05
 assignee: Claude
 estimated_effort_hours: 8
 github_issue: 1006
+completed_date: 2026-12-05
+pr_number: 1031
 ---
 
 # Technical Task: develop-batch in-PR tick hardening
 
-**Status:** Ready for Review
+**Status:** Accepted
 **GitHub Issue**: [#1006](https://github.com/Gamaroff/agent-skills/issues/1006)
 
 ---
@@ -291,18 +293,33 @@ None.
 ### Key Findings
 No blocking issues. One advisory, low-confidence reviewer finding: the Step 3.5 in-task-pr confirm block is not gated on the item source. It is latent while `--batch` selects roadmap items only, and is recorded in the gate's future recommendations.
 
-## Change Log
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+**QA Report**: `task.349.qa.1.develop-batch-in-pr-tick-hardening.md`, gate `task.349.gate.1.develop-batch-in-pr-tick-hardening.yml` — PASS, 100/100.
+
+✅ **Success criteria:** F1, F2, F3, P1, Q1, Q2 and M1 met. P1 was a run-1 gap, closed by the test added in `c1e321431` (a guard path that calls `gh`, `curl`, `wget`, `ssh` or `nc` turns it red).
+✅ **PR:** #1031, CI reading 1 SUCCESS over 6 checks; PR review report APPROVE.
+✅ **Documentation:** `CHANGELOG.md` cites `(task 349)`.
+⚠️ **Security:** the engine ran no probe candidates, because no probe form can reach the guards. The owner overrode that FAIL, naming `tick-in-pr-batch-blocks.test.mjs` (30/30, the shipped blocks run against real repositories) as the execution evidence. The record is in the DoD file.
+⚠️ **Compliance:** not applicable.
+
+**Detailed Verification Log:** See `task.349.dod.2.develop-batch-in-pr-tick-hardening.md`. Run 1 (`task.349.dod.1.*`) is kept as history: it ended on two gaps.
+
+**Task marked as ACCEPTED on:** 2026-12-05
 
 <!-- change-log-start -->
+## Change Log
 
-| Date       | Version | Description   | Author      |
-| ---------- | ------- | ------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-03 | 1.0     | Initial draft | create-task |
 | 2026-12-05 | 1.1     | Review passed (9/10) — no changes required; two optional test-quality notes in the review report | review-task |
 | 2026-12-05 |         | Status → ready-for-development | review-task |
 | 2026-12-05 |         | Implemented CR-1, CR-2, CR-3 in develop-batch SKILL.md and the block test; mutation-proved; CI=true gate 9575 pass / 0 fail. Status → ready-for-review | develop-task |
 | 2026-12-05 |         | QA gate PASS (100/100) — 0 findings, 1 advisory | qa-task |
-
+| 2026-12-05 | 1.2 | DoD passed — accepted (PR #1031); one owner override recorded in the DoD | finalise |
 <!-- change-log-end -->
 
 ## Progress Tracking
