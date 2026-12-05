@@ -21,6 +21,9 @@
 # Output: one line, or with --json one object {reason, doc, report, stamp, commit, detail, exitCode}.
 # Run it from anywhere: every git call is anchored to the document's own repository.
 set -u
+# A set CDPATH makes `cd` print the directory it found and can resolve a relative path to another
+# tree (T352-QA-6). Every cd below means "this path, here".
+unset CDPATH
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 DOC=""
@@ -59,19 +62,20 @@ COMMIT=""
 # emit <reason> [detail] — print the outcome and exit 0.
 emit() {
   local reason=$1 detail=${2:-}
-  if [ "$JSON" -eq 1 ] && ! command -v jq >/dev/null 2>&1; then
-    # No jq to build the object (T352-QA-2): the exit-0 contract still carries the reason. `reason`
-    # is one of this script's own tokens, so it needs no escaping; the free-text fields are left out
-    # rather than hand-escaped.
-    printf '{"reason":"%s","exitCode":0,"detail":"jq is not installed: doc, report, stamp, commit and the detail are omitted"}\n' "$reason"
-  elif [ "$JSON" -eq 1 ]; then
-    jq -n --arg reason "$reason" --arg doc "$DOC" --arg report "$REPORT" \
-      --arg stamp "$STAMP" --arg commit "$COMMIT" --arg detail "$detail" \
-      '{reason: $reason, doc: $doc, report: $report,
-        stamp: (if $stamp == "" then null else $stamp end),
-        commit: (if $commit == "" then null else $commit end),
-        detail: (if $detail == "" then null else $detail end),
-        exitCode: 0}'
+  if [ "$JSON" -eq 1 ]; then
+    # The object is built by node, which this script already needs for the stamp and the id: no
+    # second tool sits between the outcome and the caller (T352-QA-2, -4, -5). The fallback line
+    # carries the reason alone, so the exit-0 contract holds even when node itself cannot run;
+    # `reason` is always one of this script's own tokens and needs no escaping.
+    command node -e '
+      const [reason, doc, report, stamp, commit, detail] = process.argv.slice(1);
+      process.stdout.write(JSON.stringify({
+        reason, doc, report,
+        stamp: stamp || null, commit: commit || null, detail: detail || null,
+        exitCode: 0,
+      }) + "\n");
+    ' "$reason" "$DOC" "$REPORT" "$STAMP" "$COMMIT" "$detail" 2>/dev/null \
+      || printf '{"reason":"%s","exitCode":0}\n' "$reason"
   else
     echo "commit-reviewed-doc: $reason${detail:+ — $detail}"
   fi
@@ -122,7 +126,15 @@ if git -C "$TOP" diff --quiet HEAD -- "$REL_DOC" "$REL_REPORT" 2>/dev/null \
 fi
 
 # The work item's id, from its file name by doc-id.js (never a hand-written pattern).
-ID=$(command node "$HERE/doc-id.js" parse "$DOC_BASE" --json 2>/dev/null | jq -r '.id // empty' 2>/dev/null)
+ID=$(command node "$HERE/doc-id.js" parse "$DOC_BASE" --json 2>/dev/null | command node -e '
+  let s = "";
+  process.stdin.on("data", (d) => (s += d)).on("end", () => {
+    try {
+      const j = JSON.parse(s);
+      process.stdout.write(j && typeof j.id === "string" ? j.id : "");
+    } catch {}
+  });
+' 2>/dev/null)
 [ -n "$ID" ] || ID="work-item"
 
 git -C "$TOP" add -- "$REL_DOC" "$REL_REPORT" 2>/dev/null || emit git-failed "git add failed"

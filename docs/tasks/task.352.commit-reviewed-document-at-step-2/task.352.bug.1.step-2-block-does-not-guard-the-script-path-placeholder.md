@@ -4,7 +4,7 @@
 **Bug ID**: TASK-352-BUG-1
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer (code review CR-1)
 **Date Found**: 2026-12-05
 
@@ -63,3 +63,4 @@ Bind the path to a variable beside DOC and REPORT, include it in the `case` guar
 | ---------- | ------------ | ---------- | -------------------------------------- |
 | 2026-12-05 | New          | QA         | Found by code review CR-1              |
 | 2026-12-05 | Ready for QA | qa-fix     | Fix implemented in QA cycle 1 fix pass |
+| 2026-12-05 | Closed | QA | Verified in QA cycle 2: the guard test is red with the guard reverted and green with it |

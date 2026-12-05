@@ -29,8 +29,10 @@ All notable changes to this project will be documented in this file. Format foll
   `no-doc`, `git-failed`, `commit-failed`, `unverified`); a hook refusal is reported, never bypassed.
   A fresh-clone test reads base `reviewed-blob` with the commit and `review-commit` with unapproved
   drift without it. The Step 2 block refuses an unsubstituted skill name in the script path as well
-  as in its two inputs, the engine answers `--json` with a reason even when `jq` is missing, and a
-  relative path that starts with a dash is read as a path. `develop-bug` is unchanged: no bug-mode
+  as in its two inputs, the engine runs no `jq` (its JSON and the work item id come from `node`, so a
+  missing or failing `jq` can neither silence the answer nor turn the commit subject into
+  `docs(work-item)`), and a relative path that starts with a dash, or one that a set `CDPATH` would
+  redirect, is read as the path it is. `develop-bug` is unchanged: no bug-mode
   reader runs `criteria-drift.js`.
 - **`qa-fix` Step 4 guard looks inside nested gitlinks (task 316).** The gitlink look beneath a
   changed directory judged one level: a gitlink inside a checked-out gitlink was never listed, so an

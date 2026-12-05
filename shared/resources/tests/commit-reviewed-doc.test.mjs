@@ -14,11 +14,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
-  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -80,10 +80,11 @@ function fixture(t, { committedDoc = false, stamp = true } = {}) {
 }
 
 /** Run the engine from a caller shell and a foreign cwd; return { status, j }. */
-function run(shell, args, cwd = tmpdir()) {
+function run(shell, args, cwd = tmpdir(), env = process.env) {
   const r = spawnSync(shell, ["-c", 'bash "$0" "$@"', ENGINE, ...args], {
     cwd,
     encoding: "utf8",
+    env,
   });
   let j = null;
   try {
@@ -275,42 +276,60 @@ for (const shell of SHELLS) {
   });
 }
 
-// T352-QA-2: with jq absent, --json used to print nothing and exit 0. A PATH that holds the tools the
-// engine needs and no jq reproduces it; the control (jq on PATH) is every `committed` case above.
-test("--json still carries the reason when jq is not installed", (t) => {
+// T352-QA-2, -4, -5: the engine never runs jq. A jq that is missing printed nothing, one that is
+// present and failing printed nothing, and the id read through it fell back to `work-item`. The
+// stub is the worst jq there is (junk on stdout, exit 3) and leaves a marker when it is run; the
+// engine must still answer in full, name the work item in the commit subject, and never call it.
+test("--json carries the full answer and the work item id, and jq is never run", (t) => {
   const f = fixture(t);
-  const bin = mkdtempSync(join(tmpdir(), "commit-reviewed-doc-nojq-"));
+  const bin = mkdtempSync(join(tmpdir(), "commit-reviewed-doc-stubjq-"));
   t.after(() => rmSync(bin, { recursive: true, force: true }));
-  for (const tool of [
-    "git",
-    "node",
-    "bash",
-    "sh",
-    "dirname",
-    "basename",
-    "cat",
-  ]) {
-    const found = spawnSync("bash", ["-c", `command -v ${tool}`], {
-      encoding: "utf8",
-    }).stdout.trim();
-    assert.ok(found, `${tool} must exist on the host`);
-    symlinkSync(found, join(bin, tool));
-  }
+  const marker = join(bin, "jq-was-run");
+  writeFileSync(
+    join(bin, "jq"),
+    `#!/bin/sh\ntouch "${marker}"\necho BROKEN\nexit 3\n`,
+  );
+  chmodSync(join(bin, "jq"), 0o755);
   const r = spawnSync(
     "bash",
     [ENGINE, "--doc", f.doc, "--report", f.report, "--json"],
     {
       cwd: tmpdir(),
       encoding: "utf8",
-      env: { PATH: bin, HOME: process.env.HOME },
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
     },
   );
   assert.equal(r.status, 0, r.stderr);
   const j = JSON.parse(r.stdout);
   assert.equal(j.reason, "committed");
   assert.equal(j.exitCode, 0);
-  assert.match(j.detail, /jq is not installed/);
+  assert.equal(j.commit, f.g("rev-parse", "HEAD"));
+  assert.match(f.g("log", "-1", "--format=%s"), /^docs\(task\.9\): review/);
+  assert.equal(existsSync(marker), false, "the engine ran jq");
 });
+
+// T352-QA-6: with CDPATH set, a relative path with no ./ prefix resolved through it, `cd` printed the
+// directory it found, and the run ended in a git-failed that named the wrong cause. The decoy tree
+// holds the same relative directory, so a lookup through CDPATH lands somewhere else.
+for (const shell of SHELLS) {
+  test(`[${shell}] a set CDPATH does not redirect a relative path`, (t) => {
+    const f = fixture(t);
+    const decoy = mkdtempSync(join(tmpdir(), "commit-reviewed-doc-cdpath-"));
+    t.after(() => rmSync(decoy, { recursive: true, force: true }));
+    mkdirSync(join(decoy, "docs", "tasks", "task.9.x"), { recursive: true });
+    const r = run(
+      shell,
+      ["--doc", REL_DOC, "--report", REL_REPORT, "--json"],
+      f.dir,
+      { ...process.env, CDPATH: decoy },
+    );
+    assert.equal(r.j.reason, "committed", r.stdout);
+    assert.deepEqual(
+      f.g("show", "--name-only", "--format=", "HEAD").split("\n").sort(),
+      [REL_DOC, REL_REPORT].sort(),
+    );
+  });
+}
 
 // ── the Step 2 call itself, extracted from the shipped document ───────────────
 

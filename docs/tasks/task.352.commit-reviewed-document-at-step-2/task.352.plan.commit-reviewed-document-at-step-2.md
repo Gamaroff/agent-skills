@@ -22,7 +22,8 @@ clone.
 ### Phase 1: `shared/resources/commit-reviewed-doc.sh`
 
 Shape it on the other shared engines: `set -u`, a `usage()` that exits 2, `--json` output built with
-`jq -n`, and every non-usage outcome exits 0.
+`node` (the engine already needs it for the stamp and the id; it runs no `jq`, so a missing or failing `jq` cannot silence
+the answer), and every non-usage outcome exits 0.
 
 ```bash
 # commit-reviewed-doc.sh --doc <document> --report <review report> [--json]
