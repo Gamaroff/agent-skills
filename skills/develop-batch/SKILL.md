@@ -191,9 +191,21 @@ independently via its own Phase 0b machinery.
    MAIN=$(pwd -P)
    REFS="$MAIN/.agents/skills/develop-batch/references"
    STATE_FILE="$MAIN/.claude/state/develop-batch.state.json"
+   # One entry per id before any write (task.349): an id matching none or several would lose or double it.
+   one_entry() { local n; n=$(jq --arg id "$ID" '[.items[] | select(.id == $id)] | length' "$STATE_FILE") && [ "$n" = 1 ] \
+     || { echo "HALT: run state holds ${n:-?} entries for $ID — nothing written"; return 1; }; }
+   # Only a roadmap-sourced item has a roadmap row to tick (task.349). A run state written before
+   # `source` existed has none, and every such item was roadmap-sourced, hence the default.
    jq -r '.items[]
        | select((.ticked // false) != true and (.halted // false) != true
-                and (.merged // false) != true and .prNumber != null and (.dir // "") != "")
+                and (.merged // false) != true and .prNumber != null and (.dir // "") != ""
+                and (.source // "roadmap") != "roadmap")
+       | "\(.id): not reconciled — source \(.source) is not roadmap"' "$STATE_FILE" \
+     || { echo "HALT: the run state could not be read"; exit 1; }
+   jq -r '.items[]
+       | select((.ticked // false) != true and (.halted // false) != true
+                and (.merged // false) != true and .prNumber != null and (.dir // "") != ""
+                and (.source // "roadmap") == "roadmap")
        | [.id, .prNumber, .branch, .dir] | @tsv' "$STATE_FILE" > "$STATE_FILE.items" \
      || { rm -f "$STATE_FILE.items"; echo "HALT: the run state could not be read"; exit 1; }
    while IFS="$(printf '\t')" read -r ID PR BRANCH DIR; do
@@ -206,12 +218,14 @@ independently via its own Phase 0b machinery.
        0:none) echo "$ID: no tick on $BRANCH" ;;
        0:on-branch|0:on-branch-unpushed)
          SHA=$(printf '%s' "$ANSWER" | jq -r '.sha')
+         one_entry || { rm -f "$STATE_FILE.items"; exit 1; }
          jq --arg id "$ID" --arg s "$SHA" '(.items[] | select(.id == $id) | .tickCommit) = $s' \
            "$STATE_FILE" > "$STATE_FILE.tmp" && mv "$STATE_FILE.tmp" "$STATE_FILE" \
            || { rm -f "$STATE_FILE.tmp" "$STATE_FILE.items"; echo "HALT: tickCommit could not be recorded for $ID"; exit 1; }
          echo "$ID: reconciled — tick $SHA on $BRANCH ($REASON)" ;;
        *)
          # uncommitted, unknown or no answer: this item halts, the batch does not (Step 2's rule).
+         one_entry || { rm -f "$STATE_FILE.items"; exit 1; }
          jq --arg id "$ID" '(.items[] | select(.id == $id)) |= (.halted = true | .haltKind = "tick-reconcile")' \
            "$STATE_FILE" > "$STATE_FILE.tmp" && mv "$STATE_FILE.tmp" "$STATE_FILE" \
            || { rm -f "$STATE_FILE.tmp" "$STATE_FILE.items"; echo "HALT: $ID could not be marked halted"; exit 1; }
@@ -578,17 +592,27 @@ merge gate (Step 3) and acceptance record (Step 4) verbatim per item:
    First the route. `{prBase}` is the item PR's `baseRefName`:
    ```bash
    # develop-batch Step 3.1a, in-PR tick: route. INPUTS, substituted into THIS block: every {…}.
-   PR_BASE="{prBase}"; BASE="{baseBranch}"
-   case "$PR_BASE$BASE" in *'{'*) echo "HALT: PR_BASE and BASE must be substituted into this block"; exit 1 ;; esac
+   PR_BASE="{prBase}"; BASE="{baseBranch}"; ID="{id}"
+   case "$PR_BASE$BASE$ID" in *'{'*) echo "HALT: PR_BASE, BASE and ID must be substituted into this block"; exit 1 ;; esac
    GCD=$(git rev-parse --path-format=absolute --git-common-dir) && [ -n "$GCD" ] && MAIN=$(cd "$GCD/.." && pwd -P) \
      || { echo "HALT: the main tree could not be found"; exit 1; }
+   STATE_FILE="$MAIN/.claude/state/develop-batch.state.json"
+   # Only a roadmap-sourced item has a roadmap row to tick in its PR (task.349). The default is for a run
+   # state written before `source` existed: every such item was roadmap-sourced.
+   N=$(jq --arg id "$ID" '[.items[] | select(.id == $id)] | length' "$STATE_FILE") && [ "$N" = 1 ] \
+     || { echo "HALT: run state holds ${N:-?} entries for $ID — nothing written"; exit 1; }
+   SRC=$(jq -r --arg id "$ID" '.items[] | select(.id == $id) | .source // "roadmap"' "$STATE_FILE") \
+     || { echo "HALT: the run state could not be read"; exit 1; }
+   [ "$SRC" = roadmap ] \
+     || { echo "SKIP: $ID is $SRC-sourced — no in-PR tick; Step 5 ticks it after the merge"; exit 0; }
    command node "$MAIN/.agents/skills/develop-batch/references/tick-in-pr.js" route --tick-via in-task-pr \
      --skill develop-batch --pr-base "$PR_BASE" --base "$BASE" --json \
      || { echo "HALT: tick-in-pr.js route failed"; exit 1; }
    ```
    `in-task-pr` → run the tick block below. `pr` → log its `why` verbatim, skip it, and tick after
    the merge through the `pr` route (item 5). A batch PR always targets `<baseBranch>` (bug.18), so
-   `pr` here means the PR's base was misread.
+   `pr` here means the PR's base was misread. A `SKIP:` line → the item is not roadmap-sourced: run no
+   tick block, go straight to item 2, and tick it after the merge through Step 5's arm for its source.
 
    Then the tick block. First write the main tree's `.claude/state/tick-change.md` and
    `.claude/state/tick-note.md` with the Write tool, exactly as `develop-next` Step 4's roadmap arm
@@ -617,6 +641,15 @@ merge gate (Step 3) and acceptance record (Step 4) verbatim per item:
    REFS="$MAIN/.agents/skills/develop-batch/references"
    STATE_FILE="$MAIN/.claude/state/develop-batch.state.json"
    NOTE="$MAIN/.claude/state/tick-note.md"; CHANGE="$MAIN/.claude/state/tick-change.md"
+   # One entry per id, checked before anything is committed or pushed (task.349): an id matching none or
+   # several would lose or double the tickCommit write at the end. Only a roadmap-sourced item has a row
+   # to tick; a state written before `source` existed has none, and every such item was roadmap-sourced.
+   N=$(jq --arg id "$ID" '[.items[] | select(.id == $id)] | length' "$STATE_FILE") && [ "$N" = 1 ] \
+     || { echo "HALT: run state holds ${N:-?} entries for $ID — nothing written"; exit 1; }
+   SRC=$(jq -r --arg id "$ID" '.items[] | select(.id == $id) | .source // "roadmap"' "$STATE_FILE") \
+     || { echo "HALT: the run state could not be read"; exit 1; }
+   [ "$SRC" = roadmap ] \
+     || { echo "SKIP: $ID is $SRC-sourced — no in-PR tick; Step 5 ticks it after the merge"; exit 0; }
    [ "$(git rev-parse --abbrev-ref HEAD)" = "$BRANCH" ] \
      || { echo "HALT: this is not $ID's worktree — HEAD is not $BRANCH; run the block in the item's worktree"; exit 1; }
    [ -z "$(git status --porcelain --untracked-files=no)" ] \
@@ -848,6 +881,9 @@ merge gate (Step 3) and acceptance record (Step 4) verbatim per item:
    [ "$(git rev-parse --abbrev-ref HEAD)" = "$BRANCH" ] \
      || { echo "HALT: this is not $ID's worktree — HEAD is not $BRANCH"; exit 1; }
    ITEM_Q='.items[] | select(.id == $id)'
+   # One entry per id before each write (task.349): an id matching none or several would lose or double it.
+   one_entry() { local n; n=$(jq --arg id "$ID" '[.items[] | select(.id == $id)] | length' "$STATE_FILE") && [ "$n" = 1 ] \
+     || { echo "HALT: run state holds ${n:-?} entries for $ID — nothing written"; return 1; }; }
    SHA=$(jq -r --arg id "$ID" "$ITEM_Q | .tickCommit // empty" "$STATE_FILE")
    [ -n "$SHA" ] || { echo "HALT: the merge was refused and no tick commit is recorded for $ID"; exit 1; }
    ANSWER=$(command node "$REFS/tick-in-pr.js" refusal --pr "$PR" --base "$BASE" --file "$FILE" \
@@ -860,6 +896,7 @@ merge gate (Step 3) and acceptance record (Step 4) verbatim per item:
    [ "$(jq -r --arg id "$ID" "$ITEM_Q | .tickRetried // false" "$STATE_FILE")" != true ] \
      || { echo "HALT: refused again, and $ID's one automatic re-tick is already spent (tickRetried: true) — the owner resolves the branch"; exit 1; }
    # Spend the retry BEFORE acting on it, so a crash cannot spend it twice.
+   one_entry || exit 1
    jq --arg id "$ID" "($ITEM_Q | .tickRetried) = true" "$STATE_FILE" > "$STATE_FILE.tmp" && mv "$STATE_FILE.tmp" "$STATE_FILE" \
      || { rm -f "$STATE_FILE.tmp"; echo "HALT: tickRetried could not be recorded"; exit 1; }
    command node "$REFS/tick-in-pr.js" drop --commit "$SHA" --file "$FILE" "${LF_ARGS[@]}" --json \
@@ -870,6 +907,7 @@ merge gate (Step 3) and acceptance record (Step 4) verbatim per item:
    # Pinned to the tick commit: the PR head the platform just refused, so origin is expected to hold it (QA cycle 3).
    [ "$(bash "$REFS/push-policy.sh" --site tick-in-pr)" = defer ] || git push -q --force-with-lease="$BRANCH:$SHA" origin "HEAD:$BRANCH" \
      || { echo "HALT: the rebased branch could not be pushed. If origin/$BRANCH still holds $SHA (a network or auth failure), the owner runs git push --force-with-lease=$BRANCH:$SHA origin HEAD:$BRANCH and re-runs, and the tick block then re-ticks; if that is refused too, someone pushed, and their commits need review first"; exit 1; }
+   one_entry || exit 1
    jq --arg id "$ID" "($ITEM_Q | .tickCommit) = null" "$STATE_FILE" > "$STATE_FILE.tmp" && mv "$STATE_FILE.tmp" "$STATE_FILE" \
      || { rm -f "$STATE_FILE.tmp"; echo "HALT: tickCommit could not be cleared"; exit 1; }
    echo "RETICK: rebased onto origin/$BASE without the tick"
@@ -929,6 +967,9 @@ merge gate (Step 3) and acceptance record (Step 4) verbatim per item:
    REASON=$(printf '%s' "$OUT" | jq -r '.reason // empty' 2>/dev/null)
    case "$RC:$REASON" in
      0:already)
+       # One entry per id before the write (task.349): an id matching none or several would lose or double it.
+       N=$(jq --arg id "$ID" '[.items[] | select(.id == $id)] | length' "$STATE_FILE") && [ "$N" = 1 ] \
+         || { echo "HALT: run state holds ${N:-?} entries for $ID — nothing written"; exit 1; }
        jq --arg id "$ID" '(.items[] | select(.id == $id) | .ticked) = true' "$STATE_FILE" > "$STATE_FILE.tmp" \
          && mv "$STATE_FILE.tmp" "$STATE_FILE" \
          || { rm -f "$STATE_FILE.tmp"; echo "HALT: ticked could not be recorded for $ID"; exit 1; }

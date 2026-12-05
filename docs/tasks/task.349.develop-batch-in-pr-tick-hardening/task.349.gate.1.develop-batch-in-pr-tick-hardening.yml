@@ -1,0 +1,58 @@
+schema: 2
+task: 'task.349.develop-batch-in-pr-tick-hardening'
+task_title: 'develop-batch in-PR tick hardening (CR-1 to CR-3 from task 336 QA)'
+gate: PASS
+status_reason: 'All three fixes are present, each held by a committed test that went red under its mutation. The block test is 29/29 and the CI=true remote gate was 9575 pass / 0 fail. One advisory, low-confidence finding (Step 3.5 is not source-gated) is recorded for follow-up and does not gate.'
+reviewer: 'QA Engineer'
+head: '6a481d7e99ad122ef2f544c69865062b342e5c72'
+updated: '2026-12-05T18:18:07Z'
+
+top_issues: []
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 29
+  phases_verified: '4/4'
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    escaped: 0
+    boundary: internal
+    internal_reason: 'The only inputs of the new guards (the one_entry helper, the SRC source check and the inline N guard in skills/develop-batch/SKILL.md) are the run-state file develop-batch itself writes and the id it substitutes. No corpus sink models a run-state file. The hostile shapes (an id held twice, an id held by none, a non-roadmap source, a state that gains a twin mid-block) are executed by the committed block test against the blocks as written, and each guard was mutation-proved. Candidates named: one_entry, the SRC check, the inline N guard.'
+    boundary_signals: []
+    notes: 'No new attack surface; the guards only refuse to write. Executed evidence is the committed block test, not the probe engine, hence reasoned.'
+  performance:
+    status: PASS
+    notes: 'Local jq reads only; no network call or CI wait added.'
+  reliability:
+    status: PASS
+    notes: 'A bad or duplicate id now HALTs before any write, commit or push, where it used to exit 0 with the write lost or doubled. A run state with no source field is still read as roadmap, so a legacy state keeps working.'
+  maintainability:
+    status: PASS
+    notes: 'One helper per block rather than inline copies in the reconcile and refusal blocks. The helper reads $ID, since fenced-bash-positional-params forbids positional tokens in SKILL.md blocks.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'The Step 3.5 in-task-pr confirm block is not gated on the item source, unlike the Step 3.1a route and tick this task gated. Today --batch selects roadmap items only, so it is latent. When a registry-aware batch lands, a non-roadmap item would reach roadmap-tick.js --check and HALT. Add the same source check, or state that the block is roadmap-only. Reviewer finding CR-1, medium severity, low confidence; QA did not reproduce it, so it stays advisory.'
+      refs: ['skills/develop-batch/SKILL.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []
