@@ -5,11 +5,11 @@ type: task
 description: "Close task 336's three develop-batch advisories: the CR-4 test scans every block, the in-PR tick and its reconcile run for roadmap items only, and every per-item run-state write refuses an id that matches no entry or several."
 tags: [develop-batch, tick-in-pr, run-state, qa-residual]
 category: infrastructure
-status: planned
+status: ready-for-development
 priority: Low
 risk_level: low
 created: 2026-12-03
-updated: 2026-12-03
+updated: 2026-12-05
 assignee: Claude
 estimated_effort_hours: 8
 github_issue: 1006
@@ -17,7 +17,7 @@ github_issue: 1006
 
 # Technical Task: develop-batch in-PR tick hardening
 
-**Status:** Planned
+**Status:** Ready for Development
 **GitHub Issue**: [#1006](https://github.com/Gamaroff/agent-skills/issues/1006)
 
 ---
@@ -277,6 +277,8 @@ None.
 | Date       | Version | Description   | Author      |
 | ---------- | ------- | ------------- | ----------- |
 | 2026-12-03 | 1.0     | Initial draft | create-task |
+| 2026-12-05 | 1.1     | Review passed (9/10) — no changes required; two optional test-quality notes in the review report | review-task |
+| 2026-12-05 |         | Status → ready-for-development | review-task |
 
 <!-- change-log-end -->
 
