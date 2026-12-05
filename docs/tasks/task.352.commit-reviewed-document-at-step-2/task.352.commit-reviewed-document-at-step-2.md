@@ -5,7 +5,7 @@ type: task
 description: "Make the review stamp portable: the develop pipelines commit the task or story document together with its review report at the end of Step 2, before Step 3 edits it, so the reviewed_blob stamp names a reachable blob in every clone, not only the one that ran the review."
 tags: [develop-task, develop-story, review, criteria-drift, reviewed-blob, observation-193]
 category: infrastructure
-status: ready-for-review
+status: accepted
 priority: Medium
 risk_level: low
 created: 2026-12-03
@@ -13,11 +13,13 @@ updated: 2026-12-05
 assignee: Claude
 estimated_effort_hours: 4
 github_issue: 1018
+completed_date: 2026-12-05
+pr_number: 1030
 ---
 
 # Technical Task: Commit the reviewed document with its review report at the end of Step 2
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.352.review.1.commit-reviewed-document-at-step-2.md` implemented 2026-12-05
 **GitHub Issue**: [#1018](https://github.com/Gamaroff/agent-skills/issues/1018)
 
@@ -377,7 +379,7 @@ document); `criteria-drift.test.mjs` holds the fresh-clone test and its control,
 `review-commit` with unapproved drift when the commit is absent. Five mutations were each run and each
 turned its named test red: the stamp comparison, staging more than the two paths, skipping the commit,
 the post-check, and the Step 2 call. The fast gate passed on the LAN server (9561 passed, 0 failed, 3
-skipped). **Completion date:** 2026-12-05. **Deferred work:** none.
+skipped). **Completion date:** 2026-12-05. **Deferred work:** none at implementation; two low QA findings were carried later, see `## Deferred Work`.
 
 ## QA Testing Results
 
@@ -405,12 +407,35 @@ Cycle 1 found the Step 2 block's unguarded script-path placeholder (T352-QA-1), 
 - **T352-QA-9** (LOW) — carried to gate 4 `recommendations.future` (route 2b, cycle 4): `emit` prints a second, degraded JSON line when `node` prints its object and then exits non-zero (reproduced with a stub only)
 - **T352-QA-10** (LOW) — carried to gate 4 `recommendations.future` (route 2b, cycle 4): the Step 2 block's `ENGINE` path is relative to the working directory, so another directory exits 127 with no JSON
 
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.352.qa.4.commit-reviewed-document-at-step-2.md`
+**Gate File**: `task.352.gate.4.commit-reviewed-document-at-step-2.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100
+
+All Definition of Done criteria have been verified:
+
+✅ **Acceptance Criteria:** All 10 success criteria met (#7 to #9 graded from CI reading 1)
+✅ **Tests:** 33 engine tests and 21 criteria-drift tests, run per PR by `npm test`; every § 8 mutation turned its named test red
+✅ **PR Review:** PR #1030, Step 5c verdict APPROVE (`task.352.pr-review.1.commit-reviewed-document-at-step-2.md`)
+✅ **Documentation:** Step 2 section added to the shared step document, bundled into both pipelines; CHANGELOG cites (task 352)
+✅ **Security Review:** PASS — the stale-stamp guard was probed (4 executed, 0 reproduced)
+⚠️ **Compliance Review:** NOT_APPLICABLE — internal developer tooling
+✅ **CI:** reading 1 SUCCESS at `94cbf2fc70d8`
+
+**Detailed Verification Log:** See `task.352.dod.1.commit-reviewed-document-at-step-2.md` for complete verification evidence and timestamps.
+
+**Task marked as ACCEPTED on:** 2026-12-05
+<!-- change-log-start -->
 ## Change Log
 
-<!-- change-log-start -->
-
-| Date       | Version | Description                                                                 | Author      |
-| ---------- | ------- | --------------------------------------------------------------------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-03 | 1.0     | Initial draft — portable follow-up to observation #193 (after PR #1016)     | create-task |
 | 2026-12-05 | 1.1     | Review passed (8/10) — added the extracted-block test for the Step 2 call, the `git-failed` reason, and the list of tests that read the Step 2 document | review-task |
 | 2026-12-05 |         | Status → ready-for-development                                              | review-task |
@@ -422,7 +447,7 @@ Cycle 1 found the Step 2 block's unguarded script-path placeholder (T352-QA-1), 
 | 2026-12-05 |         | QA gate CONCERNS (90/100) — 2 findings (1 medium, 1 low) | qa-task |
 | 2026-12-05 |         | QA findings fixed — gate CONCERNS (90/100), 3 iterations | qa-fix |
 | 2026-12-05 |         | QA gate PASS (100/100) — 2 low findings carried to recommendations.future (route 2b) | qa-task |
-
+| 2026-12-05 | 1.2 | DoD passed — accepted (PR #1030) | finalise |
 <!-- change-log-end -->
 
 ## Progress Tracking

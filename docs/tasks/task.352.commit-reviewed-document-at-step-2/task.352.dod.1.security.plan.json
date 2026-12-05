@@ -1,0 +1,18 @@
+[
+  {
+    "argv": [
+      "--sink",
+      "filename",
+      "--entry",
+      "shell-argv:shared/resources/commit-reviewed-doc.sh",
+      "--argv",
+      "[\"--doc\",\"{input}\",\"--report\",\"report.md\"]",
+      "--fixture-setup",
+      "shared/resources/tests/fixtures/security-probe/setup-git-repo.sh",
+      "--name",
+      "stale-stamp guard"
+    ],
+    "cases_file": "task.352.dod.1.security.cases.json",
+    "cases_sha256": "984fce50d19bf92a48de792106fc55638ade2949ce1744890bf3b2cdce8a130f"
+  }
+]
