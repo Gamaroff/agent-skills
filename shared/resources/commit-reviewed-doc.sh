@@ -59,7 +59,12 @@ COMMIT=""
 # emit <reason> [detail] — print the outcome and exit 0.
 emit() {
   local reason=$1 detail=${2:-}
-  if [ "$JSON" -eq 1 ]; then
+  if [ "$JSON" -eq 1 ] && ! command -v jq >/dev/null 2>&1; then
+    # No jq to build the object (T352-QA-2): the exit-0 contract still carries the reason. `reason`
+    # is one of this script's own tokens, so it needs no escaping; the free-text fields are left out
+    # rather than hand-escaped.
+    printf '{"reason":"%s","exitCode":0,"detail":"jq is not installed: doc, report, stamp, commit and the detail are omitted"}\n' "$reason"
+  elif [ "$JSON" -eq 1 ]; then
     jq -n --arg reason "$reason" --arg doc "$DOC" --arg report "$REPORT" \
       --arg stamp "$STAMP" --arg commit "$COMMIT" --arg detail "$detail" \
       '{reason: $reason, doc: $doc, report: $report,
@@ -76,10 +81,12 @@ emit() {
 [ -f "$DOC" ] || emit no-doc
 [ -f "$REPORT" ] || emit no-report
 
-DOC_DIR=$(cd "$(dirname "$DOC")" && pwd -P) || emit git-failed "cannot enter the document's directory"
-REPORT_DIR=$(cd "$(dirname "$REPORT")" && pwd -P) || emit git-failed "cannot enter the report's directory"
-DOC_BASE=$(basename "$DOC")
-REPORT_BASE=$(basename "$REPORT")
+# `--` throughout: a relative path that starts with a dash is an option to dirname and basename
+# otherwise, and `cd ""` then succeeds without moving (T352-QA-3).
+DOC_DIR=$(cd "$(dirname -- "$DOC")" && pwd -P) || emit git-failed "cannot enter the document's directory"
+REPORT_DIR=$(cd "$(dirname -- "$REPORT")" && pwd -P) || emit git-failed "cannot enter the report's directory"
+DOC_BASE=$(basename -- "$DOC")
+REPORT_BASE=$(basename -- "$REPORT")
 
 TOP=$(git -C "$DOC_DIR" rev-parse --show-toplevel 2>/dev/null) || emit git-failed "the document is not inside a git repository"
 REPORT_TOP=$(git -C "$REPORT_DIR" rev-parse --show-toplevel 2>/dev/null) || emit git-failed "the report is not inside a git repository"

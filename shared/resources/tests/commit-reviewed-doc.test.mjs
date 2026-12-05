@@ -18,6 +18,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -238,6 +239,34 @@ for (const shell of SHELLS) {
     }
   });
 
+  // T352-QA-3: a relative path that starts with a dash. dirname and basename took it for an option,
+  // `cd ""` succeeded without moving, and the run ended in a git-failed that misnamed the cause.
+  test(`[${shell}] a dash-leading relative document path is committed like any other`, (t) => {
+    const f = fixture(t, { stamp: false });
+    const doc = join(f.dir, "-x.md");
+    const report = join(f.dir, "rev.md");
+    writeFileSync(doc, "- [ ] a dash-named document\n");
+    writeFileSync(report, "# Review\n\n**Reviewed:** 2026-12-05\n");
+    const s = spawnSync(
+      process.execPath,
+      [RECORD, "--doc", doc, "--report", report, "--json"],
+      { cwd: tmpdir(), encoding: "utf8" },
+    );
+    assert.equal(JSON.parse(s.stdout).reason, "written");
+    const r = run(
+      shell,
+      ["--doc", "-x.md", "--report", "rev.md", "--json"],
+      f.dir,
+    );
+    assert.equal(r.j.reason, "committed", r.stderr);
+    assert.ok(
+      f
+        .g("show", "--name-only", "--format=", "HEAD")
+        .split("\n")
+        .includes("-x.md"),
+    );
+  });
+
   test(`[${shell}] text mode prints one line and exits 0`, (t) => {
     const f = fixture(t);
     const r = run(shell, ["--doc", f.doc, "--report", f.report]);
@@ -246,16 +275,57 @@ for (const shell of SHELLS) {
   });
 }
 
+// T352-QA-2: with jq absent, --json used to print nothing and exit 0. A PATH that holds the tools the
+// engine needs and no jq reproduces it; the control (jq on PATH) is every `committed` case above.
+test("--json still carries the reason when jq is not installed", (t) => {
+  const f = fixture(t);
+  const bin = mkdtempSync(join(tmpdir(), "commit-reviewed-doc-nojq-"));
+  t.after(() => rmSync(bin, { recursive: true, force: true }));
+  for (const tool of [
+    "git",
+    "node",
+    "bash",
+    "sh",
+    "dirname",
+    "basename",
+    "cat",
+  ]) {
+    const found = spawnSync("bash", ["-c", `command -v ${tool}`], {
+      encoding: "utf8",
+    }).stdout.trim();
+    assert.ok(found, `${tool} must exist on the host`);
+    symlinkSync(found, join(bin, tool));
+  }
+  const r = spawnSync(
+    "bash",
+    [ENGINE, "--doc", f.doc, "--report", f.report, "--json"],
+    {
+      cwd: tmpdir(),
+      encoding: "utf8",
+      env: { PATH: bin, HOME: process.env.HOME },
+    },
+  );
+  assert.equal(r.status, 0, r.stderr);
+  const j = JSON.parse(r.stdout);
+  assert.equal(j.reason, "committed");
+  assert.equal(j.exitCode, 0);
+  assert.match(j.detail, /jq is not installed/);
+});
+
 // ── the Step 2 call itself, extracted from the shipped document ───────────────
 
 /** The fenced block in the Step 2 document that calls the engine, with its placeholders filled. */
-function step2Block({ doc, report }) {
+function step2Block({ doc, report, skill = "develop-task" }) {
   const blocks = extractBlocks(readFileSync(STEP2, "utf8")).filter((b) =>
     b.code.includes("commit-reviewed-doc.sh"),
   );
   assert.equal(blocks.length, 1, "exactly one Step 2 block calls the engine");
+  // skill = null leaves the script-path placeholder as shipped.
   return blocks[0].code
-    .replaceAll("{develop-task|develop-story}", "develop-task")
+    .replaceAll(
+      "{develop-task|develop-story}",
+      skill ?? "{develop-task|develop-story}",
+    )
     .replace("{task-file | story-file}", doc)
     .replace("{the newest review report}", report);
 }
@@ -313,5 +383,18 @@ test("the Step 2 block refuses an unsubstituted placeholder", () => {
     cwd: tmpdir(),
   });
   assert.equal(r.status, 1);
-  assert.match(r.stdout, /HALT: substitute DOC and REPORT/);
+  assert.match(r.stdout, /HALT: substitute DOC, REPORT/);
+});
+
+// T352-QA-1: DOC and REPORT filled, the skill name in the script path left as shipped. The guard
+// must see it: before, the call ran, exited 127 and printed no reason.
+test("the Step 2 block refuses an unsubstituted skill name in the script path", () => {
+  const block = step2Block({ doc: REL_DOC, report: REL_REPORT, skill: null });
+  const r = spawnSync("bash", ["-s", "--"], {
+    input: block,
+    encoding: "utf8",
+    cwd: tmpdir(),
+  });
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /HALT: substitute DOC, REPORT and the skill name/);
 });

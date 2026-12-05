@@ -75,8 +75,9 @@ Run this on every path that proceeds to Step 3 …
 ```bash
 # INPUTS, substituted into THIS block: every {…}.
 DOC="{task-file | story-file}"; REPORT="{the newest review report}"
-case "$DOC$REPORT" in *'{'*) echo "HALT: substitute DOC and REPORT"; exit 1 ;; esac
-bash .agents/skills/{develop-task|develop-story}/references/commit-reviewed-doc.sh --doc "$DOC" --report "$REPORT" --json
+ENGINE=".agents/skills/{develop-task|develop-story}/references/commit-reviewed-doc.sh"
+case "$DOC$REPORT$ENGINE" in *'{'*) echo "HALT: substitute DOC, REPORT and the skill name in ENGINE into this block"; exit 1 ;; esac
+bash "$ENGINE" --doc "$DOC" --report "$REPORT" --json
 ```
 ````
 

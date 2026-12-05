@@ -489,8 +489,9 @@ commit of the document together with its report, made here, makes the stamp name
 # INPUTS, substituted into THIS block: every {…}. REPORT is the review report Step 2 already resolved
 # (the highest review.{N}. index, or the report this run wrote): never pick it again with a glob.
 DOC="{task-file | story-file}"; REPORT="{the newest review report}"
-case "$DOC$REPORT" in *'{'*) echo "HALT: substitute DOC and REPORT into this block"; exit 1 ;; esac
-bash .agents/skills/{develop-task|develop-story}/references/commit-reviewed-doc.sh --doc "$DOC" --report "$REPORT" --json
+ENGINE=".agents/skills/{develop-task|develop-story}/references/commit-reviewed-doc.sh"
+case "$DOC$REPORT$ENGINE" in *'{'*) echo "HALT: substitute DOC, REPORT and the skill name in ENGINE into this block"; exit 1 ;; esac
+bash "$ENGINE" --doc "$DOC" --report "$REPORT" --json
 ```
 
 It commits only the document and the report, and only while the document still hashes to the report's

@@ -311,7 +311,7 @@ green.
 
 ### Code quality
 
-- [ ] Every mutation in § 8 turns its named test red. The red run is recorded in the QA report.
+- [x] Every mutation in § 8 turns its named test red. The red run is recorded in the QA report.
 - [x] `npm run validate -- skills/develop-task/`, `npm run validate -- skills/develop-story/` and
       `npm run ci:fast` pass.
 - [x] `npm run lint:shell` passes on the new engine.
@@ -379,6 +379,27 @@ turned its named test red: the stamp comparison, staging more than the two paths
 the post-check, and the Step 2 call. The fast gate passed on the LAN server (9561 passed, 0 failed, 3
 skipped). **Completion date:** 2026-12-05. **Deferred work:** none.
 
+## QA Testing Results
+
+**QA Status**: CONCERNS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-05
+**Quality Score**: 90/100
+**Gate Decision**: CONCERNS
+
+### QA Report
+- **Full Report**: [task.352.qa.1.commit-reviewed-document-at-step-2.md](./task.352.qa.1.commit-reviewed-document-at-step-2.md)
+- **Gate File**: [task.352.gate.1.commit-reviewed-document-at-step-2.yml](./task.352.gate.1.commit-reviewed-document-at-step-2.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 46
+- **Phases Verified**: 3/3
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+Two medium findings: the Step 2 block does not guard the script-path placeholder (T352-QA-1), and a missing `jq` makes `--json` print nothing (T352-QA-2). One low: a dash-leading relative path (T352-QA-3). All five mutations turned their named test red.
+
 ## Change Log
 
 <!-- change-log-start -->
@@ -389,6 +410,8 @@ skipped). **Completion date:** 2026-12-05. **Deferred work:** none.
 | 2026-12-05 | 1.1     | Review passed (8/10) — added the extracted-block test for the Step 2 call, the `git-failed` reason, and the list of tests that read the Step 2 document | review-task |
 | 2026-12-05 |         | Status → ready-for-development                                              | review-task |
 | 2026-12-05 |         | Implemented — 11 files (1 engine, 1 doc section, 2 test files, 2 bundled engine copies, 2 bundled doc copies, CHANGELOG, task docs), 27 tests added | develop |
+| 2026-12-05 |         | QA gate CONCERNS (90/100) — 3 findings (2 medium, 1 low) | qa-task |
+| 2026-12-05 |         | QA findings fixed — gate CONCERNS (90/100), 1 iteration | qa-fix |
 
 <!-- change-log-end -->
 

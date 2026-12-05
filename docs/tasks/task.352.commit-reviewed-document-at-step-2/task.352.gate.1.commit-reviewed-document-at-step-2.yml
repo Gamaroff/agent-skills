@@ -1,0 +1,83 @@
+schema: 2
+task: 'task.352.commit-reviewed-document-at-step-2'
+task_title: 'Commit the reviewed document with its review report at the end of Step 2'
+gate: CONCERNS
+status_reason: 'Implementation and tests are sound (46 targeted tests green, 5 of 5 mutations red, fast gate green). One medium finding: the Step 2 block guards DOC and REPORT but not the {develop-task|develop-story} placeholder in the script path, so an unsubstituted call fails with exit 127 and no reason. A second medium (missing jq prints nothing, reproduced by execution) and one low (a dash-leading relative path, reproduced).'
+reviewer: 'QA Engineer'
+head: 'e43f2f035e480bca027bbbbe1a2b248a7f044649'
+updated: '2026-12-05T04:45:34Z'
+
+top_issues:
+  - id: 'T352-QA-1'
+    severity: medium
+    file: 'shared/resources/develop-pipeline-step-2-review.md'
+    finding: 'The Step 2 block guards only DOC and REPORT for an unsubstituted brace. The script path still holds the literal {develop-task|develop-story} in the shared source and in both bundled copies, so a block run as delivered exits 127 (No such file) and prints no JSON: the caller has no reason to act on. Reproduced: bash .agents/skills/x/y.sh prints No such file, no JSON. Origin: code-review CR-1, high confidence.'
+    suggested_action: 'Bind the engine path to a variable (ENGINE=...) beside DOC and REPORT, include it in the case guard, and call bash "$ENGINE". Add a test: DOC and REPORT substituted, path not, must HALT with the guard message. Re-run npm run bundle.'
+    suggested_owner: dev
+    status: open
+  - id: 'T352-QA-2'
+    severity: medium
+    file: 'shared/resources/commit-reviewed-doc.sh'
+    finding: 'jq is an unchecked dependency. With jq absent, --json prints nothing on stdout (jq: command not found on stderr) and the run exits 0, so the caller sees no answer. Reproduced with a PATH holding git, node and bash but no jq; control with jq on PATH answers committed. Origin: code-review CR-2, reproduced by QA.'
+    suggested_action: 'Check for jq up front. When it is absent, print a hand-built JSON line (reason git-failed, detail naming jq) so the exit-0 contract still carries a reason. Add a no-jq test.'
+    suggested_owner: dev
+    status: open
+  - id: 'T352-QA-3'
+    severity: low
+    file: 'shared/resources/commit-reviewed-doc.sh'
+    finding: 'A relative --doc or --report starting with a dash (-x.md) makes dirname fail (invalid option) and cd "" succeed or fail oddly; the run ends in git-failed "cannot enter the document'"'"'s directory". Reproduced; control ./-x.md answers committed. Safe (nothing committed) but the detail misnames the cause. Origin: code-review CR-3, reproduced by QA.'
+    suggested_action: 'Use dirname -- and basename --. Add a leading-dash case to the tests.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 90 # no NFR is CONCERNS or FAIL; the two medium findings set the gate, not the score
+
+evidence:
+  tests_reviewed: 46
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [2]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary_signals: []
+    notes: 'boundary: false. Candidates named: the equality test of the two hashes the engine computes itself (no caller-supplied pattern or string is parsed), and the path arguments, which reach git behind --. Hostile paths were tried by hand (dash-leading, finding T352-QA-3) and only produce a safe git-failed. No input-validation boundary is delivered.'
+  performance:
+    status: PASS
+    notes: 'No bound to meet. The engine runs a fixed handful of git calls and one node call.'
+  reliability:
+    status: PASS
+    notes: 'Every outcome exits 0 and none commits more than the two paths; a hook refusal and a post-check mismatch are reported, never bypassed. T352-QA-2 is the one silent state (jq absent).'
+  maintainability:
+    status: PASS
+    notes: 'One engine, one Step 2 section, the bundled copies current (bundle:check clean). Tests derive the block from the shipped document rather than restating it.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T352-QA-1 (guard the script-path placeholder) and T352-QA-2 (jq absent prints nothing).'
+      refs: ['shared/resources/develop-pipeline-step-2-review.md', 'shared/resources/commit-reviewed-doc.sh']
+  future:
+    - action: 'Host-config isolation for the test repos (GIT_CONFIG_GLOBAL=/dev/null, GIT_CONFIG_NOSYSTEM=1) and register t.after straight after each mkdtemp in freshCloneBase (code-review CR-5, advisory, not reproduced).'
+      refs: ['shared/resources/tests/commit-reviewed-doc.test.mjs', 'shared/resources/tests/criteria-drift.test.mjs']
+      remedy: unverified
+    - action: 'On hook refusal the two paths stay staged, and git add errors are discarded without a cause in detail (CR-4, advisory). Compare HEAD:<report> against the report file hash instead of git diff --quiet in the already-committed test (CR-6, cleanup).'
+      refs: ['shared/resources/commit-reviewed-doc.sh']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T352-QA-1 and T352-QA-2 fixed']
