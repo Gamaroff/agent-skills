@@ -27,7 +27,7 @@ Shape it on the other shared engines: `set -u`, a `usage()` that exits 2, `--jso
 ```bash
 # commit-reviewed-doc.sh --doc <document> --report <review report> [--json]
 DIR=$(cd "$(dirname "$DOC")" && pwd -P)
-TOP=$(git -C "$DIR" rev-parse --show-toplevel) || reason no-repo   # report as git-failed? see below
+TOP=$(git -C "$DIR" rev-parse --show-toplevel) || emit git-failed   # not in a repository: the name record-reviewed-blob.js uses
 REL_DOC=$(git -C "$TOP" ls-files --full-name -- "$DOC")   # or realpath-relative; must work for an untracked doc
 STAMP=$(command node -e '
   const { reportReviewedBlob } = require(process.argv[1]);
@@ -100,6 +100,11 @@ In `shared/resources/tests/criteria-drift.test.mjs`, next to the obs #193 test:
    `t.after`) and set its `origin/develop`.
 6. Run `criteria-drift.js --doc <clone doc> --base-from-review develop`. Expect base `reviewed-blob`,
    `changed: []`, reason `clean`.
+
+Second test, in `commit-reviewed-doc.test.mjs`: read `develop-pipeline-step-2-review.md`, take the
+fenced block that calls `commit-reviewed-doc.sh` with `extractBlocks` (`qa-execute-snippets.mjs`),
+substitute `DOC` and `REPORT` and the skill name, run it in a temp repository with the engine on the
+path the block names, and expect `committed`. Removing the call from the document turns it red.
 
 Control: the same flow without step 3 must give base `review-commit` with an unapproved `added`
 entry. That proves the test can see the failure it guards against.
