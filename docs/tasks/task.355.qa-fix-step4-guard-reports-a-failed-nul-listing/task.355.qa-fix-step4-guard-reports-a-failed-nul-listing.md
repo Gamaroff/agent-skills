@@ -1,0 +1,288 @@
+---
+id: task.355
+title: "qa-fix Step 4 guard reports a failed NUL listing"
+type: task
+description: "Close the could-not-look gap in the qa-fix Step 4 guard: the gate tests a separate newline listing as a proxy, so a failure of only the NUL-delimited listing that is actually parsed reads as clean."
+tags: [qa-fix, develop-task, security, deferred-work]
+category: refactoring
+status: planned
+priority: Low
+created: 2026-12-05
+updated: 2026-12-05
+estimated_effort_hours: 4
+---
+
+# Task 355: qa-fix Step 4 guard reports a failed NUL listing
+
+**Status:** Planned
+
+---
+
+## 1. Overview
+
+The qa-fix Step 4 guard refuses a changed directory when an untracked file could hide beneath a gitlink. Its helper `look_gitlinks` first runs `git ls-files -s` to see whether git can look at all, and then runs a second call, `git ls-files -s -z`, whose output it actually parses. Only the first call is checked. If the second call alone fails, the helper reads nothing, concludes there is no gitlink to look into, and the guard admits the directory.
+
+Task 316 made this helper recursive, so the proxy now runs at every depth. The same two-call shape is in the base branch's outer block, so this is a pre-existing gap that task 316's QA gate 2 recorded as `recommendations.future` CR-1 (low severity, low confidence).
+
+**Scope**: the could-not-look gate in `look_gitlinks` (`skills/qa-fix/SKILL.md`), its prose, and `tests/qa-fix-step4-guard.test.js`.
+
+**Key deliverables**:
+
+1. The helper reports a failed NUL-delimited listing itself, instead of testing a different call.
+2. A scenario where only the NUL-delimited listing fails, refused in bash and zsh, and a mutant that restores the proxy.
+3. A CHANGELOG entry under `[Unreleased]`.
+
+**Outcome**: no input the guard can reach reads an untracked file as absent because one of its own listings failed.
+
+---
+
+## 2. Motivation
+
+### Current Problems
+
+1. **The check tests a different command from the one it relies on.** `skills/qa-fix/SKILL.md:932` (`git -C "$GL_ROOT" --literal-pathspecs ls-files -s -- "$GL_SPEC" >/dev/null || { echo 1; return; }`) is the gate. The listing that is parsed is `skills/qa-fix/SKILL.md:933` (`ls-files -s -z`), read through a pipe into `while IFS= read -r -d ''`. A pipe discards the producer's exit status, so nothing checks line 933.
+2. **The gap is reproducible.** Measured on 2026-12-05: a repository with a gitlink `pkg2/sm` holding an untracked file, and a `git` shim on `PATH` that exits 128 only when its arguments contain `-s -z`. The unmodified Step 4 block run on `pkg2` exits **1** with the real `git` and exits **0** (admitted, no output) with the shim. A failing listing therefore reads clean.
+3. **The recursion repeats the shape at every depth.** Line 943 calls `look_gitlinks` for each nested gitlink, and each call carries its own proxy.
+
+### Benefits
+
+- A listing that fails is refused as could-not-look, never read as clean.
+- The check and the data it protects come from one call, so the two can no longer disagree.
+
+---
+
+## 3. Technical Background
+
+### Current Architecture
+
+Current-state names, each with its hit:
+
+- `look_gitlinks` is defined at `skills/qa-fix/SKILL.md:931`; the proxy is line 932; the parsed listing is line 933; the recursion is line 943; the outer call is line 965 (`GLBAD=$(GL_ROOT=.; GL_SPEC=$p; GL_BASE=; GL_DEPTH=1; look_gitlinks)`); the cap is `GL_CAP=8` at line 930.
+- The prose above the block says the NUL read goes through a pipe "since a shell variable cannot hold a NUL" (`skills/qa-fix/SKILL.md:900`). That is why the listing cannot simply be captured into a variable and its status read.
+- The block is held by `tests/qa-fix-step4-guard.test.js` (1216 lines). Its could-not-look mutant is `the could-not-look test (a gitlink that is not checked out reads clean)` (line 1058), and the chain scenarios follow `GL_CAP` (line 769, `nested-gitlink-beyond-cap`).
+- Shared code: `git grep -n 'ls-files -s' -- skills/qa-fix/SKILL.md` returns lines 900, 932 and 933 only, so there is no second copy of the helper.
+
+### Target Architecture
+
+`look_gitlinks` learns that the parsed listing failed from that listing's own status. The mechanism is a Phase 1 decision, measured before it is chosen, because the shape has two constraints that interact: a pipe hides the producer's status, and bash and zsh spell the pipe-status array differently (`PIPESTATUS` against `pipestatus`). The candidates Phase 1 measures, in both shells:
+
+1. Write the listing to a temporary file, check its status, then read the file with the same `while read -d ''` loop.
+2. Keep the pipe and have the producer group emit a failure sentinel on a separate file descriptor.
+3. Keep the pipe and append a sentinel record to the stream that the reader recognises.
+
+**The remedy is unverified.** The gate marked CR-1's remedy `unverified`. What is verified is the defect (Current Problems 2). Phase 1 runs the chosen mechanism against the shim reproduction and the existing scenarios before the plan builds on it.
+
+### Important Clarifications
+
+- This is a **pre-existing** shape that task 316 repeated, not a regression task 316 introduced.
+- The shim in the reproduction changes the failing call only. Real git failures that could trip this (an unreadable index, a path git cannot open) are rarer than the shim's, which is the reason the severity is low.
+
+---
+
+## 4. Scope
+
+### In Scope
+
+✅ The could-not-look gate in `look_gitlinks`, at every depth, and the prose that describes it.
+✅ A scenario and mutant for a failed NUL-delimited listing, under bash and zsh.
+✅ A CHANGELOG entry.
+
+### Out of Scope
+
+❌ The outer block's other listings (`ls-files --others` and the `xargs` listing): they already refuse on failure (`skills/qa-fix/SKILL.md:973`, `HALT: git ls-files could not look`).
+❌ The depth cap, the NUL-delimited read itself, and the nested-path handling: held by task 315 and task 316.
+❌ A real-gitlink probe in the security engine's fence form, which cannot build a gitlink (task 316's recorded limit).
+
+---
+
+## 5. Breaking Changes
+
+None. The guard refuses strictly more inputs than before (only those where its own listing fails), and every input it admitted with a working listing is still admitted.
+
+---
+
+## 6. Implementation Plan
+
+> Detailed implementation guide: [task.355.plan.qa-fix-step4-guard-reports-a-failed-nul-listing.md](task.355.plan.qa-fix-step4-guard-reports-a-failed-nul-listing.md)
+
+### Phase 1: Measure the mechanism and change the helper
+
+**Risk:** Low
+**Files:** `skills/qa-fix/SKILL.md`
+**Dependencies:** none
+
+- [ ] Reproduce the defect with the `-s -z` shim against the unmodified block (exit 0 where real git exits 1), and keep the reproduction as the check the change must flip.
+- [ ] Measure the three candidate mechanisms in bash and zsh against that reproduction and against a clean gitlink; choose the one that refuses the failure and admits the clean case in both.
+- [ ] Change `look_gitlinks` so a failed parsed listing prints the could-not-look result, and remove the proxy call if the chosen mechanism makes it redundant.
+- [ ] Update the prose above the block to say the parsed listing reports its own failure.
+
+### Phase 2: Scenario and mutant
+
+**Risk:** Low
+**Files:** `tests/qa-fix-step4-guard.test.js`
+**Dependencies:** Phase 1
+
+- [ ] Add a direct-run scenario in which only the NUL-delimited listing fails (a `git` shim on `PATH`), refused with the could-not-look message, under bash and zsh.
+- [ ] Add the clean twin: the same shim shape with a working listing is admitted.
+- [ ] Add a mutant that restores the proxy-only gate and turns the new scenario red.
+
+### Phase 3: Documentation
+
+**Risk:** Low
+**Files:** `CHANGELOG.md`
+**Dependencies:** Phase 2
+
+- [ ] Add a `[Unreleased]` `### Fixed` entry citing `(task 355)`.
+- [ ] Run `npm run validate -- skills/qa-fix/`.
+
+---
+
+## 7. Files Summary
+
+### Files to Modify (Core Implementation)
+
+1. `skills/qa-fix/SKILL.md` — `look_gitlinks` (lines 930-947) and the prose at line 900.
+
+### Files to Modify (Tests)
+
+2. `tests/qa-fix-step4-guard.test.js` — one scenario, its clean twin, one mutant.
+
+### Files to Modify (Dependencies)
+
+None.
+
+### Files to Modify (Documentation)
+
+3. `CHANGELOG.md` — `[Unreleased]` entry.
+
+### Files to Delete
+
+None.
+
+---
+
+## 8. Testing Strategy
+
+### Unit Tests
+
+- **Scope**: the Step 4 block, run directly under each shell in `SHELLS` (bash, and zsh when installed).
+- **Actions**: a `git` shim on `PATH` that fails only when its arguments contain `-s -z`; a repository with a gitlink holding an untracked file.
+- **Command**: `CI=true node --test tests/qa-fix-step4-guard.test.js`
+- **Target**: every existing scenario still passes; the new scenario is red against the base block and green after Phase 1.
+
+### Mutation proof
+
+- Restore the proxy-only gate (revert the Phase 1 hunk) and confirm the new scenario goes red, and that it is the red that names the failed-listing scenario. Revert the whole hunk, not one line (`references/mutation-proving.md`).
+- The test that turns red under that mutation is the one that defeats the first layer: the scenario fails only the parsed listing, so the proxy cannot mask it.
+
+### Integration / Performance / Consumer Tests
+
+Not applicable: no consumer code reads the block, and no performance criterion applies.
+
+---
+
+## 9. Success Criteria
+
+### Functional
+
+- [ ] A changed directory over a gitlink holding an untracked file is refused as could-not-look when only the NUL-delimited listing fails, in bash and zsh, held by a committed scenario.
+- [ ] The same shim shape with a working listing is admitted, held by a committed scenario.
+- [ ] Every scenario that passed before this change still passes.
+
+### Performance
+
+- [ ] No performance criterion applies: the block runs once per fix cycle, and the change adds no listing beyond the one already made.
+
+### Code Quality
+
+- [ ] A mutant that restores the proxy-only gate turns the new scenario red, named by its title in the QA report.
+- [ ] `npm run validate -- skills/qa-fix/` and `npm run ci:fast` pass.
+
+### Migration
+
+- [ ] `CHANGELOG.md` `[Unreleased]` cites `(task 355)`.
+
+---
+
+## 10. Risk Assessment
+
+### High Risk Areas
+
+None.
+
+### Medium Risk Areas
+
+1. **Shell portability of the status check**
+   - Risk: a mechanism that works in bash reads wrong in zsh (`PIPESTATUS` against `pipestatus`; word splitting).
+   - Probability: Medium
+   - Impact: the guard refuses a clean directory in one shell, or admits a failing one.
+   - Mitigation: Phase 1 measures every candidate in both shells before choosing; the scenario runs under both.
+   - Rollback: revert the Phase 1 hunk.
+
+### Low Risk Areas
+
+1. **A temporary file left behind** (candidate 1 only): mitigated by removing it in the same function, and a scenario that checks none remains.
+
+---
+
+## 11. Rollback Plan
+
+### Immediate Rollback (< 1 hour)
+
+- **Triggers**: the guard refuses a clean directory in either shell, or `ci:fast` goes red on an unrelated guard test.
+- **Steps**: `git revert` the merge commit of this task; the guard returns to its task 316 behaviour.
+- **Validation**: `CI=true node --test tests/qa-fix-step4-guard.test.js` passes.
+
+### Partial Rollback (1-2 hours)
+
+- **When to use**: the scenario is sound and the mechanism is not.
+- **Steps**: revert `skills/qa-fix/SKILL.md` only and keep the scenario marked as a known-failing expectation until a second mechanism lands.
+
+### Forward Fix (< 4 hours)
+
+- **Approach**: switch to another Phase 1 candidate if one shell misreads the chosen one.
+
+### Rollback Triggers
+
+- **Critical**: the guard admits a directory it refused before.
+- **Non-critical**: a wording change in the prose; fix forward.
+
+---
+
+## Change Log
+
+<!-- change-log-start -->
+| Date       | Version | Description    | Author      |
+| ---------- | ------- | -------------- | ----------- |
+| 2026-12-05 | 1.0     | Initial draft — cut from task 316 QA gate 2 `recommendations.future` CR-1; the defect reproduced with a `git` shim, the remedy left to a measured Phase 1 decision | create-task |
+<!-- change-log-end -->
+
+---
+
+## Progress Tracking
+
+### Phase 1: Measure the mechanism and change the helper
+
+- [ ] Reproduce, measure, change, update the prose
+
+### Phase 2: Scenario and mutant
+
+- [ ] Scenario, clean twin, mutant
+
+### Phase 3: Documentation
+
+- [ ] CHANGELOG entry, validate
+
+---
+
+## References
+
+- Task 316 QA gate 2: `docs/tasks/task.316.qa-fix-step4-guard-looks-inside-nested-gitlinks/task.316.gate.2.qa-fix-step4-guard-looks-inside-nested-gitlinks.yml` (`recommendations.future` CR-1)
+- Task 316 (the recursion): `docs/tasks/task.316.qa-fix-step4-guard-looks-inside-nested-gitlinks/task.316.qa-fix-step4-guard-looks-inside-nested-gitlinks.md`
+- Task 315 (the NUL-delimited read): `docs/tasks/task.315.qa-fix-step4-guard-reads-quoted-gitlink-paths/task.315.qa-fix-step4-guard-reads-quoted-gitlink-paths.md`
+
+---
+
+## Notes
+
+QA artifacts will be created in this directory: `task.355.qa.{N}.*.md`, `task.355.gate.{N}.*.yml`, bug reports `task.355.bug.{N}.*.md`.

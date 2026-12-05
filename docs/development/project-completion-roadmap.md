@@ -20,7 +20,7 @@ finished work. Rules:
 §"Registry fallback frontier".
 
 Add a phase only to express *sequencing* the registries cannot: a deliberate order, a dependency
-chain, a human gate. Phase 28 is open (opened 2026-12-01): T326, T334, T338, T336, T340, T339, T315; open, in run order (re-ranked 2026-12-03): T345, T350, T344, T316, T352, T349, T346, T343, T353, T354.
+chain, a human gate. Phase 28 is open (opened 2026-12-01): T326, T334, T338, T336, T340, T339, T315; open, in run order (re-ranked 2026-12-03): T345, T350, T344, T316, T352, T349, T346, T343, T353, T354, T355.
 
 > ⚠️ **A phase costs upkeep that a registry row does not, and the cost is not obvious.** Roadmap rows
 > are matched on the **checkbox alone** — they do **not** consult the target document's frontmatter.
@@ -136,6 +136,7 @@ T350, which waits on T345. **Tick each row `[x]` when its task is accepted, and 
 - [ ] **T343** roadmap-tick refuses a whitespace-padded none · deps: none · touches: docs-config~, test-harness~, bundles~ · /develop-task docs/tasks/task.343.roadmap-tick-padded-none-keyword/task.343.roadmap-tick-padded-none-keyword.md
 - [ ] **T353** tick-in-pr answers a refused ref name with a reason of its own · deps: none · touches: test-harness~, bundles~ · /develop-task docs/tasks/task.353.tick-in-pr-ref-name-refusal-reason/task.353.tick-in-pr-ref-name-refusal-reason.md
 - [ ] **T354** A git-ref-name sink in the security-input corpus · deps: none · touches: test-harness~, bundles~ · /develop-task docs/tasks/task.354.ref-name-corpus-sink/task.354.ref-name-corpus-sink.md
+- [ ] **T355** qa-fix Step 4 guard reports a failed NUL listing · deps: T316 · touches: test-harness~, bundles~ · /develop-task docs/tasks/task.355.qa-fix-step4-guard-reports-a-failed-nul-listing/task.355.qa-fix-step4-guard-reports-a-failed-nul-listing.md
 
 ## Deferred / human-gated
 
@@ -357,3 +358,4 @@ fallback (T99–T105, T107) have no row here and that is correct; do not backfil
 | 2026-12-04 | **T344 accepted + merged — PR #1025** `tick-in-pr.js` now refuses a `--base` or `--branch` that `isRefName` rejects (a refspec, `-m`, `a..b`, `foo.lock`, whitespace, `@{-1}`). It answers `usage`, exit 2, before any git call. One new test covers 7 values at 3 call sites and checks that no ref is written; each of the three named mutations turned it red. QA ran 1 cycle: gate 1 PASS 100/100, 5c APPROVE. DoD dod.1 ACCEPTED 9/9; /finalise ran the security probe plan: 35 executed, 0 reproduced. CI green 6/6 on the final head. Merge gate `npm run ci` green on .249 (9516 pass, 0 fail). |
 | 2026-12-04 | **T353 and T354 added to Phase 28** — task.344's gate 1 follow-ups (issues #1026, #1027), low priority and independent of each other. **T353** gives `tick-in-pr.js`'s ref-name refusal a reason of its own, `ref-name-refused`. **T354** adds a `git-ref-name` sink to the security-input corpus so a ref guard is probed against the right model. Both rank after T343. |
 | 2026-12-04 | **T316 accepted + merged — PR #1028** The qa-fix Step 4 guard now looks inside a gitlink nested in a gitlink, to a depth cap of 8, so an untracked file two levels down no longer reads clean; a chain past the cap is refused as "could not look". Two QA cycles (gate 1 CONCERNS 90, gate 2 PASS 100), PR review APPROVE, 36 security probes with none reproduced, 70 of 70 guard tests. |
+| 2026-12-05 | **T355 added to Phase 28** — task.316's gate 2 follow-up CR-1 (low priority, pre-existing shape). The could-not-look gate in `look_gitlinks` tests a separate newline listing as a proxy for the NUL-delimited one it parses, so a failure of only the second reads clean; reproduced with a `git` shim, remedy measured in the task's Phase 1. Ranks after T354. |
