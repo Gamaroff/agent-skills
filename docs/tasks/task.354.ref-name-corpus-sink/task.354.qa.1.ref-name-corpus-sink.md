@@ -83,7 +83,7 @@ Not a re-review.
 
 | Criterion | Target | Actual | Status | Notes |
 | --- | --- | --- | --- | --- |
-| No performance bound; wall time recorded | recorded | `isRefName` probe about 1.2 s (the test's own timing); `git-name` on `isDocsPath` was not re-timed this cycle | PASS | Data and tests only. Not a pass condition. |
+| No performance bound; wall time recorded | recorded | `isRefName` probe about 1.2 s (the test's own timing); re-timed at finalise on the same head with `security-probe.mjs`: `git-ref-name` on `isRefName` 1270 ms, `git-name` on `isDocsPath` (`--args-json '[["**"]]'`) 1599 ms, verdict `engages` (26 executed, 0 reproduced) | PASS | Data and tests only. Not a pass condition. |
 | New tests leave no surviving temp directory | none | the CI `tmp-leak` ratchet reported ok; scratch copy and scratch repository are removed in a `finally` | PASS | |
 
 ---
