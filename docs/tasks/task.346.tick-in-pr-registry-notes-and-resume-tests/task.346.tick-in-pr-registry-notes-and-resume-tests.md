@@ -351,6 +351,27 @@ Phase 1's three source files and the bundle alone.
 
 **Forward fix:** a test-wording or comment problem is fixed forward.
 
+## QA Testing Results
+
+**QA Status**: PASS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-06
+**Quality Score**: 98/100
+**Gate Decision**: PASS
+
+### QA Report
+- **Full Report**: [task.346.qa.1.tick-in-pr-registry-notes-and-resume-tests.md](./task.346.qa.1.tick-in-pr-registry-notes-and-resume-tests.md)
+- **Gate File**: [task.346.gate.1.tick-in-pr-registry-notes-and-resume-tests.yml](./task.346.gate.1.tick-in-pr-registry-notes-and-resume-tests.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 263
+- **Phases Verified**: 3/3
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+No issues identified. One criterion (Q3, the PR's CI run is green) is unverified at this head because CI is still pending; /finalise gates it.
+
 ## Change Log
 
 <!-- change-log-start -->
@@ -362,6 +383,7 @@ Phase 1's three source files and the bundle alone.
 | 2026-12-06 | 1.2 | Review passed (9/10) — CR-204 reproduced at `86d44608c`; two Optional fixes applied: line anchors re-read at HEAD, `mergedPrNotes` specified as `matchAll` on an inline literal | review-task |
 | 2026-12-06 |  | Status → ready-for-development | review-task |
 | 2026-12-06 |  | Implemented — 8 files (2 source, 3 test, 2 bundled copies, CHANGELOG), 4 new tests, 2 added assertions | develop |
+| 2026-12-06 |  | QA gate PASS (98/100) — 0 findings | qa-task |
 
 <!-- change-log-end -->
 
