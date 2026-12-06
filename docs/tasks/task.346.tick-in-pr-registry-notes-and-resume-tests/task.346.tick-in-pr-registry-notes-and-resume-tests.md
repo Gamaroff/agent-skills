@@ -5,11 +5,11 @@ type: task
 description: "tick-in-pr.js probe reads every `PR #N merged|accepted` note in a task-registry row, not only the first, so a row that carries a second PR's note is recognised as ticked (T335-CR-204); and the in-PR tick block tests pin the retry budget across a resume and the tickCommit rewrite after the owner's push (T335-CR-305)."
 tags: [develop-next, develop-batch, tick, registry, tick-in-pr, qa-follow-up]
 category: infrastructure
-status: planned
+status: ready-for-development
 priority: Low
 risk_level: low
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-06
 assignee: Claude
 estimated_effort_hours: 4
 github_issue: 994
@@ -19,7 +19,7 @@ github_issue: 994
 
 **GitHub Issue**: [#994](https://github.com/Gamaroff/agent-skills/issues/994)
 
-**Status:** Planned
+**Status:** Ready for Development
 
 ---
 
@@ -84,6 +84,18 @@ Source: `recommendations.future` in
 ### Current Architecture
 
 All citations are against `develop` `b90998e01`.
+
+> **Anchors re-read at `86d44608c` (review 1, 204 commits later).** The symbols below are right;
+> several line numbers moved. Find each by the symbol or test name, not the number in this document.
+> `hasTick` is `shared/resources/tick-in-pr.js:211` (unchanged) and `module.exports` is `:590` (was
+> `:588`). `mergedPrNote` is `select-next.mjs:1645` and its frontier use `:1752` (both unchanged).
+> The registry-arm probe test is `tick-in-pr.test.mjs:442` (was `:375`). In
+> `tick-in-pr-blocks.test.mjs` the CR-301 test is `:931` (was `:551`) and the CR-201 test is `:1029`
+> (was `:648`); the existing "already spent" message assertion the CR-201 follow-on sits beside is at
+> `:816`, so the "test at `:464` stays green" in § 8 means that test. In `skills/develop-next/SKILL.md`
+> the registry-arm "no tick commit" line is `:541` (was `:505`) and the retry-spend rule is `:807–808`
+> (was `:770–772`). `push-policy.sh` has the `tick-in-pr` site at `:68` and the `reader` answer at
+> `:193` (were `:67`, `:192`).
 
 - **`hasTick`:** `shared/resources/tick-in-pr.js:211` *(`function hasTick(text, { source, item, pr }, selector)`)*.
   - Roadmap arm (`:212–218`): `tickedPrs(lines[r.line - 1] || "").includes(pr)`, which reads every
@@ -152,7 +164,10 @@ exercised anyway, that is a one-line stub change in a new test, and can be added
 ### Target Architecture
 
 - **`mergedPrNotes(rawRow)`** is a new export beside `mergedPrNote` in `select-next.mjs`. It returns
-  every `PR #N merged|accepted` phrase in row order, using the same regex with the `g` flag.
+  every `PR #N merged|accepted` phrase in row order, using the same pattern through
+  `String(rawRow ?? "").matchAll(/…/g)` on a literal written inside the function. Never a shared
+  module-level `/g` regex with `.exec`: it keeps `lastIndex` between calls (measured: a second
+  `exec` on the same string returns `undefined`), which makes a pure function stateful.
   `mergedPrNote` becomes `mergedPrNotes(rawRow)[0] ?? null`, which keeps one pattern and leaves
   `mergedPrNote`'s behaviour unchanged.
 - **`hasTick`'s registry arm** checks every note:
@@ -344,6 +359,8 @@ Phase 1's three source files and the bundle alone.
 | ---------- | ------- | ------------- | ----------- |
 | 2026-12-01 | 1.0     | Initial draft | create-task |
 | 2026-12-01 | 1.1 | Effort lowered from 8h (rubric) to 4h: one selector export and two test assertions (approved by the owner) | owner amendment |
+| 2026-12-06 | 1.2 | Review passed (9/10) — CR-204 reproduced at `86d44608c`; two Optional fixes applied: line anchors re-read at HEAD, `mergedPrNotes` specified as `matchAll` on an inline literal | review-task |
+| 2026-12-06 |  | Status → ready-for-development | review-task |
 
 <!-- change-log-end -->
 
