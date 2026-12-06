@@ -20,7 +20,7 @@ finished work. Rules:
 §"Registry fallback frontier".
 
 Add a phase only to express *sequencing* the registries cannot: a deliberate order, a dependency
-chain, a human gate. Phase 28 is open (opened 2026-12-01): T326, T334, T338, T336, T340, T339, T315; open, in run order (re-ranked 2026-12-03): T345, T350, T344, T316, T352, T349, T346, T343, T353, T354, T355.
+chain, a human gate. Phase 28 is open (opened 2026-12-01): T326, T334, T338, T336, T340, T339, T315; open, in run order (re-ranked 2026-12-03): T345, T350, T344, T316, T352, T349, T346, T343, T353, T354, T355, T356.
 
 > ⚠️ **A phase costs upkeep that a registry row does not, and the cost is not obvious.** Roadmap rows
 > are matched on the **checkbox alone** — they do **not** consult the target document's frontmatter.
@@ -137,6 +137,7 @@ T350, which waits on T345. **Tick each row `[x]` when its task is accepted, and 
 - [ ] **T353** tick-in-pr answers a refused ref name with a reason of its own · deps: none · touches: test-harness~, bundles~ · /develop-task docs/tasks/task.353.tick-in-pr-ref-name-refusal-reason/task.353.tick-in-pr-ref-name-refusal-reason.md
 - [ ] **T354** A git-ref-name sink in the security-input corpus · deps: none · touches: test-harness~, bundles~ · /develop-task docs/tasks/task.354.ref-name-corpus-sink/task.354.ref-name-corpus-sink.md
 - [ ] **T355** qa-fix Step 4 guard reports a failed NUL listing · deps: T316 · touches: test-harness~, bundles~ · /develop-task docs/tasks/task.355.qa-fix-step4-guard-reports-a-failed-nul-listing/task.355.qa-fix-step4-guard-reports-a-failed-nul-listing.md
+- [ ] **T356** roadmap-tick refuses a none carrying an invisible character · deps: none · touches: docs-config~, test-harness~, bundles~ · /develop-task docs/tasks/task.356.roadmap-tick-invisible-char-none-keyword/task.356.roadmap-tick-invisible-char-none-keyword.md
 
 ## Deferred / human-gated
 
@@ -363,3 +364,4 @@ fallback (T99–T105, T107) have no row here and that is correct; do not backfil
 | 2026-12-06 | **T349 accepted + merged — PR #1031** develop-batch's in-PR tick is hardened against task 336's three QA advisories: one entry per id before each run-state write, roadmap-only reconcile and tick, and a scan over every bash block. QA PASS 100/100, one owner override on the security probe zero-guard (recorded in the DoD). |
 | 2026-12-06 | **T346 accepted + merged — PR #1032** The in-PR tick probe now reads every `PR #N merged\|accepted` note in a task-registry row, so a row that notes two PRs counts as ticked for each. Two resume paths of the in-PR tick block are held by new assertions. Closes the gate 7 follow-ups of task 335 (CR-204, CR-305). |
 | 2026-12-06 | **T343 accepted + merged — PR #1033** `roadmap-tick.js --change-log` now answers `usage` (exit 2) for a value that trims to `none` but is not exactly `none`, so a padded `none` is never read as a path. Test G holds it; the Test D comment is corrected. |
+| 2026-12-06 | **T356 added to Phase 28** — task.343's DoD spec challenge, decided by the owner: `roadmap-tick.js --change-log` folds format characters (`\p{Cf}`: U+200B and kin) before the `none` compare, so a `none` carrying one is `usage` and not a path; `none.md` stays a path. Low priority, 2h; touches the same guard as T343, which has merged. Ranks after T355. |
