@@ -138,6 +138,7 @@ Each was applied with the Edit tool on a backed-up file, run, and restored from 
 mutation-proven: M1 (delete forced-refspec from the hostile table) → "per-sink case counts meet their floors" (red under the M5 edit, which also removes it from the hostile set; hostile 16 < 17) → covered
 mutation-proven: M2 (remove git-ref-name from security-review-prompt.md) → "every sink is named in each prompt's sink enumeration" → covered
 mutation-proven: M3 (remove isRefName's character-set refusal) → "isRefName through the git-ref-name sink engages at HEAD" (probe: present-but-inert, 7 reproduced) → covered
+mutation-proven: M3 as § 8 names it (the "each removal reproduces exactly its cases" test, which lists the cases the removal must reproduce): the charset entry's expected list lost `glob` in the test file, the test "task.354: each isRefName refusal removed reproduces exactly its git-ref-name cases" went red (1 fail), the file was restored from a backup (clean `git status`) and the test passed again → covered (recorded at finalise)
 mutation-proven: M4 (add a space inside one anchored line) → "each isRefName refusal removed reproduces exactly its cases" (anchor "dots" must occur exactly once) → covered
 mutation-proven: M5 (move forced-refspec to legitimate) → control A "present-but-inert and admits forced-refspec and reflog-previous", plus the engages, exactness, floor, parity and document-section tests → covered
 ```
