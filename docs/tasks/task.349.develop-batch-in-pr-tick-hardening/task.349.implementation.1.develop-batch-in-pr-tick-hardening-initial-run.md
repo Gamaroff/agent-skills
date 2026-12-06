@@ -35,10 +35,10 @@ Close task 336's three develop-batch advisories (CR-1 test scan, CR-2 roadmap-on
 | 1. create-branch           | ✅ Done    | Branch `feature/task.{id}.*` exists in git                             | Branch created at `60a3f12ae` | —                    | 2026-12-05T17:16Z |
 | 2. review-task             | ✅ Done    | `task.{id}.review.{N}.{name}.md` exists (or skip logged)               | 9/10, READY; 0 critical / 0 important / 2 optional; promoted Planned → Ready for Development; committed `fec5eae3b` | —                    | 2026-12-05T17:17Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Inline (/develop not invoked); 1 iteration; CI=true gate 9575 pass / 0 fail | —                    | 2026-12-05T18:12Z |
-| 4. create-pr               | ⏳ Pending | PR URL; issue comment posted                                           |       | —                    |                 |
-| 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.{id}.qa.{N}.*.md`; `task.{id}.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
-| 7. finalise                | ⏳ Pending | `task.{id}.dod.{N}.*.md`; task `status: accepted`                      |       | —                    |                 |
-| 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
+| 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #1031; issue #1006 commented; no leak | —                    | 2026-12-05T18:14Z |
+| 5–6. qa-task / qa-fix loop | ✅ Done    | `task.{id}.qa.{N}.*.md`; `task.{id}.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 1 cycle: gate PASS 100, 5c APPROVE; no qa-fix needed | —                    | 2026-12-05T18:22Z |
+| 7. finalise                | ✅ Done    | `task.{id}.dod.{N}.*.md`; task `status: accepted`                      | Run 1: gaps (P1, security zero-guard). Run 2: ACCEPTED, DoD `dod.2`; CI 1 and 2 SUCCESS; one owner override recorded; issue #1006 closed | —                    | 2026-12-06T03:30Z |
+| 8. commit-changes          | ✅ Done    | All artifacts committed and pushed                                     | Report committed and pushed | —                    | 2026-12-06T03:38Z |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
 >
@@ -66,6 +66,21 @@ Close task 336's three develop-batch advisories (CR-1 test scan, CR-2 roadmap-on
 - A load-flaky session-handoff test failed once in the first remote run and passed alone and in the re-run.
 - Review outcome comment posted by review-task (stage review-task-1); not re-posted here.
 
+### Step 5 (QA cycle 1) — 2026-12-05
+
+- `/qa-task` was invoked without the pipeline args (`code_review_blocking=true`, `traceability_matrix`, `record_criteria`): an omission. Effect: none on the outcome (the one reviewer finding is low confidence, so it could not gate anyway; the one criterion that names the QA report, Q1, has its record in the report). The traceability mapper was not dispatched.
+- Reviewer: one read-only Explore subagent, returned in about 20 s with 1 finding. Mutation proofs by QA: 3 (all red on the predicted test); the other guard sites were proved in Step 3 only.
+- Gate 1: PASS 100/100. The QA comment is posted on PR #1031 and issue #1006.
+- The first reviewer-wait mark was cleared before the mutation proofs ran.
+- Step 5c: `/review-pr --effort medium --comment --no-code` returned APPROVE with 2 low consistency findings (report `task.349.pr-review.1.develop-batch-in-pr-tick-hardening.md`, staged for the acceptance commit; comment posted on PR #1031). The conformance lens was one read-only Explore subagent. PC-1 (`pr_number` absent from the frontmatter) is left for `/finalise`, which records it on acceptance. PC-2 (CHANGELOG step name) is a false positive: SKILL.md's own block comment is headed "Step 3.5". Neither was carried as a 5c edit. Board `ready-for-merge`: stage-disabled. `OPEN_COVERAGE=0`.
+- The 5c carry classify block was not run, since nothing was carried; `.claude/state/5c-carry-eligible.txt` was not written.
+
+### Step 4 — 2026-12-05
+
+- SCOPE_PATHS: docs/tasks/task.349.develop-batch-in-pr-tick-hardening, CHANGELOG.md, shared/resources/tests, skills/develop-batch. No out-of-scope untracked files held.
+- Commit `6a481d7e9`; PR created: https://github.com/Gamaroff/agent-skills/pull/1031 (base develop). The PR body was written inline; the Explore summariser subagent was not dispatched.
+- Post-PR state check: PR #1031 state = OPEN, done by `gh pr view`, not the poller subagent. Leak check: none. Issue #1006 comment: posted. Board in-review: stage-disabled.
+
 ---
 
 ## Issues Log
@@ -78,14 +93,26 @@ _Problems encountered and how they were resolved or escalated._
 
 _Track each QA review/fix cycle._
 
+### QA Cycle 1 — 2026-12-05
+**Gate Result**: PASS
+**Issues Found**: none gating; 1 advisory reviewer finding (Step 3.5 confirm block not source-gated, low confidence, not reproduced), recorded in the gate's future recommendations
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (mapper not dispatched)
+**PR Review**: APPROVE
+**Loop exit**: n/a — this exit not taken
+**Action**: Proceeding to 5c (PR conformance review)
+
 ---
 
 ## Completion
 
-**Finished**: {populated at end}
-**Final Status**: {Completed / Failed / Escalated}
+**Finished**: 2026-12-06T03:38Z
+**Final Status**: Completed
 **Branch**: feature/task.349.develop-batch-in-pr-tick-hardening
-**PR**: {populated after Step 4}
-**QA Iterations**: {populated at end}
-**DoD Summary**: {populated after Step 7}
-**Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
+**PR**: #1031 — https://github.com/Gamaroff/agent-skills/pull/1031
+**QA Iterations**: 1 (gate PASS 100/100; 5c review APPROVE)
+**DoD Summary**: `task.349.dod.2.develop-batch-in-pr-tick-hardening.md` — ACCEPTED
+**Tracker debt**: none
+
+**Completion Summary**: Implemented the three hardenings from task 336's QA in `skills/develop-batch/SKILL.md` (one entry per id before each write, roadmap-only reconcile and tick, a scan over every bash block), each held by a block test that runs the shipped blocks. QA took one cycle and passed. `/finalise` run 1 found two gaps: no test for "no new network call", and an engine that cannot probe the guards. A new P1 test closed the first. The second is an owner override, recorded in the DoD, that names the block suite as the execution evidence. Run 2 accepted the task.
