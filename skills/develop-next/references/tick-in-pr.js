@@ -57,7 +57,7 @@
  *   `BLOCKED` and an unrecognised state are answered without reading git.
  *
  * The roadmap and registry rows are read by the selector's own parsers
- * (`parseRoadmap`, `parseRegistry`, `mergedPrNote` from `select-next.mjs`),
+ * (`parseRoadmap`, `parseRegistry`, `mergedPrNotes` from `select-next.mjs`),
  * located with `registry-tick.js`'s `locateSelector`, and a roadmap row's tick
  * marker by `roadmap-tick.js`'s `tickedPrs` — never a second pattern.
  */
@@ -219,10 +219,17 @@ function hasTick(text, { source, item, pr }, selector) {
   const rows = selector
     .parseRegistry(text, "task", "docs/tasks/task-registry.md")
     .rows.filter((r) => r.n === n);
-  return rows.some((r) => {
-    const note = selector.mergedPrNote(r.raw);
-    return note !== null && new RegExp(`^PR #${pr} `).test(note);
-  });
+  // Every note, through the selector (task.346, T335-CR-204): `registry-tick.js --annotate`
+  // appends one per PR, so a task landed by a second PR carries two. An installed
+  // select-next.mjs older than task.346 has only mergedPrNote: read its first note, as before,
+  // rather than throw.
+  const notes =
+    typeof selector.mergedPrNotes === "function"
+      ? selector.mergedPrNotes
+      : (raw) => [selector.mergedPrNote(raw)].filter((x) => x !== null);
+  return rows.some((r) =>
+    notes(r.raw).some((note) => new RegExp(`^PR #${pr} `).test(note)),
+  );
 }
 
 async function probe(exec, cwd, o) {
@@ -588,4 +595,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { decideRoute, classifyMergeState, run, parseArgs };
+module.exports = { decideRoute, classifyMergeState, run, parseArgs, hasTick };

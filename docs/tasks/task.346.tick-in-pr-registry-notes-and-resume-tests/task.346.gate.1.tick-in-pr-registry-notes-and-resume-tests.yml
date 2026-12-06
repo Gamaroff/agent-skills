@@ -1,0 +1,56 @@
+schema: 2
+task: 'task.346.tick-in-pr-registry-notes-and-resume-tests'
+task_title: 'tick-in-pr reads every registry PR note; resume tests for the in-PR tick block'
+gate: PASS
+status_reason: 'Both defects are fixed and held: the probe reads every registry PR note, and the two resume assertions are pinned. A QA mutation (first-note-only read) turned exactly the two named committed tests red. The three suites pass (263), bundle:check, validate and prettier are clean. No findings.'
+reviewer: 'QA Engineer'
+head: 'ea66dd7f3949e29e4d5286bdeca8a59c53d63ffe'
+updated: '2026-12-06T05:03:47Z'
+
+top_issues: []
+
+waiver:
+  active: false
+
+quality_score: 98
+
+evidence:
+  tests_reviewed: 263
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: false
+    boundary_signals: ['refused']
+    boundary_reason: 'The criteria word "refused" names a HALT message in the in-PR tick block test (F4), not an input gate. hasTick is an idempotence probe over a registry row the pipeline itself writes, and mergedPrNotes is a pure reader. Neither accepts or rejects caller-supplied input, so no corpus sink fits.'
+    notes: 'No new input boundary. The `pr` value is interpolated into a RegExp as before; it is a number the engine validates upstream, and the trailing space in the pattern keeps PR 1 from matching PR 10.'
+  performance:
+    status: PASS
+    notes: 'One regex match per registry row becomes one matchAll; no bound is claimed (P1).'
+  reliability:
+    status: PASS
+    notes: 'An installed select-next.mjs without mergedPrNotes falls back to the first-note read, with no throw (F3, held by a stub test).'
+  maintainability:
+    status: PASS
+    notes: 'One parser, one note format. mergedPrNote is rebuilt on mergedPrNotes, so the two cannot disagree. The global pattern is a literal inside the function, so no lastIndex state is shared.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future: []
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []

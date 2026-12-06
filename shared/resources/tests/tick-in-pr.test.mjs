@@ -470,6 +470,69 @@ test("probe, registry arm: a row noting `PR #N accepted` or `PR #N merged` → o
   }
 });
 
+test("probe, registry arm: a row noting two PRs is ticked for each, and not for a third (task.346, T335-CR-204)", (t) => {
+  const f = fixture(t);
+  for (const pr of ["10", "20"]) {
+    f.node(REGISTRY_TICK, [
+      "--annotate",
+      "--file",
+      "docs/tasks/task.1.x/task.1.x.md",
+      "--pr",
+      pr,
+      "--wording",
+      "accepted",
+      "--json",
+    ]);
+  }
+  assert.match(
+    readFileSync(join(f.wt, REGISTRY), "utf8"),
+    /PR #10 accepted · PR #20 accepted/,
+  );
+  f.git("add", REGISTRY);
+  f.git("commit", "-q", "-m", "annotate twice");
+  f.git("push", "-q", "origin", ITEM_BRANCH);
+  const sha = f.git("rev-parse", "HEAD");
+  for (const pr of [10, 20]) {
+    const r = f.cli(probeArgs("task-registry", pr, REGISTRY, "task.1"));
+    assert.equal(r.out.reason, "on-branch", `PR ${pr}`);
+    assert.equal(r.out.sha, sha);
+  }
+  assert.equal(
+    f.cli(probeArgs("task-registry", 77, REGISTRY, "task.1")).out.reason,
+    "none",
+  );
+});
+
+test("hasTick, registry arm: reads every note through mergedPrNotes; an older selector with only mergedPrNote keeps the first-note read and does not throw (task.346)", async () => {
+  const { createRequire } = await import("node:module");
+  const { hasTick } = createRequire(import.meta.url)(CLI);
+  const real = await import(pathToFileURL(SELECTOR).href);
+  const raw = "| 1 | x | PR #10 merged · PR #20 merged |";
+  const stubParse = {
+    parseRegistry: () => ({ rows: [{ n: 1, raw }] }),
+  };
+  const full = {
+    ...stubParse,
+    mergedPrNote: real.mergedPrNote,
+    mergedPrNotes: real.mergedPrNotes,
+  };
+  const old = { ...stubParse, mergedPrNote: real.mergedPrNote };
+  const ask = (selector, pr, item = "task.1") =>
+    hasTick("ignored", { source: "task-registry", item, pr }, selector);
+  // pr arrives from parseArgs as a string.
+  assert.equal(ask(full, "20"), true, "second note, full selector");
+  assert.equal(ask(full, "10"), true, "first note, full selector");
+  assert.equal(ask(full, "77"), false, "a PR the row does not name");
+  assert.equal(ask(full, "2"), false, "a prefix of 20 is not PR 20");
+  assert.equal(ask(full, "20", "task.2"), false, "another task's row");
+  assert.equal(ask(old, "10"), true, "older selector: first note still read");
+  assert.equal(
+    ask(old, "20"),
+    false,
+    "older selector: today's first-note read",
+  );
+});
+
 // ── needs-rebase ─────────────────────────────────────────────────────────────
 
 test("needs-rebase: the base moved only elsewhere → fresh; the base changed the roadmap → stale", (t) => {

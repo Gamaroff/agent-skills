@@ -5,11 +5,13 @@ type: task
 description: "tick-in-pr.js probe reads every `PR #N merged|accepted` note in a task-registry row, not only the first, so a row that carries a second PR's note is recognised as ticked (T335-CR-204); and the in-PR tick block tests pin the retry budget across a resume and the tickCommit rewrite after the owner's push (T335-CR-305)."
 tags: [develop-next, develop-batch, tick, registry, tick-in-pr, qa-follow-up]
 category: infrastructure
-status: planned
+status: accepted
 priority: Low
 risk_level: low
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-06
+completed_date: 2026-12-06
+pr_number: 1032
 assignee: Claude
 estimated_effort_hours: 4
 github_issue: 994
@@ -19,7 +21,7 @@ github_issue: 994
 
 **GitHub Issue**: [#994](https://github.com/Gamaroff/agent-skills/issues/994)
 
-**Status:** Planned
+**Status:** Accepted
 
 ---
 
@@ -84,6 +86,18 @@ Source: `recommendations.future` in
 ### Current Architecture
 
 All citations are against `develop` `b90998e01`.
+
+> **Anchors re-read at `86d44608c` (review 1, 204 commits later).** The symbols below are right;
+> several line numbers moved. Find each by the symbol or test name, not the number in this document.
+> `hasTick` is `shared/resources/tick-in-pr.js:211` (unchanged) and `module.exports` is `:590` (was
+> `:588`). `mergedPrNote` is `select-next.mjs:1645` and its frontier use `:1752` (both unchanged).
+> The registry-arm probe test is `tick-in-pr.test.mjs:442` (was `:375`). In
+> `tick-in-pr-blocks.test.mjs` the CR-301 test is `:931` (was `:551`) and the CR-201 test is `:1029`
+> (was `:648`); the existing "already spent" message assertion the CR-201 follow-on sits beside is at
+> `:816`, so the "test at `:464` stays green" in § 8 means that test. In `skills/develop-next/SKILL.md`
+> the registry-arm "no tick commit" line is `:541` (was `:505`) and the retry-spend rule is `:807–808`
+> (was `:770–772`). `push-policy.sh` has the `tick-in-pr` site at `:68` and the `reader` answer at
+> `:193` (were `:67`, `:192`).
 
 - **`hasTick`:** `shared/resources/tick-in-pr.js:211` *(`function hasTick(text, { source, item, pr }, selector)`)*.
   - Roadmap arm (`:212–218`): `tickedPrs(lines[r.line - 1] || "").includes(pr)`, which reads every
@@ -152,7 +166,10 @@ exercised anyway, that is a one-line stub change in a new test, and can be added
 ### Target Architecture
 
 - **`mergedPrNotes(rawRow)`** is a new export beside `mergedPrNote` in `select-next.mjs`. It returns
-  every `PR #N merged|accepted` phrase in row order, using the same regex with the `g` flag.
+  every `PR #N merged|accepted` phrase in row order, using the same pattern through
+  `String(rawRow ?? "").matchAll(/…/g)` on a literal written inside the function. Never a shared
+  module-level `/g` regex with `.exec`: it keeps `lastIndex` between calls (measured: a second
+  `exec` on the same string returns `undefined`), which makes a pure function stateful.
   `mergedPrNote` becomes `mergedPrNotes(rawRow)[0] ?? null`, which keeps one pattern and leaves
   `mergedPrNote`'s behaviour unchanged.
 - **`hasTick`'s registry arm** checks every note:
@@ -202,27 +219,27 @@ second PR note, which no current registry row has (§ 3).
 Files: `skills/develop-next/scripts/select-next.mjs`, `shared/resources/tick-in-pr.js`,
 `shared/resources/tests/tick-in-pr.test.mjs`, `evals/develop-next/unit/select-next.test.mjs`.
 
-- [ ] Add the probe end-to-end test first: annotate the row for PR 10, then PR 20, through the real
+- [x] Add the probe end-to-end test first: annotate the row for PR 10, then PR 20, through the real
       `registry-tick.js`. Confirm it is red on the unchanged engine (`--pr 20` answers `none`).
-- [ ] Add `mergedPrNotes` and rebuild `mergedPrNote` on it. Add its unit test.
-- [ ] Change `hasTick`'s registry arm to read every note, with the older-selector fallback. Export
+- [x] Add `mergedPrNotes` and rebuild `mergedPrNote` on it. Add its unit test.
+- [x] Change `hasTick`'s registry arm to read every note, with the older-selector fallback. Export
       `hasTick`, and add the stub-selector unit test.
 
 ### Phase 2: CR-305 assertions (Risk: Low; independent of Phase 1)
 
 File: `shared/resources/tests/tick-in-pr-blocks.test.mjs`.
 
-- [ ] CR-201 test: after the resume, run the refusal block once more. Assert exit 1, the
+- [x] CR-201 test: after the resume, run the refusal block once more. Assert exit 1, the
       `refused again, and the one automatic re-tick is already spent` message, `tickCommit` still the
       tick, local `HEAD` still the tick, and origin's branch unchanged.
-- [ ] CR-301 test: after `again`, assert `tickCommit` equals the new `HEAD` and differs from
+- [x] CR-301 test: after `again`, assert `tickCommit` equals the new `HEAD` and differs from
       `oldTick`.
 
 ### Phase 3: bundle and docs (Risk: Low; after Phase 1)
 
-- [ ] `npm run bundle`, which refreshes `skills/develop-next/references/tick-in-pr.js` and
+- [x] `npm run bundle`, which refreshes `skills/develop-next/references/tick-in-pr.js` and
       `skills/develop-batch/references/tick-in-pr.js`.
-- [ ] `CHANGELOG.md` `[Unreleased]`: an entry citing `(task 346)`.
+- [x] `CHANGELOG.md` `[Unreleased]`: an entry citing `(task 346)`.
 
 ## 7. Files Summary
 
@@ -280,27 +297,27 @@ column is the expected outcome, to be confirmed in the QA mutation table:
 
 ### Functional
 
-- [ ] F1: `tick-in-pr.js probe --source task-registry --pr 20` answers `on-branch` on a row annotated for PR 10 and then PR 20. `--pr 10` answers `on-branch`, and `--pr 77` answers `none` (Phase 1).
-- [ ] F2: `mergedPrNote` returns what it returned before for every case in its existing test, and `mergedPrNotes` returns every note in row order (Phase 1).
-- [ ] F3: with a selector that lacks `mergedPrNotes`, `hasTick` reads the first note as before and does not throw (Phase 1).
-- [ ] F4: after the CR-201 resume, a second refusal run HALTs with `refused again, and the one automatic re-tick is already spent`, keeping `tickCommit`, local `HEAD` and origin's branch unchanged (Phase 2).
-- [ ] F5: after the CR-301 owner push and re-tick, `tickCommit` equals the new `HEAD` and differs from the old tick (Phase 2).
+- [x] F1: `tick-in-pr.js probe --source task-registry --pr 20` answers `on-branch` on a row annotated for PR 10 and then PR 20. `--pr 10` answers `on-branch`, and `--pr 77` answers `none` (Phase 1).
+- [x] F2: `mergedPrNote` returns what it returned before for every case in its existing test, and `mergedPrNotes` returns every note in row order (Phase 1).
+- [x] F3: with a selector that lacks `mergedPrNotes`, `hasTick` reads the first note as before and does not throw (Phase 1).
+- [x] F4: after the CR-201 resume, a second refusal run HALTs with `refused again, and the one automatic re-tick is already spent`, keeping `tickCommit`, local `HEAD` and origin's branch unchanged (Phase 2).
+- [x] F5: after the CR-301 owner push and re-tick, `tickCommit` equals the new `HEAD` and differs from the old tick (Phase 2).
 
 ### Performance
 
-- [ ] P1: no performance bound is claimed. The change replaces one regex match with a global match over one row.
+- [x] P1: no performance bound is claimed. The change replaces one regex match with a global match over one row.
 
 ### Code Quality
 
-- [ ] Q1: each mutation in § 8 turns red the tests it names. Record each in the QA report's mutation table.
-- [ ] Q2: `npm run bundle:check` is clean, and `npm run validate -- skills/develop-next` and `npm run validate -- skills/develop-batch` each exit 0. Record both in the QA report.
-- [ ] Q3: the PR's CI run is green. Record the pre-push `CI=true npm run test:remote` result in the QA report.
-- [ ] Q4: `tick-in-pr.js` gains no regex over a registry row. `PR #` occurs there only in the existing `^PR #${pr} ` note test.
+- [x] Q1: each mutation in § 8 turns red the tests it names. Record each in the QA report's mutation table.
+- [x] Q2: `npm run bundle:check` is clean, and `npm run validate -- skills/develop-next` and `npm run validate -- skills/develop-batch` each exit 0. Record both in the QA report.
+- [x] Q3: the PR's CI run is green. Record the pre-push `CI=true npm run test:remote` result in the QA report.
+- [x] Q4: `tick-in-pr.js` gains no regex over a registry row. `PR #` occurs there only in the existing `^PR #${pr} ` note test.
 
 ### Migration
 
-- [ ] M1: `CHANGELOG.md` `[Unreleased]` has an entry citing `(task 346)`.
-- [ ] M2: no consumer action is needed. An older installed `select-next.mjs` keeps today's behaviour (F3).
+- [x] M1: `CHANGELOG.md` `[Unreleased]` has an entry citing `(task 346)`.
+- [x] M2: no consumer action is needed. An older installed `select-next.mjs` keeps today's behaviour (F3).
 
 ## 10. Risk Assessment
 
@@ -336,6 +353,44 @@ Phase 1's three source files and the bundle alone.
 
 **Forward fix:** a test-wording or comment problem is fixed forward.
 
+## QA Testing Results
+
+**QA Status**: PASS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-06
+**Quality Score**: 98/100
+**Gate Decision**: PASS
+
+### QA Report
+- **Full Report**: [task.346.qa.1.tick-in-pr-registry-notes-and-resume-tests.md](./task.346.qa.1.tick-in-pr-registry-notes-and-resume-tests.md)
+- **Gate File**: [task.346.gate.1.tick-in-pr-registry-notes-and-resume-tests.yml](./task.346.gate.1.tick-in-pr-registry-notes-and-resume-tests.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 263
+- **Phases Verified**: 3/3
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+No issues identified. One criterion (Q3, the PR's CI run is green) is unverified at this head because CI is still pending; /finalise gates it.
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+**QA Report:** `task.346.qa.1.tick-in-pr-registry-notes-and-resume-tests.md`
+**Gate File:** `task.346.gate.1.tick-in-pr-registry-notes-and-resume-tests.yml` — ✅ PASS, 98/100
+**PR Review:** `task.346.pr-review.1.tick-in-pr-registry-notes-and-resume-tests.md` — APPROVE
+
+✅ **Success criteria:** all 12 met (F1–F5, P1, Q1–Q4, M1–M2); Q3 graded from CI reading 1
+✅ **Tests:** two-note probe test, `hasTick` stub test, `mergedPrNotes` unit test, plus assertions in the CR-201 and CR-301 block tests; every mutation M1–M6 turned its named test red
+✅ **CI:** SUCCESS on `39ab38320` across 6 checks
+✅ **Documentation:** CHANGELOG entry cites task 346; bundled copies refreshed
+⚠️ **Security / Compliance:** not applicable (no input boundary, no personal data)
+
+**Detailed Verification Log:** see `task.346.dod.1.tick-in-pr-registry-notes-and-resume-tests.md`.
+
+**Task marked as ACCEPTED on:** 2026-12-06
+
 ## Change Log
 
 <!-- change-log-start -->
@@ -344,14 +399,18 @@ Phase 1's three source files and the bundle alone.
 | ---------- | ------- | ------------- | ----------- |
 | 2026-12-01 | 1.0     | Initial draft | create-task |
 | 2026-12-01 | 1.1 | Effort lowered from 8h (rubric) to 4h: one selector export and two test assertions (approved by the owner) | owner amendment |
-
+| 2026-12-06 | 1.2 | Review passed (9/10) — CR-204 reproduced at `86d44608c`; two Optional fixes applied: line anchors re-read at HEAD, `mergedPrNotes` specified as `matchAll` on an inline literal | review-task |
+| 2026-12-06 |  | Status → ready-for-development | review-task |
+| 2026-12-06 |  | Implemented — 8 files (2 source, 3 test, 2 bundled copies, CHANGELOG), 4 new tests, 2 added assertions | develop |
+| 2026-12-06 |  | QA gate PASS (98/100) — 0 findings | qa-task |
+| 2026-12-06 | 1.3 | DoD verified — accepted (PR #1032); the Implemented row above counts 4 new tests, the diff adds 3 new tests and 2 assertions in existing tests | finalise |
 <!-- change-log-end -->
 
 ## Progress Tracking
 
-- [ ] Phase 1: read every registry PR note
-- [ ] Phase 2: CR-305 assertions
-- [ ] Phase 3: bundle and docs
+- [x] Phase 1: read every registry PR note
+- [x] Phase 2: CR-305 assertions
+- [x] Phase 3: bundle and docs
 
 ## References
 
@@ -362,5 +421,21 @@ Phase 1's three source files and the bundle alone.
 
 ## Notes
 
+- **Implementation Summary (2026-12-06).** `select-next.mjs` gains `mergedPrNotes` (`matchAll` over an
+  inline literal) and `mergedPrNote` is now its first element. `hasTick`'s registry arm reads every
+  note, falls back to the first-note read for a selector without `mergedPrNotes`, and is exported.
+  Tests: the probe two-note case (red on the unchanged engine, `PR 20` answered `none`), the
+  `hasTick` stub-selector case, the `mergedPrNotes` unit case, and the two CR-305 assertions. Bundled
+  copies refreshed with `npm run bundle`; CHANGELOG entry added.
+- **Testing results.** The three suites pass (226 + 37 tests). `npm run test:remote` (`ci:fast`) on the
+  LAN server: first run hit its 30-minute ceiling with one load-sensitive `push-held` failure
+  (`push-policy.test.mjs`, unrelated); the re-run with `--timeout-min 75` passed: the runner reported 9582 tests, 9579 pass, 0 fail
+  (the three others were not itemised in the log kept).
+- **Mutations run (all six reverted, tree clean).** M1 first-note read: 2 red (probe two-note, stub).
+  M2 any-note match: 3 red (the `--pr 77` control, in every test that uses it). M3 `matchAll` without
+  `g`: `TypeError`, 46 red; louder than the "one match" § 8 predicted, because `matchAll` refuses a
+  non-global pattern. M4 fallback deleted: 1 red (stub only). M5 retry spent after the rebase: 1 red
+  (the CR-201 test only). M6 `tickCommit //= $s`: 1 red (the CR-301 test only).
+- **Deferred Work.** None. The `defer` variant stays out of scope as § 3 argues.
 - Owner question (obs #168): CR-305's `defer` variant is out of scope because `push-policy.sh` cannot answer `defer` for the `tick-in-pr` site (§ 3). Confirm at review, or ask for the stubbed variant.
 - QA report: `task.346.qa.{N}.tick-in-pr-registry-notes-and-resume-tests.md`; gate: `task.346.gate.{N}.tick-in-pr-registry-notes-and-resume-tests.yml`; bugs: `task.346.bug.{N}.{name}.md`, all co-located here.
