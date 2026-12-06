@@ -6,6 +6,14 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Changed
 
+- **Breaking (narrow): `tick-in-pr.js` answers a refused ref name with `reason: "ref-name-refused"`
+  (task 353).** A `--base` or `--branch` that `isRefName` declines used to answer `usage`, which read
+  as a malformed call even for a name git accepts (`fix/a+b`, `feat/x@y`, `topic/c++`): `isRefName`
+  is narrower than git on purpose. It now answers `ref-name-refused`, exit 2 unchanged, with a message
+  that names the accepted set (`letters, digits, . _ - / only; no leading -, no .., no .lock`). The
+  wording lives once, as `REF_NAME_RULE` exported by `pipeline-answers.js`, and the pipelines'
+  up-front answers print the same text. Migration: a caller that matched `reason == "usage"` to
+  detect this refusal should match `ref-name-refused`, or test the exit code; no in-repo caller does.
 - **Breaking (narrow): `roadmap-tick.js --change-log` refuses a whitespace-padded `none` (task 343).**
   `none␠`, `␠none`, `NONE␠` and `\tnone` now answer `usage`, exit 2, before anything is read or
   written, under a run and under `--check`. Before, a padded keyword was read as a path: with a file
