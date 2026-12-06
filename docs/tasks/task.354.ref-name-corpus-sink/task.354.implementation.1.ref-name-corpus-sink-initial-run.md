@@ -3,7 +3,7 @@
 **Task**: `task.354.ref-name-corpus-sink.md`
 **Run Number**: 1
 **Started**: 2026-12-06 00:00
-**Status**: In Progress
+**Status**: Completed
 **Report format**: 2
 
 ---
@@ -36,9 +36,9 @@ Add a `git-ref-name` sink to the security-input corpus, with hostile and legitim
 | 2. review-task             | ✅ Done | `task.354.review.{N}.{name}.md` exists (or skip logged)                | READY TO IMPLEMENT 8/10; 1 Critical fixed (`@{-1}` env-dependent → Control A in scratch repo) | —                    | 2026-12-06T17:20Z |
 | 3. develop                 | ✅ Done | Task status == `Ready for Review`                                      | Inline; `ci:fast` 9588 pass / 0 fail on run 3; M1–M5 proven | —                    | 2026-12-06T17:29Z |
 | 4. create-pr               | ✅ Done | PR URL; issue comment posted                                           | PR #1036 → develop; issue #1027 commented | —                    | 2026-12-06T17:31Z |
-| 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.354.qa.{N}.*.md`; `task.354.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
-| 7. finalise                | ⏳ Pending | `task.354.dod.{N}.*.md`; task `status: accepted`                       |       | —                    |                 |
-| 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
+| 5–6. qa-task / qa-fix loop | ✅ Done | `task.354.qa.{N}.*.md`; `task.354.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 1 cycle: gate PASS 100; 5c APPROVE | —                    | 2026-12-06T17:55Z |
+| 7. finalise                | ✅ Done | `task.354.dod.{N}.*.md`; task `status: accepted`                       | ACCEPTED, 13/13 AC; CI reading 1 and 2 SUCCESS | —                    | 2026-12-06T21:45Z |
+| 8. commit-changes          | ✅ Done | All artifacts committed and pushed                                     | Report committed and pushed | —                    | 2026-12-06T21:52Z |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
 >
@@ -74,11 +74,24 @@ Add a `git-ref-name` sink to the security-input corpus, with hostile and legitim
 - Always-load files: the project's `devLoadAlwaysFiles` defaults are loaded via CLAUDE.md context; no separate read.
 - Planned/Draft gate auto-answered: Yes — review-task validation in Step 2 is sufficient. High-risk gate: not applicable (risk low).
 
+### Step 7 — Finalise — 2026-12-06
+
+- Task completed: DoD ACCEPTED, 13/13 criteria. Criteria #5 (probe wall times) and #10 (M3 as § 8 names it) failed the first two AC runs on evidence gaps; both were recorded in the QA report and re-graded. No code changed.
+- CI reading 1: SUCCESS @ `00ac00273` over 6 checks (acceptance decision).
+- CI reading 2: SUCCESS @ `3e9e6c15d` over 6 checks, tree-equivalent to `1670fc06d083` (acceptance head).
+- Acceptance commit `3e9e6c15d` pushed; artefacts asserted tracked and on origin; registry row ticked.
+- PR canonical comment posted on #1036. Issue #1027: `done` comment posted, closed, board already at Done.
+- Security agent read was shallow (4 tool calls); the QA probe record is the executed evidence. Compliance NOT_APPLICABLE.
+
 ---
 
 ## Issues Log
 
 _Problems encountered and how they were resolved or escalated._
+
+- AC run 1 failed #5 (low): `git-name` wall time absent from the QA report. Timed both probes and recorded them (`eb754fd87`).
+- AC run 2 failed #10 (low): the M3 record named the wrong test. Ran M3 as § 8 names it and recorded it (`caaadbb2d`).
+- The dispatched review-pr conformance agent returned a thin result; trail checks were re-run inline.
 
 ---
 
@@ -86,14 +99,24 @@ _Problems encountered and how they were resolved or escalated._
 
 _Track each QA review/fix cycle._
 
+### QA Cycle 1 — 2026-12-06
+**Gate Result**: PASS
+**Issues Found**: none
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (no Acceptance Criteria section)
+**PR Review**: APPROVE — task.354.pr-review.1.ref-name-corpus-sink.md (0 findings; the dispatched reviewer read briefly, so the trail checks were re-run inline)
+**Loop exit**: n/a — this exit not taken
+**Action**: Proceeding to 5c (PR conformance review)
+
 ---
 
 ## Completion
 
-**Finished**: {populated at end}
-**Final Status**: {Completed / Failed / Escalated}
+**Finished**: 2026-12-06T21:50Z
+**Final Status**: Completed
 **Branch**: feature/task.354.ref-name-corpus-sink
-**PR**: {populated after Step 4}
-**QA Iterations**: {populated at end}
-**DoD Summary**: {populated after Step 7}
-**Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
+**PR**: https://github.com/Gamaroff/agent-skills/pull/1036
+**QA Iterations**: 1 (gate PASS 100/100)
+**DoD Summary**: `task.354.dod.1.ref-name-corpus-sink.md` — ACCEPTED
+**Tracker debt**: none
