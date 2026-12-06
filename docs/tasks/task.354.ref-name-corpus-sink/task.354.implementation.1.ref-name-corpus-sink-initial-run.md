@@ -35,7 +35,7 @@ Add a `git-ref-name` sink to the security-input corpus, with hostile and legitim
 | 1. create-branch           | ✅ Done | Branch `feature/task.354.*` exists in git                              | Branch created at `515c9624e` | —                    | 2026-12-06T16:50Z |
 | 2. review-task             | ✅ Done | `task.354.review.{N}.{name}.md` exists (or skip logged)                | READY TO IMPLEMENT 8/10; 1 Critical fixed (`@{-1}` env-dependent → Control A in scratch repo) | —                    | 2026-12-06T17:20Z |
 | 3. develop                 | ✅ Done | Task status == `Ready for Review`                                      | Inline; `ci:fast` 9588 pass / 0 fail on run 3; M1–M5 proven | —                    | 2026-12-06T17:29Z |
-| 4. create-pr               | ⏳ Pending | PR URL; issue comment posted                                           |       | —                    |                 |
+| 4. create-pr               | ✅ Done | PR URL; issue comment posted                                           | PR #1036 → develop; issue #1027 commented | —                    | 2026-12-06T17:31Z |
 | 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.354.qa.{N}.*.md`; `task.354.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
 | 7. finalise                | ⏳ Pending | `task.354.dod.{N}.*.md`; task `status: accepted`                       |       | —                    |                 |
 | 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
