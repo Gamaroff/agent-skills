@@ -966,6 +966,13 @@ test("a HALT after a successful rebase (the force-push refused) resumes as probe
   assert.match(again.out, /"reason":"none"/);
   assert.equal(f.g("rev-parse", "HEAD^"), rebased);
   assert.equal(leadRows(readFileSync(join(f.wt, ROADMAP), "utf8")).length, 1);
+  // The recorded tick moved to the re-tick (task.346, T335-CR-305).
+  assert.equal(
+    f.state().tickCommit,
+    f.g("rev-parse", "HEAD"),
+    "tickCommit is the re-tick",
+  );
+  assert.notEqual(f.state().tickCommit, oldTick);
 });
 
 test("refusal DIRTY or BEHIND when the base moved only outside the tick file: HALT before drop — nothing reset, the retry unspent, tickCommit kept (task.335 DoD #12)", (t) => {
@@ -1050,6 +1057,23 @@ test("a resume after the refusal block HALTed past `drop` fast-forwards to origi
   assert.equal(f.g("rev-parse", "HEAD"), tick, "fast-forwarded to the tick");
   assert.equal(f.state().tickCommit, tick);
   assert.equal(leadRows(readFileSync(join(f.wt, ROADMAP), "utf8")).length, 1);
+  // A second refusal after the resume: the retry was spent before `drop` (task.346, T335-CR-305),
+  // so it stays spent across the resume and nothing is reset, rebased or pushed.
+  assert.equal(f.state().tickRetried, true, "spent by the first refusal");
+  const originBefore = git(f.up, "rev-parse", `refs/heads/${BRANCH}`);
+  const second = f.sh(bind(blocks().refusal));
+  assert.equal(second.code, 1, second.out + second.err);
+  assert.match(
+    second.out,
+    /HALT: refused again, and the one automatic re-tick is already spent/,
+  );
+  assert.equal(f.state().tickCommit, tick, "tickCommit kept");
+  assert.equal(f.g("rev-parse", "HEAD"), tick, "local HEAD still the tick");
+  assert.equal(
+    git(f.up, "rev-parse", `refs/heads/${BRANCH}`),
+    originBefore,
+    "origin's branch unchanged",
+  );
 });
 
 // ── Step 4's in-task-pr confirm (task.335 QA cycle 1, CR-1 and QA-2) ─────────

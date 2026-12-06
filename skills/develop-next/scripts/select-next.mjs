@@ -1643,8 +1643,19 @@ const SOURCE_FOR = { bug: "bug-registry", task: "task-registry" };
  * returned as written, so a skip reason quotes what the row says.
  */
 export function mergedPrNote(rawRow) {
-  const m = /\bPR #(\d+) (merged|accepted)\b/.exec(String(rawRow ?? ""));
-  return m ? `PR #${m[1]} ${m[2]}` : null;
+  return mergedPrNotes(rawRow)[0] ?? null;
+}
+
+/**
+ * Every `PR #N merged|accepted` note in a registry row, in row order (task.346,
+ * T335-CR-204). `registry-tick.js --annotate` appends a note per PR, so a task landed by a
+ * second PR carries two. The pattern is a literal inside the function on purpose: a shared
+ * `/g` regex keeps `lastIndex` between calls and would make this pure function stateful.
+ */
+export function mergedPrNotes(rawRow) {
+  return [
+    ...String(rawRow ?? "").matchAll(/\bPR #(\d+) (merged|accepted)\b/g),
+  ].map((m) => `PR #${m[1]} ${m[2]}`);
 }
 
 export function registryFrontier(registries, opts = {}) {

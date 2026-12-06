@@ -17,6 +17,15 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Fixed
 
+- **`tick-in-pr.js probe` reads every PR note in a task-registry row (task 346).** A row that already
+  noted one PR and then gained a second (`PR #10 merged · PR #20 accepted`) read as not ticked for
+  PR 20, because the registry arm read only the first note. The in-PR tick was then skipped and the
+  item fell back to the post-merge route, while `registry-tick.js` saw PR 20 and answered `already`.
+  The selector gains `mergedPrNotes` (every note, in row order); `mergedPrNote` is now its first.
+  A consumer whose installed `select-next.mjs` predates this keeps the first-note read, with no
+  error. Two test assertions are added for the in-PR tick block: the one automatic re-tick stays
+  spent across a resume, and `tickCommit` moves to the re-tick after the owner's push. Each is held by
+  a test that a named mutation turns red.
 - **`develop-batch`'s in-PR tick is hardened against three gaps from task 336's QA (task 349).** The
   block test that checks the "outside a repository" HALT now scans every bash block of the SKILL.md
   for `--git-common-dir` and asserts exactly four deriving blocks, naming the one exception (the
