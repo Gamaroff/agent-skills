@@ -6,6 +6,13 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Changed
 
+- **Breaking (narrow): `roadmap-tick.js --change-log` refuses a whitespace-padded `none` (task 343).**
+  `none␠`, `␠none`, `NONE␠` and `\tnone` now answer `usage`, exit 2, before anything is read or
+  written, under a run and under `--check`. Before, a padded keyword was read as a path: with a file
+  of that name present it became the Change Log and the tick succeeded, and without one it answered
+  `unreadable`. Only a quoted `roadmapChangeLog` value keeps its padding, so only that and a
+  hand-run command are affected. Migration: write `none` with no surrounding spaces. Also corrects
+  the reason given in a test comment (a test-only change).
 - **Breaking (narrow): `tick-in-pr.js` refuses a `--base` or `--branch` that is not a branch name
   (task 344).** A refspec (`develop:refs/heads/main`), a single-dash value (`-m`) or any other
   malformed name now answers `usage`, exit 2, before any git command runs. Before, the engine passed

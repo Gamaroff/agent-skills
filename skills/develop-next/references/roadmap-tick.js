@@ -820,15 +820,17 @@ async function main(argv = process.argv.slice(2)) {
     if (!o[k]) return usage(`--${k === "prUrl" ? "pr-url" : k} is required`);
   if (o.changeLog !== undefined && !String(o.changeLog).trim())
     return usage("--change-log needs a path or none");
-  // One spelling of the keyword (task.342): the call sites compare `none`
-  // literally, so a case variant accepted here would be read as a path there.
+  // One spelling of the keyword (task.342, task.343): the call sites compare
+  // `none` literally, so a case variant or a padded one accepted here would be
+  // read as a path there. Compared trimmed: `none ` is not empty and not equal
+  // to `none` lower-cased, so it used to fall through to the path branch.
   if (
     o.changeLog !== undefined &&
     o.changeLog !== "none" &&
-    String(o.changeLog).toLowerCase() === "none"
+    String(o.changeLog).trim().toLowerCase() === "none"
   )
     return usage(
-      `--change-log ${o.changeLog}: the keyword is lower-case none — write none to tick without a log row, or give a file's path`,
+      `--change-log ${JSON.stringify(o.changeLog)}: the keyword is lower-case none, with no surrounding spaces — write none to tick without a log row, or give a file's path`,
     );
   const noLog = o.changeLog === "none";
   // `--change-log-table` numbers one table of several in a --change-log FILE

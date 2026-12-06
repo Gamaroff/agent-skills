@@ -1451,8 +1451,11 @@ test("Test C — --change-log inside .git, direct or nested, is a usage error, n
 });
 
 test("Test D — --change-log under .GIT is a usage error: the segment compares lower-case (task.342)", (t) => {
-  // Linux only: on a case-insensitive filesystem .GIT is the sandbox's .git, and
-  // mkdirSync would throw EEXIST. CI is Linux.
+  // Proves the segment compare is lower-cased only where `.GIT` and `.git` are
+  // different directories: a case-sensitive filesystem (CI is Linux). On a
+  // case-insensitive one `.GIT` names the sandbox's own `.git`, so the test no
+  // longer isolates the lower-casing. mkdirSync is recursive and does not throw
+  // on an existing directory.
   const sb = withHistory(t, NO_LOG, HIST_ONE);
   const target = path.join(sb.dir, ".GIT", "h.md");
   mkdirSync(path.dirname(target), { recursive: true });
@@ -1484,6 +1487,25 @@ test("Test F — .github/, git/ and .gitignore-notes.md are not .git segments an
       rel,
     );
   }
+});
+
+test("Test G — --change-log padded none (none␠, ␠none, NONE␠, \\tnone) is a usage error; a padded real path still ticks (task.343)", (t) => {
+  for (const value of ["none ", " none", "NONE ", "\tnone"]) {
+    const sb = withHistory(t, NO_LOG, HIST_ONE);
+    assertRefused(sb, value, null, /lower-case none/);
+  }
+  // A file named `none ` is neither read as the log nor written.
+  const sb = withHistory(t, NO_LOG, HIST_ONE);
+  const named = path.join(sb.dir, "none ");
+  writeFileSync(named, HIST_ONE);
+  assertRefused(sb, "none ", named, /lower-case none/);
+  // Control: padding alone is not refused — only a value that trims to the keyword.
+  const sb2 = withHistory(t, NO_LOG, HIST_ONE);
+  writeFileSync(path.join(sb2.dir, " history.md"), HIST_ONE);
+  assert.equal(
+    tick(sb2, "T1", 7, ["--change-log", " history.md"]).out.reason,
+    "ticked",
+  );
 });
 
 test("path mode: a prose Change Log heading before the tabled one → the tabled one is the log (T341-QA-4)", (t) => {
