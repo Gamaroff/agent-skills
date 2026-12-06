@@ -121,9 +121,14 @@ Place a block after task 329's (`:4660-4830`) and copy its structure, not its co
    `rmSync(root, { recursive: true, force: true })` in a `finally`.
 7. Controls:
    - **A, git's rules only.** A predicate that calls `git check-ref-format --branch <name>` and returns whether it
-     exited 0. Put it in a small committed fixture module beside the test (look for an existing fixtures directory
-     with `git ls-files 'shared/resources/tests/fixtures'` first; reuse its convention) so no temp directory is
-     needed, and probe it with the same sink. Assert `verdict === "present-but-inert"` and that `reproduced`
+     exited 0. **It must run in a repository that has a previous checkout**: `@{-1}` exits 128 in a fresh
+     repository and outside one (review ran it), so run from the test's working directory it would not reproduce
+     `reflog-previous` on a fresh CI clone. Create a scratch repository once (`mkdtempSync(join(tmpdir(),
+     "probe-refname-git-"))`, `git init`, one empty commit with `-c user.name=… -c user.email=…`, then
+     `git checkout -b other` and `git checkout -`), pass it as the predicate's `cwd`, and remove it in a `finally`
+     or `t.after`. Put the predicate in a small committed fixture module beside the test (look for an existing
+     fixtures directory with `git ls-files 'shared/resources/tests/fixtures'` first; reuse its convention; name it
+     without `.test.` so the runner glob does not take it for a test), and probe it with the same sink. Assert `verdict === "present-but-inert"` and that `reproduced`
      includes `git-ref-name.forced-refspec` and `git-ref-name.reflog-previous`. The control calls git, so skip with
      a stated reason when `git` is not on `PATH` (never skip silently).
    - **B, accept-all.** `() => true` through the same sink answers `absent` (`computeVerdict`: reproduced, none

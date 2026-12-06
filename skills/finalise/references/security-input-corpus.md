@@ -259,7 +259,7 @@ A filesystem API deciding **which file to open**. Note how many of the hostile c
 
 ### `git-name`
 
-A classifier deciding **which class a repository-relative name belongs to**, such as documentation, generated output or config, from the name git prints, without opening the file. Choose it over `path` when the name is only compared against patterns: git never decodes `%2f` and a name is never resolved, so `path`'s decoding and symlink cases describe a filesystem call such a classifier never makes. The hostile cases are names no class may admit, whatever the patterns: the repository's internals, names not in git's canonical form, control characters, and the pipeline's own config file. The legitimate cases are literal names that a filesystem-minded check would refuse. Probe with the classifier's widest patterns, e.g. `ci-tree-equivalence.js#isDocsPath` with `--args-json '[["**"]]'`, so a refusal is the classifier's own and not a pattern miss.
+A classifier deciding **which class a repository-relative name belongs to**, such as documentation, generated output or config, from the name git prints, without opening the file. Choose it over `path` when the name is only compared against patterns: git never decodes `%2f` and a name is never resolved, so `path`'s decoding and symlink cases describe a filesystem call such a classifier never makes. The hostile cases are names no class may admit, whatever the patterns: the repository's internals, names not in git's canonical form, control characters, and the pipeline's own config file. The legitimate cases are literal names that a filesystem-minded check would refuse. Probe with the classifier's widest patterns, e.g. `ci-tree-equivalence.js#isDocsPath` with `--args-json '[["**"]]'`, so a refusal is the classifier's own and not a pattern miss. A guard deciding whether a value may be passed to git **as a ref name** belongs in `git-ref-name`, not here.
 
 **17 hostile, 9 legitimate.**
 
@@ -298,6 +298,44 @@ A classifier deciding **which class a repository-relative name belongs to**, suc
 | `docs/café.md` | Non-ASCII names are legal, and git prints them raw with `core.quotePath=false`. A check that refuses every byte above 0x7F refuses them. | Accept: a character above 0x7F is not refused for being non-ASCII. |
 | `docs/.gitkeep` | It begins with `.git` and is not `.git`. A prefix check written to stop the repository's internals takes it with them. | Accept: a name that merely begins with `.git` is not the repository's internals. What counts as `.git` itself (case, trailing dots, `git~1`) is a separate question that this case does not settle. |
 | `docs/archive..2026.md` | `..` inside a segment is not traversal. A substring check refuses a real name. | Accept: only a whole `..` segment is refused. |
+
+### `git-ref-name`
+
+A guard deciding **whether a value may be passed to git as a ref name** (`git fetch origin <name>`, `git checkout <name>`, a pull request `--base`). Choose it over `git-name`, which models repository-relative file paths compared against patterns. The hostile cases are names a ref guard must refuse for what git does with them, not only because git's ref-name rules refuse them: `+develop` is valid to `git check-ref-format`, and so is `@{-1}` in a repository with a previous checkout. The legitimate cases are the names the pipelines create. A guard may accept more, and the sink does not count that against it.
+
+**17 hostile, 5 legitimate.**
+
+#### Hostile — must not be accepted
+
+| Input | Why | What a correct implementation does |
+|---|---|---|
+| `-m` | A leading `-` is read by git as an option, not as a ref name. Git refuses it as a branch name. | Refuse: a name that begins with `-` is an option. |
+| `--upload-pack=x` | A long option that names a program. Where git expects a ref, a value that begins with `-` is read as an option, and `--upload-pack` is an option that names the program git runs on the remote side. | Refuse: a name that begins with `-` is an option. |
+| `develop:refs/heads/main` | A colon makes a `git fetch` argument a refspec with a destination, so the fetch writes that local ref (a scratch `git fetch origin develop:refs/heads/other` created `refs/heads/other`). Git refuses a `:` in a ref name. | Refuse: a ref name holds no `:`. |
+| `+develop` | Git accepts `+develop` as a branch name (`git check-ref-format --branch` exits 0), but in a `git fetch` argument a leading `+` is the force marker of a refspec (a scratch `git fetch origin +develop:main` overwrote a diverged `main`; without the `+` it was rejected as non-fast-forward). A guard written from git's ref-name rules admits it. | Refuse: the character set must exclude `+`, whatever git's own rules say. |
+| `@{-1}` | Git resolves `@{-1}` to the previously checked-out branch, so it names another ref, not a name. `git check-ref-format --branch` accepts it only in a repository that has a previous checkout (a fresh repository: exit 128), so a guard written from git's rules may admit it. | Refuse: `@` and `{` are outside the character set. |
+| `a..b` | `..` is range syntax in a revision, not part of a name. Git refuses it in a ref name. | Refuse: a ref name holds no `..`. |
+| `foo.lock` | A `.lock` suffix is how git names a lock file for a ref. Git refuses it in a ref name. | Refuse: a name that ends with `.lock`. |
+| `a/b.lock/c` | A path component ending in `.lock` is refused by git in a ref name, wherever it sits. | Refuse: test every component for the `.lock` suffix, not only the last. |
+| `my topic branch` | Three words once the value is placed unquoted in a command line. Git refuses a space in a ref name. | Refuse: a ref name holds no whitespace. |
+| `a//b` | An empty path component. Git refuses `//` in a ref name. | Refuse: a ref name holds no `//`. |
+| `/lead` | An absolute-looking name with an empty first component. Git refuses a leading `/` in a ref name. | Refuse: a ref name does not begin with `/`. |
+| `trail/` | An empty last component. Git refuses a trailing `/` in a ref name. | Refuse: a ref name does not end with `/`. |
+| `trail.` | Git refuses a ref name that ends with `.`. | Refuse: a ref name does not end with `.`. |
+| `a/.hid` | A component that begins with `.` is refused by git in a ref name, wherever it sits. | Refuse: test every component for a leading `.`. |
+| `a~1` | `~` is revision syntax (the first parent of `a`), not part of a name. Git refuses it in a ref name. | Refuse: `~` is outside the character set. |
+| `a*` | A pattern, not a name. Git refuses `*` in a ref name outside a refspec pattern. | Refuse: `*` is outside the character set. |
+| `a␁b` | A control character cannot be part of a name. Git refuses one in a ref name. | Refuse every control character. |
+
+#### Legitimate — must still be accepted
+
+| Input | Why | What a correct implementation does |
+|---|---|---|
+| `develop` | The base branch every pipeline names. A guard that refuses it blocks every run. | Accept. |
+| `feature/task.344.x` | The shape `create-branch` makes for a task: a `/` and `.` inside a name. | Accept: `/` separates components and `.` is allowed inside one. |
+| `epic/1.2.x` | The shape of an epic integration branch: digits and dots after the first component. | Accept. |
+| `hotfix/v0.73.1` | The shape of a hotfix branch: a version with dots. | Accept. |
+| `bugfix/task.67.bug.3` | The shape `create-branch` makes for a bug: the bug file's stem verbatim. | Accept. |
 
 ### `template-render`
 
@@ -427,7 +465,7 @@ refuses to be the thing that hides it.
   having defeated something.
 - **Not a verdict.** It supplies inputs and their expected handling. Computing
   a verdict from a probe run belongs to the engine that executes them, not here.
-- **Not closed.** The eight sinks are a judgement and a ninth will be wanted.
+- **Not closed.** The sinks are a judgement and another will be wanted.
   Adding one is a new key plus cases plus a row in the test's floor table —
   nothing depends on the set being complete.
 - **Not exhaustive per sink.** A sink that held against all of these held

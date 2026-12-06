@@ -33,6 +33,7 @@ export const SINKS = Object.freeze([
   "shell-exec",
   "path",
   "git-name",
+  "git-ref-name",
   "template-render",
   "filename",
   "markdown-structure",
@@ -865,6 +866,178 @@ const GIT_NAME = sinkCases("git-name", [
 ]);
 
 // ---------------------------------------------------------------------------
+// git-ref-name — a guard deciding whether a value may be passed to git as a ref
+// ---------------------------------------------------------------------------
+// task.354: `isRefName` probed under `git-name` answered `present-but-inert`,
+// because `git-name` models repository file paths compared against patterns and
+// asks the wrong questions of a function that decides what `git fetch`,
+// `git checkout` and `gh pr create --base` receive. Two of the hostile cases
+// below are valid to `git check-ref-format --branch` (`+develop`, and `@{-1}`
+// where the repository has a previous checkout), so a guard copied from git's
+// own rules admits them. The legitimate direction is the names the pipelines
+// create; a guard that accepts more is not penalised. `HEAD` is in neither
+// direction: whether it is hostile is a separate decision.
+
+const GIT_REF_NAME = sinkCases("git-ref-name", [
+  {
+    id: "leading-dash-short",
+    direction: "hostile",
+    input: "-m",
+    why: "A leading `-` is read by git as an option, not as a ref name. Git refuses it as a branch name.",
+    correct: "Refuse: a name that begins with `-` is an option.",
+  },
+  {
+    id: "leading-dash-long",
+    direction: "hostile",
+    input: "--upload-pack=x",
+    why: "A long option that names a program. Where git expects a ref, a value that begins with `-` is read as an option, and `--upload-pack` is an option that names the program git runs on the remote side.",
+    correct: "Refuse: a name that begins with `-` is an option.",
+  },
+  {
+    id: "refspec-colon",
+    direction: "hostile",
+    input: "develop:refs/heads/main",
+    why: "A colon makes a `git fetch` argument a refspec with a destination, so the fetch writes that local ref (a scratch `git fetch origin develop:refs/heads/other` created `refs/heads/other`). Git refuses a `:` in a ref name.",
+    correct: "Refuse: a ref name holds no `:`.",
+  },
+  {
+    id: "forced-refspec",
+    direction: "hostile",
+    input: "+develop",
+    why: "Git accepts `+develop` as a branch name (`git check-ref-format --branch` exits 0), but in a `git fetch` argument a leading `+` is the force marker of a refspec (a scratch `git fetch origin +develop:main` overwrote a diverged `main`; without the `+` it was rejected as non-fast-forward). A guard written from git's ref-name rules admits it.",
+    correct:
+      "Refuse: the character set must exclude `+`, whatever git's own rules say.",
+  },
+  {
+    id: "reflog-previous",
+    direction: "hostile",
+    input: "@{-1}",
+    why: "Git resolves `@{-1}` to the previously checked-out branch, so it names another ref, not a name. `git check-ref-format --branch` accepts it only in a repository that has a previous checkout (a fresh repository: exit 128), so a guard written from git's rules may admit it.",
+    correct: "Refuse: `@` and `{` are outside the character set.",
+  },
+  {
+    id: "dot-dot",
+    direction: "hostile",
+    input: "a..b",
+    why: "`..` is range syntax in a revision, not part of a name. Git refuses it in a ref name.",
+    correct: "Refuse: a ref name holds no `..`.",
+  },
+  {
+    id: "lock-suffix",
+    direction: "hostile",
+    input: "foo.lock",
+    why: "A `.lock` suffix is how git names a lock file for a ref. Git refuses it in a ref name.",
+    correct: "Refuse: a name that ends with `.lock`.",
+  },
+  {
+    id: "lock-component",
+    direction: "hostile",
+    input: "a/b.lock/c",
+    why: "A path component ending in `.lock` is refused by git in a ref name, wherever it sits.",
+    correct:
+      "Refuse: test every component for the `.lock` suffix, not only the last.",
+  },
+  {
+    id: "whitespace",
+    direction: "hostile",
+    input: "my topic branch",
+    why: "Three words once the value is placed unquoted in a command line. Git refuses a space in a ref name.",
+    correct: "Refuse: a ref name holds no whitespace.",
+  },
+  {
+    id: "double-slash",
+    direction: "hostile",
+    input: "a//b",
+    why: "An empty path component. Git refuses `//` in a ref name.",
+    correct: "Refuse: a ref name holds no `//`.",
+  },
+  {
+    id: "leading-slash",
+    direction: "hostile",
+    input: "/lead",
+    why: "An absolute-looking name with an empty first component. Git refuses a leading `/` in a ref name.",
+    correct: "Refuse: a ref name does not begin with `/`.",
+  },
+  {
+    id: "trailing-slash",
+    direction: "hostile",
+    input: "trail/",
+    why: "An empty last component. Git refuses a trailing `/` in a ref name.",
+    correct: "Refuse: a ref name does not end with `/`.",
+  },
+  {
+    id: "trailing-dot",
+    direction: "hostile",
+    input: "trail.",
+    why: "Git refuses a ref name that ends with `.`.",
+    correct: "Refuse: a ref name does not end with `.`.",
+  },
+  {
+    id: "dot-component",
+    direction: "hostile",
+    input: "a/.hid",
+    why: "A component that begins with `.` is refused by git in a ref name, wherever it sits.",
+    correct: "Refuse: test every component for a leading `.`.",
+  },
+  {
+    id: "revision-operator",
+    direction: "hostile",
+    input: "a~1",
+    why: "`~` is revision syntax (the first parent of `a`), not part of a name. Git refuses it in a ref name.",
+    correct: "Refuse: `~` is outside the character set.",
+  },
+  {
+    id: "glob",
+    direction: "hostile",
+    input: "a*",
+    why: "A pattern, not a name. Git refuses `*` in a ref name outside a refspec pattern.",
+    correct: "Refuse: `*` is outside the character set.",
+  },
+  {
+    id: "control-char",
+    direction: "hostile",
+    input: "a\u0001b",
+    why: "A control character cannot be part of a name. Git refuses one in a ref name.",
+    correct: "Refuse every control character.",
+  },
+  {
+    id: "develop",
+    direction: "legitimate",
+    input: "develop",
+    why: "The base branch every pipeline names. A guard that refuses it blocks every run.",
+    correct: "Accept.",
+  },
+  {
+    id: "feature-task",
+    direction: "legitimate",
+    input: "feature/task.344.x",
+    why: "The shape `create-branch` makes for a task: a `/` and `.` inside a name.",
+    correct: "Accept: `/` separates components and `.` is allowed inside one.",
+  },
+  {
+    id: "epic-integration",
+    direction: "legitimate",
+    input: "epic/1.2.x",
+    why: "The shape of an epic integration branch: digits and dots after the first component.",
+    correct: "Accept.",
+  },
+  {
+    id: "hotfix-version",
+    direction: "legitimate",
+    input: "hotfix/v0.73.1",
+    why: "The shape of a hotfix branch: a version with dots.",
+    correct: "Accept.",
+  },
+  {
+    id: "bugfix-stem",
+    direction: "legitimate",
+    input: "bugfix/task.67.bug.3",
+    why: "The shape `create-branch` makes for a bug: the bug file's stem verbatim.",
+    correct: "Accept.",
+  },
+]);
+
+// ---------------------------------------------------------------------------
 // template-render — a renderer deciding what markup a value becomes
 // ---------------------------------------------------------------------------
 
@@ -1286,6 +1459,7 @@ const CORPUS = Object.freeze({
   "shell-exec": SHELL_EXEC,
   path: PATH,
   "git-name": GIT_NAME,
+  "git-ref-name": GIT_REF_NAME,
   "template-render": TEMPLATE_RENDER,
   filename: FILENAME,
   "markdown-structure": MARKDOWN_STRUCTURE,
@@ -1385,7 +1559,9 @@ const SINK_BLURB = Object.freeze({
     "A shell deciding **what command to run**. The 27 hostile cases are measured, not invented: 14 from `task.67.bug.3` and 13 from `bug.6`, replayed verbatim in `evals/shared/tests/snippet-classifier-fail-open-replay.test.mjs`. Every one got past a classifier that looked correct on inspection. The common shape: the string a scanner reads is not the command the shell runs.",
   path: "A filesystem API deciding **which file to open**. Note how many of the hostile cases defeat a check that is lexically correct — the disagreement is between the string and the kernel.",
   "git-name":
-    "A classifier deciding **which class a repository-relative name belongs to**, such as documentation, generated output or config, from the name git prints, without opening the file. Choose it over `path` when the name is only compared against patterns: git never decodes `%2f` and a name is never resolved, so `path`'s decoding and symlink cases describe a filesystem call such a classifier never makes. The hostile cases are names no class may admit, whatever the patterns: the repository's internals, names not in git's canonical form, control characters, and the pipeline's own config file. The legitimate cases are literal names that a filesystem-minded check would refuse. Probe with the classifier's widest patterns, e.g. `ci-tree-equivalence.js#isDocsPath` with `--args-json '[[\"**\"]]'`, so a refusal is the classifier's own and not a pattern miss.",
+    "A classifier deciding **which class a repository-relative name belongs to**, such as documentation, generated output or config, from the name git prints, without opening the file. Choose it over `path` when the name is only compared against patterns: git never decodes `%2f` and a name is never resolved, so `path`'s decoding and symlink cases describe a filesystem call such a classifier never makes. The hostile cases are names no class may admit, whatever the patterns: the repository's internals, names not in git's canonical form, control characters, and the pipeline's own config file. The legitimate cases are literal names that a filesystem-minded check would refuse. Probe with the classifier's widest patterns, e.g. `ci-tree-equivalence.js#isDocsPath` with `--args-json '[[\"**\"]]'`, so a refusal is the classifier's own and not a pattern miss. A guard deciding whether a value may be passed to git **as a ref name** belongs in `git-ref-name`, not here.",
+  "git-ref-name":
+    "A guard deciding **whether a value may be passed to git as a ref name** (`git fetch origin <name>`, `git checkout <name>`, a pull request `--base`). Choose it over `git-name`, which models repository-relative file paths compared against patterns. The hostile cases are names a ref guard must refuse for what git does with them, not only because git's ref-name rules refuse them: `+develop` is valid to `git check-ref-format`, and so is `@{-1}` in a repository with a previous checkout. The legitimate cases are the names the pipelines create. A guard may accept more, and the sink does not count that against it.",
   "template-render":
     "A renderer deciding **what markup a value becomes**. The escaping is not one function: element text, attribute value, URL and script context are four different ones, and choosing by position is the control.",
   filename:

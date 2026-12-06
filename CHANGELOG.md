@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+### Added
+
+- **A `git-ref-name` sink in the security-input corpus (task 354).** The corpus now models a guard
+  that decides whether a value may be passed to git as a ref name (`git fetch`, `git checkout`, a
+  pull request `--base`), with 17 hostile and 5 legitimate cases. `isRefName` was proved against it:
+  `security-probe.mjs --sink git-ref-name --entry 'shared/resources/pipeline-answers.js#isRefName'`
+  answers `engages`, each of its refusal lines removed in a scratch copy reproduces exactly the cases
+  the test table lists, and a guard written from git's own rules answers `present-but-inert` (it
+  admits `+develop` and `@{-1}`). Probed under `git-name` the same guard read as `present-but-inert`
+  for refusing names that are valid repository paths. `git-name` is unchanged; the two prompts that
+  enumerate the sinks, the corpus document and the boundary rule name the new sink, and the document's
+  "not closed" line no longer states a count.
+
 ### Changed
 
 - **Breaking (narrow): `tick-in-pr.js` answers a refused ref name with `reason: "ref-name-refused"`
