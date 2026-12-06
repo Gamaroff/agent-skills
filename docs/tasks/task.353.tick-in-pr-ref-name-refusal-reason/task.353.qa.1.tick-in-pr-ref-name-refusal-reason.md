@@ -65,6 +65,8 @@ mutation-proven: `tick-in-pr.js` guard message with `: ${REF_NAME_RULE}` removed
 
 mutation-proven: `pipeline-answers.js` `conflictFor` with a hand-written copy of the rule that ends `.lockfile` instead of `.lock` → "11a: the conflict for a refused name carries REF_NAME_RULE, the one wording the engine shares (task.353)" → covered
 
+M4 (`tick-in-pr.js`, the second catch maps `RefNameRefused` too): no test, by construction. That catch cannot see the error, because the guard throws it in `parseArgs`, which the first catch handles; the task's § 8 asks for it to be recorded this way, not as a gap.
+
 The third proof held only after the assertion was tightened during development: an `includes` check passed on the `.lockfile` copy because the longer text still contains the rule as a prefix. It is now exact equality in `pipeline-answers.test.mjs` and `endsWith` in `tick-in-pr.test.mjs`. All three proofs name committed tests. Three of three mutations proven, none skipped.
 
 ### Record: doc sweep (criterion 11)
