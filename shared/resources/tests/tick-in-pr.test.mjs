@@ -332,7 +332,7 @@ test("ref names: a --base or --branch that is not a branch name exits 2 before a
       const r = f.cli(args);
       const what = `${args[0]} ${flag} ${JSON.stringify(v)}`;
       assert.equal(r.code, 2, what);
-      assert.equal(r.out.reason, "usage", what);
+      assert.equal(r.out.reason, "ref-name-refused", what);
       assert.match(r.out.message, /must be a branch name/, what);
       assert.ok(r.out.message.startsWith(flag), `${what}: names the flag`);
     }
@@ -362,6 +362,44 @@ test("ref names: a --base or --branch that is not a branch name exits 2 before a
     assert.equal(r.code, 0, ok);
   }
   assert.equal(f.cli(probeArgs()).code, 0, ITEM_BRANCH);
+});
+
+test("ref names: a git-valid name isRefName declines answers ref-name-refused and names the accepted set (task.353)", async (t) => {
+  const f = fixture(t);
+  const { createRequire } = await import("node:module");
+  // Imported, not restated: the assertion follows the constant.
+  const { REF_NAME_RULE } = createRequire(import.meta.url)(
+    join(RES, "pipeline-answers.js"),
+  );
+  assert.ok(REF_NAME_RULE && REF_NAME_RULE.length > 0, "the rule text exists");
+  // git check-ref-format --branch accepts every one of these; isRefName does not.
+  const NARROWED = ["fix/a+b", "feat/x@y", "feat/ä", "topic/c++", "a=b"];
+  for (const v of NARROWED) {
+    for (const [flag, args] of [
+      ["--base", ["needs-rebase", "--base", v, "--file", ROADMAP]],
+      ["--base", ["refusal", "--pr", "7", "--base", v, "--file", ROADMAP]],
+      [
+        "--branch",
+        probeArgs().map((a, i, all) => (all[i - 1] === "--branch" ? v : a)),
+      ],
+    ]) {
+      const r = f.cli(args);
+      const what = `${args[0]} ${flag} ${JSON.stringify(v)}`;
+      assert.equal(r.code, 2, what);
+      assert.equal(r.out.reason, "ref-name-refused", what);
+      // endsWith, not includes: the message ends with the whole rule, so a copy
+      // that only starts like it does not pass.
+      assert.ok(
+        r.out.message.endsWith(`: ${REF_NAME_RULE}`),
+        `${what}: names the set`,
+      );
+      assert.ok(r.out.message.startsWith(flag), `${what}: names the flag`);
+    }
+  }
+  // Control: a generic malformed call is still a usage error, not a refused name.
+  const u = f.cli(["probe", "--bogus"]);
+  assert.equal(u.code, 2);
+  assert.equal(u.out.reason, "usage");
 });
 
 // ── probe ────────────────────────────────────────────────────────────────────

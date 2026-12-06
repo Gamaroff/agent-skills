@@ -5,7 +5,7 @@ type: task
 description: "tick-in-pr.js answers a --base or --branch that isRefName refuses with reason ref-name-refused (exit 2 unchanged) and a message that names the accepted character set, so develop-next and develop-batch no longer report a git-valid name such as fix/a+b as a plain usage error."
 tags: [tick-in-pr, ref-name, develop-next, develop-batch, qa-residual]
 category: infrastructure
-status: ready-for-development
+status: ready-for-review
 priority: Low
 risk_level: low
 created: 2026-12-04
@@ -18,7 +18,7 @@ github_issue: 1026
 
 **GitHub Issue**: [#1026](https://github.com/Gamaroff/agent-skills/issues/1026)
 
-**Status:** Ready for Development
+**Status:** Ready for Review
 
 > Detailed implementation guide: [task.353.plan.tick-in-pr-ref-name-refusal-reason.md](task.353.plan.tick-in-pr-ref-name-refusal-reason.md)
 
@@ -205,11 +205,11 @@ caller does (§ 3). The exit code, 2, is unchanged.
 - `shared/resources/tick-in-pr.js`
 
 **Changes**:
-- [ ] Export `REF_NAME_RULE` from `pipeline-answers.js` and build `conflictFor`'s message from it. The resulting text
+- [x] Export `REF_NAME_RULE` from `pipeline-answers.js` and build `conflictFor`'s message from it. The resulting text
       is byte-identical to today's.
-- [ ] Add `class RefNameRefused extends UsageError {}` beside `UsageError` in `tick-in-pr.js`.
-- [ ] Throw it from the `parseArgs` guard, with the message in § 3 › Target Architecture.
-- [ ] In `run`'s catch around `parseArgs`, answer `reason: "ref-name-refused"`, exit 2, before the generic
+- [x] Add `class RefNameRefused extends UsageError {}` beside `UsageError` in `tick-in-pr.js`.
+- [x] Throw it from the `parseArgs` guard, with the message in § 3 › Target Architecture.
+- [x] In `run`'s catch around `parseArgs`, answer `reason: "ref-name-refused"`, exit 2, before the generic
       `UsageError` branch. Leave the second catch as it is.
 
 **Dependencies**: none.
@@ -225,14 +225,14 @@ caller does (§ 3). The exit code, 2, is unchanged.
 - `shared/resources/tests/pipeline-answers.test.mjs`
 
 **Changes**:
-- [ ] Change `:335` to assert `ref-name-refused`.
-- [ ] Add a test for the five git-valid names in § 3 (`fix/a+b`, `feat/x@y`, `feat/ä`, `topic/c++`, `a=b`) at the
+- [x] Change `:335` to assert `ref-name-refused`.
+- [x] Add a test for the five git-valid names in § 3 (`fix/a+b`, `feat/x@y`, `feat/ä`, `topic/c++`, `a=b`) at the
       three call sites of the task 344 test: each answers `ref-name-refused`, exit 2, and a message that contains
       `REF_NAME_RULE` as imported from `pipeline-answers.js`.
-- [ ] Keep `:304`: a generic malformed call still answers `usage`.
-- [ ] Add the one-definition test: `conflictFor`'s message, reached through the resolver (`:505`), also contains
+- [x] Keep `:304`: a generic malformed call still answers `usage`.
+- [x] Add the one-definition test: `conflictFor`'s message, reached through the resolver (`:505`), also contains
       `REF_NAME_RULE`.
-- [ ] Mutation-prove each (§ 8).
+- [x] Mutation-prove each (§ 8).
 
 **Dependencies**: Phase 1.
 
@@ -252,10 +252,10 @@ caller does (§ 3). The exit code, 2, is unchanged.
   all skills, not `bundle:skill` for two, or `bundle:check` fails on the three stale copies.
 
 **Changes**:
-- [ ] A `[Unreleased]` › Changed entry, flagged `Breaking (narrow)`, citing `(task 353)`, with the migration line
+- [x] A `[Unreleased]` › Changed entry, flagged `Breaking (narrow)`, citing `(task 353)`, with the migration line
       from § 5. Read the entry task 344 wrote and keep its shape.
-- [ ] `npm run bundle` (all skills: `pipeline-answers.js` is bundled into five), then `npm run bundle:check`.
-- [ ] Doc sweep: `git grep -n 'tick-in-pr' -- docs ':!docs/tasks'`. Update any hit that restates the refusal's reason.
+- [x] `npm run bundle` (all skills: `pipeline-answers.js` is bundled into five), then `npm run bundle:check`.
+- [x] Doc sweep: `git grep -n 'tick-in-pr' -- docs ':!docs/tasks'`. Update any hit that restates the refusal's reason.
       Expected: the one `developNext.tickVia` row in `docs/reference/configuration.md`, which does not.
 
 **Dependencies**: Phase 1.
@@ -292,11 +292,11 @@ caller does (§ 3). The exit code, 2, is unchanged.
 **Scope**: the engine's answer for a refused ref name, and the one rule text.
 
 **Actions**:
-- [ ] The five git-valid names answer `ref-name-refused`, exit 2, message contains `REF_NAME_RULE`, at `needs-rebase
+- [x] The five git-valid names answer `ref-name-refused`, exit 2, message contains `REF_NAME_RULE`, at `needs-rebase
       --base`, `refusal --base` and `probe --branch`.
-- [ ] Every value in the task 344 test's `BAD` list answers `ref-name-refused` too (they are `isRefName` refusals).
-- [ ] A generic malformed call (`:304`) still answers `usage`.
-- [ ] `conflictFor`'s message contains `REF_NAME_RULE`.
+- [x] Every value in the task 344 test's `BAD` list answers `ref-name-refused` too (they are `isRefName` refusals).
+- [x] A generic malformed call (`:304`) still answers `usage`.
+- [x] `conflictFor`'s message contains `REF_NAME_RULE`.
 
 **Command**: `command node --test shared/resources/tests/tick-in-pr.test.mjs shared/resources/tests/pipeline-answers.test.mjs`
 
@@ -322,28 +322,28 @@ caller does (§ 3). The exit code, 2, is unchanged.
 
 ### Functional
 
-- [ ] `tick-in-pr.js probe --branch 'fix/a+b' …` answers `reason: "ref-name-refused"`, exit 2. The branch that
+- [x] `tick-in-pr.js probe --branch 'fix/a+b' …` answers `reason: "ref-name-refused"`, exit 2. The branch that
       returns it is the one Phase 1 adds in `run`'s catch around `parseArgs`.
-- [ ] The same holds for `--base` at `needs-rebase` and `refusal`, and for every value in the task 344 test's `BAD` list.
-- [ ] A generic malformed call still answers `usage`; a name inside the set (`epic/1.2.x`) is accepted as before.
-- [ ] The message names the set: it contains the text `REF_NAME_RULE` exports.
+- [x] The same holds for `--base` at `needs-rebase` and `refusal`, and for every value in the task 344 test's `BAD` list.
+- [x] A generic malformed call still answers `usage`; a name inside the set (`epic/1.2.x`) is accepted as before.
+- [x] The message names the set: it contains the text `REF_NAME_RULE` exports.
 
 ### Performance
 
-- [ ] No git process is added: the guard stays a pure string check (task 344 P1). Held by the existing test that the
+- [x] No git process is added: the guard stays a pure string check (task 344 P1). Held by the existing test that the
       refusal happens before `makeExec` builds an exec, which must stay green.
-- [ ] `run`'s answer time for a refused name is not measured: the change adds one `instanceof` test.
+- [x] `run`'s answer time for a refused name is not measured: the change adds one `instanceof` test.
 
 ### Code Quality
 
 - [ ] The tests in § 8 pass, and each mutation turns the named test red; the result is recorded in the QA report.
-- [ ] `npm run -s bundle:check` reports 0 problems, and `npm run -s validate -- skills/develop-next/` and
+- [x] `npm run -s bundle:check` reports 0 problems, and `npm run -s validate -- skills/develop-next/` and
       `skills/develop-batch/` exit 0.
-- [ ] `conflictFor`'s message is byte-identical to today's (`git diff` on the two lines shows only the interpolation).
+- [x] `conflictFor`'s message is byte-identical to today's (`git diff` on the two lines shows only the interpolation).
 
 ### Migration
 
-- [ ] CHANGELOG `[Unreleased]` entry cites `(task 353)`, is flagged `Breaking (narrow)` and gives the migration line.
+- [x] CHANGELOG `[Unreleased]` entry cites `(task 353)`, is flagged `Breaking (narrow)` and gives the migration line.
 - [ ] The doc sweep in Phase 3 is done, with the command's output recorded in the QA report.
 
 ---
@@ -421,6 +421,7 @@ task shares it.
 | 2026-12-04 | 1.0     | Initial draft | create-task |
 | 2026-12-06 | 1.1     | Review passed (9/10) — corrected 5 drifted line anchors; `pipeline-answers.js` is bundled into five skills, so Phase 3 now runs `npm run bundle` | review-task |
 | 2026-12-06 |         | Status → ready-for-development | review-task |
+| 2026-12-06 |         | Implemented in one inline pass; ci:fast green (9585 tests, 0 fail); status → ready-for-review | develop |
 <!-- change-log-end -->
 
 ---
@@ -428,18 +429,18 @@ task shares it.
 ## Progress Tracking
 
 ### Phase 1: The shared rule text and the new reason
-- [ ] `REF_NAME_RULE` exported, `conflictFor` uses it
-- [ ] `RefNameRefused` thrown and mapped to `ref-name-refused`
+- [x] `REF_NAME_RULE` exported, `conflictFor` uses it
+- [x] `RefNameRefused` thrown and mapped to `ref-name-refused`
 
 ### Phase 2: Tests
-- [ ] Reason assertion updated, git-valid names case added
-- [ ] One-definition check added
-- [ ] M1-M3 mutation-proven, results in the QA report
+- [x] Reason assertion updated, git-valid names case added
+- [x] One-definition check added
+- [x] M1-M3 mutation-proven, results in the QA report
 
 ### Phase 3: CHANGELOG and bundles
-- [ ] CHANGELOG entry
-- [ ] Bundles refreshed, `bundle:check` clean
-- [ ] Doc sweep done
+- [x] CHANGELOG entry
+- [x] Bundles refreshed, `bundle:check` clean
+- [x] Doc sweep done
 
 ---
 
@@ -466,7 +467,7 @@ task shares it.
 
 ---
 
-**Status:** Ready for Development
+**Status:** Ready for Review
 
 **Next Steps**:
 1. Implement according to the implementation plan

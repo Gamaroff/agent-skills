@@ -118,6 +118,12 @@ const FLAG_FOR = Object.freeze({
 
 // ── branch names ───────────────────────────────────────────────────────────
 
+// The one wording of the rule isRefName enforces. Both refusals print it
+// (conflictFor here, the engine's ref-name guard in tick-in-pr.js), so a change
+// to the rule is a change to one string.
+const REF_NAME_RULE =
+  "letters, digits, . _ - / only; no leading -, no .., no .lock";
+
 /**
  * Is `value` a branch name this module will record as an answer?
  *
@@ -275,7 +281,7 @@ function recommendationFor(pipeline, key, derived, answers) {
  */
 function conflictFor(pipeline, key, value, derived, answers) {
   if ((key === "base" || key === "target") && !isRefName(value))
-    return `"${value}" is not a branch name this pipeline will pass to git (letters, digits, . _ - / only; no leading -, no .., no .lock)`;
+    return `"${value}" is not a branch name this pipeline will pass to git (${REF_NAME_RULE})`;
   if (pipeline === "bug") {
     if (key === "branchModel" && !BUG_MODELS[value])
       return `unknown branch model "${value}" — one of ${Object.keys(BUG_MODELS).join(", ")}`;
@@ -862,6 +868,7 @@ module.exports = {
   // parse
   parseArgs,
   isRefName,
+  REF_NAME_RULE,
   splitList,
   // resolve
   resolveAnswers,

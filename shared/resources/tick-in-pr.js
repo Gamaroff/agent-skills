@@ -70,13 +70,16 @@ const { tickedPrs } = require("./roadmap-tick.js");
 // The repository's one branch-name rule (task.344): a --base or --branch value
 // reaches `git fetch origin <value>`, where a refspec writes a ref and a
 // leading dash is an option.
-const { isRefName } = require("./pipeline-answers.js");
+const { isRefName, REF_NAME_RULE } = require("./pipeline-answers.js");
 
 const TICK_VIAS = ["push", "pr", "in-task-pr"];
 const SKILLS = ["develop-next", "develop-batch"];
 const SOURCES = ["roadmap", "task-registry"];
 
 class UsageError extends Error {}
+// A --base or --branch that isRefName declines. isRefName is narrower than git, so
+// the name may be git-valid: answering `usage` would read as a malformed call.
+class RefNameRefused extends UsageError {}
 
 // ── pure decisions ───────────────────────────────────────────────────────────
 
@@ -528,8 +531,8 @@ function parseArgs(argv) {
   // Before any git call: `run` builds its exec only after parseArgs returns.
   for (const k of ["base", "branch"])
     if (o[k] !== undefined && !isRefName(o[k]))
-      throw new UsageError(
-        `${flagOf(k)} must be a branch name (got ${JSON.stringify(o[k])})`,
+      throw new RefNameRefused(
+        `${flagOf(k)} must be a branch name this tool accepts (got ${JSON.stringify(o[k])}): ${REF_NAME_RULE}`,
       );
   // Both skills: without the two bases, decideRoute cannot see an
   // epic-integration PR and would answer in-task-pr for it.
@@ -547,6 +550,13 @@ async function run({ argv, cwd = process.cwd(), env = process.env, exec }) {
   try {
     o = parseArgs(argv);
   } catch (e) {
+    if (e instanceof RefNameRefused)
+      return {
+        reason: "ref-name-refused",
+        exitCode: 2,
+        message: e.message,
+        json: argv.includes("--json"),
+      };
     if (e instanceof UsageError)
       return {
         reason: "usage",

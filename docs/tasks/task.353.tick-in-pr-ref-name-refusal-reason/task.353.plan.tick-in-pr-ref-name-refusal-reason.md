@@ -52,7 +52,7 @@ class RefNameRefused extends UsageError {}
 
 Require the constant with `isRefName` (`:73`): `const { isRefName, REF_NAME_RULE } = require("./pipeline-answers.js");`.
 
-The guard (`:522-526`) becomes:
+The guard (`:529-533`) becomes:
 
 ```javascript
 for (const k of ["base", "branch"])
@@ -62,7 +62,7 @@ for (const k of ["base", "branch"])
     );
 ```
 
-`run`, the catch around `parseArgs` (`:543-549`), gets a branch before the generic one:
+`run`, the catch around `parseArgs` (`:550-556`), gets a branch before the generic one:
 
 ```javascript
 if (e instanceof RefNameRefused)
@@ -117,7 +117,7 @@ assert the conflict message includes `REF_NAME_RULE`.
 
 **Files to modify:**
 - `CHANGELOG.md`
-- generated: `skills/develop-next/references/{tick-in-pr,pipeline-answers}.js`, `skills/develop-batch/references/{tick-in-pr,pipeline-answers}.js`
+- generated: `skills/develop-next/references/{tick-in-pr,pipeline-answers}.js`, `skills/develop-batch/references/{tick-in-pr,pipeline-answers}.js`, and `skills/{develop-story,develop-task,develop-bug}/references/pipeline-answers.js` (measure: `git ls-files 'skills/*/references/pipeline-answers.js'`)
 
 **Exact changes:**
 
@@ -131,8 +131,7 @@ Open `CHANGELOG.md` under `## [Unreleased]` › `### Changed`. Task 344's entry 
 Then, from the repository root:
 
 ```bash
-npm run bundle:skill skills/develop-next
-npm run bundle:skill skills/develop-batch
+npm run bundle
 npm run bundle:check
 command node --test shared/resources/tests/changelog-cites.test.mjs
 ```

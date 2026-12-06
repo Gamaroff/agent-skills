@@ -551,6 +551,17 @@ test("11a: a branch flag that is not a safe ref name is asked about, never appli
   }
 });
 
+test("11a: the conflict for a refused name carries REF_NAME_RULE, the one wording the engine shares (task.353)", () => {
+  assert.ok(A.REF_NAME_RULE && A.REF_NAME_RULE.length > 0);
+  const r = run(`doc.md --defaults --base=${JSON.stringify("a;b")}`);
+  // Exact equality of the parenthesised text, not `includes`: a hand-written copy
+  // that extends the rule (`.lockfile` for `.lock`) still contains it as a prefix.
+  assert.equal(
+    r.questions[0].reason,
+    `"a;b" is not a branch name this pipeline will pass to git (${A.REF_NAME_RULE})`,
+  );
+});
+
 test("11b: isRefName accepts the branch shapes the pipelines use", () => {
   for (const ok of [
     "develop",
