@@ -1,0 +1,269 @@
+---
+id: task.356
+title: "roadmap-tick refuses a none carrying an invisible character"
+type: task
+description: "Widen the roadmap-tick --change-log keyword refusal so a none carrying a zero-width or other format character (U+200B and its kin) answers usage instead of being read as a file path."
+tags: [roadmap-tick, develop-next, change-log, input-guard]
+category: refactoring
+status: planned
+priority: Low
+created: 2026-12-06
+updated: 2026-12-06
+assignee:
+estimated_effort_hours: 2
+github_issue: 1034
+---
+
+# Technical Task: roadmap-tick refuses a none carrying an invisible character
+
+**Status:** Planned
+**GitHub Issue**: [#1034](https://github.com/Gamaroff/agent-skills/issues/1034)
+
+---
+
+## 1. Overview
+
+`roadmap-tick.js --change-log` refuses a value that trims to `none` without being exactly `none` (task.342, task.343). The trim is JavaScript's `String.prototype.trim()`, which does not strip the zero-width and other format characters (Unicode category `Cf`: U+200B zero-width space, U+200C, U+200D, U+2060, U+00AD and others). A `none` carrying one still falls through to the path branch. This task makes the guard fold those characters away before it compares.
+
+**Scope**: the guard in `shared/resources/roadmap-tick.js`, one new test beside Test G, one sentence in `docs/reference/configuration.md`, a CHANGELOG entry, and the two bundled copies.
+
+**Origin**: the owner challenge recorded in task.343's DoD (`../task.343.roadmap-tick-padded-none-keyword/task.343.dod.1.roadmap-tick-padded-none-keyword.md`, Step 3, Recommendations for the owner). **Decision taken (2026-12-06): refuse invisible characters plus `none`; a file named `none.md` stays a valid path.**
+
+---
+
+## 2. Motivation
+
+### Current Problems
+
+1. **A value that looks like `none` is read as a path.** `"none​"` prints as `none`. It passes the guard (`"none​".trim().toLowerCase() === "none"` is `false`) and reaches the path branch.
+2. **The failure is quiet in the wrong way.** With no file of that name the engine answers `unreadable` (exit 1), which names a path the author cannot see. With a file of that name it reads that file as the Change Log and writes a row into it.
+3. **The guard's own message promises more than it holds.** It says the keyword is "lower-case none, with no surrounding spaces", which is true of spaces and silent on invisible characters.
+
+### Benefits
+
+- One spelling of the keyword holds for every character a reader cannot see.
+- The refusal is `usage` (exit 2) with a message that names the cause, before any file is read.
+- No legitimate path changes meaning: a value is refused only when it folds to `none`.
+
+---
+
+## 3. Technical Background
+
+### Current Architecture
+
+- The guard sits in `main` at `shared/resources/roadmap-tick.js:829` *(`String(o.changeLog).trim().toLowerCase() === "none"`)*, after the empty-value check and before `const noLog = o.changeLog === "none"`.
+- The call sites compare the keyword literally: `.agents/skills/develop-next/SKILL.md:1024` *(`case "$CL" in ""|none) ;;`)*. A value the engine does not refuse is therefore handled as a path by the engine and as non-`none` by the caller.
+- Test G (`shared/resources/tests/roadmap-tick.test.mjs:1492`) holds four padded spellings through `assertRefused` and a control that a padded real path still ticks. Test A (`:1423`) holds the case variants.
+- Measured on Node in this checkout (2026-12-06), `trim().toLowerCase() === "none"` for `none` followed by: U+200B `false`, U+200C `false`, U+200D `false`, U+2060 `false`, U+200E `false`, U+00AD `false`, U+00A0 `true`, and a leading U+FEFF `true`. The command: `command node -e 'for (const [n,s] of Object.entries({zwsp:"none​",nbsp:"none ",bom:"﻿none"})) console.log(n, s.trim().toLowerCase()==="none")'`.
+- `/[\p{Cf}]/u` matches U+200B and U+00AD (checked with `command node -e`), so the class that already names the invisible characters needs no hand-written list.
+
+### Target Architecture
+
+One fold, used only for the comparison: delete every `\p{Cf}` character, trim whitespace, lower-case. The value is refused when the fold equals `none` and the value is not exactly `none`. The value itself is never rewritten: a path keeps its characters.
+
+```js
+const keywordFold = (v) => String(v).replace(/\p{Cf}/gu, "").trim().toLowerCase();
+if (o.changeLog !== undefined && o.changeLog !== "none" && keywordFold(o.changeLog) === "none")
+  return usage(/* the message names invisible characters as well as spaces */);
+```
+
+### Important Clarifications
+
+- A path that contains a format character but does not fold to `none` (`hist​ory.md`) is unchanged: it is read as a path.
+- `none.md` and `none/log.md` do not fold to `none` and stay paths.
+- Interior format characters are folded too (`no​ne`), because they are as invisible as a trailing one.
+
+---
+
+## 4. Scope
+
+### In Scope
+
+✅ The guard and its message in `roadmap-tick.js`
+✅ A new Test H, and the Test G message regex kept passing
+✅ `docs/reference/configuration.md` (`developNext.roadmapChangeLog`) and `CHANGELOG.md`
+✅ The bundled copies in `skills/develop-next/references/` and `skills/develop-batch/references/`
+
+### Out of Scope
+
+❌ Refusing visible look-alikes of `none` (Cyrillic `nоne`): a different class, owner decision, not raised by the challenge
+❌ Changing how the callers compare `none` in prose
+❌ Normalising any other flag value (`--item`, `--pr-url`)
+
+---
+
+## 5. Breaking Changes
+
+### Breaking Change 1: a none carrying a format character is refused
+
+- **Before**: `--change-log "none​"` was read as a path.
+- **After**: it answers `usage`, exit 2, nothing read, nothing written.
+- **Affected**: a consumer whose `developNext.roadmapChangeLog` is a path whose name folds to `none` (a file literally named `none` plus invisible characters). No such file is known.
+- **Migration**: write `none` to skip the log row, or rename the file.
+
+---
+
+## 6. Implementation Plan
+
+> Detailed implementation guide: [task.356.plan.roadmap-tick-invisible-char-none-keyword.md](task.356.plan.roadmap-tick-invisible-char-none-keyword.md)
+
+### Phase 1: the guard
+
+**Risk**: Low
+**Files**: `shared/resources/roadmap-tick.js`
+
+- [ ] Add the fold and replace the `trim().toLowerCase()` compare with it
+- [ ] Reword the message: lower-case none, no surrounding spaces or invisible characters (keep the phrase `lower-case none`, which Test G matches)
+- [ ] Update the guard's comment to name the `Cf` class
+
+### Phase 2: tests
+
+**Risk**: Low
+**Files**: `shared/resources/tests/roadmap-tick.test.mjs`
+
+- [ ] Test H: U+200B, U+200C, U+200D, U+2060, U+00AD trailing, a leading one and an interior one (`no​ne`) are refused under a run and under `--check`, with a file of that name neither read nor written
+- [ ] Controls: `hist​ory.md` ticks; a file named `none.md` ticks; plain `none` still ticks without a log row
+
+### Phase 3: docs and bundle
+
+**Risk**: Low
+**Files**: `docs/reference/configuration.md`, `CHANGELOG.md`, bundled copies
+
+- [ ] Extend the keyword sentence in `developNext.roadmapChangeLog`
+- [ ] Add an `[Unreleased]` entry citing `(task 356)`, flagged Breaking (narrow)
+- [ ] `npm run bundle`, then `npm run bundle:check`
+
+---
+
+## 7. Files Summary
+
+### Files to Modify (Core Implementation)
+
+1. `shared/resources/roadmap-tick.js` - guard fold and message
+
+### Files to Modify (Tests)
+
+2. `shared/resources/tests/roadmap-tick.test.mjs` - Test H
+
+### Files to Modify (Dependencies)
+
+None.
+
+### Files to Modify (Documentation)
+
+3. `docs/reference/configuration.md` - keyword sentence
+4. `CHANGELOG.md` - `[Unreleased]` entry
+5. `skills/develop-next/references/roadmap-tick.js`, `skills/develop-batch/references/roadmap-tick.js` - generated by `npm run bundle`
+
+### Files to Delete
+
+None.
+
+---
+
+## 8. Testing Strategy
+
+### Unit Tests
+
+- **Scope**: Test H as above, through the existing `assertRefused` and `tick` helpers.
+- **Command**: `npm run test:remote` (the fast gate on the LAN server).
+- **Mutation proof** (each recorded by name in the QA report, not the implementation report):
+  1. Revert the fold to `trim().toLowerCase()`: Test H goes red, Test G stays green.
+  2. Fold whitespace only (drop the `\p{Cf}` delete): Test H goes red.
+  3. Refuse any value that contains a `Cf` character: the `hist​ory.md` control goes red.
+  4. Drop the `!== "none"` exactness: Test A and Test H go red, and the plain-`none` control goes red.
+
+### Integration, Contract, Performance, Consumer Tests
+
+None. The guard is one regex over a short string; no performance bound is claimed.
+
+---
+
+## 9. Success Criteria
+
+### Functional
+
+- [ ] F1: `none` with U+200B, U+200C, U+200D, U+2060 or U+00AD (leading, trailing or interior) answers `usage`, exit 2, under a run and under `--check`, and writes nothing
+- [ ] F2: plain `none` still ticks without a log row; `none.md` and `hist​ory.md` still tick as paths
+
+### Performance
+
+- [ ] P1: no performance bound is claimed
+
+### Code Quality
+
+- [ ] Q1: each Section 8 mutation turns red only the tests it names, recorded in the QA report
+- [ ] Q2: `npm run bundle:check` is clean and `validate` is clean for `develop-next` and `develop-batch`
+- [ ] Q3: PR CI is green on the head
+
+### Migration
+
+- [ ] M1: `docs/reference/configuration.md` states that invisible characters are refused with the keyword
+- [ ] M2: CHANGELOG `[Unreleased]` carries an entry citing `(task 356)`
+
+---
+
+## 10. Risk Assessment
+
+### High Risk Areas
+
+None.
+
+### Medium Risk Areas
+
+None.
+
+### Low Risk Areas
+
+1. **A path whose name folds to `none`**
+   - Risk: such a file becomes unusable as a Change Log path.
+   - Probability: Low. Impact: Low.
+   - Mitigation: the refusal message tells the author to write `none` or rename the file.
+2. **`\p{Cf}` is broader than the five named characters**
+   - Risk: an unexpected format character (a bidi control) also folds.
+   - Mitigation: that is intended: all are invisible. Test H names five, and the control keeps a non-folding path working.
+
+---
+
+## 11. Rollback Plan
+
+### Immediate Rollback (< 1 hour)
+
+- **Triggers**: a consumer reports a legitimate path refused.
+- **Steps**: revert the merge commit; run `npm run bundle`; confirm `npm run bundle:check`.
+- **Validation**: Test G and Test A stay green on the reverted tree.
+
+### Partial Rollback (1-2 hours)
+
+Revert Phase 1 and 2 only and keep the docs wording out; not expected.
+
+### Forward Fix (< 4 hours)
+
+Narrow the class from `\p{Cf}` to the named five if a legitimate format character is reported.
+
+### Rollback Triggers
+
+- **Critical**: a legitimate Change Log path refused.
+- **Non-critical**: message wording, fixed forward.
+
+---
+
+## Progress Tracking
+
+- [ ] Phase 1: the guard
+- [ ] Phase 2: tests
+- [ ] Phase 3: docs and bundle
+
+## References
+
+- task.343 DoD, Step 3 "Recommendations for the owner": `../task.343.roadmap-tick-padded-none-keyword/task.343.dod.1.roadmap-tick-padded-none-keyword.md`
+- task.343: `../task.343.roadmap-tick-padded-none-keyword/task.343.roadmap-tick-padded-none-keyword.md`
+
+---
+<!-- change-log-start -->
+## Change Log
+
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
+| 2026-12-06 | 1.0 | Initial draft | create-task |
+<!-- change-log-end -->
