@@ -5,11 +5,11 @@ type: task
 description: "tick-in-pr.js answers a --base or --branch that isRefName refuses with reason ref-name-refused (exit 2 unchanged) and a message that names the accepted character set, so develop-next and develop-batch no longer report a git-valid name such as fix/a+b as a plain usage error."
 tags: [tick-in-pr, ref-name, develop-next, develop-batch, qa-residual]
 category: infrastructure
-status: planned
+status: ready-for-development
 priority: Low
 risk_level: low
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-06
 estimated_effort_hours: 4
 github_issue: 1026
 ---
@@ -18,7 +18,7 @@ github_issue: 1026
 
 **GitHub Issue**: [#1026](https://github.com/Gamaroff/agent-skills/issues/1026)
 
-**Status:** Planned
+**Status:** Ready for Development
 
 > Detailed implementation guide: [task.353.plan.tick-in-pr-ref-name-refusal-reason.md](task.353.plan.tick-in-pr-ref-name-refusal-reason.md)
 
@@ -80,14 +80,14 @@ Source: task 344's QA gate 1 (`../task.344.tick-in-pr-ref-name-guard/task.344.ga
 
 ### Current Architecture
 
-- The guard sits in `parseArgs`, before any git call: `shared/resources/tick-in-pr.js:522` (`for (const k of
-  ["base", "branch"])`), `:523` (`!isRefName(o[k])`), `:524-526` (`throw new UsageError(\`${flagOf(k)} must be a
+- The guard sits in `parseArgs`, before any git call: `shared/resources/tick-in-pr.js:529` (`for (const k of
+  ["base", "branch"])`), `:530` (`!isRefName(o[k])`), `:531-533` (`throw new UsageError(\`${flagOf(k)} must be a
   branch name (got …)\`)`). `isRefName` is required at `:73`.
 - `UsageError` is declared at `shared/resources/tick-in-pr.js:79` (`class UsageError extends Error {}`). `run` maps it
-  to `{ reason: "usage", exitCode: 2 }` at two catch sites: `:543-549` (around `parseArgs`) and `:562-563` (around the
+  to `{ reason: "usage", exitCode: 2 }` at two catch sites: `:550-556` (around `parseArgs`) and `:569-570` (around the
   command). The guard throws only from `parseArgs`. The second site sees the exec-time refusals at `:140` (`not a git
   repository`) and `:154` (`--file … is outside the repository`).
-- `emit` prints `tick-in-pr: <reason> — <message>` (`:569-577`), so the human-facing line reads `usage` today.
+- `emit` prints `tick-in-pr: <reason> — <message>` (after `run`, from about `:576`; measure with `git grep -n 'function emit' -- shared/resources/tick-in-pr.js`), so the human-facing line reads `usage` today.
 - `isRefName` is `shared/resources/pipeline-answers.js:133`, exported at `:863`. Its doc comment (above `:133`) says
   "Narrower than git, on purpose".
 - `pipeline-answers.js` refuses the same names in `conflictFor` (`:275`, text at `:277`:
@@ -246,11 +246,15 @@ caller does (§ 3). The exit code, 2, is unchanged.
 - `CHANGELOG.md`
 - `skills/develop-next/references/tick-in-pr.js`, `skills/develop-next/references/pipeline-answers.js`
 - `skills/develop-batch/references/tick-in-pr.js`, `skills/develop-batch/references/pipeline-answers.js`
+- `skills/develop-story/references/pipeline-answers.js`, `skills/develop-task/references/pipeline-answers.js`,
+  `skills/develop-bug/references/pipeline-answers.js` — `pipeline-answers.js` is bundled into five skills, not two
+  (review finding: measure with `git ls-files 'skills/*/references/pipeline-answers.js'`). Run `npm run bundle` for
+  all skills, not `bundle:skill` for two, or `bundle:check` fails on the three stale copies.
 
 **Changes**:
 - [ ] A `[Unreleased]` › Changed entry, flagged `Breaking (narrow)`, citing `(task 353)`, with the migration line
       from § 5. Read the entry task 344 wrote and keep its shape.
-- [ ] `npm run bundle:skill skills/develop-next` and `skills/develop-batch`, then `npm run bundle:check`.
+- [ ] `npm run bundle` (all skills: `pipeline-answers.js` is bundled into five), then `npm run bundle:check`.
 - [ ] Doc sweep: `git grep -n 'tick-in-pr' -- docs ':!docs/tasks'`. Update any hit that restates the refusal's reason.
       Expected: the one `developNext.tickVia` row in `docs/reference/configuration.md`, which does not.
 
@@ -272,7 +276,7 @@ caller does (§ 3). The exit code, 2, is unchanged.
 
 ### Generated (by `npm run bundle`, never by hand)
 
-5. ✅ the four bundled copies named in Phase 3. Re-measure with
+5. ✅ the seven bundled copies named in Phase 3 (two `tick-in-pr.js`, five `pipeline-answers.js`). Re-measure with
    `git ls-files 'skills/*/references/tick-in-pr.js' 'skills/*/references/pipeline-answers.js'`.
 
 ### Files to Modify (Documentation)
@@ -415,6 +419,8 @@ task shares it.
 | Date       | Version | Description   | Author      |
 | ---------- | ------- | ------------- | ----------- |
 | 2026-12-04 | 1.0     | Initial draft | create-task |
+| 2026-12-06 | 1.1     | Review passed (9/10) — corrected 5 drifted line anchors; `pipeline-answers.js` is bundled into five skills, so Phase 3 now runs `npm run bundle` | review-task |
+| 2026-12-06 |         | Status → ready-for-development | review-task |
 <!-- change-log-end -->
 
 ---
@@ -460,7 +466,7 @@ task shares it.
 
 ---
 
-**Status:** Planned
+**Status:** Ready for Development
 
 **Next Steps**:
 1. Implement according to the implementation plan
