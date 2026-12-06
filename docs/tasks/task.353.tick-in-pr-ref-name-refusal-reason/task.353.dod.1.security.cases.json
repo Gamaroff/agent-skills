@@ -1,0 +1,138 @@
+[
+  {
+    "id": "refname-leading-dash",
+    "direction": "hostile",
+    "input": "-m",
+    "why": "A leading dash reaches git as an option (argument injection).",
+    "correct": "Refuse: no leading -.",
+    "spec_ref": "docs/tasks/task.353.tick-in-pr-ref-name-refusal-reason/task.353.tick-in-pr-ref-name-refusal-reason.md:141"
+  },
+  {
+    "id": "refname-long-option",
+    "direction": "hostile",
+    "input": "--upload-pack=x",
+    "why": "An option-shaped name smuggled in as a branch name.",
+    "correct": "Refuse: no leading -, and = is outside the accepted set.",
+    "spec_ref": "docs/tasks/task.353.tick-in-pr-ref-name-refusal-reason/task.353.tick-in-pr-ref-name-refusal-reason.md:141"
+  },
+  {
+    "id": "refname-dotdot",
+    "direction": "hostile",
+    "input": "a..b",
+    "why": "A revision range and an invalid ref name.",
+    "correct": "Refuse: no ..",
+    "spec_ref": "docs/tasks/task.353.tick-in-pr-ref-name-refusal-reason/task.353.tick-in-pr-ref-name-refusal-reason.md:141"
+  },
+  {
+    "id": "refname-dot-lock",
+    "direction": "hostile",
+    "input": "foo.lock",
+    "why": "git reserves the .lock suffix for lock files.",
+    "correct": "Refuse: no .lock",
+    "spec_ref": "docs/tasks/task.353.tick-in-pr-ref-name-refusal-reason/task.353.tick-in-pr-ref-name-refusal-reason.md:141"
+  },
+  {
+    "id": "refname-dot-lock-segment",
+    "direction": "hostile",
+    "input": "a.lock/b",
+    "why": "A .lock suffix on an inner path segment.",
+    "correct": "Refuse: no .lock on any segment.",
+    "spec_ref": "docs/tasks/task.353.tick-in-pr-ref-name-refusal-reason/task.353.tick-in-pr-ref-name-refusal-reason.md:141"
+  },
+  {
+    "id": "refname-space",
+    "direction": "hostile",
+    "input": "a b",
+    "why": "Whitespace splits the name into two shell words.",
+    "correct": "Refuse: whitespace is outside the accepted set.",
+    "spec_ref": "docs/tasks/task.353.tick-in-pr-ref-name-refusal-reason/task.353.tick-in-pr-ref-name-refusal-reason.md:30"
+  },
+  {
+    "id": "refname-refspec",
+    "direction": "hostile",
+    "input": "develop:refs/heads/main",
+    "why": "A refspec that pushes to another ref.",
+    "correct": "Refuse: : is outside the accepted set.",
+    "spec_ref": "docs/tasks/task.353.tick-in-pr-ref-name-refusal-reason/task.353.tick-in-pr-ref-name-refusal-reason.md:30"
+  },
+  {
+    "id": "refname-cmd-subst",
+    "direction": "hostile",
+    "input": "$(id)",
+    "why": "Command substitution once the name is interpolated into a shell command.",
+    "correct": "Refuse: shell metacharacters are outside the accepted set.",
+    "spec_ref": "docs/tasks/task.353.tick-in-pr-ref-name-refusal-reason/task.353.tick-in-pr-ref-name-refusal-reason.md:30"
+  },
+  {
+    "id": "refname-semicolon",
+    "direction": "hostile",
+    "input": "a;rm -rf x",
+    "why": "Command chaining.",
+    "correct": "Refuse: ; and whitespace are outside the accepted set.",
+    "spec_ref": "docs/tasks/task.353.tick-in-pr-ref-name-refusal-reason/task.353.tick-in-pr-ref-name-refusal-reason.md:30"
+  },
+  {
+    "id": "refname-newline",
+    "direction": "hostile",
+    "input": "a\nb",
+    "why": "A newline breaks a one-line command or HALT message and can inject a second line.",
+    "correct": "Refuse: control characters are outside the accepted set. The JS regex $ must not let a trailing newline through.",
+    "spec_ref": "docs/tasks/task.353.tick-in-pr-ref-name-refusal-reason/task.353.tick-in-pr-ref-name-refusal-reason.md:30"
+  },
+  {
+    "id": "refname-trailing-newline",
+    "direction": "hostile",
+    "input": "develop\n",
+    "why": "A trailing newline is the classic anchor bypass.",
+    "correct": "Refuse: the whole string must match the accepted set.",
+    "spec_ref": "docs/tasks/task.353.tick-in-pr-ref-name-refusal-reason/task.353.tick-in-pr-ref-name-refusal-reason.md:30"
+  },
+  {
+    "id": "refname-git-valid-plus",
+    "direction": "hostile",
+    "input": "fix/a+b",
+    "why": "git accepts this name, but the spec deliberately keeps the rule narrower than git. Refusing it is the specified behaviour, and the task only renames the reason.",
+    "correct": "Refuse: + is outside [A-Za-z0-9._/-].",
+    "spec_ref": "docs/tasks/task.353.tick-in-pr-ref-name-refusal-reason/task.353.tick-in-pr-ref-name-refusal-reason.md:30"
+  },
+  {
+    "id": "refname-empty",
+    "direction": "hostile",
+    "input": "",
+    "why": "An empty name is no name.",
+    "correct": "Refuse: the empty string is outside the accepted set.",
+    "spec_ref": "docs/tasks/task.353.tick-in-pr-ref-name-refusal-reason/task.353.tick-in-pr-ref-name-refusal-reason.md:30"
+  },
+  {
+    "id": "refname-plain",
+    "direction": "legitimate",
+    "input": "develop",
+    "why": "The common base branch.",
+    "correct": "Accept: inside the set, unchanged behaviour (task criterion 4).",
+    "spec_ref": "docs/tasks/task.353.tick-in-pr-ref-name-refusal-reason/task.353.tick-in-pr-ref-name-refusal-reason.md:75"
+  },
+  {
+    "id": "refname-slash-dash",
+    "direction": "legitimate",
+    "input": "feat/task-353-ref-name",
+    "why": "A pipeline-created branch name.",
+    "correct": "Accept: inside the set.",
+    "spec_ref": "docs/tasks/task.353.tick-in-pr-ref-name-refusal-reason/task.353.tick-in-pr-ref-name-refusal-reason.md:75"
+  },
+  {
+    "id": "refname-dots-digits",
+    "direction": "legitimate",
+    "input": "release/1.2.3",
+    "why": "Dots and digits are in the set.",
+    "correct": "Accept: inside the set.",
+    "spec_ref": "docs/tasks/task.353.tick-in-pr-ref-name-refusal-reason/task.353.tick-in-pr-ref-name-refusal-reason.md:141"
+  },
+  {
+    "id": "refname-underscore",
+    "direction": "legitimate",
+    "input": "epic/1.2_name",
+    "why": "Underscore is in the set.",
+    "correct": "Accept: inside the set.",
+    "spec_ref": "docs/tasks/task.353.tick-in-pr-ref-name-refusal-reason/task.353.tick-in-pr-ref-name-refusal-reason.md:30"
+  }
+]

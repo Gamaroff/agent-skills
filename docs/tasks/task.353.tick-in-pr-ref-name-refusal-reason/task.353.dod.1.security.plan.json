@@ -1,0 +1,12 @@
+[
+  {
+    "argv": [
+      "--sink",
+      "git-name",
+      "--entry",
+      "shared/resources/pipeline-answers.js#isRefName"
+    ],
+    "cases_file": "task.353.dod.1.security.cases.json",
+    "cases_sha256": "6dc0a0a22d142104014323b49f180f980fb5839ad76c54f233334e5aa0f706d0"
+  }
+]

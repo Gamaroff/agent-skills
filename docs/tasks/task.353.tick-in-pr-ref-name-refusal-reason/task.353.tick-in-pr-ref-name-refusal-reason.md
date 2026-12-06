@@ -5,20 +5,22 @@ type: task
 description: "tick-in-pr.js answers a --base or --branch that isRefName refuses with reason ref-name-refused (exit 2 unchanged) and a message that names the accepted character set, so develop-next and develop-batch no longer report a git-valid name such as fix/a+b as a plain usage error."
 tags: [tick-in-pr, ref-name, develop-next, develop-batch, qa-residual]
 category: infrastructure
-status: ready-for-review
+status: accepted
 priority: Low
 risk_level: low
 created: 2026-12-04
 updated: 2026-12-06
+completed_date: 2026-12-06
 estimated_effort_hours: 4
 github_issue: 1026
+pr_number: 1035
 ---
 
 # Technical Task: tick-in-pr answers a refused ref name with a reason of its own
 
 **GitHub Issue**: [#1026](https://github.com/Gamaroff/agent-skills/issues/1026)
 
-**Status:** Ready for Review
+**Status:** Accepted
 
 > Detailed implementation guide: [task.353.plan.tick-in-pr-ref-name-refusal-reason.md](task.353.plan.tick-in-pr-ref-name-refusal-reason.md)
 
@@ -336,7 +338,7 @@ caller does (§ 3). The exit code, 2, is unchanged.
 
 ### Code Quality
 
-- [ ] The tests in § 8 pass, and each mutation turns the named test red; the result is recorded in the QA report.
+- [x] The tests in § 8 pass, and each mutation turns the named test red; the result is recorded in the QA report.
 - [x] `npm run -s bundle:check` reports 0 problems, and `npm run -s validate -- skills/develop-next/` and
       `skills/develop-batch/` exit 0.
 - [x] `conflictFor`'s message is byte-identical to today's (`git diff` on the two lines shows only the interpolation).
@@ -344,7 +346,7 @@ caller does (§ 3). The exit code, 2, is unchanged.
 ### Migration
 
 - [x] CHANGELOG `[Unreleased]` entry cites `(task 353)`, is flagged `Breaking (narrow)` and gives the migration line.
-- [ ] The doc sweep in Phase 3 is done, with the command's output recorded in the QA report.
+- [x] The doc sweep in Phase 3 is done, with the command's output recorded in the QA report.
 
 ---
 
@@ -434,16 +436,40 @@ task shares it.
 ### Key Findings
 No critical issues identified. Three mutations each turn a committed test red; the doc sweep found no restatement of the old reason.
 
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.353.qa.1.tick-in-pr-ref-name-refusal-reason.md`
+**Gate File**: `task.353.gate.1.tick-in-pr-ref-name-refusal-reason.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100
+
+All Definition of Done criteria have been verified:
+
+✅ **Acceptance Criteria:** all 11 success criteria met (code and test evidence, or the process, measured and documentation kinds for #6-#8, #10-#11)
+✅ **Tests & PR Review:** 91/91 in the two touched files; PR review report APPROVE; CI green on the PR head (6 checks)
+✅ **Documentation:** CHANGELOG entry cites (task 353) as Breaking (narrow) with a migration line; the doc sweep found no restatement of the old reason
+✅ **Security Review:** the boundary held, 17 candidates executed, 0 reproduced, 0 escaped
+✅ **Compliance Review:** not applicable (an internal CLI error-reason rename)
+
+**Task marked as ACCEPTED on:** 2026-12-06
+
+**Detailed Verification Log:** See `task.353.dod.1.tick-in-pr-ref-name-refusal-reason.md` for complete verification evidence and timestamps.
+
 <!-- change-log-start -->
 ## Change Log
 
-| Date       | Version | Description   | Author      |
-| ---------- | ------- | ------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-04 | 1.0     | Initial draft | create-task |
 | 2026-12-06 | 1.1     | Review passed (9/10) — corrected 5 drifted line anchors; `pipeline-answers.js` is bundled into five skills, so Phase 3 now runs `npm run bundle` | review-task |
 | 2026-12-06 |         | Status → ready-for-development | review-task |
 | 2026-12-06 |         | Implemented in one inline pass; ci:fast green (9585 tests, 0 fail); status → ready-for-review | develop |
 | 2026-12-06 |         | QA gate PASS (100/100) — 0 findings | qa-task |
+| 2026-12-06 | 1.2 | DoD passed — accepted (PR #1035) | finalise |
 <!-- change-log-end -->
 
 ---

@@ -1,0 +1,168 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "16479e0348e36dbf553e1a68f78978ec0bc1ff2d",
+  "dirty_paths": [
+    "docs/tasks/task.353.tick-in-pr-ref-name-refusal-reason/task.353.implementation.1.tick-in-pr-ref-name-refusal-reason-initial-run.md",
+    "docs/tasks/task.353.tick-in-pr-ref-name-refusal-reason/task.353.pr-review.1.tick-in-pr-ref-name-refusal-reason.md",
+    "docs/tasks/task.353.tick-in-pr-ref-name-refusal-reason/task.353.qa.1.tick-in-pr-ref-name-refusal-reason.security.run.json.d/1f874692d025cd3f5a12cb44.json",
+    "docs/tasks/task.353.tick-in-pr-ref-name-refusal-reason/task.353.tick-in-pr-ref-name-refusal-reason.md"
+  ],
+  "document": "docs/tasks/task.353.tick-in-pr-ref-name-refusal-reason/task.353.tick-in-pr-ref-name-refusal-reason.md",
+  "result": {
+    "bytes": 7245,
+    "sha256": "841d833ca9f700a26e366cc657c5745a00e528ddd1c7fe54cdc174843d1397d9",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 11,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "d03b355725ec61e764c085c1102d0bdeb1a756454abc29bbeed0c5b74befa99a",
+      "status": "PASS",
+      "description": "probe --branch 'fix/a+b' answers ref-name-refused, exit 2",
+      "code_citation": "shared/resources/tick-in-pr.js:553",
+      "test_citation": "shared/resources/tests/tick-in-pr.test.mjs:389",
+      "members": [],
+      "non_member_fail": null,
+      "note": "run catch maps RefNameRefused to reason ref-name-refused, exitCode 2. The NARROWED loop covers probe --branch with fix/a+b. The file is in the test:suite glob shared/resources/tests/*.test.mjs."
+    },
+    {
+      "id": "#2",
+      "text_hash": "0d05ad5d0128602135b7976eba374f8cf41c382a99f0507fd6f51193fb5ae74a",
+      "status": "PASS",
+      "description": "Same for --base at needs-rebase and refusal, and every task 344 BAD value",
+      "code_citation": "shared/resources/tick-in-pr.js:534",
+      "test_citation": "shared/resources/tests/tick-in-pr.test.mjs:335",
+      "members": [],
+      "non_member_fail": null,
+      "note": "NARROWED loop covers needs-rebase --base and refusal --base (:367-:398). The task 344 BAD test asserts ref-name-refused at :335."
+    },
+    {
+      "id": "#3",
+      "text_hash": "f02c874401cf36c9776b06d32ec40bb31ed9b2a7f44f8e8f4e7bb00caa62e2f7",
+      "status": "PASS",
+      "description": "Generic malformed call still answers usage; in-set name accepted",
+      "code_citation": "shared/resources/tick-in-pr.js:553",
+      "test_citation": "shared/resources/tests/tick-in-pr.test.mjs:398",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The control `probe --bogus` asserts reason usage, exit 2. RefNameRefused is raised only by the ref-name guard. In-set names stay accepted through the existing probe tests."
+    },
+    {
+      "id": "#4",
+      "text_hash": "2320007e831e8c7db0c245d7065466b32f3bdc7603ee517841562d63911691e6",
+      "status": "PASS",
+      "description": "Message contains the text REF_NAME_RULE exports",
+      "code_citation": "shared/resources/tick-in-pr.js:535",
+      "test_citation": "shared/resources/tests/tick-in-pr.test.mjs:392",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The message ends with `: ${REF_NAME_RULE}`. The test imports the constant and asserts endsWith."
+    },
+    {
+      "id": "#5",
+      "text_hash": "5531dcd21f7de67548c501e0be1d9310afe973caeb7e36bab774c64cbc92ed60",
+      "status": "PASS",
+      "description": "No git process added; guard stays a pure string check",
+      "code_citation": "shared/resources/tick-in-pr.js:531",
+      "test_citation": "shared/resources/tests/tick-in-pr.test.mjs:335",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The diff adds a class, an import and an instanceof branch, and no exec. The task 344 test, which stays green, checks the refusal comes before any git call or ref write. It is in the per-PR suite."
+    },
+    {
+      "id": "#6",
+      "text_hash": "28efd4aad67de18425d9ecd269ab2c348da6630b468aeb70f6bc9f1758e4b3ac",
+      "status": "PASS",
+      "description": "Answer time not measured; one instanceof added",
+      "code_citation": "shared/resources/tick-in-pr.js:553",
+      "test_citation": "shared/resources/tests/tick-in-pr.test.mjs:389",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The criterion states no number. The diff adds exactly one `e instanceof RefNameRefused` branch, and the same test pins its behaviour."
+    },
+    {
+      "id": "#7",
+      "text_hash": "1b11672cac7a7a77c973f8251652cf18692a6d620ceb5a563e1cc71effe9d29c",
+      "status": "PASS",
+      "description": "Section 8 tests pass; each mutation turns the named test red, recorded in QA report",
+      "code_citation": "docs/tasks/task.353.tick-in-pr-ref-name-refusal-reason/task.353.qa.1.tick-in-pr-ref-name-refusal-reason.md:401",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "M1 catch answers usage for RefNameRefused",
+          "evidence": "task.353.qa.1...md: mutation-proven run branch disabled, 2 failed (task.344 ref-names test and the task.353 git-valid names test)",
+          "status": "PASS"
+        },
+        {
+          "member": "M2 message drops REF_NAME_RULE",
+          "evidence": "task.353.qa.1...md: mutation-proven guard message without REF_NAME_RULE, red in the task.353 git-valid names test",
+          "status": "PASS"
+        },
+        {
+          "member": "M3 conflictFor hand-written reworded copy",
+          "evidence": "task.353.qa.1...md: mutation-proven, .lockfile copy, red in test '11a: the conflict ... carries REF_NAME_RULE'",
+          "status": "PASS"
+        },
+        {
+          "member": "M4 second catch maps RefNameRefused too (no test, by construction)",
+          "evidence": "task.353.qa.1...md: 'M4 (tick-in-pr.js, the second catch maps RefNameRefused too): no test, by construction ... not as a gap'. This is the recording that section 8 line 310 asks for.",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Section 8 lists M1-M4. The QA mutation record covers all four: three proven with the red test named, and M4 recorded as 'no test, by construction', as section 8 requires. Baseline 91 of 91 pass. The record cites committed tests."
+    },
+    {
+      "id": "#8",
+      "text_hash": "51a23d7d9d8cbc0b24a57767a26dde61919d59185090e1890d8f58b26d01fd4c",
+      "status": "PASS",
+      "description": "bundle:check 0 problems; validate passes for develop-next and develop-batch",
+      "code_citation": "docs/tasks/task.353.tick-in-pr-ref-name-refusal-reason/task.353.qa.1.tick-in-pr-ref-name-refusal-reason.md:148",
+      "test_citation": "NOT_APPLICABLE: measured criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The QA report records `npm run bundle:check` as 129 skills checked, 0 problems, and `npm run validate -- skills/<s>/` passing for develop-next, develop-batch, develop-story, develop-task and develop-bug. RERUN_AT_HEAD is none. The criterion is a count of problems and exit codes, not a wall-clock bound."
+    },
+    {
+      "id": "#9",
+      "text_hash": "ab388a719542fb1be4e14bb82e4d4bd5329241b860cda039ab51291fc7c9d954",
+      "status": "PASS",
+      "description": "conflictFor message byte-identical to before",
+      "code_citation": "shared/resources/pipeline-answers.js:283",
+      "test_citation": "shared/resources/tests/pipeline-answers.test.mjs:561",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The git diff shows only the literal replaced by `${REF_NAME_RULE}`, and the constant text is identical to the old literal. The test asserts the exact rendered string for a;b."
+    },
+    {
+      "id": "#10",
+      "text_hash": "8a781d76a8bd1e3a458a4595c63e16529959bb61613b0bc8b1a8ce8a0f5bce16",
+      "status": "PASS",
+      "description": "CHANGELOG entry cites (task 353), Breaking (narrow), migration line",
+      "code_citation": "CHANGELOG.md:8",
+      "test_citation": "shared/resources/tests/changelog-cites.test.mjs",
+      "members": [],
+      "non_member_fail": null,
+      "note": "CHANGELOG.md:8-15 reads 'Breaking (narrow): ... (task 353)' and ends with 'Migration: a caller that matched reason == usage ... should match ref-name-refused, or test the exit code'. The QA report records the changelog-cites check printing 'cites (task 353)'. The corpus guard changelog-cites.test.mjs is in the test:suite glob."
+    },
+    {
+      "id": "#11",
+      "text_hash": "8172ccaba86ffe4f54aa58a4fa567cf7f1eb86695ea228e5a6abe28fa89da878",
+      "status": "PASS",
+      "description": "Doc sweep done, output recorded in QA report",
+      "code_citation": "docs/tasks/task.353.tick-in-pr-ref-name-refusal-reason/task.353.qa.1.tick-in-pr-ref-name-refusal-reason.md:419",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The QA report's 'Record: doc sweep' gives the command `git grep -n 'tick-in-pr' -- docs ':!docs/tasks'`, the trimmed output of 7 paths and lines, and the second sweep for the old wording. It states that none restates the refusal reason."
+    }
+  ],
+  "advisories": []
+}
