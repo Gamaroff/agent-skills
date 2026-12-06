@@ -5,11 +5,13 @@ type: task
 description: "roadmap-tick.js --change-log refuses, as usage (exit 2), a value that trims to the none keyword but is not exactly none (none␠, ␠none, NONE␠), which today is read as a path and, with a file of that name present, silently becomes the Change Log; also corrects the stated reason on task.342's Test D comment."
 tags: [develop-next, develop-batch, tick, roadmap, security-review-follow-up]
 category: infrastructure
-status: ready-for-review
+status: accepted
 priority: Low
 risk_level: low
 created: 2026-12-01
 updated: 2026-12-06
+completed_date: 2026-12-06
+pr_number: 1033
 assignee: Claude
 estimated_effort_hours: 2
 github_issue: 990
@@ -19,7 +21,7 @@ github_issue: 990
 
 **GitHub Issue**: [#990](https://github.com/Gamaroff/agent-skills/issues/990)
 
-**Status:** Ready for Review
+**Status:** Accepted
 
 ---
 
@@ -211,7 +213,7 @@ red only the test named:
 | --- | --- |
 | drop `.trim()` from the widened compare | Test G only |
 | compare `String(o.changeLog).trim()` without `.toLowerCase()` | Test A and Test G (`NONE␠`) |
-| over-broad refusal: refuse any value with surrounding whitespace (`o.changeLog !== String(o.changeLog).trim()`) | Test G's `␠history.md` control only |
+| over-broad refusal, added beside the keyword term: `\|\| o.changeLog !== String(o.changeLog).trim()` (refuse any value with surrounding whitespace; replacing the whole compare would also red Test A) | Test G's `␠history.md` control only |
 
 **Regression:** the full suite under `CI=true` via `npm run test:remote`.
 
@@ -286,19 +288,42 @@ the refusal misfires.
 ### Key Findings
 No issues identified. All three mutations turn red exactly the tests they name. Q3 (PR CI green) was pending at review and is graded by `/finalise` at the final commit.
 
-## Change Log
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.343.qa.1.roadmap-tick-padded-none-keyword.md`
+**Gate File**: `task.343.gate.1.roadmap-tick-padded-none-keyword.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100
+
+All Definition of Done criteria have been verified:
+
+✅ **Acceptance Criteria:** all nine met (F1, F2, P1, Q1–Q4, M1, M2); Q3 graded from CI reading 1
+✅ **PR Review:** `task.343.pr-review.1.roadmap-tick-padded-none-keyword.md` — APPROVE
+✅ **CI:** reading 1 SUCCESS on `7e909efe2604` (all six checks)
+✅ **Documentation:** `docs/reference/configuration.md` and `CHANGELOG.md` updated
+✅ **Security Review:** PASS — 9 probes executed, 0 reproduced; one spec challenge left to the owner (values `trim()` does not strip, such as U+200B)
+⚠️ **Compliance Review:** not applicable (developer-tooling CLI guard)
+
+**Detailed Verification Log:** See `task.343.dod.1.roadmap-tick-padded-none-keyword.md` for the evidence.
+
+**Task marked as ACCEPTED on:** 2026-12-06
 
 <!-- change-log-start -->
+## Change Log
 
-| Date       | Version | Description   | Author      |
-| ---------- | ------- | ------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-01 | 1.0     | Initial draft | create-task |
 | 2026-12-06 | 1.1     | Review passed (9/10) — re-anchored four line citations that had drifted since `59fcc8db7`; no other changes required | review-task |
 | 2026-12-06 |         | Status → ready-for-development | review-task |
 | 2026-12-06 |         | Implemented: padded `none` refused in `roadmap-tick.js`, Test G, Test D comment, docs, bundle | develop |
 | 2026-12-06 |         | Status → ready-for-review | develop |
 | 2026-12-06 |         | QA gate PASS (100/100) — 0 findings | qa-task |
-
+| 2026-12-06 | 1.2 | DoD passed — accepted (PR #1033) | finalise |
 <!-- change-log-end -->
 
 ## Progress Tracking

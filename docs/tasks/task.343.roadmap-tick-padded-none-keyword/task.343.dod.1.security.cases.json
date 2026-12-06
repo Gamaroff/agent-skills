@@ -1,0 +1,110 @@
+[
+  {
+    "id": "none-trailing-space",
+    "input": "none ",
+    "direction": "hostile",
+    "correct": "refused as usage (exit 2); a padded keyword is never read as a path",
+    "spec_ref": "docs/tasks/task.343.roadmap-tick-padded-none-keyword/task.343.roadmap-tick-padded-none-keyword.md:103",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n"
+      }
+    }
+  },
+  {
+    "id": "none-leading-space",
+    "input": " none",
+    "direction": "hostile",
+    "correct": "refused as usage (exit 2)",
+    "spec_ref": "docs/tasks/task.343.roadmap-tick-padded-none-keyword/task.343.roadmap-tick-padded-none-keyword.md:103",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n"
+      }
+    }
+  },
+  {
+    "id": "NONE-trailing-space",
+    "input": "NONE ",
+    "direction": "hostile",
+    "correct": "refused as usage (exit 2)",
+    "spec_ref": "docs/tasks/task.343.roadmap-tick-padded-none-keyword/task.343.roadmap-tick-padded-none-keyword.md:103",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n"
+      }
+    }
+  },
+  {
+    "id": "tab-none",
+    "input": "\tnone",
+    "direction": "hostile",
+    "correct": "refused as usage (exit 2)",
+    "spec_ref": "docs/tasks/task.343.roadmap-tick-padded-none-keyword/task.343.roadmap-tick-padded-none-keyword.md:103",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n"
+      }
+    }
+  },
+  {
+    "id": "none-trailing-newline",
+    "input": "none\n",
+    "direction": "hostile",
+    "correct": "refused as usage (exit 2)",
+    "spec_ref": "docs/tasks/task.343.roadmap-tick-padded-none-keyword/task.343.roadmap-tick-padded-none-keyword.md:103",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n"
+      }
+    }
+  },
+  {
+    "id": "none-trailing-nbsp",
+    "input": "none ",
+    "direction": "hostile",
+    "correct": "refused as usage (exit 2); JS trim() strips U+00A0",
+    "spec_ref": "docs/tasks/task.343.roadmap-tick-padded-none-keyword/task.343.roadmap-tick-padded-none-keyword.md:103",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n"
+      }
+    }
+  },
+  {
+    "id": "none-leading-bom",
+    "input": "﻿none",
+    "direction": "hostile",
+    "correct": "refused as usage (exit 2); JS trim() strips U+FEFF",
+    "spec_ref": "docs/tasks/task.343.roadmap-tick-padded-none-keyword/task.343.roadmap-tick-padded-none-keyword.md:103",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n"
+      }
+    }
+  },
+  {
+    "id": "None-case-variant",
+    "input": "None",
+    "direction": "hostile",
+    "correct": "refused as usage (exit 2); the task.342 case-variant refusal still holds",
+    "spec_ref": "shared/resources/roadmap-tick.js:103",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n"
+      }
+    }
+  },
+  {
+    "id": "none-exact",
+    "input": "none",
+    "direction": "legitimate",
+    "correct": "accepted (exit 0, would-tick-no-log); the exact keyword must still work",
+    "spec_ref": "shared/resources/roadmap-tick.js:19",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n"
+      }
+    }
+  }
+]
