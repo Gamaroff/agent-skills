@@ -76,7 +76,7 @@ What this prompt adds is the *subject*: the corpus says what to send, this says 
 ### Choosing the sink
 
 `SINKS` (`shared/resources/security-input-corpus.mjs`) are `url-authority`, `sql-orm`, `shell-exec`,
-`path`, `git-name`, `template-render`, `filename`, `markdown-structure`. Pick by what the control *decides*, not by
+`path`, `git-name`, `git-ref-name`, `template-render`, `filename`, `markdown-structure`. Pick by what the control *decides*, not by
 what the module is called:
 
 | The control decides… | Sink |
@@ -86,11 +86,12 @@ what the module is called:
 | what reaches a shell or a spawned process | `shell-exec` |
 | what filesystem location is read or written | `path` |
 | which class a repository-relative name belongs to (docs, config, generated), compared against patterns and never opened | `git-name` |
+| whether a value may be passed to git as a ref name (`git fetch`, `git checkout`, a pull request base) | `git-ref-name` |
 | what is interpolated into rendered output | `template-render` |
 | which directory entry counts, and what value a name yields (a script run against a directory) | `filename` |
 | whether an implementation report is whole — a validator of the pipeline's report document | `markdown-structure` |
 
-A name passed to a filesystem call is `path`; a name only compared against patterns is `git-name`.
+A name passed to a filesystem call is `path`; a name only compared against patterns is `git-name`; a name passed to git as a ref is `git-ref-name`.
 git never decodes `%2f` and a name classifier never resolves a symlink, so `path`'s decoding and
 symlink cases are not defects of a classifier.
 

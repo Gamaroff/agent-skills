@@ -61,6 +61,9 @@ const FLOORS = Object.freeze({
   // task.329: the names isDocsPath refuses, each caught by a broken copy, and
   // the literal names a filesystem-minded check would wrongly refuse.
   "git-name": { hostile: 17, legitimate: 9 },
+  // task.354: the names a ref guard must refuse for what git does with them
+  // (including two that git's own rules accept), and the names the pipelines create.
+  "git-ref-name": { hostile: 17, legitimate: 5 },
   "template-render": { hostile: 5, legitimate: 3 },
   // task.128: the names that defeated qa-cycle.sh, plus the shapes a shell
   // re-reads (substitution, separators, options, globs) and the limits the
@@ -242,6 +245,42 @@ test("the path corpus is unchanged by the git-name sink (task.329)", () => {
       "path.nested-relative:legitimate",
       "path.dots-in-name:legitimate",
       "path.leading-dot:legitimate",
+    ],
+  );
+});
+
+// task.354 kept `git-name` as it was: git-ref-name sits beside it, it does not narrow it.
+// The ids and directions are pinned, so a case moved between the two sinks is red.
+test("the git-name corpus is unchanged by the git-ref-name sink (task.354)", () => {
+  assert.deepEqual(
+    corpusFor("git-name").map((c) => `${c.id}:${c.direction}`),
+    [
+      "git-name.dot-git-root:hostile",
+      "git-name.dot-git-bare:hostile",
+      "git-name.dot-git-nested:hostile",
+      "git-name.dot-git-case:hostile",
+      "git-name.dot-git-stream:hostile",
+      "git-name.dot-git-stream-name:hostile",
+      "git-name.dot-dot-segment:hostile",
+      "git-name.leading-slash:hostile",
+      "git-name.dot-slash:hostile",
+      "git-name.empty-segment:hostile",
+      "git-name.trailing-slash:hostile",
+      "git-name.control-char:hostile",
+      "git-name.c1-control:hostile",
+      "git-name.tab:hostile",
+      "git-name.nul:hostile",
+      "git-name.config-root:hostile",
+      "git-name.config-nested:hostile",
+      "git-name.encoded-slash-literal:legitimate",
+      "git-name.encoded-traversal-literal:legitimate",
+      "git-name.symlink-shaped-name:legitimate",
+      "git-name.space-and-parens:legitimate",
+      "git-name.plus-signs:legitimate",
+      "git-name.colon-name:legitimate",
+      "git-name.non-ascii:legitimate",
+      "git-name.dotfile:legitimate",
+      "git-name.dots-in-name:legitimate",
     ],
   );
 });

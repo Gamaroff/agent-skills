@@ -209,7 +209,10 @@ says nothing about the validator. A validator of **external** input is never
 `internal`. `git-name` models git-form names, so a classifier of
 `git diff --name-only` output (`ci-tree-equivalence.js#isDocsPath`) is probed
 there, not under `path`, whose decoding and symlink cases describe a filesystem
-call it never makes (task.325.dod.1).
+call it never makes (task.325.dod.1). `git-ref-name` models a value passed to git as a ref
+(`git fetch origin <name>`, `git checkout <name>`, a pull request `--base`), so a guard such as
+`pipeline-answers.js#isRefName` is probed there, not under `git-name`, whose cases are repository file
+paths (task.354).
 
 The class exists because the zero-guard had two outcomes and met a third shape:
 on task.124 the finalise agent classed `lintReport` a boundary, found no sink and

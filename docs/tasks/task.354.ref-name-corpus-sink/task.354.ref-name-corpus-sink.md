@@ -5,20 +5,23 @@ type: task
 description: "Add a git-ref-name sink to the security-input corpus, with hostile and legitimate cases for a value passed to git as a ref (fetch, checkout, a pull request base), so a ref-name guard such as isRefName is probed against the right model; the git-name sink models repository file paths and read that guard as present-but-inert."
 tags: [security-probe, security-input-corpus, ref-name, qa-residual]
 category: testing
-status: planned
+status: accepted
 priority: Low
 risk_level: low
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-06
+completed_date: 2026-12-06
 estimated_effort_hours: 8
 github_issue: 1027
+pr_number: 1036
 ---
 
 # Technical Task: A git-ref-name sink in the security-input corpus
 
 **GitHub Issue**: [#1027](https://github.com/Gamaroff/agent-skills/issues/1027)
 
-**Status:** Planned
+**Status:** Accepted
+**Review**: ✅ All review recommendations from `task.354.review.1.ref-name-corpus-sink.md` implemented 2026-12-06
 
 > Detailed implementation guide: [task.354.plan.ref-name-corpus-sink.md](task.354.plan.ref-name-corpus-sink.md)
 
@@ -120,7 +123,7 @@ witness for the "present" column; the "git" column is the measured reason the si
 | `leading-dash-long` | `--upload-pack=x` | refuses | no | refuse: an option that names a program |
 | `refspec-colon` | `develop:refs/heads/main` | refuses | no | refuse: a fetch writes a local ref (task 344, measured) |
 | `forced-refspec` | `+develop` | refuses | **yes** | refuse: git reads the leading `+` as a refspec's force marker |
-| `reflog-previous` | `@{-1}` | refuses | **yes** | refuse: resolves to another ref, not a name |
+| `reflog-previous` | `@{-1}` | refuses | **yes, only in a repository with a previous checkout** (a fresh repository: exit 128) | refuse: resolves to another ref, not a name |
 | `dot-dot` | `a..b` | refuses | no | refuse: range syntax |
 | `lock-suffix` | `foo.lock` | refuses | no | refuse |
 | `lock-component` | `a/b.lock/c` | refuses | no | refuse |
@@ -137,7 +140,7 @@ witness for the "present" column; the "git" column is the measured reason the si
 Legitimate (a guard must accept every name the pipelines create). Ran: `isRefName` accepts each and git validates
 each: `develop`, `feature/task.344.x`, `epic/1.2.x`, `hotfix/v0.73.1`, `bugfix/task.67.bug.3`.
 
-Three facts the table does not show:
+Four facts the table does not show:
 
 1. **Two defences per case are common.** The character-set test refuses most of the table on its own, so removing it
    reproduces many cases at once, while `-m` and `/lead` are also refused by the prefix test. The mutation table in
@@ -152,6 +155,13 @@ Three facts the table does not show:
    `git check-ref-format --branch HEAD` exit 1). Its effect as a `--base` was not measured. It is **left out** of both
    directions. Whether it is a hostile case, and so a guard change, is a separate decision (§ 4, and Notes › Known
    Issues).
+4. **`@{-1}` is git-valid only where the repository has a previous checkout.** Review ran
+   `git check-ref-format --branch '@{-1}'` in a fresh `git init` repository and outside any repository: exit 128 in
+   both; after one `git checkout -b other && git checkout -` it exits 0 and prints the previous branch. The same run
+   gave `+develop` exit 0 and `-m` exit 128 in the fresh repository. So Control A (Phase 3), which asks git, reproduces
+   `reflog-previous` only when it runs in a repository that has a previous checkout, and a fresh CI clone is not one.
+   Phase 3 therefore runs Control A in a scratch repository it creates with one checkout and back (removed in a
+   `finally`), and does not run it from the test's working directory.
 
 ### Target Architecture
 
@@ -325,7 +335,8 @@ it. Measure the in-repo enumerations with
       overblocked or declined.
 - [ ] Every hostile id appears in `REF_NAME_MUTATIONS`; each removal reproduces exactly its listed ids and refuses
       no legitimate case.
-- [ ] Control A: a git-rules-only predicate answers `present-but-inert`. Control B: accept-all answers `absent`.
+- [ ] Control A: a git-rules-only predicate, run in a scratch repository with a previous checkout (§ 3 fact 4),
+      answers `present-but-inert`. Control B: accept-all answers `absent`.
 
 **Commands**:
 ```bash
@@ -366,8 +377,8 @@ This is the command task 344's QA ran with `--sink git-name`. The record is comm
 - [ ] `isRefName` through the sink answers `engages`, with `reproduced`, `overblocked` and `declined` empty. The branch
       that returns `engages` is the one `computeVerdict` has today (`security-probe.mjs:1738-1760`); the sink adds
       cases, not a branch.
-- [ ] Control A (git's rules only) answers `present-but-inert` and reproduces at least `forced-refspec` and
-      `reflog-previous`. Control B (accept-all) answers `absent`. Both are branches `computeVerdict` has today.
+- [ ] Control A (git's rules only, run in a scratch repository that has a previous checkout, § 3 fact 4) answers
+      `present-but-inert` and reproduces at least `forced-refspec` and `reflog-previous`. Control B (accept-all) answers `absent`. Both are branches `computeVerdict` has today.
 - [ ] Every hostile case is reached by at least one source-line removal of `isRefName`, and each removal reproduces
       exactly the cases the table lists.
 
@@ -466,12 +477,61 @@ green.
 
 ---
 
+## QA Testing Results
+
+**QA Status**: PASS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-06
+**Quality Score**: 100/100
+**Gate Decision**: PASS
+
+### QA Report
+- **Full Report**: [task.354.qa.1.ref-name-corpus-sink.md](./task.354.qa.1.ref-name-corpus-sink.md)
+- **Gate File**: [task.354.gate.1.ref-name-corpus-sink.yml](./task.354.gate.1.ref-name-corpus-sink.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 9588 (full `ci`, LAN server)
+- **Phases Verified**: 4/4
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+No critical issues identified.
+
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.354.qa.1.ref-name-corpus-sink.md`
+**Gate File**: `task.354.gate.1.ref-name-corpus-sink.yml`
+**PR Review**: `task.354.pr-review.1.ref-name-corpus-sink.md` (APPROVE, 0 findings)
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100
+
+All Definition of Done criteria have been verified:
+
+✅ **Success Criteria:** 13 of 13 met. #5 (wall times) and #10 (M3 as § 8 names it) were completed with evidence written into the QA report during `/finalise`.
+✅ **Tests and CI:** CI reading 1 SUCCESS on `00ac00273` over 6 checks; `npm run ci` green on the LAN server (9588 pass, 0 fail).
+✅ **Documentation:** CHANGELOG cites `(task 354)`; the corpus document, both prompts and the boundary rule name the sink.
+✅ **Security Review:** PASS; `boundary: false`, and QA probed the unchanged `isRefName` through the new sink (`engages`, 22 executed, 0 reproduced).
+⚠️ **Compliance Review:** NOT_APPLICABLE.
+
+**Detailed Verification Log:** See `task.354.dod.1.ref-name-corpus-sink.md` for complete verification evidence and timestamps.
+
+**Task marked as ACCEPTED on:** 2026-12-06
 <!-- change-log-start -->
 ## Change Log
 
-| Date       | Version | Description   | Author      |
-| ---------- | ------- | ------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-04 | 1.0     | Initial draft | create-task |
+| 2026-12-06 | 1.1     | Review passed (8/10) — one Critical fixed: `@{-1}` is git-valid only in a repository with a previous checkout, so Control A runs in a scratch repository (§ 3 fact 4, Phase 3, success criteria) | review-task |
+| 2026-12-06 |         | Status → ready-for-development | review-task |
+| 2026-12-06 | 1.2     | Implemented: `git-ref-name` sink (task 354), proof tests and controls, mutation proofs M1–M5; status → ready-for-review | develop-task |
+| 2026-12-06 |         | QA gate PASS (100/100) — 0 findings | qa-task |
+| 2026-12-06 | 1.3 | DoD passed — accepted (PR #1036) | finalise |
 <!-- change-log-end -->
 
 ---
@@ -479,23 +539,34 @@ green.
 ## Progress Tracking
 
 ### Phase 1: The sink and its cases
-- [ ] Sink, cases, description, `git-name` pointer
-- [ ] Each effect-claiming `why` witnessed
+- [x] Sink, cases, description, `git-name` pointer
+- [x] Each effect-claiming `why` witnessed
 
 ### Phase 2: Floors, document and prompts
-- [ ] `FLOORS` entry and the unchanged-`git-name` test
-- [ ] Document regenerated, count-free line
-- [ ] Both prompts and the boundary rule name the sink
+- [x] `FLOORS` entry and the unchanged-`git-name` test
+- [x] Document regenerated, count-free line
+- [x] Both prompts and the boundary rule name the sink
 
 ### Phase 3: Proof that the sink bites
-- [ ] Engages at HEAD
-- [ ] Mutation table measured; reach and exactness tests
-- [ ] Controls A and B
+- [x] Engages at HEAD
+- [x] Mutation table measured; reach and exactness tests
+- [x] Controls A and B
 
 ### Phase 4: CHANGELOG, bundles and the recorded probe
-- [ ] CHANGELOG entry
-- [ ] Bundles refreshed, `bundle:check` clean
-- [ ] Real-world run recorded
+- [x] CHANGELOG entry
+- [x] Bundles refreshed, `bundle:check` clean
+- [x] Real-world run recorded
+
+---
+
+## Implementation Summary
+
+- **Sink**: `git-ref-name` in `security-input-corpus.mjs` — 17 hostile, 5 legitimate cases; `git-name` unchanged (pinned by a test).
+- **Document and prompts**: generated section in `security-input-corpus.md`; both prompts and `probe-boundary-rule.md` name the sink; the "eight sinks" line no longer states a count.
+- **Proof**: `isRefName` probed through the sink answers `engages` (22 cases, recorded in `task.354.qa.1.security.run.json`). Five tests in `security-probe.test.mjs`: engages at HEAD, every hostile case reached, each measured removal reproduces exactly its cases, Control A (git's own rules: `present-but-inert`, admits `forced-refspec` and `reflog-previous`), Control B (`absent`).
+- **Mutation proof**: M2–M5 each turned a test red and were restored; M1's floor test is the one M5 also trips. Details are in the QA report.
+- **One deviation**: the `whitespace` input is `my topic branch`, not `a b`. `finalise-dod-prompt-contract` fails on a whole input found verbatim in the prompt, and the prompt says "a boundary".
+- **Gate**: `ci:fast` on the LAN server, 9588 pass / 0 fail on the third run (runs 1 and 2 failed on Prettier and on the `a b` collision).
 
 ---
 
@@ -530,7 +601,7 @@ green.
 
 ---
 
-**Status:** Planned
+**Status:** Accepted
 
 **Next Steps**:
 1. Implement according to the implementation plan

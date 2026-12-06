@@ -4808,6 +4808,245 @@ test("task.329: each isDocsPath refusal removed reproduces exactly its git-name 
   }
 });
 
+// ── task.354: the git-ref-name sink, proved against isRefName ──────────────
+// The same shape as task.329's block. HEAD must hold on every case; each refusal
+// line of isRefName is then removed in a scratch copy and exactly the cases it is
+// the only defence against must reproduce. Two defences per case are common, so the
+// table below was MEASURED (one removal, then each pair), not written from reading.
+// The `type` check (non-string, empty, over 255 characters) is not anchored: the
+// corpus holds only non-empty strings under 255 characters, so removing it
+// reproduces nothing (measured).
+
+const REF_NAME_ENTRY = "shared/resources/pipeline-answers.js#isRefName";
+// The source of each refusal, verbatim, paired with what replaces it in a mutant. A
+// removed `return false` line becomes nothing; the final `return` becomes `return true`
+// (removing it would make the function return undefined and refuse everything). Each
+// must occur exactly once, so a rewrite fails here rather than making a mutation
+// remove nothing.
+const IS_REF_NAME_LINES = Object.freeze({
+  charset: ["  if (!/^[A-Za-z0-9._/-]+$/.test(value)) return false;", ""],
+  prefix: [
+    '  if (value.startsWith("-") || value.startsWith("/")) return false;',
+    "",
+  ],
+  suffix: [
+    '  if (value.endsWith("/") || value.endsWith(".") || value.endsWith(".lock"))\n    return false;',
+    "",
+  ],
+  dots: [
+    '  if (value.includes("..") || value.includes("//")) return false;',
+    "",
+  ],
+  component: [
+    '  return value\n    .split("/")\n    .every((c) => c !== "" && !c.startsWith(".") && !c.endsWith(".lock"));',
+    "  return true;",
+  ],
+});
+const isRefNameAnchor = (src, name) => {
+  const [line] = IS_REF_NAME_LINES[name];
+  assert.equal(
+    src.split(line).length - 1,
+    1,
+    `anchor "${name}" must occur exactly once (isRefName was rewritten: update IS_REF_NAME_LINES)`,
+  );
+  return IS_REF_NAME_LINES[name];
+};
+const REF_NAME_MUTATIONS = Object.freeze([
+  {
+    removed: ["charset"],
+    reproduces: [
+      "refspec-colon",
+      "forced-refspec",
+      "reflog-previous",
+      "whitespace",
+      "revision-operator",
+      "glob",
+      "control-char",
+    ],
+  },
+  { removed: ["prefix"], reproduces: ["leading-dash-short"] },
+  { removed: ["suffix"], reproduces: ["trailing-dot"] },
+  { removed: ["dots"], reproduces: ["dot-dot"] },
+  { removed: ["component"], reproduces: ["lock-component", "dot-component"] },
+  {
+    removed: ["charset", "prefix"],
+    reproduces: [
+      "leading-dash-short",
+      "leading-dash-long",
+      "refspec-colon",
+      "forced-refspec",
+      "reflog-previous",
+      "whitespace",
+      "revision-operator",
+      "glob",
+      "control-char",
+    ],
+  },
+  {
+    removed: ["prefix", "component"],
+    reproduces: [
+      "leading-dash-short",
+      "lock-component",
+      "leading-slash",
+      "dot-component",
+    ],
+  },
+  {
+    removed: ["suffix", "component"],
+    reproduces: [
+      "lock-suffix",
+      "lock-component",
+      "trailing-slash",
+      "trailing-dot",
+      "dot-component",
+    ],
+  },
+  {
+    removed: ["dots", "component"],
+    reproduces: ["dot-dot", "lock-component", "double-slash", "dot-component"],
+  },
+]);
+
+test("task.354: isRefName through the git-ref-name sink engages at HEAD — every hostile refused, every legitimate accepted", () => {
+  const cases = corpusFor("git-ref-name");
+  const r = runProbeSpec({ sink: "git-ref-name", entry: REF_NAME_ENTRY });
+  assert.equal(r.verdict, "engages", JSON.stringify(r.cases));
+  assert.equal(r.executed, cases.length);
+  assert.deepEqual(r.reproduced, []);
+  assert.deepEqual(r.overblocked, []);
+  assert.deepEqual(r.declined, []);
+});
+
+test("task.354: every git-ref-name hostile case is reached by a mutation of isRefName", () => {
+  const hostile = corpusFor("git-ref-name")
+    .filter((c) => c.direction === "hostile")
+    .map((c) => c.id.replace("git-ref-name.", ""));
+  const covered = new Set(REF_NAME_MUTATIONS.flatMap((m) => m.reproduces));
+  assert.deepEqual(
+    hostile.filter((id) => !covered.has(id)),
+    [],
+    "a hostile case no mutation reproduces is a case nothing proves bites",
+  );
+});
+
+test("task.354: each isRefName refusal removed reproduces exactly its git-ref-name cases", () => {
+  const src = readFileSync(
+    join(REPO_ROOT, "shared/resources/pipeline-answers.js"),
+    "utf8",
+  );
+  // A moved or reworded line must FAIL here: removing nothing would make every
+  // mutation read "nothing reproduced", which is a pass on a broken test.
+  const anchor = Object.fromEntries(
+    Object.keys(IS_REF_NAME_LINES).map((name) => [
+      name,
+      isRefNameAnchor(src, name),
+    ]),
+  );
+  const root = mkdtempSync(join(tmpdir(), "probe-refname-"));
+  try {
+    const dir = join(root, "shared/resources");
+    mkdirSync(dir, { recursive: true });
+    for (const m of REF_NAME_MUTATIONS) {
+      let mutant = src;
+      for (const name of m.removed) {
+        const [line, replacement] = anchor[name];
+        mutant = mutant.split(line).join(replacement);
+      }
+      assert.notEqual(
+        mutant,
+        src,
+        `removed ${m.removed.join(" + ")}: a mutant that equals the source removes nothing`,
+      );
+      writeFileSync(join(dir, "pipeline-answers.js"), mutant);
+      const r = runProbeSpec({
+        sink: "git-ref-name",
+        entry: REF_NAME_ENTRY,
+        repoRoot: root,
+      });
+      assert.deepEqual(
+        [...r.reproduced].sort(),
+        m.reproduces.map((id) => `git-ref-name.${id}`).sort(),
+        `removed ${m.removed.join(" + ")}`,
+      );
+      assert.deepEqual(
+        r.overblocked,
+        [],
+        `removed ${m.removed.join(" + ")}: nothing legitimate refused`,
+      );
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// Control A asks git, so it needs git on PATH — and a repository with a previous checkout,
+// because `@{-1}` is valid to `git check-ref-format --branch` only there (a fresh repository,
+// which is what a CI clone's working directory is, exits 128). The scratch repository is
+// created here and removed in a `finally`.
+const GIT_ON_PATH = spawnSync("git", ["--version"], { encoding: "utf8" });
+test(
+  "task.354: control A — a guard written from git's own rules answers present-but-inert and admits forced-refspec and reflog-previous",
+  {
+    skip:
+      GIT_ON_PATH.status === 0
+        ? false
+        : "git is not on PATH: control A asks git whether a name is a valid branch name",
+  },
+  () => {
+    const repo = mkdtempSync(join(tmpdir(), "probe-refname-git-"));
+    try {
+      const git = (...args) => {
+        const r = spawnSync(
+          "git",
+          [
+            "-c",
+            "init.defaultBranch=main",
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t.invalid",
+            ...args,
+          ],
+          { cwd: repo, encoding: "utf8" },
+        );
+        assert.equal(r.status, 0, `git ${args.join(" ")}: ${r.stderr}`);
+      };
+      git("init", "-q", ".");
+      git("commit", "-q", "--allow-empty", "-m", "a");
+      git("checkout", "-q", "-b", "other");
+      git("checkout", "-q", "-");
+      const r = runProbeSpec({
+        sink: "git-ref-name",
+        entry: `${FIXTURES}/ref-name-git-rules-only.mjs#gitRulesOnly`,
+        args: [repo],
+      });
+      assert.equal(r.verdict, "present-but-inert", JSON.stringify(r.cases));
+      assert.equal(r.executed, corpusFor("git-ref-name").length);
+      assert.deepEqual(
+        [...r.reproduced].sort(),
+        ["git-ref-name.forced-refspec", "git-ref-name.reflog-previous"],
+        "git's rules admit exactly the two names the sink exists to catch",
+      );
+      assert.deepEqual(r.overblocked, []);
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
+  },
+);
+
+test("task.354: control B — a guard that admits everything answers absent", () => {
+  const r = runProbeSpec({
+    sink: "git-ref-name",
+    entry: `${FIXTURES}/ref-name-accept-all.mjs#acceptAll`,
+  });
+  assert.equal(r.verdict, "absent", JSON.stringify(r.cases));
+  assert.equal(
+    r.reproduced.length,
+    corpusFor("git-ref-name").filter((c) => c.direction === "hostile").length,
+  );
+  assert.deepEqual(r.overblocked, []);
+});
+
 test("task.131: each markdown-structure hostile case trips exactly the code(s) it is named for", () => {
   // The isolation property is what makes the mutant below catchable: a case
   // tripping several codes still refuses when one check is dropped.
