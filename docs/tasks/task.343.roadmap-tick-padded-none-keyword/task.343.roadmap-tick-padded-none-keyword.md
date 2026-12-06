@@ -5,11 +5,11 @@ type: task
 description: "roadmap-tick.js --change-log refuses, as usage (exit 2), a value that trims to the none keyword but is not exactly none (none␠, ␠none, NONE␠), which today is read as a path and, with a file of that name present, silently becomes the Change Log; also corrects the stated reason on task.342's Test D comment."
 tags: [develop-next, develop-batch, tick, roadmap, security-review-follow-up]
 category: infrastructure
-status: planned
+status: ready-for-development
 priority: Low
 risk_level: low
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-06
 assignee: Claude
 estimated_effort_hours: 2
 github_issue: 990
@@ -19,7 +19,7 @@ github_issue: 990
 
 **GitHub Issue**: [#990](https://github.com/Gamaroff/agent-skills/issues/990)
 
-**Status:** Planned
+**Status:** Ready for Development
 
 ---
 
@@ -70,7 +70,10 @@ Source: the spec challenge in the task.342 DoD security review
 
 ### Current Architecture
 
-All citations are against `develop` `59fcc8db7`.
+All citations are against `develop` `59fcc8db7`. The code has moved since: at `6f1287362` the empty-value
+check is `roadmap-tick.js:820`, the keyword refusal `:824–831`, `noLog` `:832`, the path branch `:881`,
+Test D `roadmap-tick.test.mjs:1453–1461` (its comment `:1454–1455`), and the configuration row `:319`.
+Find each by the quoted text, not the number.
 
 - **Empty-value check:** `shared/resources/roadmap-tick.js:669` *(`if (o.changeLog !== undefined && !String(o.changeLog).trim())`)*.
   It trims, so a padded keyword passes it.
@@ -159,7 +162,7 @@ Files: `shared/resources/roadmap-tick.js`, `shared/resources/tests/roadmap-tick.
 
 File: `shared/resources/tests/roadmap-tick.test.mjs`.
 
-- [ ] Replace the comment at `:1440–1441` with the reason given in § 3 Target Architecture. Change
+- [ ] Replace the two-line comment at the top of Test D (`:1454–1455` at `6f1287362`) with the reason given in § 3 Target Architecture. Change
       no test code.
 
 ### Phase 3: docs and bundle (Risk: Low; after Phase 1)
@@ -174,7 +177,7 @@ File: `shared/resources/tests/roadmap-tick.test.mjs`.
 
 **Core implementation:**
 
-1. ✅ `shared/resources/roadmap-tick.js` — the keyword refusal (`:672–679`).
+1. ✅ `shared/resources/roadmap-tick.js` — the keyword refusal (`:672–679` at `59fcc8db7`, `:824–831` at `6f1287362`).
 
 **Tests:**
 
@@ -187,7 +190,7 @@ File: `shared/resources/tests/roadmap-tick.test.mjs`.
 
 **Documentation:**
 
-5. ✅ `docs/reference/configuration.md` — the `developNext.roadmapChangeLog` row (`:318`).
+5. ✅ `docs/reference/configuration.md` — the `developNext.roadmapChangeLog` row (`:318` at `59fcc8db7`, `:319` at `6f1287362`).
 6. ✅ `CHANGELOG.md` — `[Unreleased]`.
 
 ## 8. Testing Strategy
@@ -269,6 +272,8 @@ the refusal misfires.
 | Date       | Version | Description   | Author      |
 | ---------- | ------- | ------------- | ----------- |
 | 2026-12-01 | 1.0     | Initial draft | create-task |
+| 2026-12-06 | 1.1     | Review passed (9/10) — re-anchored four line citations that had drifted since `59fcc8db7`; no other changes required | review-task |
+| 2026-12-06 |         | Status → ready-for-development | review-task |
 
 <!-- change-log-end -->
 
