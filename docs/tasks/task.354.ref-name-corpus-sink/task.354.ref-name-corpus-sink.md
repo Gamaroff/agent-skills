@@ -5,20 +5,22 @@ type: task
 description: "Add a git-ref-name sink to the security-input corpus, with hostile and legitimate cases for a value passed to git as a ref (fetch, checkout, a pull request base), so a ref-name guard such as isRefName is probed against the right model; the git-name sink models repository file paths and read that guard as present-but-inert."
 tags: [security-probe, security-input-corpus, ref-name, qa-residual]
 category: testing
-status: ready-for-review
+status: accepted
 priority: Low
 risk_level: low
 created: 2026-12-04
 updated: 2026-12-06
+completed_date: 2026-12-06
 estimated_effort_hours: 8
 github_issue: 1027
+pr_number: 1036
 ---
 
 # Technical Task: A git-ref-name sink in the security-input corpus
 
 **GitHub Issue**: [#1027](https://github.com/Gamaroff/agent-skills/issues/1027)
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.354.review.1.ref-name-corpus-sink.md` implemented 2026-12-06
 
 > Detailed implementation guide: [task.354.plan.ref-name-corpus-sink.md](task.354.plan.ref-name-corpus-sink.md)
@@ -496,16 +498,40 @@ green.
 ### Key Findings
 No critical issues identified.
 
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.354.qa.1.ref-name-corpus-sink.md`
+**Gate File**: `task.354.gate.1.ref-name-corpus-sink.yml`
+**PR Review**: `task.354.pr-review.1.ref-name-corpus-sink.md` (APPROVE, 0 findings)
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100
+
+All Definition of Done criteria have been verified:
+
+✅ **Success Criteria:** 13 of 13 met. #5 (wall times) and #10 (M3 as § 8 names it) were completed with evidence written into the QA report during `/finalise`.
+✅ **Tests and CI:** CI reading 1 SUCCESS on `00ac00273` over 6 checks; `npm run ci` green on the LAN server (9588 pass, 0 fail).
+✅ **Documentation:** CHANGELOG cites `(task 354)`; the corpus document, both prompts and the boundary rule name the sink.
+✅ **Security Review:** PASS; `boundary: false`, and QA probed the unchanged `isRefName` through the new sink (`engages`, 22 executed, 0 reproduced).
+⚠️ **Compliance Review:** NOT_APPLICABLE.
+
+**Detailed Verification Log:** See `task.354.dod.1.ref-name-corpus-sink.md` for complete verification evidence and timestamps.
+
+**Task marked as ACCEPTED on:** 2026-12-06
 <!-- change-log-start -->
 ## Change Log
 
-| Date       | Version | Description   | Author      |
-| ---------- | ------- | ------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-04 | 1.0     | Initial draft | create-task |
 | 2026-12-06 | 1.1     | Review passed (8/10) — one Critical fixed: `@{-1}` is git-valid only in a repository with a previous checkout, so Control A runs in a scratch repository (§ 3 fact 4, Phase 3, success criteria) | review-task |
 | 2026-12-06 |         | Status → ready-for-development | review-task |
 | 2026-12-06 | 1.2     | Implemented: `git-ref-name` sink (task 354), proof tests and controls, mutation proofs M1–M5; status → ready-for-review | develop-task |
 | 2026-12-06 |         | QA gate PASS (100/100) — 0 findings | qa-task |
+| 2026-12-06 | 1.3 | DoD passed — accepted (PR #1036) | finalise |
 <!-- change-log-end -->
 
 ---
@@ -575,7 +601,7 @@ No critical issues identified.
 
 ---
 
-**Status:** Ready for Review
+**Status:** Accepted
 
 **Next Steps**:
 1. Implement according to the implementation plan

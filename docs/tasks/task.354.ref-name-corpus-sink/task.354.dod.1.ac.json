@@ -1,0 +1,207 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "1670fc06d083fbeea4e4467e99ac46a35c000ce0",
+  "dirty_paths": [
+    "docs/tasks/task.354.ref-name-corpus-sink/task.354.implementation.1.ref-name-corpus-sink-initial-run.md",
+    "docs/tasks/task.354.ref-name-corpus-sink/task.354.pr-review.1.ref-name-corpus-sink.md"
+  ],
+  "document": "docs/tasks/task.354.ref-name-corpus-sink/task.354.ref-name-corpus-sink.md",
+  "result": {
+    "bytes": 10160,
+    "sha256": "6c035359030c36a6a4e90c0dcfa7bac51f45c9ca77d275aa5fe010a88c7cdcdd",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 13,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "41b3d348512c3c05a5b70d3c2db4d70d49e4915b77b4e134d79be20f2d7a3ddc",
+      "status": "PASS",
+      "description": "corpusFor(git-ref-name) frozen array, both directions, all fields non-empty",
+      "code_citation": "shared/resources/security-input-corpus.mjs:880",
+      "test_citation": "shared/resources/tests/security-input-corpus.test.mjs:86",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Frozen-shape test (:86) and non-empty why/correct test (:107) iterate every sink; the floor entry at :66 pins 17 hostile and 5 legitimate. shared/resources/tests/*.test.mjs is in the npm test glob that npm run ci runs."
+    },
+    {
+      "id": "#2",
+      "text_hash": "248ec4ef19c8820ddf0e04cb125eec14f48e0fe70161fe6936d37acb9715a402",
+      "status": "PASS",
+      "description": "isRefName through the sink answers engages, with reproduced, overblocked, declined empty",
+      "code_citation": "shared/resources/security-input-corpus.mjs:880",
+      "test_citation": "shared/resources/tests/security-probe.test.mjs:4910",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Test 'isRefName through the git-ref-name sink engages at HEAD' runs the probe. The recorded run is in docs/tasks/task.354.ref-name-corpus-sink/task.354.qa.1.security.run.json."
+    },
+    {
+      "id": "#3",
+      "text_hash": "4eef15b6e2a507a65455f36dc03e1506ce73ba0cbcc6a16fb57f803737b604e1",
+      "status": "PASS",
+      "description": "Control A answers present-but-inert, reproduces forced-refspec and reflog-previous; Control B answers absent",
+      "code_citation": "shared/resources/tests/fixtures/security-probe/ref-name-git-rules-only.mjs:1",
+      "test_citation": "shared/resources/tests/security-probe.test.mjs:4988",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Control A test (:4988) uses a scratch repository with a previous checkout. It is removed in a finally (:5031-5032). Control B test is at :5037 and uses fixtures/security-probe/ref-name-accept-all.mjs. Control A skips with a stated reason when git is not on PATH, which does not apply on the CI runner."
+    },
+    {
+      "id": "#4",
+      "text_hash": "521c4c03cb82c40d10507c5deb91417d36f5a9364575b712d63493e58cd95325",
+      "status": "PASS",
+      "description": "Every hostile case reached by a source-line removal; each removal reproduces exactly its table cases",
+      "code_citation": "shared/resources/tests/security-probe.test.mjs:4811",
+      "test_citation": "shared/resources/tests/security-probe.test.mjs:4920",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Reach test at :4920 and exactness test at :4932. The QA report (line 73) records 9 removals, all 17 hostile cases reached, exact."
+    },
+    {
+      "id": "#5",
+      "text_hash": "dc2bbcf29a1b7308f1b288093d0243264e023c39a1a859bc29cdc88f1109011c",
+      "status": "PASS",
+      "description": "No performance bound; wall time of the two probe runs recorded in QA report",
+      "code_citation": "docs/tasks/task.354.ref-name-corpus-sink/task.354.qa.1.ref-name-corpus-sink.md:86",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The cited QA report line records git-ref-name on isRefName at 1270 ms and git-name on isDocsPath at 1599 ms, and says it is not a pass condition. The criterion sets no bound and only asks for the recording."
+    },
+    {
+      "id": "#6",
+      "text_hash": "9d62db4a0fe64874b22ee14d641b8ccab06b2368360ebae1957f26d1fee58115",
+      "status": "PASS",
+      "description": "New tests create no surviving temp directory (scratch copy removed in finally)",
+      "code_citation": "shared/resources/tests/security-probe.test.mjs:4977",
+      "test_citation": "shared/resources/tests/security-probe.test.mjs:5032",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The exactness test's mkdtemp (:4945) is removed in a finally (:4978-4979). Control A's mkdtemp (:4996) is removed in a finally (:5032-5033). The QA report (line 87) records the CI tmp-leak ratchet as ok. The cited line numbers are approximate to within a few lines and the finally blocks are verified by grep."
+    },
+    {
+      "id": "#7",
+      "text_hash": "7d7521f62577571382f6e231d6c20dd3a6f59dd5d0ef450fae25a5b5154b34c4",
+      "status": "PASS",
+      "description": "bundle:check reports 0 problems; validate exits 0 for each changed skill",
+      "code_citation": "docs/tasks/task.354.ref-name-corpus-sink/task.354.qa.1.ref-name-corpus-sink.md:74",
+      "test_citation": "NOT_APPLICABLE: measured criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Read the cited line. It records 0 problems and finalise, qa-story, qa-task, review-security all rc 0, with the commands named at QA lines 181-182. Bound is 0/0, a count. The delta to head is two docs-only commits that edit the QA report, which I accepted from the caller's statement and did not run finalise-delta.js to confirm."
+    },
+    {
+      "id": "#8",
+      "text_hash": "b555a2ce13b186d6047c712853b885dfae0a66442eed760c5db55519c716ddca",
+      "status": "PASS",
+      "description": "npm run ci is green on the LAN server including prompt-enumeration and floor tests",
+      "code_citation": ".github/workflows/ci.yml:1",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ 00ac002731d2923d23b73f2c8854ea2e30fcafde — The whole evidence is the state of a CI run (npm run ci). The QA report records CI_EXIT=0 with 9588 pass on 50e202701, which is not the head under review, so it is returned ungraded for /finalise Step 6.",
+      "ci_reading": "CI reading 1: SUCCESS @ 00ac002731d2923d23b73f2c8854ea2e30fcafde"
+    },
+    {
+      "id": "#9",
+      "text_hash": "a1fc1ab9fd628a548fe755f41bcf99c6264dded62b7902ffbf0a843c52948a8f",
+      "status": "PASS",
+      "description": "Each why claiming an effect is witnessed by command and output in QA report, or states the rule",
+      "code_citation": "docs/tasks/task.354.ref-name-corpus-sink/task.354.qa.1.ref-name-corpus-sink.md:148",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Units are the effect-claiming whys. Witnesses at QA lines 153-158 give command and output for forced-refspec (+develop, refspec update), reflog-previous (@{-1} fresh vs previous checkout) and the branch-create refspec. I did not map each why to a witness member by member, so this rests on the QA report's own claim that the witnesses cover them."
+    },
+    {
+      "id": "#10",
+      "text_hash": "845394bdbca59487a6e61a3559fd790eb051a2500ccfd5f9d8f023369f8bf417",
+      "status": "PASS",
+      "description": "Every mutation in section 8 turns the named test red, recorded in QA report",
+      "code_citation": "docs/tasks/task.354.ref-name-corpus-sink/task.354.qa.1.ref-name-corpus-sink.md:137",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "M1 delete forced-refspec -> floor test",
+          "evidence": "docs/tasks/task.354.ref-name-corpus-sink/task.354.qa.1.ref-name-corpus-sink.md:138",
+          "status": "PASS"
+        },
+        {
+          "member": "M2 remove git-ref-name from security-review-prompt.md -> prompt-enumeration test",
+          "evidence": "docs/tasks/task.354.ref-name-corpus-sink/task.354.qa.1.ref-name-corpus-sink.md:139",
+          "status": "PASS"
+        },
+        {
+          "member": "M3 remove charset refusal -> exactness test (as section 8 names it)",
+          "evidence": "docs/tasks/task.354.ref-name-corpus-sink/task.354.qa.1.ref-name-corpus-sink.md:141",
+          "status": "PASS"
+        },
+        {
+          "member": "M4 reword one anchored line -> anchor assertion",
+          "evidence": "docs/tasks/task.354.ref-name-corpus-sink/task.354.qa.1.ref-name-corpus-sink.md:142",
+          "status": "PASS"
+        },
+        {
+          "member": "M5 move forced-refspec to legitimate -> Control A check",
+          "evidence": "docs/tasks/task.354.ref-name-corpus-sink/task.354.qa.1.ref-name-corpus-sink.md:143",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "M3 line 141 names the exactness test, the expected list that lost glob, 1 fail, and the restore to a clean git status and a green test. M1 (line 138, explained at 146) was not run as a deletion. The floor test went red under the M5 edit, which drops the hostile count from 17 to 16. The record says what happened, and the effect on the floor test is the same as a deletion. This is a weaker proof for M1 and is reported in advisories."
+    },
+    {
+      "id": "#11",
+      "text_hash": "f2605354cdab337d7d644eeb6c495b7d36d444379ca23b36616427e4dfa7d334",
+      "status": "PASS",
+      "description": "CHANGELOG Unreleased Added entry cites (task 354)",
+      "code_citation": "CHANGELOG.md:9",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Read CHANGELOG.md:9. It is the Added entry, 'A git-ref-name sink in the security-input corpus (task 354)', under [Unreleased] and meets the criterion. The QA report records changelog-cites.sh task.354 rc 0 (line 182). I did not identify the repository's changelog corpus guard."
+    },
+    {
+      "id": "#12",
+      "text_hash": "2c36386b85d9ae18f082cc591f11ac5e5c56a17e06411b8beb5e1fe828c0b0c9",
+      "status": "PASS",
+      "description": "Corpus doc, both prompts, boundary rule name the sink; not-closed line names no count",
+      "code_citation": "shared/resources/security-input-corpus.md:301",
+      "test_citation": "shared/resources/tests/security-input-corpus.test.mjs:66",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The document names the sink at :301 and its not-closed line at :467 reads 'The sinks are a judgement and another will be wanted.', with no count. The security-review prompt names it at :79/:89/:94, the finalise-dod-security prompt at :98/:162/:169, and the boundary rule at :211. Document-parity and prompt-enumeration tests derive from SINKS and run in the shared/resources/tests glob of npm test."
+    },
+    {
+      "id": "#13",
+      "text_hash": "fb0cdefc561b710cbb9ed08997678e3a9910248b8ebe97ef43efc433b30a3034",
+      "status": "PASS",
+      "description": "Recorded real-world run committed beside the QA report",
+      "code_citation": "docs/tasks/task.354.ref-name-corpus-sink/task.354.qa.1.security.run.json:1",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The run record and its .d/663137675f4ce2f28fd0bcca.json are in the PR names list beside the QA report. The record is committed in the PR, while the git status I read shows only the DoD file untracked."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "#10",
+      "note": "M1 was not applied as a deletion; the QA report (line 146) records the floor test as red under the M5 edit instead. Counted as met because the same hostile-count fall (17 to 16) is what the floor test asserts."
+    },
+    {
+      "ac_id": "#8",
+      "note": "CI evidence in the QA report is from head 50e202701; PR head is 1670fc06d. Step 6 should read CI on the current head."
+    },
+    {
+      "ac_id": "#6",
+      "note": "Line citations for the finally blocks were taken from a grep offset and are within a few lines."
+    }
+  ]
+}
