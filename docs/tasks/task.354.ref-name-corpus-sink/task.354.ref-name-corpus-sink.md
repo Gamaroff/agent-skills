@@ -5,11 +5,11 @@ type: task
 description: "Add a git-ref-name sink to the security-input corpus, with hostile and legitimate cases for a value passed to git as a ref (fetch, checkout, a pull request base), so a ref-name guard such as isRefName is probed against the right model; the git-name sink models repository file paths and read that guard as present-but-inert."
 tags: [security-probe, security-input-corpus, ref-name, qa-residual]
 category: testing
-status: planned
+status: ready-for-development
 priority: Low
 risk_level: low
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-06
 estimated_effort_hours: 8
 github_issue: 1027
 ---
@@ -18,7 +18,8 @@ github_issue: 1027
 
 **GitHub Issue**: [#1027](https://github.com/Gamaroff/agent-skills/issues/1027)
 
-**Status:** Planned
+**Status:** Ready for Development
+**Review**: ✅ All review recommendations from `task.354.review.1.ref-name-corpus-sink.md` implemented 2026-12-06
 
 > Detailed implementation guide: [task.354.plan.ref-name-corpus-sink.md](task.354.plan.ref-name-corpus-sink.md)
 
@@ -120,7 +121,7 @@ witness for the "present" column; the "git" column is the measured reason the si
 | `leading-dash-long` | `--upload-pack=x` | refuses | no | refuse: an option that names a program |
 | `refspec-colon` | `develop:refs/heads/main` | refuses | no | refuse: a fetch writes a local ref (task 344, measured) |
 | `forced-refspec` | `+develop` | refuses | **yes** | refuse: git reads the leading `+` as a refspec's force marker |
-| `reflog-previous` | `@{-1}` | refuses | **yes** | refuse: resolves to another ref, not a name |
+| `reflog-previous` | `@{-1}` | refuses | **yes, only in a repository with a previous checkout** (a fresh repository: exit 128) | refuse: resolves to another ref, not a name |
 | `dot-dot` | `a..b` | refuses | no | refuse: range syntax |
 | `lock-suffix` | `foo.lock` | refuses | no | refuse |
 | `lock-component` | `a/b.lock/c` | refuses | no | refuse |
@@ -137,7 +138,7 @@ witness for the "present" column; the "git" column is the measured reason the si
 Legitimate (a guard must accept every name the pipelines create). Ran: `isRefName` accepts each and git validates
 each: `develop`, `feature/task.344.x`, `epic/1.2.x`, `hotfix/v0.73.1`, `bugfix/task.67.bug.3`.
 
-Three facts the table does not show:
+Four facts the table does not show:
 
 1. **Two defences per case are common.** The character-set test refuses most of the table on its own, so removing it
    reproduces many cases at once, while `-m` and `/lead` are also refused by the prefix test. The mutation table in
@@ -152,6 +153,13 @@ Three facts the table does not show:
    `git check-ref-format --branch HEAD` exit 1). Its effect as a `--base` was not measured. It is **left out** of both
    directions. Whether it is a hostile case, and so a guard change, is a separate decision (§ 4, and Notes › Known
    Issues).
+4. **`@{-1}` is git-valid only where the repository has a previous checkout.** Review ran
+   `git check-ref-format --branch '@{-1}'` in a fresh `git init` repository and outside any repository: exit 128 in
+   both; after one `git checkout -b other && git checkout -` it exits 0 and prints the previous branch. The same run
+   gave `+develop` exit 0 and `-m` exit 128 in the fresh repository. So Control A (Phase 3), which asks git, reproduces
+   `reflog-previous` only when it runs in a repository that has a previous checkout, and a fresh CI clone is not one.
+   Phase 3 therefore runs Control A in a scratch repository it creates with one checkout and back (removed in a
+   `finally`), and does not run it from the test's working directory.
 
 ### Target Architecture
 
@@ -325,7 +333,8 @@ it. Measure the in-repo enumerations with
       overblocked or declined.
 - [ ] Every hostile id appears in `REF_NAME_MUTATIONS`; each removal reproduces exactly its listed ids and refuses
       no legitimate case.
-- [ ] Control A: a git-rules-only predicate answers `present-but-inert`. Control B: accept-all answers `absent`.
+- [ ] Control A: a git-rules-only predicate, run in a scratch repository with a previous checkout (§ 3 fact 4),
+      answers `present-but-inert`. Control B: accept-all answers `absent`.
 
 **Commands**:
 ```bash
@@ -366,8 +375,8 @@ This is the command task 344's QA ran with `--sink git-name`. The record is comm
 - [ ] `isRefName` through the sink answers `engages`, with `reproduced`, `overblocked` and `declined` empty. The branch
       that returns `engages` is the one `computeVerdict` has today (`security-probe.mjs:1738-1760`); the sink adds
       cases, not a branch.
-- [ ] Control A (git's rules only) answers `present-but-inert` and reproduces at least `forced-refspec` and
-      `reflog-previous`. Control B (accept-all) answers `absent`. Both are branches `computeVerdict` has today.
+- [ ] Control A (git's rules only, run in a scratch repository that has a previous checkout, § 3 fact 4) answers
+      `present-but-inert` and reproduces at least `forced-refspec` and `reflog-previous`. Control B (accept-all) answers `absent`. Both are branches `computeVerdict` has today.
 - [ ] Every hostile case is reached by at least one source-line removal of `isRefName`, and each removal reproduces
       exactly the cases the table lists.
 
@@ -472,6 +481,8 @@ green.
 | Date       | Version | Description   | Author      |
 | ---------- | ------- | ------------- | ----------- |
 | 2026-12-04 | 1.0     | Initial draft | create-task |
+| 2026-12-06 | 1.1     | Review passed (8/10) — one Critical fixed: `@{-1}` is git-valid only in a repository with a previous checkout, so Control A runs in a scratch repository (§ 3 fact 4, Phase 3, success criteria) | review-task |
+| 2026-12-06 |         | Status → ready-for-development | review-task |
 <!-- change-log-end -->
 
 ---
@@ -530,7 +541,7 @@ green.
 
 ---
 
-**Status:** Planned
+**Status:** Ready for Development
 
 **Next Steps**:
 1. Implement according to the implementation plan
