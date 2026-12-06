@@ -5,19 +5,21 @@ type: task
 description: "Close task 336's three develop-batch advisories: the CR-4 test scans every block, the in-PR tick and its reconcile run for roadmap items only, and every per-item run-state write refuses an id that matches no entry or several."
 tags: [develop-batch, tick-in-pr, run-state, qa-residual]
 category: infrastructure
-status: planned
+status: accepted
 priority: Low
 risk_level: low
 created: 2026-12-03
-updated: 2026-12-03
+updated: 2026-12-05
 assignee: Claude
 estimated_effort_hours: 8
 github_issue: 1006
+completed_date: 2026-12-05
+pr_number: 1031
 ---
 
 # Technical Task: develop-batch in-PR tick hardening
 
-**Status:** Planned
+**Status:** Accepted
 **GitHub Issue**: [#1006](https://github.com/Gamaroff/agent-skills/issues/1006)
 
 ---
@@ -169,30 +171,30 @@ is the fix.
 
 ### Phase 1: CR-1, widen the CR-4 scan (Low risk)
 
-- [ ] Filter `allBlocks()` for `--git-common-dir`, and exclude the `info/exclude` block by a
+- [x] Filter `allBlocks()` for `--git-common-dir`, and exclude the `info/exclude` block by a
   content marker, with its reason in a comment.
-- [ ] Assert exactly four deriving blocks, and name any unexpected match in the failure message.
-- [ ] Mutation: add a fifth deriving block to a scratch copy of the SKILL.md, and the test goes red.
+- [x] Assert exactly four deriving blocks, and name any unexpected match in the failure message.
+- [x] Mutation: add a fifth deriving block to a scratch copy of the SKILL.md, and the test goes red.
 
 ### Phase 2: CR-2, roadmap-only reconcile and tick (Low risk)
 
-- [ ] Add the `source` condition to the 0.1 reconcile's selection, and print each skipped item.
-- [ ] Add a `source` check ahead of the 3.1a route, which skips the in-PR tick for any item that is
+- [x] Add the `source` condition to the 0.1 reconcile's selection, and print each skipped item.
+- [x] Add a `source` check ahead of the 3.1a route, which skips the in-PR tick for any item that is
   not `roadmap`.
-- [ ] Tests: a run state with one `task-registry` item is not reconciled and not ticked. A state
+- [x] Tests: a run state with one `task-registry` item is not reconciled and not ticked. A state
   with no `source` field is still ticked (legacy).
 
 ### Phase 3: CR-3, one entry per id before each write (Low risk)
 
-- [ ] Add the `ITEM_ONE` check before each of the six writes.
-- [ ] Tests: a duplicate id and a missing id each HALT at a reconcile write, a tick write and a
+- [x] Add the `ITEM_ONE` check before each of the six writes.
+- [x] Tests: a duplicate id and a missing id each HALT at a reconcile write, a tick write and a
   refusal write, and leave the state file byte-identical.
-- [ ] Mutation: remove the check at one site, and that site's test goes red.
+- [x] Mutation: remove the check at one site, and that site's test goes red.
 
 ### Phase 4: Docs (Low risk)
 
-- [ ] CHANGELOG `[Unreleased]` entry citing `(task 349)`.
-- [ ] `npm run bundle`, if any `shared/resources/` source changed.
+- [x] CHANGELOG `[Unreleased]` entry citing `(task 349)`.
+- [x] `npm run bundle`, if any `shared/resources/` source changed.
 
 ## 7. Files Summary
 
@@ -223,26 +225,26 @@ is the fix.
 
 ### Functional
 
-- [ ] F1: the CR-4 test scans every bash block of the SKILL.md, and fails, naming the block, when a
+- [x] F1: the CR-4 test scans every bash block of the SKILL.md, and fails, naming the block, when a
   fifth block derives the main tree (Phase 1).
-- [ ] F2: a run-state item with `source: task-registry` is neither reconciled at Step 0.1 nor ticked
+- [x] F2: a run-state item with `source: task-registry` is neither reconciled at Step 0.1 nor ticked
   at Step 3.1a. A legacy item with no `source` is still ticked (Phase 2).
-- [ ] F3: each of the six per-item writes HALTs, with the state file unchanged, when the id matches
+- [x] F3: each of the six per-item writes HALTs, with the state file unchanged, when the id matches
   zero entries or two (Phase 3).
 
 ### Performance
 
-- [ ] P1: no new network call or CI wait. The checks are local jq reads.
+- [x] P1: no new network call or CI wait. The checks are local jq reads.
 
 ### Code Quality
 
-- [ ] Q1: each fix is mutation-proved, and the QA report records the test that went red.
-- [ ] Q2: `npm run test:remote` passes, plain and under `CI=true`. `npm run bundle:check` and
+- [x] Q1: each fix is mutation-proved, and the QA report records the test that went red.
+- [x] Q2: `npm run test:remote` passes, plain and under `CI=true`. `npm run bundle:check` and
   `python skills/create-skill/scripts/quick_validate.py skills/develop-batch` pass.
 
 ### Migration
 
-- [ ] M1: `CHANGELOG.md` `[Unreleased]` has the entry, citing `(task 349)`.
+- [x] M1: `CHANGELOG.md` `[Unreleased]` has the entry, citing `(task 349)`.
 
 ## 10. Risk Assessment
 
@@ -270,28 +272,77 @@ None.
 - **Triggers:** a batch run that HALTs on `ITEM_ONE` with a run state that is in fact sound, or a
   roadmap item that the source filter skips.
 
-## Change Log
+## QA Testing Results
+
+**QA Status**: PASS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-05
+**Quality Score**: 100/100
+**Gate Decision**: PASS
+
+### QA Report
+- **Full Report**: [task.349.qa.1.develop-batch-in-pr-tick-hardening.md](./task.349.qa.1.develop-batch-in-pr-tick-hardening.md)
+- **Gate File**: [task.349.gate.1.develop-batch-in-pr-tick-hardening.yml](./task.349.gate.1.develop-batch-in-pr-tick-hardening.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 29
+- **Phases Verified**: 4/4
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+No blocking issues. One advisory, low-confidence reviewer finding: the Step 3.5 in-task-pr confirm block is not gated on the item source. It is latent while `--batch` selects roadmap items only, and is recorded in the gate's future recommendations.
+
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+**QA Report**: `task.349.qa.1.develop-batch-in-pr-tick-hardening.md`, gate `task.349.gate.1.develop-batch-in-pr-tick-hardening.yml` — PASS, 100/100.
+
+✅ **Success criteria:** F1, F2, F3, P1, Q1, Q2 and M1 met. P1 was a run-1 gap, closed by the test added in `c1e321431` (a guard path that calls `gh`, `curl`, `wget`, `ssh` or `nc` turns it red).
+✅ **PR:** #1031, CI reading 1 SUCCESS over 6 checks; PR review report APPROVE.
+✅ **Documentation:** `CHANGELOG.md` cites `(task 349)`.
+⚠️ **Security:** the engine ran no probe candidates, because no probe form can reach the guards. The owner overrode that FAIL, naming `tick-in-pr-batch-blocks.test.mjs` (30/30, the shipped blocks run against real repositories) as the execution evidence. The record is in the DoD file.
+⚠️ **Compliance:** not applicable.
+
+**Detailed Verification Log:** See `task.349.dod.2.develop-batch-in-pr-tick-hardening.md`. Run 1 (`task.349.dod.1.*`) is kept as history: it ended on two gaps.
+
+**Task marked as ACCEPTED on:** 2026-12-05
 
 <!-- change-log-start -->
+## Change Log
 
-| Date       | Version | Description   | Author      |
-| ---------- | ------- | ------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-03 | 1.0     | Initial draft | create-task |
-
+| 2026-12-05 | 1.1     | Review passed (9/10) — no changes required; two optional test-quality notes in the review report | review-task |
+| 2026-12-05 |         | Status → ready-for-development | review-task |
+| 2026-12-05 |         | Implemented CR-1, CR-2, CR-3 in develop-batch SKILL.md and the block test; mutation-proved; CI=true gate 9575 pass / 0 fail. Status → ready-for-review | develop-task |
+| 2026-12-05 |         | QA gate PASS (100/100) — 0 findings, 1 advisory | qa-task |
+| 2026-12-05 | 1.2 | DoD passed — accepted (PR #1031); one owner override recorded in the DoD | finalise |
 <!-- change-log-end -->
 
 ## Progress Tracking
 
-- [ ] Phase 1: CR-1, widen the CR-4 scan
-- [ ] Phase 2: CR-2, roadmap-only reconcile and tick
-- [ ] Phase 3: CR-3, one entry per id before each write
-- [ ] Phase 4: docs
+- [x] Phase 1: CR-1, widen the CR-4 scan
+- [x] Phase 2: CR-2, roadmap-only reconcile and tick
+- [x] Phase 3: CR-3, one entry per id before each write
+- [x] Phase 4: docs
 
 ## References
 
 - Gate 7 `recommendations.future`: `../task.336.develop-batch-ticks-inside-the-item-pr/task.336.gate.7.develop-batch-ticks-inside-the-item-pr.yml`
 - CR-1: `../task.336.develop-batch-ticks-inside-the-item-pr/task.336.qa.7.develop-batch-ticks-inside-the-item-pr.md` § Code Review
 - CR-2 and CR-3: `../task.336.develop-batch-ticks-inside-the-item-pr/task.336.qa.1.develop-batch-ticks-inside-the-item-pr.md` § Recommendations
+
+## Implementation Summary
+
+- **Approach:** edits to `skills/develop-batch/SKILL.md` Steps 0.1, 3.1a, 3.3 and 3.5, held by new cases in `shared/resources/tests/tick-in-pr-batch-blocks.test.mjs` (29 tests, all run the shipped blocks). CHANGELOG entry cites `(task 349)`.
+- **Deviation:** the 3.1a tick block checks the id once, before the probe, so a bad id HALTs before anything is committed or pushed, rather than only before the final write. The route block has the same check. Steps 0.1 (two writes) and 3.3 (two writes) use a local `one_entry` helper that reads `$ID`; no positional parameters, because `fenced-bash-positional-params.test.js` forbids them in SKILL.md blocks (caught by the first remote gate).
+- **Mutation proofs (each reverted, test went red, restored):** source filter in the reconcile; source guard in the route; source guard in the tick; count guard at the reconcile tickCommit write, the reconcile halt-mark write, the tick block, the refusal tickRetried write, the refusal tickCommit clear and the Step 3.5 ticked write; a fifth deriving block for CR-1.
+- **Testing results:** `node --test shared/resources/tests/tick-in-pr-batch-blocks.test.mjs`: 29 pass. `CI=true npm run test:remote`: 9575 pass, 0 fail (an earlier run had two failures: the positional-parameter test, fixed, and a load-flaky `session-handoff` test that passes alone). `npm run bundle:check` and `quick_validate.py skills/develop-batch` pass.
+- **Completion date:** 2026-12-05.
+- **Deferred Work:** none.
 
 ## Notes
 
