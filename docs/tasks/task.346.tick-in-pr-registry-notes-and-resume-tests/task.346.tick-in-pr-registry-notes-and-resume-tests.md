@@ -5,11 +5,13 @@ type: task
 description: "tick-in-pr.js probe reads every `PR #N merged|accepted` note in a task-registry row, not only the first, so a row that carries a second PR's note is recognised as ticked (T335-CR-204); and the in-PR tick block tests pin the retry budget across a resume and the tickCommit rewrite after the owner's push (T335-CR-305)."
 tags: [develop-next, develop-batch, tick, registry, tick-in-pr, qa-follow-up]
 category: infrastructure
-status: ready-for-review
+status: accepted
 priority: Low
 risk_level: low
 created: 2026-12-01
 updated: 2026-12-06
+completed_date: 2026-12-06
+pr_number: 1032
 assignee: Claude
 estimated_effort_hours: 4
 github_issue: 994
@@ -19,7 +21,7 @@ github_issue: 994
 
 **GitHub Issue**: [#994](https://github.com/Gamaroff/agent-skills/issues/994)
 
-**Status:** Ready for Review
+**Status:** Accepted
 
 ---
 
@@ -307,9 +309,9 @@ column is the expected outcome, to be confirmed in the QA mutation table:
 
 ### Code Quality
 
-- [ ] Q1: each mutation in § 8 turns red the tests it names. Record each in the QA report's mutation table.
-- [ ] Q2: `npm run bundle:check` is clean, and `npm run validate -- skills/develop-next` and `npm run validate -- skills/develop-batch` each exit 0. Record both in the QA report.
-- [ ] Q3: the PR's CI run is green. Record the pre-push `CI=true npm run test:remote` result in the QA report.
+- [x] Q1: each mutation in § 8 turns red the tests it names. Record each in the QA report's mutation table.
+- [x] Q2: `npm run bundle:check` is clean, and `npm run validate -- skills/develop-next` and `npm run validate -- skills/develop-batch` each exit 0. Record both in the QA report.
+- [x] Q3: the PR's CI run is green. Record the pre-push `CI=true npm run test:remote` result in the QA report.
 - [x] Q4: `tick-in-pr.js` gains no regex over a registry row. `PR #` occurs there only in the existing `^PR #${pr} ` note test.
 
 ### Migration
@@ -371,6 +373,23 @@ Phase 1's three source files and the bundle alone.
 
 ### Key Findings
 No issues identified. One criterion (Q3, the PR's CI run is green) is unverified at this head because CI is still pending; /finalise gates it.
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+**QA Report:** `task.346.qa.1.tick-in-pr-registry-notes-and-resume-tests.md`
+**Gate File:** `task.346.gate.1.tick-in-pr-registry-notes-and-resume-tests.yml` — ✅ PASS, 98/100
+**PR Review:** `task.346.pr-review.1.tick-in-pr-registry-notes-and-resume-tests.md` — APPROVE
+
+✅ **Success criteria:** all 12 met (F1–F5, P1, Q1–Q4, M1–M2); Q3 graded from CI reading 1
+✅ **Tests:** two-note probe test, `hasTick` stub test, `mergedPrNotes` unit test, plus assertions in the CR-201 and CR-301 block tests; every mutation M1–M6 turned its named test red
+✅ **CI:** SUCCESS on `39ab38320` across 6 checks
+✅ **Documentation:** CHANGELOG entry cites task 346; bundled copies refreshed
+⚠️ **Security / Compliance:** not applicable (no input boundary, no personal data)
+
+**Detailed Verification Log:** see `task.346.dod.1.tick-in-pr-registry-notes-and-resume-tests.md`.
+
+**Task marked as ACCEPTED on:** 2026-12-06
 
 ## Change Log
 
@@ -384,7 +403,7 @@ No issues identified. One criterion (Q3, the PR's CI run is green) is unverified
 | 2026-12-06 |  | Status → ready-for-development | review-task |
 | 2026-12-06 |  | Implemented — 8 files (2 source, 3 test, 2 bundled copies, CHANGELOG), 4 new tests, 2 added assertions | develop |
 | 2026-12-06 |  | QA gate PASS (98/100) — 0 findings | qa-task |
-
+| 2026-12-06 | 1.3 | DoD verified — accepted (PR #1032); the Implemented row above counts 4 new tests, the diff adds 3 new tests and 2 assertions in existing tests | finalise |
 <!-- change-log-end -->
 
 ## Progress Tracking

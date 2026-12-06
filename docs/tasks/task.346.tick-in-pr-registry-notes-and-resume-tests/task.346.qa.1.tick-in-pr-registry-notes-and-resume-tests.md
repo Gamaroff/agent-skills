@@ -124,7 +124,18 @@ Inline diff review (no subagent).
 
 mutation-proven: `hasTick` reads only the first note (`notes(r.raw).slice(0, 1)`) → "probe, registry arm: a row noting two PRs is ticked for each, and not for a third" and "hasTick, registry arm: reads every note through mergedPrNotes ..." (2 red, 28 pass in tick-in-pr.test.mjs) → covered. The source was restored from a `cp` snapshot and verified identical with `cmp` before the gate was written.
 
-Developer mutations M1 to M6 are recorded in the implementation report; QA re-ran M1 only. Four of the six were not independently re-run by QA.
+Developer mutations M1 to M6 are recorded in the implementation report; QA re-ran M1 only. Five of the six were not independently re-run by QA.
+
+**Mutation table (the task's § 8 set; results as the developer recorded them, copied here so the QA report holds each one).**
+
+| # | Mutation | Red as named | Run by |
+| --- | --- | --- | --- |
+| M1 | `hasTick` reads only the first note | the two-note probe test and the `hasTick` stub test | developer, then QA (2 red, 28 pass) |
+| M2 | any-note match (a row with any PR note reads as ticked) | 3 red, including the `--pr 77` control | developer |
+| M3 | `matchAll` pattern without the `g` flag | `TypeError`, 46 red (louder than § 8's prediction) | developer |
+| M4 | the older-selector fallback deleted | the stub test only | developer |
+| M5 | the retry spent after the rebase instead of before `drop` | the CR-201 block test only | developer |
+| M6 | `tickCommit` written only when unset | the CR-301 block test only | developer |
 
 ---
 
