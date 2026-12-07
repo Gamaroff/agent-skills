@@ -2000,6 +2000,32 @@ test("config: an exact pipeline key behind `?` with a comment, or as an alias, i
     );
 });
 
+test("config: a document marker that carries content on its row is refused, not read as the defaults (T326-CR-701, task 347)", () => {
+  for (const text of [
+    "--- {pipeline: {pushRecordCommits: eager}}\n",
+    "--- {pipeline: {pushRecordCommits: eager}}\nother: 1\n",
+    "... {pipeline: {pushRecordCommits: eager}}\n",
+    "... {pipeline: {pushRecordCommits: eager}}\nother: 1\n",
+    "---\t{pipeline: {pushRecordCommits: eager}}\nother: 1\n",
+    "other: 1\n--- {pipeline: {pushRecordCommits: eager}}\n",
+  ])
+    assert.throws(() => eng.parsePipelineConfig(text), /document marker/, text);
+  // a bare marker, or one followed by a comment, is read as today
+  for (const fine of [
+    "---\npipeline:\n  pushRecordCommits: eager\n",
+    "--- # c\npipeline:\n  pushRecordCommits: eager\n",
+    "---\t# c\npipeline:\n  pushRecordCommits: eager\n",
+    "---   \npipeline:\n  pushRecordCommits: eager\n",
+    "pipeline:\n  pushRecordCommits: eager\n...\n",
+    "pipeline:\n  pushRecordCommits: eager\n... # end\n",
+  ])
+    assert.equal(
+      eng.parsePipelineConfig(fine).pushRecordCommits,
+      "eager",
+      fine,
+    );
+});
+
 test("config: an alias key whose anchor is not a plain top-level key is refused (T326-CR-104)", () => {
   for (const text of [
     "a: !!str &k pipeline\n*k :\n  pushRecordCommits: eager\n",

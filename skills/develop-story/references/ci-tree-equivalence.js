@@ -497,6 +497,14 @@ function topLevelKey(line) {
 const RE_NOT_PLAIN_KEY = /^(?:[?:](?:\s|$)|[[{&*!|>%@`]|<<\s*:)/;
 
 /**
+ * A document marker that carries its node on the same row (`--- {ci: …}`, `... x`) is read by the subset as
+ * no key, so the file would yield the defaults (T326-CR-701, task 347). A bare marker, or one followed by a
+ * comment, is a marker: `significantLines` drops it before this rule is asked, so the rule needs no comment
+ * exception of its own (one would be held by no input: task 347's mutation proof).
+ */
+const RE_MARKER_WITH_CONTENT = /^(?:---|\.\.\.)[ \t]+\S/;
+
+/**
  * The keys the file writes at its top level: every key row of the source at the first row's indent or under
  * it. The parse has fewer: it stops at a row it does not read (the text of a block scalar), and what stood
  * after it was neither read nor refused (task 320). A lone CR ends a line here, as it does in YAML and not
@@ -511,6 +519,10 @@ function writtenKeys(text) {
     // No trailing-comment strip: `RE_NOT_PLAIN_KEY` reads only the row's start, which a comment never
     // reaches, so a strip decided nothing once that rule existed (task 326 DoD 1, criterion 7).
     const row = raw.trim();
+    if (RE_MARKER_WITH_CONTENT.test(row))
+      throw new UsageError(
+        `${CONFIG_BASENAME} has a document marker with content on its row (${JSON.stringify(row.slice(0, 40))}): it is not read here; put the content on its own lines under a bare ---`,
+      );
     if (RE_NOT_PLAIN_KEY.test(row))
       throw new UsageError(
         `${CONFIG_BASENAME} has a top-level row that is not a plain key (${JSON.stringify(row.slice(0, 40))}): an explicit ? key, an alias, an anchor, a tag, a merge key or a flow collection is not read here; write the key plainly`,

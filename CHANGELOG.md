@@ -43,6 +43,12 @@ All notable changes to this project will be documented in this file. Format foll
   `source=merge-commit` on GitHub too, where it used to ask the forge (`source=forge`). The patch then
   leaves bundled `skills/*/references/` copies out, as the merge-base route does; the names list still
   holds them. A squash or rebase merge, or a merge commit not in the checkout, still asks the forge.
+- **Breaking (narrow): a `skills-config.yaml` document marker that carries content on its row is
+  refused (task 347).** `--- {pipeline: {pushRecordCommits: eager}}` (or `... x`) was read as no key,
+  so the file silently yielded the `pipeline` and `ci.docsOnly` defaults (T326-CR-701); it is now a
+  usage error (exit 2) that names the row, on both the `ci` and the `pipeline` path. Migration: put the
+  content on its own lines under a bare `---`. A bare `---` or `...`, or one followed by a comment, is
+  read as before. No tracked YAML file carries the refused shape.
 - **Breaking (narrow): `tick-in-pr.js` answers a refused ref name with `reason: "ref-name-refused"`
   (task 353).** A `--base` or `--branch` that `isRefName` declines used to answer `usage`, which read
   as a malformed call even for a name git accepts (`fix/a+b`, `feat/x@y`, `topic/c++`): `isRefName`
