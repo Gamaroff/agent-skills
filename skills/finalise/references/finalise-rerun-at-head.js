@@ -75,7 +75,8 @@
  *   scan-broken     1  the document could not be read; or the reader returns no criterion at all and a listed
  *                      command stands under a criteria heading, or anywhere when nothing says where the
  *                      criteria are (holdsCriteria); or one stands on an unindented line of a criterion, or
- *                      after a backtick that has no partner
+ *                      after a backtick that has no partner; or one stands under an AC heading, at any
+ *                      level, and no criterion the reader reads names it (bug.24)
  *   failed          1  the engine itself failed (a file it could not write, git); no record is kept
  *   usage           2  bad arguments, or a configuration that cannot be read as a list of commands
  */
@@ -327,20 +328,55 @@ function withoutComments(text) {
  * instead (`holdsHtmlBlock`, T326-CR-301 to 304).
  */
 function partsOf(text) {
-  const isFenceLine = makeFenceTracker();
   const lines = text.split(/\r?\n/);
+  const starts = headingsOf(lines)
+    .filter((h) => h.level === 2)
+    .map((h) => h.at);
+  return [0, ...starts].map((from, k) =>
+    lines.slice(from, starts[k] ?? lines.length),
+  );
+}
+
+/**
+ * Where a document's headings of level 2 to 6 stand, read as `partsOf` reads them: a line in a fence is no
+ * heading, and a fence in a comment block is no fence. [{ at, level }] in document order. A level-1 line is
+ * not read, as `partsOf` never split on one.
+ */
+function headingsOf(lines) {
+  const isFenceLine = makeFenceTracker();
   const lastEnd = lines.findLastIndex((line) => line.includes("-->"));
   const ahead = lookAhead(lines);
-  const parts = [[]];
+  const out = [];
   let comment = false;
   for (const [i, line] of lines.entries()) {
     const fenced = !comment && isFenceLine(line);
     if (comment) comment = !line.includes("-->");
     else if (!fenced) comment = opensComment(lines, i, lastEnd, ahead);
-    if (!fenced && line.startsWith("## ")) parts.push([]);
-    parts.at(-1).push(line);
+    const m = fenced ? null : /^(#{2,6}) /.exec(line);
+    if (m) out.push({ at: i, level: m[1].length });
   }
-  return parts;
+  return out;
+}
+
+/**
+ * The text under every heading `heads` accepts, read from the document with its comments removed and as
+ * written (a comment ends no section, and a command in one is still shown). A heading's text runs to the
+ * next heading of its level or above. One reader for both questions the scan asks of headings: under which
+ * criteria headings a hidden command stands (no criterion read), and under which AC headings a command no
+ * read criterion names stands (bug.24).
+ */
+function textUnder(body, heads) {
+  const out = [];
+  for (const text of [withoutComments(body), body]) {
+    const lines = text.split(/\r?\n/);
+    const hs = headingsOf(lines);
+    for (const [k, h] of hs.entries()) {
+      if (!heads(lines[h.at], h.level)) continue;
+      const end = hs.slice(k + 1).find((n) => n.level <= h.level);
+      out.push(lines.slice(h.at + 1, end ? end.at : lines.length).join("\n"));
+    }
+  }
+  return out.join("\n");
 }
 
 /**
@@ -1122,10 +1158,11 @@ async function run(argv) {
           (part) =>
             RE_AC_HEADING.test(part[0]) && holdsCriteria(part.join("\n")),
         );
-      const under = [...parts, ...partsOf(body)]
-        .filter((part) => /^## .*(?:criteri|\bAC[ -]?\d)/i.test(part[0]))
-        .map((part) => part.slice(1).join("\n"))
-        .join("\n");
+      const under = textUnder(
+        body,
+        (line, level) =>
+          level === 2 && /^## .*(?:criteri|\bAC[ -]?\d)/i.test(line),
+      );
       // A document that holds an HTML block is searched whole: where its sections end is not read (T326-CR-301).
       const where =
         entries === null || !placed || holdsHtmlBlock(body) ? body : under;
@@ -1168,6 +1205,25 @@ async function run(argv) {
         };
     }
     const named = namedCommands(list, texts);
+    // A listed command shown under an AC heading, at any level, that no read criterion names, is refused
+    // and not run: the document presents it as a criterion the reader did not read (bug.24). The empty
+    // branch above refused it already. A document that holds an HTML block and an AC heading is searched
+    // whole, as there, since where its sections end is not read.
+    const acRegion =
+      holdsHtmlBlock(body) && new RegExp(RE_AC_HEADING.source, "im").test(body)
+        ? body
+        : textUnder(body, (line) => RE_AC_HEADING.test(line));
+    const unread = list.find(
+      (command) =>
+        !named.some((r) => r.command === command) && shows(acRegion, command),
+    );
+    if (unread !== undefined)
+      return {
+        reason: "scan-broken",
+        exitCode: 1,
+        message: `the document shows \`${unread}\` under an AC heading, and no criterion the reader can find names it`,
+        ...base,
+      };
     if (named.length === 0)
       return { reason: "none-named", exitCode: 0, ...base };
 

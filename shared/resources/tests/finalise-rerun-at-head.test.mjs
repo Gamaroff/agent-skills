@@ -1933,3 +1933,67 @@ test("the list is deduplicated, a criterion can name two commands, and one run s
   );
   assert.deepEqual(eng.codeSpans("x ``a `b` c`` y `d`"), ["a `b` c", "d"]);
 });
+
+// bug.24: a criteria section the reader reads, and a listed command shown only under an AC heading. The
+// empty-entries branch refused that command; the entries branch read past it and answered none-named.
+test("a listed command shown under an AC heading that no read criterion names is refused, beside a readable criterion (bug.24)", (t) => {
+  const read = reader(t);
+  const head = "# T\n\n## Success Criteria\n\nSee below.\n\n";
+  const tail = "\n## AC1 x\n\n- `echo a` passes\n\n## Other\n\nNone.\n";
+  const fence2 = "  ```";
+  // the probe table's four none-named rows
+  for (const block of [
+    `1. <!-- c\n${fence2}\n  -->\n${fence2}\n`,
+    `1. text\n${fence2}\n  x\n${fence2}\n`,
+    "1. <!-- c\n   ```\n",
+    "1. text\n",
+  ]) {
+    const r = read(head + block + tail);
+    assert.equal(r.reason, "scan-broken", JSON.stringify(block));
+    assert.match(r.message, /`echo a`/, JSON.stringify(block));
+  }
+  // an AC heading at any level, inside the criteria section or after it, on a line that is no checkbox
+  for (const doc of [
+    "# T\n\n## Success Criteria\n\n1. text\n\n### AC1 x\n\nRun `echo a`.\n\n## Other\n\nNone.\n",
+    "# T\n\n## Success Criteria\n\n- [ ] text\n\n#### 2. AC-1: x\n\n`echo a` passes\n",
+    "# T\n\n## Success Criteria\n\n1. text\n\n## Notes\n\n### AC2\n\n**`echo a`** passes\n",
+  ])
+    assert.equal(read(doc).reason, "scan-broken", doc);
+  // controls: a read criterion names it; no AC heading; an AC heading in a fence; a heading that only
+  // contains the word; an AC heading's region ends at the next heading of its level or above
+  assert.equal(read(head + "1. `echo a` passes\n" + tail).reason, "ran");
+  for (const doc of [
+    "# T\n\n## Success Criteria\n\n1. text\n\n## Other\n\n`echo a`\n",
+    "# T\n\n## Success Criteria\n\nRun `echo a` first.\n\n1. text\n",
+    "# T\n\n## Success Criteria\n\n1. text\n\n```\n### AC1\n`echo a`\n```\n",
+    "# T\n\n## Success Criteria\n\n1. text\n\n## Rollback criteria\n\n`echo a`\n",
+    "# T\n\n## Success Criteria\n\n1. text\n\n### AC1\n\nx\n\n### Notes\n\n`echo a`\n",
+  ])
+    assert.equal(read(doc).reason, "none-named", doc);
+});
+
+test("a command one criterion names runs only when no other listed command stands unnamed under an AC heading (bug.24)", (t) => {
+  const { dir, run } = fixture(t, {
+    config: LIST("echo a", "echo b"),
+    criteria: ["`echo a` passes"],
+  });
+  writeFileSync(
+    join(dir, DOC),
+    "# T\n\n## Success Criteria\n\n- [ ] `echo a` passes\n\n## AC2 b\n\n- `echo b` passes\n",
+  );
+  const r = run().rec;
+  assert.equal(r.reason, "scan-broken");
+  assert.match(r.message, /`echo b`/);
+  assert.deepEqual(r.runs, []);
+  // control: a read criterion names each, so the AC heading hides nothing and both run
+  writeFileSync(
+    join(dir, DOC),
+    "# T\n\n## Success Criteria\n\n- [ ] `echo a` passes\n- [ ] `echo b` passes\n\n## AC2 b\n\n- `echo b` passes\n",
+  );
+  const both = run().rec;
+  assert.equal(both.reason, "ran");
+  assert.deepEqual(
+    both.runs.map((x) => x.command),
+    ["echo a", "echo b"],
+  );
+});
