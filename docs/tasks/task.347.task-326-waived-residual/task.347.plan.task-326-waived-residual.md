@@ -27,7 +27,7 @@ const tail = "\n## AC1 x\n\n- `echo a` passes\n\n## Other\n\nNone.\n";
 // blocks: "1. <!-- c\n  ```\n  -->\n  ```\n", "1. text\n  ```\n  x\n  ```\n", "- <!-- c\n  ```\n  -->\n  ```\n", ""
 ```
 
-**Where to look:** `readCriteriaEntries` and `RE_NUMBERED` in `shared/resources/criteria-section.js`, and the branch at `finalise-rerun-at-head.js:1102-1104`. With `See below.` alone, `entries` is empty, the whole-document branch runs, and `echo a` under `## AC1` is found (`scan-broken`). If a numbered item makes `entries` non-empty, that branch is skipped and the AC1 heading's command is never compared.
+**Where to look:** `readCriteriaEntries` and `RE_NUMBERED` in `shared/resources/criteria-section.js`, and the branch at `finalise-rerun-at-head.js:1106-1107`. With `See below.` alone, `entries` is empty, the whole-document branch runs, and `echo a` under `## AC1` is found (`scan-broken`). If a numbered item makes `entries` non-empty, that branch is skipped and the AC1 heading's command is never compared.
 
 **Question to answer:** does the reader then treat `## AC1 x` / ``- `echo a` passes`` as a criterion (in which case it should be re-run, and the answer would be `ran`), or does it not look there at all? A document whose numbered item is a real criterion and whose AC heading holds another is a plausible shape. If the AC heading's command is silently dropped, that is a wrong answer.
 
