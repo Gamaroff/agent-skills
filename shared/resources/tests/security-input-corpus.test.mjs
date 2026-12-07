@@ -74,6 +74,9 @@ const FLOORS = Object.freeze({
   // variant of a fenced-only section that found the fencedRanges defect), and
   // the report shapes a correct validator must still accept.
   "markdown-structure": { hostile: 9, legitimate: 6 },
+  // task 351: the three prototype-reaching key names, and the key shapes real
+  // payloads carry, the empty key included.
+  "payload-key": { hostile: 3, legitimate: 6 },
 });
 
 const byDirection = (sink, direction) =>

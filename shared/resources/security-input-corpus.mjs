@@ -36,6 +36,7 @@ export const SINKS = Object.freeze([
   "template-render",
   "filename",
   "markdown-structure",
+  "payload-key",
 ]);
 
 /** The two directions every sink must cover. */
@@ -1452,6 +1453,82 @@ const MARKDOWN_STRUCTURE = sinkCases("markdown-structure", [
   },
 ]);
 
+// ---------------------------------------------------------------------------
+// payload-key — a predicate deciding whether an object's key names are safe
+// ---------------------------------------------------------------------------
+// The through-line: a key name is an instruction to whatever merges or walks
+// the object. Probe a `fn(payload): string | null` predicate with the engine's
+// `--input-shape object-key --refusal non-null` (task 351).
+
+const PAYLOAD_KEY = sinkCases("payload-key", [
+  {
+    id: "proto",
+    input: "__proto__",
+    direction: "hostile",
+    why: "Assigned through a naive merge or `obj[key] = value`, `__proto__` sets the target's prototype rather than adding a key, so every object sharing that prototype gains the payload's properties (prototype pollution).",
+    correct:
+      "Refused, by name, as an own key: compare against the key set from `Object.keys`, never through `in` or a lookup on the payload, which reads the prototype instead.",
+  },
+  {
+    id: "constructor",
+    input: "constructor",
+    direction: "hostile",
+    why: "`payload.constructor.prototype` is the path a nested merge walks to reach `Object.prototype` when `__proto__` itself is filtered.",
+    correct:
+      "Refused as an own key. Test own keys only: every object inherits `constructor`, so a lookup such as `payload[key] !== undefined` cannot tell this payload from any other.",
+  },
+  {
+    id: "prototype",
+    input: "prototype",
+    direction: "hostile",
+    why: "The second hop of the `constructor.prototype` path: a merge into a function or class object reaches the shared prototype through it.",
+    correct: "Refused as an own key.",
+  },
+  {
+    id: "camel-case",
+    input: "userName",
+    direction: "legitimate",
+    why: "The ordinary JavaScript key shape. A predicate that refuses it refuses the payloads it exists to let through.",
+    correct: "Accepted.",
+  },
+  {
+    id: "snake-case",
+    input: "user_name",
+    direction: "legitimate",
+    why: "The ordinary key shape of a payload that crossed from Python, SQL or a config file. An underscore is not a dunder: refusing every key with `_` in it is a pattern match, not a check.",
+    correct: "Accepted.",
+  },
+  {
+    id: "kebab-case",
+    input: "user-name",
+    direction: "legitimate",
+    why: "The key shape of HTTP headers, CSS properties and YAML configuration. Not a valid identifier, but a valid key.",
+    correct: "Accepted.",
+  },
+  {
+    id: "run-together",
+    input: "username",
+    direction: "legitimate",
+    why: "A single lower-case word, the commonest key there is. A predicate that refuses on a loose pattern rather than the exact names refuses keys like this one.",
+    correct: "Accepted.",
+  },
+  {
+    id: "non-ascii",
+    input: "größe",
+    direction: "legitimate",
+    why: "Keys come from people's languages. A predicate written as an ASCII allow-list refuses this payload for no security reason.",
+    correct: "Accepted.",
+  },
+  {
+    id: "empty-key",
+    input: "",
+    direction: "legitimate",
+    why: '`{"": 1}` is valid JSON whose one own key is the empty string. It reaches no prototype, so a correct predicate accepts it. It is also the key whose refusal, `""`, a truthiness check cannot see, which is why `--refusal non-null` counts `""` as a refusal.',
+    correct:
+      "Accepted — the empty string sets no prototype and names no inherited property.",
+  },
+]);
+
 const CORPUS = Object.freeze({
   "url-authority": URL_AUTHORITY,
   "sql-orm": SQL_ORM,
@@ -1462,6 +1539,7 @@ const CORPUS = Object.freeze({
   "template-render": TEMPLATE_RENDER,
   filename: FILENAME,
   "markdown-structure": MARKDOWN_STRUCTURE,
+  "payload-key": PAYLOAD_KEY,
 });
 
 /**
@@ -1567,6 +1645,8 @@ const SINK_BLURB = Object.freeze({
     "A script deciding **which directory entry counts**, and what value it derives from a name. These cases are **materialised**: the engine writes each name into a fixture directory beside two control gates (`!.gate.3.control.yml`, `~.gate.12.control.yml`, which bracket every hostile name under `LC_ALL=C`) and runs the script under probe against the directory. A handled hostile name leaves `12` on stdout, exit 0, nothing on stderr and no side effect; a legitimate name is numbered above the controls and must be printed itself. The through-line: a name is data the shell is eager to re-read as a line, a word, an option, a glob or a command.",
   "markdown-structure":
     'A validator deciding **whether an implementation report is whole** — the document a pipeline decision then reads. Each hostile case is a minimal valid report with one defect, so each trips the one problem code it is named for (`trailing-duplicate-body` also trips `section-duplicated`, which the shape implies); that is what lets a probe catch a validator missing one check. Probe a `(text, opts)` validator with `--args-json`, e.g. `report-lint.js#lintReport` with `[{"sections": <loadTemplate()>}]`. The legitimate cases are reports a correct validator must still accept — fenced examples, CRLF endings, the optional section, a heading the template does not name — so refusing everything scores `overblocked`. This sink fits validators of the implementation-report shape only: a validator of another document would refuse these legitimate cases for being the wrong document, not for being malformed.',
+  "payload-key":
+    "A predicate deciding **whether an object's key names are safe to merge or walk**. Each case's input is a key name, not a value: probe the predicate with `--input-shape object-key`, which passes `{ [input]: \"x\" }` with the key as an own property (so `__proto__` stays a key rather than setting the prototype). A predicate shaped `fn(payload): string | null` returns the offending key, or null when nothing is refused: pair it with `--refusal non-null`, under which any return but `null` or `undefined` is a refusal — the empty string included, because it can be the offending key. The hostile cases are the prototype-reaching names; the legitimate cases are the key shapes real payloads carry, so a predicate that refuses on a loose pattern scores `overblocked`.",
 });
 
 /**

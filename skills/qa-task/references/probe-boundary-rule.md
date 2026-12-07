@@ -105,6 +105,16 @@ appended after every case's input. The engine never guesses an argument; without
 the flag such an export throws on every case, which scores `rejects-every-input`,
 not a verdict.
 
+**A predicate that returns the offending key** — `fn(payload): string | null`, null when nothing is
+refused — reads backwards under the rule above: its `null` is acceptance and its string a refusal.
+Probe it with `--refusal non-null` (task 351), under which any return other than `null` or
+`undefined` is a refusal, the empty string included, since `""` can be the offending key. When
+the predicate judges an object's **key names**, add `--input-shape object-key`: the argument becomes
+`{ [input]: "x" }` with the case's input as an own key (`__proto__` stays a key; it never sets the
+prototype), and the `payload-key` sink supplies the cases. Both flags are the JS entry form's only,
+default to today's reading, and are recorded (`refusal`, `input_shape`); a non-default pair is part
+of an unnamed control's key, so it records beside the default run rather than over it.
+
 **An exact-host allow-list predicate does not fit the stock `url-authority` corpus.** That corpus
 models a free host *component* (a `/` or `@` smuggled into a field), so a function that accepts only
 a fixed set of hosts refuses every case in it, including the legitimate ones, and scores
@@ -179,6 +189,7 @@ Declining conditions, each reported with its reason:
 | `typescript-hook-unavailable` | A TypeScript module entry on a Node without the synchronous `module.registerHooks` (before 22.15.0). The detail names the running version. |
 | `case-errored` | One case timed out or its child never ran. |
 | `bad-args` | `--args-json` is not a JSON array, or was given with a `shell:` / `shell-fn:` / `cli:` / `shell-argv:` / `fence:` / `eslint:` entry, which cannot append an argument to a call. |
+| `bad-refusal` / `bad-input-shape` | `--refusal` is not `null` or `non-null`, or `--input-shape` is not `string` or `object-key`, or either was given with any form but the JS export (task 351): only the JS runner reads a return value or builds the argument. |
 | `bad-slot` | A `fence:` entry with no `--slot`, a `--slot` the block does not contain (a slot that substitutes nothing tests nothing), or a `--slot` given with any other form. |
 | `bad-bind` | A `--bind` with no `=`, an empty token, a token that overlaps the slot (equal to it, inside it, or holding it), a token given twice, two tokens where one contains the other, or a `--bind` given with any form but `fence:` (all exit 2 from the CLI); or a bind token the block does not contain, or one whose every occurrence shares text with another token's match (a bind that substitutes nothing), or binds that change how often the slot occurs in the block (a token or value that overlaps the slot would erase it, or add an occurrence the cases then fill), declined once the block is read (task.334). |
 | `unbound-placeholder` | A `fence:` block that still assigns a `{…}` placeholder (a quoted value that starts with `{` — `NAME="{…}"`, `NAME='{…}'` — or holds a NAME-shaped `{word}` inside it, not after `$` or `{`: `NAME="docs/{roadmap}-x"`; program text such as an awk `{ f = 1 }` is not one) once the slot and every `--bind` are set aside. Left verbatim, it trips the block's own `*'{'*` HALT and every case reads as a refusal: a probe that cannot fail. Bind each one with `--bind '<token>=<value>'` (task.334). |
