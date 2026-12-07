@@ -6,6 +6,25 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Added
 
+- **The probe engine reads a returns-the-offending-key predicate, and a `payload-key` sink (task 351,
+  phase 3).** `security-probe.mjs` takes `--refusal null|non-null` and `--input-shape
+  string|object-key` on the JS export form. `non-null` reads any return but `null` or `undefined` as a
+  refusal, the empty string included, for a predicate shaped `fn(payload): string | null`;
+  `object-key` passes `{ [input]: "x" }` with the case's input as an own key, so `__proto__` stays a
+  key. Both default to today's reading, are refused (exit 2, `bad-refusal` / `bad-input-shape`) on any
+  other entry form, are recorded (`refusal`, `input_shape`), and a non-default pair keys an unnamed
+  control apart from its default run. The new `payload-key` sink holds the three prototype-reaching
+  key names and six key shapes real payloads carry. The `filename` sink is unchanged.
+- **`/finalise` reads a merged PR on Bitbucket without `gh` (task 351, phase 4).** `pr-read.sh` also
+  returns `PR_READ_STATE` and `PR_READ_MERGE_COMMIT` on both forges. Step 0b reads the PR state
+  through it (the review decision stays a GitHub read; on Bitbucket it is `unknown`, never missing);
+  Step 3a reads state, base and review decision once and hands them to the AC agent, which runs no
+  `gh`; Step 6c reads the PR head through it. `finalise-diff.sh` reads a merged PR's change from its
+  merge commit (`source=merge-commit`) when the PR reads `MERGED` and the merge commit, a true
+  two-parent merge of the PR head, is in the checkout; a squash or fast-forward merge keeps today's
+  answer. What CI reading 2 means on an already-merged PR, and the resolver's body rung on one, are
+  deferred to task 357; both fail closed today.
+
 - **A `git-ref-name` sink in the security-input corpus (task 354).** The corpus now models a guard
   that decides whether a value may be passed to git as a ref name (`git fetch`, `git checkout`, a
   pull request `--base`), with 17 hostile and 5 legitimate cases. `isRefName` was proved against it:
@@ -19,6 +38,11 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Changed
 
+- **`/finalise` reads a merged GitHub PR from its merge commit, not `gh pr diff` (task 351).** When the
+  PR is merged by a true merge commit and that commit is in the checkout, `finalise-diff.sh` now answers
+  `source=merge-commit` on GitHub too, where it used to ask the forge (`source=forge`). The patch then
+  leaves bundled `skills/*/references/` copies out, as the merge-base route does; the names list still
+  holds them. A squash or rebase merge, or a merge commit not in the checkout, still asks the forge.
 - **Breaking (narrow): `tick-in-pr.js` answers a refused ref name with `reason: "ref-name-refused"`
   (task 353).** A `--base` or `--branch` that `isRefName` declines used to answer `usage`, which read
   as a malformed call even for a name git accepts (`fix/a+b`, `feat/x@y`, `topic/c++`): `isRefName`
@@ -53,6 +77,18 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Fixed
 
+- **`/finalise` no longer fails with `ENOBUFS` in a large repository (task 351, phase 1; shipped in
+  v0.75.0 without an entry).** Node caps a child's output at 1 MiB unless the call sets `maxBuffer`, so
+  a repository whose `git ls-files` printed more than that made `finalise-rerun-scope.js merge` exit 2,
+  `qa-read-back.js` fail through `criteria-drift.js`, and `doc-links.js` read the oversized listing as
+  "git said no". Every git call in `shared/resources` that can print without bound now sets
+  `maxBuffer` (256 MiB), and a guard test fails on a new one that does not. This entry also covers a
+  test, added now, that reads a document larger than 1 MiB through `criteria-drift.js`.
+- **The owner can defer a failing compliance check (task 351, phase 2; shipped in v0.75.0 without an
+  entry).** `finalise-deferral-match.js` takes `--area` and `--check` and derives the case id
+  (`gdpr.right-to-delete`), so a failing compliance check whose owner recorded a deferral in
+  `deferrals.json` renders as `Deferred` with owner, date and task instead of FAIL. Same record, same
+  `finalise.deferralApprover`, same matcher as security-probe deferrals.
 - **qa-fix Step 4 refuses a changed directory when its gitlink listing fails (task 355).** The
   guard's `look_gitlinks` helper parses `git ls-files -s -z` through a pipe, which hides git's exit
   status, and gated on a separate newline listing instead. When only the parsed listing failed, the
