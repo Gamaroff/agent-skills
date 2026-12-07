@@ -134,14 +134,14 @@ The comment and the fence play no part: `1. text` alone gives the same answer. T
 
 #### QA Verification (Ready for QA → Closed/Reopened)
 
-**Date**: [Date]
-**QA Engineer**: [Name]
+**Date**: 2026-12-07
+**Verified by**: develop-bug
 
-**Verification Result**: ✅ Fixed | ⚠️ Still Failing
+**Verification Result**: ✅ Fixed
 
-**Notes**: [Testing notes]
+**Notes**: The two regression tests pass, and both failed on the pre-fix code. `finalise-rerun-at-head.test.mjs` passes 58/58 and Prettier is clean. A read-only code review of the diff found no blocking finding and two non-blocking ones, both applied in `89791428a`: the configuration reference row now names the refusal (CR-1), and a document read whole gets its own message, pinned by a test (CR-2). The reported failure no longer reproduces.
 
-**Decision**: Closed | Reopened
+**Decision**: Closed (finalised in Step 7)
 
 ---
 
@@ -153,6 +153,8 @@ The comment and the fence play no part: `1. text` alone gives the same answer. T
 | 2026-12-07 | New | ensure-bug-github-issue | GitHub issue created (#1041) |
 | 2026-12-07 | In Progress | develop-bug | Reproduced; investigation started |
 | 2026-12-07 | Ready for QA | develop-bug | Fix implemented + regression test |
+| 2026-12-07 | Ready for QA | develop-bug | Fix verified — bug scenario gone |
+| 2026-12-07 | Ready for QA | finalise | DoD verified — bug.24.dod.1.rerun-misses-ac-heading-command.md |
 
 ---
 
