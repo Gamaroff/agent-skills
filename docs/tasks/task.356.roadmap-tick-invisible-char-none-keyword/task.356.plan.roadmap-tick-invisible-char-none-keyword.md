@@ -52,6 +52,7 @@ Message: keep `the keyword is lower-case none, with no surrounding spaces` and a
 - `shared/resources/tests/roadmap-tick.test.mjs`, a new `Test H` directly after Test G (line ~1492 onwards)
 
 **Exact changes:**
+- Write every value with `\u` escapes in the source (`"none​"`), never a literal invisible character, so the test shows what it tests (review 1).
 - Values: `"none​"`, `"none‌"`, `"none‍"`, `"none⁠"`, `"none­"`, `"​none"`, `"no​ne"`. Each through `assertRefused(sb, value, null, /lower-case none/)` on a `withHistory(t, NO_LOG, HIST_ONE)` sandbox.
 - A file named `"none​"` is neither read nor written (copy Test G's second block).
 - `--check` variant: assert `usage` exit 2 for one value (look at how Test G's helper passes `--check`; if `assertRefused` already runs both, no extra work).

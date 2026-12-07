@@ -1508,6 +1508,48 @@ test("Test G — --change-log padded none (none␠, ␠none, NONE␠, \\tnone) i
   );
 });
 
+test("Test H — --change-log none carrying a format character (U+200B, U+200C, U+200D, U+2060, U+00AD; trailing, leading, interior) is a usage error; a path that does not fold to none still ticks (task.356)", (t) => {
+  for (const value of [
+    "none\u{200B}",
+    "none\u{200C}",
+    "none\u{200D}",
+    "none\u{2060}",
+    "none\u{00AD}",
+    "\u{200B}none",
+    "no\u{200B}ne",
+  ]) {
+    const sb = withHistory(t, NO_LOG, HIST_ONE);
+    assertRefused(sb, value, null, /lower-case none.*invisible characters/);
+  }
+  // The refusal names the invisible character, which would otherwise print as nothing.
+  const sbm = withHistory(t, NO_LOG, HIST_ONE);
+  assert.match(
+    tick(sbm, "T1", 7, ["--change-log", "none\u{200B}"]).out.message,
+    /"none\\u\{200B\}"/,
+  );
+  // A file named `none` + U+200B is neither read as the log nor written.
+  const sb = withHistory(t, NO_LOG, HIST_ONE);
+  const named = path.join(sb.dir, "none\u{200B}");
+  writeFileSync(named, HIST_ONE);
+  assertRefused(sb, "none\u{200B}", named, /lower-case none/);
+  // Controls: a format character in a path that does not fold to none, and a
+  // file named none.md, are paths; plain none still ticks with no log row.
+  for (const name of ["hist\u{200B}ory.md", "none.md"]) {
+    const sbc = withHistory(t, NO_LOG, HIST_ONE);
+    writeFileSync(path.join(sbc.dir, name), HIST_ONE);
+    assert.equal(
+      tick(sbc, "T1", 7, ["--change-log", name]).out.reason,
+      "ticked",
+      name,
+    );
+  }
+  const sbn = withHistory(t, NO_LOG, HIST_ONE);
+  assert.equal(
+    tick(sbn, "T1", 7, ["--change-log", "none"]).out.reason,
+    "ticked-no-log",
+  );
+});
+
 test("path mode: a prose Change Log heading before the tabled one → the tabled one is the log (T341-QA-4)", (t) => {
   const hist = [
     "# History",
