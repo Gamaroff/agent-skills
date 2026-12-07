@@ -260,6 +260,27 @@ None.
 
 ---
 
+## QA Testing Results
+
+**QA Status**: PASS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-07
+**Quality Score**: 100/100
+**Gate Decision**: PASS
+
+### QA Report
+- **Full Report**: [task.355.qa.1.qa-fix-step4-guard-reports-a-failed-nul-listing.md](./task.355.qa.1.qa-fix-step4-guard-reports-a-failed-nul-listing.md)
+- **Gate File**: [task.355.gate.1.qa-fix-step4-guard-reports-a-failed-nul-listing.yml](./task.355.gate.1.qa-fix-step4-guard-reports-a-failed-nul-listing.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 77
+- **Phases Verified**: 3/3
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+One LOW, reproduced by QA (T355-QA-1): a partial record written before a failure swallows the `could-not-look` record. Fix: start the record with a NUL.
+
 ## Change Log
 
 <!-- change-log-start -->
@@ -270,6 +291,8 @@ None.
 | 2026-12-07 |         | Status → ready-for-development | review-task |
 | 2026-12-07 |         | Implemented — 3 files (qa-fix Step 4 helper + prose, guard test, CHANGELOG); +3 scenarios, +4 mutants, 2 mutants re-pointed (77 tests) | develop |
 | 2026-12-07 |         | Status → ready-for-review | develop |
+| 2026-12-07 |         | QA gate PASS (100/100) — 1 finding (LOW, T355-QA-1) | qa-task |
+| 2026-12-07 |         | QA findings fixed — T355-QA-1 (failure record opens with a NUL; +1 scenario, +1 mutant, 79 tests), 1 iteration | qa-fix |
 <!-- change-log-end -->
 
 ---

@@ -902,7 +902,10 @@ C-quotes a path holding a non-ASCII byte, a double quote or a backslash, and `cd
 quoted text, so a clean gitlink at such a path was refused as "not checked out". A pipe hides
 git's exit status, so the listing reports its own failure in the stream: when `ls-files -s -z`
 fails, the producer appends a `could-not-look` record and the reader refuses on it, at every depth.
-The record cannot be a real one, since every `ls-files -s` record holds a tab and it holds none. A
+The record cannot be a real one, since every `ls-files -s` record holds a tab and it holds none.
+It opens with a NUL as well as closing with one, so a record git cut off before its own NUL cannot
+swallow it (T355-QA-1); when git's output did end on a NUL, the leading one makes an empty record,
+which is skipped like any non-gitlink. A
 separate newline listing used to stand in as the gate, and a failure of only the parsed listing
 read as clean (task 355). An absolute path that reaches the repository
 through a symlink **outside** it is refused by git itself ("could not look"), and that is intended:
@@ -933,7 +936,7 @@ norm() { awk -F/ '{ n = 0; for (i = 1; i <= NF; i++) { if ($i == "" || $i == "."
 CWD_PHYS=$(pwd -P)
 GL_CAP=8
 look_gitlinks() {
-  { git -C "$GL_ROOT" --literal-pathspecs ls-files -s -z -- "$GL_SPEC" 2>/dev/null || printf 'could-not-look\0'; } \
+  { git -C "$GL_ROOT" --literal-pathspecs ls-files -s -z -- "$GL_SPEC" 2>/dev/null || printf '\0could-not-look\0'; } \
     | while IFS= read -r -d '' rec; do
         if [ "$rec" = could-not-look ]; then echo 1; break; fi
         case "$rec" in 160000\ *) ;; *) continue ;; esac

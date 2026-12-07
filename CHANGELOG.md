@@ -50,9 +50,10 @@ All notable changes to this project will be documented in this file. Format foll
   status, and gated on a separate newline listing instead. When only the parsed listing failed, the
   helper read nothing, found no gitlink, and admitted an untracked file inside one. The listing now
   reports its own failure as a `could-not-look` record in the stream, at every depth, and the
-  directory is refused. Held by two scenarios with a `git` shim on `PATH` (the failure at depth 1
-  and depth 2) under bash and zsh, a pass-through-shim twin that is still admitted, and a mutant per
-  clause plus one that restores the old gate.
+  directory is refused. The record opens with a NUL, so a record git cut off before dying cannot
+  swallow it. Held by three scenarios with a `git` shim on `PATH` (the failure at depth 1, at
+  depth 2, and after a partial record) under bash and zsh, a pass-through-shim twin that is still
+  admitted, and a mutant per clause plus one that restores the old gate.
 - **`tick-in-pr.js probe` reads every PR note in a task-registry row (task 346).** A row that already
   noted one PR and then gained a second (`PR #10 merged · PR #20 accepted`) read as not ticked for
   PR 20, because the registry arm read only the first note. The in-PR tick was then skipped and the

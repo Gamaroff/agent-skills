@@ -441,15 +441,18 @@ function git(cwd, ...args) {
 // Task 355: a `git` on PATH that exits 128 when its arguments match `fails` (a shell `case`
 // pattern over " $* "), and otherwise runs the real git. It lives at `<dir>-shim`, outside the
 // repository, and runDirect removes it. `fails` that never matches makes a pass-through shim.
+// `partial`, when given, is a printf format the shim writes before failing: a record cut off
+// before its closing NUL, as a git that dies mid-flush leaves it (T355-QA-1).
 const REAL_GIT = spawnSync("sh", ["-c", "command -v git"], {
   encoding: "utf8",
 }).stdout.trim();
-function gitShim(d, fails) {
+function gitShim(d, fails, partial = "") {
   const dir = d + "-shim";
   fs.mkdirSync(dir, { recursive: true });
+  const before = partial ? `printf '${partial}'; ` : "";
   fs.writeFileSync(
     path.join(dir, "git"),
-    `#!/bin/sh\ncase " $* " in ${fails}) exit 128 ;; esac\nexec '${REAL_GIT}' "$@"\n`,
+    `#!/bin/sh\ncase " $* " in ${fails}) ${before}exit 128 ;; esac\nexec '${REAL_GIT}' "$@"\n`,
     { mode: 0o755 },
   );
   return dir;
@@ -780,6 +783,21 @@ const REFUSED = [
     expect: (r, input) =>
       r.status === 1 && r.stdout === BOUNDARY_REFUSAL + input + "\n",
   },
+  {
+    // T355-QA-1: the listing writes part of a record, with no closing NUL, and then fails. The
+    // failure record must still arrive as a record of its own, not joined onto the partial one.
+    id: "failed-nul-listing-after-partial-record",
+    setup: (d) => gitlinkAt(d, "pkg2/sm", { untracked: true }),
+    input: () => "pkg2",
+    pathOf: (d) =>
+      gitShim(
+        d,
+        '*" -s -z "*',
+        "100644 e69de29bb2d1d6434b8b29ae775ad8c2e48c5391 0\\tpkg2/part",
+      ),
+    expect: (r, input) =>
+      r.status === 1 && r.stdout === BOUNDARY_REFUSAL + input + "\n",
+  },
   // Task 316: an untracked file two gitlinks down. `git -C mid ls-files --others` lists nothing for
   // it, so the guard has to look inside `mid`'s own gitlinks.
   {
@@ -1015,7 +1033,7 @@ const NEST_CLAUSE =
   'if [ -n "$INSIDE" ] && [ -n "$NEST" ] && [ "$NEST" != "$TOP" ]; then printf \'%s\\n\' "$p"; fi';
 // Task 355: the parsed listing and its in-stream failure record, as the block writes them.
 const NUL_READ =
-  "{ git -C \"$GL_ROOT\" --literal-pathspecs ls-files -s -z -- \"$GL_SPEC\" 2>/dev/null || printf 'could-not-look\\0'; } \\\n    | while IFS= read -r -d '' rec; do";
+  "{ git -C \"$GL_ROOT\" --literal-pathspecs ls-files -s -z -- \"$GL_SPEC\" 2>/dev/null || printf '\\0could-not-look\\0'; } \\\n    | while IFS= read -r -d '' rec; do";
 // The newline read of tasks 315/316's mutants, with the failure record kept, so only the NUL read
 // is reverted.
 const NEWLINE_READ =
@@ -1044,9 +1062,16 @@ const DIRECT_MUTANTS = [
   },
   {
     name: "the failure record's producer (a failed listing emits nothing and reads clean)",
-    from: "|| printf 'could-not-look\\0'; }",
+    from: "|| printf '\\0could-not-look\\0'; }",
     to: "; }",
     scenario: REFUSED_BY("failed-nul-listing"),
+    broken: (r) => r.status === 0,
+  },
+  {
+    name: "the failure record's leading NUL (a partial record before the failure swallows it)",
+    from: "|| printf '\\0could-not-look\\0'; }",
+    to: "|| printf 'could-not-look\\0'; }",
+    scenario: REFUSED_BY("failed-nul-listing-after-partial-record"),
     broken: (r) => r.status === 0,
   },
   {
