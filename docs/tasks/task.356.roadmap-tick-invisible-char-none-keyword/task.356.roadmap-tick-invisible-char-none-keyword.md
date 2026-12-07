@@ -302,4 +302,5 @@ No critical issues identified. The four Section 8 mutation proofs are each `cove
 | 2026-12-07 |  | Status → ready-for-development | review-task |
 | 2026-12-07 |  | Implemented — 5 files (engine, Test H, configuration reference, CHANGELOG, plan) plus 2 bundled copies; 1 test added | develop-task (inline) |
 | 2026-12-07 |  | QA gate PASS (100/100) — 0 findings | qa-task |
+| 2026-12-07 |  | QA findings fixed — 5c review PC-1 (Test H values as `\u{…}` escapes) and PC-2 (claim now true), 1 iteration | qa-fix |
 <!-- change-log-end -->
