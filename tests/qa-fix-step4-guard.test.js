@@ -438,8 +438,29 @@ function git(cwd, ...args) {
   assert.equal(r.status, 0, `git ${args.join(" ")}: ${r.stderr}`);
 }
 
-// `setup(dir)` builds the repository; `input(dir)` is the slot text. Returns one result per shell.
-function runDirect(block, setup, input, cwdOf = (d) => d) {
+// Task 355: a `git` on PATH that exits 128 when its arguments match `fails` (a shell `case`
+// pattern over " $* "), and otherwise runs the real git. It lives at `<dir>-shim`, outside the
+// repository, and runDirect removes it. `fails` that never matches makes a pass-through shim.
+// `partial`, when given, is a printf format the shim writes before failing: a record cut off
+// before its closing NUL, as a git that dies mid-flush leaves it (T355-QA-1).
+const REAL_GIT = spawnSync("sh", ["-c", "command -v git"], {
+  encoding: "utf8",
+}).stdout.trim();
+function gitShim(d, fails, partial = "") {
+  const dir = d + "-shim";
+  fs.mkdirSync(dir, { recursive: true });
+  const before = partial ? `printf '${partial}'; ` : "";
+  fs.writeFileSync(
+    path.join(dir, "git"),
+    `#!/bin/sh\ncase " $* " in ${fails}) ${before}exit 128 ;; esac\nexec '${REAL_GIT}' "$@"\n`,
+    { mode: 0o755 },
+  );
+  return dir;
+}
+
+// `setup(dir)` builds the repository; `input(dir)` is the slot text; `pathOf(dir)`, when given, is
+// a directory put first on PATH (a git shim). Returns one result per shell.
+function runDirect(block, setup, input, cwdOf = (d) => d, pathOf = null) {
   const dir = fs.realpathSync(
     fs.mkdtempSync(path.join(os.tmpdir(), "qa-fix-step4-d-")),
   );
@@ -447,12 +468,15 @@ function runDirect(block, setup, input, cwdOf = (d) => d) {
     git(dir, "init", "-q");
     setup(dir);
     const script = block.replaceAll("{changed-paths}", () => input(dir));
+    const PATH = pathOf
+      ? pathOf(dir) + path.delimiter + process.env.PATH
+      : process.env.PATH;
     return SHELLS.map((shell) => {
       const r = spawnSync(shell, [...NO_RC[shell], "-c", script], {
         cwd: cwdOf(dir),
         encoding: "utf8",
         env: {
-          PATH: process.env.PATH,
+          PATH,
           HOME: dir,
           GIT_CONFIG_GLOBAL: "/dev/null",
           GIT_CONFIG_NOSYSTEM: "1",
@@ -465,6 +489,7 @@ function runDirect(block, setup, input, cwdOf = (d) => d) {
     fs.rmSync(dir, { recursive: true, force: true });
     fs.rmSync(dir + "-link", { force: true }); // the symlinked-prefix scenario's link, outside dir
     fs.rmSync(dir + "-ext", { recursive: true, force: true }); // the external-symlink scenario's directory
+    fs.rmSync(dir + "-shim", { recursive: true, force: true }); // a git shim (task 355)
   }
 }
 
@@ -691,12 +716,20 @@ const ADMITTED = [
     },
     input: (d) => path.join(d + "-link", "sub", "f"),
   },
+  {
+    // Task 355: the clean twin of failed-nul-listing. A shim on PATH that fails no call: a clean
+    // gitlink is still admitted, so the refusal there comes from the failed listing, not the shim.
+    id: "working-nul-listing-with-shim",
+    setup: (d) => gitlinkAt(d, "pkg2/sm"),
+    input: () => "pkg2",
+    pathOf: (d) => gitShim(d, '*" no-such-argument "*'),
+  },
 ];
 
 for (const c of ADMITTED) {
   test(`Step 4 guard: admits ${c.id}`, async () => {
     const block = await stepBlock(SKILL_SRC);
-    for (const r of runDirect(block, c.setup, c.input, c.cwd)) {
+    for (const r of runDirect(block, c.setup, c.input, c.cwd, c.pathOf)) {
       assert.deepEqual(
         [r.status, r.stdout],
         [0, ""],
@@ -730,6 +763,41 @@ test("Step 4 guard: refuses a path below a symlinked directory, naming it", asyn
 // T285-QA-2 (a link back to the root), T285-QA-3 (a link that leaves the repo and returns, a link
 // followed by `..`, a trailing slash on a link).
 const REFUSED = [
+  // Task 355: only the NUL-delimited listing the helper parses fails. A pipe hides git's exit
+  // status, so the helper used to read nothing, find no gitlink, and admit the untracked file.
+  {
+    id: "failed-nul-listing",
+    setup: (d) => gitlinkAt(d, "pkg2/sm", { untracked: true }),
+    input: () => "pkg2",
+    pathOf: (d) => gitShim(d, '*" -s -z "*'),
+    expect: (r, input) =>
+      r.status === 1 && r.stdout === BOUNDARY_REFUSAL + input + "\n",
+  },
+  {
+    // The same failure one level down: the outer listing works, the nested gitlink's own listing
+    // fails, and the untracked file below it must still not read as clean.
+    id: "failed-nul-listing-nested",
+    setup: (d) => gitlinkChainAt(d, "pkg2/sm", 2, { untracked: true }),
+    input: () => "pkg2",
+    pathOf: (d) => gitShim(d, '*" -C pkg2/sm "*" -s -z "*'),
+    expect: (r, input) =>
+      r.status === 1 && r.stdout === BOUNDARY_REFUSAL + input + "\n",
+  },
+  {
+    // T355-QA-1: the listing writes part of a record, with no closing NUL, and then fails. The
+    // failure record must still arrive as a record of its own, not joined onto the partial one.
+    id: "failed-nul-listing-after-partial-record",
+    setup: (d) => gitlinkAt(d, "pkg2/sm", { untracked: true }),
+    input: () => "pkg2",
+    pathOf: (d) =>
+      gitShim(
+        d,
+        '*" -s -z "*',
+        "100644 e69de29bb2d1d6434b8b29ae775ad8c2e48c5391 0\\tpkg2/part",
+      ),
+    expect: (r, input) =>
+      r.status === 1 && r.stdout === BOUNDARY_REFUSAL + input + "\n",
+  },
   // Task 316: an untracked file two gitlinks down. `git -C mid ls-files --others` lists nothing for
   // it, so the guard has to look inside `mid`'s own gitlinks.
   {
@@ -946,6 +1014,7 @@ for (const c of REFUSED) {
       c.setup,
       (d) => (input = c.input(d)),
       c.cwd,
+      c.pathOf,
     );
     for (const r of results) {
       assert.ok(c.expect(r, input), `${r.shell}: ${JSON.stringify(r)}`);
@@ -962,7 +1031,56 @@ const INSIDE_LINE =
   'TOPP=${TOP%/}; case "$LEX/" in "$TOPP"/*) INSIDE=1 ;; *) INSIDE="" ;; esac';
 const NEST_CLAUSE =
   'if [ -n "$INSIDE" ] && [ -n "$NEST" ] && [ "$NEST" != "$TOP" ]; then printf \'%s\\n\' "$p"; fi';
+// Task 355: the parsed listing and its in-stream failure record, as the block writes them.
+const NUL_READ =
+  "{ git -C \"$GL_ROOT\" --literal-pathspecs ls-files -s -z -- \"$GL_SPEC\" 2>/dev/null || printf '\\0could-not-look\\0'; } \\\n    | while IFS= read -r -d '' rec; do";
+// The newline read of tasks 315/316's mutants, with the failure record kept, so only the NUL read
+// is reverted.
+const NEWLINE_READ =
+  '{ git -C "$GL_ROOT" --literal-pathspecs ls-files -s -- "$GL_SPEC" 2>/dev/null || printf \'could-not-look\\n\'; } \\\n    | while IFS= read -r rec; do';
+const FAIL_RECORD_CHECK =
+  'if [ "$rec" = could-not-look ]; then echo 1; break; fi';
+// The task 315/316 shape: a separate newline listing as the could-not-look gate, then the parsed
+// listing with its status lost in the pipe.
+const PROXY_GATE =
+  'git -C "$GL_ROOT" --literal-pathspecs ls-files -s -- "$GL_SPEC" >/dev/null || { echo 1; return; }\n  git -C "$GL_ROOT" --literal-pathspecs ls-files -s -z -- "$GL_SPEC" 2>/dev/null \\\n    | while IFS= read -r -d \'\' rec; do';
 const DIRECT_MUTANTS = [
+  // Task 355: one mutant per clause of the in-stream failure record, and the proxy it replaced.
+  {
+    name: "the proxy-only gate (a failure of only the parsed listing reads clean)",
+    from: NUL_READ + "\n        " + FAIL_RECORD_CHECK,
+    to: PROXY_GATE,
+    scenario: REFUSED_BY("failed-nul-listing"),
+    broken: (r) => r.status === 0,
+  },
+  {
+    name: "the proxy-only gate, one gitlink down (a failure of a nested listing reads clean)",
+    from: NUL_READ + "\n        " + FAIL_RECORD_CHECK,
+    to: PROXY_GATE,
+    scenario: REFUSED_BY("failed-nul-listing-nested"),
+    broken: (r) => r.status === 0,
+  },
+  {
+    name: "the failure record's producer (a failed listing emits nothing and reads clean)",
+    from: "|| printf '\\0could-not-look\\0'; }",
+    to: "; }",
+    scenario: REFUSED_BY("failed-nul-listing"),
+    broken: (r) => r.status === 0,
+  },
+  {
+    name: "the failure record's leading NUL (a partial record before the failure swallows it)",
+    from: "|| printf '\\0could-not-look\\0'; }",
+    to: "|| printf 'could-not-look\\0'; }",
+    scenario: REFUSED_BY("failed-nul-listing-after-partial-record"),
+    broken: (r) => r.status === 0,
+  },
+  {
+    name: "the failure record's reader (the record falls through as a non-gitlink and reads clean)",
+    from: FAIL_RECORD_CHECK,
+    to: ":",
+    scenario: REFUSED_BY("failed-nul-listing"),
+    broken: (r) => r.status === 0,
+  },
   {
     name: "the --error-unmatch branch (a deleted tracked path reads as mistyped)",
     from: 'git --literal-pathspecs ls-files --error-unmatch -- "$p" >/dev/null 2>&1',
@@ -1073,8 +1191,8 @@ const DIRECT_MUTANTS = [
     // Task 315: the newline-delimited read, as it was before. Git C-quotes the non-ASCII path, `cd`
     // cannot follow it, and the clean gitlink is refused as "not checked out".
     name: "the NUL-delimited gitlink read (a clean gitlink at a quoted path is refused)",
-    from: 'git -C "$GL_ROOT" --literal-pathspecs ls-files -s -z -- "$GL_SPEC" 2>/dev/null \\\n    | while IFS= read -r -d \'\' rec; do',
-    to: 'git -C "$GL_ROOT" --literal-pathspecs ls-files -s -- "$GL_SPEC" 2>/dev/null \\\n    | while IFS= read -r rec; do',
+    from: NUL_READ,
+    to: NEWLINE_READ,
     scenario: ADMITTED.find(
       (c) => c.id === "clean-gitlink-non-ascii-under-dir",
     ),
@@ -1083,8 +1201,8 @@ const DIRECT_MUTANTS = [
   // Task 316: one mutant per clause of the recursion.
   {
     name: "the nested NUL-delimited read (a clean nested gitlink at a quoted path is refused)",
-    from: 'git -C "$GL_ROOT" --literal-pathspecs ls-files -s -z -- "$GL_SPEC" 2>/dev/null \\\n    | while IFS= read -r -d \'\' rec; do',
-    to: 'git -C "$GL_ROOT" --literal-pathspecs ls-files -s -- "$GL_SPEC" 2>/dev/null \\\n    | while IFS= read -r rec; do',
+    from: NUL_READ,
+    to: NEWLINE_READ,
     scenario: ADMITTED.find((c) => c.id === "nested-gitlink-non-ascii-clean"),
     broken: (r) => r.status !== 0,
   },
@@ -1207,6 +1325,7 @@ for (const m of DIRECT_MUTANTS) {
       m.scenario.setup,
       m.scenario.input,
       m.scenario.cwd,
+      m.scenario.pathOf,
     );
     assert.ok(
       results.every(m.broken),

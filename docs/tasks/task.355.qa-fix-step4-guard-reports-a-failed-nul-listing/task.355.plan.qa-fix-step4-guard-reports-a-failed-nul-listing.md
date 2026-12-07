@@ -44,6 +44,7 @@ Make the could-not-look gate in `look_gitlinks` read the status of the listing i
 - Scenario `failed-nul-listing`: `gitlinkAt(d, "pkg2/sm", { untracked: true })` plus the shim; expect `r.status === 1` and `/could not look|sit below a symlink or a nested repository/` per the refusal text the block prints (`BOUNDARY_REFUSAL`, line 38).
 - Clean twin `working-nul-listing-with-shim`: the shim present but not failing the call; expect admitted.
 - Mutant: add an entry beside `the could-not-look test` (line 1058) whose `from` is the new mechanism and whose `to` restores the proxy-only gate; its `scenario` is the new one. Revert the whole hunk, not one line.
+- Update the two existing mutants that use the parsed-listing line as their `from` text (`the NUL-delimited gitlink read`, `the nested NUL-delimited read`, near line 1074; `git grep -n 'ls-files -s -z' -- tests/`) so their `from` matches the new line and their `to` still swaps in the newline read.
 - Clean up the shim directory in a `finally`: `scripts/test-tmpdir.mjs` rejects a new leaking prefix.
 
 ### Phase 3: Documentation
