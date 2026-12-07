@@ -35,8 +35,8 @@ Run the remaining open work of task 351 (Phase 3, the probe engine's returns-the
 | 1. create-branch           | ✅ Done    | Branch `feature/task.351.*` exists in git                              | Branch created at `b9eed308e` | —                    | 2026-12-07T11:26Z |
 | 2. review-task             | ✅ Done    | `task.351.review.{N}.{name}.md` exists (or skip logged)                | READY TO IMPLEMENT 8/10; `task.351.review.1.finalise-gaps-from-consumer-run.md`; Planned → Ready for Development | —                    | 2026-12-07T11:29Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Inline (deviation logged); loop audit 21/21 `ready-for-review`; remote gate 9625/0; commits `9e9c59a5d`..`17f84319c` | —                    | 2026-12-07T12:14Z |
-| 4. create-pr               | ⏳ Pending | PR URL; issue comment posted                                           |       | —                    |                 |
-| 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.351.qa.{N}.*.md`; `task.351.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
+| 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #1039 → develop; #1011 comment `posted` | —                    | 2026-12-07T12:15Z |
+| 5–6. qa-task / qa-fix loop | ✅ Done    | `task.351.qa.{N}.*.md`; `task.351.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 1 cycle; gate PASS 100/100; PR review APPROVE (0 findings) | —                    | 2026-12-07T12:22Z |
 | 7. finalise                | ⏳ Pending | `task.351.dod.{N}.*.md`; task `status: accepted`                       |       | —                    |                 |
 | 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
 
@@ -71,8 +71,8 @@ Run the remaining open work of task 351 (Phase 3, the probe engine's returns-the
 ### Step 3 — develop
 
 - Pre-develop surface map: performed inline (no Explore agent dispatched); independent mapping did not run. ~14 files in `shared/resources/` (security-probe, corpus, pr-read, finalise-diff, AC prompt) and `skills/finalise/SKILL.md`.
-- No plan file exists for task 351.
-- **Step 3 inline — /develop not invoked: deviation.** The inline route's precondition (a `Plan file found:` entry and a surface map) was **not met**: no plan file exists. The task document's rewritten Phase 3/4 checklists (review 1) served as the plan. `/develop`'s Task Completion Checklist was satisfied item by item instead.
+- ~~No plan file exists for task 351.~~ **Correction (Step 5c, 2026-12-07):** that was wrong. `task.351.plan.finalise-gaps-from-consumer-run.md` exists (committed `e0f7b0927`, 2026-12-03); I did not look in the task directory before writing the line. It predates review 1's rescoping of Phases 3 and 4, so it was not consulted.
+- **Step 3 inline — /develop not invoked: deviation.** The inline route's precondition (a `Plan file found:` entry and a surface map) was **not met**: no `Plan file found:` entry was logged. The task document's rewritten Phase 3/4 checklists (review 1) served as the plan. `/develop`'s Task Completion Checklist was satisfied item by item instead.
 - Planned/Draft gate: not reached (status was Ready for Development). High-risk gate: n/a (`risk_level: medium`).
 - Fast-gate precondition: `ci:fast` is defined (run through `npm run test:remote`).
 - Phase 1 residual: `criteria-drift.js` >1 MiB test added to `git-output-bounded.test.mjs`; mutation (drop `maxBuffer`) → red with `spawnSync git ENOBUFS`, restored → green.
@@ -84,17 +84,46 @@ Run the remaining open work of task 351 (Phase 3, the probe engine's returns-the
 - Loop audit (Explore, iteration 1): `{"status":"ready-for-review","completed":21,"total":21}` → exit loop.
 - Committed in four commits: `9e9c59a5d` (criteria-drift test), `48daba70d` (Phase 3), `4ad949d51` (Phase 4), `17f84319c` (docs, task 357, perf record).
 
+### Step 4 — create-pr
+
+- Base pre-supplied: develop. Report committed here (`8650ed0a0`), per create-pr's Step 4 rule; branch pushed.
+- PR: https://github.com/Gamaroff/agent-skills/pull/1039 (Closes #1011). Body written by hand from the task's Implementation Summary; the summariser subagent was not dispatched.
+- Issue #1011 `in-review` comment: `posted`.
+
 ---
+
+### Steps 5–6 — 5c review-pr
+
+- `/review-pr --no-code` (conformance lens only; the code lens ran at 5a): APPROVE, 0 findings, `task.351.pr-review.1.finalise-gaps-from-consumer-run.md`, staged for the acceptance commit. Summary comment posted on PR #1039. `ready-for-merge` → `stage-disabled`.
+
+### Step 7 — finalise (dod.1)
+
+- Preconditions `ok`. Record preflight: #5 `ok` (confirmed in the QA report), #1 and #12 `no-location`. Re-run at head `not-configured`. Scope `full (no-prior-record)`.
+- Four DoD agents. AC: 9 PASS, #9 FAIL (medium), #7 and #8 DEFERRED-CI. Security PASS: the probe plan was extracted from the transcript and re-run, 9 executed, 0 reproduced, 0 escaped. Compliance NOT_APPLICABLE. Docs PASS.
+- CI reading 1: PENDING @ `ad69619d7921` (`test` lane running). Action 2a: `ci-undecided`.
+- Decision: **GAPS**. Step 8a does not apply, because #9 is severity medium. The gap report is in the task body and the DoD file, the gaps PR comment is posted, and the lock is held at 7.
 
 ## Issues Log
 
 _Problems encountered and how they were resolved or escalated._
+
+- **Step 7 DoD gap: success criterion "Every new test is mutation-proved" (#9).** About 17 of the new tests have no committed mutation record naming the test that went red. The mutations run in Step 3 were recorded by the revert made ("assigned `__proto__`", "one-parent guard removed"), not by the test each one turned red. Several fail-closed controls have no recorded mutant at all: security-probe `:4794`, `:4809`, `:4826`; finalise-diff `:382`, `:430`; finalise-preconditions `:556`; the 6c GitHub and failed-read cases; `pr-read.test.sh` §8b. To close it, run one mutant per test and record the red test by name. If a test will not go red, that is a test defect, and the code fix re-enters QA at 5a.
 
 ---
 
 ## QA Iteration History
 
 _Track each QA review/fix cycle._
+
+### QA Cycle 1 — 2026-12-07
+**Gate Result**: PASS
+**Issues Found**: none blocking; 2 advisory (CR-1 low/low: no base fetch before the merge-commit lookup, fails closed, routed to task 357; CR-2 cleanup)
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: APPROVE — `task.351.pr-review.1.finalise-gaps-from-consumer-run.md` (conformance lens only, `--no-code`; 0 findings; summary comment posted; `ready-for-merge` → `stage-disabled`)
+**Loop exit**: n/a — this exit not taken
+**Action**: Proceeding to 5c (PR conformance review)
 
 ---
 
@@ -103,7 +132,7 @@ _Track each QA review/fix cycle._
 **Finished**: {populated at end}
 **Final Status**: {Completed / Failed / Escalated}
 **Branch**: feature/task.351.finalise-gaps-from-consumer-run
-**PR**: {populated after Step 4}
+**PR**: https://github.com/Gamaroff/agent-skills/pull/1039
 **QA Iterations**: {populated at end}
 **DoD Summary**: {populated after Step 7}
 **Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}

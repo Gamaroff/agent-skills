@@ -408,12 +408,37 @@ None.
 ### Key Findings
 No critical issues identified. Two advisory findings from the diff review: CR-1, a missed recovery when a merged PR's merge commit is not in the checkout (fails closed; routed to task 357), and CR-2, a cleanup in `security-probe.mjs`. Performance 1 re-measured at this head: median ratio 1.046.
 
+## Definition of Done - Gaps Identified
+
+**Status:** IN PROGRESS
+
+### QA Gate Status
+
+**QA Report**: `task.351.qa.1.finalise-gaps-from-consumer-run.md`
+**Gate File**: `task.351.gate.1.finalise-gaps-from-consumer-run.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100
+
+### Missing Criteria:
+
+- [ ] Success criterion "Every new test is mutation-proved": about 17 of the new tests have no committed mutation record naming the test that went red (security-probe `:4664`, `:4687`, `:4701`, `:4750`, `:4794`, `:4809`, `:4826`; finalise-diff `:351`, `:382`, `:406`, `:430`; finalise-preconditions `:556`; finalise-6c-head-read 6c and Step 3a cases; `pr-read.test.sh` §8b)
+
+### Next Steps:
+
+- Run one mutant per listed test, each making its guard permissive or its behaviour wrong, and record the red test by name in a committed artifact
+- A test that will not go red is a test defect: fix it, and the code change re-enters QA
+- `#7` and `#8` (CI-state) are graded from CI on the next run; CI was still running at this reading
+
+**Estimated Effort:** Medium (1-2 hours)
+
+**Gap Report Generated:** 2026-12-07
+
+**Detailed Verification Log:** See `task.351.dod.1.finalise-gaps-from-consumer-run.md` for complete verification evidence and timestamps.
+<!-- change-log-start -->
 ## Change Log
 
-<!-- change-log-start -->
-
-| Date       | Version | Description   | Author      |
-| ---------- | ------- | ------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-03 | 1.0     | Initial draft | create-task |
 | 2026-12-03 | 1.1     | Phase 1 done: `maxBuffer` at 14 git call sites, `git-output-bounded.test.mjs`; the `change-log.js` row of section 3 corrected (already bounded); phases 2 to 4 open | develop-task |
 | 2026-12-03 | 1.2     | Phase 2 done: a failing compliance check is deferred through `deferrals.json` by `--area`/`--check`, finalise Step 3b.2 renders it `Deferred`, and the block is tested under bash and zsh; phases 3 and 4 open | Lorien Gamaroff |
@@ -424,7 +449,7 @@ No critical issues identified. Two advisory findings from the diff review: CR-1,
 | 2026-12-07 |         | Status → ready-for-development | review-task |
 | 2026-12-07 |         | Phases 3 and 4 done: `--refusal`/`--input-shape` and the `payload-key` sink; `pr-read.sh` state and merge commit, Step 0b, Step 3a and Step 6c through it, the AC prompt gh-free, `finalise-diff.sh`'s merge-commit arm; the `criteria-drift.js` >1 MiB test; CHANGELOG for all four phases; configuration.md row; follow-up task 357 filed; Status → ready-for-review | develop-task |
 | 2026-12-07 |         | QA gate PASS (100/100) — 0 blocking findings; 2 advisory (CR-1 routed to task 357, CR-2 cleanup) | qa-task |
-
+| 2026-12-07 |  | DoD incomplete — 1 gap identified (mutation records) | finalise |
 <!-- change-log-end -->
 
 ## Implementation Summary
