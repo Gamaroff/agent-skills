@@ -5,7 +5,7 @@ type: task
 description: "Refuse a skills-config.yaml document-marker row that carries content (`--- {pipeline: …}`), which today reads as the ci and pipeline defaults, and classify the unconfirmed `1. <!-- c` criteria-scan finding before fixing it."
 tags: [ci, skills-config, finalise]
 category: refactoring
-status: ready-for-development
+status: ready-for-review
 priority: Low
 risk_level: low
 created: 2026-12-01
@@ -16,7 +16,7 @@ github_issue: 997
 
 # Technical Task: Task 326's waived residual is closed
 
-**Status:** Ready for Development
+**Status:** Ready for Review
 **Review**: ✅ All review recommendations from `task.347.review.1.task-326-waived-residual.md` implemented 2026-12-07
 **GitHub Issue**: [#997](https://github.com/Gamaroff/agent-skills/issues/997)
 
@@ -95,7 +95,7 @@ Because the comment-free `1. text` row gives the same answer, the cause is not `
 
 ### Target Architecture
 
-- `writtenKeys` refuses a top-level row that is a document marker followed by content: `/^(?:---|\.\.\.)[ \t]+(?!#)\S/`. A bare `---` or `...` row (optionally followed by a comment) is not refused. The `(?!#)` is load-bearing: without it, `--- # c` matches and the comment control is refused (run in review 1: `/^(?:---|\.\.\.)\s+\S/.test("--- # c")` → `true`). A bare `---` or `--- # c` never reaches the test anyway, because `significantLines` (`:467`) drops it first; the `(?!#)` keeps the rule right on its own. Both config paths go through `writtenKeys` via `topLevelKeys`, so one rule covers both.
+- `writtenKeys` refuses a top-level row that is a document marker followed by content: `/^(?:---|\.\.\.)[ \t]+\S/`. A bare `---` or `...` row (optionally followed by a comment) is not refused, because `significantLines` (`:467`) strips the comment and drops the bare marker before the rule is asked. Review 1 proposed a `(?!#)` lookahead (the plan's form) so that the regex would also be right on its own. At develop, the mutation proof showed it is held by no input: with it removed, every control stays green, because `--- # c` never reaches the rule. So it is not shipped. The `--- # c` controls hold the behaviour through `significantLines`. Both config paths go through `writtenKeys` via `topLevelKeys`, so one rule covers both.
 - The `1. <!-- c` finding ends in one of two states. Either it is fixed, with a named cause and a test. Or it is closed as correct behaviour, with the probe table above, re-run, recorded in the QA report.
 
 ### Existing mechanisms this sits beside
@@ -147,22 +147,24 @@ pipeline:
 
 ### Phase 1: Classify the `1. <!-- c` finding (Risk: Low)
 
-- [ ] Re-run the probe table in § 3 at the branch head, in a scratch copy of the suite, and record it in the QA report
-- [ ] Find what makes the `1.` rows answer `none-named`: read `readCriteriaEntries` in `shared/resources/criteria-section.js` and name the line
-- [ ] Decide whether `none-named` is wrong for that document (a command the document shows as a criterion that is never re-run), and record the decision with its reason
-- [ ] Wrong, with a local fix: add a test that is red first, then fix. Correct, or the fix is not local: record the decision; for the second case, file a task
+- [x] Re-run the probe table in § 3 at the branch head, in a scratch copy of the suite, and record it in the QA report
+- [x] Find what makes the `1.` rows answer `none-named`: read `readCriteriaEntries` in `shared/resources/criteria-section.js` and name the line
+- [x] Decide whether `none-named` is wrong for that document (a command the document shows as a criterion that is never re-run), and record the decision with its reason
+- [x] Wrong, with a local fix: add a test that is red first, then fix. Correct, or the fix is not local: record the decision; for the second case, file a task — **outcome: wrong, fix not local; filed as general bug [bug.24](../../bugs/bug.24.rerun-misses-ac-heading-command/bug.24.rerun-misses-ac-heading-command.md)** (a bug, not a task: it is a wrong answer in an existing engine, and the bug registry feeds the same `/develop-next` fallback)
+
+**Phase 1 result (2026-12-07, at `952492faa`).** Cause: `RE_NUMBERED` (`criteria-section.js:28`), matched in `readCriteriaEntries` at `:107`, reads `1. <!-- c` and `1. text` as a criterion. `entries` is then non-empty, so the branch at `finalise-rerun-at-head.js:1106-1107` that searches AC headings is skipped, and `echo a` under `## AC1 x` is never compared. The comment and the fence play no part: `1. text` with no fence also answers `none-named`. By the engine's own model, a `none-named` here is wrong: the fallback branch treats an AC heading that holds criteria as a place criteria stand. The fix is not local. It has to settle every AC-heading edge case the fallback settled over more than ten review findings, and it changes answers. So it is filed as bug.24 and not fixed here.
 
 ### Phase 2: Refuse a document-marker row with content (Risk: Low)
 
-- [ ] Add the document-marker refusal next to `RE_NOT_PLAIN_KEY` in `writtenKeys`, with an error that names the row and the migration
-- [ ] Tests red before the change: every ❌ row of the § 3 table refused, on both paths, `---` and `...`
-- [ ] Controls green before and after: a bare `---`, a bare `...`, `--- # comment`, and a block mapping after a bare marker
-- [ ] `npm run bundle`
+- [x] Add the document-marker refusal next to `RE_NOT_PLAIN_KEY` in `writtenKeys`, with an error that names the row and the migration
+- [x] Tests red before the change: every ❌ row of the § 3 table refused, on both paths, `---` and `...`
+- [x] Controls green before and after: a bare `---`, a bare `...`, `--- # comment`, and a block mapping after a bare marker
+- [x] `npm run bundle`
 
 ### Phase 3: Docs and changelog (Risk: Low)
 
-- [ ] `docs/reference/configuration.md` (the not-plain-key paragraph, `:471`): add the document-marker row with content
-- [ ] CHANGELOG `[Unreleased]`: one entry citing (task 347), marked Breaking, naming the refused spelling and the migration
+- [x] `docs/reference/configuration.md` (the not-plain-key paragraph, `:471`): add the document-marker row with content
+- [x] CHANGELOG `[Unreleased]`: one entry citing (task 347), marked Breaking, naming the refused spelling and the migration
 
 ---
 
@@ -183,6 +185,12 @@ pipeline:
 **Documentation:**
 7. `docs/reference/configuration.md`
 8. `CHANGELOG.md`
+
+**Added at develop (Phase 1 outcome):**
+9. `docs/bugs/bug.24.rerun-misses-ac-heading-command/bug.24.rerun-misses-ac-heading-command.md`: the Phase 1 defect, filed because its fix is not local
+10. `docs/bugs/bug-registry.md`: row 24, and the next number moved to 25
+
+As implemented, items 2 and 5 are unchanged: Phase 1 fixed nothing in task 347. Item 6 is 8 copies under `skills/*/references/` (develop-batch, develop-bug, develop-next, develop-story, develop-task, finalise, qa-story, qa-task).
 
 ---
 
@@ -254,14 +262,39 @@ pipeline:
 | 2026-12-01 | 1.0 | Initial draft: task 326's waived residual (T326-CR-701 reproduced and widened to the ci path; the `1. <!-- c` finding probed, cause not confirmed) | create-task |
 | 2026-12-07 | 1.1 | Review passed (9/10): Target Architecture regex aligned with the plan's `(?!#)` form (the old one refused the `--- # c` control); two drifted line anchors corrected | review-task |
 | 2026-12-07 |  | Status → ready-for-development | review-task |
+| 2026-12-07 |  | Implemented — 1 engine rule, 2 tests (11 refused + 12 control cases), docs and CHANGELOG, 8 bundled copies; Phase 1 filed as bug.24 | develop-task |
 
 <!-- change-log-end -->
 
 ## Progress Tracking
 
-- [ ] Phase 1: Classify the `1. <!-- c` finding
-- [ ] Phase 2: Refuse a document-marker row with content
-- [ ] Phase 3: Docs and changelog
+- [x] Phase 1: Classify the `1. <!-- c` finding
+- [x] Phase 2: Refuse a document-marker row with content
+- [x] Phase 3: Docs and changelog
+
+---
+
+## Implementation Summary
+
+**Completed:** 2026-12-07 (develop-task run 1, `feature/task.347.task-326-waived-residual`)
+
+**Approach.** `writtenKeys` (`shared/resources/ci-tree-equivalence.js`) tests a second rule, `RE_MARKER_WITH_CONTENT = /^(?:---|\.\.\.)[ \t]+\S/`, before `RE_NOT_PLAIN_KEY`. Its `UsageError` names the row and the migration. Both config paths reach it through `topLevelKeys`. A bare marker, or a marker followed by a comment, never reaches the rule, because `significantLines` drops it first.
+
+**Phase 1.** The cause is `RE_NUMBERED` (`criteria-section.js:28`). The answer is wrong, and the fix is not local, so it is filed as [bug.24](../../bugs/bug.24.rerun-misses-ac-heading-command/bug.24.rerun-misses-ac-heading-command.md). Probe table and decision: § 6 Phase 1 result above.
+
+**Testing results.**
+- Two new table-driven tests: `ci-tree-equivalence.test.mjs` and `push-policy.test.mjs` (`a document marker that carries content on its row is refused, not read as the defaults (T326-CR-701, task 347)`), with 11 refused cases and 12 controls.
+- Red before the change. Each case was run on the develop engine (`db55d1657`): every refused case except ci-alone (already refused by `assertMapping`) read as the defaults.
+- Green after: both suites 182/182.
+- Mutation: with the rule disabled, both tests go red.
+- Corpus: 1370 tracked YAML files through both parses, develop against branch: 0 answers changed.
+- `CI=true npm run test:remote` (`ci:fast` on the LAN server): 9630 tests, 0 failures. The first run failed `prettier --check` on one test file; it was formatted and re-run.
+
+**Deviations from the plan.**
+- The plan's `(?!#)` lookahead is not shipped: no input holds it, because removing it leaves every case green. The plan's mutation "drop `(?!#)` → `--- # c` red" was falsified.
+- § 8's "widen it to refuse a bare `---`; a control turns red" cannot fire for the same reason: `significantLines` drops a bare marker before the rule. The `--- # c` and bare-marker controls hold that behaviour through `significantLines`.
+
+**Deferred Work.** bug.24 (Phase 1's defect in `finalise-rerun-at-head.js`), Minor/Low, in the bug registry.
 
 ---
 
