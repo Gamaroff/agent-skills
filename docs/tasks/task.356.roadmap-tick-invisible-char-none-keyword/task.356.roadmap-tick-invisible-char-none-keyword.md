@@ -280,8 +280,8 @@ Narrow the class from `\p{Cf}` to the named five if a legitimate format characte
 **Gate Decision**: PASS
 
 ### QA Report
-- **Full Report**: [task.356.qa.1.roadmap-tick-invisible-char-none-keyword.md](./task.356.qa.1.roadmap-tick-invisible-char-none-keyword.md)
-- **Gate File**: [task.356.gate.1.roadmap-tick-invisible-char-none-keyword.yml](./task.356.gate.1.roadmap-tick-invisible-char-none-keyword.yml)
+- **Full Report**: [task.356.qa.2.roadmap-tick-invisible-char-none-keyword.md](./task.356.qa.2.roadmap-tick-invisible-char-none-keyword.md)
+- **Gate File**: [task.356.gate.2.roadmap-tick-invisible-char-none-keyword.yml](./task.356.gate.2.roadmap-tick-invisible-char-none-keyword.yml)
 
 ### Test Coverage Summary
 - **Tests Executed**: 86
@@ -290,7 +290,7 @@ Narrow the class from `\p{Cf}` to the named five if a legitimate format characte
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-No critical issues identified. The four Section 8 mutation proofs are each `covered`, and a 9-case security probe engages with 0 escapes. One pre-existing low finding (non-`Cf` default-ignorable characters such as U+034F are not folded) is routed to a follow-up.
+No critical issues identified. Cycle 2 confirms the 5c fix (Test H inputs are escapes, 0 literal format characters). One advisory cleanup: the U+FEFF comment at `roadmap-tick.js:827` (CR-1).
 
 <!-- change-log-start -->
 ## Change Log
@@ -303,4 +303,5 @@ No critical issues identified. The four Section 8 mutation proofs are each `cove
 | 2026-12-07 |  | Implemented — 5 files (engine, Test H, configuration reference, CHANGELOG, plan) plus 2 bundled copies; 1 test added | develop-task (inline) |
 | 2026-12-07 |  | QA gate PASS (100/100) — 0 findings | qa-task |
 | 2026-12-07 |  | QA findings fixed — 5c review PC-1 (Test H values as `\u{…}` escapes) and PC-2 (claim now true), 1 iteration | qa-fix |
+| 2026-12-07 |  | QA gate PASS (100/100) — 0 findings (1 advisory cleanup) | qa-task |
 <!-- change-log-end -->
