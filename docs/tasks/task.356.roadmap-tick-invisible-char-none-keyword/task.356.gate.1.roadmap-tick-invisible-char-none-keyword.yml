@@ -1,0 +1,59 @@
+schema: 2
+task: 'task.356.roadmap-tick-invisible-char-none-keyword'
+task_title: 'roadmap-tick refuses a none carrying an invisible character'
+gate: PASS
+status_reason: 'A none carrying a format (Cf) character is refused as usage under a run and under --check; 86/86 engine tests pass, all four task mutations turn red exactly the tests they name, and a 9-case security probe of the shipped CLI engages with 0 escapes. CI pending at review; graded once at finalise.'
+reviewer: 'QA Engineer'
+head: '00c266c75969e97632696b6ef829842d37eeb56e'
+updated: '2026-12-07T09:47:40Z'
+
+top_issues: []
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 86
+  phases_verified: '3/3'
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 9
+    escaped: 0
+    boundary: true
+    boundary_signals: ["refused","are refused"]
+    notes: 'cli: probe of shared/resources/roadmap-tick.js --check --change-log {input}: 8 hostile Cf-carrying values refused, the exact none accepted (verdict engages; record task.356.qa.1.security.run.json). The guard only refuses more inputs, before any read or write.'
+  performance:
+    status: PASS
+    notes: 'One regex replace over a short flag value; no performance bound claimed (P1).'
+  reliability:
+    status: PASS
+    notes: 'A refused value exits 2 before anything is read or written, under a run and under --check (Test H asserts the roadmap and a file named by the value are untouched).'
+  maintainability:
+    status: PASS
+    notes: 'One keyword fold beside the guard; the comment names the task and the fold; the two bundled copies match the source (bundle:check clean).'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'CR-1 (code review, low/medium, reproduced by QA, provenance pre-existing): a none carrying a non-Cf default-ignorable character (U+034F, U+FE0F, U+3164) is still read as a path. Identical on the base (trim().toLowerCase() fold) and outside the task scope, which names Cf. Follow-up: widen the fold to \p{Default_Ignorable_Code_Point}, or narrow the message and configuration wording from "invisible characters" to "format (Cf) characters".'
+      refs: ['shared/resources/roadmap-tick.js', 'docs/reference/configuration.md']
+      provenance: pre-existing
+      remedy: unverified
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []

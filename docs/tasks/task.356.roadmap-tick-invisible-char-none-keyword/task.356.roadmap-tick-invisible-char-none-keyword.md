@@ -270,6 +270,28 @@ Narrow the class from `\p{Cf}` to the named five if a legitimate format characte
 - task.343: `../task.343.roadmap-tick-padded-none-keyword/task.343.roadmap-tick-padded-none-keyword.md`
 
 ---
+
+## QA Testing Results
+
+**QA Status**: PASS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-07
+**Quality Score**: 100/100
+**Gate Decision**: PASS
+
+### QA Report
+- **Full Report**: [task.356.qa.1.roadmap-tick-invisible-char-none-keyword.md](./task.356.qa.1.roadmap-tick-invisible-char-none-keyword.md)
+- **Gate File**: [task.356.gate.1.roadmap-tick-invisible-char-none-keyword.yml](./task.356.gate.1.roadmap-tick-invisible-char-none-keyword.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 86
+- **Phases Verified**: 3/3
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+No critical issues identified. The four Section 8 mutation proofs are each `covered`, and a 9-case security probe engages with 0 escapes. One pre-existing low finding (non-`Cf` default-ignorable characters such as U+034F are not folded) is routed to a follow-up.
+
 <!-- change-log-start -->
 ## Change Log
 
@@ -279,4 +301,5 @@ Narrow the class from `\p{Cf}` to the named five if a legitimate format characte
 | 2026-12-07 | 1.1 | Review passed (9/10) — corrected mutation proof 4's red set (Test A stays green; Test B and the `--change-log none` ticks go red) and Q1's wording | review-task |
 | 2026-12-07 |  | Status → ready-for-development | review-task |
 | 2026-12-07 |  | Implemented — 5 files (engine, Test H, configuration reference, CHANGELOG, plan) plus 2 bundled copies; 1 test added | develop-task (inline) |
+| 2026-12-07 |  | QA gate PASS (100/100) — 0 findings | qa-task |
 <!-- change-log-end -->
