@@ -5,10 +5,10 @@ type: task
 description: "Widen the roadmap-tick --change-log keyword refusal so a none carrying a zero-width or other format character (U+200B and its kin) answers usage instead of being read as a file path."
 tags: [roadmap-tick, develop-next, change-log, input-guard]
 category: refactoring
-status: planned
+status: ready-for-development
 priority: Low
 created: 2026-12-06
-updated: 2026-12-06
+updated: 2026-12-07
 assignee:
 estimated_effort_hours: 2
 github_issue: 1034
@@ -16,7 +16,8 @@ github_issue: 1034
 
 # Technical Task: roadmap-tick refuses a none carrying an invisible character
 
-**Status:** Planned
+**Status:** Ready for Development
+**Review**: ✅ All review recommendations from `task.356.review.1.roadmap-tick-invisible-char-none-keyword.md` implemented 2026-12-07
 **GitHub Issue**: [#1034](https://github.com/Gamaroff/agent-skills/issues/1034)
 
 ---
@@ -171,7 +172,7 @@ None.
   1. Revert the fold to `trim().toLowerCase()`: Test H goes red, Test G stays green.
   2. Fold whitespace only (drop the `\p{Cf}` delete): Test H goes red.
   3. Refuse any value that contains a `Cf` character: the `hist​ory.md` control goes red.
-  4. Drop the `!== "none"` exactness: Test A and Test H go red, and the plain-`none` control goes red.
+  4. Drop the `!== "none"` exactness: Test B (`--change-log none` → `ticked-no-log`), Test H's plain-`none` control and every other test that ticks with `--change-log none` go red. Test A stays green: it holds only refusals, and they stay refused.
 
 ### Integration, Contract, Performance, Consumer Tests
 
@@ -192,7 +193,7 @@ None. The guard is one regex over a short string; no performance bound is claime
 
 ### Code Quality
 
-- [ ] Q1: each Section 8 mutation turns red only the tests it names, recorded in the QA report
+- [ ] Q1: each Section 8 mutation turns red the tests it names, with the red test names recorded in the QA report
 - [ ] Q2: `npm run bundle:check` is clean and `validate` is clean for `develop-next` and `develop-batch`
 - [ ] Q3: PR CI is green on the head
 
@@ -266,4 +267,6 @@ Narrow the class from `\p{Cf}` to the named five if a legitimate format characte
 | Date | Version | Description | Author |
 |------|---------|-------------|--------|
 | 2026-12-06 | 1.0 | Initial draft | create-task |
+| 2026-12-07 | 1.1 | Review passed (9/10) — corrected mutation proof 4's red set (Test A stays green; Test B and the `--change-log none` ticks go red) and Q1's wording | review-task |
+| 2026-12-07 |  | Status → ready-for-development | review-task |
 <!-- change-log-end -->
