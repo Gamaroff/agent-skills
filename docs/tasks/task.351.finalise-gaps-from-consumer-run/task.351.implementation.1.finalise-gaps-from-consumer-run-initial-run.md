@@ -1,0 +1,109 @@
+# Implementation Report: Close four /finalise gaps found running it in a large consumer monorepo
+
+**Task**: `task.351.finalise-gaps-from-consumer-run.md`
+**Run Number**: 1
+**Started**: 2026-12-07 11:25
+**Status**: In Progress
+**Report format**: 2
+
+---
+
+## Summary
+
+Run the remaining open work of task 351 (Phase 3, the probe engine's returns-the-offending-key predicate; Phase 4, finalise on Bitbucket without `gh`) and close its unmet success criteria. Phases 1, 2 and 2b shipped earlier, outside the pipeline.
+
+---
+
+## Pipeline Configuration
+
+| Setting             | Value                                                                      |
+| ------------------- | -------------------------------------------------------------------------- |
+| Feature branch base | develop                                                                    |
+| PR target           | develop                                                                    |
+| qa-planning gate    | skipped (auto)                                                             |
+| Task risk level     | medium                                                                     |
+| Pipeline mode       | standard                                                                   |
+| Always-load files   | 3 files — docs/architecture/concepts/coding-standards.md, docs/architecture/concepts/tech-stack.md, docs/architecture/concepts/source-tree.md |
+| Board status        | work-started: transitioned ✅                                              |
+
+---
+
+## Pipeline Progress
+
+| Step                       | Status     | Required Artifacts                                                     | Notes | Subagent summary ref | Completed (UTC) |
+| -------------------------- | ---------- | ---------------------------------------------------------------------- | ----- | -------------------- | --------------- |
+| 1. create-branch           | ✅ Done    | Branch `feature/task.351.*` exists in git                              | Branch created at `b9eed308e` | —                    | 2026-12-07T11:26Z |
+| 2. review-task             | ✅ Done    | `task.351.review.{N}.{name}.md` exists (or skip logged)                | READY TO IMPLEMENT 8/10; `task.351.review.1.finalise-gaps-from-consumer-run.md`; Planned → Ready for Development | —                    | 2026-12-07T11:29Z |
+| 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Inline (deviation logged); loop audit 21/21 `ready-for-review`; remote gate 9625/0; commits `9e9c59a5d`..`17f84319c` | —                    | 2026-12-07T12:14Z |
+| 4. create-pr               | ⏳ Pending | PR URL; issue comment posted                                           |       | —                    |                 |
+| 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.351.qa.{N}.*.md`; `task.351.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
+| 7. finalise                | ⏳ Pending | `task.351.dod.{N}.*.md`; task `status: accepted`                       |       | —                    |                 |
+| 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
+
+> The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
+>
+> `Completed (UTC)` is the moment the step's row went `✅` — `date -u +%Y-%m-%dT%H:%MZ` — written once by the Step Transition Protocol and never overwritten on resume (task.201). Leave it empty for a step that has not finished.
+
+---
+
+## Decisions Log
+
+### Pipeline Startup — 2026-12-07
+
+- Invoked by `/develop-next` (autonomous, `--defaults`); item T351, source `task-registry`.
+- Fresh start: no implementation report, no local `feature/task.351.*` branch; phases 1, 2 and 2b merged earlier through their own PRs (#1013, #1015, #1020).
+- Phase 0 run inline (no 0a-parallel agents dispatched). Lite-mode inputs derived from the document: `risk_level: medium` (not low/absent), 5 implementation phases, more than one module → `PIPELINE_MODE=standard`.
+- `pipeline-answers.js resolve`: 0 questions asked. Feature branch base: develop — source: recommended. PR target: develop — source: recommended. Mode: standard — source: detector. Skips: none. Refused: none.
+- qa-planning gate: skipped (auto — no prompt)
+- Always-load files resolved: 3 files — from `skills-config.yaml` `devLoadAlwaysFiles`.
+- Status `Planned` at start: Step 2 (`/review-task`) validates and promotes it.
+- Branch: `feature/task.351.finalise-gaps-from-consumer-run` from `develop`, pushed with tracking. Report stashed before branch creation, restored after.
+- Tracker: work-started comment `posted` on #1011; GitHub board: work-started → transitioned.
+
+### Step 2 — review-task
+
+- review-task output: Comprehensive report — required for pipeline audit trail. Review report: `task.351.review.1.finalise-gaps-from-consumer-run.md`.
+- review-task Step 8.5 auto-answered: Yes, apply all critical + important fixes — pipeline proceeds autonomously. Step 9 auto-answered: Yes, fixes complete. Planned promoted to Ready for Development by review-task.
+- Three scope decisions taken without a user, each the plan's recommended option, recorded as assumptions in the review: Phase 3 = adapter flags + `payload-key` sink; Phase 4 = `pr-read.sh` + `VCS` branch; CI reading 2 on a merged PR and the resolver's merged-PR body rung deferred to a follow-up task (both fail closed today).
+- Pre-pass Explore agents not dispatched; the architecture and codebase passes ran inline. Independent pre-pass review did not run.
+- Reviewed document committed: `committed` (`935f56259`). Review outcome comment skipped here — review-task reported `posted` (stage `review-task-1`).
+
+### Step 3 — develop
+
+- Pre-develop surface map: performed inline (no Explore agent dispatched); independent mapping did not run. ~14 files in `shared/resources/` (security-probe, corpus, pr-read, finalise-diff, AC prompt) and `skills/finalise/SKILL.md`.
+- No plan file exists for task 351.
+- **Step 3 inline — /develop not invoked: deviation.** The inline route's precondition (a `Plan file found:` entry and a surface map) was **not met**: no plan file exists. The task document's rewritten Phase 3/4 checklists (review 1) served as the plan. `/develop`'s Task Completion Checklist was satisfied item by item instead.
+- Planned/Draft gate: not reached (status was Ready for Development). High-risk gate: n/a (`risk_level: medium`).
+- Fast-gate precondition: `ci:fast` is defined (run through `npm run test:remote`).
+- Phase 1 residual: `criteria-drift.js` >1 MiB test added to `git-output-bounded.test.mjs`; mutation (drop `maxBuffer`) → red with `spawnSync git ENOBUFS`, restored → green.
+- Phase 3: `--refusal` / `--input-shape` on the JS form (CLI + library validation, record fields `refusal` / `input_shape`, non-default pair joins an unnamed control's key); `payload-key` sink (3 hostile, 6 legitimate). Mutations, each red then restored green: truthiness refusal; assigned `__proto__`; adapter dropped from the key. `security-probe.test.mjs` 352/352.
+- Phase 4: `pr-read.sh` → `PR_READ_STATE`, `PR_READ_MERGE_COMMIT` (new fields appended after the head branch; `-` placeholder keeps positions). Step 0b, Step 3a (new single PR read for the AC agent) and Step 6c read through `pr-read.sh`; AC prompt runs no `gh`. `finalise-diff.sh` merge-commit arm, restricted to a true two-parent merge of the PR head (a fast-forward's one-parent commit would read as its last commit only — decision taken here, recorded in the task). Mutations red then green: arm disabled; one-parent guard removed; Step 0b state read limited to GitHub; 6c head read back on `gh`; Step 3a `PR_BASE` dropped. Real `gh` checked against the new `--jq` expression on PR #1038.
+- Follow-up filed: task 357 (draft, registry row added, counter → 358): CI reading 2 and the body rung on a merged PR, plus bug mode's `finalise-dod-fix-evidence-prompt.md` PR read (still `gh`).
+- Performance 1: median per-pair ratio 0.955 (head/v0.74.0), 10 interleaved pairs; harness and result committed at `perf/` in the task directory.
+- First remote gate failed on `prettier --check` only (7 files); formatted and re-run. Second failed 1/9623: `unbound-default-reads` flagged `${PR_READ_VCS:-}` in two finalise blocks (writer is the sourced `pr_read`); default dropped. Third: 9625 pass, 0 fail.
+- Loop audit (Explore, iteration 1): `{"status":"ready-for-review","completed":21,"total":21}` → exit loop.
+- Committed in four commits: `9e9c59a5d` (criteria-drift test), `48daba70d` (Phase 3), `4ad949d51` (Phase 4), `17f84319c` (docs, task 357, perf record).
+
+---
+
+## Issues Log
+
+_Problems encountered and how they were resolved or escalated._
+
+---
+
+## QA Iteration History
+
+_Track each QA review/fix cycle._
+
+---
+
+## Completion
+
+**Finished**: {populated at end}
+**Final Status**: {Completed / Failed / Escalated}
+**Branch**: feature/task.351.finalise-gaps-from-consumer-run
+**PR**: {populated after Step 4}
+**QA Iterations**: {populated at end}
+**DoD Summary**: {populated after Step 7}
+**Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
