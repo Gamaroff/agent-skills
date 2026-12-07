@@ -229,14 +229,24 @@ DOC_KIND="{story | task | bug — the kind the Document-kind block resolved}"
 case "$DOC_FILE$DOC_KIND" in *'{'*) echo "HALT: DOC_FILE and DOC_KIND must be substituted into this block (an unsubstituted placeholder found)"; exit 1 ;; esac
 # The PR comes from the same resolver Step 3a uses; an unresolved PR is an answer (missing `pr`), not an error.
 PR_NUMBER=$(bash .agents/skills/finalise/references/resolve-pr-number.sh --doc "$DOC_FILE" --json | jq -r '.pr // empty')
-# State and review decision come from the host. pr-read.sh emits neither; a host without `gh` answers
+# The PR state comes from pr-read.sh on either forge (task 351): `gh` on GitHub, the REST API on
+# Bitbucket, chosen by `vcs`, never by whether `gh` is installed. Bitbucket's DECLINED / SUPERSEDED is
+# CLOSED here. The review decision is a GitHub read only; on Bitbucket, or a failed read, it stays
 # `unknown`, which the engine reports as unverifiable and never as missing.
 PR_STATE=unknown; REVIEW_DECISION=unknown
-if [ -n "$PR_NUMBER" ] && command -v gh >/dev/null 2>&1; then
-  if PR_VIEW=$(gh pr view "$PR_NUMBER" --json state,reviewDecision 2>/dev/null); then
-    PR_STATE=$(printf '%s' "$PR_VIEW" | jq -r '.state // "unknown"')
-    REVIEW_DECISION=$(printf '%s' "$PR_VIEW" | jq -r '.reviewDecision // "null"')
-    [ -n "$REVIEW_DECISION" ] || REVIEW_DECISION=null   # GitHub answers "" when no review is required
+if [ -n "$PR_NUMBER" ]; then
+  source .agents/skills/finalise/references/pr-read.sh || exit 1
+  if pr_read --pr "$PR_NUMBER"; then
+    case "$PR_READ_STATE" in
+      OPEN | MERGED | CLOSED) PR_STATE="$PR_READ_STATE" ;;
+      DECLINED | SUPERSEDED) PR_STATE=CLOSED ;;
+    esac
+  fi
+  if [ "$PR_READ_VCS" = github ] && command -v gh >/dev/null 2>&1; then
+    if PR_VIEW=$(gh pr view "$PR_NUMBER" --json reviewDecision 2>/dev/null); then
+      REVIEW_DECISION=$(printf '%s' "$PR_VIEW" | jq -r '.reviewDecision // "null"')
+      [ -n "$REVIEW_DECISION" ] || REVIEW_DECISION=null   # GitHub answers "" when no review is required
+    fi
   fi
 fi
 PRE_ARGS=(check --doc "$DOC_FILE" --kind "$DOC_KIND" --pr-state "$PR_STATE" --review-decision "$REVIEW_DECISION")
@@ -252,8 +262,8 @@ a pass. **The preflight informs; it never waives.** A missing gate is not made a
 named: the routes are to run the step that writes the input (`/qa-task`, `/review-pr`, the
 `/develop-bug` verify loop) or to record a `WAIVED` gate with `waiver.active: true` and a non-empty
 `waiver.approved_by`. It applies the rules Step 6 and Step 7 already apply, only earlier.
-`unverifiable` lines (the review decision or PR state on a host without `gh`) are reported and do not
-stop the run. When the PR is already merged and the document is a bug, the output also states the
+`unverifiable` lines (the review decision on Bitbucket, or a PR state the read could not reach) are
+reported and do not stop the run. When the PR is already merged and the document is a bug, the output also states the
 **post-merge route** that 6a follows.
 
 **Bug mode (`preconditions`):** run — the same block, `DOC_KIND` `bug`: no gate and no pr-review are
@@ -521,6 +531,26 @@ PR_JSON=$(bash .agents/skills/finalise/references/resolve-pr-number.sh --doc {st
 PR_NUMBER=$(printf '%s' "$PR_JSON" | jq -r '.pr // empty')
 PR_SOURCE=$(printf '%s' "$PR_JSON" | jq -r '.source // "none"')
 
+# The PR's state, base branch and review decision, read ONCE here on either forge and handed to the
+# AC agent, which runs no `gh` (task 351). The review decision is a GitHub read; on Bitbucket, or when
+# a read fails, it stays `unknown`. An empty PR_BASE means the read failed.
+PR_STATE=unknown; PR_BASE=""; PR_REVIEW_DECISION=unknown
+if [ -n "$PR_NUMBER" ]; then
+  source .agents/skills/finalise/references/pr-read.sh || exit 1
+  if pr_read --pr "$PR_NUMBER"; then
+    PR_BASE="$PR_READ_BASE"
+    case "$PR_READ_STATE" in
+      OPEN | MERGED | CLOSED) PR_STATE="$PR_READ_STATE" ;;
+      DECLINED | SUPERSEDED) PR_STATE=CLOSED ;;
+    esac
+  fi
+  if [ "$PR_READ_VCS" = github ] && command -v gh >/dev/null 2>&1 \
+     && RD=$(gh pr view "$PR_NUMBER" --json reviewDecision -q '.reviewDecision // ""' 2>/dev/null); then
+    PR_REVIEW_DECISION="${RD:-null}"   # GitHub answers "" when no review is required
+  fi
+fi
+printf '**PR state:** %s (base %s, review %s)\n' "$PR_STATE" "${PR_BASE:-unread}" "$PR_REVIEW_DECISION"
+
 # Story type
 STORY_TYPE=$(grep '^type:' {story-file} | awk '{print $(2)}' | tr -d '"')
 [ -z "$STORY_TYPE" ] && STORY_TYPE="task"
@@ -539,9 +569,11 @@ printf '**PR diff:** %s\n' "$DIFF_LINE"
 
 **The diff comes from `references/finalise-diff.sh`, never from `gh pr diff` alone or the last
 commit.** It diffs the merge base of the PR's base branch against the PR's head commit, on either
-forge, and asks the forge only when that head is not in this checkout or adds nothing (a merged
-PR); GitHub only. It writes the patch to `$DIFF_FILE` — without bundled `skills/*/references/`
-copies on `source=merge-base`, with them on `source=forge` — and every changed path, the copies
+forge. When that head is not in this checkout or adds nothing (a merged PR), it reads the PR's
+merge commit on either forge — a true merge of the PR head, in this checkout — and only then asks
+the forge, GitHub only (task 351). It writes the patch to `$DIFF_FILE` — without bundled
+`skills/*/references/` copies on `source=merge-base` and `source=merge-commit`, with them on
+`source=forge` — and every changed path, the copies
 included, NUL-delimited to `$DIFF_FILE.names`. When no
 change can be read it prints `unresolved: <reason>` and leaves both files empty; it never falls back
 to `HEAD~1`, which on PR #937 handed the agents 1 file of 250. The line it printed is `DIFF_LINE`:
@@ -707,7 +739,7 @@ as off would drop an opted-in repository's changelog check with no line saying w
 
 | Agent                | Prompt file                                    | Key substitutions                                            |
 | -------------------- | ---------------------------------------------- | ------------------------------------------------------------ |
-| 1. AC traceability   | `references/finalise-dod-ac-prompt.md`         | `<STORY_FILE>`, `<PR_NUMBER>`, `<STORY_TYPE>`, `<DIFF_FILE>`, `<DIFF_LINE>` (Step 3a's `$DIFF_LINE`), `<RERUN_SCOPE>` (Step 3a's `$RERUN_SCOPE`), `<RERUN_AT_HEAD>` (Step 3a's `run.json` path, or `none`) |
+| 1. AC traceability   | `references/finalise-dod-ac-prompt.md`         | `<STORY_FILE>`, `<PR_NUMBER>`, `<PR_STATE>`, `<PR_BASE>`, `<PR_REVIEW_DECISION>` (Step 3a's `$PR_STATE`, `$PR_BASE`, `$PR_REVIEW_DECISION`), `<STORY_TYPE>`, `<DIFF_FILE>`, `<DIFF_LINE>` (Step 3a's `$DIFF_LINE`), `<RERUN_SCOPE>` (Step 3a's `$RERUN_SCOPE`), `<RERUN_AT_HEAD>` (Step 3a's `run.json` path, or `none`) |
 | 2. Security review   | `references/finalise-dod-security-prompt.md`   | `<STORY_FILE>`, `<STORY_TYPE>`, `<DOD_N>` (Step 0's `$DOD_N`) |
 | 3. Compliance review | `references/finalise-dod-compliance-prompt.md` | `<STORY_FILE>`                                               |
 | 4. Docs & changelog  | `references/finalise-dod-docs-prompt.md`       | `<STORY_FILE>`, `<PR_NUMBER>`, `<STORY_TYPE>`, `<DIFF_FILE>`, `<CHANGELOG_ENFORCE>` |
@@ -2428,8 +2460,13 @@ standalone.
    : "${CI_HEAD_2:?HALT: bind CI_HEAD_2 from 6a (the commit just pushed) — never git rev-parse HEAD here}" "${PR_NUMBER:?HALT: bind PR_NUMBER from Step 3a}"
 
    # Confirm the PR head IS the commit just pushed — never gate one commit and read another.
-   PR_HEAD=$(gh pr view "$PR_NUMBER" --json headRefOid -q '.headRefOid' 2>/dev/null)   # Bitbucket: .source.commit.hash
-   [ "${PR_HEAD:0:12}" = "${CI_HEAD_2:0:12}" ] \
+   # Read through pr-read.sh on either forge (task 351): `gh` cannot address a Bitbucket PR. Its head
+   # may be 12 characters there, so the comparison is by that prefix. A failed read leaves PR_HEAD
+   # empty, and the comparison HALTs on it.
+   source .agents/skills/finalise/references/pr-read.sh || exit 1
+   PR_HEAD=""
+   pr_read --pr "$PR_NUMBER" && PR_HEAD="$PR_READ_HEAD"
+   [ -n "$PR_HEAD" ] && [ "${PR_HEAD:0:12}" = "${CI_HEAD_2:0:12}" ] \
      || { echo "HALT: PR head ${PR_HEAD:0:12} ≠ pushed acceptance head ${CI_HEAD_2:0:12}"; exit 1; }
 
    # Bounded poll, run in the BACKGROUND and read from a result file on a later turn. A push

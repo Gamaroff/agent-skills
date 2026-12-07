@@ -49,7 +49,7 @@ Run: `gh pr view <PR_NUMBER> --json state,reviewDecision,url 2>/dev/null`
 Read the file paths modified in the PR from `<DIFF_FILE>.names` (`tr '\0' '\n' < <DIFF_FILE>.names`),
 and their hunks from `<DIFF_FILE>`; the names list keeps bundled `skills/*/references/` copies, and
 the patch leaves them out only when `<DIFF_LINE>` (the line Step 3a's reader printed) starts
-`source=merge-base` (a `source=forge` patch keeps them). When the names list is empty or missing,
+`source=merge-base` or `source=merge-commit` (a `source=forge` patch keeps them). When the names list is empty or missing,
 the change could not be read (`<DIFF_LINE>` reads `unresolved: …`): every check that needs the diff is `FAIL` with the note "the
 change could not be read", never `PASS` or `NOT_APPLICABLE`. Then, for each check below, cite
 `path:line` — a check with no citation is `FAIL`, never `PASS`.
