@@ -387,6 +387,27 @@ None.
 
 ---
 
+## QA Testing Results
+
+**QA Status**: PASS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-07
+**Quality Score**: 100/100
+**Gate Decision**: PASS
+
+### QA Report
+- **Full Report**: [task.351.qa.1.finalise-gaps-from-consumer-run.md](./task.351.qa.1.finalise-gaps-from-consumer-run.md)
+- **Gate File**: [task.351.gate.1.finalise-gaps-from-consumer-run.yml](./task.351.gate.1.finalise-gaps-from-consumer-run.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 9625
+- **Phases Verified**: 5/5
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+No critical issues identified. Two advisory findings from the diff review: CR-1, a missed recovery when a merged PR's merge commit is not in the checkout (fails closed; routed to task 357), and CR-2, a cleanup in `security-probe.mjs`. Performance 1 re-measured at this head: median ratio 1.046.
+
 ## Change Log
 
 <!-- change-log-start -->
@@ -402,6 +423,7 @@ None.
 | 2026-12-07 | 1.6     | Review passed (8/10) — Phase 3 contract named (adapter flags + `payload-key` sink); Phase 4 rescoped onto `pr-read.sh` and `VCS`, the no-op `bitbucket-auth.sh` bullet dropped, two merged-PR items deferred; four success criteria made gradable; CHANGELOG and configuration.md named for Migration | review-task |
 | 2026-12-07 |         | Status → ready-for-development | review-task |
 | 2026-12-07 |         | Phases 3 and 4 done: `--refusal`/`--input-shape` and the `payload-key` sink; `pr-read.sh` state and merge commit, Step 0b, Step 3a and Step 6c through it, the AC prompt gh-free, `finalise-diff.sh`'s merge-commit arm; the `criteria-drift.js` >1 MiB test; CHANGELOG for all four phases; configuration.md row; follow-up task 357 filed; Status → ready-for-review | develop-task |
+| 2026-12-07 |         | QA gate PASS (100/100) — 0 blocking findings; 2 advisory (CR-1 routed to task 357, CR-2 cleanup) | qa-task |
 
 <!-- change-log-end -->
 
