@@ -37,8 +37,8 @@ Run the remaining open work of task 351 (Phase 3, the probe engine's returns-the
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Inline (deviation logged); loop audit 21/21 `ready-for-review`; remote gate 9625/0; commits `9e9c59a5d`..`17f84319c` | —                    | 2026-12-07T12:14Z |
 | 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #1039 → develop; #1011 comment `posted` | —                    | 2026-12-07T12:15Z |
 | 5–6. qa-task / qa-fix loop | ✅ Done    | `task.351.qa.{N}.*.md`; `task.351.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 1 cycle; gate PASS 100/100; PR review APPROVE (0 findings) | —                    | 2026-12-07T12:22Z |
-| 7. finalise                | ⏳ Pending | `task.351.dod.{N}.*.md`; task `status: accepted`                       |       | —                    |                 |
-| 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
+| 7. finalise                | ✅ Done    | `task.351.dod.{N}.*.md`; task `status: accepted`                       | dod.1 GAPS (#9); dod.2 ACCEPTED; acceptance `2edb1918f`; CI 1+2 SUCCESS; #1011 closed | —                    | 2026-12-07T13:45Z |
+| 8. commit-changes          | ✅ Done    | All artifacts committed and pushed                                     | Report-only commit, pushed | —                    | 2026-12-07T13:45Z |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
 >
@@ -103,11 +103,30 @@ Run the remaining open work of task 351 (Phase 3, the probe engine's returns-the
 - CI reading 1: PENDING @ `ad69619d7921` (`test` lane running). Action 2a: `ci-undecided`.
 - Decision: **GAPS**. Step 8a does not apply, because #9 is severity medium. The gap report is in the task body and the DoD file, the gaps PR comment is posted, and the lock is held at 7.
 
+### Step 7 — finalise (dod.2, resumed 2026-12-07)
+
+- Resume: the live lock was at step 7 and the gaps fix was document-only (`a15c65cb3`, qa.1 § Mutation proofs; `git diff --quiet f78b28ae9 -- shared/ skills/ evals/` exit 0), so the run kept the lock and re-ran `/finalise`. It did not re-enter QA, per the resume contract's `lock-present` route for a document-only fix. Before the working-tree probe, the two untracked handoff files (`task.351.handoff.{1,2}.*.md`) were moved aside to the session scratchpad, so they are not committed. No handoff file is tracked anywhere in the repository.
+- `push-held.sh --site finalise-entry` → `pushed` (`a15c65cb3`).
+- Preconditions `ok`. Record preflight is unchanged from dod.1. Re-run at head `not-configured`. Scope `scoped (prior-record)`: 4 re-judged (#5, #7, #8, #9), 8 carried.
+- AC: #5 and #9 re-judged PASS. #9 is held by all 21 members of the committed mutation-proof section. #7 and #8 were DEFERRED-CI, then graded PASS from CI reading 1, and AC_OVERALL re-folded to PASS. The AC YAML was extracted and verified (sha256 `83143de0155f…`). Security PASS: the dod.1 plan was `reusable`, 9 executed, 0 reproduced, 0 escapes. Compliance NOT_APPLICABLE. Docs PASS.
+- Decision: **ACCEPTED**. Acceptance commit `2edb1918f` (`docs(task.351): accept — DoD, sprint review; registry ticked`), pushed. 6b assertions OK. 6d: CHANGELOG cites (task 351).
+- CI reading 1: SUCCESS @ `a15c65cb3d52` (6 checks); CI reading 2: SUCCESS @ `2edb1918f650` (6 checks, after 60s)
+- DoD summary: `docs/tasks/task.351.finalise-gaps-from-consumer-run/task.351.dod.2.finalise-gaps-from-consumer-run.md`
+- Canonical PR summary posted: https://github.com/Gamaroff/agent-skills/pull/1039#issuecomment-7483930285
+- DoD body posted to PR — comment URL: https://github.com/Gamaroff/agent-skills/pull/1039#issuecomment-7483948645
+- Issue #1011: the Document link already pointed at `develop`. Tracker comment `posted`. Issue close confirmed `CLOSED`.
+- Board transition: `gh-stage.js --stage done` → `already` (the card was already in Done)
+- Registry: `registry-tick.js --stage` → `ticked` (`planned` → `accepted`), staged in the acceptance commit
+- Accept gap: the journal is empty, so there is no tracker debt.
+- Task completed
+
 ## Issues Log
 
 _Problems encountered and how they were resolved or escalated._
 
 - **Step 7 DoD gap: success criterion "Every new test is mutation-proved" (#9).** About 17 of the new tests have no committed mutation record naming the test that went red. The mutations run in Step 3 were recorded by the revert made ("assigned `__proto__`", "one-parent guard removed"), not by the test each one turned red. Several fail-closed controls have no recorded mutant at all: security-probe `:4794`, `:4809`, `:4826`; finalise-diff `:382`, `:430`; finalise-preconditions `:556`; the 6c GitHub and failed-read cases; `pr-read.test.sh` §8b. To close it, run one mutant per test and record the red test by name. If a test will not go red, that is a test defect, and the code fix re-enters QA at 5a.
+  **Resolved 2026-12-07:** the per-test proofs were recorded in qa.1 § Mutation proofs (`a15c65cb3`), and dod.2 graded #9 PASS.
+- **Skill-resolution check ran late on the resumed Step 7.** `skill-resolution.js check --name finalise` should run straight after the Skill load. It ran only after `/finalise` had finished, when `loaded` answered `not-recorded`. It answered `repo`, so the copy followed was this repository's. The record is now written.
 
 ---
 
@@ -129,10 +148,18 @@ _Track each QA review/fix cycle._
 
 ## Completion
 
-**Finished**: {populated at end}
-**Final Status**: {Completed / Failed / Escalated}
+**Finished**: 2026-12-07T13:45Z
+**Final Status**: Completed
 **Branch**: feature/task.351.finalise-gaps-from-consumer-run
 **PR**: https://github.com/Gamaroff/agent-skills/pull/1039
-**QA Iterations**: {populated at end}
-**DoD Summary**: {populated after Step 7}
-**Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
+**QA Iterations**: 1
+**DoD Summary**: docs/tasks/task.351.finalise-gaps-from-consumer-run/task.351.dod.2.finalise-gaps-from-consumer-run.md
+**Tracker debt**: none
+
+**Completion Summary:** The task implemented all four `/finalise` fixes:
+- bounded git reads (no `ENOBUFS` on large repositories), with a guard test;
+- an owner-deferral route for compliance checks through `deferrals.json`;
+- the probe engine's `--refusal non-null` / `--input-shape object-key` adapter, with a `payload-key` sink;
+- forge-neutral PR reads through `pr-read.sh` for Steps 0b, 3a and 6c, plus `finalise-diff.sh`'s merge-commit arm.
+
+One QA cycle passed (gate PASS 100/100), and the 5c review read APPROVE. The first `/finalise` run (dod.1) ended on one gap: per-test mutation records for criterion #9. The gap was closed with a document-only record of 21 named mutants, committed in qa.1. The second run (dod.2) accepted the task, and both CI readings were SUCCESS. Follow-up work for the merged-PR cases is filed as task 357.
