@@ -1,0 +1,61 @@
+schema: 2
+task: 'task.351.finalise-gaps-from-consumer-run'
+task_title: 'Close four /finalise gaps found running it in a large consumer monorepo'
+gate: PASS
+status_reason: 'All 13 applicable success criteria verified from evidence (tests, a measured probe run, a re-measured performance figure at this head). The diff review found one low-confidence robustness gap (fails closed) and one cleanup, both advisory.'
+reviewer: 'QA Engineer'
+head: '8650ed0a0c7f35fbdffcff1c94292f10dc982c58'
+updated: '2026-12-07T12:18:33Z'
+
+top_issues: []
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 9625
+  phases_verified: 5/5
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 9
+    escaped: 0
+    boundary: true
+    boundary_signals: ["never"]
+    notes: 'boundary: true. The Phase 3 refusal adapter was run against the payload-key corpus (security-probe.mjs, --refusal non-null --input-shape object-key, entry payload-key-control.mjs#offendingKey): 9 executed, 0 misjudged, 0 escaped; record task.351.qa.1.security.run.json. The default reading of the same control returns unverifiable, which is the defect the phase fixes. The finalise-diff.sh merge-commit guard (two parents, second parent = PR head) is a repo-state boundary held by five executed git-fixture tests, mutation-proven this cycle.'
+  performance:
+    status: PASS
+    notes: 'Re-measured at this head: finalise-rerun-scope.js merge median per-pair ratio 1.046 against v0.74.0 (10 interleaved pairs, load 4.7-5.2); the earlier pre-commit run read 0.955. Both runs, the command and uptime are in perf/result.md.'
+  reliability:
+    status: PASS
+    notes: 'Every new route fails closed: an unreadable PR, a one-parent merge, a merge commit not in the checkout and a mismatched second parent all read unresolved, never a guessed diff. CR-1 (advisory) is a missed recovery on one of those closed paths.'
+  maintainability:
+    status: PASS
+    notes: 'Executed-prose tests cut Steps 0b, 3a and 6c from SKILL.md. CR-2 (advisory cleanup): the JS-entry-only check for the new flags lives in three places.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'CR-1: when the PR is MERGED and its merge commit is not in the checkout, fetch origin/<base> and look again before falling through (finalise-diff.sh merge-commit arm). Fold into task 357, which already owns the merged-PR reads.'
+      refs: ['shared/resources/finalise-diff.sh']
+      remedy: unverified
+    - action: 'CR-2: compute one isJsEntry helper for --args-json, --refusal and --input-shape.'
+      refs: ['shared/resources/security-probe.mjs']
+      remedy: unverified
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []

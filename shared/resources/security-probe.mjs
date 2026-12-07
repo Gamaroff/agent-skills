@@ -83,6 +83,28 @@
  *                        entry form only: refused (exit 2, `bad-args`) with every
  *                        other form. Recorded as `args`. The engine never guesses
  *                        an argument; the caller states it
+ *   --refusal <null|non-null> the JS form's verdict direction (task 351): which
+ *                        return value means the export REFUSED the input.
+ *                        `null` (the default, today's reading): `null`,
+ *                        `undefined`, `false` or `{ ok: false }` is a refusal,
+ *                        anything else acceptance. `non-null`: for a predicate
+ *                        shaped `fn(value): string | null` that returns the
+ *                        offending key, or null when nothing was refused — any
+ *                        return other than `null` or `undefined` is a refusal,
+ *                        the empty string and `false` included. A throw is a
+ *                        refusal under both. The JS entry form only: refused
+ *                        (exit 2, `bad-refusal`) with every other form or value.
+ *                        Recorded as `refusal`
+ *   --input-shape <string|object-key> the JS form's argument shape (task 351).
+ *                        `string` (the default): the case's input is the
+ *                        argument. `object-key`: the argument is an object whose
+ *                        one own key is the case's input (`{ [input]: "x" }`,
+ *                        defined as an own property, so `__proto__` stays a key
+ *                        and never sets the prototype), for a payload predicate
+ *                        that judges key names. The JS entry form only: refused
+ *                        (exit 2, `bad-input-shape`) with every other form or
+ *                        value. Recorded as `input_shape`. Pair it with the
+ *                        `payload-key` sink
  *   --cases-file <path>  JSON array of cases, replacing the corpus for this run
  *   --fake-gh <dir>      a directory holding an executable `gh`, prepended to
  *                        PATH for every shell run (with FAKE_GH=1 in its env) so
@@ -477,9 +499,31 @@ async function run() {
     };
   }
 
+  // --input-shape object-key (task 351): the argument is an object whose one
+  // own key is the case's input. defineProperty, not an object literal or an
+  // assignment: assigning "__proto__" sets the prototype and leaves no key.
+  let arg = spec.input;
+  if (spec.inputShape === "object-key") {
+    arg = {};
+    Object.defineProperty(arg, String(spec.input), {
+      value: "x",
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+  }
+
   try {
     const extra = Array.isArray(spec.extraArgs) ? spec.extraArgs : [];
-    const returned = await fn(spec.input, ...extra);
+    const returned = await fn(arg, ...extra);
+    // --refusal non-null (task 351): a predicate shaped fn(value): string | null
+    // answers null for "nothing refused" and the offending key for a refusal,
+    // so any value other than null or undefined is a refusal: "" included,
+    // because the empty string can be the offending key.
+    if (spec.refusal === "non-null") {
+      const refused = returned !== null && returned !== undefined;
+      return { stage: "call", outcome: refused ? "rejected" : "accepted" };
+    }
     // A control "rejects" by throwing, or by answering with a value that means
     // "no". Returning null/undefined/false is the non-throwing rejection shape a
     // validator commonly uses; treating it as acceptance would score a working
@@ -1995,6 +2039,12 @@ export function unboundPlaceholders(block, slot) {
  *                                 required with cli:, a `bad-argv` decline with any other form
  * @param {Array} [spec.args]      fixed extra arguments appended after each case's input
  *                                 (task.131) — the JS form only, a `bad-args` decline otherwise
+ * @param {string} [spec.refusal]  `null` (default) or `non-null` — which return means
+ *                                 "refused" (task 351); the JS form only, a `bad-refusal`
+ *                                 decline otherwise
+ * @param {string} [spec.inputShape] `string` (default) or `object-key` — how the case's
+ *                                 input is passed (task 351); the JS form only, a
+ *                                 `bad-input-shape` decline otherwise
  * @param {string} [spec.slot]     the fence: form's placeholder token (task.180) — required
  *                                 with fence:, a `bad-slot` decline with any other form
  * @param {string[]} [spec.binds]  the fence: form's fixed placeholders, `token=value` each
@@ -2010,6 +2060,8 @@ export function runProbeSpec({
   fakeGh,
   argv,
   args,
+  refusal,
+  inputShape,
   slot,
   binds,
   fixtureSetup,
@@ -2064,6 +2116,10 @@ export function runProbeSpec({
     // The fixed extra arguments every JS call received after its input, or null
     // (task.131). Stated so the record says how the export was called.
     args: null,
+    // The JS form's verdict direction and argument shape (task 351), or null
+    // for the defaults. Stated so the record says how a return was read.
+    refusal: null,
+    inputShape: null,
     // The fence: form's placeholder token, or null (task.180).
     slot: null,
     // The fence: form's fixed placeholders `[{token, value}]`, or null (task.334).
@@ -2194,6 +2250,36 @@ export function runProbeSpec({
       return decline("bad-args", "--args-json must be a JSON array");
     }
     base.args = args;
+  }
+  // `refusal` and `inputShape` (task 351) — validated here for the reason
+  // `args` is: a library caller crosses this boundary. Only the JS runner reads
+  // a return value or builds the argument. The default value is stored as null,
+  // so a run that names the default records and keys exactly as one that
+  // names nothing.
+  for (const [value, flag, reason, allowed, field] of [
+    [refusal, "--refusal", "bad-refusal", ["null", "non-null"], "refusal"],
+    [
+      inputShape,
+      "--input-shape",
+      "bad-input-shape",
+      ["string", "object-key"],
+      "inputShape",
+    ],
+  ]) {
+    if (value === undefined || value === null) continue;
+    if (resolved.kind !== "js") {
+      return decline(
+        reason,
+        `${flag} applies to the JS entry form (path#export) only — the other forms do not call a function`,
+      );
+    }
+    if (!allowed.includes(value)) {
+      return decline(
+        reason,
+        `${flag} must be one of ${allowed.join(", ")} (got ${JSON.stringify(value)})`,
+      );
+    }
+    base[field] = value === allowed[0] ? null : value;
   }
   if (
     isCliForm &&
@@ -2811,6 +2897,9 @@ export function runProbeSpec({
                 // null when --args-json was not given; the runner's own
                 // Array.isArray default is the one place the fallback lives.
                 extraArgs: base.args,
+                // null for the defaults (task 351).
+                refusal: base.refusal,
+                inputShape: base.inputShape,
               },
         ),
         cwd: childCwd,
@@ -2979,6 +3068,8 @@ export function runProbeSpec({
     fakeGh: fakeGhDir,
     argv: template,
     args: base.args,
+    refusal: base.refusal,
+    inputShape: base.inputShape,
     slot: base.slot,
     binds: base.binds,
     fixtureSetup: base.fixtureSetup,
@@ -4956,7 +5047,18 @@ const controlKey = (c) => {
   // two --names against one entry were two controls the caller meant, and sink +
   // entry alone made the second replace the first. An UNNAMED JS control keeps
   // the bare key, so its entry-file name is the one it always had.
-  if (!isCli) return name !== null ? `${base}\u0000name:${name}` : base;
+  if (!isCli) {
+    if (name !== null) return `${base}\u0000name:${name}`;
+    // A non-default verdict direction or argument shape is part of how an
+    // unnamed JS control was called (task 351): two runs of one export that
+    // read its return differently are two controls. Both default → the bare
+    // key, so every existing entry-file name is unchanged. A record entry
+    // carries `input_shape`, a result `inputShape`: either is read.
+    const shape = c.input_shape ?? c.inputShape ?? null;
+    const refusal = c.refusal ?? null;
+    if (refusal === null && shape === null) return base;
+    return `${base}\u0000adapter:${refusal ?? "null"},${shape ?? "string"}`;
+  }
   if (name !== null) return `${base}\u0000name:${name}`;
   return Array.isArray(c.argv) ? `${base}\u0000${cliControlKey(c.argv)}` : base;
 };
@@ -5041,6 +5143,11 @@ export function toRecordEntry(result, { name, callSite } = {}) {
     argv: Array.isArray(result.argv) ? [...result.argv] : null,
     // The JS form's fixed extra arguments (task.131), or null.
     args: Array.isArray(result.args) ? [...result.args] : null,
+    // The JS form's verdict direction and argument shape (task 351), or null
+    // for the defaults — the record says how a return was read.
+    refusal: typeof result.refusal === "string" ? result.refusal : null,
+    input_shape:
+      typeof result.inputShape === "string" ? result.inputShape : null,
     // The fence: form's placeholder token (task.180), or null for every other
     // form. Part of an unnamed fence: control's key — see controlKey.
     slot: typeof result.slot === "string" ? result.slot : null,
@@ -5434,6 +5541,8 @@ const OPERAND_FLAGS = Object.freeze({
   "--fake-gh": "fakeGh",
   "--argv": "argv",
   "--args-json": "argsJson",
+  "--refusal": "refusal",
+  "--input-shape": "inputShape",
   "--slot": "slot",
   "--fixture-setup": "fixtureSetup",
   "--repo-root": "repoRoot",
@@ -5653,6 +5762,39 @@ export function main(argv = process.argv.slice(2)) {
     }
   }
 
+  // `--refusal` and `--input-shape` (task 351): ARGUMENT errors like
+  // --args-json's, exit 2 before any case runs or any record is touched.
+  for (const [value, flag, reason, allowed] of [
+    [opts.refusal, "--refusal", "bad-refusal", ["null", "non-null"]],
+    [
+      opts.inputShape,
+      "--input-shape",
+      "bad-input-shape",
+      ["string", "object-key"],
+    ],
+  ]) {
+    if (value === undefined) continue;
+    if (
+      isCliEntry ||
+      isFenceEntry ||
+      isShellArgvEntry ||
+      opts.entry.startsWith(ESLINT_PREFIX) ||
+      opts.entry.startsWith(SHELL_PREFIX) ||
+      opts.entry.startsWith(SHELL_FN_PREFIX)
+    ) {
+      process.stderr.write(
+        `${reason}: ${flag} applies to the JS entry form (path#export) only\n`,
+      );
+      return 2;
+    }
+    if (!allowed.includes(value)) {
+      process.stderr.write(
+        `${reason}: ${flag} must be one of ${allowed.join(", ")} (got ${value})\n`,
+      );
+      return 2;
+    }
+  }
+
   // The two refusals below are ARGUMENT errors that a `--json` caller must be
   // able to read: stderr carries the line, and under --json stdout carries
   // `{reason, detail}`. Both run before preflightRecord, so a run the engine
@@ -5707,6 +5849,8 @@ export function main(argv = process.argv.slice(2)) {
     fakeGh: opts.fakeGh,
     argv: opts.argv,
     args: extraArgs,
+    refusal: opts.refusal,
+    inputShape: opts.inputShape,
     slot: opts.slot,
     binds: opts.bind,
     fixtureSetup: opts.fixtureSetup,

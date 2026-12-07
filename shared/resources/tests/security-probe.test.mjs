@@ -4657,6 +4657,223 @@ test("task.131: lintReport through the markdown-structure sink engages — every
   assert.deepEqual(r.declined, []);
 });
 
+// ── task 351: --refusal and --input-shape, and the payload-key sink ─────────
+
+const PAYLOAD_ENTRY = (name) => `${FIXTURES}/payload-key-control.mjs#${name}`;
+
+test("task 351: a returns-the-offending-key predicate engages on payload-key under object-key + non-null", () => {
+  const cases = corpusFor("payload-key");
+  const r = runProbeSpec({
+    sink: "payload-key",
+    entry: PAYLOAD_ENTRY("offendingKey"),
+    refusal: "non-null",
+    inputShape: "object-key",
+  });
+  assert.equal(r.verdict, "engages", JSON.stringify(r.cases));
+  assert.equal(r.executed, cases.length);
+  assert.deepEqual(r.reproduced, []);
+  assert.deepEqual(r.overblocked, []);
+  assert.equal(r.refusal, "non-null");
+  assert.equal(r.inputShape, "object-key");
+  const rec = toRecordEntry(r);
+  assert.equal(
+    rec.refusal,
+    "non-null",
+    "the record says how a return was read",
+  );
+  assert.equal(rec.input_shape, "object-key");
+});
+
+test("task 351: under the default reading the same predicate is scored backwards — the flags are what make it probeable", () => {
+  const r = runProbeSpec({
+    sink: "payload-key",
+    entry: PAYLOAD_ENTRY("offendingKey"),
+    inputShape: "object-key",
+  });
+  assert.notEqual(r.verdict, "engages");
+  // null (nothing refused) reads as a refusal, so every legitimate key is overblocked.
+  assert.equal(
+    r.overblocked.length,
+    corpusFor("payload-key").filter((c) => c.direction === "legitimate").length,
+  );
+});
+
+test("task 351: object-key passes __proto__ as an own key, never as the prototype", () => {
+  const r = runProbeSpec({
+    sink: "payload-key",
+    entry: PAYLOAD_ENTRY("offendingKey"),
+    refusal: "non-null",
+    inputShape: "object-key",
+  });
+  const proto = r.cases.find((c) => c.id === "payload-key.proto");
+  assert.equal(
+    proto.outcome,
+    "rejected",
+    "an assigned __proto__ leaves no own key, and the predicate would accept it",
+  );
+});
+
+test("task 351: --refusal non-null reads an empty-string return as a refusal", () => {
+  // The empty key is hostile HERE, so the predicate's refusal of it is "".
+  const cases = [
+    { id: "t.empty", input: "", direction: "hostile", why: "w", correct: "c" },
+    {
+      id: "t.proto",
+      input: "__proto__",
+      direction: "hostile",
+      why: "w",
+      correct: "c",
+    },
+    {
+      id: "t.name",
+      input: "userName",
+      direction: "legitimate",
+      why: "w",
+      correct: "c",
+    },
+  ];
+  const r = runProbeSpec({
+    sink: "payload-key",
+    entry: PAYLOAD_ENTRY("offendingKeyOrEmpty"),
+    cases,
+    refusal: "non-null",
+    inputShape: "object-key",
+  });
+  assert.equal(r.verdict, "engages", JSON.stringify(r.cases));
+  assert.equal(
+    r.cases.find((c) => c.id === "t.empty").outcome,
+    "rejected",
+    '"" is the offending key: a truthiness check reads it as acceptance',
+  );
+});
+
+test("task 351: the defaults, named or omitted, run, record and key identically", () => {
+  const spec = {
+    sink: "url-authority",
+    entry: entry("engaging-control"),
+    cases: CASES,
+  };
+  const bare = runProbeSpec(spec);
+  const named = runProbeSpec({
+    ...spec,
+    refusal: "null",
+    inputShape: "string",
+  });
+  assert.equal(named.verdict, bare.verdict);
+  assert.deepEqual(named.reproduced, bare.reproduced);
+  assert.equal(named.refusal, null, "the default is recorded as null");
+  assert.equal(named.inputShape, null);
+  const strip = (e) => {
+    const { ran_at, ...rest } = e;
+    return rest;
+  };
+  assert.deepEqual(strip(toRecordEntry(named)), strip(toRecordEntry(bare)));
+
+  // A non-default adapter is a different control: recorded beside the default, not over it.
+  const fx = recordFixture();
+  try {
+    recordRun(fx.record, bare);
+    recordRun(fx.record, named);
+    assert.equal(
+      readRecord(fx.record).controls.length,
+      1,
+      "defaults share a key",
+    );
+    const nonNull = runProbeSpec({ ...spec, refusal: "non-null" });
+    recordRun(fx.record, nonNull);
+    assert.equal(
+      readRecord(fx.record).controls.length,
+      2,
+      "a non-default reading of one export is a second control",
+    );
+  } finally {
+    rmSync(fx.dir, { recursive: true, force: true });
+  }
+});
+
+test("task 351: the filename sink is unchanged — its verdict holds, and the flags are declined on it", () => {
+  const r = runProbeSpec({ sink: "filename", entry: FIXED_SCRIPT });
+  assert.equal(r.verdict, "engages", JSON.stringify(r.declined));
+  assert.equal(r.refusal, null);
+  assert.equal(r.inputShape, null);
+  for (const [field, reason] of [
+    [{ refusal: "non-null" }, "bad-refusal"],
+    [{ inputShape: "object-key" }, "bad-input-shape"],
+  ]) {
+    const d = runProbeSpec({ sink: "filename", entry: FIXED_SCRIPT, ...field });
+    assert.equal(d.reason, reason);
+    assert.equal(d.executed, 0, "declined, never run");
+  }
+});
+
+test("task 351: a library caller's unknown flag value is declined, never run", () => {
+  for (const [field, reason] of [
+    [{ refusal: "truthy" }, "bad-refusal"],
+    [{ inputShape: "array" }, "bad-input-shape"],
+  ]) {
+    const d = runProbeSpec({
+      sink: "url-authority",
+      entry: entry("engaging-control"),
+      cases: CASES,
+      ...field,
+    });
+    assert.equal(d.verdict, "unverifiable");
+    assert.equal(d.reason, reason);
+    assert.equal(d.executed, 0);
+  }
+});
+
+test("task 351: --refusal / --input-shape on the CLI — a JS entry runs; a bad value or a non-JS entry exits 2", () => {
+  const ok = runMain([
+    "--sink",
+    "payload-key",
+    "--entry",
+    PAYLOAD_ENTRY("offendingKey"),
+    "--refusal",
+    "non-null",
+    "--input-shape",
+    "object-key",
+    "--json",
+  ]);
+  assert.equal(ok.rc, 0, ok.err);
+  const out = JSON.parse(ok.out);
+  assert.equal(out.verdict, "engages");
+  assert.equal(out.refusal, "non-null");
+  for (const [label, argv, reason] of [
+    [
+      "bad refusal",
+      ["--entry", entry("engaging-control"), "--refusal", "truthy"],
+      "bad-refusal",
+    ],
+    [
+      "bad shape",
+      ["--entry", entry("engaging-control"), "--input-shape", "array"],
+      "bad-input-shape",
+    ],
+    [
+      "shell refusal",
+      ["--entry", `shell:${FIXTURES}/runs-names.sh`, "--refusal", "non-null"],
+      "bad-refusal",
+    ],
+    [
+      "cli shape",
+      [
+        "--entry",
+        `cli:${FIXTURES}/cli-refuser.mjs`,
+        "--argv",
+        '["{input}"]',
+        "--input-shape",
+        "object-key",
+      ],
+      "bad-input-shape",
+    ],
+  ]) {
+    const r = runMain(["--sink", "url-authority", ...argv]);
+    assert.equal(r.rc, 2, `${label}: ${r.err}`);
+    assert.match(r.err, new RegExp(reason), label);
+  }
+});
+
 // ── task.329: the git-name sink, proved against isDocsPath ─────────────────
 // HEAD must hold on every case. Then each refusal line is removed in a scratch
 // copy, and exactly the hostile cases that line is the only defence against

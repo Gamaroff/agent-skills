@@ -1,0 +1,303 @@
+{
+  "schema": 1,
+  "dod_n": 2,
+  "head": "a15c65cb3d52a1a03fbfca20c75b508d83662fb7",
+  "dirty_paths": [],
+  "document": "docs/tasks/task.351.finalise-gaps-from-consumer-run/task.351.finalise-gaps-from-consumer-run.md",
+  "result": {
+    "bytes": 13004,
+    "sha256": "83143de0155fc5db86dc976c739a36a53bd5ed716c7622a317d83a0fc717cfe6",
+    "verified": true
+  },
+  "scope": {
+    "mode": "scoped",
+    "reason": "prior-record",
+    "rejudged": 4,
+    "carried": 8
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "dbcb506ec41e70925a0347cca5e458165c8b4043fd63641b8889020bcc317111",
+      "status": "PASS",
+      "description": "rerun-scope merge and qa-read-back complete past 1 MiB; no unbounded git call",
+      "code_citation": "shared/resources/finalise-rerun-scope.js:264",
+      "test_citation": "shared/resources/tests/git-output-bounded.test.mjs:83",
+      "members": [
+        {
+          "member": "finalise-rerun-scope.js (merge, git ls-files)",
+          "evidence": "shared/resources/tests/git-output-bounded.test.mjs:83",
+          "status": "PASS"
+        },
+        {
+          "member": "qa-read-back.js via criteria-drift.js (the CLI it spawns)",
+          "evidence": "shared/resources/tests/git-output-bounded.test.mjs:124",
+          "status": "PASS"
+        },
+        {
+          "member": "every references/*.js git call (guard)",
+          "evidence": "shared/resources/tests/git-output-bounded.test.mjs:280",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "maxBuffer is set at finalise-rerun-scope.js:264, qa-read-back.js:92 and criteria-drift.js:186. Those files shipped in v0.75.0 and none is in this PR's names list; this PR adds the criteria-drift >1 MiB case (:124). The guard (:280) scans every git call in shared/resources. All of it runs in shared/resources/tests/*.test.mjs, which is in test:suite and runs on every PR via .github/workflows/test.yml:58."
+    },
+    {
+      "id": "#2",
+      "text_hash": "e786e58ad842e3d34c486aa0c481ca1429b455ce40aa695b1a7898a4a46d5ef7",
+      "status": "PASS",
+      "description": "Owner-recorded compliance deferral reads DEFERRED, never PASS; controls stay FAIL",
+      "code_citation": "skills/finalise/SKILL.md:1076",
+      "test_citation": "shared/resources/tests/finalise-deferral-match-compliance.test.mjs:126",
+      "members": [],
+      "non_member_fail": null,
+      "note": "SKILL.md:1076-1085 says only matched defers, every other answer stays FAIL, and a deferred check is 'not a PASS'; it renders as '**Deferred**: … deferred (owner, date, task)'. Tests: matched (:126); unlisted-check no-match (:144); wrong approver unapproved (:152); no approver (:160); Deferred line placed in the compliance append (:276); Step 3b.2 block run under bash and zsh, including the wrong-owner control (:356, :379). Phase 2 code shipped in #1015 and #1020; this PR adds the CHANGELOG entry."
+    },
+    {
+      "id": "#3",
+      "text_hash": "424cdb6ac631a12243f5595c1528429f8cec5b7b6b712c8756e2c9453d605a1e",
+      "status": "PASS",
+      "description": "Probe on string|null predicate: no false overblock on legitimate keys",
+      "code_citation": "shared/resources/security-probe.mjs:523",
+      "test_citation": "shared/resources/tests/security-probe.test.mjs:4664",
+      "members": [],
+      "non_member_fail": null,
+      "note": "--refusal non-null with --input-shape object-key over the payload-key sink (security-input-corpus.mjs:1463). The test asserts 'engages' with every legitimate key accepted. :4716 holds the empty-string-return case. The QA measured probe run executed 9 cases with 0 misjudged."
+    },
+    {
+      "id": "#4",
+      "text_hash": "9fe0f4d33da06a4c230744c18b8daf4d3e81ffe6e8adf0ac4d6d507fb9b16a83",
+      "status": "PASS",
+      "description": "/finalise on Bitbucket without gh resolves PR state, no hand-passed flags",
+      "code_citation": "skills/finalise/SKILL.md:232",
+      "test_citation": "evals/shared/tests/finalise-preconditions.test.mjs:519",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Step 0b reads the state through pr-read.sh, chosen by vcs (SKILL.md:232-245). The stub test cuts the block out of SKILL.md and runs it on a Bitbucket remote: no gh call, MERGED reads ok and DECLINED reads as pr-closed. evals/shared/tests/*.test.mjs is in test:suite."
+    },
+    {
+      "id": "#5",
+      "text_hash": "f343568f0fbd906a4f4ed46841867110a116da0616c919a32df0801ba5a79c8d",
+      "status": "PASS",
+      "description": "rerun-scope merge within 10% of v0.74.0, median of paired ratios",
+      "code_citation": "docs/tasks/task.351.finalise-gaps-from-consumer-run/task.351.qa.1.finalise-gaps-from-consumer-run.md:99",
+      "test_citation": "NOT_APPLICABLE: measured criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Re-judged. The bound is a median per-pair ratio of 1.10 or less. QA report :89-99 records 10 paired, interleaved runs with a median of 1.046. The command is at :86. The uptime readings before (:88, load 4.74) and after (:100, load 5.16) bracket the batch of about 4 s, so load is recorded for the whole batch rather than for each run. The figure was measured on 8650ed0a0 (:87), which is tree-equivalent to the head: finalise-delta.js docs-only --base 8650ed0a0 --head HEAD returned reason tree-equivalent, exit 0, with 13 docs-only paths. The QA report is committed at a15c65cb3."
+    },
+    {
+      "id": "#6",
+      "text_hash": "99e55cb133cc9a0b1d5e7e88c1830c0f79dae8096be0778914f0b2bfe5bcab4a",
+      "status": "PASS",
+      "description": "No extra network call when gh present (no curl on GitHub)",
+      "code_citation": "skills/finalise/SKILL.md:232",
+      "test_citation": "evals/shared/tests/finalise-preconditions.test.mjs:556",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The Step 0b block runs on a GitHub remote and asserts no curl call. The Step 6c and Step 3a GitHub cases in evals/shared/tests/finalise-6c-head-read.test.mjs assert the same."
+    },
+    {
+      "id": "#7",
+      "text_hash": "a043eed56df0c05d4358de5322530310a2999be73088059cd23ad5f52355839b",
+      "status": "PASS",
+      "description": "npm test and npm run ci:fast pass",
+      "code_citation": ".github/workflows/test.yml:55",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ a15c65cb3d52a1a03fbfca20c75b508d83662fb7 — CI-state criterion. CI must be green on the head's test workflow: ci:fast (format:check, then npm test) at test.yml:55 and :58. RERUN_AT_HEAD is none, so /finalise Step 6 grades this from CI.",
+      "ci_reading": "CI reading 1: SUCCESS @ a15c65cb3d52a1a03fbfca20c75b508d83662fb7"
+    },
+    {
+      "id": "#8",
+      "text_hash": "13671ee2c0c0b9c2d2c4352ff66617ca86c98facd29bfbfe45e3e0310bf6ebd1",
+      "status": "PASS",
+      "description": "npm run bundle -- --check reports 0 problems",
+      "code_citation": ".github/workflows/validate.yml:128",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ a15c65cb3d52a1a03fbfca20c75b508d83662fb7 — CI-state criterion. The bundle check (bundle_skill.py --check, validate.yml:128) must pass in the pull_request validate workflow on the head. No run at the head is recorded. Graded from CI by /finalise Step 6.",
+      "ci_reading": "CI reading 1: SUCCESS @ a15c65cb3d52a1a03fbfca20c75b508d83662fb7"
+    },
+    {
+      "id": "#9",
+      "text_hash": "bb1ff386216797b59a1c76106a0c953d5dd55ada513b684ff3120cf0a3a55880",
+      "status": "PASS",
+      "description": "Every new test is mutation-proved",
+      "code_citation": "docs/tasks/task.351.finalise-gaps-from-consumer-run/task.351.qa.1.finalise-gaps-from-consumer-run.md:231",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "git-output-bounded: criteria-drift >1 MiB (:124)",
+          "evidence": "docs/tasks/task.351.finalise-gaps-from-consumer-run/task.351.implementation.1.finalise-gaps-from-consumer-run-initial-run.md:78",
+          "status": "PASS"
+        },
+        {
+          "member": "security-probe: --refusal non-null empty-string return (:4716)",
+          "evidence": "docs/tasks/task.351.finalise-gaps-from-consumer-run/task.351.qa.1.finalise-gaps-from-consumer-run.md:258",
+          "status": "PASS"
+        },
+        {
+          "member": "finalise-diff: merged Bitbucket PR read from merge commit (:304, plus 7 more red)",
+          "evidence": "docs/tasks/task.351.finalise-gaps-from-consumer-run/task.351.qa.1.finalise-gaps-from-consumer-run.md:186",
+          "status": "PASS"
+        },
+        {
+          "member": "finalise-preconditions: Step 0b Bitbucket, no gh (:519)",
+          "evidence": "docs/tasks/task.351.finalise-gaps-from-consumer-run/task.351.qa.1.finalise-gaps-from-consumer-run.md:279",
+          "status": "PASS"
+        },
+        {
+          "member": "security-probe: payload-key engages (:4664)",
+          "evidence": "docs/tasks/task.351.finalise-gaps-from-consumer-run/task.351.qa.1.finalise-gaps-from-consumer-run.md:258",
+          "status": "PASS"
+        },
+        {
+          "member": "security-probe: default reading scored backwards (:4687)",
+          "evidence": "docs/tasks/task.351.finalise-gaps-from-consumer-run/task.351.qa.1.finalise-gaps-from-consumer-run.md:259",
+          "status": "PASS"
+        },
+        {
+          "member": "security-probe: __proto__ own key (:4701)",
+          "evidence": "docs/tasks/task.351.finalise-gaps-from-consumer-run/task.351.qa.1.finalise-gaps-from-consumer-run.md:260",
+          "status": "PASS"
+        },
+        {
+          "member": "security-probe: defaults named or omitted identical (:4750)",
+          "evidence": "docs/tasks/task.351.finalise-gaps-from-consumer-run/task.351.qa.1.finalise-gaps-from-consumer-run.md:261",
+          "status": "PASS"
+        },
+        {
+          "member": "security-probe: filename sink unchanged, flags declined (:4794)",
+          "evidence": "docs/tasks/task.351.finalise-gaps-from-consumer-run/task.351.qa.1.finalise-gaps-from-consumer-run.md:262",
+          "status": "PASS"
+        },
+        {
+          "member": "security-probe: library unknown flag declined (:4809)",
+          "evidence": "docs/tasks/task.351.finalise-gaps-from-consumer-run/task.351.qa.1.finalise-gaps-from-consumer-run.md:263",
+          "status": "PASS"
+        },
+        {
+          "member": "security-probe: CLI flags, bad value / non-JS entry exit 2 (:4826)",
+          "evidence": "docs/tasks/task.351.finalise-gaps-from-consumer-run/task.351.qa.1.finalise-gaps-from-consumer-run.md:264",
+          "status": "PASS"
+        },
+        {
+          "member": "finalise-diff: merged GitHub PR from merge commit (:351)",
+          "evidence": "docs/tasks/task.351.finalise-gaps-from-consumer-run/task.351.qa.1.finalise-gaps-from-consumer-run.md:270",
+          "status": "PASS"
+        },
+        {
+          "member": "finalise-diff: merge commit not here stays unresolved (:382)",
+          "evidence": "docs/tasks/task.351.finalise-gaps-from-consumer-run/task.351.qa.1.finalise-gaps-from-consumer-run.md:271",
+          "status": "PASS"
+        },
+        {
+          "member": "finalise-diff: fast-forward never a merge commit (:406)",
+          "evidence": "docs/tasks/task.351.finalise-gaps-from-consumer-run/task.351.qa.1.finalise-gaps-from-consumer-run.md:272",
+          "status": "PASS"
+        },
+        {
+          "member": "finalise-diff: OPEN Bitbucket PR adding nothing stays unresolved (:430)",
+          "evidence": "docs/tasks/task.351.finalise-gaps-from-consumer-run/task.351.qa.1.finalise-gaps-from-consumer-run.md:273",
+          "status": "PASS"
+        },
+        {
+          "member": "finalise-preconditions: Step 0b GitHub, no curl (:556)",
+          "evidence": "docs/tasks/task.351.finalise-gaps-from-consumer-run/task.351.qa.1.finalise-gaps-from-consumer-run.md:280",
+          "status": "PASS"
+        },
+        {
+          "member": "finalise-6c-head-read: 6c Bitbucket match / mismatch tests",
+          "evidence": "docs/tasks/task.351.finalise-gaps-from-consumer-run/task.351.qa.1.finalise-gaps-from-consumer-run.md:281",
+          "status": "PASS"
+        },
+        {
+          "member": "finalise-6c-head-read: 6c GitHub no curl",
+          "evidence": "docs/tasks/task.351.finalise-gaps-from-consumer-run/task.351.qa.1.finalise-gaps-from-consumer-run.md:283",
+          "status": "PASS"
+        },
+        {
+          "member": "finalise-6c-head-read: 6c failed read HALTs",
+          "evidence": "docs/tasks/task.351.finalise-gaps-from-consumer-run/task.351.qa.1.finalise-gaps-from-consumer-run.md:284",
+          "status": "PASS"
+        },
+        {
+          "member": "finalise-6c-head-read: Step 3a Bitbucket / GitHub",
+          "evidence": "docs/tasks/task.351.finalise-gaps-from-consumer-run/task.351.qa.1.finalise-gaps-from-consumer-run.md:285",
+          "status": "PASS"
+        },
+        {
+          "member": "pr-read.test.sh §8b: state and merge commit on both forges (5 cases, :173)",
+          "evidence": "docs/tasks/task.351.finalise-gaps-from-consumer-run/task.351.qa.1.finalise-gaps-from-consumer-run.md:292",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "PASS from merged members (21 counted)"
+    },
+    {
+      "id": "#10",
+      "text_hash": "423361feff867466d149127cb17bab215412096798dfd8d550f15600bc08cb79",
+      "status": "PASS",
+      "description": "No consumer action beyond setup-consumer.sh --update",
+      "code_citation": "docs/reference/configuration.md:305",
+      "test_citation": "shared/resources/tests/security-probe.test.mjs:4750",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The new probe flags are optional, and their defaults behave identically whether named or omitted (:4750). The new pr-read.sh fields are appended last, so older fields keep their positions (pr-read.test.sh:173 §8b, 'absent fields never shift the rest'). finalise.deferralApprover is optional and fails closed when absent (configuration.md:305). No config key is required and no file format changed."
+    },
+    {
+      "id": "#11",
+      "text_hash": "781bd72db19057d32b42eb38d517a80a9463bd11ca3558216a5cb2586cca6d41",
+      "status": "PASS",
+      "description": "CHANGELOG [Unreleased] records each of the four fixes",
+      "code_citation": "CHANGELOG.md:80",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [
+        {
+          "member": "Phase 1 bounded git reads (ENOBUFS)",
+          "evidence": "CHANGELOG.md:80",
+          "status": "PASS"
+        },
+        {
+          "member": "Phase 2 compliance deferral",
+          "evidence": "CHANGELOG.md:87",
+          "status": "PASS"
+        },
+        {
+          "member": "Phase 3 probe refusal adapter + payload-key sink",
+          "evidence": "CHANGELOG.md:9",
+          "status": "PASS"
+        },
+        {
+          "member": "Phase 4 /finalise on Bitbucket without gh",
+          "evidence": "CHANGELOG.md:18",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "All four entries sit under [Unreleased] (lines 5-154) and each cites task 351 with its phase. Lines :80 and :87 note the fix shipped in v0.75.0 without an entry. changelog-cites.test.mjs exercises the script on fixtures only and does not pin this file. The QA run of changelog-cites.sh task.351 reported 'cites'."
+    },
+    {
+      "id": "#12",
+      "text_hash": "d0c6c2a99d3cdede8e801d2383753a8705272188739fe93c7cfe539b16835d73",
+      "status": "PASS",
+      "description": "Deferral record's new key documented where deferrals.json is documented",
+      "code_citation": "docs/reference/configuration.md:305",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The finalise.deferralApprover row now says the compliance check case id is derived from area and check (gdpr.right-to-delete) and is recorded in deferrals.json (Step 3b.2, task 351). This is the place the criterion names."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "#5",
+      "note": "Load is recorded as one uptime reading before the batch and one after it (qa.1 :88, :100), not one per run. The batch lasted about 4 s, so the 1-minute load average covers every run, and I graded it PASS on that basis. A stricter reading of 'each with its load recorded' would ask for a reading per run."
+    }
+  ]
+}

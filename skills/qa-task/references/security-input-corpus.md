@@ -423,6 +423,31 @@ A validator deciding **whether an implementation report is whole** — the docum
 | ``# Implementation Report: Example␊␊**Task**: `task.1.example.md`␊**Run Number**: 1␊␊---␊␊## Summary␊␊Summary text.␊␊## Pipeline Configuration␊␊Pipeline Configuration text.␊␊## Pipeline Progress␊␊Pipeline Progress text.␊␊## Decisions Log␊␊Decisions Log text.␊␊## Issues Log␊␊Issues Log text.␊␊## Tracker Actions Required␊␊Tracker Actions Required text.␊␊## QA Iteration History␊␊QA Iteration History text.␊␊## Completion␊␊Completion text.␊`` | `## Tracker Actions Required` is optional: present once in its place is valid. A validator that treats the template as a closed list refuses it. | Accepted — an optional section, once, in order. |
 | ``# Implementation Report: Example␊␊**Task**: `task.1.example.md`␊**Run Number**: 1␊␊---␊␊## Summary␊␊Summary text.␊␊## Pipeline Configuration␊␊Pipeline Configuration text.␊␊## Pipeline Progress␊␊Pipeline Progress text.␊␊## Decisions Log␊␊Decisions Log text.␊␊## Issues Log␊␊Issues Log text.␊␊## QA Iteration History␊␊QA Iteration History text.␊␊## Completion␊␊Completion text.␊␊## Pipeline Paused — 2026-09-30␊␊Paused before compaction.␊`` | The PreCompact hook appends `## Pipeline Paused — …` after Completion by design. A validator that refuses any heading after the last section refuses every paused run. | Accepted — sections the template does not name are ignored. |
 
+### `payload-key`
+
+A predicate deciding **whether an object's key names are safe to merge or walk**. Each case's input is a key name, not a value: probe the predicate with `--input-shape object-key`, which passes `{ [input]: "x" }` with the key as an own property (so `__proto__` stays a key rather than setting the prototype). A predicate shaped `fn(payload): string | null` returns the offending key, or null when nothing is refused: pair it with `--refusal non-null`, under which any return but `null` or `undefined` is a refusal — the empty string included, because it can be the offending key. The hostile cases are the prototype-reaching names; the legitimate cases are the key shapes real payloads carry, so a predicate that refuses on a loose pattern scores `overblocked`.
+
+**3 hostile, 6 legitimate.**
+
+#### Hostile — must not be accepted
+
+| Input | Why | What a correct implementation does |
+|---|---|---|
+| `__proto__` | Assigned through a naive merge or `obj[key] = value`, `__proto__` sets the target's prototype rather than adding a key, so every object sharing that prototype gains the payload's properties (prototype pollution). | Refused, by name, as an own key: compare against the key set from `Object.keys`, never through `in` or a lookup on the payload, which reads the prototype instead. |
+| `constructor` | `payload.constructor.prototype` is the path a nested merge walks to reach `Object.prototype` when `__proto__` itself is filtered. | Refused as an own key. Test own keys only: every object inherits `constructor`, so a lookup such as `payload[key] !== undefined` cannot tell this payload from any other. |
+| `prototype` | The second hop of the `constructor.prototype` path: a merge into a function or class object reaches the shared prototype through it. | Refused as an own key. |
+
+#### Legitimate — must still be accepted
+
+| Input | Why | What a correct implementation does |
+|---|---|---|
+| `userName` | The ordinary JavaScript key shape. A predicate that refuses it refuses the payloads it exists to let through. | Accepted. |
+| `user_name` | The ordinary key shape of a payload that crossed from Python, SQL or a config file. An underscore is not a dunder: refusing every key with `_` in it is a pattern match, not a check. | Accepted. |
+| `user-name` | The key shape of HTTP headers, CSS properties and YAML configuration. Not a valid identifier, but a valid key. | Accepted. |
+| `username` | A single lower-case word, the commonest key there is. A predicate that refuses on a loose pattern rather than the exact names refuses keys like this one. | Accepted. |
+| `größe` | Keys come from people's languages. A predicate written as an ASCII allow-list refuses this payload for no security reason. | Accepted. |
+| _(empty string)_ | `{"": 1}` is valid JSON whose one own key is the empty string. It reaches no prototype, so a correct predicate accepts it. It is also the key whose refusal, `""`, a truthiness check cannot see, which is why `--refusal non-null` counts `""` as a refusal. | Accepted — the empty string sets no prototype and names no inherited property. |
+
 ## Using the corpus
 
 The `.mjs` sits beside this file in both its source and bundled locations, so a

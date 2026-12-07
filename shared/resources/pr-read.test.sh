@@ -170,6 +170,40 @@ else
   fail "GitHub, --pr: head branch read from headRefName" "got $OUT / $(cat "$TMPROOT/curl.log")"
 fi
 
+# ── 8b. State and merge commit (task 351): read on both forges; absent fields never shift the rest ──
+# read_state CONFIG STATUS BODY [args...] — prints "rc|head-branch|state|merge"
+read_state() {
+  local cfg="$1" st="$2" body="$3"; shift 3
+  printf '%s' "$body" > "$TMPROOT/body.json"
+  : > "$TMPROOT/curl.log"
+  ( cd "$REPO" && export PATH="$FAKEBIN:$PATH" SKILLS_CONFIG_FILE="$cfg" BITBUCKET_ACCESS_TOKEN=t \
+      FAKE_CURL_LOG="$TMPROOT/curl.log" FAKE_CURL_BODY="$TMPROOT/body.json" FAKE_CURL_STATUS="$st" \
+      FAKE_GH_LINE="${FAKE_GH_LINE:-}"
+    # shellcheck source=pr-read.sh
+    source "$LIB"
+    pr_read "$@"; rc=$?
+    printf '%s|%s|%s|%s' "$rc" "$PR_READ_HEAD_BRANCH" "$PR_READ_STATE" "$PR_READ_MERGE_COMMIT" )
+}
+OUT=$(read_state "$TMPROOT/bb.yaml" 200 '{"id": 601, "state": "MERGED", "merge_commit": {"hash": "fedcba987654"}, "source": {"branch": {"name": "feature/x"}, "commit": {"hash": "abcdef123456"}}, "destination": {"branch": {"name": "develop"}}}' --pr 601)
+[ "$OUT" = "0|feature/x|MERGED|fedcba987654" ] && pass "Bitbucket, merged PR: state and merge commit read" \
+  || fail "Bitbucket, merged PR: state and merge commit read" "got $OUT"
+OUT=$(read_state "$TMPROOT/bb.yaml" 200 '{"id": 601, "state": "MERGED", "merge_commit": {"hash": "fedcba987654"}, "source": {"commit": {"hash": "abcdef123456"}}, "destination": {"branch": {"name": "develop"}}}' --pr 601)
+[ "$OUT" = "0||MERGED|fedcba987654" ] && pass "Bitbucket, no source branch: state and merge commit stay in place" \
+  || fail "Bitbucket, no source branch: state and merge commit stay in place" "got $OUT"
+OUT=$(read_state "$TMPROOT/bb.yaml" 200 '{"id": 601, "state": "OPEN", "merge_commit": null, "source": {"branch": {"name": "feature/x"}, "commit": {"hash": "abcdef123456"}}, "destination": {"branch": {"name": "develop"}}}' --pr 601)
+[ "$OUT" = "0|feature/x|OPEN|" ] && pass "Bitbucket, open PR: merge commit empty, read succeeds" \
+  || fail "Bitbucket, open PR: merge commit empty, read succeeds" "got $OUT"
+OUT=$(FAKE_GH_LINE="7 $(printf 'a%.0s' $(seq 40)) main feature/y MERGED $(printf 'b%.0s' $(seq 40))" read_state "$TMPROOT/gh.yaml" 200 '' --pr 7)
+if [ "$OUT" = "0|feature/y|MERGED|$(printf 'b%.0s' $(seq 40))" ] && grep -q 'state,mergeCommit' "$TMPROOT/curl.log" \
+   && [ "$(grep -vc '^gh ' "$TMPROOT/curl.log")" = 0 ]; then
+  pass "GitHub, merged PR: state and merge commit read through gh, curl never called"
+else
+  fail "GitHub, merged PR: state and merge commit read through gh, curl never called" "got $OUT / $(cat "$TMPROOT/curl.log")"
+fi
+OUT=$(FAKE_GH_LINE="7 $(printf 'a%.0s' $(seq 40)) main feature/y OPEN -" read_state "$TMPROOT/gh.yaml" 200 '' --pr 7)
+[ "$OUT" = "0|feature/y|OPEN|" ] && pass "GitHub, open PR: the '-' placeholder reads as an empty merge commit" \
+  || fail "GitHub, open PR: the '-' placeholder reads as an empty merge commit" "got $OUT"
+
 # ── 9. zsh: macOS logins are zsh, and Step 8 sources this into the caller's shell. zsh ties `path`
 #    to PATH and reserves `status`; a local named either breaks the read only there. ──
 if command -v zsh >/dev/null 2>&1; then

@@ -1,0 +1,14 @@
+[
+  {
+    "argv": [
+      "--sink",
+      "payload-key",
+      "--entry",
+      "shared/resources/tests/fixtures/security-probe/payload-key-control.mjs#offendingKey",
+      "--refusal",
+      "non-null",
+      "--input-shape",
+      "object-key"
+    ]
+  }
+]

@@ -16,6 +16,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -369,7 +370,10 @@ function step0bBlock() {
   return SKILL_TEXT.slice(start, end + 1);
 }
 
-function runStep0b(t, { files, kind = "task", docName = TASK, ghBody }) {
+function runStep0b(
+  t,
+  { files, kind = "task", docName = TASK, ghBody, vcs = "github", bbPr = null },
+) {
   const root = makeConsumerRoot(REPO_ROOT, "finalise-step0b-");
   const dir = path.join(root, "docs", "tasks", "task.9.fx");
   mkdirSync(dir, { recursive: true });
@@ -377,11 +381,30 @@ function runStep0b(t, { files, kind = "task", docName = TASK, ghBody }) {
     writeFileSync(path.join(dir, name), text);
   writeFileSync(
     path.join(root, "skills-config.yaml"),
-    "vcs: github\ntracker: github\n",
+    `vcs: ${vcs}\ntracker: github\n`,
   );
   const stubDir = mkdtempSync(path.join(tmpdir(), "finalise-step0b-gh-"));
   t.after(() => rmSync(stubDir, { recursive: true, force: true }));
   const { bin } = ghStub(stubDir, ghBody);
+  // Every curl call is logged; on Bitbucket the stub answers with bbPr (task 351).
+  const curlLog = path.join(stubDir, "curl.log");
+  const bbBody = path.join(stubDir, "bb.json");
+  writeFileSync(bbBody, JSON.stringify(bbPr ?? {}));
+  writeFileSync(
+    path.join(bin, "curl"),
+    `#!/bin/sh\necho "curl $*" >> "${curlLog}"\nout=""\nwhile [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift 2 ;; *) shift ;; esac; done\n[ -n "$out" ] && cat "${bbBody}" > "$out"\nprintf 200\n`,
+    { mode: 0o755 },
+  );
+  if (vcs === "bitbucket") {
+    const g = (...a) =>
+      spawnSync("git", a, {
+        cwd: root,
+        encoding: "utf8",
+        env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null" },
+      });
+    g("init", "-q", "-b", "feature/x");
+    g("remote", "add", "origin", "git@bitbucket.org:acme/wallet.git");
+  }
   const script = step0bBlock()
     .replace(/^DOC_FILE="\{[^\n]*$/m, `DOC_FILE="${path.join(dir, docName)}"`)
     .replace(/^DOC_KIND="\{[^\n]*$/m, `DOC_KIND="${kind}"`);
@@ -389,20 +412,37 @@ function runStep0b(t, { files, kind = "task", docName = TASK, ghBody }) {
     input: script,
     encoding: "utf8",
     cwd: root,
-    env: { PATH: `${bin}:${process.env.PATH}`, HOME: process.env.HOME },
+    env: {
+      PATH: `${bin}:${process.env.PATH}`,
+      HOME: process.env.HOME,
+      CI: "true",
+      GIT_CONFIG_GLOBAL: "/dev/null",
+      ...(vcs === "bitbucket" ? { BITBUCKET_ACCESS_TOKEN: "t" } : {}),
+    },
   });
+  const read = (f) => (existsSync(f) ? readFileSync(f, "utf8") : "");
+  r.curlCalls = read(curlLog).split("\n").filter(Boolean);
+  r.ghCalls = read(path.join(bin, "..", "gh.argv"))
+    .split("\n")
+    .filter(Boolean);
   return r;
 }
 
-// `gh pr view --json …` (no number) is the branch rung; `gh pr view 650 --json state,reviewDecision`
-// is the block's own call.
+// `gh pr view --json …` (no number) is the branch rung; `gh pr view 650 --json …,state,mergeCommit`
+// is pr-read.sh's state read (task 351), and `gh pr view 650 --json reviewDecision` the block's own.
+// The stub ignores --jq, so it prints what the real `--jq` would.
 const ghMerged = (reviewDecision) =>
   [
     'if [ "$1" = "pr" ] && [ "$2" = "view" ]; then',
     '  if [ "$3" = "--json" ]; then echo "650 ' +
       "a".repeat(40) +
       ' develop feature/x"; exit 0; fi',
-    `  if [ "$3" = "650" ] && [ "$5" = "state,reviewDecision" ]; then echo '{"state":"MERGED","reviewDecision":"${reviewDecision}"}'; exit 0; fi`,
+    '  if [ "$3" = "650" ]; then case "$5" in',
+    '    *state,mergeCommit*) echo "650 ' +
+      "a".repeat(40) +
+      ' develop feature/x MERGED -"; exit 0 ;;',
+    `    reviewDecision) echo '{"reviewDecision":"${reviewDecision}"}'; exit 0 ;;`,
+    "  esac; fi",
     "fi",
     "exit 1",
   ].join("\n");
@@ -464,6 +504,67 @@ test("Step 0b executed — a host with no answer for state/review is unverifiabl
   });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /unverifiable: review/);
+});
+
+// ── task 351: the state read follows `vcs`, not whether `gh` is installed ───────────────────────
+const bbPr = (state) => ({
+  id: 650,
+  state,
+  merge_commit: state === "MERGED" ? { hash: "fedcba987654" } : null,
+  source: { commit: { hash: "abcdef123456" }, branch: { name: "feature/x" } },
+  destination: { branch: { name: "develop" } },
+});
+const ghRecordsOnly = "exit 9";
+
+test("Step 0b executed — task 351: on a Bitbucket remote the state is read with no gh call", (t) => {
+  const files = {
+    [TASK]: "x\n",
+    "task.9.gate.1.fx.yml": PASS_GATE,
+    "task.9.pr-review.1.fx.md": "APPROVE\n",
+  };
+  const merged = runStep0b(t, {
+    files,
+    ghBody: ghRecordsOnly,
+    vcs: "bitbucket",
+    bbPr: bbPr("MERGED"),
+  });
+  assert.equal(merged.status, 0, merged.stdout + merged.stderr);
+  assert.doesNotMatch(
+    merged.stdout,
+    /unverifiable: pr-state/,
+    "the state was read",
+  );
+  assert.deepEqual(
+    merged.ghCalls,
+    [],
+    "a Bitbucket run calls no gh, the review read included",
+  );
+  assert.ok(merged.curlCalls.length > 0, "the REST API answered");
+
+  // DECLINED reaches the engine as CLOSED: the state is read, not defaulted.
+  const declined = runStep0b(t, {
+    files,
+    ghBody: ghRecordsOnly,
+    vcs: "bitbucket",
+    bbPr: bbPr("DECLINED"),
+  });
+  assert.equal(declined.status, 1, declined.stdout + declined.stderr);
+  assert.match(declined.stdout, /missing pr-closed: PR #650 is CLOSED/);
+  assert.deepEqual(declined.ghCalls, []);
+});
+
+test("Step 0b executed — task 351: on a GitHub remote the state is read with no curl call", (t) => {
+  const r = runStep0b(t, {
+    files: {
+      [TASK]: "x\n",
+      "task.9.gate.1.fx.yml": PASS_GATE,
+      "task.9.pr-review.1.fx.md": "APPROVE\n",
+    },
+    ghBody: ghMerged("APPROVED"),
+  });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.doesNotMatch(r.stdout, /unverifiable/);
+  assert.deepEqual(r.curlCalls, [], "a GitHub run makes no extra network call");
 });
 
 // ── CLI ─────────────────────────────────────────────────────────────────────────────────────────
