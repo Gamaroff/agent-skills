@@ -5,16 +5,17 @@ type: task
 description: "Close the could-not-look gap in the qa-fix Step 4 guard: the gate tests a separate newline listing as a proxy, so a failure of only the NUL-delimited listing that is actually parsed reads as clean."
 tags: [qa-fix, develop-task, security, deferred-work]
 category: refactoring
-status: planned
+status: ready-for-development
 priority: Low
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-07
 estimated_effort_hours: 4
 ---
 
 # Task 355: qa-fix Step 4 guard reports a failed NUL listing
 
-**Status:** Planned
+**Status:** Ready for Development
+**Review**: ✅ All review recommendations from `task.355.review.1.qa-fix-step4-guard-reports-a-failed-nul-listing.md` implemented 2026-12-07
 
 ---
 
@@ -122,9 +123,10 @@ None. The guard refuses strictly more inputs than before (only those where its o
 **Files:** `tests/qa-fix-step4-guard.test.js`
 **Dependencies:** Phase 1
 
-- [ ] Add a direct-run scenario in which only the NUL-delimited listing fails (a `git` shim on `PATH`), refused with the could-not-look message, under bash and zsh.
+- [ ] Add a direct-run scenario in which only the NUL-delimited listing fails (a `git` shim on `PATH`), refused under bash and zsh. A failed `look_gitlinks` surfaces through the `BOUNDARY` list, so the text printed is the boundary refusal (`sit below a symlink or a nested repository`, `BOUNDARY_REFUSAL` in the test file), not the outer block's `git ls-files could not look` HALT.
 - [ ] Add the clean twin: the same shim shape with a working listing is admitted.
 - [ ] Add a mutant that restores the proxy-only gate and turns the new scenario red.
+- [ ] Update the two existing mutants whose `from` text is the parsed-listing line itself (`the NUL-delimited gitlink read` and `the nested NUL-delimited read`, `tests/qa-fix-step4-guard.test.js` near line 1074, found by `git grep -n 'ls-files -s -z' -- tests/`): when the chosen mechanism rewrites that line, their `from` no longer matches and they fail as "from not found", not as a behaviour change.
 
 ### Phase 3: Documentation
 
@@ -145,7 +147,7 @@ None. The guard refuses strictly more inputs than before (only those where its o
 
 ### Files to Modify (Tests)
 
-2. `tests/qa-fix-step4-guard.test.js` — one scenario, its clean twin, one mutant.
+2. `tests/qa-fix-step4-guard.test.js` — one scenario, its clean twin, one mutant, and the two existing mutants whose `from` is the parsed-listing line.
 
 ### Files to Modify (Dependencies)
 
@@ -255,6 +257,8 @@ None.
 | Date       | Version | Description    | Author      |
 | ---------- | ------- | -------------- | ----------- |
 | 2026-12-05 | 1.0     | Initial draft — cut from task 316 QA gate 2 `recommendations.future` CR-1; the defect reproduced with a `git` shim, the remedy left to a measured Phase 1 decision | create-task |
+| 2026-12-07 | 1.1     | Review passed (8/10) — added the two existing mutants that pin the parsed-listing line to Phase 2 and the Files Summary; named the boundary refusal as the text a failed listing prints | review-task |
+| 2026-12-07 |         | Status → ready-for-development | review-task |
 <!-- change-log-end -->
 
 ---
