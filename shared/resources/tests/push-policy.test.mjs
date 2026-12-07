@@ -2000,6 +2000,73 @@ test("config: an exact pipeline key behind `?` with a comment, or as an alias, i
     );
 });
 
+test("config: a document marker that carries content on its row is refused, not read as the defaults (T326-CR-701, task 347)", () => {
+  for (const text of [
+    "--- {pipeline: {pushRecordCommits: eager}}\n",
+    "--- {pipeline: {pushRecordCommits: eager}}\nother: 1\n",
+    "... {pipeline: {pushRecordCommits: eager}}\n",
+    "... {pipeline: {pushRecordCommits: eager}}\nother: 1\n",
+    "---\t{pipeline: {pushRecordCommits: eager}}\nother: 1\n",
+    "other: 1\n--- {pipeline: {pushRecordCommits: eager}}\n",
+  ])
+    assert.throws(() => eng.parsePipelineConfig(text), /document marker/, text);
+  // a bare marker, or one followed by a comment, is read as today
+  for (const fine of [
+    "---\npipeline:\n  pushRecordCommits: eager\n",
+    "--- # c\npipeline:\n  pushRecordCommits: eager\n",
+    "---\t# c\npipeline:\n  pushRecordCommits: eager\n",
+    "---   \npipeline:\n  pushRecordCommits: eager\n",
+    "pipeline:\n  pushRecordCommits: eager\n...\n",
+    "pipeline:\n  pushRecordCommits: eager\n... # end\n",
+  ])
+    assert.equal(
+      eng.parsePipelineConfig(fine).pushRecordCommits,
+      "eager",
+      fine,
+    );
+});
+
+test("config: a --- row carrying only node properties tags the mapping below it and is read, as on develop (T347-CR-201)", () => {
+  const body = "pipeline:\n  pushRecordCommits: eager\n";
+  for (const head of [
+    "--- !!map\n",
+    "--- &root\n",
+    "--- &a !!map\n",
+    "--- !!map &a # c\n",
+    "---\t!<tag:yaml.org,2002:map>\n",
+  ])
+    assert.equal(
+      eng.parsePipelineConfig(head + body).pushRecordCommits,
+      "eager",
+      head,
+    );
+  for (const text of [
+    "--- !!map {pipeline: {pushRecordCommits: eager}}\nother: 1\n",
+    "--- &a x\nother: 1\n",
+    `... !!map\n${body}`,
+    // a flow node written against its property is a node on the row (T347-CR-301)
+    '--- !!map{"pipeline":{"pushRecordCommits":"eager"}}\nother: 1\n',
+    '--- &r{"pipeline":{"pushRecordCommits":"eager"}}\nother: 1\n',
+    "--- &r[1]\nother: 1\n",
+    // outside the allow-list: a local or other tag, an anchor with another character
+    `--- !foo\n${body}`,
+    `--- !!str\n${body}`,
+    `--- &a b\n${body}`,
+  ])
+    assert.throws(() => eng.parsePipelineConfig(text), /document marker/, text);
+  // a properties-only marker is dropped before the indent reference: a file indented whole under it is
+  // refused as under a bare ---, never read as the defaults (T347-CR-302)
+  for (const head of ["---\n", "--- !!map\n", "--- &root\n"])
+    assert.throws(
+      () =>
+        eng.parsePipelineConfig(
+          `${head}  pipeline:\n    pushRecordCommits: eager\n`,
+        ),
+      /writes pipeline 1 time\(s\) and the parse reads it 0/,
+      head,
+    );
+});
+
 test("config: an alias key whose anchor is not a plain top-level key is refused (T326-CR-104)", () => {
   for (const text of [
     "a: !!str &k pipeline\n*k :\n  pushRecordCommits: eager\n",

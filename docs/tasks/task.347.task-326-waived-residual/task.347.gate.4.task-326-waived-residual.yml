@@ -1,0 +1,77 @@
+schema: 2
+task: 'task.347.task-326-waived-residual'
+task_title: "Task 326's waived residual is closed"
+gate: PASS
+status_reason: 'Re-review of the cycle-3 fix (an allow-list of root properties, dropped before the indent reference). T347-CR-301 to 304 are fixed. All three new findings reproduce identically on develop db55d1657, so they are pre-existing: the mid-file indented document is filed as bug.25, and the other two are routed to recommendations.future.'
+reviewer: 'QA Engineer'
+head: '418d7e18cb4a65a2d96242a86443aecc88dbcc2c'
+updated: '2026-12-07T17:04:38Z'
+
+top_issues: []
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 240
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 45
+    escaped: 0
+    boundary: true
+    boundary_signals: ["refused","is refused"]
+    notes: 'The cycle-2 probe record holds. The code reviewer ran about 45 further inputs against HEAD, develop and PyYAML, and none at HEAD gives the defaults where develop refused.'
+  performance:
+    status: PASS
+    notes: 'The allow-list regex is linear: 1e6 chars in 212 ms (reviewer); 90k chars in 5 ms (QA).'
+  reliability:
+    status: PASS
+    notes: 'T347-CR-301 and T347-CR-302 are fixed and mutation-proven.'
+  maintainability:
+    status: PASS
+    notes: 'Must-refuse and must-read tables on three paths.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+bug_resolution:
+  bugs_fixed: 4
+  bugs_remaining: 0
+  fix_date: '2026-12-07'
+  total_iterations: 3
+  verification_method: 'T347-CR-301/302 mutation-proven; ci:fast 9633/0 at 418d7e18c'
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'bug.25 (filed): a second document after a mid-file `---` (bare or properties-only) that is indented whole is read as the defaults. The indent reference is taken once per file. develop behaves the same. Origin: code-review CR-1 (medium/medium); QA reproduced it on develop and on HEAD.'
+      refs: ['docs/bugs/bug.25.config-indent-mid-file-document/bug.25.config-indent-mid-file-document.md']
+      provenance: pre-existing
+      remedy: unverified
+    - action: 'The allow-list allows repeated properties (`--- &a &b`, `--- !!map !!map`), which real YAML rejects, and the subset reads them. develop reads `--- &a &b` as eager too, so this is not a regression. Capping it at one tag and one anchor would tighten it. Origin: code-review CR-2 (low/high).'
+      refs: ['shared/resources/ci-tree-equivalence.js']
+      provenance: pre-existing
+      remedy: unverified
+    - action: 'Only writtenKeys drops a properties-only marker; significantLines (ciBlockRows, assertMapping) keeps it. So `--- !!map` after a block, or alone, is refused where a bare `---` reads. Both directions refuse, never default, and develop behaves the same. Moving the drop into significantLines would consolidate it. Origin: code-review CR-3 (cleanup).'
+      refs: ['shared/resources/ci-tree-equivalence.js']
+      provenance: pre-existing
+      remedy: unverified
+    - action: 'bug.24 (filed): the AC-heading gap in finalise-rerun-at-head.js.'
+      refs: ['docs/bugs/bug.24.rerun-misses-ac-heading-command/bug.24.rerun-misses-ac-heading-command.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: READY
+  production: READY
+  conditions: []

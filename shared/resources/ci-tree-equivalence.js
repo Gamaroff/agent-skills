@@ -496,13 +496,38 @@ function topLevelKey(line) {
 const RE_NOT_PLAIN_KEY = /^(?:[?:](?:\s|$)|[[{&*!|>%@`]|<<\s*:)/;
 
 /**
+ * A document marker that carries its node on the same row (`--- {ci: …}`, `... x`) is read by the subset as
+ * no key, so the file would yield the defaults (T326-CR-701, task 347). A bare marker, or one followed by a
+ * comment, is a marker: `significantLines` drops it before this rule is asked, so the rule needs no comment
+ * exception of its own (one would be held by no input: task 347's mutation proof).
+ */
+const RE_MARKER_WITH_CONTENT = /^(?:---|\.\.\.)[ \t]+\S/;
+
+/**
+ * The one shape of content a `---` row may carry and still be read: root node properties from a closed list,
+ * which tag or anchor the block mapping that starts on the next line (`--- !!map`, `--- &root`, both). The
+ * subset reads that mapping as develop did, so refusing it would refuse working YAML (T347-CR-201). The list
+ * is an allow-list, not a grammar: the map tag (`!!map`, `!<tag:yaml.org,2002:map>`) and an anchor named in
+ * `[A-Za-z0-9_-]`, each followed by a space, a tab or the end of the row, then an optional comment. A token
+ * grammar admitted a flow node written against its property (`--- !!map{…}`, `--- &a{…}`), which is a node on
+ * the row (T347-CR-301); every other property, including a local tag and an anchor with any other character,
+ * is refused as content. `...` takes no properties.
+ */
+const RE_MARKER_PROPERTIES_ONLY =
+  /^---(?:[ \t]+(?:!!map|!<tag:yaml\.org,2002:map>|&[A-Za-z0-9_-]+))+(?:[ \t]+#.*)?[ \t]*$/;
+
+/**
  * The keys the file writes at its top level: every key row of the source at the first row's indent or under
  * it. The parse has fewer: it stops at a row it does not read (the text of a block scalar), and what stood
  * after it was neither read nor refused (task 320). A lone CR ends a line here, as it does in YAML and not
  * in the parse. A top-level row that is not a plain key is refused, not read as no key (`RE_NOT_PLAIN_KEY`).
  */
 function writtenKeys(text) {
-  const rows = significantLines(text.replace(/\r(?!\n)/g, "\n"));
+  // A properties-only marker row is dropped as a bare `---` is, before the indent reference is taken: kept,
+  // it stood as rows[0] at column 0 and hid every key of a file indented whole (T347-CR-302).
+  const rows = significantLines(text.replace(/\r(?!\n)/g, "\n")).filter(
+    (l) => !RE_MARKER_PROPERTIES_ONLY.test(l.trim()),
+  );
   const indent = (l) => l.length - l.trimStart().length;
   const keys = [];
   for (const raw of rows) {
@@ -510,6 +535,10 @@ function writtenKeys(text) {
     // No trailing-comment strip: `RE_NOT_PLAIN_KEY` reads only the row's start, which a comment never
     // reaches, so a strip decided nothing once that rule existed (task 326 DoD 1, criterion 7).
     const row = raw.trim();
+    if (RE_MARKER_WITH_CONTENT.test(row))
+      throw new UsageError(
+        `${CONFIG_BASENAME} has a document marker with content on its row (${JSON.stringify(row.slice(0, 40))}): it is not read here; put the content on its own lines under a bare ---`,
+      );
     if (RE_NOT_PLAIN_KEY.test(row))
       throw new UsageError(
         `${CONFIG_BASENAME} has a top-level row that is not a plain key (${JSON.stringify(row.slice(0, 40))}): an explicit ? key, an alias, an anchor, a tag, a merge key or a flow collection is not read here; write the key plainly`,

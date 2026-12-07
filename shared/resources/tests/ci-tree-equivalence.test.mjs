@@ -3965,6 +3965,60 @@ test("an exact ci key behind `?` with a comment, or as an alias, is refused, not
     assert.equal(eng.parseConfig(fine).enabled, false, fine);
 });
 
+test("a document marker that carries content on its row is refused, not read as the defaults (T326-CR-701, task 347)", () => {
+  // Alone in the file, assertMapping refused it before task 347 and still does first (it runs before the
+  // key rows are read): refused either way, never the defaults.
+  assert.throws(
+    () => eng.parseConfig("--- {ci: {docsOnly: {enabled: false}}}\n"),
+    /does not parse to a mapping/,
+  );
+  for (const text of [
+    // with a second key the mapping is not empty, so only the marker rule refuses it
+    "--- {ci: {docsOnly: {enabled: false}}}\nother: 1\n",
+    "... {ci: {docsOnly: {enabled: false}}}\nother: 1\n",
+    "---\t{ci: {docsOnly: {enabled: false}}}\nother: 1\n",
+    "other: 1\n--- {ci: {docsOnly: {enabled: false}}}\n",
+  ])
+    assert.throws(() => eng.parseConfig(text), /document marker/, text);
+  // a bare marker, or one followed by a comment, is read as today
+  for (const fine of [
+    "---\nci:\n  docsOnly:\n    enabled: false\n",
+    "--- # c\nci:\n  docsOnly:\n    enabled: false\n",
+    "---\t# c\nci:\n  docsOnly:\n    enabled: false\n",
+    "---   \nci:\n  docsOnly:\n    enabled: false\n",
+    "ci:\n  docsOnly:\n    enabled: false\n...\n",
+    "ci:\n  docsOnly:\n    enabled: false\n... # end\n",
+  ])
+    assert.equal(eng.parseConfig(fine).enabled, false, fine);
+});
+
+test("a --- row carrying only node properties tags the mapping below it and is read, as on develop (T347-CR-201)", () => {
+  const body = "ci:\n  docsOnly:\n    enabled: false\n";
+  for (const head of [
+    "--- !!map\n",
+    "--- &root\n",
+    "--- &a !!map\n",
+    "--- !!map &a # c\n",
+    "---\t!<tag:yaml.org,2002:map>\n",
+  ])
+    assert.equal(eng.parseConfig(head + body).enabled, false, head);
+  // a property followed by a node on the row is still content, and ... takes no properties
+  for (const text of [
+    "--- !!map {ci: {docsOnly: {enabled: false}}}\nother: 1\n",
+    "--- &a x\nother: 1\n",
+    `... !!map\n${body}`,
+    // a flow node written against its property is a node on the row (T347-CR-301)
+    '--- !!map{"ci":{"docsOnly":{"enabled":false}}}\nother: 1\n',
+    '--- &r{"ci":{"docsOnly":{"enabled":false}}}\nother: 1\n',
+    "--- &r[1]\nother: 1\n",
+    // outside the allow-list: a local or other tag, an anchor with another character
+    `--- !foo\n${body}`,
+    `--- !!str\n${body}`,
+    `--- &a b\n${body}`,
+  ])
+    assert.throws(() => eng.parseConfig(text), /document marker/, text);
+});
+
 test("an alias key whose anchor is not a plain top-level key is refused, not read as the defaults (T326-CR-104)", () => {
   for (const text of [
     "a: !!str &k ci\n*k :\n  docsOnly:\n    enabled: false\n",

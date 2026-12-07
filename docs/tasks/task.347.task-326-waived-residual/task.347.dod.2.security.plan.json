@@ -1,0 +1,38 @@
+[
+  {
+    "argv": [
+      "--sink",
+      "template-render",
+      "--entry",
+      "shared/resources/ci-tree-equivalence.js#parseConfig",
+      "--name",
+      "config"
+    ],
+    "cases_file": "task.347.dod.2.security.cases.1.json",
+    "cases_sha256": "abffd40308f3fb4f2b329a890369a96a5a4a408df8ac2ef94a6273f4fe6da1c4"
+  },
+  {
+    "argv": [
+      "--sink",
+      "template-render",
+      "--entry",
+      "shared/resources/ci-tree-equivalence.js#parsePipelineConfig",
+      "--name",
+      "pipeline"
+    ],
+    "cases_file": "task.347.dod.2.security.cases.2.json",
+    "cases_sha256": "6ed77aca332927836d203b26056912c2ff0d8cf29be61a762f8a79951129c843"
+  },
+  {
+    "argv": [
+      "--sink",
+      "template-render",
+      "--entry",
+      "shared/resources/finalise-rerun-at-head.js#parseRerunList",
+      "--name",
+      "finalise"
+    ],
+    "cases_file": "task.347.dod.2.security.cases.3.json",
+    "cases_sha256": "ce6f6aae196d199919639cd8d1cb9406e7f76c81c6f61ab7d25652c0e7dc0626"
+  }
+]

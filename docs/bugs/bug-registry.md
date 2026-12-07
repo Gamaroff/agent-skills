@@ -1,8 +1,8 @@
 # Bug Registry
 
 **Purpose:** Central tracking for all general (cross-cutting) bug numbers in this repo.
-**Last Updated:** 2026-11-30
-**Next Available Bug Number:** **24**
+**Last Updated:** 2026-12-07
+**Next Available Bug Number:** **26**
 
 ## How to use
 
@@ -50,6 +50,8 @@
 | 21 | [The PreCompact hook claims the pause with `mkdir`, which is not exclusive on some kernels, so two runs both append a pause block and CI Test is red](bug.21.precompact-claim-mkdir-not-exclusive/bug.21.precompact-claim-mkdir-not-exclusive.md) | closed       | Major | High | 2026-11-11 | pause hook (`develop-pipeline-on-precompact.sh`) |
 | 22 | [`excludedPrds` matches only the first folder under `docs/prd/`, the domain in a domain-grouped tree, so a PRD-folder entry never excludes anything](bug.22.excluded-prds-misses-domain-grouped-tree/bug.22.excluded-prds-misses-domain-grouped-tree.md) | closed       | Minor | Medium | 2026-11-11 | UAT registry (`qa-next/scripts/uat-status.mjs`) |
 | 23 | [`setup-consumer.sh` reads existing credentials only from `./.env`, so a repo keeping them in `.secrets/tooling.env` is prompted for blank values it already holds](bug.23.installer-prompts-ignore-secrets-file/bug.23.installer-prompts-ignore-secrets-file.md) | closed       | Major | High | 2026-11-30 | installer (`scripts/setup-consumer.sh`) |
+| 24 | [`finalise-rerun-at-head.js` answers `none-named` when a readable criterion stands in the section and a listed command stands only under an AC heading](bug.24.rerun-misses-ac-heading-command/bug.24.rerun-misses-ac-heading-command.md) | new          | Minor | Low | 2026-12-07 | `/finalise` re-run at head (`shared/resources/finalise-rerun-at-head.js`) |
+| 25 | [A `skills-config.yaml` whose second document is indented whole is read as the defaults](bug.25.config-indent-mid-file-document/bug.25.config-indent-mid-file-document.md) | new | Minor | Low | 2026-12-07 | `skills-config.yaml` reader (`shared/resources/ci-tree-equivalence.js`) |
 
 ---
 
