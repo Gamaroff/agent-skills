@@ -1,6 +1,6 @@
 ---
 type: bug
-status: ready-for-qa # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
+status: closed # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
 severity: 'Minor'
 priority: 'Low'
 created: '2026-12-07'
@@ -12,7 +12,7 @@ github_issue: 1043
 **Bug ID**: bug.25.config-indent-mid-file-document
 **Related**: None — cross-cutting bug (no single owner). Found during [task 347](../../tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md) QA cycle 4 (code-review CR-1).
 **GitHub**: [#1043](https://github.com/Gamaroff/agent-skills/issues/1043)
-**Status**: ✅ Ready for QA
+**Status**: ✅ Closed
 **Priority**: Low
 **Severity**: Minor
 **Created**: 2026-12-07
@@ -140,14 +140,15 @@ PyYAML `safe_load_all` reads the second document as `{pipeline: {pushRecordCommi
 | 2026-12-07 | Ready for QA | develop-bug | Fix implemented + regression test |
 | 2026-12-07 | Ready for QA | develop-bug | Fix verified — bug scenario gone |
 | 2026-12-07 | Ready for QA | finalise | DoD verified — bug.25.dod.1.config-indent-mid-file-document.md |
+| 2026-12-07 | Closed | develop-bug | Fix verified and accepted |
 
 ---
 
 ## Resolution Summary
 
-[Will be completed when bug is closed]
-
-**Final Status**: [Closed status]
-**Total Iterations**: [Number]
-**Time to Resolution**: [Duration]
-**Final Fix Details**: [Summary]
+**Final Status**: Closed — Fixed
+**Total Iterations**: 1
+**Time to Resolution**: same day (2026-12-07)
+**Final Fix Details**: `writtenKeys` in `shared/resources/ci-tree-equivalence.js` took one indent reference per file, so a later YAML document indented whole read as nested and fell back to the defaults. It now takes the reference per document, reset at each marker row, and such a file is refused on the `ci`, `pipeline` and `finalise` reads. The DoD probe run then found that the first version also took an indented `---` inside block-scalar text for a marker; marker rows now count only at column 0 (`404745569ebc`, see `bug.25.dod.1.config-indent-mid-file-document.md`).
+**Lessons Learned**: A reader that resets state on a marker must match the marker exactly as the format defines it (column 0 for YAML). The probe plan's legitimate case caught what the fix's own tests did not try: a near-miss of the shape being fixed.
+**DoD Summary**: `bug.25.dod.1.config-indent-mid-file-document.md`
