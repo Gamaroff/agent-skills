@@ -54,11 +54,27 @@ None of the three is a shape this branch moved from refused to defaults, which i
 | F2: bare `---`, `...`, `--- # comment` read as today | PASS | Controls |
 | F3: `1. <!-- c` closed with decision | PASS | bug.24 |
 | Q1–Q3 | PASS | ci:fast 9633/0 at 418d7e18c |
-| M1: corpus, no changed answer | PASS | No tracked YAML carries a changed shape |
+| M1: corpus, no changed answer | PASS | No tracked YAML carries a changed shape; re-run at `56549f2d6`: 1374 files, 0 changed (below) |
 | M2: CHANGELOG names spelling and migration | PASS | Entry states the refusal, the allow-list and the migration |
 | M3: configuration.md lists the row | PASS | Present |
 
 Criteria drift: clean.
+
+### Records added at /finalise (dod.1)
+
+The DoD AC check found two records missing for the code that cycles 2 and 3 added. Both were measured at `56549f2d6` (the head under acceptance) and are recorded here.
+
+**Q1, red runs for the T347-CR-201 tests.** The cycle-1 engine (`git show e2b9de60b:shared/resources/ci-tree-equivalence.js`, before the cycle-2 admission) was put in a scratch worktree of `56549f2d6`. The two CR-201 tests were then run there with `node --test --test-name-pattern='T347-CR-201' shared/resources/tests/ci-tree-equivalence.test.mjs shared/resources/tests/push-policy.test.mjs`. Both are red with exit 1:
+
+```
+✖ a --- row carrying only node properties tags the mapping below it and is read, as on develop (T347-CR-201)
+✖ config: a --- row carrying only node properties tags the mapping below it and is read, as on develop (T347-CR-201)
+  Error: skills-config.yaml has a document marker with content on its row ("--- !!map"): it is not read here; put the content on its own lines under a bare ---
+```
+
+The same command at `56549f2d6` with the shipped engine passes (`ℹ pass 2`, `ℹ fail 0`, exit 0). The CR-301/302 rows are recorded red above (cycle 4).
+
+**M1, corpus comparison re-run after cycles 2–3.** Every YAML file tracked at `56549f2d6` (1374 files) was run through `parseConfig` and `parsePipelineConfig` twice: once with develop's engine (`db55d1657`) and once with the head's engine. The script is cycle 1's `corpus347.cjs`, with the engine root and the corpus root passed separately. Result: **1374 compared, 0 changed answers.** Cycle 1's count was 1370 files, 0 changed, on the cycle-1 engine.
 
 ---
 
