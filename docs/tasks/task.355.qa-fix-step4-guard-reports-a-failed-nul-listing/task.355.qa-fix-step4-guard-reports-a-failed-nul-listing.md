@@ -5,16 +5,18 @@ type: task
 description: "Close the could-not-look gap in the qa-fix Step 4 guard: the gate tests a separate newline listing as a proxy, so a failure of only the NUL-delimited listing that is actually parsed reads as clean."
 tags: [qa-fix, develop-task, security, deferred-work]
 category: refactoring
-status: ready-for-review
+status: accepted
 priority: Low
 created: 2026-12-05
 updated: 2026-12-07
+completed_date: 2026-12-07
+pr_number: 1037
 estimated_effort_hours: 4
 ---
 
 # Task 355: qa-fix Step 4 guard reports a failed NUL listing
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.355.review.1.qa-fix-step4-guard-reports-a-failed-nul-listing.md` implemented 2026-12-07
 
 ---
@@ -281,15 +283,39 @@ None.
 ### Key Findings
 T355-QA-1 (cycle 1) is fixed. One LOW is open (T355-QA-2): the parsed listing discards git's stderr, so a git failure gives no diagnostic.
 
+## Definition of Done - Accepted ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.355.qa.2.qa-fix-step4-guard-reports-a-failed-nul-listing.md`
+**Gate File**: `task.355.gate.2.qa-fix-step4-guard-reports-a-failed-nul-listing.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100
+**PR review (5c)**: ✅ APPROVE (`task.355.pr-review.1.qa-fix-step4-guard-reports-a-failed-nul-listing.md`)
+
+All Definition of Done criteria have been verified:
+
+✅ **Success Criteria:** 7/7 met. #6 is graded from the PR head's CI (SUCCESS @ `9994d059f462`)
+✅ **Tests:** 79/79 in the guard file, 181/181 in the related suites; mutation-proven (proxy-only gate, producer, reader, leading NUL)
+✅ **PR:** #1037, OPEN, no required reviews; 5c conformance review APPROVE
+✅ **Documentation:** qa-fix Step 4 prose updated; CHANGELOG `[Unreleased]` cites task 355
+✅ **Security Review:** PASS. The probe ran 36 cases with 0 reproduced and 0 escaped (record `task.355.dod.1.security.run.json`)
+✅ **Compliance Review:** NOT_APPLICABLE (an internal guard)
+
+**Task marked as ACCEPTED on:** 2026-12-07
+
+**Detailed Verification Log:** See `task.355.dod.1.qa-fix-step4-guard-reports-a-failed-nul-listing.md` for the full verification evidence and timestamps.
+
 ## Deferred Work
 
 - **T355-QA-2** (LOW): carried to gate 2 `recommendations.future` (route 2b, cycle 2). A failed parsed listing gives no git diagnostic, because its stderr goes to /dev/null.
-
+<!-- change-log-start -->
 ## Change Log
 
-<!-- change-log-start -->
-| Date       | Version | Description    | Author      |
-| ---------- | ------- | -------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-05 | 1.0     | Initial draft — cut from task 316 QA gate 2 `recommendations.future` CR-1; the defect reproduced with a `git` shim, the remedy left to a measured Phase 1 decision | create-task |
 | 2026-12-07 | 1.1     | Review passed (8/10) — added the two existing mutants that pin the parsed-listing line to Phase 2 and the Files Summary; named the boundary refusal as the text a failed listing prints | review-task |
 | 2026-12-07 |         | Status → ready-for-development | review-task |
@@ -298,6 +324,7 @@ T355-QA-1 (cycle 1) is fixed. One LOW is open (T355-QA-2): the parsed listing di
 | 2026-12-07 |         | QA gate PASS (100/100) — 1 finding (LOW, T355-QA-1) | qa-task |
 | 2026-12-07 |         | QA findings fixed — T355-QA-1 (failure record opens with a NUL; +1 scenario, +1 mutant, 79 tests), 1 iteration | qa-fix |
 | 2026-12-07 |         | QA gate PASS (100/100) — 1 finding (LOW, T355-QA-2) | qa-task |
+| 2026-12-07 | 1.2 | DoD passed — accepted (PR #1037) | finalise |
 <!-- change-log-end -->
 
 ---
