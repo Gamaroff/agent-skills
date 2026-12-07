@@ -899,8 +899,12 @@ naming it, and so does a chain longer than the cap, which cannot be looked into 
 and fails on a gitlink with no `.gitmodules` entry. The gitlinks are read NUL-delimited
 (`ls-files -s -z`, through a pipe, since a shell variable cannot hold a NUL, at every depth): the newline listing
 C-quotes a path holding a non-ASCII byte, a double quote or a backslash, and `cd` cannot follow the
-quoted text, so a clean gitlink at such a path was refused as "not checked out". The first listing
-stays as the could-not-look gate, because a pipe hides git's exit status (task 315). An absolute path that reaches the repository
+quoted text, so a clean gitlink at such a path was refused as "not checked out". A pipe hides
+git's exit status, so the listing reports its own failure in the stream: when `ls-files -s -z`
+fails, the producer appends a `could-not-look` record and the reader refuses on it, at every depth.
+The record cannot be a real one, since every `ls-files -s` record holds a tab and it holds none. A
+separate newline listing used to stand in as the gate, and a failure of only the parsed listing
+read as clean (task 355). An absolute path that reaches the repository
 through a symlink **outside** it is refused by git itself ("could not look"), and that is intended:
 the route through the repository's own path is the one the guard judges (T286-CR-3). The inside test
 strips a trailing `/` from the top level first, so a repository rooted at `/` still judges paths
@@ -929,9 +933,9 @@ norm() { awk -F/ '{ n = 0; for (i = 1; i <= NF; i++) { if ($i == "" || $i == "."
 CWD_PHYS=$(pwd -P)
 GL_CAP=8
 look_gitlinks() {
-  git -C "$GL_ROOT" --literal-pathspecs ls-files -s -- "$GL_SPEC" >/dev/null || { echo 1; return; }
-  git -C "$GL_ROOT" --literal-pathspecs ls-files -s -z -- "$GL_SPEC" 2>/dev/null \
+  { git -C "$GL_ROOT" --literal-pathspecs ls-files -s -z -- "$GL_SPEC" 2>/dev/null || printf 'could-not-look\0'; } \
     | while IFS= read -r -d '' rec; do
+        if [ "$rec" = could-not-look ]; then echo 1; break; fi
         case "$rec" in 160000\ *) ;; *) continue ;; esac
         if [ "$GL_DEPTH" -gt "$GL_CAP" ]; then echo 1; break; fi
         g=${GL_BASE}${rec#*"$(printf '\t')"}

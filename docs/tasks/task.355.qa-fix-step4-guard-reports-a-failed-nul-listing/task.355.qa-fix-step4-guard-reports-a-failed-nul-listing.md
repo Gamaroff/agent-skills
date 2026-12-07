@@ -5,7 +5,7 @@ type: task
 description: "Close the could-not-look gap in the qa-fix Step 4 guard: the gate tests a separate newline listing as a proxy, so a failure of only the NUL-delimited listing that is actually parsed reads as clean."
 tags: [qa-fix, develop-task, security, deferred-work]
 category: refactoring
-status: ready-for-development
+status: ready-for-review
 priority: Low
 created: 2026-12-05
 updated: 2026-12-07
@@ -14,7 +14,7 @@ estimated_effort_hours: 4
 
 # Task 355: qa-fix Step 4 guard reports a failed NUL listing
 
-**Status:** Ready for Development
+**Status:** Ready for Review
 **Review**: ✅ All review recommendations from `task.355.review.1.qa-fix-step4-guard-reports-a-failed-nul-listing.md` implemented 2026-12-07
 
 ---
@@ -71,7 +71,16 @@ Current-state names, each with its hit:
 2. Keep the pipe and have the producer group emit a failure sentinel on a separate file descriptor.
 3. Keep the pipe and append a sentinel record to the stream that the reader recognises.
 
-**The remedy is unverified.** The gate marked CR-1's remedy `unverified`. What is verified is the defect (Current Problems 2). Phase 1 runs the chosen mechanism against the shim reproduction and the existing scenarios before the plan builds on it.
+**The remedy is measured (Phase 1, 2026-12-07).** Each candidate was applied to a copy of the Step 4 block and run on `pkg2` under `bash --noprofile --norc` and `zsh -f`, in a repository whose gitlink holds an untracked file (dirty) and one whose gitlink is clean, with the real `git` and with the `-s -z` shim:
+
+| Block | dirty, real | dirty, shim | clean, real | clean, shim |
+| --- | --- | --- | --- | --- |
+| unmodified (both shells) | refused (1) | **admitted (0)** | admitted (0) | admitted (0) |
+| 1. temporary file (both shells) | refused | refused | admitted | refused |
+| 2. sentinel on fd 3 (both shells) | refused | refused | admitted | refused |
+| 3. sentinel record in the stream (both shells) | refused | refused | admitted | refused |
+
+All three refuse the failure and admit the clean real case; none failed. "clean, shim" is refused because the listing really failed, which is correct. Candidate 3 was chosen: it needs no `mktemp` and no cleanup on every return path or signal (candidate 1), and no extra file descriptor threaded through the nested `$(…)` recursion (candidate 2). Its record, `could-not-look`, cannot be a real one, because every `ls-files -s` record holds a tab and it holds none. `2>/dev/null` stays on the parsed listing: a reader that stops early closes the pipe, and git's broken-pipe message would otherwise reach the output.
 
 ### Important Clarifications
 
@@ -112,10 +121,10 @@ None. The guard refuses strictly more inputs than before (only those where its o
 **Files:** `skills/qa-fix/SKILL.md`
 **Dependencies:** none
 
-- [ ] Reproduce the defect with the `-s -z` shim against the unmodified block (exit 0 where real git exits 1), and keep the reproduction as the check the change must flip.
-- [ ] Measure the three candidate mechanisms in bash and zsh against that reproduction and against a clean gitlink; choose the one that refuses the failure and admits the clean case in both.
-- [ ] Change `look_gitlinks` so a failed parsed listing prints the could-not-look result, and remove the proxy call if the chosen mechanism makes it redundant.
-- [ ] Update the prose above the block to say the parsed listing reports its own failure.
+- [x] Reproduce the defect with the `-s -z` shim against the unmodified block (exit 0 where real git exits 1), and keep the reproduction as the check the change must flip.
+- [x] Measure the three candidate mechanisms in bash and zsh against that reproduction and against a clean gitlink; choose the one that refuses the failure and admits the clean case in both.
+- [x] Change `look_gitlinks` so a failed parsed listing prints the could-not-look result, and remove the proxy call if the chosen mechanism makes it redundant.
+- [x] Update the prose above the block to say the parsed listing reports its own failure.
 
 ### Phase 2: Scenario and mutant
 
@@ -123,10 +132,10 @@ None. The guard refuses strictly more inputs than before (only those where its o
 **Files:** `tests/qa-fix-step4-guard.test.js`
 **Dependencies:** Phase 1
 
-- [ ] Add a direct-run scenario in which only the NUL-delimited listing fails (a `git` shim on `PATH`), refused under bash and zsh. A failed `look_gitlinks` surfaces through the `BOUNDARY` list, so the text printed is the boundary refusal (`sit below a symlink or a nested repository`, `BOUNDARY_REFUSAL` in the test file), not the outer block's `git ls-files could not look` HALT.
-- [ ] Add the clean twin: the same shim shape with a working listing is admitted.
-- [ ] Add a mutant that restores the proxy-only gate and turns the new scenario red.
-- [ ] Update the two existing mutants whose `from` text is the parsed-listing line itself (`the NUL-delimited gitlink read` and `the nested NUL-delimited read`, `tests/qa-fix-step4-guard.test.js` near line 1074, found by `git grep -n 'ls-files -s -z' -- tests/`): when the chosen mechanism rewrites that line, their `from` no longer matches and they fail as "from not found", not as a behaviour change.
+- [x] Add a direct-run scenario in which only the NUL-delimited listing fails (a `git` shim on `PATH`), refused under bash and zsh. A failed `look_gitlinks` surfaces through the `BOUNDARY` list, so the text printed is the boundary refusal (`sit below a symlink or a nested repository`, `BOUNDARY_REFUSAL` in the test file), not the outer block's `git ls-files could not look` HALT.
+- [x] Add the clean twin: the same shim shape with a working listing is admitted.
+- [x] Add a mutant that restores the proxy-only gate and turns the new scenario red.
+- [x] Update the two existing mutants whose `from` text is the parsed-listing line itself (`the NUL-delimited gitlink read` and `the nested NUL-delimited read`, `tests/qa-fix-step4-guard.test.js` near line 1074, found by `git grep -n 'ls-files -s -z' -- tests/`): when the chosen mechanism rewrites that line, their `from` no longer matches and they fail as "from not found", not as a behaviour change.
 
 ### Phase 3: Documentation
 
@@ -134,8 +143,8 @@ None. The guard refuses strictly more inputs than before (only those where its o
 **Files:** `CHANGELOG.md`
 **Dependencies:** Phase 2
 
-- [ ] Add a `[Unreleased]` `### Fixed` entry citing `(task 355)`.
-- [ ] Run `npm run validate -- skills/qa-fix/`.
+- [x] Add a `[Unreleased]` `### Fixed` entry citing `(task 355)`.
+- [x] Run `npm run validate -- skills/qa-fix/`.
 
 ---
 
@@ -259,6 +268,8 @@ None.
 | 2026-12-05 | 1.0     | Initial draft — cut from task 316 QA gate 2 `recommendations.future` CR-1; the defect reproduced with a `git` shim, the remedy left to a measured Phase 1 decision | create-task |
 | 2026-12-07 | 1.1     | Review passed (8/10) — added the two existing mutants that pin the parsed-listing line to Phase 2 and the Files Summary; named the boundary refusal as the text a failed listing prints | review-task |
 | 2026-12-07 |         | Status → ready-for-development | review-task |
+| 2026-12-07 |         | Implemented — 3 files (qa-fix Step 4 helper + prose, guard test, CHANGELOG); +3 scenarios, +4 mutants, 2 mutants re-pointed (77 tests) | develop |
+| 2026-12-07 |         | Status → ready-for-review | develop |
 <!-- change-log-end -->
 
 ---
@@ -267,15 +278,15 @@ None.
 
 ### Phase 1: Measure the mechanism and change the helper
 
-- [ ] Reproduce, measure, change, update the prose
+- [x] Reproduce, measure, change, update the prose
 
 ### Phase 2: Scenario and mutant
 
-- [ ] Scenario, clean twin, mutant
+- [x] Scenario, clean twin, mutant
 
 ### Phase 3: Documentation
 
-- [ ] CHANGELOG entry, validate
+- [x] CHANGELOG entry, validate
 
 ---
 
