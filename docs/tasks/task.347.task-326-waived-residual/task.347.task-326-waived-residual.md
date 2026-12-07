@@ -5,18 +5,19 @@ type: task
 description: "Refuse a skills-config.yaml document-marker row that carries content (`--- {pipeline: …}`), which today reads as the ci and pipeline defaults, and classify the unconfirmed `1. <!-- c` criteria-scan finding before fixing it."
 tags: [ci, skills-config, finalise]
 category: refactoring
-status: planned
+status: ready-for-development
 priority: Low
 risk_level: low
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-07
 estimated_effort_hours: 4
 github_issue: 997
 ---
 
 # Technical Task: Task 326's waived residual is closed
 
-**Status:** Planned
+**Status:** Ready for Development
+**Review**: ✅ All review recommendations from `task.347.review.1.task-326-waived-residual.md` implemented 2026-12-07
 **GitHub Issue**: [#997](https://github.com/Gamaroff/agent-skills/issues/997)
 
 ---
@@ -79,7 +80,7 @@ show("bare ---",   m.parsePipelineConfig, "---\npipeline:\n  pushRecordCommits: 
 
 **Corpus:** no tracked YAML file carries the shape. `git ls-files '*.yaml' '*.yml' | xargs grep -lE '^(---|\.\.\.)[[:space:]]+[^[:space:]]'` returned nothing over 1322 files on 2026-12-01. A bare `---` or `...` row is legitimate and must keep working.
 
-**The `1. <!-- c` finding, probed (2026-12-01, develop at `27531e201`).** It was run through the `reader()` helper in `shared/resources/tests/finalise-rerun-at-head.test.mjs:1181`, in a scratch copy of the suite (removed after). Config `finalise.rerunAtHead: [echo a]`, document `# T / ## Success Criteria / See below. / {block} / ## AC1 x / - \`echo a\` passes / ## Other / None.`:
+**The `1. <!-- c` finding, probed (2026-12-01, develop at `27531e201`).** It was run through the `reader()` helper in `shared/resources/tests/finalise-rerun-at-head.test.mjs:1180`, in a scratch copy of the suite (removed after). Config `finalise.rerunAtHead: [echo a]`, document `# T / ## Success Criteria / See below. / {block} / ## AC1 x / - \`echo a\` passes / ## Other / None.`:
 
 | `{block}` | Answer |
 | --- | --- |
@@ -90,11 +91,11 @@ show("bare ---",   m.parsePipelineConfig, "---\npipeline:\n  pushRecordCommits: 
 | (empty: no block) | `scan-broken` |
 | column-0 `<!-- c` / fence / `-->` | `scan-broken` |
 
-Because the comment-free `1. text` row gives the same answer, the cause is not `withoutComments` (`shared/resources/finalise-rerun-at-head.js:294`). The likelier cause is that `readCriteriaEntries` (imported from `criteria-section.js`, `finalise-rerun-at-head.js:95`) reads a numbered item in the criteria section as a criterion. Then `entries` is non-empty (`:1102`), the whole-document search is skipped, and a command under a later `## AC1` heading is not searched. That may be correct behaviour. This is **unverified**, and Phase 1 decides it.
+Because the comment-free `1. text` row gives the same answer, the cause is not `withoutComments` (`shared/resources/finalise-rerun-at-head.js:294`). The likelier cause is that `readCriteriaEntries` (imported from `criteria-section.js`, `finalise-rerun-at-head.js:95`) reads a numbered item in the criteria section as a criterion. Then `entries` is non-empty (`:1106-1107`), the whole-document search is skipped, and a command under a later `## AC1` heading is not searched. That may be correct behaviour. This is **unverified**, and Phase 1 decides it.
 
 ### Target Architecture
 
-- `writtenKeys` refuses a top-level row that is a document marker followed by content: `/^(?:---|\.\.\.)\s+\S/`. A bare `---` or `...` row (optionally followed by a comment) is not refused. Both config paths go through `writtenKeys` via `topLevelKeys`, so one rule covers both.
+- `writtenKeys` refuses a top-level row that is a document marker followed by content: `/^(?:---|\.\.\.)[ \t]+(?!#)\S/`. A bare `---` or `...` row (optionally followed by a comment) is not refused. The `(?!#)` is load-bearing: without it, `--- # c` matches and the comment control is refused (run in review 1: `/^(?:---|\.\.\.)\s+\S/.test("--- # c")` → `true`). A bare `---` or `--- # c` never reaches the test anyway, because `significantLines` (`:467`) drops it first; the `(?!#)` keeps the rule right on its own. Both config paths go through `writtenKeys` via `topLevelKeys`, so one rule covers both.
 - The `1. <!-- c` finding ends in one of two states. Either it is fixed, with a named cause and a test. Or it is closed as correct behaviour, with the probe table above, re-run, recorded in the QA report.
 
 ### Existing mechanisms this sits beside
@@ -251,6 +252,8 @@ pipeline:
 | Date | Version | Description | Author |
 |------|---------|-------------|--------|
 | 2026-12-01 | 1.0 | Initial draft: task 326's waived residual (T326-CR-701 reproduced and widened to the ci path; the `1. <!-- c` finding probed, cause not confirmed) | create-task |
+| 2026-12-07 | 1.1 | Review passed (9/10): Target Architecture regex aligned with the plan's `(?!#)` form (the old one refused the `--- # c` control); two drifted line anchors corrected | review-task |
+| 2026-12-07 |  | Status → ready-for-development | review-task |
 
 <!-- change-log-end -->
 
