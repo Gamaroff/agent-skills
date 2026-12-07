@@ -17,7 +17,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import {
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -107,6 +113,50 @@ test("doc-links reads a tracked set larger than 1 MiB, not null", () => {
       "an oversized listing must not read as git failing",
     );
     assert.equal(set.size, PATHS);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// qa-read-back.js's own git calls (`rev-parse`, `add`) print a line each; the ENOBUFS it hit came
+// through `criteria-drift.js`, the CLI it spawns, whose `git show <base>:<doc>` returns the whole
+// document. Held on a document larger than 1 MiB, read through the CLI as qa-read-back runs it.
+test("criteria-drift reads a document larger than 1 MiB at its base", () => {
+  const dir = mkdtempSync(join(tmpdir(), "git-bounded-"));
+  try {
+    const run = (args) => {
+      const r = spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+      assert.equal(r.status, 0, `git ${args.join(" ")}: ${r.stderr}`);
+    };
+    run(["init", "-q"]);
+    const doc = join(dir, "task.9.big.md");
+    writeFileSync(
+      doc,
+      "---\nid: task.9\ntype: task\n---\n# T\n\n## 9. Success Criteria\n\n- [ ] the thing works\n\n## Notes\n\n" +
+        "a".repeat(ONE_MIB + 4096) +
+        "\n",
+    );
+    run(["add", "."]);
+    run(["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "x"]);
+    const cli = spawnSync(
+      process.execPath,
+      [
+        join(RES, "criteria-drift.js"),
+        "--doc",
+        doc,
+        "--base",
+        "HEAD",
+        "--json",
+      ],
+      { cwd: dir, encoding: "utf8", maxBuffer: 16 * ONE_MIB },
+    );
+    const out = JSON.parse(cli.stdout);
+    assert.equal(
+      out.reason,
+      "clean",
+      `criteria-drift answered ${out.reason}: ${out.error || ""}`,
+    );
+    assert.equal(cli.status, 0);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
