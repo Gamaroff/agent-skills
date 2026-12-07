@@ -1209,10 +1209,11 @@ async function run(argv) {
     // and not run: the document presents it as a criterion the reader did not read (bug.24). The empty
     // branch above refused it already. A document that holds an HTML block and an AC heading is searched
     // whole, as there, since where its sections end is not read.
-    const acRegion =
-      holdsHtmlBlock(body) && new RegExp(RE_AC_HEADING.source, "im").test(body)
-        ? body
-        : textUnder(body, (line) => RE_AC_HEADING.test(line));
+    const whole =
+      holdsHtmlBlock(body) && new RegExp(RE_AC_HEADING.source, "im").test(body);
+    const acRegion = whole
+      ? body
+      : textUnder(body, (line) => RE_AC_HEADING.test(line));
     const unread = list.find(
       (command) =>
         !named.some((r) => r.command === command) && shows(acRegion, command),
@@ -1221,7 +1222,9 @@ async function run(argv) {
       return {
         reason: "scan-broken",
         exitCode: 1,
-        message: `the document shows \`${unread}\` under an AC heading, and no criterion the reader can find names it`,
+        message: whole
+          ? `the document holds an HTML block and an AC heading, so its sections are not read, and it shows \`${unread}\`, which no criterion the reader can find names`
+          : `the document shows \`${unread}\` under an AC heading, and no criterion the reader can find names it`,
         ...base,
       };
     if (named.length === 0)

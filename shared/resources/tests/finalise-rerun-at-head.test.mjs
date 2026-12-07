@@ -1951,6 +1951,13 @@ test("a listed command shown under an AC heading that no read criterion names is
     const r = read(head + block + tail);
     assert.equal(r.reason, "scan-broken", JSON.stringify(block));
     assert.match(r.message, /`echo a`/, JSON.stringify(block));
+    // a comment behind a list marker is an HTML block: the whole document is read, and the message
+    // says so rather than placing the command under an AC heading
+    assert.match(
+      r.message,
+      block.includes("<!--") ? /holds an HTML block/ : /under an AC heading/,
+      JSON.stringify(block),
+    );
   }
   // an AC heading at any level, inside the criteria section or after it, on a line that is no checkbox
   for (const doc of [
