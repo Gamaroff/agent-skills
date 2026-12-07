@@ -5,18 +5,20 @@ type: task
 description: "Refuse a skills-config.yaml document-marker row that carries content (`--- {pipeline: …}`), which today reads as the ci and pipeline defaults, and classify the unconfirmed `1. <!-- c` criteria-scan finding before fixing it."
 tags: [ci, skills-config, finalise]
 category: refactoring
-status: ready-for-review
+status: accepted
 priority: Low
 risk_level: low
 created: 2026-12-01
 updated: 2026-12-07
+completed_date: 2026-12-07
+pr_number: 1040
 estimated_effort_hours: 4
 github_issue: 997
 ---
 
 # Technical Task: Task 326's waived residual is closed
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.347.review.1.task-326-waived-residual.md` implemented 2026-12-07
 **GitHub Issue**: [#997](https://github.com/Gamaroff/agent-skills/issues/997)
 
@@ -96,6 +98,7 @@ Because the comment-free `1. text` row gives the same answer, the cause is not `
 ### Target Architecture
 
 - `writtenKeys` refuses a top-level row that is a document marker followed by content: `/^(?:---|\.\.\.)[ \t]+\S/`. A bare `---` or `...` row (optionally followed by a comment) is not refused, because `significantLines` (`:467`) strips the comment and drops the bare marker before the rule is asked. Review 1 proposed a `(?!#)` lookahead (the plan's form) so that the regex would also be right on its own. At develop, the mutation proof showed it is held by no input: with it removed, every control stays green, because `--- # c` never reaches the rule. So it is not shipped. The `--- # c` controls hold the behaviour through `significantLines`. Both config paths go through `writtenKeys` via `topLevelKeys`, so one rule covers both.
+- As built (QA cycles 2–3), one shape of content on a `---` row stays readable: root node properties from a closed allow-list, `RE_MARKER_PROPERTIES_ONLY`. That is `!!map`, `!<tag:yaml.org,2002:map>`, or an anchor named in `[A-Za-z0-9_-]`, optionally followed by a comment. `writtenKeys` drops such a row before it takes its indent reference (T347-CR-201, 301, 302). Any other property, or a node against one, is refused.
 - The `1. <!-- c` finding ends in one of two states. Either it is fixed, with a named cause and a test. Or it is closed as correct behaviour, with the probe table above, re-run, recorded in the QA report.
 
 ### Existing mechanisms this sits beside
@@ -190,7 +193,7 @@ pipeline:
 9. `docs/bugs/bug.24.rerun-misses-ac-heading-command/bug.24.rerun-misses-ac-heading-command.md`: the Phase 1 defect, filed because its fix is not local
 10. `docs/bugs/bug-registry.md`: row 24, and the next number moved to 25
 
-As implemented, items 2 and 5 are unchanged: Phase 1 fixed nothing in task 347. Item 6 is 8 copies under `skills/*/references/` (develop-batch, develop-bug, develop-next, develop-story, develop-task, finalise, qa-story, qa-task).
+As implemented, item 2 is unchanged: Phase 1 fixed nothing in task 347. Item 5 gained regression tests in the QA loop, not in Phase 1: the finalise-path refusal (T347-CR-101) and the properties-only marker cases (T347-CR-201, T347-CR-301). Item 6 is 8 copies under `skills/*/references/` (develop-batch, develop-bug, develop-next, develop-story, develop-task, finalise, qa-story, qa-task).
 
 ---
 
@@ -274,9 +277,58 @@ As implemented, items 2 and 5 are unchanged: Phase 1 fixed nothing in task 347. 
 ### Key Findings
 T347-CR-301 to 304 are fixed. Three further reviewer findings reproduce identically on develop, so they are pre-existing. One is filed as [bug.25](../../bugs/bug.25.config-indent-mid-file-document/bug.25.config-indent-mid-file-document.md); the other two are routed to recommendations.future.
 
-## Change Log
+## Definition of Done - Gaps Identified (dod.1, superseded)
 
+**Status:** SUPERSEDED. The gap was closed in `44440cdf1`, and dod.2 accepted the task (see below).
+
+### QA Gate Status
+
+**QA Report**: `task.347.qa.4.task-326-waived-residual.md`
+**Gate File**: `task.347.gate.4.task-326-waived-residual.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100
+
+### Missing Criteria:
+
+1. **CI (success criterion #6, graded from the PR rollup):**
+   - [ ] `link-check` is red on `772cc4418`: `mailto:yaml@2.9.0 → Status: 400`, from a bare `yaml@2.9.0` at `task.347.qa.3.task-326-waived-residual.md:35`, which markdown-link-check autolinks as an email address. `test` and `validate` are green.
+
+### Next Steps:
+
+- [x] Wrap `yaml@2.9.0` in backticks at `task.347.qa.3…md:35`, commit and push (docs-only: resume at step 7, no QA re-entry). Done in `44440cdf1`.
+- [x] Re-run `/finalise`. Done as dod.2, accepted.
+
+**Estimated Effort:** Small (one-line docs edit)
+
+**Gap Report Generated:** 2026-12-07
+
+**Detailed Verification Log:** See `task.347.dod.1.task-326-waived-residual.md` for complete verification evidence and timestamps.
+
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.347.qa.4.task-326-waived-residual.md`
+**Gate File**: `task.347.gate.4.task-326-waived-residual.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100
+
+All Definition of Done criteria have been verified:
+
+✅ **Success Criteria:** 9/9 met. #6 was graded PASS from CI reading 1 (SUCCESS @ `44440cdf15b8`); the other 8 carried from dod.1.
+✅ **Tests:** CI `test` (`npm test` under `CI=true`) and `validate` (bundle check) green; the new refused and control cases were red before their change (qa.1, qa.4).
+✅ **PR Review:** PR #1040; 5c review `task.347.pr-review.1`, APPROVE.
+✅ **Documentation:** CHANGELOG `[Unreleased]` (task 347, Breaking, narrow) and `docs/reference/configuration.md:473`.
+✅ **Security Review:** PASS. 108 boundary probes, 0 reproduced, 0 escapes.
+✅ **Compliance:** NOT_APPLICABLE (internal config parsing).
+
+**Task marked as ACCEPTED on:** 2026-12-07
+
+**Detailed Verification Log:** See `task.347.dod.2.task-326-waived-residual.md` for complete verification evidence and timestamps.
 <!-- change-log-start -->
+## Change Log
 
 | Date | Version | Description | Author |
 |------|---------|-------------|--------|
@@ -291,7 +343,8 @@ T347-CR-301 to 304 are fixed. Three further reviewer findings reproduce identica
 | 2026-12-07 |  | QA gate CONCERNS (80/100) — 4 findings (2 MEDIUM T347-CR-301/302, 2 LOW) | qa-task |
 | 2026-12-07 |  | QA findings fixed — T347-CR-301..304 (allow-list of root properties, dropped before the indent reference; CHANGELOG scope), 1 iteration | qa-fix |
 | 2026-12-07 |  | QA gate PASS (100/100) — 0 open; 3 pre-existing findings routed (bug.25 filed) | qa-task |
-
+| 2026-12-07 |  | DoD incomplete — 1 gap identified (CI link-check red: `mailto:yaml@2.9.0` in qa.3) | finalise |
+| 2026-12-07 | 1.2 | DoD passed — accepted (PR #1040) | finalise |
 <!-- change-log-end -->
 
 ## Progress Tracking
@@ -307,6 +360,8 @@ T347-CR-301 to 304 are fixed. Three further reviewer findings reproduce identica
 **Completed:** 2026-12-07 (develop-task run 1, `feature/task.347.task-326-waived-residual`)
 
 **Approach.** `writtenKeys` (`shared/resources/ci-tree-equivalence.js`) tests a second rule, `RE_MARKER_WITH_CONTENT = /^(?:---|\.\.\.)[ \t]+\S/`, before `RE_NOT_PLAIN_KEY`. Its `UsageError` names the row and the migration. Both config paths reach it through `topLevelKeys`. A bare marker, or a marker followed by a comment, never reaches the rule, because `significantLines` drops it first.
+
+The QA loop added one admitted shape. `RE_MARKER_PROPERTIES_ONLY` is an allow-list of root properties a `---` row may carry: `!!map`, `!<tag:yaml.org,2002:map>`, and an anchor named in `[A-Za-z0-9_-]`, then an optional comment. These tag the block mapping below them, which develop read correctly (T347-CR-201). `writtenKeys` drops such a row before it takes its indent reference, so a file indented whole under it is refused as it is under a bare `---` (T347-CR-302). Every other property on a `---` row is refused as content, including a node written against the property (`--- !!map{…}`, T347-CR-301).
 
 **Phase 1.** The cause is `RE_NUMBERED` (`criteria-section.js:28`). The answer is wrong, and the fix is not local, so it is filed as [bug.24](../../bugs/bug.24.rerun-misses-ac-heading-command/bug.24.rerun-misses-ac-heading-command.md). Probe table and decision: § 6 Phase 1 result above.
 
