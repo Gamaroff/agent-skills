@@ -255,24 +255,24 @@ As implemented, items 2 and 5 are unchanged: Phase 1 fixed nothing in task 347. 
 
 ## QA Testing Results
 
-**QA Status**: CONCERNS
+**QA Status**: PASS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-07
-**Quality Score**: 80/100
-**Gate Decision**: CONCERNS
+**Quality Score**: 100/100
+**Gate Decision**: PASS
 
 ### QA Report
-- **Full Report**: [task.347.qa.3.task-326-waived-residual.md](./task.347.qa.3.task-326-waived-residual.md)
-- **Gate File**: [task.347.gate.3.task-326-waived-residual.yml](./task.347.gate.3.task-326-waived-residual.yml)
+- **Full Report**: [task.347.qa.4.task-326-waived-residual.md](./task.347.qa.4.task-326-waived-residual.md)
+- **Gate File**: [task.347.gate.4.task-326-waived-residual.yml](./task.347.gate.4.task-326-waived-residual.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 9633 (ci:fast at 52377ac02)
+- **Tests Executed**: 9633 (ci:fast at 418d7e18c)
 - **Phases Verified**: 3/3
 - **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-The cycle-2 fix's property-token grammar admitted a flow node written against its property (T347-CR-301, MEDIUM). A properties-only marker row hid a file indented whole (T347-CR-302, MEDIUM). Both silently gave the defaults again. There are also two LOW findings: a CHANGELOG scope (T347-CR-303) and an NBSP anchor edge (T347-CR-304).
+T347-CR-301 to 304 are fixed. Three further reviewer findings reproduce identically on develop, so they are pre-existing. One is filed as [bug.25](../../bugs/bug.25.config-indent-mid-file-document/bug.25.config-indent-mid-file-document.md); the other two are routed to recommendations.future.
 
 ## Change Log
 
@@ -290,6 +290,7 @@ The cycle-2 fix's property-token grammar admitted a flow node written against it
 | 2026-12-07 |  | QA findings fixed — T347-CR-201 (admit node properties on `---`), CR-202/203 (CHANGELOG), 1 iteration | qa-fix |
 | 2026-12-07 |  | QA gate CONCERNS (80/100) — 4 findings (2 MEDIUM T347-CR-301/302, 2 LOW) | qa-task |
 | 2026-12-07 |  | QA findings fixed — T347-CR-301..304 (allow-list of root properties, dropped before the indent reference; CHANGELOG scope), 1 iteration | qa-fix |
+| 2026-12-07 |  | QA gate PASS (100/100) — 0 open; 3 pre-existing findings routed (bug.25 filed) | qa-task |
 
 <!-- change-log-end -->
 
