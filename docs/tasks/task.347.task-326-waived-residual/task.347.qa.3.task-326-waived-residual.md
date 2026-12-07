@@ -32,7 +32,7 @@ There is also one inaccurate CHANGELOG sentence, and one edge of the grammar. Th
 
 ### Review Methodology
 
-Direct tools. The code review was scoped to the cycle-2 fix diff (`e2b9de60b..HEAD`, 411 lines) and run by one Explore subagent (`duration_ms` 106480). It probed with yaml@2.9.0, origin/develop, cycle 1 and HEAD.
+Direct tools. The code review was scoped to the cycle-2 fix diff (`e2b9de60b..HEAD`, 411 lines) and run by one Explore subagent (`duration_ms` 106480). It probed with `yaml@2.9.0`, origin/develop, cycle 1 and HEAD.
 
 Re-review scope: the cycle-2 fix diff (cycle 3 re-reviews what the last fix changed).
 
