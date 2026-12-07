@@ -73,8 +73,6 @@ PyYAML `safe_load_all` reads the second document as `{pipeline: {pushRecordCommi
 
 ## Developer Fix Cycle
 
-[This section will be filled by developer during fix process]
-
 ### Iteration 1
 
 #### Investigation (New → In Progress)
@@ -121,14 +119,14 @@ PyYAML `safe_load_all` reads the second document as `{pipeline: {pushRecordCommi
 
 #### QA Verification (Ready for QA → Closed/Reopened)
 
-**Date**: [Date]
-**QA Engineer**: [Name]
+**Date**: 2026-12-07
+**Verified by**: develop-bug
 
-**Verification Result**: ✅ Fixed | ⚠️ Still Failing
+**Verification Result**: ✅ Fixed
 
-**Notes**: [Testing notes]
+**Notes**: Regression test "a second document indented whole after a mid-file marker is refused, not read as the defaults (bug.25)" passes (failed pre-fix), as do the pipeline and finalise cases; affected suites and the fast gate (`ci:fast`, 9633/0, format check included) green. Lite-mode signals only (Minor/Low): no review-code pass. The report's reproduction now throws `UsageError` instead of returning `batched`.
 
-**Decision**: Closed | Reopened
+**Decision**: Closed (finalised in Step 7)
 
 ---
 
@@ -140,6 +138,8 @@ PyYAML `safe_load_all` reads the second document as `{pipeline: {pushRecordCommi
 | 2026-12-07 | New | ensure-bug-github-issue | GitHub issue created (#1043) |
 | 2026-12-07 | In Progress | develop-bug | Reproduced; investigation started |
 | 2026-12-07 | Ready for QA | develop-bug | Fix implemented + regression test |
+| 2026-12-07 | Ready for QA | develop-bug | Fix verified — bug scenario gone |
+| 2026-12-07 | Ready for QA | finalise | DoD verified — bug.25.dod.1.config-indent-mid-file-document.md |
 
 ---
 

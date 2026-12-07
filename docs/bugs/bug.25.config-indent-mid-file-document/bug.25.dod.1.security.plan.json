@@ -1,0 +1,38 @@
+[
+  {
+    "argv": [
+      "--sink",
+      "template-render",
+      "--entry",
+      "shared/resources/ci-tree-equivalence.js#parseConfig",
+      "--name",
+      "ci key in a second document indented whole (bug.25)"
+    ],
+    "cases_file": "bug.25.dod.1.security.cases.1.json",
+    "cases_sha256": "638b61850c52e0cd6c7b548d0c6685a68d4b28a3725e9218efaa92713f2c37d7"
+  },
+  {
+    "argv": [
+      "--sink",
+      "template-render",
+      "--entry",
+      "shared/resources/ci-tree-equivalence.js#parsePipelineConfig",
+      "--name",
+      "pipeline key in a second document indented whole (bug.25)"
+    ],
+    "cases_file": "bug.25.dod.1.security.cases.2.json",
+    "cases_sha256": "4b28391b7540d9cdedc008116656af31b0b53a1dbfa487865ed5cefa9aef8393"
+  },
+  {
+    "argv": [
+      "--sink",
+      "template-render",
+      "--entry",
+      "shared/resources/finalise-rerun-at-head.js#parseRerunList",
+      "--name",
+      "finalise key in a second document indented whole (bug.25)"
+    ],
+    "cases_file": "bug.25.dod.1.security.cases.3.json",
+    "cases_sha256": "7e226722dd78db37ffadba7657b76ad8629b3fdd4a4183e5f06b6c6240671d2a"
+  }
+]
