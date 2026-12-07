@@ -91,6 +91,12 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Fixed
 
+- **A `skills-config.yaml` whose second document is indented whole is now refused, not read as the
+  defaults (bug 25).** The strict reader in `ci-tree-equivalence.js` measured every row against the
+  indent of the file's first row, so after a mid-file `---` (bare, `--- !!map` or `--- &root`) or
+  `...`, a document indented whole looked nested and its `ci`, `pipeline` and `finalise` keys were
+  neither read nor refused. The indent reference is now taken per document, and such a file is
+  refused with the same message as an indented first document.
 - **`/finalise`'s re-run at head no longer skips a listed command shown only under an AC heading
   (bug 24).** When the criteria section held a criterion the reader could read, `finalise-rerun-at-head.js`
   compared only those criteria with `finalise.rerunAtHead`. A listed command shown under an `## AC1`
