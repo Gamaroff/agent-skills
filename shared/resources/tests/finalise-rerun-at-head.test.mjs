@@ -890,6 +890,14 @@ test("a list the parse ends early, or under a key spelt with an escape, is refus
       "  note: |\n    text\n  finalise:\n    deferralApprover: x\n",
     ],
     [
+      "the exact block key, in a second document indented whole (bug.25)",
+      "a: 1\n---\n  finalise:\n    deferralApprover: x\n",
+    ],
+    [
+      "the exact block key, in a second document indented whole under --- !!map (bug.25)",
+      "a: 1\n--- !!map\n  finalise:\n    deferralApprover: x\n",
+    ],
+    [
       "the exact block key after a lone CR",
       "a: 1\nnote: x\rfinalise:\n  deferralApprover: x\n",
     ],

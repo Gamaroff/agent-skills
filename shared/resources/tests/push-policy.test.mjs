@@ -2065,6 +2065,17 @@ test("config: a --- row carrying only node properties tags the mapping below it 
       /writes pipeline 1 time\(s\) and the parse reads it 0/,
       head,
     );
+  // the indent reference is taken per document: a second document indented whole after a mid-file
+  // marker is refused as the first document is, never read as the defaults (bug.25)
+  for (const head of ["---\n", "--- !!map\n", "--- &root\n", "...\n"])
+    assert.throws(
+      () =>
+        eng.parsePipelineConfig(
+          `a: 1\n${head}  pipeline:\n    pushRecordCommits: eager\n`,
+        ),
+      /writes pipeline 1 time\(s\) and the parse reads it 0/,
+      head,
+    );
 });
 
 test("config: an alias key whose anchor is not a plain top-level key is refused (T326-CR-104)", () => {

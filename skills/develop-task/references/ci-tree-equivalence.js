@@ -524,15 +524,29 @@ const RE_MARKER_PROPERTIES_ONLY =
  * in the parse. A top-level row that is not a plain key is refused, not read as no key (`RE_NOT_PLAIN_KEY`).
  */
 function writtenKeys(text) {
-  // A properties-only marker row is dropped as a bare `---` is, before the indent reference is taken: kept,
-  // it stood as rows[0] at column 0 and hid every key of a file indented whole (T347-CR-302).
-  const rows = significantLines(text.replace(/\r(?!\n)/g, "\n")).filter(
-    (l) => !RE_MARKER_PROPERTIES_ONLY.test(l.trim()),
-  );
   const indent = (l) => l.length - l.trimStart().length;
   const keys = [];
-  for (const raw of rows) {
-    if (indent(raw) > indent(rows[0])) continue;
+  // The indent reference is the first content row of each DOCUMENT, not of the file: one reference per file
+  // skipped every row of a later document indented whole as nested, so its keys were neither read nor
+  // refused (bug.25). A marker row (bare `---` or `...`, or a properties-only `---`) ends a document and
+  // carries no reference of its own: kept, a properties-only marker stood at column 0 and hid every key of a
+  // document indented whole under it (T347-CR-302).
+  let reference = null;
+  for (const raw of String(text)
+    .replace(/\r(?!\n)/g, "\n")
+    .split(/\r?\n/)) {
+    const bare = raw.replace(/(^|\s)#.*$/, "").trim();
+    if (bare === "") continue;
+    if (
+      bare === "---" ||
+      bare === "..." ||
+      RE_MARKER_PROPERTIES_ONLY.test(raw.trim())
+    ) {
+      reference = null;
+      continue;
+    }
+    if (reference === null) reference = indent(raw);
+    if (indent(raw) > reference) continue;
     // No trailing-comment strip: `RE_NOT_PLAIN_KEY` reads only the row's start, which a comment never
     // reaches, so a strip decided nothing once that rule existed (task 326 DoD 1, criterion 7).
     const row = raw.trim();
