@@ -48,11 +48,15 @@ All notable changes to this project will be documented in this file. Format foll
   `other: 1` was read as no key, so it silently yielded the `pipeline`, `ci.docsOnly` and
   `finalise.rerunAtHead` defaults (T326-CR-701). It is now a usage error (exit 2) that names the row,
   on the `ci`, `pipeline` and `finalise` paths. A marker row alone in the file was already refused as
-  not a mapping. The push-policy read now stops at that error before it reads
+  not a mapping on the `ci` and `finalise` paths; the `pipeline` path read it as the defaults, and now
+  refuses it. The push-policy read now stops at that error before it reads
   `developNext.mergeStrategy`, which it could read from such a file before. Migration: put the content
   on its own lines under a bare `---`. These are read as before: a bare `---` or `...`; one followed by
-  a comment; and a `---` carrying only node properties (`--- !!map`, `--- &root`), which tag the
-  mapping below them. No tracked YAML file carries the refused shape.
+  a comment; and a `---` carrying only the root map tag (`!!map` or `!<tag:yaml.org,2002:map>`)
+  and/or an anchor named in `[A-Za-z0-9_-]` (`--- !!map`, `--- &root`), which tag the mapping below
+  them. Any other property on a `---` row (a local tag, an anchor with any other character, or a
+  node written against the property, as in `--- !!map{…}`) is refused. No tracked YAML file carries
+  a refused shape.
 - **Breaking (narrow): `tick-in-pr.js` answers a refused ref name with `reason: "ref-name-refused"`
   (task 353).** A `--base` or `--branch` that `isRefName` declines used to answer `usage`, which read
   as a malformed call even for a name git accepts (`fix/a+b`, `feat/x@y`, `topic/c++`): `isRefName`

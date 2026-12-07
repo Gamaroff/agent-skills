@@ -4007,6 +4007,14 @@ test("a --- row carrying only node properties tags the mapping below it and is r
     "--- !!map {ci: {docsOnly: {enabled: false}}}\nother: 1\n",
     "--- &a x\nother: 1\n",
     `... !!map\n${body}`,
+    // a flow node written against its property is a node on the row (T347-CR-301)
+    '--- !!map{"ci":{"docsOnly":{"enabled":false}}}\nother: 1\n',
+    '--- &r{"ci":{"docsOnly":{"enabled":false}}}\nother: 1\n',
+    "--- &r[1]\nother: 1\n",
+    // outside the allow-list: a local or other tag, an anchor with another character
+    `--- !foo\n${body}`,
+    `--- !!str\n${body}`,
+    `--- &a b\n${body}`,
   ])
     assert.throws(() => eng.parseConfig(text), /document marker/, text);
 });

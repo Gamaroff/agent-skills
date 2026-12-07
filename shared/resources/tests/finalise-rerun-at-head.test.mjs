@@ -943,6 +943,13 @@ test("finalise: a document marker that carries content on its row is refused, no
       ["echo a"],
       head,
     );
+  // a flow node against its property, or a property outside the allow-list, is content (T347-CR-301)
+  for (const config of [
+    '--- !!map{"finalise":{"rerunAtHead":["echo a"]}}\nother: 1\n',
+    '--- &r{"finalise":{"rerunAtHead":["echo a"]}}\nother: 1\n',
+    `--- !foo\n${LIST("echo a")}`,
+  ])
+    assert.throws(() => eng.parseRerunList(config), /document marker/, config);
 });
 
 test("only a file /finalise writes is a DoD record: code named like one is code (T319-CR-408)", (t) => {

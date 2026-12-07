@@ -2044,8 +2044,27 @@ test("config: a --- row carrying only node properties tags the mapping below it 
     "--- !!map {pipeline: {pushRecordCommits: eager}}\nother: 1\n",
     "--- &a x\nother: 1\n",
     `... !!map\n${body}`,
+    // a flow node written against its property is a node on the row (T347-CR-301)
+    '--- !!map{"pipeline":{"pushRecordCommits":"eager"}}\nother: 1\n',
+    '--- &r{"pipeline":{"pushRecordCommits":"eager"}}\nother: 1\n',
+    "--- &r[1]\nother: 1\n",
+    // outside the allow-list: a local or other tag, an anchor with another character
+    `--- !foo\n${body}`,
+    `--- !!str\n${body}`,
+    `--- &a b\n${body}`,
   ])
     assert.throws(() => eng.parsePipelineConfig(text), /document marker/, text);
+  // a properties-only marker is dropped before the indent reference: a file indented whole under it is
+  // refused as under a bare ---, never read as the defaults (T347-CR-302)
+  for (const head of ["---\n", "--- !!map\n", "--- &root\n"])
+    assert.throws(
+      () =>
+        eng.parsePipelineConfig(
+          `${head}  pipeline:\n    pushRecordCommits: eager\n`,
+        ),
+      /writes pipeline 1 time\(s\) and the parse reads it 0/,
+      head,
+    );
 });
 
 test("config: an alias key whose anchor is not a plain top-level key is refused (T326-CR-104)", () => {
