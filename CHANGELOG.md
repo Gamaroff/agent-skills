@@ -91,6 +91,12 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Fixed
 
+- **`/finalise`'s re-run at head no longer skips a listed command shown only under an AC heading
+  (bug 24).** When the criteria section held a criterion the reader could read, `finalise-rerun-at-head.js`
+  compared only those criteria with `finalise.rerunAtHead`. A listed command shown under an `## AC1`
+  heading, or under a `### AC1` inside the section, was never run, and the engine answered `none-named`.
+  It now answers `scan-broken` and names the command, before anything runs. In a document that also holds
+  an HTML block, it searches the whole document. Nothing found under an AC heading is run.
 - **`/finalise` no longer fails with `ENOBUFS` in a large repository (task 351, phase 1; shipped in
   v0.75.0 without an entry).** Node caps a child's output at 1 MiB unless the call sets `maxBuffer`, so
   a repository whose `git ls-files` printed more than that made `finalise-rerun-scope.js merge` exit 2,
