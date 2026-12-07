@@ -4019,6 +4019,54 @@ test("a --- row carrying only node properties tags the mapping below it and is r
     assert.throws(() => eng.parseConfig(text), /document marker/, text);
 });
 
+test("a second document indented whole after a mid-file marker is refused, not read as the defaults (bug.25)", () => {
+  const indented = "  ci:\n    docsOnly:\n      enabled: false\n";
+  for (const head of ["---\n", "--- !!map\n", "--- &root\n", "...\n"]) {
+    // control: the same document as the file's first is refused today
+    assert.throws(
+      () => eng.parseConfig(head + indented),
+      (e) => e.constructor.name === "UsageError",
+      head,
+    );
+    assert.throws(
+      () => eng.parseConfig(`a: 1\n${head}${indented}`),
+      /writes ci 1 time\(s\) and the parse reads it 0/,
+      head,
+    );
+  }
+  // a second document at column 0, and a document with nothing indented, are read as before
+  assert.equal(
+    eng.parseConfig("ci:\n  docsOnly:\n    enabled: false\n---\nb: 1\n")
+      .enabled,
+    false,
+  );
+  assert.equal(eng.parseConfig("a: 1\n---\nb: 1\n").enabled, true);
+});
+
+test("an indented --- inside block-scalar text is not a document marker (bug.25 DoD)", () => {
+  // A YAML marker stands at column 0 only. Read as one, an indented `---` reset the indent reference,
+  // and the block-scalar line after it was refused as a top-level row that is not a plain key.
+  for (const mark of ["---", "...", "--- !!map"]) {
+    const text = `note: |\n  intro\n  ${mark}\n  * item\n`;
+    assert.equal(eng.parseConfig(text).enabled, true, text);
+    assert.equal(
+      eng.parsePipelineConfig(text).pushRecordCommits,
+      "batched",
+      text,
+    );
+  }
+  // control: the same text without the marker line is read the same way
+  assert.equal(eng.parseConfig("note: |\n  intro\n  * item\n").enabled, true);
+  // and a column-0 marker still ends the document (the bug.25 refusal stands)
+  assert.throws(
+    () =>
+      eng.parseConfig(
+        "note: |\n  intro\n---\n  ci:\n    docsOnly:\n      enabled: false\n",
+      ),
+    /writes ci 1 time\(s\) and the parse reads it 0/,
+  );
+});
+
 test("an alias key whose anchor is not a plain top-level key is refused, not read as the defaults (T326-CR-104)", () => {
   for (const text of [
     "a: !!str &k ci\n*k :\n  docsOnly:\n    enabled: false\n",

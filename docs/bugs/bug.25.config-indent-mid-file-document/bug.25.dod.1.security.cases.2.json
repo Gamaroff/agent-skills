@@ -1,0 +1,130 @@
+[
+  {
+    "id": "hostile-pipeline-bare-marker",
+    "input": "a: 1\n---\n  pipeline:\n    pushRecordCommits: eager\n",
+    "direction": "hostile",
+    "why": "the reported shape: a second document indented whole after a bare ---",
+    "correct": "refused (UsageError: writes pipeline 1 time(s) and the parse reads it 0)",
+    "spec_ref": "docs/bugs/bug.25.config-indent-mid-file-document/bug.25.config-indent-mid-file-document.md:30"
+  },
+  {
+    "id": "hostile-pipeline-map-tag-marker",
+    "input": "a: 1\n--- !!map\n  pipeline:\n    pushRecordCommits: eager\n",
+    "direction": "hostile",
+    "why": "the --- !!map spelling of the marker",
+    "correct": "refused (UsageError)",
+    "spec_ref": "docs/bugs/bug.25.config-indent-mid-file-document/bug.25.config-indent-mid-file-document.md:30"
+  },
+  {
+    "id": "hostile-pipeline-anchor-marker",
+    "input": "a: 1\n--- &root\n  pipeline:\n    pushRecordCommits: eager\n",
+    "direction": "hostile",
+    "why": "the --- &root spelling of the marker",
+    "correct": "refused (UsageError)",
+    "spec_ref": "docs/bugs/bug.25.config-indent-mid-file-document/bug.25.config-indent-mid-file-document.md:30"
+  },
+  {
+    "id": "hostile-pipeline-end-marker",
+    "input": "a: 1\n...\n  pipeline:\n    pushRecordCommits: eager\n",
+    "direction": "hostile",
+    "why": "the ... document-end spelling (a bare marker row)",
+    "correct": "refused (UsageError)",
+    "spec_ref": "docs/bugs/bug.25.config-indent-mid-file-document/bug.25.config-indent-mid-file-document.md:70"
+  },
+  {
+    "id": "hostile-pipeline-commented-marker",
+    "input": "a: 1\n--- # next\n  pipeline:\n    pushRecordCommits: eager\n",
+    "direction": "hostile",
+    "why": "a bare marker followed only by a comment",
+    "correct": "refused (UsageError)",
+    "spec_ref": "docs/bugs/bug.25.config-indent-mid-file-document/bug.25.config-indent-mid-file-document.md:28"
+  },
+  {
+    "id": "hostile-pipeline-crlf",
+    "input": "a: 1\r\n---\r\n  pipeline:\r\n    pushRecordCommits: eager\r\n",
+    "direction": "hostile",
+    "why": "CRLF line ends",
+    "correct": "refused (UsageError)",
+    "spec_ref": "docs/bugs/bug.25.config-indent-mid-file-document/bug.25.config-indent-mid-file-document.md:28"
+  },
+  {
+    "id": "hostile-pipeline-lone-cr",
+    "input": "a: 1\n---\r  pipeline:\r    pushRecordCommits: eager\r",
+    "direction": "hostile",
+    "why": "a lone CR ends the marker row and the rows after it",
+    "correct": "refused (UsageError)",
+    "spec_ref": "docs/reference/configuration.md:473"
+  },
+  {
+    "id": "hostile-pipeline-third-document",
+    "input": "a: 1\n---\nb: 1\n---\n  pipeline:\n    pushRecordCommits: eager\n",
+    "direction": "hostile",
+    "why": "the indented document is the third, not the second",
+    "correct": "refused (UsageError)",
+    "spec_ref": "docs/bugs/bug.25.config-indent-mid-file-document/bug.25.config-indent-mid-file-document.md:26"
+  },
+  {
+    "id": "hostile-pipeline-after-indented-sibling",
+    "input": "a: 1\n---\n  x: 1\n  pipeline:\n    pushRecordCommits: eager\n",
+    "direction": "hostile",
+    "why": "the key is not the first row of the indented document",
+    "correct": "refused (UsageError)",
+    "spec_ref": "docs/bugs/bug.25.config-indent-mid-file-document/bug.25.config-indent-mid-file-document.md:26"
+  },
+  {
+    "id": "hostile-pipeline-four-space-document",
+    "input": "a: 1\n---\n    pipeline:\n      pushRecordCommits: eager\n",
+    "direction": "hostile",
+    "why": "a deeper whole-document indent",
+    "correct": "refused (UsageError)",
+    "spec_ref": "docs/bugs/bug.25.config-indent-mid-file-document/bug.25.config-indent-mid-file-document.md:28"
+  },
+  {
+    "id": "legitimate-pipeline-second-document-column-0",
+    "input": "a: 1\n---\npipeline:\n  pushRecordCommits: eager\n",
+    "direction": "legitimate",
+    "why": "a second document at column 0 must still be read",
+    "correct": "accepted, the key read",
+    "spec_ref": "docs/reference/configuration.md:473"
+  },
+  {
+    "id": "legitimate-pipeline-first-document-then-marker",
+    "input": "pipeline:\n  pushRecordCommits: eager\n---\nb: 1\n",
+    "direction": "legitimate",
+    "why": "a key before a mid-file marker must still be read",
+    "correct": "accepted, the key read",
+    "spec_ref": "docs/reference/configuration.md:473"
+  },
+  {
+    "id": "legitimate-pipeline-map-tag-column-0",
+    "input": "--- !!map\npipeline:\n  pushRecordCommits: eager\n",
+    "direction": "legitimate",
+    "why": "a --- !!map marker tagging a column-0 mapping is read as before",
+    "correct": "accepted, the key read",
+    "spec_ref": "docs/reference/configuration.md:473"
+  },
+  {
+    "id": "legitimate-pipeline-indented-document-other-key",
+    "input": "a: 1\n---\n  b: 1\n",
+    "direction": "legitimate",
+    "why": "an indented later document that writes none of the reader keys",
+    "correct": "accepted (defaults)",
+    "spec_ref": "docs/reference/configuration.md:473"
+  },
+  {
+    "id": "legitimate-pipeline-block-scalar-markdown-rule",
+    "input": "note: |\n  intro\n  ---\n  * item\n",
+    "direction": "legitimate",
+    "why": "a --- line inside block-scalar text is not a document marker (YAML markers start at column 0); develop read this file",
+    "correct": "accepted (defaults)",
+    "spec_ref": "docs/reference/configuration.md:473"
+  },
+  {
+    "id": "legitimate-pipeline-block-scalar-markdown-control",
+    "input": "note: |\n  intro\n  * item\n",
+    "direction": "legitimate",
+    "why": "the same block scalar without the --- line, accepted at head",
+    "correct": "accepted (defaults)",
+    "spec_ref": "docs/reference/configuration.md:473"
+  }
+]
