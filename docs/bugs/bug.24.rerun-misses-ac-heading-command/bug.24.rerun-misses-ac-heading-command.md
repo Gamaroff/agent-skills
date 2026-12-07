@@ -1,16 +1,18 @@
 ---
 type: bug
-status: new # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
+status: ready-for-qa # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
 severity: 'Minor'
 priority: 'Low'
 created: '2026-12-07'
 related: 'none — cross-cutting (no single owner)'
 description: 'finalise-rerun-at-head.js answers none-named, and runs nothing, when the criteria section holds a readable criterion while an AC heading elsewhere names a listed rerunAtHead command'
+github_issue: 1041
 ---
 
 **Bug ID**: bug.24.rerun-misses-ac-heading-command
+**GitHub**: [#1041](https://github.com/Gamaroff/agent-skills/issues/1041)
 **Related**: None — cross-cutting bug (no single owner). Found during [task 347](../../tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md) Phase 1.
-**Status**: 🆕 New
+**Status**: ✅ Ready for QA
 **Priority**: Low
 **Severity**: Minor
 **Created**: 2026-12-07
@@ -84,30 +86,51 @@ The comment and the fence play no part: `1. text` alone gives the same answer. T
 
 ## Developer Fix Cycle
 
-[This section will be filled by developer during fix process]
-
 ### Iteration 1
 
 #### Investigation (New → In Progress)
 
-**Date**: [Date]
-**Developer**: [Name]
+**Date**: 2026-12-07
+**Developer**: Claude (develop-bug)
 
-[Investigation notes, root cause analysis]
+**Reproduction**: A scratch copy of `finalise-rerun-at-head.test.mjs` ran the report's `head + block + tail` on `develop` `b18f9938d`. `1. text` → `none-named`, (empty) → `scan-broken`, `` 1. `echo a` passes `` → `ran`. The defect reproduces as reported.
+
+**Root Cause Analysis**: `run()` in `shared/resources/finalise-rerun-at-head.js` has two branches. When `readCriteriaEntries` returns no entry, the empty branch searches the text under criteria and AC headings for a listed command and refuses one it finds. When it returns at least one entry, the entries branch compares only the entries' own text with the list (`namedCommands`). It never looks under an AC heading, so a command shown only there answers `none-named` and is never run. A second shape falls into the same gap: with `[a, b]`, an entry naming `a` and `## AC2` showing `b`, `a` ran and `b` was skipped silently. The comment rows in the probe table carry a comment behind a list marker, so `holdsHtmlBlock` is true; only a whole-document read reaches them.
+
+**Proposed Fix**: in the entries branch, before anything runs, refuse with `scan-broken` any listed command that an AC heading's text shows and no read criterion names. Use one heading reader shared with the empty branch.
 
 #### Fix Implementation (In Progress → Ready for QA)
 
-**Date**: [Date]
+**Date**: 2026-12-07
 
-**Root Cause**: [Explanation]
+**Root Cause**: The entries branch never read the text under AC headings (see Investigation).
 
-**Fix Description**: [What was changed]
+**Fix Description**:
+
+- `headingsOf(lines)`: one walk over a document's level 2–6 headings, aware of fences and of comment-hidden fences. `partsOf` is now built on it (it splits on level 2, as before).
+- `textUnder(body, heads)`: the text under every heading `heads` accepts, read with comments removed and as written. A region runs to the next heading of its level or above. The empty branch's `under` now uses it (level 2 only, same filter as before).
+- Entries branch: after `namedCommands`, and before the `none-named` return and the run loop, any listed command that is not named and is shown under an AC heading (`RE_AC_HEADING`, any level) returns `scan-broken`, naming the command. When the document holds an HTML block and an AC heading, the whole document is searched, as the empty branch does. Nothing found under an AC heading is ever run.
+- The module header's reason table and `finalise` SKILL.md's `scan-broken` row now name the new refusal.
 
 **Files Modified**:
 
-- [file1.ts]
+- `shared/resources/finalise-rerun-at-head.js`: `headingsOf`, `textUnder`, the entries-branch check, the reason table.
+- `shared/resources/tests/finalise-rerun-at-head.test.mjs`: two regression tests (bug.24).
+- `skills/finalise/SKILL.md`: the `scan-broken` row.
+- `skills/finalise/references/finalise-rerun-at-head.js`: bundled copy (`npm run bundle`).
 
-**Testing**: [How the fix was tested]
+**Testing**:
+
+- Regression tests `a listed command shown under an AC heading that no read criterion names is refused, beside a readable criterion (bug.24)` and `a command one criterion names runs only when no other listed command stands unnamed under an AC heading (bug.24)`. Both fail on the pre-fix code (`none-named` and `ran` where `scan-broken` is expected) and pass after the fix. They cover the four probe rows, three AC-heading shapes (`###` inside the section, `####` numbered, `###` under another `##`) and controls: a named command still `ran`; no AC heading, intro prose, an AC heading in a fence, `## Rollback criteria`, and a region that ends at the next same-level heading all stay `none-named`.
+- Mutation-proven: disabling the new check turns both tests red. Disabling the whole-document arm turns the first test red (the comment rows).
+- `finalise-rerun-at-head.test.mjs`: 58/58 pass.
+- Corpus comparison over 5455 tracked `*.md` files, with pure functions only (nothing run): `partsOf` old vs new on the body and the comment-stripped body showed 0 differences. The empty branch's `under` old vs new showed 0 differences. The new check fired on 0 documents. The calibration document (the probe) fired, and mutating `partsOf` and `textUnder` made each comparator report differences (4381 and 2169). Limit: only 1 tracked document has both readable entries and an AC heading region, and it holds no code span, so the corpus cannot see the new refusal.
+- Importer audit: skipped. The fix narrows what the engine accepts: some documents that answered `none-named` or `ran` now answer `scan-broken`. Its only importer is `/finalise`, which already HALTs on `scan-broken`.
+
+**Verification Steps for QA**:
+
+1. Run `command node --test shared/resources/tests/finalise-rerun-at-head.test.mjs` and expect all tests to pass, the two bug.24 tests included.
+2. Revert the `if (unread !== undefined)` return in the entries branch and expect both bug.24 tests to fail.
 
 #### QA Verification (Ready for QA → Closed/Reopened)
 
@@ -127,6 +150,9 @@ The comment and the fence play no part: `1. text` alone gives the same answer. T
 | Date       | Status | Changed By | Notes                                      |
 | ---------- | ------ | ---------- | ------------------------------------------ |
 | 2026-12-07 | New    | Claude     | Bug created from task 347 Phase 1 probe    |
+| 2026-12-07 | New | ensure-bug-github-issue | GitHub issue created (#1041) |
+| 2026-12-07 | In Progress | develop-bug | Reproduced; investigation started |
+| 2026-12-07 | Ready for QA | develop-bug | Fix implemented + regression test |
 
 ---
 
