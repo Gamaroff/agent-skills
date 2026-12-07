@@ -5,7 +5,7 @@ type: task
 description: "Fix the git ENOBUFS failures that block /finalise and the QA read-back in repositories with a large tracked-path list, give compliance findings an owner-deferral route like security probe cases have, let the probe engine model a returns-the-offending-key predicate, and remove the gh assumption from the Bitbucket-hosted finalise steps."
 tags: [finalise, qa-story, probe-engine, deferral, bitbucket, consumer-feedback]
 category: infrastructure
-status: ready-for-review
+status: accepted
 priority: High
 risk_level: medium
 created: 2026-12-03
@@ -13,11 +13,13 @@ updated: 2026-12-07
 assignee: Claude
 estimated_effort_hours: 24
 github_issue: 1011
+completed_date: 2026-12-07
+pr_number: 1039
 ---
 
 # Technical Task: Close four /finalise gaps found running it in a large consumer monorepo
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.351.review.1.finalise-gaps-from-consumer-run.md` implemented 2026-12-07
 **GitHub Issue**: [#1011](https://github.com/Gamaroff/agent-skills/issues/1011)
 
@@ -408,9 +410,9 @@ None.
 ### Key Findings
 No critical issues identified. Two advisory findings from the diff review: CR-1, a missed recovery when a merged PR's merge commit is not in the checkout (fails closed; routed to task 357), and CR-2, a cleanup in `security-probe.mjs`. Performance 1 re-measured at this head: median ratio 1.046.
 
-## Definition of Done - Gaps Identified
+## Definition of Done - Gaps Identified — run 1 (historical, superseded by run 2 below)
 
-**Status:** IN PROGRESS
+**Status:** IN PROGRESS (superseded)
 
 ### QA Gate Status
 
@@ -434,6 +436,30 @@ No critical issues identified. Two advisory findings from the diff review: CR-1,
 **Gap Report Generated:** 2026-12-07
 
 **Detailed Verification Log:** See `task.351.dod.1.finalise-gaps-from-consumer-run.md` for complete verification evidence and timestamps.
+
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.351.qa.1.finalise-gaps-from-consumer-run.md`
+**Gate File**: `task.351.gate.1.finalise-gaps-from-consumer-run.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100
+
+All Definition of Done criteria have been verified:
+
+✅ **Acceptance Criteria:** 12/12 met. #9 is now held by the committed `## Mutation proofs (criterion #9)` section of qa.1, which has 21 members, each naming its test, its mutant and the red line. #7 and #8 were graded from CI reading 1 (SUCCESS).
+✅ **PR Review:** PR #1039. The host requires no review, and the Step 5c `/review-pr` verdict is APPROVE.
+✅ **Documentation:** CHANGELOG `[Unreleased]` cites task 351 for every phase. The skill, reference and configuration docs are updated.
+✅ **Security Review:** PASS. The probe boundary held (9 executed, 0 reproduced, 0 escapes).
+✅ **Compliance Review:** NOT_APPLICABLE (internal developer tooling).
+✅ **CI:** reading 1 SUCCESS on `a15c65cb3d52`, over 6 checks.
+
+**Task marked as ACCEPTED on:** 2026-12-07
+
+**Detailed Verification Log:** See `task.351.dod.2.finalise-gaps-from-consumer-run.md` for complete verification evidence and timestamps.
 <!-- change-log-start -->
 ## Change Log
 
@@ -450,6 +476,7 @@ No critical issues identified. Two advisory findings from the diff review: CR-1,
 | 2026-12-07 |         | Phases 3 and 4 done: `--refusal`/`--input-shape` and the `payload-key` sink; `pr-read.sh` state and merge commit, Step 0b, Step 3a and Step 6c through it, the AC prompt gh-free, `finalise-diff.sh`'s merge-commit arm; the `criteria-drift.js` >1 MiB test; CHANGELOG for all four phases; configuration.md row; follow-up task 357 filed; Status → ready-for-review | develop-task |
 | 2026-12-07 |         | QA gate PASS (100/100) — 0 blocking findings; 2 advisory (CR-1 routed to task 357, CR-2 cleanup) | qa-task |
 | 2026-12-07 |  | DoD incomplete — 1 gap identified (mutation records) | finalise |
+| 2026-12-07 | 1.7 | DoD passed — accepted (PR #1039) | finalise |
 <!-- change-log-end -->
 
 ## Implementation Summary
@@ -498,4 +525,4 @@ mode's `finalise-dod-fix-evidence-prompt.md` still reads PR state with `gh`; it 
 
 ---
 
-**Status:** Ready for Review
+**Status:** Accepted
