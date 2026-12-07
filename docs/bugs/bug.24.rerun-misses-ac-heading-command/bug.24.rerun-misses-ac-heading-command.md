@@ -1,6 +1,6 @@
 ---
 type: bug
-status: ready-for-qa # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
+status: closed # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
 severity: 'Minor'
 priority: 'Low'
 created: '2026-12-07'
@@ -12,7 +12,7 @@ github_issue: 1041
 **Bug ID**: bug.24.rerun-misses-ac-heading-command
 **GitHub**: [#1041](https://github.com/Gamaroff/agent-skills/issues/1041)
 **Related**: None — cross-cutting bug (no single owner). Found during [task 347](../../tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md) Phase 1.
-**Status**: ✅ Ready for QA
+**Status**: ✅ Closed
 **Priority**: Low
 **Severity**: Minor
 **Created**: 2026-12-07
@@ -155,15 +155,16 @@ The comment and the fence play no part: `1. text` alone gives the same answer. T
 | 2026-12-07 | Ready for QA | develop-bug | Fix implemented + regression test |
 | 2026-12-07 | Ready for QA | develop-bug | Fix verified — bug scenario gone |
 | 2026-12-07 | Ready for QA | finalise | DoD verified — bug.24.dod.1.rerun-misses-ac-heading-command.md |
+| 2026-12-07 | Closed | develop-bug | Fix verified and accepted |
 
 ---
 
 ## Resolution Summary
 
-[Will be completed when bug is closed]
+**Final Status**: Closed — Fixed
+**Total Iterations**: 1
+**Time to Resolution**: same day (2026-12-07)
+**Final Fix Details**: The entries branch of `finalise-rerun-at-head.js` compared only the readable criteria with `finalise.rerunAtHead`. It never read the text under an AC heading, so a listed command shown only there was never run and nothing reported it. The entries branch now refuses such a command with `scan-broken`, naming it, before anything runs. It uses one heading reader (`headingsOf` / `textUnder`) shared with the empty branch, and searches the whole document when the document holds an HTML block.
+**Lessons Learned**: Two branches of one decision must ask the same questions. The empty branch already searched AC headings and the entries branch did not, so documents that mixed the two shapes fell between them. A shared reader keeps the branches in step. Three heading spellings remain unread by both branches: an indented AC heading, a setext AC heading, and a tab after the `#`s. They are recorded as spec challenges in `bug.24.dod.1` for the owner to decide.
 
-**Final Status**: [Closed status]
-**Total Iterations**: [Number]
-**Time to Resolution**: [Duration]
-**Final Fix Details**: [Summary]
-**Lessons Learned**: [Key takeaways]
+**DoD**: [`bug.24.dod.1.rerun-misses-ac-heading-command.md`](./bug.24.dod.1.rerun-misses-ac-heading-command.md)
