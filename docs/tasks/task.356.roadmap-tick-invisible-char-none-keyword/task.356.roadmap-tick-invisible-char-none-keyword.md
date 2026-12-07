@@ -5,10 +5,12 @@ type: task
 description: "Widen the roadmap-tick --change-log keyword refusal so a none carrying a zero-width or other format character (U+200B and its kin) answers usage instead of being read as a file path."
 tags: [roadmap-tick, develop-next, change-log, input-guard]
 category: refactoring
-status: ready-for-review
+status: accepted
 priority: Low
 created: 2026-12-06
 updated: 2026-12-07
+completed_date: 2026-12-07
+pr_number: 1038
 assignee:
 estimated_effort_hours: 2
 github_issue: 1034
@@ -16,7 +18,7 @@ github_issue: 1034
 
 # Technical Task: roadmap-tick refuses a none carrying an invisible character
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.356.review.1.roadmap-tick-invisible-char-none-keyword.md` implemented 2026-12-07
 **GitHub Issue**: [#1034](https://github.com/Gamaroff/agent-skills/issues/1034)
 
@@ -292,6 +294,30 @@ Narrow the class from `\p{Cf}` to the named five if a legitimate format characte
 ### Key Findings
 No critical issues identified. Cycle 2 confirms the 5c fix (Test H inputs are escapes, 0 literal format characters). One advisory cleanup: the U+FEFF comment at `roadmap-tick.js:827` (CR-1).
 
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.356.qa.2.roadmap-tick-invisible-char-none-keyword.md`
+**Gate File**: `task.356.gate.2.roadmap-tick-invisible-char-none-keyword.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100
+**PR Review (5c)**: `task.356.pr-review.2.roadmap-tick-invisible-char-none-keyword.md`, APPROVE
+
+All Definition of Done criteria have been verified:
+
+✅ **Success Criteria:** 8/8 met. F1, F2, P1, Q1, Q2, M1 and M2 are backed by code, test or record evidence. Q3 passed on CI reading 1 (SUCCESS over 6 checks @ `63d2c297732e`).
+✅ **Tests:** Test H in `shared/resources/tests/roadmap-tick.test.mjs` (86/86 pass), run on every PR by `test.yml`; the fold mutation turns it red.
+✅ **PR Review:** PR #1038; the host requires no review, so the 5c `/review-pr` APPROVE report stands in.
+✅ **Documentation:** `docs/reference/configuration.md:319` and the CHANGELOG `[Unreleased]` entry citing (task 356); bundled copies regenerated.
+✅ **Security Review:** ✅ PASS. An executed probe ran 9 cases with 0 reproduced and 0 escaped (`task.356.dod.1.security.run.json`).
+✅ **Compliance Review:** NOT_APPLICABLE (internal CLI input guard).
+
+**Task marked as ACCEPTED on:** 2026-12-07
+
+**Detailed Verification Log:** See `task.356.dod.1.roadmap-tick-invisible-char-none-keyword.md` for complete verification evidence and timestamps.
 <!-- change-log-start -->
 ## Change Log
 
@@ -304,4 +330,6 @@ No critical issues identified. Cycle 2 confirms the 5c fix (Test H inputs are es
 | 2026-12-07 |  | QA gate PASS (100/100) — 0 findings | qa-task |
 | 2026-12-07 |  | QA findings fixed — 5c review PC-1 (Test H values as `\u{…}` escapes) and PC-2 (claim now true), 1 iteration | qa-fix |
 | 2026-12-07 |  | QA gate PASS (100/100) — 0 findings (1 advisory cleanup) | qa-task |
+| 2026-12-07 | 1.2 | DoD passed — accepted (PR #1038) | finalise |
 <!-- change-log-end -->
+
