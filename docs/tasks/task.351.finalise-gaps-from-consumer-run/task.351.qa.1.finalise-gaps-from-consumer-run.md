@@ -228,6 +228,77 @@ None.
 
 ---
 
+## Mutation proofs (criterion #9)
+
+Added 2026-12-07, after `/finalise` dod.1 found #9 unproved (`task.351.dod.1.finalise-gaps-from-consumer-run.md`, Step 2). The run was made against code at `f78b28ae9`. It followed `references/mutation-proving.md`:
+
+1. Snapshot each source with `cp`.
+2. Name the red test before mutating.
+3. Make a one-line mutant with the file-edit tool.
+4. Check that the mutant applied with the `diff` exit-code block, which printed `MUTATION APPLIED` and the edited line on every run.
+5. Run the file.
+6. Restore with `cp`, then `cmp` (silent after every mutant).
+7. Run the baseline green at the start and at the end of each file's group of mutants. Between mutants, the restore was checked by `cmp` against the snapshot, not by a green run.
+
+Fail-closed tests got a **permissive** mutant, one that makes the guard accept, not a disabled arm.
+
+Every predicted test went red, and no test needed a fix. After the run, `git diff --quiet HEAD -- shared/ skills/ evals/` exits 0. Some mutants also turned other tests red; those are listed beside the predicted one.
+
+Commands (node v26.14.0, run from the repository root):
+- `node --test --test-reporter=tap --test-name-pattern "task 351" <file>` for `security-probe` (baseline 8/8) and `finalise-diff` (baseline 10/10, five tests × bash/zsh).
+- `node --test --test-reporter=tap <file>` for `finalise-preconditions` (22/22) and `finalise-6c-head-read` (6/6).
+- `bash shared/resources/pr-read.test.sh` (19 passed).
+
+The red lines below are verbatim from the runner.
+
+**`shared/resources/tests/security-probe.test.mjs`**, mutating `shared/resources/security-probe.mjs`
+
+| Test (line) | Mutant | Red |
+| --- | --- | --- |
+| `:4664` a returns-the-offending-key predicate engages on payload-key under object-key + non-null | `:525` `refused ? "rejected" : "accepted"` → `refused ? "accepted" : "rejected"` | `not ok 1 - task 351: a returns-the-offending-key predicate engages …` (also red: `:4701`, `:4716`, `:4826`; 4/8 failed) |
+| `:4687` under the default reading the same predicate is scored backwards | `:523` `if (spec.refusal === "non-null")` → `if (spec.refusal !== "null")` (the default reading goes through the non-null branch) | `not ok 2 - task 351: under the default reading the same predicate is scored backwards …` (only red, 1/8) |
+| `:4701` object-key passes `__proto__` as an own key | `:508-513` `Object.defineProperty(arg, …)` → `arg[String(spec.input)] = "x"` | `not ok 3 - task 351: object-key passes __proto__ as an own key, never as the prototype` (also red: `:4664`, `:4716`, `:4826`) |
+| `:4750` the defaults, named or omitted, run, record and key identically | `:2282` `base[field] = value === allowed[0] ? null : value` → `base[field] = value` | `not ok 5 - task 351: the defaults, named or omitted, run, record and key identically` (only red) |
+| `:4794` the filename sink is unchanged, and the flags are declined on it | `:2270` `if (resolved.kind !== "js")` → `if (false && resolved.kind !== "js")` (permissive: flags accepted on a non-JS form) | `not ok 6 - task 351: the filename sink is unchanged — its verdict holds, and the flags are declined on it` (only red) |
+| `:4809` a library caller's unknown flag value is declined, never run | `:2276` `if (!allowed.includes(value))` → `if (false && …)` (permissive) | `not ok 7 - task 351: a library caller's unknown flag value is declined, never run` (only red) |
+| `:4826` `--refusal` / `--input-shape` on the CLI: bad value or non-JS entry exits 2 | (a) `:5790` CLI value check → `if (false && …)`; (b) `:5778` `isCliEntry \|\|` → `false && isCliEntry \|\|` (permissive, one per refusal) | (a) and (b) each: `not ok 8 - task 351: --refusal / --input-shape on the CLI — a JS entry runs; a bad value or a non-JS entry exits 2` (only red) |
+
+**`shared/resources/tests/finalise-diff.test.mjs`**, mutating `shared/resources/finalise-diff.sh` (each red appears under both `[bash]` and `[zsh]`)
+
+| Test (line) | Mutant | Red |
+| --- | --- | --- |
+| `:351` a merged GitHub PR whose merge commit is here is read from it, not the forge | `:170` `= MERGED` → `= MERGEDX` (merge arm never taken) | `not ok 2 - [bash] task 351: a merged GitHub PR whose merge commit is here is read from it, not the forge` and `not ok 7 - [zsh] …` (also red: `:304`, `:382`, `:406`, whose unresolved messages name the arm) |
+| `:382` a merged Bitbucket PR whose merge commit is not here stays unresolved, naming it | `:171` `\|\| MERGE_SHA=""` → `\|\| MERGE_SHA=$(git rev-parse HEAD)` (permissive: an absent merge commit falls back to HEAD) | `not ok 3 - [bash] … merge commit is not here stays unresolved, naming it` and `not ok 8 - [zsh] …`. The reader printed `source=merge-commit … files=1` and exited 0 (expected 1). Only red. |
+| `:406` a fast-forward merge (one parent) is never read as a merge commit | `:173` `\|\| SECOND=""` → `\|\| SECOND="$MERGE_SHA"` (permissive: a one-parent commit stands in for its own second parent) | `not ok 4 - [bash] … a fast-forward merge (one parent) is never read as a merge commit` and `not ok 9 - [zsh] …`. The reader printed `source=merge-commit merge=X head=X` and exited 0. Only red. |
+| `:430` an OPEN Bitbucket PR that adds nothing stays unresolved | `:170` `[ "${PR_READ_STATE:-}" = MERGED ] &&` → `true &&` (permissive: the merge arm runs for any state) | `not ok 5 - [bash] task 351: an OPEN Bitbucket PR that adds nothing stays unresolved — the merge arm needs MERGED` and `not ok 10 - [zsh] …` (only red) |
+
+**`evals/shared/tests/finalise-preconditions.test.mjs` and `finalise-6c-head-read.test.mjs`**. Both execute blocks cut from `skills/finalise/SKILL.md`, which source `.agents/skills/finalise/references/pr-read.sh`. So the mutants go into those two files: the copies the tests load, not the `shared/` source.
+
+| Test (line) | Mutant | Red |
+| --- | --- | --- |
+| preconditions `:519` Step 0b, Bitbucket: state read with no gh call | (R1) `references/pr-read.sh:88` `if [ "$VCS" != "bitbucket" ]` → `if command -v gh …` (forge chosen by gh presence); (S3) `SKILL.md:245` drop `[ "$PR_READ_VCS" = github ] &&` from the review read; (S4) `SKILL.md:242` `DECLINED \| SUPERSEDED)` → `SUPERSEDED)` | Each of R1, S3, S4: `not ok 19 - Step 0b executed — task 351: on a Bitbucket remote the state is read with no gh call` (S3, S4: only red; R1 also reds 6c `:137`, `:193`) |
+| preconditions `:556` Step 0b, GitHub: state read with no curl call | (R2) `references/pr-read.sh:88` `!= "bitbucket"` → `= "never"` (GitHub sent down the REST path) | `not ok 20 - Step 0b executed — task 351: on a GitHub remote the state is read with no curl call` (also red: the four older Step 0b GitHub tests, 6c `:157`, `:213`) |
+| 6c `:137` Bitbucket: a 12-character head matching the pushed commit passes, with no gh call | R1 | `not ok 1 - 6c on Bitbucket: a 12-character head that matches the pushed commit passes, with no gh call` |
+| 6c `:145` Bitbucket: a head that differs HALTs, naming both | (S1) `SKILL.md:2469` `[ "${PR_HEAD:0:12}" = "${CI_HEAD_2:0:12}" ]` → `[ -n "${CI_HEAD_2:0:12}" ]` (permissive comparison) | `not ok 2 - 6c on Bitbucket: a head that differs HALTs, naming both` (only red) |
+| 6c `:157` GitHub: head read through gh, no curl call | R2 | `not ok 3 - 6c on GitHub: the head is read through gh, with no curl call` |
+| 6c `:165` a failed read HALTs, an empty head is never a match | (S2) `SKILL.md:2468` `pr_read … && PR_HEAD="$PR_READ_HEAD"` → `pr_read …; PR_HEAD="${PR_READ_HEAD:-$CI_HEAD_2}"` (permissive: a failed read falls back to the pushed head) | `not ok 4 - 6c: a failed read HALTs — an empty head is never a match` (only red) |
+| 6c `:193` Step 3a, Bitbucket: state and base bound, no gh call, review unknown | R1; (S5) `SKILL.md:547` drop `[ "$PR_READ_VCS" = github ] &&`; (S6) `SKILL.md:544` `DECLINED \| SUPERSEDED)` → `SUPERSEDED)` | Each of R1, S5, S6: `not ok 5 - Step 3a on Bitbucket: state and base are bound with no gh call; the review decision stays unknown` (S5, S6: only red) |
+| 6c `:213` Step 3a, GitHub: state, base and review bound, no curl call | R2 | `not ok 6 - Step 3a on GitHub: state, base and review decision are bound with no curl call` |
+
+**`shared/resources/pr-read.test.sh` §8b**, mutating `shared/resources/pr-read.sh` (the file the test sources as `$LIB`)
+
+| Check | Mutant | Red |
+| --- | --- | --- |
+| Bitbucket, merged PR: state and merge commit read | `:171` `opt((d.get("merge_commit") or {}).get("hash", ""))` → `opt("")` | `FAIL  Bitbucket, merged PR: state and merge commit read` (also red: "no source branch") |
+| Bitbucket, no source branch: state and merge commit stay in place | `:169` drop `opt(…)` around the source-branch name (an absent branch prints an empty field, which shifts the fields after it) | `FAIL  Bitbucket, no source branch: state and merge commit stay in place` (only red) |
+| Bitbucket, open PR: merge commit empty, read succeeds | `:179` delete `[ "$PR_READ_MERGE_COMMIT" = "-" ] && PR_READ_MERGE_COMMIT=""` | `FAIL  Bitbucket, open PR: merge commit empty, read succeeds` (only red) |
+| GitHub, merged PR: read through gh, curl never called | `:94` `--json …,headRefName,state,mergeCommit` → `--json …,headRefName` | `FAIL  GitHub, merged PR: state and merge commit read through gh, curl never called` (only red) |
+| GitHub, open PR: the `-` placeholder reads as an empty merge commit | `:98` delete `[ "$PR_READ_MERGE_COMMIT" = "-" ] && PR_READ_MERGE_COMMIT=""` | `FAIL  GitHub, open PR: the '-' placeholder reads as an empty merge commit` (only red) |
+
+These were proved earlier and named in the implementation report, so they were not re-run: `git-output-bounded.test.mjs:124` (criteria-drift > 1 MiB), `security-probe.test.mjs:4716` (`--refusal non-null` empty string), and `finalise-diff.test.mjs:304` (merged Bitbucket PR, which F1 above also reds).
+
+---
+
 ## Final Assessment
 
 **Gate Status**: PASS
