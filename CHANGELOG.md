@@ -45,8 +45,9 @@ All notable changes to this project will be documented in this file. Format foll
   holds them. A squash or rebase merge, or a merge commit not in the checkout, still asks the forge.
 - **Breaking (narrow): a `skills-config.yaml` document marker that carries content on its row is
   refused (task 347).** `--- {pipeline: {pushRecordCommits: eager}}` (or `... x`) was read as no key,
-  so the file silently yielded the `pipeline` and `ci.docsOnly` defaults (T326-CR-701); it is now a
-  usage error (exit 2) that names the row, on both the `ci` and the `pipeline` path. Migration: put the
+  so the file silently yielded the `pipeline`, `ci.docsOnly` and `finalise.rerunAtHead` defaults
+  (T326-CR-701); it is now a usage error (exit 2) that names the row, on the `ci`, `pipeline` and
+  `finalise` paths (`developNext.mergeStrategy` reads such a file as not stated, as before). Migration: put the
   content on its own lines under a bare `---`. A bare `---` or `...`, or one followed by a comment, is
   read as before. No tracked YAML file carries the refused shape.
 - **Breaking (narrow): `tick-in-pr.js` answers a refused ref name with `reason: "ref-name-refused"`

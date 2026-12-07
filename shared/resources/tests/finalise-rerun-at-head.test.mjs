@@ -913,6 +913,31 @@ test("a list the parse ends early, or under a key spelt with an escape, is refus
     assert.doesNotThrow(() => eng.parseRerunList(config), config);
 });
 
+test("finalise: a document marker that carries content on its row is refused, not read as no list (T347-CR-101)", () => {
+  // writtenKeys, shared with the ci and pipeline paths, refuses the row; before task 347 this
+  // path read each of these as [] and re-ran nothing.
+  for (const config of [
+    "--- {finalise: {rerunAtHead: [echo a]}}\nother: 1\n",
+    "... {finalise: {rerunAtHead: [echo a]}}\nother: 1\n",
+    "---\t{finalise: {rerunAtHead: [echo a]}}\nother: 1\n",
+    "other: 1\n--- {finalise: {rerunAtHead: [echo a]}}\n",
+  ])
+    assert.throws(() => eng.parseRerunList(config), /document marker/, config);
+  // a bare marker, or one followed only by a comment, is a marker: the list is read
+  for (const head of ["---\n", "--- # c\n", "---\t# c\n", "---   \n"])
+    assert.deepEqual(
+      eng.parseRerunList(`${head}${LIST("echo a")}`),
+      ["echo a"],
+      head,
+    );
+  for (const tail of ["...\n", "... # end\n"])
+    assert.deepEqual(
+      eng.parseRerunList(`${LIST("echo a")}${tail}`),
+      ["echo a"],
+      tail,
+    );
+});
+
 test("only a file /finalise writes is a DoD record: code named like one is code (T319-CR-408)", (t) => {
   const at = dirname(DOC);
   const { dir, run } = fixture(t, {

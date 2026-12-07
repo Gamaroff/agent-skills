@@ -253,6 +253,27 @@ As implemented, items 2 and 5 are unchanged: Phase 1 fixed nothing in task 347. 
 
 ---
 
+## QA Testing Results
+
+**QA Status**: PASS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-07
+**Quality Score**: 100/100
+**Gate Decision**: PASS
+
+### QA Report
+- **Full Report**: [task.347.qa.1.task-326-waived-residual.md](./task.347.qa.1.task-326-waived-residual.md)
+- **Gate File**: [task.347.gate.1.task-326-waived-residual.yml](./task.347.gate.1.task-326-waived-residual.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 182 (suites) + 9630 (ci:fast) + 30 probe cases
+- **Phases Verified**: 3/3
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+One LOW finding (T347-CR-101): the refusal also reaches the finalise path (`parseRerunList`), and that path is not tested or documented.
+
 ## Change Log
 
 <!-- change-log-start -->
@@ -263,6 +284,8 @@ As implemented, items 2 and 5 are unchanged: Phase 1 fixed nothing in task 347. 
 | 2026-12-07 | 1.1 | Review passed (9/10): Target Architecture regex aligned with the plan's `(?!#)` form (the old one refused the `--- # c` control); two drifted line anchors corrected | review-task |
 | 2026-12-07 |  | Status → ready-for-development | review-task |
 | 2026-12-07 |  | Implemented — 1 engine rule, 2 tests (11 refused + 12 control cases), docs and CHANGELOG, 8 bundled copies; Phase 1 filed as bug.24 | develop-task |
+| 2026-12-07 |  | QA gate PASS (100/100) — 1 finding (LOW, T347-CR-101) | qa-task |
+| 2026-12-07 |  | QA findings fixed — T347-CR-101 (finalise-path test + docs), 1 iteration | qa-fix |
 
 <!-- change-log-end -->
 

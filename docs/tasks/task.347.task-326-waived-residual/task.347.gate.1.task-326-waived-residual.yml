@@ -1,0 +1,65 @@
+schema: 2
+task: 'task.347.task-326-waived-residual'
+task_title: "Task 326's waived residual is closed"
+gate: PASS
+status_reason: 'All 7 success criteria verified; 30 probe cases executed and all scored correctly. One LOW finding was reproduced by QA: the refusal also reaches the finalise path (parseRerunList), and that path is untested and undocumented.'
+reviewer: 'QA Engineer'
+head: 'fbd396318847a7efa9fd5b2c91b6425bb97b7de8'
+updated: '2026-12-07T15:27:03Z'
+
+top_issues:
+  - id: 'T347-CR-101'
+    severity: low
+    file: 'shared/resources/tests/finalise-rerun-at-head.test.mjs'
+    finding: 'writtenKeys has four consumers. The new refusal also changes parseRerunList (finalise), which on develop read `--- {finalise: {rerunAtHead: [x]}}\nother: 1` as an empty list and now throws "document marker with content". Only the ci and pipeline paths have tests, and CHANGELOG.md:49 and configuration.md name only those two. statedMergeStrategy (developNext) returns null before and after (no change). Origin: code-review CR-1 (low/medium), reproduced by QA.'
+    suggested_action: 'Add a marker-with-content case (and a bare-marker control) for parseRerunList to finalise-rerun-at-head.test.mjs; name the finalise path in the CHANGELOG entry and the configuration.md paragraph.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 182
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 30
+    escaped: 0
+    boundary: true
+    boundary_signals: ["refused","is refused"]
+    notes: 'security-probe.mjs on parseConfig and parsePipelineConfig (template-render sink, 15 cases each: 7 hostile incl. CRLF and BOM, 8 legitimate incl. a marker inside a block scalar). All 30 scored as their direction requires. Record: task.347.qa.1.security.run.json.'
+  performance:
+    status: PASS
+    notes: 'One extra anchored regex test per top-level row; no measurable cost.'
+  reliability:
+    status: PASS
+    notes: 'Fails closed with a UsageError naming the row and the migration; corpus of 1370 tracked YAML files unchanged.'
+  maintainability:
+    status: PASS
+    notes: 'One named constant with a comment stating why no comment exception is needed; tests are table-driven with controls.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'bug.24: finalise-rerun-at-head.js answers none-named when a readable criterion stands in the section and a listed command stands only under an AC heading (Phase 1 outcome, filed, not fixed here).'
+      refs: ['docs/bugs/bug.24.rerun-misses-ac-heading-command/bug.24.rerun-misses-ac-heading-command.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: APPROVED
+  production: CONDITIONAL
+  conditions: ['T347-CR-101 fixed or accepted']
