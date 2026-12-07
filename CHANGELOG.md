@@ -27,6 +27,14 @@ All notable changes to this project will be documented in this file. Format foll
   wording lives once, as `REF_NAME_RULE` exported by `pipeline-answers.js`, and the pipelines'
   up-front answers print the same text. Migration: a caller that matched `reason == "usage"` to
   detect this refusal should match `ref-name-refused`, or test the exit code; no in-repo caller does.
+- **Breaking (narrow): `roadmap-tick.js --change-log` refuses a `none` carrying an invisible
+  character (task 356).** A `none` with a zero-width space (U+200B) or any other Unicode format
+  (`Cf`) character, leading, trailing or inside the word, now answers `usage`, exit 2, before
+  anything is read or written, under a run and under `--check`; the message shows each invisible
+  character as an escape (`"none\u{200B}"`). Before, `trim()` left those characters in place and the
+  value was read as a path. A value that does not fold to `none` (`none.md`, a path with a format
+  character elsewhere) is unchanged. Migration: write `none`, or rename a Change Log file whose name
+  folds to it.
 - **Breaking (narrow): `roadmap-tick.js --change-log` refuses a whitespace-padded `none` (task 343).**
   `none␠`, `␠none`, `NONE␠` and `\tnone` now answer `usage`, exit 2, before anything is read or
   written, under a run and under `--check`. Before, a padded keyword was read as a path: with a file

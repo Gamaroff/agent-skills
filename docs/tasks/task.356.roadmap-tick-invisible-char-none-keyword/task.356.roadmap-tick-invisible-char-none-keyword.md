@@ -5,7 +5,7 @@ type: task
 description: "Widen the roadmap-tick --change-log keyword refusal so a none carrying a zero-width or other format character (U+200B and its kin) answers usage instead of being read as a file path."
 tags: [roadmap-tick, develop-next, change-log, input-guard]
 category: refactoring
-status: ready-for-development
+status: ready-for-review
 priority: Low
 created: 2026-12-06
 updated: 2026-12-07
@@ -16,7 +16,7 @@ github_issue: 1034
 
 # Technical Task: roadmap-tick refuses a none carrying an invisible character
 
-**Status:** Ready for Development
+**Status:** Ready for Review
 **Review**: ✅ All review recommendations from `task.356.review.1.roadmap-tick-invisible-char-none-keyword.md` implemented 2026-12-07
 **GitHub Issue**: [#1034](https://github.com/Gamaroff/agent-skills/issues/1034)
 
@@ -113,26 +113,26 @@ if (o.changeLog !== undefined && o.changeLog !== "none" && keywordFold(o.changeL
 **Risk**: Low
 **Files**: `shared/resources/roadmap-tick.js`
 
-- [ ] Add the fold and replace the `trim().toLowerCase()` compare with it
-- [ ] Reword the message: lower-case none, no surrounding spaces or invisible characters (keep the phrase `lower-case none`, which Test G matches)
-- [ ] Update the guard's comment to name the `Cf` class
+- [x] Add the fold and replace the `trim().toLowerCase()` compare with it
+- [x] Reword the message: lower-case none, no surrounding spaces or invisible characters (keep the phrase `lower-case none`, which Test G matches)
+- [x] Update the guard's comment to name the `Cf` class
 
 ### Phase 2: tests
 
 **Risk**: Low
 **Files**: `shared/resources/tests/roadmap-tick.test.mjs`
 
-- [ ] Test H: U+200B, U+200C, U+200D, U+2060, U+00AD trailing, a leading one and an interior one (`no​ne`) are refused under a run and under `--check`, with a file of that name neither read nor written
-- [ ] Controls: `hist​ory.md` ticks; a file named `none.md` ticks; plain `none` still ticks without a log row
+- [x] Test H: U+200B, U+200C, U+200D, U+2060, U+00AD trailing, a leading one and an interior one (`no​ne`) are refused under a run and under `--check`, with a file of that name neither read nor written
+- [x] Controls: `hist​ory.md` ticks; a file named `none.md` ticks; plain `none` still ticks without a log row
 
 ### Phase 3: docs and bundle
 
 **Risk**: Low
 **Files**: `docs/reference/configuration.md`, `CHANGELOG.md`, bundled copies
 
-- [ ] Extend the keyword sentence in `developNext.roadmapChangeLog`
-- [ ] Add an `[Unreleased]` entry citing `(task 356)`, flagged Breaking (narrow)
-- [ ] `npm run bundle`, then `npm run bundle:check`
+- [x] Extend the keyword sentence in `developNext.roadmapChangeLog`
+- [x] Add an `[Unreleased]` entry citing `(task 356)`, flagged Breaking (narrow)
+- [x] `npm run bundle`, then `npm run bundle:check`
 
 ---
 
@@ -184,23 +184,23 @@ None. The guard is one regex over a short string; no performance bound is claime
 
 ### Functional
 
-- [ ] F1: `none` with U+200B, U+200C, U+200D, U+2060 or U+00AD (leading, trailing or interior) answers `usage`, exit 2, under a run and under `--check`, and writes nothing
-- [ ] F2: plain `none` still ticks without a log row; `none.md` and `hist​ory.md` still tick as paths
+- [x] F1: `none` with U+200B, U+200C, U+200D, U+2060 or U+00AD (leading, trailing or interior) answers `usage`, exit 2, under a run and under `--check`, and writes nothing
+- [x] F2: plain `none` still ticks without a log row; `none.md` and `hist​ory.md` still tick as paths
 
 ### Performance
 
-- [ ] P1: no performance bound is claimed
+- [x] P1: no performance bound is claimed
 
 ### Code Quality
 
 - [ ] Q1: each Section 8 mutation turns red the tests it names, with the red test names recorded in the QA report
-- [ ] Q2: `npm run bundle:check` is clean and `validate` is clean for `develop-next` and `develop-batch`
+- [x] Q2: `npm run bundle:check` is clean and `validate` is clean for `develop-next` and `develop-batch`
 - [ ] Q3: PR CI is green on the head
 
 ### Migration
 
-- [ ] M1: `docs/reference/configuration.md` states that invisible characters are refused with the keyword
-- [ ] M2: CHANGELOG `[Unreleased]` carries an entry citing `(task 356)`
+- [x] M1: `docs/reference/configuration.md` states that invisible characters are refused with the keyword
+- [x] M2: CHANGELOG `[Unreleased]` carries an entry citing `(task 356)`
 
 ---
 
@@ -251,9 +251,18 @@ Narrow the class from `\p{Cf}` to the named five if a legitimate format characte
 
 ## Progress Tracking
 
-- [ ] Phase 1: the guard
-- [ ] Phase 2: tests
-- [ ] Phase 3: docs and bundle
+- [x] Phase 1: the guard
+- [x] Phase 2: tests
+- [x] Phase 3: docs and bundle
+
+## Implementation Summary
+
+**Completed**: 2026-12-07
+
+- **Summary**: the `--change-log` keyword guard in `roadmap-tick.js` now compares a fold of the value (format characters `\p{Cf}` deleted, whitespace trimmed, lower-cased) with `none`, so a `none` carrying a zero-width or other invisible character is refused as `usage` before anything is read. The refusal message names invisible characters and prints each one as an escape (`"none\u{200B}"`), since `JSON.stringify` leaves it invisible.
+- **Approach**: Phase 1 added `keywordFold` beside the guard and kept the `!== "none"` exactness; Phase 2 added Test H after Test G, with every value written as a `\u` escape; Phase 3 extended the `developNext.roadmapChangeLog` row in `docs/reference/configuration.md`, added a Breaking (narrow) `[Unreleased]` entry, and regenerated the two bundled copies with `npm run bundle`.
+- **Testing**: `command node --test --test-name-pattern='Test [A-H] ' shared/resources/tests/roadmap-tick.test.mjs` → 8/8 pass; `npm run bundle:check` → 0 problems; `quick_validate.py` clean for `develop-next` and `develop-batch`. The fast gate result is recorded in the implementation report; the four mutation proofs run in QA and are recorded in the QA report.
+- **Deferred work**: none. Owner note from review 1: a value made only of format characters (`"​"`) folds to an empty string, not `none`, so it is still read as a path (out of scope).
 
 ## References
 
@@ -269,4 +278,5 @@ Narrow the class from `\p{Cf}` to the named five if a legitimate format characte
 | 2026-12-06 | 1.0 | Initial draft | create-task |
 | 2026-12-07 | 1.1 | Review passed (9/10) — corrected mutation proof 4's red set (Test A stays green; Test B and the `--change-log none` ticks go red) and Q1's wording | review-task |
 | 2026-12-07 |  | Status → ready-for-development | review-task |
+| 2026-12-07 |  | Implemented — 5 files (engine, Test H, configuration reference, CHANGELOG, plan) plus 2 bundled copies; 1 test added | develop-task (inline) |
 <!-- change-log-end -->
