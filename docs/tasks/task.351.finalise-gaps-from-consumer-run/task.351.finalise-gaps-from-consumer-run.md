@@ -5,11 +5,11 @@ type: task
 description: "Fix the git ENOBUFS failures that block /finalise and the QA read-back in repositories with a large tracked-path list, give compliance findings an owner-deferral route like security probe cases have, let the probe engine model a returns-the-offending-key predicate, and remove the gh assumption from the Bitbucket-hosted finalise steps."
 tags: [finalise, qa-story, probe-engine, deferral, bitbucket, consumer-feedback]
 category: infrastructure
-status: planned
+status: ready-for-development
 priority: High
 risk_level: medium
 created: 2026-12-03
-updated: 2026-12-04
+updated: 2026-12-07
 assignee: Claude
 estimated_effort_hours: 24
 github_issue: 1011
@@ -17,7 +17,8 @@ github_issue: 1011
 
 # Technical Task: Close four /finalise gaps found running it in a large consumer monorepo
 
-**Status:** Planned
+**Status:** Ready for Development
+**Review**: ✅ All review recommendations from `task.351.review.1.finalise-gaps-from-consumer-run.md` implemented 2026-12-07
 **GitHub Issue**: [#1011](https://github.com/Gamaroff/agent-skills/issues/1011)
 
 > Detailed implementation guide: [task.351.plan.finalise-gaps-from-consumer-run.md](task.351.plan.finalise-gaps-from-consumer-run.md)
@@ -132,8 +133,11 @@ passes each case as a string. No sink models object-input payload predicates.
    key names; or an adapter option on the JS-export form declaring the verdict direction (`refusal: non-null`
    versus `refusal: null`) and the argument shape (string versus object built from the case); or a documented
    override record for `entry-not-probeable` and adapter mismatch.
-4. **Item 4:** a Bitbucket branch (REST `pullrequests/{id}`) beside each `gh pr view` call, and `bitbucket-auth.sh`
-   sourced before `resolve-pr-number.sh` in Step 0b.
+4. **Item 4:** every PR read in the finalise steps goes through `pr-read.sh`, the existing two-forge reader
+   (`resolve-pr-number.sh` and `finalise-diff.sh` already use it), branched on `VCS` from `resolve-platform.sh`,
+   never on whether `gh` is installed: `gh` cannot address a Bitbucket remote even when it is. `pr-read.sh` gains
+   the PR's state and merge commit. Sourcing `bitbucket-auth.sh` before `resolve-pr-number.sh` is a no-op and is
+   dropped: `pr_read` sources it itself, and it only reads the environment (review 1).
 
 ### Important Clarifications
 
@@ -167,7 +171,7 @@ passes each case as a string. No sink models object-input payload predicates.
 
 **None expected.** Item 1 raises a buffer limit. Item 2 adds a record and, if chosen, a Step 8a branch; a repo
 that writes no compliance deferral sees no change. Item 3 adds a sink or an adapter option, so existing plans
-keep their meaning. Item 4 adds a branch taken only when `gh` is absent.
+keep their meaning. Item 4 adds a branch taken only when `VCS` is `bitbucket`; the GitHub path keeps its calls.
 
 ---
 
@@ -209,9 +213,10 @@ Found 2026-12-03, on the first consumer run to use the route (one story's DoD ru
 
 Seen again 2026-12-03, same consumer story, runs 2 and 3: the corpus `filename` sink reported 5 overblocked cases against a predicate shaped `fn(value): string | null`, and the security agent said why: the predicate returns a path string when it refuses and `null` when it accepts, and the engine reads `null` as rejected. Both runs ended with the owner deferring the 5 cases to a follow-up task instead of the engine being fixed.
 
-- [ ] Choose among the three asks, and write the chosen contract in the sink or adapter's header
-- [ ] Add a corpus of hostile and legitimate key names with a `spec_ref` for each case
-- [ ] Prove it on a predicate shaped `fn(value): string | null`: no false overblock on legitimate keys
+- [ ] Choose among the three asks, and write the chosen contract in the sink or adapter's header. **Chosen (review 1): the adapter option.** Two flags on the JS-export form only, each refused (exit 2) with every other form: `--refusal null|non-null` (default `null`, today's reading; `non-null` reads any value other than `null`/`undefined`, `""` included, as a refusal) and `--input-shape string|object-key` (default `string`; `object-key` calls `fn({ [input]: <fixed value> })`, the key set as an own property so `__proto__` stays a key). Both are recorded in the run record. The `filename` sink is not changed
+- [ ] Add a `payload-key` corpus sink of hostile and legitimate key names (hostile: prototype-pollution keys `__proto__`, `constructor`, `prototype`; legitimate: camelCase, snake_case, kebab-case, run-together, non-ASCII, the empty key), each with a `why` and `correct` like every corpus case, and update the tests and `security-input-corpus.md` that enumerate `SINKS`
+- [ ] Prove it on a predicate shaped `fn(value): string | null` that returns the offending key: with `--refusal non-null --input-shape object-key` no legitimate key reads as refused, and every hostile key does; mutation: a truthiness check in place of `!== null` turns the `""`-return case red
+- [ ] Regression: the `filename` sink's verdicts on an existing predicate are unchanged with neither flag
 
 ### Phase 4: Bitbucket without `gh`
 
@@ -219,9 +224,14 @@ Seen again 2026-12-03, same consumer story, runs 2 and 3: the corpus `filename` 
 
 Seen again 2026-12-03, same consumer story, run 3, on a **merged** Bitbucket PR. Four places needed a hand route: `finalise-diff.sh` answered `unresolved` (the forge fallback is GitHub-only, and a merged PR's merge base equals its head); `resolve-pr-number.sh` refused the PR the body cites; Step 0b could not read the PR state; and Step 6c compares the PR head with the pushed head using `gh`, which cannot run on a merged PR. The hand route was the PR's merge commit for the diff, and `/pullrequests/{id}/statuses` read by key (`prs:**:develop`) for CI. Add a merged-PR route for both forges, and decide what CI reading 2 is when the PR is already merged.
 
-- [ ] Add the REST branch to Step 0b, the AC agent prompt and its amendment rule
-- [ ] Source `bitbucket-auth.sh` before `resolve-pr-number.sh` in Step 0b
-- [ ] Test the `gh`-absent path with a stub
+- [ ] `pr-read.sh` also returns `PR_READ_STATE` (`OPEN`, `MERGED`, `CLOSED`/`DECLINED`) and `PR_READ_MERGE_COMMIT` (best-effort, empty when the forge omits it), on both forges
+- [ ] Step 0b reads the PR state through `pr-read.sh` on both forges; the review decision stays a GitHub read (`gh pr view … reviewDecision`), and on Bitbucket reads `unknown` (unverifiable, never missing)
+- [ ] The AC agent prompt runs no `gh`: the caller passes the PR state and base branch it already read, and the amendment rule takes the base from that input
+- [ ] Step 6c reads the PR head through `pr-read.sh` instead of `gh pr view … headRefOid`
+- [ ] `finalise-diff.sh` merged-PR route, both forges: when the branch adds nothing to the base, the PR reads `MERGED` and its merge commit is in this checkout, the change is `git diff <merge>^1 <merge>` (`source=merge-commit`); otherwise today's answer
+- ~~Source `bitbucket-auth.sh` before `resolve-pr-number.sh` in Step 0b~~ — dropped (review 1): a no-op, `pr_read` sources it itself
+- [ ] Test with stubs for `gh` and `curl` on `PATH`, under `CI=true`: on a Bitbucket remote Step 0b resolves the PR state with no `gh` call; on a GitHub remote it makes no `curl` call
+- **Deferred (review 1) to a follow-up task filed during this run:** what CI reading 2 (Step 6c) means on an already-merged PR, and the resolver's body rung on a merged PR. Both fail closed today: 6c HALTs on a head it cannot match, and the body rung refuses the PR
 
 ---
 
@@ -234,16 +244,21 @@ Core Implementation:
 1. `shared/resources/finalise-rerun-scope.js`, `criteria-drift.js`, `finalise-record-preflight.js`,
    `doc-links.js`, `change-log.js`, `qa-read-back.js` — Phase 1
 2. `shared/resources/finalise-deferral-match.js` and the finalise skill's Step 3b.1 / Step 8a prose — Phase 2
-3. `shared/resources/security-probe.mjs` (and its sink or adapter) — Phase 3
-4. `skills/finalise/SKILL.md` Step 0b, `shared/resources/finalise-dod-ac-prompt.md`, `resolve-pr-number.sh` — Phase 4
+3. `shared/resources/security-probe.mjs` (the two adapter flags), `shared/resources/security-input-corpus.mjs` and
+   `security-input-corpus.md` (the `payload-key` sink) — Phase 3
+4. `shared/resources/pr-read.sh`, `shared/resources/finalise-diff.sh`, `skills/finalise/SKILL.md` Step 0b and Step 6c,
+   `shared/resources/finalise-dod-ac-prompt.md` — Phase 4
+5. `CHANGELOG.md` `[Unreleased]` (one entry per phase; phases 1 and 2 shipped in v0.75.0 without one) and
+   `docs/reference/configuration.md` (`finalise.deferralApprover` row names compliance check ids) — Migration
 
 Tests:
 
-5. A unit test per phase under `evals/shared/tests/`, plus the Phase 1 guard test
+6. A test per phase beside its engine (`shared/resources/tests/`, `shared/resources/*.test.sh`), plus the Phase 1
+   guard test, which gains a >1 MiB case for `criteria-drift.js`'s git read (the path `qa-read-back.js` reaches)
 
 Generated:
 
-6. Bundled copies under `skills/*/references/`, produced by `npm run bundle`
+7. Bundled copies under `skills/*/references/`, produced by `npm run bundle`
 
 ---
 
@@ -255,8 +270,13 @@ Generated:
   fails on any new `execFileSync("git"` or `spawnSync("git"` with no `maxBuffer` in `references/*.js`
 - **Phase 2**: a record naming the check and the configured approver matches; an unlisted check id returns
   `no-match`; a wrong approver returns `unapproved`
-- **Phase 3**: a predicate returning `null` for "nothing refused" yields no false overblock on legitimate keys
-- **Phase 4**: with `gh` absent, Step 0b still resolves the PR state through the REST branch
+- **Phase 3**: a predicate returning `null` for "nothing refused" yields no false overblock on legitimate keys;
+  a predicate returning `""` for a refused key reads refused; the two flags are refused with every other form;
+  the `filename` sink's verdicts are unchanged without the flags
+- **Phase 4**: on a Bitbucket remote, with stubs for `curl` (and a `gh` that records any call), the Step 0b block
+  resolves the PR state with no `gh` call; on a GitHub remote it makes no `curl` call; `pr-read.sh` returns state
+  and merge commit on both forges; `finalise-diff.sh` reads a merged PR's change from its merge commit, and stays
+  `unresolved` when the merge commit is not in the checkout
 
 ### Mutation Proofs
 
@@ -275,17 +295,24 @@ lookup (Phase 2, the matched case goes back to FAIL), the verdict-direction hand
 ### Functional
 
 - [ ] `finalise-rerun-scope.js merge` and `qa-read-back.js` complete on a repository whose tracked-path list
-      exceeds 1 MiB, and no `references/*.js` git call is unbounded
+      exceeds 1 MiB, and no `references/*.js` git call is unbounded — held by `git-output-bounded.test.mjs`
+      (its >1 MiB cases, including `criteria-drift.js`, the CLI `qa-read-back.js` spawns, and its guard)
 - [x] A compliance check named in an owner-written record reads `DEFERRED` in the DoD, with task, approver and
       date, and never PASS; an unlisted check or a wrong approver leaves the FAIL standing
-- [ ] A probe on a `fn(value): string | null` predicate reports no false overblock on legitimate keys
-- [ ] `/finalise` on a Bitbucket remote with no `gh` resolves the PR state without hand-passed flags
+- [ ] A probe on a `fn(value): string | null` predicate reports no false overblock on legitimate keys — held by the
+      Phase 3 test (`--refusal non-null --input-shape object-key` over the `payload-key` sink)
+- [ ] `/finalise` on a Bitbucket remote with no `gh` resolves the PR state without hand-passed flags — held by the
+      Phase 4 stub test of the Step 0b block
 
 ### Performance
 
-- [ ] No measurable change in `finalise-rerun-scope.js` runtime on a small repository
-- [ ] The membership-test replacements do not read the whole path list into memory
-- [ ] No extra network call is added when `gh` is present
+- [ ] `finalise-rerun-scope.js merge` on this repository runs within 10% of its v0.74.0 version (before the
+      `maxBuffer` change): 10 paired, interleaved runs of each, the median of the per-pair ratios, with `uptime`
+      recorded beside them; the measurement and its command are recorded in the QA report
+- ~~The membership-test replacements do not read the whole path list into memory~~ — not applicable (review 1):
+  Phase 1 made no membership-test replacement, by its own recorded choice
+- [ ] No extra network call is added when `gh` is present — held by the Phase 4 stub test: on a GitHub remote the
+      Step 0b block makes no `curl` call
 
 ### Code Quality
 
@@ -296,8 +323,9 @@ lookup (Phase 2, the matched case goes back to FAIL), the verdict-direction hand
 ### Migration
 
 - [ ] No consumer action is needed beyond `setup-consumer.sh --update`
-- [ ] The CHANGELOG records each of the four fixes
+- [ ] The CHANGELOG records each of the four fixes (`CHANGELOG.md` `[Unreleased]`, one entry per phase)
 - [ ] The deferral record's new key is documented where `deferrals.json` is documented
+      (`docs/reference/configuration.md`, the `finalise.deferralApprover` row)
 
 ---
 
@@ -362,6 +390,8 @@ None.
 | 2026-12-03 | 1.3     | Phase 2b added after Phase 2's first real use: the `**Deferred**` loop is in the security append, not the compliance one (v0.75.0, `SKILL.md:1335`); evidence added to phases 3 and 4; Progress Tracking now ticks Phase 2 | Lorien Gamaroff |
 | 2026-12-03 | 1.4     | Phase 2b built: the `**Deferred**` loop moved from the security append to the compliance append of `finalise` `SKILL.md`, with a placement test, mutation-proved four ways; release still to cut | Lorien Gamaroff |
 | 2026-12-04 | 1.5     | Phase 2b released in v0.75.1: its Release line and Progress Tracking row ticked; phases 3 and 4 open | Lorien Gamaroff |
+| 2026-12-07 | 1.6     | Review passed (8/10) — Phase 3 contract named (adapter flags + `payload-key` sink); Phase 4 rescoped onto `pr-read.sh` and `VCS`, the no-op `bitbucket-auth.sh` bullet dropped, two merged-PR items deferred; four success criteria made gradable; CHANGELOG and configuration.md named for Migration | review-task |
+| 2026-12-07 |         | Status → ready-for-development | review-task |
 
 <!-- change-log-end -->
 
@@ -384,7 +414,8 @@ None.
 - QA report: `task.351.qa.{N}.finalise-gaps-from-consumer-run.md`; gate: `task.351.gate.{N}.finalise-gaps-from-consumer-run.yml`; bugs: `task.351.bug.{N}.{name}.md`, all co-located here.
 - Suggested order: Phase 1 (blocks every finalise run in a big repository), then Phase 2 (ends a run on gaps only the owner can close), then Phase 3, then Phase 4.
 - The line numbers in section 3 are from a consumer's vendored copy and must be re-measured against the source before editing.
+- Review 1 (2026-12-07, `task.351.review.1.finalise-gaps-from-consumer-run.md`) took three decisions without a user present, each the plan's recommended option: Phase 3 is the adapter option; Phase 4 branches on `VCS` and reads through `pr-read.sh`; CI reading 2 on a merged PR and the resolver's body rung on a merged PR are deferred to a follow-up task filed during development.
 
 ---
 
-**Status:** Planned
+**Status:** Ready for Development
