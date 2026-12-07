@@ -2026,6 +2026,28 @@ test("config: a document marker that carries content on its row is refused, not 
     );
 });
 
+test("config: a --- row carrying only node properties tags the mapping below it and is read, as on develop (T347-CR-201)", () => {
+  const body = "pipeline:\n  pushRecordCommits: eager\n";
+  for (const head of [
+    "--- !!map\n",
+    "--- &root\n",
+    "--- &a !!map\n",
+    "--- !!map &a # c\n",
+    "---\t!<tag:yaml.org,2002:map>\n",
+  ])
+    assert.equal(
+      eng.parsePipelineConfig(head + body).pushRecordCommits,
+      "eager",
+      head,
+    );
+  for (const text of [
+    "--- !!map {pipeline: {pushRecordCommits: eager}}\nother: 1\n",
+    "--- &a x\nother: 1\n",
+    `... !!map\n${body}`,
+  ])
+    assert.throws(() => eng.parsePipelineConfig(text), /document marker/, text);
+});
+
 test("config: an alias key whose anchor is not a plain top-level key is refused (T326-CR-104)", () => {
   for (const text of [
     "a: !!str &k pipeline\n*k :\n  pushRecordCommits: eager\n",

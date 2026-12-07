@@ -504,6 +504,17 @@ const RE_NOT_PLAIN_KEY = /^(?:[?:](?:\s|$)|[[{&*!|>%@`]|<<\s*:)/;
 const RE_MARKER_WITH_CONTENT = /^(?:---|\.\.\.)[ \t]+\S/;
 
 /**
+ * The one shape of content a `---` row may carry and still be read: node properties alone (`--- !!map`,
+ * `--- &root`, both), which tag or anchor the root node whose block mapping starts on the next line. The
+ * subset reads that mapping as it is, as develop did, so refusing it would refuse working YAML (T347-CR-201).
+ * A trailing comment is allowed: this row reaches the rule with its comment, unlike a bare `--- # c`. A
+ * property followed by anything else (`--- !!map {ci: …}`) is still a node on the row, and `...` takes no
+ * properties at all.
+ */
+const RE_MARKER_PROPERTIES_ONLY =
+  /^---(?:[ \t]+(?:![^\s]*|&[^\s]+))+(?:[ \t]+#.*)?[ \t]*$/;
+
+/**
  * The keys the file writes at its top level: every key row of the source at the first row's indent or under
  * it. The parse has fewer: it stops at a row it does not read (the text of a block scalar), and what stood
  * after it was neither read nor refused (task 320). A lone CR ends a line here, as it does in YAML and not
@@ -518,6 +529,7 @@ function writtenKeys(text) {
     // No trailing-comment strip: `RE_NOT_PLAIN_KEY` reads only the row's start, which a comment never
     // reaches, so a strip decided nothing once that rule existed (task 326 DoD 1, criterion 7).
     const row = raw.trim();
+    if (RE_MARKER_PROPERTIES_ONLY.test(row)) continue;
     if (RE_MARKER_WITH_CONTENT.test(row))
       throw new UsageError(
         `${CONFIG_BASENAME} has a document marker with content on its row (${JSON.stringify(row.slice(0, 40))}): it is not read here; put the content on its own lines under a bare ---`,

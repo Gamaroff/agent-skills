@@ -1,0 +1,89 @@
+schema: 2
+task: 'task.347.task-326-waived-residual'
+task_title: "Task 326's waived residual is closed"
+gate: CONCERNS
+status_reason: 'Refute pass: the rule refuses valid YAML that develop read correctly (a root tag or anchor alone on the marker row, `--- !!map` / `--- &a`, before a block mapping). Two doc claims are also inaccurate. T347-CR-101 (cycle 1) is fixed.'
+reviewer: 'QA Engineer'
+head: 'e2b9de60b66d414898aa6faa2bcc368b2162ce70'
+updated: '2026-12-07T15:49:22Z'
+
+top_issues:
+  - id: 'T347-CR-201'
+    severity: medium
+    file: 'shared/resources/ci-tree-equivalence.js'
+    finding: 'RE_MARKER_WITH_CONTENT refuses node properties alone on a marker row. `--- !!map` or `--- &root` followed by `ci:` / `pipeline:` block mappings was read correctly on develop db55d1657 (enabled=false, eager) and is refused with exit 2 at HEAD, on both the ci and pipeline paths. The task lists "Refusing a legitimate marker row" as its Medium risk. Origin: code-review CR-1 (medium/high), reproduced by QA. No tracked YAML carries the shape (corpus 1370, 0 changed).'
+    suggested_action: 'Admit a marker row whose only content is node properties (one or more `!tag` / `&anchor` tokens), optionally followed by a comment, and keep refusing a flow collection or scalar on the row. Add `--- !!map`, `--- &a`, `--- !!map &a # c` as controls that must read the mapping, on the ci, pipeline and finalise paths.'
+    suggested_owner: dev
+    status: open
+  - id: 'T347-CR-202'
+    severity: low
+    file: 'CHANGELOG.md'
+    finding: 'CHANGELOG.md:50 says developNext.mergeStrategy "reads such a file as not stated, as before". QA report 1 says statedMergeStrategy "returns null before and after". Both are false: for `--- x` followed by a developNext block, the function returned "merge" on base. At HEAD the writtenKeys throw is swallowed by its bare catch (ci-tree-equivalence.js:763). The push-policy CLI now exits 2 at parseConfig before mergeStrategy is read. Origin: code-review CR-2 (low/high), confirmed by reading runPushPolicy (:1597 runs after parseConfig and parsePipelineConfig).'
+    suggested_action: 'Correct the CHANGELOG sentence: the push-policy read now exits 2 before mergeStrategy is read. Record the QA report 1 correction in QA report 2.'
+    suggested_owner: dev
+    status: open
+  - id: 'T347-CR-203'
+    severity: low
+    file: 'CHANGELOG.md'
+    finding: 'The CHANGELOG example, `--- {pipeline: …}` alone in the file, was already refused at the CLI on base: runPushPolicy calls parseConfig first and assertMapping refuses it as "does not parse to a mapping". Its stated effect ("silently yielded the defaults") holds only when another key follows. Origin: code-review CR-3 (low/high).'
+    suggested_action: 'Use the shape the tests use: the marker row followed by another top-level key. Or say that a marker row alone was already refused as not a mapping.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 90
+
+evidence:
+  tests_reviewed: 238
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [2, 3]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 45
+    escaped: 0
+    boundary: true
+    boundary_signals: ["refused","is refused"]
+    notes: 'security-probe.mjs on parseConfig, parsePipelineConfig and parseRerunList (15 cases each). All 45 scored as their direction requires. Record: task.347.qa.2.security.run.json. The over-refusal in T347-CR-201 is a legitimate-input failure the corpus did not contain. It is a correctness finding, not an exposure.'
+  performance:
+    status: PASS
+    notes: 'Unchanged.'
+  reliability:
+    status: CONCERNS
+    notes: 'T347-CR-201: valid YAML that develop read is now refused (fails closed, exit 2, with a message naming the row).'
+  maintainability:
+    status: PASS
+    notes: 'Tests table-driven; finalise path now held (T347-CR-101 fixed).'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+bug_resolution:
+  bugs_fixed: 1
+  bugs_remaining: 0
+  fix_date: '2026-12-07'
+  total_iterations: 1
+  verification_method: 'T347-CR-101: finalise-path test, mutation-proven; ci:fast 9631/0'
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'Task document § 3 cites `finalise-rerun-at-head.test.mjs:1180` for `reader()`. The function is at :1181 at 27531e201 and db55d1657, and :1206 at HEAD (code-review CR-4, cleanup).'
+      refs: ['docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md']
+      remedy: unverified
+    - action: 'bug.24 (filed): the AC-heading gap in finalise-rerun-at-head.js.'
+      refs: ['docs/bugs/bug.24.rerun-misses-ac-heading-command/bug.24.rerun-misses-ac-heading-command.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: BLOCKED
+  conditions: ['T347-CR-201 fixed']

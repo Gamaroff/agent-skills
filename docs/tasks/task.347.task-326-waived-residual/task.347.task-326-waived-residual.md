@@ -80,7 +80,7 @@ show("bare ---",   m.parsePipelineConfig, "---\npipeline:\n  pushRecordCommits: 
 
 **Corpus:** no tracked YAML file carries the shape. `git ls-files '*.yaml' '*.yml' | xargs grep -lE '^(---|\.\.\.)[[:space:]]+[^[:space:]]'` returned nothing over 1322 files on 2026-12-01. A bare `---` or `...` row is legitimate and must keep working.
 
-**The `1. <!-- c` finding, probed (2026-12-01, develop at `27531e201`).** It was run through the `reader()` helper in `shared/resources/tests/finalise-rerun-at-head.test.mjs:1180`, in a scratch copy of the suite (removed after). Config `finalise.rerunAtHead: [echo a]`, document `# T / ## Success Criteria / See below. / {block} / ## AC1 x / - \`echo a\` passes / ## Other / None.`:
+**The `1. <!-- c` finding, probed (2026-12-01, develop at `27531e201`).** It was run through the `reader()` helper at `shared/resources/tests/finalise-rerun-at-head.test.mjs:1181` (as of `27531e201`), in a scratch copy of the suite (removed after). Config `finalise.rerunAtHead: [echo a]`, document `# T / ## Success Criteria / See below. / {block} / ## AC1 x / - \`echo a\` passes / ## Other / None.`:
 
 | `{block}` | Answer |
 | --- | --- |
@@ -255,24 +255,24 @@ As implemented, items 2 and 5 are unchanged: Phase 1 fixed nothing in task 347. 
 
 ## QA Testing Results
 
-**QA Status**: PASS
+**QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-07
-**Quality Score**: 100/100
-**Gate Decision**: PASS
+**Quality Score**: 90/100
+**Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.347.qa.1.task-326-waived-residual.md](./task.347.qa.1.task-326-waived-residual.md)
-- **Gate File**: [task.347.gate.1.task-326-waived-residual.yml](./task.347.gate.1.task-326-waived-residual.yml)
+- **Full Report**: [task.347.qa.2.task-326-waived-residual.md](./task.347.qa.2.task-326-waived-residual.md)
+- **Gate File**: [task.347.gate.2.task-326-waived-residual.yml](./task.347.gate.2.task-326-waived-residual.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 182 (suites) + 9630 (ci:fast) + 30 probe cases
+- **Tests Executed**: 9631 (ci:fast) + 45 probe cases
 - **Phases Verified**: 3/3
 - **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
-One LOW finding (T347-CR-101): the refusal also reaches the finalise path (`parseRerunList`), and that path is not tested or documented.
+The refute pass found that the rule refuses valid YAML (`--- !!map` / `--- &a` before a block mapping) that develop read correctly (T347-CR-201, MEDIUM). Two CHANGELOG sentences are inaccurate (T347-CR-202 and T347-CR-203, LOW). T347-CR-101 is fixed.
 
 ## Change Log
 
@@ -286,6 +286,8 @@ One LOW finding (T347-CR-101): the refusal also reaches the finalise path (`pars
 | 2026-12-07 |  | Implemented — 1 engine rule, 2 tests (11 refused + 12 control cases), docs and CHANGELOG, 8 bundled copies; Phase 1 filed as bug.24 | develop-task |
 | 2026-12-07 |  | QA gate PASS (100/100) — 1 finding (LOW, T347-CR-101) | qa-task |
 | 2026-12-07 |  | QA findings fixed — T347-CR-101 (finalise-path test + docs), 1 iteration | qa-fix |
+| 2026-12-07 |  | QA gate CONCERNS (90/100) — 3 findings (1 MEDIUM T347-CR-201, 2 LOW) | qa-task |
+| 2026-12-07 |  | QA findings fixed — T347-CR-201 (admit node properties on `---`), CR-202/203 (CHANGELOG), 1 iteration | qa-fix |
 
 <!-- change-log-end -->
 

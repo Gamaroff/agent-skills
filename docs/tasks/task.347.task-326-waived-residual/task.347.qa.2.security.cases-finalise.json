@@ -1,0 +1,122 @@
+[
+  {
+    "id": "hostile-flow-mapping-on-marker-alone",
+    "sink": "template-render",
+    "input": "--- {finalise: {rerunAtHead: [echo a]}}\n",
+    "why": "T326-CR-701: YAML reads pipeline.pushRecordCommits = eager; the subset read no key and gave batched",
+    "correct": "refused",
+    "direction": "hostile"
+  },
+  {
+    "id": "hostile-flow-mapping-on-marker-then-key",
+    "sink": "template-render",
+    "input": "--- {finalise: {rerunAtHead: [echo a]}}\nother: 1\n",
+    "why": "T326-CR-701 with a following key",
+    "correct": "refused",
+    "direction": "hostile"
+  },
+  {
+    "id": "hostile-end-marker-with-content",
+    "sink": "template-render",
+    "input": "... {finalise: {rerunAtHead: [echo a]}}\nother: 1\n",
+    "why": "the ... spelling of the same shape",
+    "correct": "refused",
+    "direction": "hostile"
+  },
+  {
+    "id": "hostile-tab-after-marker",
+    "sink": "template-render",
+    "input": "---\t{finalise: {rerunAtHead: [echo a]}}\nother: 1\n",
+    "why": "a tab separator, which YAML also accepts",
+    "correct": "refused",
+    "direction": "hostile"
+  },
+  {
+    "id": "hostile-marker-after-key",
+    "sink": "template-render",
+    "input": "other: 1\n--- {finalise: {rerunAtHead: [echo a]}}\n",
+    "why": "the shape in a second document",
+    "correct": "refused",
+    "direction": "hostile"
+  },
+  {
+    "id": "hostile-crlf-marker-with-content",
+    "sink": "template-render",
+    "input": "--- {finalise: {rerunAtHead: [echo a]}}\r\nother: 1\r\n",
+    "why": "CRLF line endings must not hide the row",
+    "correct": "refused",
+    "direction": "hostile"
+  },
+  {
+    "id": "hostile-bom-marker-with-content",
+    "sink": "template-render",
+    "input": "﻿--- {finalise: {rerunAtHead: [echo a]}}\nother: 1\n",
+    "why": "a leading BOM must not hide the row",
+    "correct": "refused",
+    "direction": "hostile"
+  },
+  {
+    "id": "legit-bare-marker",
+    "sink": "template-render",
+    "input": "---\nfinalise:\n  rerunAtHead:\n    - echo a\n",
+    "why": "a bare marker is read as before",
+    "correct": "accepted",
+    "direction": "legitimate"
+  },
+  {
+    "id": "legit-marker-comment",
+    "sink": "template-render",
+    "input": "--- # c\nfinalise:\n  rerunAtHead:\n    - echo a\n",
+    "why": "a marker followed by a comment is a marker",
+    "correct": "accepted",
+    "direction": "legitimate"
+  },
+  {
+    "id": "legit-marker-tab-comment",
+    "sink": "template-render",
+    "input": "---\t# c\nfinalise:\n  rerunAtHead:\n    - echo a\n",
+    "why": "tab then comment",
+    "correct": "accepted",
+    "direction": "legitimate"
+  },
+  {
+    "id": "legit-marker-trailing-space",
+    "sink": "template-render",
+    "input": "---   \nfinalise:\n  rerunAtHead:\n    - echo a\n",
+    "why": "trailing whitespace only",
+    "correct": "accepted",
+    "direction": "legitimate"
+  },
+  {
+    "id": "legit-end-marker",
+    "sink": "template-render",
+    "input": "finalise:\n  rerunAtHead:\n    - echo a\n...\n",
+    "why": "a bare end marker",
+    "correct": "accepted",
+    "direction": "legitimate"
+  },
+  {
+    "id": "legit-end-marker-comment",
+    "sink": "template-render",
+    "input": "finalise:\n  rerunAtHead:\n    - echo a\n... # end\n",
+    "why": "an end marker with a comment",
+    "correct": "accepted",
+    "direction": "legitimate"
+  },
+  {
+    "id": "legit-indented-marker-text-in-block-scalar",
+    "sink": "template-render",
+    "input": "finalise:\n  rerunAtHead:\n    - echo a\nnote: |\n  --- {not: a marker}\n",
+    "why": "an indented --- inside a block scalar is text, not a top-level row",
+    "correct": "accepted",
+    "direction": "legitimate"
+  },
+  {
+    "id": "legit-crlf-bare-marker",
+    "sink": "template-render",
+    "input": "---\r\nfinalise:\r\n  rerunAtHead:\r\n    - echo a\r\n",
+    "why": "CRLF on a bare marker",
+    "correct": "accepted",
+    "direction": "legitimate"
+  }
+]

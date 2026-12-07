@@ -936,6 +936,13 @@ test("finalise: a document marker that carries content on its row is refused, no
       ["echo a"],
       tail,
     );
+  // a --- row carrying only node properties tags the mapping below it: read, as on develop (T347-CR-201)
+  for (const head of ["--- !!map\n", "--- &root\n", "--- !!map &a # c\n"])
+    assert.deepEqual(
+      eng.parseRerunList(`${head}${LIST("echo a")}`),
+      ["echo a"],
+      head,
+    );
 });
 
 test("only a file /finalise writes is a DoD record: code named like one is code (T319-CR-408)", (t) => {

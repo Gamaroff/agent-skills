@@ -3992,6 +3992,25 @@ test("a document marker that carries content on its row is refused, not read as 
     assert.equal(eng.parseConfig(fine).enabled, false, fine);
 });
 
+test("a --- row carrying only node properties tags the mapping below it and is read, as on develop (T347-CR-201)", () => {
+  const body = "ci:\n  docsOnly:\n    enabled: false\n";
+  for (const head of [
+    "--- !!map\n",
+    "--- &root\n",
+    "--- &a !!map\n",
+    "--- !!map &a # c\n",
+    "---\t!<tag:yaml.org,2002:map>\n",
+  ])
+    assert.equal(eng.parseConfig(head + body).enabled, false, head);
+  // a property followed by a node on the row is still content, and ... takes no properties
+  for (const text of [
+    "--- !!map {ci: {docsOnly: {enabled: false}}}\nother: 1\n",
+    "--- &a x\nother: 1\n",
+    `... !!map\n${body}`,
+  ])
+    assert.throws(() => eng.parseConfig(text), /document marker/, text);
+});
+
 test("an alias key whose anchor is not a plain top-level key is refused, not read as the defaults (T326-CR-104)", () => {
   for (const text of [
     "a: !!str &k ci\n*k :\n  docsOnly:\n    enabled: false\n",
