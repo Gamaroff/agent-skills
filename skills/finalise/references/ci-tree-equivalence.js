@@ -530,7 +530,8 @@ function writtenKeys(text) {
   // skipped every row of a later document indented whole as nested, so its keys were neither read nor
   // refused (bug.25). A marker row (bare `---` or `...`, or a properties-only `---`) ends a document and
   // carries no reference of its own: kept, a properties-only marker stood at column 0 and hid every key of a
-  // document indented whole under it (T347-CR-302).
+  // document indented whole under it (T347-CR-302). A marker stands at column 0 only: an indented `---` is
+  // text (inside a block scalar, say), and read as a marker it reset the reference mid-document (bug.25 DoD).
   let reference = null;
   for (const raw of String(text)
     .replace(/\r(?!\n)/g, "\n")
@@ -538,9 +539,10 @@ function writtenKeys(text) {
     const bare = raw.replace(/(^|\s)#.*$/, "").trim();
     if (bare === "") continue;
     if (
-      bare === "---" ||
-      bare === "..." ||
-      RE_MARKER_PROPERTIES_ONLY.test(raw.trim())
+      indent(raw) === 0 &&
+      (bare === "---" ||
+        bare === "..." ||
+        RE_MARKER_PROPERTIES_ONLY.test(raw.trim()))
     ) {
       reference = null;
       continue;
