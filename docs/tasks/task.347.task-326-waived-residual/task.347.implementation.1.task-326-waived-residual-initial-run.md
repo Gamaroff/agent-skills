@@ -3,7 +3,7 @@
 **Task**: `task.347.task-326-waived-residual.md`
 **Run Number**: 1
 **Started**: 2026-12-07 14:55
-**Status**: In Progress
+**Status**: Completed
 **Report format**: 2
 
 ---
@@ -38,8 +38,8 @@ Refuse a `skills-config.yaml` document-marker row that carries content (`--- {pi
 | 3. develop                 | ✅ Done | Task status == `Ready for Review`                                      | Inline; 3/3 phases; ci:fast 9630/0; commits `93f13343e`, `8ab5e7c02`; Phase 1 → bug.24 | —                    | 2026-12-07T15:23Z |
 | 4. create-pr               | ✅ Done | PR URL; issue comment posted                                           | PR #1040: https://github.com/Gamaroff/agent-skills/pull/1040 | —                    | 2026-12-07T15:24Z |
 | 5–6. qa-task / qa-fix loop | ✅ Done | `task.347.qa.{N}.*.md`; `task.347.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 4 QA cycles, 3 fixes; gate 4 PASS 100; 5c APPROVE (pr-review.1); bug.25 filed | —                    | 2026-12-07T17:22Z |
-| 7. finalise                | ⛔ Halted (DoD gaps) | `task.347.dod.{N}.*.md`; task `status: accepted`                      | dod.1 GAPS: CI `link-check` red (`mailto:yaml@2.9.0`, qa.3:35); docs-only fix, resume at 7 | —                    |                 |
-| 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
+| 7. finalise                | ✅ Done | `task.347.dod.{N}.*.md`; task `status: accepted`                      | dod.1 GAPS (link-check red), fixed `44440cdf1`; dod.2 ACCEPTED, acceptance commit `37671e899`; CI 1 & 2 SUCCESS; #997 closed | —                    | 2026-12-07T18:27Z |
+| 8. commit-changes          | ✅ Done | All artifacts committed and pushed                                     | Report only (acceptance artefacts rode 6a) | —                    | 2026-12-07T18:28Z |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
 >
@@ -113,6 +113,7 @@ _Problems encountered and how they were resolved or escalated._
 - Step 3, fast gate run 1 (`CI=true npm run test:remote` → `ci:fast` on .249): TEST_EXIT=1 at `prettier --check`. `shared/resources/tests/push-policy.test.mjs` was not formatted (the multi-line `assert.throws`). Fixed with `prettier --write` on the three changed source files; the local `prettier --check .` is clean. Gate re-run.
 - Step 7, /finalise dod.1, first AC pass (at `56549f2d6`): #4 FAIL (medium) because the T347-CR-201 tests had no red-run record, and #7 FAIL (low) because the corpus was last measured on the cycle-1 engine. Per the record-criteria rule both were measured and written into qa.4 § "Records added at /finalise (dod.1)", committed `772cc4418`. CR-201 is red on the cycle-1 engine and green at HEAD. The corpus is 1374 files with 0 changed. The AC re-run gave 8/9 PASS, with #6 CI-deferred.
 - Step 7, /finalise dod.1, **DoD gaps → HALT.** CI reading 1 = FAILURE @ `772cc44180a3`, from `link-check` alone: `mailto:yaml@2.9.0 → Status: 400`, a bare `yaml@2.9.0` at `task.347.qa.3…md:35` that markdown-link-check autolinks as an email address. It has been red since `418d7e18c` (gate 4 PASS and 5c APPROVE never read remote CI). `test` (run 47879826834) and `validate` are green. Step 8a does not apply: its docs-link clause needs `doc-links.js` to reproduce the red, and that engine checks relative links only, exiting 0. Security: 108 probes, 0 reproduced. Observations #236 and #237 logged. Fix (docs-only, resume at step 7): backtick the token, commit, push, re-run `/finalise`.
+- Step 7, resumed (develop-next): the fix was committed as `44440cdf1` (markdown-link-check exits 0). /finalise dod.2 ran a scoped re-run (#6 re-judged, 8 carried). The probe plan was reused from dod.1: 108 probes, 0 reproduced. CI reading 1: SUCCESS @ `44440cdf15b8` (6 checks), so #6 → PASS and the DoD was ACCEPTED. The acceptance commit `37671e899` also carries the untracked dod.1 artefacts and the 5c carry. CI reading 2: SUCCESS @ `37671e899292` over 6 checks after 210s. 6d cites (task 347). The canonical PR comment is posted. #997: comment posted and CLOSED; board `done` → already. Registry ticked (staged into 6a).
 
 ---
 
@@ -229,10 +230,14 @@ Decision: the advisor was consulted before routing. Provenance was verified agai
 
 ## Completion
 
-**Finished**: {populated at end}
-**Final Status**: {Completed / Failed / Escalated}
+**Finished**: 2026-12-07T18:28Z
+**Final Status**: Completed
 **Branch**: feature/task.347.task-326-waived-residual
 **PR**: #1040 https://github.com/Gamaroff/agent-skills/pull/1040
-**QA Iterations**: {populated at end}
-**DoD Summary**: {populated after Step 7}
-**Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
+**QA Iterations**: 4 (3 fixes); gate 4 PASS 100/100
+**DoD Summary**: `task.347.dod.2.task-326-waived-residual.md` — ACCEPTED (dod.1 GAPS, superseded)
+**Tracker debt**: none
+
+### Completion Summary
+
+Implemented the refusal of a `skills-config.yaml` document-marker row that carries content on the ci, pipeline and finalise paths. The final form is an allow-list of root properties (`!!map`, `&anchor`), dropped before the indent reference. The `1. <!-- c` finding was filed as bug.24. QA took 4 cycles: each of cycles 1–3 found a new edge in the marker grammar, so cycle 3 narrowed the contract to an allow-list instead of patching again. /finalise dod.1 halted on a CI `link-check` red: a bare `yaml@2.9.0` in qa.3 was autolinked as `mailto:`. The fix was docs-only, and dod.2 accepted with CI SUCCESS on both readings.
