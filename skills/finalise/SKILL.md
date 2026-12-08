@@ -2157,11 +2157,22 @@ If all DoD criteria are met, finalize the running summary, update the story/task
    | `reason` | Means | Do this |
    | --- | --- | --- |
    | `not-a-general-bug` | a story, task, or story/task bug; no registry row | nothing (`stageReason` is `not-attempted`) |
-   | `mirrored`, `already` | a general bug's row now matches its file | nothing when `stageReason` is `staged` or `already-staged`; any other `stageReason` means the row is not in the index — log it verbatim in the DoD file's Step 5 and stage the row by hand |
-   | anything else (`no-registry`, `no-row`, `row-malformed`, `ambiguous-row`, `not-a-lifecycle-status`, `engine-unavailable`) | a general bug whose row could not be mirrored; `stageReason` is `not-attempted` here and does **not** mean "nothing to do" | log `reason` verbatim in the DoD file's Step 5, fix the row's Status cell by hand in the registry's vocabulary, and `git add` the registry before 6a |
+   | `no-registry` | this project keeps no bug registry | nothing |
+   | `mirrored`, `already` | a general bug's row now matches its file | nothing when `stageReason` is `staged` or `already-staged`; any other `stageReason` is the **unstaged row** case below |
+   | `not-a-lifecycle-status` | the bug file's own status is outside the bug lifecycle | fix the file's `status:`, then run the call again and read its new answer |
+   | `row-malformed`, `ambiguous-row` | the row exists but its shape defeated the parser | repair that row's shape in the working tree, then run the call again; a `staged` answer means 6a carries it, any other is the **unstaged row** case |
+   | `no-row`, `engine-unavailable` | no row to mirror, or no parser to read it | the **unstaged row** case |
 
-   `not-attempted` is harmless only beside `not-a-general-bug`. Beside any other `reason` it means
-   the report is about to ship without its row, which is the defect this call exists to stop.
+   **The unstaged row.** Log `reason` and `stageReason` verbatim in the DoD file's Step 5. The
+   acceptance commit then ships without the row, and `bug-registry-drift` reports it, which is the
+   backstop. Leave the registry out of the index. **Never `git add` the bug registry here**, not even
+   after a hand edit: the whole-file add sweeps a parallel session's uncommitted row and counter into
+   this commit (obs #127), and 6a would report it as `; registry mirrored`. The engine stages only a
+   row that HEAD already has (`row-not-in-index` otherwise), so a row added by hand is committed by
+   whoever owns the registry, separately (task 359 QA cycle 2).
+
+   `not-attempted` is harmless only beside `not-a-general-bug` and `no-registry`. Beside any other
+   `reason` it means the report is about to ship without its row, which the log above records.
 
    **Bug mode (`registry-tick`):** run — both calls above, exactly as written and unconditionally.
    The tick answers `not-a-task` and touches no registry. The `--bug-status --stage` call stages a
@@ -2339,13 +2350,16 @@ standalone.
    # turned that refusal into a PASS gate over an unpushed working tree. Read the exit code.
    # The suffix is keyed on the registry being STAGED, not on the file existing — a story run in
    # a repo that keeps a task registry would otherwise claim a tick it did not make.
-   # A GENERAL bug run's staged bug-registry row is 7.4's mirror (task 359): it says so, and it is
-   # not 5c's. Only that run: on a story, task or story/task-bug run 7.4 stages no bug row, so a
-   # staged bug registry there is something else's and must read as carried, never as a mirror.
+   # A GENERAL bug's staged bug-registry row is 7.4's mirror (task 359): it says so, and it is not
+   # 5c's. "General bug" is decided by the stem `bug.{N}`, the engine's own population, and not by
+   # DOC_KIND: a general bug finalised without --bug runs as DOC_KIND=task, and 7.4 still stages its
+   # row (QA cycle 2). On a story, task or story/task-bug stem 7.4 stages no bug row, so a staged bug
+   # registry there is something else's and must read as carried, never as a mirror.
    BUG_REG=""
-   if [ "$DOC_KIND" = "bug" ]; then
-     case "$STEM" in bug.[0-9]*) BUG_REG=docs/bugs/bug-registry.md ;; esac
-   fi
+   case "$STEM" in
+     bug.*[!0-9]*|bug.) ;;
+     bug.[0-9]*) BUG_REG=docs/bugs/bug-registry.md ;;
+   esac
    REG_SUFFIX=""
    git diff --cached --quiet -- docs/tasks/task-registry.md 2>/dev/null || REG_SUFFIX='; registry ticked'
    [ -z "$BUG_REG" ] || git diff --cached --quiet -- "$BUG_REG" 2>/dev/null || REG_SUFFIX="${REG_SUFFIX:-; registry mirrored}"
@@ -3356,7 +3370,7 @@ standalone.
 
 - [ ] Running summary file finalized — `## Verification Complete` appended with `**Final Status:** ✅ ACCEPTED`, and that is the file's only status line (the header carries none)
 - [ ] Story frontmatter updated: `status: accepted`, `updated`, `completed_date`, `pr_number`
-- [ ] Every kind: 7.4's `registry-tick.js --bug-status --stage` ran — `not-a-general-bug` needs nothing; `mirrored` / `already` need nothing when `stageReason` is `staged` / `already-staged`; any other `reason` (a general bug whose row could not be mirrored, `stageReason: not-attempted`) or `stageReason` is logged in the DoD file and the bug-registry row fixed and staged by hand (task 359)
+- [ ] Every kind: 7.4's `registry-tick.js --bug-status --stage` ran — `not-a-general-bug` / `no-registry` need nothing; `mirrored` / `already` need nothing when `stageReason` is `staged` / `already-staged`; otherwise follow the 7.4 table, and an unstaged row is logged in the DoD file and left out of the commit — the bug registry is never `git add`ed by hand (task 359)
 - [ ] Task only: registry row ticked — `registry-tick.js --stage` reported `ticked` / `already` / `no-registry` with `stageReason` `staged` / `already-staged` (any other `stageReason` is logged in the DoD file and the row committed by hand; a `no-row`, `row-malformed`, `ambiguous-row` or `engine-unavailable` needs a manual tick before merge, or CI's drift check fails); with `statusIcons` configured, an `icon` of `unmapped`, `no-column` or `ambiguous` needs the icon fixed by hand
 - [ ] DoD PASSED section added to story document body
 - [ ] Running summary referenced in DoD section

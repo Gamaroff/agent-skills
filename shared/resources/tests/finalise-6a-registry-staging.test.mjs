@@ -459,6 +459,28 @@ test("6a carries no whole-file add of the bug registry (task 359)", () => {
   );
 });
 
+// QA-3 (task 359 QA cycle 2): no 7.4 action sends the agent to add the bug registry by hand. The
+// executed case below holds the commit; this holds the instruction an agent reads.
+test("no Step 7.4 reason routes to a hand `git add` of the bug registry (task 359)", () => {
+  const region = SKILL.slice(
+    SKILL.indexOf(STAGE_74_MARKER),
+    SKILL.indexOf("**Bug mode (`registry-tick`):**"),
+  );
+  const rows = region.split("\n").filter((l) => /^\s*\| `/.test(l));
+  assert.ok(
+    rows.length >= 6,
+    `the 7.4 reason table has its rows (${rows.length})`,
+  );
+  for (const row of rows) {
+    assert.doesNotMatch(row, /git add/, `a 7.4 action adds a file: ${row}`);
+  }
+  const checklist = SKILL.split("\n").find((l) =>
+    l.includes("Every kind: 7.4's `registry-tick.js --bug-status --stage` ran"),
+  );
+  assert.ok(checklist, "the 7.4 checklist line exists");
+  assert.doesNotMatch(checklist, /staged by hand/);
+});
+
 for (const shell of SHELLS) {
   test(`[${shell}] bug mode: 7.4 stages the bug's mirrored row, and 6a commits it without the parallel row (task 359)`, () => {
     const b = bugScratch();
@@ -661,6 +683,59 @@ for (const shell of SHELLS) {
         row.split("|").at(-2),
         /^\s*nothing/,
         `\`${p.reason}\` must not be routed to "nothing"`,
+      );
+    } finally {
+      rmSync(b.dir, { recursive: true, force: true });
+    }
+  });
+
+  // QA-3 (task 359 QA cycle 2): the unstaged-row route never adds the registry, so a parallel row
+  // never rides into the acceptance commit and the subject never claims a mirror.
+  test(`[${shell}] a general bug with no row, following the 7.4 table: the parallel row stays out and the subject claims no mirror`, () => {
+    const b = bugScratch({ withRow: false });
+    try {
+      const r = runBug(shell, b, stage74Block());
+      assert.equal(payload(r).reason, "no-row");
+      const c = runBug(shell, b, sixABlock("bug.90", "bug"));
+      assert.equal(c.status, 0, c.stdout + c.stderr);
+      assert.equal(subject(b), "docs(bug.90): DoD verified — finalise --bug");
+      assert.equal(
+        headRow(b, 91),
+        undefined,
+        "the parallel row 91 is not committed",
+      );
+      assert.doesNotMatch(
+        b.g("show", "HEAD:docs/bugs/bug-registry.md"),
+        /\*\*93\*\*/,
+        "the parallel counter bump is not committed",
+      );
+    } finally {
+      rmSync(b.dir, { recursive: true, force: true });
+    }
+  });
+
+  // QA-4 (task 359 QA cycle 2): a general bug finalised without --bug runs as DOC_KIND=task; 7.4 still
+  // stages its row, and 6a must still call that row a mirror, not carried work.
+  test(`[${shell}] a general bug finalised without --bug (DOC_KIND=task): its 7.4 row reads "registry mirrored", not "5c review carried"`, () => {
+    const b = bugScratch();
+    try {
+      // Task mode's 6a also adds the sprint review, which 7.2 writes beside the document.
+      writeFileSync(
+        path.join(b.docDir, "sprint-review-summary.md"),
+        "# Sprint review\n",
+      );
+      assert.equal(
+        payload(runBug(shell, b, stage74Block())).reason,
+        "mirrored",
+      );
+      const c = runBug(shell, b, sixABlock("bug.90", "task"));
+      assert.equal(c.status, 0, c.stdout + c.stderr);
+      assert.match(subject(b), /; registry mirrored$/);
+      assert.match(headRow(b, 90), /\| ready-for-qa \|/);
+      assert.equal(
+        headRow(b, 91),
+        undefined,
+        "the parallel row 91 is not committed",
       );
     } finally {
       rmSync(b.dir, { recursive: true, force: true });
