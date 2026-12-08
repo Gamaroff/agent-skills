@@ -9,9 +9,17 @@
 // Two checks, because each catches what the other cannot:
 //   1. Behaviour — a real repository whose index lists more than 1 MiB of paths, read through the
 //      exported functions that list it.
-//   2. A guard — every git call in shared/resources either sets `maxBuffer` or runs a subcommand
-//      whose output is bounded by construction. The guard's scanner is calibrated on fixtures
-//      first: a guard that has not caught a known-bad call proves nothing.
+//   2. A guard — every DIRECT git call (`execFileSync` / `spawnSync` / `execFile` / `spawn` with a
+//      literal "git" first argument, or the shell form of `execSync` / `exec`) in every tracked
+//      script either sets `maxBuffer` or runs a subcommand whose output is bounded by construction
+//      (bug 26 widened it from the top level of this directory). The guard's scanner is calibrated
+//      on fixtures first: a guard that has not caught a known-bad call proves nothing.
+//
+// NOT covered: a git call routed through a wrapper whose command is a variable — an injected
+// `exec("git", …)` / `sh("git", …)` whose definition is `spawnSync(cmd, args, …)`. The scanner sees
+// the caller, not the definition, and a sync spawn of a non-literal command is not checked at all
+// (git or not). Bug 26 bounded the wrapper definitions it found by hand; the population check is
+// observation #239's follow-up.
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -214,10 +222,31 @@ function callText(src, open) {
 }
 
 /** Every git call in `src` that can print without bound and sets no `maxBuffer`: `[{ line, call }]`. */
+const ARGV_CALL =
+  /\b(execFileSync|spawnSync|execFile|spawn)\(\s*["']git["']\s*,/g;
+const SHELL_CALL = /\b(execSync|exec)\(\s*[`"']git\s/g;
+
+/** True when the match at `index` sits on a comment line: prose, not a call. */
+function onCommentLine(src, index) {
+  const lineStart = src.lastIndexOf("\n", index) + 1;
+  return /\/\/|^\s*\*|^\s*\/\*/.test(src.slice(lineStart, index));
+}
+
+/** How many direct git calls the scanner recognises in `src`, bounded or not. */
+export function directGitCallCount(src) {
+  let n = 0;
+  for (const re of [ARGV_CALL, SHELL_CALL]) {
+    const g = new RegExp(re.source, "g");
+    let m;
+    while ((m = g.exec(src))) if (!onCommentLine(src, m.index)) n++;
+  }
+  return n;
+}
+
 export function unboundedGitCalls(src) {
   const found = [];
-  const argv = /\b(execFileSync|spawnSync|execFile|spawn)\(\s*["']git["']\s*,/g;
-  const shell = /\b(execSync|exec)\(\s*[`"']git\s/g;
+  const argv = new RegExp(ARGV_CALL.source, "g");
+  const shell = new RegExp(SHELL_CALL.source, "g");
   for (const [re, shape] of [
     [argv, "argv"],
     [shell, "shell"],
@@ -314,6 +343,7 @@ function population() {
 
 test("every git call in a tracked script sets maxBuffer, or runs a bounded subcommand", () => {
   const files = population();
+  // relationship-assertion-lint: allow — a listing-sanity floor on the file count, not a row mapping; every file is then scanned by the same rule below, and the directory list is a reach probe
   assert.ok(
     files.length > 400,
     `scanned ${files.length} files: the listing failed or the scope collapsed`,
@@ -333,11 +363,21 @@ test("every git call in a tracked script sets maxBuffer, or runs a bounded subco
     );
   }
   const offenders = [];
+  let matched = 0;
   for (const f of files) {
-    for (const o of unboundedGitCalls(readFileSync(join(REPO, f), "utf8"))) {
+    const src = readFileSync(join(REPO, f), "utf8");
+    matched += directGitCallCount(src);
+    for (const o of unboundedGitCalls(src)) {
       offenders.push(`${f}:${o.line}  ${o.call}`);
     }
   }
+  // Non-vacuity on the matcher, not only the file list: a scanner that stops recognising the
+  // call shapes the tree actually uses finds zero offenders and would pass. 274 direct calls were
+  // matched when this floor was set (2026-12-08); the floor sits well below that.
+  assert.ok(
+    matched > 200,
+    `the scanner matched only ${matched} direct git calls across ${files.length} files: its patterns no longer see the tree`,
+  );
   assert.deepEqual(
     offenders,
     [],

@@ -57,6 +57,7 @@ function run(cmd, args, { cwd, env = ENV, input } = {}) {
       input,
       encoding: "utf8",
       timeout: BUDGET.timeoutMs,
+      maxBuffer: 256 * 1024 * 1024,
     });
     if (!neverRan(r)) return r;
   }

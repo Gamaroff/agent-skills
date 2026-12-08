@@ -1006,7 +1006,12 @@ function configTextAtCommit(exec, root, sha) {
 // I/O adapters (injectable, so tests need no network and no real gh)
 // ---------------------------------------------------------------------------
 
-const EXEC_OPTS = { encoding: "utf-8", stdio: ["ignore", "pipe", "pipe"] };
+// maxBuffer: git output grows with the repository; Node's 1 MiB default fails with ENOBUFS (bug 26).
+const EXEC_OPTS = {
+  encoding: "utf-8",
+  stdio: ["ignore", "pipe", "pipe"],
+  maxBuffer: 256 * 1024 * 1024,
+};
 
 /** The repository root of `cwd`, or `cwd` itself outside a repository. */
 function repoRoot(exec, cwd) {

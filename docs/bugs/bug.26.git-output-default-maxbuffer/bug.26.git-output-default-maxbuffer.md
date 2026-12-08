@@ -1,6 +1,6 @@
 ---
 type: bug
-status: ready-for-qa # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
+status: reopened # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
 severity: 'Major'
 priority: 'High'
 created: '2026-12-08'
@@ -12,7 +12,7 @@ github_issue: 1046
 **Bug ID**: bug.26.git-output-default-maxbuffer
 **GitHub**: [#1046](https://github.com/Gamaroff/agent-skills/issues/1046)
 **Related**: None — cross-cutting bug (no single owner)
-**Status**: ✅ Ready for QA
+**Status**: ⚠️ Reopened
 **Priority**: High
 **Severity**: Major
 **Created**: 2026-12-08
@@ -135,6 +135,10 @@ Widened to every tracked `.js`/`.mjs`/`.cjs` source, the guard reports **144 unb
   - one named file, the guard itself, whose fixtures are unbounded on purpose. That exclusion is in `NOT_SCANNED` with a reason, and a test checks that every entry names a tracked file and gives a reason.
 - The guard has non-vacuity floors: more than 400 files, and at least one under each of `tests/`, `evals/`, `scripts/`, `shared/resources/tests/` and `skills/loop-supervisor/references/`.
 - No other change. The edits only add the key; some single-line option objects were wrapped onto several lines to fit it.
+- **Added in verify cycle 1, from code-review findings CR-1 and CR-2:**
+  - **Wrapper definitions bounded.** These run git with a variable command, which the guard cannot see: `EXEC_OPTS` in `ci-tree-equivalence.js` and `finalise-delta.js`, the `git` helper in `finding-anchors.js`, `makeExec` in `tick-in-pr.js`, and the test helpers in `doc-link-branch.test.mjs`, `push-policy.test.mjs`, `doc-link-branch-sites-execute.test.js`, `bundle-citation.test.js` and `release-ci-gate.test.js`.
+  - **Matched-call floor.** The guard now asserts that it recognises more than 200 direct git calls across the tree (274 when the floor was set). A matcher that stops seeing real calls goes red. This was mutation-proven: breaking the pattern left 24 matches and the test failed.
+- **Scope of the guard, stated plainly:** it checks direct `execFileSync`/`spawnSync`/`execFile`/`spawn("git", …)` calls and the shell form. A git call routed through a wrapper whose command is a variable is not checked. That population, about 189 sync spawns of a non-literal command, is observation #239's follow-up.
 
 **Files Modified**:
 
@@ -142,6 +146,7 @@ Widened to every tracked `.js`/`.mjs`/`.cjs` source, the guard reports **144 unb
 - About 100 test, eval, script and example files across `tests/`, `evals/`, `scripts/`, `shared/resources/tests/` (including `lib/executed-prose.mjs` and two `fixtures/security-probe/` scripts), `skills/*/tests/`, `skills/*/scripts/`, `skills/loop-supervisor/references/adapters.js` and `docs/examples/ci/`. Each file only gains `maxBuffer` at its flagged git calls.
 - Bundled `references/` copies refreshed by `npm run bundle`.
 - `CHANGELOG.md`: a `### Fixed` entry.
+- Cycle 1: `shared/resources/{ci-tree-equivalence,finalise-delta,finding-anchors,tick-in-pr}.js`, two `shared/resources/tests/` helpers and three `tests/` helpers (wrapper definitions).
 
 **Testing**:
 
@@ -179,6 +184,7 @@ Widened to every tracked `.js`/`.mjs`/`.cjs` source, the guard reports **144 unb
 | 2026-12-08 | New | ensure-bug-github-issue | GitHub issue created (#1046) |
 | 2026-12-08 | In Progress | develop-bug | Reproduced; investigation started |
 | 2026-12-08 | Ready for QA | develop-bug | Fix implemented + regression test (guard widened, 144 calls bounded) |
+| 2026-12-08 | Reopened | develop-bug | Verify cycle 1 FAIL: the new guard tripped the relationship-assertion lint; code review CR-1/CR-2 applied |
 
 ---
 
