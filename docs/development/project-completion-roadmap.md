@@ -73,10 +73,13 @@ Two tasks cut from observations #239 and #240, filed during bug 26 (PR #1047). T
 independent: no shared files and no `deps:`. The order is deliberate. T359 goes first because it is
 small and low-risk, and it removes the registry-drift red that forced a deviation from the
 acceptance HALT rule on bug 26. T358 is larger (a new helper, a migration and a guard) and follows it.
+T360, added 2026-12-08, holds the four follow-ups from T359's QA gate 5. It has no `deps:` and
+shares no files with T358, so it runs last only because it was carded last.
 **Tick each row `[x]` when its task is accepted, and archive the phase at close.**
 
 - [x] **T359** finalise --bug stages the bug registry row · deps: none · touches: finalise~, test-harness~, bundles~ · /develop-task docs/tasks/task.359.finalise-bug-stages-registry-row/task.359.finalise-bug-stages-registry-row.md — ✅ **accepted + merged** ([PR #1050](https://github.com/Gamaroff/agent-skills/pull/1050), `9c95d5a7f` · QA PASS 95/100 · CI 6/6)
 - [ ] **T358** Bounded spawn helper for wrapper-routed child processes · deps: none · touches: gh-stage~, test-harness~, bundles~ · /develop-task docs/tasks/task.358.bounded-spawn-helper/task.358.bounded-spawn-helper.md
+- [ ] **T360** finalise bug-path follow-ups from task 359 · deps: none · touches: finalise~, test-harness~, bundles~ · /develop-task docs/tasks/task.360.finalise-bug-path-follow-ups/task.360.finalise-bug-path-follow-ups.md
 
 ## Deferred / human-gated
 
@@ -311,3 +314,4 @@ fallback (T99–T105, T107) have no row here and that is correct; do not backfil
 | 2026-12-07 | **Phase 28 archived** to `roadmap-history.md`. Every row moved verbatim with its `touches:` tag and acceptance annotation, so a `deps:` naming any of them still resolves there. No phase is open; selection falls through to the task and bug registries. |
 | 2026-12-08 | **Phase 29 opened**, on the owner's request, with bug 26's two follow-ups: T359 first (`/finalise --bug` stages the bug registry row; issue #1049), then T358 (a bounded spawn helper and a widened `git-output-bounded` guard; issue #1048). They are independent. T359 leads because it is small and closes the registry-drift red seen on bug 26's acceptance head. |
 | 2026-12-08 | **T359 accepted + merged — PR #1050** `/finalise --bug` Step 7.4 now calls `registry-tick.js --bug-status --stage` for every kind, so a general bug's 6a acceptance commit carries its mirrored registry row, and its subject reads `; registry mirrored`. 6a still never `git add`s the bug registry, so a parallel session's row stays out. Gate PASS 95 over 5 QA cycles (cycles 1–4 fixed QA-1 to QA-9, mutation proofs M1–M6). 5c review CONCERNS (the `pr_number` fix rode the acceptance commit). DoD accepted with CI 6/6 on both readings. |
+| 2026-12-08 | **T360 added to Phase 29**, after T358. It holds the four follow-ups from T359's QA gate 5 (issue #1051): `/finalise` HALTs on a bug report run without `--bug`, the 7.4 table rewording, and the 7.4 placeholder guards. No `deps:`. |
