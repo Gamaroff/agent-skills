@@ -5,18 +5,20 @@ type: task
 description: "In bug mode, /finalise Step 7.4 stages the general bug's registry row with registry-tick.js --bug-status --stage, so the 6a acceptance commit never carries the bug report without its mirrored registry row."
 tags: [finalise, observation, bug-registry, develop-bug]
 category: refactoring
-status: ready-for-review
+status: accepted
 priority: Medium
 created: 2026-12-08
 updated: 2026-12-08
+completed_date: 2026-12-08
 assignee:
 estimated_effort_hours: 8
 github_issue: 1049
+pr_number: 1050
 ---
 
 # Technical Task: finalise --bug stages the bug registry row
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.359.review.1.finalise-bug-stages-registry-row.md` implemented 2026-12-08
 **GitHub Issue**: [#1049](https://github.com/Gamaroff/agent-skills/issues/1049)
 
@@ -269,24 +271,24 @@ Every scratch repo is removed in `finally`, as the existing cases do (obs #137).
 ## 9. Success Criteria
 
 ### Functional
-- [ ] In bug mode for a general bug whose working row is behind HEAD's, the 6a acceptance commit's registry row equals the bug file's status (Phase 1 executed test).
-- [ ] A parallel uncommitted registry row is not in the acceptance commit (Phase 1 executed test).
-- [ ] A story or task bug's run answers `not-a-general-bug`, and its acceptance commit carries no registry change (Phase 3 control).
-- [ ] Finalise never writes `closed`: a file at `ready-for-qa` stages `ready-for-qa` (Phase 1 assertion).
-- [ ] The bug acceptance commit's subject reads `; registry mirrored` and never `; 5c review carried` when only the bug row was staged (Phase 1 executed test).
-- [ ] A task run is unchanged: the new call answers `not-a-general-bug` and the existing task cases of `finalise-6a-registry-staging.test.mjs` stay green with subject `…; registry ticked` (Phase 3 control).
+- [x] In bug mode for a general bug whose working row is behind HEAD's, the 6a acceptance commit's registry row equals the bug file's status (Phase 1 executed test).
+- [x] A parallel uncommitted registry row is not in the acceptance commit (Phase 1 executed test).
+- [x] A story or task bug's run answers `not-a-general-bug`, and its acceptance commit carries no registry change (Phase 3 control).
+- [x] Finalise never writes `closed`: a file at `ready-for-qa` stages `ready-for-qa` (Phase 1 assertion).
+- [x] The bug acceptance commit's subject reads `; registry mirrored` and never `; 5c review carried` when only the bug row was staged (Phase 1 executed test).
+- [x] A task run is unchanged: the new call answers `not-a-general-bug` and the existing task cases of `finalise-6a-registry-staging.test.mjs` stay green with subject `…; registry ticked` (Phase 3 control).
 
 ### Performance
-- [ ] Step 7.4 holds exactly one `registry-tick.js --bug-status` invocation, and it runs offline (the engine uses no network; asserted by the executed test counting the invocations in the sliced block).
+- [x] Step 7.4 holds exactly one `registry-tick.js --bug-status` invocation, and it runs offline (the engine uses no network; asserted by the executed test counting the invocations in the sliced block).
 
 ### Code Quality
-- [ ] `finalise-bug-mode.test.mjs` stays green with `"registry-tick": "run"` unchanged.
-- [ ] No `git add docs/bugs/bug-registry.md` appears in the 6a block (asserted beside the existing task-registry assertion).
-- [ ] `npm run bundle:check` clean. The mutation proof is recorded in the QA report.
+- [x] `finalise-bug-mode.test.mjs` stays green with `"registry-tick": "run"` unchanged.
+- [x] No `git add docs/bugs/bug-registry.md` appears in the 6a block (asserted beside the existing task-registry assertion).
+- [x] `npm run bundle:check` clean. The mutation proof is recorded in the QA report.
 
 ### Migration
-- [ ] CHANGELOG `[Unreleased]` cites (task 359).
-- [ ] The 7.4 marker and the 6a note describe the new behaviour; no prose still says the registry check is a no-op in bug mode.
+- [x] CHANGELOG `[Unreleased]` cites (task 359).
+- [x] The 7.4 marker and the 6a note describe the new behaviour; no prose still says the registry check is a no-op in bug mode.
 
 ---
 
@@ -347,11 +349,34 @@ None.
 - All gating findings from cycles 1–4 are fixed and mutation-proven.
 - Two low, advisory wording follow-ups are recorded in the gate's `recommendations.future`.
 
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.359.qa.5.finalise-bug-stages-registry-row.md`
+**Gate File**: `task.359.gate.5.finalise-bug-stages-registry-row.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 95/100 (5 QA cycles)
+
+✅ **Acceptance Criteria:** all 12 success criteria met, traced to `skills/finalise/SKILL.md` and executed tests
+✅ **Tests:** `finalise-6a-registry-staging.test.mjs` (37 cases, bash + zsh) and `finalise-bug-mode.test.mjs`, run on every PR; mutation proofs M1–M6 recorded in the QA reports
+✅ **PR Review:** PR #1050. No review is required; the Step 5c PR review was CONCERNS, and PC-1 was fixed
+✅ **CI:** SUCCESS on 6 checks @ `68c9d721f003`
+✅ **Documentation:** the CHANGELOG cites (task 359), and SKILL.md 7.4/6a describe the new behaviour
+✅ **Security Review:** PASS (not a boundary deliverable)
+✅ **Compliance Review:** not applicable
+
+**Task marked as ACCEPTED on:** 2026-12-08
+
+**Detailed Verification Log:** See `task.359.dod.1.finalise-bug-stages-registry-row.md` for complete verification evidence and timestamps.
+
 <!-- change-log-start -->
 ## Change Log
 
-| Date       | Version | Description                                   | Author      |
-| ---------- | ------- | --------------------------------------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-08 | 1.0     | Initial draft — cut from observation #240     | create-task |
 | 2026-12-08 | 1.1     | Review passed (8/10) — 7.4 call made unconditional; 6a `EXPECTED`/`REG_SUFFIX` added so the bug row is not misreported as 5c-carried | review-task |
 | 2026-12-08 |         | Status → ready-for-development                | review-task |
@@ -365,6 +390,7 @@ None.
 | 2026-12-08 |         | QA gate CONCERNS (90/100) — 2 findings | qa-task |
 | 2026-12-08 |         | QA findings fixed — cycle 4, 2 findings | qa-fix |
 | 2026-12-08 |         | QA gate PASS (95/100) — 0 findings | qa-task |
+| 2026-12-08 | 1.2 | DoD passed — accepted (PR #1050) | finalise |
 <!-- change-log-end -->
 
 ---
