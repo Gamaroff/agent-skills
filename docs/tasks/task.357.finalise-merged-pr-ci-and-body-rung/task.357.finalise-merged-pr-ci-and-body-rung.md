@@ -5,7 +5,7 @@ type: task
 description: "Decide and implement what /finalise Step 6c's second CI reading means when the PR is already merged, and whether resolve-pr-number.sh's body rung may confirm a merged PR, on both forges; both fail closed today."
 tags: [finalise, bitbucket, merged-pr, ci, resolve-pr-number]
 category: infrastructure
-status: ready-for-development
+status: ready-for-review
 priority: Low
 created: 2026-12-07
 updated: 2026-12-08
@@ -15,7 +15,7 @@ estimated_effort_hours: 8
 
 # Technical Task: finalise on an already-merged PR — CI reading 2 and the resolver's body rung
 
-**Status:** Ready for Development
+**Status:** Ready for Review
 **Review**: ✅ All review recommendations from `task.357.review.1.finalise-merged-pr-ci-and-body-rung.md` implemented 2026-12-08
 
 ---
@@ -182,21 +182,24 @@ there is a HALT or a refusal today.
 
 ### Phase 2: implementation
 
-- [ ] **2a — Resolver merged arm** (`shared/resources/resolve-pr-number.sh`): the body rung's merged
+- [x] **2a — Resolver merged arm** (`shared/resources/resolve-pr-number.sh`): the body rung's merged
   arm, per § 3 design 1. Tests in `shared/resources/tests/resolve-pr-number.test.mjs` (stub `gh` and
   stub `curl`, a real temporary git repo for the ancestry check).
-- [ ] **2b — 6a docs route for every kind** (`skills/finalise/SKILL.md` 6a, the block's `DOC_KIND`
+- [x] **2b — 6a docs route for every kind** (`skills/finalise/SKILL.md` 6a, the block's `DOC_KIND`
   guard and the prose under it; `finalise-preconditions.js` if its post-merge line names bugs only).
   Tests in `shared/resources/tests/finalise-post-merge-bug-route.test.mjs`: the task control test
   inverts, and a story case is added.
-- [ ] **2c — 6c merged arm** (`skills/finalise/SKILL.md` 6c) and the poll's merged-commit mode
+- [x] **2c — 6c merged arm** (`skills/finalise/SKILL.md` 6c) and the poll's merged-commit mode
   (`shared/resources/finalise-ci-poll.sh --commit <sha>`), per § 3 design 3. Tests in
   `evals/shared/tests/finalise-6c-head-read.test.mjs` (the 6c block) and
-  `evals/shared/tests/finalise-ci-poll.test.mjs` (the poll, both forges).
-- [ ] **2d — Bug-mode PR read** (`shared/resources/finalise-dod-fix-evidence-prompt.md` Step 2 and
+  `shared/resources/tests/finalise-ci-poll.test.mjs` (the poll, both forges; the plan's
+  `evals/shared/tests/` path was wrong — the file lives under `shared/resources/tests/`).
+- [x] **2d — Bug-mode PR read** (`shared/resources/finalise-dod-fix-evidence-prompt.md` Step 2 and
   finalise's Step 3b bug dispatch), per § 3 design 4. Test: a prompt test asserting the prompt runs no
   `gh pr view` and names `<PR_STATE>` / `<PR_REVIEW_DECISION>`, beside the AC prompt's own test.
-- [ ] **2e — Docs, CHANGELOG, `npm run bundle`.** Run every test above under `CI=true`.
+  The dispatch passes Step 3a's `$PR_STATE` / `$PR_REVIEW_DECISION` (the read the AC agent uses),
+  not Step 0b's: Step 3a's read runs in bug mode too.
+- [x] **2e — Docs, CHANGELOG, `npm run bundle`.** Run every test above under `CI=true`.
 
 ---
 
@@ -204,12 +207,37 @@ there is a HALT or a refusal today.
 
 1. `shared/resources/resolve-pr-number.sh` and `shared/resources/tests/resolve-pr-number.test.mjs`
 2. `skills/finalise/SKILL.md` (Steps 3b bug dispatch, 6a, 6c)
-3. `shared/resources/finalise-ci-poll.sh` and `evals/shared/tests/finalise-ci-poll.test.mjs`
+3. `shared/resources/finalise-ci-poll.sh` and `shared/resources/tests/finalise-ci-poll.test.mjs`
 4. `evals/shared/tests/finalise-6c-head-read.test.mjs`
 5. `shared/resources/tests/finalise-post-merge-bug-route.test.mjs`
-6. `shared/resources/finalise-dod-fix-evidence-prompt.md` and its test
-7. `CHANGELOG.md` (`[Unreleased]`)
-8. Bundled copies under `skills/*/references/` (`npm run bundle`)
+6. `shared/resources/finalise-dod-fix-evidence-prompt.md` and its test,
+   `shared/resources/tests/finalise-dod-pr-state-inputs.test.mjs` (new; covers both DoD prompts)
+7. `shared/resources/finalise-preconditions.js` and `evals/shared/tests/finalise-preconditions.test.mjs`
+   (the post-merge route line for a merged story or task)
+8. `CHANGELOG.md` (`[Unreleased]`)
+9. Bundled copies under `skills/*/references/` (`npm run bundle`): `finalise-ci-poll.sh` (finalise,
+   develop-next, develop-batch), `resolve-pr-number.sh`, `finalise-preconditions.js`,
+   `finalise-dod-fix-evidence-prompt.md` (finalise)
+
+### Implementation Notes (develop, 2026-12-08)
+
+- **Shape kept where guards pin it.** The 6c head writer stays the exact line
+  `printf '%s\n' "$CI_HEAD_2" > .claude/state/finalise-ci-head-2.txt` (`finalise-publish-boundary`
+  pins it). On a merged PR an `if` just after it overwrites the file with the merge commit and writes
+  `.claude/state/finalise-ci-merged.txt` (`<PR> <acceptance head>`). The reader's "not recorded"
+  guard stays on the two lines after `CI_HEAD_2=${CI_HEAD_2:-…}`, and the merged record is read below
+  it. The open-PR `echo "CI reading 2:` line stays first (`ci-tree-equivalence` reads the first).
+- **The merged poll's jq reduction is rollup()'s**, held equal by a test that strips the
+  merged prefix (`(… .contexts.nodes // []) as $nodes | {statusCheckRollup: $nodes} |`).
+- **Mutation proofs (10):** resolver head-branch condition, ancestry condition; 6a kind guard;
+  preconditions kind condition; poll Bitbucket target, GitHub merged rollup, floor-0 forcing; 6c merged
+  arm, 6c reader merged record; fix-evidence prompt `gh pr view`. Each turned its tests red and was
+  restored from a `cp` snapshot.
+- **Not covered by a test:** the PR canonical comment's `HEAD_DESC` override on a merged PR (the
+  reader prints the same wording, which is tested).
+- **Fast gate:** `npm run test:remote` (ci:fast, LAN server) — 9,685 tests, 9,682 pass, 0 fail (3 did not run), after
+  two red runs: Prettier on six test files, then five shape guards (publish-boundary ×3,
+  ci-tree-equivalence reader, unbound-default-reads) that the first layout broke.
 
 ---
 
@@ -244,18 +272,19 @@ route's kind change and the poll's merged mode one at a time, and confirm a test
 
 ### Functional
 
-- [ ] The body rung confirms a cited merged PR whose merge commit is an ancestor of `HEAD` and whose
+- [x] The body rung confirms a cited merged PR whose merge commit is an ancestor of `HEAD` and whose
   head branch is the item's own (`resolve-pr-number.test.mjs`)
-- [ ] The body rung still refuses another item's merged PR, an unresolvable merge commit and an
+- [x] The body rung still refuses another item's merged PR, an unresolvable merge commit and an
   unreadable state (`resolve-pr-number.test.mjs`)
-- [ ] A story or task finalised on a base branch takes the docs-branch route and never commits to the
+- [x] A story or task finalised on a base branch takes the docs-branch route and never commits to the
   base branch (`finalise-post-merge-bug-route.test.mjs`)
-- [ ] On a merged PR, 6c reads CI on the merge commit on both forges and records that the acceptance
+- [x] On a merged PR, 6c reads CI on the merge commit on both forges and records that the acceptance
   commit was not gated; `NONE` and `FAILURE` on the merge commit HALT (`finalise-6c-head-read.test.mjs`,
-  `finalise-ci-poll.test.mjs`)
-- [ ] On an open PR, 6c and the poll behave as before (the existing cases in the same two files stay
+  `finalise-ci-poll.test.mjs`) — `NONE` and `FAILURE` are poll results that 6c's existing table
+  HALTs on; the poll tests pin those results on both forges
+- [x] On an open PR, 6c and the poll behave as before (the existing cases in the same two files stay
   green)
-- [ ] The bug-mode fix-evidence prompt runs no `gh pr view` and reads the caller's `<PR_STATE>` and
+- [x] The bug-mode fix-evidence prompt runs no `gh pr view` and reads the caller's `<PR_STATE>` and
   `<PR_REVIEW_DECISION>` (its prompt test)
 
 ---
@@ -284,7 +313,7 @@ Revert the PR; both paths return to today's fail-closed answers.
 ## Progress Tracking
 
 - [x] Phase 1: decisions
-- [ ] Phase 2: implementation
+- [x] Phase 2: implementation
 
 ---
 
@@ -293,16 +322,15 @@ Revert the PR; both paths return to today's fail-closed answers.
 - Task 351: `../task.351.finalise-gaps-from-consumer-run/task.351.finalise-gaps-from-consumer-run.md`
 
 ---
-
+<!-- change-log-start -->
 ## Change Log
 
-<!-- change-log-start -->
-
-| Date       | Version | Description                                       | Author |
-| ---------- | ------- | ------------------------------------------------- | ------ |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-07 | 1.0     | Filed from task 351 Step 3 (review 1 deferral)    | Claude |
 | 2026-12-08 | 1.1     | Owner decisions recorded: CI reading 2 option (b); body rung confirms a merged PR whose merge commit is an ancestor of HEAD | Claude |
 | 2026-12-08 | 1.2     | Review 1 (8/10 after fixes): body rung also requires the item's own head branch (the owner's rule alone confirmed any merged PR); docs route extended to stories and tasks (owner, Q1); 6c merged arm, poll mode, bug-mode PR read and tests specified | review-task |
 | 2026-12-08 |         | Status → ready-for-development | review-task |
-
+| 2026-12-08 |  | Implemented — 13 files, 47 tests (body rung merged arm, docs route for every kind, 6c merged-commit CI, bug-mode PR inputs) | develop |
 <!-- change-log-end -->
+
