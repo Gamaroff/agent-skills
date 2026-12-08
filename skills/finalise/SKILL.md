@@ -2159,7 +2159,7 @@ If all DoD criteria are met, finalize the running summary, update the story/task
    | `not-a-general-bug` | a story, task, or story/task bug; no registry row | nothing (`stageReason` is `not-attempted`) |
    | `no-registry` | this project keeps no bug registry | nothing |
    | `mirrored`, `already` | a general bug's row now matches its file | nothing when `stageReason` is `staged` or `already-staged`; any other `stageReason` is the **unstaged row** case below |
-   | `not-a-lifecycle-status` | the bug file's own status is outside the bug lifecycle | fix the file's `status:`, then run the call again and read its new answer |
+   | `not-a-lifecycle-status` | the bug file's status is outside the bug lifecycle; in task mode this is a general bug run without `--bug`, whose 7.2 wrote `accepted` | the **unstaged row** case; never edit the status (finalise does not own a bug's status). In task mode, re-run as `/finalise --bug` |
    | `row-malformed`, `ambiguous-row` | the row exists but its shape defeated the parser | repair that row's shape in the working tree, then run the call again; a `staged` answer means 6a carries it, any other is the **unstaged row** case |
    | `no-row`, `engine-unavailable` | no row to mirror, or no parser to read it | the **unstaged row** case |
 
@@ -2168,7 +2168,7 @@ If all DoD criteria are met, finalize the running summary, update the story/task
    backstop. Leave the registry out of the index. **Never `git add` the bug registry here**, not even
    after a hand edit: the whole-file add sweeps a parallel session's uncommitted row and counter into
    this commit (obs #127), and 6a would report it as `; registry mirrored`. The engine stages only a
-   row that HEAD already has (`row-not-in-index` otherwise), so a row added by hand is committed by
+   row the index already has (`row-not-in-index` otherwise), so a row added by hand is committed by
    whoever owns the registry, separately (task 359 QA cycle 2).
 
    `not-attempted` is harmless only beside `not-a-general-bug` and `no-registry`. Beside any other
@@ -2351,15 +2351,18 @@ standalone.
    # The suffix is keyed on the registry being STAGED, not on the file existing — a story run in
    # a repo that keeps a task registry would otherwise claim a tick it did not make.
    # A GENERAL bug's staged bug-registry row is 7.4's mirror (task 359): it says so, and it is not
-   # 5c's. "General bug" is decided by the stem `bug.{N}`, the engine's own population, and not by
-   # DOC_KIND: a general bug finalised without --bug runs as DOC_KIND=task, and 7.4 still stages its
-   # row (QA cycle 2). On a story, task or story/task-bug stem 7.4 stages no bug row, so a staged bug
-   # registry there is something else's and must read as carried, never as a mirror.
+   # 5c's. Only a --bug run of a `bug.{N}` stem: there 7.4 stages the row. In task mode 7.2 has
+   # already written `accepted`, so 7.4 answers `not-a-lifecycle-status` and stages nothing (QA
+   # cycle 3), and on a story, task or story/task-bug stem it stages no bug row at all. A staged
+   # bug registry on any of those runs is something else's and must read as carried, never as a
+   # mirror.
    BUG_REG=""
-   case "$STEM" in
-     bug.*[!0-9]*|bug.) ;;
-     bug.[0-9]*) BUG_REG=docs/bugs/bug-registry.md ;;
-   esac
+   if [ "$DOC_KIND" = "bug" ]; then
+     case "$STEM" in
+       bug.*[!0-9]*|bug.) ;;
+       bug.[0-9]*) BUG_REG=docs/bugs/bug-registry.md ;;
+     esac
+   fi
    REG_SUFFIX=""
    git diff --cached --quiet -- docs/tasks/task-registry.md 2>/dev/null || REG_SUFFIX='; registry ticked'
    [ -z "$BUG_REG" ] || git diff --cached --quiet -- "$BUG_REG" 2>/dev/null || REG_SUFFIX="${REG_SUFFIX:-; registry mirrored}"
@@ -2426,8 +2429,10 @@ standalone.
    `git add` names **the bug report** (it carries the Status History row from 7.3) and **the DoD
    file** only — no `sprint-review-summary.md` — and the commit message is
    `docs(${STEM}): DoD verified — finalise --bug`. 6a adds no registry file. For a general bug, 7.4's
-   `--bug-status --stage` call has already staged its bug-registry row, so the commit carries the
-   report and its row together. The subject then ends `; registry mirrored`, never
+   `--bug-status --stage` call has staged its bug-registry row when it answered `staged` or
+   `already-staged`, so the commit carries the report and its row together; any other answer is the
+   7.4 **unstaged row** case, and the commit ships without the row. With the row staged, the
+   subject ends `; registry mirrored`, never
    `; 5c review carried` (task 359). Nothing here is an instruction to edit the block: it ran verbatim in
    task mode only until TASK-125-BUG-16 moved the bug list from this note into the block.
 

@@ -151,11 +151,12 @@ against `docs/tasks/task-registry.md` only. `REG_SUFFIX` keys on that file being
 would therefore read as 5c-carried content, and the bug acceptance commit would say
 `; 5c review carried` when 5c carried nothing. So:
 
-- `EXPECTED` also names `docs/bugs/bug-registry.md`, for a general-bug stem (`bug.{N}`) only, with
-  or without `--bug` (QA cycles 1–2, T359-QA-2, T359-QA-4);
+- `EXPECTED` also names `docs/bugs/bug-registry.md`, on a `--bug` run of a general bug (`bug.{N}`
+  stem) only (QA cycles 1–3, T359-QA-2, T359-QA-5). In task mode 7.2 has already written `accepted`,
+  so 7.4 stages nothing there;
 - `REG_SUFFIX` reads `; registry ticked` when the task registry is staged, and `; registry mirrored`
-  when a general bug has the bug registry staged. On any other stem, a staged bug registry is
-  carried work and reads `; 5c review carried`.
+  when such a run has the bug registry staged. On any other run, a staged bug registry is carried
+  work and reads `; 5c review carried`.
 
 ### Important Clarifications
 
@@ -326,25 +327,25 @@ None.
 
 ## QA Testing Results
 
-**QA Status**: FAIL
+**QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-08
-**Quality Score**: 70/100
-**Gate Decision**: FAIL
+**Quality Score**: 80/100
+**Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.359.qa.2.finalise-bug-stages-registry-row.md](./task.359.qa.2.finalise-bug-stages-registry-row.md)
-- **Gate File**: [task.359.gate.2.finalise-bug-stages-registry-row.yml](./task.359.gate.2.finalise-bug-stages-registry-row.yml)
+- **Full Report**: [task.359.qa.3.finalise-bug-stages-registry-row.md](./task.359.qa.3.finalise-bug-stages-registry-row.md)
+- **Gate File**: [task.359.gate.3.finalise-bug-stages-registry-row.yml](./task.359.gate.3.finalise-bug-stages-registry-row.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 32 (staging file, bash + zsh); fast gate 9727, 0 fail
+- **Tests Executed**: 37 (staging file, bash + zsh); fast gate 9732, 0 fail
 - **Phases Verified**: 3/3
-- **Critical Issues**: 1
+- **Critical Issues**: 0
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
-- T359-QA-3 (high): the 7.4 by-hand route whole-file adds the bug registry, and 6a then commits a parallel row under `; registry mirrored`. Reproduced by execution.
-- T359-QA-4 (medium): a general bug finalised without `--bug` has its own 7.4-staged row labelled `; 5c review carried`. Reproduced by execution.
+- T359-QA-5 (medium): a general bug finalised without `--bug` never has its row staged by 7.4, because 7.2 has already written `accepted`. The stem-keyed `BUG_REG` only mislabels a stray stage.
+- T359-QA-6 (medium): the 7.4 `not-a-lifecycle-status` action tells the agent to edit a status finalise does not own.
 
 <!-- change-log-start -->
 ## Change Log
@@ -359,6 +360,8 @@ None.
 | 2026-12-08 |         | QA findings fixed — cycle 1, 2 findings | qa-fix |
 | 2026-12-08 |         | QA gate FAIL (70/100) — 2 findings | qa-task |
 | 2026-12-08 |         | QA findings fixed — cycle 2, 2 findings | qa-fix |
+| 2026-12-08 |         | QA gate CONCERNS (80/100) — 3 findings | qa-task |
+| 2026-12-08 |         | QA findings fixed — cycle 3, 3 findings | qa-fix |
 <!-- change-log-end -->
 
 ---

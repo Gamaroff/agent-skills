@@ -659,8 +659,8 @@ for (const shell of SHELLS) {
 
   // QA-1 (task 359 QA cycle 1): a general bug whose row cannot be mirrored answers stageReason
   // `not-attempted`, the same value a non-general-bug answers. The 7.4 table must route the reason
-  // the engine actually emits to a by-hand fix, never to "nothing".
-  test(`[${shell}] a general bug with no registry row: the reason the engine emits is routed to a by-hand fix, not "nothing"`, () => {
+  // the engine actually emits to the unstaged-row case (log it), never to "nothing" (cycle 2).
+  test(`[${shell}] a general bug with no registry row: the reason the engine emits is routed to the unstaged-row case, not "nothing"`, () => {
     const b = bugScratch({ withRow: false });
     try {
       const r = runBug(shell, b, stage74Block());
@@ -684,14 +684,19 @@ for (const shell of SHELLS) {
         /^\s*nothing/,
         `\`${p.reason}\` must not be routed to "nothing"`,
       );
+      assert.match(
+        row.split("|").at(-2),
+        /unstaged row/,
+        `\`${p.reason}\` is routed to the unstaged-row case`,
+      );
     } finally {
       rmSync(b.dir, { recursive: true, force: true });
     }
   });
 
-  // QA-3 (task 359 QA cycle 2): the unstaged-row route never adds the registry, so a parallel row
-  // never rides into the acceptance commit and the subject never claims a mirror.
-  test(`[${shell}] a general bug with no row, following the 7.4 table: the parallel row stays out and the subject claims no mirror`, () => {
+  // QA-3 (task 359 QA cycle 2): with the row unstaged (no hand add, as the 7.4 table now says — the
+  // table text itself is held by the guard above), 6a keeps the parallel row out and claims no mirror.
+  test(`[${shell}] a general bug with an unstaged row: 6a keeps the parallel row out and the subject claims no mirror`, () => {
     const b = bugScratch({ withRow: false });
     try {
       const r = runBug(shell, b, stage74Block());
@@ -714,29 +719,33 @@ for (const shell of SHELLS) {
     }
   });
 
-  // QA-4 (task 359 QA cycle 2): a general bug finalised without --bug runs as DOC_KIND=task; 7.4 still
-  // stages its row, and 6a must still call that row a mirror, not carried work.
-  test(`[${shell}] a general bug finalised without --bug (DOC_KIND=task): its 7.4 row reads "registry mirrored", not "5c review carried"`, () => {
+  // QA-5 (task 359 QA cycle 3): a general bug finalised without --bug runs as DOC_KIND=task, and 7.2
+  // writes `accepted` BEFORE 7.4, so 7.4 stages nothing. A bug registry staged on that run is
+  // something else's and reads as carried, never as a mirror. (Cycle 2's version of this case
+  // skipped 7.2 and pinned a state the flow never reaches.)
+  test(`[${shell}] a general bug finalised without --bug (DOC_KIND=task, 7.2 accepted): 7.4 stages nothing, and a stray staged registry reads "5c review carried"`, () => {
     const b = bugScratch();
     try {
-      // Task mode's 6a also adds the sprint review, which 7.2 writes beside the document.
+      // What 7.2 does in task mode: the document is accepted, the sprint review written.
+      writeFileSync(
+        b.doc,
+        readFileSync(b.doc, "utf8").replace(
+          "status: ready-for-qa",
+          "status: accepted",
+        ),
+      );
       writeFileSync(
         path.join(b.docDir, "sprint-review-summary.md"),
         "# Sprint review\n",
       );
-      assert.equal(
-        payload(runBug(shell, b, stage74Block())).reason,
-        "mirrored",
-      );
+      const p = payload(runBug(shell, b, stage74Block()));
+      assert.equal(p.reason, "not-a-lifecycle-status");
+      assert.equal(p.stageReason, "not-attempted");
+      b.g("add", "docs/bugs/bug-registry.md"); // staged by something other than 7.4
       const c = runBug(shell, b, sixABlock("bug.90", "task"));
       assert.equal(c.status, 0, c.stdout + c.stderr);
-      assert.match(subject(b), /; registry mirrored$/);
-      assert.match(headRow(b, 90), /\| ready-for-qa \|/);
-      assert.equal(
-        headRow(b, 91),
-        undefined,
-        "the parallel row 91 is not committed",
-      );
+      assert.match(subject(b), /; 5c review carried$/);
+      assert.doesNotMatch(subject(b), /registry mirrored/);
     } finally {
       rmSync(b.dir, { recursive: true, force: true });
     }
