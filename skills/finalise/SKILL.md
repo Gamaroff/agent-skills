@@ -2871,6 +2871,11 @@ standalone.
    # the record says so rather than calling it the acceptance head.
    if [ -s .claude/state/finalise-ci-merged.txt ]; then
      read -r CI_MERGED_PR CI_ACCEPT_HEAD < .claude/state/finalise-ci-merged.txt
+     # Bound HERE, from 6c's head file: a CI_HEAD_2 carried from 6a is the acceptance commit, and
+     # publishing it beside this label names the wrong commit as the one gated (T357-QA-3).
+     CI_HEAD_2=$(cat .claude/state/finalise-ci-head-2.txt 2>/dev/null)
+     [ -n "$CI_HEAD_2" ] && [ "$CI_HEAD_2" != "$CI_ACCEPT_HEAD" ] \
+       || { echo "HALT: PR #${CI_MERGED_PR} was read on its merge commit, but .claude/state/finalise-ci-head-2.txt does not name it — re-run 6c"; exit 1; }
      HEAD_DESC="merge commit of PR #${CI_MERGED_PR}; the acceptance commit ${CI_ACCEPT_HEAD:0:12} itself was not gated"
    fi
 

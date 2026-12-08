@@ -34,7 +34,12 @@ POS=()
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --commit)
-      [ "$#" -ge 2 ] && printf '%s' "${2:-}" | grep -qE '^[0-9a-f]{7,40}$' \
+      # The whole value, not each line of it: a line-oriented grep passed `abcdef1<newline>HEAD`
+      # (T357-QA-4). The same shape as pr-read.sh's pr_read_merge_commit_ok, which is sourced only
+      # later, by the Bitbucket arm.
+      _c="${2:-}"
+      case "$_c" in '' | *[!0-9a-f]*) _c="" ;; esac
+      [ "$#" -ge 2 ] && [ "${#_c}" -ge 7 ] && [ "${#_c}" -le 40 ] \
         || { echo "$USAGE" >&2; echo "finalise-ci-poll: --commit needs a commit hash" >&2; exit 2; }
       COMMIT_SHA=$2; shift 2 ;;
     *) POS+=("$1"); shift ;;

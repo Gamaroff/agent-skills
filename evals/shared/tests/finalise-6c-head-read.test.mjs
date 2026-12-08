@@ -9,6 +9,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -401,6 +402,85 @@ test("6c reader, merged: a result sampled on another commit still HALTs", (t) =>
     /HALT: CI was sampled on abcdef123456, not the acceptance head cccccccccccc/,
   );
 });
+
+// Step 7's merged branch publishes `@ ${CI_HEAD_2:0:12} (merge commit of PR #N …)` in its own shell.
+// A CI_HEAD_2 carried from 6a is the acceptance commit, so the branch binds it from 6c's head file
+// (T357-QA-3). Cut from the `# Merged PR` comment through the closing `fi`, then print the line.
+function step7Merged() {
+  const at = SKILL.indexOf("# Merged PR (task 357): reading 2 was CI");
+  assert.ok(at > -1, "Step 7's merged branch is present");
+  const close = SKILL.indexOf("\n   fi\n", at);
+  assert.ok(close > at, "the merged branch closes");
+  const text = SKILL.slice(at, close + "\n   fi\n".length);
+  assert.match(
+    text,
+    /HEAD_DESC="merge commit of PR/,
+    "non-vacuity: the cut holds the label",
+  );
+  return (
+    text
+      .split("\n")
+      .map((l) => l.replace(/^ {3}/, ""))
+      .join("\n") + '\necho "LINE @ ${CI_HEAD_2:0:12} (${HEAD_DESC})"\n'
+  );
+}
+
+function runStep7(t, { head2, merged, boundHead }) {
+  const root = mkdtempSync(path.join(tmpdir(), "finalise-step7-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(path.join(root, ".claude", "state"), { recursive: true });
+  writeFileSync(
+    path.join(root, ".claude/state/finalise-ci-merged.txt"),
+    `${merged}\n`,
+  );
+  if (head2 !== null)
+    writeFileSync(
+      path.join(root, ".claude/state/finalise-ci-head-2.txt"),
+      `${head2}\n`,
+    );
+  return spawnSync("bash", ["-c", step7Merged()], {
+    cwd: root,
+    encoding: "utf8",
+    env: {
+      PATH: process.env.PATH,
+      HOME: process.env.HOME,
+      CI_HEAD_2: boundHead,
+      HEAD_DESC: "pushed acceptance head",
+    },
+  });
+}
+
+test("Step 7 merged: the published head is 6c's merge commit, even when the shell carries 6a's head", (t) => {
+  const r = runStep7(t, {
+    head2: MERGE_C,
+    merged: `650 ${PUSHED}`,
+    boundHead: PUSHED,
+  });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(
+    r.stdout.trim(),
+    `LINE @ ${MERGE_C.slice(0, 12)} (merge commit of PR #650; the acceptance commit ${PUSHED.slice(0, 12)} itself was not gated)`,
+  );
+});
+
+for (const [why, head2] of [
+  ["no head file", null],
+  ["a head file naming the acceptance commit", PUSHED],
+]) {
+  test(`Step 7 merged: ${why} HALTs rather than label the acceptance commit as the merge commit`, (t) => {
+    const r = runStep7(t, {
+      head2,
+      merged: `650 ${PUSHED}`,
+      boundHead: PUSHED,
+    });
+    assert.notEqual(r.status, 0);
+    assert.match(
+      r.stdout,
+      /HALT: PR #650 was read on its merge commit, but \.claude\/state\/finalise-ci-head-2\.txt does not name it — re-run 6c/,
+    );
+    assert.doesNotMatch(r.stdout, /^LINE /m);
+  });
+}
 
 test("6c reader control: an open PR's record is unchanged", (t) => {
   const r = runReader(t, {

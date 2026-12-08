@@ -493,6 +493,31 @@ test("merged mode refuses a bad hash, and an EXPECTED_HEAD that is not the merge
   }
 });
 
+// The hash check reads the whole value (T357-QA-4): a line-oriented grep passed a valid first line
+// with HEAD behind it. Each case names its refusal, so the head-mismatch HALT cannot stand in for it.
+test("merged mode refuses a --commit that is not one whole hash, naming the hash", () => {
+  for (const bad of [
+    `${MERGE}\nHEAD`,
+    `HEAD\n${MERGE}`,
+    "HEAD",
+    "abcdef",
+    MERGE.toUpperCase(),
+    `${MERGE}a`,
+  ]) {
+    const r = spawnSync(
+      "bash",
+      [POLL, "42", bad, "60", "/dev/null", "0", "--commit", bad],
+      { encoding: "utf8", timeout: BUDGET.timeoutMs },
+    );
+    assert.equal(r.status, 2, `${JSON.stringify(bad)}: ${r.stderr}`);
+    assert.match(
+      r.stderr,
+      /--commit needs a commit hash/,
+      `${JSON.stringify(bad)}: ${r.stderr}`,
+    );
+  }
+});
+
 test("the merged rollup's reduction is rollup()'s — one jq program, two copies held equal", () => {
   const src = readFileSync(POLL, "utf8");
   const norm = (q) =>

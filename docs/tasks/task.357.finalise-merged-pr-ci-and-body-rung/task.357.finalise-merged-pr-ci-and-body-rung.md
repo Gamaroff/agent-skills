@@ -246,6 +246,11 @@ there is a HALT or a refusal today.
   `tests/fixtures/shell-fn/pr-read-merge-commit.cases.json`): 30 executed, verdict `engages`,
   calibrated `absent` on a predicate that accepts everything. `finalise-diff.sh` (task 351) has the
   same unchecked `rev-parse`, but its second-parent check guards it; it is left to a follow-up.
+- **QA cycle 2 fix (T357-QA-3, T357-QA-4).** Step 7's merged branch now binds `CI_HEAD_2` from
+  6c's head file in its own block and HALTs when that file is missing or names the acceptance
+  commit, so the record cannot label the acceptance hash as the merge commit. `finalise-ci-poll.sh
+  --commit` checks the whole value (7–40 lowercase hex), not each line. Tests: Step 7 cut executed
+  (1 pass case, 2 HALT cases) and six refused `--commit` shapes; both mutation-proven.
 
 ---
 
@@ -340,17 +345,17 @@ Revert the PR; both paths return to today's fail-closed answers.
 **Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.357.qa.1.finalise-merged-pr-ci-and-body-rung.md](./task.357.qa.1.finalise-merged-pr-ci-and-body-rung.md)
-- **Gate File**: [task.357.gate.1.finalise-merged-pr-ci-and-body-rung.yml](./task.357.gate.1.finalise-merged-pr-ci-and-body-rung.yml)
+- **Full Report**: [task.357.qa.2.finalise-merged-pr-ci-and-body-rung.md](./task.357.qa.2.finalise-merged-pr-ci-and-body-rung.md)
+- **Gate File**: [task.357.gate.2.finalise-merged-pr-ci-and-body-rung.yml](./task.357.gate.2.finalise-merged-pr-ci-and-body-rung.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 134
+- **Tests Executed**: 107
 - **Phases Verified**: 2/2
 - **Critical Issues**: 0
 - **NFR Status**: Security: CONCERNS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-T357-QA-1 (medium): the merged arm accepts a ref name (`HEAD`, `@`, a branch) as the merge commit. T357-QA-2 (medium): the boundary has no executed engine probe.
+Cycle 1's T357-QA-1 and T357-QA-2 are fixed (probe: 30 executed, `engages`). New: T357-QA-3 (medium), where Step 7 labels an unbound `CI_HEAD_2` as the merge commit; and T357-QA-4 (low), where the poll's `--commit` hash check is line-oriented.
 
 <!-- change-log-start -->
 ## Change Log
@@ -364,5 +369,7 @@ T357-QA-1 (medium): the merged arm accepts a ref name (`HEAD`, `@`, a branch) as
 | 2026-12-08 |  | Implemented — 13 files, 47 tests (body rung merged arm, docs route for every kind, 6c merged-commit CI, bug-mode PR inputs) | develop |
 | 2026-12-08 |  | QA gate CONCERNS (80/100) — 2 findings | qa-task |
 | 2026-12-08 |  | QA findings fixed — merge-commit hash check + probe (T357-QA-1, T357-QA-2), 1 iteration | qa-fix |
+| 2026-12-08 |  | QA gate CONCERNS (80/100) — 2 findings | qa-task |
+| 2026-12-08 |  | QA findings fixed — Step 7 binds the merge-commit head; whole-value `--commit` check (T357-QA-3, T357-QA-4), 1 iteration | qa-fix |
 <!-- change-log-end -->
 
