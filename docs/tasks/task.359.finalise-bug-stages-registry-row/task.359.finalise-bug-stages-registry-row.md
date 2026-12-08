@@ -327,25 +327,25 @@ None.
 
 ## QA Testing Results
 
-**QA Status**: CONCERNS
+**QA Status**: PASS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-08
-**Quality Score**: 90/100
-**Gate Decision**: CONCERNS
+**Quality Score**: 95/100
+**Gate Decision**: PASS
 
 ### QA Report
-- **Full Report**: [task.359.qa.4.finalise-bug-stages-registry-row.md](./task.359.qa.4.finalise-bug-stages-registry-row.md)
-- **Gate File**: [task.359.gate.4.finalise-bug-stages-registry-row.yml](./task.359.gate.4.finalise-bug-stages-registry-row.yml)
+- **Full Report**: [task.359.qa.5.finalise-bug-stages-registry-row.md](./task.359.qa.5.finalise-bug-stages-registry-row.md)
+- **Gate File**: [task.359.gate.5.finalise-bug-stages-registry-row.yml](./task.359.gate.5.finalise-bug-stages-registry-row.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 37 (staging file, bash + zsh); fast gate 9732, 0 fail
+- **Tests Executed**: 37 (staging file, bash + zsh); six suites 314; fast gate 9732, 0 fail
 - **Phases Verified**: 3/3
 - **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-- T359-QA-8 (medium): the 7.4 advice to re-run a task-mode general bug with `--bug` cannot succeed, because the file already reads `accepted`.
-- T359-QA-9 (low): the `already-staged` suffix claim; a missing table assertion.
+- All gating findings from cycles 1–4 are fixed and mutation-proven.
+- Two low, advisory wording follow-ups are recorded in the gate's `recommendations.future`.
 
 <!-- change-log-start -->
 ## Change Log
@@ -364,6 +364,7 @@ None.
 | 2026-12-08 |         | QA findings fixed — cycle 3, 3 findings | qa-fix |
 | 2026-12-08 |         | QA gate CONCERNS (90/100) — 2 findings | qa-task |
 | 2026-12-08 |         | QA findings fixed — cycle 4, 2 findings | qa-fix |
+| 2026-12-08 |         | QA gate PASS (95/100) — 0 findings | qa-task |
 <!-- change-log-end -->
 
 ---
