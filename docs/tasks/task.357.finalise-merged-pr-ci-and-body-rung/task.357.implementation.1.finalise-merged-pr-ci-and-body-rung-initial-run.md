@@ -3,7 +3,7 @@
 **Task**: `task.357.finalise-merged-pr-ci-and-body-rung.md`
 **Run Number**: 1
 **Started**: 2026-12-08 07:46
-**Status**: In Progress
+**Status**: Completed
 **Report format**: 2
 
 ---
@@ -37,8 +37,8 @@ Implement the owner's two decisions: /finalise Step 6c reads a merged PR's merge
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | 1 iteration; audit 7/7, ready-for-review; fast gate green on run 3 (9,682 pass, 0 fail of 9,685) | —                    | 2026-12-08T07:16Z |
 | 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #1045: https://github.com/Gamaroff/agent-skills/pull/1045 (no issue — comment skipped) | —                    | 2026-12-08T07:18Z |
 | 5–6. qa-task / qa-fix loop | ✅ Done    | `task.357.qa.{N}.*.md`; `task.357.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 3 cycles; gate.3 PASS 100/100; 5c APPROVE (pr-review.1) | —                    | 2026-12-08T09:43Z |
-| 7. finalise                | 🛑 HALT    | `task.357.dod.{N}.*.md`; task `status: accepted`                       | dod.1 ACCEPTED, acceptance commit `811ddfe6e` pushed; HALT `ci-not-green-on-acceptance-head` (CI reading 2 FAILURE — see Issues Log) | —                    |                 |
-| 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
+| 7. finalise                | ✅ Done    | `task.357.dod.{N}.*.md`; task `status: accepted`                       | dod.1 HALTed at CI reading 2 (bug 26); after the rebase, dod.2 ACCEPTED: CI reading 1 SUCCESS @ b77f70953f84, CI reading 2 SUCCESS @ 35b122e73988 | —                    | 2026-12-08T13:28Z |
+| 8. commit-changes          | ✅ Done    | All artifacts committed and pushed                                     | Implementation report committed and pushed | —                    | 2026-12-08T13:29Z |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
 >
@@ -106,6 +106,25 @@ Implement the owner's two decisions: /finalise Step 6c reads a merged PR's merge
 - Acceptance commit `811ddfe6e` pushed; 6b assertions ok (document, DoD, sprint review and AC record are tracked and on origin, `status: accepted`).
 - CI reading 2: FAILURE @ 811ddfe6e6ad over 6 checks after 60s → **HALT `ci-not-green-on-acceptance-head`**. No PR canonical comment and no merge. There is no tracker issue. 6d was checked anyway: the CHANGELOG cites (task 357).
 
+### Step 7 — finalise, resumed (run 2, after the HALT)
+
+- Owner decision ("go ahead"): file the ENOBUFS defect as a bug and fix it in its own PR to develop, then rebase this branch and re-run /finalise. Filed as bug 26. It was fixed and closed through /develop-bug, and PR #1047 merged into develop as `37284c5ad`.
+- The branch was rebased onto `origin/develop`. One conflict, in `evals/shared/tests/finalise-6c-head-read.test.mjs`, was resolved by keeping this task's `g` helper and adding `maxBuffer: 256 MiB` to it. After the rebase:
+  - `git-output-bounded` passes, and so do the 6c head-read, relationship-assertion-lint and bug-registry-drift tests (63/0);
+  - `bundle:check` and `prettier --check .` are clean;
+  - the tree's `git ls-files` output is 1,049,078 bytes, which is over 1 MiB.
+  
+  The branch was force-pushed with a lease, and the lock was restored from the halt snapshot at step 7.
+- Run 1's body DoD block was retitled as historical and superseded, so the document never carries two unmarked PASSED banners.
+- /finalise run 2 (dod.2). The re-run scope was **full (head-not-ancestor)**, so all 6 criteria were re-judged. Results:
+  - AC: 6/6 PASS, with the AC YAML extracted and verified.
+  - Security: PASS. A fresh probe plan was extracted (it corrects three spec_refs) and run: 30 executed, 0 reproduced, 0 escapes.
+  - Compliance: NOT_APPLICABLE. Docs: PASS. The #4 advisory is carried unchanged.
+- CI reading 1: SUCCESS @ b77f70953f84 over 6 checks → ACCEPTED. Change Log row 1.4. Registry tick `already`. A run-2 note was added to the sprint review.
+- Acceptance commit `35b122e73` pushed; 6b assertions ok.
+- CI reading 2: SUCCESS @ 35b122e73988 over 6 checks after 210s. 6d: the CHANGELOG cites (task 357) twice.
+- PR canonical comment posted: issuecomment-7518464551. Tracker: N/A, because no GitHub issue exists for task.357. Lock advanced 7 → 8 by finalise.
+
 ---
 
 ## Issues Log
@@ -116,6 +135,7 @@ _Problems encountered and how they were resolved or escalated._
   - The tracked-file list is now 1,048,677 bytes (11,247 files), just over Node's default 1 MiB `maxBuffer` (1,048,576). The previous head `6cc9d6581` measured 1,047,900 bytes and was green, and develop measures 1,046,458 bytes.
   - The cause is a latent repo-wide defect that the acceptance commit's new files tipped over the limit. Task 357's code is not involved. Any further commit on develop would also go red.
   - Per finalise 6c, the acceptance commit was not reverted and nothing was posted. A human decides the remedy.
+  - **Resolved 2026-12-08.** Bug 26 (#1047) bounds every git call. The branch was rebased onto it, and /finalise run 2 accepted with both CI readings green (see Step 7, resumed).
 
 ---
 
@@ -170,10 +190,16 @@ _Track each QA review/fix cycle._
 
 ## Completion
 
-**Finished**: {populated at end}
-**Final Status**: {Completed / Failed / Escalated}
-**Branch**: {populated after Step 1}
-**PR**: {populated after Step 4}
-**QA Iterations**: {populated at end}
-**DoD Summary**: {populated after Step 7}
-**Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
+**Finished**: 2026-12-08T13:29Z
+**Final Status**: Completed
+**Branch**: `feature/task.357.finalise-merged-pr-ci-and-body-rung`
+**PR**: [#1045](https://github.com/Gamaroff/agent-skills/pull/1045)
+**QA Iterations**: 3
+**DoD Summary**: `task.357.dod.2.finalise-merged-pr-ci-and-body-rung.md` (ACCEPTED; dod.1 superseded)
+**Tracker debt**: none (task.357 has no tracker issue)
+
+**Completion Summary:** Implemented the owner's two decisions:
+- on a merged PR, `/finalise` 6c reads the merge commit's CI on both forges and records that the acceptance commit itself was not gated;
+- `resolve-pr-number.sh`'s body rung confirms the item's own merged PR when its merge commit is an ancestor of HEAD.
+
+It also routes stories and tasks on a base branch to a docs branch, and stops the bug-mode fix-evidence prompt from reading the PR itself. Three QA cycles fixed four findings (T357-QA-1 to QA-4), and 5c approved. Run 1's acceptance hit an unrelated repo-wide ENOBUFS. That was fixed as bug 26 (#1047), the branch was rebased onto the fix, and run 2 accepted with both CI readings green.
