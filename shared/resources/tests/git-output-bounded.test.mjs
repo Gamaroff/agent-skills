@@ -221,10 +221,11 @@ function callText(src, open) {
   return src.slice(open);
 }
 
-/** Every git call in `src` that can print without bound and sets no `maxBuffer`: `[{ line, call }]`. */
+// The two direct-call shapes. No `g` flag: each scan builds its own global RegExp from `.source`,
+// so no `lastIndex` is shared between callers.
 const ARGV_CALL =
-  /\b(execFileSync|spawnSync|execFile|spawn)\(\s*["']git["']\s*,/g;
-const SHELL_CALL = /\b(execSync|exec)\(\s*[`"']git\s/g;
+  /\b(execFileSync|spawnSync|execFile|spawn)\(\s*["']git["']\s*,/;
+const SHELL_CALL = /\b(execSync|exec)\(\s*[`"']git\s/;
 
 /** True when the match at `index` sits on a comment line: prose, not a call. */
 function onCommentLine(src, index) {
@@ -243,6 +244,7 @@ export function directGitCallCount(src) {
   return n;
 }
 
+/** Every git call in `src` that can print without bound and sets no `maxBuffer`: `[{ line, call }]`. */
 export function unboundedGitCalls(src) {
   const found = [];
   const argv = new RegExp(ARGV_CALL.source, "g");
@@ -255,8 +257,7 @@ export function unboundedGitCalls(src) {
     while ((m = re.exec(src))) {
       // A match on a comment line is prose, not a call. Only comments are skipped: a string or a
       // regex literal could hide a real call, so those stay flagged (the guard errs toward red).
-      const lineStart = src.lastIndexOf("\n", m.index) + 1;
-      if (/\/\/|^\s*\*|^\s*\/\*/.test(src.slice(lineStart, m.index))) continue;
+      if (onCommentLine(src, m.index)) continue;
       const open = m.index + m[0].indexOf("(");
       const call = callText(src, open);
       if (/\bmaxBuffer\b/.test(call)) continue;
