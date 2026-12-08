@@ -304,6 +304,17 @@ for (const shell of SHELLS) {
         { head: "feature/task.9.fx", state: "MERGED", merge: "-" },
         /the forge gave no merge commit/,
       ],
+      // A ref name resolves under rev-parse and names a real ancestor, so the hash form is checked
+      // first (T357-QA-1): each of these confirmed PR #77 before that check.
+      ...["HEAD", "HEAD~1", "@", "feature/x", "develop", "ABCDEF1"].map(
+        (ref) => [
+          `a merged PR whose merge commit is the ref name '${ref}', not a hash`,
+          { head: "feature/task.9.fx", state: "MERGED", merge: ref },
+          new RegExp(
+            `merge commit '${ref.replace(/[.*+?^${}()|[\]\\~@/]/g, "\\$&")}' is not a commit hash — refused`,
+          ),
+        ],
+      ),
       [
         "a CLOSED PR on the item's own branch",
         { head: "feature/task.9.fx", state: "CLOSED", merge: "ancestor" },

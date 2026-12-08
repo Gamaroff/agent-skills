@@ -10,8 +10,9 @@ All notable changes to this project will be documented in this file. Format foll
   the item's own merged PR (task 357).** Both were HALTs before. `resolve-pr-number.sh`'s body rung
   now confirms a cited PR that is `MERGED` when its head branch is this item's own
   (`feature/<stem>`, `bugfix/<stem>` for a bug) and its merge commit resolves locally and is an
-  ancestor of `HEAD`; another item's merged PR, a merge commit the clone lacks and an unreadable
-  state are still refused. On a merged PR, 6c reads CI on the PR's merge commit
+  ancestor of `HEAD`; another item's merged PR, a merge commit the clone lacks, a merge commit that
+  is not a hash (`pr-read.sh`'s `pr_read_merge_commit_ok` — `git rev-parse` would resolve `HEAD` or
+  a branch name too) and an unreadable state are still refused. On a merged PR, 6c reads CI on the PR's merge commit
   (`finalise-ci-poll.sh --commit <sha>`: `gh api graphql` on GitHub, `/commit/<sha>/statuses` on
   Bitbucket), with floor 0 and the docs-only rule off, and records `CI reading 2: … @ <merge>
   (merge commit of PR #N; the acceptance commit <sha> itself was not gated)`. `NONE` and `FAILURE`

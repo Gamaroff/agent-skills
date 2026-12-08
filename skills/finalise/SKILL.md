@@ -2479,6 +2479,9 @@ standalone.
      # docs-only engine: the poll's --commit mode enforces both.
      # PR_READ_MERGE_COMMIT is bound by pr_read above (sourced pr-read.sh); empty when the forge gave none.
      MERGE_REF="$PR_READ_MERGE_COMMIT"
+     # The hash form first: rev-parse also resolves `HEAD` or a branch name (task 357, T357-QA-1).
+     [ -z "$MERGE_REF" ] || pr_read_merge_commit_ok "$MERGE_REF" \
+       || { echo "HALT: PR #$PR_NUMBER is MERGED but its merge commit '$MERGE_REF' is not a commit hash — refusing to read CI on it"; exit 1; }
      [ -n "$MERGE_REF" ] && MERGE_SHA=$(git rev-parse --verify --quiet "$MERGE_REF^{commit}" 2>/dev/null)
      [ -n "$MERGE_REF" ] || MERGE_REF="none given"
      [ -n "$MERGE_SHA" ] \

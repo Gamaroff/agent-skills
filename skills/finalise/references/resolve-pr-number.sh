@@ -180,13 +180,16 @@ else
     # cites is often another item's (obs #184).
     STEM=$(basename -- "$DOC" .md)
     if printf '%s' "$STEM" | grep -qE '(^|\.)bug\.[0-9]+\.'; then OWN="bugfix/$STEM"; else OWN="feature/$STEM"; fi
+    # The hash form is checked before rev-parse, which also resolves a ref name (T357-QA-1).
     MERGE_SHA=""
-    [ -n "${PR_READ_MERGE_COMMIT:-}" ] \
+    pr_read_merge_commit_ok "${PR_READ_MERGE_COMMIT:-}" \
       && MERGE_SHA=$(git rev-parse --verify --quiet "${PR_READ_MERGE_COMMIT}^{commit}" 2>/dev/null)
     if [ "${PR_READ_HEAD_BRANCH:-}" != "$OWN" ]; then
       miss "body: PR #$BODY_N cited and merged, but its head branch is '${PR_READ_HEAD_BRANCH:-unknown}', not this item's '$OWN' — refused"
     elif [ -z "${PR_READ_MERGE_COMMIT:-}" ]; then
       miss "body: PR #$BODY_N cited and merged, but the forge gave no merge commit — cannot confirm it"
+    elif ! pr_read_merge_commit_ok "$PR_READ_MERGE_COMMIT"; then
+      miss "body: PR #$BODY_N cited and merged, but its merge commit '$PR_READ_MERGE_COMMIT' is not a commit hash — refused"
     elif [ -z "$MERGE_SHA" ]; then
       miss "body: PR #$BODY_N cited and merged, but its merge commit '$PR_READ_MERGE_COMMIT' is not in this clone — fetch, then re-run"
     elif ! git merge-base --is-ancestor "$MERGE_SHA" HEAD 2>/dev/null; then

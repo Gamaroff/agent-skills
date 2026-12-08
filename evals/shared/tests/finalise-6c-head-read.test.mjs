@@ -286,6 +286,28 @@ test("6c merged: a merge commit that does not resolve in this clone HALTs, namin
   assert.doesNotMatch(r.stdout, /^POLL /m);
 });
 
+// rev-parse resolves a ref name too, and HEAD would name the acceptance commit itself: CI would be
+// read on the commit the merged arm says it did not gate (T357-QA-1). The hash form is checked first.
+for (const ref of ["HEAD", "@", "feature/x"]) {
+  test(`6c merged: a merge commit given as the ref name '${ref}' HALTs before any poll`, (t) => {
+    const r = run(t, {
+      vcs: "github",
+      prHead: PUSHED,
+      prState: "MERGED",
+      merge: ref,
+      script: POLL_SHAPE,
+    });
+    assert.notEqual(r.status, 0);
+    assert.ok(
+      r.stdout.includes(
+        `HALT: PR #650 is MERGED but its merge commit '${ref}' is not a commit hash — refusing to read CI on it`,
+      ),
+      r.stdout,
+    );
+    assert.doesNotMatch(r.stdout, /^POLL /m);
+  });
+}
+
 test("6c merged: no merge commit from the forge HALTs — never a pass", (t) => {
   const r = run(t, {
     vcs: "github",

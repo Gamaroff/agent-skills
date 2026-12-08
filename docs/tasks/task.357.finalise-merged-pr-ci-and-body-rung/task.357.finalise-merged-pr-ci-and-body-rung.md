@@ -238,6 +238,14 @@ there is a HALT or a refusal today.
 - **Fast gate:** `npm run test:remote` (ci:fast, LAN server) — 9,685 tests, 9,682 pass, 0 fail (3 did not run), after
   two red runs: Prettier on six test files, then five shape guards (publish-boundary ×3,
   ci-tree-equivalence reader, unbound-default-reads) that the first layout broke.
+- **QA cycle 1 fix (T357-QA-1, T357-QA-2).** `pr-read.sh` gains `pr_read_merge_commit_ok` (7–40
+  lowercase hex). The resolver's merged arm and 6c call it before `git rev-parse`, which would
+  otherwise resolve `HEAD`, `@` or a branch name given as the merge commit. Refused cases added to
+  `resolve-pr-number.test.mjs` (6 shapes × 2 shells) and `finalise-6c-head-read.test.mjs` (3). The
+  predicate is probed with `security-probe.mjs` (`shell-fn:`,
+  `tests/fixtures/shell-fn/pr-read-merge-commit.cases.json`): 30 executed, verdict `engages`,
+  calibrated `absent` on a predicate that accepts everything. `finalise-diff.sh` (task 351) has the
+  same unchecked `rev-parse`, but its second-parent check guards it; it is left to a follow-up.
 
 ---
 
@@ -322,6 +330,28 @@ Revert the PR; both paths return to today's fail-closed answers.
 - Task 351: `../task.351.finalise-gaps-from-consumer-run/task.351.finalise-gaps-from-consumer-run.md`
 
 ---
+
+## QA Testing Results
+
+**QA Status**: CONCERNS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-08
+**Quality Score**: 80/100
+**Gate Decision**: CONCERNS
+
+### QA Report
+- **Full Report**: [task.357.qa.1.finalise-merged-pr-ci-and-body-rung.md](./task.357.qa.1.finalise-merged-pr-ci-and-body-rung.md)
+- **Gate File**: [task.357.gate.1.finalise-merged-pr-ci-and-body-rung.yml](./task.357.gate.1.finalise-merged-pr-ci-and-body-rung.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 134
+- **Phases Verified**: 2/2
+- **Critical Issues**: 0
+- **NFR Status**: Security: CONCERNS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+T357-QA-1 (medium): the merged arm accepts a ref name (`HEAD`, `@`, a branch) as the merge commit. T357-QA-2 (medium): the boundary has no executed engine probe.
+
 <!-- change-log-start -->
 ## Change Log
 
@@ -332,5 +362,7 @@ Revert the PR; both paths return to today's fail-closed answers.
 | 2026-12-08 | 1.2     | Review 1 (8/10 after fixes): body rung also requires the item's own head branch (the owner's rule alone confirmed any merged PR); docs route extended to stories and tasks (owner, Q1); 6c merged arm, poll mode, bug-mode PR read and tests specified | review-task |
 | 2026-12-08 |         | Status → ready-for-development | review-task |
 | 2026-12-08 |  | Implemented — 13 files, 47 tests (body rung merged arm, docs route for every kind, 6c merged-commit CI, bug-mode PR inputs) | develop |
+| 2026-12-08 |  | QA gate CONCERNS (80/100) — 2 findings | qa-task |
+| 2026-12-08 |  | QA findings fixed — merge-commit hash check + probe (T357-QA-1, T357-QA-2), 1 iteration | qa-fix |
 <!-- change-log-end -->
 
