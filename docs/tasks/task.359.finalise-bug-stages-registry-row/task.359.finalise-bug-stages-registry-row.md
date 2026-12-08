@@ -330,12 +330,12 @@ None.
 **QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-08
-**Quality Score**: 80/100
+**Quality Score**: 90/100
 **Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.359.qa.3.finalise-bug-stages-registry-row.md](./task.359.qa.3.finalise-bug-stages-registry-row.md)
-- **Gate File**: [task.359.gate.3.finalise-bug-stages-registry-row.yml](./task.359.gate.3.finalise-bug-stages-registry-row.yml)
+- **Full Report**: [task.359.qa.4.finalise-bug-stages-registry-row.md](./task.359.qa.4.finalise-bug-stages-registry-row.md)
+- **Gate File**: [task.359.gate.4.finalise-bug-stages-registry-row.yml](./task.359.gate.4.finalise-bug-stages-registry-row.yml)
 
 ### Test Coverage Summary
 - **Tests Executed**: 37 (staging file, bash + zsh); fast gate 9732, 0 fail
@@ -344,8 +344,8 @@ None.
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
-- T359-QA-5 (medium): a general bug finalised without `--bug` never has its row staged by 7.4, because 7.2 has already written `accepted`. The stem-keyed `BUG_REG` only mislabels a stray stage.
-- T359-QA-6 (medium): the 7.4 `not-a-lifecycle-status` action tells the agent to edit a status finalise does not own.
+- T359-QA-8 (medium): the 7.4 advice to re-run a task-mode general bug with `--bug` cannot succeed, because the file already reads `accepted`.
+- T359-QA-9 (low): the `already-staged` suffix claim; a missing table assertion.
 
 <!-- change-log-start -->
 ## Change Log
@@ -362,6 +362,8 @@ None.
 | 2026-12-08 |         | QA findings fixed — cycle 2, 2 findings | qa-fix |
 | 2026-12-08 |         | QA gate CONCERNS (80/100) — 3 findings | qa-task |
 | 2026-12-08 |         | QA findings fixed — cycle 3, 3 findings | qa-fix |
+| 2026-12-08 |         | QA gate CONCERNS (90/100) — 2 findings | qa-task |
+| 2026-12-08 |         | QA findings fixed — cycle 4, 2 findings | qa-fix |
 <!-- change-log-end -->
 
 ---

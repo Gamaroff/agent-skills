@@ -2159,7 +2159,7 @@ If all DoD criteria are met, finalize the running summary, update the story/task
    | `not-a-general-bug` | a story, task, or story/task bug; no registry row | nothing (`stageReason` is `not-attempted`) |
    | `no-registry` | this project keeps no bug registry | nothing |
    | `mirrored`, `already` | a general bug's row now matches its file | nothing when `stageReason` is `staged` or `already-staged`; any other `stageReason` is the **unstaged row** case below |
-   | `not-a-lifecycle-status` | the bug file's status is outside the bug lifecycle; in task mode this is a general bug run without `--bug`, whose 7.2 wrote `accepted` | the **unstaged row** case; never edit the status (finalise does not own a bug's status). In task mode, re-run as `/finalise --bug` |
+   | `not-a-lifecycle-status` | the bug file's status is outside the bug lifecycle; in task mode this is a general bug run without `--bug`, whose 7.2 wrote `accepted` — the unsupported path the Document-kind block warns about and 7.7 refuses | the **unstaged row** case; never edit the status (finalise does not own a bug's status) |
    | `row-malformed`, `ambiguous-row` | the row exists but its shape defeated the parser | repair that row's shape in the working tree, then run the call again; a `staged` answer means 6a carries it, any other is the **unstaged row** case |
    | `no-row`, `engine-unavailable` | no row to mirror, or no parser to read it | the **unstaged row** case |
 
@@ -2431,8 +2431,9 @@ standalone.
    `docs(${STEM}): DoD verified — finalise --bug`. 6a adds no registry file. For a general bug, 7.4's
    `--bug-status --stage` call has staged its bug-registry row when it answered `staged` or
    `already-staged`, so the commit carries the report and its row together; any other answer is the
-   7.4 **unstaged row** case, and the commit ships without the row. With the row staged, the
-   subject ends `; registry mirrored`, never
+   7.4 **unstaged row** case, and the commit ships without the row. When the staged registry
+   differs from HEAD (not on a re-run whose row is already committed), the subject ends
+   `; registry mirrored`, never
    `; 5c review carried` (task 359). Nothing here is an instruction to edit the block: it ran verbatim in
    task mode only until TASK-125-BUG-16 moved the bug list from this note into the block.
 

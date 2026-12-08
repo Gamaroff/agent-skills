@@ -741,6 +741,23 @@ for (const shell of SHELLS) {
       const p = payload(runBug(shell, b, stage74Block()));
       assert.equal(p.reason, "not-a-lifecycle-status");
       assert.equal(p.stageReason, "not-attempted");
+      // The 7.4 row for the reason the engine emits: the unstaged-row case, with no instruction to
+      // edit the status and no re-run that could not succeed (QA cycles 3–4).
+      const action = SKILL.slice(
+        SKILL.indexOf(STAGE_74_MARKER),
+        SKILL.indexOf("**Bug mode (`registry-tick`):**"),
+      )
+        .split("\n")
+        .find(
+          (l) =>
+            /^\s*\| `/.test(l) && l.split("|")[1].includes(`\`${p.reason}\``),
+        )
+        ?.split("|")
+        .at(-2);
+      assert.ok(action, `the 7.4 table routes \`${p.reason}\``);
+      assert.match(action, /unstaged row/);
+      assert.match(action, /never edit the status/);
+      assert.doesNotMatch(action, /re-run/);
       b.g("add", "docs/bugs/bug-registry.md"); // staged by something other than 7.4
       const c = runBug(shell, b, sixABlock("bug.90", "task"));
       assert.equal(c.status, 0, c.stdout + c.stderr);
