@@ -52,6 +52,7 @@ const FLOOR_SHARED_SOURCES = 20;
 
 function gitLsFiles(...patterns) {
   return execFileSync("git", ["ls-files", "--", ...patterns], {
+    maxBuffer: 256 * 1024 * 1024,
     cwd: REPO_ROOT,
     encoding: "utf-8",
   })

@@ -123,7 +123,7 @@ function shippedFiles() {
       ":(glob)shared/resources/*.sh",
       ":(glob)scripts/**",
     ],
-    { cwd: ROOT, encoding: "utf8" },
+    { cwd: ROOT, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
   );
   return out.split("\n").filter(Boolean);
 }

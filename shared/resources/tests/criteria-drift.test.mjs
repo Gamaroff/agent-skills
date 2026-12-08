@@ -169,7 +169,11 @@ test("no criteria now is no-criteria (exit 1); no document at the base is new-do
 function repo() {
   const dir = mkdtempSync(join(tmpdir(), "criteria-drift-"));
   const g = (...a) => {
-    const r = spawnSync("git", a, { cwd: dir, encoding: "utf8" });
+    const r = spawnSync("git", a, {
+      cwd: dir,
+      encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
+    });
     assert.equal(r.status, 0, `git ${a.join(" ")}: ${r.stderr}`);
     return r.stdout.trim();
   };
@@ -341,7 +345,11 @@ function freshCloneBase(t, { withCommit }) {
       rmSync(d, { recursive: true, force: true });
   });
   const git = (cwd, ...a) => {
-    const r = spawnSync("git", a, { cwd, encoding: "utf8" });
+    const r = spawnSync("git", a, {
+      cwd,
+      encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
+    });
     assert.equal(r.status, 0, `git ${a.join(" ")}: ${r.stderr}`);
     return r.stdout.trim();
   };

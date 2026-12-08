@@ -54,7 +54,13 @@ const git = (cwd, ...args) =>
   execFileSync(
     "git",
     ["-c", "maintenance.auto=false", "-c", "gc.auto=0", ...args],
-    { cwd, env: GIT_ENV, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+    {
+      cwd,
+      env: GIT_ENV,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      maxBuffer: 256 * 1024 * 1024,
+    },
   ).trim();
 
 /** The Step 3 blocks that call tick-in-pr.js, by subcommand. */

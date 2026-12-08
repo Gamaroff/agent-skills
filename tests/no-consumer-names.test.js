@@ -60,6 +60,7 @@ function consumerHits(text) {
 /** Tracked paths under SCOPE, minus SELF. */
 function shippedPaths() {
   return execFileSync("git", ["ls-files", "-z", "--", ...SCOPE], {
+    maxBuffer: 256 * 1024 * 1024,
     cwd: REPO_ROOT,
     encoding: "utf-8",
   })

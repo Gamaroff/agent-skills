@@ -91,6 +91,13 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Fixed
 
+- **Git calls in tests, evals and scripts no longer fail with `ENOBUFS` once the tracked-file list
+  passes 1 MiB (bug 26).** 144 `execFileSync`/`spawnSync("git", …)` calls outside the top level of
+  `shared/resources/` had no `maxBuffer`, so Node's 1 MiB default capped them. The repository's
+  `git ls-files` output was about 2 KB under that cap, and task 357's acceptance commit crossed it and
+  turned CI red. Each call now sets `maxBuffer`. The guard `git-output-bounded.test.mjs` (task 351)
+  scanned only the top level of `shared/resources/`. It now scans every tracked `.js`/`.mjs`/`.cjs`
+  source and skips only the bundler's `references/` copies, so a new unbounded call anywhere fails it.
 - **A `skills-config.yaml` whose second document is indented whole is now refused, not read as the
   defaults (bug 25).** The strict reader in `ci-tree-equivalence.js` measured every row against the
   indent of the file's first row, so after a mid-file `---` (bare, `--- !!map` or `--- &root`) or

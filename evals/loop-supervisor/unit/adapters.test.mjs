@@ -775,7 +775,11 @@ test("probeMissing makes one exists call for a probe, none without one", () => {
 function tmpRepo() {
   const dir = mkdtempSync(path.join(os.tmpdir(), "loopsup-"));
   const run = (args) =>
-    execFileSync("git", args, { cwd: dir, stdio: "ignore" });
+    execFileSync("git", args, {
+      cwd: dir,
+      stdio: "ignore",
+      maxBuffer: 256 * 1024 * 1024,
+    });
   run(["init", "-q", "-b", "develop"]);
   run(["config", "user.email", "t@example.com"]);
   run(["config", "user.name", "T"]);

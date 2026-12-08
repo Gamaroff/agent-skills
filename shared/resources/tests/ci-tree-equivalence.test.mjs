@@ -57,7 +57,11 @@ const GIT = [
   "gc.auto=0",
 ];
 const git = (cwd, ...args) =>
-  execFileSync("git", [...GIT, ...args], { cwd, encoding: "utf8" }).trim();
+  execFileSync("git", [...GIT, ...args], {
+    cwd,
+    encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
+  }).trim();
 
 /** Teardown must not be able to fail a test, so it retries a transient ENOTEMPTY/EBUSY. */
 const cleanup = (dir) =>
@@ -3062,7 +3066,7 @@ for (const { skill, text } of waitSites) {
           "-m",
           "x",
         ],
-        { cwd: work },
+        { cwd: work, maxBuffer: 256 * 1024 * 1024 },
       );
       const refs = join(work, ".agents", "skills", skill, "references");
       mkdirSync(refs, { recursive: true });

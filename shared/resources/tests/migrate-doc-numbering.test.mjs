@@ -751,6 +751,7 @@ function gitRepo(files) {
     execFileSync("git", a, {
       cwd: dir,
       encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
       env: {
         ...process.env,
         GIT_CEILING_DIRECTORIES: dirname(dir),
@@ -2647,6 +2648,7 @@ function gitRepoWithUpstream(files) {
     execFileSync("git", a, {
       cwd,
       encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
       env: {
         ...process.env,
         GIT_CONFIG_GLOBAL: "/dev/null",
@@ -2759,13 +2761,11 @@ test("253 gap 5 controls: a clean tree level with its upstream, and a repo with 
     // guard reads "level".
     stale.g("checkout", "-q", "-b", "feat2");
     stale.g("push", "-q", "-u", "origin", "feat2");
-    execFileSync("git", [
-      "--git-dir",
-      stale.up,
-      "update-ref",
-      "-d",
-      "refs/heads/feat2",
-    ]);
+    execFileSync(
+      "git",
+      ["--git-dir", stale.up, "update-ref", "-d", "refs/heads/feat2"],
+      { maxBuffer: 256 * 1024 * 1024 },
+    );
     const s = m.run(["--json", "--root", R], { cwd: stale.dir });
     assert.equal(
       (s.warnings || []).filter((w) => w.code === "upstream-unverified").length,

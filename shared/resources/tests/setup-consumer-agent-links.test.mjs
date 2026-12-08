@@ -273,6 +273,7 @@ test("an unknown id stops the FULL wizard before any step writes", () => {
       {
         cwd: dir,
         encoding: "utf-8",
+        maxBuffer: 256 * 1024 * 1024,
       },
     );
     const r = spawnSync("bash", [WIZARD, "--link-agents", "claude,claud"], {
@@ -293,6 +294,7 @@ test("an unknown id stops the FULL wizard before any step writes", () => {
       {
         cwd: dir,
         encoding: "utf-8",
+        maxBuffer: 256 * 1024 * 1024,
       },
     );
     assert.equal(after, before, "the project is untouched");

@@ -89,7 +89,11 @@ function fixture(branch, stem = "bug.5") {
   const remote = mkdtempSync(join(tmpdir(), "post-merge-bug-remote-"));
   remotes.push(remote);
   const g = (...args) => {
-    const r = spawnSync("git", args, { cwd: root, encoding: "utf8" });
+    const r = spawnSync("git", args, {
+      cwd: root,
+      encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
+    });
     assert.equal(r.status, 0, `git ${args.join(" ")}: ${r.stderr}`);
     return r.stdout.trim();
   };
@@ -130,6 +134,7 @@ function fixture(branch, stem = "bug.5") {
       ],
       {
         encoding: "utf8",
+        maxBuffer: 256 * 1024 * 1024,
       },
     ).stdout.trim();
   return { root, g, write, remote, remoteHeads };

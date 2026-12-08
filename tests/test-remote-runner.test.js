@@ -127,7 +127,7 @@ function makeRepo(t) {
         "commit.gpgsign=false",
         ...a,
       ],
-      { cwd: repo, encoding: "utf8" },
+      { maxBuffer: 256 * 1024 * 1024, cwd: repo, encoding: "utf8" },
     );
   git("init", "-q", "-b", "main");
   git("add", "-A");
@@ -679,6 +679,7 @@ test("from a linked worktree the server gets the common git dir with this worktr
     "git",
     ["-C", path.join(stubs.remote, runDirs[0]), "rev-parse", "HEAD"],
     {
+      maxBuffer: 256 * 1024 * 1024,
       encoding: "utf8",
     },
   );

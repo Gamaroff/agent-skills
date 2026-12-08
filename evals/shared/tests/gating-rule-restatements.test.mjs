@@ -145,7 +145,7 @@ export function population(root = ROOT) {
   const listed = execFileSync(
     "git",
     ["ls-files", "skills/*/SKILL.md", "shared/resources/*.md"],
-    { cwd: root, encoding: "utf8" },
+    { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
   )
     .split("\n")
     .filter(Boolean)

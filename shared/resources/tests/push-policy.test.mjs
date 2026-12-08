@@ -67,7 +67,13 @@ const git = (cwd, ...args) =>
   execFileSync(
     "git",
     ["-c", "maintenance.auto=false", "-c", "gc.auto=0", ...args],
-    { cwd, env: ENV, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+    {
+      cwd,
+      env: ENV,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      maxBuffer: 256 * 1024 * 1024,
+    },
   ).trim();
 
 const DOCS_CONFIG =

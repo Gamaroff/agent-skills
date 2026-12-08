@@ -16,14 +16,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { spawnSync } from "node:child_process";
-import {
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -277,15 +271,70 @@ test("guard calibration: the scanner flags a known-bad call and passes the bound
   );
 });
 
-test("every git call in shared/resources sets maxBuffer, or runs a bounded subcommand", () => {
-  const files = readdirSync(RES).filter((f) => /\.(js|mjs)$/.test(f));
-  assert.ok(
-    files.length > 50,
-    `scanned ${files.length} files: the directory read failed`,
+// The population is every tracked script in the repository, not one directory (bug 26). Task 351
+// scanned only the top level of shared/resources/, so the same unbounded `git ls-files` calls in
+// tests/, evals/, scripts/ and this tests directory were never seen, and they failed CI with
+// ENOBUFS the day the tracked-file list passed 1 MiB.
+const REPO = join(RES, "..", "..");
+
+/** Files the guard does not scan, each with the reason. A file here is never silently clean. */
+const NOT_SCANNED = new Map([
+  [
+    "shared/resources/tests/git-output-bounded.test.mjs",
+    "this guard: its calibration fixtures and its ENOBUFS premise test are unbounded on purpose",
+  ],
+]);
+
+/**
+ * A bundled copy: `skills/<skill>/references/<tail>` whose `<tail>` exists as
+ * the same `<tail>` under the shared source root. The source is scanned; its copies would only repeat it. A file under a
+ * `references/` directory with no shared source is hand-written (loop-supervisor's), and is scanned.
+ */
+function isBundledCopy(f, tracked) {
+  const m = /^skills\/[^/]+\/references\/(.+)$/.exec(f);
+  return m !== null && tracked.has(`shared/resources/${m[1]}`);
+}
+
+/** Every tracked script the guard owns: sources, never the bundler's `references/` copies. */
+function population() {
+  const out = execFileSync(
+    "git",
+    ["ls-files", "-z", "--", "*.js", "*.mjs", "*.cjs"],
+    {
+      cwd: REPO,
+      encoding: "utf8",
+      maxBuffer: 256 * ONE_MIB,
+    },
   );
+  const tracked = new Set(out.split("\0").filter(Boolean));
+  return [...tracked]
+    .filter((f) => !isBundledCopy(f, tracked))
+    .filter((f) => !NOT_SCANNED.has(f));
+}
+
+test("every git call in a tracked script sets maxBuffer, or runs a bounded subcommand", () => {
+  const files = population();
+  assert.ok(
+    files.length > 400,
+    `scanned ${files.length} files: the listing failed or the scope collapsed`,
+  );
+  // Non-vacuity: the population reaches past shared/resources/, which is the gap bug 26 was, and
+  // keeps the hand-written sources that happen to live under a `references/` directory.
+  for (const dir of [
+    "tests/",
+    "evals/",
+    "scripts/",
+    "shared/resources/tests/",
+    "skills/loop-supervisor/references/",
+  ]) {
+    assert.ok(
+      files.some((f) => f.startsWith(dir)),
+      `no scanned file under ${dir}: the population no longer covers it`,
+    );
+  }
   const offenders = [];
   for (const f of files) {
-    for (const o of unboundedGitCalls(readFileSync(join(RES, f), "utf8"))) {
+    for (const o of unboundedGitCalls(readFileSync(join(REPO, f), "utf8"))) {
       offenders.push(`${f}:${o.line}  ${o.call}`);
     }
   }
@@ -294,4 +343,20 @@ test("every git call in shared/resources sets maxBuffer, or runs a bounded subco
     [],
     "these git calls cap their output at Node's 1 MiB default; add `maxBuffer` (bounded, e.g. 256 MiB)",
   );
+});
+
+test("every NOT_SCANNED entry names a tracked file and gives a reason", () => {
+  const tracked = new Set(
+    execFileSync("git", ["ls-files", "-z"], {
+      cwd: REPO,
+      encoding: "utf8",
+      maxBuffer: 256 * ONE_MIB,
+    })
+      .split("\0")
+      .filter(Boolean),
+  );
+  for (const [f, why] of NOT_SCANNED) {
+    assert.ok(tracked.has(f), `NOT_SCANNED names ${f}, which is not tracked`);
+    assert.ok(why.length > 20, `NOT_SCANNED entry ${f} has no real reason`);
+  }
 });

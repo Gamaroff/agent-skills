@@ -927,6 +927,7 @@ test("B: CARD_TITLE_MAX is defined in exactly one source file", () => {
     {
       cwd: repoRoot,
       encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
     },
   );
   const files = out.split("\n").filter(Boolean);

@@ -176,6 +176,7 @@ function makeFixture({ skillFiles = {}, sharedFiles = {}, refsFiles = {} }, t) {
    */
   const git = (...args) =>
     execFileSync("git", ["-C", root, ...args], {
+      maxBuffer: 256 * 1024 * 1024,
       encoding: "utf-8",
       env: {
         ...process.env,

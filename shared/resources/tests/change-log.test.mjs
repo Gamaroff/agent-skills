@@ -2189,6 +2189,7 @@ test("J4: --check-append-only compares the file with its copy at --against <rev>
     execFileSync("git", a, {
       cwd: dir,
       encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
       stdio: ["ignore", "pipe", "pipe"],
     });
   const run = (args) => {

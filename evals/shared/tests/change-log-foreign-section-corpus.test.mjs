@@ -46,6 +46,7 @@ function scanCorpus() {
   const files = execFileSync("git", ["ls-files", "-z", "--", "*.md"], {
     cwd: REPO_ROOT,
     encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
   })
     .split("\0")
     .filter(Boolean);

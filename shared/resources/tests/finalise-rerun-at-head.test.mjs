@@ -49,6 +49,7 @@ const git = (cwd, ...args) =>
       cwd,
       env: ENV,
       encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
       stdio: ["ignore", "pipe", "pipe"],
     },
   ).trim();

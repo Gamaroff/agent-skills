@@ -84,7 +84,11 @@ const GIT = [
   "commit.gpgsign=false",
 ];
 const git = (cwd, ...args) =>
-  execFileSync("git", [...GIT, ...args], { cwd, encoding: "utf8" }).trim();
+  execFileSync("git", [...GIT, ...args], {
+    cwd,
+    encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
+  }).trim();
 
 function doc(extra = "") {
   return [

@@ -90,7 +90,10 @@ function sixABlock() {
 function scratch() {
   const dir = mkdtempSync(path.join(os.tmpdir(), "finalise-6a-"));
   const g = (...a) =>
-    execFileSync("git", ["-C", dir, ...a], { encoding: "utf8" });
+    execFileSync("git", ["-C", dir, ...a], {
+      encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
+    });
   mkdirSync(path.join(dir, "skills", "develop-next", "scripts"), {
     recursive: true,
   });

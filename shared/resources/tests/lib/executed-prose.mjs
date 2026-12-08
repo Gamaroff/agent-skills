@@ -65,6 +65,7 @@ export function git(cwd, ...args) {
   const r = spawnSync("git", args, {
     cwd,
     encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
     timeout: timeoutMs,
   });
   if (r.status !== 0) {
@@ -80,7 +81,12 @@ export function gitAsync(cwd, ...args) {
     execFile(
       "git",
       args,
-      { cwd, encoding: "utf8", timeout: timeoutMs },
+      {
+        cwd,
+        encoding: "utf8",
+        timeout: timeoutMs,
+        maxBuffer: 256 * 1024 * 1024,
+      },
       (error, stdout, stderr) => {
         if (error) reject(new Error(`git ${args.join(" ")} failed: ${stderr}`));
         else resolve(stdout);

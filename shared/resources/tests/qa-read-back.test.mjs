@@ -38,6 +38,7 @@ function repo(shape = "task", mutate) {
     execFileSync("git", ["-c", "user.email=a@b", "-c", "user.name=a", ...a], {
       cwd: root,
       stdio: "ignore",
+      maxBuffer: 256 * 1024 * 1024,
     });
   git("init", "-q");
   fs.writeFileSync(path.join(root, ".gitignore"), "*.log\n");
@@ -113,6 +114,7 @@ for (const shape of Object.keys(SHAPES)) {
       const indexed = execFileSync("git", ["ls-files"], {
         cwd: w.root,
         encoding: "utf8",
+        maxBuffer: 256 * 1024 * 1024,
       });
       assert.match(
         indexed,
@@ -220,6 +222,7 @@ test("a linked untracked file inside the work item is staged, and nothing outsid
     const indexed = execFileSync("git", ["ls-files"], {
       cwd: w.root,
       encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
     });
     assert.match(indexed, /notes\.md/);
     assert.doesNotMatch(indexed, /unrelated\.md/);
@@ -264,6 +267,7 @@ test("a directory --doc is refused with exit 2 before anything is staged", () =>
     const staged = execFileSync("git", ["diff", "--cached", "--name-only"], {
       cwd: w.root,
       encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
     });
     assert.equal(staged, "", "nothing may be staged");
   } finally {
@@ -360,6 +364,7 @@ test("a directory named like the cycle's gate halts as misnamed, and nothing und
     const indexed = execFileSync("git", ["ls-files"], {
       cwd: w.root,
       encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
     });
     assert.doesNotMatch(indexed, /inner\.md/);
   } finally {
@@ -400,7 +405,7 @@ test("a link git cannot verify halts with its own remedy, not the missing-artifa
     execFileSync(
       "git",
       ["-c", "user.email=a@b", "-c", "user.name=a", "commit", "-qm", "s"],
-      { cwd: root },
+      { cwd: root, maxBuffer: 256 * 1024 * 1024 },
     );
     append(doc, "[s](./sub/file.md)\n");
   });
@@ -458,12 +463,12 @@ function cycleTwo({ root, dir, doc, stem, qa }, relink) {
   execFileSync(
     "git",
     ["-c", "user.email=a@b", "-c", "user.name=a", "add", "-A"],
-    { cwd: root },
+    { cwd: root, maxBuffer: 256 * 1024 * 1024 },
   );
   execFileSync(
     "git",
     ["-c", "user.email=a@b", "-c", "user.name=a", "commit", "-qm", "cycle 1"],
-    { cwd: root },
+    { cwd: root, maxBuffer: 256 * 1024 * 1024 },
   );
   fs.writeFileSync(path.join(dir, `${stem}.gate.2.x.yml`), "gate: PASS\n");
   fs.writeFileSync(
@@ -754,6 +759,7 @@ test("the CLI waits out a lock another process releases in real time", async () 
     const indexed = execFileSync("git", ["ls-files"], {
       cwd: w.root,
       encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
     });
     assert.match(indexed, /task\.9\.x\.md/);
   } finally {
@@ -886,6 +892,7 @@ const amendedSinceBase = ({ root, doc }, criteria = SIGNAL_CRITERIA) => {
     execFileSync("git", ["-c", "user.email=a@b", "-c", "user.name=a", ...a], {
       cwd: root,
       stdio: "ignore",
+      maxBuffer: 256 * 1024 * 1024,
     });
   git("add", ".");
   git("commit", "-qm", "base");

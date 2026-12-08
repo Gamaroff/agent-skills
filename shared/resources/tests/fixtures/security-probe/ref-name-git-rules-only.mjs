@@ -23,6 +23,7 @@ export function gitRulesOnly(value, repoDir) {
   const r = spawnSync("git", ["check-ref-format", "--branch", value], {
     cwd: repoDir,
     encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
   });
   if (r.error) throw r.error;
   return r.status === 0;

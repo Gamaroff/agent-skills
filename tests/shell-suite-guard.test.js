@@ -29,6 +29,7 @@ const CHECK_RE =
   /^\s*undefined_commands_check \|\| (?:FAIL|fail)=\$\(\((?:FAIL|fail) \+ 1\)\)\s*$/;
 
 const suites = execFileSync("git", ["ls-files", "*.test.sh"], {
+  maxBuffer: 256 * 1024 * 1024,
   cwd: REPO,
   encoding: "utf8",
 })

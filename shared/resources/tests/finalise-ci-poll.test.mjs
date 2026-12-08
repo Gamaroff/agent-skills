@@ -57,14 +57,11 @@ function runPoll(
   mkdirSync(repo);
   mkdirSync(bin);
   execFileSync("git", ["init", "-q", repo]);
-  execFileSync("git", [
-    "-C",
-    repo,
-    "remote",
-    "add",
-    "origin",
-    "git@bitbucket.org:ws/app.git",
-  ]);
+  execFileSync(
+    "git",
+    ["-C", repo, "remote", "add", "origin", "git@bitbucket.org:ws/app.git"],
+    { maxBuffer: 256 * 1024 * 1024 },
+  );
   writeFileSync(
     join(dir, "pr.json"),
     JSON.stringify({

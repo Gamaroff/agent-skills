@@ -5224,7 +5224,7 @@ test(
             "user.email=t@t.invalid",
             ...args,
           ],
-          { cwd: repo, encoding: "utf8" },
+          { cwd: repo, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
         );
         assert.equal(r.status, 0, `git ${args.join(" ")}: ${r.stderr}`);
       };

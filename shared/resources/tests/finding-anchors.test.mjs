@@ -563,7 +563,12 @@ test("--annotate writes the input back with anchor_check on every finding", () =
 test("--rev reads the committed file through git, not the working tree", () => {
   const dir = scratch();
   try {
-    const git = (...a) => execFileSync("git", a, { cwd: dir, stdio: "ignore" });
+    const git = (...a) =>
+      execFileSync("git", a, {
+        cwd: dir,
+        maxBuffer: 256 * 1024 * 1024,
+        stdio: "ignore",
+      });
     git("init", "-q");
     git("-c", "user.email=t@t", "-c", "user.name=t", "add", ".");
     git("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "c");
@@ -677,6 +682,7 @@ function gitRepo() {
   const git = (...a) =>
     execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...a], {
       cwd: dir,
+      maxBuffer: 256 * 1024 * 1024,
       stdio: "ignore",
     });
   git("init", "-q");
@@ -1202,6 +1208,7 @@ function stagedRepo() {
   const git = (...a) =>
     execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...a], {
       cwd: dir,
+      maxBuffer: 256 * 1024 * 1024,
       stdio: "ignore",
     });
   git("init", "-q");

@@ -406,7 +406,12 @@ function shippedCliSources() {
       "skills/*/scripts/*.mjs",
       "skills/*/scripts/*.js",
     ],
-    { cwd: REPO, encoding: "utf-8", timeout: SPAWN_TIMEOUT_MS },
+    {
+      cwd: REPO,
+      encoding: "utf-8",
+      timeout: SPAWN_TIMEOUT_MS,
+      maxBuffer: 256 * 1024 * 1024,
+    },
   );
   assert.equal(r.status, 0, `git ls-files failed: ${r.stderr}`);
   return r.stdout

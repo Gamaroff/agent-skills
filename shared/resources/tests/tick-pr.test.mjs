@@ -45,6 +45,7 @@ const git = (cwd, ...args) =>
       env: GIT_ENV,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
+      maxBuffer: 256 * 1024 * 1024,
     },
   ).trim();
 
@@ -598,7 +599,7 @@ test("a landed tick is recognised when the base changed the row beside it since,
     const clean = spawnSync(
       "git",
       ["merge-tree", "--write-tree", "origin/develop", TICK],
-      { cwd: f.wt, env: f.env },
+      { cwd: f.wt, env: f.env, maxBuffer: 256 * 1024 * 1024 },
     );
     assert.equal(clean.status, 1, "a merge would conflict");
     const r = f.start();

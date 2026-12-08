@@ -2302,7 +2302,11 @@ test("scratchRoot: a linked worktree's scratch base is the main checkout's, not 
   try {
     const main = join(base, "main");
     const g = (cwd, ...args) => {
-      const r = spawnSync("git", args, { cwd, encoding: "utf8" });
+      const r = spawnSync("git", args, {
+        cwd,
+        encoding: "utf8",
+        maxBuffer: 256 * 1024 * 1024,
+      });
       assert.equal(r.status, 0, `git ${args.join(" ")}: ${r.stderr}`);
     };
     mkdirSync(main);

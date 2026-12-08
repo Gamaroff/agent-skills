@@ -150,7 +150,7 @@ function population() {
       "shared/resources/*.sh",
       "skills/*/scripts/*",
     ],
-    { cwd: ROOT, encoding: "utf8" },
+    { maxBuffer: 256 * 1024 * 1024, cwd: ROOT, encoding: "utf8" },
   )
     .split("\n")
     .filter(Boolean);
