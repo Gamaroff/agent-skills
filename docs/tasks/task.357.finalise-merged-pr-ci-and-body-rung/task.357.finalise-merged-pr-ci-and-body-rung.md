@@ -359,9 +359,11 @@ Revert the PR; both paths return to today's fail-closed answers.
 ### Key Findings
 All four QA findings (T357-QA-1 to T357-QA-4) are fixed and mutation-proven. Cycle 3 left one low-confidence edge and one cleanup as advisory follow-ups.
 
-## Definition of Done - PASSED ✅
+## Definition of Done — run 1 (historical, superseded by dod.2)
 
-**Status:** ACCEPTED
+> Superseded: run 1's acceptance commit failed CI reading 2. Four test files hit `spawnSync git ENOBUFS` (bug 26). The branch was rebased onto develop after bug 26's fix merged, and run 2 (dod.2) re-judged every criterion on the rebased head. This block is history, not evidence.
+
+**Status (run 1):** ACCEPTED, withdrawn at CI reading 2
 
 ### QA Report Summary
 
@@ -384,6 +386,32 @@ All Definition of Done criteria have been verified:
 **Task marked as ACCEPTED on:** 2026-12-08
 
 **Detailed Verification Log:** See `task.357.dod.1.finalise-merged-pr-ci-and-body-rung.md` for complete verification evidence and timestamps.
+
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED (run 2, after the rebase onto develop)
+
+### QA Report Summary
+
+**QA Report**: `task.357.qa.3.finalise-merged-pr-ci-and-body-rung.md`
+**Gate File**: `task.357.gate.3.finalise-merged-pr-ci-and-body-rung.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100 (3 QA cycles)
+**PR Review (5c)**: ✅ APPROVE — `task.357.pr-review.1.finalise-merged-pr-ci-and-body-rung.md` (pre-rebase diff)
+
+All Definition of Done criteria have been verified on the rebased head `b77f70953f84`:
+
+✅ **Success Criteria:** all 6 met, re-judged in full (head-not-ancestor); each cites code and a test that runs on every PR
+✅ **PR & Tests:** PR #1045; CI reading 1 SUCCESS @ `b77f70953f84` over 6 checks, on a tree whose `git ls-files` output is over 1 MiB
+✅ **Documentation:** `skills/finalise/SKILL.md`, the fix-evidence prompt and two CHANGELOG entries
+✅ **Security Review:** ✅ PASS — `pr_read_merge_commit_ok` probed (30 executed, 0 reproduced, 0 escapes)
+✅ **Compliance Review:** NOT_APPLICABLE — internal tooling
+
+**Advisory:** criterion #4 still carries an appended evidence note that is not approved. Owner approval would close the ambiguity.
+
+**Task marked as ACCEPTED on:** 2026-12-08
+
+**Detailed Verification Log:** See `task.357.dod.2.finalise-merged-pr-ci-and-body-rung.md` for complete verification evidence and timestamps.
 <!-- change-log-start -->
 ## Change Log
 
@@ -400,5 +428,6 @@ All Definition of Done criteria have been verified:
 | 2026-12-08 |  | QA findings fixed — Step 7 binds the merge-commit head; whole-value `--commit` check (T357-QA-3, T357-QA-4), 1 iteration | qa-fix |
 | 2026-12-08 |  | QA gate PASS (100/100) — 0 findings | qa-task |
 | 2026-12-08 | 1.3 | DoD passed — accepted (PR #1045) | finalise |
+| 2026-12-08 | 1.4 | DoD re-verified after rebase onto develop (bug 26 fix) — accepted (PR #1045), run 2 | finalise |
 <!-- change-log-end -->
 

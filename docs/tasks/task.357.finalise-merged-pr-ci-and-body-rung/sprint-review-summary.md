@@ -132,6 +132,8 @@ The fail-closed paths are now defined behaviour, and each refusal names its reas
 
 ---
 
-**Status:** ✅ **ACCEPTED**
+**Status:** ✅ **ACCEPTED** (run 2, `task.357.dod.2.finalise-merged-pr-ci-and-body-rung.md`)
+
+> Run 1's acceptance commit failed its second CI reading on `spawnSync git ENOBUFS` (bug 26), which was unrelated to this task. Bug 26 was fixed in #1047. The branch was rebased onto that fix and re-verified in full. CI reading 1 passed on the rebased head `b77f70953f84`.
 
 _This task has been verified against the Definition of Done and is ready for Sprint Review presentation._
