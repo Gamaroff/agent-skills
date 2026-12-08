@@ -2,7 +2,7 @@
 
 **Purpose:** Central tracking for all task numbers in this repo.
 **Last Updated:** 2026-12-06
-**Next Available Task Number:** **358**
+**Next Available Task Number:** **360**
 
 ## How to use
 
@@ -399,6 +399,8 @@ grep -i "<keyword>" docs/tasks/task-registry.md
 | 355 | [qa-fix Step 4 guard reports a failed NUL listing](task.355.qa-fix-step4-guard-reports-a-failed-nul-listing/task.355.qa-fix-step4-guard-reports-a-failed-nul-listing.md) | accepted | refactoring | Low | 2026-12-05 | — | task.316 gate 2 future: CR-1 (pre-existing shape); the gate tests a proxy listing, not the NUL one it parses; defect reproduced with a `git` shim, remedy measured in Phase 1 |
 | 356 | [roadmap-tick refuses a none carrying an invisible character](task.356.roadmap-tick-invisible-char-none-keyword/task.356.roadmap-tick-invisible-char-none-keyword.md) | accepted | refactoring | Low | 2026-12-06 | [#1034](https://github.com/Gamaroff/agent-skills/issues/1034) | task.343 DoD spec challenge, owner decision 2026-12-06: fold `\p{Cf}` before the `none` compare; `none.md` stays a path |
 | 357 | [finalise on an already-merged PR: CI reading 2 and the resolver's body rung](task.357.finalise-merged-pr-ci-and-body-rung/task.357.finalise-merged-pr-ci-and-body-rung.md) | accepted | infrastructure | Low | 2026-12-07 | — | task.351 review 1 deferral: needs an owner decision on each; both fail closed today · PR #1045 merged |
+| 358 | [Bounded spawn helper for wrapper-routed child processes](task.358.bounded-spawn-helper/task.358.bounded-spawn-helper.md) | planned | testing | Medium | 2026-12-08 | [#1048](https://github.com/Gamaroff/agent-skills/issues/1048) | obs #239 (bug 26 CR-1 remainder): owner chose the bounded-helper shape 2026-12-08 |
+| 359 | [finalise --bug stages the bug registry row](task.359.finalise-bug-stages-registry-row/task.359.finalise-bug-stages-registry-row.md) | planned | refactoring | Medium | 2026-12-08 | [#1049](https://github.com/Gamaroff/agent-skills/issues/1049) | obs #240 (bug 26 CI reading 2 red on registry drift) |
 
 - **Tasks 145 and 146 are task.144's observation follow-ups (obs #168, #169)**, filed 2026-09-24 — one shippable unit each, independent of each other. **145** makes review check that a criterion's stated outcome is one the deciding function can return (task.144's accept-all fixture was promised `present-but-inert` and could only score `absent`); **146** makes a fix to an identity rule prove both directions, because task.144's record key was patched once per direction for four QA cycles. Both are prose checks held by a population test; neither touches runtime code. Each observation is set `actioned` when its task's PR merges.
 
@@ -415,6 +417,8 @@ grep -i "<keyword>" docs/tasks/task-registry.md
 ---
 
 ## Notes
+
+- **Tasks 358–359 were cut from bug 26's two follow-up observations (#239, #240)**, filed 2026-12-08. They are one shippable unit each, independent of each other, and either can land first. 358 adds a bounded spawn helper, moves the wrappers whose command is a variable onto it, and widens the `git-output-bounded` guard (primitive, then migration, then guard, as phases of one task). 359 makes `/finalise --bug` Step 7.4 stage the general bug's registry row, so the 6a acceptance commit carries the bug report and its row together.
 
 - **Tasks 353 and 354 are task.344's gate 1 follow-ups (2026-12-04)**, filed on the owner's request. They are one shippable unit each and independent of each other. **353** gives `tick-in-pr.js`'s ref-name refusal a reason of its own (`ref-name-refused`) and a message that names the accepted set. **354** adds a `git-ref-name` sink to the security-input corpus, so a ref guard such as `isRefName` is probed against the right model. 354 does not change `isRefName` and does not depend on 353.
 - **Tasks 349 and 350 are task.336's gate 7 follow-ups (2026-12-03)**, split by skill on the owner's choice. They are one shippable unit each and independent of each other. **349** closes develop-batch's three advisories (CR-1, CR-2, CR-3) in one SKILL.md and one block test. **350** pins develop-next Step 3's force-push leases. It edits the same HALT message and refusal-block lines as task.345, so it lands **after 345**.
