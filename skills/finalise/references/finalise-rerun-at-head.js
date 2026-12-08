@@ -86,6 +86,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
+const { boundedExecFileSync } = require("./bounded-spawn.js");
 const { parseYamlSubset } = require("./yaml-subset.js");
 const {
   CRITERIA_HEADINGS,
@@ -1119,7 +1120,7 @@ async function run(argv) {
     // Not through a replacement: the list that runs is the one the head holds (T319-CR-804).
     const text = configTextAtCommit(
       (cmd, args, opts) =>
-        execFileSync(cmd, args, { ...opts, env: unreplaced() }),
+        boundedExecFileSync(cmd, args, { ...opts, env: unreplaced() }),
       root,
       head,
     );

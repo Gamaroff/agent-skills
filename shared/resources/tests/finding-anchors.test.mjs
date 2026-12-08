@@ -21,6 +21,7 @@ import {
   symlinkSync,
 } from "node:fs";
 import { spawnSync, execFileSync } from "node:child_process";
+import { boundedExecFileSync } from "../bounded-spawn.js";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
@@ -1047,7 +1048,7 @@ function runCounted(args) {
   const calls = [];
   const exec = (...a) => {
     calls.push(a);
-    return execFileSync(...a);
+    return boundedExecFileSync(...a);
   };
   const out = [];
   const write = process.stdout.write;

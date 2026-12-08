@@ -43,7 +43,8 @@
 
 const fs = require("fs");
 const path = require("path");
-const { execFileSync, execSync } = require("child_process");
+const { execSync } = require("child_process");
+const { boundedExecFileSync } = require("./bounded-spawn.js");
 
 const tw = require("./tracker-workflow.js");
 const { parseYamlSubset } = require("./yaml-subset.js");
@@ -264,8 +265,9 @@ function describeAlternatives(options, moment, workflow, issueType) {
 // fallback protocol document for this — none can exist.
 function makeExec(execImpl) {
   if (execImpl) return execImpl;
+  // A `gh` listing grows with the board: bounded through bounded-spawn.js (task 358).
   return (args, opts) =>
-    execFileSync("gh", args, {
+    boundedExecFileSync("gh", args, {
       encoding: "utf-8",
       stdio: ["ignore", "pipe", "pipe"],
       ...(opts || {}),

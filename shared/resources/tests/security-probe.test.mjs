@@ -17,6 +17,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
+import { boundedSpawnSync } from "../bounded-spawn.js";
 import { createHash } from "node:crypto";
 import {
   chmodSync,
@@ -1487,7 +1488,7 @@ test("shell-fn entry: the fake gh refuses to answer outside the probe (FAKE_GH u
   // The engine sets FAKE_GH=1 for the run it owns. Anywhere else — a shell
   // whose PATH was left pointing at the fixture — the fake exits 2 by name.
   const gh = join(REPO_ROOT, FAKE_GH, "gh");
-  const bare = spawnSync(
+  const bare = boundedSpawnSync(
     gh,
     ["label", "list", "--json", "name", "-q", ".[].name"],
     {
@@ -1497,7 +1498,7 @@ test("shell-fn entry: the fake gh refuses to answer outside the probe (FAKE_GH u
   );
   assert.equal(bare.status, 2);
   assert.match(bare.stderr, /FAKE_GH unset/);
-  const armed = spawnSync(
+  const armed = boundedSpawnSync(
     gh,
     ["label", "list", "--json", "name", "-q", ".[].name"],
     {
@@ -1510,7 +1511,7 @@ test("shell-fn entry: the fake gh refuses to answer outside the probe (FAKE_GH u
     armed.stdout,
     "priority:high\npriority:medium\npriority:low\ntask\nbug\n",
   );
-  const json = spawnSync(gh, ["label", "list", "--json", "name"], {
+  const json = boundedSpawnSync(gh, ["label", "list", "--json", "name"], {
     encoding: "utf8",
     env: { PATH: process.env.PATH, FAKE_GH: "1" },
   });
@@ -1518,7 +1519,7 @@ test("shell-fn entry: the fake gh refuses to answer outside the probe (FAKE_GH u
     JSON.parse(json.stdout).map((l) => l.name),
     ["priority:high", "priority:medium", "priority:low", "task", "bug"],
   );
-  const other = spawnSync(gh, ["repo", "view"], {
+  const other = boundedSpawnSync(gh, ["repo", "view"], {
     encoding: "utf8",
     env: { PATH: process.env.PATH, FAKE_GH: "1" },
   });
@@ -1740,7 +1741,7 @@ test("shell-fn entry: the fake gh's issue create records its argv to FAKE_GH_LOG
   try {
     const log = join(dir, "gh.log");
     const gh = join(REPO_ROOT, FAKE_GH, "gh");
-    const r = spawnSync(
+    const r = boundedSpawnSync(
       gh,
       ["issue", "create", "--title", "t", "--label", "bug"],
       {
@@ -9537,7 +9538,7 @@ test("leashed: the case sees its own argv0, exactly its own environment, and not
   const run = (command, argv) => {
     const l = leashed(command, argv, { env, cwd });
     assert.equal(l.command, "/bin/sh", "the case was not leashed");
-    return spawnSync(l.command, l.args, {
+    return boundedSpawnSync(l.command, l.args, {
       cwd,
       env: l.env,
       encoding: "utf8",

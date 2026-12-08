@@ -360,6 +360,7 @@
  */
 
 import { spawnSync } from "node:child_process";
+import { boundedSpawnSync } from "./bounded-spawn.js";
 import { createHash, randomBytes } from "node:crypto";
 import {
   accessSync,
@@ -1346,7 +1347,7 @@ export function forceRemoveTree(root) {
     );
   }
   const run = (cmd, argv) => {
-    const r = spawnSync(cmd, argv, {
+    const r = boundedSpawnSync(cmd, argv, {
       encoding: "utf8",
       stdio: ["ignore", "ignore", "pipe"],
     });

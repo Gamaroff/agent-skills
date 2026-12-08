@@ -15,6 +15,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
+import { boundedSpawnSync } from "../bounded-spawn.js";
 
 const require = createRequire(import.meta.url);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -323,11 +324,7 @@ test("runCli: usage errors exit 2", () => {
 });
 
 function sh(cmd, args, opts) {
-  const r = spawnSync(cmd, args, {
-    encoding: "utf8",
-    maxBuffer: 256 * 1024 * 1024,
-    ...opts,
-  });
+  const r = boundedSpawnSync(cmd, args, { encoding: "utf8", ...opts });
   if (r.status !== 0) throw new Error(`${cmd} ${args.join(" ")}: ${r.stderr}`);
   return r.stdout;
 }

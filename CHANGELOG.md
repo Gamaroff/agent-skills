@@ -6,6 +6,21 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Fixed
 
+- **One bounded spawn helper for wrappers whose command is a variable, and a guard that sees them
+  (task 358).** Bug 26's guard matched only a literal `"git"` first argument, so a wrapper such as
+  `makeExec(cmd, args)` — the shape of its real regression — was invisible to it, and wrappers were
+  bounded by hand (obs #239). `shared/resources/bounded-spawn.js` now holds the bound once
+  (`MAX_BUFFER`, 256 MiB; `boundedSpawnSync`, `boundedExecFileSync`). It keeps a caller's own
+  `maxBuffer`, and fills the bound in when the caller set none or forwarded `maxBuffer: undefined`,
+  which Node reads as no limit at all. `makeExec` in `tick-in-pr.js` and `gh-stage.js`, the wrappers
+  in `finalise-rerun-at-head.js`, `handover-verify.js`, `security-probe.mjs` and
+  `tracker-reconcile.js`, loop-supervisor's `run-loop.mjs` probe, and the test helpers that bug 26
+  bounded by hand now call it. `git-output-bounded.test.mjs` gains a second scan: every
+  sync spawn of a non-literal command sets `maxBuffer`, captures nothing (`stdio: "ignore"`), runs an
+  exempt category (a node CLI, a test's shell runner; each with its reason), or sits in a reasoned
+  per-file allow-list (three test files). It is calibrated on the pre-bug-26 `makeExec`, inlined
+  because a shallow clone has no history.
+
 - **`/finalise --bug` commits a general bug's registry row with its report (task 359).** A general
   bug's status lives in the bug file and in its row of `docs/bugs/bug-registry.md`, and
   `bug-registry-drift` fails any commit where they disagree. develop-bug and `/qa-fix` mirror the

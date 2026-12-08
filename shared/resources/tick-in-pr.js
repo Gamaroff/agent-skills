@@ -64,7 +64,7 @@
 
 const fs = require("fs");
 const path = require("path");
-const { spawnSync } = require("child_process");
+const { boundedSpawnSync } = require("./bounded-spawn.js");
 const { locateSelector } = require("./registry-tick.js");
 const { tickedPrs } = require("./roadmap-tick.js");
 // The repository's one branch-name rule (task.344): a --base or --branch value
@@ -121,12 +121,8 @@ function classifyMergeState(state) {
 
 function makeExec(cwd, env = process.env) {
   return (cmd, args) => {
-    const r = spawnSync(cmd, args, {
-      cwd,
-      env,
-      encoding: "utf8",
-      maxBuffer: 256 * 1024 * 1024,
-    });
+    // The command is a variable: bounded through bounded-spawn.js (task 358).
+    const r = boundedSpawnSync(cmd, args, { cwd, env, encoding: "utf8" });
     return {
       code: r.error ? -1 : r.status,
       out: (r.stdout || "").replace(/\n$/, ""),

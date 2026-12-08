@@ -15,11 +15,18 @@
 //      (bug 26 widened it from the top level of this directory). The guard's scanner is calibrated
 //      on fixtures first: a guard that has not caught a known-bad call proves nothing.
 //
-// NOT covered: a git call routed through a wrapper whose command is a variable — an injected
-// `exec("git", …)` / `sh("git", …)` whose definition is `spawnSync(cmd, args, …)`. The scanner sees
-// the caller, not the definition, and a sync spawn of a non-literal command is not checked at all
-// (git or not). Bug 26 bounded the wrapper definitions it found by hand; the population check is
-// observation #239's follow-up.
+//   3. A second guard (task 358) — every SYNC spawn of a NON-LITERAL command (`execFileSync` /
+//      `spawnSync` / `execSync` whose first argument is not a string literal) either sets
+//      `maxBuffer`, captures no output (`stdio: "ignore"`), runs a command of an exempt category
+//      (`EXEMPT_COMMANDS`, each with its reason), or sits in a file of
+//      `VARIABLE_SPAWN_ALLOWLIST` (each with its reason). A wrapper runs what its caller names, so
+//      the check is on what the call does, not on what it runs; wrappers call bounded-spawn.js,
+//      whose bound is defined once. Calibrated on the pre-bug-26 `makeExec` before it is trusted.
+//
+// NOT covered: async `exec` / `execFile` (they buffer too, but are a different call shape), a
+// caller of an injected `exec("git", …)` (held by the injected default and its bounded options
+// constant, `EXEC_OPTS` / `GIT_EXEC_OPTS`), and a literal command other than "git" (for example
+// `execFileSync("gh", …)`), which neither scan reads.
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -384,6 +391,210 @@ test("every git call in a tracked script sets maxBuffer, or runs a bounded subco
     [],
     "these git calls cap their output at Node's 1 MiB default; add `maxBuffer` (bounded, e.g. 256 MiB)",
   );
+});
+
+// ── 3. the variable-command guard (task 358) ────────────────────────────────
+
+/** A sync spawn whose first argument is not a string literal; group 2 is how the command is spelled. */
+const VARIABLE_SPAWN =
+  /\b(execFileSync|spawnSync|execSync)\(\s*(?!["'`])([^\s,)]+)/;
+
+/** Command spellings exempt by category, each with its reason. */
+const EXEMPT_COMMANDS = [
+  [
+    /^process\.execPath$/,
+    "a node CLI of this repository prints a JSON payload or a short report, not a listing that grows with the tree; its own git reads are held by the direct-call scan above",
+  ],
+  [
+    /^(shell|sh|bash|BASH|ZSH|binFor\(sh)$/,
+    "a shell-snippet runner in a test executes a fixed snippet the test wrote, whose output the test itself bounds",
+  ],
+];
+
+/** Files whose variable-command spawns are not checked, each with the reason. */
+const VARIABLE_SPAWN_ALLOWLIST = new Map([
+  [
+    "evals/develop-story/protocol/install-hooks-behavior.test.mjs",
+    "runs the installed Stop-hook command once; the hook prints one short JSON decision",
+  ],
+  [
+    "evals/shared/tests/lint-secrets.test.mjs",
+    "runs the secret-lint script under a sandbox bash whose output is a handful of finding lines",
+  ],
+  [
+    "evals/shared/tests/lint-shell-absent-binary.test.mjs",
+    "runs the shell lint under a sandbox bash with one tool removed; it prints one refusal line",
+  ],
+]);
+
+/** The helper itself: its spawns take their bound from `withBound`, which this text scan cannot read. */
+const HELPER = "shared/resources/bounded-spawn.js";
+
+/** How many variable-command sync spawns the scanner recognises in `src`, bounded or not. */
+export function variableSpawnCount(src) {
+  const g = new RegExp(VARIABLE_SPAWN.source, "g");
+  let n = 0;
+  let m;
+  while ((m = g.exec(src))) if (!onCommentLine(src, m.index)) n++;
+  return n;
+}
+
+/** Every variable-command sync spawn in `src` that can buffer without bound: `[{ line, command, call }]`. */
+export function unboundedVariableSpawns(src, exempt = EXEMPT_COMMANDS) {
+  const found = [];
+  const g = new RegExp(VARIABLE_SPAWN.source, "g");
+  let m;
+  while ((m = g.exec(src))) {
+    if (onCommentLine(src, m.index)) continue;
+    const command = m[2];
+    if (exempt.some(([re]) => re.test(command))) continue;
+    const call = callText(src, m.index + m[0].indexOf("("));
+    if (/\bmaxBuffer\b/.test(call)) continue;
+    // `stdio: "ignore"` captures nothing, so nothing is buffered. Only the string form: an array
+    // such as ["ignore", "pipe", "pipe"] still pipes stdout.
+    if (/\bstdio\s*:\s*["']ignore["']/.test(call)) continue;
+    const line = src.slice(0, m.index).split("\n").length;
+    found.push({ line, command, call: call.replace(/\s+/g, " ").slice(0, 90) });
+  }
+  return found;
+}
+
+// tick-in-pr.js's `makeExec` before bug 26 bounded it (tick-in-pr.js at `62ddca428^`, line 124),
+// inlined: a shallow clone has no history to read it from.
+const PRE_BUG_26_MAKE_EXEC = `function makeExec(cwd, env = process.env) {
+  return (cmd, args) => {
+    const r = spawnSync(cmd, args, { cwd, env, encoding: "utf8" });
+    return { code: r.error ? -1 : r.status };
+  };
+}`;
+
+test("variable-spawn calibration: the scanner flags the pre-bug-26 makeExec and passes its bounded forms", () => {
+  assert.equal(
+    unboundedVariableSpawns(PRE_BUG_26_MAKE_EXEC).length,
+    1,
+    "the unbounded makeExec that bug 26 fixed",
+  );
+  const bounded = PRE_BUG_26_MAKE_EXEC.replace(
+    'encoding: "utf8" }',
+    'encoding: "utf8", maxBuffer: 256 * 1024 * 1024 }',
+  );
+  assert.equal(unboundedVariableSpawns(bounded).length, 0, "maxBuffer set");
+  const helper = PRE_BUG_26_MAKE_EXEC.replace(
+    "spawnSync(cmd,",
+    "boundedSpawnSync(cmd,",
+  );
+  assert.equal(unboundedVariableSpawns(helper).length, 0, "through the helper");
+
+  const multiline = `execFileSync(argv[0], argv.slice(1), {\n  encoding: "utf8",\n  cwd: root,\n});`;
+  assert.equal(
+    unboundedVariableSpawns(multiline).length,
+    1,
+    "options on later lines",
+  );
+  assert.equal(
+    unboundedVariableSpawns("const out = execSync(cmd, { input });").length,
+    1,
+    "the shell form with a variable command",
+  );
+  const commented = `// spawnSync(cmd, args, { cwd })\n * execFileSync(bin, args)`;
+  assert.equal(
+    unboundedVariableSpawns(commented).length,
+    0,
+    "a comment is not a call",
+  );
+  assert.equal(
+    unboundedVariableSpawns(`spawnSync("git", ["ls-files"], {});`).length,
+    0,
+    "a literal command belongs to the direct-call scan, not this one",
+  );
+  assert.equal(
+    unboundedVariableSpawns(
+      `spawnSync(cmd, args, { ...opts, stdio: "ignore" });`,
+    ).length,
+    0,
+    'stdio: "ignore" captures nothing',
+  );
+  assert.equal(
+    unboundedVariableSpawns(
+      `spawnSync(cmd, args, { stdio: ["ignore", "pipe", "pipe"] });`,
+    ).length,
+    1,
+    "an stdio array still pipes stdout",
+  );
+});
+
+test("variable-spawn calibration: the exempt categories pass only through EXEMPT_COMMANDS", () => {
+  const node = `spawnSync(process.execPath, [cli, "--json"], { encoding: "utf8" });`;
+  const shell = `spawnSync(sh, ["-c", code], { encoding: "utf8" });`;
+  assert.equal(unboundedVariableSpawns(node).length, 0, "node CLI exempt");
+  assert.equal(unboundedVariableSpawns(shell).length, 0, "shell runner exempt");
+  // Without the table, the same calls are flagged: the exemption is the table, not the matcher.
+  assert.equal(
+    unboundedVariableSpawns(node, []).length,
+    1,
+    "node CLI unexempted",
+  );
+  assert.equal(
+    unboundedVariableSpawns(shell, []).length,
+    1,
+    "shell runner unexempted",
+  );
+});
+
+test("every variable-command sync spawn in a tracked script is bounded, exempt or allow-listed", () => {
+  const files = population();
+  const offenders = [];
+  let matched = 0;
+  for (const f of files) {
+    if (f === HELPER) continue;
+    const src = readFileSync(join(REPO, f), "utf8");
+    matched += variableSpawnCount(src);
+    if (VARIABLE_SPAWN_ALLOWLIST.has(f)) continue;
+    for (const o of unboundedVariableSpawns(src)) {
+      offenders.push(`${f}:${o.line}  ${o.command}  ${o.call}`);
+    }
+  }
+  // Non-vacuity on the matcher: 311 variable-command sync spawns were matched when this floor was
+  // set (2026-12-08, after the wrappers moved to bounded-spawn.js); the floor sits well below that.
+  // relationship-assertion-lint: allow — a matcher-sanity floor on the recognised call count, not a row mapping; every match is then judged by the same rule below
+  assert.ok(
+    matched > 250,
+    `the scanner matched only ${matched} variable-command sync spawns across ${files.length} files: its pattern no longer sees the tree`,
+  );
+  assert.deepEqual(
+    offenders,
+    [],
+    "these sync spawns run a variable command with Node's 1 MiB default buffer; call boundedSpawnSync / boundedExecFileSync from bounded-spawn.js, or set maxBuffer",
+  );
+});
+
+test("every VARIABLE_SPAWN_ALLOWLIST entry and exempt category gives a reason", () => {
+  const tracked = new Set(
+    execFileSync("git", ["ls-files", "-z"], {
+      cwd: REPO,
+      encoding: "utf8",
+      maxBuffer: 256 * ONE_MIB,
+    })
+      .split("\0")
+      .filter(Boolean),
+  );
+  for (const [f, why] of VARIABLE_SPAWN_ALLOWLIST) {
+    assert.ok(
+      tracked.has(f),
+      `VARIABLE_SPAWN_ALLOWLIST names ${f}, which is not tracked`,
+    );
+    assert.ok(
+      why.length > 20,
+      `VARIABLE_SPAWN_ALLOWLIST entry ${f} has no real reason`,
+    );
+  }
+  for (const [re, why] of EXEMPT_COMMANDS) {
+    assert.ok(
+      why.length > 20,
+      `EXEMPT_COMMANDS entry ${re} has no real reason`,
+    );
+  }
+  assert.ok(tracked.has(HELPER), `${HELPER} is not tracked`);
 });
 
 test("every NOT_SCANNED entry names a tracked file and gives a reason", () => {
