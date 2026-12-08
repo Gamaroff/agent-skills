@@ -35,9 +35,9 @@ Implement the owner's two decisions: /finalise Step 6c reads a merged PR's merge
 | 1. create-branch           | ✅ Done    | Branch `feature/task.357.*` exists in git                              | Branch created at `32cf21416` | —                    | 2026-12-08T05:47Z |
 | 2. review-task             | ✅ Done    | `task.357.review.{N}.{name}.md` exists (or skip logged)                | review.1, READY 8/10 after fixes; Draft → Ready for Development; committed `2b31b0b14` | —                    | 2026-12-08T06:31Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | 1 iteration; audit 7/7, ready-for-review; fast gate green on run 3 (9,682 pass, 0 fail of 9,685) | —                    | 2026-12-08T07:16Z |
-| 4. create-pr               | ⏳ Pending | PR URL; issue comment posted                                           |       | —                    |                 |
-| 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.357.qa.{N}.*.md`; `task.357.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
-| 7. finalise                | ⏳ Pending | `task.357.dod.{N}.*.md`; task `status: accepted`                       |       | —                    |                 |
+| 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #1045: https://github.com/Gamaroff/agent-skills/pull/1045 (no issue — comment skipped) | —                    | 2026-12-08T07:18Z |
+| 5–6. qa-task / qa-fix loop | ✅ Done    | `task.357.qa.{N}.*.md`; `task.357.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 3 cycles; gate.3 PASS 100/100; 5c APPROVE (pr-review.1) | —                    | 2026-12-08T09:43Z |
+| 7. finalise                | 🛑 HALT    | `task.357.dod.{N}.*.md`; task `status: accepted`                       | dod.1 ACCEPTED, acceptance commit `811ddfe6e` pushed; HALT `ci-not-green-on-acceptance-head` (CI reading 2 FAILURE — see Issues Log) | —                    |                 |
 | 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
@@ -85,17 +85,86 @@ Implement the owner's two decisions: /finalise Step 6c reads a merged PR's merge
 - Gap: the PR canonical comment's `HEAD_DESC` override on a merged PR has no direct test.
 - CHANGELOG placement check: ok (released-region bullets 1026 → 1026). Development completion comment: skipped (no tracker issue).
 
+### Step 4 — create-pr
+
+- SCOPE_PATHS: `docs/tasks/task.357.finalise-merged-pr-ci-and-body-rung`, `CHANGELOG.md`, `evals/shared/tests`, `shared/resources`, `shared/resources/tests`, `skills/develop-batch/references`, `skills/develop-next/references`, `skills/finalise/references`, `skills/finalise`. Pre-flight guard: nothing held (the only untracked file was the report, in scope). Report links: 0 relative, ok.
+- Commits: `cb4fe8a0a` feat(task.357) — code, tests, bundled copies, CHANGELOG; `e793717a4` docs(task.357) — task doc + this report (first commit). Leak check: OK.
+- PR created: https://github.com/Gamaroff/agent-skills/pull/1045 (base develop). PR body written in main context, not by the diff-summariser agent (the diff was this session's own and fully known).
+- Post-PR state check (inline `gh pr view`, not the poller subagent): OPEN, head `e793717a49d2` = local HEAD. GitHub board / issue comment: skipped (no tracker issue).
+- Lock `pr_url` set; develop-next state `prNumber: 1045`.
+
+### Step 5–6 — QA loop
+
+- Loop setup: QA_MAX_CYCLES 5 (no `qa_max_cycles` in lock). No tracker issue — in-qa / board re-assert skipped.
+- Traceability mapper skipped: Success Criteria is a checklist, not a table (HAS_SUCCESS_CRITERIA_TABLE=false).
+- Record-criteria preflight: ok, 0 listed.
+
+### Step 7 — finalise
+
+- dod.1: AC 6/6 PASS (full scope, AC YAML extracted and verified); security PASS (probe plan run by /finalise, 30 executed, 0 reproduced, 0 escaped); compliance NOT_APPLICABLE; docs PASS. Preconditions ok; record preflight ok; re-run at head not-configured.
+- CI reading 1: SUCCESS @ 6cc9d6581b9b over 6 checks → ACCEPTED. Registry row ticked (draft → accepted, staged). 5c review report carried into the acceptance commit.
+- Acceptance commit `811ddfe6e` pushed; 6b assertions ok (document, DoD, sprint review and AC record are tracked and on origin, `status: accepted`).
+- CI reading 2: FAILURE @ 811ddfe6e6ad over 6 checks after 60s → **HALT `ci-not-green-on-acceptance-head`**. No PR canonical comment and no merge. There is no tracker issue. 6d was checked anyway: the CHANGELOG cites (task 357).
+
 ---
 
 ## Issues Log
 
 _Problems encountered and how they were resolved or escalated._
 
+- **2026-12-08, Step 7 6c: CI reading 2 is red on the acceptance commit (HALT, escalated).** The run is `test` (48033621245). It has 6 failures, all `spawnSync git ENOBUFS` from `execFileSync("git", ["ls-files", …])` called with no `maxBuffer`, in `tests/bundled-links.test.js`, `tests/orchestration-instrument-reads.test.js`, `tests/ci-tool-skips.test.js` and `tests/test-runner-reach.test.js`.
+  - The tracked-file list is now 1,048,677 bytes (11,247 files), just over Node's default 1 MiB `maxBuffer` (1,048,576). The previous head `6cc9d6581` measured 1,047,900 bytes and was green, and develop measures 1,046,458 bytes.
+  - The cause is a latent repo-wide defect that the acceptance commit's new files tipped over the limit. Task 357's code is not involved. Any further commit on develop would also go red.
+  - Per finalise 6c, the acceptance commit was not reverted and nothing was posted. A human decides the remedy.
+
 ---
 
 ## QA Iteration History
 
 _Track each QA review/fix cycle._
+
+### QA Cycle 1 — 2026-12-08
+**Gate Result**: CONCERNS
+**Issues Found**: 2 — T357-QA-1 merged arm accepts a ref name as the merge commit (reproduced by QA); T357-QA-2 boundary has no executed probe
+**HIGH findings**: 0
+**MEDIUM findings**: 2
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 1 of 5)
+
+#### qa-fix (5b)
+- Fixed T357-QA-1 and T357-QA-2: `pr_read_merge_commit_ok` in `pr-read.sh`, called by the resolver's merged arm and 6c before `git rev-parse`; refused-case tests (resolver 6 shapes × 2 shells, 6c 3); shell-fn probe 30 executed, `engages` (calibrated `absent` on a mutant).
+- Mutation: predicate gutted → 15/15 new tests red; restored.
+- Fast gate: attempts 1 and 2 timed out at 30 min (124) under .249 load ~28; owner chose a third .249 run — 9,700 tests, 0 fail.
+- Commit 4c09e429c (gate.1 + qa.1 carried); push-policy `push`; PR head confirmed; PR comment issuecomment-7511858465.
+- Left open: `finalise-diff.sh` has the same unchecked rev-parse (task 351, guarded by its second-parent check) — follow-up.
+
+### QA Cycle 2 — 2026-12-08
+**Gate Result**: CONCERNS
+**Issues Found**: 2 — T357-QA-3 Step 7 labels an unbound CI_HEAD_2 as the merge commit (reproduced); T357-QA-4 poll `--commit` hash check is line-oriented (reproduced, low)
+**HIGH findings**: 0
+**MEDIUM findings**: 1
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 2 of 5). Cycle 1 findings both FIXED; refute reviewer 85 s; probe 30 executed `engages`.
+
+#### qa-fix (5b)
+- T357-QA-3: Step 7 merged branch binds `CI_HEAD_2` from the 6c head file, HALT on missing/acceptance. T357-QA-4: whole-value `--commit` check.
+- Tests: Step 7 cut executed (3 cases), 6 refused `--commit` shapes; both mutation-proven.
+- repeat-subject: none. Fast gate: 9,704 tests, 0 fail (first attempt, load ~17).
+- Commit 2a7931d76 (gate.2 + qa.2 + probe record); pushed; PR comment issuecomment-7512766958.
+
+### QA Cycle 3 — 2026-12-08
+**Gate Result**: PASS
+**Issues Found**: 0 — T357-QA-3 and T357-QA-4 FIXED; scoped reviewer (44 s) returned 1 low/low bug and 1 cleanup, both advisory (recommendations.future)
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: APPROVE — task.357.pr-review.1.finalise-merged-pr-ci-and-body-rung.md (conformance lens, `--effort medium --no-code`; 0 findings; PR comment issuecomment-7512897684). Staged for the acceptance commit; carry list empty. ready-for-merge not signalled (no tracker issue).
+**Loop exit**: n/a — this exit not taken
+**Action**: Proceeding to 5c (PR conformance review). Gate + report committed 6cc9d6581 and pushed (qa-pre-5c).
 
 ---
 
