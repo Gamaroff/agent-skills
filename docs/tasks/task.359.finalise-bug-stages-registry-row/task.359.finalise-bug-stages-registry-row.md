@@ -5,7 +5,7 @@ type: task
 description: "In bug mode, /finalise Step 7.4 stages the general bug's registry row with registry-tick.js --bug-status --stage, so the 6a acceptance commit never carries the bug report without its mirrored registry row."
 tags: [finalise, observation, bug-registry, develop-bug]
 category: refactoring
-status: ready-for-development
+status: ready-for-review
 priority: Medium
 created: 2026-12-08
 updated: 2026-12-08
@@ -16,7 +16,7 @@ github_issue: 1049
 
 # Technical Task: finalise --bug stages the bug registry row
 
-**Status:** Ready for Development
+**Status:** Ready for Review
 **Review**: ✅ All review recommendations from `task.359.review.1.finalise-bug-stages-registry-row.md` implemented 2026-12-08
 **GitHub Issue**: [#1049](https://github.com/Gamaroff/agent-skills/issues/1049)
 
@@ -198,28 +198,28 @@ behind the file; otherwise nothing changes.
 
 **Risk**: Low
 
-- [ ] Add a bug-mode case to `shared/resources/tests/finalise-6a-registry-staging.test.mjs`: the registry is committed at `reopened`, the bug file reads `ready-for-qa`, and the working registry carries a parallel row; run the 7.4 bug-mode block, then the real 6a block
-- [ ] Assert: `git show HEAD:docs/bugs/bug-registry.md` reads `ready-for-qa` on the bug's row, and the parallel row is absent from HEAD
-- [ ] Assert: the acceptance commit's subject is `docs(bug.90): DoD verified — finalise --bug; registry mirrored` — it does not say `5c review carried`
-- [ ] Confirm it fails on today's SKILL.md (the 7.4 block does not exist yet)
+- [x] Add a bug-mode case to `shared/resources/tests/finalise-6a-registry-staging.test.mjs`: the registry is committed at `reopened`, the bug file reads `ready-for-qa`, and the working registry carries a parallel row; run the 7.4 bug-mode block, then the real 6a block
+- [x] Assert: `git show HEAD:docs/bugs/bug-registry.md` reads `ready-for-qa` on the bug's row, and the parallel row is absent from HEAD
+- [x] Assert: the acceptance commit's subject is `docs(bug.90): DoD verified — finalise --bug; registry mirrored` — it does not say `5c review carried`
+- [x] Confirm it fails on today's SKILL.md (the 7.4 block does not exist yet)
 
 ### Phase 2: The SKILL.md change
 
 **Risk**: Low · **Depends on**: Phase 1
 
-- [ ] Step 7.4: add the unconditional `--bug-status --stage` call in a fenced block the test can slice
-- [ ] 6a: add `docs/bugs/bug-registry.md` to `EXPECTED`; make `REG_SUFFIX` say `; registry mirrored` when the bug registry is staged
-- [ ] Reword the 7.4 bug-mode marker (decision 1 in § 3)
-- [ ] Reword the 6a bug-mode note ("The registry check is a no-op …") and the `acceptance-commit` skip-table text
-- [ ] Checklist: a bug-mode line that mirrors the task line (`stageReason` read and logged)
+- [x] Step 7.4: add the unconditional `--bug-status --stage` call in a fenced block the test can slice
+- [x] 6a: add `docs/bugs/bug-registry.md` to `EXPECTED`; make `REG_SUFFIX` say `; registry mirrored` when the bug registry is staged
+- [x] Reword the 7.4 bug-mode marker (decision 1 in § 3)
+- [x] Reword the 6a bug-mode note ("The registry check is a no-op …") and the `acceptance-commit` skip-table text
+- [x] Checklist: a bug-mode line that mirrors the task line (`stageReason` read and logged)
 
 ### Phase 3: Controls and bundle
 
 **Risk**: Low
 
-- [ ] Control: a story or task bug (`task.67.bug.3` shape) answers `not-a-general-bug`, and the acceptance commit carries no registry change
-- [ ] Control: with the new block removed, the bug-mode case goes red (mutation proof)
-- [ ] `npm run bundle`; `npm run bundle:check`; CHANGELOG `[Unreleased]` citing (task 359)
+- [x] Control: a story or task bug (`task.67.bug.3` shape) answers `not-a-general-bug`, and the acceptance commit carries no registry change
+- [x] Control: with the new block removed, the bug-mode case goes red (mutation proof)
+- [x] `npm run bundle`; `npm run bundle:check`; CHANGELOG `[Unreleased]` citing (task 359)
 
 ---
 
@@ -330,15 +330,33 @@ None.
 | 2026-12-08 | 1.0     | Initial draft — cut from observation #240     | create-task |
 | 2026-12-08 | 1.1     | Review passed (8/10) — 7.4 call made unconditional; 6a `EXPECTED`/`REG_SUFFIX` added so the bug row is not misreported as 5c-carried | review-task |
 | 2026-12-08 |         | Status → ready-for-development                | review-task |
+| 2026-12-08 |         | Implemented — 3 files (finalise SKILL.md, 6a staging test, CHANGELOG), 16 test cases (bash + zsh) | develop |
 <!-- change-log-end -->
 
 ---
 
 ## Progress Tracking
 
-- [ ] Phase 1: Executed test, red first
-- [ ] Phase 2: The SKILL.md change
-- [ ] Phase 3: Controls and bundle
+- [x] Phase 1: Executed test, red first
+- [x] Phase 2: The SKILL.md change
+- [x] Phase 3: Controls and bundle
+
+## Implementation Summary
+
+**Completed:** 2026-12-08
+
+- **Approach.** The test came first. `finalise-6a-registry-staging.test.mjs` gained a bug fixture
+  (row committed behind the file, a parallel uncommitted row) and slices the real 7.4 block (by its
+  `# --- 7.4 bug registry stage (task 359) ---` marker) and the real 6a block. 13 cases were red on
+  the unchanged SKILL.md. Then `skills/finalise/SKILL.md` gained the unconditional
+  `--bug-status --stage` call in Step 7.4, a bug-registry arm in 6a's `REG_SUFFIX` and `EXPECTED`,
+  and reworded the marker, the note, two skip-table cells and the checklist.
+- **Testing results.** The staging test passes 26/26 (bash and zsh). `finalise-bug-mode`,
+  `finalise-post-merge-bug-route`, `acceptance-commit-carries-5c`, `bug-registry-drift` and
+  `registry-tick` pass unchanged (303/303 across the six files). Mutation proof: dropping the 6a
+  `REG_SUFFIX` bug line turned the main case red in both shells. Dropping `--bug-status` from the
+  7.4 block turned 13 cases red. Both were restored with the file-edit tool.
+- **Deferred work.** None.
 
 ---
 

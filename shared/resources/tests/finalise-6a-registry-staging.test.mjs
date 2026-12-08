@@ -51,6 +51,13 @@ const NEWEST_REL = path.join(
   "newest-numbered.sh",
 );
 
+const TICK_REL = path.join(
+  "skills",
+  "finalise",
+  "references",
+  "registry-tick.js",
+);
+
 const SHELLS = [
   "bash",
   ...(spawnSync("zsh", ["-c", "true"], { stdio: "ignore" }).status === 0
@@ -70,20 +77,37 @@ const row = (n, status) =>
   `| ${n} | [T${n}](task.${n}.demo/task.${n}.demo.md) | ${status} | infrastructure | Medium | 2026-01-01 | — | — |`;
 
 /** The 6a block, from the STEM binding to just before the push, inputs substituted. */
-function sixABlock() {
-  const end = SKILL.indexOf(
+function sixABlock(stem = "task.9", kind = "task", skill = SKILL) {
+  const end = skill.indexOf(
     'git push origin "$BRANCH"',
-    SKILL.indexOf("6a. **Acceptance commit"),
+    skill.indexOf("6a. **Acceptance commit"),
   );
   assert.ok(end > -1, "6a push line present");
-  const start = SKILL.lastIndexOf('STEM="{', end);
+  const start = skill.lastIndexOf('STEM="{', end);
   assert.ok(start > -1, "6a STEM binding present");
-  return SKILL.slice(start, end)
+  return skill
+    .slice(start, end)
     .replace(/^ {3}/gm, "")
     .replace(/\{document-directory\}/g, '"$DIR"')
     .replace(/\{document-path\}/g, '"$DOC"')
-    .replace(/STEM="\{[^\n]*\}"/, 'STEM="task.9"')
-    .replace(/DOC_KIND="\{[^\n]*\}"/, 'DOC_KIND="task"');
+    .replace(/STEM="\{[^\n]*\}"/, `STEM="${stem}"`)
+    .replace(/DOC_KIND="\{[^\n]*\}"/, `DOC_KIND="${kind}"`);
+}
+
+/**
+ * Step 7.4's bug registry stage (task 359): the fenced block that opens with this marker, up to its
+ * closing fence. An empty slice is a red test with a clear message, never a silent pass.
+ */
+const STAGE_74_MARKER = "# --- 7.4 bug registry stage (task 359) ---";
+function stage74Block(skill = SKILL) {
+  const start = skill.indexOf(STAGE_74_MARKER);
+  assert.ok(start > -1, `Step 7.4 carries the "${STAGE_74_MARKER}" block`);
+  const end = skill.indexOf("```", start);
+  assert.ok(end > start, "the 7.4 bug registry block closes its fence");
+  return skill
+    .slice(start, end)
+    .replace(/^ {3}/gm, "")
+    .replace(/\{document-path\}/g, '"$DOC"');
 }
 
 /** A scratch consumer repo: tasks 8 and 9 committed, task 9 accepted, a parallel row 10 uncommitted. */
@@ -102,6 +126,9 @@ function scratch() {
     recursive: true,
   });
   copyFileSync(path.join(REPO_ROOT, NEWEST_REL), path.join(dir, NEWEST_REL));
+  // Step 7.4's block calls the engine by its installed path; the link resolves to the source, whose
+  // own requires (yaml-subset.js) sit beside it.
+  symlinkSync(TICK, path.join(dir, TICK_REL));
   mkdirSync(path.join(dir, ".agents"), { recursive: true });
   symlinkSync(path.join(dir, "skills"), path.join(dir, ".agents", "skills"));
   const taskDir = path.join(dir, "docs", "tasks", "task.9.demo");
@@ -311,6 +338,277 @@ for (const shell of SHELLS) {
       assert.equal(r.status, 0, r.stdout + r.stderr);
     } finally {
       rmSync(none.dir, { recursive: true, force: true });
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Bug mode (task 359, obs #240). A general bug's status lives in its file AND in its
+// row of docs/bugs/bug-registry.md, and bug-registry-drift fails any commit where the
+// two disagree. develop-bug and /qa-fix mirror the row into the WORKING tree only, so
+// 6a used to commit the report without its row (bug 26, commit 5d3d79b45). Step 7.4
+// now runs `registry-tick.js --bug-status --stage`, unconditionally, and 6a's subject
+// suffixes know the bug registry.
+// ---------------------------------------------------------------------------
+
+const BUG_HEADER = [
+  "# Bug Registry",
+  "",
+  "**Next Available Bug Number:** **92**",
+  "",
+  "## Registry",
+  "",
+  "| #   | Title | Status | Severity | Priority | Created | Area |",
+  "| --- | ----- | ------ | -------- | -------- | ------- | ---- |",
+];
+const bugRow = (n, status) =>
+  `| ${n} | [B${n}](bug.${n}.sample/bug.${n}.sample.md) | ${status} | Minor | Medium | 2026-01-01 | demo |`;
+
+/**
+ * A scratch repo for a bug run, on a bugfix branch. `committed` is the row's status in HEAD (and the
+ * file's status at that commit); `now` is the file's status when finalise runs. A parallel session's
+ * row 91 and counter bump are left uncommitted in the working registry. `stem` / `docRel` place the
+ * document: a general bug by default, or a task bug for the out-of-population control.
+ */
+function bugScratch({
+  committed = "reopened",
+  now = "ready-for-qa",
+  stem = "bug.90",
+  docRel = path.join("docs", "bugs", "bug.90.sample", "bug.90.sample.md"),
+} = {}) {
+  const s = scratch();
+  const { dir, g } = s;
+  g("checkout", "-q", "-b", `bugfix/${stem}.sample`);
+  const doc = path.join(dir, docRel);
+  const docDir = path.dirname(doc);
+  mkdirSync(docDir, { recursive: true });
+  const write = (status) =>
+    writeFileSync(
+      doc,
+      `---\nid: ${stem}\ntype: bug\nstatus: ${status}\n---\n\n# Sample bug\n`,
+    );
+  write(committed);
+  const registry = path.join(dir, "docs", "bugs", "bug-registry.md");
+  mkdirSync(path.dirname(registry), { recursive: true });
+  writeFileSync(
+    registry,
+    [...BUG_HEADER, bugRow(89, "closed"), bugRow(90, committed), ""].join("\n"),
+  );
+  g("add", "-A");
+  g("commit", "-q", "-m", "bug base");
+  // develop-bug / qa-fix move the file on; finalise 7.2 writes the DoD file (uncommitted until 6a);
+  // a parallel session adds row 91 and bumps the counter.
+  write(now);
+  writeFileSync(path.join(docDir, `${stem}.dod.1.sample.md`), "# DoD\n");
+  writeFileSync(
+    registry,
+    readFileSync(registry, "utf8").replace("**92**", "**93**") +
+      bugRow(91, "new") +
+      "\n",
+  );
+  return { ...s, doc, docDir, registry, stem };
+}
+
+function runBug(shell, b, block) {
+  return spawnSync(shell, ["-s", "--"], {
+    input: block,
+    encoding: "utf8",
+    cwd: b.dir,
+    env: { PATH: process.env.PATH, DIR: b.docDir, DOC: b.doc, HOME: b.dir },
+  });
+}
+
+/** The JSON payload the 7.4 block printed (the engine's `--json` output). */
+function payload(r) {
+  const at = r.stdout.indexOf("{");
+  assert.ok(
+    at > -1,
+    `the 7.4 block printed a JSON payload: ${r.stdout}${r.stderr}`,
+  );
+  return JSON.parse(r.stdout.slice(at, r.stdout.lastIndexOf("}") + 1));
+}
+
+const subject = (b) => b.g("log", "-1", "--format=%s").trim();
+const headRow = (b, n) =>
+  b
+    .g("show", "HEAD:docs/bugs/bug-registry.md")
+    .split("\n")
+    .find((l) => l.startsWith(`| ${n} |`));
+
+test("Step 7.4 holds exactly one `--bug-status` invocation, called unconditionally (task 359)", () => {
+  const block = stage74Block().replace(/^\s*#.*$/gm, "");
+  assert.equal(
+    (block.match(/registry-tick\.js[\s\\]+--bug-status[\s\\]+--stage/g) || [])
+      .length,
+    1,
+    block,
+  );
+  assert.doesNotMatch(block, /\bif\b|DOC_KIND/, "no caller-side kind guard");
+});
+
+test("6a carries no whole-file add of the bug registry (task 359)", () => {
+  assert.doesNotMatch(
+    sixABlock("bug.90", "bug").replace(/^\s*#.*$/gm, ""),
+    /git add[^\n]*bug-registry\.md/,
+  );
+});
+
+for (const shell of SHELLS) {
+  test(`[${shell}] bug mode: 7.4 stages the bug's mirrored row, and 6a commits it without the parallel row (task 359)`, () => {
+    const b = bugScratch();
+    try {
+      const r = runBug(shell, b, stage74Block());
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      const p = payload(r);
+      assert.equal(p.reason, "mirrored");
+      assert.equal(p.stageReason, "staged");
+      const c = runBug(shell, b, sixABlock("bug.90", "bug"));
+      assert.equal(c.status, 0, c.stdout + c.stderr);
+      assert.match(
+        headRow(b, 90),
+        /\| ready-for-qa \|/,
+        "the row matches the file",
+      );
+      assert.doesNotMatch(
+        headRow(b, 90),
+        /closed/,
+        "finalise copies the file's status; it never writes closed",
+      );
+      assert.equal(
+        headRow(b, 91),
+        undefined,
+        "the parallel row is NOT committed",
+      );
+      assert.doesNotMatch(
+        b.g("show", "HEAD:docs/bugs/bug-registry.md"),
+        /\*\*93\*\*/,
+        "the parallel counter bump is NOT committed",
+      );
+      assert.match(
+        readFileSync(b.registry, "utf8"),
+        /^\| 91 \|/m,
+        "still in the working file",
+      );
+      assert.equal(
+        subject(b),
+        "docs(bug.90): DoD verified — finalise --bug; registry mirrored",
+      );
+    } finally {
+      rmSync(b.dir, { recursive: true, force: true });
+    }
+  });
+
+  test(`[${shell}] bug mode, another shape: a row behind at in-progress is staged the same way`, () => {
+    const b = bugScratch({ committed: "in-progress" });
+    try {
+      assert.equal(runBug(shell, b, stage74Block()).status, 0);
+      const c = runBug(shell, b, sixABlock("bug.90", "bug"));
+      assert.equal(c.status, 0, c.stdout + c.stderr);
+      assert.match(headRow(b, 90), /\| ready-for-qa \|/);
+      assert.equal(headRow(b, 91), undefined);
+    } finally {
+      rmSync(b.dir, { recursive: true, force: true });
+    }
+  });
+
+  test(`[${shell}] bug mode, a correct instance: a row already matching stages nothing and the subject has no registry suffix`, () => {
+    const b = bugScratch({ committed: "ready-for-qa", now: "ready-for-qa" });
+    try {
+      const r = runBug(shell, b, stage74Block());
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      const p = payload(r);
+      assert.equal(p.reason, "already");
+      assert.equal(p.stageReason, "already-staged");
+      const c = runBug(shell, b, sixABlock("bug.90", "bug"));
+      assert.equal(c.status, 0, c.stdout + c.stderr);
+      assert.equal(
+        b.g(
+          "diff",
+          "--name-only",
+          "HEAD~1",
+          "HEAD",
+          "--",
+          "docs/bugs/bug-registry.md",
+        ),
+        "",
+        "the acceptance commit carries no registry change",
+      );
+      assert.equal(subject(b), "docs(bug.90): DoD verified — finalise --bug");
+    } finally {
+      rmSync(b.dir, { recursive: true, force: true });
+    }
+  });
+
+  test(`[${shell}] out of population: a task bug answers not-a-general-bug and the registry is untouched`, () => {
+    const b = bugScratch({
+      stem: "task.67.bug.3",
+      docRel: path.join(
+        "docs",
+        "tasks",
+        "task.67.x",
+        "task.67.bug.3.sample.md",
+      ),
+    });
+    try {
+      const before = b.g("show", "HEAD:docs/bugs/bug-registry.md");
+      const r = runBug(shell, b, stage74Block());
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      const p = payload(r);
+      assert.equal(p.reason, "not-a-general-bug");
+      assert.equal(p.stageReason, "not-attempted");
+      const c = runBug(shell, b, sixABlock("task.67.bug.3", "bug"));
+      assert.equal(c.status, 0, c.stdout + c.stderr);
+      assert.equal(b.g("show", "HEAD:docs/bugs/bug-registry.md"), before);
+      assert.equal(
+        subject(b),
+        "docs(task.67.bug.3): DoD verified — finalise --bug",
+      );
+    } finally {
+      rmSync(b.dir, { recursive: true, force: true });
+    }
+  });
+
+  test(`[${shell}] a task run is unchanged: 7.4's new call answers not-a-general-bug and the subject still reads "registry ticked"`, () => {
+    const s = scratch();
+    try {
+      tick(s);
+      const r = runBlock(shell, s, stage74Block());
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      assert.equal(payload(r).reason, "not-a-general-bug");
+      const c = runBlock(shell, s, sixABlock());
+      assert.equal(c.status, 0, c.stdout + c.stderr);
+      assert.match(subject(s), /accept — DoD, sprint review; registry ticked$/);
+    } finally {
+      rmSync(s.dir, { recursive: true, force: true });
+    }
+  });
+
+  // Mutations: each change the task makes is removed in turn, and the case above that holds it goes red.
+  test(`[${shell}] control — without the 7.4 block the commit carries the stale row (the defect bug 26 shipped)`, () => {
+    const b = bugScratch();
+    try {
+      const c = runBug(shell, b, sixABlock("bug.90", "bug"));
+      assert.equal(c.status, 0, c.stdout + c.stderr);
+      assert.match(headRow(b, 90), /\| reopened \|/, "the row lags the file");
+    } finally {
+      rmSync(b.dir, { recursive: true, force: true });
+    }
+  });
+
+  test(`[${shell}] control — without the bug registry in 6a's EXPECTED, the staged row reads as "5c review carried"`, () => {
+    const mutated = SKILL.replace(
+      / docs\/tasks\/task-registry\.md docs\/bugs\/bug-registry\.md \$\{AC_RECORD/,
+      " docs/tasks/task-registry.md ${AC_RECORD",
+    );
+    assert.notEqual(mutated, SKILL, "6a's EXPECTED names the bug registry");
+    const b = bugScratch();
+    try {
+      assert.equal(runBug(shell, b, stage74Block()).status, 0);
+      const c = runBug(shell, b, sixABlock("bug.90", "bug", mutated));
+      assert.equal(c.status, 0, c.stdout + c.stderr);
+      assert.match(subject(b), /5c review carried/);
+    } finally {
+      rmSync(b.dir, { recursive: true, force: true });
     }
   });
 }

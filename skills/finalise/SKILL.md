@@ -108,10 +108,10 @@ apply to a bug?" a lookup instead of a judgement.
 | `frontmatter-accepted` | Step 7.2 — `status: accepted` | run | **skip** — `accepted` is not a bug status; develop-bug Part B writes `closed` |
 | `change-log-row` | Step 7.3 — Change Log acceptance row | run | **skip — forbidden** — bug reports never carry a Change Log (`references/document-change-log.md` §Exclusions) |
 | `status-history-row` | Step 7.3 — Status History row | — | run — `references/status-history.js`, the bug counterpart of `change-log.js` |
-| `registry-tick` | Step 7.4 — task registry tick | run | run — called unconditionally; answers `not-a-task` and writes nothing |
+| `registry-tick` | Step 7.4 — task registry tick | run | run — both calls unconditionally; the tick answers `not-a-task`, and `--bug-status --stage` stages a general bug's row at the file's status |
 | `body-dod-section` | Step 7.4–7.5 — DoD section in the document body | run | **skip** — the bug's closing record is `## Resolution Summary`, written by develop-bug Part B |
 | `sprint-review` | Step 7.6 — sprint review summary | run | **skip** — a bug fix is reported through its Resolution Summary and the registry |
-| `acceptance-commit` | Step 7.6a — acceptance commit + push | run | run — stages the DoD file and the bug report (its Status History row); no sprint review |
+| `acceptance-commit` | Step 7.6a — acceptance commit + push | run | run — stages the DoD file and the bug report (its Status History row), and carries the general bug's registry row staged at 7.4; no sprint review |
 | `pushed-assertions` | Step 7.6b — tracked-and-pushed | run | run — the DoD file and the bug report; no `status: accepted` assertion |
 | `ci-reading-2` | Step 7.6c — CI reading 2 | run | run |
 | `pr-comment` | Step 7.7 — canonical PR comment | run | run — `DOD_PATH` on `${STEM}`, `FINAL_GATE` from the verify-loop verdict |
@@ -2134,9 +2134,32 @@ If all DoD criteria are met, finalize the running summary, update the story/task
    why this is stated rather than left implied. The CLI takes no mode flag, and a test pins its whole
    argument surface so one cannot be added without that decision being made deliberately.
 
-   **Bug mode (`registry-tick`):** run — call it exactly as above, unconditionally. It reads the
-   document's own kind and answers `not-a-task` without touching any registry; the bug registry (or
-   the parent story/task's Bug Reports table) is written by develop-bug Part B3, not here.
+   **Then stage a general bug's registry row** (task 359) — also unconditionally, for every kind:
+
+   ```bash
+   # --- 7.4 bug registry stage (task 359) ---
+   # Called unconditionally, like the tick above: the engine reads the document's own kind. For a
+   # general bug (bug.{N}.…) it copies the status the file ALREADY has into its row of
+   # docs/bugs/bug-registry.md and stages that one row, so 6a's commit carries the report and its
+   # row together. It never decides a status: develop-bug Step 7 Part B still writes `closed`.
+   # A story, task, or story/task bug answers not-a-general-bug and writes nothing.
+   node .agents/skills/finalise/references/registry-tick.js --bug-status --stage \
+     --file "{document-path}" --json
+   ```
+
+   A general bug's status lives twice: in the file and in its registry row.
+   `bug-registry-drift.test.mjs` fails any commit where the two disagree. develop-bug and `/qa-fix`
+   mirror the row into the working tree at every status write, but nothing committed the row with
+   the report. Bug 26's acceptance commit shipped the report at `ready-for-qa` and the row at
+   `reopened`, and CI reading 2 went red (obs #240). Read `reason`: `mirrored` and `already` for a
+   general bug, `not-a-general-bug` for everything else. The `stageReason` rule is the task tick's
+   rule above: `staged` / `already-staged` / `not-attempted` need nothing, and any other value is
+   logged verbatim in the DoD file's Step 5, with the row committed by hand. Every outcome exits 0.
+
+   **Bug mode (`registry-tick`):** run — both calls above, exactly as written and unconditionally.
+   The tick answers `not-a-task` and touches no registry. The `--bug-status --stage` call stages a
+   general bug's row at the status the file already has. develop-bug Part B still owns the `closed`
+   write and the parent story/task's Bug Reports table.
 
 4. **Add DoD Verification Section to Document Body:**
    - Add a "## Definition of Done - PASSED ✅" section to the document
@@ -2277,9 +2300,10 @@ standalone.
      [ -n "$SEC_PATH" ] && ADD_PATHS+=("$SEC_PATH")
    done < <(find "{document-directory}" -maxdepth 1 -name "${STEM}.dod.${DOD_NUM}.security.*" 2>/dev/null | sort)
    # --- acceptance artefacts resolved (the executed test slices to here) ---
-   # The task registry is NOT added here. Step 7.4's `registry-tick.js --stage` already put this
-   # task's row in the index, so a parallel session's uncommitted row or counter bump in the same
-   # file stays out of this commit (obs #127, task 245). A whole-file add would sweep it in.
+   # No registry is added here. Step 7.4's `registry-tick.js --stage` already put this task's row
+   # in the index (and, for a general bug, `--bug-status --stage` its bug-registry row), so a
+   # parallel session's uncommitted row or counter bump in the same file stays out of this commit
+   # (obs #127, task 245, task 359). A whole-file add would sweep it in.
    # Read the add's exit code. A failed add — bash: "pathspec did not match" (128) — leaves the
    # index clean, and the idempotency guard below would then read that as "already committed"
    # and push nothing (task.115 5c pass 2, CR-1). The DoD path above is already resolved and
@@ -2308,13 +2332,16 @@ standalone.
    # turned that refusal into a PASS gate over an unpushed working tree. Read the exit code.
    # The suffix is keyed on the registry being STAGED, not on the file existing — a story run in
    # a repo that keeps a task registry would otherwise claim a tick it did not make.
-   REG_SUFFIX=$(git diff --cached --quiet -- docs/tasks/task-registry.md 2>/dev/null || echo '; registry ticked')
+   # A bug run's staged row is the bug registry's (7.4, task 359): it says so, and it is not 5c's.
+   REG_SUFFIX=""
+   git diff --cached --quiet -- docs/tasks/task-registry.md 2>/dev/null || REG_SUFFIX='; registry ticked'
+   git diff --cached --quiet -- docs/bugs/bug-registry.md 2>/dev/null || REG_SUFFIX="${REG_SUFFIX:-; registry mirrored}"
    # Anything staged beyond the acceptance artefacts and the registry is 5c's carried set (or, in a
    # standalone run, whatever the operator staged by hand — the suffix then says so truthfully).
    # git spells the artefacts' names on both sides: a pathspec diff over ADD_PATHS normalises an
    # absolute, `./`-prefixed or doubled-slash path to the name the full list prints, where a string
    # comparison read every artefact as carried (task.173 QA-1, CR-4).
-   EXPECTED=$(git -c core.quotePath=false diff --cached --name-only -- "${ADD_PATHS[@]}" docs/tasks/task-registry.md ${AC_RECORD:+"$AC_RECORD"})
+   EXPECTED=$(git -c core.quotePath=false diff --cached --name-only -- "${ADD_PATHS[@]}" docs/tasks/task-registry.md docs/bugs/bug-registry.md ${AC_RECORD:+"$AC_RECORD"})
    CARRIED=$(git -c core.quotePath=false diff --cached --name-only \
      | grep -vxF -f <(printf '%s\n' "$EXPECTED") || true)
    CARRY_SUFFIX=""
@@ -2371,8 +2398,10 @@ standalone.
    the block): `STEM` is the bug prefix (`bug.13`, `story.1.7.4.bug.4`, `task.67.bug.3`), the
    `git add` names **the bug report** (it carries the Status History row from 7.3) and **the DoD
    file** only — no `sprint-review-summary.md` — and the commit message is
-   `docs(${STEM}): DoD verified — finalise --bug`. The registry check is a no-op because the tick
-   answered `not-a-task`. Nothing here is an instruction to edit the block: it ran verbatim in
+   `docs(${STEM}): DoD verified — finalise --bug`. 6a adds no registry file. For a general bug, 7.4's
+   `--bug-status --stage` call has already staged its bug-registry row, so the commit carries the
+   report and its row together. The subject then ends `; registry mirrored`, never
+   `; 5c review carried` (task 359). Nothing here is an instruction to edit the block: it ran verbatim in
    task mode only until TASK-125-BUG-16 moved the bug list from this note into the block.
 
    **Post-merge route (task 272; every kind since task 357).** When a work item is finalised after
@@ -3314,6 +3343,7 @@ standalone.
 
 - [ ] Running summary file finalized — `## Verification Complete` appended with `**Final Status:** ✅ ACCEPTED`, and that is the file's only status line (the header carries none)
 - [ ] Story frontmatter updated: `status: accepted`, `updated`, `completed_date`, `pr_number`
+- [ ] Every kind: 7.4's `registry-tick.js --bug-status --stage` ran — `mirrored` / `already` for a general bug, `not-a-general-bug` otherwise; a `stageReason` other than `staged` / `already-staged` / `not-attempted` is logged in the DoD file and the bug-registry row committed by hand (task 359)
 - [ ] Task only: registry row ticked — `registry-tick.js --stage` reported `ticked` / `already` / `no-registry` with `stageReason` `staged` / `already-staged` (any other `stageReason` is logged in the DoD file and the row committed by hand; a `no-row`, `row-malformed`, `ambiguous-row` or `engine-unavailable` needs a manual tick before merge, or CI's drift check fails); with `statusIcons` configured, an `icon` of `unmapped`, `no-column` or `ambiguous` needs the icon fixed by hand
 - [ ] DoD PASSED section added to story document body
 - [ ] Running summary referenced in DoD section
