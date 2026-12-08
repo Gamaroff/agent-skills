@@ -338,24 +338,24 @@ Revert the PR; both paths return to today's fail-closed answers.
 
 ## QA Testing Results
 
-**QA Status**: CONCERNS
+**QA Status**: PASS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-08
-**Quality Score**: 80/100
-**Gate Decision**: CONCERNS
+**Quality Score**: 100/100
+**Gate Decision**: PASS
 
 ### QA Report
-- **Full Report**: [task.357.qa.2.finalise-merged-pr-ci-and-body-rung.md](./task.357.qa.2.finalise-merged-pr-ci-and-body-rung.md)
-- **Gate File**: [task.357.gate.2.finalise-merged-pr-ci-and-body-rung.yml](./task.357.gate.2.finalise-merged-pr-ci-and-body-rung.yml)
+- **Full Report**: [task.357.qa.3.finalise-merged-pr-ci-and-body-rung.md](./task.357.qa.3.finalise-merged-pr-ci-and-body-rung.md)
+- **Gate File**: [task.357.gate.3.finalise-merged-pr-ci-and-body-rung.yml](./task.357.gate.3.finalise-merged-pr-ci-and-body-rung.yml)
 
 ### Test Coverage Summary
 - **Tests Executed**: 107
 - **Phases Verified**: 2/2
 - **Critical Issues**: 0
-- **NFR Status**: Security: CONCERNS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-Cycle 1's T357-QA-1 and T357-QA-2 are fixed (probe: 30 executed, `engages`). New: T357-QA-3 (medium), where Step 7 labels an unbound `CI_HEAD_2` as the merge commit; and T357-QA-4 (low), where the poll's `--commit` hash check is line-oriented.
+All four QA findings (T357-QA-1 to T357-QA-4) are fixed and mutation-proven. Cycle 3 left one low-confidence edge and one cleanup as advisory follow-ups.
 
 <!-- change-log-start -->
 ## Change Log
@@ -371,5 +371,6 @@ Cycle 1's T357-QA-1 and T357-QA-2 are fixed (probe: 30 executed, `engages`). New
 | 2026-12-08 |  | QA findings fixed — merge-commit hash check + probe (T357-QA-1, T357-QA-2), 1 iteration | qa-fix |
 | 2026-12-08 |  | QA gate CONCERNS (80/100) — 2 findings | qa-task |
 | 2026-12-08 |  | QA findings fixed — Step 7 binds the merge-commit head; whole-value `--commit` check (T357-QA-3, T357-QA-4), 1 iteration | qa-fix |
+| 2026-12-08 |  | QA gate PASS (100/100) — 0 findings | qa-task |
 <!-- change-log-end -->
 

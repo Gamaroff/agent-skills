@@ -1,0 +1,75 @@
+schema: 2
+task: 'task.357.finalise-merged-pr-ci-and-body-rung'
+task_title: 'finalise on an already-merged PR: CI reading 2 and the resolver body rung'
+gate: PASS
+status_reason: 'T357-QA-3 and T357-QA-4 are fixed and mutation-proven; the scoped cycle 3 review found one low-confidence edge and one cleanup, both advisory. The boundary probe engages over 30 cases with 0 escaped.'
+reviewer: 'QA Engineer'
+head: '2a7931d76506c002b3d581f141c17d00e57b02a9'
+updated: '2026-12-08T09:40:41Z'
+
+top_issues: []
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 107
+  phases_verified: 2/2
+  trace:
+    phases_covered: [1, 2]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 30
+    escaped: 0
+    boundary: true
+    boundary_signals: ["never", "refuses"]
+    notes: 'pr_read_merge_commit_ok probed (task.357.qa.3.security.run.json): 30 executed, engages, 0 escaped. The poll --commit check is now whole-value (T357-QA-4 fixed; six refused shapes tested).'
+  performance:
+    status: PASS
+    notes: 'One extra gh graphql call per poll sample in merged mode; no change on the open path.'
+  reliability:
+    status: PASS
+    notes: 'Step 7 merged branch now HALTs when 6c head file is missing or names the acceptance commit.'
+  maintainability:
+    status: PASS
+    notes: 'The poll keeps an inline copy of the hash predicate (CR-2, advisory cleanup).'
+
+criteria_drift:
+  reason: drift
+  base: reviewed-blob
+  changed:
+    - id: '#4'
+      kind: appended
+      approved: false
+      relaxes: false
+      relaxes_reason: 'An evidence note naming how the HALT is evidenced (6c table plus poll results); the bound that NONE and FAILURE halt is unchanged.'
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'Cycle 3 CR-1 (low confidence): Step 7 merged guard does not require a non-empty CI_ACCEPT_HEAD nor compare CI_MERGED_PR with this run PR; 6c always writes both fields, so no writer produces the shape today.'
+      refs: ['skills/finalise/SKILL.md']
+      remedy: unverified
+    - action: 'Cycle 3 CR-2 (cleanup): finalise-ci-poll.sh --commit repeats pr_read_merge_commit_ok inline; source pr-read.sh before argument parsing or share a helper.'
+      refs: ['shared/resources/finalise-ci-poll.sh', 'shared/resources/pr-read.sh']
+      remedy: unverified
+    - action: 'Carried from gate 2 CR-2 (medium confidence, not reproduced): on an epic/* base the merged arm can confirm while 6a diverts only develop|main|master.'
+      refs: ['shared/resources/resolve-pr-number.sh', 'skills/finalise/SKILL.md']
+      remedy: unverified
+    - action: 'Carried: record the accepted check count in the merged reading-2 line, or set a non-zero floor.'
+      refs: ['shared/resources/finalise-ci-poll.sh']
+      remedy: unverified
+    - action: 'Carried from qa-fix cycle 1: finalise-diff.sh feeds PR_READ_MERGE_COMMIT to rev-parse without pr_read_merge_commit_ok (guarded by its second-parent check).'
+      refs: ['shared/resources/finalise-diff.sh']
+      remedy: unverified
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []
