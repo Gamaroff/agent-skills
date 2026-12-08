@@ -176,7 +176,11 @@ test("scope: a prior CI-state criterion — deferred or already resolved — is 
     "commit.gpgsign=false",
   ];
   const git = (...a) =>
-    execFileSync("git", [...GIT, ...a], { cwd: dir, encoding: "utf8" }).trim();
+    execFileSync("git", [...GIT, ...a], {
+      cwd: dir,
+      encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
+    }).trim();
   try {
     git("init", "-q", "-b", "main");
     const doc = [

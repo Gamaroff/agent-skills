@@ -794,6 +794,7 @@ function gitCommitState(root) {
   const seen = new Map();
   const git = (args) =>
     execFileSync("git", ["-C", root, ...args], {
+      maxBuffer: 256 * 1024 * 1024,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
       // A partial clone would fetch a missing object over the network; a hung git must not hang
@@ -1092,7 +1093,11 @@ function cmdChangedRuns(opts) {
         "--",
         join(opts.registryDir, "runs"),
       ],
-      { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+      {
+        maxBuffer: 256 * 1024 * 1024,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+      },
     );
   } catch (e) {
     die(

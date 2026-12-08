@@ -200,7 +200,11 @@ test("the population command returns exactly the 4 hand-authored restating files
       fs.writeFileSync(path.join(repo, rel), body);
     }
     const git = (...args) =>
-      execFileSync("git", args, { cwd: repo, encoding: "utf8" });
+      execFileSync("git", args, {
+        maxBuffer: 256 * 1024 * 1024,
+        cwd: repo,
+        encoding: "utf8",
+      });
     git("init", "-q");
     git("add", ".");
 

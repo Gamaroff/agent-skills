@@ -462,7 +462,7 @@ test("CATEGORIES is review-pr's six tokens", () => {
   const reviewPr = execFileSync(
     "git",
     ["show", "HEAD:skills/review-pr/SKILL.md"],
-    { cwd: ROOT, encoding: "utf8" },
+    { cwd: ROOT, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
   );
   assert.match(
     reviewPr,
@@ -561,6 +561,7 @@ test("corpus: every tracked *.pr-review.*.md reads, with at least one 1 and one 
   const files = execFileSync("git", ["ls-files", "*pr-review.*.md"], {
     cwd: ROOT,
     encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
   })
     .split("\n")
     .filter(Boolean);

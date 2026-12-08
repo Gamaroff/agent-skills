@@ -31,6 +31,7 @@ const BUNDLED_RE = /^skills\/[^/]+\/references\//;
 
 function testSources() {
   return execFileSync("git", ["ls-files", "-z"], {
+    maxBuffer: 256 * 1024 * 1024,
     cwd: REPO,
     encoding: "utf8",
   })

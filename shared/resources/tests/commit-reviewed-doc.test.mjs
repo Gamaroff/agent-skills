@@ -45,7 +45,11 @@ function fixture(t, { committedDoc = false, stamp = true } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "commit-reviewed-doc-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const g = (...a) => {
-    const r = spawnSync("git", a, { cwd: dir, encoding: "utf8" });
+    const r = spawnSync("git", a, {
+      cwd: dir,
+      encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
+    });
     assert.equal(r.status, 0, `git ${a.join(" ")}: ${r.stderr}`);
     return r.stdout.trim();
   };
@@ -402,7 +406,11 @@ for (const shell of SHELLS) {
   test(`[${shell}] the Step 2 block, extracted from the shipped document, commits the document and report`, (t) => {
     const root = makeConsumerRoot(REPO_ROOT, "commit-reviewed-doc-block-");
     const g = (...a) => {
-      const r = spawnSync("git", a, { cwd: root, encoding: "utf8" });
+      const r = spawnSync("git", a, {
+        cwd: root,
+        encoding: "utf8",
+        maxBuffer: 256 * 1024 * 1024,
+      });
       assert.equal(r.status, 0, `git ${a.join(" ")}: ${r.stderr}`);
       return r.stdout.trim();
     };

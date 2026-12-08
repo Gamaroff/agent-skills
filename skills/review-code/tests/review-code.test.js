@@ -679,6 +679,7 @@ test("task.217: Step 5 skips a finding whose working tree differs from the tree 
   try {
     const git = (...a) =>
       execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...a], {
+        maxBuffer: 256 * 1024 * 1024,
         cwd: dir,
         stdio: "ignore",
       });

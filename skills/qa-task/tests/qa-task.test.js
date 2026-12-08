@@ -302,7 +302,12 @@ function runPrCheck(md, vcs) {
     );
     const work = path.join(dir, "work");
     fs.mkdirSync(work);
-    const git = (...a) => spawnSync("git", a, { cwd: work, encoding: "utf8" });
+    const git = (...a) =>
+      spawnSync("git", a, {
+        maxBuffer: 256 * 1024 * 1024,
+        cwd: work,
+        encoding: "utf8",
+      });
     git("init", "-q", "-b", "feature/x");
     git("remote", "add", "origin", "git@bitbucket.org:ws/repo.git");
     const code = blockAfter(md, "### PR Existence Check")

@@ -96,7 +96,11 @@ const GIT_ID = [
 ];
 
 function git(cwd, ...args) {
-  const r = spawnSync("git", [...GIT_ID, ...args], { cwd, encoding: "utf-8" });
+  const r = spawnSync("git", [...GIT_ID, ...args], {
+    maxBuffer: 256 * 1024 * 1024,
+    cwd,
+    encoding: "utf-8",
+  });
   assert.equal(r.status, 0, `git ${args.join(" ")} failed:\n${r.stderr}`);
   return r.stdout.trim();
 }

@@ -426,6 +426,7 @@ async function stepBlock(src) {
 
 function git(cwd, ...args) {
   const r = spawnSync("git", args, {
+    maxBuffer: 256 * 1024 * 1024,
     cwd,
     encoding: "utf8",
     env: {

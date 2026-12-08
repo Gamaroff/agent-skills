@@ -99,6 +99,7 @@ function consumerRepo(skill, mutate) {
     );
   const git = (...args) =>
     spawnSync("git", ["-c", "user.email=a@b", "-c", "user.name=a", ...args], {
+      maxBuffer: 256 * 1024 * 1024,
       cwd: root,
     });
   git("init", "-q");

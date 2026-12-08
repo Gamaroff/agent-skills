@@ -57,6 +57,7 @@ function run(cmd, args, { cwd, env = ENV, input } = {}) {
       input,
       encoding: "utf8",
       timeout: BUDGET.timeoutMs,
+      maxBuffer: 256 * 1024 * 1024,
     });
     if (!neverRan(r)) return r;
   }
@@ -67,7 +68,13 @@ const git = (cwd, ...args) =>
   execFileSync(
     "git",
     ["-c", "maintenance.auto=false", "-c", "gc.auto=0", ...args],
-    { cwd, env: ENV, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+    {
+      cwd,
+      env: ENV,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      maxBuffer: 256 * 1024 * 1024,
+    },
   ).trim();
 
 const DOCS_CONFIG =

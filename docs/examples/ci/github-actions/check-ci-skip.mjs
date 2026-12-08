@@ -1151,7 +1151,11 @@ function buildRepo(dir, workflow, classifierSrc, extra) {
     ["init", "-q"],
     ["add", "-A"],
   ]) {
-    const r = spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+    const r = spawnSync("git", args, {
+      cwd: dir,
+      encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
+    });
     if (r.status !== 0)
       throw new Unreadable(
         `self-test: git ${args.join(" ")} failed: ${r.stderr}`,

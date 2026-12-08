@@ -124,7 +124,7 @@ function liveSources(root = REPO_ROOT) {
   const listed = execFileSync(
     "git",
     ["ls-files", "-z", "--", "shared/resources", "skills"],
-    { cwd: root, encoding: "utf-8" },
+    { maxBuffer: 256 * 1024 * 1024, cwd: root, encoding: "utf-8" },
   )
     .split("\0")
     .filter(Boolean);

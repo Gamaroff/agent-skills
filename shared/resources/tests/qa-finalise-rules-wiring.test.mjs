@@ -83,6 +83,7 @@ function consumer(
     execFileSync("git", ["-c", "user.email=a@b", "-c", "user.name=a", ...a], {
       cwd: root,
       encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
     });
   git("init", "-q");
   fs.cpSync(
@@ -284,6 +285,7 @@ test("the quantifier rule has one home, finalise-dod-ac-prompt.md, and both QA s
     {
       cwd: REPO,
       encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
     },
   )
     .trim()

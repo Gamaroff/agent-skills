@@ -883,7 +883,11 @@ test("the develop-story TABLES in the step-2 resource are untouched by this chan
         "show",
         "origin/develop:shared/resources/develop-pipeline-step-2-review.md",
       ],
-      { cwd: join(__dirname, "..", ".."), encoding: "utf8" },
+      {
+        cwd: join(__dirname, "..", ".."),
+        encoding: "utf8",
+        maxBuffer: 256 * 1024 * 1024,
+      },
     );
   } catch {
     return; // no origin/develop here (shallow clone, fork) — nothing to compare against

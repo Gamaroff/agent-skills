@@ -116,6 +116,7 @@ function scan(text) {
 
 function population() {
   const files = execFileSync("git", ["ls-files", "-z"], {
+    maxBuffer: 256 * 1024 * 1024,
     cwd: ROOT,
     encoding: "utf8",
   })

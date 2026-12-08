@@ -573,7 +573,11 @@ test("mutation-proved: the red marker must be TIED to the named test, not anywhe
 test("--git-base: the record must agree with git, and the licence is refused on a forecast (BUG-6)", () => {
   const repo = mkdtempSync(join(tmpdir(), "fix-recheck-git-"));
   const g = (...args) =>
-    spawnSync("git", args, { cwd: repo, encoding: "utf8" });
+    spawnSync("git", args, {
+      cwd: repo,
+      encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
+    });
   try {
     g("init", "-q");
     g("config", "user.email", "t@example.com");

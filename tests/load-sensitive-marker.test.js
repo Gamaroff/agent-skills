@@ -52,6 +52,7 @@ function gitGrep(args) {
     "git",
     ["grep", "--untracked", ...args, "--", ...PATHSPEC],
     {
+      maxBuffer: 256 * 1024 * 1024,
       cwd: REPO,
       encoding: "utf8",
     },

@@ -213,7 +213,10 @@ test("entity: a cases file that came back escaped is refused too", () =>
 test("reuse: an unchanged plan is reusable; a changed cases byte, a changed engine path or an inline case is not", () =>
   withDir(async (dir, work) => {
     const git = (...a) =>
-      spawnSync("git", ["-C", dir, ...a], { encoding: "utf8" });
+      spawnSync("git", ["-C", dir, ...a], {
+        encoding: "utf8",
+        maxBuffer: 256 * 1024 * 1024,
+      });
     git("init", "-q", "-b", "main");
     git("config", "user.email", "t@example.com");
     git("config", "user.name", "t");
@@ -435,6 +438,7 @@ test("cases_file shape: over the committed plans, only task.304's names a bad sh
     ["-C", root, "ls-files", "docs/**/*.security.plan.json"],
     {
       encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
     },
   );
   assert.equal(ls.status, 0, ls.stderr);
@@ -539,7 +543,10 @@ test("reuse block: it binds STEM, DOD_N and DOC_DIR itself, so it runs in a fres
   const { work } = fixtureRepo();
   write(work, "lib/x.js", "export const a = 1;\n");
   const git = (...a) =>
-    spawnSync("git", ["-C", work, ...a], { encoding: "utf8" });
+    spawnSync("git", ["-C", work, ...a], {
+      encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
+    });
   git("add", "-A");
   git(
     "-c",

@@ -274,6 +274,7 @@ function checkTree({ root, rev, index }, exec = execFileSync) {
       cwd: absRoot,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
+      maxBuffer: 256 * 1024 * 1024,
     }).trim();
   if (index) {
     let inside = "";

@@ -89,6 +89,7 @@ const ALLOWED = new Map([
 
 function readers() {
   const out = execFileSync("git", ["ls-files", "-z", "--", "tests"], {
+    maxBuffer: 256 * 1024 * 1024,
     cwd: REPO_ROOT,
     encoding: "utf8",
   });

@@ -3061,7 +3061,12 @@ function gitCorpus() {
         "commit.gpgsign=false",
         ...a,
       ],
-      { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+      {
+        cwd: root,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        maxBuffer: 256 * 1024 * 1024,
+      },
     );
   git("init", "-q");
   git("commit", "-q", "--allow-empty", "-m", "fixture");
@@ -3712,7 +3717,7 @@ test("SKILL.md Step 5's staging block lists exactly the tracked run files a run 
         "commit.gpgsign=false",
         ...a,
       ],
-      { cwd: root, encoding: "utf8" },
+      { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
     );
   writeRun(root, "runs/A.4/2026-10-15-lan.md", [
     "| 1 | /a | x | Minor | note |",
@@ -3760,7 +3765,7 @@ test("CLI: --changed-runs lists the edited run files under the registry it is gi
         "commit.gpgsign=false",
         ...a,
       ],
-      { cwd: root, encoding: "utf8" },
+      { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
     );
   const REGISTRY = "quality/uat/uat-registry.md";
   const put = (rel, text) => {

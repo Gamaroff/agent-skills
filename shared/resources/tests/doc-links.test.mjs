@@ -355,6 +355,7 @@ function workItemDocs() {
     {
       cwd: REPO_ROOT,
       encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
     },
   )
     .split("\0")
@@ -430,7 +431,7 @@ function artifactDocs() {
   return execFileSync(
     "git",
     ["ls-files", "-z", "--", "docs/tasks", "docs/prd", "docs/development"],
-    { cwd: REPO_ROOT, encoding: "utf8" },
+    { cwd: REPO_ROOT, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
   )
     .split("\0")
     .filter(
@@ -520,6 +521,7 @@ test("corpus: every fragment in a tracked Markdown file names a heading or expli
   const files = execFileSync("git", ["ls-files", "-z", "--", "*.md"], {
     cwd: REPO_ROOT,
     encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
   })
     .split("\0")
     .filter(Boolean);
@@ -678,7 +680,11 @@ test("anchors: a tracked symlink is read through to its target — a live fragme
     execFileSync("git", ["add", "-A"], { cwd: dir });
     // The premise: the index blob of a symlink is its target path, not text.
     assert.equal(
-      execFileSync("git", ["show", ":link.md"], { cwd: dir, encoding: "utf8" }),
+      execFileSync("git", ["show", ":link.md"], {
+        cwd: dir,
+        encoding: "utf8",
+        maxBuffer: 256 * 1024 * 1024,
+      }),
       "sub/real.md",
     );
     const r = checkDocument("a.md", { root: dir });

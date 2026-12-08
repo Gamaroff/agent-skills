@@ -47,6 +47,7 @@ function trackedPopulation() {
     {
       cwd: REPO_ROOT,
       encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
     },
   );
   return out

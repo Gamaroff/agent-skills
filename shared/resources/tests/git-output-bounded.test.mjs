@@ -9,21 +9,23 @@
 // Two checks, because each catches what the other cannot:
 //   1. Behaviour — a real repository whose index lists more than 1 MiB of paths, read through the
 //      exported functions that list it.
-//   2. A guard — every git call in shared/resources either sets `maxBuffer` or runs a subcommand
-//      whose output is bounded by construction. The guard's scanner is calibrated on fixtures
-//      first: a guard that has not caught a known-bad call proves nothing.
+//   2. A guard — every DIRECT git call (`execFileSync` / `spawnSync` / `execFile` / `spawn` with a
+//      literal "git" first argument, or the shell form of `execSync` / `exec`) in every tracked
+//      script either sets `maxBuffer` or runs a subcommand whose output is bounded by construction
+//      (bug 26 widened it from the top level of this directory). The guard's scanner is calibrated
+//      on fixtures first: a guard that has not caught a known-bad call proves nothing.
+//
+// NOT covered: a git call routed through a wrapper whose command is a variable — an injected
+// `exec("git", …)` / `sh("git", …)` whose definition is `spawnSync(cmd, args, …)`. The scanner sees
+// the caller, not the definition, and a sync spawn of a non-literal command is not checked at all
+// (git or not). Bug 26 bounded the wrapper definitions it found by hand; the population check is
+// observation #239's follow-up.
 
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { spawnSync } from "node:child_process";
-import {
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -219,11 +221,34 @@ function callText(src, open) {
   return src.slice(open);
 }
 
+// The two direct-call shapes. No `g` flag: each scan builds its own global RegExp from `.source`,
+// so no `lastIndex` is shared between callers.
+const ARGV_CALL =
+  /\b(execFileSync|spawnSync|execFile|spawn)\(\s*["']git["']\s*,/;
+const SHELL_CALL = /\b(execSync|exec)\(\s*[`"']git\s/;
+
+/** True when the match at `index` sits on a comment line: prose, not a call. */
+function onCommentLine(src, index) {
+  const lineStart = src.lastIndexOf("\n", index) + 1;
+  return /\/\/|^\s*\*|^\s*\/\*/.test(src.slice(lineStart, index));
+}
+
+/** How many direct git calls the scanner recognises in `src`, bounded or not. */
+export function directGitCallCount(src) {
+  let n = 0;
+  for (const re of [ARGV_CALL, SHELL_CALL]) {
+    const g = new RegExp(re.source, "g");
+    let m;
+    while ((m = g.exec(src))) if (!onCommentLine(src, m.index)) n++;
+  }
+  return n;
+}
+
 /** Every git call in `src` that can print without bound and sets no `maxBuffer`: `[{ line, call }]`. */
 export function unboundedGitCalls(src) {
   const found = [];
-  const argv = /\b(execFileSync|spawnSync|execFile|spawn)\(\s*["']git["']\s*,/g;
-  const shell = /\b(execSync|exec)\(\s*[`"']git\s/g;
+  const argv = new RegExp(ARGV_CALL.source, "g");
+  const shell = new RegExp(SHELL_CALL.source, "g");
   for (const [re, shape] of [
     [argv, "argv"],
     [shell, "shell"],
@@ -232,8 +257,7 @@ export function unboundedGitCalls(src) {
     while ((m = re.exec(src))) {
       // A match on a comment line is prose, not a call. Only comments are skipped: a string or a
       // regex literal could hide a real call, so those stay flagged (the guard errs toward red).
-      const lineStart = src.lastIndexOf("\n", m.index) + 1;
-      if (/\/\/|^\s*\*|^\s*\/\*/.test(src.slice(lineStart, m.index))) continue;
+      if (onCommentLine(src, m.index)) continue;
       const open = m.index + m[0].indexOf("(");
       const call = callText(src, open);
       if (/\bmaxBuffer\b/.test(call)) continue;
@@ -277,21 +301,103 @@ test("guard calibration: the scanner flags a known-bad call and passes the bound
   );
 });
 
-test("every git call in shared/resources sets maxBuffer, or runs a bounded subcommand", () => {
-  const files = readdirSync(RES).filter((f) => /\.(js|mjs)$/.test(f));
-  assert.ok(
-    files.length > 50,
-    `scanned ${files.length} files: the directory read failed`,
+// The population is every tracked script in the repository, not one directory (bug 26). Task 351
+// scanned only the top level of shared/resources/, so the same unbounded `git ls-files` calls in
+// tests/, evals/, scripts/ and this tests directory were never seen, and they failed CI with
+// ENOBUFS the day the tracked-file list passed 1 MiB.
+const REPO = join(RES, "..", "..");
+
+/** Files the guard does not scan, each with the reason. A file here is never silently clean. */
+const NOT_SCANNED = new Map([
+  [
+    "shared/resources/tests/git-output-bounded.test.mjs",
+    "this guard: its calibration fixtures and its ENOBUFS premise test are unbounded on purpose",
+  ],
+]);
+
+/**
+ * A bundled copy: `skills/<skill>/references/<tail>` whose `<tail>` exists as
+ * the same `<tail>` under the shared source root. The source is scanned; its copies would only repeat it. A file under a
+ * `references/` directory with no shared source is hand-written (loop-supervisor's), and is scanned.
+ */
+function isBundledCopy(f, tracked) {
+  const m = /^skills\/[^/]+\/references\/(.+)$/.exec(f);
+  return m !== null && tracked.has(`shared/resources/${m[1]}`);
+}
+
+/** Every tracked script the guard owns: sources, never the bundler's `references/` copies. */
+function population() {
+  const out = execFileSync(
+    "git",
+    ["ls-files", "-z", "--", "*.js", "*.mjs", "*.cjs"],
+    {
+      cwd: REPO,
+      encoding: "utf8",
+      maxBuffer: 256 * ONE_MIB,
+    },
   );
+  const tracked = new Set(out.split("\0").filter(Boolean));
+  return [...tracked]
+    .filter((f) => !isBundledCopy(f, tracked))
+    .filter((f) => !NOT_SCANNED.has(f));
+}
+
+test("every git call in a tracked script sets maxBuffer, or runs a bounded subcommand", () => {
+  const files = population();
+  // relationship-assertion-lint: allow — a listing-sanity floor on the file count, not a row mapping; every file is then scanned by the same rule below, and the directory list is a reach probe
+  assert.ok(
+    files.length > 400,
+    `scanned ${files.length} files: the listing failed or the scope collapsed`,
+  );
+  // Non-vacuity: the population reaches past shared/resources/, which is the gap bug 26 was, and
+  // keeps the hand-written sources that happen to live under a `references/` directory.
+  for (const dir of [
+    "tests/",
+    "evals/",
+    "scripts/",
+    "shared/resources/tests/",
+    "skills/loop-supervisor/references/",
+  ]) {
+    assert.ok(
+      files.some((f) => f.startsWith(dir)),
+      `no scanned file under ${dir}: the population no longer covers it`,
+    );
+  }
   const offenders = [];
+  let matched = 0;
   for (const f of files) {
-    for (const o of unboundedGitCalls(readFileSync(join(RES, f), "utf8"))) {
+    const src = readFileSync(join(REPO, f), "utf8");
+    matched += directGitCallCount(src);
+    for (const o of unboundedGitCalls(src)) {
       offenders.push(`${f}:${o.line}  ${o.call}`);
     }
   }
+  // Non-vacuity on the matcher, not only the file list: a scanner that stops recognising the
+  // call shapes the tree actually uses finds zero offenders and would pass. 274 direct calls were
+  // matched when this floor was set (2026-12-08); the floor sits well below that.
+  assert.ok(
+    matched > 200,
+    `the scanner matched only ${matched} direct git calls across ${files.length} files: its patterns no longer see the tree`,
+  );
   assert.deepEqual(
     offenders,
     [],
     "these git calls cap their output at Node's 1 MiB default; add `maxBuffer` (bounded, e.g. 256 MiB)",
   );
+});
+
+test("every NOT_SCANNED entry names a tracked file and gives a reason", () => {
+  const tracked = new Set(
+    execFileSync("git", ["ls-files", "-z"], {
+      cwd: REPO,
+      encoding: "utf8",
+      maxBuffer: 256 * ONE_MIB,
+    })
+      .split("\0")
+      .filter(Boolean),
+  );
+  for (const [f, why] of NOT_SCANNED) {
+    assert.ok(tracked.has(f), `NOT_SCANNED names ${f}, which is not tracked`);
+    assert.ok(why.length > 20, `NOT_SCANNED entry ${f} has no real reason`);
+  }
 });

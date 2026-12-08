@@ -67,6 +67,7 @@ function makeFixture() {
     execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], {
       cwd: root,
       stdio: "pipe",
+      maxBuffer: 256 * 1024 * 1024,
     });
   git("init", "-q");
   const dir = join(root, "docs", "tasks", "task.1.fixture");

@@ -95,6 +95,7 @@ function scratchRepo(skill, block, { withChecker, stage }) {
     execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...a], {
       cwd: dir,
       stdio: "ignore",
+      maxBuffer: 256 * 1024 * 1024,
     });
   git("init", "-q");
   writeFileSync(path.join(dir, "a.js"), "first line\nsecond line\n");

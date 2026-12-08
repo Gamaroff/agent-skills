@@ -122,7 +122,12 @@ function classifyMergeState(state) {
 
 function makeExec(cwd, env = process.env) {
   return (cmd, args) => {
-    const r = spawnSync(cmd, args, { cwd, env, encoding: "utf8" });
+    const r = spawnSync(cmd, args, {
+      cwd,
+      env,
+      encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
+    });
     return {
       code: r.error ? -1 : r.status,
       out: (r.stdout || "").replace(/\n$/, ""),

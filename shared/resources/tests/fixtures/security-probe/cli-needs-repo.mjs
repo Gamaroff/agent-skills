@@ -19,7 +19,8 @@ if (dir.startsWith("-")) {
   console.error(`refusing ${dir}: reads as a flag`);
   process.exit(1);
 }
-const git = (...args) => spawnSync("git", args, { encoding: "utf8" });
+const git = (...args) =>
+  spawnSync("git", args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
 if (git("rev-parse", "--is-inside-work-tree").status !== 0) {
   console.error("not a git repository");
   process.exit(1);

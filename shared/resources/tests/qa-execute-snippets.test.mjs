@@ -3365,7 +3365,11 @@ test("T191 parseDiffRanges: additions, pure deletions and single-line hunks", ()
 function gitRepoWithDoc(blocks) {
   const repo = tmp();
   const git = (...a) => {
-    const r = spawnSync("git", a, { cwd: repo, encoding: "utf8" });
+    const r = spawnSync("git", a, {
+      cwd: repo,
+      encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
+    });
     assert.equal(r.status, 0, `git ${a.join(" ")}: ${r.stderr}`);
   };
   git("init", "-q");

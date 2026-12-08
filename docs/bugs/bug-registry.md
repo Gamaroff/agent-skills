@@ -1,8 +1,8 @@
 # Bug Registry
 
 **Purpose:** Central tracking for all general (cross-cutting) bug numbers in this repo.
-**Last Updated:** 2026-12-07
-**Next Available Bug Number:** **26**
+**Last Updated:** 2026-12-08
+**Next Available Bug Number:** **27**
 
 ## How to use
 
@@ -52,6 +52,7 @@
 | 23 | [`setup-consumer.sh` reads existing credentials only from `./.env`, so a repo keeping them in `.secrets/tooling.env` is prompted for blank values it already holds](bug.23.installer-prompts-ignore-secrets-file/bug.23.installer-prompts-ignore-secrets-file.md) | closed       | Major | High | 2026-11-30 | installer (`scripts/setup-consumer.sh`) |
 | 24 | [`finalise-rerun-at-head.js` answers `none-named` when a readable criterion stands in the section and a listed command stands only under an AC heading](bug.24.rerun-misses-ac-heading-command/bug.24.rerun-misses-ac-heading-command.md) | closed       | Minor | Low | 2026-12-07 | `/finalise` re-run at head (`shared/resources/finalise-rerun-at-head.js`) |
 | 25 | [A `skills-config.yaml` whose second document is indented whole is read as the defaults](bug.25.config-indent-mid-file-document/bug.25.config-indent-mid-file-document.md) | closed       | Minor | Low | 2026-12-07 | `skills-config.yaml` reader (`shared/resources/ci-tree-equivalence.js`) |
+| 26 | [Repo-wide git calls in tests, evals and scripts cap their output at Node's 1 MiB default `maxBuffer`](bug.26.git-output-default-maxbuffer/bug.26.git-output-default-maxbuffer.md) | closed       | Major | High | 2026-12-08 | test/eval/script git calls (`shared/resources/tests/git-output-bounded.test.mjs` guard scope) |
 
 ---
 

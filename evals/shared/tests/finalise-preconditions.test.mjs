@@ -400,6 +400,7 @@ function runStep0b(
       spawnSync("git", a, {
         cwd: root,
         encoding: "utf8",
+        maxBuffer: 256 * 1024 * 1024,
         env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null" },
       });
     g("init", "-q", "-b", "feature/x");

@@ -62,6 +62,7 @@ function sh(cmd, args, cwd) {
     encoding: "utf8",
     env: { ...process.env, ...GIT_ENV },
     timeout: budget.timeoutMs,
+    maxBuffer: 256 * 1024 * 1024,
   });
   if (r.status !== 0)
     throw new Error(`${cmd} ${args.join(" ")}: ${r.stderr || r.error}`);
