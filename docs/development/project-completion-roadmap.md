@@ -20,7 +20,7 @@ finished work. Rules:
 §"Registry fallback frontier".
 
 Add a phase only to express *sequencing* the registries cannot: a deliberate order, a dependency
-chain, a human gate. No phase is open: Phase 28 closed on 2026-12-07 and is archived, so selection falls through to the registries.
+chain, a human gate. Phase 29 is open; Phase 28 closed on 2026-12-07 and is archived.
 
 > ⚠️ **A phase costs upkeep that a registry row does not, and the cost is not obvious.** Roadmap rows
 > are matched on the **checkbox alone** — they do **not** consult the target document's frontmatter.
@@ -66,6 +66,17 @@ Read only by `--batch`. Two rows conflict when they share a tag that **either** 
 | `mutation-proving` | `shared/resources/mutation-proving.md`                                  |
 | `docs-pipeline`    | `docs/runbooks/*`, `docs/concepts/*`, `docs/reference/pipeline-artifacts.md`, `docs/operations/workflows.md`, `skills/develop-*/README.md` |
 | `pipeline-lock`    | `shared/resources/advance-pipeline-lock.sh`, `advance-pipeline-lock.test.sh`  |
+
+## PHASE 29 — bug 26's follow-ups (opened 2026-12-08)
+
+Two tasks cut from observations #239 and #240, filed during bug 26 (PR #1047). They are
+independent: no shared files and no `deps:`. The order is deliberate. T359 goes first because it is
+small and low-risk, and it removes the registry-drift red that forced a deviation from the
+acceptance HALT rule on bug 26. T358 is larger (a new helper, a migration and a guard) and follows it.
+**Tick each row `[x]` when its task is accepted, and archive the phase at close.**
+
+- [ ] **T359** finalise --bug stages the bug registry row · deps: none · touches: finalise~, test-harness~, bundles~ · /develop-task docs/tasks/task.359.finalise-bug-stages-registry-row/task.359.finalise-bug-stages-registry-row.md
+- [ ] **T358** Bounded spawn helper for wrapper-routed child processes · deps: none · touches: gh-stage~, test-harness~, bundles~ · /develop-task docs/tasks/task.358.bounded-spawn-helper/task.358.bounded-spawn-helper.md
 
 ## Deferred / human-gated
 
@@ -298,3 +309,4 @@ fallback (T99–T105, T107) have no row here and that is correct; do not backfil
 | 2026-12-07 | **T355 accepted + merged — PR #1037** The qa-fix Step 4 guard now refuses a changed directory when the NUL-delimited listing it parses fails. `look_gitlinks` appends an in-stream `\0could-not-look\0` record, which replaces the proxy newline listing that read such a failure as clean. Covered by four shim scenarios, at depths 1 and 2 and after a partial record. Gate PASS 100 over 2 QA cycles (cycle 1 fixed T355-QA-1; T355-QA-2, no git diagnostic, is carried by route 2b). 5c APPROVE, DoD accepted 7/7, security probe 36/0/0, CI green and `npm run ci` green on the merged head. |
 | 2026-12-07 | **T356 accepted + merged — PR #1038** `roadmap-tick.js --change-log` now folds format characters (`\p{Cf}`: U+200B and kin) before the `none` compare, so a `none` carrying one, leading, trailing or inside the word, answers `usage` (exit 2) and is never read as a path. `none.md` and a path carrying U+200B still tick. Test H holds it, with its inputs written as `\u{…}` escapes. Gate PASS 100 over 2 QA cycles (cycle 1's 5c review found literal characters in Test H, fixed by qa-fix). 5c APPROVE, DoD accepted 8/8, security probe 9/0/0, CI green and `npm run ci` green on the merged head. |
 | 2026-12-07 | **Phase 28 archived** to `roadmap-history.md`. Every row moved verbatim with its `touches:` tag and acceptance annotation, so a `deps:` naming any of them still resolves there. No phase is open; selection falls through to the task and bug registries. |
+| 2026-12-08 | **Phase 29 opened**, on the owner's request, with bug 26's two follow-ups: T359 first (`/finalise --bug` stages the bug registry row; issue #1049), then T358 (a bounded spawn helper and a widened `git-output-bounded` guard; issue #1048). They are independent. T359 leads because it is small and closes the registry-drift red seen on bug 26's acceptance head. |
