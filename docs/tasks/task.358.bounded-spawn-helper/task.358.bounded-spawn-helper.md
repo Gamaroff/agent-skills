@@ -5,7 +5,7 @@ type: task
 description: "Add one bounded synchronous spawn helper to shared/resources/, move every wrapper whose command is a variable onto it, and widen the git-output-bounded guard so a sync spawn of a non-literal command outside the helper fails CI unless its category is exempt with a reason."
 tags: [review-code, observation, maxbuffer, guard, child-process]
 category: testing
-status: planned
+status: ready-for-development
 priority: Medium
 created: 2026-12-08
 updated: 2026-12-08
@@ -16,7 +16,8 @@ github_issue: 1048
 
 # Technical Task: Bounded spawn helper for wrapper-routed child processes
 
-**Status:** Planned
+**Status:** Ready for Development
+**Review**: ✅ All review recommendations from `task.358.review.1.bounded-spawn-helper.md` implemented 2026-12-08
 **GitHub Issue**: [#1048](https://github.com/Gamaroff/agent-skills/issues/1048)
 
 ---
@@ -135,9 +136,12 @@ Callers of an injected `exec("git", …)` are not matched either: they are held 
 ### Target Architecture
 
 - `shared/resources/bounded-spawn.js` exports `MAX_BUFFER` (256 MiB, the value bug 26 used) and
-  `boundedSpawnSync(cmd, args, opts)` / `boundedExecFileSync(cmd, args, opts)`: each spreads the
-  caller's options **after** `{ maxBuffer: MAX_BUFFER }` only when the caller set none, so a caller
-  that needs a larger bound still wins (the rule bug 26 used for option variables).
+  `boundedSpawnSync(cmd, args, opts)` / `boundedExecFileSync(cmd, args, opts)`: each passes the
+  caller's options with `maxBuffer: opts.maxBuffer ?? MAX_BUFFER` written **after** the spread, so a
+  caller that sets a bound still wins and a caller that sets none — including one that forwards
+  `maxBuffer: undefined` — gets the bound. A plain `{ maxBuffer: MAX_BUFFER, ...opts }` would not:
+  a spread copies an explicit `undefined`, and Node then applies its 1 MiB default
+  (`command node -e 'console.log({maxBuffer:5,...{maxBuffer:undefined}})'` → `{ maxBuffer: undefined }`).
 - Every wrapper in the third class calls the helper (or sets `maxBuffer` where a helper call would
   be awkward, with a one-line reason).
 - The guard gains `unboundedVariableSpawns(src)` with a category table (`EXEMPT_COMMANDS`, each with
@@ -197,6 +201,7 @@ shapes. A consumer that copies a bundled script gets the helper bundled beside i
 - [ ] Add `bounded-spawn.js` exporting `MAX_BUFFER`, `boundedSpawnSync`, `boundedExecFileSync` (CommonJS, so `.js` and `.mjs` callers can both use it)
 - [ ] Test: a child printing more than 1 MiB succeeds through each export; the same child through bare `spawnSync` fails `ENOBUFS` (premise case)
 - [ ] Test: a caller's own `maxBuffer` is kept, not overwritten
+- [ ] Test: a caller passing `{ maxBuffer: undefined }` still gets `MAX_BUFFER` (the oversized child succeeds)
 
 ### Phase 2: Migrate the wrappers
 
@@ -205,7 +210,9 @@ shapes. A consumer that copies a bundled script gets the helper bundled beside i
 - [ ] `tick-in-pr.js` `makeExec` and `gh-stage.js` `makeExec` call the helper
 - [ ] The four test helpers (`doc-link-branch.test.mjs`, `push-policy.test.mjs`, `doc-link-branch-sites-execute.test.js`, `release-ci-gate.test.js`) call the helper
 - [ ] Each third-class site in § 3: migrate, or set `maxBuffer`, or allowlist in Phase 3 with a reason
-- [ ] `npm run bundle`; `npm run bundle:check` clean
+- [ ] `npm run bundle`; `npm run bundle:check` clean. Migrating a `shared/resources/` script or a skill
+      script (`run-loop.mjs` in `loop-supervisor`, `tracker-reconcile.js`) onto the helper adds
+      `bounded-spawn.js` to that skill's `references/`; commit the copies
 
 ### Phase 3: Widen the guard
 
@@ -261,7 +268,7 @@ scan in Phase 3 and treats any site it finds that is not listed here as in scope
 - **Command**: `command node --test shared/resources/tests/bounded-spawn.test.mjs`
 
 ### Guard calibration (a check proves nothing until it has caught a known failure)
-- The new scan flags `spawnSync(cmd, args, { cwd, env, encoding: "utf8" })` (the pre-bug-26 `makeExec`, `git show 62ddca428^:shared/resources/tick-in-pr.js`, line 124) and passes the bounded form.
+- The new scan flags `spawnSync(cmd, args, { cwd, env, encoding: "utf8" })` (the pre-bug-26 `makeExec`, `git show 62ddca428^:shared/resources/tick-in-pr.js`, line 124) and passes the bounded form. The test inlines that text as a string literal; it never runs `git show`, because a shallow clone has no history.
 - It flags a multi-line call with options on later lines, and does not flag a commented-out call.
 - It passes `spawnSync(process.execPath, …)` and a shell-snippet runner **only** through the category table: removing the table entry turns the calibration case red.
 
@@ -282,13 +289,13 @@ Not applicable: the guard reads ~500 files once; no bound is claimed.
 
 ### Functional
 - [ ] `boundedSpawnSync` and `boundedExecFileSync` return a child's output larger than 1 MiB, where bare `spawnSync` on the same child fails `ENOBUFS` (Phase 1 tests).
-- [ ] A caller-supplied `maxBuffer` is kept (Phase 1 test).
-- [ ] Every wrapper definition named in § 3 calls the helper or sets `maxBuffer`.
+- [ ] A caller-supplied `maxBuffer` is kept, and a caller passing `maxBuffer: undefined` still gets `MAX_BUFFER` (Phase 1 tests).
+- [ ] Each of the six wrapper definitions in § 4 — `makeExec` in `tick-in-pr.js` and `gh-stage.js`, and the test helpers in `doc-link-branch.test.mjs`, `push-policy.test.mjs`, `doc-link-branch-sites-execute.test.js` and `release-ci-gate.test.js` — calls `boundedSpawnSync` or `boundedExecFileSync` (each file contains the call in that definition). The injected `exec = execFileSync` defaults stay held by their bounded `EXEC_OPTS` constants (bug 26), unchanged.
 - [ ] The guard fails on the pre-bug-26 `makeExec` and passes the tree (Phase 3 calibration + population test).
 
 ### Performance
-- [ ] No new test file adds more than one oversized-output child per export (keeps the suite's runtime flat).
-- [ ] The guard reads each file once, as today.
+- [ ] `shared/resources/tests/bounded-spawn.test.mjs` spawns one oversized-output child per export, plus the premise case and the two option cases (the file shows it).
+- Not applicable beyond that: no runtime bound is claimed (§ 8 Performance Tests).
 
 ### Code Quality
 - [ ] `npm run bundle:check` clean; `npm run lint` clean.
@@ -347,6 +354,8 @@ None.
 | Date       | Version | Description                                   | Author      |
 | ---------- | ------- | --------------------------------------------- | ----------- |
 | 2026-12-08 | 1.0     | Initial draft — cut from observation #239     | create-task |
+| 2026-12-08 | 1.1     | Review passed (8/10) — helper bound now `opts.maxBuffer ?? MAX_BUFFER` (a spread lost it on `undefined`); wrapper and performance criteria re-scoped to ones finalise can grade; calibration text inlined | review-task |
+| 2026-12-08 |         | Status → ready-for-development                 | review-task |
 <!-- change-log-end -->
 
 ---
