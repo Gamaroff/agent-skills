@@ -20,11 +20,44 @@
 #   shared/resources/pr-read.sh               (the PR's head and destination)
 #   shared/resources/bitbucket-auth.sh        (the credential)
 #   shared/resources/ci-tree-equivalence.js   (--reduce-bitbucket: the rollup token)
+#
+# --commit <SHA> (task 357) — the merged-PR mode, anywhere in the arguments. A merged PR's head no
+# longer follows its branch, so 6c reads CI on the PR's MERGE COMMIT instead (owner decision,
+# option b): GitHub through `gh api graphql` (the commit's own statusCheckRollup — `gh pr view`'s is
+# the PR head's), Bitbucket through /commit/<SHA>/statuses reduced for the PR's destination. In
+# this mode <EXPECTED_HEAD> must be <SHA>, the sampled head IS <SHA>, the check floor is 0 (a push
+# run on the base starts a different set of checks from the PR's) and the docs-only rule is off
+# (the merge commit's ancestors are the base's history, not the PR's).
+USAGE="usage: finalise-ci-poll.sh <PR_NUMBER> <EXPECTED_HEAD> <MAX_WAIT_SECONDS> <RESULT_FILE> [EXPECTED_CHECKS] [ENGINE] [--commit <SHA>]"
+COMMIT_SHA=""
+POS=()
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --commit)
+      # The whole value, not each line of it: a line-oriented grep passed `abcdef1<newline>HEAD`
+      # (T357-QA-4). The same shape as pr-read.sh's pr_read_merge_commit_ok, which is sourced only
+      # later, by the Bitbucket arm.
+      _c="${2:-}"
+      case "$_c" in '' | *[!0-9a-f]*) _c="" ;; esac
+      [ "$#" -ge 2 ] && [ "${#_c}" -ge 7 ] && [ "${#_c}" -le 40 ] \
+        || { echo "$USAGE" >&2; echo "finalise-ci-poll: --commit needs a commit hash" >&2; exit 2; }
+      COMMIT_SHA=$2; shift 2 ;;
+    *) POS+=("$1"); shift ;;
+  esac
+done
+set -- ${POS[@]+"${POS[@]}"}
 if [ "$#" -lt 4 ] || [ -z "${1:-}" ] || [ -z "${2:-}" ] || [ -z "${3:-}" ] || [ -z "${4:-}" ]; then
-  echo "usage: finalise-ci-poll.sh <PR_NUMBER> <EXPECTED_HEAD> <MAX_WAIT_SECONDS> <RESULT_FILE> [EXPECTED_CHECKS] [ENGINE]" >&2
+  echo "$USAGE" >&2
   exit 2
 fi
 PR_NUMBER=${1}; EXPECTED_HEAD=${2}; MAX_WAIT=${3}; RESULT=${4}; EXPECTED_CHECKS=${5:-0}; ENGINE=${6:-}
+if [ -n "$COMMIT_SHA" ]; then
+  [ "$EXPECTED_HEAD" = "$COMMIT_SHA" ] \
+    || { echo "finalise-ci-poll: --commit $COMMIT_SHA but EXPECTED_HEAD is $EXPECTED_HEAD — in the merged mode the head read IS the merge commit" >&2; exit 2; }
+  [ "$EXPECTED_CHECKS" = 0 ] || echo "finalise-ci-poll: --commit: the check floor is 0 (was $EXPECTED_CHECKS)" >&2
+  [ -z "$ENGINE" ] || echo "finalise-ci-poll: --commit: the docs-only rule is off for a merge commit" >&2
+  EXPECTED_CHECKS=0; ENGINE=""
+fi
 TREE_EQ=""; TE_LATCHED=0
 BB_DESTINATION="" # Bitbucket: the PR's destination, for the ancestors the engine reads (T319-CR-306)
 # The docs-only arm parses the engine's JSON with jq. Without jq nothing could ever be latched and a
@@ -62,6 +95,41 @@ sample() { STATE=$(rollup); CHECKS=$(checks); }
 # the tree-equivalence check shows.
 final_head() { sampled_head; }
 
+# ── GitHub, merged mode (--commit) ───────────────────────────────────────────
+# The merge commit's own rollup: the commit's statusCheckRollup contexts, reshaped into the
+# `.statusCheckRollup` array the program above reduces, then that same program. A test holds the
+# tail of this query equal to rollup()'s (finalise-ci-poll.test.mjs). `{owner}`/`{repo}` are gh's
+# placeholders for the current repository.
+if [ -n "$COMMIT_SHA" ]; then
+  COMMIT_GQL='query($owner:String!,$name:String!,$oid:GitObjectID!){repository(owner:$owner,name:$name){object(oid:$oid){... on Commit{statusCheckRollup{contexts(first:100){nodes{__typename ... on CheckRun{name status conclusion} ... on StatusContext{context state}}}}}}}}'
+  commit_rollup_json() {
+    gh api graphql -F owner='{owner}' -F name='{repo}' -f oid="$COMMIT_SHA" -f query="$COMMIT_GQL" "$@" 2>/dev/null
+  }
+  rollup() {
+    # shellcheck disable=SC2016  # $st and $nodes are jq variables
+    commit_rollup_json -q '(.data.repository.object.statusCheckRollup.contexts.nodes // []) as $nodes
+        | {statusCheckRollup: $nodes}
+        | [ .statusCheckRollup[]
+          | (.status // "") as $st
+          | (if   $st == ""          then (.state // "")        # StatusContext
+             elif $st == "COMPLETED" then (.conclusion // "")   # finished CheckRun
+             else "PENDING" end)                                 # QUEUED/IN_PROGRESS/WAITING
+          | if . == "" then "PENDING" else . end ]               # empty ⇒ undecided, never green
+        | if length == 0 then "NONE"
+          elif any(. == "FAILURE" or . == "TIMED_OUT" or . == "ERROR"
+                   or . == "STARTUP_FAILURE" or . == "ACTION_REQUIRED") then "FAILURE"
+          elif any(. == "PENDING" or . == "EXPECTED" or . == "QUEUED"
+                   or . == "IN_PROGRESS" or . == "WAITING") then "PENDING"
+          elif any(. == "CANCELLED") then "CANCELLED"
+          else "SUCCESS" end' || echo "UNKNOWN"
+  }
+  checks() {
+    commit_rollup_json -q '[(.data.repository.object.statusCheckRollup.contexts.nodes // [])[] | (.name // .context // "")] | unique | length' || echo 0
+  }
+  # The head is the commit asked about; there is no moving PR head to sample.
+  sampled_head() { printf '%s\n' "$COMMIT_SHA"; }
+fi
+
 # ── Bitbucket ────────────────────────────────────────────────────────────────
 # One sample = the PR (its head and destination), then that head's commit statuses, reduced by
 # ci-tree-equivalence.js: no status is parsed here. A pull-request pipeline reports under the key
@@ -77,14 +145,19 @@ if [ "$POLL_VCS" = bitbucket ]; then
   BB_HEAD=unknown
   sampled_head() { printf '%s\n' "$BB_HEAD"; }
   final_head() { if pr_read --pr "$PR_NUMBER"; then printf '%s\n' "$PR_READ_HEAD"; else echo unknown; fi; }
+  # Merged mode: the statuses of the merge commit, not of the PR head. The PR is still read, for its
+  # destination (the status keys that count) and the repository; a branch pipeline's statuses on the
+  # merge commit are kept by the reducer, which keeps every non-`prs:` key.
+  [ -n "$COMMIT_SHA" ] && final_head() { printf '%s\n' "$COMMIT_SHA"; }
   sample() {
     STATE=UNKNOWN; CHECKS=0; BB_HEAD=unknown
-    local body code reduced
+    local body code reduced target
     pr_read --pr "$PR_NUMBER" || { echo "finalise-ci-poll: $PR_READ_ERROR" >&2; return 0; }
-    BB_HEAD=$PR_READ_HEAD; BB_DESTINATION=$PR_READ_BASE
+    target=${COMMIT_SHA:-$PR_READ_HEAD}
+    BB_HEAD=$target; BB_DESTINATION=$PR_READ_BASE
     body=$(mktemp) || return 0
     code=$(curl -s --max-time 30 -o "$body" -w '%{http_code}' "${BB_CURL_AUTH[@]}" \
-      "${PR_READ_BB_API}/repositories/${PR_READ_REPO}/commit/${PR_READ_HEAD}/statuses?pagelen=100" 2>/dev/null)
+      "${PR_READ_BB_API}/repositories/${PR_READ_REPO}/commit/${target}/statuses?pagelen=100" 2>/dev/null)
     if [ "$code" = 200 ]; then
       reduced=$(command node "$SELF_DIR/ci-tree-equivalence.js" --reduce-bitbucket --destination "$PR_READ_BASE" < "$body" 2>/dev/null)
       case "$reduced" in

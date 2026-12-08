@@ -1,0 +1,82 @@
+schema: 2
+task: 'task.357.finalise-merged-pr-ci-and-body-rung'
+task_title: 'finalise on an already-merged PR: CI reading 2 and the resolver body rung'
+gate: CONCERNS
+status_reason: 'All 6 success criteria are held by green tests (134/134), but QA reproduced the merged arm accepting a ref name (HEAD, @, a branch) as the merge commit, and the new boundary has no executed probe.'
+reviewer: 'QA Engineer'
+head: 'e793717a49d2cf61053ee916d17e96983c60f162'
+updated: '2026-12-08T07:22:58Z'
+
+top_issues:
+  - id: 'T357-QA-1'
+    severity: medium
+    file: 'shared/resources/resolve-pr-number.sh'
+    finding: 'The body rung merged arm (and 6c at skills/finalise/SKILL.md:2482) feeds the forge merge-commit string straight to git rev-parse, so a ref name is confirmed: merge commit HEAD, HEAD~1, @, feature/x or develop each resolved PR #77 (exit 0, source body), while an absent ref (master) was refused. Reproduced by QA; origin: QA reproduction.'
+    suggested_action: 'Refuse a merge commit that is not ^[0-9a-f]{7,40}$ before rev-parse, as finalise-ci-poll.sh --commit already does, preferably once in pr-read.sh where PR_READ_MERGE_COMMIT is produced, and add refused cases for HEAD, @ and a branch name to resolve-pr-number.test.mjs and finalise-6c-head-read.test.mjs.'
+    suggested_owner: dev
+    status: open
+  - id: 'T357-QA-2'
+    severity: medium
+    file: 'shared/resources/resolve-pr-number.sh'
+    finding: 'The merged arm is a boundary (its criteria say refuses/never) but no engine form reaches it: its decision input arrives through gh, which the fixed fake-gh cannot supply, so probes_executed is 0.'
+    suggested_action: 'Put the merge-commit form check in a sourced function (for example in pr-read.sh) and run security-probe.mjs against it with the shell-fn form and the git-ref-name sink, recording the run in task.357.qa.2.security.run.json.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 80
+
+evidence:
+  tests_reviewed: 134
+  phases_verified: 2/2
+  trace:
+    phases_covered: [1, 2]
+    phases_with_issues: [2]
+
+nfr_validation:
+  security:
+    status: CONCERNS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: true
+    boundary_signals: ["never", "refuses"]
+    notes: 'Merged arm accepts a ref name as the merge commit (T357-QA-1, reproduced by hand, 7 inputs). No engine probe reaches the boundary (T357-QA-2). By-hand probes do not count toward probes_executed.'
+  performance:
+    status: PASS
+    notes: 'One extra gh graphql call per poll sample in merged mode; no change on the open path.'
+  reliability:
+    status: PASS
+    notes: 'Merged arm fails closed on a missing or unresolvable merge commit; NONE and FAILURE halt 6c.'
+  maintainability:
+    status: PASS
+    notes: 'Two copies of the jq reduction are held equal by a test (CR-3, advisory cleanup).'
+
+criteria_drift:
+  reason: drift
+  base: reviewed-blob
+  changed:
+    - id: '#4'
+      kind: appended
+      approved: false
+      relaxes: false
+      relaxes_reason: 'An evidence note naming how the HALT is evidenced (6c table plus poll results); the bound that NONE and FAILURE halt is unchanged.'
+
+recommendations:
+  immediate:
+    - action: 'Validate the merge commit as a hex hash before rev-parse (T357-QA-1) and probe the check (T357-QA-2).'
+      refs: ['shared/resources/resolve-pr-number.sh', 'skills/finalise/SKILL.md', 'shared/resources/pr-read.sh']
+  future:
+    - action: 'CR-1: bind CI_HEAD_2 from .claude/state/finalise-ci-head-2.txt inside the Step 7 merged branch, so the SHA labelled merge commit comes from 6c and not a carried shell value; CI_HEAD_2 is already unbound in that block on the base (pre-existing read), the label is new.'
+      refs: ['skills/finalise/SKILL.md']
+      remedy: unverified
+    - action: 'CR-2: record the accepted check count in the merged reading-2 line, or set a non-zero floor, so a partial merge-commit rollup is visible.'
+      refs: ['shared/resources/finalise-ci-poll.sh']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T357-QA-1 and T357-QA-2 fixed and re-gated']

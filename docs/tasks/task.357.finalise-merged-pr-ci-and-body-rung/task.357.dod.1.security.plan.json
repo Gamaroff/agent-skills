@@ -1,0 +1,14 @@
+[
+  {
+    "argv": [
+      "--sink",
+      "filename",
+      "--entry",
+      "shell-fn:shared/resources/pr-read.sh#pr_read_merge_commit_ok",
+      "--fake-gh",
+      "tests/fixtures/fake-gh"
+    ],
+    "cases_file": "task.357.dod.1.security.cases.json",
+    "cases_sha256": "78e0497c4cf6a53be04bdb5f43e17b419a2492ea9cfc4d7f975804afcbd7e411"
+  }
+]

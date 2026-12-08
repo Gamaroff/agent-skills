@@ -26,7 +26,9 @@
 #                   when the answer omits it, never a failure on its own (task 351)
 #   PR_READ_MERGE_COMMIT the merge commit of a merged PR, empty otherwise or when the forge omits it.
 #                   Bitbucket may return 12 characters: resolve it with `git rev-parse --verify
-#                   <hash>^{commit}` before use, never compare it by equality (task 351)
+#                   <hash>^{commit}` before use, never compare it by equality (task 351). Check it
+#                   with `pr_read_merge_commit_ok` first: rev-parse also resolves a ref name, so
+#                   `HEAD` or a branch name given as the merge commit would name a real commit (task 357)
 #   PR_READ_REPO    workspace/repository on Bitbucket, for a caller that reads a second endpoint of the
 #                   same repository with the BB_CURL_AUTH this call resolved; empty on GitHub
 #   PR_READ_ERROR   on failure, which read failed and why — print it, do not paraphrase it
@@ -63,6 +65,18 @@ unset _pr_read_self
 
 # Overridable so tests never reach the network; nothing in a pipeline sets it.
 PR_READ_BB_API="${PR_READ_BB_API:-https://api.bitbucket.org/2.0}"
+
+# pr_read_merge_commit_ok <value> — 0 when <value> is a commit hash as a forge writes one (7 to 40
+# lowercase hex characters: GitHub gives 40, Bitbucket 12), 1 for anything else, the empty string
+# included. Call it on PR_READ_MERGE_COMMIT before `git rev-parse`: rev-parse resolves `HEAD`, `@`,
+# `HEAD~1` or a branch name too, so an unchecked value can confirm a commit the forge never named
+# (task 357, T357-QA-1). It refuses; it never repairs or guesses.
+pr_read_merge_commit_ok() {
+  case "${1:-}" in
+    '' | *[!0-9a-f]*) return 1 ;;
+  esac
+  [ "${#1}" -ge 7 ] && [ "${#1}" -le 40 ]
+}
 
 # shellcheck disable=SC2034  # PR_READ_* are the output contract, set here and read by the sourcing caller (see header)
 pr_read() {

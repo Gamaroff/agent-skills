@@ -65,6 +65,14 @@ const POST_MERGE_BUG_ROUTE =
   "the PR is merged: commit the DoD file and the Status History row on a docs-only branch off the " +
   "base branch and open a PR for it; never push the acceptance commit to the base branch";
 
+// A story or task takes the same route on a base branch since task 357. On its merged feature
+// branch it commits where it stands, and 6c reads the merge commit's CI instead of the PR's.
+const POST_MERGE_ITEM_ROUTE =
+  "the PR is merged: on a base branch, 6a commits the acceptance artefacts on a docs-only branch " +
+  "off it and you open a PR for it; on the merged feature branch, 6c reads CI on the PR's merge " +
+  "commit and records that the acceptance commit was not gated; never push the acceptance commit " +
+  "to the base branch";
+
 function esc(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -400,9 +408,10 @@ function check({
     exitCode: missing.length ? 1 : 0,
   };
   if (basis) out.basis = basis;
-  if (kind === "bug" && prState === "MERGED") {
+  if (prState === "MERGED") {
     out.postMerge = true;
-    out.acceptanceCommit = POST_MERGE_BUG_ROUTE;
+    out.acceptanceCommit =
+      kind === "bug" ? POST_MERGE_BUG_ROUTE : POST_MERGE_ITEM_ROUTE;
   }
   return out;
 }

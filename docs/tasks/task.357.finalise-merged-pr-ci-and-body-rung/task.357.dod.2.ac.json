@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "dod_n": 2,
+  "head": "b77f70953f84f58dc1ba3f103d2da8cfb7455d2b",
+  "dirty_paths": [
+    "docs/tasks/task.357.finalise-merged-pr-ci-and-body-rung/task.357.finalise-merged-pr-ci-and-body-rung.md"
+  ],
+  "document": "docs/tasks/task.357.finalise-merged-pr-ci-and-body-rung/task.357.finalise-merged-pr-ci-and-body-rung.md",
+  "result": {
+    "bytes": 6520,
+    "sha256": "8972d301a0c71e4b4454a31dae15f0d2058d88a5fb17ef21407e088f64d7dfaa",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "head-not-ancestor",
+    "rejudged": 6,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "63981e71a100ede2aaf1a5816863806c7c6fc5cf3179363b4e6c33e6cd8c39cb",
+      "status": "PASS",
+      "description": "Body rung confirms own merged PR whose merge commit is ancestor of HEAD",
+      "code_citation": "shared/resources/resolve-pr-number.sh:173",
+      "test_citation": "shared/resources/tests/resolve-pr-number.test.mjs:252",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Merged arm (lines 173-195) requires the state MERGED, own branch feature/<stem> or bugfix/<stem>, a hash-shaped merge commit that resolves locally, and git merge-base --is-ancestor. Tests at 252/263/274 cover a 40-char hash, a 12-char Bitbucket hash and a bug branch. shared/resources/tests/*.test.mjs is in npm test:suite, which runs in .github/workflows/test.yml on every pull_request (no paths filter)."
+    },
+    {
+      "id": "#2",
+      "text_hash": "7ced55122d9c04b3e6d64ad0600a34c76981a48a11cec6079718722f98f43288",
+      "status": "PASS",
+      "description": "Body rung refuses another item's merged PR, unresolvable merge commit, unreadable state",
+      "code_citation": "shared/resources/resolve-pr-number.sh:186",
+      "test_citation": "shared/resources/tests/resolve-pr-number.test.mjs:339",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Miss lines 186-195 refuse each shape. The parametrised 'body, merged: refused' cases cover: another item's branch, a merge commit not in the clone, no merge commit, ref names that are not hashes (6 shapes), CLOSED, DECLINED, an unreadable state, and an open PR on another branch. All assert exit 1 and source none, under both shells. Runs per PR through npm test."
+    },
+    {
+      "id": "#3",
+      "text_hash": "e1f8501f5d16e8b042036decd639d1722523269fc17a51de54c07247224de811",
+      "status": "PASS",
+      "description": "Story/task on base branch takes docs-branch route, never commits to base",
+      "code_citation": "skills/finalise/SKILL.md:2330",
+      "test_citation": "shared/resources/tests/finalise-post-merge-bug-route.test.mjs:227",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The 6a block switches to docs/${STEM}-dod on develop, main or master whatever DOC_KIND is (no bug guard, lines 2322-2336). It HALTs post-merge-docs-pr at 2365. The test runs the real block for a task and for a story: it asserts the docs branch, the commit there and that origin/develop is unchanged. The preconditions POST_MERGE_ITEM_ROUTE (finalise-preconditions.js:70) is pinned in evals/shared/tests/finalise-preconditions.test.mjs. Runs per PR."
+    },
+    {
+      "id": "#4",
+      "text_hash": "dfa0150f9caa5fd5c304cf64e6c45c691a38a1b5ae1a68bcaf5fddc9947e69c2",
+      "status": "PASS",
+      "description": "Merged PR: 6c reads merge-commit CI on both forges, records ungated; NONE/FAILURE HALT",
+      "code_citation": "skills/finalise/SKILL.md:2491",
+      "test_citation": "evals/shared/tests/finalise-6c-head-read.test.mjs:253",
+      "members": [],
+      "non_member_fail": null,
+      "note": "6c merged arm polls with --commit MERGE_SHA, floor 0 and no engine (6c-head-read:253, both forges). The reader prints 'merge commit of PR #N; the acceptance commit … itself was not gated' (6c-head-read:375; Step 7 at :453). Poll merged mode: GitHub graphql at finalise-ci-poll.test.mjs:431, Bitbucket /commit/<sha>/statuses at :312. NONE and FAILURE on the merge commit are pinned at :330 (Bitbucket) and :447 (GitHub); SKILL.md 6c's table HALTs on every non-SUCCESS. criteria-drift reports an unapproved 'appended' entry for #4 (exit 0). It is an evidence note explaining where the HALT is pinned, not a widened bound or an exception, so it is not treated as a relaxation (see advisory)."
+    },
+    {
+      "id": "#5",
+      "text_hash": "4ac75ce9b0c184629ee5751a056d84d578a54769a5a2f3b49e2c2a0b1e95e221",
+      "status": "PASS",
+      "description": "Open PR: 6c and poll behave as before, existing cases green",
+      "code_citation": "skills/finalise/SKILL.md:2560",
+      "test_citation": "evals/shared/tests/finalise-6c-head-read.test.mjs:323",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The open-PR path keeps the PR-head check, reading 1's floor and the docs-only engine (6c control at :323). The reader control at :485 asserts the unchanged record. The existing poll cases in finalise-ci-poll.test.mjs (e.g. :154, :187, :295) and the head-check cases at 6c-head-read:158-186 stay in the per-PR npm test lane. Green per QA gate 3 (task.357.gate.3, PASS). This agent did not re-run them."
+    },
+    {
+      "id": "#6",
+      "text_hash": "bb787f0e952dab563e1b61cf533b71ff5c5c1d4afdf66c8447aa69ecd70383d5",
+      "status": "PASS",
+      "description": "Bug-mode fix-evidence prompt runs no gh pr view; reads caller's PR_STATE/REVIEW_DECISION",
+      "code_citation": "shared/resources/finalise-dod-fix-evidence-prompt.md:47",
+      "test_citation": "shared/resources/tests/finalise-dod-pr-state-inputs.test.mjs:35",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Step 2 (line 41) takes <PR_STATE> and <PR_REVIEW_DECISION> and runs no gh. grep finds no 'gh pr view' in the source or in the bundled copy. The dispatch at SKILL.md:756 passes Step 3a's $PR_STATE and $PR_REVIEW_DECISION. The test asserts Step 2 has no gh pr view, the frontmatter names both inputs, and the dispatch line passes them. Runs per PR."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "#4",
+      "note": "criteria-drift.js shows an unapproved 'appended' entry for #4 ('NONE and FAILURE are poll results that 6c's existing table HALTs on; the poll tests pin those results on both forges'). It is judged an evidence note, not a relaxation. But it does admit that no executed test drives the 6c merged arm to a HALT on NONE/FAILURE: the HALT is the prose decision table in SKILL.md 6c, and the tests pin only the poll's result lines (finalise-ci-poll.test.mjs:330, :447). Owner approval of the appended text would close the ambiguity (same advisory as run 1)."
+    },
+    {
+      "ac_id": "#4",
+      "note": "The implementation notes say the PR canonical comment's HEAD_DESC override on a merged PR is not covered by a test. Only the reader's and Step 7's identical wording is tested."
+    }
+  ]
+}

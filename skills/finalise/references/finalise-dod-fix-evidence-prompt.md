@@ -1,6 +1,6 @@
 ---
 name: finalise-dod-fix-evidence-prompt
-description: Explore subagent prompt for the fix-evidence check that replaces AC traceability when /finalise runs in bug mode (--bug). Substitute <BUG_FILE>, <PR_NUMBER>, <DIFF_FILE>, <DIFF_LINE>, and <IMPL_REPORT> before dispatching.
+description: Explore subagent prompt for the fix-evidence check that replaces AC traceability when /finalise runs in bug mode (--bug). Substitute <BUG_FILE>, <PR_NUMBER>, <PR_STATE>, <PR_REVIEW_DECISION>, <DIFF_FILE>, <DIFF_LINE>, and <IMPL_REPORT> before dispatching.
 ---
 <!-- AUTO-GENERATED — DO NOT EDIT. Source: shared/resources/finalise-dod-fix-evidence-prompt.md. Regenerate via `npm run bundle`. -->
 
@@ -8,7 +8,8 @@ description: Explore subagent prompt for the fix-evidence check that replaces AC
 
 **Usage**: Dispatch as an Explore subagent from `/finalise --bug` Steps 3–5 parallel dispatch, in the
 slot the AC traceability agent occupies on the story/task path. Substitute `<BUG_FILE>`,
-`<PR_NUMBER>`, `<DIFF_FILE>`, `<DIFF_LINE>` and `<IMPL_REPORT>` before sending.
+`<PR_NUMBER>`, `<PR_STATE>`, `<PR_REVIEW_DECISION>`, `<DIFF_FILE>`, `<DIFF_LINE>` and `<IMPL_REPORT>`
+before sending.
 
 A bug report has no acceptance criteria. What it has instead is a single expected behaviour, a fix
 that claims to produce it, and a regression test that claims to prove it. This agent checks those
@@ -40,10 +41,14 @@ their verdicts, and any mutation note ("red before the fix at `<sha>`", "reverte
 
 ### Step 2: Check PR status
 
-Run: `gh pr view <PR_NUMBER> --json state,reviewDecision,url 2>/dev/null`
+Run nothing: the caller read the PR on its forge and passes the answers (task 357, as the AC
+prompt does since task 351). A `gh` call here cannot address a Bitbucket PR.
 
-- If PR number not found: set pr_status = NOT_FOUND, pr_review_decision = null.
-- Parse `state` (OPEN | MERGED) and `reviewDecision` (APPROVED | REVIEW_REQUIRED | CHANGES_REQUESTED | null).
+- `<PR_NUMBER>` empty: set pr_status = NOT_FOUND, pr_review_decision = null.
+- Otherwise the state is `<PR_STATE>` (OPEN | MERGED | CLOSED | unknown) and the review decision
+  `<PR_REVIEW_DECISION>` (APPROVED | REVIEW_REQUIRED | CHANGES_REQUESTED | null | unknown). `unknown`
+  means the caller could not read it (Bitbucket has no review decision): report it as `unknown`,
+  never as approved and never as missing.
 
 ### Step 3: Check the fix evidence
 
