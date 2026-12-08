@@ -5,17 +5,19 @@ type: task
 description: "Decide and implement what /finalise Step 6c's second CI reading means when the PR is already merged, and whether resolve-pr-number.sh's body rung may confirm a merged PR, on both forges; both fail closed today."
 tags: [finalise, bitbucket, merged-pr, ci, resolve-pr-number]
 category: infrastructure
-status: ready-for-review
+status: accepted
 priority: Low
 created: 2026-12-07
 updated: 2026-12-08
+completed_date: 2026-12-08
+pr_number: 1045
 assignee:
 estimated_effort_hours: 8
 ---
 
 # Technical Task: finalise on an already-merged PR — CI reading 2 and the resolver's body rung
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.357.review.1.finalise-merged-pr-ci-and-body-rung.md` implemented 2026-12-08
 
 ---
@@ -357,6 +359,31 @@ Revert the PR; both paths return to today's fail-closed answers.
 ### Key Findings
 All four QA findings (T357-QA-1 to T357-QA-4) are fixed and mutation-proven. Cycle 3 left one low-confidence edge and one cleanup as advisory follow-ups.
 
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.357.qa.3.finalise-merged-pr-ci-and-body-rung.md`
+**Gate File**: `task.357.gate.3.finalise-merged-pr-ci-and-body-rung.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100 (3 QA cycles)
+**PR Review (5c)**: ✅ APPROVE — `task.357.pr-review.1.finalise-merged-pr-ci-and-body-rung.md`
+
+All Definition of Done criteria have been verified:
+
+✅ **Success Criteria:** all 6 met, each with a code citation and a test that runs on every PR (`npm test`)
+✅ **PR & Tests:** PR #1045; CI reading 1 SUCCESS @ `6cc9d6581b9b` over 6 checks
+✅ **Documentation:** `skills/finalise/SKILL.md`, the fix-evidence prompt and two CHANGELOG entries updated
+✅ **Security Review:** ✅ PASS — `pr_read_merge_commit_ok` probed (30 executed, 0 reproduced, 0 escaped)
+✅ **Compliance Review:** NOT_APPLICABLE — internal tooling, no personal, payment, health or UI data
+
+**Advisory:** criterion #4 carries an appended evidence note that is not approved (`criteria_drift` relaxes: false). Owner approval would close the ambiguity.
+
+**Task marked as ACCEPTED on:** 2026-12-08
+
+**Detailed Verification Log:** See `task.357.dod.1.finalise-merged-pr-ci-and-body-rung.md` for complete verification evidence and timestamps.
 <!-- change-log-start -->
 ## Change Log
 
@@ -372,5 +399,6 @@ All four QA findings (T357-QA-1 to T357-QA-4) are fixed and mutation-proven. Cyc
 | 2026-12-08 |  | QA gate CONCERNS (80/100) — 2 findings | qa-task |
 | 2026-12-08 |  | QA findings fixed — Step 7 binds the merge-commit head; whole-value `--commit` check (T357-QA-3, T357-QA-4), 1 iteration | qa-fix |
 | 2026-12-08 |  | QA gate PASS (100/100) — 0 findings | qa-task |
+| 2026-12-08 | 1.3 | DoD passed — accepted (PR #1045) | finalise |
 <!-- change-log-end -->
 
