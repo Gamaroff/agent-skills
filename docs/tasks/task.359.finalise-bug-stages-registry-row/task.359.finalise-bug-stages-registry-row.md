@@ -151,9 +151,10 @@ against `docs/tasks/task-registry.md` only. `REG_SUFFIX` keys on that file being
 would therefore read as 5c-carried content, and the bug acceptance commit would say
 `; 5c review carried` when 5c carried nothing. So:
 
-- `EXPECTED` also names `docs/bugs/bug-registry.md`;
+- `EXPECTED` also names `docs/bugs/bug-registry.md`, on a general-bug run only (QA cycle 1, T359-QA-2);
 - `REG_SUFFIX` reads `; registry ticked` when the task registry is staged, and `; registry mirrored`
-  when the bug registry is staged.
+  when a general-bug run has the bug registry staged. On any other run, a staged bug registry is
+  carried work and reads `; 5c review carried`.
 
 ### Important Clarifications
 
@@ -322,6 +323,28 @@ None.
 
 ---
 
+## QA Testing Results
+
+**QA Status**: CONCERNS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-08
+**Quality Score**: 80/100
+**Gate Decision**: CONCERNS
+
+### QA Report
+- **Full Report**: [task.359.qa.1.finalise-bug-stages-registry-row.md](./task.359.qa.1.finalise-bug-stages-registry-row.md)
+- **Gate File**: [task.359.gate.1.finalise-bug-stages-registry-row.yml](./task.359.gate.1.finalise-bug-stages-registry-row.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 26 (staging file, bash + zsh); fast gate 9721, 0 fail
+- **Phases Verified**: 3/3
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+
+### Key Findings
+- T359-QA-1 (medium): the 7.4 stageReason rule reads `not-attempted` as fine. For a general bug it follows a failure.
+- T359-QA-2 (medium): 6a counts the bug registry as expected on every run kind, so a stray bug-registry stage on a story or task run reads `; registry mirrored` instead of `; 5c review carried`.
+
 <!-- change-log-start -->
 ## Change Log
 
@@ -331,6 +354,8 @@ None.
 | 2026-12-08 | 1.1     | Review passed (8/10) — 7.4 call made unconditional; 6a `EXPECTED`/`REG_SUFFIX` added so the bug row is not misreported as 5c-carried | review-task |
 | 2026-12-08 |         | Status → ready-for-development                | review-task |
 | 2026-12-08 |         | Implemented — 3 files (finalise SKILL.md, 6a staging test, CHANGELOG), 16 test cases (bash + zsh) | develop |
+| 2026-12-08 |         | QA gate CONCERNS (80/100) — 2 findings | qa-task |
+| 2026-12-08 |         | QA findings fixed — cycle 1, 2 findings | qa-fix |
 <!-- change-log-end -->
 
 ---

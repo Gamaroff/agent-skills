@@ -2151,10 +2151,17 @@ If all DoD criteria are met, finalize the running summary, update the story/task
    `bug-registry-drift.test.mjs` fails any commit where the two disagree. develop-bug and `/qa-fix`
    mirror the row into the working tree at every status write, but nothing committed the row with
    the report. Bug 26's acceptance commit shipped the report at `ready-for-qa` and the row at
-   `reopened`, and CI reading 2 went red (obs #240). Read `reason`: `mirrored` and `already` for a
-   general bug, `not-a-general-bug` for everything else. The `stageReason` rule is the task tick's
-   rule above: `staged` / `already-staged` / `not-attempted` need nothing, and any other value is
-   logged verbatim in the DoD file's Step 5, with the row committed by hand. Every outcome exits 0.
+   `reopened`, and CI reading 2 went red (obs #240). Every outcome exits 0, so read `reason`
+   first, then `stageReason`:
+
+   | `reason` | Means | Do this |
+   | --- | --- | --- |
+   | `not-a-general-bug` | a story, task, or story/task bug; no registry row | nothing (`stageReason` is `not-attempted`) |
+   | `mirrored`, `already` | a general bug's row now matches its file | nothing when `stageReason` is `staged` or `already-staged`; any other `stageReason` means the row is not in the index — log it verbatim in the DoD file's Step 5 and stage the row by hand |
+   | anything else (`no-registry`, `no-row`, `row-malformed`, `ambiguous-row`, `not-a-lifecycle-status`, `engine-unavailable`) | a general bug whose row could not be mirrored; `stageReason` is `not-attempted` here and does **not** mean "nothing to do" | log `reason` verbatim in the DoD file's Step 5, fix the row's Status cell by hand in the registry's vocabulary, and `git add` the registry before 6a |
+
+   `not-attempted` is harmless only beside `not-a-general-bug`. Beside any other `reason` it means
+   the report is about to ship without its row, which is the defect this call exists to stop.
 
    **Bug mode (`registry-tick`):** run — both calls above, exactly as written and unconditionally.
    The tick answers `not-a-task` and touches no registry. The `--bug-status --stage` call stages a
@@ -2332,16 +2339,22 @@ standalone.
    # turned that refusal into a PASS gate over an unpushed working tree. Read the exit code.
    # The suffix is keyed on the registry being STAGED, not on the file existing — a story run in
    # a repo that keeps a task registry would otherwise claim a tick it did not make.
-   # A bug run's staged row is the bug registry's (7.4, task 359): it says so, and it is not 5c's.
+   # A GENERAL bug run's staged bug-registry row is 7.4's mirror (task 359): it says so, and it is
+   # not 5c's. Only that run: on a story, task or story/task-bug run 7.4 stages no bug row, so a
+   # staged bug registry there is something else's and must read as carried, never as a mirror.
+   BUG_REG=""
+   if [ "$DOC_KIND" = "bug" ]; then
+     case "$STEM" in bug.[0-9]*) BUG_REG=docs/bugs/bug-registry.md ;; esac
+   fi
    REG_SUFFIX=""
    git diff --cached --quiet -- docs/tasks/task-registry.md 2>/dev/null || REG_SUFFIX='; registry ticked'
-   git diff --cached --quiet -- docs/bugs/bug-registry.md 2>/dev/null || REG_SUFFIX="${REG_SUFFIX:-; registry mirrored}"
+   [ -z "$BUG_REG" ] || git diff --cached --quiet -- "$BUG_REG" 2>/dev/null || REG_SUFFIX="${REG_SUFFIX:-; registry mirrored}"
    # Anything staged beyond the acceptance artefacts and the registry is 5c's carried set (or, in a
    # standalone run, whatever the operator staged by hand — the suffix then says so truthfully).
    # git spells the artefacts' names on both sides: a pathspec diff over ADD_PATHS normalises an
    # absolute, `./`-prefixed or doubled-slash path to the name the full list prints, where a string
    # comparison read every artefact as carried (task.173 QA-1, CR-4).
-   EXPECTED=$(git -c core.quotePath=false diff --cached --name-only -- "${ADD_PATHS[@]}" docs/tasks/task-registry.md docs/bugs/bug-registry.md ${AC_RECORD:+"$AC_RECORD"})
+   EXPECTED=$(git -c core.quotePath=false diff --cached --name-only -- "${ADD_PATHS[@]}" docs/tasks/task-registry.md ${BUG_REG:+"$BUG_REG"} ${AC_RECORD:+"$AC_RECORD"})
    CARRIED=$(git -c core.quotePath=false diff --cached --name-only \
      | grep -vxF -f <(printf '%s\n' "$EXPECTED") || true)
    CARRY_SUFFIX=""
@@ -3343,7 +3356,7 @@ standalone.
 
 - [ ] Running summary file finalized — `## Verification Complete` appended with `**Final Status:** ✅ ACCEPTED`, and that is the file's only status line (the header carries none)
 - [ ] Story frontmatter updated: `status: accepted`, `updated`, `completed_date`, `pr_number`
-- [ ] Every kind: 7.4's `registry-tick.js --bug-status --stage` ran — `mirrored` / `already` for a general bug, `not-a-general-bug` otherwise; a `stageReason` other than `staged` / `already-staged` / `not-attempted` is logged in the DoD file and the bug-registry row committed by hand (task 359)
+- [ ] Every kind: 7.4's `registry-tick.js --bug-status --stage` ran — `not-a-general-bug` needs nothing; `mirrored` / `already` need nothing when `stageReason` is `staged` / `already-staged`; any other `reason` (a general bug whose row could not be mirrored, `stageReason: not-attempted`) or `stageReason` is logged in the DoD file and the bug-registry row fixed and staged by hand (task 359)
 - [ ] Task only: registry row ticked — `registry-tick.js --stage` reported `ticked` / `already` / `no-registry` with `stageReason` `staged` / `already-staged` (any other `stageReason` is logged in the DoD file and the row committed by hand; a `no-row`, `row-malformed`, `ambiguous-row` or `engine-unavailable` needs a manual tick before merge, or CI's drift check fails); with `statusIcons` configured, an `icon` of `unmapped`, `no-column` or `ambiguous` needs the icon fixed by hand
 - [ ] DoD PASSED section added to story document body
 - [ ] Running summary referenced in DoD section

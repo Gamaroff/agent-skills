@@ -1,0 +1,74 @@
+schema: 2
+task: 'task.359.finalise-bug-stages-registry-row'
+task_title: 'finalise --bug stages the bug registry row'
+gate: CONCERNS
+status_reason: 'The 7.4 staging call and 6a commit work as specified (26/26 executed cases, mutation-proven). Two medium defects, both reproduced by execution: the stageReason rule tells the agent to ignore a general-bug staging failure, and 6a now hides a stray bug-registry change on a story/task run behind a false "; registry mirrored".'
+reviewer: 'QA Engineer'
+head: '4c312d9ea3889cc391269f75684c10744ac7ab6e'
+updated: '2026-12-08T15:40:12Z'
+
+top_issues:
+  - id: 'T359-QA-1'
+    severity: medium
+    file: 'skills/finalise/SKILL.md'
+    finding: 'Step 7.4 prose (line 2156) and the checklist line say stageReason not-attempted needs nothing. For a general bug the engine returns not-attempted after a failure (reproduced: reason engine-unavailable, stageReason not-attempted, exit 0), so the agent is told to do nothing in exactly the case where the stale row ships and bug-registry-drift fails CI. origin: code-review CR-1, reproduced by QA.'
+    suggested_action: 'Key the rule on reason: not-attempted needs nothing only beside not-a-general-bug (or no-registry). For a general bug, any reason other than mirrored / already is logged verbatim in the DoD file and the row is fixed and committed by hand. Fix the checklist line the same way.'
+    suggested_owner: dev
+    status: open
+  - id: 'T359-QA-2'
+    severity: medium
+    file: 'skills/finalise/SKILL.md'
+    finding: '6a (lines 2338, 2344) adds docs/bugs/bug-registry.md to EXPECTED and sets "; registry mirrored" for every run kind. Reproduced: a task run whose index holds a bug-registry change it did not make gets subject suffix "; registry mirrored" at HEAD, and "; 5c review carried" at the base. A regression this change introduces; no test covers it. origin: code-review CR-2 (confidence medium), reproduced by QA.'
+    suggested_action: 'Count the bug registry as expected, and emit "; registry mirrored", only on a general-bug run (the 7.4 call answered mirrored, or the stem is bug.N). On any other run a staged bug registry must fall through to CARRIED. Add an executed task-run case that stages the bug registry and asserts "; 5c review carried".'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 80
+
+evidence:
+  tests_reviewed: 26
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [2]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary_signals: ["never"]
+    boundary_reason: 'The "never" criterion is about the status the engine stages (never closed), not an input gate. The diff adds no accept/reject predicate: the 7.4 block calls the unchanged registry-tick.js engine, and the changed 6a lines label the commit subject without refusing or halting. The "never closed" property is held by the executed test, which asserts the HEAD row reads ready-for-qa.'
+    notes: 'No new input boundary. The engine is offline (only git ls-files / show / hash-object / update-index). The staging stays index-only, so a parallel uncommitted row does not ride.'
+  performance:
+    status: PASS
+    notes: 'One extra offline engine call per finalise run; the executed test asserts exactly one --bug-status invocation in 7.4.'
+  reliability:
+    status: CONCERNS
+    notes: 'T359-QA-1: a general-bug staging failure is described as needing nothing. T359-QA-2: a stray bug-registry change on a story/task run is no longer reported as carried.'
+  maintainability:
+    status: PASS
+    notes: 'The fenced 7.4 block is sliced and executed by the test; prose and skip table updated; bundle in sync.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T359-QA-1 and T359-QA-2 (see top_issues).'
+      refs: ['skills/finalise/SKILL.md', 'shared/resources/tests/finalise-6a-registry-staging.test.mjs']
+  future:
+    - action: 'qa-execute-snippets reports zero-blocks-executed for skills/finalise/SKILL.md (52 mutating, 2 placeholder blocks), which is file-level and predates this change. The 2 changed blocks are refused by design (node, git push) and are executed instead by finalise-6a-registry-staging.test.mjs under bash and zsh.'
+      refs: ['skills/finalise/SKILL.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T359-QA-1 and T359-QA-2 fixed and re-reviewed']

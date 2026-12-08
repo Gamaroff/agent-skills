@@ -14,8 +14,10 @@ All notable changes to this project will be documented in this file. Format foll
   `registry-tick.js --bug-status --stage`, unconditionally. It stages that one row at the status
   the file already has. It never writes `closed`, and a parallel session's uncommitted row stays
   out. A story or task bug, and every non-bug document, answers `not-a-general-bug`. 6a's subject
-  suffixes now know the bug registry: the commit reads `; registry mirrored`, where the staged row
-  would otherwise have read as `; 5c review carried`.
+  suffixes now know the bug registry: a general-bug run's commit reads `; registry mirrored`, where
+  the staged row would otherwise have read as `; 5c review carried`. On any other run, a staged bug
+  registry is still reported as carried. Step 7.4 routes a general bug whose row cannot be mirrored
+  (`stageReason: not-attempted` beside a failure `reason`) to a fix by hand, never to "nothing".
 
 ### Added
 

@@ -375,6 +375,7 @@ function bugScratch({
   now = "ready-for-qa",
   stem = "bug.90",
   docRel = path.join("docs", "bugs", "bug.90.sample", "bug.90.sample.md"),
+  withRow = true,
 } = {}) {
   const s = scratch();
   const { dir, g } = s;
@@ -392,7 +393,12 @@ function bugScratch({
   mkdirSync(path.dirname(registry), { recursive: true });
   writeFileSync(
     registry,
-    [...BUG_HEADER, bugRow(89, "closed"), bugRow(90, committed), ""].join("\n"),
+    [
+      ...BUG_HEADER,
+      bugRow(89, "closed"),
+      ...(withRow ? [bugRow(90, committed)] : []),
+      "",
+    ].join("\n"),
   );
   g("add", "-A");
   g("commit", "-q", "-m", "bug base");
@@ -583,6 +589,84 @@ for (const shell of SHELLS) {
     }
   });
 
+  // QA-2 (task 359 QA cycle 1): only a general-bug run counts the bug registry as its own. Staged
+  // by anything else, on any other run, it is carried work and must say so.
+  test(`[${shell}] a task run with a stray staged bug registry reads "5c review carried", never "registry mirrored"`, () => {
+    const s = scratch();
+    try {
+      const bugReg = path.join(s.dir, "docs", "bugs", "bug-registry.md");
+      mkdirSync(path.dirname(bugReg), { recursive: true });
+      writeFileSync(
+        bugReg,
+        [...BUG_HEADER, bugRow(89, "closed"), ""].join("\n"),
+      );
+      s.g("add", "docs/bugs/bug-registry.md"); // staged by something other than 7.4
+      tick(s);
+      assert.equal(runBlock(shell, s, stage74Block()).status, 0);
+      const c = runBlock(shell, s, sixABlock());
+      assert.equal(c.status, 0, c.stdout + c.stderr);
+      assert.match(subject(s), /; registry ticked; 5c review carried$/);
+    } finally {
+      rmSync(s.dir, { recursive: true, force: true });
+    }
+  });
+
+  test(`[${shell}] a task-bug run with a stray staged bug registry reads "5c review carried", never "registry mirrored"`, () => {
+    const b = bugScratch({
+      stem: "task.67.bug.3",
+      docRel: path.join(
+        "docs",
+        "tasks",
+        "task.67.x",
+        "task.67.bug.3.sample.md",
+      ),
+    });
+    try {
+      b.g("add", "docs/bugs/bug-registry.md"); // the parallel row 91, staged by hand
+      assert.equal(runBug(shell, b, stage74Block()).status, 0);
+      const c = runBug(shell, b, sixABlock("task.67.bug.3", "bug"));
+      assert.equal(c.status, 0, c.stdout + c.stderr);
+      assert.equal(
+        subject(b),
+        "docs(task.67.bug.3): DoD verified — finalise --bug; 5c review carried",
+      );
+    } finally {
+      rmSync(b.dir, { recursive: true, force: true });
+    }
+  });
+
+  // QA-1 (task 359 QA cycle 1): a general bug whose row cannot be mirrored answers stageReason
+  // `not-attempted`, the same value a non-general-bug answers. The 7.4 table must route the reason
+  // the engine actually emits to a by-hand fix, never to "nothing".
+  test(`[${shell}] a general bug with no registry row: the reason the engine emits is routed to a by-hand fix, not "nothing"`, () => {
+    const b = bugScratch({ withRow: false });
+    try {
+      const r = runBug(shell, b, stage74Block());
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      const p = payload(r);
+      assert.equal(p.stageReason, "not-attempted");
+      assert.ok(
+        !["mirrored", "already", "not-a-general-bug"].includes(p.reason),
+        `a missing row is a failure reason, got ${p.reason}`,
+      );
+      const rows = SKILL.slice(
+        SKILL.indexOf(STAGE_74_MARKER),
+        SKILL.indexOf("**Bug mode (`registry-tick`):**"),
+      )
+        .split("\n")
+        .filter((l) => /^\s*\|/.test(l));
+      const row = rows.find((l) => l.split("|")[1].includes(`\`${p.reason}\``));
+      assert.ok(row, `the 7.4 reason table names \`${p.reason}\``);
+      assert.doesNotMatch(
+        row.split("|").at(-2),
+        /^\s*nothing/,
+        `\`${p.reason}\` must not be routed to "nothing"`,
+      );
+    } finally {
+      rmSync(b.dir, { recursive: true, force: true });
+    }
+  });
+
   // Mutations: each change the task makes is removed in turn, and the case above that holds it goes red.
   test(`[${shell}] control — without the 7.4 block the commit carries the stale row (the defect bug 26 shipped)`, () => {
     const b = bugScratch();
@@ -597,7 +681,7 @@ for (const shell of SHELLS) {
 
   test(`[${shell}] control — without the bug registry in 6a's EXPECTED, the staged row reads as "5c review carried"`, () => {
     const mutated = SKILL.replace(
-      / docs\/tasks\/task-registry\.md docs\/bugs\/bug-registry\.md \$\{AC_RECORD/,
+      / docs\/tasks\/task-registry\.md \$\{BUG_REG:\+"\$BUG_REG"\} \$\{AC_RECORD/,
       " docs/tasks/task-registry.md ${AC_RECORD",
     );
     assert.notEqual(mutated, SKILL, "6a's EXPECTED names the bug registry");
