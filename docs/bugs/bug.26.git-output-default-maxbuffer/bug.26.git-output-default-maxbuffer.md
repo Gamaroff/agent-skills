@@ -1,6 +1,6 @@
 ---
 type: bug
-status: reopened # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
+status: ready-for-qa # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
 severity: 'Major'
 priority: 'High'
 created: '2026-12-08'
@@ -12,7 +12,7 @@ github_issue: 1046
 **Bug ID**: bug.26.git-output-default-maxbuffer
 **GitHub**: [#1046](https://github.com/Gamaroff/agent-skills/issues/1046)
 **Related**: None — cross-cutting bug (no single owner)
-**Status**: ⚠️ Reopened
+**Status**: ✅ Ready for QA
 **Priority**: High
 **Severity**: Major
 **Created**: 2026-12-08
@@ -101,8 +101,6 @@ which lists about 25 calls in `tests/`, `evals/`, `scripts/` and `shared/resourc
 
 ## Developer Fix Cycle
 
-[This section will be filled by developer during fix process]
-
 ### Iteration 1
 
 #### Investigation (New → In Progress)
@@ -165,14 +163,14 @@ Widened to every tracked `.js`/`.mjs`/`.cjs` source, the guard reports **144 unb
 
 #### QA Verification (Ready for QA → Closed/Reopened)
 
-**Date**: [Date]
-**QA Engineer**: [Name]
+**Date**: 2026-12-08
+**Verified by**: develop-bug
 
-**Verification Result**: ✅ Fixed | ⚠️ Still Failing
+**Verification Result**: ✅ Fixed
 
-**Notes**: [Testing notes]
+**Notes**: Regression test `shared/resources/tests/git-output-bounded.test.mjs` passes. It failed before the fix with 144 offenders, and mutation proof at `tests/bundled-links.test.js:54` turns it red. The full `ci:fast` suite ran on .249 against the task.357 tree, whose `git ls-files` output is 1,048,677 bytes (over 1 MiB): no ENOBUFS anywhere. Its one failure was this guard tripping the relationship-assertion lint, fixed in cycle 1. Hosted CI is green on `b64f6a3de`. Code review: no blocking findings across 2 cycles. The guard's remaining blind spot (git calls through a wrapper whose command is a variable) is filed as observation #239. The reported failure no longer reproduces.
 
-**Decision**: Closed | Reopened
+**Decision**: Closed (finalised in Step 7)
 
 ---
 
@@ -185,6 +183,8 @@ Widened to every tracked `.js`/`.mjs`/`.cjs` source, the guard reports **144 unb
 | 2026-12-08 | In Progress | develop-bug | Reproduced; investigation started |
 | 2026-12-08 | Ready for QA | develop-bug | Fix implemented + regression test (guard widened, 144 calls bounded) |
 | 2026-12-08 | Reopened | develop-bug | Verify cycle 1 FAIL: the new guard tripped the relationship-assertion lint; code review CR-1/CR-2 applied |
+| 2026-12-08 | Ready for QA | develop-bug | Fix verified — bug scenario gone (verify cycle 2 PASS) |
+| 2026-12-08 | Ready for QA | finalise | DoD verified — bug.26.dod.1.git-output-default-maxbuffer.md |
 
 ---
 
