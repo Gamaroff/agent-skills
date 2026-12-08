@@ -5,18 +5,21 @@ type: task
 description: "In bug mode, /finalise Step 7.4 stages the general bug's registry row with registry-tick.js --bug-status --stage, so the 6a acceptance commit never carries the bug report without its mirrored registry row."
 tags: [finalise, observation, bug-registry, develop-bug]
 category: refactoring
-status: planned
+status: accepted
 priority: Medium
 created: 2026-12-08
 updated: 2026-12-08
+completed_date: 2026-12-08
 assignee:
 estimated_effort_hours: 8
 github_issue: 1049
+pr_number: 1050
 ---
 
 # Technical Task: finalise --bug stages the bug registry row
 
-**Status:** Planned
+**Status:** Accepted
+**Review**: ✅ All review recommendations from `task.359.review.1.finalise-bug-stages-registry-row.md` implemented 2026-12-08
 **GitHub Issue**: [#1049](https://github.com/Gamaroff/agent-skills/issues/1049)
 
 ---
@@ -33,8 +36,9 @@ The task path already solves this. Step 7.4 runs `registry-tick.js --stage`, whi
 task's row** in the index without a whole-file add. This task gives bug mode the same call, using
 `--bug-status --stage`.
 
-**Scope**: `skills/finalise/SKILL.md` Step 7.4 (bug-mode marker), 6a (bug-mode note) and the skip
-table's `registry-tick` / `acceptance-commit` rows; an executed test; bundled copies; CHANGELOG.
+**Scope**: `skills/finalise/SKILL.md` Step 7.4 (new call and bug-mode marker), 6a (its `EXPECTED`
+and `REG_SUFFIX` lines and bug-mode note) and the skip table's `registry-tick` / `acceptance-commit`
+rows; an executed test; bundled copies; CHANGELOG.
 
 **Origin**: observation #240, from bug 26 (PR #1047).
 
@@ -126,17 +130,35 @@ provide it, as `finalise-6a-registry-staging.test.mjs` already does (`SELECTOR_R
 
 ### Target Architecture
 
-In bug mode, Step 7.4 runs two calls:
+Step 7.4 runs two calls, both unconditionally:
 
 ```bash
-node .agents/skills/finalise/references/registry-tick.js --file "{document-path}" --stage --json            # unchanged: not-a-task
-node .agents/skills/finalise/references/registry-tick.js --bug-status --stage --file "{document-path}" --json  # new: bug mode only
+node .agents/skills/finalise/references/registry-tick.js --file "{document-path}" --stage --json            # unchanged: not-a-task for a bug
+node .agents/skills/finalise/references/registry-tick.js --bug-status --stage --file "{document-path}" --json  # new: mirrors a general bug's row
 ```
 
 The second call is `mirrored` or `already` with `stageReason` `staged` or `already-staged` for a
-general bug, and `not-a-general-bug` for a story or task bug. No outcome blocks acceptance. Any
-other `stageReason` is logged in the DoD file, the same rule the task path follows. 6a is unchanged
-apart from its comments.
+general bug, and `not-a-general-bug` (`stageReason: not-attempted`) for a story or task bug and for a
+story or task document. It is called **unconditionally**, like the first: the engine reads the
+document's own kind, which is the 7.4 rule ("the guard belongs in the writer, where it is tested").
+A caller-side `if [ "{DOC_KIND}" = "bug" ]` would skip the call silently if the placeholder were left
+unsubstituted. Both answers were measured on 2026-12-08: `--bug-status --stage` on this task document
+and on `task.110.bug.10.…` each returned `not-a-general-bug` / `not-attempted` and left the tree
+clean. No outcome blocks acceptance. Any other `stageReason` is logged in the DoD file, the same rule
+the task path follows.
+
+**6a changes in two lines, not only its comments.** Its commit-message suffixes compare the index
+against `docs/tasks/task-registry.md` only. `REG_SUFFIX` keys on that file being staged, and
+`EXPECTED` (the artefacts that are not "carried") names it. A staged `docs/bugs/bug-registry.md`
+would therefore read as 5c-carried content, and the bug acceptance commit would say
+`; 5c review carried` when 5c carried nothing. So:
+
+- `EXPECTED` also names `docs/bugs/bug-registry.md`, on a `--bug` run of a general bug (`bug.{N}`
+  stem) only (QA cycles 1–3, T359-QA-2, T359-QA-5). In task mode 7.2 has already written `accepted`,
+  so 7.4 stages nothing there;
+- `REG_SUFFIX` reads `; registry ticked` when the task registry is staged, and `; registry mirrored`
+  when such a run has the bug registry staged. On any other run, a staged bug registry is carried
+  work and reads `; 5c review carried`.
 
 ### Important Clarifications
 
@@ -153,7 +175,7 @@ apart from its comments.
 
 ### In Scope
 
-✅ `skills/finalise/SKILL.md`: Step 7.4 bug-mode call and marker, 6a bug-mode note, skip-table row text, checklist line
+✅ `skills/finalise/SKILL.md`: Step 7.4 call and marker, 6a `EXPECTED` / `REG_SUFFIX` lines and bug-mode note, skip-table row text, checklist line
 ✅ An executed test: the 7.4 bug-mode call plus the real 6a block in a scratch repo
 ✅ `npm run bundle` (finalise bundles `registry-tick.js` already); CHANGELOG
 
@@ -181,37 +203,40 @@ behind the file; otherwise nothing changes.
 
 **Risk**: Low
 
-- [ ] Add a bug-mode case to `shared/resources/tests/finalise-6a-registry-staging.test.mjs`: the registry is committed at `reopened`, the bug file reads `ready-for-qa`, and the working registry carries a parallel row; run the 7.4 bug-mode block, then the real 6a block
-- [ ] Assert: `git show HEAD:docs/bugs/bug-registry.md` reads `ready-for-qa` on the bug's row, and the parallel row is absent from HEAD
-- [ ] Confirm it fails on today's SKILL.md (the 7.4 bug-mode block does not exist yet)
+- [x] Add a bug-mode case to `shared/resources/tests/finalise-6a-registry-staging.test.mjs`: the registry is committed at `reopened`, the bug file reads `ready-for-qa`, and the working registry carries a parallel row; run the 7.4 bug-mode block, then the real 6a block
+- [x] Assert: `git show HEAD:docs/bugs/bug-registry.md` reads `ready-for-qa` on the bug's row, and the parallel row is absent from HEAD
+- [x] Assert: the acceptance commit's subject is `docs(bug.90): DoD verified — finalise --bug; registry mirrored` — it does not say `5c review carried`
+- [x] Confirm it fails on today's SKILL.md (the 7.4 block does not exist yet)
 
 ### Phase 2: The SKILL.md change
 
 **Risk**: Low · **Depends on**: Phase 1
 
-- [ ] Step 7.4: add the bug-mode `--bug-status --stage` call in a fenced block the test can slice
-- [ ] Reword the 7.4 bug-mode marker (decision 1 in § 3)
-- [ ] Reword the 6a bug-mode note ("The registry check is a no-op …") and the `acceptance-commit` skip-table text
-- [ ] Checklist: a bug-mode line that mirrors the task line (`stageReason` read and logged)
+- [x] Step 7.4: add the unconditional `--bug-status --stage` call in a fenced block the test can slice
+- [x] 6a: add `docs/bugs/bug-registry.md` to `EXPECTED`; make `REG_SUFFIX` say `; registry mirrored` when the bug registry is staged
+- [x] Reword the 7.4 bug-mode marker (decision 1 in § 3)
+- [x] Reword the 6a bug-mode note ("The registry check is a no-op …") and the `acceptance-commit` skip-table text
+- [x] Checklist: a bug-mode line that mirrors the task line (`stageReason` read and logged)
 
 ### Phase 3: Controls and bundle
 
 **Risk**: Low
 
-- [ ] Control: a story or task bug (`task.67.bug.3` shape) answers `not-a-general-bug`, and the acceptance commit carries no registry change
-- [ ] Control: with the new block removed, the bug-mode case goes red (mutation proof)
-- [ ] `npm run bundle`; `npm run bundle:check`; CHANGELOG `[Unreleased]` citing (task 359)
+- [x] Control: a story or task bug (`task.67.bug.3` shape) answers `not-a-general-bug`, and the acceptance commit carries no registry change
+- [x] Control: with the new block removed, the bug-mode case goes red (mutation proof)
+- [x] `npm run bundle`; `npm run bundle:check`; CHANGELOG `[Unreleased]` citing (task 359)
 
 ---
 
 ## 7. Files Summary
 
 ### Files to Modify (Core Implementation)
-1. ✅ `skills/finalise/SKILL.md` — Step 7.4, 6a note, skip table, checklist
+1. ✅ `skills/finalise/SKILL.md` — Step 7.4, 6a `EXPECTED` / `REG_SUFFIX` and note, skip table, checklist
 
 ### Files to Modify (Tests)
 2. ✅ `shared/resources/tests/finalise-6a-registry-staging.test.mjs` — bug-mode cases
 3. ✅ `evals/shared/tests/finalise-bug-mode.test.mjs` — run only; must stay green (verb `run` unchanged)
+3a. ✅ `shared/resources/tests/finalise-post-merge-bug-route.test.mjs` and `acceptance-commit-carries-5c.test.mjs` — run only; they pin bug and carried subjects with no registry staged, so they must stay green unchanged
 
 ### Files to Modify (Documentation)
 4. ✅ `CHANGELOG.md`
@@ -246,23 +271,24 @@ Every scratch repo is removed in `finally`, as the existing cases do (obs #137).
 ## 9. Success Criteria
 
 ### Functional
-- [ ] In bug mode for a general bug whose working row is behind HEAD's, the 6a acceptance commit's registry row equals the bug file's status (Phase 1 executed test).
-- [ ] A parallel uncommitted registry row is not in the acceptance commit (Phase 1 executed test).
-- [ ] A story or task bug's run answers `not-a-general-bug`, and its acceptance commit carries no registry change (Phase 3 control).
-- [ ] Finalise never writes `closed`: a file at `ready-for-qa` stages `ready-for-qa` (Phase 1 assertion).
+- [x] In bug mode for a general bug whose working row is behind HEAD's, the 6a acceptance commit's registry row equals the bug file's status (Phase 1 executed test).
+- [x] A parallel uncommitted registry row is not in the acceptance commit (Phase 1 executed test).
+- [x] A story or task bug's run answers `not-a-general-bug`, and its acceptance commit carries no registry change (Phase 3 control).
+- [x] Finalise never writes `closed`: a file at `ready-for-qa` stages `ready-for-qa` (Phase 1 assertion).
+- [x] The bug acceptance commit's subject reads `; registry mirrored` and never `; 5c review carried` when only the bug row was staged (Phase 1 executed test).
+- [x] A task run is unchanged: the new call answers `not-a-general-bug` and the existing task cases of `finalise-6a-registry-staging.test.mjs` stay green with subject `…; registry ticked` (Phase 3 control).
 
 ### Performance
-- [ ] One extra engine call per bug run; no new network use (the engine uses none).
-- [ ] The executed test adds no more than one scratch repo per shell per case.
+- [x] Step 7.4 holds exactly one `registry-tick.js --bug-status` invocation, and it runs offline (the engine uses no network; asserted by the executed test counting the invocations in the sliced block).
 
 ### Code Quality
-- [ ] `finalise-bug-mode.test.mjs` stays green with `"registry-tick": "run"` unchanged.
-- [ ] No `git add docs/bugs/bug-registry.md` appears in the 6a block (asserted beside the existing task-registry assertion).
-- [ ] `npm run bundle:check` clean. The mutation proof is recorded in the QA report.
+- [x] `finalise-bug-mode.test.mjs` stays green with `"registry-tick": "run"` unchanged.
+- [x] No `git add docs/bugs/bug-registry.md` appears in the 6a block (asserted beside the existing task-registry assertion).
+- [x] `npm run bundle:check` clean. The mutation proof is recorded in the QA report.
 
 ### Migration
-- [ ] CHANGELOG `[Unreleased]` cites (task 359).
-- [ ] The 7.4 marker and the 6a note describe the new behaviour; no prose still says the registry check is a no-op in bug mode.
+- [x] CHANGELOG `[Unreleased]` cites (task 359).
+- [x] The 7.4 marker and the 6a note describe the new behaviour; no prose still says the registry check is a no-op in bug mode.
 
 ---
 
@@ -301,21 +327,96 @@ None.
 
 ---
 
+## QA Testing Results
+
+**QA Status**: PASS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-08
+**Quality Score**: 95/100
+**Gate Decision**: PASS
+
+### QA Report
+- **Full Report**: [task.359.qa.5.finalise-bug-stages-registry-row.md](./task.359.qa.5.finalise-bug-stages-registry-row.md)
+- **Gate File**: [task.359.gate.5.finalise-bug-stages-registry-row.yml](./task.359.gate.5.finalise-bug-stages-registry-row.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 37 (staging file, bash + zsh); six suites 314; fast gate 9732, 0 fail
+- **Phases Verified**: 3/3
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+- All gating findings from cycles 1–4 are fixed and mutation-proven.
+- Two low, advisory wording follow-ups are recorded in the gate's `recommendations.future`.
+
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.359.qa.5.finalise-bug-stages-registry-row.md`
+**Gate File**: `task.359.gate.5.finalise-bug-stages-registry-row.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 95/100 (5 QA cycles)
+
+✅ **Acceptance Criteria:** all 12 success criteria met, traced to `skills/finalise/SKILL.md` and executed tests
+✅ **Tests:** `finalise-6a-registry-staging.test.mjs` (37 cases, bash + zsh) and `finalise-bug-mode.test.mjs`, run on every PR; mutation proofs M1–M6 recorded in the QA reports
+✅ **PR Review:** PR #1050. No review is required; the Step 5c PR review was CONCERNS, and PC-1 was fixed
+✅ **CI:** SUCCESS on 6 checks @ `68c9d721f003`
+✅ **Documentation:** the CHANGELOG cites (task 359), and SKILL.md 7.4/6a describe the new behaviour
+✅ **Security Review:** PASS (not a boundary deliverable)
+✅ **Compliance Review:** not applicable
+
+**Task marked as ACCEPTED on:** 2026-12-08
+
+**Detailed Verification Log:** See `task.359.dod.1.finalise-bug-stages-registry-row.md` for complete verification evidence and timestamps.
+
 <!-- change-log-start -->
 ## Change Log
 
-| Date       | Version | Description                                   | Author      |
-| ---------- | ------- | --------------------------------------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-08 | 1.0     | Initial draft — cut from observation #240     | create-task |
+| 2026-12-08 | 1.1     | Review passed (8/10) — 7.4 call made unconditional; 6a `EXPECTED`/`REG_SUFFIX` added so the bug row is not misreported as 5c-carried | review-task |
+| 2026-12-08 |         | Status → ready-for-development                | review-task |
+| 2026-12-08 |         | Implemented — 3 files (finalise SKILL.md, 6a staging test, CHANGELOG), 16 test cases (bash + zsh) | develop |
+| 2026-12-08 |         | QA gate CONCERNS (80/100) — 2 findings | qa-task |
+| 2026-12-08 |         | QA findings fixed — cycle 1, 2 findings | qa-fix |
+| 2026-12-08 |         | QA gate FAIL (70/100) — 2 findings | qa-task |
+| 2026-12-08 |         | QA findings fixed — cycle 2, 2 findings | qa-fix |
+| 2026-12-08 |         | QA gate CONCERNS (80/100) — 3 findings | qa-task |
+| 2026-12-08 |         | QA findings fixed — cycle 3, 3 findings | qa-fix |
+| 2026-12-08 |         | QA gate CONCERNS (90/100) — 2 findings | qa-task |
+| 2026-12-08 |         | QA findings fixed — cycle 4, 2 findings | qa-fix |
+| 2026-12-08 |         | QA gate PASS (95/100) — 0 findings | qa-task |
+| 2026-12-08 | 1.2 | DoD passed — accepted (PR #1050) | finalise |
 <!-- change-log-end -->
 
 ---
 
 ## Progress Tracking
 
-- [ ] Phase 1: Executed test, red first
-- [ ] Phase 2: The SKILL.md change
-- [ ] Phase 3: Controls and bundle
+- [x] Phase 1: Executed test, red first
+- [x] Phase 2: The SKILL.md change
+- [x] Phase 3: Controls and bundle
+
+## Implementation Summary
+
+**Completed:** 2026-12-08
+
+- **Approach.** The test came first. `finalise-6a-registry-staging.test.mjs` gained a bug fixture
+  (row committed behind the file, a parallel uncommitted row) and slices the real 7.4 block (by its
+  `# --- 7.4 bug registry stage (task 359) ---` marker) and the real 6a block. 13 cases were red on
+  the unchanged SKILL.md. Then `skills/finalise/SKILL.md` gained the unconditional
+  `--bug-status --stage` call in Step 7.4, a bug-registry arm in 6a's `REG_SUFFIX` and `EXPECTED`,
+  and reworded the marker, the note, two skip-table cells and the checklist.
+- **Testing results.** The staging test passes 26/26 (bash and zsh). `finalise-bug-mode`,
+  `finalise-post-merge-bug-route`, `acceptance-commit-carries-5c`, `bug-registry-drift` and
+  `registry-tick` pass unchanged (303/303 across the six files). Mutation proof: dropping the 6a
+  `REG_SUFFIX` bug line turned the main case red in both shells. Dropping `--bug-status` from the
+  7.4 block turned 13 cases red. Both were restored with the file-edit tool.
+- **Deferred work.** None.
 
 ---
 

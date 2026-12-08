@@ -1,0 +1,81 @@
+schema: 2
+task: 'task.359.finalise-bug-stages-registry-row'
+task_title: 'finalise --bug stages the bug registry row'
+gate: CONCERNS
+status_reason: 'The cycle-2 fix for T359-QA-3 holds: no 7.4 action adds the registry, and this is mutation-proven. The cycle-2 fix for T359-QA-4 rests on a false premise. In task mode, 7.2 writes status: accepted before 7.4, so the engine answers not-a-lifecycle-status and stages nothing, and 7.7 already HALTs on a bug stem with a non-bug kind. The 7.4 table also tells the agent to rewrite that status. Two medium findings, reproduced by executing the engine.'
+reviewer: 'QA Engineer'
+head: '415d9ab73e83b0916ce94231f15fcb0ec282300b'
+updated: '2026-12-08T16:44:31Z'
+
+top_issues:
+  - id: 'T359-QA-5'
+    severity: medium
+    file: 'skills/finalise/SKILL.md'
+    finding: '6a''s comment (around line 2355), the CHANGELOG entry and task section 3 claim that a general bug finalised without --bug has its row staged by 7.4 and should read "; registry mirrored". That is false. In task mode, 7.2 writes status: accepted before 7.4. Reproduced: the engine on bug.90 at accepted answers reason not-a-lifecycle-status, stageReason not-attempted (control: the same file at ready-for-qa answers mirrored/staged). 7.7 HALTs on a bug.N stem with a non-bug kind (line 2807). So the stem-keyed BUG_REG only fires when something else staged the bug registry, and then it mislabels that stray stage as a mirror. The QA-4 test (CR-3) skips 7.2, so it pins a state the flow never reaches. origin: code-review CR-1 + CR-3, reproduced by QA.'
+    suggested_action: 'Treat a general bug without --bug as the unsupported path the flow already refuses (7.7 HALT, and the Document-kind hint to re-run with --bug). Key BUG_REG on DOC_KIND=bug plus a bug.N stem again. Correct the 6a comment, the CHANGELOG entry and task section 3. Replace the QA-4 test with one that applies 7.2''s accepted write and asserts that 7.4 stages nothing and 6a does not claim a mirror.'
+    suggested_owner: dev
+    status: open
+  - id: 'T359-QA-6'
+    severity: medium
+    file: 'skills/finalise/SKILL.md'
+    finding: 'The 7.4 table row for not-a-lifecycle-status (line 2162) says to fix the file''s status and re-run, but it names no target status. On the one path that reliably produces this reason (task mode after 7.2''s accepted), it tells the agent to overwrite the status 7.2 just wrote, while the same section says finalise never decides a bug''s status. origin: code-review CR-2, reproduced by QA (engine run above).'
+    suggested_action: 'Route not-a-lifecycle-status to the unstaged-row log, and say that in task mode it means a general bug run without --bug, to be re-run as /finalise --bug. Never tell the agent to edit the file''s status.'
+    suggested_owner: dev
+    status: open
+  - id: 'T359-QA-7'
+    severity: low
+    file: 'skills/finalise/SKILL.md'
+    finding: 'Stale prose. The 6a bug-mode note (around line 2429) says without conditions that 7.4 has staged the row and the subject ends "; registry mirrored", which the unstaged-row route contradicts. The unstaged-row paragraph says the engine stages only a row HEAD has, but it checks the index copy (CR-7). The QA-1 test title still says "routed to a by-hand fix", and the cycle-2 no-row test title says "following the 7.4 table" but runs no table action (CR-5, CR-6).'
+    suggested_action: 'Limit the bug-mode note to a staged/already-staged answer; say "the index" not "HEAD"; rename both tests to what they hold.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 80
+
+evidence:
+  tests_reviewed: 37
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [2]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary_signals: ["never"]
+    boundary_reason: 'The "never" criterion is about the status the engine stages (never closed), not an input gate. The changed 6a lines label the commit subject; they never refuse or halt.'
+    notes: 'No new input boundary.'
+  performance:
+    status: PASS
+    notes: 'One offline engine call per finalise run.'
+  reliability:
+    status: CONCERNS
+    notes: 'T359-QA-5 and T359-QA-6.'
+  maintainability:
+    status: PASS
+    notes: 'Bundle in sync; fenced blocks executed by the committed test.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T359-QA-5 and T359-QA-6; tidy T359-QA-7.'
+      refs: ['skills/finalise/SKILL.md', 'shared/resources/tests/finalise-6a-registry-staging.test.mjs', 'CHANGELOG.md']
+  future:
+    - action: 'The 7.4 block has no unsubstituted-placeholder HALT for {document-path}, and a non-zero exit with no payload is not routed (cycle-2 CR-4).'
+      refs: ['skills/finalise/SKILL.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T359-QA-5 and T359-QA-6 fixed and re-reviewed']

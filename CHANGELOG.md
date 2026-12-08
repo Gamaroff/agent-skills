@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+### Fixed
+
+- **`/finalise --bug` commits a general bug's registry row with its report (task 359).** A general
+  bug's status lives in the bug file and in its row of `docs/bugs/bug-registry.md`, and
+  `bug-registry-drift` fails any commit where they disagree. develop-bug and `/qa-fix` mirror the
+  row into the working tree only, so the acceptance commit could ship the report without its row.
+  Bug 26's did, and CI went red on the acceptance head (obs #240). Step 7.4 now also runs
+  `registry-tick.js --bug-status --stage`, unconditionally. It stages that one row at the status
+  the file already has. It never writes `closed`, and a parallel session's uncommitted row stays
+  out. A story or task bug, and every non-bug document, answers `not-a-general-bug`. 6a's subject
+  suffixes now know the bug registry: a `--bug` run of a general bug (`bug.{N}` stem) reads
+  `; registry mirrored`, where the staged row would otherwise have read as `; 5c review carried`.
+  On any other run, a staged bug registry is still reported as carried.
+  Step 7.4 gives each failure `reason` its own action. A row the engine cannot stage is logged in
+  the DoD file and left out of the commit, and the bug registry is never `git add`ed by hand, so a
+  parallel session's row cannot ride along.
+
 ### Added
 
 - **`/finalise` on an already-merged PR: reading 2 on the merge commit, and the body rung confirms

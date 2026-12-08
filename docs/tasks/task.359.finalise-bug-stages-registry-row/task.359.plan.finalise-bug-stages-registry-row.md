@@ -39,7 +39,10 @@ existing case uses.
 Assert:
 - `git show HEAD:docs/bugs/bug-registry.md` has the bug's row with Status `ready-for-qa`;
 - HEAD does not contain the parallel row;
-- the working registry still contains it (it was left unstaged).
+- the working registry still contains it (it was left unstaged);
+- the commit subject is `docs(bug.90): DoD verified — finalise --bug; registry mirrored`, with no
+  `5c review carried`;
+- the sliced 7.4 block holds exactly one `registry-tick.js --bug-status` invocation.
 
 The test must fail on today's tree because the slice marker is missing. Assert the slice is
 non-empty, so the failure is a clear message and not a silent pass.
@@ -49,14 +52,27 @@ non-empty, so the failure is a clear message and not a silent pass.
 In Step 7.4, after the task call and before the bug-mode marker, add:
 
 ```bash
-# --- 7.4 bug-mode registry stage (task 359) ---
-# Bug mode only. Copies the status the bug file ALREADY has into its registry row and stages that
-# one row, so 6a's commit carries the report and its row together. Never decides a status:
-# develop-bug Step 7 Part B still writes `closed`. A story or task bug answers not-a-general-bug.
-if [ "{DOC_KIND}" = "bug" ]; then
-  node .agents/skills/finalise/references/registry-tick.js --bug-status --stage \
-    --file "{document-path}" --json
-fi
+# --- 7.4 bug registry stage (task 359) ---
+# Called unconditionally, like the tick above: the engine reads the document's own kind. For a
+# general bug it copies the status the file ALREADY has into its registry row and stages that one
+# row, so 6a's commit carries the report and its row together. It never decides a status:
+# develop-bug Step 7 Part B still writes `closed`. A story, task or story/task bug answers
+# not-a-general-bug and writes nothing.
+node .agents/skills/finalise/references/registry-tick.js --bug-status --stage \
+  --file "{document-path}" --json
+```
+
+No `if [ "{DOC_KIND}" = "bug" ]` guard (review 1): an unsubstituted placeholder would make that test
+false and skip the stage silently, and a guard in the caller is the thing 7.4 already refuses.
+
+In 6a, change two lines (review 1). Without them a staged bug row reads as 5c-carried content and the
+subject gains `; 5c review carried`:
+
+```bash
+REG_SUFFIX=""
+git diff --cached --quiet -- docs/tasks/task-registry.md 2>/dev/null || REG_SUFFIX='; registry ticked'
+git diff --cached --quiet -- docs/bugs/bug-registry.md 2>/dev/null || REG_SUFFIX="${REG_SUFFIX:-; registry mirrored}"
+EXPECTED=$(git -c core.quotePath=false diff --cached --name-only -- "${ADD_PATHS[@]}" docs/tasks/task-registry.md docs/bugs/bug-registry.md ${AC_RECORD:+"$AC_RECORD"})
 ```
 
 Then reword the following:
