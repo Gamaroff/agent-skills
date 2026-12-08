@@ -5,17 +5,18 @@ type: task
 description: "Decide and implement what /finalise Step 6c's second CI reading means when the PR is already merged, and whether resolve-pr-number.sh's body rung may confirm a merged PR, on both forges; both fail closed today."
 tags: [finalise, bitbucket, merged-pr, ci, resolve-pr-number]
 category: infrastructure
-status: draft
+status: ready-for-development
 priority: Low
 created: 2026-12-07
-updated: 2026-12-07
+updated: 2026-12-08
 assignee:
-estimated_effort_hours: 4
+estimated_effort_hours: 8
 ---
 
 # Technical Task: finalise on an already-merged PR — CI reading 2 and the resolver's body rung
 
-**Status:** Draft
+**Status:** Ready for Development
+**Review**: ✅ All review recommendations from `task.357.review.1.finalise-merged-pr-ci-and-body-rung.md` implemented 2026-12-08
 
 ---
 
@@ -26,8 +27,9 @@ state through `pr-read.sh`, Step 6c reads its head the same way, and `finalise-d
 PR's change from its merge commit. Two questions it deferred need an owner decision before they can be
 built, because each changes what acceptance means rather than how a fact is read.
 
-**Scope**: `skills/finalise/SKILL.md` Step 6c and `shared/resources/resolve-pr-number.sh`'s body rung,
-with tests, docs and bundled copies.
+**Scope**: `skills/finalise/SKILL.md` Steps 6a and 6c, `shared/resources/finalise-ci-poll.sh`,
+`shared/resources/resolve-pr-number.sh`'s body rung and the bug-mode fix-evidence prompt, with tests,
+docs and bundled copies.
 
 **Origin**: task 351, review 1 (Q1), deferred during that task's Step 3. Consumer evidence: a merged
 Bitbucket PR finalised by hand on 2026-12-03 (task 351 § Phase 4).
@@ -64,7 +66,66 @@ Both fail closed: nothing is accepted wrongly. They cost a hand route on every m
 
 ### Target Architecture
 
-Decided by the owner (§ 4). The options recorded at deferral:
+**Owner decisions (2026-12-08):**
+
+- **CI reading 2 → option (b)**: read the PR's merge-commit CI and record that the acceptance commit
+  itself was not gated.
+- **Body rung → yes**: confirm a cited PR when `PR_READ_STATE` is `MERGED` and its merge commit is an
+  ancestor of `HEAD`.
+- **Where a merged story's or task's acceptance commit goes** (asked at review 1, Q1): stories and tasks
+  finalised on a base branch take task 272's post-merge docs-branch route, exactly as bugs do.
+
+**The design that implements them** (review 1, applied fixes):
+
+1. **Body rung, merged arm.** A cited `PR #N` that fails today's head-branch match is confirmed when
+   all of these hold:
+   - `PR_READ_STATE` is `MERGED`;
+   - `PR_READ_MERGE_COMMIT` resolves locally (`git rev-parse --verify "<hash>^{commit}"`; Bitbucket may
+     give 12 characters) and is an ancestor of `HEAD` (`git merge-base --is-ancestor`);
+   - **`PR_READ_HEAD_BRANCH` is this item's own branch** by create-branch's naming:
+     `feature/<doc stem>` for a story or task, `bugfix/<doc stem>` for a bug. `<doc stem>` is the
+     document's file name without `.md`.
+
+   The third condition is stricter than the owner's rule, and that is what keeps the rung fail-closed.
+   On the base branch nearly every merged PR is an ancestor of `HEAD`
+   (`git merge-base --is-ancestor 32cf21416 HEAD` → 0, PR #1044's merge commit, unrelated to this
+   task), and the rung reads the **first** `PR #N` in the document, which is often another item's PR
+   (obs #184). A merge commit the clone lacks, an unresolvable hash, or an empty state, merge commit
+   or head branch leaves the rung unresolved, with a `miss` line naming which.
+2. **6a, post-merge docs route for every kind.** The task 272 block in 6a switches to
+   `docs/${STEM}-dod` when the checkout is `develop`, `main` or `master`, whatever `DOC_KIND` is. The
+   `if [ "$DOC_KIND" = "bug" ]` guard around it goes. A re-run on the docs branch resolves the docs PR
+   through the branch rung and runs 6b–6c on that open PR, as a bug's re-run does today.
+3. **6c, merged arm (option b).** Taken only when the PR read reads `MERGED`. In practice that is a
+   story or task finalised on its merged feature branch, since a base-branch checkout took the docs
+   route in 6a.
+   - The head check compares nothing with `CI_HEAD_2`. The PR head no longer follows the branch. It
+     resolves `PR_READ_MERGE_COMMIT` to a full SHA (`MERGE_SHA`) and HALTs when it cannot.
+   - The poll reads that commit's CI, not the PR's: `finalise-ci-poll.sh … --commit <MERGE_SHA>`.
+     - **GitHub**: `gh api graphql`, `repository.object(oid:) { ... on Commit { statusCheckRollup {
+       contexts { nodes { CheckRun name/status/conclusion, StatusContext context/state } } } } }`. The
+       nodes are reduced by the same jq program as `rollup()` (a test holds the two equal).
+       `gh pr view --json statusCheckRollup` is the PR head's checks, so it cannot be used here.
+     - **Bitbucket**: `/repositories/{ws}/{repo}/commit/<MERGE_SHA>/statuses`, reduced by
+       `ci-tree-equivalence.js --reduce-bitbucket --destination <PR_READ_BASE>`. The reducer keeps
+       every non-`prs:` key, so a branch pipeline's statuses on the merge commit count.
+     - The **check floor is 0**: a push run on the base starts a different set of checks from the PR's
+       (path-filtered workflows start fewer). The stable-count rule still applies.
+     - The **docs-only rule is off** (no engine is passed): the merge commit's first-parent ancestors
+       are the base's history, not the PR's.
+     - The sampled "head" is `MERGE_SHA`. The later-turn reader compares `CI_HEAD_READ` with the
+       commit recorded in `.claude/state/finalise-ci-head-2.txt`, which this arm writes as `MERGE_SHA`.
+   - `NONE` (no CI on the merge commit) and every other non-`SUCCESS` stay a HALT
+     (`ci-not-green-on-acceptance-head`), as today.
+   - Recorded as `CI reading 2: {state} @ {MERGE_SHA} (merge commit of PR #N; the acceptance commit
+     {CI_HEAD_2} itself was not gated)`, in the implementation report and the PR canonical comment,
+     where reading 2 is recorded today. The DoD carries reading 1, as before.
+4. **Bug mode's PR read.** `finalise-dod-fix-evidence-prompt.md` Step 2 stops running
+   `gh pr view`. It takes `<PR_STATE>` and `<PR_REVIEW_DECISION>` from the caller, as
+   `finalise-dod-ac-prompt.md` does since task 351. finalise's Step 3b bug dispatch passes Step 0b's
+   `PR_STATE` / `REVIEW_DECISION`.
+
+The options recorded at deferral:
 
 - **CI reading 2**: (a) read CI on the base branch's commit that carries the acceptance (the commit the
   acceptance push lands on the base, when the base accepts it); (b) read the PR's merge-commit statuses
@@ -77,6 +138,11 @@ Decided by the owner (§ 4). The options recorded at deferral:
 
 - Neither change may turn a fail-closed answer into a silent pass: an unreadable merged state stays
   unresolved.
+- The open-PR arms are unchanged: the body rung's head-branch match, 6c's `PR head ≠ pushed acceptance
+  head` check and the PR-rollup poll all behave as today when the PR is not `MERGED`.
+- Same-class mechanisms (check 6): the merged arm **extends** the body rung (no new rung); the 6a change
+  **extends** task 272's route (no second route); the merged poll is a mode of `finalise-ci-poll.sh`
+  (no second poll script).
 
 ---
 
@@ -85,18 +151,25 @@ Decided by the owner (§ 4). The options recorded at deferral:
 ### In Scope
 
 - The owner's decision on each question, then its implementation, on both forges.
+- 6a's post-merge docs route, extended to stories and tasks (review 1, Q1).
 - Bug mode's PR read: `shared/resources/finalise-dod-fix-evidence-prompt.md` Step 2 still runs `gh pr view`
   for state and review decision. Give it the caller-passed inputs the AC prompt took in task 351.
 
 ### Out of Scope
 
 - Anything task 351 shipped.
+- Opening the docs PR for the docs route (it stays an operator step, as for bugs).
+- A live Bitbucket run: the Bitbucket arm is held by stubbed `curl` only.
 
 ---
 
 ## 5. Breaking Changes
 
-None expected; both routes are new answers where there is a HALT or a refusal today.
+One behaviour change: a story or task finalised on `develop`, `main` or `master` now takes the docs-branch
+route and HALTs with `post-merge-docs-pr` instead of committing to the base branch. Committing
+`status: accepted` straight to a base branch was never a supported route. The control test that pinned it
+(`a task on the base branch is untouched by the route`) inverts. Every other change is a new answer where
+there is a HALT or a refusal today.
 
 ---
 
@@ -104,27 +177,66 @@ None expected; both routes are new answers where there is a HALT or a refusal to
 
 ### Phase 1: decisions
 
-- [ ] Owner picks the CI reading 2 option (a, b or c above)
-- [ ] Owner decides whether the merged-PR body-rung confirmation is wanted
+- [x] Owner picks the CI reading 2 option (a, b or c above) — (b), 2026-12-08
+- [x] Owner decides whether the merged-PR body-rung confirmation is wanted — yes, 2026-12-08
 
 ### Phase 2: implementation
 
-- [ ] Implement the decisions, with stub-`gh`/`curl` tests under `CI=true` on both forges
-- [ ] Docs, CHANGELOG, `npm run bundle`
+- [ ] **2a — Resolver merged arm** (`shared/resources/resolve-pr-number.sh`): the body rung's merged
+  arm, per § 3 design 1. Tests in `shared/resources/tests/resolve-pr-number.test.mjs` (stub `gh` and
+  stub `curl`, a real temporary git repo for the ancestry check).
+- [ ] **2b — 6a docs route for every kind** (`skills/finalise/SKILL.md` 6a, the block's `DOC_KIND`
+  guard and the prose under it; `finalise-preconditions.js` if its post-merge line names bugs only).
+  Tests in `shared/resources/tests/finalise-post-merge-bug-route.test.mjs`: the task control test
+  inverts, and a story case is added.
+- [ ] **2c — 6c merged arm** (`skills/finalise/SKILL.md` 6c) and the poll's merged-commit mode
+  (`shared/resources/finalise-ci-poll.sh --commit <sha>`), per § 3 design 3. Tests in
+  `evals/shared/tests/finalise-6c-head-read.test.mjs` (the 6c block) and
+  `evals/shared/tests/finalise-ci-poll.test.mjs` (the poll, both forges).
+- [ ] **2d — Bug-mode PR read** (`shared/resources/finalise-dod-fix-evidence-prompt.md` Step 2 and
+  finalise's Step 3b bug dispatch), per § 3 design 4. Test: a prompt test asserting the prompt runs no
+  `gh pr view` and names `<PR_STATE>` / `<PR_REVIEW_DECISION>`, beside the AC prompt's own test.
+- [ ] **2e — Docs, CHANGELOG, `npm run bundle`.** Run every test above under `CI=true`.
 
 ---
 
 ## 7. Files Summary
 
-1. `skills/finalise/SKILL.md` (Step 6c)
-2. `shared/resources/resolve-pr-number.sh` and its test
-3. Bundled copies under `skills/*/references/`
+1. `shared/resources/resolve-pr-number.sh` and `shared/resources/tests/resolve-pr-number.test.mjs`
+2. `skills/finalise/SKILL.md` (Steps 3b bug dispatch, 6a, 6c)
+3. `shared/resources/finalise-ci-poll.sh` and `evals/shared/tests/finalise-ci-poll.test.mjs`
+4. `evals/shared/tests/finalise-6c-head-read.test.mjs`
+5. `shared/resources/tests/finalise-post-merge-bug-route.test.mjs`
+6. `shared/resources/finalise-dod-fix-evidence-prompt.md` and its test
+7. `CHANGELOG.md` (`[Unreleased]`)
+8. Bundled copies under `skills/*/references/` (`npm run bundle`)
 
 ---
 
 ## 8. Testing Strategy
 
-Executed-prose tests with stub forges, as task 351's `evals/shared/tests/finalise-6c-head-read.test.mjs`.
+Executed-prose tests with stub forges, as task 351's `evals/shared/tests/finalise-6c-head-read.test.mjs`:
+the test extracts the real block from `skills/finalise/SKILL.md` and runs it against a stub `gh` or stub
+`curl` and a temporary git repository. Every new test file sits under an existing `package.json` glob
+(`shared/resources/tests/*.test.mjs`, `evals/shared/tests/*.test.mjs`), so no runner edit is needed.
+
+**Differential oracle for the widened body rung.** The merged arm admits a new shape, so the tests also
+pin the shapes it must still refuse, which are refused today:
+- a merged PR whose head branch is another item's branch (the obs #184 case);
+- a merged PR whose merge commit is not in the clone, or does not resolve;
+- a PR whose state is empty or `CLOSED` / `DECLINED`;
+- an open PR on another branch.
+
+**Removed or changed literals (check 15)**, searched with `git grep` over the test tree:
+- `pushed acceptance head`: `evals/shared/tests/finalise-6c-head-read.test.mjs:153,186` and
+  `evals/shared/tests/finalise-publish-boundary.test.mjs:156-190`. Kept: the open arm is unchanged.
+- `but its head branch is`: `shared/resources/tests/resolve-pr-number.test.mjs:195`. Kept.
+- `a task on the base branch is untouched by the route`:
+  `shared/resources/tests/finalise-post-merge-bug-route.test.mjs:212`. Inverts (§ 5).
+- `A story or task never takes this route` (finalise 6a prose): no test pins it.
+
+Mutation-prove each new branch: remove the head-branch condition, the ancestry condition, the docs
+route's kind change and the poll's merged mode one at a time, and confirm a test goes red each time.
 
 ---
 
@@ -132,8 +244,19 @@ Executed-prose tests with stub forges, as task 351's `evals/shared/tests/finalis
 
 ### Functional
 
-- [ ] A merged PR on Bitbucket and on GitHub finalises with no hand route, per the decisions
-- [ ] An unreadable merged state stays unresolved (a test holds it)
+- [ ] The body rung confirms a cited merged PR whose merge commit is an ancestor of `HEAD` and whose
+  head branch is the item's own (`resolve-pr-number.test.mjs`)
+- [ ] The body rung still refuses another item's merged PR, an unresolvable merge commit and an
+  unreadable state (`resolve-pr-number.test.mjs`)
+- [ ] A story or task finalised on a base branch takes the docs-branch route and never commits to the
+  base branch (`finalise-post-merge-bug-route.test.mjs`)
+- [ ] On a merged PR, 6c reads CI on the merge commit on both forges and records that the acceptance
+  commit was not gated; `NONE` and `FAILURE` on the merge commit HALT (`finalise-6c-head-read.test.mjs`,
+  `finalise-ci-poll.test.mjs`)
+- [ ] On an open PR, 6c and the poll behave as before (the existing cases in the same two files stay
+  green)
+- [ ] The bug-mode fix-evidence prompt runs no `gh pr view` and reads the caller's `<PR_STATE>` and
+  `<PR_REVIEW_DECISION>` (its prompt test)
 
 ---
 
@@ -143,6 +266,10 @@ Executed-prose tests with stub forges, as task 351's `evals/shared/tests/finalis
 
 - CI reading 2 option (b) gates a different commit from the one carrying the acceptance; the record
   must say so.
+- The body rung's merged arm widens what a guard accepts. Mitigation: the head-branch condition and
+  the differential oracle in § 8.
+- The docs route now catches stories and tasks on a base branch. Mitigation: it is the route bugs
+  already take, and it HALTs before any side effect beyond its own docs-branch push.
 
 ---
 
@@ -156,7 +283,7 @@ Revert the PR; both paths return to today's fail-closed answers.
 
 ## Progress Tracking
 
-- [ ] Phase 1: decisions
+- [x] Phase 1: decisions
 - [ ] Phase 2: implementation
 
 ---
@@ -174,5 +301,8 @@ Revert the PR; both paths return to today's fail-closed answers.
 | Date       | Version | Description                                       | Author |
 | ---------- | ------- | ------------------------------------------------- | ------ |
 | 2026-12-07 | 1.0     | Filed from task 351 Step 3 (review 1 deferral)    | Claude |
+| 2026-12-08 | 1.1     | Owner decisions recorded: CI reading 2 option (b); body rung confirms a merged PR whose merge commit is an ancestor of HEAD | Claude |
+| 2026-12-08 | 1.2     | Review 1 (8/10 after fixes): body rung also requires the item's own head branch (the owner's rule alone confirmed any merged PR); docs route extended to stories and tasks (owner, Q1); 6c merged arm, poll mode, bug-mode PR read and tests specified | review-task |
+| 2026-12-08 |         | Status → ready-for-development | review-task |
 
 <!-- change-log-end -->
