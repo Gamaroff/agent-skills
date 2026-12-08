@@ -1,6 +1,6 @@
 ---
 type: bug
-status: ready-for-qa # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
+status: closed # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
 severity: 'Major'
 priority: 'High'
 created: '2026-12-08'
@@ -12,7 +12,7 @@ github_issue: 1046
 **Bug ID**: bug.26.git-output-default-maxbuffer
 **GitHub**: [#1046](https://github.com/Gamaroff/agent-skills/issues/1046)
 **Related**: None — cross-cutting bug (no single owner)
-**Status**: ✅ Ready for QA
+**Status**: ✅ Closed
 **Priority**: High
 **Severity**: Major
 **Created**: 2026-12-08
@@ -185,15 +185,16 @@ Widened to every tracked `.js`/`.mjs`/`.cjs` source, the guard reports **144 unb
 | 2026-12-08 | Reopened | develop-bug | Verify cycle 1 FAIL: the new guard tripped the relationship-assertion lint; code review CR-1/CR-2 applied |
 | 2026-12-08 | Ready for QA | develop-bug | Fix verified — bug scenario gone (verify cycle 2 PASS) |
 | 2026-12-08 | Ready for QA | finalise | DoD verified — bug.26.dod.1.git-output-default-maxbuffer.md |
+| 2026-12-08 | Closed | develop-bug | Fix verified and accepted |
 
 ---
 
 ## Resolution Summary
 
-[Will be completed when bug is closed]
-
-**Final Status**: [Closed status]
-**Total Iterations**: [Number]
-**Time to Resolution**: [Duration]
-**Final Fix Details**: [Summary]
-**Lessons Learned**: [Key takeaways]
+**Final Status**: Closed — Fixed
+**Total Iterations**: 1 (one Developer Fix Cycle iteration; two verify cycles: FAIL → PASS)
+**Time to Resolution**: same day (2026-12-08)
+**Final Fix Details**: Node's `execFileSync`/`spawnSync`/`execFile` cap a child's output at 1 MiB unless the call sets `maxBuffer`. This repository's `git ls-files` output had grown to within 2 KB of that limit, so any branch that added files failed CI with ENOBUFS. The fix sets `maxBuffer: 256 MiB` on every direct git call in the tracked tree and on the wrapper definitions that run git. It also widens `git-output-bounded.test.mjs` from the top level of `shared/resources/` to every tracked script, with floors on files scanned and calls matched. DoD: `bug.26.dod.1.git-output-default-maxbuffer.md`.
+**Lessons Learned**: A guard scoped to where the defect was first seen misses the same defect one directory over. Scope a guard to the population that can carry the defect, and give it a non-vacuity floor. Two follow-ups are open:
+- git calls through wrappers whose command is a variable are still unguarded (observation #239);
+- `/finalise --bug` 6a does not stage the bug registry mirror (observation #240).
