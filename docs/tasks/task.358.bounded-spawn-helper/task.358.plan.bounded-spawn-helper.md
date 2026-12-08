@@ -28,9 +28,11 @@ const { spawnSync, execFileSync } = require("child_process");
 /** The bound bug 26 chose: large enough for any listing this repository makes, still finite. */
 const MAX_BUFFER = 256 * 1024 * 1024;
 
-/** The caller's options win; `maxBuffer` is filled in only when the caller set none. */
+/** The caller's options win; `maxBuffer` is filled in when the caller set none — or set it to
+ *  undefined, which a plain spread would copy over the bound (review I-1). */
 function withBound(opts) {
-  return { maxBuffer: MAX_BUFFER, ...(opts || {}) };
+  const o = opts || {};
+  return { ...o, maxBuffer: o.maxBuffer ?? MAX_BUFFER };
 }
 
 function boundedSpawnSync(cmd, args, opts) {
@@ -50,7 +52,8 @@ Cases:
 - the premise: bare `spawnSync` on it returns `error.code === "ENOBUFS"`;
 - `boundedSpawnSync` returns status 0 with the full length;
 - `boundedExecFileSync` returns the full length;
-- `boundedSpawnSync(cmd, args, { maxBuffer: 10 })` fails `ENOBUFS`, which shows the caller's value was kept.
+- `boundedSpawnSync(cmd, args, { maxBuffer: 10 })` fails `ENOBUFS`, which shows the caller's value was kept;
+- `withBound({ maxBuffer: undefined }).maxBuffer === MAX_BUFFER`. Asserted on the options, not by a spawn: Node reads an explicit `undefined` as no limit (measured on Node 26), so a spawn returns the full length whether or not the bound survived (corrected at develop).
 
 No temp directory is needed. If one is added, remove it in `finally` (obs #137, `scripts/test-tmpdir.mjs`).
 
