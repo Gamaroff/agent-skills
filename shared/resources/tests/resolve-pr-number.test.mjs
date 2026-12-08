@@ -38,8 +38,18 @@ const SHA = "a".repeat(40);
 // line "number head base headBranch" itself. `branchPr` is the current branch's PR (null: none);
 // `prs` maps a PR number to its head branch.
 function stubBody({ branchPr = null, prs = {}, closing = null } = {}) {
+  // A PR is a head-branch string, or { head, state, merge } for one the forge reports as merged
+  // (task 357): the stub then prints pr-read.sh's six jq fields, "-" for an absent one.
   const arms = Object.entries(prs)
-    .map(([n, head]) => `    ${n}) echo "${n} ${SHA} develop ${head}" ;;`)
+    .map(([n, pr]) => {
+      const {
+        head,
+        state = null,
+        merge = null,
+      } = typeof pr === "string" ? { head: pr } : pr;
+      const tail = state === null ? "" : ` ${state} ${merge ?? "-"}`;
+      return `    ${n}) echo "${n} ${SHA} develop ${head}${tail}" ;;`;
+    })
     .join("\n");
   // `gh issue view N --json closedByPullRequestsReferences --jq …`: the stub prints the jq result
   // itself — the newest closing PR's number, or nothing when the issue has none.
@@ -209,6 +219,124 @@ for (const shell of SHELLS) {
       assert.equal(r.status, 0, r.stderr);
       assert.deepEqual(parse(r), { pr: 550, source: "body" });
     });
+
+    // ── Merged arm (task 357) ─────────────────────────────────────────────────────────────────
+    // The fixture's HEAD is on `feature/x`; the document is task.9.fx, so its own branch is
+    // `feature/task.9.fx`. `ancestor` is a commit on HEAD's history; `stray` is a real commit that
+    // is NOT an ancestor of HEAD (the differential oracle's "another line of history").
+    function mergedFixture(t, pr, { docPath = DOC, doc } = {}) {
+      const fx = fixture(t, {
+        docPath,
+        doc: doc ?? docText({ body: "Merged via PR #77." }),
+      });
+      git(fx.work, "commit", "--allow-empty", "-q", "-m", "merge stand-in");
+      const ancestor = git(fx.work, "rev-parse", "HEAD").trim();
+      const tree = git(fx.work, "rev-parse", "HEAD^{tree}").trim();
+      const stray = git(fx.work, "commit-tree", tree, "-m", "stray").trim();
+      const merge =
+        pr.merge === "ancestor"
+          ? ancestor
+          : pr.merge === "ancestor12"
+            ? ancestor.slice(0, 12)
+            : pr.merge === "stray"
+              ? stray
+              : pr.merge;
+      // The stub is already linked; its per-test behaviour is the sourced body file (ghStub).
+      fs.writeFileSync(
+        path.join(fx.dir, "gh-body.sh"),
+        `${stubBody({ prs: { 77: { ...pr, merge } } })}\n`,
+      );
+      return fx;
+    }
+
+    test("body, merged: the item's own merged PR whose merge commit is an ancestor of HEAD is used", (t) => {
+      const fx = mergedFixture(t, {
+        head: "feature/task.9.fx",
+        state: "MERGED",
+        merge: "ancestor",
+      });
+      const r = resolve(shell, fx);
+      assert.equal(r.status, 0, r.stderr);
+      assert.deepEqual(parse(r), { pr: 77, source: "body" });
+    });
+
+    test("body, merged: a 12-character merge hash (Bitbucket) resolves locally and is used", (t) => {
+      const fx = mergedFixture(t, {
+        head: "feature/task.9.fx",
+        state: "MERGED",
+        merge: "ancestor12",
+      });
+      const r = resolve(shell, fx);
+      assert.equal(r.status, 0, r.stderr);
+      assert.deepEqual(parse(r), { pr: 77, source: "body" });
+    });
+
+    test("body, merged: a bug's own branch is bugfix/<stem>", (t) => {
+      const fx = mergedFixture(
+        t,
+        { head: "bugfix/bug.5.fx", state: "MERGED", merge: "ancestor" },
+        { docPath: BUG_DOC, doc: `${bugText(null)}\nFixed in PR #77.\n` },
+      );
+      const r = resolve(shell, fx, ["--doc", BUG_DOC, "--json"]);
+      assert.equal(r.status, 0, r.stderr);
+      assert.deepEqual(parse(r), { pr: 77, source: "body" });
+    });
+
+    // Differential oracle: every shape below is refused today and must stay refused.
+    for (const [name, pr, msg] of [
+      [
+        "another item's merged PR (obs #184), even with an ancestor merge commit",
+        { head: "feature/task.8.other", state: "MERGED", merge: "ancestor" },
+        /merged, but its head branch is 'feature\/task\.8\.other', not this item's 'feature\/task\.9\.fx'/,
+      ],
+      [
+        "a merged PR whose merge commit is not an ancestor of HEAD",
+        { head: "feature/task.9.fx", state: "MERGED", merge: "stray" },
+        /is not an ancestor of HEAD/,
+      ],
+      [
+        "a merged PR whose merge commit is not in this clone",
+        { head: "feature/task.9.fx", state: "MERGED", merge: "b".repeat(40) },
+        /is not in this clone/,
+      ],
+      [
+        "a merged PR with no merge commit from the forge",
+        { head: "feature/task.9.fx", state: "MERGED", merge: "-" },
+        /the forge gave no merge commit/,
+      ],
+      [
+        "a CLOSED PR on the item's own branch",
+        { head: "feature/task.9.fx", state: "CLOSED", merge: "ancestor" },
+        /its head branch is 'feature\/task\.9\.fx', not 'feature\/x' — refused/,
+      ],
+      [
+        "a DECLINED PR on the item's own branch",
+        { head: "feature/task.9.fx", state: "DECLINED", merge: "ancestor" },
+        /its head branch is 'feature\/task\.9\.fx', not 'feature\/x' — refused/,
+      ],
+      [
+        "an unreadable state on the item's own branch",
+        { head: "feature/task.9.fx" },
+        /its head branch is 'feature\/task\.9\.fx', not 'feature\/x' — refused/,
+      ],
+      [
+        "an open PR on another branch",
+        { head: "feature/task.8.other", state: "OPEN", merge: "-" },
+        /its head branch is 'feature\/task\.8\.other', not 'feature\/x' — refused/,
+      ],
+    ]) {
+      test(`body, merged: refused — ${name}`, (t) => {
+        const fx = mergedFixture(t, pr);
+        const r = resolve(shell, fx);
+        assert.equal(r.status, 1, r.stdout);
+        assert.deepEqual(parse(r), {
+          pr: null,
+          source: "none",
+          reason: "none",
+        });
+        assert.match(r.stderr, msg);
+      });
+    }
 
     test("linked-issue: a bug finalised after its PR merged resolves through its github_issue", (t) => {
       const fx = fixture(t, {

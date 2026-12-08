@@ -532,7 +532,8 @@ PR_NUMBER=$(printf '%s' "$PR_JSON" | jq -r '.pr // empty')
 PR_SOURCE=$(printf '%s' "$PR_JSON" | jq -r '.source // "none"')
 
 # The PR's state, base branch and review decision, read ONCE here on either forge and handed to the
-# AC agent, which runs no `gh` (task 351). The review decision is a GitHub read; on Bitbucket, or when
+# AC agent (task 351) or, in bug mode, the fix-evidence agent (task 357); neither runs `gh`. The
+# review decision is a GitHub read; on Bitbucket, or when
 # a read fails, it stays `unknown`. An empty PR_BASE means the read failed.
 PR_STATE=unknown; PR_BASE=""; PR_REVIEW_DECISION=unknown
 if [ -n "$PR_NUMBER" ]; then
@@ -752,7 +753,7 @@ two engines, so QA and the DoD read one answer (task.248).
 
 **Bug mode (`ac-agent`):** skip — a bug report has no acceptance criteria, so agent 1's prompt has nothing to trace. Its slot is taken by the fix-evidence agent below; still four agents, still one message.
 
-**Bug mode (`fix-evidence`):** run — dispatch `references/finalise-dod-fix-evidence-prompt.md` as agent 1 with `<BUG_FILE>`, `<PR_NUMBER>`, `<DIFF_FILE>`, `<DIFF_LINE>` and `<IMPL_REPORT>` (the newest implementation report beside the bug in **either** shape the pipeline has written — `{bug-prefix}.implementation.*.md` or `{bug-prefix}.{name}.implementation.*.md`, the two prefixes `references/bug-doc.js` accepts (TASK-125-BUG-13) — or empty). It checks the five things a bug fix must show — the expected behaviour is implemented, a regression test asserts it *and runs per PR*, the test is recorded red without the fix, a new guard states its scope, bundled copies match their source — and returns `fix_evidence:` YAML in the same PASS/FAIL-with-citation contract as `ac_traceability:`. Capture it **as `AC_RESULT`** so Steps 3c–6 read one variable: `AC_OVERALL` is `fix_evidence.overall`, and the Step 6 column "All Acceptance Criteria Met?" reads "all fix-evidence checks PASS". `STORY_TYPE` is `bug` for the other three agents, which need no bug variant.
+**Bug mode (`fix-evidence`):** run — dispatch `references/finalise-dod-fix-evidence-prompt.md` as agent 1 with `<BUG_FILE>`, `<PR_NUMBER>`, `<PR_STATE>`, `<PR_REVIEW_DECISION>` (Step 3a's `$PR_STATE`, `$PR_REVIEW_DECISION`, as for the AC agent; task 357), `<DIFF_FILE>`, `<DIFF_LINE>` and `<IMPL_REPORT>` (the newest implementation report beside the bug in **either** shape the pipeline has written — `{bug-prefix}.implementation.*.md` or `{bug-prefix}.{name}.implementation.*.md`, the two prefixes `references/bug-doc.js` accepts (TASK-125-BUG-13) — or empty). It checks the five things a bug fix must show — the expected behaviour is implemented, a regression test asserts it *and runs per PR*, the test is recorded red without the fix, a new guard states its scope, bundled copies match their source — and returns `fix_evidence:` YAML in the same PASS/FAIL-with-citation contract as `ac_traceability:`. Capture it **as `AC_RESULT`** so Steps 3c–6 read one variable: `AC_OVERALL` is `fix_evidence.overall`, and the Step 6 column "All Acceptance Criteria Met?" reads "all fix-evidence checks PASS". `STORY_TYPE` is `bug` for the other three agents, which need no bug variant.
 
 #### Step 3b.1: Run the security probe plan
 
@@ -2318,22 +2319,23 @@ standalone.
      | grep -vxF -f <(printf '%s\n' "$EXPECTED") || true)
    CARRY_SUFFIX=""
    [ -n "$CARRIED" ] && CARRY_SUFFIX='; 5c review carried'
-   # Post-merge bug route (task 272, obs #38). A bug finalised AFTER its PR merged is checked out on
-   # the base branch, which is the one place the acceptance commit must not go. It goes on a
-   # docs-only branch off that base, and the base is never pushed to. A story or task finalises
-   # before its merge, on its own branch, so only a bug takes this route. A re-run is already on
-   # the docs branch, so the switch below does not fire a second time.
+   # Post-merge route (task 272, obs #38; every kind since task 357). A work item finalised AFTER
+   # its PR merged may be checked out on the base branch, which is the one place the acceptance
+   # commit must not go. It goes on a docs-only branch off that base, and the base is never pushed
+   # to. Bugs took this route first; a story or task whose merged PR the resolver now confirms
+   # (task 357) takes it too, whatever its kind. A re-run is already on the docs branch, so the
+   # switch below does not fire a second time.
    POST_MERGE_BRANCH=""
-   if [ "$DOC_KIND" = "bug" ]; then
-     case "$BRANCH" in
-       develop|main|master)
-         POST_MERGE_BRANCH="docs/${STEM}-dod"
-         BASE_OF_DOCS="$BRANCH"
-         git checkout -b "$POST_MERGE_BRANCH" \
-           || { echo "HALT: cannot create $POST_MERGE_BRANCH off $BASE_OF_DOCS — the post-merge route never commits to the base branch"; exit 1; }
-         BRANCH="$POST_MERGE_BRANCH" ;;
-     esac
-   fi
+   RERUN_CMD="/finalise"
+   [ "$DOC_KIND" = "bug" ] && RERUN_CMD="/finalise --bug"
+   case "$BRANCH" in
+     develop|main|master)
+       POST_MERGE_BRANCH="docs/${STEM}-dod"
+       BASE_OF_DOCS="$BRANCH"
+       git checkout -b "$POST_MERGE_BRANCH" \
+         || { echo "HALT: cannot create $POST_MERGE_BRANCH off $BASE_OF_DOCS — the post-merge route never commits to the base branch"; exit 1; }
+       BRANCH="$POST_MERGE_BRANCH" ;;
+   esac
    # Idempotent on re-run: when the artefacts are already committed there is nothing staged, and
    # `git commit` would exit 1 for "nothing to commit" — indistinguishable from a hook rejection.
    # Skip the COMMIT in that case (never the push, and never `--allow-empty`).
@@ -2360,7 +2362,7 @@ standalone.
    # opening a PR is an outward-facing step the operator takes (or /create-pr does), and the re-run
    # picks up from this commit.
    if [ -n "$POST_MERGE_BRANCH" ]; then
-     echo "HALT: post-merge-docs-pr — the acceptance commit is pushed to $POST_MERGE_BRANCH (docs-only, off $BASE_OF_DOCS); $BASE_OF_DOCS was not pushed to. Open a PR for it (/create-pr --base $BASE_OF_DOCS), then re-run /finalise --bug on this branch: 6a skips the commit it already made and the branch rung resolves that PR"
+     echo "HALT: post-merge-docs-pr — the acceptance commit is pushed to $POST_MERGE_BRANCH (docs-only, off $BASE_OF_DOCS); $BASE_OF_DOCS was not pushed to. Open a PR for it (/create-pr --base $BASE_OF_DOCS), then re-run $RERUN_CMD on this branch: 6a skips the commit it already made and the branch rung resolves that PR"
      exit 1
    fi
    ```
@@ -2373,14 +2375,17 @@ standalone.
    answered `not-a-task`. Nothing here is an instruction to edit the block: it ran verbatim in
    task mode only until TASK-125-BUG-16 moved the bug list from this note into the block.
 
-   **Post-merge bug route (task 272).** When a bug is finalised after its PR merged, the checkout
-   is the base branch. The block then commits to a docs-only branch `docs/${STEM}-dod` cut from that
-   base, pushes it, never pushes the base, and stops with `HALT: post-merge-docs-pr` naming the next
-   step: open a PR for the docs branch (`/create-pr --base <base>`) and re-run `/finalise --bug`
-   there. The re-run is already on a non-base branch, skips the commit it already made, and the
-   resolver's branch rung finds the docs PR. The base is `develop`, `main` or `master`; a project with
-   another trunk name finalises its bug on a non-base branch, which commits where it stands. A story
-   or task never takes this route.
+   **Post-merge route (task 272; every kind since task 357).** When a work item is finalised after
+   its PR merged, the checkout may be the base branch. The block then commits to a docs-only branch
+   `docs/${STEM}-dod` cut from that base, pushes it, never pushes the base, and stops with
+   `HALT: post-merge-docs-pr` naming the next step: open a PR for the docs branch
+   (`/create-pr --base <base>`) and re-run `/finalise` (`/finalise --bug` for a bug) there. The
+   re-run is already on a non-base branch, skips the commit it already made, and the resolver's
+   branch rung finds the docs PR. The base is `develop`, `main` or `master`; a project with another
+   trunk name finalises on a non-base branch, which commits where it stands. Bugs took this route
+   first. A story or task takes it too since task 357, once the resolver's body rung can confirm
+   its merged PR from the base branch: committing `status: accepted` straight to the base was never
+   a supported route.
 
    The `git diff --cached --quiet` guard is in the block, not beside it: the first version said
    "skip the commit when clean" in prose two lines below an unconditional `git commit`, and the prose
@@ -2464,10 +2469,30 @@ standalone.
    # may be 12 characters there, so the comparison is by that prefix. A failed read leaves PR_HEAD
    # empty, and the comparison HALTs on it.
    source .agents/skills/finalise/references/pr-read.sh || exit 1
-   PR_HEAD=""
-   pr_read --pr "$PR_NUMBER" && PR_HEAD="$PR_READ_HEAD"
-   [ -n "$PR_HEAD" ] && [ "${PR_HEAD:0:12}" = "${CI_HEAD_2:0:12}" ] \
-     || { echo "HALT: PR head ${PR_HEAD:0:12} ≠ pushed acceptance head ${CI_HEAD_2:0:12}"; exit 1; }
+   PR_HEAD="" PR_STATE_6C="" MERGE_SHA=""
+   pr_read --pr "$PR_NUMBER" && { PR_HEAD="$PR_READ_HEAD"; PR_STATE_6C="$PR_READ_STATE"; }
+   if [ "$PR_STATE_6C" = "MERGED" ]; then
+     # Merged arm (task 357, owner decision: option b). A merged PR's head no longer follows the
+     # branch, so it is compared with nothing. Reading 2 is CI on the PR's MERGE COMMIT, and the
+     # record says the acceptance commit itself was not gated. The hash may be 12 characters
+     # (Bitbucket); it must resolve in this clone, or there is no commit to name. Floor 0 and no
+     # docs-only engine: the poll's --commit mode enforces both.
+     # PR_READ_MERGE_COMMIT is bound by pr_read above (sourced pr-read.sh); empty when the forge gave none.
+     MERGE_REF="$PR_READ_MERGE_COMMIT"
+     [ -n "$MERGE_REF" ] && MERGE_SHA=$(git rev-parse --verify --quiet "$MERGE_REF^{commit}" 2>/dev/null)
+     [ -n "$MERGE_REF" ] || MERGE_REF="none given"
+     [ -n "$MERGE_SHA" ] \
+       || { echo "HALT: PR #$PR_NUMBER is MERGED but its merge commit '$MERGE_REF' does not resolve in this clone — git fetch origin, then re-run 6c"; exit 1; }
+     POLL_HEAD="$MERGE_SHA"
+     POLL_ARGS=(0 --commit "$MERGE_SHA")
+     echo "PR #$PR_NUMBER is MERGED: CI reading 2 reads its merge commit ${MERGE_SHA:0:12}; the acceptance commit ${CI_HEAD_2:0:12} itself is not gated"
+   else
+     [ -n "$PR_HEAD" ] && [ "${PR_HEAD:0:12}" = "${CI_HEAD_2:0:12}" ] \
+       || { echo "HALT: PR head ${PR_HEAD:0:12} ≠ pushed acceptance head ${CI_HEAD_2:0:12}"; exit 1; }
+     # CI_CHECKS_1 is the check count reading 1 was green over (Step 6 records it beside CI_ROLLUP).
+     POLL_HEAD="$CI_HEAD_2"
+     POLL_ARGS=("${CI_CHECKS_1:-0}" .agents/skills/finalise/references/ci-tree-equivalence.js)
+   fi
 
    # Bounded poll, run in the BACKGROUND and read from a result file on a later turn. A push
    # supersedes the previous run, so the first samples are legitimately NONE / CANCELLED /
@@ -2491,18 +2516,22 @@ standalone.
    [ -f "$POLL" ] || { echo "HALT: $POLL is missing — re-run the bundler (npm run bundle)"; exit 1; }
    RESULT=.claude/state/finalise-ci-result.txt
    PIDFILE=.claude/state/finalise-ci-poll.pid
-   rm -f "$RESULT" "$PIDFILE" .claude/state/finalise-ci-head-2.txt
+   rm -f "$RESULT" "$PIDFILE" .claude/state/finalise-ci-head-2.txt .claude/state/finalise-ci-merged.txt
    # The head file is cleared with the result and pid files, so a run that aborts before the writer
    # below leaves none: the later turn then HALTs "not recorded" instead of reading a previous run's
    # head (task.309).
-   # Record the acceptance head this poll runs on, for the later turn that reads $RESULT. A later
-   # turn is a fresh shell, and local HEAD is not a safe source for it: a PreCompact pause during
-   # the wait commits the report and holds the push (task.308), which leaves local HEAD one commit
-   # ahead of the PR head the poll samples.
+   # Record the head this poll runs on, for the later turn that reads $RESULT: the acceptance head,
+   # or on a merged PR its merge commit. A later turn is a fresh shell, and local HEAD is not a safe
+   # source for it: a PreCompact pause during the wait commits the report and holds the push
+   # (task.308), which leaves local HEAD one commit ahead of the PR head the poll samples.
    printf '%s\n' "$CI_HEAD_2" > .claude/state/finalise-ci-head-2.txt
-   # CI_CHECKS_1 is the check count reading 1 was green over (Step 6 records it beside CI_ROLLUP).
-   nohup bash "$POLL" "$PR_NUMBER" "$CI_HEAD_2" "${FINALISE_CI_MAX_WAIT:-1500}" "$RESULT" "${CI_CHECKS_1:-0}" \
-     .agents/skills/finalise/references/ci-tree-equivalence.js \
+   # On a merged PR (task 357) the poll runs on the merge commit, so that is the head recorded, and
+   # the later turn also needs the PR and the ungated acceptance commit, to say so.
+   if [ -n "$MERGE_SHA" ]; then
+     printf '%s\n' "$POLL_HEAD" > .claude/state/finalise-ci-head-2.txt
+     printf '%s %s\n' "$PR_NUMBER" "$CI_HEAD_2" > .claude/state/finalise-ci-merged.txt
+   fi
+   nohup bash "$POLL" "$PR_NUMBER" "$POLL_HEAD" "${FINALISE_CI_MAX_WAIT:-1500}" "$RESULT" "${POLL_ARGS[@]}" \
      > .claude/state/finalise-ci-poll.log 2>&1 &
    echo $! > "$PIDFILE"
    echo "CI poll backgrounded (pid $(cat "$PIDFILE")) — read $RESULT on a later turn; absent means still polling"
@@ -2525,6 +2554,16 @@ standalone.
    CI_HEAD_2=${CI_HEAD_2:-$(cat .claude/state/finalise-ci-head-2.txt 2>/dev/null)}
    [ -n "$CI_HEAD_2" ] \
      || { echo "HALT: the acceptance head this poll was started on is not recorded (.claude/state/finalise-ci-head-2.txt) — re-run 6c"; exit 1; }
+   # Merged arm (task 357): the poll ran on the PR's merge commit, which the head file holds, so
+   # that file decides whatever CI_HEAD_2 this shell still carries. CI_MERGED_PR and
+   # CI_ACCEPT_HEAD say whose merge commit it is, and which acceptance commit went ungated.
+   CI_MERGED_PR="" CI_ACCEPT_HEAD=""
+   if [ -s .claude/state/finalise-ci-merged.txt ]; then
+     read -r CI_MERGED_PR CI_ACCEPT_HEAD < .claude/state/finalise-ci-merged.txt
+     CI_HEAD_2=$(cat .claude/state/finalise-ci-head-2.txt 2>/dev/null)
+     [ -n "$CI_HEAD_2" ] \
+       || { echo "HALT: the merge commit this poll was started on is not recorded (.claude/state/finalise-ci-head-2.txt) — re-run 6c"; exit 1; }
+   fi
    if [ ! -f "$RESULT" ]; then
      # No result yet. "Still polling" is only true while the poll is alive — a dead poll with no
      # result (killed, never started, log will say) must HALT, not report progress forever.
@@ -2547,9 +2586,25 @@ standalone.
      # Record what the reading was green OVER — a SUCCESS across 3 checks on a repo whose previous
      # head decided 9 is a partial rollup, and the poll's stop condition refuses it; say so here
      # too, so a reader of the log can see the count without re-deriving it.
-     echo "CI reading 2: $CI_ROLLUP_2${CI_TREE_EQ_2:+ (tree-equivalent to $CI_TREE_EQ_2)} @ ${CI_HEAD_2:0:12} over $CI_CHECKS_2 checks after $WAITED"
+     if [ -z "$CI_MERGED_PR" ]; then
+       echo "CI reading 2: $CI_ROLLUP_2${CI_TREE_EQ_2:+ (tree-equivalent to $CI_TREE_EQ_2)} @ ${CI_HEAD_2:0:12} over $CI_CHECKS_2 checks after $WAITED"
+     else
+       echo "CI reading 2: $CI_ROLLUP_2 @ ${CI_HEAD_2:0:12} (merge commit of PR #$CI_MERGED_PR; the acceptance commit ${CI_ACCEPT_HEAD:0:12} itself was not gated) over $CI_CHECKS_2 checks after $WAITED"
+     fi
    fi
    ```
+
+   **Merged PR (task 357).** When the PR read in the first block says `MERGED`, the head check
+   compares nothing: a merged PR's head no longer follows its branch. The block resolves the PR's
+   merge commit (`MERGE_SHA`, HALT when it does not resolve in this clone) and runs the poll with
+   `--commit "$MERGE_SHA"`, which reads **that commit's** CI: GitHub through `gh api graphql` (the
+   commit's own `statusCheckRollup`; `gh pr view`'s is the PR head's), Bitbucket through
+   `/commit/<sha>/statuses` for the PR's destination. The floor is 0 and the docs-only rule is off.
+   The table below applies unchanged: `NONE` (no CI on the merge commit) and every other non-`SUCCESS`
+   HALT. Record `CI reading 2: {state} @ {MERGE_SHA} (merge commit of PR #N; the acceptance commit
+   {acceptance head} itself was not gated)` — the reader prints exactly that line — in the
+   implementation report and on the PR canonical comment, never a plain `SUCCESS @ {head}`. On a base
+   branch a merged item never reaches here: 6a took the post-merge docs route and HALTed first.
 
    | `CI_ROLLUP_2`                              | Action                                                                                                                                                                  |
    | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2807,6 +2862,13 @@ standalone.
      [ -n "$FINAL_GATE" ] || { echo "HALT: $GATE_PATH carries no gate: PASS|CONCERNS|FAIL|WAIVED line"; exit 1; }
      HEAD_DESC="pushed acceptance head — the commit carrying \`status: accepted\`"
      CLOSING_LINE="All Definition of Done criteria verified. Story/task accepted."
+   fi
+   # Merged PR (task 357): reading 2 was CI on the PR's merge commit, which 6c recorded with the
+   # acceptance commit it did not gate. CI_HEAD_2 is then the merge commit (6c's head file), and
+   # the record says so rather than calling it the acceptance head.
+   if [ -s .claude/state/finalise-ci-merged.txt ]; then
+     read -r CI_MERGED_PR CI_ACCEPT_HEAD < .claude/state/finalise-ci-merged.txt
+     HEAD_DESC="merge commit of PR #${CI_MERGED_PR}; the acceptance commit ${CI_ACCEPT_HEAD:0:12} itself was not gated"
    fi
 
    # The plain-language lead. It goes BELOW the marker and above everything

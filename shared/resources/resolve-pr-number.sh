@@ -22,8 +22,10 @@
 #                bug's `github_issue:` — the route for a bug finalised after its PR merged (task 272)
 #   frontmatter  `pr_number:` inside the document's leading `---` block
 #   body         the FIRST `PR #N` / `pull/N` in the document — only when PR N's head branch is
-#                the current branch (`pr_read --pr N`, PR_READ_HEAD_BRANCH). An unconfirmed
-#                citation is refused, never used
+#                the current branch (`pr_read --pr N`, PR_READ_HEAD_BRANCH), or — merged arm,
+#                task 357 — when PR N is MERGED, its head branch is this item's own
+#                (feature/<doc stem>, bugfix/<doc stem> for a bug) and its merge commit resolves
+#                locally and is an ancestor of HEAD. An unconfirmed citation is refused, never used
 #
 # WHY THIS EXISTS
 #
@@ -168,6 +170,29 @@ else
     miss "body: PR #$BODY_N cited, but pr-read.sh is missing — cannot confirm it"
   elif pr_read --pr "$BODY_N" && [ -n "$PR_READ_HEAD_BRANCH" ] && [ "$PR_READ_HEAD_BRANCH" = "$CUR" ]; then
     answer "$BODY_N" body
+  elif [ "${PR_READ_STATE:-}" = "MERGED" ]; then
+    # Merged arm (task 357): a merged PR's head branch is gone or no longer checked out. It is
+    # confirmed only when ALL of: its head branch is this item's own by create-branch's naming
+    # (feature/<stem>, bugfix/<stem> for a bug), and its merge commit resolves locally and is an
+    # ancestor of HEAD. The head-branch condition is what keeps this fail-closed: on a base branch
+    # nearly every merged PR's merge commit is an ancestor of HEAD, and the first PR a document
+    # cites is often another item's (obs #184).
+    STEM=$(basename -- "$DOC" .md)
+    if printf '%s' "$STEM" | grep -qE '(^|\.)bug\.[0-9]+\.'; then OWN="bugfix/$STEM"; else OWN="feature/$STEM"; fi
+    MERGE_SHA=""
+    [ -n "${PR_READ_MERGE_COMMIT:-}" ] \
+      && MERGE_SHA=$(git rev-parse --verify --quiet "${PR_READ_MERGE_COMMIT}^{commit}" 2>/dev/null)
+    if [ "${PR_READ_HEAD_BRANCH:-}" != "$OWN" ]; then
+      miss "body: PR #$BODY_N cited and merged, but its head branch is '${PR_READ_HEAD_BRANCH:-unknown}', not this item's '$OWN' — refused"
+    elif [ -z "${PR_READ_MERGE_COMMIT:-}" ]; then
+      miss "body: PR #$BODY_N cited and merged, but the forge gave no merge commit — cannot confirm it"
+    elif [ -z "$MERGE_SHA" ]; then
+      miss "body: PR #$BODY_N cited and merged, but its merge commit '$PR_READ_MERGE_COMMIT' is not in this clone — fetch, then re-run"
+    elif ! git merge-base --is-ancestor "$MERGE_SHA" HEAD 2>/dev/null; then
+      miss "body: PR #$BODY_N cited and merged, but its merge commit $MERGE_SHA is not an ancestor of HEAD — refused"
+    else
+      answer "$BODY_N" body
+    fi
   else
     miss "body: PR #$BODY_N cited, but its head branch is '${PR_READ_HEAD_BRANCH:-unknown}', not '$CUR' — refused"
   fi

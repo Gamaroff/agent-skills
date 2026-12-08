@@ -8,8 +8,9 @@
  * here is EXTRACTED from skills/finalise/SKILL.md, never restated, in a scratch git repo with a bare
  * origin, under bash and (where installed) zsh.
  *
- * Controls: the same bug on a non-base branch commits and pushes where it stands; a task on the base
- * branch is untouched by the route (it finalises before its merge, on its own branch).
+ * Controls: the same bug on a non-base branch commits and pushes where it stands; so does a task on
+ * its own feature branch. Since task 357 a story or task on the base branch takes the route too
+ * (the control that pinned it as untouched inverted).
  *
  * Run: node --test shared/resources/tests/finalise-post-merge-bug-route.test.mjs
  */
@@ -216,13 +217,57 @@ for (const shell of SHELLS) {
     );
   });
 
-  test(`[${shell}] control — a task on the base branch is untouched by the route`, () => {
-    const f = fixture("develop", "task.9");
+  // Task 357 inverted this control: a story or task finalised on the base branch (its merged PR
+  // confirmed by the resolver's body rung) takes the same route a bug does. Before, it committed
+  // `status: accepted` straight to the base, which was never a supported route.
+  for (const [stem, kind] of [
+    ["task.9", "task"],
+    ["story.1.2.3", "story"],
+  ]) {
+    test(`[${shell}] a ${kind} finalised on the base branch takes the docs route too, and the re-run names /finalise without --bug`, () => {
+      const f = fixture("develop", stem);
+      f.write(`${DIR}/sprint-review-summary.md`, "# Sprint review\n");
+      const baseBefore = f.remoteHeads();
+      const r = run(shell, f.root, sixA(stem, kind));
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      assert.match(
+        r.stdout,
+        new RegExp(
+          `HALT: post-merge-docs-pr — the acceptance commit is pushed to docs/${stem.replaceAll(".", "\\.")}-dod`,
+        ),
+      );
+      assert.match(r.stdout, /re-run \/finalise on this branch/);
+      assert.doesNotMatch(r.stdout, /--bug/);
+      assert.equal(
+        f.g("rev-parse", "--abbrev-ref", "HEAD"),
+        `docs/${stem}-dod`,
+      );
+      assert.equal(
+        f.g("log", "-1", "--format=%s"),
+        `docs(${stem}): accept — DoD, sprint review`,
+      );
+      const heads = Object.fromEntries(
+        f
+          .remoteHeads()
+          .split("\n")
+          .map((l) => l.split(" ")),
+      );
+      assert.ok(heads[`docs/${stem}-dod`], f.remoteHeads());
+      assert.equal(
+        `develop ${heads.develop}`,
+        baseBefore,
+        "origin/develop is exactly where it was",
+      );
+    });
+  }
+
+  test(`[${shell}] control — a task on its own feature branch commits and pushes where it stands`, () => {
+    const f = fixture("feature/task.9.fx", "task.9");
     f.write(`${DIR}/sprint-review-summary.md`, "# Sprint review\n");
     const r = run(shell, f.root, sixA("task.9", "task"));
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.doesNotMatch(r.stdout, /post-merge-docs-pr/);
-    assert.equal(f.g("rev-parse", "--abbrev-ref", "HEAD"), "develop");
+    assert.equal(f.g("rev-parse", "--abbrev-ref", "HEAD"), "feature/task.9.fx");
   });
 
   test(`[${shell}] the other base names (main, master) take the route too; an unknown trunk name is an ordinary branch`, () => {

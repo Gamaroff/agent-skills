@@ -41,6 +41,7 @@ function runPoll(
     maxWait = "90",
     movesAfter = 0,
     engine = false,
+    commit = null,
   },
 ) {
   const dir = mkdtempSync(join(tmpdir(), "ci-poll-bb-"));
@@ -129,8 +130,9 @@ console.log(JSON.stringify({ reason: "tree-equivalent", greenSha: "${"b".repeat(
   delete env.TRACKER;
   let r;
   for (let i = 0; i <= BUDGET.retries; i += 1) {
-    const args = [POLL, "7", HEAD, maxWait, result, floor];
+    const args = [POLL, "7", commit ?? HEAD, maxWait, result, floor];
     if (engine) args.push(fakeEngine);
+    if (commit) args.push("--commit", commit);
     r = spawnSync("bash", args, {
       cwd: repo,
       env,
@@ -298,4 +300,219 @@ test("Bitbucket: the check floor holds a partial rollup", (t) => {
   });
   assert.equal(r.line, `UNDECIDED ${SHORT} 1 60s TREE_EQ=`);
   assert.match(r.stderr, /floor 3, saw 1/);
+});
+
+// ── Merged mode: --commit <merge sha> (task 357) ─────────────────────────────
+// A merged PR's head no longer follows its branch; 6c reads CI on the PR's merge commit instead
+// (owner decision, option b). Floor 0, docs-only rule off, and the head read IS the merge commit.
+
+const MERGE = "d".repeat(40);
+const MSHORT = MERGE.slice(0, 12);
+
+test("Bitbucket, merged: the merge commit's statuses are read, a branch pipeline's key counts", (t) => {
+  const r = runPoll(t, {
+    statuses: [{ values: [status("develop-branch-pipeline", "SUCCESSFUL")] }],
+    commit: MERGE,
+    floor: "0",
+  });
+  assert.equal(r.line, `SUCCESS ${MERGE} 1 30s TREE_EQ=`, r.stderr);
+  assert.match(
+    r.log,
+    new RegExp(`/repositories/ws/app/commit/${MERGE}/statuses`),
+  );
+  assert.doesNotMatch(
+    r.log,
+    new RegExp(`/commit/${SHORT}/statuses`),
+    "the PR head's statuses are not the reading",
+  );
+});
+
+test("Bitbucket, merged: no status on the merge commit is NONE, a failure is FAILURE — neither is green", (t) => {
+  const none = runPoll(t, {
+    statuses: [{ values: [] }],
+    commit: MERGE,
+    floor: "0",
+    maxWait: "60",
+  });
+  assert.equal(none.line, `NONE ${MERGE} 0 60s TREE_EQ=`, none.stderr);
+  const red = runPoll(t, {
+    statuses: [{ values: [status("build", "FAILED")] }],
+    commit: MERGE,
+    floor: "0",
+  });
+  assert.equal(red.line, `FAILURE ${MERGE} 1 30s TREE_EQ=`, red.stderr);
+});
+
+test("Bitbucket, merged: the floor is 0 and the docs-only rule is off whatever the caller passed", (t) => {
+  const r = runPoll(t, {
+    statuses: [{ values: [status("build", "SUCCESSFUL")] }],
+    commit: MERGE,
+    floor: "5",
+    engine: true,
+  });
+  assert.equal(r.line, `SUCCESS ${MERGE} 1 30s TREE_EQ=`, r.stderr);
+  assert.doesNotMatch(r.log, /^engine /m, "the engine was never asked");
+  assert.match(r.stderr, /the check floor is 0 \(was 5\)/);
+  assert.match(r.stderr, /the docs-only rule is off for a merge commit/);
+});
+
+/** The GitHub merged mode, against a fake gh whose `api graphql` runs the poll's own -q on a fixture. */
+function runGhCommit(
+  t,
+  { rollup, floor = "0", maxWait = "90", engine = false },
+) {
+  const dir = mkdtempSync(join(tmpdir(), "ci-poll-gh-merged-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const bin = join(dir, "bin");
+  mkdirSync(bin);
+  const data = join(dir, "commit.json");
+  writeFileSync(
+    data,
+    JSON.stringify({
+      data: {
+        repository: {
+          object: {
+            statusCheckRollup:
+              rollup === null ? null : { contexts: { nodes: rollup } },
+          },
+        },
+      },
+    }),
+  );
+  const log = join(dir, "gh.log");
+  writeFileSync(
+    join(bin, "gh"),
+    `#!/bin/sh
+echo "$*" >> "${log}"
+q=""; prev=""
+for a in "$@"; do [ "$prev" = "-q" ] && q="$a"; prev="$a"; done
+case "$1 $2" in
+  "api graphql") jq -r "$q" "${data}" ;;
+  *) echo "SUCCESS" ;;
+esac
+`,
+  );
+  writeFileSync(join(bin, "sleep"), "#!/bin/sh\nexit 0\n");
+  chmodSync(join(bin, "gh"), 0o755);
+  chmodSync(join(bin, "sleep"), 0o755);
+  const result = join(dir, "result.txt");
+  const args = [POLL, "42", MERGE, maxWait, result, floor];
+  if (engine) args.push(join(dir, "no-such-engine.js"));
+  args.push("--commit", MERGE);
+  let r;
+  for (let i = 0; i <= BUDGET.retries; i += 1) {
+    r = spawnSync("bash", args, {
+      cwd: dir,
+      env: {
+        ...process.env,
+        PATH: `${bin}:${process.env.PATH}`,
+        VCS: "github",
+      },
+      encoding: "utf8",
+      timeout: BUDGET.timeoutMs,
+    });
+    if (!neverRan(r)) break;
+  }
+  return {
+    line: existsSync(result) ? readFileSync(result, "utf8").trim() : null,
+    calls: existsSync(log) ? readFileSync(log, "utf8") : "",
+    stderr: r.stderr,
+    code: r.status,
+  };
+}
+
+const run_ = (name, conclusion) => ({
+  __typename: "CheckRun",
+  name,
+  status: "COMPLETED",
+  conclusion,
+});
+
+test("GitHub, merged: the merge commit's rollup is read through graphql, never the PR's", (t) => {
+  const r = runGhCommit(t, {
+    rollup: [
+      run_("test", "SUCCESS"),
+      { __typename: "StatusContext", context: "ci/x", state: "SUCCESS" },
+    ],
+  });
+  assert.equal(r.line, `SUCCESS ${MERGE} 2 30s TREE_EQ=`, r.stderr);
+  assert.match(r.calls, new RegExp(`api graphql .*oid=${MERGE}`));
+  assert.doesNotMatch(
+    r.calls,
+    /pr view/,
+    "gh pr view reads the PR head, not the merge commit",
+  );
+});
+
+test("GitHub, merged: no checks on the merge commit is NONE; a red check is FAILURE; a running one waits", (t) => {
+  const none = runGhCommit(t, { rollup: null, maxWait: "60" });
+  assert.equal(none.line, `NONE ${MERGE} 0 60s TREE_EQ=`, none.stderr);
+  const red = runGhCommit(t, {
+    rollup: [run_("test", "SUCCESS"), run_("lint", "FAILURE")],
+  });
+  assert.equal(red.line, `FAILURE ${MERGE} 2 30s TREE_EQ=`, red.stderr);
+  const pending = runGhCommit(t, {
+    rollup: [
+      {
+        __typename: "CheckRun",
+        name: "test",
+        status: "IN_PROGRESS",
+        conclusion: null,
+      },
+    ],
+    maxWait: "60",
+  });
+  assert.equal(pending.line, `PENDING ${MERGE} 1 60s TREE_EQ=`, pending.stderr);
+});
+
+test("GitHub, merged: the floor is 0 and no engine is asked, whatever the caller passed", (t) => {
+  const r = runGhCommit(t, {
+    rollup: [run_("test", "SUCCESS")],
+    floor: "7",
+    engine: true,
+  });
+  assert.equal(r.line, `SUCCESS ${MERGE} 1 30s TREE_EQ=`, r.stderr);
+  assert.match(r.stderr, /the check floor is 0 \(was 7\)/);
+});
+
+test("merged mode refuses a bad hash, and an EXPECTED_HEAD that is not the merge commit", (t) => {
+  for (const args of [
+    ["42", MERGE, "60", "/dev/null", "0", "--commit", "not-a-sha"],
+    ["42", MERGE, "60", "/dev/null", "0", "--commit"],
+    ["42", HEAD, "60", "/dev/null", "0", "--commit", MERGE],
+  ]) {
+    const r = spawnSync("bash", [POLL, ...args], {
+      encoding: "utf8",
+      timeout: BUDGET.timeoutMs,
+    });
+    assert.equal(r.status, 2, `${args.join(" ")}: ${r.stderr}`);
+    assert.match(
+      r.stderr,
+      /usage: finalise-ci-poll\.sh|in the merged mode the head read IS the merge commit/,
+    );
+  }
+});
+
+test("the merged rollup's reduction is rollup()'s — one jq program, two copies held equal", () => {
+  const src = readFileSync(POLL, "utf8");
+  const norm = (q) =>
+    q
+      .split("\n")
+      .map((l) => l.replace(/#.*$/, ""))
+      .join(" ")
+      .replace(/\s+/g, "");
+  const open = /^rollup\(\) \{\n[\s\S]*?-q '([^']*)'/m.exec(src);
+  const merged =
+    /^ {2}rollup\(\) \{\n[\s\S]*?commit_rollup_json -q '([^']*)'/m.exec(src);
+  assert.ok(open && merged, "a rollup() query was not found");
+  const a = norm(open[1]);
+  const b = norm(merged[1]);
+  assert.ok(a.length > 100, "the extracted query is vacuous");
+  const prefix =
+    "(.data.repository.object.statusCheckRollup.contexts.nodes//[])as$nodes|{statusCheckRollup:$nodes}|";
+  assert.equal(
+    b,
+    prefix + a,
+    "the merged rollup's reduction has drifted from rollup()'s",
+  );
 });

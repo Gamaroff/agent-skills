@@ -6,6 +6,18 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Added
 
+- **`/finalise` on an already-merged PR: reading 2 on the merge commit, and the body rung confirms
+  the item's own merged PR (task 357).** Both were HALTs before. `resolve-pr-number.sh`'s body rung
+  now confirms a cited PR that is `MERGED` when its head branch is this item's own
+  (`feature/<stem>`, `bugfix/<stem>` for a bug) and its merge commit resolves locally and is an
+  ancestor of `HEAD`; another item's merged PR, a merge commit the clone lacks and an unreadable
+  state are still refused. On a merged PR, 6c reads CI on the PR's merge commit
+  (`finalise-ci-poll.sh --commit <sha>`: `gh api graphql` on GitHub, `/commit/<sha>/statuses` on
+  Bitbucket), with floor 0 and the docs-only rule off, and records `CI reading 2: … @ <merge>
+  (merge commit of PR #N; the acceptance commit <sha> itself was not gated)`. `NONE` and `FAILURE`
+  on the merge commit still HALT. Bug mode's fix-evidence agent now takes `<PR_STATE>` and
+  `<PR_REVIEW_DECISION>` from Step 3a instead of running `gh pr view`, so it reads a Bitbucket PR.
+
 - **The probe engine reads a returns-the-offending-key predicate, and a `payload-key` sink (task 351,
   phase 3).** `security-probe.mjs` takes `--refusal null|non-null` and `--input-shape
   string|object-key` on the JS export form. `non-null` reads any return but `null` or `undefined` as a
@@ -37,6 +49,13 @@ All notable changes to this project will be documented in this file. Format foll
   "not closed" line no longer states a count.
 
 ### Changed
+
+- **A story or task finalised on a base branch takes the post-merge docs route (task 357).** Task
+  272's route was bug-only: on `develop`, `main` or `master`, a story or task committed
+  `status: accepted` straight to the base, which was never a supported route. 6a now commits it on
+  `docs/<stem>-dod`, pushes that branch, never pushes the base, and HALTs with `post-merge-docs-pr`
+  naming the re-run (`/finalise`, or `/finalise --bug` for a bug). `finalise-preconditions.js` states
+  the route for a merged story or task too.
 
 - **`/finalise` reads a merged GitHub PR from its merge commit, not `gh pr diff` (task 351).** When the
   PR is merged by a true merge commit and that commit is in the checkout, `finalise-diff.sh` now answers

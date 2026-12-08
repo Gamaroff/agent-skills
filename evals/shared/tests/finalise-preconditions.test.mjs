@@ -335,6 +335,22 @@ test("bug: a post-merge run states the acceptance-commit route; an open PR does 
   assert.equal(open.postMerge, undefined);
 });
 
+test("task 357: a merged story or task states its own post-merge route; an open PR does not", (t) => {
+  const STORY = "story.1.2.3.fx.md";
+  const dir = fixture(t, { [TASK]: "x\n", [STORY]: "x\n" });
+  for (const [kind, doc] of [
+    ["task", TASK],
+    ["story", STORY],
+  ]) {
+    const merged = check(taskArgs(dir, { kind, doc: path.join(dir, doc) }));
+    assert.equal(merged.postMerge, true, kind);
+    assert.match(merged.acceptanceCommit, /docs-only branch off it/, kind);
+    assert.match(merged.acceptanceCommit, /reads CI on the PR's merge commit/);
+    assert.doesNotMatch(merged.acceptanceCommit, /Status History/);
+  }
+  assert.equal(check(taskArgs(dir, { prState: "OPEN" })).postMerge, undefined);
+});
+
 test("bug-verdict never takes a sibling artifact for the bug report, and two bug reports are ambiguous", (t) => {
   const dir = fixture(t, {
     "bug.5.dod.1.fx.md": bugDoc("✅ Fixed"),
