@@ -353,15 +353,15 @@ None.
 
 ## QA Testing Results
 
-**QA Status**: PASS
+**QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-09
-**Quality Score**: 100/100
-**Gate Decision**: PASS
+**Quality Score**: 90/100
+**Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.358.qa.3.bounded-spawn-helper.md](./task.358.qa.3.bounded-spawn-helper.md)
-- **Gate File**: [task.358.gate.3.bounded-spawn-helper.yml](./task.358.gate.3.bounded-spawn-helper.yml)
+- **Full Report**: [task.358.qa.4.bounded-spawn-helper.md](./task.358.qa.4.bounded-spawn-helper.md)
+- **Gate File**: [task.358.gate.4.bounded-spawn-helper.yml](./task.358.gate.4.bounded-spawn-helper.yml)
 
 ### Test Coverage Summary
 - **Tests Executed**: 9739
@@ -370,7 +370,7 @@ None.
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-T358-CR-3 is fixed and mutation-proven. Three low findings remain open (T358-CR-5 to T358-CR-7): edge spellings of the guard's options reader, each reproduced by QA, none reached by a call in the tracked tree.
+T358-CR-5, T358-CR-6 and T358-CR-7 are fixed. One medium finding is open (T358-CR-8): the guard's `stdio: "ignore"` exemption is a text search over the raw call, so a later spread or duplicate `stdio` key passes a call Node runs with stdout piped. No tracked call has that shape.
 
 <!-- change-log-start -->
 ## Change Log
@@ -388,6 +388,7 @@ T358-CR-3 is fixed and mutation-proven. Three low findings remain open (T358-CR-
 | 2026-12-09 |         | QA finding T358-CR-3 fixed (cycle 2, 1 iteration): the guard reads the options object, not the call text | qa-fix |
 | 2026-12-09 |         | QA gate PASS (100/100) — 3 low findings | qa-task |
 | 2026-12-09 |         | QA findings T358-CR-5 to T358-CR-7 fixed (cycle 3, 1 iteration): the guard evaluates the bound and allow-lists what follows it | qa-fix |
+| 2026-12-09 |         | QA gate CONCERNS (90/100) — 1 medium finding (T358-CR-8) | qa-task |
 <!-- change-log-end -->
 
 ---
