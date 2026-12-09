@@ -8,7 +8,7 @@ category: testing
 status: ready-for-review
 priority: Medium
 created: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-09
 assignee:
 estimated_effort_hours: 16
 github_issue: 1048
@@ -297,11 +297,11 @@ Not applicable: the guard reads ~500 files once; no bound is claimed.
 - [ ] The guard fails on the pre-bug-26 `makeExec` and passes the tree (Phase 3 calibration + population test).
 
 ### Performance
-- [ ] `shared/resources/tests/bounded-spawn.test.mjs` spawns one oversized-output child per export, plus the premise case and the caller-`maxBuffer` case, and asserts the `maxBuffer: undefined` case on `withBound`'s options without a spawn (the file shows it).
+- [ ] `shared/resources/tests/bounded-spawn.test.mjs` spawns one oversized-output child per export, plus the premise case and the caller-`maxBuffer` case, and asserts the `maxBuffer: undefined` case on `withBound`'s options without a spawn (the file shows it). Reworded at develop, approved by Lorien (2026-12-09).
 - Not applicable beyond that: no runtime bound is claimed (§ 8 Performance Tests).
 
 ### Code Quality
-- [ ] `npm run bundle:check` clean; `npm run lint:shell` and `npm run lint:secrets` clean (this repository defines no `lint` script; these are the two lint steps `npm run ci` runs — corrected at develop).
+- [ ] `npm run bundle:check` clean; `npm run lint:shell` and `npm run lint:secrets` clean (this repository defines no `lint` script; these are the two lint steps `npm run ci` runs — corrected at develop, approved by Lorien (2026-12-09)).
 - [ ] Every exemption and allowlist entry carries a reason over 20 characters, checked by a test.
 - [ ] The three mutations in § 8 each turn a named test red; results recorded in the QA report.
 
@@ -351,6 +351,27 @@ None.
 
 ---
 
+## QA Testing Results
+
+**QA Status**: PASS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-09
+**Quality Score**: 100/100
+**Gate Decision**: PASS
+
+### QA Report
+- **Full Report**: [task.358.qa.1.bounded-spawn-helper.md](./task.358.qa.1.bounded-spawn-helper.md)
+- **Gate File**: [task.358.gate.1.bounded-spawn-helper.yml](./task.358.gate.1.bounded-spawn-helper.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 9742
+- **Phases Verified**: 4/4
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+One low finding (T358-CR-1, reproduced by QA): the variable-command scan accepts `{ maxBuffer: undefined }` and a forwarded `maxBuffer`. All 11 criteria pass, and the three § 8 mutations go red as named.
+
 <!-- change-log-start -->
 ## Change Log
 
@@ -360,6 +381,8 @@ None.
 | 2026-12-08 | 1.1     | Review passed (8/10) — helper bound now `opts.maxBuffer ?? MAX_BUFFER` (a spread lost it on `undefined`); wrapper and performance criteria re-scoped to ones finalise can grade; calibration text inlined | review-task |
 | 2026-12-08 |         | Status → ready-for-development                 | review-task |
 | 2026-12-08 |         | Implemented — 49 files (11 bundled copies), 10 new tests; affected suites 681/681. Develop corrections: Node reads `maxBuffer: undefined` as no limit, not 1 MiB; no `npm run lint` script exists. Status → ready-for-review | develop-task |
+| 2026-12-09 |         | Criteria #5 and #6 rewordings approved by Lorien | develop-task |
+| 2026-12-09 |         | QA gate PASS (100/100) — 1 low finding (T358-CR-1) | qa-task |
 <!-- change-log-end -->
 
 ---
