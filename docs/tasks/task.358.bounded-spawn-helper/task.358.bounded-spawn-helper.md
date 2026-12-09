@@ -353,24 +353,24 @@ None.
 
 ## QA Testing Results
 
-**QA Status**: PASS
+**QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-09
-**Quality Score**: 100/100
-**Gate Decision**: PASS
+**Quality Score**: 90/100
+**Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.358.qa.1.bounded-spawn-helper.md](./task.358.qa.1.bounded-spawn-helper.md)
-- **Gate File**: [task.358.gate.1.bounded-spawn-helper.yml](./task.358.gate.1.bounded-spawn-helper.yml)
+- **Full Report**: [task.358.qa.2.bounded-spawn-helper.md](./task.358.qa.2.bounded-spawn-helper.md)
+- **Gate File**: [task.358.gate.2.bounded-spawn-helper.yml](./task.358.gate.2.bounded-spawn-helper.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 9742
+- **Tests Executed**: 9739
 - **Phases Verified**: 4/4
 - **Critical Issues**: 0
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-One low finding (T358-CR-1, reproduced by QA): the variable-command scan accepts `{ maxBuffer: undefined }` and a forwarded `maxBuffer`. All 11 criteria pass, and the three § 8 mutations go red as named.
+Cycle 1's finding is fixed for the spellings it named. The cycle 2 refute pass found the fix incomplete (T358-CR-3, medium, reproduced by QA): the guard's literal-bound check still accepts a later spread of an undefined `maxBuffer`, a nested call and an undefined constant name. The helper and the wrapper migrations are sound.
 
 <!-- change-log-start -->
 ## Change Log
@@ -384,6 +384,7 @@ One low finding (T358-CR-1, reproduced by QA): the variable-command scan accepts
 | 2026-12-09 |         | Criteria #5 and #6 rewordings approved by Lorien | develop-task |
 | 2026-12-09 |         | QA gate PASS (100/100) — 1 low finding (T358-CR-1) | qa-task |
 | 2026-12-09 |         | QA finding T358-CR-1 fixed (cycle 1, 1 iteration): both scans need a literal `maxBuffer` bound | qa-fix |
+| 2026-12-09 |         | QA gate CONCERNS (90/100) — 1 finding | qa-task |
 <!-- change-log-end -->
 
 ---
