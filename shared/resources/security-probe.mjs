@@ -3363,11 +3363,12 @@ function watchedSpawn(
     env: leash.env,
     encoding: "utf8",
     timeout: timeoutMs,
-    maxBuffer: 8 * 1024 * 1024,
     detached: true,
     ...(extraFds > 0
       ? { stdio: ["pipe", "pipe", "pipe", ...Array(extraFds).fill("pipe")] }
       : {}),
+    // After the spread, so nothing the spread builds can override the bound (T358-CR-3).
+    maxBuffer: 8 * 1024 * 1024,
   });
   reapGroup(child.pid);
   const tag = shell === null ? {} : { shell };

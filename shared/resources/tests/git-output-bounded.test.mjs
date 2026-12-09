@@ -270,7 +270,7 @@ export function unboundedGitCalls(src) {
       if (onCommentLine(src, m.index)) continue;
       const open = m.index + m[0].indexOf("(");
       const call = callText(src, open);
-      if (LITERAL_BOUND.test(call)) continue;
+      if (hasLiteralBound(call, src)) continue;
       const first =
         shape === "argv"
           ? /,\s*\[\s*["'`]([A-Za-z-]+)["'`]/.exec(call)
@@ -310,6 +310,25 @@ test("guard calibration: the scanner flags a known-bad call and passes the bound
   );
   const forwarded = `execFileSync("git", ["ls-files"], { cwd, maxBuffer: opts.maxBuffer });`;
   assert.equal(unboundedGitCalls(forwarded).length, 1, "forwarded maxBuffer");
+  // A bound a later spread can undo, or one that is not on the options object (T358-CR-3).
+  const spreadAfter = `execFileSync("git", ["ls-files"], { cwd, maxBuffer: 1 << 28, ...opts });`;
+  assert.equal(
+    unboundedGitCalls(spreadAfter).length,
+    1,
+    "spread after the bound",
+  );
+  const nestedBound = `execFileSync("git", ["ls-files"], mk({ cwd, maxBuffer: 1 << 28 }));`;
+  assert.equal(
+    unboundedGitCalls(nestedBound).length,
+    1,
+    "bound inside a nested call",
+  );
+  const spreadBefore = `execFileSync("git", ["ls-files"], { ...opts, cwd, maxBuffer: 1 << 28 });`;
+  assert.equal(
+    unboundedGitCalls(spreadBefore).length,
+    0,
+    "spread before the bound",
+  );
   const small = `spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd });`;
   assert.equal(unboundedGitCalls(small).length, 0, "rev-parse is bounded");
   const quoted = `// execFileSync("git", ["ls-files"])\n * spawnSync("git", ["diff"])`;
@@ -452,15 +471,138 @@ export function variableSpawnCount(src) {
 }
 
 /**
- * A `maxBuffer` that is a bound by its text: numbers and UPPER_SNAKE constants joined by `*` or `<<`
- * (`256 * 1024 * 1024`, `16 * ONE_MIB`, `1 << 28`, `MAX_BUFFER`). An allow-list, not "the key is
- * present": Node reads `maxBuffer: undefined` as no limit, so `{ maxBuffer: undefined }`, a forwarded
- * `opts.maxBuffer` or the shorthand `{ maxBuffer }` carry the key and may still be unbounded (T358-CR-1).
+ * `text` with every comment removed, strings kept. A comment is one blank, so token boundaries hold.
  */
-const BOUND_TERM = String.raw`(?:\d[\d_]*|[A-Z][A-Z0-9_]*)`;
-const LITERAL_BOUND = new RegExp(
-  String.raw`\bmaxBuffer\s*:\s*${BOUND_TERM}(?:\s*(?:\*|<<)\s*${BOUND_TERM})*(?=\s*(?:[,})\n]|\/[/*]))`,
-);
+function stripComments(text) {
+  let out = "";
+  let i = 0;
+  while (i < text.length) {
+    const two = text.slice(i, i + 2);
+    if (two === "//") {
+      const nl = text.indexOf("\n", i);
+      i = nl < 0 ? text.length : nl;
+      out += " ";
+      continue;
+    }
+    if (two === "/*") {
+      const end = text.indexOf("*/", i + 2);
+      i = end < 0 ? text.length : end + 2;
+      out += " ";
+      continue;
+    }
+    const c = text[i];
+    if (c === '"' || c === "'" || c === "`") {
+      const start = i;
+      i++;
+      while (i < text.length && text[i] !== c) {
+        if (text[i] === "\\") i++;
+        i++;
+      }
+      i++;
+      out += text.slice(start, i);
+      continue;
+    }
+    out += c;
+    i++;
+  }
+  return out;
+}
+
+/** `text` split at its depth-0 commas, ignoring commas inside strings and nested brackets. */
+function splitTopLevel(text) {
+  const parts = [];
+  let depth = 0;
+  let start = 0;
+  let i = 0;
+  while (i < text.length) {
+    const c = text[i];
+    if (c === '"' || c === "'" || c === "`") {
+      i++;
+      while (i < text.length && text[i] !== c) {
+        if (text[i] === "\\") i++;
+        i++;
+      }
+    } else if ("([{".includes(c)) {
+      depth++;
+    } else if (")]}".includes(c)) {
+      depth--;
+    } else if (c === "," && depth === 0) {
+      parts.push(text.slice(start, i));
+      start = i + 1;
+    }
+    i++;
+  }
+  parts.push(text.slice(start));
+  return parts;
+}
+
+/**
+ * True when `expr` is a number built from numbers, `*`, `**`, `<<`, `+`, `-`, parentheses and the
+ * UPPER_SNAKE names in `names`. Nothing else is a bound by its text: an identifier, a member read, a
+ * call, `undefined` and `Infinity` all stand for a value this scan cannot see.
+ */
+function isNumericBound(expr, names) {
+  const token =
+    /\s*(\d[\d_]*(?:\.\d+)?(?:e\d+)?|[A-Z][A-Z0-9_]*|\*\*|<<|[*+\-()])/y;
+  const body = expr.trim();
+  let sawValue = false;
+  let at = 0;
+  while (at < body.length) {
+    token.lastIndex = at;
+    const m = token.exec(body);
+    if (!m) return false;
+    if (/^[A-Z]/.test(m[1])) {
+      if (!names.has(m[1])) return false;
+      sawValue = true;
+    } else if (/^\d/.test(m[1])) {
+      sawValue = true;
+    }
+    at = token.lastIndex;
+  }
+  return sawValue;
+}
+
+/** The UPPER_SNAKE constants `src` defines as numeric expressions, plus the helper's own `MAX_BUFFER`. */
+function numericNames(src) {
+  const names = new Set(["MAX_BUFFER"]);
+  const g = /\bconst\s+([A-Z][A-Z0-9_]*)\s*=\s*([^;\n]+)/g;
+  let m;
+  while ((m = g.exec(stripComments(src)))) {
+    if (isNumericBound(m[2], names)) names.add(m[1]);
+  }
+  return names;
+}
+
+/**
+ * True when `call` (the text of one spawn call) hands the spawn an options object whose LAST
+ * `maxBuffer` property is a bound by its text, with no spread after it. The options object is read
+ * structurally, not searched for text, because Node reads an explicit `maxBuffer: undefined` as no
+ * limit and a spread placed after the literal can bring one back: a text match accepted
+ * `{ maxBuffer: 1 << 28, ...opts }`, a literal inside a nested call and an undefined constant
+ * (T358-CR-1, T358-CR-3). This is the narrowed contract: every ambiguous shape reads as unbounded,
+ * and the caller bounds the call by writing the literal plainly or by going through bounded-spawn.js.
+ */
+function hasLiteralBound(call, src) {
+  const code = stripComments(call);
+  const inner = code.slice(code.indexOf("(") + 1, code.lastIndexOf(")"));
+  const names = numericNames(src);
+  for (const arg of splitTopLevel(inner)) {
+    const text = arg.trim();
+    if (!text.startsWith("{") || !text.endsWith("}")) continue;
+    const props = splitTopLevel(text.slice(1, -1))
+      .map((p) => p.trim())
+      .filter(Boolean);
+    let last = -1;
+    props.forEach((p, i) => {
+      if (/^(?:maxBuffer|"maxBuffer"|'maxBuffer')\s*:/.test(p)) last = i;
+    });
+    if (last < 0) continue;
+    if (props.slice(last + 1).some((p) => p.startsWith("..."))) continue;
+    if (isNumericBound(props[last].slice(props[last].indexOf(":") + 1), names))
+      return true;
+  }
+  return false;
+}
 
 /** Every variable-command sync spawn in `src` that can buffer without bound: `[{ line, command, call }]`. */
 export function unboundedVariableSpawns(src, exempt = EXEMPT_COMMANDS) {
@@ -472,7 +614,7 @@ export function unboundedVariableSpawns(src, exempt = EXEMPT_COMMANDS) {
     const command = m[2];
     if (exempt.some(([re]) => re.test(command))) continue;
     const call = callText(src, m.index + m[0].indexOf("("));
-    if (LITERAL_BOUND.test(call)) continue;
+    if (hasLiteralBound(call, src)) continue;
     // `stdio: "ignore"` captures nothing, so nothing is buffered. Only the string form: an array
     // such as ["ignore", "pipe", "pipe"] still pipes stdout.
     if (/\bstdio\s*:\s*["']ignore["']/.test(call)) continue;
@@ -518,6 +660,19 @@ test("variable-spawn calibration: the scanner flags the pre-bug-26 makeExec and 
       "a fallback the text cannot vouch for",
     ],
     ["maxBuffer: Infinity", "Infinity is no bound"],
+    // A spread after the literal can bring `maxBuffer: undefined` back (T358-CR-3).
+    ["maxBuffer: 1 << 28, ...opts", "a spread after the literal"],
+    [
+      "maxBuffer: 1 << 28, ...{ maxBuffer: undefined }",
+      "a spread that sets undefined",
+    ],
+    [
+      "maxBuffer: 1 << 28, ...(x ? { stdio: [] } : {})",
+      "any later spread, even a conditional one",
+    ],
+    ["...{ maxBuffer: 1 << 28 }", "a bound that only a spread carries"],
+    ["maxBuffer: UNDEF", "an UPPER_SNAKE name nothing defines"],
+    ["maxBuffer: 1 << 28 + undefined", "an expression with a free name"],
   ]) {
     const src = PRE_BUG_26_MAKE_EXEC.replace(
       'encoding: "utf8" }',
@@ -525,23 +680,65 @@ test("variable-spawn calibration: the scanner flags the pre-bug-26 makeExec and 
     );
     assert.equal(unboundedVariableSpawns(src).length, 1, label);
   }
+  const nested = PRE_BUG_26_MAKE_EXEC.replace(
+    '{ cwd, env, encoding: "utf8" }',
+    'mk({ cwd, env, encoding: "utf8", maxBuffer: 1 << 28 })',
+  );
+  assert.notEqual(nested, PRE_BUG_26_MAKE_EXEC, "the nested form was built");
+  assert.equal(
+    unboundedVariableSpawns(nested).length,
+    1,
+    "a literal inside a nested call is not the options object",
+  );
+
+  // Must still leave alone: every spelling a real call site could use for a plain bound.
+  const prelude = "const ONE_MIB = 1024 * 1024;\n";
   for (const value of [
     "64 * 1024 * 1024",
     "16 * ONE_MIB",
     "1 << 28",
     "MAX_BUFFER",
     "10_000_000",
+    "1e9",
+    "1024 ** 3",
+    "(256 * 1024 * 1024)",
+    "256 * 1024 * 1024 + 1",
   ]) {
-    const src = PRE_BUG_26_MAKE_EXEC.replace(
-      'encoding: "utf8" }',
-      `encoding: "utf8", maxBuffer: ${value} }`,
-    );
+    const src =
+      prelude +
+      PRE_BUG_26_MAKE_EXEC.replace(
+        'encoding: "utf8" }',
+        `encoding: "utf8", maxBuffer: ${value} }`,
+      );
     assert.equal(
       unboundedVariableSpawns(src).length,
       0,
       `literal bound ${value}`,
     );
   }
+  for (const [value, label] of [
+    ['"maxBuffer": 1 << 28', "a quoted key"],
+    [
+      "...opts, maxBuffer: 1 << 28",
+      "a spread BEFORE the literal is overridden",
+    ],
+    ["maxBuffer: 1, maxBuffer: 1 << 28", "the last maxBuffer wins"],
+  ]) {
+    const src = PRE_BUG_26_MAKE_EXEC.replace(
+      'encoding: "utf8" }',
+      `encoding: "utf8", ${value} }`,
+    );
+    assert.equal(unboundedVariableSpawns(src).length, 0, label);
+  }
+  const lastWins = PRE_BUG_26_MAKE_EXEC.replace(
+    'encoding: "utf8" }',
+    'encoding: "utf8", maxBuffer: 1 << 28, maxBuffer: undefined }',
+  );
+  assert.equal(
+    unboundedVariableSpawns(lastWins).length,
+    1,
+    "the last maxBuffer wins, and it is undefined",
+  );
   const trailingComment = PRE_BUG_26_MAKE_EXEC.replace(
     'encoding: "utf8" }',
     'encoding: "utf8",\n      maxBuffer: 256 * 1024 * 1024 // grows with the repo\n    }',
