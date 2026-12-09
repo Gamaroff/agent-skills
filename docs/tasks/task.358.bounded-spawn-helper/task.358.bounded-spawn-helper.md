@@ -383,6 +383,7 @@ One low finding (T358-CR-1, reproduced by QA): the variable-command scan accepts
 | 2026-12-08 |         | Implemented — 49 files (11 bundled copies), 10 new tests; affected suites 681/681. Develop corrections: Node reads `maxBuffer: undefined` as no limit, not 1 MiB; no `npm run lint` script exists. Status → ready-for-review | develop-task |
 | 2026-12-09 |         | Criteria #5 and #6 rewordings approved by Lorien | develop-task |
 | 2026-12-09 |         | QA gate PASS (100/100) — 1 low finding (T358-CR-1) | qa-task |
+| 2026-12-09 |         | QA finding T358-CR-1 fixed (cycle 1, 1 iteration): both scans need a literal `maxBuffer` bound | qa-fix |
 <!-- change-log-end -->
 
 ---

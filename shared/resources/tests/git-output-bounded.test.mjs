@@ -14,6 +14,9 @@
 //      script either sets `maxBuffer` or runs a subcommand whose output is bounded by construction
 //      (bug 26 widened it from the top level of this directory). The guard's scanner is calibrated
 //      on fixtures first: a guard that has not caught a known-bad call proves nothing.
+//      "Sets `maxBuffer`" in both guards means a literal bound (`LITERAL_BOUND`): numbers and
+//      UPPER_SNAKE constants. The key alone is not enough, since `maxBuffer: undefined` means no
+//      limit (T358-CR-1).
 //
 //   3. A second guard (task 358) — every SYNC spawn of a NON-LITERAL command (`execFileSync` /
 //      `spawnSync` / `execSync` whose first argument is not a string literal) either sets
@@ -267,7 +270,7 @@ export function unboundedGitCalls(src) {
       if (onCommentLine(src, m.index)) continue;
       const open = m.index + m[0].indexOf("(");
       const call = callText(src, open);
-      if (/\bmaxBuffer\b/.test(call)) continue;
+      if (LITERAL_BOUND.test(call)) continue;
       const first =
         shape === "argv"
           ? /,\s*\[\s*["'`]([A-Za-z-]+)["'`]/.exec(call)
@@ -298,6 +301,15 @@ test("guard calibration: the scanner flags a known-bad call and passes the bound
 
   const bounded = `execFileSync("git", ["ls-files"], { cwd, maxBuffer: 1 << 28 });`;
   assert.equal(unboundedGitCalls(bounded).length, 0, "maxBuffer set");
+  // The key alone is not a bound (T358-CR-1): Node reads an explicit undefined as no limit.
+  const undefinedBound = `execFileSync("git", ["ls-files"], { cwd, maxBuffer: undefined });`;
+  assert.equal(
+    unboundedGitCalls(undefinedBound).length,
+    1,
+    "maxBuffer: undefined",
+  );
+  const forwarded = `execFileSync("git", ["ls-files"], { cwd, maxBuffer: opts.maxBuffer });`;
+  assert.equal(unboundedGitCalls(forwarded).length, 1, "forwarded maxBuffer");
   const small = `spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd });`;
   assert.equal(unboundedGitCalls(small).length, 0, "rev-parse is bounded");
   const quoted = `// execFileSync("git", ["ls-files"])\n * spawnSync("git", ["diff"])`;
@@ -439,6 +451,17 @@ export function variableSpawnCount(src) {
   return n;
 }
 
+/**
+ * A `maxBuffer` that is a bound by its text: numbers and UPPER_SNAKE constants joined by `*` or `<<`
+ * (`256 * 1024 * 1024`, `16 * ONE_MIB`, `1 << 28`, `MAX_BUFFER`). An allow-list, not "the key is
+ * present": Node reads `maxBuffer: undefined` as no limit, so `{ maxBuffer: undefined }`, a forwarded
+ * `opts.maxBuffer` or the shorthand `{ maxBuffer }` carry the key and may still be unbounded (T358-CR-1).
+ */
+const BOUND_TERM = String.raw`(?:\d[\d_]*|[A-Z][A-Z0-9_]*)`;
+const LITERAL_BOUND = new RegExp(
+  String.raw`\bmaxBuffer\s*:\s*${BOUND_TERM}(?:\s*(?:\*|<<)\s*${BOUND_TERM})*(?=\s*(?:[,})\n]|\/[/*]))`,
+);
+
 /** Every variable-command sync spawn in `src` that can buffer without bound: `[{ line, command, call }]`. */
 export function unboundedVariableSpawns(src, exempt = EXEMPT_COMMANDS) {
   const found = [];
@@ -449,7 +472,7 @@ export function unboundedVariableSpawns(src, exempt = EXEMPT_COMMANDS) {
     const command = m[2];
     if (exempt.some(([re]) => re.test(command))) continue;
     const call = callText(src, m.index + m[0].indexOf("("));
-    if (/\bmaxBuffer\b/.test(call)) continue;
+    if (LITERAL_BOUND.test(call)) continue;
     // `stdio: "ignore"` captures nothing, so nothing is buffered. Only the string form: an array
     // such as ["ignore", "pipe", "pipe"] still pipes stdout.
     if (/\bstdio\s*:\s*["']ignore["']/.test(call)) continue;
@@ -484,6 +507,50 @@ test("variable-spawn calibration: the scanner flags the pre-bug-26 makeExec and 
     "boundedSpawnSync(cmd,",
   );
   assert.equal(unboundedVariableSpawns(helper).length, 0, "through the helper");
+
+  // The key alone is not a bound (T358-CR-1): Node reads an explicit undefined as no limit.
+  for (const [value, label] of [
+    ["maxBuffer: undefined", "explicit undefined"],
+    ["maxBuffer: opts.maxBuffer", "forwarded from the caller"],
+    ["maxBuffer", "shorthand"],
+    [
+      "maxBuffer: opts.maxBuffer ?? MAX_BUFFER",
+      "a fallback the text cannot vouch for",
+    ],
+    ["maxBuffer: Infinity", "Infinity is no bound"],
+  ]) {
+    const src = PRE_BUG_26_MAKE_EXEC.replace(
+      'encoding: "utf8" }',
+      `encoding: "utf8", ${value} }`,
+    );
+    assert.equal(unboundedVariableSpawns(src).length, 1, label);
+  }
+  for (const value of [
+    "64 * 1024 * 1024",
+    "16 * ONE_MIB",
+    "1 << 28",
+    "MAX_BUFFER",
+    "10_000_000",
+  ]) {
+    const src = PRE_BUG_26_MAKE_EXEC.replace(
+      'encoding: "utf8" }',
+      `encoding: "utf8", maxBuffer: ${value} }`,
+    );
+    assert.equal(
+      unboundedVariableSpawns(src).length,
+      0,
+      `literal bound ${value}`,
+    );
+  }
+  const trailingComment = PRE_BUG_26_MAKE_EXEC.replace(
+    'encoding: "utf8" }',
+    'encoding: "utf8",\n      maxBuffer: 256 * 1024 * 1024 // grows with the repo\n    }',
+  );
+  assert.equal(
+    unboundedVariableSpawns(trailingComment).length,
+    0,
+    "bound with a trailing comment",
+  );
 
   const multiline = `execFileSync(argv[0], argv.slice(1), {\n  encoding: "utf8",\n  cwd: root,\n});`;
   assert.equal(
