@@ -385,6 +385,7 @@ Cycle 1's finding is fixed for the spellings it named. The cycle 2 refute pass f
 | 2026-12-09 |         | QA gate PASS (100/100) — 1 low finding (T358-CR-1) | qa-task |
 | 2026-12-09 |         | QA finding T358-CR-1 fixed (cycle 1, 1 iteration): both scans need a literal `maxBuffer` bound | qa-fix |
 | 2026-12-09 |         | QA gate CONCERNS (90/100) — 1 finding | qa-task |
+| 2026-12-09 |         | QA finding T358-CR-3 fixed (cycle 2, 1 iteration): the guard reads the options object, not the call text | qa-fix |
 <!-- change-log-end -->
 
 ---
