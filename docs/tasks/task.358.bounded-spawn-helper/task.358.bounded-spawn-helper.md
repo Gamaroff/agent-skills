@@ -387,6 +387,7 @@ T358-CR-3 is fixed and mutation-proven. Three low findings remain open (T358-CR-
 | 2026-12-09 |         | QA gate CONCERNS (90/100) — 1 finding | qa-task |
 | 2026-12-09 |         | QA finding T358-CR-3 fixed (cycle 2, 1 iteration): the guard reads the options object, not the call text | qa-fix |
 | 2026-12-09 |         | QA gate PASS (100/100) — 3 low findings | qa-task |
+| 2026-12-09 |         | QA findings T358-CR-5 to T358-CR-7 fixed (cycle 3, 1 iteration): the guard evaluates the bound and allow-lists what follows it | qa-fix |
 <!-- change-log-end -->
 
 ---
