@@ -323,6 +323,14 @@ test("guard calibration: the scanner flags a known-bad call and passes the bound
     1,
     "bound inside a nested call",
   );
+  const infinite = `execFileSync("git", ["ls-files"], { cwd, maxBuffer: 2 ** 1024 });`;
+  assert.equal(unboundedGitCalls(infinite).length, 1, "an Infinity bound");
+  const computedAfter = `execFileSync("git", ["ls-files"], { cwd, maxBuffer: 1 << 28, ["maxBuffer"]: undefined });`;
+  assert.equal(
+    unboundedGitCalls(computedAfter).length,
+    1,
+    "a later computed key",
+  );
   const spreadBefore = `execFileSync("git", ["ls-files"], { ...opts, cwd, maxBuffer: 1 << 28 });`;
   assert.equal(
     unboundedGitCalls(spreadBefore).length,
@@ -537,38 +545,96 @@ function splitTopLevel(text) {
 }
 
 /**
- * True when `expr` is a number built from numbers, `*`, `**`, `<<`, `+`, `-`, parentheses and the
- * UPPER_SNAKE names in `names`. Nothing else is a bound by its text: an identifier, a member read, a
- * call, `undefined` and `Infinity` all stand for a value this scan cannot see.
+ * The value of `expr` when it is a plain number expression: numbers (decimal, hex, exponent), the
+ * names in `names` (a Map of name to value), `+ - * ** <<` with JavaScript's precedence, and
+ * parentheses. It is evaluated, not matched, so the answer is the number Node would see: `2 ** 1024`
+ * and `1e999` are Infinity and a negative or zero value is no bound either, and each reads as
+ * `null` (T358-CR-5). Anything else — an identifier nothing defines, a member read, a call,
+ * `undefined`, a unary sign — also reads as `null`, because it stands for a value this scan cannot see.
  */
-function isNumericBound(expr, names) {
+function evalBound(expr, names) {
   const token =
-    /\s*(\d[\d_]*(?:\.\d+)?(?:e\d+)?|[A-Z][A-Z0-9_]*|\*\*|<<|[*+\-()])/y;
+    /\s*(0[xX][0-9a-fA-F_]+|\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?|[A-Za-z_$][\w$]*|\*\*|<<|[*+\-()])/y;
   const body = expr.trim();
-  let sawValue = false;
-  let at = 0;
-  while (at < body.length) {
+  const toks = [];
+  for (let at = 0; at < body.length;) {
     token.lastIndex = at;
     const m = token.exec(body);
-    if (!m) return false;
-    if (/^[A-Z]/.test(m[1])) {
-      if (!names.has(m[1])) return false;
-      sawValue = true;
-    } else if (/^\d/.test(m[1])) {
-      sawValue = true;
-    }
+    if (!m) return null;
+    toks.push(m[1]);
     at = token.lastIndex;
   }
-  return sawValue;
+  let p = 0;
+  const bad = Symbol("not-a-number-expression");
+  const primary = () => {
+    const t = toks[p++];
+    if (t === undefined) return bad;
+    if (t === "(") {
+      const v = shift();
+      if (v === bad || toks[p++] !== ")") return bad;
+      return v;
+    }
+    if (/^[A-Za-z_$]/.test(t)) return names.has(t) ? names.get(t) : bad;
+    if (/^\d/.test(t)) return Number(t.replace(/_/g, ""));
+    return bad;
+  };
+  const power = () => {
+    const base = primary();
+    if (base === bad || toks[p] !== "**") return base;
+    p++;
+    const exp = power();
+    return exp === bad ? bad : base ** exp;
+  };
+  const product = () => {
+    let v = power();
+    while (v !== bad && toks[p] === "*") {
+      p++;
+      const r = power();
+      v = r === bad ? bad : v * r;
+    }
+    return v;
+  };
+  const sum = () => {
+    let v = product();
+    while (v !== bad && (toks[p] === "+" || toks[p] === "-")) {
+      const op = toks[p++];
+      const r = product();
+      v = r === bad ? bad : op === "+" ? v + r : v - r;
+    }
+    return v;
+  };
+  const shift = () => {
+    let v = sum();
+    while (v !== bad && toks[p] === "<<") {
+      p++;
+      const r = sum();
+      v = r === bad ? bad : v << r;
+    }
+    return v;
+  };
+  const value = shift();
+  if (value === bad || p !== toks.length) return null;
+  return Number.isFinite(value) && value > 0 ? value : null;
 }
 
-/** The UPPER_SNAKE constants `src` defines as numeric expressions, plus the helper's own `MAX_BUFFER`. */
+/**
+ * The UPPER_SNAKE constants `src` defines as a plain number expression, name to value. A name that
+ * is ever defined as anything else (`const MAX_BUFFER = undefined`) is not trusted at all, wherever
+ * else it is a number: this scan reads text, not scopes (T358-CR-7). `MAX_BUFFER` has no standing of
+ * its own — a file that uses it defines it as a number, as `bounded-spawn.js` does.
+ */
 function numericNames(src) {
-  const names = new Set(["MAX_BUFFER"]);
+  const names = new Map();
+  const poisoned = new Set();
   const g = /\bconst\s+([A-Z][A-Z0-9_]*)\s*=\s*([^;\n]+)/g;
   let m;
   while ((m = g.exec(stripComments(src)))) {
-    if (isNumericBound(m[2], names)) names.add(m[1]);
+    const v = evalBound(m[2], names);
+    if (v !== null && !poisoned.has(m[1])) names.set(m[1], v);
+    else {
+      poisoned.add(m[1]);
+      names.delete(m[1]);
+    }
   }
   return names;
 }
@@ -592,14 +658,20 @@ function hasLiteralBound(call, src) {
     const props = splitTopLevel(text.slice(1, -1))
       .map((p) => p.trim())
       .filter(Boolean);
+    // A `maxBuffer` key in any spelling: plain, quoted, or the shorthand `{ maxBuffer }`.
     let last = -1;
     props.forEach((p, i) => {
-      if (/^(?:maxBuffer|"maxBuffer"|'maxBuffer')\s*:/.test(p)) last = i;
+      if (/^(?:maxBuffer|"maxBuffer"|'maxBuffer')\s*(?::|$)/.test(p)) last = i;
     });
     if (last < 0) continue;
-    if (props.slice(last + 1).some((p) => p.startsWith("..."))) continue;
-    if (isNumericBound(props[last].slice(props[last].indexOf(":") + 1), names))
-      return true;
+    // Only a plain `key: value` or a shorthand name may follow it. A spread, a computed key
+    // (`["maxBuffer"]: undefined`), a getter, a setter or a method could each set the bound again
+    // from text this scan cannot evaluate, so any of them reads the call as unbounded (T358-CR-6).
+    const plain = /^(?:[A-Za-z_$][\w$]*|"[^"]*"|'[^']*')\s*(?::|$)/;
+    if (props.slice(last + 1).some((p) => !plain.test(p))) continue;
+    const colon = props[last].indexOf(":");
+    if (colon < 0) continue;
+    if (evalBound(props[last].slice(colon + 1), names) !== null) return true;
   }
   return false;
 }
@@ -673,6 +745,18 @@ test("variable-spawn calibration: the scanner flags the pre-bug-26 makeExec and 
     ["...{ maxBuffer: 1 << 28 }", "a bound that only a spread carries"],
     ["maxBuffer: UNDEF", "an UPPER_SNAKE name nothing defines"],
     ["maxBuffer: 1 << 28 + undefined", "an expression with a free name"],
+    // The value is evaluated, so an Infinity, zero or negative result is no bound (T358-CR-5).
+    ["maxBuffer: 2 ** 1024", "evaluates to Infinity"],
+    ["maxBuffer: 1e999", "an exponent literal that is Infinity"],
+    ["maxBuffer: 1 - 1", "evaluates to zero"],
+    ["maxBuffer: 1 - 2", "evaluates to a negative number"],
+    // Only a plain key may follow the last maxBuffer (T358-CR-6).
+    ['maxBuffer: 1 << 28, ["maxBuffer"]: undefined', "a later computed key"],
+    ["maxBuffer: 1 << 28, get maxBuffer() {}", "a later getter"],
+    ["maxBuffer: 1 << 28, maxBuffer() {}", "a later method"],
+    ["maxBuffer: 1 << 28, maxBuffer", "a later shorthand maxBuffer"],
+    // MAX_BUFFER has no standing of its own (T358-CR-7): undefined here, so no bound.
+    ["maxBuffer: MAX_BUFFER", "MAX_BUFFER with no definition in the file"],
   ]) {
     const src = PRE_BUG_26_MAKE_EXEC.replace(
       'encoding: "utf8" }',
@@ -691,8 +775,35 @@ test("variable-spawn calibration: the scanner flags the pre-bug-26 makeExec and 
     "a literal inside a nested call is not the options object",
   );
 
+  // A name redefined as anything but a number is not trusted, wherever else it is a number.
+  for (const [pre, label] of [
+    ["const MAX_BUFFER = undefined;\n", "MAX_BUFFER defined as undefined"],
+    [
+      "const MAX_BUFFER = 1 << 28;\nconst MAX_BUFFER = undefined;\n",
+      "a number, then redefined as undefined",
+    ],
+    [
+      "const MAX_BUFFER = undefined;\nconst MAX_BUFFER = 1 << 28;\n",
+      "undefined first, then a number in another scope",
+    ],
+    ["const MAX_BUFFER = 2 ** 1024;\n", "MAX_BUFFER defined as Infinity"],
+    [
+      'import { MAX_BUFFER } from "./bounded-spawn.js";\n',
+      "imported, so its value is not in this text",
+    ],
+  ]) {
+    const src =
+      pre +
+      PRE_BUG_26_MAKE_EXEC.replace(
+        'encoding: "utf8" }',
+        'encoding: "utf8", maxBuffer: MAX_BUFFER }',
+      );
+    assert.equal(unboundedVariableSpawns(src).length, 1, label);
+  }
+
   // Must still leave alone: every spelling a real call site could use for a plain bound.
-  const prelude = "const ONE_MIB = 1024 * 1024;\n";
+  const prelude =
+    "const ONE_MIB = 1024 * 1024;\nconst MAX_BUFFER = 256 * ONE_MIB;\n";
   for (const value of [
     "64 * 1024 * 1024",
     "16 * ONE_MIB",
@@ -703,6 +814,8 @@ test("variable-spawn calibration: the scanner flags the pre-bug-26 makeExec and 
     "1024 ** 3",
     "(256 * 1024 * 1024)",
     "256 * 1024 * 1024 + 1",
+    "0x10000000",
+    "2 ** 28",
   ]) {
     const src =
       prelude +
@@ -723,6 +836,8 @@ test("variable-spawn calibration: the scanner flags the pre-bug-26 makeExec and 
       "a spread BEFORE the literal is overridden",
     ],
     ["maxBuffer: 1, maxBuffer: 1 << 28", "the last maxBuffer wins"],
+    ["maxBuffer: 1 << 28, windowsHide: true", "a plain key after the bound"],
+    ["maxBuffer: 1 << 28, cwd", "a shorthand key after the bound"],
   ]) {
     const src = PRE_BUG_26_MAKE_EXEC.replace(
       'encoding: "utf8" }',
