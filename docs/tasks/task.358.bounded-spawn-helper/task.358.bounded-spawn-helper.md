@@ -353,15 +353,15 @@ None.
 
 ## QA Testing Results
 
-**QA Status**: CONCERNS
+**QA Status**: PASS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-09
-**Quality Score**: 90/100
-**Gate Decision**: CONCERNS
+**Quality Score**: 100/100
+**Gate Decision**: PASS
 
 ### QA Report
-- **Full Report**: [task.358.qa.2.bounded-spawn-helper.md](./task.358.qa.2.bounded-spawn-helper.md)
-- **Gate File**: [task.358.gate.2.bounded-spawn-helper.yml](./task.358.gate.2.bounded-spawn-helper.yml)
+- **Full Report**: [task.358.qa.3.bounded-spawn-helper.md](./task.358.qa.3.bounded-spawn-helper.md)
+- **Gate File**: [task.358.gate.3.bounded-spawn-helper.yml](./task.358.gate.3.bounded-spawn-helper.yml)
 
 ### Test Coverage Summary
 - **Tests Executed**: 9739
@@ -370,7 +370,7 @@ None.
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-Cycle 1's finding is fixed for the spellings it named. The cycle 2 refute pass found the fix incomplete (T358-CR-3, medium, reproduced by QA): the guard's literal-bound check still accepts a later spread of an undefined `maxBuffer`, a nested call and an undefined constant name. The helper and the wrapper migrations are sound.
+T358-CR-3 is fixed and mutation-proven. Three low findings remain open (T358-CR-5 to T358-CR-7): edge spellings of the guard's options reader, each reproduced by QA, none reached by a call in the tracked tree.
 
 <!-- change-log-start -->
 ## Change Log
@@ -386,6 +386,7 @@ Cycle 1's finding is fixed for the spellings it named. The cycle 2 refute pass f
 | 2026-12-09 |         | QA finding T358-CR-1 fixed (cycle 1, 1 iteration): both scans need a literal `maxBuffer` bound | qa-fix |
 | 2026-12-09 |         | QA gate CONCERNS (90/100) — 1 finding | qa-task |
 | 2026-12-09 |         | QA finding T358-CR-3 fixed (cycle 2, 1 iteration): the guard reads the options object, not the call text | qa-fix |
+| 2026-12-09 |         | QA gate PASS (100/100) — 3 low findings | qa-task |
 <!-- change-log-end -->
 
 ---

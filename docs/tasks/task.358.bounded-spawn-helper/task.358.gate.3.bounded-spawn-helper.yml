@@ -1,0 +1,85 @@
+schema: 2
+task: 'task.358.bounded-spawn-helper'
+task_title: 'Bounded spawn helper for wrappers whose command is a variable'
+gate: PASS
+status_reason: 'T358-CR-3 is fixed and held: hasLiteralBound now reads the options object, and reverting either the spread-after check or the undefined-name check turns a committed calibration test red. The scoped review found three edge spellings the new reader still accepts or rejects wrongly, all low severity and all reproduced by QA with controls: an Infinity bound (2 ** 1024, 1e999), a later computed "maxBuffer" key, and a file that redefines MAX_BUFFER as undefined. None is reached by any call in the tracked tree.'
+reviewer: 'QA Engineer'
+head: '709e13fb4ce44825c6594fa6c4e19ef4a799fb29'
+updated: '2026-12-09T05:02:27Z'
+
+top_issues:
+  - id: 'T358-CR-5'
+    severity: low
+    file: 'shared/resources/tests/git-output-bounded.test.mjs'
+    finding: 'isNumericBound accepts an expression that evaluates to Infinity (maxBuffer: 2 ** 1024 and maxBuffer: 1e999 report 0 offenders), and Node reads Infinity as no limit: a 2 MiB child output was buffered whole under maxBuffer: 2 ** 1024, while the 1 MiB control (1 << 20) failed with ENOBUFS (origin: code-review, reproduced by QA; reviewer confidence medium; controls: 1024 ** 3 is accepted correctly). The same grammar rejects 0x10000000, a correct bound.'
+    suggested_action: 'Evaluate the accepted expression once its names are resolved and require a finite positive result, or remove ** and exponent literals from the grammar and say that only * << + - and parentheses are supported.'
+    suggested_owner: dev
+    status: open
+  - id: 'T358-CR-6'
+    severity: low
+    file: 'shared/resources/tests/git-output-bounded.test.mjs'
+    finding: 'Only a plain or quoted maxBuffer key counts as an override, so { maxBuffer: 1 << 28, ["maxBuffer"]: undefined } reports 0 offenders although the later computed key sets the bound to undefined (origin: code-review, reproduced by QA; reviewer confidence medium; control: { maxBuffer: 1 << 28, cwd2: 1 } is accepted correctly).'
+    suggested_action: 'Treat any property after the last plain maxBuffer that starts with [ or is a getter or method as an unknown override and read the call as unbounded, as a later spread already is.'
+    suggested_owner: dev
+    status: open
+  - id: 'T358-CR-7'
+    severity: low
+    file: 'shared/resources/tests/git-output-bounded.test.mjs'
+    finding: 'numericNames seeds MAX_BUFFER by name, so a file with const MAX_BUFFER = undefined and maxBuffer: MAX_BUFFER reports 0 offenders, though the value is undefined (origin: code-review, reproduced by QA; reviewer confidence medium; control: the same call with no redefinition is accepted correctly, which is the form every migrated wrapper uses).'
+    suggested_action: 'Seed MAX_BUFFER only for a file that imports it from bounded-spawn.js, or drop the seed and require a numeric const definition like any other name.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 9739
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary_signals: []
+    boundary_reason: ''
+    notes: 'boundary: false. Candidates read: hasLiteralBound, isNumericBound, numericNames, stripComments and splitTopLevel in git-output-bounded.test.mjs. They classify source text of tracked files for a test-suite scan; they gate no runtime input and no shipped code path. QA ran the three accepted-but-unbounded spellings by hand against the exported scans. withBound fills an option and never refuses.'
+  performance:
+    status: PASS
+    notes: 'The live-tree scan test still passes in about 1.2 s over the tracked files; no change in the shipped helper.'
+  reliability:
+    status: PASS
+    notes: 'The helper keeps a caller maxBuffer and fills the bound otherwise. The one real call the stricter scan flagged (security-probe.mjs) now puts maxBuffer after its spread.'
+  maintainability:
+    status: PASS
+    notes: 'The guard is a hand-written reader of JavaScript call text and has now drawn a finding on each of three cycles. The three open entries are edges of the same reader; they are the cost of reading source with a parser written for the purpose.'
+
+criteria_drift:
+  reason: drift
+  base: reviewed-blob
+  changed:
+    - id: '#5'
+      kind: reworded
+      approved: true
+    - id: '#6'
+      kind: reworded
+      approved: true
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'CR-2 (cleanup, from cycle 1): the stdio "ignore" exemption matches anywhere in the call text, so a later object spread that restores piped stdout still counts as capturing nothing; accept it only when no spread follows.'
+      refs: ['shared/resources/tests/git-output-bounded.test.mjs']
+      remedy: unverified
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []
