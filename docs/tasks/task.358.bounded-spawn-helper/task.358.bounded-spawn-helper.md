@@ -8,7 +8,7 @@ category: testing
 status: ready-for-review
 priority: Medium
 created: 2026-12-08
-updated: 2026-12-09
+updated: 2026-12-10
 assignee:
 estimated_effort_hours: 16
 github_issue: 1048
@@ -389,6 +389,7 @@ T358-CR-5, T358-CR-6 and T358-CR-7 are fixed. One medium finding is open (T358-C
 | 2026-12-09 |         | QA gate PASS (100/100) — 3 low findings | qa-task |
 | 2026-12-09 |         | QA findings T358-CR-5 to T358-CR-7 fixed (cycle 3, 1 iteration): the guard evaluates the bound and allow-lists what follows it | qa-fix |
 | 2026-12-09 |         | QA gate CONCERNS (90/100) — 1 medium finding (T358-CR-8) | qa-task |
+| 2026-12-10 |         | QA finding T358-CR-8 fixed (cycle 4, 1 iteration): the `stdio: "ignore"` exemption reads the options object through the same reader as `maxBuffer` | qa-fix |
 <!-- change-log-end -->
 
 ---

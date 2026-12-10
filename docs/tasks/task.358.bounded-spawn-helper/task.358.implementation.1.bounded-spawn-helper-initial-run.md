@@ -36,7 +36,7 @@ Add one bounded synchronous spawn helper, move the variable-command wrappers ont
 | 1. create-branch           | ✅ Done    | Branch `feature/task.358.*` exists in git                             | Branch created at `44aae5ecd` | —                    | 2026-12-08T19:28Z |
 | 2. review-task             | ✅ Done    | `task.358.review.{N}.{name}.md` exists (or skip logged)               | READY TO IMPLEMENT 8/10; 0C/4I/3O, all I fixed; Planned → Ready for Development | —                    | 2026-12-08T19:31Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Inline; 4/4 phases; fast gate green on iter 3 (9,742 tests); `fb31b1e3d`, `dbd0150c7` | —                    | 2026-12-08T21:26Z |
-| 4. create-pr               | ⏳ Pending | PR URL; issue comment posted                                           |       | —                    |                 |
+| 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #1052: https://github.com/Gamaroff/agent-skills/pull/1052 | —                    | 2026-12-08T21:28Z |
 | 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.358.qa.{N}.*.md`; `task.358.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
 | 7. finalise                | ⏳ Pending | `task.358.dod.{N}.*.md`; task `status: accepted`                      |       | —                    |                 |
 | 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
@@ -96,6 +96,27 @@ Add one bounded synchronous spawn helper, move the variable-command wrappers ont
 - Development completion comment posted to github issue 1048.
 - CHANGELOG placement: release-region bullet count 1026 at the merge base and 1026 now. The new entry sits in [Unreleased].
 
+### Step 4 — create-pr
+
+- Base: develop (pre-supplied by Q2). The report's first commit is `90fe4abff`; the leak check shows only the report in that commit.
+- PR #1052: https://github.com/Gamaroff/agent-skills/pull/1052. The body was written by the orchestrator from the diff, with no Explore summariser dispatched.
+- Issue #1048 in-review comment: posted. GitHub board: in-review → stage-disabled (the workflow does not map this moment to a column).
+- Post-PR state check (inline `gh pr view`, not the poller subagent): PR #1052 is OPEN, with 0 errors.
+- Lock `pr_url` set.
+- Correction: the Step 4 `Completed (UTC)` cell was typed, not measured. `date -u` read 2026-12-08T21:28Z when 5a began, so Step 4 finished at or before that. The cell now reads 21:28Z.
+
+### Steps 5–6 — QA loop
+
+- Cycle 1 (5a): qa-task ran with `code_review_blocking=true` and record criteria from `finalise-record-preflight.js`; one listed criterion names the QA report (#8, the mutations), and its record is in `task.358.qa.1`.
+- Diff reviewer: one Explore subagent, dispatched 21:28Z, returned in 39,724 ms (completion notice `duration_ms`), with 2 findings, both anchors ok.
+- Criteria drift: #5 and #6 had been reworded at develop with no approver. Asked the user, who approved both; each criterion now carries "approved by Lorien (2026-12-09)".
+- The § 8 mutations ran in a scratch worktree (removed afterwards); all three covered.
+- PR comment posted; issue #1048 qa-gate-1 comment posted.
+- Cycle 1 (5b, qa-fix): fix_cycle not supplied, so it was derived from the gate (1). The findings-ingester and pre-fix mapping subagents were not dispatched. The one finding, its file and its reproduction were already in this session's context from 5a. So there was no independent ingest.
+- T358-CR-1 fixed with an allow-list, `LITERAL_BOUND`: a `maxBuffer` counts only as numbers and UPPER_SNAKE constants joined by `*` or `<<`. The same key-presence check sat in the older git-command scan (line 270), the same population, and it was fixed there too. The 15 `maxBuffer` value forms in the tree all still pass; the live scans flag nothing new.
+- Mutation proofs: with each scan's check reverted to `/\bmaxBuffer\b/`, the variable-spawn calibration and "guard calibration" went red (flagged 0, expected 1); restored → 12/12 green.
+- CR-2 (the `stdio: "ignore"` spread) is still deferred to `recommendations.future`; it is not in this cycle's queue.
+
 ---
 
 ## Issues Log
@@ -110,6 +131,66 @@ _Problems encountered and how they were resolved or escalated._
 
 _Track each QA review/fix cycle._
 
+### QA Cycle 1 — 2026-12-09
+**Gate Result**: PASS (100/100)
+**Issues Found**: 1 low — T358-CR-1: the variable-command scan accepts `{ maxBuffer: undefined }` and a forwarded `maxBuffer` (code-review, reproduced by QA). One cleanup, CR-2, routed to future.
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken (Loop route: continue (high-counts-missing))
+**Action**: Running qa-fix (cycle 1 of 5)
+**Fixes Applied**: both scans accept only a literal `maxBuffer` bound (T358-CR-1); calibration added for both; mutation-proved. Fast gate 9739 pass, 0 fail.
+**Commit**: `4301a7ac3`
+
+### QA Cycle 2 — 2026-12-09
+**Gate Result**: CONCERNS (90/100)
+**Issues Found**: 1 medium — T358-CR-3: `LITERAL_BOUND` matches the literal anywhere in the call, so a later spread of an undefined `maxBuffer`, a nested call and an undefined constant name pass the guard (code-review, reproduced by QA with controls). Advisory: CR-4 (the allow-list rejects `1e9`, `1024 ** 3` and other correct spellings).
+**HIGH findings**: 0
+**MEDIUM findings**: 1
+**Traceability**: skipped (not re-run — cycle 2)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken (Loop route: continue (not-a-pass-gate))
+**Action**: Ran qa-fix (cycle 2 of 5)
+**Fixes Applied**: T358-CR-3 — `hasLiteralBound` replaces the `LITERAL_BOUND` regex in both scans. It reads the call's options object: the last `maxBuffer` must be a numeric expression, with no spread after it, no nested-call wrapper and no name nothing defines. One real site (`security-probe.mjs`, `maxBuffer` before a spread) was flagged by the stricter scan and reordered; the four bundled copies were rebuilt.
+**Narrowing residue**: git-output-bounded.test.mjs (repeat subject). **Move**: narrow the contract.
+**Mutation proof**: dropping the spread-after check, dropping the undefined-name check, and restoring the key-presence test in the git scan each turned a calibration test red; every mutation was reverted and the file compared byte-for-byte with its snapshot.
+**Gate**: fast gate on .249 with CI=true, 9739 pass, 0 fail, exit 0.
+**Commit**: 1c721c232
+
+### QA Cycle 3 — 2026-12-09
+**Gate Result**: PASS (100/100)
+**Issues Found**: 3 low — T358-CR-5 (an expression that evaluates to Infinity is accepted as a bound), T358-CR-6 (a later computed `maxBuffer` key is not read as an override), T358-CR-7 (`MAX_BUFFER` is trusted by name). Each reproduced by QA with a control; none is reached by a call in the tracked tree.
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (not re-run — cycle 3)
+**PR Review**: not reached — the gate carried open entries
+**Loop exit**: n/a — this exit not taken (open `top_issues` entries route to qa-fix)
+**Action**: Ran qa-fix (cycle 3 of 5)
+**Fixes Applied**: `evalBound` evaluates the bound with a small precedence parser (finite and positive, or no bound); only a plain key or shorthand may follow the last `maxBuffer`; `MAX_BUFFER` is trusted only when the file defines it as a number, and a name ever defined as anything else is not trusted. Importers audited: the two scan functions are used by their own test only. The live tree still scans clean.
+**Narrowing residue**: git-output-bounded.test.mjs (repeat subject). **Move**: narrow the contract.
+**Mutation proof**: removing the finite-and-positive check, the plain-key allow-list and the poison set each turned a calibration test red. The poison set's first proof read `no-red-untested` (my test covered number-then-undefined only); an undefined-then-number case was added and re-proved `covered`.
+**Gate**: fast gate on .249 with CI=true, 9739 pass, 0 fail, exit 0.
+**Commit**: ae1777f12
+
+---
+
+### QA Cycle 4 — 2026-12-09
+**Gate Result**: CONCERNS (90/100)
+**Issues Found**: 1 medium — T358-CR-8 (the `stdio: "ignore"` exemption is a regex over the raw call, so a later spread, a duplicate `stdio` key or a comment passes a call Node runs with stdout piped). Reproduced by QA with controls; provenance: new in this change; no tracked call has the shape. T358-CR-5/6/7 closed.
+**HIGH findings**: 0
+**MEDIUM findings**: 1
+**Traceability**: skipped (not re-run — cycle 4)
+**PR Review**: not reached — the gate carries an open entry
+**Loop exit**: n/a — this exit not taken (an open `top_issues` entry routes to qa-fix)
+**Mutation proof**: removing the finite check in `evalBound` turned two committed calibration tests red (`covered`); restored from a snapshot, `cmp` clean.
+**Action**: gate written, PR and tracker comments posted; next is qa-fix cycle 4
+**Commit**: 85f0fe62b
+**Fix (cycle 4, qa-fix)**: T358-CR-8 fixed by consolidating, not patching. `hasLiteralBound` and the new `ignoresStdio` both read the options object through one function, `lastOptionValues` (comments stripped, last key wins, only plain properties may follow). Five calibration shapes are flagged (a later spread, a later duplicate `stdio`, a comment, a later computed key, the shorthand `{ stdio }`) and four controls stay exempt. Step 2.6 move: consolidate; the repeat-subject rule found no repeated subject, and the gate itself names the older text search as the cause.
+**Mutation proof**: with the old `/\bstdio\s*:\s*["']ignore["']/` match put back, the calibration test went red on "a spread after stdio can set it again" (11 pass, 1 fail); restored, the file is byte-identical to the snapshot and passes 12 of 12.
+**Verification**: remote fast gate on the LAN server read 9739 pass, 0 fail, 3 skipped. A first run failed `format:check` on one over-long line in the new code; fixed with `prettier --write` on that file only.
+**Independence**: findings were read inline; the ingester and pre-fix mapping subagents were not dispatched, so there was no independent ingest of the one finding.
+
 ---
 
 ## Completion
@@ -117,7 +198,7 @@ _Track each QA review/fix cycle._
 **Finished**: {populated at end}
 **Final Status**: {Completed / Failed / Escalated}
 **Branch**: feature/task.358.bounded-spawn-helper
-**PR**: {populated after Step 4}
+**PR**: https://github.com/Gamaroff/agent-skills/pull/1052
 **QA Iterations**: {populated at end}
 **DoD Summary**: {populated after Step 7}
 **Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
