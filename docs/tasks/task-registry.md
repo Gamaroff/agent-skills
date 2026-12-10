@@ -1,8 +1,8 @@
 # Task Registry
 
 **Purpose:** Central tracking for all task numbers in this repo.
-**Last Updated:** 2026-12-06
-**Next Available Task Number:** **361**
+**Last Updated:** 2026-12-09
+**Next Available Task Number:** **362**
 
 ## How to use
 
@@ -402,6 +402,7 @@ grep -i "<keyword>" docs/tasks/task-registry.md
 | 358 | [Bounded spawn helper for wrapper-routed child processes](task.358.bounded-spawn-helper/task.358.bounded-spawn-helper.md) | planned | testing | Medium | 2026-12-08 | [#1048](https://github.com/Gamaroff/agent-skills/issues/1048) | obs #239 (bug 26 CR-1 remainder): owner chose the bounded-helper shape 2026-12-08 |
 | 359 | [finalise --bug stages the bug registry row](task.359.finalise-bug-stages-registry-row/task.359.finalise-bug-stages-registry-row.md) | accepted | refactoring | Medium | 2026-12-08 | [#1049](https://github.com/Gamaroff/agent-skills/issues/1049) | obs #240 (bug 26 CI reading 2 red on registry drift) |
 | 360 | [finalise bug-path follow-ups from task 359](task.360.finalise-bug-path-follow-ups/task.360.finalise-bug-path-follow-ups.md) | planned | refactoring | Medium | 2026-12-08 | [#1051](https://github.com/Gamaroff/agent-skills/issues/1051) | task 359 gate 5 `recommendations.future` (4 items); owner chose the Document-kind HALT 2026-12-08 |
+| 361 | [develop-bug: re-enter the verify loop after DoD gaps, and record owner-granted cycles](task.361.develop-bug-reenter-after-dod-gaps/task.361.develop-bug-reenter-after-dod-gaps.md) | draft | refactoring | Medium | 2026-12-09 | [#1053](https://github.com/Gamaroff/agent-skills/issues/1053) | — from tinker-city bug.199 (PR #1460): hand-run re-entry after DoD 1 gaps, cycles 6–8 owner-granted in prose only |
 
 - **Tasks 145 and 146 are task.144's observation follow-ups (obs #168, #169)**, filed 2026-09-24 — one shippable unit each, independent of each other. **145** makes review check that a criterion's stated outcome is one the deciding function can return (task.144's accept-all fixture was promised `present-but-inert` and could only score `absent`); **146** makes a fix to an identity rule prove both directions, because task.144's record key was patched once per direction for four QA cycles. Both are prose checks held by a population test; neither touches runtime code. Each observation is set `actioned` when its task's PR merges.
 
