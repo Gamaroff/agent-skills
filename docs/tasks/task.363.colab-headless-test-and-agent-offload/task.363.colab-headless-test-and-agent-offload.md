@@ -31,7 +31,7 @@ Add an `npm run test:colab` headless execution route (`scripts/colab/run.sh`) ba
 
 **Key deliverables**:
 
-1. `scripts/colab/bootstrap.sh` — idempotent Colab Ubuntu VM bootstrapper establishing CI parity with `.github/workflows/test.yml` (`Node >= 22`, `jq >= 1.7`, `git >= 2.47`, `gawk`, `mawk`, `zsh`, `shellcheck v0.11.0`, `python3-yaml`, `LANG=C.UTF-8`) and an unprivileged `colabrunner` execution user (`uid != 0`), reusable by `task.364`.
+1. `scripts/colab/bootstrap.sh` — idempotent Colab Ubuntu VM bootstrapper establishing CI parity with `.github/workflows/test.yml` (`Node >= 22`, `jq >= 1.7`, `git >= 2.47`, `gawk`, `mawk`, `zsh`, `shellcheck v0.11.0`, PyYAML, `LANG=C.UTF-8`) and an unprivileged `colabrunner` execution user (`uid != 0`), reusable by `task.364`.
 2. `npm run test:colab` (`scripts/colab/run.sh`) — validates arguments, verifies `colab` CLI authentication and non-RSA SSH keys, syncs the working tree + `.git` history to `/content/agent-skills-test-<slug>-<hash>` over a multiplexed OpenSSH `ControlMaster` + `ProxyCommand`, caches `npm ci` via `node_modules/.lock-hash`, runs root npm scripts as `colabrunner`, propagates the exact exit status, and tears down ephemeral sessions when `--stop` (the default for auto-created runs unless `--keep` is set) applies.
 3. Hermetic offline guard suite (`tests/test-colab-runner.test.js`) with stubbed `colab`, `ssh`, and `rsync` binaries proving argument validation, `id_rsa`-only refusal, `TEST_LOCAL=1` escape, `--colab-config` parallel isolation, exit-code propagation, and `--stop` cleanup on failure/timeout.
 
