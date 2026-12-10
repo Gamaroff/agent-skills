@@ -27,6 +27,40 @@ colab stop -s probe-363
 
 Record the output verbatim for the QA report ("Acceptance runs") and verify `uname -m` (`x86_64`) and `runuser -u` availability.
 
+**Results (run by the owner on 2026-12-10, CPU session; copy into the QA report):**
+
+```text
+x86_64
+PRETTY_NAME="Ubuntu 24.04.5 LTS"
+uid=0(root) gid=0(root) groups=0(root)
+nproc: 2
+Mem: 12Gi total, 11Gi available; Swap: 0B
+node:        v22.23.5
+npm:         11.21.3
+git:         git version 2.43.0
+jq:          jq-1.7
+zsh:         MISSING
+gawk:        MISSING
+mawk:        mawk 1.3.4 20240123
+shellcheck:  MISSING
+rsync:       rsync  version 3.2.8  protocol version 31
+runuser:     runuser from util-linux 2.39.3
+python3:     Python 3.13.18
+pyyaml:      6.0.4
+runuser -u nobody -- id: uid=65534(nobody) gid=65534(nogroup)
+add-apt-repository -y ppa:git-core/ppa: added; git candidate 1:2.56.1-0ppa1~ubuntu24.04.1
+.git upload (173 MB, tar over colab ssh): real 0m51.110s
+```
+
+What they change:
+
+- **To install:** `git` (from the PPA), `zsh`, `gawk`, `shellcheck`. Node, `jq`, `mawk`, `rsync` and PyYAML already meet the requirement; leave them alone.
+- **PyYAML:** `python3` is 3.13, not Ubuntu 24.04's own 3.12, so `apt-get install python3-yaml` would install it for the wrong interpreter. If the import fails, use `python3 -m pip install pyyaml`, as CI does.
+- **Two CPUs:** set `TEST_CONCURRENCY` to `nproc`, at most 4. The suite's default of 4 workers on 2 CPUs risks false timeouts.
+- **Time limits:** keep 30 and 75 minutes. The same suite took 7 min 11 s on CI on 2026-12-10. Twice that for fewer CPUs, plus the upload and the installs, is an estimate of about 20 minutes. The first live run confirms or corrects it.
+- **`apt-get update`** prints a warning about an unrelated R repository. Judge it by exit status, not by output.
+- **Not checked:** whether `node` and PyYAML are reachable for a non-root user. The probe ran as root, so `bootstrap.sh` has to assert it.
+
 ---
 
 ### Phase 1: Extract Shared Worktree Sync Helper (`scripts/lib/sync-worktree.sh`)
@@ -87,7 +121,8 @@ Note the zsh-safe array `rsh_args=()` pattern (`docs/contributing/traps.md:239-2
 1. Accept optional `--cache-dir <dir>` (unused until mounted or supplied by `task.364`, defaulting to `/var/cache/agent-skills-colab`) so `task.364` can point it at `/content/drive/MyDrive/.agent-skills-colab/cache` without breaking the interface.
 2. Compute `STAMP_FILE="/var/lib/agent-skills-colab/bootstrap-v${BOOTSTRAP_SCHEMA_VERSION}.stamp"` (version `1`). When `$STAMP_FILE` exists AND `id -u colabrunner >/dev/null 2>&1` AND fast `command -v` checks pass (`node`, `jq`, `git`, `zsh`, `gawk`, `mawk`, `shellcheck`), print `phase: bootstrap skipped (stamp valid)` and exit `0`.
 3. Version checks & remediation (when stamp is absent):
-   - `apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl xz-utils gawk mawk zsh rsync python3-yaml`
+   - `apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl xz-utils gawk mawk zsh rsync`
+   - **PyYAML:** `python3 -c 'import yaml'`, run as `colabrunner`; if it fails, `python3 -m pip install pyyaml </dev/null`. Not `python3-yaml` from apt (see the Phase 0 results).
    - **Git `>= 2.47`:** Parse `git --version` major/minor with base-10 `$((10#$maj))` / `$((10#$min))`. If `< 2.47`, add `ppa:git-core/ppa` (`add-apt-repository -y ppa:git-core/ppa && apt-get update -qq && apt-get install -y git`) and re-assert `>= 2.47`.
    - **Node `>= 22`:** Parse `node -v`. If missing or major `< 22`, fetch `https://nodejs.org/dist/v22.14.0/node-v22.14.0-linux-x64.tar.xz` (or cached tarball in `--cache-dir`) and extract `--strip-components=1 -C /usr/local`.
    - **`jq >= 1.7`:** Parse `jq --version`. If missing or `< 1.7`, install `jq-linux-amd64` `1.7.1` from GitHub release into `/usr/local/bin/jq` (`chmod 0755`).
@@ -100,7 +135,8 @@ Note the zsh-safe array `rsh_args=()` pattern (`docs/contributing/traps.md:239-2
      mkdir -p /home/colabrunner /content
      chown colabrunner:colabrunner /home/colabrunner
      ```
-4. Write `$STAMP_FILE` with tool versions and timestamp only after every post-install assertion succeeds.
+4. Run the post-install assertions (each tool's version, `npm --version`, `import yaml`) through `runuser -u colabrunner --`, with the same `PATH` the suite gets. A tool that only root can reach would pass as root and fail in the suite.
+5. Write `$STAMP_FILE` with tool versions and timestamp only after every post-install assertion succeeds.
 
 ---
 
@@ -147,11 +183,13 @@ Note the zsh-safe array `rsh_args=()` pattern (`docs/contributing/traps.md:239-2
      chown -R colabrunner:colabrunner "/content/$RUN_DIR"
      # container.sh reads package-lock.json from the current directory.
      cd "/content/$RUN_DIR" || exit 1
+     JOBS=$(nproc); [ "$JOBS" -le 4 ] || JOBS=4
      # -E 75: another suite holds the lock. The kernel releases it when this one ends or dies.
      flock -n -E 75 /var/lib/agent-skills-colab/run.lock \
      runuser -u colabrunner -- env \
        HOME=/home/colabrunner \
        CI=true \
+       TEST_CONCURRENCY="$JOBS" \
        LANG=C.UTF-8 \
        LC_ALL=C.UTF-8 \
        GIT_CONFIG_COUNT=1 \

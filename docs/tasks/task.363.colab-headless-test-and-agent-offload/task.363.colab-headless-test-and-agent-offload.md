@@ -88,9 +88,10 @@ Per `create-task` § 3.5 (obs #163), every environment difference between `.gith
 | **Execution user** | `runner` (non-root, `uid != 0`) | `--user "$(id -u):$(id -g)"` (`HOME=/home/node`, non-root) | `colab ssh` connects as `root` (`uid=0`) | **Bridged:** `bootstrap.sh` creates unprivileged user `colabrunner` (`HOME=/home/colabrunner`); `run.sh` chowns the per-branch `/content/agent-skills-test-*` tree to `colabrunner` and executes via `runuser -u colabrunner --` so `chmod 0444/0555` DAC tests behave identically to CI. |
 | **Workspace root** | `/home/runner/work/...` (outside `/tmp`) | `/work` mounted from `~ci/agent-skills-test-*` (outside `/tmp`) | `/content/agent-skills-test-<slug>-<hash>` (outside `/tmp`) | **Matched:** `/content` is outside `/tmp`, `/var/tmp`, and `/private/tmp`, satisfying `ephemeralReason()`. |
 | **Node.js** | `actions/setup-node@v7` (`node-version: '22'`) | `node:22-trixie` (`v22.x`) | Stock Colab Node may be absent or `< 22` | **Bridged:** `bootstrap.sh` checks `node -v`; if `< 22`, installs official `node-v22.x-linux-x64.tar.xz` into `/usr/local`. |
-| **Git & `jq`** | `ubuntu-latest` (`git >= 2.47`, `jq >= 1.7`) | `trixie` (`git 2.47`, `jq 1.7.1`) | Stock Ubuntu 22.04 Colab ships older `git`/`jq` unless upgraded | **Bridged:** `bootstrap.sh` asserts `jq >= 1.7` (installing pinned `jq-1.7.1` static binary if older) and `git >= 2.47` (installing from `ppa:git-core/ppa` if older). |
+| **Git & `jq`** | `ubuntu-latest` (`git >= 2.47`, `jq >= 1.7`) | `trixie` (`git 2.47`, `jq 1.7.1`) | Ubuntu 24.04 with `git 2.43.0` (too old) and `jq 1.7` (measured 2026-12-10) | **Bridged:** `bootstrap.sh` asserts `jq >= 1.7` (installing pinned `jq-1.7.1` static binary if older) and `git >= 2.47` (installing from `ppa:git-core/ppa` if older). |
 | **Shells & `awk`** | `bash`, plus `apt-get install gawk mawk zsh` | `bash`, `gawk`, `mawk`, `zsh` | `bash` present; `zsh`/`mawk`/`gawk` may be missing | **Bridged:** `bootstrap.sh` installs `gawk mawk zsh rsync` via `apt-get` and verifies `command -v` for each. |
-| **Python & YAML** | `pip install pyyaml` | `python3-yaml` | `python3` + `PyYAML` typically preinstalled; verified | **Bridged:** `bootstrap.sh` verifies `python3 -c 'import yaml'` and installs `python3-yaml` if absent. |
+| **Python & YAML** | `pip install pyyaml` | `python3-yaml` | `python3` 3.13.18 (not Ubuntu's own 3.12) with `PyYAML` 6.0.4 (measured 2026-12-10, as root) | **Bridged:** `bootstrap.sh` verifies `python3 -c 'import yaml'` as `colabrunner` and runs `python3 -m pip install pyyaml` if absent; apt's `python3-yaml` would serve the wrong interpreter. |
+| **CPUs and test workers** | Default of 4 workers | Default of 4 workers | 2 CPUs, 12 GiB (measured 2026-12-10) | **Bridged:** `TEST_CONCURRENCY` is set to `nproc`, at most 4. |
 | **ShellCheck** | `shellcheck v0.11.0` (`shellcheck.yml:30-35`) | `shellcheck` (`Dockerfile:12`) | Missing by default | **Bridged:** `bootstrap.sh` installs pinned `shellcheck-v0.11.0.linux.x86_64.tar.xz` to `/usr/local/bin/shellcheck`. |
 | **Locale & `CI` env** | UTF-8 default, `CI=true` | `LANG=C.UTF-8 LC_ALL=C.UTF-8`, `CI=true` | May default to `POSIX` / `en_US.UTF-8` | **Bridged:** `run.sh` exports `LANG=C.UTF-8 LC_ALL=C.UTF-8 CI=true` and `safe.directory='*'`. |
 
@@ -213,9 +214,9 @@ None — API and CLI contracts remain backward-compatible. `scripts/remote-test/
 - `docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.plan.colab-headless-test-and-agent-offload.md` (notes/measurements carried into QA report)
 
 **Changes**:
-- [ ] Provision a temporary CPU Colab session (`colab new -s probe-363`), inspect base OS (`lsb_release -ds`, `uname -m`, `id`, `node -v`, `git --version`, `jq --version`, `python3 -c 'import yaml'`, `zsh --version`, `gawk --version`, `mawk -W version`, `shellcheck --version`), and tear down (`colab stop -s probe-363`).
-- [ ] Record `nproc`, memory, and the time to send the repository's `.git` (172 MB on 2026-12-10, `du -sh --exclude=worktrees "$(git rev-parse --git-common-dir)"`; a throwaway run sends all of it every time). Use them to confirm or change the 30 and 75 minute default limits, which were measured on the LAN server.
-- [ ] Confirm `ppa:git-core/ppa` availability (or static/apt git `>= 2.47` source) and `runuser -u` behaviour on the live Colab Ubuntu base image; record exact commands and versions for the QA report's "Acceptance runs" section.
+- [x] Provision a temporary CPU Colab session (`colab new -s probe-363`), inspect base OS (`lsb_release -ds`, `uname -m`, `id`, `node -v`, `git --version`, `jq --version`, `python3 -c 'import yaml'`, `zsh --version`, `gawk --version`, `mawk -W version`, `shellcheck --version`), and tear down (`colab stop -s probe-363`).
+- [x] Record `nproc`, memory, and the time to send the repository's `.git` (172 MB on 2026-12-10, `du -sh --exclude=worktrees "$(git rev-parse --git-common-dir)"`; a throwaway run sends all of it every time). Use them to confirm or change the 30 and 75 minute default limits, which were measured on the LAN server.
+- [x] Confirm `ppa:git-core/ppa` availability (or static/apt git `>= 2.47` source) and `runuser -u` behaviour on the live Colab Ubuntu base image; record exact commands and versions for the QA report's "Acceptance runs" section.
 
 **Who runs it**: the owner runs every live Colab command in this phase (it needs their Google login and spends compute units). The agent pauses, asks for the transcript, and records it in the QA report's "Acceptance runs" section.
 
@@ -249,7 +250,7 @@ None — API and CLI contracts remain backward-compatible. `scripts/remote-test/
 **Changes**:
 - [ ] Implement `scripts/colab/bootstrap.sh` (executed as `root` on the Colab VM over SSH stdin, before the tree is synced) with strict version checks and the stamp file `/var/lib/agent-skills-colab/bootstrap-v1.stamp` (`BOOTSTRAP_SCHEMA_VERSION`, bumped by hand: a script run by `bash -s` has no file to hash) so repeat invocations on a `--keep` VM exit 0 in `< 1s`.
 - [ ] Make the script safe to run from stdin: the whole body in `main() { …; }; main "$@"`, every child that could read stdin given `</dev/null` (an `apt-get` that reads stdin would otherwise swallow the rest of the script), no use of `BASH_SOURCE` and no sourced sibling. Pass arguments as `bash -s -- --cache-dir PATH`.
-- [ ] Install/upgrade missing or out-of-spec tools to match `.github/workflows/test.yml` and `scripts/remote-test/Dockerfile`: Node.js `>= 22` (tarball to `/usr/local`), `jq >= 1.7` (installs `1.7.1`), `git >= 2.47` (`ppa:git-core/ppa`), `gawk`, `mawk`, `zsh`, `rsync`, `python3-yaml`, and pinned `shellcheck v0.11.0`.
+- [ ] Install/upgrade missing or out-of-spec tools to match `.github/workflows/test.yml` and `scripts/remote-test/Dockerfile`: Node.js `>= 22` (tarball to `/usr/local`), `jq >= 1.7` (installs `1.7.1`), `git >= 2.47` (`ppa:git-core/ppa`), `gawk`, `mawk`, `zsh`, `rsync`, PyYAML (`pip`), and pinned `shellcheck v0.11.0`. Check each one as `colabrunner`, not as root.
 - [ ] Create unprivileged user `colabrunner` (`id -u colabrunner` or `useradd -m -s /bin/bash colabrunner`) with writable `/home/colabrunner` outside `/tmp`, and emit a structured `bootstrap: ready` summary printing verified tool versions and `colabrunner` UID/GID.
 
 **Dependencies**: Phase 0 measurements.
@@ -538,6 +539,7 @@ None.
 | 2026-12-10 | 1.1     | Review 1 (8/10): per-run ControlPath replaces `%C` (collides across sessions), parallel-isolation test named, coverage claim dropped, user-run live acceptance stated, sync anchors corrected | review-task |
 | 2026-12-10 |         | Status → ready-for-development | review-task |
 | 2026-12-10 | 1.2     | Review 2 (6/10 before fixes): suite command runs from the synced tree, bootstrap made safe over stdin, VM owned before `colab new`, key passed to `ssh`, auth checked with `colab whoami`, one `ProxyCommand` per run, unique session names with a busy check, sibling guards listed, `colab stop --all` dropped from rollback | review-task |
+| 2026-12-10 | 1.3     | Phase 0 probe run by the owner: Colab is Ubuntu 24.04 with 2 CPUs; PyYAML comes from pip instead of apt, test workers follow the CPU count, tools are checked as `colabrunner`; 30 and 75 minute limits kept | manual |
 <!-- change-log-end -->
 
 ---
@@ -545,8 +547,8 @@ None.
 ## Progress Tracking
 
 ### Phase 0: Live Colab VM Probe & Baseline Measurement
-- [ ] Probe live Colab CPU runtime versions and `runuser` support
-- [ ] Record baseline measurements for QA report
+- [x] Probe live Colab CPU runtime versions and `runuser` support
+- [x] Record baseline measurements for QA report (in the plan, Phase 0; copy them into the QA report)
 
 ### Phase 1: Extract Shared Worktree Sync Helper
 - [ ] Create `scripts/lib/sync-worktree.sh`
