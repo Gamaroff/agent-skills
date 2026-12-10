@@ -5,10 +5,12 @@ type: task
 description: "Four follow-ups from task 359's QA gate 5: /finalise HALTs on a bug report run without --bug before writing anything, the 7.4 table stops calling the hint a warning and stops relaying the engine's fix-the-status advice, and both 7.4 registry calls refuse an unsubstituted {document-path} and route a non-zero exit."
 tags: [finalise, bug-registry, follow-up]
 category: refactoring
-status: ready-for-review
+status: accepted
 priority: Medium
 created: 2026-12-08
 updated: 2026-12-10
+completed_date: 2026-12-10
+pr_number: 1060
 assignee:
 estimated_effort_hours: 4
 github_issue: 1051
@@ -16,7 +18,7 @@ github_issue: 1051
 
 # Technical Task: finalise bug-path follow-ups from task 359
 
-**Status:** Ready for Review
+**Status:** Accepted
 
 **Review**: ✅ All important review recommendations from `task.360.review.1.finalise-bug-path-follow-ups.md` implemented 2026-12-10
 
@@ -57,6 +59,9 @@ written, and every 7.4 call either reports a `reason` or HALTs.
   `--bug` can complete, so the hint-and-continue path only produces a bad commit.
   _Corrected in QA cycle 2:_ this holds for a story or task bug, which passes Step 0b on its parent's
   gate and review. A general bug (`bug.{N}.…`) already stopped at Step 0b, with a usage message.
+  _Corrected in the PR review:_ "no run can complete" is too strong. 7.7 refuses only when `STEM` is
+  the bug prefix. A task-mode run that binds the parent's stem (`task.{id}`) passes that guard, so it
+  could have published its verdict as the parent's (T360-QA-6).
 - **The 7.4 row misdescribes the hint.** The `not-a-lifecycle-status` row says the task-mode path is
   "the unsupported path the Document-kind block warns about". The block prints a `hint:` line and
   continues. After item 1 the task-mode path no longer reaches 7.4 at all.
@@ -344,6 +349,30 @@ No critical issues. One low finding, carried to Deferred Work: "can never finish
 
 - **T360-QA-6** (LOW) — carried to gate 3 `recommendations.future` (route 2b, cycle 3): the HALT text, the `--bug` paragraph and the CHANGELOG say a flagless story or task bug run could never finish, which is not true when the run binds the parent's stem
 
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.360.qa.3.finalise-bug-path-follow-ups.md`
+**Gate File**: `task.360.gate.3.finalise-bug-path-follow-ups.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100
+
+✅ **Acceptance Criteria:** 10 of 10 met
+✅ **Tests:** 156 in the two changed test files; every behaviour change is mutation-proven (QA report 1)
+✅ **PR Review:** PR #1060, `task.360.pr-review.1.finalise-bug-path-follow-ups.md`, APPROVE
+✅ **Documentation:** CHANGELOG cites (task 360); the finalise skill and the develop-bug Step 7 reference are updated
+✅ **Security Review:** 24 probes executed on the Document-kind block, 0 reproduced
+✅ **Compliance Review:** not applicable
+✅ **CI:** SUCCESS after one re-run. Attempt 1 failed on the `lockctl take is atomic` test, which this PR does not touch
+
+**Carried:** T360-QA-6 (low, wording), in Deferred Work.
+
+**Task marked as ACCEPTED on:** 2026-12-10
+
+**Detailed Verification Log:** See `task.360.dod.1.finalise-bug-path-follow-ups.md` for the evidence and timestamps.
 <!-- change-log-start -->
 ## Change Log
 
@@ -358,6 +387,7 @@ No critical issues. One low finding, carried to Deferred Work: "can never finish
 | 2026-12-10 |  | QA gate PASS (100/100) — cycle 2, 3 low findings | qa-task |
 | 2026-12-10 |  | QA findings fixed — cycle 2, 3 findings | qa-fix |
 | 2026-12-10 |  | QA gate PASS (100/100) — cycle 3, 1 low finding carried to Deferred Work | qa-task |
+| 2026-12-10 | 1.2 | DoD passed — accepted (PR #1060) | finalise |
 <!-- change-log-end -->
 
 ## Progress Tracking

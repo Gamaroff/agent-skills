@@ -1,0 +1,226 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "8e66c41c67998cfc90393332710d3e31c9fb8458",
+  "dirty_paths": [
+    "docs/tasks/task.360.finalise-bug-path-follow-ups/task.360.finalise-bug-path-follow-ups.md",
+    "docs/tasks/task.360.finalise-bug-path-follow-ups/task.360.implementation.1.finalise-bug-path-follow-ups-initial-run.md",
+    "docs/tasks/task.360.finalise-bug-path-follow-ups/task.360.pr-review.1.finalise-bug-path-follow-ups.md"
+  ],
+  "document": "docs/tasks/task.360.finalise-bug-path-follow-ups/task.360.finalise-bug-path-follow-ups.md",
+  "result": {
+    "bytes": 9344,
+    "sha256": "dec1a23f0b3ba9e92afce4676f05325b8af35f56dd9cbeb07fc7eb2cc196f71a",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 10,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "02cc797e4a889c514e384b48ab1c20eec95d964aa06f0c1c34e209b9a3113bc6",
+      "status": "PASS",
+      "description": "Bug report path without --bug exits 1 with a HALT naming the re-run, bash and zsh",
+      "code_citation": "skills/finalise/SKILL.md:76",
+      "test_citation": "evals/shared/tests/finalise-bug-mode.test.mjs:367",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The test runs the real block on general, task and story bug paths. It asserts exit 1, the HALT text with `/finalise --bug <path>`, and no DOC_KIND. test.yml runs npm test on every pull request and installs zsh, so both shell variants run."
+    },
+    {
+      "id": "#2",
+      "text_hash": "3b7a26bcc774252290d77e96edc25f27bab86605f11aad334d2b278751d66e3b",
+      "status": "PASS",
+      "description": "A --bug run and a story/task path resolve as before",
+      "code_citation": "skills/finalise/SKILL.md:56",
+      "test_citation": "evals/shared/tests/finalise-bug-mode.test.mjs:367",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The same executed table covers --bug on general, task and story bugs (kind=bug), plain task and story paths, and two near-miss slugs. Each asserts exit 0, no HALT and the expected kind."
+    },
+    {
+      "id": "#3",
+      "text_hash": "eb9ced7717802699fb96469fb622cbdad35d199969943e87dc7c34e2b6a556cf",
+      "status": "PASS",
+      "description": "Each 7.4 registry-tick.js call HALTs on an unsubstituted {document-path}, engine not run",
+      "code_citation": "skills/finalise/SKILL.md:2081",
+      "test_citation": "shared/resources/tests/finalise-6a-registry-staging.test.mjs:834",
+      "members": [
+        {
+          "member": "7.4 task registry tick",
+          "evidence": "skills/finalise/SKILL.md:2081",
+          "status": "PASS"
+        },
+        {
+          "member": "7.4 bug registry stage",
+          "evidence": "skills/finalise/SKILL.md:2159",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The test loops over CALLS_74 (line 823), which holds both calls, in bash and zsh. It asserts exit 1, a DOC_PATH HALT, and that the stub engine's marker file is absent."
+    },
+    {
+      "id": "#4",
+      "text_hash": "dcb7827047c299572dd853deb41e941844b66484a24e48c1b4102ed32a897ea7",
+      "status": "PASS",
+      "description": "Each 7.4 block exits 1 with a HALT when registry-tick.js exits non-zero",
+      "code_citation": "skills/finalise/SKILL.md:2084",
+      "test_citation": "shared/resources/tests/finalise-6a-registry-staging.test.mjs:856",
+      "members": [
+        {
+          "member": "7.4 task registry tick",
+          "evidence": "skills/finalise/SKILL.md:2084",
+          "status": "PASS"
+        },
+        {
+          "member": "7.4 bug registry stage",
+          "evidence": "skills/finalise/SKILL.md:2162",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "A stub engine exits 2. The test asserts that the stub ran, the block exits 1, the HALT line is printed and stderr is kept, for both calls in bash and zsh."
+    },
+    {
+      "id": "#5",
+      "text_hash": "4e567b1c20bf08adea9f5ba4ce47823dd83d8a6d52e9f518d68a706bff746fe7",
+      "status": "PASS",
+      "description": "Each 7.4 table has a row saying a non-zero exit is a HALT",
+      "code_citation": "skills/finalise/SKILL.md:2114",
+      "test_citation": "shared/resources/tests/finalise-6a-registry-staging.test.mjs:883",
+      "members": [
+        {
+          "member": "task registry tick reason table",
+          "evidence": "skills/finalise/SKILL.md:2114",
+          "status": "PASS"
+        },
+        {
+          "member": "bug registry stage reason table",
+          "evidence": "skills/finalise/SKILL.md:2181",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Both rows read 'the call exits non-zero, or prints no `reason`' with the action HALT. Members are the two call-outcome (`reason`) tables, the pair the task's section 3 names. 7.4 also has an `icon` table, which lists values of one payload field and not call outcomes, so it is not counted."
+    },
+    {
+      "id": "#6",
+      "text_hash": "b80ad6d7f5a93f190edff4e8ec641a0d2e31f47b2d9beb33a1890e9192862704",
+      "status": "PASS",
+      "description": "Performance: none, no runtime path changes",
+      "code_citation": "docs/tasks/task.360.finalise-bug-path-follow-ups/task.360.finalise-bug-path-follow-ups.md:272",
+      "test_citation": "NOT_APPLICABLE: the task states no performance criterion (line 272, 'None: no runtime path changes.')",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Graded as the task's explicit statement that nothing applies, not as a measured bound. The names list agrees: outside docs/, the PR changes CHANGELOG.md, two skill markdown files and two test files. No engine or script source changed."
+    },
+    {
+      "id": "#7",
+      "text_hash": "e18b8feeeea39e0e3e28ff0000b579b769c2dbfea1595705bef39ecf965362c5",
+      "status": "PASS",
+      "description": "bundle:check clean; mutation proofs in the QA report, each naming its red test",
+      "code_citation": "docs/tasks/task.360.finalise-bug-path-follow-ups/task.360.qa.1.finalise-bug-path-follow-ups.md:69",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "Document-kind HALT (M1)",
+          "evidence": "docs/tasks/task.360.finalise-bug-path-follow-ups/task.360.qa.1.finalise-bug-path-follow-ups.md:69",
+          "status": "PASS"
+        },
+        {
+          "member": "task-tick placeholder guard (M2)",
+          "evidence": "docs/tasks/task.360.finalise-bug-path-follow-ups/task.360.qa.1.finalise-bug-path-follow-ups.md:70",
+          "status": "PASS"
+        },
+        {
+          "member": "bug-registry placeholder guard (M3)",
+          "evidence": "docs/tasks/task.360.finalise-bug-path-follow-ups/task.360.qa.1.finalise-bug-path-follow-ups.md:71",
+          "status": "PASS"
+        },
+        {
+          "member": "task-tick non-zero-exit HALT (M4)",
+          "evidence": "docs/tasks/task.360.finalise-bug-path-follow-ups/task.360.qa.1.finalise-bug-path-follow-ups.md:72",
+          "status": "PASS"
+        },
+        {
+          "member": "bug-registry non-zero-exit HALT (M5)",
+          "evidence": "docs/tasks/task.360.finalise-bug-path-follow-ups/task.360.qa.1.finalise-bug-path-follow-ups.md:73",
+          "status": "PASS"
+        },
+        {
+          "member": "not-a-lifecycle-status row text (M6)",
+          "evidence": "docs/tasks/task.360.finalise-bug-path-follow-ups/task.360.qa.1.finalise-bug-path-follow-ups.md:74",
+          "status": "PASS"
+        },
+        {
+          "member": "stale phrase put back (M7)",
+          "evidence": "docs/tasks/task.360.finalise-bug-path-follow-ups/task.360.qa.1.finalise-bug-path-follow-ups.md:75",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Each line names the behaviour removed and the test that went red. The proofs date from QA cycle 1; QA report 3 says SKILL.md has since changed only in prose and message text, and that they were not repeated. Bundle half: this agent ran `bundle_skill.py --check` at 8e66c41c6 and got '129 skill(s) checked, 0 problems', exit 0. The same check runs on the PR at .github/workflows/validate.yml:128."
+    },
+    {
+      "id": "#8",
+      "text_hash": "e19f48a1cbff7a9061cec3072cc0cdae2ff5765dcadd757ad9d909597e6f7397",
+      "status": "PASS",
+      "description": "npm run ci:fast green",
+      "code_citation": ".github/workflows/test.yml:55",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ 8e66c41c67998cfc90393332710d3e31c9fb8458 — ci:fast is `npm run format:check && npm test`, the two steps the per-PR `test` job runs at test.yml:55 and :58. The criterion asks that job to be green on the PR head; it was still pending when this agent looked. QA report 1 line 55 records an earlier LAN run: 9757 tests, 9754 pass, 0 fail, 3 skipped.",
+      "ci_reading": "CI reading 1: SUCCESS @ 8e66c41c67998cfc90393332710d3e31c9fb8458"
+    },
+    {
+      "id": "#9",
+      "text_hash": "b3db5d350ae41305966f1e36808807fd086d044a7d424d672dad5dece2f75206",
+      "status": "PASS",
+      "description": "CHANGELOG [Unreleased] cites (task 360)",
+      "code_citation": "CHANGELOG.md:86",
+      "test_citation": "evals/shared/tests/changelog-entry-drift.test.mjs:305",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Documentation criterion. Line 86 reads '`/finalise` refuses a bug report run without `--bug` at its first block (task 360)' and sits between [Unreleased] (line 5) and v0.75.1 (line 253). The guard runs per PR, but it requires this task's citation only once the task is accepted and merged."
+    },
+    {
+      "id": "#10",
+      "text_hash": "60620ae1c47687285d3fe3ae12d7510d60947bb1f305094b1e4213ca2dc270c3",
+      "status": "PASS",
+      "description": "Stale-prose scan finds none of five phrases; non-vacuity case flags all five",
+      "code_citation": "skills/develop-bug/references/develop-bug-step-7-close-bug.md:43",
+      "test_citation": "evals/shared/tests/finalise-bug-mode.test.mjs:1476",
+      "members": [
+        {
+          "member": "skills/finalise/SKILL.md holds none of the five phrases",
+          "evidence": "evals/shared/tests/finalise-bug-mode.test.mjs:1476",
+          "status": "PASS"
+        },
+        {
+          "member": "develop-bug-step-7-close-bug.md holds none of the five phrases",
+          "evidence": "evals/shared/tests/finalise-bug-mode.test.mjs:1476",
+          "status": "PASS"
+        },
+        {
+          "member": "non-vacuity case flags all five phrases",
+          "evidence": "evals/shared/tests/finalise-bug-mode.test.mjs:1486",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The scan asserts an empty result for both files. The non-vacuity case feeds it five pre-change sentences and asserts that each is flagged by its own phrase."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "#1",
+      "note": "Known low finding T360-QA-6, carried in gate 3 recommendations.future: the HALT text at skills/finalise/SKILL.md:76 says a story or task run 'can never finish on a bug report'. QA showed the 7.7 guard passes when a task run binds the parent's stem. The refusal is correct; only the stated reason is too strong."
+    }
+  ]
+}
