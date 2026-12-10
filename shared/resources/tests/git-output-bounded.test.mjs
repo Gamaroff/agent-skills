@@ -649,31 +649,53 @@ function numericNames(src) {
  * and the caller bounds the call by writing the literal plainly or by going through bounded-spawn.js.
  */
 function hasLiteralBound(call, src) {
+  const names = numericNames(src);
+  return lastOptionValues(call, "maxBuffer").some(
+    (v) => evalBound(v, names) !== null,
+  );
+}
+
+/**
+ * The text of the LAST `key` value in each options object literal passed to `call`, for every object
+ * where that value is still the one Node reads: the key is spelled plainly (`key`, `"key"`, `'key'`),
+ * has a value (not the shorthand `{ key }`), and only plain `name: value` or shorthand properties
+ * follow it. A spread, a computed key (`["key"]: undefined`), a getter, a setter or a method placed
+ * after it could set the option again from text this scan cannot evaluate, so such an object
+ * contributes nothing (T358-CR-6). A comment is not a property (stripComments), and a later duplicate
+ * key wins, as in Node. This is the one reader of the options object: the `maxBuffer` bound and the
+ * `stdio: "ignore"` exemption both read through it, so a rule about how an option is read cannot be
+ * fixed for one and missed for the other (T358-CR-8).
+ */
+function lastOptionValues(call, key) {
   const code = stripComments(call);
   const inner = code.slice(code.indexOf("(") + 1, code.lastIndexOf(")"));
-  const names = numericNames(src);
+  const named = new RegExp(`^(?:${key}|"${key}"|'${key}')\\s*(?::|$)`);
+  const plain = /^(?:[A-Za-z_$][\w$]*|"[^"]*"|'[^']*')\s*(?::|$)/;
+  const values = [];
   for (const arg of splitTopLevel(inner)) {
     const text = arg.trim();
     if (!text.startsWith("{") || !text.endsWith("}")) continue;
     const props = splitTopLevel(text.slice(1, -1))
       .map((p) => p.trim())
       .filter(Boolean);
-    // A `maxBuffer` key in any spelling: plain, quoted, or the shorthand `{ maxBuffer }`.
     let last = -1;
     props.forEach((p, i) => {
-      if (/^(?:maxBuffer|"maxBuffer"|'maxBuffer')\s*(?::|$)/.test(p)) last = i;
+      if (named.test(p)) last = i;
     });
     if (last < 0) continue;
-    // Only a plain `key: value` or a shorthand name may follow it. A spread, a computed key
-    // (`["maxBuffer"]: undefined`), a getter, a setter or a method could each set the bound again
-    // from text this scan cannot evaluate, so any of them reads the call as unbounded (T358-CR-6).
-    const plain = /^(?:[A-Za-z_$][\w$]*|"[^"]*"|'[^']*')\s*(?::|$)/;
     if (props.slice(last + 1).some((p) => !plain.test(p))) continue;
     const colon = props[last].indexOf(":");
     if (colon < 0) continue;
-    if (evalBound(props[last].slice(colon + 1), names) !== null) return true;
+    values.push(props[last].slice(colon + 1).trim());
   }
-  return false;
+  return values;
+}
+
+/** True when the options object's last `stdio` is the string "ignore": the child's stdout is not captured. */
+function ignoresStdio(call) {
+  return lastOptionValues(call, "stdio").some((v) =>
+    /^(?:"ignore"|'ignore')$/.test(v),
+  );
 }
 
 /** Every variable-command sync spawn in `src` that can buffer without bound: `[{ line, command, call }]`. */
@@ -688,8 +710,10 @@ export function unboundedVariableSpawns(src, exempt = EXEMPT_COMMANDS) {
     const call = callText(src, m.index + m[0].indexOf("("));
     if (hasLiteralBound(call, src)) continue;
     // `stdio: "ignore"` captures nothing, so nothing is buffered. Only the string form: an array
-    // such as ["ignore", "pipe", "pipe"] still pipes stdout.
-    if (/\bstdio\s*:\s*["']ignore["']/.test(call)) continue;
+    // such as ["ignore", "pipe", "pipe"] still pipes stdout. Read from the options object, not
+    // searched in the text: a later spread, a later `stdio` key or a comment each made the text
+    // match accept a call Node runs with stdout piped (T358-CR-8).
+    if (ignoresStdio(call)) continue;
     const line = src.slice(0, m.index).split("\n").length;
     found.push({ line, command, call: call.replace(/\s+/g, " ").slice(0, 90) });
   }
@@ -900,6 +924,34 @@ test("variable-spawn calibration: the scanner flags the pre-bug-26 makeExec and 
     1,
     "an stdio array still pipes stdout",
   );
+  // T358-CR-8: the exemption reads the options object, so a later spread, a later duplicate key and
+  // a comment can no longer reach it. Each of the three was accepted by the text match.
+  for (const [call, why] of [
+    [`{ stdio: "ignore", ...opts }`, "a spread after stdio can set it again"],
+    [`{ stdio: "ignore", stdio: "pipe" }`, "the later stdio key wins"],
+    [`{ /* stdio: "ignore" */ cwd }`, "a comment is not an option"],
+    [`{ "stdio": "ignore", ["stdio"]: "pipe" }`, "a computed key after it"],
+    [`{ stdio }`, "shorthand names no value"],
+  ]) {
+    assert.equal(
+      unboundedVariableSpawns(`spawnSync(cmd, args, ${call});`).length,
+      1,
+      why,
+    );
+  }
+  // The controls: shapes Node runs with nothing captured stay exempt.
+  for (const [call, why] of [
+    [`{ stdio: "ignore" }`, "the plain form"],
+    [`{ ...opts, stdio: "ignore" }`, "a spread before it is overridden"],
+    [`{ stdio: "pipe", stdio: "ignore" }`, "the later stdio key wins"],
+    [`{ 'stdio': 'ignore', cwd }`, "plain properties may follow, any quoting"],
+  ]) {
+    assert.equal(
+      unboundedVariableSpawns(`spawnSync(cmd, args, ${call});`).length,
+      0,
+      why,
+    );
+  }
 });
 
 test("variable-spawn calibration: the exempt categories pass only through EXEMPT_COMMANDS", () => {
