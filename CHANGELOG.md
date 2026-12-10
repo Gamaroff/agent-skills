@@ -84,8 +84,10 @@ All notable changes to this project will be documented in this file. Format foll
 ### Changed
 
 - **`/finalise` refuses a bug report run without `--bug` at its first block (task 360).** It used to
-  print a hint and run the task DoD: 7.2 wrote `status: accepted`, which is not a bug status, 6a
-  committed and pushed it, and only then did 7.7 refuse. It now HALTs with nothing written.
+  print a hint and continue. A general bug then stopped at Step 0b with a usage message. A story or
+  task bug passed Step 0b on its parent's gate and review: 7.2 wrote `status: accepted`, which is not
+  a bug status, 6a committed and pushed it, and only then did 7.7 refuse. Both now HALT with nothing
+  written.
   Migration: re-run as `/finalise --bug <path>`, as the HALT says; `develop-bug` already does. Both
   `registry-tick.js` calls in Step 7.4 also HALT on an unsubstituted document path and on a non-zero
   engine exit. Before, either one left an empty payload that no table row covered.

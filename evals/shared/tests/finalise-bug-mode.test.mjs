@@ -345,8 +345,9 @@ const SHELLS = [
     : []),
 ];
 const KIND_CASES = [
-  // A bug path without --bug HALTs before anything runs (task 360): a task run would write
-  // `status: accepted` into the bug at 7.2, and 7.7 would refuse it only after 6a pushed it.
+  // A bug path without --bug HALTs before anything runs (task 360). Step 0b would refuse a general
+  // bug's name later anyway; a story or task bug passes Step 0b on its parent's gate, so 7.2 would
+  // write `status: accepted` into it and 7.7 would refuse only after 6a pushed that.
   { args: ["docs/bugs/bug.14.x/bug.14.name.md"], halt: true },
   { args: ["docs/bugs/bug.14.x/bug.14.name.md", "--bug"], kind: "bug" },
   { args: ["docs/tasks/task.125.x/task.125.name.md"], kind: "task" },

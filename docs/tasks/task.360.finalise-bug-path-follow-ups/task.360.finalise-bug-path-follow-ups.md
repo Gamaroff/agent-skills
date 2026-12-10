@@ -55,6 +55,8 @@ written, and every 7.4 call either reports a `reason` or HALTs.
   "HALT: STEM ${STEM} is a bug prefix but DOC_KIND is ${DOC_KIND} …`) refuses, after the bad commit
   is already on the branch. Since that 7.7 guard landed (task 125), no bug report run without
   `--bug` can complete, so the hint-and-continue path only produces a bad commit.
+  _Corrected in QA cycle 2:_ this holds for a story or task bug, which passes Step 0b on its parent's
+  gate and review. A general bug (`bug.{N}.…`) already stopped at Step 0b, with a usage message.
 - **The 7.4 row misdescribes the hint.** The `not-a-lifecycle-status` row says the task-mode path is
   "the unsupported path the Document-kind block warns about". The block prints a `hint:` line and
   continues. After item 1 the task-mode path no longer reaches 7.4 at all.
@@ -165,9 +167,9 @@ empty `--file` exits 2 there, so it fails loudly. File it separately.
 
 ## 5. Breaking Changes
 
-**`/finalise <bug-report>` without `--bug` now HALTs.** Before, it printed a hint, ran the task DoD,
-committed `status: accepted` and HALTed at 7.7. After, it HALTs at the first block with nothing
-written. **Migration:** re-run with `--bug`, as the HALT says. develop-bug already passes `--bug`
+**`/finalise <bug-report>` without `--bug` now HALTs.** Before, it printed a hint and continued: a
+general bug stopped at Step 0b, and a story or task bug ran the DoD, committed `status: accepted` and
+HALTed at 7.7. After, both HALT at the first block with nothing written. **Migration:** re-run with `--bug`, as the HALT says. develop-bug already passes `--bug`
 (`skills/develop-bug/SKILL.md:274`), so no pipeline caller changes.
 
 ## 6. Implementation Plan
@@ -326,8 +328,8 @@ None.
 **Gate Decision**: PASS
 
 ### QA Report
-- **Full Report**: [task.360.qa.1.finalise-bug-path-follow-ups.md](./task.360.qa.1.finalise-bug-path-follow-ups.md)
-- **Gate File**: [task.360.gate.1.finalise-bug-path-follow-ups.yml](./task.360.gate.1.finalise-bug-path-follow-ups.yml)
+- **Full Report**: [task.360.qa.2.finalise-bug-path-follow-ups.md](./task.360.qa.2.finalise-bug-path-follow-ups.md)
+- **Gate File**: [task.360.gate.2.finalise-bug-path-follow-ups.yml](./task.360.gate.2.finalise-bug-path-follow-ups.yml)
 
 ### Test Coverage Summary
 - **Tests Executed**: 156 in the two changed files; 9757 in the fast gate
@@ -336,7 +338,7 @@ None.
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-No critical issues. Two low cleanups in one test file: a helper nothing calls, and a comment that describes a run this change now refuses.
+No critical issues. Three low findings, all statements that were not true: what a general bug run without `--bug` used to do (CHANGELOG, SKILL.md), and that the registry is never the cause of an engine failure.
 
 <!-- change-log-start -->
 ## Change Log
@@ -349,6 +351,8 @@ No critical issues. Two low cleanups in one test file: a helper nothing calls, a
 | 2026-12-10 |  | Implemented — 5 files (finalise SKILL.md, develop-bug Step 7 reference, 2 test files, CHANGELOG), 15 new test cases and 3 rewritten (bash + zsh) | develop |
 | 2026-12-10 |  | QA gate PASS (100/100) — 2 low findings | qa-task |
 | 2026-12-10 |  | QA findings fixed — cycle 1, 2 findings | qa-fix |
+| 2026-12-10 |  | QA gate PASS (100/100) — cycle 2, 3 low findings | qa-task |
+| 2026-12-10 |  | QA findings fixed — cycle 2, 3 findings | qa-fix |
 <!-- change-log-end -->
 
 ## Progress Tracking

@@ -73,7 +73,7 @@ if [ -z "$DOC_KIND" ]; then
   # A bug report's filename is `bug.{N}.{name}.md`, `story.{P}.{E}.{S}.bug.{N}.{name}.md` or
   # `task.{id}.bug.{N}.{name}.md` — the `.bug.{N}.` segment is what a story/task file never has.
   if printf '%s' "$(basename "$DOC_FILE")" | grep -qE '(^|\.)bug\.[0-9]+\.'; then
-    echo "HALT: $(basename "$DOC_FILE") is a bug report — re-run as /finalise --bug $DOC_FILE (a task run would write status: accepted at 7.2, which 7.7 refuses)"
+    echo "HALT: $(basename "$DOC_FILE") is a bug report — re-run as /finalise --bug $DOC_FILE (a story or task run can never finish on a bug report)"
     exit 1
   fi
 fi
@@ -81,8 +81,9 @@ fi
 
 **`--bug` is opt-in, and a bug report without it is refused.** On a HALT from this block, stop: no
 agent has run and nothing is written. Re-run with the flag, as the message says. Such a run could never
-finish (task 360): 7.2 would write `status: accepted`, which is not a bug status, 6a would commit and
-push it, and only then would 7.7 refuse a bug prefix in task mode. `develop-bug` Step 7 Part A
+finish (task 360). Step 0b refuses a general bug's name in task mode. A story or task bug passes Step
+0b on its parent's gate and review: 7.2 would then write `status: accepted`, which is not a bug
+status, 6a would commit and push it, and only then would 7.7 refuse. `develop-bug` Step 7 Part A
 passes the flag. The HALT names the mode because every real bug run before task.125 took the "inline
 DoD fallback" and hand-wrote the same file (bug.13, bug.14 — obs #69): a mode a reader has to know
 about is a mode that does not get used.
@@ -2080,7 +2081,7 @@ If all DoD criteria are met, finalize the running summary, update the story/task
    case "$DOC_PATH" in *'{'*|'') echo "HALT: DOC_PATH must be substituted into this block (it is empty or still a placeholder)"; exit 1 ;; esac
    node .agents/skills/finalise/references/registry-tick.js \
      --file "$DOC_PATH" --stage --json \
-     || { echo "HALT: registry-tick.js exited non-zero — the call was malformed or the engine crashed; its stderr says which"; exit 1; }
+     || { echo "HALT: registry-tick.js exited non-zero, so nothing was decided — its stderr says why"; exit 1; }
    ```
 
    `--stage` puts **this task's row** in the index and nothing else from the registry. The registry
@@ -2110,7 +2111,7 @@ If all DoD criteria are met, finalize the running summary, update the story/task
    | `row-malformed` | The registry has a row for this task, but the parser rejected its shape — `parserReason` and `line` say why and where | **Log it and tick by hand.** Fix the row's shape so the next tick works |
    | `ambiguous-row` | The Status column could not be identified | **Log it and tick by hand** |
    | `engine-unavailable` | The registry parser could not be located | **Log it and tick by hand** |
-   | the call exits non-zero, or prints no `reason` | Not an outcome: the call was malformed or the engine crashed. The registry is not at fault | **HALT.** The block HALTs itself on a non-zero exit; on a missing `reason`, HALT yourself. Fix what stderr names and run the block again |
+   | the call exits non-zero, or prints no `reason` | Not an outcome: the call was malformed, or the engine crashed, for example on a registry it could not read | **HALT.** The block HALTs itself on a non-zero exit; on a missing `reason`, HALT yourself. Fix what stderr names and run the block again |
 
    **The `staged` / `stageReason` fields** report the index write. `staged` / `already-staged` need
    nothing. Any other `stageReason` (`row-not-in-index`, `not-tracked`, `unmerged`, `not-a-repo`;
@@ -2158,7 +2159,7 @@ If all DoD criteria are met, finalize the running summary, update the story/task
    case "$DOC_PATH" in *'{'*|'') echo "HALT: DOC_PATH must be substituted into this block (it is empty or still a placeholder)"; exit 1 ;; esac
    node .agents/skills/finalise/references/registry-tick.js --bug-status --stage \
      --file "$DOC_PATH" --json \
-     || { echo "HALT: registry-tick.js exited non-zero — the call was malformed or the engine crashed; its stderr says which"; exit 1; }
+     || { echo "HALT: registry-tick.js exited non-zero, so nothing was decided — its stderr says why"; exit 1; }
    ```
 
    A general bug's status lives twice: in the file and in its registry row.
@@ -2177,7 +2178,7 @@ If all DoD criteria are met, finalize the running summary, update the story/task
    | `not-a-lifecycle-status` | the bug file's status is outside the bug lifecycle. The engine's message ends "Fix the file's status": that advice is for the bug's status owner (develop-bug), not for finalise | the **unstaged row** case; never edit the status (finalise does not own a bug's status) |
    | `row-malformed`, `ambiguous-row` | the row exists but its shape defeated the parser | repair that row's shape in the working tree, then run the call again; a `staged` answer means 6a carries it, any other is the **unstaged row** case |
    | `no-row`, `engine-unavailable` | no row to mirror, or no parser to read it | the **unstaged row** case |
-   | the call exits non-zero, or prints no `reason` | not an outcome: the call was malformed or the engine crashed | **HALT.** The block HALTs itself on a non-zero exit; on a missing `reason`, HALT yourself. Fix what stderr names and run the block again |
+   | the call exits non-zero, or prints no `reason` | not an outcome: the call was malformed, or the engine crashed, for example on a registry it could not read | **HALT.** The block HALTs itself on a non-zero exit; on a missing `reason`, HALT yourself. Fix what stderr names and run the block again |
 
    **The unstaged row.** Log `reason` and `stageReason` verbatim in the DoD file's Step 5. The
    acceptance commit then ships without the row, and `bug-registry-drift` reports it, which is the
