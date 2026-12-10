@@ -328,8 +328,8 @@ None.
 **Gate Decision**: PASS
 
 ### QA Report
-- **Full Report**: [task.360.qa.2.finalise-bug-path-follow-ups.md](./task.360.qa.2.finalise-bug-path-follow-ups.md)
-- **Gate File**: [task.360.gate.2.finalise-bug-path-follow-ups.yml](./task.360.gate.2.finalise-bug-path-follow-ups.yml)
+- **Full Report**: [task.360.qa.3.finalise-bug-path-follow-ups.md](./task.360.qa.3.finalise-bug-path-follow-ups.md)
+- **Gate File**: [task.360.gate.3.finalise-bug-path-follow-ups.yml](./task.360.gate.3.finalise-bug-path-follow-ups.yml)
 
 ### Test Coverage Summary
 - **Tests Executed**: 156 in the two changed files; 9757 in the fast gate
@@ -338,7 +338,11 @@ None.
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-No critical issues. Three low findings, all statements that were not true: what a general bug run without `--bug` used to do (CHANGELOG, SKILL.md), and that the registry is never the cause of an engine failure.
+No critical issues. One low finding, carried to Deferred Work: "can never finish" is too strong, because the Step 7.7 guard passes when a task run binds the parent's stem.
+
+## Deferred Work
+
+- **T360-QA-6** (LOW) — carried to gate 3 `recommendations.future` (route 2b, cycle 3): the HALT text, the `--bug` paragraph and the CHANGELOG say a flagless story or task bug run could never finish, which is not true when the run binds the parent's stem
 
 <!-- change-log-start -->
 ## Change Log
@@ -353,6 +357,7 @@ No critical issues. Three low findings, all statements that were not true: what 
 | 2026-12-10 |  | QA findings fixed — cycle 1, 2 findings | qa-fix |
 | 2026-12-10 |  | QA gate PASS (100/100) — cycle 2, 3 low findings | qa-task |
 | 2026-12-10 |  | QA findings fixed — cycle 2, 3 findings | qa-fix |
+| 2026-12-10 |  | QA gate PASS (100/100) — cycle 3, 1 low finding carried to Deferred Work | qa-task |
 <!-- change-log-end -->
 
 ## Progress Tracking
