@@ -12,6 +12,7 @@ updated: 2026-12-10
 assignee:
 estimated_effort_hours: 16
 github_issue: 1048
+pr_number: 1052
 ---
 
 # Technical Task: Bounded spawn helper for wrapper-routed child processes
@@ -391,6 +392,7 @@ T358-CR-8 is fixed and mutation-proved. Two low findings are open, both edges of
 | 2026-12-09 |         | QA gate CONCERNS (90/100) — 1 medium finding (T358-CR-8) | qa-task |
 | 2026-12-10 |         | QA finding T358-CR-8 fixed (cycle 4, 1 iteration): the `stdio: "ignore"` exemption reads the options object through the same reader as `maxBuffer` | qa-fix |
 | 2026-12-10 |         | QA gate PASS (100/100) — 2 low findings | qa-task |
+| 2026-12-10 |         | Owner deferred T358-CR-9 and T358-CR-10 (both low) to task 362 / #1055; PR review (CONCERNS, 3 doc-only findings) fixed: QA Cycle 5 entry, this row, `pr_number: 1052` | review-pr |
 <!-- change-log-end -->
 
 ---

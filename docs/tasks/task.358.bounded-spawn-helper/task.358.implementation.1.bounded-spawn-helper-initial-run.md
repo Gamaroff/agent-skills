@@ -193,6 +193,17 @@ _Track each QA review/fix cycle._
 
 ---
 
+### QA Cycle 5 — 2026-12-10
+**Gate Result**: PASS (100/100), head `2e54379d3`
+**Issues Found**: 2 low, both open: T358-CR-9 (a template-literal command is read by neither scan; two tracked calls in `jira-sync-card-summary.test.mjs` capture output with no bound, both far below 1 MiB) and T358-CR-10 (an options object in a later argument position counts as the options, although Node ignores it; no tracked call has the shape). Both reproduced by QA. T358-CR-8 closed.
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Loop exit**: budget spent (fifth gate). The owner decided to defer both lows to task 362 / issue #1055, together with two non-discriminating calibration cases and the strip-once cache cleanup.
+**Action**: Proceeding to 5c
+**Commit**: 52affc48e
+
+---
+
 ## Completion
 
 **Finished**: {populated at end}
