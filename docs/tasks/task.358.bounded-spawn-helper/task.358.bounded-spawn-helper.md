@@ -5,7 +5,7 @@ type: task
 description: "Add one bounded synchronous spawn helper to shared/resources/, move every wrapper whose command is a variable onto it, and widen the git-output-bounded guard so a sync spawn of a non-literal command outside the helper fails CI unless its category is exempt with a reason."
 tags: [review-code, observation, maxbuffer, guard, child-process]
 category: testing
-status: ready-for-review
+status: accepted
 priority: Medium
 created: 2026-12-08
 updated: 2026-12-10
@@ -13,11 +13,12 @@ assignee:
 estimated_effort_hours: 16
 github_issue: 1048
 pr_number: 1052
+completed_date: 2026-12-10
 ---
 
 # Technical Task: Bounded spawn helper for wrapper-routed child processes
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.358.review.1.bounded-spawn-helper.md` implemented 2026-12-08
 **GitHub Issue**: [#1048](https://github.com/Gamaroff/agent-skills/issues/1048)
 
@@ -372,12 +373,37 @@ None.
 
 ### Key Findings
 T358-CR-8 is fixed and mutation-proved. Two low findings are open, both edges of the same guard and both reproduced by QA: T358-CR-9 (a template-literal command is read by neither scan) and T358-CR-10 (an options object in a later argument position counts as the options).
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.358.qa.5.bounded-spawn-helper.md`
+**Gate File**: `task.358.gate.5.bounded-spawn-helper.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100 (five gates; two open low findings deferred by the owner to task 362 / #1055)
+
+All Definition of Done criteria have been verified:
+
+✅ **Success Criteria:** all 10 met (#6 graded from CI)
+✅ **PR Review:** `task.358.pr-review.1.bounded-spawn-helper.md` (CONCERNS, 3 doc-only findings fixed)
+✅ **Documentation:** CHANGELOG `[Unreleased]` cites `(task 358)`
+✅ **Security Review:** PASS; the probe engine's two reproductions are a scoring-shape mismatch, overridden by the owner on direct-call evidence
+⚠️ **Compliance Review:** not applicable (internal tooling)
+✅ **CI:** SUCCESS on `aa956d70a` over 6 checks
+
+**Task marked as ACCEPTED on:** 2026-12-10
+
+**Detailed Verification Log:** See `task.358.dod.1.bounded-spawn-helper.md` for complete verification evidence and timestamps.
+
+---
 
 <!-- change-log-start -->
 ## Change Log
 
-| Date       | Version | Description                                   | Author      |
-| ---------- | ------- | --------------------------------------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-08 | 1.0     | Initial draft — cut from observation #239     | create-task |
 | 2026-12-08 | 1.1     | Review passed (8/10) — helper bound now `opts.maxBuffer ?? MAX_BUFFER` (a spread lost it on `undefined`); wrapper and performance criteria re-scoped to ones finalise can grade; calibration text inlined | review-task |
 | 2026-12-08 |         | Status → ready-for-development                 | review-task |
@@ -393,6 +419,7 @@ T358-CR-8 is fixed and mutation-proved. Two low findings are open, both edges of
 | 2026-12-10 |         | QA finding T358-CR-8 fixed (cycle 4, 1 iteration): the `stdio: "ignore"` exemption reads the options object through the same reader as `maxBuffer` | qa-fix |
 | 2026-12-10 |         | QA gate PASS (100/100) — 2 low findings | qa-task |
 | 2026-12-10 |         | Owner deferred T358-CR-9 and T358-CR-10 (both low) to task 362 / #1055; PR review (CONCERNS, 3 doc-only findings) fixed: QA Cycle 5 entry, this row, `pr_number: 1052` | review-pr |
+| 2026-12-10 | 1.2 | Verification complete — accepted (PR #1052) | finalise |
 <!-- change-log-end -->
 
 ---

@@ -1,0 +1,12 @@
+[
+  {
+    "argv": [
+      "--sink",
+      "template-render",
+      "--entry",
+      "shared/resources/tests/git-output-bounded.test.mjs#unboundedVariableSpawns"
+    ],
+    "cases_file": "task.358.dod.1.security.cases.json",
+    "cases_sha256": "e2427a0ba638ccc705b50d2564a897715edc018395726750ae2aacfa6b337084"
+  }
+]
