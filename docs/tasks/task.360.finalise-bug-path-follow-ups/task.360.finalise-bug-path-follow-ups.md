@@ -253,29 +253,29 @@ written. **Migration:** re-run with `--bug`, as the HALT says. develop-bug alrea
 
 ### Functional
 
-- [ ] `/finalise` on a bug report path without `--bug` exits 1 in the Document-kind block with a HALT
+- [x] `/finalise` on a bug report path without `--bug` exits 1 in the Document-kind block with a HALT
       naming `/finalise --bug <path>`, in bash and zsh (executed test).
-- [ ] A `--bug` run and a story/task path resolve as before (executed test).
-- [ ] Each 7.4 `registry-tick.js` call HALTs on an unsubstituted `{document-path}` without running the
+- [x] A `--bug` run and a story/task path resolve as before (executed test).
+- [x] Each 7.4 `registry-tick.js` call HALTs on an unsubstituted `{document-path}` without running the
       engine (executed test).
-- [ ] Each 7.4 block exits 1 with a HALT when `registry-tick.js` exits non-zero (executed test, stub
+- [x] Each 7.4 block exits 1 with a HALT when `registry-tick.js` exits non-zero (executed test, stub
       engine exiting 2).
-- [ ] Each 7.4 table in `skills/finalise/SKILL.md` has a row saying a non-zero exit is a HALT.
+- [x] Each 7.4 table in `skills/finalise/SKILL.md` has a row saying a non-zero exit is a HALT.
 
 ### Performance
 
-- [ ] None: no runtime path changes.
+- [x] None: no runtime path changes.
 
 ### Code Quality
 
-- [ ] `npm run bundle:check` clean. The mutation proofs are recorded in the QA report, each naming
+- [x] `npm run bundle:check` clean. The mutation proofs are recorded in the QA report, each naming
       the test that went red.
-- [ ] `npm run ci:fast` green.
+- [x] `npm run ci:fast` green.
 
 ### Migration
 
-- [ ] CHANGELOG `[Unreleased]` cites (task 360).
-- [ ] The stale-prose scan in `finalise-bug-mode.test.mjs` finds none of its five hint-and-continue
+- [x] CHANGELOG `[Unreleased]` cites (task 360).
+- [x] The stale-prose scan in `finalise-bug-mode.test.mjs` finds none of its five hint-and-continue
       phrases in `skills/finalise/SKILL.md` or `develop-bug-step-7-close-bug.md`, and flags all five in its
       non-vacuity case. Other wordings are outside its claim.
 
@@ -316,6 +316,28 @@ None.
 ### Forward Fix
 
 - Wording issues in the swept prose are fixed forward.
+
+## QA Testing Results
+
+**QA Status**: PASS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-10
+**Quality Score**: 100/100
+**Gate Decision**: PASS
+
+### QA Report
+- **Full Report**: [task.360.qa.1.finalise-bug-path-follow-ups.md](./task.360.qa.1.finalise-bug-path-follow-ups.md)
+- **Gate File**: [task.360.gate.1.finalise-bug-path-follow-ups.yml](./task.360.gate.1.finalise-bug-path-follow-ups.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 156 in the two changed files; 9757 in the fast gate
+- **Phases Verified**: 3/3
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+No critical issues. Two low cleanups in one test file: a helper nothing calls, and a comment that describes a run this change now refuses.
+
 <!-- change-log-start -->
 ## Change Log
 
@@ -325,6 +347,8 @@ None.
 | 2026-12-10 | 1.1 | Review passed (9/10): ready for development. Added the develop-bug Step 7 reference and the second hint test to scope; the 7.4 non-zero-exit HALT moved into the bash block (owner choice); the stale-prose criterion is held by a scan test. | review-task |
 | 2026-12-10 |  | Status → ready-for-development | review-task |
 | 2026-12-10 |  | Implemented — 5 files (finalise SKILL.md, develop-bug Step 7 reference, 2 test files, CHANGELOG), 15 new test cases and 3 rewritten (bash + zsh) | develop |
+| 2026-12-10 |  | QA gate PASS (100/100) — 2 low findings | qa-task |
+| 2026-12-10 |  | QA findings fixed — cycle 1, 2 findings | qa-fix |
 <!-- change-log-end -->
 
 ## Progress Tracking

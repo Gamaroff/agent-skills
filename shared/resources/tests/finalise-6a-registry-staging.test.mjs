@@ -113,8 +113,6 @@ function raw74Block(marker, skill = SKILL) {
 const substituted = (block) => block.replace(/\{document-path\}/g, '"$DOC"');
 const stage74Block = (skill = SKILL) =>
   substituted(raw74Block(STAGE_74_MARKER, skill));
-const tick74Block = (skill = SKILL) =>
-  substituted(raw74Block(TICK_74_MARKER, skill));
 
 /** A scratch consumer repo: tasks 8 and 9 committed, task 9 accepted, a parallel row 10 uncommitted. */
 function scratch() {
@@ -725,11 +723,11 @@ for (const shell of SHELLS) {
     }
   });
 
-  // QA-5 (task 359 QA cycle 3): a general bug finalised without --bug runs as DOC_KIND=task, and 7.2
-  // writes `accepted` BEFORE 7.4, so 7.4 stages nothing. A bug registry staged on that run is
-  // something else's and reads as carried, never as a mirror. (Cycle 2's version of this case
-  // skipped 7.2 and pinned a state the flow never reaches.)
-  test(`[${shell}] a general bug finalised without --bug (DOC_KIND=task, 7.2 accepted): 7.4 stages nothing, and a stray staged registry reads "5c review carried"`, () => {
+  // QA-5 (task 359 QA cycle 3): a general bug whose file reads `accepted`, with DOC_KIND=task. The
+  // Document-kind block HALTs that run (task 360), so this state is reached only when 7.4 and 6a are
+  // run by hand with a stale kind. 7.4 then stages nothing, and a staged bug registry is something
+  // else's: it reads as carried, never as a mirror.
+  test(`[${shell}] 7.4 and 6a run by hand on a general bug with a stale DOC_KIND=task: 7.4 stages nothing, and a stray staged registry reads "5c review carried"`, () => {
     const b = bugScratch();
     try {
       // What 7.2 does in task mode: the document is accepted, the sprint review written.
