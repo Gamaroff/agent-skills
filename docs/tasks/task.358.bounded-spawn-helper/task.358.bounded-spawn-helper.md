@@ -353,24 +353,24 @@ None.
 
 ## QA Testing Results
 
-**QA Status**: CONCERNS
+**QA Status**: PASS
 **QA Engineer**: QA Engineer
-**Testing Date**: 2026-12-09
-**Quality Score**: 90/100
-**Gate Decision**: CONCERNS
+**Testing Date**: 2026-12-10
+**Quality Score**: 100/100
+**Gate Decision**: PASS
 
 ### QA Report
-- **Full Report**: [task.358.qa.4.bounded-spawn-helper.md](./task.358.qa.4.bounded-spawn-helper.md)
-- **Gate File**: [task.358.gate.4.bounded-spawn-helper.yml](./task.358.gate.4.bounded-spawn-helper.yml)
+- **Full Report**: [task.358.qa.5.bounded-spawn-helper.md](./task.358.qa.5.bounded-spawn-helper.md)
+- **Gate File**: [task.358.gate.5.bounded-spawn-helper.yml](./task.358.gate.5.bounded-spawn-helper.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 9739
+- **Tests Executed**: 9742
 - **Phases Verified**: 4/4
 - **Critical Issues**: 0
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-T358-CR-5, T358-CR-6 and T358-CR-7 are fixed. One medium finding is open (T358-CR-8): the guard's `stdio: "ignore"` exemption is a text search over the raw call, so a later spread or duplicate `stdio` key passes a call Node runs with stdout piped. No tracked call has that shape.
+T358-CR-8 is fixed and mutation-proved. Two low findings are open, both edges of the same guard and both reproduced by QA: T358-CR-9 (a template-literal command is read by neither scan) and T358-CR-10 (an options object in a later argument position counts as the options).
 
 <!-- change-log-start -->
 ## Change Log
@@ -390,6 +390,7 @@ T358-CR-5, T358-CR-6 and T358-CR-7 are fixed. One medium finding is open (T358-C
 | 2026-12-09 |         | QA findings T358-CR-5 to T358-CR-7 fixed (cycle 3, 1 iteration): the guard evaluates the bound and allow-lists what follows it | qa-fix |
 | 2026-12-09 |         | QA gate CONCERNS (90/100) — 1 medium finding (T358-CR-8) | qa-task |
 | 2026-12-10 |         | QA finding T358-CR-8 fixed (cycle 4, 1 iteration): the `stdio: "ignore"` exemption reads the options object through the same reader as `maxBuffer` | qa-fix |
+| 2026-12-10 |         | QA gate PASS (100/100) — 2 low findings | qa-task |
 <!-- change-log-end -->
 
 ---

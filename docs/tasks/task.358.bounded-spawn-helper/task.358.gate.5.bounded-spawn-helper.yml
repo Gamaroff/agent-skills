@@ -1,0 +1,81 @@
+schema: 2
+task: 'task.358.bounded-spawn-helper'
+task_title: 'Bounded spawn helper for wrappers whose command is a variable'
+gate: PASS
+status_reason: 'T358-CR-8 is fixed and held: the stdio "ignore" exemption now reads the options object through the same reader as maxBuffer, and reverting it turns three calibration cases red (a later spread, a later duplicate stdio key, a comment). The independent review of the cycle 5 diff found two further edges of the guard, both reproduced by QA with controls and both low: a template-literal command is read by neither scan, and an options object in a later argument position counts as the options. No high or medium finding is open, CI is green on the head, and the loop has used its fifth gate.'
+reviewer: 'QA Engineer'
+head: '2e54379d3ed925266871bdc0ee51d9af6aa41a14'
+updated: '2026-12-10T16:23:37Z'
+
+top_issues:
+  - id: 'T358-CR-9'
+    severity: low
+    file: 'shared/resources/tests/git-output-bounded.test.mjs'
+    finding: 'VARIABLE_SPAWN skips every sync spawn whose first argument starts with a backtick, so a template-literal command is read by neither the literal-git scan nor the variable-command scan, and the file header''s NOT-covered note does not list it (origin: code-review, reproduced by QA; reviewer confidence medium; control: execSync(cmdVar, { encoding: "utf8" }) is flagged and the calibration pair { stdio: "ignore" } / { stdio: "pipe" } gives 0 and 1). QA reproduced execSync(`git log ${x}`, { encoding: "utf8" }) reporting 0 offenders where the identifier form reports 1. Provenance: the guard does not exist on the base (git show origin/develop:shared/resources/tests/git-output-bounded.test.mjs holds no VARIABLE_SPAWN), so the gap is new to this change. Population: git grep finds two tracked, non-bundled calls of this shape that capture output with no maxBuffer, jira-sync-card-summary.test.mjs lines 943 (ls over docs/tasks) and 977 (find over docs); the other hits, jira-sync.js:428 and its bundled copies, set stdio "ignore" and capture nothing. Both calls list file names, so the output is far below 1 MiB today.'
+    suggested_action: 'Either match a template-literal command that contains an interpolation as a variable command, or add the shape to the header NOT-covered note; if it is matched, bound the two jira-sync-card-summary.test.mjs calls in the same change.'
+    suggested_owner: dev
+    status: open
+  - id: 'T358-CR-10'
+    severity: low
+    file: 'shared/resources/tests/git-output-bounded.test.mjs'
+    finding: 'lastOptionValues reads every top-level object argument of the call, including a fourth or later argument that Node ignores, so spawnSync(cmd, args, { encoding: "utf8" }, { maxBuffer: 1 << 28 }) counts as bounded and spawnSync(cmd, args, { encoding: "utf8" }, { stdio: "ignore" }) counts as exempt (origin: code-review, reproduced by QA; reviewer confidence low; control: the same bound in the third argument is accepted and the identifier form is flagged). Provenance: new to this change. Plausibility: no tracked call has a second object argument, so no real caller can reach it today.'
+    suggested_action: 'Read only the options argument for each function (third for spawnSync and execFileSync, second for execSync), or treat a call with more than one top-level object argument as unreadable so it reads as unbounded.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 9742
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary_signals: []
+    boundary_reason: ''
+    notes: 'boundary: false. Candidates read: lastOptionValues, ignoresStdio, hasLiteralBound, evalBound and numericNames in git-output-bounded.test.mjs. They classify source text of tracked files for a test-suite scan; they gate no runtime input and no shipped code path. The reviewer reported probing 33 call shapes (its own count, not re-measured). QA ran 7 shapes itself (two calibration, two controls, three reproductions), then the 9 stdio calibration cases twice, once on the committed code and once under the mutation. By-hand probes do not count toward probes_executed.'
+  performance:
+    status: PASS
+    notes: 'The live-tree scan tests pass in about 1.3 s and 17 s (the git-call scan) on this laptop; the LAN server fast gate read 9739 pass, 0 fail, 3 skipped. The shipped helper is unchanged since gate 3.'
+  reliability:
+    status: PASS
+    notes: 'The shipped helper is unchanged since gate 3. CI on 2e54379d3ed9 is green (qa-ci-read.sh: CI_STATE=SUCCESS). The two open entries are gaps in a test-suite guard and cannot affect a caller.'
+  maintainability:
+    status: PASS
+    notes: 'The guard is a hand-written reader of JavaScript call text and has drawn a finding on each of five cycles. Cycle 4 consolidated its two option reads into one function, and the two entries open now are edges of that reader (a command shape and an argument position), not a second reader. Five gates is the loop budget, so these are carried as open lows rather than fixed here.'
+
+criteria_drift:
+  reason: drift
+  base: reviewed-blob
+  changed:
+    - id: '#5'
+      kind: reworded
+      approved: true
+    - id: '#6'
+      kind: reworded
+      approved: true
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'CR-3 (cleanup, cycle 5): the calibration cases `{ stdio }` and `{ "stdio": "ignore", ["stdio"]: "pipe" }` pass with the old text match restored (measured: per-case run under the mutation), so they do not guard the structural reading. Replace the shorthand case with one the old match would accept, such as `{ stdio, /* stdio: "ignore" */ cwd }`, and the computed-key case with `{ stdio: "ignore", ["stdio"]: "pipe" }`, whose unquoted first key the old match does read.'
+      refs: ['shared/resources/tests/git-output-bounded.test.mjs']
+      remedy: unverified
+    - action: 'CR-2 (cleanup, cycle 4): stripComments(src) runs on every iteration of the const scan and numericNames(src) runs once per spawn call; strip once and cache per source string.'
+      refs: ['shared/resources/tests/git-output-bounded.test.mjs']
+      remedy: unverified
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []
