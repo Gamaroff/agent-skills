@@ -204,6 +204,16 @@ _Track each QA review/fix cycle._
 
 ---
 
+### Finalise — 2026-12-10
+
+**DoD**: `task.358.dod.1.bounded-spawn-helper.md` — ACCEPTED; all 10 success criteria met.
+**CI reading 1**: SUCCESS @ `aa956d70a295` over 6 checks (acceptance decision).
+**CI reading 2**: SUCCESS (tree-equivalent to `aa956d70a295`) @ `8e562ff0dd3b`, the acceptance commit; its own CI had not finished, and the docs-only rule satisfied the reading.
+**Deviations**: the four DoD agents were pointed at their prompt files rather than sent the pasted template; the security probe engine's two reproductions (a scoring-shape mismatch: it reads a returned array as "accepted") were overridden by the owner on a direct call of the real function, which flagged both hostile inputs.
+**Outward steps**: canonical PR comment posted on #1052; tracker comment posted and issue #1048 closed; board card already at Done.
+
+---
+
 ## Completion
 
 **Finished**: {populated at end}
