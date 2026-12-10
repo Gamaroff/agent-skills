@@ -40,7 +40,7 @@
 // ---------------------------------------------------------------------------
 "use strict";
 
-const { execFileSync } = require("child_process");
+const { boundedExecFileSync } = require("./bounded-spawn.js");
 
 const dm = require("./defer-mutation.js");
 
@@ -124,7 +124,7 @@ function assertReadOnlyArgv(argv) {
 
 function defaultExec(argv) {
   try {
-    const stdout = execFileSync(argv[0], argv.slice(1), {
+    const stdout = boundedExecFileSync(argv[0], argv.slice(1), {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
       timeout: 30_000,

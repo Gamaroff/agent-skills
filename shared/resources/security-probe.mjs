@@ -359,6 +359,7 @@
  */
 
 import { spawnSync } from "node:child_process";
+import { boundedSpawnSync } from "./bounded-spawn.js";
 import { createHash, randomBytes } from "node:crypto";
 import {
   accessSync,
@@ -1345,7 +1346,7 @@ export function forceRemoveTree(root) {
     );
   }
   const run = (cmd, argv) => {
-    const r = spawnSync(cmd, argv, {
+    const r = boundedSpawnSync(cmd, argv, {
       encoding: "utf8",
       stdio: ["ignore", "ignore", "pipe"],
     });
@@ -3362,11 +3363,12 @@ function watchedSpawn(
     env: leash.env,
     encoding: "utf8",
     timeout: timeoutMs,
-    maxBuffer: 8 * 1024 * 1024,
     detached: true,
     ...(extraFds > 0
       ? { stdio: ["pipe", "pipe", "pipe", ...Array(extraFds).fill("pipe")] }
       : {}),
+    // After the spread, so nothing the spread builds can override the bound (T358-CR-3).
+    maxBuffer: 8 * 1024 * 1024,
   });
   reapGroup(child.pid);
   const tag = shell === null ? {} : { shell };

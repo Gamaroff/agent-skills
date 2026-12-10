@@ -14,12 +14,22 @@
 //      script either sets `maxBuffer` or runs a subcommand whose output is bounded by construction
 //      (bug 26 widened it from the top level of this directory). The guard's scanner is calibrated
 //      on fixtures first: a guard that has not caught a known-bad call proves nothing.
+//      "Sets `maxBuffer`" in both guards means a literal bound (`LITERAL_BOUND`): numbers and
+//      UPPER_SNAKE constants. The key alone is not enough, since `maxBuffer: undefined` means no
+//      limit (T358-CR-1).
 //
-// NOT covered: a git call routed through a wrapper whose command is a variable — an injected
-// `exec("git", …)` / `sh("git", …)` whose definition is `spawnSync(cmd, args, …)`. The scanner sees
-// the caller, not the definition, and a sync spawn of a non-literal command is not checked at all
-// (git or not). Bug 26 bounded the wrapper definitions it found by hand; the population check is
-// observation #239's follow-up.
+//   3. A second guard (task 358) — every SYNC spawn of a NON-LITERAL command (`execFileSync` /
+//      `spawnSync` / `execSync` whose first argument is not a string literal) either sets
+//      `maxBuffer`, captures no output (`stdio: "ignore"`), runs a command of an exempt category
+//      (`EXEMPT_COMMANDS`, each with its reason), or sits in a file of
+//      `VARIABLE_SPAWN_ALLOWLIST` (each with its reason). A wrapper runs what its caller names, so
+//      the check is on what the call does, not on what it runs; wrappers call bounded-spawn.js,
+//      whose bound is defined once. Calibrated on the pre-bug-26 `makeExec` before it is trusted.
+//
+// NOT covered: async `exec` / `execFile` (they buffer too, but are a different call shape), a
+// caller of an injected `exec("git", …)` (held by the injected default and its bounded options
+// constant, `EXEC_OPTS` / `GIT_EXEC_OPTS`), and a literal command other than "git" (for example
+// `execFileSync("gh", …)`), which neither scan reads.
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -260,7 +270,7 @@ export function unboundedGitCalls(src) {
       if (onCommentLine(src, m.index)) continue;
       const open = m.index + m[0].indexOf("(");
       const call = callText(src, open);
-      if (/\bmaxBuffer\b/.test(call)) continue;
+      if (hasLiteralBound(call, src)) continue;
       const first =
         shape === "argv"
           ? /,\s*\[\s*["'`]([A-Za-z-]+)["'`]/.exec(call)
@@ -291,6 +301,42 @@ test("guard calibration: the scanner flags a known-bad call and passes the bound
 
   const bounded = `execFileSync("git", ["ls-files"], { cwd, maxBuffer: 1 << 28 });`;
   assert.equal(unboundedGitCalls(bounded).length, 0, "maxBuffer set");
+  // The key alone is not a bound (T358-CR-1): Node reads an explicit undefined as no limit.
+  const undefinedBound = `execFileSync("git", ["ls-files"], { cwd, maxBuffer: undefined });`;
+  assert.equal(
+    unboundedGitCalls(undefinedBound).length,
+    1,
+    "maxBuffer: undefined",
+  );
+  const forwarded = `execFileSync("git", ["ls-files"], { cwd, maxBuffer: opts.maxBuffer });`;
+  assert.equal(unboundedGitCalls(forwarded).length, 1, "forwarded maxBuffer");
+  // A bound a later spread can undo, or one that is not on the options object (T358-CR-3).
+  const spreadAfter = `execFileSync("git", ["ls-files"], { cwd, maxBuffer: 1 << 28, ...opts });`;
+  assert.equal(
+    unboundedGitCalls(spreadAfter).length,
+    1,
+    "spread after the bound",
+  );
+  const nestedBound = `execFileSync("git", ["ls-files"], mk({ cwd, maxBuffer: 1 << 28 }));`;
+  assert.equal(
+    unboundedGitCalls(nestedBound).length,
+    1,
+    "bound inside a nested call",
+  );
+  const infinite = `execFileSync("git", ["ls-files"], { cwd, maxBuffer: 2 ** 1024 });`;
+  assert.equal(unboundedGitCalls(infinite).length, 1, "an Infinity bound");
+  const computedAfter = `execFileSync("git", ["ls-files"], { cwd, maxBuffer: 1 << 28, ["maxBuffer"]: undefined });`;
+  assert.equal(
+    unboundedGitCalls(computedAfter).length,
+    1,
+    "a later computed key",
+  );
+  const spreadBefore = `execFileSync("git", ["ls-files"], { ...opts, cwd, maxBuffer: 1 << 28 });`;
+  assert.equal(
+    unboundedGitCalls(spreadBefore).length,
+    0,
+    "spread before the bound",
+  );
   const small = `spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd });`;
   assert.equal(unboundedGitCalls(small).length, 0, "rev-parse is bounded");
   const quoted = `// execFileSync("git", ["ls-files"])\n * spawnSync("git", ["diff"])`;
@@ -384,6 +430,602 @@ test("every git call in a tracked script sets maxBuffer, or runs a bounded subco
     [],
     "these git calls cap their output at Node's 1 MiB default; add `maxBuffer` (bounded, e.g. 256 MiB)",
   );
+});
+
+// ── 3. the variable-command guard (task 358) ────────────────────────────────
+
+/** A sync spawn whose first argument is not a string literal; group 2 is how the command is spelled. */
+const VARIABLE_SPAWN =
+  /\b(execFileSync|spawnSync|execSync)\(\s*(?!["'`])([^\s,)]+)/;
+
+/** Command spellings exempt by category, each with its reason. */
+const EXEMPT_COMMANDS = [
+  [
+    /^process\.execPath$/,
+    "a node CLI of this repository prints a JSON payload or a short report, not a listing that grows with the tree; its own git reads are held by the direct-call scan above",
+  ],
+  [
+    /^(shell|sh|bash|BASH|ZSH|binFor\(sh)$/,
+    "a shell-snippet runner in a test executes a fixed snippet the test wrote, whose output the test itself bounds",
+  ],
+];
+
+/** Files whose variable-command spawns are not checked, each with the reason. */
+const VARIABLE_SPAWN_ALLOWLIST = new Map([
+  [
+    "evals/develop-story/protocol/install-hooks-behavior.test.mjs",
+    "runs the installed Stop-hook command once; the hook prints one short JSON decision",
+  ],
+  [
+    "evals/shared/tests/lint-secrets.test.mjs",
+    "runs the secret-lint script under a sandbox bash whose output is a handful of finding lines",
+  ],
+  [
+    "evals/shared/tests/lint-shell-absent-binary.test.mjs",
+    "runs the shell lint under a sandbox bash with one tool removed; it prints one refusal line",
+  ],
+]);
+
+/** The helper itself: its spawns take their bound from `withBound`, which this text scan cannot read. */
+const HELPER = "shared/resources/bounded-spawn.js";
+
+/** How many variable-command sync spawns the scanner recognises in `src`, bounded or not. */
+export function variableSpawnCount(src) {
+  const g = new RegExp(VARIABLE_SPAWN.source, "g");
+  let n = 0;
+  let m;
+  while ((m = g.exec(src))) if (!onCommentLine(src, m.index)) n++;
+  return n;
+}
+
+/**
+ * `text` with every comment removed, strings kept. A comment is one blank, so token boundaries hold.
+ */
+function stripComments(text) {
+  let out = "";
+  let i = 0;
+  while (i < text.length) {
+    const two = text.slice(i, i + 2);
+    if (two === "//") {
+      const nl = text.indexOf("\n", i);
+      i = nl < 0 ? text.length : nl;
+      out += " ";
+      continue;
+    }
+    if (two === "/*") {
+      const end = text.indexOf("*/", i + 2);
+      i = end < 0 ? text.length : end + 2;
+      out += " ";
+      continue;
+    }
+    const c = text[i];
+    if (c === '"' || c === "'" || c === "`") {
+      const start = i;
+      i++;
+      while (i < text.length && text[i] !== c) {
+        if (text[i] === "\\") i++;
+        i++;
+      }
+      i++;
+      out += text.slice(start, i);
+      continue;
+    }
+    out += c;
+    i++;
+  }
+  return out;
+}
+
+/** `text` split at its depth-0 commas, ignoring commas inside strings and nested brackets. */
+function splitTopLevel(text) {
+  const parts = [];
+  let depth = 0;
+  let start = 0;
+  let i = 0;
+  while (i < text.length) {
+    const c = text[i];
+    if (c === '"' || c === "'" || c === "`") {
+      i++;
+      while (i < text.length && text[i] !== c) {
+        if (text[i] === "\\") i++;
+        i++;
+      }
+    } else if ("([{".includes(c)) {
+      depth++;
+    } else if (")]}".includes(c)) {
+      depth--;
+    } else if (c === "," && depth === 0) {
+      parts.push(text.slice(start, i));
+      start = i + 1;
+    }
+    i++;
+  }
+  parts.push(text.slice(start));
+  return parts;
+}
+
+/**
+ * The value of `expr` when it is a plain number expression: numbers (decimal, hex, exponent), the
+ * names in `names` (a Map of name to value), `+ - * ** <<` with JavaScript's precedence, and
+ * parentheses. It is evaluated, not matched, so the answer is the number Node would see: `2 ** 1024`
+ * and `1e999` are Infinity and a negative or zero value is no bound either, and each reads as
+ * `null` (T358-CR-5). Anything else — an identifier nothing defines, a member read, a call,
+ * `undefined`, a unary sign — also reads as `null`, because it stands for a value this scan cannot see.
+ */
+function evalBound(expr, names) {
+  const token =
+    /\s*(0[xX][0-9a-fA-F_]+|\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?|[A-Za-z_$][\w$]*|\*\*|<<|[*+\-()])/y;
+  const body = expr.trim();
+  const toks = [];
+  for (let at = 0; at < body.length;) {
+    token.lastIndex = at;
+    const m = token.exec(body);
+    if (!m) return null;
+    toks.push(m[1]);
+    at = token.lastIndex;
+  }
+  let p = 0;
+  const bad = Symbol("not-a-number-expression");
+  const primary = () => {
+    const t = toks[p++];
+    if (t === undefined) return bad;
+    if (t === "(") {
+      const v = shift();
+      if (v === bad || toks[p++] !== ")") return bad;
+      return v;
+    }
+    if (/^[A-Za-z_$]/.test(t)) return names.has(t) ? names.get(t) : bad;
+    if (/^\d/.test(t)) return Number(t.replace(/_/g, ""));
+    return bad;
+  };
+  const power = () => {
+    const base = primary();
+    if (base === bad || toks[p] !== "**") return base;
+    p++;
+    const exp = power();
+    return exp === bad ? bad : base ** exp;
+  };
+  const product = () => {
+    let v = power();
+    while (v !== bad && toks[p] === "*") {
+      p++;
+      const r = power();
+      v = r === bad ? bad : v * r;
+    }
+    return v;
+  };
+  const sum = () => {
+    let v = product();
+    while (v !== bad && (toks[p] === "+" || toks[p] === "-")) {
+      const op = toks[p++];
+      const r = product();
+      v = r === bad ? bad : op === "+" ? v + r : v - r;
+    }
+    return v;
+  };
+  const shift = () => {
+    let v = sum();
+    while (v !== bad && toks[p] === "<<") {
+      p++;
+      const r = sum();
+      v = r === bad ? bad : v << r;
+    }
+    return v;
+  };
+  const value = shift();
+  if (value === bad || p !== toks.length) return null;
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/**
+ * The UPPER_SNAKE constants `src` defines as a plain number expression, name to value. A name that
+ * is ever defined as anything else (`const MAX_BUFFER = undefined`) is not trusted at all, wherever
+ * else it is a number: this scan reads text, not scopes (T358-CR-7). `MAX_BUFFER` has no standing of
+ * its own — a file that uses it defines it as a number, as `bounded-spawn.js` does.
+ */
+function numericNames(src) {
+  const names = new Map();
+  const poisoned = new Set();
+  const g = /\bconst\s+([A-Z][A-Z0-9_]*)\s*=\s*([^;\n]+)/g;
+  let m;
+  while ((m = g.exec(stripComments(src)))) {
+    const v = evalBound(m[2], names);
+    if (v !== null && !poisoned.has(m[1])) names.set(m[1], v);
+    else {
+      poisoned.add(m[1]);
+      names.delete(m[1]);
+    }
+  }
+  return names;
+}
+
+/**
+ * True when `call` (the text of one spawn call) hands the spawn an options object whose LAST
+ * `maxBuffer` property is a bound by its text, with no spread after it. The options object is read
+ * structurally, not searched for text, because Node reads an explicit `maxBuffer: undefined` as no
+ * limit and a spread placed after the literal can bring one back: a text match accepted
+ * `{ maxBuffer: 1 << 28, ...opts }`, a literal inside a nested call and an undefined constant
+ * (T358-CR-1, T358-CR-3). This is the narrowed contract: every ambiguous shape reads as unbounded,
+ * and the caller bounds the call by writing the literal plainly or by going through bounded-spawn.js.
+ */
+function hasLiteralBound(call, src) {
+  const names = numericNames(src);
+  return lastOptionValues(call, "maxBuffer").some(
+    (v) => evalBound(v, names) !== null,
+  );
+}
+
+/**
+ * The text of the LAST `key` value in each options object literal passed to `call`, for every object
+ * where that value is still the one Node reads: the key is spelled plainly (`key`, `"key"`, `'key'`),
+ * has a value (not the shorthand `{ key }`), and only plain `name: value` or shorthand properties
+ * follow it. A spread, a computed key (`["key"]: undefined`), a getter, a setter or a method placed
+ * after it could set the option again from text this scan cannot evaluate, so such an object
+ * contributes nothing (T358-CR-6). A comment is not a property (stripComments), and a later duplicate
+ * key wins, as in Node. This is the one reader of the options object: the `maxBuffer` bound and the
+ * `stdio: "ignore"` exemption both read through it, so a rule about how an option is read cannot be
+ * fixed for one and missed for the other (T358-CR-8).
+ */
+function lastOptionValues(call, key) {
+  const code = stripComments(call);
+  const inner = code.slice(code.indexOf("(") + 1, code.lastIndexOf(")"));
+  const named = new RegExp(`^(?:${key}|"${key}"|'${key}')\\s*(?::|$)`);
+  const plain = /^(?:[A-Za-z_$][\w$]*|"[^"]*"|'[^']*')\s*(?::|$)/;
+  const values = [];
+  for (const arg of splitTopLevel(inner)) {
+    const text = arg.trim();
+    if (!text.startsWith("{") || !text.endsWith("}")) continue;
+    const props = splitTopLevel(text.slice(1, -1))
+      .map((p) => p.trim())
+      .filter(Boolean);
+    let last = -1;
+    props.forEach((p, i) => {
+      if (named.test(p)) last = i;
+    });
+    if (last < 0) continue;
+    if (props.slice(last + 1).some((p) => !plain.test(p))) continue;
+    const colon = props[last].indexOf(":");
+    if (colon < 0) continue;
+    values.push(props[last].slice(colon + 1).trim());
+  }
+  return values;
+}
+
+/** True when the options object's last `stdio` is the string "ignore": the child's stdout is not captured. */
+function ignoresStdio(call) {
+  return lastOptionValues(call, "stdio").some((v) =>
+    /^(?:"ignore"|'ignore')$/.test(v),
+  );
+}
+
+/** Every variable-command sync spawn in `src` that can buffer without bound: `[{ line, command, call }]`. */
+export function unboundedVariableSpawns(src, exempt = EXEMPT_COMMANDS) {
+  const found = [];
+  const g = new RegExp(VARIABLE_SPAWN.source, "g");
+  let m;
+  while ((m = g.exec(src))) {
+    if (onCommentLine(src, m.index)) continue;
+    const command = m[2];
+    if (exempt.some(([re]) => re.test(command))) continue;
+    const call = callText(src, m.index + m[0].indexOf("("));
+    if (hasLiteralBound(call, src)) continue;
+    // `stdio: "ignore"` captures nothing, so nothing is buffered. Only the string form: an array
+    // such as ["ignore", "pipe", "pipe"] still pipes stdout. Read from the options object, not
+    // searched in the text: a later spread, a later `stdio` key or a comment each made the text
+    // match accept a call Node runs with stdout piped (T358-CR-8).
+    if (ignoresStdio(call)) continue;
+    const line = src.slice(0, m.index).split("\n").length;
+    found.push({ line, command, call: call.replace(/\s+/g, " ").slice(0, 90) });
+  }
+  return found;
+}
+
+// tick-in-pr.js's `makeExec` before bug 26 bounded it (tick-in-pr.js at `62ddca428^`, line 124),
+// inlined: a shallow clone has no history to read it from.
+const PRE_BUG_26_MAKE_EXEC = `function makeExec(cwd, env = process.env) {
+  return (cmd, args) => {
+    const r = spawnSync(cmd, args, { cwd, env, encoding: "utf8" });
+    return { code: r.error ? -1 : r.status };
+  };
+}`;
+
+test("variable-spawn calibration: the scanner flags the pre-bug-26 makeExec and passes its bounded forms", () => {
+  assert.equal(
+    unboundedVariableSpawns(PRE_BUG_26_MAKE_EXEC).length,
+    1,
+    "the unbounded makeExec that bug 26 fixed",
+  );
+  const bounded = PRE_BUG_26_MAKE_EXEC.replace(
+    'encoding: "utf8" }',
+    'encoding: "utf8", maxBuffer: 256 * 1024 * 1024 }',
+  );
+  assert.equal(unboundedVariableSpawns(bounded).length, 0, "maxBuffer set");
+  const helper = PRE_BUG_26_MAKE_EXEC.replace(
+    "spawnSync(cmd,",
+    "boundedSpawnSync(cmd,",
+  );
+  assert.equal(unboundedVariableSpawns(helper).length, 0, "through the helper");
+
+  // The key alone is not a bound (T358-CR-1): Node reads an explicit undefined as no limit.
+  for (const [value, label] of [
+    ["maxBuffer: undefined", "explicit undefined"],
+    ["maxBuffer: opts.maxBuffer", "forwarded from the caller"],
+    ["maxBuffer", "shorthand"],
+    [
+      "maxBuffer: opts.maxBuffer ?? MAX_BUFFER",
+      "a fallback the text cannot vouch for",
+    ],
+    ["maxBuffer: Infinity", "Infinity is no bound"],
+    // A spread after the literal can bring `maxBuffer: undefined` back (T358-CR-3).
+    ["maxBuffer: 1 << 28, ...opts", "a spread after the literal"],
+    [
+      "maxBuffer: 1 << 28, ...{ maxBuffer: undefined }",
+      "a spread that sets undefined",
+    ],
+    [
+      "maxBuffer: 1 << 28, ...(x ? { stdio: [] } : {})",
+      "any later spread, even a conditional one",
+    ],
+    ["...{ maxBuffer: 1 << 28 }", "a bound that only a spread carries"],
+    ["maxBuffer: UNDEF", "an UPPER_SNAKE name nothing defines"],
+    ["maxBuffer: 1 << 28 + undefined", "an expression with a free name"],
+    // The value is evaluated, so an Infinity, zero or negative result is no bound (T358-CR-5).
+    ["maxBuffer: 2 ** 1024", "evaluates to Infinity"],
+    ["maxBuffer: 1e999", "an exponent literal that is Infinity"],
+    ["maxBuffer: 1 - 1", "evaluates to zero"],
+    ["maxBuffer: 1 - 2", "evaluates to a negative number"],
+    // Only a plain key may follow the last maxBuffer (T358-CR-6).
+    ['maxBuffer: 1 << 28, ["maxBuffer"]: undefined', "a later computed key"],
+    ["maxBuffer: 1 << 28, get maxBuffer() {}", "a later getter"],
+    ["maxBuffer: 1 << 28, maxBuffer() {}", "a later method"],
+    ["maxBuffer: 1 << 28, maxBuffer", "a later shorthand maxBuffer"],
+    // MAX_BUFFER has no standing of its own (T358-CR-7): undefined here, so no bound.
+    ["maxBuffer: MAX_BUFFER", "MAX_BUFFER with no definition in the file"],
+  ]) {
+    const src = PRE_BUG_26_MAKE_EXEC.replace(
+      'encoding: "utf8" }',
+      `encoding: "utf8", ${value} }`,
+    );
+    assert.equal(unboundedVariableSpawns(src).length, 1, label);
+  }
+  const nested = PRE_BUG_26_MAKE_EXEC.replace(
+    '{ cwd, env, encoding: "utf8" }',
+    'mk({ cwd, env, encoding: "utf8", maxBuffer: 1 << 28 })',
+  );
+  assert.notEqual(nested, PRE_BUG_26_MAKE_EXEC, "the nested form was built");
+  assert.equal(
+    unboundedVariableSpawns(nested).length,
+    1,
+    "a literal inside a nested call is not the options object",
+  );
+
+  // A name redefined as anything but a number is not trusted, wherever else it is a number.
+  for (const [pre, label] of [
+    ["const MAX_BUFFER = undefined;\n", "MAX_BUFFER defined as undefined"],
+    [
+      "const MAX_BUFFER = 1 << 28;\nconst MAX_BUFFER = undefined;\n",
+      "a number, then redefined as undefined",
+    ],
+    [
+      "const MAX_BUFFER = undefined;\nconst MAX_BUFFER = 1 << 28;\n",
+      "undefined first, then a number in another scope",
+    ],
+    ["const MAX_BUFFER = 2 ** 1024;\n", "MAX_BUFFER defined as Infinity"],
+    [
+      'import { MAX_BUFFER } from "./bounded-spawn.js";\n',
+      "imported, so its value is not in this text",
+    ],
+  ]) {
+    const src =
+      pre +
+      PRE_BUG_26_MAKE_EXEC.replace(
+        'encoding: "utf8" }',
+        'encoding: "utf8", maxBuffer: MAX_BUFFER }',
+      );
+    assert.equal(unboundedVariableSpawns(src).length, 1, label);
+  }
+
+  // Must still leave alone: every spelling a real call site could use for a plain bound.
+  const prelude =
+    "const ONE_MIB = 1024 * 1024;\nconst MAX_BUFFER = 256 * ONE_MIB;\n";
+  for (const value of [
+    "64 * 1024 * 1024",
+    "16 * ONE_MIB",
+    "1 << 28",
+    "MAX_BUFFER",
+    "10_000_000",
+    "1e9",
+    "1024 ** 3",
+    "(256 * 1024 * 1024)",
+    "256 * 1024 * 1024 + 1",
+    "0x10000000",
+    "2 ** 28",
+  ]) {
+    const src =
+      prelude +
+      PRE_BUG_26_MAKE_EXEC.replace(
+        'encoding: "utf8" }',
+        `encoding: "utf8", maxBuffer: ${value} }`,
+      );
+    assert.equal(
+      unboundedVariableSpawns(src).length,
+      0,
+      `literal bound ${value}`,
+    );
+  }
+  for (const [value, label] of [
+    ['"maxBuffer": 1 << 28', "a quoted key"],
+    [
+      "...opts, maxBuffer: 1 << 28",
+      "a spread BEFORE the literal is overridden",
+    ],
+    ["maxBuffer: 1, maxBuffer: 1 << 28", "the last maxBuffer wins"],
+    ["maxBuffer: 1 << 28, windowsHide: true", "a plain key after the bound"],
+    ["maxBuffer: 1 << 28, cwd", "a shorthand key after the bound"],
+  ]) {
+    const src = PRE_BUG_26_MAKE_EXEC.replace(
+      'encoding: "utf8" }',
+      `encoding: "utf8", ${value} }`,
+    );
+    assert.equal(unboundedVariableSpawns(src).length, 0, label);
+  }
+  const lastWins = PRE_BUG_26_MAKE_EXEC.replace(
+    'encoding: "utf8" }',
+    'encoding: "utf8", maxBuffer: 1 << 28, maxBuffer: undefined }',
+  );
+  assert.equal(
+    unboundedVariableSpawns(lastWins).length,
+    1,
+    "the last maxBuffer wins, and it is undefined",
+  );
+  const trailingComment = PRE_BUG_26_MAKE_EXEC.replace(
+    'encoding: "utf8" }',
+    'encoding: "utf8",\n      maxBuffer: 256 * 1024 * 1024 // grows with the repo\n    }',
+  );
+  assert.equal(
+    unboundedVariableSpawns(trailingComment).length,
+    0,
+    "bound with a trailing comment",
+  );
+
+  const multiline = `execFileSync(argv[0], argv.slice(1), {\n  encoding: "utf8",\n  cwd: root,\n});`;
+  assert.equal(
+    unboundedVariableSpawns(multiline).length,
+    1,
+    "options on later lines",
+  );
+  assert.equal(
+    unboundedVariableSpawns("const out = execSync(cmd, { input });").length,
+    1,
+    "the shell form with a variable command",
+  );
+  const commented = `// spawnSync(cmd, args, { cwd })\n * execFileSync(bin, args)`;
+  assert.equal(
+    unboundedVariableSpawns(commented).length,
+    0,
+    "a comment is not a call",
+  );
+  assert.equal(
+    unboundedVariableSpawns(`spawnSync("git", ["ls-files"], {});`).length,
+    0,
+    "a literal command belongs to the direct-call scan, not this one",
+  );
+  assert.equal(
+    unboundedVariableSpawns(
+      `spawnSync(cmd, args, { ...opts, stdio: "ignore" });`,
+    ).length,
+    0,
+    'stdio: "ignore" captures nothing',
+  );
+  assert.equal(
+    unboundedVariableSpawns(
+      `spawnSync(cmd, args, { stdio: ["ignore", "pipe", "pipe"] });`,
+    ).length,
+    1,
+    "an stdio array still pipes stdout",
+  );
+  // T358-CR-8: the exemption reads the options object, so a later spread, a later duplicate key and
+  // a comment can no longer reach it. Each of the three was accepted by the text match.
+  for (const [call, why] of [
+    [`{ stdio: "ignore", ...opts }`, "a spread after stdio can set it again"],
+    [`{ stdio: "ignore", stdio: "pipe" }`, "the later stdio key wins"],
+    [`{ /* stdio: "ignore" */ cwd }`, "a comment is not an option"],
+    [`{ "stdio": "ignore", ["stdio"]: "pipe" }`, "a computed key after it"],
+    [`{ stdio }`, "shorthand names no value"],
+  ]) {
+    assert.equal(
+      unboundedVariableSpawns(`spawnSync(cmd, args, ${call});`).length,
+      1,
+      why,
+    );
+  }
+  // The controls: shapes Node runs with nothing captured stay exempt.
+  for (const [call, why] of [
+    [`{ stdio: "ignore" }`, "the plain form"],
+    [`{ ...opts, stdio: "ignore" }`, "a spread before it is overridden"],
+    [`{ stdio: "pipe", stdio: "ignore" }`, "the later stdio key wins"],
+    [`{ 'stdio': 'ignore', cwd }`, "plain properties may follow, any quoting"],
+  ]) {
+    assert.equal(
+      unboundedVariableSpawns(`spawnSync(cmd, args, ${call});`).length,
+      0,
+      why,
+    );
+  }
+});
+
+test("variable-spawn calibration: the exempt categories pass only through EXEMPT_COMMANDS", () => {
+  const node = `spawnSync(process.execPath, [cli, "--json"], { encoding: "utf8" });`;
+  const shell = `spawnSync(sh, ["-c", code], { encoding: "utf8" });`;
+  assert.equal(unboundedVariableSpawns(node).length, 0, "node CLI exempt");
+  assert.equal(unboundedVariableSpawns(shell).length, 0, "shell runner exempt");
+  // Without the table, the same calls are flagged: the exemption is the table, not the matcher.
+  assert.equal(
+    unboundedVariableSpawns(node, []).length,
+    1,
+    "node CLI unexempted",
+  );
+  assert.equal(
+    unboundedVariableSpawns(shell, []).length,
+    1,
+    "shell runner unexempted",
+  );
+});
+
+test("every variable-command sync spawn in a tracked script is bounded, exempt or allow-listed", () => {
+  const files = population();
+  const offenders = [];
+  let matched = 0;
+  for (const f of files) {
+    if (f === HELPER) continue;
+    const src = readFileSync(join(REPO, f), "utf8");
+    matched += variableSpawnCount(src);
+    if (VARIABLE_SPAWN_ALLOWLIST.has(f)) continue;
+    for (const o of unboundedVariableSpawns(src)) {
+      offenders.push(`${f}:${o.line}  ${o.command}  ${o.call}`);
+    }
+  }
+  // Non-vacuity on the matcher: 311 variable-command sync spawns were matched when this floor was
+  // set (2026-12-08, after the wrappers moved to bounded-spawn.js); the floor sits well below that.
+  // relationship-assertion-lint: allow — a matcher-sanity floor on the recognised call count, not a row mapping; every match is then judged by the same rule below
+  assert.ok(
+    matched > 250,
+    `the scanner matched only ${matched} variable-command sync spawns across ${files.length} files: its pattern no longer sees the tree`,
+  );
+  assert.deepEqual(
+    offenders,
+    [],
+    "these sync spawns run a variable command with Node's 1 MiB default buffer; call boundedSpawnSync / boundedExecFileSync from bounded-spawn.js, or set maxBuffer",
+  );
+});
+
+test("every VARIABLE_SPAWN_ALLOWLIST entry and exempt category gives a reason", () => {
+  const tracked = new Set(
+    execFileSync("git", ["ls-files", "-z"], {
+      cwd: REPO,
+      encoding: "utf8",
+      maxBuffer: 256 * ONE_MIB,
+    })
+      .split("\0")
+      .filter(Boolean),
+  );
+  for (const [f, why] of VARIABLE_SPAWN_ALLOWLIST) {
+    assert.ok(
+      tracked.has(f),
+      `VARIABLE_SPAWN_ALLOWLIST names ${f}, which is not tracked`,
+    );
+    assert.ok(
+      why.length > 20,
+      `VARIABLE_SPAWN_ALLOWLIST entry ${f} has no real reason`,
+    );
+  }
+  for (const [re, why] of EXEMPT_COMMANDS) {
+    assert.ok(
+      why.length > 20,
+      `EXEMPT_COMMANDS entry ${re} has no real reason`,
+    );
+  }
+  assert.ok(tracked.has(HELPER), `${HELPER} is not tracked`);
 });
 
 test("every NOT_SCANNED entry names a tracked file and gives a reason", () => {

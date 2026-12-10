@@ -5,18 +5,21 @@ type: task
 description: "Add one bounded synchronous spawn helper to shared/resources/, move every wrapper whose command is a variable onto it, and widen the git-output-bounded guard so a sync spawn of a non-literal command outside the helper fails CI unless its category is exempt with a reason."
 tags: [review-code, observation, maxbuffer, guard, child-process]
 category: testing
-status: planned
+status: accepted
 priority: Medium
 created: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-10
 assignee:
 estimated_effort_hours: 16
 github_issue: 1048
+pr_number: 1052
+completed_date: 2026-12-10
 ---
 
 # Technical Task: Bounded spawn helper for wrapper-routed child processes
 
-**Status:** Planned
+**Status:** Accepted
+**Review**: ✅ All review recommendations from `task.358.review.1.bounded-spawn-helper.md` implemented 2026-12-08
 **GitHub Issue**: [#1048](https://github.com/Gamaroff/agent-skills/issues/1048)
 
 ---
@@ -135,9 +138,15 @@ Callers of an injected `exec("git", …)` are not matched either: they are held 
 ### Target Architecture
 
 - `shared/resources/bounded-spawn.js` exports `MAX_BUFFER` (256 MiB, the value bug 26 used) and
-  `boundedSpawnSync(cmd, args, opts)` / `boundedExecFileSync(cmd, args, opts)`: each spreads the
-  caller's options **after** `{ maxBuffer: MAX_BUFFER }` only when the caller set none, so a caller
-  that needs a larger bound still wins (the rule bug 26 used for option variables).
+  `boundedSpawnSync(cmd, args, opts)` / `boundedExecFileSync(cmd, args, opts)`: each passes the
+  caller's options with `maxBuffer: opts.maxBuffer ?? MAX_BUFFER` written **after** the spread, so a
+  caller that sets a bound still wins and a caller that sets none — including one that forwards
+  `maxBuffer: undefined` — gets the bound. A plain `{ maxBuffer: MAX_BUFFER, ...opts }` would not:
+  a spread copies an explicit `undefined`
+  (`command node -e 'console.log({maxBuffer:5,...{maxBuffer:undefined}})'` → `{ maxBuffer: undefined }`),
+  and Node reads an explicit `undefined` as no limit at all — on Node 26, `spawnSync` of a 1.1 MB
+  child with `{ maxBuffer: undefined }` returns all of it — so the bound would vanish. (Corrected at
+  develop: the review said Node falls back to its 1 MiB default; measured, it does not.)
 - Every wrapper in the third class calls the helper (or sets `maxBuffer` where a helper call would
   be awkward, with a one-line reason).
 - The guard gains `unboundedVariableSpawns(src)` with a category table (`EXEMPT_COMMANDS`, each with
@@ -194,36 +203,39 @@ shapes. A consumer that copies a bundled script gets the helper bundled beside i
 
 **Risk**: Low · **Files**: `shared/resources/bounded-spawn.js`, `shared/resources/tests/bounded-spawn.test.mjs`
 
-- [ ] Add `bounded-spawn.js` exporting `MAX_BUFFER`, `boundedSpawnSync`, `boundedExecFileSync` (CommonJS, so `.js` and `.mjs` callers can both use it)
-- [ ] Test: a child printing more than 1 MiB succeeds through each export; the same child through bare `spawnSync` fails `ENOBUFS` (premise case)
-- [ ] Test: a caller's own `maxBuffer` is kept, not overwritten
+- [x] Add `bounded-spawn.js` exporting `MAX_BUFFER`, `boundedSpawnSync`, `boundedExecFileSync` (CommonJS, so `.js` and `.mjs` callers can both use it)
+- [x] Test: a child printing more than 1 MiB succeeds through each export; the same child through bare `spawnSync` fails `ENOBUFS` (premise case)
+- [x] Test: a caller's own `maxBuffer` is kept, not overwritten
+- [x] Test: a caller passing `{ maxBuffer: undefined }` still gets `MAX_BUFFER` (asserted on `withBound`'s options, not by a spawn: Node reads an explicit `undefined` as no limit, so the oversized child succeeds either way — corrected at develop)
 
 ### Phase 2: Migrate the wrappers
 
 **Risk**: Medium · **Depends on**: Phase 1
 
-- [ ] `tick-in-pr.js` `makeExec` and `gh-stage.js` `makeExec` call the helper
-- [ ] The four test helpers (`doc-link-branch.test.mjs`, `push-policy.test.mjs`, `doc-link-branch-sites-execute.test.js`, `release-ci-gate.test.js`) call the helper
-- [ ] Each third-class site in § 3: migrate, or set `maxBuffer`, or allowlist in Phase 3 with a reason
-- [ ] `npm run bundle`; `npm run bundle:check` clean
+- [x] `tick-in-pr.js` `makeExec` and `gh-stage.js` `makeExec` call the helper
+- [x] The four test helpers (`doc-link-branch.test.mjs`, `push-policy.test.mjs`, `doc-link-branch-sites-execute.test.js`, `release-ci-gate.test.js`) call the helper
+- [x] Each third-class site in § 3: migrate, or set `maxBuffer`, or allowlist in Phase 3 with a reason
+- [x] `npm run bundle`; `npm run bundle:check` clean. Migrating a `shared/resources/` script or a skill
+      script (`run-loop.mjs` in `loop-supervisor`, `tracker-reconcile.js`) onto the helper adds
+      `bounded-spawn.js` to that skill's `references/`; commit the copies
 
 ### Phase 3: Widen the guard
 
 **Risk**: Medium · **Depends on**: Phase 2
 
-- [ ] Add `unboundedVariableSpawns(src)` over the § 3 definition, reusing `callText` and `onCommentLine`
-- [ ] `EXEMPT_COMMANDS`: node CLI (`process.execPath`) and shell-snippet runners, each with a reason
-- [ ] `VARIABLE_SPAWN_ALLOWLIST` keyed by file, each entry with a reason of more than 20 characters; a test that every entry names a tracked file
-- [ ] Calibration: the scan flags `makeExec` as it was at `62ddca428^` (line 124) and passes it as it is now
-- [ ] Non-vacuity floor on matched non-literal spawns (set below the live count, with the date and count in a comment, as the direct-call floor does)
-- [ ] Rewrite the header's "NOT covered" paragraph
+- [x] Add `unboundedVariableSpawns(src)` over the § 3 definition, reusing `callText` and `onCommentLine`
+- [x] `EXEMPT_COMMANDS`: node CLI (`process.execPath`) and shell-snippet runners, each with a reason
+- [x] `VARIABLE_SPAWN_ALLOWLIST` keyed by file, each entry with a reason of more than 20 characters; a test that every entry names a tracked file
+- [x] Calibration: the scan flags `makeExec` as it was at `62ddca428^` (line 124) and passes it as it is now
+- [x] Non-vacuity floor on matched non-literal spawns (set below the live count, with the date and count in a comment, as the direct-call floor does)
+- [x] Rewrite the header's "NOT covered" paragraph
 
 ### Phase 4: Docs
 
 **Risk**: Low
 
-- [ ] CHANGELOG `[Unreleased]` entry citing (task 358)
-- [ ] Bug 26 report's "Scope of the guard" line is history; no edit. The guard header is the live statement.
+- [x] CHANGELOG `[Unreleased]` entry citing (task 358)
+- [x] Bug 26 report's "Scope of the guard" line is history; no edit. The guard header is the live statement.
 
 ---
 
@@ -261,7 +273,7 @@ scan in Phase 3 and treats any site it finds that is not listed here as in scope
 - **Command**: `command node --test shared/resources/tests/bounded-spawn.test.mjs`
 
 ### Guard calibration (a check proves nothing until it has caught a known failure)
-- The new scan flags `spawnSync(cmd, args, { cwd, env, encoding: "utf8" })` (the pre-bug-26 `makeExec`, `git show 62ddca428^:shared/resources/tick-in-pr.js`, line 124) and passes the bounded form.
+- The new scan flags `spawnSync(cmd, args, { cwd, env, encoding: "utf8" })` (the pre-bug-26 `makeExec`, `git show 62ddca428^:shared/resources/tick-in-pr.js`, line 124) and passes the bounded form. The test inlines that text as a string literal; it never runs `git show`, because a shallow clone has no history.
 - It flags a multi-line call with options on later lines, and does not flag a commented-out call.
 - It passes `spawnSync(process.execPath, …)` and a shell-snippet runner **only** through the category table: removing the table entry turns the calibration case red.
 
@@ -282,16 +294,16 @@ Not applicable: the guard reads ~500 files once; no bound is claimed.
 
 ### Functional
 - [ ] `boundedSpawnSync` and `boundedExecFileSync` return a child's output larger than 1 MiB, where bare `spawnSync` on the same child fails `ENOBUFS` (Phase 1 tests).
-- [ ] A caller-supplied `maxBuffer` is kept (Phase 1 test).
-- [ ] Every wrapper definition named in § 3 calls the helper or sets `maxBuffer`.
+- [ ] A caller-supplied `maxBuffer` is kept, and a caller passing `maxBuffer: undefined` still gets `MAX_BUFFER` (Phase 1 tests).
+- [ ] Each of the six wrapper definitions in § 4 — `makeExec` in `tick-in-pr.js` and `gh-stage.js`, and the test helpers in `doc-link-branch.test.mjs`, `push-policy.test.mjs`, `doc-link-branch-sites-execute.test.js` and `release-ci-gate.test.js` — calls `boundedSpawnSync` or `boundedExecFileSync` (each file contains the call in that definition). The injected `exec = execFileSync` defaults stay held by their bounded `EXEC_OPTS` constants (bug 26), unchanged.
 - [ ] The guard fails on the pre-bug-26 `makeExec` and passes the tree (Phase 3 calibration + population test).
 
 ### Performance
-- [ ] No new test file adds more than one oversized-output child per export (keeps the suite's runtime flat).
-- [ ] The guard reads each file once, as today.
+- [ ] `shared/resources/tests/bounded-spawn.test.mjs` spawns one oversized-output child per export, plus the premise case and the caller-`maxBuffer` case, and asserts the `maxBuffer: undefined` case on `withBound`'s options without a spawn (the file shows it). Reworded at develop, approved by Lorien (2026-12-09).
+- Not applicable beyond that: no runtime bound is claimed (§ 8 Performance Tests).
 
 ### Code Quality
-- [ ] `npm run bundle:check` clean; `npm run lint` clean.
+- [ ] `npm run bundle:check` clean; `npm run lint:shell` and `npm run lint:secrets` clean (this repository defines no `lint` script; these are the two lint steps `npm run ci` runs — corrected at develop, approved by Lorien (2026-12-09)).
 - [ ] Every exemption and allowlist entry carries a reason over 20 characters, checked by a test.
 - [ ] The three mutations in § 8 each turn a named test red; results recorded in the QA report.
 
@@ -341,22 +353,83 @@ None.
 
 ---
 
+## QA Testing Results
+
+**QA Status**: PASS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-10
+**Quality Score**: 100/100
+**Gate Decision**: PASS
+
+### QA Report
+- **Full Report**: [task.358.qa.5.bounded-spawn-helper.md](./task.358.qa.5.bounded-spawn-helper.md)
+- **Gate File**: [task.358.gate.5.bounded-spawn-helper.yml](./task.358.gate.5.bounded-spawn-helper.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 9742
+- **Phases Verified**: 4/4
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+T358-CR-8 is fixed and mutation-proved. Two low findings are open, both edges of the same guard and both reproduced by QA: T358-CR-9 (a template-literal command is read by neither scan) and T358-CR-10 (an options object in a later argument position counts as the options).
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.358.qa.5.bounded-spawn-helper.md`
+**Gate File**: `task.358.gate.5.bounded-spawn-helper.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100 (five gates; two open low findings deferred by the owner to task 362 / #1055)
+
+All Definition of Done criteria have been verified:
+
+✅ **Success Criteria:** all 10 met (#6 graded from CI)
+✅ **PR Review:** `task.358.pr-review.1.bounded-spawn-helper.md` (CONCERNS, 3 doc-only findings fixed)
+✅ **Documentation:** CHANGELOG `[Unreleased]` cites `(task 358)`
+✅ **Security Review:** PASS; the probe engine's two reproductions are a scoring-shape mismatch, overridden by the owner on direct-call evidence
+⚠️ **Compliance Review:** not applicable (internal tooling)
+✅ **CI:** SUCCESS on `aa956d70a` over 6 checks
+
+**Task marked as ACCEPTED on:** 2026-12-10
+
+**Detailed Verification Log:** See `task.358.dod.1.bounded-spawn-helper.md` for complete verification evidence and timestamps.
+
+---
+
 <!-- change-log-start -->
 ## Change Log
 
-| Date       | Version | Description                                   | Author      |
-| ---------- | ------- | --------------------------------------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-08 | 1.0     | Initial draft — cut from observation #239     | create-task |
+| 2026-12-08 | 1.1     | Review passed (8/10) — helper bound now `opts.maxBuffer ?? MAX_BUFFER` (a spread lost it on `undefined`); wrapper and performance criteria re-scoped to ones finalise can grade; calibration text inlined | review-task |
+| 2026-12-08 |         | Status → ready-for-development                 | review-task |
+| 2026-12-08 |         | Implemented — 49 files (11 bundled copies), 10 new tests; affected suites 681/681. Develop corrections: Node reads `maxBuffer: undefined` as no limit, not 1 MiB; no `npm run lint` script exists. Status → ready-for-review | develop-task |
+| 2026-12-09 |         | Criteria #5 and #6 rewordings approved by Lorien | develop-task |
+| 2026-12-09 |         | QA gate PASS (100/100) — 1 low finding (T358-CR-1) | qa-task |
+| 2026-12-09 |         | QA finding T358-CR-1 fixed (cycle 1, 1 iteration): both scans need a literal `maxBuffer` bound | qa-fix |
+| 2026-12-09 |         | QA gate CONCERNS (90/100) — 1 finding | qa-task |
+| 2026-12-09 |         | QA finding T358-CR-3 fixed (cycle 2, 1 iteration): the guard reads the options object, not the call text | qa-fix |
+| 2026-12-09 |         | QA gate PASS (100/100) — 3 low findings | qa-task |
+| 2026-12-09 |         | QA findings T358-CR-5 to T358-CR-7 fixed (cycle 3, 1 iteration): the guard evaluates the bound and allow-lists what follows it | qa-fix |
+| 2026-12-09 |         | QA gate CONCERNS (90/100) — 1 medium finding (T358-CR-8) | qa-task |
+| 2026-12-10 |         | QA finding T358-CR-8 fixed (cycle 4, 1 iteration): the `stdio: "ignore"` exemption reads the options object through the same reader as `maxBuffer` | qa-fix |
+| 2026-12-10 |         | QA gate PASS (100/100) — 2 low findings | qa-task |
+| 2026-12-10 |         | Owner deferred T358-CR-9 and T358-CR-10 (both low) to task 362 / #1055; PR review (CONCERNS, 3 doc-only findings) fixed: QA Cycle 5 entry, this row, `pr_number: 1052` | review-pr |
+| 2026-12-10 | 1.2 | Verification complete — accepted (PR #1052) | finalise |
 <!-- change-log-end -->
 
 ---
 
 ## Progress Tracking
 
-- [ ] Phase 1: The helper
-- [ ] Phase 2: Migrate the wrappers
-- [ ] Phase 3: Widen the guard
-- [ ] Phase 4: Docs
+- [x] Phase 1: The helper
+- [x] Phase 2: Migrate the wrappers
+- [x] Phase 3: Widen the guard
+- [x] Phase 4: Docs
 
 ---
 

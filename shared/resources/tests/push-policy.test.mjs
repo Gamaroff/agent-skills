@@ -9,6 +9,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { boundedSpawnSync } from "../bounded-spawn.js";
 import {
   chmodSync,
   copyFileSync,
@@ -51,13 +52,12 @@ delete ENV.VCS;
 function run(cmd, args, { cwd, env = ENV, input } = {}) {
   let r;
   for (let i = 0; i <= BUDGET.retries; i += 1) {
-    r = spawnSync(cmd, args, {
+    r = boundedSpawnSync(cmd, args, {
       cwd,
       env,
       input,
       encoding: "utf8",
       timeout: BUDGET.timeoutMs,
-      maxBuffer: 256 * 1024 * 1024,
     });
     if (!neverRan(r)) return r;
   }

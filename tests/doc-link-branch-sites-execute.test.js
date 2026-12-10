@@ -26,6 +26,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
+const { boundedSpawnSync } = require("../shared/resources/bounded-spawn.js");
 
 const REPO = path.join(__dirname, "..");
 const SITE_FLOOR = 8;
@@ -44,11 +45,7 @@ const DOCS = {
 };
 
 function sh(cmd, args, opts = {}) {
-  const r = spawnSync(cmd, args, {
-    encoding: "utf8",
-    maxBuffer: 256 * 1024 * 1024,
-    ...opts,
-  });
+  const r = boundedSpawnSync(cmd, args, { encoding: "utf8", ...opts });
   if (r.status !== 0) throw new Error(`${cmd} ${args.join(" ")}: ${r.stderr}`);
   return r.stdout;
 }

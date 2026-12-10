@@ -16,6 +16,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { execFileSync, spawnSync } from "node:child_process";
+import { boundedExecFileSync } from "../bounded-spawn.js";
 import {
   chmodSync,
   existsSync,
@@ -130,7 +131,7 @@ const GREEN = [
  */
 function fakeExec({ checks = {}, statuses = {}, log = [] } = {}) {
   return (cmd, args, opts) => {
-    if (cmd !== "gh") return execFileSync(cmd, args, opts);
+    if (cmd !== "gh") return boundedExecFileSync(cmd, args, opts);
     log.push(args.join(" "));
     const m = /commits\/([0-9a-f]+)\/(check-runs|status)/.exec(args.join(" "));
     if (!m) throw new Error(`unexpected gh call: ${args.join(" ")}`);
@@ -1104,7 +1105,7 @@ test("CLI: an unexpected failure exits 1 as unverifiable — a throw must never 
     const exec = (cmd, args, opts) => {
       if (cmd === "git" && args[0] === "rev-list")
         throw new Error("fatal: shallow");
-      return execFileSync(cmd, args, opts);
+      return boundedExecFileSync(cmd, args, opts);
     };
     const r = await runEngine(dir, ["--head-rollup", "PENDING", "--json"], {
       exec,
@@ -1144,7 +1145,7 @@ test("CLI: a throw outside any handled read (HEAD cannot be resolved) exits 1 as
     const exec = (cmd, args, opts) => {
       if (cmd === "git" && args[0] === "rev-parse")
         throw new Error("fatal: not a git repository");
-      return execFileSync(cmd, args, opts);
+      return boundedExecFileSync(cmd, args, opts);
     };
     for (const argv of [
       ["--head-rollup", "PENDING", "--json"],
@@ -3435,7 +3436,7 @@ test("CR5-3: the mode check and the read are anchored to the same place — --wo
       "the root configuration must be read when the workspace root is a subdirectory",
     );
     const direct = eng.readConfigAtCommit(
-      (c, a, o) => execFileSync(c, a, o),
+      (c, a, o) => boundedExecFileSync(c, a, o),
       sub,
       git(dir, "rev-parse", "HEAD"),
     );
