@@ -33,7 +33,7 @@ Record the output verbatim for the QA report ("Acceptance runs") and verify `una
 
 **Files to create/modify:**
 - `scripts/lib/sync-worktree.sh` — sourced helper (no `set -e`, no top-level `exit`, matching `scripts/remote-test/server-lib.sh:2-4` convention).
-- `scripts/remote-test/run.sh` — replace lines `307-364` with a call to `sync_worktree_to_remote`.
+- `scripts/remote-test/run.sh` — replace lines `303-364` with a call to `sync_worktree_to_remote`.
 
 **Exact signature and mechanics (`scripts/lib/sync-worktree.sh`):**
 
@@ -83,8 +83,9 @@ Note the zsh-safe array `rsh_args=()` pattern (`docs/contributing/traps.md:239-2
 - `scripts/colab/bootstrap.sh`
 
 **Key design details:**
+0. The script arrives on stdin (`bash -s`), so a child that reads stdin swallows the lines bash has not read yet, and `BASH_SOURCE` is unset. Put the whole body in `main() { …; }` with `main "$@"` as the last line, give `apt-get`, `add-apt-repository` and similar children `</dev/null`, and source nothing. Arguments go after `--`: `bash -s -- --cache-dir PATH`.
 1. Accept optional `--cache-dir <dir>` (unused until mounted or supplied by `task.364`, defaulting to `/var/cache/agent-skills-colab`) so `task.364` can point it at `/content/drive/MyDrive/.agent-skills-colab/cache` without breaking the interface.
-2. Compute `STAMP_FILE="/var/lib/agent-skills-colab/bootstrap-v1.stamp"`. When `$STAMP_FILE` exists AND `id -u colabrunner >/dev/null 2>&1` AND fast `command -v` checks pass (`node`, `jq`, `git`, `zsh`, `gawk`, `mawk`, `shellcheck`), print `phase: bootstrap skipped (stamp valid)` and exit `0`.
+2. Compute `STAMP_FILE="/var/lib/agent-skills-colab/bootstrap-v${BOOTSTRAP_SCHEMA_VERSION}.stamp"` (version `1`). When `$STAMP_FILE` exists AND `id -u colabrunner >/dev/null 2>&1` AND fast `command -v` checks pass (`node`, `jq`, `git`, `zsh`, `gawk`, `mawk`, `shellcheck`), print `phase: bootstrap skipped (stamp valid)` and exit `0`.
 3. Version checks & remediation (when stamp is absent):
    - `apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl xz-utils gawk mawk zsh rsync python3-yaml`
    - **Git `>= 2.47`:** Parse `git --version` major/minor with base-10 `$((10#$maj))` / `$((10#$min))`. If `< 2.47`, add `ppa:git-core/ppa` (`add-apt-repository -y ppa:git-core/ppa && apt-get update -qq && apt-get install -y git`) and re-assert `>= 2.47`.
@@ -113,7 +114,7 @@ Note the zsh-safe array `rsh_args=()` pattern (`docs/contributing/traps.md:239-2
 
 1. **CLI Options (`scripts/colab/run.sh`):**
    - `--run <script>` (repeatable; regex `^[A-Za-z0-9:._-]+$` and `!= -*`, else exit `2`; default `("ci:fast")`)
-   - `--session | -s <name>` (regex `^[A-Za-z0-9._-]+$` and `!= -*`; default derived from `colab-as-${SLUG}-${BRANCH_HASH}`)
+   - `--session | -s <name>` (regex `^[A-Za-z0-9._-]+$` and `!= -*`; default `colab-as-${SLUG}-${BRANCH_HASH}-$$` for a throwaway run, and the same without `-$$` with `--keep`, so plain runs never share a VM and kept runs find theirs)
    - `--colab-config <path>` (optional session-state JSON path passed as `colab --config <path> ...` for parallel agent isolation)
    - `--identity | -i <path>` (optional SSH key path; auto-detects `~/.ssh/id_ed25519` then `~/.ssh/id_ecdsa`; refuses `id_rsa`-only setups with exit `2`)
    - `--gpu <T4|L4|G4|H100|A100>` / `--high-mem` (optional; default CPU)
@@ -122,21 +123,31 @@ Note the zsh-safe array `rsh_args=()` pattern (`docs/contributing/traps.md:239-2
    - `TEST_LOCAL=1` escape (identical contract to `scripts/remote-test/run.sh:133-145`)
 
 2. **Session Existence & Ownership Rules:**
-   - Before connecting, check whether `<session>` already exists in `colab [--config PATH] sessions` (or local config JSON / CLI output).
-   - If absent: run `colab "${COLAB_GLOBAL_ARGS[@]}" new -s "$SESSION" "${ACCEL_ARGS[@]}"` and set `SHOULD_STOP=1` (unless `--keep` was passed, in which case `SHOULD_STOP=0`).
+   - Auth first: `timeout 30 colab whoami </dev/null >/dev/null`, exit `1` on failure. `</dev/null` and the limit stop the CLI's paste-a-code login from hanging an agent. Its output holds the account email, so it is never printed. `colab sessions` is not an auth check: with an empty store it swallows the failure and exits `0`.
+   - Before connecting, check whether `<session>` already exists: the exact `[<session>]` at the start of a line of `colab [--config PATH] sessions`. A session made under another `--config` shows as `[?]`.
+   - If absent: set `SHOULD_STOP=1` and install the trap **first**, then run `colab "${COLAB_GLOBAL_ARGS[@]}" new -s "$SESSION" "${ACCEL_ARGS[@]}"`. With `--keep`, set `SHOULD_STOP=0` only after the create has succeeded, so an interrupted create is still stopped. Measured: a `TERM` during a foreground command followed by `CREATED=1` reached the trap with the flag still `0`.
    - If already active: set `SHOULD_STOP=0` unless `--stop` was explicitly passed (`SHOULD_STOP=1`).
 
-3. **Multiplexed OpenSSH Transport (`colab_ssh_args`):**
+3. **Multiplexed OpenSSH Transport (one master, many clients):**
    - Create a per-run socket path `CTL_SOCKET="/tmp/cm-colab-$$-$(printf '%s' "$SESSION" | sha256sum | cut -c1-8)"` (guaranteed `< 50` bytes, well within Linux's 108-byte `UNIX_PATH_MAX`).
-   - Build `PROXY_CMD` using `printf '%q '` over `(colab "${COLAB_GLOBAL_ARGS[@]}" ssh --proxy-mode -s "$SESSION" "${IDENTITY_ARGS[@]}")`.
-   - Pass `-o "ProxyCommand=$PROXY_CMD" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ControlMaster=auto -o "ControlPath=$CTL_SOCKET" -o ControlPersist=5m -o ServerAliveInterval=30` to both `ssh` and `rsync -e`.
+   - Build `PROXY_CMD` using `printf '%q '` over `(colab "${COLAB_GLOBAL_ARGS[@]}" ssh --proxy-mode -s "$SESSION" -i "$KEY" "${RM_ARGS[@]}")`. `RM_ARGS=(--rm)` only for a throwaway session; never with `--keep` or an attached session.
+   - `COMMON_OPTS`: `-o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o "ControlPath=$CTL_SOCKET"`.
+   - **Master, opened once:** `ssh "${COMMON_OPTS[@]}" -f -N -M -o ControlPersist=5m -o ServerAliveInterval=30 -o IdentitiesOnly=yes -i "$KEY" -o "ProxyCommand=$PROXY_CMD" root@colab-runtime`. `-i` is needed here as well: the CLI's own `_ssh_base_args` adds it, because `--proxy-mode -i` only fills the public-key header.
+   - **Clients (`SSH_OPTS`, and the same words in `RSYNC_RSH`):** `"${COMMON_OPTS[@]}" -o ControlMaster=no -o ProxyCommand=false`. A dead master gives `255`, and no client can make `colab` create a VM. No user path ends up in `RSYNC_RSH`, which rsync splits on spaces.
+   - Measured locally on 2026-12-10 against `sshd -i`, with a script in place of `colab`: client exit status `7` came back as `7`; `rsync` worked over the socket; a 5 s command outlived `ControlPersist=3`; the idle master then exited and ended its proxy; a later client got `255` and started no new proxy.
+   - For an attached or kept session, read `colab sessions` again just before opening the master. If the name is gone, exit `1`. After opening it, read the endpoint again: if it changed, the CLI recreated the session, so set `SHOULD_STOP=1` and exit `1`.
 
 4. **Remote Execution as `colabrunner`:**
+   - Busy check (existing session only, before any sync): `pgrep -u colabrunner -f scripts/remote-test/container.sh` on the VM; a match exits `1`.
    - Bootstrap: `ssh "${SSH_OPTS[@]}" root@colab-runtime bash -s <"$REPO_ROOT/scripts/colab/bootstrap.sh"`
    - Sync: `mkdir -p "/content/$RUN_DIR"` on remote, then `sync_worktree_to_remote "$REPO_ROOT" "root@colab-runtime:/content/$RUN_DIR" "$RSYNC_RSH"`
    - Ownership & dependency install + suite execution:
      ```bash
      chown -R colabrunner:colabrunner "/content/$RUN_DIR"
+     # container.sh reads package-lock.json from the current directory.
+     cd "/content/$RUN_DIR" || exit 1
+     # -E 75: another suite holds the lock. The kernel releases it when this one ends or dies.
+     flock -n -E 75 /var/lib/agent-skills-colab/run.lock \
      runuser -u colabrunner -- env \
        HOME=/home/colabrunner \
        CI=true \
@@ -146,13 +157,18 @@ Note the zsh-safe array `rsh_args=()` pattern (`docs/contributing/traps.md:239-2
        GIT_CONFIG_KEY_0=safe.directory \
        GIT_CONFIG_VALUE_0='*' \
        timeout -k 30s "${TIMEOUT_MIN}m" \
-       bash /content/"$RUN_DIR"/scripts/remote-test/container.sh "${SCRIPTS[@]}"
+       bash scripts/remote-test/container.sh "${SCRIPTS[@]}"
      ```
+     `run.sh` reports `75` as "another suite is running on this session" and exits `1`.
      Notice how reusing `scripts/remote-test/container.sh` directly gives `test:colab` the exact same `node_modules/.lock-hash` caching and `phase: npm ci` / `phase: npm run <script>` output markers as `test:remote` with zero duplicated logic!
 
 5. **Teardown Trap:**
    - Capture `STATUS=$?` immediately on the line after `timeout ... ssh ...` (`docs/contributing/traps.md` & `scripts/remote-test/run.sh:28`).
-   - `cleanup()` runs `ssh -O exit` on `$CTL_SOCKET` (ignoring errors), removes `$CTL_SOCKET`, and when `SHOULD_STOP=1` runs `colab "${COLAB_GLOBAL_ARGS[@]}" stop -s "$SESSION" >&2 || echo "⚠ failed to stop Colab session $SESSION; run: colab stop -s $SESSION" >&2`, never overwriting `STATUS`.
+   - `cleanup()` never overwrites `STATUS`. In order:
+     1. On a signal, when the session is not being stopped, send `TERM` to the suite through the master: `pkill -TERM -u colabrunner -f scripts/remote-test/container.sh`. It matches `timeout`, which passes the signal to its process group. After a dropped connection (`255`) this is impossible: say that the suite may run until its own limit.
+     2. When `SHOULD_STOP=1`, run `colab "${COLAB_GLOBAL_ARGS[@]}" stop -s "$SESSION" >&2`. "Not found" counts as stopped. On any other failure warn and name the command: `colab stop -s $SESSION`.
+     3. `ssh -O exit` on `$CTL_SOCKET` (ignoring errors), then remove it. This also fires `--rm`, which then finds nothing to stop.
+   - Ctrl-C during `colab new` can kill it after the server has assigned a VM but before the name is stored. `colab sessions` then lists it as `[?]`, so print that list when a create was interrupted.
 
 ---
 
@@ -172,6 +188,7 @@ Follow the exact structure of `tests/test-remote-runner.test.js`:
   8. Pre-existing session in `colab sessions`: skips `colab new`, skips `colab stop` by default, calls `colab stop` when `--stop` is passed.
   9. `--colab-config /path/state.json` forwards `--config /path/state.json` to `colab sessions`, `colab new`, `ProxyCommand`, and `colab stop`.
   10. Linked git worktree (`git worktree add`) syncs common git dir + worktree `HEAD` and `index`.
+  11. The connection, ownership, overlap, auth, working-directory and stdin cases listed in the task's Testing Strategy (review 2). Use `spawnBudget` for spawn timeouts, as `tests/test-remote-runner.test.js` does: `tests/test-harness-concurrency.test.js` fails on a literal `timeout:`.
 
 ---
 
@@ -179,7 +196,7 @@ Follow the exact structure of `tests/test-remote-runner.test.js`:
 
 1. Add `"test:colab": "bash scripts/colab/run.sh"` to `package.json` right beneath `"test:remote"`.
 2. Author `docs/contributing/testing-colab.md` mirroring the direct, practical tone of `docs/contributing/testing-remote.md` (with every `user@host` literal in backticks).
-3. Update `docs/contributing/README.md`, `AGENTS.md`, and `CHANGELOG.md`.
+3. Update `docs/contributing/README.md`, `docs/architecture/concepts/tech-stack.md`, `AGENTS.md`, and `CHANGELOG.md`.
 4. Run full local verification:
    - `command npm run lint:shell`
    - `command npm run lint:secrets`

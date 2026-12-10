@@ -18,7 +18,7 @@ github_issue: 1056
 # Technical Task: Headless Colab CLI test and agent offload route (test:colab)
 
 **Status:** Ready for Development
-**Review**: ✅ All review recommendations from `task.363.review.1.colab-headless-test-and-agent-offload.md` implemented 2026-12-10
+**Review**: ✅ All review recommendations from `task.363.review.1.colab-headless-test-and-agent-offload.md` and `task.363.review.2.colab-headless-test-and-agent-offload.md` implemented 2026-12-10
 **GitHub Issue**: [#1056](https://github.com/Gamaroff/agent-skills/issues/1056)
 
 ---
@@ -31,7 +31,7 @@ Add an `npm run test:colab` headless execution route (`scripts/colab/run.sh`) ba
 
 **Key deliverables**:
 
-1. `scripts/colab/bootstrap.sh` — idempotent Colab Ubuntu VM bootstrapper establishing CI parity with `.github/workflows/test.yml` (`Node >= 22`, `jq >= 1.7.1`, `git >= 2.47`, `gawk`, `mawk`, `zsh`, `shellcheck v0.11.0`, `python3-yaml`, `LANG=C.UTF-8`) and an unprivileged `colabrunner` execution user (`uid != 0`), reusable by `task.364`.
+1. `scripts/colab/bootstrap.sh` — idempotent Colab Ubuntu VM bootstrapper establishing CI parity with `.github/workflows/test.yml` (`Node >= 22`, `jq >= 1.7`, `git >= 2.47`, `gawk`, `mawk`, `zsh`, `shellcheck v0.11.0`, `python3-yaml`, `LANG=C.UTF-8`) and an unprivileged `colabrunner` execution user (`uid != 0`), reusable by `task.364`.
 2. `npm run test:colab` (`scripts/colab/run.sh`) — validates arguments, verifies `colab` CLI authentication and non-RSA SSH keys, syncs the working tree + `.git` history to `/content/agent-skills-test-<slug>-<hash>` over a multiplexed OpenSSH `ControlMaster` + `ProxyCommand`, caches `npm ci` via `node_modules/.lock-hash`, runs root npm scripts as `colabrunner`, propagates the exact exit status, and tears down ephemeral sessions when `--stop` (the default for auto-created runs unless `--keep` is set) applies.
 3. Hermetic offline guard suite (`tests/test-colab-runner.test.js`) with stubbed `colab`, `ssh`, and `rsync` binaries proving argument validation, `id_rsa`-only refusal, `TEST_LOCAL=1` escape, `--colab-config` parallel isolation, exit-code propagation, and `--stop` cleanup on failure/timeout.
 
@@ -106,7 +106,7 @@ mermaid-architect:
   systems: [Local_Colab_Runner, OpenSSH_ControlMaster, Colab_CLI_Proxy, Colab_VM_Runtime]
   depends_on: [scripts/remote-test/run.sh, .github/workflows/test.yml]
   assumptions:
-    - OpenSSH ControlMaster multiplexes rsync, bootstrap, and test execution over one WebSocket to stay below Colab's 5-session HTTP 429 limit.
+    - One OpenSSH master carries the ProxyCommand; rsync, bootstrap, and test execution share its WebSocket and never reconnect by themselves.
     - All npm ci and test commands drop from root to colabrunner inside /content/agent-skills-test-<slug>-<hash>.
 -->
 ```mermaid
@@ -124,7 +124,7 @@ flowchart TD
   end
 
   subgraph Remote["Google Colab CPU VM (/content)"]
-    Bootstrap["scripts/colab/bootstrap.sh<br/>(Node 22, jq>=1.7, git>=2.47, zsh, gawk, mawk,<br/>shellcheck v0.11.0, user colabrunner, .bootstrap-stamp)"]
+    Bootstrap["scripts/colab/bootstrap.sh<br/>(Node 22, jq>=1.7, git>=2.47, zsh, gawk, mawk,<br/>shellcheck v0.11.0, user colabrunner, bootstrap-v1.stamp)"]
     WorkDir[("/content/agent-skills-test-slug-hash<br/>node_modules/.lock-hash")]
     DropPriv["runuser -u colabrunner --<br/>CI=true LANG=C.UTF-8 timeout Nm container-less runner"]
   end
@@ -133,7 +133,7 @@ flowchart TD
   Escape -- "Yes" --> LocalExec
   Escape -- "No" --> Preflight
   Preflight -- "Invalid arg / id_rsa only / unauthenticated" --> FailFast["Exit 2 or 1 loudly<br/>(never silent local fallback)"]
-  Preflight -- "Ready (auto-create or attach session)" --> Mux
+  Preflight -- "Ready (auto-create, or attach to an idle session)" --> Mux
   Mux --> Bootstrap
   Bootstrap --> SyncHelper
   SyncHelper -- "rsync -a --delete over Mux" --> WorkDir
@@ -148,11 +148,30 @@ Architectural assumptions: OpenSSH `ControlMaster` multiplexes bootstrap, `rsync
 
 ### Important Clarifications
 
-- **No `~/.ssh/config` mutation required:** `scripts/colab/run.sh` passes `-o ProxyCommand=...`, `-o ControlMaster=auto`, `-o ControlPath=<per-run socket>` (`/tmp/cm-colab-$$-<session hash>`, never `%C`: `%C` hashes host, port and user only, so two sessions through the same placeholder host share one socket), `-o StrictHostKeyChecking=no`, and `-o UserKnownHostsFile=/dev/null` directly to `ssh` and `rsync -e`. Persistent `~/.ssh/config` management for IDEs belongs exclusively to `task.364`.
+- **No `~/.ssh/config` mutation required:** `scripts/colab/run.sh` passes its connection options directly to `ssh` and `rsync -e`: `-o ControlPath=<per-run socket>` (`/tmp/cm-colab-$$-<session hash>`, never `%C`: `%C` hashes host, port and user only, so two sessions through the same placeholder host share one socket), `-o StrictHostKeyChecking=no`, and `-o UserKnownHostsFile=/dev/null`, plus the `ProxyCommand` rule below. Persistent `~/.ssh/config` management for IDEs belongs exclusively to `task.364`.
 - **SSH key compatibility:** Colab's SSH gateway rejects `ssh-rsa` keys (`_KEY_TYPES = ["id_ed25519.pub", "id_ecdsa.pub"]` in `colab_cli/commands/ssh.py`). `colab-lib.sh` checks for an `ed25519` or `ecdsa` key (or `--identity PATH`) upfront and exits 2 with an actionable `ssh-keygen -t ed25519` message if neither exists.
+- **One connection carries the `ProxyCommand` (review 2):** `run.sh` opens the master once (`ssh -f -N -M -o ControlPersist=5m -o "ProxyCommand=colab … ssh --proxy-mode -s <name>"`). Every later `ssh` and `rsync -e` call uses the same `ControlPath` with `-o ControlMaster=no -o ProxyCommand=false`. A dead master then fails the call with `255`. Without this, each call could reconnect by itself, and `colab ssh --proxy-mode -s NAME` **creates a new VM when `NAME` is missing** (`_select_proxy_session` in `colab_cli/commands/ssh.py`).
+- **The key goes to `ssh` as well as to `colab`:** `colab ssh --proxy-mode -i KEY` only sends the public key in a header. The outer `ssh` needs `-i KEY -o IdentitiesOnly=yes` too, or a key outside the default names is never offered. `-o BatchMode=yes` makes a locked key fail instead of prompting.
 - **Session lifecycle defaults (`--stop` vs `--keep`):**
-  - When `run.sh` **auto-creates** a session for the run, it defaults to **stopping** that session (`colab stop -s <name>`) in its `EXIT` trap so single-command `npm run test:colab` invocations behave like `colab run` and never leak compute units. Passing `--keep` preserves the session for fast repeat runs (reusing `/usr/local` tools and `node_modules/.lock-hash`).
-  - When `run.sh` attaches to an **already-running** session (e.g. a `--keep` session or a `task.364` workstation session), it leaves the session running on exit unless `--stop` is explicitly passed.
+  - **Plain run:** a throwaway session with a **unique name** (`colab-as-<slug>-<hash>-<pid>`), so two runs on one branch never share a VM. It is stopped (`colab stop -s <name>`) in the cleanup trap, so a run behaves like `colab run`. Its master also passes `--rm`, which stops the VM when the connection closes: the backstop for a runner that was killed outright (bounded by the run's timeout plus `ControlPersist=5m`).
+  - **`--keep`:** a **stable name** (`colab-as-<slug>-<hash>`), created or attached to, and left running for fast repeat runs (reusing `/usr/local` tools and `node_modules/.lock-hash`). The run prints the `colab stop -s <name>` command at the end. Never passes `--rm`.
+  - **`--session NAME`:** attaches when `NAME` is running and leaves it running unless `--stop` is passed; creates it as a run-owned session when it is absent.
+  - **Busy check:** a run on an existing session refuses (exit `1`, before any sync) when a suite is already running there. The suite itself holds `flock -n` on `/var/lib/agent-skills-colab/run.lock`, which the kernel releases when it dies, so there is no stale lock to clear. Two runs that both pass the check during the sync cannot both start a suite: the later one exits `1`.
+  - **Expired session:** when an attached or kept session is gone at connect time, the run exits `1` and says so. If the CLI created a VM under that name anyway, the run treats it as its own and stops it.
+
+### Sibling Guards and Their Disposition
+
+`test:colab` follows `test:remote`. These are the guards read off `scripts/remote-test/run.sh`, and what happens to each here:
+
+| Guard in `run.sh` | Here |
+| --- | --- |
+| `--run`, host and timeout validation, base-10 numbers (`:53-111`) | Reimplemented, with a test each (`--host` becomes `--session`) |
+| `TEST_LOCAL=1` is the only local route (`:133-154`) | Reimplemented, with a test |
+| Per-branch lock and `--unlock` (`:230-301`, `lockctl.sh`) | Different: unique session names, plus the busy check and `flock` above. No `--unlock`, because `flock` cannot go stale |
+| Remote run killed on the limit, a dropped connection or Ctrl-C (`:258-267`, `:389-392`) | Owned session: the VM is stopped. Kept or attached session: the suite is sent `TERM` while the master is alive; after a dropped connection the remote `timeout` bounds it, and the run says so |
+| One cleanup trap; exit status never masked (`:262-301`, `:385`) | Reimplemented, with a test |
+| Tree and `.git` sync rules (`:303-364`) | Shared helper, `scripts/lib/sync-worktree.sh` |
+| `--reap`, `--prune-images`, `docker` checks | Not needed: the VM is discarded, and there is no Docker |
 
 ---
 
@@ -161,7 +180,7 @@ Architectural assumptions: OpenSSH `ControlMaster` multiplexes bootstrap, `rsync
 ### In Scope
 
 - ✅ `scripts/lib/sync-worktree.sh`: shared working-tree + linked-worktree `.git` rsync helper extracted from `scripts/remote-test/run.sh:305-366`, keeping `tests/test-remote-runner.test.js` green.
-- ✅ `scripts/colab/bootstrap.sh`: idempotent CI-parity toolchain & `colabrunner` user installer with a versioned stamp file (`/var/lib/agent-skills-colab/bootstrap.stamp`) so repeat runs on a `--keep` VM skip `apt-get` and binary downloads in `< 1s`.
+- ✅ `scripts/colab/bootstrap.sh`: idempotent CI-parity toolchain & `colabrunner` user installer with a versioned stamp file (`/var/lib/agent-skills-colab/bootstrap-v1.stamp`, named by `BOOTSTRAP_SCHEMA_VERSION`) so repeat runs on a `--keep` VM skip `apt-get` and binary downloads in `< 1s`.
 - ✅ `scripts/colab/colab-lib.sh` & `scripts/colab/run.sh`: CLI parser (`--run`, `--session`, `--colab-config`, `--identity`, `--gpu`, `--high-mem`, `--keep`, `--stop`, `--timeout-min`, `TEST_LOCAL=1`), multiplexed SSH/rsync transport, lockfile-hashed `npm ci`, non-root execution, and signal-safe teardown.
 - ✅ `package.json`: `"test:colab": "bash scripts/colab/run.sh"`.
 - ✅ `tests/test-colab-runner.test.js`: hermetic offline unit/contract tests using stubbed `colab`, `ssh`, and `rsync` executables.
@@ -195,6 +214,7 @@ None — API and CLI contracts remain backward-compatible. `scripts/remote-test/
 
 **Changes**:
 - [ ] Provision a temporary CPU Colab session (`colab new -s probe-363`), inspect base OS (`lsb_release -ds`, `uname -m`, `id`, `node -v`, `git --version`, `jq --version`, `python3 -c 'import yaml'`, `zsh --version`, `gawk --version`, `mawk -W version`, `shellcheck --version`), and tear down (`colab stop -s probe-363`).
+- [ ] Record `nproc`, memory, and the time to send the repository's `.git` (172 MB on 2026-12-10, `du -sh --exclude=worktrees "$(git rev-parse --git-common-dir)"`; a throwaway run sends all of it every time). Use them to confirm or change the 30 and 75 minute default limits, which were measured on the LAN server.
 - [ ] Confirm `ppa:git-core/ppa` availability (or static/apt git `>= 2.47` source) and `runuser -u` behaviour on the live Colab Ubuntu base image; record exact commands and versions for the QA report's "Acceptance runs" section.
 
 **Who runs it**: the owner runs every live Colab command in this phase (it needs their Google login and spends compute units). The agent pauses, asks for the transcript, and records it in the QA report's "Acceptance runs" section.
@@ -227,8 +247,9 @@ None — API and CLI contracts remain backward-compatible. `scripts/remote-test/
 - `scripts/colab/bootstrap.sh`
 
 **Changes**:
-- [ ] Implement `scripts/colab/bootstrap.sh` (executed as `root` on the Colab VM over SSH stdin, before the tree is synced) with strict version checks and a content-hashed stamp file `/var/lib/agent-skills-colab/bootstrap-<hash>.stamp` so repeat invocations on a `--keep` VM exit 0 in `< 1s`.
-- [ ] Install/upgrade missing or out-of-spec tools to match `.github/workflows/test.yml` and `scripts/remote-test/Dockerfile`: Node.js `>= 22` (tarball to `/usr/local`), `jq >= 1.7.1`, `git >= 2.47` (`ppa:git-core/ppa`), `gawk`, `mawk`, `zsh`, `rsync`, `python3-yaml`, and pinned `shellcheck v0.11.0`.
+- [ ] Implement `scripts/colab/bootstrap.sh` (executed as `root` on the Colab VM over SSH stdin, before the tree is synced) with strict version checks and the stamp file `/var/lib/agent-skills-colab/bootstrap-v1.stamp` (`BOOTSTRAP_SCHEMA_VERSION`, bumped by hand: a script run by `bash -s` has no file to hash) so repeat invocations on a `--keep` VM exit 0 in `< 1s`.
+- [ ] Make the script safe to run from stdin: the whole body in `main() { …; }; main "$@"`, every child that could read stdin given `</dev/null` (an `apt-get` that reads stdin would otherwise swallow the rest of the script), no use of `BASH_SOURCE` and no sourced sibling. Pass arguments as `bash -s -- --cache-dir PATH`.
+- [ ] Install/upgrade missing or out-of-spec tools to match `.github/workflows/test.yml` and `scripts/remote-test/Dockerfile`: Node.js `>= 22` (tarball to `/usr/local`), `jq >= 1.7` (installs `1.7.1`), `git >= 2.47` (`ppa:git-core/ppa`), `gawk`, `mawk`, `zsh`, `rsync`, `python3-yaml`, and pinned `shellcheck v0.11.0`.
 - [ ] Create unprivileged user `colabrunner` (`id -u colabrunner` or `useradd -m -s /bin/bash colabrunner`) with writable `/home/colabrunner` outside `/tmp`, and emit a structured `bootstrap: ready` summary printing verified tool versions and `colabrunner` UID/GID.
 
 **Dependencies**: Phase 0 measurements.
@@ -244,10 +265,12 @@ None — API and CLI contracts remain backward-compatible. `scripts/remote-test/
 - `scripts/colab/run.sh`
 
 **Changes**:
-- [ ] Implement `scripts/colab/colab-lib.sh` providing: base-10 integer validators (`^[0-9]{1,4}$` with `$((10#$v))`), SSH public-key resolution (`ed25519`/`ecdsa` required, clear exit-2 refusal if only `id_rsa` or no key exists), `colab` binary + auth check, session existence probe (`colab [--config PATH] sessions`), and OpenSSH `ControlMaster` + `ProxyCommand` argument builder (per-run `ControlPath=/tmp/cm-colab-$$-<session hash>`, never `%C`).
+- [ ] Implement `scripts/colab/colab-lib.sh` providing: base-10 integer validators (`^[0-9]{1,4}$` with `$((10#$v))`), SSH public-key resolution (`ed25519`/`ecdsa` required, clear exit-2 refusal if only `id_rsa` or no key exists), `colab` binary + auth check (`timeout 30 colab whoami </dev/null >/dev/null`, exit `1` on failure; **not** `colab sessions`, which reports "No active sessions" and exits 0 when credentials fail and the local store is empty), session existence probe (the exact `[NAME]` field of `colab [--config PATH] sessions`), and two OpenSSH argument builders: the **master** (`ProxyCommand`, `-i KEY`, `IdentitiesOnly=yes`, `--rm` for a throwaway session) and the **client** (`ControlMaster=no`, `ProxyCommand=false`), both with the per-run `ControlPath=/tmp/cm-colab-$$-<session hash>`, never `%C`.
 - [ ] Implement `scripts/colab/run.sh` supporting `--run <script>` (repeatable, validated `^[A-Za-z0-9:._-]+$`, default `ci:fast`), `--session/-s <name>`, `--colab-config <path>`, `--identity/-i <key>`, `--gpu <type>`, `--high-mem`, `--keep`, `--stop`, `--timeout-min <N>` (default 30; 75 when `ci` is requested), and `TEST_LOCAL=1`.
-- [ ] Wire single `EXIT` + `INT`/`TERM` cleanup trap that closes the `ControlMaster` socket (`ssh -O exit`), stops the Colab runtime when owned by this run (auto-created without `--keep`, or explicit `--stop`) without masking the test run's exit status, and preserves pre-existing sessions by default.
-- [ ] Sync working tree + `.git` to `/content/agent-skills-test-<slug>-<hash>` via `sync_worktree_to_remote`, adjust ownership to `colabrunner`, run lockfile-hashed `npm ci --no-audit --no-fund` + requested scripts under `runuser -u colabrunner --` with `CI=true LANG=C.UTF-8 LC_ALL=C.UTF-8` and inner + outer `timeout`, and exit with the remote command's exact status.
+- [ ] Wire single `EXIT` + `INT`/`TERM` cleanup trap that stops the Colab runtime when owned by this run (auto-created without `--keep`, or explicit `--stop`), then closes the `ControlMaster` socket (`ssh -O exit`), without masking the test run's exit status, and preserves pre-existing sessions by default. Mark the session as owned **before** calling `colab new`, not after it returns: bash runs the trap only once `colab new` has ended, and a flag set on the next line is never reached. Cleanup treats "not found" from `colab stop` as already stopped.
+- [ ] On an existing session, run the busy check before any sync, and start the suite under `flock -n` (see Session lifecycle defaults).
+- [ ] Bound `colab new`, the bootstrap and the syncs with a local `timeout` as well, so a hang before the suite cannot hold the VM open.
+- [ ] Sync working tree + `.git` to `/content/agent-skills-test-<slug>-<hash>` via `sync_worktree_to_remote`, adjust ownership to `colabrunner`, **`cd` into that directory** (`container.sh` reads `package-lock.json` relative to the current directory), run lockfile-hashed `npm ci --no-audit --no-fund` + requested scripts under `runuser -u colabrunner --` with `CI=true LANG=C.UTF-8 LC_ALL=C.UTF-8` and inner + outer `timeout`, and exit with the remote command's exact status.
 
 **Dependencies**: Phase 1 and Phase 2.
 
@@ -277,12 +300,14 @@ None — API and CLI contracts remain backward-compatible. `scripts/remote-test/
 - `package.json`
 - `docs/contributing/testing-colab.md`
 - `docs/contributing/README.md`
+- `docs/architecture/concepts/tech-stack.md`
 - `AGENTS.md`
 - `CHANGELOG.md`
 
 **Changes**:
 - [ ] Add `"test:colab": "bash scripts/colab/run.sh"` to `package.json` *before* referencing `npm run test:colab` in documentation (`tests/executable-instructions.test.js` invariant).
-- [ ] Write `docs/contributing/testing-colab.md` (options table, `--keep` vs ephemeral lifecycle, parallel `--colab-config` sharding for agents/evals, compute-unit safety, troubleshooting `HTTP 429` / auth / SSH keys) and link it from `docs/contributing/README.md` and `AGENTS.md`.
+- [ ] Write `docs/contributing/testing-colab.md` (options table, `--keep` vs ephemeral lifecycle, parallel `--colab-config` sharding for agents/evals, compute-unit safety, what leaves the machine: the whole `.git`, including local branches that were never pushed, and untracked files git does not ignore; troubleshooting `HTTP 429` / auth / SSH keys) and link it from `docs/contributing/README.md` and `AGENTS.md`.
+- [ ] Add the Colab route (`colab` CLI, OpenSSH multiplexing, `rsync`) to "Infrastructure and CI" in `docs/architecture/concepts/tech-stack.md`.
 - [ ] Add `[Unreleased]` entry citing `(task 363)` in `CHANGELOG.md` and run `command npm run lint:shell`, `command npm run format:check`, `command npm test`, and `command npm run eval:all`.
 
 **Dependencies**: Phase 4.
@@ -312,7 +337,8 @@ None — API and CLI contracts remain backward-compatible. `scripts/remote-test/
 8. ✅ `docs/contributing/testing-colab.md` — New contributor and agent runbook for headless Colab test/eval execution.
 9. ✅ `docs/contributing/README.md` — Link `testing-colab.md` under Contents.
 10. ✅ `AGENTS.md` — Document `npm run test:colab` alongside `npm run test:remote` for off-LAN / cloud agent verification.
-11. ✅ `CHANGELOG.md` — Record `task 363` under `[Unreleased]`.
+11. ✅ `docs/architecture/concepts/tech-stack.md` — List the Colab route under "Infrastructure and CI".
+12. ✅ `CHANGELOG.md` — Record `task 363` under `[Unreleased]`.
 
 ### Files to Delete
 
@@ -335,7 +361,15 @@ None.
 **Command**: `CI=true command node --test tests/test-colab-runner.test.js tests/test-remote-runner.test.js`
 
 **Target**: every `run.sh` argument and lifecycle guard named in the Actions above is held by a named test, and three fault-injection mutations (see Success Criteria, Code Quality) each turn one red. No coverage percentage is claimed; nothing measures one.
-- [ ] Assert two runs with different `--session` values record different `ControlPath=` values in the stubbed `ssh` argv, and a `--colab-config` path containing a space is either synced correctly or refused with exit `2`.
+- [ ] Assert two runs with different `--session` values record different `ControlPath=` values in the stubbed `ssh` argv, and a `--colab-config` path containing a space reaches the master's `ProxyCommand` intact.
+- [ ] Assert exactly one recorded `ssh` call carries a `colab` `ProxyCommand`, and every other `ssh` and `rsync -e` call carries `ProxyCommand=false`.
+- [ ] Assert `--identity KEY` appears as `-i KEY` on the master `ssh` call, not only inside its `ProxyCommand`.
+- [ ] Assert a `TERM` sent while the stubbed `colab new` is still running leads to `colab stop -s <session>`.
+- [ ] Assert a failing `colab whoami` exits `1` before `colab new`, with a `colab sessions` stub that exits `0`.
+- [ ] Assert two plain runs on one branch use different session names, two `--keep` runs use the same one, and `--rm` appears only for the plain run.
+- [ ] Assert a busy existing session exits `1` with no `rsync` call, and an attached session that is gone at connect time exits `1` and is stopped if the CLI recreated it.
+- [ ] Run the recorded remote suite command against a scratch tree with a stubbed `npm`, `runuser` and `flock`, and assert `npm` runs with that tree as its current directory.
+- [ ] Run `bootstrap.sh` through `bash -s` with a stubbed `apt-get` that reads all of stdin, and assert the steps after it still run.
 
 ---
 
@@ -345,7 +379,7 @@ None.
 
 **Actions**:
 - [ ] Run `npm run test:colab` on a clean checkout and confirm exit `0`, zero local `node --test` processes on the laptop, and zero `zsh` or `awk`-variant skip warnings in output.
-- [ ] Run `npm run test:colab` against a deliberate failing assertion and confirm non-zero exit propagation AND automatic VM teardown (`colab sessions` reports 0 active sessions afterward).
+- [ ] Run `npm run test:colab` against a deliberate failing assertion and confirm non-zero exit propagation AND automatic VM teardown (`colab sessions` no longer lists the run's session; it lists every session on the account, so an unrelated one may remain).
 - [ ] Run two concurrent invocations with distinct `--colab-config` files (`--run validate:all` and `--run eval:all`) and confirm zero state-file collision and clean teardown of both VMs.
 
 ---
@@ -377,14 +411,16 @@ None.
 
 - [ ] `npm run test:colab` provisions an ephemeral CPU Colab session, bootstraps the CI-parity toolchain, runs `ci:fast` as non-root `colabrunner` (`uid != 0`) inside `/content/agent-skills-test-<slug>-<hash>`, stops the VM on completion, and exits `0`. Evidence recorded in the QA report ("Acceptance runs").
 - [ ] **Red runs stay red and still clean up:** With a deliberately broken test assertion, `npm run test:colab` exits non-zero with the test failure visible and releases the auto-created Colab session (`colab sessions` shows the session stopped). Evidence recorded in the QA report ("Acceptance runs").
-- [ ] **Full shell and awk variant parity:** Remote test output contains no `zsh` missing skip notice and runs all three `awk` tiers (`gawk`, `mawk`) plus strict `PyYAML` frontmatter validation. Evidence recorded in the QA report ("Acceptance runs").
+- [ ] **Full shell and awk variant parity:** Remote test output contains no `zsh` missing skip notice and runs both `awk` variants (`gawk`, `mawk`) plus strict `PyYAML` frontmatter validation. Evidence recorded in the QA report ("Acceptance runs").
 - [ ] **Argument & key guards:** `npm run test:colab -- --run 'x;y'` exits `2` before calling `colab` or `ssh`; an environment with only `id_rsa` (no `ed25519`/`ecdsa` and no `-i`) exits `2` with instructions; `TEST_LOCAL=1` runs locally without invoking `colab` or `ssh` (all held by `tests/test-colab-runner.test.js`).
 - [ ] **Parallel agent isolation:** Two concurrent `scripts/colab/run.sh` invocations given distinct `--colab-config` paths and `--session` names execute and tear down independently without clobbering session state (held by `tests/test-colab-runner.test.js` and recorded live in the QA report).
+- [ ] **Overlapping runs are safe:** two plain runs on one branch use different sessions, and a run on an existing session where a suite is running exits `1` before any sync (held by `tests/test-colab-runner.test.js`).
+- [ ] **No VM is left without an owner:** a signal during `colab new` still stops the session, only one `ssh` call can reach `colab`, and a session that expired is refused rather than silently recreated (held by `tests/test-colab-runner.test.js`).
 - [ ] **Existing LAN runner regression-free:** `tests/test-remote-runner.test.js` passes unchanged after `scripts/lib/sync-worktree.sh` extraction.
 
 ### Performance
 
-- [ ] On a `--keep` session where `bootstrap-<hash>.stamp` and `node_modules/.lock-hash` already match, re-running `npm run test:colab -- --keep --run eval:all` skips both `apt-get`/binary downloads and `npm ci` (verified by printed `phase: bootstrap skipped` and `phase: npm ci skipped` markers recorded in the QA report).
+- [ ] On a `--keep` session where `bootstrap-v1.stamp` and `node_modules/.lock-hash` already match, re-running `npm run test:colab -- --keep --run eval:all` skips both `apt-get`/binary downloads and `npm ci` (verified by printed `phase: bootstrap skipped` and `phase: npm ci skipped` markers recorded in the QA report).
 - [ ] Laptop `uptime` and process list during a live `npm run test:colab` run show only local `ssh`/`rsync`/`colab` transport processes and no local `node --test` workers (recorded in the QA report).
 
 ### Code Quality
@@ -410,8 +446,8 @@ None.
 - **Risk**: If a test hangs, `ssh` drops (`exit 255`), or the user hits `Ctrl-C` and `colab stop` does not fire, an idle Colab VM continues burning compute units until Colab's backend idle reaper reclaims it.
 - **Probability**: Medium
 - **Impact**: Critical
-- **Mitigation**: Track `CREATED_BY_RUN=1` immediately upon session creation, install a single unified `EXIT` + `INT`/`TERM` trap before provisioning completes, enforce both remote (`timeout -k 30s`) and local (`timeout --foreground -k 1m`) bounds, and print active session status on abnormal exits.
-- **Rollback**: Run `colab stop --all` (or `colab sessions` + `colab stop -s <name>`) to terminate any active runtime immediately.
+- **Mitigation**: Mark the session as owned and install the single `EXIT` + `INT`/`TERM` trap **before** `colab new` is called; pass `--rm` on a throwaway session's master, so a runner killed outright still releases the VM once the connection closes; enforce both remote (`timeout -k 30s`) and local (`timeout --foreground -k 1m`) bounds on every step; and print active session status on abnormal exits.
+- **Rollback**: Run `colab sessions`, then `colab stop -s <name>` for each leaked session (`colab stop -s <endpoint>` for one listed as `[?]`). Do not use `colab stop --all`: it walks only the local store, so it misses exactly the sessions that lost their local name or used another `--colab-config`, and it stops unrelated sessions such as a `task.364` workstation.
 
 **2. Root (`uid=0`) Execution Breaking Permission-Denial Tests**
 - **Risk**: `colab ssh` logs in as `root`. Running `npm test` as `uid=0` bypasses POSIX `0444`/`0555` write-refusal checks in suites like `lockctl`, `observation-log`, and `security-probe`, causing false failures on Colab that pass in CI.
@@ -426,7 +462,7 @@ None.
 - **Risk**: Separate `ssh` calls for reachability, `bootstrap.sh`, two `rsync` passes (tree + `.git`), and test execution in rapid succession can hit `_MAX_SSH_SESSIONS = 5` if sockets linger.
 - **Probability**: Medium
 - **Impact**: Major
-- **Mitigation**: OpenSSH `ControlMaster=auto` with a per-run `ControlPath=/tmp/cm-colab-$$-<session hash>` and `ControlPersist=5m` multiplexes every `ssh` and `rsync` call in a run over a single WebSocket, and `cleanup()` explicitly closes it via `ssh -O exit`.
+- **Mitigation**: One master per run (`ControlPath=/tmp/cm-colab-$$-<session hash>`, `ControlPersist=5m`) carries every `ssh` and `rsync` call over a single WebSocket; the other calls use `ProxyCommand=false` and cannot open a second one. `cleanup()` closes the master via `ssh -O exit`.
 - **Rollback**: Pass `--force` to `colab ssh` recovery command documented in `testing-colab.md` to clear wedged server-side sshd sessions.
 
 **2. Upstream Colab Ubuntu Base Image Package Drift**
@@ -442,7 +478,7 @@ None.
 - **Risk**: `colab whoami` access tokens expire after ~60 minutes, though `colab` CLI auto-refreshes from the OS keyring refresh token when `colab stop` runs at teardown.
 - **Probability**: Low
 - **Impact**: Minor
-- **Mitigation**: Verify `colab sessions` succeeds during preflight (triggering any token refresh upfront before the long test run starts) and log explicit cleanup instructions if `colab stop` fails at teardown.
+- **Mitigation**: Verify `colab whoami` succeeds during preflight (it always refreshes the token, and fails when it cannot; `colab sessions` can exit 0 without credentials) and log explicit cleanup instructions if `colab stop` fails at teardown.
 - **Rollback**: Run `colab stop -s <session>` manually after re-authenticating.
 
 ---
@@ -456,11 +492,11 @@ None.
 - `scripts/colab/run.sh` fails to release auto-created Colab VMs on error exits.
 
 **Steps**:
-1. Terminate any active Colab sessions immediately via `colab stop --all` and verify `colab sessions` reports 0 assignments.
+1. List sessions with `colab sessions`, stop each leaked one with `colab stop -s <name or endpoint>` (not `--all`; see High Risk 1), and verify none of the runner's sessions remain.
 2. Revert the merge commit on `develop` (`git revert -m 1 <merge-sha>`), restoring `scripts/remote-test/run.sh`, `package.json`, `AGENTS.md`, and `docs/contributing/README.md`.
 3. Run `CI=true command node --test tests/test-remote-runner.test.js` and `command npm run lint:shell`.
 
-**Verification**: `npm run ci:fast` and `tests/test-remote-runner.test.js` exit `0`, and `colab usage` confirms `0.00/hr` burn rate.
+**Verification**: `npm run ci:fast` and `tests/test-remote-runner.test.js` exit `0`, and `colab sessions` lists none of the runner's sessions.
 
 ---
 
@@ -500,7 +536,8 @@ None.
 | ---------- | ------- | ------------- | ----------- |
 | 2026-12-10 | 1.0     | Initial draft | create-task |
 | 2026-12-10 | 1.1     | Review 1 (8/10): per-run ControlPath replaces `%C` (collides across sessions), parallel-isolation test named, coverage claim dropped, user-run live acceptance stated, sync anchors corrected | review-task |
-|            |         | Status → ready-for-development | review-task |
+| 2026-12-10 |         | Status → ready-for-development | review-task |
+| 2026-12-10 | 1.2     | Review 2 (6/10 before fixes): suite command runs from the synced tree, bootstrap made safe over stdin, VM owned before `colab new`, key passed to `ssh`, auth checked with `colab whoami`, one `ProxyCommand` per run, unique session names with a busy check, sibling guards listed, `colab stop --all` dropped from rollback | review-task |
 <!-- change-log-end -->
 
 ---
