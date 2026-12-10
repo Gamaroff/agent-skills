@@ -134,6 +134,7 @@ Note the zsh-safe array `rsh_args=()` pattern (`docs/contributing/traps.md:239-2
    - `COMMON_OPTS`: `-o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o "ControlPath=$CTL_SOCKET"`.
    - **Master, opened once:** `ssh "${COMMON_OPTS[@]}" -f -N -M -o ControlPersist=5m -o ServerAliveInterval=30 -o IdentitiesOnly=yes -i "$KEY" -o "ProxyCommand=$PROXY_CMD" root@colab-runtime`. `-i` is needed here as well: the CLI's own `_ssh_base_args` adds it, because `--proxy-mode -i` only fills the public-key header.
    - **Clients (`SSH_OPTS`, and the same words in `RSYNC_RSH`):** `"${COMMON_OPTS[@]}" -o ControlMaster=no -o ProxyCommand=false`. A dead master gives `255`, and no client can make `colab` create a VM. No user path ends up in `RSYNC_RSH`, which rsync splits on spaces.
+   - The two argument builders in `colab-lib.sh` take the socket path as an argument; `run.sh` passes `$CTL_SOCKET`. `task.364` calls the same builders with its own per-session path, so the library must not build the path itself.
    - Measured locally on 2026-12-10 against `sshd -i`, with a script in place of `colab`: client exit status `7` came back as `7`; `rsync` worked over the socket; a 5 s command outlived `ControlPersist=3`; the idle master then exited and ended its proxy; a later client got `255` and started no new proxy.
    - For an attached or kept session, read `colab sessions` again just before opening the master. If the name is gone, exit `1`. After opening it, read the endpoint again: if it changed, the CLI recreated the session, so set `SHOULD_STOP=1` and exit `1`.
 
@@ -159,6 +160,7 @@ Note the zsh-safe array `rsh_args=()` pattern (`docs/contributing/traps.md:239-2
        timeout -k 30s "${TIMEOUT_MIN}m" \
        bash scripts/remote-test/container.sh "${SCRIPTS[@]}"
      ```
+     Put this block in one function in `colab-lib.sh`, for example `colab_suite_script DIR TIMEOUT_MIN SCRIPT…`, which prints the script for the VM to run; `run.sh` sends that text over `ssh`. `DIR` is an absolute path and every value is quoted with `printf '%q'`. `task.364`'s `as-colabrunner.sh` runs the same text on the VM itself, on another directory, so the lock, user and environment stay the same in both.
      `run.sh` reports `75` as "another suite is running on this session" and exits `1`.
      Notice how reusing `scripts/remote-test/container.sh` directly gives `test:colab` the exact same `node_modules/.lock-hash` caching and `phase: npm ci` / `phase: npm run <script>` output markers as `test:remote` with zero duplicated logic!
 
