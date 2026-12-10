@@ -1,0 +1,272 @@
+---
+id: task.362
+title: "Close three edges of the variable-command spawn guard"
+type: task
+description: "Make the variable-command spawn guard read template-literal commands and options by argument position, and make its stdio calibration cases discriminate, as deferred from task 358's QA gate 5."
+tags: [testing, bounded-spawn, guard, task-358-follow-up]
+category: testing
+status: planned
+priority: Low
+created: 2026-12-10
+updated: 2026-12-10
+assignee:
+estimated_effort_hours: 4
+github_issue: 1055
+---
+
+# Technical Task: Close three edges of the variable-command spawn guard
+
+**Status:** Planned
+**GitHub Issue**: [#1055](https://github.com/Gamaroff/agent-skills/issues/1055)
+
+---
+
+## 1. Overview
+
+Task 358 added a guard, in `shared/resources/tests/git-output-bounded.test.mjs`, that fails when a synchronous spawn with a variable command has no output bound. Its QA gate 5 (PASS, 100) closed with two low findings open and one cleanup, because the loop's five gates were spent. The owner deferred them on 2026-12-10. This task fixes them as one shippable unit: the guard's blind spots, and the calibration cases that are meant to prove it.
+
+**Scope**: the guard file, two tracked calls it cannot see, and its own calibration test. No shipped runtime code changes.
+
+---
+
+## 2. Motivation
+
+### Current Problems
+
+1. **A template-literal command is invisible (T358-CR-9).** `VARIABLE_SPAWN` skips every call whose first argument starts with a backtick, and the literal-git scan does not read a template either. ``execSync(`git log ${x}`, { encoding: "utf8" })`` reports 0 offenders, where `execSync(cmdVar, { encoding: "utf8" })` reports 1. The header's NOT-covered note does not list the shape.
+2. **Two real calls sit in that blind spot.** ``execSync(`ls ${repoRoot}/docs/tasks/task.*/task.*.md`, { encoding: "utf8" })`` and ``execSync(`find ${repoRoot}/docs …`, { encoding: "utf8" })`` in `jira-sync-card-summary.test.mjs` capture output with no `maxBuffer`. They list file names, so the output is far below 1 MiB today.
+3. **A later argument is read as the options (T358-CR-10).** `lastOptionValues` reads every top-level object argument. Node ignores everything after the options, so `spawnSync(cmd, args, { encoding: "utf8" }, { maxBuffer: 1 << 28 })` counts as bounded and `spawnSync(cmd, args, { encoding: "utf8" }, { stdio: "ignore" })` counts as exempt. No tracked call has this shape.
+4. **Two calibration cases prove nothing.** `{ stdio }` and `{ "stdio": "ignore", ["stdio"]: "pipe" }` still pass with the old text match restored, so they do not guard the structural reading.
+
+### Benefits of the Fix
+
+1. **The guard says what it covers.** A template-literal command is either flagged or named in the NOT-covered note.
+2. **No unbounded captured spawn hides behind a backtick.** The two real calls carry a bound.
+3. **A call cannot pass on an argument Node never reads.** An ambiguous argument shape reads as unbounded, as every other ambiguous shape already does.
+4. **The calibration is evidence.** Each stdio case turns red when the structural reading is reverted.
+5. **One cost cleanup.** Comment stripping runs once per source string instead of once per match.
+
+---
+
+## 3. Technical Background
+
+### Current Architecture
+
+All names below were grepped on the task 358 branch at `52affc48e`, because the guard file is not on `develop` until PR #1052 merges.
+
+- `VARIABLE_SPAWN` — `shared/resources/tests/git-output-bounded.test.mjs:438` (`const VARIABLE_SPAWN =`). Its pattern ``(?!["'`])`` skips a first argument that starts with a quote or a backtick, so a template-literal command is never matched.
+- `lastOptionValues(call, key)` — same file, line 669 (`function lastOptionValues`). It walks every top-level argument of the call and keeps each one that is an object literal. It is the one reader of the options object that both `hasLiteralBound` (line 651) and `ignoresStdio` (line 695) go through.
+- `unboundedVariableSpawns(src, exempt)` — line 702 (`export function unboundedVariableSpawns`). It calls `hasLiteralBound` and then `ignoresStdio` before it reports an offender.
+- The header's NOT-covered note — line 29 (``// NOT covered: async `exec` / `execFile` ``). It does not name a template-literal command.
+- `stripComments(text)` — line 484; `numericNames(src)` — line 626, which calls `stripComments(src)` on every iteration of its scan.
+- The calibration cases — the test named "variable-spawn calibration: the scanner flags the pre-bug-26 makeExec and passes its bounded forms" (line 732); the two non-discriminating cases are at lines 933 and 934.
+- The two real calls — `shared/resources/tests/jira-sync-card-summary.test.mjs:943` and `:977`. `shared/resources/jira-sync.js:428` and its bundled copies also use a template-literal `execSync`, but set `stdio: "ignore"` and capture nothing.
+
+**Measured, not recalled.** Command for the template-literal population: ``git grep -n -E "(execFileSync|spawnSync|execSync)\(\s*`" -- '*.js' '*.mjs' '*.sh'``, with bundled copies (`skills/*/references/`) excluded. At `52affc48e` it returns the two `jira-sync-card-summary.test.mjs` calls plus `jira-sync.js:428`. Re-run it before the first phase: the count is the definition's output on the day, not a promise.
+
+**Property run, not claimed.** On Node v26.14.0, `spawnSync(process.execPath, big, { encoding: "utf8" }, { maxBuffer: 10 })` returned the full 5000 bytes (the fourth argument was ignored), while the same `maxBuffer: 10` in the third argument raised `ENOBUFS`; a fourth-argument `{ stdio: "ignore" }` still captured 5000 bytes.
+
+**Mutation evidence behind item 4.** With `ignoresStdio(call)` replaced by the old `/\bstdio\s*:\s*["']ignore["']/.test(call)`, the cases for a later spread, a later duplicate key and a comment fail, and `{ stdio }` and the computed-key case still pass. Recorded in `task.358.qa.5.bounded-spawn-helper.md`.
+
+### Target Architecture
+
+- A template literal with an interpolation (`${…}`) is a variable command: `VARIABLE_SPAWN` matches it, and it is flagged unless bounded or exempt. A template with no interpolation is a literal command and is left to the literal-command scans.
+- `lastOptionValues` reads one options argument. A call with more than one top-level object-literal argument is unreadable and reads as unbounded (the narrowed contract: every ambiguous shape reads as unbounded and the caller bounds it plainly).
+- Each calibration case for the stdio exemption fails when `ignoresStdio` is reverted to the text match.
+
+### Important Clarifications
+
+- The guard stays a test-suite scan. It gates no runtime input and no shipped code path.
+- `execFileSync(file, args, options)` allows `args` to be omitted, so the options position is not fixed. That is why the plan refuses a second object argument instead of reading a fixed position.
+
+---
+
+## 4. Scope
+
+### In Scope
+
+✅ Template-literal command matching in `VARIABLE_SPAWN`, with the NOT-covered note updated either way.
+✅ Bounding the two `jira-sync-card-summary.test.mjs` calls.
+✅ The second-object-argument rule in `lastOptionValues`.
+✅ Replacing the two non-discriminating calibration cases, and the cached comment strip (CR-2 from gate 4).
+
+### Out of Scope
+
+❌ Async `exec` / `execFile`, which the header already excludes.
+❌ A parser for JavaScript call text: the guard stays a text reader, and ambiguous shapes read as unbounded.
+❌ The shipped bounded-spawn helper, which task 358 delivered and which is unchanged.
+
+---
+
+## 5. Breaking Changes
+
+None. The guard is a test. A tracked call that the widened matcher newly flags is bounded in the same change, so the suite stays green.
+
+---
+
+## 6. Implementation Plan
+
+> Detailed implementation guide: [task.362.plan.variable-spawn-guard-edges.md](task.362.plan.variable-spawn-guard-edges.md)
+
+### Phase 1: Template-literal commands
+
+**Risk**: Low
+
+**Files**: `shared/resources/tests/git-output-bounded.test.mjs`, `shared/resources/tests/jira-sync-card-summary.test.mjs`
+
+- [ ] Re-run the population command in § 3 and record its output in the QA report.
+- [ ] Add a calibration pair first: a template command with an interpolation and no bound is flagged, and the same call with a literal bound passes.
+- [ ] Change `VARIABLE_SPAWN` so a template literal with `${` matches, and one without does not.
+- [ ] Bound the two `jira-sync-card-summary.test.mjs` calls with a literal `maxBuffer`.
+- [ ] Update the header's NOT-covered note to say what is and is not covered.
+
+### Phase 2: One options argument
+
+**Risk**: Low
+
+**Files**: `shared/resources/tests/git-output-bounded.test.mjs`
+
+- [ ] Add calibration cases first: a second object argument carrying a bound reads as unbounded, and a second object argument carrying `stdio: "ignore"` reads as not exempt.
+- [ ] Make `lastOptionValues` return nothing when the call has more than one top-level object-literal argument.
+- [ ] Run the live-tree scans and confirm no tracked call trips the new rule; bound any that does.
+
+### Phase 3: Calibration that discriminates
+
+**Risk**: Low
+
+**Files**: `shared/resources/tests/git-output-bounded.test.mjs`
+
+- [ ] Replace the `{ stdio }` case with one the old text match would accept, such as `{ stdio, /* stdio: "ignore" */ cwd }`.
+- [ ] Replace the computed-key case with `{ stdio: "ignore", ["stdio"]: "pipe" }`.
+- [ ] Strip comments once per source string and reuse the result in `numericNames` (CR-2, gate 4).
+- [ ] Prove each case by reverting `ignoresStdio` to the text match and running the cases one at a time.
+
+---
+
+## 7. Files Summary
+
+### Files to Modify (Core Implementation)
+
+1. `shared/resources/tests/git-output-bounded.test.mjs` — the guard: matcher, options reader, header note and calibration cases.
+
+### Files to Modify (Tests)
+
+2. `shared/resources/tests/jira-sync-card-summary.test.mjs` — bound the two captured `execSync` calls (lines 943 and 977).
+
+### Files to Modify (Documentation)
+
+3. `CHANGELOG.md` — one `[Unreleased]` entry citing (task 362).
+
+---
+
+## 8. Testing Strategy
+
+### Unit Tests
+
+- Scope: `unboundedVariableSpawns` over the new template-literal, second-argument and stdio shapes, each with a control the guard must leave alone.
+- Command: `CI=true command node --test shared/resources/tests/git-output-bounded.test.mjs`
+- Target: every new case fails when its behaviour is reverted.
+
+### Integration Tests
+
+- The live-tree scans in the same file run over every tracked script and must stay green after the two calls are bounded.
+
+### Performance Tests
+
+- Not applicable beyond a check that the live-tree scans do not slow noticeably; no bound is claimed.
+
+### Consumer Tests
+
+- `shared/resources/tests/jira-sync-card-summary.test.mjs` still passes with its two calls bounded.
+
+---
+
+## 9. Success Criteria
+
+### Functional
+
+- [ ] A template-literal command with an interpolation and no bound is flagged, and the same call with a literal bound is not (Phase 1 calibration).
+- [ ] A call with a second top-level object argument reads as unbounded and as not exempt (Phase 2 calibration).
+- [ ] The two `jira-sync-card-summary.test.mjs` calls carry a literal `maxBuffer`, and the live-tree scan flags nothing.
+
+### Performance
+
+- Not applicable: no runtime bound is claimed, and the guard is a test.
+
+### Code Quality
+
+- [ ] Each new or replaced calibration case turns red when its behaviour is reverted, recorded in the QA report with the test that went red.
+- [ ] Every stdio calibration case fails when `ignoresStdio` is reverted to the old text match, checked case by case.
+- [ ] `npm run bundle:check` and `prettier --check` on the changed files are clean.
+
+### Migration
+
+- [ ] CHANGELOG `[Unreleased]` cites (task 362).
+- [ ] The guard header states what it covers and what it leaves out.
+
+---
+
+## 10. Risk Assessment
+
+### High Risk Areas
+
+None.
+
+### Medium Risk Areas
+
+1. **A new refusal flags a tracked call nobody expected.**
+   - Probability: Low. Impact: a red suite until the call is bounded.
+   - Mitigation: Phase 2 runs the live-tree scan before the rule is committed, and bounds any call it names.
+
+### Low Risk Areas
+
+1. **A template-literal matcher misreads a nested template.** A template inside an interpolation could end the match early; the calibration includes one nested case, and an unreadable shape reads as unbounded.
+
+---
+
+## 11. Rollback Plan
+
+### Immediate Rollback (< 1 hour)
+
+- **Triggers**: the suite is red on `develop` after merge, or the guard flags a call that cannot be bounded.
+- **Steps**: revert the merge commit; the guard returns to its task 358 state.
+- **Validation**: `CI=true command node --test shared/resources/tests/git-output-bounded.test.mjs` passes.
+
+### Partial Rollback (1-2 hours)
+
+- Revert Phase 2 alone if the second-argument rule trips a call that cannot be bounded; Phases 1 and 3 stand on their own.
+
+### Forward Fix (< 4 hours)
+
+- A matcher shape the calibration missed is fixed forward with a new calibration case.
+
+### Rollback Triggers
+
+- **Critical**: the guard fails on `develop` for a reason the change introduced.
+- **Non-critical**: a calibration case is found non-discriminating, which is fixed forward.
+
+---
+
+<!-- change-log-start -->
+## Change Log
+
+| Date       | Version | Description                                                                     | Author      |
+| ---------- | ------- | ------------------------------------------------------------------------------- | ----------- |
+| 2026-12-10 | 1.0     | Initial draft — cut from task 358 QA gate 5 (T358-CR-9, T358-CR-10, cleanups)   | create-task |
+<!-- change-log-end -->
+
+---
+
+## Progress Tracking
+
+- [ ] Phase 1: Template-literal commands
+- [ ] Phase 2: One options argument
+- [ ] Phase 3: Calibration that discriminates
+
+---
+
+## References
+
+- Task 358 QA gate 5: `docs/tasks/task.358.bounded-spawn-helper/task.358.gate.5.bounded-spawn-helper.yml` (on the task 358 branch until PR #1052 merges).
+- Task 358 QA report 5: `docs/tasks/task.358.bounded-spawn-helper/task.358.qa.5.bounded-spawn-helper.md`.
+- Deferred by the owner on 2026-12-10, because task 358's five QA gates were spent.
