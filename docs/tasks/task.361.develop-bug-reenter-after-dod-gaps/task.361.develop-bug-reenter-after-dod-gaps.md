@@ -87,7 +87,7 @@ compaction cannot see it.
 
 ---
 
-## 4. Success criteria
+## 4. Success Criteria
 
 - [ ] A bug run whose `/finalise --bug` returns gaps can re-enter the verify loop through one
       documented command. The command refuses when the newest DoD is not a gaps verdict. An executed
