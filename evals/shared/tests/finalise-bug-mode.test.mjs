@@ -345,56 +345,48 @@ const SHELLS = [
     : []),
 ];
 const KIND_CASES = [
-  { args: ["docs/bugs/bug.14.x/bug.14.name.md"], kind: "task", hint: true },
-  {
-    args: ["docs/bugs/bug.14.x/bug.14.name.md", "--bug"],
-    kind: "bug",
-    hint: false,
-  },
-  {
-    args: ["docs/tasks/task.125.x/task.125.name.md"],
-    kind: "task",
-    hint: false,
-  },
-  {
-    args: ["docs/tasks/task.67.x/task.67.bug.3.name.md"],
-    kind: "task",
-    hint: true,
-  },
+  // A bug path without --bug HALTs before anything runs (task 360): a task run would write
+  // `status: accepted` into the bug at 7.2, and 7.7 would refuse it only after 6a pushed it.
+  { args: ["docs/bugs/bug.14.x/bug.14.name.md"], halt: true },
+  { args: ["docs/bugs/bug.14.x/bug.14.name.md", "--bug"], kind: "bug" },
+  { args: ["docs/tasks/task.125.x/task.125.name.md"], kind: "task" },
+  { args: ["docs/tasks/task.67.x/task.67.bug.3.name.md"], halt: true },
   {
     args: ["docs/tasks/task.67.x/task.67.bug.3.name.md", "--bug"],
     kind: "bug",
-    hint: false,
   },
-  { args: ["docs/x/story.7.4.bug.4.name.md"], kind: "story", hint: true },
-  { args: ["docs/x/story.7.4.name.md"], kind: "story", hint: false },
+  { args: ["docs/x/story.7.4.bug.4.name.md"], halt: true },
+  { args: ["docs/x/story.7.4.bug.4.name.md", "--bug"], kind: "bug" },
+  { args: ["docs/x/story.7.4.name.md"], kind: "story" },
+  // Near misses: "bug" in a slug is not the `.bug.{N}.` segment, and must never HALT.
+  { args: ["docs/tasks/task.9.x/task.9.fix-bug.3.md"], kind: "task" },
+  { args: ["docs/tasks/task.9.x/task.9.bug-report-links.md"], kind: "task" },
 ];
 for (const shell of SHELLS) {
-  test(`[${shell}] the kind block, executed: every input resolves to a DEFINED kind, and only a bug path without --bug hints`, () => {
+  test(`[${shell}] the kind block, executed: every non-bug input resolves to a DEFINED kind, and a bug path without --bug HALTs (task 360)`, () => {
     for (const c of KIND_CASES) {
+      const label = c.args.join(" ");
       const r = spawnSync(shell, ["-s", "--", ...c.args], {
         input: kindBlock(),
         encoding: "utf8",
         cwd: CONSUMER_ROOT,
       });
-      assert.equal(r.status, 0, r.stderr);
       const kind = (r.stdout.match(/^DOC_KIND=(.*)$/m) || [])[1];
-      assert.equal(
-        kind,
-        c.kind,
-        `${c.args.join(" ")} → DOC_KIND=${JSON.stringify(kind)}`,
-      );
-      assert.equal(
-        /^hint: /m.test(r.stdout),
-        c.hint,
-        `${c.args.join(" ")} hint`,
-      );
-      if (c.hint)
-        assert.match(
-          r.stdout,
-          new RegExp(`continuing in ${c.kind} mode`),
-          "the hint names the kind it continues in",
+      assert.doesNotMatch(r.stdout, /^hint: /m, `${label}: no hint remains`);
+      if (c.halt) {
+        assert.equal(r.status, 1, `${label} exits 1: ${r.stdout}${r.stderr}`);
+        assert.ok(
+          r.stdout.includes(
+            `HALT: ${path.basename(c.args[0])} is a bug report — re-run as /finalise --bug ${c.args[0]}`,
+          ),
+          `${label}: the HALT names the --bug re-run: ${r.stdout}`,
         );
+        assert.equal(kind, undefined, `${label} resolves no kind`);
+        continue;
+      }
+      assert.equal(r.status, 0, `${label}: ${r.stdout}${r.stderr}`);
+      assert.doesNotMatch(r.stdout, /^HALT: /m, label);
+      assert.equal(kind, c.kind, `${label} → DOC_KIND=${JSON.stringify(kind)}`);
     }
   });
 }
@@ -1444,7 +1436,7 @@ test("Step 2's bug-mode marker scopes the QA globs to the bug stem (TASK-125-BUG
   assert.match(m[0], /parent/i, "names the parent-directory hazard");
 });
 
-test("SKILL.md resolves the kind once and hints on a bug path without --bug", () => {
+test("SKILL.md resolves the kind once and HALTs on a bug path without --bug", () => {
   assert.match(skill, /DOC_KIND=bug/, "the --bug flag sets DOC_KIND");
   assert.match(
     skill,
@@ -1453,8 +1445,54 @@ test("SKILL.md resolves the kind once and hints on a bug path without --bug", ()
   );
   assert.match(
     skill,
-    /hint: .*bug report/,
-    "a bug path without the flag prints a hint",
+    /echo "HALT: [^\n]*is a bug report — re-run as \/finalise --bug/,
+    "a bug path without the flag HALTs and names the re-run",
+  );
+});
+
+// task 360: the prose that described the old hint-and-continue path. The claim is bounded to these
+// five phrases in these two files; another wording of the same idea is outside it.
+const STALE_PHRASES = [
+  "the hint is all the path check does",
+  "continuing in $DOC_KIND mode as invoked",
+  "run without the flag — continues as a TASK",
+  "Document-kind block warns about",
+  "prints a hint naming the mode",
+];
+const CLOSE_BUG = path.join(
+  REPO_ROOT,
+  "skills",
+  "develop-bug",
+  "references",
+  "develop-bug-step-7-close-bug.md",
+);
+/** Leading `#` comment markers stripped and whitespace collapsed, so a wrapped sentence still matches. */
+const stalePhrasesIn = (text) => {
+  const flat = text.replace(/^[ \t]*#+[ \t]?/gm, "").replace(/\s+/g, " ");
+  return STALE_PHRASES.filter((p) => flat.includes(p));
+};
+
+test("no finalise or develop-bug Step 7 prose describes hint-and-continue (task 360)", () => {
+  for (const file of [SKILL, CLOSE_BUG]) {
+    assert.deepEqual(
+      stalePhrasesIn(readFileSync(file, "utf8")),
+      [],
+      path.relative(REPO_ROOT, file),
+    );
+  }
+});
+
+test("the hint-and-continue scan flags each of the five pre-change sentences (non-vacuity, task 360)", () => {
+  const before = [
+    "**`--bug` is opt-in, and the hint is all the path check does.** `/finalise <bug-file>` without the\nflag continues to do what it did before",
+    '    echo "hint: $(basename "$DOC_FILE") is a bug report — run \\`/finalise --bug $DOC_FILE\\` for the fix-evidence DoD; continuing in $DOC_KIND mode as invoked"',
+    "    # Anything else — a general bug `bug.{N}.{name}.md` run without the flag —\n    # continues as a TASK: that is the DoD every such run took before task.125,",
+    "whose 7.2 wrote `accepted` — the unsupported path the Document-kind block warns about and 7.7 refuses",
+    "`/finalise <bug-file>` without `--bug` runs the story/task DoD, prints a hint naming the mode, and would then try to write",
+  ];
+  assert.deepEqual(
+    before.map((s) => stalePhrasesIn(s)),
+    STALE_PHRASES.map((p) => [p]),
   );
 });
 

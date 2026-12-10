@@ -18,6 +18,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  existsSync,
   mkdtempSync,
   mkdirSync,
   writeFileSync,
@@ -99,16 +100,21 @@ function sixABlock(stem = "task.9", kind = "task", skill = SKILL) {
  * closing fence. An empty slice is a red test with a clear message, never a silent pass.
  */
 const STAGE_74_MARKER = "# --- 7.4 bug registry stage (task 359) ---";
-function stage74Block(skill = SKILL) {
-  const start = skill.indexOf(STAGE_74_MARKER);
-  assert.ok(start > -1, `Step 7.4 carries the "${STAGE_74_MARKER}" block`);
+/** Step 7.4's task registry tick (task 360), sliced the same way. */
+const TICK_74_MARKER = "# --- 7.4 task registry tick (task 360) ---";
+/** A marked 7.4 block exactly as the skill prints it: `{document-path}` left unsubstituted. */
+function raw74Block(marker, skill = SKILL) {
+  const start = skill.indexOf(marker);
+  assert.ok(start > -1, `Step 7.4 carries the "${marker}" block`);
   const end = skill.indexOf("```", start);
-  assert.ok(end > start, "the 7.4 bug registry block closes its fence");
-  return skill
-    .slice(start, end)
-    .replace(/^ {3}/gm, "")
-    .replace(/\{document-path\}/g, '"$DOC"');
+  assert.ok(end > start, `the "${marker}" block closes its fence`);
+  return skill.slice(start, end).replace(/^ {3}/gm, "");
 }
+const substituted = (block) => block.replace(/\{document-path\}/g, '"$DOC"');
+const stage74Block = (skill = SKILL) =>
+  substituted(raw74Block(STAGE_74_MARKER, skill));
+const tick74Block = (skill = SKILL) =>
+  substituted(raw74Block(TICK_74_MARKER, skill));
 
 /** A scratch consumer repo: tasks 8 and 9 committed, task 9 accepted, a parallel row 10 uncommitted. */
 function scratch() {
@@ -797,3 +803,108 @@ for (const shell of SHELLS) {
     }
   });
 }
+
+// ── task 360: both 7.4 calls refuse a bad input and a failed engine ──────────────────────────────
+
+/**
+ * Replace the scratch repo's engine with a stub that records it ran and exits `code`. `scratch()`
+ * links the engine path to the real source, so the link is removed first: a write through it would
+ * overwrite the real `registry-tick.js`.
+ */
+function stubEngine(s, code) {
+  const engine = path.join(s.dir, TICK_REL);
+  const ran = path.join(s.dir, "engine-ran");
+  rmSync(engine);
+  writeFileSync(
+    engine,
+    `require("node:fs").writeFileSync(${JSON.stringify(ran)}, "");\nprocess.stderr.write("stub engine failed\\n");\nprocess.exit(${code});\n`,
+  );
+  return ran;
+}
+
+const CALLS_74 = [
+  { name: "task tick", marker: TICK_74_MARKER, reason: "ticked" },
+  {
+    name: "bug registry stage",
+    marker: STAGE_74_MARKER,
+    reason: "not-a-general-bug",
+  },
+];
+
+for (const shell of SHELLS) {
+  for (const { name, marker, reason } of CALLS_74) {
+    test(`[${shell}] 7.4 ${name}: an unsubstituted or empty {document-path} HALTs before the engine runs (task 360)`, () => {
+      const s = scratch();
+      try {
+        const ran = stubEngine(s, 0);
+        for (const [label, block] of [
+          ["unsubstituted", raw74Block(marker)],
+          ["empty", raw74Block(marker).replace(/\{document-path\}/g, "")],
+        ]) {
+          const r = runBlock(shell, s, block);
+          assert.equal(r.status, 1, `${label}: ${r.stdout}${r.stderr}`);
+          assert.match(r.stdout, /^HALT: .*DOC_PATH/m, label);
+          assert.equal(
+            existsSync(ran),
+            false,
+            `${label}: the engine never ran`,
+          );
+        }
+      } finally {
+        rmSync(s.dir, { recursive: true, force: true });
+      }
+    });
+
+    test(`[${shell}] 7.4 ${name}: an engine that exits non-zero HALTs the block, with its stderr kept (task 360)`, () => {
+      const s = scratch();
+      try {
+        const ran = stubEngine(s, 2);
+        const r = runBlock(shell, s, substituted(raw74Block(marker)));
+        assert.equal(existsSync(ran), true, "the stub engine ran");
+        assert.equal(r.status, 1, r.stdout + r.stderr);
+        assert.match(r.stdout, /^HALT: registry-tick\.js exited non-zero/m);
+        assert.match(r.stderr, /stub engine failed/);
+      } finally {
+        rmSync(s.dir, { recursive: true, force: true });
+      }
+    });
+
+    test(`[${shell}] 7.4 ${name}: control — the substituted block with the real engine prints a reason at exit 0 (task 360)`, () => {
+      const s = scratch();
+      try {
+        const r = runBlock(shell, s, substituted(raw74Block(marker)));
+        assert.equal(r.status, 0, r.stdout + r.stderr);
+        assert.equal(payload(r).reason, reason);
+      } finally {
+        rmSync(s.dir, { recursive: true, force: true });
+      }
+    });
+  }
+}
+
+test("Step 7.4: each table says a non-zero exit HALTs, and the not-a-lifecycle-status row addresses the status owner (task 360)", () => {
+  const tickAt = SKILL.indexOf(TICK_74_MARKER);
+  const stageAt = SKILL.indexOf(STAGE_74_MARKER);
+  const end = SKILL.indexOf("**Bug mode (`registry-tick`):**");
+  assert.ok(tickAt > -1 && stageAt > tickAt && end > stageAt, "7.4 order");
+  for (const [name, region] of [
+    ["task tick", SKILL.slice(tickAt, stageAt)],
+    ["bug registry stage", SKILL.slice(stageAt, end)],
+  ]) {
+    const row = region
+      .split("\n")
+      .find((l) => /^\s*\|/.test(l) && /exits non-zero/.test(l));
+    assert.ok(row, `the ${name} table has a non-zero-exit row`);
+    assert.match(row, /HALT/, name);
+  }
+  const row = SKILL.slice(stageAt, end)
+    .split("\n")
+    .find((l) => /^\s*\| `not-a-lifecycle-status` \|/.test(l));
+  assert.ok(row, "the not-a-lifecycle-status row exists");
+  assert.doesNotMatch(row, /warns/);
+  assert.match(row, /status owner/);
+  const action = row.split("|").at(-2);
+  assert.match(action, /unstaged row/);
+  assert.match(action, /never edit the status/);
+  assert.doesNotMatch(action, /re-run/);
+});

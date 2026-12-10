@@ -5,7 +5,7 @@ type: task
 description: "Four follow-ups from task 359's QA gate 5: /finalise HALTs on a bug report run without --bug before writing anything, the 7.4 table stops calling the hint a warning and stops relaying the engine's fix-the-status advice, and both 7.4 registry calls refuse an unsubstituted {document-path} and route a non-zero exit."
 tags: [finalise, bug-registry, follow-up]
 category: refactoring
-status: ready-for-development
+status: ready-for-review
 priority: Medium
 created: 2026-12-08
 updated: 2026-12-10
@@ -16,7 +16,7 @@ github_issue: 1051
 
 # Technical Task: finalise bug-path follow-ups from task 359
 
-**Status:** Ready for Development
+**Status:** Ready for Review
 
 **Review**: ✅ All important review recommendations from `task.360.review.1.finalise-bug-path-follow-ups.md` implemented 2026-12-10
 
@@ -176,39 +176,39 @@ written. **Migration:** re-run with `--bug`, as the HALT says. develop-bug alrea
 
 ### Phase 1: Red tests first (Risk: Low)
 
-- [ ] `finalise-bug-mode.test.mjs`: turn the bug-path-without-flag cases into HALT cases (exit 1,
+- [x] `finalise-bug-mode.test.mjs`: turn the bug-path-without-flag cases into HALT cases (exit 1,
       `^HALT: .*--bug` on stdout, no `DOC_KIND` resolved). Keep the non-bug and `--bug` cases as they
       are. Run them: red.
-- [ ] `finalise-bug-mode.test.mjs:1447`: retitle the second pin and assert the HALT text in place of
+- [x] `finalise-bug-mode.test.mjs:1447`: retitle the second pin and assert the HALT text in place of
       `/hint: .*bug report/`. Run it: red.
-- [ ] `finalise-bug-mode.test.mjs`: add the stale-prose scan, "no finalise or develop-bug Step 7 prose
+- [x] `finalise-bug-mode.test.mjs`: add the stale-prose scan, "no finalise or develop-bug Step 7 prose
       describes hint-and-continue", over the two files with the five phrases the plan lists. Its
       non-vacuity case feeds it the five pre-change sentences, and each must be flagged. Run it: red.
-- [ ] `finalise-6a-registry-staging.test.mjs`: add executed cases for each 7.4 call with an
+- [x] `finalise-6a-registry-staging.test.mjs`: add executed cases for each 7.4 call with an
       unsubstituted `{document-path}` (expect HALT, engine never run) and with an engine that exits 2
       (expect HALT, exit 1). Add a marker and a slicer for the task-tick block. Add a row-text assertion that
       the not-a-lifecycle-status row does not say "warns" and names the status owner. Run them: red.
 
 ### Phase 2: The SKILL.md changes (Risk: Medium)
 
-- [ ] Document-kind block: hint → HALT; rewrite the `:68-70` comment and the `:81` paragraph.
-- [ ] 7.4: placeholder guard and `|| { echo "HALT: …"; exit 1; }` on both calls, inside the marker's
+- [x] Document-kind block: hint → HALT; rewrite the `:68-70` comment and the `:81` paragraph.
+- [x] 7.4: placeholder guard and `|| { echo "HALT: …"; exit 1; }` on both calls, inside the marker's
       block and without the word `if`. Add the non-zero-exit row to each table and reword `:2126` and `:2154`.
-- [ ] 7.4 `not-a-lifecycle-status` row rewritten. The QA-5 case's `/unstaged row/` and
+- [x] 7.4 `not-a-lifecycle-status` row rewritten. The QA-5 case's `/unstaged row/` and
       `/never edit the status/` assertions still hold.
-- [ ] `develop-bug-step-7-close-bug.md:43`: the flagless run HALTs.
-- [ ] Sweep the other prose that describes hint-and-continue (the 6a `BUG_REG` comment, the
+- [x] `develop-bug-step-7-close-bug.md:43`: the flagless run HALTs.
+- [x] Sweep the other prose that describes hint-and-continue (the 6a `BUG_REG` comment, the
       bug-mode note, the Step 7 checklist) with the plan's sweep command, which also covers
       develop-bug's own docs, the runbooks and the standards.
 
 ### Phase 3: Bundle, mutation proofs, CHANGELOG (Risk: Low)
 
-- [ ] `npm run bundle`; `npm run bundle:check` clean. `npm run validate -- skills/finalise/` and
+- [x] `npm run bundle`; `npm run bundle:check` clean. `npm run validate -- skills/finalise/` and
       `npm run validate -- skills/develop-bug/` pass.
-- [ ] Mutation-prove: restore the hint → the HALT cases go red; drop each placeholder guard → its
+- [x] Mutation-prove: restore the hint → the HALT cases go red; drop each placeholder guard → its
       case goes red; drop each `|| { … }` → its engine-exits-2 case goes red; put one stale phrase back →
       the scan goes red.
-- [ ] CHANGELOG `[Unreleased]` entry citing (task 360).
+- [x] CHANGELOG `[Unreleased]` entry citing (task 360).
 
 ## 7. Files Summary
 
@@ -324,13 +324,38 @@ None.
 | 2026-12-08 | 1.0     | Initial draft. Carded from task 359 gate 5 `recommendations.future` (4 items). Owner chose the Document-kind block as the HALT site. | create-task |
 | 2026-12-10 | 1.1 | Review passed (9/10): ready for development. Added the develop-bug Step 7 reference and the second hint test to scope; the 7.4 non-zero-exit HALT moved into the bash block (owner choice); the stale-prose criterion is held by a scan test. | review-task |
 | 2026-12-10 |  | Status → ready-for-development | review-task |
+| 2026-12-10 |  | Implemented — 5 files (finalise SKILL.md, develop-bug Step 7 reference, 2 test files, CHANGELOG), 15 new test cases and 3 rewritten (bash + zsh) | develop |
 <!-- change-log-end -->
 
 ## Progress Tracking
 
-- [ ] Phase 1
-- [ ] Phase 2
-- [ ] Phase 3
+- [x] Phase 1
+- [x] Phase 2
+- [x] Phase 3
+
+## Implementation Summary
+
+**Completed:** 2026-12-10
+
+- **Approach.** The tests came first: 15 cases were red on the unchanged skill. The Document-kind block
+  now HALTs on a bug basename without `--bug`. Both Step 7.4 `registry-tick.js` calls bind `DOC_PATH`,
+  refuse a placeholder or an empty path, and HALT on a non-zero exit. The 7.4 tables, the 6a comment and
+  develop-bug's Step 7 reference say the same.
+- **Testing results.** `finalise-bug-mode.test.mjs` and `finalise-6a-registry-staging.test.mjs` pass
+  156/156 in bash and zsh. Each mutation was made and reverted with the file-edit tool:
+
+  | Behaviour removed | Tests that went red |
+  | --- | --- |
+  | The kind-block HALT (hint restored) | `the kind block, executed: …` (bash, zsh); `SKILL.md resolves the kind once and HALTs …` |
+  | The task-tick placeholder guard | `7.4 task tick: an unsubstituted or empty {document-path} HALTs …` (bash, zsh) |
+  | The bug-registry placeholder guard | `7.4 bug registry stage: an unsubstituted or empty {document-path} HALTs …` (bash, zsh) |
+  | The task-tick non-zero-exit HALT | `7.4 task tick: an engine that exits non-zero HALTs …` (bash, zsh) |
+  | The bug-registry non-zero-exit HALT | `7.4 bug registry stage: an engine that exits non-zero HALTs …` (bash, zsh) |
+  | The row text ("warns" put back) | `Step 7.4: each table says a non-zero exit HALTs, and the not-a-lifecycle-status row …` |
+  | One stale phrase put back | `no finalise or develop-bug Step 7 prose describes hint-and-continue` |
+
+- **Deferred work.** The 7.3 `status-history.js` block reads an unbound `$DOC_FILE` (§4, Out of Scope).
+  It needs its own item.
 
 ## References
 

@@ -65,24 +65,27 @@ if [ -z "$DOC_KIND" ]; then
   case "$(basename "$DOC_FILE")" in
     story.*) DOC_KIND=story ;;
     task.*)  DOC_KIND=task ;;
-    # Anything else — a general bug `bug.{N}.{name}.md` run without the flag —
-    # continues as a TASK: that is the DoD every such run took before task.125,
-    # and a kind this prose never defines is not a kind (TASK-125-BUG-5).
+    # Anything else is a TASK: a kind this prose never defines is not a kind
+    # (TASK-125-BUG-5). A bug report without the flag does not get that far — the
+    # check below HALTs it (task 360).
     *)       DOC_KIND=task ;;
   esac
   # A bug report's filename is `bug.{N}.{name}.md`, `story.{P}.{E}.{S}.bug.{N}.{name}.md` or
   # `task.{id}.bug.{N}.{name}.md` — the `.bug.{N}.` segment is what a story/task file never has.
   if printf '%s' "$(basename "$DOC_FILE")" | grep -qE '(^|\.)bug\.[0-9]+\.'; then
-    echo "hint: $(basename "$DOC_FILE") is a bug report — run \`/finalise --bug $DOC_FILE\` for the fix-evidence DoD; continuing in $DOC_KIND mode as invoked"
+    echo "HALT: $(basename "$DOC_FILE") is a bug report — re-run as /finalise --bug $DOC_FILE (a task run would write status: accepted at 7.2, which 7.7 refuses)"
+    exit 1
   fi
 fi
 ```
 
-**`--bug` is opt-in, and the hint is all the path check does.** `/finalise <bug-file>` without the
-flag continues to do what it did before — the story/task DoD — so nothing that calls this skill
-today changes behaviour; only `develop-bug` Step 7 Part A passes the flag. The hint exists because
-every real bug run before task.125 took the "inline DoD fallback" and hand-wrote the same file
-(bug.13, bug.14 — obs #69): a mode a reader has to know about is a mode that does not get used.
+**`--bug` is opt-in, and a bug report without it is refused.** On a HALT from this block, stop: no
+agent has run and nothing is written. Re-run with the flag, as the message says. Such a run could never
+finish (task 360): 7.2 would write `status: accepted`, which is not a bug status, 6a would commit and
+push it, and only then would 7.7 refuse a bug prefix in task mode. `develop-bug` Step 7 Part A
+passes the flag. The HALT names the mode because every real bug run before task.125 took the "inline
+DoD fallback" and hand-wrote the same file (bug.13, bug.14 — obs #69): a mode a reader has to know
+about is a mode that does not get used.
 
 #### What bug mode runs and skips
 
@@ -2071,8 +2074,13 @@ If all DoD criteria are met, finalize the running summary, update the story/task
    to disagree by construction, which is a stronger guarantee than detecting a disagreement later.
 
    ```bash
+   # --- 7.4 task registry tick (task 360) ---
+   # INPUT, substituted into THIS block: {document-path}, the work item document.
+   DOC_PATH="{document-path}"
+   case "$DOC_PATH" in *'{'*|'') echo "HALT: DOC_PATH must be substituted into this block (it is empty or still a placeholder)"; exit 1 ;; esac
    node .agents/skills/finalise/references/registry-tick.js \
-     --file "{document-path}" --stage --json
+     --file "$DOC_PATH" --stage --json \
+     || { echo "HALT: registry-tick.js exited non-zero — the call was malformed or the engine crashed; its stderr says which"; exit 1; }
    ```
 
    `--stage` puts **this task's row** in the index and nothing else from the registry. The registry
@@ -2102,6 +2110,7 @@ If all DoD criteria are met, finalize the running summary, update the story/task
    | `row-malformed` | The registry has a row for this task, but the parser rejected its shape — `parserReason` and `line` say why and where | **Log it and tick by hand.** Fix the row's shape so the next tick works |
    | `ambiguous-row` | The Status column could not be identified | **Log it and tick by hand** |
    | `engine-unavailable` | The registry parser could not be located | **Log it and tick by hand** |
+   | the call exits non-zero, or prints no `reason` | Not an outcome: the call was malformed or the engine crashed. The registry is not at fault | **HALT.** The block HALTs itself on a non-zero exit; on a missing `reason`, HALT yourself. Fix what stderr names and run the block again |
 
    **The `staged` / `stageReason` fields** report the index write. `staged` / `already-staged` need
    nothing. Any other `stageReason` (`row-not-in-index`, `not-tracked`, `unmerged`, `not-a-repo`;
@@ -2123,8 +2132,9 @@ If all DoD criteria are met, finalize the running summary, update the story/task
    | `no-column` | No header cell matches `iconColumn` (or, for `""`, no empty header cell beside Status) | **Log it and fix the icon by hand** |
    | `ambiguous` | More than one header cell matches — nothing is guessed | **Log it and fix the icon by hand.** Name the column with `iconColumn` |
 
-   **Every outcome exits 0 — never block acceptance on it.** The work is finished by the time this
-   runs, and refusing to finalise a complete task because its index line could not be found trades a
+   **Every `reason` exits 0 — never block acceptance on one.** A non-zero exit is not an outcome: it
+   has its own row above, and the block HALTs. The work is finished by the time this runs, and
+   refusing to finalise a complete task because its index line could not be found trades a
    cosmetic defect for a stuck pipeline. The loud backstop is
    `evals/shared/tests/task-registry-drift.test.mjs`, which fails CI whenever a row and its document
    disagree, so a no-op here is caught there.
@@ -2143,25 +2153,31 @@ If all DoD criteria are met, finalize the running summary, update the story/task
    # docs/bugs/bug-registry.md and stages that one row, so 6a's commit carries the report and its
    # row together. It never decides a status: develop-bug Step 7 Part B still writes `closed`.
    # A story, task, or story/task bug answers not-a-general-bug and writes nothing.
+   # INPUT, substituted into THIS block: {document-path}, the work item document.
+   DOC_PATH="{document-path}"
+   case "$DOC_PATH" in *'{'*|'') echo "HALT: DOC_PATH must be substituted into this block (it is empty or still a placeholder)"; exit 1 ;; esac
    node .agents/skills/finalise/references/registry-tick.js --bug-status --stage \
-     --file "{document-path}" --json
+     --file "$DOC_PATH" --json \
+     || { echo "HALT: registry-tick.js exited non-zero — the call was malformed or the engine crashed; its stderr says which"; exit 1; }
    ```
 
    A general bug's status lives twice: in the file and in its registry row.
    `bug-registry-drift.test.mjs` fails any commit where the two disagree. develop-bug and `/qa-fix`
    mirror the row into the working tree at every status write, but nothing committed the row with
    the report. Bug 26's acceptance commit shipped the report at `ready-for-qa` and the row at
-   `reopened`, and CI reading 2 went red (obs #240). Every outcome exits 0, so read `reason`
-   first, then `stageReason`:
+   `reopened`, and CI reading 2 went red (obs #240). Every `reason` exits 0 and none blocks
+   acceptance, so read `reason` first, then `stageReason`. A non-zero exit is not an outcome; it is
+   the last row:
 
    | `reason` | Means | Do this |
    | --- | --- | --- |
    | `not-a-general-bug` | a story, task, or story/task bug; no registry row | nothing (`stageReason` is `not-attempted`) |
    | `no-registry` | this project keeps no bug registry | nothing |
    | `mirrored`, `already` | a general bug's row now matches its file | nothing when `stageReason` is `staged` or `already-staged`; any other `stageReason` is the **unstaged row** case below |
-   | `not-a-lifecycle-status` | the bug file's status is outside the bug lifecycle; in task mode this is a general bug run without `--bug`, whose 7.2 wrote `accepted` — the unsupported path the Document-kind block warns about and 7.7 refuses | the **unstaged row** case; never edit the status (finalise does not own a bug's status) |
+   | `not-a-lifecycle-status` | the bug file's status is outside the bug lifecycle. The engine's message ends "Fix the file's status": that advice is for the bug's status owner (develop-bug), not for finalise | the **unstaged row** case; never edit the status (finalise does not own a bug's status) |
    | `row-malformed`, `ambiguous-row` | the row exists but its shape defeated the parser | repair that row's shape in the working tree, then run the call again; a `staged` answer means 6a carries it, any other is the **unstaged row** case |
    | `no-row`, `engine-unavailable` | no row to mirror, or no parser to read it | the **unstaged row** case |
+   | the call exits non-zero, or prints no `reason` | not an outcome: the call was malformed or the engine crashed | **HALT.** The block HALTs itself on a non-zero exit; on a missing `reason`, HALT yourself. Fix what stderr names and run the block again |
 
    **The unstaged row.** Log `reason` and `stageReason` verbatim in the DoD file's Step 5. The
    acceptance commit then ships without the row, and `bug-registry-drift` reports it, which is the
@@ -2351,11 +2367,11 @@ standalone.
    # The suffix is keyed on the registry being STAGED, not on the file existing — a story run in
    # a repo that keeps a task registry would otherwise claim a tick it did not make.
    # A GENERAL bug's staged bug-registry row is 7.4's mirror (task 359): it says so, and it is not
-   # 5c's. Only a --bug run of a `bug.{N}` stem: there 7.4 stages the row. In task mode 7.2 has
-   # already written `accepted`, so 7.4 answers `not-a-lifecycle-status` and stages nothing (QA
-   # cycle 3), and on a story, task or story/task-bug stem it stages no bug row at all. A staged
-   # bug registry on any of those runs is something else's and must read as carried, never as a
-   # mirror.
+   # 5c's. Only a --bug run of a `bug.{N}` stem: there 7.4 stages the row. A bug report without
+   # `--bug` stops at the Document-kind block (task 360); the DOC_KIND check below remains for this
+   # block run by hand with a stale kind. On a story, task or story/task-bug stem 7.4 stages no bug
+   # row at all. A staged bug registry on any of those runs is something else's and must read as
+   # carried, never as a mirror.
    BUG_REG=""
    if [ "$DOC_KIND" = "bug" ]; then
      case "$STEM" in

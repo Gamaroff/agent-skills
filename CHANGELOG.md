@@ -83,6 +83,13 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Changed
 
+- **`/finalise` refuses a bug report run without `--bug` at its first block (task 360).** It used to
+  print a hint and run the task DoD: 7.2 wrote `status: accepted`, which is not a bug status, 6a
+  committed and pushed it, and only then did 7.7 refuse. It now HALTs with nothing written.
+  Migration: re-run as `/finalise --bug <path>`, as the HALT says; `develop-bug` already does. Both
+  `registry-tick.js` calls in Step 7.4 also HALT on an unsubstituted document path and on a non-zero
+  engine exit. Before, either one left an empty payload that no table row covered.
+
 - **A story or task finalised on a base branch takes the post-merge docs route (task 357).** Task
   272's route was bug-only: on `develop`, `main` or `master`, a story or task committed
   `status: accepted` straight to the base, which was never a supported route. 6a now commits it on
