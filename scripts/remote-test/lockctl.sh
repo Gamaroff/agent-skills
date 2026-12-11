@@ -18,10 +18,12 @@
 # owner file that cannot be read is never stale: guessing would risk removing a live run's lock. An
 # empty lock directory is held by nobody.
 #
-# Exit codes — take: 0 taken, 10 held (owner on stdout), 11 owner file not written (nothing taken),
-# 12 could not create. release: 0 released or already gone, 20 held by another owner (left alone),
-# 21 could not remove. unlock: 0 removed, 21 could not remove, 30 no lock (or released), 32 not stale (live, unknown or changed hands). prune: 0 done,
-# 40 refused (a lock exists), 41 docker failed (nothing removed), 42 a tag could not be removed.
+# Exit codes — take: 0 taken, 10 held or cannot be read (owner and state on stdout), 11 owner file not
+# written (nothing taken), 12 could not create. release: 0 released or already gone, 20 held by another owner or its owner
+# cannot be read (left alone), 21 could not remove. unlock: 0 removed, 21 could not remove, 30 no lock
+# (or released), 32 not removed (live, unknown, or it changed while being checked). prune: 0 done,
+# 40 refused (a lock is held), 41 docker failed (nothing removed), 42 a tag could not be removed,
+# 43 the locks could not be listed (nothing removed). Every op: 2 bad arguments.
 set -uo pipefail
 
 op=${1:-}
@@ -52,7 +54,7 @@ lock_state() {
 describe() {
   local d start
   d=$(lock_dir "$1")
-  if [ -r "$d/owner" ]; then cat "$d/owner"; else echo "owner=(no owner file)"; fi
+  if [ -r "$d/owner" ]; then cat "$d/owner"; else echo "owner=(no readable owner file)"; fi
   start=$(owner_field "$d/owner" start)
   [[ "$start" =~ ^[0-9]{1,12}$ ]] && echo "age_s=$(($(now) - 10#$start))"
   echo "state=$(lock_state "$1" "$2")"
@@ -91,6 +93,9 @@ case "$op" in
       [ ! -d "$d/owner" ] && ln "$tmp" "$d/owner" 2>/dev/null && exit 0
       [ -e "$d/owner" ] && { describe "$run_dir" "$margin"; exit 10; }
     done
+    # A directory that cannot be searched hides its owner file, so it counts as held, state unknown.
+    # Asked only after every try: one that a release is just removing looks the same for a moment.
+    [ -d "$d" ] && [ ! -x "$d" ] && { describe "$run_dir" "$margin"; exit 10; }
     exit 12
     ;;
   release)
@@ -100,7 +105,7 @@ case "$op" in
     unheld "$d" && exit 0
     held=$(owner_field "$d/owner" token)
     if [ -z "$token" ] || [ "$held" != "$token" ]; then
-      echo "the lock $d is held by another owner; left in place"
+      echo "the lock $d is held by another owner, or its owner cannot be read; left in place"
       exit 20
     fi
     drop_lock "$d" || exit 21
@@ -122,7 +127,7 @@ case "$op" in
     if [ "$state" = stale ]; then
       # Removing is safe only for the owner that was judged.
       if [ "$still" != "$seen" ]; then
-        echo "not removed: the lock changed hands while it was being checked"
+        echo "not removed: the lock changed while it was being checked"
         exit 32
       fi
       drop_lock "$d" || exit 21
@@ -137,11 +142,13 @@ case "$op" in
     [[ "$current" =~ ^agent-skills-test:[A-Za-z0-9._-]+$ ]] || { echo "bad image '$current'" >&2; exit 2; }
     # An empty lock directory is held by nobody, so it does not count. One that cannot be read does.
     locks=$(find "$HOME" -maxdepth 1 -type d -name 'agent-skills-test-*.lock' ! -empty -print)
+    listed=$?
     if [ -n "$locks" ]; then
       echo "not pruning: a run holds a lock, and a run that has built its image but not yet started its container is not visible to docker:"
       printf '%s\n' "$locks"
       exit 40
     fi
+    [ "$listed" -eq 0 ] || { echo "could not list the locks: not pruning, a run may hold one" >&2; exit 43; }
     running=$(docker ps --format '{{.Image}}') || { echo "docker ps failed: not pruning, a tag in use could not be told from an old one" >&2; exit 41; }
     images=$(docker images --format '{{.Repository}}:{{.Tag}}' agent-skills-test) || { echo "docker images failed: not pruning" >&2; exit 41; }
     failed=0

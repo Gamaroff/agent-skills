@@ -204,7 +204,7 @@ if [ "$UNLOCK" = 1 ]; then
   case "$STATUS" in
     0) ;;
     30) echo "  nothing to unlock for this branch." >&2 ;;
-    32) echo "✗ the lock was not removed. A live run's lock is never removed; wait for it, or if its owner file cannot be read remove it by hand: ssh $HOST rm -rf '~/$RUN_DIR.lock'" >&2 ;;
+    32) echo "✗ the lock was not removed. A live run's lock is never removed; wait for it, or if its owner file cannot be read and no run is using it, remove it by hand: ssh $HOST \"chmod u+rwx ~/$RUN_DIR.lock && rm -rf ~/$RUN_DIR.lock\"" >&2 ;;
     *) echo "✗ --unlock failed (status $STATUS)" >&2 ;;
   esac
   exit "$STATUS"
@@ -238,7 +238,7 @@ ssh -o BatchMode=yes "$HOST" 'uptime; docker ps --format "  {{.Names}} {{.Status
 
 # --- the lock: taken before the sync, released by one cleanup on every exit path ----------------
 # The take also creates the run directory. It returns its own verdict by exit status, in this one
-# call: 0 taken, 10 held (the owner on stdout), 11 the owner file could not be written, 12 the
+# call: 0 taken, 10 held or cannot be read (owner and state on stdout), 11 the owner file could not be written, 12 the
 # directory or its lock could not be created; anything else (255: ssh failed) is "could not take the lock",
 # which is neither "held" nor "free".
 EXCLUDES=""
@@ -289,6 +289,13 @@ case "$LOCK_STATUS" in
     LOCK_WHO=$(printf '%s\n' "$LOCK_OUT" | sed -n 's/^owner=//p' | head -n 1)
     LOCK_AGE_TXT=unknown
     [[ "$LOCK_AGE" =~ ^[0-9]+$ ]] && LOCK_AGE_TXT="$((LOCK_AGE / 60))m"
+    if [ "$LOCK_STATE" = unknown ]; then
+      {
+        echo "✗ could not tell whether a run holds the lock ~/$RUN_DIR.lock on $HOST: owner ${LOCK_WHO:-unknown}, age $LOCK_AGE_TXT."
+        echo "  Its owner file or docker could not be read. Try again; if this stays, see what can be read with: npm run test:remote -- --unlock"
+      } >&2
+      exit 1
+    fi
     {
       echo "✗ another run holds the lock ~/$RUN_DIR.lock on $HOST: owner ${LOCK_WHO:-unknown}, age $LOCK_AGE_TXT."
       if [ "$LOCK_STATE" = stale ]; then

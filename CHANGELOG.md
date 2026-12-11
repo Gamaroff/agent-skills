@@ -14,7 +14,9 @@ All notable changes to this project will be documented in this file. Format foll
   `--unlock` remove that file and then the directory only if it is empty, so they do not delete a
   lock taken while they clean up. `--unlock` also checks, just before it removes the file, that the
   owner is still the one it judged stale. An empty `.lock` directory is now held by
-  nobody, and no longer blocks a run or `--prune-images`; it used to need removing by hand. `--reap`
+  nobody, and no longer blocks a run or `--prune-images`; it used to need removing by hand.
+  A run that cannot read the lock now says so, instead of telling you to wait for it to expire.
+  `--prune-images` refuses when the locks cannot be listed. `--reap`
   also removes the temporary files that killed runs left behind, and fails if the directories could
   not be listed or any of them could not be removed, not only the last one. The PreCompact hook's comments and
   docs blamed the kernel for the same fault (bug 21); they now blame `mkdir` itself.

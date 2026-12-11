@@ -260,7 +260,101 @@ Three rounds in a row found a problem in how `unlock` decides that nobody holds 
 
 **Files Modified**: `scripts/remote-test/lockctl.sh`, `scripts/remote-test/run.sh`, `tests/test-remote-runner.test.js` (two tests added), `docs/contributing/testing-remote.md`, `CHANGELOG.md`
 
-**Testing**: the runner test file passes (62 of 62). Five changes to the new code in `lockctl.sh`, made one at a time, each turned a test red. The reviewer's case, a lock directory with mode 000, now gives 32 from `unlock` and 40 from `prune`. `ci:fast` on the LAN server: 9,767 passed, 0 failed, 3 skipped. On the same server, the final script had no double winner in 300 races.
+**Testing**: the runner test file passes (62 of 62). Five changes to the new code in `lockctl.sh`, made one at a time, each turned a test red. The reviewer's case, a lock directory with mode 000, now gives 32 from `unlock` and 40 from `prune`. `ci:fast` on the LAN server: 9,767 passed, 0 failed, 3 skipped. On the same server, the script at this point had no double winner in 300 races. `take` has not changed since.
+
+#### QA Verification (Ready for QA → Closed/Reopened)
+
+**Date**: 2026-12-11
+**Verified by**: develop-bug
+
+**Verification Result**: ⚠️ Reopened. The fourth code review found one more place that read a failure as "none" (Iteration 5).
+
+### Iteration 5
+
+#### Re-Investigation (Reopened → In Progress)
+
+**Date**: 2026-12-11
+
+**CR4-1** (`lockctl.sh`, blocking, low severity): `prune` ignored the exit status of its search for locks. With an unreadable home directory it found no locks, went on, and exited 0, although a run could hold one.
+
+Both scripts were then read from end to end for the same fault. Three messages in `lockctl.sh` named one cause where there can be two: `release` said "held by another owner", and `take` and `unlock` said "no owner file", when the file may only be unreadable; `unlock` said "changed hands" for any change.
+
+#### Fix Implementation (In Progress → Ready for QA)
+
+**Date**: 2026-12-11
+
+**Fix Description**:
+
+- **CR4-1**: `prune` exits 43 and removes nothing when the locks cannot be listed.
+- The three messages now name both causes. No exit code changed for them.
+- The header lists every exit code, including 43 and 2 (bad arguments).
+
+**Files Modified**: `scripts/remote-test/lockctl.sh`, `tests/test-remote-runner.test.js` (one test added, two extended), `docs/contributing/testing-remote.md`, `CHANGELOG.md`
+
+**Testing**: the three tests failed before the change and pass now (63 of 63 in the runner test file). The reviewer's case, an unreadable home directory, now gives 43. `ci:fast` on the LAN server: 9,768 passed, 0 failed, 3 skipped.
+
+#### QA Verification (Ready for QA → Closed/Reopened)
+
+**Date**: 2026-12-11
+**Verified by**: develop-bug
+
+**Verification Result**: ⚠️ Reopened. The fifth code review found a wrong status and message in `take` (Iteration 6). This was the last verify in the loop's limit; the user approved one more round.
+
+### Iteration 6
+
+#### Re-Investigation (Reopened → In Progress)
+
+**Date**: 2026-12-11
+
+**CR5-1** (`lockctl.sh`, blocking, low severity): when the lock directory exists but cannot be searched, `take` exited 12, "could not create". Before this bug's fix it exited 10 with the state unknown. The run was refused either way, so two runs could not share the lock.
+
+**CR5-2** (cleanup): one paragraph of `testing-remote.md` left out the case where the locks cannot be listed.
+
+While fixing CR5-1: for a lock in the unknown state, `run.sh` said that another run holds it and that it will become stale. An unreadable lock never does.
+
+#### Fix Implementation (In Progress → Ready for QA)
+
+**Date**: 2026-12-11
+
+**Fix Description**:
+
+- **CR5-1**: `take` exits 10 with the state unknown for a lock directory that cannot be searched. 12 is kept for one that could not be created or written.
+- `run.sh` says "could not tell whether a run holds the lock" for the unknown state, and points to `--unlock`.
+- **CR5-2**: the paragraph names the case, and the troubleshooting table has a row for the new message.
+
+**Files Modified**: `scripts/remote-test/lockctl.sh`, `scripts/remote-test/run.sh`, `tests/test-remote-runner.test.js` (two tests added), `docs/contributing/testing-remote.md`, `CHANGELOG.md`
+
+**Testing**: both new tests failed before the change and pass now (65 of 65 in the runner test file). `take` was also run against a lock directory with six permission modes, held and empty; each gave the right status. `ci:fast` on the LAN server: 9,770 passed, 0 failed, 3 skipped.
+
+#### QA Verification (Ready for QA → Closed/Reopened)
+
+**Date**: 2026-12-11
+**Verified by**: develop-bug
+
+**Verification Result**: ⚠️ Reopened. The review of Iteration 6 found two low-severity problems (Iteration 7). The user chose to fix both. For the review after that, the user decided that only a finding that could let two runs share a lock, or remove a live run's lock, blocks the close.
+
+### Iteration 7
+
+#### Re-Investigation (Reopened → In Progress)
+
+**Date**: 2026-12-11
+
+**CR6-1** (`lockctl.sh`, blocking, low severity): the CR5-1 check ran inside `take`'s tries. A directory that a release was just removing could pass as one that cannot be searched, so `take` refused a free lock with "state unknown".
+
+**CR6-2** (not blocking): the command that `--unlock` prints for removing a lock by hand fails on a directory that cannot be opened, which is one of the cases it is for.
+
+#### Fix Implementation (In Progress → Ready for QA)
+
+**Date**: 2026-12-11
+
+**Fix Description**:
+
+- **CR6-1**: `take` asks whether the directory can be searched only after every try has failed.
+- **CR6-2**: the printed command, and the one in `testing-remote.md`, restore the directory's permissions before removing it.
+
+**Files Modified**: `scripts/remote-test/lockctl.sh`, `scripts/remote-test/run.sh`, `tests/test-remote-runner.test.js` (one test added, one extended to run the printed command), `docs/contributing/testing-remote.md`
+
+**Testing**: both tests failed before the change and pass now (66 of 66 in the runner test file). On the LAN server, the final script had no double winner in 300 races, and no double holder in 315 takes under load. `ci:fast` on the LAN server: 9,771 passed, 0 failed, 3 skipped.
 
 ---
 
@@ -281,6 +375,15 @@ Three rounds in a row found a problem in how `unlock` decides that nobody holds 
 | 2026-12-11 | Reopened | develop-bug | Verify cycle 3: a missing owner file is not proof of release |
 | 2026-12-11 | In Progress | qa-fix | Iteration 4 started |
 | 2026-12-11 | Ready for QA | qa-fix | CR3-1 to CR3-4 fixed |
+| 2026-12-11 | Reopened | develop-bug | Verify cycle 4: `prune` read a failed search as "no locks" |
+| 2026-12-11 | In Progress | qa-fix | Iteration 5 started |
+| 2026-12-11 | Ready for QA | qa-fix | CR4-1 fixed |
+| 2026-12-11 | Reopened | develop-bug | Verify cycle 5: wrong status from `take`; loop limit reached, the user approved one more round |
+| 2026-12-11 | In Progress | qa-fix | Iteration 6 started |
+| 2026-12-11 | Ready for QA | qa-fix | CR5-1 and CR5-2 fixed |
+| 2026-12-11 | Reopened | develop-bug | Review of Iteration 6: two low-severity findings; the user chose to fix both |
+| 2026-12-11 | In Progress | qa-fix | Iteration 7 started |
+| 2026-12-11 | Ready for QA | qa-fix | CR6-1 and CR6-2 fixed |
 
 ---
 
