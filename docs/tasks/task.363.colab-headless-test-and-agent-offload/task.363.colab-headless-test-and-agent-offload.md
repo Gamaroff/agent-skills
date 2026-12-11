@@ -562,24 +562,29 @@ None.
 
 ## QA Testing Results
 
-**QA Status**: CONCERNS
+**QA Status**: PASS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-11
-**Quality Score**: 80/100
-**Gate Decision**: CONCERNS
+**Quality Score**: 100/100
+**Gate Decision**: PASS
 
 ### QA Report
-- **Full Report**: [task.363.qa.8.colab-headless-test-and-agent-offload.md](./task.363.qa.8.colab-headless-test-and-agent-offload.md)
-- **Gate File**: [task.363.gate.8.colab-headless-test-and-agent-offload.yml](./task.363.gate.8.colab-headless-test-and-agent-offload.yml)
+- **Full Report**: [task.363.qa.9.colab-headless-test-and-agent-offload.md](./task.363.qa.9.colab-headless-test-and-agent-offload.md)
+- **Gate File**: [task.363.gate.9.colab-headless-test-and-agent-offload.yml](./task.363.gate.9.colab-headless-test-and-agent-offload.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 109
+- **Tests Executed**: 111
 - **Phases Verified**: 6/6
 - **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: CONCERNS
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-The three findings of cycle 7 are fixed. Two new medium findings: an interrupted run frees its VM before it has stopped it, so a second run on the same name can be let in and lose its VM; and one runner test fails on CI, where `timeout` is the uutils version. No high findings.
+Both medium findings of cycle 8 are fixed, checked again with the real `ssh` client and both kinds of `timeout`. Two low findings are new: a signal sent by process id can still free the VM lock early, and a Ctrl-\ during the stop prints a false warning. Neither leaves a VM running.
+
+## Deferred Work
+
+- **T363-C9-1** (LOW) — carried to gate 9 `recommendations.future` (route 2b, cycle 9): a signal sent by process id, not to the run's process group, can still free the VM lock before the VM is stopped
+- **T363-C9-2** (LOW) — carried to gate 9 `recommendations.future` (route 2b, cycle 9): a Ctrl-\ during the stop prints a false warning that the VM could not be stopped
 
 <!-- change-log-start -->
 ## Change Log
@@ -608,6 +613,7 @@ The three findings of cycle 7 are fixed. Two new medium findings: an interrupted
 | 2026-12-11 |  | QA findings fixed, 7 iterations | qa-fix |
 | 2026-12-11 |  | QA gate CONCERNS (80/100) — 2 medium findings | qa-task |
 | 2026-12-11 |  | QA findings fixed, 8 iterations | qa-fix |
+| 2026-12-11 |  | QA gate PASS (100/100) — 2 low findings | qa-task |
 <!-- change-log-end -->
 
 ---

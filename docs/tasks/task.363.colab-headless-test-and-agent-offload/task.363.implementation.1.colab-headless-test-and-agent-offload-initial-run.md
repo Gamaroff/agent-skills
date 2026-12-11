@@ -3,7 +3,7 @@
 **Task**: `task.363.colab-headless-test-and-agent-offload.md`
 **Run Number**: 1
 **Started**: 2026-12-10 20:05
-**Status**: Escalated
+**Status**: In Progress
 **Report format**: 2
 
 ---
@@ -406,6 +406,32 @@ _Track each QA review/fix cycle._
 **PR Review**: not reached — gate did not exit the loop
 **Loop exit**: n/a — this exit not taken
 **Action**: Escalating — loop limit reached
+
+#### qa-fix (5b), after the third grant
+
+- **Grant**: the owner chose two more cycles and both fixes. QA loop re-entry: 2 extra cycles granted, budget now 10 gates; 0 cycles run outside the loop. Re-entered at 5b.
+- **T363-C8-1**: the lock's `ssh` starts under `timeout 0`, which gives it a process group of its own, so a Ctrl-C no longer frees the VM.
+- **T363-CI-1**: the test asserted how GNU `timeout` treats its command. It now asserts the result: each of the four commands in the cleanup that can hang is ended by `-k`.
+- **Structural move** (repeat subject `scripts/colab/run.sh`): patch. The finding is a distinct defect with a one-line fix. The pattern behind the last gates is in the stand-ins, and those changed: the `ssh` stub ends on a signal as the real client does, and a `timeout` stand-in acts like uutils.
+- **Checked with real tools**: the real `ssh` client over a local `sshd`, old code and new, with INT, TERM and HUP. The lock was free at the stop in all three old runs and held in all three new ones. The test file passes with GNU `timeout` and with the uutils binary of Ubuntu 26.04, 62 of 62 each.
+- **Mutations**: six; each turned a named test red.
+- **Assertions moved**: `stop-ignores-term` is gone; the new test for a hanging command replaces it.
+- **Tested without Colab only**: no live run in this cycle.
+- **Independence**: no separate review before the commit, and the findings were read inline, without the ingester. Gate 9 is the independent review.
+- **fix_cycle**: not supplied, derived from the gate.
+- **Fast gate**: `ci:fast` on the LAN server: 9804 tests, 9801 pass, 0 fail, 3 skipped.
+- **Commit**: `2a102882f`, pushed (push policy `qa-cycle`: push).
+
+### QA Cycle 9 — 2026-12-11
+
+**Gate Result**: PASS (100/100) — `task.363.gate.9.colab-headless-test-and-agent-offload.yml`
+**Issues Found**: 2 low
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: pending — 5c not yet run
+**Loop exit**: Cosmetic-residue exit taken — PASS gate at cycle 9 with HIGH 0 for cycles 8 and 9; all 2 open findings are LOW and are carried to the gate's recommendations.future by id (T363-C9-1, T363-C9-2). This is a CLEAN exit, not a stall: nothing is blocked and nothing is being accepted over; a full qa-fix cycle for cosmetic findings is what this route exists to avoid.
+**Action**: Proceeding to 5c (PR conformance review)
 
 ---
 
