@@ -19,9 +19,11 @@ worktree_run_key() {
   printf '%s-%s\n' "${slug:-run}" "$hash"
 }
 
-# nested_repositories REPO_ROOT — every git repository inside this one, NUL-separated, with a trailing
-# slash. git lists an untracked one as `name/`, the only untracked entry that ends in a slash, and a
-# tracked one (a submodule) with mode 160000. Returns non-zero when git could not list them.
+# nested_repositories REPO_ROOT — the repositories inside this one that git treats as one entry, NUL-
+# separated, with a trailing slash. An untracked clone is listed as `name/`, the only untracked entry
+# that ends in a slash, and a submodule with mode 160000. A bare repository, and one in a folder that
+# holds tracked files, are ordinary folders to git and are not listed. Returns non-zero when git could
+# not list them.
 nested_repositories() (
   set -o pipefail
   git -C "$1" ls-files -z --others --exclude-standard | while IFS= read -r -d '' name; do
@@ -85,7 +87,9 @@ sync_worktree_to_remote() {
 
   # The tree is synced with --delete and an exclude list built from git's own ignore rules:
   # `--files-from` does not delete stale remote files. A plain --exclude (never --delete-excluded)
-  # protects the remote node_modules and its lockfile hash from --delete.
+  # protects the remote node_modules and its lockfile hash from --delete. `.git` has no leading slash, so
+  # it also leaves out the git data of a repository in a folder that holds tracked files, which git does
+  # not list as one. git cannot track a path with that name in it, so nothing tracked is lost.
   SYNC_EXCLUDES=$(mktemp) || return 1
   unsent_path_patterns "$repo_root" >"$SYNC_EXCLUDES" || {
     rm -f "$SYNC_EXCLUDES"
@@ -94,7 +98,7 @@ sync_worktree_to_remote() {
   }
 
   "${copy[@]}" --delete --exclude-from="$SYNC_EXCLUDES" \
-    --exclude=/.git --exclude=/.env --exclude=/.secrets/ --exclude=node_modules/ \
+    --exclude=.git --exclude=/.env --exclude=/.secrets/ --exclude=node_modules/ \
     "$repo_root/" "$dest/" || {
     rm -f "$SYNC_EXCLUDES"
     echo "✗ rsync of the working tree failed" >&2

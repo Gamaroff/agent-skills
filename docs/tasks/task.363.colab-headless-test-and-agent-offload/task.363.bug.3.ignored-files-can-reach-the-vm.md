@@ -64,6 +64,21 @@ Fail before any rsync when the list cannot be built. Keep the list NUL-separated
 
 **Test** (red with either kind left out): the test above, which now holds an untracked clone, one with an awkward name in a subfolder, and a tracked one.
 
+### Iteration 3 (2026-12-11)
+
+**Reopened because**: iteration 2 claimed too much. git lists an untracked clone and a submodule as one entry, but a bare repository, and a repository in a folder that also holds files tracked here, are ordinary folders to it. Their git data was sent (T363-C4-2).
+
+**Fix**: one rule and a smaller claim.
+
+- The sync leaves out `.git` at any depth. git cannot track a path with that name in it, so nothing tracked is lost.
+- The Colab guide now says what is still sent: a submodule's history, a bare repository, and a file that only the nested repository ignores in a folder where this repository tracks files. The LAN guide points to it.
+
+A search of the disk for repositories was not added: each earlier fix that tried to recognise more of them left another kind out.
+
+**Why a submodule's history is still sent** (T363-C4-3): leaving `modules/` out changes the `rsync` command that `tests/test-remote-runner.test.js` asserts, and success criterion 8 says those assertions do not change.
+
+**Test** (red with the rule reverted): the test above, which now also holds a folder with a tracked file and its own `.git`.
+
 ## Status History
 
 | Date | Status | Changed By | Notes |
@@ -74,3 +89,6 @@ Fail before any rsync when the list cannot be built. Keep the list NUL-separated
 | 2026-12-11 | Reopened | qa-task | task.363.qa.3: ignored files in an untracked nested repository are still sent (T363-C3-1) |
 | 2026-12-11 | In Progress | qa-fix | git does not look inside a nested repository |
 | 2026-12-11 | Ready for QA | qa-fix | Nested repositories are not sent; test extended and mutation-proven |
+| 2026-12-11 | Reopened | qa-task | task.363.qa.4: git data of two kinds of nested repository is still sent (T363-C4-2) |
+| 2026-12-11 | In Progress | qa-fix | git lists only some nested repositories |
+| 2026-12-11 | Ready for QA | qa-fix | .git is left out at any depth, and the guides claim only what holds |

@@ -184,6 +184,7 @@ STATUS=0
 CHILD=""
 WORK_DIR="" # the connection's log, and the two pipes of the VM lock
 MASTER_LOG=""
+ENDPOINT="" # the VM behind a name that other runs can use; empty for a plain run
 
 # made_replacement — true when this run's connection began to make a VM: the CLI does that when the
 # session it is given has ended, and says so in the connection's log. That VM is this run's to stop.
@@ -197,9 +198,12 @@ remote_kill_suite() {
 }
 
 # Stopping the VM: "not found" means it is already gone (the CLI's --rm, or an expired session).
+# It goes by endpoint when this run has read one: the VM may have ended, and another run may have made a
+# new one under the same name. A replacement this run's connection made has only the name.
 stop_session() {
-  local out rc
-  out=$(timeout -k 10s 120 "${COLAB_CLI[@]}" stop -s "$SESSION" </dev/null 2>&1)
+  local out rc target="$SESSION"
+  [ -z "$ENDPOINT" ] || made_replacement || target="$ENDPOINT"
+  out=$(timeout -k 10s 120 "${COLAB_CLI[@]}" stop -s "$target" </dev/null 2>&1)
   rc=$?
   if [ "$rc" -eq 0 ]; then
     echo "▶ stopped Colab session $SESSION" >&2
@@ -208,7 +212,7 @@ stop_session() {
   else
     {
       echo "⚠ could not stop Colab session $SESSION (status $rc)${out:+: $out}"
-      echo "  It may still use compute units. Stop it with: $STOP_CMD"
+      echo "  It may still use compute units. Stop it with: $(printf '%q ' "${COLAB_CLI[@]}" stop -s "$target")"
     } >&2
   fi
   if [ "$rc" -ne 0 ] && { [ "$CREATING" = 1 ] || made_replacement; }; then

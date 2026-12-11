@@ -103,8 +103,9 @@ case "$cmd" in
   stop)
     lockstate stop
     [ "\${STUB_STOP_STATUS:-0}" -eq 0 ] || { echo "[colab] backend error" >&2; exit "$STUB_STOP_STATUS"; }
-    grep -q "^$name " "$db" || { echo "[colab] Session '$name' not found." >&2; exit 1; }
-    grep -v "^$name " "$db" >"$db.next"; mv "$db.next" "$db" ;;
+    # A session's name or its endpoint, as the CLI takes either.
+    grep -qE "^$name | $name\$" "$db" || { echo "[colab] Session '$name' not found." >&2; exit 1; }
+    grep -vE "^$name | $name\$" "$db" >"$db.next"; mv "$db.next" "$db" ;;
 esac
 exit 0
 `,
@@ -140,6 +141,8 @@ case "$*" in
     cat >"${root}/stdin.$$"
     if grep -q '^BOOTSTRAP_SCHEMA_VERSION=' "${root}/stdin.$$"; then log bootstrap; lockstate bootstrap; exit "\${STUB_BOOTSTRAP_STATUS:-0}"; fi
     mv "${root}/stdin.$$" "${root}/suite.sh"; log suite; lockstate suite
+    # STUB_SUITE_REPLACED=NAME: the VM expired under the suite, and another run made one of that name.
+    [ -z "\${STUB_SUITE_REPLACED:-}" ] || echo "$STUB_SUITE_REPLACED ep-of-another-run" >"${store}/default"
     # STUB_SUITE_UNTIL=FILE: the suite runs until FILE exists.
     while [ -n "\${STUB_SUITE_UNTIL:-}" ] && [ ! -e "$STUB_SUITE_UNTIL" ]; do sleep 0.1; done
     if [ -n "\${STUB_SIGNAL_SUITE:-}" ]; then
@@ -554,6 +557,12 @@ test("a failed `colab stop` is reported with the command to run, and keeps the r
     const name = sessionOf(colabCalls(r, "new")[0]);
     assert.ok(r.stderr.includes(`colab stop -s ${name}`), r.stderr);
   }
+  // Under a name that other runs can use, the command names the VM itself.
+  const world = makeWorld(t);
+  seed(world, "mine");
+  const args = ["--session", "mine", "--stop"];
+  const shared = runIn(world, args, { STUB_STOP_STATUS: "1" });
+  assert.match(shared.stderr, /colab stop -s ep-1\b/);
 });
 
 test("a failed bootstrap or connection exits 1 without a suite, and still stops the VM", (t) => {
@@ -778,6 +787,24 @@ test("a VM another run made in place of an expired session is left running, and 
   assert.match(r.stderr, /Another run seems to have made the VM/);
 });
 
+test("a run stops the VM it used, not one another run made under that name since", (t) => {
+  for (const attached of [true, false]) {
+    const world = makeWorld(t);
+    if (attached) seed(world, "mine");
+    const args = ["--session", "mine", ...(attached ? ["--stop"] : [])];
+    const r = runIn(world, args, {
+      STUB_SUITE_REPLACED: "mine",
+      STUB_RUN_STATUS: "255",
+    });
+    assert.equal(r.status, 255, r.stderr);
+    assert.equal(
+      fs.readFileSync(path.join(world.store, "default"), "utf8"),
+      "mine ep-of-another-run\n",
+      `attached=${attached}: ${r.stderr}`,
+    );
+  }
+});
+
 // --- connection ---------------------------------------------------------------------------------
 
 test("exactly one ssh call can reach colab; every other ssh and rsync only uses its socket", (t) => {
@@ -916,6 +943,11 @@ test("no gitignored file is sent, whatever its name, and nothing is sent when gi
   }
   const id = "1".repeat(40);
   git("update-index", "--add", "--cacheinfo", `160000,${id},tracked repo`);
+  // A folder that holds tracked files and a repository of its own: git does not list that one.
+  write("mixed/tracked.txt");
+  git("add", "mixed/tracked.txt");
+  git("init", "-q", "mixed");
+  kept.push("mixed/tracked.txt");
 
   const sync = () => {
     const dest = tmp(t, "colab-runner-dest-");
@@ -936,11 +968,12 @@ test("no gitignored file is sent, whatever its name, and nothing is sent when gi
       .filter((e) => e.isFile())
       .map((e) => path.relative(dest, path.join(e.parentPath, e.name)))
       .filter((f) => !f.startsWith(`.git${path.sep}`));
-    return { ...r, sent: sent.sort() };
+    return { ...r, dest, sent: sent.sort() };
   };
   const ok = sync();
   assert.equal(ok.status, 0, ok.stderr);
   assert.deepEqual(ok.sent, [".gitignore", ...kept].sort());
+  assert.ok(fs.existsSync(path.join(ok.dest, ".git", "HEAD")));
 
   fs.writeFileSync(path.join(repo, ".git", "index"), "garbage");
   const broken = sync();

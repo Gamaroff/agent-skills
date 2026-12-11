@@ -4,7 +4,7 @@
 **Bug ID**: TASK-363-BUG-2
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Closed
+**Status**: Ready for QA
 **Found By**: QA Engineer (code review CR-2)
 **Date Found**: 2026-12-11
 
@@ -73,6 +73,20 @@ Let one run at a time find or create a shared session, and claim a new VM only w
 - `a run that made a named VM and is then refused it leaves it to the run that has it`
 - `a VM the CLI made in place of an expired session is stopped, however the run ends after that`
 
+### Iteration 3 (2026-12-11)
+
+**Reopened because**: the final stop went by name. When the VM expired during the suite and another run made one under that name, this run stopped the other run's VM (T363-C4-1).
+
+**Fix** (`scripts/colab/run.sh`): `stop_session` stops the endpoint this run recorded. It goes by name only when there is no recorded endpoint (a plain run, whose name nobody shares, or a create that was cut off) or when this run's own connection made a replacement, which has only the name. The command printed after a failed stop names the same target.
+
+**Tests** (each red with its fix reverted):
+
+- `a run stops the VM it used, not one another run made under that name since`
+- `a failed colab stop is reported with the command to run, and keeps the run's status`, extended to a shared name
+- The other direction: with the endpoint always used, `a VM the CLI made in place of an expired session is stopped, however the run ends after that` goes red
+
+**Known limit**: tested offline only. The expiry was played by a stub.
+
 ## Status History
 
 | Date | Status | Changed By | Notes |
@@ -84,3 +98,6 @@ Let one run at a time find or create a shared session, and claim a new VM only w
 | 2026-12-11 | In Progress | qa-fix | Root cause found |
 | 2026-12-11 | Ready for QA | qa-fix | Fixed, tests added and mutation-proven |
 | 2026-12-11 | Closed | qa-task | Verified by task.363.qa.3.colab-headless-test-and-agent-offload.md |
+| 2026-12-11 | Reopened | qa-task | task.363.qa.4: the final stop goes by name and can end another run's VM (T363-C4-1) |
+| 2026-12-11 | In Progress | qa-fix | The final stop went by name |
+| 2026-12-11 | Ready for QA | qa-fix | The stop goes by the recorded endpoint; tests added and mutation-proven |
