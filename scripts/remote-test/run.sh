@@ -32,6 +32,8 @@ set -uo pipefail
 REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 # shellcheck source=scripts/remote-test/server-lib.sh
 source "$REPO_ROOT/scripts/remote-test/server-lib.sh"
+# shellcheck source=scripts/lib/sync-worktree.sh
+source "$REPO_ROOT/scripts/lib/sync-worktree.sh"
 
 HOST="${TEST_REMOTE_HOST:-ci@192.168.1.249}"
 # Empty until the scripts are known: the default depends on them (see below).
@@ -175,16 +177,8 @@ REAP_SCRIPT
 fi
 
 # --- per-branch directory ---------------------------------------------------------------------
-# The key is a readable slug plus a hash of the full identity, so "feature/foo" and "feature-foo",
-# or two long names with one 50-character prefix, never share a directory. A detached HEAD prints
-# the literal "HEAD" with exit 0, so it is keyed on the commit instead.
-BRANCH=$(git -C "$REPO_ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || echo detached)
-if [ "$BRANCH" = "HEAD" ] || [ "$BRANCH" = "detached" ]; then
-  BRANCH="detached-$(git -C "$REPO_ROOT" rev-parse --short=12 HEAD 2>/dev/null || echo unknown)"
-fi
-SLUG=$(printf '%s' "$BRANCH" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//' | cut -c1-40)
-BRANCH_HASH=$(printf '%s' "$BRANCH" | sha256sum | cut -c1-8)
-RUN_DIR="agent-skills-test-${SLUG:-run}-${BRANCH_HASH}"
+# Keyed on the branch, or on the commit when detached (worktree_run_key in sync-worktree.sh).
+RUN_DIR="agent-skills-test-$(worktree_run_key "$REPO_ROOT")"
 
 # --- --unlock and --prune-images: one lockctl call on the server, then done --------------------
 # lockctl.sh travels on ssh stdin (`bash -s -- <op> ...`). Its exit codes are listed in its header.
@@ -232,7 +226,6 @@ ssh -o BatchMode=yes "$HOST" 'uptime; docker ps --format "  {{.Names}} {{.Status
 # call: 0 taken, 10 held (the owner on stdout), 11 the owner file could not be written, 12 the
 # directory could not be created; anything else (255: ssh failed) is "could not take the lock",
 # which is neither "held" nor "free".
-EXCLUDES=""
 LOCK_TOKEN="$(hostname -s 2>/dev/null | tr -c 'A-Za-z0-9._-' '-')-$$-$(date +%s)"
 LOCK_HELD=0
 RUN_STARTED=0
@@ -262,7 +255,7 @@ kill_remote_container() {
 # One cleanup, installed once: a second `trap` on the same signal replaces the first. It runs after a
 # normal exit, a failure and Ctrl-C or a TERM (the signal handler below turns those into `exit 130`).
 cleanup() {
-  [ -z "$EXCLUDES" ] || rm -f "$EXCLUDES"
+  [ -z "$SYNC_EXCLUDES" ] || rm -f "$SYNC_EXCLUDES"
   if [ "$SIGNALLED" = 1 ] && [ "$RUN_STARTED" = 1 ]; then kill_remote_container; fi
   release_lock
 }
@@ -301,67 +294,8 @@ trap cleanup EXIT
 trap 'SIGNALLED=1; exit 130' INT TERM
 
 # --- sync: the tree as git sees it ------------------------------------------------------------
-# `--files-from` does not delete stale remote files, so the tree is synced with --delete and an
-# exclude list built from git's own ignore rules. A plain --exclude (never --delete-excluded)
-# protects the remote node_modules and its lockfile hash from --delete.
-EXCLUDES=$(mktemp)
-# Each path is anchored with a leading `/`: git prints paths relative to the root, and an unanchored
-# rsync pattern matches at ANY depth, so `.claude/state/` also dropped the tracked eval fixture
-# evals/**/replay/.claude/state/ and the 01-create-branch replay went red on the server only.
-git -C "$REPO_ROOT" ls-files -z --others --ignored --exclude-standard --directory | tr '\0' '\n' | sed 's#^#/#' >"$EXCLUDES"
-
-
-rsync -a --delete --exclude-from="$EXCLUDES" \
-  --exclude=/.git --exclude=/.env --exclude=/.secrets/ --exclude=node_modules/ \
-  "$REPO_ROOT/" "$HOST:$RUN_DIR/" || {
-  echo "✗ rsync of the working tree failed" >&2
-  exit 1
-}
-
-# .git travels separately, so the history-backed replay test runs.
-if [ -d "$REPO_ROOT/.git" ]; then
-  rsync -a --delete "$REPO_ROOT/.git/" "$HOST:$RUN_DIR/.git/" || {
-    echo "✗ rsync of .git failed" >&2
-    exit 1
-  }
-elif [ -f "$REPO_ROOT/.git" ]; then
-  # A linked worktree: .git is a file ("gitdir: <common>/worktrees/<name>"), so there is nothing to
-  # sync under that name, and the server's `npm ci` then ran `prepare` (`git config core.hooksPath`)
-  # in a tree with no .git, which exits 128. The server gets a real .git instead: the repository's
-  # common git directory, which holds the objects and refs, with the two files that are per worktree
-  # laid over it. The common directory's own HEAD and index belong to the main checkout, so a copy
-  # of it alone would read the wrong commit. `worktrees/` is left out: it is the other worktrees'
-  # administrative state, and nothing on the server needs it.
-  WT_GIT_DIR=$(git -C "$REPO_ROOT" rev-parse --absolute-git-dir 2>/dev/null) || WT_GIT_DIR=""
-  COMMON_REL=$(git -C "$REPO_ROOT" rev-parse --git-common-dir 2>/dev/null) || COMMON_REL=""
-  # --git-common-dir prints a path relative to the directory git ran in when it is not absolute.
-  GIT_COMMON=""
-  if [ -n "$COMMON_REL" ]; then
-    case "$COMMON_REL" in
-      /*) GIT_COMMON=$(cd "$COMMON_REL" 2>/dev/null && pwd -P) ;;
-      *) GIT_COMMON=$(cd "$REPO_ROOT/$COMMON_REL" 2>/dev/null && pwd -P) ;;
-    esac
-  fi
-  if [ -z "$WT_GIT_DIR" ] || [ ! -f "$WT_GIT_DIR/HEAD" ] || [ -z "$GIT_COMMON" ] || [ ! -d "$GIT_COMMON/objects" ]; then
-    echo "✗ $REPO_ROOT/.git is a file (a linked worktree) but its git directories could not be resolved; not syncing" >&2
-    exit 1
-  fi
-  rsync -a --delete --exclude=/worktrees/ --exclude=/HEAD --exclude=/index \
-    "$GIT_COMMON/" "$HOST:$RUN_DIR/.git/" || {
-    echo "✗ rsync of the common git directory failed" >&2
-    exit 1
-  }
-  # A new worktree has an index once its checkout finishes; a half-made one has none yet.
-  WT_FILES=("$WT_GIT_DIR/HEAD")
-  [ -f "$WT_GIT_DIR/index" ] && WT_FILES+=("$WT_GIT_DIR/index")
-  rsync -a "${WT_FILES[@]}" "$HOST:$RUN_DIR/.git/" || {
-    echo "✗ rsync of the worktree's HEAD and index failed" >&2
-    exit 1
-  }
-  echo "▶ linked worktree: synced the common git directory with this worktree's HEAD and index"
-else
-  echo "⚠ $REPO_ROOT has no .git: history is not synced, so history-backed tests may fail or skip remotely."
-fi
+# The rules (what is excluded, and how a linked worktree's .git travels) live in the shared helper.
+sync_worktree_to_remote "$REPO_ROOT" "$HOST:$RUN_DIR" || exit 1
 
 # --- image: built on the server on first use, tagged by a hash of the Dockerfile --------------
 ssh -o BatchMode=yes "$HOST" "touch \"\$HOME/$RUN_DIR\" && { docker image inspect $IMAGE >/dev/null 2>&1 || docker build -q -t $IMAGE \"\$HOME/$RUN_DIR/scripts/remote-test\" >/dev/null; }" || {

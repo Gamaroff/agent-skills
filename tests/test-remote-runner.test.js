@@ -110,11 +110,12 @@ function run(t, args, env = {}) {
 function makeRepo(t) {
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), "remote-runner-repo-"));
   t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
-  fs.cpSync(
-    path.join(REPO_ROOT, "scripts", "remote-test"),
-    path.join(repo, "scripts", "remote-test"),
-    { recursive: true },
-  );
+  for (const dir of ["remote-test", "lib"])
+    fs.cpSync(
+      path.join(REPO_ROOT, "scripts", dir),
+      path.join(repo, "scripts", dir),
+      { recursive: true },
+    );
   const git = (...a) =>
     spawnSync(
       "git",
