@@ -46,8 +46,8 @@ All notable changes to this project will be documented in this file. Format foll
   loud and never falls back to a local run. The working-tree and linked-worktree `.git` sync of
   `npm run test:remote` moved to `scripts/lib/sync-worktree.sh`, which both routes now use. Two things
   change for `npm run test:remote`: it stops when git cannot list the ignored files, and it no longer
-  sends repositories nested inside this one, or any nested `.git`. Usage and what leaves your machine:
-  `docs/contributing/testing-colab.md`.
+  sends the files of an untracked clone, a worktree or a submodule inside this one, or any nested
+  `.git`. Usage, and what still leaves your machine: `docs/contributing/testing-colab.md`.
 
 - **`/finalise` on an already-merged PR: reading 2 on the merge commit, and the body rung confirms
   the item's own merged PR (task 357).** Both were HALTs before. `resolve-pr-number.sh`'s body rung

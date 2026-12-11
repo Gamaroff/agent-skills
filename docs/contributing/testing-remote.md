@@ -36,7 +36,7 @@ Use the route whenever the server is up. Run locally (`TEST_LOCAL=1`) only when 
 ## What happens
 
 1. A probe checks that the server answers and has `rsync` and a working `docker`.
-2. The run takes a lock, `~/agent-skills-test-<branch-slug>-<hash>.lock`, then syncs the tree to `~/agent-skills-test-<branch-slug>-<hash>/` on the server (the hash is of the full branch name, or of the commit when detached, so two branches never share a directory): tracked files plus untracked files git does not ignore. Gitignored paths, `.env` and `.secrets/` are not sent (when git cannot list the ignored paths, nothing is), nor are the files of an untracked clone, a worktree or a submodule inside this one (the limits are in [`testing-colab.md`](./testing-colab.md), which uses the same sync), and `node_modules/` is installed on the server.
+2. The run takes a lock, `~/agent-skills-test-<branch-slug>-<hash>.lock`, then syncs the tree to `~/agent-skills-test-<branch-slug>-<hash>/` on the server (the hash is of the full branch name, or of the commit when detached, so two branches never share a directory): tracked files plus untracked files git does not ignore. Gitignored paths, `.env` and `.secrets/` are not sent (when git cannot list the ignored paths, nothing is), nor are the files of an untracked clone, a worktree or a submodule inside this one, or any nested `.git` (the limits are in [`testing-colab.md`](./testing-colab.md), which uses the same sync), and `node_modules/` is installed on the server.
 3. `.git` is synced separately so history-backed tests run. In a linked worktree `.git` is a file, so the route syncs the repository's common git directory (the one that holds the objects and refs) instead, and lays this worktree's own `HEAD` and `index` over it: the common directory's own `HEAD` and `index` belong to the main checkout, and a copy of them would run the tests against the wrong commit. The other worktrees' state (`worktrees/`) is not sent. A linked worktree therefore runs the same way as a normal checkout, `npm ci`'s `prepare` hook included. Not handled: a bare main repository (its `core.bare = true` config travels with the common directory).
 4. A container built from `scripts/remote-test/Dockerfile` (a `node:22-trixie` base with `python3-yaml`, `gawk`, `mawk`, `zsh`, `jq`, `git`, `rsync` and `shellcheck`) runs `npm ci` when `package-lock.json` changed, then each script in order. It runs as your UID at `--cpu-shares 128`, named after the run directory.
 
@@ -48,8 +48,6 @@ Use the route whenever the server is up. Run locally (`TEST_LOCAL=1`) only when 
 The remote run is a clean-checkout run: the gitignored `.agents/skills` symlink is absent there. A test that passes locally and fails remotely because of that symlink is a real finding, not a route bug (see [traps](./traps.md)).
 
 ## It syncs the tree as it is
-
-Gitignored files are not sent, and the run stops before the sync when git cannot list them. For a git repository inside this one, the files of an untracked clone, a worktree or a submodule are not sent, and neither is any nested `.git`.
 
 Uncommitted edits travel to the server with everything else. If another session edits the same checkout, its half-finished work can fail bundle-freshness tests remotely. For a verdict on committed work, run the route from a clean clone of the branch.
 

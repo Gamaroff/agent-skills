@@ -122,7 +122,7 @@ flowchart TD
     SyncHelper["scripts/lib/sync-worktree.sh<br/>(anchored gitignore + worktree .git)"]
     Mux["OpenSSH ControlMaster<br/>(per-run socket /tmp/cm-colab-PID-SESSIONHASH -> ProxyCommand colab ssh --proxy-mode)"]
     Teardown{"--stop or auto-created<br/>without --keep?"}
-    StopVM["Close ControlMaster + colab stop -s SESSION"]
+    StopVM["colab stop -s ENDPOINT, then close ControlMaster"]
   end
 
   subgraph Remote["Google Colab CPU VM (/content)"]
@@ -155,8 +155,8 @@ Architectural assumptions: OpenSSH `ControlMaster` multiplexes bootstrap, `rsync
 - **One connection carries the `ProxyCommand` (review 2):** `run.sh` opens the master once (`ssh -f -N -M -o ControlPersist=5m -o "ProxyCommand=colab … ssh --proxy-mode -s <name>"`). Every later `ssh` and `rsync -e` call uses the same `ControlPath` with `-o ControlMaster=no -o ProxyCommand=false`. A dead master then fails the call with `255`. Without this, each call could reconnect by itself, and `colab ssh --proxy-mode -s NAME` **creates a new VM when `NAME` is missing** (`_select_proxy_session` in `colab_cli/commands/ssh.py`).
 - **The key goes to `ssh` as well as to `colab`:** `colab ssh --proxy-mode -i KEY` only sends the public key in a header. The outer `ssh` needs `-i KEY -o IdentitiesOnly=yes` too, or a key outside the default names is never offered. `-o BatchMode=yes` makes a locked key fail instead of prompting.
 - **Session lifecycle defaults (`--stop` vs `--keep`):**
-  - **Plain run:** a throwaway session with a **unique name** (`colab-as-<slug>-<hash>-<pid>`), so two runs on one branch never share a VM. It is stopped (`colab stop -s <name>`) in the cleanup trap, so a run behaves like `colab run`. Its master also passes `--rm`, which stops the VM when the connection closes: the backstop for a runner that was killed outright (bounded by the run's timeout plus `ControlPersist=5m`).
-  - **`--keep`:** a **stable name** (`colab-as-<slug>-<hash>`), created or attached to, and left running for fast repeat runs (reusing `/usr/local` tools and `node_modules/.lock-hash`). The run prints the `colab stop -s <name>` command at the end. Never passes `--rm`.
+  - **Plain run:** a throwaway session with a **unique name** (`colab-as-<slug>-<hash>-<pid>`), so two runs on one branch never share a VM. It is stopped in the cleanup trap by its endpoint (`colab stop -s <endpoint>`; by name only when the CLI has not stored an endpoint), so a run behaves like `colab run`. Its master also passes `--rm`, which stops the VM when the connection closes: the backstop for a runner that was killed outright (bounded by the run's timeout plus `ControlPersist=5m`).
+  - **`--keep`:** a **stable name** (`colab-as-<slug>-<hash>`), created or attached to, and left running for fast repeat runs (reusing `/usr/local` tools and `node_modules/.lock-hash`). The run prints the `colab stop -s <endpoint>` command at the end. Never passes `--rm`.
   - **`--session NAME`:** attaches when `NAME` is running and leaves it running unless `--stop` is passed; creates it as a run-owned session when it is absent.
   - **VM lock:** a run takes `flock -n` on the VM's `/var/lib/agent-skills-colab/run.lock` before the bootstrap and holds it until it ends, so a second run on that session exits `1` before it changes anything. The kernel releases the lock when the run's connection closes, so there is no stale lock to clear. A suite whose run lost its connection also counts as busy. `--stop` applies only once the run holds the lock.
   - **Name lock:** runs that share a session name find or create the session one at a time, under a local `flock` held until the run has the VM.
@@ -200,9 +200,9 @@ Architectural assumptions: OpenSSH `ControlMaster` multiplexes bootstrap, `rsync
 
 ## 5. Breaking Changes
 
-No flag, argument or exit code of `scripts/remote-test/run.sh` changes, and the assertions of `tests/test-remote-runner.test.js` are the same. The shared helper does change what `npm run test:remote` sends (QA cycles 2 and 3):
+No flag, argument or exit code of `scripts/remote-test/run.sh` changes, and the assertions of `tests/test-remote-runner.test.js` are the same. The shared helper does change what `npm run test:remote` sends (QA cycles 2 to 4):
 
-- It stops before the sync when git cannot list the ignored files. Before, it sent the tree with every ignored file in it.
+- It stops before the sync when git cannot list the ignored files. Before, it sent the tree with its ignored files in it, except `.env`, `.secrets/` and `node_modules/`, which were always left out.
 - It no longer sends the files of a git repository inside this one (an untracked clone, a worktree, a submodule), or any nested `.git`.
 
 ---
@@ -345,6 +345,7 @@ No flag, argument or exit code of `scripts/remote-test/run.sh` changes, and the 
 10. ✅ `AGENTS.md` — Document `npm run test:colab` alongside `npm run test:remote` for off-LAN / cloud agent verification.
 11. ✅ `docs/architecture/concepts/tech-stack.md` — List the Colab route under "Infrastructure and CI".
 12. ✅ `CHANGELOG.md` — Record `task 363` under `[Unreleased]`.
+13. ✅ `docs/contributing/testing-remote.md` — State the two changes to what `npm run test:remote` sends (section 5).
 
 ### Files to Delete
 
@@ -362,7 +363,7 @@ None.
 - [x] Stub `colab`, `ssh`, and `rsync` in a per-test temp directory (`t.after` cleanup) recording every argv invocation and simulating exit codes `0`, `1`, `124`, and `255`.
 - [x] Assert `--run 'x;y'`, `--run '-bad'`, `--timeout-min 0`, and `--timeout-min 08` / over-long digits are handled safely (invalid names/bounds exit `2` before invoking `colab` or `ssh`; leading-zero `08` parsed as decimal `8`, never octal error).
 - [x] Assert missing `id_ed25519`/`id_ecdsa` (when only `id_rsa` exists) exits `2` naming `ssh-keygen -t ed25519`.
-- [x] Assert auto-created session runs `colab stop -s <session>` on both green (`0`) and red (`1`/`124`) runs, while `--keep` and pre-existing sessions skip `colab stop` unless `--stop` is passed.
+- [x] Assert auto-created session runs `colab stop -s <endpoint>` on both green (`0`) and red (`1`/`124`) runs, while `--keep` and pre-existing sessions skip `colab stop` unless `--stop` is passed.
 
 **Command**: `CI=true command node --test tests/test-colab-runner.test.js tests/test-remote-runner.test.js`
 
@@ -370,7 +371,7 @@ None.
 - [x] Assert two runs with different `--session` values record different `ControlPath=` values in the stubbed `ssh` argv, and a `--colab-config` path containing a space reaches the master's `ProxyCommand` intact.
 - [x] Assert exactly one recorded `ssh` call carries a `colab` `ProxyCommand`, and every other `ssh` and `rsync -e` call carries `ProxyCommand=false`.
 - [x] Assert `--identity KEY` appears as `-i KEY` on the master `ssh` call, not only inside its `ProxyCommand`.
-- [x] Assert a `TERM` sent while the stubbed `colab new` is still running leads to `colab stop -s <session>`.
+- [x] Assert a `TERM` sent while the stubbed `colab new` is still running leads to a `colab stop` of the VM it made.
 - [x] Assert a failing `colab whoami` exits `1` before `colab new`, with a `colab sessions` stub that exits `0`.
 - [x] Assert two plain runs on one branch use different session names, two `--keep` runs use the same one, and `--rm` appears only for the plain run.
 - [x] Assert a busy existing session exits `1` with no `rsync` call, and an attached session that is gone at connect time exits `1` and is stopped if the CLI recreated it.
@@ -545,6 +546,7 @@ None.
 
 - One OpenSSH master carries the `ProxyCommand`. Every other `ssh` and `rsync` call can only use its socket, so none of them can create a VM.
 - The run marks the VM as its own before it calls `colab new`, so a signal during the create still stops it.
+- A run stops its VM by endpoint, not by session name as first built, because another VM can take the name (changed in QA cycle 4).
 - Any run that leaves a VM running says so and prints the stop command, also when it fails early.
 - A "not found" answer from `colab stop` is not read as "already stopped", as Phase 3 first planned. The CLI also gives it when its list misses a running VM, so the run asks again and then prints the stop command (changed in QA cycle 7).
 - The suite script reaches the VM over stdin, so no command line needs remote quoting.
@@ -555,7 +557,7 @@ None.
 - Four mutations of `run.sh` each turned a named test red: the three in Success Criteria, and one for the "still running" notice.
 - `ci:fast` and `eval:all`: exit 0 on the LAN server and on Colab.
 - Live Colab runs: green, deliberate red (uid 1001), two in parallel, and cold then warm `--keep`. Details: the implementation report, "Acceptance Runs".
-- What the live runs cover: the four acceptance runs used the first version, and the last live check used the code of `be573dc61` (QA cycle 1). The fixes of cycles 2 to 8 changed `run.sh`, `colab-lib.sh` and `sync-worktree.sh` and were tested without Colab only.
+- What the live runs cover: the four acceptance runs used the first version. One plain run used the final scripts (commit `fefa1e4e9`, `--run validate:all`): exit 0, and the VM was stopped by its endpoint. The other paths that cycles 2 to 8 changed in `run.sh`, `colab-lib.sh` and `sync-worktree.sh`, such as a lost session, a replacement VM, the lock and an interrupt, were tested without Colab only.
 - Warm bootstrap: the skip took 16 to 23 ms in five runs, against a target of 2 s. That is the script alone, in a container on the LAN server, not on a Colab VM. On Colab only the whole warm run was timed: 34 s.
 
 **Deferred Work**:
@@ -590,10 +592,6 @@ The PR review's five findings are answered, and no script or test changed since 
 
 - **T363-C9-1** (LOW) — carried to gate 9 `recommendations.future` (route 2b, cycle 9): a signal sent by process id, not to the run's process group, can still free the VM lock before the VM is stopped
 - **T363-C9-2** (LOW) — carried to gate 9 `recommendations.future` (route 2b, cycle 9): a Ctrl-\ during the stop prints a false warning that the VM could not be stopped
-- **T363-C10-1** (LOW) — carried to gate 10 `recommendations.future` (route 2b, cycle 10): section 5 is too broad about which ignored files `test:remote` used to send
-- **T363-C10-2** (LOW) — carried to gate 10 `recommendations.future` (route 2b, cycle 10): section 5 names QA cycles 2 and 3 where the changes came in cycles 2 to 4
-- **T363-C10-3** (LOW) — carried to gate 10 `recommendations.future` (route 2b, cycle 10): the changelog entry is too broad about nested repositories
-- **T363-C10-4** (LOW) — carried to gate 10 `recommendations.future` (route 2b, cycle 10): a paragraph of the LAN guide repeats its step 2
 
 <!-- change-log-start -->
 ## Change Log
@@ -625,6 +623,7 @@ The PR review's five findings are answered, and no script or test changed since 
 | 2026-12-11 |  | QA gate PASS (100/100) — 2 low findings | qa-task |
 | 2026-12-11 |  | PR review findings fixed, 9 iterations | qa-fix |
 | 2026-12-11 |  | QA gate PASS (100/100) — 4 low findings | qa-task |
+| 2026-12-11 |  | PR review 2 and gate 10 findings fixed, stop by endpoint shown on live Colab, 10 iterations | qa-fix |
 <!-- change-log-end -->
 
 ---
