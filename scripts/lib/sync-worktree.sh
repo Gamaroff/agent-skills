@@ -19,7 +19,35 @@ worktree_run_key() {
   printf '%s-%s\n' "${slug:-run}" "$hash"
 }
 
-# The exclude file of a sync in progress. A signal ends the caller before the function can remove the
+# ignored_path_patterns REPO_ROOT
+#
+# Prints an rsync pattern for every gitignored path, one per line. Returns non-zero when git could not
+# list them: an empty list then means "could not look", and a sync would send every ignored file.
+#
+# Each path is anchored with a leading `/`: git prints paths relative to the root, and an unanchored
+# rsync pattern matches at ANY depth, so `.claude/state/` also dropped the tracked eval fixture
+# evals/**/replay/.claude/state/ and the 01-create-branch replay went red on the server only.
+ignored_path_patterns() (
+  set -o pipefail
+  bs='\'
+  git -C "$1" ls-files -z --others --ignored --exclude-standard --directory | while IFS= read -r -d '' name; do
+    case "$name" in
+      # A wildcard in a name must match only itself. rsync reads `\` as an escape only in a pattern that
+      # holds a wildcard, so a name without one is left as it is. A line end would split the pattern in
+      # two; `?` matches it.
+      *[*?[$'\n\r']*)
+        name=${name//"$bs"/"$bs$bs"}
+        name=${name//"*"/"$bs*"}
+        name=${name//"?"/"$bs?"}
+        name=${name//"["/"${bs}["}
+        name=${name//[$'\n\r']/"?"}
+        ;;
+    esac
+    printf '/%s\n' "$name" || exit 1
+  done
+)
+
+# The exclude file of a sync in progress.A signal ends the caller before the function can remove the
 # file, so the caller's own cleanup removes whatever this names.
 SYNC_EXCLUDES=""
 
@@ -42,10 +70,11 @@ sync_worktree_to_remote() {
   # `--files-from` does not delete stale remote files. A plain --exclude (never --delete-excluded)
   # protects the remote node_modules and its lockfile hash from --delete.
   SYNC_EXCLUDES=$(mktemp) || return 1
-  # Each path is anchored with a leading `/`: git prints paths relative to the root, and an unanchored
-  # rsync pattern matches at ANY depth, so `.claude/state/` also dropped the tracked eval fixture
-  # evals/**/replay/.claude/state/ and the 01-create-branch replay went red on the server only.
-  git -C "$repo_root" ls-files -z --others --ignored --exclude-standard --directory | tr '\0' '\n' | sed 's#^#/#' >"$SYNC_EXCLUDES"
+  ignored_path_patterns "$repo_root" >"$SYNC_EXCLUDES" || {
+    rm -f "$SYNC_EXCLUDES"
+    echo "✗ could not list the gitignored files, so nothing was sent" >&2
+    return 1
+  }
 
   "${copy[@]}" --delete --exclude-from="$SYNC_EXCLUDES" \
     --exclude=/.git --exclude=/.env --exclude=/.secrets/ --exclude=node_modules/ \

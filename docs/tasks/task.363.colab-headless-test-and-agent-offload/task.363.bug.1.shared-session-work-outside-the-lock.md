@@ -4,7 +4,7 @@
 **Bug ID**: TASK-363-BUG-1
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer (code review CR-1 and CR-3)
 **Date Found**: 2026-12-11
 
@@ -64,3 +64,4 @@ The first pair also found a defect: the refused run printed a command that would
 | 2026-12-11 | New | qa-task | Found in QA cycle 1 |
 | 2026-12-11 | In Progress | qa-fix | Root cause found |
 | 2026-12-11 | Ready for QA | qa-fix | One lock for the whole run; tests added |
+| 2026-12-11 | Closed | qa-task | Verified by task.363.qa.2.colab-headless-test-and-agent-offload.md |

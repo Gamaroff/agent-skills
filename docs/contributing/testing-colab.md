@@ -56,7 +56,7 @@ The whole tree goes to a Google VM, so check this list before the first run:
 - Untracked files that git does not ignore.
 - **All of `.git`**: every local branch and commit, including ones you never pushed.
 
-Gitignored paths, `.env` and `.secrets/` are not sent. Nothing is read back but the output. The VM's disk is discarded when it stops.
+Gitignored paths, `.env` and `.secrets/` are not sent, and when git cannot list the ignored paths the run stops before it sends anything. Nothing is read back but the output. The VM's disk is discarded when it stops.
 
 ## Which VM a run uses, and who stops it
 
@@ -73,7 +73,7 @@ Gitignored paths, `.env` and `.secrets/` are not sent. Nothing is read back but 
 - A run holds its VM from before the setup until it ends. Another run on that session is refused before it sends anything, and it never stops the VM, even with `--stop`.
 - Runs that start together with one `--session` name or on one branch with `--keep` make one VM: the second waits until the first holds it, and is then refused. This needs `flock` on your machine. Linux has it; macOS does not, so start such runs one after the other there.
 - An idle session expires. A run that finds its session gone exits 1 and says so; run it again.
-- If only the runner is killed (`kill -9`), its SSH connection stays behind, closes about five minutes after the suite ends, and stops a throwaway VM as it goes.
+- If only the runner is killed (`kill -9`), its SSH connection stays behind, closes about five minutes after the suite ends, and stops the VM of a plain run as it goes. A VM made with `--session` or `--keep` stays up: stop it yourself.
 - **After a power loss or a crash of your machine nothing is left to stop the VM.** It runs until Colab ends it for being idle. Check `colab sessions` and stop it yourself.
 
 ## Parallel runs
@@ -110,6 +110,7 @@ To change the toolchain, edit `scripts/colab/bootstrap.sh` and raise `BOOTSTRAP_
 | `could not connect`, with `HTTP 429`          | The VM has too many open SSH connections. On a kept VM, close them all with `colab ssh --force -s NAME`.  |
 | `could not create a Colab session`            | The account has reached its VM limit or has no compute units left. Look at `colab sessions`.              |
 | `another run is using`                        | Another run holds that session. Wait, or leave out `--session` and `--keep` to get a VM of your own.       |
+| `could not list the gitignored files`         | Git failed in this checkout; its own message is on the line above. Repair it (`git status` shows the same error) and run again. |
 | `could not stop Colab session`                | Run the command the message gives. It may still be using compute units.                                   |
 | A session listed as `[?]`                     | It belongs to another `--colab-config` file, or its creation was cut off. Stop it: `colab stop -s ENDPOINT`. |
 | Exit 124                                      | Raise `--timeout-min`, or look for a hung test.                                                           |

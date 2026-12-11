@@ -81,6 +81,7 @@ function makeWorld(t) {
     `${LOG_FN(log)}${LOCK_FN(lock)}log colab "$@"
 db="${store}/default"
 if [ "$1" = --config ]; then db="${store}/$(basename "$2")"; shift 2; fi
+[ "$db" != "${store}/sessions.json" ] || db="${store}/default" # the CLI's own default file
 touch "$db"
 cmd="$1"; shift
 name=""
@@ -89,6 +90,7 @@ case "$cmd" in
   whoami) echo "someone@example.com"; exit "\${STUB_WHOAMI_STATUS:-0}" ;;
   sessions)
     n=$(($(cat "$db.reads" 2>/dev/null || echo 0) + 1)); echo "$n" >"$db.reads"
+    [ "$n" != "\${STUB_LIST_FAIL_AT:-}" ] || { echo "[colab] backend error" >&2; exit 1; }
     # STUB_EXPIRE_AT=N: the store is empty from the Nth read on.
     if [ -n "\${STUB_EXPIRE_AT:-}" ] && [ "$n" -ge "$STUB_EXPIRE_AT" ]; then : >"$db"; fi
     [ -s "$db" ] || { echo "[colab] No active sessions found on server."; exit 0; }
@@ -121,6 +123,7 @@ if [ "$master" = 1 ]; then
   fi
   # STUB_REPLACED=NAME: someone else made a VM under the name meanwhile, so the CLI creates nothing.
   [ -z "\${STUB_REPLACED:-}" ] || echo "$STUB_REPLACED ep-of-another-run" >"${store}/default"
+  [ -z "\${STUB_SIGNAL_CONNECT:-}" ] || kill -"$STUB_SIGNAL_CONNECT" "$(ps -o ppid= -p "$PPID" | tr -d ' ')"
   [ "\${STUB_MASTER_STATUS:-0}" -eq 0 ] || { echo "kex_exchange_identification" >&2; exit "$STUB_MASTER_STATUS"; }
   : >"$sock"; exit 0
 fi
@@ -464,6 +467,26 @@ test("two plain runs use different sessions, two --keep runs the same one, and -
   assert.ok(!proxyArgv(masterCalls(attached)[0]).includes("--rm"));
 });
 
+test("a run that made a named VM and is then refused it leaves it to the run that has it", async (t) => {
+  const world = makeWorld(t);
+  const holder = spawn("flock", [world.lock, "sh", "-c", "echo held; cat"], {
+    stdio: ["pipe", "pipe", "inherit"],
+  });
+  await once(holder.stdout, "data");
+  const refused = runIn(world, ["--session", "mine"]);
+  holder.stdin.end();
+  await once(holder, "close");
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /another run is using/);
+  assert.deepEqual(steps(refused), ["new", "connect"], "no stop");
+  // The CLI stops a --rm session by name when its connection closes, which the stub cannot show.
+  assert.ok(!proxyArgv(masterCalls(refused)[0]).includes("--rm"));
+
+  const alone = run(t, ["--session", "mine"]);
+  assert.equal(alone.status, 0, alone.stderr);
+  assert.equal(steps(alone).at(-1), "stop", "without --rm it is still stopped");
+});
+
 test("a TERM or Ctrl-C while `colab new` is running still stops the VM it made", (t) => {
   for (const sig of ["TERM", "INT"])
     for (const args of [[], ["--keep"]]) {
@@ -625,8 +648,10 @@ test("a run that never got an existing VM's lock prints no command to stop it", 
 test("two runs that start together on one new name make one VM, and the run that made it keeps it", async (t) => {
   const world = makeWorld(t);
   const finish = path.join(world.root, "finish");
-  const start = () => {
-    const child = spawn("bash", [RUNNER, "--session", "mine"], {
+  // One store file, spelled two ways.
+  const start = (config) => {
+    const args = ["--session", "mine", "--colab-config", config];
+    const child = spawn("bash", [RUNNER, ...args], {
       cwd: REPO_ROOT,
       stdio: ["ignore", "ignore", "pipe"],
       timeout: budget.timeoutMs,
@@ -640,7 +665,10 @@ test("two runs that start together on one new name make one VM, and the run that
     child.stderr.on("data", (d) => (stderr += d));
     return once(child, "close").then(([status]) => ({ status, stderr }));
   };
-  const runs = [start(), start()];
+  const runs = [
+    start(`${world.root}/a.json`),
+    start(`${world.root}/./home/../a.json`),
+  ];
   // The winner's suite waits for `finish`, so the run that ends first is the one that was refused.
   const loser = await Promise.race(runs);
   fs.writeFileSync(finish, "");
@@ -654,6 +682,27 @@ test("two runs that start together on one new name make one VM, and the run that
   assert.equal(colabCalls(r, "stop").length, 1);
 });
 
+test("a session name has one lock per store file, however the file is given, and one for each file", (t) => {
+  const world = makeWorld(t);
+  const { root, home } = world;
+  fs.symlinkSync(root, path.join(root, "link"));
+  const locksAfter = (config, env = {}) => {
+    const given = config ? ["--colab-config", config] : [];
+    const r = runIn(world, ["--session", "mine", ...given], env);
+    assert.equal(r.status, 0, r.stderr);
+    return fs.readdirSync(path.join(home, ".cache", "agent-skills-colab"))
+      .length;
+  };
+  assert.equal(locksAfter(`${root}/a.json`), 1);
+  assert.equal(locksAfter(`${root}/./home/../a.json`), 1);
+  assert.equal(locksAfter(`${root}/link/a.json`), 1);
+  assert.equal(locksAfter("a.json", { INIT_CWD: root }), 1);
+  assert.equal(locksAfter(`${root}/b.json`), 2);
+  assert.equal(locksAfter(`${home}/a.json`), 3);
+  assert.equal(locksAfter(), 4);
+  assert.equal(locksAfter(`${home}/.config/colab-cli/sessions.json`), 4);
+});
+
 test("an attached session that is gone at connect time exits 1 without connecting", (t) => {
   const world = makeWorld(t);
   seed(world, "mine");
@@ -663,20 +712,40 @@ test("an attached session that is gone at connect time exits 1 without connectin
   assert.deepEqual(steps(r), []);
 });
 
-test("a VM the CLI made in place of an expired session is stopped, whether or not the connection opened", (t) => {
-  for (const status of ["0", "255"]) {
+test("a VM the CLI made in place of an expired session is stopped, however the run ends after that", (t) => {
+  for (const [env, status] of [
+    [{}, 1],
+    [{ STUB_MASTER_STATUS: "255" }, 1],
+    [{ STUB_SIGNAL_CONNECT: "TERM" }, 130],
+    [{ STUB_LIST_FAIL_AT: "3" }, 1], // the first listing after the connection
+  ]) {
     const world = makeWorld(t);
     seed(world, "mine");
     const r = runIn(world, ["--session", "mine"], {
       STUB_RECREATE: "mine",
-      STUB_MASTER_STATUS: status,
+      ...env,
     });
-    assert.equal(r.status, 1);
-    assert.deepEqual(steps(r), ["connect", "stop"]);
+    const why = `${JSON.stringify(env)}: ${r.stderr}`;
+    assert.equal(r.status, status, why);
+    assert.deepEqual(steps(r), ["connect", "stop"], why);
     assert.equal(
       fs.readFileSync(path.join(world.store, "default"), "utf8"),
       "",
+      why,
     );
+  }
+});
+
+test("the same ends on an attached session that did not expire leave it running", (t) => {
+  for (const env of [
+    { STUB_SIGNAL_CONNECT: "TERM" },
+    { STUB_LIST_FAIL_AT: "3" },
+  ]) {
+    const world = makeWorld(t);
+    seed(world, "mine");
+    const r = runIn(world, ["--session", "mine", "--stop"], env);
+    assert.notEqual(r.status, 0);
+    assert.deepEqual(steps(r), ["connect"], JSON.stringify(env));
   }
 });
 
@@ -785,6 +854,74 @@ test("--gpu and --high-mem go to `colab new`, and are ignored with a warning on 
 });
 
 // --- what travels ---------------------------------------------------------------------------------
+
+test("no gitignored file is sent, whatever its name, and nothing is sent when git cannot list them", (t) => {
+  const repo = tmp(t, "colab-runner-ignored-");
+  const write = (rel) => {
+    fs.mkdirSync(path.dirname(path.join(repo, rel)), { recursive: true });
+    fs.writeFileSync(path.join(repo, rel), "x\n");
+  };
+  const git = (...a) =>
+    assert.equal(
+      spawnSync("git", a, { cwd: repo, maxBuffer: 256 * 1024 * 1024 }).status,
+      0,
+      a.join(" "),
+    );
+  git("init", "-q");
+  const ignored = [
+    "plain.key",
+    "prod[1].key",
+    "star*.key",
+    "what?.key",
+    "back\\slash.key",
+    "both\\[x].key",
+    "two\nlines.key",
+    "cr\rreturn.key",
+    "trailing.key ",
+    "#hash.key",
+    "deep/er/[a]/k.key",
+    "dir[x]/v",
+  ];
+  // `data[1]` read as a wildcard names this one, and not itself.
+  const kept = ["data1", "backslash.txt", "deep/er/a/k.txt", "new file.txt"];
+  fs.writeFileSync(
+    path.join(repo, ".gitignore"),
+    "*.key\n*.key\\ \ndir\\[x\\]/\n/data\\[1\\]\n",
+  );
+  for (const f of [...ignored, "data[1]", ...kept]) write(f);
+  git("add", "data1", ".gitignore");
+
+  const sync = () => {
+    const dest = tmp(t, "colab-runner-dest-");
+    const r = spawnSync(
+      "bash",
+      [
+        "-c",
+        'source "$1" && sync_worktree_to_remote "$2" "$3"',
+        "_",
+        path.join(REPO_ROOT, "scripts", "lib", "sync-worktree.sh"),
+        repo,
+        dest,
+      ],
+      { encoding: "utf8", timeout: budget.timeoutMs },
+    );
+    const sent = fs
+      .readdirSync(dest, { recursive: true, withFileTypes: true })
+      .filter((e) => e.isFile())
+      .map((e) => path.relative(dest, path.join(e.parentPath, e.name)))
+      .filter((f) => !f.startsWith(`.git${path.sep}`));
+    return { ...r, sent: sent.sort() };
+  };
+  const ok = sync();
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.deepEqual(ok.sent, [".gitignore", ...kept].sort());
+
+  fs.writeFileSync(path.join(repo, ".git", "index"), "garbage");
+  const broken = sync();
+  assert.equal(broken.status, 1);
+  assert.match(broken.stderr, /could not list the gitignored files/);
+  assert.deepEqual(broken.sent, []);
+});
 
 test("from a linked worktree the VM gets a real .git with this worktree's HEAD and index", (t) => {
   const world = makeWorld(t);

@@ -568,17 +568,17 @@ None.
 **Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.363.qa.1.colab-headless-test-and-agent-offload.md](./task.363.qa.1.colab-headless-test-and-agent-offload.md)
-- **Gate File**: [task.363.gate.1.colab-headless-test-and-agent-offload.yml](./task.363.gate.1.colab-headless-test-and-agent-offload.yml)
+- **Full Report**: [task.363.qa.2.colab-headless-test-and-agent-offload.md](./task.363.qa.2.colab-headless-test-and-agent-offload.md)
+- **Gate File**: [task.363.gate.2.colab-headless-test-and-agent-offload.yml](./task.363.gate.2.colab-headless-test-and-agent-offload.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 84
+- **Tests Executed**: 88
 - **Phases Verified**: 6/6
 - **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+- **NFR Status**: Security: CONCERNS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
-Three medium races when two runs share one kept session, one criterion reworded without an approver, and laptop evidence that covers only part of its criterion. Two low findings. No high findings.
+Six of cycle 1's seven findings are closed. The refute pass found three medium bugs: gitignored files are sent when git cannot list them, one session can be created twice when its store file is spelled two ways, and a refused run can stop a shared session as it disconnects. Two low findings. No high findings.
 
 <!-- change-log-start -->
 ## Change Log
@@ -593,6 +593,8 @@ Three medium races when two runs share one kept session, one criterion reworded 
 | 2026-12-11 |         | Implemented — 13 files, 35 tests | develop |
 | 2026-12-11 |         | QA gate CONCERNS (80/100) — 5 medium, 2 low findings | qa-task |
 | 2026-12-11 |         | QA findings fixed, 1 iteration; criterion 8 wording approved by the owner | qa-fix |
+| 2026-12-11 |         | QA gate CONCERNS (80/100) — 3 medium, 2 low findings | qa-task |
+| 2026-12-11 |         | QA findings fixed, 2 iterations | qa-fix |
 <!-- change-log-end -->
 
 ---

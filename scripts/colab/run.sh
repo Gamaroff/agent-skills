@@ -183,6 +183,11 @@ SIGNALLED=0
 STATUS=0
 CHILD=""
 WORK_DIR="" # the connection's log, and the two pipes of the VM lock
+MASTER_LOG=""
+
+# made_replacement — true when this run's connection made a VM: the CLI does that when the session it is
+# given has ended, and says so in the connection's log. That VM is this run's to stop.
+made_replacement() { [ -n "$MASTER_LOG" ] && grep -qs "Creating runtime" "$MASTER_LOG"; }
 
 # remote_kill_suite — stop the suite on a VM that stays up. The pattern matches `timeout`, which
 # passes the signal to the suite's whole process group.
@@ -230,6 +235,8 @@ cleanup() {
     fi
   fi
   [ -z "$CHILD" ] || kill "$CHILD" 2>/dev/null
+  # Asked here and nowhere else, so a signal or a failed listing after the connection cannot miss it.
+  ! made_replacement || SHOULD_STOP=1
   if [ "$SHOULD_STOP" = 1 ]; then
     stop_session
   elif [ "$VM_UP" = 1 ]; then
@@ -274,11 +281,15 @@ read_endpoint() {
 # runs both find nothing and both create one, and the CLI's store keeps only the second. File descriptor
 # 9 holds the lock until this run has the VM: given back earlier, a second run could take the VM that
 # the first one made and will stop. A system without flock goes without it.
+#
+# The lock is named after the store file itself, not the way it was typed: two spellings of one file, or
+# none and the CLI's default, are one store. A realpath without -m (macOS) leaves the path as typed.
 lock_session_name() {
-  local dir="$HOME/.cache/agent-skills-colab"
+  local dir="$HOME/.cache/agent-skills-colab" store="${CONFIG:-$HOME/.config/colab-cli/sessions.json}"
   command -v flock >/dev/null 2>&1 || return 0
   mkdir -p "$dir" || return 1
-  exec 9>"$dir/$(printf '%s\n%s' "$CONFIG" "$SESSION" | sha256sum | cut -c1-16).lock" || return 1
+  store=$(realpath -m -- "$store" 2>/dev/null || printf '%s' "$store")
+  exec 9>"$dir/$(printf '%s\n%s' "$store" "$SESSION" | sha256sum | cut -c1-16).lock" || return 1
   flock -n 9 && return 0
   echo "▶ waiting for another run that is starting Colab session $SESSION"
   bounded 20m flock 9 # longer than a create, a connection and a lock together
@@ -333,10 +344,12 @@ else
   }
   CREATING=0
   VM_UP=1
-  if [ "$KEEP" = 1 ]; then
-    SHOULD_STOP=0
+  [ "$KEEP" = 0 ] || SHOULD_STOP=0
+  if [ "$SHARED_NAME" = 1 ]; then
     ENDPOINT=$(read_endpoint) || exit 1
   else
+    # --rm stops the session by its name when the connection closes, so never under a name that another
+    # run can use: a run that is refused the VM would stop it as it disconnects.
     RM_ARGS=(--rm)
   fi
 fi
@@ -358,16 +371,15 @@ fi
 # through a pipe would wait for it. 9>&- for the same reason: it would keep the name locked.
 timeout -k 10s 3m ssh "${COLAB_MASTER[@]}" "$COLAB_HOST" </dev/null >"$MASTER_LOG" 2>&1 9>&-
 MASTER_STATUS=$?
-if [ "${#RM_ARGS[@]}" -eq 0 ]; then
+if [ "$SHARED_NAME" = 1 ]; then
   NOW=$(read_endpoint) || exit 1
   if [ "$NOW" != "$ENDPOINT" ]; then
-    # The session ended in between. A VM now listed under its name is this run's to stop only when this
-    # connection made it, which the CLI says in the log. Otherwise another run made it.
+    # The session ended in between. A VM now listed under its name is this run's only when this
+    # connection made it, and then cleanup stops it. Otherwise another run made it.
     VM_UP=0
+    SHOULD_STOP=0
     echo "✗ Colab session $SESSION ended while connecting. Run again to create a new one." >&2
-    if grep -q "Creating runtime" "$MASTER_LOG"; then
-      SHOULD_STOP=1
-    elif [ -n "$NOW" ]; then
+    if ! made_replacement && [ -n "$NOW" ]; then
       echo "  Another run seems to have made the VM that now has this name. If none did, stop it with: $STOP_CMD" >&2
     fi
     exit 1

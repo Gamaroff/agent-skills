@@ -54,6 +54,25 @@ Let one run at a time find or create a shared session, and claim a new VM only w
 
 **To verify**: run those tests.
 
+### Iteration 2 (2026-12-11)
+
+**Reopened because**: the name lock was keyed on the text of `--colab-config`, so one file spelled two ways had two locks. A run that made a named VM also connected with `--rm`, so when it was refused the VM its own disconnect stopped the session under the other run.
+
+**Fix** (`scripts/colab/run.sh`), by narrowing what a run may do to a shared name:
+
+- The lock is named after the resolved path of the store file, with the CLI's default file when the option is absent.
+- `--rm` is passed only for a plain run, whose session name no other run can use. A VM made with `--session` is stopped by the run's own cleanup instead.
+- Whether this run's connection made a replacement VM is now asked in one place, the cleanup. A signal during the connection, or a failed session listing after it, no longer leaves that VM running (T363-C2-4).
+
+**Known limits**: after `kill -9` a VM made with `--session` stays up (said in the guide). A `realpath` without `-m` leaves the path as typed.
+
+**Tests** (each red with its fix reverted):
+
+- `a session name has one lock per store file, however the file is given, and one for each file`
+- `two runs that start together on one new name make one VM, …`, which now spells the file two ways
+- `a run that made a named VM and is then refused it leaves it to the run that has it`
+- `a VM the CLI made in place of an expired session is stopped, however the run ends after that`
+
 ## Status History
 
 | Date | Status | Changed By | Notes |
@@ -61,3 +80,6 @@ Let one run at a time find or create a shared session, and claim a new VM only w
 | 2026-12-11 | New | qa-task | Found in QA cycle 1 |
 | 2026-12-11 | In Progress | qa-fix | Root cause found |
 | 2026-12-11 | Ready for QA | qa-fix | Name lock, and a claim only on this run's own log; tests added |
+| 2026-12-11 | Reopened | qa-task | Not fixed by task.363.qa.2.colab-headless-test-and-agent-offload.md: the name lock misses a second spelling of the store path (T363-C2-1), and a refused run's --rm connection stops the session (T363-C2-3) |
+| 2026-12-11 | In Progress | qa-fix | Root cause found |
+| 2026-12-11 | Ready for QA | qa-fix | Fixed, tests added and mutation-proven |
