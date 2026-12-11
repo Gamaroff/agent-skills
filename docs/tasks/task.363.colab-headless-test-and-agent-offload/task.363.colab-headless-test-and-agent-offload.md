@@ -564,27 +564,26 @@ None.
 **QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-11
-**Quality Score**: 80/100
+**Quality Score**: 90/100
 **Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.363.qa.4.colab-headless-test-and-agent-offload.md](./task.363.qa.4.colab-headless-test-and-agent-offload.md)
-- **Gate File**: [task.363.gate.4.colab-headless-test-and-agent-offload.yml](./task.363.gate.4.colab-headless-test-and-agent-offload.yml)
+- **Full Report**: [task.363.qa.5.colab-headless-test-and-agent-offload.md](./task.363.qa.5.colab-headless-test-and-agent-offload.md)
+- **Gate File**: [task.363.gate.5.colab-headless-test-and-agent-offload.yml](./task.363.gate.5.colab-headless-test-and-agent-offload.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 93
+- **Tests Executed**: 94
 - **Phases Verified**: 6/6
 - **Critical Issues**: 0
-- **NFR Status**: Security: CONCERNS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
-Both findings of cycle 3 are fixed as reported. Two new medium findings: a run can stop a VM that another run made under the same name, and git data of two kinds of nested repository is sent. One new low finding: the guides say a submodule is not sent at all, but its history is. No high findings.
-
+All three findings of cycle 4 are fixed. One new medium finding: a run whose session name is taken over while it connects leaves its own VM running and does not say so. One new low finding: the "is still running" notice can print a command that stops another run's VM. No high findings.
 <!-- change-log-start -->
 ## Change Log
 
-| Date       | Version | Description   | Author      |
-| ---------- | ------- | ------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-10 | 1.0     | Initial draft | create-task |
 | 2026-12-10 | 1.1     | Review 1 (8/10): per-run ControlPath replaces `%C` (collides across sessions), parallel-isolation test named, coverage claim dropped, user-run live acceptance stated, sync anchors corrected | review-task |
 | 2026-12-10 |         | Status → ready-for-development | review-task |
@@ -599,6 +598,7 @@ Both findings of cycle 3 are fixed as reported. Two new medium findings: a run c
 | 2026-12-11 |         | QA findings fixed, 3 iterations | qa-fix |
 | 2026-12-11 |         | QA gate CONCERNS (80/100) — 2 medium, 1 low finding | qa-task |
 | 2026-12-11 |         | QA findings fixed, 4 iterations | qa-fix |
+| 2026-12-11 |  | QA gate CONCERNS (90/100) — 1 medium, 1 low finding | qa-task |
 <!-- change-log-end -->
 
 ---

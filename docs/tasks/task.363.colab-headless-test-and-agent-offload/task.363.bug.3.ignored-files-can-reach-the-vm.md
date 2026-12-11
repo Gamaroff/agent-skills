@@ -4,7 +4,7 @@
 **Bug ID**: TASK-363-BUG-3
 **Severity**: MEDIUM
 **Priority**: P1
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer (code review, cycle 2: CR-2 and CR-5)
 **Date Found**: 2026-12-11
 
@@ -92,3 +92,4 @@ A search of the disk for repositories was not added: each earlier fix that tried
 | 2026-12-11 | Reopened | qa-task | task.363.qa.4: git data of two kinds of nested repository is still sent (T363-C4-2) |
 | 2026-12-11 | In Progress | qa-fix | git lists only some nested repositories |
 | 2026-12-11 | Ready for QA | qa-fix | .git is left out at any depth, and the guides claim only what holds |
+| 2026-12-11 | Closed | qa-task | Verified by task.363.qa.5.colab-headless-test-and-agent-offload.md |

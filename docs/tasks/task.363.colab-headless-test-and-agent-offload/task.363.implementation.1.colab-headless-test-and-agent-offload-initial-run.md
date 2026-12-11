@@ -3,7 +3,7 @@
 **Task**: `task.363.colab-headless-test-and-agent-offload.md`
 **Run Number**: 1
 **Started**: 2026-12-10 20:05
-**Status**: In Progress
+**Status**: Escalated
 **Report format**: 2
 
 ---
@@ -36,7 +36,7 @@ Build `npm run test:colab`: a shared worktree sync helper, a Colab VM bootstrapp
 | 1. create-branch           | ✅ Done    | Branch `feature/task.363.*` exists in git                              | Branch already existed at `fb24efedf` | —                    | 2026-12-10T20:06Z |
 | 2. review-task             | ✅ Done    | `task.363.review.{N}.{name}.md` exists (or skip logged)                | Skipped — already reviewed | —                    | 2026-12-10T20:06Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Inline, one iteration, 22/22 boxes | —                    | 2026-12-11T05:56Z |
-| 4. create-pr               | ⏳ Pending | PR URL; issue comment posted                                           |       | —                    |                 |
+| 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #1061: https://github.com/Gamaroff/agent-skills/pull/1061 | —                    | 2026-12-11T05:58Z |
 | 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.363.qa.{N}.*.md`; `task.363.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
 | 7. finalise                | ⏳ Pending | `task.363.dod.{N}.*.md`; task `status: accepted`                       |       | —                    |                 |
 | 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
@@ -88,6 +88,14 @@ Build `npm run test:colab`: a shared worktree sync helper, a Colab VM bootstrapp
 - Changelog placement checked by line number: the new entry is above the first release heading.
 - Development completion comment posted to GitHub issue 1056.
 
+### Steps 4 and 5 — 2026-12-11
+
+- Commit scope: the task directory, `AGENTS.md`, `CHANGELOG.md`, `package.json`, `docs/architecture/concepts`, `docs/contributing`, `scripts/colab`, `scripts/lib`, `scripts/remote-test`, `tests`. No out-of-scope file was committed or held.
+- Two commits: `b7bb301d6` (sync helper) and `a7305f22d` (Colab route). PR #1061 opened to `develop`; state after creation: OPEN, mergeable. Read inline, not by a subagent. PR comment posted to the issue.
+- PR body written inline from the known diff, not by the summariser subagent.
+- GitHub board: in-review → stage-disabled (a correct outcome on this board).
+- Traceability mapper skipped: the task has no Success Criteria table (they are checkboxes).
+
 ---
 
 ## Acceptance Runs (live Colab, 2026-12-11)
@@ -118,11 +126,154 @@ _Problems encountered and how they were resolved or escalated._
 
 - **Review stamp is stale (Step 2).** The task document changed after review 2: commits `29c19a383` and `fb24efedf` record the Phase 0 probe. The document now hashes to `7989707c`, the report reviewed `2294d4f1`. The step continues by rule; a later criteria-drift check may fall back to the commit that added the report.
 
+### QA Loop Limit Reached — 2026-12-11
+
+The pipeline ran 5 qa-task gates and 4 qa-fix cycles without a clean PASS; the last gate's findings are unfixed.
+
+**Final gate status**: CONCERNS
+**HIGH findings per cycle**: 0, 0, 0, 0, 0
+**Remaining issues** (from final gate file):
+
+- T363-C5-1 (medium, `scripts/colab/run.sh`): when the session name points at another VM after the connection, the run gives up its claim even on a VM it made itself. That VM is neither stopped nor named.
+- T363-C5-2 (low, `scripts/colab/run.sh`): the "is still running" notice prints a stop command by name, which can stop another run's VM.
+
+**What was attempted per cycle**:
+
+- Cycle 1: the VM lock is held for the whole run; a name lock; a claim on a replacement VM only from this run's own log.
+- Cycle 2: one lock per store file; `--rm` only for plain runs; ignored files are listed safely, and nothing is sent when git fails.
+- Cycle 3: nested repositories are not sent; a replacement VM without a name is listed.
+- Cycle 4: the final stop goes by endpoint; `.git` is left out at any depth; the guides claim only what holds.
+
+**Likely root cause**: the Colab CLI addresses a VM by a session name that any run can take over, so each place that stops, names or claims a VM must ask who owns it now. Cycle 4 moved the stop to the endpoint, but not the claim at line 384 and the notice at line 248.
+
+**Third-strike files**: none
+
+**Recommended next steps**:
+
+1. Grant one more cycle. The stop now goes by endpoint, so the claim on a VM this run made can simply be kept, and one stop target can serve the stop, the failure message and the notice.
+2. Or accept the residual. Both faults need a second creator of the same session name at the wrong moment.
+3. Either way, list every use of `STOP_CMD` and `SHOULD_STOP` before the run is closed, so that no fourth site is missed.
+
 ---
 
 ## QA Iteration History
 
 _Track each QA review/fix cycle._
+
+### QA Cycle 1 — 2026-12-11
+
+**Gate Result**: CONCERNS (80/100) — `task.363.gate.1.colab-headless-test-and-agent-offload.yml`
+**Issues Found**: 5 medium, 2 low; 1 advisory cleanup
+**HIGH findings**: 0
+**MEDIUM findings**: 5
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached this cycle
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 1 of 5)
+
+#### qa-fix (5b)
+
+- **CR-1, CR-3**: one lock on the VM from before the bootstrap until the run ends; `--stop` is armed under it.
+- **CR-2**: a local lock on the session name until the run has the VM; a VM is claimed only on the run's own connection log.
+- **CR-4**: the suite no longer uses exit 75, so a script's own 75 comes back unchanged.
+- **CR-5**: the sync runs through `bounded`, so a signal ends it at once.
+- **QA-1**: the owner approved the new wording of criterion 8 (asked 2026-12-11); the approval is in the criterion.
+- **QA-2**: process list sampled each second in two live runs: `ssh`, `rsync`, `colab`, `timeout` and `bash` only, no `node`. For the QA report of cycle 2.
+- **Mutations**: seven reverted in two rounds, then one more; each turned its named test red.
+- **Found while fixing**: the run that made a VM could lose it to a second run and then stop it (fixed before any live run); a late `locked` answer read as success; a refused run printed the stop command of a VM in use (found live).
+- **Live runs**: the owner approved two, then two more; all four are used. Colab closed the second connection both times, so the lock's refusal is proven offline only.
+- **Fast gate**: `ci:fast` on the LAN server, on the committed tree: 9781 tests, 9778 pass, 0 fail, 3 skipped. An earlier green run (9780 tests) predates the last two fixes.
+- **Commit**: `be573dc61`, pushed (push policy `qa-cycle`: push).
+- **fix_cycle**: not supplied, derived from the gate.
+- **Independent review of the fixes**: none in this step; the findings were read in-line, without an ingester subagent. Cycle 2 reviews the full diff.
+
+### QA Cycle 2 — 2026-12-11
+
+**Gate Result**: CONCERNS (80/100) — `task.363.gate.2.colab-headless-test-and-agent-offload.yml`
+**Issues Found**: 3 medium, 2 low; 1 advisory
+**HIGH findings**: 0
+**MEDIUM findings**: 3
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached this cycle
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 2 of 5)
+
+#### qa-fix (5b)
+
+- **T363-C2-1**: the name lock is keyed on the resolved path of the session store, with the CLI's default file when no option is given.
+- **T363-C2-2, T363-C2-5**: the sync refuses when git cannot list the ignored files, and escapes names that hold wildcards or line ends.
+- **T363-C2-3**: `--rm` is passed only for a plain run, whose session name no other run can use.
+- **T363-C2-4**: the cleanup alone decides whether this run's connection made a replacement VM, so no early exit misses it.
+- **Structural move** (repeat subjects `scripts/colab/run.sh` and `scripts/lib/sync-worktree.sh`): narrow the contract for the first (`--rm` never under a shared name, one ownership check), patch for the second (two separate defects in one new helper).
+- **Mutations**: seven in two rounds; each turned its named test red.
+- **Behaviour change on the LAN runner**: a tree in which git does not work is now refused. Before, it was sent with every ignored file.
+- **Tested offline only**: no live Colab run in this cycle; the approved ones are used.
+- **Fast gate**: `ci:fast` on the LAN server: 9785 tests, 9782 pass, 0 fail, 3 skipped. The first run failed one guard (a `git` call in a new test without `maxBuffer`), fixed before the commit.
+- **Commit**: `7721a852c`, pushed (push policy `qa-cycle`: push). It was first made with cycle 1's message file by mistake and amended before the push.
+- **fix_cycle**: not supplied, derived from the gate.
+- **Independent review of the fixes**: none in this step. Cycle 3 reviews the diff since gate 2's head.
+
+### QA Cycle 3 — 2026-12-11
+
+**Gate Result**: CONCERNS (90/100) — `task.363.gate.3.colab-headless-test-and-agent-offload.yml`
+**Issues Found**: 1 medium, 1 low; 1 advisory cleanup
+**HIGH findings**: 0
+**MEDIUM findings**: 1
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached this cycle
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 3 of 5)
+
+#### qa-fix (5b)
+
+- **T363-C3-1**: a git repository inside this one is no longer sent at all, untracked or submodule. git cannot say what it ignores there.
+- **T363-C3-2**: when the connection began to replace an expired session and the VM never got its name, the run now prints the same warning and session list as a cut-off `colab new`.
+- **CR-3**: the missing space in the comment is back.
+- **Structural move** (repeat subjects `scripts/lib/sync-worktree.sh` and `scripts/colab/run.sh`): narrow the contract for the first (nested repositories are out, rather than one more way to list what is in them), patch for the second (one condition on an existing warning).
+- **Mutations**: three in two rounds; each turned its named test red.
+- **Behaviour change on the LAN runner**: nested repositories are not sent there either.
+- **Tested offline only**: no live Colab run in this cycle.
+- **Fast gate**: `ci:fast` on the LAN server: 9786 tests, 9783 pass, 0 fail, 3 skipped.
+- **Commit**: `ccb9f55bb`, pushed (push policy `qa-cycle`: push).
+- **fix_cycle**: not supplied, derived from the gate.
+- **Independent review of the fixes**: none in this step. Cycle 4 reviews the diff since gate 3's head.
+
+### QA Cycle 4 — 2026-12-11
+
+**Gate Result**: CONCERNS (80/100) — `task.363.gate.4.colab-headless-test-and-agent-offload.yml`
+**Issues Found**: 2 medium, 1 low; 1 advisory cleanup
+**HIGH findings**: 0
+**MEDIUM findings**: 2
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached this cycle
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 4 of 5)
+
+#### qa-fix (5b)
+
+- **T363-C4-1**: the final stop goes by the endpoint this run recorded, not by the session name. The name is used only for a plain run, a cut-off create, and a replacement this run's own connection made.
+- **T363-C4-2**: `.git` is left out of the sync at any depth, and the guides claim only what the rule holds.
+- **T363-C4-3**: the guide now says that a submodule's history is sent. Leaving it out would change a LAN runner assertion, which criterion 8 forbids; that was tried and undone.
+- **Not changed**: the advisory about "already stopped" before the warning.
+- **Structural move** (repeat subjects `scripts/colab/run.sh` and `scripts/lib/sync-worktree.sh`): narrow the contract for the first, scope the claim for the second.
+- **Design review**: the advisor was asked before the edits, because this is the last fix the budget allows.
+- **Mutations**: three in two rounds; each turned its named test red, and the stop target was tested in both directions.
+- **Tested offline only**: no live Colab run in this cycle.
+- **fix_cycle**: not supplied, derived from the gate.
+- **Fast gate**: `ci:fast` on the LAN server: 9787 tests, 9784 pass, 0 fail, 3 skipped.
+- **Commit**: `2f73a63cc`, pushed (push policy `qa-cycle`: push).
+- **Independent review of the fixes**: none in this step. Cycle 5 reviews the diff since gate 4's head.
+
+### QA Cycle 5 — 2026-12-11
+
+**Gate Result**: CONCERNS (90/100) — `task.363.gate.5.colab-headless-test-and-agent-offload.yml`
+**Issues Found**: 1 medium, 1 low
+**HIGH findings**: 0
+**MEDIUM findings**: 1
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Escalating — loop limit reached
 
 ---
 
@@ -131,7 +282,7 @@ _Track each QA review/fix cycle._
 **Finished**: {populated at end}
 **Final Status**: {Completed / Failed / Escalated}
 **Branch**: {populated after Step 1}
-**PR**: {populated after Step 4}
+**PR**: https://github.com/Gamaroff/agent-skills/pull/1061
 **QA Iterations**: {populated at end}
 **DoD Summary**: {populated after Step 7}
 **Tracker debt**: {populated after Step 7}

@@ -4,7 +4,7 @@
 **Bug ID**: TASK-363-BUG-2
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Reopened
 **Found By**: QA Engineer (code review CR-2)
 **Date Found**: 2026-12-11
 
@@ -101,3 +101,4 @@ Let one run at a time find or create a shared session, and claim a new VM only w
 | 2026-12-11 | Reopened | qa-task | task.363.qa.4: the final stop goes by name and can end another run's VM (T363-C4-1) |
 | 2026-12-11 | In Progress | qa-fix | The final stop went by name |
 | 2026-12-11 | Ready for QA | qa-fix | The stop goes by the recorded endpoint; tests added and mutation-proven |
+| 2026-12-11 | Reopened | qa-task | task.363.qa.5: a run leaves its own VM running when the name is taken over while it connects (T363-C5-1), and a printed stop command goes by name (T363-C5-2) |
