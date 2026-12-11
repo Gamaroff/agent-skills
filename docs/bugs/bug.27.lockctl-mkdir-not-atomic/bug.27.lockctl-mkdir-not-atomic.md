@@ -1,6 +1,6 @@
 ---
 type: bug
-status: ready-for-qa # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
+status: closed # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
 severity: 'Major'
 priority: 'High'
 created: '2026-12-11'
@@ -12,7 +12,7 @@ github_issue: 1062
 **Bug ID**: bug.27.lockctl-mkdir-not-atomic
 **GitHub**: [#1062](https://github.com/Gamaroff/agent-skills/issues/1062)
 **Related**: None — cross-cutting bug (no single owner)
-**Status**: ✅ Ready for QA
+**Status**: ✅ Closed
 **Priority**: High
 **Severity**: Major
 **Created**: 2026-12-11
@@ -435,9 +435,15 @@ How a lock is taken, released or removed did not change.
 | 2026-12-11 | Ready for QA | qa-fix | CR7-1 to CR7-5 fixed |
 | 2026-12-11 | Ready for QA | develop-bug | Fix verified — bug scenario gone |
 | 2026-12-11 | Ready for QA | finalise | DoD verified — bug.27.dod.1.lockctl-mkdir-not-atomic.md |
+| 2026-12-11 | Closed | develop-bug | Fix verified and accepted |
 
 ---
 
 ## Resolution Summary
 
-[Will be completed when bug is closed]
+**Final Status**: Closed — Fixed
+**Total Iterations**: 8
+**Time to Resolution**: same day (2026-12-11)
+**Final Fix Details**: The run lock was taken with `mkdir`, and the `mkdir` program in uutils coreutils can report success to more than one of several simultaneous callers. The lock is now taken by hard-linking a prepared owner file with `ln`, which had one winner in every race measured, so one run holds it. `release`, `--unlock`, `--reap` and `--prune-images` no longer read a check that failed as "no lock" or "nothing to remove".
+**Known gap**: a lock that changes hands between `unlock`'s last read of the owner and its removal can still be removed. The window is a few commands long.
+**Lessons Learned**: Measure a lock's exclusivity on the host that uses it: the fault was in the `mkdir` program, and bug 21 had blamed the kernel. Several of the fix rounds came from one pattern, a failed look treated as "nothing there", so a check that can fail needs its own answer, with a test for it.
