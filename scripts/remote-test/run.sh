@@ -204,7 +204,8 @@ if [ "$UNLOCK" = 1 ]; then
   case "$STATUS" in
     0) ;;
     30) echo "  nothing to unlock for this branch." >&2 ;;
-    32) echo "✗ the lock was not removed. A live run's lock is never removed; wait for it, or if its owner file cannot be read and no run is using it, remove it by hand: ssh $HOST \"chmod u+rwx ~/$RUN_DIR.lock && rm -rf ~/$RUN_DIR.lock\"" >&2 ;;
+    32) echo "✗ the lock was not removed. A live run's lock is never removed: wait for it, then try again." >&2 ;;
+    33) echo "✗ the lock was not removed: its owner file cannot be read or is not valid, so it never goes stale. A run that is still syncing or building has no container to see, so first make sure nobody is testing this branch. Then remove it by hand: ssh $HOST \"chmod u+rwx ~/$RUN_DIR.lock && rm -rf ~/$RUN_DIR.lock\"" >&2 ;;
     *) echo "✗ --unlock failed (status $STATUS)" >&2 ;;
   esac
   exit "$STATUS"
@@ -258,7 +259,11 @@ release_lock() {
     # red by a leaked lock, which goes stale and is cleared by --unlock.
     {
       echo "⚠ could not release the lock ~/$RUN_DIR.lock on $HOST (status $rc)${out:+: $out}"
-      echo "  It goes stale after the run's timeout plus ${LOCK_MARGIN_MIN}m; clear it with: npm run test:remote -- --unlock"
+      if [ "$rc" = 20 ]; then
+        echo "  Another run has it now, or its owner file cannot be read. See which with: npm run test:remote -- --unlock"
+      else
+        echo "  It goes stale after the run's timeout plus ${LOCK_MARGIN_MIN}m; clear it with: npm run test:remote -- --unlock"
+      fi
     } >&2
   fi
   return 0
@@ -292,7 +297,7 @@ case "$LOCK_STATUS" in
     if [ "$LOCK_STATE" = unknown ]; then
       {
         echo "✗ could not tell whether a run holds the lock ~/$RUN_DIR.lock on $HOST: owner ${LOCK_WHO:-unknown}, age $LOCK_AGE_TXT."
-        echo "  Its owner file or docker could not be read. Try again; if this stays, see what can be read with: npm run test:remote -- --unlock"
+        echo "  Its owner file or docker could not be read, or the file is not valid. Try again; if this stays, see what can be read with: npm run test:remote -- --unlock"
       } >&2
       exit 1
     fi

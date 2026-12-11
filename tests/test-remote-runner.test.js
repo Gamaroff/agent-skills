@@ -884,7 +884,15 @@ test("a failed release warns, names the lock and --unlock, and leaves the run's 
     green.stderr,
     /could not release the lock ~\/agent-skills-test-/,
   );
-  assert.match(green.stderr, /--unlock/);
+  assert.match(green.stderr, /goes stale .*--unlock/);
+  const notOurs = run(t, [], { STUB_RELEASE_STATUS: "20" });
+  assert.equal(notOurs.status, 0);
+  assert.match(notOurs.stderr, /--unlock/);
+  assert.doesNotMatch(
+    notOurs.stderr,
+    /goes stale/,
+    "a lock whose owner cannot be read never does (bug 27)",
+  );
   const red = run(t, [], { STUB_RELEASE_STATUS: "1", STUB_RUN_STATUS: "3" });
   assert.equal(red.status, 3);
   assert.match(red.stderr, /could not release the lock/);
@@ -946,9 +954,24 @@ test("--unlock sends one unlock with the margin, passes lockctl's status through
   const live = run(t, ["--unlock"], { STUB_UNLOCK_STATUS: "32" });
   assert.equal(live.status, 32);
   assert.match(live.stderr, /not removed/);
-  // The command it prints must work on the lock it is for: one whose directory cannot be opened.
-  const [, byHand] = live.stderr.match(/by hand: ssh \S+ "([^"]+)"/) ?? [];
-  assert.ok(byHand, live.stderr);
+  assert.doesNotMatch(
+    live.stderr,
+    /rm -rf|by hand/,
+    "a lock that may be live comes with no command that removes it",
+  );
+  const none = run(t, ["--unlock"], { STUB_UNLOCK_STATUS: "30" });
+  assert.equal(none.status, 30);
+});
+
+test("--unlock prints a by-hand command only for a lock it cannot judge, and the command works (bug 27)", (t) => {
+  const r = run(t, ["--unlock"], { STUB_UNLOCK_STATUS: "33" });
+  assert.equal(r.status, 33);
+  assert.match(r.stderr, /cannot be read or is not valid/);
+  assert.match(r.stderr, /syncing or building has no container/);
+  const [, byHand] = r.stderr.match(/by hand: ssh \S+ "([^"]+)"/) ?? [];
+  assert.ok(byHand, r.stderr);
+  // It must work on the lock it is for: one whose directory cannot be opened.
+  if (process.getuid?.() === 0) return t.skip("root can open any directory");
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "remote-runner-home-"));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const lock = path.join(home, byHand.match(/agent-skills-test-\S+\.lock/)[0]);
@@ -963,8 +986,6 @@ test("--unlock sends one unlock with the margin, passes lockctl's status through
   if (fs.existsSync(lock)) fs.chmodSync(lock, 0o755);
   assert.equal(done.status, 0, done.stderr);
   assert.ok(!fs.existsSync(lock));
-  const none = run(t, ["--unlock"], { STUB_UNLOCK_STATUS: "30" });
-  assert.equal(none.status, 30);
 });
 
 test("--prune-images sends the current Dockerfile's tag, passes the status through, and never syncs or locks", (t) => {
@@ -1321,13 +1342,15 @@ test("a lock directory with no visible owner that is not empty is never called f
   fs.mkdirSync(c.lockDir);
   fs.writeFileSync(path.join(c.lockDir, "other"), "");
   const unlock = c.ctl(["unlock", RD, "0"]);
-  assert.equal(unlock.status, 32, unlock.stdout);
+  assert.equal(unlock.status, 33, unlock.stdout);
   assert.match(unlock.stdout, /^state=unknown$/m);
   assert.match(unlock.stdout, /^owner=\(no readable owner file\)$/m);
   const release = c.ctl(["release", RD, "tok"]);
   assert.equal(release.status, 20);
   assert.match(release.stdout, /or its owner cannot be read/);
-  assert.equal(c.ctl(["prune", "agent-skills-test:cccccccccccc"]).status, 40);
+  const prune = c.ctl(["prune", "agent-skills-test:cccccccccccc"]);
+  assert.equal(prune.status, 40);
+  assert.match(prune.stdout, /or a lock cannot be read/);
   assert.deepEqual(fs.readdirSync(c.lockDir), ["other"]);
 });
 
@@ -1379,6 +1402,7 @@ test("lockctl take tries again when a release removes the directory under it (bu
 test("lockctl take tries again before it calls a lock directory unsearchable (bug 27)", (t) => {
   // The directory cannot be searched on the first try only. Deciding inside the tries would also turn
   // a directory that a release is just removing into "unknown".
+  if (process.getuid?.() === 0) return t.skip("root can search any directory");
   const c = makeCtl(t);
   const once = path.join(c.home, "..", "once");
   c.stub(
@@ -1573,6 +1597,33 @@ test("lockctl refuses a number the staleness arithmetic would misread, and takes
   assert.doesNotMatch(aged.stderr, /too great for base|syntax error/);
 });
 
+test("lockctl unlock answers 33 only for an owner file it cannot judge and a run with no container (bug 27)", (t) => {
+  const c = makeCtl(t);
+  for (const owner of ["", "start=abc\ntimeout_min=5\n", "start=1\n"]) {
+    fs.mkdirSync(c.lockDir, { recursive: true });
+    fs.writeFileSync(path.join(c.lockDir, "owner"), owner);
+    const r = c.ctl(["unlock", RD, "0"]);
+    assert.equal(r.status, 33, r.stdout);
+    assert.match(r.stdout, /cannot be read or is not valid/);
+    // Anything that may be a live run is 32, for which run.sh prints no command that removes a lock.
+    const running = c.ctl(["unlock", RD, "0"], { FAKE_CONTAINER: "abc123" });
+    assert.equal(running.status, 32, running.stdout);
+    const blind = c.ctl(["unlock", RD, "0"], { FAKE_PS_FAIL: "1" });
+    assert.equal(blind.status, 32, blind.stdout);
+    assert.ok(fs.existsSync(path.join(c.lockDir, "owner")));
+  }
+});
+
+test("lockctl unlock answers 32 for a good owner file when docker fails and then recovers (bug 27)", (t) => {
+  const c = makeCtl(t);
+  c.writeOwner({ start: 1, timeout_min: 1, token: "t", owner: "o" });
+  const once = path.join(c.home, "..", "once");
+  c.stub("docker", `[ -e '${once}' ] || { : >'${once}'; exit 1; }`);
+  const r = c.ctl(["unlock", RD, "0"]);
+  assert.ok(fs.existsSync(once), "the stand-in ran");
+  assert.equal(r.status, 32, r.stdout);
+});
+
 test("lockctl never calls a lock stale while a container of the run's name exists, or when the owner or docker is unreadable", (t) => {
   const c = makeCtl(t);
   const old = {
@@ -1593,7 +1644,7 @@ test("lockctl never calls a lock stale while a container of the run's name exist
   const unreadable = c.ctl(["unlock", RD, "0"]);
   assert.equal(
     unreadable.status,
-    32,
+    33,
     "an owner that cannot be read is never stale",
   );
   assert.match(unreadable.stdout, /state=unknown/);
@@ -1601,7 +1652,7 @@ test("lockctl never calls a lock stale while a container of the run's name exist
   fs.writeFileSync(path.join(c.lockDir, "owner"), "start=abc\ntimeout_min=\n");
   assert.equal(
     c.ctl(["unlock", RD, "0"]).status,
-    32,
+    33,
     "garbled fields are never stale",
   );
   assert.ok(fs.existsSync(c.lockDir));

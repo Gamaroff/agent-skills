@@ -16,6 +16,8 @@ All notable changes to this project will be documented in this file. Format foll
   owner is still the one it judged stale. An empty `.lock` directory is now held by
   nobody, and no longer blocks a run or `--prune-images`; it used to need removing by hand.
   A run that cannot read the lock now says so, instead of telling you to wait for it to expire.
+  `--unlock` prints a command for removing a lock by hand only when it can never judge the lock and the
+  run has no container (exit 33), no longer for a live one.
   `--prune-images` refuses when the locks cannot be listed. `--reap`
   also removes the temporary files that killed runs left behind, and fails if the directories could
   not be listed or any of them could not be removed, not only the last one. The PreCompact hook's comments and

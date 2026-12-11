@@ -19,11 +19,12 @@
 # empty lock directory is held by nobody.
 #
 # Exit codes — take: 0 taken, 10 held or cannot be read (owner and state on stdout), 11 owner file not
-# written (nothing taken), 12 could not create. release: 0 released or already gone, 20 held by another owner or its owner
-# cannot be read (left alone), 21 could not remove. unlock: 0 removed, 21 could not remove, 30 no lock
-# (or released), 32 not removed (live, unknown, or it changed while being checked). prune: 0 done,
-# 40 refused (a lock is held), 41 docker failed (nothing removed), 42 a tag could not be removed,
-# 43 the locks could not be listed (nothing removed). Every op: 2 bad arguments.
+# written (nothing taken), 12 could not create. release: 0 released or already gone, 20 held by another
+# owner or its owner cannot be read (left alone), 21 could not remove. unlock: 0 removed, 21 could not remove, 30 no lock
+# (or released), 32 not removed (it may be live, or it changed while being checked), 33 not removed (no
+# container, and an owner file that cannot be read or is not valid: it never goes stale). prune: 0 done,
+# 40 refused (a lock is held or cannot be read), 41 docker failed (nothing removed), 42 a tag could not
+# be removed, 43 the locks could not be listed (nothing removed). Every op: 2 bad arguments.
 set -uo pipefail
 
 op=${1:-}
@@ -33,6 +34,11 @@ lock_dir() { printf '%s/%s.lock' "$HOME" "$1"; }
 
 # owner_field FILE KEY: the first value of KEY in the owner file, empty when absent or unreadable.
 owner_field() { sed -n "s/^$2=//p" "$1" 2>/dev/null | head -n 1; }
+
+# owner_valid FILE: true when lock_state can work out an age and a limit from the owner file.
+owner_valid() {
+  [[ "$(owner_field "$1" start)" =~ ^[0-9]{1,12}$ ]] && [[ "$(owner_field "$1" timeout_min)" =~ ^[0-9]{1,9}$ ]]
+}
 
 # lock_state RUN_DIR MARGIN_MIN: prints live | stale | unknown.
 lock_state() {
@@ -134,6 +140,11 @@ case "$op" in
       echo "removed the stale lock $d"
       exit 0
     fi
+    # Told apart from "may be live", because only here can a person be the one to remove it.
+    if [ "$state" = unknown ] && ! owner_valid "$d/owner" && c=$(docker ps -a -q --filter "name=^/$run_dir\$") && [ -z "$c" ]; then
+      echo "not removed: the owner file cannot be read or is not valid, so the lock can never be called stale"
+      exit 33
+    fi
     echo "not removed: the lock is $state (a run in its sync or build phase has no container yet, so only an expired lock is removed)"
     exit 32
     ;;
@@ -144,7 +155,7 @@ case "$op" in
     locks=$(find "$HOME" -maxdepth 1 -type d -name 'agent-skills-test-*.lock' ! -empty -print)
     listed=$?
     if [ -n "$locks" ]; then
-      echo "not pruning: a run holds a lock, and a run that has built its image but not yet started its container is not visible to docker:"
+      echo "not pruning: a run holds a lock, or a lock cannot be read, and a run that has built its image but not yet started its container is not visible to docker:"
       printf '%s\n' "$locks"
       exit 40
     fi

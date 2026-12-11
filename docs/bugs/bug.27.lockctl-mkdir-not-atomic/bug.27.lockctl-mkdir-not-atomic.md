@@ -356,6 +356,52 @@ While fixing CR5-1: for a lock in the unknown state, `run.sh` said that another 
 
 **Testing**: both tests failed before the change and pass now (66 of 66 in the runner test file). On the LAN server, the final script had no double winner in 300 races, and no double holder in 315 takes under load. `ci:fast` on the LAN server: 9,771 passed, 0 failed, 3 skipped.
 
+#### QA Verification (Ready for QA → Closed/Reopened)
+
+**Date**: 2026-12-11
+**Verified by**: develop-bug
+
+**Verification Result**: ⚠️ Reopened. The last review found no path in the code by which two runs hold one lock or a live lock is removed. It had five low-severity findings (Iteration 8), and the user chose to fix all five and close without another review.
+
+### Iteration 8
+
+#### Re-Investigation (Reopened → In Progress)
+
+**Date**: 2026-12-11
+
+- **CR7-1** (`run.sh`): `--unlock` printed a command for removing the lock by hand whenever it refused, also when it had just judged the lock live.
+- **CR7-2** (`run.sh`, docs): an owner file that is empty or garbled was described as one that could not be read.
+- **CR7-3** (`run.sh`): after a failed release with status 20, the warning said the lock goes stale. One with an unreadable owner never does.
+- **CR7-4** (`lockctl.sh`): `prune` said a run holds a lock when a lock could only not be read.
+- **CR7-5** (tests): two tests would prove nothing as root.
+
+#### Fix Implementation (In Progress → Ready for QA)
+
+**Date**: 2026-12-11
+
+**Fix Description**:
+
+- **CR7-1**: `unlock` exits 33, not 32, for a lock it can never judge: the owner file cannot be read or is not valid, and docker answers that the run has no container. `run.sh` prints the by-hand command only for 33, and says that a run still syncing or building has no container.
+- **CR7-2 to CR7-4**: the messages, the header and the docs name each case.
+- **CR7-5**: both tests skip as root.
+
+How a lock is taken, released or removed did not change.
+
+**Files Modified**: `scripts/remote-test/lockctl.sh`, `scripts/remote-test/run.sh`, `tests/test-remote-runner.test.js` (three tests added), `docs/contributing/testing-remote.md`, `CHANGELOG.md`
+
+**Testing**: the new and changed tests failed before the change, or fail when a condition of it is undone, and pass now (69 of 69 in the runner test file).
+
+#### QA Verification (Ready for QA → Closed/Reopened)
+
+**Date**: 2026-12-11
+**Verified by**: develop-bug
+
+**Verification Result**: ✅ Fixed
+
+**Notes**: The regression tests pass, and `ci:fast` on the LAN server passes with every change (9,774 passed, 0 failed, 3 skipped). Two runs can no longer hold one lock: no double winner in 300 races on the server, where the old script had 40. By the user's decision, Iteration 8's changes had no code review of their own.
+
+**Decision**: Closed (finalised in Step 7)
+
 ---
 
 ## Status History
@@ -384,6 +430,10 @@ While fixing CR5-1: for a lock in the unknown state, `run.sh` said that another 
 | 2026-12-11 | Reopened | develop-bug | Review of Iteration 6: two low-severity findings; the user chose to fix both |
 | 2026-12-11 | In Progress | qa-fix | Iteration 7 started |
 | 2026-12-11 | Ready for QA | qa-fix | CR6-1 and CR6-2 fixed |
+| 2026-12-11 | Reopened | develop-bug | Last review: five low-severity findings; the user chose to fix them and close without another review |
+| 2026-12-11 | In Progress | qa-fix | Iteration 8 started |
+| 2026-12-11 | Ready for QA | qa-fix | CR7-1 to CR7-5 fixed |
+| 2026-12-11 | Ready for QA | develop-bug | Fix verified — bug scenario gone |
 
 ---
 
