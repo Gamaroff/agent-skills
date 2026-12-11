@@ -3,7 +3,7 @@
 **Task**: `task.363.colab-headless-test-and-agent-offload.md`
 **Run Number**: 1
 **Started**: 2026-12-10 20:05
-**Status**: In Progress
+**Status**: Completed
 **Report format**: 2
 
 ---
@@ -37,9 +37,9 @@ Build `npm run test:colab`: a shared worktree sync helper, a Colab VM bootstrapp
 | 2. review-task             | ✅ Done    | `task.363.review.{N}.{name}.md` exists (or skip logged)                | Skipped — already reviewed | —                    | 2026-12-10T20:06Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Inline, one iteration, 22/22 boxes | —                    | 2026-12-11T05:56Z |
 | 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #1061: https://github.com/Gamaroff/agent-skills/pull/1061 | —                    | 2026-12-11T05:58Z |
-| 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.363.qa.{N}.*.md`; `task.363.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
-| 7. finalise                | ⏳ Pending | `task.363.dod.{N}.*.md`; task `status: accepted`                       |       | —                    |                 |
-| 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
+| 5–6. qa-task / qa-fix loop | ✅ Done    | `task.363.qa.{N}.*.md`; `task.363.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 11 gates, the last PASS (100/100); PR review 3 APPROVE | —                    | 2026-12-11T17:24Z |
+| 7. finalise                | ✅ Done    | `task.363.dod.{N}.*.md`; task `status: accepted`                       | DoD 1 ACCEPTED; issue #1056 closed | —                    | 2026-12-11T17:53Z |
+| 8. commit-changes          | ✅ Done    | All artifacts committed and pushed                                     | This report is the closing commit | —                    | 2026-12-11T17:55Z |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
 >
@@ -96,6 +96,15 @@ Build `npm run test:colab`: a shared worktree sync helper, a Colab VM bootstrapp
 - GitHub board: in-review → stage-disabled (a correct outcome on this board).
 - Traceability mapper skipped: the task has no Success Criteria table (they are checkboxes).
 
+### Steps 7 and 8 — 2026-12-11
+
+- Task completed. DoD summary: `task.363.dod.1.colab-headless-test-and-agent-offload.md`, 17 of 17 criteria pass. The security probe ran 142 cases; none got past a check and none wrote outside its sandbox.
+- CI reading 1: SUCCESS @ `676ff32fc110` (5 checks). CI reading 2: SUCCESS @ `231237fe9ea3` over 5 checks after 180s.
+- PR comments: canonical summary https://github.com/Gamaroff/agent-skills/pull/1061#issuecomment-7629589716; DoD body https://github.com/Gamaroff/agent-skills/pull/1061#issuecomment-7629590749.
+- GitHub Issue #1056 — close: CLOSED ✅, read inline with `gh issue view`, not by a subagent. Done comment: posted. Board: done → already (the card was in Done).
+- Document links in the issue already pointed at `develop`; nothing to re-point. Tracker journal: empty.
+- `finalise` after a compaction: its Steps 6 to 8 were followed from the repository file, read from disk, because the loaded text was gone. The skill was loaded again at 17:54Z and is the repository's copy. Step 7 was already accepted, so it was not run a second time.
+
 ---
 
 ## Acceptance Runs (live Colab, 2026-12-11)
@@ -111,7 +120,9 @@ Run from this linked worktree by the agent, with the owner's go-ahead, on the un
 | 4a | `--keep --run validate:all` | 05:51:30 → 05:54:21 | 0 | VM left running; the run printed its stop command |
 | 4b | `--keep --run eval:all`, same VM | 05:54:23 → 05:54:57 | 0 | `phase: bootstrap skipped (stamp valid)`, `phase: npm ci skipped (package-lock.json unchanged)` |
 
-**Run 5, on the final scripts.** Added in QA cycle 10's fix, with the owner's go-ahead, from a clean tree at `fefa1e4e9`. Runs 1 to 4 stopped their VM by session name; since QA cycle 4 the runner stops it by endpoint.
+**Two pairs of runs on a shared session.** Made after QA cycle 1, on `be573dc61`. QA reports 2 to 9 call them runs 5 and 6, and hold their record: 06:23 → 06:26 and 06:28 → 06:31. Each pair was `--session t363-lock-check --run eval:all` and a second run on that session with `--stop`. The first run passed and stopped its VM. The second sent and stopped nothing, but Colab closed its connection before it reached the lock.
+
+**Run 5, on the final scripts.** This is a different run from run 5 of QA reports 2 to 9. Added in QA cycle 10's fix, with the owner's go-ahead, from a clean tree at `fefa1e4e9`. Runs 1 to 4 stopped their VM by session name; since QA cycle 4 the runner stops it by endpoint.
 
 | # | Command (`npm run test:colab -- …`) | Start → end (UTC) | Exit | Result |
 | --- | --- | --- | --- | --- |
@@ -519,17 +530,23 @@ _Track each QA review/fix cycle._
 **HIGH findings**: 0
 **MEDIUM findings**: 0
 **Traceability**: skipped (no Success Criteria table)
+**PR Review**: APPROVE — `task.363.pr-review.3.colab-headless-test-and-agent-offload.md` (2 low findings, no open coverage finding). Both are fixed: PC-2 in the task document, PC-1 in "Acceptance Runs" of this report
 **Loop exit**: Clean PASS gate, no open finding
 **Action**: Proceeding to 5c
+**Carried to 6a**: `task.363.pr-review.3.colab-headless-test-and-agent-offload.md`, `task.363.colab-headless-test-and-agent-offload.md`
 
 ---
 
 ## Completion
 
-**Finished**: {populated at end}
-**Final Status**: {Completed / Failed / Escalated}
-**Branch**: {populated after Step 1}
+**Finished**: 2026-12-11 17:55
+**Final Status**: Completed
+**Branch**: `feature/task.363.colab-headless-test-and-agent-offload`
 **PR**: https://github.com/Gamaroff/agent-skills/pull/1061
-**QA Iterations**: {populated at end}
-**DoD Summary**: {populated after Step 7}
-**Tracker debt**: {populated after Step 7}
+**QA Iterations**: 11
+**DoD Summary**: `task.363.dod.1.colab-headless-test-and-agent-offload.md`
+**Tracker debt**: none
+
+**Completion Summary**: Implemented `npm run test:colab`, which runs a repository script on a throwaway Colab VM and exits with that script's status. It comes with a VM bootstrap script, offline tests and a guide. The worktree sync moved out of the LAN runner into `scripts/lib`, and both routes now use it. QA took 11 gates, with the owner extending the loop four times; the last gate is PASS (100/100) and PR review 3 is APPROVE. Most later cycles were about stopping the right VM and never stopping someone else's. The runner now stops a VM by its endpoint, not its name.
+
+**Not tried on live Colab since those fixes**: a lost session, a replacement VM, the lock between two runs, and an interrupt. The last live run used `validate:all`; `ci:fast` last ran there on the Step 3 scripts.
