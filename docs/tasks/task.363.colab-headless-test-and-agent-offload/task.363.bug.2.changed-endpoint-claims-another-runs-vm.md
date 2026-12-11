@@ -4,7 +4,7 @@
 **Bug ID**: TASK-363-BUG-2
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Reopened
+**Status**: Ready for QA
 **Found By**: QA Engineer (code review CR-2)
 **Date Found**: 2026-12-11
 
@@ -87,6 +87,29 @@ Let one run at a time find or create a shared session, and claim a new VM only w
 
 **Known limit**: tested offline only. The expiry was played by a stub.
 
+### Iteration 4 (2026-12-11)
+
+**Reopened because**: a run whose session name was taken over while it connected gave up its claim on every VM, also on one it had made itself, which then ran on unnamed (T363-C5-1). The "is still running" notice printed a stop command by name, which could end another run's VM (T363-C5-2).
+
+**Root cause**: the claim was dropped because the stop used to go by name. Iteration 3 made the stop go by endpoint, so the reason was gone, but the claim and the notice were not revisited.
+
+**Fix** (`scripts/colab/run.sh`):
+
+- `stop_target` is the one place that decides what this run's VM is called. The stop, the command printed after a failed stop, and the "is still running" notice all use it.
+- After a changed endpoint, a run gives up its claim only when it attached to the VM, or when it never learned the endpoint of the VM it made. Otherwise its own VM is stopped, or with `--keep` named by its endpoint.
+- A kept VM that ended while the run connected is no longer reported as running.
+
+Every use of a stop, a claim or a printed stop command in the script was listed and checked. Two go on by name on purpose: the hint about the VM that now has the name, which is that other VM, and a plain run, whose name nobody shares. A run that is refused a busy VM still gives up its claim, because another run is using it.
+
+**Tests** (each red with its fix reverted):
+
+- `a run keeps its claim on the VM it made when another VM takes the name while it connects`
+- `the stop command a run prints names the VM it used, whoever has the session name by then`
+- `a run that could not tell which VM it made does not stop another by the name`
+- `a kept VM that ended while the run connected is not reported as running`
+
+**Known limits**: a run reads the endpoint of its new VM just after the create. If another creator took the name in that moment, the run would take that VM for its own. The name lock prevents it between runs of this script where `flock` exists; a manual `colab new` with the same name, or macOS, is not covered. Tested offline only.
+
 ## Status History
 
 | Date | Status | Changed By | Notes |
@@ -102,3 +125,5 @@ Let one run at a time find or create a shared session, and claim a new VM only w
 | 2026-12-11 | In Progress | qa-fix | The final stop went by name |
 | 2026-12-11 | Ready for QA | qa-fix | The stop goes by the recorded endpoint; tests added and mutation-proven |
 | 2026-12-11 | Reopened | qa-task | task.363.qa.5: a run leaves its own VM running when the name is taken over while it connects (T363-C5-1), and a printed stop command goes by name (T363-C5-2) |
+| 2026-12-11 | In Progress | qa-fix | The claim and the notice were not revisited when the stop moved to the endpoint |
+| 2026-12-11 | Ready for QA | qa-fix | A run keeps its claim on the VM it made; one stop target; tests added and mutation-proven |

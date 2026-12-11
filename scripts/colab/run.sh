@@ -171,7 +171,6 @@ if [ -z "$SESSION" ]; then
   SESSION="colab-as-$RUN_KEY"
   [ "$KEEP" = 1 ] || { SESSION="$SESSION-$$"; SHARED_NAME=0; }
 fi
-STOP_CMD=$(printf '%q ' "${COLAB_CLI[@]}" stop -s "$SESSION")
 SOCKET="/tmp/cm-colab-$$-$(printf '%s' "$SESSION" | sha256sum | cut -c1-8)"
 
 # --- cleanup: one trap, installed before a VM can exist ------------------------------------------
@@ -197,12 +196,18 @@ remote_kill_suite() {
     "pkill -TERM -u $COLAB_RUNNER -f scripts/remote-test/container.sh" </dev/null >/dev/null 2>&1
 }
 
+# stop_target — what to call this run's VM in a stop, and in a stop command that is printed. The endpoint
+# when this run has read one: the VM may have ended, and another run may have made a new one under the
+# same name. A replacement this run's connection made has only the name.
+stop_target() {
+  if [ -z "$ENDPOINT" ] || made_replacement; then echo "$SESSION"; else echo "$ENDPOINT"; fi
+}
+stop_command() { printf '%q ' "${COLAB_CLI[@]}" stop -s "$1"; }
+
 # Stopping the VM: "not found" means it is already gone (the CLI's --rm, or an expired session).
-# It goes by endpoint when this run has read one: the VM may have ended, and another run may have made a
-# new one under the same name. A replacement this run's connection made has only the name.
 stop_session() {
-  local out rc target="$SESSION"
-  [ -z "$ENDPOINT" ] || made_replacement || target="$ENDPOINT"
+  local out rc target
+  target=$(stop_target)
   out=$(timeout -k 10s 120 "${COLAB_CLI[@]}" stop -s "$target" </dev/null 2>&1)
   rc=$?
   if [ "$rc" -eq 0 ]; then
@@ -212,7 +217,7 @@ stop_session() {
   else
     {
       echo "⚠ could not stop Colab session $SESSION (status $rc)${out:+: $out}"
-      echo "  It may still use compute units. Stop it with: $(printf '%q ' "${COLAB_CLI[@]}" stop -s "$target")"
+      echo "  It may still use compute units. Stop it with: $(stop_command "$target")"
     } >&2
   fi
   if [ "$rc" -ne 0 ] && { [ "$CREATING" = 1 ] || made_replacement; }; then
@@ -245,7 +250,7 @@ cleanup() {
     stop_session
   elif [ "$VM_UP" = 1 ]; then
     # Here and not after the suite: a run that fails earlier also leaves the VM running.
-    echo "▶ Colab session $SESSION is still running and uses compute units. Stop it with: $STOP_CMD" >&2
+    echo "▶ Colab session $SESSION is still running and uses compute units. Stop it with: $(stop_command "$(stop_target)")" >&2
   fi
   # The socket, not a flag: a signal can land after the connection opened and before a flag was set.
   if [ -e "$SOCKET" ]; then
@@ -378,13 +383,17 @@ MASTER_STATUS=$?
 if [ "$SHARED_NAME" = 1 ]; then
   NOW=$(read_endpoint) || exit 1
   if [ "$NOW" != "$ENDPOINT" ]; then
-    # The session ended in between. A VM now listed under its name is this run's only when this
-    # connection made it, and then cleanup stops it. Otherwise another run made it.
-    VM_UP=0
-    SHOULD_STOP=0
-    echo "✗ Colab session $SESSION ended while connecting. Run again to create a new one." >&2
+    # The session ended in between, or another VM took its name. A VM now listed under the name is this
+    # run's only when this connection made it, and then cleanup stops it. Otherwise another run made it.
+    # A VM this run made before connecting is still its own, and cleanup knows it by its endpoint.
+    if [ "$ATTACHED" = 1 ] || [ -z "$ENDPOINT" ]; then
+      VM_UP=0
+      SHOULD_STOP=0
+    fi
+    [ -n "$NOW" ] || VM_UP=0 # nothing has the name any more: the VM ended
+    echo "✗ Colab session $SESSION ended, or another VM took its name, while connecting. Run again to create a new one." >&2
     if ! made_replacement && [ -n "$NOW" ]; then
-      echo "  Another run seems to have made the VM that now has this name. If none did, stop it with: $STOP_CMD" >&2
+      echo "  Another run seems to have made the VM that now has this name. If none did, stop it with: $(stop_command "$SESSION")" >&2
     fi
     exit 1
   fi

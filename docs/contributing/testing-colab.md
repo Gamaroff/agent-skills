@@ -112,7 +112,7 @@ To change the toolchain, edit `scripts/colab/bootstrap.sh` and raise `BOOTSTRAP_
 | `another run is using`                        | Another run holds that session. Wait, or leave out `--session` and `--keep` to get a VM of your own.       |
 | `could not list the gitignored files`         | Git failed in this checkout; its own message is on the line above. Repair it (`git status` shows the same error) and run again. |
 | `could not stop Colab session`                | Run the command the message gives. It may still be using compute units.                                   |
-| A session listed as `[?]`                     | It belongs to another `--colab-config` file, or its creation was cut off. Stop it: `colab stop -s ENDPOINT`. |
+| A session listed as `[?]`                     | It belongs to another `--colab-config` file, its creation was cut off, or another VM took its name. Stop it: `colab stop -s ENDPOINT`. |
 | Exit 124                                      | Raise `--timeout-min`, or look for a hung test.                                                           |
 
 Do not use `colab stop --all` to clean up. It misses the sessions that lost their name, and it stops ones you may want to keep.
