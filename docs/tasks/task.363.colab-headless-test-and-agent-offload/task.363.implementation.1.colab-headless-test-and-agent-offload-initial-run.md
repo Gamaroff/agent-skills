@@ -3,7 +3,7 @@
 **Task**: `task.363.colab-headless-test-and-agent-offload.md`
 **Run Number**: 1
 **Started**: 2026-12-10 20:05
-**Status**: Escalated
+**Status**: In Progress
 **Report format**: 2
 
 ---
@@ -110,6 +110,18 @@ Run from this linked worktree by the agent, with the owner's go-ahead, on the un
 | 3b | `--colab-config b.json --session t363-b --run eval:all`, at the same time as 3a | 05:48:30 → 05:51:27 | 0 | All scenarios passed. VM stopped |
 | 4a | `--keep --run validate:all` | 05:51:30 → 05:54:21 | 0 | VM left running; the run printed its stop command |
 | 4b | `--keep --run eval:all`, same VM | 05:54:23 → 05:54:57 | 0 | `phase: bootstrap skipped (stamp valid)`, `phase: npm ci skipped (package-lock.json unchanged)` |
+
+**Run 5, on the final scripts.** Added in QA cycle 10's fix, with the owner's go-ahead, from a clean tree at `fefa1e4e9`. Runs 1 to 4 stopped their VM by session name; since QA cycle 4 the runner stops it by endpoint.
+
+| # | Command (`npm run test:colab -- …`) | Start → end (UTC) | Exit | Result |
+| --- | --- | --- | --- | --- |
+| 5 | `--run validate:all` | 16:58:03 → 17:00:56 | 0 | 129 skills passed, 0 failed. VM stopped by endpoint |
+
+- **The stop call in run 5**, from the process list sampled five times a second: `timeout -k 10s 120 colab stop -s m-s-use1c12-2aad7hlalt4zd`. That is the endpoint, and no other stop call was seen. The run then printed `▶ stopped Colab session colab-as-feature-task-363-colab-headless-test-and-01d7cb1c-533286`, which it prints only when that call exits 0.
+- **Sessions around run 5**: "No active sessions found on server" before the run, 3 seconds after it and again at 17:01:04.
+- **Not covered by run 5**: `ci:fast` and the other paths that cycles 2 to 8 changed (a lost session, a replacement VM, the lock, an interrupt).
+
+For runs 1 to 4:
 
 - **Toolchain (every cold run):** `bootstrap: ready (node v22.23.5, npm 11.21.3, git version 2.56.1, jq-1.7, shellcheck 0.11.0, Python 3.13.18, user colabrunner uid=1001 gid=1001)`.
 - **Teardown:** `colab sessions` after runs 1, 2, 3b and 4 (once 4's VM was stopped by its printed command): "No active sessions found on server". After 3a it listed one `[?]` session, which was 3b's, still running under its own file. No SSH socket was left in `/tmp`.
@@ -483,7 +495,32 @@ _Track each QA review/fix cycle._
 **Traceability**: skipped (no Success Criteria table)
 **PR Review**: CONCERNS with an open coverage finding — `task.363.pr-review.2.colab-headless-test-and-agent-offload.md` (3 findings: 1 medium, 2 low)
 **Loop exit**: Cosmetic-residue exit taken — PASS gate at cycle 10 with HIGH 0 for cycles 9 and 10; all 4 open findings are LOW and are carried to the gate's recommendations.future by id (T363-C10-1, T363-C10-2, T363-C10-3, T363-C10-4). This is a CLEAN exit, not a stall: nothing is blocked and nothing is being accepted over; a full qa-fix cycle for cosmetic findings is what this route exists to avoid.
-**Action**: Escalating — loop limit reached
+**Action**: Escalating — loop limit reached; the owner then granted 1 more cycle, so Running qa-fix
+
+#### qa-fix (5b), after the fourth grant, from PR review 2 and gate 10
+
+- **Grant**: the owner chose one live plain run and one more cycle. QA loop re-entry: 1 extra cycle granted, budget now 11 gates; 0 cycles run outside the loop. Re-entered at 5b.
+- **PC-1** (coverage): one live plain run on this head. The VM was stopped by its endpoint and no session was left. Record: "Acceptance Runs", run 5. The summary of the task document now says what that run covers and what it does not.
+- **PC-2**: the diagram, the lifecycle section and two test items now say that the VM is stopped by endpoint, and the Approach list names the change.
+- **PC-3**: section 7 lists `docs/contributing/testing-remote.md`.
+- **T363-C10-1, T363-C10-2**: section 5 names the files that were always left out, and cycles 2 to 4.
+- **T363-C10-3**: the changelog names the files that are no longer sent, not whole repositories.
+- **T363-C10-4**: the repeated paragraph of the LAN guide is gone; its one extra fact (nested `.git`) moved into step 2.
+- **Structural move**: not owed; the changes are to documents only.
+- **Independence**: the findings were read inline, without the ingester. Gate 11 is the independent review.
+- **fix_cycle**: not supplied, derived from the gate.
+- **Fast gate**: `ci:fast` on the LAN server: 9804 tests, 9801 pass, 0 fail, 3 skipped.
+- **Commit**: `b8e3f89d8`, pushed with gate 11 (push policy `qa-review-fix`: defer).
+
+### QA Cycle 11 — 2026-12-11
+
+**Gate Result**: PASS (100/100) — `task.363.gate.11.colab-headless-test-and-agent-offload.yml`
+**Issues Found**: none open
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (no Success Criteria table)
+**Loop exit**: Clean PASS gate, no open finding
+**Action**: Proceeding to 5c
 
 ---
 
