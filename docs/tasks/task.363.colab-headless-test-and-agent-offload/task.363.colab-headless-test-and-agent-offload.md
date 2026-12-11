@@ -200,7 +200,10 @@ Architectural assumptions: OpenSSH `ControlMaster` multiplexes bootstrap, `rsync
 
 ## 5. Breaking Changes
 
-None — API and CLI contracts remain backward-compatible. `scripts/remote-test/run.sh` retains its exact CLI flags, exit codes, and `tests/test-remote-runner.test.js` behaviour after extracting `scripts/lib/sync-worktree.sh`.
+No flag, argument or exit code of `scripts/remote-test/run.sh` changes, and the assertions of `tests/test-remote-runner.test.js` are the same. The shared helper does change what `npm run test:remote` sends (QA cycles 2 and 3):
+
+- It stops before the sync when git cannot list the ignored files. Before, it sent the tree with every ignored file in it.
+- It no longer sends the files of a git repository inside this one (an untracked clone, a worktree, a submodule), or any nested `.git`.
 
 ---
 
@@ -322,7 +325,7 @@ None — API and CLI contracts remain backward-compatible. `scripts/remote-test/
 ### Files to Create / Modify (Core Implementation)
 
 1. ✅ `scripts/lib/sync-worktree.sh` — New shared git-aware working-tree and linked-worktree `.git` rsync helper extracted from `scripts/remote-test/run.sh`.
-2. ✅ `scripts/remote-test/run.sh` — Source `scripts/lib/sync-worktree.sh` in place of inline rsync block (behaviour unchanged).
+2. ✅ `scripts/remote-test/run.sh` — Source `scripts/lib/sync-worktree.sh` in place of the inline rsync block. The flags are unchanged; what it sends is not (section 5).
 3. ✅ `scripts/colab/bootstrap.sh` — New idempotent Colab VM CI-parity toolchain and `colabrunner` user bootstrapper (shared with `task.364`).
 4. ✅ `scripts/colab/colab-lib.sh` — New shared shell library for `colab` auth/session inspection, SSH key validation, base-10 validation, and multiplexed `ProxyCommand` options.
 5. ✅ `scripts/colab/run.sh` — New headless Colab test/script runner implementing `npm run test:colab`.
@@ -548,10 +551,12 @@ None.
 
 **Testing Results**:
 
-- `tests/test-colab-runner.test.js`: 35 tests, offline. `tests/test-remote-runner.test.js`: green, assertions unchanged.
+- `tests/test-colab-runner.test.js`: 62 tests, offline. `tests/test-remote-runner.test.js`: green, assertions unchanged.
 - Four mutations of `run.sh` each turned a named test red: the three in Success Criteria, and one for the "still running" notice.
 - `ci:fast` and `eval:all`: exit 0 on the LAN server and on Colab.
 - Live Colab runs: green, deliberate red (uid 1001), two in parallel, and cold then warm `--keep`. Details: the implementation report, "Acceptance Runs".
+- What the live runs cover: the four acceptance runs used the first version, and the last live check used the code of `be573dc61` (QA cycle 1). The fixes of cycles 2 to 8 changed `run.sh`, `colab-lib.sh` and `sync-worktree.sh` and were tested without Colab only.
+- Warm bootstrap: the skip took 16 to 23 ms in five runs, against a target of 2 s. That is the script alone, in a container on the LAN server, not on a Colab VM. On Colab only the whole warm run was timed: 34 s.
 
 **Deferred Work**:
 
@@ -614,6 +619,7 @@ Both medium findings of cycle 8 are fixed, checked again with the real `ssh` cli
 | 2026-12-11 |  | QA gate CONCERNS (80/100) — 2 medium findings | qa-task |
 | 2026-12-11 |  | QA findings fixed, 8 iterations | qa-fix |
 | 2026-12-11 |  | QA gate PASS (100/100) — 2 low findings | qa-task |
+| 2026-12-11 |  | PR review findings fixed, 9 iterations | qa-fix |
 <!-- change-log-end -->
 
 ---

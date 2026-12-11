@@ -44,8 +44,10 @@ All notable changes to this project will be documented in this file. Format foll
   the VM however the run ends. `--keep` leaves the VM up so the next run skips the setup, `--session`
   uses a running one, and `--colab-config` keeps parallel runs apart. A failure to reach Colab is
   loud and never falls back to a local run. The working-tree and linked-worktree `.git` sync of
-  `npm run test:remote` moved to `scripts/lib/sync-worktree.sh`, which both routes now use. Usage and
-  what leaves your machine: `docs/contributing/testing-colab.md`.
+  `npm run test:remote` moved to `scripts/lib/sync-worktree.sh`, which both routes now use. Two things
+  change for `npm run test:remote`: it stops when git cannot list the ignored files, and it no longer
+  sends repositories nested inside this one, or any nested `.git`. Usage and what leaves your machine:
+  `docs/contributing/testing-colab.md`.
 
 - **`/finalise` on an already-merged PR: reading 2 on the merge commit, and the body rung confirms
   the item's own merged PR (task 357).** Both were HALTs before. `resolve-pr-number.sh`'s body rung

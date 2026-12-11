@@ -49,6 +49,8 @@ The remote run is a clean-checkout run: the gitignored `.agents/skills` symlink 
 
 ## It syncs the tree as it is
 
+Gitignored files are not sent, and the run stops before the sync when git cannot list them. For a git repository inside this one, the files of an untracked clone, a worktree or a submodule are not sent, and neither is any nested `.git`.
+
 Uncommitted edits travel to the server with everything else. If another session edits the same checkout, its half-finished work can fail bundle-freshness tests remotely. For a verdict on committed work, run the route from a clean clone of the branch.
 
 Changing `scripts/remote-test/Dockerfile` builds a new image tag on the next run and leaves the old one. Remove them with `npm run test:remote -- --prune-images`: it keeps the tag the current Dockerfile names and any tag a running container uses, removes the rest by explicit tag (`docker rmi agent-skills-test:<tag>`, never `-f`), and never calls a global prune. It refuses, removing nothing, while any run holds a lock (a run that has built its image but not yet started its container is invisible to docker) and when `docker ps` or `docker images` fails.
