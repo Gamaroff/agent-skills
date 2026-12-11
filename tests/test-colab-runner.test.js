@@ -92,7 +92,11 @@ db="${store}/default"; file="$HOME/.config/colab-cli/sessions.json"
 if [ "$1" = --config ]; then db="${store}/$(basename "$2")"; file="$2"; shift 2; fi
 [ "$db" != "${store}/sessions.json" ] || db="${store}/default" # the CLI's own default file
 touch "$db"
-trap 'publish "$db" "$file"' EXIT
+# The CLI writes its store only when it has a session to add, update or remove, so an empty file stays
+# empty. A test that seeds the record has no file yet.
+[ -e "$file" ] || [ ! -s "$db" ] || publish "$db" "$file"
+before=$(cat "$db")
+trap '[ "$(cat "$db")" = "$before" ] || publish "$db" "$file"' EXIT
 cmd="$1"; shift
 name=""
 while [ $# -gt 0 ]; do case "$1" in -s) name="$2"; shift 2 ;; *) shift ;; esac; done
@@ -134,7 +138,10 @@ case "$cmd" in
     done
     # The CLI's traceback when it cannot reach Colab quotes its own source, "not found" included.
     [ "\${STUB_STOP_STATUS:-0}" -eq 0 ] || { echo "431 │ typer.echo(f\\"[colab] Session '{name}' not found.\\", err=True)" >&2; echo "ConnectionError" >&2; exit "$STUB_STOP_STATUS"; }
-    # A session's name or its endpoint, as the CLI takes either.
+    # A session's name or its endpoint, as the CLI takes either. An endpoint is looked up in the server's
+    # list, which misses the VM for the first STUB_STOP_MISSES stops.
+    n=$(($(cat "$db.stops" 2>/dev/null || echo 0) + 1)); echo "$n" >"$db.stops"
+    if ! grep -q "^$name " "$db" && [ "$n" -le "\${STUB_STOP_MISSES:-0}" ]; then echo "[colab] Session '$name' not found." >&2; exit 1; fi
     grep -qE "^$name | $name\$" "$db" || { echo "[colab] Session '$name' not found." >&2; exit 1; }
     grep -vE "^$name | $name\$" "$db" >"$db.next"; mv "$db.next" "$db" ;;
 esac
@@ -230,6 +237,11 @@ if [ -n "\${STUB_SIGNAL_SYNC:-}" ]; then
 fi
 exit 0
 `,
+  );
+  // The runner waits a second before it asks the CLI again. No stub needs that time.
+  script(
+    path.join(bin, "sleep"),
+    `[ "$*" = 1 ] || PATH="\${PATH#*:}" exec sleep "$@"\n`,
   );
   // Only the lock command asks these two: is there a colabrunner on the VM, and is its suite running?
   script(path.join(bin, "id"), `[ -n "\${STUB_BUSY_STATUS:-}" ]\n`);
@@ -832,12 +844,16 @@ test("a stored endpoint is read by the exact name, a store that is being written
     const r = read(name);
     assert.deepEqual([r.status, r.stdout], [0, ""], name);
   }
-  // The CLI empties the file and then writes it.
-  for (const partial of ["", '{"01": {"token": "s3cret", "end']) {
+  // The CLI empties the file and then writes it. It reads a file that stays empty as no sessions.
+  for (const [partial, status] of [
+    ["", 0],
+    ["\n", 0],
+    ['{"01": {"token": "s3cret", "end', 1],
+  ]) {
     fs.writeFileSync(file, partial);
     const cut = read("01");
-    assert.notEqual(cut.status, 0, "not taken for a name that does not exist");
-    assert.doesNotMatch(cut.stdout + cut.stderr, /s3cret/);
+    assert.deepEqual([cut.status, cut.stdout], [status, ""], partial);
+    assert.doesNotMatch(cut.stderr, /s3cret/);
     fs.writeFileSync(file, partial);
     const healed = lib(
       '{ sleep 0.5; printf %s "$3" >"$1"; } & colab_stored_endpoint "$1" "$2"',
@@ -898,6 +914,92 @@ test("signals during the cleanup, and a reader that is gone, do not keep it from
   const [status] = await once(child, "close");
   assert.equal(status, 130);
   assert.deepEqual(vmsIn(world), [], "both VMs are stopped");
+});
+
+test("a second Ctrl-C, which reaches every process of the run, does not make it lose the VM it made", async (t) => {
+  // The first signal comes during the create. The second goes to the whole process group, while the
+  // cleanup looks for the new VM: in the log (grep), in the CLI's store (node), and at the stop (timeout).
+  const pass = {
+    grep: "Session READY",
+    node: "sessions.json",
+    timeout: "stop",
+  };
+  for (const [tool, argument] of Object.entries(pass))
+    for (const signal of ["INT", "TERM", "HUP"]) {
+      const world = makeWorld(t);
+      const real = spawnSync("bash", ["-c", `type -P ${tool}`], {
+        encoding: "utf8",
+      }).stdout.trim();
+      const hit = path.join(world.root, "hit");
+      script(
+        path.join(world.bin, tool),
+        `case "$*" in *"${argument}"*)
+  if [ -s "${world.store}/default" ] && [ ! -e "${hit}" ]; then
+    : >"${hit}"; kill -${signal} -- "-$(ps -o pgid= -p $$ | tr -d ' ')"; sleep 0.2
+  fi ;;
+esac
+exec "${real}" "$@"
+`,
+      );
+      // detached: a process group of its own, or the signal would reach this test.
+      const child = spawn("bash", [RUNNER, "--session", "mine"], {
+        cwd: REPO_ROOT,
+        detached: true,
+        stdio: ["ignore", "ignore", "pipe"],
+        env: { ...baseEnv(world), STUB_SIGNAL_NEW: "TERM" },
+      });
+      let stderr = "";
+      child.stderr.on("data", (d) => (stderr += d));
+      const [status] = await once(child, "close");
+      const why = `${signal} at ${tool}: ${stderr}`;
+      assert.ok(fs.existsSync(hit), why);
+      assert.equal(status, 130, why);
+      assert.deepEqual(vmsIn(world), [], why);
+      assert.match(stderr, /stopped Colab session mine/, why);
+    }
+});
+
+test("a first signal that lands just as the run ends does not skip the cleanup", (t) => {
+  // In that moment the EXIT trap has begun and the cleanup has not disarmed the signals yet. A function
+  // named `trap` puts the signal there: it stands before the builtin, and the runner imports it.
+  for (const [signal, status] of [
+    ["INT", 130],
+    ["TERM", 130],
+    ["HUP", 129],
+  ])
+    for (const [args, left] of [
+      [[], 0],
+      [["--session", "mine"], 0],
+      [["--keep"], 1],
+    ]) {
+      const r = run(t, args, {
+        "BASH_FUNC_trap%%": `() { if [ "\${FUNCNAME[1]:-}" = cleanup ] && [ -z "\${LANDED:-}" ]; then LANDED=1; echo landed >&2; kill -${signal} $$; fi; builtin trap "$@"; }`,
+      });
+      const why = `${signal} ${args}: ${r.stderr}`;
+      assert.match(r.stderr, /^landed$/m, why);
+      assert.ok(has(r, "suite"), why);
+      assert.equal(r.status, status, why);
+      assert.equal(vmsIn(r.world).length, left, why);
+      assert.equal(colabCalls(r, "stop").length, left ? 0 : 1, why);
+      if (left) assert.equal(printedStop(r), vmsIn(r.world)[0][1], why);
+    }
+});
+
+test("a run whose lock command dies before it has opened its pipes ends, and stops its VM", (t) => {
+  // A signal to the whole process group can kill it there. Here it cannot open one, which ends it at the
+  // same point: the run must not wait for the other end of a pipe that nobody will open.
+  const world = makeWorld(t);
+  const find = spawnSync("bash", ["-c", "type -P mkfifo"], {
+    encoding: "utf8",
+  });
+  script(
+    path.join(world.bin, "mkfifo"),
+    `"${find.stdout.trim()}" "$@" && chmod 200 "$1"\n`,
+  );
+  const r = runIn(world, ["--session", "mine"]);
+  assert.equal(r.signal, null, "the run hangs");
+  if (process.getuid() !== 0) assert.equal(r.status, 1, r.stderr); // root opens it all the same
+  assert.deepEqual(vmsIn(world), [], r.stderr);
 });
 
 test("a create that exits 0 is believed whatever it prints, and its output is shown", (t) => {
@@ -1013,8 +1115,39 @@ test("a kept VM that ended while the run connected is not reported as running", 
   assert.deepEqual(steps(r), ["new", "connect"]);
   assert.doesNotMatch(r.stderr, /still running/);
   // The list can be wrong, so the message names the VM all the same.
-  assert.match(r.stderr, /no longer lists .* If it has not ended/);
+  assert.match(r.stderr, /does not list .* If it has not ended/);
   assert.match(printedStop(r), /^ep-new-/);
+});
+
+test("a VM that Colab's list misses is asked for again, and is never called stopped while it may run", (t) => {
+  for (const [args, env, status] of [
+    [[], {}, 0],
+    [[], { STUB_SIGNAL_NEW: "TERM" }, 130],
+    [["--session", "mine"], { STUB_RUN_STATUS: "3" }, 3],
+  ]) {
+    const late = run(t, args, { ...env, STUB_STOP_MISSES: "2" });
+    assert.equal(late.status, status, late.stderr);
+    assert.deepEqual(vmsIn(late.world), [], late.stderr);
+    assert.match(late.stderr, /stopped Colab session/);
+    assert.doesNotMatch(late.stderr, /does not list/);
+
+    const never = run(t, args, { ...env, STUB_STOP_MISSES: "99" });
+    assert.equal(never.status, status, never.stderr);
+    assert.equal(printedStop(never), vmsIn(never.world)[0][1], never.stderr);
+    assert.match(never.stderr, /does not list .* If it has not ended/);
+    assert.doesNotMatch(never.stderr, /stopped Colab session/);
+  }
+});
+
+test("a session file that is empty for good is a store with no sessions", (t) => {
+  const world = makeWorld(t);
+  const config = path.join(world.root, "empty.json");
+  fs.writeFileSync(config, "");
+  const r = runIn(world, ["--colab-config", config]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(steps(r), ["new", "connect", "bootstrap", "suite", "stop"]);
+  const left = fs.readFileSync(path.join(world.store, "empty.json"), "utf8");
+  assert.equal(left, "", "the VM is stopped");
 });
 
 test("two runs that start together on one new name make one VM, and the run that made it keeps it", async (t) => {

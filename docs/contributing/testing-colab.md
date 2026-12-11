@@ -73,6 +73,7 @@ Gitignored paths, `.env` and `.secrets/` are not sent, and when git cannot list 
 - A run holds its VM from before the setup until it ends. Another run on that session is refused before it sends anything, and it never stops the VM, even with `--stop`.
 - Runs that start together with one `--session` name or on one branch with `--keep` make one VM: the second waits until the first holds it, and is then refused. This needs `flock` on your machine. Linux has it; macOS does not, so start such runs one after the other there.
 - A run stops only VMs that it made or holds, and it stops them by endpoint, because another VM may have taken the name. When it cannot tell which VM is its own, for example after a create that was cut off, it lists the running sessions and tells you how to stop one. With `--session` or `--keep` it then stops nothing itself.
+- When Colab does not list a VM that the run wants to stop, the run asks three times, then says so and prints the stop command. Usually the VM has ended. `colab sessions` shows whether it has.
 - One gap is left: a run reads the endpoint of its new VM from the CLI's session file as soon as the create ends. Do not run `colab new` with the same name at that moment.
 - An idle session expires. A run that finds its session gone exits 1 and says so; run it again.
 - If only the runner is killed (`kill -9`), its SSH connection stays behind, closes about five minutes after the suite ends, and stops the VM of a plain run as it goes. A VM made with `--session` or `--keep` stays up: stop it yourself.

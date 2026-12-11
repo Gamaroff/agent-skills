@@ -80,20 +80,24 @@ colab_sessions() {
 # colab_stored_endpoint STORE NAME — prints the endpoint the CLI has stored for NAME, or nothing when it
 # has no such session. It asks no server and changes nothing. Returns non-zero when the file could not be
 # read: the CLI rewrites it in place, so another call can find it empty or cut off, and it is read again.
+# A file that stays empty holds no session, as the CLI itself reads it; one that stays cut off is an error.
 # The file also holds access tokens, and node quotes the text it cannot parse, so its errors are dropped.
 colab_stored_endpoint() {
-  local try
+  local try rc
   for try in 1 2 3; do
     [ "$try" = 1 ] || sleep 1
     node -e '
       const [file, name] = process.argv.slice(1);
       const fs = require("fs");
       if (!fs.existsSync(file)) process.exit(0);
-      const sessions = JSON.parse(fs.readFileSync(file, "utf8"));
+      const text = fs.readFileSync(file, "utf8");
+      if (text.trim() === "") process.exit(3);
+      const sessions = JSON.parse(text);
       if (Object.hasOwn(sessions, name)) console.log(sessions[name].endpoint);
     ' -- "$1" "$2" 2>/dev/null && return 0
+    rc=$?
   done
-  return 1
+  [ "$rc" -eq 3 ]
 }
 
 # colab_ssh_args SOCKET — sets COLAB_SSH (a client's options) and COLAB_RSYNC_RSH (the same for rsync).

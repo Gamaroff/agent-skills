@@ -543,6 +543,7 @@ None.
 - One OpenSSH master carries the `ProxyCommand`. Every other `ssh` and `rsync` call can only use its socket, so none of them can create a VM.
 - The run marks the VM as its own before it calls `colab new`, so a signal during the create still stops it.
 - Any run that leaves a VM running says so and prints the stop command, also when it fails early.
+- A "not found" answer from `colab stop` is not read as "already stopped", as Phase 3 first planned. The CLI also gives it when its list misses a running VM, so the run asks again and then prints the stop command (changed in QA cycle 7).
 - The suite script reaches the VM over stdin, so no command line needs remote quoting.
 
 **Testing Results**:
@@ -568,17 +569,17 @@ None.
 **Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.363.qa.6.colab-headless-test-and-agent-offload.md](./task.363.qa.6.colab-headless-test-and-agent-offload.md)
-- **Gate File**: [task.363.gate.6.colab-headless-test-and-agent-offload.yml](./task.363.gate.6.colab-headless-test-and-agent-offload.yml)
+- **Full Report**: [task.363.qa.7.colab-headless-test-and-agent-offload.md](./task.363.qa.7.colab-headless-test-and-agent-offload.md)
+- **Gate File**: [task.363.gate.7.colab-headless-test-and-agent-offload.yml](./task.363.gate.7.colab-headless-test-and-agent-offload.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 98
+- **Tests Executed**: 104
 - **Phases Verified**: 6/6
 - **Critical Issues**: 0
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
-Both findings of cycle 5 are fixed. One new medium finding: a run whose create is refused stops the session name, which can be another's VM by then. Two new low findings: in two rare cases a run leaves its own VM running with no message. All three need a second creator of the same session name at one moment. No high findings.
+The three findings of cycle 6 are fixed, and no case was found in which a run stops another run's VM. Three new medium findings: a second Ctrl-C during the cleanup can make a run lose its own VM; a VM that Colab's list misses is called stopped while it runs; an empty session file is refused. No high findings.
 <!-- change-log-start -->
 ## Change Log
 
@@ -602,6 +603,8 @@ Both findings of cycle 5 are fixed. One new medium finding: a run whose create i
 | 2026-12-11 |  | QA findings fixed, 5 iterations | qa-fix |
 | 2026-12-11 |  | QA gate CONCERNS (90/100) — 1 medium, 2 low findings | qa-task |
 | 2026-12-11 |  | QA findings fixed, 6 iterations | qa-fix |
+| 2026-12-11 |  | QA gate CONCERNS (90/100) — 3 medium findings | qa-task |
+| 2026-12-11 |  | QA findings fixed, 7 iterations | qa-fix |
 <!-- change-log-end -->
 
 ---

@@ -4,7 +4,7 @@
 **Bug ID**: TASK-363-BUG-2
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer (code review CR-2)
 **Date Found**: 2026-12-11
 
@@ -160,3 +160,4 @@ Two reviews before the commit found ten more defects in the first drafts and in 
 | 2026-12-11 | Reopened | qa-task | task.363.qa.6: a refused create is followed by a stop by name (T363-C6-1), and a run can leave its own VM running unnamed in two rare cases (T363-C6-2, T363-C6-3) |
 | 2026-12-11 | In Progress | qa-fix | No single place said which VMs are this run's |
 | 2026-12-11 | Ready for QA | qa-fix | Contract narrowed: one list of owned endpoints; tests added and mutation-proven |
+| 2026-12-11 | Closed | qa-task | Verified by task.363.qa.7.colab-headless-test-and-agent-offload.md |

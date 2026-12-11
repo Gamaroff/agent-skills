@@ -247,25 +247,38 @@ PROXY_LOG=""  # what the CLI says under it
 # remote_kill_suite — stop the suite on a VM that stays up. The pattern matches `timeout`, which
 # passes the signal to the suite's whole process group.
 remote_kill_suite() {
-  timeout 30 ssh "${COLAB_SSH[@]}" "$COLAB_HOST" \
+  timeout -k 10s 30 ssh "${COLAB_SSH[@]}" "$COLAB_HOST" \
     "pkill -TERM -u $COLAB_RUNNER -f scripts/remote-test/container.sh" </dev/null >/dev/null 2>&1
 }
 
 stop_command() { printf '%q ' "${COLAB_CLI[@]}" stop -s "$1"; }
 
-# stop_vm VM — "Session 'VM' not found." means it is already gone (the CLI's --rm, or an expired session).
-# The whole message, with the value: when the CLI cannot reach Colab it prints a traceback, which quotes
-# the source line `Session '{name}' not found.`.
+# say_unlisted VM — Colab's list does not show VM. That is so when it has ended, and it can be so for a VM
+# that was made a moment ago, so never call it stopped.
+say_unlisted() {
+  echo "▶ Colab does not list the VM of session $SESSION. If it has not ended, stop it with: $(stop_command "$1")" >&2
+}
+
+# stop_vm VM — stops VM and says what came of it. The CLI looks an endpoint up in Colab's list and answers
+# "Session 'VM' not found." when the list does not show it, so that answer is asked for again. The whole
+# message, with the value: when the CLI cannot reach Colab it prints a traceback, which quotes the source
+# line `Session '{name}' not found.`.
 stop_vm() {
-  local out rc
-  # The subshell starts without cleanup's traps, and a second Ctrl-C would end it before the stop answers.
-  out=$(trap : INT TERM HUP; timeout -k 10s 120 "${COLAB_CLI[@]}" stop -s "$1" </dev/null 2>&1)
-  rc=$?
+  local out rc missing try
+  for try in 1 2 3; do
+    [ "$try" = 1 ] || sleep 1
+    out=$(timeout -k 10s 120 "${COLAB_CLI[@]}" stop -s "$1" </dev/null 2>&1)
+    rc=$?
+    missing=0
+    [ "$rc" -eq 0 ] || [[ "$out" != *"Session '$1' not found."* ]] || missing=1
+    # A plain run stops its name only when the CLI has not stored it, and asking again does not change that.
+    [ "$missing" = 1 ] && [ "$1" != "$SESSION" ] || break
+  done
   if [ "$rc" -eq 0 ]; then
     echo "▶ stopped Colab session $SESSION" >&2
-  elif [[ "$out" == *"Session '$1' not found."* ]]; then
-    # After a create that did not finish, "already stopped" would be a guess; the warning below says more.
-    [ "$UNNAMED" = 1 ] || echo "▶ Colab session $SESSION is already stopped: Colab does not list $1" >&2
+  elif [ "$missing" = 1 ]; then
+    # The name stands for a VM that this run could not identify: warn_unnamed says more about it.
+    [ "$1" = "$SESSION" ] || say_unlisted "$1"
   else
     {
       echo "⚠ could not stop Colab session $SESSION (status $rc)${out:+: $out}"
@@ -292,10 +305,14 @@ warn_unnamed() {
 
 # It runs after a normal exit, a failure and a signal, and never calls `exit`, so the run's own status
 # stands. From here on a signal does nothing, so a second Ctrl-C cannot cut the stop short, and neither
-# can a message to a closed pipe (PIPE). The trap is `:` and not '': children inherit an ignored TERM,
-# and `timeout` could then not end them.
+# can a message to a closed pipe (PIPE). The trap is '' and not `:`, because a Ctrl-C reaches every process
+# of the run: subshells and commands inherit an ignored signal, but a handler is reset in them. Every
+# `timeout` below has -k, so it can end a command that ignores TERM.
+CLEANED=0
 cleanup() {
-  trap : INT TERM HUP PIPE
+  trap '' INT TERM HUP PIPE
+  [ "$CLEANED" = 0 ] || return 0
+  CLEANED=1
   local vm
   if [ "$SUITE_STARTED" = 1 ] && [ "$SHOULD_STOP" = 0 ]; then
     if [ "$SIGNALLED" = 1 ] || [ "$STATUS" -eq 124 ] || [ "$STATUS" -eq 137 ]; then
@@ -312,7 +329,7 @@ cleanup() {
     if [ "$SHOULD_STOP" = 1 ]; then
       stop_vm "$vm"
     elif [ "$UNLISTED" = 1 ]; then
-      echo "▶ Colab no longer lists the VM of session $SESSION. If it has not ended, stop it with: $(stop_command "$vm")" >&2
+      say_unlisted "$vm"
     else
       # Here and not after the suite: a run that fails earlier also leaves the VM running.
       echo "▶ Colab session $SESSION is still running and uses compute units. Stop it with: $(stop_command "$vm")" >&2
@@ -321,7 +338,7 @@ cleanup() {
   [ "$UNNAMED" = 0 ] || warn_unnamed
   # The socket, not a flag: a signal can land after the connection opened and before a flag was set.
   if [ -e "$SOCKET" ]; then
-    timeout 30 ssh "${COLAB_SSH[@]}" -O exit "$COLAB_HOST" </dev/null >/dev/null 2>&1
+    timeout -k 10s 30 ssh "${COLAB_SSH[@]}" -O exit "$COLAB_HOST" </dev/null >/dev/null 2>&1
     rm -f "$SOCKET"
   fi
   exec 8>&- # the VM lock, given back only now: a stop must not hit the next run
@@ -329,9 +346,15 @@ cleanup() {
   [ -z "$SYNC_EXCLUDES" ] || rm -f "$SYNC_EXCLUDES"
 }
 trap cleanup EXIT
-# Disarmed first: npm passes a Ctrl-C on, so it can arrive twice, and an `exit` inside cleanup ends it.
-trap 'trap : INT TERM HUP; SIGNALLED=1; exit 130' INT TERM
-trap 'trap : INT TERM HUP; SIGNALLED=1; exit 129' HUP
+# It cleans up itself, and does not leave that to `exit`: a signal can land when the EXIT trap has begun and
+# cleanup has not yet disarmed it, and an `exit` from inside that trap ends the run with nothing stopped.
+on_signal() {
+  SIGNALLED=1
+  cleanup
+  exit "$1"
+}
+trap 'on_signal 130' INT TERM
+trap 'on_signal 129' HUP
 
 # bounded LIMIT CMD... — runs CMD under a time limit, in the background: bash delays a trap until a
 # foreground command ends, and `wait` returns at once, so a signal stops the VM without waiting out a
@@ -368,15 +391,21 @@ lock_session_name() {
 # lock_vm — takes the VM for this run, until file descriptor 8 closes. Returns COLAB_BUSY_STATUS when
 # another run has it. The commands this run starts inherit the descriptor, so a runner killed outright
 # does not free the VM under its own suite.
+#
+# The run opens both ends of both pipes before it starts ssh, which inherits its two. Opening one end waits
+# for the other, without a limit and deaf to signals, so a signal that killed ssh's process before it had
+# opened its own would hang the run. `<>` does not wait, and after it neither does `<`. ssh must not keep
+# a writing end of `hold` (8), and the run must not keep one of `answer` (7): each waits for the other to close.
 lock_vm() {
   local answer="" pid rc
   mkfifo "$WORK_DIR/hold" "$WORK_DIR/answer" || return 1
-  ssh "${COLAB_SSH[@]}" "$COLAB_HOST" "$(colab_lock_command)" <"$WORK_DIR/hold" >"$WORK_DIR/answer" 9>&- &
+  exec 8<>"$WORK_DIR/hold" 7<>"$WORK_DIR/answer" || return 1
+  exec 6<"$WORK_DIR/hold" 5<"$WORK_DIR/answer" || return 1
+  ssh "${COLAB_SSH[@]}" "$COLAB_HOST" "$(colab_lock_command)" <&6 >&7 5<&- 6<&- 7>&- 8>&- 9>&- &
   pid=$!
-  # In the order of the redirections above: opening a pipe waits for its other end.
-  exec 8>"$WORK_DIR/hold" 7<"$WORK_DIR/answer"
-  read -r -t 60 answer <&7
-  exec 7<&-
+  exec 6<&- 7>&-
+  read -r -t 60 answer <&5
+  exec 5<&-
   [ "$answer" != locked ] || return 0
   exec 8>&-
   wait "$pid"
