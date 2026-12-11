@@ -160,15 +160,24 @@ if [ -n "$REAP_DAYS" ]; then
   # at start, because `rsync -a` copies the local repo root's mtime onto it. A `*.lock` directory is
   # never reaped: it is a run's live record, and only --unlock removes a stale one.
   ssh -o BatchMode=yes "$HOST" bash -s -- "$REAP_DAYS" <<'REAP_SCRIPT'
+set -o pipefail # a failed search for directories must not read as "none found"
 days=$1
 running=$(docker ps --format '{{.Names}}') || { echo "docker ps failed: not reaping, a live run could not be told from a stale directory" >&2; exit 1; }
-find "$HOME" -maxdepth 1 -type d -name 'agent-skills-test-*' ! -name '*.lock' -mtime +"$days" -print | while IFS= read -r d; do
-  case $'\n'"$running"$'\n' in
-    *$'\n'"${d##*/}"$'\n'*) echo "skipped (a container is running): $d"; continue ;;
-  esac
-  echo "$d"
-  rm -rf -- "$d"
-done
+find "$HOME" -maxdepth 1 -type d -name 'agent-skills-test-*' ! -name '*.lock' -mtime +"$days" -print | {
+  failed=0
+  while IFS= read -r d; do
+    case $'\n'"$running"$'\n' in
+      *$'\n'"${d##*/}"$'\n'*) echo "skipped (a container is running): $d"; continue ;;
+    esac
+    echo "$d"
+    rm -rf -- "$d" || failed=1
+  done
+  exit "$failed"
+}
+status=$?
+# The temporary file of a lock take that was killed before it could clean up.
+find "$HOME" -maxdepth 1 -type f -name '.agent-skills-test-*.take.*' -mtime +"$days" -print -delete || status=1
+exit "$status"
 REAP_SCRIPT
   STATUS=$?
   exit "$STATUS"
@@ -195,7 +204,8 @@ if [ "$UNLOCK" = 1 ]; then
   case "$STATUS" in
     0) ;;
     30) echo "  nothing to unlock for this branch." >&2 ;;
-    32) echo "✗ the lock was not removed. A live run's lock is never removed; wait for it, or if its owner file is missing remove it by hand: ssh $HOST rm -rf '~/$RUN_DIR.lock'" >&2 ;;
+    32) echo "✗ the lock was not removed. A live run's lock is never removed: wait for it, then try again." >&2 ;;
+    33) echo "✗ the lock was not removed: its owner file cannot be read or is not valid, so it never goes stale. A run that is still syncing or building has no container to see, so first make sure nobody is testing this branch. Then remove it by hand: ssh $HOST \"chmod u+rwx ~/$RUN_DIR.lock && rm -rf ~/$RUN_DIR.lock\"" >&2 ;;
     *) echo "✗ --unlock failed (status $STATUS)" >&2 ;;
   esac
   exit "$STATUS"
@@ -229,8 +239,8 @@ ssh -o BatchMode=yes "$HOST" 'uptime; docker ps --format "  {{.Names}} {{.Status
 
 # --- the lock: taken before the sync, released by one cleanup on every exit path ----------------
 # The take also creates the run directory. It returns its own verdict by exit status, in this one
-# call: 0 taken, 10 held (the owner on stdout), 11 the owner file could not be written, 12 the
-# directory could not be created; anything else (255: ssh failed) is "could not take the lock",
+# call: 0 taken, 10 held or cannot be read (owner and state on stdout), 11 the owner file could not be written, 12 the
+# directory or its lock could not be created; anything else (255: ssh failed) is "could not take the lock",
 # which is neither "held" nor "free".
 EXCLUDES=""
 LOCK_TOKEN="$(hostname -s 2>/dev/null | tr -c 'A-Za-z0-9._-' '-')-$$-$(date +%s)"
@@ -249,7 +259,11 @@ release_lock() {
     # red by a leaked lock, which goes stale and is cleared by --unlock.
     {
       echo "⚠ could not release the lock ~/$RUN_DIR.lock on $HOST (status $rc)${out:+: $out}"
-      echo "  It goes stale after the run's timeout plus ${LOCK_MARGIN_MIN}m; clear it with: npm run test:remote -- --unlock"
+      if [ "$rc" = 20 ]; then
+        echo "  Another run has it now, or its owner file cannot be read. See which with: npm run test:remote -- --unlock"
+      else
+        echo "  It goes stale after the run's timeout plus ${LOCK_MARGIN_MIN}m; clear it with: npm run test:remote -- --unlock"
+      fi
     } >&2
   fi
   return 0
@@ -280,6 +294,13 @@ case "$LOCK_STATUS" in
     LOCK_WHO=$(printf '%s\n' "$LOCK_OUT" | sed -n 's/^owner=//p' | head -n 1)
     LOCK_AGE_TXT=unknown
     [[ "$LOCK_AGE" =~ ^[0-9]+$ ]] && LOCK_AGE_TXT="$((LOCK_AGE / 60))m"
+    if [ "$LOCK_STATE" = unknown ]; then
+      {
+        echo "✗ could not tell whether a run holds the lock ~/$RUN_DIR.lock on $HOST: owner ${LOCK_WHO:-unknown}, age $LOCK_AGE_TXT."
+        echo "  Its owner file or docker could not be read, or the file is not valid. Try again; if this stays, see what can be read with: npm run test:remote -- --unlock"
+      } >&2
+      exit 1
+    fi
     {
       echo "✗ another run holds the lock ~/$RUN_DIR.lock on $HOST: owner ${LOCK_WHO:-unknown}, age $LOCK_AGE_TXT."
       if [ "$LOCK_STATE" = stale ]; then
@@ -290,8 +311,8 @@ case "$LOCK_STATUS" in
     } >&2
     exit 1
     ;;
-  11) echo "✗ took the lock on $HOST but could not write its owner file; the lock was removed. Retry." >&2; exit 1 ;;
-  12) echo "✗ could not create ~/$RUN_DIR on $HOST" >&2; exit 1 ;;
+  11) echo "✗ did not take the lock on $HOST: could not write its owner file. Retry." >&2; exit 1 ;;
+  12) echo "✗ could not create ~/$RUN_DIR or its lock on $HOST" >&2; exit 1 ;;
   *) echo "✗ could not take the lock on $HOST (status $LOCK_STATUS); not a held lock, the server did not answer as expected" >&2; exit 1 ;;
 esac
 # Armed only now: a run refused above never reaches this line, so it can never release another
