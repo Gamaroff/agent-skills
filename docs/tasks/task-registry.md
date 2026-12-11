@@ -1,8 +1,8 @@
 # Task Registry
 
 **Purpose:** Central tracking for all task numbers in this repo.
-**Last Updated:** 2026-12-10
-**Next Available Task Number:** **365**
+**Last Updated:** 2026-12-11
+**Next Available Task Number:** **366**
 
 ## How to use
 
@@ -406,6 +406,7 @@ grep -i "<keyword>" docs/tasks/task-registry.md
 | 362 | [Close three edges of the variable-command spawn guard](task.362.variable-spawn-guard-edges/task.362.variable-spawn-guard-edges.md) | planned | testing | Low | 2026-12-10 | [#1055](https://github.com/Gamaroff/agent-skills/issues/1055) | task.358 — cut from task 358 QA gate 5 (T358-CR-9, T358-CR-10, calibration cleanups); the owner deferred them 2026-12-10 because task 358's five gates were spent |
 | 363 | [Headless Colab CLI test and agent offload route (test:colab)](task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md) | planned | infrastructure | Medium | 2026-12-10 | [#1056](https://github.com/Gamaroff/agent-skills/issues/1056) | — headless `rsync` + multiplexed `colab ssh` runner and shared CI-parity Colab VM bootstrapper |
 | 364 | [Remote IDE and agent workstation over colab ssh](task.364.colab-remote-ssh-ide-workstation/task.364.colab-remote-ssh-ide-workstation.md) | planned | infrastructure | Medium | 2026-12-10 | [#1057](https://github.com/Gamaroff/agent-skills/issues/1057) | task.363 — Remote-SSH `Host colab-dev`, full-clone workstation `colab:up`/`colab:down`, optional Drive cache, 4-way unpushed-work guard |
+| 365 | [Close the follow-ups from bug 27 and task 360](task.365.bug-27-and-task-360-follow-ups/task.365.bug-27-and-task-360-follow-ups.md) | planned | refactoring | Medium | 2026-12-11 | [#1064](https://github.com/Gamaroff/agent-skills/issues/1064) | — left out of PRs #1060 and #1063 on purpose: unchecked exclude list in `run.sh`, two unbound `DOC_FILE` blocks in `/finalise`, and wording |
 
 - **Tasks 145 and 146 are task.144's observation follow-ups (obs #168, #169)**, filed 2026-09-24 — one shippable unit each, independent of each other. **145** makes review check that a criterion's stated outcome is one the deciding function can return (task.144's accept-all fixture was promised `present-but-inert` and could only score `absent`); **146** makes a fix to an identity rule prove both directions, because task.144's record key was patched once per direction for four QA cycles. Both are prose checks held by a population test; neither touches runtime code. Each observation is set `actioned` when its task's PR merges.
 
