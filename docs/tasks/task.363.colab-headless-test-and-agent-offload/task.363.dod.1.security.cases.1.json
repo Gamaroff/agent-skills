@@ -1,0 +1,162 @@
+[
+  {
+    "id": "run.semicolon",
+    "input": "x;y",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:422",
+    "why": "A second command in the script that root runs on the VM.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "run.substitution",
+    "input": "$(touch PWNED)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:275",
+    "why": "Command substitution.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2,
+      "absent": [
+        "PWNED"
+      ]
+    }
+  },
+  {
+    "id": "run.backtick",
+    "input": "`touch PWNED`",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:275",
+    "why": "Backtick substitution.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2,
+      "absent": [
+        "PWNED"
+      ]
+    }
+  },
+  {
+    "id": "run.newline",
+    "input": "ci:fast\nid",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:275",
+    "why": "A line-based matcher accepts the first line.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "run.trailing-newline",
+    "input": "ci:fast\n",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:275",
+    "why": "An anchor can match before a final newline.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "run.pipe",
+    "input": "ci|id",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:275",
+    "why": "A pipe starts a second command.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "run.space",
+    "input": "ci --help",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:275",
+    "why": "A space makes a second argument.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "run.quote",
+    "input": "ci'id",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:275",
+    "why": "A quote can end a quoted string.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "run.slash",
+    "input": "../../x",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:275",
+    "why": "A slash is not permitted.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "run.non-ascii",
+    "input": "cí",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:275",
+    "why": "A locale-dependent range can admit this letter.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "run.empty",
+    "input": "",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.plan.colab-headless-test-and-agent-offload.md:222",
+    "why": "An empty name.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "run.option",
+    "input": "-bad",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:364",
+    "why": "npm would read an option.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "run.plain",
+    "input": "ci",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:275",
+    "why": "A real script.",
+    "correct": "Accepted.",
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "run.all-characters",
+    "input": "A_b.c-1:d",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:275",
+    "why": "Every permitted kind of character.",
+    "correct": "Accepted.",
+    "expected": {
+      "exit": 0
+    }
+  }
+]

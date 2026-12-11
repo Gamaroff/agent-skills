@@ -1,0 +1,79 @@
+[
+  {
+    "id": "gpu.semicolon",
+    "input": "T4;id",
+    "direction": "hostile",
+    "spec_ref": "docs/contributing/testing-colab.md:35",
+    "why": "A second command after a listed type.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "gpu.unlisted",
+    "input": "TPU",
+    "direction": "hostile",
+    "spec_ref": "docs/contributing/testing-colab.md:35",
+    "why": "Not in the list.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "gpu.option",
+    "input": "--high-mem",
+    "direction": "hostile",
+    "spec_ref": "docs/contributing/testing-colab.md:35",
+    "why": "Another option taken as the value.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "gpu.wildcard",
+    "input": "*",
+    "direction": "hostile",
+    "spec_ref": "docs/contributing/testing-colab.md:35",
+    "why": "A pattern must not match the list.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "gpu.empty",
+    "input": "",
+    "direction": "hostile",
+    "spec_ref": "docs/contributing/testing-colab.md:35",
+    "why": "No type.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "gpu.T4",
+    "input": "T4",
+    "direction": "legitimate",
+    "spec_ref": "docs/contributing/testing-colab.md:35",
+    "why": "A listed type.",
+    "correct": "Accepted.",
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "gpu.A100",
+    "input": "A100",
+    "direction": "legitimate",
+    "spec_ref": "docs/contributing/testing-colab.md:35",
+    "why": "A listed type.",
+    "correct": "Accepted.",
+    "expected": {
+      "exit": 0
+    }
+  }
+]

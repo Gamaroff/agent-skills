@@ -6,10 +6,12 @@ description: "Add npm run test:colab and a shared Colab VM toolchain bootstrappe
 tags: [infrastructure, testing, developer-tooling, colab, remote-test]
 category: infrastructure
 risk_level: medium
-status: ready-for-review
+status: accepted
 priority: Medium
 created: 2026-12-10
 updated: 2026-12-11
+completed_date: 2026-12-11
+pr_number: 1061
 assignee:
 estimated_effort_hours: 16
 github_issue: 1056
@@ -17,7 +19,7 @@ github_issue: 1056
 
 # Technical Task: Headless Colab CLI test and agent offload route (test:colab)
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Start Date**: 2026-12-10
 **Review**: ✅ All review recommendations from `task.363.review.1.colab-headless-test-and-agent-offload.md` and `task.363.review.2.colab-headless-test-and-agent-offload.md` implemented 2026-12-10
 **GitHub Issue**: [#1056](https://github.com/Gamaroff/agent-skills/issues/1056)
@@ -557,7 +559,7 @@ None.
 - Four mutations of `run.sh` each turned a named test red: the three in Success Criteria, and one for the "still running" notice.
 - `ci:fast` and `eval:all`: exit 0 on the LAN server and on Colab.
 - Live Colab runs: green, deliberate red (uid 1001), two in parallel, and cold then warm `--keep`. Details: the implementation report, "Acceptance Runs".
-- What the live runs cover: the four acceptance runs used the first version. One plain run used the final scripts (commit `fefa1e4e9`, `--run validate:all`): exit 0, and the VM was stopped by its endpoint. The other paths that cycles 2 to 8 changed in `run.sh`, `colab-lib.sh` and `sync-worktree.sh`, such as a lost session, a replacement VM, the lock and an interrupt, were tested without Colab only.
+- What the live runs cover: the four acceptance runs used the first version. Two more pairs of runs, on `be573dc61`, showed that a second run on a session in use sends and stops nothing. Colab closed the second connection before it reached the lock, so the lock itself was not shown. One plain run used the final scripts (commit `fefa1e4e9`, `--run validate:all`): exit 0, and the VM was stopped by its endpoint. The other paths that cycles 2 to 8 changed in `run.sh`, `colab-lib.sh` and `sync-worktree.sh`, such as a lost session, a replacement VM, the lock and an interrupt, were tested without Colab only.
 - Warm bootstrap: the skip took 16 to 23 ms in five runs, against a target of 2 s. That is the script alone, in a container on the LAN server, not on a Colab VM. On Colab only the whole warm run was timed: 34 s.
 
 **Deferred Work**:
@@ -593,6 +595,31 @@ No finding from this cycle is open. A plain run on live Colab with the final scr
 - **T363-C9-1** (LOW) — carried to gate 9 `recommendations.future` (route 2b, cycle 9): a signal sent by process id, not to the run's process group, can still free the VM lock before the VM is stopped
 - **T363-C9-2** (LOW) — carried to gate 9 `recommendations.future` (route 2b, cycle 9): a Ctrl-\ during the stop prints a false warning that the VM could not be stopped
 
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.363.qa.11.colab-headless-test-and-agent-offload.md`
+**Gate File**: `task.363.gate.11.colab-headless-test-and-agent-offload.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100
+
+All Definition of Done criteria have been verified:
+
+✅ **Success Criteria:** all 17 met
+✅ **Tests:** CI green on the reviewed commit, with `tests/test-colab-runner.test.js` run on every pull request
+✅ **PR Review:** PR #1061, review 3 reads APPROVE
+✅ **Documentation:** guide, contributing index, agent rules, LAN guide, tech stack page and changelog
+✅ **Security Review:** checklist clean; 142 probe runs, 0 reproduced
+⚠️ **Compliance Review:** not applicable
+
+**Limits of the live evidence:** see "What the live runs cover" in the Implementation Summary.
+
+**Task marked as ACCEPTED on:** 2026-12-11
+
+**Detailed Verification Log:** see `task.363.dod.1.colab-headless-test-and-agent-offload.md`.
 <!-- change-log-start -->
 ## Change Log
 
@@ -625,6 +652,7 @@ No finding from this cycle is open. A plain run on live Colab with the final scr
 | 2026-12-11 |  | QA gate PASS (100/100) — 4 low findings | qa-task |
 | 2026-12-11 |  | PR review 2 and gate 10 findings fixed, stop by endpoint shown on live Colab, 10 iterations | qa-fix |
 | 2026-12-11 |  | QA gate PASS (100/100) — 0 findings | qa-task |
+| 2026-12-11 | 1.4 | DoD passed — accepted (PR #1061) | finalise |
 <!-- change-log-end -->
 
 ---
@@ -680,11 +708,8 @@ No finding from this cycle is open. A plain run on live Colab with the final scr
 
 ---
 
-**Status:** Ready for Review
+**Status:** Accepted
 
 **Next Steps**:
-1. QA through the `/develop-task` pipeline
-2. QA artifacts will be created co-located in this directory:
-   - QA Report: `task.363.qa.1.colab-headless-test-and-agent-offload.md`
-   - Bug Reports (if needed): `task.363.bug.1.<name>.md`
-   - Quality Gate: `task.363.gate.1.colab-headless-test-and-agent-offload.yml`
+1. Merge [PR #1061](https://github.com/Gamaroff/agent-skills/pull/1061), on the owner's decision
+2. `task.364` can then build on `scripts/colab/bootstrap.sh` and `scripts/colab/colab-lib.sh`

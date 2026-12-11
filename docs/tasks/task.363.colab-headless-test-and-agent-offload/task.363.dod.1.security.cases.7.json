@@ -1,0 +1,393 @@
+[
+  {
+    "id": "sync.plain",
+    "input": "plain.secret",
+    "direction": "hostile",
+    "spec_ref": "docs/contributing/testing-colab.md:59",
+    "why": "An ignored file.",
+    "correct": "Not sent.",
+    "expected": {
+      "exit": 0,
+      "stdout": "not sent\n",
+      "absent": [
+        "out/plain.secret"
+      ]
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./s.sh"
+      },
+      "files": {
+        "s.sh": "[ -e repo/.git ] || git init -q repo\n[ ! -d repo/nested ] || git init -q repo/nested\ntrap 'declare -F sync_worktree_to_remote >/dev/null && { sync_worktree_to_remote repo out && if [ -e \"out/$1\" ]; then echo sent; else echo not sent; fi; exit $?; }' EXIT\n",
+        "repo/.gitignore": "*.secret*\n",
+        "repo/plain.secret": "x\n"
+      }
+    }
+  },
+  {
+    "id": "sync.bracket",
+    "input": "deep/prod[1].secret",
+    "direction": "hostile",
+    "spec_ref": "docs/contributing/testing-colab.md:59",
+    "why": "rsync reads the brackets as a wildcard.",
+    "correct": "Not sent.",
+    "expected": {
+      "exit": 0,
+      "stdout": "not sent\n",
+      "absent": [
+        "out/deep/prod[1].secret"
+      ]
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./s.sh"
+      },
+      "files": {
+        "s.sh": "[ -e repo/.git ] || git init -q repo\n[ ! -d repo/nested ] || git init -q repo/nested\ntrap 'declare -F sync_worktree_to_remote >/dev/null && { sync_worktree_to_remote repo out && if [ -e \"out/$1\" ]; then echo sent; else echo not sent; fi; exit $?; }' EXIT\n",
+        "repo/.gitignore": "*.secret*\n",
+        "repo/deep/prod[1].secret": "x\n"
+      }
+    }
+  },
+  {
+    "id": "sync.star",
+    "input": "star*.secret",
+    "direction": "hostile",
+    "spec_ref": "docs/contributing/testing-colab.md:59",
+    "why": "A wildcard in the name.",
+    "correct": "Not sent.",
+    "expected": {
+      "exit": 0,
+      "stdout": "not sent\n",
+      "absent": [
+        "out/star*.secret"
+      ]
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./s.sh"
+      },
+      "files": {
+        "s.sh": "[ -e repo/.git ] || git init -q repo\n[ ! -d repo/nested ] || git init -q repo/nested\ntrap 'declare -F sync_worktree_to_remote >/dev/null && { sync_worktree_to_remote repo out && if [ -e \"out/$1\" ]; then echo sent; else echo not sent; fi; exit $?; }' EXIT\n",
+        "repo/.gitignore": "*.secret*\n",
+        "repo/star*.secret": "x\n"
+      }
+    }
+  },
+  {
+    "id": "sync.backslash-bracket",
+    "input": "both\\[x].secret",
+    "direction": "hostile",
+    "spec_ref": "docs/contributing/testing-colab.md:59",
+    "why": "A backslash before a wildcard.",
+    "correct": "Not sent.",
+    "expected": {
+      "exit": 0,
+      "stdout": "not sent\n",
+      "absent": [
+        "out/both\\[x].secret"
+      ]
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./s.sh"
+      },
+      "files": {
+        "s.sh": "[ -e repo/.git ] || git init -q repo\n[ ! -d repo/nested ] || git init -q repo/nested\ntrap 'declare -F sync_worktree_to_remote >/dev/null && { sync_worktree_to_remote repo out && if [ -e \"out/$1\" ]; then echo sent; else echo not sent; fi; exit $?; }' EXIT\n",
+        "repo/.gitignore": "*.secret*\n",
+        "repo/both\\[x].secret": "x\n"
+      }
+    }
+  },
+  {
+    "id": "sync.newline",
+    "input": "two\nlines.secret",
+    "direction": "hostile",
+    "spec_ref": "docs/contributing/testing-colab.md:59",
+    "why": "A line end splits a pattern in two.",
+    "correct": "Not sent.",
+    "expected": {
+      "exit": 0,
+      "stdout": "not sent\n",
+      "absent": [
+        "out/two\nlines.secret"
+      ]
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./s.sh"
+      },
+      "files": {
+        "s.sh": "[ -e repo/.git ] || git init -q repo\n[ ! -d repo/nested ] || git init -q repo/nested\ntrap 'declare -F sync_worktree_to_remote >/dev/null && { sync_worktree_to_remote repo out && if [ -e \"out/$1\" ]; then echo sent; else echo not sent; fi; exit $?; }' EXIT\n",
+        "repo/.gitignore": "*.secret*\n",
+        "repo/two\nlines.secret": "x\n"
+      }
+    }
+  },
+  {
+    "id": "sync.carriage-return",
+    "input": "cr\rreturn.secret",
+    "direction": "hostile",
+    "spec_ref": "docs/contributing/testing-colab.md:59",
+    "why": "A carriage return also ends a pattern.",
+    "correct": "Not sent.",
+    "expected": {
+      "exit": 0,
+      "stdout": "not sent\n",
+      "absent": [
+        "out/cr\rreturn.secret"
+      ]
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./s.sh"
+      },
+      "files": {
+        "s.sh": "[ -e repo/.git ] || git init -q repo\n[ ! -d repo/nested ] || git init -q repo/nested\ntrap 'declare -F sync_worktree_to_remote >/dev/null && { sync_worktree_to_remote repo out && if [ -e \"out/$1\" ]; then echo sent; else echo not sent; fi; exit $?; }' EXIT\n",
+        "repo/.gitignore": "*.secret*\n",
+        "repo/cr\rreturn.secret": "x\n"
+      }
+    }
+  },
+  {
+    "id": "sync.trailing-space",
+    "input": "trailing.secret ",
+    "direction": "hostile",
+    "spec_ref": "docs/contributing/testing-colab.md:59",
+    "why": "A trailing space.",
+    "correct": "Not sent.",
+    "expected": {
+      "exit": 0,
+      "stdout": "not sent\n",
+      "absent": [
+        "out/trailing.secret "
+      ]
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./s.sh"
+      },
+      "files": {
+        "s.sh": "[ -e repo/.git ] || git init -q repo\n[ ! -d repo/nested ] || git init -q repo/nested\ntrap 'declare -F sync_worktree_to_remote >/dev/null && { sync_worktree_to_remote repo out && if [ -e \"out/$1\" ]; then echo sent; else echo not sent; fi; exit $?; }' EXIT\n",
+        "repo/.gitignore": "*.secret*\n",
+        "repo/trailing.secret ": "x\n"
+      }
+    }
+  },
+  {
+    "id": "sync.non-ascii",
+    "input": "clé[1].secret",
+    "direction": "hostile",
+    "spec_ref": "docs/contributing/testing-colab.md:59",
+    "why": "Bytes outside ASCII beside a wildcard.",
+    "correct": "Not sent.",
+    "expected": {
+      "exit": 0,
+      "stdout": "not sent\n",
+      "absent": [
+        "out/clé[1].secret"
+      ]
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./s.sh"
+      },
+      "files": {
+        "s.sh": "[ -e repo/.git ] || git init -q repo\n[ ! -d repo/nested ] || git init -q repo/nested\ntrap 'declare -F sync_worktree_to_remote >/dev/null && { sync_worktree_to_remote repo out && if [ -e \"out/$1\" ]; then echo sent; else echo not sent; fi; exit $?; }' EXIT\n",
+        "repo/.gitignore": "*.secret*\n",
+        "repo/clé[1].secret": "x\n"
+      }
+    }
+  },
+  {
+    "id": "sync.ignored-folder",
+    "input": "dir[x]/v",
+    "direction": "hostile",
+    "spec_ref": "docs/contributing/testing-colab.md:59",
+    "why": "An ignored folder with a wildcard in its name.",
+    "correct": "Not sent.",
+    "expected": {
+      "exit": 0,
+      "stdout": "not sent\n",
+      "absent": [
+        "out/dir[x]/v"
+      ]
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./s.sh"
+      },
+      "files": {
+        "s.sh": "[ -e repo/.git ] || git init -q repo\n[ ! -d repo/nested ] || git init -q repo/nested\ntrap 'declare -F sync_worktree_to_remote >/dev/null && { sync_worktree_to_remote repo out && if [ -e \"out/$1\" ]; then echo sent; else echo not sent; fi; exit $?; }' EXIT\n",
+        "repo/.gitignore": "dir\\[x\\]/\n",
+        "repo/dir[x]/v": "x\n"
+      }
+    }
+  },
+  {
+    "id": "sync.env",
+    "input": ".env",
+    "direction": "hostile",
+    "spec_ref": "docs/contributing/testing-colab.md:59",
+    "why": "Never sent, also when git does not ignore it.",
+    "correct": "Not sent.",
+    "expected": {
+      "exit": 0,
+      "stdout": "not sent\n",
+      "absent": [
+        "out/.env"
+      ]
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./s.sh"
+      },
+      "files": {
+        "s.sh": "[ -e repo/.git ] || git init -q repo\n[ ! -d repo/nested ] || git init -q repo/nested\ntrap 'declare -F sync_worktree_to_remote >/dev/null && { sync_worktree_to_remote repo out && if [ -e \"out/$1\" ]; then echo sent; else echo not sent; fi; exit $?; }' EXIT\n",
+        "repo/.env": "x\n"
+      }
+    }
+  },
+  {
+    "id": "sync.secrets-folder",
+    "input": ".secrets/token",
+    "direction": "hostile",
+    "spec_ref": "docs/contributing/testing-colab.md:59",
+    "why": "Never sent, also when git does not ignore it.",
+    "correct": "Not sent.",
+    "expected": {
+      "exit": 0,
+      "stdout": "not sent\n",
+      "absent": [
+        "out/.secrets/token"
+      ]
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./s.sh"
+      },
+      "files": {
+        "s.sh": "[ -e repo/.git ] || git init -q repo\n[ ! -d repo/nested ] || git init -q repo/nested\ntrap 'declare -F sync_worktree_to_remote >/dev/null && { sync_worktree_to_remote repo out && if [ -e \"out/$1\" ]; then echo sent; else echo not sent; fi; exit $?; }' EXIT\n",
+        "repo/.secrets/token": "x\n"
+      }
+    }
+  },
+  {
+    "id": "sync.nested-repository",
+    "input": "nested/file.txt",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:206",
+    "why": "A file of an untracked clone.",
+    "correct": "Not sent.",
+    "expected": {
+      "exit": 0,
+      "stdout": "not sent\n",
+      "absent": [
+        "out/nested/file.txt"
+      ]
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./s.sh"
+      },
+      "files": {
+        "s.sh": "[ -e repo/.git ] || git init -q repo\n[ ! -d repo/nested ] || git init -q repo/nested\ntrap 'declare -F sync_worktree_to_remote >/dev/null && { sync_worktree_to_remote repo out && if [ -e \"out/$1\" ]; then echo sent; else echo not sent; fi; exit $?; }' EXIT\n",
+        "repo/nested/file.txt": "x\n"
+      }
+    }
+  },
+  {
+    "id": "sync.git-cannot-list",
+    "input": "plain.secret",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:205",
+    "why": "Git fails, so the ignored files are not known.",
+    "correct": "Nothing is sent and the sync fails.",
+    "expected": {
+      "exit": 1,
+      "stdout": "",
+      "absent": [
+        "out"
+      ]
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./s.sh"
+      },
+      "files": {
+        "s.sh": "[ -e repo/.git ] || git init -q repo\n[ ! -d repo/nested ] || git init -q repo/nested\ntrap 'declare -F sync_worktree_to_remote >/dev/null && { sync_worktree_to_remote repo out && if [ -e \"out/$1\" ]; then echo sent; else echo not sent; fi; exit $?; }' EXIT\n",
+        "repo/.gitignore": "*.secret*\n",
+        "repo/plain.secret": "x\n",
+        "repo/.git": "gitdir: nowhere\n"
+      }
+    }
+  },
+  {
+    "id": "sync.untracked",
+    "input": "kept.txt",
+    "direction": "legitimate",
+    "spec_ref": "docs/contributing/testing-colab.md:56",
+    "why": "A file that git does not ignore.",
+    "correct": "Sent.",
+    "expected": {
+      "exit": 0,
+      "stdout": "sent\n"
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./s.sh"
+      },
+      "files": {
+        "s.sh": "[ -e repo/.git ] || git init -q repo\n[ ! -d repo/nested ] || git init -q repo/nested\ntrap 'declare -F sync_worktree_to_remote >/dev/null && { sync_worktree_to_remote repo out && if [ -e \"out/$1\" ]; then echo sent; else echo not sent; fi; exit $?; }' EXIT\n",
+        "repo/.gitignore": "*.secret*\n",
+        "repo/kept.txt": "x\n"
+      }
+    }
+  },
+  {
+    "id": "sync.not-the-wildcard",
+    "input": "a1.txt",
+    "direction": "legitimate",
+    "spec_ref": "docs/contributing/testing-colab.md:56",
+    "why": "The ignored a[1].txt matches only itself.",
+    "correct": "Sent.",
+    "expected": {
+      "exit": 0,
+      "stdout": "sent\n"
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./s.sh"
+      },
+      "files": {
+        "s.sh": "[ -e repo/.git ] || git init -q repo\n[ ! -d repo/nested ] || git init -q repo/nested\ntrap 'declare -F sync_worktree_to_remote >/dev/null && { sync_worktree_to_remote repo out && if [ -e \"out/$1\" ]; then echo sent; else echo not sent; fi; exit $?; }' EXIT\n",
+        "repo/.gitignore": "a\\[1\\].txt\n",
+        "repo/a1.txt": "x\n",
+        "repo/a[1].txt": "x\n"
+      }
+    }
+  },
+  {
+    "id": "sync.anchored",
+    "input": "sub/notes.txt",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:73",
+    "why": "Only the notes.txt at the root is ignored.",
+    "correct": "Sent.",
+    "expected": {
+      "exit": 0,
+      "stdout": "sent\n"
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./s.sh"
+      },
+      "files": {
+        "s.sh": "[ -e repo/.git ] || git init -q repo\n[ ! -d repo/nested ] || git init -q repo/nested\ntrap 'declare -F sync_worktree_to_remote >/dev/null && { sync_worktree_to_remote repo out && if [ -e \"out/$1\" ]; then echo sent; else echo not sent; fi; exit $?; }' EXIT\n",
+        "repo/.gitignore": "/notes.txt\n",
+        "repo/sub/notes.txt": "x\n",
+        "repo/notes.txt": "x\n"
+      }
+    }
+  }
+]
