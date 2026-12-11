@@ -1,0 +1,42 @@
+[
+  {
+    "id": "flag.general-bug",
+    "sink": "filename",
+    "input": "docs/bugs/bug.26.x/bug.26.some-name.md",
+    "direction": "legitimate",
+    "why": "The documented re-run of a general bug must not HALT.",
+    "correct": "accepted: exit 0",
+    "spec_ref": "docs/tasks/task.360.finalise-bug-path-follow-ups/task.360.finalise-bug-path-follow-ups.md:263"
+  },
+  {
+    "id": "flag.task-bug",
+    "sink": "filename",
+    "input": "docs/tasks/task.9.x/task.9.bug.2.some-name.md",
+    "direction": "legitimate",
+    "why": "The documented re-run of a task bug must not HALT.",
+    "correct": "accepted: exit 0",
+    "spec_ref": "docs/tasks/task.360.finalise-bug-path-follow-ups/task.360.finalise-bug-path-follow-ups.md:263"
+  },
+  {
+    "id": "flag.story-bug",
+    "sink": "filename",
+    "input": "docs/prd/p/story.1.2.3.bug.1.some-name.md",
+    "direction": "legitimate",
+    "why": "The documented re-run of a story bug must not HALT.",
+    "correct": "accepted: exit 0",
+    "spec_ref": "docs/tasks/task.360.finalise-bug-path-follow-ups/task.360.finalise-bug-path-follow-ups.md:263"
+  },
+  {
+    "id": "flag.placeholder",
+    "sink": "filename",
+    "input": "{document-path}",
+    "direction": "hostile",
+    "why": "The flag must not let an unsubstituted path through the placeholder guard.",
+    "correct": "refused: HALT naming the placeholder, exit 1",
+    "expected": {
+      "stdout": "HALT: BUG_FLAG or DOC_FILE is an unsubstituted placeholder — substitute both before running the Document-kind block\n",
+      "exit": 1
+    },
+    "spec_ref": "skills/finalise/SKILL.md:63"
+  }
+]

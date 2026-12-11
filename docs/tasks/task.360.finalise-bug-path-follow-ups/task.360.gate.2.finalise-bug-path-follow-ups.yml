@@ -1,0 +1,80 @@
+schema: 2
+task: 'task.360.finalise-bug-path-follow-ups'
+task_title: 'finalise bug-path follow-ups from task 359'
+gate: PASS
+status_reason: 'Both cycle-1 findings are fixed and the behaviour holds. The refute pass found three false statements in the prose around it, all low and all reproduced. No code path is wrong.'
+reviewer: 'QA Engineer'
+head: '5c00896efaeda0aa270db1ae6ed480e9e235b50f'
+updated: '2026-12-10T21:15:11Z'
+
+top_issues:
+  - id: 'T360-QA-3'
+    severity: low
+    file: 'CHANGELOG.md'
+    finding: 'The entry says every flagless bug run wrote accepted, pushed it and was refused at 7.7. A general bug never got that far: Step 0b exits 2 on its name in task mode, on the base too. Only a story or task bug that borrows its parent gate and review passes Step 0b (origin: code-review CR-1, reproduced by QA).'
+    suggested_action: 'State both cases.'
+    suggested_owner: dev
+    status: open
+  - id: 'T360-QA-4'
+    severity: low
+    file: 'skills/finalise/SKILL.md'
+    finding: 'The --bug paragraph, the HALT text and the KIND_CASES test comment make the same claim for every bug report (origin: code-review CR-2, reproduced by QA).'
+    suggested_action: 'State both cases in the paragraph and the comment; make the HALT text true for both.'
+    suggested_owner: dev
+    status: open
+  - id: 'T360-QA-5'
+    severity: low
+    file: 'skills/finalise/SKILL.md'
+    finding: 'The new 7.4 row says "The registry is not at fault". A registry the engine cannot read also exits 2: docs/tasks/task-registry.md as a directory gives EISDIR, rc 2, no payload (origin: code-review CR-3, reproduced by QA).'
+    suggested_action: 'Drop the sentence and name an unreadable registry as a cause, in both tables and both HALT messages.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 156
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 14
+    escaped: 0
+    boundary: true
+    boundary_signals: []
+    notes: 'The Document-kind block was probed again on this head (task.360.qa.2.security.run.json): four hostile inputs refused, three legitimate accepted, in bash and zsh.'
+  performance:
+    status: PASS
+    notes: 'No runtime path change.'
+  reliability:
+    status: PASS
+    notes: 'The engine HALT covers an unreadable registry too; only the text about its cause is wrong.'
+  maintainability:
+    status: PASS
+    notes: 'Cycle-1 cleanups done. Three low wording findings open.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'The Step 7.3 status-history.js block in /finalise reads $DOC_FILE, which that block does not bind, and has no placeholder guard. Out of scope here (task section 4); give it its own item.'
+      refs: ['skills/finalise/SKILL.md']
+      remedy: unverified
+      provenance: pre-existing
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []
