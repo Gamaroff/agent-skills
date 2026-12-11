@@ -55,6 +55,17 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Added
 
+- **`npm run test:colab`: run the suites on a Google Colab VM (task 363).** It starts a CPU VM,
+  installs the CI toolchain on it (`scripts/colab/bootstrap.sh`), sends the working tree and `.git`,
+  runs root npm scripts (default `ci:fast`) as a non-root user, exits with their status, and stops
+  the VM however the run ends. `--keep` leaves the VM up so the next run skips the setup, `--session`
+  uses a running one, and `--colab-config` keeps parallel runs apart. A failure to reach Colab is
+  loud and never falls back to a local run. The working-tree and linked-worktree `.git` sync of
+  `npm run test:remote` moved to `scripts/lib/sync-worktree.sh`, which both routes now use. Two things
+  change for `npm run test:remote`: it stops when git cannot list the ignored files, and it no longer
+  sends the files of an untracked clone, a worktree or a submodule inside this one, or any nested
+  `.git`. Usage, and what still leaves your machine: `docs/contributing/testing-colab.md`.
+
 - **`/finalise` on an already-merged PR: reading 2 on the merge commit, and the body rung confirms
   the item's own merged PR (task 357).** Both were HALTs before. `resolve-pr-number.sh`'s body rung
   now confirms a cited PR that is `MERGED` when its head branch is this item's own

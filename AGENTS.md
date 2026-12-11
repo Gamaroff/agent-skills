@@ -231,6 +231,8 @@ Stories are the unit of work; tasks are standalone. Pipeline reference: [`docs/o
 
 Run test suites with `npm run test:remote` when the LAN server (`ci@192.168.1.249`) is up; use `TEST_LOCAL=1 npm run test:remote` only when it is down. The route syncs the tree, runs `ci:fast` (or `--run <script>`) in a CI-parity container and exits with its status — the laptop only runs `ssh` and `rsync`. Usage and host rules: [`docs/contributing/testing-remote.md`](./docs/contributing/testing-remote.md).
 
+`npm run test:colab` runs the same scripts on a throwaway Google Colab VM, for when the LAN server is down or out of reach. It uses the owner's Google account and compute units and sends the whole `.git` to the VM, unpushed branches included, so get the user's agreement before the first run. Parallel runs each need their own `--colab-config` file. After a run, check that its VM was stopped; `--keep` leaves it running. Usage: [`docs/contributing/testing-colab.md`](./docs/contributing/testing-colab.md).
+
 ## Evals
 
 Four-layer eval suite (unit → fixture → protocol → end-to-end). Hermetic layers run in CI on every push; live driver modes are opt-in. See [`docs/contributing/evals/README.md`](./docs/contributing/evals/README.md) and `evals/shared/README.md`.

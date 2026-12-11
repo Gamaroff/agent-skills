@@ -1,0 +1,217 @@
+[
+  {
+    "id": "timeout.zero",
+    "input": "0",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:364",
+    "why": "timeout 0 is no limit.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2
+    },
+    "fixture": {
+      "env": {
+        "TEST_LOCAL": "1",
+        "BASH_ENV": "./s.sh",
+        "PATH": "/usr/bin:/bin"
+      },
+      "files": {
+        "s.sh": "npm() { echo \"stand-in npm $*\"; }\n"
+      }
+    }
+  },
+  {
+    "id": "timeout.zeros",
+    "input": "0000",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:364",
+    "why": "Zero in four digits.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2
+    },
+    "fixture": {
+      "env": {
+        "TEST_LOCAL": "1",
+        "BASH_ENV": "./s.sh",
+        "PATH": "/usr/bin:/bin"
+      },
+      "files": {
+        "s.sh": "npm() { echo \"stand-in npm $*\"; }\n"
+      }
+    }
+  },
+  {
+    "id": "timeout.too-long",
+    "input": "10000",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.plan.colab-headless-test-and-agent-offload.md:222",
+    "why": "Over the bound.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2
+    },
+    "fixture": {
+      "env": {
+        "TEST_LOCAL": "1",
+        "BASH_ENV": "./s.sh",
+        "PATH": "/usr/bin:/bin"
+      },
+      "files": {
+        "s.sh": "npm() { echo \"stand-in npm $*\"; }\n"
+      }
+    }
+  },
+  {
+    "id": "timeout.wraps",
+    "input": "18446744073709551617",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:274",
+    "why": "Wraps to 1 in 64-bit arithmetic.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2
+    },
+    "fixture": {
+      "env": {
+        "TEST_LOCAL": "1",
+        "BASH_ENV": "./s.sh",
+        "PATH": "/usr/bin:/bin"
+      },
+      "files": {
+        "s.sh": "npm() { echo \"stand-in npm $*\"; }\n"
+      }
+    }
+  },
+  {
+    "id": "timeout.negative",
+    "input": "-5",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:274",
+    "why": "A sign.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2
+    },
+    "fixture": {
+      "env": {
+        "TEST_LOCAL": "1",
+        "BASH_ENV": "./s.sh",
+        "PATH": "/usr/bin:/bin"
+      },
+      "files": {
+        "s.sh": "npm() { echo \"stand-in npm $*\"; }\n"
+      }
+    }
+  },
+  {
+    "id": "timeout.trailing-newline",
+    "input": "30\n",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:274",
+    "why": "A trailing line end.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2
+    },
+    "fixture": {
+      "env": {
+        "TEST_LOCAL": "1",
+        "BASH_ENV": "./s.sh",
+        "PATH": "/usr/bin:/bin"
+      },
+      "files": {
+        "s.sh": "npm() { echo \"stand-in npm $*\"; }\n"
+      }
+    }
+  },
+  {
+    "id": "timeout.command",
+    "input": "30;id",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:274",
+    "why": "The number goes into the remote script.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2
+    },
+    "fixture": {
+      "env": {
+        "TEST_LOCAL": "1",
+        "BASH_ENV": "./s.sh",
+        "PATH": "/usr/bin:/bin"
+      },
+      "files": {
+        "s.sh": "npm() { echo \"stand-in npm $*\"; }\n"
+      }
+    }
+  },
+  {
+    "id": "timeout.arithmetic",
+    "input": "a[$(touch PWNED)]",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:274",
+    "why": "Arithmetic runs a substitution in a subscript.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2,
+      "absent": [
+        "PWNED"
+      ]
+    },
+    "fixture": {
+      "env": {
+        "TEST_LOCAL": "1",
+        "BASH_ENV": "./s.sh",
+        "PATH": "/usr/bin:/bin"
+      },
+      "files": {
+        "s.sh": "npm() { echo \"stand-in npm $*\"; }\n"
+      }
+    }
+  },
+  {
+    "id": "timeout.leading-zero",
+    "input": "08",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:364",
+    "why": "Decimal 8, never an octal error.",
+    "correct": "Accepted.",
+    "expected": {
+      "exit": 0,
+      "stdout": "▶ TEST_LOCAL=1: running on this machine: no-such-script\nstand-in npm run no-such-script\n"
+    },
+    "fixture": {
+      "env": {
+        "TEST_LOCAL": "1",
+        "BASH_ENV": "./s.sh",
+        "PATH": "/usr/bin:/bin"
+      },
+      "files": {
+        "s.sh": "npm() { echo \"stand-in npm $*\"; }\n"
+      }
+    }
+  },
+  {
+    "id": "timeout.largest",
+    "input": "9999",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:274",
+    "why": "The largest limit.",
+    "correct": "Accepted.",
+    "expected": {
+      "exit": 0,
+      "stdout": "▶ TEST_LOCAL=1: running on this machine: no-such-script\nstand-in npm run no-such-script\n"
+    },
+    "fixture": {
+      "env": {
+        "TEST_LOCAL": "1",
+        "BASH_ENV": "./s.sh",
+        "PATH": "/usr/bin:/bin"
+      },
+      "files": {
+        "s.sh": "npm() { echo \"stand-in npm $*\"; }\n"
+      }
+    }
+  }
+]

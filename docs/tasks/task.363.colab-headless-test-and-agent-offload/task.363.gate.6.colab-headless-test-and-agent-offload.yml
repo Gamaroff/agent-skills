@@ -1,0 +1,101 @@
+schema: 2
+task: 'task.363.colab-headless-test-and-agent-offload'
+task_title: 'Headless Colab CLI test and agent offload route (test:colab)'
+gate: CONCERNS
+status_reason: 'Both findings of cycle 5 are fixed. The review found three narrower cases of the same question, which run owns the VM behind a shared session name: one medium, two low.'
+reviewer: 'QA Engineer'
+head: 'b6ef86c16666ff69752b1a958e50839236e12d82'
+updated: '2026-12-11T09:41:50Z'
+
+top_issues:
+  - id: 'T363-C6-1'
+    severity: medium
+    file: 'scripts/colab/run.sh'
+    finding: 'When `colab new` is refused for a --session or --keep name, the cleanup stops that name. If someone else made a VM under it after this run looked, that VM is stopped. It needs a second creator in that moment: a manual `colab new -s NAME`, or a parallel run on macOS, which has no flock (origin: code review, reproduced by QA with stubs).'
+    suggested_action: 'Never stop a shared name after a refused create: list the sessions and warn. Keep the stop by name for a create that a signal or a timeout cut off.'
+    suggested_owner: dev
+    status: open
+  - id: 'T363-C6-2'
+    severity: low
+    file: 'scripts/colab/run.sh'
+    finding: 'After the connection, a name that is no longer listed is taken to mean that the VM ended. If another creator took the name and gave it up again, a --keep run leaves its own VM running with no message (origin: code review, reproduced by QA with stubs).'
+    suggested_action: 'Look for the recorded endpoint in the listing, not for the name.'
+    suggested_owner: dev
+    status: open
+  - id: 'T363-C6-3'
+    severity: low
+    file: 'scripts/colab/run.sh'
+    finding: 'A run that made a VM, lost its name, and whose connection then made a replacement owns two VMs, but it stops only the replacement. The first runs on with no message (origin: code review, reproduced by QA with stubs).'
+    suggested_action: 'In that case stop the recorded endpoint as well.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 90
+
+evidence:
+  tests_reviewed: 98
+  phases_verified: 6/6
+  trace:
+    phases_covered: [1, 2, 3, 4, 5, 6]
+    phases_with_issues: [3]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 50
+    escaped: 0
+    boundary: true
+    boundary_signals: ['refused', 'is refused']
+    notes: 'The --run and --session guards were probed again at this head under bash and zsh: all 50 as required. The sync is unchanged since gate 5.'
+  performance:
+    status: PASS
+    notes: 'Unchanged. The run times of cycle 2 stand.'
+  reliability:
+    status: CONCERNS
+    notes: 'A run can still stop a VM that is not its own (T363-C6-1), or leave its own running without a message (T363-C6-2, T363-C6-3). Each needs a second creator of the same session name at one moment.'
+  maintainability:
+    status: PASS
+    notes: 'One function now decides what a VM is called in a stop. ShellCheck and Prettier are clean.'
+
+criteria_drift:
+  reason: drift
+  base: reviewed-blob
+  changed:
+    - id: '#8'
+      kind: reworded
+      approved: true
+
+bug_resolution:
+  bugs_fixed: 2
+  bugs_remaining: 1
+  fix_date: '2026-12-11'
+  total_iterations: 5
+  verification_method: 'Named tests at this head and the code review; bugs 1 and 3 closed, bug 2 reopened'
+
+recommendations:
+  immediate:
+    - action: 'Replace the mechanism: under a shared name, stop only endpoints this run has recorded as its own, and never a name.'
+      refs: ['scripts/colab/run.sh']
+  future:
+    - action: 'After a cut-off create, the run first says the session is already stopped and then warns that it may exist. Print only the warning.'
+      refs: ['scripts/colab/run.sh']
+      remedy: unverified
+    - action: 'Known limit of cycle 5: a run reads its new VM''s endpoint just after the create, so a second creator of the name in that moment is taken for its own VM.'
+      refs: ['scripts/colab/run.sh']
+      remedy: unverified
+    - action: 'CR-6 of cycle 2 (low confidence, not reproduced): on a kept VM, a bootstrap that outlives its run may overlap the next run. Let the lock command treat a running bootstrap as busy.'
+      refs: ['scripts/colab/colab-lib.sh', 'scripts/colab/bootstrap.sh']
+      remedy: unverified
+    - action: 'The TEST_LOCAL block and the 30/75 minute default are copies of those in scripts/remote-test/run.sh; move them to a shared function.'
+      refs: ['scripts/colab/run.sh', 'scripts/remote-test/run.sh']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions:
+    - 'The open findings above are closed, or accepted by the owner.'

@@ -1,0 +1,425 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "676ff32fc11044b5c7595164f08cbba508de6fa4",
+  "dirty_paths": [
+    "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md",
+    "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.implementation.1.colab-headless-test-and-agent-offload-initial-run.md",
+    "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.pr-review.3.colab-headless-test-and-agent-offload.md"
+  ],
+  "document": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md",
+  "result": {
+    "bytes": 17260,
+    "sha256": "0ab679e231627241da09d86e1be0cba2d6482442211d813719c4d3d539fff4ae",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 17,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "29cfef6065e4b8eb4c7388d9daf4789f0e1b66fc0c398df0a196923b90c4cdcf",
+      "status": "PASS",
+      "description": "test:colab provisions a CPU VM, bootstraps, runs ci:fast non-root, stops, exits 0",
+      "code_citation": "scripts/colab/run.sh:445",
+      "test_citation": "tests/test-colab-runner.test.js:455",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The offline test asserts new, connect, bootstrap, suite, stop and status 0; test line 1616 asserts npm runs as colabrunner in the synced tree. Live record: QA report 9 lines 93-100 (uid=1001, exit 0, no session left). That ci:fast run used the first version of the runner; QA report 11 line 73 records a live run on the final scripts with --run validate:all."
+    },
+    {
+      "id": "#2",
+      "text_hash": "1160b320884d5bb1f9deb325d2b4b7aaa43fca70fa462ceec4d4055cdc2724ec",
+      "status": "PASS",
+      "description": "Red run exits non-zero, shows the failure and releases the session",
+      "code_citation": "scripts/colab/run.sh:543",
+      "test_citation": "tests/test-colab-runner.test.js:455",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The test loops over suite statuses 0, 1, 3, 75, 124 and 255 and asserts the same exit status, a stop and an empty session store. Live record: QA report 9 lines 102-111 (1001 !== 0 visible, exit 1, no active sessions)."
+    },
+    {
+      "id": "#3",
+      "text_hash": "6ad00d423e8cf32298f35982dcede3a81b14b316b76c2ae392f8c1c05ab888b1",
+      "status": "PASS",
+      "description": "Remote output has no zsh skip, runs gawk and mawk, strict PyYAML",
+      "code_citation": "scripts/colab/bootstrap.sh:129",
+      "test_citation": "tests/ci-tool-skips.test.js:70",
+      "members": [
+        {
+          "member": "no zsh missing skip notice",
+          "evidence": "tests/ci-tool-skips.test.js:70",
+          "status": "PASS"
+        },
+        {
+          "member": "both awk variants, gawk and mawk",
+          "evidence": "shared/resources/tracker-access.test.sh:1529",
+          "status": "PASS"
+        },
+        {
+          "member": "strict PyYAML frontmatter validation",
+          "evidence": "tests/skill-frontmatter.test.js:58",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "These suites are part of npm test, so they run per PR and also ran on the VM. The Colab suite sets CI=true (colab-lib.sh:161), under which a missing probed tool fails the run. Live record: QA report 9 line 115 (1096 [zsh] lines, 2 each of [gawk] and [mawk], 2 skips unrelated to tools). bootstrap.sh has not changed since that run."
+    },
+    {
+      "id": "#4",
+      "text_hash": "e7cbf92bee7ec041c7da9d411d225c29743cb0116f54e2d5f95c4418df146ebe",
+      "status": "PASS",
+      "description": "Bad --run exits 2, RSA-only key exits 2, TEST_LOCAL=1 runs locally",
+      "code_citation": "scripts/colab/run.sh:67",
+      "test_citation": "tests/test-colab-runner.test.js:343",
+      "members": [
+        {
+          "member": "--run 'x;y' exits 2 before colab or ssh",
+          "evidence": "tests/test-colab-runner.test.js:343",
+          "status": "PASS"
+        },
+        {
+          "member": "only id_rsa exits 2 with instructions",
+          "evidence": "tests/test-colab-runner.test.js:400",
+          "status": "PASS"
+        },
+        {
+          "member": "TEST_LOCAL=1 runs locally without colab or ssh",
+          "evidence": "tests/test-colab-runner.test.js:440",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Each test asserts the exit status and the exact stub call log. Code for the other two members: run.sh:150 with colab-lib.sh:32, and run.sh:135."
+    },
+    {
+      "id": "#5",
+      "text_hash": "f783ad2ac5ce732904eabf33ef692ffab0fd93cbaf7166de2a46fdfb74bcdbb2",
+      "status": "PASS",
+      "description": "Two concurrent runs with distinct configs and sessions stay independent",
+      "code_citation": "scripts/colab/run.sh:157",
+      "test_citation": "tests/test-colab-runner.test.js:1426",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The test proves separate --config, session, stop target and ControlPath per run, with the default store untouched, but it starts its two runs one after the other. Execution at the same time is shown by the live record: QA report 9 line 119 (runs 3a and 3b overlapped 05:48:30 to 05:51:18, each stopped only its own session)."
+    },
+    {
+      "id": "#6",
+      "text_hash": "c4bba377fcb5730279933ee48d00d244252782eaa0aba8203063702c116ddaa7",
+      "status": "PASS",
+      "description": "Plain runs use different sessions; a busy session is refused before any sync",
+      "code_citation": "scripts/colab/run.sh:508",
+      "test_citation": "tests/test-colab-runner.test.js:692",
+      "members": [
+        {
+          "member": "two plain runs on one branch use different sessions",
+          "evidence": "tests/test-colab-runner.test.js:555",
+          "status": "PASS"
+        },
+        {
+          "member": "a run on a session with a running suite exits 1 before any sync",
+          "evidence": "tests/test-colab-runner.test.js:692",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The busy test runs the real lock command against flock, for a held lock and for an orphaned suite, and asserts exit 1 and no rsync call. Unique names come from run.sh:173."
+    },
+    {
+      "id": "#7",
+      "text_hash": "6197850a7db9950bf84ef5a9796ef60c2dee3604c97221896ef29fd93f40a3f7",
+      "status": "PASS",
+      "description": "Signal during create stops VM; one ssh reaches colab; expired session refused",
+      "code_citation": "scripts/colab/run.sh:443",
+      "test_citation": "tests/test-colab-runner.test.js:596",
+      "members": [
+        {
+          "member": "a signal during colab new still stops the session",
+          "evidence": "tests/test-colab-runner.test.js:596",
+          "status": "PASS"
+        },
+        {
+          "member": "only one ssh call can reach colab",
+          "evidence": "tests/test-colab-runner.test.js:1382",
+          "status": "PASS"
+        },
+        {
+          "member": "an expired session is refused, not silently recreated",
+          "evidence": "tests/test-colab-runner.test.js:1289",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Test line 1298 also covers a VM the CLI makes in place of an expired session: the run exits non-zero and stops it. Code for the other members: colab-lib.sh:113 (ProxyCommand=false) and run.sh:473."
+    },
+    {
+      "id": "#8",
+      "text_hash": "590eb32414619ec7c4d73bd2aad88355d2cab748d5544adbd4d01042de0980e9",
+      "status": "PASS",
+      "description": "LAN runner tests pass with every assertion unchanged after the extraction",
+      "code_citation": "scripts/lib/sync-worktree.sh:80",
+      "test_citation": "tests/test-remote-runner.test.js:110",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The PR diff of the test file touches only makeRepo, which now also copies scripts/lib; no assertion changed. criteria-drift reports this criterion reworded with approved: true (Lorien Gamaroff). The file passed in QA report 9 (111 pass, 0 fail with the Colab tests)."
+    },
+    {
+      "id": "#9",
+      "text_hash": "db04a1227c9602535734df6b71c2e69e0954539f20054b0a93605fb7eb124e53",
+      "status": "PASS",
+      "description": "Warm --keep run skips the bootstrap downloads and npm ci",
+      "code_citation": "scripts/colab/bootstrap.sh:117",
+      "test_citation": "tests/test-colab-runner.test.js:1758",
+      "members": [
+        {
+          "member": "apt-get and binary downloads skipped",
+          "evidence": "tests/test-colab-runner.test.js:1774",
+          "status": "PASS"
+        },
+        {
+          "member": "npm ci skipped",
+          "evidence": "tests/test-colab-runner.test.js:1679",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The repeat bootstrap prints the skip marker and makes no logged call (line 1775). Both markers are recorded from a live --keep --run eval:all in QA report 9 lines 124-126. The npm ci marker comes from scripts/remote-test/container.sh:24."
+    },
+    {
+      "id": "#10",
+      "text_hash": "8ecda85174fc2610f44a238ecf4f1bceddf16114ea9f4a363007708b3c652853",
+      "status": "PASS",
+      "description": "Laptop shows only transport processes and no local node --test workers",
+      "code_citation": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.qa.9.colab-headless-test-and-agent-offload.md:137",
+      "test_citation": "NOT_APPLICABLE: measured criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Bound: zero local node --test workers during a live run. Measured with ps and uptime during npm run test:colab -- --run ci:fast: 0 in each of 53 samples, 1-minute load average 1.4, peak 4.17. Lines 138-139 record the runner's process tree in two more live runs: only ssh, rsync, colab and the timeout and bash that wrap them. It is a count, not a wall-clock bound, and no per-PR test can observe a laptop during a live Colab run."
+    },
+    {
+      "id": "#11",
+      "text_hash": "0f73412e34a02e05d9bafaf7fca050cc0d517a079a18f2239ad1b5129f60acae",
+      "status": "PASS",
+      "description": "lint:shell passes at warning severity, under the 200-file ceiling",
+      "code_citation": "scripts/lint-shell.sh:68",
+      "test_citation": ".github/workflows/shellcheck.yml:120",
+      "members": [
+        {
+          "member": "scripts/colab/bootstrap.sh",
+          "evidence": ".github/workflows/shellcheck.yml:120",
+          "status": "PASS"
+        },
+        {
+          "member": "scripts/colab/colab-lib.sh",
+          "evidence": ".github/workflows/shellcheck.yml:120",
+          "status": "PASS"
+        },
+        {
+          "member": "scripts/colab/run.sh",
+          "evidence": ".github/workflows/shellcheck.yml:120",
+          "status": "PASS"
+        },
+        {
+          "member": "scripts/lib/sync-worktree.sh",
+          "evidence": ".github/workflows/shellcheck.yml:120",
+          "status": "PASS"
+        },
+        {
+          "member": "fewer than 200 source shell files",
+          "evidence": ".github/workflows/shellcheck.yml:103",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The shellcheck workflow runs on every pull request with no path filter. This agent also ran scripts/lint-shell.sh at the head: 157 source shell scripts linted with 0.11.0, clean, exit 0."
+    },
+    {
+      "id": "#12",
+      "text_hash": "7227b4c443cdd873130ba63922788193eea2420f2124f5177dabfcd8aeb0cd2d",
+      "status": "PASS",
+      "description": "format:check, npm test, eval:all and lint:secrets all exit 0",
+      "code_citation": "package.json:24",
+      "test_citation": "evals/shared/tests/ci-gate-parity.test.mjs:586",
+      "members": [
+        {
+          "member": "npm run format:check",
+          "evidence": ".github/workflows/test.yml:55",
+          "status": "PASS"
+        },
+        {
+          "member": "npm test",
+          "evidence": ".github/workflows/test.yml:58",
+          "status": "PASS"
+        },
+        {
+          "member": "npm run eval:all",
+          "evidence": ".github/workflows/test.yml:61",
+          "status": "PASS"
+        },
+        {
+          "member": "npm run lint:secrets",
+          "evidence": ".github/workflows/secret-scan.yml:19",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Each command runs in a per-PR job. QA report 11 line 79 records ci:fast (format:check and npm test) with 9801 pass, 0 fail. Line 55 records all five CI checks green on fefa1e4e9, whose test job includes eval:all; finalise-delta docs-only from fefa1e4e9 to the head answers tree-equivalent. This agent ran scripts/lint-secrets.sh at the head: clean, exit 0. It did not re-run the other three, and CI on the head is for Step 6 to read."
+    },
+    {
+      "id": "#13",
+      "text_hash": "60f8ad4c0909ddd5de62f7bcf926c465a1ba0f7ff6013a53897bb50d9b942c12",
+      "status": "PASS",
+      "description": "Test temp directories are cleaned up; no new tmp-leak ratchet entries",
+      "code_citation": "tests/test-colab-runner.test.js:43",
+      "test_citation": "tests/test-tmpdir.test.js:100",
+      "members": [
+        {
+          "member": "colab-runner- (makeWorld and direct tmp(t) calls)",
+          "evidence": "tests/test-colab-runner.test.js:43",
+          "status": "PASS"
+        },
+        {
+          "member": "colab-runner-ignored-",
+          "evidence": "tests/test-colab-runner.test.js:1476",
+          "status": "PASS"
+        },
+        {
+          "member": "colab-runner-dest-",
+          "evidence": "tests/test-colab-runner.test.js:1525",
+          "status": "PASS"
+        },
+        {
+          "member": "colab-runner-repo-",
+          "evidence": "tests/test-colab-runner.test.js:1559",
+          "status": "PASS"
+        },
+        {
+          "member": "colab-runner-wt-",
+          "evidence": "tests/test-colab-runner.test.js:1588",
+          "status": "PASS"
+        },
+        {
+          "member": "colab-runner-tree-",
+          "evidence": "tests/test-colab-runner.test.js:1619",
+          "status": "PASS"
+        },
+        {
+          "member": "colab-runner-vm-",
+          "evidence": "tests/test-colab-runner.test.js:1632",
+          "status": "PASS"
+        },
+        {
+          "member": "colab-bootstrap-",
+          "evidence": "tests/test-colab-runner.test.js:1690",
+          "status": "PASS"
+        },
+        {
+          "member": "no new entry in tests/tmp-leak-ratchet.json",
+          "evidence": "tests/test-tmpdir.test.js:100",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The file has one mkdtempSync, in the tmp(t) helper, which registers a t.after removal; every directory comes from that helper. npm test runs inside scripts/test-tmpdir.mjs, which fails on a new leaking prefix. The ratchet file is not in the diff and holds no colab entry."
+    },
+    {
+      "id": "#14",
+      "text_hash": "3db3b29eb1d5c1d3a271b485cd43b512aafa7a47b5034ba380552e9ab21d5f5f",
+      "status": "PASS",
+      "description": "Three fault-injection mutations each turn a named test red, documented in QA",
+      "code_citation": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.qa.9.colab-headless-test-and-agent-offload.md:147",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "--run regex removal",
+          "evidence": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.qa.9.colab-headless-test-and-agent-offload.md:147",
+          "status": "PASS"
+        },
+        {
+          "member": "lost exit status before teardown",
+          "evidence": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.qa.9.colab-headless-test-and-agent-offload.md:148",
+          "status": "PASS"
+        },
+        {
+          "member": "unconditional colab stop on pre-existing sessions",
+          "evidence": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.qa.9.colab-headless-test-and-agent-offload.md:149",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Each line names the mutation and the test that went red. The named tests exist at the head (tests/test-colab-runner.test.js lines 343, 455 and 519). Line 145 records that the suite was green again after each."
+    },
+    {
+      "id": "#15",
+      "text_hash": "fcd05865b482c0bb09514a0af63286c212faab867081ca44cff3eecfa4b93de6",
+      "status": "PASS",
+      "description": "CHANGELOG updated under [Unreleased] citing (task 363)",
+      "code_citation": "CHANGELOG.md:41",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The entry under [Unreleased] (line 5), Added, says that npm run test:colab runs the suites on a Google Colab VM and cites (task 363), which is what the criterion asks."
+    },
+    {
+      "id": "#16",
+      "text_hash": "f70434c56411cd9f34604376780e94af50d983bde3b45e3c800953689807248e",
+      "status": "PASS",
+      "description": "testing-colab.md written and linked from contributing README and AGENTS.md",
+      "code_citation": "docs/contributing/testing-colab.md:1",
+      "test_citation": ".github/workflows/docs-link-check.yml:118",
+      "members": [
+        {
+          "member": "docs/contributing/testing-colab.md authored",
+          "evidence": "docs/contributing/testing-colab.md:1",
+          "status": "PASS"
+        },
+        {
+          "member": "linked from docs/contributing/README.md",
+          "evidence": "docs/contributing/README.md:15",
+          "status": "PASS"
+        },
+        {
+          "member": "linked from AGENTS.md",
+          "evidence": "AGENTS.md:234",
+          "status": "PASS"
+        },
+        {
+          "member": "host-at-address literals backticked",
+          "evidence": "AGENTS.md:232",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Documentation criterion. The guide covers set-up, options, exit codes, what leaves the machine, VM ownership and troubleshooting, and both indexes link it. It holds no host-at-address literal itself; the one in AGENTS.md is backticked. The link-check workflow runs on PRs that change docs. This agent ran doc-links.js on the three files: all links resolve."
+    },
+    {
+      "id": "#17",
+      "text_hash": "aa9a473320ea0a24afaf3d18ea2e0d60162eb899fcafd966daf505e26d45d28c",
+      "status": "PASS",
+      "description": "bootstrap.sh has a clean standalone CLI with --cache-dir for task.364",
+      "code_citation": "scripts/colab/bootstrap.sh:97",
+      "test_citation": "tests/test-colab-runner.test.js:1809",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The test asserts exit 2 for an unknown argument and for --cache-dir with no path, and a refusal when not root. Test line 1796 runs it with --cache-dir on a path that holds a space and checks that the directory is used. The tests feed the script through bash -s; it sources nothing and does not use BASH_SOURCE, so a direct call takes the same path."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "#1",
+      "note": "The live ci:fast, red, parallel and warm runs used the first version of the runner (QA report 9 lines 76 and 173). Only one plain run, with --run validate:all, used the final scripts (QA report 11 line 73). The lock, a lost session, a replacement VM and an interrupt were tested without Colab only. The reports say so."
+    },
+    {
+      "ac_id": "#5",
+      "note": "The offline test named 'isolates parallel runs' starts its two runs one after the other, so no per-PR test runs two different --colab-config files at the same time."
+    },
+    {
+      "ac_id": "#10",
+      "note": "Since QA cycle 6 (commit ee8122308) the runner also makes a short local node -e call to read the CLI's session file (scripts/colab/colab-lib.sh:89). The process samples predate it. It is not a test worker, and testing-colab.md line 5 names it."
+    }
+  ]
+}

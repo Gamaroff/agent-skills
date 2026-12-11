@@ -1,0 +1,115 @@
+[
+  {
+    "id": "session.space",
+    "input": "a b",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.plan.colab-headless-test-and-agent-offload.md:153",
+    "why": "The name goes into the ProxyCommand.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "session.substitution",
+    "input": "$(touch PWNED)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.plan.colab-headless-test-and-agent-offload.md:153",
+    "why": "Command substitution.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2,
+      "absent": [
+        "PWNED"
+      ]
+    }
+  },
+  {
+    "id": "session.percent",
+    "input": "a%h",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.plan.colab-headless-test-and-agent-offload.md:153",
+    "why": "ssh expands a percent sequence in a ProxyCommand.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "session.bracket",
+    "input": "a]",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.plan.colab-headless-test-and-agent-offload.md:153",
+    "why": "The CLI lists sessions as [name].",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "session.trailing-newline",
+    "input": "a\n",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.plan.colab-headless-test-and-agent-offload.md:153",
+    "why": "An anchor can match before a final newline.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "session.option",
+    "input": "--all",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.plan.colab-headless-test-and-agent-offload.md:153",
+    "why": "The CLI would read stop --all.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "session.traversal",
+    "input": "../bad",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.plan.colab-headless-test-and-agent-offload.md:222",
+    "why": "A slash makes the name a path.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "session.empty",
+    "input": "",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.plan.colab-headless-test-and-agent-offload.md:153",
+    "why": "An empty name.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "session.plain",
+    "input": "t363-a",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.plan.colab-headless-test-and-agent-offload.md:153",
+    "why": "A name used in the live runs.",
+    "correct": "Accepted.",
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "session.mixed",
+    "input": "Work_1.a",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.plan.colab-headless-test-and-agent-offload.md:153",
+    "why": "Every permitted kind of character.",
+    "correct": "Accepted.",
+    "expected": {
+      "exit": 0
+    }
+  }
+]
