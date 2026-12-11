@@ -434,6 +434,7 @@ How a lock is taken, released or removed did not change.
 | 2026-12-11 | In Progress | qa-fix | Iteration 8 started |
 | 2026-12-11 | Ready for QA | qa-fix | CR7-1 to CR7-5 fixed |
 | 2026-12-11 | Ready for QA | develop-bug | Fix verified — bug scenario gone |
+| 2026-12-11 | Ready for QA | finalise | DoD verified — bug.27.dod.1.lockctl-mkdir-not-atomic.md |
 
 ---
 

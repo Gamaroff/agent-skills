@@ -1,0 +1,146 @@
+[
+  {
+    "id": "pru.sub",
+    "input": "agent-skills-test:$(touch PWNED)",
+    "why": "command substitution in a tag",
+    "correct": "bad argument, exit 2, nothing run",
+    "direction": "hostile",
+    "spec_ref": "docs/bugs/bug.27.lockctl-mkdir-not-atomic/bug.27.lockctl-mkdir-not-atomic.md:290",
+    "expected": {
+      "exit": 2,
+      "absent": [
+        "PWNED"
+      ]
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./seed.sh",
+        "DOCKER_HOST": "unix:///nonexistent/docker.sock"
+      },
+      "files": {
+        "seed.sh": "docker() { return 1; }\n"
+      }
+    }
+  },
+  {
+    "id": "pru.other",
+    "input": "other:tag",
+    "why": "an image that is not the runner's",
+    "correct": "bad argument, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/contributing/testing-remote.md:54",
+    "expected": {
+      "exit": 2
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./seed.sh",
+        "DOCKER_HOST": "unix:///nonexistent/docker.sock"
+      },
+      "files": {
+        "seed.sh": "docker() { return 1; }\n"
+      }
+    }
+  },
+  {
+    "id": "pru.held",
+    "input": "agent-skills-test:cur",
+    "why": "a lock directory that is not empty counts as held",
+    "correct": "refused, exit 40",
+    "direction": "hostile",
+    "spec_ref": "docs/bugs/bug.27.lockctl-mkdir-not-atomic/bug.27.lockctl-mkdir-not-atomic.md:257",
+    "expected": {
+      "exit": 40
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./seed.sh",
+        "DOCKER_HOST": "unix:///nonexistent/docker.sock"
+      },
+      "files": {
+        "seed.sh": "mkdir -p \"$HOME/agent-skills-test-m.lock/owner\"\ndocker() { return 0; }\n"
+      }
+    }
+  },
+  {
+    "id": "pru.unsearchable",
+    "input": "agent-skills-test:cur",
+    "why": "a lock that cannot be read must count as held",
+    "correct": "refused, exit 40",
+    "direction": "hostile",
+    "spec_ref": "docs/bugs/bug.27.lockctl-mkdir-not-atomic/bug.27.lockctl-mkdir-not-atomic.md:263",
+    "expected": {
+      "exit": 40
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./seed.sh",
+        "DOCKER_HOST": "unix:///nonexistent/docker.sock"
+      },
+      "files": {
+        "seed.sh": "seed_d=\"$HOME/agent-skills-test-m.lock\"\n[ -d \"$seed_d\" ] || { mkdir -p \"$seed_d/owner\"; chmod 000 \"$seed_d\"; }\ndocker() { return 0; }\n"
+      }
+    }
+  },
+  {
+    "id": "pru.unlistable",
+    "input": "agent-skills-test:cur",
+    "why": "a failed search for locks must not read as no locks",
+    "correct": "refused, exit 43",
+    "direction": "hostile",
+    "spec_ref": "docs/bugs/bug.27.lockctl-mkdir-not-atomic/bug.27.lockctl-mkdir-not-atomic.md:288",
+    "expected": {
+      "exit": 43
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./seed.sh",
+        "DOCKER_HOST": "unix:///nonexistent/docker.sock"
+      },
+      "files": {
+        "seed.sh": "chmod 300 \"$HOME\"\ndocker() { return 0; }\n"
+      }
+    }
+  },
+  {
+    "id": "pru.docker-fails",
+    "input": "agent-skills-test:cur",
+    "why": "docker ps fails, so a tag in use cannot be told from an old one",
+    "correct": "refused, exit 41",
+    "direction": "hostile",
+    "spec_ref": "docs/contributing/testing-remote.md:54",
+    "expected": {
+      "exit": 41
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./seed.sh",
+        "DOCKER_HOST": "unix:///nonexistent/docker.sock"
+      },
+      "files": {
+        "seed.sh": "docker() { return 1; }\n"
+      }
+    }
+  },
+  {
+    "id": "pru.ok",
+    "input": "agent-skills-test:cur",
+    "why": "no lock is held; an empty lock directory does not count",
+    "correct": "keeps the current and in-use tags, removes the old one, exit 0",
+    "direction": "legitimate",
+    "spec_ref": "docs/contributing/testing-remote.md:54",
+    "expected": {
+      "exit": 0,
+      "stdout": "kept (current): agent-skills-test:cur\nkept (in use): agent-skills-test:used\nremoved: agent-skills-test:old\n"
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./seed.sh",
+        "DOCKER_HOST": "unix:///nonexistent/docker.sock"
+      },
+      "files": {
+        "seed.sh": "mkdir -p \"$HOME/agent-skills-test-m.lock\"\ndocker() {\n  case \"$1\" in\n    ps) echo agent-skills-test:used ;;\n    images) printf '%s\\n' agent-skills-test:cur agent-skills-test:used agent-skills-test:old ;;\n  esac\n  return 0\n}\n"
+      }
+    }
+  }
+]

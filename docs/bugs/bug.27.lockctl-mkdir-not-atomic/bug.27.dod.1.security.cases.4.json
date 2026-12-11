@@ -1,0 +1,56 @@
+[
+  {
+    "id": "tok.empty",
+    "input": "",
+    "why": "an empty token equals the empty value read from an unreadable owner",
+    "correct": "left in place, exit 20",
+    "direction": "hostile",
+    "spec_ref": "docs/bugs/bug.27.lockctl-mkdir-not-atomic/bug.27.lockctl-mkdir-not-atomic.md:280",
+    "expected": {
+      "exit": 20
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./seed.sh"
+      },
+      "files": {
+        "seed.sh": "mkdir -p \"$HOME/agent-skills-test-m.lock/owner\"\n"
+      }
+    }
+  },
+  {
+    "id": "tok.unreadable-owner",
+    "input": "tok",
+    "why": "ownership cannot be proved when the owner cannot be read",
+    "correct": "left in place, exit 20",
+    "direction": "hostile",
+    "spec_ref": "docs/bugs/bug.27.lockctl-mkdir-not-atomic/bug.27.lockctl-mkdir-not-atomic.md:280",
+    "expected": {
+      "exit": 20
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./seed.sh"
+      },
+      "files": {
+        "seed.sh": "mkdir -p \"$HOME/agent-skills-test-m.lock/owner\"\n"
+      }
+    }
+  },
+  {
+    "id": "tok.ok",
+    "input": "tok",
+    "why": "the owner's own token",
+    "correct": "released, exit 0",
+    "direction": "legitimate",
+    "spec_ref": "docs/contributing/testing-remote.md:43",
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./seed.sh"
+      },
+      "files": {
+        "seed.sh": "mkdir -p \"$HOME/agent-skills-test-m.lock\"\nprintf 'start=1\\ntimeout_min=30\\ntoken=tok\\nowner=me\\n' >\"$HOME/agent-skills-test-m.lock/owner\"\n"
+      }
+    }
+  }
+]
