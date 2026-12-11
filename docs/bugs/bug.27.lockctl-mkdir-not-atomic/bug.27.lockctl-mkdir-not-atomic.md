@@ -192,7 +192,75 @@ No round had zero winners.
 
 **Testing**: the new `unlock` test and the extended `--reap` test both failed on the code before this iteration and pass now (58 of 58 in the runner test file). `ci:fast` on the LAN server with every change in this bug: 9,763 passed, 0 failed, 3 skipped.
 
-**Not covered**: a lock that changes hands between the comparison and the removal, two commands apart. No portable shell command removes a file only if its content is unchanged. Before this iteration the window was as long as two `docker` calls.
+**Not covered**: a lock that changes hands between the last read of the owner and the removal, a few commands apart. No portable shell command removes a file only if its content is unchanged. Before this iteration the window was as long as two `docker` calls.
+
+#### QA Verification (Ready for QA → Closed/Reopened)
+
+**Date**: 2026-12-11
+**Verified by**: develop-bug
+
+**Verification Result**: ⚠️ Reopened. CR-1 to CR-3 are fixed, but the second code review found a defect that the CR-3 fix introduced (Iteration 3).
+
+### Iteration 3
+
+#### Re-Investigation (Reopened → In Progress)
+
+**Date**: 2026-12-11
+
+**CR2-1** (`scripts/remote-test/run.sh:173`, blocking): the command added for CR-3 became the last one in the reap script, so its exit status replaced the directory loop's. `--reap` then exited 0 after it failed to remove a directory. The reviewer reproduced it: the script before `66d65ba7b` exits 1 there.
+
+**CR2-2** (`scripts/remote-test/lockctl.sh:121`, not blocking): when the owner simply released while `unlock` was judging, `unlock` said the lock had changed hands and exited 32, so the caller was told to wait for a run that had ended.
+
+#### Fix Implementation (In Progress → Ready for QA)
+
+**Date**: 2026-12-11
+
+**Fix Description**:
+
+- **CR2-1**: the reap script remembers a failure from any directory and from the temporary files, and exits with it. Before `66d65ba7b` only the last directory's failure counted.
+- **CR2-2**: `unlock` answers 30 (nothing to unlock) when the owner is gone, whether it released before or after its data was read, and clears the empty directory.
+
+**Files Modified**: `scripts/remote-test/run.sh`, `scripts/remote-test/lockctl.sh`, `tests/test-remote-runner.test.js` (two tests added), `CHANGELOG.md`
+
+**Testing**: both new tests failed before the change and pass now (60 of 60 in the runner test file).
+
+#### QA Verification (Ready for QA → Closed/Reopened)
+
+**Date**: 2026-12-11
+**Verified by**: develop-bug
+
+**Verification Result**: ⚠️ Reopened. The third code review found that the Iteration 3 fixes read two different states as one (Iteration 4).
+
+### Iteration 4
+
+#### Re-Investigation (Reopened → In Progress)
+
+**Date**: 2026-12-11
+
+**CR3-1** (`lockctl.sh`, blocking): `unlock` took "I see no owner file" as proof that the lock was released. A lock directory that cannot be searched looks the same, so `unlock` said "released" with the lock still there.
+
+**CR3-2** (`run.sh`, blocking): when the search for directories failed, `--reap` exited 0, as if there were none.
+
+**CR3-3** (`lockctl.sh`, not blocking): a release between the existence check and the comparison was still called "changed hands".
+
+**CR3-4** (cleanup): the header did not list exit 21 for `unlock`.
+
+Three rounds in a row found a problem in how `unlock` decides that nobody holds the lock, so this round replaced the way it decides instead of adding a check.
+
+#### Fix Implementation (In Progress → Ready for QA)
+
+**Date**: 2026-12-11
+
+**Fix Description**:
+
+- **CR3-1, CR3-3**: one function, `unheld`, answers "does nobody hold this lock?" by removing the empty directory or finding none. Both are proof; a missing owner file is not. `release` and `unlock` use it. `unlock` reads the owner for its comparison first and then asks `unheld`, so a release at any moment answers 30.
+- `prune` counts every lock directory that is not empty, including one it cannot read. It had the same fault as CR3-1; the review did not name it.
+- **CR3-2**: the reap script sets `pipefail`.
+- **CR3-4**: the header lists 21.
+
+**Files Modified**: `scripts/remote-test/lockctl.sh`, `scripts/remote-test/run.sh`, `tests/test-remote-runner.test.js` (two tests added), `docs/contributing/testing-remote.md`, `CHANGELOG.md`
+
+**Testing**: the runner test file passes (62 of 62). Five changes to the new code in `lockctl.sh`, made one at a time, each turned a test red. The reviewer's case, a lock directory with mode 000, now gives 32 from `unlock` and 40 from `prune`. `ci:fast` on the LAN server: 9,767 passed, 0 failed, 3 skipped. On the same server, the final script had no double winner in 300 races.
 
 ---
 
@@ -207,6 +275,12 @@ No round had zero winners.
 | 2026-12-11 | Reopened | develop-bug | Verify cycle 1: code review found CR-1 and CR-2 |
 | 2026-12-11 | In Progress | qa-fix | Iteration 2 started |
 | 2026-12-11 | Ready for QA | qa-fix | CR-1, CR-2 and CR-3 fixed |
+| 2026-12-11 | Reopened | develop-bug | Verify cycle 2: the CR-3 fix hid a failed reap |
+| 2026-12-11 | In Progress | qa-fix | Iteration 3 started |
+| 2026-12-11 | Ready for QA | qa-fix | CR2-1 and CR2-2 fixed |
+| 2026-12-11 | Reopened | develop-bug | Verify cycle 3: a missing owner file is not proof of release |
+| 2026-12-11 | In Progress | qa-fix | Iteration 4 started |
+| 2026-12-11 | Ready for QA | qa-fix | CR3-1 to CR3-4 fixed |
 
 ---
 

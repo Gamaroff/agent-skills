@@ -160,17 +160,24 @@ if [ -n "$REAP_DAYS" ]; then
   # at start, because `rsync -a` copies the local repo root's mtime onto it. A `*.lock` directory is
   # never reaped: it is a run's live record, and only --unlock removes a stale one.
   ssh -o BatchMode=yes "$HOST" bash -s -- "$REAP_DAYS" <<'REAP_SCRIPT'
+set -o pipefail # a failed search for directories must not read as "none found"
 days=$1
 running=$(docker ps --format '{{.Names}}') || { echo "docker ps failed: not reaping, a live run could not be told from a stale directory" >&2; exit 1; }
-find "$HOME" -maxdepth 1 -type d -name 'agent-skills-test-*' ! -name '*.lock' -mtime +"$days" -print | while IFS= read -r d; do
-  case $'\n'"$running"$'\n' in
-    *$'\n'"${d##*/}"$'\n'*) echo "skipped (a container is running): $d"; continue ;;
-  esac
-  echo "$d"
-  rm -rf -- "$d"
-done
+find "$HOME" -maxdepth 1 -type d -name 'agent-skills-test-*' ! -name '*.lock' -mtime +"$days" -print | {
+  failed=0
+  while IFS= read -r d; do
+    case $'\n'"$running"$'\n' in
+      *$'\n'"${d##*/}"$'\n'*) echo "skipped (a container is running): $d"; continue ;;
+    esac
+    echo "$d"
+    rm -rf -- "$d" || failed=1
+  done
+  exit "$failed"
+}
+status=$?
 # The temporary file of a lock take that was killed before it could clean up.
-find "$HOME" -maxdepth 1 -type f -name '.agent-skills-test-*.take.*' -mtime +"$days" -print -delete
+find "$HOME" -maxdepth 1 -type f -name '.agent-skills-test-*.take.*' -mtime +"$days" -print -delete || status=1
+exit "$status"
 REAP_SCRIPT
   STATUS=$?
   exit "$STATUS"

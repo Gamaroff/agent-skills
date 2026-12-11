@@ -13,9 +13,10 @@ All notable changes to this project will be documented in this file. Format foll
   `ln`, which only one caller can win, and it is complete from the moment it exists. `release` and
   `--unlock` remove that file and then the directory only if it is empty, so they do not delete a
   lock taken while they clean up. `--unlock` also checks, just before it removes the file, that the
-  owner is still the one it judged stale. A `.lock` directory with no `owner` file is now held by
+  owner is still the one it judged stale. An empty `.lock` directory is now held by
   nobody, and no longer blocks a run or `--prune-images`; it used to need removing by hand. `--reap`
-  also removes the temporary files that killed runs left behind. The PreCompact hook's comments and
+  also removes the temporary files that killed runs left behind, and fails if the directories could
+  not be listed or any of them could not be removed, not only the last one. The PreCompact hook's comments and
   docs blamed the kernel for the same fault (bug 21); they now blame `mkdir` itself.
 
 - **One bounded spawn helper for wrappers whose command is a variable, and a guard that sees them

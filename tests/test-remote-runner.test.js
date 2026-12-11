@@ -993,6 +993,71 @@ test("--reap never removes a *.lock directory", (t) => {
   ]);
 });
 
+test("--reap fails when a directory could not be removed, and still tries the rest (bug 27)", (t) => {
+  const r = run(t, ["--reap", "3"]);
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "remote-runner-home-"));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const old = new Date(Date.now() - 40 * 86400 * 1000);
+  for (const d of ["agent-skills-test-a", "agent-skills-test-b"]) {
+    fs.mkdirSync(path.join(home, d));
+    fs.utimesSync(path.join(home, d), old, old);
+  }
+  const stub = (name, body) =>
+    fs.writeFileSync(
+      path.join(r.stubDir, name),
+      `#!/usr/bin/env bash\n${body}\n`,
+      { mode: 0o755 },
+    );
+  stub("docker", "exit 0");
+  // The first directory the script meets cannot be removed; every later one can.
+  const once = path.join(home, "..", `${path.basename(home)}.once`);
+  t.after(() => fs.rmSync(once, { force: true }));
+  stub(
+    "rm",
+    `[ -e '${once}' ] || { : >'${once}'; exit 1; }\nPATH='${process.env.PATH}' exec rm "$@"`,
+  );
+  const res = spawnSync("bash", [path.join(r.stubDir, "reap.sh"), "3"], {
+    encoding: "utf8",
+    timeout: budget.timeoutMs,
+    env: {
+      ...process.env,
+      HOME: home,
+      PATH: `${r.stubDir}:${process.env.PATH}`,
+    },
+  });
+  assert.notEqual(res.status, 0, "a failed removal fails the reap");
+  assert.equal(fs.readdirSync(home).length, 1, "the other one is removed");
+});
+
+test("--reap fails when the search for directories fails, which is not the same as finding none (bug 27)", (t) => {
+  const r = run(t, ["--reap", "3"]);
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "remote-runner-home-"));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const reap = () =>
+    spawnSync("bash", [path.join(r.stubDir, "reap.sh"), "3"], {
+      encoding: "utf8",
+      timeout: budget.timeoutMs,
+      env: {
+        ...process.env,
+        HOME: home,
+        PATH: `${r.stubDir}:${process.env.PATH}`,
+      },
+    });
+  const stub = (name, body) =>
+    fs.writeFileSync(
+      path.join(r.stubDir, name),
+      `#!/usr/bin/env bash\n${body}\n`,
+      { mode: 0o755 },
+    );
+  stub("docker", "exit 0");
+  assert.equal(reap().status, 0, "nothing to reap is a success");
+  stub(
+    "find",
+    `case " $* " in *" -type d "*) exit 1 ;; esac\nPATH='${process.env.PATH}' exec find "$@"`,
+  );
+  assert.notEqual(reap().status, 0);
+});
+
 // --- lockctl.sh itself, run for real against a temp HOME and a fake docker ----------------------
 
 const RD = "agent-skills-test-feature-x-abcd1234";
@@ -1217,6 +1282,33 @@ test("lockctl unlock leaves the lock when it changed hands while it was being ju
     fs.readFileSync(path.join(c.lockDir, "owner"), "utf8"),
     /^token=new$/m,
   );
+});
+
+test("a lock directory with no visible owner that is not empty is never called free (bug 27)", (t) => {
+  // Stands in for a directory that cannot be searched: there too the owner file is not seen, and the
+  // directory cannot be removed as an empty one.
+  const c = makeCtl(t);
+  fs.mkdirSync(c.lockDir);
+  fs.writeFileSync(path.join(c.lockDir, "other"), "");
+  const unlock = c.ctl(["unlock", RD, "0"]);
+  assert.equal(unlock.status, 32, unlock.stdout);
+  assert.match(unlock.stdout, /^state=unknown$/m);
+  assert.equal(c.ctl(["release", RD, "tok"]).status, 20);
+  assert.equal(c.ctl(["prune", "agent-skills-test:cccccccccccc"]).status, 40);
+  assert.deepEqual(fs.readdirSync(c.lockDir), ["other"]);
+});
+
+test("lockctl unlock finds nothing to unlock when the owner releases while it is being judged (bug 27)", (t) => {
+  // Before the owner's data is read (sed), and after it (docker).
+  for (const during of ["sed", "docker"]) {
+    const c = makeCtl(t);
+    c.writeOwner({ start: 1, timeout_min: 1, token: "dead", owner: "o" });
+    c.stub(during, `rm -f "$LOCK_DIR/owner"`);
+    const r = c.ctl(["unlock", RD, "0"]);
+    assert.equal(r.status, 30, `${during}: ${r.stdout}`);
+    assert.match(r.stdout, /released/);
+    assert.ok(!fs.existsSync(c.lockDir), "the empty directory is cleared");
+  }
 });
 
 test("lockctl take tries again when a release removes the directory under it (bug 27)", (t) => {

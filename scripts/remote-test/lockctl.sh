@@ -15,12 +15,12 @@
 # stale), the owner's own timeout_min, token and owner. It is written before it is linked, so it is
 # never seen half-written.
 # Stale = no container of the run's name AND now > start + (timeout_min + MARGIN_MIN) minutes. An
-# owner file that cannot be read is never stale: guessing would risk removing a live run's lock. A
-# directory with no owner file is held by nobody.
+# owner file that cannot be read is never stale: guessing would risk removing a live run's lock. An
+# empty lock directory is held by nobody.
 #
 # Exit codes — take: 0 taken, 10 held (owner on stdout), 11 owner file not written (nothing taken),
 # 12 could not create. release: 0 released or already gone, 20 held by another owner (left alone),
-# 21 could not remove. unlock: 0 removed, 30 no lock, 32 not stale (live, unknown or changed hands). prune: 0 done,
+# 21 could not remove. unlock: 0 removed, 21 could not remove, 30 no lock (or released), 32 not stale (live, unknown or changed hands). prune: 0 done,
 # 40 refused (a lock exists), 41 docker failed (nothing removed), 42 a tag could not be removed.
 set -uo pipefail
 
@@ -66,6 +66,10 @@ drop_lock() {
   return 0
 }
 
+# unheld DIR: true only when nobody holds the lock, which it proves by removing the empty directory (or
+# finding none). "I see no owner file" is not proof: a directory that cannot be searched looks the same.
+unheld() { rmdir "$1" 2>/dev/null || [ ! -d "$1" ]; }
+
 valid_run_dir() { [[ "$1" =~ ^agent-skills-test-[a-z0-9-]+$ ]]; }
 
 case "$op" in
@@ -93,9 +97,7 @@ case "$op" in
     run_dir=${2:-}; token=${3:-}
     valid_run_dir "$run_dir" || { echo "bad run directory name '$run_dir'" >&2; exit 2; }
     d=$(lock_dir "$run_dir")
-    [ -d "$d" ] || exit 0
-    # Succeeds only on an empty directory, which no run holds.
-    rmdir "$d" 2>/dev/null && exit 0
+    unheld "$d" && exit 0
     held=$(owner_field "$d/owner" token)
     if [ -z "$token" ] || [ "$held" != "$token" ]; then
       echo "the lock $d is held by another owner; left in place"
@@ -109,16 +111,17 @@ case "$op" in
     valid_run_dir "$run_dir" || { echo "bad run directory name '$run_dir'" >&2; exit 2; }
     [[ "$margin" =~ ^[0-9]{1,4}$ ]] || { echo "bad margin '$margin'" >&2; exit 2; }
     d=$(lock_dir "$run_dir")
-    [ -d "$d" ] || { echo "no lock at $d"; exit 30; }
-    # Succeeds only on an empty directory, which no run holds.
-    rmdir "$d" 2>/dev/null && { echo "no run held the lock $d; removed the empty directory"; exit 30; }
+    unheld "$d" && { echo "no run holds the lock $d"; exit 30; }
     seen=$(cat "$d/owner" 2>/dev/null)
     state=$(lock_state "$run_dir" "$margin")
     describe "$run_dir" "$margin"
+    # Judging takes docker calls, and in that time the owner can release and a new run take the lock.
+    # Read before asking whether it was released, so a release after the read cannot look like a change.
+    still=$(cat "$d/owner" 2>/dev/null)
+    unheld "$d" && { echo "the lock was released while it was being checked"; exit 30; }
     if [ "$state" = stale ]; then
-      # Judging takes docker calls, and in that time the expired owner can release and a new run take
-      # the lock. Removing is safe only for the owner that was judged.
-      if [ "$(cat "$d/owner" 2>/dev/null)" != "$seen" ]; then
+      # Removing is safe only for the owner that was judged.
+      if [ "$still" != "$seen" ]; then
         echo "not removed: the lock changed hands while it was being checked"
         exit 32
       fi
@@ -132,8 +135,8 @@ case "$op" in
   prune)
     current=${2:-}
     [[ "$current" =~ ^agent-skills-test:[A-Za-z0-9._-]+$ ]] || { echo "bad image '$current'" >&2; exit 2; }
-    # A lock directory with no owner file is held by nobody, so it does not count.
-    locks=$(find "$HOME" -maxdepth 1 -type d -name 'agent-skills-test-*.lock' -exec test -e '{}/owner' ';' -print)
+    # An empty lock directory is held by nobody, so it does not count. One that cannot be read does.
+    locks=$(find "$HOME" -maxdepth 1 -type d -name 'agent-skills-test-*.lock' ! -empty -print)
     if [ -n "$locks" ]; then
       echo "not pruning: a run holds a lock, and a run that has built its image but not yet started its container is not visible to docker:"
       printf '%s\n' "$locks"
