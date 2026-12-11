@@ -4,7 +4,7 @@
 **Bug ID**: TASK-363-BUG-2
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Reopened
+**Status**: Ready for QA
 **Found By**: QA Engineer (code review CR-2)
 **Date Found**: 2026-12-11
 
@@ -110,6 +110,36 @@ Every use of a stop, a claim or a printed stop command in the script was listed 
 
 **Known limits**: a run reads the endpoint of its new VM just after the create. If another creator took the name in that moment, the run would take that VM for its own. The name lock prevents it between runs of this script where `flock` exists; a manual `colab new` with the same name, or macOS, is not covered. Tested offline only.
 
+### Iteration 5 (2026-12-11)
+
+**Reopened because**: a refused create was followed by a stop by name, which could end another run's VM (T363-C6-1). In two rare cases a run could leave its own VM running without naming it (T363-C6-2, T363-C6-3).
+
+**Root cause**: the script kept one target and several flags, and each fix adjusted them for one more case. No single place said which VMs are this run's.
+
+**Fix**: the contract is narrowed and written down once, above the code that keeps it (`scripts/colab/run.sh`, "which VMs are this run's").
+
+- `VMS` is the one list of VMs this run may stop. An endpoint gets there only when the CLI said that it made the VM for this run, or when this run holds the lock of the VM it attached to.
+- Under a name that others can use, the stop and every printed stop command use an endpoint, never the name. A plain run also goes by endpoint. It uses its name, which holds its process id, only when it knows no endpoint.
+- A VM that this run may have made and cannot identify is not stopped. The run lists the sessions and says how to stop one and how to look again.
+- A second signal, or a message to a closed pipe, no longer cuts the cleanup short.
+
+Two reviews before the commit found ten more defects in the first drafts and in the older code. The last two rested on test stubs that were kinder than the real tools:
+
+- With `ControlPersist`, `ssh` gives the ProxyCommand `/dev/null` for its stderr (measured with OpenSSH 10.6p2). The run looked for the CLI's "Creating runtime" in the output of `ssh`, so it had never recognised a VM that its own connection made. The ProxyCommand now writes to a log of its own.
+- `colab sessions` removes from the CLI's store every name whose VM the server does not list. One wrong list just after a create therefore lost the new VM's name for good. The run now reads the endpoint from the CLI's session file (`colab_stored_endpoint`), and reads no list between a create and its claim.
+
+**Tests** (each red with its fix reverted):
+
+- `a run stops only VMs it made or holds, names every VM of its own that it leaves, and keeps its status`: a matrix of creates, connections and ways to end, for created, attached and plain runs
+- `no list is read between a create and its claim, so a wrong one cannot lose the new VM`
+- `the real ssh client puts what the CLI says under the connection into the proxy log`: runs the real `ssh`, not a stub
+- `a stored endpoint is read by the exact name, a store that is being written is read again, and no token is shown`
+- `signals during the cleanup, and a reader that is gone, do not keep it from stopping the VM`
+- `a session name must match exactly: another one that contains it is not used`
+- `a run that could not tell which VM it made does not stop another by the name`
+
+**Known limits**: a run reads the endpoint of its new VM from the CLI's session file as soon as the create ends. Another creator of the same name in that moment would be taken for its own VM; the name lock prevents it between runs of this script where `flock` exists. Tested without Colab only.
+
 ## Status History
 
 | Date | Status | Changed By | Notes |
@@ -128,3 +158,5 @@ Every use of a stop, a claim or a printed stop command in the script was listed 
 | 2026-12-11 | In Progress | qa-fix | The claim and the notice were not revisited when the stop moved to the endpoint |
 | 2026-12-11 | Ready for QA | qa-fix | A run keeps its claim on the VM it made; one stop target; tests added and mutation-proven |
 | 2026-12-11 | Reopened | qa-task | task.363.qa.6: a refused create is followed by a stop by name (T363-C6-1), and a run can leave its own VM running unnamed in two rare cases (T363-C6-2, T363-C6-3) |
+| 2026-12-11 | In Progress | qa-fix | No single place said which VMs are this run's |
+| 2026-12-11 | Ready for QA | qa-fix | Contract narrowed: one list of owned endpoints; tests added and mutation-proven |

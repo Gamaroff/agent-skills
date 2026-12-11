@@ -57,6 +57,15 @@ const LOCK_FN = (lock) =>
   `lockstate() { flock -n -E 75 "${lock}" true 2>/dev/null; if [ $? -eq 75 ]; then log lock-held "$1"; else log lock-free "$1"; fi; }\n`;
 
 /**
+ * publish DB FILE — writes the CLI's own store, the JSON file that the runner reads an endpoint from. DB
+ * is the stubs' record of the running VMs, one "NAME ENDPOINT" a line, and ? is a VM that has no name.
+ */
+const PUBLISH_FN = `publish() {
+  mkdir -p "$(dirname "$2")"
+  { echo '{'; grep -v '^? ' "$1" | sed 's/^\\(.*\\) \\([^ ]*\\)$/"\\1": {"name": "\\1", "token": "s3cret", "endpoint": "\\2"}/' | paste -sd, -; echo '}'; } >"$2"
+}\n`;
+
+/**
  * bin/ holds the stubs, home/ a HOME with an ed25519 key, store/ the colab stub's sessions, vm/ the
  * directory of the VM's lock. The ssh stub runs the runner's lock command for real, on that directory.
  * The runner is the stubs' grandparent (runner -> timeout -> stub), which is how they signal it.
@@ -78,11 +87,12 @@ function makeWorld(t) {
 
   script(
     path.join(bin, "colab"),
-    `${LOG_FN(log)}${LOCK_FN(lock)}log colab "$@"
-db="${store}/default"
-if [ "$1" = --config ]; then db="${store}/$(basename "$2")"; shift 2; fi
+    `${LOG_FN(log)}${LOCK_FN(lock)}${PUBLISH_FN}log colab "$@"
+db="${store}/default"; file="$HOME/.config/colab-cli/sessions.json"
+if [ "$1" = --config ]; then db="${store}/$(basename "$2")"; file="$2"; shift 2; fi
 [ "$db" != "${store}/sessions.json" ] || db="${store}/default" # the CLI's own default file
 touch "$db"
+trap 'publish "$db" "$file"' EXIT
 cmd="$1"; shift
 name=""
 while [ $# -gt 0 ]; do case "$1" in -s) name="$2"; shift 2 ;; *) shift ;; esac; done
@@ -91,19 +101,39 @@ case "$cmd" in
   sessions)
     n=$(($(cat "$db.reads" 2>/dev/null || echo 0) + 1)); echo "$n" >"$db.reads"
     [ "$n" != "\${STUB_LIST_FAIL_AT:-}" ] || { echo "[colab] backend error" >&2; exit 1; }
-    [ "$n" != "\${STUB_LIST_EMPTY_AT:-}" ] || { echo "[colab] No active sessions found on server."; exit 0; }
+    # STUB_LIST_DOWN_FROM=N: no list can be read from the Nth on.
+    [ "$n" -lt "\${STUB_LIST_DOWN_FROM:-999}" ] || { echo "[colab] backend error" >&2; exit 1; }
+    # STUB_LIST_EMPTY_AT=N: the server's Nth list misses every VM, and the CLI removes a name it misses.
+    if [ "$n" = "\${STUB_LIST_EMPTY_AT:-}" ]; then
+      sed 's/^.* \\([^ ]*\\)$/? \\1/' "$db" >"$db.next"; mv "$db.next" "$db"
+      echo "[colab] No active sessions found on server."; exit 0
+    fi
     # STUB_EXPIRE_AT=N: the store is empty from the Nth read on.
     if [ -n "\${STUB_EXPIRE_AT:-}" ] && [ "$n" -ge "$STUB_EXPIRE_AT" ]; then : >"$db"; fi
     [ -s "$db" ] || { echo "[colab] No active sessions found on server."; exit 0; }
-    while read -r s ep; do echo "[$s] $ep | Hardware: CPU | Shape: STANDARD | Variant: DEFAULT"; done <"$db" ;;
+    # The CLI allows spaces in a name, so the endpoint is the last word of a line.
+    while read -r l; do echo "[\${l% *}] \${l##* } | Hardware: CPU | Shape: STANDARD | Variant: DEFAULT"; done <"$db" ;;
   new)
     if [ -n "\${STUB_SIGNAL_NEW:-}" ]; then kill -"$STUB_SIGNAL_NEW" "$(ps -o ppid= -p "$PPID" | tr -d ' ')"; sleep 0.3; fi
+    # STUB_NEW_RIVAL: someone else makes a VM under the same name while this create runs.
+    [ -z "\${STUB_NEW_RIVAL:-}" ] || echo "$name ep-rival" >>"$db"
     if [ "\${STUB_NEW_STATUS:-0}" -ne 0 ]; then echo "? ep-orphan" >>"$db"; exit "$STUB_NEW_STATUS"; fi
     sleep "\${STUB_NEW_SECONDS:-0}"
-    echo "$name ep-new-$$" >>"$db"; echo "[colab] Session READY." ;;
+    # A name has one VM in the CLI's store, the last one made.
+    sed "s/^$name \\([^ ]*\\)$/? \\1/" "$db" >"$db.next"; mv "$db.next" "$db"
+    # STUB_NEW_AS: the name the new VM has by the time the runner looks.
+    echo "\${STUB_NEW_AS:-$name} ep-new-$$" >>"$db"; echo "\${STUB_NEW_SAYS:-[colab] Session READY.}" ;;
   stop)
     lockstate stop
-    [ "\${STUB_STOP_STATUS:-0}" -eq 0 ] || { echo "[colab] backend error" >&2; exit "$STUB_STOP_STATUS"; }
+    [ -z "$(trap -p TERM)" ] || log stop-ignores-term # then \`timeout\` could not end a stop that hangs
+    # A Ctrl-C reaches the runner and the subshell that waits for this stop.
+    p=$PPID
+    while [ -n "\${STUB_SIGNAL_STOP:-}" ]; do
+      p=$(ps -o ppid= -p "$p" | tr -d ' ')
+      case "$(ps -o args= -p "$p")" in *colab/run.sh*) kill -"$STUB_SIGNAL_STOP" "$p"; log signalled-in-stop ;; *) sleep 0.3; break ;; esac
+    done
+    # The CLI's traceback when it cannot reach Colab quotes its own source, "not found" included.
+    [ "\${STUB_STOP_STATUS:-0}" -eq 0 ] || { echo "431 │ typer.echo(f\\"[colab] Session '{name}' not found.\\", err=True)" >&2; echo "ConnectionError" >&2; exit "$STUB_STOP_STATUS"; }
     # A session's name or its endpoint, as the CLI takes either.
     grep -qE "^$name | $name\$" "$db" || { echo "[colab] Session '$name' not found." >&2; exit 1; }
     grep -vE "^$name | $name\$" "$db" >"$db.next"; mv "$db.next" "$db" ;;
@@ -114,16 +144,38 @@ exit 0
 
   script(
     path.join(bin, "ssh"),
-    `${LOG_FN(log)}${LOCK_FN(lock)}log ssh "$@"
-sock=""; master=0
-for a in "$@"; do case "$a" in ControlPath=*) sock="\${a#ControlPath=}" ;; -M) master=1 ;; esac; done
+    `${LOG_FN(log)}${LOCK_FN(lock)}${PUBLISH_FN}log ssh "$@"
+sock=""; master=0; proxy=""; persist=0
+for a in "$@"; do case "$a" in ControlPath=*) sock="\${a#ControlPath=}" ;; ProxyCommand=*) proxy="\${a#ProxyCommand=}" ;; ControlPersist=*) persist=1 ;; -M) master=1 ;; esac; done
+# cli_says — the CLI's stderr under the ProxyCommand. OpenSSH 10.6p2 gives a ProxyCommand /dev/null for it
+# when ControlPersist is set, and its own stderr otherwise; a redirection in the command wins.
+cli_says() {
+  case "$proxy" in
+    *"2>>"*) eval "printf '%s\\n' \\"\\$1\\" >>\${proxy##*2>>}" ;;
+    *) [ "$persist" = 1 ] || echo "$1" >&2 ;;
+  esac
+}
 if [ "$master" = 1 ]; then
-  # The CLI's --proxy-mode creates a session that does not exist: STUB_RECREATE=NAME imitates it.
+  trap 'publish "${store}/default" "$HOME/.config/colab-cli/sessions.json"' EXIT
+  # In place of a NAME below, @ is the one name in the store: a plain run's name is not known beforehand.
+  named=$(grep -v '^? ' "${store}/default" | head -1 | cut -d' ' -f1)
+  [ "\${STUB_LOST:-}" != @ ] || STUB_LOST=$named
+  [ "\${STUB_RECREATE:-}" != @ ] || STUB_RECREATE=$named
+  # STUB_LOST=NAME: the VM runs on, but nothing has its name any more.
+  if [ -n "\${STUB_LOST:-}" ]; then
+    sed "s/^$STUB_LOST /? /" "${store}/default" >"${store}/lost"; mv "${store}/lost" "${store}/default"
+  fi
+  # The CLI's --proxy-mode creates a session that does not exist: STUB_RECREATE=NAME imitates it. The VM
+  # that had the name has ended, unless STUB_LOST took the name from it.
   if [ -n "\${STUB_RECREATE:-}" ]; then
-    echo "[colab] Creating runtime '$STUB_RECREATE'..." >&2
+    cli_says "[colab] Creating runtime '$STUB_RECREATE'..."
+    grep -v "^$STUB_RECREATE " "${store}/default" >"${store}/lost"; mv "${store}/lost" "${store}/default"
     # STUB_RECREATE_CUT: the connection ended after the server made the VM and before it had a name.
-    name="$STUB_RECREATE"; [ -z "\${STUB_RECREATE_CUT:-}" ] || name="?"
-    echo "$name ep-recreated" >"${store}/default"
+    if [ -n "\${STUB_RECREATE_CUT:-}" ]; then
+      echo "? ep-recreated" >>"${store}/default"
+    else
+      echo "$STUB_RECREATE ep-recreated" >>"${store}/default"; cli_says "[colab] Session READY."
+    fi
   fi
   # STUB_REPLACED=NAME: someone else made a VM under the name meanwhile, so the CLI creates nothing.
   [ -z "\${STUB_REPLACED:-}" ] || echo "$STUB_REPLACED ep-of-another-run" >"${store}/default"
@@ -149,6 +201,8 @@ case "$*" in
     mv "${root}/stdin.$$" "${root}/suite.sh"; log suite; lockstate suite
     # STUB_SUITE_REPLACED=NAME: the VM expired under the suite, and another run made one of that name.
     [ -z "\${STUB_SUITE_REPLACED:-}" ] || echo "$STUB_SUITE_REPLACED ep-of-another-run" >"${store}/default"
+    # STUB_SUITE_LOST: the VMs lose their names under the suite, and run on.
+    if [ -n "\${STUB_SUITE_LOST:-}" ]; then sed 's/^[^ ]* /? /' "${store}/default" >"${store}/lost"; mv "${store}/lost" "${store}/default"; fi
     # STUB_SUITE_UNTIL=FILE: the suite runs until FILE exists.
     while [ -n "\${STUB_SUITE_UNTIL:-}" ] && [ ! -e "$STUB_SUITE_UNTIL" ]; do sleep 0.1; done
     if [ -n "\${STUB_SIGNAL_SUITE:-}" ]; then
@@ -230,13 +284,15 @@ const option = (call, name) => {
   return hit && hit.slice(name.length + 1);
 };
 const sessionOf = (call) => call[call.indexOf("-s") + 1];
-/** The VM behind a name in the default store, or undefined. */
-const endpointOf = (world, name) =>
+/** The running VMs of the default store, as [name, endpoint] pairs. */
+const vmsIn = (world) =>
   fs
     .readFileSync(path.join(world.store, "default"), "utf8")
     .split("\n")
-    .map((line) => line.split(" "))
-    .find(([n]) => n === name)?.[1];
+    .filter(Boolean)
+    .map((line) => line.split(/ (?=\S+$)/));
+/** The VM behind a name in the default store, or undefined. */
+const endpointOf = (world, name) => vmsIn(world).find(([n]) => n === name)?.[1];
 /** What the one stop command in a run's output would stop. */
 const printedStop = (r) => {
   const hits = [...r.stderr.matchAll(/colab stop -s (\S+)/g)];
@@ -254,7 +310,9 @@ const steps = (r) =>
 
 /** The argv a shell makes of the master's ProxyCommand, after ssh's own %% expansion. */
 function proxyArgv(call) {
-  const cmd = option(call, "ProxyCommand").replaceAll("%%", "%");
+  const cmd = option(call, "ProxyCommand")
+    .replaceAll("%%", "%")
+    .replace(/ 2>>\S+$/, ""); // the run's own log, which is gone by now
   const r = spawnSync("bash", ["-c", `printf '%s\\n' ${cmd}`], {
     encoding: "utf8",
   });
@@ -385,8 +443,8 @@ test("a plain run creates a VM, runs the suite, stops the VM and exits with the 
       ["new", "connect", "bootstrap", "suite", "stop"],
       `suite status ${status}`,
     );
-    const name = sessionOf(colabCalls(r, "new")[0]);
-    assert.equal(sessionOf(colabCalls(r, "stop")[0]), name);
+    assert.match(sessionOf(colabCalls(r, "stop")[0]), /^ep-new-/);
+    assert.ok(!has(r, "stop-ignores-term"));
     assert.equal(
       fs.readFileSync(path.join(r.world.store, "default"), "utf8"),
       "",
@@ -460,15 +518,20 @@ test("an existing session is not created, and is stopped only with --stop", (t) 
 
 test("a session name must match exactly: another one that contains it is not used", (t) => {
   const world = makeWorld(t);
-  seed(world, "mine-2");
-  const r = runIn(world, ["--session", "mine"]);
-  assert.equal(r.status, 0, r.stderr);
-  assert.equal(colabCalls(r, "new").length, 1);
-  assert.match(
-    fs.readFileSync(path.join(world.store, "default"), "utf8"),
-    /^mine-2 ep-1\n$/,
-    "the other session is untouched",
-  );
+  // 1 and 01 are one number, and a name can hold a space.
+  for (const [other, name] of [
+    ["mine-2", "mine"],
+    ["mine 2", "mine"],
+    ["2 mine", "mine"],
+    ["01", "1"],
+    ["1e1", "10"],
+  ]) {
+    seed(world, other);
+    const r = runIn(world, ["--session", name]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(colabCalls(r, "new").length, 1, `${other} is not ${name}`);
+    assert.deepEqual(vmsIn(world), [[other, "ep-1"]], "it is untouched");
+  }
 });
 
 test("two plain runs use different sessions, two --keep runs the same one, and --rm is for the plain run only", (t) => {
@@ -518,10 +581,7 @@ test("a TERM or Ctrl-C while `colab new` is running still stops the VM it made",
       const r = run(t, args, { STUB_SIGNAL_NEW: sig });
       assert.equal(r.status, 130, `${sig}: ${r.stderr}`);
       assert.deepEqual(steps(r), ["new", "stop"], `${sig} ${args}`);
-      assert.equal(
-        sessionOf(colabCalls(r, "stop")[0]),
-        sessionOf(colabCalls(r, "new")[0]),
-      );
+      assert.equal(vmsIn(r.world).length, 0, `${sig} ${args}: ${r.stderr}`);
       assert.doesNotMatch(r.stderr, /not created cleanly/);
     }
 });
@@ -574,8 +634,8 @@ test("a failed `colab stop` is reported with the command to run, and keeps the r
   for (const status of ["0", "1"]) {
     const r = run(t, [], { STUB_STOP_STATUS: "1", STUB_RUN_STATUS: status });
     assert.equal(r.status, Number(status));
-    const name = sessionOf(colabCalls(r, "new")[0]);
-    assert.ok(r.stderr.includes(`colab stop -s ${name}`), r.stderr);
+    assert.equal(printedStop(r), vmsIn(r.world)[0][1], r.stderr);
+    assert.doesNotMatch(r.stderr, /already stopped/);
   }
   // Under a name that other runs can use, the command names the VM itself.
   const world = makeWorld(t);
@@ -710,21 +770,251 @@ test("a run keeps its claim on the VM it made when another VM takes the name whi
 });
 
 test("a run that could not tell which VM it made does not stop another by the name", (t) => {
-  // The second listing is the one after the create, which reads the new VM's endpoint.
-  const r = run(t, ["--session", "mine"], {
-    STUB_LIST_EMPTY_AT: "2",
-    STUB_TAKEN: "mine",
-  });
+  // Connecting to a name that is gone would make one more VM, so the run ends there and lists what is
+  // running.
+  const r = run(t, ["--session", "mine"], { STUB_NEW_AS: "?" });
   assert.equal(r.status, 1, r.stderr);
-  assert.deepEqual(steps(r), ["new", "connect"], r.stderr);
+  assert.deepEqual(steps(r), ["new"], r.stderr);
+  assert.match(r.stderr, /could not find the new Colab session mine/);
+  assert.match(r.stderr, /\[\?\] ep-new-/);
+  // A plain run's name is its own, so it may try that; it finds nothing, and the VM is still listed.
+  const plain = run(t, [], { STUB_NEW_AS: "?" });
+  assert.equal(plain.status, 1, plain.stderr);
+  assert.deepEqual(steps(plain), ["new", "stop"], plain.stderr);
+  assert.match(plain.stderr, /\[\?\] ep-new-/);
+});
+
+test("no list is read between a create and its claim, so a wrong one cannot lose the new VM", (t) => {
+  // A list that misses the new VM makes the CLI remove its name, and reading it again finds nothing.
+  for (const env of [
+    { STUB_LIST_FAIL_AT: "2" },
+    { STUB_LIST_EMPTY_AT: "2" },
+    { STUB_LIST_DOWN_FROM: "2" },
+  ])
+    for (const [args, status] of [
+      [[], 0],
+      [["--session", "mine"], 1], // it asks after connecting whether the name is still its own
+    ]) {
+      const r = run(t, args, env);
+      const why = `${args} ${JSON.stringify(env)}: ${r.stderr}`;
+      assert.equal(r.status, status, why);
+      assert.equal(colabCalls(r, "new").length, 1, why);
+      assert.deepEqual(vmsIn(r.world), [], why);
+      assert.doesNotMatch(r.stderr, /not created cleanly/, why);
+    }
+});
+
+/** Runs a script that has sourced colab-lib.sh. */
+const lib = (body, args = []) =>
+  spawnSync(
+    "bash",
+    [
+      "-c",
+      `. "$0" || exit 9; ${body}`,
+      path.join(REPO_ROOT, "scripts", "colab", "colab-lib.sh"),
+      ...args,
+    ],
+    { encoding: "utf8", timeout: budget.timeoutMs },
+  );
+
+test("a stored endpoint is read by the exact name, a store that is being written is read again, and no token is shown", (t) => {
+  const file = path.join(tmp(t), "sessions.json");
+  const read = (name) => lib('colab_stored_endpoint "$1" "$2"', [file, name]);
+  const none = read("1");
+  assert.deepEqual([none.status, none.stdout], [0, ""], "no store yet");
+  const store = JSON.stringify({
+    "01": { token: "s3cret", endpoint: "ep-1" },
+    "my vm": { token: "s3cret", endpoint: "ep-2" },
+  });
+  fs.writeFileSync(file, store);
+  assert.equal(read("01").stdout, "ep-1\n");
+  for (const name of ["1", "my", "toString"]) {
+    const r = read(name);
+    assert.deepEqual([r.status, r.stdout], [0, ""], name);
+  }
+  // The CLI empties the file and then writes it.
+  for (const partial of ["", '{"01": {"token": "s3cret", "end']) {
+    fs.writeFileSync(file, partial);
+    const cut = read("01");
+    assert.notEqual(cut.status, 0, "not taken for a name that does not exist");
+    assert.doesNotMatch(cut.stdout + cut.stderr, /s3cret/);
+    fs.writeFileSync(file, partial);
+    const healed = lib(
+      '{ sleep 0.5; printf %s "$3" >"$1"; } & colab_stored_endpoint "$1" "$2"',
+      [file, "01", store],
+    );
+    assert.deepEqual([healed.status, healed.stdout], [0, "ep-1\n"]);
+  }
+});
+
+test("the real ssh client puts what the CLI says under the connection into the proxy log", (t) => {
+  // Not a stub: with ControlPersist, ssh gives the ProxyCommand /dev/null for its stderr, so a runner that
+  // looks in ssh's own output finds nothing. The fake CLI ends at once and no host is contacted.
+  const dir = tmp(t);
+  const cli = path.join(dir, "fake colab 100%");
+  const log = path.join(dir, "proxy log 50%h");
+  script(cli, 'echo "[colab] Creating runtime $5" >&2; exit 1\n');
+  const r = lib(
+    'COLAB_CLI=("$1"); colab_master_args "$2/s" mine "$2/key" "$3"; exec ssh -F none "${COLAB_MASTER[@]}" "$COLAB_HOST" </dev/null',
+    [cli, dir, log],
+  );
+  assert.equal(r.status, 255, r.stderr);
+  assert.doesNotMatch(r.stderr, /Creating runtime/);
+  assert.match(fs.readFileSync(log, "utf8"), /^\[colab\] Creating runtime/);
+});
+
+test("signals during the cleanup, and a reader that is gone, do not keep it from stopping the VM", async (t) => {
+  for (const [first, status] of [
+    ["", 0], // the suite ends by itself, and the first signal comes during the stop
+    ["TERM", 130],
+    ["INT", 130],
+    ["HUP", 129],
+  ])
+    for (const second of ["TERM", "INT", "HUP"]) {
+      const env = { STUB_SIGNAL_SUITE: first, STUB_SIGNAL_STOP: second };
+      const r = run(t, [], env);
+      const why = `${first} then ${second}: ${r.stderr}`;
+      assert.equal(r.status, status, why);
+      assert.equal(vmsIn(r.world).length, 0, why);
+      assert.ok(has(r, "signalled-in-stop"), why);
+      assert.match(r.stderr, /stopped Colab session/, why);
+      const socket = option(masterCalls(r)[0], "ControlPath");
+      assert.ok(!fs.existsSync(socket), `${why}: the connection is closed`);
+    }
+
+  // `2>&1 | tee log` and a Ctrl-C: the messages go to a closed pipe. Two VMs, so one message is not last.
+  const world = makeWorld(t);
+  const child = spawn("bash", [RUNNER, "--session", "mine"], {
+    cwd: REPO_ROOT,
+    stdio: ["ignore", "ignore", "pipe"],
+    env: {
+      ...baseEnv(world),
+      STUB_LOST: "mine",
+      STUB_RECREATE: "mine",
+      STUB_SIGNAL_CONNECT: "TERM",
+    },
+  });
+  child.stderr.destroy();
+  const [status] = await once(child, "close");
+  assert.equal(status, 130);
+  assert.deepEqual(vmsIn(world), [], "both VMs are stopped");
+});
+
+test("a create that exits 0 is believed whatever it prints, and its output is shown", (t) => {
+  for (const args of [[], ["--session", "mine"]]) {
+    const r = run(t, args, { STUB_NEW_SAYS: "all good" });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /^all good$/m);
+    assert.equal(vmsIn(r.world).length, 0, r.stderr);
+    assert.doesNotMatch(r.stderr, /not created cleanly/);
+  }
+});
+
+test("a run stops only VMs it made or holds, names every VM of its own that it leaves, and keeps its status", (t) => {
+  // ep-new-* and ep-orphan come from this run's create, ep-recreated from its connection. ep-1 was there
+  // before. ep-rival and ep-of-another-run are someone else's, and can have a shared name only.
+  const OWN = /^ep-(new-\d+|orphan|recreated)$/;
+  const N = "mine";
+  const creates = [
+    {},
+    { STUB_NEW_RIVAL: "1" },
+    { STUB_NEW_STATUS: "1" },
+    { STUB_NEW_STATUS: "1", STUB_NEW_RIVAL: "1" },
+    { STUB_NEW_STATUS: "124", STUB_NEW_RIVAL: "1" },
+    { STUB_NEW_STATUS: "1", STUB_NEW_RIVAL: "1", STUB_SIGNAL_NEW: "TERM" },
+    { STUB_NEW_RIVAL: "1", STUB_SIGNAL_NEW: "TERM" },
+    { STUB_NEW_RIVAL: "1", STUB_LIST_FAIL_AT: "2" },
+  ];
+  const connections = [
+    { STUB_TAKEN: N },
+    { STUB_LOST: N },
+    { STUB_REPLACED: N },
+    { STUB_RECREATE: "@" },
+    { STUB_RECREATE: "@", STUB_LOST: "@" },
+    { STUB_RECREATE: "@", STUB_LOST: "@", STUB_RECREATE_CUT: "1" },
+  ].flatMap((event) =>
+    [
+      {},
+      { STUB_MASTER_STATUS: "255" },
+      { STUB_SIGNAL_CONNECT: "TERM" },
+      { STUB_LIST_FAIL_AT: "after" }, // the first list after the connection
+      { STUB_LIST_EMPTY_AT: "after" },
+    ].map((end) => ({ ...event, ...end })),
+  );
+  const nobodyElse = (env) =>
+    !env.STUB_TAKEN && !env.STUB_REPLACED && !env.STUB_NEW_RIVAL;
+  const seen = { stopped: 0, kept: 0, spared: 0 };
+  const check = (how, extra, env) => {
+    const world = makeWorld(t);
+    if (how === "attached") seed(world, N);
+    const name = how === "plain" ? [] : ["--session", N];
+    const nth = how === "attached" ? "3" : "2";
+    const stubs = Object.entries(env).map(([k, v]) => [
+      k,
+      v === "after" ? nth : v,
+    ]);
+    const r = runIn(world, [...name, ...extra], Object.fromEntries(stubs));
+    const why = `${how} ${extra} ${JSON.stringify(env)}\n${r.stderr}`;
+    // A run that shares its name ends when the name changes under the connection. The cleanup adds nothing.
+    const signalled = env.STUB_SIGNAL_NEW || env.STUB_SIGNAL_CONNECT;
+    const changed = connections.includes(env) && how !== "plain";
+    const unread = creates.includes(env) && env.STUB_LIST_FAIL_AT;
+    const failed =
+      env.STUB_NEW_STATUS || env.STUB_MASTER_STATUS || changed || unread;
+    assert.equal(r.status, signalled ? 130 : failed ? 1 : 0, why);
+    const held = extra.includes("--stop") && has(r, "suite");
+    for (const vm of colabCalls(r, "stop").map(sessionOf)) {
+      const mine =
+        OWN.test(vm) ||
+        (held && vm === "ep-1") ||
+        (how === "plain" && vm === sessionOf(colabCalls(r, "new")[0]));
+      assert.ok(mine, `stops ${vm}: ${why}`);
+      seen.stopped += 1;
+    }
+    for (const [, vm] of r.stderr.matchAll(/colab stop -s (\S+)/g))
+      assert.notEqual(vm, N, `a printed command goes by name: ${why}`);
+    for (const [, vm] of vmsIn(world)) {
+      if (OWN.test(vm)) {
+        // Only --keep leaves a VM whose making the CLI confirmed, and never the connection's.
+        const unconfirmed =
+          vm === "ep-orphan" ||
+          (vm === "ep-recreated" && env.STUB_RECREATE_CUT);
+        // A list that wrongly shows nothing cannot name one, so the message says to look again.
+        const lookAgain =
+          unconfirmed &&
+          env.STUB_LIST_EMPTY_AT &&
+          /Look again later with: colab sessions/.test(r.stderr);
+        assert.ok(
+          r.stderr.includes(vm) || lookAgain,
+          `${vm} is left unnamed: ${why}`,
+        );
+        const kept = extra.includes("--keep") && vm.startsWith("ep-new-");
+        assert.ok(unconfirmed || kept, `${vm} is not stopped: ${why}`);
+        seen.kept += 1;
+      } else if (vm !== "ep-1") seen.spared += 1;
+    }
+  };
+  for (const extra of [[], ["--keep"]])
+    for (const env of [...creates, ...connections]) check("made", extra, env);
+  for (const extra of [[], ["--stop"]])
+    for (const env of [{}, ...connections]) check("attached", extra, env);
+  for (const env of [...creates, ...connections].filter(nobodyElse))
+    check("plain", [], env);
+  check("plain", [], { STUB_SUITE_LOST: "1" });
+  check("made", [], { STUB_SUITE_LOST: "1" });
+  for (const [what, n] of Object.entries(seen))
+    assert.ok(n > 10, `the cases reach "${what}" (${n})`);
 });
 
 test("a kept VM that ended while the run connected is not reported as running", (t) => {
   // The third listing is the first one after the connection.
-  const r = run(t, ["--session", "mine", "--keep"], { STUB_EXPIRE_AT: "3" });
+  const r = run(t, ["--session", "mine", "--keep"], { STUB_EXPIRE_AT: "2" });
   assert.equal(r.status, 1, r.stderr);
   assert.deepEqual(steps(r), ["new", "connect"]);
-  assert.doesNotMatch(r.stderr, /still running|colab stop/);
+  assert.doesNotMatch(r.stderr, /still running/);
+  // The list can be wrong, so the message names the VM all the same.
+  assert.match(r.stderr, /no longer lists .* If it has not ended/);
+  assert.match(printedStop(r), /^ep-new-/);
 });
 
 test("two runs that start together on one new name make one VM, and the run that made it keeps it", async (t) => {

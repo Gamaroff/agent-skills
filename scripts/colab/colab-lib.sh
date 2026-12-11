@@ -68,13 +68,32 @@ colab_resolve_key() {
 # so it is never shown.
 colab_auth_ok() { timeout 30 "${COLAB_CLI[@]}" whoami </dev/null >/dev/null 2>&1; }
 
-# colab_session_endpoint NAME — prints the endpoint of the session NAME in this store, or nothing.
-# Returns non-zero only when the list could not be read. The `| Hardware:` field tells a session line
-# from the CLI's own "[colab] …" messages; a session of another store is listed as "[?]".
-colab_session_endpoint() {
+# colab_sessions — prints the endpoint of every running VM of the account. Returns non-zero only when the
+# list could not be read. The `| Hardware:` field tells a session line from the CLI's own "[colab] …"
+# messages. It also changes the CLI's store: a name whose VM the server does not list is removed.
+colab_sessions() {
   local list
   list=$(timeout 60 "${COLAB_CLI[@]}" sessions </dev/null) || return 1
-  printf '%s\n' "$list" | awk -v name="[$1]" '$1 == name && / \| Hardware: / && !seen { print $2; seen = 1 }'
+  printf '%s\n' "$list" | sed -n 's/^\[.*\] \([^ ]*\) | Hardware: .*$/\1/p'
+}
+
+# colab_stored_endpoint STORE NAME — prints the endpoint the CLI has stored for NAME, or nothing when it
+# has no such session. It asks no server and changes nothing. Returns non-zero when the file could not be
+# read: the CLI rewrites it in place, so another call can find it empty or cut off, and it is read again.
+# The file also holds access tokens, and node quotes the text it cannot parse, so its errors are dropped.
+colab_stored_endpoint() {
+  local try
+  for try in 1 2 3; do
+    [ "$try" = 1 ] || sleep 1
+    node -e '
+      const [file, name] = process.argv.slice(1);
+      const fs = require("fs");
+      if (!fs.existsSync(file)) process.exit(0);
+      const sessions = JSON.parse(fs.readFileSync(file, "utf8"));
+      if (Object.hasOwn(sessions, name)) console.log(sessions[name].endpoint);
+    ' -- "$1" "$2" 2>/dev/null && return 0
+  done
+  return 1
 }
 
 # colab_ssh_args SOCKET — sets COLAB_SSH (a client's options) and COLAB_RSYNC_RSH (the same for rsync).
@@ -91,14 +110,15 @@ colab_ssh_args() {
   COLAB_RSYNC_RSH="ssh ${COLAB_SSH[*]}"
 }
 
-# colab_master_args SOCKET SESSION KEY [--rm] — sets COLAB_MASTER, the options of the one connection
+# colab_master_args SOCKET SESSION KEY LOG [--rm] — sets COLAB_MASTER, the options of the one connection
 # that carries the ProxyCommand. KEY goes to ssh as well: the CLI's own -i only fills a header, so
-# without it ssh would never offer a key that has a name of its own. `--rm` makes the CLI stop the VM
+# without it ssh would never offer a key that has a name of its own. LOG gets what the CLI says: with
+# ControlPersist, ssh gives the ProxyCommand /dev/null for its stderr. `--rm` makes the CLI stop the VM
 # when this connection closes; it is for a throwaway session only.
 colab_master_args() {
-  local socket="$1" session="$2" key="$3" proxy
-  shift 3
-  proxy=$(printf '%q ' "${COLAB_CLI[@]}" ssh --proxy-mode -s "$session" -i "$key" "$@")
+  local socket="$1" session="$2" key="$3" log="$4" proxy
+  shift 4
+  proxy="$(printf '%q ' "${COLAB_CLI[@]}" ssh --proxy-mode -s "$session" -i "$key" "$@")2>>$(printf '%q' "$log")"
   colab_ssh_args "$socket"
   # ssh expands % sequences in a ProxyCommand, so a literal one is doubled. LogLevel comes first because
   # ssh keeps the first value: at ERROR it does not say that the far end closed the connection.

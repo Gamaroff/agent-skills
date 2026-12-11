@@ -148,13 +148,14 @@ fi
 
 # --- preflight: loud, never a silent fall back ------------------------------------------------
 colab_resolve_key "$IDENTITY" || exit 2
-for tool in colab ssh rsync timeout; do
+for tool in colab ssh rsync timeout node; do
   command -v "$tool" >/dev/null 2>&1 || {
-    echo "✗ '$tool' is not installed; test:colab needs colab, ssh, rsync and timeout. Set TEST_LOCAL=1 to run on this machine." >&2
+    echo "✗ '$tool' is not installed; test:colab needs colab, ssh, rsync, timeout and node. Set TEST_LOCAL=1 to run on this machine." >&2
     exit 2
   }
 done
 [ -z "$CONFIG" ] || COLAB_CLI+=(--config "$CONFIG")
+STORE="${CONFIG:-$HOME/.config/colab-cli/sessions.json}" # the CLI's own default
 colab_auth_ok || {
   echo "✗ the colab CLI is not signed in, or Google could not be reached. Run 'colab whoami' in a terminal to sign in." >&2
   echo "  Not running locally. Set TEST_LOCAL=1 to run on this machine." >&2
@@ -173,21 +174,75 @@ if [ -z "$SESSION" ]; then
 fi
 SOCKET="/tmp/cm-colab-$$-$(printf '%s' "$SESSION" | sha256sum | cut -c1-8)"
 
+# --- which VMs are this run's -------------------------------------------------------------------
+# A session name does not say whose VM it is: any run, or a person, can make a VM under it or lose it.
+# So under a name that others can use, this run stops only the endpoints in VMS, and never the name. An
+# endpoint gets there in two ways: the CLI said that it made the VM for this run, or this run holds the
+# lock of a VM it attached to. A VM that this run may have made and cannot tell from another one is
+# listed for the user and never stopped. A plain run goes by endpoint too, but its name holds its own
+# process id, so the name is safe to use when no endpoint is known.
+VMS=()
+SHOULD_STOP=0  # what happens to VMS when the run ends: 1 stops them, 0 says how to stop them
+MAKING_LOG=""  # the log of a CLI call that may have made a VM which is not in VMS yet
+REPLACED=0     # the connection began to make a VM
+UNNAMED=0      # this run may have made a VM that it cannot name
+UNLISTED=0     # the VM this run made was missing from the list after the connection
+SESSIONS=""    # the last list read: one endpoint per running VM
+ENDPOINT=""    # the VM that this run connects to
+
+read_sessions() {
+  SESSIONS=$(colab_sessions) || {
+    echo "✗ could not list the Colab sessions" >&2
+    return 1
+  }
+}
+
+# named_endpoint — the VM that has this run's session name, or nothing. The name can belong to a VM that
+# has ended, unless the sessions were listed just before: a list removes such names.
+named_endpoint() {
+  colab_stored_endpoint "$STORE" "$SESSION" || {
+    echo "✗ could not read the Colab CLI's sessions in $STORE" >&2
+    return 1
+  }
+}
+
+# The CLI prints "Session READY." once it has stored the new VM under its name, and not before.
+cli_made_vm() { grep -qs "Session READY" "$MAKING_LOG"; }
+
+# claim_vm [made] — settles MAKING_LOG: the new VM goes into VMS, or UNNAMED is set. `made` says that the
+# CLI exited 0, which is proof enough without its log. Call it before the next list: the server's list can
+# miss a VM that was made a moment ago, and the CLI then removes the name of that VM for good.
+claim_vm() {
+  local vm=""
+  if [ "${1:-}" = made ] || cli_made_vm; then
+    vm=$(named_endpoint)
+  fi
+  if [ -n "$vm" ]; then
+    VMS+=("$vm")
+  else
+    UNNAMED=1
+    [ "$SHARED_NAME" = 1 ] || VMS+=("$SESSION")
+  fi
+  MAKING_LOG=""
+}
+
+# note_replacement — the CLI makes a new VM when the session it is told to connect to has no name any
+# more, and says so in the proxy's log. This run did not ask for that VM, so it never stays.
+note_replacement() {
+  [ "$REPLACED" = 0 ] && grep -qs "Creating runtime" "$PROXY_LOG" || return 0
+  MAKING_LOG="$PROXY_LOG"
+  SHOULD_STOP=1
+  REPLACED=1 # last: a signal before this line makes cleanup do it again
+}
+
 # --- cleanup: one trap, installed before a VM can exist ------------------------------------------
-SHOULD_STOP=0   # this run stops the VM when it ends
-CREATING=0      # `colab new` was called and has not succeeded
-VM_UP=0         # the VM is running and this run made it or has its lock, so no other run is using it
 SUITE_STARTED=0 # this run's suite may be running on the VM
 SIGNALLED=0
 STATUS=0
 CHILD=""
-WORK_DIR="" # the connection's log, and the two pipes of the VM lock
-MASTER_LOG=""
-ENDPOINT="" # the VM behind a name that other runs can use; empty for a plain run
-
-# made_replacement — true when this run's connection began to make a VM: the CLI does that when the
-# session it is given has ended, and says so in the connection's log. That VM is this run's to stop.
-made_replacement() { [ -n "$MASTER_LOG" ] && grep -qs "Creating runtime" "$MASTER_LOG"; }
+WORK_DIR="" # the logs of the CLI, and the two pipes of the VM lock
+MASTER_LOG="" # what ssh says about the connection
+PROXY_LOG=""  # what the CLI says under it
 
 # remote_kill_suite — stop the suite on a VM that stays up. The pattern matches `timeout`, which
 # passes the signal to the suite's whole process group.
@@ -196,46 +251,52 @@ remote_kill_suite() {
     "pkill -TERM -u $COLAB_RUNNER -f scripts/remote-test/container.sh" </dev/null >/dev/null 2>&1
 }
 
-# stop_target — what to call this run's VM in a stop, and in a stop command that is printed. The endpoint
-# when this run has read one: the VM may have ended, and another run may have made a new one under the
-# same name. A replacement this run's connection made has only the name.
-stop_target() {
-  if [ -z "$ENDPOINT" ] || made_replacement; then echo "$SESSION"; else echo "$ENDPOINT"; fi
-}
 stop_command() { printf '%q ' "${COLAB_CLI[@]}" stop -s "$1"; }
 
-# Stopping the VM: "not found" means it is already gone (the CLI's --rm, or an expired session).
-stop_session() {
-  local out rc target
-  target=$(stop_target)
-  out=$(timeout -k 10s 120 "${COLAB_CLI[@]}" stop -s "$target" </dev/null 2>&1)
+# stop_vm VM — "Session 'VM' not found." means it is already gone (the CLI's --rm, or an expired session).
+# The whole message, with the value: when the CLI cannot reach Colab it prints a traceback, which quotes
+# the source line `Session '{name}' not found.`.
+stop_vm() {
+  local out rc
+  # The subshell starts without cleanup's traps, and a second Ctrl-C would end it before the stop answers.
+  out=$(trap : INT TERM HUP; timeout -k 10s 120 "${COLAB_CLI[@]}" stop -s "$1" </dev/null 2>&1)
   rc=$?
   if [ "$rc" -eq 0 ]; then
     echo "▶ stopped Colab session $SESSION" >&2
-  elif [[ "$out" == *"not found"* ]]; then
-    echo "▶ Colab session $SESSION is already stopped" >&2
+  elif [[ "$out" == *"Session '$1' not found."* ]]; then
+    # After a create that did not finish, "already stopped" would be a guess; the warning below says more.
+    [ "$UNNAMED" = 1 ] || echo "▶ Colab session $SESSION is already stopped: Colab does not list $1" >&2
   else
     {
       echo "⚠ could not stop Colab session $SESSION (status $rc)${out:+: $out}"
-      echo "  It may still use compute units. Stop it with: $(stop_command "$target")"
-    } >&2
-  fi
-  if [ "$rc" -ne 0 ] && { [ "$CREATING" = 1 ] || made_replacement; }; then
-    # A create cut off after the server assigned a VM but before the CLI stored its name leaves a VM
-    # that no name can stop. The connection creates one too, in place of a session that has ended.
-    {
-      echo "⚠ the session was not created cleanly. A session listed below as [?] may be the one this run"
-      echo "  asked for; stop it by its endpoint: colab stop -s ENDPOINT"
-      timeout -k 10s 60 "${COLAB_CLI[@]}" sessions </dev/null
+      echo "  It may still use compute units. Stop it with: $(stop_command "$1")"
     } >&2
   fi
 }
 
+# A create cut off after the server assigned a VM but before the CLI stored its name leaves a VM that no
+# name can stop. Only the user can tell it from the others.
+warn_unnamed() {
+  local try
+  {
+    echo "⚠ the session was not created cleanly. A session listed below as [?] or [$SESSION] may be"
+    echo "  one that this run asked for. If it is, stop it by its endpoint: $(stop_command ENDPOINT)"
+    for try in 1 2 3; do
+      [ "$try" = 1 ] || sleep 1
+      timeout -k 10s 60 "${COLAB_CLI[@]}" sessions </dev/null && break
+    done
+    # Always: the list can fail, and it can miss a VM that was made a moment ago.
+    echo "  Look again later with: $(printf '%q ' "${COLAB_CLI[@]}" sessions)"
+  } >&2
+}
+
 # It runs after a normal exit, a failure and a signal, and never calls `exit`, so the run's own status
-# stands. From here on a signal does nothing, so a second Ctrl-C cannot cut the stop short. The trap is
-# `:` and not '': children inherit an ignored TERM, and `timeout` could then not end them.
+# stands. From here on a signal does nothing, so a second Ctrl-C cannot cut the stop short, and neither
+# can a message to a closed pipe (PIPE). The trap is `:` and not '': children inherit an ignored TERM,
+# and `timeout` could then not end them.
 cleanup() {
-  trap : INT TERM HUP
+  trap : INT TERM HUP PIPE
+  local vm
   if [ "$SUITE_STARTED" = 1 ] && [ "$SHOULD_STOP" = 0 ]; then
     if [ "$SIGNALLED" = 1 ] || [ "$STATUS" -eq 124 ] || [ "$STATUS" -eq 137 ]; then
       remote_kill_suite
@@ -244,14 +305,20 @@ cleanup() {
     fi
   fi
   [ -z "$CHILD" ] || kill "$CHILD" 2>/dev/null
-  # Asked here and nowhere else, so a signal or a failed listing after the connection cannot miss it.
-  ! made_replacement || SHOULD_STOP=1
-  if [ "$SHOULD_STOP" = 1 ]; then
-    stop_session
-  elif [ "$VM_UP" = 1 ]; then
-    # Here and not after the suite: a run that fails earlier also leaves the VM running.
-    echo "▶ Colab session $SESSION is still running and uses compute units. Stop it with: $(stop_command "$(stop_target)")" >&2
-  fi
+  # A signal or a failed listing can end the run between the making of a VM and its claim.
+  note_replacement
+  [ -z "$MAKING_LOG" ] || claim_vm
+  for vm in ${VMS[@]+"${VMS[@]}"}; do
+    if [ "$SHOULD_STOP" = 1 ]; then
+      stop_vm "$vm"
+    elif [ "$UNLISTED" = 1 ]; then
+      echo "▶ Colab no longer lists the VM of session $SESSION. If it has not ended, stop it with: $(stop_command "$vm")" >&2
+    else
+      # Here and not after the suite: a run that fails earlier also leaves the VM running.
+      echo "▶ Colab session $SESSION is still running and uses compute units. Stop it with: $(stop_command "$vm")" >&2
+    fi
+  done
+  [ "$UNNAMED" = 0 ] || warn_unnamed
   # The socket, not a flag: a signal can land after the connection opened and before a flag was set.
   if [ -e "$SOCKET" ]; then
     timeout 30 ssh "${COLAB_SSH[@]}" -O exit "$COLAB_HOST" </dev/null >/dev/null 2>&1
@@ -262,8 +329,9 @@ cleanup() {
   [ -z "$SYNC_EXCLUDES" ] || rm -f "$SYNC_EXCLUDES"
 }
 trap cleanup EXIT
-trap 'SIGNALLED=1; exit 130' INT TERM
-trap 'SIGNALLED=1; exit 129' HUP
+# Disarmed first: npm passes a Ctrl-C on, so it can arrive twice, and an `exit` inside cleanup ends it.
+trap 'trap : INT TERM HUP; SIGNALLED=1; exit 130' INT TERM
+trap 'trap : INT TERM HUP; SIGNALLED=1; exit 129' HUP
 
 # bounded LIMIT CMD... — runs CMD under a time limit, in the background: bash delays a trap until a
 # foreground command ends, and `wait` returns at once, so a signal stops the VM without waiting out a
@@ -279,13 +347,6 @@ bounded() {
   return "$rc"
 }
 
-read_endpoint() {
-  colab_session_endpoint "$SESSION" || {
-    echo "✗ could not list the Colab sessions" >&2
-    return 1
-  }
-}
-
 # lock_session_name — one run at a time finds or creates a session that has a fixed name. Without it two
 # runs both find nothing and both create one, and the CLI's store keeps only the second. File descriptor
 # 9 holds the lock until this run has the VM: given back earlier, a second run could take the VM that
@@ -294,10 +355,10 @@ read_endpoint() {
 # The lock is named after the store file itself, not the way it was typed: two spellings of one file, or
 # none and the CLI's default, are one store. A realpath without -m (macOS) leaves the path as typed.
 lock_session_name() {
-  local dir="$HOME/.cache/agent-skills-colab" store="${CONFIG:-$HOME/.config/colab-cli/sessions.json}"
+  local dir="$HOME/.cache/agent-skills-colab" store
   command -v flock >/dev/null 2>&1 || return 0
   mkdir -p "$dir" || return 1
-  store=$(realpath -m -- "$store" 2>/dev/null || printf '%s' "$store")
+  store=$(realpath -m -- "$STORE" 2>/dev/null || printf '%s' "$STORE")
   exec 9>"$dir/$(printf '%s\n%s' "$store" "$SESSION" | sha256sum | cut -c1-16).lock" || return 1
   flock -n 9 && return 0
   echo "▶ waiting for another run that is starting Colab session $SESSION"
@@ -333,7 +394,9 @@ if [ "$SHARED_NAME" = 1 ]; then
     exit 1
   }
 fi
-ENDPOINT=$(read_endpoint) || exit 1
+read_sessions || exit 1
+ENDPOINT=$(named_endpoint) || exit 1
+WORK_DIR=$(mktemp -d) || exit 1
 ATTACHED=0
 RM_ARGS=()
 if [ -n "$ENDPOINT" ]; then
@@ -342,35 +405,39 @@ if [ -n "$ENDPOINT" ]; then
   [ "${#CREATE_ARGS[@]}" -eq 0 ] || echo "⚠ --gpu and --high-mem apply only to a VM this run creates; ignored" >&2
 else
   echo "▶ creating Colab session $SESSION"
-  # Owned before the call: a signal during it is handled only once it has returned, and a flag set on
-  # the next line would then never be reached. `timeout` without --foreground keeps Ctrl-C away from
-  # the CLI, so the create finishes and the VM it made can be stopped by name.
+  # Set before the call: a signal during it is handled only once it has returned, and a line after it
+  # would then never be reached. `timeout` without --foreground keeps Ctrl-C away from the CLI, so the
+  # create finishes, and cleanup reads in the log whether it made a VM.
   SHOULD_STOP=1
-  CREATING=1
-  timeout -k 30s 10m "${COLAB_CLI[@]}" new -s "$SESSION" ${CREATE_ARGS[@]+"${CREATE_ARGS[@]}"} </dev/null || {
+  MAKING_LOG="$WORK_DIR/create.log"
+  timeout -k 30s 10m "${COLAB_CLI[@]}" new -s "$SESSION" ${CREATE_ARGS[@]+"${CREATE_ARGS[@]}"} </dev/null >"$MAKING_LOG" || {
+    cat "$MAKING_LOG"
     echo "✗ could not create a Colab session" >&2
     exit 1
   }
-  CREATING=0
-  VM_UP=1
   [ "$KEEP" = 0 ] || SHOULD_STOP=0
-  if [ "$SHARED_NAME" = 1 ]; then
-    ENDPOINT=$(read_endpoint) || exit 1
-  else
-    # --rm stops the session by its name when the connection closes, so never under a name that another
-    # run can use: a run that is refused the VM would stop it as it disconnects.
-    RM_ARGS=(--rm)
-  fi
+  cat "$MAKING_LOG"
+  claim_vm made
+  # Connecting to a name that is gone would create one more VM.
+  [ "$UNNAMED" = 0 ] || {
+    echo "✗ could not find the new Colab session $SESSION" >&2
+    exit 1
+  }
+  ENDPOINT="${VMS[0]}"
+  # --rm stops the session by its name when the connection closes, so never under a name that another
+  # run can use: a run that is refused the VM would stop it as it disconnects.
+  [ "$SHARED_NAME" = 1 ] || RM_ARGS=(--rm)
 fi
 
 # --- one connection, shared by every later ssh and rsync ------------------------------------------
-colab_master_args "$SOCKET" "$SESSION" "$COLAB_KEY" ${RM_ARGS[@]+"${RM_ARGS[@]}"}
-WORK_DIR=$(mktemp -d) || exit 1
 MASTER_LOG="$WORK_DIR/connection.log"
+PROXY_LOG="$WORK_DIR/proxy.log"
+colab_master_args "$SOCKET" "$SESSION" "$COLAB_KEY" "$PROXY_LOG" ${RM_ARGS[@]+"${RM_ARGS[@]}"}
 rm -f "$SOCKET"
 if [ "$ATTACHED" = 1 ]; then
   # An idle session expires. Connecting to a name that is gone would create a new VM.
-  ENDPOINT=$(read_endpoint) || exit 1
+  read_sessions || exit 1
+  ENDPOINT=$(named_endpoint) || exit 1
   [ -n "$ENDPOINT" ] || {
     echo "✗ Colab session $SESSION has ended. Run again to create a new one." >&2
     exit 1
@@ -380,20 +447,19 @@ fi
 # through a pipe would wait for it. 9>&- for the same reason: it would keep the name locked.
 timeout -k 10s 3m ssh "${COLAB_MASTER[@]}" "$COLAB_HOST" </dev/null >"$MASTER_LOG" 2>&1 9>&-
 MASTER_STATUS=$?
+note_replacement
+[ -z "$MAKING_LOG" ] || claim_vm
 if [ "$SHARED_NAME" = 1 ]; then
-  NOW=$(read_endpoint) || exit 1
+  read_sessions || exit 1
+  NOW=$(named_endpoint) || exit 1
   if [ "$NOW" != "$ENDPOINT" ]; then
-    # The session ended in between, or another VM took its name. A VM now listed under the name is this
-    # run's only when this connection made it, and then cleanup stops it. Otherwise another run made it.
-    # A VM this run made before connecting is still its own, and cleanup knows it by its endpoint.
-    if [ "$ATTACHED" = 1 ] || [ -z "$ENDPOINT" ]; then
-      VM_UP=0
-      SHOULD_STOP=0
-    fi
-    [ -n "$NOW" ] || VM_UP=0 # nothing has the name any more: the VM ended
+    # The session ended in between, or lost its name. A VM this run made before connecting is still its
+    # own, whatever its name is now. Even when the list does not show it: the list can be wrong, and
+    # stopping a VM that has ended does no harm.
+    [[ $'\n'"$SESSIONS"$'\n' == *$'\n'"$ENDPOINT"$'\n'* ]] || UNLISTED=1
     echo "✗ Colab session $SESSION ended, or another VM took its name, while connecting. Run again to create a new one." >&2
-    if ! made_replacement && [ -n "$NOW" ]; then
-      echo "  Another run seems to have made the VM that now has this name. If none did, stop it with: $(stop_command "$SESSION")" >&2
+    if [ "$REPLACED" = 0 ] && [ -n "$NOW" ]; then
+      echo "  Another run seems to have made the VM that now has this name. If none did, stop it with: $(stop_command "$NOW")" >&2
     fi
     exit 1
   fi
@@ -401,6 +467,7 @@ fi
 if [ "$MASTER_STATUS" -ne 0 ]; then
   echo "✗ could not connect to Colab session $SESSION (status $MASTER_STATUS):" >&2
   cat "$MASTER_LOG" >&2
+  grep -s '^\[colab\]' "$PROXY_LOG" | tail -n 5 >&2 # its messages, not a traceback
   [ "$ATTACHED" = 0 ] || echo "  Another run may be using that session." >&2
   exit 1
 fi
@@ -411,8 +478,7 @@ case $? in
   0) ;;
   "$COLAB_BUSY_STATUS")
     # In use: a stop, or a stop command printed here, would end the other run.
-    VM_UP=0
-    SHOULD_STOP=0
+    VMS=()
     echo "✗ another run is using Colab session $SESSION. Wait for it, or leave out --session/--keep to get a VM of your own." >&2
     exit 1
     ;;
@@ -421,9 +487,11 @@ case $? in
     exit 1
     ;;
 esac
-VM_UP=1
-# Only now: --stop must never take the VM from under another run.
-[ "$STOP" = 0 ] || SHOULD_STOP=1
+# Only now is an existing VM this run's: --stop must never take it from under another run.
+if [ "$ATTACHED" = 1 ]; then
+  VMS=("$ENDPOINT")
+  SHOULD_STOP="$STOP"
+fi
 exec 9>&-
 
 # --- toolchain, then the tree --------------------------------------------------------------------
