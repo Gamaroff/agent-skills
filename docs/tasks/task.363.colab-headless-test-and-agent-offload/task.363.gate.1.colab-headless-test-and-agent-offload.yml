@@ -1,0 +1,113 @@
+schema: 2
+task: 'task.363.colab-headless-test-and-agent-offload'
+task_title: 'Headless Colab CLI test and agent offload route (test:colab)'
+gate: CONCERNS
+status_reason: 'The route works live (green, red, parallel and warm runs) and every offline test passes. Three medium races remain when two runs share one kept session, one success criterion was reworded without an approver, and the laptop evidence covers only part of its criterion.'
+reviewer: 'QA Engineer'
+head: 'a7305f22d3386fe55773aa7ab86ad4169792d7d0'
+updated: '2026-12-11T06:04:42Z'
+
+top_issues:
+  - id: 'T363-CR-1'
+    severity: medium
+    file: 'scripts/colab/run.sh'
+    finding: 'The tree sync runs outside the suite lock and after a single pgrep check, so when two runs attach to one idle kept session on the same branch, the slower one rewrites the tree under the faster one''s live suite (origin: code review).'
+    suggested_action: 'Take one lock on the VM before the bootstrap and sync, and hold it through the suite.'
+    suggested_owner: dev
+    status: open
+  - id: 'T363-CR-2'
+    severity: medium
+    file: 'scripts/colab/run.sh'
+    finding: 'A changed endpoint means either that this connection made a new VM or that another run registered its own VM under the same name; the run stops the VM in both cases, so it can stop another run''s VM (origin: code review).'
+    suggested_action: 'Claim the new VM only on evidence that this connection created it, and serialise find-or-create for a shared session name.'
+    suggested_owner: dev
+    status: open
+  - id: 'T363-CR-3'
+    severity: medium
+    file: 'scripts/colab/run.sh'
+    finding: 'With --stop on an attached session the stop is armed before the bootstrap and sync, so a run that then fails or is interrupted can stop the VM under a suite another run started in between (origin: code review).'
+    suggested_action: 'Arm the stop only once this run holds the VM lock.'
+    suggested_owner: dev
+    status: open
+  - id: 'T363-QA-1'
+    severity: medium
+    file: 'docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md'
+    finding: 'Success criterion #8 was reworded after review 2 ("passes unchanged" became "passes with every assertion unchanged", plus a note on the fixture) and no approver is recorded.'
+    suggested_action: 'Ask the owner to approve the new wording, or restore the reviewed text.'
+    suggested_owner: po
+    status: open
+  - id: 'T363-QA-2'
+    severity: medium
+    file: 'docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.implementation.1.colab-headless-test-and-agent-offload-initial-run.md'
+    finding: 'Criterion #10 asks for a process list that shows only ssh, rsync and colab transport processes. The samples count only local "node --test" processes (0 in all 53), so the transport half has no record.'
+    suggested_action: 'Record the runner''s process tree during a live run.'
+    suggested_owner: dev
+    status: open
+  - id: 'T363-CR-4'
+    severity: low
+    file: 'scripts/colab/run.sh'
+    finding: 'Status 75 means a held lock, but an npm script that exits 75 gives the same status, so a real failure would be reported as "another suite is running" with exit 1 (origin: code review).'
+    suggested_action: 'Signal lock contention out of band so that a script''s own 75 passes through.'
+    suggested_owner: dev
+    status: open
+  - id: 'T363-CR-5'
+    severity: low
+    file: 'scripts/lib/sync-worktree.sh'
+    finding: 'The Colab rsync calls run in the foreground, so a TERM or HUP sent only to the runner waits until the current rsync ends, up to 15 minutes, before the VM is stopped (origin: code review).'
+    suggested_action: 'Run each limited rsync in the background and wait on it, and test a signal during the sync.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 80
+
+evidence:
+  tests_reviewed: 84
+  phases_verified: 6/6
+  trace:
+    phases_covered: [1, 2, 3, 4, 5, 6]
+    phases_with_issues: [2, 3]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 50
+    escaped: 0
+    boundary: true
+    boundary_signals: ['refused', 'is refused']
+    notes: 'The --run and --session guards were probed through the real run.sh under bash and zsh: every hostile input was refused and every legitimate one accepted. Downloads are pinned by SHA-256. Host key checking is off for the one Colab placeholder host.'
+  performance:
+    status: PASS
+    notes: 'A warm --keep run took 34 s in total. ci:fast used about 23 of the default 30 minutes, so the margin is thin.'
+  reliability:
+    status: CONCERNS
+    notes: 'Single runs, red runs and separate parallel runs clean up. Two runs on one shared session can still harm each other (T363-CR-1, CR-2, CR-3).'
+  maintainability:
+    status: PASS
+    notes: 'The sync is defined once for both routes. ShellCheck and Prettier are clean.'
+
+criteria_drift:
+  reason: drift
+  base: reviewed-blob
+  changed:
+    - id: '#8'
+      kind: reworded
+      approved: false
+
+recommendations:
+  immediate:
+    - action: 'Close the shared-session races and the two evidence gaps.'
+      refs: ['scripts/colab/run.sh', 'scripts/lib/sync-worktree.sh']
+  future:
+    - action: 'CR-6 (cleanup): the TEST_LOCAL block and the 30/75 minute default are copies of those in scripts/remote-test/run.sh; move them to a shared function.'
+      refs: ['scripts/colab/run.sh', 'scripts/remote-test/run.sh']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions:
+    - 'The open findings above are closed.'

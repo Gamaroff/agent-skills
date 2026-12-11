@@ -23,20 +23,20 @@ worktree_run_key() {
 # file, so the caller's own cleanup removes whatever this names.
 SYNC_EXCLUDES=""
 
-# sync_worktree_to_remote REPO_ROOT DEST [RSYNC_RSH] [LIMIT]
+# sync_worktree_to_remote REPO_ROOT DEST [RSYNC_RSH] [WRAPPER...]
 #   REPO_ROOT  the checkout, normal or a linked worktree
 #   DEST       an rsync destination, e.g. "ci@host:agent-skills-test-foo"
 #   RSYNC_RSH  passed to `rsync -e`; empty means rsync's own default, plain ssh
-#   LIMIT      a `timeout` duration for each rsync call, e.g. "15m"; empty means no limit
+#   WRAPPER    a command or function that runs each rsync, e.g. `bounded 15m`; none means directly
 #
 # Returns 0 when the tree and its git history were sent, 1 (with the reason on stderr) otherwise.
 sync_worktree_to_remote() {
-  local repo_root="$1" dest="$2" rsh="${3:-}" limit="${4:-}"
+  local repo_root="$1" dest="$2" rsh="${3:-}"
   local git_dir common_rel git_common
+  shift "$(($# < 3 ? $# : 3))"
   # One array that is never empty: bash 3.2 trips `set -u` on an empty one.
-  local -a copy=(rsync -a)
+  local -a copy=("$@" rsync -a)
   [ -z "$rsh" ] || copy+=(-e "$rsh")
-  [ -z "$limit" ] || copy=(timeout --foreground -k 30s "$limit" "${copy[@]}")
 
   # The tree is synced with --delete and an exclude list built from git's own ignore rules:
   # `--files-from` does not delete stale remote files. A plain --exclude (never --delete-excluded)

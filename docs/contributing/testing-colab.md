@@ -70,7 +70,8 @@ Gitignored paths, `.env` and `.secrets/` are not sent. Nothing is read back but 
 **A running VM uses compute units**, about 0.1 an hour for a CPU VM, until it is stopped or Colab ends it for being idle. `colab sessions` lists what is running.
 
 - Two plain runs never share a VM, so they can run at the same time on one branch.
-- A run on an existing session refuses, before it sends anything, when a suite is already running there.
+- A run holds its VM from before the setup until it ends. Another run on that session is refused before it sends anything, and it never stops the VM, even with `--stop`.
+- Runs that start together with one `--session` name or on one branch with `--keep` make one VM: the second waits until the first holds it, and is then refused. This needs `flock` on your machine. Linux has it; macOS does not, so start such runs one after the other there.
 - An idle session expires. A run that finds its session gone exits 1 and says so; run it again.
 - If only the runner is killed (`kill -9`), its SSH connection stays behind, closes about five minutes after the suite ends, and stops a throwaway VM as it goes.
 - **After a power loss or a crash of your machine nothing is left to stop the VM.** It runs until Colab ends it for being idle. Check `colab sessions` and stop it yourself.
@@ -105,9 +106,10 @@ To change the toolchain, edit `scripts/colab/bootstrap.sh` and raise `BOOTSTRAP_
 | `the colab CLI is not signed in`              | Run `colab whoami` in a terminal. If that works, Google could not be reached.                             |
 | `no ed25519 or ecdsa SSH key`                 | `ssh-keygen -t ed25519`, or pass `--identity KEY`.                                                        |
 | `could not connect`, with `Permission denied` | The key has a passphrase and is not in the agent: `ssh-add KEY`.                                          |
+| `could not connect`, with `Connection closed` | Most likely another run is on that VM: Colab closed the second connection in both live checks of 2026-12-11. Wait, or use a VM of your own. |
 | `could not connect`, with `HTTP 429`          | The VM has too many open SSH connections. On a kept VM, close them all with `colab ssh --force -s NAME`.  |
 | `could not create a Colab session`            | The account has reached its VM limit or has no compute units left. Look at `colab sessions`.              |
-| `a suite is already running`                  | Another run uses that session. Wait, or leave out `--session` and `--keep` to get a VM of your own.       |
+| `another run is using`                        | Another run holds that session. Wait, or leave out `--session` and `--keep` to get a VM of your own.       |
 | `could not stop Colab session`                | Run the command the message gives. It may still be using compute units.                                   |
 | A session listed as `[?]`                     | It belongs to another `--colab-config` file, or its creation was cut off. Stop it: `colab stop -s ENDPOINT`. |
 | Exit 124                                      | Raise `--timeout-min`, or look for a hung test.                                                           |

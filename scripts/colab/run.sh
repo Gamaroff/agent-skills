@@ -166,9 +166,10 @@ colab_auth_ok || {
 # a name a later run finds again.
 RUN_KEY=$(worktree_run_key "$REPO_ROOT")
 RUN_DIR="/content/agent-skills-test-$RUN_KEY"
+SHARED_NAME=1
 if [ -z "$SESSION" ]; then
   SESSION="colab-as-$RUN_KEY"
-  [ "$KEEP" = 1 ] || SESSION="$SESSION-$$"
+  [ "$KEEP" = 1 ] || { SESSION="$SESSION-$$"; SHARED_NAME=0; }
 fi
 STOP_CMD=$(printf '%q ' "${COLAB_CLI[@]}" stop -s "$SESSION")
 SOCKET="/tmp/cm-colab-$$-$(printf '%s' "$SESSION" | sha256sum | cut -c1-8)"
@@ -176,12 +177,12 @@ SOCKET="/tmp/cm-colab-$$-$(printf '%s' "$SESSION" | sha256sum | cut -c1-8)"
 # --- cleanup: one trap, installed before a VM can exist ------------------------------------------
 SHOULD_STOP=0   # this run stops the VM when it ends
 CREATING=0      # `colab new` was called and has not succeeded
-VM_UP=0         # the VM is running, and no other run is using it
+VM_UP=0         # the VM is running and this run made it or has its lock, so no other run is using it
 SUITE_STARTED=0 # this run's suite may be running on the VM
 SIGNALLED=0
 STATUS=0
 CHILD=""
-MASTER_LOG=""
+WORK_DIR="" # the connection's log, and the two pipes of the VM lock
 
 # remote_kill_suite — stop the suite on a VM that stays up. The pattern matches `timeout`, which
 # passes the signal to the suite's whole process group.
@@ -240,7 +241,8 @@ cleanup() {
     timeout 30 ssh "${COLAB_SSH[@]}" -O exit "$COLAB_HOST" </dev/null >/dev/null 2>&1
     rm -f "$SOCKET"
   fi
-  [ -z "$MASTER_LOG" ] || rm -f "$MASTER_LOG"
+  exec 8>&- # the VM lock, given back only now: a stop must not hit the next run
+  [ -z "$WORK_DIR" ] || rm -rf "$WORK_DIR"
   [ -z "$SYNC_EXCLUDES" ] || rm -f "$SYNC_EXCLUDES"
 }
 trap cleanup EXIT
@@ -268,13 +270,54 @@ read_endpoint() {
   }
 }
 
+# lock_session_name — one run at a time finds or creates a session that has a fixed name. Without it two
+# runs both find nothing and both create one, and the CLI's store keeps only the second. File descriptor
+# 9 holds the lock until this run has the VM: given back earlier, a second run could take the VM that
+# the first one made and will stop. A system without flock goes without it.
+lock_session_name() {
+  local dir="$HOME/.cache/agent-skills-colab"
+  command -v flock >/dev/null 2>&1 || return 0
+  mkdir -p "$dir" || return 1
+  exec 9>"$dir/$(printf '%s\n%s' "$CONFIG" "$SESSION" | sha256sum | cut -c1-16).lock" || return 1
+  flock -n 9 && return 0
+  echo "▶ waiting for another run that is starting Colab session $SESSION"
+  bounded 20m flock 9 # longer than a create, a connection and a lock together
+}
+
+# lock_vm — takes the VM for this run, until file descriptor 8 closes. Returns COLAB_BUSY_STATUS when
+# another run has it. The commands this run starts inherit the descriptor, so a runner killed outright
+# does not free the VM under its own suite.
+lock_vm() {
+  local answer="" pid rc
+  mkfifo "$WORK_DIR/hold" "$WORK_DIR/answer" || return 1
+  ssh "${COLAB_SSH[@]}" "$COLAB_HOST" "$(colab_lock_command)" <"$WORK_DIR/hold" >"$WORK_DIR/answer" 9>&- &
+  pid=$!
+  # In the order of the redirections above: opening a pipe waits for its other end.
+  exec 8>"$WORK_DIR/hold" 7<"$WORK_DIR/answer"
+  read -r -t 60 answer <&7
+  exec 7<&-
+  [ "$answer" != locked ] || return 0
+  exec 8>&-
+  wait "$pid"
+  rc=$?
+  # 0 is a "locked" that came too late: closing the pipe has just given that lock back.
+  [ "$rc" -ne 0 ] || rc=1
+  return "$rc"
+}
+
 # --- session ----------------------------------------------------------------------------------
+# A plain run's name holds its own process id, so nobody shares it.
+if [ "$SHARED_NAME" = 1 ]; then
+  lock_session_name || {
+    echo "✗ could not lock the session name $SESSION; another run may be creating it" >&2
+    exit 1
+  }
+fi
 ENDPOINT=$(read_endpoint) || exit 1
 ATTACHED=0
 RM_ARGS=()
 if [ -n "$ENDPOINT" ]; then
   ATTACHED=1
-  VM_UP=1
   echo "▶ using the running Colab session $SESSION"
   [ "${#CREATE_ARGS[@]}" -eq 0 ] || echo "⚠ --gpu and --high-mem apply only to a VM this run creates; ignored" >&2
 else
@@ -300,56 +343,63 @@ fi
 
 # --- one connection, shared by every later ssh and rsync ------------------------------------------
 colab_master_args "$SOCKET" "$SESSION" "$COLAB_KEY" ${RM_ARGS[@]+"${RM_ARGS[@]}"}
-MASTER_LOG=$(mktemp) || exit 1
+WORK_DIR=$(mktemp -d) || exit 1
+MASTER_LOG="$WORK_DIR/connection.log"
 rm -f "$SOCKET"
 if [ "$ATTACHED" = 1 ]; then
   # An idle session expires. Connecting to a name that is gone would create a new VM.
   ENDPOINT=$(read_endpoint) || exit 1
   [ -n "$ENDPOINT" ] || {
-    VM_UP=0
     echo "✗ Colab session $SESSION has ended. Run again to create a new one." >&2
     exit 1
   }
 fi
 # The log, not our stderr: the connection outlives this command, and a caller that reads our output
-# through a pipe would wait for it.
-timeout -k 10s 3m ssh "${COLAB_MASTER[@]}" "$COLAB_HOST" </dev/null >"$MASTER_LOG" 2>&1
+# through a pipe would wait for it. 9>&- for the same reason: it would keep the name locked.
+timeout -k 10s 3m ssh "${COLAB_MASTER[@]}" "$COLAB_HOST" </dev/null >"$MASTER_LOG" 2>&1 9>&-
 MASTER_STATUS=$?
 if [ "${#RM_ARGS[@]}" -eq 0 ]; then
   NOW=$(read_endpoint) || exit 1
   if [ "$NOW" != "$ENDPOINT" ]; then
-    # The session ended in between. If the CLI made a VM in its place, that VM is this run's to stop.
+    # The session ended in between. A VM now listed under its name is this run's to stop only when this
+    # connection made it, which the CLI says in the log. Otherwise another run made it.
     VM_UP=0
-    [ -z "$NOW" ] || SHOULD_STOP=1
     echo "✗ Colab session $SESSION ended while connecting. Run again to create a new one." >&2
+    if grep -q "Creating runtime" "$MASTER_LOG"; then
+      SHOULD_STOP=1
+    elif [ -n "$NOW" ]; then
+      echo "  Another run seems to have made the VM that now has this name. If none did, stop it with: $STOP_CMD" >&2
+    fi
     exit 1
   fi
 fi
 if [ "$MASTER_STATUS" -ne 0 ]; then
   echo "✗ could not connect to Colab session $SESSION (status $MASTER_STATUS):" >&2
   cat "$MASTER_LOG" >&2
+  [ "$ATTACHED" = 0 ] || echo "  Another run may be using that session." >&2
   exit 1
 fi
 
-if [ "$ATTACHED" = 1 ]; then
-  # Before any sync: `rsync --delete` would rewrite the tree under a running suite.
-  bounded 1m ssh "${COLAB_SSH[@]}" "$COLAB_HOST" \
-    "id -u $COLAB_RUNNER >/dev/null 2>&1 || exit 1; pgrep -u $COLAB_RUNNER -f scripts/remote-test/container.sh >/dev/null" </dev/null
-  case $? in
-    0)
-      VM_UP=0 # in use: a stop command printed here would end the other run
-      echo "✗ a suite is already running on Colab session $SESSION. Wait for it, or leave out --session/--keep to get a VM of your own." >&2
-      exit 1
-      ;;
-    1) ;;
-    *)
-      echo "✗ could not check Colab session $SESSION for a running suite" >&2
-      exit 1
-      ;;
-  esac
-  # Only now: --stop must never take the VM from under another run's suite.
-  [ "$STOP" = 0 ] || SHOULD_STOP=1
-fi
+# Before anything is changed on the VM: `rsync --delete` would rewrite the tree under a running suite.
+lock_vm
+case $? in
+  0) ;;
+  "$COLAB_BUSY_STATUS")
+    # In use: a stop, or a stop command printed here, would end the other run.
+    VM_UP=0
+    SHOULD_STOP=0
+    echo "✗ another run is using Colab session $SESSION. Wait for it, or leave out --session/--keep to get a VM of your own." >&2
+    exit 1
+    ;;
+  *)
+    echo "✗ could not lock Colab session $SESSION for this run" >&2
+    exit 1
+    ;;
+esac
+VM_UP=1
+# Only now: --stop must never take the VM from under another run.
+[ "$STOP" = 0 ] || SHOULD_STOP=1
+exec 9>&-
 
 # --- toolchain, then the tree --------------------------------------------------------------------
 bounded 15m ssh "${COLAB_SSH[@]}" "$COLAB_HOST" bash -s <"$REPO_ROOT/scripts/colab/bootstrap.sh" || {
@@ -357,7 +407,7 @@ bounded 15m ssh "${COLAB_SSH[@]}" "$COLAB_HOST" bash -s <"$REPO_ROOT/scripts/col
   exit 1
 }
 echo "▶ sending the tree to $SESSION:$RUN_DIR"
-sync_worktree_to_remote "$REPO_ROOT" "$COLAB_HOST:$RUN_DIR" "$COLAB_RSYNC_RSH" 15m || exit 1
+sync_worktree_to_remote "$REPO_ROOT" "$COLAB_HOST:$RUN_DIR" "$COLAB_RSYNC_RSH" bounded 15m || exit 1
 
 # --- run --------------------------------------------------------------------------------------
 # The limit is enforced on the VM by the suite script's own `timeout`. This one is a backstop two
@@ -366,12 +416,4 @@ echo "▶ running on $SESSION: ${SCRIPTS[*]}  (timeout ${MINUTES}m)"
 SUITE_STARTED=1
 bounded "$((MINUTES + 2))m" ssh "${COLAB_SSH[@]}" "$COLAB_HOST" bash -s < <(colab_suite_script "$RUN_DIR" "$MINUTES" "${SCRIPTS[@]}")
 STATUS=$?
-if [ "$STATUS" -eq "$COLAB_BUSY_STATUS" ]; then
-  # Another run started its suite during this run's sync. The VM it attached to is not ours to stop.
-  echo "✗ another suite is running on Colab session $SESSION" >&2
-  SUITE_STARTED=0
-  VM_UP=0
-  [ "$ATTACHED" = 0 ] || SHOULD_STOP=0
-  exit 1
-fi
 exit "$STATUS"

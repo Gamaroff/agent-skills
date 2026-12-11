@@ -9,8 +9,8 @@
 COLAB_HOST=root@colab-runtime
 COLAB_RUNNER=colabrunner
 COLAB_RUNNER_HOME=/home/colabrunner
-COLAB_SUITE_LOCK=/var/lib/agent-skills-colab/run.lock
-# `flock -E`: what the suite script exits with when another suite holds the lock.
+COLAB_VM_LOCK=/var/lib/agent-skills-colab/run.lock
+# What the lock command exits with when another run is using the VM.
 COLAB_BUSY_STATUS=75
 
 # The CLI with its global options. `--config` selects the session store, so two runs given different
@@ -100,18 +100,31 @@ colab_master_args() {
   shift 3
   proxy=$(printf '%q ' "${COLAB_CLI[@]}" ssh --proxy-mode -s "$session" -i "$key" "$@")
   colab_ssh_args "$socket"
-  # ssh expands % sequences in a ProxyCommand, so a literal one is doubled.
-  COLAB_MASTER=("${COLAB_COMMON[@]}" -f -N -M -o ControlPersist=5m -o ServerAliveInterval=30
+  # ssh expands % sequences in a ProxyCommand, so a literal one is doubled. LogLevel comes first because
+  # ssh keeps the first value: at ERROR it does not say that the far end closed the connection.
+  COLAB_MASTER=(-o LogLevel=INFO "${COLAB_COMMON[@]}" -f -N -M -o ControlPersist=5m -o ServerAliveInterval=30
     -o IdentitiesOnly=yes -i "$key" -o "ProxyCommand=${proxy//%/%%}")
 }
 
-# colab_suite_script DIR TIMEOUT_MIN SCRIPT... — prints the script that runs npm scripts in DIR on the
-# VM, as root's stdin. It drops to colabrunner, so the permission tests see a non-root user.
+# colab_lock_command — prints the command that takes the VM for one run. It prints "locked" once this
+# run has the VM, then holds it until its stdin closes; it exits COLAB_BUSY_STATUS when another run has
+# it, or when a suite is still running there after its own run lost the connection.
 #
-# The suite holds a lock that the kernel releases when flock ends, so it cannot go stale; a second
-# suite on the VM exits COLAB_BUSY_STATUS. `-o` keeps the lock out of the suite's own children: a
-# daemon a test leaves behind must not hold it. The `cd` matters: container.sh reads package-lock.json
-# from the current directory. </dev/null keeps the suite from reading the rest of this script.
+# One lock from before the bootstrap to after the suite: a lock on the suite alone would let a second
+# run rewrite the tree under it. The kernel releases it when flock ends, so it cannot go stale. A new VM
+# has no colabrunner yet, and then no suite either.
+colab_lock_command() {
+  local hold="if id -u $COLAB_RUNNER >/dev/null 2>&1; then pgrep -u $COLAB_RUNNER -f scripts/remote-test/container.sh >/dev/null; case \$? in 0) exit $COLAB_BUSY_STATUS ;; 1) ;; *) exit 1 ;; esac; fi; echo locked; exec cat >/dev/null"
+  printf 'mkdir -p %s && exec flock -n -o -E %s %s bash -c %q\n' \
+    "${COLAB_VM_LOCK%/*}" "$COLAB_BUSY_STATUS" "$COLAB_VM_LOCK" "$hold"
+}
+
+# colab_suite_script DIR TIMEOUT_MIN SCRIPT... — prints the script that runs npm scripts in DIR on the
+# VM, as root's stdin. It drops to colabrunner, so the permission tests see a non-root user. Only a run
+# that holds the VM (colab_lock_command) may send it.
+#
+# The `cd` matters: container.sh reads package-lock.json from the current directory. </dev/null keeps
+# the suite from reading the rest of this script.
 colab_suite_script() {
   local dir="$1" minutes="$2"
   shift 2
@@ -121,8 +134,7 @@ main() {
   cd $(printf '%q' "$dir") || return 1
   jobs=\$(nproc)
   [ "\$jobs" -le 4 ] || jobs=4
-  flock -n -o -E $COLAB_BUSY_STATUS $COLAB_SUITE_LOCK \\
-    runuser -u $COLAB_RUNNER -- env HOME=$COLAB_RUNNER_HOME CI=true TEST_CONCURRENCY="\$jobs" \\
+  runuser -u $COLAB_RUNNER -- env HOME=$COLAB_RUNNER_HOME CI=true TEST_CONCURRENCY="\$jobs" \\
     LANG=C.UTF-8 LC_ALL=C.UTF-8 \\
     GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0='*' \\
     timeout -k 30s ${minutes}m bash scripts/remote-test/container.sh$(printf ' %q' "$@") </dev/null

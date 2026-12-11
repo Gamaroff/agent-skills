@@ -18,7 +18,8 @@ const os = require("os");
 const path = require("path");
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { spawnSync } = require("child_process");
+const { once } = require("node:events");
+const { spawn, spawnSync } = require("child_process");
 const { pathToFileURL } = require("node:url");
 
 // The spawn timeout is the shared budget (tests/test-harness-concurrency.test.js fails on a literal).
@@ -51,8 +52,13 @@ function script(file, body) {
 const LOG_FN = (log) =>
   `log() { local IFS=$'\\x1f'; printf '%s\\n' "$*" >>"${log}"; }\n`;
 
+/** Logs whether the VM's lock is taken at this moment: lock-held or lock-free, then the caller. */
+const LOCK_FN = (lock) =>
+  `lockstate() { flock -n -E 75 "${lock}" true 2>/dev/null; if [ $? -eq 75 ]; then log lock-held "$1"; else log lock-free "$1"; fi; }\n`;
+
 /**
- * bin/ holds the stubs, home/ a HOME with an ed25519 key, store/ the colab stub's sessions.
+ * bin/ holds the stubs, home/ a HOME with an ed25519 key, store/ the colab stub's sessions, vm/ the
+ * directory of the VM's lock. The ssh stub runs the runner's lock command for real, on that directory.
  * The runner is the stubs' grandparent (runner -> timeout -> stub), which is how they signal it.
  */
 function makeWorld(t) {
@@ -66,10 +72,13 @@ function makeWorld(t) {
   fs.writeFileSync(path.join(home, ".ssh", "id_ed25519.pub"), ED25519);
   const log = path.join(root, "calls.log");
   fs.writeFileSync(log, "");
+  const vmDir = path.join(root, "vm-lock");
+  fs.mkdirSync(vmDir);
+  const lock = path.join(vmDir, "run.lock");
 
   script(
     path.join(bin, "colab"),
-    `${LOG_FN(log)}log colab "$@"
+    `${LOG_FN(log)}${LOCK_FN(lock)}log colab "$@"
 db="${store}/default"
 if [ "$1" = --config ]; then db="${store}/$(basename "$2")"; shift 2; fi
 touch "$db"
@@ -87,8 +96,10 @@ case "$cmd" in
   new)
     if [ -n "\${STUB_SIGNAL_NEW:-}" ]; then kill -"$STUB_SIGNAL_NEW" "$(ps -o ppid= -p "$PPID" | tr -d ' ')"; sleep 0.3; fi
     if [ "\${STUB_NEW_STATUS:-0}" -ne 0 ]; then echo "? ep-orphan" >>"$db"; exit "$STUB_NEW_STATUS"; fi
+    sleep "\${STUB_NEW_SECONDS:-0}"
     echo "$name ep-new-$$" >>"$db"; echo "[colab] Session READY." ;;
   stop)
+    lockstate stop
     [ "\${STUB_STOP_STATUS:-0}" -eq 0 ] || { echo "[colab] backend error" >&2; exit "$STUB_STOP_STATUS"; }
     grep -q "^$name " "$db" || { echo "[colab] Session '$name' not found." >&2; exit 1; }
     grep -v "^$name " "$db" >"$db.next"; mv "$db.next" "$db" ;;
@@ -99,27 +110,37 @@ exit 0
 
   script(
     path.join(bin, "ssh"),
-    `${LOG_FN(log)}log ssh "$@"
+    `${LOG_FN(log)}${LOCK_FN(lock)}log ssh "$@"
 sock=""; master=0
 for a in "$@"; do case "$a" in ControlPath=*) sock="\${a#ControlPath=}" ;; -M) master=1 ;; esac; done
 if [ "$master" = 1 ]; then
   # The CLI's --proxy-mode creates a session that does not exist: STUB_RECREATE=NAME imitates it.
-  [ -z "\${STUB_RECREATE:-}" ] || echo "$STUB_RECREATE ep-recreated" >"${store}/default"
+  if [ -n "\${STUB_RECREATE:-}" ]; then
+    echo "[colab] Creating runtime '$STUB_RECREATE'..." >&2
+    echo "$STUB_RECREATE ep-recreated" >"${store}/default"
+  fi
+  # STUB_REPLACED=NAME: someone else made a VM under the name meanwhile, so the CLI creates nothing.
+  [ -z "\${STUB_REPLACED:-}" ] || echo "$STUB_REPLACED ep-of-another-run" >"${store}/default"
   [ "\${STUB_MASTER_STATUS:-0}" -eq 0 ] || { echo "kex_exchange_identification" >&2; exit "$STUB_MASTER_STATUS"; }
   : >"$sock"; exit 0
 fi
 case "$*" in
   *"-O exit"*) rm -f "$sock"; exit 0 ;;
   *"pkill -TERM"*) exit 0 ;;
-  *"pgrep -u"*) exit "\${STUB_BUSY_STATUS:-1}" ;;
+  *"run.lock"*)
+    [ -z "\${STUB_LOCK_SILENT:-}" ] || exit 0
+    cmd="\${*: -1}"
+    exec bash -c "\${cmd//\\/var\\/lib\\/agent-skills-colab/${vmDir}}" ;;
   *"bash -s"*)
     cat >"${root}/stdin.$$"
-    if grep -q '^BOOTSTRAP_SCHEMA_VERSION=' "${root}/stdin.$$"; then log bootstrap; exit "\${STUB_BOOTSTRAP_STATUS:-0}"; fi
-    mv "${root}/stdin.$$" "${root}/suite.sh"; log suite
+    if grep -q '^BOOTSTRAP_SCHEMA_VERSION=' "${root}/stdin.$$"; then log bootstrap; lockstate bootstrap; exit "\${STUB_BOOTSTRAP_STATUS:-0}"; fi
+    mv "${root}/stdin.$$" "${root}/suite.sh"; log suite; lockstate suite
+    # STUB_SUITE_UNTIL=FILE: the suite runs until FILE exists.
+    while [ -n "\${STUB_SUITE_UNTIL:-}" ] && [ ! -e "$STUB_SUITE_UNTIL" ]; do sleep 0.1; done
     if [ -n "\${STUB_SIGNAL_SUITE:-}" ]; then
       trap 'log suite-terminated; exit 143' TERM
       kill -"$STUB_SIGNAL_SUITE" "$(ps -o ppid= -p "$PPID" | tr -d ' ')"
-      sleep 5 >/dev/null 2>&1 &
+      sleep 5 >/dev/null 2>&1 8>&- &
       wait $!
       log suite-ran-to-the-end
     fi
@@ -128,7 +149,23 @@ esac
 exit 0
 `,
   );
-  script(path.join(bin, "rsync"), `${LOG_FN(log)}log rsync "$@"\nexit 0\n`);
+  script(
+    path.join(bin, "rsync"),
+    `${LOG_FN(log)}${LOCK_FN(lock)}log rsync "$@"
+lockstate rsync
+if [ -n "\${STUB_SIGNAL_SYNC:-}" ]; then
+  trap 'exit 143' TERM
+  kill -"$STUB_SIGNAL_SYNC" "$(ps -o ppid= -p "$PPID" | tr -d ' ')"
+  sleep 5 >/dev/null 2>&1 8>&- &
+  wait $!
+  log rsync-ran-to-the-end
+fi
+exit 0
+`,
+  );
+  // Only the lock command asks these two: is there a colabrunner on the VM, and is its suite running?
+  script(path.join(bin, "id"), `[ -n "\${STUB_BUSY_STATUS:-}" ]\n`);
+  script(path.join(bin, "pgrep"), `exit "\${STUB_BUSY_STATUS:-1}"\n`);
   script(
     path.join(bin, "npm"),
     `${LOG_FN(log)}log npm "$@"\nexit "\${STUB_NPM_STATUS:-0}"\n`,
@@ -140,7 +177,7 @@ exit 0
       .split("\n")
       .filter(Boolean)
       .map((l) => l.split("\x1f"));
-  return { root, bin, home, store, log, read };
+  return { root, bin, home, store, log, lock, read };
 }
 
 /** This process's environment without the variables the runner reads. */
@@ -312,7 +349,8 @@ test("TEST_LOCAL=1 runs each script here, stops at the first failure, and never 
 // --- lifecycle ----------------------------------------------------------------------------------
 
 test("a plain run creates a VM, runs the suite, stops the VM and exits with the suite's status", (t) => {
-  for (const status of [0, 1, 3, 124, 255]) {
+  // 75 is also what the VM's lock answers when it is taken: from a script it is only a status.
+  for (const status of [0, 1, 3, 75, 124, 255]) {
     const r = run(t, [], { STUB_RUN_STATUS: String(status) });
     assert.equal(r.status, status, `suite status ${status}: ${r.stderr}`);
     assert.deepEqual(
@@ -462,6 +500,14 @@ test("a signal during the suite ends it at once: a plain VM is stopped, a kept o
   assert.ok(!has(kept, "suite-ran-to-the-end"));
 });
 
+test("a signal during the sync ends it at once and stops the VM", (t) => {
+  const r = run(t, [], { STUB_SIGNAL_SYNC: "TERM" });
+  assert.equal(r.status, 130, r.stderr);
+  assert.deepEqual(steps(r), ["new", "connect", "bootstrap", "stop"]);
+  assert.equal(r.calls.filter((c) => c[0] === "rsync").length, 1);
+  assert.ok(!has(r, "rsync-ran-to-the-end"), "no waiting for the copy");
+});
+
 test("on a kept VM the limit kills the suite, and a dropped connection says it may still run", (t) => {
   const pkills = (r) =>
     sshCalls(r).filter((c) => /pkill -TERM/.test(c.at(-1))).length;
@@ -499,43 +545,113 @@ test("a failed bootstrap or connection exits 1 without a suite, and still stops 
 
 // --- overlap and expiry ---------------------------------------------------------------------------
 
-test("a busy session exits 1 before any sync, and --stop does not take it from the other run", (t) => {
-  for (const extra of [[], ["--stop"]]) {
+test("a run holds the VM from before the bootstrap until after the stop, then frees it", (t) => {
+  const world = makeWorld(t);
+  seed(world, "mine");
+  const r = runIn(world, ["--session", "mine", "--stop"]);
+  assert.equal(r.status, 0, r.stderr);
+  const held = r.calls.filter((c) => c[0] === "lock-held").map((c) => c[1]);
+  assert.deepEqual([...new Set(held)], ["bootstrap", "rsync", "suite", "stop"]);
+  assert.ok(!has(r, "lock-free"));
+  const after = spawnSync("flock", ["-w", "10", world.lock, "true"]);
+  assert.equal(after.status, 0, "the lock is free once the run has ended");
+});
+
+test("a VM another run holds, or whose suite outlived its run, is refused before anything is sent; --stop leaves it alone", async (t) => {
+  for (const extra of [[], ["--stop"]])
+    for (const by of ["lock", "suite"]) {
+      const world = makeWorld(t);
+      seed(world, "mine");
+      let holder;
+      if (by === "lock") {
+        holder = spawn("flock", [world.lock, "sh", "-c", "echo held; cat"], {
+          stdio: ["pipe", "pipe", "inherit"],
+        });
+        await once(holder.stdout, "data");
+      }
+      const r = runIn(
+        world,
+        ["--session", "mine", ...extra],
+        by === "suite" ? { STUB_BUSY_STATUS: "0" } : {},
+      );
+      if (holder) {
+        holder.stdin.end();
+        await once(holder, "close");
+      }
+      const why = `${by} ${extra}: ${r.stderr}`;
+      assert.equal(r.status, 1, why);
+      assert.match(r.stderr, /another run is using/, why);
+      assert.doesNotMatch(
+        r.stderr,
+        /colab stop/,
+        "a stop command here would end the other run",
+      );
+      assert.deepEqual(steps(r), ["connect"], why);
+      assert.ok(!has(r, "rsync"), why);
+    }
+});
+
+test("a lock that gives no clear answer is not read as held, and --stop does not stop that VM", (t) => {
+  for (const env of [{ STUB_BUSY_STATUS: "255" }, { STUB_LOCK_SILENT: "1" }]) {
     const world = makeWorld(t);
     seed(world, "mine");
-    const r = runIn(world, ["--session", "mine", ...extra], {
-      STUB_BUSY_STATUS: "0",
-    });
-    assert.equal(r.status, 1);
-    assert.match(r.stderr, /already running/);
-    assert.doesNotMatch(
-      r.stderr,
-      /colab stop/,
-      "a stop command here would end the other run",
-    );
-    assert.ok(!has(r, "rsync") && !has(r, "bootstrap") && !has(r, "suite"));
-    assert.equal(colabCalls(r, "stop").length, 0);
+    const r = runIn(world, ["--session", "mine", "--stop"], env);
+    const why = `${JSON.stringify(env)}: ${r.stderr}`;
+    assert.equal(r.status, 1, why);
+    assert.match(r.stderr, /could not lock/, why);
+    assert.deepEqual(steps(r), ["connect"], why);
+    assert.ok(!has(r, "rsync"), why);
   }
 });
 
-test("a busy check that cannot answer is not read as idle", (t) => {
+test("a run that never got an existing VM's lock prints no command to stop it", (t) => {
+  for (const env of [
+    { STUB_MASTER_STATUS: "255" },
+    { STUB_BUSY_STATUS: "255" },
+  ]) {
+    const world = makeWorld(t);
+    seed(world, "mine");
+    const r = runIn(world, ["--session", "mine"], env);
+    const why = `${JSON.stringify(env)}: ${r.stderr}`;
+    assert.equal(r.status, 1, why);
+    assert.doesNotMatch(r.stderr, /colab stop|still running/, why);
+  }
   const world = makeWorld(t);
   seed(world, "mine");
-  const r = runIn(world, ["--session", "mine"], { STUB_BUSY_STATUS: "255" });
-  assert.equal(r.status, 1);
-  assert.match(r.stderr, /could not check/);
-  assert.ok(!has(r, "rsync"));
+  const ran = runIn(world, ["--session", "mine"]);
+  assert.match(ran.stderr, /colab stop -s mine/, "a run that had it does");
 });
 
-test("a suite that started during this run's sync exits 1, and --stop leaves that VM alone", (t) => {
+test("two runs that start together on one new name make one VM, and the run that made it keeps it", async (t) => {
   const world = makeWorld(t);
-  seed(world, "mine");
-  const r = runIn(world, ["--session", "mine", "--stop"], {
-    STUB_RUN_STATUS: "75",
-  });
-  assert.equal(r.status, 1);
-  assert.match(r.stderr, /another suite is running/);
-  assert.equal(colabCalls(r, "stop").length, 0);
+  const finish = path.join(world.root, "finish");
+  const start = () => {
+    const child = spawn("bash", [RUNNER, "--session", "mine"], {
+      cwd: REPO_ROOT,
+      stdio: ["ignore", "ignore", "pipe"],
+      timeout: budget.timeoutMs,
+      env: {
+        ...baseEnv(world),
+        STUB_NEW_SECONDS: "1",
+        STUB_SUITE_UNTIL: finish,
+      },
+    });
+    let stderr = "";
+    child.stderr.on("data", (d) => (stderr += d));
+    return once(child, "close").then(([status]) => ({ status, stderr }));
+  };
+  const runs = [start(), start()];
+  // The winner's suite waits for `finish`, so the run that ends first is the one that was refused.
+  const loser = await Promise.race(runs);
+  fs.writeFileSync(finish, "");
+  const all = await Promise.all(runs);
+  assert.equal(loser.status, 1, loser.stderr);
+  assert.match(loser.stderr, /another run is using/);
+  assert.deepEqual(all.map((r) => r.status).sort(), [0, 1]);
+  const r = { calls: world.read() };
+  assert.equal(colabCalls(r, "new").length, 1);
+  assert.deepEqual(steps(r).slice(-2), ["suite", "stop"]);
+  assert.equal(colabCalls(r, "stop").length, 1);
 });
 
 test("an attached session that is gone at connect time exits 1 without connecting", (t) => {
@@ -562,6 +678,17 @@ test("a VM the CLI made in place of an expired session is stopped, whether or no
       "",
     );
   }
+});
+
+test("a VM another run made in place of an expired session is left running, and named", (t) => {
+  const world = makeWorld(t);
+  seed(world, "mine");
+  const r = runIn(world, ["--session", "mine", "--stop"], {
+    STUB_REPLACED: "mine",
+  });
+  assert.equal(r.status, 1);
+  assert.deepEqual(steps(r), ["connect"]);
+  assert.match(r.stderr, /Another run seems to have made the VM/);
 });
 
 // --- connection ---------------------------------------------------------------------------------
@@ -738,10 +865,6 @@ test("the suite script runs npm in the synced tree as colabrunner, bounds its wo
   const log = path.join(bin, "log");
   script(path.join(bin, "chown"), `${LOG_FN(log)}log chown "$@"\n`);
   script(path.join(bin, "nproc"), 'echo "$STUB_NPROC"\n');
-  script(
-    path.join(bin, "flock"),
-    `${LOG_FN(log)}log flock "\${@:1:5}"\nshift 5\nexec "$@"\n`,
-  );
   // Drops to no other user, and keeps HOME inside the sandbox.
   script(
     path.join(bin, "runuser"),
@@ -778,7 +901,6 @@ test("the suite script runs npm in the synced tree as colabrunner, bounds its wo
   assert.equal(first.status, 0, first.stderr);
   assert.deepEqual(first.calls, [
     ["chown", "-R", "colabrunner:colabrunner", tree],
-    ["flock", "-n", "-o", "-E", "75", "/var/lib/agent-skills-colab/run.lock"],
     ["runuser", "-u", "colabrunner", "--"],
     ["npm", cwd, "true", "2", "0", "ci --no-audit --no-fund"],
     ["npm", cwd, "true", "2", "0", "run a"],

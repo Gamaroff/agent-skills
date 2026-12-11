@@ -158,7 +158,8 @@ Architectural assumptions: OpenSSH `ControlMaster` multiplexes bootstrap, `rsync
   - **Plain run:** a throwaway session with a **unique name** (`colab-as-<slug>-<hash>-<pid>`), so two runs on one branch never share a VM. It is stopped (`colab stop -s <name>`) in the cleanup trap, so a run behaves like `colab run`. Its master also passes `--rm`, which stops the VM when the connection closes: the backstop for a runner that was killed outright (bounded by the run's timeout plus `ControlPersist=5m`).
   - **`--keep`:** a **stable name** (`colab-as-<slug>-<hash>`), created or attached to, and left running for fast repeat runs (reusing `/usr/local` tools and `node_modules/.lock-hash`). The run prints the `colab stop -s <name>` command at the end. Never passes `--rm`.
   - **`--session NAME`:** attaches when `NAME` is running and leaves it running unless `--stop` is passed; creates it as a run-owned session when it is absent.
-  - **Busy check:** a run on an existing session refuses (exit `1`, before any sync) when a suite is already running there. The suite itself holds `flock -n` on `/var/lib/agent-skills-colab/run.lock`, which the kernel releases when it dies, so there is no stale lock to clear. Two runs that both pass the check during the sync cannot both start a suite: the later one exits `1`.
+  - **VM lock:** a run takes `flock -n` on the VM's `/var/lib/agent-skills-colab/run.lock` before the bootstrap and holds it until it ends, so a second run on that session exits `1` before it changes anything. The kernel releases the lock when the run's connection closes, so there is no stale lock to clear. A suite whose run lost its connection also counts as busy. `--stop` applies only once the run holds the lock.
+  - **Name lock:** runs that share a session name find or create the session one at a time, under a local `flock` held until the run has the VM.
   - **Expired session:** when an attached or kept session is gone at connect time, the run exits `1` and says so. If the CLI created a VM under that name anyway, the run treats it as its own and stops it.
 
 ### Sibling Guards and Their Disposition
@@ -169,7 +170,7 @@ Architectural assumptions: OpenSSH `ControlMaster` multiplexes bootstrap, `rsync
 | --- | --- |
 | `--run`, host and timeout validation, base-10 numbers (`:53-111`) | Reimplemented, with a test each (`--host` becomes `--session`) |
 | `TEST_LOCAL=1` is the only local route (`:133-154`) | Reimplemented, with a test |
-| Per-branch lock and `--unlock` (`:230-301`, `lockctl.sh`) | Different: unique session names, plus the busy check and `flock` above. No `--unlock`, because `flock` cannot go stale |
+| Per-branch lock and `--unlock` (`:230-301`, `lockctl.sh`) | Different: unique session names, plus the two `flock` locks above. No `--unlock`, because `flock` cannot go stale |
 | Remote run killed on the limit, a dropped connection or Ctrl-C (`:258-267`, `:389-392`) | Owned session: the VM is stopped. Kept or attached session: the suite is sent `TERM` while the master is alive; after a dropped connection the remote `timeout` bounds it, and the run says so |
 | One cleanup trap; exit status never masked (`:262-301`, `:385`) | Reimplemented, with a test |
 | Tree and `.git` sync rules (`:303-364`) | Shared helper, `scripts/lib/sync-worktree.sh` |
@@ -270,7 +271,7 @@ None — API and CLI contracts remain backward-compatible. `scripts/remote-test/
 - [x] Implement `scripts/colab/colab-lib.sh` providing: base-10 integer validators (`^[0-9]{1,4}$` with `$((10#$v))`), SSH public-key resolution (`ed25519`/`ecdsa` required, clear exit-2 refusal if only `id_rsa` or no key exists), `colab` binary + auth check (`timeout 30 colab whoami </dev/null >/dev/null`, exit `1` on failure; **not** `colab sessions`, which reports "No active sessions" and exits 0 when credentials fail and the local store is empty), session existence probe (the exact `[NAME]` field of `colab [--config PATH] sessions`), and two OpenSSH argument builders: the **master** (`ProxyCommand`, `-i KEY`, `IdentitiesOnly=yes`, `--rm` for a throwaway session) and the **client** (`ControlMaster=no`, `ProxyCommand=false`), both with the per-run `ControlPath=/tmp/cm-colab-$$-<session hash>`, never `%C`.
 - [x] Implement `scripts/colab/run.sh` supporting `--run <script>` (repeatable, validated `^[A-Za-z0-9:._-]+$`, default `ci:fast`), `--session/-s <name>`, `--colab-config <path>`, `--identity/-i <key>`, `--gpu <type>`, `--high-mem`, `--keep`, `--stop`, `--timeout-min <N>` (default 30; 75 when `ci` is requested), and `TEST_LOCAL=1`.
 - [x] Wire single `EXIT` + `INT`/`TERM` cleanup trap that stops the Colab runtime when owned by this run (auto-created without `--keep`, or explicit `--stop`), then closes the `ControlMaster` socket (`ssh -O exit`), without masking the test run's exit status, and preserves pre-existing sessions by default. Mark the session as owned **before** calling `colab new`, not after it returns: bash runs the trap only once `colab new` has ended, and a flag set on the next line is never reached. Cleanup treats "not found" from `colab stop` as already stopped.
-- [x] On an existing session, run the busy check before any sync, and start the suite under `flock -n` (see Session lifecycle defaults).
+- [x] Take the VM lock before the bootstrap and hold it until the run ends (see Session lifecycle defaults).
 - [x] Bound `colab new`, the bootstrap and the syncs with a local `timeout` as well, so a hang before the suite cannot hold the VM open.
 - [x] Sync working tree + `.git` to `/content/agent-skills-test-<slug>-<hash>` via `sync_worktree_to_remote`, adjust ownership to `colabrunner`, **`cd` into that directory** (`container.sh` reads `package-lock.json` relative to the current directory), run lockfile-hashed `npm ci --no-audit --no-fund` + requested scripts under `runuser -u colabrunner --` with `CI=true LANG=C.UTF-8 LC_ALL=C.UTF-8` and inner + outer `timeout`, and exit with the remote command's exact status.
 
@@ -370,7 +371,7 @@ None.
 - [x] Assert a failing `colab whoami` exits `1` before `colab new`, with a `colab sessions` stub that exits `0`.
 - [x] Assert two plain runs on one branch use different session names, two `--keep` runs use the same one, and `--rm` appears only for the plain run.
 - [x] Assert a busy existing session exits `1` with no `rsync` call, and an attached session that is gone at connect time exits `1` and is stopped if the CLI recreated it.
-- [x] Run the recorded remote suite command against a scratch tree with a stubbed `npm`, `runuser` and `flock`, and assert `npm` runs with that tree as its current directory.
+- [x] Run the recorded remote suite command against a scratch tree with a stubbed `npm` and `runuser`, and assert `npm` runs with that tree as its current directory.
 - [x] Run `bootstrap.sh` through `bash -s` with a stubbed `apt-get` that reads all of stdin, and assert the steps after it still run.
 
 ---
@@ -418,7 +419,7 @@ None.
 - [x] **Parallel agent isolation:** Two concurrent `scripts/colab/run.sh` invocations given distinct `--colab-config` paths and `--session` names execute and tear down independently without clobbering session state (held by `tests/test-colab-runner.test.js` and recorded live in the QA report).
 - [x] **Overlapping runs are safe:** two plain runs on one branch use different sessions, and a run on an existing session where a suite is running exits `1` before any sync (held by `tests/test-colab-runner.test.js`).
 - [x] **No VM is left without an owner:** a signal during `colab new` still stops the session, only one `ssh` call can reach `colab`, and a session that expired is refused rather than silently recreated (held by `tests/test-colab-runner.test.js`).
-- [x] **Existing LAN runner regression-free:** `tests/test-remote-runner.test.js` passes with every assertion unchanged after `scripts/lib/sync-worktree.sh` extraction. (Its fixture repository now also copies `scripts/lib`, because the runner sources a file from there.)
+- [x] **Existing LAN runner regression-free:** `tests/test-remote-runner.test.js` passes with every assertion unchanged after `scripts/lib/sync-worktree.sh` extraction. (Its fixture repository now also copies `scripts/lib`, because the runner sources a file from there. Wording approved by Lorien Gamaroff, 2026-12-11.)
 
 ### Performance
 
@@ -558,6 +559,27 @@ None.
 
 ---
 
+## QA Testing Results
+
+**QA Status**: CONCERNS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-11
+**Quality Score**: 80/100
+**Gate Decision**: CONCERNS
+
+### QA Report
+- **Full Report**: [task.363.qa.1.colab-headless-test-and-agent-offload.md](./task.363.qa.1.colab-headless-test-and-agent-offload.md)
+- **Gate File**: [task.363.gate.1.colab-headless-test-and-agent-offload.yml](./task.363.gate.1.colab-headless-test-and-agent-offload.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 84
+- **Phases Verified**: 6/6
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+
+### Key Findings
+Three medium races when two runs share one kept session, one criterion reworded without an approver, and laptop evidence that covers only part of its criterion. Two low findings. No high findings.
+
 <!-- change-log-start -->
 ## Change Log
 
@@ -569,6 +591,8 @@ None.
 | 2026-12-10 | 1.2     | Review 2 (6/10 before fixes): suite command runs from the synced tree, bootstrap made safe over stdin, VM owned before `colab new`, key passed to `ssh`, auth checked with `colab whoami`, one `ProxyCommand` per run, unique session names with a busy check, sibling guards listed, `colab stop --all` dropped from rollback | review-task |
 | 2026-12-10 | 1.3     | Phase 0 probe run by the owner: Colab is Ubuntu 24.04 with 2 CPUs; PyYAML comes from pip instead of apt, test workers follow the CPU count, tools are checked as `colabrunner`; 30 and 75 minute limits kept | manual |
 | 2026-12-11 |         | Implemented — 13 files, 35 tests | develop |
+| 2026-12-11 |         | QA gate CONCERNS (80/100) — 5 medium, 2 low findings | qa-task |
+| 2026-12-11 |         | QA findings fixed, 1 iteration; criterion 8 wording approved by the owner | qa-fix |
 <!-- change-log-end -->
 
 ---
