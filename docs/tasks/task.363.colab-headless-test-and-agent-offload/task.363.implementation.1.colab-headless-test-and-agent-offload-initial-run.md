@@ -116,7 +116,7 @@ Run from this linked worktree by the agent, with the owner's go-ahead, on the un
 - **Shells and awk:** the `[zsh]`, `[gawk]` and `[mawk]` cases ran. The 2 skips are the opt-in live-network test and the BSD-only `mktemp` test; neither is about a missing tool.
 - **Laptop during run 1:** 53 samples, 30 seconds apart: no local `node --test` process in any. 1-minute load: average 1.4, peak 4.17.
 - **Time limit:** the tests alone took 1239 s. With about 2.5 minutes of setup taken off (run 2's total), `ci:fast` used roughly 23 of its 30 minutes.
-- **Not measured on its own:** the warm bootstrap phase (target under 2 s). The whole of run 4b, with its sync and all scenarios, took 34 s.
+- **Not measured on its own:** the warm bootstrap phase (target under 2 s). The whole of run 4b, with its sync and all scenarios, took 34 s. The script was timed later in a container (QA cycle 9, qa-fix).
 
 ---
 
@@ -429,8 +429,31 @@ _Track each QA review/fix cycle._
 **HIGH findings**: 0
 **MEDIUM findings**: 0
 **Traceability**: skipped (no Success Criteria table)
-**PR Review**: pending — 5c not yet run
+**PR Review**: CONCERNS with an open coverage finding — `task.363.pr-review.1.colab-headless-test-and-agent-offload.md` (5 findings: 2 medium, 3 low)
 **Loop exit**: Cosmetic-residue exit taken — PASS gate at cycle 9 with HIGH 0 for cycles 8 and 9; all 2 open findings are LOW and are carried to the gate's recommendations.future by id (T363-C9-1, T363-C9-2). This is a CLEAN exit, not a stall: nothing is blocked and nothing is being accepted over; a full qa-fix cycle for cosmetic findings is what this route exists to avoid.
+**Action**: Proceeding to 5c (PR conformance review); the review sent the work back, so Running qa-fix
+
+#### qa-fix (5b), from the PR review
+
+- **PC-1** (coverage): the warm bootstrap is now timed. `scripts/colab/bootstrap.sh` ran on stdin, as `run.sh` sends it, as root in a throwaway container on the LAN server: first run 1872 ms, then five repeat runs of 17, 16, 17, 18 and 23 ms, each `phase: bootstrap skipped (stamp valid)`. Control: with the stamp removed it did the full run again (577 ms). This times the script, not a Colab VM; no live run was made.
+- **PC-2**: the summary now says that the last live check used `be573dc61` and that the fixes of cycles 2 to 8 were tested without Colab only.
+- **PC-3**: the test count is 62, in the summary and in the PR body.
+- **PC-4, PC-5**: the two changes to what `npm run test:remote` sends are named in sections 5 and 7, `CHANGELOG.md`, `docs/contributing/testing-remote.md` and the PR body.
+- **Structural move**: not owed; the changes are to documents only.
+- **Independence**: the findings were read inline, without the ingester. Gate 10 is the independent review.
+- **fix_cycle**: not supplied, derived from the gate.
+- **Fast gate**: `ci:fast` on the LAN server: 9804 tests, 9801 pass, 0 fail, 3 skipped. The first call did not start (a mistake in the command line, exit 127); the second is this result.
+- **Commit**: `30d707561`, not pushed yet (push policy `qa-review-fix`: defer). Gate 10's push carries it.
+
+### QA Cycle 10 — 2026-12-11
+
+**Gate Result**: PASS (100/100) — `task.363.gate.10.colab-headless-test-and-agent-offload.yml`
+**Issues Found**: 4 low, all about the wording of the documents
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: pending — 5c not yet run
+**Loop exit**: Cosmetic-residue exit taken — PASS gate at cycle 10 with HIGH 0 for cycles 9 and 10; all 4 open findings are LOW and are carried to the gate's recommendations.future by id (T363-C10-1, T363-C10-2, T363-C10-3, T363-C10-4). This is a CLEAN exit, not a stall: nothing is blocked and nothing is being accepted over; a full qa-fix cycle for cosmetic findings is what this route exists to avoid.
 **Action**: Proceeding to 5c (PR conformance review)
 
 ---
