@@ -568,17 +568,17 @@ None.
 **Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.363.qa.5.colab-headless-test-and-agent-offload.md](./task.363.qa.5.colab-headless-test-and-agent-offload.md)
-- **Gate File**: [task.363.gate.5.colab-headless-test-and-agent-offload.yml](./task.363.gate.5.colab-headless-test-and-agent-offload.yml)
+- **Full Report**: [task.363.qa.6.colab-headless-test-and-agent-offload.md](./task.363.qa.6.colab-headless-test-and-agent-offload.md)
+- **Gate File**: [task.363.gate.6.colab-headless-test-and-agent-offload.yml](./task.363.gate.6.colab-headless-test-and-agent-offload.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 94
+- **Tests Executed**: 98
 - **Phases Verified**: 6/6
 - **Critical Issues**: 0
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
-All three findings of cycle 4 are fixed. One new medium finding: a run whose session name is taken over while it connects leaves its own VM running and does not say so. One new low finding: the "is still running" notice can print a command that stops another run's VM. No high findings.
+Both findings of cycle 5 are fixed. One new medium finding: a run whose create is refused stops the session name, which can be another's VM by then. Two new low findings: in two rare cases a run leaves its own VM running with no message. All three need a second creator of the same session name at one moment. No high findings.
 <!-- change-log-start -->
 ## Change Log
 
@@ -600,6 +600,7 @@ All three findings of cycle 4 are fixed. One new medium finding: a run whose ses
 | 2026-12-11 |         | QA findings fixed, 4 iterations | qa-fix |
 | 2026-12-11 |  | QA gate CONCERNS (90/100) — 1 medium, 1 low finding | qa-task |
 | 2026-12-11 |  | QA findings fixed, 5 iterations | qa-fix |
+| 2026-12-11 |  | QA gate CONCERNS (90/100) — 1 medium, 2 low findings | qa-task |
 <!-- change-log-end -->
 
 ---

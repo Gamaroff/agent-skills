@@ -4,7 +4,7 @@
 **Bug ID**: TASK-363-BUG-2
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Reopened
 **Found By**: QA Engineer (code review CR-2)
 **Date Found**: 2026-12-11
 
@@ -127,3 +127,4 @@ Every use of a stop, a claim or a printed stop command in the script was listed 
 | 2026-12-11 | Reopened | qa-task | task.363.qa.5: a run leaves its own VM running when the name is taken over while it connects (T363-C5-1), and a printed stop command goes by name (T363-C5-2) |
 | 2026-12-11 | In Progress | qa-fix | The claim and the notice were not revisited when the stop moved to the endpoint |
 | 2026-12-11 | Ready for QA | qa-fix | A run keeps its claim on the VM it made; one stop target; tests added and mutation-proven |
+| 2026-12-11 | Reopened | qa-task | task.363.qa.6: a refused create is followed by a stop by name (T363-C6-1), and a run can leave its own VM running unnamed in two rare cases (T363-C6-2, T363-C6-3) |

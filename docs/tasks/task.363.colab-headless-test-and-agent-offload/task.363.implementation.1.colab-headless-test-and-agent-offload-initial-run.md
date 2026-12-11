@@ -154,6 +154,32 @@ The pipeline ran 5 qa-task gates and 4 qa-fix cycles without a clean PASS; the l
 2. Or accept the residual. Both faults need a second creator of the same session name at the wrong moment.
 3. Either way, list every use of `STOP_CMD` and `SHOULD_STOP` before the run is closed, so that no fourth site is missed.
 
+### QA Loop Limit Reached (after the grant) — 2026-12-11
+
+The pipeline ran 6 qa-task gates and 5 qa-fix cycles without a clean PASS; the last gate's findings are unfixed.
+
+**Final gate status**: CONCERNS
+**HIGH findings per cycle**: 0, 0, 0, 0, 0 | 0 — grant at cycle 5
+**Remaining issues** (from final gate file):
+
+- T363-C6-1 (medium, `scripts/colab/run.sh`): after a refused create under a shared name, the run stops that name, which can be another's VM by then.
+- T363-C6-2 (low, `scripts/colab/run.sh`): a kept VM that lost its name while the run connected is left running with no message.
+- T363-C6-3 (low, `scripts/colab/run.sh`): a run that came to own two VMs stops only one.
+
+**What was attempted per cycle**: cycles 1 to 4 as in the entry above.
+
+- Cycle 5: a run keeps its claim on a VM it made; one function names the stop target.
+
+**Likely root cause**: the session name is not an identity, and the script still falls back to it. The cycle 5 sweep listed the stop and claim sites, but it took "stop by name when no endpoint is known" as given. That fallback is C6-1, and C6-2 and C6-3 are the same habit of reading a name as a VM.
+
+**Third-strike files**: none
+
+**Recommended next steps**:
+
+1. Accept the residual. Each case needs a second creator of the same session name at one moment. On Linux that is only a manual `colab new` with the name of a running command.
+2. File a follow-up task to replace the mechanism: under a shared name, stop only endpoints this run has recorded as its own, never a name.
+3. Or grant 2 more cycles and make that change here.
+
 ---
 
 ## QA Iteration History
@@ -268,6 +294,33 @@ _Track each QA review/fix cycle._
 
 **Gate Result**: CONCERNS (90/100) — `task.363.gate.5.colab-headless-test-and-agent-offload.yml`
 **Issues Found**: 1 medium, 1 low
+**HIGH findings**: 0
+**MEDIUM findings**: 1
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Escalating — loop limit reached
+
+#### qa-fix (5b), after the grant
+
+- **Grant**: the owner chose one more cycle after the escalation. QA loop re-entry: 1 extra cycle granted, budget now 6 gates; 0 cycles run outside the loop. Re-entered at 5b.
+- **T363-C5-1**: after a changed endpoint, a run gives up its claim only on a VM it attached to, or when it never learned the endpoint of the VM it made. A kept VM that ended in between is no longer reported as running.
+- **T363-C5-2**: `stop_target` is the one place that names this run's VM, for the stop, its failure message and the "is still running" notice.
+- **Sites checked**: every use of `STOP_CMD`, `SHOULD_STOP`, `VM_UP` and `ENDPOINT` in the script. Two uses stay by name on purpose; bug 2, iteration 4, says which.
+- **Assertions moved**: three existing tests expected the name in the notice. They now expect the exact endpoint.
+- **Structural move** (repeat subject `scripts/colab/run.sh`): consolidate — one function owns the stop target.
+- **Design review**: the advisor was asked before the edits.
+- **Mutations**: four in two rounds; each turned its named test red.
+- **Known limit, written down and not fixed**: a run reads its new VM's endpoint just after the create. A second creator of the name in that moment would be taken for its own VM.
+- **Tested offline only**: no live Colab run in this cycle.
+- **fix_cycle**: not supplied, derived from the gate.
+- **Fast gate**: `ci:fast` on the LAN server: 9791 tests, 9788 pass, 0 fail, 3 skipped.
+- **Commit**: `b6ef86c16`, pushed (push policy `qa-cycle`: push).
+
+### QA Cycle 6 — 2026-12-11
+
+**Gate Result**: CONCERNS (90/100) — `task.363.gate.6.colab-headless-test-and-agent-offload.yml`
+**Issues Found**: 1 medium, 2 low
 **HIGH findings**: 0
 **MEDIUM findings**: 1
 **Traceability**: skipped (no Success Criteria table)
