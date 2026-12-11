@@ -565,21 +565,22 @@ None.
 **QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-11
-**Quality Score**: 90/100
+**Quality Score**: 80/100
 **Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.363.qa.7.colab-headless-test-and-agent-offload.md](./task.363.qa.7.colab-headless-test-and-agent-offload.md)
-- **Gate File**: [task.363.gate.7.colab-headless-test-and-agent-offload.yml](./task.363.gate.7.colab-headless-test-and-agent-offload.yml)
+- **Full Report**: [task.363.qa.8.colab-headless-test-and-agent-offload.md](./task.363.qa.8.colab-headless-test-and-agent-offload.md)
+- **Gate File**: [task.363.gate.8.colab-headless-test-and-agent-offload.yml](./task.363.gate.8.colab-headless-test-and-agent-offload.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 104
+- **Tests Executed**: 109
 - **Phases Verified**: 6/6
 - **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: CONCERNS
 
 ### Key Findings
-The three findings of cycle 6 are fixed, and no case was found in which a run stops another run's VM. Three new medium findings: a second Ctrl-C during the cleanup can make a run lose its own VM; a VM that Colab's list misses is called stopped while it runs; an empty session file is refused. No high findings.
+The three findings of cycle 7 are fixed. Two new medium findings: an interrupted run frees its VM before it has stopped it, so a second run on the same name can be let in and lose its VM; and one runner test fails on CI, where `timeout` is the uutils version. No high findings.
+
 <!-- change-log-start -->
 ## Change Log
 
@@ -605,6 +606,7 @@ The three findings of cycle 6 are fixed, and no case was found in which a run st
 | 2026-12-11 |  | QA findings fixed, 6 iterations | qa-fix |
 | 2026-12-11 |  | QA gate CONCERNS (90/100) — 3 medium findings | qa-task |
 | 2026-12-11 |  | QA findings fixed, 7 iterations | qa-fix |
+| 2026-12-11 |  | QA gate CONCERNS (80/100) — 2 medium findings | qa-task |
 <!-- change-log-end -->
 
 ---

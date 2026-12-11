@@ -4,7 +4,7 @@
 **Bug ID**: TASK-363-BUG-5
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer (code review CR-3 of cycle 7)
 **Date Found**: 2026-12-11
 
@@ -54,3 +54,4 @@ When the file is still empty after the retries, report no session, as the CLI do
 | 2026-12-11 | New | qa-task | Found in QA cycle 7 |
 | 2026-12-11 | In Progress | qa-fix | Root cause found |
 | 2026-12-11 | Ready for QA | qa-fix | Fixed in QA cycle 7 |
+| 2026-12-11 | Closed | qa-task | Verified by task.363.qa.8.colab-headless-test-and-agent-offload.md |

@@ -180,6 +180,32 @@ The pipeline ran 6 qa-task gates and 5 qa-fix cycles without a clean PASS; the l
 2. File a follow-up task to replace the mechanism: under a shared name, stop only endpoints this run has recorded as its own, never a name.
 3. Or grant 2 more cycles and make that change here.
 
+### QA Loop Limit Reached (after the second grant) — 2026-12-11
+
+The pipeline ran 8 qa-task gates and 7 qa-fix cycles without a clean PASS; the last gate's findings are unfixed.
+
+**Final gate status**: CONCERNS
+**HIGH findings per cycle**: 0, 0, 0, 0, 0, 0 | 0, 0 — last grant at cycle 6
+**Remaining issues** (from final gate file):
+
+- T363-C8-1 (medium, `scripts/colab/run.sh`): a Ctrl-C ends the `ssh` that holds the VM lock, so a second run on the same session name can be let in while the first still stops the VM.
+- T363-CI-1 (medium, `tests/test-colab-runner.test.js`): one test fails on CI, where `timeout` is the uutils version. Green on the laptop and the LAN server.
+
+**What was attempted per cycle**: cycles 1 to 5 as in the entries above.
+
+- Cycle 6: the run keeps one list of the VMs it may stop, by endpoint.
+- Cycle 7: the cleanup ignores signals; a VM that Colab does not list is never called stopped; an empty session file holds no sessions.
+
+**Likely root cause**: the offline tests replace `ssh`, `colab` and `timeout` with stand-ins, or run them in one version only. Each of the last gates found a place where the real tool acts differently. T363-CI-1 is a side effect of cycle 7. T363-C8-1 is older and was hidden by the `ssh` stub.
+
+**Third-strike files**: none
+
+**Recommended next steps**:
+
+1. Grant 2 more cycles. Both fixes are small: start the lock's `ssh` in its own process group, and make the stop independent of which `timeout` is installed. Test both with stand-ins that act like the real client and like uutils.
+2. Accepting the residual as it stands does not finish the task: the red `test` job stops the final check.
+3. Or fix the CI test only, and record T363-C8-1 as a known limit. It needs two runs on one session name and a Ctrl-C before the suite starts.
+
 ---
 
 ## QA Iteration History
@@ -323,6 +349,59 @@ _Track each QA review/fix cycle._
 **Issues Found**: 1 medium, 2 low
 **HIGH findings**: 0
 **MEDIUM findings**: 1
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Escalating — loop limit reached
+
+#### qa-fix (5b), after the second grant
+
+- **Grant**: the owner chose "two more cycles and the lasting fix in this PR". QA loop re-entry: 2 extra cycles granted, budget now 8 gates; 0 cycles run outside the loop. Re-entered at 5b.
+- **T363-C6-1, C6-2, C6-3**: the script now keeps one list of the VMs it may stop, by endpoint. The rule is written once, above the code that keeps it.
+- **Structural move** (repeat subject `scripts/colab/run.sh`): narrow the contract — a VM the run cannot identify is listed for the user, never stopped by a shared name.
+- **Review before the commit**: two independent read-only reviews of the uncommitted fix. The first found 8 problems, two of them new in the rewrite. The second found 2.
+- **The two of the second review**: the real `ssh` never showed the run the CLI's "Creating runtime" message, so a VM made by the run's own connection was never recognised. And `colab sessions` deletes a name that one wrong list misses, so reading the list again could not bring it back. Both were hidden by test stubs that did not act like the real tools; the stubs do now, and one test runs the real `ssh` client.
+- **Decision**: no third review before the commit. Gate 7 is the independent review.
+- **Assertions moved**: a plain run is stopped by endpoint, not by name; a failed stop of a plain run prints the endpoint; a list that is empty just after the create no longer ends a run as "could not find", because no list is read there; a kept VM that Colab no longer lists is named with its stop command.
+- **Mutations**: fourteen in the last two rounds; each turned at least one test red.
+- **Known limit, written down and not fixed**: a run reads its new VM's endpoint from the CLI's session file as soon as the create ends. A second creator of the name in that moment would be taken for its own VM.
+- **Tested without Colab only**: no live run in this cycle.
+- **fix_cycle**: not supplied, derived from the gate.
+- **Fast gate**: `ci:fast` on the LAN server: 9797 tests, 9794 pass, 0 fail, 3 skipped.
+- **Commit**: `ee8122308`, pushed (push policy `qa-cycle`: push).
+
+### QA Cycle 7 — 2026-12-11
+
+**Gate Result**: CONCERNS (90/100) — `task.363.gate.7.colab-headless-test-and-agent-offload.yml`
+**Issues Found**: 3 medium
+**HIGH findings**: 0
+**MEDIUM findings**: 3
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 7 of 8)
+
+#### qa-fix (5b)
+
+- **T363-C7-1**: the cleanup ignores signals instead of catching them, so everything it starts inherits that.
+- **T363-C7-2**: after "not found" the run asks three times, then says that Colab does not list the VM and prints the stop command. It no longer says "already stopped".
+- **T363-C7-3**: a session file that stays empty holds no sessions. One that is cut off is still an error.
+- **Structural move** (repeat subject `scripts/colab/run.sh`): scope the claim "already stopped"; the other findings are distinct defects and were patched.
+- **Review before the commit**: one independent read-only review. It found no fault in the three fixes, and two older timing defects that left a VM running with nothing printed: a first signal in the moment the run ended skipped the cleanup, and a signal during the lock handshake could hang the run. Both are fixed.
+- **Decision**: its third point is recorded in bug 4 and not fixed. A plain run could also try its session name when Colab does not list the endpoint. That needs a list that lags for seconds, which nobody has seen, and the run prints the stop command.
+- **Mutations**: nine; each turned a named test red. The old handshake hung in 4 of 120 timed runs, the new one in 0 of 120.
+- **Assertions moved**: an empty session file is "no sessions" after three reads; a kept VM that ended is reported with "does not list".
+- **Tested without Colab only**: no live run in this cycle.
+- **fix_cycle**: not supplied, derived from the gate.
+- **Fast gate**: `ci:fast` on the LAN server: 9802 tests, 9799 pass, 0 fail, 3 skipped.
+- **Commit**: `520d6bcd8`, pushed (push policy `qa-cycle`: push).
+
+### QA Cycle 8 — 2026-12-11
+
+**Gate Result**: CONCERNS (80/100) — `task.363.gate.8.colab-headless-test-and-agent-offload.yml`
+**Issues Found**: 2 medium
+**HIGH findings**: 0
+**MEDIUM findings**: 2
 **Traceability**: skipped (no Success Criteria table)
 **PR Review**: not reached — gate did not exit the loop
 **Loop exit**: n/a — this exit not taken
