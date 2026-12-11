@@ -4,7 +4,7 @@
 **Bug ID**: TASK-363-BUG-7
 **Severity**: MEDIUM
 **Priority**: P1
-**Status**: New
+**Status**: Ready for QA
 **Found By**: QA Engineer (CI read of cycle 8)
 **Date Found**: 2026-12-11
 
@@ -41,8 +41,24 @@ Every `timeout` in the cleanup has `-k 10s`, so a stop that hangs ends 10 second
 
 Give the CLI the default TERM again, or replace the assertion with one on the result: a stop that hangs and ignores TERM is ended by `-k`. The second also needs a stub `timeout` that acts like uutils, so that the laptop and the LAN server can show it.
 
+## Developer Fix Cycle
+
+### Iteration 1 (2026-12-11)
+
+**Root cause**: the test asserted how GNU `timeout` treats its command, and not what the runner needs, which is that a command that hangs is ended.
+
+**Fix** (`tests/test-colab-runner.test.js`): that assertion is gone. `a command of the cleanup that hangs and ignores TERM is ended, so the run ends` takes its place. It hangs each of the four commands that the cleanup runs under `timeout`, and asserts that `-k` ended it. Its stand-in acts like uutils with either version installed, so the laptop and the LAN server show the fault too. It is red for each of the four when its `-k` is removed. The script did not change for this bug.
+
+**Considered and not done**: giving the CLI the default TERM back. That needs a subshell that takes signals again, and a second signal in that moment would lose the stop (bug 4).
+
+**Checked**: the whole test file passes with GNU 9.12 and with the uutils 0.10.0 binary of Ubuntu 26.04, 62 of 62 each. Before the fix the uutils run failed as CI did.
+
+**To verify**: the PR's `test` job is green.
+
 ## Status History
 
 | Date | Status | Changed By | Notes |
 | --- | --- | --- | --- |
 | 2026-12-11 | New | qa-task | Found in QA cycle 8 |
+| 2026-12-11 | In Progress | qa-fix | Root cause found |
+| 2026-12-11 | Ready for QA | qa-fix | Fixed in QA cycle 8 |

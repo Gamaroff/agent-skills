@@ -396,12 +396,15 @@ lock_session_name() {
 # for the other, without a limit and deaf to signals, so a signal that killed ssh's process before it had
 # opened its own would hang the run. `<>` does not wait, and after it neither does `<`. ssh must not keep
 # a writing end of `hold` (8), and the run must not keep one of `answer` (7): each waits for the other to close.
+#
+# `timeout` without --foreground gives ssh a process group of its own, and 0 is no limit. Ctrl-C reaches the
+# whole group of the run, and ssh ends on it even when it is ignored: the VM would be free before its stop.
 lock_vm() {
   local answer="" pid rc
   mkfifo "$WORK_DIR/hold" "$WORK_DIR/answer" || return 1
   exec 8<>"$WORK_DIR/hold" 7<>"$WORK_DIR/answer" || return 1
   exec 6<"$WORK_DIR/hold" 5<"$WORK_DIR/answer" || return 1
-  ssh "${COLAB_SSH[@]}" "$COLAB_HOST" "$(colab_lock_command)" <&6 >&7 5<&- 6<&- 7>&- 8>&- 9>&- &
+  timeout 0 ssh "${COLAB_SSH[@]}" "$COLAB_HOST" "$(colab_lock_command)" <&6 >&7 5<&- 6<&- 7>&- 8>&- 9>&- &
   pid=$!
   exec 6<&- 7>&-
   read -r -t 60 answer <&5

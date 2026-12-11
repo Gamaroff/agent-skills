@@ -4,7 +4,7 @@
 **Bug ID**: TASK-363-BUG-6
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: New
+**Status**: Ready for QA
 **Found By**: QA Engineer (code review CR-1 of cycle 8)
 **Date Found**: 2026-12-11
 
@@ -38,8 +38,24 @@ B loses its run. It needs two runs on one session name, and B's request in the s
 
 Start the lock's `ssh` in a process group of its own, so that only closing descriptor 8 ends it. macOS has no `setsid`; `timeout` without `--foreground` also makes a group, with a limit longer than the run. Add a test that signals the whole group, with a stub `ssh` that ends on a signal as the real one does.
 
+## Developer Fix Cycle
+
+### Iteration 1 (2026-12-11)
+
+**Root cause**: the lock's `ssh` was started straight from the script, so it was in the run's process group. The main connection was not exposed: it starts under `timeout`, which gives it a group of its own. The `ssh` stub is a shell script, and bash keeps an ignored signal ignored, so no test could show the fault.
+
+**Fix** (`scripts/colab/run.sh`, `lock_vm`): the lock's `ssh` starts under `timeout 0`, which gives it a process group of its own and sets no limit. Only closing descriptor 8 ends it.
+
+**Tests** (`tests/test-colab-runner.test.js`): `a Ctrl-C does not free the VM before the run has stopped it` signals the whole group with INT, TERM and HUP, and reads the lock at the stop. It is red without the fix, and with `timeout --foreground`. The `ssh` stub now ends on the three signals, as the real client does.
+
+**With the real `ssh` client and a local `sshd`**: the old code had the lock free at the stop for INT, TERM and HUP. The new code holds it, and it is free after the run. The result is the same with GNU and uutils `timeout`.
+
+**To verify**: run that test.
+
 ## Status History
 
 | Date | Status | Changed By | Notes |
 | --- | --- | --- | --- |
 | 2026-12-11 | New | qa-task | Found in QA cycle 8 |
+| 2026-12-11 | In Progress | qa-fix | Root cause found |
+| 2026-12-11 | Ready for QA | qa-fix | Fixed in QA cycle 8 |

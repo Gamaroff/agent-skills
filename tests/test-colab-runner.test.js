@@ -129,7 +129,6 @@ case "$cmd" in
     echo "\${STUB_NEW_AS:-$name} ep-new-$$" >>"$db"; echo "\${STUB_NEW_SAYS:-[colab] Session READY.}" ;;
   stop)
     lockstate stop
-    [ -z "$(trap -p TERM)" ] || log stop-ignores-term # then \`timeout\` could not end a stop that hangs
     # A Ctrl-C reaches the runner and the subshell that waits for this stop.
     p=$PPID
     while [ -n "\${STUB_SIGNAL_STOP:-}" ]; do
@@ -151,7 +150,10 @@ exit 0
 
   script(
     path.join(bin, "ssh"),
-    `${LOG_FN(log)}${LOCK_FN(lock)}${PUBLISH_FN}log ssh "$@"
+    `# The real client ends on INT, TERM and HUP even when they were ignored at its start. Bash cannot take an
+# ignored signal back, so perl does.
+[ -n "\${SSH_SIGNALS:-}" ] || SSH_SIGNALS=1 exec perl -e '$SIG{$_} = "DEFAULT" for qw(INT TERM HUP); exec @ARGV' "$0" "$@"
+${LOG_FN(log)}${LOCK_FN(lock)}${PUBLISH_FN}log ssh "$@"
 sock=""; master=0; proxy=""; persist=0
 for a in "$@"; do case "$a" in ControlPath=*) sock="\${a#ControlPath=}" ;; ProxyCommand=*) proxy="\${a#ProxyCommand=}" ;; ControlPersist=*) persist=1 ;; -M) master=1 ;; esac; done
 # cli_says — the CLI's stderr under the ProxyCommand. OpenSSH 10.6p2 gives a ProxyCommand /dev/null for it
@@ -204,7 +206,12 @@ case "$*" in
     exec bash -c "\${cmd//\\/var\\/lib\\/agent-skills-colab/${vmDir}}" ;;
   *"bash -s"*)
     cat >"${root}/stdin.$$"
-    if grep -q '^BOOTSTRAP_SCHEMA_VERSION=' "${root}/stdin.$$"; then log bootstrap; lockstate bootstrap; exit "\${STUB_BOOTSTRAP_STATUS:-0}"; fi
+    if grep -q '^BOOTSTRAP_SCHEMA_VERSION=' "${root}/stdin.$$"; then
+      log bootstrap; lockstate bootstrap
+      # STUB_GROUP_SIGNAL: a Ctrl-C in the terminal, which reaches every process of the run.
+      if [ -n "\${STUB_GROUP_SIGNAL:-}" ]; then kill -"$STUB_GROUP_SIGNAL" -- "-$(ps -o pgid= -p $$ | tr -d ' ')"; sleep 5; fi
+      exit "\${STUB_BOOTSTRAP_STATUS:-0}"
+    fi
     mv "${root}/stdin.$$" "${root}/suite.sh"; log suite; lockstate suite
     # STUB_SUITE_REPLACED=NAME: the VM expired under the suite, and another run made one of that name.
     [ -z "\${STUB_SUITE_REPLACED:-}" ] || echo "$STUB_SUITE_REPLACED ep-of-another-run" >"${store}/default"
@@ -456,7 +463,6 @@ test("a plain run creates a VM, runs the suite, stops the VM and exits with the 
       `suite status ${status}`,
     );
     assert.match(sessionOf(colabCalls(r, "stop")[0]), /^ep-new-/);
-    assert.ok(!has(r, "stop-ignores-term"));
     assert.equal(
       fs.readFileSync(path.join(r.world.store, "default"), "utf8"),
       "",
@@ -957,6 +963,78 @@ exec "${real}" "$@"
       assert.deepEqual(vmsIn(world), [], why);
       assert.match(stderr, /stopped Colab session mine/, why);
     }
+});
+
+test("a Ctrl-C does not free the VM before the run has stopped it", async (t) => {
+  // Before the suite only the lock keeps a second run out. The signal goes to the whole process group, and
+  // the ssh that holds the lock must outlive it.
+  for (const [signal, status] of [
+    ["INT", 130],
+    ["TERM", 130],
+    ["HUP", 129],
+  ]) {
+    const world = makeWorld(t);
+    const child = spawn("bash", [RUNNER, "--session", "mine"], {
+      cwd: REPO_ROOT,
+      detached: true, // a process group of its own, or the signal would reach this test
+      stdio: ["ignore", "ignore", "pipe"],
+      env: { ...baseEnv(world), STUB_GROUP_SIGNAL: signal },
+    });
+    let stderr = "";
+    child.stderr.on("data", (d) => (stderr += d));
+    const [code] = await once(child, "close");
+    const why = `${signal}: ${stderr}`;
+    assert.equal(code, status, why);
+    const lock = world.read().filter((c) => /^lock-(held|free)$/.test(c[0]));
+    assert.deepEqual(
+      lock,
+      [
+        ["lock-held", "bootstrap"],
+        ["lock-held", "stop"],
+      ],
+      why,
+    );
+    assert.deepEqual(vmsIn(world), [], why);
+    // And it is free once the run is over.
+    const free = spawnSync("flock", ["-w", "10", world.lock, "true"]);
+    assert.equal(free.status, 0, why);
+  }
+});
+
+test("a command of the cleanup that hangs and ignores TERM is ended, so the run ends", (t) => {
+  // The cleanup ignores signals. GNU timeout gives its command the default TERM back, and the uutils one
+  // (Ubuntu 26.04) does not, so there only -k ends the command. This stand-in acts like uutils with either
+  // one installed, and shortens the limits. It picks the cleanup's calls: only they inherit an ignored TERM.
+  const real = spawnSync("bash", ["-c", "type -P timeout"], {
+    encoding: "utf8",
+  }).stdout.trim();
+  for (const [hangs, args, env] of [
+    [" stop -s ", [], {}],
+    [" sessions", [], { STUB_NEW_AS: "?" }],
+    ["pkill -TERM", ["--keep"], { STUB_SIGNAL_SUITE: "TERM" }],
+    ["-O exit", [], {}],
+  ]) {
+    const world = makeWorld(t);
+    script(
+      path.join(world.bin, "timeout"),
+      `${LOG_FN(world.log)}case "$(trap -p TERM):$*" in
+  "trap -- '' "*"${hangs}"*)
+    kill=(); [ "$1" != -k ] || kill=(-k 0.2)
+    "${real}" "\${kill[@]}" 0.2 bash -c 'trap "" TERM; exec sleep 3'
+    rc=$?; log hung "$rc"; exit "$rc" ;;
+esac
+exec "${real}" "$@"
+`,
+    );
+    const r = runIn(world, args, env);
+    const why = `${hangs}: ${r.stderr}`;
+    assert.equal(r.signal, null, why);
+    const ends = r.calls.filter((c) => c[0] === "hung").map((c) => c[1]);
+    assert.ok(ends.length > 0, why);
+    assert.deepEqual([...new Set(ends)], ["137"], `${why}\nended by -k`);
+    if (hangs === " stop -s ")
+      assert.equal(printedStop(r), vmsIn(world)[0][1], why);
+  }
 });
 
 test("a first signal that lands just as the run ends does not skip the cleanup", (t) => {
