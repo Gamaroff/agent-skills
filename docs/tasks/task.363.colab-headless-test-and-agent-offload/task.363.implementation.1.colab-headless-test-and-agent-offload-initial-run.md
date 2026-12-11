@@ -3,7 +3,7 @@
 **Task**: `task.363.colab-headless-test-and-agent-offload.md`
 **Run Number**: 1
 **Started**: 2026-12-10 20:05
-**Status**: In Progress
+**Status**: Escalated
 **Report format**: 2
 
 ---
@@ -205,6 +205,35 @@ The pipeline ran 8 qa-task gates and 7 qa-fix cycles without a clean PASS; the l
 1. Grant 2 more cycles. Both fixes are small: start the lock's `ssh` in its own process group, and make the stop independent of which `timeout` is installed. Test both with stand-ins that act like the real client and like uutils.
 2. Accepting the residual as it stands does not finish the task: the red `test` job stops the final check.
 3. Or fix the CI test only, and record T363-C8-1 as a known limit. It needs two runs on one session name and a Ctrl-C before the suite starts.
+
+### QA Loop Limit Reached (after the third grant) — 2026-12-11
+
+The pipeline completed 10 cycles. The final gate read PASS, but Step 5c returned CONCERNS with an open coverage finding on cycles 9 and 10, so the run never cleared the loop's exit gate.
+
+**Final gate status**: PASS
+**HIGH findings per cycle**: 0, 0, 0, 0, 0, 0, 0, 0 | 0, 0 — last grant at cycle 8
+**Remaining issues** (from PR review 2; gate 10 has no open entry):
+
+- PC-1 (medium, coverage, task document line 418): the criterion that a plain run stops its VM rests on live runs that stopped it by session name. Since cycle 4 the runner stops it by endpoint, and that call has no record against real Colab.
+- PC-2 (low, consistency, task document line 158): the lifecycle section still describes the stop by name.
+- PC-3 (low, scope, `docs/contributing/testing-remote.md`): the task document does not list this file.
+
+Also carried, all low and about wording: T363-C10-1 to T363-C10-4.
+
+**What was attempted per cycle**: cycles 1 to 7 as in the entries above.
+
+- Cycle 8: the VM lock outlives a Ctrl-C; the runner tests pass with both kinds of `timeout`.
+- Cycle 9: the gate read PASS; the cycle was used by PR review 1, whose five findings were fixed in the documents.
+
+**Likely root cause**: the last live run is of cycle 1. Each later fix was tested with stand-ins for the Colab CLI, so no document edit can supply the missing evidence. Cycle 9 recorded the limit in general terms and did not check which criteria it touches.
+
+**Third-strike files**: none
+
+**Recommended next steps**:
+
+1. Approve one short live plain run on this head (about 3 minutes, one CPU VM) and one more cycle. Record that the VM was stopped, and fix PC-2, PC-3 and the four wording faults in the same commit.
+2. Or grant one more cycle without a live run, and write beside the criterion that the stop by endpoint has not been tried on Colab. The final check may still refuse the criterion.
+3. "Accept the residual" is not available here: gate 10 has no open finding to waive, so its script would refuse.
 
 ---
 
@@ -452,9 +481,9 @@ _Track each QA review/fix cycle._
 **HIGH findings**: 0
 **MEDIUM findings**: 0
 **Traceability**: skipped (no Success Criteria table)
-**PR Review**: pending — 5c not yet run
+**PR Review**: CONCERNS with an open coverage finding — `task.363.pr-review.2.colab-headless-test-and-agent-offload.md` (3 findings: 1 medium, 2 low)
 **Loop exit**: Cosmetic-residue exit taken — PASS gate at cycle 10 with HIGH 0 for cycles 9 and 10; all 4 open findings are LOW and are carried to the gate's recommendations.future by id (T363-C10-1, T363-C10-2, T363-C10-3, T363-C10-4). This is a CLEAN exit, not a stall: nothing is blocked and nothing is being accepted over; a full qa-fix cycle for cosmetic findings is what this route exists to avoid.
-**Action**: Proceeding to 5c (PR conformance review)
+**Action**: Escalating — loop limit reached
 
 ---
 
