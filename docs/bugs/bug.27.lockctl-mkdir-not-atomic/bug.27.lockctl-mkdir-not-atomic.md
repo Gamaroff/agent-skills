@@ -1,16 +1,18 @@
 ---
 type: bug
-status: new # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
+status: ready-for-qa # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
 severity: 'Major'
 priority: 'High'
 created: '2026-12-11'
 related: 'none — cross-cutting (no single owner)'
 description: 'lockctl.sh takes the test:remote run lock with mkdir, which lets more than one process win under uutils coreutils, so two runs can hold one lock and CI Test goes red at random'
+github_issue: 1062
 ---
 
 **Bug ID**: bug.27.lockctl-mkdir-not-atomic
+**GitHub**: [#1062](https://github.com/Gamaroff/agent-skills/issues/1062)
 **Related**: None — cross-cutting bug (no single owner)
-**Status**: 🆕 New
+**Status**: ✅ Ready for QA
 **Priority**: High
 **Severity**: Major
 **Created**: 2026-12-11
@@ -103,7 +105,54 @@ No round had zero winners.
 
 ## Developer Fix Cycle
 
-[This section will be filled by developer during fix process]
+### Iteration 1
+
+#### Investigation (New → In Progress)
+
+**Date**: 2026-12-11
+
+**Reproduction**: the real `lockctl.sh take`, raced 300 times by eight processes on the LAN server: 40 rounds had more than one winner (Evidence). Made certain on any host by a stand-in `mkdir` that succeeds on an existing directory: a second take then exits 0.
+
+**Root Cause Analysis**: `scripts/remote-test/lockctl.sh:67` decided ownership by `mkdir`'s exit status. uutils `mkdir` can return 0 to several callers, so each wrote `owner` and exited 0.
+
+**Proposed Fix**: take the lock with `ln` of a finished owner file, as bug 21's fix does, and make release and unlock safe against a take that lands while they clean up.
+
+#### Fix Implementation (In Progress → Ready for QA)
+
+**Date**: 2026-12-11
+
+**Root Cause**: the lock's exclusivity came from the `mkdir` program, which does not promise it.
+
+**Fix Description**:
+
+- `take` writes the owner data to a temporary file in `$HOME`, makes the lock directory with `mkdir -p`, then links the file to `<lock>/owner`. The process whose `ln` succeeds holds the lock. It tries up to five times, because a release can remove the empty directory between the two commands.
+- `release` and `unlock` remove `owner`, then the directory only if it is empty. `rm -rf` would have deleted a lock taken in between.
+- A lock directory with no `owner` file is now held by nobody. The next take gets it, `unlock` and `release` remove it, and `prune` does not count it. Before, it had to be removed by hand. An `owner` that cannot be read is still never stale, and one that is a directory counts as held: `ln` would link inside it and succeed.
+- Exit 11 now means nothing was taken. `run.sh`'s messages for 11, 12 and 32 say what is true now.
+- The comments that blamed the kernel for bug 21 name the `mkdir` program.
+
+**Files Modified**:
+
+- `scripts/remote-test/lockctl.sh` — the lock is the linked `owner` file; `drop_lock` added
+- `scripts/remote-test/run.sh` — three messages and one comment
+- `tests/test-remote-runner.test.js` — eight tests added, two adjusted (`unlock` with an unreadable owner, where it used a missing one; `prune` with and without an owner)
+- `docs/contributing/testing-remote.md`, `CHANGELOG.md` — the new rule
+- `shared/resources/develop-pipeline-on-precompact.sh` and its test — comments only; three bundled copies regenerated
+
+**Testing**:
+
+- Red first: every new or adjusted test failed before the change it covers, except the one for no temporary file left behind, which guards the new code only.
+- Mutations: `rm -rf` in `drop_lock`, a single try, no empty-directory check in `unlock` or in `release`, no cleanup trap, `ln -f`, no check for an `owner` that is a directory, and `prune` counting every lock directory each turned at least one test red.
+- LAN server, uutils `mkdir`, final script: 300 races of `take`, none with more than one winner. Eight workers taking and releasing one lock: 212 takes, never two holders. The old script under the same kind of load had two holders twice in 99 takes.
+- `ci:fast` on the LAN server: 9,760 passed, 0 failed, 3 skipped. It ran before the changes to `release`, `prune` and the directory-shaped `owner`; those were checked with the runner test file (57 of 57) and are covered by the verify cycle's full run.
+- The shared-parser audit does not apply: no parser's accepted input changed.
+
+**Not covered**: two `unlock` calls on one stale lock, with a new take between them, can still remove the new lock. That is older than this fix (recorded as advisory in `task.296.qa.1`) and needs all three within moments.
+
+**Verification Steps for QA**:
+
+1. Run `node --test tests/test-remote-runner.test.js`.
+2. On a uutils host, race eight `take` calls 300 times: exactly one exits 0 each time.
 
 ---
 
@@ -112,6 +161,9 @@ No round had zero winners.
 | Date       | Status | Changed By        | Notes                                                       |
 | ---------- | ------ | ----------------- | ----------------------------------------------------------- |
 | 2026-12-11 | New    | create-bug-report | Bug created from the red CI on PR #1060 and observation #223 |
+| 2026-12-11 | New | ensure-bug-github-issue | GitHub issue created (#1062) |
+| 2026-12-11 | In Progress | develop-bug | Reproduced; investigation started |
+| 2026-12-11 | Ready for QA | develop-bug | Fix implemented + regression tests |
 
 ---
 

@@ -3,18 +3,22 @@
 # never installed there. One file, so the staleness rule exists once and is testable here with a
 # fake `docker` on PATH.
 #
-#   take    RUN_DIR TOKEN TIMEOUT_MIN OWNER_DESC [MARGIN_MIN]   mkdir the run directory and its lock, write the owner file
+#   take    RUN_DIR TOKEN TIMEOUT_MIN OWNER_DESC [MARGIN_MIN]   make the run directory and take its lock
 #   release RUN_DIR TOKEN                          remove the lock, only if the owner file holds TOKEN
 #   unlock  RUN_DIR MARGIN_MIN                     remove the lock, only if it is stale
 #   prune   CURRENT_IMAGE                          remove old agent-skills-test image tags by explicit name
 #
-# The lock is the directory ~/RUN_DIR.lock; its `owner` file holds start (the SERVER's clock, so a
-# skewed laptop cannot make a live lock look stale), the owner's own timeout_min, token and owner.
+# The lock is the file ~/RUN_DIR.lock/owner, and a run holds it when its `ln` made that file. The
+# directory alone is not the lock: `mkdir` is not exclusive everywhere. The server's own mkdir (uutils
+# coreutils) can succeed for two callers at once, which let two runs hold one lock (bug 27).
+# The owner file holds start (the SERVER's clock, so a skewed laptop cannot make a live lock look
+# stale), the owner's own timeout_min, token and owner. It is written before it is linked, so it is
+# never seen half-written.
 # Stale = no container of the run's name AND now > start + (timeout_min + MARGIN_MIN) minutes. An
-# owner file that is missing or unreadable is never stale: a take interrupted between mkdir and the
-# write leaves one, and guessing would risk removing a live run's lock.
+# owner file that cannot be read is never stale: guessing would risk removing a live run's lock. A
+# directory with no owner file is held by nobody.
 #
-# Exit codes — take: 0 taken, 10 held (owner on stdout), 11 owner write failed (lock removed),
+# Exit codes — take: 0 taken, 10 held (owner on stdout), 11 owner file not written (nothing taken),
 # 12 could not create. release: 0 released or already gone, 20 held by another owner (left alone),
 # 21 could not remove. unlock: 0 removed, 30 no lock, 32 not stale (live or unknown). prune: 0 done,
 # 40 refused (a lock exists), 41 docker failed (nothing removed), 42 a tag could not be removed.
@@ -54,6 +58,14 @@ describe() {
   echo "state=$(lock_state "$1" "$2")"
 }
 
+# drop_lock DIR: free the lock. Removing the owner file is what frees it; the directory goes only if it
+# is still empty. Never `rm -rf`: a run that takes the lock between the two steps would lose it.
+drop_lock() {
+  rm -f -- "$1/owner" || return 1
+  rmdir "$1" 2>/dev/null
+  return 0
+}
+
 valid_run_dir() { [[ "$1" =~ ^agent-skills-test-[a-z0-9-]+$ ]]; }
 
 case "$op" in
@@ -64,28 +76,32 @@ case "$op" in
     [[ "$margin" =~ ^[0-9]{1,4}$ ]] || { echo "bad margin '$margin'" >&2; exit 2; }
     mkdir -p "$HOME/$run_dir" || exit 12
     d=$(lock_dir "$run_dir")
-    if mkdir "$d" 2>/dev/null; then
-      if ! printf 'start=%s\ntimeout_min=%s\ntoken=%s\nowner=%s\n' "$(now)" "$tmo" "$token" "$desc" >"$d/owner"; then
-        rm -rf -- "$d"
-        exit 11
-      fi
-      exit 0
-    fi
-    [ -d "$d" ] || exit 12
-    describe "$run_dir" "$margin"
-    exit 10
+    # Written in full before it is linked, and in $HOME because a link cannot cross filesystems.
+    tmp=$(mktemp "$HOME/.$run_dir.take.XXXXXX") || exit 11
+    trap 'rm -f -- "$tmp"' EXIT
+    printf 'start=%s\ntimeout_min=%s\ntoken=%s\nowner=%s\n' "$(now)" "$tmo" "$token" "$desc" >"$tmp" || exit 11
+    # More than one try only because a release can remove the empty directory between the two commands.
+    for _ in 1 2 3 4 5; do
+      mkdir -p "$d" 2>/dev/null
+      # `ln` onto a directory links inside it and succeeds, so that case is refused first.
+      [ ! -d "$d/owner" ] && ln "$tmp" "$d/owner" 2>/dev/null && exit 0
+      [ -e "$d/owner" ] && { describe "$run_dir" "$margin"; exit 10; }
+    done
+    exit 12
     ;;
   release)
     run_dir=${2:-}; token=${3:-}
     valid_run_dir "$run_dir" || { echo "bad run directory name '$run_dir'" >&2; exit 2; }
     d=$(lock_dir "$run_dir")
     [ -d "$d" ] || exit 0
+    # Succeeds only on an empty directory, which no run holds.
+    rmdir "$d" 2>/dev/null && exit 0
     held=$(owner_field "$d/owner" token)
     if [ -z "$token" ] || [ "$held" != "$token" ]; then
       echo "the lock $d is held by another owner; left in place"
       exit 20
     fi
-    rm -rf -- "$d" || exit 21
+    drop_lock "$d" || exit 21
     exit 0
     ;;
   unlock)
@@ -94,10 +110,12 @@ case "$op" in
     [[ "$margin" =~ ^[0-9]{1,4}$ ]] || { echo "bad margin '$margin'" >&2; exit 2; }
     d=$(lock_dir "$run_dir")
     [ -d "$d" ] || { echo "no lock at $d"; exit 30; }
+    # Succeeds only on an empty directory, which no run holds.
+    rmdir "$d" 2>/dev/null && { echo "no run held the lock $d; removed the empty directory"; exit 30; }
     state=$(lock_state "$run_dir" "$margin")
     describe "$run_dir" "$margin"
     if [ "$state" = stale ]; then
-      rm -rf -- "$d" || exit 21
+      drop_lock "$d" || exit 21
       echo "removed the stale lock $d"
       exit 0
     fi
@@ -107,7 +125,8 @@ case "$op" in
   prune)
     current=${2:-}
     [[ "$current" =~ ^agent-skills-test:[A-Za-z0-9._-]+$ ]] || { echo "bad image '$current'" >&2; exit 2; }
-    locks=$(find "$HOME" -maxdepth 1 -type d -name 'agent-skills-test-*.lock' -print)
+    # A lock directory with no owner file is held by nobody, so it does not count.
+    locks=$(find "$HOME" -maxdepth 1 -type d -name 'agent-skills-test-*.lock' -exec test -e '{}/owner' ';' -print)
     if [ -n "$locks" ]; then
       echo "not pruning: a run holds a lock, and a run that has built its image but not yet started its container is not visible to docker:"
       printf '%s\n' "$locks"

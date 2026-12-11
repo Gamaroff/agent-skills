@@ -195,7 +195,7 @@ if [ "$UNLOCK" = 1 ]; then
   case "$STATUS" in
     0) ;;
     30) echo "  nothing to unlock for this branch." >&2 ;;
-    32) echo "✗ the lock was not removed. A live run's lock is never removed; wait for it, or if its owner file is missing remove it by hand: ssh $HOST rm -rf '~/$RUN_DIR.lock'" >&2 ;;
+    32) echo "✗ the lock was not removed. A live run's lock is never removed; wait for it, or if its owner file cannot be read remove it by hand: ssh $HOST rm -rf '~/$RUN_DIR.lock'" >&2 ;;
     *) echo "✗ --unlock failed (status $STATUS)" >&2 ;;
   esac
   exit "$STATUS"
@@ -230,7 +230,7 @@ ssh -o BatchMode=yes "$HOST" 'uptime; docker ps --format "  {{.Names}} {{.Status
 # --- the lock: taken before the sync, released by one cleanup on every exit path ----------------
 # The take also creates the run directory. It returns its own verdict by exit status, in this one
 # call: 0 taken, 10 held (the owner on stdout), 11 the owner file could not be written, 12 the
-# directory could not be created; anything else (255: ssh failed) is "could not take the lock",
+# directory or its lock could not be created; anything else (255: ssh failed) is "could not take the lock",
 # which is neither "held" nor "free".
 EXCLUDES=""
 LOCK_TOKEN="$(hostname -s 2>/dev/null | tr -c 'A-Za-z0-9._-' '-')-$$-$(date +%s)"
@@ -290,8 +290,8 @@ case "$LOCK_STATUS" in
     } >&2
     exit 1
     ;;
-  11) echo "✗ took the lock on $HOST but could not write its owner file; the lock was removed. Retry." >&2; exit 1 ;;
-  12) echo "✗ could not create ~/$RUN_DIR on $HOST" >&2; exit 1 ;;
+  11) echo "✗ did not take the lock on $HOST: could not write its owner file. Retry." >&2; exit 1 ;;
+  12) echo "✗ could not create ~/$RUN_DIR or its lock on $HOST" >&2; exit 1 ;;
   *) echo "✗ could not take the lock on $HOST (status $LOCK_STATUS); not a held lock, the server did not answer as expected" >&2; exit 1 ;;
 esac
 # Armed only now: a run refused above never reaches this line, so it can never release another

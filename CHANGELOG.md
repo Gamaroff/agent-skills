@@ -6,6 +6,16 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Fixed
 
+- **Two `test:remote` runs can no longer hold one lock (bug 27).** `lockctl.sh` took the lock with
+  `mkdir`, trusting that only one caller can succeed. uutils coreutils' `mkdir` (Ubuntu 26.04: the LAN
+  server and the CI runner) can succeed for several at once, so two runs could both hold the lock and
+  CI's `lockctl take is atomic` test failed at random. The lock is now the `owner` file, made with
+  `ln`, which only one caller can win, and it is complete from the moment it exists. `release` and
+  `--unlock` remove that file and then the directory only if it is empty, so they do not delete a
+  lock taken while they clean up. A `.lock` directory with no `owner` file is now held by nobody, and
+  no longer blocks a run or `--prune-images`; it used to need removing by hand. The PreCompact hook's comments blamed the kernel for the same fault (bug 21); they
+  now name the `mkdir` program.
+
 - **One bounded spawn helper for wrappers whose command is a variable, and a guard that sees them
   (task 358).** Bug 26's guard matched only a literal `"git"` first argument, so a wrapper such as
   `makeExec(cmd, args)` — the shape of its real regression — was invisible to it, and wrappers were

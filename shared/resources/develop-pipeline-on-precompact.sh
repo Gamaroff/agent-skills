@@ -156,7 +156,7 @@ report_dangling_links() {
 # spellings, the host fired both in parallel, both passed a `[ -f "$LOCK" ]` check,
 # and every side-effect below was produced twice (report block, PR comment, issue
 # comment). The claim is exclusive: of N concurrent runs exactly one takes it (by `ln`,
-# see take_claim — `mkdir` is not exclusive on every kernel, bug.21), and every other run
+# see take_claim — not every `mkdir` is exclusive, bug.21), and every other run
 # fails to take it and takes the same noop path a stray re-fire takes. Claiming BEFORE
 # writing a snapshot keeps the loser side-effect-free.
 #
@@ -178,11 +178,12 @@ report_dangling_links() {
 # releases the claim only while it still holds this run's pid, so a run never frees a
 # claim another run holds.
 #
-# bug.21: the exclusivity is NOT `mkdir`'s. On the LAN server's kernel (WSL2 6.18.33.2,
-# ext4 and tmpfs) two concurrent `mkdir` calls of one name both return 0 — 264 of 300
-# races on ext4 — so a claim taken that way was taken twice and Test went red. `ln` of a
-# file that already holds this run's pid onto `$CLAIM_DIR/pid` is exclusive on every
-# kernel measured (0 of 300 doubles on both filesystems), and it publishes the pid in
+# bug.21: the exclusivity is NOT `mkdir`'s. With uutils coreutils (Ubuntu 26.04: the LAN
+# server and the CI runner) two concurrent `mkdir` calls of one name can both return 0 —
+# 264 of 300 races on ext4 — so a claim taken that way was taken twice and Test went red.
+# It is the program, not the kernel: GNU `mkdir` on the same host never did (bug.27). `ln`
+# of a file that already holds this run's pid onto `$CLAIM_DIR/pid` is exclusive with both
+# (0 of 300 doubles on every filesystem measured), and it publishes the pid in
 # the same step, so a reader never sees a claimed directory with no pid yet. `mkdir -p`
 # only makes the directory the claim lives in; it may succeed for many runs, and only
 # the one whose `ln` lands owns the claim. The directory and its `pid` file keep the
