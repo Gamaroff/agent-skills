@@ -564,21 +564,21 @@ None.
 **QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-11
-**Quality Score**: 80/100
+**Quality Score**: 90/100
 **Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.363.qa.2.colab-headless-test-and-agent-offload.md](./task.363.qa.2.colab-headless-test-and-agent-offload.md)
-- **Gate File**: [task.363.gate.2.colab-headless-test-and-agent-offload.yml](./task.363.gate.2.colab-headless-test-and-agent-offload.yml)
+- **Full Report**: [task.363.qa.3.colab-headless-test-and-agent-offload.md](./task.363.qa.3.colab-headless-test-and-agent-offload.md)
+- **Gate File**: [task.363.gate.3.colab-headless-test-and-agent-offload.yml](./task.363.gate.3.colab-headless-test-and-agent-offload.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 88
+- **Tests Executed**: 92
 - **Phases Verified**: 6/6
 - **Critical Issues**: 0
-- **NFR Status**: Security: CONCERNS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+- **NFR Status**: Security: CONCERNS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-Six of cycle 1's seven findings are closed. The refute pass found three medium bugs: gitignored files are sent when git cannot list them, one session can be created twice when its store file is spelled two ways, and a refused run can stop a shared session as it disconnects. Two low findings. No high findings.
+All five findings of cycle 2 are fixed. One new medium finding: gitignored files inside an untracked nested repository are sent. One new low finding: a replacement VM whose creation was cut off is reported as already stopped. No high findings.
 
 <!-- change-log-start -->
 ## Change Log
@@ -595,6 +595,8 @@ Six of cycle 1's seven findings are closed. The refute pass found three medium b
 | 2026-12-11 |         | QA findings fixed, 1 iteration; criterion 8 wording approved by the owner | qa-fix |
 | 2026-12-11 |         | QA gate CONCERNS (80/100) — 3 medium, 2 low findings | qa-task |
 | 2026-12-11 |         | QA findings fixed, 2 iterations | qa-fix |
+| 2026-12-11 |         | QA gate CONCERNS (90/100) — 1 medium, 1 low finding | qa-task |
+| 2026-12-11 |         | QA findings fixed, 3 iterations | qa-fix |
 <!-- change-log-end -->
 
 ---

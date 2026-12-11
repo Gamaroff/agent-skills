@@ -54,6 +54,16 @@ Fail before any rsync when the list cannot be built. Keep the list NUL-separated
 
 **Test** (red with either half reverted): `no gitignored file is sent, whatever its name, and nothing is sent when git cannot list them`. It uses the real `git` and `rsync`.
 
+### Iteration 2 (2026-12-11)
+
+**Reopened because**: git does not look inside a nested repository, so the files ignored there were not on the list, and they were sent.
+
+**Fix**: the rule is narrower now. A git repository inside this one is not sent at all, whether it is untracked or a submodule. This matches a CI checkout, and this repository has none of its own. `nested_repositories` finds them and `unsent_path_patterns` (was `ignored_path_patterns`) adds them to the list.
+
+**Effect on the LAN runner**: the same.
+
+**Test** (red with either kind left out): the test above, which now holds an untracked clone, one with an awkward name in a subfolder, and a tracked one.
+
 ## Status History
 
 | Date | Status | Changed By | Notes |
@@ -61,3 +71,6 @@ Fail before any rsync when the list cannot be built. Keep the list NUL-separated
 | 2026-12-11 | New | qa-task | Found in QA cycle 2 |
 | 2026-12-11 | In Progress | qa-fix | Root cause found |
 | 2026-12-11 | Ready for QA | qa-fix | Fixed, tests added and mutation-proven |
+| 2026-12-11 | Reopened | qa-task | task.363.qa.3: ignored files in an untracked nested repository are still sent (T363-C3-1) |
+| 2026-12-11 | In Progress | qa-fix | git does not look inside a nested repository |
+| 2026-12-11 | Ready for QA | qa-fix | Nested repositories are not sent; test extended and mutation-proven |

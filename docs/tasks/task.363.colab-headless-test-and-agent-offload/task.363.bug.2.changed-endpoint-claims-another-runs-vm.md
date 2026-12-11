@@ -4,7 +4,7 @@
 **Bug ID**: TASK-363-BUG-2
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer (code review CR-2)
 **Date Found**: 2026-12-11
 
@@ -83,3 +83,4 @@ Let one run at a time find or create a shared session, and claim a new VM only w
 | 2026-12-11 | Reopened | qa-task | Not fixed by task.363.qa.2.colab-headless-test-and-agent-offload.md: the name lock misses a second spelling of the store path (T363-C2-1), and a refused run's --rm connection stops the session (T363-C2-3) |
 | 2026-12-11 | In Progress | qa-fix | Root cause found |
 | 2026-12-11 | Ready for QA | qa-fix | Fixed, tests added and mutation-proven |
+| 2026-12-11 | Closed | qa-task | Verified by task.363.qa.3.colab-headless-test-and-agent-offload.md |

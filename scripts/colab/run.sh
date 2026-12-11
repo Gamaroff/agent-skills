@@ -185,8 +185,8 @@ CHILD=""
 WORK_DIR="" # the connection's log, and the two pipes of the VM lock
 MASTER_LOG=""
 
-# made_replacement — true when this run's connection made a VM: the CLI does that when the session it is
-# given has ended, and says so in the connection's log. That VM is this run's to stop.
+# made_replacement — true when this run's connection began to make a VM: the CLI does that when the
+# session it is given has ended, and says so in the connection's log. That VM is this run's to stop.
 made_replacement() { [ -n "$MASTER_LOG" ] && grep -qs "Creating runtime" "$MASTER_LOG"; }
 
 # remote_kill_suite — stop the suite on a VM that stays up. The pattern matches `timeout`, which
@@ -211,9 +211,9 @@ stop_session() {
       echo "  It may still use compute units. Stop it with: $STOP_CMD"
     } >&2
   fi
-  if [ "$CREATING" = 1 ] && [ "$rc" -ne 0 ]; then
+  if [ "$rc" -ne 0 ] && { [ "$CREATING" = 1 ] || made_replacement; }; then
     # A create cut off after the server assigned a VM but before the CLI stored its name leaves a VM
-    # that no name can stop.
+    # that no name can stop. The connection creates one too, in place of a session that has ended.
     {
       echo "⚠ the session was not created cleanly. A session listed below as [?] may be the one this run"
       echo "  asked for; stop it by its endpoint: colab stop -s ENDPOINT"

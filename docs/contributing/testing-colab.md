@@ -56,7 +56,7 @@ The whole tree goes to a Google VM, so check this list before the first run:
 - Untracked files that git does not ignore.
 - **All of `.git`**: every local branch and commit, including ones you never pushed.
 
-Gitignored paths, `.env` and `.secrets/` are not sent, and when git cannot list the ignored paths the run stops before it sends anything. Nothing is read back but the output. The VM's disk is discarded when it stops.
+Gitignored paths, `.env` and `.secrets/` are not sent, and when git cannot list the ignored paths the run stops before it sends anything. A git repository inside this one (a clone, a worktree or a submodule) is not sent at all. Nothing is read back but the output. The VM's disk is discarded when it stops.
 
 ## Which VM a run uses, and who stops it
 

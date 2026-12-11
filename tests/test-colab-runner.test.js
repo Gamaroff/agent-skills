@@ -119,7 +119,9 @@ if [ "$master" = 1 ]; then
   # The CLI's --proxy-mode creates a session that does not exist: STUB_RECREATE=NAME imitates it.
   if [ -n "\${STUB_RECREATE:-}" ]; then
     echo "[colab] Creating runtime '$STUB_RECREATE'..." >&2
-    echo "$STUB_RECREATE ep-recreated" >"${store}/default"
+    # STUB_RECREATE_CUT: the connection ended after the server made the VM and before it had a name.
+    name="$STUB_RECREATE"; [ -z "\${STUB_RECREATE_CUT:-}" ] || name="?"
+    echo "$name ep-recreated" >"${store}/default"
   fi
   # STUB_REPLACED=NAME: someone else made a VM under the name meanwhile, so the CLI creates nothing.
   [ -z "\${STUB_REPLACED:-}" ] || echo "$STUB_REPLACED ep-of-another-run" >"${store}/default"
@@ -736,6 +738,22 @@ test("a VM the CLI made in place of an expired session is stopped, however the r
   }
 });
 
+test("a replacement VM that never got its name is listed with how to stop it, and only then", (t) => {
+  const go = (env) => {
+    const world = makeWorld(t);
+    seed(world, "mine");
+    return runIn(world, ["--session", "mine"], {
+      STUB_RECREATE: "mine",
+      ...env,
+    });
+  };
+  const cut = go({ STUB_RECREATE_CUT: "1", STUB_MASTER_STATUS: "124" });
+  assert.equal(cut.status, 1);
+  assert.match(cut.stderr, /not created cleanly/);
+  assert.match(cut.stderr, /\[\?\] ep-recreated/);
+  assert.doesNotMatch(go({}).stderr, /not created cleanly/);
+});
+
 test("the same ends on an attached session that did not expire leave it running", (t) => {
   for (const env of [
     { STUB_SIGNAL_CONNECT: "TERM" },
@@ -890,6 +908,14 @@ test("no gitignored file is sent, whatever its name, and nothing is sent when gi
   );
   for (const f of [...ignored, "data[1]", ...kept]) write(f);
   git("add", "data1", ".gitignore");
+  // git does not look inside a nested repository, so what it ignores there cannot be listed.
+  for (const nested of ["nested", "deep/new[1]\nrepo", "tracked repo"]) {
+    git("init", "-q", nested);
+    write(`${nested}/in/secret.key`);
+    write(`${nested}/ordinary.txt`);
+  }
+  const id = "1".repeat(40);
+  git("update-index", "--add", "--cacheinfo", `160000,${id},tracked repo`);
 
   const sync = () => {
     const dest = tmp(t, "colab-runner-dest-");
