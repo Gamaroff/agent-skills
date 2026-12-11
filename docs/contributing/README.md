@@ -12,6 +12,7 @@ How to author, package, validate, and release skills for this library.
 - [Evals](./evals/README.md) — four-layer test suite, drivers, live tracker scenarios
 - [Releases](./releases.md) — versioning, release checklist, publishing
 - [Running tests on the LAN server](./testing-remote.md) — `npm run test:remote`: run the suite on the shared server instead of the laptop
+- [Running tests on Google Colab](./testing-colab.md) — `npm run test:colab`: the same, on a throwaway cloud VM, when the LAN server is not available
 - [Traps](./traps.md) — repo-specific things that cost time: shell functions, symlinks, generated trees, CI quirks
 
 ## See also

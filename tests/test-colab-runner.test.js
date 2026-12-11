@@ -1,0 +1,927 @@
+"use strict";
+/**
+ * Offline guard for scripts/colab/ (task.363): run.sh, colab-lib.sh and bootstrap.sh.
+ *
+ * `colab`, `ssh`, `rsync` and every privileged binary are stubs first on PATH, so nothing touches the
+ * network, a Colab account or this machine's system directories. Behaviour is asserted from the
+ * stubs' call log, the runner's exit status and what the generated scripts do when run, never from
+ * source text.
+ *
+ * The `colab` stub keeps a session store per --config file, as the CLI does, so "which session exists
+ * now" is state a test can read back rather than a canned answer.
+ *
+ * Run: node --test tests/test-colab-runner.test.js
+ */
+
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const assert = require("node:assert/strict");
+const test = require("node:test");
+const { spawnSync } = require("child_process");
+const { pathToFileURL } = require("node:url");
+
+// The spawn timeout is the shared budget (tests/test-harness-concurrency.test.js fails on a literal).
+let budget;
+test.before(async () => {
+  const { spawnBudget } = await import(
+    pathToFileURL(
+      path.join(__dirname, "..", "shared", "resources", "spawn-budget.mjs"),
+    ).href
+  );
+  budget = spawnBudget("TEST_COLAB_RUNNER");
+});
+
+const REPO_ROOT = path.resolve(__dirname, "..");
+const RUNNER = path.join(REPO_ROOT, "scripts", "colab", "run.sh");
+const BOOTSTRAP = path.join(REPO_ROOT, "scripts", "colab", "bootstrap.sh");
+const ED25519 = "ssh-ed25519 AAAAC3Nza test@test\n";
+
+function tmp(t, prefix = "colab-runner-") {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+function script(file, body) {
+  fs.writeFileSync(file, `#!/usr/bin/env bash\n${body}`, { mode: 0o755 });
+}
+
+/** A call is logged as tool, then each argument, separated by 0x1f: a space inside one survives. */
+const LOG_FN = (log) =>
+  `log() { local IFS=$'\\x1f'; printf '%s\\n' "$*" >>"${log}"; }\n`;
+
+/**
+ * bin/ holds the stubs, home/ a HOME with an ed25519 key, store/ the colab stub's sessions.
+ * The runner is the stubs' grandparent (runner -> timeout -> stub), which is how they signal it.
+ */
+function makeWorld(t) {
+  const root = tmp(t);
+  const bin = path.join(root, "bin");
+  const home = path.join(root, "home");
+  const store = path.join(root, "store");
+  for (const d of [bin, path.join(home, ".ssh"), store])
+    fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(home, ".ssh", "id_ed25519"), "key\n");
+  fs.writeFileSync(path.join(home, ".ssh", "id_ed25519.pub"), ED25519);
+  const log = path.join(root, "calls.log");
+  fs.writeFileSync(log, "");
+
+  script(
+    path.join(bin, "colab"),
+    `${LOG_FN(log)}log colab "$@"
+db="${store}/default"
+if [ "$1" = --config ]; then db="${store}/$(basename "$2")"; shift 2; fi
+touch "$db"
+cmd="$1"; shift
+name=""
+while [ $# -gt 0 ]; do case "$1" in -s) name="$2"; shift 2 ;; *) shift ;; esac; done
+case "$cmd" in
+  whoami) echo "someone@example.com"; exit "\${STUB_WHOAMI_STATUS:-0}" ;;
+  sessions)
+    n=$(($(cat "$db.reads" 2>/dev/null || echo 0) + 1)); echo "$n" >"$db.reads"
+    # STUB_EXPIRE_AT=N: the store is empty from the Nth read on.
+    if [ -n "\${STUB_EXPIRE_AT:-}" ] && [ "$n" -ge "$STUB_EXPIRE_AT" ]; then : >"$db"; fi
+    [ -s "$db" ] || { echo "[colab] No active sessions found on server."; exit 0; }
+    while read -r s ep; do echo "[$s] $ep | Hardware: CPU | Shape: STANDARD | Variant: DEFAULT"; done <"$db" ;;
+  new)
+    if [ -n "\${STUB_SIGNAL_NEW:-}" ]; then kill -"$STUB_SIGNAL_NEW" "$(ps -o ppid= -p "$PPID" | tr -d ' ')"; sleep 0.3; fi
+    if [ "\${STUB_NEW_STATUS:-0}" -ne 0 ]; then echo "? ep-orphan" >>"$db"; exit "$STUB_NEW_STATUS"; fi
+    echo "$name ep-new-$$" >>"$db"; echo "[colab] Session READY." ;;
+  stop)
+    [ "\${STUB_STOP_STATUS:-0}" -eq 0 ] || { echo "[colab] backend error" >&2; exit "$STUB_STOP_STATUS"; }
+    grep -q "^$name " "$db" || { echo "[colab] Session '$name' not found." >&2; exit 1; }
+    grep -v "^$name " "$db" >"$db.next"; mv "$db.next" "$db" ;;
+esac
+exit 0
+`,
+  );
+
+  script(
+    path.join(bin, "ssh"),
+    `${LOG_FN(log)}log ssh "$@"
+sock=""; master=0
+for a in "$@"; do case "$a" in ControlPath=*) sock="\${a#ControlPath=}" ;; -M) master=1 ;; esac; done
+if [ "$master" = 1 ]; then
+  # The CLI's --proxy-mode creates a session that does not exist: STUB_RECREATE=NAME imitates it.
+  [ -z "\${STUB_RECREATE:-}" ] || echo "$STUB_RECREATE ep-recreated" >"${store}/default"
+  [ "\${STUB_MASTER_STATUS:-0}" -eq 0 ] || { echo "kex_exchange_identification" >&2; exit "$STUB_MASTER_STATUS"; }
+  : >"$sock"; exit 0
+fi
+case "$*" in
+  *"-O exit"*) rm -f "$sock"; exit 0 ;;
+  *"pkill -TERM"*) exit 0 ;;
+  *"pgrep -u"*) exit "\${STUB_BUSY_STATUS:-1}" ;;
+  *"bash -s"*)
+    cat >"${root}/stdin.$$"
+    if grep -q '^BOOTSTRAP_SCHEMA_VERSION=' "${root}/stdin.$$"; then log bootstrap; exit "\${STUB_BOOTSTRAP_STATUS:-0}"; fi
+    mv "${root}/stdin.$$" "${root}/suite.sh"; log suite
+    if [ -n "\${STUB_SIGNAL_SUITE:-}" ]; then
+      trap 'log suite-terminated; exit 143' TERM
+      kill -"$STUB_SIGNAL_SUITE" "$(ps -o ppid= -p "$PPID" | tr -d ' ')"
+      sleep 5 >/dev/null 2>&1 &
+      wait $!
+      log suite-ran-to-the-end
+    fi
+    exit "\${STUB_RUN_STATUS:-0}" ;;
+esac
+exit 0
+`,
+  );
+  script(path.join(bin, "rsync"), `${LOG_FN(log)}log rsync "$@"\nexit 0\n`);
+  script(
+    path.join(bin, "npm"),
+    `${LOG_FN(log)}log npm "$@"\nexit "\${STUB_NPM_STATUS:-0}"\n`,
+  );
+
+  const read = () =>
+    fs
+      .readFileSync(log, "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .map((l) => l.split("\x1f"));
+  return { root, bin, home, store, log, read };
+}
+
+/** This process's environment without the variables the runner reads. */
+function baseEnv(world) {
+  const { TEST_LOCAL: _local, INIT_CWD: _cwd, ...rest } = process.env;
+  return {
+    ...rest,
+    HOME: world.home,
+    PATH: `${world.bin}:${process.env.PATH}`,
+  };
+}
+
+/** Run the runner in `world`; `calls` holds only what this run logged. */
+function runIn(world, args, env = {}, runner = RUNNER) {
+  fs.writeFileSync(world.log, "");
+  const res = spawnSync("bash", [runner, ...args], {
+    cwd: path.resolve(path.dirname(runner), "..", ".."),
+    encoding: "utf8",
+    timeout: budget.timeoutMs,
+    env: { ...baseEnv(world), ...env },
+  });
+  return { ...res, calls: world.read(), world };
+}
+
+const run = (t, args, env) => runIn(makeWorld(t), args, env);
+
+const seed = (world, name, store = "default") =>
+  fs.writeFileSync(path.join(world.store, store), `${name} ep-1\n`);
+const colabCalls = (r, sub) =>
+  r.calls.filter((c) => c[0] === "colab" && c.includes(sub));
+const sshCalls = (r) => r.calls.filter((c) => c[0] === "ssh");
+const masterCalls = (r) => sshCalls(r).filter((c) => c.includes("-M"));
+const has = (r, tool) => r.calls.some((c) => c[0] === tool);
+const option = (call, name) => {
+  const hit = call.find((a) => a.startsWith(`${name}=`));
+  return hit && hit.slice(name.length + 1);
+};
+const sessionOf = (call) => call[call.indexOf("-s") + 1];
+/** The order of the steps that matter, from the call log. */
+const steps = (r) =>
+  r.calls.flatMap((c) => {
+    if (c[0] === "colab")
+      return c.includes("new") ? ["new"] : c.includes("stop") ? ["stop"] : [];
+    if (c[0] === "ssh") return c.includes("-M") ? ["connect"] : [];
+    return ["bootstrap", "suite"].includes(c[0]) ? [c[0]] : [];
+  });
+
+/** The argv a shell makes of the master's ProxyCommand, after ssh's own %% expansion. */
+function proxyArgv(call) {
+  const cmd = option(call, "ProxyCommand").replaceAll("%%", "%");
+  const r = spawnSync("bash", ["-c", `printf '%s\\n' ${cmd}`], {
+    encoding: "utf8",
+  });
+  return r.stdout.split("\n").filter(Boolean);
+}
+
+// --- arguments ----------------------------------------------------------------------------------
+
+test("bad arguments exit 2 before any colab, ssh or rsync call", (t) => {
+  for (const args of [
+    ["--run", "x;y"],
+    ["--run", ""],
+    ["--run", "a b"],
+    ["--run", "$(id)"],
+    ["--run", "-bad"],
+    ["--run"],
+    ["--session", "../bad"],
+    ["--session", "-x"],
+    ["--session"],
+    ["--keep", "--stop"],
+    ["--timeout-min", "0"],
+    ["--timeout-min", "00"],
+    ["--timeout-min", "abc"],
+    ["--timeout-min", "10000"],
+    ["--timeout-min"],
+    ["--gpu", "T4;x"],
+    ["--gpu"],
+    ["--colab-config"],
+    ["--identity"],
+    ["--nope"],
+  ]) {
+    const r = run(t, args);
+    assert.equal(
+      r.status,
+      2,
+      `${args.join(" ")}: got ${r.status}: ${r.stderr}`,
+    );
+    assert.deepEqual(r.calls, [], `${args.join(" ")} must call nothing`);
+  }
+});
+
+test("--help prints the whole header and calls nothing", (t) => {
+  const r = run(t, ["--help"]);
+  assert.equal(r.status, 0);
+  for (const o of ["--keep", "--stop", "--colab-config", "--high-mem"])
+    assert.ok(r.stdout.includes(o), `--help must name ${o}`);
+  assert.deepEqual(r.calls, []);
+});
+
+test("the limit defaults to 30m, or 75m with ci; a leading zero is decimal and a flag wins", (t) => {
+  const limitOf = (...args) => {
+    const r = run(t, args);
+    assert.equal(r.status, 0, r.stderr);
+    const suite = fs.readFileSync(path.join(r.world.root, "suite.sh"), "utf8");
+    return suite.match(/timeout -k 30s (\d+)m /)[1];
+  };
+  assert.equal(limitOf(), "30");
+  assert.equal(limitOf("--run", "ci"), "75");
+  assert.equal(limitOf("--run", "lint", "--run", "ci"), "75");
+  assert.equal(limitOf("--run", "ci", "--timeout-min", "20"), "20");
+  assert.equal(limitOf("--timeout-min", "08"), "8");
+});
+
+// --- preflight ----------------------------------------------------------------------------------
+
+test("only an RSA key, no key, or an RSA --identity exits 2 naming ssh-keygen, before any VM", (t) => {
+  const world = makeWorld(t);
+  const ssh = path.join(world.home, ".ssh");
+  for (const f of fs.readdirSync(ssh)) fs.rmSync(path.join(ssh, f));
+  const none = runIn(world, []);
+  fs.writeFileSync(path.join(ssh, "id_rsa"), "key\n");
+  fs.writeFileSync(path.join(ssh, "id_rsa.pub"), "ssh-rsa AAAA x\n");
+  const rsaOnly = runIn(world, []);
+  const rsaNamed = runIn(world, ["--identity", path.join(ssh, "id_rsa")]);
+  for (const r of [none, rsaOnly, rsaNamed]) {
+    assert.equal(r.status, 2, r.stderr);
+    assert.match(r.stderr, /ssh-keygen -t ed25519/);
+    assert.deepEqual(r.calls, []);
+  }
+});
+
+test("a missing colab CLI exits 2, names it, and never runs locally", (t) => {
+  const world = makeWorld(t);
+  fs.rmSync(path.join(world.bin, "colab"));
+  // Only system directories after the stubs: a developer's own colab lives elsewhere on PATH.
+  const r = runIn(world, [], { PATH: `${world.bin}:/usr/bin:/bin` });
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /'colab' is not installed/);
+  assert.deepEqual(r.calls, []);
+});
+
+test("a failing `colab whoami` exits 1 before any VM, though `colab sessions` exits 0", (t) => {
+  const r = run(t, [], { STUB_WHOAMI_STATUS: "1" });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /not signed in/);
+  assert.match(r.stderr, /TEST_LOCAL=1/);
+  assert.equal(colabCalls(r, "new").length, 0);
+  assert.ok(!has(r, "ssh") && !has(r, "npm"));
+  assert.doesNotMatch(
+    r.stdout + r.stderr,
+    /someone@example\.com/,
+    "the account's address is never printed",
+  );
+});
+
+test("TEST_LOCAL=1 runs each script here, stops at the first failure, and never calls colab or ssh", (t) => {
+  const args = ["--run", "a", "--run", "b"];
+  const ok = run(t, args, { TEST_LOCAL: "1" });
+  assert.equal(ok.status, 0);
+  assert.deepEqual(ok.calls, [
+    ["npm", "run", "a"],
+    ["npm", "run", "b"],
+  ]);
+  const red = run(t, args, { TEST_LOCAL: "1", STUB_NPM_STATUS: "3" });
+  assert.equal(red.status, 3);
+  assert.deepEqual(red.calls, [["npm", "run", "a"]]);
+});
+
+// --- lifecycle ----------------------------------------------------------------------------------
+
+test("a plain run creates a VM, runs the suite, stops the VM and exits with the suite's status", (t) => {
+  for (const status of [0, 1, 3, 124, 255]) {
+    const r = run(t, [], { STUB_RUN_STATUS: String(status) });
+    assert.equal(r.status, status, `suite status ${status}: ${r.stderr}`);
+    assert.deepEqual(
+      steps(r),
+      ["new", "connect", "bootstrap", "suite", "stop"],
+      `suite status ${status}`,
+    );
+    const name = sessionOf(colabCalls(r, "new")[0]);
+    assert.equal(sessionOf(colabCalls(r, "stop")[0]), name);
+    assert.equal(
+      fs.readFileSync(path.join(r.world.store, "default"), "utf8"),
+      "",
+      "no session is left",
+    );
+    const socket = option(masterCalls(r)[0], "ControlPath");
+    assert.ok(!fs.existsSync(socket), "the connection is closed");
+  }
+});
+
+test("the tree is synced after the bootstrap and before the suite", (t) => {
+  const r = run(t, []);
+  const order = r.calls
+    .map((c) => c[0])
+    .filter((c) => ["bootstrap", "rsync", "suite"].includes(c));
+  assert.equal(order[0], "bootstrap");
+  assert.equal(order.at(-1), "suite");
+  assert.ok(order.filter((c) => c === "rsync").length >= 2, "tree and .git");
+});
+
+test("--keep leaves the VM running and says how to stop it; the next --keep run finds it", (t) => {
+  const world = makeWorld(t);
+  const first = runIn(world, ["--keep"]);
+  assert.equal(first.status, 0, first.stderr);
+  assert.equal(colabCalls(first, "stop").length, 0);
+  const name = sessionOf(colabCalls(first, "new")[0]);
+  assert.ok(first.stderr.includes(`colab stop -s ${name}`), first.stderr);
+
+  const second = runIn(world, ["--keep"], { STUB_RUN_STATUS: "1" });
+  assert.equal(second.status, 1);
+  assert.equal(colabCalls(second, "new").length, 0, "attached, not created");
+  assert.equal(colabCalls(second, "stop").length, 0);
+  assert.equal(proxyArgv(masterCalls(second)[0]).includes(name), true);
+});
+
+test("a run that ends early and leaves its VM running says how to stop it", (t) => {
+  for (const env of [
+    { STUB_BOOTSTRAP_STATUS: "1" },
+    { STUB_MASTER_STATUS: "255" },
+    { STUB_SIGNAL_SUITE: "TERM" },
+  ]) {
+    const r = run(t, ["--keep"], env);
+    const why = `${JSON.stringify(env)}: ${r.stderr}`;
+    assert.notEqual(r.status, 0, why);
+    assert.equal(colabCalls(r, "stop").length, 0, why);
+    const name = sessionOf(colabCalls(r, "new")[0]);
+    assert.ok(r.stderr.includes(`colab stop -s ${name}`), why);
+  }
+  const plain = run(t, []);
+  assert.doesNotMatch(plain.stderr, /still running/, "a stopped VM is not");
+});
+
+test("an existing session is not created, and is stopped only with --stop", (t) => {
+  for (const status of ["0", "1"]) {
+    const world = makeWorld(t);
+    seed(world, "mine");
+    const left = runIn(world, ["--session", "mine"], {
+      STUB_RUN_STATUS: status,
+    });
+    assert.equal(left.status, Number(status), left.stderr);
+    assert.deepEqual(steps(left), ["connect", "bootstrap", "suite"]);
+
+    const stopped = runIn(world, ["--session", "mine", "--stop"], {
+      STUB_RUN_STATUS: status,
+    });
+    assert.equal(stopped.status, Number(status));
+    assert.deepEqual(steps(stopped), ["connect", "bootstrap", "suite", "stop"]);
+  }
+});
+
+test("a session name must match exactly: another one that contains it is not used", (t) => {
+  const world = makeWorld(t);
+  seed(world, "mine-2");
+  const r = runIn(world, ["--session", "mine"]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(colabCalls(r, "new").length, 1);
+  assert.match(
+    fs.readFileSync(path.join(world.store, "default"), "utf8"),
+    /^mine-2 ep-1\n$/,
+    "the other session is untouched",
+  );
+});
+
+test("two plain runs use different sessions, two --keep runs the same one, and --rm is for the plain run only", (t) => {
+  const go = (args) => {
+    const r = run(t, args);
+    assert.equal(r.status, 0, r.stderr);
+    return {
+      name: sessionOf(colabCalls(r, "new")[0]),
+      rm: proxyArgv(masterCalls(r)[0]).includes("--rm"),
+    };
+  };
+  const [a, b] = [go([]), go([])];
+  const [k, l] = [go(["--keep"]), go(["--keep"])];
+  assert.notEqual(a.name, b.name);
+  assert.equal(k.name, l.name);
+  assert.deepEqual([a.rm, b.rm, k.rm, l.rm], [true, true, false, false]);
+
+  const world = makeWorld(t);
+  seed(world, "mine");
+  const attached = runIn(world, ["--session", "mine", "--stop"]);
+  assert.ok(!proxyArgv(masterCalls(attached)[0]).includes("--rm"));
+});
+
+test("a TERM or Ctrl-C while `colab new` is running still stops the VM it made", (t) => {
+  for (const sig of ["TERM", "INT"])
+    for (const args of [[], ["--keep"]]) {
+      const r = run(t, args, { STUB_SIGNAL_NEW: sig });
+      assert.equal(r.status, 130, `${sig}: ${r.stderr}`);
+      assert.deepEqual(steps(r), ["new", "stop"], `${sig} ${args}`);
+      assert.equal(
+        sessionOf(colabCalls(r, "stop")[0]),
+        sessionOf(colabCalls(r, "new")[0]),
+      );
+      assert.doesNotMatch(r.stderr, /not created cleanly/);
+    }
+});
+
+test("a failed create exits 1, and lists sessions so one with no name can be found", (t) => {
+  const r = run(t, [], { STUB_NEW_STATUS: "1" });
+  assert.equal(r.status, 1);
+  assert.ok(!has(r, "ssh"));
+  assert.equal(colabCalls(r, "stop").length, 1);
+  assert.match(r.stderr, /\[\?\] ep-orphan/);
+});
+
+test("a signal during the suite ends it at once: a plain VM is stopped, a kept one has its suite killed", (t) => {
+  const killed = (r) => sshCalls(r).filter((c) => /pkill -TERM/.test(c.at(-1)));
+  const plain = run(t, [], { STUB_SIGNAL_SUITE: "TERM" });
+  assert.equal(plain.status, 130, plain.stderr);
+  assert.equal(colabCalls(plain, "stop").length, 1);
+  assert.ok(!has(plain, "suite-ran-to-the-end"), "no waiting for the suite");
+
+  const kept = run(t, ["--keep"], { STUB_SIGNAL_SUITE: "TERM" });
+  assert.equal(kept.status, 130);
+  assert.equal(colabCalls(kept, "stop").length, 0);
+  assert.equal(killed(kept).length, 1);
+  assert.ok(!has(kept, "suite-ran-to-the-end"));
+});
+
+test("on a kept VM the limit kills the suite, and a dropped connection says it may still run", (t) => {
+  const pkills = (r) =>
+    sshCalls(r).filter((c) => /pkill -TERM/.test(c.at(-1))).length;
+  const limit = run(t, ["--keep"], { STUB_RUN_STATUS: "124" });
+  assert.equal(limit.status, 124);
+  assert.equal(pkills(limit), 1);
+  const dropped = run(t, ["--keep"], { STUB_RUN_STATUS: "255" });
+  assert.equal(dropped.status, 255);
+  assert.equal(pkills(dropped), 0);
+  assert.match(dropped.stderr, /may keep running/);
+  const red = run(t, ["--keep"], { STUB_RUN_STATUS: "1" });
+  assert.equal(pkills(red), 0, "an ordinary failure has nothing to kill");
+});
+
+test("a failed `colab stop` is reported with the command to run, and keeps the run's status", (t) => {
+  for (const status of ["0", "1"]) {
+    const r = run(t, [], { STUB_STOP_STATUS: "1", STUB_RUN_STATUS: status });
+    assert.equal(r.status, Number(status));
+    const name = sessionOf(colabCalls(r, "new")[0]);
+    assert.ok(r.stderr.includes(`colab stop -s ${name}`), r.stderr);
+  }
+});
+
+test("a failed bootstrap or connection exits 1 without a suite, and still stops the VM", (t) => {
+  for (const env of [
+    { STUB_BOOTSTRAP_STATUS: "1" },
+    { STUB_MASTER_STATUS: "255" },
+  ]) {
+    const r = run(t, [], env);
+    assert.equal(r.status, 1, r.stderr);
+    assert.ok(!has(r, "suite") && !has(r, "rsync"));
+    assert.equal(colabCalls(r, "stop").length, 1);
+  }
+});
+
+// --- overlap and expiry ---------------------------------------------------------------------------
+
+test("a busy session exits 1 before any sync, and --stop does not take it from the other run", (t) => {
+  for (const extra of [[], ["--stop"]]) {
+    const world = makeWorld(t);
+    seed(world, "mine");
+    const r = runIn(world, ["--session", "mine", ...extra], {
+      STUB_BUSY_STATUS: "0",
+    });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /already running/);
+    assert.doesNotMatch(
+      r.stderr,
+      /colab stop/,
+      "a stop command here would end the other run",
+    );
+    assert.ok(!has(r, "rsync") && !has(r, "bootstrap") && !has(r, "suite"));
+    assert.equal(colabCalls(r, "stop").length, 0);
+  }
+});
+
+test("a busy check that cannot answer is not read as idle", (t) => {
+  const world = makeWorld(t);
+  seed(world, "mine");
+  const r = runIn(world, ["--session", "mine"], { STUB_BUSY_STATUS: "255" });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /could not check/);
+  assert.ok(!has(r, "rsync"));
+});
+
+test("a suite that started during this run's sync exits 1, and --stop leaves that VM alone", (t) => {
+  const world = makeWorld(t);
+  seed(world, "mine");
+  const r = runIn(world, ["--session", "mine", "--stop"], {
+    STUB_RUN_STATUS: "75",
+  });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /another suite is running/);
+  assert.equal(colabCalls(r, "stop").length, 0);
+});
+
+test("an attached session that is gone at connect time exits 1 without connecting", (t) => {
+  const world = makeWorld(t);
+  seed(world, "mine");
+  const r = runIn(world, ["--session", "mine"], { STUB_EXPIRE_AT: "2" });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /has ended/);
+  assert.deepEqual(steps(r), []);
+});
+
+test("a VM the CLI made in place of an expired session is stopped, whether or not the connection opened", (t) => {
+  for (const status of ["0", "255"]) {
+    const world = makeWorld(t);
+    seed(world, "mine");
+    const r = runIn(world, ["--session", "mine"], {
+      STUB_RECREATE: "mine",
+      STUB_MASTER_STATUS: status,
+    });
+    assert.equal(r.status, 1);
+    assert.deepEqual(steps(r), ["connect", "stop"]);
+    assert.equal(
+      fs.readFileSync(path.join(world.store, "default"), "utf8"),
+      "",
+    );
+  }
+});
+
+// --- connection ---------------------------------------------------------------------------------
+
+test("exactly one ssh call can reach colab; every other ssh and rsync only uses its socket", (t) => {
+  for (const args of [[], ["--keep"], ["--session", "mine"]]) {
+    const world = makeWorld(t);
+    seed(world, "mine");
+    const r = runIn(world, args);
+    assert.equal(r.status, 0, r.stderr);
+    const proxies = sshCalls(r).filter((c) =>
+      /colab/.test(option(c, "ProxyCommand")),
+    );
+    assert.equal(proxies.length, 1);
+    assert.deepEqual(proxies, masterCalls(r));
+    const socket = option(proxies[0], "ControlPath");
+    assert.ok(socket.length < 100 && !/[\s%]/.test(socket), socket);
+    const clients = sshCalls(r).filter((c) => !c.includes("-M"));
+    assert.ok(clients.length >= 2);
+    for (const c of clients) {
+      assert.equal(option(c, "ProxyCommand"), "false");
+      assert.equal(option(c, "ControlMaster"), "no");
+      assert.equal(option(c, "ControlPath"), socket);
+    }
+    const syncs = r.calls.filter((c) => c[0] === "rsync");
+    assert.ok(syncs.length >= 2);
+    for (const c of syncs) {
+      const rsh = c[c.indexOf("-e") + 1].split(" ");
+      assert.equal(option(rsh, "ProxyCommand"), "false");
+      assert.equal(option(rsh, "ControlPath"), socket);
+    }
+  }
+});
+
+test("--identity goes to ssh itself as well as to colab, as the private key", (t) => {
+  const world = makeWorld(t);
+  const key = path.join(world.root, "my key");
+  fs.writeFileSync(key, "key\n");
+  fs.writeFileSync(`${key}.pub`, ED25519);
+  for (const given of [key, `${key}.pub`]) {
+    const [master] = masterCalls(runIn(world, ["--identity", given]));
+    assert.equal(master[master.indexOf("-i") + 1], key);
+    assert.equal(option(master, "IdentitiesOnly"), "yes");
+    const proxy = proxyArgv(master);
+    assert.equal(proxy[proxy.indexOf("-i") + 1], key);
+  }
+});
+
+test("--colab-config reaches every session call and the ProxyCommand intact, and isolates parallel runs", (t) => {
+  const world = makeWorld(t);
+  const configs = ["run a 100%.json", "run b.json"].map((f) =>
+    path.join(world.root, f),
+  );
+  seed(world, "mine");
+  const sockets = configs.map((config, i) => {
+    const r = runIn(world, [
+      "--colab-config",
+      config,
+      "--session",
+      `s${i}`,
+      "--run",
+      "eval:all",
+    ]);
+    assert.equal(r.status, 0, r.stderr);
+    for (const sub of ["sessions", "new", "stop"]) {
+      const calls = colabCalls(r, sub);
+      assert.ok(calls.length > 0, sub);
+      for (const c of calls)
+        assert.deepEqual(c.slice(1, 3), ["--config", config]);
+    }
+    const proxy = proxyArgv(masterCalls(r)[0]);
+    assert.deepEqual(proxy.slice(0, 3), ["colab", "--config", config]);
+    assert.equal(proxy[proxy.indexOf("-s") + 1], `s${i}`);
+    return option(masterCalls(r)[0], "ControlPath");
+  });
+  assert.notEqual(sockets[0], sockets[1]);
+  assert.equal(
+    fs.readFileSync(path.join(world.store, "default"), "utf8"),
+    "mine ep-1\n",
+    "the default store is untouched",
+  );
+});
+
+test("--gpu and --high-mem go to `colab new`, and are ignored with a warning on an existing session", (t) => {
+  const args = ["--gpu", "T4", "--high-mem", "--session", "mine"];
+  const created = run(t, args);
+  const call = colabCalls(created, "new")[0];
+  assert.deepEqual(call.slice(-3), ["--gpu", "T4", "--high-mem"]);
+  const world = makeWorld(t);
+  seed(world, "mine");
+  const attached = runIn(world, args);
+  assert.equal(attached.status, 0);
+  assert.match(attached.stderr, /ignored/);
+});
+
+// --- what travels ---------------------------------------------------------------------------------
+
+test("from a linked worktree the VM gets a real .git with this worktree's HEAD and index", (t) => {
+  const world = makeWorld(t);
+  const repo = tmp(t, "colab-runner-repo-");
+  for (const dir of ["colab", "lib", "remote-test"])
+    fs.cpSync(
+      path.join(REPO_ROOT, "scripts", dir),
+      path.join(repo, "scripts", dir),
+      { recursive: true },
+    );
+  const git = (cwd, ...a) => {
+    const r = spawnSync(
+      "git",
+      [
+        "-c",
+        "user.email=t@t",
+        "-c",
+        "user.name=t",
+        "-c",
+        "commit.gpgsign=false",
+        ...a,
+      ],
+      { maxBuffer: 256 * 1024 * 1024, cwd, encoding: "utf8" },
+    );
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout.trim();
+  };
+  git(repo, "init", "-q", "-b", "main");
+  git(repo, "add", "-A");
+  git(repo, "commit", "-q", "-m", "init");
+  const first = git(repo, "rev-parse", "HEAD");
+  git(repo, "commit", "-q", "--allow-empty", "-m", "main moves on");
+  const wt = path.join(tmp(t, "colab-runner-wt-"), "wt");
+  git(repo, "worktree", "add", "-q", "--detach", wt, first);
+
+  // rsync is the real one here, with a directory standing in for the VM.
+  const vm = path.join(world.root, "vm");
+  const real = spawnSync("sh", ["-c", "command -v rsync"], {
+    encoding: "utf8",
+  }).stdout.trim();
+  assert.ok(real, "the real rsync is needed to read the sync back");
+  script(
+    path.join(world.bin, "rsync"),
+    `args=("$@"); last=$((\${#args[@]} - 1))
+dest="${vm}/\${args[$last]#*:}"; mkdir -p "$dest"; args[$last]="$dest"
+exec "${real}" "\${args[@]}"
+`,
+  );
+  const r = runIn(world, [], {}, path.join(wt, "scripts", "colab", "run.sh"));
+  assert.equal(r.status, 0, r.stderr);
+  const content = path.join(vm, "content");
+  const [dir] = fs.readdirSync(content);
+  assert.match(dir, /^agent-skills-test-/);
+  const tree = path.join(content, dir);
+  assert.ok(fs.existsSync(path.join(tree, "scripts", "colab", "run.sh")));
+  assert.ok(fs.existsSync(path.join(tree, ".git", "index")));
+  assert.ok(!fs.existsSync(path.join(tree, ".git", "worktrees")));
+  assert.equal(git(tree, "rev-parse", "HEAD"), first);
+});
+
+test("the suite script runs npm in the synced tree as colabrunner, bounds its workers, and returns npm's status", (t) => {
+  const r = run(t, ["--run", "a", "--run", "b"]);
+  const recorded = fs.readFileSync(path.join(r.world.root, "suite.sh"), "utf8");
+  const tree = tmp(t, "colab-runner-tree-");
+  fs.mkdirSync(path.join(tree, "scripts", "remote-test"), { recursive: true });
+  fs.copyFileSync(
+    path.join(REPO_ROOT, "scripts", "remote-test", "container.sh"),
+    path.join(tree, "scripts", "remote-test", "container.sh"),
+  );
+  fs.writeFileSync(path.join(tree, "package-lock.json"), "{}\n");
+  const local = recorded.replaceAll(
+    /\/content\/agent-skills-test-[a-z0-9-]+/g,
+    tree,
+  );
+  assert.notEqual(local, recorded, "the script names the run directory");
+
+  const bin = tmp(t, "colab-runner-vm-");
+  const log = path.join(bin, "log");
+  script(path.join(bin, "chown"), `${LOG_FN(log)}log chown "$@"\n`);
+  script(path.join(bin, "nproc"), 'echo "$STUB_NPROC"\n');
+  script(
+    path.join(bin, "flock"),
+    `${LOG_FN(log)}log flock "\${@:1:5}"\nshift 5\nexec "$@"\n`,
+  );
+  // Drops to no other user, and keeps HOME inside the sandbox.
+  script(
+    path.join(bin, "runuser"),
+    `${LOG_FN(log)}log runuser "\${@:1:3}"\nshift 3\nexec "\${@/#HOME=*/HOME=${bin}}"\n`,
+  );
+  // npm reads all of stdin: the rest of the script must not be there to swallow.
+  script(
+    path.join(bin, "npm"),
+    `${LOG_FN(log)}log npm "$PWD" "$CI" "$TEST_CONCURRENCY" "$(cat | wc -c | tr -d ' ')" "$*"
+[ "$1" = ci ] && mkdir -p node_modules
+[ "$2" != b ] || exit "\${STUB_B:-0}"
+`,
+  );
+  const go = (env) => {
+    fs.writeFileSync(log, "");
+    const res = spawnSync("bash", ["-s"], {
+      cwd: bin,
+      input: local,
+      encoding: "utf8",
+      timeout: budget.timeoutMs,
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, ...env },
+    });
+    return {
+      ...res,
+      calls: fs
+        .readFileSync(log, "utf8")
+        .split("\n")
+        .filter(Boolean)
+        .map((l) => l.split("\x1f")),
+    };
+  };
+  const cwd = fs.realpathSync(tree);
+  const first = go({ STUB_NPROC: "2" });
+  assert.equal(first.status, 0, first.stderr);
+  assert.deepEqual(first.calls, [
+    ["chown", "-R", "colabrunner:colabrunner", tree],
+    ["flock", "-n", "-o", "-E", "75", "/var/lib/agent-skills-colab/run.lock"],
+    ["runuser", "-u", "colabrunner", "--"],
+    ["npm", cwd, "true", "2", "0", "ci --no-audit --no-fund"],
+    ["npm", cwd, "true", "2", "0", "run a"],
+    ["npm", cwd, "true", "2", "0", "run b"],
+  ]);
+  const warm = go({ STUB_NPROC: "16", STUB_B: "3" });
+  assert.equal(warm.status, 3, "the failing script's status comes back");
+  assert.match(warm.stdout, /phase: npm ci skipped/);
+  assert.deepEqual(warm.calls.at(-1), ["npm", cwd, "true", "4", "0", "run b"]);
+});
+
+// --- bootstrap ------------------------------------------------------------------------------------
+
+/**
+ * A VM for bootstrap.sh: every tool is a stub, every path it writes is under `root`. git is too old
+ * until apt-get installs it, and apt-get reads all of its stdin, as the real one can.
+ */
+function makeVm(t) {
+  const root = tmp(t, "colab-bootstrap-");
+  const bin = path.join(root, "bin");
+  fs.mkdirSync(bin);
+  const log = path.join(root, "log");
+  fs.writeFileSync(log, "");
+  const says = (name, out) =>
+    script(path.join(bin, name), `[ "$1" = -m ] || echo "${out}"\n`);
+  says("node", "v22.23.5");
+  says("npm", "11.21.3");
+  says("git", "git version 2.43.0");
+  says("jq", "jq-1.7");
+  says("shellcheck", "version: 0.11.0");
+  says("python3", "Python 3.13.18");
+  for (const f of ["gawk", "mawk", "zsh", "rsync", "flock", "pgrep", "xz"])
+    says(f, f);
+  script(
+    path.join(bin, "id"),
+    `[ $# -eq 1 ] && { [ -n "\${AS_RUNNER:-}" ] && echo 1001 || echo 0; exit 0; }
+[ -d "${root}/home/colabrunner" ] || exit 1
+echo 1001
+`,
+  );
+  script(
+    path.join(bin, "useradd"),
+    `${LOG_FN(log)}log useradd "$@"\nmkdir -p "${root}/home/colabrunner"\n`,
+  );
+  script(path.join(bin, "runuser"), `shift 3\nexport AS_RUNNER=1\nexec "$@"\n`);
+  script(
+    path.join(bin, "add-apt-repository"),
+    `${LOG_FN(log)}cat >/dev/null\nlog add-apt-repository "$@"\n`,
+  );
+  script(
+    path.join(bin, "apt-get"),
+    `${LOG_FN(log)}cat >/dev/null
+log apt-get "$@"
+case "$*" in *install*git*) [ -n "\${STUB_APT_OLD:-}" ] || printf '#!/usr/bin/env bash\\necho "git version 2.56.1"\\n' >"${bin}/git" ;; esac
+`,
+  );
+  script(
+    path.join(bin, "curl"),
+    `${LOG_FN(log)}log curl "$@"
+while [ $# -gt 0 ]; do [ "$1" = -o ] && echo tampered >"$2"; shift; done
+`,
+  );
+  const boot = (env = {}, args = []) => {
+    fs.writeFileSync(log, "");
+    const res = spawnSync("bash", ["-s", "--", ...args], {
+      cwd: root,
+      input: fs.readFileSync(BOOTSTRAP),
+      encoding: "utf8",
+      timeout: budget.timeoutMs,
+      env: {
+        PATH: `${bin}:/usr/bin:/bin`,
+        HOME: root,
+        COLAB_BOOTSTRAP_ROOT: root,
+        ...env,
+      },
+    });
+    const calls = fs.readFileSync(log, "utf8").split("\n").filter(Boolean);
+    return { ...res, calls };
+  };
+  const stamp = path.join(
+    root,
+    "var/lib/agent-skills-colab/bootstrap-v1.stamp",
+  );
+  return { root, bin, boot, stamp };
+}
+
+test("the bootstrap survives children that read stdin, stamps the VM, and skips a repeat run", (t) => {
+  const vm = makeVm(t);
+  const first = vm.boot();
+  assert.equal(first.status, 0, first.stderr);
+  assert.ok(
+    first.calls.some((c) => c.startsWith("apt-get")),
+    "fixture: an apt-get that reads stdin ran",
+  );
+  assert.match(
+    first.stdout,
+    /bootstrap: ready \(.*git version 2\.56\.1.*uid=1001/,
+  );
+  assert.ok(fs.existsSync(vm.stamp));
+
+  const again = vm.boot();
+  assert.equal(again.status, 0);
+  assert.match(again.stdout, /phase: bootstrap skipped/);
+  assert.deepEqual(again.calls, []);
+
+  fs.rmSync(path.join(vm.root, "home"), { recursive: true });
+  assert.match(
+    vm.boot().stdout,
+    /bootstrap: ready/,
+    "a stamp without the user is not enough",
+  );
+});
+
+test("a tool still too old after the install fails the bootstrap and leaves no stamp", (t) => {
+  const vm = makeVm(t);
+  const r = vm.boot({ STUB_APT_OLD: "1" });
+  assert.equal(r.status, 1);
+  assert.match(
+    r.stderr,
+    /needs git 2\.47 or later, got 'git version 2\.43\.0'/,
+  );
+  assert.ok(!fs.existsSync(vm.stamp));
+});
+
+test("a download whose checksum is wrong is refused, and nothing is installed or stamped", (t) => {
+  const vm = makeVm(t);
+  script(path.join(vm.bin, "jq"), "echo jq-1.6\n");
+  script(path.join(vm.bin, "uname"), "echo x86_64\n");
+  const cache = path.join(vm.root, "my cache");
+  const r = vm.boot({}, ["--cache-dir", cache]);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /checksum mismatch/);
+  assert.deepEqual(fs.readdirSync(cache), []);
+  assert.ok(!fs.existsSync(path.join(vm.root, "usr")));
+  assert.ok(!fs.existsSync(vm.stamp));
+});
+
+test("the bootstrap refuses an unknown argument and a non-root user", (t) => {
+  const vm = makeVm(t);
+  assert.equal(vm.boot({}, ["--nope"]).status, 2);
+  assert.equal(vm.boot({}, ["--cache-dir"]).status, 2);
+  const r = vm.boot({ AS_RUNNER: "1" });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /must run as root/);
+  assert.deepEqual(r.calls, []);
+});
