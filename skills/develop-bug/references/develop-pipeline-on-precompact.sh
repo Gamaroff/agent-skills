@@ -37,8 +37,8 @@
 #     pause, and `--restore <doc-dir>` clears the mark in place.
 #
 # The hook CLAIMS the pause before any of that (task.120): an exclusive claim (an `ln`
-# of the run's pid file into a claim directory beside the lock; bug.21 — `mkdir` is not
-# exclusive on every kernel), so N concurrent invocations — a host that
+# of the run's pid file into a claim directory beside the lock; bug.21 — not every
+# `mkdir` is exclusive), so N concurrent invocations — a host that
 # registered the hook twice, say — produce exactly one of everything, and the
 # losers exit 0 with the empty signal. (Until 2026-11 the claim was an `mv` of the
 # lock itself to `.pausing.<pid>`, which is what removed it.) A run that finds the

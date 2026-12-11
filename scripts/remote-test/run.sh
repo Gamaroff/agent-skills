@@ -169,6 +169,8 @@ find "$HOME" -maxdepth 1 -type d -name 'agent-skills-test-*' ! -name '*.lock' -m
   echo "$d"
   rm -rf -- "$d"
 done
+# The temporary file of a lock take that was killed before it could clean up.
+find "$HOME" -maxdepth 1 -type f -name '.agent-skills-test-*.take.*' -mtime +"$days" -print -delete
 REAP_SCRIPT
   STATUS=$?
   exit "$STATUS"

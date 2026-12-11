@@ -20,7 +20,7 @@
 #
 # Exit codes — take: 0 taken, 10 held (owner on stdout), 11 owner file not written (nothing taken),
 # 12 could not create. release: 0 released or already gone, 20 held by another owner (left alone),
-# 21 could not remove. unlock: 0 removed, 30 no lock, 32 not stale (live or unknown). prune: 0 done,
+# 21 could not remove. unlock: 0 removed, 30 no lock, 32 not stale (live, unknown or changed hands). prune: 0 done,
 # 40 refused (a lock exists), 41 docker failed (nothing removed), 42 a tag could not be removed.
 set -uo pipefail
 
@@ -112,9 +112,16 @@ case "$op" in
     [ -d "$d" ] || { echo "no lock at $d"; exit 30; }
     # Succeeds only on an empty directory, which no run holds.
     rmdir "$d" 2>/dev/null && { echo "no run held the lock $d; removed the empty directory"; exit 30; }
+    seen=$(cat "$d/owner" 2>/dev/null)
     state=$(lock_state "$run_dir" "$margin")
     describe "$run_dir" "$margin"
     if [ "$state" = stale ]; then
+      # Judging takes docker calls, and in that time the expired owner can release and a new run take
+      # the lock. Removing is safe only for the owner that was judged.
+      if [ "$(cat "$d/owner" 2>/dev/null)" != "$seen" ]; then
+        echo "not removed: the lock changed hands while it was being checked"
+        exit 32
+      fi
       drop_lock "$d" || exit 21
       echo "removed the stale lock $d"
       exit 0

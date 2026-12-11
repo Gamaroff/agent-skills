@@ -147,12 +147,52 @@ No round had zero winners.
 - `ci:fast` on the LAN server: 9,760 passed, 0 failed, 3 skipped. It ran before the changes to `release`, `prune` and the directory-shaped `owner`; those were checked with the runner test file (57 of 57) and are covered by the verify cycle's full run.
 - The shared-parser audit does not apply: no parser's accepted input changed.
 
-**Not covered**: two `unlock` calls on one stale lock, with a new take between them, can still remove the new lock. That is older than this fix (recorded as advisory in `task.296.qa.1`) and needs all three within moments.
+**Not covered**: `unlock` can remove a lock taken after it judged the old one stale. That is older than this fix (recorded as advisory in `task.296.qa.1`). Iteration 2 closes all but the last moment of it.
 
 **Verification Steps for QA**:
 
 1. Run `node --test tests/test-remote-runner.test.js`.
 2. On a uutils host, race eight `take` calls 300 times: exactly one exits 0 each time.
+
+#### QA Verification (Ready for QA → Closed/Reopened)
+
+**Date**: 2026-12-11
+**Verified by**: develop-bug
+
+**Verification Result**: ⚠️ Reopened. The reported failure is gone, but the code review of the diff found two blocking problems (Iteration 2).
+
+### Iteration 2
+
+#### Re-Investigation (Reopened → In Progress)
+
+**Date**: 2026-12-11
+
+**CR-1** (`scripts/remote-test/lockctl.sh:118`): `unlock` deletes whatever owner file is there, without checking that it is still the one it judged stale. If the expired owner releases and a new run takes the lock after the judgement, one `unlock` removes the live lock. The reviewer reproduced it by swapping the owner while `unlock` ran: it printed `token=new` and `state=live`, removed the lock and exited 0. The old script did the same, but the CHANGELOG said otherwise, and "Not covered" above said it takes two `unlock` calls.
+
+**CR-2** (`CHANGELOG.md:16`): it says the PreCompact hook's comments now name the `mkdir` program. The hook's header comment and `develop-pipeline-hooks.md` still blame the kernel. A search for the claim found a third site, `develop-pipeline-pause.md`.
+
+**CR-3** (cleanup, not blocking): a take that is killed leaves its temporary file in the server's home, and nothing removes it.
+
+#### Fix Implementation (In Progress → Ready for QA)
+
+**Date**: 2026-12-11
+
+**Fix Description**:
+
+- **CR-1**: `unlock` reads the owner file before it judges, and compares it again just before it removes it. If it changed, `unlock` removes nothing and exits 32.
+- **CR-2**: the hook's header, `develop-pipeline-hooks.md` and `develop-pipeline-pause.md` no longer blame the kernel. A search for the claim over `skills/` and `shared/` now finds none.
+- **CR-3**: `--reap` also removes a take's temporary file once it is older than the given number of days.
+
+**Files Modified**:
+
+- `scripts/remote-test/lockctl.sh`, `scripts/remote-test/run.sh`
+- `tests/test-remote-runner.test.js` — one test added, one extended
+- `shared/resources/develop-pipeline-{hooks,pause}.md`, `shared/resources/develop-pipeline-on-precompact.sh` — wording; bundled copies regenerated
+- `docs/contributing/testing-remote.md`, `CHANGELOG.md`
+
+**Testing**: the new `unlock` test and the extended `--reap` test both failed on the code before this iteration and pass now (58 of 58 in the runner test file). `ci:fast` on the LAN server with every change in this bug: 9,763 passed, 0 failed, 3 skipped.
+
+**Not covered**: a lock that changes hands between the comparison and the removal, two commands apart. No portable shell command removes a file only if its content is unchanged. Before this iteration the window was as long as two `docker` calls.
 
 ---
 
@@ -164,6 +204,9 @@ No round had zero winners.
 | 2026-12-11 | New | ensure-bug-github-issue | GitHub issue created (#1062) |
 | 2026-12-11 | In Progress | develop-bug | Reproduced; investigation started |
 | 2026-12-11 | Ready for QA | develop-bug | Fix implemented + regression tests |
+| 2026-12-11 | Reopened | develop-bug | Verify cycle 1: code review found CR-1 and CR-2 |
+| 2026-12-11 | In Progress | qa-fix | Iteration 2 started |
+| 2026-12-11 | Ready for QA | qa-fix | CR-1, CR-2 and CR-3 fixed |
 
 ---
 

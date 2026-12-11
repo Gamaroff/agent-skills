@@ -21,7 +21,7 @@ npm run test:remote -- --prune-images        # remove old agent-skills-test imag
 | `--run SCRIPT`                                   | A root npm script (`[A-Za-z0-9:._-]+`). Anything else exits 2.      |
 | `--host USER@HOST` / `TEST_REMOTE_HOST`          | The server. Default `ci@192.168.1.249`.                             |
 | `--timeout-min N` / `TEST_REMOTE_TIMEOUT_MIN`    | Wall-clock ceiling for the run. Default 30, or 75 when `--run ci` is among the scripts (the merge gate takes 40-60 minutes on the server). Either option overrides the default. Exit status 124. |
-| `--reap DAYS`                                    | Remove `~/agent-skills-test-*` directories untouched for DAYS days, skipping any with a running container, then exit. |
+| `--reap DAYS`                                    | Remove `~/agent-skills-test-*` directories untouched for DAYS days, skipping any with a running container, and the temporary files killed runs left behind, then exit. |
 | `--unlock`                                       | Remove this branch's lock, only when it is stale (see step 4), then exit. Exits 32 and removes nothing on a live lock. |
 | `--prune-images`                                 | Remove `agent-skills-test:*` tags other than the current Dockerfile's and those a running container uses, then exit. Refuses while any run holds a lock. |
 | `TEST_REMOTE_LOCK_MARGIN_MIN`                    | Minutes added to a run's own timeout before its lock counts as stale. Default 10. |

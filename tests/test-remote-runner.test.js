@@ -967,6 +967,11 @@ test("--reap never removes a *.lock directory", (t) => {
     fs.mkdirSync(path.join(home, d));
     fs.utimesSync(path.join(home, d), old, old);
   }
+  // What a killed lock take leaves behind: removed once old, kept while a take may be using it.
+  const oldTake = path.join(home, ".agent-skills-test-x.take.aaaaaa");
+  fs.writeFileSync(oldTake, "");
+  fs.utimesSync(oldTake, old, old);
+  fs.writeFileSync(path.join(home, ".agent-skills-test-x.take.bbbbbb"), "");
   fs.writeFileSync(
     path.join(r.stubDir, "docker"),
     "#!/usr/bin/env bash\nexit 0\n",
@@ -982,7 +987,10 @@ test("--reap never removes a *.lock directory", (t) => {
     },
   });
   assert.equal(res.status, 0, res.stderr);
-  assert.deepEqual(fs.readdirSync(home), ["agent-skills-test-stale.lock"]);
+  assert.deepEqual(fs.readdirSync(home).sort(), [
+    ".agent-skills-test-x.take.bbbbbb",
+    "agent-skills-test-stale.lock",
+  ]);
 });
 
 // --- lockctl.sh itself, run for real against a temp HOME and a fake docker ----------------------
@@ -1192,6 +1200,23 @@ test("lockctl release and unlock never remove a lock taken while they clean up (
   un.stub("rmdir", rival);
   assert.equal(un.ctl(["unlock", RD, "0"]).status, 0);
   heldByRival(un);
+});
+
+test("lockctl unlock leaves the lock when it changed hands while it was being judged (bug 27, CR-1)", (t) => {
+  const c = makeCtl(t);
+  c.writeOwner({ start: 1, timeout_min: 1, token: "dead", owner: "o" });
+  // The expired owner releases and a new run takes the lock during unlock's docker call.
+  c.stub(
+    "docker",
+    `printf 'start=%s\\ntimeout_min=30\\ntoken=new\\n' "$(date +%s)" >"$LOCK_DIR/owner"`,
+  );
+  const r = c.ctl(["unlock", RD, "0"]);
+  assert.equal(r.status, 32, r.stdout);
+  assert.match(r.stdout, /changed hands/);
+  assert.match(
+    fs.readFileSync(path.join(c.lockDir, "owner"), "utf8"),
+    /^token=new$/m,
+  );
 });
 
 test("lockctl take tries again when a release removes the directory under it (bug 27)", (t) => {
