@@ -175,6 +175,7 @@ else
   fail "missing arguments" "rc=$rc (want 2)"
 fi
 
+undefined_commands_check || FAIL=$((FAIL + 1))
 echo ""
 echo "Results: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
