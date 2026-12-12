@@ -5,11 +5,11 @@ type: task
 description: "Give develop-bug a dedicated reenter-verify-after-finalise.sh script for returning from a /finalise --bug DoD-gaps halt, a dedicated grant-verify-cycles.sh script for recording owner-granted verify cycles past 5 in the lock, and a deterministic iteration-record check in finalise-preconditions.js."
 tags: [develop-bug, finalise, verify-loop, pipeline-lock, observation]
 category: refactoring
-status: ready-for-review
+status: accepted
 priority: Medium
 created: 2026-12-09
 updated: 2026-12-12
-completed_date:
+completed_date: 2026-12-12
 assignee:
 estimated_effort_hours: 8
 github_issue: 1053
@@ -17,7 +17,7 @@ github_issue: 1053
 
 # Technical Task: develop-bug re-entry after DoD gaps, and owner-granted cycles
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.361.review.2.develop-bug-reenter-after-dod-gaps.md` implemented 2026-12-12
 **GitHub Issue**: [#1053](https://github.com/Gamaroff/agent-skills/issues/1053)
 
@@ -391,32 +391,32 @@ grant and no re-entry behave identically, with default limit 5.
 ## 9. Success Criteria
 
 ### Functional
-- [ ] A bug run whose `/finalise --bug` returns gaps can re-enter the verify loop through
+- [x] A bug run whose `/finalise --bug` returns gaps can re-enter the verify loop through
       `reenter-verify-after-finalise.sh`, lowering `current_step` from 7 to 5 and recording
       `verify_reentry` (including `dod_file`). The script refuses when the newest DoD is not a gaps
       verdict (`dod-not-gaps`) or when no non-docs code moved (`no-code-moved`). Executed tests in
       `shared/resources/reenter-verify-after-finalise.test.sh` prove both.
-- [ ] `shared/resources/reenter-qa-after-finalise.sh` is unchanged (`git diff` empty on that file),
+- [x] `shared/resources/reenter-qa-after-finalise.sh` is unchanged (`git diff` empty on that file),
       and its existing tests (`reenter-qa-after-finalise.test.sh`,
       `reenter-qa-refusals-parity.test.mjs`) stay green.
-- [ ] `grant-verify-cycles.sh` raises `verify_cycle_limit` in the lock and records the granter in
+- [x] `grant-verify-cycles.sh` raises `verify_cycle_limit` in the lock and records the granter in
       `verify_cycle_grants[]`, surviving compaction/resume. The verify loop reads `verify_cycle_limit`
       from the lock, stamps granted cycle headings with `(owner-granted by <owner>)`, and HALTs once
       the new limit is reached. Executed tests in `shared/resources/grant-verify-cycles.test.sh` and
       `skills/develop-bug/tests/develop-bug.test.js` prove this.
-- [ ] Without a grant, `verify_cycle_limit` defaults to 5 and the loop still HALTs at cycle 5. An
+- [x] Without a grant, `verify_cycle_limit` defaults to 5 and the loop still HALTs at cycle 5. An
       executed test proves this.
-- [ ] `develop-bug-step-5-6-verify-loop.md` requires every re-entered and granted cycle to write its
+- [x] `develop-bug-step-5-6-verify-loop.md` requires every re-entered and granted cycle to write its
       bug-report iteration with `Investigation` (or `Re-Investigation`), `Fix Implementation`, and
       `Decision` lines; `finalise-preconditions.js bug-iterations` passes on a re-entry fixture and
       fails when `Investigation` or `Decision` is absent (proved by
       `shared/resources/tests/finalise-bug-iterations.test.mjs`).
 
 ### Code Quality & Packaging
-- [ ] `npm run bundle:check`, `npm run lint:shell`, `npm run lint:secrets`, and `npm run ci:fast`
+- [x] `npm run bundle:check`, `npm run lint:shell`, `npm run lint:secrets`, and `npm run ci:fast`
       are all green.
-- [ ] All three mutation proofs in § 8 turn their named test red and are recorded in the QA report.
-- [ ] `CHANGELOG.md` `[Unreleased]` cites `(task 361)`.
+- [x] All three mutation proofs in § 8 turn their named test red and are recorded in the QA report.
+- [x] `CHANGELOG.md` `[Unreleased]` cites `(task 361)`.
 
 ---
 
@@ -473,6 +473,7 @@ None.
 | 2026-12-12 | 1.2 | Review passed (9/10) — incorporated owner decisions (dedicated `reenter-verify-after-finalise.sh`, dedicated `grant-verify-cycles.sh`, deterministic `bug-iterations` check in `finalise-preconditions.js`), added full 11-section technical plan, files summary, testing strategy, risks, and rollback plan (`task.361.review.2.develop-bug-reenter-after-dod-gaps.md`) | review-task |
 | 2026-12-12 |  | Status → ready-for-development | review-task |
 | 2026-12-12 |  | Implemented — 19 authored files + 13 bundled copies, 34 new tests | develop |
+| 2026-12-12 | 2.0 | Accepted — DoD verified (6/6 CI green on PR #1070, Gate 1 PASS 96/100, 3/3 mutation proofs killed) | finalise |
 <!-- change-log-end -->
 
 ---
