@@ -285,7 +285,7 @@ install_agy_cli() {
   local path_line='export PATH="/root/.local/bin:$PATH"'
   local alias_line='alias agyd="agy --dangerously-skip-permissions"'
   local hook='[ -f /etc/profile.d/colab-workstation-agy.sh ] && . /etc/profile.d/colab-workstation-agy.sh # colab-workstation-agy'
-  local tmp
+  local tmp line
 
   if [ -f "$astamp" ] && [ -f "$agy_profile" ] && { command -v agy >/dev/null 2>&1 || [ -x "$root/root/.local/bin/agy" ]; }; then
     echo "phase: agy skipped (stamp valid)"
@@ -312,6 +312,9 @@ install_agy_cli() {
   fi
   for line in "$path_line" "$alias_line"; do
     if ! grep -qxF -- "$line" "$bashrc" 2>/dev/null; then
+      if [ -s "$bashrc" ] && [ -n "$(tail -c 1 "$bashrc")" ]; then
+        printf '\n' >>"$bashrc" || die "could not update $bashrc"
+      fi
       printf '%s\n' "$line" >>"$bashrc" || die "could not update $bashrc"
     fi
   done

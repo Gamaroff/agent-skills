@@ -177,7 +177,14 @@ colab_resolve_config() {
     echo "✗ colab.host needs a plain alias (letters, digits, ., _, -; not starting with - or .), got '$COLAB_HOST_ALIAS'" >&2
     return 2
   }
+  while [[ "$COLAB_WORKSTATION_DIR" == */ && "$COLAB_WORKSTATION_DIR" != "/" ]]; do
+    COLAB_WORKSTATION_DIR="${COLAB_WORKSTATION_DIR%/}"
+  done
   case "$COLAB_WORKSTATION_DIR" in
+    /)
+      echo "✗ colab.remoteDir must not be '/'" >&2
+      return 2
+      ;;
     /*) ;;
     *)
       echo "✗ colab.remoteDir must be an absolute path on the VM, got '$COLAB_WORKSTATION_DIR'" >&2

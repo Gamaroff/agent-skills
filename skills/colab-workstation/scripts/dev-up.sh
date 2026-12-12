@@ -81,15 +81,18 @@ while [ $# -gt 0 ]; do
       shift 2
       ;;
     --remote-dir)
-      case "${2:-}" in
+      _rdir="${2:-}"
+      while [[ "$_rdir" == */ && "$_rdir" != "/" ]]; do _rdir="${_rdir%/}"; done
+      case "$_rdir" in
+        /) usage_error "--remote-dir must not be '/'" ;;
         /*) ;;
         *) usage_error "--remote-dir must be an absolute path, got '${2:-}'" ;;
       esac
-      case "/${2:-}/" in
+      case "/$_rdir/" in
         */../*) usage_error "--remote-dir must not contain '..' segments, got '${2:-}'" ;;
       esac
-      colab_config_safe "${2:-}" || usage_error "--remote-dir holds unsafe characters: '${2:-}'"
-      REMOTE_DIR="$2"
+      colab_config_safe "$_rdir" || usage_error "--remote-dir holds unsafe characters: '${2:-}'"
+      REMOTE_DIR="$_rdir"
       shift 2
       ;;
     --repo-url)

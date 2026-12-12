@@ -17,8 +17,10 @@
 # main(), every child gets </dev/null, nothing is sourced.
 
 main() {
-  local repo="$1" found=0 wt out line
+  local repo="${1%/}" found=0 wt out line
   local -a heads=() trees=()
+  while [[ "$repo" == */ ]]; do repo="${repo%/}"; done
+  [ -n "$repo" ] || return 4
   [ -e "$repo" ] || return 0
   [ -n "$(ls -A "$repo" 2>/dev/null)" ] || return 0
   # Never read a repository above REPO: a REPO with its .git gone must fail here, not audit /content.

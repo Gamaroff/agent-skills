@@ -184,6 +184,7 @@ describe("resolve-colab-config.sh", () => {
     const cases = [
       { name: "leading-dash session", yaml: "colab:\n  session: -bad\n" },
       { name: "shell-metachar host", yaml: "colab:\n  host: bad;id\n" },
+      { name: "root remoteDir", yaml: "colab:\n  remoteDir: /\n" },
       {
         name: "relative remoteDir",
         yaml: "colab:\n  remoteDir: content/foo\n",
@@ -539,6 +540,10 @@ exec "$@"
       COLAB_AGY_INSTALL_CMD: agyInstallCmd,
     };
 
+    // Pre-existing .bashrc without trailing newline must not concatenate onto its last line.
+    fs.mkdirSync(path.join(root, "root"), { recursive: true });
+    fs.writeFileSync(path.join(root, "root/.bashrc"), "# existing-no-newline");
+
     // 1. Without --install-agy: base + workstation installed, agy NOT installed.
     const r1 = runBash(
       [
@@ -601,8 +606,9 @@ exec "$@"
     assert.match(agyProfile, /alias agyd="agy --dangerously-skip-permissions"/);
 
     const bashrc = fs.readFileSync(path.join(root, "root/.bashrc"), "utf8");
-    assert.match(bashrc, /export PATH="\/root\/\.local\/bin:\$PATH"/);
-    assert.match(bashrc, /alias agyd="agy --dangerously-skip-permissions"/);
+    assert.match(bashrc, /^# existing-no-newline$/m);
+    assert.match(bashrc, /^export PATH="\/root\/\.local\/bin:\$PATH"$/m);
+    assert.match(bashrc, /^alias agyd="agy --dangerously-skip-permissions"$/m);
     assert.equal(
       fs.readFileSync(callsLog, "utf8").trim().split("\n").length,
       1,
@@ -862,6 +868,36 @@ exit 0
     );
     assert.equal(clean.status, 0, clean.stderr);
     assert.match(fs.readFileSync(stopLog, "utf8"), /stop stop -s repo-alpha/);
+
+    // Remote dir with spaces is shell-escaped via printf %q so ssh cannot word-split it.
+    const sshArgLog = path.join(base, "ssh-args.log");
+    writeExecutable(
+      path.join(bin, "ssh"),
+      `#!/usr/bin/env bash
+printf '%s\\n' "$*" >> ${JSON.stringify(sshArgLog)}
+for arg in "$@"; do
+  case "$arg" in
+    ControlPath=*) touch "\${arg#ControlPath=}" ;;
+  esac
+done
+exit 0
+`,
+    );
+    const spaced = runBash(
+      [
+        path.join(SKILL_SCRIPTS, "dev-down.sh"),
+        "-i",
+        key,
+        "--remote-dir",
+        "/content/my repo/",
+      ],
+      { cwd: repo, env: envBase },
+    );
+    assert.equal(spaced.status, 0, spaced.stderr);
+    assert.match(
+      fs.readFileSync(sshArgLog, "utf8"),
+      /bash -s -- \/content\/my\\ repo/,
+    );
   });
 });
 
