@@ -149,12 +149,16 @@ colab_config_safe() {
   esac
 }
 
-# colab_store_path [CONFIG] — prints the session store CONFIG names: the file itself, the way realpath -m
-# names it, or the CLI's own default when CONFIG is empty. The one definition of "which store": two
-# spellings of one file (`./`, `..`, a symlink), or no --colab-config and the default named outright, are
-# one store. A realpath without -m (macOS) leaves the path as typed.
+# COLAB_DEFAULT_STORE — the session store the Colab CLI uses when no --colab-config is given.
+COLAB_DEFAULT_STORE="$HOME/.config/colab-cli/sessions.json"
+
+# colab_store_path [CONFIG] — prints the session store CONFIG names, for use as an identity (a socket or
+# lock key): the file itself, the way realpath -m names it, or COLAB_DEFAULT_STORE when CONFIG is empty.
+# Two spellings of one file (`./`, `..`, a symlink), or no --colab-config and the default named outright,
+# are one store. A realpath without -m (macOS) leaves the path as typed. Read the store through the path
+# the CLI is given, not this one: a symlinked store may be replaced by rename.
 colab_store_path() {
-  local store="${1:-$HOME/.config/colab-cli/sessions.json}"
+  local store="${1:-$COLAB_DEFAULT_STORE}"
   realpath -m -- "$store" 2>/dev/null || printf '%s\n' "$store"
 }
 

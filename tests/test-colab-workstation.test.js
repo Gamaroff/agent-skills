@@ -474,7 +474,7 @@ test("ssh-config: one session store spelled several ways is one socket", (t) => 
   assert.notEqual(fallback, [...one][0]);
 });
 
-test("ssh-config: where realpath has no -m, a store is hashed as typed and the block still writes", (t) => {
+test("ssh-config: where realpath has no -m, a store is hashed as typed and the block still prints", (t) => {
   const w = makeSshWorld(t);
   script(
     path.join(w.bin, "realpath"),
@@ -888,6 +888,40 @@ test("dev-up: a state --apply would refuse gets ssh-config's own reason, not the
   assert.match(
     absent.stdout,
     /connect: +first run: npm run colab:ssh-config -- --apply /,
+  );
+});
+
+test("dev-up: a stderr line ahead of ssh-config's state word does not decide the connect line", (t) => {
+  const w = makeUpWorld(t);
+  // BASH_ENV runs in every non-interactive bash, ssh-config's included: a line on stderr before
+  // anything else, as a shell startup warning would be.
+  const noise = path.join(w.root, "noise.sh");
+  fs.writeFileSync(noise, "echo 'bash: warning: injected startup noise' >&2\n");
+  const absent = w.up([], { BASH_ENV: noise });
+  assert.equal(absent.status, 0, absent.stderr);
+  assert.match(
+    absent.stdout,
+    /connect: +first run: npm run colab:ssh-config -- --apply /,
+  );
+  // A refusal still names its state from stdout, not the noise.
+  fs.mkdirSync(path.join(w.home, ".ssh"), { recursive: true });
+  fs.writeFileSync(
+    path.join(w.home, ".ssh", "config"),
+    "Host colab-dev\n  HostName example.invalid\n",
+  );
+  const refused = w.up([], { BASH_ENV: noise });
+  assert.match(
+    refused.stdout,
+    /connect: +not set up: unmanaged-host-conflict: /,
+  );
+  assert.doesNotMatch(refused.stdout, /injected startup noise/);
+  // With nothing on stdout (a config file it cannot read), the reason comes from stderr.
+  fs.rmSync(path.join(w.home, ".ssh", "config"));
+  fs.mkdirSync(path.join(w.home, ".ssh", "config"));
+  const unreadable = w.up();
+  assert.match(
+    unreadable.stdout,
+    /connect: +not set up: ✗ .*\.ssh\/config is not a readable file/,
   );
 });
 

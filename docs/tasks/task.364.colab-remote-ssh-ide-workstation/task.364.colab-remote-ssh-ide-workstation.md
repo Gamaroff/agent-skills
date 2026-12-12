@@ -509,19 +509,18 @@ None.
 **Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.364.qa.3.colab-remote-ssh-ide-workstation.md](./task.364.qa.3.colab-remote-ssh-ide-workstation.md)
-- **Gate File**: [task.364.gate.3.colab-remote-ssh-ide-workstation.yml](./task.364.gate.3.colab-remote-ssh-ide-workstation.yml)
+- **Full Report**: [task.364.qa.4.colab-remote-ssh-ide-workstation.md](./task.364.qa.4.colab-remote-ssh-ide-workstation.md)
+- **Gate File**: [task.364.gate.4.colab-remote-ssh-ide-workstation.yml](./task.364.gate.4.colab-remote-ssh-ide-workstation.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 100 targeted; 62 security probes; scoped re-review of 4 code files
+- **Tests Executed**: 102 targeted; `ci:fast` 9879 with 0 failures; 62 security probes; a scoped re-review of 3 code files
 - **Phases Verified**: 6/6 (1 with concerns)
 - **Critical Issues**: 0
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
-- Cycle 2 findings T364-QA-4, T364-QA-5 and T364-QA-6 are fixed.
-- T364-QA-7 (medium): the `colab:up` connect hint is printed on `--check` states that `--apply` refuses (reproduced).
-- T364-QA-8 (low): the spelling test fails where `realpath` has no `-m` (reproduced).
+- Cycle 3 findings T364-QA-7 and T364-QA-8 are fixed.
+- T364-QA-9 (medium): the `colab:up` connect branch reads stderr as if it were the state line (reproduced).
 
 <!-- change-log-start -->
 ## Change Log
@@ -538,6 +537,8 @@ None.
 | 2026-12-12 |         | QA findings fixed — one store definition for socket and lock, connect hint carries the run options, spelling test un-normalised, 1 iteration | qa-fix |
 | 2026-12-12 |         | QA gate CONCERNS (90/100) — 2 findings | qa-task |
 | 2026-12-12 |         | QA findings fixed — connect hint only for states --apply repairs, spelling test records which realpath it ran against, run.sh store from colab_store_path, 1 iteration | qa-fix |
+| 2026-12-12 |         | QA gate CONCERNS (90/100) — 1 finding | qa-task |
+| 2026-12-12 |         | QA findings fixed — connect state read from stdout only, store read as the CLI is given it with one named default, 1 iteration | qa-fix |
 <!-- change-log-end -->
 
 ---

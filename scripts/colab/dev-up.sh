@@ -336,12 +336,17 @@ fi
 # socket, not the default session's. It is offered only for the states --apply repairs (absent,
 # outdated), named by the state word ssh-config prints: its exit 1 also means a config file it could
 # not read, and exit 2 is a state --apply refuses. Any other answer is shown as ssh-config gave it.
+# The state word is read from stdout's first line only, where ssh-config's say() prints it: stderr
+# carries reasons and whatever the shell itself warns about, and must not decide the branch. It is
+# shown only when stdout says nothing.
 BLOCK_ARGS=(--host "$HOST_ALIAS" --session "$SESSION" --identity "$COLAB_KEY" ${CONFIG:+--colab-config "$CONFIG"})
-CHECK_OUT=$(bash "$REPO_ROOT/scripts/colab/ssh-config.sh" --check "${BLOCK_ARGS[@]}" 2>&1)
-case "$CHECK_OUT" in
-  configured*) CONNECT="ssh $HOST_ALIAS   (IDE: Remote-SSH to host $HOST_ALIAS, folder $COLAB_WORKSTATION_DIR)" ;;
+CHECK_OUT=$(bash "$REPO_ROOT/scripts/colab/ssh-config.sh" --check "${BLOCK_ARGS[@]}" 2>"$WORK_DIR/check.err")
+CHECK_STATE=${CHECK_OUT%%$'\n'*}
+case "$CHECK_STATE" in
+  configured:*) CONNECT="ssh $HOST_ALIAS   (IDE: Remote-SSH to host $HOST_ALIAS, folder $COLAB_WORKSTATION_DIR)" ;;
   absent:* | outdated:*) CONNECT="first run: npm run colab:ssh-config -- --apply$(printf ' %q' "${BLOCK_ARGS[@]}")   (then ssh $HOST_ALIAS, or Remote-SSH to $HOST_ALIAS)" ;;
-  *) CONNECT="not set up: ${CHECK_OUT%%$'\n'*}" ;;
+  ?*) CONNECT="not set up: $CHECK_STATE" ;;
+  *) CONNECT="not set up: $(sed -n '/[^[:space:]]/{s/^[[:space:]]*//;p;q;}' "$WORK_DIR/check.err")" ;;
 esac
 cat <<DONE
 
