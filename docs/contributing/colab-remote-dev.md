@@ -4,7 +4,7 @@
 
 `npm run colab:up` starts a Colab CPU VM (or uses the one already running), installs the CI toolchain plus `tmux` and the GitHub CLI, clones this repository with its full history into `/content/agent-skills`, and runs `npm install` there. Your IDE then connects to it over Remote-SSH, or you `ssh colab-dev` and work in `tmux`. `npm run colab:down` stops the VM, but only when no git work would be lost.
 
-This is not [`npm run test:colab`](./testing-colab.md), which tests your laptop's tree on a throwaway VM. Here the VM's checkout is the one you work in.
+This is not [`npm run test:colab`](./testing-colab.md), which tests your laptop's tree on a throwaway VM. Here the VM's checkout is the one you work in. For an end-to-end developer walkthrough including `agy` / `agyd` and reusable GitHub push token setup, see the [Colab Development Runbook](../runbooks/colab-development.md).
 
 ## Set up once
 
