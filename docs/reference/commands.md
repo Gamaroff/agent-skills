@@ -160,6 +160,12 @@ family that reads `assignee`.
 |---|---|---|
 | `/create-parallel-stories <epic-path>` | Coordination matrix + worktree setup for parallel dev | [Parallel Stories](../runbooks/create-parallel-stories.md) |
 
+## Remote workstation
+
+| Command | What it does | Reference |
+|---|---|---|
+| `/colab-workstation` | Provision, connect to, run headless or non-root tests on, and safely tear down a Google Colab VM workstation for any repository | [`colab-workstation`](../../skills/colab-workstation/SKILL.md) |
+
 ## Coverage note
 
 This page focuses on the commands a developer routinely invokes. Some skills (validators, enforcers, framework-specific helpers, design skills) are invoked by name rather than slash — see the full catalog at [`./skill-catalog.md`](./skill-catalog.md) for everything available.
