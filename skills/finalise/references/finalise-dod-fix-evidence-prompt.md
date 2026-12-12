@@ -88,8 +88,13 @@ and a test that exists but sits in a lane the per-PR job does not run.
 
 ### Step 4: Check documentation updates
 
-- **Bug report fix record**: every iteration carries Investigation + Fix Implementation; the last
-  carries QA Verification; no template placeholders (`{…}`, `[TBD]`) remain.
+- **Bug report fix record**: run the deterministic iteration check first —
+  `command node .agents/skills/finalise/references/finalise-preconditions.js bug-iterations --file "<BUG_FILE>" --json` —
+  which verifies every `### Iteration <N>` under `## Developer Fix Cycle` carries substantive
+  `#### Investigation` (or `#### Re-Investigation`), `#### Fix Implementation`, and `**Decision**:`
+  lines (plus `#### QA Verification` on the last iteration) with no template placeholders (`{…}`,
+  `[TBD]`) remaining. A non-zero exit (`reason: "missing"`) is a `FAIL` naming every offending
+  iteration and missing field from `problems[]`.
 - **Status History**: the `## Status History` table exists and its last row matches the current
   status.
 - **Change Log**: count `^## Change Log` headings in the bug file — the expected count is **0**

@@ -204,10 +204,10 @@ Step 7 halt, on what the fix changed** (task.170):
   escalation**, below), and `grant-qa-cycles.sh` restores through `--restore` **only after its
   never-lower guard passes**. A declined or refused grant therefore restores nothing and consumes
   nothing — the task.123 CR-1 rule — and the run returns to the halt message's own three options
-  with the snapshot still on disk. **`develop-bug` has no grant prompt**: its verify loop's
-  limit HALT is escalated, not re-entered, so a `develop-bug` snapshot takes the next bullet
-  whatever its `halt_reason` reads (task.124 QA cycle 5, CR-1 — an earlier revision stated this
-  bullet for all three pipelines while develop-bug's own Step 0-lock said the opposite).
+  with the snapshot still on disk. For `develop-bug`, a Step 5 verify-loop limit halt uses its own
+  dedicated sibling `grant-verify-cycles.sh` (task.361), which validates `--by <owner>` and enforces
+  its never-lower guard before restoring through `--restore`, writing `verify_cycle_limit` and
+  appending to `verify_cycle_grants[]` (see `develop-bug-step-0-resolve-bug.md` §0b).
 - `halt_step` 7 **in `develop-task` or `develop-story`** with the work item's newest DoD file at
   `**Final Status:** ❌ GAPS` → **do not restore here.** Phase 0b offers **"Re-enter QA at 5a"**
   (Recommended) beside the halt's own options, and on accept runs `reenter-qa-after-finalise.sh`,
@@ -218,7 +218,14 @@ Step 7 halt, on what the fix changed** (task.170):
   statement of it: a declined offer, or a refusal routed to step 7 (`no-code-moved` among them),
   takes the next bullet; a refusal the list routes back to the operator — `uncommitted-fix`,
   `git-unreadable`, `no-gate` — never reaches step 7 (task.170, task.182).
-- any other `halt_reason`, or a PreCompact `pause_reason`, or **any `develop-bug` snapshot** → run
+- `halt_step` 7 **in `develop-bug`** with the bug's newest DoD file at `**Final Status:** ❌ GAPS` →
+  **do not restore here.** Phase 0b offers **"Re-enter verify loop"** (Recommended) beside the
+  document-only Step 7 route, and on accept runs `reenter-verify-after-finalise.sh` (task.361),
+  which measures committed non-docs code movement since the newest DoD commit, restores through
+  `--restore --allow-dod-gaps`, lowers `current_step` to 5, updates `verify_cycle_limit` (never
+  lowering it), and writes `verify_reentry`. A document-only fix resumes at Step 7 via
+  `advance-pipeline-lock.sh --restore --allow-dod-gaps {bug-directory}`.
+- any other `halt_reason`, or a PreCompact `pause_reason` → run
   `advance-pipeline-lock.sh --restore {doc-directory}` **here**, before Phase 0b, on the
   re-invocation path exactly as the in-session continuation does (QA cycle 2, CR-2; the step-0
   doc's Shared Resume Logic states the call).
@@ -826,7 +833,11 @@ distinct `### QA Cycle` count at re-entry (`qa-report-cycles.sh`), as the back-f
 (the snapshot is gone, and a lock at 7 is resumable). The loop then runs from 5a, numbered from the gates;
 5c's APPROVE advances the lock `5 → 7` as on any run, and `/finalise` re-runs over a gated head.
 The Stop hook needs nothing new: a step-5 lock at `qa_phase: 5a` already names `/qa-task` /
-`/qa-story`. `develop-bug` has no re-entry — its verify loop does not use the step-5 lock shape.
+`/qa-story`. For `develop-bug`, the dedicated sibling `reenter-verify-after-finalise.sh` (task.361)
+handles Step 7 DoD-gaps re-entry without gate files: it keys on the bug's newest DoD commit via
+`ci-tree-equivalence.js`, lowers `current_step` to 5, updates `verify_cycle_limit` (never lowering
+it), and records `verify_reentry`, while `grant-verify-cycles.sh` handles owner-granted verify
+cycles past 5 (`verify_cycle_limit` and `verify_cycle_grants[]`).
 
 ## Resume prompts that name a step already done (task.276, obs #95)
 

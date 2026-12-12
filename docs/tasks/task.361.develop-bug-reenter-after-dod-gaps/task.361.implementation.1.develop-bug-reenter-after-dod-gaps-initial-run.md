@@ -34,8 +34,8 @@ Give develop-bug a supported way back from a `/finalise --bug` gaps verdict into
 | Step                       | Status     | Required Artifacts                                                     | Notes | Subagent summary ref | Completed (UTC) |
 | -------------------------- | ---------- | ---------------------------------------------------------------------- | ----- | -------------------- | --------------- |
 | 1. create-branch           | ✅ Done    | Branch `feature/task.361.*` exists in git                             | Branch created at `bccb1328d` | —                    | 2026-12-12T13:22Z |
-| 2. review-task             | ❌ Failed  | `task.361.review.{N}.{name}.md` exists (or skip logged)               | NEEDS REVISION (4/10): 3C/4I/2O — missing required sections & 3 open design decisions; halted for owner input | —                    |                 |
-| 3. develop                 | ⏳ Pending | Task status == `Ready for Review`                                      |       | —                    |                 |
+| 2. review-task             | ✅ Done    | `task.361.review.{N}.{name}.md` exists (or skip logged)               | Skipped on resume — `task.361.review.2` READY TO IMPLEMENT (9/10), `reviewed_blob` committed at `41aa422d7` | —                    | 2026-12-12T13:53Z |
+| 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | All 4 phases implemented (`reenter-verify-after-finalise.sh`, `grant-verify-cycles.sh`, `finalise-preconditions.js bug-iterations`, `develop-bug` & contract docs, bundled copies, CHANGELOG); 34 new tests + parity/regression suites green | —                    | 2026-12-12T16:19Z |
 | 4. create-pr               | ⏳ Pending | PR URL; issue comment posted                                           |       | —                    |                 |
 | 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.361.qa.{N}.*.md`; `task.361.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
 | 7. finalise                | ⏳ Pending | `task.361.dod.{N}.*.md`; task `status: accepted`                      |       | —                    |                 |
@@ -76,6 +76,25 @@ Give develop-bug a supported way back from a `/finalise --bug` gaps verdict into
 - Step 8.5 Change Log row appended to task document; Step 9a `reviewed_blob` stamped; Step 10 review comment posted to issue `#1053` (`review-task-1`)
 - Halted pipeline at Step 2 — awaiting owner decisions on 3 open architectural questions before rewriting the task plan
 
+### Step 2 — resume & skip (2026-12-12T13:53Z)
+
+- Lock restored from `.claude/state/develop-pipeline.last-halt.json` at Step 2 via `advance-pipeline-lock.sh --restore`
+- review-task skipped — task status is `Ready for Development` and review report exists at `docs/tasks/task.361.develop-bug-reenter-after-dod-gaps/task.361.review.2.develop-bug-reenter-after-dod-gaps.md` (READY TO IMPLEMENT 9/10)
+- Reviewed document committed: `already-committed` (`41aa422d7`)
+- Fast-gate precondition verified: `npm run ci:fast` defined
+- Review skip notice posted to GitHub issue `#1053` (`--stage review`, `outcome="already reviewed"`)
+
+### Step 3 — develop (2026-12-12T13:55Z)
+
+- Pre-develop surface map: 20 files identified across `shared/resources/`, `skills/develop-bug/`, `skills/finalise/`, `evals/shared/tests/`, `package.json`, `CHANGELOG.md`
+- Plan file discovery: none (`task.361.plan.*.md` absent)
+- Always-load files loaded: 3 files (`coding-standards.md`, `tech-stack.md`, `source-tree.md`)
+- Phase 1: created `shared/resources/reenter-verify-after-finalise.sh` + `reenter-verify-after-finalise.test.sh` (16/16 pass), `shared/resources/grant-verify-cycles.sh` + `grant-verify-cycles.test.sh` (10/10 pass); wired both into `package.json` `test:suite`
+- Phase 2: added `bugIterations` / `bug-iterations --file` to `shared/resources/finalise-preconditions.js`, created `shared/resources/tests/finalise-bug-iterations.test.mjs` (6/6 pass; 29/29 with existing `finalise-preconditions.test.mjs`), wired into `finalise-dod-fix-evidence-prompt.md` and `skills/finalise/SKILL.md`
+- Phase 3: updated `skills/develop-bug/references/develop-bug-step-5-6-verify-loop.md` (kept `MAX_ITER` bound from lock `.verify_cycle_limit // 5` to preserve `qa-loop-ends-on-a-gate.test.mjs` parity), `develop-bug-step-7-close-bug.md`, `develop-bug-step-0-resolve-bug.md`, `skills/develop-bug/SKILL.md`, `develop-pipeline-resume-contract.md`, `develop-pipeline-pause.md`, and `skills/develop-bug/tests/develop-bug.test.js` (+2 tests, 46/46 pass)
+- Phase 4: `npm run bundle` + `npm run bundle:check` (129 skills, 0 problems; `develop-bug` +2, `develop-story`/`develop-task` +0), `npm run format:check` clean, `npm run lint:shell` clean (166 scripts), `CHANGELOG.md` `[Unreleased]` entry added and placement verified; `reenter-qa-after-finalise.sh` / `grant-qa-cycles.sh` / `advance-pipeline-lock.sh` untouched (`git diff` empty); `develop-complete` comment posted to `#1053`
+- Note on Colab root container: `tracker-access.test.sh` test 34 (`chmod 000`) fails under `root`/`DAC_OVERRIDE` and `handover-render.test.mjs` timed out in the container; GitHub Actions `ubuntu-latest` (non-root) runs full CI on the PR
+
 ---
 
 ## Issues Log
@@ -103,7 +122,7 @@ _Track each QA review/fix cycle._
 ## Completion
 
 **Finished**: {populated at end}
-**Final Status**: Escalated
+**Final Status**: In Progress
 **Branch**: feature/task.361.develop-bug-reenter-after-dod-gaps
 **PR**: {populated after Step 4}
 **QA Iterations**: {populated at end}

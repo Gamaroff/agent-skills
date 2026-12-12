@@ -5,7 +5,7 @@ type: task
 description: "Give develop-bug a dedicated reenter-verify-after-finalise.sh script for returning from a /finalise --bug DoD-gaps halt, a dedicated grant-verify-cycles.sh script for recording owner-granted verify cycles past 5 in the lock, and a deterministic iteration-record check in finalise-preconditions.js."
 tags: [develop-bug, finalise, verify-loop, pipeline-lock, observation]
 category: refactoring
-status: ready-for-development
+status: ready-for-review
 priority: Medium
 created: 2026-12-09
 updated: 2026-12-12
@@ -17,7 +17,7 @@ github_issue: 1053
 
 # Technical Task: develop-bug re-entry after DoD gaps, and owner-granted cycles
 
-**Status:** Ready for Development
+**Status:** Ready for Review
 **Review**: ✅ All review recommendations from `task.361.review.2.develop-bug-reenter-after-dod-gaps.md` implemented 2026-12-12
 **GitHub Issue**: [#1053](https://github.com/Gamaroff/agent-skills/issues/1053)
 
@@ -245,7 +245,7 @@ grant and no re-entry behave identically, with default limit 5.
 
 ### Phase 1: Re-entry & Grant Shell Helpers + Tests (Risk: Medium)
 
-- [ ] Create `shared/resources/reenter-verify-after-finalise.sh`:
+- [x] Create `shared/resources/reenter-verify-after-finalise.sh`:
   - Pre-write refusals (`lock-present`, `no-snapshot`, `not-a-bug-pipeline`, `not-a-finalise-halt`,
     `no-dod`, `dod-not-gaps`, `git-unreadable`, `uncommitted-fix`, `no-code-moved`).
   - Uses `# bundle-dependency:` for `advance-pipeline-lock.sh` and `ci-tree-equivalence.js`.
@@ -254,29 +254,29 @@ grant and no re-entry behave identically, with default limit 5.
   - Restores via `advance-pipeline-lock.sh --restore --allow-dod-gaps <bug-dir>`, lowers
     `current_step` to `5`, updates `verify_cycle_limit` (never lowers), writes `verify_reentry`
     atomically.
-- [ ] Create `shared/resources/reenter-verify-after-finalise.test.sh`:
+- [x] Create `shared/resources/reenter-verify-after-finalise.test.sh`:
   - Executed tests in a temp git repo covering happy path (re-entry after code fix lowers 7 → 5,
     records `dod_file` and `verify_cycle_limit`), every refusal reason (`dod-not-gaps`, `no-dod`,
     `not-a-finalise-halt`, `not-a-bug-pipeline`, `uncommitted-fix`, `no-code-moved` on docs-only,
     `lock-present`), and verifying nothing is consumed on refusal.
-- [ ] Create `shared/resources/grant-verify-cycles.sh`:
+- [x] Create `shared/resources/grant-verify-cycles.sh`:
   - Validates `<bug-dir>`, `<k>`, `--by <owner>`, optional `--note <text>`, optional `<report>`.
   - Enforces never-lower guard before restore; refuses non-`develop-bug` snapshots.
   - Restores from halt snapshot when lock is absent via `advance-pipeline-lock.sh --restore`.
   - Atomically writes `verify_cycle_limit` and appends `{added, limit, by, at, note?}` to
     `verify_cycle_grants[]`, preserving prior grants across multiple grants.
-- [ ] Create `shared/resources/grant-verify-cycles.test.sh`:
+- [x] Create `shared/resources/grant-verify-cycles.test.sh`:
   - Executed tests covering default limit 5 enforcement (no grant → limit stays 5), granting +2
     cycles (limit 5 → 7, granter recorded), chained second grant (+1 → 8, both grants preserved),
     never-lower refusal, missing/empty `--by` refusal, non-bug snapshot refusal, and restore from
     halt snapshot.
-- [ ] Wire both `.test.sh` scripts into `package.json` `test:suite`.
+- [x] Wire both `.test.sh` scripts into `package.json` `test:suite`.
 
 ### Phase 2: Deterministic Iteration-Record Check in `finalise-preconditions.js` (Risk: Low)
 
-- [ ] Add `bugIterations(filePath)` and `bug-iterations --file <bug-file> [--json]` subcommand to
+- [x] Add `bugIterations(filePath)` and `bug-iterations --file <bug-file> [--json]` subcommand to
   `shared/resources/finalise-preconditions.js`, exporting `bugIterations` for unit tests.
-- [ ] Create `shared/resources/tests/finalise-bug-iterations.test.mjs`:
+- [x] Create `shared/resources/tests/finalise-bug-iterations.test.mjs`:
   - Tests a complete multi-iteration re-entry fixture (iterations 1–5 + re-entered iteration 6 +
     owner-granted iteration 7, every iteration with `#### Investigation`/`#### Re-Investigation`,
     `#### Fix Implementation`, and `**Decision**:`) → `reason: "ok"` AND `bugVerdict` → `PASS`.
@@ -285,12 +285,12 @@ grant and no re-entry behave identically, with default limit 5.
   - Tests missing `**Decision**:` on an iteration → `reason: "missing"`, names the iteration and
     `decision`.
   - Tests placeholder remnants (`{…}`, `[TBD]`) → `reason: "missing"`.
-- [ ] Wire `finalise-preconditions.js bug-iterations` into
+- [x] Wire `finalise-preconditions.js bug-iterations` into
   `shared/resources/finalise-dod-fix-evidence-prompt.md` Step 4 and `skills/finalise/SKILL.md`.
 
 ### Phase 3: `develop-bug` Loop, Resume Contract & Lock Schema Docs (Risk: Medium)
 
-- [ ] Update `skills/develop-bug/references/develop-bug-step-5-6-verify-loop.md`:
+- [x] Update `skills/develop-bug/references/develop-bug-step-5-6-verify-loop.md`:
   - Read `VERIFY_LIMIT` from `.verify_cycle_limit // 5` in the lock; replace hardcoded `5` literals
     with `{VERIFY_LIMIT}`.
   - Format granted cycle headings (`### Verify Cycle {N} — {YYYY-MM-DD} (owner-granted by {owner})`)
@@ -300,31 +300,31 @@ grant and no re-entry behave identically, with default limit 5.
     and state explicitly that re-entered and granted cycles follow the exact same iteration record
     steps.
   - Update Loop Limit Escalation halt options to name `grant-verify-cycles.sh`.
-- [ ] Update `skills/develop-bug/references/develop-bug-step-7-close-bug.md`:
+- [x] Update `skills/develop-bug/references/develop-bug-step-7-close-bug.md`:
   - Part A gaps halt message points code fixes to `reenter-verify-after-finalise.sh` and docs-only
     fixes to `advance-pipeline-lock.sh --restore --allow-dod-gaps`.
-- [ ] Update `skills/develop-bug/references/develop-bug-step-0-resolve-bug.md` and
+- [x] Update `skills/develop-bug/references/develop-bug-step-0-resolve-bug.md` and
   `skills/develop-bug/SKILL.md`:
   - Phase 0b documents the Step 7 DoD-gaps re-entry prompt and Step 5 loop-limit grant prompt,
     invoking the bundled `references/reenter-verify-after-finalise.sh` and
     `references/grant-verify-cycles.sh`.
   - Ensure no consumer project names appear in any shipped skill or `shared/resources/` file.
-- [ ] Update `shared/resources/develop-pipeline-resume-contract.md` and
+- [x] Update `shared/resources/develop-pipeline-resume-contract.md` and
   `shared/resources/develop-pipeline-pause.md`:
   - Replace the two stale statements (`:207`, `:829`) that said `develop-bug` has no grant/re-entry.
   - Document `verify_cycle_limit`, `verify_cycle_grants`, and `verify_reentry` in the lock schema.
-- [ ] Add parity/wiring assertions in `skills/develop-bug/tests/develop-bug.test.js` proving the
+- [x] Add parity/wiring assertions in `skills/develop-bug/tests/develop-bug.test.js` proving the
   verify loop reads `verify_cycle_limit`, defaults to 5, references both new scripts by bundled
   path, and mandates Investigation + Decision on re-entered cycles.
 
 ### Phase 4: Bundle, Regression Verification & CHANGELOG (Risk: Low)
 
-- [ ] Run `npm run bundle` and verify `npm run bundle:check` exits 0 (confirming
+- [x] Run `npm run bundle` and verify `npm run bundle:check` exits 0 (confirming
   `reenter-verify-after-finalise.sh` and `grant-verify-cycles.sh` bundle into
   `skills/develop-bug/references/`, and `reenter-qa-after-finalise.sh` /
   `reenter-qa-refusals-parity.test.mjs` / `qa-loop-lock-fields-parity.test.mjs` remain green).
-- [ ] Add `CHANGELOG.md` `[Unreleased]` entry citing `(task 361)`.
-- [ ] Run `npm run ci:fast` (and shellcheck/secrets lint) to verify zero regressions across the full
+- [x] Add `CHANGELOG.md` `[Unreleased]` entry citing `(task 361)`.
+- [x] Run `npm run ci:fast` (and shellcheck/secrets lint) to verify zero regressions across the full
   suite.
 
 ---
@@ -472,13 +472,14 @@ None.
 | 2026-12-12 | 1.1 | Review: NEEDS REVISION (4/10) — missing required sections (Implementation Plan, Files Summary, Testing Strategy, Risk Assessment, Rollback Plan) and 3 open architectural decisions (`task.361.review.1.develop-bug-reenter-after-dod-gaps.md`); status kept Draft | review-task |
 | 2026-12-12 | 1.2 | Review passed (9/10) — incorporated owner decisions (dedicated `reenter-verify-after-finalise.sh`, dedicated `grant-verify-cycles.sh`, deterministic `bug-iterations` check in `finalise-preconditions.js`), added full 11-section technical plan, files summary, testing strategy, risks, and rollback plan (`task.361.review.2.develop-bug-reenter-after-dod-gaps.md`) | review-task |
 | 2026-12-12 |  | Status → ready-for-development | review-task |
+| 2026-12-12 |  | Implemented — 19 authored files + 13 bundled copies, 34 new tests | develop |
 <!-- change-log-end -->
 
 ---
 
 ## Progress Tracking
 
-- [ ] Phase 1: Re-entry & Grant Shell Helpers + Tests
-- [ ] Phase 2: Deterministic Iteration-Record Check in `finalise-preconditions.js`
-- [ ] Phase 3: `develop-bug` Loop, Resume Contract & Lock Schema Docs
-- [ ] Phase 4: Bundle, Regression Verification & CHANGELOG
+- [x] Phase 1: Re-entry & Grant Shell Helpers + Tests
+- [x] Phase 2: Deterministic Iteration-Record Check in `finalise-preconditions.js`
+- [x] Phase 3: `develop-bug` Loop, Resume Contract & Lock Schema Docs
+- [x] Phase 4: Bundle, Regression Verification & CHANGELOG

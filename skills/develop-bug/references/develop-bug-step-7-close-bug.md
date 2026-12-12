@@ -48,7 +48,12 @@ After finalise returns, read its output:
 
   ```
   ⚠️ Finalise identified Definition of Done gaps.
-  Address the gaps in {report path} before re-running /develop-bug.
+  Address the gaps in {report path}, then resume:
+  - If a CODE change closed the gaps (re-enter the verify loop at Step 5):
+      bash .agents/skills/develop-bug/references/reenter-verify-after-finalise.sh {bug-directory} {report path}
+  - If the fix was document-only (resume at Step 7 and re-run /finalise --bug):
+      bash .agents/skills/develop-bug/references/advance-pipeline-lock.sh --restore --allow-dod-gaps {bug-directory}
+  Then re-run /develop-bug.
   ```
 
 There is no inline fallback. A `/finalise` that does not recognise `--bug` is an install older than task.125 — update the skill; do not hand-write the DoD, which is the drift this mode exists to end.
