@@ -43,7 +43,18 @@ Check for an active pipeline lock (single-path lock, shared across develop-story
 
 - **Active lock for THIS bug** (`task_or_story_id` matches `{bug-prefix}`) → this is a resume. Enter the Context Compression Recovery path in `SKILL.md` (Phase 0a/0b resume-detector) and continue from the recommended step. Do NOT re-run Phase 0d prompts.
 - **Active lock for a DIFFERENT work item** → **HALT**: another pipeline is active; show the lock and instruct the user to finish/abort it first. A lock carrying `paused` (a compaction pause; since 2026-11 the PreCompact hook keeps the lock and marks it) is the same HALT: name the paused item — `/<its skill> <its task_or_story_directory>` resumes it — rather than treating it as a run in progress.
-- **`last-halt.json` snapshot for this bug, no active lock** → offer "Resume from {halt_step}" or "Start fresh" (fresh deletes the snapshot). See [`references/develop-pipeline-resume-contract.md`](develop-pipeline-resume-contract.md).
+- **`last-halt.json` snapshot for this bug, no active lock** → branch on the halt state before calling `--restore` (see [`references/develop-pipeline-resume-contract.md`](develop-pipeline-resume-contract.md)):
+  - **Step 7 DoD-gaps halt** (`halt_step` is `7` and the bug's newest `{bug-prefix}.dod.{N}.*.md` reads `**Final Status:** ❌ GAPS`): offer **"Re-enter verify loop" (Recommended)**, "Resume at Step 7 (document-only fix)", or "Start fresh". On **"Re-enter verify loop"**, run:
+    ```bash
+    bash .agents/skills/develop-bug/references/reenter-verify-after-finalise.sh "{bug-directory}" "{implementation-report-path}"
+    ```
+    The script measures committed non-docs code movement since the newest DoD commit and lowers `current_step` from 7 to 5 atomically, recording `verify_reentry` and updating `verify_cycle_limit` (never lowering it). On a `no-code-moved` refusal (document-only fix), resume at Step 7 with `advance-pipeline-lock.sh --restore --allow-dod-gaps "{bug-directory}"`. Never resume at Step 7 over `uncommitted-fix` or `git-unreadable`.
+  - **Step 5 verify-loop limit halt** (`halt_step` is `5` and `halt_reason` matches `loop-limit`): offer **"Grant {k} more verify cycles" (Recommended, default k = 2)** alongside the halt message's options and "Start fresh". On accept, run:
+    ```bash
+    bash .agents/skills/develop-bug/references/grant-verify-cycles.sh "{bug-directory}" {k} --by "$(git config user.name)" "{implementation-report-path}"
+    ```
+    The script restores the lock from the halt snapshot, raises `verify_cycle_limit` (never lowering an existing limit), and appends `{added, limit, by, at}` to `verify_cycle_grants[]`. On resume inside Steps 5–6, reconstruct the next verify cycle number from the distinct `### Verify Cycle {N}` entries in the implementation report and read `verify_cycle_limit` from the lock.
+  - **Any other halt snapshot** → offer "Resume from {halt_step}" (restoring via `advance-pipeline-lock.sh --restore "{bug-directory}"`) or "Start fresh" (fresh deletes the snapshot).
 - **No lock, no snapshot** → fresh run; proceed to 0c.
 
 The lock is created at the end of Step 1 (after the branch exists), not here.

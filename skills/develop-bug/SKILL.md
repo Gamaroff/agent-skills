@@ -265,7 +265,7 @@ Follow the generic mechanics in [`references/develop-pipeline-step-4-create-pr.m
 
 ### Step 5–6: Verify & Fix Loop
 
-See [`references/develop-bug-step-5-6-verify-loop.md`](references/develop-bug-step-5-6-verify-loop.md): QA verifies the **bug scenario is gone** and no regressions were introduced. On PASS → write the **QA Verification (✅ Fixed)** subsection into the current iteration and mark the bug for close. On FAIL → **reopen**: append `### Iteration N+1`, set status `reopened`, invoke `/qa-fix` (a PR now exists, so qa-fix's bug-update machinery applies cleanly), commit per cycle (pushed unless `push-policy.sh` answers `defer`). Bounded `MAX_ITER=5`. Step 3a's fast gate is classified by
+See [`references/develop-bug-step-5-6-verify-loop.md`](references/develop-bug-step-5-6-verify-loop.md): QA verifies the **bug scenario is gone** and no regressions were introduced. On PASS → write the **QA Verification (✅ Fixed)** subsection into the current iteration and mark the bug for close. On FAIL → write `#### QA Verification` (`**Decision**: Reopened`) on the current iteration, **reopen** (`status: reopened`), append `### Iteration N+1` with `#### Re-Investigation`, invoke `/qa-fix` (a PR now exists, so qa-fix's bug-update machinery applies cleanly), commit per cycle (pushed unless `push-policy.sh` answers `defer`). Defaults to 5 cycles (`verify_cycle_limit` in the lock, default 5); owner-granted extensions are recorded via [`references/grant-verify-cycles.sh`](references/grant-verify-cycles.sh) (bundled as `references/grant-verify-cycles.sh`), and returning from a `/finalise --bug` DoD-gaps halt after a code change goes through [`references/reenter-verify-after-finalise.sh`](references/reenter-verify-after-finalise.sh) (bundled as `references/reenter-verify-after-finalise.sh`). Step 3a's fast gate is classified by
 `references/fast-gate-outcome.sh` — not measured or attributable — and only an attributable red
 re-enters the fix loop (task.238).
 
@@ -334,7 +334,7 @@ Every default applied must be recorded in the Decisions Log. See [`references/de
 | Bug severity `Blocker`/`Critical`                                                | Never run in lite mode — full QA verification in Steps 5–6 regardless of size.                                                                             |
 | Branch model ambiguous (Phase 0d Q1)                                             | Default **bugfix off `develop`**. Choose hotfix only when the bug is explicitly a production regression (frontmatter/desc says so) or the user selects it. |
 | Bug already `closed` at Phase 0                                                  | HALT — nothing to do; report the existing Resolution Summary to the user.                                                                                  |
-| The bug still fails on the last of `MAX_ITER` verify gates (qa-fix ran at most `MAX_ITER − 1` times) | HALT — escalate; the fix approach is not converging.                                                                                                       |
+| The bug still fails on the last of `MAX_ITER` verify gates (default 5 from lock `verify_cycle_limit`; qa-fix ran at most `MAX_ITER − 1` times) | HALT — escalate; the fix approach is not converging. Offer `grant-verify-cycles.sh` on resume if the owner grants extra cycles. |
 
 If a situation arises that is not in this table or the shared defaults table and the stakes are non-trivial, **HALT and ask the user**. Log the question and the answer in the Decisions Log.
 

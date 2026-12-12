@@ -55,6 +55,20 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Added
 
+- **`develop-bug`: dedicated DoD-gaps re-entry, owner-granted verify cycles, and deterministic
+  iteration-record verification (task 361).** Adds `shared/resources/reenter-verify-after-finalise.sh`
+  (bundled into `skills/develop-bug/references/`) so a bug run whose `/finalise --bug` reports gaps
+  closed by a code change can lower `current_step` from 7 to 5 atomically after measuring committed
+  non-docs movement since the newest DoD commit via `ci-tree-equivalence.js`, leaving
+  `reenter-qa-after-finalise.sh` unchanged for stories and tasks. Adds
+  `shared/resources/grant-verify-cycles.sh` (bundled into `skills/develop-bug/references/`) to record
+  owner-granted verify cycles past the default limit of 5 in the pipeline lock (`verify_cycle_limit`
+  and `verify_cycle_grants[]`), with the verify loop reading the active limit from the lock, stamping
+  `(owner-granted by <owner>)` headings, and requiring `#### Investigation` / `#### Re-Investigation`,
+  `#### Fix Implementation`, and `**Decision**:` on every re-entered and granted iteration. Adds
+  `finalise-preconditions.js bug-iterations --file <bug-file>` and wires it into `/finalise --bug`'s
+  fix-evidence check.
+
 - **Reusable `colab-workstation` skill for any consumer repository (task 366).** Packaged the
   parameterized Google Colab Remote-SSH workstation (`dev-up.sh`, `dev-down.sh`, `ssh-config.sh`,
   `audit-unsaved.sh`, `as-colabrunner.sh`, `bootstrap.sh`) and headless test offload (`run.sh`,
