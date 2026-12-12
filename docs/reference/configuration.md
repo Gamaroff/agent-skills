@@ -102,6 +102,15 @@ develop: # optional — develop-story / develop-task / develop-bug pipelines
   defaultMode: standard # optional — standard | lite | fast; the speed mode when no --mode flag is given (absent ⇒ the lite detector decides)
   skippable: review, qa-depth, review-pr-depth # optional — ONE comma-separated line; the --skip allow-list (absent ⇒ empty, every skip refused)
 
+colab: # optional — colab-workstation skill (all keys optional; defaults derive from the git repo slug)
+  session: my-repo # default: <repo-slug>
+  host: colab-my-repo # default: colab-<repo-slug>
+  remoteDir: /content/my-repo # default: /content/<repo-slug>
+  installCommand: auto # auto (npm install if package.json exists) | none | "<cmd>"
+  bootstrapHook: scripts/colab-setup.sh # optional repo-relative script run after clone/install
+  installAgy: false # true | false (default: false — opt-in agy + agyd alias)
+  defaultRunScript: ci:fast # default: ci:fast (used by run.sh and as-colabrunner.sh)
+
 finalise: # optional — /finalise
   deferralApprover: Pat Owner # optional — the repository owner(s), ONE comma-separated line; absent ⇒ no deferral is ever accepted
   # Optional BLOCK list — commands /finalise runs again at the head when a criterion names one of them,
@@ -1325,6 +1334,20 @@ Skills resolve tracker and VCS in this order:
 4. Default: GitHub
 
 Full spec: [`shared/resources/platform-detection.md`](../../shared/resources/platform-detection.md).
+
+## Colab Workstation (`colab`)
+
+Optional configuration block read by `skills/colab-workstation/scripts/resolve-colab-config.sh` (via `shared/resources/read-config.sh`). Every key is optional; when `colab:` or `skills-config.yaml` is absent, defaults derive automatically from the repository root directory name (`<repo>`), lowercased and sanitized into a valid slug.
+
+| Key | Type | Default | Validation / Notes |
+| --- | --- | --- | --- |
+| `colab.session` | string | `<repo>` | Must match `^[A-Za-z0-9._-]+$` and not start with `-` or `.` (exit 2 otherwise). Overridden by `--session`. |
+| `colab.host` | string | `colab-<repo>` | Must match `^[A-Za-z0-9._-]+$` and not start with `-` or `.` (exit 2 otherwise). Overridden by `--host`. |
+| `colab.remoteDir` | string | `/content/<repo>` | Must be an absolute path on the VM with no `..` segments and no SSH/shell metacharacters (`'`, `"`, `\`, `$`, `` ` ``, `%`, newline). Overridden by `--remote-dir`. |
+| `colab.installCommand` | string | `auto` | Single-line shell command run in `remoteDir` after clone/fetch. `auto` runs `npm install --no-audit --no-fund` when `package.json` exists; `none` skips install. Overridden by `--install-cmd`. |
+| `colab.bootstrapHook` | string | *(unset)* | Repository-relative path to a shell script executed on the VM after install. Must pass SSH/shell safety checks and resolve inside the repository root via `realpath` (absolute paths, `..` traversal, and external symlinks fail closed with exit 2). Overridden by `--bootstrap-hook`. |
+| `colab.installAgy` | boolean | `false` | Opt-in provisioning of the Antigravity CLI (`agy`) plus `/root/.local/bin` on `PATH` and `alias agyd="agy --dangerously-skip-permissions"` in `/root/.bashrc` and `/etc/profile.d/colab-workstation-agy.sh`. Overridden by `--install-agy` / `--no-install-agy`. |
+| `colab.defaultRunScript` | string | `ci:fast` | Default npm script name used by `run.sh` and `as-colabrunner.sh` when no `--run` / positional script is supplied. Must match `^[A-Za-z0-9:._-]+$` and not start with `-`. |
 
 ## See also
 

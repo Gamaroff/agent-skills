@@ -1,8 +1,8 @@
 # Task Registry
 
 **Purpose:** Central tracking for all task numbers in this repo.
-**Last Updated:** 2026-12-11
-**Next Available Task Number:** **366**
+**Last Updated:** 2026-12-12
+**Next Available Task Number:** **368**
 
 ## How to use
 
@@ -407,6 +407,8 @@ grep -i "<keyword>" docs/tasks/task-registry.md
 | 363 | [Headless Colab CLI test and agent offload route (test:colab)](task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md) | accepted | infrastructure | Medium | 2026-12-10 | [#1056](https://github.com/Gamaroff/agent-skills/issues/1056) | — headless `rsync` + multiplexed `colab ssh` runner and shared CI-parity Colab VM bootstrapper |
 | 364 | [Remote IDE and agent workstation over colab ssh](task.364.colab-remote-ssh-ide-workstation/task.364.colab-remote-ssh-ide-workstation.md) | accepted | infrastructure | Medium | 2026-12-10 | [#1057](https://github.com/Gamaroff/agent-skills/issues/1057) | task.363 — Remote-SSH `Host colab-dev`, full-clone workstation `colab:up`/`colab:down`, optional Drive cache, 4-way unpushed-work guard |
 | 365 | [Close the follow-ups from bug 27 and task 360](task.365.bug-27-and-task-360-follow-ups/task.365.bug-27-and-task-360-follow-ups.md) | planned | refactoring | Medium | 2026-12-11 | [#1064](https://github.com/Gamaroff/agent-skills/issues/1064) | — left out of PRs #1060 and #1063 on purpose: unchecked exclude list in `run.sh`, two unbound `DOC_FILE` blocks in `/finalise`, and wording |
+| 366 | [Reusable colab-workstation skill for any consumer repository](task.366.colab-workstation-skill/task.366.colab-workstation-skill.md) | planned | infrastructure | High | 2026-12-12 | [#1067](https://github.com/Gamaroff/agent-skills/issues/1067) | task.363, task.364 — primitive half of split: parameterized `skills/colab-workstation/` skill (workstation + headless `test:colab`, `skills-config.yaml` `colab:` block, opt-in `agy` + `agyd`) |
+| 367 | [Migrate agent-skills from scripts/colab to colab-workstation skill](task.367.migrate-agent-skills-to-colab-workstation/task.367.migrate-agent-skills-to-colab-workstation.md) | planned | refactoring | Medium | 2026-12-12 | [#1068](https://github.com/Gamaroff/agent-skills/issues/1068) | task.366 — migration half of split: dogfood `skills/colab-workstation/` in `agent-skills`, retarget tests and `package.json`, remove `scripts/colab/` |
 
 - **Tasks 145 and 146 are task.144's observation follow-ups (obs #168, #169)**, filed 2026-09-24 — one shippable unit each, independent of each other. **145** makes review check that a criterion's stated outcome is one the deciding function can return (task.144's accept-all fixture was promised `present-but-inert` and could only score `absent`); **146** makes a fix to an identity rule prove both directions, because task.144's record key was patched once per direction for four QA cycles. Both are prose checks held by a population test; neither touches runtime code. Each observation is set `actioned` when its task's PR merges.
 
@@ -496,5 +498,7 @@ grep -i "<keyword>" docs/tasks/task-registry.md
 - **Tasks 321–323 were cut from the 2026-11-25 observation review (#175–#179)**. One shippable unit each, split by outcome, and independent of each other: 321 is what `/finalise` reads and prints, 322 is QA and reviewer evidence, 323 is the pipelines' inputs and load records. 322 uses the fence-tracker export that task 320 adds, and adds it itself if 320 has not landed. Observation #170 was declined: the contract requires the marker order it reported.
 
 - **Tasks 324–325 were cut from one consumer's CI adoption lessons (2026-11-25)**, per axis: 324 is the optional CI template a consumer copies, 325 is the pipelines' own `ci.docsOnly` rule. Independent of each other. 325 waits for 320, which edits the same engine.
+
+- **Tasks 366–367 are a primitive → migration split for reusable Colab workstations**, filed 2026-12-12 — one shippable unit each, in dependency order: **366** ships the self-contained `skills/colab-workstation/` skill (workstation + headless `test:colab`, `skills-config.yaml` `colab:` block, opt-in `agy`/`agyd` install) with `scripts/colab/` untouched so consumer repos can adopt it immediately and it is cleanly revertible; **367** depends on 366 and migrates `agent-skills` itself onto `skills/colab-workstation/`, retiring `scripts/colab/`.
 
 - Filenames follow `task.[N].[kebab-case-name].md` per [AGENTS.md](../../AGENTS.md#file-naming).

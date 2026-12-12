@@ -6,7 +6,7 @@ description: "Package the parameterized Google Colab workstation (colab:up/down/
 tags: [infrastructure, developer-tooling, colab, remote-ssh, skill]
 category: infrastructure
 risk_level: medium
-status: ready-for-development
+status: ready-for-review
 priority: High
 created: 2026-12-12
 updated: 2026-12-12
@@ -17,7 +17,7 @@ github_issue: 1067
 
 # Technical Task: Reusable colab-workstation skill for any consumer repository
 
-**Status:** Ready for Development
+**Status:** Ready for Review
 **Review**: ✅ All review recommendations from `task.366.review.1.colab-workstation-skill.md` implemented 2026-12-12
 **GitHub Issue**: [#1067](https://github.com/Gamaroff/agent-skills/issues/1067)
 
@@ -127,31 +127,31 @@ None — this task introduces a brand-new skill (`skills/colab-workstation/`) an
 
 ### Phase 1: Scaffold Skill & Config Resolver (Risk: Low)
 
-- [ ] Initialize `skills/colab-workstation/` structure (`SKILL.md`, `scripts/`, `tests/`).
-- [ ] Implement `scripts/resolve-colab-config.sh` using `shared/resources/read-config.sh` to resolve `colab:` keys from `skills-config.yaml` with git-slug defaults (`COLAB_PROJECT_SLUG`, `COLAB_SESSION`, `COLAB_HOST_ALIAS`, `COLAB_WORKSTATION_DIR`, `COLAB_CHECK_DIR`, `COLAB_INSTALL_CMD`, `COLAB_BOOTSTRAP_HOOK`, `COLAB_INSTALL_AGY`, `COLAB_DEFAULT_RUN_SCRIPT`).
-- [ ] Validate all resolved identifiers/paths with `colab_valid_name` and `colab_config_safe`, failing closed (exit 2) on invalid config values or `bootstrapHook` escaping the repository root.
+- [x] Initialize `skills/colab-workstation/` structure (`SKILL.md`, `scripts/`, `tests/`).
+- [x] Implement `scripts/resolve-colab-config.sh` using `shared/resources/read-config.sh` to resolve `colab:` keys from `skills-config.yaml` with git-slug defaults (`COLAB_PROJECT_SLUG`, `COLAB_SESSION`, `COLAB_HOST_ALIAS`, `COLAB_WORKSTATION_DIR`, `COLAB_CHECK_DIR`, `COLAB_INSTALL_CMD`, `COLAB_BOOTSTRAP_HOOK`, `COLAB_INSTALL_AGY`, `COLAB_DEFAULT_RUN_SCRIPT`).
+- [x] Validate all resolved identifiers/paths with `colab_valid_name` and `colab_config_safe`, failing closed (exit 2) on invalid config values or `bootstrapHook` escaping the repository root.
 
 ### Phase 2: Parameterize Workstation & Headless Scripts (Risk: Medium)
 
-- [ ] Port `colab-lib.sh`, `ssh-config.sh`, `dev-up.sh`, `dev-down.sh`, `audit-unsaved.sh`, `as-colabrunner.sh`, `run.sh`, and `sync-worktree.sh` into `skills/colab-workstation/scripts/` with all hardcoded `agent-skills` strings replaced by `COLAB_PROJECT_SLUG` / resolved config variables.
-- [ ] Update `ssh-config.sh` fence markers to `# BEGIN colab-workstation $HOST_ALIAS` / `# END colab-workstation $HOST_ALIAS` so multiple consumer repos coexist cleanly in one `~/.ssh/config`.
-- [ ] Wire `colab.installCommand` (with `package.json` auto-detect fallback) and `colab.bootstrapHook` into `dev-up.sh` without passing secrets in argv.
+- [x] Port `colab-lib.sh`, `ssh-config.sh`, `dev-up.sh`, `dev-down.sh`, `audit-unsaved.sh`, `as-colabrunner.sh`, `run.sh`, and `sync-worktree.sh` into `skills/colab-workstation/scripts/` with all hardcoded `agent-skills` strings replaced by `COLAB_PROJECT_SLUG` / resolved config variables.
+- [x] Update `ssh-config.sh` fence markers to `# BEGIN colab-workstation $HOST_ALIAS` / `# END colab-workstation $HOST_ALIAS` so multiple consumer repos coexist cleanly in one `~/.ssh/config`.
+- [x] Wire `colab.installCommand` (with `package.json` auto-detect fallback) and `colab.bootstrapHook` into `dev-up.sh` without passing secrets in argv.
 
 ### Phase 3: Opt-in `agy` + `agyd` Provisioning in `bootstrap.sh` (Risk: Low)
 
-- [ ] Port `bootstrap.sh` into `skills/colab-workstation/scripts/bootstrap.sh` with parameterized `state_dir`, `CACHE_DIR`, Drive paths (`MyDrive/.colab-workstation/<slug>/...`), and `/etc/profile.d/colab-workstation-<slug>.sh`.
-- [ ] Add `--install-agy` flag (wired from `COLAB_INSTALL_AGY=true` or `dev-up.sh --install-agy`) that installs `agy` (using a mockable `COLAB_AGY_INSTALL_CMD` override in tests), adds `/root/.local/bin` to `PATH`, adds `alias agyd="agy --dangerously-skip-permissions"` to `/root/.bashrc` and `/etc/profile.d/colab-workstation-agy.sh`, and records its own stamp (`bootstrap-agy-v1.stamp`) so enabling it on a warm VM works idempotently.
+- [x] Port `bootstrap.sh` into `skills/colab-workstation/scripts/bootstrap.sh` with parameterized `state_dir`, `CACHE_DIR`, Drive paths (`MyDrive/.colab-workstation/<slug>/...`), and `/etc/profile.d/colab-workstation-<slug>.sh`.
+- [x] Add `--install-agy` flag (wired from `COLAB_INSTALL_AGY=true` or `dev-up.sh --install-agy`) that installs `agy` (using a mockable `COLAB_AGY_INSTALL_CMD` override in tests), adds `/root/.local/bin` to `PATH`, adds `alias agyd="agy --dangerously-skip-permissions"` to `/root/.bashrc` and `/etc/profile.d/colab-workstation-agy.sh`, and records its own stamp (`bootstrap-agy-v1.stamp`) so enabling it on a warm VM works idempotently.
 
 ### Phase 4: Skill Documentation, Bundling & Catalog (Risk: Low)
 
-- [ ] Author `skills/colab-workstation/SKILL.md` with clear frontmatter description, setup/usage instructions, `skills-config.yaml` `colab:` example, and troubleshooting pointers.
-- [ ] Document the `colab:` schema in `docs/reference/configuration.md`, and add `colab-workstation` entries to `docs/reference/commands.md` and `docs/reference/activation-phrases.md` (required by `tests/skill-doc-coverage.test.js`).
-- [ ] Run `npm run bundle:skill skills/colab-workstation`, `npm run generate-catalog`, `npm run generate-skill-deps`, `npm run validate`, and add a `CHANGELOG.md` entry citing `(task 366)`.
+- [x] Author `skills/colab-workstation/SKILL.md` with clear frontmatter description, setup/usage instructions, `skills-config.yaml` `colab:` example, and troubleshooting pointers.
+- [x] Document the `colab:` schema in `docs/reference/configuration.md`, and add `colab-workstation` entries to `docs/reference/commands.md` and `docs/reference/activation-phrases.md` (required by `tests/skill-doc-coverage.test.js`).
+- [x] Run `npm run bundle:skill skills/colab-workstation`, `npm run generate-catalog`, `npm run generate-skill-deps`, `npm run validate`, and add a `CHANGELOG.md` entry citing `(task 366)`.
 
 ### Phase 5: Offline Test Suite & Quality Gates (Risk: Medium)
 
-- [ ] Write `skills/colab-workstation/tests/colab-workstation.test.js` covering config resolution (python + awk tiers), multi-repo `~/.ssh/config` coexistence, socket/session isolation between two repos, opt-in `agy` + `agyd` provisioning (off by default, on via config/flag, idempotent stamp), `installCommand` & `bootstrapHook` (including path-traversal refusal), fail-closed teardown guard, and headless `run.sh` offload.
-- [ ] Verify `npm run lint:shell`, `npm run lint:secrets`, `npm run format:check`, `npm run bundle:check`, `npm run check:generated`, `npm run validate:all`, `npm test`, and `npm run eval:all` all exit 0 with zero leaked temp directories.
+- [x] Write `skills/colab-workstation/tests/colab-workstation.test.js` covering config resolution (python + awk tiers), multi-repo `~/.ssh/config` coexistence, socket/session isolation between two repos, opt-in `agy` + `agyd` provisioning (off by default, on via config/flag, idempotent stamp), `installCommand` & `bootstrapHook` (including path-traversal refusal), fail-closed teardown guard, and headless `run.sh` offload.
+- [x] Verify `npm run lint:shell`, `npm run lint:secrets`, `npm run format:check`, `npm run bundle:check`, `npm run check:generated`, `npm run validate:all`, `npm test`, and `npm run eval:all` all exit 0 with zero leaked temp directories.
 
 ---
 
@@ -200,30 +200,30 @@ None — this task introduces a brand-new skill (`skills/colab-workstation/`) an
 
 ### Functional
 
-- [ ] `skills/colab-workstation/scripts/resolve-colab-config.sh` resolves defaults from any git repository with no `skills-config.yaml` present, and applies `colab:` overrides when present (tested on both `python` and `awk` tiers).
-- [ ] Two distinct repositories can run `ssh-config.sh --apply` against the same `~/.ssh/config` without colliding on host alias, fence markers, or `ControlPath` socket, and `--remove` for one leaves the other intact.
-- [ ] `bootstrap.sh --workstation` leaves `agy` uninstalled by default and installs `agy` + `alias agyd="agy --dangerously-skip-permissions"` idempotently when `--install-agy` (or `colab.installAgy: true`) is enabled.
-- [ ] `dev-up.sh` honours `colab.installCommand` and `colab.bootstrapHook`, and rejects a `bootstrapHook` path that escapes the repository root.
-- [ ] `dev-down.sh` preserves the fail-closed 4-way unsaved-work audit over the parameterized `COLAB_WORKSTATION_DIR` and linked worktrees.
-- [ ] Headless `run.sh` operates with parameterized remote run dir and local cache dir for any repo slug.
+- [x] `skills/colab-workstation/scripts/resolve-colab-config.sh` resolves defaults from any git repository with no `skills-config.yaml` present, and applies `colab:` overrides when present (tested on both `python` and `awk` tiers).
+- [x] Two distinct repositories can run `ssh-config.sh --apply` against the same `~/.ssh/config` without colliding on host alias, fence markers, or `ControlPath` socket, and `--remove` for one leaves the other intact.
+- [x] `bootstrap.sh --workstation` leaves `agy` uninstalled by default and installs `agy` + `alias agyd="agy --dangerously-skip-permissions"` idempotently when `--install-agy` (or `colab.installAgy: true`) is enabled.
+- [x] `dev-up.sh` honours `colab.installCommand` and `colab.bootstrapHook`, and rejects a `bootstrapHook` path that escapes the repository root.
+- [x] `dev-down.sh` preserves the fail-closed 4-way unsaved-work audit over the parameterized `COLAB_WORKSTATION_DIR` and linked worktrees.
+- [x] Headless `run.sh` operates with parameterized remote run dir and local cache dir for any repo slug.
 
 ### Performance
 
-- [ ] Warm `bootstrap.sh --workstation --install-agy` with valid base, workstation, and `agy` stamps skips all downloads/installs (0 `curl` / installer calls, verified in offline test).
-- [ ] Offline test suite `skills/colab-workstation/tests/colab-workstation.test.js` completes in under 30 seconds (median of 5 runs on the PR head commit measured via `uptime && time node --test skills/colab-workstation/tests/colab-workstation.test.js`, recorded with host load in the QA report).
+- [x] Warm `bootstrap.sh --workstation --install-agy` with valid base, workstation, and `agy` stamps skips all downloads/installs (0 `curl` / installer calls, verified in offline test).
+- [x] Offline test suite `skills/colab-workstation/tests/colab-workstation.test.js` completes in under 30 seconds (median of 5 runs on the PR head commit measured via `uptime && time node --test skills/colab-workstation/tests/colab-workstation.test.js`, recorded with host load in the QA report).
 
 ### Code Quality
 
-- [ ] `npm run lint:shell` passes at `-S warning` across all new scripts under `skills/colab-workstation/scripts/`.
-- [ ] `npm run lint:secrets`, `npm run format:check`, `npm run bundle:check`, `npm run check:generated`, `npm run validate:all`, `npm test`, and `npm run eval:all` all exit 0.
-- [ ] Zero temp-directory leaks under `scripts/test-tmpdir.mjs`, and `tests/no-consumer-names.test.js` passes.
-- [ ] Existing `scripts/colab/` files and `tests/test-colab-runner.test.js` / `tests/test-colab-workstation.test.js` remain unmodified and green.
+- [x] `npm run lint:shell` passes at `-S warning` across all new scripts under `skills/colab-workstation/scripts/`.
+- [x] `npm run lint:secrets`, `npm run format:check`, `npm run bundle:check`, `npm run check:generated`, `npm run validate:all`, `npm test`, and `npm run eval:all` all exit 0.
+- [x] Zero temp-directory leaks under `scripts/test-tmpdir.mjs`, and `tests/no-consumer-names.test.js` passes.
+- [x] Existing `scripts/colab/` files and `tests/test-colab-runner.test.js` / `tests/test-colab-workstation.test.js` remain unmodified and green.
 
 ### Migration & Documentation
 
-- [ ] `skills/colab-workstation/SKILL.md` passes `quick_validate.py` and documents setup, `skills-config.yaml` `colab:` keys, `agy`/`agyd` opt-in, and teardown.
-- [ ] `docs/reference/configuration.md` documents every `colab:` configuration key, its type, default, and validation rule; `docs/reference/commands.md` and `docs/reference/activation-phrases.md` document `colab-workstation` (verified by `tests/skill-doc-coverage.test.js`).
-- [ ] `CHANGELOG.md` cites `(task 366)` under `[Unreleased]`.
+- [x] `skills/colab-workstation/SKILL.md` passes `quick_validate.py` and documents setup, `skills-config.yaml` `colab:` keys, `agy`/`agyd` opt-in, and teardown.
+- [x] `docs/reference/configuration.md` documents every `colab:` configuration key, its type, default, and validation rule; `docs/reference/commands.md` and `docs/reference/activation-phrases.md` document `colab-workstation` (verified by `tests/skill-doc-coverage.test.js`).
+- [x] `CHANGELOG.md` cites `(task 366)` under `[Unreleased]`.
 
 ---
 
@@ -268,17 +268,18 @@ None — this task introduces a brand-new skill (`skills/colab-workstation/`) an
 | 2026-12-12 | 1.0 | Initial draft | create-task |
 | 2026-12-12 | 1.1 | Review passed (8/10) — standardized colab.installAgy / COLAB_AGY_INSTALL_CMD, added skill-doc-coverage reference updates, clarified base toolchain scope, and pinned performance measurement command | review-task |
 | 2026-12-12 |  | Status → ready-for-development | review-task |
+| 2026-12-12 |  | Implemented — 13 new files, 9 modified files, 13 offline tests passing | develop |
 <!-- change-log-end -->
 
 ---
 
 ## Progress Tracking
 
-- [ ] Phase 1: Scaffold Skill & Config Resolver
-- [ ] Phase 2: Parameterize Workstation & Headless Scripts
-- [ ] Phase 3: Opt-in `agy` + `agyd` Provisioning in `bootstrap.sh`
-- [ ] Phase 4: Skill Documentation, Bundling & Catalog
-- [ ] Phase 5: Offline Test Suite & Quality Gates
+- [x] Phase 1: Scaffold Skill & Config Resolver
+- [x] Phase 2: Parameterize Workstation & Headless Scripts
+- [x] Phase 3: Opt-in `agy` + `agyd` Provisioning in `bootstrap.sh`
+- [x] Phase 4: Skill Documentation, Bundling & Catalog
+- [x] Phase 5: Offline Test Suite & Quality Gates
 
 ---
 

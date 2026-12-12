@@ -127,6 +127,12 @@ For slash-command form, see [commands](./commands.md). For the three invocation 
 | "Wireframe this screen with callouts pointing at each control" | `wireframe` |
 | "Turn this HTML screen into a wireframe" / "Wireframe this hi-fi mockup" | `wireframe` (works from the existing page — `wireframe.js status <file.html>` checks for a current one first) |
 
+## Remote workstation
+
+| Say something like… | Activates |
+|---|---|
+| "Spin up a Colab workstation" / "Configure SSH for Colab" / "Run tests on Colab" / "Stop the Colab VM safely" | `colab-workstation` |
+
 ## Tips for reliable activation
 
 - **Be specific about the artifact.** "Review story 2.3" beats "review this" — the skill's matcher looks for "story" plus context.
