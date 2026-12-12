@@ -16,7 +16,9 @@ This is not [`npm run test:colab`](./testing-colab.md), which tests your laptop'
    npm run colab:ssh-config -- --apply     # write it to ~/.ssh/config
    ```
 
-   It adds one fenced block, `Host colab-dev`, at the **top** of `~/.ssh/config` and changes nothing else. `--remove` takes it out again and gives back the file you had. `--check` says whether it is there and current.
+   It adds one fenced block, `Host colab-dev` (`# BEGIN colab-workstation colab-dev`), at the **top** of `~/.ssh/config` and changes nothing else. `--remove` takes it out again and gives back the file you had. `--check` says whether it is there and current.
+
+   > **Upgrading from before `task.367`:** Older installs wrote `# BEGIN agent-skills colab-dev` / `# END agent-skills colab-dev`. Remove that old block once from `~/.ssh/config` (or run `npm run colab:ssh-config -- --remove` before pulling `task.367`), then run `npm run colab:ssh-config -- --apply`.
 
 Windows is not supported: Windows OpenSSH has no `ControlMaster`.
 
@@ -58,8 +60,8 @@ The block's `ProxyCommand` asks `colab status` before it connects. If the sessio
 The VM is used as root, and root ignores the file modes some tests check. Run the suites as the unprivileged user instead:
 
 ```bash
-bash scripts/colab/as-colabrunner.sh              # ci:fast
-bash scripts/colab/as-colabrunner.sh test eval:all
+bash .agents/skills/colab-workstation/scripts/as-colabrunner.sh              # ci:fast
+bash .agents/skills/colab-workstation/scripts/as-colabrunner.sh test eval:all
 ```
 
 It copies the checkout, uncommitted edits included and ignored files left out, to `/content/agent-skills-check`, and runs the scripts there as `colabrunner`. The checkout keeps its owner. It takes the VM's test lock, so it never overlaps a `test:colab` run on the same VM.
@@ -89,8 +91,8 @@ npm run colab:up                    # uses the running session, and finds Drive
 
 Running `colab:up` first and mounting Drive afterwards works too: run `colab:up` again after the mount.
 
-- Downloaded toolchain archives are cached in `MyDrive/.agent-skills-colab/cache`, and archives the VM downloaded before Drive was mounted are copied there. Each is checked against its pinned SHA-256 before use. A VM whose Drive is mounted before `colab:up` installs from the cache without downloading.
-- `OBS_WORKSPACE` points at `MyDrive/.agent-skills-colab/observations`, in login shells and in IDE terminals, so the observation log outlives the VM.
+- Downloaded toolchain archives are cached in `MyDrive/.colab-workstation/cache`, and archives the VM downloaded before Drive was mounted are copied there. Each is checked against its pinned SHA-256 before use. A VM whose Drive is mounted before `colab:up` installs from the cache without downloading.
+- `OBS_WORKSPACE` points at `MyDrive/.colab-workstation/agent-skills/observations`, in login shells and in IDE terminals, so the observation log outlives the VM.
 
 `colab:up` never mounts Drive itself: the consent is a browser step only you can take. Without Drive it says so and carries on.
 
@@ -126,6 +128,6 @@ After the stop it closes this session's connection and removes its socket.
 | `ssh colab-dev` says "Connection closed"                   | The session is not running. `npm run colab:up`. `ssh -v colab-dev true` shows the reason.                        |
 | It hangs, or fails after the laptop slept                  | A dead connection holds the socket. `colab:up` clears it. By hand: `ssh -O exit colab-dev`, then delete the file `ssh -G colab-dev` prints as `controlpath`. Never delete `/tmp/cm-colab-*`: those belong to running `test:colab` jobs. |
 | `HTTP 429`                                                 | Too many connections on Colab's side, often a dead one. `colab ssh -s agent-skills --force` closes them all before connecting. |
-| `colab:ssh-config` says `unmanaged-host-conflict`          | Your config has its own `Host colab-dev`. Pass `--host` with another alias to every command, or delete that stanza. |
-| `colab:ssh-config` says `malformed-markers`                | A `# BEGIN agent-skills …` or `# END agent-skills …` line has lost its pair. Delete the broken lines by hand, then `--apply`. |
+| `colab:ssh-config` says `unmanaged-host-conflict`          | Your config has its own `Host colab-dev` (or a legacy `# BEGIN agent-skills colab-dev` block from before `task.367`). Delete that stanza once and re-run `--apply`, or pass `--host` with another alias to every command. |
+| `colab:ssh-config` says `malformed-markers`                | A `# BEGIN colab-workstation …` or `# END colab-workstation …` line has lost its pair. Delete the broken lines by hand, then `--apply`. |
 | `colab:down` exits 3 and you do want to throw the work away | `npm run colab:down -- --force`.                                                                                |

@@ -56,6 +56,7 @@ npm run colab:ssh-config -- --check   # verify it reads "configured"
 
 - Re-running `--apply` is idempotent.
 - Run `npm run colab:ssh-config -- --remove` to restore your original `~/.ssh/config`.
+- **Upgrading from before `task.367`:** If your `~/.ssh/config` has an older `# BEGIN agent-skills colab-dev` … `# END agent-skills colab-dev` block, delete those lines once before running `--apply` (the skill now uses `# BEGIN colab-workstation colab-dev`).
 
 ### Phase 2: Optional GitHub Push Token File (Laptop)
 
@@ -106,9 +107,11 @@ colab drivemount -s agent-skills    # interactive browser consent
 npm run colab:up -- --gh-token-stdin < .env.colab-gh-token
 ```
 
-### Phase 4: Install Antigravity CLI (`agy`) and `agyd` Alias (Once per New VM)
+### Phase 4: Antigravity CLI (`agy`) and `agyd` Alias (Automated)
 
-`bootstrap.sh --workstation` does not bundle `agy`. After a fresh VM boots, install `agy`, add `/root/.local/bin` to `PATH`, and add the `agyd` shortcut (`agy --dangerously-skip-permissions`):
+Because `skills-config.yaml` sets `colab.installAgy: true`, `npm run colab:up` installs `agy`, adds `/root/.local/bin` to `PATH`, and configures the `agyd` (`agy --dangerously-skip-permissions`) shortcut in `/etc/profile.d/colab-workstation-agy.sh` automatically on every fresh VM (and skips on warm re-runs via its stamp file).
+
+If you ever need to install or repair `agy` / `agyd` manually on a VM without `installAgy: true`:
 
 ```bash
 ssh colab-dev '
@@ -146,8 +149,8 @@ agyd
 **On the workstation VM:** The SSH session runs as `root`, which ignores file-mode permission checks that some tests require. Always run suites through `as-colabrunner.sh`:
 
 ```bash
-bash scripts/colab/as-colabrunner.sh              # runs ci:fast
-bash scripts/colab/as-colabrunner.sh test eval:all
+bash .agents/skills/colab-workstation/scripts/as-colabrunner.sh              # runs ci:fast
+bash .agents/skills/colab-workstation/scripts/as-colabrunner.sh test eval:all
 ```
 
 It copies the checkout (including uncommitted edits, excluding gitignored files) to `/content/agent-skills-check`, executes the scripts as `colabrunner`, and holds the VM's test lock.

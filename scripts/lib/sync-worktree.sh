@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# sync-worktree.sh — sourced by scripts/remote-test/run.sh and scripts/colab/run.sh. Sends this
+# sync-worktree.sh — sourced by scripts/remote-test/run.sh. Sends this
 # checkout to a remote directory as git sees it. No `set -e` and no top-level `exit`: a sourced file
 # that exits takes its caller down with it.
 

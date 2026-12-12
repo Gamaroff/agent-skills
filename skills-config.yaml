@@ -77,3 +77,10 @@ finalise: # /finalise's deferral check — schema: docs/reference/configuration.
   # probe read as deferred to a named task instead of FAIL (Step 3b.1 item 5a). Set 2026-11-26 for
   # task 320's residual, deferred to task 326.
   deferralApprover: Lorien Gamaroff
+
+colab: # colab-workstation skill — dogfooding agent-skills's own Colab setup (task 367)
+  session: agent-skills
+  host: colab-dev
+  remoteDir: /content/agent-skills
+  installAgy: true
+  defaultRunScript: ci:fast

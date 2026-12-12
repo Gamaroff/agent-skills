@@ -42,14 +42,15 @@ Switch `agent-skills` from its repo-local `scripts/colab/` scripts to `skills/co
 ### Phase 2: Migrate Tests & Remove `scripts/colab/`
 
 **Files to modify/delete:**
-- `tests/test-colab-runner.test.js` — point script path constants from `scripts/colab/` to `skills/colab-workstation/scripts/`; update expected remote dir / cache path literals if parameterized.
-- `tests/test-colab-workstation.test.js` — point script path constants from `scripts/colab/` to `skills/colab-workstation/scripts/`; update expected fence markers (`# BEGIN colab-workstation ...`) and Drive/cache paths.
-- `git rm -r scripts/colab/` — remove all 8 duplicated scripts. Do NOT touch `scripts/lib/sync-worktree.sh`.
+- `tests/test-colab-runner.test.js` — point script path constants from `scripts/colab/` to `skills/colab-workstation/scripts/`; update parameterized path literals (`/var/lib/agent-skills-colab` → `/var/lib/colab-workstation-agent-skills`, `~/.cache/agent-skills-colab` → `~/.cache/colab-workstation-agent-skills`).
+- `tests/test-colab-workstation.test.js` — point script path constants from `scripts/colab/` to `skills/colab-workstation/scripts/`; update expected fence markers (`# BEGIN agent-skills colab-dev` / `# END agent-skills colab-dev` → `# BEGIN colab-workstation colab-dev` / `# END colab-workstation colab-dev`), Drive/profile.d paths (`agent-skills-colab.sh`, `.agent-skills-colab`), and account for `colab.installAgy: true` in `skills-config.yaml` (isolating `SKILLS_CONFIG_FILE` in tests that assert the `installAgy: false` default).
+- `git rm -r scripts/colab/` — remove all 8 duplicated scripts. Do NOT delete `scripts/lib/sync-worktree.sh`.
 
 ### Phase 3: Update Docs, Runbook & Final Verification
 
 **Files to modify:**
 - Run `git grep -n 'scripts/colab/' -- ':!docs/tasks/' ':!CHANGELOG.md'` and update every hit in:
+  - `scripts/lib/sync-worktree.sh` (line 2 header comment — sourced by `scripts/remote-test/run.sh` only)
   - `docs/contributing/colab-remote-dev.md`
   - `docs/contributing/testing-colab.md`
   - `docs/runbooks/colab-development.md`
