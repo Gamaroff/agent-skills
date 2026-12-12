@@ -375,13 +375,12 @@ bounded() {
 # 9 holds the lock until this run has the VM: given back earlier, a second run could take the VM that
 # the first one made and will stop. A system without flock goes without it.
 #
-# The lock is named after the store file itself, not the way it was typed: two spellings of one file, or
-# none and the CLI's default, are one store. A realpath without -m (macOS) leaves the path as typed.
+# The lock is named after the store itself (colab_store_path), not the way it was typed.
 lock_session_name() {
   local dir="$HOME/.cache/agent-skills-colab" store
   command -v flock >/dev/null 2>&1 || return 0
   mkdir -p "$dir" || return 1
-  store=$(realpath -m -- "$STORE" 2>/dev/null || printf '%s' "$STORE")
+  store=$(colab_store_path "$STORE")
   exec 9>"$dir/$(printf '%s\n%s' "$store" "$SESSION" | sha256sum | cut -c1-16).lock" || return 1
   flock -n 9 && return 0
   echo "▶ waiting for another run that is starting Colab session $SESSION"

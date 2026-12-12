@@ -426,24 +426,37 @@ test("ssh-config: two sessions, or two session stores, never share a socket", (t
 
 test("ssh-config: one session store spelled several ways is one socket", (t) => {
   const w = makeSshWorld(t);
-  const dir = tmp(t, "colab-ws-store-");
+  // Relative spellings resolve against INIT_CWD, which the world sets to w.root.
+  const dir = w.root;
   fs.mkdirSync(path.join(dir, "cfg"));
   fs.writeFileSync(path.join(dir, "cfg", "s.json"), "{}");
   fs.symlinkSync(path.join(dir, "cfg"), path.join(dir, "link"));
-  const socketOf = (config) =>
-    blockOf(w, "--colab-config", config).match(/ControlPath "([^"]+)"/)[1];
-  const one = new Set(
-    [
-      "cfg/s.json",
-      "cfg/./s.json",
-      "cfg/../cfg/s.json",
-      "link/s.json",
-      "./cfg//s.json",
-    ].map((p) => socketOf(path.join(dir, p))),
-  );
+  const socketOf = (...args) =>
+    blockOf(w, ...args).match(/ControlPath "([^"]+)"/)[1];
+  // Concatenated, never path.join: each spelling must reach the script as typed.
+  const spellings = [
+    `${dir}/cfg/s.json`,
+    `${dir}/cfg/./s.json`,
+    `${dir}/cfg/../cfg/s.json`,
+    `${dir}/link/s.json`,
+    `${dir}/./cfg//s.json`,
+    "cfg/s.json",
+    "./link/../cfg/s.json",
+  ];
+  const one = new Set(spellings.map((p) => socketOf("--colab-config", p)));
   assert.equal(one.size, 1, [...one].join(" "));
   // A different file is still a different store.
-  assert.notEqual(socketOf(path.join(dir, "cfg", "t.json")), [...one][0]);
+  assert.notEqual(socketOf("--colab-config", `${dir}/cfg/t.json`), [...one][0]);
+  // No --colab-config is the CLI's default store, and naming that store is the same store.
+  const fallback = socketOf();
+  assert.equal(
+    socketOf(
+      "--colab-config",
+      `${w.home}/.config/colab-cli/../colab-cli/sessions.json`,
+    ),
+    fallback,
+  );
+  assert.notEqual(fallback, [...one][0]);
 });
 
 test("ssh-config: connecting never makes a VM when the session is gone", (t) => {
@@ -769,6 +782,56 @@ test("dev-up: --gh-auth sends the token on stdin only, never in a command line o
   assert.equal(s.status, 0, s.stderr);
   assert.ok(!s.raw.includes(TOKEN));
   assert.match(s.remote, /--with-token/);
+});
+
+test("dev-up: the printed ssh-config command, run as printed, configures this run's session", (t) => {
+  const w = makeUpWorld(t);
+  const store = path.join(w.root, "my store.json");
+  fs.writeFileSync(store, "{}");
+  const args = [
+    "--session",
+    "other",
+    "--host",
+    "colab-other",
+    "--colab-config",
+    store,
+  ];
+  const r = w.up(args);
+  assert.equal(r.status, 0, r.stderr);
+  const hint = r.stdout.match(
+    /first run: npm run colab:ssh-config -- (--apply .*?) {3}\(then/,
+  );
+  assert.ok(hint, r.stdout);
+  // The world's colab stub and nothing else of its bin: the block needs a colab path, and the
+  // check needs the real ssh, which the world's stub ssh would shadow. CI has no real colab.
+  const colabOnly = path.join(w.root, "colab-only");
+  fs.mkdirSync(colabOnly);
+  fs.symlinkSync(
+    path.join(w.root, "bin", "colab"),
+    path.join(colabOnly, "colab"),
+  );
+  const env = { PATH: `${colabOnly}:${process.env.PATH}`, HOME: w.home };
+  // Run the printed words through a shell, as a person pasting them would.
+  const applied = spawnSync(
+    "bash",
+    ["-c", `bash "$0" ${hint[1]}`, SSH_CONFIG],
+    { encoding: "utf8", env },
+  );
+  assert.equal(applied.status, 0, applied.stderr);
+  // The block it wrote is the one this run's options check for (the real ssh, not the world's stub).
+  const check = spawnSync(
+    "bash",
+    [
+      SSH_CONFIG,
+      "--check",
+      ...args,
+      "--identity",
+      path.join(w.home, ".ssh", "id_ed25519"),
+    ],
+    { encoding: "utf8", env },
+  );
+  assert.equal(check.status, 0, check.stdout + check.stderr);
+  assert.match(check.stdout, /^configured/);
 });
 
 test("dev-up: without a flag a set GH_TOKEN is not sent, and the run says so", (t) => {

@@ -149,17 +149,23 @@ colab_config_safe() {
   esac
 }
 
+# colab_store_path [CONFIG] — prints the session store CONFIG names: the file itself, the way realpath -m
+# names it, or the CLI's own default when CONFIG is empty. The one definition of "which store": two
+# spellings of one file (`./`, `..`, a symlink), or no --colab-config and the default named outright, are
+# one store. A realpath without -m (macOS) leaves the path as typed.
+colab_store_path() {
+  local store="${1:-$HOME/.config/colab-cli/sessions.json}"
+  realpath -m -- "$store" 2>/dev/null || printf '%s\n' "$store"
+}
+
 # colab_workstation_socket SESSION [CONFIG] — prints the ControlPath of the workstation for SESSION: the
 # master that dev-up.sh opens, the one an IDE joins through the managed ssh block, and the one
 # dev-down.sh closes. One path per session and session store: the hash covers the name, a newline and
-# the --colab-config file (empty for the CLI's default), named the way realpath -m names it, so two
-# spellings of one file (`./`, `..`, a symlink) are one master. A realpath without -m (macOS) leaves
-# the path as typed. Never `%C`, which hashes host, port and user, the same for every Colab session.
-# Short, for the 104/108-byte socket path limit.
+# colab_store_path of CONFIG. Never `%C`, which hashes host, port and user, the same for every Colab
+# session. Short, for the 104/108-byte socket path limit.
 colab_workstation_socket() {
-  local hash config="${2:-}"
-  [ -z "$config" ] || config=$(realpath -m -- "$config" 2>/dev/null || printf '%s' "$config")
-  hash=$(printf '%s\n%s' "$1" "$config" | sha256sum | cut -c1-8)
+  local hash
+  hash=$(printf '%s\n%s' "$1" "$(colab_store_path "${2:-}")" | sha256sum | cut -c1-8)
   printf '%s/.ssh/cm-agent-skills-%s\n' "$HOME" "$hash"
 }
 

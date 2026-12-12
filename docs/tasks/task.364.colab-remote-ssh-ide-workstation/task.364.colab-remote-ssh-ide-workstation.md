@@ -509,19 +509,20 @@ None.
 **Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.364.qa.1.colab-remote-ssh-ide-workstation.md](./task.364.qa.1.colab-remote-ssh-ide-workstation.md)
-- **Gate File**: [task.364.gate.1.colab-remote-ssh-ide-workstation.yml](./task.364.gate.1.colab-remote-ssh-ide-workstation.yml)
+- **Full Report**: [task.364.qa.2.colab-remote-ssh-ide-workstation.md](./task.364.qa.2.colab-remote-ssh-ide-workstation.md)
+- **Gate File**: [task.364.gate.2.colab-remote-ssh-ide-workstation.yml](./task.364.gate.2.colab-remote-ssh-ide-workstation.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 97 targeted (35 workstation, 62 runner); full `ci:fast` 9874 with 0 failures; `eval:all`; 62 security probes; 3 live Colab runs
-- **Phases Verified**: 6/6 (2 with concerns)
+- **Tests Executed**: 99 targeted; `ci:fast` 9876 with 0 failures; 62 security probes; full-branch refute review
+- **Phases Verified**: 6/6 (1 with concerns)
 - **Critical Issues**: 0
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
-- T364-QA-1 (medium): one `--colab-config` file spelled differently gives different ControlPath sockets (reproduced).
-- T364-QA-2 (medium): the zero-download cache criterion names four archives; the test covers jq only.
-- T364-QA-3 (medium, owner): the live `--gh-auth` push and Google Drive checks are unrun.
+- Cycle 1 findings T364-QA-1 and T364-QA-2 are fixed; T364-QA-3 is closed by the owner's decision.
+- T364-QA-4 (medium): the CLI default store, named explicitly or left implicit, gets two sockets (reproduced).
+- T364-QA-5 (medium): the `colab:up` connect hint drops the run's options.
+- T364-QA-6 (low): the spelling test's `path.join` hides three of its five cases (reproduced).
 
 <!-- change-log-start -->
 ## Change Log
@@ -534,6 +535,8 @@ None.
 | 2026-12-12 |         | Implemented — 15 files, 35 tests | develop |
 | 2026-12-12 |         | QA gate CONCERNS (90/100) — 3 findings | qa-task |
 | 2026-12-12 |         | QA findings fixed — socket path canonicalised, four-archive cache test, live push and Drive checks moved to a follow-up (owner approved), 1 iteration | qa-fix |
+| 2026-12-12 |         | QA gate CONCERNS (90/100) — 3 findings | qa-task |
+| 2026-12-12 |         | QA findings fixed — one store definition for socket and lock, connect hint carries the run options, spelling test un-normalised, 1 iteration | qa-fix |
 <!-- change-log-end -->
 
 ---

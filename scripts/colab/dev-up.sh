@@ -332,11 +332,13 @@ if [ "$EXPLICIT" = 0 ] && [ "${UNPUSHED:-0}" != 0 ]; then
 fi
 
 # --- done ------------------------------------------------------------------------------------------
-if bash "$REPO_ROOT/scripts/colab/ssh-config.sh" --check --host "$HOST_ALIAS" --session "$SESSION" \
-  --identity "$COLAB_KEY" ${CONFIG:+--colab-config "$CONFIG"} >/dev/null 2>&1; then
+# The hint carries the options the check used, so following it writes the block for this session's
+# socket, not the default session's.
+BLOCK_ARGS=(--host "$HOST_ALIAS" --session "$SESSION" --identity "$COLAB_KEY" ${CONFIG:+--colab-config "$CONFIG"})
+if bash "$REPO_ROOT/scripts/colab/ssh-config.sh" --check "${BLOCK_ARGS[@]}" >/dev/null 2>&1; then
   CONNECT="ssh $HOST_ALIAS   (IDE: Remote-SSH to host $HOST_ALIAS, folder $COLAB_WORKSTATION_DIR)"
 else
-  CONNECT="first run: npm run colab:ssh-config -- --apply   (then ssh $HOST_ALIAS, or Remote-SSH to $HOST_ALIAS)"
+  CONNECT="first run: npm run colab:ssh-config -- --apply$(printf ' %q' "${BLOCK_ARGS[@]}")   (then ssh $HOST_ALIAS, or Remote-SSH to $HOST_ALIAS)"
 fi
 cat <<DONE
 
