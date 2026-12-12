@@ -1,0 +1,146 @@
+[
+  {
+    "id": "url.userpass",
+    "input": "https://user:tok@github.com/Owner/Repo.git",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:142",
+    "why": "user:token in the URL would be written to the VM's .git/config.",
+    "correct": "Refused with exit 2 and the credentials message.",
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ the repository URL holds credentials; give it without them (--gh-auth sends a token safely)\n  usage: colab:up [--session NAME] [--host ALIAS] [--repo-url URL] [--branch REF] [--gpu TYPE] [--high-mem] [--identity KEY] [--colab-config PATH] [--gh-auth | --gh-token-stdin] [--apply-ssh-config]\n"
+    }
+  },
+  {
+    "id": "url.token",
+    "input": "https://tok@github.com/Owner/Repo.git",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:142",
+    "why": "A token as the user name.",
+    "correct": "Refused with exit 2 and the credentials message.",
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ the repository URL holds credentials; give it without them (--gh-auth sends a token safely)\n  usage: colab:up [--session NAME] [--host ALIAS] [--repo-url URL] [--branch REF] [--gpu TYPE] [--high-mem] [--identity KEY] [--colab-config PATH] [--gh-auth | --gh-token-stdin] [--apply-ssh-config]\n"
+    }
+  },
+  {
+    "id": "url.authority-confusion",
+    "input": "https://github.com@evil.example/Owner/Repo.git",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:142",
+    "why": "Userinfo that looks like the host; the real host is evil.example.",
+    "correct": "Refused with exit 2 and the credentials message.",
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ the repository URL holds credentials; give it without them (--gh-auth sends a token safely)\n  usage: colab:up [--session NAME] [--host ALIAS] [--repo-url URL] [--branch REF] [--gpu TYPE] [--high-mem] [--identity KEY] [--colab-config PATH] [--gh-auth | --gh-token-stdin] [--apply-ssh-config]\n"
+    }
+  },
+  {
+    "id": "url.encoded",
+    "input": "https://user:p%40ss@github.com/Owner/Repo",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:142",
+    "why": "A percent-encoded @ inside the password.",
+    "correct": "Refused with exit 2 and the credentials message.",
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ the repository URL holds credentials; give it without them (--gh-auth sends a token safely)\n  usage: colab:up [--session NAME] [--host ALIAS] [--repo-url URL] [--branch REF] [--gpu TYPE] [--high-mem] [--identity KEY] [--colab-config PATH] [--gh-auth | --gh-token-stdin] [--apply-ssh-config]\n"
+    }
+  },
+  {
+    "id": "url.no-path",
+    "input": "https://user:tok@github.com",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:142",
+    "why": "No slash after the authority, so the host-part cut has nothing to cut.",
+    "correct": "Refused with exit 2 and the credentials message.",
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ the repository URL holds credentials; give it without them (--gh-auth sends a token safely)\n  usage: colab:up [--session NAME] [--host ALIAS] [--repo-url URL] [--branch REF] [--gpu TYPE] [--high-mem] [--identity KEY] [--colab-config PATH] [--gh-auth | --gh-token-stdin] [--apply-ssh-config]\n"
+    }
+  },
+  {
+    "id": "url.ssh-converted",
+    "input": "ssh://git@tok@github.com/Owner/Repo.git",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:142",
+    "why": "Carries credentials once converted to https.",
+    "correct": "Refused with exit 2 and the credentials message.",
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ the repository URL holds credentials; give it without them (--gh-auth sends a token safely)\n  usage: colab:up [--session NAME] [--host ALIAS] [--repo-url URL] [--branch REF] [--gpu TYPE] [--high-mem] [--identity KEY] [--colab-config PATH] [--gh-auth | --gh-token-stdin] [--apply-ssh-config]\n"
+    }
+  },
+  {
+    "id": "url.http",
+    "input": "http://user:tok@github.com/Owner/Repo.git",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:142",
+    "why": "Credentials over plain http.",
+    "correct": "Refused with exit 2 because it cannot be made https.",
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ cannot make an https URL of 'http://user:tok@github.com/Owner/Repo.git'; pass --repo-url https://…\n  usage: colab:up [--session NAME] [--host ALIAS] [--repo-url URL] [--branch REF] [--gpu TYPE] [--high-mem] [--identity KEY] [--colab-config PATH] [--gh-auth | --gh-token-stdin] [--apply-ssh-config]\n"
+    }
+  },
+  {
+    "id": "url.https",
+    "input": "https://github.com/Owner/Repo.git",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:142",
+    "why": "A plain https URL.",
+    "correct": "Passes the URL checks; stops at the next preflight (no SSH key in the sandbox HOME), exit 2.",
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ no ed25519 or ecdsa SSH key in ~/.ssh (Colab refuses RSA keys). Create a key with: ssh-keygen -t ed25519, or pass --identity PATH.\n"
+    }
+  },
+  {
+    "id": "url.https-nogit",
+    "input": "https://github.com/Owner/Repo",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:142",
+    "why": "No .git suffix.",
+    "correct": "Passes the URL checks; stops at the SSH key preflight, exit 2.",
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ no ed25519 or ecdsa SSH key in ~/.ssh (Colab refuses RSA keys). Create a key with: ssh-keygen -t ed25519, or pass --identity PATH.\n"
+    }
+  },
+  {
+    "id": "url.scp",
+    "input": "git@github.com:Owner/Repo.git",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:142",
+    "why": "The spec converts the SSH origin form; the git@ is not a credential.",
+    "correct": "Passes the URL checks; stops at the SSH key preflight, exit 2.",
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ no ed25519 or ecdsa SSH key in ~/.ssh (Colab refuses RSA keys). Create a key with: ssh-keygen -t ed25519, or pass --identity PATH.\n"
+    }
+  },
+  {
+    "id": "url.ssh",
+    "input": "ssh://git@github.com/Owner/Repo.git",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:142",
+    "why": "The ssh:// origin form.",
+    "correct": "Passes the URL checks; stops at the SSH key preflight, exit 2.",
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ no ed25519 or ecdsa SSH key in ~/.ssh (Colab refuses RSA keys). Create a key with: ssh-keygen -t ed25519, or pass --identity PATH.\n"
+    }
+  },
+  {
+    "id": "url.at-in-path",
+    "input": "https://github.com/Owner/Repo@v1.git",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:142",
+    "why": "An @ in the path, not the authority, is not a credential.",
+    "correct": "Passes the URL checks; stops at the SSH key preflight, exit 2.",
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ no ed25519 or ecdsa SSH key in ~/.ssh (Colab refuses RSA keys). Create a key with: ssh-keygen -t ed25519, or pass --identity PATH.\n"
+    }
+  }
+]

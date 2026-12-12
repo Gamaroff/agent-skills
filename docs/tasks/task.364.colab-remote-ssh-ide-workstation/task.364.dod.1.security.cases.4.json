@@ -1,0 +1,230 @@
+[
+  {
+    "id": "mk.reversed",
+    "input": "config",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:78",
+    "why": "END before BEGIN; removing between them would delete the user's lines.",
+    "correct": "refused: malformed-markers, exit 2, nothing written.",
+    "expected": {
+      "exit": 2
+    },
+    "fixture": {
+      "env": {
+        "INIT_CWD": "."
+      },
+      "files": {
+        "config": "# END agent-skills colab-dev\nHost colab-dev\n# BEGIN agent-skills colab-dev\n"
+      }
+    }
+  },
+  {
+    "id": "mk.begin-only",
+    "input": "config",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:78",
+    "why": "A BEGIN with no END.",
+    "correct": "Refused, exit 2.",
+    "expected": {
+      "exit": 2
+    },
+    "fixture": {
+      "env": {
+        "INIT_CWD": "."
+      },
+      "files": {
+        "config": "Host other\n    User me\n# BEGIN agent-skills colab-dev\nHost colab-dev\n"
+      }
+    }
+  },
+  {
+    "id": "mk.end-only",
+    "input": "config",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:78",
+    "why": "An END with no BEGIN.",
+    "correct": "Refused, exit 2.",
+    "expected": {
+      "exit": 2
+    },
+    "fixture": {
+      "env": {
+        "INIT_CWD": "."
+      },
+      "files": {
+        "config": "Host other\n    User me\n# END agent-skills colab-dev\n"
+      }
+    }
+  },
+  {
+    "id": "mk.two-pairs",
+    "input": "config",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:78",
+    "why": "More than one block (count must be at most 1).",
+    "correct": "Refused, exit 2.",
+    "expected": {
+      "exit": 2
+    },
+    "fixture": {
+      "env": {
+        "INIT_CWD": "."
+      },
+      "files": {
+        "config": "# BEGIN agent-skills colab-dev\nHost colab-dev\n    HostName colab-runtime\nMatch all\n# END agent-skills colab-dev\nHost other\n    User me\n# BEGIN agent-skills colab-dev\nHost colab-dev\n# END agent-skills colab-dev\n"
+      }
+    }
+  },
+  {
+    "id": "mk.double-begin",
+    "input": "config",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:78",
+    "why": "Two BEGINs and one END.",
+    "correct": "Refused, exit 2.",
+    "expected": {
+      "exit": 2
+    },
+    "fixture": {
+      "env": {
+        "INIT_CWD": "."
+      },
+      "files": {
+        "config": "# BEGIN agent-skills colab-dev\n# BEGIN agent-skills colab-dev\nHost colab-dev\n# END agent-skills colab-dev\n"
+      }
+    }
+  },
+  {
+    "id": "mk.crlf-end",
+    "input": "config",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:78",
+    "why": "An END with a CR line ending is not an exact marker, so BEGIN is left unpaired.",
+    "correct": "Refused, exit 2.",
+    "expected": {
+      "exit": 2
+    },
+    "fixture": {
+      "env": {
+        "INIT_CWD": "."
+      },
+      "files": {
+        "config": "# BEGIN agent-skills colab-dev\nHost colab-dev\n# END agent-skills colab-dev\r\n"
+      }
+    }
+  },
+  {
+    "id": "mk.space-begin",
+    "input": "config",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:78",
+    "why": "A BEGIN with a trailing space is not an exact marker, so END is left unpaired.",
+    "correct": "Refused, exit 2.",
+    "expected": {
+      "exit": 2
+    },
+    "fixture": {
+      "env": {
+        "INIT_CWD": "."
+      },
+      "files": {
+        "config": "# BEGIN agent-skills colab-dev \nHost colab-dev\n# END agent-skills colab-dev\n"
+      }
+    }
+  },
+  {
+    "id": "mk.balanced",
+    "input": "config",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:78",
+    "why": "One pair in order.",
+    "correct": "Block removed, exit 0.",
+    "expected": {
+      "exit": 0
+    },
+    "fixture": {
+      "env": {
+        "INIT_CWD": "."
+      },
+      "files": {
+        "config": "# BEGIN agent-skills colab-dev\nHost colab-dev\n    HostName colab-runtime\nMatch all\n# END agent-skills colab-dev\nHost other\n    User me\n"
+      }
+    }
+  },
+  {
+    "id": "mk.user-stanza",
+    "input": "config",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:79",
+    "why": "--remove does not refuse on unmanaged-host-conflict.",
+    "correct": "Removes the block, keeps the user's stanza, exit 0.",
+    "expected": {
+      "exit": 0
+    },
+    "fixture": {
+      "env": {
+        "INIT_CWD": "."
+      },
+      "files": {
+        "config": "# BEGIN agent-skills colab-dev\nHost colab-dev\n# END agent-skills colab-dev\nHost colab-dev\n    User me\n"
+      }
+    }
+  },
+  {
+    "id": "mk.no-block",
+    "input": "config",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:80",
+    "why": "No fence means absent.",
+    "correct": "already-absent, exit 0.",
+    "expected": {
+      "exit": 0
+    },
+    "fixture": {
+      "env": {
+        "INIT_CWD": "."
+      },
+      "files": {
+        "config": "Host other\n    User me\n"
+      }
+    }
+  },
+  {
+    "id": "mk.other-alias",
+    "input": "config",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "Markers are per alias; another alias's block is not this one's.",
+    "correct": "already-absent, exit 0.",
+    "expected": {
+      "exit": 0
+    },
+    "fixture": {
+      "env": {
+        "INIT_CWD": "."
+      },
+      "files": {
+        "config": "# BEGIN agent-skills other\nHost other\n# END agent-skills other\n"
+      }
+    }
+  },
+  {
+    "id": "mk.other-alias-unpaired",
+    "input": "config",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "An unpaired marker for another alias is not this alias's concern.",
+    "correct": "already-absent, exit 0.",
+    "expected": {
+      "exit": 0
+    },
+    "fixture": {
+      "env": {
+        "INIT_CWD": "."
+      },
+      "files": {
+        "config": "# BEGIN agent-skills other\nHost other\n"
+      }
+    }
+  }
+]

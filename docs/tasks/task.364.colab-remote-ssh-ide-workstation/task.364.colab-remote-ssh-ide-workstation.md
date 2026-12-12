@@ -6,10 +6,12 @@ description: "Add turnkey OpenSSH ProxyCommand configuration, full-clone Colab w
 tags: [infrastructure, developer-tooling, colab, remote-ssh, workstation]
 category: infrastructure
 risk_level: medium
-status: ready-for-review
+status: accepted
 priority: Medium
 created: 2026-12-10
 updated: 2026-12-12
+completed_date: 2026-12-12
+pr_number: 1066
 assignee:
 estimated_effort_hours: 16
 github_issue: 1057
@@ -17,7 +19,7 @@ github_issue: 1057
 
 # Technical Task: Remote IDE and agent workstation over colab ssh
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.364.review.1.colab-remote-ssh-ide-workstation.md` implemented 2026-12-10
 **GitHub Issue**: [#1057](https://github.com/Gamaroff/agent-skills/issues/1057)
 
@@ -522,11 +524,37 @@ None.
 - T364-QA-9 is fixed: the `colab:up` connect branch reads ssh-config's state from stdout only.
 - T364-QA-10 (low, open): when stdout is empty, the reason shown can be shell startup noise. Recorded for follow-up.
 
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.364.qa.5.colab-remote-ssh-ide-workstation.md`
+**Gate File**: `task.364.gate.5.colab-remote-ssh-ide-workstation.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100
+**PR Review**: `task.364.pr-review.1.colab-remote-ssh-ide-workstation.md` — APPROVE
+
+All Definition of Done criteria have been verified:
+
+✅ **Success Criteria:** 18/18 met (#12 and #13 graded from CI reading 1: SUCCESS @ `351b94bea759`)
+✅ **Tests:** offline suites in `tests/test-colab-workstation.test.js` and `tests/test-colab-runner.test.js` run per PR; live acceptance runs recorded in `task.364.qa.1…md`
+✅ **PR:** #1066, 47 files, CI green across 5 checks
+✅ **Documentation:** `docs/contributing/colab-remote-dev.md`, `AGENTS.md`, `docs/architecture/concepts/tech-stack.md`, `CHANGELOG.md`
+✅ **Security Review:** PASS — 168 probes over 5 controls, 0 reproduced, 0 escaped
+⚠️ **Compliance Review:** NOT_APPLICABLE (developer tooling)
+
+**Follow-ups (non-blocking):** T364-QA-10 (low), cycle 1 CR-2/CR-3, and the live `--gh-auth` push and Drive checks (moved to a follow-up with owner approval, 2026-12-12).
+
+**Task marked as ACCEPTED on:** 2026-12-12
+
+**Detailed Verification Log:** See `task.364.dod.1.colab-remote-ssh-ide-workstation.md` for complete verification evidence and timestamps.
 <!-- change-log-start -->
 ## Change Log
 
-| Date       | Version | Description   | Author      |
-| ---------- | ------- | ------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-10 | 1.0     | Initial draft | create-task |
 | 2026-12-10 | 1.1     | Review 1 (4/10 before fixes, 9/10 after): teardown audit covers detached and worktree commits and refuses on any error, managed ssh block goes first so `ForwardAgent no` applies, one socket per session replaces `%C`, connecting no longer creates a VM, GitHub token is opt-in, tests run in a non-root copy, task 363 review 2 rules carried over | review-task |
 | 2026-12-10 |         | Status → ready-for-development | review-task |
@@ -540,6 +568,7 @@ None.
 | 2026-12-12 |         | QA gate CONCERNS (90/100) — 1 finding | qa-task |
 | 2026-12-12 |         | QA findings fixed — connect state read from stdout only, store read as the CLI is given it with one named default, 1 iteration | qa-fix |
 | 2026-12-12 |         | QA gate PASS (100/100) — 1 low finding open | qa-task |
+| 2026-12-12 | 1.2 | DoD passed — accepted (PR #1066) | finalise |
 <!-- change-log-end -->
 
 ---
@@ -592,7 +621,7 @@ None.
 
 ---
 
-**Status:** Ready for Review
+**Status:** Accepted
 
 **Next Steps**:
 1. Land `task.363` first (prerequisite for `scripts/colab/bootstrap.sh`, `scripts/colab/colab-lib.sh` and `scripts/lib/sync-worktree.sh`); Phase 0 halts without it
