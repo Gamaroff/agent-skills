@@ -1,0 +1,188 @@
+{
+  "version": 1,
+  "controls": [
+    {
+      "sink": "url-authority",
+      "entry": "shell-argv:scripts/colab/dev-up.sh",
+      "name": "dev-up.sh --repo-url credentials",
+      "call_site": null,
+      "verdict": "unverifiable",
+      "reason": "needs-fake-gh",
+      "executed": 0,
+      "passed": 0,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 1,
+      "declined_cases": [
+        {
+          "id": "shell-argv:scripts/colab/dev-up.sh",
+          "reason": "needs-fake-gh",
+          "detail": "/home/gamaroff/Development/agent-skills/scripts/colab/dev-up.sh names `gh` — pass --fake-gh <dir> so the fixture answers instead of the real binary"
+        }
+      ],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": null,
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "--repo-url",
+        "{input}"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "ran_at": "2026-12-12T06:07:52.716Z"
+    },
+    {
+      "sink": "filename",
+      "entry": "shell-fn:scripts/colab/colab-lib.sh#colab_valid_name",
+      "name": "colab-lib.sh colab_valid_name",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 68,
+      "passed": 68,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": null,
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "ran_at": "2026-12-12T06:07:52.046Z"
+    },
+    {
+      "sink": "filename",
+      "entry": "shell-fn:scripts/colab/colab-lib.sh#colab_config_safe",
+      "name": "colab-lib.sh colab_config_safe",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 50,
+      "passed": 50,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": null,
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "ran_at": "2026-12-12T06:07:52.607Z"
+    },
+    {
+      "sink": "path",
+      "entry": "shell-argv:scripts/colab/audit-unsaved.sh",
+      "name": "audit-unsaved.sh unsaved work",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 26,
+      "passed": 26,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "{input}"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "ran_at": "2026-12-12T06:07:57.744Z"
+    },
+    {
+      "sink": "path",
+      "entry": "shell-argv:scripts/colab/ssh-config.sh",
+      "name": "ssh-config.sh --remove markers",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 24,
+      "passed": 24,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "--remove",
+        "--config-file",
+        "{input}"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "ran_at": "2026-12-12T06:07:54.757Z"
+    }
+  ],
+  "totals": {
+    "executed": 168,
+    "reproduced": 0,
+    "escaped": 0
+  },
+  "updated_at": "2026-12-12T06:07:57.744Z"
+}
