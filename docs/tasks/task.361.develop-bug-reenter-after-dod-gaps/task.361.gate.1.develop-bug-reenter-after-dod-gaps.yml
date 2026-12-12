@@ -3,6 +3,7 @@ task: task.361
 slug: develop-bug-reenter-after-dod-gaps
 cycle: 1
 date: 2026-12-12
+updated: "2026-12-12T17:42:00Z"
 head: b435cb9922bca971e5a4295637d328e0045a3f08
 gate: PASS
 score: 96
