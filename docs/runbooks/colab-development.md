@@ -33,7 +33,7 @@ Pick the right remote route for your session:
 ```mermaid
 flowchart LR
     A["One-time SSH setup<br/>colab:ssh-config --apply"] --> B["Provision or refresh VM<br/>colab:up"]
-    B --> C["Install agy + agyd<br/>(once per new VM)"]
+    B --> C["Bootstrap + agy/agyd<br/>(automated via installAgy: true)"]
     C --> D["Connect & work<br/>ssh colab-dev + tmux / IDE"]
     D --> E["Run tests as colabrunner<br/>as-colabrunner.sh"]
     E --> F["Push branch to origin<br/>git push"]

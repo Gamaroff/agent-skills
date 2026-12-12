@@ -6,10 +6,12 @@ description: "Dogfood skills/colab-workstation/ inside agent-skills by configuri
 tags: [refactoring, infrastructure, colab, dogfooding]
 category: refactoring
 risk_level: medium
-status: ready-for-review
+status: accepted
 priority: Medium
 created: 2026-12-12
 updated: 2026-12-12
+completed_date: 2026-12-12
+pr_number: 1071
 assignee:
 estimated_effort_hours: 8
 github_issue: 1068
@@ -17,7 +19,7 @@ github_issue: 1068
 
 # Technical Task: Migrate agent-skills from scripts/colab to colab-workstation skill
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.367.review.1.migrate-agent-skills-to-colab-workstation.md` implemented 2026-12-12
 **GitHub Issue**: [#1068](https://github.com/Gamaroff/agent-skills/issues/1068)
 
@@ -256,6 +258,7 @@ bash .agents/skills/colab-workstation/scripts/as-colabrunner.sh
 | 2026-12-12 | 1.1 | Review passed (8/10) — added scripts/lib/sync-worktree.sh comment update, offline stub verification for warm colab:up, skills-config.yaml and test-literal details, and canonical paths | review-task |
 | 2026-12-12 |  | Status → ready-for-development | review-task |
 | 2026-12-12 |  | Implemented — 11 modified files, 8 deleted files, 116 Colab tests green | develop |
+| 2026-12-12 | 1.2 | DoD passed — accepted (PR #1071) | finalise |
 <!-- change-log-end -->
 
 ---
@@ -284,3 +287,13 @@ bash .agents/skills/colab-workstation/scripts/as-colabrunner.sh
 
 - Depends on `task.366` (primitive → migration split).
 - QA reports (`task.367.qa.{N}.migrate-agent-skills-to-colab-workstation.md`), bug reports, and quality gates will be co-located in this directory.
+
+---
+
+## Definition of Done Verification
+
+- **Status**: Accepted (2026-12-12, PR #1071)
+- **DoD Summary**: `task.367.dod.1.migrate-agent-skills-to-colab-workstation.md`
+- **QA Report**: `task.367.qa.1.migrate-agent-skills-to-colab-workstation.md` (Gate: `PASS`, 96/100)
+- **PR Review**: `task.367.pr-review.1.migrate-agent-skills-to-colab-workstation.md` (Verdict: `APPROVE`)
+- **Sprint Review Summary**: `sprint-review-summary.md`
