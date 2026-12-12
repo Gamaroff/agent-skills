@@ -71,7 +71,7 @@ Determine the verdict:
 - **PASS** — regression test green, suite + lint green, no blocking review-code findings → go to **On PASS**.
 - **FAIL** — any signal fails (bug still reproduces, a regression appeared, or a blocking correctness finding) → if `N == MAX_ITER` (or `N > MAX_ITER`), go to **Loop Limit Escalation** (the failure stays unfixed: no verify remains to read a fix); otherwise go to **5b**.
 
-Log the cycle in the implementation report's QA Iteration History. When `N > 5`, resolve the granter from the lock's `.verify_cycle_grants` (the first entry whose `.limit >= N`, else the last entry's `.by`) and append `(owner-granted by {owner})` to the cycle heading:
+Log the cycle in the implementation report's QA Iteration History. When `N > 5` and the lock's `.verify_cycle_grants` holds a matching grant entry (the first entry whose `.limit >= N`, else the last entry's `.by`), append `(owner-granted by {owner})` to the cycle heading; if `N > 5` was reached via DoD-gaps re-entry (`verify_reentry`) with no grant entry, omit `(owner-granted by ...)` (or note `(DoD-gaps re-entry)`):
 
 ```
 ### Verify Cycle {N} — {YYYY-MM-DD}                         # cycles 1..5

@@ -289,7 +289,7 @@ function bugVerdict(dir, stem) {
 //   3. A `**Decision**:` line with a substantive, non-placeholder value (and on the last
 //      iteration, a `#### QA Verification` subsection carrying that decision).
 function stripInlineCode(line) {
-  return line.replace(/`[^`]*`/g, "");
+  return line.replace(/``[^`]*``/g, "").replace(/`[^`]*`/g, "");
 }
 
 function isTemplatePlaceholder(text) {
@@ -301,7 +301,8 @@ function isTemplatePlaceholder(text) {
   ) {
     return true;
   }
-  if (/\{[A-Za-z0-9_ /.-]{1,40}\}/.test(clean)) return true;
+  // Ignore URL path params like `/api/bugs/{id}`; flag standalone `{placeholder}` remnants.
+  if (/(^|[^/])\{[A-Za-z0-9_ /.-]{1,40}\}/.test(clean)) return true;
   return false;
 }
 
@@ -312,11 +313,10 @@ function hasSubstantiveSectionBody(bodyLines) {
     const trimmed = raw.trim();
     if (/^(```|~~~)/.test(trimmed)) {
       inFence = !inFence;
-      kept.push(trimmed);
       continue;
     }
     if (inFence) {
-      kept.push(trimmed);
+      if (trimmed) kept.push(trimmed);
       continue;
     }
     if (!trimmed || /^---+$/.test(trimmed) || /^<!--.*-->$/.test(trimmed))

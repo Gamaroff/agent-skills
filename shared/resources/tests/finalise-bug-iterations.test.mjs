@@ -216,13 +216,14 @@ describe("finalise-preconditions bug-iterations", () => {
     });
   });
 
-  it("allows backticked path templates like `{bug-prefix}` inside real prose", () => {
+  it("allows backticked path templates, double backticks, and URL path params, but rejects empty code fences", () => {
     withTempDir((dir) => {
       const bugFile = path.join(dir, "bug.203.backticks.md");
       const body = [
         "## Developer Fix Cycle",
         makeIteration(1, {
-          invBody: "Parser missed `{bug-prefix}.dod.{N}.*.md` when co-located.",
+          invBody:
+            "Parser missed `{bug-prefix}.dod.{N}.*.md` and ``{foo}`` on /api/bugs/{id}.",
           fixBody: "Updated matcher for `{bug-prefix}`.",
           decision: "Closed (finalised in Step 7)",
           last: true,
@@ -233,6 +234,25 @@ describe("finalise-preconditions bug-iterations", () => {
       const res = bugIterations(bugFile);
       assert.equal(res.reason, "ok");
       assert.equal(res.exitCode, 0);
+
+      const emptyFenceFile = path.join(dir, "bug.204.empty-fence.md");
+      const emptyFenceBody = [
+        "## Developer Fix Cycle",
+        "### Iteration 1",
+        "#### Investigation",
+        "```",
+        "```",
+        "#### Fix Implementation",
+        "Updated parser.",
+        "#### QA Verification",
+        "**Decision**: Closed (finalised in Step 7)",
+      ].join("\n");
+      fs.writeFileSync(emptyFenceFile, emptyFenceBody);
+      const fenceRes = bugIterations(emptyFenceFile);
+      assert.equal(fenceRes.reason, "missing");
+      assert.deepEqual(fenceRes.problems, [
+        { iteration: 1, missing: ["investigation"] },
+      ]);
     });
   });
 

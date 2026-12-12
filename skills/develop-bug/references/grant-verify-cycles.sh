@@ -127,12 +127,12 @@ fi
 
 # 1. Inspect the target (live lock, else the candidate --restore would choose) BEFORE any
 #    restore or write, so every refusal consumes nothing.
-read_limit() { # $1 = json file → integer limit, 5 (default) when absent; warns on non-integer
+read_limit() { # $1 = json file → integer limit >= 1 (no leading zero), 5 (default) when absent/invalid
   local raw
   raw=$(jq -r '.verify_cycle_limit // empty' "$1" 2>/dev/null)
   case "$raw" in
     ''|null) echo 5 ;;
-    *[!0-9]*) echo "grant-verify-cycles: verify_cycle_limit in $1 is not an integer ('$raw') — treating as 5" >&2; echo 5 ;;
+    *[!0-9]*|0*) echo "grant-verify-cycles: verify_cycle_limit in $1 is not a valid positive integer ('$raw') — treating as 5" >&2; echo 5 ;;
     *) echo "$raw" ;;
   esac
 }
