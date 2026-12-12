@@ -6,7 +6,7 @@ description: "Package the parameterized Google Colab workstation (colab:up/down/
 tags: [infrastructure, developer-tooling, colab, remote-ssh, skill]
 category: infrastructure
 risk_level: medium
-status: ready-for-review
+status: accepted
 priority: High
 created: 2026-12-12
 updated: 2026-12-12
@@ -17,7 +17,7 @@ github_issue: 1067
 
 # Technical Task: Reusable colab-workstation skill for any consumer repository
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.366.review.1.colab-workstation-skill.md` implemented 2026-12-12
 **GitHub Issue**: [#1067](https://github.com/Gamaroff/agent-skills/issues/1067)
 
@@ -269,6 +269,7 @@ None — this task introduces a brand-new skill (`skills/colab-workstation/`) an
 | 2026-12-12 | 1.1 | Review passed (8/10) — standardized colab.installAgy / COLAB_AGY_INSTALL_CMD, added skill-doc-coverage reference updates, clarified base toolchain scope, and pinned performance measurement command | review-task |
 | 2026-12-12 |  | Status → ready-for-development | review-task |
 | 2026-12-12 |  | Implemented — 13 new files, 9 modified files, 13 offline tests passing | develop |
+| 2026-12-12 | 1.2 | Accepted — DoD verified (`task.366.dod.1.colab-workstation-skill.md`); QA Cycle 2 PASS; PR #1069 | finalise |
 <!-- change-log-end -->
 
 ---
@@ -298,3 +299,10 @@ None — this task introduces a brand-new skill (`skills/colab-workstation/`) an
 
 - Companion migration task: `task.367` migrates `agent-skills` itself off `scripts/colab/` onto `skills/colab-workstation/` once this task merges.
 - QA reports (`task.366.qa.{N}.colab-workstation-skill.md`), bug reports (`task.366.bug.{N}.*.md`), and quality gates (`task.366.gate.{N}.colab-workstation-skill.yml`) will be co-located in this directory.
+
+---
+
+## QA Results
+
+- **Cycle 1 (`FAIL`):** [QA Report 1](task.366.qa.1.colab-workstation-skill.md) | [Gate 1](task.366.gate.1.colab-workstation-skill.yml) — 1 HIGH (`dev-down.sh` remoteDir shell escaping), 2 LOW (`remoteDir` trailing-slash/`/` normalization, `bootstrap.sh` `local line` + `.bashrc` trailing-newline guard)
+- **Cycle 2 (`PASS`):** [QA Report 2](task.366.qa.2.colab-workstation-skill.md) | [Gate 2](task.366.gate.2.colab-workstation-skill.yml) — all 3 findings closed with regression tests on `582eb7ff6`; 5-run median `17.641s` (< 30s); Step 5c PR Review: [PR Review 1](task.366.pr-review.1.colab-workstation-skill.md) (`APPROVE`)
