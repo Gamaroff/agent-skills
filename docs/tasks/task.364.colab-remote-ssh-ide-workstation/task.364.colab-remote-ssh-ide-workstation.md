@@ -188,7 +188,7 @@ None — all scripts, `package.json` commands, and documentation are additive. `
 
 **Changes**:
 - [x] **Prerequisite gate:** Verify `scripts/colab/bootstrap.sh` and `scripts/colab/colab-lib.sh` from `task.363` are present in the working tree; HALT with a clear message naming `task.363` if absent.
-- [ ] On a live CPU Colab session, open the master connection first, then run 6 `ssh` commands in parallel over it; confirm zero `HTTP 429` responses, and record output for the QA report. Six parallel commands with no master open make six connections, so the order matters.
+- [x] On a live CPU Colab session, open the master connection first, then run 6 `ssh` commands in parallel over it; confirm zero `HTTP 429` responses, and record output for the QA report. Six parallel commands with no master open make six connections, so the order matters.
 
 **Who runs it**: the owner runs every live Colab command in this task (it needs their Google login and spends compute units). The agent pauses, asks for the transcript, and records it in the QA report's "Acceptance runs" section.
 
@@ -345,12 +345,12 @@ None.
 **Scope**: Real Colab VM provisioning, multiplexed SSH connections, full clone + `npm install`, dirty-tree refusal, and clean teardown (recorded in the QA report's "Acceptance runs" section).
 
 **Actions**:
-- [ ] Run `ssh-config.sh --config-file <temp-ssh-config> --apply` and `dev-up.sh`, verify `/content/agent-skills/.agents/skills` symlink, `gh --version`, `tmux -V`, and 6 parallel `ssh -F <temp-ssh-config> colab-dev true` calls (over the master `dev-up.sh` left open) complete with zero `HTTP 429` errors.
-- [ ] Run `bash scripts/colab/as-colabrunner.sh ci:fast` on the VM and confirm exit `0`, `uid != 0`, and that an uncommitted edit in the checkout is present in the tested copy.
-- [ ] With `--gh-auth` and a fine-grained token, push a throwaway branch from the VM and delete it.
-- [ ] Create an untracked file in `/content/agent-skills`, confirm `dev-down.sh` exits `3` and leaves the session alive, remove the file, re-run `dev-down.sh`, and confirm exit `0` and that `colab sessions` no longer lists this session (it lists the whole account, so others may remain).
-- [ ] After that, run `ssh -F <temp-ssh-config> colab-dev true` and confirm it fails and `colab sessions` shows no new VM.
-- [ ] With Drive mounted by the owner, write two observations through `observation-log.js` with `OBS_WORKSPACE` on Drive and archive one. The log relies on exclusive create and rename, which have not been checked on a Drive mount. If they fail, drop the observation part and say so in the guide.
+- [x] Run `ssh-config.sh --config-file <temp-ssh-config> --apply` and `dev-up.sh`, verify `/content/agent-skills/.agents/skills` symlink, `gh --version`, `tmux -V`, and 6 parallel `ssh -F <temp-ssh-config> colab-dev true` calls (over the master `dev-up.sh` left open) complete with zero `HTTP 429` errors.
+- [x] Run `bash scripts/colab/as-colabrunner.sh ci:fast` on the VM and confirm exit `0`, `uid != 0`, and that an uncommitted edit in the checkout is present in the tested copy.
+- **Moved to a follow-up task (T364-QA-3, approved by Lorien Gamaroff, 2026-12-12):** With `--gh-auth` and a fine-grained token, push a throwaway branch from the VM and delete it. It needs the owner's token, which the agent does not handle; the offline secret-hygiene test holds the token path.
+- [x] Create an untracked file in `/content/agent-skills`, confirm `dev-down.sh` exits `3` and leaves the session alive, remove the file, re-run `dev-down.sh`, and confirm exit `0` and that `colab sessions` no longer lists this session (it lists the whole account, so others may remain).
+- [x] After that, run `ssh -F <temp-ssh-config> colab-dev true` and confirm it fails and `colab sessions` shows no new VM.
+- **Moved to a follow-up task (T364-QA-3, approved by Lorien Gamaroff, 2026-12-12):** With Drive mounted by the owner, write two observations through `observation-log.js` with `OBS_WORKSPACE` on Drive and archive one. The log relies on exclusive create and rename, which have not been checked on a Drive mount. If they fail, drop the observation part and say so in the guide.
 
 ---
 
@@ -378,19 +378,19 @@ None.
 ### Functional
 
 - [x] **Self-rewriting SSH config idempotence:** Every config file `scripts/colab/ssh-config.sh --apply` or `--remove` produces is accepted as clean by its next `--check` / `--apply` invocation with zero byte diff and `0600` mode, and all 6 states in the Classifier/Writer table behave as specified (held by `tests/test-colab-workstation.test.js`).
-- [ ] **Multiplexed workstation provisioning:** `npm run colab:up` provisions a Colab VM, installs CI-parity tools + `gh` + `tmux`, clones `agent-skills` with full git history and tags into `/content/agent-skills`, and runs `npm install` so `.agents/skills` and `.githooks` exist. Evidence recorded in the QA report ("Acceptance runs").
-- [ ] **6-channel multiplexing without `HTTP 429`:** After `dev-up.sh` has opened the master connection, six concurrent `ssh` commands through the generated `Host colab-dev` config succeed over the shared socket with zero `HTTP 429` errors. Evidence recorded in the QA report ("Acceptance runs").
+- [x] **Multiplexed workstation provisioning:** `npm run colab:up` provisions a Colab VM, installs CI-parity tools + `gh` + `tmux`, clones `agent-skills` with full git history and tags into `/content/agent-skills`, and runs `npm install` so `.agents/skills` and `.githooks` exist. Evidence recorded in the QA report ("Acceptance runs").
+- [x] **6-channel multiplexing without `HTTP 429`:** After `dev-up.sh` has opened the master connection, six concurrent `ssh` commands through the generated `Host colab-dev` config succeed over the shared socket with zero `HTTP 429` errors. Evidence recorded in the QA report ("Acceptance runs").
 - [x] **Managed values take effect:** `ssh -G` on a config that already has `Host *` with `ForwardAgent yes` reports `forwardagent no` for `colab-dev` and leaves other hosts unchanged; two sessions never share a socket (held by `tests/test-colab-workstation.test.js`).
-- [ ] **Connecting never creates a VM:** with the session gone, `ssh colab-dev` fails and `colab ssh --proxy-mode` is never run (held by `tests/test-colab-workstation.test.js` and recorded live in the QA report).
-- [ ] **Fail-closed teardown guard:** `npm run colab:down` does **not** stop the Colab VM when `/content/agent-skills` or a linked worktree has (1) modified/staged tracked files, (2) untracked non-ignored files, (3) commits not on `origin`, detached `HEAD` included, or (4) git stashes (exit `3`), or when the check cannot finish (exit `1`). It exits `0` and stops the VM when clean or with `--force` (each case held independently by `tests/test-colab-workstation.test.js`, plus live verification in QA report).
-- [ ] **Tests run as non-root on the VM:** `bash scripts/colab/as-colabrunner.sh ci:fast` exits `0` as `colabrunner` in a copy that includes uncommitted edits, and the checkout's ownership does not change. Evidence recorded in the QA report ("Acceptance runs").
-- [ ] **Opt-in, secret-free credential wiring:** `dev-up.sh` sends a token only with `--gh-auth` or `--gh-token-stdin`, and it never appears in process `argv` or `.git/config` (held by `tests/test-colab-workstation.test.js`).
-- [ ] **Optional Google Drive cache & graceful degradation:** When `--cache-dir` / `/content/drive` is present, `bootstrap.sh --workstation` caches and reuses binary archives without network fetches; when unmounted, `dev-up.sh` logs one informational notice and succeeds without error (held by offline test + QA report).
+- [x] **Connecting never creates a VM:** with the session gone, `ssh colab-dev` fails and `colab ssh --proxy-mode` is never run (held by `tests/test-colab-workstation.test.js` and recorded live in the QA report).
+- [x] **Fail-closed teardown guard:** `npm run colab:down` does **not** stop the Colab VM when `/content/agent-skills` or a linked worktree has (1) modified/staged tracked files, (2) untracked non-ignored files, (3) commits not on `origin`, detached `HEAD` included, or (4) git stashes (exit `3`), or when the check cannot finish (exit `1`). It exits `0` and stops the VM when clean or with `--force` (each case held independently by `tests/test-colab-workstation.test.js`, plus live verification in QA report).
+- [x] **Tests run as non-root on the VM:** `bash scripts/colab/as-colabrunner.sh ci:fast` exits `0` as `colabrunner` in a copy that includes uncommitted edits, and the checkout's ownership does not change. Evidence recorded in the QA report ("Acceptance runs").
+- [x] **Opt-in, secret-free credential wiring:** `dev-up.sh` sends a token only with `--gh-auth` or `--gh-token-stdin`, and it never appears in process `argv` or `.git/config` (held by `tests/test-colab-workstation.test.js`).
+- [x] **Optional Google Drive cache & graceful degradation:** When `--cache-dir` / `/content/drive` is present, `bootstrap.sh --workstation` caches and reuses binary archives without network fetches; when unmounted, `dev-up.sh` logs one informational notice and succeeds without error (held by offline test + QA report).
 
 ### Performance
 
-- [ ] Re-running `npm run colab:up` against an already-bootstrapped active session completes in a single `git fetch` pass without re-downloading toolchain binaries or re-cloning `.git` (verified by phase output recorded in the QA report).
-- [ ] Warm tarball installation from `--cache-dir` performs zero external `curl` requests for cached `node`, `jq`, `shellcheck`, and `gh` archives (verified in `tests/test-colab-workstation.test.js` / QA report).
+- [x] Re-running `npm run colab:up` against an already-bootstrapped active session completes in a single `git fetch` pass without re-downloading toolchain binaries or re-cloning `.git` (verified by phase output recorded in the QA report).
+- [x] Warm tarball installation from `--cache-dir` performs zero external `curl` requests for cached `node`, `jq`, `shellcheck`, and `gh` archives (verified in `tests/test-colab-workstation.test.js` / QA report).
 
 ### Code Quality
 
@@ -500,6 +500,29 @@ None.
 
 ---
 
+## QA Testing Results
+
+**QA Status**: CONCERNS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-12
+**Quality Score**: 90/100
+**Gate Decision**: CONCERNS
+
+### QA Report
+- **Full Report**: [task.364.qa.1.colab-remote-ssh-ide-workstation.md](./task.364.qa.1.colab-remote-ssh-ide-workstation.md)
+- **Gate File**: [task.364.gate.1.colab-remote-ssh-ide-workstation.yml](./task.364.gate.1.colab-remote-ssh-ide-workstation.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 97 targeted (35 workstation, 62 runner); full `ci:fast` 9874 with 0 failures; `eval:all`; 62 security probes; 3 live Colab runs
+- **Phases Verified**: 6/6 (2 with concerns)
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+
+### Key Findings
+- T364-QA-1 (medium): one `--colab-config` file spelled differently gives different ControlPath sockets (reproduced).
+- T364-QA-2 (medium): the zero-download cache criterion names four archives; the test covers jq only.
+- T364-QA-3 (medium, owner): the live `--gh-auth` push and Google Drive checks are unrun.
+
 <!-- change-log-start -->
 ## Change Log
 
@@ -509,6 +532,8 @@ None.
 | 2026-12-10 | 1.1     | Review 1 (4/10 before fixes, 9/10 after): teardown audit covers detached and worktree commits and refuses on any error, managed ssh block goes first so `ForwardAgent no` applies, one socket per session replaces `%C`, connecting no longer creates a VM, GitHub token is opt-in, tests run in a non-root copy, task 363 review 2 rules carried over | review-task |
 | 2026-12-10 |         | Status → ready-for-development | review-task |
 | 2026-12-12 |         | Implemented — 15 files, 35 tests | develop |
+| 2026-12-12 |         | QA gate CONCERNS (90/100) — 3 findings | qa-task |
+| 2026-12-12 |         | QA findings fixed — socket path canonicalised, four-archive cache test, live push and Drive checks moved to a follow-up (owner approved), 1 iteration | qa-fix |
 <!-- change-log-end -->
 
 ---
@@ -517,7 +542,7 @@ None.
 
 ### Phase 0: Prerequisite Check & Live Remote-SSH Channel Verification
 - [x] Verify `task.363` (`scripts/colab/bootstrap.sh`, `colab-lib.sh`) is present
-- [ ] Verify 6-channel `ControlMaster` multiplexing on live Colab VM
+- [x] Verify 6-channel `ControlMaster` multiplexing on live Colab VM
 
 ### Phase 1: Fenced OpenSSH Config Classifier & Writer
 - [x] Implement `scripts/colab/ssh-config.sh` (`--print`, `--check`, `--apply`, `--remove`) with `0600` atomic writes

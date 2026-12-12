@@ -152,11 +152,14 @@ colab_config_safe() {
 # colab_workstation_socket SESSION [CONFIG] — prints the ControlPath of the workstation for SESSION: the
 # master that dev-up.sh opens, the one an IDE joins through the managed ssh block, and the one
 # dev-down.sh closes. One path per session and session store: the hash covers the name, a newline and
-# the absolute --colab-config path (empty for the CLI's default). Never `%C`, which hashes host, port
-# and user, the same for every Colab session. Short, for the 104/108-byte socket path limit.
+# the --colab-config file (empty for the CLI's default), named the way realpath -m names it, so two
+# spellings of one file (`./`, `..`, a symlink) are one master. A realpath without -m (macOS) leaves
+# the path as typed. Never `%C`, which hashes host, port and user, the same for every Colab session.
+# Short, for the 104/108-byte socket path limit.
 colab_workstation_socket() {
-  local hash
-  hash=$(printf '%s\n%s' "$1" "${2:-}" | sha256sum | cut -c1-8)
+  local hash config="${2:-}"
+  [ -z "$config" ] || config=$(realpath -m -- "$config" 2>/dev/null || printf '%s' "$config")
+  hash=$(printf '%s\n%s' "$1" "$config" | sha256sum | cut -c1-8)
   printf '%s/.ssh/cm-agent-skills-%s\n' "$HOME" "$hash"
 }
 

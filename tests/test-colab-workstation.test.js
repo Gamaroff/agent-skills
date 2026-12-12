@@ -424,6 +424,28 @@ test("ssh-config: two sessions, or two session stores, never share a socket", (t
   assert.equal(paths.size, 4);
 });
 
+test("ssh-config: one session store spelled several ways is one socket", (t) => {
+  const w = makeSshWorld(t);
+  const dir = tmp(t, "colab-ws-store-");
+  fs.mkdirSync(path.join(dir, "cfg"));
+  fs.writeFileSync(path.join(dir, "cfg", "s.json"), "{}");
+  fs.symlinkSync(path.join(dir, "cfg"), path.join(dir, "link"));
+  const socketOf = (config) =>
+    blockOf(w, "--colab-config", config).match(/ControlPath "([^"]+)"/)[1];
+  const one = new Set(
+    [
+      "cfg/s.json",
+      "cfg/./s.json",
+      "cfg/../cfg/s.json",
+      "link/s.json",
+      "./cfg//s.json",
+    ].map((p) => socketOf(path.join(dir, p))),
+  );
+  assert.equal(one.size, 1, [...one].join(" "));
+  // A different file is still a different store.
+  assert.notEqual(socketOf(path.join(dir, "cfg", "t.json")), [...one][0]);
+});
+
 test("ssh-config: connecting never makes a VM when the session is gone", (t) => {
   const w = makeSshWorld(t);
   assert.equal(w.cfgRun("--apply").status, 0);
@@ -1045,6 +1067,89 @@ test("bootstrap: a cached archive with the right checksum installs with no downl
     "downloaded again",
   );
   assert.match(bad.stderr, /checksum mismatch/);
+});
+
+/**
+ * Builds a real archive of `files` ({relative path: script text}) under `top/`, writes it into `cache`
+ * as `name`, and returns its sha256. tar runs here, on this machine, as bootstrap.sh's own tar would.
+ */
+function cachedArchive(root, cache, name, top, files, flag) {
+  const stage = fs.mkdtempSync(path.join(root, "stage-"));
+  for (const [rel, text] of Object.entries(files)) {
+    script(path.join(stage, top, rel), text);
+  }
+  const out = path.join(cache, name);
+  const r = spawnSync("tar", [flag, "-cf", out, "-C", stage, top], {
+    encoding: "utf8",
+  });
+  assert.equal(r.status, 0, r.stderr);
+  return crypto.createHash("sha256").update(fs.readFileSync(out)).digest("hex");
+}
+
+test("bootstrap: cached node, jq, shellcheck and gh archives install with no download", (t) => {
+  const vm = makeVm(t);
+  script(path.join(vm.bin, "uname"), "echo x86_64\n");
+  let { fake, text } = withFakeJq(vm);
+  // Missing until installed from the cache; the system xz, not the stub, unpacks the .tar.xz files.
+  for (const tool of ["node", "npm", "shellcheck", "gh", "xz"]) {
+    fs.rmSync(path.join(vm.bin, tool));
+  }
+  const cache = path.join(vm.root, "cache");
+  fs.mkdirSync(cache);
+  fs.writeFileSync(path.join(cache, "jq-1.7.1-linux-amd64"), fake);
+  const sums = {
+    NODE_SHA: cachedArchive(
+      vm.root,
+      cache,
+      "node-v22.14.0-linux-x64.tar.xz",
+      "node-v22.14.0-linux-x64",
+      {
+        "bin/node": '[ "$1" = -m ] || echo v22.14.0\n',
+        "bin/npm": '[ "$1" = -m ] || echo 10.9.2\n',
+      },
+      "-J",
+    ),
+    SHELLCHECK_SHA: cachedArchive(
+      vm.root,
+      cache,
+      "shellcheck-v0.11.0.linux.x86_64.tar.xz",
+      "shellcheck-v0.11.0",
+      { shellcheck: "echo 'version: 0.11.0'\n" },
+      "-J",
+    ),
+    GH_SHA: cachedArchive(
+      vm.root,
+      cache,
+      "gh_2.67.0_linux_amd64.tar.gz",
+      "gh_2.67.0_linux_amd64",
+      { "bin/gh": "echo 'gh version 2.67.0 (2025-01-01)'\n" },
+      "-z",
+    ),
+  };
+  for (const [key, sum] of Object.entries(sums)) {
+    text = text.replace(new RegExp(`^${key}=.*$`, "m"), `${key}=${sum}`);
+  }
+  const r = vm.boot(["--cache-dir", cache, "--workstation"], { text });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  for (const name of [
+    "node-v22.14.0-linux-x64.tar.xz",
+    "jq-1.7.1-linux-amd64",
+    "shellcheck-v0.11.0.linux.x86_64.tar.xz",
+    "gh_2.67.0_linux_amd64.tar.gz",
+  ]) {
+    assert.ok(
+      r.stdout.includes(`cache-hit: ${name}\n`),
+      `${name} from the cache`,
+    );
+  }
+  assert.deepEqual(
+    r.calls.filter((c) => c[0] === "curl"),
+    [],
+    "no download",
+  );
+  for (const tool of ["node", "jq", "shellcheck", "gh"]) {
+    assert.ok(fs.existsSync(path.join(vm.local, tool)), `${tool} installed`);
+  }
 });
 
 test("bootstrap: with Drive mounted, the cache and the observation log live on Drive", (t) => {
