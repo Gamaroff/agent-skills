@@ -424,8 +424,23 @@ test("ssh-config: two sessions, or two session stores, never share a socket", (t
   assert.equal(paths.size, 4);
 });
 
+// True where the realpath the scripts will find folds `..` without the path existing (GNU -m).
+function realpathFolds(env) {
+  const r = spawnSync("realpath", ["-m", "--", "/a/../b"], {
+    encoding: "utf8",
+    env,
+  });
+  return r.status === 0 && r.stdout.trim() === "/b";
+}
+
 test("ssh-config: one session store spelled several ways is one socket", (t) => {
   const w = makeSshWorld(t);
+  // colab_store_path keeps the path as typed where realpath has no -m (macOS); the next test
+  // holds that fallback on every host. Canonical spellings are asserted only where -m works.
+  if (!realpathFolds(w.env)) {
+    t.skip("realpath on this host has no -m: stores are hashed as typed");
+    return;
+  }
   // Relative spellings resolve against INIT_CWD, which the world sets to w.root.
   const dir = w.root;
   fs.mkdirSync(path.join(dir, "cfg"));
@@ -457,6 +472,27 @@ test("ssh-config: one session store spelled several ways is one socket", (t) => 
     fallback,
   );
   assert.notEqual(fallback, [...one][0]);
+});
+
+test("ssh-config: where realpath has no -m, a store is hashed as typed and the block still writes", (t) => {
+  const w = makeSshWorld(t);
+  script(
+    path.join(w.bin, "realpath"),
+    'for a in "$@"; do [ "$a" = -m ] && { echo "realpath: illegal option -- m" >&2; exit 1; }; done\nexec /usr/bin/realpath "$@"\n',
+  );
+  assert.ok(!realpathFolds(w.env), "the stub refuses -m");
+  const socketOf = (...args) =>
+    blockOf(w, ...args).match(/ControlPath "([^"]+)"/)[1];
+  const typed = `${w.root}/cfg/s.json`;
+  assert.equal(
+    socketOf("--colab-config", typed),
+    socketOf("--colab-config", typed),
+  );
+  assert.notEqual(
+    socketOf("--colab-config", typed),
+    socketOf("--colab-config", `${w.root}/cfg/./s.json`),
+  );
+  assert.notEqual(socketOf(), socketOf("--colab-config", typed));
 });
 
 test("ssh-config: connecting never makes a VM when the session is gone", (t) => {
@@ -832,6 +868,27 @@ test("dev-up: the printed ssh-config command, run as printed, configures this ru
   );
   assert.equal(check.status, 0, check.stdout + check.stderr);
   assert.match(check.stdout, /^configured/);
+});
+
+test("dev-up: a state --apply would refuse gets ssh-config's own reason, not the --apply hint", (t) => {
+  const w = makeUpWorld(t);
+  fs.mkdirSync(path.join(w.home, ".ssh"), { recursive: true });
+  fs.writeFileSync(
+    path.join(w.home, ".ssh", "config"),
+    "Host colab-dev\n  HostName example.invalid\n",
+  );
+  const r = w.up();
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /connect: +not set up: unmanaged-host-conflict: /);
+  assert.doesNotMatch(r.stdout, /--apply/);
+  // Control: with no block at all, the hint is the --apply command.
+  fs.rmSync(path.join(w.home, ".ssh", "config"));
+  const absent = w.up();
+  assert.equal(absent.status, 0, absent.stderr);
+  assert.match(
+    absent.stdout,
+    /connect: +first run: npm run colab:ssh-config -- --apply /,
+  );
 });
 
 test("dev-up: without a flag a set GH_TOKEN is not sent, and the run says so", (t) => {

@@ -509,20 +509,19 @@ None.
 **Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.364.qa.2.colab-remote-ssh-ide-workstation.md](./task.364.qa.2.colab-remote-ssh-ide-workstation.md)
-- **Gate File**: [task.364.gate.2.colab-remote-ssh-ide-workstation.yml](./task.364.gate.2.colab-remote-ssh-ide-workstation.yml)
+- **Full Report**: [task.364.qa.3.colab-remote-ssh-ide-workstation.md](./task.364.qa.3.colab-remote-ssh-ide-workstation.md)
+- **Gate File**: [task.364.gate.3.colab-remote-ssh-ide-workstation.yml](./task.364.gate.3.colab-remote-ssh-ide-workstation.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 99 targeted; `ci:fast` 9876 with 0 failures; 62 security probes; full-branch refute review
+- **Tests Executed**: 100 targeted; 62 security probes; scoped re-review of 4 code files
 - **Phases Verified**: 6/6 (1 with concerns)
 - **Critical Issues**: 0
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
-- Cycle 1 findings T364-QA-1 and T364-QA-2 are fixed; T364-QA-3 is closed by the owner's decision.
-- T364-QA-4 (medium): the CLI default store, named explicitly or left implicit, gets two sockets (reproduced).
-- T364-QA-5 (medium): the `colab:up` connect hint drops the run's options.
-- T364-QA-6 (low): the spelling test's `path.join` hides three of its five cases (reproduced).
+- Cycle 2 findings T364-QA-4, T364-QA-5 and T364-QA-6 are fixed.
+- T364-QA-7 (medium): the `colab:up` connect hint is printed on `--check` states that `--apply` refuses (reproduced).
+- T364-QA-8 (low): the spelling test fails where `realpath` has no `-m` (reproduced).
 
 <!-- change-log-start -->
 ## Change Log
@@ -537,6 +536,8 @@ None.
 | 2026-12-12 |         | QA findings fixed — socket path canonicalised, four-archive cache test, live push and Drive checks moved to a follow-up (owner approved), 1 iteration | qa-fix |
 | 2026-12-12 |         | QA gate CONCERNS (90/100) — 3 findings | qa-task |
 | 2026-12-12 |         | QA findings fixed — one store definition for socket and lock, connect hint carries the run options, spelling test un-normalised, 1 iteration | qa-fix |
+| 2026-12-12 |         | QA gate CONCERNS (90/100) — 2 findings | qa-task |
+| 2026-12-12 |         | QA findings fixed — connect hint only for states --apply repairs, spelling test records which realpath it ran against, run.sh store from colab_store_path, 1 iteration | qa-fix |
 <!-- change-log-end -->
 
 ---

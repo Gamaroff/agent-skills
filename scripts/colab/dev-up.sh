@@ -333,13 +333,16 @@ fi
 
 # --- done ------------------------------------------------------------------------------------------
 # The hint carries the options the check used, so following it writes the block for this session's
-# socket, not the default session's.
+# socket, not the default session's. It is offered only for the states --apply repairs (absent,
+# outdated), named by the state word ssh-config prints: its exit 1 also means a config file it could
+# not read, and exit 2 is a state --apply refuses. Any other answer is shown as ssh-config gave it.
 BLOCK_ARGS=(--host "$HOST_ALIAS" --session "$SESSION" --identity "$COLAB_KEY" ${CONFIG:+--colab-config "$CONFIG"})
-if bash "$REPO_ROOT/scripts/colab/ssh-config.sh" --check "${BLOCK_ARGS[@]}" >/dev/null 2>&1; then
-  CONNECT="ssh $HOST_ALIAS   (IDE: Remote-SSH to host $HOST_ALIAS, folder $COLAB_WORKSTATION_DIR)"
-else
-  CONNECT="first run: npm run colab:ssh-config -- --apply$(printf ' %q' "${BLOCK_ARGS[@]}")   (then ssh $HOST_ALIAS, or Remote-SSH to $HOST_ALIAS)"
-fi
+CHECK_OUT=$(bash "$REPO_ROOT/scripts/colab/ssh-config.sh" --check "${BLOCK_ARGS[@]}" 2>&1)
+case "$CHECK_OUT" in
+  configured*) CONNECT="ssh $HOST_ALIAS   (IDE: Remote-SSH to host $HOST_ALIAS, folder $COLAB_WORKSTATION_DIR)" ;;
+  absent:* | outdated:*) CONNECT="first run: npm run colab:ssh-config -- --apply$(printf ' %q' "${BLOCK_ARGS[@]}")   (then ssh $HOST_ALIAS, or Remote-SSH to $HOST_ALIAS)" ;;
+  *) CONNECT="not set up: ${CHECK_OUT%%$'\n'*}" ;;
+esac
 cat <<DONE
 
 ✔ Colab workstation ready: session $SESSION, $COLAB_WORKSTATION_DIR

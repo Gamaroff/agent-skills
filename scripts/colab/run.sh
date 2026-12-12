@@ -155,7 +155,7 @@ for tool in colab ssh rsync timeout node; do
   }
 done
 [ -z "$CONFIG" ] || COLAB_CLI+=(--config "$CONFIG")
-STORE="${CONFIG:-$HOME/.config/colab-cli/sessions.json}" # the CLI's own default
+STORE=$(colab_store_path "$CONFIG") # the --colab-config file, or the CLI's own default
 colab_auth_ok || {
   echo "✗ the colab CLI is not signed in, or Google could not be reached. Run 'colab whoami' in a terminal to sign in." >&2
   echo "  Not running locally. Set TEST_LOCAL=1 to run on this machine." >&2
@@ -377,11 +377,10 @@ bounded() {
 #
 # The lock is named after the store itself (colab_store_path), not the way it was typed.
 lock_session_name() {
-  local dir="$HOME/.cache/agent-skills-colab" store
+  local dir="$HOME/.cache/agent-skills-colab"
   command -v flock >/dev/null 2>&1 || return 0
   mkdir -p "$dir" || return 1
-  store=$(colab_store_path "$STORE")
-  exec 9>"$dir/$(printf '%s\n%s' "$store" "$SESSION" | sha256sum | cut -c1-16).lock" || return 1
+  exec 9>"$dir/$(printf '%s\n%s' "$STORE" "$SESSION" | sha256sum | cut -c1-16).lock" || return 1
   flock -n 9 && return 0
   echo "▶ waiting for another run that is starting Colab session $SESSION"
   bounded 20m flock 9 # longer than a create, a connection and a lock together
