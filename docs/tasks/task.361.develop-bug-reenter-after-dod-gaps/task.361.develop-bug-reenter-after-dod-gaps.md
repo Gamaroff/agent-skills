@@ -8,7 +8,7 @@ category: refactoring
 status: draft
 priority: Medium
 created: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-12
 completed_date:
 assignee:
 estimated_effort_hours: 8
@@ -106,3 +106,14 @@ compaction cannot see it.
 
 - Changing the default limit of 5.
 - develop-story and develop-task cycle grants. Note them as a follow-up if the same field fits.
+
+---
+
+<!-- change-log-start -->
+## Change Log
+
+| Date | Version | Description | Author |
+|---|---|---|---|
+| 2026-12-09 | 1.0 | Initial draft — cut from consumer bug.199 hand-run recovery | create-task |
+| 2026-12-12 | 1.1 | Review: NEEDS REVISION (4/10) — missing required sections (Implementation Plan, Files Summary, Testing Strategy, Risk Assessment, Rollback Plan) and 3 open architectural decisions (`task.361.review.1.develop-bug-reenter-after-dod-gaps.md`); status kept Draft | review-task |
+<!-- change-log-end -->
