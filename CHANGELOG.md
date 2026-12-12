@@ -69,6 +69,19 @@ All notable changes to this project will be documented in this file. Format foll
   `finalise-preconditions.js bug-iterations --file <bug-file>` and wires it into `/finalise --bug`'s
   fix-evidence check.
 
+- **Reusable `colab-workstation` skill for any consumer repository (task 366).** Packaged the
+  parameterized Google Colab Remote-SSH workstation (`dev-up.sh`, `dev-down.sh`, `ssh-config.sh`,
+  `audit-unsaved.sh`, `as-colabrunner.sh`, `bootstrap.sh`) and headless test offload (`run.sh`,
+  `sync-worktree.sh`) into a self-contained `skills/colab-workstation/` skill. Defaults derive
+  automatically from the repository slug (`<repo>`, `colab-<repo>`, `/content/<repo>`,
+  `cm-<slug16>-<hash8>`) with optional `colab:` overrides in `skills-config.yaml` (resolved via
+  `resolve-colab-config.sh` and bundled `read-config.sh`), multi-repo-safe `# BEGIN colab-workstation`
+  SSH config fences, opt-in Antigravity CLI (`agy` + `agyd` alias) provisioning via
+  `colab.installAgy: true` / `--install-agy`, and per-repo `colab.installCommand` and
+  repo-root-contained `colab.bootstrapHook` hooks. Documented the `colab:` schema in
+  `docs/reference/configuration.md` and added an offline test suite at
+  `skills/colab-workstation/tests/colab-workstation.test.js`.
+
 - **`npm run colab:up` / `colab:down`: work on a Google Colab VM over SSH (task 364).** `colab:up`
   starts a VM (or uses the running one), installs the CI toolchain plus `tmux` and the GitHub CLI,
   clones the repository with its full history into `/content/agent-skills` and runs `npm install`.
