@@ -185,6 +185,28 @@ npm run colab:down -- --force
 
 > **Rule:** Push work in progress often. `colab:down` does not inspect gitignored files (`.env`, `.claude/state/`) or files outside `/content/agent-skills`, and Colab terminates idle VMs on its own.
 
+### Running Multiple Workstations or Another Repository
+
+**Second parallel workstation for the same repository:** pass a distinct `--session` and `--host` (and optionally `--branch`) so the two VMs do not collide in `~/.ssh/config` or on `ControlPath` sockets:
+
+```bash
+npm run colab:up -- --session agent-skills-2 --host colab-dev-2 --branch feature/other --apply-ssh-config
+ssh colab-dev-2
+
+# Stop that specific VM when done:
+npm run colab:down -- --session agent-skills-2 --host colab-dev-2
+```
+
+**Another consumer repository** (with `colab-workstation` installed in `.agents/skills/colab-workstation/`): session name (`<repo>`), SSH host (`colab-<repo>`), socket, and `/content/<repo>` derive automatically from the repository name — no config required:
+
+```bash
+bash .agents/skills/colab-workstation/scripts/dev-up.sh --apply-ssh-config --install-agy
+ssh colab-<repo>
+bash .agents/skills/colab-workstation/scripts/dev-down.sh
+```
+
+Persist per-repo defaults (`installAgy: true`, `installCommand`, `bootstrapHook`, `remoteDir`, etc.) under `colab:` in that repository's `skills-config.yaml` (see [configuration.md](../reference/configuration.md#colab-workstation-colab)).
+
 ---
 
 ## Recovery and Troubleshooting
@@ -196,6 +218,7 @@ npm run colab:down -- --force
 | `HTTP 429` from Colab | Too many open/stale SSH connections. Run `colab ssh -s agent-skills --force` to close stale connections. |
 | `colab:ssh-config` reports `unmanaged-host-conflict` | You already have a manual `Host colab-dev` stanza. Delete it or pass `--host <other-alias>` to all three `colab:*` commands. |
 | `colab:down` exits `3` | Commit and push (or drop) the listed files/commits on the VM, then re-run `npm run colab:down`. |
+| `colab:down` fails with `Connection closed by UNKNOWN port 65535` | Colab closed the new audit connection (often due to an already-open SSH/IDE session hitting the connection limit, or a socket mismatch after upgrading). Check for unsaved work over your existing connection first (`ssh colab-dev 'cd /content/agent-skills && git status -s && git log --oneline --branches --not --remotes && git stash list'`), push if needed, then force-stop with `npm run colab:down -- --force` (or `colab stop -s agent-skills`). |
 | Unsure if any billed VM is still running | Run `colab sessions`. A CPU VM uses ~0.1 compute units/hour while active. |
 
 ---
