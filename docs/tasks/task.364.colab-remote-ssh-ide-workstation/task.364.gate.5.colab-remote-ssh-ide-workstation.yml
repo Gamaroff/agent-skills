@@ -1,0 +1,79 @@
+schema: 2
+task: 'task.364.colab-remote-ssh-ide-workstation'
+task_title: 'Remote IDE and agent workstation over colab ssh'
+gate: PASS
+status_reason: 'T364-QA-9 is fixed and no medium or high finding remains. One low finding is open and reproduced: with stdout empty, the connect line can show shell startup noise in place of ssh-config''s reason.'
+reviewer: 'QA Engineer'
+head: '26d3606ac755adf4d4c76439132e3279153c3b92'
+updated: '2026-12-12T05:49:43Z'
+
+top_issues:
+  - id: 'T364-QA-10'
+    severity: low
+    file: 'scripts/colab/dev-up.sh'
+    finding: 'When ssh-config --check prints nothing on stdout (an unreadable ~/.ssh/config, a colab binary that is not a file), the connect line shows the first non-blank stderr line, so a shell startup warning can stand in for ssh-config''s reason. Reproduced: with BASH_ENV noise the line is "bash: warning: injected"; control without it: "✗ …/.ssh/config is not a readable file". The test''s unreadable leg runs without BASH_ENV, so it does not see this. Origin: code-review CR-1 (confidence high), reproduced by QA.'
+    suggested_action: 'Prefer the first stderr line that starts with ssh-config''s ✗ marker, falling back to the first non-blank line, and run the unreadable leg with BASH_ENV noise.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 103
+  phases_verified: 6/6
+  trace:
+    phases_covered: [0, 1, 2, 3, 4, 5]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 62
+    escaped: 0
+    boundary: true
+    boundary_signals: ["never","Fail-closed"]
+    notes: 'colab_valid_name (36) and colab_config_safe (26) re-probed: 0 reproduced, 0 escaped (task.364.qa.5.security.run.json, task.364.qa.5.security-config-safe.run.json).'
+  performance:
+    status: PASS
+    notes: 'No change since cycle 1 (live cold 80 s, warm 8 s).'
+  reliability:
+    status: PASS
+    notes: 'T364-QA-9 fixed: the connect branch reads stdout only. T364-QA-10 (low) affects only which reason text is shown when stdout is empty and something writes to stderr first; the branch taken is right.'
+  maintainability:
+    status: PASS
+    notes: 'The default store is named once (COLAB_DEFAULT_STORE); identity keys go through colab_store_path.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+bug_resolution:
+  previous_gate: 'task.364.gate.4.colab-remote-ssh-ide-workstation.yml'
+  resolved:
+    - id: 'T364-QA-9'
+      status: closed
+      fixed_date: '2026-12-12'
+      verification: 'state read from stdout; BASH_ENV noise test red under the merged-capture mutation'
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'T364-QA-10: prefer the ✗-marked stderr line in the empty-stdout fallback, and add BASH_ENV noise to the unreadable leg of the test.'
+      refs: ['scripts/colab/dev-up.sh', 'tests/test-colab-workstation.test.js']
+      remedy: unverified
+    - action: 'Cycle 1 CR-2 and CR-3: one liveness probe; one absolute_path.'
+      refs: ['scripts/colab/dev-up.sh', 'scripts/colab/dev-down.sh']
+      remedy: unverified
+    - action: 'File the follow-up task for the live --gh-auth push and Drive checks (T364-QA-3).'
+      refs: ['docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.colab-remote-ssh-ide-workstation.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: READY
+  production: READY
+  conditions: []

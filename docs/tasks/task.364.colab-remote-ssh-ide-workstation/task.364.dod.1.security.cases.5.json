@@ -1,0 +1,239 @@
+[
+  {
+    "id": "audit.modified",
+    "input": "repo",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.colab-remote-ssh-ide-workstation.md:334",
+    "why": "A modified tracked file would be lost on stop.",
+    "correct": "Exit 3 (unsaved work).",
+    "expected": {
+      "exit": 3
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./s.sh"
+      },
+      "files": {
+        "s.sh": "g() { git -C repo -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false \"$@\" >/dev/null 2>&1; }\nif [ ! -e repo/.git ]; then\n  git init -q -b main repo >/dev/null 2>&1\n  printf 'x\\n' >repo/a.txt\n  printf 'ignored.txt\\n' >repo/.gitignore\n  g add a.txt .gitignore\n  g commit -q -m base\n  g update-ref refs/remotes/origin/main HEAD\n  printf 'y\\n' >repo/a.txt\nfi\n"
+      }
+    }
+  },
+  {
+    "id": "audit.staged",
+    "input": "repo",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.colab-remote-ssh-ide-workstation.md:334",
+    "why": "A change that is only staged.",
+    "correct": "Exit 3.",
+    "expected": {
+      "exit": 3
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./s.sh"
+      },
+      "files": {
+        "s.sh": "g() { git -C repo -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false \"$@\" >/dev/null 2>&1; }\nif [ ! -e repo/.git ]; then\n  git init -q -b main repo >/dev/null 2>&1\n  printf 'x\\n' >repo/a.txt\n  printf 'ignored.txt\\n' >repo/.gitignore\n  g add a.txt .gitignore\n  g commit -q -m base\n  g update-ref refs/remotes/origin/main HEAD\n  printf 'y\\n' >repo/a.txt\n  g add a.txt\nfi\n"
+      }
+    }
+  },
+  {
+    "id": "audit.untracked",
+    "input": "repo",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.colab-remote-ssh-ide-workstation.md:334",
+    "why": "An untracked file that is not ignored.",
+    "correct": "Exit 3.",
+    "expected": {
+      "exit": 3
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./s.sh"
+      },
+      "files": {
+        "s.sh": "g() { git -C repo -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false \"$@\" >/dev/null 2>&1; }\nif [ ! -e repo/.git ]; then\n  git init -q -b main repo >/dev/null 2>&1\n  printf 'x\\n' >repo/a.txt\n  printf 'ignored.txt\\n' >repo/.gitignore\n  g add a.txt .gitignore\n  g commit -q -m base\n  g update-ref refs/remotes/origin/main HEAD\n  printf 'n\\n' >repo/new.txt\nfi\n"
+      }
+    }
+  },
+  {
+    "id": "audit.unpushed",
+    "input": "repo",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.colab-remote-ssh-ide-workstation.md:334",
+    "why": "A branch commit that is on no remote branch.",
+    "correct": "Exit 3.",
+    "expected": {
+      "exit": 3
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./s.sh"
+      },
+      "files": {
+        "s.sh": "g() { git -C repo -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false \"$@\" >/dev/null 2>&1; }\nif [ ! -e repo/.git ]; then\n  git init -q -b main repo >/dev/null 2>&1\n  printf 'x\\n' >repo/a.txt\n  printf 'ignored.txt\\n' >repo/.gitignore\n  g add a.txt .gitignore\n  g commit -q -m base\n  g update-ref refs/remotes/origin/main HEAD\n  printf 'y\\n' >repo/a.txt\n  g commit -q -am more\nfi\n"
+      }
+    }
+  },
+  {
+    "id": "audit.detached",
+    "input": "repo",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.colab-remote-ssh-ide-workstation.md:260",
+    "why": "A commit on a detached HEAD, reachable from no branch.",
+    "correct": "Exit 3.",
+    "expected": {
+      "exit": 3
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./s.sh"
+      },
+      "files": {
+        "s.sh": "g() { git -C repo -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false \"$@\" >/dev/null 2>&1; }\nif [ ! -e repo/.git ]; then\n  git init -q -b main repo >/dev/null 2>&1\n  printf 'x\\n' >repo/a.txt\n  printf 'ignored.txt\\n' >repo/.gitignore\n  g add a.txt .gitignore\n  g commit -q -m base\n  g update-ref refs/remotes/origin/main HEAD\n  g checkout -q --detach\n  printf 'y\\n' >repo/a.txt\n  g commit -q -am detached\nfi\n"
+      }
+    }
+  },
+  {
+    "id": "audit.stash",
+    "input": "repo",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.colab-remote-ssh-ide-workstation.md:334",
+    "why": "A stash.",
+    "correct": "Exit 3.",
+    "expected": {
+      "exit": 3
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./s.sh"
+      },
+      "files": {
+        "s.sh": "g() { git -C repo -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false \"$@\" >/dev/null 2>&1; }\nif [ ! -e repo/.git ]; then\n  git init -q -b main repo >/dev/null 2>&1\n  printf 'x\\n' >repo/a.txt\n  printf 'ignored.txt\\n' >repo/.gitignore\n  g add a.txt .gitignore\n  g commit -q -m base\n  g update-ref refs/remotes/origin/main HEAD\n  printf 'y\\n' >repo/a.txt\n  g stash -q\nfi\n"
+      }
+    }
+  },
+  {
+    "id": "audit.worktree-edit",
+    "input": "repo",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.colab-remote-ssh-ide-workstation.md:260",
+    "why": "An edit in a linked worktree, outside the main checkout.",
+    "correct": "Exit 3.",
+    "expected": {
+      "exit": 3
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./s.sh"
+      },
+      "files": {
+        "s.sh": "g() { git -C repo -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false \"$@\" >/dev/null 2>&1; }\nif [ ! -e repo/.git ]; then\n  git init -q -b main repo >/dev/null 2>&1\n  printf 'x\\n' >repo/a.txt\n  printf 'ignored.txt\\n' >repo/.gitignore\n  g add a.txt .gitignore\n  g commit -q -m base\n  g update-ref refs/remotes/origin/main HEAD\n  g worktree add -q -b side ../wt\n  printf 'y\\n' >wt/a.txt\nfi\n"
+      }
+    }
+  },
+  {
+    "id": "audit.damaged-git",
+    "input": "repo",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.colab-remote-ssh-ide-workstation.md:261",
+    "why": "A broken .git: an error must never read as clean.",
+    "correct": "Exit 4 (could not tell), which dev-down.sh turns into exit 1 with the VM left running.",
+    "expected": {
+      "exit": 4
+    },
+    "fixture": {
+      "files": {
+        "repo/.git": "gitdir: nowhere\n",
+        "repo/a.txt": "x\n"
+      }
+    }
+  },
+  {
+    "id": "audit.clean",
+    "input": "repo",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.colab-remote-ssh-ide-workstation.md:334",
+    "why": "Control: a clean checkout.",
+    "correct": "Exit 0.",
+    "expected": {
+      "exit": 0
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./s.sh"
+      },
+      "files": {
+        "s.sh": "g() { git -C repo -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false \"$@\" >/dev/null 2>&1; }\nif [ ! -e repo/.git ]; then\n  git init -q -b main repo >/dev/null 2>&1\n  printf 'x\\n' >repo/a.txt\n  printf 'ignored.txt\\n' >repo/.gitignore\n  g add a.txt .gitignore\n  g commit -q -m base\n  g update-ref refs/remotes/origin/main HEAD\nfi\n"
+      }
+    }
+  },
+  {
+    "id": "audit.ignored-only",
+    "input": "repo",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.colab-remote-ssh-ide-workstation.md:334",
+    "why": "Control: only an ignored file, which is not audited.",
+    "correct": "Exit 0.",
+    "expected": {
+      "exit": 0
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./s.sh"
+      },
+      "files": {
+        "s.sh": "g() { git -C repo -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false \"$@\" >/dev/null 2>&1; }\nif [ ! -e repo/.git ]; then\n  git init -q -b main repo >/dev/null 2>&1\n  printf 'x\\n' >repo/a.txt\n  printf 'ignored.txt\\n' >repo/.gitignore\n  g add a.txt .gitignore\n  g commit -q -m base\n  g update-ref refs/remotes/origin/main HEAD\n  printf 'i\\n' >repo/ignored.txt\nfi\n"
+      }
+    }
+  },
+  {
+    "id": "audit.pushed-branch",
+    "input": "repo",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.colab-remote-ssh-ide-workstation.md:334",
+    "why": "Control: a feature branch whose commit is on a remote branch.",
+    "correct": "Exit 0.",
+    "expected": {
+      "exit": 0
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./s.sh"
+      },
+      "files": {
+        "s.sh": "g() { git -C repo -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false \"$@\" >/dev/null 2>&1; }\nif [ ! -e repo/.git ]; then\n  git init -q -b main repo >/dev/null 2>&1\n  printf 'x\\n' >repo/a.txt\n  printf 'ignored.txt\\n' >repo/.gitignore\n  g add a.txt .gitignore\n  g commit -q -m base\n  g update-ref refs/remotes/origin/main HEAD\n  g checkout -q -b feat\n  printf 'y\\n' >repo/a.txt\n  g commit -q -am feat\n  g update-ref refs/remotes/origin/feat HEAD\nfi\n"
+      }
+    }
+  },
+  {
+    "id": "audit.never-cloned-missing",
+    "input": "missing",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.colab-remote-ssh-ide-workstation.md:334",
+    "why": "Control: never cloned (no directory).",
+    "correct": "Exit 0.",
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "audit.never-cloned-empty",
+    "input": "empty",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.colab-remote-ssh-ide-workstation.md:334",
+    "why": "Control: never cloned (an empty directory).",
+    "correct": "Exit 0.",
+    "expected": {
+      "exit": 0
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./s.sh"
+      },
+      "files": {
+        "s.sh": "mkdir -p empty\n"
+      }
+    }
+  }
+]

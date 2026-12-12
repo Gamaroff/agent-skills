@@ -130,6 +130,67 @@ colab_master_args() {
     -o IdentitiesOnly=yes -i "$key" -o "ProxyCommand=${proxy//%/%%}")
 }
 
+# --- the workstation (task 364): ssh-config.sh, dev-up.sh, dev-down.sh -----------------------------
+
+# Where dev-up.sh clones the repository on the VM. Set beforehand by tests only.
+COLAB_WORKSTATION_DIR="${COLAB_WORKSTATION_DIR:-/content/agent-skills}"
+
+# colab_valid_name VALUE — true for a session name or ssh host alias: letters, digits, `.`, `_` and
+# `-`, not starting with `-` or `.`. Both are written unquoted into the managed ssh block.
+colab_valid_name() { [[ "$1" =~ ^[A-Za-z0-9._-]+$ && "$1" != [-.]* ]]; }
+
+# colab_config_safe VALUE — true when VALUE can stand inside double quotes in an ssh config line and in
+# the block's `sh -c '…'` ProxyCommand: no quote, backslash, `$`, backtick, `%` (ssh expands % tokens
+# in ProxyCommand and ControlPath) or line end. Spaces are fine.
+colab_config_safe() {
+  [ -n "$1" ] || return 1
+  case "$1" in
+    *[\'\"\\\$\`%]* | *$'\n'* | *$'\r'*) return 1 ;;
+  esac
+}
+
+# COLAB_DEFAULT_STORE — the session store the Colab CLI uses when no --colab-config is given.
+COLAB_DEFAULT_STORE="$HOME/.config/colab-cli/sessions.json"
+
+# colab_store_path [CONFIG] — prints the session store CONFIG names, for use as an identity (a socket or
+# lock key): the file itself, the way realpath -m names it, or COLAB_DEFAULT_STORE when CONFIG is empty.
+# Two spellings of one file (`./`, `..`, a symlink), or no --colab-config and the default named outright,
+# are one store. A realpath without -m (macOS) leaves the path as typed. Read the store through the path
+# the CLI is given, not this one: a symlinked store may be replaced by rename.
+colab_store_path() {
+  local store="${1:-$COLAB_DEFAULT_STORE}"
+  realpath -m -- "$store" 2>/dev/null || printf '%s\n' "$store"
+}
+
+# colab_workstation_socket SESSION [CONFIG] — prints the ControlPath of the workstation for SESSION: the
+# master that dev-up.sh opens, the one an IDE joins through the managed ssh block, and the one
+# dev-down.sh closes. One path per session and session store: the hash covers the name, a newline and
+# colab_store_path of CONFIG. Never `%C`, which hashes host, port and user, the same for every Colab
+# session. Short, for the 104/108-byte socket path limit.
+colab_workstation_socket() {
+  local hash
+  hash=$(printf '%s\n%s' "$1" "$(colab_store_path "${2:-}")" | sha256sum | cut -c1-8)
+  printf '%s/.ssh/cm-agent-skills-%s\n' "$HOME" "$hash"
+}
+
+# colab_session_state SESSION — sets COLAB_STATE to `running`, `absent` or `unknown`. `colab status -s`
+# syncs with the server and exits 1 with "Session 'NAME' not found." when there is no such VM. Any other
+# failure (no network, a sign-in problem) is `unknown`, never `absent`: a caller that read it as absent
+# would create a second VM, or report a running one as gone. The whole message is matched, with the
+# name in it: a traceback quotes the source line, whose name is `{session}`.
+colab_session_state() {
+  local out rc
+  out=$(timeout -k 10s 60 "${COLAB_CLI[@]}" status -s "$1" </dev/null 2>&1)
+  rc=$?
+  if [ "$rc" -eq 0 ]; then
+    COLAB_STATE=running
+  elif [ "$rc" -eq 1 ] && [[ "$out" == *"Session '$1' not found."* ]]; then
+    COLAB_STATE=absent
+  else
+    COLAB_STATE=unknown
+  fi
+}
+
 # colab_lock_command — prints the command that takes the VM for one run. It prints "locked" once this
 # run has the VM, then holds it until its stdin closes; it exits COLAB_BUSY_STATUS when another run has
 # it, or when a suite is still running there after its own run lost the connection.

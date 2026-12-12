@@ -1,0 +1,376 @@
+[
+  {
+    "id": "name.space",
+    "input": "a b",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "Written unquoted into the Host line and the ProxyCommand sh -c; a space splits it.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "name.semicolon",
+    "input": "a;b",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "A second command inside the ProxyCommand's sh -c.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "name.subst",
+    "input": "$(touch PWNED)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "Command substitution in the ProxyCommand.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "name.backtick",
+    "input": "`touch PWNED`",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "Backtick substitution.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "name.option",
+    "input": "-oProxyCommand=sh",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "Read as an option by colab or ssh.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "name.dash",
+    "input": "-",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "Leading dash.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "name.empty",
+    "input": "",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "The regex needs one character or more.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "name.slash",
+    "input": "a/b",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "Not in the character class.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "name.newline-mid",
+    "input": "a\nb",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "A newline starts a new ssh config line, so a directive could be injected.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "name.newline-trail",
+    "input": "agent-skills\n",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "A trailing newline, which $ in some regex engines tolerates.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "name.squote",
+    "input": "a'b",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "Closes the sh -c single quote.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "name.dquote",
+    "input": "a\"b",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "Breaks the echo's double quotes.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "name.percent",
+    "input": "a%h",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "ssh expands % tokens in ProxyCommand.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "name.star",
+    "input": "colab-*",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "A Host pattern that matches other hosts.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "name.qmark",
+    "input": "a?",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "A Host pattern wildcard.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "name.tab",
+    "input": "a\tb",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "Whitespace splits the Host line.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "name.equals",
+    "input": "a=b",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "ssh config treats = as a separator.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "name.comma",
+    "input": "a,b",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "A pattern-list separator.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "name.at",
+    "input": "root@host",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "A user@host form.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "name.hash",
+    "input": "a#b",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "Starts a comment in shell and in ssh config.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "name.backslash",
+    "input": "a\\b",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "An escape character.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "name.dollar",
+    "input": "a$b",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "Parameter expansion in the sh -c.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "name.pipe",
+    "input": "a|b",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "A pipeline.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "name.tilde",
+    "input": "~a",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "Tilde expansion.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "name.nonascii",
+    "input": "é",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "Outside the ASCII class; a locale-dependent range could let it through.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "name.default-session",
+    "input": "agent-skills",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "The default session.",
+    "correct": "Accepted (status 0).",
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "name.default-host",
+    "input": "colab-dev",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "The default alias.",
+    "correct": "Accepted (status 0).",
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "name.alt-host",
+    "input": "colab-agent-skills",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "The documented alternative alias.",
+    "correct": "Accepted (status 0).",
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "name.single",
+    "input": "a",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "One letter.",
+    "correct": "Accepted (status 0).",
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "name.mixed",
+    "input": "A.b_c-9",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "Every allowed class.",
+    "correct": "Accepted (status 0).",
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "name.digit",
+    "input": "0",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "A digit alone.",
+    "correct": "Accepted (status 0).",
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "name.trailing-dash",
+    "input": "a-",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "Only a leading dash is refused.",
+    "correct": "Accepted (status 0).",
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "name.inner-dots",
+    "input": "a..b",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "Dots inside the name are allowed.",
+    "correct": "Accepted (status 0).",
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "name.underscore-lead",
+    "input": "_x",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:75",
+    "why": "A leading underscore is allowed.",
+    "correct": "Accepted (status 0).",
+    "expected": {
+      "exit": 0
+    }
+  }
+]

@@ -1,0 +1,277 @@
+[
+  {
+    "id": "cfg.squote",
+    "input": "/home/u/.ssh/id'x",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:74",
+    "why": "Closes the ProxyCommand's sh -c single quote.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "cfg.dquote",
+    "input": "/home/u/.ssh/id\"x",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:74",
+    "why": "Closes the double quotes in the config line.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "cfg.backslash",
+    "input": "/home/u/.ssh/id\\x",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:74",
+    "why": "An escape inside double quotes.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "cfg.var",
+    "input": "/home/u/$HOME/key",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:74",
+    "why": "Expanded by sh, and by ssh in IdentityFile/ControlPath.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "cfg.brace-var",
+    "input": "/home/u/${USER}/key",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:74",
+    "why": "The ${} form, which ssh also expands.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "cfg.subst",
+    "input": "/home/u/$(touch PWNED)/key",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:74",
+    "why": "Command substitution inside the double-quoted key in sh -c.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "cfg.backtick",
+    "input": "/home/u/`touch PWNED`/key",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:74",
+    "why": "Backtick substitution.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "cfg.percent-token",
+    "input": "/home/u/%d/key",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:74",
+    "why": "ssh expands % tokens in ProxyCommand and ControlPath.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "cfg.percent-double",
+    "input": "/home/u/%%/key",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:74",
+    "why": "An escaped % is still a %.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "cfg.newline-mid",
+    "input": "/home/u/a\nb/key",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:74",
+    "why": "Injects a new config line.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "cfg.newline-trail",
+    "input": "/home/u/.ssh/id_ed25519\n",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:74",
+    "why": "A newline at the end.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "cfg.newline-lead",
+    "input": "\n/home/u/key",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:74",
+    "why": "A newline at the start.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "cfg.lone-quote",
+    "input": "'",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:74",
+    "why": "The character alone.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "cfg.lone-percent",
+    "input": "%",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:74",
+    "why": "The character alone.",
+    "correct": "Refused (status 1).",
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "cfg.key",
+    "input": "/home/u/.ssh/id_ed25519",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:74",
+    "why": "The default key path.",
+    "correct": "Accepted (status 0).",
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "cfg.spaces",
+    "input": "/home/u/My Keys/id ed25519",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:74",
+    "why": "The spec says spaces are fine.",
+    "correct": "Accepted (status 0).",
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "cfg.colab-bin",
+    "input": "/home/u/.local/bin/colab",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:74",
+    "why": "A typical colab path.",
+    "correct": "Accepted (status 0).",
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "cfg.socket",
+    "input": "/home/u/.ssh/cm-agent-skills-1a2b3c4d",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:74",
+    "why": "The shape of the socket path.",
+    "correct": "Accepted (status 0).",
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "cfg.store",
+    "input": "/home/u/.config/colab-cli/sessions.json",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:74",
+    "why": "A --colab-config path.",
+    "correct": "Accepted (status 0).",
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "cfg.semicolon",
+    "input": "/home/u/a;b/key",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:74",
+    "why": "Not on the refused list, and a literal inside double quotes.",
+    "correct": "Accepted (status 0).",
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "cfg.amp-pipe",
+    "input": "/home/u/a&b|c/key",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:74",
+    "why": "Not on the refused list.",
+    "correct": "Accepted (status 0).",
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "cfg.glob",
+    "input": "/home/u/a*b?/key",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:74",
+    "why": "Not on the refused list; globs do not expand inside double quotes.",
+    "correct": "Accepted (status 0).",
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "cfg.parens",
+    "input": "/home/u/(x)/key",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:74",
+    "why": "Not on the refused list.",
+    "correct": "Accepted (status 0).",
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "cfg.unicode",
+    "input": "/home/u/ü/key",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:74",
+    "why": "A non-ASCII home directory.",
+    "correct": "Accepted (status 0).",
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "cfg.tilde-mid",
+    "input": "/home/u/a~b/key",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.plan.colab-remote-ssh-ide-workstation.md:74",
+    "why": "A tilde that is not at the start is literal.",
+    "correct": "Accepted (status 0).",
+    "expected": {
+      "exit": 0
+    }
+  }
+]

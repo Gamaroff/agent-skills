@@ -55,6 +55,20 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Added
 
+- **`npm run colab:up` / `colab:down`: work on a Google Colab VM over SSH (task 364).** `colab:up`
+  starts a VM (or uses the running one), installs the CI toolchain plus `tmux` and the GitHub CLI,
+  clones the repository with its full history into `/content/agent-skills` and runs `npm install`.
+  `npm run colab:ssh-config -- --apply` writes a fenced `Host colab-dev` block at the top of
+  `~/.ssh/config`, so VS Code, Cursor or Antigravity connect over Remote-SSH and share one
+  connection, under Colab's SSH limit. The block's `ProxyCommand` asks `colab status` first, so an IDE
+  that reconnects after the VM has gone cannot start a new one. `--remove` gives back the original
+  file. `colab:down` stops the VM only when `/content/agent-skills` and its worktrees hold no
+  modified, staged or untracked files, no commit on no remote branch and no stash. It exits 3 with
+  the list when they do, and 1, leaving the VM up, when it cannot tell. A GitHub token goes to the
+  VM only with `--gh-auth` or `--gh-token-stdin`, and only on stdin. Tests run on the VM as the
+  non-root user in a copy, with `scripts/colab/as-colabrunner.sh`. With Google Drive mounted,
+  downloads are cached on Drive and the observation log lives there. Guide:
+  `docs/contributing/colab-remote-dev.md`.
 - **`npm run test:colab`: run the suites on a Google Colab VM (task 363).** It starts a CPU VM,
   installs the CI toolchain on it (`scripts/colab/bootstrap.sh`), sends the working tree and `.git`,
   runs root npm scripts (default `ci:fast`) as a non-root user, exits with their status, and stops

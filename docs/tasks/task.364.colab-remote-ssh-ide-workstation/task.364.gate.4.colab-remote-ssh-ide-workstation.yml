@@ -1,0 +1,88 @@
+schema: 2
+task: 'task.364.colab-remote-ssh-ide-workstation'
+task_title: 'Remote IDE and agent workstation over colab ssh'
+gate: CONCERNS
+status_reason: 'Cycle 3 findings are fixed. The scoped re-review found the colab:up connect branch keyed on stdout and stderr merged, so a stderr line printed first takes the wrong branch (reproduced).'
+reviewer: 'QA Engineer'
+head: '64b6a62d28b626af0f844f99915503dd26a36977'
+updated: '2026-12-12T05:25:08Z'
+
+top_issues:
+  - id: 'T364-QA-9'
+    severity: medium
+    file: 'scripts/colab/dev-up.sh'
+    finding: 'dev-up matches ssh-config --check state words on stdout and stderr merged (2>&1), so any stderr line printed before the state word decides the branch. Reproduced: with a bash startup warning (LC_ALL=xx_XX.UTF-8) a configured block reads "not set up: bash: warning: setlocale..."; control: the same check without the warning, or on stdout only in the same environment, reads configured. For invalid-identity the shown line is the stderr reason, not the state. Origin: code-review CR-1 (confidence medium), reproduced by QA.'
+    suggested_action: 'Match the state word on stdout only, and use stderr only to explain a refusal that printed nothing recognised; test a stderr line ahead of a configured state.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 90
+
+evidence:
+  tests_reviewed: 102
+  phases_verified: 6/6
+  trace:
+    phases_covered: [0, 1, 2, 3, 4, 5]
+    phases_with_issues: [3]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 62
+    escaped: 0
+    boundary: true
+    boundary_signals: ["never","Fail-closed"]
+    notes: 'colab_valid_name (36) and colab_config_safe (26) re-probed: 0 reproduced, 0 escaped (task.364.qa.4.security.run.json, task.364.qa.4.security-config-safe.run.json).'
+  performance:
+    status: PASS
+    notes: 'No change since cycle 1.'
+  reliability:
+    status: CONCERNS
+    notes: 'T364-QA-9. Advisory CR-2: run.sh now reads and names the store through its resolved path (low confidence, not reproduced).'
+  maintainability:
+    status: PASS
+    notes: 'CR-3 cleanup: the fallback test title says the block writes, the test only prints it.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+bug_resolution:
+  previous_gate: 'task.364.gate.3.colab-remote-ssh-ide-workstation.yml'
+  resolved:
+    - id: 'T364-QA-7'
+      status: closed
+      fixed_date: '2026-12-12'
+      verification: 'state-word branch; refused-state test red under mutation; the stderr edge is T364-QA-9'
+    - id: 'T364-QA-8'
+      status: closed
+      fixed_date: '2026-12-12'
+      verification: 'realpathFolds guard skips where -m is absent; fallback test red when the fallback is removed'
+
+recommendations:
+  immediate:
+    - action: 'Fix T364-QA-9.'
+      refs: ['scripts/colab/dev-up.sh']
+  future:
+    - action: 'CR-2: keep the canonical store for the run lock key only; read and name the store as the CLI is given it.'
+      refs: ['scripts/colab/run.sh']
+      remedy: unverified
+    - action: 'CR-3: make the fallback test apply and check the block, or retitle it.'
+      refs: ['tests/test-colab-workstation.test.js']
+      remedy: unverified
+    - action: 'Cycle 1 CR-2 and CR-3: one liveness probe; one absolute_path.'
+      refs: ['scripts/colab/dev-up.sh', 'scripts/colab/dev-down.sh']
+      remedy: unverified
+    - action: 'File the follow-up task for the live --gh-auth push and Drive checks (T364-QA-3).'
+      refs: ['docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.colab-remote-ssh-ide-workstation.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T364-QA-9 fixed']

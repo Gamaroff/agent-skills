@@ -233,6 +233,8 @@ Run test suites with `npm run test:remote` when the LAN server (`ci@192.168.1.24
 
 `npm run test:colab` runs the same scripts on a throwaway Google Colab VM, for when the LAN server is down or out of reach. It uses the owner's Google account and compute units and sends the whole `.git` to the VM, unpushed branches included, so get the user's agreement before the first run. Parallel runs each need their own `--colab-config` file. After a run, check that its VM was stopped; `--keep` leaves it running. Usage: [`docs/contributing/testing-colab.md`](./docs/contributing/testing-colab.md).
 
+`npm run colab:up` makes a Colab VM a workstation: the repository cloned in `/content/agent-skills`, reached by an IDE over Remote-SSH (`npm run colab:ssh-config -- --apply` writes the `Host colab-dev` block) or by `ssh colab-dev` and `tmux`. It too uses the owner's account and compute units, so ask before starting one. Inside it, run tests with `bash scripts/colab/as-colabrunner.sh`. Stop it with `npm run colab:down`, never a bare `colab stop`: it refuses while the VM holds unpushed work. Guide: [`docs/contributing/colab-remote-dev.md`](./docs/contributing/colab-remote-dev.md).
+
 ## Evals
 
 Four-layer eval suite (unit → fixture → protocol → end-to-end). Hermetic layers run in CI on every push; live driver modes are opt-in. See [`docs/contributing/evals/README.md`](./docs/contributing/evals/README.md) and `evals/shared/README.md`.
