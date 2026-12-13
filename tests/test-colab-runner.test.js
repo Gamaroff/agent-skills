@@ -1,6 +1,6 @@
 "use strict";
 /**
- * Offline guard for scripts/colab/ (task.363): run.sh, colab-lib.sh and bootstrap.sh.
+ * Offline guard for skills/colab-workstation/scripts/ (task.363, task.367): run.sh, colab-lib.sh and bootstrap.sh.
  *
  * `colab`, `ssh`, `rsync` and every privileged binary are stubs first on PATH, so nothing touches the
  * network, a Colab account or this machine's system directories. Behaviour is asserted from the
@@ -34,8 +34,20 @@ test.before(async () => {
 });
 
 const REPO_ROOT = path.resolve(__dirname, "..");
-const RUNNER = path.join(REPO_ROOT, "scripts", "colab", "run.sh");
-const BOOTSTRAP = path.join(REPO_ROOT, "scripts", "colab", "bootstrap.sh");
+const RUNNER = path.join(
+  REPO_ROOT,
+  "skills",
+  "colab-workstation",
+  "scripts",
+  "run.sh",
+);
+const BOOTSTRAP = path.join(
+  REPO_ROOT,
+  "skills",
+  "colab-workstation",
+  "scripts",
+  "bootstrap.sh",
+);
 const ED25519 = "ssh-ed25519 AAAAC3Nza test@test\n";
 
 function tmp(t, prefix = "colab-runner-") {
@@ -133,7 +145,7 @@ case "$cmd" in
     p=$PPID
     while [ -n "\${STUB_SIGNAL_STOP:-}" ]; do
       p=$(ps -o ppid= -p "$p" | tr -d ' ')
-      case "$(ps -o args= -p "$p")" in *colab/run.sh*) kill -"$STUB_SIGNAL_STOP" "$p"; log signalled-in-stop ;; *) sleep 0.3; break ;; esac
+      case "$(ps -o args= -p "$p")" in *colab-workstation/scripts/run.sh*) kill -"$STUB_SIGNAL_STOP" "$p"; log signalled-in-stop ;; *) sleep 0.3; break ;; esac
     done
     # The CLI's traceback when it cannot reach Colab quotes its own source, "not found" included.
     [ "\${STUB_STOP_STATUS:-0}" -eq 0 ] || { echo "431 │ typer.echo(f\\"[colab] Session '{name}' not found.\\", err=True)" >&2; echo "ConnectionError" >&2; exit "$STUB_STOP_STATUS"; }
@@ -203,7 +215,7 @@ case "$*" in
   *"run.lock"*)
     [ -z "\${STUB_LOCK_SILENT:-}" ] || exit 0
     cmd="\${*: -1}"
-    exec bash -c "\${cmd//\\/var\\/lib\\/agent-skills-colab/${vmDir}}" ;;
+    exec bash -c "$(printf '%s' "$cmd" | sed -E "s|/var/lib/colab-workstation-[A-Za-z0-9._-]+|${vmDir}|g")" ;;
   *"bash -s"*)
     cat >"${root}/stdin.$$"
     if grep -q '^BOOTSTRAP_SCHEMA_VERSION=' "${root}/stdin.$$"; then
@@ -829,7 +841,13 @@ const lib = (body, args = []) =>
     [
       "-c",
       `. "$0" || exit 9; ${body}`,
-      path.join(REPO_ROOT, "scripts", "colab", "colab-lib.sh"),
+      path.join(
+        REPO_ROOT,
+        "skills",
+        "colab-workstation",
+        "scripts",
+        "colab-lib.sh",
+      ),
       ...args,
     ],
     { encoding: "utf8", timeout: budget.timeoutMs },
@@ -1273,13 +1291,17 @@ test("a session name has one lock per store file, however the file is given, and
     const given = config ? ["--colab-config", config] : [];
     const r = runIn(world, ["--session", "mine", ...given], env);
     assert.equal(r.status, 0, r.stderr);
-    return fs.readdirSync(path.join(home, ".cache", "agent-skills-colab"))
-      .length;
+    return fs.readdirSync(
+      path.join(home, ".cache", "colab-workstation-agent-skills"),
+    ).length;
   };
   assert.equal(locksAfter(`${root}/a.json`), 1);
   assert.equal(locksAfter(`${root}/./home/../a.json`), 1);
   assert.equal(locksAfter(`${root}/link/a.json`), 1);
-  assert.equal(locksAfter("a.json", { INIT_CWD: root }), 1);
+  assert.equal(
+    locksAfter("a.json", { INIT_CWD: root, COLAB_REPO_ROOT: REPO_ROOT }),
+    1,
+  );
   assert.equal(locksAfter(`${root}/b.json`), 2);
   assert.equal(locksAfter(`${home}/a.json`), 3);
   assert.equal(locksAfter(), 4);
@@ -1557,12 +1579,11 @@ test("no gitignored file is sent, whatever its name, and nothing is sent when gi
 test("from a linked worktree the VM gets a real .git with this worktree's HEAD and index", (t) => {
   const world = makeWorld(t);
   const repo = tmp(t, "colab-runner-repo-");
-  for (const dir of ["colab", "lib", "remote-test"])
-    fs.cpSync(
-      path.join(REPO_ROOT, "scripts", dir),
-      path.join(repo, "scripts", dir),
-      { recursive: true },
-    );
+  fs.cpSync(
+    path.join(REPO_ROOT, "skills", "colab-workstation"),
+    path.join(repo, "skills", "colab-workstation"),
+    { recursive: true },
+  );
   const git = (cwd, ...a) => {
     const r = spawnSync(
       "git",
@@ -1601,13 +1622,22 @@ dest="${vm}/\${args[$last]#*:}"; mkdir -p "$dest"; args[$last]="$dest"
 exec "${real}" "\${args[@]}"
 `,
   );
-  const r = runIn(world, [], {}, path.join(wt, "scripts", "colab", "run.sh"));
+  const r = runIn(
+    world,
+    [],
+    {},
+    path.join(wt, "skills", "colab-workstation", "scripts", "run.sh"),
+  );
   assert.equal(r.status, 0, r.stderr);
   const content = path.join(vm, "content");
   const [dir] = fs.readdirSync(content);
-  assert.match(dir, /^agent-skills-test-/);
+  assert.match(dir, /^wt-test-/);
   const tree = path.join(content, dir);
-  assert.ok(fs.existsSync(path.join(tree, "scripts", "colab", "run.sh")));
+  assert.ok(
+    fs.existsSync(
+      path.join(tree, "skills", "colab-workstation", "scripts", "run.sh"),
+    ),
+  );
   assert.ok(fs.existsSync(path.join(tree, ".git", "index")));
   assert.ok(!fs.existsSync(path.join(tree, ".git", "worktrees")));
   assert.equal(git(tree, "rev-parse", "HEAD"), first);
@@ -1748,10 +1778,7 @@ while [ $# -gt 0 ]; do [ "$1" = -o ] && echo tampered >"$2"; shift; done
     const calls = fs.readFileSync(log, "utf8").split("\n").filter(Boolean);
     return { ...res, calls };
   };
-  const stamp = path.join(
-    root,
-    "var/lib/agent-skills-colab/bootstrap-v1.stamp",
-  );
+  const stamp = path.join(root, "var/lib/colab-workstation/bootstrap-v1.stamp");
   return { root, bin, boot, stamp };
 }
 

@@ -1,6 +1,6 @@
 "use strict";
 /**
- * Offline guard for the Colab workstation (task.364): scripts/colab/ssh-config.sh, dev-up.sh,
+ * Offline guard for the Colab workstation (task.364, task.367): skills/colab-workstation/scripts/ssh-config.sh, dev-up.sh,
  * dev-down.sh, audit-unsaved.sh, as-colabrunner.sh and bootstrap.sh --workstation.
  *
  * `colab` and `ssh` are stubs first on PATH, so nothing touches the network or a Colab account. The
@@ -34,7 +34,12 @@ test.before(async () => {
 });
 
 const REPO_ROOT = path.resolve(__dirname, "..");
-const COLAB_DIR = path.join(REPO_ROOT, "scripts", "colab");
+const COLAB_DIR = path.join(
+  REPO_ROOT,
+  "skills",
+  "colab-workstation",
+  "scripts",
+);
 const SSH_CONFIG = path.join(COLAB_DIR, "ssh-config.sh");
 const DEV_UP = path.join(COLAB_DIR, "dev-up.sh");
 const DEV_DOWN = path.join(COLAB_DIR, "dev-down.sh");
@@ -175,6 +180,26 @@ function run(file, args, { cwd, env, input } = {}) {
 
 // --- ssh-config.sh ---------------------------------------------------------------------------------
 
+function writeAgentSkillsConfig(
+  dir,
+  { remoteDir = "/content/agent-skills" } = {},
+) {
+  const file = path.join(dir, "skills-config.yaml");
+  fs.writeFileSync(
+    file,
+    [
+      "colab:",
+      "  session: agent-skills",
+      "  host: colab-dev",
+      `  remoteDir: ${remoteDir}`,
+      "  installAgy: false",
+      "  defaultRunScript: ci:fast",
+      "",
+    ].join("\n"),
+  );
+  return file;
+}
+
 /** HOME with a key, a colab stub at a path holding a space, and a config file to manage. */
 function makeSshWorld(t, pub = ED25519) {
   const root = tmp(t, "colab-ws-cfg-");
@@ -184,15 +209,17 @@ function makeSshWorld(t, pub = ED25519) {
   fs.writeFileSync(log, "");
   colabStub(bin, root, log);
   const cfg = path.join(home, ".ssh", "config");
+  const skillsConfig = writeAgentSkillsConfig(root);
   const env = {
     PATH: `${bin}:/usr/bin:/bin`,
     HOME: home,
     TMPDIR: root,
     INIT_CWD: root,
+    SKILLS_CONFIG_FILE: skillsConfig,
   };
   const cfgRun = (...args) =>
     run(SSH_CONFIG, [...args, "--config-file", cfg], { env, cwd: root });
-  return { root, home, bin, log, cfg, env, cfgRun };
+  return { root, home, bin, log, cfg, skillsConfig, env, cfgRun };
 }
 
 const USER_TEXT =
@@ -236,7 +263,10 @@ test("ssh-config: each of the six states reads the same to --check and to --appl
     {
       name: "malformed (BEGIN alone)",
       setup: (w) =>
-        fs.writeFileSync(w.cfg, `# BEGIN agent-skills colab-dev\n${USER_TEXT}`),
+        fs.writeFileSync(
+          w.cfg,
+          `# BEGIN colab-workstation colab-dev\n${USER_TEXT}`,
+        ),
       check: 2,
       apply: 2,
       out: /malformed-markers/,
@@ -246,7 +276,7 @@ test("ssh-config: each of the six states reads the same to --check and to --appl
       setup: (w) =>
         fs.writeFileSync(
           w.cfg,
-          `# END agent-skills colab-dev\n${USER_TEXT}# BEGIN agent-skills colab-dev\n`,
+          `# END colab-workstation colab-dev\n${USER_TEXT}# BEGIN colab-workstation colab-dev\n`,
         ),
       check: 2,
       apply: 2,
@@ -323,7 +353,9 @@ test("ssh-config: --apply is idempotent, writes 0600, and --remove gives back th
     assert.equal(w.cfgRun("--apply").status, 0, name);
     const once = fs.readFileSync(w.cfg);
     assert.equal(fs.statSync(w.cfg).mode & 0o777, 0o600, name);
-    assert.ok(once.toString().startsWith("# BEGIN agent-skills colab-dev\n"));
+    assert.ok(
+      once.toString().startsWith("# BEGIN colab-workstation colab-dev\n"),
+    );
     const second = w.cfgRun("--apply");
     assert.equal(second.status, 0);
     assert.match(second.stdout, /^already-configured/);
@@ -397,7 +429,7 @@ test("ssh-config: the managed values win over the user's Host *, and other hosts
   assert.equal(dev.forwardagent, "no");
   assert.equal(dev.user, "root");
   assert.equal(dev.hostname, "colab-runtime");
-  assert.match(dev.controlpath, /\/\.ssh\/cm-agent-skills-[0-9a-f]{8}$/);
+  assert.match(dev.controlpath, /\/\.ssh\/cm-[a-z0-9-]+-[0-9a-f]{8}$/);
   assert.ok(dev.controlpath.startsWith(w.home));
   const other = effective(w, "other");
   assert.equal(other.forwardagent, "yes");
@@ -573,10 +605,12 @@ function makeDownWorld(t, { cloned = true } = {}) {
     git(repo, "commit", "-q", "-m", "first");
     git(repo, "push", "-q", "origin", "HEAD:develop");
   }
+  const skillsConfig = writeAgentSkillsConfig(root, { remoteDir: repo });
   const env = {
     PATH: `${bin}:/usr/bin:/bin`,
     HOME: home,
     TMPDIR: root,
+    SKILLS_CONFIG_FILE: skillsConfig,
     COLAB_WORKSTATION_DIR: repo,
     ...GIT_ENV,
   };
@@ -754,7 +788,7 @@ function makeUpWorld(t) {
     `echo "git $*" >>"${remoteLog}"
 [ "$1" = -C ] && { dir="$2"; shift 2; }
 case "$1" in
-  clone) mkdir -p "$4/.git"; printf '[remote "origin"]\\n\\turl = %s\\n' "$3" >"$4/.git/config" ;;
+  clone) mkdir -p "$4/.git"; : >"$4/package.json"; printf '[remote "origin"]\\n\\turl = %s\\n' "$3" >"$4/.git/config" ;;
   rev-parse) [ "$2" = --abbrev-ref ] && echo checked-out; [ "$2" = --verify ] && [[ "$4" == *missing* ]] && exit 1; exit 0 ;;
 esac
 exit 0
@@ -768,11 +802,13 @@ exit 0
   git(repo, "config", "user.email", "dev@example.com");
   git(repo, "commit", "-q", "--allow-empty", "-m", "x");
   const vmDir = path.join(root, "vm", "agent-skills");
+  const skillsConfig = writeAgentSkillsConfig(root, { remoteDir: vmDir });
   const env = {
     PATH: `${bin}:/usr/bin:/bin`,
     HOME: home,
     TMPDIR: root,
     INIT_CWD: repo,
+    SKILLS_CONFIG_FILE: skillsConfig,
     COLAB_WORKSTATION_DIR: vmDir,
     ...GIT_ENV,
   };
@@ -791,7 +827,7 @@ exit 0
       raw: fs.readFileSync(log, "utf8"),
     };
   };
-  return { root, home, repo, vmDir, up };
+  return { root, home, repo, vmDir, skillsConfig, up };
 }
 
 test("dev-up: --gh-auth sends the token on stdin only, never in a command line or .git/config", (t) => {
@@ -835,7 +871,7 @@ test("dev-up: the printed ssh-config command, run as printed, configures this ru
   const r = w.up(args);
   assert.equal(r.status, 0, r.stderr);
   const hint = r.stdout.match(
-    /first run: npm run colab:ssh-config -- (--apply .*?) {3}\(then/,
+    /first run: bash \S+ssh-config\.sh (--apply .*?) {3}\(then/,
   );
   assert.ok(hint, r.stdout);
   // The world's colab stub and nothing else of its bin: the block needs a colab path, and the
@@ -887,7 +923,7 @@ test("dev-up: a state --apply would refuse gets ssh-config's own reason, not the
   assert.equal(absent.status, 0, absent.stderr);
   assert.match(
     absent.stdout,
-    /connect: +first run: npm run colab:ssh-config -- --apply /,
+    /connect: +first run: bash \S+ssh-config\.sh --apply /,
   );
 });
 
@@ -901,7 +937,7 @@ test("dev-up: a stderr line ahead of ssh-config's state word does not decide the
   assert.equal(absent.status, 0, absent.stderr);
   assert.match(
     absent.stdout,
-    /connect: +first run: npm run colab:ssh-config -- --apply /,
+    /connect: +first run: bash \S+ssh-config\.sh --apply /,
   );
   // A refusal still names its state from stdout, not the noise.
   fs.mkdirSync(path.join(w.home, ".ssh"), { recursive: true });
@@ -976,7 +1012,12 @@ test("dev-up: only the master connection can reach colab; every other ssh call c
   // The master is on the socket the managed block names.
   const block = spawnSync("bash", [SSH_CONFIG, "--print"], {
     encoding: "utf8",
-    env: { PATH: `${path.join(w.root, "bin")}:/usr/bin:/bin`, HOME: w.home },
+    cwd: w.repo,
+    env: {
+      PATH: `${path.join(w.root, "bin")}:/usr/bin:/bin`,
+      HOME: w.home,
+      SKILLS_CONFIG_FILE: w.skillsConfig,
+    },
   }).stdout;
   const socket = ssh[proxies.indexOf(viaColab[0])]
     .find((a) => a.startsWith("ControlPath="))
@@ -1011,9 +1052,9 @@ test("dev-up: a first clone checks out this branch when origin has it, else deve
   assert.equal(m.status, 0, m.stderr);
   assert.match(
     m.stdout,
-    /origin has no branch missing-branch; checking out develop/,
+    /origin has no branch missing-branch; checking out checked-out/,
   );
-  assert.match(m.remote, /git -C \S+ checkout develop/);
+  assert.match(m.remote, /git -C \S+ checkout checked-out/);
   assert.match(m.stderr, /commit\(s\) here that are on no remote branch/);
 });
 
@@ -1311,7 +1352,7 @@ test("bootstrap: with Drive mounted, the cache and the observation log live on D
   script(path.join(vm.bin, "uname"), "echo x86_64\n");
   const { fake, text } = withFakeJq(vm);
   const drive = path.join(vm.root, "content", "drive", "MyDrive");
-  const cache = path.join(drive, ".agent-skills-colab", "cache");
+  const cache = path.join(drive, ".colab-workstation", "cache");
   fs.mkdirSync(cache, { recursive: true });
   fs.writeFileSync(path.join(cache, "jq-1.7.1-linux-amd64"), fake);
   fs.mkdirSync(path.join(vm.root, "root"));
@@ -1320,24 +1361,26 @@ test("bootstrap: with Drive mounted, the cache and the observation log live on D
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /cache-hit: jq-1\.7\.1-linux-amd64/);
   assert.ok(
-    fs.existsSync(path.join(drive, ".agent-skills-colab", "observations")),
+    fs.existsSync(
+      path.join(drive, ".colab-workstation", "default", "observations"),
+    ),
   );
   assert.equal(
     fs.readFileSync(
-      path.join(vm.root, "etc", "profile.d", "agent-skills-colab.sh"),
+      path.join(vm.root, "etc", "profile.d", "colab-workstation-default.sh"),
       "utf8",
     ),
-    "export OBS_WORKSPACE=/content/drive/MyDrive/.agent-skills-colab/observations\n",
+    "export OBS_WORKSPACE=/content/drive/MyDrive/.colab-workstation/default/observations\n",
   );
   const bashrc = () =>
     fs.readFileSync(path.join(vm.root, "root", ".bashrc"), "utf8");
   assert.match(
     bashrc(),
-    /^\[ -f \/etc\/profile\.d\/agent-skills-colab\.sh \] && \. .*\n# theirs\n$/,
+    /^\[ -f \/etc\/profile\.d\/colab-workstation-default\.sh \] && \. .*\n# theirs\n$/,
   );
   assert.equal(vm.boot(["--workstation"], { text }).status, 0);
   assert.equal(
-    bashrc().match(/agent-skills-colab\.sh/g).length,
+    bashrc().match(/colab-workstation-default\.sh/g).length,
     2,
     "one line, not two",
   );
@@ -1345,7 +1388,7 @@ test("bootstrap: with Drive mounted, the cache and the observation log live on D
 
 test("bootstrap: archives downloaded before Drive was mounted are copied to the Drive cache", (t) => {
   const vm = makeVm(t);
-  const local = path.join(vm.root, "var", "cache", "agent-skills-colab");
+  const local = path.join(vm.root, "var", "cache", "colab-workstation");
   fs.mkdirSync(local, { recursive: true });
   fs.writeFileSync(path.join(local, "gh_2.67.0_linux_amd64.tar.gz"), "archive");
   fs.writeFileSync(path.join(local, "node.tar.xz.part"), "cut short");
@@ -1353,7 +1396,7 @@ test("bootstrap: archives downloaded before Drive was mounted are copied to the 
   fs.mkdirSync(drive, { recursive: true });
   const r = vm.boot(["--workstation"]);
   assert.equal(r.status, 0, r.stderr);
-  const cache = path.join(drive, ".agent-skills-colab", "cache");
+  const cache = path.join(drive, ".colab-workstation", "cache");
   assert.deepEqual(fs.readdirSync(cache), ["gh_2.67.0_linux_amd64.tar.gz"]);
   assert.equal(
     fs.readFileSync(path.join(cache, "gh_2.67.0_linux_amd64.tar.gz"), "utf8"),
@@ -1413,8 +1456,7 @@ echo 1001
   const suite = calls.find((c) => c[0] === "runuser");
   assert.equal(suite[1], check, "ran in the copy");
   assert.deepEqual(suite.slice(2, 5), ["-u", "colabrunner", "--"]);
-  assert.ok(suite.includes("scripts/remote-test/container.sh"));
-  assert.ok(suite.includes("ci:fast"));
+  assert.ok(fs.readFileSync(log, "utf8").includes("ci:fast"));
   assert.equal(
     fs.readFileSync(path.join(root, "seen"), "utf8"),
     "uncommitted\n",

@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+### Changed
+
+- **Dogfood `colab-workstation` skill in `agent-skills` and remove duplicated `scripts/colab/` (task 367).**
+  Configured the `colab:` block in `skills-config.yaml` (`session: agent-skills`, `host: colab-dev`,
+  `remoteDir: /content/agent-skills`, `installAgy: true`, `defaultRunScript: ci:fast`), routed
+  `npm run test:colab`, `colab:ssh-config`, `colab:up`, and `colab:down` in `package.json` to
+  `skills/colab-workstation/scripts/`, retargeted `tests/test-colab-runner.test.js` and
+  `tests/test-colab-workstation.test.js` to the skill scripts, updated contributor docs and runbooks
+  to `.agents/skills/colab-workstation/scripts/as-colabrunner.sh`, and removed `scripts/colab/`
+  (keeping `scripts/lib/sync-worktree.sh` for `scripts/remote-test/run.sh`).
+  **One-time `~/.ssh/config` migration:** contributors who ran `colab:ssh-config --apply` before
+  this change should delete the legacy `# BEGIN agent-skills colab-dev` … `# END agent-skills colab-dev`
+  block once before running `npm run colab:ssh-config -- --apply` (`# BEGIN colab-workstation colab-dev`).
+
 ### Fixed
 
 - **Two `test:remote` runs can no longer hold one lock (bug 27).** `lockctl.sh` took the lock with

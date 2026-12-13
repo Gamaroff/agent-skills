@@ -94,13 +94,13 @@ To stop a session that belongs to another file, pass that file: `colab --config 
 
 1. The options, the SSH key and the sign-in are checked. Nothing is started if one is wrong.
 2. The session is found or created. One SSH connection is opened to it, and everything after that goes through it.
-3. `scripts/colab/bootstrap.sh` installs what the VM lacks: Node 22 or later, git 2.47, jq 1.7, ShellCheck 0.11.0, gawk, mawk, zsh, rsync and PyYAML. It creates the user `colabrunner`, because `colab ssh` logs in as root and root ignores the file modes the permission tests rely on. On a kept VM a stamp file makes this step print `phase: bootstrap skipped`.
-4. The tree and `.git` are sent to `/content/agent-skills-test-<branch>-<hash>`, with the rules described in [Running the tests on the LAN server](./testing-remote.md) (`scripts/lib/sync-worktree.sh` serves both routes). A linked worktree works.
+3. `skills/colab-workstation/scripts/bootstrap.sh` installs what the VM lacks: Node 22 or later, git 2.47, jq 1.7, ShellCheck 0.11.0, gawk, mawk, zsh, rsync and PyYAML. It creates the user `colabrunner`, because `colab ssh` logs in as root and root ignores the file modes the permission tests rely on. On a kept VM a stamp file makes this step print `phase: bootstrap skipped`.
+4. The tree and `.git` are sent to `/content/agent-skills-test-<branch>-<hash>`, with the rules described in [Running the tests on the LAN server](./testing-remote.md) (`skills/colab-workstation/scripts/sync-worktree.sh` mirrors `scripts/lib/sync-worktree.sh`). A linked worktree works.
 5. `npm ci` runs when `package-lock.json` changed, then each script in order, as `colabrunner`, with `CI=true` and one test worker per CPU (at most four).
 
 Like the LAN route, this is a clean-checkout run: the gitignored `.agents/skills` symlink is absent. A test that passes locally and fails there because of it is a real finding (see [traps](./traps.md)).
 
-To change the toolchain, edit `scripts/colab/bootstrap.sh` and raise `BOOTSTRAP_SCHEMA_VERSION`, or a kept VM will skip the new version.
+To change the toolchain, edit `skills/colab-workstation/scripts/bootstrap.sh` and raise `BOOTSTRAP_SCHEMA_VERSION`, or a kept VM will skip the new version.
 
 ## Troubleshooting
 

@@ -6,10 +6,12 @@ description: "Dogfood skills/colab-workstation/ inside agent-skills by configuri
 tags: [refactoring, infrastructure, colab, dogfooding]
 category: refactoring
 risk_level: medium
-status: planned
+status: accepted
 priority: Medium
 created: 2026-12-12
 updated: 2026-12-12
+completed_date: 2026-12-12
+pr_number: 1071
 assignee:
 estimated_effort_hours: 8
 github_issue: 1068
@@ -17,7 +19,8 @@ github_issue: 1068
 
 # Technical Task: Migrate agent-skills from scripts/colab to colab-workstation skill
 
-**Status:** Planned
+**Status:** Accepted
+**Review**: ✅ All review recommendations from `task.367.review.1.migrate-agent-skills-to-colab-workstation.md` implemented 2026-12-12
 **GitHub Issue**: [#1068](https://github.com/Gamaroff/agent-skills/issues/1068)
 
 ---
@@ -26,7 +29,7 @@ github_issue: 1068
 
 Migrate `agent-skills` itself off its repo-local `scripts/colab/` directory onto the reusable `skills/colab-workstation/` skill delivered by `task.366`. After this migration, `agent-skills` dogfoods its own `colab:` configuration in `skills-config.yaml`, routes `npm run test:colab`, `npm run colab:ssh-config`, `npm run colab:up`, and `npm run colab:down` directly to `skills/colab-workstation/scripts/`, removes the duplicated `scripts/colab/` files, and keeps all existing Colab runner and workstation regression tests green.
 
-**Scope**: Configure `colab:` in `skills-config.yaml` (preserving `host: colab-dev`, `session: agent-skills`, `remoteDir: /content/agent-skills`, and enabling `installAgy: true`), update `package.json`, retarget `tests/test-colab-runner.test.js` and `tests/test-colab-workstation.test.js` (or consolidate into the skill test suite), remove `scripts/colab/`, and update docs (`docs/contributing/colab-remote-dev.md`, `docs/contributing/testing-colab.md`, `docs/runbooks/colab-development.md`). Depends on `task.366` being merged to `develop`.
+**Scope**: Configure `colab:` in `skills-config.yaml` (preserving `host: colab-dev`, `session: agent-skills`, `remoteDir: /content/agent-skills`, `defaultRunScript: ci:fast`, and enabling `installAgy: true`), update `package.json`, retarget `tests/test-colab-runner.test.js` and `tests/test-colab-workstation.test.js`, remove `scripts/colab/`, update the stale comment in `scripts/lib/sync-worktree.sh`, and update docs (`docs/contributing/colab-remote-dev.md`, `docs/contributing/testing-colab.md`, `docs/runbooks/colab-development.md`). Depends on `task.366` being merged to `develop`.
 
 ---
 
@@ -59,12 +62,12 @@ Migrate `agent-skills` itself off its repo-local `scripts/colab/` directory onto
 
 ### Target Architecture
 
-- `skills-config.yaml` carries a `colab:` block preserving `agent-skills`'s existing defaults (`session: agent-skills`, `host: colab-dev`, `remoteDir: /content/agent-skills`, `installAgy: true`).
+- `skills-config.yaml` carries a `colab:` block preserving `agent-skills`'s existing defaults (`session: agent-skills`, `host: colab-dev`, `remoteDir: /content/agent-skills`, `installAgy: true`, `defaultRunScript: ci:fast`).
 - `package.json:29-32` delegates directly to `skills/colab-workstation/scripts/{run,ssh-config,dev-up,dev-down}.sh`.
 - `scripts/colab/` is removed via `git rm -r scripts/colab/`.
-- `scripts/lib/sync-worktree.sh` stays intact for `scripts/remote-test/run.sh`.
+- `scripts/lib/sync-worktree.sh` stays intact for `scripts/remote-test/run.sh` (header comment updated to remove the stale `scripts/colab/run.sh` reference).
 - `tests/test-colab-runner.test.js` and `tests/test-colab-workstation.test.js` point at `skills/colab-workstation/scripts/` so all 103+ existing regression assertions continue guarding the skill.
-- Docs and runbooks point `as-colabrunner.sh` callers at `.agents/skills/colab-workstation/scripts/as-colabrunner.sh` (or `skills/colab-workstation/scripts/as-colabrunner.sh`).
+- Docs and runbooks point `as-colabrunner.sh` callers at `.agents/skills/colab-workstation/scripts/as-colabrunner.sh`.
 
 ### Important Clarifications
 
@@ -78,7 +81,7 @@ Migrate `agent-skills` itself off its repo-local `scripts/colab/` directory onto
 
 ### In Scope
 
-- ✅ **Configure `skills-config.yaml`**: Add `colab:` block (`session: agent-skills`, `host: colab-dev`, `remoteDir: /content/agent-skills`, `installAgy: true`).
+- ✅ **Configure `skills-config.yaml`**: Add `colab:` block (`session: agent-skills`, `host: colab-dev`, `remoteDir: /content/agent-skills`, `installAgy: true`, `defaultRunScript: ci:fast`).
 - ✅ **Update `package.json`**: Point `test:colab`, `colab:ssh-config`, `colab:up`, and `colab:down` at `skills/colab-workstation/scripts/`.
 - ✅ **Remove `scripts/colab/`**: Delete all 8 duplicated scripts after migrating tests and docs.
 - ✅ **Retarget regression tests**: Update `tests/test-colab-runner.test.js` and `tests/test-colab-workstation.test.js` to exercise `skills/colab-workstation/scripts/` (verifying zero loss of test coverage).
@@ -129,23 +132,23 @@ bash .agents/skills/colab-workstation/scripts/as-colabrunner.sh
 
 ### Phase 0: Prerequisite Check (Risk: Low)
 
-- [ ] Confirm `task.366` is merged on `develop` (`skills/colab-workstation/SKILL.md` and all scripts under `skills/colab-workstation/scripts/` exist). HALT if absent.
+- [x] Confirm `task.366` is merged on `develop` (`skills/colab-workstation/SKILL.md` and all scripts under `skills/colab-workstation/scripts/` exist). HALT if absent.
 
 ### Phase 1: Configure `skills-config.yaml` & Wire `package.json` (Risk: Low)
 
-- [ ] Add `colab:` section to `skills-config.yaml` (`session: agent-skills`, `host: colab-dev`, `remoteDir: /content/agent-skills`, `installAgy: true`).
-- [ ] Update `package.json` scripts `test:colab`, `colab:ssh-config`, `colab:up`, and `colab:down` to invoke `skills/colab-workstation/scripts/{run,ssh-config,dev-up,dev-down}.sh`.
+- [x] Add `colab:` section to `skills-config.yaml` (`session: agent-skills`, `host: colab-dev`, `remoteDir: /content/agent-skills`, `installAgy: true`, `defaultRunScript: ci:fast`).
+- [x] Update `package.json` scripts `test:colab`, `colab:ssh-config`, `colab:up`, and `colab:down` to invoke `skills/colab-workstation/scripts/{run,ssh-config,dev-up,dev-down}.sh`.
 
 ### Phase 2: Migrate Tests & Remove `scripts/colab/` (Risk: Medium)
 
-- [ ] Update `tests/test-colab-runner.test.js` and `tests/test-colab-workstation.test.js` to point at `skills/colab-workstation/scripts/` (and adjust fence-marker / socket-prefix / Drive-path assertions to match the parameterized skill).
-- [ ] Remove `scripts/colab/` via `git rm -r scripts/colab/`, confirming `scripts/lib/sync-worktree.sh` and `scripts/remote-test/run.sh` remain intact and green.
+- [x] Update `tests/test-colab-runner.test.js` and `tests/test-colab-workstation.test.js` to point at `skills/colab-workstation/scripts/`, updating parameterized literals (`/var/lib/agent-skills-colab` → `/var/lib/colab-workstation-agent-skills`, `~/.cache/agent-skills-colab` → `~/.cache/colab-workstation-agent-skills`, `# BEGIN agent-skills colab-dev` → `# BEGIN colab-workstation colab-dev`, Drive/profile.d paths) and accounting for `colab.installAgy: true` in `skills-config.yaml` (isolating `SKILLS_CONFIG_FILE` in tests that assert the `installAgy: false` default).
+- [x] Remove `scripts/colab/` via `git rm -r scripts/colab/`, confirming `scripts/lib/sync-worktree.sh` and `scripts/remote-test/run.sh` remain intact and green.
 
 ### Phase 3: Update Docs, Runbook & Final Verification (Risk: Low)
 
-- [ ] Grep the entire repo for `scripts/colab/` (`git grep -n 'scripts/colab/'`) and update all live docs (`docs/contributing/colab-remote-dev.md`, `docs/contributing/testing-colab.md`, `docs/runbooks/colab-development.md`, `docs/architecture/concepts/tech-stack.md`, `AGENTS.md`) — leaving historical `docs/tasks/task.363.*`, `docs/tasks/task.364.*`, and `CHANGELOG.md` entries untouched.
-- [ ] Add `[Unreleased]` `CHANGELOG.md` entry citing `(task 367)` and noting the `~/.ssh/config` fence migration step.
-- [ ] Run `npm run lint:shell`, `npm run lint:secrets`, `npm run format:check`, `npm run bundle:check`, `npm run check:generated`, `npm run validate:all`, `npm test`, `npm run eval:all`, and `doc-links.js` on all changed docs.
+- [x] Grep the entire repo for `scripts/colab/` (`git grep -n 'scripts/colab/'`) and update all live hits (`scripts/lib/sync-worktree.sh` header comment, `docs/contributing/colab-remote-dev.md`, `docs/contributing/testing-colab.md`, `docs/runbooks/colab-development.md`, `docs/architecture/concepts/tech-stack.md`, `AGENTS.md`) — leaving historical `docs/tasks/task.363.*`, `docs/tasks/task.364.*`, and `CHANGELOG.md` entries untouched.
+- [x] Add `[Unreleased]` `CHANGELOG.md` entry citing `(task 367)` and noting the `~/.ssh/config` fence migration step.
+- [x] Run `npm run lint:shell`, `npm run lint:secrets`, `npm run format:check`, `npm run bundle:check`, `npm run check:generated`, `npm run validate:all`, `npm test`, `npm run eval:all`, and `doc-links.js` on all changed docs.
 
 ---
 
@@ -168,6 +171,7 @@ bash .agents/skills/colab-workstation/scripts/as-colabrunner.sh
 - `package.json` — point `test:colab`, `colab:ssh-config`, `colab:up`, `colab:down` at `skills/colab-workstation/scripts/`
 - `tests/test-colab-runner.test.js` — retarget to `skills/colab-workstation/scripts/`
 - `tests/test-colab-workstation.test.js` — retarget to `skills/colab-workstation/scripts/`
+- `scripts/lib/sync-worktree.sh` — update header comment to remove stale `scripts/colab/run.sh` reference (file stays intact for `scripts/remote-test/run.sh`)
 - `docs/contributing/colab-remote-dev.md` — update `as-colabrunner.sh` path and fence migration note
 - `docs/contributing/testing-colab.md` — update script references
 - `docs/runbooks/colab-development.md` — update `as-colabrunner.sh` path and note that `agy`/`agyd` is automated via `colab.installAgy: true`
@@ -190,25 +194,25 @@ bash .agents/skills/colab-workstation/scripts/as-colabrunner.sh
 
 ### Functional
 
-- [ ] `npm run colab:ssh-config -- --print` and `--check` execute `skills/colab-workstation/scripts/ssh-config.sh` using `skills-config.yaml`'s `colab:` block (`Host colab-dev`, session `agent-skills`).
-- [ ] `scripts/colab/` no longer exists in the repository, while `scripts/lib/sync-worktree.sh` and `scripts/remote-test/run.sh` remain intact.
-- [ ] `git grep -n 'scripts/colab/' -- ':!docs/tasks/' ':!CHANGELOG.md'` returns 0 live code/doc references.
+- [x] `npm run colab:ssh-config -- --print` and `--check` execute `skills/colab-workstation/scripts/ssh-config.sh` using `skills-config.yaml`'s `colab:` block (`Host colab-dev`, session `agent-skills`).
+- [x] `scripts/colab/` no longer exists in the repository, while `scripts/lib/sync-worktree.sh` and `scripts/remote-test/run.sh` remain intact.
+- [x] `git grep -n 'scripts/colab/' -- ':!docs/tasks/' ':!CHANGELOG.md'` returns 0 live code/doc references.
 
 ### Performance
 
-- [ ] Retargeted `tests/test-colab-runner.test.js` + `tests/test-colab-workstation.test.js` run in the same wall-clock envelope as before migration (zero extra network calls; offline test runtime recorded in QA report).
-- [ ] Warm `colab:up` in `agent-skills` skips bootstrap, workstation, and `agy` installs when stamps are valid.
+- [x] Retargeted `tests/test-colab-runner.test.js` + `tests/test-colab-workstation.test.js` run in the same wall-clock envelope as before migration (zero extra network calls; offline test runtime recorded in QA report).
+- [x] Offline stubbed tests under `CI=true` verify that warm `colab:up` in `agent-skills` skips bootstrap, workstation, and `agy` installs when stamps are valid (no live billed Colab VM spin-up required; pass result recorded in QA report).
 
 ### Code Quality
 
-- [ ] All assertions in `tests/test-colab-runner.test.js`, `tests/test-colab-workstation.test.js`, and `skills/colab-workstation/tests/colab-workstation.test.js` pass under `CI=true`.
-- [ ] `npm run lint:shell`, `npm run lint:secrets`, `npm run format:check`, `npm run bundle:check`, `npm run check:generated`, `npm run validate:all`, `npm test`, and `npm run eval:all` all exit 0.
+- [x] All assertions in `tests/test-colab-runner.test.js`, `tests/test-colab-workstation.test.js`, and `skills/colab-workstation/tests/colab-workstation.test.js` pass under `CI=true`.
+- [x] `npm run lint:shell`, `npm run lint:secrets`, `npm run format:check`, `npm run bundle:check`, `npm run check:generated`, `npm run validate:all`, `npm test`, and `npm run eval:all` all exit 0.
 
 ### Migration & Documentation
 
-- [ ] `docs/contributing/colab-remote-dev.md`, `docs/contributing/testing-colab.md`, and `docs/runbooks/colab-development.md` reflect the new `skills/colab-workstation/scripts/` paths and document the one-time `~/.ssh/config` fence upgrade step.
-- [ ] `shared/resources/doc-links.js` exits 0 on all modified Markdown files.
-- [ ] `CHANGELOG.md` cites `(task 367)` under `[Unreleased]`.
+- [x] `docs/contributing/colab-remote-dev.md`, `docs/contributing/testing-colab.md`, and `docs/runbooks/colab-development.md` reflect the new `skills/colab-workstation/scripts/` paths and document the one-time `~/.ssh/config` fence upgrade step.
+- [x] `shared/resources/doc-links.js` exits 0 on all modified Markdown files.
+- [x] `CHANGELOG.md` cites `(task 367)` under `[Unreleased]`.
 
 ---
 
@@ -251,16 +255,20 @@ bash .agents/skills/colab-workstation/scripts/as-colabrunner.sh
 | Date | Version | Description | Author |
 | --- | --- | --- | --- |
 | 2026-12-12 | 1.0 | Initial draft | create-task |
+| 2026-12-12 | 1.1 | Review passed (8/10) — added scripts/lib/sync-worktree.sh comment update, offline stub verification for warm colab:up, skills-config.yaml and test-literal details, and canonical paths | review-task |
+| 2026-12-12 |  | Status → ready-for-development | review-task |
+| 2026-12-12 |  | Implemented — 11 modified files, 8 deleted files, 116 Colab tests green | develop |
+| 2026-12-12 | 1.2 | DoD passed — accepted (PR #1071) | finalise |
 <!-- change-log-end -->
 
 ---
 
 ## Progress Tracking
 
-- [ ] Phase 0: Prerequisite Check (`task.366` merged)
-- [ ] Phase 1: Configure `skills-config.yaml` & Wire `package.json`
-- [ ] Phase 2: Migrate Tests & Remove `scripts/colab/`
-- [ ] Phase 3: Update Docs, Runbook & Final Verification
+- [x] Phase 0: Prerequisite Check (`task.366` merged)
+- [x] Phase 1: Configure `skills-config.yaml` & Wire `package.json`
+- [x] Phase 2: Migrate Tests & Remove `scripts/colab/`
+- [x] Phase 3: Update Docs, Runbook & Final Verification
 
 ---
 
@@ -279,3 +287,13 @@ bash .agents/skills/colab-workstation/scripts/as-colabrunner.sh
 
 - Depends on `task.366` (primitive → migration split).
 - QA reports (`task.367.qa.{N}.migrate-agent-skills-to-colab-workstation.md`), bug reports, and quality gates will be co-located in this directory.
+
+---
+
+## Definition of Done Verification
+
+- **Status**: Accepted (2026-12-12, PR #1071)
+- **DoD Summary**: `task.367.dod.1.migrate-agent-skills-to-colab-workstation.md`
+- **QA Report**: `task.367.qa.1.migrate-agent-skills-to-colab-workstation.md` (Gate: `PASS`, 96/100)
+- **PR Review**: `task.367.pr-review.1.migrate-agent-skills-to-colab-workstation.md` (Verdict: `APPROVE`)
+- **Sprint Review Summary**: `sprint-review-summary.md`
