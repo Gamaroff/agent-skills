@@ -1,8 +1,8 @@
 # Colab Development Runbook
 
-> **Audience:** contributors and developers running this repository's workstation, tests, or terminal agents (`agy`) on a Google Colab VM.
+> **Audience:** contributors and developers running this repository's workstation, tests, or terminal agents (`agy`, `claude`, `codex`) on a Google Colab VM.
 
-A step-by-step walkthrough for setting up, connecting to, developing on, and safely tearing down a Google Colab workstation VM — including GitHub push authentication, Antigravity CLI (`agy` / `agyd`), Remote-SSH IDEs, and headless test offload.
+A step-by-step walkthrough for setting up, connecting to, developing on, and safely tearing down a Google Colab workstation VM — including GitHub push authentication, agent CLIs (Antigravity, Claude Code, Codex), Remote-SSH IDEs, and headless test offload.
 
 ---
 
@@ -33,7 +33,7 @@ Pick the right remote route for your session:
 ```mermaid
 flowchart LR
     A["One-time SSH setup<br/>colab:ssh-config --apply"] --> B["Provision or refresh VM<br/>colab:up"]
-    B --> C["Bootstrap + agy/agyd<br/>(automated via installAgy: true)"]
+    B --> C["Bootstrap + agent CLIs<br/>(--agent NAME or colab.agents)"]
     C --> D["Connect & work<br/>ssh colab-dev + tmux / IDE"]
     D --> E["Run tests as colabrunner<br/>as-colabrunner.sh"]
     E --> F["Push branch to origin<br/>git push"]
@@ -95,6 +95,7 @@ Common flags:
 | `--branch REF` | Branch to check out (defaults to your local branch if `origin` has it, else `develop`). |
 | `--gpu TYPE`, `--high-mem` | Hardware for a newly created VM (`T4`, `L4`, `G4`, `H100`, `A100`). |
 | `--apply-ssh-config` | Apply the matching `colab:ssh-config` block before connecting. |
+| `--agent NAME` | Install an agent CLI on the VM (repeatable). See Phase 4. |
 
 - **Cold start:** ~80–90 seconds.
 - **Warm re-run** (VM already running): ~8–11 seconds — skips toolchain install, refreshes `gh` auth if passed, and runs `git fetch --all --tags` without disturbing your branch or uncommitted edits.
@@ -107,34 +108,48 @@ colab drivemount -s agent-skills    # interactive browser consent
 npm run colab:up -- --gh-token-stdin < .env.colab-gh-token
 ```
 
-### Phase 4: Antigravity CLI (`agy`) and `agyd` Alias (Automated)
+### Phase 4: Agent CLIs (`agy`, `claude`, `codex`)
 
-Because `skills-config.yaml` sets `colab.installAgy: true`, `npm run colab:up` installs `agy`, adds `/root/.local/bin` to `PATH`, and configures the `agyd` (`agy --dangerously-skip-permissions`) shortcut in `/etc/profile.d/colab-workstation-agy.sh` automatically on every fresh VM (and skips on warm re-runs via its stamp file).
+`colab:up` can install coding-agent CLIs on the VM. Each one it installs is put on root's `PATH` (`/root/.local/bin`), gets its own `/etc/profile.d/colab-workstation-<name>.sh`, and is stamped, so a warm re-run skips it. The names come from the agent table in `bootstrap.sh`; `bash .agents/skills/colab-workstation/scripts/bootstrap.sh --list-agents` prints them.
 
-If you ever need to install or repair `agy` / `agyd` manually on a VM without `installAgy: true`:
+| Agent | CLI | Auto-approve alias |
+| --- | --- | --- |
+| `agy` | Antigravity CLI | `agyd` (`agy --dangerously-skip-permissions`) |
+| `claude` | Claude Code | none (see below) |
+| `codex` | Codex CLI (`npm install -g @openai/codex`) | `codexd` (`codex --dangerously-bypass-approvals-and-sandbox`) |
+
+Choose them per run, or save the choice:
 
 ```bash
-ssh colab-dev '
-  curl -fsSL https://antigravity.google/cli/install.sh | bash
-  grep -qxF '\''export PATH="/root/.local/bin:$PATH"'\'' /root/.bashrc || echo '\''export PATH="/root/.local/bin:$PATH"'\'' >> /root/.bashrc
-  grep -qxF '\''alias agyd="agy --dangerously-skip-permissions"'\'' /root/.bashrc || echo '\''alias agyd="agy --dangerously-skip-permissions"'\'' >> /root/.bashrc
-  printf "%s\n%s\n" '\''export PATH="/root/.local/bin:$PATH"'\'' '\''alias agyd="agy --dangerously-skip-permissions"'\'' > /etc/profile.d/agy-path.sh
-'
+npm run colab:up -- --agent claude --agent agy   # this run only; replaces colab.agents
+npm run colab:up -- --agent none                 # install none, whatever the config says
 ```
+
+```yaml
+colab:
+  agents: claude,agy   # a comma-separated string, not a YAML list; or: none
+```
+
+This repository's `skills-config.yaml` sets no `agents` key, so an agent driving the `colab-workstation` skill asks which CLIs to install before `colab:up`, and offers to save the answer. Run directly with nothing configured, `colab:up` installs no agent and prints one line saying how to choose. The older `colab.installAgy: true` and `--install-agy` / `--no-install-agy` still work: they add or remove `agy`.
+
+Two things to expect:
+
+- **Every CLI signs in on first use, and again on every new VM.** The VM's disk is deleted when it stops, and no credentials are sent to it. `claude` prints a URL and takes a pasted code.
+- **`claude` runs with its normal permission prompts.** Claude Code refuses `--dangerously-skip-permissions` when run as root (see [permission modes](https://code.claude.com/docs/en/permission-modes)), and the workstation connects as root, so there is no `clauded` alias.
 
 ### Phase 5: Connect and Develop
 
-**Terminal + `tmux` + `agyd`:**
+**Terminal + `tmux` + an agent:**
 
 ```bash
 ssh colab-dev
 cd /content/agent-skills && tmux new -A -s work
-agyd
+claude        # or agyd, codexd: whichever Phase 4 installed
 ```
 
 *(One-liner from your laptop: `ssh -t colab-dev 'cd /content/agent-skills && tmux new -A -s work'`.)*
 
-- On first launch of `agy` / `agyd` on a new VM, follow the sign-in prompt and trust `/content/agent-skills`.
+- On first launch of an agent on a new VM, follow its sign-in prompt and trust `/content/agent-skills`.
 - `npm install` runs `scripts/link-skills.sh`, so all repo skills are already linked under `.agents/skills`.
 - Working inside `tmux` keeps your agent session alive if your laptop sleeps or drops Wi-Fi.
 
@@ -203,12 +218,12 @@ npm run colab:down -- --session agent-skills-2 --host colab-dev-2
 **Another consumer repository** (with `colab-workstation` installed in `.agents/skills/colab-workstation/`): session name (`<repo>`), SSH host (`colab-<repo>`), socket, and `/content/<repo>` derive automatically from the repository name — no config required:
 
 ```bash
-bash .agents/skills/colab-workstation/scripts/dev-up.sh --apply-ssh-config --install-agy
+bash .agents/skills/colab-workstation/scripts/dev-up.sh --apply-ssh-config --agent claude
 ssh colab-<repo>
 bash .agents/skills/colab-workstation/scripts/dev-down.sh
 ```
 
-Persist per-repo defaults (`installAgy: true`, `installCommand`, `bootstrapHook`, `remoteDir`, etc.) under `colab:` in that repository's `skills-config.yaml` (see [configuration.md](../reference/configuration.md#colab-workstation-colab)).
+Persist per-repo defaults (`agents`, `installCommand`, `bootstrapHook`, `remoteDir`, etc.) under `colab:` in that repository's `skills-config.yaml` (see [configuration.md](../reference/configuration.md#colab-workstation-colab)).
 
 ---
 
@@ -233,7 +248,7 @@ Run these checks from your laptop to confirm the workstation is ready:
 ```bash
 npm run colab:ssh-config -- --check               # expects: configured
 colab status -s agent-skills                      # expects: Status: IDLE or RUNNING
-ssh colab-dev 'gh auth status && bash -ic "type agyd"'
+ssh colab-dev 'gh auth status && command -v agy claude codex'   # lists the agent CLIs installed
 ```
 
 ---

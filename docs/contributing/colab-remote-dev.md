@@ -4,7 +4,7 @@
 
 `npm run colab:up` starts a Colab CPU VM (or uses the one already running), installs the CI toolchain plus `tmux` and the GitHub CLI, clones this repository with its full history into `/content/agent-skills`, and runs `npm install` there. Your IDE then connects to it over Remote-SSH, or you `ssh colab-dev` and work in `tmux`. `npm run colab:down` stops the VM, but only when no git work would be lost.
 
-This is not [`npm run test:colab`](./testing-colab.md), which tests your laptop's tree on a throwaway VM. Here the VM's checkout is the one you work in. For an end-to-end developer walkthrough including `agy` / `agyd` and reusable GitHub push token setup, see the [Colab Development Runbook](../runbooks/colab-development.md).
+This is not [`npm run test:colab`](./testing-colab.md), which tests your laptop's tree on a throwaway VM. Here the VM's checkout is the one you work in. For an end-to-end developer walkthrough including agent CLIs (`--agent NAME` or `colab.agents`: `agy`, `claude`, `codex`) and reusable GitHub push token setup, see the [Colab Development Runbook](../runbooks/colab-development.md).
 
 ## Set up once
 
@@ -40,6 +40,7 @@ npm run colab:down                       # when you are done
 | `--gpu TYPE`, `--high-mem`    | For a VM this run creates: `T4`, `L4`, `G4`, `H100` or `A100`, and a high-memory VM.                     |
 | `--gh-auth`, `--gh-token-stdin` | Let the VM push to GitHub (see below).                                                                 |
 | `--apply-ssh-config`          | Run `colab:ssh-config --apply` with the same options first.                                               |
+| `--agent NAME`                | Install an agent CLI on the VM (repeatable; `none` installs none). Names: `bootstrap.sh --list-agents`. Replaces `colab.agents` for this run. |
 | `--colab-config PATH`         | The colab CLI's session file. Give the same path to `colab:ssh-config` and `colab:down`.                  |
 | `--identity KEY`, `-i`        | The SSH key, when it is not `~/.ssh/id_ed25519` or `~/.ssh/id_ecdsa`.                                     |
 

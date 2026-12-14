@@ -18,11 +18,16 @@
 #   COLAB_LOCAL_CACHE_DIR
 #   COLAB_INSTALL_CMD
 #   COLAB_BOOTSTRAP_HOOK
-#   COLAB_INSTALL_AGY
+#   COLAB_INSTALL_AGY          true when agy is among COLAB_AGENTS (kept for older readers)
+#   COLAB_AGENTS               agent CLI names to install, space-separated; empty for none
+#   COLAB_AGENTS_SOURCE        config (colab.agents), legacy (colab.installAgy) or unset
 #   COLAB_DEFAULT_RUN_SCRIPT
 #
 # Exits / returns 2 on any invalid identifier, unsafe config value, malformed skills-config.yaml,
-# or a bootstrapHook path that escapes COLAB_REPO_ROOT.
+# a bootstrapHook path that escapes COLAB_REPO_ROOT, colab.agents written as a YAML list, or
+# colab.agents and colab.installAgy both set. Agent NAMES are not checked here: every colab script
+# sources this file, and a typo in colab.agents must not stop dev-down.sh from stopping the VM.
+# dev-up.sh checks them against bootstrap.sh --list-agents.
 
 _COLAB_RESOLVE_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 _COLAB_RESOLVE_SKILL_DIR="$(cd "$_COLAB_RESOLVE_SCRIPT_DIR/.." && pwd)"
@@ -89,7 +94,8 @@ _colab_validate_hook() {
 colab_resolve_config() {
   local explicit_root="${1:-}" start_dir cfg_file cfg_status
   local cfg_session="" cfg_host="" cfg_remote_dir="" cfg_install_cmd=""
-  local cfg_bootstrap_hook="" cfg_install_agy="" cfg_default_run=""
+  local cfg_bootstrap_hook="" cfg_install_agy="" cfg_default_run="" cfg_agents="" agent
+  local -a agent_list=()
 
   if [ -n "$explicit_root" ]; then
     COLAB_REPO_ROOT="$explicit_root"
@@ -140,6 +146,19 @@ colab_resolve_config() {
     cfg_bootstrap_hook=$(read_nested_config_key colab bootstrapHook)
     cfg_install_agy=$(read_nested_config_key colab installAgy)
     cfg_default_run=$(read_nested_config_key colab defaultRunScript)
+    # The strict reader, because the lenient one reads a list as "" (unset). A list comes back as
+    # __MAP__ on the python tier, but the awk tier returns a flow list (`[claude, agy]`) as raw text.
+    cfg_agents=$(read_nested_config_key_strict colab agents)
+    case "$cfg_agents" in
+      __MAP__ | \[*)
+        echo "✗ colab.agents must be a comma-separated string (agents: claude,agy, or agents: none), not a YAML list" >&2
+        return 2
+        ;;
+      __UNSUPPORTED__)
+        echo "✗ skills-config.yaml uses YAML this reader cannot parse safely, so colab.agents cannot be read" >&2
+        return 2
+        ;;
+    esac
   fi
 
   COLAB_SESSION="${cfg_session:-$COLAB_PROJECT_SLUG}"
@@ -162,6 +181,33 @@ colab_resolve_config() {
         ;;
     esac
   fi
+
+  # Which agent CLIs dev-up.sh installs: colab.agents, else the legacy colab.installAgy, else none.
+  if [ -n "$cfg_agents" ] && [ -n "$cfg_install_agy" ]; then
+    echo "✗ colab.agents and colab.installAgy are both set; keep colab.agents (add agy to it) and remove colab.installAgy" >&2
+    return 2
+  fi
+  COLAB_AGENTS=""
+  if [ -n "$cfg_agents" ]; then
+    COLAB_AGENTS_SOURCE="config"
+    if [ "$cfg_agents" != "none" ]; then
+      IFS=',' read -r -a agent_list <<<"$cfg_agents"
+      for agent in ${agent_list[@]+"${agent_list[@]}"}; do
+        agent="${agent#"${agent%%[![:space:]]*}"}"
+        agent="${agent%"${agent##*[![:space:]]}"}"
+        [ -z "$agent" ] || COLAB_AGENTS="${COLAB_AGENTS:+$COLAB_AGENTS }$agent"
+      done
+    fi
+  elif [ -n "$cfg_install_agy" ]; then
+    COLAB_AGENTS_SOURCE="legacy"
+    [ "$COLAB_INSTALL_AGY" != "true" ] || COLAB_AGENTS="agy"
+  else
+    COLAB_AGENTS_SOURCE="unset"
+  fi
+  case " ${COLAB_AGENTS:-} " in
+    *" agy "*) COLAB_INSTALL_AGY="true" ;;
+    *) COLAB_INSTALL_AGY="false" ;;
+  esac
 
   # Secondary derived paths (tests may pre-set COLAB_CHECK_DIR / COLAB_VM_LOCK before sourcing).
   COLAB_CHECK_DIR="${_COLAB_CALLER_CHECK_DIR:-/content/${COLAB_PROJECT_SLUG}-check}"
@@ -221,7 +267,8 @@ colab_resolve_config() {
 
   export COLAB_REPO_ROOT COLAB_PROJECT_SLUG COLAB_SESSION COLAB_HOST_ALIAS \
     COLAB_WORKSTATION_DIR COLAB_CHECK_DIR COLAB_VM_LOCK COLAB_LOCAL_CACHE_DIR \
-    COLAB_INSTALL_CMD COLAB_BOOTSTRAP_HOOK COLAB_INSTALL_AGY COLAB_DEFAULT_RUN_SCRIPT
+    COLAB_INSTALL_CMD COLAB_BOOTSTRAP_HOOK COLAB_INSTALL_AGY COLAB_AGENTS COLAB_AGENTS_SOURCE \
+    COLAB_DEFAULT_RUN_SCRIPT
   return 0
 }
 
@@ -254,7 +301,8 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   if [ "$_arg_print" = 1 ]; then
     for _k in COLAB_REPO_ROOT COLAB_PROJECT_SLUG COLAB_SESSION COLAB_HOST_ALIAS \
       COLAB_WORKSTATION_DIR COLAB_CHECK_DIR COLAB_VM_LOCK COLAB_LOCAL_CACHE_DIR \
-      COLAB_INSTALL_CMD COLAB_BOOTSTRAP_HOOK COLAB_INSTALL_AGY COLAB_DEFAULT_RUN_SCRIPT; do
+      COLAB_INSTALL_CMD COLAB_BOOTSTRAP_HOOK COLAB_INSTALL_AGY COLAB_AGENTS COLAB_AGENTS_SOURCE \
+      COLAB_DEFAULT_RUN_SCRIPT; do
       printf '%s=%s\n' "$_k" "${!_k}"
     done
   fi

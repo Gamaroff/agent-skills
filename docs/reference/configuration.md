@@ -108,7 +108,7 @@ colab: # optional — colab-workstation skill (all keys optional; defaults deriv
   remoteDir: /content/my-repo # default: /content/<repo-slug>
   installCommand: auto # auto (npm install if package.json exists) | none | "<cmd>"
   bootstrapHook: scripts/colab-setup.sh # optional repo-relative script run after clone/install
-  installAgy: false # true | false (default: false — opt-in agy + agyd alias)
+  agents: none # unset by default — none | ONE comma-separated string of agent CLI names (claude,agy), never a YAML list
   defaultRunScript: ci:fast # default: ci:fast (used by run.sh and as-colabrunner.sh)
 
 finalise: # optional — /finalise
@@ -1346,7 +1346,8 @@ Optional configuration block read by `skills/colab-workstation/scripts/resolve-c
 | `colab.remoteDir` | string | `/content/<repo>` | Must be an absolute path on the VM with no `..` segments and no SSH/shell metacharacters (`'`, `"`, `\`, `$`, `` ` ``, `%`, newline). Overridden by `--remote-dir`. |
 | `colab.installCommand` | string | `auto` | Single-line shell command run in `remoteDir` after clone/fetch. `auto` runs `npm install --no-audit --no-fund` when `package.json` exists; `none` skips install. Overridden by `--install-cmd`. |
 | `colab.bootstrapHook` | string | *(unset)* | Repository-relative path to a shell script executed on the VM after install. Must pass SSH/shell safety checks and resolve inside the repository root via `realpath` (absolute paths, `..` traversal, and external symlinks fail closed with exit 2). Overridden by `--bootstrap-hook`. |
-| `colab.installAgy` | boolean | `false` | Opt-in provisioning of the Antigravity CLI (`agy`) plus `/root/.local/bin` on `PATH` and `alias agyd="agy --dangerously-skip-permissions"` in `/root/.bashrc` and `/etc/profile.d/colab-workstation-agy.sh`. Overridden by `--install-agy` / `--no-install-agy`. |
+| `colab.agents` | string | *(unset)* | The agent CLIs `dev-up.sh` installs on the VM: `none`, or one comma-separated string of names (`agents: claude,agy`; spaces after commas are trimmed). The names are the rows of the agent table in `bootstrap.sh` (`bootstrap.sh --list-agents` prints them: `agy`, `claude`, `codex`). Each installed CLI gets `/root/.local/bin` on `PATH`, `/etc/profile.d/colab-workstation-<name>.sh` with its auto-approve alias when it has one (`agyd`, `codexd`; `claude` has none, because Claude Code refuses auto-approve as root), a `/root/.bashrc` hook, and a stamp, so a warm VM skips it. A YAML list (flow or block) exits 2 naming the string form. Names are checked by `dev-up.sh` only, before any ssh call (exit 2 on an unknown one); the other colab scripts ignore them, so a typo never stops `dev-down.sh`. Unset: the `colab-workstation` skill asks which to install; `dev-up.sh` run directly installs none and prints how to choose. Overridden by `--agent NAME` (repeatable; `--agent none` installs none and cannot be combined with a name); then `--install-agy` adds `agy` and `--no-install-agy` removes it. |
+| `colab.installAgy` | boolean | `false` | Legacy alias, still honoured: `true` means `agents: agy`. Setting both `colab.agents` and `colab.installAgy` exits 2; keep `agents`. |
 | `colab.defaultRunScript` | string | `ci:fast` | Default npm script name used by `run.sh` and `as-colabrunner.sh` when no `--run` / positional script is supplied. Must match `^[A-Za-z0-9:._-]+$` and not start with `-`. |
 
 ## See also

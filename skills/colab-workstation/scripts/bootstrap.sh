@@ -2,9 +2,10 @@
 # bootstrap.sh — runs as root ON a Colab VM and gives it the shared base toolchain.
 #
 # Usage (from stdin, before any tree is on the VM):
-#   ssh … root@colab-runtime bash -s -- [--cache-dir PATH] [--workstation] [--slug SLUG] [--install-agy] < bootstrap.sh
+#   ssh … root@colab-runtime bash -s -- [--cache-dir PATH] [--workstation] [--slug SLUG] [--agent NAME]... < bootstrap.sh
 # or directly on the VM:
-#   bash bootstrap.sh [--cache-dir PATH] [--workstation] [--slug SLUG] [--install-agy]
+#   bash bootstrap.sh [--cache-dir PATH] [--workstation] [--slug SLUG] [--agent NAME]...
+#   bash bootstrap.sh --list-agents     (prints the agent names, one per line; needs no root)
 #
 # Installs what is missing or too old: Node >= 22, git >= 2.47, jq >= 1.7, ShellCheck 0.11.0, gawk,
 # mawk, zsh, rsync and PyYAML. Creates the unprivileged user `colabrunner`.
@@ -13,21 +14,58 @@
 # /content/drive, points OBS_WORKSPACE at a per-slug folder on it so the observation log outlives
 # the VM.
 #
-# --install-agy (opt-in) installs the Antigravity CLI (`agy`), adds /root/.local/bin to PATH, and
-# writes `alias agyd="agy --dangerously-skip-permissions"` idempotently to /root/.bashrc and
-# /etc/profile.d/colab-workstation-agy.sh, with its own stamp so enabling it on a warm VM works.
+# --agent NAME (opt-in, repeatable) installs one agent CLI from the agent table below (AGENTS and
+# agent_row are the only definition of agent names), adds /root/.local/bin to PATH, and writes the
+# agent's auto-approve alias, when it has one, idempotently to /root/.bashrc and
+# /etc/profile.d/colab-workstation-NAME.sh, with its own stamp so enabling it on a warm VM works.
+# An unknown NAME exits 2 before anything is installed. --install-agy means --agent agy.
 #
 # Rules that keep it safe on stdin. The work is in main(), called on the last line, so bash has read
 # the whole script before anything runs. Every child gets </dev/null: an apt-get that read stdin
 # would swallow the rest. Nothing is sourced and BASH_SOURCE is not used (it is unset here).
 #
 # COLAB_BOOTSTRAP_ROOT prefixes every path written (tests only; empty on a VM).
-# COLAB_AGY_INSTALL_CMD overrides the default agy installer command (tests only).
+# COLAB_<NAME>_INSTALL_CMD (upper-cased NAME, e.g. COLAB_AGY_INSTALL_CMD) overrides an agent's
+# installer command (tests only).
 
 BOOTSTRAP_SCHEMA_VERSION=1
 WORKSTATION_SCHEMA_VERSION=1
-AGY_SCHEMA_VERSION=1
 RUNNER=colabrunner
+
+# The agent table: the only list of agent names. --list-agents prints AGENTS, and dev-up.sh validates
+# names against that output, so a new agent is one name here plus one agent_row arm.
+AGENTS=(agy claude codex)
+
+# agent_row NAME — sets AGENT_LABEL, AGENT_INSTALL, AGENT_BIN, AGENT_ALIAS and AGENT_SCHEMA for NAME;
+# returns 1 for a name not in the table.
+agent_row() {
+  case "$1" in
+    agy)
+      AGENT_LABEL="Antigravity CLI (agy)"
+      AGENT_INSTALL='curl -fsSL https://antigravity.google/cli/install.sh | bash'
+      AGENT_BIN=agy
+      AGENT_ALIAS='alias agyd="agy --dangerously-skip-permissions"'
+      AGENT_SCHEMA=1
+      ;;
+    claude)
+      AGENT_LABEL="Claude Code (claude)"
+      AGENT_INSTALL='curl -fsSL https://claude.ai/install.sh | bash'
+      AGENT_BIN=claude
+      # No auto-approve alias: Claude Code refuses --dangerously-skip-permissions as root, and the
+      # workstation connects as root (https://code.claude.com/docs/en/permission-modes).
+      AGENT_ALIAS=''
+      AGENT_SCHEMA=1
+      ;;
+    codex)
+      AGENT_LABEL="Codex CLI (codex)"
+      AGENT_INSTALL='npm install -g @openai/codex'
+      AGENT_BIN=codex
+      AGENT_ALIAS='alias codexd="codex --dangerously-bypass-approvals-and-sandbox"'
+      AGENT_SCHEMA=1
+      ;;
+    *) return 1 ;;
+  esac
+}
 TOOLS=(node npm git jq gawk mawk zsh rsync shellcheck python3 flock pgrep)
 
 NODE_URL=https://nodejs.org/dist/v22.14.0/node-v22.14.0-linux-x64.tar.xz
@@ -95,7 +133,8 @@ main() {
   local root="${COLAB_BOOTSTRAP_ROOT:-}"
   local prefix="$root/usr/local" state_dir="$root/var/lib/colab-workstation"
   local stamp="$state_dir/bootstrap-v$BOOTSTRAP_SCHEMA_VERSION.stamp"
-  local workstation=0 install_agy=0 slug="default"
+  local workstation=0 slug="default" agent seen
+  local -a agents=() chosen=()
   local drive="$root/content/drive/MyDrive"
   CACHE_DIR=""
   RUNNER_HOME="$root/home/$RUNNER"
@@ -119,16 +158,29 @@ main() {
         workstation=1
         shift
         ;;
+      --agent)
+        agent_row "${2:-}" || {
+          echo "✗ unknown agent '${2:-}' (known: ${AGENTS[*]})" >&2
+          exit 2
+        }
+        agents+=("$2")
+        shift 2
+        ;;
       --install-agy)
-        install_agy=1
+        agents+=(agy)
         shift
         ;;
+      --list-agents)
+        printf '%s\n' "${AGENTS[@]}"
+        exit 0
+        ;;
       -h | --help)
-        echo "usage: bootstrap.sh [--cache-dir PATH] [--slug SLUG] [--workstation] [--install-agy]   (as root, on a Colab VM)"
+        echo "usage: bootstrap.sh [--cache-dir PATH] [--slug SLUG] [--workstation] [--agent NAME]... [--install-agy]   (as root, on a Colab VM)"
+        echo "       bootstrap.sh --list-agents"
         exit 0
         ;;
       *)
-        echo "✗ unknown argument '$1' (usage: bootstrap.sh [--cache-dir PATH] [--slug SLUG] [--workstation] [--install-agy])" >&2
+        echo "✗ unknown argument '$1' (usage: bootstrap.sh [--cache-dir PATH] [--slug SLUG] [--workstation] [--agent NAME]... [--install-agy] | --list-agents)" >&2
         exit 2
         ;;
     esac
@@ -146,7 +198,15 @@ main() {
     install_base
   fi
   [ "$workstation" = 0 ] || install_workstation
-  [ "$install_agy" = 0 ] || install_agy_cli
+  # Each named agent once, in the order first given.
+  for agent in ${agents[@]+"${agents[@]}"}; do
+    for seen in ${chosen[@]+"${chosen[@]}"}; do
+      [ "$seen" != "$agent" ] || continue 2
+    done
+    chosen+=("$agent")
+    agent_row "$agent" || die "agent '$agent' has no table row"
+    install_agent_cli "$agent"
+  done
   exit 0
 }
 
@@ -277,32 +337,44 @@ install_workstation() {
   echo "  observation log on Google Drive: OBS_WORKSPACE=${obs#"$root"}"
 }
 
-install_agy_cli() {
-  local astamp="$state_dir/bootstrap-agy-v$AGY_SCHEMA_VERSION.stamp"
-  local agy_profile="$root/etc/profile.d/colab-workstation-agy.sh"
+# install_agent_cli NAME — installs one agent from the table; agent_row NAME must have run first.
+# Writes /etc/profile.d/colab-workstation-NAME.sh (the PATH line, then the alias when the row has
+# one), a /root/.bashrc hook tagged `# colab-workstation-NAME`, and the stamp
+# bootstrap-NAME-vN.stamp. For agy these are the paths and contents the agy-only installer wrote, so
+# a VM it stamped is skipped.
+install_agent_cli() {
+  local name="$1"
+  local astamp="$state_dir/bootstrap-$name-v$AGENT_SCHEMA.stamp"
+  local agent_profile="$root/etc/profile.d/colab-workstation-$name.sh"
   local bashrc="$root/root/.bashrc"
-  local install_cmd="${COLAB_AGY_INSTALL_CMD:-curl -fsSL https://antigravity.google/cli/install.sh | bash}"
+  local override install_cmd
+  override="COLAB_$(printf '%s' "$name" | tr '[:lower:]' '[:upper:]')_INSTALL_CMD"
+  install_cmd="${!override:-$AGENT_INSTALL}"
   local path_line='export PATH="/root/.local/bin:$PATH"'
-  local alias_line='alias agyd="agy --dangerously-skip-permissions"'
-  local hook='[ -f /etc/profile.d/colab-workstation-agy.sh ] && . /etc/profile.d/colab-workstation-agy.sh # colab-workstation-agy'
+  local alias_line="$AGENT_ALIAS" alias_name=""
+  local hook="[ -f /etc/profile.d/colab-workstation-$name.sh ] && . /etc/profile.d/colab-workstation-$name.sh # colab-workstation-$name"
   local tmp line
+  local -a lines=("$path_line")
+  if [ -n "$alias_line" ]; then
+    lines+=("$alias_line")
+    alias_name="${alias_line#alias }"
+    alias_name="${alias_name%%=*}"
+  fi
 
-  if [ -f "$astamp" ] && [ -f "$agy_profile" ] && { command -v agy >/dev/null 2>&1 || [ -x "$root/root/.local/bin/agy" ]; }; then
-    echo "phase: agy skipped (stamp valid)"
+  if [ -f "$astamp" ] && [ -f "$agent_profile" ] && agent_found; then
+    echo "phase: $name skipped (stamp valid)"
     return 0
   fi
 
-  echo "phase: agy"
-  if ! command -v agy >/dev/null 2>&1 && [ ! -x "$root/root/.local/bin/agy" ]; then
-    echo "  installing Antigravity CLI (agy)"
-    bash -c "$install_cmd" </dev/null || die "agy installer failed"
+  echo "phase: $name"
+  if ! agent_found; then
+    echo "  installing $AGENT_LABEL"
+    bash -c "$install_cmd" </dev/null || die "$name installer failed"
   fi
-  if ! command -v agy >/dev/null 2>&1 && [ ! -x "$root/root/.local/bin/agy" ]; then
-    die "agy is not on PATH or at $root/root/.local/bin/agy after install"
-  fi
+  agent_found || die "$AGENT_BIN is not on PATH or at $root/root/.local/bin/$AGENT_BIN after install"
 
-  mkdir -p "${agy_profile%/*}" || die "could not create ${agy_profile%/*}"
-  printf '%s\n%s\n' "$path_line" "$alias_line" >"$agy_profile" || die "could not write $agy_profile"
+  mkdir -p "${agent_profile%/*}" || die "could not create ${agent_profile%/*}"
+  printf '%s\n' "${lines[@]}" >"$agent_profile" || die "could not write $agent_profile"
 
   mkdir -p "${bashrc%/*}" || die "could not create ${bashrc%/*}"
   if ! grep -qxF -- "$hook" "$bashrc" 2>/dev/null; then
@@ -310,7 +382,7 @@ install_agy_cli() {
     { printf '%s\n' "$hook"; [ ! -f "$bashrc" ] || cat "$bashrc"; } >"$tmp" && mv -f "$tmp" "$bashrc" \
       || { rm -f "$tmp"; die "could not update $bashrc"; }
   fi
-  for line in "$path_line" "$alias_line"; do
+  for line in "${lines[@]}"; do
     if ! grep -qxF -- "$line" "$bashrc" 2>/dev/null; then
       if [ -s "$bashrc" ] && [ -n "$(tail -c 1 "$bashrc")" ]; then
         printf '\n' >>"$bashrc" || die "could not update $bashrc"
@@ -319,9 +391,12 @@ install_agy_cli() {
     fi
   done
 
-  mkdir -p "$state_dir" && printf '%s\n%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "agy + agyd" >"$astamp" \
+  mkdir -p "$state_dir" && printf '%s\n%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$name${alias_name:+ + $alias_name}" >"$astamp" \
     || die "could not write $astamp"
-  echo "agy: ready (PATH + agyd alias configured)"
+  echo "$name: ready (PATH${alias_name:+ + $alias_name alias} configured)"
 }
+
+# agent_found — the current row's binary is on PATH or in /root/.local/bin.
+agent_found() { command -v "$AGENT_BIN" >/dev/null 2>&1 || [ -x "$root/root/.local/bin/$AGENT_BIN" ]; }
 
 main "$@"

@@ -851,6 +851,184 @@ exec "$@"
       bashrc,
     );
   });
+
+  // What the agy-only installer (before task.369) wrote, captured as literals so the agy row is held
+  // to the old output rather than to the new code.
+  const PATH_LINE = 'export PATH="/root/.local/bin:$PATH"';
+  const AGYD_LINE = 'alias agyd="agy --dangerously-skip-permissions"';
+  const OLD_AGY_PROFILE = `${PATH_LINE}\n${AGYD_LINE}\n`;
+  const hookFor = (name) =>
+    `[ -f /etc/profile.d/colab-workstation-${name}.sh ] && . /etc/profile.d/colab-workstation-${name}.sh # colab-workstation-${name}`;
+  const OLD_AGY_BASHRC = `${hookFor("agy")}\n${PATH_LINE}\n${AGYD_LINE}\n`;
+  const stateFile = (root, name) =>
+    path.join(root, "var/lib/colab-workstation", name);
+  const profileOf = (root, name) =>
+    path.join(root, `etc/profile.d/colab-workstation-${name}.sh`);
+
+  // The host's /usr/bin and /bin as symlinks, minus every agent binary: a developer machine with a
+  // real `claude` or `codex` on /usr/bin would otherwise make bootstrap.sh skip the stub installer.
+  function hostBinWithoutAgents(s) {
+    const dir = path.join(s.base, "hostbin");
+    if (fs.existsSync(dir)) return dir;
+    fs.mkdirSync(dir);
+    const hidden = new Set(["agy", "claude", "codex"]);
+    const linked = new Set();
+    for (const src of ["/usr/bin", "/bin"]) {
+      if (!fs.existsSync(src)) continue;
+      for (const f of fs.readdirSync(src)) {
+        if (hidden.has(f) || linked.has(f)) continue;
+        linked.add(f);
+        fs.symlinkSync(path.join(src, f), path.join(dir, f));
+      }
+    }
+    return dir;
+  }
+
+  // A stub installer for NAME: logs "NAME-install" and drops an executable into /root/.local/bin.
+  function agentEnv(s, names) {
+    const env = {
+      ...process.env,
+      PATH: `${s.bin}:${hostBinWithoutAgents(s)}`,
+      COLAB_BOOTSTRAP_ROOT: s.root,
+    };
+    for (const name of names) {
+      const target = path.join(s.root, `root/.local/bin/${name}`);
+      env[`COLAB_${name.toUpperCase()}_INSTALL_CMD`] =
+        `echo "${name}-install" >> ${JSON.stringify(s.callsLog)} && printf '#!/usr/bin/env bash\\n' > ${JSON.stringify(target)} && chmod +x ${JSON.stringify(target)}`;
+    }
+    return env;
+  }
+  const installs = (s) =>
+    fs.existsSync(s.callsLog)
+      ? fs.readFileSync(s.callsLog, "utf8").trim().split("\n")
+      : [];
+  const bootstrap = (args, env) =>
+    runBash([path.join(SKILL_SCRIPTS, "bootstrap.sh"), ...args], { env });
+
+  test("case 1: --agent claude installs from the table with no auto-approve alias", (t) => {
+    const s = setupBootstrapStubs(t);
+    const r = bootstrap(["--agent", "claude"], agentEnv(s, ["claude"]));
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.deepEqual(installs(s), ["claude-install"]);
+    assert.equal(
+      fs.readFileSync(profileOf(s.root, "claude"), "utf8"),
+      `${PATH_LINE}\n`,
+    );
+    const bashrc = fs.readFileSync(path.join(s.root, "root/.bashrc"), "utf8");
+    assert.equal(bashrc, `${hookFor("claude")}\n${PATH_LINE}\n`);
+    assert.doesNotMatch(bashrc, /^alias /m);
+    assert.ok(fs.existsSync(stateFile(s.root, "bootstrap-claude-v1.stamp")));
+    assert.match(r.stdout, /^claude: ready \(PATH configured\)$/m);
+  });
+
+  test("case 2: --agent codex writes the codexd alias", (t) => {
+    const s = setupBootstrapStubs(t);
+    const r = bootstrap(["--agent", "codex"], agentEnv(s, ["codex"]));
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.deepEqual(installs(s), ["codex-install"]);
+    assert.equal(
+      fs.readFileSync(profileOf(s.root, "codex"), "utf8"),
+      `${PATH_LINE}\nalias codexd="codex --dangerously-bypass-approvals-and-sandbox"\n`,
+    );
+    assert.ok(fs.existsSync(stateFile(s.root, "bootstrap-codex-v1.stamp")));
+    assert.match(
+      r.stdout,
+      /^codex: ready \(PATH \+ codexd alias configured\)$/m,
+    );
+  });
+
+  test("case 3: --install-agy and --agent agy both write agy's files byte for byte as before", (t) => {
+    for (const flags of [["--install-agy"], ["--agent", "agy"]]) {
+      const s = setupBootstrapStubs(t);
+      const r = bootstrap(flags, agentEnv(s, ["agy"]));
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      assert.equal(
+        fs.readFileSync(profileOf(s.root, "agy"), "utf8"),
+        OLD_AGY_PROFILE,
+        flags.join(" "),
+      );
+      assert.equal(
+        fs.readFileSync(path.join(s.root, "root/.bashrc"), "utf8"),
+        OLD_AGY_BASHRC,
+        flags.join(" "),
+      );
+      const stamp = fs
+        .readFileSync(stateFile(s.root, "bootstrap-agy-v1.stamp"), "utf8")
+        .split("\n");
+      assert.equal(stamp[1], "agy + agyd");
+      assert.match(r.stdout, /^agy: ready \(PATH \+ agyd alias configured\)$/m);
+    }
+  });
+
+  test("case 4: a VM stamped by the agy-only installer is not reinstalled", (t) => {
+    const s = setupBootstrapStubs(t);
+    fs.mkdirSync(stateFile(s.root, ""), { recursive: true });
+    fs.writeFileSync(
+      stateFile(s.root, "bootstrap-agy-v1.stamp"),
+      "2026-12-01T00:00:00Z\nagy + agyd\n",
+    );
+    fs.mkdirSync(path.dirname(profileOf(s.root, "agy")), { recursive: true });
+    fs.writeFileSync(profileOf(s.root, "agy"), OLD_AGY_PROFILE);
+    writeExecutable(
+      path.join(s.root, "root/.local/bin/agy"),
+      "#!/usr/bin/env bash\n",
+    );
+    const r = bootstrap(["--agent", "agy"], agentEnv(s, ["agy"]));
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /phase: agy skipped \(stamp valid\)/);
+    assert.deepEqual(installs(s), []);
+  });
+
+  test("case 5: enabling one more agent on a warm VM installs only that agent", (t) => {
+    const s = setupBootstrapStubs(t);
+    const env = agentEnv(s, ["agy", "codex"]);
+    const first = bootstrap(["--agent", "agy"], env);
+    assert.equal(first.status, 0, first.stdout + first.stderr);
+    const second = bootstrap(
+      ["--agent", "agy", "--agent", "codex", "--agent", "codex"],
+      env,
+    );
+    assert.equal(second.status, 0, second.stdout + second.stderr);
+    assert.match(second.stdout, /phase: bootstrap skipped \(stamp valid\)/);
+    assert.match(second.stdout, /phase: agy skipped \(stamp valid\)/);
+    assert.deepEqual(installs(s), ["agy-install", "codex-install"]);
+  });
+
+  test("case 6 (VM side): bootstrap.sh refuses an unknown agent with exit 2 and installs nothing", (t) => {
+    const s = setupBootstrapStubs(t);
+    const r = bootstrap(
+      ["--workstation", "--agent", "claude", "--agent", "nosuch"],
+      agentEnv(s, ["claude"]),
+    );
+    assert.equal(r.status, 2, r.stdout + r.stderr);
+    assert.match(
+      r.stderr,
+      /unknown agent 'nosuch' \(known: agy claude codex\)/,
+    );
+    assert.ok(!fs.existsSync(stateFile(s.root, "")), "nothing installed");
+    assert.deepEqual(installs(s), []);
+  });
+
+  test("case 7: --list-agents prints the table without root, and every listed name has a row", (t) => {
+    // No stubs: the real id, so a non-root run is a non-root run.
+    const list = runBash([
+      path.join(SKILL_SCRIPTS, "bootstrap.sh"),
+      "--list-agents",
+    ]);
+    assert.equal(list.status, 0, list.stderr);
+    const names = list.stdout.trim().split("\n");
+    assert.deepEqual(names, ["agy", "claude", "codex"]);
+    // `--agent NAME --help` parses NAME (exit 2 if it has no row) and then prints usage (exit 0).
+    for (const name of names) {
+      const r = runBash([
+        path.join(SKILL_SCRIPTS, "bootstrap.sh"),
+        "--agent",
+        name,
+        "--help",
+      ]);
+      assert.equal(r.status, 0, `${name}: ${r.stderr}`);
+    }
+  });
 });
 
 describe("dev-up.sh installCommand, bootstrapHook, and --install-agy wiring", () => {
@@ -930,14 +1108,16 @@ exit 0
       "must not call ssh when bootstrapHook is invalid",
     );
 
-    // Valid run passes --workstation --slug repo-alpha --install-agy and wires installCommand + bootstrapHook.
+    // Valid run: the legacy colab.installAgy: true becomes --agent agy on the bootstrap argv (case 10),
+    // and installCommand + bootstrapHook are wired.
     const ok = runBash([path.join(SKILL_SCRIPTS, "dev-up.sh"), "-i", key], {
       cwd: repo,
       env,
     });
     assert.equal(ok.status, 0, ok.stdout + ok.stderr);
     const logText = fs.readFileSync(sshLog, "utf8");
-    assert.match(logText, /--workstation --slug repo-alpha --install-agy/);
+    assert.match(logText, /--workstation --slug repo-alpha --agent agy\n/);
+    assert.doesNotMatch(ok.stdout, /no agent CLI configured/);
 
     const stdinFiles = fs
       .readdirSync(stdinDir)
@@ -1222,5 +1402,352 @@ exit 0
     assert.match(calls, /--slug repo-beta/);
     assert.match(calls, /root@colab-runtime:\/content\/repo-beta-test-/);
     assert.match(calls, /colab-repo-beta-/);
+  });
+});
+
+describe("agent CLI choice: colab.agents, --agent and the SKILL.md question (task.369)", () => {
+  function writeConfig(repo, lines) {
+    if (lines) {
+      fs.writeFileSync(
+        path.join(repo, "skills-config.yaml"),
+        ["colab:", ...lines.map((l) => `  ${l}`), ""].join("\n"),
+      );
+    }
+  }
+
+  function resolvePrint(t, lines, tier) {
+    const base = mkTmpDir(t);
+    const repo = path.join(base, "repo-alpha");
+    initGitRepo(repo);
+    writeConfig(repo, lines);
+    const env = { ...process.env, HOME: base, SKILLS_CONFIG_FILE: "" };
+    if (tier) env.AGENT_SKILLS_CONFIG_TIER = tier;
+    return runBash(
+      [path.join(SKILL_SCRIPTS, "resolve-colab-config.sh"), "--print"],
+      { cwd: repo, env },
+    );
+  }
+
+  test("case 8: colab.agents string forms, the legacy key, and the refused shapes", (t) => {
+    const ok = [
+      {
+        lines: ["agents: claude,agy"],
+        agents: "claude agy",
+        source: "config",
+        agy: "true",
+      },
+      {
+        lines: ["agents: claude, agy"],
+        agents: "claude agy",
+        source: "config",
+        agy: "true",
+      },
+      {
+        lines: ["agents: codex"],
+        agents: "codex",
+        source: "config",
+        agy: "false",
+      },
+      { lines: ["agents: none"], agents: "", source: "config", agy: "false" },
+      { lines: null, agents: "", source: "unset", agy: "false" },
+      { lines: ["session: s1"], agents: "", source: "unset", agy: "false" },
+      {
+        lines: ["installAgy: true"],
+        agents: "agy",
+        source: "legacy",
+        agy: "true",
+      },
+      {
+        lines: ["installAgy: false"],
+        agents: "",
+        source: "legacy",
+        agy: "false",
+      },
+    ];
+    for (const c of ok) {
+      for (const tier of ["python", "awk"]) {
+        const res = resolvePrint(t, c.lines, tier);
+        const label = `${JSON.stringify(c.lines)} on ${tier}`;
+        assert.equal(res.status, 0, `${label}: ${res.stderr}`);
+        const cfg = parseKeyVal(res.stdout);
+        assert.equal(cfg.COLAB_AGENTS, c.agents, label);
+        assert.equal(cfg.COLAB_AGENTS_SOURCE, c.source, label);
+        assert.equal(cfg.COLAB_INSTALL_AGY, c.agy, label);
+      }
+    }
+
+    const refused = [
+      { lines: ["agents: [claude]"], err: /comma-separated string/ },
+      { lines: ["agents: [claude, agy]"], err: /comma-separated string/ },
+      {
+        lines: ["agents:", "  - claude", "  - agy"],
+        err: /comma-separated string/,
+      },
+      { lines: ["agents: claude", "installAgy: true"], err: /both set/ },
+    ];
+    for (const c of refused) {
+      for (const tier of ["python", "awk"]) {
+        const res = resolvePrint(t, c.lines, tier);
+        const label = `${JSON.stringify(c.lines)} on ${tier}`;
+        assert.equal(res.status, 2, `${label}: ${res.stdout}`);
+        assert.match(res.stderr, c.err, label);
+      }
+    }
+  });
+
+  // The dev-up.sh harness of the installCommand test above: a colab stub, and an ssh stub that logs
+  // every call's argv and keeps its stdin.
+  function devUpHarness(t, lines, { scriptsDir = SKILL_SCRIPTS } = {}) {
+    const base = mkTmpDir(t);
+    const repo = path.join(base, "repo-alpha");
+    initGitRepo(repo, { origin: "https://github.com/example/repo-alpha.git" });
+    writeConfig(repo, lines);
+    const bin = path.join(base, "bin");
+    const sshLog = path.join(base, "ssh.log");
+    const stdinDir = path.join(base, "stdin");
+    fs.mkdirSync(stdinDir, { recursive: true });
+    const key = makeFakeEd25519Key(base);
+    writeExecutable(
+      path.join(bin, "colab"),
+      `#!/usr/bin/env bash
+case "$1" in
+  whoami) echo "user@example.com"; exit 0 ;;
+  status) echo "running"; exit 0 ;;
+  *) exit 0 ;;
+esac
+`,
+    );
+    writeExecutable(
+      path.join(bin, "ssh"),
+      `#!/usr/bin/env bash
+n=$(ls -1 ${JSON.stringify(stdinDir)} | wc -l)
+printf 'CALL %s: %s\\n' "$n" "$*" >> ${JSON.stringify(sshLog)}
+for arg in "$@"; do
+  case "$arg" in
+    ControlPath=*) touch "\${arg#ControlPath=}" ;;
+  esac
+done
+cat > ${JSON.stringify(stdinDir)}/stdin-$n.txt
+exit 0
+`,
+    );
+    const env = {
+      ...process.env,
+      HOME: base,
+      PATH: `${bin}:${process.env.PATH}`,
+      SKILLS_CONFIG_FILE: "",
+    };
+    return {
+      run(args) {
+        fs.rmSync(sshLog, { force: true });
+        for (const f of fs.readdirSync(stdinDir))
+          fs.rmSync(path.join(stdinDir, f));
+        return runBash(
+          [path.join(scriptsDir, "dev-up.sh"), "-i", key, ...args],
+          {
+            cwd: repo,
+            env,
+          },
+        );
+      },
+      sshCalled: () => fs.existsSync(sshLog),
+      // The bootstrap call's argv after `--workstation`.
+      bootstrapArgs() {
+        const line = fs
+          .readFileSync(sshLog, "utf8")
+          .split("\n")
+          .find((l) => l.includes("bash -s -- --workstation"));
+        assert.ok(line, "the bootstrap ssh call was made");
+        return line.slice(line.indexOf("--workstation"));
+      },
+    };
+  }
+
+  test("case 9: dev-up.sh precedence — --agent replaces config, none, --no-install-agy, and the unset hint", (t) => {
+    const cfg = devUpHarness(t, ["agents: claude,agy"]);
+
+    let r = cfg.run([]);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.equal(
+      cfg.bootstrapArgs(),
+      "--workstation --slug repo-alpha --agent claude --agent agy",
+    );
+
+    r = cfg.run(["--agent", "codex"]);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.equal(
+      cfg.bootstrapArgs(),
+      "--workstation --slug repo-alpha --agent codex",
+    );
+
+    r = cfg.run(["--no-install-agy"]);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.equal(
+      cfg.bootstrapArgs(),
+      "--workstation --slug repo-alpha --agent claude",
+    );
+
+    r = cfg.run(["--agent", "codex", "--install-agy"]);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.equal(
+      cfg.bootstrapArgs(),
+      "--workstation --slug repo-alpha --agent codex --agent agy",
+    );
+
+    r = cfg.run(["--agent", "none"]);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.equal(cfg.bootstrapArgs(), "--workstation --slug repo-alpha");
+    assert.doesNotMatch(r.stdout, /no agent CLI configured/);
+
+    r = cfg.run(["--agent", "none", "--agent", "claude"]);
+    assert.equal(r.status, 2, r.stdout + r.stderr);
+    assert.match(r.stderr, /'none' in --agent cannot be combined/);
+    assert.ok(!cfg.sshCalled(), "no ssh call after a refused --agent none");
+
+    // Unset form: no config, no flag → no --agent on the bootstrap argv, and the one-line hint.
+    const unset = devUpHarness(t, null);
+    r = unset.run([]);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.equal(unset.bootstrapArgs(), "--workstation --slug repo-alpha");
+    assert.match(
+      r.stdout,
+      /no agent CLI configured: none will be installed \(pass --agent NAME, or set colab\.agents.*known: agy claude codex\)/,
+    );
+  });
+
+  test("case 6 (local side): dev-up.sh refuses an unknown agent from a flag or from colab.agents before any ssh call", (t) => {
+    const flag = devUpHarness(t, null);
+    let r = flag.run(["--agent", "nosuch"]);
+    assert.equal(r.status, 2, r.stdout + r.stderr);
+    assert.match(
+      r.stderr,
+      /unknown agent 'nosuch' in --agent \(known: agy claude codex\)/,
+    );
+    assert.ok(!flag.sshCalled(), "no ssh call");
+
+    const cfg = devUpHarness(t, ["agents: claude,nosuch"]);
+    r = cfg.run([]);
+    assert.equal(r.status, 2, r.stdout + r.stderr);
+    assert.match(r.stderr, /unknown agent 'nosuch' in colab\.agents/);
+    assert.ok(!cfg.sshCalled(), "no ssh call");
+  });
+
+  test("case 7 (dev-up half): a row added to bootstrap.sh's table alone is accepted by dev-up.sh", (t) => {
+    const copy = mkTmpDir(t);
+    const skillCopy = path.join(copy, "colab-workstation");
+    fs.cpSync(path.dirname(SKILL_SCRIPTS), skillCopy, { recursive: true });
+    const bootstrapCopy = path.join(skillCopy, "scripts/bootstrap.sh");
+    const src = fs.readFileSync(bootstrapCopy, "utf8");
+    assert.ok(
+      src.includes("AGENTS=(agy claude codex)"),
+      "the table line is where the test expects it",
+    );
+    assert.ok(
+      src.includes("    *) return 1 ;;"),
+      "the agent_row default arm is where the test expects it",
+    );
+    fs.writeFileSync(
+      bootstrapCopy,
+      src
+        .replace("AGENTS=(agy claude codex)", "AGENTS=(agy claude codex zed)")
+        .replace(
+          "    *) return 1 ;;",
+          "    zed) AGENT_LABEL=zed; AGENT_INSTALL=true; AGENT_BIN=zed; AGENT_ALIAS=''; AGENT_SCHEMA=1 ;;\n    *) return 1 ;;",
+        ),
+    );
+    const h = devUpHarness(t, null, {
+      scriptsDir: path.join(skillCopy, "scripts"),
+    });
+    const r = h.run(["--agent", "zed"]);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.equal(
+      h.bootstrapArgs(),
+      "--workstation --slug repo-alpha --agent zed",
+    );
+  });
+
+  test("case 11: an unknown name in colab.agents stops dev-up.sh only, never dev-down.sh or --print", (t) => {
+    const base = mkTmpDir(t);
+    const repo = path.join(base, "repo-alpha");
+    initGitRepo(repo);
+    writeConfig(repo, ["agents: nosuch"]);
+    const bin = path.join(base, "bin");
+    const stopLog = path.join(base, "stop.log");
+    const key = makeFakeEd25519Key(base);
+    writeExecutable(
+      path.join(bin, "colab"),
+      `#!/usr/bin/env bash
+case "$1" in
+  status) echo "running"; exit 0 ;;
+  stop) echo "stop $*" >> ${JSON.stringify(stopLog)}; exit 0 ;;
+  *) exit 0 ;;
+esac
+`,
+    );
+    writeExecutable(
+      path.join(bin, "ssh"),
+      `#!/usr/bin/env bash
+for arg in "$@"; do
+  case "$arg" in
+    ControlPath=*) touch "\${arg#ControlPath=}" ;;
+  esac
+done
+exit 0
+`,
+    );
+    const env = {
+      ...process.env,
+      HOME: base,
+      PATH: `${bin}:${process.env.PATH}`,
+      SKILLS_CONFIG_FILE: "",
+    };
+
+    const print = runBash(
+      [path.join(SKILL_SCRIPTS, "resolve-colab-config.sh"), "--print"],
+      { cwd: repo, env },
+    );
+    assert.equal(print.status, 0, print.stderr);
+    assert.equal(parseKeyVal(print.stdout).COLAB_AGENTS, "nosuch");
+
+    const down = runBash([path.join(SKILL_SCRIPTS, "dev-down.sh"), "-i", key], {
+      cwd: repo,
+      env,
+    });
+    assert.equal(down.status, 0, down.stdout + down.stderr);
+    assert.match(fs.readFileSync(stopLog, "utf8"), /stop stop -s repo-alpha/);
+
+    const h = devUpHarness(t, ["agents: nosuch"]);
+    const up = h.run([]);
+    assert.equal(up.status, 2, up.stdout + up.stderr);
+    assert.ok(!h.sshCalled(), "dev-up.sh refuses before any ssh call");
+  });
+
+  test("case 12: SKILL.md's Start / Attach step reads the names from --list-agents and types none in", () => {
+    const skill = fs.readFileSync(
+      path.join(path.dirname(SKILL_SCRIPTS), "SKILL.md"),
+      "utf8",
+    );
+    const start = skill.indexOf("### Start / Attach to Workstation");
+    assert.ok(start >= 0, "the Start / Attach section exists");
+    const next = skill.indexOf("\n### ", start + 1);
+    const step = skill.slice(start, next < 0 ? undefined : next);
+    assert.match(step, /bootstrap\.sh --list-agents/);
+    assert.match(step, /COLAB_AGENTS_SOURCE/);
+    assert.match(step, /multi-select/);
+
+    const list = runBash([
+      path.join(SKILL_SCRIPTS, "bootstrap.sh"),
+      "--list-agents",
+    ]);
+    assert.equal(list.status, 0, list.stderr);
+    const names = list.stdout.trim().split("\n");
+    assert.ok(names.length >= 2, "the table lists at least two agents");
+    for (const line of step.split("\n")) {
+      const hits = names.filter((n) => new RegExp(`\\b${n}\\b`).test(line));
+      assert.ok(
+        hits.length < 2,
+        `a line lists agent names (${hits.join(", ")}): ${line}`,
+      );
+    }
   });
 });

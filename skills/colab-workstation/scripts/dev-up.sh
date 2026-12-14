@@ -5,7 +5,7 @@
 # Usage:
 #   bash .agents/skills/colab-workstation/scripts/dev-up.sh
 #   bash .agents/skills/colab-workstation/scripts/dev-up.sh --apply-ssh-config
-#   bash .agents/skills/colab-workstation/scripts/dev-up.sh --install-agy
+#   bash .agents/skills/colab-workstation/scripts/dev-up.sh --agent claude --agent agy
 #   GH_TOKEN=… bash .agents/skills/colab-workstation/scripts/dev-up.sh --gh-auth
 #   bash .agents/skills/colab-workstation/scripts/dev-up.sh --gh-token-stdin <token-file
 #
@@ -21,8 +21,11 @@
 #          --colab-config PATH     the colab CLI's session file
 #          --gh-auth               send $GH_TOKEN to the VM's GitHub CLI
 #          --gh-token-stdin        send the token on this script's stdin instead
-#          --install-agy           install Antigravity CLI (`agy` + `agyd` alias) on the VM
-#          --no-install-agy        skip `agy` install even when colab.installAgy is true
+#          --agent NAME            install the agent CLI NAME on the VM (repeatable; the first one
+#                                  replaces colab.agents; `--agent none` installs none). Names:
+#                                  bash bootstrap.sh --list-agents
+#          --install-agy           add agy to the agents installed (same as --agent agy)
+#          --no-install-agy        remove agy from the agents installed, even when configured
 #          --install-cmd CMD       override colab.installCommand (or `auto` / `none`)
 #          --bootstrap-hook PATH   override colab.bootstrapHook (repo-relative script path)
 #          --apply-ssh-config      run ssh-config.sh --apply with these options
@@ -39,7 +42,11 @@ source "$SCRIPT_DIR/resolve-colab-config.sh" || exit $?
 SESSION="$COLAB_SESSION"
 HOST_ALIAS="$COLAB_HOST_ALIAS"
 REMOTE_DIR="$COLAB_WORKSTATION_DIR"
-INSTALL_AGY="$COLAB_INSTALL_AGY"
+AGENTS_LIST=()
+read -r -a AGENTS_LIST <<<"$COLAB_AGENTS"
+CLI_AGENTS=()
+CLI_AGENT_SET=0
+AGY_FLAG=""
 INSTALL_CMD="$COLAB_INSTALL_CMD"
 BOOTSTRAP_HOOK="$COLAB_BOOTSTRAP_HOOK"
 REPO_URL=""
@@ -52,7 +59,7 @@ APPLY_SSH=0
 
 usage_error() {
   echo "✗ $1" >&2
-  echo "  usage: dev-up.sh [--session NAME] [--host ALIAS] [--remote-dir PATH] [--repo-url URL] [--branch REF] [--gpu TYPE] [--high-mem] [--identity KEY] [--colab-config PATH] [--gh-auth | --gh-token-stdin] [--install-agy | --no-install-agy] [--install-cmd CMD] [--bootstrap-hook PATH] [--apply-ssh-config]" >&2
+  echo "  usage: dev-up.sh [--session NAME] [--host ALIAS] [--remote-dir PATH] [--repo-url URL] [--branch REF] [--gpu TYPE] [--high-mem] [--identity KEY] [--colab-config PATH] [--gh-auth | --gh-token-stdin] [--agent NAME]... [--install-agy | --no-install-agy] [--install-cmd CMD] [--bootstrap-hook PATH] [--apply-ssh-config]" >&2
   exit 2
 }
 
@@ -129,8 +136,14 @@ while [ $# -gt 0 ]; do
       ;;
     --gh-auth) set_gh_mode env; shift ;;
     --gh-token-stdin) set_gh_mode stdin; shift ;;
-    --install-agy) INSTALL_AGY="true"; shift ;;
-    --no-install-agy) INSTALL_AGY="false"; shift ;;
+    --agent)
+      [ -n "${2:-}" ] || usage_error "--agent needs an agent name (or none)"
+      CLI_AGENTS+=("$2")
+      CLI_AGENT_SET=1
+      shift 2
+      ;;
+    --install-agy) AGY_FLAG="add"; shift ;;
+    --no-install-agy) AGY_FLAG="remove"; shift ;;
     --install-cmd)
       [ -n "${2:-}" ] || usage_error "--install-cmd needs a command (or auto/none)"
       case "$2" in *$'\n'* | *$'\r'*) usage_error "--install-cmd must be a single line" ;; esac
@@ -153,6 +166,46 @@ while [ $# -gt 0 ]; do
 done
 
 COLAB_WORKSTATION_DIR="$REMOTE_DIR"
+
+# --- the agent CLIs: --agent replaces colab.agents, then --install-agy / --no-install-agy -----------
+AGENTS_FROM="colab.agents"
+[ "$COLAB_AGENTS_SOURCE" != "legacy" ] || AGENTS_FROM="colab.installAgy"
+if [ "$CLI_AGENT_SET" = 1 ]; then
+  AGENTS_LIST=("${CLI_AGENTS[@]}")
+  AGENTS_FROM="--agent"
+fi
+_wanted=()
+for _a in ${AGENTS_LIST[@]+"${AGENTS_LIST[@]}"}; do
+  if [ "$_a" = "none" ]; then
+    [ "${#AGENTS_LIST[@]}" -eq 1 ] || usage_error "'none' in $AGENTS_FROM cannot be combined with an agent name"
+    continue
+  fi
+  case " ${_wanted[*]-} " in *" $_a "*) ;; *) _wanted+=("$_a") ;; esac
+done
+case "$AGY_FLAG" in
+  add) case " ${_wanted[*]-} " in *" agy "*) ;; *) _wanted+=(agy) ;; esac ;;
+  remove)
+    _kept=()
+    for _a in ${_wanted[@]+"${_wanted[@]}"}; do [ "$_a" = agy ] || _kept+=("$_a"); done
+    _wanted=(${_kept[@]+"${_kept[@]}"})
+    ;;
+esac
+AGENTS_LIST=(${_wanted[@]+"${_wanted[@]}"})
+# Names are checked here, and only here, against the table in bootstrap.sh: the resolver does not
+# check them, so a typo cannot stop dev-down.sh, and the table is the one list of names.
+KNOWN_AGENTS=$(bash "$SCRIPT_DIR/bootstrap.sh" --list-agents </dev/null) && [ -n "$KNOWN_AGENTS" ] \
+  || usage_error "could not read the agent names from $SCRIPT_DIR/bootstrap.sh --list-agents"
+KNOWN_AGENTS=$(printf '%s' "$KNOWN_AGENTS" | tr '\n' ' ')
+KNOWN_AGENTS="${KNOWN_AGENTS% }"
+for _a in ${AGENTS_LIST[@]+"${AGENTS_LIST[@]}"}; do
+  case " $KNOWN_AGENTS " in
+    *" $_a "*) ;;
+    *) usage_error "unknown agent '$_a' in $AGENTS_FROM (known: $KNOWN_AGENTS)" ;;
+  esac
+done
+if [ "${#AGENTS_LIST[@]}" -eq 0 ] && [ "$COLAB_AGENTS_SOURCE" = "unset" ] && [ "$CLI_AGENT_SET" = 0 ] && [ -z "$AGY_FLAG" ]; then
+  echo "▶ no agent CLI configured: none will be installed (pass --agent NAME, or set colab.agents in skills-config.yaml; known: $KNOWN_AGENTS)"
+fi
 
 # --- the token: read now, never put in a command line ------------------------------------------------
 TOKEN=""
@@ -288,7 +341,7 @@ fi
 
 # --- toolchain ------------------------------------------------------------------------------------
 BOOTSTRAP_ARGS=(--workstation --slug "$COLAB_PROJECT_SLUG")
-[ "$INSTALL_AGY" != "true" ] || BOOTSTRAP_ARGS+=(--install-agy)
+for _a in ${AGENTS_LIST[@]+"${AGENTS_LIST[@]}"}; do BOOTSTRAP_ARGS+=(--agent "$_a"); done
 timeout -k 30s 20m ssh "${COLAB_SSH[@]}" "$COLAB_HOST" bash -s -- "${BOOTSTRAP_ARGS[@]}" \
   <"$SCRIPT_DIR/bootstrap.sh" || {
   echo "✗ could not set up the toolchain on Colab session $SESSION" >&2
