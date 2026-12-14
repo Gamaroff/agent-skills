@@ -5,18 +5,20 @@ type: task
 description: "Stop the security probe reading a closed name allow-list as rejects-every-input under a stock corpus: state the rule once for every sink, keep QA's cases file beside its run record, and record each control's case source."
 tags: [security-probe, finalise, qa-task, qa-story, probe-corpus]
 category: testing
-status: ready-for-review
+status: accepted
 priority: Medium
 created: 2026-12-14
 updated: 2026-12-14
+completed_date: 2026-12-14
 assignee:
 estimated_effort_hours: 8
 github_issue: 1076
+pr_number: 1077
 ---
 
 # Probe closed name allow-lists with their own cases
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.370.review.1.probe-closed-name-allow-lists.md` implemented 2026-12-14
 **GitHub Issue**: [#1076](https://github.com/Gamaroff/agent-skills/issues/1076)
 
@@ -315,11 +317,36 @@ None.
 ### Key Findings
 T370-CR-2 and T370-CR-3 are fixed. Open (low): T370-CR-4: with a symlinked repo root, an in-repo cases file is recorded as absolute. T370-CR-5: §3.3 does not say that `executed` counts (case, shell) runs.
 
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.370.qa.3.probe-closed-name-allow-lists.md`
+**Gate File**: `task.370.gate.3.probe-closed-name-allow-lists.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100
+**PR Review (5c)**: `task.370.pr-review.1.probe-closed-name-allow-lists.md` — ✅ APPROVE, 0 findings
+
+All Definition of Done criteria have been verified:
+
+✅ **Success Criteria:** 9/9 met (#7 graded from CI reading 1: SUCCESS @ `bb94fec827c3`)
+✅ **Tests & PR:** PR #1077 open; per-PR `test` lane green; 5c review APPROVE stands in for the review decision (none required on this repo)
+✅ **Documentation:** §3.3 of `probe-boundary-rule.md` states the rule once; four sites cite it; CHANGELOG cites task 370
+✅ **Security Review:** PASS — no secrets, no unsafe patterns; not a boundary (recorded decision)
+✅ **Compliance Review:** NOT_APPLICABLE — internal tooling, no personal, payment or health data
+
+**Carried (low, `recommendations.future`):** T370-CR-4 (symlinked repo root records an in-repo cases file as absolute), T370-CR-5 (§3.3 does not say `executed` counts (case, shell) runs).
+
+**Task marked as ACCEPTED on:** 2026-12-14
+
+**Detailed Verification Log:** See `task.370.dod.1.probe-closed-name-allow-lists.md` for complete verification evidence and timestamps.
 <!-- change-log-start -->
 ## Change Log
 
-| Date       | Version | Description   | Author      |
-| ---------- | ------- | ------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-14 | 1.0     | Initial draft — deferred from task.369 DoD (`task.369.colab-agent-cli-choice/deferrals.json`) | create-task |
 | 2026-12-14 | 1.1     | Review passed (8/10) — named `readRecord` as the record reader, moved the reason detail out of `computeVerdict` as `reason_detail`, tied the hash to `cases_sha256`, kept `cases_source` out of `controlKey`, replaced the unbounded performance criterion | review-task |
 | 2026-12-14 |         | Status → ready-for-development | review-task |
@@ -329,6 +356,7 @@ T370-CR-2 and T370-CR-3 are fixed. Open (low): T370-CR-4: with a symlinked repo 
 | 2026-12-14 |         | QA gate CONCERNS (90/100) — 2 findings (1 medium, 1 low) | qa-task |
 | 2026-12-14 |         | QA findings fixed — T370-CR-2 (cases path always resolved), T370-CR-3 (count wording), 2 iterations | qa-fix |
 | 2026-12-14 |         | QA gate PASS (100/100) — 2 findings (low) | qa-task |
+| 2026-12-14 | 1.2 | DoD verified — accepted (PR #1077) | finalise |
 <!-- change-log-end -->
 
 ---
