@@ -366,16 +366,16 @@ None.
 
 ## QA Testing Results
 
-**QA Status**: CONCERNS
+**QA Status**: PASS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-14
-**Quality Score**: 80/100
-**Gate Decision**: CONCERNS
+**Quality Score**: 95/100
+**Gate Decision**: PASS
 
 ### QA Report
 
-- **Full Report**: [task.369.qa.5.colab-agent-cli-choice.md](./task.369.qa.5.colab-agent-cli-choice.md)
-- **Gate File**: [task.369.gate.5.colab-agent-cli-choice.yml](./task.369.gate.5.colab-agent-cli-choice.yml)
+- **Full Report**: [task.369.qa.6.colab-agent-cli-choice.md](./task.369.qa.6.colab-agent-cli-choice.md)
+- **Gate File**: [task.369.gate.6.colab-agent-cli-choice.yml](./task.369.gate.6.colab-agent-cli-choice.yml)
 
 ### Test Coverage Summary
 
@@ -386,7 +386,7 @@ None.
 
 ### Key Findings
 
-The three PR review findings are fixed, and `test:remote` is green at this head (9931 tests, 0 failed). Two MEDIUM findings remain: criteria 9 and 12 carry their evidence notes inside the criterion sentence, which criteria-drift reads as an unapproved rewording (T369-QA5-DRIFT-9, T369-QA5-DRIFT-12). One low cleanup is advisory (T369-QA5-CR-1).
+No open findings. Criteria 9 and 12 are back to their reviewed wording, with each evidence note on a continuation line (criteria-drift: appended, relaxes nothing). No shipped code changed since gate 5. The probe re-run passed 84 of 84 with nothing escaped. Four advisory future items are carried, including the live-VM check.
 
 ## Deferred Work
 
@@ -414,6 +414,7 @@ The three PR review findings are fixed, and `test:remote` is green at this head 
 | 2026-12-14 |         | PR review findings fixed — 3 of 3 (pr-review 1), 1 iteration; test:remote green after the colab-runner tests stopped assuming the checkout name | qa-fix |
 | 2026-12-14 |         | QA gate CONCERNS (80/100) — 2 medium findings (criteria 9 and 12 reworded without approval) | qa-task |
 | 2026-12-14 |         | QA findings fixed — 2 of 2 (gate 5), 1 iteration; criteria 9 and 12 back to their reviewed wording, evidence on continuation lines | qa-fix |
+| 2026-12-14 |         | QA gate PASS (95/100) — no open findings; criteria 9 and 12 read as appended evidence (gate 6, granted cycle) | qa-task |
 
 <!-- change-log-end -->
 
