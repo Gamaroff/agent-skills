@@ -296,24 +296,24 @@ None.
 
 ## QA Testing Results
 
-**QA Status**: CONCERNS
+**QA Status**: PASS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-14
-**Quality Score**: 90/100
-**Gate Decision**: CONCERNS
+**Quality Score**: 100/100
+**Gate Decision**: PASS
 
 ### QA Report
-- **Full Report**: [task.370.qa.2.probe-closed-name-allow-lists.md](./task.370.qa.2.probe-closed-name-allow-lists.md)
-- **Gate File**: [task.370.gate.2.probe-closed-name-allow-lists.yml](./task.370.gate.2.probe-closed-name-allow-lists.yml)
+- **Full Report**: [task.370.qa.3.probe-closed-name-allow-lists.md](./task.370.qa.3.probe-closed-name-allow-lists.md)
+- **Gate File**: [task.370.gate.3.probe-closed-name-allow-lists.yml](./task.370.gate.3.probe-closed-name-allow-lists.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 6 (task 370 tests); 357 in the probe suite; 9933 in ci:fast
+- **Tests Executed**: 7 (task 370 tests); 9933 in ci:fast
 - **Phases Verified**: 3/3
 - **Critical Issues**: 0
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-T370-CR-1 is fixed and mutation-proven. Open: T370-CR-2 (medium): a relative cases path outside the repository is recorded as if it were repo-relative. T370-CR-3 (low): §3.3 describes `cases_source.count` as cases run, but it is the size of the source.
+T370-CR-2 and T370-CR-3 are fixed. Open (low): T370-CR-4: with a symlinked repo root, an in-repo cases file is recorded as absolute. T370-CR-5: §3.3 does not say that `executed` counts (case, shell) runs.
 
 <!-- change-log-start -->
 ## Change Log
@@ -328,6 +328,7 @@ T370-CR-1 is fixed and mutation-proven. Open: T370-CR-2 (medium): a relative cas
 | 2026-12-14 |         | QA findings fixed — T370-CR-1 (cases path containment via isWithin), 1 iteration | qa-fix |
 | 2026-12-14 |         | QA gate CONCERNS (90/100) — 2 findings (1 medium, 1 low) | qa-task |
 | 2026-12-14 |         | QA findings fixed — T370-CR-2 (cases path always resolved), T370-CR-3 (count wording), 2 iterations | qa-fix |
+| 2026-12-14 |         | QA gate PASS (100/100) — 2 findings (low) | qa-task |
 <!-- change-log-end -->
 
 ---
