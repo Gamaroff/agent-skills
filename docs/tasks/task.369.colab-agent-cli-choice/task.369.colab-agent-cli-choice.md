@@ -84,7 +84,7 @@ Every name below was found with `git grep -n` on `develop` at `9dbb65220`.
 - **One agent table in `bootstrap.sh`**, the only place agent names are defined. A row has: name, default install command, binary name, auto-approve alias line (may be empty), schema version. A new `--list-agents` option prints the names and exits **before** the root check, so local scripts can validate a name without restating the list.
 - **`install_agent_cli <name>`** replaces `install_agy_cli`. Files per agent: `/etc/profile.d/colab-workstation-<name>.sh`, bashrc hook tagged `# colab-workstation-<name>`, stamp `bootstrap-<name>-v<N>.stamp`. For agy these are today's exact paths, so a warm VM stamped by the old code is still skipped. Test override: `COLAB_<NAME>_INSTALL_CMD` (upper-cased), so `COLAB_AGY_INSTALL_CMD` keeps working.
 - **bootstrap.sh flags.** `--agent <name>` is repeatable; `--install-agy` means `--agent agy`. An unknown name exits 2 before anything is installed.
-- **Config.** `colab.agents` is a string: `none` or a comma-separated list of table names. It is exported as `COLAB_AGENTS` (space-separated, empty for none), plus `COLAB_AGENTS_SOURCE=config|legacy|unset`. `installAgy: true` alone maps to `agents=agy` with source `legacy`. Setting both `agents` and `installAgy` exits 2 and names both keys. **The resolver checks only the shape** (a list, both keys set); it does not validate names. It is also sourced by `dev-down.sh`, `run.sh`, `ssh-config.sh` and `as-colabrunner.sh` (`git grep -n 'resolve-colab-config'`), and a typo in `colab.agents` must never stop `colab:down` from stopping the VM (review 1, owner decision 2026-12-14).
+- **Config.** `colab.agents` is a string: `none` or a comma-separated list of table names. It is exported as `COLAB_AGENTS` (space-separated, empty for none), plus `COLAB_AGENTS_SOURCE=config|legacy|unset`. `installAgy: true` alone maps to `agents=agy` with source `legacy`. Setting both `agents` and `installAgy` makes `dev-up.sh` exit 2 and names both keys. **The resolver records a bad shape and does not exit**: it reads both keys by allow-list (`none` or names separated by commas; `installAgy` true or false), sets `COLAB_AGENTS_SOURCE=invalid` and `COLAB_AGENTS_ERROR` for anything else, and does not validate names against the table; `dev-up.sh` alone refuses (QA fix cycles 1 and 2). It is also sourced by `dev-down.sh`, `run.sh`, `ssh-config.sh` and `as-colabrunner.sh` (`git grep -n 'resolve-colab-config'`), and a typo in `colab.agents` must never stop `colab:down` from stopping the VM (review 1, owner decision 2026-12-14).
 - **dev-up.sh flags.** `--agent <name>` is repeatable; the first one on the command line replaces the config value. `--agent none` installs nothing, and combining it with a name exits 2. `--install-agy` adds agy and `--no-install-agy` removes it, as today. **dev-up.sh is the one place names are validated**, config and flags alike, against `bootstrap.sh --list-agents`, before any ssh call.
 - **The question lives in `SKILL.md`.** The scripts stay non-interactive (they run over ssh and from `run.sh`). Before `dev-up.sh`, the skill runs `resolve-colab-config.sh --print`. When `COLAB_AGENTS_SOURCE=unset` and the user named no agent, it asks one multi-select question whose options come from `bootstrap.sh --list-agents`, then passes `--agent` flags and offers to save the answer as `colab.agents`. When unset and not asked (a direct script run), the default is none, as today.
 
@@ -141,7 +141,7 @@ None. The API stays stable:
 - agy's profile file, alias, bashrc hook and stamp keep their paths and contents, so a warm VM is not reinstalled.
 - Default with nothing configured is still "install no agent".
 
-The one new refusal: a config that sets **both** `colab.agents` and `colab.installAgy` exits 2. No such config exists today, because `agents` is new.
+The one new refusal: a config that sets **both** `colab.agents` and `colab.installAgy` makes `dev-up.sh` exit 2. No such config exists today, because `agents` is new.
 
 ---
 
@@ -268,7 +268,7 @@ A consumer with no `colab:` block, and one with `installAgy: true`, both behave 
 - [x] `--agent claude`, `--agent codex` and `--agent agy` each install their CLI and write the per-agent profile, hook and stamp (cases 1-3)
 - [x] claude's profile has no auto-approve alias; codex's has `codexd`; agy's is unchanged (cases 1-3)
 - [x] A VM stamped by the current code is not reinstalled (case 4)
-- [x] Unknown names, YAML lists, `none` with a name, and both config keys set each exit 2 before any ssh call (cases 6, 8, 9)
+- [x] Unknown names, YAML lists, `none` with a name, and both config keys set each exit 2 before any ssh call (cases 6, 8, 9, 11)
 - [x] An unknown name in `colab.agents` does not stop `dev-down.sh` or `resolve-colab-config.sh --print` (case 11)
 - [x] `skills/colab-workstation/SKILL.md`'s Start / Attach step says to run `resolve-colab-config.sh --print`, to ask one multi-select question only when `COLAB_AGENTS_SOURCE=unset` and the user named no agent, and to take the options from `bootstrap.sh --list-agents` (documentation criterion; case 12 holds that no agent names are typed in as options)
 
@@ -353,6 +353,8 @@ None.
 
 **QA fix cycle 1 (gate 1, three findings).** The design said the resolver exits 2 on a bad agent shape; QA found that stops `dev-down.sh`, which sources it (T369-CR-1). The resolver now records every bad agent setting (a list, names separated by spaces, both keys) as `COLAB_AGENTS_SOURCE=invalid` with `COLAB_AGENTS_ERROR`, and `dev-up.sh` alone refuses it with exit 2 before any ssh call, which is how names were already handled. A block list whose dashes sit at the key's own indent is now detected on both tiers (T369-CR-2), and `dev-up.sh` compares names by exact equality, so `--agent "claude codex"` is refused (T369-CR-3). Case 8 and case 11 now run over one shared list of seven bad shapes; case 6 adds three space-joined values. The same-indent check reads only a direct child of `colab:`, so an `agents:` inside a nested map is left alone (case 8). Five mutations each turned their case red and were restored: dev-up ignoring the recorded error (11), the resolver exiting on both keys (8, 11), the same-indent check disabled (8, awk only), the direct-child limit dropped (8), the substring name check restored (6). Decision: `dev-up.sh` refuses a bad agent setting even when `--agent` would replace it, so a broken config is fixed rather than masked. Superseded wording left for QA to re-map: § 3's "The resolver checks only the shape … exits 2" describes the design before this cycle; criterion "Unknown names, YAML lists … each exit 2 before any ssh call" still holds, but its list and both-keys evidence is now case 11, not case 8.
 
+**QA fix cycle 2 (gate 2, three findings; narrowing residue, move: consolidate).** Every MEDIUM on gates 1 and 2 named the resolver's agent-key reading, so cycle 2 replaced the deny cases with one allow-list instead of adding a fourth. `colab.agents` is `none` or names of `[A-Za-z0-9._-]` separated by commas, and `colab.installAgy` is true or false; anything else, a non-boolean `installAgy` included, is recorded as `invalid`, never exited on (T369-QA2-CR-1). One scan of the `colab:` block, `_colab_child_state`, replaces the block-list helper and reports `absent | empty | list | value | unscannable`. The awk tier's file-wide `__UNSUPPORTED__` now refuses only when an agent key is present, or when an anchored `colab:` or a merge key could bring one in (T369-QA2-CR-2). Where the tiers differ, awk refuses and python reads (case 8b). § 3 now says `dev-up.sh`, not the resolver, exits 2 (T369-QA2-DOC-1). Mutation-proved: `installAgy` exiting again (cases 8 and 11 red), the file-wide refusal restored (8b), the `unscannable` verdict dropped (8b), and the name allow-list off (8). Cycle 1's strict-reader and block-list mutations still go red.
+
 **Deferred work.** The live-VM integration check (§ 8) spends the owner's Colab compute units and was not run; it needs the owner's go-ahead, then `npm run colab:up -- --agent claude --agent codex` and a warm re-run, recorded in the QA report.
 
 ---
@@ -367,8 +369,8 @@ None.
 
 ### QA Report
 
-- **Full Report**: [task.369.qa.1.colab-agent-cli-choice.md](./task.369.qa.1.colab-agent-cli-choice.md)
-- **Gate File**: [task.369.gate.1.colab-agent-cli-choice.yml](./task.369.gate.1.colab-agent-cli-choice.yml)
+- **Full Report**: [task.369.qa.2.colab-agent-cli-choice.md](./task.369.qa.2.colab-agent-cli-choice.md)
+- **Gate File**: [task.369.gate.2.colab-agent-cli-choice.yml](./task.369.gate.2.colab-agent-cli-choice.yml)
 
 ### Test Coverage Summary
 
@@ -379,7 +381,7 @@ None.
 
 ### Key Findings
 
-Three reproduced findings, no high. T369-CR-1 (medium): a config-shape refusal in the resolver also stops `dev-down.sh`. T369-CR-2 (medium): the awk tier reads a same-indent YAML list as unset. T369-CR-3 (low): `dev-up.sh` lets one `--agent` value containing a space past its name check.
+Gate 1's CR-2 and CR-3 are fixed. CR-1 is partly fixed: a non-boolean `installAgy` still stops `dev-down.sh` (T369-QA2-CR-1, medium). New this cycle: on the awk tier, a YAML anchor anywhere in `skills-config.yaml` makes `dev-up.sh` refuse (T369-QA2-CR-2, medium). § 3 and one criterion's evidence describe the design before cycle 1 (T369-QA2-DOC-1, low). All twelve mutations turned a committed test red, so criterion 12 is met.
 
 ## Change Log
 
@@ -394,6 +396,8 @@ Three reproduced findings, no high. T369-CR-1 (medium): a config-shape refusal i
 | 2026-12-14 |         | Implemented — 12 files, 13 new tests | develop |
 | 2026-12-14 |         | QA gate CONCERNS (80/100) — 3 findings | qa-task |
 | 2026-12-14 |         | QA findings fixed — 3 of 3 (gate 1), 1 iteration | qa-fix |
+| 2026-12-14 |         | QA gate CONCERNS (80/100) — 3 findings | qa-task |
+| 2026-12-14 |         | QA findings fixed — 3 of 3 (gate 2), 1 iteration; agent keys read by one allow-list | qa-fix |
 
 <!-- change-log-end -->
 

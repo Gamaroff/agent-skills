@@ -133,7 +133,9 @@ bash .agents/skills/colab-workstation/scripts/dev-down.sh --force
 | Exit 2: `bootstrapHook escapes repository root` | `colab.bootstrapHook` uses `..`, absolute path, or external symlink | Point `colab.bootstrapHook` at a script inside the repository |
 | Exit 2: `unknown agent` (`dev-up.sh`) | A name in `--agent` or `colab.agents` that is not in the agent table | Use a name from `bootstrap.sh --list-agents` |
 | Exit 2: `colab.agents must be a comma-separated string` (`dev-up.sh`) | `colab.agents` written as a YAML list | Write `agents: claude,agy` (or `agents: none`) |
-| Exit 2: `colab.agents separates names with commas` (`dev-up.sh`) | `agents: claude codex` | Write `agents: claude,codex` |
+| Exit 2: `colab.agents takes none or agent names separated by commas` (`dev-up.sh`) | `agents: claude codex`, a trailing comma, or a character other than a letter, digit, `.`, `_` or `-` | Write `agents: claude,codex` |
 | Exit 2: `colab.agents and colab.installAgy are both set` (`dev-up.sh`) | Both keys in `skills-config.yaml` | Keep `agents` (add `agy` to it); remove `installAgy` |
+| Exit 2: `colab.installAgy must be true or false` (`dev-up.sh`) | `installAgy: maybe` | Write `agents: agy`, or remove `installAgy` |
+| Exit 2: `…cannot parse safely, so colab.agents and colab.installAgy cannot be read` (`dev-up.sh`) | No Python YAML module, and an anchor or merge key (`&x`, `<<:`) in the file beside an agent key | Install PyYAML, or write the file without anchors |
 | Exit 3 from `dev-down.sh` | Unsaved work in checkout or linked worktree | SSH into the VM, commit and push, or pass `--force` to discard |
 | Exit 75 from `run.sh` / `as-colabrunner.sh` | Another suite holds the VM lock | Wait for the running suite or omit `--session`/`--keep` for a separate VM |

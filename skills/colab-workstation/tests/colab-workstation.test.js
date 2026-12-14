@@ -214,7 +214,7 @@ describe("resolve-colab-config.sh", () => {
         name: "metachar bootstrapHook",
         yaml: "colab:\n  bootstrapHook: scripts/a$b.sh\n",
       },
-      { name: "non-boolean installAgy", yaml: "colab:\n  installAgy: maybe\n" },
+      // A non-boolean installAgy is an agent setting: recorded, not exited on (REFUSED_AGENT_SHAPES).
       {
         name: "invalid defaultRunScript",
         yaml: "colab:\n  defaultRunScript: test;whoami\n",
@@ -1421,9 +1421,14 @@ describe("agent CLI choice: colab.agents, --agent and the SKILL.md question (tas
       lines: ["agents:", "# a comment", "- claude"],
       err: /comma-separated string/,
     },
-    // Space-separated names would split into two names downstream.
-    { lines: ["agents: claude codex"], err: /separates names with commas/ },
+    // colab.agents is an allow-list: `none`, or names separated by commas. Space-separated names
+    // would split into two names downstream; the rest are other shapes outside the list.
+    { lines: ["agents: claude codex"], err: /names separated by commas/ },
+    { lines: ["agents: claude,"], err: /names separated by commas/ },
+    { lines: ["agents: claude;rm"], err: /names separated by commas/ },
     { lines: ["agents: claude", "installAgy: true"], err: /both set/ },
+    // colab.installAgy is true or false; anything else is a bad agent setting too (T369-QA2-CR-1).
+    { lines: ["installAgy: maybe"], err: /installAgy must be true or false/ },
   ];
 
   function writeConfig(repo, lines) {
@@ -1536,6 +1541,82 @@ describe("agent CLI choice: colab.agents, --agent and the SKILL.md question (tas
     for (const c of ok) {
       const cfg = parseKeyVal(resolvePrint(t, c.lines, "awk").stdout);
       assert.equal(cfg.COLAB_AGENTS_ERROR, "", JSON.stringify(c.lines));
+    }
+  });
+
+  // YAML the awk tier cannot read (an anchor, a merge key) is a bad agent setting only where an
+  // agent key could be in play (T369-QA2-CR-2). The tiers may differ only one way: where python
+  // reads a value, awk refuses; awk never reads "unset" where python reads an agent.
+  test("case 8b: YAML the awk tier cannot read refuses only where an agent key can be", (t) => {
+    function resolveRaw(yaml, tier) {
+      const base = mkTmpDir(t);
+      const repo = path.join(base, "repo-alpha");
+      initGitRepo(repo);
+      fs.writeFileSync(path.join(repo, "skills-config.yaml"), yaml);
+      const env = { ...process.env, HOME: base, SKILLS_CONFIG_FILE: "" };
+      env.AGENT_SKILLS_CONFIG_TIER = tier;
+      const res = runBash(
+        [path.join(SKILL_SCRIPTS, "resolve-colab-config.sh"), "--print"],
+        { cwd: repo, env },
+      );
+      assert.equal(
+        res.status,
+        0,
+        `${JSON.stringify(yaml)} on ${tier}: ${res.stderr}`,
+      );
+      return parseKeyVal(res.stdout);
+    }
+    const anchor = "base: &b\n  x: 1\n";
+    const cases = [
+      // An anchor elsewhere, no agent key: unset on both tiers.
+      {
+        yaml: `${anchor}colab:\n  session: s1\n`,
+        python: ["unset", ""],
+        awk: ["unset", ""],
+      },
+      {
+        yaml: `${anchor}other:\n  agents: x\n`,
+        python: ["unset", ""],
+        awk: ["unset", ""],
+      },
+      // An agent key beside the anchor: python reads it, awk refuses.
+      {
+        yaml: `${anchor}colab:\n  agents: claude\n`,
+        python: ["config", "claude"],
+        awk: ["invalid", ""],
+      },
+      {
+        yaml: `${anchor}colab:\n  installAgy: true\n`,
+        python: ["legacy", "agy"],
+        awk: ["invalid", ""],
+      },
+      // Shapes that could bring colab.agents in: an anchored colab:, a merge key in colab: or at the top.
+      {
+        yaml: "colab: &x\n  agents: claude\n",
+        python: ["config", "claude"],
+        awk: ["invalid", ""],
+      },
+      {
+        yaml: "base: &b\n  agents: claude\ncolab:\n  <<: *b\n",
+        python: ["config", "claude"],
+        awk: ["invalid", ""],
+      },
+      {
+        yaml: "base: &b\n  agents: claude\n<<: *b\n",
+        python: ["unset", ""],
+        awk: ["invalid", ""],
+      },
+    ];
+    for (const c of cases) {
+      for (const tier of ["python", "awk"]) {
+        const label = `${JSON.stringify(c.yaml)} on ${tier}`;
+        const cfg = resolveRaw(c.yaml, tier);
+        assert.equal(cfg.COLAB_AGENTS_SOURCE, c[tier][0], label);
+        assert.equal(cfg.COLAB_AGENTS, c[tier][1], label);
+        if (c[tier][0] === "invalid")
+          assert.match(cfg.COLAB_AGENTS_ERROR, /cannot parse safely/, label);
+        else assert.equal(cfg.COLAB_AGENTS_ERROR, "", label);
+      }
     }
   });
 

@@ -25,9 +25,11 @@
 #   COLAB_DEFAULT_RUN_SCRIPT
 #
 # Exits / returns 2 on any invalid identifier, unsafe config value, malformed skills-config.yaml,
-# or a bootstrapHook path that escapes COLAB_REPO_ROOT. A bad agent setting (colab.agents written
-# as a YAML list, a name list not separated by commas, both colab.agents and colab.installAgy set)
-# does NOT exit: it sets COLAB_AGENTS_ERROR and COLAB_AGENTS_SOURCE=invalid. Every colab script
+# or a bootstrapHook path that escapes COLAB_REPO_ROOT. A bad agent setting does NOT exit: it sets
+# COLAB_AGENTS_ERROR and COLAB_AGENTS_SOURCE=invalid. The agent keys are read by an allow-list:
+# colab.agents is `none` or agent names separated by commas, colab.installAgy is true or false, and
+# every other shape is a bad setting (a YAML list, names not separated by commas, both keys set, a
+# non-boolean installAgy, or YAML the awk tier cannot read where an agent key sits). Every colab script
 # sources this file, and an agent-setting mistake must not stop dev-down.sh from stopping the VM.
 # dev-up.sh refuses COLAB_AGENTS_ERROR, and checks the names against bootstrap.sh --list-agents.
 
@@ -93,24 +95,45 @@ _colab_validate_hook() {
   return 0
 }
 
-# True when FILE's top-level colab: block holds `agents:` with an empty value whose next content
-# line is a YAML list item (`- name`). The awk config tier reads that shape as an empty value when
-# the dashes sit at the key's own indent, which is valid YAML, so it is checked here on both tiers.
-_colab_agents_block_list() {
-  [ -f "$1" ] || return 1
-  awk '
+# _colab_child_state FILE KEY — how FILE's top-level colab: block holds the direct child KEY:
+#   absent       no colab.KEY line
+#   empty        `KEY:` with no value, and the next content line is not a list item
+#   list         `KEY:` with no value, then a YAML list item (`- name`), at any indent
+#   value        `KEY: something`
+#   unscannable  a shape this scan cannot follow: a colab: line carrying more than the key (an
+#                anchor, a flow map), or a merge key (`<<:`) at the top level or in the colab block,
+#                which could bring KEY in from elsewhere
+# The one scan of the colab: block that the agent keys use, on both reader tiers. The awk tier reads
+# `KEY:` then dashes at the key's own indent (valid YAML) as an empty value, and it refuses a whole
+# file that holds an anchor anywhere, so the resolver asks this scan where the key actually is.
+_colab_child_state() {
+  [ -f "$1" ] || { echo absent; return 0; }
+  awk -v key="$2" '
+    BEGIN { state = "absent" }
     /^[[:space:]]*(#|$)/ { next }
-    /^[^[:space:]]/ { in_colab = ($0 ~ /^colab:[[:space:]]*(#.*)?$/); want = 0; child = ""; next }
+    want { state = ($0 ~ /^[[:space:]]*-([[:space:]]|$)/) ? "list" : "empty"; want = 0 }
+    /^[^[:space:]]/ {
+      in_colab = 0
+      if ($0 ~ /^<<[[:space:]]*:/) bad = 1
+      else if ($0 ~ /^colab[[:space:]]*:/) {
+        if ($0 ~ /^colab:[[:space:]]*(#.*)?$/) { in_colab = 1; child = "" } else bad = 1
+      }
+      next
+    }
     !in_colab { next }
-    want { found = ($0 ~ /^[[:space:]]*-([[:space:]]|$)/); exit }
     {
       match($0, /^[[:space:]]+/)
       ind = substr($0, 1, RLENGTH)
       if (child == "") child = ind
     }
-    # Only a direct child of colab: is colab.agents; an agents: inside a nested map is not.
-    ind == child && /^[[:space:]]+agents:[[:space:]]*(#.*)?$/ { want = 1 }
-    END { exit(found ? 0 : 1) }
+    # Only a direct child of colab: is colab.KEY; a KEY: inside a nested map is not.
+    ind != child { next }
+    /^[[:space:]]+<<[[:space:]]*:/ { bad = 1; next }
+    $0 ~ ("^[[:space:]]+" key "[[:space:]]*:") {
+      if ($0 ~ ("^[[:space:]]+" key ":[[:space:]]*(#.*)?$")) want = 1
+      else state = "value"
+    }
+    END { if (want) state = "empty"; print (bad ? "unscannable" : state) }
   ' "$1"
 }
 
@@ -178,12 +201,18 @@ colab_resolve_config() {
         agents_error="colab.agents must be a comma-separated string (agents: claude,agy, or agents: none), not a YAML list"
         ;;
       __UNSUPPORTED__)
-        agents_error="skills-config.yaml uses YAML this reader cannot parse safely, so colab.agents cannot be read"
+        # The awk tier refuses the whole file when it holds YAML outside its subset (an anchor
+        # anywhere). That is a bad agent setting only when an agent key could be in play.
+        cfg_agents=""
+        if [ "$(_colab_child_state "$cfg_file" agents)" != absent ] \
+          || [ "$(_colab_child_state "$cfg_file" installAgy)" != absent ]; then
+          agents_error="skills-config.yaml uses YAML this reader cannot parse safely, so colab.agents and colab.installAgy cannot be read"
+        fi
         ;;
       "")
         # The awk tier reads a block list whose dashes sit at the key's own indent
         # (`agents:` then `- claude`, valid YAML) as an empty value. Look for it directly.
-        if _colab_agents_block_list "$cfg_file"; then
+        if [ "$(_colab_child_state "$cfg_file" agents)" = list ]; then
           agents_error="colab.agents must be a comma-separated string (agents: claude,agy, or agents: none), not a YAML list"
         fi
         ;;
@@ -197,24 +226,24 @@ colab_resolve_config() {
   COLAB_BOOTSTRAP_HOOK="${cfg_bootstrap_hook:-}"
   COLAB_DEFAULT_RUN_SCRIPT="${cfg_default_run:-ci:fast}"
 
-  # Normalize boolean colab.installAgy (PyYAML prints True/False, awk prints true/false).
-  if [ -z "$cfg_install_agy" ]; then
-    COLAB_INSTALL_AGY="false"
-  else
-    case "$(printf '%s' "$cfg_install_agy" | tr '[:upper:]' '[:lower:]')" in
-      true) COLAB_INSTALL_AGY="true" ;;
-      false) COLAB_INSTALL_AGY="false" ;;
-      *)
-        echo "✗ colab.installAgy must be true or false, got '$cfg_install_agy'" >&2
-        return 2
-        ;;
-    esac
-  fi
-
   # Which agent CLIs dev-up.sh installs: colab.agents, else the legacy colab.installAgy, else none.
-  # A bad setting is recorded, never exited on (see the header).
+  # Both keys are read by allow-list, and anything outside it is recorded, never exited on (see the
+  # header). colab.installAgy is true or false (PyYAML prints True/False, awk prints true/false).
+  COLAB_INSTALL_AGY="false"
+  case "$(printf '%s' "$cfg_install_agy" | tr '[:upper:]' '[:lower:]')" in
+    "" | false) ;;
+    true) COLAB_INSTALL_AGY="true" ;;
+    *) [ -n "$agents_error" ] || agents_error="colab.installAgy must be true or false, got '$cfg_install_agy'" ;;
+  esac
   if [ -z "$agents_error" ] && [ -n "$cfg_agents" ] && [ -n "$cfg_install_agy" ]; then
     agents_error="colab.agents and colab.installAgy are both set; keep colab.agents (add agy to it) and remove colab.installAgy"
+  fi
+  # colab.agents is `none`, or names of letters, digits, `.`, `_` and `-` separated by commas.
+  # COLAB_AGENTS is space-separated, so a name holding a space would become two names.
+  local name_re='[A-Za-z0-9._-]+'
+  if [ -z "$agents_error" ] && [ -n "$cfg_agents" ] && [ "$cfg_agents" != "none" ] \
+    && ! [[ "$cfg_agents" =~ ^[[:space:]]*${name_re}([[:space:]]*,[[:space:]]*${name_re})*[[:space:]]*$ ]]; then
+    agents_error="colab.agents takes none or agent names separated by commas (agents: claude,codex), got: $cfg_agents"
   fi
   COLAB_AGENTS=""
   if [ -n "$agents_error" ]; then
@@ -226,16 +255,7 @@ colab_resolve_config() {
       for agent in ${agent_list[@]+"${agent_list[@]}"}; do
         agent="${agent#"${agent%%[![:space:]]*}"}"
         agent="${agent%"${agent##*[![:space:]]}"}"
-        case "$agent" in
-          *[[:space:]]*)
-            # COLAB_AGENTS is space-separated, so a name holding a space would become two names.
-            agents_error="colab.agents separates names with commas (agents: claude,codex), got: $cfg_agents"
-            COLAB_AGENTS=""
-            COLAB_AGENTS_SOURCE="invalid"
-            break
-            ;;
-        esac
-        [ -z "$agent" ] || COLAB_AGENTS="${COLAB_AGENTS:+$COLAB_AGENTS }$agent"
+        COLAB_AGENTS="${COLAB_AGENTS:+$COLAB_AGENTS }$agent"
       done
     fi
   elif [ -n "$cfg_install_agy" ]; then
