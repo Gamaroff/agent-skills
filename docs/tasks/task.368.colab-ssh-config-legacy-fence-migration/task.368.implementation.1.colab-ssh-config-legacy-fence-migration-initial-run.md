@@ -35,10 +35,10 @@ Make `ssh-config.sh --apply` and `--remove` recognise and migrate the pre-task.3
 | 1. create-branch           | ✅ Done | Branch `feature/task.368.*` exists in git                              | Branch created at `ef2514632` | —                    | 2026-12-14T04:25Z |
 | 2. review-task             | ✅ Done | `task.368.review.{N}.{name}.md` exists (or skip logged)                | Score 8/10, READY TO IMPLEMENT; 3 Important fixed (dev-up.sh case, 2 more doc sites) | —                    | 2026-12-14T04:28Z |
 | 3. develop                 | ✅ Done | Task status == `Ready for Review`                                      | 1 iteration, inline; 6 new tests, 19 pass; mutation-proved | `.summaries/step-3-test-triage-1.json` not written (see Issues Log) | 2026-12-14T04:58Z |
-| 4. create-pr               | ⏳ Pending | PR URL; issue comment posted                                           |       | —                    |                 |
-| 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.368.qa.{N}.*.md`; `task.368.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
-| 7. finalise                | ⏳ Pending | `task.368.dod.{N}.*.md`; task `status: accepted`                       |       | —                    |                 |
-| 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
+| 4. create-pr               | ✅ Done | PR URL; issue comment posted                                           | PR #1072: https://github.com/Gamaroff/agent-skills/pull/1072 (no issue linked, so no comment) | —                    | 2026-12-14T04:59Z |
+| 5–6. qa-task / qa-fix loop | ✅ Done | `task.368.qa.{N}.*.md`; `task.368.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 2 gates (PASS 95, PASS 98); 1 qa-fix cycle; 5c APPROVE (conformance lens, 1 low note); PR comments posted | —                    | 2026-12-14T05:33Z |
+| 7. finalise                | ✅ Done | `task.368.dod.{N}.*.md`; task `status: accepted`                       | DoD 11/11 PASS; acceptance commit `34d5960bf`; CI reading 2 SUCCESS; canonical PR comment posted | —                    | 2026-12-14T05:55Z |
+| 8. commit-changes          | ✅ Done | All artifacts committed and pushed                                     | Implementation report committed and pushed (docs-only) | —                    | 2026-12-14T05:56Z |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
 >
@@ -73,6 +73,7 @@ Make `ssh-config.sh --apply` and `--remove` recognise and migrate the pre-task.3
 - Loop audit done inline, not by an Explore subagent: all task checkboxes `[x]`, status `ready-for-review`. No independent read.
 - CHANGELOG placement: new entry sits above the first release heading (`## [v0.75.1]`); checked by reading the file, not by the placement block (no `origin/develop` diff taken).
 - Fast gate (`npm run test:remote`, LAN server): exit 1, 9906 pass, 2 fail, 3 skipped.
+- Step 4: SCOPE_PATHS = the work-item dir, `CHANGELOG.md`, `docs/contributing`, `docs/runbooks`, `skills/colab-workstation` (+ `scripts`, `tests`). The untracked root file `2026-12-12-130729-develop-task-364.txt` was held out and restored. Two commits (`c655b5c98` code, `9268875da` docs); the report rode in the first. No leak. PR #1072 opened against develop, state OPEN. Post-PR poller subagent not dispatched; state read with `gh pr view`.
 
 ---
 
@@ -89,14 +90,49 @@ _Problems encountered and how they were resolved or escalated._
 
 _Track each QA review/fix cycle._
 
+### QA Cycle 1 — 2026-12-14
+**Gate Result**: PASS (95/100)
+**Issues Found**: 1 open LOW (T368-QA-1: the `malformed-markers` row in `colab-remote-dev.md` names only the current fence). Advisory: CR-1 (one generic malformed message), CR-3 (duplicated fence-count block).
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 1 of 5)
+
+#### qa-fix (5b)
+**Fixes Applied**: T368-QA-1, the `malformed-markers` row in `colab-remote-dev.md` now names the legacy fence. Probe population: 1 (CHANGELOG.md:30 already correct).
+**Commit**: `faacecbe7` (push deferred: documentation only, rides the next push)
+**Fast gate**: red, 9906 pass / 2 fail, the same two `tests/test-colab-runner.test.js` cases as the develop-step run (lock dir, run-directory name under `/work`). The PR's hosted `test` job passed on the same code, so the failures are specific to the LAN run. A second attempt was not spent: the fix is one Markdown row and the failing tests do not read it. Log kept: `.claude/state/qa-fix-gate-1-1797224647.log`.
+**Narrowing offer**: none (cycle 1). **Tracker comment**: skipped, no issue linked.
+
+### QA Cycle 2 — 2026-12-14
+**Gate Result**: PASS (98/100)
+**Issues Found**: 0 open. T368-QA-1 verified fixed. One advisory note (text inside a legacy fence is replaced, as for the current fence), recorded under `recommendations.future`.
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: APPROVE (`task.368.pr-review.1.legacy-fence-migration.md`; 1 low consistency note, `pr_number` is written by `/finalise`; open coverage 0)
+**Loop exit**: clean PASS, no open entry. Exit to 5c, then Step 7.
+**Action**: Proceeding to 5c. 5c returned APPROVE. Review report staged for the acceptance commit; no signal (no linked issue).
+
+### Step 7 — finalise — 2026-12-14
+
+- DoD: `task.368.dod.1.colab-ssh-config-legacy-fence-migration.md` — 11/11 criteria PASS, security PASS, compliance not applicable, docs PASS.
+- Security: the agent set `boundary: true` over the QA gates' `boundary: false`; the probe ran 28 cases, 0 reproduced, 0 escapes.
+- CI reading 1: SUCCESS @ `3f3334ef6138` (6 checks, hosted `test` 10m58s). CI reading 2: SUCCESS @ `34d5960bfa63` over 6 checks after 600s (the acceptance head).
+- The two LAN-only fast-gate failures (`tests/test-colab-runner.test.js`) did not recur on hosted CI at either head, which confirms they were specific to the LAN run.
+- Acceptance commit `34d5960bf` carried the 5c review report and the registry tick. Canonical PR comment posted. No linked tracker issue, so no tracker comment, close or board move.
+- Advisory follow-ups, not fixed: user text inside a legacy fence is replaced (docs could say "outside the fence"); the generic `malformed-markers` message does not name the legacy fence; the fence-count block is duplicated.
+
 ---
 
 ## Completion
 
-**Finished**: {populated at end}
-**Final Status**: {Completed / Failed / Escalated}
-**Branch**: {populated after Step 1}
-**PR**: {populated after Step 4}
-**QA Iterations**: {populated at end}
-**DoD Summary**: {populated after Step 7}
-**Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
+**Finished**: 2026-12-14T05:56Z
+**Final Status**: Completed
+**Branch**: `feature/task.368.colab-ssh-config-legacy-fence-migration`
+**PR**: #1072 — https://github.com/Gamaroff/agent-skills/pull/1072
+**QA Iterations**: 2 gates (PASS 95, PASS 98), 1 qa-fix cycle
+**DoD Summary**: `task.368.dod.1.colab-ssh-config-legacy-fence-migration.md` — ACCEPTED
+**Tracker debt**: none (no linked issue)
