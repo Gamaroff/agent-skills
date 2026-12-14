@@ -13,6 +13,7 @@ assignee: unassigned
 estimated_effort_hours: 8
 risk_level: Medium
 github_issue: 1074
+pr_number: 1075
 ---
 
 # Technical Task: Let colab-workstation install a choice of agent CLIs
@@ -279,10 +280,10 @@ A consumer with no `colab:` block, and one with `installAgy: true`, both behave 
 
 ### Code Quality
 
-- [ ] `npm run test:remote` passes (CI parity), and `CI=true` for the colab test file
+- [x] `npm run test:remote` passes (CI parity), and `CI=true` for the colab test file (evidence: QA-fix cycle 4, 2026-12-14 — `CI=true npm run test:remote` exit 0, 9931 tests, 0 failed, 3 skipped; `tests/test-colab-runner.test.js` 62/62 under `CI=true` in a checkout named `agent-skills` and one named `work`)
 - [x] `shellcheck` clean on the three changed scripts
 - [x] `python skills/create-skill/scripts/quick_validate.py skills/colab-workstation` passes
-- [ ] `npm run bundle:check` passes; every mutation in § 8 turned a test red, recorded in the QA report
+- [x] `npm run bundle:check` passes; every mutation in § 8 turned a test red, recorded in the QA report (evidence: QA report 2, criterion 12 — 130 skills, 0 problems; 12 of 12 mutations `covered`)
 
 ### Migration
 
@@ -408,6 +409,7 @@ Both gate-3 findings are fixed. A list or map `colab.installAgy` is now refused 
 | 2026-12-14 |         | QA gate CONCERNS (80/100) — 2 findings | qa-task |
 | 2026-12-14 |         | QA findings fixed — 2 of 2 (gate 3), 1 iteration; both agent keys read by one reader | qa-fix |
 | 2026-12-14 |         | QA gate PASS (100/100) — 2 low findings | qa-task |
+| 2026-12-14 |         | PR review findings fixed — 3 of 3 (pr-review 1), 1 iteration; test:remote green after the colab-runner tests stopped assuming the checkout name | qa-fix |
 
 <!-- change-log-end -->
 

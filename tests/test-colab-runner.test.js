@@ -34,6 +34,34 @@ test.before(async () => {
 });
 
 const REPO_ROOT = path.resolve(__dirname, "..");
+// The runner names its lock directory and run directory after the checkout's basename, so a test
+// that spelled `agent-skills` failed in any checkout named otherwise (CI parity runs in /work). The
+// slug comes from the runner's own sanitiser, not a copy of it.
+const PROJECT_SLUG = (() => {
+  const r = spawnSync(
+    "bash",
+    [
+      "-c",
+      'source "$1" >/dev/null 2>&1; _colab_sanitize_slug "$(basename -- "$2")"',
+      "slug",
+      path.join(
+        REPO_ROOT,
+        "skills",
+        "colab-workstation",
+        "scripts",
+        "resolve-colab-config.sh",
+      ),
+      fs.realpathSync(REPO_ROOT),
+    ],
+    { encoding: "utf8" },
+  );
+  const slug = r.stdout.trim();
+  if (r.status !== 0 || !slug) {
+    throw new Error(`could not derive the project slug: ${r.stderr}`);
+  }
+  return slug;
+})();
+const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const RUNNER = path.join(
   REPO_ROOT,
   "skills",
@@ -1292,7 +1320,7 @@ test("a session name has one lock per store file, however the file is given, and
     const r = runIn(world, ["--session", "mine", ...given], env);
     assert.equal(r.status, 0, r.stderr);
     return fs.readdirSync(
-      path.join(home, ".cache", "colab-workstation-agent-skills"),
+      path.join(home, ".cache", `colab-workstation-${PROJECT_SLUG}`),
     ).length;
   };
   assert.equal(locksAfter(`${root}/a.json`), 1);
@@ -1654,7 +1682,7 @@ test("the suite script runs npm in the synced tree as colabrunner, bounds its wo
   );
   fs.writeFileSync(path.join(tree, "package-lock.json"), "{}\n");
   const local = recorded.replaceAll(
-    /\/content\/agent-skills-test-[a-z0-9-]+/g,
+    new RegExp(`/content/${escapeRegExp(PROJECT_SLUG)}-test-[a-z0-9-]+`, "g"),
     tree,
   );
   assert.notEqual(local, recorded, "the script names the run directory");
