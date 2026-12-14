@@ -5107,15 +5107,18 @@ export const CLOSED_ALLOW_LIST_RULE =
  * (an unknown sink, which the run declines anyway). `bytes` are the cases
  * file's bytes exactly as read and parsed, so the hash is of what ran. The
  * hash is sha256 in lowercase hex, the form security-probe-plan.mjs records as
- * `cases_sha256`, so a record can be compared with its plan. `path` is relative
- * to `repoRoot` when the file is inside it, else the path as given.
+ * `cases_sha256`, so a record can be compared with its plan. `path` is always
+ * derived from the file as resolved against the cwd, the same way the CLI read
+ * it: relative to `repoRoot` when the file is inside it, else absolute. The
+ * caller's string is never recorded as given, so a relative path always means
+ * a file inside the repository (T370-CR-2).
  */
 export function casesSourceFor({ sink, casesFile, bytes, cases, repoRoot }) {
   if (typeof casesFile === "string" && casesFile !== "") {
-    let path = casesFile;
+    const file = resolve(casesFile);
+    let path = file;
     if (typeof repoRoot === "string" && repoRoot !== "") {
       const root = resolve(repoRoot);
-      const file = resolve(casesFile);
       // isWithin, never a bare startsWith("..") — an in-tree `..name/`
       // directory is inside the root and keeps its relative path (T370-CR-1).
       if (file !== root && isWithin(root, file)) path = relative(root, file);

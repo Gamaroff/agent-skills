@@ -296,24 +296,24 @@ None.
 
 ## QA Testing Results
 
-**QA Status**: PASS
+**QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-14
-**Quality Score**: 100/100
-**Gate Decision**: PASS
+**Quality Score**: 90/100
+**Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.370.qa.1.probe-closed-name-allow-lists.md](./task.370.qa.1.probe-closed-name-allow-lists.md)
-- **Gate File**: [task.370.gate.1.probe-closed-name-allow-lists.yml](./task.370.gate.1.probe-closed-name-allow-lists.yml)
+- **Full Report**: [task.370.qa.2.probe-closed-name-allow-lists.md](./task.370.qa.2.probe-closed-name-allow-lists.md)
+- **Gate File**: [task.370.gate.2.probe-closed-name-allow-lists.yml](./task.370.gate.2.probe-closed-name-allow-lists.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 5
+- **Tests Executed**: 6 (task 370 tests); 357 in the probe suite; 9933 in ci:fast
 - **Phases Verified**: 3/3
 - **Critical Issues**: 0
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-No critical issues. One low finding is still open: T370-CR-1. `casesSourceFor` keeps an absolute path for an in-repo `..name/` directory. Both § 8 mutation proofs are covered.
+T370-CR-1 is fixed and mutation-proven. Open: T370-CR-2 (medium): a relative cases path outside the repository is recorded as if it were repo-relative. T370-CR-3 (low): §3.3 describes `cases_source.count` as cases run, but it is the size of the source.
 
 <!-- change-log-start -->
 ## Change Log
@@ -326,6 +326,8 @@ No critical issues. One low finding is still open: T370-CR-1. `casesSourceFor` k
 | 2026-12-14 |         | Implemented — 9 authored files (+10 bundled copies), 5 tests | develop |
 | 2026-12-14 |         | QA gate PASS (100/100) — 1 finding (low) | qa-task |
 | 2026-12-14 |         | QA findings fixed — T370-CR-1 (cases path containment via isWithin), 1 iteration | qa-fix |
+| 2026-12-14 |         | QA gate CONCERNS (90/100) — 2 findings (1 medium, 1 low) | qa-task |
+| 2026-12-14 |         | QA findings fixed — T370-CR-2 (cases path always resolved), T370-CR-3 (count wording), 2 iterations | qa-fix |
 <!-- change-log-end -->
 
 ---

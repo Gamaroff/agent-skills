@@ -34,7 +34,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, relative, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 
@@ -11267,6 +11267,19 @@ test("cases source: a cases-file run records its path, the sha256 of the bytes i
       join(dir, "repo-sibling", "x.json"),
     );
     assert.equal(at(root), root);
+    // T370-CR-2: a RELATIVE path that resolves outside the root is recorded
+    // resolved and absolute, never as the caller's string, which would read
+    // like a repo-relative path. With no root the path is absolute too.
+    const outsideRel = relative(
+      process.cwd(),
+      join(dir, "elsewhere", "x.json"),
+    );
+    assert.ok(!isAbsolute(outsideRel));
+    assert.equal(at(outsideRel), join(dir, "elsewhere", "x.json"));
+    assert.equal(
+      casesSourceFor({ casesFile: outsideRel, bytes, cases }).path,
+      join(dir, "elsewhere", "x.json"),
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
