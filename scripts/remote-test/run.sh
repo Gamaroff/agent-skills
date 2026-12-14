@@ -198,7 +198,7 @@ if [ "$UNLOCK" = 1 ]; then
   case "$STATUS" in
     0) ;;
     30) echo "  nothing to unlock for this branch." >&2 ;;
-    32) echo "✗ the lock was not removed. A live run's lock is never removed: wait for it, then try again." >&2 ;;
+    32) echo "✗ the lock was not removed: it may belong to a live run. Wait for it, then try again." >&2 ;;
     33) echo "✗ the lock was not removed: its owner file cannot be read or is not valid, so it never goes stale. A run that is still syncing or building has no container to see, so first make sure nobody is testing this branch. Then remove it by hand: ssh $HOST \"chmod u+rwx ~/$RUN_DIR.lock && rm -rf ~/$RUN_DIR.lock\"" >&2 ;;
     *) echo "✗ --unlock failed (status $STATUS)" >&2 ;;
   esac
