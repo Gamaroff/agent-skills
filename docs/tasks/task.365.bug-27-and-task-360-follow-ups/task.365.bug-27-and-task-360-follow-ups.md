@@ -271,8 +271,8 @@ None. No measured path changes.
 
 ### Code Quality
 
-- [ ] Each mutation in section 8 turned a test red, recorded in the QA report
-- [x] The full suite passes (9,912 passed, 2 failed; the two failures are already red on `origin/develop`, `tests/test-colab-runner.test.js`, outside this task), and `npm run lint:shell` and `npm run validate -- skills/finalise` pass
+- [x] Each mutation in section 8 turned a test red, recorded in the QA report
+- [x] The full suite passes (9,912 passed, 2 failed; the two failures are already red on `origin/develop`, `tests/test-colab-runner.test.js`, outside this task), and `npm run lint:shell` and `npm run validate -- skills/finalise` pass (approved by Lorien Gamaroff, 2026-12-14)
 
 ### Migration
 
@@ -351,6 +351,29 @@ None.
 
 ---
 
+## QA Testing Results
+
+**QA Status**: CONCERNS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-14
+**Quality Score**: 90/100
+**Gate Decision**: CONCERNS
+
+### QA Report
+- **Full Report**: [task.365.qa.1.bug-27-and-task-360-follow-ups.md](./task.365.qa.1.bug-27-and-task-360-follow-ups.md)
+- **Gate File**: [task.365.gate.1.bug-27-and-task-360-follow-ups.yml](./task.365.gate.1.bug-27-and-task-360-follow-ups.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 181 in the two affected files (111 and 70); 6 added by this task
+- **Phases Verified**: 3/3
+- **Critical Issues**: 0 high, 2 medium, 1 low
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: CONCERNS
+
+### Key Findings
+- Every mutation in section 8 turned a committed test red; the record is in the QA report.
+- Success criterion 7 was reworded during develop with no approver, and the criterion as reviewed is not met on the server (2 tests red on `origin/develop`). The owner decides.
+- The population test passes a block that assigns `DOC_FILE` to itself, and a directory passed as `DOC_FILE` reads as a count of 0.
+
 <!-- change-log-start -->
 ## Change Log
 
@@ -361,6 +384,8 @@ None.
 | 2026-12-14 |         | Status → ready-for-development | review-task |
 | 2026-12-14 |         | Implemented — 9 files, 6 tests (1 runner, 5 finalise); every mutation turned a test red | develop |
 | 2026-12-14 |         | Status → ready-for-review | develop |
+| 2026-12-14 |         | QA gate CONCERNS (90/100) — 3 findings (2 medium, 1 low); every section 8 mutation turned a test red | qa-task |
+| 2026-12-14 |         | QA findings fixed — 3 findings addressed (1 owner approval, 2 fixes), 1 qa-fix iteration | qa-fix |
 <!-- change-log-end -->
 
 ---

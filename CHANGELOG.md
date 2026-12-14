@@ -9,10 +9,12 @@ All notable changes to this project will be documented in this file. Format foll
 - **Two `/finalise` blocks read `$DOC_FILE` without setting it (task 365).** Each fenced block is its
   own shell. The Step 0 `PRIOR_DOD` count read an empty path, so `grep -c` found nothing and the count
   was always 0: the reopened-work rule never applied, with no error. The Step 7.3 bug-mode Status
-  History call exited 2 (`--file is required`). Both blocks now bind the path, HALT on an empty or
-  unsubstituted value, and run the engine from `.agents/skills/finalise/references/`. The count also
-  prints one number: `grep -c … || echo 0` printed `0` twice on no match. A test finds every bash
-  block that reads `$DOC_FILE` and fails on one that does not set it.
+  History call exited 2 (`--file is required`). Both blocks now bind the path and HALT on an empty or
+  unsubstituted value; the Status History block also runs the engine from
+  `.agents/skills/finalise/references/`. The count prints one number (`grep -c … || echo 0` printed
+  `0` twice on no match) and HALTs on a directory or a failing `grep`, where `|| true` had printed
+  `PRIOR_DOD=0` at exit 0. A test finds every bash block that reads `$DOC_FILE` and fails on one that
+  does not bind it to a `{placeholder}` before the first read.
 
 ### Changed
 

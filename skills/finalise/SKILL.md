@@ -350,10 +350,12 @@ Before proceeding with manual DoD verification, check if QA reports and gate fil
    # unbound DOC_FILE reads empty, and an empty read here answered 0 whatever the document held (task.365).
    DOC_FILE="{the document path argument}"
    case "$DOC_FILE" in *'{'* | '') echo "HALT: DOC_FILE must be bound in this block (it is empty or still a placeholder)"; exit 1 ;; esac
-   [ -r "$DOC_FILE" ] || { echo "HALT: cannot read $DOC_FILE"; exit 1; }
+   [ -f "$DOC_FILE" ] && [ -r "$DOC_FILE" ] || { echo "HALT: cannot read $DOC_FILE"; exit 1; }
    # How many acceptance blocks does the body already contain? `grep -c` prints 0 and exits 1 when
-   # there are none, so `|| echo 0` printed a second 0 and the value was two lines.
-   PRIOR_DOD=$(grep -cE '^## Definition of Done.*(PASSED|✅)' "$DOC_FILE" || true)
+   # there are none, so `|| echo 0` printed a second 0 and the value was two lines. Only a status
+   # above 1 is a read error, and it HALTs: `|| true` swallowed it and printed a count of 0.
+   PRIOR_DOD=$(grep -cE '^## Definition of Done.*(PASSED|✅)' "$DOC_FILE"); GREP_RC=$?
+   [ "$GREP_RC" -le 1 ] || { echo "HALT: could not read $DOC_FILE (grep status $GREP_RC)"; exit 1; }
    echo "PRIOR_DOD=$PRIOR_DOD"
    ```
 

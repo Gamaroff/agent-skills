@@ -30,6 +30,7 @@ import {
   readdirSync,
   existsSync,
   mkdtempSync,
+  mkdirSync,
   writeFileSync,
   rmSync,
   chmodSync,
@@ -2158,8 +2159,17 @@ test("every bash block in finalise/SKILL.md that reads $DOC_FILE sets it first (
     readers.length > 0,
     "found no bash block that reads $DOC_FILE — the fence parser or the document changed",
   );
+  // BOUND is stricter than "a DOC_FILE= line exists" (QA cycle 1, T365-QA-2): the line must take a
+  // `{placeholder}` value, because `DOC_FILE="$DOC_FILE"` binds nothing in a fresh shell, and it must
+  // come before the first line that reads the variable, because a binding after the read is too late.
+  const isBinding = (l) => /^\s*DOC_FILE=["']?\{/.test(l);
+  const readsDocFile = (l) => /\$\{?DOC_FILE/.test(l);
   const unbound = readers
-    .filter((b) => !b.lines.some((l) => /^\s*DOC_FILE=/.test(l)))
+    .filter((b) => {
+      const bind = b.lines.findIndex(isBinding);
+      const read = b.lines.findIndex((l) => readsDocFile(l) && !isBinding(l));
+      return bind === -1 || bind > read;
+    })
     .map((b) => `the block opened at SKILL.md:${b.line}`);
   assert.deepEqual(
     unbound,
@@ -2173,6 +2183,12 @@ test("every bash block in finalise/SKILL.md that reads $DOC_FILE sets it first (
 function blockAround(needle) {
   const at = skill.indexOf(needle);
   assert.ok(at > -1, `the block holding ${needle} is present`);
+  // One needle, one block: a second occurrence would silently test the wrong block (CR-3).
+  assert.equal(
+    skill.indexOf(needle, at + 1),
+    -1,
+    `${needle} occurs more than once in SKILL.md`,
+  );
   const open = skill.lastIndexOf("```bash", at);
   const start = skill.indexOf("\n", open) + 1;
   const end = skill.indexOf("```", at);
@@ -2236,6 +2252,29 @@ for (const shell of SHELLS) {
       assert.equal(gone.status, 1);
       assert.match(gone.stdout, /HALT: cannot read /);
       assert.doesNotMatch(gone.stdout, /^PRIOR_DOD=/m);
+      // T365-QA-3: a directory is readable (`-r`) and grep -c on it exits 2 with no count, which
+      // `|| true` once turned into `PRIOR_DOD=0` at exit 0. It must HALT and print no count.
+      const asDir = runBlock(block, { DOCF: dir });
+      assert.equal(asDir.status, 1, `a directory must halt: ${asDir.stdout}`);
+      assert.match(asDir.stdout, /HALT: (cannot|could not) read /);
+      assert.doesNotMatch(asDir.stdout, /^PRIOR_DOD=/m);
+      // The status check on its own: a readable regular file whose grep fails (a stub that exits 2)
+      // must HALT, not print a count. No file-type guard can see this case.
+      const stub = path.join(dir, "stub-bin");
+      mkdirSync(stub);
+      writeFileSync(path.join(stub, "grep"), "#!/bin/sh\nexit 2\n");
+      chmodSync(path.join(stub, "grep"), 0o755);
+      const broken = runBlock(block, {
+        DOCF: one,
+        PATH: `${stub}:${process.env.PATH}`,
+      });
+      assert.equal(
+        broken.status,
+        1,
+        `a failing grep must halt: ${broken.stdout}`,
+      );
+      assert.match(broken.stdout, /HALT: could not read .*grep status 2/);
+      assert.doesNotMatch(broken.stdout, /^PRIOR_DOD=/m);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
