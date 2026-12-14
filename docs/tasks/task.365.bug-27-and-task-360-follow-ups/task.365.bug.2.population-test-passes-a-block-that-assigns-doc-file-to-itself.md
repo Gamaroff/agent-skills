@@ -4,7 +4,7 @@
 **Bug ID**: TASK-365-BUG-2
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer (code review CR-1, reproduced by execution)
 **Date Found**: 2026-12-14
 
@@ -57,3 +57,4 @@ Make the test require the `DOC_FILE=` line to come before the first read, to tak
 | ---------- | ------------ | ---------- | ------------------------------------------ |
 | 2026-12-14 | New          | qa-task    | Filed from QA cycle 1 (CR-1)               |
 | 2026-12-14 | Ready for QA | qa-fix     | Population test now requires a placeholder binding before the first read |
+| 2026-12-14 | Closed | qa-task | Verified by task.365.qa.2.bug-27-and-task-360-follow-ups.md |

@@ -353,26 +353,24 @@ None.
 
 ## QA Testing Results
 
-**QA Status**: CONCERNS
+**QA Status**: PASS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-14
-**Quality Score**: 90/100
-**Gate Decision**: CONCERNS
+**Quality Score**: 95/100
+**Gate Decision**: PASS
 
 ### QA Report
-- **Full Report**: [task.365.qa.1.bug-27-and-task-360-follow-ups.md](./task.365.qa.1.bug-27-and-task-360-follow-ups.md)
-- **Gate File**: [task.365.gate.1.bug-27-and-task-360-follow-ups.yml](./task.365.gate.1.bug-27-and-task-360-follow-ups.yml)
+- **Full Report**: [task.365.qa.2.bug-27-and-task-360-follow-ups.md](./task.365.qa.2.bug-27-and-task-360-follow-ups.md)
+- **Gate File**: [task.365.gate.2.bug-27-and-task-360-follow-ups.yml](./task.365.gate.2.bug-27-and-task-360-follow-ups.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 181 in the two affected files (111 and 70); 6 added by this task
+- **Tests Executed**: 9,917 on the server (9,912 pass, 2 fail: the colab tests, red on `develop` too, bug 28)
 - **Phases Verified**: 3/3
-- **Critical Issues**: 0 high, 2 medium, 1 low
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: CONCERNS
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-- Every mutation in section 8 turned a committed test red; the record is in the QA report.
-- Success criterion 7 was reworded during develop with no approver, and the criterion as reviewed is not met on the server (2 tests red on `origin/develop`). The owner decides.
-- The population test passes a block that assigns `DOC_FILE` to itself, and a directory passed as `DOC_FILE` reads as a count of 0.
+No gating findings. The three cycle-1 findings are closed. One advisory cleanup (CR-1, low) is recorded in the gate.
 
 <!-- change-log-start -->
 ## Change Log
@@ -386,6 +384,7 @@ None.
 | 2026-12-14 |         | Status → ready-for-review | develop |
 | 2026-12-14 |         | QA gate CONCERNS (90/100) — 3 findings (2 medium, 1 low); every section 8 mutation turned a test red | qa-task |
 | 2026-12-14 |         | QA findings fixed — 3 findings addressed (1 owner approval, 2 fixes), 1 qa-fix iteration | qa-fix |
+| 2026-12-14 |         | QA gate PASS (95/100) — 0 findings; the three cycle-1 findings closed; the 2 red colab tests are bug 28 | qa-task |
 <!-- change-log-end -->
 
 ---

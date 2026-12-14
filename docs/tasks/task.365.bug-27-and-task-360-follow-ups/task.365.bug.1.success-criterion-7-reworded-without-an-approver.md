@@ -4,7 +4,7 @@
 **Bug ID**: TASK-365-BUG-1
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-14
 
@@ -66,3 +66,4 @@ Never edit the criterion back without the owner: the remedy belongs to them.
 | ---------- | ------------ | ---------- | ------------------------------------------------- |
 | 2026-12-14 | New          | qa-task    | Filed from QA cycle 1                             |
 | 2026-12-14 | Ready for QA | qa-fix     | Owner approved the wording by name (option 2)     |
+| 2026-12-14 | Closed | qa-task | Verified by task.365.qa.2.bug-27-and-task-360-follow-ups.md |

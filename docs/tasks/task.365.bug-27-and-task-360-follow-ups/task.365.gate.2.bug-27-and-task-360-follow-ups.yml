@@ -1,0 +1,81 @@
+schema: 2
+task: 'task.365.bug-27-and-task-360-follow-ups'
+task_title: 'Close the follow-ups from bug 27 and task 360'
+gate: PASS
+status_reason: 'All three cycle-1 findings are closed and mutation-proved: the owner approved criterion 7 by name, and the population test and the PRIOR_DOD block were fixed. The refute pass over the whole branch diff found one advisory cleanup. The only red tests on the server are the two pre-existing colab tests, filed as bug 28.'
+reviewer: 'QA Engineer'
+head: '62ac735db5a40c09c94ce5d2a17ef051195b20d2'
+updated: '2026-12-14T10:34:27Z'
+
+top_issues: []
+
+waiver:
+  active: false
+
+quality_score: 95
+
+bug_resolution:
+  bugs_fixed: 2
+  bugs_remaining: 0
+  fix_date: '2026-12-14'
+  total_iterations: 1
+  verification_method: 'Three mutations (binding moved, self-assignment, status check dropped) each turned committed tests red; fence probe rejects the directory case; server suite at its baseline'
+
+evidence:
+  tests_reviewed: 6
+  phases_verified: '3/3'
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 10
+    escaped: 0
+    boundary: true
+    boundary_signals: ['never']
+    notes: 'The PRIOR_DOD block is a fenced guard that HALTs on an empty, placeholder or unreadable DOC_FILE. The fence probe ran 5 cases under bash and zsh (3 hostile: empty, missing file, directory; 2 legitimate): executed 10, reproduced 0, escaped 0. The directory case that cycle 1 reproduced is now rejected.'
+  performance:
+    status: PASS
+    notes: 'No measured path changes; none expected.'
+  reliability:
+    status: PASS
+    notes: 'The PRIOR_DOD block HALTs on an unreadable file or a grep status above 1 instead of printing a count of 0. The runner holds its stop when git cannot list ignored files.'
+  maintainability:
+    status: PASS
+    notes: 'The population test now requires the DOC_FILE binding, taking a placeholder value, at or before the first read; blockAround asserts one match.'
+
+criteria_drift:
+  reason: drift
+  base: reviewed-blob
+  changed:
+    - id: '#7'
+      kind: reworded
+      approved: true
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'CR-1 (cycle 2, low, advisory): the bound predicate is textual, so a binding inside a never-taken branch would satisfy it. Add an executed-block test for a conditional binding. The reviewer named line 2174; the line is 2165 (anchor text-mismatch).'
+      refs: ['evals/shared/tests/finalise-bug-mode.test.mjs']
+      remedy: unverified
+    - action: 'CR-2 (carried from cycle 1): the population helper reads only bash and sh fences; add a fence-parity cross-check. Measured in cycle 1: 54 bash fences, 0 other-tagged fences read DOC_FILE, 0 tilde fences.'
+      refs: ['evals/shared/tests/finalise-bug-mode.test.mjs']
+      remedy: unverified
+    - action: 'CR-6 (carried from cycle 1): the 7.7 sentence cites QA T360-QA-6 as executed behaviour, and this task did not re-run it. Reproduce it once, or write "was observed in QA (T360-QA-6)".'
+      refs: ['skills/finalise/SKILL.md']
+      remedy: unverified
+    - action: 'CR-7 (carried from cycle 1): the stubbed git matches ls-files in any argument; narrow it to the --others --ignored form.'
+      refs: ['tests/test-remote-runner.test.js']
+      remedy: unverified
+    - action: 'The two failures in tests/test-colab-runner.test.js are red on origin/develop in the server container; filed as bug 28.'
+      refs: ['tests/test-colab-runner.test.js', 'docs/bugs/bug.28.colab-runner-tests-red-on-lan-server/bug.28.colab-runner-tests-red-on-lan-server.md']
+      provenance: pre-existing
+      remedy: unverified
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []
