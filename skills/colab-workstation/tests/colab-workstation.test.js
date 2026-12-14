@@ -1429,6 +1429,25 @@ describe("agent CLI choice: colab.agents, --agent and the SKILL.md question (tas
     { lines: ["agents: claude", "installAgy: true"], err: /both set/ },
     // colab.installAgy is true or false; anything else is a bad agent setting too (T369-QA2-CR-1).
     { lines: ["installAgy: maybe"], err: /installAgy must be true or false/ },
+    // A list or map installAgy read as absent through the lenient reader, so with agents: set the
+    // both-keys refusal was skipped, and the flow form read differently per tier (T369-QA3-CR-1).
+    { lines: ["installAgy: [true]"], err: /installAgy must be true or false/ },
+    {
+      lines: ["installAgy:", "  - true"],
+      err: /installAgy must be true or false/,
+    },
+    {
+      lines: ["installAgy:", "- true"],
+      err: /installAgy must be true or false/,
+    },
+    {
+      lines: ["installAgy:", "  a: b"],
+      err: /installAgy must be true or false/,
+    },
+    {
+      lines: ["agents: claude", "installAgy:", "  - true"],
+      err: /installAgy must be true or false/,
+    },
   ];
 
   function writeConfig(repo, lines) {

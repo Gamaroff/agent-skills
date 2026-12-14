@@ -137,6 +137,23 @@ _colab_child_state() {
   ' "$1"
 }
 
+# _colab_agent_key FILE KEY — the one reader of both agent keys (colab.agents, colab.installAgy).
+# Prints the scalar value, __LIST__ for a YAML list or map, __UNSUPPORTED__ when the awk tier refuses
+# the file, or nothing when the key is absent or empty. The strict reader, because the lenient one
+# reads a list or a map as "" (absent). A list comes back as __MAP__ on the python tier, but the awk
+# tier returns a flow list (`[claude, agy]`) as raw text and a block list whose dashes sit at the
+# key's own indent as "", so _colab_child_state is asked about an empty value.
+_colab_agent_key() {
+  local v
+  v=$(read_nested_config_key_strict colab "$2")
+  case "$v" in
+    __MAP__ | \[*) echo __LIST__ ;;
+    __UNSUPPORTED__) echo __UNSUPPORTED__ ;;
+    "") [ "$(_colab_child_state "$1" "$2")" != list ] || echo __LIST__ ;;
+    *) printf '%s\n' "$v" ;;
+  esac
+}
+
 colab_resolve_config() {
   local explicit_root="${1:-}" start_dir cfg_file cfg_status
   local cfg_session="" cfg_host="" cfg_remote_dir="" cfg_install_cmd=""
@@ -191,32 +208,23 @@ colab_resolve_config() {
     cfg_remote_dir=$(read_nested_config_key colab remoteDir)
     cfg_install_cmd=$(read_nested_config_key colab installCommand)
     cfg_bootstrap_hook=$(read_nested_config_key colab bootstrapHook)
-    cfg_install_agy=$(read_nested_config_key colab installAgy)
     cfg_default_run=$(read_nested_config_key colab defaultRunScript)
-    # The strict reader, because the lenient one reads a list as "" (unset). A list comes back as
-    # __MAP__ on the python tier, but the awk tier returns a flow list (`[claude, agy]`) as raw text.
-    cfg_agents=$(read_nested_config_key_strict colab agents)
-    case "$cfg_agents" in
-      __MAP__ | \[*)
-        agents_error="colab.agents must be a comma-separated string (agents: claude,agy, or agents: none), not a YAML list"
-        ;;
-      __UNSUPPORTED__)
-        # The awk tier refuses the whole file when it holds YAML outside its subset (an anchor
-        # anywhere). That is a bad agent setting only when an agent key could be in play.
-        cfg_agents=""
-        if [ "$(_colab_child_state "$cfg_file" agents)" != absent ] \
-          || [ "$(_colab_child_state "$cfg_file" installAgy)" != absent ]; then
-          agents_error="skills-config.yaml uses YAML this reader cannot parse safely, so colab.agents and colab.installAgy cannot be read"
-        fi
-        ;;
-      "")
-        # The awk tier reads a block list whose dashes sit at the key's own indent
-        # (`agents:` then `- claude`, valid YAML) as an empty value. Look for it directly.
-        if [ "$(_colab_child_state "$cfg_file" agents)" = list ]; then
-          agents_error="colab.agents must be a comma-separated string (agents: claude,agy, or agents: none), not a YAML list"
-        fi
-        ;;
-    esac
+    cfg_agents=$(_colab_agent_key "$cfg_file" agents)
+    cfg_install_agy=$(_colab_agent_key "$cfg_file" installAgy)
+    if [ "$cfg_agents" = __UNSUPPORTED__ ] || [ "$cfg_install_agy" = __UNSUPPORTED__ ]; then
+      # The awk tier refuses the whole file when it holds YAML outside its subset (an anchor
+      # anywhere). That is a bad agent setting only when an agent key could be in play.
+      cfg_agents="" cfg_install_agy=""
+      if [ "$(_colab_child_state "$cfg_file" agents)" != absent ] \
+        || [ "$(_colab_child_state "$cfg_file" installAgy)" != absent ]; then
+        agents_error="skills-config.yaml uses YAML this reader cannot parse safely, so colab.agents and colab.installAgy cannot be read"
+      fi
+    fi
+    if [ "$cfg_agents" = __LIST__ ]; then
+      agents_error="colab.agents must be a comma-separated string (agents: claude,agy, or agents: none), not a YAML list"
+    elif [ "$cfg_install_agy" = __LIST__ ]; then
+      agents_error="colab.installAgy must be true or false, not a YAML list or map"
+    fi
   fi
 
   COLAB_SESSION="${cfg_session:-$COLAB_PROJECT_SLUG}"

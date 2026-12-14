@@ -268,7 +268,7 @@ A consumer with no `colab:` block, and one with `installAgy: true`, both behave 
 - [x] `--agent claude`, `--agent codex` and `--agent agy` each install their CLI and write the per-agent profile, hook and stamp (cases 1-3)
 - [x] claude's profile has no auto-approve alias; codex's has `codexd`; agy's is unchanged (cases 1-3)
 - [x] A VM stamped by the current code is not reinstalled (case 4)
-- [x] Unknown names, YAML lists, `none` with a name, and both config keys set each exit 2 before any ssh call (cases 6, 8, 9, 11)
+- [x] Unknown names, YAML lists, `none` with a name, and both config keys set each exit 2 before any ssh call (cases 6, 8, 9)
 - [x] An unknown name in `colab.agents` does not stop `dev-down.sh` or `resolve-colab-config.sh --print` (case 11)
 - [x] `skills/colab-workstation/SKILL.md`'s Start / Attach step says to run `resolve-colab-config.sh --print`, to ask one multi-select question only when `COLAB_AGENTS_SOURCE=unset` and the user named no agent, and to take the options from `bootstrap.sh --list-agents` (documentation criterion; case 12 holds that no agent names are typed in as options)
 
@@ -355,6 +355,8 @@ None.
 
 **QA fix cycle 2 (gate 2, three findings; narrowing residue, move: consolidate).** Every MEDIUM on gates 1 and 2 named the resolver's agent-key reading, so cycle 2 replaced the deny cases with one allow-list instead of adding a fourth. `colab.agents` is `none` or names of `[A-Za-z0-9._-]` separated by commas, and `colab.installAgy` is true or false; anything else, a non-boolean `installAgy` included, is recorded as `invalid`, never exited on (T369-QA2-CR-1). One scan of the `colab:` block, `_colab_child_state`, replaces the block-list helper and reports `absent | empty | list | value | unscannable`. The awk tier's file-wide `__UNSUPPORTED__` now refuses only when an agent key is present, or when an anchored `colab:` or a merge key could bring one in (T369-QA2-CR-2). Where the tiers differ, awk refuses and python reads (case 8b). § 3 now says `dev-up.sh`, not the resolver, exits 2 (T369-QA2-DOC-1). Mutation-proved: `installAgy` exiting again (cases 8 and 11 red), the file-wide refusal restored (8b), the `unscannable` verdict dropped (8b), and the name allow-list off (8). Cycle 1's strict-reader and block-list mutations still go red.
 
+**QA fix cycle 3 (gate 3, two findings; repeat subject, move: consolidate).** Cycle 2 read `colab.agents` strictly but left `colab.installAgy` on the lenient reader. That reader returns nothing for a list or a map, so a list `installAgy` read as absent, and with `agents:` also set the both-keys refusal was skipped (T369-QA3-CR-1). One reader, `_colab_agent_key`, now serves both keys: it uses the strict reader, maps a list or map to `__LIST__`, and asks `_colab_child_state` about an empty value. A list or map `installAgy` is recorded as "must be true or false, not a YAML list or map", the same on both tiers. Case 8 and case 11 gained five shapes: flow list, block list (indented and same-indent), map, and `agents:` plus a list. Mutation-proved: reading `installAgy` with the lenient reader again turned cases 8 and 11 red. Criterion 4's evidence list is back to its reviewed text (T369-QA3-DRIFT-1). The list and both-keys parts of that criterion are also held by case 11, which runs dev-up.sh over the same refused shapes.
+
 **Deferred work.** The live-VM integration check (§ 8) spends the owner's Colab compute units and was not run; it needs the owner's go-ahead, then `npm run colab:up -- --agent claude --agent codex` and a warm re-run, recorded in the QA report.
 
 ---
@@ -369,19 +371,22 @@ None.
 
 ### QA Report
 
-- **Full Report**: [task.369.qa.2.colab-agent-cli-choice.md](./task.369.qa.2.colab-agent-cli-choice.md)
-- **Gate File**: [task.369.gate.2.colab-agent-cli-choice.yml](./task.369.gate.2.colab-agent-cli-choice.yml)
+- **Full Report**: [task.369.qa.3.colab-agent-cli-choice.md](./task.369.qa.3.colab-agent-cli-choice.md)
+- **Gate File**: [task.369.gate.3.colab-agent-cli-choice.yml](./task.369.gate.3.colab-agent-cli-choice.yml)
 
 ### Test Coverage Summary
 
-- **Tests Executed**: 73
+- **Tests Executed**: 95
 - **Phases Verified**: 5/5
 - **Critical Issues**: 0
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
 
-Gate 1's CR-2 and CR-3 are fixed. CR-1 is partly fixed: a non-boolean `installAgy` still stops `dev-down.sh` (T369-QA2-CR-1, medium). New this cycle: on the awk tier, a YAML anchor anywhere in `skills-config.yaml` makes `dev-up.sh` refuse (T369-QA2-CR-2, medium). § 3 and one criterion's evidence describe the design before cycle 1 (T369-QA2-DOC-1, low). All twelve mutations turned a committed test red, so criterion 12 is met.
+All three gate-2 findings are fixed. Two medium findings remain:
+
+- T369-QA3-CR-1: a list-valued `colab.installAgy` reads as absent, so the both-keys-set refusal is skipped. Reproduced on both tiers.
+- T369-QA3-DRIFT-1: criterion 4 was edited after review without an approver.
 
 ## Change Log
 
@@ -398,6 +403,8 @@ Gate 1's CR-2 and CR-3 are fixed. CR-1 is partly fixed: a non-boolean `installAg
 | 2026-12-14 |         | QA findings fixed — 3 of 3 (gate 1), 1 iteration | qa-fix |
 | 2026-12-14 |         | QA gate CONCERNS (80/100) — 3 findings | qa-task |
 | 2026-12-14 |         | QA findings fixed — 3 of 3 (gate 2), 1 iteration; agent keys read by one allow-list | qa-fix |
+| 2026-12-14 |         | QA gate CONCERNS (80/100) — 2 findings | qa-task |
+| 2026-12-14 |         | QA findings fixed — 2 of 2 (gate 3), 1 iteration; both agent keys read by one reader | qa-fix |
 
 <!-- change-log-end -->
 
