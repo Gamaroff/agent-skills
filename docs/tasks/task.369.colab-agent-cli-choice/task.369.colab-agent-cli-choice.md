@@ -364,27 +364,27 @@ None.
 
 ## QA Testing Results
 
-**QA Status**: PASS
+**QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-14
-**Quality Score**: 100/100
-**Gate Decision**: PASS
+**Quality Score**: 80/100
+**Gate Decision**: CONCERNS
 
 ### QA Report
 
-- **Full Report**: [task.369.qa.4.colab-agent-cli-choice.md](./task.369.qa.4.colab-agent-cli-choice.md)
-- **Gate File**: [task.369.gate.4.colab-agent-cli-choice.yml](./task.369.gate.4.colab-agent-cli-choice.yml)
+- **Full Report**: [task.369.qa.5.colab-agent-cli-choice.md](./task.369.qa.5.colab-agent-cli-choice.md)
+- **Gate File**: [task.369.gate.5.colab-agent-cli-choice.yml](./task.369.gate.5.colab-agent-cli-choice.yml)
 
 ### Test Coverage Summary
 
-- **Tests Executed**: 95
+- **Tests Executed**: 9931
 - **Phases Verified**: 5/5
 - **Critical Issues**: 0
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
 
-Both gate-3 findings are fixed. A list or map `colab.installAgy` is now refused on both reader tiers; case 8 holds it, mutation-proven. Two low findings remain, both on malformed YAML: a flow map gets a different error text on each tier (T369-QA4-CR-1), and a duplicated `agents:` key with dashes at the key indent is read on the awk tier while python exits 2 (T369-QA4-CR-2).
+The three PR review findings are fixed, and `test:remote` is green at this head (9931 tests, 0 failed). Two MEDIUM findings remain: criteria 9 and 12 carry their evidence notes inside the criterion sentence, which criteria-drift reads as an unapproved rewording (T369-QA5-DRIFT-9, T369-QA5-DRIFT-12). One low cleanup is advisory (T369-QA5-CR-1).
 
 ## Deferred Work
 
@@ -410,6 +410,7 @@ Both gate-3 findings are fixed. A list or map `colab.installAgy` is now refused 
 | 2026-12-14 |         | QA findings fixed — 2 of 2 (gate 3), 1 iteration; both agent keys read by one reader | qa-fix |
 | 2026-12-14 |         | QA gate PASS (100/100) — 2 low findings | qa-task |
 | 2026-12-14 |         | PR review findings fixed — 3 of 3 (pr-review 1), 1 iteration; test:remote green after the colab-runner tests stopped assuming the checkout name | qa-fix |
+| 2026-12-14 |         | QA gate CONCERNS (80/100) — 2 medium findings (criteria 9 and 12 reworded without approval) | qa-task |
 
 <!-- change-log-end -->
 
