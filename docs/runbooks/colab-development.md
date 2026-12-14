@@ -56,7 +56,7 @@ npm run colab:ssh-config -- --check   # verify it reads "configured"
 
 - Re-running `--apply` is idempotent.
 - Run `npm run colab:ssh-config -- --remove` to restore your original `~/.ssh/config`.
-- **Upgrading from before `task.367`:** If your `~/.ssh/config` has an older `# BEGIN agent-skills colab-dev` … `# END agent-skills colab-dev` block, delete those lines once before running `--apply` (the skill now uses `# BEGIN colab-workstation colab-dev`).
+- **Upgrading from before `task.367`:** An older `# BEGIN agent-skills colab-dev` … `# END agent-skills colab-dev` block is replaced by `--apply` (the skill now uses `# BEGIN colab-workstation colab-dev`). `--check` reports it as `legacy-fence`.
 
 ### Phase 2: Optional GitHub Push Token File (Laptop)
 

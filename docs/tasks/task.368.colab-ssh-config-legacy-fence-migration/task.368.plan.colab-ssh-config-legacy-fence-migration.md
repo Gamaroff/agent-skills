@@ -40,15 +40,19 @@ Teach `ssh-config.sh` one more fence shape. A legacy fence is treated as an outd
 
 Keep the existing guard: `write_config` stays atomic (temp file, `chmod 0600`, `mv`).
 
+8. In `skills/colab-workstation/scripts/dev-up.sh` (the `CHECK_STATE` `case`, lines ~400-405), change `absent:* | outdated:*)` to `absent:* | outdated:* | legacy-fence:*)`, so the connect line prints the `--apply` hint instead of "not set up". `--apply-ssh-config` (line 219) already calls `ssh-config.sh --apply` and needs no change.
+
 ### Phase 2: tests
 
 Fixtures are plain config files passed with `--config-file`, as in the existing tests at `colab-workstation.test.js:277`. Build the legacy block from `--print` output with the two fence lines rewritten, so the fixture tracks the real block. Assert on the whole file contents, not on a grep of the script.
 
 Control case: a fenceless `Host colab-dev` must still refuse; it shares the alias but not the marker.
 
+`dev-up.sh` case: `dev-up.sh` needs a live Colab session to reach its connect line, so the test either drives the existing fake-`colab` harness used by the `dev-up.sh` describe (`colab-workstation.test.js:643`) or, if that cannot reach the line, runs the `CHECK_STATE` `case` extracted from the script with a fixed `CHECK_OUT`. Assert on the printed connect line.
+
 ### Phase 3: docs
 
-Replace the sentence at `docs/runbooks/colab-development.md:59` and the note at `docs/contributing/colab-remote-dev.md:21` with one line: `--apply` replaces an older `# BEGIN agent-skills <alias>` block. Add the state to `SKILL.md`'s state list if it has one.
+Replace the sentence at `docs/runbooks/colab-development.md:59`, the note at `docs/contributing/colab-remote-dev.md:21`, the legacy-block clause in the troubleshooting row at `docs/contributing/colab-remote-dev.md:131`, and the one-time-migration note at `CHANGELOG.md:18` with one line each: `--apply` replaces an older `# BEGIN agent-skills <alias>` block. Add `legacy-fence` to `SKILL.md`'s exit-code table (beside the `unmanaged-host-conflict` row at line 120). Finish with the grep from the task's section 2: nothing outside `docs/tasks/` may still say to delete the block by hand.
 
 ## Key Patterns and References
 

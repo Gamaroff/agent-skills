@@ -18,7 +18,7 @@ This is not [`npm run test:colab`](./testing-colab.md), which tests your laptop'
 
    It adds one fenced block, `Host colab-dev` (`# BEGIN colab-workstation colab-dev`), at the **top** of `~/.ssh/config` and changes nothing else. `--remove` takes it out again and gives back the file you had. `--check` says whether it is there and current.
 
-   > **Upgrading from before `task.367`:** Older installs wrote `# BEGIN agent-skills colab-dev` / `# END agent-skills colab-dev`. Remove that old block once from `~/.ssh/config` (or run `npm run colab:ssh-config -- --remove` before pulling `task.367`), then run `npm run colab:ssh-config -- --apply`.
+   > **Upgrading from before `task.367`:** Older installs wrote `# BEGIN agent-skills colab-dev` / `# END agent-skills colab-dev`. `npm run colab:ssh-config -- --apply` replaces that block (`--check` calls it `legacy-fence`); nothing needs deleting by hand.
 
 Windows is not supported: Windows OpenSSH has no `ControlMaster`.
 
@@ -128,6 +128,6 @@ After the stop it closes this session's connection and removes its socket.
 | `ssh colab-dev` says "Connection closed"                   | The session is not running. `npm run colab:up`. `ssh -v colab-dev true` shows the reason.                        |
 | It hangs, or fails after the laptop slept                  | A dead connection holds the socket. `colab:up` clears it. By hand: `ssh -O exit colab-dev`, then delete the file `ssh -G colab-dev` prints as `controlpath`. Never delete `/tmp/cm-colab-*`: those belong to running `test:colab` jobs. |
 | `HTTP 429`                                                 | Too many connections on Colab's side, often a dead one. `colab ssh -s agent-skills --force` closes them all before connecting. |
-| `colab:ssh-config` says `unmanaged-host-conflict`          | Your config has its own `Host colab-dev` (or a legacy `# BEGIN agent-skills colab-dev` block from before `task.367`). Delete that stanza once and re-run `--apply`, or pass `--host` with another alias to every command. |
+| `colab:ssh-config` says `unmanaged-host-conflict`          | Your config has its own `Host colab-dev` outside any fence. Delete that stanza and re-run `--apply`, or pass `--host` with another alias to every command. (A legacy `# BEGIN agent-skills colab-dev` block is not this: `--apply` replaces it.) |
 | `colab:ssh-config` says `malformed-markers`                | A `# BEGIN colab-workstation …` or `# END colab-workstation …` line has lost its pair. Delete the broken lines by hand, then `--apply`. |
 | `colab:down` exits 3 and you do want to throw the work away | `npm run colab:down -- --force`.                                                                                |

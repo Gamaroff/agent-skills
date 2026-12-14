@@ -14,11 +14,21 @@ All notable changes to this project will be documented in this file. Format foll
   `tests/test-colab-workstation.test.js` to the skill scripts, updated contributor docs and runbooks
   to `.agents/skills/colab-workstation/scripts/as-colabrunner.sh`, and removed `scripts/colab/`
   (keeping `scripts/lib/sync-worktree.sh` for `scripts/remote-test/run.sh`).
-  **One-time `~/.ssh/config` migration:** contributors who ran `colab:ssh-config --apply` before
-  this change should delete the legacy `# BEGIN agent-skills colab-dev` … `# END agent-skills colab-dev`
-  block once before running `npm run colab:ssh-config -- --apply` (`# BEGIN colab-workstation colab-dev`).
+  **`~/.ssh/config` migration:** contributors who ran `colab:ssh-config --apply` before this change
+  have a legacy `# BEGIN agent-skills colab-dev` … `# END agent-skills colab-dev` block.
+  `npm run colab:ssh-config -- --apply` replaces it with `# BEGIN colab-workstation colab-dev`
+  (task 368); no manual delete is needed.
 
 ### Fixed
+
+- **`ssh-config.sh` migrates the pre-task.367 fence instead of refusing it (task 368).** A config
+  holding `# BEGIN agent-skills <alias>` … `# END agent-skills <alias>` read as the user's own
+  `Host <alias>`, so `--check` and `--apply` exited 2 with `unmanaged-host-conflict` and the first
+  `colab:up` after the upgrade failed at the SSH step. `--check` now reports `legacy-fence` (exit 1),
+  `--apply` replaces the old block with the `colab-workstation` fence and leaves every other line
+  unchanged, and `--remove` removes it. A legacy fence that does not pair, or sits beside a current
+  fence for the same alias, is `malformed-markers` and nothing is written; a fenceless `Host <alias>`
+  still refuses. `dev-up.sh` prints the `--apply` hint for a legacy fence.
 
 - **Two `test:remote` runs can no longer hold one lock (bug 27).** `lockctl.sh` took the lock with
   `mkdir`, trusting that only one caller can succeed. uutils coreutils' `mkdir` (Ubuntu 26.04: the LAN
