@@ -11250,6 +11250,23 @@ test("cases source: a cases-file run records its path, the sha256 of the bytes i
     });
     assert.equal(outside.path, outsidePath);
     assert.equal(outside.sha256, inside.sha256);
+    // T370-CR-1: containment is isWithin, not a bare startsWith(".."). Both
+    // sides of the boundary: an in-tree directory whose name begins `..` is
+    // inside and goes relative; a real parent escape and the root itself are
+    // not, and keep the path as given. casesSourceFor reads no file.
+    const root = join(dir, "repo");
+    const at = (p) =>
+      casesSourceFor({ casesFile: p, bytes, cases, repoRoot: root }).path;
+    assert.equal(
+      at(join(root, "..cases", "x.json")),
+      join("..cases", "x.json"),
+    );
+    assert.equal(at(join(root, "..", "x.json")), join(root, "..", "x.json"));
+    assert.equal(
+      at(join(dir, "repo-sibling", "x.json")),
+      join(dir, "repo-sibling", "x.json"),
+    );
+    assert.equal(at(root), root);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

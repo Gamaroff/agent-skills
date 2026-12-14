@@ -5115,8 +5115,11 @@ export function casesSourceFor({ sink, casesFile, bytes, cases, repoRoot }) {
   if (typeof casesFile === "string" && casesFile !== "") {
     let path = casesFile;
     if (typeof repoRoot === "string" && repoRoot !== "") {
-      const rel = relative(resolve(repoRoot), resolve(casesFile));
-      if (rel !== "" && !rel.startsWith("..") && !isAbsolute(rel)) path = rel;
+      const root = resolve(repoRoot);
+      const file = resolve(casesFile);
+      // isWithin, never a bare startsWith("..") — an in-tree `..name/`
+      // directory is inside the root and keeps its relative path (T370-CR-1).
+      if (file !== root && isWithin(root, file)) path = relative(root, file);
     }
     return {
       kind: "cases-file",

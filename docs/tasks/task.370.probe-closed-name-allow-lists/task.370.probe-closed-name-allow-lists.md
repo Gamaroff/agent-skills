@@ -294,6 +294,27 @@ None.
 
 ---
 
+## QA Testing Results
+
+**QA Status**: PASS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-14
+**Quality Score**: 100/100
+**Gate Decision**: PASS
+
+### QA Report
+- **Full Report**: [task.370.qa.1.probe-closed-name-allow-lists.md](./task.370.qa.1.probe-closed-name-allow-lists.md)
+- **Gate File**: [task.370.gate.1.probe-closed-name-allow-lists.yml](./task.370.gate.1.probe-closed-name-allow-lists.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 5
+- **Phases Verified**: 3/3
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+No critical issues. One low finding is still open: T370-CR-1. `casesSourceFor` keeps an absolute path for an in-repo `..name/` directory. Both § 8 mutation proofs are covered.
+
 <!-- change-log-start -->
 ## Change Log
 
@@ -303,6 +324,8 @@ None.
 | 2026-12-14 | 1.1     | Review passed (8/10) — named `readRecord` as the record reader, moved the reason detail out of `computeVerdict` as `reason_detail`, tied the hash to `cases_sha256`, kept `cases_source` out of `controlKey`, replaced the unbounded performance criterion | review-task |
 | 2026-12-14 |         | Status → ready-for-development | review-task |
 | 2026-12-14 |         | Implemented — 9 authored files (+10 bundled copies), 5 tests | develop |
+| 2026-12-14 |         | QA gate PASS (100/100) — 1 finding (low) | qa-task |
+| 2026-12-14 |         | QA findings fixed — T370-CR-1 (cases path containment via isWithin), 1 iteration | qa-fix |
 <!-- change-log-end -->
 
 ---
