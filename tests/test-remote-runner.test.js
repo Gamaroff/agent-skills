@@ -475,6 +475,58 @@ exit 0
   );
 });
 
+test("a failed git ls-files stops the run before any rsync, names the cause, and releases the lock (task.365)", (t) => {
+  // An empty exclude list is a valid answer; a failed command is not. Without the stop, the sync would
+  // run with no excludes and copy every ignored file to the shared server. The check lives in
+  // scripts/lib/sync-worktree.sh (task.363) and the runner ends on it; this holds the runner's side:
+  // the exit status, that rsync never ran, and that the lock taken before the sync is given back.
+  // The control is the test above: the same repo and stubs, without the failing git, sync and hand
+  // rsync an exclude file.
+  const { repo } = makeRepo(t);
+  const stubs = makeStubs(t);
+  const realGit = spawnSync("bash", ["-c", "command -v git"], {
+    encoding: "utf8",
+  }).stdout.trim();
+  assert.ok(realGit, "the real git must be found to pass other calls through");
+  fs.writeFileSync(
+    path.join(stubs.dir, "git"),
+    `#!/usr/bin/env bash
+printf 'git %s\\n' "$*" >>"${stubs.log}"
+case "$*" in *ls-files*) echo "fatal: stubbed ls-files failure" >&2; exit 128 ;; esac
+exec "${realGit}" "$@"
+`,
+    { mode: 0o755 },
+  );
+  const r = spawnSync("bash", [path.join(repo, "scripts/remote-test/run.sh")], {
+    cwd: repo,
+    encoding: "utf8",
+    env: { ...baseEnv(), PATH: `${stubs.dir}:${process.env.PATH}` },
+  });
+  const calls = fs.readFileSync(stubs.log, "utf8").split("\n").filter(Boolean);
+  assert.ok(
+    calls.some((c) => c.startsWith("git ") && c.includes("ls-files")),
+    `the stub must have been reached, or this test proves nothing; calls: ${calls.join(" | ")}`,
+  );
+  assert.equal(r.status, 1, r.stderr);
+  assert.match(r.stderr, /could not list the gitignored files/);
+  assert.deepEqual(
+    calls.filter((c) => c.startsWith("rsync")),
+    [],
+    "no rsync may run when the exclude list is not known",
+  );
+  const takeAt = calls.findIndex((c) => c.includes("bash -s -- take "));
+  const releaseAt = calls.findIndex((c) => c.includes("bash -s -- release "));
+  assert.ok(takeAt >= 0, "the lock is taken before the sync");
+  assert.ok(
+    releaseAt > takeAt,
+    `the lock taken before the sync must be released on this path; calls: ${calls.join(" | ")}`,
+  );
+  assert.ok(
+    !calls.some((c) => c.includes("container.sh")),
+    "no container may be started",
+  );
+});
+
 test("a container already holding the run's name stops the run before any sync", (t) => {
   const r = run(t, [], { STUB_CONTAINER: "abc123" });
   assert.equal(r.status, 1);

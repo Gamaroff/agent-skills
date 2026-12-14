@@ -1,0 +1,106 @@
+schema: 2
+task: 'task.365.bug-27-and-task-360-follow-ups'
+task_title: 'Close the follow-ups from bug 27 and task 360'
+gate: CONCERNS
+status_reason: 'The three phases are delivered and every section 8 mutation turned a test red. Two medium findings keep it from PASS: success criterion 7 was reworded during develop to fit the evidence (no approver), and the population test passes a block that assigns DOC_FILE to itself.'
+reviewer: 'QA Engineer'
+head: 'fb29e3ae3f392fc29b2c99ce6b039fa2134d7563'
+updated: '2026-12-14T08:55:37Z'
+
+top_issues:
+  - id: 'T365-QA-1'
+    severity: medium
+    file: 'docs/tasks/task.365.bug-27-and-task-360-follow-ups/task.365.bug-27-and-task-360-follow-ups.md'
+    finding: 'Success criterion 7 ("The full suite passes ...") gained a parenthesis stating 2 failed tests, with no approver. criteria-drift.js reports it reworded, approved false. The criterion as reviewed is not met on the server: 9,912 passed and 2 failed, the same 2 as on a clean origin/develop worktree (tests/test-colab-runner.test.js, outside this task).'
+    suggested_action: 'The owner restores the reviewed wording and records the two failures as a deferral or a bug, or approves the new wording by name. Do not edit the criterion back without the owner.'
+    suggested_owner: po
+    status: open
+    bug_ref: 'task.365.bug.1.success-criterion-7-reworded-without-an-approver.md'
+  - id: 'T365-QA-2'
+    severity: medium
+    file: 'evals/shared/tests/finalise-bug-mode.test.mjs'
+    finding: 'origin: code-review CR-1, reproduced by QA. The population test counts a block as bound when any line matches /^\s*DOC_FILE=/. Changing the PRIOR_DOD line to DOC_FILE="$DOC_FILE" keeps the test green (pass 1, fail 0) though the block is unbound in a fresh shell. Control: removing the line, or the 7.3 binding, turns it red. Reviewer severity medium, confidence medium, recorded unchanged.'
+    suggested_action: 'Require the DOC_FILE= line to come before the first read, to take a {placeholder} value rather than $DOC_FILE, and to be followed by the *{* HALT guard. Mutation-prove it with the self-assignment.'
+    suggested_owner: dev
+    status: open
+    bug_ref: 'task.365.bug.2.population-test-passes-a-block-that-assigns-doc-file-to-itself.md'
+  - id: 'T365-QA-3'
+    severity: low
+    file: 'skills/finalise/SKILL.md'
+    finding: 'origin: code-review CR-4, reproduced by QA through security-probe.mjs (fence form, run record task.365.qa.1.security.run.json). With DOC_FILE naming a directory, the PRIOR_DOD block prints PRIOR_DOD=0 and exits 0: [ -r ] is true for a directory and || true swallows grep exit 2. The empty and missing-file hostile cases are refused and the legitimate cases pass, so the control holds. Reviewer severity low, confidence medium, recorded unchanged.'
+    suggested_action: 'Test [ -f ] && [ -r ], and HALT on a grep status above 1 instead of || true. Add the directory case to the executed-block test.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 90
+
+evidence:
+  tests_reviewed: 6
+  phases_verified: '3/3'
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [2]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 10
+    escaped: 0
+    boundary: true
+    boundary_signals: ['never']
+    notes: 'The PRIOR_DOD block is a fenced bash guard that HALTs on an empty, placeholder or unreadable DOC_FILE, so it is a boundary under the runnable-prose rule. The fence-form probe ran 5 cases under bash and zsh (10 executed, 0 escaped): empty and missing file refused, a directory accepted (T365-QA-3), two legitimate documents accepted. The Step 7.3 block is covered by the committed executed-block tests, not by this probe. The criteria vocabulary signal "never" is the wording criterion about removed text, not an input gate.'
+  performance:
+    status: PASS
+    notes: 'No measured path changes; none expected.'
+  reliability:
+    status: PASS
+    notes: 'The runner holds its stop when git cannot list ignored files (no rsync, no container, lock released), proved by mutation.'
+  maintainability:
+    status: CONCERNS
+    notes: 'The population test has a false-pass form (T365-QA-2), and criterion 7 was reworded (T365-QA-1).'
+
+criteria_drift:
+  reason: drift
+  base: reviewed-blob
+  changed:
+    - id: '#7'
+      kind: reworded
+      approved: false
+
+recommendations:
+  immediate:
+    - action: 'Resolve T365-QA-1 with the owner: restore criterion 7 or approve the new wording by name.'
+      refs: ['docs/tasks/task.365.bug-27-and-task-360-follow-ups/task.365.bug-27-and-task-360-follow-ups.md']
+    - action: 'Fix T365-QA-2 and T365-QA-3 in the fix loop.'
+      refs: ['evals/shared/tests/finalise-bug-mode.test.mjs', 'skills/finalise/SKILL.md']
+  future:
+    - action: 'CR-2: the population helper reads only bash and sh fences; add a fence-parity cross-check and count every block that reads $DOC_FILE whatever its tag. Measured today: 54 bash fences, 0 other-tagged fences read DOC_FILE, 0 tilde fences, even parity, so this is hardening and not a current defect.'
+      refs: ['evals/shared/tests/finalise-bug-mode.test.mjs']
+      remedy: unverified
+    - action: 'CR-3: assert the blockAround needle occurs exactly once, or anchor on the Step 0 and Step 7.3 headings.'
+      refs: ['evals/shared/tests/finalise-bug-mode.test.mjs']
+      remedy: unverified
+    - action: 'CR-5: the CHANGELOG entry says both blocks run the engine from .agents/skills/finalise/references/; only the Step 7.3 block calls an engine. Verified by reading the entry and both blocks.'
+      refs: ['CHANGELOG.md']
+      remedy: unverified
+    - action: 'CR-6: the 7.7 sentence cites QA T360-QA-6 as executed behaviour, and this task did not re-run it. Reproduce it once, or write "was observed in QA (T360-QA-6)".'
+      refs: ['skills/finalise/SKILL.md']
+      remedy: unverified
+    - action: 'CR-7: the stubbed git matches ls-files in any argument; narrow it to the --others --ignored form so the failing call is the one the test names.'
+      refs: ['tests/test-remote-runner.test.js']
+      remedy: unverified
+    - action: 'The two failures in tests/test-colab-runner.test.js are red on origin/develop on the server; file a bug.'
+      refs: ['tests/test-colab-runner.test.js']
+      provenance: pre-existing
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions:
+    - 'T365-QA-1 resolved by the owner'
+    - 'T365-QA-2 and T365-QA-3 fixed and re-gated'

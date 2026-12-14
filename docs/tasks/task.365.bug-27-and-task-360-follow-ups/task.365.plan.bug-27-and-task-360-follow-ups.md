@@ -11,33 +11,23 @@ task-ref: task.365.bug-27-and-task-360-follow-ups.md
 
 ## Overview
 
-Write each failing test first, make the smallest change that turns it green, then correct the wording. Line numbers are from `694b58ab9`; find each place by its quoted text.
+Write each failing test first, make the smallest change that turns it green, then correct the wording (Phase 1 has no failing-first step: its check already exists, so its test is a characterization test, proven by mutation). Line numbers were re-read on 2026-12-14; find each place by its quoted text.
 
 ## Phase-by-Phase Implementation Guide
 
-### Phase 1: Stop on a failed exclude list
+### Phase 1: Hold the stop on a failed exclude list at the runner
 
 **Files to modify:**
-- `scripts/remote-test/run.sh`: the `ls-files` pipeline after `EXCLUDES=$(mktemp)`
 - `tests/test-remote-runner.test.js`: a new test beside "the exclude list drops a root-level ignored directory…"
 
-**Exact changes:**
-
-```bash
-# An empty list is a valid answer; a failed command is not. Without this check the sync runs with no
-# excludes and copies every ignored file to the shared server (task 365).
-git -C "$REPO_ROOT" ls-files -z --others --ignored --exclude-standard --directory | tr '\0' '\n' | sed 's#^#/#' >"$EXCLUDES" || {
-  echo "✗ could not list the ignored files, so the sync's exclude list is not known: nothing was synced" >&2
-  exit 1
-}
-```
-
-`pipefail` is already set at the top of the script, so the pipeline carries git's status. Do not test for an empty file: a clean checkout has no ignored files.
+**No change to `run.sh` or `scripts/lib/sync-worktree.sh`.** Task 363 (PR #1061) put the check there: `sync_worktree_to_remote` returns 1 with `✗ could not list the gitignored files, so nothing was sent` when `unsent_path_patterns` fails, and `run.sh` ends on it with `|| exit 1`. Do not add a second check to `run.sh`.
 
 **Test:** use `makeRepo` and `makeStubs`. Add a `git` stub to the stub directory that exits 128 when its arguments hold `ls-files` and runs the real git (by absolute path) otherwise. Assert:
-- status 1, and stderr names the exclude list
+- status 1, and stderr holds `could not list the gitignored files`
 - no line in the call log starts with `rsync`
 - the log holds a `bash -s -- release` call after the `take` call
+
+**Prove it holds.** The test is green on arrival, so do both mutations and put each back: remove the `|| { … return 1; }` after `unsent_path_patterns` in `sync-worktree.sh`, and remove the `|| exit 1` after `sync_worktree_to_remote` in `run.sh`. Each must turn the test red for the reason the assertions name (an `rsync` call in the log, or a status other than 1). A stub that fails the run earlier would also be red-free under the mutation, so run the existing control test with the same stub directory and confirm it stays green.
 
 ### Phase 2: Bind `DOC_FILE` in `/finalise`
 
@@ -86,7 +76,7 @@ Check that task 360's entry is still under `[Unreleased]` before editing it. A r
 
 ## Key Patterns and References
 
-- `cleanup()` in `run.sh` runs on every exit, releases the lock and deletes the exclude file. Add no second trap.
+- `cleanup()` in `run.sh` runs on every exit, releases the lock and deletes the exclude file (`SYNC_EXCLUDES`, set by `sync-worktree.sh`). Add no second trap.
 - `skills/finalise/SKILL.md` is a source file. Run `npm run bundle:check` after editing it anyway.
 - The HALT's words `is a bug report — re-run as /finalise --bug <path>` are asserted in two places in `finalise-bug-mode.test.mjs`. Keep them.
 

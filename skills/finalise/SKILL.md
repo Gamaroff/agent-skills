@@ -73,17 +73,18 @@ if [ -z "$DOC_KIND" ]; then
   # A bug report's filename is `bug.{N}.{name}.md`, `story.{P}.{E}.{S}.bug.{N}.{name}.md` or
   # `task.{id}.bug.{N}.{name}.md` — the `.bug.{N}.` segment is what a story/task file never has.
   if printf '%s' "$(basename "$DOC_FILE")" | grep -qE '(^|\.)bug\.[0-9]+\.'; then
-    echo "HALT: $(basename "$DOC_FILE") is a bug report — re-run as /finalise --bug $DOC_FILE (a story or task run can never finish on a bug report)"
+    echo "HALT: $(basename "$DOC_FILE") is a bug report — re-run as /finalise --bug $DOC_FILE (a story or task run writes statuses a bug report must not carry)"
     exit 1
   fi
 fi
 ```
 
 **`--bug` is opt-in, and a bug report without it is refused.** On a HALT from this block, stop: no
-agent has run and nothing is written. Re-run with the flag, as the message says. Such a run could never
-finish (task 360). Step 0b refuses a general bug's name in task mode. A story or task bug passes Step
-0b on its parent's gate and review: 7.2 would then write `status: accepted`, which is not a bug
-status, 6a would commit and push it, and only then would 7.7 refuse. `develop-bug` Step 7 Part A
+agent has run and nothing is written. Re-run with the flag, as the message says. Step 0b refuses a
+general bug's name in task mode. A story or task bug passes Step 0b on its parent's gate and review:
+7.2 would then write `status: accepted`, which is not a bug status, and 6a would commit and push it.
+7.7 refuses only when the run did not bind the parent's stem; a run that binds it passes that guard
+(T360-QA-6), so the refusal at the first block is the one that holds (task 360). `develop-bug` Step 7 Part A
 passes the flag. The HALT names the mode because every real bug run before task.125 took the "inline
 DoD fallback" and hand-wrote the same file (bug.13, bug.14 — obs #69): a mode a reader has to know
 about is a mode that does not get used.
@@ -345,9 +346,21 @@ Before proceeding with manual DoD verification, check if QA reports and gate fil
    is silently re-used as though it were this run's.
 
    ```bash
-   # How many acceptance blocks does the body already contain?
-   PRIOR_DOD=$(grep -cE '^## Definition of Done.*(PASSED|✅)' "$DOC_FILE" 2>/dev/null || echo 0)
+   # INPUT, substituted into THIS block: {the document path argument}. A block is its own shell, so an
+   # unbound DOC_FILE reads empty, and an empty read here answered 0 whatever the document held (task.365).
+   DOC_FILE="{the document path argument}"
+   case "$DOC_FILE" in *'{'* | '') echo "HALT: DOC_FILE must be bound in this block (it is empty or still a placeholder)"; exit 1 ;; esac
+   [ -f "$DOC_FILE" ] && [ -r "$DOC_FILE" ] || { echo "HALT: cannot read $DOC_FILE"; exit 1; }
+   # How many acceptance blocks does the body already contain? `grep -c` prints 0 and exits 1 when
+   # there are none, so `|| echo 0` printed a second 0 and the value was two lines. Only a status
+   # above 1 is a read error, and it HALTs: `|| true` swallowed it and printed a count of 0.
+   PRIOR_DOD=$(grep -cE '^## Definition of Done.*(PASSED|✅)' "$DOC_FILE"); GREP_RC=$?
+   [ "$GREP_RC" -le 1 ] || { echo "HALT: could not read $DOC_FILE (grep status $GREP_RC)"; exit 1; }
+   echo "PRIOR_DOD=$PRIOR_DOD"
    ```
+
+   The block prints the number, because a variable does not outlive its block: carry the printed
+   value into the next paragraph.
 
    If `PRIOR_DOD` is greater than zero **and** the document's current `status:` is not `accepted`
    (i.e. it was reopened), then:
@@ -2057,9 +2070,18 @@ If all DoD criteria are met, finalize the running summary, update the story/task
    `## Status History` row, written through the engine that exists for exactly this purpose:
 
    ```bash
-   node references/status-history.js --file "$DOC_FILE" \
-     --date "$(date -u +%Y-%m-%d)" --status "{the bug's current status, unchanged}" \
-     --changed-by finalise --notes "DoD verified — {bug-prefix}.dod.{N}.{name}.md"
+   # INPUTS, substituted into THIS block: the bug report path, the bug's current status and the DoD
+   # file's name. A block is its own shell, so an unbound DOC_FILE reads empty and the engine exits 2
+   # (`--file is required`); an unsubstituted status or note would be written as a literal row (task.365).
+   DOC_FILE="{the bug report path}"
+   BUG_STATUS="{the bug's current status, unchanged — as bug-doc.js reports it}"
+   DOD_NAME="{the DoD file name: {bug-prefix}.dod.{N}.{name}.md}"
+   case "$DOC_FILE|$BUG_STATUS|$DOD_NAME" in
+     *'{'* | '|'* | *'||'* | *'|') echo "HALT: DOC_FILE, BUG_STATUS and DOD_NAME must be bound in this block"; exit 1 ;;
+   esac
+   node .agents/skills/finalise/references/status-history.js --file "$DOC_FILE" \
+     --date "$(date -u +%Y-%m-%d)" --status "$BUG_STATUS" \
+     --changed-by finalise --notes "DoD verified — $DOD_NAME"
    ```
 
    The `--status` is the bug's **current** status, read back from `bug-doc.js` — this row records

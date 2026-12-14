@@ -30,6 +30,7 @@ import {
   readdirSync,
   existsSync,
   mkdtempSync,
+  mkdirSync,
   writeFileSync,
   rmSync,
   chmodSync,
@@ -2056,11 +2057,9 @@ for (const shell of SHELLS) {
 // block and refused while a placeholder survives (task.152 QA cycle 1, CR-5).
 function statusHistoryBlock() {
   const needle = 'BUG_STATUS="{';
-  const at = skill.indexOf(needle);
-  assert.ok(
-    at > skill.indexOf("### Step 8: Report Gaps"),
-    "8.3's bug-mode block is in Step 8",
-  );
+  // Searched from Step 8's heading: Step 7.3's block also binds BUG_STATUS (task.365).
+  const at = skill.indexOf(needle, skill.indexOf("### Step 8: Report Gaps"));
+  assert.ok(at > -1, "8.3's bug-mode block is in Step 8");
   const start = skill.lastIndexOf('DOC_FILE="{', at);
   const end = skill.indexOf("   ```", at);
   return skill
@@ -2120,6 +2119,202 @@ for (const shell of SHELLS) {
           `${missing} empty must halt`,
         );
       }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+}
+
+// task.365: every bash block in SKILL.md is its own shell, so a block that reads $DOC_FILE without
+// setting it reads an empty variable. Two did: the PRIOR_DOD count (silent: it answered 0 whatever the
+// document held, so the reopened-work rule never applied) and the Step 7.3 Status History call (loud:
+// the engine exited 2). The POPULATION is every fenced bash/sh block — fences may be indented, as they
+// are inside a numbered list — whose text reads `$DOC_FILE` or `${DOC_FILE`; BOUND means a line of the
+// same block starts with `DOC_FILE=`. The population is measured from the file, never listed by hand.
+function fencedShellBlocks(text) {
+  const blocks = [];
+  let open = null;
+  text.split("\n").forEach((line, i) => {
+    const fence = line.match(/^\s*```(\w*)\s*$/);
+    if (!fence) {
+      if (open) open.lines.push(line);
+      return;
+    }
+    if (open) {
+      blocks.push(open);
+      open = null;
+    } else {
+      open = { lang: fence[1], line: i + 1, lines: [] };
+    }
+  });
+  return blocks.filter((b) => b.lang === "bash" || b.lang === "sh");
+}
+
+test("every bash block in finalise/SKILL.md that reads $DOC_FILE sets it first (task.365)", () => {
+  const readers = fencedShellBlocks(skill).filter((b) =>
+    /\$\{?DOC_FILE/.test(b.lines.join("\n")),
+  );
+  // Non-vacuity: a change to the fences, or to this parser, must not make the test pass on nothing.
+  assert.ok(
+    readers.length > 0,
+    "found no bash block that reads $DOC_FILE — the fence parser or the document changed",
+  );
+  // BOUND is stricter than "a DOC_FILE= line exists" (QA cycle 1, T365-QA-2): the line must take a
+  // `{placeholder}` value, because `DOC_FILE="$DOC_FILE"` binds nothing in a fresh shell, and it must
+  // come before the first line that reads the variable, because a binding after the read is too late.
+  const isBinding = (l) => /^\s*DOC_FILE=["']?\{/.test(l);
+  const readsDocFile = (l) => /\$\{?DOC_FILE/.test(l);
+  const unbound = readers
+    .filter((b) => {
+      const bind = b.lines.findIndex(isBinding);
+      const read = b.lines.findIndex((l) => readsDocFile(l) && !isBinding(l));
+      return bind === -1 || bind > read;
+    })
+    .map((b) => `the block opened at SKILL.md:${b.line}`);
+  assert.deepEqual(
+    unbound,
+    [],
+    `each of these reads $DOC_FILE and never sets it (a block is its own shell): ${unbound.join("; ")}`,
+  );
+});
+
+// The two blocks task.365 binds are EXECUTED, each run under every shell in SHELLS, placeholders fed
+// through env, as 8.3's block above is.
+function blockAround(needle) {
+  const at = skill.indexOf(needle);
+  assert.ok(at > -1, `the block holding ${needle} is present`);
+  // One needle, one block: a second occurrence would silently test the wrong block (CR-3).
+  assert.equal(
+    skill.indexOf(needle, at + 1),
+    -1,
+    `${needle} occurs more than once in SKILL.md`,
+  );
+  const open = skill.lastIndexOf("```bash", at);
+  const start = skill.indexOf("\n", open) + 1;
+  const end = skill.indexOf("```", at);
+  assert.ok(open > -1 && end > at, `${needle} sits inside a fenced bash block`);
+  return skill
+    .slice(start, end)
+    .replace(/^ {3}/gm, "")
+    .replace(/DOC_FILE="\{[^\n]*\}"/, 'DOC_FILE="${DOCF-}"')
+    .replace(/BUG_STATUS="\{[^\n]*\}"/, 'BUG_STATUS="${ST-}"')
+    .replace(/DOD_NAME="\{[^\n]*\}"/, 'DOD_NAME="${DODN-}"');
+}
+
+for (const shell of SHELLS) {
+  const runBlock = (block, env) =>
+    spawnSync(shell, ["-s", "--"], {
+      input: block,
+      encoding: "utf8",
+      cwd: CONSUMER_ROOT,
+      env: { PATH: process.env.PATH, ...env },
+    });
+
+  test(`[${shell}] the PRIOR_DOD count block prints one number for a bound document, and HALTs on a placeholder, an empty value or an unreadable file (task.365)`, () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "finalise-priordod-"));
+    try {
+      const block = blockAround("PRIOR_DOD=$(");
+      const doc = (name, body) => {
+        const p = path.join(dir, name);
+        writeFileSync(p, body);
+        return p;
+      };
+      const none = doc("task.7.none.md", "# Task 7\n\n## Notes\n");
+      const one = doc(
+        "task.7.one.md",
+        "# Task 7\n\n## Definition of Done - PASSED ✅\n\nbody\n",
+      );
+      const two = doc(
+        "task.7.two.md",
+        "# Task 7\n\n## Definition of Done - PASSED ✅\n\n## Definition of Done — run 2 ✅\n",
+      );
+      for (const [file, want] of [
+        [none, "0"],
+        [one, "1"],
+        [two, "2"],
+      ]) {
+        const r = runBlock(block, { DOCF: file });
+        assert.equal(r.status, 0, r.stdout + r.stderr);
+        // ONE line, one number: `grep -c … || echo 0` printed `0` twice on no match.
+        assert.equal(
+          r.stdout.trim(),
+          `PRIOR_DOD=${want}`,
+          `${path.basename(file)} → ${JSON.stringify(r.stdout)}`,
+        );
+      }
+      for (const bad of ["{still a placeholder}", ""]) {
+        const r = runBlock(block, { DOCF: bad });
+        assert.equal(r.status, 1, `DOC_FILE=${JSON.stringify(bad)} must halt`);
+        assert.match(r.stdout, /DOC_FILE must be bound in this block/);
+        assert.doesNotMatch(r.stdout, /^PRIOR_DOD=/m);
+      }
+      const gone = runBlock(block, { DOCF: path.join(dir, "absent.md") });
+      assert.equal(gone.status, 1);
+      assert.match(gone.stdout, /HALT: cannot read /);
+      assert.doesNotMatch(gone.stdout, /^PRIOR_DOD=/m);
+      // T365-QA-3: a directory is readable (`-r`) and grep -c on it exits 2 with no count, which
+      // `|| true` once turned into `PRIOR_DOD=0` at exit 0. It must HALT and print no count.
+      const asDir = runBlock(block, { DOCF: dir });
+      assert.equal(asDir.status, 1, `a directory must halt: ${asDir.stdout}`);
+      assert.match(asDir.stdout, /HALT: (cannot|could not) read /);
+      assert.doesNotMatch(asDir.stdout, /^PRIOR_DOD=/m);
+      // The status check on its own: a readable regular file whose grep fails (a stub that exits 2)
+      // must HALT, not print a count. No file-type guard can see this case.
+      const stub = path.join(dir, "stub-bin");
+      mkdirSync(stub);
+      writeFileSync(path.join(stub, "grep"), "#!/bin/sh\nexit 2\n");
+      chmodSync(path.join(stub, "grep"), 0o755);
+      const broken = runBlock(block, {
+        DOCF: one,
+        PATH: `${stub}:${process.env.PATH}`,
+      });
+      assert.equal(
+        broken.status,
+        1,
+        `a failing grep must halt: ${broken.stdout}`,
+      );
+      assert.match(broken.stdout, /HALT: could not read .*grep status 2/);
+      assert.doesNotMatch(broken.stdout, /^PRIOR_DOD=/m);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test(`[${shell}] the Step 7.3 Status History block writes its row when bound, and HALTs on a placeholder or an empty value with the bug report unchanged (task.365)`, () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "finalise-73-"));
+    try {
+      const block = blockAround('--notes "DoD verified');
+      const bug = path.join(dir, "bug.14.x.md");
+      const original =
+        "# Bug 14\n\n## Status History\n\n| Date | Status | Changed By | Notes |\n| --- | --- | --- | --- |\n| 2026-09-20 | New | qa | filed |\n";
+      writeFileSync(bug, original);
+      const good = {
+        DOCF: bug,
+        ST: "in-progress",
+        DODN: "bug.14.dod.3.x.md",
+      };
+      for (const missing of Object.keys(good)) {
+        for (const bad of ["{still a placeholder}", ""]) {
+          const r = runBlock(block, { ...good, [missing]: bad });
+          assert.equal(
+            r.status,
+            1,
+            `${missing}=${JSON.stringify(bad)} must halt: ${r.stdout}${r.stderr}`,
+          );
+          assert.match(r.stdout, /must be bound in this block/);
+          assert.equal(
+            readFileSync(bug, "utf8"),
+            original,
+            `${missing}=${JSON.stringify(bad)} must change nothing`,
+          );
+        }
+      }
+      const ok = runBlock(block, good);
+      assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+      assert.match(
+        readFileSync(bug, "utf8"),
+        /\| In Progress \| finalise \| DoD verified — bug\.14\.dod\.3\.x\.md \|/,
+      );
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

@@ -4,7 +4,26 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+### Fixed
+
+- **Two `/finalise` blocks read `$DOC_FILE` without setting it (task 365).** Each fenced block is its
+  own shell. The Step 0 `PRIOR_DOD` count read an empty path, so `grep -c` found nothing and the count
+  was always 0: the reopened-work rule never applied, with no error. The Step 7.3 bug-mode Status
+  History call exited 2 (`--file is required`). Both blocks now bind the path and HALT on an empty or
+  unsubstituted value; the Status History block also runs the engine from
+  `.agents/skills/finalise/references/`. The count prints one number (`grep -c … || echo 0` printed
+  `0` twice on no match) and HALTs on a directory or a failing `grep`, where `|| true` had printed
+  `PRIOR_DOD=0` at exit 0. A test finds every bash block that reads `$DOC_FILE` and fails on one that
+  does not bind it to a `{placeholder}` before the first read.
+
 ### Changed
+
+- **Wording that said "never" now says what holds (task 365).** `--unlock` does not remove a lock it
+  reads as live, but a lock that changes hands in the few commands before the removal is removed
+  (bug 27). The exit 32 message says the lock "may belong to a live run". Both `--prune-images`
+  passages name the unreadable-lock refusal. The `/finalise` HALT and its `--bug` paragraph no longer
+  say such a run "can never finish". A characterization test holds the runner's stop when
+  `git ls-files` fails: exit 1, no `rsync`, the lock released.
 
 - **Dogfood `colab-workstation` skill in `agent-skills` and remove duplicated `scripts/colab/` (task 367).**
   Configured the `colab:` block in `skills-config.yaml` (`session: agent-skills`, `host: colab-dev`,
@@ -179,8 +198,8 @@ All notable changes to this project will be documented in this file. Format foll
 - **`/finalise` refuses a bug report run without `--bug` at its first block (task 360).** It used to
   print a hint and continue. A general bug then stopped at Step 0b with a usage message. A story or
   task bug passed Step 0b on its parent's gate and review: 7.2 wrote `status: accepted`, which is not
-  a bug status, 6a committed and pushed it, and only then did 7.7 refuse. Both now HALT with nothing
-  written.
+  a bug status, and 6a committed and pushed it. 7.7 refused only when the run did not bind the
+  parent's stem (T360-QA-6, task 365). Both now HALT with nothing written.
   Migration: re-run as `/finalise --bug <path>`, as the HALT says; `develop-bug` already does. Both
   `registry-tick.js` calls in Step 7.4 also HALT on an unsubstituted document path and on a non-zero
   engine exit. Before, either one left an empty payload that no table row covered.

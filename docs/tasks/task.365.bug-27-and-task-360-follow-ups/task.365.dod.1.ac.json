@@ -1,0 +1,193 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "1b75df2bcc1da0ccdd6d6ea5ffa8fda8cdbad911",
+  "dirty_paths": [
+    "docs/tasks/task.365.bug-27-and-task-360-follow-ups/task.365.bug-27-and-task-360-follow-ups.md",
+    "docs/tasks/task.365.bug-27-and-task-360-follow-ups/task.365.implementation.1.bug-27-and-task-360-follow-ups-initial-run.md",
+    "docs/tasks/task.365.bug-27-and-task-360-follow-ups/task.365.pr-review.1.bug-27-and-task-360-follow-ups.md"
+  ],
+  "document": "docs/tasks/task.365.bug-27-and-task-360-follow-ups/task.365.bug-27-and-task-360-follow-ups.md",
+  "result": {
+    "bytes": 8900,
+    "sha256": "8b51981e1ed35a8eb8007c3891ef7dca506005c4f68b5e4be2ce03b9bf51c873",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 10,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "a2396fa49126c35206b076c0d788f479c56c1a8127ba4b42de2955f8c165984a",
+      "status": "PASS",
+      "description": "Runner test: git ls-files fails -> exit 1, no rsync, lock released, message printed",
+      "code_citation": "scripts/remote-test/run.sh:201",
+      "test_citation": "tests/test-remote-runner.test.js:478",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Test at 478 asserts status 1 (l.510), stderr match 'could not list the gitignored files' (l.511), no rsync calls, and take/release of the lock. Runs in npm test via tests/*.test.js in test.yml. Mutation-proved in qa.1:97-98."
+    },
+    {
+      "id": "#2",
+      "text_hash": "8edd921c791136d1b65d0708f1594a2d6650871cee17d4e68b71572859d9889c",
+      "status": "PASS",
+      "description": "PRIOR_DOD block gives one number; 1, 0, and HALT on unreadable file",
+      "code_citation": "skills/finalise/SKILL.md:357",
+      "test_citation": "evals/shared/tests/finalise-bug-mode.test.mjs:2213",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Block binds DOC_FILE (l.351), HALTs on placeholder/empty (l.352), unreadable (l.353) and grep status above 1 (l.358). Test runs it under bash and zsh. Runs via evals/shared/tests/*.test.mjs in npm test."
+    },
+    {
+      "id": "#3",
+      "text_hash": "d01a5910612ebb66bbe600bc956734fbd6bb3b2c83940d106081cd182678697b",
+      "status": "PASS",
+      "description": "Both /finalise blocks HALT, changing nothing, on unsubstituted or empty DOC_FILE",
+      "code_citation": "skills/finalise/SKILL.md:352",
+      "test_citation": "evals/shared/tests/finalise-bug-mode.test.mjs:2283",
+      "members": [
+        {
+          "member": "PRIOR_DOD count block (Step 0)",
+          "evidence": "evals/shared/tests/finalise-bug-mode.test.mjs:2213",
+          "status": "PASS"
+        },
+        {
+          "member": "Step 7.3 Status History block",
+          "evidence": "evals/shared/tests/finalise-bug-mode.test.mjs:2283",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Status History block guard at SKILL.md:2079-2080 covers placeholder and empty values (leading '|' pattern). The test asserts the bug report is unchanged. Both blocks are executed under bash and zsh. PRIOR_DOD guard is SKILL.md:352."
+    },
+    {
+      "id": "#4",
+      "text_hash": "2fb9b76dca823f9798b37fc349c797c537d04f2a3d17a416adc862c7f262b00d",
+      "status": "PASS",
+      "description": "Test fails when a bash block reads $DOC_FILE unset, and when it finds no such block",
+      "code_citation": "evals/shared/tests/finalise-bug-mode.test.mjs:2153",
+      "test_citation": "evals/shared/tests/finalise-bug-mode.test.mjs:2153",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Population test measured from the file, with a non-vacuity assertion (readers.length > 0). Binding must be a {placeholder} line before the first read. Mutations A and B red in qa.2:104-105, and in qa.1:99-100."
+    },
+    {
+      "id": "#5",
+      "text_hash": "5fbe0854dafc752aa658d740fb55082ff1e18b8c9631779bb55e35a653d7e9cd",
+      "status": "PASS",
+      "description": "No performance change expected, none measured",
+      "code_citation": "docs/tasks/task.365.bug-27-and-task-360-follow-ups/task.365.qa.2.bug-27-and-task-360-follow-ups.md:134",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The cited QA line states 'No measured path changes.' The task's own section 8 'Performance Tests: None' (task doc line 256) says the same. The diff touches no performance path. Classified as a documentation criterion: it requires only that no performance change is stated or measured."
+    },
+    {
+      "id": "#6",
+      "text_hash": "23037b48233a2446319abcf28e1e1c1f7858721c116943f2d692963a001444aa",
+      "status": "PASS",
+      "description": "Each section-8 mutation turned a test red, recorded in the QA report",
+      "code_citation": "docs/tasks/task.365.bug-27-and-task-360-follow-ups/task.365.qa.1.bug-27-and-task-360-follow-ups.md:97",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "remove the || { ... return 1; } after unsent_path_patterns in sync-worktree.sh",
+          "evidence": "task.365.qa.1.bug-27-and-task-360-follow-ups.md:97 (test in tests/test-remote-runner.test.js red)",
+          "status": "PASS"
+        },
+        {
+          "member": "remove the || exit 1 after sync_worktree_to_remote in run.sh",
+          "evidence": "task.365.qa.1.bug-27-and-task-360-follow-ups.md:98 (same test red)",
+          "status": "PASS"
+        },
+        {
+          "member": "remove either DOC_FILE= line (PRIOR_DOD block and Step 7.3 block)",
+          "evidence": "task.365.qa.1.bug-27-and-task-360-follow-ups.md:99-100 (population test and executed-block tests, 3 red each); re-run qa.2:104",
+          "status": "PASS"
+        },
+        {
+          "member": "put back || echo 0",
+          "evidence": "task.365.qa.1.bug-27-and-task-360-follow-ups.md:101 (bash and zsh PRIOR_DOD tests, 2 red)",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "All four section-8 mutations have a committed record of the revert and the red test, in qa.1:97-101. qa.2:104-106 re-proves the cycle-1 code fixes (DOC_FILE binding order, DOC_FILE self-assignment, grep status check). Both QA reports are committed in the PR."
+    },
+    {
+      "id": "#7",
+      "text_hash": "cbe158bacee8488ce7730b04357062d0db5051e70e1f1517d271aabe408450ef",
+      "status": "PASS",
+      "description": "Full suite, lint:shell and validate pass (reworded, owner-approved)",
+      "code_citation": ".github/workflows/test.yml:1",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ 1b75df2bcc1da0ccdd6d6ea5ffa8fda8cdbad911 — The criterion asks that the full suite plus lint:shell and validate pass. Per-PR CI runs npm test (test.yml), shellcheck.yml and validate.yml. The 9,912/2 figures were measured on the LAN server (qa.2:90); the two colab failures are filed as bug 28. Whether CI is green is for Step 6. The reword at #7 is approved (Lorien Gamaroff) per criteria-drift.js.",
+      "ci_reading": "CI reading 1: SUCCESS @ 1b75df2bcc1da0ccdd6d6ea5ffa8fda8cdbad911"
+    },
+    {
+      "id": "#8",
+      "text_hash": "bbf22ccbc183ce91f134471392ce69a3ef2e5a09f6a9c545ef752b9a82fc7ebc",
+      "status": "PASS",
+      "description": "testing-remote.md states the --unlock gap and the unreadable-lock refusal",
+      "code_citation": "docs/contributing/testing-remote.md:45",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Line 45 states --unlock does not remove a lock it reads as live, names the remaining hand-over gap (bug 27), and says a lock with an unreadable owner file is never called stale (--unlock exits 33). Line 54 says --prune-images refuses removing nothing 'when a lock cannot be read'. Line 25 documents exits 32 and 33. run.sh:201 carries the exit 32 message 'may belong to a live run'."
+    },
+    {
+      "id": "#9",
+      "text_hash": "44d3fa1dab43d90906917b891b47cc1abdd562cca25f6fb3c8d58f4b1f9b7dae",
+      "status": "PASS",
+      "description": "No 'never removed' for a live lock in run.sh/testing-remote.md; SKILL.md has no 'never finish'",
+      "code_citation": "docs/contributing/testing-remote.md:45",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [
+        {
+          "member": "scripts/remote-test/run.sh",
+          "evidence": "scripts/remote-test/run.sh:201 (exit 32 message says 'may belong to a live run'); remaining 'never' hits (lines 23, 149, 163, 284) are about silent fallback, reaping and printing, not a live run's lock",
+          "status": "PASS"
+        },
+        {
+          "member": "docs/contributing/testing-remote.md",
+          "evidence": "docs/contributing/testing-remote.md:45 (no 'never removed'; 'never called stale' is about an unreadable lock)",
+          "status": "PASS"
+        },
+        {
+          "member": "skills/finalise/SKILL.md",
+          "evidence": "skills/finalise/SKILL.md:76 and the --bug paragraph at lines 83-87 (the 'can never finish' and 'could never finish' wording is gone); grep finds no 'never finish'",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Negative documentation criterion, checked by reading and grepping each file. The diff removes both 'never finish' phrases from SKILL.md."
+    },
+    {
+      "id": "#10",
+      "text_hash": "6eb7ba693203ec021ed75aca16200bd7caed27f9776e277922040ab5d7fab320",
+      "status": "PASS",
+      "description": "CHANGELOG.md has an entry for this task under [Unreleased]",
+      "code_citation": "CHANGELOG.md:9",
+      "test_citation": "evals/shared/tests/changelog-entry-drift.test.mjs:1",
+      "members": [],
+      "non_member_fail": null,
+      "note": "CHANGELOG.md:9 (Fixed) and :21 (Changed) both cite task 365 under ## [Unreleased] (line 5). The entries describe the DOC_FILE binding and the wording changes. The changelog-entry-drift corpus guard checks that accepted tasks merged since the last tag are cited; it runs in npm test on the PR, though it keys on merged PRs."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "#7",
+      "note": "The two failing colab tests (tests/test-colab-runner.test.js) were measured only on the LAN server container. If per-PR CI also fails on them, the 'full suite passes' wording will not hold there. Bug 28 tracks them."
+    },
+    {
+      "ac_id": "#4",
+      "note": "qa.2:62 records that the population test's bound predicate is textual, so a binding in a never-taken branch would satisfy it. The executed-block tests hold the real behaviour. Advisory only, not promoted by QA."
+    }
+  ]
+}
