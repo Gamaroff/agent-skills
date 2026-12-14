@@ -58,7 +58,7 @@ No question was put to the user: this review ran inside `develop-task` with `--d
 ### Verified as written
 
 - `grep -cE … file || echo 0` on a file with no match prints `0` twice (run: `[0\n0]`), as the task says.
-- Six bash blocks read `$DOC_FILE`; the unbound two are `PRIOR_DOD=` (`:349`) and the Step 7.3 `status-history.js` call (`:2060`). The Step 8 block at `:3496` binds and checks, as the plan says.
+- Six bash blocks read `$DOC_FILE`; the unbound two open at `SKILL.md:347` (`PRIOR_DOD=`) and `:2059` (the Step 7.3 `status-history.js` call). The Step 8 block at `:3495` binds and checks, as the plan says.
 - `testing-remote.md:26`, `:45`, `:54` and `run.sh:201` hold the quoted wording. `CHANGELOG.md:182` (task 360's entry) is under `[Unreleased]`.
 - No test pins the wording being removed: `git grep -n 'could never\|only then would\|can never finish' -- tests evals` finds only unrelated comments. The HALT's opening words stay, as the task says.
 - Plan helper names exist: `makeRepo`, `makeStubs` (`tests/test-remote-runner.test.js`), `kindBlock`, `gapsCommentBlock`, `SHELLS` (`evals/shared/tests/finalise-bug-mode.test.mjs`).
@@ -66,7 +66,7 @@ No question was put to the user: this review ran inside `develop-task` with `--d
 
 ### Optional (fixed)
 
-- Line anchors drifted (`run.sh:207` → `:201`; `SKILL.md:347` → `:349`, `:2059` → `:2060`, `:3495` → `:3496`; `CHANGELOG.md:103` → `:182`). Corrected; the quoted text remained the anchor throughout.
+- Line anchors drifted (`run.sh:207` → `:201`; `CHANGELOG.md:103` → `:182`). Corrected; the quoted text remained the anchor throughout. **Correction made at develop:** this review first also "corrected" `SKILL.md:347`, `:2059` and `:3495` to the content lines (`:349`, `:2060`, `:3496`). Those three numbers were the blocks' opening-fence lines, which is what the task meant and what the population test reports; they had not moved, and the review's edit was reverted.
 - Success criterion 2 listed no case for an unreadable file, which the testing strategy and plan do. Added.
 - `skills/qa-task/SKILL.md:226` has the same `grep -c … || echo 0` shape as `PRIOR_DOD`. Recorded as out of scope with the command that finds it.
 

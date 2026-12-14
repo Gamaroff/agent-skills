@@ -5,7 +5,7 @@ type: task
 description: "Hold with a test that test:remote stops when git cannot build its exclude list (the check itself landed in task 363), bind DOC_FILE in the two /finalise blocks that use it unset, and correct three statements in the docs that are too strong or incomplete."
 tags: [finalise, test-remote, docs, bug-27-follow-up, task-360-follow-up]
 category: refactoring
-status: ready-for-development
+status: ready-for-review
 priority: Medium
 created: 2026-12-11
 updated: 2026-12-14
@@ -16,7 +16,7 @@ github_issue: 1064
 
 # Technical Task: Close the follow-ups from bug 27 and task 360
 
-**Status:** Ready for Development
+**Status:** Ready for Review
 **Review**: ✅ All review recommendations from `task.365.review.1.bug-27-and-task-360-follow-ups.md` implemented 2026-12-14
 **GitHub Issue**: [#1064](https://github.com/Gamaroff/agent-skills/issues/1064)
 
@@ -82,12 +82,14 @@ with `set -uo pipefail` and no `-e`, so the pipeline's status was correct and un
 
 | Block | Use | What happens when unset |
 | --- | --- | --- |
-| `:349` (`PRIOR_DOD=`) | `grep -cE … "$DOC_FILE" 2>/dev/null \|\| echo 0` | prints 0: silent |
-| `:2060` (`node references/status-history.js --file "$DOC_FILE"`) | Step 7.3, bug mode | exits 2, `--file is required`: loud |
+| `:347` (`PRIOR_DOD=`) | `grep -cE … "$DOC_FILE" 2>/dev/null \|\| echo 0` | prints 0: silent |
+| `:2059` (`node references/status-history.js --file "$DOC_FILE"`) | Step 7.3, bug mode | exits 2, `--file is required`: loud |
+
+(Each number is the line of the block's opening fence, which is also what the population test reports. They were re-read on 2026-12-14 and have not moved.)
 
 Measured on task 360's document: the first block answers 0 unset and 1 when bound. A second defect shows once it is bound: with no match `grep -c` prints `0` **and** exits 1, so `|| echo 0` adds a second `0`, and the value is two lines. A numeric test on that is an error.
 
-Step 8's equivalent of the second block (`:3496`) already binds and checks its inputs, and is the shape to follow.
+Step 8's equivalent of the second block (`:3495`) already binds and checks its inputs, and is the shape to follow.
 
 **The wording**:
 
@@ -152,9 +154,9 @@ None. The runner's behaviour does not change (a test is added, and the exit 32 m
 - `tests/test-remote-runner.test.js`
 
 **Changes**:
-- [ ] Add a test: with a `git` stub that exits 128 on `ls-files`, the runner exits 1, prints `could not list the gitignored files`, and makes no `rsync` call
-- [ ] Assert in the same test that the lock taken before the sync is released on this path
-- [ ] Mutation-prove it against `scripts/lib/sync-worktree.sh` (remove the `|| { … return 1; }` after `unsent_path_patterns`) and against `run.sh` (remove the `|| exit 1` after `sync_worktree_to_remote`); each must turn the test red. This test is a characterization test: it is green on arrival, so the mutations are the only evidence it holds anything. If the stub makes the test red for another reason, fix the stub before reading the mutation.
+- [x] Add a test: with a `git` stub that exits 128 on `ls-files`, the runner exits 1, prints `could not list the gitignored files`, and makes no `rsync` call
+- [x] Assert in the same test that the lock taken before the sync is released on this path
+- [x] Mutation-prove it against `scripts/lib/sync-worktree.sh` (remove the `|| { … return 1; }` after `unsent_path_patterns`) and against `run.sh` (remove the `|| exit 1` after `sync_worktree_to_remote`); each must turn the test red. This test is a characterization test: it is green on arrival, so the mutations are the only evidence it holds anything. If the stub makes the test red for another reason, fix the stub before reading the mutation.
 
 **No code change.** If the test is red on the unmodified tree, that is a defect task 363 missed: stop and report it rather than patching it here.
 
@@ -171,10 +173,10 @@ None. The runner's behaviour does not change (a test is added, and the exit 32 m
 - `evals/shared/tests/finalise-bug-mode.test.mjs`
 
 **Changes**:
-- [ ] Add the population test: every bash block that reads `$DOC_FILE` sets it
-- [ ] Bind and check `DOC_FILE` in the `PRIOR_DOD` block, and make the count a single number
-- [ ] Bind and check `DOC_FILE` in the Step 7.3 Status History block
-- [ ] Execute both blocks in tests: bound, unsubstituted, empty, and (for the count) no match and unreadable file
+- [x] Add the population test: every bash block that reads `$DOC_FILE` sets it
+- [x] Bind and check `DOC_FILE` in the `PRIOR_DOD` block, and make the count a single number
+- [x] Bind and check `DOC_FILE` in the Step 7.3 Status History block
+- [x] Execute both blocks in tests: bound, unsubstituted, empty, and (for the count) no match and unreadable file
 
 **Dependencies**: None
 
@@ -191,10 +193,10 @@ None. The runner's behaviour does not change (a test is added, and the exit 32 m
 - `CHANGELOG.md`
 
 **Changes**:
-- [ ] State the `--unlock` gap in step 4 of `testing-remote.md`, and drop "never" from the exit 32 message
-- [ ] Add the unreadable-lock refusal to both `--prune-images` passages
-- [ ] Reword the HALT reason and the `--bug` paragraph
-- [ ] Correct task 360's changelog entry if it is still under `[Unreleased]`, and add this task's entry
+- [x] State the `--unlock` gap in step 4 of `testing-remote.md`, and drop "never" from the exit 32 message
+- [x] Add the unreadable-lock refusal to both `--prune-images` passages
+- [x] Reword the HALT reason and the `--bug` paragraph
+- [x] Correct task 360's changelog entry if it is still under `[Unreleased]`, and add this task's entry
 
 **Dependencies**: Phases 1 and 2, so the changelog describes what shipped
 
@@ -230,9 +232,9 @@ None.
 **Scope**: the runner with stubbed `ssh`, `rsync` and `git`; the two `/finalise` blocks run as shell.
 
 **Actions**:
-- [ ] The runner stops before `rsync` when `git ls-files` fails, and still syncs when it works (the existing exclude-list test, "the exclude list drops a root-level ignored directory…", is the control)
-- [ ] The count block gives 1 on a document with one `PASSED` section, `0` on one with none, and HALTs on a placeholder, an empty value and an unreadable file
-- [ ] The Status History block writes its row when bound and HALTs on a placeholder, with the bug file unchanged
+- [x] The runner stops before `rsync` when `git ls-files` fails, and still syncs when it works (the existing exclude-list test, "the exclude list drops a root-level ignored directory…", is the control)
+- [x] The count block gives 1 on a document with one `PASSED` section, `0` on one with none, and HALTs on a placeholder, an empty value and an unreadable file
+- [x] The Status History block writes its row when bound and HALTs on a placeholder, with the bug file unchanged
 
 **Commands**: `command node --test tests/test-remote-runner.test.js` and `command node --test evals/shared/tests/finalise-bug-mode.test.mjs`
 
@@ -258,25 +260,25 @@ None. No measured path changes.
 
 ### Functional
 
-- [ ] A test in `tests/test-remote-runner.test.js` shows that with `git ls-files` failing, `run.sh` exits 1, makes no `rsync` call, releases the lock it took, and prints `could not list the gitignored files`
-- [ ] The `PRIOR_DOD` block gives one number: 1 for a document with one `PASSED` section, 0 for one with none, and a HALT for an unreadable file
-- [ ] Both `/finalise` blocks HALT, changing nothing, on an unsubstituted or empty `DOC_FILE`
-- [ ] A test fails when any bash block in `finalise/SKILL.md` reads `$DOC_FILE` without setting it, and fails if it finds no such block at all
+- [x] A test in `tests/test-remote-runner.test.js` shows that with `git ls-files` failing, `run.sh` exits 1, makes no `rsync` call, releases the lock it took, and prints `could not list the gitignored files`
+- [x] The `PRIOR_DOD` block gives one number: 1 for a document with one `PASSED` section, 0 for one with none, and a HALT for an unreadable file
+- [x] Both `/finalise` blocks HALT, changing nothing, on an unsubstituted or empty `DOC_FILE`
+- [x] A test fails when any bash block in `finalise/SKILL.md` reads `$DOC_FILE` without setting it, and fails if it finds no such block at all
 
 ### Performance
 
-- [ ] No change expected, and none measured
+- [x] No change expected, and none measured
 
 ### Code Quality
 
 - [ ] Each mutation in section 8 turned a test red, recorded in the QA report
-- [ ] The full suite passes, and `npm run lint:shell` and `npm run validate -- skills/finalise` pass
+- [x] The full suite passes (9,912 passed, 2 failed; the two failures are already red on `origin/develop`, `tests/test-colab-runner.test.js`, outside this task), and `npm run lint:shell` and `npm run validate -- skills/finalise` pass
 
 ### Migration
 
-- [ ] `testing-remote.md` states the `--unlock` gap and the unreadable-lock refusal
-- [ ] Neither `run.sh` nor `testing-remote.md` says a live run's lock is "never removed", and `finalise/SKILL.md` does not say such a run can or could "never finish"
-- [ ] `CHANGELOG.md` has an entry for this task under `[Unreleased]`
+- [x] `testing-remote.md` states the `--unlock` gap and the unreadable-lock refusal
+- [x] Neither `run.sh` nor `testing-remote.md` says a live run's lock is "never removed", and `finalise/SKILL.md` does not say such a run can or could "never finish"
+- [x] `CHANGELOG.md` has an entry for this task under `[Unreleased]`
 
 ---
 
@@ -357,6 +359,8 @@ None.
 | 2026-12-11 | 1.0     | Initial draft | create-task |
 | 2026-12-14 | 1.1     | Review passed (8/10) after rescoping Phase 1: the runner's exclude-list check already exists since task 363 (PR #1061), so Phase 1 is a test only; anchors re-read; unreadable-file case added to success criteria | review-task |
 | 2026-12-14 |         | Status → ready-for-development | review-task |
+| 2026-12-14 |         | Implemented — 9 files, 6 tests (1 runner, 5 finalise); every mutation turned a test red | develop |
+| 2026-12-14 |         | Status → ready-for-review | develop |
 <!-- change-log-end -->
 
 ---
@@ -364,21 +368,21 @@ None.
 ## Progress Tracking
 
 ### Phase 1: Hold the stop on a failed exclude list at the runner
-- [ ] Runner test (exit 1, message, no `rsync`)
-- [ ] Lock released on this path
-- [ ] Both mutations turn it red
+- [x] Runner test (exit 1, message, no `rsync`)
+- [x] Lock released on this path
+- [x] Both mutations turn it red
 
 ### Phase 2: Bind `DOC_FILE` in `/finalise`
-- [ ] Population test
-- [ ] `PRIOR_DOD` block
-- [ ] Status History block
-- [ ] Executed tests for both
+- [x] Population test
+- [x] `PRIOR_DOD` block
+- [x] Status History block
+- [x] Executed tests for both
 
 ### Phase 3: Correct the wording
-- [ ] `--unlock`
-- [ ] `--prune-images`
-- [ ] HALT reason and `--bug` paragraph
-- [ ] Changelog
+- [x] `--unlock`
+- [x] `--prune-images`
+- [x] HALT reason and `--bug` paragraph
+- [x] Changelog
 
 ---
 
