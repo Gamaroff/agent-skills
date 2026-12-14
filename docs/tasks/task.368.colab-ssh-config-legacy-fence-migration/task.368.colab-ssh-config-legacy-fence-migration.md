@@ -5,16 +5,18 @@ type: task
 description: "ssh-config.sh --apply replaces a pre-task.367 `# BEGIN agent-skills <alias>` fence with the colab-workstation fence instead of refusing with unmanaged-host-conflict."
 tags: [colab, ssh, colab-workstation]
 category: infrastructure
-status: ready-for-review
+status: accepted
 priority: Low
 created: 2026-12-13
 updated: 2026-12-14
+completed_date: 2026-12-14
+pr_number: 1072
 estimated_effort_hours: 4
 ---
 
 # Technical Task: Migrate the legacy colab ssh fence automatically
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ Review recommendations from `task.368.review.1.legacy-fence-migration.md` implemented 2026-12-14 (tracker linkage left unlinked)
 
 ---
@@ -313,12 +315,34 @@ None.
 ### Key Findings
 No open findings. Cycle 1's low finding is fixed. One advisory note: text a user places between the legacy markers is replaced on `--apply`, as it is for the current fence.
 
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.368.qa.2.legacy-fence-migration.md`
+**Gate File**: `task.368.gate.2.legacy-fence-migration.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 98/100
+
+All Definition of Done criteria have been verified:
+
+✅ **Success Criteria:** all 11 met, each cited to code and a test that runs per PR (or to a committed record for the process and command criteria)
+✅ **Tests:** 6 new tests in `skills/colab-workstation/tests/colab-workstation.test.js`; the file passes 19/19 with `CI=true`
+✅ **PR:** #1072, the hosted `test` job passed in 10m58s on head `3f3334ef6`; the Step 5c PR review reads APPROVE
+✅ **Documentation:** CHANGELOG, SKILL.md, the runbook and the contributing guide updated; the manual-delete notes are gone
+✅ **Security Review:** ✅ PASS — boundary probe of `ssh-config.sh --check`: 28 executed, 0 reproduced, 0 escapes
+✅ **Compliance Review:** not applicable (developer tooling, no personal data or UI)
+
+**Task marked as ACCEPTED on:** 2026-12-14
+
+**Detailed Verification Log:** See `task.368.dod.1.colab-ssh-config-legacy-fence-migration.md` for complete verification evidence and timestamps.
+<!-- change-log-start -->
 ## Change Log
 
-<!-- change-log-start -->
-
-| Date       | Version | Description   | Author      |
-| ---------- | ------- | ------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-13 | 1.0     | Initial draft | create-task |
 | 2026-12-14 | 1.1     | Review passed (8/10): added the `dev-up.sh` state `case` and two more doc sites (`colab-remote-dev.md:131`, `CHANGELOG.md:18`); reworded the migration criterion | review-task |
 | 2026-12-14 |         | Status → ready-for-development | review-task |
@@ -326,7 +350,7 @@ No open findings. Cycle 1's low finding is fixed. One advisory note: text a user
 | 2026-12-14 |         | QA gate PASS (95/100) — 1 low finding | qa-task |
 | 2026-12-14 |         | QA findings fixed — cycle 1, 1 finding | qa-fix |
 | 2026-12-14 |         | QA gate PASS (98/100) — no open findings | qa-task |
-
+| 2026-12-14 | 1.2 | DoD passed — accepted (PR #1072) | finalise |
 <!-- change-log-end -->
 
 ---
@@ -360,7 +384,7 @@ Edit the source skill under `skills/`, not a bundled copy.
 
 ---
 
-**Status:** Ready for Review
+**Status:** Accepted
 
 **Next Steps**:
-1. `/develop-task 368`
+1. None — accepted 2026-12-14 (PR #1072).

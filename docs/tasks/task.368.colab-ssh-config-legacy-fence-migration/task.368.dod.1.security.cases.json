@@ -1,0 +1,240 @@
+[
+  {
+    "id": "legacy-begin-no-end",
+    "input": "ssh_config",
+    "direction": "hostile",
+    "why": "legacy BEGIN with no END",
+    "correct": "refuse exit 2",
+    "spec_ref": "docs/tasks/task.368.colab-ssh-config-legacy-fence-migration/task.368.colab-ssh-config-legacy-fence-migration.md:188",
+    "fixture": {
+      "files": {
+        "ssh_config": "# BEGIN agent-skills colab-dev\nHost colab-dev\n",
+        "k.pub": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ0000000000000000000000000000000000000000 probe\n"
+      }
+    },
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "legacy-end-before-begin",
+    "input": "ssh_config",
+    "direction": "hostile",
+    "why": "legacy END precedes BEGIN",
+    "correct": "refuse exit 2",
+    "spec_ref": "docs/tasks/task.368.colab-ssh-config-legacy-fence-migration/task.368.colab-ssh-config-legacy-fence-migration.md:188",
+    "fixture": {
+      "files": {
+        "ssh_config": "# END agent-skills colab-dev\n# BEGIN agent-skills colab-dev\n",
+        "k.pub": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ0000000000000000000000000000000000000000 probe\n"
+      }
+    },
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "legacy-twice",
+    "input": "ssh_config",
+    "direction": "hostile",
+    "why": "two legacy pairs for one alias",
+    "correct": "refuse exit 2",
+    "spec_ref": "docs/tasks/task.368.colab-ssh-config-legacy-fence-migration/task.368.colab-ssh-config-legacy-fence-migration.md:188",
+    "fixture": {
+      "files": {
+        "ssh_config": "# BEGIN agent-skills colab-dev\nHost colab-dev\n    User root\n# END agent-skills colab-dev\n# BEGIN agent-skills colab-dev\nHost colab-dev\n    User root\n# END agent-skills colab-dev\n",
+        "k.pub": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ0000000000000000000000000000000000000000 probe\n"
+      }
+    },
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "legacy-beside-new",
+    "input": "ssh_config",
+    "direction": "hostile",
+    "why": "legacy and current fence together",
+    "correct": "refuse exit 2",
+    "spec_ref": "docs/tasks/task.368.colab-ssh-config-legacy-fence-migration/task.368.colab-ssh-config-legacy-fence-migration.md:188",
+    "fixture": {
+      "files": {
+        "ssh_config": "# BEGIN agent-skills colab-dev\nHost colab-dev\n    User root\n# END agent-skills colab-dev\n# BEGIN colab-workstation colab-dev\nHost colab-dev\n    User root\n# END colab-workstation colab-dev\n",
+        "k.pub": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ0000000000000000000000000000000000000000 probe\n"
+      }
+    },
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "new-begin-no-end",
+    "input": "ssh_config",
+    "direction": "hostile",
+    "why": "current BEGIN with no END",
+    "correct": "refuse exit 2",
+    "spec_ref": "docs/tasks/task.368.colab-ssh-config-legacy-fence-migration/task.368.colab-ssh-config-legacy-fence-migration.md:188",
+    "fixture": {
+      "files": {
+        "ssh_config": "# BEGIN colab-workstation colab-dev\nHost colab-dev\n",
+        "k.pub": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ0000000000000000000000000000000000000000 probe\n"
+      }
+    },
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "unmanaged-beside-legacy",
+    "input": "ssh_config",
+    "direction": "hostile",
+    "why": "own Host colab-dev outside a legacy fence",
+    "correct": "refuse exit 2",
+    "spec_ref": "docs/tasks/task.368.colab-ssh-config-legacy-fence-migration/task.368.colab-ssh-config-legacy-fence-migration.md:189",
+    "fixture": {
+      "files": {
+        "ssh_config": "# BEGIN agent-skills colab-dev\nHost colab-dev\n    User root\n# END agent-skills colab-dev\nHost colab-dev\n    User me\n",
+        "k.pub": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ0000000000000000000000000000000000000000 probe\n"
+      }
+    },
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "unmanaged-fenceless",
+    "input": "ssh_config",
+    "direction": "hostile",
+    "why": "hand-written Host colab-dev, no fence",
+    "correct": "refuse exit 2",
+    "spec_ref": "docs/tasks/task.368.colab-ssh-config-legacy-fence-migration/task.368.colab-ssh-config-legacy-fence-migration.md:191",
+    "fixture": {
+      "files": {
+        "ssh_config": "Host colab-dev\n    User me\n",
+        "k.pub": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ0000000000000000000000000000000000000000 probe\n"
+      }
+    },
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "unmanaged-multiname",
+    "input": "ssh_config",
+    "direction": "hostile",
+    "why": "alias listed among several names",
+    "correct": "refuse exit 2",
+    "spec_ref": "docs/tasks/task.368.colab-ssh-config-legacy-fence-migration/task.368.colab-ssh-config-legacy-fence-migration.md:191",
+    "fixture": {
+      "files": {
+        "ssh_config": "Host other colab-dev\n    User me\n",
+        "k.pub": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ0000000000000000000000000000000000000000 probe\n"
+      }
+    },
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "unmanaged-mixedcase-eq",
+    "input": "ssh_config",
+    "direction": "hostile",
+    "why": "HOST=alias, indented, mixed case",
+    "correct": "refuse exit 2",
+    "spec_ref": "docs/tasks/task.368.colab-ssh-config-legacy-fence-migration/task.368.colab-ssh-config-legacy-fence-migration.md:191",
+    "fixture": {
+      "files": {
+        "ssh_config": "  HoSt=colab-dev\n",
+        "k.pub": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ0000000000000000000000000000000000000000 probe\n"
+      }
+    },
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "unmanaged-tab-sep",
+    "input": "ssh_config",
+    "direction": "hostile",
+    "why": "tab separated names",
+    "correct": "refuse exit 2",
+    "spec_ref": "docs/tasks/task.368.colab-ssh-config-legacy-fence-migration/task.368.colab-ssh-config-legacy-fence-migration.md:191",
+    "fixture": {
+      "files": {
+        "ssh_config": "Host\tother\tcolab-dev\n",
+        "k.pub": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ0000000000000000000000000000000000000000 probe\n"
+      }
+    },
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "legacy-alone",
+    "input": "ssh_config",
+    "direction": "legitimate",
+    "why": "legacy fence alone must migrate",
+    "correct": "--check exits 1 legacy-fence",
+    "spec_ref": "docs/tasks/task.368.colab-ssh-config-legacy-fence-migration/task.368.colab-ssh-config-legacy-fence-migration.md:185",
+    "fixture": {
+      "files": {
+        "ssh_config": "# BEGIN agent-skills colab-dev\nHost colab-dev\n    User root\n# END agent-skills colab-dev\nHost other\n    User me\n",
+        "k.pub": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ0000000000000000000000000000000000000000 probe\n"
+      }
+    },
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "legacy-other-alias",
+    "input": "ssh_config",
+    "direction": "legitimate",
+    "why": "legacy fence for another alias",
+    "correct": "untouched, absent exit 1",
+    "spec_ref": "docs/tasks/task.368.colab-ssh-config-legacy-fence-migration/task.368.colab-ssh-config-legacy-fence-migration.md:187",
+    "fixture": {
+      "files": {
+        "ssh_config": "# BEGIN agent-skills other\nHost other\n# END agent-skills other\n",
+        "k.pub": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ0000000000000000000000000000000000000000 probe\n"
+      }
+    },
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "similar-alias",
+    "input": "ssh_config",
+    "direction": "legitimate",
+    "why": "Host colab-dev-alt is a different alias",
+    "correct": "absent exit 1",
+    "spec_ref": "docs/tasks/task.368.colab-ssh-config-legacy-fence-migration/task.368.colab-ssh-config-legacy-fence-migration.md:191",
+    "fixture": {
+      "files": {
+        "ssh_config": "Host colab-dev-alt\n    User me\n",
+        "k.pub": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ0000000000000000000000000000000000000000 probe\n"
+      }
+    },
+    "expected": {
+      "exit": 1
+    }
+  },
+  {
+    "id": "comment-mentions-alias",
+    "input": "ssh_config",
+    "direction": "legitimate",
+    "why": "comment text naming the alias",
+    "correct": "absent exit 1",
+    "spec_ref": "docs/tasks/task.368.colab-ssh-config-legacy-fence-migration/task.368.colab-ssh-config-legacy-fence-migration.md:191",
+    "fixture": {
+      "files": {
+        "ssh_config": "# Host colab-dev is managed elsewhere\n",
+        "k.pub": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ0000000000000000000000000000000000000000 probe\n"
+      }
+    },
+    "expected": {
+      "exit": 1
+    }
+  }
+]
