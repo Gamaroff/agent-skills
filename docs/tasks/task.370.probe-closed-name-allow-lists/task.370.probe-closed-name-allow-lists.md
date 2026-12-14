@@ -5,7 +5,7 @@ type: task
 description: "Stop the security probe reading a closed name allow-list as rejects-every-input under a stock corpus: state the rule once for every sink, keep QA's cases file beside its run record, and record each control's case source."
 tags: [security-probe, finalise, qa-task, qa-story, probe-corpus]
 category: testing
-status: ready-for-development
+status: ready-for-review
 priority: Medium
 created: 2026-12-14
 updated: 2026-12-14
@@ -16,7 +16,7 @@ github_issue: 1076
 
 # Probe closed name allow-lists with their own cases
 
-**Status:** Ready for Development
+**Status:** Ready for Review
 **Review**: ✅ All review recommendations from `task.370.review.1.probe-closed-name-allow-lists.md` implemented 2026-12-14
 **GitHub Issue**: [#1076](https://github.com/Gamaroff/agent-skills/issues/1076)
 
@@ -69,7 +69,7 @@ github_issue: 1076
 - **One rule** in `probe-boundary-rule.md`, generalising the `url-authority` paragraph: a control that accepts only a fixed, enumerable set of values (a name table, an enum, an exact-host list) does not fit any stock corpus. Keep the sink that names what the value reaches, and supply a cases file: every accepted value as a legitimate case, plus hostile cases (the corpus's hostile inputs, look-alikes and case or whitespace variants of the accepted names). The `url-authority` paragraph becomes one instance of this rule, not a second copy. The security prompts and the QA skills cite it, and none restates it.
 - **QA's cases file is committed**: QA writes it beside its run record as `<stem>.qa.<N>.security.cases.json`, the same shape finalise uses, never under `.claude/state/`.
 - **The record names its cases**: `toRecordEntry` adds `cases_source`, either `{ "kind": "corpus", "sink": "<sink>", "count": N }` or `{ "kind": "cases-file", "path": "<repo-relative path>", "sha256": "<hex>", "count": N }`.
-- **The verdict says why**: when the reason is `rejects-every-input` and the cases came from the corpus, the result carries `reasonDetail` and the record entry carries `reason_detail`, a sentence that names `probe-boundary-rule.md#a-closed-allow-list-needs-its-own-cases`. `computeVerdict` does not change. It sees only case results, so the detail is set where the case source is known (`runProbeSpec` or the CLI). `reason_detail` is `null` in every other case. It adds a line, and the verdict does not change.
+- **The verdict says why**: when the reason is `rejects-every-input` and the cases came from the corpus, the result carries `reasonDetail` and the record entry carries `reason_detail`, a sentence that names `probe-boundary-rule.md#33-a-closed-allow-list-needs-its-own-cases` (§3.3). `computeVerdict` does not change. It sees only case results, so the detail is set where the case source is known (`runProbeSpec` or the CLI). `reason_detail` is `null` in every other case. It adds a line, and the verdict does not change.
 
 ### Important Clarifications
 
@@ -116,10 +116,10 @@ None. The API stays stable. `cases_source` is a new optional key on each control
 
 **Files**: `shared/resources/probe-boundary-rule.md`, `shared/resources/finalise-dod-security-prompt.md`, `shared/resources/security-review-prompt.md`, `skills/qa-task/SKILL.md`, `skills/qa-story/SKILL.md`
 
-- [ ] Replace the paragraph at `probe-boundary-rule.md:117` with a general closed-allow-list rule; keep `url-authority` and `bitbucket-remote.cases.json` as its worked example
-- [ ] Cite the rule (by fragment, not restated) from `finalise-dod-security-prompt.md` step 2 and beside the `shell-argv:` form in `security-review-prompt.md`
-- [ ] Cite it from the QA skills' probe step, and say the cases file goes beside the QA run record
-- [ ] Run the population probe for restatements of the old `url-authority`-only rule and update each hit. At review, `git grep -n -i 'exact-host allow-list'` found the rule (`probe-boundary-rule.md:117`), its two bundled copies and one test **name** (`security-probe.test.mjs:1530`, which runs the predicate and pins no text). The tests that pin `probe-boundary-rule.md` by pattern (`probes-executed-population.test.mjs`, `security-probe-eslint.test.mjs`) match text outside the replaced paragraph
+- [x] Replace the paragraph at `probe-boundary-rule.md:117` with a general closed-allow-list rule; keep `url-authority` and `bitbucket-remote.cases.json` as its worked example
+- [x] Cite the rule (by fragment, not restated) from `finalise-dod-security-prompt.md` step 2 and beside the `shell-argv:` form in `security-review-prompt.md`
+- [x] Cite it from the QA skills' probe step, and say the cases file goes beside the QA run record
+- [x] Run the population probe for restatements of the old `url-authority`-only rule and update each hit. At review, `git grep -n -i 'exact-host allow-list'` found the rule (`probe-boundary-rule.md:117`), its two bundled copies and one test **name** (`security-probe.test.mjs:1530`, which runs the predicate and pins no text). The tests that pin `probe-boundary-rule.md` by pattern (`probes-executed-population.test.mjs`, `security-probe-eslint.test.mjs`) match text outside the replaced paragraph
 
 **Dependencies**: none
 
@@ -129,10 +129,10 @@ None. The API stays stable. `cases_source` is a new optional key on each control
 
 **Files**: `shared/resources/security-probe.mjs`, `shared/resources/tests/security-probe.test.mjs`
 
-- [ ] Carry the case source (corpus sink, or cases-file path) from the CLI into the result as `result.casesSource`. `path` is relative to the probe's `repoRoot` when the file is inside it, else the path as given. `sha256` is lowercase hex over the bytes the CLI read and parsed (read once), the same form as the plan's `cases_sha256`
-- [ ] Add `cases_source` in `toRecordEntry`, with sha256 and count for a cases file (`null` when the result carries none, for example a programmatic `runProbeSpec` call with inline cases)
-- [ ] Set `result.reasonDetail` (in `runProbeSpec` or the CLI, never in `computeVerdict`) when the verdict is `unverifiable`, the reason is `rejects-every-input` and the source kind is `corpus`, and write it as `reason_detail` in `toRecordEntry`
-- [ ] Tests: corpus run, cases-file run, a record read without the field, and the pointer present only on the corpus branch
+- [x] Carry the case source (corpus sink, or cases-file path) from the CLI into the result as `result.casesSource`. `path` is relative to the probe's `repoRoot` when the file is inside it, else the path as given. `sha256` is lowercase hex over the bytes the CLI read and parsed (read once), the same form as the plan's `cases_sha256`
+- [x] Add `cases_source` in `toRecordEntry`, with sha256 and count for a cases file (`null` when the result carries none, for example a programmatic `runProbeSpec` call with inline cases)
+- [x] Set `result.reasonDetail` (in `runProbeSpec` or the CLI, never in `computeVerdict`) when the verdict is `unverifiable`, the reason is `rejects-every-input` and the source kind is `corpus`, and write it as `reason_detail` in `toRecordEntry`
+- [x] Tests: corpus run, cases-file run, a record read without the field, and the pointer present only on the corpus branch
 
 **Dependencies**: none (independent of Phase 1)
 
@@ -140,11 +140,11 @@ None. The API stays stable. `cases_source` is a new optional key on each control
 
 **Risk**: Low
 
-- [ ] Commit a cases file for `bootstrap.sh --agent` (`agy`, `claude`, `codex` legitimate, plus hostile cases) as a probe fixture
-- [ ] Run the probe with it: verdict `engages`, `cases_source.kind` `cases-file`
-- [ ] Run it with the stock corpus: verdict `unverifiable`, and the reason detail names the rule
-- [ ] `npm run bundle`, `npm run bundle:check`, CHANGELOG entry
-- [ ] `python skills/create-skill/scripts/quick_validate.py skills/qa-task` and `skills/qa-story`, then `npm run generate-catalog`
+- [x] Commit a cases file for `bootstrap.sh --agent` (`agy`, `claude`, `codex` legitimate, plus hostile cases) as a probe fixture
+- [x] Run the probe with it: verdict `engages`, `cases_source.kind` `cases-file`
+- [x] Run it with the stock corpus: verdict `unverifiable`, and the reason detail names the rule
+- [x] `npm run bundle`, `npm run bundle:check`, CHANGELOG entry
+- [x] `python skills/create-skill/scripts/quick_validate.py skills/qa-task` and `skills/qa-story`, then `npm run generate-catalog`
 
 **Dependencies**: Phases 1 and 2
 
@@ -302,6 +302,7 @@ None.
 | 2026-12-14 | 1.0     | Initial draft — deferred from task.369 DoD (`task.369.colab-agent-cli-choice/deferrals.json`) | create-task |
 | 2026-12-14 | 1.1     | Review passed (8/10) — named `readRecord` as the record reader, moved the reason detail out of `computeVerdict` as `reason_detail`, tied the hash to `cases_sha256`, kept `cases_source` out of `controlKey`, replaced the unbounded performance criterion | review-task |
 | 2026-12-14 |         | Status → ready-for-development | review-task |
+| 2026-12-14 |         | Implemented — 9 authored files (+10 bundled copies), 5 tests | develop |
 <!-- change-log-end -->
 
 ---
@@ -309,19 +310,19 @@ None.
 ## Progress Tracking
 
 ### Phase 1: One rule for closed allow-lists
-- [ ] Rule in probe-boundary-rule.md
-- [ ] Citations from both security prompts
-- [ ] Citations and cases-file location in qa-task and qa-story
+- [x] Rule in probe-boundary-rule.md
+- [x] Citations from both security prompts
+- [x] Citations and cases-file location in qa-task and qa-story
 
 ### Phase 2: Record the case source
-- [ ] `cases_source` in `toRecordEntry`
-- [ ] Reason detail for a corpus-driven `rejects-every-input`
-- [ ] Tests and mutation proofs
+- [x] `cases_source` in `toRecordEntry`
+- [x] Reason detail for a corpus-driven `rejects-every-input`
+- [x] Tests and mutation proofs
 
 ### Phase 3: Prove it on task.369's control
-- [ ] Fixture cases file
-- [ ] Both probe runs
-- [ ] Bundle and CHANGELOG
+- [x] Fixture cases file
+- [x] Both probe runs
+- [x] Bundle and CHANGELOG
 
 ---
 

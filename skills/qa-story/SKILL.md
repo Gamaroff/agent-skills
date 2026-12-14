@@ -1250,7 +1250,13 @@ Adversarially review the story's change set **diff** for **correctness bugs** (l
    `reenter-qa-after-finalise.sh <doc-dir> <report>`) takes the shell-argv form:
    `--entry 'shell-argv:<path>' --argv '["{input}","<second-argument>"]' --cases-file <cases.json>`,
    plus `--fixture-setup <setup.sh>` when it reads a repository — the cli form's template and verdict,
-   bash as the interpreter, and a setup that fails is `errored`, never a refusal. A **fenced bash block in a step doc** (a guard shipped as Markdown —
+   bash as the interpreter, and a setup that fails is `errored`, never a refusal. A control that
+   accepts only a fixed set of values (a name table, an enum, a list of exact hosts) takes its own
+   cases, never the stock corpus alone:
+   [`references/probe-boundary-rule.md` §3.3](references/probe-boundary-rule.md#33-a-closed-allow-list-needs-its-own-cases).
+   **Any cases file you write goes beside the run record**, as
+   `<work-item-dir>/<stem>.qa.<N>.security.cases.json`, and is committed with the gate — never under
+   `.claude/state/`, which is ignored, so `/finalise` could not re-run the cases QA ran (task 370). A **fenced bash block in a step doc** (a guard shipped as Markdown —
    task.167's fast-gate precondition) takes the fence form:
    `--entry 'fence:<doc.md>#<heading>' --slot '<placeholder>' --cases-file <cases.json>` — the block
    under the heading runs with each case's input in place of the placeholder, each case's
