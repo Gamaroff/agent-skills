@@ -297,12 +297,12 @@ None.
 **QA Status**: PASS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-14
-**Quality Score**: 95/100
+**Quality Score**: 98/100
 **Gate Decision**: PASS
 
 ### QA Report
-- **Full Report**: [task.368.qa.1.legacy-fence-migration.md](./task.368.qa.1.legacy-fence-migration.md)
-- **Gate File**: [task.368.gate.1.legacy-fence-migration.yml](./task.368.gate.1.legacy-fence-migration.yml)
+- **Full Report**: [task.368.qa.2.legacy-fence-migration.md](./task.368.qa.2.legacy-fence-migration.md)
+- **Gate File**: [task.368.gate.2.legacy-fence-migration.yml](./task.368.gate.2.legacy-fence-migration.yml)
 
 ### Test Coverage Summary
 - **Tests Executed**: 19
@@ -311,7 +311,7 @@ None.
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-One low documentation gap: the `malformed-markers` troubleshooting row does not name the legacy fence (T368-QA-1).
+No open findings. Cycle 1's low finding is fixed. One advisory note: text a user places between the legacy markers is replaced on `--apply`, as it is for the current fence.
 
 ## Change Log
 
@@ -325,6 +325,7 @@ One low documentation gap: the `malformed-markers` troubleshooting row does not 
 | 2026-12-14 |         | Implemented — 3 code files (ssh-config.sh, dev-up.sh, tests) + 4 docs, 6 new tests (19 pass) | develop |
 | 2026-12-14 |         | QA gate PASS (95/100) — 1 low finding | qa-task |
 | 2026-12-14 |         | QA findings fixed — cycle 1, 1 finding | qa-fix |
+| 2026-12-14 |         | QA gate PASS (98/100) — no open findings | qa-task |
 
 <!-- change-log-end -->
 
