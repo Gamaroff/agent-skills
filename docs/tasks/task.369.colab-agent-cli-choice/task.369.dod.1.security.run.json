@@ -1,0 +1,159 @@
+{
+  "version": 1,
+  "controls": [
+    {
+      "sink": "shell-exec",
+      "entry": "shell-argv:skills/colab-workstation/scripts/bootstrap.sh",
+      "name": "bootstrap.sh --agent (shell-exec corpus)",
+      "call_site": null,
+      "verdict": "unverifiable",
+      "reason": "rejects-every-input",
+      "executed": 62,
+      "passed": 54,
+      "reproduced": 0,
+      "overblocked": 8,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": "/home/gamaroff/Development/agent-skills/tests/fixtures/fake-gh",
+      "argv": [
+        "--agent",
+        "{input}",
+        "--list-agents"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "ran_at": "2026-12-14T18:28:36.043Z"
+    },
+    {
+      "sink": "shell-exec",
+      "entry": "shell-argv:skills/colab-workstation/scripts/dev-up.sh",
+      "name": "dev-up.sh colab.agents / installAgy allow-list",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 24,
+      "passed": 24,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": "/home/gamaroff/Development/agent-skills/tests/fixtures/fake-gh",
+      "argv": [
+        "--repo-url",
+        "{input}"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "ran_at": "2026-12-14T18:29:01.690Z"
+    },
+    {
+      "sink": "shell-exec",
+      "entry": "shell-argv:skills/colab-workstation/scripts/dev-up.sh",
+      "name": "dev-up.sh --agent name check",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 24,
+      "passed": 24,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": "/home/gamaroff/Development/agent-skills/tests/fixtures/fake-gh",
+      "argv": [
+        "--repo-url",
+        "ftp://probe.invalid/x",
+        "--agent",
+        "{input}"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "ran_at": "2026-12-14T18:28:42.053Z"
+    },
+    {
+      "sink": "shell-exec",
+      "entry": "shell-argv:skills/colab-workstation/scripts/bootstrap.sh",
+      "name": "bootstrap.sh --agent (table names)",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 26,
+      "passed": 26,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": "/home/gamaroff/Development/agent-skills/tests/fixtures/fake-gh",
+      "argv": [
+        "--agent",
+        "{input}",
+        "--list-agents"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "ran_at": "2026-12-14T18:28:38.012Z"
+    }
+  ],
+  "totals": {
+    "executed": 136,
+    "reproduced": 0,
+    "escaped": 0
+  },
+  "updated_at": "2026-12-14T18:29:01.690Z"
+}

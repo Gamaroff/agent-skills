@@ -5,10 +5,11 @@ type: task
 description: "Replace the agy-only --install-agy / colab.installAgy with a table of agent CLIs (agy, claude, codex) chosen by --agent or colab.agents, and have the skill ask which to install when none is configured."
 tags: [colab, colab-workstation, agent-cli, claude, codex, agy]
 category: infrastructure
-status: ready-for-review
+status: accepted
 priority: Medium
 created: 2026-12-14
 updated: 2026-12-14
+completed_date: 2026-12-14
 assignee: unassigned
 estimated_effort_hours: 8
 risk_level: Medium
@@ -18,7 +19,7 @@ pr_number: 1075
 
 # Technical Task: Let colab-workstation install a choice of agent CLIs
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.369.review.1.colab-agent-cli-choice.md` implemented 2026-12-14
 **GitHub Issue**: [#1074](https://github.com/Gamaroff/agent-skills/issues/1074)
 
@@ -393,12 +394,33 @@ No open findings. Criteria 9 and 12 are back to their reviewed wording, with eac
 - **T369-QA4-CR-1** (LOW): carried to gate 4 `recommendations.future` (route 2b, cycle 4). A flow map in an agent key is refused on both reader tiers, but with different error text.
 - **T369-QA4-CR-2** (LOW): carried to gate 4 `recommendations.future` (route 2b, cycle 4). A duplicated `colab.agents` key with dashes at the key indent is read on the awk tier, while python exits 2.
 
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.369.qa.6.colab-agent-cli-choice.md`
+**Gate File**: `task.369.gate.6.colab-agent-cli-choice.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 95/100
+
+All Definition of Done criteria have been verified:
+
+✅ **Acceptance Criteria:** 15/15 met. The behaviour criteria are held by colab-workstation tests that run on every PR.
+✅ **PR Review:** PR #1075; `task.369.pr-review.2.colab-agent-cli-choice.md` APPROVE; CI SUCCESS on 6 checks
+✅ **Documentation:** CHANGELOG, SKILL.md, configuration reference, runbooks and tech-stack updated
+✅ **Security Review:** 136 probes, 0 escaped. Three controls engage. 8 low corpus over-blocks are owner-deferred to task.370 (`deferrals.json`).
+⚠️ **Compliance Review:** not applicable (internal developer tooling)
+
+**Task marked as ACCEPTED on:** 2026-12-14
+
+**Detailed Verification Log:** See `task.369.dod.1.colab-agent-cli-choice.md` for the verification evidence and timestamps.
+<!-- change-log-start -->
 ## Change Log
 
-<!-- change-log-start -->
-
-| Date       | Version | Description   | Author      |
-| ---------- | ------- | ------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-14 | 1.0     | Initial draft | create-task |
 | 2026-12-14 | 1.1     | Refuse a flow list on the awk reader tier too; drop this repo's `installAgy` so the skill asks | create-task |
 | 2026-12-14 | 1.2     | Review passed (9/10): name validation moves to dev-up only; SKILL.md criterion becomes a documented step held by a test; perf criterion re-pointed; test and doc populations completed | review-task |
@@ -415,7 +437,7 @@ No open findings. Criteria 9 and 12 are back to their reviewed wording, with eac
 | 2026-12-14 |         | QA gate CONCERNS (80/100) — 2 medium findings (criteria 9 and 12 reworded without approval) | qa-task |
 | 2026-12-14 |         | QA findings fixed — 2 of 2 (gate 5), 1 iteration; criteria 9 and 12 back to their reviewed wording, evidence on continuation lines | qa-fix |
 | 2026-12-14 |         | QA gate PASS (95/100) — no open findings; criteria 9 and 12 read as appended evidence (gate 6, granted cycle) | qa-task |
-
+| 2026-12-14 | 1.3 | DoD passed — accepted (PR #1075) | finalise |
 <!-- change-log-end -->
 
 ---

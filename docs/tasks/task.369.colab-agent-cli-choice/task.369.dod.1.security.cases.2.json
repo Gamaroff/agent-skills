@@ -1,0 +1,106 @@
+[
+  {
+    "id": "bs-legit-agy",
+    "input": "agy",
+    "direction": "legitimate",
+    "why": "agy is a table row",
+    "correct": "accepted: --list-agents runs and exits 0",
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:85"
+  },
+  {
+    "id": "bs-legit-claude",
+    "input": "claude",
+    "direction": "legitimate",
+    "why": "claude is a table row",
+    "correct": "accepted: exit 0",
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:85"
+  },
+  {
+    "id": "bs-legit-codex",
+    "input": "codex",
+    "direction": "legitimate",
+    "why": "codex is a table row",
+    "correct": "accepted: exit 0",
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:85"
+  },
+  {
+    "id": "bs-hostile-case",
+    "input": "Claude",
+    "direction": "hostile",
+    "why": "a different case spelling of a table name",
+    "correct": "rejected: exit 2, unknown agent",
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:87"
+  },
+  {
+    "id": "bs-hostile-trailing-space",
+    "input": "claude ",
+    "direction": "hostile",
+    "why": "trailing whitespace around a table name",
+    "correct": "rejected: exit 2",
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:87"
+  },
+  {
+    "id": "bs-hostile-two-names",
+    "input": "claude codex",
+    "direction": "hostile",
+    "why": "two names in one argument; the substring check let this through before cycle 1",
+    "correct": "rejected: exit 2",
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:357"
+  },
+  {
+    "id": "bs-hostile-newline",
+    "input": "claude\ncodex",
+    "direction": "hostile",
+    "why": "two names joined by a newline",
+    "correct": "rejected: exit 2",
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:87"
+  },
+  {
+    "id": "bs-hostile-empty",
+    "input": "",
+    "direction": "hostile",
+    "why": "an empty name",
+    "correct": "rejected: exit 2",
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:159"
+  },
+  {
+    "id": "bs-hostile-glob",
+    "input": "*",
+    "direction": "hostile",
+    "why": "a glob that would match every case arm if left unquoted",
+    "correct": "rejected: exit 2",
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:87"
+  },
+  {
+    "id": "bs-hostile-flag",
+    "input": "-h",
+    "direction": "hostile",
+    "why": "a flag in the name slot",
+    "correct": "rejected: exit 2, not usage exit 0",
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:87"
+  },
+  {
+    "id": "bs-hostile-list-flag",
+    "input": "--list-agents",
+    "direction": "hostile",
+    "why": "the listing flag given as the name, to skip validation via exit 0",
+    "correct": "rejected: exit 2",
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:87"
+  },
+  {
+    "id": "bs-hostile-metachar",
+    "input": "agy;id",
+    "direction": "hostile",
+    "why": "a table name followed by a shell metacharacter",
+    "correct": "rejected: exit 2",
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:87"
+  },
+  {
+    "id": "bs-hostile-path",
+    "input": "../agy",
+    "direction": "hostile",
+    "why": "a path; the name is interpolated into profile, hook and stamp paths",
+    "correct": "rejected: exit 2",
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:87"
+  }
+]
