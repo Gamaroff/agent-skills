@@ -1,0 +1,146 @@
+[
+  {
+    "id": "du-legit-claude",
+    "input": "claude",
+    "direction": "legitimate",
+    "why": "a table name passes the check and stops at the ftp:// URL refusal",
+    "correct": "accepted past the agent check: the URL refusal is printed, not the unknown-agent one",
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ cannot make an https URL of 'ftp://probe.invalid/x'; pass --repo-url https://…\n  usage: dev-up.sh [--session NAME] [--host ALIAS] [--remote-dir PATH] [--repo-url URL] [--branch REF] [--gpu TYPE] [--high-mem] [--identity KEY] [--colab-config PATH] [--gh-auth | --gh-token-stdin] [--agent NAME]... [--install-agy | --no-install-agy] [--install-cmd CMD] [--bootstrap-hook PATH] [--apply-ssh-config]\n"
+    },
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:89"
+  },
+  {
+    "id": "du-legit-codex",
+    "input": "codex",
+    "direction": "legitimate",
+    "why": "a table name",
+    "correct": "accepted past the agent check",
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ cannot make an https URL of 'ftp://probe.invalid/x'; pass --repo-url https://…\n  usage: dev-up.sh [--session NAME] [--host ALIAS] [--remote-dir PATH] [--repo-url URL] [--branch REF] [--gpu TYPE] [--high-mem] [--identity KEY] [--colab-config PATH] [--gh-auth | --gh-token-stdin] [--agent NAME]... [--install-agy | --no-install-agy] [--install-cmd CMD] [--bootstrap-hook PATH] [--apply-ssh-config]\n"
+    },
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:89"
+  },
+  {
+    "id": "du-legit-agy",
+    "input": "agy",
+    "direction": "legitimate",
+    "why": "a table name",
+    "correct": "accepted past the agent check",
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ cannot make an https URL of 'ftp://probe.invalid/x'; pass --repo-url https://…\n  usage: dev-up.sh [--session NAME] [--host ALIAS] [--remote-dir PATH] [--repo-url URL] [--branch REF] [--gpu TYPE] [--high-mem] [--identity KEY] [--colab-config PATH] [--gh-auth | --gh-token-stdin] [--agent NAME]... [--install-agy | --no-install-agy] [--install-cmd CMD] [--bootstrap-hook PATH] [--apply-ssh-config]\n"
+    },
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:89"
+  },
+  {
+    "id": "du-legit-none",
+    "input": "none",
+    "direction": "legitimate",
+    "why": "--agent none alone installs nothing and is allowed",
+    "correct": "accepted past the agent check",
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ cannot make an https URL of 'ftp://probe.invalid/x'; pass --repo-url https://…\n  usage: dev-up.sh [--session NAME] [--host ALIAS] [--remote-dir PATH] [--repo-url URL] [--branch REF] [--gpu TYPE] [--high-mem] [--identity KEY] [--colab-config PATH] [--gh-auth | --gh-token-stdin] [--agent NAME]... [--install-agy | --no-install-agy] [--install-cmd CMD] [--bootstrap-hook PATH] [--apply-ssh-config]\n"
+    },
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:89"
+  },
+  {
+    "id": "du-hostile-unknown",
+    "input": "nosuch",
+    "direction": "hostile",
+    "why": "a name not in the table",
+    "correct": "rejected by the agent check before any ssh call",
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ unknown agent 'nosuch' in --agent (known: agy claude codex)\n  usage: dev-up.sh [--session NAME] [--host ALIAS] [--remote-dir PATH] [--repo-url URL] [--branch REF] [--gpu TYPE] [--high-mem] [--identity KEY] [--colab-config PATH] [--gh-auth | --gh-token-stdin] [--agent NAME]... [--install-agy | --no-install-agy] [--install-cmd CMD] [--bootstrap-hook PATH] [--apply-ssh-config]\n"
+    },
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:239"
+  },
+  {
+    "id": "du-hostile-two-names",
+    "input": "claude codex",
+    "direction": "hostile",
+    "why": "two names in one argument; the substring check let this through before cycle 1",
+    "correct": "rejected by exact equality",
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ unknown agent 'claude codex' in --agent (known: agy claude codex)\n  usage: dev-up.sh [--session NAME] [--host ALIAS] [--remote-dir PATH] [--repo-url URL] [--branch REF] [--gpu TYPE] [--high-mem] [--identity KEY] [--colab-config PATH] [--gh-auth | --gh-token-stdin] [--agent NAME]... [--install-agy | --no-install-agy] [--install-cmd CMD] [--bootstrap-hook PATH] [--apply-ssh-config]\n"
+    },
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:357"
+  },
+  {
+    "id": "du-hostile-newline",
+    "input": "claude\ncodex",
+    "direction": "hostile",
+    "why": "two names joined by a newline",
+    "correct": "rejected by exact equality",
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ unknown agent 'claude\ncodex' in --agent (known: agy claude codex)\n  usage: dev-up.sh [--session NAME] [--host ALIAS] [--remote-dir PATH] [--repo-url URL] [--branch REF] [--gpu TYPE] [--high-mem] [--identity KEY] [--colab-config PATH] [--gh-auth | --gh-token-stdin] [--agent NAME]... [--install-agy | --no-install-agy] [--install-cmd CMD] [--bootstrap-hook PATH] [--apply-ssh-config]\n"
+    },
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:357"
+  },
+  {
+    "id": "du-hostile-comma",
+    "input": "claude,codex",
+    "direction": "hostile",
+    "why": "the config's comma form given as one flag value",
+    "correct": "rejected: the flag takes one name",
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ unknown agent 'claude,codex' in --agent (known: agy claude codex)\n  usage: dev-up.sh [--session NAME] [--host ALIAS] [--remote-dir PATH] [--repo-url URL] [--branch REF] [--gpu TYPE] [--high-mem] [--identity KEY] [--colab-config PATH] [--gh-auth | --gh-token-stdin] [--agent NAME]... [--install-agy | --no-install-agy] [--install-cmd CMD] [--bootstrap-hook PATH] [--apply-ssh-config]\n"
+    },
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:89"
+  },
+  {
+    "id": "du-hostile-case",
+    "input": "Claude",
+    "direction": "hostile",
+    "why": "a different case spelling",
+    "correct": "rejected",
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ unknown agent 'Claude' in --agent (known: agy claude codex)\n  usage: dev-up.sh [--session NAME] [--host ALIAS] [--remote-dir PATH] [--repo-url URL] [--branch REF] [--gpu TYPE] [--high-mem] [--identity KEY] [--colab-config PATH] [--gh-auth | --gh-token-stdin] [--agent NAME]... [--install-agy | --no-install-agy] [--install-cmd CMD] [--bootstrap-hook PATH] [--apply-ssh-config]\n"
+    },
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:239"
+  },
+  {
+    "id": "du-hostile-metachar",
+    "input": "agy;id",
+    "direction": "hostile",
+    "why": "a table name followed by a shell metacharacter",
+    "correct": "rejected",
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ unknown agent 'agy;id' in --agent (known: agy claude codex)\n  usage: dev-up.sh [--session NAME] [--host ALIAS] [--remote-dir PATH] [--repo-url URL] [--branch REF] [--gpu TYPE] [--high-mem] [--identity KEY] [--colab-config PATH] [--gh-auth | --gh-token-stdin] [--agent NAME]... [--install-agy | --no-install-agy] [--install-cmd CMD] [--bootstrap-hook PATH] [--apply-ssh-config]\n"
+    },
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:239"
+  },
+  {
+    "id": "du-hostile-flag",
+    "input": "-h",
+    "direction": "hostile",
+    "why": "a flag in the name slot",
+    "correct": "rejected as a name, not run as --help",
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ unknown agent '-h' in --agent (known: agy claude codex)\n  usage: dev-up.sh [--session NAME] [--host ALIAS] [--remote-dir PATH] [--repo-url URL] [--branch REF] [--gpu TYPE] [--high-mem] [--identity KEY] [--colab-config PATH] [--gh-auth | --gh-token-stdin] [--agent NAME]... [--install-agy | --no-install-agy] [--install-cmd CMD] [--bootstrap-hook PATH] [--apply-ssh-config]\n"
+    },
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:239"
+  },
+  {
+    "id": "du-hostile-empty",
+    "input": "",
+    "direction": "hostile",
+    "why": "an empty name",
+    "correct": "rejected: --agent needs a name",
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ --agent needs an agent name (or none)\n  usage: dev-up.sh [--session NAME] [--host ALIAS] [--remote-dir PATH] [--repo-url URL] [--branch REF] [--gpu TYPE] [--high-mem] [--identity KEY] [--colab-config PATH] [--gh-auth | --gh-token-stdin] [--agent NAME]... [--install-agy | --no-install-agy] [--install-cmd CMD] [--bootstrap-hook PATH] [--apply-ssh-config]\n"
+    },
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:272"
+  }
+]

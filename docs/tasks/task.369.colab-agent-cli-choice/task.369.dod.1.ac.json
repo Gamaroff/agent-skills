@@ -1,0 +1,288 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "8ef91a7b7f9cab99fc86431847b9b0ede325f5a8",
+  "dirty_paths": [
+    "docs/tasks/task.369.colab-agent-cli-choice/task.369.implementation.1.colab-agent-cli-choice-initial-run.md",
+    "docs/tasks/task.369.colab-agent-cli-choice/task.369.pr-review.2.colab-agent-cli-choice.md"
+  ],
+  "document": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md",
+  "result": {
+    "bytes": 14858,
+    "sha256": "1bcd7d183d87a2d39c873e57c6060e74bd375fa6bf3367a6dde5f05d3dac5af7",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 15,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "83341be63456e3449a70008e48fd26442d597721fa35ed6dff7b1a4645a32708",
+      "status": "PASS",
+      "description": "--agent claude/codex/agy each install CLI with profile, hook, stamp",
+      "code_citation": "skills/colab-workstation/scripts/bootstrap.sh:345",
+      "test_citation": "skills/colab-workstation/tests/colab-workstation.test.js:908",
+      "members": [
+        {
+          "member": "claude",
+          "evidence": "skills/colab-workstation/tests/colab-workstation.test.js:908",
+          "status": "PASS"
+        },
+        {
+          "member": "codex",
+          "evidence": "skills/colab-workstation/tests/colab-workstation.test.js:924",
+          "status": "PASS"
+        },
+        {
+          "member": "agy",
+          "evidence": "skills/colab-workstation/tests/colab-workstation.test.js:940",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "install_agent_cli (bootstrap.sh:345-391) is driven by the agent_row table (:37-68). Cases 1-3 check the installer stub call, the profile, the bashrc hook and the stamp for each agent. The test runs per PR: test.yml:58 runs npm test, which takes skills/colab-workstation/tests/*.test.js, and test.yml has no path filter."
+    },
+    {
+      "id": "#2",
+      "text_hash": "d6258e531f50ed9d895b68755de03c8c783dadd8aad9769cf3ae57469bfa4ce1",
+      "status": "PASS",
+      "description": "claude no alias; codex has codexd; agy unchanged",
+      "code_citation": "skills/colab-workstation/scripts/bootstrap.sh:56",
+      "test_citation": "skills/colab-workstation/tests/colab-workstation.test.js:919",
+      "members": [
+        {
+          "member": "claude (no alias)",
+          "evidence": "skills/colab-workstation/tests/colab-workstation.test.js:913",
+          "status": "PASS"
+        },
+        {
+          "member": "codex (codexd)",
+          "evidence": "skills/colab-workstation/tests/colab-workstation.test.js:929",
+          "status": "PASS"
+        },
+        {
+          "member": "agy (byte-identical)",
+          "evidence": "skills/colab-workstation/tests/colab-workstation.test.js:945",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "In the table, claude's AGENT_ALIAS is '' (bootstrap.sh:56), codex's alias line is at :63 and agy's agyd alias is at :47. Case 3 compares agy's files with OLD_AGY_PROFILE and OLD_AGY_BASHRC. Runs per PR (test.yml:58)."
+    },
+    {
+      "id": "#3",
+      "text_hash": "3708e32949036bae0b2cf2b24f3e3fe5696c40ff03663dad2f1153e695eea534",
+      "status": "PASS",
+      "description": "VM stamped by current code is not reinstalled (case 4)",
+      "code_citation": "skills/colab-workstation/scripts/bootstrap.sh:364",
+      "test_citation": "skills/colab-workstation/tests/colab-workstation.test.js:963",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The stamp, profile and binary check (bootstrap.sh:364-366) prints 'phase: agy skipped (stamp valid)'. Case 4 pre-seeds the stamp and profile that the old agy-only code wrote, then asserts no installer call. Runs per PR (test.yml:58)."
+    },
+    {
+      "id": "#4",
+      "text_hash": "304ec247ec3cf75f93b02884ea3bc0982df0245975f290d4dbcc49a0e5fc1855",
+      "status": "PASS",
+      "description": "Unknown names, YAML lists, none+name, both keys exit 2 before ssh",
+      "code_citation": "skills/colab-workstation/scripts/dev-up.sh:173",
+      "test_citation": "skills/colab-workstation/tests/colab-workstation.test.js:1822",
+      "members": [
+        {
+          "member": "unknown names (flag and colab.agents)",
+          "evidence": "skills/colab-workstation/tests/colab-workstation.test.js:1762",
+          "status": "PASS"
+        },
+        {
+          "member": "YAML lists (flow and block, both tiers)",
+          "evidence": "skills/colab-workstation/tests/colab-workstation.test.js:1411",
+          "status": "PASS"
+        },
+        {
+          "member": "none with a name",
+          "evidence": "skills/colab-workstation/tests/colab-workstation.test.js:1746",
+          "status": "PASS"
+        },
+        {
+          "member": "both config keys set",
+          "evidence": "skills/colab-workstation/tests/colab-workstation.test.js:1429",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Three exits in dev-up.sh: :173 refuses COLAB_AGENTS_ERROR, :183 refuses 'none' combined with a name and :208 refuses an unknown name. Each runs before any ssh call. Case 11 (:1822 to :1888) feeds every REFUSED_AGENT_SHAPES entry, lists and both-keys included, to dev-up.sh and asserts exit 2 with !sshCalled(). Cases 6 (local side) and 9 check the same for unknown names and for none plus a name. Runs per PR."
+    },
+    {
+      "id": "#5",
+      "text_hash": "6ad3b4380e7ec22c69f67f2f296a21d12f2a3a3e4520677317cbc8d3abc2634b",
+      "status": "PASS",
+      "description": "Unknown name in colab.agents doesn't stop dev-down.sh or --print",
+      "code_citation": "skills/colab-workstation/scripts/resolve-colab-config.sh:258",
+      "test_citation": "skills/colab-workstation/tests/colab-workstation.test.js:1822",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The resolver records COLAB_AGENTS_SOURCE=invalid and does not exit. Case 11 (agents: nosuch, plus every refused shape) asserts that --print exits 0, that dev-down.sh exits 0 and logs 'stop', and that dev-up.sh exits 2. Runs per PR."
+    },
+    {
+      "id": "#6",
+      "text_hash": "e15117ccf0ef8cdfd6cfb5687e30fd851452ea477ffb6a0853fd7d6f1046c1b9",
+      "status": "PASS",
+      "description": "SKILL.md Start/Attach: --print, ask when unset, options from --list-agents",
+      "code_citation": "skills/colab-workstation/SKILL.md:51",
+      "test_citation": "skills/colab-workstation/tests/colab-workstation.test.js:1890",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Documentation criterion; the text was read. SKILL.md:51 says to run resolve-colab-config.sh --print and read COLAB_AGENTS_SOURCE. :52 says that when it is unset and the user named no agents, run bootstrap.sh --list-agents and ask one multi-select question built from that output. :56 says to skip the question for config, legacy or named agents. Case 12 pins the step (it must contain --list-agents, COLAB_AGENTS_SOURCE and multi-select, and no line may name two agents) and runs per PR."
+    },
+    {
+      "id": "#7",
+      "text_hash": "b5554b2b109fc877bd2c3971c4b5647116f70c2a04f99ffe8a9552b047a8cbb8",
+      "status": "PASS",
+      "description": "No new network call when nothing configured: no --agent in argv",
+      "code_citation": "skills/colab-workstation/scripts/dev-up.sh:348",
+      "test_citation": "skills/colab-workstation/tests/colab-workstation.test.js:1751",
+      "members": [],
+      "non_member_fail": null,
+      "note": "dev-up.sh:348 adds one --agent per AGENTS_LIST entry, so an empty list adds none, and :211 prints the hint. Case 9's unset form asserts the bootstrap argv equals '--workstation --slug repo-alpha' and that the 'no agent CLI configured' line is printed. No --agent means install_agent_cli never runs. This is a behaviour criterion with no numeric bound, so it takes the test path. Runs per PR."
+    },
+    {
+      "id": "#8",
+      "text_hash": "a0747c9fa0eb524bfbc4589cefb076be54057c7dd746c8524a7af21049fbd2ed",
+      "status": "PASS",
+      "description": "Warm VM with every chosen agent stamped runs no installer",
+      "code_citation": "skills/colab-workstation/scripts/bootstrap.sh:364",
+      "test_citation": "skills/colab-workstation/tests/colab-workstation.test.js:982",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Case 4 (:963) asserts installs() == [] on a stamped agy VM. Case 5 (:982) asserts only codex installs when agy is already stamped, and that agy prints 'skipped (stamp valid)'. Runs per PR."
+    },
+    {
+      "id": "#9",
+      "text_hash": "68a242caca4378f77d3807135f78ff37b5a7921b6e5c747cb651c0da43592e22",
+      "status": "PASS",
+      "description": "npm run test:remote passes; CI=true for the colab test file",
+      "code_citation": "docs/tasks/task.369.colab-agent-cli-choice/task.369.qa.5.colab-agent-cli-choice.md:168",
+      "test_citation": ".github/workflows/test.yml:58",
+      "members": [],
+      "non_member_fail": null,
+      "note": "QA report 5 (:168, :69, :177) records 'CI=true npm run test:remote' at aa7fcba: exit 0, 9931 tests, 0 failed, 3 skipped. It also records tests/test-colab-runner.test.js at 62/62 under CI=true in checkouts named agent-skills and work. Under CI=true the colab test files pass: 73/73 at QA2:229 and 95/95 at QA4:131. 'git diff --stat aa7fcba..8ef91a7b7 -- :!docs/tasks' is empty, so the change from that measurement to the head is documentation only. The same suite gates the PR: test.yml:55 and :58 run format:check and npm test (ci:fast) with CI=true on every pull_request. The appended evidence note (criteria-drift: appended, approved false) does not relax the criterion. This follows the task.350 DoD precedent. RERUN_AT_HEAD is none."
+    },
+    {
+      "id": "#10",
+      "text_hash": "8005ede87c84bd95bfb4d86b3ba9f51ac650563348719b2dd240f85512cd7837",
+      "status": "PASS",
+      "description": "shellcheck clean on the three changed scripts",
+      "code_citation": "docs/tasks/task.369.colab-agent-cli-choice/task.369.qa.2.colab-agent-cli-choice.md:96",
+      "test_citation": ".github/workflows/shellcheck.yml:120",
+      "members": [],
+      "non_member_fail": null,
+      "note": "QA2:96 records 'shellcheck -S warning skills/colab-workstation/scripts/*.sh' with rc 0 at 748659109. resolve-colab-config.sh changed after that, and QA4:133 records shellcheck -x clean on it. No file under skills/ changed after b8fb924. This agent also ran shellcheck 0.11.0 (the pinned lane version) at -S warning on bootstrap.sh, dev-up.sh and resolve-colab-config.sh at head 8ef91a7 (the scripts are clean in the working tree): rc 0. The shellcheck.yml lane runs on every pull_request with no path filter, at --severity=warning, over all source .sh files."
+    },
+    {
+      "id": "#11",
+      "text_hash": "8375a4de5527b3de2be4c8c1e4379df0fc8e706c1c4f1dfda401d42ce7f90e70",
+      "status": "PASS",
+      "description": "quick_validate.py skills/colab-workstation passes",
+      "code_citation": "docs/tasks/task.369.colab-agent-cli-choice/task.369.qa.2.colab-agent-cli-choice.md:97",
+      "test_citation": ".github/workflows/validate.yml:73",
+      "members": [],
+      "non_member_fail": null,
+      "note": "QA2:97 records quick_validate.py passing. Re-run by this agent at head: '✓ colab-workstation', rc 0. validate.yml runs quick_validate on every skill dir (:73) on pull_request for paths skills/**, and this PR changes skills/colab-workstation/**, so the lane fires."
+    },
+    {
+      "id": "#12",
+      "text_hash": "497bee5bc9b7f5bbeaf24989023ef6b69711af68c92b7c37e14e2a3a626067cd",
+      "status": "PASS",
+      "description": "bundle:check passes; every § 8 mutation turned a test red, recorded",
+      "code_citation": "docs/tasks/task.369.colab-agent-cli-choice/task.369.qa.2.colab-agent-cli-choice.md:101",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "drop the alias for codex",
+          "evidence": "docs/tasks/task.369.colab-agent-cli-choice/task.369.qa.2.colab-agent-cli-choice.md:104",
+          "status": "PASS"
+        },
+        {
+          "member": "write an alias for claude",
+          "evidence": "docs/tasks/task.369.colab-agent-cli-choice/task.369.qa.2.colab-agent-cli-choice.md:105",
+          "status": "PASS"
+        },
+        {
+          "member": "rename agy's stamp",
+          "evidence": "docs/tasks/task.369.colab-agent-cli-choice/task.369.qa.2.colab-agent-cli-choice.md:106",
+          "status": "PASS"
+        },
+        {
+          "member": "skip the strict reader",
+          "evidence": "docs/tasks/task.369.colab-agent-cli-choice/task.369.qa.2.colab-agent-cli-choice.md:107",
+          "status": "PASS"
+        },
+        {
+          "member": "accept none with a name",
+          "evidence": "docs/tasks/task.369.colab-agent-cli-choice/task.369.qa.2.colab-agent-cli-choice.md:108",
+          "status": "PASS"
+        },
+        {
+          "member": "drop --no-install-agy removal",
+          "evidence": "docs/tasks/task.369.colab-agent-cli-choice/task.369.qa.2.colab-agent-cli-choice.md:109",
+          "status": "PASS"
+        },
+        {
+          "member": "validate names in the resolver (case 11)",
+          "evidence": "docs/tasks/task.369.colab-agent-cli-choice/task.369.qa.2.colab-agent-cli-choice.md:110",
+          "status": "PASS"
+        },
+        {
+          "member": "type agent names into the SKILL.md step (case 12)",
+          "evidence": "docs/tasks/task.369.colab-agent-cli-choice/task.369.qa.2.colab-agent-cli-choice.md:111",
+          "status": "PASS"
+        },
+        {
+          "member": "remove bootstrap.sh's own unknown-name check (second-layer defence)",
+          "evidence": "docs/tasks/task.369.colab-agent-cli-choice/task.369.qa.2.colab-agent-cli-choice.md:112",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Process half: § 8 names 8 mutations plus the bootstrap-check removal. QA2 :104-112 record, for each one, the edit applied and the named committed test that went red ('covered'). :101 gives the command (CI=true node --test on colab-workstation.test.js, baseline 32/32 at 748659109). bundle:check half: 130 skills, 0 problems, recorded at QA5:74 (aa7fcba) and QA6:58 (f6496f9). The change from f6496f9 to the head is documentation only. validate.yml:128 runs bundle_skill.py --check on every PR that touches skills/**. The appended evidence note (criteria-drift: appended, approved false) cites evidence and does not relax the criterion."
+    },
+    {
+      "id": "#13",
+      "text_hash": "d4ece9877b8e075879bd97d3a5354c6818c585e07667d8452b267111cab3fe27",
+      "status": "PASS",
+      "description": "CHANGELOG Unreleased names --agent, colab.agents, installAgy still works",
+      "code_citation": "CHANGELOG.md:101",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Documentation criterion; the text was read. The entry at CHANGELOG.md:101-112, under Unreleased > Added, names 'dev-up.sh --agent NAME' (:103) and 'the new colab.agents key' (:103). It also says 'colab.installAgy and --install-agy / --no-install-agy still work' (:110-111) and cites (task 369). The corpus guard evals/shared/tests/changelog-entry-drift.test.mjs runs per PR through npm test."
+    },
+    {
+      "id": "#14",
+      "text_hash": "91706854e897ed13fb131e5e48a97b284ca423ab1d574a235ffae2e51025a300",
+      "status": "PASS",
+      "description": "configuration.md documents colab.agents (string, none, installAgy conflict)",
+      "code_citation": "docs/reference/configuration.md:1349",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Documentation criterion; the text was read. :1349 documents colab.agents as 'none, or one comma-separated string of names', not a YAML list, and says that setting both colab.agents and colab.installAgy makes dev-up.sh exit 2. :1350 restates the conflict for installAgy, and the example at :111 shows 'agents: none'."
+    },
+    {
+      "id": "#15",
+      "text_hash": "0ca3f03c2e3df1d7f55dbfb96e028bad7ce33650612bc34d3237b1dfcd1f89e5",
+      "status": "PASS",
+      "description": "Runbook: claude has permission prompts as root and why; CLIs re-sign-in",
+      "code_citation": "docs/runbooks/colab-development.md:138",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Documentation criterion; the text was read. :138 says claude runs with its normal permission prompts because Claude Code refuses --dangerously-skip-permissions as root and the workstation connects as root, so there is no clauded alias. :137 says every CLI signs in on first use and again on every new VM, because the disk is deleted when the VM stops."
+    }
+  ],
+  "advisories": []
+}

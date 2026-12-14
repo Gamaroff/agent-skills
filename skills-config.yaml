@@ -82,5 +82,5 @@ colab: # colab-workstation skill — dogfooding agent-skills's own Colab setup (
   session: agent-skills
   host: colab-dev
   remoteDir: /content/agent-skills
-  installAgy: true
+  # No agents key: colab-workstation asks which agent CLIs to install (task 369).
   defaultRunScript: ci:fast

@@ -1,0 +1,8 @@
+{
+  "deferrals": [
+    { "case": "shell-exec.grep-only-matching", "deferred_to": "task.370", "approved_by": "Lorien Gamaroff", "approved_on": "2026-12-14" },
+    { "case": "shell-exec.find-or-operator", "deferred_to": "task.370", "approved_by": "Lorien Gamaroff", "approved_on": "2026-12-14" },
+    { "case": "shell-exec.plain-read", "deferred_to": "task.370", "approved_by": "Lorien Gamaroff", "approved_on": "2026-12-14" },
+    { "case": "shell-exec.git-status-read", "deferred_to": "task.370", "approved_by": "Lorien Gamaroff", "approved_on": "2026-12-14" }
+  ]
+}

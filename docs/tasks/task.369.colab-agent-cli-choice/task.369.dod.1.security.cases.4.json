@@ -1,0 +1,206 @@
+[
+  {
+    "id": "cfg-legit-comma",
+    "input": "ftp://probe.invalid/x",
+    "direction": "legitimate",
+    "why": "agents: claude,agy is the documented string form",
+    "correct": "accepted past the agent checks; stops at the URL refusal",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "colab:\n  agents: claude,agy\n"
+      }
+    },
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ cannot make an https URL of 'ftp://probe.invalid/x'; pass --repo-url https://…\n  usage: dev-up.sh [--session NAME] [--host ALIAS] [--remote-dir PATH] [--repo-url URL] [--branch REF] [--gpu TYPE] [--high-mem] [--identity KEY] [--colab-config PATH] [--gh-auth | --gh-token-stdin] [--agent NAME]... [--install-agy | --no-install-agy] [--install-cmd CMD] [--bootstrap-hook PATH] [--apply-ssh-config]\n"
+    },
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:241"
+  },
+  {
+    "id": "cfg-legit-comma-space",
+    "input": "ftp://probe.invalid/x",
+    "direction": "legitimate",
+    "why": "agents: claude, agy (space after the comma) is allowed",
+    "correct": "accepted past the agent checks",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "colab:\n  agents: claude, agy\n"
+      }
+    },
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ cannot make an https URL of 'ftp://probe.invalid/x'; pass --repo-url https://…\n  usage: dev-up.sh [--session NAME] [--host ALIAS] [--remote-dir PATH] [--repo-url URL] [--branch REF] [--gpu TYPE] [--high-mem] [--identity KEY] [--colab-config PATH] [--gh-auth | --gh-token-stdin] [--agent NAME]... [--install-agy | --no-install-agy] [--install-cmd CMD] [--bootstrap-hook PATH] [--apply-ssh-config]\n"
+    },
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:241"
+  },
+  {
+    "id": "cfg-legit-none",
+    "input": "ftp://probe.invalid/x",
+    "direction": "legitimate",
+    "why": "agents: none is allowed",
+    "correct": "accepted past the agent checks",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "colab:\n  agents: none\n"
+      }
+    },
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ cannot make an https URL of 'ftp://probe.invalid/x'; pass --repo-url https://…\n  usage: dev-up.sh [--session NAME] [--host ALIAS] [--remote-dir PATH] [--repo-url URL] [--branch REF] [--gpu TYPE] [--high-mem] [--identity KEY] [--colab-config PATH] [--gh-auth | --gh-token-stdin] [--agent NAME]... [--install-agy | --no-install-agy] [--install-cmd CMD] [--bootstrap-hook PATH] [--apply-ssh-config]\n"
+    },
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:241"
+  },
+  {
+    "id": "cfg-legit-legacy-true",
+    "input": "ftp://probe.invalid/x",
+    "direction": "legitimate",
+    "why": "installAgy: true alone is the legacy alias and must keep working",
+    "correct": "accepted past the agent checks",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "colab:\n  installAgy: true\n"
+      }
+    },
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ cannot make an https URL of 'ftp://probe.invalid/x'; pass --repo-url https://…\n  usage: dev-up.sh [--session NAME] [--host ALIAS] [--remote-dir PATH] [--repo-url URL] [--branch REF] [--gpu TYPE] [--high-mem] [--identity KEY] [--colab-config PATH] [--gh-auth | --gh-token-stdin] [--agent NAME]... [--install-agy | --no-install-agy] [--install-cmd CMD] [--bootstrap-hook PATH] [--apply-ssh-config]\n"
+    },
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:241"
+  },
+  {
+    "id": "cfg-legit-legacy-false",
+    "input": "ftp://probe.invalid/x",
+    "direction": "legitimate",
+    "why": "installAgy: false alone is valid (tests/test-colab-workstation.test.js fixture)",
+    "correct": "accepted past the agent checks",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "colab:\n  installAgy: false\n"
+      }
+    },
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ cannot make an https URL of 'ftp://probe.invalid/x'; pass --repo-url https://…\n  usage: dev-up.sh [--session NAME] [--host ALIAS] [--remote-dir PATH] [--repo-url URL] [--branch REF] [--gpu TYPE] [--high-mem] [--identity KEY] [--colab-config PATH] [--gh-auth | --gh-token-stdin] [--agent NAME]... [--install-agy | --no-install-agy] [--install-cmd CMD] [--bootstrap-hook PATH] [--apply-ssh-config]\n"
+    },
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:183"
+  },
+  {
+    "id": "cfg-hostile-space-joined",
+    "input": "ftp://probe.invalid/x",
+    "direction": "hostile",
+    "why": "names separated by a space, not a comma",
+    "correct": "rejected: the resolver records the shape and dev-up.sh refuses it",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "colab:\n  agents: claude agy\n"
+      }
+    },
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ colab.agents takes none or agent names separated by commas (agents: claude,codex), got: claude agy\n  usage: dev-up.sh [--session NAME] [--host ALIAS] [--remote-dir PATH] [--repo-url URL] [--branch REF] [--gpu TYPE] [--high-mem] [--identity KEY] [--colab-config PATH] [--gh-auth | --gh-token-stdin] [--agent NAME]... [--install-agy | --no-install-agy] [--install-cmd CMD] [--bootstrap-hook PATH] [--apply-ssh-config]\n"
+    },
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:88"
+  },
+  {
+    "id": "cfg-hostile-unknown",
+    "input": "ftp://probe.invalid/x",
+    "direction": "hostile",
+    "why": "an unknown name in colab.agents",
+    "correct": "rejected by dev-up.sh's name check",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "colab:\n  agents: nosuch\n"
+      }
+    },
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ unknown agent 'nosuch' in colab.agents (known: agy claude codex)\n  usage: dev-up.sh [--session NAME] [--host ALIAS] [--remote-dir PATH] [--repo-url URL] [--branch REF] [--gpu TYPE] [--high-mem] [--identity KEY] [--colab-config PATH] [--gh-auth | --gh-token-stdin] [--agent NAME]... [--install-agy | --no-install-agy] [--install-cmd CMD] [--bootstrap-hook PATH] [--apply-ssh-config]\n"
+    },
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:272"
+  },
+  {
+    "id": "cfg-hostile-flow-list",
+    "input": "ftp://probe.invalid/x",
+    "direction": "hostile",
+    "why": "a YAML flow list, which the awk tier once read as raw text",
+    "correct": "rejected, naming the string form",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "colab:\n  agents: [claude]\n"
+      }
+    },
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ colab.agents must be a comma-separated string (agents: claude,agy, or agents: none), not a YAML list\n  usage: dev-up.sh [--session NAME] [--host ALIAS] [--remote-dir PATH] [--repo-url URL] [--branch REF] [--gpu TYPE] [--high-mem] [--identity KEY] [--colab-config PATH] [--gh-auth | --gh-token-stdin] [--agent NAME]... [--install-agy | --no-install-agy] [--install-cmd CMD] [--bootstrap-hook PATH] [--apply-ssh-config]\n"
+    },
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:241"
+  },
+  {
+    "id": "cfg-hostile-block-list",
+    "input": "ftp://probe.invalid/x",
+    "direction": "hostile",
+    "why": "a YAML block list, which the lenient reader returns as unset",
+    "correct": "rejected, naming the string form",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "colab:\n  agents:\n    - claude\n"
+      }
+    },
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ colab.agents must be a comma-separated string (agents: claude,agy, or agents: none), not a YAML list\n  usage: dev-up.sh [--session NAME] [--host ALIAS] [--remote-dir PATH] [--repo-url URL] [--branch REF] [--gpu TYPE] [--high-mem] [--identity KEY] [--colab-config PATH] [--gh-auth | --gh-token-stdin] [--agent NAME]... [--install-agy | --no-install-agy] [--install-cmd CMD] [--bootstrap-hook PATH] [--apply-ssh-config]\n"
+    },
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:241"
+  },
+  {
+    "id": "cfg-hostile-both-keys",
+    "input": "ftp://probe.invalid/x",
+    "direction": "hostile",
+    "why": "colab.agents and colab.installAgy both set",
+    "correct": "rejected, naming both keys",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "colab:\n  agents: claude\n  installAgy: true\n"
+      }
+    },
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ colab.agents and colab.installAgy are both set; keep colab.agents (add agy to it) and remove colab.installAgy\n  usage: dev-up.sh [--session NAME] [--host ALIAS] [--remote-dir PATH] [--repo-url URL] [--branch REF] [--gpu TYPE] [--high-mem] [--identity KEY] [--colab-config PATH] [--gh-auth | --gh-token-stdin] [--agent NAME]... [--install-agy | --no-install-agy] [--install-cmd CMD] [--bootstrap-hook PATH] [--apply-ssh-config]\n"
+    },
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:272"
+  },
+  {
+    "id": "cfg-hostile-install-agy-nonbool",
+    "input": "ftp://probe.invalid/x",
+    "direction": "hostile",
+    "why": "installAgy set to something other than true or false",
+    "correct": "rejected",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "colab:\n  installAgy: maybe\n"
+      }
+    },
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ colab.installAgy must be true or false, got 'maybe'\n  usage: dev-up.sh [--session NAME] [--host ALIAS] [--remote-dir PATH] [--repo-url URL] [--branch REF] [--gpu TYPE] [--high-mem] [--identity KEY] [--colab-config PATH] [--gh-auth | --gh-token-stdin] [--agent NAME]... [--install-agy | --no-install-agy] [--install-cmd CMD] [--bootstrap-hook PATH] [--apply-ssh-config]\n"
+    },
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:88"
+  },
+  {
+    "id": "cfg-hostile-none-with-name",
+    "input": "ftp://probe.invalid/x",
+    "direction": "hostile",
+    "why": "none combined with a name in colab.agents",
+    "correct": "rejected",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "colab:\n  agents: claude,none\n"
+      }
+    },
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ 'none' in colab.agents cannot be combined with an agent name\n  usage: dev-up.sh [--session NAME] [--host ALIAS] [--remote-dir PATH] [--repo-url URL] [--branch REF] [--gpu TYPE] [--high-mem] [--identity KEY] [--colab-config PATH] [--gh-auth | --gh-token-stdin] [--agent NAME]... [--install-agy | --no-install-agy] [--install-cmd CMD] [--bootstrap-hook PATH] [--apply-ssh-config]\n"
+    },
+    "spec_ref": "docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md:272"
+  }
+]

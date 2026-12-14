@@ -1,0 +1,85 @@
+schema: 2
+task: 'task.369.colab-agent-cli-choice'
+task_title: 'Let colab-workstation install a choice of agent CLIs'
+gate: CONCERNS
+status_reason: 'Tests, lint and validation pass, and the agent-name boundary rejected all hostile probes. Three reproduced findings: config-shape refusals in the resolver also block dev-down (CR-1), the awk tier reads a same-indent YAML list as unset (CR-2), and dev-up lets one --agent value containing a space past its name check (CR-3).'
+reviewer: 'QA Engineer'
+head: '7b20dc46659f4d48d7b44327ad1fea27c2eabafd'
+updated: '2026-12-14T13:47:44Z'
+
+top_issues:
+  - id: 'T369-CR-1'
+    severity: medium
+    file: 'skills/colab-workstation/scripts/resolve-colab-config.sh'
+    finding: 'The resolver exits 2 when colab.agents and colab.installAgy are both set or when colab.agents is a YAML list, and dev-down.sh, run.sh, ssh-config.sh and as-colabrunner.sh all source it with || exit $?. A likely migration mistake (adding agents: claude while keeping installAgy: true) therefore stops colab:down from stopping the VM. Reproduced: resolve-colab-config.sh --print exits 2 on both tiers for that config. Control: agents: claude alone exits 0. Origin: code-review (confidence high), reproduced by QA.'
+    suggested_action: 'Have the resolver record shape errors (for example in COLAB_AGENTS_ERROR) instead of exiting, have only dev-up.sh turn them into exit 2 before any ssh call, and extend case 11 to both-keys-set and list configs for dev-down and --print.'
+    suggested_owner: dev
+    status: open
+  - id: 'T369-CR-2'
+    severity: medium
+    file: 'skills/colab-workstation/scripts/resolve-colab-config.sh'
+    finding: 'A block list written at the same indent as its key (colab: / agents: / - claude, valid YAML) is refused on the python tier but read as unset on the awk tier: AGENT_SKILLS_CONFIG_TIER=awk prints COLAB_AGENTS_SOURCE=unset at rc 0. The criterion that lists are refused on both reader tiers fails for this shape. Control: the indented form (    - claude) is refused on awk. Origin: code-review (confidence high), reproduced by QA.'
+    suggested_action: 'On the awk tier, treat an empty agents value followed by a line starting with - (at the key indent or deeper) as a list, and add the same-indent block list to the case-8 refused set for both tiers.'
+    suggested_owner: dev
+    status: open
+  - id: 'T369-CR-3'
+    severity: low
+    file: 'skills/colab-workstation/scripts/dev-up.sh'
+    finding: 'The name check is a substring match against the space-joined known list, so dev-up.sh --agent "claude codex" passes local validation and reaches the colab preflight, where it would ssh to a VM that then refuses the split arguments. Control: --agent nosuch exits 2 with no colab call. The VM side refuses the value (probe case agent.two-names: rejected). Origin: code-review (confidence medium), reproduced by QA.'
+    suggested_action: 'Compare each name for exact equality against the --list-agents names (loop over the words), or refuse a value containing whitespace when parsing --agent and colab.agents entries.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 80
+
+evidence:
+  tests_reviewed: 73
+  phases_verified: 5/5
+  trace:
+    phases_covered: [1, 2, 3, 4, 5]
+    phases_with_issues: [2, 3]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 78
+    escaped: 0
+    boundary: true
+    boundary_signals: []
+    notes: 'bootstrap.sh --agent probed with the shell-exec corpus plus agent-name cases (shell-argv form, bash and zsh): every hostile input rejected, agy/claude/codex accepted, no escapes. Record: task.369.qa.1.security.run.json.'
+  performance:
+    status: PASS
+    notes: 'No new network call when nothing is configured (case 9); a warm VM runs no installer (cases 4-5).'
+  reliability:
+    status: CONCERNS
+    notes: 'T369-CR-1: a config-shape mistake blocks dev-down from stopping the VM, which keeps spending compute units.'
+  maintainability:
+    status: PASS
+    notes: 'One agent table is the single source of names; shellcheck clean at warning level.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T369-CR-1 and T369-CR-2 before merge.'
+      refs: ['skills/colab-workstation/scripts/resolve-colab-config.sh']
+  future:
+    - action: 'tests/test-colab-runner.test.js:1295 and :1660 assume the checkout directory is named agent-skills; both fail on origin/develop from a directory named work (the test:remote container checks out to /work). File a bug.'
+      refs: ['tests/test-colab-runner.test.js']
+      remedy: unverified
+      provenance: pre-existing
+    - action: 'Run the live-VM check (npm run colab:up -- --agent claude --agent codex, then a warm re-run) once the owner agrees to spend the compute units.'
+      refs: ['skills/colab-workstation/scripts/bootstrap.sh']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T369-CR-1 and T369-CR-2 fixed']

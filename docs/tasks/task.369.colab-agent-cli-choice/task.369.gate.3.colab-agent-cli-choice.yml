@@ -1,0 +1,86 @@
+schema: 2
+task: 'task.369.colab-agent-cli-choice'
+task_title: 'Let colab-workstation install a choice of agent CLIs'
+gate: CONCERNS
+status_reason: 'Cycle 2 fixed all three gate-2 findings, and the resolver now reads colab.agents by one allow-list. Two medium findings remain. A list-valued colab.installAgy is read as absent, so the both-keys-set refusal is skipped (CR-1, reproduced on both tiers). Criterion 4 was edited after review without an approver (DRIFT-1).'
+reviewer: 'QA Engineer'
+head: '16f273d884cef48d5a52f18ee8bfbb1b7a97fab1'
+updated: '2026-12-14T15:32:20Z'
+
+top_issues:
+  - id: 'T369-QA3-CR-1'
+    severity: medium
+    file: 'skills/colab-workstation/scripts/resolve-colab-config.sh'
+    finding: 'colab.installAgy is read with the lenient reader (resolve-colab-config.sh:194), which returns an empty string for a list or a map, so a list-valued installAgy reads as absent and gives no error. Reproduced with --print: "agents: claude" plus "installAgy:" over "- true" gives SOURCE=config, AGENTS=claude and no error on both tiers, so the both-keys-set refusal (criterion 4) is skipped. "installAgy:" over "- true" alone gives SOURCE=unset on both tiers. "installAgy: [true]" gives SOURCE=unset on python but invalid on awk, so the tiers disagree. Controls: "installAgy: maybe" gives invalid and "installAgy: true" gives legacy/agy on both tiers. On origin/develop a list installAgy is also ignored, but this branch adds colab.agents and the both-keys refusal, and the cycle-2 allow-list says installAgy is true or false, so the class is in scope. Origin: code-review (confidence high), reproduced by QA.'
+    suggested_action: 'Read installAgy with read_nested_config_key_strict, and record __MAP__, a leading "[", or a _colab_child_state installAgy result of list as an agents error, as the agents key already does. Add the block-list, flow-list and agents-plus-list shapes to REFUSED_AGENT_SHAPES so case 8 runs them on both tiers.'
+    suggested_owner: dev
+    status: open
+  - id: 'T369-QA3-DRIFT-1'
+    severity: medium
+    file: 'docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md'
+    finding: 'Success criterion 4 was changed after review. Its evidence list went from "(cases 6, 8, 9)" to "(cases 6, 8, 9, 11)" in QA fix cycle 2, and the change carries no approver. criteria-drift.js reports it as reworded with approved false. Gate 2 suggested the edit (T369-QA2-DOC-1), but a criterion line is not where evidence belongs.'
+    suggested_action: 'Restore criterion 4 to its reviewed text, "(cases 6, 8, 9)". Record case 11 as evidence in the QA Testing Results or the implementation report instead. Do not add an approver to keep the edit.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 80
+
+evidence:
+  tests_reviewed: 95
+  phases_verified: 5/5
+  trace:
+    phases_covered: [1, 2, 3, 4, 5]
+    phases_with_issues: [2]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 84
+    escaped: 0
+    boundary: true
+    boundary_signals: []
+    notes: 'Re-ran the gate-2 probe of bootstrap.sh --agent at this head (shell-argv form, bash and zsh). All 84 cases passed and nothing escaped. Record: task.369.qa.3.security.run.json. This cycle changed resolve-colab-config.sh, which takes its input from a YAML file, not argv. It never exits non-zero for an agent setting, so no engine form can score it. Committed cases 8, 8b and 11 hold its shapes, and QA reproduced CR-1 by hand. By-hand runs are not counted in probes_executed.'
+  performance:
+    status: PASS
+    notes: 'No change to network calls or installers this cycle. The resolver adds one awk scan of skills-config.yaml per key.'
+  reliability:
+    status: CONCERNS
+    notes: 'T369-QA3-CR-1: a list-valued installAgy reads as absent, so the both-keys-set refusal is skipped and the two reader tiers disagree on the flow form.'
+  maintainability:
+    status: PASS
+    notes: 'The allow-list replaces the deny branches, and _colab_child_state is one scanner for both keys. shellcheck, bundle:check and validate are clean.'
+
+criteria_drift:
+  reason: drift
+  base: reviewed-blob
+  changed:
+    - id: '#4'
+      kind: reworded
+      approved: false
+
+bug_resolution:
+  previous_gate: 2
+  fixed: ['T369-QA2-CR-1', 'T369-QA2-CR-2', 'T369-QA2-DOC-1']
+  partial: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T369-QA3-CR-1 and T369-QA3-DRIFT-1 before merge.'
+      refs: ['skills/colab-workstation/scripts/resolve-colab-config.sh', 'docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md']
+  future:
+    - action: 'tests/test-colab-runner.test.js:1295 and :1660 assume the checkout directory is named agent-skills. Both fail on origin/develop from a directory named work, which is where the test:remote container checks out. File a bug.'
+      refs: ['tests/test-colab-runner.test.js']
+      remedy: unverified
+      provenance: pre-existing
+    - action: 'Run the live-VM check (npm run colab:up -- --agent claude --agent codex, then a warm re-run) once the owner agrees to spend the compute units.'
+      refs: ['skills/colab-workstation/scripts/bootstrap.sh']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T369-QA3-CR-1 and T369-QA3-DRIFT-1 fixed']
