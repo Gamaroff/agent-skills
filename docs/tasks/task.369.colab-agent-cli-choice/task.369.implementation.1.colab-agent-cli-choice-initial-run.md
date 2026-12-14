@@ -3,7 +3,7 @@
 **Task**: `task.369.colab-agent-cli-choice.md`
 **Run Number**: 1
 **Started**: 2026-12-14 13:03
-**Status**: Escalated
+**Status**: Completed
 **Report format**: 2
 
 ---
@@ -37,9 +37,9 @@ Replace the agy-only `--install-agy` path in colab-workstation with an agent tab
 | 2. review-task             | ✅ Done    | `task.{id}.review.{N}.{name}.md` exists (or skip logged)               | Skipped — already reviewed (review.1) | —                    | 2026-12-14T13:04Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Inline from plan; 12 files, 13 tests; gate: 2 pre-existing unrelated failures | `.summaries/step-3-test-triage-1.json` | 2026-12-14T13:41Z |
 | 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #1075: https://github.com/Gamaroff/agent-skills/pull/1075 | —                    | 2026-12-14T13:42Z |
-| 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.{id}.qa.{N}.*.md`; `task.{id}.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
-| 7. finalise                | ⏳ Pending | `task.{id}.dod.{N}.*.md`; task `status: accepted`                      |       | —                    |                 |
-| 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
+| 5–6. qa-task / qa-fix loop | ✅ Done | `task.{id}.qa.{N}.*.md`; `task.{id}.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 6 gates (1 granted); gate 6 PASS 95; 5c APPROVE | —                    | 2026-12-14T18:20Z |
+| 7. finalise                | ✅ Done    | `task.{id}.dod.{N}.*.md`; task `status: accepted`                      | ACCEPTED; 8 low probe over-blocks deferred to task.370; CI 2 SUCCESS @ 8c4a173 | —                    | 2026-12-14T19:55Z |
+| 8. commit-changes          | ✅ Done    | All artifacts committed and pushed                                     | Report-only commit | —                    | 2026-12-14T19:57Z |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
 >
@@ -110,6 +110,15 @@ Replace the agy-only `--install-agy` path in colab-workstation with an agent tab
 - qa-fix cycle 2: fix_cycle 2 (caller-supplied). PR review selector: `none` (5c not yet run). Step 2.6: both triggers hold (the pipeline offer, and repeat-subject.mjs `subjects: [resolve-colab-config.sh]` against 748659109). Move: consolidate (one allow-list for the agent keys, one `colab:` block scan).
 - QA cycle 3: gate CONCERNS 80/100, 2 medium findings (CR-1 reproduced; DRIFT-1 from criteria-drift.js). Convergence check: HIGH [0,0,0], no trip. Route classifier: continue (not-a-pass-gate). Budget 3 < 5 → 5b.
 - QA Cycle 3 — changes-requested: stage-disabled.
+- QA loop re-entry: 1 extra cycle granted (owner: "Go ahead"); 0 cycle(s) run outside the loop back-filled from disk. `grant-qa-cycles.sh` → qa_max_cycles=6, reenter_at=5b, convergence_from_cycle=6.
+
+### Step 7 — finalise
+
+- DoD `task.369.dod.1.colab-agent-cli-choice.md`: ACCEPTED. AC 15/15, docs PASS, compliance not applicable.
+- Security probe: 136 executed, 0 escaped. 8 low over-blocks: the shared shell-exec corpus fed to the closed `--agent` name allow-list. Owner decision ("Defer to task.370"): `deferrals.json`, approved by Lorien Gamaroff. Base corpus ids were deferred because `finalise-deferral-match.js` refuses the `@bash`/`@zsh` suffix (observation #212, recurrence noted).
+- CI reading 1: SUCCESS @ 8ef91a7b7f9c (6 checks). CI reading 2: SUCCESS @ 8c4a173ae19f (6 checks, 270 s).
+- Acceptance commit 8c4a173 pushed. The 5c review report and `deferrals.json` were carried in it. Registry row ticked. Canonical PR comment posted, issue #1074 commented and closed. Board already Done.
+- Follow-up: task.370 (the corpus vs closed allow-lists) is not yet created.
 
 ---
 
@@ -271,14 +280,41 @@ The pipeline ran 5 qa-task gates and 4 qa-fix cycles without a clean PASS; the l
 2. Or, as owner, add `approved by <name>` to both criteria, then re-run `/qa-task`.
 3. Not recommended: accepting the residual. Finalise's acceptance-criteria agent fails an unapproved criterion edit, so the same finding would return as a Step 7 DoD gap.
 
+**Resolution**: the owner granted 1 more cycle ("Go ahead"). `grant-qa-cycles.sh` → qa_max_cycles=6, reenter_at=5b.
+
+- 5b qa-fix (fix_cycle 5, gate 5): both findings fixed. The criteria are back to their reviewed wording, with evidence on indented continuation lines. criteria-drift now reads #9 and #12 as `appended`. Findings read from gate 5 directly; no ingester subagent was dispatched, since this session wrote gate 5 and its two entries were already known.
+- **Fixes Applied**: T369-QA5-DRIFT-9, T369-QA5-DRIFT-12
+- **Commit**: `f6496f94c`. Push: `push-policy.sh --site qa-cycle` → `defer` (documentation only).
+- PR comment posted (issuecomment-7709236076); tracker comment `qa-fix-5`: posted.
+
+---
+
+### QA Cycle 6 — 2026-12-14
+
+**Gate Result**: PASS
+**Issues Found**: 0
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (not re-run — cycle 6)
+**PR Review**: APPROVE — `task.369.pr-review.2.colab-agent-cli-choice.md` (conformance lens only, 22803 ms, 0 findings; PR comment updated in place)
+**Action**: Proceeding to 5c
+
+- Re-review scoped to files changed since gate 5 (head aa7fcba67442; 6 files, all under the task directory; no code moved). `SAFETY_REPROBE=false`.
+- Docs-only claim check (Explore, 20209 ms): 0 findings. It read the task document's diff since aa7fcba (63 lines).
+- criteria-drift: #9 and #12 `appended`, `relaxes: false` (evidence notes; criterion lines byte-identical to the reviewed text).
+- Probe re-run at this head: 84/84, 0 escaped (`task.369.qa.6.security.run.json`). boundary_signals `[]`. bundle:check 130/0. qa-read-back: clean.
+- Gate 6 PASS (95/100), no open findings, four advisory future items carried (including the live-VM check).
+
 ---
 
 ## Completion
 
-**Finished**: {populated at end}
-**Final Status**: {Completed / Failed / Escalated}
-**Branch**: {populated after Step 1}
-**PR**: {populated after Step 4}
-**QA Iterations**: {populated at end}
-**DoD Summary**: {populated after Step 7}
-**Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
+**Finished**: 2026-12-14T19:57Z
+**Final Status**: Completed
+**Branch**: feature/task.369.colab-agent-cli-choice
+**PR**: https://github.com/Gamaroff/agent-skills/pull/1075
+**QA Iterations**: 6 (5 budgeted + 1 owner-granted)
+**DoD Summary**: `task.369.dod.1.colab-agent-cli-choice.md`
+**Tracker debt**: none
+
+**Completion Summary**: Implemented an agent table in colab-workstation (agy, claude, codex), chosen with `--agent` or `colab.agents`, with the old agy keys kept as aliases and a multi-select question when nothing is configured. QA took 6 cycles. The loop hit its limit at cycle 5 over two criterion-wording findings, and the owner granted one more cycle, which ended PASS 95. Notable decisions: names are validated locally against `bootstrap.sh --list-agents`; claude gets no auto-approve alias because it refuses skip-permissions as root; 8 low security-probe over-blocks were deferred to task.370. The live-VM check was not run.
