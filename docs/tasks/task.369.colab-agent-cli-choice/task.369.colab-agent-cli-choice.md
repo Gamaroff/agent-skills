@@ -280,10 +280,12 @@ A consumer with no `colab:` block, and one with `installAgy: true`, both behave 
 
 ### Code Quality
 
-- [x] `npm run test:remote` passes (CI parity), and `CI=true` for the colab test file (evidence: QA-fix cycle 4, 2026-12-14 — `CI=true npm run test:remote` exit 0, 9931 tests, 0 failed, 3 skipped; `tests/test-colab-runner.test.js` 62/62 under `CI=true` in a checkout named `agent-skills` and one named `work`)
+- [x] `npm run test:remote` passes (CI parity), and `CI=true` for the colab test file
+  Evidence: QA-fix cycle 4, 2026-12-14 — `CI=true npm run test:remote` exit 0, 9931 tests, 0 failed, 3 skipped; `tests/test-colab-runner.test.js` 62/62 under `CI=true` in a checkout named `agent-skills` and one named `work`.
 - [x] `shellcheck` clean on the three changed scripts
 - [x] `python skills/create-skill/scripts/quick_validate.py skills/colab-workstation` passes
-- [x] `npm run bundle:check` passes; every mutation in § 8 turned a test red, recorded in the QA report (evidence: QA report 2, criterion 12 — 130 skills, 0 problems; 12 of 12 mutations `covered`)
+- [x] `npm run bundle:check` passes; every mutation in § 8 turned a test red, recorded in the QA report
+  Evidence: QA report 2, criterion 12 (12 of 12 mutations `covered`); QA report 5 re-ran `npm run bundle:check` at aa7fcba — 130 skills, 0 problems.
 
 ### Migration
 
@@ -411,6 +413,7 @@ The three PR review findings are fixed, and `test:remote` is green at this head 
 | 2026-12-14 |         | QA gate PASS (100/100) — 2 low findings | qa-task |
 | 2026-12-14 |         | PR review findings fixed — 3 of 3 (pr-review 1), 1 iteration; test:remote green after the colab-runner tests stopped assuming the checkout name | qa-fix |
 | 2026-12-14 |         | QA gate CONCERNS (80/100) — 2 medium findings (criteria 9 and 12 reworded without approval) | qa-task |
+| 2026-12-14 |         | QA findings fixed — 2 of 2 (gate 5), 1 iteration; criteria 9 and 12 back to their reviewed wording, evidence on continuation lines | qa-fix |
 
 <!-- change-log-end -->
 
