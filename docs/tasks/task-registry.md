@@ -1,8 +1,8 @@
 # Task Registry
 
 **Purpose:** Central tracking for all task numbers in this repo.
-**Last Updated:** 2026-12-12
-**Next Available Task Number:** **369**
+**Last Updated:** 2026-12-14
+**Next Available Task Number:** **370**
 
 ## How to use
 
@@ -410,6 +410,7 @@ grep -i "<keyword>" docs/tasks/task-registry.md
 | 366 | [Reusable colab-workstation skill for any consumer repository](task.366.colab-workstation-skill/task.366.colab-workstation-skill.md) | accepted | infrastructure | High | 2026-12-12 | [#1067](https://github.com/Gamaroff/agent-skills/issues/1067) | task.363, task.364 — primitive half of split: parameterized `skills/colab-workstation/` skill (workstation + headless `test:colab`, `skills-config.yaml` `colab:` block, opt-in `agy` + `agyd`) |
 | 367 | [Migrate agent-skills from scripts/colab to colab-workstation skill](task.367.migrate-agent-skills-to-colab-workstation/task.367.migrate-agent-skills-to-colab-workstation.md) | accepted | refactoring | Medium | 2026-12-12 | [#1068](https://github.com/Gamaroff/agent-skills/issues/1068) | task.366 — migration half of split: dogfood `skills/colab-workstation/` in `agent-skills`, retarget tests and `package.json`, remove `scripts/colab/` |
 | 368 | [Migrate the legacy colab ssh fence automatically](task.368.colab-ssh-config-legacy-fence-migration/task.368.colab-ssh-config-legacy-fence-migration.md) | accepted | infrastructure | Low | 2026-12-13 | — | task.367 — `ssh-config.sh --apply` replaces a pre-367 `# BEGIN agent-skills <alias>` fence instead of refusing with `unmanaged-host-conflict`; only an unreleased task-364 build wrote that fence |
+| 369 | [Let colab-workstation install a choice of agent CLIs](task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md) | planned | infrastructure | Medium | 2026-12-14 | [#1074](https://github.com/Gamaroff/agent-skills/issues/1074) | task.366 — agent table in `bootstrap.sh` (agy, claude, codex), `--agent` / `colab.agents`, `SKILL.md` asks which CLIs when unset; `--install-agy` / `installAgy` kept as aliases |
 
 - **Tasks 145 and 146 are task.144's observation follow-ups (obs #168, #169)**, filed 2026-09-24 — one shippable unit each, independent of each other. **145** makes review check that a criterion's stated outcome is one the deciding function can return (task.144's accept-all fixture was promised `present-but-inert` and could only score `absent`); **146** makes a fix to an identity rule prove both directions, because task.144's record key was patched once per direction for four QA cycles. Both are prose checks held by a population test; neither touches runtime code. Each observation is set `actioned` when its task's PR merges.
 

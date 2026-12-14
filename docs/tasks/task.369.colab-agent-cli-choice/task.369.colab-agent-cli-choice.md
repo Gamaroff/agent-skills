@@ -1,0 +1,377 @@
+---
+id: task.369
+title: "Let colab-workstation install a choice of agent CLIs"
+type: task
+description: "Replace the agy-only --install-agy / colab.installAgy with a table of agent CLIs (agy, claude, codex) chosen by --agent or colab.agents, and have the skill ask which to install when none is configured."
+tags: [colab, colab-workstation, agent-cli, claude, codex, agy]
+category: infrastructure
+status: planned
+priority: Medium
+created: 2026-12-14
+updated: 2026-12-14
+assignee: unassigned
+estimated_effort_hours: 8
+risk_level: Medium
+github_issue: 1074
+---
+
+# Technical Task: Let colab-workstation install a choice of agent CLIs
+
+**Status:** Planned
+**GitHub Issue**: [#1074](https://github.com/Gamaroff/agent-skills/issues/1074)
+
+---
+
+## 1. Overview
+
+`skills/colab-workstation` can install one agent CLI on a Colab VM: the Antigravity CLI (`agy`), through `--install-agy` or `colab.installAgy: true`. Claude Code and the Codex CLI have to be installed by hand after every `colab:up`, because the VM's disk is wiped when it stops.
+
+This task replaces the single agy path with a small **agent table** in `bootstrap.sh` (rows `agy`, `claude`, `codex`), chosen by a repeatable `--agent <name>` flag or a `colab.agents` config key. When neither is set, the skill (not the scripts) asks the user which CLIs to install.
+
+**Key deliverables**
+
+1. An agent table in `bootstrap.sh` with an install command, binary, optional auto-approve alias and stamp per row; `agy` keeps today's files and alias exactly.
+2. `--agent <name>` on `dev-up.sh` and `bootstrap.sh`, `colab.agents` in `skills-config.yaml`, and `--install-agy` / `colab.installAgy` kept as working aliases.
+3. A `SKILL.md` step that asks which CLIs to install (multi-select) when `colab.agents` is unset, then passes `--agent` flags.
+
+**Expected outcome**: `npm run colab:up -- --agent claude --agent agy` leaves a VM where `claude` and `agy` are on root's `PATH`, and a later run on the warm VM skips both.
+
+---
+
+## 2. Motivation
+
+### Current Problems
+
+1. **One agent only.** `install_agy_cli` (`skills/colab-workstation/scripts/bootstrap.sh:280`, `install_agy_cli() {`) is the only agent installer. Claude Code was absent on the VM started 2026-12-14 (`ssh colab-dev 'command -v claude agy'` returned only `/usr/local/bin/agy`).
+2. **Manual reinstall on every VM.** The VM's disk is deleted on stop, so a hand-installed CLI is gone at the next `colab:up`.
+3. **The choice is invisible.** A consumer repository with no `colab:` block gets no agent and no prompt; nothing tells the user that agents can be provisioned at all.
+4. **Adding an agent means copying a 45-line function.** Each new CLI would duplicate the PATH, profile, bashrc-hook and stamp logic in `install_agy_cli`.
+
+### Benefits
+
+1. Claude Code and Codex are provisioned the same way agy is: idempotent, stamped, and safe to enable on a warm VM.
+2. A new agent is one table row, not a new function.
+3. A first-time user is asked once, and can save the answer in `colab.agents`.
+4. Existing configs (`installAgy: true`, including this repository's own `skills-config.yaml:85`) keep working with no edit.
+
+---
+
+## 3. Technical Background
+
+### Current Architecture
+
+Every name below was found with `git grep -n` on `develop` at `9dbb65220`.
+
+- **Config.** `resolve-colab-config.sh:141` reads `cfg_install_agy=$(read_nested_config_key colab installAgy)`; `:152-163` normalise it to `COLAB_INSTALL_AGY=true|false` and exit 2 on any other value.
+- **dev-up.sh.** `:42` `INSTALL_AGY="$COLAB_INSTALL_AGY"`; `:132-133` the `--install-agy` / `--no-install-agy` cases; `:291` `[ "$INSTALL_AGY" != "true" ] || BOOTSTRAP_ARGS+=(--install-agy)`. The bootstrap script is piped over ssh: `bash -s -- "${BOOTSTRAP_ARGS[@]}" <"$SCRIPT_DIR/bootstrap.sh"`.
+- **bootstrap.sh.** `:29` `AGY_SCHEMA_VERSION=1`; `:98` `local workstation=0 install_agy=0`; `:122` the `--install-agy)` case; `:149` `[ "$install_agy" = 0 ] || install_agy_cli`; `:280-325` `install_agy_cli` writes `/etc/profile.d/colab-workstation-agy.sh` (PATH line + `alias agyd=…`), a bashrc hook line tagged `# colab-workstation-agy`, and the stamp `var/lib/colab-workstation/bootstrap-agy-v1.stamp`. `:284` the installer defaults to `curl -fsSL https://antigravity.google/cli/install.sh | bash`, overridable by `COLAB_AGY_INSTALL_CMD` (tests only).
+- **Tests.** `skills/colab-workstation/tests/colab-workstation.test.js:669` `describe("bootstrap.sh opt-in agy + agyd provisioning"` (stubs, warm-stamp skip) and `:856` `describe("dev-up.sh installCommand, bootstrapHook, and --install-agy wiring"`. Temp dirs go through `mkTmpDir(t)` (`:15-16`, removed in `t.after`).
+
+**Existing mechanisms this task extends, not duplicates.** `install_agy_cli` already does the idempotent install / profile / bashrc-hook / stamp job. The new code **replaces** it with one generic `install_agent_cli <name>` driven by the table; agy becomes a row. No second installer sits beside it.
+
+### Facts the design rests on
+
+- **The config reader cannot return a YAML list.** `read_nested_config_key` returns `""` for a list or map (`shared/resources/read-config.sh:725`, the `__NONE__ | __MAP__) echo ""` arm), so `agents: [claude, agy]` would read as *unset*. `read_nested_config_key_strict` (`:799`) returns `__MAP__` for the same input. So `colab.agents` is a **comma-separated string** (`agents: claude,agy` or `agents: none`), read with the strict reader, and a list is refused with exit 2 and a message naming the string form.
+- **Claude Code refuses auto-approve as root.** Documented at <https://code.claude.com/docs/en/permission-modes>: `--dangerously-skip-permissions cannot be used with root/sudo privileges for security reasons`. The workstation connects as root. **Decision (owner, 2026-12-14): the claude row has no auto-approve alias.** `claude` runs with its normal permission prompts, and the docs say why. A non-root autonomous mode is out of scope.
+- **Install commands** (checked 2026-12-14):
+  - claude: `curl -fsSL https://claude.ai/install.sh | bash` puts the launcher at `~/.local/bin/claude` (<https://code.claude.com/docs/en/setup>), so `/root/.local/bin/claude` as root.
+  - codex: `npm install -g @openai/codex`, binary `codex`, auto-approve flag `--dangerously-bypass-approvals-and-sandbox` (<https://github.com/openai/codex>; no root refusal is documented). Node 22 is on the VM (`/tools/node/bin/npm` there on 2026-12-14).
+- **Sign-in cannot be provisioned.** Each CLI signs in on first run (claude prints a URL and takes a pasted code). The VM forgets it on stop. This task documents it, and does not send credentials.
+
+### Target Architecture
+
+- **One agent table in `bootstrap.sh`**, the only place agent names are defined. A row has: name, default install command, binary name, auto-approve alias line (may be empty), schema version. A new `--list-agents` option prints the names and exits **before** the root check, so local scripts can validate a name without restating the list.
+- **`install_agent_cli <name>`** replaces `install_agy_cli`. Files per agent: `/etc/profile.d/colab-workstation-<name>.sh`, bashrc hook tagged `# colab-workstation-<name>`, stamp `bootstrap-<name>-v<N>.stamp`. For agy these are today's exact paths, so a warm VM stamped by the old code is still skipped. Test override: `COLAB_<NAME>_INSTALL_CMD` (upper-cased), so `COLAB_AGY_INSTALL_CMD` keeps working.
+- **bootstrap.sh flags.** `--agent <name>` is repeatable; `--install-agy` means `--agent agy`. An unknown name exits 2 before anything is installed.
+- **Config.** `colab.agents` is a string: `none` or a comma-separated list of table names. It is exported as `COLAB_AGENTS` (space-separated, empty for none), plus `COLAB_AGENTS_SOURCE=config|legacy|unset`. `installAgy: true` alone maps to `agents=agy` with source `legacy`. Setting both `agents` and `installAgy` exits 2 and names both keys.
+- **dev-up.sh flags.** `--agent <name>` is repeatable; the first one on the command line replaces the config value. `--agent none` installs nothing, and combining it with a name exits 2. `--install-agy` adds agy and `--no-install-agy` removes it, as today.
+- **The question lives in `SKILL.md`.** The scripts stay non-interactive (they run over ssh and from `run.sh`). Before `dev-up.sh`, the skill runs `resolve-colab-config.sh --print`. When `COLAB_AGENTS_SOURCE=unset` and the user named no agent, it asks one multi-select question whose options come from `bootstrap.sh --list-agents`, then passes `--agent` flags and offers to save the answer as `colab.agents`. When unset and not asked (a direct script run), the default is none, as today.
+
+```mermaid
+---
+title: Which agent CLIs dev-up.sh installs
+---
+flowchart TD
+  A[dev-up.sh starts] --> B{--agent on the command line?}
+  B -- yes --> C[use the CLI list]
+  B -- no --> D{colab.agents set?}
+  D -- yes --> E[use colab.agents]
+  D -- no --> F{installAgy: true?}
+  F -- yes --> G[agy]
+  F -- no --> H[none]
+  C & E & G & H --> I{--install-agy / --no-install-agy?}
+  I --> J[add or remove agy]
+  J --> K{every name in bootstrap.sh --list-agents?}
+  K -- no --> X[exit 2, nothing sent to the VM]
+  K -- yes --> L[bootstrap.sh --agent ... on the VM]
+```
+
+### Important Clarifications
+
+- The `SKILL.md` question is for an **agent** driving the skill. A human running `npm run colab:up` directly gets no prompt; they get one line saying no agent CLI is configured and how to choose one.
+- `as-colabrunner.sh` and `run.sh` (headless tests) install no agents and are unchanged.
+
+---
+
+## 4. Scope
+
+### In Scope
+
+✅ The agent table, `install_agent_cli`, `--agent`, `--list-agents` in `bootstrap.sh`
+✅ `colab.agents` parsing and validation in `resolve-colab-config.sh`, and its `--print` output
+✅ `--agent` handling in `dev-up.sh` and its usage text
+✅ The `SKILL.md` question and the docs that describe agent provisioning
+✅ Tests for all of the above
+
+### Out of Scope
+
+❌ **Auto-approve Claude as a non-root user** (`clauded` running as `colabrunner`): needs a second login and a checkout that user can write. A follow-up task if wanted.
+❌ **Sending credentials** (`ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`, `OPENAI_API_KEY`) to the VM. Sign-in stays interactive.
+❌ **Removing `--install-agy` / `installAgy`.** They stay as aliases; removal is a later, announced change.
+❌ **Pinning agent versions.** Each installer fetches its latest release, as agy's does today.
+
+---
+
+## 5. Breaking Changes
+
+None. The API stays stable:
+
+- `--install-agy`, `--no-install-agy` and `colab.installAgy` behave as today.
+- agy's profile file, alias, bashrc hook and stamp keep their paths and contents, so a warm VM is not reinstalled.
+- Default with nothing configured is still "install no agent".
+
+The one new refusal: a config that sets **both** `colab.agents` and `colab.installAgy` exits 2. No such config exists today, because `agents` is new.
+
+---
+
+## 6. Implementation Plan
+
+> Detailed implementation guide: [task.369.plan.colab-agent-cli-choice.md](task.369.plan.colab-agent-cli-choice.md)
+
+### Phase 1: Agent table in bootstrap.sh
+
+**Risk**: Medium. **Files**: `skills/colab-workstation/scripts/bootstrap.sh`. **Depends on**: nothing.
+
+- [ ] Add the agent table (agy, claude, codex) as the only definition of agent names
+- [ ] Replace `install_agy_cli` with `install_agent_cli <name>`, keeping agy's exact file paths, alias and stamp name
+- [ ] Add repeatable `--agent <name>`; map `--install-agy` to `--agent agy`; exit 2 on an unknown name before any install
+- [ ] Add `--list-agents`, which prints one name per line and exits 0 before the root check
+- [ ] Update the header comment and usage text
+
+### Phase 2: Config and dev-up.sh
+
+**Risk**: Medium. **Files**: `resolve-colab-config.sh`, `dev-up.sh`. **Depends on**: Phase 1 (`--list-agents`).
+
+- [ ] Read `colab.agents` with `read_nested_config_key_strict`; refuse `__MAP__` (a YAML list) with exit 2 naming the string form
+- [ ] Validate each name against `bootstrap.sh --list-agents`; export `COLAB_AGENTS` and `COLAB_AGENTS_SOURCE`; keep `COLAB_INSTALL_AGY` for compatibility
+- [ ] Exit 2 when both `agents` and `installAgy` are set
+- [ ] Add `--agent` to `dev-up.sh` with the precedence in § 3; pass one `--agent` per name to `bootstrap.sh`
+- [ ] Print one line when no agent is configured, naming `--agent` and `colab.agents`
+
+### Phase 3: SKILL.md question
+
+**Risk**: Low. **Files**: `skills/colab-workstation/SKILL.md`. **Depends on**: Phase 2.
+
+- [ ] Add the pre-`dev-up.sh` step: `--print`, then the multi-select question when the source is `unset` and the user named no agent
+- [ ] Options come from `bootstrap.sh --list-agents`, never a list typed into `SKILL.md`
+- [ ] Offer to save the answer as `colab.agents`; state that each CLI signs in on first run and that claude runs with permission prompts as root
+
+### Phase 4: Tests
+
+**Risk**: Low. **Files**: `skills/colab-workstation/tests/colab-workstation.test.js`. **Depends on**: Phases 1-2.
+
+- [ ] Cases in § 8, each mutation-proven
+
+### Phase 5: Docs, bundle, catalog
+
+**Risk**: Low. **Depends on**: Phases 1-3.
+
+- [ ] Update the docs in § 7 and add an Unreleased `CHANGELOG.md` entry
+- [ ] `npm run bundle`, `npm run generate-catalog`, `npm run bundle:check`
+
+---
+
+## 7. Files Summary
+
+### Core Implementation
+
+1. ✅ `skills/colab-workstation/scripts/bootstrap.sh`: agent table, `install_agent_cli`, `--agent`, `--list-agents`
+2. ✅ `skills/colab-workstation/scripts/resolve-colab-config.sh`: `colab.agents`, `COLAB_AGENTS`, `COLAB_AGENTS_SOURCE`
+3. ✅ `skills/colab-workstation/scripts/dev-up.sh`: `--agent`, precedence, the unconfigured hint
+4. ✅ `skills/colab-workstation/SKILL.md`: the question, the config key, the agent notes
+
+### Tests
+
+5. ✅ `skills/colab-workstation/tests/colab-workstation.test.js`
+
+### Documentation
+
+6. ✅ `docs/reference/configuration.md`: the `colab:` example (`:111`) and key table (`:1349`)
+7. ✅ `docs/runbooks/colab-development.md`: Phase 4 (`:110-137`), the flow diagram (`:36`), the consumer example (`:206-211`)
+8. ✅ `docs/contributing/colab-remote-dev.md`: how to pick agents
+9. ✅ `docs/architecture/concepts/tech-stack.md`: the Colab line, if it names agy only
+10. ✅ `CHANGELOG.md`: Unreleased entry
+11. ✅ Generated: `docs/reference/skill-catalog.md` and any `references/` copies the bundler refreshes
+
+`skills-config.yaml:85` (`installAgy: true`) is **left as is**: it is the legacy-alias case and stays covered by the test that runs against this repository's config.
+
+---
+
+## 8. Testing Strategy
+
+### Unit Tests (`node --test`, existing stub harness)
+
+Run: `command node --test skills/colab-workstation/tests/colab-workstation.test.js`; full suite via `npm run test:remote`.
+
+1. **Table drives install.** `--agent claude` with `COLAB_CLAUDE_INSTALL_CMD` stubbed: the stub runs once, writes `colab-workstation-claude.sh` with the PATH line and **no alias line**, the bashrc hook and `bootstrap-claude-v1.stamp`.
+2. **codex alias.** `--agent codex`: profile holds `alias codexd="codex --dangerously-bypass-approvals-and-sandbox"`.
+3. **agy unchanged.** `--install-agy` and `--agent agy` both produce byte-identical files to today's (same profile text, alias, hook, stamp name).
+4. **Warm VM from the old code.** A root pre-seeded with today's `bootstrap-agy-v1.stamp` and agy profile: `--agent agy` prints `phase: agy skipped (stamp valid)` and does not call the installer.
+5. **Warm enable.** Base stamped, `--agent codex` added later: only codex installs.
+6. **Unknown agent** (bootstrap and dev-up): exit 2, nothing installed, no ssh call logged.
+7. **`--list-agents`** prints exactly the table names, runs as non-root, and the dev-up validation uses it (a name added only to the table is accepted with no other edit).
+8. **Config forms.** `agents: claude,agy` → `COLAB_AGENTS="claude agy"`, source `config`; `agents: none` → empty, source `config`; absent → source `unset`; `installAgy: true` alone → `agy`, source `legacy`; `agents: [claude]` → exit 2 naming the string form; both keys → exit 2.
+9. **dev-up precedence.** `--agent` replaces config; `--agent none` plus a name → exit 2; `--no-install-agy` removes agy from a config list; the ssh log shows one `--agent` per name.
+10. **Legacy wiring.** The existing `:856` test's `--install-agy` assertion still passes, adjusted only if the bootstrap argv spelling changes.
+
+**Second-layer defence.** Unknown names are refused twice: in `dev-up.sh` (local) and in `bootstrap.sh` (VM). Case 6 runs `bootstrap.sh` directly with an unknown name, so the VM-side refusal is tested without the local one in front of it. Mutation list: removing the bootstrap check turns only the direct-bootstrap half of case 6 red.
+
+**Mutations to run** (each must turn a test red): drop the alias for codex; write an alias for claude; rename agy's stamp; skip the strict reader (a list reads as unset); accept `none` with a name; drop `--no-install-agy` removal.
+
+### Integration Tests
+
+On a live VM (owner's compute units; ask first): `npm run colab:up -- --agent claude --agent codex`, then `ssh colab-dev 'command -v claude codex agy'` and a second `colab:up` that prints `skipped (stamp valid)` for each. Record the output in the QA report.
+
+### Performance Tests
+
+None needed. Each installer is one network download; no timing criterion is set.
+
+### Consumer Tests
+
+A consumer with no `colab:` block, and one with `installAgy: true`, both behave as today (cases 8 and 10).
+
+---
+
+## 9. Success Criteria
+
+### Functional
+
+- [ ] `--agent claude`, `--agent codex` and `--agent agy` each install their CLI and write the per-agent profile, hook and stamp (cases 1-3)
+- [ ] claude's profile has no auto-approve alias; codex's has `codexd`; agy's is unchanged (cases 1-3)
+- [ ] A VM stamped by the current code is not reinstalled (case 4)
+- [ ] Unknown names, YAML lists, `none` with a name, and both config keys set each exit 2 before any ssh call (cases 6, 8, 9)
+- [ ] `SKILL.md` asks the multi-select question only when `COLAB_AGENTS_SOURCE=unset` and the user named no agent, with options read from `--list-agents`
+
+### Performance
+
+- [ ] No new network call when nothing is configured (the unconfigured path runs no installer: case 8 absent form)
+- [ ] A warm VM with every chosen agent stamped runs no installer (cases 4-5)
+
+### Code Quality
+
+- [ ] `npm run test:remote` passes (CI parity), and `CI=true` for the colab test file
+- [ ] `shellcheck` clean on the three changed scripts
+- [ ] `python skills/create-skill/scripts/quick_validate.py skills/colab-workstation` passes
+- [ ] `npm run bundle:check` passes; every mutation in § 8 turned a test red, recorded in the QA report
+
+### Migration
+
+- [ ] `CHANGELOG.md` Unreleased entry names `--agent`, `colab.agents`, and that `installAgy` still works
+- [ ] `docs/reference/configuration.md` documents `colab.agents` (string form, `none`, conflict with `installAgy`)
+- [ ] The runbook says claude runs with permission prompts as root and why, and that every CLI signs in again on a new VM
+
+---
+
+## 10. Risk Assessment
+
+### High Risk Areas
+
+None.
+
+### Medium Risk Areas
+
+1. **agy regression on warm VMs.** Probability: Low. Impact: Medium (a reinstall, or a missing `agyd`). Mitigation: cases 3-4 compare bytes and paths against today's output. Rollback: revert the bootstrap commit.
+2. **Installer drift.** The claude or codex installer URL or package changes. Probability: Medium over months. Impact: Medium (`colab:up` dies at the agent phase). Mitigation: the install fails loudly via `die`, naming the agent; one table row to fix.
+3. **Two enumerations of agent names.** Probability: Medium if `SKILL.md` or docs list names by hand. Impact: Low (a stale option). Mitigation: names live only in the table; case 7 proves dev-up reads them from `--list-agents`.
+
+### Low Risk Areas
+
+1. **Users expect `clauded`.** Mitigation: the runbook and `SKILL.md` say why it is absent.
+2. **Sign-in surprise.** Each new VM asks each CLI to sign in again. Mitigation: documented in the runbook and the question's text.
+
+---
+
+## 11. Rollback Plan
+
+### Immediate Rollback (< 1 hour)
+
+- **Triggers**: `colab:up` fails for a config that worked before; agy is reinstalled or `agyd` missing on a warm VM.
+- **Steps**: `git revert` the merge commit on `develop`; run `npm run bundle`; push.
+- **Validation**: `npm run colab:up` on this repository's config (`installAgy: true`) installs agy as before.
+
+### Partial Rollback (1-2 hours)
+
+- **When**: one agent row is broken (installer moved) but the table works.
+- **Steps**: remove that row; the other agents stay.
+
+### Forward Fix
+
+- **When**: a doc gap or a wrong message.
+- **Approach**: fix forward in a follow-up commit.
+
+### Rollback Triggers
+
+- **Critical**: any existing `installAgy` config fails or reinstalls agy.
+- **Non-critical**: a new agent's installer fails (fix the row forward).
+
+---
+
+## Change Log
+
+<!-- change-log-start -->
+
+| Date       | Version | Description   | Author      |
+| ---------- | ------- | ------------- | ----------- |
+| 2026-12-14 | 1.0     | Initial draft | create-task |
+
+<!-- change-log-end -->
+
+---
+
+## Progress Tracking
+
+### Phase 1: Agent table in bootstrap.sh
+
+- [ ] Complete
+
+### Phase 2: Config and dev-up.sh
+
+- [ ] Complete
+
+### Phase 3: SKILL.md question
+
+- [ ] Complete
+
+### Phase 4: Tests
+
+- [ ] Complete
+
+### Phase 5: Docs, bundle, catalog
+
+- [ ] Complete
+
+---
+
+## References
+
+- Task 366: [the colab-workstation skill](../task.366.colab-workstation-skill/task.366.colab-workstation-skill.md)
+- Task 367: [migrating this repository onto it](../task.367.migrate-agent-skills-to-colab-workstation/task.367.migrate-agent-skills-to-colab-workstation.md)
+- Claude Code: [setup](https://code.claude.com/docs/en/setup), [permission modes (root refusal)](https://code.claude.com/docs/en/permission-modes), [authentication](https://code.claude.com/docs/en/authentication)
+- Codex CLI: [README](https://github.com/openai/codex)
+
+---
+
+## Notes
+
+- QA report: `task.369.qa.{N}.colab-agent-cli-choice.md`; bugs: `task.369.bug.{N}.{name}.md`; gate: `task.369.gate.{N}.colab-agent-cli-choice.yml`, all in this directory.
+- The live-VM check spends the owner's Colab compute units; ask before running it.
