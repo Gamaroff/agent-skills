@@ -5,18 +5,20 @@ type: task
 description: "Hold with a test that test:remote stops when git cannot build its exclude list (the check itself landed in task 363), bind DOC_FILE in the two /finalise blocks that use it unset, and correct three statements in the docs that are too strong or incomplete."
 tags: [finalise, test-remote, docs, bug-27-follow-up, task-360-follow-up]
 category: refactoring
-status: ready-for-review
+status: accepted
 priority: Medium
 created: 2026-12-11
 updated: 2026-12-14
+completed_date: 2026-12-14
 assignee:
 estimated_effort_hours: 8
 github_issue: 1064
+pr_number: 1073
 ---
 
 # Technical Task: Close the follow-ups from bug 27 and task 360
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.365.review.1.bug-27-and-task-360-follow-ups.md` implemented 2026-12-14
 **GitHub Issue**: [#1064](https://github.com/Gamaroff/agent-skills/issues/1064)
 
@@ -371,12 +373,36 @@ None.
 
 ### Key Findings
 No gating findings. The three cycle-1 findings are closed. One advisory cleanup (CR-1, low) is recorded in the gate.
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Reports**: `task.365.qa.1.bug-27-and-task-360-follow-ups.md`, `task.365.qa.2.bug-27-and-task-360-follow-ups.md`
+**Gate File**: `task.365.gate.2.bug-27-and-task-360-follow-ups.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 95/100
+**PR Review**: `task.365.pr-review.1.bug-27-and-task-360-follow-ups.md` — APPROVE
+
+All Definition of Done criteria have been verified:
+
+✅ **Acceptance Criteria:** all 10 met (#7 graded from CI reading 1: `SUCCESS` over 6 checks)
+✅ **Tests:** the runner test (`tests/test-remote-runner.test.js`) and the finalise population and executed-block tests (`evals/shared/tests/finalise-bug-mode.test.mjs`) run per PR; every section 8 mutation turned a test red
+✅ **PR Review:** PR #1073, pipeline review APPROVE, CI green on the head
+✅ **Documentation:** `docs/contributing/testing-remote.md`, `skills/finalise/SKILL.md`, `CHANGELOG.md`
+✅ **Security Review:** PASS — probe run 12 executed, 0 reproduced, 0 escapes
+✅ **Compliance Review:** NOT_APPLICABLE
+
+**Detailed Verification Log:** See `task.365.dod.1.bug-27-and-task-360-follow-ups.md` for complete verification evidence and timestamps.
+
+**Task marked as ACCEPTED on:** 2026-12-14
 
 <!-- change-log-start -->
 ## Change Log
 
-| Date       | Version | Description   | Author      |
-| ---------- | ------- | ------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-11 | 1.0     | Initial draft | create-task |
 | 2026-12-14 | 1.1     | Review passed (8/10) after rescoping Phase 1: the runner's exclude-list check already exists since task 363 (PR #1061), so Phase 1 is a test only; anchors re-read; unreadable-file case added to success criteria | review-task |
 | 2026-12-14 |         | Status → ready-for-development | review-task |
@@ -385,6 +411,7 @@ No gating findings. The three cycle-1 findings are closed. One advisory cleanup 
 | 2026-12-14 |         | QA gate CONCERNS (90/100) — 3 findings (2 medium, 1 low); every section 8 mutation turned a test red | qa-task |
 | 2026-12-14 |         | QA findings fixed — 3 findings addressed (1 owner approval, 2 fixes), 1 qa-fix iteration | qa-fix |
 | 2026-12-14 |         | QA gate PASS (95/100) — 0 findings; the three cycle-1 findings closed; the 2 red colab tests are bug 28 | qa-task |
+| 2026-12-14 | 1.2 | DoD passed — accepted (PR #1073) | finalise |
 <!-- change-log-end -->
 
 ---
