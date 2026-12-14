@@ -77,7 +77,9 @@ Keep `AGENTS` and `agent_row` adjacent; add a guard test (case 7) that every nam
 ```bash
 cfg_agents=$(read_nested_config_key_strict colab agents)
 case "$cfg_agents" in
-  __MAP__) echo "✗ colab.agents must be a comma-separated string (agents: claude,agy), not a list" >&2; return 2 ;;
+  # __MAP__ is the python tier's answer for any list; the awk tier returns a flow list
+  # (`[claude, agy]`) as raw text, so match that too (checked 2026-12-14).
+  __MAP__ | \[*) echo "✗ colab.agents must be a comma-separated string (agents: claude,agy), not a list" >&2; return 2 ;;
   __UNSUPPORTED__) echo "✗ skills-config.yaml uses YAML this reader cannot parse safely" >&2; return 2 ;;
 esac
 ```

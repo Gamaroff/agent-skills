@@ -52,7 +52,7 @@ This task replaces the single agy path with a small **agent table** in `bootstra
 1. Claude Code and Codex are provisioned the same way agy is: idempotent, stamped, and safe to enable on a warm VM.
 2. A new agent is one table row, not a new function.
 3. A first-time user is asked once, and can save the answer in `colab.agents`.
-4. Existing configs (`installAgy: true`, including this repository's own `skills-config.yaml:85`) keep working with no edit.
+4. Existing configs with `installAgy: true` keep working with no edit. This repository drops its own (`skills-config.yaml:85`) so its owner is asked.
 
 ---
 
@@ -71,7 +71,7 @@ Every name below was found with `git grep -n` on `develop` at `9dbb65220`.
 
 ### Facts the design rests on
 
-- **The config reader cannot return a YAML list.** `read_nested_config_key` returns `""` for a list or map (`shared/resources/read-config.sh:725`, the `__NONE__ | __MAP__) echo ""` arm), so `agents: [claude, agy]` would read as *unset*. `read_nested_config_key_strict` (`:799`) returns `__MAP__` for the same input. So `colab.agents` is a **comma-separated string** (`agents: claude,agy` or `agents: none`), read with the strict reader, and a list is refused with exit 2 and a message naming the string form.
+- **The config reader cannot return a YAML list.** `read_nested_config_key` returns `""` for a list or map (`shared/resources/read-config.sh:725`, the `__NONE__ | __MAP__) echo ""` arm), so `agents: [claude, agy]` would read as *unset*. `read_nested_config_key_strict` (`:799`) returns `__MAP__` for the same input **on the python tier only**. Run on 2026-12-14 against four scratch configs, with `AGENT_SKILLS_CONFIG_TIER=awk` forcing tier 2: a block list (`agents:` then `- claude`) gives `__MAP__` on both tiers, but the flow list `agents: [claude, agy]` gives the raw text `[claude, agy]` on the awk tier. The resolver must therefore refuse both `__MAP__` and a value starting with `[`. So `colab.agents` is a **comma-separated string** (`agents: claude,agy` or `agents: none`), read with the strict reader, and a list is refused with exit 2 and a message naming the string form.
 - **Claude Code refuses auto-approve as root.** Documented at <https://code.claude.com/docs/en/permission-modes>: `--dangerously-skip-permissions cannot be used with root/sudo privileges for security reasons`. The workstation connects as root. **Decision (owner, 2026-12-14): the claude row has no auto-approve alias.** `claude` runs with its normal permission prompts, and the docs say why. A non-root autonomous mode is out of scope.
 - **Install commands** (checked 2026-12-14):
   - claude: `curl -fsSL https://claude.ai/install.sh | bash` puts the launcher at `~/.local/bin/claude` (<https://code.claude.com/docs/en/setup>), so `/root/.local/bin/claude` as root.
@@ -162,7 +162,7 @@ The one new refusal: a config that sets **both** `colab.agents` and `colab.insta
 
 **Risk**: Medium. **Files**: `resolve-colab-config.sh`, `dev-up.sh`. **Depends on**: Phase 1 (`--list-agents`).
 
-- [ ] Read `colab.agents` with `read_nested_config_key_strict`; refuse `__MAP__` (a YAML list) with exit 2 naming the string form
+- [ ] Read `colab.agents` with `read_nested_config_key_strict`; refuse `__MAP__` and any value starting with `[` (a YAML list, on either reader tier) with exit 2 naming the string form
 - [ ] Validate each name against `bootstrap.sh --list-agents`; export `COLAB_AGENTS` and `COLAB_AGENTS_SOURCE`; keep `COLAB_INSTALL_AGY` for compatibility
 - [ ] Exit 2 when both `agents` and `installAgy` are set
 - [ ] Add `--agent` to `dev-up.sh` with the precedence in § 3; pass one `--agent` per name to `bootstrap.sh`
@@ -186,6 +186,8 @@ The one new refusal: a config that sets **both** `colab.agents` and `colab.insta
 
 **Risk**: Low. **Depends on**: Phases 1-3.
 
+- [ ] Remove `installAgy: true` from this repository's `skills-config.yaml`; confirm `resolve-colab-config.sh --print` then reports `COLAB_AGENTS_SOURCE=unset`
+- [ ] Update the runbook's "Because `skills-config.yaml` sets `colab.installAgy: true`" passage (`docs/runbooks/colab-development.md:112`) to match
 - [ ] Update the docs in § 7 and add an Unreleased `CHANGELOG.md` entry
 - [ ] `npm run bundle`, `npm run generate-catalog`, `npm run bundle:check`
 
@@ -213,7 +215,7 @@ The one new refusal: a config that sets **both** `colab.agents` and `colab.insta
 10. ✅ `CHANGELOG.md`: Unreleased entry
 11. ✅ Generated: `docs/reference/skill-catalog.md` and any `references/` copies the bundler refreshes
 
-`skills-config.yaml:85` (`installAgy: true`) is **left as is**: it is the legacy-alias case and stays covered by the test that runs against this repository's config.
+12. ✅ `skills-config.yaml`: **remove `installAgy: true` (`:85`)** so this repository's `colab:` block reads as `unset` and the skill asks which CLIs to install (owner decision, 2026-12-14). The legacy alias stays covered by the fixture configs in cases 8 and 10, not by this repository's own config.
 
 ---
 
@@ -230,7 +232,7 @@ Run: `command node --test skills/colab-workstation/tests/colab-workstation.test.
 5. **Warm enable.** Base stamped, `--agent codex` added later: only codex installs.
 6. **Unknown agent** (bootstrap and dev-up): exit 2, nothing installed, no ssh call logged.
 7. **`--list-agents`** prints exactly the table names, runs as non-root, and the dev-up validation uses it (a name added only to the table is accepted with no other edit).
-8. **Config forms.** `agents: claude,agy` → `COLAB_AGENTS="claude agy"`, source `config`; `agents: none` → empty, source `config`; absent → source `unset`; `installAgy: true` alone → `agy`, source `legacy`; `agents: [claude]` → exit 2 naming the string form; both keys → exit 2.
+8. **Config forms.** `agents: claude,agy` → `COLAB_AGENTS="claude agy"`, source `config`; `agents: none` → empty, source `config`; absent → source `unset`; `installAgy: true` alone → `agy`, source `legacy`; `agents: [claude]` and a block list → exit 2 naming the string form, **on both reader tiers** (run each once with `AGENT_SKILLS_CONFIG_TIER=awk`); both keys → exit 2.
 9. **dev-up precedence.** `--agent` replaces config; `--agent none` plus a name → exit 2; `--no-install-agy` removes agy from a config list; the ssh log shows one `--agent` per name.
 10. **Legacy wiring.** The existing `:856` test's `--install-agy` assertion still passes, adjusted only if the bootstrap argv spelling changes.
 
@@ -307,7 +309,7 @@ None.
 
 - **Triggers**: `colab:up` fails for a config that worked before; agy is reinstalled or `agyd` missing on a warm VM.
 - **Steps**: `git revert` the merge commit on `develop`; run `npm run bundle`; push.
-- **Validation**: `npm run colab:up` on this repository's config (`installAgy: true`) installs agy as before.
+- **Validation**: the revert restores `installAgy: true` in this repository's config, and `npm run colab:up` installs agy as before.
 
 ### Partial Rollback (1-2 hours)
 
@@ -333,6 +335,7 @@ None.
 | Date       | Version | Description   | Author      |
 | ---------- | ------- | ------------- | ----------- |
 | 2026-12-14 | 1.0     | Initial draft | create-task |
+| 2026-12-14 | 1.1     | Refuse a flow list on the awk reader tier too; drop this repo's `installAgy` so the skill asks | create-task |
 
 <!-- change-log-end -->
 
