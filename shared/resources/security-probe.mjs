@@ -5093,6 +5093,72 @@ function cliControlName(c) {
 }
 
 /**
+ * The rule a corpus-driven `rejects-every-input` points at (task 370). A control
+ * that accepts only a fixed set of values refuses every stock corpus's
+ * legitimate cases, so the verdict there is a corpus mismatch the reader can fix
+ * by supplying cases, not evidence about the control.
+ */
+export const CLOSED_ALLOW_LIST_RULE =
+  "probe-boundary-rule.md#33-a-closed-allow-list-needs-its-own-cases";
+
+/**
+ * Where a run's cases came from (task 370): `{kind: "corpus", sink, count}` or
+ * `{kind: "cases-file", path, sha256, count}`, or null when neither can be said
+ * (an unknown sink, which the run declines anyway). `bytes` are the cases
+ * file's bytes exactly as read and parsed, so the hash is of what ran. The
+ * hash is sha256 in lowercase hex, the form security-probe-plan.mjs records as
+ * `cases_sha256`, so a record can be compared with its plan. `path` is relative
+ * to `repoRoot` when the file is inside it, else the path as given.
+ */
+export function casesSourceFor({ sink, casesFile, bytes, cases, repoRoot }) {
+  if (typeof casesFile === "string" && casesFile !== "") {
+    let path = casesFile;
+    if (typeof repoRoot === "string" && repoRoot !== "") {
+      const rel = relative(resolve(repoRoot), resolve(casesFile));
+      if (rel !== "" && !rel.startsWith("..") && !isAbsolute(rel)) path = rel;
+    }
+    return {
+      kind: "cases-file",
+      path,
+      sha256:
+        bytes === undefined || bytes === null
+          ? null
+          : createHash("sha256").update(bytes).digest("hex"),
+      count: Array.isArray(cases) ? cases.length : null,
+    };
+  }
+  if (typeof sink !== "string" || sink === "") return null;
+  let count;
+  try {
+    count = corpusFor(sink).length;
+  } catch {
+    return null;
+  }
+  return { kind: "corpus", sink, count };
+}
+
+/**
+ * The result with its case source attached, and the reason detail that source
+ * implies (task 370). The verdict and reason are never changed: a corpus run
+ * against a closed allow-list stays `unverifiable`. Only when that run reads
+ * `rejects-every-input` does `reasonDetail` name the rule; every other result
+ * carries `reasonDetail: null`. Set here, not in computeVerdict, which sees
+ * only case results and cannot tell a corpus run from a cases-file run.
+ */
+export function withCasesSource(result, casesSource) {
+  const source = casesSource ?? null;
+  const reasonDetail =
+    source?.kind === "corpus" &&
+    result?.verdict === "unverifiable" &&
+    result?.reason === "rejects-every-input"
+      ? `every case was refused, the stock ${source.sink} corpus's legitimate ones included: ` +
+        `a control that accepts only a fixed set of values does not fit a stock corpus — ` +
+        `probe it with a cases file of its own (${CLOSED_ALLOW_LIST_RULE})`
+      : null;
+  return { ...result, casesSource: source, reasonDetail };
+}
+
+/**
  * Reduce a `runProbeSpec` result to the per-control entry the record stores.
  * Counts, plus each declined case's id, reason and detail — the per-case
  * results of the cases that ran stay in the engine's own `--json` output.
@@ -5167,6 +5233,17 @@ export function toRecordEntry(result, { name, callSite } = {}) {
     fixture_copy: Array.isArray(result.fixtureCopy)
       ? [...result.fixtureCopy]
       : null,
+    // Where the cases came from (task 370), or null for a result that never
+    // went through withCasesSource. Two runs of one control with different
+    // case sets otherwise read the same. Not part of controlKey.
+    cases_source:
+      result.casesSource && typeof result.casesSource === "object"
+        ? { ...result.casesSource }
+        : null,
+    // Why a verdict reads as it does when the reason alone misleads (task 370):
+    // a corpus-driven rejects-every-input names the closed-allow-list rule.
+    reason_detail:
+      typeof result.reasonDetail === "string" ? result.reasonDetail : null,
     ran_at: new Date().toISOString(),
   };
 }
@@ -5810,9 +5887,12 @@ export function main(argv = process.argv.slice(2)) {
   };
 
   let cases;
+  // The cases file's bytes, read once: what is parsed is what is hashed (task 370).
+  let casesBytes;
   if (opts.casesFile) {
     try {
-      cases = JSON.parse(readFileSync(opts.casesFile, "utf8"));
+      casesBytes = readFileSync(opts.casesFile);
+      cases = JSON.parse(casesBytes.toString("utf8"));
     } catch (e) {
       process.stderr.write(`cannot read --cases-file: ${e.message}\n`);
       return 2;
@@ -5844,7 +5924,7 @@ export function main(argv = process.argv.slice(2)) {
     }
   }
 
-  const result = runProbeSpec({
+  const probed = runProbeSpec({
     sink: opts.sink,
     entry: opts.entry,
     cases,
@@ -5860,6 +5940,17 @@ export function main(argv = process.argv.slice(2)) {
     timeoutMs: opts.timeoutMs,
     repoRoot,
   });
+  // Before the record and the output: both must say where the cases came from (task 370).
+  const result = withCasesSource(
+    probed,
+    casesSourceFor({
+      sink: opts.sink,
+      casesFile: opts.casesFile,
+      bytes: casesBytes,
+      cases,
+      repoRoot,
+    }),
+  );
 
   const escaped = result.escapes?.length ?? 0;
 
@@ -5900,6 +5991,9 @@ export function main(argv = process.argv.slice(2)) {
         (escaped > 0 ? `, ESCAPED ${escaped}` : "") +
         `\n`,
     );
+    // On stderr, so stdout stays the one summary line callers read (task 370).
+    if (result.reasonDetail)
+      process.stderr.write(`note: ${result.reasonDetail}\n`);
   }
 
   // `unverifiable` exits 1, not 0. See the exit-code note at the top of the file.
