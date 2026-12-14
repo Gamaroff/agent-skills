@@ -1,0 +1,16 @@
+[
+  {
+    "argv": [
+      "--entry",
+      "shell-argv:skills/colab-workstation/scripts/ssh-config.sh",
+      "--sink",
+      "filename",
+      "--argv",
+      "[\"--check\", \"--host\", \"colab-dev\", \"--identity\", \"k.pub\", \"--config-file\", \"{input}\"]",
+      "--name",
+      "ssh-config.sh --check state classifier"
+    ],
+    "cases_file": "task.368.dod.1.security.cases.json",
+    "cases_sha256": "d122836cce9ba0edb85eea2e4f87eda5c1780ff95e523904a71a75634beab276"
+  }
+]

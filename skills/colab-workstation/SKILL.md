@@ -118,6 +118,7 @@ bash .agents/skills/colab-workstation/scripts/dev-down.sh --force
 | --- | --- | --- |
 | Exit 2: `no ed25519 or ecdsa SSH key` | Colab rejects RSA keys | Run `ssh-keygen -t ed25519` or pass `--identity PATH` |
 | Exit 2: `unmanaged-host-conflict` | Existing `Host <alias>` outside managed markers | Set `colab.host` in `skills-config.yaml`, pass `--host`, or remove the manual stanza |
+| Exit 1: `legacy-fence` (`ssh-config.sh --check`) | A block in the pre-task.367 `# BEGIN agent-skills <alias>` fence | Run `ssh-config.sh --apply`; it replaces the block with the `colab-workstation` fence and keeps every other line |
 | Exit 2: `bootstrapHook escapes repository root` | `colab.bootstrapHook` uses `..`, absolute path, or external symlink | Point `colab.bootstrapHook` at a script inside the repository |
 | Exit 3 from `dev-down.sh` | Unsaved work in checkout or linked worktree | SSH into the VM, commit and push, or pass `--force` to discard |
 | Exit 75 from `run.sh` / `as-colabrunner.sh` | Another suite holds the VM lock | Wait for the running suite or omit `--session`/`--keep` for a separate VM |

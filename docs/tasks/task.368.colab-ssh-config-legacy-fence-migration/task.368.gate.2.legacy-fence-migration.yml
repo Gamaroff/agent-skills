@@ -1,0 +1,72 @@
+schema: 2
+task: 'task.368.colab-ssh-config-legacy-fence-migration'
+task_title: 'Migrate the legacy colab ssh fence automatically'
+gate: PASS
+status_reason: 'Cycle 1 finding T368-QA-1 is fixed. A refute pass that executed the scripts against scratch configs (prefix aliases, CRLF, no trailing newline, symlinked config, read-only dir, round trips) found no defect; one advisory note on text placed inside a legacy fence.'
+reviewer: 'QA Engineer'
+head: 'faacecbe7829bc445ffef9e6bc01701c516bdd1b'
+updated: '2026-12-14T05:29:34Z'
+
+top_issues: []
+
+waiver:
+  active: false
+
+quality_score: 98
+
+evidence:
+  tests_reviewed: 19
+  phases_verified: '3/3'
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary_signals: []
+    boundary: false
+    boundary_reason: ''
+    notes: 'Config writer, not an input gate. The refute reviewer executed hostile shapes by hand (alias metacharacters, prefix aliases, CRLF, symlinked config, read-only directory); by-hand probes do not count as probes_executed. Mode 0600 and atomic write held.'
+  performance:
+    status: PASS
+    notes: 'Two extra grep passes over ~/.ssh/config.'
+  reliability:
+    status: PASS
+    notes: 'Round trip legacy -> apply -> check -> remove is byte-stable; every malformed shape refuses with the file unchanged; a symlinked config is preserved.'
+  maintainability:
+    status: PASS
+    notes: 'Fence-count block duplicated for the legacy fence (advisory, carried from cycle 1).'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+bug_resolution:
+  bugs_fixed: 1
+  bugs_remaining: 0
+  fix_date: '2026-12-14'
+  total_iterations: 1
+  verification_method: 'T368-QA-1 closed by faacecbe7: the malformed-markers row in colab-remote-dev.md names the legacy fence.'
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'Text a user placed between the legacy markers is replaced by --apply and --remove, as it is for the current fence. State that in SKILL.md and the docs, or warn when the fence holds more than the generated block.'
+      refs: ['skills/colab-workstation/SKILL.md', 'skills/colab-workstation/scripts/ssh-config.sh']
+      remedy: unverified
+    - action: 'Make each malformed-markers cause name itself in the message (cycle 1 CR-1).'
+      refs: ['skills/colab-workstation/scripts/ssh-config.sh']
+      remedy: unverified
+    - action: 'Extract one helper for the current and legacy fence counting (cycle 1 CR-3).'
+      refs: ['skills/colab-workstation/scripts/ssh-config.sh']
+      remedy: unverified
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []

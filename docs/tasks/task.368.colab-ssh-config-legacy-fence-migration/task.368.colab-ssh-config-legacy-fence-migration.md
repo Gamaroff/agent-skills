@@ -5,16 +5,19 @@ type: task
 description: "ssh-config.sh --apply replaces a pre-task.367 `# BEGIN agent-skills <alias>` fence with the colab-workstation fence instead of refusing with unmanaged-host-conflict."
 tags: [colab, ssh, colab-workstation]
 category: infrastructure
-status: planned
+status: accepted
 priority: Low
 created: 2026-12-13
-updated: 2026-12-13
+updated: 2026-12-14
+completed_date: 2026-12-14
+pr_number: 1072
 estimated_effort_hours: 4
 ---
 
 # Technical Task: Migrate the legacy colab ssh fence automatically
 
-**Status:** Planned
+**Status:** Accepted
+**Review**: ✅ Review recommendations from `task.368.review.1.legacy-fence-migration.md` implemented 2026-12-14 (tracker linkage left unlinked)
 
 ---
 
@@ -24,7 +27,7 @@ estimated_effort_hours: 4
 
 This task makes `--apply` (and `--remove`) recognise the old fence and replace it, so the upgrade needs no manual step.
 
-**Scope**: `ssh-config.sh`, its tests, and the two doc lines that describe the manual step. No change to the new fence format, to `dev-up.sh` or to `dev-down.sh`.
+**Scope**: `ssh-config.sh`, the one `case` in `dev-up.sh` that reads its `--check` state, their tests, and the four places that tell the user to delete the old block by hand. No change to the new fence format, to the rest of `dev-up.sh` or to `dev-down.sh`.
 
 ---
 
@@ -33,8 +36,8 @@ This task makes `--apply` (and `--remove`) recognise the old fence and replace i
 ### Current Problems
 
 1. **A refusal on a block the tool wrote itself**: found 2026-12-13, right after task 367 merged. `npm run colab:ssh-config -- --check` exited 2 on a live `# BEGIN agent-skills colab-dev` block.
-2. **A manual step the user must remember**: `docs/runbooks/colab-development.md:59` and `docs/contributing/colab-remote-dev.md:21` both say to delete the old block once. Deleting it while a VM is running breaks the live `ssh colab-dev` path until `--apply` is re-run.
-3. **`dev-up.sh --apply-ssh-config` hits the same refusal**, so the first `colab:up` after the upgrade fails at the SSH step.
+2. **A manual step the user must remember**: four tracked lines say to delete the old block once: `docs/runbooks/colab-development.md:59`, `docs/contributing/colab-remote-dev.md:21` and `:131` (a troubleshooting row), and `CHANGELOG.md:18` (the Unreleased note). The list is the result of `git grep -n "agent-skills colab-dev\|BEGIN agent-skills\|END agent-skills" -- ':!docs/tasks'`. Deleting it while a VM is running breaks the live `ssh colab-dev` path until `--apply` is re-run.
+3. **`dev-up.sh --apply-ssh-config` hits the same refusal**, so the first `colab:up` after the upgrade fails at the SSH step. Separately, `dev-up.sh:398-404` reads the `--check` state to print its connect line: `absent:* | outdated:*` print the `--apply` hint and anything else prints "not set up: …". A new `legacy-fence` state would reach that last arm unless the `case` learns it.
 
 ### Benefits of the Migration
 
@@ -76,8 +79,9 @@ This task makes `--apply` (and `--remove`) recognise the old fence and replace i
 ### In Scope
 
 ✅ **`ssh-config.sh`**: the legacy-fence state, migration on `--apply`, removal on `--remove`.
+✅ **`dev-up.sh`**: the `--check` state `case` (lines 398-404) treats `legacy-fence` like `absent`/`outdated`.
 ✅ **Tests** in `skills/colab-workstation/tests/colab-workstation.test.js`.
-✅ **Docs**: the two upgrade notes, and the state table in the script header and `SKILL.md`.
+✅ **Docs**: the four upgrade notes (`colab-development.md:59`, `colab-remote-dev.md:21` and `:131`, `CHANGELOG.md:18`), and the state table in the script header and the exit-code table in `SKILL.md`.
 
 ### Out of Scope
 
@@ -102,14 +106,16 @@ None - the new fence and every existing state keep their meaning. `--check` gain
 
 **Files**:
 - `skills/colab-workstation/scripts/ssh-config.sh`
+- `skills/colab-workstation/scripts/dev-up.sh`
 
 **Changes**:
-- [ ] Add `LEGACY_BEGIN_LINE` and `LEGACY_END_LINE` beside the current pair.
-- [ ] In `inspect_ssh_config_file`, count legacy fences; set `legacy-fence`, or `malformed-markers` when paired badly or beside a new fence.
-- [ ] Run the `Host <alias>` scan with both fences stripped.
-- [ ] Make `strip_fence` drop the legacy lines too, so `write_config` handles both modes.
-- [ ] Add the `check:legacy-fence` and `apply:legacy-fence` arms, and let `--remove` act on a legacy fence.
-- [ ] Update the header's state table.
+- [x] Add `LEGACY_BEGIN_LINE` and `LEGACY_END_LINE` beside the current pair.
+- [x] In `inspect_ssh_config_file`, count legacy fences; set `legacy-fence`, or `malformed-markers` when paired badly or beside a new fence.
+- [x] Run the `Host <alias>` scan with both fences stripped.
+- [x] Make `strip_fence` drop the legacy lines too, so `write_config` handles both modes.
+- [x] Add the `check:legacy-fence` and `apply:legacy-fence` arms, and let `--remove` act on a legacy fence.
+- [x] Update the header's state table.
+- [x] `dev-up.sh`: add `legacy-fence:*` to the `absent:* | outdated:*` arm of the `CHECK_STATE` `case` (the connect line then prints the `--apply` hint).
 
 **Dependencies**: none
 
@@ -123,7 +129,8 @@ None - the new fence and every existing state keep their meaning. `--check` gain
 - `skills/colab-workstation/tests/colab-workstation.test.js`
 
 **Changes**:
-- [ ] Cases for check, apply, idempotence, unrelated stanzas, other alias, malformed legacy, both fences, and remove.
+- [x] Cases for check, apply, idempotence, unrelated stanzas, other alias, malformed legacy, both fences, and remove.
+- [x] A `dev-up.sh` case: with a legacy fence in the config, its connect line carries the `--apply` hint, not "not set up".
 
 **Dependencies**: Phase 1
 
@@ -137,11 +144,12 @@ None - the new fence and every existing state keep their meaning. `--check` gain
 - `docs/runbooks/colab-development.md`
 - `docs/contributing/colab-remote-dev.md`
 - `skills/colab-workstation/SKILL.md`
+- `CHANGELOG.md`
 
 **Changes**:
-- [ ] Replace the manual-delete notes with "`--apply` migrates it".
-- [ ] Add `legacy-fence` to any state list.
-- [ ] `CHANGELOG.md` entry under `## [Unreleased]`.
+- [x] Replace the manual-delete notes (`colab-development.md:59`, `colab-remote-dev.md:21`, `colab-remote-dev.md:131`, `CHANGELOG.md:18`) with "`--apply` migrates it". Re-run the grep from section 2 afterwards; it must find nothing outside `docs/tasks/` that says to delete the block by hand.
+- [x] Add `legacy-fence` to any state list.
+- [x] `CHANGELOG.md` entry under `## [Unreleased]`.
 
 **Dependencies**: Phase 1
 
@@ -152,17 +160,18 @@ None - the new fence and every existing state keep their meaning. `--check` gain
 ### Files to Modify (Core Implementation)
 
 1. ✅ `skills/colab-workstation/scripts/ssh-config.sh` - legacy fence state and migration
+2. ✅ `skills/colab-workstation/scripts/dev-up.sh` - `CHECK_STATE` case knows `legacy-fence`
 
 ### Files to Modify (Tests)
 
-2. ✅ `skills/colab-workstation/tests/colab-workstation.test.js` - legacy-fence cases
+3. ✅ `skills/colab-workstation/tests/colab-workstation.test.js` - legacy-fence cases, including the `dev-up.sh` connect line
 
 ### Files to Modify (Documentation)
 
-3. ✅ `docs/runbooks/colab-development.md` - drop the manual step (line 59)
-4. ✅ `docs/contributing/colab-remote-dev.md` - drop the manual step (line 21)
-5. ✅ `skills/colab-workstation/SKILL.md` - state list
-6. ✅ `CHANGELOG.md` - Unreleased entry
+4. ✅ `docs/runbooks/colab-development.md` - drop the manual step (line 59)
+5. ✅ `docs/contributing/colab-remote-dev.md` - drop the manual step (line 21) and fix the troubleshooting row (line 131)
+6. ✅ `skills/colab-workstation/SKILL.md` - exit-code table
+7. ✅ `CHANGELOG.md` - rewrite the one-time-migration note (line 18) and add the Unreleased entry; both stay above the first `## [v` heading
 
 Bundled copies: run `npm run bundle` if the skill is bundled elsewhere; edit sources only.
 
@@ -175,13 +184,13 @@ Bundled copies: run `npm run bundle` if the skill is bundled elsewhere; edit sou
 **Scope**: `ssh-config.sh` against fixture config files via `--config-file`, in the existing "ssh-config.sh multi-repo coexistence" describe (`colab-workstation.test.js:277`).
 
 **Actions**:
-- [ ] Legacy fence alone: `--check` exits 1 `legacy-fence`; `--apply` yields one new fence, no legacy lines, and every other line unchanged.
-- [ ] Idempotence: a second `--apply` reports `already-configured`.
-- [ ] Legacy fence for another alias is untouched.
-- [ ] Legacy BEGIN without END, and legacy beside a new fence: `malformed-markers`, exit 2, file unchanged.
-- [ ] An unmanaged `Host <alias>` beside a legacy fence is still `unmanaged-host-conflict`.
-- [ ] `--remove` removes a legacy fence.
-- [ ] **Control case**: a hand-written `Host colab-dev` with no fence still refuses.
+- [x] Legacy fence alone: `--check` exits 1 `legacy-fence`; `--apply` yields one new fence, no legacy lines, and every other line unchanged.
+- [x] Idempotence: a second `--apply` reports `already-configured`.
+- [x] Legacy fence for another alias is untouched.
+- [x] Legacy BEGIN without END, and legacy beside a new fence: `malformed-markers`, exit 2, file unchanged.
+- [x] An unmanaged `Host <alias>` beside a legacy fence is still `unmanaged-host-conflict`.
+- [x] `--remove` removes a legacy fence.
+- [x] **Control case**: a hand-written `Host colab-dev` with no fence still refuses.
 
 **Mutation proof**: disable the legacy branch and confirm the apply test goes red.
 
@@ -201,26 +210,26 @@ Run `--apply` and `--check` against a copy of the 2026-12-13 legacy block.
 
 ### Functional
 
-- [ ] `--apply` replaces a legacy fence with the new fence and keeps all other lines byte for byte.
-- [ ] A second `--apply` changes nothing.
-- [ ] Malformed legacy markers and legacy-beside-new refuse with exit 2 and write nothing.
-- [ ] A fenceless `Host <alias>` still exits 2 `unmanaged-host-conflict`.
+- [x] `--apply` replaces a legacy fence with the new fence and keeps all other lines byte for byte.
+- [x] A second `--apply` changes nothing.
+- [x] Malformed legacy markers and legacy-beside-new refuse with exit 2 and write nothing.
+- [x] A fenceless `Host <alias>` still exits 2 `unmanaged-host-conflict`.
 
 ### Performance
 
-- [ ] None applicable: the script is not on a timed path.
+- [x] None applicable: the script is not on a timed path.
 
 ### Code Quality
 
-- [ ] The new tests fail when the legacy branch is reverted.
-- [ ] `npm run lint:shell` passes.
-- [ ] `npm run validate -- skills/colab-workstation/` passes.
-- [ ] `command node --test skills/colab-workstation/tests/colab-workstation.test.js` passes with `CI=true`.
+- [x] The new tests fail when the legacy branch is reverted.
+- [x] `npm run lint:shell` passes.
+- [x] `npm run validate -- skills/colab-workstation/` passes.
+- [x] `command node --test skills/colab-workstation/tests/colab-workstation.test.js` passes with `CI=true`.
 
 ### Migration
 
-- [ ] The two manual-delete notes are gone.
-- [ ] `CHANGELOG.md` updated.
+- [x] No tracked line outside `docs/tasks/` tells the user to delete the legacy block by hand: `git grep -n "agent-skills colab-dev\|BEGIN agent-skills\|END agent-skills" -- ':!docs/tasks'` shows only lines that say `--apply` migrates it (`ssh-config.sh` and the new tests name the old fence by design, and are not instructions to the user).
+- [x] `CHANGELOG.md` updated.
 
 ---
 
@@ -285,14 +294,63 @@ None.
 
 ---
 
+## QA Testing Results
+
+**QA Status**: PASS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-14
+**Quality Score**: 98/100
+**Gate Decision**: PASS
+
+### QA Report
+- **Full Report**: [task.368.qa.2.legacy-fence-migration.md](./task.368.qa.2.legacy-fence-migration.md)
+- **Gate File**: [task.368.gate.2.legacy-fence-migration.yml](./task.368.gate.2.legacy-fence-migration.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 19
+- **Phases Verified**: 3/3
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+No open findings. Cycle 1's low finding is fixed. One advisory note: text a user places between the legacy markers is replaced on `--apply`, as it is for the current fence.
+
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.368.qa.2.legacy-fence-migration.md`
+**Gate File**: `task.368.gate.2.legacy-fence-migration.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 98/100
+
+All Definition of Done criteria have been verified:
+
+✅ **Success Criteria:** all 11 met, each cited to code and a test that runs per PR (or to a committed record for the process and command criteria)
+✅ **Tests:** 6 new tests in `skills/colab-workstation/tests/colab-workstation.test.js`; the file passes 19/19 with `CI=true`
+✅ **PR:** #1072, the hosted `test` job passed in 10m58s on head `3f3334ef6`; the Step 5c PR review reads APPROVE
+✅ **Documentation:** CHANGELOG, SKILL.md, the runbook and the contributing guide updated; the manual-delete notes are gone
+✅ **Security Review:** ✅ PASS — boundary probe of `ssh-config.sh --check`: 28 executed, 0 reproduced, 0 escapes
+✅ **Compliance Review:** not applicable (developer tooling, no personal data or UI)
+
+**Task marked as ACCEPTED on:** 2026-12-14
+
+**Detailed Verification Log:** See `task.368.dod.1.colab-ssh-config-legacy-fence-migration.md` for complete verification evidence and timestamps.
+<!-- change-log-start -->
 ## Change Log
 
-<!-- change-log-start -->
-
-| Date       | Version | Description   | Author      |
-| ---------- | ------- | ------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-13 | 1.0     | Initial draft | create-task |
-
+| 2026-12-14 | 1.1     | Review passed (8/10): added the `dev-up.sh` state `case` and two more doc sites (`colab-remote-dev.md:131`, `CHANGELOG.md:18`); reworded the migration criterion | review-task |
+| 2026-12-14 |         | Status → ready-for-development | review-task |
+| 2026-12-14 |         | Implemented — 3 code files (ssh-config.sh, dev-up.sh, tests) + 4 docs, 6 new tests (19 pass) | develop |
+| 2026-12-14 |         | QA gate PASS (95/100) — 1 low finding | qa-task |
+| 2026-12-14 |         | QA findings fixed — cycle 1, 1 finding | qa-fix |
+| 2026-12-14 |         | QA gate PASS (98/100) — no open findings | qa-task |
+| 2026-12-14 | 1.2 | DoD passed — accepted (PR #1072) | finalise |
 <!-- change-log-end -->
 
 ---
@@ -300,13 +358,13 @@ None.
 ## Progress Tracking
 
 ### Phase 1: Recognise and migrate the legacy fence
-- [ ] Legacy fence state and migration
+- [x] Legacy fence state and migration
 
 ### Phase 2: Tests
-- [ ] Legacy-fence cases, mutation-proved
+- [x] Legacy-fence cases, mutation-proved
 
 ### Phase 3: Docs
-- [ ] Manual steps removed, changelog entry
+- [x] Manual steps removed, changelog entry
 
 ---
 
@@ -326,7 +384,7 @@ Edit the source skill under `skills/`, not a bundled copy.
 
 ---
 
-**Status:** Planned
+**Status:** Accepted
 
 **Next Steps**:
-1. `/develop-task 368`
+1. None — accepted 2026-12-14 (PR #1072).
