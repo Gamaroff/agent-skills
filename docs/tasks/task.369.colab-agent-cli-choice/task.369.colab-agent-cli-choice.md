@@ -363,30 +363,32 @@ None.
 
 ## QA Testing Results
 
-**QA Status**: CONCERNS
+**QA Status**: PASS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-14
-**Quality Score**: 80/100
-**Gate Decision**: CONCERNS
+**Quality Score**: 100/100
+**Gate Decision**: PASS
 
 ### QA Report
 
-- **Full Report**: [task.369.qa.3.colab-agent-cli-choice.md](./task.369.qa.3.colab-agent-cli-choice.md)
-- **Gate File**: [task.369.gate.3.colab-agent-cli-choice.yml](./task.369.gate.3.colab-agent-cli-choice.yml)
+- **Full Report**: [task.369.qa.4.colab-agent-cli-choice.md](./task.369.qa.4.colab-agent-cli-choice.md)
+- **Gate File**: [task.369.gate.4.colab-agent-cli-choice.yml](./task.369.gate.4.colab-agent-cli-choice.yml)
 
 ### Test Coverage Summary
 
 - **Tests Executed**: 95
 - **Phases Verified**: 5/5
 - **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
 
-All three gate-2 findings are fixed. Two medium findings remain:
+Both gate-3 findings are fixed. A list or map `colab.installAgy` is now refused on both reader tiers; case 8 holds it, mutation-proven. Two low findings remain, both on malformed YAML: a flow map gets a different error text on each tier (T369-QA4-CR-1), and a duplicated `agents:` key with dashes at the key indent is read on the awk tier while python exits 2 (T369-QA4-CR-2).
 
-- T369-QA3-CR-1: a list-valued `colab.installAgy` reads as absent, so the both-keys-set refusal is skipped. Reproduced on both tiers.
-- T369-QA3-DRIFT-1: criterion 4 was edited after review without an approver.
+## Deferred Work
+
+- **T369-QA4-CR-1** (LOW): carried to gate 4 `recommendations.future` (route 2b, cycle 4). A flow map in an agent key is refused on both reader tiers, but with different error text.
+- **T369-QA4-CR-2** (LOW): carried to gate 4 `recommendations.future` (route 2b, cycle 4). A duplicated `colab.agents` key with dashes at the key indent is read on the awk tier, while python exits 2.
 
 ## Change Log
 
@@ -405,6 +407,7 @@ All three gate-2 findings are fixed. Two medium findings remain:
 | 2026-12-14 |         | QA findings fixed — 3 of 3 (gate 2), 1 iteration; agent keys read by one allow-list | qa-fix |
 | 2026-12-14 |         | QA gate CONCERNS (80/100) — 2 findings | qa-task |
 | 2026-12-14 |         | QA findings fixed — 2 of 2 (gate 3), 1 iteration; both agent keys read by one reader | qa-fix |
+| 2026-12-14 |         | QA gate PASS (100/100) — 2 low findings | qa-task |
 
 <!-- change-log-end -->
 
