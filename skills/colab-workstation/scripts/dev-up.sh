@@ -399,7 +399,7 @@ CHECK_OUT=$(bash "$SCRIPT_DIR/ssh-config.sh" --check "${BLOCK_ARGS[@]}" 2>"$WORK
 CHECK_STATE=${CHECK_OUT%%$'\n'*}
 case "$CHECK_STATE" in
   configured:*) CONNECT="ssh $HOST_ALIAS   (IDE: Remote-SSH to host $HOST_ALIAS, folder $COLAB_WORKSTATION_DIR)" ;;
-  absent:* | outdated:*) CONNECT="first run: bash $SCRIPT_DIR/ssh-config.sh --apply$(printf ' %q' "${BLOCK_ARGS[@]}")   (then ssh $HOST_ALIAS, or Remote-SSH to $HOST_ALIAS)" ;;
+  absent:* | outdated:* | legacy-fence:*) CONNECT="first run: bash $SCRIPT_DIR/ssh-config.sh --apply$(printf ' %q' "${BLOCK_ARGS[@]}")   (then ssh $HOST_ALIAS, or Remote-SSH to $HOST_ALIAS)" ;;
   ?*) CONNECT="not set up: $CHECK_STATE" ;;
   *) CONNECT="not set up: $(sed -n '/[^[:space:]]/{s/^[[:space:]]*//;p;q;}' "$WORK_DIR/check.err")" ;;
 esac

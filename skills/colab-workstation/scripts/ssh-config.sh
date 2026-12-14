@@ -19,6 +19,7 @@
 #   configured               0  the block sits ahead of unmanaged stanzas and matches these options
 #   absent                   1  no block            → --apply writes one
 #   outdated                 1  a block that differs, or sits below unmanaged stanzas → --apply rewrites it
+#   legacy-fence             1  a block in the pre-task.367 `# BEGIN agent-skills <alias>` fence → --apply replaces it
 #   malformed-markers        2  BEGIN/END lines that do not pair → repair them by hand; nothing is written
 #   unmanaged-host-conflict  2  your own `Host <alias>` outside the block → pick another --host, or delete it
 #   invalid-identity         2  no usable key → ssh-keygen -t ed25519, or --identity PATH (--remove needs none)
@@ -103,6 +104,9 @@ done
 
 BEGIN_LINE="# BEGIN colab-workstation $HOST_ALIAS"
 END_LINE="# END colab-workstation $HOST_ALIAS"
+# The fence an unreleased build wrote before task.367. Recognised so --apply and --remove can replace it.
+LEGACY_BEGIN_LINE="# BEGIN agent-skills $HOST_ALIAS"
+LEGACY_END_LINE="# END agent-skills $HOST_ALIAS"
 
 say() { printf '%s%s\n' "$1" "${2:+: $2}"; }
 
@@ -171,10 +175,12 @@ _preceded_only_by_managed_blocks() {
 }
 
 inspect_ssh_config_file() {
-  local begins ends begin_count end_count slice_text
+  local begins ends begin_count end_count slice_text legacy_begins legacy_ends legacy_begin_count legacy_end_count
   STATE=absent
   FENCE_BEGIN=0
   FENCE_END=0
+  LEGACY_BEGIN=0
+  LEGACY_END=0
   [ -e "$CONFIG_FILE" ] || return 0
   [ -f "$CONFIG_FILE" ] && [ -r "$CONFIG_FILE" ] || {
     echo "✗ $CONFIG_FILE is not a readable file" >&2
@@ -196,6 +202,23 @@ inspect_ssh_config_file() {
     FENCE_BEGIN=$begins
     FENCE_END=$ends
   fi
+  legacy_begins=$(grep -n -x -F -- "$LEGACY_BEGIN_LINE" "$CONFIG_FILE" | cut -d: -f1)
+  legacy_ends=$(grep -n -x -F -- "$LEGACY_END_LINE" "$CONFIG_FILE" | cut -d: -f1)
+  legacy_begin_count=$(printf '%s' "$legacy_begins" | grep -c .)
+  legacy_end_count=$(printf '%s' "$legacy_ends" | grep -c .)
+  if [ "$legacy_begin_count" -ne "$legacy_end_count" ] || [ "$legacy_begin_count" -gt 1 ]; then
+    STATE=malformed-markers
+    return 0
+  fi
+  if [ "$legacy_begin_count" -eq 1 ]; then
+    # A legacy pair beside a current fence for the same alias is ambiguous: refuse, write nothing.
+    if [ "$FENCE_BEGIN" -ne 0 ] || [ "$legacy_begins" -ge "$legacy_ends" ]; then
+      STATE=malformed-markers
+      return 0
+    fi
+    LEGACY_BEGIN=$legacy_begins
+    LEGACY_END=$legacy_ends
+  fi
   if strip_fence | awk -v alias="$HOST_ALIAS" '
       { line = $0; sub(/^[ \t]+/, "", line) }
       tolower(substr(line, 1, 4)) == "host" && substr(line, 5, 1) ~ /[ \t=]/ {
@@ -204,6 +227,10 @@ inspect_ssh_config_file() {
       }
       END { exit found ? 0 : 1 }'; then
     STATE=unmanaged-host-conflict
+    return 0
+  fi
+  if [ "$LEGACY_BEGIN" -ne 0 ]; then
+    STATE=legacy-fence
     return 0
   fi
   [ "$FENCE_BEGIN" -ne 0 ] || return 0
@@ -215,13 +242,20 @@ inspect_ssh_config_file() {
   return 0
 }
 
+# strip_fence — the file without the managed block: the current fence, else the legacy one (the two
+# never both set: inspect_ssh_config_file refuses that as malformed-markers).
 strip_fence() {
-  if [ "$FENCE_BEGIN" -eq 0 ]; then
+  local first="$FENCE_BEGIN" last="$FENCE_END"
+  if [ "$first" -eq 0 ]; then
+    first=$LEGACY_BEGIN
+    last=$LEGACY_END
+  fi
+  if [ "$first" -eq 0 ]; then
     cat "$CONFIG_FILE"
     return
   fi
-  [ "$FENCE_BEGIN" -le 1 ] || head -n "$((FENCE_BEGIN - 1))" "$CONFIG_FILE"
-  tail -n "+$((FENCE_END + 1))" "$CONFIG_FILE"
+  [ "$first" -le 1 ] || head -n "$((first - 1))" "$CONFIG_FILE"
+  tail -n "+$((last + 1))" "$CONFIG_FILE"
 }
 
 # --- the writer -------------------------------------------------------------------------------
@@ -264,9 +298,10 @@ case "$MODE:$STATE" in
   check:configured) say configured "$CONFIG_FILE"; exit 0 ;;
   check:absent) say absent "no $HOST_ALIAS block in $CONFIG_FILE; --apply writes one"; exit 1 ;;
   check:outdated) say outdated "the $HOST_ALIAS block differs from these options, or sits below unmanaged stanzas; --apply rewrites it"; exit 1 ;;
+  check:legacy-fence) say legacy-fence "the $HOST_ALIAS block in $CONFIG_FILE uses the older '$LEGACY_BEGIN_LINE' fence; --apply replaces it with the colab-workstation fence"; exit 1 ;;
   *:malformed-markers)
     [ "$MODE" = check ] || printf 'refused: '
-    say malformed-markers "the '$BEGIN_LINE' and '$END_LINE' lines in $CONFIG_FILE do not pair up; repair or delete them by hand, then run --apply"
+    say malformed-markers "the '$BEGIN_LINE' and '$END_LINE' lines (or the older '$LEGACY_BEGIN_LINE' and '$LEGACY_END_LINE' lines) in $CONFIG_FILE do not pair up, or both fences are present; repair or delete them by hand, then run --apply"
     exit 2
     ;;
   check:unmanaged-host-conflict | apply:unmanaged-host-conflict)
@@ -275,13 +310,13 @@ case "$MODE:$STATE" in
     exit 2
     ;;
   apply:configured) say already-configured "$CONFIG_FILE"; exit 0 ;;
-  apply:absent | apply:outdated)
+  apply:absent | apply:outdated | apply:legacy-fence)
     write_config 1 || exit 1
     say applied "$CONFIG_FILE ($HOST_ALIAS → session $SESSION)"
     exit 0
     ;;
   remove:*)
-    if [ "$FENCE_BEGIN" -eq 0 ]; then
+    if [ "$FENCE_BEGIN" -eq 0 ] && [ "$LEGACY_BEGIN" -eq 0 ]; then
       say already-absent "$CONFIG_FILE"
       exit 0
     fi

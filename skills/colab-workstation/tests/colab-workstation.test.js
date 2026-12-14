@@ -453,6 +453,219 @@ describe("ssh-config.sh multi-repo coexistence", () => {
   });
 });
 
+describe("ssh-config.sh legacy fence migration", () => {
+  const ALIAS = "colab-dev";
+  const LEGACY_BEGIN = `# BEGIN agent-skills ${ALIAS}`;
+  const LEGACY_END = `# END agent-skills ${ALIAS}`;
+  const BEFORE = "# my own notes\nHost home\n    User me\n\n";
+  const AFTER = "\nHost *\n    ForwardAgent yes\n";
+
+  // A sandbox: a fake colab CLI, a key, a git repo to run in, and a runner for ssh-config.sh
+  // against a config file the test owns. `block` is the real current block (from --print), and
+  // `legacy(alias)` is that block with its two fence lines rewritten to the pre-task.367 fence.
+  function sandbox(t) {
+    const base = mkTmpDir(t);
+    const bin = path.join(base, "bin");
+    writeExecutable(path.join(bin, "colab"), "#!/usr/bin/env bash\nexit 0\n");
+    const key = makeFakeEd25519Key(base);
+    const repo = path.join(base, "repo-alpha");
+    initGitRepo(repo);
+    const cfg = path.join(base, "ssh_config");
+    const env = {
+      ...process.env,
+      HOME: base,
+      PATH: `${bin}:${process.env.PATH}`,
+      SKILLS_CONFIG_FILE: "",
+    };
+    const run = (mode, alias = ALIAS) =>
+      runBash(
+        [
+          path.join(SKILL_SCRIPTS, "ssh-config.sh"),
+          mode,
+          "--host",
+          alias,
+          "-s",
+          "s1",
+          "-i",
+          key,
+          "--config-file",
+          cfg,
+        ],
+        { cwd: repo, env },
+      );
+    const printed = run("--print");
+    assert.equal(printed.status, 0, printed.stderr);
+    const block = printed.stdout;
+    const legacy = (alias = ALIAS) =>
+      block
+        .replaceAll(
+          `# BEGIN colab-workstation ${ALIAS}`,
+          `# BEGIN agent-skills ${alias}`,
+        )
+        .replaceAll(
+          `# END colab-workstation ${ALIAS}`,
+          `# END agent-skills ${alias}`,
+        )
+        // The block's own `Host` line carries the alias too: a block for another alias must not
+        // declare `Host ${ALIAS}`, or it would be a real conflict for this one.
+        .replaceAll(`\nHost ${ALIAS}\n`, `\nHost ${alias}\n`);
+    return { base, bin, key, repo, cfg, env, run, block, legacy };
+  }
+
+  test("--check reports legacy-fence, --apply replaces it and keeps every other line, and a second --apply is a no-op", (t) => {
+    const s = sandbox(t);
+    fs.writeFileSync(s.cfg, BEFORE + s.legacy() + AFTER);
+
+    const check = s.run("--check");
+    assert.equal(check.status, 1, check.stdout + check.stderr);
+    assert.match(check.stdout, /^legacy-fence:/);
+
+    const apply = s.run("--apply");
+    assert.equal(apply.status, 0, apply.stdout + apply.stderr);
+    assert.equal(
+      fs.readFileSync(s.cfg, "utf8"),
+      s.block + BEFORE + AFTER,
+      "the legacy block is gone, the new block leads, every other line is unchanged",
+    );
+
+    assert.equal(s.run("--check").status, 0);
+    const before = fs.readFileSync(s.cfg, "utf8");
+    const again = s.run("--apply");
+    assert.equal(again.status, 0, again.stderr);
+    assert.match(again.stdout, /^already-configured:/);
+    assert.equal(fs.readFileSync(s.cfg, "utf8"), before);
+  });
+
+  test("a legacy fence for another alias is left alone", (t) => {
+    const s = sandbox(t);
+    const other = s.legacy("other-host");
+    fs.writeFileSync(s.cfg, BEFORE + other + AFTER);
+
+    const check = s.run("--check");
+    assert.equal(check.status, 1, check.stdout);
+    assert.match(check.stdout, /^absent:/);
+
+    assert.equal(s.run("--apply").status, 0);
+    const text = fs.readFileSync(s.cfg, "utf8");
+    assert.ok(
+      text.includes(other),
+      "the other alias's legacy block survives byte for byte",
+    );
+    assert.ok(
+      text.startsWith(s.block),
+      "the new block is written for this alias",
+    );
+  });
+
+  test("a legacy fence that does not pair, or sits beside the current fence, is refused and nothing is written", (t) => {
+    const s = sandbox(t);
+    const cases = {
+      "legacy BEGIN without END":
+        BEFORE + `${LEGACY_BEGIN}\nHost ${ALIAS}\n` + AFTER,
+      "legacy END before BEGIN":
+        BEFORE + `${LEGACY_END}\n${LEGACY_BEGIN}\n` + AFTER,
+      "two legacy pairs": BEFORE + s.legacy() + s.legacy() + AFTER,
+      "legacy beside the current fence": BEFORE + s.legacy() + s.block + AFTER,
+    };
+    for (const [name, content] of Object.entries(cases)) {
+      fs.writeFileSync(s.cfg, content);
+      for (const mode of ["--check", "--apply", "--remove"]) {
+        const res = s.run(mode);
+        assert.equal(
+          res.status,
+          2,
+          `${name} ${mode}: ${res.stdout}${res.stderr}`,
+        );
+        assert.match(res.stdout, /malformed-markers/, `${name} ${mode}`);
+        assert.equal(
+          fs.readFileSync(s.cfg, "utf8"),
+          content,
+          `${name} ${mode} wrote the file`,
+        );
+      }
+    }
+  });
+
+  test("an unmanaged Host for the alias still refuses, with or without a legacy fence beside it", (t) => {
+    const s = sandbox(t);
+    // Control case: no fence at all, only the user's own stanza.
+    const own = `Host ${ALIAS}\n    User me\n`;
+    fs.writeFileSync(s.cfg, own);
+    for (const mode of ["--check", "--apply"]) {
+      const res = s.run(mode);
+      assert.equal(res.status, 2, res.stdout + res.stderr);
+      assert.match(res.stdout, /unmanaged-host-conflict/);
+    }
+    assert.equal(fs.readFileSync(s.cfg, "utf8"), own);
+
+    // A legacy fence plus the user's own stanza is the same refusal, and nothing is written.
+    const both = BEFORE + s.legacy() + own + AFTER;
+    fs.writeFileSync(s.cfg, both);
+    for (const mode of ["--check", "--apply"]) {
+      const res = s.run(mode);
+      assert.equal(res.status, 2, res.stdout + res.stderr);
+      assert.match(res.stdout, /unmanaged-host-conflict/);
+    }
+    assert.equal(fs.readFileSync(s.cfg, "utf8"), both);
+  });
+
+  test("--remove removes a legacy fence and gives back the rest of the file", (t) => {
+    const s = sandbox(t);
+    fs.writeFileSync(s.cfg, BEFORE + s.legacy() + AFTER);
+
+    const rm = s.run("--remove");
+    assert.equal(rm.status, 0, rm.stdout + rm.stderr);
+    assert.match(rm.stdout, /^removed:/);
+    assert.equal(fs.readFileSync(s.cfg, "utf8"), BEFORE + AFTER);
+
+    const again = s.run("--remove");
+    assert.equal(again.status, 0);
+    assert.match(again.stdout, /^already-absent:/);
+  });
+
+  test("dev-up.sh points a legacy fence at --apply instead of 'not set up'", (t) => {
+    const s = sandbox(t);
+    // dev-up.sh reads the default config, $HOME/.ssh/config, and defaults the alias to colab-<repo>.
+    const alias = "colab-repo-alpha";
+    const sshDir = path.join(s.base, ".ssh");
+    fs.mkdirSync(sshDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(sshDir, "config"),
+      `# BEGIN agent-skills ${alias}\nHost ${alias}\n    HostName colab-runtime\nMatch all\n# END agent-skills ${alias}\n`,
+    );
+    writeExecutable(
+      path.join(s.bin, "colab"),
+      `#!/usr/bin/env bash
+case "$1" in
+  whoami) echo "user@example.com"; exit 0 ;;
+  status) echo "running"; exit 0 ;;
+  *) exit 0 ;;
+esac
+`,
+    );
+    writeExecutable(
+      path.join(s.bin, "ssh"),
+      `#!/usr/bin/env bash
+for arg in "$@"; do
+  case "$arg" in
+    ControlPath=*) touch "\${arg#ControlPath=}" ;;
+  esac
+done
+cat >/dev/null
+exit 0
+`,
+    );
+
+    const up = runBash([path.join(SKILL_SCRIPTS, "dev-up.sh"), "-i", s.key], {
+      cwd: s.repo,
+      env: s.env,
+    });
+    assert.equal(up.status, 0, up.stdout + up.stderr);
+    assert.match(up.stdout, /connect:\s+first run: .*ssh-config\.sh --apply/);
+    assert.doesNotMatch(up.stdout, /not set up/);
+  });
+});
+
 describe("bootstrap.sh opt-in agy + agyd provisioning", () => {
   function setupBootstrapStubs(t) {
     const base = mkTmpDir(t);
