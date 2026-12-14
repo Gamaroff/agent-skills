@@ -20,14 +20,16 @@
 #   COLAB_BOOTSTRAP_HOOK
 #   COLAB_INSTALL_AGY          true when agy is among COLAB_AGENTS (kept for older readers)
 #   COLAB_AGENTS               agent CLI names to install, space-separated; empty for none
-#   COLAB_AGENTS_SOURCE        config (colab.agents), legacy (colab.installAgy) or unset
+#   COLAB_AGENTS_SOURCE        config (colab.agents), legacy (colab.installAgy), unset, or invalid
+#   COLAB_AGENTS_ERROR         why the agent keys cannot be used; empty when they can
 #   COLAB_DEFAULT_RUN_SCRIPT
 #
 # Exits / returns 2 on any invalid identifier, unsafe config value, malformed skills-config.yaml,
-# a bootstrapHook path that escapes COLAB_REPO_ROOT, colab.agents written as a YAML list, or
-# colab.agents and colab.installAgy both set. Agent NAMES are not checked here: every colab script
-# sources this file, and a typo in colab.agents must not stop dev-down.sh from stopping the VM.
-# dev-up.sh checks them against bootstrap.sh --list-agents.
+# or a bootstrapHook path that escapes COLAB_REPO_ROOT. A bad agent setting (colab.agents written
+# as a YAML list, a name list not separated by commas, both colab.agents and colab.installAgy set)
+# does NOT exit: it sets COLAB_AGENTS_ERROR and COLAB_AGENTS_SOURCE=invalid. Every colab script
+# sources this file, and an agent-setting mistake must not stop dev-down.sh from stopping the VM.
+# dev-up.sh refuses COLAB_AGENTS_ERROR, and checks the names against bootstrap.sh --list-agents.
 
 _COLAB_RESOLVE_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 _COLAB_RESOLVE_SKILL_DIR="$(cd "$_COLAB_RESOLVE_SCRIPT_DIR/.." && pwd)"
@@ -91,10 +93,32 @@ _colab_validate_hook() {
   return 0
 }
 
+# True when FILE's top-level colab: block holds `agents:` with an empty value whose next content
+# line is a YAML list item (`- name`). The awk config tier reads that shape as an empty value when
+# the dashes sit at the key's own indent, which is valid YAML, so it is checked here on both tiers.
+_colab_agents_block_list() {
+  [ -f "$1" ] || return 1
+  awk '
+    /^[[:space:]]*(#|$)/ { next }
+    /^[^[:space:]]/ { in_colab = ($0 ~ /^colab:[[:space:]]*(#.*)?$/); want = 0; child = ""; next }
+    !in_colab { next }
+    want { found = ($0 ~ /^[[:space:]]*-([[:space:]]|$)/); exit }
+    {
+      match($0, /^[[:space:]]+/)
+      ind = substr($0, 1, RLENGTH)
+      if (child == "") child = ind
+    }
+    # Only a direct child of colab: is colab.agents; an agents: inside a nested map is not.
+    ind == child && /^[[:space:]]+agents:[[:space:]]*(#.*)?$/ { want = 1 }
+    END { exit(found ? 0 : 1) }
+  ' "$1"
+}
+
 colab_resolve_config() {
   local explicit_root="${1:-}" start_dir cfg_file cfg_status
   local cfg_session="" cfg_host="" cfg_remote_dir="" cfg_install_cmd=""
   local cfg_bootstrap_hook="" cfg_install_agy="" cfg_default_run="" cfg_agents="" agent
+  local agents_error=""
   local -a agent_list=()
 
   if [ -n "$explicit_root" ]; then
@@ -151,12 +175,17 @@ colab_resolve_config() {
     cfg_agents=$(read_nested_config_key_strict colab agents)
     case "$cfg_agents" in
       __MAP__ | \[*)
-        echo "✗ colab.agents must be a comma-separated string (agents: claude,agy, or agents: none), not a YAML list" >&2
-        return 2
+        agents_error="colab.agents must be a comma-separated string (agents: claude,agy, or agents: none), not a YAML list"
         ;;
       __UNSUPPORTED__)
-        echo "✗ skills-config.yaml uses YAML this reader cannot parse safely, so colab.agents cannot be read" >&2
-        return 2
+        agents_error="skills-config.yaml uses YAML this reader cannot parse safely, so colab.agents cannot be read"
+        ;;
+      "")
+        # The awk tier reads a block list whose dashes sit at the key's own indent
+        # (`agents:` then `- claude`, valid YAML) as an empty value. Look for it directly.
+        if _colab_agents_block_list "$cfg_file"; then
+          agents_error="colab.agents must be a comma-separated string (agents: claude,agy, or agents: none), not a YAML list"
+        fi
         ;;
     esac
   fi
@@ -183,18 +212,29 @@ colab_resolve_config() {
   fi
 
   # Which agent CLIs dev-up.sh installs: colab.agents, else the legacy colab.installAgy, else none.
-  if [ -n "$cfg_agents" ] && [ -n "$cfg_install_agy" ]; then
-    echo "✗ colab.agents and colab.installAgy are both set; keep colab.agents (add agy to it) and remove colab.installAgy" >&2
-    return 2
+  # A bad setting is recorded, never exited on (see the header).
+  if [ -z "$agents_error" ] && [ -n "$cfg_agents" ] && [ -n "$cfg_install_agy" ]; then
+    agents_error="colab.agents and colab.installAgy are both set; keep colab.agents (add agy to it) and remove colab.installAgy"
   fi
   COLAB_AGENTS=""
-  if [ -n "$cfg_agents" ]; then
+  if [ -n "$agents_error" ]; then
+    COLAB_AGENTS_SOURCE="invalid"
+  elif [ -n "$cfg_agents" ]; then
     COLAB_AGENTS_SOURCE="config"
     if [ "$cfg_agents" != "none" ]; then
       IFS=',' read -r -a agent_list <<<"$cfg_agents"
       for agent in ${agent_list[@]+"${agent_list[@]}"}; do
         agent="${agent#"${agent%%[![:space:]]*}"}"
         agent="${agent%"${agent##*[![:space:]]}"}"
+        case "$agent" in
+          *[[:space:]]*)
+            # COLAB_AGENTS is space-separated, so a name holding a space would become two names.
+            agents_error="colab.agents separates names with commas (agents: claude,codex), got: $cfg_agents"
+            COLAB_AGENTS=""
+            COLAB_AGENTS_SOURCE="invalid"
+            break
+            ;;
+        esac
         [ -z "$agent" ] || COLAB_AGENTS="${COLAB_AGENTS:+$COLAB_AGENTS }$agent"
       done
     fi
@@ -204,6 +244,7 @@ colab_resolve_config() {
   else
     COLAB_AGENTS_SOURCE="unset"
   fi
+  COLAB_AGENTS_ERROR="$agents_error"
   case " ${COLAB_AGENTS:-} " in
     *" agy "*) COLAB_INSTALL_AGY="true" ;;
     *) COLAB_INSTALL_AGY="false" ;;
@@ -268,7 +309,7 @@ colab_resolve_config() {
   export COLAB_REPO_ROOT COLAB_PROJECT_SLUG COLAB_SESSION COLAB_HOST_ALIAS \
     COLAB_WORKSTATION_DIR COLAB_CHECK_DIR COLAB_VM_LOCK COLAB_LOCAL_CACHE_DIR \
     COLAB_INSTALL_CMD COLAB_BOOTSTRAP_HOOK COLAB_INSTALL_AGY COLAB_AGENTS COLAB_AGENTS_SOURCE \
-    COLAB_DEFAULT_RUN_SCRIPT
+    COLAB_AGENTS_ERROR COLAB_DEFAULT_RUN_SCRIPT
   return 0
 }
 
@@ -302,7 +343,7 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
     for _k in COLAB_REPO_ROOT COLAB_PROJECT_SLUG COLAB_SESSION COLAB_HOST_ALIAS \
       COLAB_WORKSTATION_DIR COLAB_CHECK_DIR COLAB_VM_LOCK COLAB_LOCAL_CACHE_DIR \
       COLAB_INSTALL_CMD COLAB_BOOTSTRAP_HOOK COLAB_INSTALL_AGY COLAB_AGENTS COLAB_AGENTS_SOURCE \
-      COLAB_DEFAULT_RUN_SCRIPT; do
+      COLAB_AGENTS_ERROR COLAB_DEFAULT_RUN_SCRIPT; do
       printf '%s=%s\n' "$_k" "${!_k}"
     done
   fi

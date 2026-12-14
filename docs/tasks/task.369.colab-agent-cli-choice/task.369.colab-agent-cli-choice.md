@@ -341,7 +341,7 @@ None.
 
 **Completed**: 2026-12-14 (develop-task run 1, inline from the plan).
 
-**Approach.** `bootstrap.sh` gained the agent table (`AGENTS` plus `agent_row`) and one `install_agent_cli NAME` in place of `install_agy_cli`; agy's profile, hook, alias, stamp name and stamp text are byte-identical to before. `resolve-colab-config.sh` reads `colab.agents` with the strict reader, refuses both list shapes on both tiers and both keys together, and exports `COLAB_AGENTS` / `COLAB_AGENTS_SOURCE` without checking names. `dev-up.sh` applies `--agent` (replaces config), `none`, then `--install-agy` / `--no-install-agy`, de-duplicates, checks every name against `bootstrap.sh --list-agents` before any ssh call, and prints one hint line when nothing is configured. `SKILL.md`'s Start / Attach step carries the question.
+**Approach.** `bootstrap.sh` gained the agent table (`AGENTS` plus `agent_row`) and one `install_agent_cli NAME` in place of `install_agy_cli`; agy's profile, hook, alias, stamp name and stamp text are byte-identical to before. `resolve-colab-config.sh` reads `colab.agents` with the strict reader, records (since QA fix cycle 1, below) both list shapes on both tiers and both keys together as an invalid setting, and exports `COLAB_AGENTS` / `COLAB_AGENTS_SOURCE` without checking names. `dev-up.sh` applies `--agent` (replaces config), `none`, then `--install-agy` / `--no-install-agy`, de-duplicates, checks every name against `bootstrap.sh --list-agents` before any ssh call, and prints one hint line when nothing is configured. `SKILL.md`'s Start / Attach step carries the question.
 
 **Deviations from the plan.**
 
@@ -351,9 +351,35 @@ None.
 
 **Testing results.** `npm run test:remote` (`ci:fast` in the CI-parity container): formatting and every test pass except two in `tests/test-colab-runner.test.js` that already fail on `develop` whenever the checkout directory is not named `agent-skills` (the container's is `/work`); reproduced on `origin/develop` from a directory named `work`, so they are not caused by this change. `skills/colab-workstation/tests/colab-workstation.test.js` 32/32 and `tests/test-colab-workstation.test.js` pass (73 together), also under `CI=true`. Ten mutations each turned their case red and were restored: codex alias dropped (case 2), claude alias added (1), agy stamp renamed (3, 4), lenient reader (8), awk flow-list arm dropped (8, awk only), names validated in the resolver (11), `none` with a name accepted (9), `--no-install-agy` removal dropped (9), names typed into SKILL.md (12), names hard-coded in dev-up (7, dev-up half); removing bootstrap's own check turned only the VM-side half of case 6 red. `shellcheck -S warning` clean on the three scripts; `quick_validate.py` and `bundle:check` pass.
 
+**QA fix cycle 1 (gate 1, three findings).** The design said the resolver exits 2 on a bad agent shape; QA found that stops `dev-down.sh`, which sources it (T369-CR-1). The resolver now records every bad agent setting (a list, names separated by spaces, both keys) as `COLAB_AGENTS_SOURCE=invalid` with `COLAB_AGENTS_ERROR`, and `dev-up.sh` alone refuses it with exit 2 before any ssh call, which is how names were already handled. A block list whose dashes sit at the key's own indent is now detected on both tiers (T369-CR-2), and `dev-up.sh` compares names by exact equality, so `--agent "claude codex"` is refused (T369-CR-3). Case 8 and case 11 now run over one shared list of seven bad shapes; case 6 adds three space-joined values. The same-indent check reads only a direct child of `colab:`, so an `agents:` inside a nested map is left alone (case 8). Five mutations each turned their case red and were restored: dev-up ignoring the recorded error (11), the resolver exiting on both keys (8, 11), the same-indent check disabled (8, awk only), the direct-child limit dropped (8), the substring name check restored (6). Decision: `dev-up.sh` refuses a bad agent setting even when `--agent` would replace it, so a broken config is fixed rather than masked. Superseded wording left for QA to re-map: § 3's "The resolver checks only the shape … exits 2" describes the design before this cycle; criterion "Unknown names, YAML lists … each exit 2 before any ssh call" still holds, but its list and both-keys evidence is now case 11, not case 8.
+
 **Deferred work.** The live-VM integration check (§ 8) spends the owner's Colab compute units and was not run; it needs the owner's go-ahead, then `npm run colab:up -- --agent claude --agent codex` and a warm re-run, recorded in the QA report.
 
 ---
+
+## QA Testing Results
+
+**QA Status**: CONCERNS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-14
+**Quality Score**: 80/100
+**Gate Decision**: CONCERNS
+
+### QA Report
+
+- **Full Report**: [task.369.qa.1.colab-agent-cli-choice.md](./task.369.qa.1.colab-agent-cli-choice.md)
+- **Gate File**: [task.369.gate.1.colab-agent-cli-choice.yml](./task.369.gate.1.colab-agent-cli-choice.yml)
+
+### Test Coverage Summary
+
+- **Tests Executed**: 73
+- **Phases Verified**: 5/5
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+
+### Key Findings
+
+Three reproduced findings, no high. T369-CR-1 (medium): a config-shape refusal in the resolver also stops `dev-down.sh`. T369-CR-2 (medium): the awk tier reads a same-indent YAML list as unset. T369-CR-3 (low): `dev-up.sh` lets one `--agent` value containing a space past its name check.
 
 ## Change Log
 
@@ -366,6 +392,8 @@ None.
 | 2026-12-14 | 1.2     | Review passed (9/10): name validation moves to dev-up only; SKILL.md criterion becomes a documented step held by a test; perf criterion re-pointed; test and doc populations completed | review-task |
 | 2026-12-14 |         | Status → ready-for-development | review-task |
 | 2026-12-14 |         | Implemented — 12 files, 13 new tests | develop |
+| 2026-12-14 |         | QA gate CONCERNS (80/100) — 3 findings | qa-task |
+| 2026-12-14 |         | QA findings fixed — 3 of 3 (gate 1), 1 iteration | qa-fix |
 
 <!-- change-log-end -->
 

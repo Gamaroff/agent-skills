@@ -168,6 +168,9 @@ done
 COLAB_WORKSTATION_DIR="$REMOTE_DIR"
 
 # --- the agent CLIs: --agent replaces colab.agents, then --install-agy / --no-install-agy -----------
+# The resolver records a bad agent setting instead of exiting, so dev-down.sh still works with it;
+# starting a workstation is where it is refused.
+[ -z "${COLAB_AGENTS_ERROR:-}" ] || usage_error "$COLAB_AGENTS_ERROR"
 AGENTS_FROM="colab.agents"
 [ "$COLAB_AGENTS_SOURCE" != "legacy" ] || AGENTS_FROM="colab.installAgy"
 if [ "$CLI_AGENT_SET" = 1 ]; then
@@ -197,11 +200,12 @@ KNOWN_AGENTS=$(bash "$SCRIPT_DIR/bootstrap.sh" --list-agents </dev/null) && [ -n
   || usage_error "could not read the agent names from $SCRIPT_DIR/bootstrap.sh --list-agents"
 KNOWN_AGENTS=$(printf '%s' "$KNOWN_AGENTS" | tr '\n' ' ')
 KNOWN_AGENTS="${KNOWN_AGENTS% }"
+read -r -a _known <<<"$KNOWN_AGENTS"
 for _a in ${AGENTS_LIST[@]+"${AGENTS_LIST[@]}"}; do
-  case " $KNOWN_AGENTS " in
-    *" $_a "*) ;;
-    *) usage_error "unknown agent '$_a' in $AGENTS_FROM (known: $KNOWN_AGENTS)" ;;
-  esac
+  # Exact equality per name: a substring test against the joined list let "claude codex" through.
+  _ok=0
+  for _k in "${_known[@]}"; do [ "$_a" != "$_k" ] || _ok=1; done
+  [ "$_ok" = 1 ] || usage_error "unknown agent '$_a' in $AGENTS_FROM (known: $KNOWN_AGENTS)"
 done
 if [ "${#AGENTS_LIST[@]}" -eq 0 ] && [ "$COLAB_AGENTS_SOURCE" = "unset" ] && [ "$CLI_AGENT_SET" = 0 ] && [ -z "$AGY_FLAG" ]; then
   echo "▶ no agent CLI configured: none will be installed (pass --agent NAME, or set colab.agents in skills-config.yaml; known: $KNOWN_AGENTS)"

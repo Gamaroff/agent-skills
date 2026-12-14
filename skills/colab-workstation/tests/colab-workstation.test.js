@@ -1406,6 +1406,26 @@ exit 0
 });
 
 describe("agent CLI choice: colab.agents, --agent and the SKILL.md question (task.369)", () => {
+  // The agent settings the resolver records as invalid (COLAB_AGENTS_ERROR), on both reader tiers.
+  // Lines are written under `colab:` with a two-space indent.
+  const REFUSED_AGENT_SHAPES = [
+    { lines: ["agents: [claude]"], err: /comma-separated string/ },
+    { lines: ["agents: [claude, agy]"], err: /comma-separated string/ },
+    {
+      lines: ["agents:", "  - claude", "  - agy"],
+      err: /comma-separated string/,
+    },
+    // Dashes at the key's own indent: valid YAML that the awk tier read as unset (T369-CR-2).
+    { lines: ["agents:", "- claude", "- agy"], err: /comma-separated string/ },
+    {
+      lines: ["agents:", "# a comment", "- claude"],
+      err: /comma-separated string/,
+    },
+    // Space-separated names would split into two names downstream.
+    { lines: ["agents: claude codex"], err: /separates names with commas/ },
+    { lines: ["agents: claude", "installAgy: true"], err: /both set/ },
+  ];
+
   function writeConfig(repo, lines) {
     if (lines) {
       fs.writeFileSync(
@@ -1451,6 +1471,27 @@ describe("agent CLI choice: colab.agents, --agent and the SKILL.md question (tas
       { lines: ["agents: none"], agents: "", source: "config", agy: "false" },
       { lines: null, agents: "", source: "unset", agy: "false" },
       { lines: ["session: s1"], agents: "", source: "unset", agy: "false" },
+      // The same-indent list check must leave an empty agents: followed by another key alone,
+      // and a list under a different key.
+      {
+        lines: ["agents:", "session: s1"],
+        agents: "",
+        source: "unset",
+        agy: "false",
+      },
+      {
+        lines: ["extra:", "- x", "agents: claude"],
+        agents: "claude",
+        source: "config",
+        agy: "false",
+      },
+      // An agents: key inside a nested map is not colab.agents.
+      {
+        lines: ["extra:", "  agents:", "  - x"],
+        agents: "",
+        source: "unset",
+        agy: "false",
+      },
       {
         lines: ["installAgy: true"],
         agents: "agy",
@@ -1476,22 +1517,25 @@ describe("agent CLI choice: colab.agents, --agent and the SKILL.md question (tas
       }
     }
 
-    const refused = [
-      { lines: ["agents: [claude]"], err: /comma-separated string/ },
-      { lines: ["agents: [claude, agy]"], err: /comma-separated string/ },
-      {
-        lines: ["agents:", "  - claude", "  - agy"],
-        err: /comma-separated string/,
-      },
-      { lines: ["agents: claude", "installAgy: true"], err: /both set/ },
-    ];
+    // A bad agent setting is recorded, never exited on: every colab script sources the resolver,
+    // and dev-down.sh must still stop the VM (T369-CR-1). dev-up.sh refuses it (case 11).
+    const refused = REFUSED_AGENT_SHAPES;
     for (const c of refused) {
       for (const tier of ["python", "awk"]) {
         const res = resolvePrint(t, c.lines, tier);
         const label = `${JSON.stringify(c.lines)} on ${tier}`;
-        assert.equal(res.status, 2, `${label}: ${res.stdout}`);
-        assert.match(res.stderr, c.err, label);
+        assert.equal(res.status, 0, `${label}: ${res.stderr}`);
+        const cfg = parseKeyVal(res.stdout);
+        assert.equal(cfg.COLAB_AGENTS_SOURCE, "invalid", label);
+        assert.equal(cfg.COLAB_AGENTS, "", label);
+        assert.equal(cfg.COLAB_INSTALL_AGY, "false", label);
+        assert.match(cfg.COLAB_AGENTS_ERROR, c.err, label);
       }
+    }
+    // Every accepted shape leaves the error empty.
+    for (const c of ok) {
+      const cfg = parseKeyVal(resolvePrint(t, c.lines, "awk").stdout);
+      assert.equal(cfg.COLAB_AGENTS_ERROR, "", JSON.stringify(c.lines));
     }
   });
 
@@ -1625,6 +1669,15 @@ exit 0
     );
     assert.ok(!flag.sshCalled(), "no ssh call");
 
+    // Exact equality per name: two known names in one value are not a known name (T369-CR-3).
+    for (const v of ["claude codex", "claude\tcodex", "agy claude"]) {
+      const h = devUpHarness(t, null);
+      r = h.run(["--agent", v]);
+      assert.equal(r.status, 2, `${JSON.stringify(v)}: ${r.stdout}${r.stderr}`);
+      assert.match(r.stderr, /unknown agent/, JSON.stringify(v));
+      assert.ok(!h.sshCalled(), `${JSON.stringify(v)}: no ssh call`);
+    }
+
     const cfg = devUpHarness(t, ["agents: claude,nosuch"]);
     r = cfg.run([]);
     assert.equal(r.status, 2, r.stdout + r.stderr);
@@ -1666,11 +1719,17 @@ exit 0
     );
   });
 
-  test("case 11: an unknown name in colab.agents stops dev-up.sh only, never dev-down.sh or --print", (t) => {
+  test("case 11: a bad agent setting stops dev-up.sh only, never dev-down.sh or --print", (t) => {
+    const bad = [{ lines: ["agents: nosuch"] }, ...REFUSED_AGENT_SHAPES];
+    for (const c of bad) checkBadAgentSetting(t, c.lines);
+  });
+
+  function checkBadAgentSetting(t, lines) {
+    const label = JSON.stringify(lines);
     const base = mkTmpDir(t);
     const repo = path.join(base, "repo-alpha");
     initGitRepo(repo);
-    writeConfig(repo, ["agents: nosuch"]);
+    writeConfig(repo, lines);
     const bin = path.join(base, "bin");
     const stopLog = path.join(base, "stop.log");
     const key = makeFakeEd25519Key(base);
@@ -1706,21 +1765,27 @@ exit 0
       [path.join(SKILL_SCRIPTS, "resolve-colab-config.sh"), "--print"],
       { cwd: repo, env },
     );
-    assert.equal(print.status, 0, print.stderr);
-    assert.equal(parseKeyVal(print.stdout).COLAB_AGENTS, "nosuch");
+    assert.equal(print.status, 0, `${label}: ${print.stderr}`);
 
     const down = runBash([path.join(SKILL_SCRIPTS, "dev-down.sh"), "-i", key], {
       cwd: repo,
       env,
     });
-    assert.equal(down.status, 0, down.stdout + down.stderr);
-    assert.match(fs.readFileSync(stopLog, "utf8"), /stop stop -s repo-alpha/);
+    assert.equal(down.status, 0, `${label}: ${down.stdout}${down.stderr}`);
+    assert.match(
+      fs.readFileSync(stopLog, "utf8"),
+      /stop stop -s repo-alpha/,
+      label,
+    );
 
-    const h = devUpHarness(t, ["agents: nosuch"]);
+    const h = devUpHarness(t, lines);
     const up = h.run([]);
-    assert.equal(up.status, 2, up.stdout + up.stderr);
-    assert.ok(!h.sshCalled(), "dev-up.sh refuses before any ssh call");
-  });
+    assert.equal(up.status, 2, `${label}: ${up.stdout}${up.stderr}`);
+    assert.ok(
+      !h.sshCalled(),
+      `${label}: dev-up.sh refuses before any ssh call`,
+    );
+  }
 
   test("case 12: SKILL.md's Start / Attach step reads the names from --list-agents and types none in", () => {
     const skill = fs.readFileSync(

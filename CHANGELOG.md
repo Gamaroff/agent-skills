@@ -101,13 +101,15 @@ All notable changes to this project will be documented in this file. Format foll
 - **`colab-workstation` installs a choice of agent CLIs (task 369).** `bootstrap.sh` holds an agent
   table (`agy`, `claude`, `codex`; `bootstrap.sh --list-agents` prints it) and one installer for all
   of them, chosen by a repeatable `dev-up.sh --agent NAME` or the new `colab.agents` key, a
-  comma-separated string (`agents: claude,agy`, or `none`; a YAML list exits 2). `claude` gets no
+  comma-separated string (`agents: claude,agy`, or `none`). `claude` gets no
   auto-approve alias, because Claude Code refuses it as root; `codex` gets `codexd`. When nothing is
   configured, the skill asks which CLIs to install, and `dev-up.sh` run directly installs none and
-  says how to choose. `dev-up.sh` checks the names before any ssh call; no other script reads them,
-  so a typo cannot stop `colab:down`. `colab.installAgy` and `--install-agy` / `--no-install-agy`
-  still work, and `agy`'s files and stamp are unchanged, so a warm VM is not reinstalled. Setting
-  both `colab.agents` and `colab.installAgy` exits 2. This repository's config drops `installAgy`.
+  says how to choose. `dev-up.sh` checks the names, exactly, before any ssh call, and is the only
+  script that refuses a bad agent setting (a YAML list, names not separated by commas, or both
+  `colab.agents` and `colab.installAgy` set) with exit 2; the other scripts ignore it, so neither a
+  typo nor a bad shape can stop `colab:down`. `colab.installAgy` and `--install-agy` /
+  `--no-install-agy` still work, and `agy`'s files and stamp are unchanged, so a warm VM is not
+  reinstalled. This repository's config drops `installAgy`.
 
 - **`develop-bug`: dedicated DoD-gaps re-entry, owner-granted verify cycles, and deterministic
   iteration-record verification (task 361).** Adds `shared/resources/reenter-verify-after-finalise.sh`

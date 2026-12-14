@@ -36,7 +36,7 @@ colab:
   defaultRunScript: ci:fast     # default: ci:fast (used by run.sh and as-colabrunner.sh)
 ```
 
-`agents` is a **string**, not a YAML list: `agents: claude,agy`. A list is refused with exit 2. The names are the ones `bash scripts/bootstrap.sh --list-agents` prints; `dev-up.sh` refuses an unknown one before it touches the VM, and no other script reads them, so a typo never stops `dev-down.sh`. The older `installAgy: true` still works and means `agents: agy`; setting both keys exits 2.
+`agents` is a **string**, not a YAML list: `agents: claude,agy`. The names are the ones `bash scripts/bootstrap.sh --list-agents` prints. The older `installAgy: true` still works and means `agents: agy`. `dev-up.sh` refuses, with exit 2 and before it touches the VM, an unknown name, a YAML list, names not separated by commas, and both keys set. No other script refuses them, so a bad agent setting never stops `dev-down.sh`.
 
 Every identifier (`session`, `host`) is validated against `^[A-Za-z0-9._-]+$` (not starting with `-` or `.`). `remoteDir` must be an absolute path without `..` or SSH/shell metacharacters. `bootstrapHook` must be a repository-relative path that stays inside the repository root after `realpath` resolution. Any violation exits `2` before touching `~/.ssh/config` or the VM.
 
@@ -53,7 +53,7 @@ All scripts live under `.agents/skills/colab-workstation/scripts/` in a consumer
 3. Pass one `--agent NAME` per choice, or `--agent none`. Offer to save the answer as `colab.agents: name1,name2` (or `none`) in `skills-config.yaml`, so the question is not asked again; that edit needs the user's yes.
 4. Tell the user two things: each CLI signs in on first use, and again on every new VM (the disk is wiped when the VM stops); and `claude` runs with its normal permission prompts, because Claude Code refuses `--dangerously-skip-permissions` as root and the workstation connects as root, so there is no auto-approve alias for it.
 
-When `COLAB_AGENTS_SOURCE` is `config` or `legacy`, or the user already named agents, skip the question. A person running `dev-up.sh` directly with nothing configured gets no question: no agent is installed, and one line says how to choose.
+When `COLAB_AGENTS_SOURCE` is `config` or `legacy`, or the user already named agents, skip the question. When it is `invalid`, show the user `COLAB_AGENTS_ERROR` and fix `skills-config.yaml` with their yes before running `dev-up.sh`, which refuses it. A person running `dev-up.sh` directly with nothing configured gets no question: no agent is installed, and one line says how to choose.
 
 ```bash
 # Start or attach to the VM, bootstrap toolchain, clone/fetch repo, and install dependencies
@@ -132,6 +132,8 @@ bash .agents/skills/colab-workstation/scripts/dev-down.sh --force
 | Exit 1: `legacy-fence` (`ssh-config.sh --check`) | A block in the pre-task.367 `# BEGIN agent-skills <alias>` fence | Run `ssh-config.sh --apply`; it replaces the block with the `colab-workstation` fence and keeps every other line |
 | Exit 2: `bootstrapHook escapes repository root` | `colab.bootstrapHook` uses `..`, absolute path, or external symlink | Point `colab.bootstrapHook` at a script inside the repository |
 | Exit 2: `unknown agent` (`dev-up.sh`) | A name in `--agent` or `colab.agents` that is not in the agent table | Use a name from `bootstrap.sh --list-agents` |
-| Exit 2: `colab.agents must be a comma-separated string` | `colab.agents` written as a YAML list | Write `agents: claude,agy` (or `agents: none`) |
+| Exit 2: `colab.agents must be a comma-separated string` (`dev-up.sh`) | `colab.agents` written as a YAML list | Write `agents: claude,agy` (or `agents: none`) |
+| Exit 2: `colab.agents separates names with commas` (`dev-up.sh`) | `agents: claude codex` | Write `agents: claude,codex` |
+| Exit 2: `colab.agents and colab.installAgy are both set` (`dev-up.sh`) | Both keys in `skills-config.yaml` | Keep `agents` (add `agy` to it); remove `installAgy` |
 | Exit 3 from `dev-down.sh` | Unsaved work in checkout or linked worktree | SSH into the VM, commit and push, or pass `--force` to discard |
 | Exit 75 from `run.sh` / `as-colabrunner.sh` | Another suite holds the VM lock | Wait for the running suite or omit `--session`/`--keep` for a separate VM |
