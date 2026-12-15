@@ -20,7 +20,8 @@ finished work. Rules:
 §"Registry fallback frontier".
 
 Add a phase only to express *sequencing* the registries cannot: a deliberate order, a dependency
-chain, a human gate. Phase 29 is open; Phase 28 closed on 2026-12-07 and is archived.
+chain, a human gate. Phase 30 is open; Phase 29's rows are all ticked; Phase 28 closed on
+2026-12-07 and is archived.
 
 > ⚠️ **A phase costs upkeep that a registry row does not, and the cost is not obvious.** Roadmap rows
 > are matched on the **checkbox alone** — they do **not** consult the target document's frontmatter.
@@ -80,6 +81,14 @@ shares no files with T358, so it runs last only because it was carded last.
 - [x] **T359** finalise --bug stages the bug registry row · deps: none · touches: finalise~, test-harness~, bundles~ · /develop-task docs/tasks/task.359.finalise-bug-stages-registry-row/task.359.finalise-bug-stages-registry-row.md — ✅ **accepted + merged** ([PR #1050](https://github.com/Gamaroff/agent-skills/pull/1050), `9c95d5a7f` · QA PASS 95/100 · CI 6/6)
 - [x] **T358** Bounded spawn helper for wrapper-routed child processes · deps: none · touches: gh-stage~, test-harness~, bundles~ · /develop-task docs/tasks/task.358.bounded-spawn-helper/task.358.bounded-spawn-helper.md — ✅ **accepted + merged** ([PR #1052](https://github.com/Gamaroff/agent-skills/pull/1052), `7f9c33e38` · QA PASS 100/100 · CI 6/6)
 - [x] **T360** finalise bug-path follow-ups from task 359 · deps: none · touches: finalise~, test-harness~, bundles~ · /develop-task docs/tasks/task.360.finalise-bug-path-follow-ups/task.360.finalise-bug-path-follow-ups.md — ✅ **accepted + merged** ([PR #1060](https://github.com/Gamaroff/agent-skills/pull/1060), `bf0b7abcd` · QA PASS 100/100 · CI 6/6)
+
+## PHASE 30 — task 370's follow-ups (opened 2026-12-15)
+
+One task holding the two low findings task 370 carried out of its QA gate 3 (PR #1077). The phase
+exists only to put T371 ahead of the registry fallback, which would otherwise offer bug 28 first.
+**Tick the row `[x]` when the task is accepted, and archive the phase at close.**
+
+- [ ] **T371** Close the low findings carried from task 370 · deps: none · touches: test-harness~, bundles~ · /develop-task docs/tasks/task.371.task-370-probe-follow-ups/task.371.task-370-probe-follow-ups.md
 
 ## Deferred / human-gated
 
@@ -317,3 +326,4 @@ fallback (T99–T105, T107) have no row here and that is correct; do not backfil
 | 2026-12-08 | **T360 added to Phase 29**, after T358. It holds the four follow-ups from T359's QA gate 5 (issue #1051): `/finalise` HALTs on a bug report run without `--bug`, the 7.4 table rewording, and the 7.4 placeholder guards. No `deps:`. |
 | 2026-12-12 | **T358 accepted + merged — PR #1052** Adds `shared/resources/bounded-spawn.js` (`MAX_BUFFER` = 256 MiB, `boundedSpawnSync`, `boundedExecFileSync`), migrates the six wrapper definitions (`makeExec` in `tick-in-pr.js` and `gh-stage.js` plus the four test helpers) and third-class sites onto it, and widens `git-output-bounded.test.mjs` with `unboundedVariableSpawns`, category exemptions, and allowlist validation. Gate PASS 100/100 over 5 QA cycles (two low guard-edge findings T358-CR-9 and T358-CR-10 deferred by the owner to task 362 / #1055), 5c CONCERNS (3 doc-only findings fixed), DoD dod.1 ACCEPTED 10/10, CI 6/6 on `aa956d70a`. (Ticked via already-done guard: PR #1052 merged 2026-12-10 as `7f9c33e38`.) |
 | 2026-12-12 | **T360 accepted + merged — PR #1060** `/finalise <bug-report>` without `--bug` now HALTs in the Document-kind block before anything is written; both Step 7.4 `registry-tick.js` calls guard an unsubstituted `{document-path}` and HALT on a non-zero exit; the 7.4 `not-a-lifecycle-status` row and `develop-bug-step-7-close-bug.md` align with the new behaviour. Gate PASS 100/100 over 3 QA cycles (one low wording finding T360-QA-6 carried to Deferred Work), 5c APPROVE, DoD dod.1 ACCEPTED 10/10, security probe 24/0, CI 6/6 on `8e66c41c6` (after 1 re-run on the pre-existing `lockctl` flake). **Phase 29 (T358–T360) is complete.** (Ticked via already-done guard: PR #1060 merged 2026-12-11 as `bf0b7abcd`.) |
+| 2026-12-15 | **Phase 30 opened with T371** (issue #1078): the two low findings carried from task 370's QA gate 3 (T370-CR-4 real-path containment in `casesSourceFor`, T370-CR-5 §3.3 `executed` wording). Added so `/develop-next` selects it ahead of the registry fallback. No `deps:`. |
