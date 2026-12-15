@@ -9,6 +9,10 @@
 //   1. `<baseline>..<head>` replaced by `<head>`     → "before the baseline" goes red
 //   2. the `-- <files>` path filter dropped           → "unmoved" goes red
 //   3. `T00:00:00` dropped from `--since`             → "same day" goes red (after 00:30 local)
+// QA cycle 1 fixes (recorded in the implementation report):
+//   4. `-z` dropped from diff-tree                    → "non-ASCII name" goes red
+//   5. `--follow` dropped from the add-commit lookup  → "moved after filing" goes red
+//   6. the `@{` refusal disabled                      → "reflog selector" goes red
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -256,6 +260,66 @@ test("usage: unknown argument, missing --file, option-like --head exit 2", () =>
   assert.equal(run(["--bogus"]).exitCode, 2);
   assert.equal(run(["--json"]).exitCode, 2);
   assert.equal(run(["--file", ENGINE, "--head", "--all"]).exitCode, 2);
+});
+
+// QA cycle 1, T372-QA-1: diff-tree without -z C-quoted a non-ASCII name, so its commit was
+// listed with `files: []`. The plain file's commit is the control: it must list only itself.
+test("a named file with a non-ASCII name is reported on the commit that changed it", (t) => {
+  const r = makeRepo(t);
+  const odd = "src/ské.js";
+  r.commit("seed", { [odd]: "1\n", "src/a.js": "1\n" });
+  r.commit("file the bug", {
+    [BUG]: `---\ntype: bug\n---\n\nSee \`${odd}\` and \`src/a.js\`.\n`,
+  });
+  const fixOdd = r.commit("fix odd", { [odd]: "2\n" });
+  const fixA = r.commit("fix a", { "src/a.js": "2\n" });
+  const res = answer(r);
+  assert.deepEqual(res.files, [odd, "src/a.js"]);
+  assert.deepEqual(
+    res.commits.map((c) => [c.sha, c.files]),
+    [
+      [fixA, ["src/a.js"]],
+      [fixOdd, [odd]],
+    ],
+  );
+});
+
+// QA cycle 1, T372-QA-2: without --follow, a bug moved after filing took the move as its add
+// commit, and a fix between filing and the move fell before the baseline (`unmoved`).
+test("a bug moved after filing keeps its filing commit as the baseline", (t) => {
+  const r = makeRepo(t);
+  r.commit("seed", { "src/a.js": "1\n" });
+  r.commit("change a before filing", { "src/a.js": "2\n" });
+  const filed = r.commit("file the bug", { [BUG]: bugBody() });
+  const fix = r.commit("fix a", { "src/a.js": "3\n" });
+  const moved = "docs/bugs/bug.1.moved/bug.1.moved.md";
+  mkdirSync(join(r.dir, "docs/bugs/bug.1.moved"), { recursive: true });
+  r.git(["mv", BUG, moved]);
+  r.git(["commit", "-q", "-m", "move the bug"]);
+  const res = answer(r, moved);
+  assert.deepEqual(res.baseline, { ref: filed, source: "add-commit" });
+  assert.equal(res.reason, "moved");
+  assert.deepEqual(
+    res.commits.map((c) => c.sha),
+    [fix],
+    "the fix is listed; the pre-filing change still is not",
+  );
+});
+
+// QA cycle 1, T372-QA-3: a reflog selector names a commit by this checkout's local history.
+// Both sides: `@{` is refused; a ref name holding a bare `@` still resolves.
+test("--head refuses a reflog selector and still accepts a ref name with @", (t) => {
+  const r = makeRepo(t);
+  r.commit("seed", { "src/a.js": "1\n" });
+  r.commit("file the bug", { [BUG]: bugBody() });
+  r.commit("fix a", { "src/a.js": "2\n" });
+  r.git(["branch", "fix@home"]);
+  for (const head of ["@{-1}", "HEAD@{1}", "main@{yesterday}"]) {
+    const res = answer(r, BUG, ["--head", head]);
+    assert.equal(res.reason, "usage", head);
+    assert.equal(res.exitCode, 2, head);
+  }
+  assert.equal(answer(r, BUG, ["--head", "fix@home"]).reason, "moved");
 });
 
 test("git-failed: an unknown --head ref exits 1", (t) => {

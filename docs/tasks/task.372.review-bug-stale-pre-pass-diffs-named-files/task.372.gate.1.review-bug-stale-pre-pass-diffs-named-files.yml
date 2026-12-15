@@ -1,0 +1,85 @@
+schema: 2
+task: 'task.372.review-bug-stale-pre-pass-diffs-named-files'
+task_title: 'review-bug stale pre-pass diffs the files a bug names'
+gate: PASS
+status_reason: 'Every success criterion met (12 graded, 1 N/A); LAN fast gate 9955 tests, 0 failed; 3/3 mutations covered. Three open LOW entries (two reproduced code-review findings, one accepted probe case) ride on the PASS for /qa-fix.'
+reviewer: 'QA Engineer'
+head: '701fadad48a0d0cd4b698b970835a8b07ec65915'
+updated: '2026-12-15T12:44:26Z'
+
+top_issues:
+  - id: 'T372-QA-1'
+    severity: low
+    file: 'shared/resources/bug-moved-since.js'
+    finding: 'diff-tree --name-only runs without -z, so a named file with a non-ASCII name comes back C-quoted, misses the raw ls-files -z set, and its commit is listed with files: [] (location unverified: shared/resources/bug-moved-since.js:221). origin: code-review CR-1 (confidence medium), reproduced by QA with a control.'
+    suggested_action: 'Pass -z to diff-tree and split its output on NUL, as the ls-files call does; add a test with a non-ASCII named file.'
+    suggested_owner: dev
+    status: open
+  - id: 'T372-QA-2'
+    severity: low
+    file: 'shared/resources/bug-moved-since.js'
+    finding: 'The baseline is the earliest add of the bug file''s current path, so a bug renamed after filing takes the rename commit as its baseline and a fix made between filing and the rename is not listed (unmoved; control without the rename answers moved). origin: code-review CR-2 (confidence low), reproduced by QA.'
+    suggested_action: 'Find the add commit with --follow, or fall back to the created date when the earliest add is a rename; add a renamed-bug test.'
+    suggested_owner: dev
+    status: open
+  - id: 'T372-QA-3'
+    severity: low
+    file: 'shared/resources/bug-moved-since.js'
+    finding: 'The security probe of --head accepted the hostile corpus case git-ref-name.reflog-previous (input @{-1}); every other hostile case was refused (run record task.372.qa.1.security.run.json, control head-rev, reproduced 1).'
+    suggested_action: 'Decide: refuse reflog (@{) syntax in --head, or keep it and record in the cases file and engine doc why a read-only revision may name it; /finalise reads the same record.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 28
+  phases_verified: '12/12'
+  trace:
+    phases_covered: [1, 2, 3, 4, 5, 6]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 25
+    escaped: 0
+    boundary: true
+    boundary_signals: ["never"]
+    notes: 'cli probe of --head with task.372.qa.1.security.cases.json (all hostile git-ref-name corpus inputs plus revision-shaped legitimate cases); 25 executed, 0 escaped, 1 hostile accepted (@{-1}, T372-QA-3). namedFiles classifier held by its unit tests.'
+  performance:
+    status: PASS
+    notes: 'No bound set; one diff-tree per listed commit (CR-4, advisory).'
+  reliability:
+    status: PASS
+    notes: 'Every failure exits non-zero with a named reason; the skill degrades to unavailable: {reason}. The LOW defects weaken the hint, never the verdict.'
+  maintainability:
+    status: PASS
+    notes: 'One engine, prettier-clean, bundled copies generated and fresh.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'CR-3: add --no-show-signature to the engine''s git log calls (log.showSignature=true would add lines the tab-split parser reads as commits); not reproduced.'
+      refs: ['shared/resources/bug-moved-since.js']
+      remedy: unverified
+    - action: 'CR-4: replace the per-commit git diff-tree with one git log --name-only -z grouped per commit.'
+      refs: ['shared/resources/bug-moved-since.js']
+      remedy: unverified
+    - action: 'qa-execute-snippets.mjs refuses `command node` as unrecognised-command (fail-closed), so the changed Phase 1.5 block cannot execute under Step 4b (changed-blocks-not-executed, confidence medium).'
+      refs: ['skills/review-bug/SKILL.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T372-QA-1..3 fixed or decided in the fix cycle']

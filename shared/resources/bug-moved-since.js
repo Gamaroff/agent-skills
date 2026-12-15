@@ -22,7 +22,8 @@
  * Usage:
  *   bug-moved-since.js --file <bug.md> [--head <ref>] [--json]
  *
- * The bug's text is read from the file on disk; `--head` pins only the history searched.
+ * The bug's text is read from the file on disk; `--head` pins only the history searched. A
+ * `--head` that starts with `-` or holds a reflog selector (`@{`) is refused as usage.
  *
  * Exit codes and `reason` (the tracker-comment-contract.md shape):
  *   0  moved      a commit changed a named file since the baseline
@@ -90,6 +91,12 @@ function parseArgs(argv) {
   // A ref is passed to git as an argument; one that starts with `-` would be read as an option.
   if (opts.head.startsWith("-"))
     return { error: `--head must be a ref, not an option: ${opts.head}` };
+  // A reflog selector (`@{-1}`, `HEAD@{2}`, `main@{yesterday}`) names a commit by this checkout's
+  // local history, so the same call answers differently in another clone (QA cycle 1, T372-QA-3).
+  if (opts.head.includes("@{"))
+    return {
+      error: `--head must not be a reflog selector (@{...}): ${opts.head}`,
+    };
   return { opts };
 }
 
@@ -171,8 +178,10 @@ function run(argv) {
       return { reason: "no-files", exitCode: 0, ...base, file: bugRel };
 
     // Baseline: the add commit on <head> (last line = the earliest add), else `created`.
+    // `--follow`: without it a bug moved after filing reads its rename as the add, and a fix
+    // made between filing and the move falls before the baseline (QA cycle 1, T372-QA-2).
     const adds = git(
-      ["log", head, "--diff-filter=A", "--format=%H", "--", bugRel],
+      ["log", head, "--follow", "--diff-filter=A", "--format=%H", "--", bugRel],
       top,
     )
       .split("\n")
@@ -212,10 +221,13 @@ function run(argv) {
       .map((line) => {
         const tab = line.indexOf("\t");
         const sha = line.slice(0, tab);
+        // `-z`, as `ls-files -z` above: without it git C-quotes a non-ASCII name, which then
+        // never equals the raw tracked name (QA cycle 1, T372-QA-1).
         const touched = new Set(
           git(
             [
               "diff-tree",
+              "-z",
               "-m",
               "-r",
               "--no-commit-id",
@@ -226,7 +238,7 @@ function run(argv) {
             ],
             top,
           )
-            .split("\n")
+            .split("\0")
             .filter(Boolean),
         );
         return {
