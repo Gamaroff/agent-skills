@@ -260,15 +260,15 @@ None.
 
 ## QA Testing Results
 
-**QA Status**: CONCERNS
+**QA Status**: PASS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-15
-**Quality Score**: 90/100
-**Gate Decision**: CONCERNS
+**Quality Score**: 100/100
+**Gate Decision**: PASS
 
 ### QA Report
-- **Full Report**: [task.371.qa.3.task-370-probe-follow-ups.md](./task.371.qa.3.task-370-probe-follow-ups.md)
-- **Gate File**: [task.371.gate.3.task-370-probe-follow-ups.yml](./task.371.gate.3.task-370-probe-follow-ups.yml)
+- **Full Report**: [task.371.qa.4.task-370-probe-follow-ups.md](./task.371.qa.4.task-370-probe-follow-ups.md)
+- **Gate File**: [task.371.gate.4.task-370-probe-follow-ups.yml](./task.371.gate.4.task-370-probe-follow-ups.yml)
 
 ### Test Coverage Summary
 - **Tests Executed**: 25
@@ -277,8 +277,13 @@ None.
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-- T371-QA-1 (medium, open): criterion #4 was reworded without an approver. The owner must approve it or restore it.
-- T371-QA-2 and T371-QA-3 (low): fixed and mutation-proven.
+- T371-QA-1 is resolved: the owner approved the reworded criterion #4.
+- T371-QA-4 and T371-QA-5 (low, open): two line citations into `security-probe.mjs` have drifted.
+
+## Deferred Work
+
+- **T371-QA-4** (LOW): carried to gate 4 `recommendations.future` (route 2b, cycle 4). The Dev Agent Record cites `security-probe.mjs:5198` and `:3041`; the correct lines are now 5229 and 3071.
+- **T371-QA-5** (LOW): carried to gate 4 `recommendations.future` (route 2b, cycle 4). The citation `security-probe.mjs:5198` in criterion #4 should now be 5229.
 
 <!-- change-log-start -->
 ## Change Log
@@ -296,6 +301,7 @@ None.
 | 2026-12-15 |         | QA findings fixed — cycle 2, 1 of 2 findings (T371-QA-1 is the owner's) | qa-fix |
 | 2026-12-15 |         | QA gate CONCERNS (90/100) — 1 finding | qa-task |
 | 2026-12-15 |         | Criterion #4 rewording approved by owner (T371-QA-1) | Lorien Gamaroff |
+| 2026-12-15 |         | QA gate PASS (100/100) — 2 low findings | qa-task |
 <!-- change-log-end -->
 
 ---
