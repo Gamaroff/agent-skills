@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+### Added
+
+- **`bug-moved-since.js`: which commits changed the files a bug names since it was filed (task 372).**
+  A new engine in `shared/resources/`. Its baseline is the commit that added the bug file, or, for an
+  uncommitted bug, its `created` date counted from local midnight. The named files are the backticked
+  tokens that, with any `:N` anchor removed, equal a tracked file; directories, globs and `.` never
+  match. It answers `moved`, `unmoved` or `no-files` (exit 0), or `no-baseline`, `shallow` or
+  `git-failed` (exit 1). A shallow clone is refused, because git names the shallow boundary as the
+  add commit there and exits 0.
+
 ### Fixed
 
 - **A probe record kept an in-repo cases file absolute when the repository root was a symlink
@@ -26,6 +36,12 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Changed
 
+- **review-bug's stale pre-pass reads the commits that changed the bug's files first (task 372).**
+  Phase 1.5 runs `bug-moved-since.js` before the dispatch and passes its JSON to Agent B as
+  `{MOVED_SINCE}`. Agent B reads each listed diff, and a commit that changes the code path where
+  Expected and Actual diverge is `reproduces: unlikely` with the sha as `found_at`. On bug.28 the
+  lookup lists the fixing commit `aa7fcba67`, which Agent B had missed. A failed lookup leaves the
+  pre-pass as it was. The verdict rules are unchanged.
 - **A closed name allow-list is probed with its own cases, and the run record says which cases ran
   (task 370).** A control that accepts only a fixed set of values (a name table, an enum, a list of
   exact hosts) refuses every stock corpus's legitimate cases and reads `unverifiable`

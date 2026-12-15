@@ -14,6 +14,7 @@ Variables:
 - `{MODE_KIND}` — `story` | `task` | `general`
 - `{SUMMARY}` — the bug's one-line description / summary
 - `{RELATED_FILES}` — the bug's "Related Files" + files named in Evidence/Reproduction (may be empty)
+- `{MOVED_SINCE}` — the JSON `bug-moved-since.js` printed in Phase 1.5 (the commits that changed the bug's named files since it was filed), or `unavailable: <reason>`
 
 ---
 
@@ -52,6 +53,14 @@ current codebase, or appears already fixed. Do NOT run tests or edit anything �
 Bug summary: "{SUMMARY}"
 Expected vs Actual and Reproduction Steps are in the bug file — read them.
 Candidate code locations: {RELATED_FILES}  (if empty, locate the relevant module from the summary)
+
+Commits that changed the named files since this bug was filed: {MOVED_SINCE}
+Read these first. For each listed commit run `git show <sha> -- <file>` and decide whether it changes
+the code path where Expected and Actual diverge (the failing assertion, the branch, the value).
+- One does → reproduces: unlikely, found_at: "<sha> <file:line>", confidence high or medium.
+- They touch other lines → say so in evidence and continue the static read below.
+- None listed, or unavailable → continue the static read below.
+A commit that touched the file is not by itself a fix: only a change to the diverging code path is.
 
 Trace the reported input/behaviour to the code path where Expected and Actual would diverge. Assess:
 - Is the faulty behaviour still present in the current code? → reproduces: likely
