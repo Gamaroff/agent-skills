@@ -5,7 +5,7 @@ type: task
 description: "Record an in-repo cases file as repo-relative when the repository root is reached through a symlink, and say in probe-boundary-rule.md §3.3 that a control's executed counts (case, shell) runs."
 tags: [security-probe, probe-boundary-rule, qa-task, finalise]
 category: testing
-status: planned
+status: ready-for-development
 priority: Low
 created: 2026-12-15
 updated: 2026-12-15
@@ -16,7 +16,8 @@ github_issue: 1078
 
 # Close the low findings carried from task 370
 
-**Status:** Planned
+**Status:** Ready for Development
+**Review**: ✅ All review recommendations from `task.371.review.1.task-370-probe-follow-ups.md` implemented 2026-12-15
 **GitHub Issue**: [#1078](https://github.com/Gamaroff/agent-skills/issues/1078)
 
 ---
@@ -41,7 +42,7 @@ github_issue: 1078
 
 - **CR-4.** `casesSourceFor` (`shared/resources/security-probe.mjs:5116`, `export function casesSourceFor`) compares `resolve(casesFile)` with `resolve(repoRoot)` by text (`isWithin`). `resolve` builds on the process's physical cwd. When `repoRoot` is a symlinked spelling of the same directory, the text check fails and the file is recorded with an absolute path. Reproduced on 2026-12-15 from a scratch tree (`real/t/x.json`, `link -> real`, cwd `real`): `repoRoot: link` gives `/…/real/t/x.json`; `repoRoot: real` gives `t/x.json`.
 - **CR-5.** §3.3 (`shared/resources/probe-boundary-rule.md:179`, "`executed` and `declined` say how many of them ran") reads as if `executed` counts cases. For a shell form it counts (case, shell) runs: task 370's agent-names run held 46 cases and executed 92 (bash and zsh). The rule already says so elsewhere (`probe-boundary-rule.md:357`, "each (case, shell) run is one executed probe"), but not where a reader compares the two numbers.
-- **Cleanup.** Test comments at `shared/resources/tests/security-probe.test.mjs:11242` ("A file outside the repository root keeps the path it was given") describe the behaviour before T370-CR-2. The code now records an outside path resolved and absolute.
+- **Cleanup.** Test comments at `shared/resources/tests/security-probe.test.mjs:11242` ("A file outside the repository root keeps the path it was given") and `:11256` ("keep the path as given") describe the behaviour before T370-CR-2. The code now records an outside path resolved and absolute.
 
 ### Benefits of the change
 
@@ -54,7 +55,9 @@ github_issue: 1078
 
 `casesSourceFor` resolves the file and the root with `resolve`, then calls `isWithin(root, file)` (imported from `qa-execute-snippets.mjs`, `security-probe.mjs:399`). `realpathSync` is already imported (`security-probe.mjs:373`) and used for containment elsewhere (`security-probe.mjs:2448`, `if (!isWithin(root, realpathSync(abs)))`).
 
-The shipped call sites pass `$(git rev-parse --show-toplevel)`, which is physical, so they are not affected today. The defect shows only for a caller that passes a symlinked root.
+The shipped call sites pass `$(git rev-parse --show-toplevel)`, which is physical, so the symlinked-root defect does not reach them today. It shows only for a caller that passes a symlinked root.
+
+One shape does change for the shipped call sites: a cases file that is an in-repo symlink to a file outside the repository. Today it is recorded relative (the text check sees an in-repo path); after this change it is recorded absolute. That is the intended change (Target Architecture, third bullet). Measured on 2026-12-15 by running the before and after logic on a scratch tree: `real/t/y.json -> outside/y.json` with `repoRoot: real` gives `t/y.json` before and `/…/real/t/y.json` after.
 
 ### Target Architecture
 
@@ -83,7 +86,9 @@ The shipped call sites pass `$(git rev-parse --show-toplevel)`, which is physica
 
 ## 5. Breaking Changes
 
-None. Records written by the shipped call sites are unchanged, because those call sites already pass a physical root.
+None for callers. Records written by the shipped call sites are unchanged for every cases file that is not a symlink, because those call sites already pass a physical root.
+
+One record shape changes on purpose: a cases file that is an in-repo symlink to a file outside the repository is now recorded with an absolute path instead of a relative one (Technical Background). No reader of `cases_source.path` parses it; `/finalise` and reviewers read it as a location. No tracked cases file is such a symlink (`git ls-files -s -- '*cases*.json' | grep -c '^120000'` → 0 of 704 files, 2026-12-15).
 
 ## 6. Implementation Plan
 
@@ -108,10 +113,10 @@ None. Records written by the shipped call sites are unchanged, because those cal
 
 **Risk**: Low
 
-- [ ] Test: symlinked root, in-repo file → relative path
+- [ ] Test: symlinked root, in-repo file → relative path, for every mix of spellings: file and root both through the link, file physical with root through the link (the CR-4 reproduction), file through the link with the physical root
 - [ ] Test: in-repo symlink to an outside file → absolute path
-- [ ] Mutation proof: put the `resolve`-only comparison back and confirm the symlinked-root test goes red
-- [ ] Reword the stale comments in the existing test
+- [ ] Mutation proof: put the `resolve`-only comparison back and confirm the symlinked-root test goes red (the mixed-spelling calls fail; the both-through-the-link call passes either way)
+- [ ] Reword the stale comments in the existing test: "keeps the path it was given" and "keep the path as given"
 - [ ] `npm run bundle`; CHANGELOG entry under `[Unreleased]`
 
 ## 7. Files Summary
@@ -162,7 +167,7 @@ Not applicable.
 
 ### Functional
 
-- [ ] With `repoRoot` a symlink to the repository root and a cases file inside it, `casesSourceFor(...).path` is the repo-relative path (Phase 1)
+- [ ] With `repoRoot` a symlink to the repository root and a cases file inside it, `casesSourceFor(...).path` is the repo-relative path whether the file is spelled through the link or physically, and so it is with the physical root and the file spelled through the link (Phase 1; new test in `security-probe.test.mjs`)
 - [ ] A cases file that is an in-repo symlink to a file outside the repository is recorded with an absolute path (Phase 1)
 - [ ] The existing `casesSourceFor` test assertions pass unchanged
 - [ ] §3.3 says that `executed` counts (case, shell) runs and that `declined` lists the cases that did not run
@@ -217,7 +222,7 @@ None.
 
 ### Rollback Triggers
 
-- Critical: any shipped call site records a different path than before.
+- Critical: any shipped call site records a different path than before for a cases file that is not a symlink.
 - Non-critical: wording questions on §3.3.
 
 <!-- change-log-start -->
@@ -227,6 +232,8 @@ None.
 |------|---------|-------------|--------|
 | 2026-12-15 | 1.0     | Initial draft — carried from task 370 QA gate 3 (T370-CR-4, T370-CR-5, test-comment cleanup) | create-task |
 | 2026-12-15 |         | GitHub issue created (#1078) | sync-github-task |
+| 2026-12-15 | 1.1     | Review passed (8/10) — added the CR-4 mixed-spelling test calls, stated the one record shape that changes (in-repo symlink to an outside file), named the second stale comment | review-task |
+| 2026-12-15 |         | Status → ready-for-development | review-task |
 <!-- change-log-end -->
 
 ---
