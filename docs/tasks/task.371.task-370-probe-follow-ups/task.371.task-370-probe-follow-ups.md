@@ -5,18 +5,20 @@ type: task
 description: "Record an in-repo cases file as repo-relative when the repository root is reached through a symlink, and say in probe-boundary-rule.md §3.3 that a control's executed counts (case, shell) runs."
 tags: [security-probe, probe-boundary-rule, qa-task, finalise]
 category: testing
-status: ready-for-review
+status: accepted
 priority: Low
 created: 2026-12-15
 updated: 2026-12-15
+completed_date: 2026-12-15
 assignee:
 estimated_effort_hours: 2
 github_issue: 1078
+pr_number: 1079
 ---
 
 # Close the low findings carried from task 370
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.371.review.1.task-370-probe-follow-ups.md` implemented 2026-12-15
 **GitHub Issue**: [#1078](https://github.com/Gamaroff/agent-skills/issues/1078)
 
@@ -285,6 +287,29 @@ None.
 - **T371-QA-4** (LOW): carried to gate 4 `recommendations.future` (route 2b, cycle 4). The Dev Agent Record cites `security-probe.mjs:5198` and `:3041`; the correct lines are now 5229 and 3071.
 - **T371-QA-5** (LOW): carried to gate 4 `recommendations.future` (route 2b, cycle 4). The citation `security-probe.mjs:5198` in criterion #4 should now be 5229.
 
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.371.qa.4.task-370-probe-follow-ups.md`
+**Gate File**: `task.371.gate.4.task-370-probe-follow-ups.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100
+
+All Definition of Done criteria have been verified:
+
+✅ **Success Criteria:** 9/9 met. #1–#6 and #9 have per-PR tests or committed records. #7 (`bundle:check`) and #8 (fast gate) pass on CI reading 1.
+✅ **PR Review:** PR #1079. The host requires no reviews. The 5c `/review-pr` report reads ⚠️ CONCERNS: PC-2 was fixed and PC-1 is recorded.
+✅ **CI:** reading 1 is SUCCESS @ `f9912040`, over 6 checks.
+✅ **Documentation:** CHANGELOG cites task 371, and the §3.3 wording and its bundled copies are updated.
+✅ **Security Review:** PASS. `boundary: false`, with no secrets and no unsafe patterns.
+⚠️ **Compliance Review:** not applicable; this is internal developer tooling.
+
+**Task marked as ACCEPTED on:** 2026-12-15
+
+**Detailed Verification Log:** See `task.371.dod.1.task-370-probe-follow-ups.md` for complete verification evidence and timestamps.
 <!-- change-log-start -->
 ## Change Log
 
@@ -302,6 +327,7 @@ None.
 | 2026-12-15 |         | QA gate CONCERNS (90/100) — 1 finding | qa-task |
 | 2026-12-15 |         | Criterion #4 rewording approved by owner (T371-QA-1) | Lorien Gamaroff |
 | 2026-12-15 |         | QA gate PASS (100/100) — 2 low findings | qa-task |
+| 2026-12-15 | 1.2 | DoD passed — accepted (PR #1079) | finalise |
 <!-- change-log-end -->
 
 ---
