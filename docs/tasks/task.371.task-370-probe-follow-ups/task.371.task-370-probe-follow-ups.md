@@ -251,6 +251,13 @@ None.
 - T371-QA-2 is fixed. The local `real()` helper is replaced by the module's `realpathSafe`, which resolves a missing path through its deepest existing ancestor, so a missing cases file under a symlinked root stays relative. The T370-CR-4 test gains two missing-file assertions: one for an existing directory and one for a directory that does not exist. Mutation proof: with a `realpathSync`-or-unresolved fallback put back, that test fails. After the restore, `cmp` against the snapshot prints nothing and 25/25 pass.
 - T371-QA-1 is left open. Criterion #4 needs the owner's approval or the reviewed wording restored, and qa-fix may not edit a criterion.
 
+**QA fix cycle 2** (gate 2):
+
+- T371-QA-3 is fixed. The file side of `casesSourceFor` now uses a new `realpathProvable` (the narrow-the-contract move). It returns `null` when a path segment exists as a name but cannot be resolved (a dangling link, a loop, or a dangling directory link above the file), and also for any lstat failure other than ENOENT/ENOTDIR. Such a file is recorded absolute. A truly absent file still stays relative. `realpathSafe` is unchanged for its other callers. The T370-CR-4 test gains three unresolvable-link assertions and one absent-file control.
+- Mutation proof: two mutants each made that test fail. In the first, the file side used `realpathSafe` again; in the second, the lstat-success branch no longer returned `null`. The EACCES/"could not look" branch has no fixture (`no-red-untested`).
+- The CHANGELOG entry now states the rule. Probe: there are no restatements in executed docs (phrases `recorded absolute`, `casesSourceFor`, `cases_source`). `probe-boundary-rule.md` describes `cases_source` without the relative/absolute rule, so it is unaffected.
+- T371-QA-1 is still left for the owner.
+
 ## QA Testing Results
 
 **QA Status**: CONCERNS
@@ -260,8 +267,8 @@ None.
 **Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.371.qa.1.task-370-probe-follow-ups.md](./task.371.qa.1.task-370-probe-follow-ups.md)
-- **Gate File**: [task.371.gate.1.task-370-probe-follow-ups.yml](./task.371.gate.1.task-370-probe-follow-ups.yml)
+- **Full Report**: [task.371.qa.2.task-370-probe-follow-ups.md](./task.371.qa.2.task-370-probe-follow-ups.md)
+- **Gate File**: [task.371.gate.2.task-370-probe-follow-ups.yml](./task.371.gate.2.task-370-probe-follow-ups.yml)
 
 ### Test Coverage Summary
 - **Tests Executed**: 25
@@ -270,8 +277,9 @@ None.
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-- T371-QA-1 (medium): criterion #4 was reworded at develop without an approver. The owner approves it or restores it.
-- T371-QA-2 (low): a missing cases file under a symlinked root is recorded absolute. The fix is `realpathSafe`.
+- T371-QA-1 (medium, still open): criterion #4 was reworded without an approver. The owner must approve the new wording or restore the original.
+- T371-QA-2 (low): fixed in cycle 1, mutation-proven.
+- T371-QA-3 (low, new): a cases file that is an unresolvable symlink (dangling, or a loop) is recorded relative.
 
 <!-- change-log-start -->
 ## Change Log
@@ -285,6 +293,8 @@ None.
 | 2026-12-15 |         | Implemented — 4 source files (+6 bundled copies), 1 new test; §3.3 criterion wording corrected (`declined` is a count) | develop |
 | 2026-12-15 |         | QA gate CONCERNS (90/100) — 2 findings | qa-task |
 | 2026-12-15 |         | QA findings fixed — cycle 1, 1 of 2 findings (T371-QA-1 is the owner's) | qa-fix |
+| 2026-12-15 |         | QA gate CONCERNS (90/100) — 2 findings | qa-task |
+| 2026-12-15 |         | QA findings fixed — cycle 2, 1 of 2 findings (T371-QA-1 is the owner's) | qa-fix |
 <!-- change-log-end -->
 
 ---

@@ -11325,6 +11325,23 @@ test("cases source: containment is decided on real paths, so a symlinked root ke
     const viaLink = at(join(real, "t", "y.json"), real);
     assert.ok(isAbsolute(viaLink));
     assert.equal(viaLink, join(real, "t", "y.json"));
+    // A link whose target cannot be read — dangling, a loop, or a dangling
+    // directory link above the file — cannot be shown to be inside, so it is
+    // recorded absolute; a truly absent file beside it stays relative (T371-QA-3).
+    symlinkSync(join(outside, "gone.json"), join(real, "t", "gone.json"));
+    symlinkSync(join(real, "t", "loop.json"), join(real, "t", "loop.json"));
+    symlinkSync(join(outside, "nodir"), join(real, "d"));
+    for (const name of [
+      join("t", "gone.json"),
+      join("t", "loop.json"),
+      join("d", "c.json"),
+    ]) {
+      assert.equal(at(join(real, name), real), join(real, name), name);
+    }
+    assert.equal(
+      at(join(real, "t", "absent.json"), real),
+      join("t", "absent.json"),
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
