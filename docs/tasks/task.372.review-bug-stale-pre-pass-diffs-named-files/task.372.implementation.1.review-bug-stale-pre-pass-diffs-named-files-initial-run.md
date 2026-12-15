@@ -35,7 +35,7 @@ Add `bug-moved-since.js`, an engine that lists the commits that changed a bug's 
 | -------------------------- | ---------- | ---------------------------------------------------------------------- | ----- | -------------------- | --------------- |
 | 1. create-branch           | ✅ Done    | Branch `feature/task.{id}.*` exists in git                             | Existing branch reused (resume); at `3f33c6f8b`; pushed to origin | —                    | 2026-12-15T11:34Z |
 | 2. review-task             | ✅ Done    | `task.{id}.review.{N}.{name}.md` exists (or skip logged)               | Skipped — Ready for Development + review 1 is `fresh` (blob-match) | —                    | 2026-12-15T11:34Z |
-| 3. develop                 | ⏳ Pending | Task status == `Ready for Review`                                      |       | —                    |                 |
+| 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Inline (plan names every hunk); 1 iter; fast gate red→fixed→green (9952 pass); commits `206e434`, `cdef98b`; audit 12/12 | `.summaries/step-3-test-triage-1.json` | 2026-12-15T12:19Z |
 | 4. create-pr               | ⏳ Pending | PR URL; issue comment posted                                           |       | —                    |                 |
 | 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.{id}.qa.{N}.*.md`; `task.{id}.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
 | 7. finalise                | ⏳ Pending | `task.{id}.dod.{N}.*.md`; task `status: accepted`                      |       | —                    |                 |
@@ -73,6 +73,9 @@ Add `bug-moved-since.js`, an engine that lists the commits that changed a bug's 
 - Mutation proofs (Edit tool, each reverted): (1) `<baseline>..<head>` → `<head>`: 3 tests red incl. "before the baseline"; (2) path filter dropped: "unmoved" red; (3) `T00:00:00` dropped (run at 13:38 local): "same day" red; (4) own-file/own-directory exclusion removed: initially stayed green — the test was vacuous (it rewrote the bug file in the last commit, and the engine reads the file on disk); test rewritten, then red.
 - Bundling: a `shared/resources/tests/…` literal in a review-bug test comment made the bundler copy the test into `skills/review-bug/references/tests/`; comment reworded, the stray copy deleted, re-bundled. `bundle:check` clean (closure +2: `bug-doc.js`, `bug-moved-since.js`).
 - Fast gate iter 1: red — 1 real failure (`git-output-bounded` guard: 3 git calls in the new test with no `maxBuffer`). Triage: `.summaries/step-3-test-triage-1.json`. Fixed (bounded `maxBuffer` on each), re-run.
+- Fast gate re-run: green — 9955 tests, 9952 pass, 0 fail, 3 skipped (LAN server, `CI=true`). CHANGELOG placement check: ok (1026 → 1026 bullets below the first release heading).
+- Loop audit iter 1: status `ready-for-review`, 12/12, last commit `cdef98b75`. Exit loop.
+- Development completion comment posted to github issue 1082 (`posted`).
 
 ---
 
