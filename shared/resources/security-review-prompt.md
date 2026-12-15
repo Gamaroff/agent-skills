@@ -108,7 +108,9 @@ answer to a question nobody asked.
   sourced library via `shell-fn:`, a Node or Python CLI via `cli:`, a multi-argument shell script via
   `shell-argv:`, a fenced bash block via `fence:`, or a lint rule via `eslint:`.** A bash script taking one positional argument is probed with
   `--entry 'shell:<path>'` (and a materialised sink such as `filename`); a bash script taking
-  **several arguments or flags** with `--entry 'shell-argv:<path>' --argv '["--flag","{input}"]'`,
+  **several arguments or flags** with `--entry 'shell-argv:<path>' --argv '["--flag","{input}"]'`
+  (a flag that accepts only a fixed set of values takes its own cases file, as
+  [probe-boundary-rule.md §3.3](probe-boundary-rule.md#33-a-closed-allow-list-needs-its-own-cases) says),
   plus `--fixture-setup <setup.sh>` when it needs a scratch repository (a setup that fails is
   `errored`, never a refusal; a Node or Python `cli:` entry takes `--fixture-setup` the same way,
   task.254), asserting a side effect with `expected.absent: ["dir/file"]` and a

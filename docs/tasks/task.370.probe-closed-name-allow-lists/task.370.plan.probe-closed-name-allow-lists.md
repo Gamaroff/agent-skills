@@ -19,7 +19,7 @@ Generalise the `url-authority` exact-host paragraph into one closed-allow-list r
 
 **Files to modify:**
 - `shared/resources/probe-boundary-rule.md`: replace the paragraph that opens *An exact-host allow-list predicate does not fit the stock `url-authority` corpus* (line 117 today) with a headed rule, for example `### A closed allow-list needs its own cases`, so it can be cited by fragment.
-- `shared/resources/finalise-dod-security-prompt.md`: in step 2 (*Take the candidates from the corpus*, line 157), after the sink list, add one sentence citing `probe-boundary-rule.md#a-closed-allow-list-needs-its-own-cases`.
+- `shared/resources/finalise-dod-security-prompt.md`: in step 2 (*Take the candidates from the corpus*, line 157), after the sink list, add one sentence citing `probe-boundary-rule.md#33-a-closed-allow-list-needs-its-own-cases`.
 - `shared/resources/security-review-prompt.md`: it has no step 2; add the same citation beside its `shell-argv:` form (line 111).
 - `skills/qa-task/SKILL.md` and `skills/qa-story/SKILL.md`: in the probe step, beside the `shell-argv:` form, cite the same fragment and add: the cases file goes beside the run record as `<stem>.qa.<N>.security.cases.json`.
 
@@ -33,10 +33,11 @@ Generalise the `url-authority` exact-host paragraph into one closed-allow-list r
 
 **Files to modify:**
 - `shared/resources/security-probe.mjs`
-  - Where the CLI resolves cases (corpus via `corpusFor(sink)`, or `--cases-file`), set `result.casesSource = { kind: "corpus", sink, count }` or `{ kind: "cases-file", path: <repo-relative>, sha256, count }`. Hash with `node:crypto` `createHash("sha256")` over the file bytes.
-  - In `toRecordEntry` (line 5100), add `cases_source: result.casesSource ?? null` beside `fixture_copy`.
-  - In the verdict function (around line 1830), when the reason is `rejects-every-input` and the source kind is `corpus`, add a `detail` string naming `probe-boundary-rule.md#a-closed-allow-list-needs-its-own-cases`. Keep `verdict` and `reason` unchanged.
-- Check readers: `git grep -n 'security.run.json\|\.controls' -- shared/resources/*.mjs shared/resources/*.js` and confirm none rejects unknown keys.
+  - Where the CLI resolves cases (corpus via `corpusFor(sink)`, or `--cases-file`), set `result.casesSource = { kind: "corpus", sink, count }` or `{ kind: "cases-file", path, sha256, count }`. `path` is relative to `repoRoot` when the file is inside it, else as given. Read the file once and hash the same buffer you parse, with `node:crypto` `createHash("sha256")` and lowercase hex: the same form as `security-probe-plan.mjs`'s `cases_sha256` (`resolveCasesFile`, line 187), which this hash sits beside, not replaces.
+  - In `toRecordEntry` (line 5100), add `cases_source: result.casesSource ?? null` and `reason_detail: result.reasonDetail ?? null` beside `fixture_copy`, each with a comment naming task 370.
+  - Leave `computeVerdict` (line 1805) unchanged: it sees only case results. Where the source is known (`runProbeSpec` after it calls `computeVerdict`, or the CLI), set `result.reasonDetail` to a sentence naming `probe-boundary-rule.md#33-a-closed-allow-list-needs-its-own-cases` when the verdict is `unverifiable`, the reason is `rejects-every-input` and the source kind is `corpus`. Keep `verdict` and `reason` unchanged.
+  - `cases_source` is not part of `controlKey` (line 5023). Do not change the key.
+- Readers: the one record reader is `readRecord` (line 5214). Its `validControl` ignores unknown keys. `security-probe-plan.mjs reuse` reads the plan, not the record.
 
 ### Phase 3: Prove it on task.369's control
 

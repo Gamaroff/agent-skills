@@ -18,6 +18,17 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Changed
 
+- **A closed name allow-list is probed with its own cases, and the run record says which cases ran
+  (task 370).** A control that accepts only a fixed set of values (a name table, an enum, a list of
+  exact hosts) refuses every stock corpus's legitimate cases and reads `unverifiable`
+  (`rejects-every-input`). `probe-boundary-rule.md` §3.3 now states that once, for every sink,
+  replacing the `url-authority`-only paragraph. The two security prompts and `qa-task`/`qa-story` cite
+  it, and the QA skills keep their cases file beside the run record
+  (`<stem>.qa.<N>.security.cases.json`), never under the ignored `.claude/state/`. Each control in a
+  run record now carries `cases_source` (`corpus` with sink and count, or `cases-file` with path,
+  sha256 and count). A corpus-driven `rejects-every-input` also carries `reason_detail`, which names
+  the rule. No verdict changes. Older records without the fields still load.
+  `tests/fixtures/probe/agent-names.cases.json` reads `bootstrap.sh --agent` as `engages`.
 - **Wording that said "never" now says what holds (task 365).** `--unlock` does not remove a lock it
   reads as live, but a lock that changes hands in the few commands before the removal is removed
   (bug 27). The exit 32 message says the lock "may belong to a live run". Both `--prune-images`

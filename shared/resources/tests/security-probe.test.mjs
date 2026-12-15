@@ -34,7 +34,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, relative, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 
@@ -81,6 +81,9 @@ import {
   toRecordEntry,
   uniformFailure,
   validateCases,
+  CLOSED_ALLOW_LIST_RULE,
+  casesSourceFor,
+  withCasesSource,
 } from "../security-probe.mjs";
 import { corpusFor, DIRECTIONS, SINKS } from "../security-input-corpus.mjs";
 import { sandboxEnv } from "../qa-execute-snippets.mjs";
@@ -11186,6 +11189,229 @@ test("observation limits: through security-probe-plan.mjs the output carries the
     const rec = readRecord(record);
     assert.equal(rec.totals.executed, out.probes_executed);
     assert.deepEqual(observationLimitTexts(rec), [LIMIT_EFFECTS]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ── task 370: a closed allow-list is probed with its own cases, and the record says which ──
+
+const AGENT_CASES = "tests/fixtures/probe/agent-names.cases.json";
+const BOOTSTRAP_AGENT = [
+  "--sink",
+  "shell-exec",
+  "--entry",
+  "shell-argv:skills/colab-workstation/scripts/bootstrap.sh",
+  "--argv",
+  '["--agent","{input}","--list-agents"]',
+  "--fake-gh",
+  FAKE_GH,
+];
+
+test("cases source: a corpus run names its sink and the corpus's count", () => {
+  assert.deepEqual(casesSourceFor({ sink: "shell-exec" }), {
+    kind: "corpus",
+    sink: "shell-exec",
+    count: corpusFor("shell-exec").length,
+  });
+  // An unknown sink cannot be described; the run declines it anyway.
+  assert.equal(casesSourceFor({ sink: "no-such-sink" }), null);
+  assert.equal(casesSourceFor({}), null);
+});
+
+test("cases source: a cases-file run records its path, the sha256 of the bytes it parsed, and its count", () => {
+  const dir = mkdtempSync(join(tmpdir(), "probe-cases-source-"));
+  try {
+    const bytes = readFileSync(join(REPO_ROOT, AGENT_CASES));
+    const cases = JSON.parse(bytes.toString("utf8"));
+    const inside = casesSourceFor({
+      sink: "shell-exec",
+      casesFile: join(REPO_ROOT, AGENT_CASES),
+      bytes,
+      cases,
+      repoRoot: REPO_ROOT,
+    });
+    assert.deepEqual(inside, {
+      kind: "cases-file",
+      path: AGENT_CASES,
+      sha256: createHash("sha256").update(bytes).digest("hex"),
+      count: cases.length,
+    });
+    // The form security-probe-plan.mjs records as cases_sha256: lowercase hex.
+    assert.match(inside.sha256, /^[0-9a-f]{64}$/);
+    // A file outside the repository root keeps the path it was given.
+    const outsidePath = join(dir, "x.security.cases.json");
+    writeFileSync(outsidePath, bytes);
+    const outside = casesSourceFor({
+      casesFile: outsidePath,
+      bytes,
+      cases,
+      repoRoot: REPO_ROOT,
+    });
+    assert.equal(outside.path, outsidePath);
+    assert.equal(outside.sha256, inside.sha256);
+    // T370-CR-1: containment is isWithin, not a bare startsWith(".."). Both
+    // sides of the boundary: an in-tree directory whose name begins `..` is
+    // inside and goes relative; a real parent escape and the root itself are
+    // not, and keep the path as given. casesSourceFor reads no file.
+    const root = join(dir, "repo");
+    const at = (p) =>
+      casesSourceFor({ casesFile: p, bytes, cases, repoRoot: root }).path;
+    assert.equal(
+      at(join(root, "..cases", "x.json")),
+      join("..cases", "x.json"),
+    );
+    assert.equal(at(join(root, "..", "x.json")), join(root, "..", "x.json"));
+    assert.equal(
+      at(join(dir, "repo-sibling", "x.json")),
+      join(dir, "repo-sibling", "x.json"),
+    );
+    assert.equal(at(root), root);
+    // T370-CR-2: a RELATIVE path that resolves outside the root is recorded
+    // resolved and absolute, never as the caller's string, which would read
+    // like a repo-relative path. With no root the path is absolute too.
+    const outsideRel = relative(
+      process.cwd(),
+      join(dir, "elsewhere", "x.json"),
+    );
+    assert.ok(!isAbsolute(outsideRel));
+    assert.equal(at(outsideRel), join(dir, "elsewhere", "x.json"));
+    assert.equal(
+      casesSourceFor({ casesFile: outsideRel, bytes, cases }).path,
+      join(dir, "elsewhere", "x.json"),
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("reason detail: only a corpus-driven rejects-every-input names the closed-allow-list rule, and the verdict never moves", () => {
+  const rejectsAll = { verdict: "unverifiable", reason: "rejects-every-input" };
+  const corpus = { kind: "corpus", sink: "shell-exec", count: 31 };
+  const file = {
+    kind: "cases-file",
+    path: AGENT_CASES,
+    sha256: "0".repeat(64),
+    count: 46,
+  };
+
+  const fromCorpus = withCasesSource(rejectsAll, corpus);
+  assert.equal(fromCorpus.verdict, "unverifiable");
+  assert.equal(fromCorpus.reason, "rejects-every-input");
+  assert.ok(fromCorpus.reasonDetail.includes(CLOSED_ALLOW_LIST_RULE));
+  assert.deepEqual(fromCorpus.casesSource, corpus);
+
+  // The same reason from authored cases is the control's own answer, not a corpus mismatch.
+  assert.equal(withCasesSource(rejectsAll, file).reasonDetail, null);
+  // Another reason from the corpus says nothing about a closed list.
+  for (const other of [
+    { verdict: "engages", reason: "hostile-rejected-legitimate-accepted" },
+    { verdict: "unverifiable", reason: "no-legitimate-evidence" },
+    { verdict: "absent", reason: "no-hostile-case-was-rejected" },
+  ])
+    assert.equal(withCasesSource(other, corpus).reasonDetail, null);
+  // No source at all: both fields are null.
+  const none = withCasesSource(rejectsAll, undefined);
+  assert.equal(none.casesSource, null);
+  assert.equal(none.reasonDetail, null);
+});
+
+test("record entry: cases_source and reason_detail are recorded, null when the result carries none, and a legacy entry without them still reads", () => {
+  const corpus = { kind: "corpus", sink: "shell-exec", count: 31 };
+  const result = withCasesSource(
+    {
+      sink: "shell-exec",
+      entry: "shell-argv:skills/colab-workstation/scripts/bootstrap.sh",
+      verdict: "unverifiable",
+      reason: "rejects-every-input",
+      executed: 62,
+    },
+    corpus,
+  );
+  const entry = toRecordEntry(result, { name: "agent" });
+  assert.deepEqual(entry.cases_source, corpus);
+  assert.ok(entry.reason_detail.includes(CLOSED_ALLOW_LIST_RULE));
+
+  // A programmatic runProbeSpec result never went through withCasesSource.
+  const bare = toRecordEntry({
+    sink: "filename",
+    entry: "x.mjs#f",
+    verdict: "engages",
+    reason: "x",
+    executed: 1,
+  });
+  assert.equal(bare.cases_source, null);
+  assert.equal(bare.reason_detail, null);
+
+  // A record entry written before task 370 has neither key, and readRecord still reads it.
+  const dir = mkdtempSync(join(tmpdir(), "probe-legacy-source-"));
+  try {
+    const record = join(dir, "x.qa.1.security.run.json");
+    mkdirSync(recordEntriesDir(record));
+    const legacy = { ...entry };
+    delete legacy.cases_source;
+    delete legacy.reason_detail;
+    writeFileSync(
+      join(recordEntriesDir(record), "a.json"),
+      JSON.stringify(legacy),
+    );
+    const rec = readRecord(record);
+    assert.equal(rec.controls.length, 1);
+    assert.equal(rec.controls[0].executed, 62);
+    assert.equal(rec.controls[0].cases_source, undefined);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("closed allow-list: bootstrap.sh --agent engages under its own cases file, and the stock shell-exec corpus reads rejects-every-input with the rule named (task 370)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "probe-agent-names-"));
+  try {
+    const run = (extra, record) =>
+      spawnSync(
+        process.execPath,
+        [
+          join(REPO_ROOT, "shared/resources/security-probe.mjs"),
+          ...BOOTSTRAP_AGENT,
+          ...extra,
+          "--repo-root",
+          REPO_ROOT,
+          "--record",
+          record,
+          "--json",
+        ],
+        { cwd: REPO_ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+      );
+
+    const ownRecord = join(dir, "own.qa.1.security.run.json");
+    const own = run(["--cases-file", AGENT_CASES], ownRecord);
+    assert.equal(own.status, 0, own.stderr);
+    const ownOut = JSON.parse(own.stdout);
+    assert.equal(ownOut.verdict, "engages");
+    assert.equal(ownOut.casesSource.kind, "cases-file");
+    assert.equal(ownOut.casesSource.path, AGENT_CASES);
+    assert.equal(ownOut.reasonDetail, null);
+    const ownEntry = readRecord(ownRecord).controls[0];
+    assert.equal(ownEntry.cases_source.kind, "cases-file");
+    assert.equal(
+      ownEntry.cases_source.count,
+      JSON.parse(readFileSync(join(REPO_ROOT, AGENT_CASES), "utf8")).length,
+    );
+    assert.equal(ownEntry.reason_detail, null);
+
+    const corpusRecord = join(dir, "corpus.qa.1.security.run.json");
+    const stock = run([], corpusRecord);
+    assert.equal(stock.status, 1, stock.stderr);
+    const stockOut = JSON.parse(stock.stdout);
+    assert.equal(stockOut.verdict, "unverifiable");
+    assert.equal(stockOut.reason, "rejects-every-input");
+    const stockEntry = readRecord(corpusRecord).controls[0];
+    assert.deepEqual(stockEntry.cases_source, {
+      kind: "corpus",
+      sink: "shell-exec",
+      count: corpusFor("shell-exec").length,
+    });
+    assert.ok(stockEntry.reason_detail.includes(CLOSED_ALLOW_LIST_RULE));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -169,7 +169,10 @@ compared against patterns, never opened or decoded (a classifier of `git diff --
 describe a call it never makes (task.325.dod.1). A value passed to git as a ref (`git fetch`,
 `git checkout`, a pull request base) is `git-ref-name`: probed under `git-name`, a ref guard is scored
 against repository file paths and reads as `present-but-inert` for refusing names that are valid paths
-(task.354).
+(task.354). A control that accepts only a fixed set of values (a name table, an enum, a list of exact
+hosts) does not fit any stock corpus: keep the sink, and return its own cases inline, as
+[probe-boundary-rule.md §3.3](probe-boundary-rule.md#33-a-closed-allow-list-needs-its-own-cases)
+says.
 
 Each case carries the input, **why** it is dangerous, and **what a correct implementation does to
 it** — so the corpus says what a pass looks like, not merely what to try. Between them the cases

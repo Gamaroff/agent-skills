@@ -115,14 +115,8 @@ prototype), and the `payload-key` sink supplies the cases. Both flags are the JS
 default to today's reading, and are recorded (`refusal`, `input_shape`); a non-default pair is part
 of an unnamed control's key, so it records beside the default run rather than over it.
 
-**An exact-host allow-list predicate does not fit the stock `url-authority` corpus.** That corpus
-models a free host *component* (a `/` or `@` smuggled into a field), so a function that accepts only
-a fixed set of hosts refuses every case in it, including the legitimate ones, and scores
-`rejects-every-input` (task.264). It is a corpus mismatch, not a defect. Keep `--sink url-authority`
-and name a cases file whose inputs are whole remotes, with look-alike, userinfo-confusion, extra-path
-and other-forge hostiles and one legitimate case per accepted shape.
-`tests/fixtures/probe/bitbucket-remote.cases.json` is the worked one, for
-`jira-sync.js#parseBitbucketRemote`; copy its shape and change the hosts.
+A control that accepts only a fixed set of values does not fit any stock corpus: see
+[§3.3](#33-a-closed-allow-list-needs-its-own-cases).
 
 The verdict branches, in the order they are checked:
 
@@ -159,6 +153,46 @@ works.
 
 So: hostile-rejection alone is not evidence of a control. It is evidence of *a
 function that says no*, which is also what a `throw new Error("TODO")` is.
+
+### 3.3 A closed allow-list needs its own cases
+
+A **closed allow-list** accepts only a fixed, enumerable set of values: a name table, an enum, a
+list of exact hosts. Every stock corpus carries legitimate cases written for an open input (`cat
+README.md` for `shell-exec`, a plain repository path for `path`, an ordinary file name for
+`filename` and `git-name`, a host component for `url-authority`). None of them is in the control's
+set, so the control refuses them all, and the run scores `unverifiable` with reason
+`rejects-every-input` (§3.2). That is a corpus mismatch, not a defect. Do not change the verdict, and
+do not pick another sink to make it pass.
+
+Keep the sink that names what the value reaches, and supply a cases file (`--cases-file`) that holds:
+
+- **one legitimate case per accepted value**, so every accepted value is shown to pass;
+- **the sink's hostile corpus inputs**, every one (`corpusFor(sink)` with `direction: "hostile"`), so
+  a thin file cannot stand in for the corpus;
+- **look-alikes of the accepted values**: case and whitespace variants, prefixes and suffixes, two
+  accepted values joined, an accepted value with a separator or a substitution after it, the empty
+  string;
+- the corpus's legitimate inputs too, if you want them, but as **hostile** cases: a closed list must
+  refuse them.
+
+A cases file that holds only the look-alikes, or three hostile cases, is not this rule: the record's
+`cases_source.count` shows how many cases the file holds, and a reviewer reads it; the control's
+`executed` and `declined` say how many of them ran. QA keeps its cases file beside
+its run record (`<stem>.qa.<N>.security.cases.json`), and `/finalise` keeps its own beside the DoD's
+(`<stem>.dod.<N>.security.cases.json`), so a later run can re-run the same cases. A record names its
+cases in `cases_source`: `{kind: "corpus", sink, count}` or `{kind: "cases-file", path, sha256,
+count}`. A corpus-driven `rejects-every-input` also carries a `reason_detail` that points here
+(task 370).
+
+Two worked examples:
+
+- `tests/fixtures/probe/bitbucket-remote.cases.json` probes a list of exact hosts,
+  `jira-sync.js#parseBitbucketRemote`, under `--sink url-authority`. Its inputs are whole remotes,
+  with look-alike, userinfo-confusion, extra-path and other-forge hostiles (task.264).
+- `tests/fixtures/probe/agent-names.cases.json` probes a name table, `bootstrap.sh --agent`, under
+  `--sink shell-exec`. Under the stock corpus that control refused all 4 legitimate corpus cases in
+  bash and zsh, and the task.369 DoD read `unverifiable`; under its own cases it reads `engages`
+  (task 370).
 
 ## 4. `declined` is its own state
 
