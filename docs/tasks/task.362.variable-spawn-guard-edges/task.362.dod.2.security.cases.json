@@ -1,0 +1,50 @@
+[
+  {
+    "id": "t362-template-interp-unbounded",
+    "input": "execSync(`ls ${dir}/docs`, { encoding: \"utf8\" });",
+    "direction": "hostile",
+    "why": "A template-literal command with an interpolation is a variable command. With no maxBuffer it buffers under Node's 1 MiB default, and before task 362 neither scan read it (T358-CR-9).",
+    "correct": "The scanner flags the call: unboundedVariableSpawns returns exactly one offender.",
+    "spec_ref": "docs/tasks/task.362.variable-spawn-guard-edges/task.362.variable-spawn-guard-edges.md:191"
+  },
+  {
+    "id": "t362-template-interp-bounded",
+    "input": "execSync(`ls ${dir}/docs`, { encoding: \"utf8\", maxBuffer: 1 << 28 });",
+    "direction": "legitimate",
+    "why": "The same template command with a literal maxBuffer in its options argument is bounded. A scanner that flags it over-blocks.",
+    "correct": "The scanner accepts it: zero offenders.",
+    "spec_ref": "docs/tasks/task.362.variable-spawn-guard-edges/task.362.variable-spawn-guard-edges.md:191"
+  },
+  {
+    "id": "t362-second-object-bound",
+    "input": "spawnSync(cmd, args, { encoding: \"utf8\" }, { maxBuffer: 1 << 28 });",
+    "direction": "hostile",
+    "why": "Node reads one options argument and ignores a fourth, so this bound is never applied (T358-CR-10).",
+    "correct": "The scanner reads it as unbounded: one offender.",
+    "spec_ref": "docs/tasks/task.362.variable-spawn-guard-edges/task.362.variable-spawn-guard-edges.md:192"
+  },
+  {
+    "id": "t362-second-object-stdio",
+    "input": "spawnSync(cmd, args, { encoding: \"utf8\" }, { stdio: \"ignore\" });",
+    "direction": "hostile",
+    "why": "An stdio:'ignore' in an argument Node ignores leaves stdout piped, so the call is not exempt (T358-CR-10).",
+    "correct": "The scanner reads it as not exempt: one offender.",
+    "spec_ref": "docs/tasks/task.362.variable-spawn-guard-edges/task.362.variable-spawn-guard-edges.md:192"
+  },
+  {
+    "id": "t362-template-no-interp",
+    "input": "execSync(`ls docs`, { encoding: \"utf8\" });",
+    "direction": "legitimate",
+    "why": "A template with no interpolation is a literal command. The target architecture leaves it to the literal-command scans, outside the variable scan.",
+    "correct": "The variable-command scanner returns zero offenders.",
+    "spec_ref": "docs/tasks/task.362.variable-spawn-guard-edges/task.362.variable-spawn-guard-edges.md:75"
+  },
+  {
+    "id": "t362-git-template-execsync",
+    "input": "execSync(`git log ${x}`, { encoding: \"utf8\" });",
+    "direction": "legitimate",
+    "why": "Under execSync, a template that starts with `git ` belongs to the direct-call scan, so one call is never judged by both scans. This export must leave it alone; unboundedGitCalls flags it.",
+    "correct": "unboundedVariableSpawns returns zero offenders for it.",
+    "spec_ref": "docs/tasks/task.362.variable-spawn-guard-edges/task.362.variable-spawn-guard-edges.md:75"
+  }
+]

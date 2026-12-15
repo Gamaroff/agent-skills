@@ -1,0 +1,54 @@
+schema: 2
+task: 'task.362.variable-spawn-guard-edges'
+task_title: 'Close three edges of the variable-command spawn guard'
+gate: PASS
+status_reason: 'Cycle 3 after finalise DoD gaps: each calibration case is its own test and all 27 are mutation-proven with the test that went red; the unfalsifiable nested case is removed and the header names the backtick git argv shape. Diff review found nothing.'
+reviewer: 'QA Engineer'
+head: '2816987a53c2f74bab5ba8d538ac7149346e1363'
+updated: '2026-12-15T19:42:55Z'
+
+top_issues: []
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 39
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary_signals: []
+    notes: 'boundary: false, as in gates 1-2. No scanner function changed this cycle; the change splits the calibration cases into one test each and edits a header comment. finalise run 1 probed the scanner (dod.1 Step 3) under the owner override.'
+  performance:
+    status: PASS
+    notes: 'The guard suite runs in under 2 s.'
+  reliability:
+    status: PASS
+    notes: 'Guard suite 39/39 at the head. Fast gate (CI=true, LAN server): 9989 tests, 9986 pass, 0 fail, 3 skipped.'
+  maintainability:
+    status: PASS
+    notes: 'One test per case, so a mutation run names every case it breaks. Prettier clean; bundle:check clean.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future: []
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []
