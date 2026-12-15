@@ -248,6 +248,30 @@ None.
 
 ---
 
+## QA Testing Results
+
+**QA Status**: CONCERNS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-15
+**Quality Score**: 80/100
+**Gate Decision**: CONCERNS
+
+### QA Report
+
+- **Full Report**: [task.362.qa.1.variable-spawn-guard-edges.md](./task.362.qa.1.variable-spawn-guard-edges.md)
+- **Gate File**: [task.362.gate.1.variable-spawn-guard-edges.yml](./task.362.gate.1.variable-spawn-guard-edges.yml)
+
+### Test Coverage Summary
+
+- **Tests Executed**: 74
+- **Phases Verified**: 3/3
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+
+Two medium findings, both reproduced by execution: T362-CR-1 (an ignored literal after a variable options argument is still read) and T362-CR-2 (a `git` template under `spawnSync` or `execFileSync` is read by neither scan).
+
 <!-- change-log-start -->
 ## Change Log
 
@@ -257,6 +281,8 @@ None.
 | 2026-12-15 | 1.1     | Review passed (8/10): corrected the template example (the direct scan reads a `git` template), fixed git-template ownership, Phase 2 covers the direct scan, prettier scope narrowed to .mjs | review-task |
 | 2026-12-15 |         | Status → ready-for-development                                                   | review-task |
 | 2026-12-15 |         | Implemented — 3 files (guard, 2 bounded calls, CHANGELOG), 2 new calibration tests + 2 rewritten cases; 6 mutations each red | develop |
+| 2026-12-15 |         | QA gate CONCERNS (80/100) — 2 findings                                           | qa-task     |
+| 2026-12-15 |         | QA findings fixed — T362-CR-1 (options read only at Node's position), T362-CR-2 (git template exclusion is execSync's only), 1 iteration | qa-fix |
 <!-- change-log-end -->
 
 ---

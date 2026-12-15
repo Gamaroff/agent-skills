@@ -27,7 +27,8 @@
 //      whose bound is defined once. Calibrated on the pre-bug-26 `makeExec` before it is trusted.
 //
 //      A template literal with an interpolation (`ls ${dir}`) is a non-literal command too (task
-//      362); one that starts with `git ` stays the direct-call scan's, so one call meets one scan.
+//      362); under `execSync` one that starts with `git ` stays the direct-call scan's, so one call
+//      meets one scan. Options are read only from the argument Node reads (see lastOptionValues).
 //
 // NOT covered: async `exec` / `execFile` (they buffer too, but are a different call shape), a
 // caller of an injected `exec("git", …)` (held by the injected default and its bounded options
@@ -274,7 +275,7 @@ export function unboundedGitCalls(src) {
       if (onCommentLine(src, m.index)) continue;
       const open = m.index + m[0].indexOf("(");
       const call = callText(src, open);
-      if (hasLiteralBound(call, src)) continue;
+      if (hasLiteralBound(call, src, m[1])) continue;
       const first =
         shape === "argv"
           ? /,\s*\[\s*["'`]([A-Za-z-]+)["'`]/.exec(call)
@@ -440,12 +441,14 @@ test("every git call in a tracked script sets maxBuffer, or runs a bounded subco
 
 /**
  * A sync spawn whose first argument is not a string literal; group 2 is how the command is spelled.
- * A template literal is matched too, except one that starts with `git ` (the direct-call scan's,
- * as a "git" string literal is); `variableSpawnMatches` then keeps a template only when it holds an
- * interpolation, since a template without one is a literal command (task 362, T358-CR-9).
+ * A template literal is matched too. `variableSpawnMatches` then keeps a template only when it holds
+ * an interpolation, since a template without one is a literal command (task 362, T358-CR-9), and
+ * leaves an `execSync` template that starts with `git ` to the direct-call scan, whose shell shape
+ * reads execSync only. Under `execFileSync` / `spawnSync` such a template is this scan's: the
+ * direct-call scan does not read it (T362-CR-2).
  */
 const VARIABLE_SPAWN =
-  /\b(execFileSync|spawnSync|execSync)\(\s*(?!["']|`git\s)([^\s,)]+)/;
+  /\b(execFileSync|spawnSync|execSync)\(\s*(?!["'])([^\s,)]+)/;
 
 /**
  * True when the template literal whose opening backtick is at `at` holds an interpolation before it
@@ -474,6 +477,7 @@ function variableSpawnMatches(src) {
     if (onCommentLine(src, m.index)) continue;
     const at = m.index + m[0].length - m[2].length;
     if (src[at] === "`" && !templateHasInterpolation(src, at)) continue;
+    if (m[1] === "execSync" && /^`git\s/.test(src.slice(at, at + 5))) continue;
     out.push(m);
   }
   return out;
@@ -686,9 +690,9 @@ function numericNames(src) {
  * (T358-CR-1, T358-CR-3). This is the narrowed contract: every ambiguous shape reads as unbounded,
  * and the caller bounds the call by writing the literal plainly or by going through bounded-spawn.js.
  */
-function hasLiteralBound(call, src) {
+function hasLiteralBound(call, src, callee) {
   const names = numericNames(src);
-  return lastOptionValues(call, "maxBuffer").some(
+  return lastOptionValues(call, "maxBuffer", callee).some(
     (v) => evalBound(v, names) !== null,
   );
 }
@@ -704,18 +708,23 @@ function hasLiteralBound(call, src) {
  * `stdio: "ignore"` exemption both read through it, so a rule about how an option is read cannot be
  * fixed for one and missed for the other (T358-CR-8).
  */
-function lastOptionValues(call, key) {
+function lastOptionValues(call, key, callee) {
   const code = stripComments(call);
   const inner = code.slice(code.indexOf("(") + 1, code.lastIndexOf(")"));
   const named = new RegExp(`^(?:${key}|"${key}"|'${key}')\\s*(?::|$)`);
   const plain = /^(?:[A-Za-z_$][\w$]*|"[^"]*"|'[^']*')\s*(?::|$)/;
-  // Node reads ONE options argument and ignores any after it, and `execFileSync(file, options)` may
-  // leave `args` out, so the position is not fixed. A call with two object-literal arguments is
-  // ambiguous and contributes nothing, so it reads as unbounded and not exempt (task 362, T358-CR-10).
-  const objects = splitTopLevel(inner)
-    .map((arg) => arg.trim())
-    .filter((text) => text.startsWith("{") && text.endsWith("}"));
-  if (objects.length > 1) return [];
+  // Node reads ONE options argument, at a fixed position, and ignores every argument after it
+  // (task 362, T358-CR-10, T362-CR-1). `exec` / `execSync` read `arg[1]`; `execFile(Sync)` and
+  // `spawn(Sync)` read `arg[1]` when it is an object (args left out) and `arg[2]` otherwise. Only that
+  // argument is read, and only when it is an object literal: an option in any later argument, or a
+  // variable in the options position, is no bound and no exemption. One shape stays undecidable from
+  // the text: `spawnSync(cmd, opts, { maxBuffer })` with `opts` a variable holding options is read
+  // as args plus a bounded literal, as the common `spawnSync(cmd, args, { … })` is.
+  const args = splitTopLevel(inner).map((arg) => arg.trim());
+  const isObject = (text) =>
+    typeof text === "string" && text.startsWith("{") && text.endsWith("}");
+  const at = /^(?:exec|execSync)$/.test(callee) || isObject(args[1]) ? 1 : 2;
+  const objects = isObject(args[at]) ? [args[at]] : [];
   const values = [];
   for (const text of objects) {
     const props = splitTopLevel(text.slice(1, -1))
@@ -735,8 +744,8 @@ function lastOptionValues(call, key) {
 }
 
 /** True when the options object's last `stdio` is the string "ignore": the child's stdout is not captured. */
-function ignoresStdio(call) {
-  return lastOptionValues(call, "stdio").some((v) =>
+function ignoresStdio(call, callee) {
+  return lastOptionValues(call, "stdio", callee).some((v) =>
     /^(?:"ignore"|'ignore')$/.test(v),
   );
 }
@@ -748,12 +757,12 @@ export function unboundedVariableSpawns(src, exempt = EXEMPT_COMMANDS) {
     const command = m[2];
     if (exempt.some(([re]) => re.test(command))) continue;
     const call = callText(src, m.index + m[0].indexOf("("));
-    if (hasLiteralBound(call, src)) continue;
+    if (hasLiteralBound(call, src, m[1])) continue;
     // `stdio: "ignore"` captures nothing, so nothing is buffered. Only the string form: an array
     // such as ["ignore", "pipe", "pipe"] still pipes stdout. Read from the options object, not
     // searched in the text: a later spread, a later `stdio` key or a comment each made the text
     // match accept a call Node runs with stdout piped (T358-CR-8).
-    if (ignoresStdio(call)) continue;
+    if (ignoresStdio(call, m[1])) continue;
     const line = src.slice(0, m.index).split("\n").length;
     found.push({ line, command, call: call.replace(/\s+/g, " ").slice(0, 90) });
   }
@@ -1061,11 +1070,30 @@ test("variable-spawn calibration: a template literal with an interpolation is a 
     1,
     "and the direct-call scan flags it",
   );
+  // T362-CR-2: the direct-call scan reads a git template under execSync only, so under
+  // execFileSync / spawnSync the same template is this scan's, or no scan reads it.
+  for (const call of [
+    "spawnSync(`git log ${x}`, { shell: true });",
+    "execFileSync(`git ls-files ${x}`);",
+  ]) {
+    assert.equal(
+      unboundedVariableSpawns(call).length + unboundedGitCalls(call).length,
+      1,
+      `exactly one scan flags ${call}`,
+    );
+  }
+  assert.equal(
+    unboundedVariableSpawns(
+      "spawnSync(`git log ${x}`, { shell: true, maxBuffer: 1 << 28 });",
+    ).length,
+    0,
+    "and a bounded one passes",
+  );
 });
 
-// Task 362, T358-CR-10: Node reads one options argument and ignores any after it, so an option in a
-// later object literal is no bound and no exemption. Neither scan guesses which object is the
-// options: a call with two object-literal arguments reads as unbounded.
+// Task 362, T358-CR-10 / T362-CR-1: Node reads one options argument, at a fixed position, and ignores
+// every argument after it, so an option in a later argument is no bound and no exemption, whether
+// the options position holds an object literal or a variable.
 test("options calibration: an option in a second object-literal argument is not read", () => {
   assert.equal(
     unboundedVariableSpawns(
@@ -1088,6 +1116,36 @@ test("options calibration: an option in a second object-literal argument is not 
     1,
     "the direct-call scan reads the bound through the same reader",
   );
+  // T362-CR-1: a variable in the options position, then a literal Node never reads.
+  for (const [call, why] of [
+    [
+      `spawnSync(cmd, args, opts, { maxBuffer: 1 << 28 });`,
+      "bound after variable options",
+    ],
+    [
+      `execSync(cmd, opts, { stdio: "ignore" });`,
+      "exemption after variable options",
+    ],
+    [
+      `execFileSync(file, args, opts, { stdio: "ignore" });`,
+      "exemption in a fourth argument",
+    ],
+  ]) {
+    assert.equal(unboundedVariableSpawns(call).length, 1, why);
+  }
+  assert.equal(
+    unboundedGitCalls(
+      `execFileSync("git", ["ls-files"], opts, { maxBuffer: 1 << 28 });`,
+    ).length,
+    1,
+    "the direct-call scan: bound after variable options",
+  );
+  assert.equal(
+    unboundedGitCalls("execSync(`git log`, opts, { maxBuffer: 1 << 28 });")
+      .length,
+    1,
+    "the direct-call scan: execSync reads its second argument only",
+  );
   // The controls: one options object, with the bound or the exemption, whatever precedes it.
   for (const [call, why] of [
     [
@@ -1102,6 +1160,14 @@ test("options calibration: an option in a second object-literal argument is not 
     [
       `spawnSync(cmd, mk({ x }), { maxBuffer: 1 << 28 });`,
       "an object inside a nested call",
+    ],
+    [
+      `execSync(cmd, { stdio: "ignore" });`,
+      "execSync reads its second argument",
+    ],
+    [
+      `spawnSync(cmd, args, { maxBuffer: 1 << 28 }, (e) => e);`,
+      "a callback after the options is not read",
     ],
   ]) {
     assert.equal(unboundedVariableSpawns(call).length, 0, why);
