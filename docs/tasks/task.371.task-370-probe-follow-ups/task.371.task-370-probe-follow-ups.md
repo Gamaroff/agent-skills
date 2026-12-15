@@ -267,8 +267,8 @@ None.
 **Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.371.qa.2.task-370-probe-follow-ups.md](./task.371.qa.2.task-370-probe-follow-ups.md)
-- **Gate File**: [task.371.gate.2.task-370-probe-follow-ups.yml](./task.371.gate.2.task-370-probe-follow-ups.yml)
+- **Full Report**: [task.371.qa.3.task-370-probe-follow-ups.md](./task.371.qa.3.task-370-probe-follow-ups.md)
+- **Gate File**: [task.371.gate.3.task-370-probe-follow-ups.yml](./task.371.gate.3.task-370-probe-follow-ups.yml)
 
 ### Test Coverage Summary
 - **Tests Executed**: 25
@@ -277,9 +277,8 @@ None.
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-- T371-QA-1 (medium, still open): criterion #4 was reworded without an approver. The owner must approve the new wording or restore the original.
-- T371-QA-2 (low): fixed in cycle 1, mutation-proven.
-- T371-QA-3 (low, new): a cases file that is an unresolvable symlink (dangling, or a loop) is recorded relative.
+- T371-QA-1 (medium, open): criterion #4 was reworded without an approver. The owner must approve it or restore it.
+- T371-QA-2 and T371-QA-3 (low): fixed and mutation-proven.
 
 <!-- change-log-start -->
 ## Change Log
@@ -295,6 +294,7 @@ None.
 | 2026-12-15 |         | QA findings fixed — cycle 1, 1 of 2 findings (T371-QA-1 is the owner's) | qa-fix |
 | 2026-12-15 |         | QA gate CONCERNS (90/100) — 2 findings | qa-task |
 | 2026-12-15 |         | QA findings fixed — cycle 2, 1 of 2 findings (T371-QA-1 is the owner's) | qa-fix |
+| 2026-12-15 |         | QA gate CONCERNS (90/100) — 1 finding | qa-task |
 <!-- change-log-end -->
 
 ---
