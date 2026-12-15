@@ -5,7 +5,7 @@ type: task
 description: "Make the variable-command spawn guard read template-literal commands and options by argument position, and make its stdio calibration cases discriminate, as deferred from task 358's QA gate 5."
 tags: [testing, bounded-spawn, guard, task-358-follow-up]
 category: testing
-status: ready-for-development
+status: ready-for-review
 priority: Low
 created: 2026-12-10
 updated: 2026-12-15
@@ -16,7 +16,7 @@ github_issue: 1055
 
 # Technical Task: Close three edges of the variable-command spawn guard
 
-**Status:** Ready for Development
+**Status:** Ready for Review
 **Review**: ✅ All review recommendations from `task.362.review.1.variable-spawn-guard-edges.md` implemented 2026-12-15
 **GitHub Issue**: [#1055](https://github.com/Gamaroff/agent-skills/issues/1055)
 
@@ -115,11 +115,11 @@ None. The guard is a test. A tracked call that the widened matcher newly flags i
 
 **Files**: `shared/resources/tests/git-output-bounded.test.mjs`, `shared/resources/tests/jira-sync-card-summary.test.mjs`
 
-- [ ] Re-run the population command in § 3 and record its output in the QA report.
-- [ ] Add a calibration pair first: a template command with an interpolation and no bound is flagged, and the same call with a literal bound passes.
-- [ ] Change `VARIABLE_SPAWN` so a template literal with `${` matches, and one without does not. A template starting with `` `git `` is not matched (the direct-call scan owns it); a calibration case holds that.
-- [ ] Bound the two `jira-sync-card-summary.test.mjs` calls with a literal `maxBuffer`.
-- [ ] Update the header's NOT-covered note to say what is and is not covered.
+- [x] Re-run the population command in § 3 and record its output in the QA report.
+- [x] Add a calibration pair first: a template command with an interpolation and no bound is flagged, and the same call with a literal bound passes.
+- [x] Change `VARIABLE_SPAWN` so a template literal with `${` matches, and one without does not. A template starting with `` `git `` is not matched (the direct-call scan owns it); a calibration case holds that.
+- [x] Bound the two `jira-sync-card-summary.test.mjs` calls with a literal `maxBuffer`.
+- [x] Update the header's NOT-covered note to say what is and is not covered.
 
 ### Phase 2: One options argument
 
@@ -127,9 +127,9 @@ None. The guard is a test. A tracked call that the widened matcher newly flags i
 
 **Files**: `shared/resources/tests/git-output-bounded.test.mjs`
 
-- [ ] Add calibration cases first: a second object argument carrying a bound reads as unbounded, and a second object argument carrying `stdio: "ignore"` reads as not exempt. Add the same second-argument bound case to the direct-call scan's calibration (`unboundedGitCalls`), which reads the bound through the same `hasLiteralBound`.
-- [ ] Make `lastOptionValues` return nothing when the call has more than one top-level object-literal argument.
-- [ ] Run the live-tree scans and confirm no tracked call trips the new rule; bound any that does.
+- [x] Add calibration cases first: a second object argument carrying a bound reads as unbounded, and a second object argument carrying `stdio: "ignore"` reads as not exempt. Add the same second-argument bound case to the direct-call scan's calibration (`unboundedGitCalls`), which reads the bound through the same `hasLiteralBound`.
+- [x] Make `lastOptionValues` return nothing when the call has more than one top-level object-literal argument.
+- [x] Run the live-tree scans and confirm no tracked call trips the new rule; bound any that does.
 
 ### Phase 3: Calibration that discriminates
 
@@ -137,10 +137,10 @@ None. The guard is a test. A tracked call that the widened matcher newly flags i
 
 **Files**: `shared/resources/tests/git-output-bounded.test.mjs`
 
-- [ ] Replace the `{ stdio }` case with one the old text match would accept, such as `{ stdio, /* stdio: "ignore" */ cwd }`.
-- [ ] Replace the computed-key case with `{ stdio: "ignore", ["stdio"]: "pipe" }`.
-- [ ] Strip comments once per source string and reuse the result in `numericNames` (CR-2, gate 4).
-- [ ] Prove each case by reverting `ignoresStdio` to the text match and running the cases one at a time.
+- [x] Replace the `{ stdio }` case with one the old text match would accept, such as `{ stdio, /* stdio: "ignore" */ cwd }`.
+- [x] Replace the computed-key case with `{ stdio: "ignore", ["stdio"]: "pipe" }`.
+- [x] Strip comments once per source string and reuse the result in `numericNames` (CR-2, gate 4).
+- [x] Prove each case by reverting `ignoresStdio` to the text match and running the cases one at a time.
 
 ---
 
@@ -256,15 +256,16 @@ None.
 | 2026-12-10 | 1.0     | Initial draft — cut from task 358 QA gate 5 (T358-CR-9, T358-CR-10, cleanups)   | create-task |
 | 2026-12-15 | 1.1     | Review passed (8/10): corrected the template example (the direct scan reads a `git` template), fixed git-template ownership, Phase 2 covers the direct scan, prettier scope narrowed to .mjs | review-task |
 | 2026-12-15 |         | Status → ready-for-development                                                   | review-task |
+| 2026-12-15 |         | Implemented — 3 files (guard, 2 bounded calls, CHANGELOG), 2 new calibration tests + 2 rewritten cases; 6 mutations each red | develop |
 <!-- change-log-end -->
 
 ---
 
 ## Progress Tracking
 
-- [ ] Phase 1: Template-literal commands
-- [ ] Phase 2: One options argument
-- [ ] Phase 3: Calibration that discriminates
+- [x] Phase 1: Template-literal commands
+- [x] Phase 2: One options argument
+- [x] Phase 3: Calibration that discriminates
 
 ---
 
