@@ -11,11 +11,13 @@ created: 2026-12-15
 updated: 2026-12-15
 assignee:
 estimated_effort_hours: 2
+github_issue: 1078
 ---
 
 # Close the low findings carried from task 370
 
 **Status:** Planned
+**GitHub Issue**: [#1078](https://github.com/Gamaroff/agent-skills/issues/1078)
 
 ---
 
@@ -224,6 +226,7 @@ None.
 | Date | Version | Description | Author |
 |------|---------|-------------|--------|
 | 2026-12-15 | 1.0     | Initial draft — carried from task 370 QA gate 3 (T370-CR-4, T370-CR-5, test-comment cleanup) | create-task |
+| 2026-12-15 |         | GitHub issue created (#1078) | sync-github-task |
 <!-- change-log-end -->
 
 ---
