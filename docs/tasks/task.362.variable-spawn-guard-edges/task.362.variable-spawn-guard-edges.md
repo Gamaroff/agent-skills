@@ -250,27 +250,27 @@ None.
 
 ## QA Testing Results
 
-**QA Status**: CONCERNS
+**QA Status**: PASS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-15
-**Quality Score**: 80/100
-**Gate Decision**: CONCERNS
+**Quality Score**: 100/100
+**Gate Decision**: PASS
 
 ### QA Report
 
-- **Full Report**: [task.362.qa.1.variable-spawn-guard-edges.md](./task.362.qa.1.variable-spawn-guard-edges.md)
-- **Gate File**: [task.362.gate.1.variable-spawn-guard-edges.yml](./task.362.gate.1.variable-spawn-guard-edges.yml)
+- **Full Report**: [task.362.qa.2.variable-spawn-guard-edges.md](./task.362.qa.2.variable-spawn-guard-edges.md)
+- **Gate File**: [task.362.gate.2.variable-spawn-guard-edges.yml](./task.362.gate.2.variable-spawn-guard-edges.yml)
 
 ### Test Coverage Summary
 
-- **Tests Executed**: 74
+- **Tests Executed**: 14
 - **Phases Verified**: 3/3
 - **Critical Issues**: 0
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
 
-Two medium findings, both reproduced by execution: T362-CR-1 (an ignored literal after a variable options argument is still read) and T362-CR-2 (a `git` template under `spawnSync` or `execFileSync` is read by neither scan).
+Both cycle-1 findings are fixed, and QA re-proved each fix by mutation. Two low findings are open: T362-CR-3 (the NOT-covered note overstates what the scans read) and T362-CR-4 (a template nested inside an interpolation gives a false red). One pre-existing gap in the direct-call scan is routed to future work.
 
 <!-- change-log-start -->
 ## Change Log
@@ -283,6 +283,7 @@ Two medium findings, both reproduced by execution: T362-CR-1 (an ignored literal
 | 2026-12-15 |         | Implemented — 3 files (guard, 2 bounded calls, CHANGELOG), 2 new calibration tests + 2 rewritten cases; 6 mutations each red | develop |
 | 2026-12-15 |         | QA gate CONCERNS (80/100) — 2 findings                                           | qa-task     |
 | 2026-12-15 |         | QA findings fixed — T362-CR-1 (options read only at Node's position), T362-CR-2 (git template exclusion is execSync's only), 1 iteration | qa-fix |
+| 2026-12-15 |         | QA gate PASS (100/100) — 2 low findings open                                     | qa-task     |
 <!-- change-log-end -->
 
 ---
