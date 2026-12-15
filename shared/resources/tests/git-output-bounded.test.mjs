@@ -34,7 +34,9 @@
 // caller of an injected `exec("git", …)` (held by the injected default and its bounded options
 // constant, `EXEC_OPTS` / `GIT_EXEC_OPTS`), and a literal command other than "git" — a string
 // literal (`execFileSync("gh", …)`) or a template with no interpolation (`ls docs`) — which
-// neither scan reads.
+// neither scan reads. Neither scan reads a backtick `git` in the argv shape either
+// (execFileSync(`git`, ["ls-files"])): the direct-call scan's ARGV_CALL takes a quoted "git" only,
+// and the variable scan reads a template with no interpolation as a literal command (T362-CR-3).
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -1008,178 +1010,206 @@ test("variable-spawn calibration: the scanner flags the pre-bug-26 makeExec and 
 // Task 362, T358-CR-9: a template literal with an interpolation is a variable command. Before task
 // 362 the variable scan skipped every backtick, and the direct-call scan reads only a template that
 // starts with `git `, so `ls ${dir}` was read by neither.
-test("variable-spawn calibration: a template literal with an interpolation is a variable command", () => {
-  const flagged = "execSync(`ls ${dir}/docs`, { encoding: 'utf8' });";
-  assert.equal(
-    unboundedVariableSpawns(flagged).length,
-    1,
+//
+// One test() per case (task 362, DoD #4): a test stops at its first failed assertion, so a mutation
+// that breaks several cases in one test names only the first. Here each case goes red on its own.
+// No nested-template case: templateHasInterpolation returns at the first `${`, which always comes
+// before a nested template's backtick, so no change to nested handling could turn one red.
+
+/** Each calibration case's scan, by name: the count a case expects is the count this returns. */
+const SCANS = {
+  variable: (src) => unboundedVariableSpawns(src).length,
+  count: (src) => variableSpawnCount(src),
+  git: (src) => unboundedGitCalls(src).length,
+  either: (src) =>
+    unboundedVariableSpawns(src).length + unboundedGitCalls(src).length,
+};
+
+/** Registers one test per [label, src, scan, expected] case under `prefix`. */
+function calibrationCases(prefix, cases) {
+  for (const [label, src, scan, expected] of cases) {
+    test(`${prefix}: ${label}`, () => {
+      assert.equal(SCANS[scan](src), expected, `${scan} scan of ${src}`);
+    });
+  }
+}
+
+calibrationCases("template calibration", [
+  [
     "a template with an interpolation and no bound",
-  );
-  assert.equal(
-    variableSpawnCount(flagged),
+    "execSync(`ls ${dir}/docs`, { encoding: 'utf8' });",
+    "variable",
     1,
+  ],
+  [
     "the count sees the template too",
-  );
-  const bounded =
-    "execSync(`ls ${dir}/docs`, { encoding: 'utf8', maxBuffer: 1 << 28 });";
-  assert.equal(
-    unboundedVariableSpawns(bounded).length,
-    0,
+    "execSync(`ls ${dir}/docs`, { encoding: 'utf8' });",
+    "count",
+    1,
+  ],
+  [
     "the same call with a literal bound",
-  );
-  const nested = "execSync(`find ${`${root}/docs`}`, { encoding: 'utf8' });";
-  assert.equal(
-    unboundedVariableSpawns(nested).length,
-    1,
-    "a nested template inside the interpolation does not end the read early",
-  );
-  const leading = "spawnSync(`${bin}`, args, { encoding: 'utf8' });";
-  assert.equal(
-    unboundedVariableSpawns(leading).length,
-    1,
+    "execSync(`ls ${dir}/docs`, { encoding: 'utf8', maxBuffer: 1 << 28 });",
+    "variable",
+    0,
+  ],
+  [
     "an interpolation at the very start",
-  );
-  const unterminated = "execSync(`ls ";
-  assert.equal(
-    unboundedVariableSpawns(unterminated).length,
+    "spawnSync(`${bin}`, args, { encoding: 'utf8' });",
+    "variable",
     1,
+  ],
+  [
     "a template the text does not close reads as variable",
-  );
+    "execSync(`ls ",
+    "variable",
+    1,
+  ],
   // The controls: a template with no interpolation is a literal command, and a `git` template is
   // the direct-call scan's, as a "git" string literal already is. One call is judged by one scan.
-  const literal = "execSync(`ls docs`, { encoding: 'utf8' });";
-  assert.equal(
-    unboundedVariableSpawns(literal).length,
-    0,
+  [
     "a template with no interpolation is a literal command",
-  );
-  const escaped = "execSync(`echo \\${HOME}`, { encoding: 'utf8' });";
-  assert.equal(
-    unboundedVariableSpawns(escaped).length,
+    "execSync(`ls docs`, { encoding: 'utf8' });",
+    "variable",
     0,
+  ],
+  [
     "an escaped \\${ is not an interpolation",
-  );
-  const gitTemplate = "execSync(`git log ${x}`, { encoding: 'utf8' });";
-  assert.equal(
-    unboundedVariableSpawns(gitTemplate).length,
+    "execSync(`echo \\${HOME}`, { encoding: 'utf8' });",
+    "variable",
     0,
-    "a git template is left to the direct-call scan",
-  );
-  assert.equal(
-    unboundedGitCalls(gitTemplate).length,
-    1,
+  ],
+  [
+    "a git template under execSync is left to the direct-call scan",
+    "execSync(`git log ${x}`, { encoding: 'utf8' });",
+    "variable",
+    0,
+  ],
+  [
     "and the direct-call scan flags it",
-  );
+    "execSync(`git log ${x}`, { encoding: 'utf8' });",
+    "git",
+    1,
+  ],
   // T362-CR-2: the direct-call scan reads a git template under execSync only, so under
   // execFileSync / spawnSync the same template is this scan's, or no scan reads it.
-  for (const call of [
+  [
+    "exactly one scan flags a git template under spawnSync",
     "spawnSync(`git log ${x}`, { shell: true });",
+    "either",
+    1,
+  ],
+  [
+    "exactly one scan flags a git template under execFileSync",
     "execFileSync(`git ls-files ${x}`);",
-  ]) {
-    assert.equal(
-      unboundedVariableSpawns(call).length + unboundedGitCalls(call).length,
-      1,
-      `exactly one scan flags ${call}`,
-    );
-  }
-  assert.equal(
-    unboundedVariableSpawns(
-      "spawnSync(`git log ${x}`, { shell: true, maxBuffer: 1 << 28 });",
-    ).length,
+    "either",
+    1,
+  ],
+  [
+    "a bounded git template under spawnSync passes",
+    "spawnSync(`git log ${x}`, { shell: true, maxBuffer: 1 << 28 });",
+    "variable",
     0,
-    "and a bounded one passes",
-  );
-});
+  ],
+]);
 
 // Task 362, T358-CR-10 / T362-CR-1: Node reads one options argument, at a fixed position, and ignores
 // every argument after it, so an option in a later argument is no bound and no exemption, whether
 // the options position holds an object literal or a variable.
-test("options calibration: an option in a second object-literal argument is not read", () => {
-  assert.equal(
-    unboundedVariableSpawns(
-      `spawnSync(cmd, args, { encoding: "utf8" }, { maxBuffer: 1 << 28 });`,
-    ).length,
-    1,
+calibrationCases("options calibration", [
+  [
     "the bound sits in an argument Node ignores",
-  );
-  assert.equal(
-    unboundedVariableSpawns(
-      `spawnSync(cmd, args, { encoding: "utf8" }, { stdio: "ignore" });`,
-    ).length,
+    `spawnSync(cmd, args, { encoding: "utf8" }, { maxBuffer: 1 << 28 });`,
+    "variable",
     1,
+  ],
+  [
     "the exemption sits in an argument Node ignores",
-  );
-  assert.equal(
-    unboundedGitCalls(
-      `execFileSync("git", ["ls-files"], { cwd }, { maxBuffer: 1 << 28 });`,
-    ).length,
+    `spawnSync(cmd, args, { encoding: "utf8" }, { stdio: "ignore" });`,
+    "variable",
     1,
+  ],
+  [
     "the direct-call scan reads the bound through the same reader",
-  );
+    `execFileSync("git", ["ls-files"], { cwd }, { maxBuffer: 1 << 28 });`,
+    "git",
+    1,
+  ],
   // T362-CR-1: a variable in the options position, then a literal Node never reads.
-  for (const [call, why] of [
-    [
-      `spawnSync(cmd, args, opts, { maxBuffer: 1 << 28 });`,
-      "bound after variable options",
-    ],
-    [
-      `execSync(cmd, opts, { stdio: "ignore" });`,
-      "exemption after variable options",
-    ],
-    [
-      `execFileSync(file, args, opts, { stdio: "ignore" });`,
-      "exemption in a fourth argument",
-    ],
-  ]) {
-    assert.equal(unboundedVariableSpawns(call).length, 1, why);
-  }
-  assert.equal(
-    unboundedGitCalls(
-      `execFileSync("git", ["ls-files"], opts, { maxBuffer: 1 << 28 });`,
-    ).length,
+  [
+    "bound after variable options",
+    `spawnSync(cmd, args, opts, { maxBuffer: 1 << 28 });`,
+    "variable",
     1,
+  ],
+  [
+    "exemption after variable options",
+    `execSync(cmd, opts, { stdio: "ignore" });`,
+    "variable",
+    1,
+  ],
+  [
+    "exemption in a fourth argument",
+    `execFileSync(file, args, opts, { stdio: "ignore" });`,
+    "variable",
+    1,
+  ],
+  [
     "the direct-call scan: bound after variable options",
-  );
-  assert.equal(
-    unboundedGitCalls("execSync(`git log`, opts, { maxBuffer: 1 << 28 });")
-      .length,
+    `execFileSync("git", ["ls-files"], opts, { maxBuffer: 1 << 28 });`,
+    "git",
     1,
+  ],
+  [
     "the direct-call scan: execSync reads its second argument only",
-  );
+    "execSync(`git log`, opts, { maxBuffer: 1 << 28 });",
+    "git",
+    1,
+  ],
   // The controls: one options object, with the bound or the exemption, whatever precedes it.
-  for (const [call, why] of [
-    [
-      `spawnSync(cmd, args, { maxBuffer: 1 << 28 });`,
-      "one options object, bounded",
-    ],
-    [`execFileSync(file, { maxBuffer: 1 << 28 });`, "args left out"],
-    [
-      `spawnSync(cmd, [a, { b }], { stdio: "ignore" });`,
-      "an object inside the args array",
-    ],
-    [
-      `spawnSync(cmd, mk({ x }), { maxBuffer: 1 << 28 });`,
-      "an object inside a nested call",
-    ],
-    [
-      `execSync(cmd, { stdio: "ignore" });`,
-      "execSync reads its second argument",
-    ],
-    [
-      `spawnSync(cmd, args, { maxBuffer: 1 << 28 }, (e) => e);`,
-      "a callback after the options is not read",
-    ],
-  ]) {
-    assert.equal(unboundedVariableSpawns(call).length, 0, why);
-  }
-  assert.equal(
-    unboundedGitCalls(
-      `execFileSync("git", ["ls-files"], { cwd, maxBuffer: 1 << 28 });`,
-    ).length,
+  [
+    "one options object, bounded",
+    `spawnSync(cmd, args, { maxBuffer: 1 << 28 });`,
+    "variable",
     0,
+  ],
+  [
+    "args left out",
+    `execFileSync(file, { maxBuffer: 1 << 28 });`,
+    "variable",
+    0,
+  ],
+  [
+    "an object inside the args array",
+    `spawnSync(cmd, [a, { b }], { stdio: "ignore" });`,
+    "variable",
+    0,
+  ],
+  [
+    "an object inside a nested call",
+    `spawnSync(cmd, mk({ x }), { maxBuffer: 1 << 28 });`,
+    "variable",
+    0,
+  ],
+  [
+    "execSync reads its second argument",
+    `execSync(cmd, { stdio: "ignore" });`,
+    "variable",
+    0,
+  ],
+  [
+    "a callback after the options is not read",
+    `spawnSync(cmd, args, { maxBuffer: 1 << 28 }, (e) => e);`,
+    "variable",
+    0,
+  ],
+  [
     "the direct-call control",
-  );
-});
+    `execFileSync("git", ["ls-files"], { cwd, maxBuffer: 1 << 28 });`,
+    "git",
+    0,
+  ],
+]);
 
 test("variable-spawn calibration: the exempt categories pass only through EXEMPT_COMMANDS", () => {
   const node = `spawnSync(process.execPath, [cli, "--json"], { encoding: "utf8" });`;
