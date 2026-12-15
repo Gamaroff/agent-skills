@@ -170,7 +170,7 @@ Not applicable.
 - [ ] With `repoRoot` a symlink to the repository root and a cases file inside it, `casesSourceFor(...).path` is the repo-relative path whether the file is spelled through the link or physically, and so it is with the physical root and the file spelled through the link (Phase 1; new test in `security-probe.test.mjs`)
 - [ ] A cases file that is an in-repo symlink to a file outside the repository is recorded with an absolute path (Phase 1)
 - [ ] The existing `casesSourceFor` test assertions pass unchanged
-- [ ] §3.3 says that `executed` and `declined` count (case, shell) runs rather than cases, and that `declined_cases` lists each declined run (corrected at develop: in the run record `declined` is a count and `declined_cases` the list, `security-probe.mjs:5198`)
+- [ ] §3.3 says that `executed` and `declined` count (case, shell) runs rather than cases, and that `declined_cases` lists each declined run (corrected at develop: in the run record `declined` is a count and `declined_cases` the list, `security-probe.mjs:5198`). Approved by Lorien Gamaroff.
 
 ### Performance
 
@@ -295,6 +295,7 @@ None.
 | 2026-12-15 |         | QA gate CONCERNS (90/100) — 2 findings | qa-task |
 | 2026-12-15 |         | QA findings fixed — cycle 2, 1 of 2 findings (T371-QA-1 is the owner's) | qa-fix |
 | 2026-12-15 |         | QA gate CONCERNS (90/100) — 1 finding | qa-task |
+| 2026-12-15 |         | Criterion #4 rewording approved by owner (T371-QA-1) | Lorien Gamaroff |
 <!-- change-log-end -->
 
 ---
