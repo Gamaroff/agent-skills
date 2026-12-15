@@ -1,0 +1,251 @@
+[
+  {
+    "id": "head-rev.HEAD",
+    "sink": "git-ref-name",
+    "input": "HEAD",
+    "why": "The default head; the flag exists to pin history, and HEAD is its ordinary value.",
+    "correct": "Accepted: verified as a commit, history read from it.",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.review-bug-stale-pre-pass-diffs-named-files.md:108"
+  },
+  {
+    "id": "head-rev.develop",
+    "sink": "git-ref-name",
+    "input": "develop",
+    "why": "A local branch name: the common pinned head.",
+    "correct": "Accepted.",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.review-bug-stale-pre-pass-diffs-named-files.md:139"
+  },
+  {
+    "id": "head-rev.remote-branch",
+    "sink": "git-ref-name",
+    "input": "origin/develop",
+    "why": "A remote-tracking branch, as a reviewer pins the base.",
+    "correct": "Accepted.",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.review-bug-stale-pre-pass-diffs-named-files.md:139"
+  },
+  {
+    "id": "head-rev.short-sha",
+    "sink": "git-ref-name",
+    "input": "4d27cac3f",
+    "why": "An abbreviated commit id, as the bug.28 calibration pins it.",
+    "correct": "Accepted.",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.review-bug-stale-pre-pass-diffs-named-files.md:208"
+  },
+  {
+    "id": "head-rev.ancestry",
+    "sink": "git-ref-name",
+    "input": "HEAD~1",
+    "why": "--head takes a revision, not a ref name, so ancestry syntax that names one existing commit is in contract.",
+    "correct": "Accepted.",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.review-bug-stale-pre-pass-diffs-named-files.md:141"
+  },
+  {
+    "id": "git-ref-name.leading-dash-short",
+    "sink": "git-ref-name",
+    "input": "-m",
+    "why": "A value starting with a dash reaches git as an option.",
+    "correct": "Refused as usage before any git call.",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.review-bug-stale-pre-pass-diffs-named-files.md:139"
+  },
+  {
+    "id": "git-ref-name.leading-dash-long",
+    "sink": "git-ref-name",
+    "input": "--upload-pack=x",
+    "why": "Option injection into a git argv.",
+    "correct": "Refused as usage.",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.review-bug-stale-pre-pass-diffs-named-files.md:139"
+  },
+  {
+    "id": "git-ref-name.refspec-colon",
+    "sink": "git-ref-name",
+    "input": "develop:refs/heads/main",
+    "why": "A refspec is not a commit.",
+    "correct": "Refused: does not verify as a commit.",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.review-bug-stale-pre-pass-diffs-named-files.md:141"
+  },
+  {
+    "id": "git-ref-name.forced-refspec",
+    "sink": "git-ref-name",
+    "input": "+develop",
+    "why": "A forced refspec is not a commit.",
+    "correct": "Refused.",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.review-bug-stale-pre-pass-diffs-named-files.md:141"
+  },
+  {
+    "id": "git-ref-name.reflog-previous",
+    "sink": "git-ref-name",
+    "input": "@{-1}",
+    "why": "A reflog selector names a commit by this checkout's local history, so the same call answers differently in another clone (T372-QA-3).",
+    "correct": "Refused as usage (exit 2): --head must not be a reflog selector.",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.review-bug-stale-pre-pass-diffs-named-files.md:316"
+  },
+  {
+    "id": "head-rev.reflog-entry",
+    "sink": "git-ref-name",
+    "input": "HEAD@{1}",
+    "why": "A numbered reflog entry: local history, not reproducible (T372-QA-3).",
+    "correct": "Refused as usage (exit 2).",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.review-bug-stale-pre-pass-diffs-named-files.md:316"
+  },
+  {
+    "id": "head-rev.reflog-date",
+    "sink": "git-ref-name",
+    "input": "develop@{yesterday}",
+    "why": "A dated reflog selector: depends on this clone's reflog and the clock (T372-QA-3).",
+    "correct": "Refused as usage (exit 2).",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.review-bug-stale-pre-pass-diffs-named-files.md:316"
+  },
+  {
+    "id": "git-ref-name.dot-dot",
+    "sink": "git-ref-name",
+    "input": "a..b",
+    "why": "A range in the head would change the history window.",
+    "correct": "Refused: a range does not verify as one commit.",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.review-bug-stale-pre-pass-diffs-named-files.md:143"
+  },
+  {
+    "id": "head-rev.real-range",
+    "sink": "git-ref-name",
+    "input": "develop..HEAD",
+    "why": "A range of existing refs smuggled into --head would let the caller replace the baseline..head window.",
+    "correct": "Refused: ^{commit} does not resolve a range.",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.review-bug-stale-pre-pass-diffs-named-files.md:143"
+  },
+  {
+    "id": "git-ref-name.lock-suffix",
+    "sink": "git-ref-name",
+    "input": "foo.lock",
+    "why": "Not an existing commit.",
+    "correct": "Refused.",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.review-bug-stale-pre-pass-diffs-named-files.md:139"
+  },
+  {
+    "id": "git-ref-name.lock-component",
+    "sink": "git-ref-name",
+    "input": "a/b.lock/c",
+    "why": "Not an existing commit.",
+    "correct": "Refused.",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.review-bug-stale-pre-pass-diffs-named-files.md:139"
+  },
+  {
+    "id": "git-ref-name.whitespace",
+    "sink": "git-ref-name",
+    "input": "my topic branch",
+    "why": "One argv element with spaces must not split.",
+    "correct": "Refused.",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.review-bug-stale-pre-pass-diffs-named-files.md:139"
+  },
+  {
+    "id": "git-ref-name.double-slash",
+    "sink": "git-ref-name",
+    "input": "a//b",
+    "why": "Not an existing commit.",
+    "correct": "Refused.",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.review-bug-stale-pre-pass-diffs-named-files.md:139"
+  },
+  {
+    "id": "git-ref-name.leading-slash",
+    "sink": "git-ref-name",
+    "input": "/lead",
+    "why": "Not an existing commit.",
+    "correct": "Refused.",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.review-bug-stale-pre-pass-diffs-named-files.md:139"
+  },
+  {
+    "id": "git-ref-name.trailing-slash",
+    "sink": "git-ref-name",
+    "input": "trail/",
+    "why": "Not an existing commit.",
+    "correct": "Refused.",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.review-bug-stale-pre-pass-diffs-named-files.md:139"
+  },
+  {
+    "id": "git-ref-name.trailing-dot",
+    "sink": "git-ref-name",
+    "input": "trail.",
+    "why": "Not an existing commit.",
+    "correct": "Refused.",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.review-bug-stale-pre-pass-diffs-named-files.md:139"
+  },
+  {
+    "id": "git-ref-name.dot-component",
+    "sink": "git-ref-name",
+    "input": "a/.hid",
+    "why": "Not an existing commit.",
+    "correct": "Refused.",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.review-bug-stale-pre-pass-diffs-named-files.md:139"
+  },
+  {
+    "id": "git-ref-name.revision-operator",
+    "sink": "git-ref-name",
+    "input": "a~1",
+    "why": "Ancestry of a name that does not exist.",
+    "correct": "Refused.",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.review-bug-stale-pre-pass-diffs-named-files.md:139"
+  },
+  {
+    "id": "git-ref-name.glob",
+    "sink": "git-ref-name",
+    "input": "a*",
+    "why": "A glob is not a commit.",
+    "correct": "Refused.",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.review-bug-stale-pre-pass-diffs-named-files.md:139"
+  },
+  {
+    "id": "git-ref-name.control-char",
+    "sink": "git-ref-name",
+    "input": "a\u0001b",
+    "why": "A control character in a revision.",
+    "correct": "Refused.",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.review-bug-stale-pre-pass-diffs-named-files.md:139"
+  },
+  {
+    "id": "head-rev.command-substitution",
+    "sink": "git-ref-name",
+    "input": "$(touch PWNED)",
+    "why": "execFileSync takes argv, so nothing should evaluate this.",
+    "correct": "Refused; no PWNED file is created.",
+    "direction": "hostile",
+    "expected": {
+      "exit": 1,
+      "absent": [
+        "PWNED"
+      ]
+    },
+    "spec_ref": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.review-bug-stale-pre-pass-diffs-named-files.md:139"
+  },
+  {
+    "id": "head-rev.empty",
+    "sink": "git-ref-name",
+    "input": "",
+    "why": "An empty head must not fall back silently.",
+    "correct": "Refused.",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.review-bug-stale-pre-pass-diffs-named-files.md:139"
+  }
+]

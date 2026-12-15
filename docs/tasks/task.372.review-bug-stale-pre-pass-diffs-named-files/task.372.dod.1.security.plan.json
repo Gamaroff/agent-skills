@@ -1,0 +1,16 @@
+[
+  {
+    "argv": [
+      "--sink",
+      "git-ref-name",
+      "--entry",
+      "cli:shared/resources/bug-moved-since.js",
+      "--argv",
+      "[\"--file\",\"/home/gamaroff/Development/agent-skills/docs/bugs/bug.28.colab-runner-tests-red-on-lan-server/bug.28.colab-runner-tests-red-on-lan-server.md\",\"--head\",\"{input}\",\"--json\"]",
+      "--name",
+      "head-rev"
+    ],
+    "cases_file": "task.372.dod.1.security.cases.json",
+    "cases_sha256": "7aee094aa95b0175412f3be9470da03fdec6b6dd44016c55325f39f473dc35cf"
+  }
+]

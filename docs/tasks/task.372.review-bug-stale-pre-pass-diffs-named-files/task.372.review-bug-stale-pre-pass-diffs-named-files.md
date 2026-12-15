@@ -5,10 +5,12 @@ type: task
 description: "When a bug report names files, review-bug's stale scan first lists the commits that changed them since the report was filed, and reads those diffs before it answers `unknown`."
 tags: [review-bug, observation]
 category: other
-status: ready-for-review
+status: accepted
 priority: Medium
 created: 2026-12-15
 updated: 2026-12-15
+completed_date: 2026-12-15
+pr_number: 1083
 assignee:
 estimated_effort_hours: 4
 github_issue: 1082
@@ -16,7 +18,7 @@ github_issue: 1082
 
 # review-bug stale pre-pass diffs the files a bug names
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.372.review.1.review-bug-stale-pre-pass-diffs-named-files.md` implemented 2026-12-15
 **Priority:** Medium
 **Category:** other
@@ -302,12 +304,34 @@ None.
 ### Key Findings
 Cycle 2's fixes (T372-QA-4 literal pathspecs, T372-QA-5 add commit by bug identity) hold, and each guard is mutation-proven (4/4 covered). The scoped re-review found one low cleanup (the N+1 diff-tree, already carried) and no bugs.
 
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.372.qa.3.review-bug-stale-pre-pass-diffs-named-files.md`
+**Gate File**: `task.372.gate.3.review-bug-stale-pre-pass-diffs-named-files.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100 (3 QA cycles)
+**PR Review**: `task.372.pr-review.1.review-bug-stale-pre-pass-diffs-named-files.md` — APPROVE
+
+All Definition of Done criteria have been verified:
+
+✅ **Success Criteria:** 13/13 met (engine behaviour by `bug-moved-since.test.mjs`, review-bug wiring by `review-bug.test.js`, both in the per-PR `npm test` lane)
+✅ **PR:** #1083, CI green on `220c94469` (6 checks)
+✅ **Documentation:** CHANGELOG `[Unreleased]` cites `(task 372)`, and the review-bug SKILL.md Phase 1.5 and pre-pass prompt describe `{MOVED_SINCE}`
+✅ **Security Review:** ✅ PASS. The `--head` ref guard was probed with 27 cases: 0 reproduced, 0 escaped
+✅ **Compliance Review:** NOT_APPLICABLE (internal tooling)
+
+**Task marked as ACCEPTED on:** 2026-12-15
+
+**Detailed Verification Log:** See `task.372.dod.1.review-bug-stale-pre-pass-diffs-named-files.md` for complete verification evidence and timestamps.
+<!-- change-log-start -->
 ## Change Log
 
-<!-- change-log-start -->
-
-| Date       | Version | Description                                | Author      |
-| ---------- | ------- | ------------------------------------------ | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-15 | 1.0     | Initial draft — cut from observation #254 | create-task |
 | 2026-12-15 | 1.1     | Review 1 (6/10 → fixed): exact tracked-file match with `:N` stripped, `--since` from local midnight, `shallow` refusal, add commit on `<head>`, validate step, criteria corrected | review-task |
 | 2026-12-15 |         | Status → ready-for-development | review-task |
@@ -317,7 +341,7 @@ Cycle 2's fixes (T372-QA-4 literal pathspecs, T372-QA-5 add commit by bug identi
 | 2026-12-15 |         | QA gate CONCERNS (80/100) — 2 MEDIUM findings | qa-task |
 | 2026-12-15 |         | QA findings fixed (T372-QA-4: literal pathspecs; T372-QA-5: add commit by bug identity, not `--follow`) — 4 tests added, 1 iteration | qa-fix |
 | 2026-12-15 |         | QA gate PASS (100/100) — 0 findings | qa-task |
-
+| 2026-12-15 | 1.2 | DoD passed — accepted (PR #1083) | finalise |
 <!-- change-log-end -->
 
 ## Progress Tracking
