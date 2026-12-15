@@ -11,8 +11,13 @@
 //   3. `T00:00:00` dropped from `--since`             → "same day" goes red (after 00:30 local)
 // QA cycle 1 fixes (recorded in the implementation report):
 //   4. `-z` dropped from diff-tree                    → "non-ASCII name" goes red
-//   5. `--follow` dropped from the add-commit lookup  → "moved after filing" goes red
+//   5. (superseded in cycle 2: `--follow` is gone; see 8–10)
 //   6. the `@{` refusal disabled                      → "reflog selector" goes red
+// QA cycle 2 fixes:
+//   7. GIT_LITERAL_PATHSPECS removed from git()       → "glob characters" goes red
+//   8. the rename walk follows any source id          → "filed over another bug's file" goes red
+//   9. the rename walk never follows                  → "moved after filing", "task bug renamed" go red
+//  10. the oldest add taken instead of the newest     → "path an earlier document held" goes red
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -284,8 +289,8 @@ test("a named file with a non-ASCII name is reported on the commit that changed 
   );
 });
 
-// QA cycle 1, T372-QA-2: without --follow, a bug moved after filing took the move as its add
-// commit, and a fix between filing and the move fell before the baseline (`unmoved`).
+// QA cycle 1, T372-QA-2: a bug moved after filing took the move as its add commit, and a fix
+// between filing and the move fell before the baseline (`unmoved`). Should merge: same bug id.
 test("a bug moved after filing keeps its filing commit as the baseline", (t) => {
   const r = makeRepo(t);
   r.commit("seed", { "src/a.js": "1\n" });
@@ -303,6 +308,91 @@ test("a bug moved after filing keeps its filing commit as the baseline", (t) => 
     res.commits.map((c) => c.sha),
     [fix],
     "the fix is listed; the pre-filing change still is not",
+  );
+});
+
+// QA cycle 2, T372-QA-5, should merge: a task bug renamed within its own id, from a real
+// `task.{id}.bug.{n}.{name}.md` shape.
+test("a task bug renamed within its id keeps its filing commit", (t) => {
+  const r = makeRepo(t);
+  const from = "docs/tasks/task.5.x/task.5.bug.1.first.md";
+  const to = "docs/tasks/task.5.x/task.5.bug.1.renamed.md";
+  r.commit("seed", { "src/a.js": "1\n" });
+  const filed = r.commit("file the bug", { [from]: bugBody() });
+  const fix = r.commit("fix a", { "src/a.js": "2\n" });
+  r.git(["mv", from, to]);
+  r.git(["commit", "-q", "-m", "rename the bug"]);
+  const res = answer(r, to);
+  assert.deepEqual(res.baseline, { ref: filed, source: "add-commit" });
+  assert.deepEqual(
+    res.commits.map((c) => c.sha),
+    [fix],
+  );
+});
+
+// QA cycle 2, T372-QA-5, should not merge: a bug filed by renaming another bug's file into a
+// template is a different bug. `--follow` matched the two on content and took bug 1's add.
+test("a bug filed over another bug's file is not that bug: its own add is the baseline", (t) => {
+  const r = makeRepo(t);
+  const other = "docs/bugs/bug.2.other/bug.2.other.md";
+  r.commit("seed", { "src/a.js": "1\n" });
+  r.commit("file bug 1", { [BUG]: bugBody() });
+  r.commit("fix a for bug 1", { "src/a.js": "2\n" });
+  mkdirSync(join(r.dir, "docs/bugs/bug.2.other"), { recursive: true });
+  r.git(["mv", BUG, other]);
+  r.write(other, bugBody().replace("# Bug 1", "# Bug 2"));
+  r.git(["add", "-A"]);
+  r.git(["commit", "-q", "-m", "file bug 2 from bug 1's file"]);
+  const filed2 = r.git(["rev-parse", "HEAD"]);
+  assert.match(
+    r.git(["show", "-M", "--name-status", "--format=", filed2]),
+    /^R\d+\t/,
+    "precondition: git sees this commit as a rename",
+  );
+  const res = answer(r, other);
+  assert.deepEqual(res.baseline, { ref: filed2, source: "add-commit" });
+  assert.equal(res.reason, "unmoved", "bug 1's fix is not bug 2's evidence");
+});
+
+// QA cycle 2, T372-QA-5: a path an earlier bug held lends nothing. The newest add is the baseline.
+test("a bug filed at a path an earlier document held takes its own add", (t) => {
+  const r = makeRepo(t);
+  r.commit("seed", { "src/a.js": "1\n" });
+  r.commit("file the first bug", { [BUG]: bugBody() });
+  r.commit("fix a", { "src/a.js": "2\n" });
+  r.git(["rm", "-q", BUG]);
+  r.git(["commit", "-q", "-m", "remove the first bug"]);
+  const refiled = r.commit("file again at the same path", {
+    [BUG]: bugBody("again"),
+  });
+  const res = answer(r);
+  assert.deepEqual(res.baseline, { ref: refiled, source: "add-commit" });
+  assert.equal(res.reason, "unmoved");
+});
+
+// QA cycle 2, T372-QA-4: a named file is a name, never a pattern. `[id]` is a glob class that also
+// matches `app/i/page.tsx`; the control changes the named file itself.
+test("a named file holding glob characters matches only itself", (t) => {
+  const r = makeRepo(t);
+  const named = "app/[id]/page.tsx";
+  r.commit("seed", { [named]: "1\n", "app/i/page.tsx": "1\n" });
+  r.commit("file the bug", {
+    [BUG]: bugBody().replace("`src/a.js`", "`app/[id]/page.tsx`"),
+  });
+  r.commit("change the look-alike", { "app/i/page.tsx": "2\n" });
+  let res = answer(r);
+  assert.deepEqual(res.files, [named]);
+  assert.equal(
+    res.reason,
+    "unmoved",
+    "app/i/page.tsx is not app/[id]/page.tsx",
+  );
+  const fix = r.commit("change the named file", { [named]: "2\n" });
+  res = answer(r);
+  assert.equal(res.reason, "moved");
+  assert.deepEqual(
+    res.commits.map((c) => [c.sha, c.files]),
+    [[fix, [named]]],
   );
 });
 

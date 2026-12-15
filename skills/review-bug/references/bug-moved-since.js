@@ -10,9 +10,14 @@
  * question first, deterministically: which commits changed the files the bug names since the bug
  * was filed? It never decides the verdict. It lists evidence, and Agent B reads the diffs.
  *
- * Baseline: the commit that added the bug file on <head>. An uncommitted bug (review-bug runs on a
- * freshly written report) falls back to its `created` date, read through bug-doc.js, from local
- * midnight. Named shas in the body are never parsed as a baseline: a sha in a bug report is as
+ * Baseline: the commit that added this bug on <head>. That is the newest add of its path, so a path
+ * an earlier document once held does not lend that document's add. When that add is a rename, it
+ * walks back through the rename only if the source names the same bug (`bug.28`, `task.67.bug.3`,
+ * from bug-doc.js's resolveBugMode); a bug filed from a template that deletes another bug is its
+ * own add, never the deleted bug's. Identity that cannot be shown stops the walk: a later baseline
+ * lists fewer commits, and the static read still runs. A bug that is not in <head>'s tree, being
+ * uncommitted (review-bug runs on a freshly written report), falls back to its `created` date, read
+ * through bug-doc.js, from local midnight. Named shas in the body are never parsed as a baseline: a sha in a bug report is as
  * likely to be the fix or a reference as the baseline.
  *
  * Named files: every backticked token in the body that, with a trailing `:N` or `:N-M` line anchor
@@ -46,6 +51,7 @@ const {
   splitFrontmatter,
   parseBugHeaderBlock,
   readBugFields,
+  resolveBugMode,
 } = require("./bug-doc.js");
 
 const EXIT = {
@@ -60,10 +66,16 @@ const EXIT = {
 
 class GitError extends Error {}
 
+// Every path this engine hands git is a file name, never a pattern. Without literal pathspecs a
+// named `app/[id]/page.tsx` also matches `app/i/page.tsx`, and a commit to the unrelated file reads
+// as `moved` (QA cycle 2, T372-QA-4). Set once here, so no call can be added without it.
+const GIT_ENV = { ...process.env, GIT_LITERAL_PATHSPECS: "1" };
+
 function git(args, cwd) {
   try {
     return execFileSync("git", args, {
       cwd,
+      env: GIT_ENV,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
       maxBuffer: 256 * 1024 * 1024,
@@ -122,6 +134,83 @@ function namedFiles(body, tracked, bugRel) {
 
 const DATE = /^(\d{4}-\d{2}-\d{2})(?![\d-])/;
 
+const MAX_RENAME_HOPS = 32;
+
+// The bug's identity, from its filename: `bug.28`, `task.67.bug.3`, `story.1.2.3.bug.4`. Null when
+// the name matches no bug pattern, which stops a rename walk rather than guessing.
+function bugIdOf(rel) {
+  const m = resolveBugMode(rel);
+  return m.mode === "unknown" ? null : m.bugId;
+}
+
+// The commit that added this bug on <head>, or null when <head>'s tree does not hold it.
+//
+// Not `git log --follow`: it decides a rename by content similarity, so a bug filed by renaming a
+// deleted bug into a template (similar text, a different bug) took the deleted bug's add as its
+// own (QA cycle 2, T372-QA-5). Instead: the NEWEST add of the path (a path an older document once
+// held does not lend its add), then back through a rename only when its source names the same bug.
+// Any doubt stops the walk at the later commit, which narrows the range and never widens it.
+function addCommitOf(top, head, bugRel) {
+  try {
+    git(["cat-file", "-e", `${head}:${bugRel}`], top);
+  } catch {
+    return null; // not committed at <head>: an uncommitted report, or a path reused in the tree
+  }
+  const id = bugIdOf(bugRel);
+  let rel = bugRel;
+  let rev = head;
+  let found = null;
+  for (let hop = 0; hop <= MAX_RENAME_HOPS; hop++) {
+    const sha = git(
+      [
+        "log",
+        rev,
+        "--no-renames",
+        "--diff-filter=A",
+        "--format=%H",
+        "-1",
+        "--",
+        rel,
+      ],
+      top,
+    ).trim();
+    if (!sha) return found;
+    found = sha;
+    if (!id || hop === MAX_RENAME_HOPS) return found;
+    const fields = git(
+      [
+        "diff-tree",
+        "-z",
+        "-M",
+        "-r",
+        "--root",
+        "--no-commit-id",
+        "--name-status",
+        sha,
+      ],
+      top,
+    ).split("\0");
+    let from = null;
+    for (let i = 0; i < fields.length;) {
+      const status = fields[i];
+      if (!status) break;
+      if (/^[RC]/.test(status)) {
+        if (status[0] === "R" && fields[i + 2] === rel) from = fields[i + 1];
+        i += 3;
+      } else i += 2;
+    }
+    if (!from || bugIdOf(from) !== id) return found;
+    try {
+      git(["rev-parse", "--verify", "--quiet", `${sha}^`], top);
+    } catch {
+      return found;
+    }
+    rel = from;
+    rev = `${sha}^`;
+  }
+  return found;
+}
+
 function run(argv) {
   const parsed = parseArgs(argv);
   const base = { baseline: null, files: [], commits: [] };
@@ -178,18 +267,10 @@ function run(argv) {
     if (files.length === 0)
       return { reason: "no-files", exitCode: 0, ...base, file: bugRel };
 
-    // Baseline: the add commit on <head> (last line = the earliest add), else `created`.
-    // `--follow`: without it a bug moved after filing reads its rename as the add, and a fix
-    // made between filing and the move falls before the baseline (QA cycle 1, T372-QA-2).
-    const adds = git(
-      ["log", head, "--follow", "--diff-filter=A", "--format=%H", "--", bugRel],
-      top,
-    )
-      .split("\n")
-      .filter(Boolean);
+    // Baseline: this bug's add commit on <head>, else `created` (see addCommitOf).
+    const add = addCommitOf(top, head, bugRel);
     let baseline;
-    if (adds.length)
-      baseline = { ref: adds[adds.length - 1], source: "add-commit" };
+    if (add) baseline = { ref: add, source: "add-commit" };
     else {
       const created = readBugFields(
         frontmatter,

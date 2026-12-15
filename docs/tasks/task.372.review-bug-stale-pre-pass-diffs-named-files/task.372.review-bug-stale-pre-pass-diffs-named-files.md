@@ -283,24 +283,24 @@ None.
 
 ## QA Testing Results
 
-**QA Status**: PASS
+**QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-15
-**Quality Score**: 100/100
-**Gate Decision**: PASS
+**Quality Score**: 80/100
+**Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.372.qa.1.review-bug-stale-pre-pass-diffs-named-files.md](./task.372.qa.1.review-bug-stale-pre-pass-diffs-named-files.md)
-- **Gate File**: [task.372.gate.1.review-bug-stale-pre-pass-diffs-named-files.yml](./task.372.gate.1.review-bug-stale-pre-pass-diffs-named-files.yml)
+- **Full Report**: [task.372.qa.2.review-bug-stale-pre-pass-diffs-named-files.md](./task.372.qa.2.review-bug-stale-pre-pass-diffs-named-files.md)
+- **Gate File**: [task.372.gate.2.review-bug-stale-pre-pass-diffs-named-files.yml](./task.372.gate.2.review-bug-stale-pre-pass-diffs-named-files.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 28 (unit + wiring); LAN fast gate 9955 (9952 pass, 0 fail, 3 skipped)
+- **Tests Executed**: 31 (unit + wiring); LAN fast gate 9958 (9955 pass, 0 fail, 3 skipped)
 - **Phases Verified**: 12/12
 - **Critical Issues**: 0
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-No critical issues. Three open LOW entries for the fix cycle: T372-QA-1 (non-ASCII named file listed with `files: []`), T372-QA-2 (renamed bug file takes the rename as its baseline), T372-QA-3 (`--head @{-1}` accepted by the security probe).
+Cycle 1's fixes (T372-QA-1..3) hold. The refute pass found two MEDIUM defects in `bug-moved-since.js`, both reproduced: T372-QA-4 (named files reach git as pathspecs, so glob characters match unrelated files) and T372-QA-5 (the `--follow` add lookup can take another document's add commit).
 
 ## Change Log
 
@@ -314,6 +314,8 @@ No critical issues. Three open LOW entries for the fix cycle: T372-QA-1 (non-ASC
 | 2026-12-15 |         | Implemented — 9 files (2 new engine/test, 2 bundled copies), 18 tests; status → ready-for-review | develop |
 | 2026-12-15 |         | QA gate PASS (100/100) — 3 open LOW findings | qa-task |
 | 2026-12-15 |         | QA findings fixed (T372-QA-1..3: diff-tree `-z`, add commit with `--follow`, `--head` refuses `@{`) — 3 tests added, 1 iteration | qa-fix |
+| 2026-12-15 |         | QA gate CONCERNS (80/100) — 2 MEDIUM findings | qa-task |
+| 2026-12-15 |         | QA findings fixed (T372-QA-4: literal pathspecs; T372-QA-5: add commit by bug identity, not `--follow`) — 4 tests added, 1 iteration | qa-fix |
 
 <!-- change-log-end -->
 

@@ -12,8 +12,11 @@ All notable changes to this project will be documented in this file. Format foll
   tokens that, with any `:N` anchor removed, equal a tracked file; directories, globs and `.` never
   match. It answers `moved`, `unmoved` or `no-files` (exit 0), or `no-baseline`, `shallow` or
   `git-failed` (exit 1). A shallow clone is refused, because git names the shallow boundary as the
-  add commit there and exits 0. The add commit is found with `--follow`, so a bug moved after filing
-  keeps its filing commit. `--head` refuses a reflog selector (`@{…}`), whose commit depends on the
+  add commit there and exits 0. The add commit is the newest add of the bug's path, traced back
+  through a rename only when the old name carries the same bug id: a bug moved after filing keeps its
+  filing commit, and a bug filed over another bug's file or at a reused path does not take that
+  document's add. Named files reach git as literal paths, so `app/[id]/page.tsx` never matches
+  `app/i/page.tsx`. `--head` refuses a reflog selector (`@{…}`), whose commit depends on the
   local checkout.
 
 ### Fixed
