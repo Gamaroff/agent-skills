@@ -246,6 +246,33 @@ None.
 
 **Deferred Work**: none.
 
+**QA fix cycle 1** (gate 1):
+
+- T371-QA-2 is fixed. The local `real()` helper is replaced by the module's `realpathSafe`, which resolves a missing path through its deepest existing ancestor, so a missing cases file under a symlinked root stays relative. The T370-CR-4 test gains two missing-file assertions: one for an existing directory and one for a directory that does not exist. Mutation proof: with a `realpathSync`-or-unresolved fallback put back, that test fails. After the restore, `cmp` against the snapshot prints nothing and 25/25 pass.
+- T371-QA-1 is left open. Criterion #4 needs the owner's approval or the reviewed wording restored, and qa-fix may not edit a criterion.
+
+## QA Testing Results
+
+**QA Status**: CONCERNS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-15
+**Quality Score**: 90/100
+**Gate Decision**: CONCERNS
+
+### QA Report
+- **Full Report**: [task.371.qa.1.task-370-probe-follow-ups.md](./task.371.qa.1.task-370-probe-follow-ups.md)
+- **Gate File**: [task.371.gate.1.task-370-probe-follow-ups.yml](./task.371.gate.1.task-370-probe-follow-ups.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 25
+- **Phases Verified**: 3/3
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+- T371-QA-1 (medium): criterion #4 was reworded at develop without an approver. The owner approves it or restores it.
+- T371-QA-2 (low): a missing cases file under a symlinked root is recorded absolute. The fix is `realpathSafe`.
+
 <!-- change-log-start -->
 ## Change Log
 
@@ -256,6 +283,8 @@ None.
 | 2026-12-15 | 1.1     | Review passed (8/10) — added the CR-4 mixed-spelling test calls, stated the one record shape that changes (in-repo symlink to an outside file), named the second stale comment | review-task |
 | 2026-12-15 |         | Status → ready-for-development | review-task |
 | 2026-12-15 |         | Implemented — 4 source files (+6 bundled copies), 1 new test; §3.3 criterion wording corrected (`declined` is a count) | develop |
+| 2026-12-15 |         | QA gate CONCERNS (90/100) — 2 findings | qa-task |
+| 2026-12-15 |         | QA findings fixed — cycle 1, 1 of 2 findings (T371-QA-1 is the owner's) | qa-fix |
 <!-- change-log-end -->
 
 ---

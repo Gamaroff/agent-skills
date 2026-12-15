@@ -1,0 +1,74 @@
+schema: 2
+task: 'task.371.task-370-probe-follow-ups'
+task_title: 'Task 370 probe follow-ups — real-path containment and §3.3 run counts'
+gate: CONCERNS
+status_reason: 'The fix and its test hold (mutation-proven), but success criterion #4 was reworded at develop without an approver, and the new real-path fallback records a missing cases file under a symlinked root as absolute where the base kept it relative.'
+reviewer: 'QA Engineer'
+head: 'ed6ee8f90964fa8e12e4c3777ebf1f7094afe918'
+updated: '2026-12-15T05:35:30Z'
+
+top_issues:
+  - id: 'T371-QA-1'
+    severity: medium
+    file: 'docs/tasks/task.371.task-370-probe-follow-ups/task.371.task-370-probe-follow-ups.md'
+    finding: 'Success criterion #4 was reworded after review (at develop: "declined lists the cases" became "executed and declined count (case, shell) runs; declined_cases lists each declined run") with no approver; criteria-drift.js reports it reworded, approved false, and /finalise fails an unapproved edit.'
+    suggested_action: 'The owner adds "approved by <name>" to criterion #4 (the reason is in the Dev Agent Record), or restores the reviewed wording; QA and qa-fix must not approve it.'
+    suggested_owner: po
+    status: open
+  - id: 'T371-QA-2'
+    severity: low
+    file: 'shared/resources/security-probe.mjs'
+    finding: 'origin: code-review CR-1, reproduced by QA. casesSourceFor falls back to resolve() for a path that does not exist, so a missing cases file under a symlinked repoRoot is recorded absolute (HEAD: <tmp>/link/t/missing.json) where the base recorded t/missing.json; control (an existing file) is t/x.json on both.'
+    suggested_action: 'Replace the local real() closure with the module''s realpathSafe (security-probe.mjs:1500), which resolves the deepest existing ancestor, and add the missing-file case to the T370-CR-4 test.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 90
+
+evidence:
+  tests_reviewed: 25
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [1]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: false
+    boundary_signals: []
+    notes: 'boundary: false. Candidates named: casesSourceFor (chooses how a cases-file path is recorded; its answer prevents no action) and isWithin (unchanged by this diff). No accept/reject predicate is added.'
+  performance:
+    status: PASS
+    notes: 'Two realpathSync calls per run that records a cases file; negligible.'
+  reliability:
+    status: PASS
+    notes: 'realpath failures fall back to resolve(); T371-QA-2 is the one edge case that fallback gets wrong.'
+  maintainability:
+    status: PASS
+    notes: 'JSDoc, rule text and CHANGELOG updated; two stale test comments corrected.'
+
+criteria_drift:
+  reason: drift
+  base: reviewed-blob
+  changed:
+    - id: '#4'
+      kind: reworded
+      approved: false
+
+recommendations:
+  immediate:
+    - action: 'Owner approval (or restoration) of the reworded criterion #4'
+      refs: ['docs/tasks/task.371.task-370-probe-follow-ups/task.371.task-370-probe-follow-ups.md']
+  future: []
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['criterion #4 approved or restored']

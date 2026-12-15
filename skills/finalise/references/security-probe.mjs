@@ -5113,26 +5113,22 @@ export const CLOSED_ALLOW_LIST_RULE =
  * it: relative to `repoRoot` when the file is inside it, else absolute. The
  * caller's string is never recorded as given, so a relative path always means
  * a file inside the repository (T370-CR-2). Inside is decided on real paths
- * (each falls back to `resolve` when it does not exist), so a symlinked
+ * (`realpathSafe`, which resolves a path that does not exist through its
+ * deepest existing ancestor — T371-QA-2), so a symlinked
  * spelling of the root still contains its own files, and an in-repo symlink to
  * a file outside the repository is outside and recorded absolute (T370-CR-4).
  */
 export function casesSourceFor({ sink, casesFile, bytes, cases, repoRoot }) {
   if (typeof casesFile === "string" && casesFile !== "") {
-    const real = (p) => {
-      try {
-        return realpathSync(p);
-      } catch {
-        return resolve(p);
-      }
-    };
     const file = resolve(casesFile);
     let path = file;
     if (typeof repoRoot === "string" && repoRoot !== "") {
       // Real paths, so a symlinked spelling of the root still contains its own
       // files, and an in-repo link to an outside file is outside (T370-CR-4).
-      const root = real(repoRoot);
-      const target = real(file);
+      // realpathSafe resolves the deepest existing ancestor, so a file that
+      // does not exist under a symlinked root is still inside it (T371-QA-2).
+      const root = realpathSafe(resolve(repoRoot));
+      const target = realpathSafe(file);
       // isWithin, never a bare startsWith("..") — an in-tree `..name/`
       // directory is inside the root and keeps its relative path (T370-CR-1).
       if (target !== root && isWithin(root, target))

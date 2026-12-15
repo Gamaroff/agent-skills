@@ -11309,6 +11309,17 @@ test("cases source: containment is decided on real paths, so a symlinked root ke
     assert.equal(at(join(real, "t", "x.json"), link), rel);
     assert.equal(at(join(link, "t", "x.json"), real), rel);
     assert.equal(at(join(real, "t", "x.json"), real), rel);
+    // A file that does not exist is resolved through its deepest existing
+    // ancestor, so under a symlinked root it is still inside — in an existing
+    // directory and in one that does not exist either (T371-QA-2).
+    assert.equal(
+      at(join(link, "t", "missing.json"), link),
+      join("t", "missing.json"),
+    );
+    assert.equal(
+      at(join(link, "u", "v", "missing.json"), real),
+      join("u", "v", "missing.json"),
+    );
     // The bytes behind an in-repo link to an outside file live outside the
     // repository, so the record says so with the path as resolved, absolute.
     const viaLink = at(join(real, "t", "y.json"), real);
