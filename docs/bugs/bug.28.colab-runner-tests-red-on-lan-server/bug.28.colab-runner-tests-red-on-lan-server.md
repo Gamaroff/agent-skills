@@ -1,6 +1,6 @@
 ---
 type: bug
-status: in-progress
+status: closed
 severity: 'Major'
 priority: 'Medium'
 created: '2026-12-14'
@@ -12,7 +12,7 @@ github_issue: 1080
 **Bug ID**: bug.28.colab-runner-tests-red-on-lan-server
 **Related**: None — cross-cutting bug (no single owner)
 **GitHub**: [#1080](https://github.com/Gamaroff/agent-skills/issues/1080)
-**Status**: 🔄 In Progress
+**Status**: ✅ Closed
 **Priority**: Medium
 **Severity**: Major
 **Created**: 2026-12-14
@@ -91,9 +91,18 @@ github_issue: 1080
 | 2026-12-14 | New    | qa-fix     | Filed from task 365 QA cycle 1 (owner agreed) |
 | 2026-12-15 | New | ensure-bug-github-issue | GitHub issue created (#1080) |
 | 2026-12-15 | In Progress | develop-bug | Not reproduced: already fixed by aa7fcba67 (task 369); pipeline halted at Step 3 |
+| 2026-12-15 | Closed | owner (via develop-next) | Closed as fixed by task 369 (`aa7fcba67`, PR #1074); no code change on this branch |
 
 ---
 
 ## Resolution Summary
 
-[Will be completed when bug is closed]
+**Final Status**: ✅ Closed — fixed elsewhere (task 369), not by this bug's pipeline.
+
+**Total Iterations**: 1 (investigation only; no fix written).
+
+**Time to Resolution**: filed 2026-12-14, closed 2026-12-15.
+
+**Final Fix Details**: commit `aa7fcba67` (task 369 qa-fix cycle 4, PR #1074, merged as `a8d31a3de` on 2026-12-14 22:14 +0200) replaced the hard-coded `agent-skills` slug in both tests with `PROJECT_SLUG`, derived from the runner's own sanitiser. Verified on 2026-12-15: `tests/test-colab-runner.test.js` 62/62 in the server's CI-parity container; task 371's full server gate 9,934 pass, 0 fail.
+
+**Lessons Learned**: a bug filed from a QA run can be fixed by a parallel branch before anyone picks it up. Before working a bug, diff its named files from the commit it was filed against to `develop` (observation #254).
