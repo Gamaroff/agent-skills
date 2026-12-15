@@ -21,6 +21,13 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Fixed
 
+- **The variable-command spawn guard reads template-literal commands and one options argument
+  (task 362).** T358-CR-9: a template with an interpolation (`ls ${dir}`) is now a variable command,
+  so the two unbounded `execSync` listings in `jira-sync-card-summary.test.mjs` were found and bounded;
+  a `git` template stays the direct-call scan's. T358-CR-10: a call with two object-literal arguments
+  reads as unbounded and not exempt, in both scans, since Node ignores every argument after the
+  options. The stdio calibration cases now each fail under the old text match, and `numericNames`
+  strips comments once per source.
 - **A probe record kept an in-repo cases file absolute when the repository root was a symlink
   (task 371).** T370-CR-4: `casesSourceFor` in `security-probe.mjs` compared the resolved file and root as
   text, so a root spelled through a symlink did not contain its own files. Containment is now decided

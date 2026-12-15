@@ -26,10 +26,14 @@
 //      the check is on what the call does, not on what it runs; wrappers call bounded-spawn.js,
 //      whose bound is defined once. Calibrated on the pre-bug-26 `makeExec` before it is trusted.
 //
+//      A template literal with an interpolation (`ls ${dir}`) is a non-literal command too (task
+//      362); one that starts with `git ` stays the direct-call scan's, so one call meets one scan.
+//
 // NOT covered: async `exec` / `execFile` (they buffer too, but are a different call shape), a
 // caller of an injected `exec("git", …)` (held by the injected default and its bounded options
-// constant, `EXEC_OPTS` / `GIT_EXEC_OPTS`), and a literal command other than "git" (for example
-// `execFileSync("gh", …)`), which neither scan reads.
+// constant, `EXEC_OPTS` / `GIT_EXEC_OPTS`), and a literal command other than "git" — a string
+// literal (`execFileSync("gh", …)`) or a template with no interpolation (`ls docs`) — which
+// neither scan reads.
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -434,9 +438,46 @@ test("every git call in a tracked script sets maxBuffer, or runs a bounded subco
 
 // ── 3. the variable-command guard (task 358) ────────────────────────────────
 
-/** A sync spawn whose first argument is not a string literal; group 2 is how the command is spelled. */
+/**
+ * A sync spawn whose first argument is not a string literal; group 2 is how the command is spelled.
+ * A template literal is matched too, except one that starts with `git ` (the direct-call scan's,
+ * as a "git" string literal is); `variableSpawnMatches` then keeps a template only when it holds an
+ * interpolation, since a template without one is a literal command (task 362, T358-CR-9).
+ */
 const VARIABLE_SPAWN =
-  /\b(execFileSync|spawnSync|execSync)\(\s*(?!["'`])([^\s,)]+)/;
+  /\b(execFileSync|spawnSync|execSync)\(\s*(?!["']|`git\s)([^\s,)]+)/;
+
+/**
+ * True when the template literal whose opening backtick is at `at` holds an interpolation before it
+ * closes. The first `${` decides, so a template nested inside an interpolation cannot end the read
+ * early; an escaped `\${` is text. A template the text never closes is unreadable and reads as
+ * variable, as every ambiguous shape here reads toward red.
+ */
+function templateHasInterpolation(src, at) {
+  for (let i = at + 1; i < src.length; i++) {
+    if (src[i] === "\\") {
+      i++;
+      continue;
+    }
+    if (src[i] === "`") return false;
+    if (src[i] === "$" && src[i + 1] === "{") return true;
+  }
+  return true;
+}
+
+/** Every variable-command sync spawn match in `src`: not on a comment line, and a template only with an interpolation. */
+function variableSpawnMatches(src) {
+  const out = [];
+  const g = new RegExp(VARIABLE_SPAWN.source, "g");
+  let m;
+  while ((m = g.exec(src))) {
+    if (onCommentLine(src, m.index)) continue;
+    const at = m.index + m[0].length - m[2].length;
+    if (src[at] === "`" && !templateHasInterpolation(src, at)) continue;
+    out.push(m);
+  }
+  return out;
+}
 
 /** Command spellings exempt by category, each with its reason. */
 const EXEMPT_COMMANDS = [
@@ -471,11 +512,7 @@ const HELPER = "shared/resources/bounded-spawn.js";
 
 /** How many variable-command sync spawns the scanner recognises in `src`, bounded or not. */
 export function variableSpawnCount(src) {
-  const g = new RegExp(VARIABLE_SPAWN.source, "g");
-  let n = 0;
-  let m;
-  while ((m = g.exec(src))) if (!onCommentLine(src, m.index)) n++;
-  return n;
+  return variableSpawnMatches(src).length;
 }
 
 /**
@@ -627,8 +664,9 @@ function numericNames(src) {
   const names = new Map();
   const poisoned = new Set();
   const g = /\bconst\s+([A-Z][A-Z0-9_]*)\s*=\s*([^;\n]+)/g;
+  const code = stripComments(src); // once per source, not once per match (CR-2, gate 4)
   let m;
-  while ((m = g.exec(stripComments(src)))) {
+  while ((m = g.exec(code))) {
     const v = evalBound(m[2], names);
     if (v !== null && !poisoned.has(m[1])) names.set(m[1], v);
     else {
@@ -671,10 +709,15 @@ function lastOptionValues(call, key) {
   const inner = code.slice(code.indexOf("(") + 1, code.lastIndexOf(")"));
   const named = new RegExp(`^(?:${key}|"${key}"|'${key}')\\s*(?::|$)`);
   const plain = /^(?:[A-Za-z_$][\w$]*|"[^"]*"|'[^']*')\s*(?::|$)/;
+  // Node reads ONE options argument and ignores any after it, and `execFileSync(file, options)` may
+  // leave `args` out, so the position is not fixed. A call with two object-literal arguments is
+  // ambiguous and contributes nothing, so it reads as unbounded and not exempt (task 362, T358-CR-10).
+  const objects = splitTopLevel(inner)
+    .map((arg) => arg.trim())
+    .filter((text) => text.startsWith("{") && text.endsWith("}"));
+  if (objects.length > 1) return [];
   const values = [];
-  for (const arg of splitTopLevel(inner)) {
-    const text = arg.trim();
-    if (!text.startsWith("{") || !text.endsWith("}")) continue;
+  for (const text of objects) {
     const props = splitTopLevel(text.slice(1, -1))
       .map((p) => p.trim())
       .filter(Boolean);
@@ -701,10 +744,7 @@ function ignoresStdio(call) {
 /** Every variable-command sync spawn in `src` that can buffer without bound: `[{ line, command, call }]`. */
 export function unboundedVariableSpawns(src, exempt = EXEMPT_COMMANDS) {
   const found = [];
-  const g = new RegExp(VARIABLE_SPAWN.source, "g");
-  let m;
-  while ((m = g.exec(src))) {
-    if (onCommentLine(src, m.index)) continue;
+  for (const m of variableSpawnMatches(src)) {
     const command = m[2];
     if (exempt.some(([re]) => re.test(command))) continue;
     const call = callText(src, m.index + m[0].indexOf("("));
@@ -924,14 +964,16 @@ test("variable-spawn calibration: the scanner flags the pre-bug-26 makeExec and 
     1,
     "an stdio array still pipes stdout",
   );
-  // T358-CR-8: the exemption reads the options object, so a later spread, a later duplicate key and
-  // a comment can no longer reach it. Each of the three was accepted by the text match.
+  // T358-CR-8: the exemption reads the options object, so a later spread, a later duplicate key, a
+  // comment, a computed key and a shorthand can no longer reach it. Each case is one the old text
+  // match (/\bstdio\s*:\s*["']ignore["']/) accepted, so each turns red if that match comes back
+  // (task 362: the computed-key and shorthand cases were rewritten to discriminate).
   for (const [call, why] of [
     [`{ stdio: "ignore", ...opts }`, "a spread after stdio can set it again"],
     [`{ stdio: "ignore", stdio: "pipe" }`, "the later stdio key wins"],
     [`{ /* stdio: "ignore" */ cwd }`, "a comment is not an option"],
-    [`{ "stdio": "ignore", ["stdio"]: "pipe" }`, "a computed key after it"],
-    [`{ stdio }`, "shorthand names no value"],
+    [`{ stdio: "ignore", ["stdio"]: "pipe" }`, "a computed key after it"],
+    [`{ stdio, /* stdio: "ignore" */ cwd }`, "shorthand names no value"],
   ]) {
     assert.equal(
       unboundedVariableSpawns(`spawnSync(cmd, args, ${call});`).length,
@@ -952,6 +994,125 @@ test("variable-spawn calibration: the scanner flags the pre-bug-26 makeExec and 
       why,
     );
   }
+});
+
+// Task 362, T358-CR-9: a template literal with an interpolation is a variable command. Before task
+// 362 the variable scan skipped every backtick, and the direct-call scan reads only a template that
+// starts with `git `, so `ls ${dir}` was read by neither.
+test("variable-spawn calibration: a template literal with an interpolation is a variable command", () => {
+  const flagged = "execSync(`ls ${dir}/docs`, { encoding: 'utf8' });";
+  assert.equal(
+    unboundedVariableSpawns(flagged).length,
+    1,
+    "a template with an interpolation and no bound",
+  );
+  assert.equal(
+    variableSpawnCount(flagged),
+    1,
+    "the count sees the template too",
+  );
+  const bounded =
+    "execSync(`ls ${dir}/docs`, { encoding: 'utf8', maxBuffer: 1 << 28 });";
+  assert.equal(
+    unboundedVariableSpawns(bounded).length,
+    0,
+    "the same call with a literal bound",
+  );
+  const nested = "execSync(`find ${`${root}/docs`}`, { encoding: 'utf8' });";
+  assert.equal(
+    unboundedVariableSpawns(nested).length,
+    1,
+    "a nested template inside the interpolation does not end the read early",
+  );
+  const leading = "spawnSync(`${bin}`, args, { encoding: 'utf8' });";
+  assert.equal(
+    unboundedVariableSpawns(leading).length,
+    1,
+    "an interpolation at the very start",
+  );
+  const unterminated = "execSync(`ls ";
+  assert.equal(
+    unboundedVariableSpawns(unterminated).length,
+    1,
+    "a template the text does not close reads as variable",
+  );
+  // The controls: a template with no interpolation is a literal command, and a `git` template is
+  // the direct-call scan's, as a "git" string literal already is. One call is judged by one scan.
+  const literal = "execSync(`ls docs`, { encoding: 'utf8' });";
+  assert.equal(
+    unboundedVariableSpawns(literal).length,
+    0,
+    "a template with no interpolation is a literal command",
+  );
+  const escaped = "execSync(`echo \\${HOME}`, { encoding: 'utf8' });";
+  assert.equal(
+    unboundedVariableSpawns(escaped).length,
+    0,
+    "an escaped \\${ is not an interpolation",
+  );
+  const gitTemplate = "execSync(`git log ${x}`, { encoding: 'utf8' });";
+  assert.equal(
+    unboundedVariableSpawns(gitTemplate).length,
+    0,
+    "a git template is left to the direct-call scan",
+  );
+  assert.equal(
+    unboundedGitCalls(gitTemplate).length,
+    1,
+    "and the direct-call scan flags it",
+  );
+});
+
+// Task 362, T358-CR-10: Node reads one options argument and ignores any after it, so an option in a
+// later object literal is no bound and no exemption. Neither scan guesses which object is the
+// options: a call with two object-literal arguments reads as unbounded.
+test("options calibration: an option in a second object-literal argument is not read", () => {
+  assert.equal(
+    unboundedVariableSpawns(
+      `spawnSync(cmd, args, { encoding: "utf8" }, { maxBuffer: 1 << 28 });`,
+    ).length,
+    1,
+    "the bound sits in an argument Node ignores",
+  );
+  assert.equal(
+    unboundedVariableSpawns(
+      `spawnSync(cmd, args, { encoding: "utf8" }, { stdio: "ignore" });`,
+    ).length,
+    1,
+    "the exemption sits in an argument Node ignores",
+  );
+  assert.equal(
+    unboundedGitCalls(
+      `execFileSync("git", ["ls-files"], { cwd }, { maxBuffer: 1 << 28 });`,
+    ).length,
+    1,
+    "the direct-call scan reads the bound through the same reader",
+  );
+  // The controls: one options object, with the bound or the exemption, whatever precedes it.
+  for (const [call, why] of [
+    [
+      `spawnSync(cmd, args, { maxBuffer: 1 << 28 });`,
+      "one options object, bounded",
+    ],
+    [`execFileSync(file, { maxBuffer: 1 << 28 });`, "args left out"],
+    [
+      `spawnSync(cmd, [a, { b }], { stdio: "ignore" });`,
+      "an object inside the args array",
+    ],
+    [
+      `spawnSync(cmd, mk({ x }), { maxBuffer: 1 << 28 });`,
+      "an object inside a nested call",
+    ],
+  ]) {
+    assert.equal(unboundedVariableSpawns(call).length, 0, why);
+  }
+  assert.equal(
+    unboundedGitCalls(
+      `execFileSync("git", ["ls-files"], { cwd, maxBuffer: 1 << 28 });`,
+    ).length,
+    0,
+    "the direct-call control",
+  );
 });
 
 test("variable-spawn calibration: the exempt categories pass only through EXEMPT_COMMANDS", () => {
