@@ -1,0 +1,253 @@
+---
+id: task.371
+title: "Close the low findings carried from task 370"
+type: task
+description: "Record an in-repo cases file as repo-relative when the repository root is reached through a symlink, and say in probe-boundary-rule.md §3.3 that a control's executed counts (case, shell) runs."
+tags: [security-probe, probe-boundary-rule, qa-task, finalise]
+category: testing
+status: planned
+priority: Low
+created: 2026-12-15
+updated: 2026-12-15
+assignee:
+estimated_effort_hours: 2
+---
+
+# Close the low findings carried from task 370
+
+**Status:** Planned
+
+---
+
+## 1. Overview
+
+**Description**: Task 370 (PR #1077) carried two low findings out of its QA cycle 3 gate. This task fixes both, plus one test-comment cleanup from the same gate.
+
+**Scope**: `casesSourceFor` in `shared/resources/security-probe.mjs`, its test, and one paragraph of `shared/resources/probe-boundary-rule.md` §3.3. Bundled copies are regenerated.
+
+**Key deliverables**:
+
+- T370-CR-4: an in-repo cases file is recorded as a repo-relative path when `repoRoot` is a symlinked spelling of the repository.
+- T370-CR-5: §3.3 says that a control's `executed` counts (case, shell) runs, not cases.
+- Gate 3 advisory cleanup: the test comments that still describe the pre-cycle-2 behaviour say what the code does now.
+
+**Expected outcome**: a run record's `cases_source.path` is relative for every cases file inside the repository, however the root is spelled. A reader of §3.3 no longer compares `executed` with `cases_source.count` one to one.
+
+## 2. Motivation
+
+### Current Problems
+
+- **CR-4.** `casesSourceFor` (`shared/resources/security-probe.mjs:5116`, `export function casesSourceFor`) compares `resolve(casesFile)` with `resolve(repoRoot)` by text (`isWithin`). `resolve` builds on the process's physical cwd. When `repoRoot` is a symlinked spelling of the same directory, the text check fails and the file is recorded with an absolute path. Reproduced on 2026-12-15 from a scratch tree (`real/t/x.json`, `link -> real`, cwd `real`): `repoRoot: link` gives `/…/real/t/x.json`; `repoRoot: real` gives `t/x.json`.
+- **CR-5.** §3.3 (`shared/resources/probe-boundary-rule.md:179`, "`executed` and `declined` say how many of them ran") reads as if `executed` counts cases. For a shell form it counts (case, shell) runs: task 370's agent-names run held 46 cases and executed 92 (bash and zsh). The rule already says so elsewhere (`probe-boundary-rule.md:357`, "each (case, shell) run is one executed probe"), but not where a reader compares the two numbers.
+- **Cleanup.** Test comments at `shared/resources/tests/security-probe.test.mjs:11242` ("A file outside the repository root keeps the path it was given") describe the behaviour before T370-CR-2. The code now records an outside path resolved and absolute.
+
+### Benefits of the change
+
+- A record's relative path always means "inside the repository", for any spelling of the root, so `/finalise` can re-run the cases QA ran.
+- Reviewers read coverage correctly for shell-form controls.
+
+## 3. Technical Background
+
+### Current Architecture
+
+`casesSourceFor` resolves the file and the root with `resolve`, then calls `isWithin(root, file)` (imported from `qa-execute-snippets.mjs`, `security-probe.mjs:399`). `realpathSync` is already imported (`security-probe.mjs:373`) and used for containment elsewhere (`security-probe.mjs:2448`, `if (!isWithin(root, realpathSync(abs)))`).
+
+The shipped call sites pass `$(git rev-parse --show-toplevel)`, which is physical, so they are not affected today. The defect shows only for a caller that passes a symlinked root.
+
+### Target Architecture
+
+- Containment is decided on real paths: `realpathSync` of the root and of the file, each falling back to `resolve` when `realpathSync` throws (a path that does not exist). The relative path is computed between the two real paths.
+- A path outside the repository is still recorded as `resolve(casesFile)`, absolute, as today.
+- A symlink inside the repository whose target is outside it is **outside**: the bytes that ran live outside the repository, so the record says so with an absolute path.
+
+### Important Clarifications
+
+- No existing function in `security-probe.mjs` normalises a cases path. This change extends `casesSourceFor`; it adds no second mechanism.
+- The existing tests use paths that do not exist (`join(dir, "repo")`). The `resolve` fallback keeps their results unchanged.
+
+## 4. Scope
+
+### In Scope
+
+- ✅ `casesSourceFor` containment on real paths, with tests in both directions.
+- ✅ One or two sentences in §3.3 about `executed` and `declined`.
+- ✅ Rewording the stale test comments.
+- ✅ `npm run bundle` and a CHANGELOG line.
+
+### Out of Scope
+
+- ❌ Changing `executed` or `declined` themselves. Only the wording changes.
+- ❌ Other path-recording sites in the engine. CR-4 names `casesSourceFor` only.
+
+## 5. Breaking Changes
+
+None. Records written by the shipped call sites are unchanged, because those call sites already pass a physical root.
+
+## 6. Implementation Plan
+
+> Detailed implementation guide: [task.371.plan.task-370-probe-follow-ups.md](task.371.plan.task-370-probe-follow-ups.md)
+
+### Phase 1: Real-path containment in `casesSourceFor` (T370-CR-4)
+
+**Risk**: Low
+
+- [ ] Add a local `real(p)` helper: `realpathSync(p)`, falling back to `resolve(p)` when it throws
+- [ ] Decide containment and the relative path on `real(root)` and `real(file)`
+- [ ] Keep `resolve(casesFile)` as the recorded path when the file is outside
+- [ ] Update the JSDoc above `casesSourceFor`
+
+### Phase 2: §3.3 wording (T370-CR-5)
+
+**Risk**: Low
+
+- [ ] Say that `executed` counts (case, shell) runs, which is `count` times the shells for a shell form, and that `declined` lists the cases that did not run
+
+### Phase 3: Tests, cleanup and bundle
+
+**Risk**: Low
+
+- [ ] Test: symlinked root, in-repo file → relative path
+- [ ] Test: in-repo symlink to an outside file → absolute path
+- [ ] Mutation proof: put the `resolve`-only comparison back and confirm the symlinked-root test goes red
+- [ ] Reword the stale comments in the existing test
+- [ ] `npm run bundle`; CHANGELOG entry under `[Unreleased]`
+
+## 7. Files Summary
+
+### Files to Modify (Core Implementation)
+
+1. ✅ `shared/resources/security-probe.mjs` — `casesSourceFor`
+2. ✅ `shared/resources/probe-boundary-rule.md` — §3.3
+
+### Files to Modify (Tests)
+
+3. ✅ `shared/resources/tests/security-probe.test.mjs` — two cases plus comment rewording
+
+### Files to Modify (Dependencies)
+
+None.
+
+### Files to Modify (Documentation)
+
+4. ✅ `CHANGELOG.md`
+5. ✅ Bundled copies, regenerated by `npm run bundle`: `skills/{finalise,qa-story,qa-task,review-security}/references/security-probe.mjs` and `skills/{qa-story,qa-task}/references/probe-boundary-rule.md` (measured with `git grep -l 'casesSourceFor' -- 'skills/*/references/*'` and `git grep -l 'A closed allow-list needs its own cases' -- 'skills/*/references/*.md'`)
+
+### Files to Delete
+
+None.
+
+## 8. Testing Strategy
+
+### Unit Tests
+
+- Scope: `casesSourceFor` with a real temp tree holding a symlink (removed in a `finally`).
+- Pairs: should merge (a symlinked root and its real root give the same relative path for one in-repo file); should not merge (an in-repo symlink to an outside file stays absolute).
+- Command: `command node --test shared/resources/tests/security-probe.test.mjs`
+
+### Integration Tests
+
+Not needed: the record writer calls `casesSourceFor` unchanged.
+
+### Performance Tests
+
+Not applicable.
+
+### Consumer Tests
+
+`npm run bundle:check` and the full fast gate (`npm run test:remote`).
+
+## 9. Success Criteria
+
+### Functional
+
+- [ ] With `repoRoot` a symlink to the repository root and a cases file inside it, `casesSourceFor(...).path` is the repo-relative path (Phase 1)
+- [ ] A cases file that is an in-repo symlink to a file outside the repository is recorded with an absolute path (Phase 1)
+- [ ] The existing `casesSourceFor` test assertions pass unchanged
+- [ ] §3.3 says that `executed` counts (case, shell) runs and that `declined` lists the cases that did not run
+
+### Performance
+
+- [ ] Not applicable: one `realpathSync` per path per run
+
+### Code Quality
+
+- [ ] Putting the `resolve`-only comparison back turns the symlinked-root test red; recorded in the QA report
+- [ ] `npm run bundle:check` passes
+- [ ] The fast gate passes with `CI=true`
+
+### Migration
+
+- [ ] CHANGELOG entry under `[Unreleased]` cites task 371
+
+## 10. Risk Assessment
+
+### High Risk Areas
+
+None.
+
+### Medium Risk Areas
+
+None.
+
+### Low Risk Areas
+
+1. **A non-existent path mixes real and logical spellings**
+   - Risk: when one of the two paths does not exist, the fallback compares a physical path with a logical one.
+   - Probability: Low. `casesSourceFor` runs after the cases file has been read, so the file exists.
+   - Impact: Low. The record shows an absolute path, which is today's behaviour.
+   - Mitigation: the existing non-existent-path tests keep their results.
+
+## 11. Rollback Plan
+
+### Immediate Rollback (< 1 hour)
+
+- Triggers: a probe run fails or a record writes a wrong path.
+- Steps: revert the merge commit and re-run `npm run bundle`.
+- Validation: `npm run bundle:check` and the security-probe suite pass.
+
+### Partial Rollback (1-2 hours)
+
+- When to use: only the code change misbehaves. Revert Phase 1 and keep the §3.3 wording.
+
+### Forward Fix (< 4 hours)
+
+- When to use: a path case the tests did not cover. Add the case and fix forward.
+
+### Rollback Triggers
+
+- Critical: any shipped call site records a different path than before.
+- Non-critical: wording questions on §3.3.
+
+<!-- change-log-start -->
+## Change Log
+
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
+| 2026-12-15 | 1.0     | Initial draft — carried from task 370 QA gate 3 (T370-CR-4, T370-CR-5, test-comment cleanup) | create-task |
+<!-- change-log-end -->
+
+---
+
+## Progress Tracking
+
+### Phase 1: Real-path containment in `casesSourceFor` (T370-CR-4)
+- [ ] Code
+- [ ] JSDoc
+
+### Phase 2: §3.3 wording (T370-CR-5)
+- [ ] Wording
+
+### Phase 3: Tests, cleanup and bundle
+- [ ] Tests and mutation proof
+- [ ] Comments, bundle, CHANGELOG
+
+---
+
+## References
+
+- Source gate: `docs/tasks/task.370.probe-closed-name-allow-lists/task.370.gate.3.probe-closed-name-allow-lists.yml` (`recommendations.future`: T370-CR-4, T370-CR-5, cycle-3 CR-3 cleanup)
+- Task 370: `docs/tasks/task.370.probe-closed-name-allow-lists/task.370.probe-closed-name-allow-lists.md`, PR #1077
+
+## Notes
+
+QA artefacts will land in this directory: `task.371.qa.{N}.*.md`, `task.371.gate.{N}.*.yml`, and any `task.371.bug.{N}.*.md`.
