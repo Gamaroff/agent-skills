@@ -283,24 +283,24 @@ None.
 
 ## QA Testing Results
 
-**QA Status**: CONCERNS
+**QA Status**: PASS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-15
-**Quality Score**: 80/100
-**Gate Decision**: CONCERNS
+**Quality Score**: 100/100
+**Gate Decision**: PASS
 
 ### QA Report
-- **Full Report**: [task.372.qa.2.review-bug-stale-pre-pass-diffs-named-files.md](./task.372.qa.2.review-bug-stale-pre-pass-diffs-named-files.md)
-- **Gate File**: [task.372.gate.2.review-bug-stale-pre-pass-diffs-named-files.yml](./task.372.gate.2.review-bug-stale-pre-pass-diffs-named-files.yml)
+- **Full Report**: [task.372.qa.3.review-bug-stale-pre-pass-diffs-named-files.md](./task.372.qa.3.review-bug-stale-pre-pass-diffs-named-files.md)
+- **Gate File**: [task.372.gate.3.review-bug-stale-pre-pass-diffs-named-files.yml](./task.372.gate.3.review-bug-stale-pre-pass-diffs-named-files.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 31 (unit + wiring); LAN fast gate 9958 (9955 pass, 0 fail, 3 skipped)
+- **Tests Executed**: 35 (unit + wiring); LAN gate 9962 (9959 pass, 0 fail, 3 skipped)
 - **Phases Verified**: 12/12
 - **Critical Issues**: 0
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-Cycle 1's fixes (T372-QA-1..3) hold. The refute pass found two MEDIUM defects in `bug-moved-since.js`, both reproduced: T372-QA-4 (named files reach git as pathspecs, so glob characters match unrelated files) and T372-QA-5 (the `--follow` add lookup can take another document's add commit).
+Cycle 2's fixes (T372-QA-4 literal pathspecs, T372-QA-5 add commit by bug identity) hold, and each guard is mutation-proven (4/4 covered). The scoped re-review found one low cleanup (the N+1 diff-tree, already carried) and no bugs.
 
 ## Change Log
 
@@ -316,6 +316,7 @@ Cycle 1's fixes (T372-QA-1..3) hold. The refute pass found two MEDIUM defects in
 | 2026-12-15 |         | QA findings fixed (T372-QA-1..3: diff-tree `-z`, add commit with `--follow`, `--head` refuses `@{`) — 3 tests added, 1 iteration | qa-fix |
 | 2026-12-15 |         | QA gate CONCERNS (80/100) — 2 MEDIUM findings | qa-task |
 | 2026-12-15 |         | QA findings fixed (T372-QA-4: literal pathspecs; T372-QA-5: add commit by bug identity, not `--follow`) — 4 tests added, 1 iteration | qa-fix |
+| 2026-12-15 |         | QA gate PASS (100/100) — 0 findings | qa-task |
 
 <!-- change-log-end -->
 
