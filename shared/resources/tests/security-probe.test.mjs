@@ -11239,7 +11239,7 @@ test("cases source: a cases-file run records its path, the sha256 of the bytes i
     });
     // The form security-probe-plan.mjs records as cases_sha256: lowercase hex.
     assert.match(inside.sha256, /^[0-9a-f]{64}$/);
-    // A file outside the repository root keeps the path it was given.
+    // A file outside the repository root is recorded resolved and absolute.
     const outsidePath = join(dir, "x.security.cases.json");
     writeFileSync(outsidePath, bytes);
     const outside = casesSourceFor({
@@ -11253,7 +11253,8 @@ test("cases source: a cases-file run records its path, the sha256 of the bytes i
     // T370-CR-1: containment is isWithin, not a bare startsWith(".."). Both
     // sides of the boundary: an in-tree directory whose name begins `..` is
     // inside and goes relative; a real parent escape and the root itself are
-    // not, and keep the path as given. casesSourceFor reads no file.
+    // not, and are recorded resolved and absolute. casesSourceFor reads no
+    // file, and none of these paths exists.
     const root = join(dir, "repo");
     const at = (p) =>
       casesSourceFor({ casesFile: p, bytes, cases, repoRoot: root }).path;
@@ -11279,6 +11280,67 @@ test("cases source: a cases-file run records its path, the sha256 of the bytes i
     assert.equal(
       casesSourceFor({ casesFile: outsideRel, bytes, cases }).path,
       join(dir, "elsewhere", "x.json"),
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("cases source: containment is decided on real paths, so a symlinked root keeps its files relative and an in-repo link to an outside file is absolute (T370-CR-4)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "probe-cases-source-"));
+  try {
+    const real = join(dir, "real");
+    const link = join(dir, "link");
+    const outside = join(dir, "outside");
+    mkdirSync(join(real, "t"), { recursive: true });
+    mkdirSync(outside);
+    writeFileSync(join(real, "t", "x.json"), "[]");
+    writeFileSync(join(outside, "y.json"), "[]");
+    symlinkSync(real, link);
+    symlinkSync(join(outside, "y.json"), join(real, "t", "y.json"));
+    const bytes = Buffer.from("[]");
+    const at = (casesFile, repoRoot) =>
+      casesSourceFor({ casesFile, bytes, cases: [], repoRoot }).path;
+    const rel = join("t", "x.json");
+    // Every spelling of one in-repo file against every spelling of the root.
+    // The two mixed calls are the CR-4 reproduction: a text comparison of the
+    // resolved paths records them absolute.
+    assert.equal(at(join(link, "t", "x.json"), link), rel);
+    assert.equal(at(join(real, "t", "x.json"), link), rel);
+    assert.equal(at(join(link, "t", "x.json"), real), rel);
+    assert.equal(at(join(real, "t", "x.json"), real), rel);
+    // A file that does not exist is resolved through its deepest existing
+    // ancestor, so under a symlinked root it is still inside — in an existing
+    // directory and in one that does not exist either (T371-QA-2).
+    assert.equal(
+      at(join(link, "t", "missing.json"), link),
+      join("t", "missing.json"),
+    );
+    assert.equal(
+      at(join(link, "u", "v", "missing.json"), real),
+      join("u", "v", "missing.json"),
+    );
+    // The bytes behind an in-repo link to an outside file live outside the
+    // repository, so the record says so with the path as resolved, absolute.
+    const viaLink = at(join(real, "t", "y.json"), real);
+    assert.ok(isAbsolute(viaLink));
+    assert.equal(viaLink, join(real, "t", "y.json"));
+    // A link whose target cannot be read — dangling, a loop, or a dangling
+    // directory link above the file — cannot be shown to be inside, so it is
+    // recorded absolute; a truly absent file beside it stays relative (T371-QA-3).
+    symlinkSync(join(outside, "gone.json"), join(real, "t", "gone.json"));
+    symlinkSync(join(real, "t", "loop.json"), join(real, "t", "loop.json"));
+    symlinkSync(join(outside, "nodir"), join(real, "d"));
+    for (const name of [
+      join("t", "gone.json"),
+      join("t", "loop.json"),
+      join("d", "c.json"),
+    ]) {
+      assert.equal(at(join(real, name), real), join(real, name), name);
+    }
+    assert.equal(
+      at(join(real, "t", "absent.json"), real),
+      join("t", "absent.json"),
     );
   } finally {
     rmSync(dir, { recursive: true, force: true });

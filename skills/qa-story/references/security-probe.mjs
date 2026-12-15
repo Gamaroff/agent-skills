@@ -1512,6 +1512,36 @@ function realpathSafe(p) {
     }
   }
 }
+
+/**
+ * `realpathSafe`, but only for a path whose real location is known: `null`
+ * when a segment that does not resolve still exists as a name (a dangling
+ * symlink, a symlink loop), since where it points cannot be read. A segment
+ * that is truly absent (lstat ENOENT) is re-joined as `realpathSafe` does
+ * (T371-QA-3). Used where a wrong "inside" answer is worse than none.
+ */
+function realpathProvable(p) {
+  const missing = [];
+  let cur = p;
+  for (;;) {
+    try {
+      return join(realpathSync(cur), ...missing);
+    } catch {
+      try {
+        lstatSync(cur);
+        return null; // the name exists but cannot be resolved
+      } catch (e) {
+        // Only a truly absent segment walks up; any other failure (EACCES…)
+        // is "could not look", never "inside".
+        if (e?.code !== "ENOENT" && e?.code !== "ENOTDIR") return null;
+      }
+      const parent = dirname(cur);
+      if (parent === cur) return null;
+      missing.unshift(basename(cur));
+      cur = parent;
+    }
+  }
+}
 /** The trip-wire's marker file, under the harness dir. */
 const GH_TRIPPED = "gh-tripped";
 /**
@@ -5112,17 +5142,32 @@ export const CLOSED_ALLOW_LIST_RULE =
  * derived from the file as resolved against the cwd, the same way the CLI read
  * it: relative to `repoRoot` when the file is inside it, else absolute. The
  * caller's string is never recorded as given, so a relative path always means
- * a file inside the repository (T370-CR-2).
+ * a file inside the repository (T370-CR-2). Inside is decided on real paths
+ * (`realpathSafe`, which resolves a path that does not exist through its
+ * deepest existing ancestor — T371-QA-2), so a symlinked
+ * spelling of the root still contains its own files, and an in-repo symlink to
+ * a file outside the repository is outside and recorded absolute (T370-CR-4).
+ * A link on the file's path that cannot be resolved (dangling, a loop) is
+ * recorded absolute too: where it points cannot be read (T371-QA-3).
  */
 export function casesSourceFor({ sink, casesFile, bytes, cases, repoRoot }) {
   if (typeof casesFile === "string" && casesFile !== "") {
     const file = resolve(casesFile);
     let path = file;
     if (typeof repoRoot === "string" && repoRoot !== "") {
-      const root = resolve(repoRoot);
+      // Real paths, so a symlinked spelling of the root still contains its own
+      // files, and an in-repo link to an outside file is outside (T370-CR-4).
+      // realpathSafe resolves the deepest existing ancestor, so a file that
+      // does not exist under a symlinked root is still inside it (T371-QA-2).
+      // The file side uses realpathProvable: a dangling link or a loop on its
+      // path cannot be shown to be inside, so it is recorded absolute — a
+      // relative path always means a file inside the repository (T371-QA-3).
+      const root = realpathSafe(resolve(repoRoot));
+      const target = realpathProvable(file);
       // isWithin, never a bare startsWith("..") — an in-tree `..name/`
       // directory is inside the root and keeps its relative path (T370-CR-1).
-      if (file !== root && isWithin(root, file)) path = relative(root, file);
+      if (target !== null && target !== root && isWithin(root, target))
+        path = relative(root, target);
     }
     return {
       kind: "cases-file",
