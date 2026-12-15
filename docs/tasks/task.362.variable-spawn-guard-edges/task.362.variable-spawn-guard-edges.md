@@ -5,10 +5,10 @@ type: task
 description: "Make the variable-command spawn guard read template-literal commands and options by argument position, and make its stdio calibration cases discriminate, as deferred from task 358's QA gate 5."
 tags: [testing, bounded-spawn, guard, task-358-follow-up]
 category: testing
-status: planned
+status: ready-for-development
 priority: Low
 created: 2026-12-10
-updated: 2026-12-10
+updated: 2026-12-15
 assignee:
 estimated_effort_hours: 4
 github_issue: 1055
@@ -16,7 +16,8 @@ github_issue: 1055
 
 # Technical Task: Close three edges of the variable-command spawn guard
 
-**Status:** Planned
+**Status:** Ready for Development
+**Review**: ✅ All review recommendations from `task.362.review.1.variable-spawn-guard-edges.md` implemented 2026-12-15
 **GitHub Issue**: [#1055](https://github.com/Gamaroff/agent-skills/issues/1055)
 
 ---
@@ -33,7 +34,7 @@ Task 358 added a guard, in `shared/resources/tests/git-output-bounded.test.mjs`,
 
 ### Current Problems
 
-1. **A template-literal command is invisible (T358-CR-9).** `VARIABLE_SPAWN` skips every call whose first argument starts with a backtick, and the literal-git scan does not read a template either. ``execSync(`git log ${x}`, { encoding: "utf8" })`` reports 0 offenders, where `execSync(cmdVar, { encoding: "utf8" })` reports 1. The header's NOT-covered note does not list the shape.
+1. **A template-literal command is invisible (T358-CR-9).** `VARIABLE_SPAWN` skips every call whose first argument starts with a backtick. The direct-call scan's `SHELL_CALL` does read a template, but only one that starts with `` `git `` (calibration case `shellBad`, line 293), so a template running any other command is read by neither scan. ``execSync(`ls ${dir}`, { encoding: "utf8" })`` reports 0 offenders, where `execSync(cmdVar, { encoding: "utf8" })` reports 1. The header's NOT-covered note does not list the shape.
 2. **Two real calls sit in that blind spot.** ``execSync(`ls ${repoRoot}/docs/tasks/task.*/task.*.md`, { encoding: "utf8" })`` and ``execSync(`find ${repoRoot}/docs …`, { encoding: "utf8" })`` in `jira-sync-card-summary.test.mjs` capture output with no `maxBuffer`. They list file names, so the output is far below 1 MiB today.
 3. **A later argument is read as the options (T358-CR-10).** `lastOptionValues` reads every top-level object argument. Node ignores everything after the options, so `spawnSync(cmd, args, { encoding: "utf8" }, { maxBuffer: 1 << 28 })` counts as bounded and `spawnSync(cmd, args, { encoding: "utf8" }, { stdio: "ignore" })` counts as exempt. No tracked call has this shape.
 4. **Two calibration cases prove nothing.** `{ stdio }` and `{ "stdio": "ignore", ["stdio"]: "pipe" }` still pass with the old text match restored, so they do not guard the structural reading.
@@ -52,7 +53,7 @@ Task 358 added a guard, in `shared/resources/tests/git-output-bounded.test.mjs`,
 
 ### Current Architecture
 
-All names below were grepped on the task 358 branch at `52affc48e`, because the guard file is not on `develop` until PR #1052 merges.
+All names below were grepped on the task 358 branch at `52affc48e`, and re-verified on `develop` at `ed587fd7a` (PR #1052 merged) with the same line numbers.
 
 - `VARIABLE_SPAWN` — `shared/resources/tests/git-output-bounded.test.mjs:438` (`const VARIABLE_SPAWN =`). Its pattern ``(?!["'`])`` skips a first argument that starts with a quote or a backtick, so a template-literal command is never matched.
 - `lastOptionValues(call, key)` — same file, line 669 (`function lastOptionValues`). It walks every top-level argument of the call and keeps each one that is an object literal. It is the one reader of the options object that both `hasLiteralBound` (line 651) and `ignoresStdio` (line 695) go through.
@@ -70,8 +71,8 @@ All names below were grepped on the task 358 branch at `52affc48e`, because the 
 
 ### Target Architecture
 
-- A template literal with an interpolation (`${…}`) is a variable command: `VARIABLE_SPAWN` matches it, and it is flagged unless bounded or exempt. A template with no interpolation is a literal command and is left to the literal-command scans.
-- `lastOptionValues` reads one options argument. A call with more than one top-level object-literal argument is unreadable and reads as unbounded (the narrowed contract: every ambiguous shape reads as unbounded and the caller bounds it plainly).
+- A template literal with an interpolation (`${…}`) is a variable command: `VARIABLE_SPAWN` matches it, and it is flagged unless bounded or exempt. A template with no interpolation is a literal command and is left to the literal-command scans. A template that starts with `` `git `` stays the direct-call scan's, as a `"git"` literal already does ("a literal command belongs to the direct-call scan"), so one call is never judged by both scans.
+- `lastOptionValues` reads one options argument. A call with more than one top-level object-literal argument is unreadable and reads as unbounded (the narrowed contract: every ambiguous shape reads as unbounded and the caller bounds it plainly). `hasLiteralBound` is shared with the direct-call scan (`unboundedGitCalls`), so the rule applies to a direct git call too.
 - Each calibration case for the stdio exemption fails when `ignoresStdio` is reverted to the text match.
 
 ### Important Clarifications
@@ -116,7 +117,7 @@ None. The guard is a test. A tracked call that the widened matcher newly flags i
 
 - [ ] Re-run the population command in § 3 and record its output in the QA report.
 - [ ] Add a calibration pair first: a template command with an interpolation and no bound is flagged, and the same call with a literal bound passes.
-- [ ] Change `VARIABLE_SPAWN` so a template literal with `${` matches, and one without does not.
+- [ ] Change `VARIABLE_SPAWN` so a template literal with `${` matches, and one without does not. A template starting with `` `git `` is not matched (the direct-call scan owns it); a calibration case holds that.
 - [ ] Bound the two `jira-sync-card-summary.test.mjs` calls with a literal `maxBuffer`.
 - [ ] Update the header's NOT-covered note to say what is and is not covered.
 
@@ -126,7 +127,7 @@ None. The guard is a test. A tracked call that the widened matcher newly flags i
 
 **Files**: `shared/resources/tests/git-output-bounded.test.mjs`
 
-- [ ] Add calibration cases first: a second object argument carrying a bound reads as unbounded, and a second object argument carrying `stdio: "ignore"` reads as not exempt.
+- [ ] Add calibration cases first: a second object argument carrying a bound reads as unbounded, and a second object argument carrying `stdio: "ignore"` reads as not exempt. Add the same second-argument bound case to the direct-call scan's calibration (`unboundedGitCalls`), which reads the bound through the same `hasLiteralBound`.
 - [ ] Make `lastOptionValues` return nothing when the call has more than one top-level object-literal argument.
 - [ ] Run the live-tree scans and confirm no tracked call trips the new rule; bound any that does.
 
@@ -197,7 +198,7 @@ None. The guard is a test. A tracked call that the widened matcher newly flags i
 
 - [ ] Each new or replaced calibration case turns red when its behaviour is reverted, recorded in the QA report with the test that went red.
 - [ ] Every stdio calibration case fails when `ignoresStdio` is reverted to the old text match, checked case by case.
-- [ ] `npm run bundle:check` and `prettier --check` on the changed files are clean.
+- [ ] `npm run bundle:check` is clean, and `prettier --check` on the two changed `.mjs` files is clean (`.prettierignore` excludes `*.md`, so the CHANGELOG is not a prettier target).
 
 ### Migration
 
@@ -253,6 +254,8 @@ None.
 | Date       | Version | Description                                                                     | Author      |
 | ---------- | ------- | ------------------------------------------------------------------------------- | ----------- |
 | 2026-12-10 | 1.0     | Initial draft — cut from task 358 QA gate 5 (T358-CR-9, T358-CR-10, cleanups)   | create-task |
+| 2026-12-15 | 1.1     | Review passed (8/10): corrected the template example (the direct scan reads a `git` template), fixed git-template ownership, Phase 2 covers the direct scan, prettier scope narrowed to .mjs | review-task |
+| 2026-12-15 |         | Status → ready-for-development                                                   | review-task |
 <!-- change-log-end -->
 
 ---
