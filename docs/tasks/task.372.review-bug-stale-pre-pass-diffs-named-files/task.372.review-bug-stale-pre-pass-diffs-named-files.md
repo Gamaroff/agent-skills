@@ -5,10 +5,12 @@ type: task
 description: "When a bug report names files, review-bug's stale scan first lists the commits that changed them since the report was filed, and reads those diffs before it answers `unknown`."
 tags: [review-bug, observation]
 category: other
-status: planned
+status: accepted
 priority: Medium
 created: 2026-12-15
 updated: 2026-12-15
+completed_date: 2026-12-15
+pr_number: 1083
 assignee:
 estimated_effort_hours: 4
 github_issue: 1082
@@ -16,7 +18,8 @@ github_issue: 1082
 
 # review-bug stale pre-pass diffs the files a bug names
 
-**Status:** Planned
+**Status:** Accepted
+**Review**: ✅ All review recommendations from `task.372.review.1.review-bug-stale-pre-pass-diffs-named-files.md` implemented 2026-12-15
 **Priority:** Medium
 **Category:** other
 **Created:** 2026-12-15
@@ -71,7 +74,7 @@ Over `git ls-files 'docs/bugs/bug.*/bug.[0-9]*.md' 'docs/tasks/*/task.*.bug.*.md
 - 81 have a `created:` frontmatter field.
 - 6 use the word "baseline".
 
-A baseline read from a named sha or the word "baseline" would cover a handful of reports and misread the rest, because a sha in a bug report is as likely to be the fix or a reference as a baseline. So the engine does **not** parse named shas. It takes the baseline from the bug file's own history, which every committed bug has: the commit that added the file. For an uncommitted bug, where `review-bug` runs on a freshly written report, it falls back to the `created` date (`git log --since`). The files are every backticked token in the report that is a path `git ls-files` knows. That reads `**Related Files**`, Evidence and the Reproduction Steps alike, with no heading-specific parser.
+A baseline read from a named sha or the word "baseline" would cover a handful of reports and misread the rest, because a sha in a bug report is as likely to be the fix or a reference as a baseline. So the engine does **not** parse named shas. It takes the baseline from the bug file's own history, which every committed bug has: the commit that added the file. For an uncommitted bug, where `review-bug` runs on a freshly written report, it falls back to the `created` date (`git log --since=<date>T00:00:00`). The files are every backticked token in the report that, with any `:N` line anchor removed, equals a tracked file. That reads `**Related Files**`, Evidence and the Reproduction Steps alike, with no heading-specific parser.
 
 ### Calibration on the known case
 
@@ -135,24 +138,26 @@ None — API stable. The prompt gains an input. A run without it (the engine fai
 
 **Files**: `shared/resources/bug-moved-since.js`, `shared/resources/tests/bug-moved-since.test.mjs`
 
-- [ ] CLI `--file <bug> [--head <ref>] --json`. Exit codes and `reason` follow the `tracker-comment.js` contract: 0 for `moved`, `unmoved` and `no-files`; 1 for `no-baseline` and `git-failed`; 2 for usage.
-- [ ] Baseline: the file's add commit (`git log --diff-filter=A --format=%H -- <file>`, last line), source `add-commit`. When the file is untracked or has no add commit, use `created` from `bug-doc.js` with `git log --since`, source `created-date`. With neither, the answer is `no-baseline`.
-- [ ] Files: every backticked token in the bug body that `git ls-files --error-unmatch` accepts as a path, de-duplicated and in document order. The bug file itself and its own directory are excluded. None found → `no-files`.
-- [ ] Commits: `git log --format=%H%x09%s <baseline>..<head> -- <files>` (or `--since` for the date fallback), each with the named files it touched. A non-empty list → `moved`; an empty one → `unmoved`.
+- [x] CLI `--file <bug> [--head <ref>] --json`. Exit codes and `reason` follow the `tracker-comment.js` contract: 0 for `moved`, `unmoved` and `no-files`; 1 for `no-baseline`, `shallow` and `git-failed`; 2 for usage.
+- [x] Shallow guard, first: when `git rev-parse --is-shallow-repository` prints `true`, answer `shallow` (exit 1). In a shallow clone `git log --diff-filter=A` names the shallow boundary as the file's add commit and exits 0, so the baseline would be wrong and look right (review 1, C3: a depth-2 clone named boundary `c03` as the add commit of a file added in `c01`).
+- [x] Baseline: the file's add commit on `<head>` (`git log <head> --diff-filter=A --format=%H -- <file>`, last line), source `add-commit`. When the file is untracked or has no add commit, use `created` from `bug-doc.js`, source `created-date`. With neither, the answer is `no-baseline`.
+- [x] Files: one `git ls-files` call builds the set of tracked files. Take every backticked token in the bug body, strip a trailing `:N` or `:N-M` line anchor, and keep it only when it **equals** a tracked file. De-duplicate in document order. Directories, globs and `.` never match: `git ls-files --error-unmatch` accepts all three, which is why it is not used (review 1, C1: it accepted `shared/resources` (609 files) and `.` (the whole repository)). The bug file itself and its own directory are excluded. None found → `no-files`.
+- [x] Commits: `git log --format=%H%x09%s <baseline>..<head> -- <files>`, or for the date fallback `git log --format=%H%x09%s --since=<date>T00:00:00 <head> -- <files>`. Each commit carries the named files it touched. A non-empty list → `moved`; an empty one → `unmoved`. The `T00:00:00` is required: git reads a bare `--since=<date>` as that date at the current clock time, so it drops commits made earlier that day (review 1, C2).
 
 ### Phase 2: Wire it into review-bug (Risk: Low)
 
 **Files**: `skills/review-bug/SKILL.md`, `skills/review-bug/references/review-bug-prepass-prompts.md`
 
-- [ ] Phase 1.5 runs `command node .agents/skills/review-bug/references/bug-moved-since.js --file "{BUG_FILE}" --json` before the dispatch, and binds the JSON to `{MOVED_SINCE}`. A non-zero exit is logged, and `{MOVED_SINCE}` is `unavailable: <reason>`. The pre-pass still runs.
-- [ ] Agent B's prompt: a `{MOVED_SINCE}` variable, and a first step: for each listed commit, `git show <sha> -- <file>`, and decide whether it changes the code path where Expected and Actual diverge. One that does → `reproduces: unlikely`, `found_at: "<sha> <file:line>"`, confidence high or medium. Commits that touch other lines are noted in `evidence` and the static read continues.
-- [ ] The Consumption section is unchanged.
+- [x] Phase 1.5 runs `command node .agents/skills/review-bug/references/bug-moved-since.js --file "{BUG_FILE}" --json` before the dispatch, and binds the JSON to `{MOVED_SINCE}`. A non-zero exit is logged, and `{MOVED_SINCE}` is `unavailable: <reason>`. The pre-pass still runs.
+- [x] Agent B's prompt: a `{MOVED_SINCE}` variable, and a first step: for each listed commit, `git show <sha> -- <file>`, and decide whether it changes the code path where Expected and Actual diverge. One that does → `reproduces: unlikely`, `found_at: "<sha> <file:line>"`, confidence high or medium. Commits that touch other lines are noted in `evidence` and the static read continues.
+- [x] The Consumption section is unchanged.
 
 ### Phase 3: Bundle, docs, gate (Risk: Low)
 
-- [ ] `npm run bundle`, then `npm run bundle:check` clean.
-- [ ] `CHANGELOG.md` `[Unreleased]` entry.
-- [ ] `CI=true npm run test:remote` green on the LAN server.
+- [x] `npm run bundle`, then `npm run bundle:check` clean.
+- [x] `npm run validate -- skills/review-bug/` (required when a skill is touched, `coding-standards.md`).
+- [x] `CHANGELOG.md` `[Unreleased]` entry.
+- [x] `CI=true npm run test:remote` green on the LAN server.
 
 ## 7. Files Summary
 
@@ -189,12 +194,16 @@ None.
   - Control, `unmoved`: same, but the later commit changes `src/b.js`, which the bug does not name. The answer is `unmoved` with no commits.
   - Control, before the baseline: a commit to `src/a.js` before the bug was filed is not listed.
   - `created-date` fallback: the bug file is untracked with `created:` set. A commit after that date is listed, and the baseline source is `created-date`.
+  - `created-date`, same day: a commit dated 00:30 on the `created` date itself is listed, whatever the time the test runs (holds the `T00:00:00`).
   - `no-baseline`: untracked with no `created` → exit 1.
+  - `shallow`: a `git clone --depth 1` of the fixture repository → `shallow`, exit 1.
   - `no-files`: backticked tokens that are not tracked paths (`npm test`, `aa7fcba67`) → `no-files`, exit 0.
+  - Directory, glob and `.` tokens (`src`, `src/*.js`, `.`) are not named files: with only those, the answer is `no-files`.
+  - A line-anchored token `src/a.js:3` (and `src/a.js:3-5`) counts as `src/a.js`.
   - The bug file's own path in backticks is not counted as a named file.
   - Header-only bug (no YAML frontmatter, `**Created**:` line): the date fallback reads it through `bug-doc.js`.
 - **Command**: `command node --test shared/resources/tests/bug-moved-since.test.mjs`
-- **Mutation proof**: replace the `<baseline>..<head>` range with `<head>` alone, and the before-the-baseline control goes red. Drop the path filter, and the `unmoved` control goes red. Record both in the Dev Agent Record.
+- **Mutation proof**: replace the `<baseline>..<head>` range with `<head>` alone, and the before-the-baseline control goes red. Drop the path filter, and the `unmoved` control goes red. Remove the `T00:00:00`, and the same-day case goes red when the suite runs after 00:30. Record all three in the QA report.
 
 ### Integration Tests
 
@@ -202,7 +211,7 @@ None.
 
 ### Performance Tests
 
-- Not applicable: one `git log` per call.
+- Not applicable: a handful of git calls per review (shallow check, file list, add commit, range, one `diff-tree` per listed commit).
 
 ### Consumer Tests
 
@@ -213,19 +222,21 @@ None.
 ### Functional
 
 - [ ] `bug-moved-since.js` answers `moved` with exactly the changing commit, `unmoved` for a change to an unnamed file, and never lists a commit from before the baseline (the unit tests in § 8).
-- [ ] An uncommitted bug uses its `created` date, and the output names the baseline source.
+- [ ] An uncommitted bug uses its `created` date from local midnight, and the output names the baseline source.
+- [ ] Only exact tracked files count as named files: directories, globs and `.` are ignored, and a `file:N` token counts as `file` (the unit tests in § 8).
+- [ ] A shallow clone answers `shallow` with exit 1 (the unit test in § 8).
 - [ ] `review-bug` Phase 1.5 runs the engine before the dispatch, and Agent B's prompt takes `{MOVED_SINCE}` and reads the listed diffs first.
 - [ ] An engine failure leaves the pre-pass running as it does today.
 - [ ] The Consumption rules are unchanged (`git diff` on that section is empty).
 
 ### Performance
 
-- [ ] None beyond the single `git log` call.
+- [ ] Not applicable: no performance bound is set (see § 8 Performance Tests).
 
 ### Code Quality
 
-- [ ] Both mutations in § 8 turn a test red, recorded in the QA report.
-- [ ] `npm run bundle:check` clean; `prettier --check` on the changed files.
+- [ ] All three mutations in § 8 turn a test red, recorded in the QA report.
+- [ ] `npm run bundle:check` clean; `npm run validate -- skills/review-bug/` clean; `prettier --check` on the changed `.js` and `.mjs` files (`.prettierignore` excludes `*.md`).
 - [ ] `CI=true npm run test:remote` green on the LAN server, counts recorded in the QA report.
 
 ### Migration
@@ -249,7 +260,7 @@ None.
 ### Low Risk Areas
 
 1. **Add commit is not the real baseline**: a report written hours after the failing runs has a later baseline, and a fix in between is missed. The engine answers `unmoved`, which is today's behaviour.
-2. **Shallow clones**: the add commit may be missing in a shallow CI checkout. The engine answers `git-failed`, and review-bug proceeds as today.
+2. **Shallow clones**: in a shallow checkout, git names the shallow boundary as the add commit and exits 0, which would give a wrong baseline. The engine checks `git rev-parse --is-shallow-repository` first and answers `shallow` (exit 1), and review-bug proceeds as today.
 
 ## 11. Rollback Plan
 
@@ -272,21 +283,72 @@ None.
 - Critical: a live bug halted as STALE because of a commit that did not touch the failing code.
 - Non-critical: noisy commit lists on frequently edited files (fixed forward).
 
+## QA Testing Results
+
+**QA Status**: PASS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-15
+**Quality Score**: 100/100
+**Gate Decision**: PASS
+
+### QA Report
+- **Full Report**: [task.372.qa.3.review-bug-stale-pre-pass-diffs-named-files.md](./task.372.qa.3.review-bug-stale-pre-pass-diffs-named-files.md)
+- **Gate File**: [task.372.gate.3.review-bug-stale-pre-pass-diffs-named-files.yml](./task.372.gate.3.review-bug-stale-pre-pass-diffs-named-files.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 35 (unit + wiring); LAN gate 9962 (9959 pass, 0 fail, 3 skipped)
+- **Phases Verified**: 12/12
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+Cycle 2's fixes (T372-QA-4 literal pathspecs, T372-QA-5 add commit by bug identity) hold, and each guard is mutation-proven (4/4 covered). The scoped re-review found one low cleanup (the N+1 diff-tree, already carried) and no bugs.
+
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.372.qa.3.review-bug-stale-pre-pass-diffs-named-files.md`
+**Gate File**: `task.372.gate.3.review-bug-stale-pre-pass-diffs-named-files.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100 (3 QA cycles)
+**PR Review**: `task.372.pr-review.1.review-bug-stale-pre-pass-diffs-named-files.md` — APPROVE
+
+All Definition of Done criteria have been verified:
+
+✅ **Success Criteria:** 13/13 met (engine behaviour by `bug-moved-since.test.mjs`, review-bug wiring by `review-bug.test.js`, both in the per-PR `npm test` lane)
+✅ **PR:** #1083, CI green on `220c94469` (6 checks)
+✅ **Documentation:** CHANGELOG `[Unreleased]` cites `(task 372)`, and the review-bug SKILL.md Phase 1.5 and pre-pass prompt describe `{MOVED_SINCE}`
+✅ **Security Review:** ✅ PASS. The `--head` ref guard was probed with 27 cases: 0 reproduced, 0 escaped
+✅ **Compliance Review:** NOT_APPLICABLE (internal tooling)
+
+**Task marked as ACCEPTED on:** 2026-12-15
+
+**Detailed Verification Log:** See `task.372.dod.1.review-bug-stale-pre-pass-diffs-named-files.md` for complete verification evidence and timestamps.
+<!-- change-log-start -->
 ## Change Log
 
-<!-- change-log-start -->
-
-| Date       | Version | Description                                | Author      |
-| ---------- | ------- | ------------------------------------------ | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-15 | 1.0     | Initial draft — cut from observation #254 | create-task |
-
+| 2026-12-15 | 1.1     | Review 1 (6/10 → fixed): exact tracked-file match with `:N` stripped, `--since` from local midnight, `shallow` refusal, add commit on `<head>`, validate step, criteria corrected | review-task |
+| 2026-12-15 |         | Status → ready-for-development | review-task |
+| 2026-12-15 |         | Implemented — 9 files (2 new engine/test, 2 bundled copies), 18 tests; status → ready-for-review | develop |
+| 2026-12-15 |         | QA gate PASS (100/100) — 3 open LOW findings | qa-task |
+| 2026-12-15 |         | QA findings fixed (T372-QA-1..3: diff-tree `-z`, add commit with `--follow`, `--head` refuses `@{`) — 3 tests added, 1 iteration | qa-fix |
+| 2026-12-15 |         | QA gate CONCERNS (80/100) — 2 MEDIUM findings | qa-task |
+| 2026-12-15 |         | QA findings fixed (T372-QA-4: literal pathspecs; T372-QA-5: add commit by bug identity, not `--follow`) — 4 tests added, 1 iteration | qa-fix |
+| 2026-12-15 |         | QA gate PASS (100/100) — 0 findings | qa-task |
+| 2026-12-15 | 1.2 | DoD passed — accepted (PR #1083) | finalise |
 <!-- change-log-end -->
 
 ## Progress Tracking
 
-- [ ] Phase 1: The engine
-- [ ] Phase 2: Wire it into review-bug
-- [ ] Phase 3: Bundle, docs, gate
+- [x] Phase 1: The engine
+- [x] Phase 2: Wire it into review-bug
+- [x] Phase 3: Bundle, docs, gate
 
 ## References
 
