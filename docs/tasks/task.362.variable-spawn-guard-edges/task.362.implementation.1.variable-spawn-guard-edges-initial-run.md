@@ -37,9 +37,9 @@ Widen the variable-command spawn guard to template-literal commands, read one op
 | 2. review-task             | ✅ Done    | `task.362.review.{N}.{name}.md` exists (or skip logged)                | review.1 — READY TO IMPLEMENT 8/10; Planned → Ready for Development | —                    | 2026-12-15T17:35Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | 1 iteration (inline); fast gate 9961/0 | —                    | 2026-12-15T17:59Z |
 | 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #1084: https://github.com/Gamaroff/agent-skills/pull/1084 | —                    | 2026-12-15T18:00Z |
-| 5–6. qa-task / qa-fix loop | ✅ Done    | `task.362.qa.{N}.*.md`; `task.362.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 2 cycles: CONCERNS 80 → PASS 100; 5c APPROVE (pr-review.1) | —                    | 2026-12-15T18:39Z |
-| 7. finalise                | ❌ Gaps    | `task.362.dod.{N}.*.md`; task `status: accepted`                       | dod.1 — 2 gaps (#4 medium, #8 low); HALT | —                    |                 |
-| 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
+| 5–6. qa-task / qa-fix loop | ✅ Done    | `task.362.qa.{N}.*.md`; `task.362.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 3 cycles: CONCERNS 80 → PASS 100; 5c APPROVE (pr-review.1); re-entry after DoD gaps → PASS 100; 5c APPROVE (pr-review.2) | —                    | 2026-12-15T18:39Z |
+| 7. finalise                | ✅ Done    | `task.362.dod.{N}.*.md`; task `status: accepted`                       | dod.1 — 2 gaps (#4, #8), fixed in QA cycle 3; dod.2 — ACCEPTED; CI reading 2 SUCCESS @ b757e2ff4472 | —                    | 2026-12-15T20:30Z |
+| 8. commit-changes          | ✅ Done    | All artifacts committed and pushed                                     | Implementation report committed and pushed | —                    | 2026-12-15T20:30Z |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
 >
@@ -104,6 +104,13 @@ Widen the variable-command spawn guard to template-literal commands, read one op
 - 5c carry: PC-1 classified `record` (its ref names a frontmatter field, not one tracked file) — not fixed at 5c; nothing carried but the review report. ready-for-merge → stage-disabled.
 - Step 7 /finalise run 1: 4 DoD agents (AC PARTIAL, security PASS, compliance N/A, docs PASS). The security agent recorded `boundary: true`; probe plan extracted (sha256 4b31954554de…) and run: 6 executed, 3 reproduced, 0 escapes. The reproductions are the engine's array scoring (any returned array reads "accepted"). A direct call gave 1 offender for each hostile case and 0 for each legitimate case. Owner asked (AskUserQuestion) and chose "Record override, accept", following task.358. Recorded in dod.1 Step 3 as by-hand evidence, not as a closure.
 - Step 7: CI reading 1 SUCCESS @ 85d1cc9f0e16 over 6 checks. Decision: GAPS (AC #4 medium, #8 low). Step 8a not applicable (two failing criteria; #4 is medium). Lock held at 7 by the helper.
+- Resume (develop-next, 2026-12-15): Phase 0b auto-answer "Re-enter QA at 5a" (Recommended), owner-approved in session. Gap fix committed in 2816987a5: each template and options calibration case is its own `test()`, the unfalsifiable nested-template case is removed, and the header names the backtick `git` argv shape (T362-CR-3).
+- The live step-7 lock was turned into a snapshot (`--halt --reason dod-gaps-code-fix --step 7`), as the script's `lock-present` refusal directs. QA re-entry after finalise DoD gaps: "reenter-qa: re-entered QA at step 5 / qa_phase 5a — qa_max_cycles=5 (base 2), gate_head=e52f115977a6a0343d4d79e64b4a40341cc629e2".
+- Owner decision (AskUserQuestion): finalise run 2 applies the same security-probe override if the direct call again shows hostile cases flagged and legitimate cases clean.
+- QA cycle 3: traceability mapper skipped (no Success Criteria table); record_criteria lists #4 (qa-report).
+- QA cycle 3 (scoped re-review, 1 file since gate 2's head): one Explore reviewer returned `findings: []` in 75 s (completion notice). Mutation proofs ran in a scratch worktree: 12 mutations (M1–M8, O1, O2, O5, O6) turned every one of the 27 calibration cases red, each recorded in qa.3 with its test name; O5a was equivalent on the suite (mutation-void, recorded). The worktree was restored (`cmp` identical) and removed. Fast gate (LAN server, CI=true): 9986 pass, 0 fail, 3 skipped. Gate 3 PASS 100. Committed b1e329418 and pushed with 2816987a5 (site qa-pre-5c). PR and tracker comments posted (qa-gate-3: posted).
+- 5c (cycle 3): `/review-pr --effort medium --comment --no-code` → APPROVE (pr-review.2, conformance reviewer 33 s per completion notice; anchors verified against b1e329418). Both low findings classified doc-only and fixed in the task doc; doc-links and criteria-drift (clean) passed; staged for 6a. Summary PR comment updated in place. ready-for-merge signalled.
+- Finalise run 2 (dod.2): ACCEPTED. The re-run scope covered 5 re-judged and 3 carried. #4 and #8 pass, and AC_OVERALL is PASS. Security PASS under the owner-approved override, as in dod.1: the probe engine scores the array return as accepted (6 executed, 3 "reproduced"), and the direct call flagged all 3 hostile cases and passed all 3 legitimate ones. Compliance is N/A and docs PASS. The stale Risk Assessment line (nested case) was fixed during the run. CI reading 1: SUCCESS @ b1e329418639 (6 checks); CI reading 2: SUCCESS @ b757e2ff4472 (6 checks, 210 s). 6d: cites (task 362). Acceptance commit b757e2ff4 carried the 5c review and its doc fixes. Registry row ticked (planned → accepted). PR canonical comment posted (issuecomment-7748847024). Tracker `done` comment posted, issue #1055 CLOSED, board `done`: already.
 
 ---
 
@@ -150,14 +157,25 @@ _Track each QA review/fix cycle._
 **Carried to 6a**: docs/tasks/task.362.variable-spawn-guard-edges/task.362.pr-review.1.variable-spawn-guard-edges.md
 **Not fixed at 5c**: PC-1 — record (its ref is a frontmatter field, not one tracked file); left for /finalise
 
+### QA Cycle 3 — 2026-12-15
+**Gate Result**: PASS (100/100)
+**Issues Found**: none — re-entry after finalise DoD gaps; #4 and #8 verified closed
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: APPROVE — [task.362.pr-review.2.variable-spawn-guard-edges.md](./task.362.pr-review.2.variable-spawn-guard-edges.md) (conformance lens only, `--no-code`; 2 low: PC-1 `pr_number` absent, PC-2 Phase 2 step describes the replaced rule)
+**Loop exit**: gate PASS → 5c APPROVE → Step 7
+**Action**: Proceeding to 5c (PR conformance review)
+**Carried to 6a**: docs/tasks/task.362.variable-spawn-guard-edges/task.362.pr-review.2.variable-spawn-guard-edges.md docs/tasks/task.362.variable-spawn-guard-edges/task.362.variable-spawn-guard-edges.md (PC-1 and PC-2 fixed: `pr_number: 1084` added; superseded note under the Phase 2 step)
+
 ---
 
 ## Completion
 
-**Finished**: {populated at end}
-**Final Status**: {Completed / Failed / Escalated}
+**Finished**: 2026-12-15T20:30Z
+**Final Status**: Completed
 **Branch**: feature/task.362.variable-spawn-guard-edges
 **PR**: https://github.com/Gamaroff/agent-skills/pull/1084
-**QA Iterations**: {populated at end}
-**DoD Summary**: {populated after Step 7}
-**Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
+**QA Iterations**: 3 (CONCERNS 80 → PASS 100 → PASS 100 after the finalise DoD-gaps re-entry)
+**DoD Summary**: [task.362.dod.2.variable-spawn-guard-edges.md](./task.362.dod.2.variable-spawn-guard-edges.md) — ACCEPTED (dod.1 recorded the closed gaps)
+**Tracker debt**: none
