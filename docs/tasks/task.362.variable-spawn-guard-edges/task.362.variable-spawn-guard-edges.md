@@ -258,19 +258,19 @@ None.
 
 ### QA Report
 
-- **Full Report**: [task.362.qa.2.variable-spawn-guard-edges.md](./task.362.qa.2.variable-spawn-guard-edges.md)
-- **Gate File**: [task.362.gate.2.variable-spawn-guard-edges.yml](./task.362.gate.2.variable-spawn-guard-edges.yml)
+- **Full Report**: [task.362.qa.3.variable-spawn-guard-edges.md](./task.362.qa.3.variable-spawn-guard-edges.md)
+- **Gate File**: [task.362.gate.3.variable-spawn-guard-edges.yml](./task.362.gate.3.variable-spawn-guard-edges.yml)
 
 ### Test Coverage Summary
 
-- **Tests Executed**: 14
+- **Tests Executed**: 39 (guard suite) plus the fast gate
 - **Phases Verified**: 3/3
 - **Critical Issues**: 0
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
 
-Both cycle-1 findings are fixed, and QA re-proved each fix by mutation. Two low findings are open: T362-CR-3 (the NOT-covered note overstates what the scans read) and T362-CR-4 (a template nested inside an interpolation gives a false red). One pre-existing gap in the direct-call scan is routed to future work.
+Cycle 3 closes the two finalise DoD gaps: each of the 27 calibration cases is its own test and goes red under a mutation aimed at it (recorded in qa.3 with the test that went red), the unfalsifiable nested-template case is removed, and the header names the backtick `git` argv shape. No new findings.
 
 ## Definition of Done - Gaps Identified
 
@@ -314,6 +314,7 @@ Both cycle-1 findings are fixed, and QA re-proved each fix by mutation. Two low 
 | 2026-12-15 |         | QA findings fixed — T362-CR-1 (options read only at Node's position), T362-CR-2 (git template exclusion is execSync's only), 1 iteration | qa-fix |
 | 2026-12-15 |         | QA gate PASS (100/100) — 2 low findings open                                     | qa-task     |
 | 2026-12-15 |  | DoD incomplete — 2 gaps identified | finalise |
+| 2026-12-15 |  | QA gate PASS (100/100) — 0 findings; DoD gaps #4 and #8 closed, 27 calibration cases mutation-proven | qa-task |
 <!-- change-log-end -->
 
 ---
