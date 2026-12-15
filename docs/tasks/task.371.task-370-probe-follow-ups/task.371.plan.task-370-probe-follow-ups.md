@@ -64,12 +64,14 @@ Replace with: "the control's `executed` counts (case, shell) runs, which is `cou
 New test (temp dir removed in `finally`):
 
 1. `mkdtempSync`; create `real/t/x.json`; `symlinkSync(real, link)`.
-2. `casesSourceFor({ casesFile: join(link, "t", "x.json"), bytes, cases, repoRoot: link }).path` equals `join("t", "x.json")`, and so does the same call with `repoRoot: real`.
-3. Create `outside/y.json` and `symlinkSync(outside/y.json, real/t/y.json)`. `casesSourceFor({ casesFile: join(real, "t", "y.json"), …, repoRoot: real }).path` is absolute.
+2. `.path` equals `join("t", "x.json")` for all three spellings: `casesFile` under `link` with `repoRoot: link`; `casesFile` under `real` with `repoRoot: link` (the CR-4 reproduction); `casesFile` under `link` with `repoRoot: real`.
+3. Create `outside/y.json` and `symlinkSync(outside/y.json, real/t/y.json)`. `casesSourceFor({ casesFile: join(real, "t", "y.json"), …, repoRoot: real }).path` is absolute (`join(real, "t", "y.json")`, resolved).
 
-Mutation proof: put `const root = resolve(repoRoot)` and `isWithin(root, file)` back. Step 2 must go red. Record it in the QA report.
+Measured at review (2026-12-15), before → after on a scratch tree: link/link `t/x.json` → `t/x.json`; real file with link root: absolute → `t/x.json`; link file with real root: absolute → `t/x.json`; in-repo link to outside: `t/y.json` → absolute. So the link/link call passes with or without the fix; the two mixed calls and step 3 carry the change.
 
-Reword the comments near "A file outside the repository root keeps the path it was given" to say that an outside path is recorded resolved and absolute.
+Mutation proof: put `const root = resolve(repoRoot)` and `isWithin(root, file)` back. The two mixed-spelling calls in step 2 and the step 3 assertion must go red. Record it in the QA report.
+
+Reword the comments near "A file outside the repository root keeps the path it was given" and "keep the path as given" to say that an outside path is recorded resolved and absolute.
 
 Then run `npm run bundle`, `npm run bundle:check`, and add a CHANGELOG line under `[Unreleased]`.
 

@@ -6,6 +6,12 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Fixed
 
+- **A probe record kept an in-repo cases file absolute when the repository root was a symlink
+  (task 371).** T370-CR-4: `casesSourceFor` in `security-probe.mjs` compared the resolved file and root as
+  text, so a root spelled through a symlink did not contain its own files. Containment is now decided
+  on real paths, and an in-repo symlink to a file outside the repository is recorded absolute, since
+  the bytes that ran live outside it. `probe-boundary-rule.md` §3.3 now says that `executed` and
+  `declined` count (case, shell) runs rather than cases (T370-CR-5).
 - **Two `/finalise` blocks read `$DOC_FILE` without setting it (task 365).** Each fenced block is its
   own shell. The Step 0 `PRIOR_DOD` count read an empty path, so `grep -c` found nothing and the count
   was always 0: the reopened-work rule never applied, with no error. The Step 7.3 bug-mode Status

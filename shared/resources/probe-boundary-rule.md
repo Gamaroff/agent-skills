@@ -176,7 +176,9 @@ Keep the sink that names what the value reaches, and supply a cases file (`--cas
 
 A cases file that holds only the look-alikes, or three hostile cases, is not this rule: the record's
 `cases_source.count` shows how many cases the file holds, and a reviewer reads it; the control's
-`executed` and `declined` say how many of them ran. QA keeps its cases file beside
+`executed` and `declined` count (case, shell) runs rather than cases. A shell form runs each case
+once per shell, so 46 cases on bash and zsh execute 92. `declined_cases` lists each run that was declined
+and why. QA keeps its cases file beside
 its run record (`<stem>.qa.<N>.security.cases.json`), and `/finalise` keeps its own beside the DoD's
 (`<stem>.dod.<N>.security.cases.json`), so a later run can re-run the same cases. A record names its
 cases in `cases_source`: `{kind: "corpus", sink, count}` or `{kind: "cases-file", path, sha256,

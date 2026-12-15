@@ -5,7 +5,7 @@ type: task
 description: "Record an in-repo cases file as repo-relative when the repository root is reached through a symlink, and say in probe-boundary-rule.md §3.3 that a control's executed counts (case, shell) runs."
 tags: [security-probe, probe-boundary-rule, qa-task, finalise]
 category: testing
-status: ready-for-development
+status: ready-for-review
 priority: Low
 created: 2026-12-15
 updated: 2026-12-15
@@ -16,7 +16,7 @@ github_issue: 1078
 
 # Close the low findings carried from task 370
 
-**Status:** Ready for Development
+**Status:** Ready for Review
 **Review**: ✅ All review recommendations from `task.371.review.1.task-370-probe-follow-ups.md` implemented 2026-12-15
 **GitHub Issue**: [#1078](https://github.com/Gamaroff/agent-skills/issues/1078)
 
@@ -98,26 +98,26 @@ One record shape changes on purpose: a cases file that is an in-repo symlink to 
 
 **Risk**: Low
 
-- [ ] Add a local `real(p)` helper: `realpathSync(p)`, falling back to `resolve(p)` when it throws
-- [ ] Decide containment and the relative path on `real(root)` and `real(file)`
-- [ ] Keep `resolve(casesFile)` as the recorded path when the file is outside
-- [ ] Update the JSDoc above `casesSourceFor`
+- [x] Add a local `real(p)` helper: `realpathSync(p)`, falling back to `resolve(p)` when it throws
+- [x] Decide containment and the relative path on `real(root)` and `real(file)`
+- [x] Keep `resolve(casesFile)` as the recorded path when the file is outside
+- [x] Update the JSDoc above `casesSourceFor`
 
 ### Phase 2: §3.3 wording (T370-CR-5)
 
 **Risk**: Low
 
-- [ ] Say that `executed` counts (case, shell) runs, which is `count` times the shells for a shell form, and that `declined` lists the cases that did not run
+- [x] Say that `executed` and `declined` count (case, shell) runs rather than cases, and that `declined_cases` lists each declined run (the planned "`declined` lists the cases" was inaccurate: in the run record `declined` is a count)
 
 ### Phase 3: Tests, cleanup and bundle
 
 **Risk**: Low
 
-- [ ] Test: symlinked root, in-repo file → relative path, for every mix of spellings: file and root both through the link, file physical with root through the link (the CR-4 reproduction), file through the link with the physical root
-- [ ] Test: in-repo symlink to an outside file → absolute path
-- [ ] Mutation proof: put the `resolve`-only comparison back and confirm the symlinked-root test goes red (the mixed-spelling calls fail; the both-through-the-link call passes either way)
-- [ ] Reword the stale comments in the existing test: "keeps the path it was given" and "keep the path as given"
-- [ ] `npm run bundle`; CHANGELOG entry under `[Unreleased]`
+- [x] Test: symlinked root, in-repo file → relative path, for every mix of spellings: file and root both through the link, file physical with root through the link (the CR-4 reproduction), file through the link with the physical root
+- [x] Test: in-repo symlink to an outside file → absolute path
+- [x] Mutation proof: put the `resolve`-only comparison back and confirm the symlinked-root test goes red (the mixed-spelling calls fail; the both-through-the-link call passes either way)
+- [x] Reword the stale comments in the existing test: "keeps the path it was given" and "keep the path as given"
+- [x] `npm run bundle`; CHANGELOG entry under `[Unreleased]`
 
 ## 7. Files Summary
 
@@ -170,7 +170,7 @@ Not applicable.
 - [ ] With `repoRoot` a symlink to the repository root and a cases file inside it, `casesSourceFor(...).path` is the repo-relative path whether the file is spelled through the link or physically, and so it is with the physical root and the file spelled through the link (Phase 1; new test in `security-probe.test.mjs`)
 - [ ] A cases file that is an in-repo symlink to a file outside the repository is recorded with an absolute path (Phase 1)
 - [ ] The existing `casesSourceFor` test assertions pass unchanged
-- [ ] §3.3 says that `executed` counts (case, shell) runs and that `declined` lists the cases that did not run
+- [ ] §3.3 says that `executed` and `declined` count (case, shell) runs rather than cases, and that `declined_cases` lists each declined run (corrected at develop: in the run record `declined` is a count and `declined_cases` the list, `security-probe.mjs:5198`)
 
 ### Performance
 
@@ -225,6 +225,27 @@ None.
 - Critical: any shipped call site records a different path than before for a cases file that is not a symlink.
 - Non-critical: wording questions on §3.3.
 
+## Dev Agent Record
+
+**Implementation Summary**: `casesSourceFor` decides containment on real paths; §3.3 says what `executed` and `declined` count; the stale test comments are reworded; one new test holds CR-4 in both directions.
+
+**Start Date**: 2026-12-15 · **Completion Date**: 2026-12-15
+
+**Implementation Approach**:
+
+- A local `real(p)` (`realpathSync`, falling back to `resolve` for a path that does not exist) is applied to the root and the file; the relative path is computed between the two real paths. An outside file is still recorded as `resolve(casesFile)`, absolute.
+- §3.3: the planned wording "`declined` lists the cases that did not run" was inaccurate. In the run record `declined` is a count (`security-probe.mjs:5198`) and `declined_cases` is the list, and both count per (case, shell) for a shell form (`id@shell`, `security-probe.mjs:3041`). The rule and the success criterion now say that.
+
+**Testing Results**:
+
+- New test `cases source: containment is decided on real paths…` (four spellings of one in-repo file, plus an in-repo link to an outside file). Existing `casesSourceFor` assertions pass unchanged.
+- Mutation proof: with `const root = resolve(repoRoot); const target = file;` put back, the new test fails on the first mixed-spelling call (`actual: '<tmp>/real/t/x.json'`, `expected: 't/x.json'`); restored, it passes.
+- Fast gate `CI=true npm run test:remote` (LAN server): 9934 pass, 0 fail. `npm run bundle:check`: 130 skills, 0 problems.
+
+**File List**: `shared/resources/security-probe.mjs`, `shared/resources/probe-boundary-rule.md`, `shared/resources/tests/security-probe.test.mjs`, `CHANGELOG.md`, and the six bundled copies listed in Files Summary.
+
+**Deferred Work**: none.
+
 <!-- change-log-start -->
 ## Change Log
 
@@ -234,6 +255,7 @@ None.
 | 2026-12-15 |         | GitHub issue created (#1078) | sync-github-task |
 | 2026-12-15 | 1.1     | Review passed (8/10) — added the CR-4 mixed-spelling test calls, stated the one record shape that changes (in-repo symlink to an outside file), named the second stale comment | review-task |
 | 2026-12-15 |         | Status → ready-for-development | review-task |
+| 2026-12-15 |         | Implemented — 4 source files (+6 bundled copies), 1 new test; §3.3 criterion wording corrected (`declined` is a count) | develop |
 <!-- change-log-end -->
 
 ---
@@ -241,15 +263,15 @@ None.
 ## Progress Tracking
 
 ### Phase 1: Real-path containment in `casesSourceFor` (T370-CR-4)
-- [ ] Code
-- [ ] JSDoc
+- [x] Code
+- [x] JSDoc
 
 ### Phase 2: §3.3 wording (T370-CR-5)
-- [ ] Wording
+- [x] Wording
 
 ### Phase 3: Tests, cleanup and bundle
-- [ ] Tests and mutation proof
-- [ ] Comments, bundle, CHANGELOG
+- [x] Tests and mutation proof
+- [x] Comments, bundle, CHANGELOG
 
 ---
 

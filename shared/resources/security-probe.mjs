@@ -5111,17 +5111,31 @@ export const CLOSED_ALLOW_LIST_RULE =
  * derived from the file as resolved against the cwd, the same way the CLI read
  * it: relative to `repoRoot` when the file is inside it, else absolute. The
  * caller's string is never recorded as given, so a relative path always means
- * a file inside the repository (T370-CR-2).
+ * a file inside the repository (T370-CR-2). Inside is decided on real paths
+ * (each falls back to `resolve` when it does not exist), so a symlinked
+ * spelling of the root still contains its own files, and an in-repo symlink to
+ * a file outside the repository is outside and recorded absolute (T370-CR-4).
  */
 export function casesSourceFor({ sink, casesFile, bytes, cases, repoRoot }) {
   if (typeof casesFile === "string" && casesFile !== "") {
+    const real = (p) => {
+      try {
+        return realpathSync(p);
+      } catch {
+        return resolve(p);
+      }
+    };
     const file = resolve(casesFile);
     let path = file;
     if (typeof repoRoot === "string" && repoRoot !== "") {
-      const root = resolve(repoRoot);
+      // Real paths, so a symlinked spelling of the root still contains its own
+      // files, and an in-repo link to an outside file is outside (T370-CR-4).
+      const root = real(repoRoot);
+      const target = real(file);
       // isWithin, never a bare startsWith("..") — an in-tree `..name/`
       // directory is inside the root and keeps its relative path (T370-CR-1).
-      if (file !== root && isWithin(root, file)) path = relative(root, file);
+      if (target !== root && isWithin(root, target))
+        path = relative(root, target);
     }
     return {
       kind: "cases-file",

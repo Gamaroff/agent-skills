@@ -11239,7 +11239,7 @@ test("cases source: a cases-file run records its path, the sha256 of the bytes i
     });
     // The form security-probe-plan.mjs records as cases_sha256: lowercase hex.
     assert.match(inside.sha256, /^[0-9a-f]{64}$/);
-    // A file outside the repository root keeps the path it was given.
+    // A file outside the repository root is recorded resolved and absolute.
     const outsidePath = join(dir, "x.security.cases.json");
     writeFileSync(outsidePath, bytes);
     const outside = casesSourceFor({
@@ -11253,7 +11253,8 @@ test("cases source: a cases-file run records its path, the sha256 of the bytes i
     // T370-CR-1: containment is isWithin, not a bare startsWith(".."). Both
     // sides of the boundary: an in-tree directory whose name begins `..` is
     // inside and goes relative; a real parent escape and the root itself are
-    // not, and keep the path as given. casesSourceFor reads no file.
+    // not, and are recorded resolved and absolute. casesSourceFor reads no
+    // file, and none of these paths exists.
     const root = join(dir, "repo");
     const at = (p) =>
       casesSourceFor({ casesFile: p, bytes, cases, repoRoot: root }).path;
@@ -11280,6 +11281,39 @@ test("cases source: a cases-file run records its path, the sha256 of the bytes i
       casesSourceFor({ casesFile: outsideRel, bytes, cases }).path,
       join(dir, "elsewhere", "x.json"),
     );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("cases source: containment is decided on real paths, so a symlinked root keeps its files relative and an in-repo link to an outside file is absolute (T370-CR-4)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "probe-cases-source-"));
+  try {
+    const real = join(dir, "real");
+    const link = join(dir, "link");
+    const outside = join(dir, "outside");
+    mkdirSync(join(real, "t"), { recursive: true });
+    mkdirSync(outside);
+    writeFileSync(join(real, "t", "x.json"), "[]");
+    writeFileSync(join(outside, "y.json"), "[]");
+    symlinkSync(real, link);
+    symlinkSync(join(outside, "y.json"), join(real, "t", "y.json"));
+    const bytes = Buffer.from("[]");
+    const at = (casesFile, repoRoot) =>
+      casesSourceFor({ casesFile, bytes, cases: [], repoRoot }).path;
+    const rel = join("t", "x.json");
+    // Every spelling of one in-repo file against every spelling of the root.
+    // The two mixed calls are the CR-4 reproduction: a text comparison of the
+    // resolved paths records them absolute.
+    assert.equal(at(join(link, "t", "x.json"), link), rel);
+    assert.equal(at(join(real, "t", "x.json"), link), rel);
+    assert.equal(at(join(link, "t", "x.json"), real), rel);
+    assert.equal(at(join(real, "t", "x.json"), real), rel);
+    // The bytes behind an in-repo link to an outside file live outside the
+    // repository, so the record says so with the path as resolved, absolute.
+    const viaLink = at(join(real, "t", "y.json"), real);
+    assert.ok(isAbsolute(viaLink));
+    assert.equal(viaLink, join(real, "t", "y.json"));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
