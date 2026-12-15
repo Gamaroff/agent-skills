@@ -272,11 +272,40 @@ None.
 
 Both cycle-1 findings are fixed, and QA re-proved each fix by mutation. Two low findings are open: T362-CR-3 (the NOT-covered note overstates what the scans read) and T362-CR-4 (a template nested inside an interpolation gives a false red). One pre-existing gap in the direct-call scan is routed to future work.
 
+## Definition of Done - Gaps Identified
+
+**Status:** IN PROGRESS
+
+### QA Gate Status
+
+**QA Report**: `task.362.qa.2.variable-spawn-guard-edges.md`
+**Gate File**: `task.362.gate.2.variable-spawn-guard-edges.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100
+
+### Missing Criteria:
+
+- [ ] #4 (medium): each new or replaced calibration case needs its own mutation record, naming the test that went red, in a QA report. Unmapped cases are at `git-output-bounded.test.mjs` lines 1021, 1028, 1034, 1040, 1046, 1071, 1077, 1090, 1103, 1117, 1127, 1131, 1141, 1147, 1153–1170 and 1180. The nested-template case (1034) cannot fail and must be reworked or removed. The 4th-argument cases (1103, 1117) were proven only against the replaced `objects.length > 1` rule.
+- [ ] #8 (low): the guard header's NOT-covered note (`git-output-bounded.test.mjs:33-37`) must name the backtick `` `git` `` argv shape, which neither scan reads (T362-CR-3).
+
+### Next Steps:
+
+- [ ] Fix the header note (#8). It is a code path, so the fix re-enters QA at 5a.
+- [ ] Rework the nested-template case so it can fail, then mutation-prove each unmapped case and record each red test in the next QA report (#4).
+- [ ] Re-run `/finalise`.
+
+**Estimated Effort:** Medium (1–2 hours)
+
+**Gap Report Generated:** 2026-12-15
+**QA Gate Reference**: See `task.362.gate.2.variable-spawn-guard-edges.yml` for full details
+
+**Detailed Verification Log:** See `task.362.dod.1.variable-spawn-guard-edges.md` for complete verification evidence and timestamps. Security passed with a recorded owner override on the probe engine's array-scoring artefact (see its Step 3).
+
 <!-- change-log-start -->
 ## Change Log
 
-| Date       | Version | Description                                                                     | Author      |
-| ---------- | ------- | ------------------------------------------------------------------------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-10 | 1.0     | Initial draft — cut from task 358 QA gate 5 (T358-CR-9, T358-CR-10, cleanups)   | create-task |
 | 2026-12-15 | 1.1     | Review passed (8/10): corrected the template example (the direct scan reads a `git` template), fixed git-template ownership, Phase 2 covers the direct scan, prettier scope narrowed to .mjs | review-task |
 | 2026-12-15 |         | Status → ready-for-development                                                   | review-task |
@@ -284,6 +313,7 @@ Both cycle-1 findings are fixed, and QA re-proved each fix by mutation. Two low 
 | 2026-12-15 |         | QA gate CONCERNS (80/100) — 2 findings                                           | qa-task     |
 | 2026-12-15 |         | QA findings fixed — T362-CR-1 (options read only at Node's position), T362-CR-2 (git template exclusion is execSync's only), 1 iteration | qa-fix |
 | 2026-12-15 |         | QA gate PASS (100/100) — 2 low findings open                                     | qa-task     |
+| 2026-12-15 |  | DoD incomplete — 2 gaps identified | finalise |
 <!-- change-log-end -->
 
 ---

@@ -36,9 +36,9 @@ Widen the variable-command spawn guard to template-literal commands, read one op
 | 1. create-branch           | ✅ Done    | Branch `feature/task.362.*` exists in git                              | Branch created at `ed587fd7a` | —                    | 2026-12-15T17:33Z |
 | 2. review-task             | ✅ Done    | `task.362.review.{N}.{name}.md` exists (or skip logged)                | review.1 — READY TO IMPLEMENT 8/10; Planned → Ready for Development | —                    | 2026-12-15T17:35Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | 1 iteration (inline); fast gate 9961/0 | —                    | 2026-12-15T17:59Z |
-| 4. create-pr               | ⏳ Pending | PR URL; issue comment posted                                           |       | —                    |                 |
-| 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.362.qa.{N}.*.md`; `task.362.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
-| 7. finalise                | ⏳ Pending | `task.362.dod.{N}.*.md`; task `status: accepted`                       |       | —                    |                 |
+| 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #1084: https://github.com/Gamaroff/agent-skills/pull/1084 | —                    | 2026-12-15T18:00Z |
+| 5–6. qa-task / qa-fix loop | ✅ Done    | `task.362.qa.{N}.*.md`; `task.362.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 2 cycles: CONCERNS 80 → PASS 100; 5c APPROVE (pr-review.1) | —                    | 2026-12-15T18:39Z |
+| 7. finalise                | ❌ Gaps    | `task.362.dod.{N}.*.md`; task `status: accepted`                       | dod.1 — 2 gaps (#4 medium, #8 low); HALT | —                    |                 |
 | 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
@@ -88,6 +88,22 @@ Widen the variable-command spawn guard to template-literal commands, read one op
 - Loop audit performed inline (no Explore dispatch — independent audit did not run): status ready-for-review, 12/12 implementation-plan items ticked, 3/3 phases → exit loop after iteration 1.
 - CHANGELOG placement: bullets below the first release heading 1026 → 1026; the new entry sits under `## [Unreleased]` → ### Fixed.
 - Development completion comment posted to github issue 1055 (develop-complete: posted).
+- Step 4 SCOPE_PATHS: docs/tasks/task.362.variable-spawn-guard-edges, CHANGELOG.md, shared/resources/tests. No untracked out-of-scope files held. Report doc-links ok (0 relative links).
+- Step 4 commits made inline (git commit, not /commit-changes): 3512b09ca fix(task.362) — code, CHANGELOG and the report; 59593b8c4 docs(task.362) — task doc. Pushed. PR body written by hand (no Explore summariser dispatch — independent body generation did not run).
+- PR created: https://github.com/Gamaroff/agent-skills/pull/1084. Post-PR state check inline: OPEN, errors 0.
+- GitHub board: in-review → stage-disabled. in-review comment posted to #1055.
+- QA cycle 1 (5a): board re-assert in-review → stage-disabled; gate CONCERNS 80/100, 2 medium findings kept (both reproduced, both inside the task's own defect classes). Entering 5b: changes-requested → stage-disabled.
+- qa-fix cycle 1: fix_cycle not supplied — derived from the gate (1). Findings read inline from gate.1 (no findings-ingester dispatch — independent ingest did not run); pre-fix Explore mapping skipped (one file, read directly).
+- qa-fix cycle 1: Node option positions verified on node v26.14.0 by execution — a 4th spawnSync/execFileSync argument and a 3rd execSync argument are ignored; an object `arg[1]` to spawnSync is read as options (ENOBUFS).
+- qa-fix cycle 1: CR-1 move = narrow the contract (options read only at Node's position); residual named, not patched — `spawnSync(cmd, opts, { maxBuffer })` with `opts` a variable holding options reads as bounded, undecidable from the text. CR-2: git-template exclusion applied to execSync only.
+- qa-fix cycle 1 mutations, each Edit-applied and Edit-reverted: M7 (read every object literal) red; M7b (read a later literal after a variable options position) red on "bound after variable options"; M7c (no exec/execSync position) red on "exemption after variable options"; M8 (git exclusion for all callees) red on the spawnSync git template; M8b (no exclusion) red on "a git template is left to the direct-call scan"; M1 re-run (stdio text match) red on 2 cases. Restored: 14/14, prettier clean.
+- qa-fix cycle 1: low finding (§ 9 Success Criteria checkboxes) left for /finalise — Success Criteria are outside qa-fix's authorised sections. Task doc §Technical Background still states the cycle-0 rules (lines 74–75); outside qa-fix's sections, noted for /finalise.
+- QA cycle 2 (refute pass, full branch diff): one Explore reviewer, 111 s (completion notice). 3 bugs + 1 cleanup returned; QA reproduced all three on head and base with a scratch harness (V/G counts, 7 cases incl. controls). Chained `rev-parse` exemption identical on base → pre-existing, routed to `recommendations.future`. CR-3/CR-4 low → gate PASS.
+- QA cycle 2: QA's own mutation proofs of both cycle-1 fixes ran in a scratch worktree (`git worktree add --detach`), not the live tree: Q1 (read a later literal) red on "bound after variable options"; Q2 (git exclusion for every callee) red on the spawnSync git-template case; `cmp` identical after restore; worktree removed.
+- QA cycle 2: CI read once — pending on e52f115977a6; not waited on (gate rule).
+- 5c carry: PC-1 classified `record` (its ref names a frontmatter field, not one tracked file) — not fixed at 5c; nothing carried but the review report. ready-for-merge → stage-disabled.
+- Step 7 /finalise run 1: 4 DoD agents (AC PARTIAL, security PASS, compliance N/A, docs PASS). The security agent recorded `boundary: true`; probe plan extracted (sha256 4b31954554de…) and run: 6 executed, 3 reproduced, 0 escapes. The reproductions are the engine's array scoring (any returned array reads "accepted"). A direct call gave 1 offender for each hostile case and 0 for each legitimate case. Owner asked (AskUserQuestion) and chose "Record override, accept", following task.358. Recorded in dod.1 Step 3 as by-hand evidence, not as a closure.
+- Step 7: CI reading 1 SUCCESS @ 85d1cc9f0e16 over 6 checks. Decision: GAPS (AC #4 medium, #8 low). Step 8a not applicable (two failing criteria; #4 is medium). Lock held at 7 by the helper.
 
 ---
 
@@ -95,11 +111,44 @@ Widen the variable-command spawn guard to template-literal commands, read one op
 
 _Problems encountered and how they were resolved or escalated._
 
+- **Finalise DoD gaps (2026-12-15, dod.1):**
+  1. #4 (medium): many new or replaced calibration cases in `git-output-bounded.test.mjs` have no per-case mutation record. Each QA mutation line names only the first assertion that went red. Unmapped lines are 1021, 1028, 1034, 1040, 1046, 1071, 1077, 1090, 1103, 1117, 1127, 1131, 1141, 1147, 1153–1170 and 1180. The nested-template case (1034) cannot fail. The 4th-argument cases (1103, 1117) were proven only against the replaced `objects.length > 1` rule.
+  2. #8 (low): the header's NOT-covered note omits the backtick `` `git` `` argv shape (T362-CR-3).
+  Both gaps need a change to `shared/resources/tests/git-output-bounded.test.mjs` (a code path), so the resume re-enters QA at 5a through `reenter-qa-after-finalise.sh`. Escalated: pipeline HALT at Step 7.
+
 ---
 
 ## QA Iteration History
 
 _Track each QA review/fix cycle._
+
+### QA Cycle 1 — 2026-12-15
+**Gate Result**: CONCERNS
+**Issues Found**: 2 medium — T362-CR-1 (variable options argument followed by an ignored literal still read), T362-CR-2 (git template under spawnSync/execFileSync read by neither scan); 1 low (§ 9 checkboxes)
+**HIGH findings**: 0
+**MEDIUM findings**: 2
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 1 of 5)
+
+#### qa-fix (5b)
+- T362-CR-1 fixed: `lastOptionValues(call, key, callee)` reads only the argument Node takes as options (exec/execSync `arg[1]`; execFile(Sync)/spawn(Sync) `arg[1]` if an object, else `arg[2]`), and only when it is an object literal. Replaces the two-object count rule.
+- T362-CR-2 fixed: the `` `git `` template exclusion moved from `VARIABLE_SPAWN` into `variableSpawnMatches`, for `execSync` only.
+- Tests: 5 must-flag cases + 2 controls added; CHANGELOG bullet restated for both rules.
+- Probe: population command over executed docs for "options argument" / "variable-command spawn" / "git-output-bounded" → 0 executed docs restate the rule (it lives in the .mjs, CHANGELOG and task doc); CHANGELOG updated; task doc lines 74–75 unaffected-by-authority (outside qa-fix's sections).
+
+### QA Cycle 2 — 2026-12-15
+**Gate Result**: PASS (100/100)
+**Issues Found**: 2 low — T362-CR-3 (NOT-covered note omits the backtick `git` argv shape), T362-CR-4 (nested template in an interpolation gives a false red); 1 pre-existing (chained `git rev-parse …; …` exempt by the direct-call scan) routed to future
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: APPROVE — [task.362.pr-review.1.variable-spawn-guard-edges.md](./task.362.pr-review.1.variable-spawn-guard-edges.md) (conformance lens only, `--no-code`; 1 low: PC-1 `pr_number` absent from frontmatter)
+**Loop exit**: gate PASS → 5c APPROVE → Step 7
+**Action**: Proceeding to 5c
+**Carried to 6a**: docs/tasks/task.362.variable-spawn-guard-edges/task.362.pr-review.1.variable-spawn-guard-edges.md
+**Not fixed at 5c**: PC-1 — record (its ref is a frontmatter field, not one tracked file); left for /finalise
 
 ---
 
@@ -108,7 +157,7 @@ _Track each QA review/fix cycle._
 **Finished**: {populated at end}
 **Final Status**: {Completed / Failed / Escalated}
 **Branch**: feature/task.362.variable-spawn-guard-edges
-**PR**: {populated after Step 4}
+**PR**: https://github.com/Gamaroff/agent-skills/pull/1084
 **QA Iterations**: {populated at end}
 **DoD Summary**: {populated after Step 7}
 **Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
