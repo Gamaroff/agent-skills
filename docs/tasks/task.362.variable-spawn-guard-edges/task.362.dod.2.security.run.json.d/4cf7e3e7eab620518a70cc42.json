@@ -1,0 +1,37 @@
+{
+  "sink": "template-render",
+  "entry": "shared/resources/tests/git-output-bounded.test.mjs#unboundedVariableSpawns",
+  "name": null,
+  "call_site": null,
+  "verdict": "absent",
+  "reason": "no-hostile-case-was-rejected",
+  "executed": 6,
+  "passed": 3,
+  "reproduced": 3,
+  "overblocked": 0,
+  "declined": 0,
+  "declined_cases": [],
+  "escaped": 0,
+  "observation_limits": [
+    "effects-after-accept"
+  ],
+  "shells": null,
+  "interpreter": null,
+  "fake_gh": null,
+  "argv": null,
+  "args": null,
+  "refusal": null,
+  "input_shape": null,
+  "slot": null,
+  "binds": null,
+  "fixture_setup": null,
+  "fixture_copy": null,
+  "cases_source": {
+    "kind": "cases-file",
+    "path": "docs/tasks/task.362.variable-spawn-guard-edges/task.362.dod.2.security.cases.json",
+    "sha256": "6dd4bf49865dd6ff011fb3a85c4257f04c4345fdbcb83fd30f29a45a0fd9c2a8",
+    "count": 6
+  },
+  "reason_detail": null,
+  "ran_at": "2026-12-15T20:08:37.406Z"
+}

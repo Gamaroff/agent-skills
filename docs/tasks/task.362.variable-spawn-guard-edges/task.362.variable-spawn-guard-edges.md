@@ -5,18 +5,20 @@ type: task
 description: "Make the variable-command spawn guard read template-literal commands and options by argument position, and make its stdio calibration cases discriminate, as deferred from task 358's QA gate 5."
 tags: [testing, bounded-spawn, guard, task-358-follow-up]
 category: testing
-status: ready-for-review
+status: accepted
 priority: Low
 created: 2026-12-10
 updated: 2026-12-15
+completed_date: 2026-12-15
 assignee:
 estimated_effort_hours: 4
 github_issue: 1055
+pr_number: 1084
 ---
 
 # Technical Task: Close three edges of the variable-command spawn guard
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.362.review.1.variable-spawn-guard-edges.md` implemented 2026-12-15
 **GitHub Issue**: [#1055](https://github.com/Gamaroff/agent-skills/issues/1055)
 
@@ -129,6 +131,7 @@ None. The guard is a test. A tracked call that the widened matcher newly flags i
 
 - [x] Add calibration cases first: a second object argument carrying a bound reads as unbounded, and a second object argument carrying `stdio: "ignore"` reads as not exempt. Add the same second-argument bound case to the direct-call scan's calibration (`unboundedGitCalls`), which reads the bound through the same `hasLiteralBound`.
 - [x] Make `lastOptionValues` return nothing when the call has more than one top-level object-literal argument.
+  - Superseded in QA cycle 1 (T362-CR-1): the shipped rule reads options only from the argument Node takes as options — `arg[1]` for `exec`/`execSync`; for `execFile(Sync)`/`spawn(Sync)`, `arg[1]` when it is an object, else `arg[2]` — and only when that argument is an object literal.
 - [x] Run the live-tree scans and confirm no tracked call trips the new rule; bound any that does.
 
 ### Phase 3: Calibration that discriminates
@@ -221,7 +224,7 @@ None.
 
 ### Low Risk Areas
 
-1. **A template-literal matcher misreads a nested template.** A template inside an interpolation could end the match early; the calibration includes one nested case, and an unreadable shape reads as unbounded.
+1. **A template-literal matcher misreads a nested template.** A template inside an interpolation could end the match early; an unreadable shape reads as unbounded. (The nested calibration case was dropped in QA cycle 3: `templateHasInterpolation` returns at the first `${`, so no nested-handling mutation could turn it red. A bounded call with a nested template still reads as unbounded — T362-CR-4, a fail-safe false red.)
 
 ---
 
@@ -272,9 +275,9 @@ None.
 
 Cycle 3 closes the two finalise DoD gaps: each of the 27 calibration cases is its own test and goes red under a mutation aimed at it (recorded in qa.3 with the test that went red), the unfalsifiable nested-template case is removed, and the header names the backtick `git` argv shape. No new findings.
 
-## Definition of Done - Gaps Identified
+## Definition of Done - Gaps Identified — run 1 (historical, superseded by run 2 below)
 
-**Status:** IN PROGRESS
+**Status:** SUPERSEDED — both gaps closed in QA cycle 3, accepted in DoD run 2
 
 ### QA Gate Status
 
@@ -301,6 +304,31 @@ Cycle 3 closes the two finalise DoD gaps: each of the 27 calibration cases is it
 
 **Detailed Verification Log:** See `task.362.dod.1.variable-spawn-guard-edges.md` for complete verification evidence and timestamps. Security passed with a recorded owner override on the probe engine's array-scoring artefact (see its Step 3).
 
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.362.qa.3.variable-spawn-guard-edges.md`
+**Gate File**: `task.362.gate.3.variable-spawn-guard-edges.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100
+**PR Review**: `task.362.pr-review.2.variable-spawn-guard-edges.md` — ✅ APPROVE
+
+All Definition of Done criteria have been verified:
+
+✅ **Acceptance Criteria:** 8/8 met. Run 1's gaps #4 (per-case mutation records, qa.3) and #8 (the header names the backtick `git` argv shape) are closed.
+✅ **Tests:** each calibration case is its own `test()`. The suite is green in the PR's `test` job (CI reading 1: SUCCESS @ `b1e329418`).
+✅ **PR Review:** PR #1084, conformance review APPROVE. Both low findings were fixed and carried into this acceptance commit.
+✅ **Documentation:** CHANGELOG `[Unreleased]` cites (task 362). The guard header documents what it covers and what it leaves out.
+✅ **Security Review:** PASS. The owner override for the probe engine's array-scoring artefact applies, with direct-call evidence: 3 hostile cases flagged, 3 legitimate cases clean.
+⚠️ **Compliance Review:** not applicable (an internal test-suite change).
+
+**Task marked as ACCEPTED on:** 2026-12-15
+
+**Detailed Verification Log:** See `task.362.dod.2.variable-spawn-guard-edges.md` for complete verification evidence and timestamps.
+
 <!-- change-log-start -->
 ## Change Log
 
@@ -315,6 +343,7 @@ Cycle 3 closes the two finalise DoD gaps: each of the 27 calibration cases is it
 | 2026-12-15 |         | QA gate PASS (100/100) — 2 low findings open                                     | qa-task     |
 | 2026-12-15 |  | DoD incomplete — 2 gaps identified | finalise |
 | 2026-12-15 |  | QA gate PASS (100/100) — 0 findings; DoD gaps #4 and #8 closed, 27 calibration cases mutation-proven | qa-task |
+| 2026-12-15 | 1.2 | DoD passed — accepted (PR #1084) | finalise |
 <!-- change-log-end -->
 
 ---
