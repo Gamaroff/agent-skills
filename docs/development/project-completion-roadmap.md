@@ -20,7 +20,7 @@ finished work. Rules:
 §"Registry fallback frontier".
 
 Add a phase only to express *sequencing* the registries cannot: a deliberate order, a dependency
-chain, a human gate. Phase 30 is open; Phase 29's rows are all ticked; Phase 28 closed on
+chain, a human gate. Phase 31 is open; the rows of Phases 29 and 30 are all ticked; Phase 28 closed on
 2026-12-07 and is archived.
 
 > ⚠️ **A phase costs upkeep that a registry row does not, and the cost is not obvious.** Roadmap rows
@@ -89,6 +89,15 @@ exists only to put T371 ahead of the registry fallback, which would otherwise of
 **Tick the row `[x]` when the task is accepted, and archive the phase at close.**
 
 - [x] **T371** Close the low findings carried from task 370 · deps: none · touches: test-harness~, bundles~ · /develop-task docs/tasks/task.371.task-370-probe-follow-ups/task.371.task-370-probe-follow-ups.md — ✅ **accepted + merged** ([PR #1079](https://github.com/Gamaroff/agent-skills/pull/1079), `9f4db4b22` · QA PASS 100/100 · CI 6/6)
+
+## PHASE 31 — the bug template halts finalise (opened 2026-12-25)
+
+One task, cut from a tinker-city bug run that finalise halted on a line the bug template itself wrote.
+The phase puts T386 ahead of the registry fallback, which would otherwise offer T373 first, because
+the line can halt any bug run in this repository or a consumer until it ships.
+**Tick the row `[x]` when the task is accepted, and archive the phase at close.**
+
+- [ ] **T386** The bug template's own filler line stops halting finalise · deps: none · touches: templates~, qa-skills~, finalise~, test-harness~, bundles~ · /develop-task docs/tasks/task.386.bug-template-line-halts-finalise/task.386.bug-template-line-halts-finalise.md
 
 ## Deferred / human-gated
 
@@ -328,3 +337,4 @@ fallback (T99–T105, T107) have no row here and that is correct; do not backfil
 | 2026-12-12 | **T360 accepted + merged — PR #1060** `/finalise <bug-report>` without `--bug` now HALTs in the Document-kind block before anything is written; both Step 7.4 `registry-tick.js` calls guard an unsubstituted `{document-path}` and HALT on a non-zero exit; the 7.4 `not-a-lifecycle-status` row and `develop-bug-step-7-close-bug.md` align with the new behaviour. Gate PASS 100/100 over 3 QA cycles (one low wording finding T360-QA-6 carried to Deferred Work), 5c APPROVE, DoD dod.1 ACCEPTED 10/10, security probe 24/0, CI 6/6 on `8e66c41c6` (after 1 re-run on the pre-existing `lockctl` flake). **Phase 29 (T358–T360) is complete.** (Ticked via already-done guard: PR #1060 merged 2026-12-11 as `bf0b7abcd`.) |
 | 2026-12-15 | **Phase 30 opened with T371** (issue #1078): the two low findings carried from task 370's QA gate 3 (T370-CR-4 real-path containment in `casesSourceFor`, T370-CR-5 §3.3 `executed` wording). Added so `/develop-next` selects it ahead of the registry fallback. No `deps:`. |
 | 2026-12-15 | **T371 accepted + merged — PR #1079** `casesSourceFor` now decides containment on real paths (in-repo cases files under a symlinked root are recorded repo-relative; in-repo links to outside files are recorded absolute), and probe-boundary-rule §3.3 states that `executed`/`declined` count (case, shell) runs. QA 4 cycles, gate 4 PASS 100; 5c CONCERNS (PC-2 fixed and carried); DoD 9/9; CI green; quality gate `npm run ci` passed. |
+| 2026-12-25 | **Phase 31 opened with T386** (issue #1098), on the owner's request. T386 (task 386) stops the bug report template from writing a filler line that nothing removes, clears it from reports already filed, and makes `bug-iterations` the one judge of it. In tinker-city, 11 DoD summaries list the line as a gap, and in 3 it was the only one. No `deps:`. |
