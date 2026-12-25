@@ -293,6 +293,11 @@ function stripInlineCode(line) {
   return line.replace(/``[^`]*``/g, "").replace(/`[^`]*`/g, "");
 }
 
+// The template's instruction line above the first iteration (task 386). Whole line only, and only
+// the two spellings the skills have shipped: an author's own note there is allowed.
+const FIX_CYCLE_FILLER =
+  /^\[(?:This section will be filled by|Leave empty - )[^\]]*\]$/i;
+
 function isTemplatePlaceholder(text) {
   const clean = stripInlineCode(text);
   if (
@@ -395,6 +400,8 @@ function bugIterations(filePath) {
   }
   const iters = [];
   inFence = false;
+  // 1-based file line numbers of a template filler above the first iteration (task 386).
+  const leftover = [];
   for (let i = start; i < end; i++) {
     const trimmed = lines[i].trim();
     if (/^(```|~~~)/.test(trimmed)) {
@@ -407,6 +414,9 @@ function bugIterations(filePath) {
       if (m) {
         iters.push({ num: Number(m[1]), lines: [] });
         continue;
+      }
+      if (iters.length === 0 && FIX_CYCLE_FILLER.test(trimmed)) {
+        leftover.push(i + 1);
       }
     }
     if (iters.length) iters[iters.length - 1].lines.push(lines[i]);
@@ -463,6 +473,13 @@ function bugIterations(filePath) {
       missing.push("decision");
     }
     if (missing.length) problems.push({ iteration: iter.num, missing });
+  }
+  if (leftover.length) {
+    problems.push({
+      iteration: null,
+      missing: ["filler-line-removed"],
+      leftoverLines: leftover,
+    });
   }
   return {
     reason: problems.length ? "missing" : "ok",
@@ -624,6 +641,13 @@ function render(r) {
         p.iteration === null
           ? "Developer Fix Cycle"
           : `Iteration ${p.iteration}`;
+      if (p.leftoverLines) {
+        const at = p.leftoverLines.join(", ");
+        lines.push(
+          `  ${label}: template filler left at line ${at} — delete it`,
+        );
+        continue;
+      }
       lines.push(`  ${label}: missing ${p.missing.join(", ")}`);
     }
     return lines.join("\n");

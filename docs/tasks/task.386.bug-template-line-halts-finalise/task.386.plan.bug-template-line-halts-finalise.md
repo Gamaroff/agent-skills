@@ -27,7 +27,7 @@ Remove the line at its two sources, have the two skills that fill the fix cycle 
 
 > Delete the template's filler line if it stands between `## Developer Fix Cycle` and the first `### Iteration`: `[This section will be filled by …]` or `[Leave empty - …]`. `/finalise --bug` fails a report that still carries it.
 
-**`skills/qa-fix/SKILL.md`**, § "Starting Investigation (New/Reopened → In Progress)", beside "Add to Developer Fix Cycle": the same sentence.
+**`skills/qa-fix/SKILL.md`**, both places it starts an investigation: the outline § "Starting Investigation (New/Reopened → In Progress)" (about line 1041, beside "Add investigation notes to Developer Fix Cycle section") and the detailed "Updating Bug Reports" § "Starting Investigation" (about line 1565, beside "Add to Developer Fix Cycle"): the same sentence at each.
 
 ### Phase 3: One grader
 

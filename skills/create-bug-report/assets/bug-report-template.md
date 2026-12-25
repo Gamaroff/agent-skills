@@ -77,8 +77,6 @@ Choose the heading that matches the bug mode:
 
 ## Developer Fix Cycle
 
-[This section will be filled by developer during fix process]
-
 ### Iteration 1
 
 #### Investigation (New → In Progress)

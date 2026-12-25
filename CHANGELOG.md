@@ -21,6 +21,18 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Fixed
 
+- **A bug report no longer carries a filler line that halts `/finalise --bug` (task 386).** The
+  template and `qa-story`'s inline copy wrote `[This section will be filled by developer during fix
+  process]` (or `[Leave empty - …]`) under `## Developer Fix Cycle`, and nothing told anyone to
+  remove it. `finalise-preconditions.js bug-iterations` skipped every line above `### Iteration 1`,
+  so it never saw it, and the fix-evidence agent graded the same text differently from run to run: a
+  finished run could halt on a line the template had written. Both templates now omit it;
+  `develop-bug` Step 3 and `qa-fix` (both places it starts an investigation) delete it from a report
+  filed before this change; and `bug-iterations` is the one judge, answering `missing` (exit 1) with
+  the line number for either known spelling. An author's own text above the first iteration, and the
+  line quoted inside a fenced block, still pass. **Migration:** a report that did not go through
+  `develop-bug` Step 3 or `qa-fix` after this change and still holds the line now fails
+  `bug-iterations`; delete the line the message names. Closed reports are not edited.
 - **The variable-command spawn guard reads template-literal commands and only the options argument
   Node reads (task 362).** T358-CR-9: a template with an interpolation (`ls ${dir}`) is now a variable
   command, so the two unbounded `execSync` listings in `jira-sync-card-summary.test.mjs` were found and

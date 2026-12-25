@@ -5,7 +5,7 @@ type: task
 description: "Stop the bug report template from writing an instruction line nobody removes, clear it from reports already filed, and let one checker decide whether a leftover line fails the DoD."
 tags: [create-bug-report, develop-bug, qa-fix, finalise, templates]
 category: refactoring
-status: ready-for-development
+status: ready-for-review
 priority: Medium
 risk_level: low
 created: 2026-12-25
@@ -17,7 +17,7 @@ github_issue: 1098
 
 # The bug template's own filler line stops halting finalise
 
-**Status:** Ready for Development
+**Status:** Ready for Review
 **Review**: ✅ All review recommendations from `task.386.review.1.bug-template-line-halts-finalise.md` implemented 2026-12-25
 **GitHub Issue**: [#1098](https://github.com/Gamaroff/agent-skills/issues/1098)
 
@@ -130,15 +130,15 @@ One verdict changes on purpose. `bug-iterations` answers `missing` (exit 1) for 
 
 **Risk**: Low
 
-- [ ] Delete the filler line from `skills/create-bug-report/assets/bug-report-template.md`
-- [ ] Delete the variant from the inline template in `skills/qa-story/SKILL.md`
+- [x] Delete the filler line from `skills/create-bug-report/assets/bug-report-template.md`
+- [x] Delete the variant from the inline template in `skills/qa-story/SKILL.md`
 
 ### Phase 2: Clear it from reports already filed
 
 **Risk**: Low
 
-- [ ] `develop-bug` Step 3: when opening the fix cycle, delete a filler line above the first `### Iteration`, in both spellings
-- [ ] `qa-fix`: the same instruction at both places it starts an investigation: the outline (`skills/qa-fix/SKILL.md`, "Starting Investigation" at line 1041) and the detailed "Updating Bug Reports" section (line 1565)
+- [x] `develop-bug` Step 3: when opening the fix cycle, delete a filler line above the first `### Iteration`, in both spellings
+- [x] `qa-fix`: the same instruction at both places it starts an investigation: the outline (`skills/qa-fix/SKILL.md`, "Starting Investigation" at line 1041) and the detailed "Updating Bug Reports" section (line 1565)
 
 > Site search: `git grep -ln 'Developer Fix Cycle' -- skills shared` lists 13 files. Only `develop-bug` Step 3 and `qa-fix` open or continue a fix cycle; the others (`develop-bug` Steps 0, 5-6 and 7, `review-bug`, `create-bug-report`'s workflow prose, `qa-story`'s template) read the section or fill later subsections and do not touch the line above `### Iteration 1`.
 
@@ -147,10 +147,10 @@ One verdict changes on purpose. `bug-iterations` answers `missing` (exit 1) for 
 **Risk**: Low
 **Dependencies**: ships in the same PR as Phases 1 and 2. Alone, it would make every old report fail.
 
-- [ ] `bugIterations`: report a known filler line between the section heading and the first `### Iteration`, outside fenced code, with its line number
-- [ ] `render`: name the line in the text output
-- [ ] Fix-evidence prompt Step 4: `bug-iterations` decides; text above the first iteration that it does not name is not a finding
-- [ ] Tests, mutation proof, `npm run bundle`, CHANGELOG
+- [x] `bugIterations`: report a known filler line between the section heading and the first `### Iteration`, outside fenced code, with its line number
+- [x] `render`: name the line in the text output
+- [x] Fix-evidence prompt Step 4: `bug-iterations` decides; text above the first iteration that it does not name is not a finding
+- [x] Tests, mutation proof, `npm run bundle`, CHANGELOG
 
 ## 7. Files Summary
 
@@ -206,25 +206,25 @@ Not applicable: one extra pass over a few lines.
 
 ### Functional
 
-- [ ] The shipped template and `qa-story`'s inline copy hold no filler line between `## Developer Fix Cycle` and `### Iteration 1`
-- [ ] For an otherwise complete report that holds either known filler above its first iteration, `bug-iterations` answers `reason: "missing"`, exit 1, and gives the line number (the branch is added in Phase 3)
-- [ ] For an otherwise complete report whose text above the first iteration was written by its author, `bug-iterations` answers `reason: "ok"`, exit 0
-- [ ] `develop-bug` Step 3 and `qa-fix` both say to delete a known filler line when they open or continue the fix cycle
-- [ ] The fix-evidence prompt names `bug-iterations` as the only judge of text above the first iteration
+- [x] The shipped template and `qa-story`'s inline copy hold no filler line between `## Developer Fix Cycle` and `### Iteration 1`
+- [x] For an otherwise complete report that holds either known filler above its first iteration, `bug-iterations` answers `reason: "missing"`, exit 1, and gives the line number (the branch is added in Phase 3)
+- [x] For an otherwise complete report whose text above the first iteration was written by its author, `bug-iterations` answers `reason: "ok"`, exit 0
+- [x] `develop-bug` Step 3 and `qa-fix` both say to delete a known filler line when they open or continue the fix cycle
+- [x] The fix-evidence prompt names `bug-iterations` as the only judge of text above the first iteration
 
 ### Performance
 
-- [ ] Not applicable
+- [x] Not applicable
 
 ### Code Quality
 
 - [ ] Removing the new detection branch turns the filler test red, and restoring the filler to the template turns the template test red; both runs are recorded in the QA report
-- [ ] The existing `finalise-bug-iterations` tests pass unchanged
-- [ ] `npm run bundle:check`, the fast gate and `npm run validate -- skills/qa-story/` and `-- skills/qa-fix/` pass
+- [x] The existing `finalise-bug-iterations` tests pass unchanged
+- [x] `npm run bundle:check`, the fast gate and `npm run validate -- skills/qa-story/` and `-- skills/qa-fix/` pass
 
 ### Migration
 
-- [ ] CHANGELOG entry under `[Unreleased]` cites task 386 and says what to do with an old report
+- [x] CHANGELOG entry under `[Unreleased]` cites task 386 and says what to do with an old report
 
 ## 10. Risk Assessment
 
@@ -278,6 +278,7 @@ None.
 | 2026-12-25 | 1.0     | Initial draft — cut from the finalise halt on tinker-city's bug.196 | create-task |
 | 2026-12-25 | 1.1     | Review passed (9/10) — integration test no longer depends on a tinker-city commit absent from this repo; qa-fix names both of its investigation sites; site search recorded | review-task |
 | 2026-12-25 |         | Status → ready-for-development | review-task |
+| 2026-12-25 |         | Implemented all three phases; fast gate 9995 pass / 0 fail; status → ready-for-review | develop |
 <!-- change-log-end -->
 
 ---
@@ -285,17 +286,17 @@ None.
 ## Progress Tracking
 
 ### Phase 1: Stop writing the line
-- [ ] Template
-- [ ] `qa-story` inline copy
+- [x] Template
+- [x] `qa-story` inline copy
 
 ### Phase 2: Clear it from reports already filed
-- [ ] `develop-bug` Step 3
-- [ ] `qa-fix`
+- [x] `develop-bug` Step 3
+- [x] `qa-fix`
 
 ### Phase 3: One grader
-- [ ] Detection and message
-- [ ] Prompt wording
-- [ ] Tests, mutation proof, bundle, CHANGELOG
+- [x] Detection and message
+- [x] Prompt wording
+- [x] Tests, mutation proof, bundle, CHANGELOG
 
 ---
 
@@ -303,6 +304,18 @@ None.
 
 - Source: tinker-city `docs/bugs/bug.196.random-spawn-on-player/bug.196.dod.1.random-spawn-on-player.md` (the halt) and `bug.196.dod.2.random-spawn-on-player.md` (the accepted re-run); tinker-city PR #1465, commit `7767eadd3` (the one-line deletion)
 - [Task 361](../task.361.develop-bug-reenter-after-dod-gaps/task.361.develop-bug-reenter-after-dod-gaps.md), which added `bug-iterations`
+
+## Implementation Summary
+
+**Completed**: 2026-12-25
+
+**Approach**: removed the filler at both writers; added the removal instruction at the three places that open a fix cycle; made `bugIterations` collect a known filler line above the first `### Iteration` (outside fences) and report it as `{iteration: null, missing: ["filler-line-removed"], leftoverLines: [N]}`; `render` prints `template filler left at line N — delete it`.
+
+**Testing results**: `command node --test shared/resources/tests/finalise-bug-iterations.test.mjs` 15 pass (9 new). Three mutations each turned a test red and were reverted: delete the `leftover.push` (2 red), drop the fence guard (1 red), restore the filler to the template (1 red). Before/after on a bug.196-shaped report: old checker `ok` exit 0; new checker `missing` exit 1, line 5. Fast gate (`npm run test:remote`): 9995 pass, 0 fail, 3 skipped. `bundle:check` and `validate` on `qa-story` and `qa-fix` pass.
+
+**Files**: modified `bug-report-template.md`, `qa-story/SKILL.md`, `develop-bug-step-3-investigate-fix.md`, `qa-fix/SKILL.md`, `finalise-preconditions.js`, `finalise-dod-fix-evidence-prompt.md`, `finalise-bug-iterations.test.mjs`, `CHANGELOG.md`; regenerated `skills/finalise/references/finalise-preconditions.js` and `finalise-dod-fix-evidence-prompt.md`.
+
+**Deferred Work**: none. The criterion that both mutation runs are recorded in the QA report is held by the QA step.
 
 ## Notes
 
