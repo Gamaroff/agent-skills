@@ -2908,8 +2908,6 @@ Use sequential numbering within each story:
 
 ## Developer Fix Cycle
 
-[Leave empty - Developer will fill in during fix process]
-
 ### Iteration 1
 
 #### Investigation (New → In Progress)

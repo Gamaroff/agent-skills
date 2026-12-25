@@ -1040,6 +1040,7 @@ criterion #5 to fit what it could deliver. Five QA gates and 5c passed it, and o
 
 1. **Starting Investigation** (New/Reopened → In Progress):
    - Change bug status to "In Progress" — frontmatter `status: in-progress` and the body header — then mirror it into the bug registry (§ "Mirroring a General Bug's Status into the Bug Registry")
+   - Delete the template's filler line if it stands between `## Developer Fix Cycle` and the first `### Iteration`: `[This section will be filled by …]` or `[Leave empty - …]`. `/finalise --bug` fails a report that still carries it.
    - Add investigation notes to Developer Fix Cycle section
    - Document root cause analysis
    - Add status history entry
@@ -1570,6 +1571,8 @@ the row, so the row read `⚠️ Reopened` while the file read `ready-for-qa` un
 ```markdown
 **Status**: 🔄 In Progress
 ```
+
+Delete the template's filler line if it stands between `## Developer Fix Cycle` and the first `### Iteration`: `[This section will be filled by …]` or `[Leave empty - …]`. `/finalise --bug` fails a report that still carries it.
 
 **Add to Developer Fix Cycle** (create new iteration if Reopened):
 

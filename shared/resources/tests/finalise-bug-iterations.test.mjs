@@ -263,3 +263,128 @@ describe("finalise-preconditions bug-iterations", () => {
     assert.equal(parsed.reason, "usage");
   });
 });
+
+// task 386: the template's filler line above `### Iteration 1` is graded here, and only here.
+describe("finalise-preconditions bug-iterations: template filler above the first iteration", () => {
+  const FILLERS = {
+    template: "[This section will be filled by developer during fix process]",
+    "qa-story": "[Leave empty - Developer will fill in during fix process]",
+  };
+  const completeCycle = () => [
+    makeIteration(1, { last: true, decision: "Closed" }),
+  ];
+
+  // A complete report whose `above` lines stand between the heading and Iteration 1.
+  // Returns the verdict and the 1-based line of the first `above` line.
+  function verdictWith(above) {
+    return withTempDir((dir) => {
+      const bugFile = path.join(dir, "bug.386.filler.md");
+      const head = ["# Bug", "", "## Developer Fix Cycle", ""];
+      const body = [...head, ...above, "", ...completeCycle()].join("\n");
+      fs.writeFileSync(bugFile, body);
+      return {
+        res: bugIterations(bugFile),
+        file: bugFile,
+        line: head.length + 1,
+        cli: runCli(["bug-iterations", "--file", bugFile]),
+        cliJson: runCli(["bug-iterations", "--file", bugFile, "--json"]),
+      };
+    });
+  }
+
+  for (const [name, filler] of Object.entries(FILLERS)) {
+    it(`fails a complete report that still holds the ${name} filler, and names its line`, () => {
+      const { res, line, cli, cliJson } = verdictWith([filler]);
+      assert.equal(res.reason, "missing");
+      assert.equal(res.exitCode, 1);
+      assert.deepEqual(res.problems, [
+        {
+          iteration: null,
+          missing: ["filler-line-removed"],
+          leftoverLines: [line],
+        },
+      ]);
+      assert.equal(cliJson.status, 1);
+      assert.equal(
+        JSON.parse(cliJson.stdout).problems[0].leftoverLines[0],
+        line,
+      );
+      assert.equal(cli.status, 1);
+      assert.match(
+        cli.stdout,
+        new RegExp(`template filler left at line ${line} — delete it`),
+      );
+    });
+  }
+
+  it("passes a complete report with nothing above the first iteration", () => {
+    const { res } = verdictWith([]);
+    assert.equal(res.reason, "ok");
+    assert.equal(res.exitCode, 0);
+  });
+
+  it("allows a sentence the author wrote above the first iteration", () => {
+    const { res } = verdictWith([
+      "Reproduced on Linux only; see the log below.",
+    ]);
+    assert.equal(res.reason, "ok");
+  });
+
+  it("allows an author's own bracketed note, which is not a known filler", () => {
+    const { res } = verdictWith(["[Reproduced on Linux only]"]);
+    assert.equal(res.reason, "ok");
+  });
+
+  it("allows a known filler quoted inside a fenced block above the first iteration", () => {
+    const { res } = verdictWith(["```", FILLERS.template, "```"]);
+    assert.equal(res.reason, "ok");
+  });
+
+  it("does not flag a filler written inside an iteration", () => {
+    withTempDir((dir) => {
+      const bugFile = path.join(dir, "bug.386.inside.md");
+      const it1 = makeIteration(1, {
+        last: true,
+        decision: "Closed",
+        invBody: FILLERS.template,
+      });
+      fs.writeFileSync(bugFile, ["## Developer Fix Cycle", it1].join("\n"));
+      const res = bugIterations(bugFile);
+      // The text is real investigation content here, not the leftover line above Iteration 1.
+      assert.equal(res.reason, "ok");
+    });
+  });
+
+  for (const [name, file] of [
+    [
+      "the shipped template",
+      "skills/create-bug-report/assets/bug-report-template.md",
+    ],
+    ["qa-story's inline template copy", "skills/qa-story/SKILL.md"],
+  ]) {
+    it(`${name} writes no filler between ## Developer Fix Cycle and ### Iteration 1`, () => {
+      const lines = fs.readFileSync(path.resolve(file), "utf8").split("\n");
+      const heading = lines.findIndex((l) =>
+        /^## Developer Fix Cycle\s*$/.test(l),
+      );
+      assert.notEqual(
+        heading,
+        -1,
+        `${file}: "## Developer Fix Cycle" not found`,
+      );
+      const first = lines.findIndex(
+        (l, i) => i > heading && /^### Iteration 1\b/.test(l),
+      );
+      assert.notEqual(
+        first,
+        -1,
+        `${file}: "### Iteration 1" not found below it`,
+      );
+      const between = lines
+        .slice(heading + 1, first)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      assert.deepEqual(between, [], `${file}: text above Iteration 1`);
+    });
+  }
+});

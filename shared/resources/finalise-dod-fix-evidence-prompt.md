@@ -93,7 +93,9 @@ and a test that exists but sits in a lane the per-PR job does not run.
   `#### Investigation` (or `#### Re-Investigation`), `#### Fix Implementation`, and `**Decision**:`
   lines (plus `#### QA Verification` on the last iteration) with no template placeholders (`{…}`,
   `[TBD]`) remaining. A non-zero exit (`reason: "missing"`) is a `FAIL` naming every offending
-  iteration and missing field from `problems[]`.
+  iteration and missing field from `problems[]`. It also reports a template filler line left above
+  the first iteration, with its line number. It is the only judge of the text above the first
+  `### Iteration`: do not grade anything there that it did not name.
 - **Status History**: the `## Status History` table exists and its last row matches the current
   status.
 - **Change Log**: count `^## Change Log` headings in the bug file — the expected count is **0**
