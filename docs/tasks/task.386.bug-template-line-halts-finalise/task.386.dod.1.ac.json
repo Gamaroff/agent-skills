@@ -1,0 +1,180 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "2f253179dffda07b873407fb5f84bd00320cf86d",
+  "dirty_paths": [
+    "docs/tasks/task.386.bug-template-line-halts-finalise/task.386.bug-template-line-halts-finalise.md",
+    "docs/tasks/task.386.bug-template-line-halts-finalise/task.386.implementation.1.bug-template-line-halts-finalise-initial-run.md",
+    "docs/tasks/task.386.bug-template-line-halts-finalise/task.386.pr-review.1.bug-template-line-halts-finalise.md"
+  ],
+  "document": "docs/tasks/task.386.bug-template-line-halts-finalise/task.386.bug-template-line-halts-finalise.md",
+  "result": {
+    "bytes": 8719,
+    "sha256": "5bf2e054c862d3e7ea6b1ec2fe1be00fc7655dba974a5332f57392a522d86ae4",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 10,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "253a38e6163bfd90670386839f6f2d277e00ab7a4f60c33ec49bc17ba8a3ac39",
+      "status": "PASS",
+      "description": "Template and qa-story inline copy hold no filler between Developer Fix Cycle and Iteration 1",
+      "code_citation": "skills/create-bug-report/assets/bug-report-template.md:78",
+      "test_citation": "shared/resources/tests/finalise-bug-iterations.test.mjs:365",
+      "members": [
+        {
+          "member": "skills/create-bug-report/assets/bug-report-template.md",
+          "evidence": "shared/resources/tests/finalise-bug-iterations.test.mjs:365",
+          "status": "PASS"
+        },
+        {
+          "member": "skills/qa-story/SKILL.md (inline template copy)",
+          "evidence": "shared/resources/tests/finalise-bug-iterations.test.mjs:365",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The template's Developer Fix Cycle heading (line 78) is followed directly by Iteration 1 (line 80). qa-story's heading at 2909 is followed by Iteration 1 at 2911. The test is parameterised over both files and runs under test:suite via the shared/resources/tests/*.test.mjs glob."
+    },
+    {
+      "id": "#2",
+      "text_hash": "3c20fb753c53e7c455ed35b6b87f8c948ab60257a888ec4865591335edd015a2",
+      "status": "PASS",
+      "description": "Complete report with either known filler above first iteration gives missing, exit 1, with line number",
+      "code_citation": "shared/resources/finalise-preconditions.js:418",
+      "test_citation": "shared/resources/tests/finalise-bug-iterations.test.mjs:296",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The test loops over both FILLERS spellings. It asserts reason missing, exitCode 1, problems with leftoverLines [line], CLI status 1 and the 'template filler left at line N' text. It runs in test:suite via the shared/resources/tests/*.test.mjs glob."
+    },
+    {
+      "id": "#3",
+      "text_hash": "f67929a49af21490c1c8a649ff98dcb2271c3b150d6eb5af8e01a4b12ea75d31",
+      "status": "PASS",
+      "description": "Author-written text above first iteration still gives ok, exit 0",
+      "code_citation": "shared/resources/finalise-preconditions.js:297",
+      "test_citation": "shared/resources/tests/finalise-bug-iterations.test.mjs:326",
+      "members": [],
+      "non_member_fail": null,
+      "note": "A whole-line match on the two known fillers leaves an author sentence alone. Tests at lines 326, 333 and 338 cover a sentence, an unknown bracketed note and a filler inside a fence, and all return ok."
+    },
+    {
+      "id": "#4",
+      "text_hash": "717426b3cc7fc50818793a08cbbb9a970fc1720e4700c08738da8dc43c4e5075",
+      "status": "PASS",
+      "description": "develop-bug Step 3 and qa-fix both say to delete a known filler line when opening or continuing the fix cycle",
+      "code_citation": "skills/develop-bug/references/develop-bug-step-3-investigate-fix.md:50",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [
+        {
+          "member": "skills/develop-bug/references/develop-bug-step-3-investigate-fix.md item 4",
+          "evidence": "skills/develop-bug/references/develop-bug-step-3-investigate-fix.md:50",
+          "status": "PASS"
+        },
+        {
+          "member": "skills/qa-fix/SKILL.md outline, Starting Investigation",
+          "evidence": "skills/qa-fix/SKILL.md:1043",
+          "status": "PASS"
+        },
+        {
+          "member": "skills/qa-fix/SKILL.md detailed Updating Bug Reports",
+          "evidence": "skills/qa-fix/SKILL.md:1575",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Documentation criterion: it can be stated as 'file F says S', so it needs no behaviour test. I read all three lines. Each says 'Delete the template's filler line if it stands between `## Developer Fix Cycle` and the first `### Iteration`: `[This section will be filled by …]` or `[Leave empty - …]`', which covers both spellings at the point the fix cycle opens. No test pins this wording, which is acceptable for a documentation criterion."
+    },
+    {
+      "id": "#5",
+      "text_hash": "fea578cf38674bbfef5ef3952f71274520fa79288b298c144cdaf178eb4296b3",
+      "status": "PASS",
+      "description": "Fix-evidence prompt names bug-iterations as the only judge of text above first iteration",
+      "code_citation": "shared/resources/finalise-dod-fix-evidence-prompt.md:96",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Documentation criterion. I read lines 90-98 of Step 4. They say bug-iterations 'also reports a template filler line left above the first iteration, with its line number. It is the only judge of the text above the first `### Iteration`: do not grade anything there that it did not name.' That is what the criterion requires. The bundled copy under skills/finalise/references is in the diff and is regenerated by bundle."
+    },
+    {
+      "id": "#6",
+      "text_hash": "5237c96ac1a23b98eb13770503afe986b088acd6627fa7649a5afdcbc4bb8e99",
+      "status": "PASS",
+      "description": "Performance: not applicable",
+      "code_citation": "docs/tasks/task.386.bug-template-line-halts-finalise/task.386.bug-template-line-halts-finalise.md:218",
+      "test_citation": "NOT_APPLICABLE: No unit tests applicable (the criterion states 'Not applicable'; Section 8 Performance Tests: 'one extra pass over a few lines')",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The task states explicitly that the performance criterion does not apply."
+    },
+    {
+      "id": "#7",
+      "text_hash": "7ca59245fe01c227d1992e2b71bc5c20de64238f86e88ec1097f7d2f5bc3f9dd",
+      "status": "PASS",
+      "description": "Removing detection branch turns filler test red; restoring filler to template turns template test red; both in QA report",
+      "code_citation": "docs/tasks/task.386.bug-template-line-halts-finalise/task.386.qa.1.bug-template-line-halts-finalise.md:61",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "mutation 1: remove leftover.push in finalise-preconditions.js",
+          "evidence": "docs/tasks/task.386.bug-template-line-halts-finalise/task.386.qa.1.bug-template-line-halts-finalise.md:61",
+          "status": "PASS"
+        },
+        {
+          "member": "mutation 2: restore filler to bug-report-template.md",
+          "evidence": "docs/tasks/task.386.bug-template-line-halts-finalise/task.386.qa.1.bug-template-line-halts-finalise.md:62",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Process criterion. QA report line 61 records the revert, then the named filler tests red (13 pass, 2 fail). Line 62 records the restored template filler turning the template test red (14 pass, 1 fail). The QA report is committed."
+    },
+    {
+      "id": "#8",
+      "text_hash": "fff1454b517d8d25c13f9b3e857e485cbff1d1f67dd0123ffc17c51d307ef699",
+      "status": "PASS",
+      "description": "Existing finalise-bug-iterations tests pass unchanged",
+      "code_citation": "shared/resources/finalise-preconditions.js:476",
+      "test_citation": "shared/resources/tests/finalise-bug-iterations.test.mjs:72",
+      "members": [
+        {
+          "member": "existing 6 tests at lines 72, 143, 172, 193, 219 and 259",
+          "evidence": "shared/resources/tests/finalise-bug-iterations.test.mjs:72",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The six pre-existing tests are retained and the nine new ones are additive. The new branch only adds a problem when a known filler line stands above Iteration 1. QA report line 52 records 15 pass, 0 fail. I did not re-run them here (read-only)."
+    },
+    {
+      "id": "#9",
+      "text_hash": "97515da0dda4e9a5f5299e2fe8b247c60c0adede448b003c0b36f083d73d9c13",
+      "status": "PASS",
+      "description": "bundle:check, fast gate, and validate on qa-story and qa-fix pass",
+      "code_citation": ".github/workflows/test.yml:1",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ 2f253179dffda07b873407fb5f84bd00320cf86d — The criterion asks whether the bundle:check, fast gate and validate runs pass on the PR. Its evidence is CI state, which finalise Step 6 reads, so I leave it ungraded. QA report line 53 records them passing locally, but that is not the CI reading.",
+      "ci_reading": "CI reading 1: SUCCESS @ 2f253179dffda07b873407fb5f84bd00320cf86d"
+    },
+    {
+      "id": "#10",
+      "text_hash": "677945acc84a225d23c7a3ff71c4867ebd885b2296980dbe665015cbad1bbf81",
+      "status": "PASS",
+      "description": "CHANGELOG entry under Unreleased cites task 386 and says what to do with an old report",
+      "code_citation": "CHANGELOG.md:24",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Documentation criterion. I read CHANGELOG.md lines 20-36. The entry sits under a Fixed heading (assumed to be under [Unreleased], as the diff adds it at the top). It cites '(task 386)'. It gives the migration: 'delete the line the message names' for a report that did not go through develop-bug Step 3 or qa-fix. I did not look for a repository changelog corpus guard, so none is named."
+    }
+  ],
+  "advisories": []
+}

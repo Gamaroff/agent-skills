@@ -28,7 +28,7 @@ nfr_validation:
     probes_executed: 0
     escaped: 0
     boundary: internal
-    internal_reason: 'bugIterations validates a bug report, an artefact this pipeline writes. The only markdown-structure sink models the implementation report, so no corpus sink fits; the 9 committed cases (both fillers, author text, bracket note, fenced block, in-iteration line, both shipped templates) are its adversarial set.'
+    internal_reason: 'shared/resources/finalise-preconditions.js#bugIterations validates a bug report, an artefact this pipeline writes. The only markdown-structure sink models the implementation report, so no corpus sink fits; the 9 committed cases (both fillers, author text, bracket note, fenced block, in-iteration line, both shipped templates) are its adversarial set.'
     boundary_signals: []
     notes: 'No new input boundary. The new check can only add a failure to bug-iterations; it never admits a report the old check refused.'
   performance:

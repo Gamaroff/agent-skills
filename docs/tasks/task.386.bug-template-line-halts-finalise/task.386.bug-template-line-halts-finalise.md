@@ -5,19 +5,21 @@ type: task
 description: "Stop the bug report template from writing an instruction line nobody removes, clear it from reports already filed, and let one checker decide whether a leftover line fails the DoD."
 tags: [create-bug-report, develop-bug, qa-fix, finalise, templates]
 category: refactoring
-status: ready-for-review
+status: accepted
 priority: Medium
 risk_level: low
 created: 2026-12-25
 updated: 2026-12-25
+completed_date: 2026-12-25
 assignee:
 estimated_effort_hours: 4
 github_issue: 1098
+pr_number: 1099
 ---
 
 # The bug template's own filler line stops halting finalise
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.386.review.1.bug-template-line-halts-finalise.md` implemented 2026-12-25
 **GitHub Issue**: [#1098](https://github.com/Gamaroff/agent-skills/issues/1098)
 
@@ -218,7 +220,7 @@ Not applicable: one extra pass over a few lines.
 
 ### Code Quality
 
-- [ ] Removing the new detection branch turns the filler test red, and restoring the filler to the template turns the template test red; both runs are recorded in the QA report
+- [x] Removing the new detection branch turns the filler test red, and restoring the filler to the template turns the template test red; both runs are recorded in the QA report
 - [x] The existing `finalise-bug-iterations` tests pass unchanged
 - [x] `npm run bundle:check`, the fast gate and `npm run validate -- skills/qa-story/` and `-- skills/qa-fix/` pass
 
@@ -290,6 +292,29 @@ None.
 
 ### Key Findings
 No critical issues identified. Two low-confidence cleanups are recorded as future recommendations.
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.386.qa.1.bug-template-line-halts-finalise.md`
+**Gate File**: `task.386.gate.1.bug-template-line-halts-finalise.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100
+**PR Review**: `task.386.pr-review.1.bug-template-line-halts-finalise.md` — APPROVE
+
+All Definition of Done criteria have been verified:
+
+✅ **Acceptance Criteria:** 10/10 met (criterion #9 graded from CI)
+✅ **Tests and PR:** PR #1099, 9 new tests in `shared/resources/tests/finalise-bug-iterations.test.mjs`, CI green on `2f253179dffd`
+✅ **Documentation:** CHANGELOG entry, skill and reference docs, fix-evidence prompt
+✅ **Security Review:** PASS — `bugIterations` recorded as an internal boundary with its reason
+⚠️ **Compliance Review:** not applicable (pipeline tooling)
+
+**Detailed Verification Log:** See `task.386.dod.1.bug-template-line-halts-finalise.md` for the full evidence.
+
+**Task marked as ACCEPTED on:** 2026-12-25
 
 <!-- change-log-start -->
 ## Change Log
@@ -301,6 +326,7 @@ No critical issues identified. Two low-confidence cleanups are recorded as futur
 | 2026-12-25 |         | Status → ready-for-development | review-task |
 | 2026-12-25 |         | Implemented all three phases; fast gate 9995 pass / 0 fail; status → ready-for-review | develop |
 | 2026-12-25 |         | QA gate PASS (100/100) — 0 findings, 2 advisory cleanups | qa-task |
+| 2026-12-25 | 1.2 | DoD verified and accepted (PR #1099) | finalise |
 <!-- change-log-end -->
 
 ---
