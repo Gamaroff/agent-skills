@@ -5,7 +5,7 @@ type: task
 description: "Stop the bug report template from writing an instruction line nobody removes, clear it from reports already filed, and let one checker decide whether a leftover line fails the DoD."
 tags: [create-bug-report, develop-bug, qa-fix, finalise, templates]
 category: refactoring
-status: planned
+status: ready-for-development
 priority: Medium
 risk_level: low
 created: 2026-12-25
@@ -17,7 +17,8 @@ github_issue: 1098
 
 # The bug template's own filler line stops halting finalise
 
-**Status:** Planned
+**Status:** Ready for Development
+**Review**: ✅ All review recommendations from `task.386.review.1.bug-template-line-halts-finalise.md` implemented 2026-12-25
 **GitHub Issue**: [#1098](https://github.com/Gamaroff/agent-skills/issues/1098)
 
 ---
@@ -137,7 +138,9 @@ One verdict changes on purpose. `bug-iterations` answers `missing` (exit 1) for 
 **Risk**: Low
 
 - [ ] `develop-bug` Step 3: when opening the fix cycle, delete a filler line above the first `### Iteration`, in both spellings
-- [ ] `qa-fix`: the same instruction where it starts an investigation
+- [ ] `qa-fix`: the same instruction at both places it starts an investigation: the outline (`skills/qa-fix/SKILL.md`, "Starting Investigation" at line 1041) and the detailed "Updating Bug Reports" section (line 1565)
+
+> Site search: `git grep -ln 'Developer Fix Cycle' -- skills shared` lists 13 files. Only `develop-bug` Step 3 and `qa-fix` open or continue a fix cycle; the others (`develop-bug` Steps 0, 5-6 and 7, `review-bug`, `create-bug-report`'s workflow prose, `qa-story`'s template) read the section or fill later subsections and do not touch the line above `### Iteration 1`.
 
 ### Phase 3: One grader
 
@@ -189,7 +192,7 @@ None.
 
 ### Integration Tests
 
-Run the CLI on a copy of tinker-city's bug.196 report at `712e27b05`. It must name line 88. This is the known failure that today reads `ok`.
+Reproduce the bug.196 shape in-tree: the complete-report fixture from the unit tests (three finished iterations, the filler on its own line above `### Iteration 1`). Run the CLI on it before and after Phase 3: before, `reason: "ok"`, exit 0 (the known failure); after, `reason: "missing"`, exit 1, naming the filler's line. The tinker-city commit `712e27b05` is not in this repository (`git cat-file -t 712e27b05` fails), so it is the source of the shape only, never an input.
 
 ### Performance Tests
 
@@ -273,6 +276,8 @@ None.
 | Date | Version | Description | Author |
 |------|---------|-------------|--------|
 | 2026-12-25 | 1.0     | Initial draft — cut from the finalise halt on tinker-city's bug.196 | create-task |
+| 2026-12-25 | 1.1     | Review passed (9/10) — integration test no longer depends on a tinker-city commit absent from this repo; qa-fix names both of its investigation sites; site search recorded | review-task |
+| 2026-12-25 |         | Status → ready-for-development | review-task |
 <!-- change-log-end -->
 
 ---
