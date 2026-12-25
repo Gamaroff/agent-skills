@@ -97,7 +97,7 @@ The phase puts T386 ahead of the registry fallback, which would otherwise offer 
 the line can halt any bug run in this repository or a consumer until it ships.
 **Tick the row `[x]` when the task is accepted, and archive the phase at close.**
 
-- [ ] **T386** The bug template's own filler line stops halting finalise · deps: none · touches: templates~, qa-skills~, finalise~, test-harness~, bundles~ · /develop-task docs/tasks/task.386.bug-template-line-halts-finalise/task.386.bug-template-line-halts-finalise.md
+- [x] **T386** The bug template's own filler line stops halting finalise · deps: none · touches: templates~, qa-skills~, finalise~, test-harness~, bundles~ · /develop-task docs/tasks/task.386.bug-template-line-halts-finalise/task.386.bug-template-line-halts-finalise.md — ✅ **accepted + merged** ([PR #1099](https://github.com/Gamaroff/agent-skills/pull/1099), `062b787c6`, QA PASS 100/100, CI 6/6 green)
 
 ## Deferred / human-gated
 
@@ -338,3 +338,4 @@ fallback (T99–T105, T107) have no row here and that is correct; do not backfil
 | 2026-12-15 | **Phase 30 opened with T371** (issue #1078): the two low findings carried from task 370's QA gate 3 (T370-CR-4 real-path containment in `casesSourceFor`, T370-CR-5 §3.3 `executed` wording). Added so `/develop-next` selects it ahead of the registry fallback. No `deps:`. |
 | 2026-12-15 | **T371 accepted + merged — PR #1079** `casesSourceFor` now decides containment on real paths (in-repo cases files under a symlinked root are recorded repo-relative; in-repo links to outside files are recorded absolute), and probe-boundary-rule §3.3 states that `executed`/`declined` count (case, shell) runs. QA 4 cycles, gate 4 PASS 100; 5c CONCERNS (PC-2 fixed and carried); DoD 9/9; CI green; quality gate `npm run ci` passed. |
 | 2026-12-25 | **Phase 31 opened with T386** (issue #1098), on the owner's request. T386 (task 386) stops the bug report template from writing a filler line that nothing removes, clears it from reports already filed, and makes `bug-iterations` the one judge of it. In tinker-city, 11 DoD summaries list the line as a gap, and in 3 it was the only one. No `deps:`. |
+| 2026-12-25 | **T386 accepted + merged — PR #1099** The bug report template no longer writes a filler line under Developer Fix Cycle, and `/finalise` now names a leftover filler line with its line number instead of halting on it unexplained. One QA cycle (PASS 100/100), PR review APPROVE, DoD 10/10; CI green on the PR head and the full quality gate passed. |
