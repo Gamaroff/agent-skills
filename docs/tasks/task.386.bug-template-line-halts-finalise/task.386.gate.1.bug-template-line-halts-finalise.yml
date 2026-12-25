@@ -1,0 +1,62 @@
+schema: 2
+task: 'task.386.bug-template-line-halts-finalise'
+task_title: "The bug template's own filler line stops halting finalise"
+gate: PASS
+status_reason: 'All three phases verified. 15/15 targeted tests and the 9995-test fast gate pass; three mutations each turned a named test red. Diff review found two low-confidence cleanups, advisory only.'
+reviewer: 'QA Engineer'
+head: '0961601f6ca2d32facdb0b511b7ceb2a0bc451c9'
+updated: '2026-12-25T21:38:45Z'
+
+top_issues: []
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 15
+  phases_verified: '3/3'
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: internal
+    internal_reason: 'bugIterations validates a bug report, an artefact this pipeline writes. The only markdown-structure sink models the implementation report, so no corpus sink fits; the 9 committed cases (both fillers, author text, bracket note, fenced block, in-iteration line, both shipped templates) are its adversarial set.'
+    boundary_signals: []
+    notes: 'No new input boundary. The new check can only add a failure to bug-iterations; it never admits a report the old check refused.'
+  performance:
+    status: PASS
+    notes: 'One extra regex test per line before the first iteration; no measurable cost.'
+  reliability:
+    status: PASS
+    notes: 'A report with no filler returns the same answer as before. Fenced text and text inside an iteration are not flagged.'
+  maintainability:
+    status: PASS
+    notes: 'One detector, one regex, one message. The delete-the-filler sentence now sits in three prose places (CR-2, advisory).'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'CR-1 (low): resolve the two template-regression tests'' file paths from import.meta.url, not the current directory'
+      refs: ['shared/resources/tests/finalise-bug-iterations.test.mjs']
+      remedy: unverified
+    - action: 'CR-2 (low): keep the delete-the-filler sentence in one qa-fix location and point the other at it'
+      refs: ['skills/qa-fix/SKILL.md', 'skills/develop-bug/references/develop-bug-step-3-investigate-fix.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []

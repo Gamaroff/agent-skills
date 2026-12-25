@@ -270,6 +270,27 @@ None.
 - Critical: a complete report with no filler is graded FAIL.
 - Non-critical: wording of the message.
 
+## QA Testing Results
+
+**QA Status**: PASS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-25
+**Quality Score**: 100/100
+**Gate Decision**: PASS
+
+### QA Report
+- **Full Report**: [task.386.qa.1.bug-template-line-halts-finalise.md](./task.386.qa.1.bug-template-line-halts-finalise.md)
+- **Gate File**: [task.386.gate.1.bug-template-line-halts-finalise.yml](./task.386.gate.1.bug-template-line-halts-finalise.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 15
+- **Phases Verified**: 3/3
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+No critical issues identified. Two low-confidence cleanups are recorded as future recommendations.
+
 <!-- change-log-start -->
 ## Change Log
 
@@ -279,6 +300,7 @@ None.
 | 2026-12-25 | 1.1     | Review passed (9/10) — integration test no longer depends on a tinker-city commit absent from this repo; qa-fix names both of its investigation sites; site search recorded | review-task |
 | 2026-12-25 |         | Status → ready-for-development | review-task |
 | 2026-12-25 |         | Implemented all three phases; fast gate 9995 pass / 0 fail; status → ready-for-review | develop |
+| 2026-12-25 |         | QA gate PASS (100/100) — 0 findings, 2 advisory cleanups | qa-task |
 <!-- change-log-end -->
 
 ---
