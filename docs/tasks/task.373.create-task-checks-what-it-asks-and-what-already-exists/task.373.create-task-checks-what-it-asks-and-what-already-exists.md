@@ -5,10 +5,10 @@ type: task
 description: "Give create-task six authoring checks it lacks: a per-task seed for a split observation run, an effort signal that ignores the template's own text, a recorded answer for the effort and tracker questions, a search for a task that already covers the goal, a Critical item for a third prose copy of a procedure, and a stated threat for a static guard."
 tags: [create-task, observation]
 category: refactoring
-status: planned
+status: ready-for-development
 priority: Medium
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-26
 assignee:
 estimated_effort_hours: 16
 github_issue: 1088
@@ -16,7 +16,8 @@ github_issue: 1088
 
 # Technical Task: create-task checks what it asks and what already exists
 
-**Status:** Planned
+**Status:** Ready for Development
+**Review**: ✅ All review recommendations from `task.373.review.1.create-task-checks-what-it-asks-and-what-already-exists.md` implemented 2026-12-26
 **GitHub Issue**: [#1088](https://github.com/Gamaroff/agent-skills/issues/1088)
 
 ---
@@ -148,12 +149,14 @@ over author-controlled text names its threat before QA starts.
 - **§ 1 duplicate check (obs #219)**: a new step before the task number is read. The author gives the brief's key terms
   (config keys, engine names, skill names, file names). `findOverlappingTasks({ terms, tasksRoot, registryText })` in
   `lib.js` reads every main task document's frontmatter `title`, `description` and `status` under `docs/tasks/`, and
-  each registry row's title. It returns every task whose status is neither `accepted` nor `cancelled` and whose text
+  each registry row's title. It returns every task whose status is not terminal (`accepted`, `cancelled` or `superseded`) and whose text
   contains a term (case-insensitive). It sits **beside** `scanExistingTaskIds`, which answers "is this number taken",
   not "is this goal taken". It reads the documents and not only the registry, because during a parallel batch the
   sibling documents exist before their rows (§ 1.2, "One registry pass, at the end"). For each match the skill offers
   three choices: amend that task (default), supersede it, or confirm the new task is distinct. When the brief
-  contradicts a decision recorded in the match, the skill names that decision.
+  contradicts a decision recorded in the match, the skill names that decision. "Supersede it" follows the status lifecycle
+  (`shared/resources/document-status-lifecycle.md`): on the author's choice the old task gets `status: superseded`,
+  `superseded_by:` and the "Superseded by X" banner.
 - **§ 3.5 (obs #204)**: a new Critical item, "A third copy of a prose procedure". When a phase tells a SKILL.md to
   perform an edit or sequence, grep `skills/*/SKILL.md` and `shared/resources/*.md` for the instruction's key phrases
   and count the copies. At two existing copies the plan extracts the procedure into one engine or cites one canonical
@@ -257,6 +260,9 @@ may now flag an old estimate as stale, which is advisory only.
   path at it. The seed block itself is unchanged.
 - [ ] Unit tests for every refusal and for the one-group case. Add a seed-block test that runs the existing block twice with
   disjoint ids and two task numbers, and asserts each run's park vectors name only its own task.
+- [ ] The `planSeedRuns` block takes the selection and the split from a JSON file written with the file tool (under
+  `.claude/state/`), never from text substituted into the shell. A test extracts that block from SKILL.md and runs it, once
+  on a good split and once on an overlapping one.
 
 **Dependencies**: None
 
@@ -273,7 +279,11 @@ may now flag an old estimate as stale, which is advisory only.
 
 **Changes**:
 - [ ] Restate the `has_integration` row: count a keyword only on a non-heading line that does not occur verbatim in the
-  document's template. Name both template paths and the principle (a word the template always contains carries no information).
+  document's template. Lines are compared trimmed and with a ticked checkbox (`- [x]`) read as unticked (`- [ ]`), so that
+  ticking a template criterion does not make it the author's text. Name both template paths and the principle (a word the
+  template always contains carries no information). The test covers a ticked template line. The rubric is bundled into four
+  skills, so it names each template by its installed path (`.agents/skills/create-task/resources/task-template.md`,
+  `.agents/skills/create-story/resources/story-template.yaml`); where that file is not installed, only headings are excluded.
 - [ ] Run `npm run bundle` and commit the four regenerated copies.
 - [ ] Add the test (Testing Strategy).
 
@@ -295,6 +305,11 @@ may now flag an old estimate as stale, which is advisory only.
   `{ id, title, status, path, matched }`. It refuses an empty term list and any term outside `[A-Za-z0-9._/-]`.
 - [ ] Add § 1 step "Look for the task that already exists": a runnable block, the three choices, and the rule to name a
   contradicted decision. Run it in `--from-observation` mode too, with terms from the entries' skill names and identifiers.
+  In that mode it runs after § 1.1 step 2 (the entries are selected) and before any task number is read or reserved.
+  Entries whose match the author chooses to amend are parked on that task, and it takes no new number.
+- [ ] The block reads the terms from a file written with the file tool (one term per line, under `.claude/state/`), never
+  from text substituted into the shell: a term holding `'` would end the quoting before the function could refuse it. A test
+  extracts the block from SKILL.md and runs it, including a term holding `'`, which must be refused and execute nothing.
 - [ ] Tests (Testing Strategy).
 
 **Dependencies**: None
@@ -364,7 +379,7 @@ All four test paths are inside existing `test:suite` globs (`skills/create-task/
   Each refusal names the offending id or task.
 - [ ] `findOverlappingTasks` over a scratch `docs/tasks/` tree (removed in `t.after`):
   - a `planned` document whose description holds the term is listed;
-  - an `accepted` one and a `cancelled` one are not;
+  - an `accepted` one, a `cancelled` one and a `superseded` one are not;
   - a document with no `description:` is matched through its registry row's title;
   - a document with no registry row (a parallel-batch sibling) is still listed;
   - matching is case-insensitive;
@@ -390,7 +405,7 @@ All four test paths are inside existing `test:suite` globs (`skills/create-task/
 ### Mutation Proof
 
 - Make `planSeedRuns` accept an id in two groups → the overlap refusal test goes red.
-- Drop the status filter in `findOverlappingTasks` → the accepted and cancelled cases go red.
+- Drop the status filter in `findOverlappingTasks` → the accepted, cancelled and superseded cases go red.
 - Read only the registry in `findOverlappingTasks` → the parallel-sibling case goes red.
 - Remove the template-verbatim clause from the test's rule → the empty-template assertion goes red.
 
@@ -407,17 +422,18 @@ All four test paths are inside existing `test:suite` globs (`skills/create-task/
 
 ### Functional
 
-- [ ] `planSeedRuns` returns one run per task with disjoint ids, and refuses each partition defect listed in Phase 1 (Phase 1 states the branches).
+- [ ] `planSeedRuns` returns one run per task with disjoint ids, and refuses each partition defect listed in Target Architecture (Phase 1 adds the function).
+- [ ] The two new SKILL.md bash blocks (seed split, duplicate check) read their input from a file, and a test extracts and runs each one.
 - [ ] Two runs of the shipped seed block with disjoint ids produce park vectors that name only their own task.
 - [ ] Under the restated `has_integration` rule, the empty task template, the story template's fixed text and tasks 321, 322 and 323 all score false, and a body with "webhook" in a sentence scores true.
-- [ ] `findOverlappingTasks` lists a non-accepted, non-cancelled task matched by description, by registry title, or by a document with no registry row, and never lists an accepted or cancelled one.
+- [ ] `findOverlappingTasks` lists a task in a non-terminal status matched by description, by registry title, or by a document with no registry row, and never lists an accepted, cancelled or superseded one.
 - [ ] create-task § 5 states the recorded-answer step before the registry row, and accepts the `--from-observation` reported rubric value.
 - [ ] create-task § 3.5 carries the third-copy Critical item, and § 1 and § 1.1 step 4 carry the threat question.
-- [ ] qa-task Step 9 records a concealment finding against a stated honest-mistakes guard as a limit, with no bug file.
+- [ ] `skills/qa-task/SKILL.md` Step 9 states that a concealment finding against a stated honest-mistakes guard is recorded under the QA report's Recommendations as a limit, gets no bug file and does not count toward the gate verdict.
 
 ### Performance
 
-- [ ] `findOverlappingTasks` over the full `docs/tasks/` tree (372 documents) finishes in under 2 s, by the median of five runs on the laptop, recorded in the QA report with `uptime` beside each run.
+- [ ] `findOverlappingTasks` over the full `docs/tasks/` tree (386 documents on 2026-12-26) finishes in under 2 s, by the median of five runs on the laptop at the PR head, recorded in the QA report with `uptime` beside each run. Command, from the repository root: `time command node -e 'require("./skills/create-task/scripts/lib.js").findOverlappingTasks({terms:["create-task"],tasksRoot:"docs/tasks",registryText:require("fs").readFileSync("docs/tasks/task-registry.md","utf8")})'`.
 - [ ] No new dependency is added to `package.json`.
 
 ### Code Quality
@@ -429,7 +445,7 @@ All four test paths are inside existing `test:suite` globs (`skills/create-task/
 ### Migration
 
 - [ ] `CHANGELOG.md` names observations #180, #181, #204, #215, #219 and #241.
-- [ ] No existing task document's `estimated_effort_hours` is rewritten.
+- [ ] The PR changes no `estimated_effort_hours` line in another task's document: `git diff origin/develop...HEAD -- docs/tasks ':!docs/tasks/task.373.*' | grep -c '^[-+]estimated_effort_hours'` prints `0`, and the QA report records the command and its output.
 
 ---
 
@@ -441,7 +457,7 @@ All four test paths are inside existing `test:suite` globs (`skills/create-task/
 - **Risk**: a skill-name term such as `create-task` matches every open create-task task, and the author learns to wave the list away.
 - **Probability**: Medium
 - **Impact**: Major
-- **Mitigation**: it lists only non-accepted, non-cancelled tasks (1 of 372 registry rows at `7a6a97d2b`), and the step asks for specific terms first (config keys, engine names) and skill names last.
+- **Mitigation**: it lists only tasks in a non-terminal status (14 of 386 task documents on 2026-12-26), and the step asks for specific terms first (config keys, engine names) and skill names last.
 - **Rollback**: revert Phase 3's SKILL.md step; the `lib.js` function stays unused.
 
 ### Medium Risk Areas
@@ -523,6 +539,8 @@ All four test paths are inside existing `test:suite` globs (`skills/create-task/
 | Date       | Version | Description                                                             | Author      |
 | ---------- | ------- | ----------------------------------------------------------------------- | ----------- |
 | 2026-12-15 | 1.0     | Initial draft — cut from observations #180, #181, #204, #215, #219, #241 | create-task |
+| 2026-12-26 | 1.1     | Review passed (9/10): both new blocks take input from a file, `superseded` excluded, amend path and check order stated, three criteria made gradable | review-task |
+| 2026-12-26 |         | Status → ready-for-development | review-task |
 <!-- change-log-end -->
 
 ---
@@ -575,10 +593,12 @@ All four test paths are inside existing `test:suite` globs (`skills/create-task/
 - **Remainders that parking closes.** All six entries park on task.373. When it merges, they read as resolved, but this task
   leaves out the review-task mirrors (obs #204, #215) and the create-story/create-epic siblings (obs #181, #219). Write a
   carrier observation for them, or widen this task?
+  **Answered 2026-12-26** (unattended develop-next run, recommended option): scope unchanged; a carrier observation holds
+  the remainders.
 
 ---
 
-**Status:** Planned
+**Status:** Ready for Development
 
 **Next Steps**:
 1. Review with `/review-task`, then implement with `/develop-task`
