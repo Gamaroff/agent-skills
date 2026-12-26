@@ -6,6 +6,16 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Added
 
+- **QA grades every criterion the way `/finalise` does (task 374).** A QA gate over a document with
+  success or acceptance criteria now needs a `criteria_grades` block, one grade per criterion, and
+  `qa-read-back.js` halts without it — including on work already in flight, at its next QA cycle.
+  The new `criteria-grades.js` checks each grade's citations, sets member by member, records named in
+  the QA report or gate, and that no failed criterion sits beside a passing gate. The new
+  `internal-boundary.js` runs finalise Step 3c's `boundary: internal` conditions, in QA's read-back
+  and in `/finalise`; quote `internal_reason` in the gate, or YAML cuts it at the `#`. `qa-story`
+  now reads `record_criteria=`, by the rule both QA skills cite in `qa-record-criteria.md`
+  (obs #188, #190, #194, #198, #203, #221, #227, #258).
+
 - **`create-task` checks what it asks and what already exists (task 373).** A
   `--from-observation` run cut into several tasks now seeds once per task, checked by
   `planSeedRuns`, so each entry parks on the task that fixes it (obs #241). Before a task number is

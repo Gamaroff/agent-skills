@@ -1,0 +1,110 @@
+// internal-boundary.js — finalise Step 3c's `internal` conditions as one check (task.374).
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { spawnSync } from "node:child_process";
+import {
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+  copyFileSync,
+  rmSync,
+} from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const require = createRequire(import.meta.url);
+const ENGINE = fileURLToPath(
+  new URL("../internal-boundary.js", import.meta.url),
+);
+const PROMPT = fileURLToPath(
+  new URL("../finalise-dod-security-prompt.md", import.meta.url),
+);
+const { readDisqualified, internalReasonProblems } = require(ENGINE);
+
+const table = readDisqualified(readFileSync(PROMPT, "utf8"));
+
+test("the real prompt yields at least the three rows it has today", () => {
+  const names = table.map((r) => `${r.file}#${r.exportName}`);
+  for (const want of [
+    "report-lint.js#lintReport",
+    "ci-tree-equivalence.js#isDocsPath",
+    "pipeline-answers.js#isRefName",
+  ])
+    assert.ok(names.includes(want), names.join(", "));
+});
+
+test("a missing or empty table throws rather than disqualifying nothing", () => {
+  assert.throws(() => readDisqualified("# no table here\n"), /no rows/);
+  assert.throws(
+    () =>
+      readDisqualified(
+        "**Entries disqualified from `internal`**\n\n| Entry | Sink |\n| --- | --- |\n",
+      ),
+    /no rows/,
+  );
+});
+
+test("an empty, a prose-led and a disqualified reason are refused", () => {
+  const refused = (reason, re) => {
+    const p = internalReasonProblems(reason, table);
+    assert.equal(p.length, 1, reason);
+    assert.match(p[0], re);
+  };
+  refused("", /is empty/);
+  refused("   ", /is empty/);
+  refused(undefined, /is empty/);
+  refused("Unchanged from gate 1.", /does not begin with path#export/);
+  // What the YAML reader leaves of an unquoted path#export.
+  refused("skills/x/references/a.js", /does not begin with path#export/);
+  refused(
+    "skills/x/references/report-lint.js#lintReport — pure",
+    /disqualified/,
+  );
+  refused("`shared/resources/report-lint.js#lintReport`", /disqualified/);
+});
+
+test("a path#export entry the table does not name holds", () => {
+  for (const reason of [
+    "shared/resources/criteria-grades.js#gradeProblems — no sink models a grade list",
+    "`skills/x/references/report-lint.js#otherExport`",
+  ])
+    assert.deepEqual(internalReasonProblems(reason, table), []);
+});
+
+test("CLI: exit 0 / 1 / 2, and a row added to the table is read", (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "internal-boundary-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "reason.txt");
+  const engine = path.join(dir, "internal-boundary.js");
+  const prompt = path.join(dir, "finalise-dod-security-prompt.md");
+  copyFileSync(ENGINE, engine);
+  copyFileSync(PROMPT, prompt);
+  const run = (reason, ...args) => {
+    writeFileSync(file, reason);
+    const r = spawnSync(
+      process.execPath,
+      [engine, ...(args.length ? args : ["check", "--reason-file", file])],
+      { encoding: "utf8" },
+    );
+    return r;
+  };
+  const added = "src/new-thing.js#parse — pure";
+  assert.equal(run(added).status, 0);
+  assert.equal(run("Unchanged from gate 1.").status, 1);
+  writeFileSync(
+    prompt,
+    readFileSync(prompt, "utf8").replace(
+      "| `report-lint.js#lintReport` |",
+      "| `new-thing.js#parse` | `git-name` |\n| `report-lint.js#lintReport` |",
+    ),
+  );
+  assert.equal(run(added).status, 1);
+  assert.equal(run(added, "check").status, 2);
+  writeFileSync(prompt, "# table removed\n");
+  const broken = run(added);
+  assert.equal(broken.status, 2);
+  assert.match(broken.stderr, /could-not-look/);
+});

@@ -762,6 +762,12 @@ test("task.131: boundary: internal renders as an explicit skip, and without inte
     has(skill(), "begins with the entry as `path#export`"),
     "skills/finalise/SKILL.md Step 3c: an internal whose reason names no entry must force FAIL",
   );
+  // task.374: the three conditions are run by one engine, shared with the QA
+  // read-back, not judged by eye.
+  assert.ok(
+    has(skill(), "internal-boundary.js check"),
+    "skills/finalise/SKILL.md Step 3c: the override must run internal-boundary.js",
+  );
   assert.ok(
     has(skill(), "Entries disqualified from `internal`"),
     "skills/finalise/SKILL.md Step 3c: the override must check the reason's entry against the disqualified table",

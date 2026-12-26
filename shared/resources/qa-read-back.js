@@ -27,7 +27,9 @@
  *             QA section's `**Gate Decision**` and the newest qa-task/qa-story
  *             Change Log row both name the gate's `gate:` token (task.192, obs #205),
  *             and the gate answers the criteria's boundary signal and every
- *             appended criteria_drift entry (task.248, obs #139, #140)
+ *             appended criteria_drift entry (task.248, obs #139, #140), grades
+ *             every criterion in criteria_grades by finalise's rules, and gives a
+ *             valid internal_reason when it records boundary: internal (task.374)
  *     exit 1  HALT — one of those does not hold; each problem is printed with the
  *             remedy. Do not post the PR comment / QA summary over it.
  *     exit 2  could not look — the check as a whole could not run: bad arguments,
@@ -78,6 +80,9 @@ function load() {
       qaResults: require("./qa-results.js"),
       yaml: require("./yaml-subset.js"),
       criteriaSection: require("./criteria-section.js"),
+      criteriaGrades: require("./criteria-grades.js"),
+      internalBoundary: require("./internal-boundary.js"),
+      recordPreflight: require("./finalise-record-preflight.js"),
     };
   } catch (e) {
     return { error: e.message };
@@ -306,6 +311,89 @@ function answerProblems(engines, doc, gateFile, target) {
           `criteria_drift entry ${c.id ?? "(no id)"} in ${base} is appended but does not answer relaxes: true|false with a relaxes_reason — say whether the added text relaxes the criterion`,
         );
     }
+  return problems;
+}
+
+/**
+ * The gate's grades and its `internal` claim, held to the rules /finalise reads
+ * them by (task.374). criteria-grades.js checks `criteria_grades` against every
+ * criterion; internal-boundary.js runs Step 3c's three conditions on
+ * `internal_reason`. Both run after staging, so a citation into this cycle's
+ * gate or report resolves. A broken disqualified table or a git that cannot
+ * list the work item is a throw (exit 2), never a pass.
+ */
+function gradeAnswerProblems(engines, doc, gateFile, report, root) {
+  const base = path.basename(gateFile);
+  const rel = (p) => path.relative(root, p).split(path.sep).join("/");
+  const g =
+    engines.yaml.parseYamlSubset(fs.readFileSync(gateFile, "utf8")) || {};
+  const sec = (g.nfr_validation && g.nfr_validation.security) || {};
+  const problems = [];
+
+  if (sec.boundary === "internal") {
+    const table = engines.internalBoundary.readDisqualified(
+      fs.readFileSync(
+        path.join(__dirname, "finalise-dod-security-prompt.md"),
+        "utf8",
+      ),
+    );
+    for (const p of engines.internalBoundary.internalReasonProblems(
+      sec.internal_reason,
+      table,
+    ))
+      problems.push(
+        `this cycle's gate ${base} records boundary: internal, but ${p}`,
+      );
+  }
+
+  const text = fs.readFileSync(doc, "utf8");
+  const criteria = engines.criteriaSection.readCriteriaEntries(text);
+  if (criteria === null || criteria.length === 0) return problems;
+
+  const listing = engines.recordPreflight.check(
+    engines.recordPreflight.criteriaTexts(text),
+    engines.recordPreflight.readListings(root, rel(path.dirname(doc))),
+  ).listed;
+
+  // Tracked or staged (the index holds both), a regular file, and long enough.
+  // `:(literal)` so a * in a citation matches nothing but itself.
+  const resolve = (p) => {
+    const abs = path.join(root, p);
+    if (
+      git(["ls-files", "--error-unmatch", "--", `:(literal)${p}`], root)
+        .status !== 0
+    )
+      return null;
+    let body;
+    try {
+      if (!fs.statSync(abs).isFile()) return null;
+      body = fs.readFileSync(abs, "utf8");
+    } catch {
+      return null;
+    }
+    const lines = body.split("\n");
+    return body.endsWith("\n") ? lines.length - 1 : lines.length;
+  };
+
+  const issues = Array.isArray(g.top_issues) ? g.top_issues : [];
+  for (const p of engines.criteriaGrades.gradeProblems({
+    criteria,
+    grades: g.criteria_grades,
+    listing,
+    resolve,
+    cycleFiles: {
+      gate: rel(gateFile),
+      ...(report ? { "qa-report": rel(report) } : {}),
+    },
+    gate: {
+      decision: String(g.gate || "").toUpperCase(),
+      openIssues: issues.filter(
+        (i) => i && (i.status === undefined || i.status === "open"),
+      ).length,
+      waived: Boolean(g.waiver && g.waiver.active === true),
+    },
+  }))
+    problems.push(`${base}: ${p}`);
   return problems;
 }
 
@@ -541,6 +629,8 @@ function readBackUnguarded(
   const text = fs.readFileSync(doc, "utf8");
   if (gate) out.problems.push(...verdictProblems(engines, text, gate));
   if (gate) out.problems.push(...answerProblems(engines, doc, gate, target));
+  if (gate)
+    out.problems.push(...gradeAnswerProblems(engines, doc, gate, report, root));
 
   const coherence = engines.changeLog.checkUpdatedCoherence(text);
   out.changeLog = coherence;
@@ -624,7 +714,7 @@ function report(r, json) {
   process.stdout.write(
     r.exitCode
       ? `HALT qa-read-back: ${r.problems.length} problem(s) in ${r.doc} — do not post the QA comment over this\n`
-      : `ok qa-read-back: ${r.doc} — gate, report and Change Log row present; every link resolves against the index; the verdict is this cycle's\n`,
+      : `ok qa-read-back: ${r.doc} — gate, report and Change Log row present; every link resolves against the index; the verdict is this cycle's; every criterion is graded\n`,
   );
   return r.exitCode;
 }

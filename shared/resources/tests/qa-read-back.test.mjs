@@ -781,13 +781,21 @@ const withCriteria = ({ doc }) =>
     "## QA Testing Results",
     `${SIGNAL_CRITERIA}\n## QA Testing Results`,
   );
-const gateWith =
-  (yaml) =>
-  ({ dir, stem }) =>
-    fs.writeFileSync(
-      path.join(dir, `${stem}.gate.1.x.yml`),
-      `gate: FAIL\n${yaml}`,
-    );
+// A complete `criteria_grades` block (task.374): one documentation PASS per id,
+// each citing the fixture document's own first line.
+const gradesFor = ({ root, doc }, ids = [1], extra = "") =>
+  "criteria_grades:\n" +
+  ids
+    .map(
+      (id) =>
+        `  - id: ${id}\n    kind: documentation\n    status: PASS\n    code_citation: '${path.relative(root, doc)}:1'\n    test_citation: 'NOT_APPLICABLE: documentation criterion'\n${extra}`,
+    )
+    .join("");
+const gateWith = (yaml) => (w) =>
+  fs.writeFileSync(
+    path.join(w.dir, `${w.stem}.gate.1.x.yml`),
+    `gate: FAIL\n${yaml}${gradesFor(w)}`,
+  );
 const both =
   (...fs_) =>
   (w) =>
@@ -991,4 +999,100 @@ test("task.248: an engine that cannot resolve a base is could-not-look, never a 
   // The reviewed criterion still resolves from the merge-base only through the target.
   assert.equal(r.exitCode, 2, JSON.stringify(r));
   assert.match(r.error, /criteria-drift\.js could not compare.*--target/);
+});
+
+// task.374 — every criterion is graded by finalise's rules, and a
+// boundary: internal reason is checked where QA writes it (obs #221, #203, #258).
+const twoCriteria = ({ doc }) =>
+  edit(
+    doc,
+    "## QA Testing Results",
+    "## Success Criteria\n\n- [ ] 1. The parser reads one file.\n- [ ] 2. The parser reports one error.\n\n## QA Testing Results",
+  );
+const gateYaml = (w, yaml) =>
+  fs.writeFileSync(
+    path.join(w.dir, `${w.stem}.gate.1.x.yml`),
+    `gate: FAIL\n${yaml}`,
+  );
+
+test("task.374: a gate that grades every criterion but one halts, naming it", () => {
+  const partial = verdict("task", (w) => {
+    twoCriteria(w);
+    gateYaml(w, gradesFor(w, [1]));
+  });
+  assert.equal(partial.exitCode, 1, partial.problems.join("\n"));
+  assert.ok(
+    partial.problems.some((p) => /criterion #2 has no grade/.test(p)),
+    partial.problems.join("\n"),
+  );
+  const full = verdict("task", (w) => {
+    twoCriteria(w);
+    gateYaml(w, gradesFor(w, [1, 2]));
+  });
+  assert.equal(full.exitCode, 0, full.problems.join("\n"));
+});
+
+test("task.374: an untracked citation halts, and an unstaged repository file does not resolve", () => {
+  const r = verdict("task", (w) => {
+    twoCriteria(w);
+    fs.writeFileSync(path.join(w.root, "loose.js"), "x\n");
+    gateYaml(
+      w,
+      gradesFor(w, [1, 2]).replace(
+        /code_citation: '[^']+'/,
+        "code_citation: 'loose.js:1'",
+      ),
+    );
+  });
+  assert.equal(r.exitCode, 1);
+  assert.ok(
+    r.problems.some((p) =>
+      /loose\.js, which is not a tracked or staged file/.test(p),
+    ),
+    r.problems.join("\n"),
+  );
+});
+
+test("task.374: boundary: internal with a prose-led reason halts; a path#export reason reads clean", () => {
+  const internal = (reason) => (w) =>
+    gateYaml(
+      w,
+      `nfr_validation:\n  security:\n    boundary: internal\n    internal_reason: ${reason}\n`,
+    );
+  const prose = verdict("task", internal('"Unchanged from gate 1."'));
+  assert.equal(prose.exitCode, 1);
+  assert.ok(
+    prose.problems.some((p) => /does not begin with path#export/.test(p)),
+    prose.problems.join("\n"),
+  );
+  const ok = verdict("task", internal("'src/a.js#parse — pure, no sink'"));
+  assert.equal(ok.exitCode, 0, ok.problems.join("\n"));
+});
+
+test("task.374: a story AC naming the QA report needs a record citation into it", () => {
+  const story = (record) => (w) => {
+    edit(
+      w.doc,
+      "## QA Testing Results",
+      "## Acceptance Criteria\n\n1. The refusal is recorded in the QA report.\n\n## QA Testing Results",
+    );
+    gateYaml(
+      w,
+      gradesFor(w, [1], record(path.relative(w.root, w.dir), w.stem)),
+    );
+  };
+  const without = verdict(
+    "story",
+    story(() => ""),
+  );
+  assert.equal(without.exitCode, 1, without.problems.join("\n"));
+  assert.ok(
+    without.problems.some((p) => /no record citation into one/.test(p)),
+    without.problems.join("\n"),
+  );
+  const withRecord = verdict(
+    "story",
+    story((dir, stem) => `    record: '${dir}/${stem}.qa.1.x.md:1'\n`),
+  );
+  assert.equal(withRecord.exitCode, 0, withRecord.problems.join("\n"));
 });

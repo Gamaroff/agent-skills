@@ -636,7 +636,7 @@ Read `reason` and act per state, in the main context — it holds the evidence t
 
 | State | Action before Step 3b |
 | :-- | :-- |
-| `ok` | **Confirm.** Open each file in `artifacts` and check the record is in it. `ok` means a committed place exists, not that the record is in it (task 257's criterion named the QA report, one was committed, and the record was missing from it). A record that is missing is written there and committed first. |
+| `ok` | **Confirm.** Open each file in `artifacts` and check the record is in it. `ok` means a committed place exists, not that the record is in it (task 257's criterion named the QA report, one was committed, and the record was missing from it). Pair each item the criterion names (each mutation, each record) with its line in the artifact; a grep for a range is not a pairing (obs #190). A record that is missing is written there and committed first. |
 | `implementation-report-only` | Write the record into the newest committed QA report (or the gate), commit it, then continue. The criterion is also an authoring defect: note it in the DoD. |
 | `location-uncommitted` | Commit the named artifact. |
 | `location-absent` | Write the record into the named artifact once it exists, and commit. If the artifact cannot exist yet, say so in the DoD. |
@@ -1113,11 +1113,22 @@ After all 4 agents complete, parse each YAML result. Handle agent failures:
   agent's own `overall` says. It holds when it is present and not whitespace-only, **begins with the
   entry as `path#export`**, and that entry is **not** in the prompt's *Entries disqualified from
   `internal`* table — matched on file basename plus export, so a full or bundled path to a listed file
-still matches; an entry a sink models is probed, never skipped. A reason that fails any of the
+  still matches; an entry a sink models is probed, never skipped. A reason that fails any of the
   three is the self-report the zero-guard exists to refuse, and Step 6 decides on `SEC_OVERALL`, not on
   the rendered summary (task.131 QA cycles 1–2, TASK-131-BUG-2 and BUG-3). The agent should already
   have emitted the `internal boundary recorded without a reason` FAIL check; this override is what
-  holds when it did not.
+  holds when it did not. **Run the check, do not judge it by eye** — `internal-boundary.js` is the
+  one definition, shared with the QA read-back (task.374). Write the agent's `internal_reason`
+  verbatim to `.claude/state/internal-reason.txt` with the file tool, then:
+
+  ```bash
+  # INPUT: .claude/state/internal-reason.txt, the security result's internal_reason verbatim.
+  command node .agents/skills/finalise/references/internal-boundary.js check \
+    --reason-file .claude/state/internal-reason.txt
+  ```
+
+  Exit 0 → the reason holds. Exit 1 → `SEC_OVERALL = FAIL`, naming the printed problem. Any other
+  exit is **not** a pass: `SEC_OVERALL = FAIL` with "the internal reason could not be checked".
 - **Agent errors or returns unparseable output**: set that section's overall to `NEEDS_MANUAL_REVIEW`; mark section for manual verification in the DoD running summary; continue with remaining sections
 
 **Never abort due to a single agent failure.** One failed section = manual review for that section only.

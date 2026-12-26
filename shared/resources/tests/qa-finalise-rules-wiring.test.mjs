@@ -20,6 +20,9 @@ import path from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { extractBlocks, zshAvailable } from "../qa-execute-snippets.mjs";
+import { spawnBudget } from "../spawn-budget.mjs";
+
+const BUDGET = spawnBudget("QA_FINALISE_WIRING");
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, "..", "..", "..");
@@ -224,8 +227,11 @@ for (const skill of Object.keys(SKILLS)) {
 
     test(`[${skill}/${shell}] the read-back block halts boundary: false beside the signal with no reason, and passes it with one`, () => {
       const code = block(skill, "qa-read-back.js --doc", "substitute it");
+      // task.374: the read-back also wants every criterion graded.
+      const doc = `${SKILLS[skill].dir}/${path.basename(SKILLS[skill].dir)}.md`;
+      const grades = `criteria_grades:\n  - id: 1\n    kind: documentation\n    status: PASS\n    code_citation: '${doc}:1'\n    test_citation: 'NOT_APPLICABLE: documentation criterion'\n`;
       const sec = (extra) =>
-        `gate: FAIL\nnfr_validation:\n  security:\n    status: PASS\n    boundary: false\n${extra}`;
+        `gate: FAIL\nnfr_validation:\n  security:\n    status: PASS\n    boundary: false\n${extra}${grades}`;
       within(
         skill,
         { gate: sec('    boundary_signals: ["never"]\n') },
@@ -304,3 +310,35 @@ test("the quantifier rule has one home, finalise-dod-ac-prompt.md, and both QA s
     assert.ok(!md.includes(RULE), `${skill} must not restate the rule`);
   }
 });
+// finalise Step 3c runs internal-boundary.js rather than judging the reason by eye (task.374).
+for (const shell of SHELLS) {
+  test(`finalise Step 3c's block (${shell}) refuses a prose-led internal_reason and passes a path#export one`, (t) => {
+    const root = fs.realpathSync(
+      fs.mkdtempSync(path.join(os.tmpdir(), "qa-finalise-wiring-")),
+    );
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    fs.cpSync(
+      path.join(REPO, "skills", "finalise", "references"),
+      path.join(root, ".agents/skills", "finalise", "references"),
+      { recursive: true },
+    );
+    fs.mkdirSync(path.join(root, ".claude", "state"), { recursive: true });
+    const code = block("finalise", "internal-boundary.js check");
+    const run = (reason) => {
+      fs.writeFileSync(
+        path.join(root, ".claude", "state", "internal-reason.txt"),
+        reason,
+      );
+      return spawnSync(shell, ["-c", code], {
+        cwd: root,
+        encoding: "utf8",
+        timeout: BUDGET.timeoutMs,
+      });
+    };
+    const bad = run("Unchanged from gate 1.");
+    assert.equal(bad.status, 1, bad.stdout + bad.stderr);
+    assert.match(bad.stdout, /does not begin with path#export/);
+    const good = run("src/a.js#parse — pure, no sink models it");
+    assert.equal(good.status, 0, good.stdout + good.stderr);
+  });
+}
