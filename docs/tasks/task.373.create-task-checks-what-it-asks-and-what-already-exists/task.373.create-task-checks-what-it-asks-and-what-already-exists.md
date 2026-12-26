@@ -561,22 +561,22 @@ Proof changes turned two tests red.
 **QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-26
-**Quality Score**: 70/100
+**Quality Score**: 60/100
 **Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.373.qa.1](./task.373.qa.1.create-task-checks-what-it-asks-and-what-already-exists.md)
-- **Gate File**: [task.373.gate.1](./task.373.gate.1.create-task-checks-what-it-asks-and-what-already-exists.yml)
+- **Full Report**: [task.373.qa.2](./task.373.qa.2.create-task-checks-what-it-asks-and-what-already-exists.md)
+- **Gate File**: [task.373.gate.2](./task.373.gate.2.create-task-checks-what-it-asks-and-what-already-exists.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 66 targeted; GitHub CI green on the head
+- **Tests Executed**: 74 targeted
 - **Phases Verified**: 4/4
-- **Critical Issues**: 0 (3 medium, 1 low)
+- **Critical Issues**: 0 (4 medium, 1 low)
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: CONCERNS
 
 ### Key Findings
-The seed step ignores the amend path, the new writes are outside the Allowed writes list, two skills
-still restate the old keyword scan, and a failed tracker sync has no recordable answer.
+The seed step's id slot, a missing route for the amend choice, a precedence gap in the concealment
+rule, and the ordering note left out of Allowed writes.
 
 <!-- change-log-start -->
 ## Change Log
@@ -589,6 +589,8 @@ still restate the old keyword scan, and a failed tracker sync has no recordable 
 | 2026-12-26 |         | Implemented — 13 files, 14 tests | develop |
 | 2026-12-26 |         | QA gate CONCERNS (70/100) — 4 findings | qa-task |
 | 2026-12-26 |         | QA findings fixed — 4 findings, 1 iteration | qa-fix |
+| 2026-12-26 |         | QA gate CONCERNS (60/100) — 5 findings | qa-task |
+| 2026-12-26 |         | QA findings fixed — 5 findings, 1 iteration | qa-fix |
 <!-- change-log-end -->
 
 ---

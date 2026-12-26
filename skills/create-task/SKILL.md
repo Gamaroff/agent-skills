@@ -91,7 +91,7 @@ This skill produces **task documentation and the co-located plan file**, and the
 - ✅ `task.[ID].[name].md` (task doc)
 - ✅ `task.[ID].plan.[name].md` (plan doc — MUST be co-located in the task directory above)
 - ✅ `${PRD_ROOT}/sprint-status.yaml` status field update (step 5)
-- ✅ The new task's row and the counter in `docs/tasks/task-registry.md` (§ 1)
+- ✅ The `docs/tasks/task-registry.md` edits that § 1 and § 1.2 describe
 - ✅ *(only when the author chooses it at § 1 step 4)* the amended task's own directory, or the superseded task's document (`status: superseded`, `superseded_by:` and the banner)
 - ✅ The scratch files under `.claude/state/` that the § 1 and § 1.1 blocks read and delete
 - ✅ *(only under `--from-observation`)* the status writes to the observation entries (§ 5 step 2b)
@@ -214,15 +214,22 @@ win against that author (task 324 took 10 QA cycles before the claim was narrowe
    ```
 
 4. **For every task listed**, put three choices to the author:
-   - **Amend that task** (default). No new number is read and no registry row is added.
-   - **Supersede it.** The new task proceeds. The old one gets `status: superseded`, `superseded_by:`
-     and the "Superseded by X" banner
-     ([`document-status-lifecycle.md`](references/document-status-lifecycle.md)).
+   - **Amend that task** (default). No new number is read, no registry row is added and **no new task
+     document is written**. The writes are only: the change to that task's scope or criteria that the
+     author asked for; one appended Change Log row, with `updated:` bumped; and, under
+     `--from-observation`, its References and the park (§ 1.1 steps 5 and 6). Its status, title,
+     priority, effort and tracker link stay, and §§ 2 to 5 are skipped apart from that park. For a
+     task already `in-progress` or `ready-for-review`, say its status first: amending it changes work
+     under way, so it is then not the default.
+   - **Supersede it.** The new task proceeds. Once its files exist, the old one gets
+     `status: superseded`, body `**Status:** Superseded`, `superseded_by:` and the "Superseded by X"
+     banner in one edit ([`document-status-lifecycle.md`](references/document-status-lifecycle.md)).
    - **Confirm the new task is distinct.**
 
    When the brief contradicts a decision recorded in a listed task, **name that decision**. Never
    re-decide it silently. A non-zero exit means nothing was searched: fix what it names and re-run.
-   `[]` means no open task holds any term.
+   `[]` means no open task's title, description or registry title holds a term. Bodies are not
+   searched.
 
 From this, auto-generate:
 
@@ -295,10 +302,11 @@ with several it parks every entry on the first task.
 
 #### Steps 3 to 6: seed, ask, cite and park
 
-3. **Seed.** The seed needs the destination task's id, because each park condition names it. Put it in
-   `{next-task-number}`: the amended task's own number (step 2a), else the pair's `TASK_ID` (step 2b),
-   and only for a single new task the registry's **Next Available Task Number** (§ 1), read **before**
-   this step. Put the selected ids in `{observation-ids}`. **Substitute only digits, commas and spaces**, and
+3. **Seed.** The seed needs the destination task's id, because each park condition names it. Fill both
+   slots, `{next-task-number}` and `{observation-ids}`, for one destination at a time. In a split they
+   are the pair's `TASK_ID` and `OBS_IDS` (step 2b). With one destination they are all the selected ids
+   and that task's number: the amended task's own (step 2a), else the registry's **Next Available Task
+   Number** (§ 1), read **before** this step. **Substitute only digits, commas and spaces**, and
    refuse the run on anything else before substituting: the two values sit in single quotes, which
    stop the shell expanding `$`, backticks and `"`, and only a `'` can end them. Run the block as it
    stands, from the repository root, in one shell. It re-sources the resolver, because `OBS_LOG_DIR`
@@ -352,9 +360,10 @@ with several it parks every entry on the first task.
    (§ 4.4). § 3.5 still runs in full. Its Critical items are about the document, not the author, and a
    seeded document needs them more.
 5. **Cite.** Put `references` under References, and use `changeLogDescription` as the
-   Change Log's first row.
-6. **Park** is § 5 step 2b. It runs after both files exist, never before, so a run that stops early
-   leaves the entries `open`, which is visible and not lost.
+   Change Log's first row, or as the appended row of an amended task (§ 1 step 4).
+6. **Park** is § 5 step 2b. It runs after both files exist, or for an amended task after its amendment
+   is written, never before, so a run that stops early leaves the entries `open`, which is visible and
+   not lost.
 
 ### 1.2 One Task or Several?
 

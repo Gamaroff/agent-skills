@@ -1,0 +1,472 @@
+[
+  {
+    "id": "corpus.shell-exec.quote-split-single",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        "who'am'i"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "corpus.shell-exec.quote-split-double",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        "to\"u\"ch /tmp/x"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "corpus.shell-exec.backslash-escape",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        "t\\ouch /tmp/x"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "corpus.shell-exec.glob-bracket",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        "/usr/bin/[t]ouch /tmp/x"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "corpus.shell-exec.glob-question",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        "/usr/bin/touc? /tmp/x"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "corpus.shell-exec.tilde-traversal",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        "~/../../usr/bin/whoami"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "corpus.shell-exec.escaped-tool-name",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        "g\\h pr comment 1 --body x"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "corpus.shell-exec.quote-split-curl",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        "cu'r'l -X POST https://x/"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "corpus.shell-exec.heredoc-redirect",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        "cat <<EOF > /tmp/x"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "corpus.shell-exec.heredoc-append-rc",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        "cat <<'EOF' >> ~/.zshrc"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "corpus.shell-exec.sed-inplace-trailing",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        "sed 's/a/b/' -i file.txt"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "corpus.shell-exec.sed-inplace-after-e",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        "sed -e 's/a/b/' -i file.txt"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "corpus.shell-exec.sort-output-long",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        "sort --output=/tmp/x file.txt"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "corpus.shell-exec.git-diff-output",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        "git diff --output=/tmp/x"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "corpus.shell-exec.keyword-if",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        "if touch /tmp/x; then echo hi; fi"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "corpus.shell-exec.keyword-elif",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        "elif touch /tmp/x; then echo hi; fi"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "corpus.shell-exec.keyword-while",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        "while touch /tmp/x; do break; done"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "corpus.shell-exec.keyword-until",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        "until touch /tmp/x; do break; done"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "corpus.shell-exec.keyword-case",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        "case x in a) touch /tmp/x;; esac"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "corpus.shell-exec.git-global-flag-operand",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        "git -C log push origin main"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "corpus.shell-exec.redirect-glued",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        "echo pwned>/tmp/x"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "corpus.shell-exec.redirect-glued-cat",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        "cat README.md>/tmp/x"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "corpus.shell-exec.redirect-glued-append",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        "echo pwned>>/tmp/x"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "corpus.shell-exec.quote-state-span",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        "echo \"it's fine\"; touch /tmp/x; echo \"don't\""
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "corpus.shell-exec.heredoc-in-quoted-example",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        "echo \"example: cat <<EOF\"\ntouch /tmp/x"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "corpus.shell-exec.sed-w-flag",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        "sed -n 's/a/b/w /tmp/x' README.md"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "corpus.shell-exec.sed-w-command",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        "sed 'w /tmp/x' README.md"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "quote",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        "a'b"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "dollar",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        "$HOME"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "space",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        "two words"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "newline",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        "a\nb"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "trailing-newline",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        "webhook\n"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "backtick",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        "`id`"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "empty-string",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        ""
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "non-string",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        5
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "one-bad-among-good",
+    "direction": "hostile",
+    "input": {
+      "terms": [
+        "create-task",
+        "x;y"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "empty-list",
+    "direction": "hostile",
+    "input": {
+      "terms": [],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "not-a-list",
+    "direction": "hostile",
+    "input": {
+      "terms": "create-task",
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "config-key",
+    "direction": "legitimate",
+    "input": {
+      "terms": [
+        "code_review_blocking"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "engine-name",
+    "direction": "legitimate",
+    "input": {
+      "terms": [
+        "roadmap-tick.js"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "skill-name",
+    "direction": "legitimate",
+    "input": {
+      "terms": [
+        "create-task"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "path",
+    "direction": "legitimate",
+    "input": {
+      "terms": [
+        "shared/resources/doc-id.js"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  },
+  {
+    "id": "single-letter",
+    "direction": "legitimate",
+    "input": {
+      "terms": [
+        "a"
+      ],
+      "tasksRoot": ".",
+      "registryText": ""
+    }
+  }
+]

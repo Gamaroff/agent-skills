@@ -9,8 +9,9 @@ All notable changes to this project will be documented in this file. Format foll
 - **`create-task` checks what it asks and what already exists (task 373).** A
   `--from-observation` run cut into several tasks now seeds once per task, checked by
   `planSeedRuns`, so each entry parks on the task that fixes it (obs #241). Before a task number is
-  read, `findOverlappingTasks` lists every task in a non-terminal status that holds one of the
-  brief's terms, and the author chooses to amend, supersede or keep the new one distinct (obs #219).
+  read, `findOverlappingTasks` lists every task in a non-terminal status whose title, description or
+  registry title holds one of the brief's terms, and the author chooses to amend, supersede or keep
+  the new one distinct (obs #219).
   The registry row is not written until the effort and tracker answers are recorded (obs #181).
   § 3.5 gains a Critical item for a third prose copy of a procedure (obs #204). A static check over
   author-controlled text states its threat, and `qa-task` records a concealment finding against an
