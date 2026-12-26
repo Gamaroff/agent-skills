@@ -4,7 +4,7 @@
 **Bug ID**: TASK-373-BUG-7
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-26
 
@@ -45,6 +45,7 @@ Cite the registry edits § 1 and § 1.2 describe instead of naming two of them.
 
 ## Status History
 
-| Date | Status | Notes |
-| --- | --- | --- |
-| 2026-12-26 | Ready for QA | Fixed in QA cycle 2 |
+| Date | Status | Changed By | Notes |
+| --- | --- | --- | --- |
+| 2026-12-26 | Ready for QA | qa-fix | Fixed in QA cycle 2 |
+| 2026-12-26 | Closed | qa-task | Verified by task.373.qa.3 (cycle 3) |

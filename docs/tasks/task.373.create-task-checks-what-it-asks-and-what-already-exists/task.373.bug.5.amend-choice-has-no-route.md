@@ -4,7 +4,7 @@
 **Bug ID**: TASK-373-BUG-5
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-26
 
@@ -47,6 +47,7 @@ except the park. Supersede is applied after the new task's files exist, with the
 
 ## Status History
 
-| Date | Status | Notes |
-| --- | --- | --- |
-| 2026-12-26 | Ready for QA | Fixed in QA cycle 2 |
+| Date | Status | Changed By | Notes |
+| --- | --- | --- | --- |
+| 2026-12-26 | Ready for QA | qa-fix | Fixed in QA cycle 2 |
+| 2026-12-26 | Closed | qa-task | Verified by task.373.qa.4 (cycle 4) |

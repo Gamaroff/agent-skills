@@ -4,7 +4,7 @@
 **Bug ID**: TASK-373-BUG-3
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-26
 
@@ -58,6 +58,7 @@ it, and check no other skill restates the signal.
 
 ## Status History
 
-| Date | Status | Notes |
-| --- | --- | --- |
-| 2026-12-26 | Ready for QA | Fixed in QA cycle 1 |
+| Date | Status | Changed By | Notes |
+| --- | --- | --- | --- |
+| 2026-12-26 | Ready for QA | qa-fix | Fixed in QA cycle 1 |
+| 2026-12-26 | Closed | qa-task | Verified by task.373.qa.2 (cycle 2) |

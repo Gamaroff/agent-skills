@@ -1,0 +1,28 @@
+[
+  {
+    "argv": [
+      "--sink",
+      "filename",
+      "--entry",
+      "skills/create-task/scripts/lib.js#planSeedRuns",
+      "--args-json",
+      "[[{\"taskId\":9001,\"ids\":[1]},{\"taskId\":9002,\"ids\":[2]}]]",
+      "--name",
+      "planSeedRuns-selection"
+    ],
+    "cases_file": "task.373.dod.1.security.cases.1.json",
+    "cases_sha256": "f532701346a954413d754b0b71aae926f515ce3e789569485678f5ba6442172f"
+  },
+  {
+    "argv": [
+      "--sink",
+      "shell-exec",
+      "--entry",
+      "skills/create-task/scripts/lib.js#findOverlappingTasks",
+      "--name",
+      "findOverlappingTasks-terms"
+    ],
+    "cases_file": "task.373.dod.1.security.cases.2.json",
+    "cases_sha256": "bd0981636e8d498b49e9107b6885afa8830771f30872aad54625db20cd88c633"
+  }
+]
