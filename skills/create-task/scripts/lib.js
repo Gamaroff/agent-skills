@@ -5,8 +5,8 @@
  * template population, and sprint-status merge can be unit-tested without
  * invoking the LLM.
  *
- * Pure functions: no filesystem reads except scanExistingTaskIds (which takes
- * a directory listing as input). Tests inject fixtures.
+ * Pure functions, except findOverlappingTasks, which reads the task documents
+ * under the root it is given. Tests inject fixtures.
  */
 
 const fs = require("fs");
@@ -465,7 +465,145 @@ function seedFromObservations(entries, { taskId } = {}) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Split a --from-observation selection across the tasks § 1.2 decided on
+// (obs #241). seedFromObservations takes ONE taskId and writes it into every
+// park vector, so a run that cuts several tasks seeds once per task.
+// ---------------------------------------------------------------------------
+const isPositiveInt = (n) => Number.isSafeInteger(n) && n > 0;
+
+/**
+ * @param {number[]} selectedIds  the observation ids the run selected
+ * @param {{taskId: number, ids: number[]}[]} groups  the split, one per task
+ * @returns {{taskId: number, TASK_ID: string, OBS_IDS: string}[]} one run of the
+ *   § 1.1 seed block per task. `TASK_ID` and `OBS_IDS` are built from integers,
+ *   so they stay inside the block's digits, commas and spaces alphabet.
+ *
+ * Throws, naming the id or task, on a split that would park an entry on the
+ * wrong task or leave it unparked.
+ */
+function planSeedRuns(selectedIds, groups) {
+  const refuse = (why) => {
+    throw new Error(`planSeedRuns: ${why}`);
+  };
+  if (!Array.isArray(selectedIds) || selectedIds.length === 0)
+    refuse("no observation ids are selected");
+  if (!Array.isArray(groups) || groups.length === 0) refuse("no task groups");
+  const selected = new Set();
+  for (const id of selectedIds) {
+    if (!isPositiveInt(id))
+      refuse(`selected id ${JSON.stringify(id)} is not a positive integer`);
+    if (selected.has(id)) refuse(`observation #${id} is selected twice`);
+    selected.add(id);
+  }
+  const taskOf = new Map();
+  const taskIds = new Set();
+  const runs = groups.map((group) => {
+    const { taskId, ids } = group || {};
+    if (!isPositiveInt(taskId))
+      refuse(`taskId ${JSON.stringify(taskId)} is not a positive integer`);
+    if (taskIds.has(taskId)) refuse(`task.${taskId} has two groups`);
+    taskIds.add(taskId);
+    if (!Array.isArray(ids) || ids.length === 0)
+      refuse(`task.${taskId} has no observation ids`);
+    for (const id of ids) {
+      if (!selected.has(id))
+        refuse(
+          `observation #${JSON.stringify(id)} in task.${taskId} was not selected`,
+        );
+      if (taskOf.has(id))
+        refuse(
+          `observation #${id} is in both task.${taskOf.get(id)} and task.${taskId}`,
+        );
+      taskOf.set(id, taskId);
+    }
+    return { taskId, TASK_ID: String(taskId), OBS_IDS: ids.join(",") };
+  });
+  const unassigned = selectedIds.filter((id) => !taskOf.has(id));
+  if (unassigned.length > 0)
+    refuse(`observation #${unassigned.join(", #")} is in no group`);
+  return runs;
+}
+
+// ---------------------------------------------------------------------------
+// Is this GOAL already taken (obs #219)? Sits beside scanExistingTaskIds, which
+// answers whether a NUMBER is taken. The documents are read, not only the
+// registry: during a parallel batch the sibling documents exist before their
+// rows do.
+// ---------------------------------------------------------------------------
+const OVERLAP_TERM_RE = /^[A-Za-z0-9._/-]+$/;
+// Terminal statuses: document-status-lifecycle.md.
+const TERMINAL_TASK_STATUSES = new Set(["accepted", "cancelled", "superseded"]);
+
+// `| 12 | [Title](link) | status | …` → 12 → "Title".
+function registryTitles(registryText) {
+  const titles = new Map();
+  for (const line of String(registryText).split("\n")) {
+    const m = line.match(/^\|\s*([1-9][0-9]*)\s*\|((?:\\\||[^|])*)\|/);
+    if (!m) continue;
+    const cell = m[2].trim();
+    const link = cell.match(/^\[(.*)\]\([^)]*\)$/);
+    titles.set(Number(m[1]), link ? link[1] : cell);
+  }
+  return titles;
+}
+
+const unquote = (v) =>
+  String(v == null ? "" : v)
+    .trim()
+    .replace(/^(["'])(.*)\1$/, "$2");
+
+/**
+ * Every task in a non-terminal status whose title, description or registry title
+ * holds one of the terms, case-insensitive.
+ *
+ * @param {{terms: string[], tasksRoot: string, registryText?: string}} o
+ * @returns {{id: number, title: string, status: string, path: string,
+ *   matched: string[]}[]} sorted by id. A document with no status is listed.
+ */
+function findOverlappingTasks({ terms, tasksRoot, registryText = "" } = {}) {
+  if (!Array.isArray(terms) || terms.length === 0) {
+    throw new Error("findOverlappingTasks: at least one search term is needed");
+  }
+  for (const term of terms) {
+    if (typeof term !== "string" || !OVERLAP_TERM_RE.test(term)) {
+      throw new Error(
+        `findOverlappingTasks: term ${JSON.stringify(term)} holds a character outside [A-Za-z0-9._/-]`,
+      );
+    }
+  }
+  const rows = registryTitles(registryText);
+  const hits = [];
+  for (const dirent of fs.readdirSync(tasksRoot, { withFileTypes: true })) {
+    const m = dirent.name.match(/^task\.([1-9][0-9]*)\./);
+    if (!m || !dirent.isDirectory()) continue;
+    const file = path.join(tasksRoot, dirent.name, `${dirent.name}.md`);
+    if (!fs.existsSync(file)) continue;
+    const id = Number(m[1]);
+    const { frontmatter } = parseFrontmatter(fs.readFileSync(file, "utf8"));
+    const status = unquote(frontmatter.status).toLowerCase();
+    if (TERMINAL_TASK_STATUSES.has(status)) continue;
+    const title = unquote(frontmatter.title);
+    const rowTitle = rows.get(id) || "";
+    const text = [title, unquote(frontmatter.description), rowTitle]
+      .join("\n")
+      .toLowerCase();
+    const matched = terms.filter((t) => text.includes(t.toLowerCase()));
+    if (matched.length === 0) continue;
+    hits.push({
+      id,
+      title: title || rowTitle,
+      status: status || "(none)",
+      path: file,
+      matched,
+    });
+  }
+  return hits.sort((a, b) => a.id - b.id);
+}
+
 module.exports = {
+  planSeedRuns,
+  findOverlappingTasks,
   TASK_FILENAME_RE,
   MANDATORY_SECTION_HEADINGS,
   parseFrontmatter,

@@ -16,6 +16,12 @@ partition (obs #241) and the existing-task search (obs #219). The other four are
 create-task SKILL.md and qa-task SKILL.md. The § 1.1 seed block is **not** edited. Its tests hold the one-call shape, and a
 run with one task keeps it.
 
+**Amended by review 1 (2026-12-26); these override the wording below.** Both new SKILL.md bash blocks read their input from a
+file written with the file tool under `.claude/state/`, never from text substituted into the shell, and each is extracted and
+run by a test. The duplicate check excludes every terminal status (`accepted`, `cancelled`, `superseded`). The rubric compares
+template lines with `- [x]` read as `- [ ]`, and names the templates by their `.agents/skills/…` installed path. In
+`--from-observation` mode the check runs after § 1.1 step 2 and before a task number is read; an amended task takes the entries.
+
 ## Phase-by-Phase Implementation Guide
 
 ### Phase 1: Per-task seed for a split run (obs #241)

@@ -26,7 +26,20 @@ Read these from the document the skill is currently working on. All are integer 
 | `files_touched` | Dev Notes file-locations subsection / task `## Files Summary` | count distinct file paths mentioned |
 | `risk_level` | frontmatter `risk_level` | `high` / `medium` / `low` / absent |
 | `story_type` | frontmatter `story_type` (stories) / `category` (tasks) | string |
-| `has_integration` | scan body for keywords | true if body mentions any of: "integration", "external API", "third-party", "webhook", "migration", "schema change" |
+| `has_integration` | scan body for keywords, template lines excluded (below) | true if a counted line mentions any of: "integration", "external API", "third-party", "webhook", "migration", "schema change" |
+
+**Which lines count for `has_integration`.** A word the template always contains carries no information,
+so a line counts only when both hold:
+
+- it is **not a heading**;
+- it does **not occur verbatim** in the document's own template. Compare lines trimmed, with a ticked
+  checkbox (`- [x]`) read as unticked (`- [ ]`), so ticking a template criterion does not make it the
+  author's text.
+
+The template is `.agents/skills/create-task/resources/task-template.md` for a task, and the `template:`
+text of `.agents/skills/create-story/resources/story-template.yaml` for a story. Where that file is not
+installed, only headings are excluded. A template line the author filled in is the author's text and
+counts.
 
 Missing or unreadable signal → treat as zero / absent. Do not fail the rubric; the worst case is a slightly less accurate default.
 

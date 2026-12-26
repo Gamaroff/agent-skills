@@ -1,0 +1,58 @@
+schema: 2
+task: 'task.373.create-task-checks-what-it-asks-and-what-already-exists'
+task_title: 'create-task checks what it asks and what already exists'
+gate: PASS
+status_reason: 'T373-QA-10 is fixed. No open finding. The full suite passes at this head.'
+reviewer: 'QA Engineer'
+head: '928e5638b2c29071f7cbc4c76347e24a56853139'
+updated: '2026-12-26T11:35:00Z'
+
+top_issues: []
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 10013
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 55
+    escaped: 0
+    boundary: true
+    boundary_signals: ['never', 'refuses']
+    notes: 'Both controls engage at head 928e5638b.'
+  performance:
+    status: PASS
+    notes: 'Median 0.109 s over five runs against a 2 s bound, load recorded in the QA report.'
+  reliability:
+    status: PASS
+    notes: 'No open defect on the seed or park path.'
+  maintainability:
+    status: PASS
+    notes: 'One low-severity clarity point is recorded as advisory.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'create-task § 1.1 step 3 seeds Target Architecture, the Implementation Plan and Motivation without saying an amended task takes only the requested change (code review, low, advisory)'
+      refs: ['skills/create-task/SKILL.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: READY
+  production: READY
+  conditions: []

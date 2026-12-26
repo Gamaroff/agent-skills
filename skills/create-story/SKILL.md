@@ -417,7 +417,7 @@ Before the optional tracker-sync step (5.2a), propose a default effort estimate 
 
 - Count ACs, top-level tasks, distinct files mentioned in Dev Notes
 - Read `risk_level` and `story_type` from frontmatter
-- Scan body for integration keywords (`integration`, `external API`, `third-party`, `webhook`, `migration`, `schema change`)
+- Set `has_integration` as the rubric's "Which lines count" rule says, never by scanning the whole body
 - Plug into the formula and snap to the nearest bucket in `[1, 2, 4, 8, 16]`
 
 **Step 2 — prompt.** Use `AskUserQuestion`:

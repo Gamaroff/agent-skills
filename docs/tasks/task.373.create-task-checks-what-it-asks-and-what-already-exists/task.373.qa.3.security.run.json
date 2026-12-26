@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "controls": [
+    {
+      "sink": "filename",
+      "entry": "skills/create-task/scripts/lib.js#planSeedRuns",
+      "name": "planSeedRuns-selection",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 12,
+      "passed": 12,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": null,
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": null,
+      "args": [
+        [
+          {
+            "taskId": 9001,
+            "ids": [
+              1
+            ]
+          },
+          {
+            "taskId": 9002,
+            "ids": [
+              2
+            ]
+          }
+        ]
+      ],
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "docs/tasks/task.373.create-task-checks-what-it-asks-and-what-already-exists/task.373.qa.3.security.seed-split.cases.json",
+        "sha256": "971d31a5854f59f7c134971a1fdb50215ed4c838d5ef5a39e8dcbea436bbaba5",
+        "count": 12
+      },
+      "reason_detail": null,
+      "ran_at": "2026-12-26T10:21:01.293Z"
+    },
+    {
+      "sink": "shell-exec",
+      "entry": "skills/create-task/scripts/lib.js#findOverlappingTasks",
+      "name": "findOverlappingTasks-terms",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 43,
+      "passed": 43,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": null,
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": null,
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "docs/tasks/task.373.create-task-checks-what-it-asks-and-what-already-exists/task.373.qa.3.security.cases.json",
+        "sha256": "1c140ce1e80daa9b8e68ab21f458a4f6c7c591c12edcc5c97a93d407c6afeca3",
+        "count": 43
+      },
+      "reason_detail": null,
+      "ran_at": "2026-12-26T10:21:00.207Z"
+    }
+  ],
+  "totals": {
+    "executed": 55,
+    "reproduced": 0,
+    "escaped": 0
+  },
+  "updated_at": "2026-12-26T10:21:01.293Z"
+}
