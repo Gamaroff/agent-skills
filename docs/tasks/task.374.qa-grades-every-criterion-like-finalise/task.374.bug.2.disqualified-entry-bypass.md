@@ -50,9 +50,23 @@ Add the four shapes to the tests.
 
 **Testing**: an empty, a prose-led and a disqualified reason are refused
 
+### Iteration 2
+
+**Date**: 2026-12-26
+
+**Root Cause**: One pattern answered two questions: is the reason well formed, and is its entry disqualified. Tightening it refused valid paths; loosening it let marks hide an entry.
+
+**Fix Description**: The two are now separate. Any `path#export` is well formed. The disqualified table is matched on the file name and export with punctuation, line suffix and extension ignored.
+
+**Files Modified**: `shared/resources/internal-boundary.js`
+
+**Testing**: an empty, a prose-led and a disqualified reason are refused; a path#export is accepted whatever its path holds. The 26 probe cases: 0 reproduce, 0 refused wrongly.
+
 ## Status History
 
 | Date       | Status       | Changed By | Notes           |
 | ---------- | ------------ | ---------- | --------------- |
 | 2026-12-26 | New          | QA         | Filed by gate 1 |
 | 2026-12-26 | Ready for QA | qa-fix     | Fix implemented |
+| 2026-12-26 | Reopened     | QA         | A leading `_`, `-` or `@` still holds, and valid route files are refused (gate 2 QA-1, CR-2) |
+| 2026-12-26 | Ready for QA | qa-fix     | Iteration 2 |

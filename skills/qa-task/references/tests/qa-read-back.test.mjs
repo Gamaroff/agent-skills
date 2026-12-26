@@ -16,11 +16,12 @@ import path from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { loadSensitive } from "../spawn-budget.mjs";
 
 const require = createRequire(import.meta.url);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ENGINE = path.join(HERE, "..", "qa-read-back.js");
-const { readBack } = require(ENGINE);
+const { readBack, hasUnreadText } = require(ENGINE);
 
 const SHAPES = {
   task: { dir: "docs/tasks/task.9.x", stem: "task.9", qa: "qa-task" },
@@ -1054,8 +1055,26 @@ test("task.374: a criteria section with text and no readable entry halts; an emp
     bullets.problems.some((p) => /no numbered or checkbox entry/.test(p)),
     bullets.problems.join("\n"),
   );
-  const empty = section("### Functional\n\n<!-- none yet -->\n\n---\n");
+  const headings = section("### SC1: the gate halts on a missing grade\n");
+  assert.equal(headings.exitCode, 1, "a heading may be the criterion");
+  const empty = section("<!-- none\nyet -->\n\n---\n");
   assert.equal(empty.exitCode, 0, empty.problems.join("\n"));
+});
+
+test("task.374: an unclosed comment hides nothing, and the unread-text check stays linear", () => {
+  assert.equal(hasUnreadText("<!--\n- never closed\n"), true);
+  assert.equal(hasUnreadText("<!-- a <!-- b -->"), true);
+  assert.equal(hasUnreadText("<!-- a --><!-- b -->\n***\n"), false);
+  // Quadratic forms took over ten seconds here; the linear ones take
+  // milliseconds, so the bound holds on a loaded runner.
+  const started = Date.now();
+  hasUnreadText("<!--".repeat(100000));
+  hasUnreadText(`${" ".repeat(100000)}x`);
+  const ms = Date.now() - started;
+  assert.ok(
+    ms < 3000,
+    loadSensitive(`hasUnreadText took ${ms} ms (< 3000 ms)`),
+  );
 });
 
 test("task.374: an untracked citation halts, and an unstaged repository file does not resolve", () => {

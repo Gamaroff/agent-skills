@@ -48,9 +48,23 @@ Report a problem (or could-not-look) when the section has content but yields no 
 
 **Testing**: a criteria section with text and no readable entry halts; an empty one does not
 
+### Iteration 2
+
+**Date**: 2026-12-26
+
+**Root Cause**: The check listed line kinds that count as nothing, and headings were on the list.
+
+**Fix Description**: Only closed comments, horizontal rules and blank lines count as nothing. Both patterns are linear.
+
+**Files Modified**: `shared/resources/qa-read-back.js`
+
+**Testing**: a criteria section with text and no readable entry halts (bullets and headings); an unclosed comment hides nothing, and the check stays linear.
+
 ## Status History
 
 | Date       | Status       | Changed By | Notes           |
 | ---------- | ------------ | ---------- | --------------- |
 | 2026-12-26 | New          | QA         | Filed by gate 1 |
 | 2026-12-26 | Ready for QA | qa-fix     | Fix implemented |
+| 2026-12-26 | Reopened     | QA         | Criteria written only as headings are still skipped (gate 2 CR-1) |
+| 2026-12-26 | Ready for QA | qa-fix     | Iteration 2 |

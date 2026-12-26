@@ -18,6 +18,8 @@
 //
 // Pure: no I/O, no process.exit. The caller supplies `resolve`.
 
+const { LOCATIONS } = require("./finalise-record-preflight.js");
+
 const CRITERION_KINDS = Object.freeze([
   "behaviour",
   "no-unit-tests",
@@ -39,8 +41,13 @@ const SET_SIGNAL = /\b(every|each|all|any)\b|\bagrees?\b|\bparity\b/i;
 const CITATION = /^(.+?):(\d+)(?:-(\d+))?$/;
 const NOT_APPLICABLE = /^NOT_APPLICABLE:/;
 const NOT_A_RECORD = /\.implementation\.|implementation report/i;
-// The files finalise accepts a measurement in: a QA report, a gate, a DoD.
-const RECORD_FILE = /\.(qa|gate|dod)\.\d+\./;
+// The files finalise accepts a measurement in: a QA report, a gate, a DoD. The
+// first two are the record preflight's own patterns; it gives the DoD none,
+// because finalise writes that file itself.
+const RECORD_FILES = [
+  ...LOCATIONS.map((l) => l.file).filter(Boolean),
+  /\.dod\.\d+\..*\.md$/,
+];
 
 const ABSENT =
   "cite where it appears (file:line); an absent mechanism is a FAIL, not an empty cell";
@@ -214,8 +221,9 @@ function measured(id, g, cycleFiles, problems) {
   }
   const c = citation(g.code_citation);
   if (!c) return; // citedByKind reports a missing citation
+  const name = c.path.split("/").pop();
   if (
-    !RECORD_FILE.test(c.path.split("/").pop()) &&
+    !RECORD_FILES.some((pattern) => pattern.test(name)) &&
     !Object.values(cycleFiles).includes(c.path)
   )
     problems.push(

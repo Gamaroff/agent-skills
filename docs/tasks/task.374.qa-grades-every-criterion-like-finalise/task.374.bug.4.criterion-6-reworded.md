@@ -4,7 +4,7 @@
 **Bug ID**: TASK-374-BUG-4
 **Severity**: MEDIUM
 **Priority**: P1
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-26
 
@@ -55,3 +55,4 @@ in the Implementation Summary.
 | ---------- | ------------ | ---------- | --------------- |
 | 2026-12-26 | New          | QA         | Filed by gate 1 |
 | 2026-12-26 | Ready for QA | qa-fix     | Fix implemented |
+| 2026-12-26 | Closed       | QA         | Verified by gate 2 |

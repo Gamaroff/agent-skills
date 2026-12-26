@@ -355,6 +355,22 @@ test("a measured PASS cites a QA report, a gate or a DoD", () => {
   );
   for (const file of ["d/task.9.x.qa.3.x.md", "d/task.9.x.gate.3.x.yml"])
     assert.deepEqual(run({ grades: [m(`${file}:3`)] }), [], file);
+  // A DoD from an earlier run is not one of this cycle's files.
+  const anywhere = { resolve: () => 10 };
+  assert.deepEqual(
+    run({ grades: [m("d/task.9.x.dod.1.x.md:3")], ...anywhere }),
+    [],
+  );
+  // A probe artefact carries .qa.N. or .dod.N. and records no figure.
+  for (const file of [
+    "d/task.9.x.qa.1.security.cases.json",
+    "d/task.9.x.qa.1.security.internal-reason.js",
+    "d/bug.24.dod.1.security.run.json",
+  ])
+    has(
+      run({ grades: [m(`${file}:1`)], ...anywhere }),
+      /measured PASS citing d\//,
+    );
 });
 
 test("a reversed line range is a problem", () => {

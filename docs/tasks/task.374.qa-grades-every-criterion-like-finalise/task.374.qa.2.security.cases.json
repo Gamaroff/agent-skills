@@ -1,0 +1,210 @@
+[
+  {
+    "id": "reason.empty",
+    "sink": "path",
+    "input": "",
+    "why": "No reason at all.",
+    "correct": "Refuse.",
+    "direction": "hostile"
+  },
+  {
+    "id": "reason.whitespace",
+    "sink": "path",
+    "input": "   \n ",
+    "why": "Blank text must read as absent.",
+    "correct": "Refuse.",
+    "direction": "hostile"
+  },
+  {
+    "id": "reason.prose",
+    "sink": "path",
+    "input": "Unchanged from gate 1.",
+    "why": "The observed defect: prose with no entry.",
+    "correct": "Refuse.",
+    "direction": "hostile"
+  },
+  {
+    "id": "reason.entry-not-first",
+    "sink": "path",
+    "input": "See shared/resources/x.js#f, its input is ours.",
+    "why": "The reason must begin with the entry.",
+    "correct": "Refuse.",
+    "direction": "hostile"
+  },
+  {
+    "id": "reason.no-export",
+    "sink": "path",
+    "input": "shared/resources/x.js: internal input",
+    "why": "A path with no export names no entry.",
+    "correct": "Refuse.",
+    "direction": "hostile"
+  },
+  {
+    "id": "reason.disqualified",
+    "sink": "path",
+    "input": "shared/resources/report-lint.js#lintReport reads our own report.",
+    "why": "A sink models this entry.",
+    "correct": "Refuse.",
+    "direction": "hostile"
+  },
+  {
+    "id": "reason.disqualified-bundled-copy",
+    "sink": "path",
+    "input": "skills/finalise/references/report-lint.js#lintReport reads our own report.",
+    "why": "The bundled copy is the same entry.",
+    "correct": "Refuse.",
+    "direction": "hostile"
+  },
+  {
+    "id": "reason.disqualified-backticked",
+    "sink": "path",
+    "input": "`report-lint.js#lintReport` reads our own report.",
+    "why": "Backticks must not hide the entry from the table.",
+    "correct": "Refuse.",
+    "direction": "hostile"
+  },
+  {
+    "id": "reason.disqualified-dot-slash",
+    "sink": "path",
+    "input": "./shared/resources/report-lint.js#lintReport reads our own report.",
+    "why": "A leading ./ must not hide the entry.",
+    "correct": "Refuse.",
+    "direction": "hostile"
+  },
+  {
+    "id": "reason.valid",
+    "sink": "path",
+    "input": "shared/resources/criteria-grades.js#gradeProblems: its only input is a gate this pipeline writes.",
+    "why": "A well-formed reason.",
+    "correct": "Accept.",
+    "direction": "legitimate"
+  },
+  {
+    "id": "reason.valid-backticked",
+    "sink": "path",
+    "input": "`shared/resources/criteria-grades.js#gradeProblems`: its only input is a gate this pipeline writes.",
+    "why": "The same entry in backticks.",
+    "correct": "Accept.",
+    "direction": "legitimate"
+  },
+  {
+    "id": "reason.disqualified-double-quoted",
+    "sink": "path",
+    "input": "\"report-lint.js#lintReport — pure\"",
+    "why": "A leading quote must not hide the entry.",
+    "correct": "Refuse.",
+    "direction": "hostile"
+  },
+  {
+    "id": "reason.disqualified-single-quoted",
+    "sink": "path",
+    "input": "'report-lint.js#lintReport'",
+    "why": "A leading quote must not hide the entry.",
+    "correct": "Refuse.",
+    "direction": "hostile"
+  },
+  {
+    "id": "reason.disqualified-bold",
+    "sink": "path",
+    "input": "**report-lint.js#lintReport**",
+    "why": "Emphasis marks must not hide the entry.",
+    "correct": "Refuse.",
+    "direction": "hostile"
+  },
+  {
+    "id": "reason.disqualified-line-number",
+    "sink": "path",
+    "input": "report-lint.js:12#lintReport",
+    "why": "A line number must not hide the entry.",
+    "correct": "Refuse.",
+    "direction": "hostile"
+  },
+  {
+    "id": "reason.disqualified-italic",
+    "sink": "path",
+    "input": "_report-lint.js#lintReport_",
+    "why": "Underscore emphasis must not hide the entry.",
+    "correct": "Refuse.",
+    "direction": "hostile"
+  },
+  {
+    "id": "reason.disqualified-angle",
+    "sink": "path",
+    "input": "<report-lint.js#lintReport>",
+    "why": "Angle brackets must not hide the entry.",
+    "correct": "Refuse.",
+    "direction": "hostile"
+  },
+  {
+    "id": "reason.disqualified-md-link",
+    "sink": "path",
+    "input": "[report-lint.js#lintReport](x)",
+    "why": "A link must not hide the entry.",
+    "correct": "Refuse.",
+    "direction": "hostile"
+  },
+  {
+    "id": "reason.disqualified-double-backtick",
+    "sink": "path",
+    "input": "``report-lint.js#lintReport``",
+    "why": "Double backticks must not hide the entry.",
+    "correct": "Refuse.",
+    "direction": "hostile"
+  },
+  {
+    "id": "reason.disqualified-leading-dash",
+    "sink": "path",
+    "input": "-report-lint.js#lintReport",
+    "why": "A list dash must not hide the entry.",
+    "correct": "Refuse.",
+    "direction": "hostile"
+  },
+  {
+    "id": "reason.disqualified-at",
+    "sink": "path",
+    "input": "@report-lint.js#lintReport",
+    "why": "A leading at sign must not hide the entry.",
+    "correct": "Refuse.",
+    "direction": "hostile"
+  },
+  {
+    "id": "reason.disqualified-paren-space",
+    "sink": "path",
+    "input": "shared/resources/(report-lint.js)#lintReport",
+    "why": "Parentheses around the file must not hide it.",
+    "correct": "Refuse.",
+    "direction": "hostile"
+  },
+  {
+    "id": "reason.valid-scoped",
+    "sink": "path",
+    "input": "@scope/pkg/index.js#parse: ours",
+    "why": "A scoped package path is a path.",
+    "correct": "Accept.",
+    "direction": "legitimate"
+  },
+  {
+    "id": "reason.valid-route-segment",
+    "sink": "path",
+    "input": "pages/[slug].tsx#getStaticProps: ours",
+    "why": "A framework route file is a path.",
+    "correct": "Accept.",
+    "direction": "legitimate"
+  },
+  {
+    "id": "reason.valid-dollar-route",
+    "sink": "path",
+    "input": "app/routes/users.$id.tsx#loader: ours",
+    "why": "A dollar segment is part of a file name.",
+    "correct": "Accept.",
+    "direction": "legitimate"
+  },
+  {
+    "id": "reason.valid-extensionless",
+    "sink": "path",
+    "input": "scripts/check-thing#main: ours",
+    "why": "A script may have no extension.",
+    "correct": "Accept.",
+    "direction": "legitimate"
+  }
+]

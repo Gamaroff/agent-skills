@@ -565,10 +565,14 @@ Each fix must be mutation-proven, and the QA report records the mutation and the
 **Review Date**: 2026-12-26
 **QA Engineer**: QA Engineer
 **QA Status**: CONCERNS
-**Quality Score**: 80/100
+**Quality Score**: 85/100
 **Gate Decision**: CONCERNS
 
-### Testing Summary
+Cycle 2: [report](./task.374.qa.2.qa-grades-every-criterion-like-finalise.md),
+[gate](./task.374.gate.2.qa-grades-every-criterion-like-finalise.yml). Two MEDIUM and four LOW
+findings; BUG-1 and BUG-4 closed, BUG-2 and BUG-3 reopened.
+
+### Testing Summary (cycle 1)
 
 Affected tests pass (244). The new checks hold on the cases the task names. Three inputs pass that
 should not, and success criterion 6 was reworded without an approver.
@@ -593,8 +597,8 @@ should not, and success criterion 6 was reworded without an approver.
 
 ### QA Report
 
-**Co-located Report**: [task.374.qa.1.qa-grades-every-criterion-like-finalise.md](./task.374.qa.1.qa-grades-every-criterion-like-finalise.md)
-**Gate File**: [task.374.gate.1.qa-grades-every-criterion-like-finalise.yml](./task.374.gate.1.qa-grades-every-criterion-like-finalise.yml)
+**Co-located Report**: [task.374.qa.2.qa-grades-every-criterion-like-finalise.md](./task.374.qa.2.qa-grades-every-criterion-like-finalise.md)
+**Gate File**: [task.374.gate.2.qa-grades-every-criterion-like-finalise.yml](./task.374.gate.2.qa-grades-every-criterion-like-finalise.yml)
 
 ### Recommendation
 
@@ -612,6 +616,8 @@ should not, and success criterion 6 was reworded without an approver.
 | 2026-12-26 |         | Implemented — 17 source and test files, 18 bundled copies, 40 test declarations added (`git diff` count) | develop |
 | 2026-12-26 |         | QA gate CONCERNS (80/100) — 6 findings | qa-task |
 | 2026-12-26 |         | QA cycle 1 findings fixed — 4 bugs and 2 low findings, 1 iteration | qa-fix |
+| 2026-12-26 |         | QA gate CONCERNS (85/100) — cycle 2, 6 findings | qa-task |
+| 2026-12-26 |         | QA cycle 2 findings fixed — 6 findings, 1 iteration | qa-fix |
 <!-- change-log-end -->
 
 ---
@@ -647,8 +653,11 @@ should not, and success criterion 6 was reworded without an approver.
   a `WAIVED` gate valid only with one, so success criterion 6 holds for every valid gate); finalise
   keeps its three-condition prose beside the new block, because other tests pin it.
 - **Added in QA cycle 1**: a `members` value that is not a block list of maps is refused; a measured
-  PASS cites a QA report, gate or DoD; a reversed line range is refused; an `internal` reason's path is
-  an allow-listed shape; a criteria section with text and no numbered or checkbox entry halts.
+  PASS cites a QA report, gate or DoD; a reversed line range is refused; a criteria section with text
+  and no numbered or checkbox entry halts.
+- **Changed in QA cycle 2**: an `internal` reason's `path#export` is accepted in any spelling, and the
+  disqualified table is matched on the file name with punctuation, line suffix and extension ignored;
+  headings count as criteria-section text.
 - **Set flag, measured**: 64 of 220 criteria in tasks 353–372 (whole criterion text). Definition:
   `SET_SIGNAL` in `criteria-grades.js` over `readCriteriaEntries` of each task's own document.
 - **Mutations** (each on a scratch copy; test that went red):

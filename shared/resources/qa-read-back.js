@@ -315,6 +315,19 @@ function answerProblems(engines, doc, gateFile, target) {
 }
 
 /**
+ * Does a criteria section with no readable entry hold text? Only closed comments,
+ * horizontal rules and blank lines count as nothing: a heading may be the
+ * criterion itself. Both patterns stay linear — a comment match stops at the next
+ * opener, and a line is trimmed before it is tested.
+ */
+const hasUnreadText = (section) =>
+  section
+    .replace(/<!--(?:(?!<!--)[\s\S])*?-->/g, "")
+    .split("\n")
+    .map((line) => line.trim())
+    .some((line) => line !== "" && !/^(-{3,}|\*{3,})$/.test(line));
+
+/**
  * The gate's grades and its `internal` claim, held to the rules /finalise reads
  * them by (task.374). criteria-grades.js checks `criteria_grades` against every
  * criterion; internal-boundary.js runs Step 3c's three conditions on
@@ -352,12 +365,7 @@ function gradeAnswerProblems(engines, doc, gateFile, report, root) {
   if (criteria.length === 0) {
     // A section with text and no readable entry is not a document without
     // criteria: nothing could be graded, so it must not read as graded.
-    const written = engines.criteriaSection
-      .criteriaSection(text)
-      .replace(/<!--[\s\S]*?-->/g, "")
-      .split("\n")
-      .some((line) => !/^\s*(#{1,6}\s.*|-{3,}|\*{3,})?\s*$/.test(line));
-    if (written)
+    if (hasUnreadText(engines.criteriaSection.criteriaSection(text)))
       problems.push(
         "the criteria section has text but no numbered or checkbox entry, so no criterion can be graded — write each criterion as `- [ ] …` or `1. …`",
       );
@@ -733,7 +741,7 @@ function report(r, json) {
   return r.exitCode;
 }
 
-module.exports = { readBack, main };
+module.exports = { readBack, main, hasUnreadText };
 
 // process.exitCode, never a hard exit: exiting after a stdout write truncates
 // the write when the caller pipes it (bug.3).

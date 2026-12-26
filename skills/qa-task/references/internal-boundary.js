@@ -27,12 +27,23 @@ const path = require("path");
 const PROMPT = path.join(__dirname, "finalise-dod-security-prompt.md");
 const HEADING = "**Entries disqualified from `internal`**";
 const ENTRY = /^`([^\s`#]+)#([A-Za-z_$][\w$]*)`$/;
-// The accepted shape, not a list of bad ones: directory segments, then a file
-// name with an extension. A quote, a bold marker or a line suffix is no part of
-// a path, so it is refused rather than hidden inside the name the table is
-// matched on.
-const REASON =
-  /^`?((?:[\w@.()[\]+-]+\/)*\.?[\w@-][\w@.-]*\.[A-Za-z0-9]+)#([A-Za-z_$][\w$]*)`?/;
+// Two questions, kept apart. Is the reason well formed? Any run without a space,
+// a `#`, then a name: a path may hold almost anything ([slug].tsx, users.$id.ts,
+// a script with no extension). Is its entry disqualified? Asked of the folded
+// names below, so no mark written around an entry can answer it.
+const REASON = /^([^\s#]+)#[`*"']*([A-Za-z_$][\w$]*)/;
+
+/** The letters and digits of a name: what quotes, emphasis and `_` cannot change. */
+const fold = (name) => name.replace(/[^A-Za-z0-9]/g, "").toLowerCase();
+
+/** A file name without its line suffix, the marks around it, or its extension. */
+function stem(file) {
+  const trim = (s) => s.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "");
+  const bare = trim(
+    trim(path.posix.basename(file)).replace(/:\d+(-\d+)?$/, ""),
+  );
+  return fold(bare.replace(/\.[A-Za-z0-9]+$/, ""));
+}
 
 /** `[{ file, exportName }]` from the prompt's disqualified table. Throws when it finds none. */
 function readDisqualified(text) {
@@ -66,10 +77,12 @@ function internalReasonProblems(reason, disqualified) {
     return [
       `internal_reason does not begin with path#export: "${value.slice(0, 80)}" — quote the value in the gate (an unquoted # starts a YAML comment), or probe the entry and record boundary: true`,
     ];
-  const file = path.posix.basename(m[1]);
-  if (disqualified.some((d) => d.file === file && d.exportName === m[2]))
+  const hit = disqualified.find(
+    (d) => stem(d.file) === stem(m[1]) && fold(d.exportName) === fold(m[2]),
+  );
+  if (hit)
     return [
-      `internal_reason names ${file}#${m[2]}, which is disqualified from internal — probe it under the sink finalise-dod-security-prompt.md gives, and record boundary: true`,
+      `internal_reason names ${hit.file}#${hit.exportName}, which is disqualified from internal — probe it under the sink finalise-dod-security-prompt.md gives, and record boundary: true`,
     ];
   return [];
 }

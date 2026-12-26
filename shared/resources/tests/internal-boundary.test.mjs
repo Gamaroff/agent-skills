@@ -65,16 +65,36 @@ test("an empty, a prose-led and a disqualified reason are refused", () => {
   );
   refused("`shared/resources/report-lint.js#lintReport`", /disqualified/);
   refused("./shared/resources/report-lint.js#lintReport", /disqualified/);
-  // task.374 CR-2: a mark around the entry must not hide it from the table.
+  // task.374: no mark around an entry may hide it from the table.
   for (const reason of [
     '"report-lint.js#lintReport — pure"',
     "'report-lint.js#lintReport'",
     "**report-lint.js#lintReport**",
+    "_report-lint.js#lintReport_",
+    "-report-lint.js#lintReport",
+    "@report-lint.js#lintReport",
+    "<report-lint.js#lintReport>",
     "(report-lint.js#lintReport)",
+    "[report-lint.js#lintReport](x)",
+    "``report-lint.js``#lintReport",
+    "report-lint.js#`lintReport`",
     "report-lint.js:12#lintReport",
     "report-lint#lintReport",
   ])
-    refused(reason, /does not begin with path#export/);
+    refused(reason, /disqualified/);
+});
+
+test("a path#export is accepted whatever its path holds", () => {
+  // Real shapes: framework route files, a scoped package, a script with no
+  // extension. The last two differ from a disqualified entry by one name.
+  for (const reason of [
+    "pages/[slug].tsx#getStaticProps: ours",
+    "app/routes/users.$id.tsx#loader: ours",
+    "scripts/check-thing#main: ours",
+    "shared/resources/report-lint.js#otherExport: ours",
+    "shared/resources/report-linter.js#lintReport: ours",
+  ])
+    assert.deepEqual(internalReasonProblems(reason, table), [], reason);
 });
 
 test("a path#export entry the table does not name holds", () => {
