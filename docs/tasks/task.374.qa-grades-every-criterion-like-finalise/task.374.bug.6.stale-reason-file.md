@@ -4,7 +4,7 @@
 **Bug ID**: TASK-374-BUG-6
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-26
 
@@ -53,3 +53,4 @@ Remove the file in the block once it has been checked, and test the second run.
 | --- | --- | --- | --- |
 | 2026-12-26 | New | qa-task | Gate 4 CR-2 |
 | 2026-12-26 | Ready for QA | qa-fix | Iteration 1 |
+| 2026-12-26 | Closed | qa-task | Verified by gate 5 |

@@ -564,13 +564,13 @@ Each fix must be mutation-proven, and the QA report records the mutation and the
 
 **Review Date**: 2026-12-26
 **QA Engineer**: QA Engineer
-**QA Status**: CONCERNS
-**Quality Score**: 90/100
-**Gate Decision**: CONCERNS
+**QA Status**: PASS
+**Quality Score**: 100/100
+**Gate Decision**: PASS
 
-Cycle 4: [report](./task.374.qa.4.qa-grades-every-criterion-like-finalise.md),
-[gate](./task.374.gate.4.qa-grades-every-criterion-like-finalise.yml). Two MEDIUM and two LOW
-findings; BUG-2 closed, BUG-5 and BUG-6 opened.
+Cycle 5: [report](./task.374.qa.5.qa-grades-every-criterion-like-finalise.md),
+[gate](./task.374.gate.5.qa-grades-every-criterion-like-finalise.yml). Two LOW notes; BUG-5 and
+BUG-6 closed.
 
 ### Testing Summary (cycle 1)
 
@@ -597,12 +597,12 @@ should not, and success criterion 6 was reworded without an approver.
 
 ### QA Report
 
-**Co-located Report**: [task.374.qa.4.qa-grades-every-criterion-like-finalise.md](./task.374.qa.4.qa-grades-every-criterion-like-finalise.md)
-**Gate File**: [task.374.gate.4.qa-grades-every-criterion-like-finalise.yml](./task.374.gate.4.qa-grades-every-criterion-like-finalise.yml)
+**Co-located Report**: [task.374.qa.5.qa-grades-every-criterion-like-finalise.md](./task.374.qa.5.qa-grades-every-criterion-like-finalise.md)
+**Gate File**: [task.374.gate.5.qa-grades-every-criterion-like-finalise.yml](./task.374.gate.5.qa-grades-every-criterion-like-finalise.yml)
 
 ### Recommendation
 
-**CONCERNS** - Fix the two MEDIUM findings before acceptance.
+**PASS** - Ready for the exit review.
 
 
 <!-- change-log-start -->
@@ -622,6 +622,7 @@ should not, and success criterion 6 was reworded without an approver.
 | 2026-12-26 |         | QA cycle 3 findings fixed — 2 findings, 1 iteration | qa-fix |
 | 2026-12-26 |         | QA gate CONCERNS (90/100) — cycle 4, 4 findings | qa-task |
 | 2026-12-26 |         | QA cycle 4 findings fixed — 4 findings, 1 iteration | qa-fix |
+| 2026-12-26 |         | QA gate PASS (100/100) — cycle 5, 2 low notes | qa-task |
 <!-- change-log-end -->
 
 ---
