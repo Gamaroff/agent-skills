@@ -558,24 +558,24 @@ Proof changes turned two tests red.
 
 ## QA Testing Results
 
-**QA Status**: CONCERNS
+**QA Status**: PASS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-26
-**Quality Score**: 90/100
-**Gate Decision**: CONCERNS
+**Quality Score**: 100/100
+**Gate Decision**: PASS
 
 ### QA Report
-- **Full Report**: [task.373.qa.3](./task.373.qa.3.create-task-checks-what-it-asks-and-what-already-exists.md)
-- **Gate File**: [task.373.gate.3](./task.373.gate.3.create-task-checks-what-it-asks-and-what-already-exists.yml)
+- **Full Report**: [task.373.qa.4](./task.373.qa.4.create-task-checks-what-it-asks-and-what-already-exists.md)
+- **Gate File**: [task.373.gate.4](./task.373.gate.4.create-task-checks-what-it-asks-and-what-already-exists.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 74 targeted
+- **Tests Executed**: 10013 (10010 pass, 0 fail, 3 skipped)
 - **Phases Verified**: 4/4
-- **Critical Issues**: 0 (1 medium)
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: CONCERNS
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-The amend route would add an "Initial draft" history row to an existing task.
+No open finding. One low-severity advisory point is recorded in the gate.
 
 <!-- change-log-start -->
 ## Change Log
@@ -592,6 +592,7 @@ The amend route would add an "Initial draft" history row to an existing task.
 | 2026-12-26 |         | QA findings fixed — 5 findings, 1 iteration | qa-fix |
 | 2026-12-26 |         | QA gate CONCERNS (90/100) — 1 finding | qa-task |
 | 2026-12-26 |         | QA findings fixed — 1 finding, 1 iteration | qa-fix |
+| 2026-12-26 |         | QA gate PASS (100/100) — 0 findings | qa-task |
 <!-- change-log-end -->
 
 ---
