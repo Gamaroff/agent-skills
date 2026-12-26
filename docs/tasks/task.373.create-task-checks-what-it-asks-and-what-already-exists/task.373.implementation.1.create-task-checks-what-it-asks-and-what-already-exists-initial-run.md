@@ -36,10 +36,10 @@ Add six authoring checks to create-task (observations #180, #181, #204, #215, #2
 | 1. create-branch           | ✅ Done    | Branch `feature/task.373.*` exists in git                              | Branch created at `f1a7608df`; pushed. Work-started comment posted, board In Progress, priority already P2. | —                    | 2026-12-26T08:56Z |
 | 2. review-task             | ✅ Done    | `task.373.review.1.create-task-checks-what-it-asks-and-what-already-exists.md` | READY TO IMPLEMENT 9/10; 5 important and 3 optional applied. | —                    | 2026-12-26T08:59Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | 17/17; suite 10,009 pass, 0 fail. | `.summaries/step-3-iteration-audit-1.json` | 2026-12-26T09:30Z |
-| 4. create-pr               | ⏳ Pending | PR URL; issue comment posted                                           |       | —                    |                 |
-| 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.373.qa.{N}.*.md`; `task.373.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
-| 7. finalise                | ⏳ Pending | `task.373.dod.{N}.*.md`; task `status: accepted`                       |       | —                    |                 |
-| 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
+| 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #1100: https://github.com/Gamaroff/agent-skills/pull/1100 | —                    | 2026-12-26T09:31Z |
+| 5–6. qa-task / qa-fix loop | ✅ Done | `task.373.qa.{N}.*.md`; `task.373.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 4 cycles; gate 4 PASS; 5c CONCERNS, trail items fixed. | — | 2026-12-26T11:43Z |
+| 7. finalise                | ✅ Done    | `task.373.dod.{N}.*.md`; task `status: accepted`                       | DoD ACCEPTED, 15/15; CI green on `d69632fe1`. | — | 2026-12-26T12:08Z |
+| 8. commit-changes          | ✅ Done    | All artifacts committed and pushed                                     |       | —                    | 2026-12-26T12:08Z |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
 >
@@ -78,6 +78,12 @@ Add six authoring checks to create-task (observations #180, #181, #204, #215, #2
 - CHANGELOG placement: entry at line 9, above the first release heading; bullets below it unchanged (1026).
 - Development completion comment posted to GitHub issue 1088.
 - Step 4 scope: the task directory, `CHANGELOG.md`, `shared/resources`, `skills/create-task` (with `references`, `scripts`, `tests`), `skills/qa-task`, the `references` of create-story, review-story and review-task, and `tests`. No out-of-scope untracked file, so nothing was held.
+- PR created: https://github.com/Gamaroff/agent-skills/pull/1100 (commit `94c4aa8ec`). Leak check: 0 out-of-scope files.
+- PR body written by the orchestrator, not the Explore summariser (a deviation): it wrote the diff and never read it back.
+- Post-PR state check: PR #1100 state = OPEN, mergeable. errors = 0 (read with `gh pr view`, no poller subagent).
+- GitHub board: in-review → stage-disabled. PR comment posted to issue 1088.
+- GitHub board: QA-start re-assert → stage-disabled.
+- Traceability mapper skipped: no Success Criteria table.
 
 ---
 
@@ -85,20 +91,90 @@ Add six authoring checks to create-task (observations #180, #181, #204, #215, #2
 
 _Problems encountered and how they were resolved or escalated._
 
+- One `test:remote` run hit the 30-minute limit (exit 124). Later runs used `--timeout-min 75` and passed.
+- Finalise: DoD ACCEPTED, 15/15 criteria. CI reading 1: SUCCESS @ `3db227c131e3`; CI reading 2: SUCCESS @ `d69632fe1e0b` (6 checks).
+- Finalise: PR comment posted, tracker comment posted, issue #1088 closed, board move `already` done.
+- Follow-up, not fixed: `docs/reference/commands.md:43` says parked entries go "on the new task"; imprecise after an amend.
+
 ---
 
 ## QA Iteration History
 
 _Track each QA review/fix cycle._
 
+### QA Cycle 1 — 2026-12-26
+
+**Gate Result**: CONCERNS
+**Issues Found**: 3 medium (seed step ignores the amend path; new writes outside Allowed writes; two skills restate the old keyword scan), 1 low (failed tracker sync has no recordable answer)
+**HIGH findings**: 0
+**MEDIUM findings**: 3
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 1 of 5)
+
+#### qa-fix (5b)
+
+Fixed T373-QA-1 to T373-QA-4. fix_cycle not supplied: derived from the gate. The findings ingester and
+the pre-fix Explore mapping were skipped: this session wrote the findings and had read the files.
+
+### QA Cycle 2 — 2026-12-26
+
+**Gate Result**: CONCERNS
+**Issues Found**: 4 medium (id slot, amend has no route, concealment precedence, ordering note not allowed), 1 low; T373-QA-1 and QA-2 were partial. One reviewer finding not gated: the task document decides it (template label counts).
+**HIGH findings**: 0
+**MEDIUM findings**: 4
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 2 of 5)
+
+#### qa-fix (5b)
+
+Fixed T373-QA-5 to T373-QA-9. Narrowing residue: `skills/create-task/SKILL.md` (repeat subject).
+Move: consolidate (the registry entry cites its sections) and narrow the contract (amend is defined by
+a short list of writes).
+
+### QA Cycle 3 — 2026-12-26
+
+**Gate Result**: CONCERNS
+**Issues Found**: 1 medium (amend route would write an "Initial draft" row into an existing task)
+**HIGH findings**: 0
+**MEDIUM findings**: 1
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken (the finding's file matches no test-artifact glob)
+**Action**: Running qa-fix (cycle 3 of 5)
+
+#### qa-fix (5b)
+
+Fixed T373-QA-10 and the advisory step 4 wording. Narrowing residue: `skills/create-task/SKILL.md`
+(repeat subject). Move: patch — one row's wording; no structural move applies.
+
+### QA Cycle 4 — 2026-12-26
+
+**Gate Result**: PASS
+**Issues Found**: none that gate; 1 low advisory in `recommendations.future`
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: CONCERNS — task.373.pr-review.1.create-task-checks-what-it-asks-and-what-already-exists.md (7 medium trail, 1 low scope, no coverage)
+**Loop exit**: n/a — PASS with no open entry
+**Action**: Proceeding to 5c (PR conformance review)
+**Carried to 6a**: the pr-review report, bug.1–7 (closed) and the task document (scope names create-story)
+
 ---
 
 ## Completion
 
-**Finished**: {populated at end}
-**Final Status**: {Completed / Failed / Escalated}
-**Branch**: {populated after Step 1}
-**PR**: {populated after Step 4}
-**QA Iterations**: {populated at end}
-**DoD Summary**: {populated after Step 7}
-**Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
+**Finished**: 2026-12-26 12:08
+**Final Status**: Completed
+**Branch**: feature/task.373.create-task-checks-what-it-asks-and-what-already-exists
+**PR**: https://github.com/Gamaroff/agent-skills/pull/1100
+**QA Iterations**: 4
+**DoD Summary**: ACCEPTED — `task.373.dod.1.create-task-checks-what-it-asks-and-what-already-exists.md`
+**Tracker debt**: none
+
+### Completion Summary
+
+`create-task` now seeds each task of a split observation run separately, ignores template text in the integration effort signal, records the effort and tracker answers, searches for a task that already covers the goal, and states two new rules (third prose copy; static guard threat). `qa-task` records a concealment finding against an honest-mistakes guard as a limit. QA took 4 cycles (CONCERNS 70, 60, 90, PASS 100); the fixes added an amend route for an existing task. The PR review returned CONCERNS on bug-report statuses only, fixed before acceptance.
