@@ -556,6 +556,28 @@ Proof changes turned two tests red.
 
 **Deferred Work**: the review-task mirrors and the create-story/create-epic siblings stay out of scope (observation #259).
 
+## QA Testing Results
+
+**QA Status**: CONCERNS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-26
+**Quality Score**: 70/100
+**Gate Decision**: CONCERNS
+
+### QA Report
+- **Full Report**: [task.373.qa.1](./task.373.qa.1.create-task-checks-what-it-asks-and-what-already-exists.md)
+- **Gate File**: [task.373.gate.1](./task.373.gate.1.create-task-checks-what-it-asks-and-what-already-exists.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 66 targeted; GitHub CI green on the head
+- **Phases Verified**: 4/4
+- **Critical Issues**: 0 (3 medium, 1 low)
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: CONCERNS
+
+### Key Findings
+The seed step ignores the amend path, the new writes are outside the Allowed writes list, two skills
+still restate the old keyword scan, and a failed tracker sync has no recordable answer.
+
 <!-- change-log-start -->
 ## Change Log
 
@@ -565,6 +587,8 @@ Proof changes turned two tests red.
 | 2026-12-26 | 1.1     | Review passed (9/10): both new blocks take input from a file, `superseded` excluded, amend path and check order stated, three criteria made gradable | review-task |
 | 2026-12-26 |         | Status → ready-for-development | review-task |
 | 2026-12-26 |         | Implemented — 13 files, 14 tests | develop |
+| 2026-12-26 |         | QA gate CONCERNS (70/100) — 4 findings | qa-task |
+| 2026-12-26 |         | QA findings fixed — 4 findings, 1 iteration | qa-fix |
 <!-- change-log-end -->
 
 ---

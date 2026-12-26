@@ -116,6 +116,23 @@ test("tasks 321, 322 and 323 score false: their only hit was the template's head
   }
 });
 
+// A skill that restates the keyword list applies it without the two clauses
+// (T373-QA-3), so the list lives in the rubric alone. Every SKILL.md is searched.
+test("no SKILL.md restates the rubric's keyword list", () => {
+  const quoted = keywords().flatMap((k) => [`\`${k}\``, `"${k}"`]);
+  const skills = fs
+    .readdirSync(path.join(REPO, "skills"))
+    .filter((s) => fs.existsSync(path.join(REPO, "skills", s, "SKILL.md")));
+  assert.ok(skills.includes("create-task"), "the walk reaches the skills");
+  const offenders = skills.flatMap((s) =>
+    read("skills", s, "SKILL.md")
+      .split("\n")
+      .filter((l) => quoted.filter((q) => l.includes(q)).length >= 3)
+      .map((l) => `${s}: ${l}`),
+  );
+  assert.deepEqual(offenders, []);
+});
+
 test("a keyword the author wrote counts", () => {
   assert.equal(
     signal("The sync posts a webhook on every merge.", TASK_TEMPLATE),

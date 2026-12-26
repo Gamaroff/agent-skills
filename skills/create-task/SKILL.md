@@ -91,6 +91,10 @@ This skill produces **task documentation and the co-located plan file**, and the
 - ✅ `task.[ID].[name].md` (task doc)
 - ✅ `task.[ID].plan.[name].md` (plan doc — MUST be co-located in the task directory above)
 - ✅ `${PRD_ROOT}/sprint-status.yaml` status field update (step 5)
+- ✅ The new task's row and the counter in `docs/tasks/task-registry.md` (§ 1)
+- ✅ *(only when the author chooses it at § 1 step 4)* the amended task's own directory, or the superseded task's document (`status: superseded`, `superseded_by:` and the banner)
+- ✅ The scratch files under `.claude/state/` that the § 1 and § 1.1 blocks read and delete
+- ✅ *(only under `--from-observation`)* the status writes to the observation entries (§ 5 step 2b)
 - ✅ *(only after the user opts in at step 4.5)* Creating the tracker issue via `gh` / Jira API and writing `github_issue` / `jira_key` / `jira_url` back into the task frontmatter
 - ✅ *(only in the wireframe mapping step, 2.6 step 3)* the `ui:` block `wireframe-map.js configure` writes to `skills-config.yaml` when the author accepts setup, and the component catalogue and wireframe map that `ensure` and `record` write. Name each one changed in the completion message as a change to commit with the task
 
@@ -261,8 +265,9 @@ any task number is read or reserved. Entries whose match the author chooses to a
 their destination: it keeps its number, gets no new registry row, and step 3 seeds them with it.
 
 2b. **Decide the count before seeding** (obs #241). Apply § 1.2's splitting test to the selected entries
-now. **One destination task** seeds once: go to step 3. **k > 1 destinations** reserve the range first
-(§ 1.2, "Pre-allocate the range"), then check the split before any seed. Write it with the file tool to
+now. **One destination task** seeds once: go to step 3. **k > 1 destinations** first reserve a number for
+each destination that is a new task (§ 1.2, "Pre-allocate the range"; an amended one keeps its own),
+then check the split before any seed. Write it with the file tool to
 `.claude/state/create-task-seed-split.json`, as
 `{"selected": [124, 127], "groups": [{"taskId": 150, "ids": [124]}, {"taskId": 151, "ids": [127]}]}`,
 and run this from the repository root. It reads the file, deletes it, and refuses an id in no group or
@@ -290,9 +295,10 @@ with several it parks every entry on the first task.
 
 #### Steps 3 to 6: seed, ask, cite and park
 
-3. **Seed.** The seed needs the task id, because each park condition names it: read the registry's
-   **Next Available Task Number** (§ 1) **before** this step, and put it in `{next-task-number}`.
-   Put the selected ids in `{observation-ids}`. **Substitute only digits, commas and spaces**, and
+3. **Seed.** The seed needs the destination task's id, because each park condition names it. Put it in
+   `{next-task-number}`: the amended task's own number (step 2a), else the pair's `TASK_ID` (step 2b),
+   and only for a single new task the registry's **Next Available Task Number** (§ 1), read **before**
+   this step. Put the selected ids in `{observation-ids}`. **Substitute only digits, commas and spaces**, and
    refuse the run on anything else before substituting: the two values sit in single quotes, which
    stop the shell expanding `$`, backticks and `"`, and only a `'` can end them. Run the block as it
    stands, from the repository root, in one shell. It re-sources the resolver, because `OBS_LOG_DIR`
@@ -390,7 +396,8 @@ and the documents are written concurrently (parallel forks or sessions), the sin
 registry still holds, and a fork that allocates its own number collides with its siblings:
 
 1. **Pre-allocate the range** before any document is written: read **Next Available Task Number** once
-   and reserve `N … N+k−1` for the k documents, naming each unit against its number. Under
+   and reserve `N … N+k−1` for the k new documents, naming each unit against its number. A unit that
+   amends an existing task (§ 1 step 4) keeps that task's number and is not one of the k. Under
    `--from-observation`, each document is seeded on its own, with its own number and ids (§ 1.1
    step 2b), so each entry parks on the task that fixes it.
 2. **One writer per task directory.** Each document is written by exactly one author, into
@@ -775,7 +782,7 @@ Before the optional tracker-sync step (4.5), propose a default effort estimate a
 
 - Count Success Criteria items, top-level Implementation Plan tasks, distinct files in Files Summary
 - Read `risk_level` and `category` from frontmatter
-- Scan body for integration keywords (`integration`, `external API`, `third-party`, `webhook`, `migration`, `schema change`)
+- Set `has_integration` as the rubric's "Which lines count" rule says, never by scanning the whole body
 - Plug into the formula and snap to the nearest bucket in `[1, 2, 4, 8, 16]`
 
 **Step 2 — prompt.** Use `AskUserQuestion`:
@@ -891,7 +898,8 @@ Actions:
 
 0. **Both answers are recorded** (obs #181). Before the registry row: the effort answer is a value the
    author chose at § 4.4, the rubric value written and reported under `--from-observation`, or "skipped
-   by the user". The tracker answer is an issue key or "skipped by the user". A value in the frontmatter
+   by the user". The tracker answer is an issue key, "skipped by the user", or a sync the user chose that
+   failed or was deferred, reported as such (§ 4.5 never halts). A value in the frontmatter
    that no question produced and no report names is a failed step: return to § 4.4 or § 4.5 before
    writing the row.
 1. Task document created at `docs/tasks/task.[ID].[name]/task.[ID].[name].md`
