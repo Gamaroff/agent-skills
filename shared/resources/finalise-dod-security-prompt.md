@@ -87,9 +87,11 @@ shape: `markdown-structure` models the implementation report, so `report-lint.js
 
 **Entries disqualified from `internal`** — a sink models their input, so they are probed instead. This
 list is what `/finalise` Step 3c checks the reason's entry against; extend it when a sink is added
-for a new shape. **An entry matches a row when its file's basename and its export both equal the
-row's** — `<any-dir>/report-lint.js#lintReport`, from the source tree or a bundled copy, matches
-`report-lint.js#lintReport`; the directory never decides.
+for a new shape. **An entry matches a row when its path holds the row's file name and the text after
+`#` holds its export**, both compared on letters and digits only, without case or extension. So
+`<any-dir>/report-lint.js#lintReport`, from the source tree or a bundled copy, matches
+`report-lint.js#lintReport`, and so does any other spelling that still holds both names. A refusal
+only means the entry is probed.
 
 | Entry | Sink that fits |
 | --- | --- |

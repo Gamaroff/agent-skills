@@ -4,7 +4,7 @@
 **Bug ID**: TASK-374-BUG-3
 **Severity**: MEDIUM
 **Priority**: P1
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-26
 
@@ -68,3 +68,4 @@ Report a problem (or could-not-look) when the section has content but yields no 
 | 2026-12-26 | Ready for QA | qa-fix     | Fix implemented |
 | 2026-12-26 | Reopened     | QA         | Criteria written only as headings are still skipped (gate 2 CR-1) |
 | 2026-12-26 | Ready for QA | qa-fix     | Iteration 2 |
+| 2026-12-26 | Closed | qa-task | Verified by gate 3 |

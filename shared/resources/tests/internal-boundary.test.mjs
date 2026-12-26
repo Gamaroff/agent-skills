@@ -80,19 +80,27 @@ test("an empty, a prose-led and a disqualified reason are refused", () => {
     "report-lint.js#`lintReport`",
     "report-lint.js:12#lintReport",
     "report-lint#lintReport",
+    "report-lint.js:12:5#lintReport",
+    "report-lint.js:1:2:3#lintReport",
+    "report-lint.js:12-14:3#lintReport",
+    "shared\\resources\\report-lint.js#lintReport",
+    "shared/resources\\report-lint.js#lintReport",
+    "report-lint.js#report.lintReport",
+    // A longer name holding a listed one is refused too: probing is the safe side.
+    "shared/resources/report-linter.js#lintReport",
   ])
     refused(reason, /disqualified/);
 });
 
 test("a path#export is accepted whatever its path holds", () => {
   // Real shapes: framework route files, a scoped package, a script with no
-  // extension. The last two differ from a disqualified entry by one name.
+  // extension. The last two share only one of the two names with a listed entry.
   for (const reason of [
     "pages/[slug].tsx#getStaticProps: ours",
     "app/routes/users.$id.tsx#loader: ours",
     "scripts/check-thing#main: ours",
     "shared/resources/report-lint.js#otherExport: ours",
-    "shared/resources/report-linter.js#lintReport: ours",
+    "shared/resources/other-lint.js#lintReport: ours",
   ])
     assert.deepEqual(internalReasonProblems(reason, table), [], reason);
 });

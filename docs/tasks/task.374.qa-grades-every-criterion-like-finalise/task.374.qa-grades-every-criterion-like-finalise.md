@@ -184,7 +184,7 @@ flowchart TD
 - **Phase 2, `internal-boundary.js` (new).** It exports `readDisqualified(text)`, which parses the
   table from `finalise-dod-security-prompt.md`, and `internalReasonProblems(reason, disqualified)`.
   That function checks finalise's three conditions: the reason is present, it begins with `path#export`,
-  and that entry is not disqualified (basename plus export). The CLI is
+  and that entry is not disqualified (the match the security prompt states). The CLI is
   `check --reason-file <f> [--json]`, exiting 0 when the reason holds, 1 when it does not and 2 on a
   usage error (#203).
 - **Phase 3, the read-back.** `qa-read-back.js` requires both engines. When the document has criteria,
@@ -565,12 +565,12 @@ Each fix must be mutation-proven, and the QA report records the mutation and the
 **Review Date**: 2026-12-26
 **QA Engineer**: QA Engineer
 **QA Status**: CONCERNS
-**Quality Score**: 85/100
+**Quality Score**: 90/100
 **Gate Decision**: CONCERNS
 
-Cycle 2: [report](./task.374.qa.2.qa-grades-every-criterion-like-finalise.md),
-[gate](./task.374.gate.2.qa-grades-every-criterion-like-finalise.yml). Two MEDIUM and four LOW
-findings; BUG-1 and BUG-4 closed, BUG-2 and BUG-3 reopened.
+Cycle 3: [report](./task.374.qa.3.qa-grades-every-criterion-like-finalise.md),
+[gate](./task.374.gate.3.qa-grades-every-criterion-like-finalise.yml). One MEDIUM and one LOW
+finding; BUG-3 closed, BUG-2 reopened.
 
 ### Testing Summary (cycle 1)
 
@@ -597,12 +597,12 @@ should not, and success criterion 6 was reworded without an approver.
 
 ### QA Report
 
-**Co-located Report**: [task.374.qa.2.qa-grades-every-criterion-like-finalise.md](./task.374.qa.2.qa-grades-every-criterion-like-finalise.md)
-**Gate File**: [task.374.gate.2.qa-grades-every-criterion-like-finalise.yml](./task.374.gate.2.qa-grades-every-criterion-like-finalise.yml)
+**Co-located Report**: [task.374.qa.3.qa-grades-every-criterion-like-finalise.md](./task.374.qa.3.qa-grades-every-criterion-like-finalise.md)
+**Gate File**: [task.374.gate.3.qa-grades-every-criterion-like-finalise.yml](./task.374.gate.3.qa-grades-every-criterion-like-finalise.yml)
 
 ### Recommendation
 
-**CONCERNS** - Fix the four MEDIUM findings before acceptance.
+**CONCERNS** - Fix the MEDIUM finding before acceptance.
 
 
 <!-- change-log-start -->
@@ -618,6 +618,8 @@ should not, and success criterion 6 was reworded without an approver.
 | 2026-12-26 |         | QA cycle 1 findings fixed — 4 bugs and 2 low findings, 1 iteration | qa-fix |
 | 2026-12-26 |         | QA gate CONCERNS (85/100) — cycle 2, 6 findings | qa-task |
 | 2026-12-26 |         | QA cycle 2 findings fixed — 6 findings, 1 iteration | qa-fix |
+| 2026-12-26 |         | QA gate CONCERNS (90/100) — cycle 3, 2 findings | qa-task |
+| 2026-12-26 |         | QA cycle 3 findings fixed — 2 findings, 1 iteration | qa-fix |
 <!-- change-log-end -->
 
 ---
@@ -655,9 +657,10 @@ should not, and success criterion 6 was reworded without an approver.
 - **Added in QA cycle 1**: a `members` value that is not a block list of maps is refused; a measured
   PASS cites a QA report, gate or DoD; a reversed line range is refused; a criteria section with text
   and no numbered or checkbox entry halts.
-- **Changed in QA cycle 2**: an `internal` reason's `path#export` is accepted in any spelling, and the
-  disqualified table is matched on the file name with punctuation, line suffix and extension ignored;
+- **Changed in QA cycle 2**: an `internal` reason's `path#export` is accepted in any spelling, and
   headings count as criteria-section text.
+- **Changed in QA cycle 3**: an entry is disqualified when the reason names both a listed file and its
+  export, in any spelling; the security prompt states the rule.
 - **Set flag, measured**: 64 of 220 criteria in tasks 353–372 (whole criterion text). Definition:
   `SET_SIGNAL` in `criteria-grades.js` over `readCriteriaEntries` of each task's own document.
 - **Mutations** (each on a scratch copy; test that went red):

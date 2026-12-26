@@ -62,6 +62,18 @@ Add the four shapes to the tests.
 
 **Testing**: an empty, a prose-led and a disqualified reason are refused; a path#export is accepted whatever its path holds. The 26 probe cases: 0 reproduce, 0 refused wrongly.
 
+### Iteration 3
+
+**Date**: 2026-12-26
+
+**Root Cause**: The check parsed the path to find a file name, so each new spelling of a path was a new way past it.
+
+**Fix Description**: The path is no longer parsed. A listed entry is matched when the path holds its file name and the text after `#` holds its export, on letters and digits only.
+
+**Files Modified**: `shared/resources/internal-boundary.js`, `shared/resources/finalise-dod-security-prompt.md`, `skills/finalise/SKILL.md`
+
+**Testing**: an empty, a prose-led and a disqualified reason are refused; a path#export is accepted whatever its path holds. The 31 probe cases: 0 reproduce, 0 refused wrongly.
+
 ## Status History
 
 | Date       | Status       | Changed By | Notes           |
@@ -70,3 +82,5 @@ Add the four shapes to the tests.
 | 2026-12-26 | Ready for QA | qa-fix     | Fix implemented |
 | 2026-12-26 | Reopened     | QA         | A leading `_`, `-` or `@` still holds, and valid route files are refused (gate 2 QA-1, CR-2) |
 | 2026-12-26 | Ready for QA | qa-fix     | Iteration 2 |
+| 2026-12-26 | Reopened | qa-task | A line:column suffix or backslashes still pass (gate 3 QA-1) |
+| 2026-12-26 | Ready for QA | qa-fix | Iteration 3 |

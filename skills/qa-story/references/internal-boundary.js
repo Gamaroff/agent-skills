@@ -27,23 +27,16 @@ const path = require("path");
 const PROMPT = path.join(__dirname, "finalise-dod-security-prompt.md");
 const HEADING = "**Entries disqualified from `internal`**";
 const ENTRY = /^`([^\s`#]+)#([A-Za-z_$][\w$]*)`$/;
-// Two questions, kept apart. Is the reason well formed? Any run without a space,
-// a `#`, then a name: a path may hold almost anything ([slug].tsx, users.$id.ts,
-// a script with no extension). Is its entry disqualified? Asked of the folded
-// names below, so no mark written around an entry can answer it.
-const REASON = /^([^\s#]+)#[`*"']*([A-Za-z_$][\w$]*)/;
+// Two questions, kept apart. Is the reason well formed? A run without a space or
+// `#`, a `#`, then a name: a path may hold almost anything ([slug].tsx,
+// users.$id.ts, a script with no extension). Does it name a disqualified entry?
+// The rule is a mention, not a parse: the path holds the listed file's name and
+// the text after `#` holds its export. No suffix, separator or mark written
+// around an entry can answer it, and a refusal only means "probe it instead".
+const REASON = /^([^\s#]+)#([`*"']*[A-Za-z_$]\S*)/;
 
-/** The letters and digits of a name: what quotes, emphasis and `_` cannot change. */
+/** The letters and digits of a name, in one case. */
 const fold = (name) => name.replace(/[^A-Za-z0-9]/g, "").toLowerCase();
-
-/** A file name without its line suffix, the marks around it, or its extension. */
-function stem(file) {
-  const trim = (s) => s.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "");
-  const bare = trim(
-    trim(path.posix.basename(file)).replace(/:\d+(-\d+)?$/, ""),
-  );
-  return fold(bare.replace(/\.[A-Za-z0-9]+$/, ""));
-}
 
 /** `[{ file, exportName }]` from the prompt's disqualified table. Throws when it finds none. */
 function readDisqualified(text) {
@@ -78,7 +71,9 @@ function internalReasonProblems(reason, disqualified) {
       `internal_reason does not begin with path#export: "${value.slice(0, 80)}" — quote the value in the gate (an unquoted # starts a YAML comment), or probe the entry and record boundary: true`,
     ];
   const hit = disqualified.find(
-    (d) => stem(d.file) === stem(m[1]) && fold(d.exportName) === fold(m[2]),
+    (d) =>
+      fold(m[1]).includes(fold(path.posix.parse(d.file).name)) &&
+      fold(m[2]).includes(fold(d.exportName)),
   );
   if (hit)
     return [

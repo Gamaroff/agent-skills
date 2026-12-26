@@ -780,15 +780,15 @@ test("task.131: boundary: internal renders as an explicit skip, and without inte
     ),
     `${PROMPT}: lintReport must be listed as disqualified from internal — a sink models it`,
   );
-  // BUG-7: an entry matches a row on basename + export, stated in both places.
+  // BUG-7: how an entry matches a row is stated in both places.
   assert.ok(
     has(
       source(),
-      "matches a row when its file's basename and its export both equal the row's",
+      "matches a row when its path holds the row's file name and the text after",
     ),
     `${PROMPT}: the disqualified-entries table states no matching rule — a full path would not match a basename row`,
   );
-  assert.ok(has(skill(), "matched on file basename plus export"));
+  assert.ok(has(skill(), "matched when the path holds a listed file's name"));
   // QA-6: the prompt asks for the FAIL check on every shape Step 3c forces.
   assert.ok(
     has(source(), "the same three shapes `/finalise` Step 3c forces to FAIL"),
