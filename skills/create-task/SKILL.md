@@ -358,9 +358,11 @@ with several it parks every entry on the first task.
    the tracker-sync question at 4.5, which stays opt-in. Take the rest as defaults and **report** each one
    in the completion message: priority `Medium`, the template's category, and effort from the rubric
    (§ 4.4). § 3.5 still runs in full. Its Critical items are about the document, not the author, and a
-   seeded document needs them more.
+   seeded document needs them more. An amended task takes none of this step: § 1 step 4 lists what an
+   amend writes.
 5. **Cite.** Put `references` under References, and use `changeLogDescription` as the
-   Change Log's first row, or as the appended row of an amended task (§ 1 step 4).
+   Change Log's first row. An amended task (§ 1 step 4) has a log already: word its appended row
+   `Amended from observation #N`, naming each id, never "Initial draft".
 6. **Park** is § 5 step 2b. It runs after both files exist, or for an amended task after its amendment
    is written, never before, so a run that stops early leaves the entries `open`, which is visible and
    not lost.

@@ -561,22 +561,21 @@ Proof changes turned two tests red.
 **QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-26
-**Quality Score**: 60/100
+**Quality Score**: 90/100
 **Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.373.qa.2](./task.373.qa.2.create-task-checks-what-it-asks-and-what-already-exists.md)
-- **Gate File**: [task.373.gate.2](./task.373.gate.2.create-task-checks-what-it-asks-and-what-already-exists.yml)
+- **Full Report**: [task.373.qa.3](./task.373.qa.3.create-task-checks-what-it-asks-and-what-already-exists.md)
+- **Gate File**: [task.373.gate.3](./task.373.gate.3.create-task-checks-what-it-asks-and-what-already-exists.yml)
 
 ### Test Coverage Summary
 - **Tests Executed**: 74 targeted
 - **Phases Verified**: 4/4
-- **Critical Issues**: 0 (4 medium, 1 low)
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: CONCERNS
+- **Critical Issues**: 0 (1 medium)
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: CONCERNS
 
 ### Key Findings
-The seed step's id slot, a missing route for the amend choice, a precedence gap in the concealment
-rule, and the ordering note left out of Allowed writes.
+The amend route would add an "Initial draft" history row to an existing task.
 
 <!-- change-log-start -->
 ## Change Log
@@ -591,6 +590,8 @@ rule, and the ordering note left out of Allowed writes.
 | 2026-12-26 |         | QA findings fixed — 4 findings, 1 iteration | qa-fix |
 | 2026-12-26 |         | QA gate CONCERNS (60/100) — 5 findings | qa-task |
 | 2026-12-26 |         | QA findings fixed — 5 findings, 1 iteration | qa-fix |
+| 2026-12-26 |         | QA gate CONCERNS (90/100) — 1 finding | qa-task |
+| 2026-12-26 |         | QA findings fixed — 1 finding, 1 iteration | qa-fix |
 <!-- change-log-end -->
 
 ---

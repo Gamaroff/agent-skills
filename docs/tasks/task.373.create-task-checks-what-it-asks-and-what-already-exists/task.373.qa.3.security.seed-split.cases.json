@@ -1,0 +1,92 @@
+[
+  {
+    "id": "exact",
+    "direction": "legitimate",
+    "input": [
+      1,
+      2
+    ]
+  },
+  {
+    "id": "reordered",
+    "direction": "legitimate",
+    "input": [
+      2,
+      1
+    ]
+  },
+  {
+    "id": "unassigned-id",
+    "direction": "hostile",
+    "input": [
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": "stray-group-id",
+    "direction": "hostile",
+    "input": [
+      1
+    ]
+  },
+  {
+    "id": "duplicate-selected",
+    "direction": "hostile",
+    "input": [
+      1,
+      1,
+      2
+    ]
+  },
+  {
+    "id": "string-ids",
+    "direction": "hostile",
+    "input": [
+      "1",
+      "2"
+    ]
+  },
+  {
+    "id": "non-integer",
+    "direction": "hostile",
+    "input": [
+      1,
+      2.5
+    ]
+  },
+  {
+    "id": "empty",
+    "direction": "hostile",
+    "input": []
+  },
+  {
+    "id": "not-a-list",
+    "direction": "hostile",
+    "input": "1,2"
+  },
+  {
+    "id": "null",
+    "direction": "hostile",
+    "input": null
+  },
+  {
+    "id": "zero-id",
+    "direction": "hostile",
+    "input": [
+      0,
+      1,
+      2
+    ]
+  },
+  {
+    "id": "negative-id",
+    "direction": "hostile",
+    "input": [
+      -1,
+      1,
+      2
+    ]
+  }
+]
