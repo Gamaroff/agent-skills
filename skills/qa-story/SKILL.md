@@ -2173,7 +2173,11 @@ criteria_grades: # one entry per acceptance criterion, 1-based in document order
     status: PASS # PASS | FAIL | UNVERIFIED | DEFERRED-CI (ci-state only)
     code_citation: 'path:line' # repository-relative
     test_citation: 'path:line' # or 'NOT_APPLICABLE: <kind> criterion' for every kind but behaviour
-    members: [] # a set criterion: each { member, evidence: 'path:line', status }
+    members: [] # a set criterion: replace [] with one indented block per member, never a flow list or inline map:
+    #   members:
+    #     - member: '{name}'
+    #       evidence: 'path:line'
+    #       status: PASS
     set_reason: '' # or, when the flagged criterion is not a set, why
     record: '' # 'path:line' in a QA report or gate, for a criterion that names one
 

@@ -1032,6 +1032,31 @@ test("task.374: a gate that grades every criterion but one halts, naming it", ()
   assert.equal(full.exitCode, 0, full.problems.join("\n"));
 });
 
+test("task.374: a criteria section with text and no readable entry halts; an empty one does not", () => {
+  const section = (body) =>
+    verdict("task", (w) => {
+      const file = w.doc;
+      fs.writeFileSync(
+        file,
+        fs
+          .readFileSync(file, "utf8")
+          .replace(
+            "## Change Log",
+            `## Success Criteria\n\n${body}\n## Change Log`,
+          ),
+      );
+      gateYaml(w, "");
+    });
+  const bullets = section("- The parser reads one file.\n");
+  assert.equal(bullets.exitCode, 1);
+  assert.ok(
+    bullets.problems.some((p) => /no numbered or checkbox entry/.test(p)),
+    bullets.problems.join("\n"),
+  );
+  const empty = section("### Functional\n\n<!-- none yet -->\n\n---\n");
+  assert.equal(empty.exitCode, 0, empty.problems.join("\n"));
+});
+
 test("task.374: an untracked citation halts, and an unstaged repository file does not resolve", () => {
   const r = verdict("task", (w) => {
     twoCriteria(w);

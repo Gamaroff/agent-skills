@@ -349,7 +349,21 @@ function gradeAnswerProblems(engines, doc, gateFile, report, root) {
 
   const text = fs.readFileSync(doc, "utf8");
   const criteria = engines.criteriaSection.readCriteriaEntries(text);
-  if (criteria === null || criteria.length === 0) return problems;
+  if (criteria === null) return problems;
+  if (criteria.length === 0) {
+    // A section with text and no readable entry is not a document without
+    // criteria: nothing could be graded, so it must not read as graded.
+    const written = engines.criteriaSection
+      .criteriaSection(text)
+      .replace(/<!--[\s\S]*?-->/g, "")
+      .split("\n")
+      .some((line) => !/^\s*(#{1,6}\s.*|-{3,}|\*{3,})?\s*$/.test(line));
+    if (written)
+      problems.push(
+        "the criteria section has text but no numbered or checkbox entry, so no criterion can be graded — write each criterion as `- [ ] …` or `1. …`",
+      );
+    return problems;
+  }
 
   const listing = engines.recordPreflight.check(
     engines.recordPreflight.criteriaTexts(text),

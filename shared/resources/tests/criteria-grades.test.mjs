@@ -13,6 +13,7 @@ const {
   gradeProblems,
 } = require("../criteria-grades.js");
 const { classify } = require("../finalise-record-preflight.js");
+const { parseYamlSubset } = require("../yaml-subset.js");
 
 const FILES = {
   "src/a.js": 40,
@@ -295,6 +296,76 @@ test("a measured PASS may not cite the implementation report", () => {
     /citing the implementation report/,
   );
   assert.deepEqual(run({ grades: [m("d/task.9.x.qa.3.x.md:3")] }), []);
+});
+
+// ── QA cycle 1 (task.374 CR-1, CR-4, CR-5) ───────────────────────────────────
+
+const documentation = (extra = {}) => ({
+  id: 1,
+  kind: "documentation",
+  status: "PASS",
+  code_citation: "docs/x.md:1",
+  test_citation: "NOT_APPLICABLE: documentation criterion",
+  ...extra,
+});
+
+test("a members value the gate reader did not read as a list of maps is refused", () => {
+  // Parsed by the reader the read-back uses, so these are the real shapes.
+  const gate = (members) =>
+    parseYamlSubset(
+      `criteria_grades:\n  - id: 1\n    kind: documentation\n    status: PASS\n    code_citation: 'docs/x.md:1'\n    test_citation: 'NOT_APPLICABLE: documentation criterion'\n${members}`,
+    ).criteria_grades;
+  const FAILING = "member: one, evidence: 'docs/x.md:1', status: FAIL";
+  for (const [shape, block] of [
+    ["flow list", `    members: [{ ${FAILING} }]\n`],
+    ["inline map item", `    members:\n      - { ${FAILING} }\n`],
+    [
+      "list at the key's own indent",
+      `    members:\n    - member: one\n      status: FAIL\n`,
+    ],
+    ["empty key", "    members:\n"],
+  ])
+    assert.ok(
+      run({ grades: gate(block) }).some((p) =>
+        /members is not a block list of maps/.test(p),
+      ),
+      shape,
+    );
+  assert.deepEqual(run({ grades: gate("    members: []\n") }), []);
+  has(
+    run({
+      grades: gate(
+        "    members:\n      - member: one\n        evidence: 'docs/x.md:1'\n        status: FAIL\n",
+      ),
+    }),
+    /1 of 1 members are not PASS: one/,
+  );
+});
+
+test("a measured PASS cites a QA report, a gate or a DoD", () => {
+  const m = (code_citation) =>
+    documentation({
+      kind: "measured",
+      code_citation,
+      test_citation: "NOT_APPLICABLE: measured criterion",
+    });
+  has(
+    run({ grades: [m("src/a.js:1")] }),
+    /measured PASS citing src\/a\.js — cite the line of the QA report/,
+  );
+  for (const file of ["d/task.9.x.qa.3.x.md", "d/task.9.x.gate.3.x.yml"])
+    assert.deepEqual(run({ grades: [m(`${file}:3`)] }), [], file);
+});
+
+test("a reversed line range is a problem", () => {
+  has(
+    run({ grades: [documentation({ code_citation: "docs/x.md:999-1" })] }),
+    /reversed range 999-1 of docs\/x\.md/,
+  );
+  assert.deepEqual(
+    run({ grades: [documentation({ code_citation: "docs/x.md:1-10" })] }),
+    [],
+  );
 });
 
 // ── 7. records (#190, #258) ──────────────────────────────────────────────────

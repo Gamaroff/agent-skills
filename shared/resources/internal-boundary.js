@@ -26,7 +26,12 @@ const path = require("path");
 const PROMPT = path.join(__dirname, "finalise-dod-security-prompt.md");
 const HEADING = "**Entries disqualified from `internal`**";
 const ENTRY = /^`([^\s`#]+)#([A-Za-z_$][\w$]*)`$/;
-const REASON = /^`?([^\s`#]+)#([A-Za-z_$][\w$]*)`?/;
+// The accepted shape, not a list of bad ones: directory segments, then a file
+// name with an extension. A quote, a bold marker or a line suffix is no part of
+// a path, so it is refused rather than hidden inside the name the table is
+// matched on.
+const REASON =
+  /^`?((?:[\w@.()[\]+-]+\/)*\.?[\w@-][\w@.-]*\.[A-Za-z0-9]+)#([A-Za-z_$][\w$]*)`?/;
 
 /** `[{ file, exportName }]` from the prompt's disqualified table. Throws when it finds none. */
 function readDisqualified(text) {

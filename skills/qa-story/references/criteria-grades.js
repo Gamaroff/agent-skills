@@ -40,6 +40,8 @@ const SET_SIGNAL = /\b(every|each|all|any)\b|\bagrees?\b|\bparity\b/i;
 const CITATION = /^(.+?):(\d+)(?:-(\d+))?$/;
 const NOT_APPLICABLE = /^NOT_APPLICABLE:/;
 const NOT_A_RECORD = /\.implementation\.|implementation report/i;
+// The files finalise accepts a measurement in: a QA report, a gate, a DoD.
+const RECORD_FILE = /\.(qa|gate|dod)\.\d+\./;
 
 const ABSENT =
   "cite where it appears (file:line); an absent mechanism is a FAIL, not an empty cell";
@@ -58,8 +60,23 @@ function citation(value) {
   };
 }
 
+const isMap = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+
 const membersOf = (grade) =>
-  Array.isArray(grade.members) ? grade.members.filter(Boolean) : [];
+  Array.isArray(grade.members) ? grade.members.filter(isMap) : [];
+
+/**
+ * The gate reader takes a block list of maps and nothing else: a flow list reads
+ * as a string, an inline map as a string item, and a list at its key's own
+ * indent as null. Each of those would hide a member, so each is refused.
+ */
+function memberShape(id, g, problems) {
+  if (!Object.hasOwn(g, "members")) return;
+  if (Array.isArray(g.members) && g.members.every(isMap)) return;
+  problems.push(
+    `criterion #${id} members is not a block list of maps — write "- member:" two spaces deeper than "members:", with evidence: and status: under it, or write members: [] (a flow list, an inline map or a list at the key's own indent is not read)`,
+  );
+}
 
 /** Every citation a grade carries, with the field that carries it. */
 function citationsOf(grade) {
@@ -142,6 +159,10 @@ function resolves(id, g, resolve, problems) {
       problems.push(
         `criterion #${id} ${field} cites ${c.path}, which is not a tracked or staged file — ${ABSENT}`,
       );
+    else if (c.first > c.last)
+      problems.push(
+        `criterion #${id} ${field} cites a reversed range ${c.first}-${c.last} of ${c.path} — ${ABSENT}`,
+      );
     else if (c.first < 1 || c.last > lines)
       problems.push(
         `criterion #${id} ${field} cites line ${c.last} of ${c.path}, which has ${lines} line(s) — ${ABSENT}`,
@@ -180,15 +201,26 @@ function overASet(id, criterion, g, problems) {
     );
 }
 
-/** Check 6 — the implementation report is committed too late to record a measurement. */
-function measured(id, g, problems) {
-  if (
-    g.kind === "measured" &&
-    g.status === "PASS" &&
-    NOT_A_RECORD.test(text(g.code_citation))
-  )
+/**
+ * Check 6 — a measurement is recorded in a QA report, a gate or a DoD. The
+ * implementation report is committed too late to record one.
+ */
+function measured(id, g, cycleFiles, problems) {
+  if (g.kind !== "measured" || g.status !== "PASS") return;
+  if (NOT_A_RECORD.test(text(g.code_citation))) {
     problems.push(
       `criterion #${id} is a measured PASS citing the implementation report — cite the QA report or the gate`,
+    );
+    return;
+  }
+  const c = citation(g.code_citation);
+  if (!c) return; // citedByKind reports a missing citation
+  if (
+    !RECORD_FILE.test(c.path.split("/").pop()) &&
+    !Object.values(cycleFiles).includes(c.path)
+  )
+    problems.push(
+      `criterion #${id} is a measured PASS citing ${c.path} — cite the line of the QA report, the gate or the DoD that records the figure and its command`,
     );
 }
 
@@ -267,9 +299,10 @@ function gradeProblems({
   for (const [id, g] of [...byId].sort((a, b) => a[0] - b[0])) {
     shape(id, g, problems);
     citedByKind(id, g, problems);
+    memberShape(id, g, problems);
     resolves(id, g, resolve, problems);
     overASet(id, criteria[id - 1], g, problems);
-    measured(id, g, problems);
+    measured(id, g, cycleFiles, problems);
     for (const entry of listing)
       if (entry.index === id) recorded(entry, g, resolve, cycleFiles, problems);
     if (gate) verdictAgrees(id, g, gate, problems);

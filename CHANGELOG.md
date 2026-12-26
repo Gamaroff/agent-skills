@@ -9,6 +9,7 @@ All notable changes to this project will be documented in this file. Format foll
 - **QA grades every criterion the way `/finalise` does (task 374).** A QA gate over a document with
   success or acceptance criteria now needs a `criteria_grades` block, one grade per criterion, and
   `qa-read-back.js` halts without it — including on work already in flight, at its next QA cycle.
+  It also halts on a criteria section written as plain bullets: write each as `- [ ]` or `1.`.
   The new `criteria-grades.js` checks each grade's citations, sets member by member, records named in
   the QA report or gate, and that no failed criterion sits beside a passing gate. The new
   `internal-boundary.js` runs finalise Step 3c's `boundary: internal` conditions, in QA's read-back

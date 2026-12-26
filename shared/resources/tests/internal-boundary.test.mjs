@@ -64,12 +64,25 @@ test("an empty, a prose-led and a disqualified reason are refused", () => {
     /disqualified/,
   );
   refused("`shared/resources/report-lint.js#lintReport`", /disqualified/);
+  refused("./shared/resources/report-lint.js#lintReport", /disqualified/);
+  // task.374 CR-2: a mark around the entry must not hide it from the table.
+  for (const reason of [
+    '"report-lint.js#lintReport — pure"',
+    "'report-lint.js#lintReport'",
+    "**report-lint.js#lintReport**",
+    "(report-lint.js#lintReport)",
+    "report-lint.js:12#lintReport",
+    "report-lint#lintReport",
+  ])
+    refused(reason, /does not begin with path#export/);
 });
 
 test("a path#export entry the table does not name holds", () => {
   for (const reason of [
     "shared/resources/criteria-grades.js#gradeProblems — no sink models a grade list",
     "`skills/x/references/report-lint.js#otherExport`",
+    "app/(admin)/[id]/route.ts#parseParams: its input is ours",
+    "@scope/pkg/.eslintrc.cjs#rule",
   ])
     assert.deepEqual(internalReasonProblems(reason, table), []);
 });
