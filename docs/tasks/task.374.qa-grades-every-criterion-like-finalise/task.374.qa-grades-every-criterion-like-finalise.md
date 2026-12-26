@@ -5,10 +5,10 @@ type: task
 description: "QA's read-back refuses a gate that leaves a criterion ungraded, passes a behaviour criterion with no test, passes a set criterion with an unmapped member, cites a record that is not in the named file, or records an invalid `boundary: internal`, using the same definitions /finalise grades by."
 tags: [qa-task, finalise, qa-story, observation]
 category: refactoring
-status: planned
+status: ready-for-development
 priority: Medium
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-26
 assignee:
 estimated_effort_hours: 16
 github_issue: 1094
@@ -16,7 +16,8 @@ github_issue: 1094
 
 # QA grades every criterion the way finalise does
 
-**Status:** Planned
+**Status:** Ready for Development
+**Review**: ✅ All review recommendations from `task.374.review.1.qa-grades-every-criterion-like-finalise.md` implemented 2026-12-26
 **GitHub Issue**: [#1094](https://github.com/Gamaroff/agent-skills/issues/1094)
 
 ---
@@ -86,8 +87,8 @@ the test-comment check, one shared record-criteria rule).
 
 Every name below was grepped on develop at `7a6a97d2b`.
 
-- **The prose rule exists and did not hold.** `skills/qa-task/SKILL.md:1095`
-  (`Classify each success criterion the way finalise will`) and `skills/qa-task/SKILL.md:1133`
+- **The prose rule exists and did not hold.** `skills/qa-task/SKILL.md:1097`
+  (`Classify each success criterion the way finalise will`) and `skills/qa-task/SKILL.md:1134`
   (`A criterion over a set is checked member by member`) already tell QA to grade as finalise does.
   `git log -S` dates the first to `bdb1b5274` (2026-10-07) and the second to `fc58835dd` (2026-11-01,
   task.248). Observations #194, #221, #198 (recurrence) and #227 all happened later. Writing more prose
@@ -95,13 +96,13 @@ Every name below was grepped on develop at `7a6a97d2b`.
 - **The read-back already decides, and already re-derives two finalise rules.**
   `shared/resources/qa-read-back.js:208` (`function answerProblems`) re-runs
   `probe-boundary-signals.mjs` and `criteria-drift.js` and halts on a gate that does not answer them.
-  `qa-read-back.js:543` calls it once per run. qa-task Step 12b (`skills/qa-task/SKILL.md:1850`) and
+  `qa-read-back.js:543` calls it once per run. qa-task Step 12b (`skills/qa-task/SKILL.md:1856`) and
   qa-story item 3e (`skills/qa-story/SKILL.md:2406`) call the script. Nothing in it reads a
   per-criterion grade.
 - **The gate has no per-criterion block.** The qa-task gate schema carries `criteria_drift:`
-  (`skills/qa-task/SKILL.md:1452`), and qa-story's carries the same (`skills/qa-story/SKILL.md:2158`).
+  (`skills/qa-task/SKILL.md:1458`), and qa-story's carries the same (`skills/qa-story/SKILL.md:2158`).
   Criterion grades live only in the QA report's free-form tables (`## Success Criteria Verification`,
-  `skills/qa-task/SKILL.md:1605`). Obs #221 measured the gap with
+  `skills/qa-task/SKILL.md:1611`). Obs #221 measured the gap with
   `grep -nE '^\| *#?12 ' task.335.qa.[1-4].*.md`, which returned no matches.
 - **The criteria reader.** `shared/resources/criteria-section.js:100` (`function readCriteriaEntries`)
   returns the criteria in document order: top-level checkboxes for tasks, numbered items for stories.
@@ -147,7 +148,8 @@ flowchart TD
 
 - **Phase 1, `criteria-grades.js` (new, pure).** It exports `CRITERION_KINDS` (frozen: `behaviour` plus
   finalise's six), `SET_SIGNAL` (the pattern that flags a criterion as over a set or a parity of modes)
-  and `gradeProblems({ criteria, grades, listing, resolve })`. Every check below returns a problem
+  and `gradeProblems({ criteria, grades, listing, resolve, cycleFiles, gate })`, where `gate` carries
+  the decision token and the count of open `top_issues[]`. Every check below returns a problem
   naming the criterion's index:
   1. **Coverage.** Exactly one grade for each index 1..N of `readCriteriaEntries`. A missing,
      duplicate or out-of-range id is a problem (#221).
@@ -161,6 +163,8 @@ flowchart TD
      `member`, `evidence` as `path:line`, and `status`) or a non-empty `set_reason`. A PASS with any
      member not PASS is a problem that names those members (#194, #227). The flag works like
      `boundary_signals` and `boundary_reason`: it asks for an answer and does not decide the grade.
+     The flag reads the whole criterion, its first line and its continuation lines joined, as
+     `finalise-record-preflight.js` `criteriaTexts` does.
   5. **Measured.** A `measured` PASS whose `code_citation` is the implementation report is a problem,
      as finalise rules (`finalise-dod-ac-prompt.md`, measured criterion).
   6. **Records.** For each `listing` entry whose location is `qa-report` or `gate`, a PASS grade needs
@@ -168,7 +172,14 @@ flowchart TD
      preflight `artifacts` (any committed `.qa.N.` report or `.gate.N.` file, which is what finalise
      accepts) or this cycle's staged report or gate. A `process` grade's member evidence must resolve
      the same way, one line per member (#190, #258). A record written in qa.1 still counts at cycle 3,
-     as it does at finalise. The read-back is never stricter than finalise.
+     as it does at finalise. The read-back is never stricter than finalise. The entry's `locations`
+     (all the places the criterion names) decide this, not only its first `location`; a criterion that
+     also names the DoD is left to finalise, because QA cannot write the DoD.
+  7. **The verdict agrees with the grades.** A grade of `FAIL` or `UNVERIFIED` needs a gate that keeps
+     the work in the QA loop: `gate: FAIL`, or `gate: CONCERNS` with at least one open `top_issues[]`
+     entry. A `PASS` gate, or a `CONCERNS` gate with nothing open (which step 5–6 hands to 5c), beside
+     such a grade is a problem, because finalise would fail that criterion. A `WAIVED` gate is a
+     recorded human decision and is exempt. `DEFERRED-CI` is exempt, as at finalise.
 - **Phase 2, `internal-boundary.js` (new).** It exports `readDisqualified(text)`, which parses the
   table from `finalise-dod-security-prompt.md`, and `internalReasonProblems(reason, disqualified)`.
   That function checks finalise's three conditions: the reason is present, it begins with `path#export`,
@@ -231,6 +242,7 @@ flowchart TD
 
 ### Out of Scope
 
+❌ **Finalise's execution rule** (`finalise-dod-ac-prompt.md` rule 5: the cited test must run in a lane that gates the change). Deciding a test's lane needs the project's CI configuration, which a pure engine does not read. QA keeps judging it in prose, so here the read-back is laxer than finalise.
 ❌ **Making finalise's AC agent call `criteria-grades.js`.** The agent grades from evidence the engine cannot see. This task makes QA's grades meet finalise's rules, and leaves finalise's prompt as the definition.
 ❌ **#203's "`shell:` and `shell-argv:` both tried" premise.** Finalise Step 3c does not enforce it, so QA enforcing it would create a third rule. It stays as prose guidance.
 ❌ **review-task authoring checks** for unbounded or impossible criteria (#194, #198 recurrence). That is review-task's lane, and a separate card.
@@ -276,7 +288,9 @@ No document changes.
 **Impact**: a gate that carries an old prose-led reason forward ("Unchanged from gate 1.") halts.
 
 **Migration Path**: write the reason to start with `path#export`, or probe the entry and record
-`boundary: true`.
+`boundary: true`. The value must be quoted in the gate: `yaml-subset.js` reads an unquoted `#` as
+the start of a comment and returns only `path`. Both gate schemas show it quoted, and the read-back's
+message for a reason with no `#export` says so.
 
 ---
 
@@ -293,7 +307,7 @@ No document changes.
 - `shared/resources/tests/criteria-grades.test.mjs` (new)
 
 **Changes**:
-- [ ] Export `CRITERION_KINDS`, `SET_SIGNAL` and `gradeProblems` with the six checks in § 3 Target Architecture
+- [ ] Export `CRITERION_KINDS`, `SET_SIGNAL` and `gradeProblems` with the seven checks in § 3 Target Architecture
 - [ ] Test `CRITERION_KINDS` equal to `behaviour` plus the six bold kind names read from `finalise-dod-ac-prompt.md` Step 3 (no restated list)
 - [ ] Measure the final `SET_SIGNAL` over the 20 newest task documents and record definition, command and count in the QA report
 - [ ] One failing and one passing test per check, plus a control case for each obs shape (the 7-of-10 member list, the missing #12, the parity fixture with no check-mode member)
@@ -347,6 +361,7 @@ No document changes.
 - [ ] Add the story-variant preflight block and the token on both story dispatches in step 5–6; drop "task variant only" (`:295`, `:332`)
 - [ ] Finalise Step 3c runs `internal-boundary.js check`, and Step 3a's `ok` row asks for item-by-item pairing
 - [ ] Add the #188 test-comment check to both QA skills' test-review steps
+- [ ] Update the tests that pin text this phase moves or rewrites (see § 7 items 17 to 19), and run `npm run eval:all` as well as `npm run ci:fast`: `ci:fast` does not run `evals/`
 - [ ] Run `npm run bundle` and commit the regenerated `references/` copies
 
 **Dependencies**: Phase 3
@@ -374,6 +389,9 @@ No document changes.
 12. ✅ `shared/resources/tests/record-criteria-dispatch.test.mjs`: inverted story assertion, story block run
 13. ✅ `shared/resources/tests/qa-finalise-rules-wiring.test.mjs`: runs finalise's Step 3c block
 14. ✅ Read and update only if they go red: `tests/qa-read-back-block.test.js` (its clean case), `tests/qa-evidence-integrity.test.js`
+17. ✅ `evals/shared/tests/finalise-dod-prompt-contract.test.mjs:762` pins the Step 3c sentence `begins with the entry as` `path#export`; repoint it at the `internal-boundary.js` call
+18. ✅ `evals/shared/tests/qa-measured-figure-parity.test.mjs:172` reads qa-task's `record_criteria=<path>` line for the measured rule; point it at `qa-record-criteria.md`
+19. ✅ `shared/resources/tests/record-criteria-dispatch.test.mjs:186` pins the record rule's wording (`Never edit a criterion's wording`) inside qa-task; point it at `qa-record-criteria.md`
 
 ### Files to Modify (Documentation)
 
@@ -437,6 +455,7 @@ Each fix must be mutation-proven, and the QA report records the mutation and the
 - [ ] `gradeProblems` returns a problem naming the failing members for a flagged criterion graded PASS with 7 of 10 members PASS, a problem for a flagged PASS with no `members` and no `set_reason`, and none when a `set_reason` is given (Phase 1; `criteria-grades.test.mjs`)
 - [ ] `gradeProblems` returns a problem for a citation whose path is not tracked or staged, or whose line is past the end of the file (Phase 1; `criteria-grades.test.mjs`)
 - [ ] `gradeProblems` returns a problem for a record criterion whose `listing` location is `qa-report` and whose PASS grade has no `record` citation resolving into a QA report (a committed `.qa.N.` file or this cycle's staged one), and none when the record sits in an earlier cycle's committed QA report (Phase 1; `criteria-grades.test.mjs`)
+- [ ] `gradeProblems` returns a problem for a `FAIL` grade beside `gate: PASS`, and beside `gate: CONCERNS` with no open `top_issues[]` entry, and none beside `gate: FAIL`, `gate: CONCERNS` with an open entry, or `gate: WAIVED` (Phase 1; `criteria-grades.test.mjs`)
 - [ ] `internalReasonProblems` returns a problem for an empty reason, for `"Unchanged from gate 1."`, and for `skills/x/references/report-lint.js#lintReport`, and none for a `path#export` entry not in the table (Phase 2; `internal-boundary.test.mjs`)
 - [ ] `qa-read-back.js` exits 1 on a task fixture whose gate grades every criterion but one, on a gate recording `boundary: internal` with a prose-led reason, and on a story fixture whose AC names the QA report with no `record` citation, and exits 0 on the same fixtures completed (Phase 3; `qa-read-back.test.mjs`)
 - [ ] Both qa-story dispatches in step 5–6 carry `record_criteria=`, and the story preflight block, extracted and run against a story fixture, writes the engine's own listing (Phase 4; `record-criteria-dispatch.test.mjs`)
@@ -546,6 +565,8 @@ Each fix must be mutation-proven, and the QA report records the mutation and the
 | Date       | Version | Description | Author |
 | ---------- | ------- | ----------- | ------ |
 | 2026-12-15 | 1.0     | Initial draft — cut from observations #188, #190, #194, #198, #203, #221, #227, #258 | create-task |
+| 2026-12-26 | 1.1     | Review passed (8/10) — added the verdict-agreement check, three pinned tests, whole-criterion set flag, quoted `internal_reason` | review-task |
+| 2026-12-26 |         | Status → ready-for-development | review-task |
 <!-- change-log-end -->
 
 ---
@@ -599,7 +620,7 @@ Each fix must be mutation-proven, and the QA report records the mutation and the
 
 ---
 
-**Status:** Planned
+**Status:** Ready for Development
 
 **Next Steps**:
 1. Implement according to implementation plan
