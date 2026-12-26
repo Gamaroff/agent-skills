@@ -1273,6 +1273,12 @@ For each HIGH or MEDIUM severity issue found:
 
 **LOW severity issues**: Document in QA report only — no separate bug file needed.
 
+**A guard's stated threat grades concealment findings** (obs #215). When the task document states that a
+static guard answers honest mistakes, a finding that works only by deliberately hiding a change from it
+is not a defect. Record it under the QA report's Recommendations as a limit for the guard's out-of-scope
+list. It gets no bug file and does not count toward the gate verdict. A guard whose stated threat is an
+adversarial author grades it as a defect, as before.
+
 **Bug Report Structure:**
 
 ```markdown

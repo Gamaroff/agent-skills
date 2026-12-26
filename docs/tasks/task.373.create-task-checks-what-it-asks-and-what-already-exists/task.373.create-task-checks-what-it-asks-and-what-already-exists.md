@@ -5,7 +5,7 @@ type: task
 description: "Give create-task six authoring checks it lacks: a per-task seed for a split observation run, an effort signal that ignores the template's own text, a recorded answer for the effort and tracker questions, a search for a task that already covers the goal, a Critical item for a third prose copy of a procedure, and a stated threat for a static guard."
 tags: [create-task, observation]
 category: refactoring
-status: ready-for-development
+status: ready-for-review
 priority: Medium
 created: 2026-12-15
 updated: 2026-12-26
@@ -16,7 +16,7 @@ github_issue: 1088
 
 # Technical Task: create-task checks what it asks and what already exists
 
-**Status:** Ready for Development
+**Status:** Ready for Review
 **Review**: ✅ All review recommendations from `task.373.review.1.create-task-checks-what-it-asks-and-what-already-exists.md` implemented 2026-12-26
 **GitHub Issue**: [#1088](https://github.com/Gamaroff/agent-skills/issues/1088)
 
@@ -252,15 +252,15 @@ may now flag an old estimate as stale, which is advisory only.
 - `skills/create-task/tests/from-observation.test.js`, `skills/create-task/tests/seed-step-block.test.js`
 
 **Changes**:
-- [ ] Add `planSeedRuns(selectedIds, groups)` and export it. It refuses each partition defect listed in Target Architecture,
+- [x] Add `planSeedRuns(selectedIds, groups)` and export it. It refuses each partition defect listed in Target Architecture,
   naming the id or task.
-- [ ] Insert a step between § 1.1 steps 2 and 3: decide the count by § 1.2's splitting test now. For k > 1, reserve the range
+- [x] Insert a step between § 1.1 steps 2 and 3: decide the count by § 1.2's splitting test now. For k > 1, reserve the range
   (§ 1.2) and run `planSeedRuns` before any seed.
-- [ ] Restate step 3's "once" as one call per destination task, each with that task's own ids, and point § 1.2's multi-task
+- [x] Restate step 3's "once" as one call per destination task, each with that task's own ids, and point § 1.2's multi-task
   path at it. The seed block itself is unchanged.
-- [ ] Unit tests for every refusal and for the one-group case. Add a seed-block test that runs the existing block twice with
+- [x] Unit tests for every refusal and for the one-group case. Add a seed-block test that runs the existing block twice with
   disjoint ids and two task numbers, and asserts each run's park vectors name only its own task.
-- [ ] The `planSeedRuns` block takes the selection and the split from a JSON file written with the file tool (under
+- [x] The `planSeedRuns` block takes the selection and the split from a JSON file written with the file tool (under
   `.claude/state/`), never from text substituted into the shell. A test extracts that block from SKILL.md and runs it, once
   on a good split and once on an overlapping one.
 
@@ -278,14 +278,14 @@ may now flag an old estimate as stale, which is advisory only.
 - `tests/effort-rubric-template-signal.test.js` (new)
 
 **Changes**:
-- [ ] Restate the `has_integration` row: count a keyword only on a non-heading line that does not occur verbatim in the
+- [x] Restate the `has_integration` row: count a keyword only on a non-heading line that does not occur verbatim in the
   document's template. Lines are compared trimmed and with a ticked checkbox (`- [x]`) read as unticked (`- [ ]`), so that
   ticking a template criterion does not make it the author's text. Name both template paths and the principle (a word the
   template always contains carries no information). The test covers a ticked template line. The rubric is bundled into four
   skills, so it names each template by its installed path (`.agents/skills/create-task/resources/task-template.md`,
   `.agents/skills/create-story/resources/story-template.yaml`); where that file is not installed, only headings are excluded.
-- [ ] Run `npm run bundle` and commit the four regenerated copies.
-- [ ] Add the test (Testing Strategy).
+- [x] Run `npm run bundle` and commit the four regenerated copies.
+- [x] Add the test (Testing Strategy).
 
 **Dependencies**: None
 
@@ -301,16 +301,16 @@ may now flag an old estimate as stale, which is advisory only.
 - `skills/create-task/tests/overlapping-tasks.test.js` (new)
 
 **Changes**:
-- [ ] Add `findOverlappingTasks({ terms, tasksRoot, registryText })` and export it. Each match returns
+- [x] Add `findOverlappingTasks({ terms, tasksRoot, registryText })` and export it. Each match returns
   `{ id, title, status, path, matched }`. It refuses an empty term list and any term outside `[A-Za-z0-9._/-]`.
-- [ ] Add § 1 step "Look for the task that already exists": a runnable block, the three choices, and the rule to name a
+- [x] Add § 1 step "Look for the task that already exists": a runnable block, the three choices, and the rule to name a
   contradicted decision. Run it in `--from-observation` mode too, with terms from the entries' skill names and identifiers.
   In that mode it runs after § 1.1 step 2 (the entries are selected) and before any task number is read or reserved.
   Entries whose match the author chooses to amend are parked on that task, and it takes no new number.
-- [ ] The block reads the terms from a file written with the file tool (one term per line, under `.claude/state/`), never
+- [x] The block reads the terms from a file written with the file tool (one term per line, under `.claude/state/`), never
   from text substituted into the shell: a term holding `'` would end the quoting before the function could refuse it. A test
   extracts the block from SKILL.md and runs it, including a term holding `'`, which must be refused and execute nothing.
-- [ ] Tests (Testing Strategy).
+- [x] Tests (Testing Strategy).
 
 **Dependencies**: None
 
@@ -325,12 +325,12 @@ may now flag an old estimate as stale, which is advisory only.
 - `skills/qa-task/SKILL.md` (Step 9)
 
 **Changes**:
-- [ ] § 5: add the recorded-answer step before the registry row, with the three accepted effort forms and the two tracker forms.
-- [ ] § 3.5: add the Critical item "A third copy of a prose procedure (obs #204)", with the grep, the two-copy threshold and the
+- [x] § 5: add the recorded-answer step before the registry row, with the three accepted effort forms and the two tracker forms.
+- [x] § 3.5: add the Critical item "A third copy of a prose procedure (obs #204)", with the grep, the two-copy threshold and the
   primitive-task cut.
-- [ ] § 1 and § 1.1 step 4: add the threat question and where the answer is written.
-- [ ] qa-task Step 9: add the concealment-against-honest-mistakes rule.
-- [ ] `CHANGELOG.md` entry naming all six observations.
+- [x] § 1 and § 1.1 step 4: add the threat question and where the answer is written.
+- [x] qa-task Step 9: add the concealment-against-honest-mistakes rule.
+- [x] `CHANGELOG.md` entry naming all six observations.
 
 **Dependencies**: Phases 1 and 3 (the § 1 and § 1.1 text is edited in the same places)
 
@@ -422,29 +422,29 @@ All four test paths are inside existing `test:suite` globs (`skills/create-task/
 
 ### Functional
 
-- [ ] `planSeedRuns` returns one run per task with disjoint ids, and refuses each partition defect listed in Target Architecture (Phase 1 adds the function).
-- [ ] The two new SKILL.md bash blocks (seed split, duplicate check) read their input from a file, and a test extracts and runs each one.
-- [ ] Two runs of the shipped seed block with disjoint ids produce park vectors that name only their own task.
-- [ ] Under the restated `has_integration` rule, the empty task template, the story template's fixed text and tasks 321, 322 and 323 all score false, and a body with "webhook" in a sentence scores true.
-- [ ] `findOverlappingTasks` lists a task in a non-terminal status matched by description, by registry title, or by a document with no registry row, and never lists an accepted, cancelled or superseded one.
-- [ ] create-task § 5 states the recorded-answer step before the registry row, and accepts the `--from-observation` reported rubric value.
-- [ ] create-task § 3.5 carries the third-copy Critical item, and § 1 and § 1.1 step 4 carry the threat question.
-- [ ] `skills/qa-task/SKILL.md` Step 9 states that a concealment finding against a stated honest-mistakes guard is recorded under the QA report's Recommendations as a limit, gets no bug file and does not count toward the gate verdict.
+- [x] `planSeedRuns` returns one run per task with disjoint ids, and refuses each partition defect listed in Target Architecture (Phase 1 adds the function).
+- [x] The two new SKILL.md bash blocks (seed split, duplicate check) read their input from a file, and a test extracts and runs each one.
+- [x] Two runs of the shipped seed block with disjoint ids produce park vectors that name only their own task.
+- [x] Under the restated `has_integration` rule, the empty task template, the story template's fixed text and tasks 321, 322 and 323 all score false, and a body with "webhook" in a sentence scores true.
+- [x] `findOverlappingTasks` lists a task in a non-terminal status matched by description, by registry title, or by a document with no registry row, and never lists an accepted, cancelled or superseded one.
+- [x] create-task § 5 states the recorded-answer step before the registry row, and accepts the `--from-observation` reported rubric value.
+- [x] create-task § 3.5 carries the third-copy Critical item, and § 1 and § 1.1 step 4 carry the threat question.
+- [x] `skills/qa-task/SKILL.md` Step 9 states that a concealment finding against a stated honest-mistakes guard is recorded under the QA report's Recommendations as a limit, gets no bug file and does not count toward the gate verdict.
 
 ### Performance
 
 - [ ] `findOverlappingTasks` over the full `docs/tasks/` tree (386 documents on 2026-12-26) finishes in under 2 s, by the median of five runs on the laptop at the PR head, recorded in the QA report with `uptime` beside each run. Command, from the repository root: `time command node -e 'require("./skills/create-task/scripts/lib.js").findOverlappingTasks({terms:["create-task"],tasksRoot:"docs/tasks",registryText:require("fs").readFileSync("docs/tasks/task-registry.md","utf8")})'`.
-- [ ] No new dependency is added to `package.json`.
+- [x] No new dependency is added to `package.json`.
 
 ### Code Quality
 
 - [ ] `npm run test:remote` passes, with the Mutation Proof list recorded in the QA report, naming the test that went red for each mutation.
-- [ ] `npm run bundle:check` passes with the four regenerated rubric copies committed.
-- [ ] `npm run validate -- skills/create-task/` and `npm run validate -- skills/qa-task/` pass.
+- [x] `npm run bundle:check` passes with the four regenerated rubric copies committed.
+- [x] `npm run validate -- skills/create-task/` and `npm run validate -- skills/qa-task/` pass.
 
 ### Migration
 
-- [ ] `CHANGELOG.md` names observations #180, #181, #204, #215, #219 and #241.
+- [x] `CHANGELOG.md` names observations #180, #181, #204, #215, #219 and #241.
 - [ ] The PR changes no `estimated_effort_hours` line in another task's document: `git diff origin/develop...HEAD -- docs/tasks ':!docs/tasks/task.373.*' | grep -c '^[-+]estimated_effort_hours'` prints `0`, and the QA report records the command and its output.
 
 ---
@@ -533,6 +533,29 @@ All four test paths are inside existing `test:suite` globs (`skills/create-task/
 
 ---
 
+## Implementation Summary
+
+**Completion Date**: 2026-12-26
+
+**Summary**: all four phases are implemented. Two new functions in `skills/create-task/scripts/lib.js` hold the per-task
+seed split and the existing-task search; the other four checks are rule text.
+
+**Approach**:
+
+1. `planSeedRuns` and § 1.1 steps 2a and 2b. The seed block itself is unchanged.
+2. The `has_integration` rule, and the four regenerated rubric copies.
+3. `findOverlappingTasks` and the § 1 check, run from a terms file.
+4. § 3.5, § 5, the threat question, the qa-task Step 9 rule and the CHANGELOG entry.
+
+**Testing Results**: `npm run test:remote`: 10,012 tests, 10,009 pass, 0 fail, 3 skipped. The rubric test was tightened
+after that run (it now reads the template paths from the rubric) and passes 4 of 4 on its own. Each of the four Mutation
+Proof changes turned two tests red.
+
+**Spelling note**: the § 3.5 grep is written `'shared/*.md'`, not `'shared/resources/*.md'`. A git pathspec `*` crosses
+`/`, so it reaches the same files, and the literal would read as a bundling instruction.
+
+**Deferred Work**: the review-task mirrors and the create-story/create-epic siblings stay out of scope (observation #259).
+
 <!-- change-log-start -->
 ## Change Log
 
@@ -541,6 +564,7 @@ All four test paths are inside existing `test:suite` globs (`skills/create-task/
 | 2026-12-15 | 1.0     | Initial draft — cut from observations #180, #181, #204, #215, #219, #241 | create-task |
 | 2026-12-26 | 1.1     | Review passed (9/10): both new blocks take input from a file, `superseded` excluded, amend path and check order stated, three criteria made gradable | review-task |
 | 2026-12-26 |         | Status → ready-for-development | review-task |
+| 2026-12-26 |         | Implemented — 13 files, 14 tests | develop |
 <!-- change-log-end -->
 
 ---
@@ -548,23 +572,23 @@ All four test paths are inside existing `test:suite` globs (`skills/create-task/
 ## Progress Tracking
 
 ### Phase 1: Per-task seed for a split run
-- [ ] `planSeedRuns` and its tests
-- [ ] § 1.1 and § 1.2 text
-- [ ] Two-run seed-block test
+- [x] `planSeedRuns` and its tests
+- [x] § 1.1 and § 1.2 text
+- [x] Two-run seed-block test
 
 ### Phase 2: Effort signal ignores template text
-- [ ] Rubric row
-- [ ] Bundle regenerated
-- [ ] Rubric test
+- [x] Rubric row
+- [x] Bundle regenerated
+- [x] Rubric test
 
 ### Phase 3: Look for the task that already exists
-- [ ] `findOverlappingTasks` and its tests
-- [ ] § 1 step
+- [x] `findOverlappingTasks` and its tests
+- [x] § 1 step
 
 ### Phase 4: Authoring rules
-- [ ] § 5, § 3.5, § 1 and § 1.1 text
-- [ ] qa-task Step 9
-- [ ] CHANGELOG
+- [x] § 5, § 3.5, § 1 and § 1.1 text
+- [x] qa-task Step 9
+- [x] CHANGELOG
 
 ---
 
@@ -598,7 +622,7 @@ All four test paths are inside existing `test:suite` globs (`skills/create-task/
 
 ---
 
-**Status:** Ready for Development
+**Status:** Ready for Review
 
 **Next Steps**:
 1. Review with `/review-task`, then implement with `/develop-task`

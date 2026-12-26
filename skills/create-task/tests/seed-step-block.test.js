@@ -177,6 +177,38 @@ test("the step 3 block seeds two entries in ONE call, with the task id in every 
   }
 });
 
+test("a split run: each run of the block parks only its own entry on its own task", async () => {
+  const code = await seedBlock();
+  const files = {
+    "0001-alpha-step.md": fixture(
+      1,
+      "alpha",
+      "create-task: alpha step is prose",
+    ),
+    "0002-beta-step.md": fixture(
+      2,
+      "beta",
+      "create-task: beta step drops an argument",
+    ),
+  };
+  for (const [taskId, id] of [
+    ["9001", "1"],
+    ["9002", "2"],
+  ]) {
+    const r = runBlock(code, files, id, taskId);
+    assert.equal(r.status, 0, `block exited ${r.status}\nstderr: ${r.stderr}`);
+    const seed = JSON.parse(r.stdout);
+    assert.deepEqual(seed.ids, [Number(id)]);
+    assert.equal(seed.park.length, 1);
+    const [vector] = seed.park;
+    assert.equal(vector[vector.indexOf("--id") + 1], id);
+    assert.equal(
+      vector[vector.indexOf("--parked-until") + 1],
+      `task.${taskId} merged to develop`,
+    );
+  }
+});
+
 test("control: an entry whose frontmatter id disagrees with its file prefix makes the block exit non-zero", async () => {
   const code = await seedBlock();
   const r = runBlock(
