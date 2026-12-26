@@ -1120,16 +1120,28 @@ After all 4 agents complete, parse each YAML result. Handle agent failures:
   have emitted the `internal boundary recorded without a reason` FAIL check; this override is what
   holds when it did not. **Run the check, do not judge it by eye** — `internal-boundary.js` is the
   one definition, shared with the QA read-back (task.374). Write the agent's `internal_reason`
-  verbatim to `.claude/state/internal-reason.txt` with the file tool, then:
+  verbatim to `.claude/state/internal-reason-{STEM}-{DOD_N}.txt` with the file tool (an empty file
+  when it is absent), then:
 
   ```bash
-  # INPUT: .claude/state/internal-reason.txt, the security result's internal_reason verbatim.
+  # INPUTS, substituted into THIS block: STEM and DOD_N exactly as Step 0 bound them. The reason
+  # file carries both, so two work items finalised in one checkout never share it.
+  STEM="{story.{P}.{E}.{S} | task.{id}}"
+  DOD_N="{Step 0's DOD_N}"
+  case "$STEM$DOD_N" in *'{'*) echo "HALT: STEM and DOD_N must be substituted"; exit 2 ;; esac
+  [ -n "$STEM" ] && [ -n "$DOD_N" ] || { echo "HALT: STEM and DOD_N must be substituted"; exit 2; }
+  REASON_FILE=".claude/state/internal-reason-${STEM}-${DOD_N}.txt"
   command node .agents/skills/finalise/references/internal-boundary.js check \
-    --reason-file .claude/state/internal-reason.txt
+    --reason-file "$REASON_FILE"
+  INTERNAL_RC=$?
+  # Removed once read: a skipped write must exit 2, never read an earlier run's reason.
+  rm -f "$REASON_FILE"
+  (exit "$INTERNAL_RC")
   ```
 
   Exit 0 → the reason holds. Exit 1 → `SEC_OVERALL = FAIL`, naming the printed problem. Any other
-  exit is **not** a pass: `SEC_OVERALL = FAIL` with "the internal reason could not be checked".
+  exit is **not** a pass: `SEC_OVERALL = FAIL` with "the internal reason could not be checked". Step 6
+  renders by this exit status, not by a second reading of the reason.
 - **Agent errors or returns unparseable output**: set that section's overall to `NEEDS_MANUAL_REVIEW`; mark section for manual verification in the DoD running summary; continue with remaining sections
 
 **Never abort due to a single agent failure.** One failed section = manual review for that section only.
@@ -1342,10 +1354,11 @@ agent; do not read it as a skip.
 {else if security_result.boundary == false:}
 _Probe mode did not fire — the deliverable is not a boundary._
 {else if security_result.boundary == "internal":}
-{if security_result.internal_reason is absent, whitespace-only, does not begin with a path#export entry, or names an entry the prompt disqualifies:}
+{if Step 3c's internal-boundary.js check did not exit 0:}
 ❌ **Internal artefact recorded without a valid reason.** `boundary: internal` names no entry, no
 reason no sink fits, or an entry a sink already models — a FAIL (Step 3c forced `SEC_OVERALL` to FAIL):
-the reason is the whole of the decision.
+the reason is the whole of the decision. {when the check exited other than 1: say instead that the
+reason could not be checked, and quote the check's printed line.}
 {else:}
 ⚠️ **Internal artefact — not probeable by the engine**: {security_result.internal_reason}. A recorded
 decision, not the zero-guard: no corpus sink models this input.

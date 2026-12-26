@@ -568,9 +568,9 @@ Each fix must be mutation-proven, and the QA report records the mutation and the
 **Quality Score**: 90/100
 **Gate Decision**: CONCERNS
 
-Cycle 3: [report](./task.374.qa.3.qa-grades-every-criterion-like-finalise.md),
-[gate](./task.374.gate.3.qa-grades-every-criterion-like-finalise.yml). One MEDIUM and one LOW
-finding; BUG-3 closed, BUG-2 reopened.
+Cycle 4: [report](./task.374.qa.4.qa-grades-every-criterion-like-finalise.md),
+[gate](./task.374.gate.4.qa-grades-every-criterion-like-finalise.yml). Two MEDIUM and two LOW
+findings; BUG-2 closed, BUG-5 and BUG-6 opened.
 
 ### Testing Summary (cycle 1)
 
@@ -597,12 +597,12 @@ should not, and success criterion 6 was reworded without an approver.
 
 ### QA Report
 
-**Co-located Report**: [task.374.qa.3.qa-grades-every-criterion-like-finalise.md](./task.374.qa.3.qa-grades-every-criterion-like-finalise.md)
-**Gate File**: [task.374.gate.3.qa-grades-every-criterion-like-finalise.yml](./task.374.gate.3.qa-grades-every-criterion-like-finalise.yml)
+**Co-located Report**: [task.374.qa.4.qa-grades-every-criterion-like-finalise.md](./task.374.qa.4.qa-grades-every-criterion-like-finalise.md)
+**Gate File**: [task.374.gate.4.qa-grades-every-criterion-like-finalise.yml](./task.374.gate.4.qa-grades-every-criterion-like-finalise.yml)
 
 ### Recommendation
 
-**CONCERNS** - Fix the MEDIUM finding before acceptance.
+**CONCERNS** - Fix the two MEDIUM findings before acceptance.
 
 
 <!-- change-log-start -->
@@ -620,6 +620,8 @@ should not, and success criterion 6 was reworded without an approver.
 | 2026-12-26 |         | QA cycle 2 findings fixed — 6 findings, 1 iteration | qa-fix |
 | 2026-12-26 |         | QA gate CONCERNS (90/100) — cycle 3, 2 findings | qa-task |
 | 2026-12-26 |         | QA cycle 3 findings fixed — 2 findings, 1 iteration | qa-fix |
+| 2026-12-26 |         | QA gate CONCERNS (90/100) — cycle 4, 4 findings | qa-task |
+| 2026-12-26 |         | QA cycle 4 findings fixed — 4 findings, 1 iteration | qa-fix |
 <!-- change-log-end -->
 
 ---
@@ -661,6 +663,9 @@ should not, and success criterion 6 was reworded without an approver.
   headings count as criteria-section text.
 - **Changed in QA cycle 3**: an entry is disqualified when the reason names both a listed file and its
   export, in any spelling; the security prompt states the rule.
+- **Changed in QA cycle 4**: the file name is searched in the reason's first word and the export in
+  all the text after `#`; a table row that gives no entry halts the check; finalise Step 3c keys its
+  reason file by work item and removes it, and Step 6 renders by the check's exit status.
 - **Set flag, measured**: 64 of 220 criteria in tasks 353–372 (whole criterion text). Definition:
   `SET_SIGNAL` in `criteria-grades.js` over `readCriteriaEntries` of each task's own document.
 - **Mutations** (each on a scratch copy; test that went red):

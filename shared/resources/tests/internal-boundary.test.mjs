@@ -47,6 +47,31 @@ test("a missing or empty table throws rather than disqualifying nothing", () => 
   );
 });
 
+test("a row that gives no entry throws rather than dropping out of the list", () => {
+  const head =
+    "**Entries disqualified from `internal`**\n\n| Entry | Sink |\n| --- | --- |\n| `a.js#f` | x |\n";
+  assert.equal(readDisqualified(head).length, 1);
+  for (const row of [
+    "| `new-thing.js#Parser.parse` | x |",
+    "| new-thing.js#Parser | x |",
+    "| `new-thing.js#Parser`, `b.js#g` | x |",
+    "`new-thing.js#Parser` | x",
+    "\n| `new-thing.js#Parser` | x |",
+  ])
+    assert.throws(
+      () => readDisqualified(`${head}${row}\n`),
+      /gives no entry|blank line splits/,
+      row,
+    );
+  assert.throws(
+    () =>
+      readDisqualified(
+        "**Entries disqualified from `internal`**\n\n| `a.js#f` | x |\n| `b.js#g` | x |\n",
+      ),
+    /no delimiter row/,
+  );
+});
+
 test("an empty, a prose-led and a disqualified reason are refused", () => {
   const refused = (reason, re) => {
     const p = internalReasonProblems(reason, table);
@@ -86,6 +111,12 @@ test("an empty, a prose-led and a disqualified reason are refused", () => {
     "shared\\resources\\report-lint.js#lintReport",
     "shared/resources\\report-lint.js#lintReport",
     "report-lint.js#report.lintReport",
+    "report-lint.js#main, lintReport",
+    "report-lint.js#L12 lintReport",
+    "shared/resources/#report-lint.js#lintReport",
+    "x/#pipeline-answers.js#isRefName — ours",
+    // The whole text after # is searched, so a note naming the export refuses too.
+    "report-lint.js#otherExport: unlike lintReport",
     // A longer name holding a listed one is refused too: probing is the safe side.
     "shared/resources/report-linter.js#lintReport",
   ])
@@ -101,6 +132,7 @@ test("a path#export is accepted whatever its path holds", () => {
     "scripts/check-thing#main: ours",
     "shared/resources/report-lint.js#otherExport: ours",
     "shared/resources/other-lint.js#lintReport: ours",
+    "shared/resources/other.js#parse: unlike report-lint.js#lintReport, ours",
   ])
     assert.deepEqual(internalReasonProblems(reason, table), [], reason);
 });

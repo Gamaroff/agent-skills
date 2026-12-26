@@ -323,22 +323,33 @@ for (const shell of SHELLS) {
       { recursive: true },
     );
     fs.mkdirSync(path.join(root, ".claude", "state"), { recursive: true });
-    const code = block("finalise", "internal-boundary.js check");
-    const run = (reason) => {
-      fs.writeFileSync(
-        path.join(root, ".claude", "state", "internal-reason.txt"),
-        reason,
-      );
-      return spawnSync(shell, ["-c", code], {
+    const raw = block("finalise", "internal-boundary.js check");
+    const code = raw
+      .replace(/^STEM=.*$/m, 'STEM="task.9"')
+      .replace(/^DOD_N=.*$/m, 'DOD_N="1"');
+    const exec = (script) =>
+      spawnSync(shell, ["-c", script], {
         cwd: root,
         encoding: "utf8",
         timeout: BUDGET.timeoutMs,
       });
+    const run = (reason) => {
+      fs.writeFileSync(
+        path.join(root, ".claude", "state", "internal-reason-task.9-1.txt"),
+        reason,
+      );
+      return exec(code);
     };
+    const unbound = exec(raw);
+    assert.equal(unbound.status, 2, unbound.stdout + unbound.stderr);
+    assert.match(unbound.stdout, /must be substituted/);
     const bad = run("Unchanged from gate 1.");
     assert.equal(bad.status, 1, bad.stdout + bad.stderr);
     assert.match(bad.stdout, /does not begin with path#export/);
     const good = run("src/a.js#parse — pure, no sink models it");
     assert.equal(good.status, 0, good.stdout + good.stderr);
+    // A second run with no write must not read the first run's reason.
+    const stale = exec(code);
+    assert.equal(stale.status, 2, stale.stdout + stale.stderr);
   });
 }

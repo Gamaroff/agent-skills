@@ -30,28 +30,45 @@ const ENTRY = /^`([^\s`#]+)#([A-Za-z_$][\w$]*)`$/;
 // Two questions, kept apart. Is the reason well formed? A run without a space or
 // `#`, a `#`, then a name: a path may hold almost anything ([slug].tsx,
 // users.$id.ts, a script with no extension). Does it name a disqualified entry?
-// The rule is a mention, not a parse: the path holds the listed file's name and
-// the text after `#` holds its export. No suffix, separator or mark written
-// around an entry can answer it, and a refusal only means "probe it instead".
-const REASON = /^([^\s#]+)#([`*"']*[A-Za-z_$]\S*)/;
+// The rule is a mention, not a parse: the entry (the first word, extra `#` and
+// all) holds the listed file's name, and the text after the first `#` holds its
+// export. No suffix, separator or mark written around an entry can answer it,
+// and a refusal only means "probe it instead".
+const REASON = /^([^\s#]+)#([`*"']*[A-Za-z_$][\s\S]*)/;
 
 /** The letters and digits of a name, in one case. */
 const fold = (name) => name.replace(/[^A-Za-z0-9]/g, "").toLowerCase();
 
-/** `[{ file, exportName }]` from the prompt's disqualified table. Throws when it finds none. */
+/**
+ * `[{ file, exportName }]` from the prompt's disqualified table. The table runs
+ * from its header to the first blank line, and every row under the delimiter must
+ * give an entry. A row that does not, a table split by a blank line, or no rows
+ * at all throws, so an entry never drops out of the list unnoticed.
+ */
 function readDisqualified(text) {
-  const lines = String(text).split("\n");
+  const lines = String(text)
+    .split("\n")
+    .map((l) => l.trim());
   const at = lines.findIndex((l) => l.startsWith(HEADING));
+  const rest = at === -1 ? [] : lines.slice(at + 1);
+  const start = rest.findIndex((l) => l.startsWith("|"));
   const rows = [];
-  let inTable = false;
-  for (const line of at === -1 ? [] : lines.slice(at + 1)) {
-    if (!line.startsWith("|")) {
-      if (inTable) break;
-      continue;
+  if (start !== -1) {
+    const blank = rest.indexOf("", start);
+    const end = blank === -1 ? rest.length : blank;
+    if (!/^\|[|\s:-]*$/.test(rest[start + 1] || ""))
+      throw new Error("the disqualified table has no delimiter row");
+    for (const line of rest.slice(start + 2, end)) {
+      const cell = line.startsWith("|") ? line.split("|")[1].trim() : "";
+      const m = ENTRY.exec(cell);
+      if (!m)
+        throw new Error(
+          `the disqualified table has a row that gives no entry: "${line.slice(0, 80)}" — its first cell must be one \`file#export\``,
+        );
+      rows.push({ file: path.posix.basename(m[1]), exportName: m[2] });
     }
-    inTable = true;
-    const m = ENTRY.exec((line.split("|")[1] || "").trim());
-    if (m) rows.push({ file: path.posix.basename(m[1]), exportName: m[2] });
+    if ((rest.slice(end).find(Boolean) || "").startsWith("|"))
+      throw new Error("a blank line splits the disqualified table");
   }
   if (!rows.length)
     throw new Error("the disqualified table was not found or has no rows");
@@ -70,9 +87,10 @@ function internalReasonProblems(reason, disqualified) {
     return [
       `internal_reason does not begin with path#export: "${value.slice(0, 80)}" — quote the value in the gate (an unquoted # starts a YAML comment), or probe the entry and record boundary: true`,
     ];
+  const entry = fold(value.split(/\s/, 1)[0]);
   const hit = disqualified.find(
     (d) =>
-      fold(m[1]).includes(fold(path.posix.parse(d.file).name)) &&
+      entry.includes(fold(path.posix.parse(d.file).name)) &&
       fold(m[2]).includes(fold(d.exportName)),
   );
   if (hit)

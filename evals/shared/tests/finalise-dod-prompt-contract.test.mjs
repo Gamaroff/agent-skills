@@ -726,10 +726,7 @@ test("task.131: boundary: internal renders as an explicit skip, and without inte
       "the unverified branch, or worse the zero-guard, which is the task.124 FAIL it exists to replace",
   );
   assert.ok(
-    has(
-      skill(),
-      "{if security_result.internal_reason is absent, whitespace-only, does not begin with a path#export entry, or names an entry the prompt disqualifies:}",
-    ),
+    has(skill(), "{if Step 3c's internal-boundary.js check did not exit 0:}"),
     "skills/finalise/SKILL.md: an `internal` with no reason must render as a FAIL, not as a skip",
   );
   assert.ok(has(skill(), "Internal artefact recorded without a valid reason"));
@@ -795,12 +792,10 @@ test("task.131: boundary: internal renders as an explicit skip, and without inte
   );
   // QA-4: Step 3c and the Step 3d render must agree on an empty reason.
   assert.ok(has(skill(), "not whitespace-only"));
-  assert.ok(
-    has(
-      skill(),
-      "is absent, whitespace-only, does not begin with a path#export entry",
-    ),
-  );
+  // The render follows the check's exit status, and an absent reason reaches the
+  // check as an empty file, so the two cannot disagree (task.374).
+  assert.ok(has(skill(), "(an empty file when it is absent)"));
+  assert.ok(has(skill(), "Step 6 renders by this exit status"));
   assert.ok(
     has(skill(), "forces `SEC_OVERALL = FAIL`"),
     "skills/finalise/SKILL.md Step 3c: a reason-less internal must force SEC_OVERALL — Step 6 decides " +

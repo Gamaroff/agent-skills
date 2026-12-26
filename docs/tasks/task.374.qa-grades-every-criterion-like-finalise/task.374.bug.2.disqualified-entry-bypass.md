@@ -4,7 +4,7 @@
 **Bug ID**: TASK-374-BUG-2
 **Severity**: MEDIUM
 **Priority**: P1
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-26
 
@@ -84,3 +84,4 @@ Add the four shapes to the tests.
 | 2026-12-26 | Ready for QA | qa-fix     | Iteration 2 |
 | 2026-12-26 | Reopened | qa-task | A line:column suffix or backslashes still pass (gate 3 QA-1) |
 | 2026-12-26 | Ready for QA | qa-fix | Iteration 3 |
+| 2026-12-26 | Closed | qa-task | Verified by gate 4 |
