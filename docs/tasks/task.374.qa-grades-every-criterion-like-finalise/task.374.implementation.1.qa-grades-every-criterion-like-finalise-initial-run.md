@@ -3,7 +3,7 @@
 **Task**: `task.374.qa-grades-every-criterion-like-finalise.md`
 **Run Number**: 1
 **Started**: 2026-12-26 15:45
-**Status**: In Progress
+**Status**: Escalated
 **Report format**: 2
 
 ---
@@ -37,7 +37,7 @@ Move QA's per-criterion grading check from prose into `qa-read-back.js`, so a ga
 | 2. review-task             | ✅ Done    | `task.374.review.{N}.{name}.md` exists (or skip logged)                | 8/10, 4 important findings fixed | — | 2026-12-26T15:49Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | inline, 18/18 phase items; evals green | — | 2026-12-26T17:02Z |
 | 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #1102 | — | 2026-12-26T17:04Z |
-| 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.374.qa.{N}.*.md`; `task.374.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
+| 5–6. qa-task / qa-fix loop | ⚠️ Needs Attention | `task.374.qa.{N}.*.md`; `task.374.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
 | 7. finalise                | ⏳ Pending | `task.374.dod.{N}.*.md`; task `status: accepted`                       |       | —                    |                 |
 | 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
 
@@ -101,6 +101,41 @@ Move QA's per-criterion grading check from prose into `qa-read-back.js`, so a ga
 
 _Problems encountered and how they were resolved or escalated._
 
+### QA Loop Limit Reached — 2026-12-26
+
+The pipeline completed 5 cycles. The final gate read PASS, but Step 5c returned CONCERNS with two
+open coverage findings on cycle 5, so the run never cleared the loop's exit gate. The findings are
+unfixed.
+
+**Final gate status**: PASS (100/100), head `c647a4136`
+**HIGH findings per cycle**: 0, 0, 0, 0, 0
+
+**Remaining issues** (from [the PR review](./task.374.pr-review.1.qa-grades-every-criterion-like-finalise.md), not the gate):
+
+- PC-1 (medium): the performance record has five run times and one load range, not `uptime` beside each run.
+- PC-2 (low): a ticked Phase 1 item says the SET_SIGNAL definition, command and count are in the QA report; they are not.
+- The gate also lists two low notes on finalise's Step 3c block (not blocking).
+
+**What was attempted per cycle**:
+
+- Cycle 1: four medium and two low findings fixed.
+- Cycle 2: two medium and four low findings fixed.
+- Cycle 3: one medium and one low finding fixed.
+- Cycle 4: two medium and two low findings fixed.
+- Cycle 5: gate PASS; the exit review found the two record gaps above.
+
+**Likely root cause**: the record gaps were there in every cycle. Gates graded criterion 11 PASS on a
+citation that resolves, without checking that the cited record holds what the criterion asks for. The
+code lens does not read for that; only the exit review does, and it first ran at cycle 5.
+
+**Third-strike files**: none (no HIGH finding in any gate).
+
+**Recommended next steps**:
+
+1. Re-run `/develop-task` and take "Resume the QA loop with 2 more cycles". Fix PC-1 (re-measure, `uptime` beside each run) and PC-2 (record the three items) in the QA report.
+2. Do not accept the residual: PC-1 is a gap in a measured criterion, which `/finalise` checks.
+3. Check the `test` job on the PR head; it was still running at the halt.
+
 ---
 
 ## QA Iteration History
@@ -150,8 +185,10 @@ _Track each QA review/fix cycle._
 **Gate**: CONCERNS (90/100) — [gate 3](./task.374.gate.3.qa-grades-every-criterion-like-finalise.yml)
 **HIGH findings**: 0
 **MEDIUM findings**: 1
-**Action**: Running qa-fix (cycle 3 of 5)
 **Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 3 of 5)
 
 - QA-1: the last fix let a line:column suffix and backslash paths past the disqualified table (5 of 31 probe cases). CR-2: two prose rules out of date.
 - The reviewer dispatch added a severity note to the verbatim prompt; QA re-rated its CR-1 from low to medium.
@@ -169,8 +206,10 @@ _Track each QA review/fix cycle._
 **Gate**: CONCERNS (90/100), head `0d868bb6d`
 **HIGH findings**: 0
 **MEDIUM findings**: 2
-**Action**: Running qa-fix (cycle 4 of 5)
 **Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 4 of 5)
 
 - CR-1: a mistyped disqualified-table row was dropped silently. CR-2: Step 3c could read an earlier item's reason file. CR-3, CR-4 low.
 - Read-back median 2357 ms over five runs.
@@ -188,8 +227,10 @@ _Track each QA review/fix cycle._
 **Gate**: PASS (100/100), head `c647a4136`
 **HIGH findings**: 0
 **MEDIUM findings**: 0
-**Action**: Handing to Step 5c (/review-pr)
 **Traceability**: skipped (no Success Criteria table)
+**PR Review**: CONCERNS — 2 open coverage findings ([pr-review 1](./task.374.pr-review.1.qa-grades-every-criterion-like-finalise.md))
+**Loop exit**: n/a — this exit not taken
+**Action**: Escalating — loop limit reached
 
 - Two low notes in finalise's Step 3c block, listed under the gate's future actions. Read-back median 2505 ms.
 
@@ -198,9 +239,9 @@ _Track each QA review/fix cycle._
 ## Completion
 
 **Finished**: {populated at end}
-**Final Status**: {Completed / Failed / Escalated}
-**Branch**: {populated after Step 1}
+**Final Status**: Escalated
+**Branch**: `feature/task.374.qa-grades-every-criterion-like-finalise`
 **PR**: https://github.com/Gamaroff/agent-skills/pull/1102
-**QA Iterations**: {populated at end}
+**QA Iterations**: 5
 **DoD Summary**: {populated after Step 7}
 **Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
