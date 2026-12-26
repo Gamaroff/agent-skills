@@ -40,7 +40,12 @@ so a line counts only when both hold:
 The template is `.agents/skills/create-task/resources/task-template.md` for a task, and the `template:`
 text of `.agents/skills/create-story/resources/story-template.yaml` for a story. Where that file is not
 installed, only headings are excluded. A template line the author filled in is the author's text and
-counts.
+is searched.
+
+**A template label is not the author's word.** Before searching a counted line, remove its leading
+`**Label**:` (after any list marker or checkbox) when a line of the template opens with that same label.
+The text after the label is still searched. So `**Migration Path**: update the test` does not count, and
+`**Migration Path**: a schema change for existing rows` does.
 
 Missing or unreadable signal → treat as zero / absent. Do not fail the rubric; the worst case is a slightly less accurate default.
 

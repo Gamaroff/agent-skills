@@ -16,7 +16,8 @@ All notable changes to this project will be documented in this file. Format foll
   § 3.5 gains a Critical item for a third prose copy of a procedure (obs #204). A static check over
   author-controlled text states its threat, and `qa-task` records a concealment finding against an
   honest-mistakes guard as a limit, not a bug (obs #215). The effort rubric's `has_integration`
-  signal no longer counts headings or template lines, so some new estimates are lower (obs #180).
+  signal no longer counts headings, template lines or a template's own label (`**Migration Path**:`),
+  so some new estimates are lower (obs #180).
 - **`bug-moved-since.js`: which commits changed the files a bug names since it was filed (task 372).**
   A new engine in `shared/resources/`. Its baseline is the commit that added the bug file, or, for an
   uncommitted bug, its `created` date counted from local midnight. The named files are the backticked
