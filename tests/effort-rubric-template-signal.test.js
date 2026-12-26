@@ -69,13 +69,22 @@ function storyTemplateText(yaml) {
 
 const normalise = (line) => line.trim().replace(/^([-*] )\[[xX]\]/, "$1[ ]");
 
+// A leading `**Label**:`, after any list marker or checkbox.
+const LABEL = /^(?:[-*] (?:\[ \] )?|\d+\. )?(\*\*[^*]+\*\*:?)/;
+const labelOf = (line) => line.match(LABEL)?.[1];
+
 function signal(body, template) {
-  const templateLines = new Set(template.split("\n").map(normalise));
+  const lines = template.split("\n").map(normalise);
+  const templateLines = new Set(lines);
+  const templateLabels = new Set(lines.map(labelOf).filter(Boolean));
   const words = keywords().map((k) => k.toLowerCase());
   return body
     .split("\n")
     .map(normalise)
     .filter((l) => !l.startsWith("#") && !templateLines.has(l))
+    .map((l) =>
+      templateLabels.has(labelOf(l)) ? l.slice(l.match(LABEL)[0].length) : l,
+    )
     .some((l) => words.some((w) => l.toLowerCase().includes(w)));
 }
 
@@ -140,9 +149,25 @@ test("a keyword the author wrote counts", () => {
   );
   assert.equal(
     signal(
-      "**Migration Path**: move each caller to the engine.",
+      "**Migration Path**: a schema change for existing rows.",
       TASK_TEMPLATE,
     ),
     true,
   );
+});
+
+// The rubric gives one line of each kind; reading them from it keeps the rule
+// stated there and the rule held here from parting.
+test("a template label is not the author's word, but the text after it is", () => {
+  const examples = [...RUBRIC.matchAll(/`(\*\*Migration Path\*\*: [^`]+)`/g)];
+  assert.equal(examples.length, 2, "the rubric gives the two examples");
+  const [ignored, counted] = examples.map((m) => m[1]);
+  assert.ok(
+    rawScan(ignored),
+    "the first example holds a keyword, in its label",
+  );
+  assert.equal(signal(ignored, TASK_TEMPLATE), false, ignored);
+  assert.equal(signal(counted, TASK_TEMPLATE), true, counted);
+  // Only a label the template itself uses is skipped.
+  assert.equal(signal("**Schema change**: one column.", TASK_TEMPLATE), true);
 });
