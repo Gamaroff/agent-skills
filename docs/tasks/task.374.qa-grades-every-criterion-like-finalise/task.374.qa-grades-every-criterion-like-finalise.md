@@ -562,47 +562,24 @@ Each fix must be mutation-proven, and the QA report records the mutation and the
 
 ## QA Testing Results
 
-**Review Date**: 2026-12-26
+**QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
-**QA Status**: PASS
-**Quality Score**: 100/100
-**Gate Decision**: PASS
-
-Cycle 5: [report](./task.374.qa.5.qa-grades-every-criterion-like-finalise.md),
-[gate](./task.374.gate.5.qa-grades-every-criterion-like-finalise.yml). Two LOW notes; BUG-5 and
-BUG-6 closed.
-
-### Testing Summary (cycle 1)
-
-Affected tests pass (244). The new checks hold on the cases the task names. Three inputs pass that
-should not, and success criterion 6 was reworded without an approver.
-
-### Test Results
-
-| Phase | Test Result | Status |
-| --- | --- | --- |
-| Phase 1 | 26 tests pass | CONCERNS |
-| Phase 2 | 5 tests pass | CONCERNS |
-| Phase 3 | Read-back tests pass | CONCERNS |
-| Phase 4 | Dispatch and wiring tests pass | PASS |
-
-### Issues Found
-
-**Total Issues**: 6 (HIGH: 0, MEDIUM: 4, LOW: 2)
-
-- [BUG-1](./task.374.bug.1.members-shapes-misread.md): some `members` shapes are misread
-- [BUG-2](./task.374.bug.2.disqualified-entry-bypass.md): a disqualified entry holds in four spellings
-- [BUG-3](./task.374.bug.3.unreadable-criteria-skipped.md): unreadable criteria are skipped as graded
-- [BUG-4](./task.374.bug.4.criterion-6-reworded.md): criterion 6 reworded without an approver
+**Testing Date**: 2026-12-27
+**Quality Score**: 90/100
+**Gate Decision**: CONCERNS
 
 ### QA Report
+- **Full Report**: [task.374.qa.6.qa-grades-every-criterion-like-finalise.md](./task.374.qa.6.qa-grades-every-criterion-like-finalise.md)
+- **Gate File**: [task.374.gate.6.qa-grades-every-criterion-like-finalise.yml](./task.374.gate.6.qa-grades-every-criterion-like-finalise.yml)
 
-**Co-located Report**: [task.374.qa.5.qa-grades-every-criterion-like-finalise.md](./task.374.qa.5.qa-grades-every-criterion-like-finalise.md)
-**Gate File**: [task.374.gate.5.qa-grades-every-criterion-like-finalise.yml](./task.374.gate.5.qa-grades-every-criterion-like-finalise.yml)
+### Test Coverage Summary
+- **Tests Executed**: 10056 (fast gate)
+- **Phases Verified**: 4/4
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: CONCERNS
 
-### Recommendation
-
-**PASS** - Ready for the exit review.
+### Key Findings
+One medium: the set flag misses a parity criterion worded "matches the dry run" (bug 7). Two low record errors.
 
 
 <!-- change-log-start -->
@@ -624,6 +601,7 @@ should not, and success criterion 6 was reworded without an approver.
 | 2026-12-26 |         | QA cycle 4 findings fixed — 4 findings, 1 iteration | qa-fix |
 | 2026-12-26 |         | QA gate PASS (100/100) — cycle 5, 2 low notes | qa-task |
 | 2026-12-27 |         | Review findings PC-1 and PC-2 fixed: per-run uptime and set-flag command recorded, 1 iteration | qa-fix |
+| 2026-12-27 |         | QA gate CONCERNS (90/100) — cycle 6, 3 findings | qa-task |
 <!-- change-log-end -->
 
 ---
