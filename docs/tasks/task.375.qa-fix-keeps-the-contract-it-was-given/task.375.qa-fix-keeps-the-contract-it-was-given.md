@@ -418,6 +418,27 @@ None.
 
 ---
 
+## QA Testing Results
+
+**QA Status**: CONCERNS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-27
+**Quality Score**: 80/100
+**Gate Decision**: CONCERNS
+
+### QA Report
+- **Full Report**: [task.375.qa.1.qa-fix-keeps-the-contract-it-was-given.md](./task.375.qa.1.qa-fix-keeps-the-contract-it-was-given.md)
+- **Gate File**: [task.375.gate.1.qa-fix-keeps-the-contract-it-was-given.yml](./task.375.gate.1.qa-fix-keeps-the-contract-it-was-given.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 10,110
+- **Phases Verified**: 6/6
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: CONCERNS
+
+### Key Findings
+Seven medium and four low findings, none high. All nine mutations turn their named test red.
+
 <!-- change-log-start -->
 ## Change Log
 
@@ -427,6 +448,8 @@ None.
 | 2026-12-27 | 1.1     | Review passed (9/10): Step 5a no longer passes a removed criteria section; criteria split into text and record kinds; unprovable criteria rescoped; empty-list reset test added; bundle step widened | review-task |
 | 2026-12-27 |         | Status → ready-for-development | review-task |
 | 2026-12-27 |         | Implemented: five qa-fix rules, the gate wrapper and the Step 5a check; status → ready-for-review | develop |
+| 2026-12-27 |         | QA gate CONCERNS (80/100) — 7 medium and 4 low findings | qa-task |
+| 2026-12-27 |         | QA findings fixed — cycle 1, all 11 gate findings and 2 advisory ones, 1 iteration | qa-fix |
 <!-- change-log-end -->
 
 ---

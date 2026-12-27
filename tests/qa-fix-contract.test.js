@@ -86,6 +86,24 @@ test("Step 5 puts a ticked criterion's evidence on an indented line", () => {
   assert.match(s, /obs #252/);
 });
 
+// The gaps QA cycle 1 found in the rules above (task.375 gate 1).
+test("the rules agree with each other and say what really happens", () => {
+  assert.match(
+    step5(),
+    /only a criterion's checkbox tick and the indented evidence line under it/,
+  );
+  const a = step2a();
+  assert.match(a, /two or three short fragments/);
+  assert.match(a, /`not edited — outside Step 5`/);
+  assert.match(
+    a,
+    /An absolute word \("always", "never", "at all"\) is a clause of its own/,
+  );
+  const b = step2b();
+  assert.match(b, /Nor is a fix that makes a failing criterion true/);
+  assert.match(b, /counts HIGH findings only/);
+});
+
 test("the Step 7 summary has a slot for each contract line", () => {
   const s = between(SKILL, "### 📐 Contract", "### 🎯 Bug Report Updates");
   assert.match(s, /Criterion conflict:/);
@@ -101,4 +119,50 @@ test("Step 4 runs the gate through the wrapper, in place of a bare run", () => {
     /run-with-untracked-visible\.sh "\$\(dirname "\$STORY_FILE"\)" -- bash -c "\$GATE_COMMAND"/,
   );
   assert.match(s, /obs #184/);
+});
+
+// The block itself is executed: the gate runs as written, and an unset gate is a skip.
+test("Step 4's wrapper block keeps the gate command's quoting, and skips an empty one", async (t) => {
+  const h = await import("../shared/resources/tests/lib/executed-prose.mjs");
+  const raw = h.blockBy(
+    h.readDoc("skills/qa-fix/SKILL.md"),
+    "QA_FIX_GATE_COMMAND_END",
+    "Step 4 wrapper",
+  );
+  const run = (shell, gate) => {
+    const fx = h.fixtureRepo();
+    try {
+      fs.mkdirSync(path.join(fx.work, ".agents"));
+      fs.symlinkSync(
+        path.join(ROOT, "skills"),
+        path.join(fx.work, ".agents", "skills"),
+      );
+      h.write(fx.work, "item/task.md", "# Task\n");
+      const block = h.bind(raw, {
+        "{story-or-task-file}": "item/task.md",
+        "{gate-command}": gate,
+      });
+      return h.run(shell, block, { cwd: fx.work });
+    } finally {
+      h.cleanup(fx.dir);
+    }
+  };
+  for (const shell of h.SHELLS) {
+    await t.test(`[${shell}] quotes, braces and $ reach the gate`, () => {
+      const r = run(
+        shell,
+        `X=inner; printf '%s\\n' "tests/**/*.test.js" '{}' "$X" && true`,
+      );
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      assert.equal(r.stdout, "tests/**/*.test.js\n{}\ninner\n");
+    });
+    await t.test(`[${shell}] an empty gate command is a recorded skip`, () => {
+      const r = run(shell, "");
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      assert.match(r.stdout, /Gate: skipped \(no gate command\)/);
+    });
+    await t.test(`[${shell}] a failing gate fails the block`, () => {
+      assert.equal(run(shell, "exit 4").status, 4);
+    });
+  }
 });

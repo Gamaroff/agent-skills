@@ -564,15 +564,20 @@ Options:
   one saw the difference until a gate did. An invocation that carries an `Approved option:` (a
   re-entry after a Loop Escalation) is the same approval.
 - Before Step 4, split the approved text into its clauses and mark each `built` or
-  `not built — {why}` against the diff. Report every `not built` in the fix summary; never ship one
-  silently.
-- **An approved narrowing is applied everywhere the old promise is stated** (obs #216). Pick the old
-  promise's key phrase and run
+  `not built — {why}` against the diff. An absolute word ("always", "never", "at all") is a clause
+  of its own: a rule that holds only under a condition has not built it. Report every `not built` in
+  the fix summary; never ship one silently.
+- **An approved narrowing is applied everywhere the old promise is stated** (obs #216). Search for
+  the old promise with two or three short fragments of it, each two or three words, because a phrase
+  that wraps onto a second line returns no hit:
   `git grep -n -F "<phrase>" -- "<work item>" CHANGELOG.md <each runbook the work item names>`.
-  Update every hit in this cycle, and list each `path:line` under `Narrowed claim:` in the fix
-  summary. The section a reviewer reads first, the Overview's **Expected outcome**, is the one most
-  often missed (task.324). A success criterion's text changes only with `approved by <name>` on it
-  (obs #139). Without an approval a narrowing is not yours to make: leave the finding open.
+  Read the Overview's **Expected outcome** whether or not a fragment hits it: a reviewer reads it
+  first, and it is the line most often missed (task.324). In this cycle, update each place that
+  states the old promise and that you may edit: the Expected outcome and § Scope (Step 5), the
+  CHANGELOG entry and the runbooks. List each `path:line` under `Narrowed claim:` in the fix
+  summary. A place outside those (the title, another section of the work item) is listed there too,
+  as `not edited — outside Step 5`. A success criterion's text changes only with `approved by <name>`
+  on it (obs #139). Without an approval a narrowing is not yours to make: leave the finding open.
 - Record the chosen approach in the Dev Agent Record — **not** as its own Change Log row. The
   Change Log gets one row per fix cycle (see the authorised-sections list below); a row per
   decision is the churn this format exists to avoid.
@@ -605,13 +610,15 @@ conflict** when the action:
 - removes or changes behaviour that a criterion describes.
 
 A shared topic is not enough: an action that only names the same subject as a criterion is not a
-conflict.
+conflict. Nor is a fix that makes a failing criterion true, since it delivers the behaviour the
+criterion describes, or a change the user approved (Step 2a).
 
 **A conflict is not fixed.** Leave the finding `open`, and write
-`Criterion conflict: {finding id} vs criterion {n} — {one sentence}` in the fix summary. The
-pipeline's convergence check then escalates it to a human, as with an unmet bound (Step 5,
-obs #139). On task.328 a finding asked to ban a phrase that criterion 4 required; the fix applied
-the ban and the criterion went false.
+`Criterion conflict: {finding id} vs criterion {n} — {one sentence}` in the fix summary, which is
+posted on the PR. A person decides it; run interactively, ask them now. In the pipeline, the
+convergence check counts HIGH findings only, so a MEDIUM or LOW conflict does not escalate on its
+own: it stays open on the next gate and in the PR comment. On task.328 a finding asked to ban a
+phrase that criterion 4 required; the fix applied the ban and the criterion went false.
 
 ### Step 2.5: Honour the third strike — replace, do not patch again
 
@@ -1024,15 +1031,25 @@ UNTRACKED=$(printf '%s\n' "$CHANGED_PATHS" | tr -s ' \t' '\n\n' | grep -v '^$' |
 cycle's gate, QA report and any bug reports or probe files into the work item's directory, and they
 are untracked. A check that reads the index, such as a doc-links corpus test, reads a link to one of
 them as dead. Run the project's gate through the wrapper, **in place of** a bare run of it, never in
-addition. The wrapper stages every untracked file in that directory for the run, then returns each
-one to untracked, so the QA loop's step 0 still sees only your changes. Both inputs are substituted
+addition. The wrapper stages every untracked and intent-to-add file in that directory for the run,
+then returns each one to what it was, so the QA loop's step 0 still sees only your changes. Both inputs are substituted
 into the block; `bash -c` keeps a compound gate (`a && b`) whole inside the wrapper:
+
+The gate command goes into a **single-quoted heredoc**, so its own quotes, `$` and braces reach the
+gate as written. With no gate command (the pipeline's `develop.fastGateCommand` is unset) the block
+says it skipped; record that line in the fix summary.
 
 ```bash
 STORY_FILE="{story-or-task-file}"
-GATE_COMMAND="{gate-command}"   # the project's gate, e.g. the pipeline's develop.fastGateCommand
-case "$STORY_FILE$GATE_COMMAND" in *'{'*) echo "HALT: substitute STORY_FILE and GATE_COMMAND before running this block"; exit 1 ;; esac
-[ -n "$STORY_FILE" ] && [ -n "$GATE_COMMAND" ] || { echo "HALT: STORY_FILE or GATE_COMMAND is empty"; exit 1; }
+# {gate-command}: the project's gate, e.g. the pipeline's develop.fastGateCommand. Empty when unset.
+IFS= read -r -d '' GATE_COMMAND <<'QA_FIX_GATE_COMMAND_END' || true
+{gate-command}
+QA_FIX_GATE_COMMAND_END
+SLOT_FILE=$(printf '{%s}' story-or-task-file)
+SLOT_GATE=$(printf '{%s}' gate-command)
+case "$STORY_FILE" in ''|*"$SLOT_FILE"*) echo "HALT: substitute STORY_FILE before running this block"; exit 1 ;; esac
+case "$GATE_COMMAND" in *"$SLOT_GATE"*) echo "HALT: substitute GATE_COMMAND before running this block"; exit 1 ;; esac
+[ -n "$(printf '%s' "$GATE_COMMAND" | tr -d ' \t\n')" ] || { echo "Gate: skipped (no gate command)"; exit 0; }
 bash .agents/skills/qa-fix/references/run-with-untracked-visible.sh "$(dirname "$STORY_FILE")" -- bash -c "$GATE_COMMAND"
 ```
 
@@ -1077,12 +1094,14 @@ Iterate until:
 - ✅ Bug Reports section (update bug statuses when fixes applied)
 - ✅ Overview's Expected outcome and § Scope — only to carry a narrowing the user approved
   (Step 2a), with each edit listed under `Narrowed claim:`
+- ✅ Success / Acceptance Criteria — only a criterion's checkbox tick and the indented evidence
+  line under it (below), never its text
 
 **A criterion's bound you cannot meet stays an open finding. It is never an edit to the
-criterion** (task.248, obs #139). Success and Acceptance Criteria are outside the sections above.
-That includes an "amendment" written inside an evidence note. Leave the finding `open`, and say in
-the fix summary that the bound is unmet and why. The pipeline's convergence check then escalates to
-a human, who may amend the criterion with `approved by <name>`. On task.234 a qa-fix cycle rewrote
+criterion** (task.248, obs #139). A criterion's text is outside the sections above. That includes
+an "amendment" written inside an evidence note. Leave the finding `open`, and say in the fix summary
+that the bound is unmet and why. A person may then amend the criterion with `approved by <name>`
+(the pipeline escalates on its own only for a HIGH finding). On task.234 a qa-fix cycle rewrote
 criterion #5 to fit what it could deliver. Five QA gates and 5c passed it, and only the DoD caught it.
 
 **A criterion you tick gets its evidence on an indented line under it, never on the criterion's own
@@ -1147,42 +1166,13 @@ change. A new indented line under an unchanged criterion (`appended`) passes, an
 carrying a new `approved by <name>`. An unapproved `reworded`, `added` or `removed` criterion stops
 the run: move the text to a continuation line, or restore the criterion, then run the block again.
 
+The script reads the change with `references/criteria-drift.js`, and the `HEAD` copy's section with
+`references/criteria-section.js`.
+
 ```bash
 STORY_FILE="{story-or-task-file}"
 case "$STORY_FILE" in ''|*'{'*) echo "HALT: substitute STORY_FILE before running this block"; exit 1 ;; esac
-DRIFT_JS=.agents/skills/qa-fix/references/criteria-drift.js
-[ -f "$DRIFT_JS" ] || { echo "HALT: $DRIFT_JS not found"; exit 1; }
-rc=0
-OUT=$(command node "$DRIFT_JS" --doc "$STORY_FILE" --base HEAD --json) || rc=$?
-case $rc in
-  0) rc=0
-     BAD=$(printf '%s' "$OUT" | command node -e '
-       const r = JSON.parse(require("fs").readFileSync(0, "utf8"));
-       if (!Array.isArray(r.changed)) throw new Error("no changed list");
-       for (const c of r.changed) if (c.kind !== "appended" && !c.approved) console.log(c.id + " " + c.kind);
-     ') || rc=$?
-     [ "$rc" -eq 0 ] || { echo "HALT: the criteria-drift.js answer for $STORY_FILE could not be read (rc $rc)"; exit 1; }
-     [ -z "$BAD" ] \
-       || { echo "criterion evidence shape: move the text to a continuation line, or get it approved:"; printf '%s\n' "$BAD"; exit 1; }
-     echo "criterion evidence shape: ok" ;;
-  1) # no-criteria covers two cases: a document that never had a section (a bug report), and one
-     # whose section this fix removed or renamed. Only HEAD tells them apart, read by the same
-     # section reader the engine uses.
-     DOC_DIR=$(dirname "$STORY_FILE")
-     DOC_NAME=$(basename "$STORY_FILE")
-     HAD=no
-     if git -C "$DOC_DIR" cat-file -e "HEAD:./$DOC_NAME" 2>/dev/null; then
-       HAD=$(git -C "$DOC_DIR" show "HEAD:./$DOC_NAME" | command node -e '
-         const { criteriaSection } = require(require("path").resolve(process.argv[1]));
-         process.stdout.write(criteriaSection(require("fs").readFileSync(0, "utf8")) === null ? "no" : "yes");
-       ' .agents/skills/qa-fix/references/criteria-section.js) \
-         || { echo "HALT: the HEAD version of $STORY_FILE could not be read"; exit 1; }
-     fi
-     [ "$HAD" = no ] \
-       || { echo "criterion evidence shape: the criteria section at HEAD is gone from $STORY_FILE"; exit 1; }
-     echo "criterion evidence shape: no criteria section" ;;
-  *) echo "HALT: criteria-drift.js could not judge $STORY_FILE (rc $rc)"; exit 1 ;;
-esac
+bash .agents/skills/qa-fix/references/criterion-evidence-shape.sh --base HEAD "$STORY_FILE"
 ```
 
 ### Step 6: Do NOT Edit Gate Files

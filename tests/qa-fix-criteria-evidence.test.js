@@ -5,7 +5,8 @@
  *
  * Runs the Step 5a block cut from skills/qa-fix/SKILL.md, in a fixture repository holding a
  * committed work item, under bash and (when present) zsh. `.agents/skills` in the fixture links
- * to this repository's `skills/`, so the block runs the bundled criteria-drift.js.
+ * to this repository's `skills/`, so the block runs the bundled criterion-evidence-shape.sh and,
+ * through it, criteria-drift.js.
  */
 
 const test = require("node:test");
@@ -15,7 +16,7 @@ const path = require("node:path");
 
 const ROOT = path.resolve(__dirname, "..");
 const DOC = "docs/tasks/task.9.fx/task.9.fx.md";
-const ANCHOR = "DRIFT_JS=.agents/skills/qa-fix/references/criteria-drift.js";
+const ANCHOR = "criterion-evidence-shape.sh --base";
 
 const BASE = `---
 type: task
@@ -158,6 +159,32 @@ test("Step 5a judges each edit shape", async (t) => {
           path.join(ROOT, "skills"),
           path.join(fx.work, ".agents", "skills"),
         );
+        const r = h.run(shell, block, { cwd: fx.work });
+        assert.equal(r.status, 1, r.stdout + r.stderr);
+        assert.match(r.stdout, /HALT: criteria-drift\.js could not judge/);
+      } finally {
+        h.cleanup(fx.dir);
+      }
+    });
+  }
+});
+
+// Node exits 1 when it crashes, the same status as `no-criteria`.
+test("Step 5a halts on an engine that crashes, not reads it as no criteria", async (t) => {
+  const { h, block } = await harness();
+  for (const shell of h.SHELLS) {
+    await t.test(`[${shell}]`, () => {
+      const fx = h.fixtureRepo();
+      try {
+        const refs = path.join(fx.work, ".agents/skills/qa-fix/references");
+        fs.cpSync(path.join(ROOT, "skills/qa-fix/references"), refs, {
+          recursive: true,
+        });
+        fs.writeFileSync(
+          path.join(refs, "criteria-drift.js"),
+          'throw new Error("crashed");\n',
+        );
+        h.write(fx.work, DOC, "# Bug 9\n\n## Summary\n\nboom\n");
         const r = h.run(shell, block, { cwd: fx.work });
         assert.equal(r.status, 1, r.stdout + r.stderr);
         assert.match(r.stdout, /HALT: criteria-drift\.js could not judge/);

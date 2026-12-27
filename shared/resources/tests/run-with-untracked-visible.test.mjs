@@ -162,6 +162,32 @@ for (const sh of SHELLS) {
     });
   });
 
+  test(`[${sh}] a reset that fails is reported, and a passing command does not exit 0`, () => {
+    for (const [command, expected] of [
+      ["touch .git/index.lock", 3],
+      ["bash -c 'touch .git/index.lock; exit 5'", 5],
+    ]) {
+      withRepo((fx) => {
+        const r = wrapped(sh, fx, command);
+        assert.equal(r.status, expected, r.stderr);
+        assert.match(r.stderr, /they are still staged/);
+        assert.ok(r.stderr.includes(QA), r.stderr);
+      });
+    }
+  });
+
+  test(`[${sh}] an intent-to-add file has its content during the run, and is intent-to-add after it`, () => {
+    withRepo((fx) => {
+      git(fx.work, "add", "-N", "--", BUG);
+      const before = status(fx.work);
+      assert.ok(before.includes(` A ${BUG}`), before.join(" | "));
+      const r = wrapped(sh, fx, `git show ${quote(`:${BUG}`)}`);
+      assert.equal(r.status, 0, r.stderr);
+      assert.match(r.stdout, /## What happened/);
+      assert.deepEqual(status(fx.work), before);
+    });
+  });
+
   test(`[${sh}] a directory outside the repository, or no command, exits 2`, () => {
     withRepo((fx) => {
       const marker = "git ls-files";

@@ -990,6 +990,8 @@ Invoke the `/qa-fix` skill with the path to the most recent **gate file** (the `
 **On a re-entry after a Loop Escalation that the user resolved by choosing a recommended step**, pass
 that step's text in the `/qa-fix` invocation as `Approved option: {text, verbatim}`. qa-fix builds
 what the text says and checks its diff against it, clause by clause (qa-fix Step 2a, obs #208).
+When the user picks the step, record its text verbatim in the Decisions Log; this re-entry reads it
+from there.
 
 **A qa-fix record is an H4 under its cycle's H3 — never a second H3 and never a suffix on the cycle's
 heading (obs #92).** When this cycle's fix result goes into QA Iteration History, write it as
