@@ -96,13 +96,13 @@ Every name below was grepped on develop at `7a6a97d2b`.
 - **The read-back already decides, and already re-derives two finalise rules.**
   `shared/resources/qa-read-back.js:208` (`function answerProblems`) re-runs
   `probe-boundary-signals.mjs` and `criteria-drift.js` and halts on a gate that does not answer them.
-  `qa-read-back.js:543` calls it once per run. qa-task Step 12b (`skills/qa-task/SKILL.md:1856`) and
+  `qa-read-back.js:543` calls it once per run. qa-task Step 12b (`skills/qa-task/SKILL.md:1850`) and
   qa-story item 3e (`skills/qa-story/SKILL.md:2406`) call the script. Nothing in it reads a
   per-criterion grade.
 - **The gate has no per-criterion block.** The qa-task gate schema carries `criteria_drift:`
-  (`skills/qa-task/SKILL.md:1458`), and qa-story's carries the same (`skills/qa-story/SKILL.md:2158`).
+  (`skills/qa-task/SKILL.md:1452`), and qa-story's carries the same (`skills/qa-story/SKILL.md:2158`).
   Criterion grades live only in the QA report's free-form tables (`## Success Criteria Verification`,
-  `skills/qa-task/SKILL.md:1611`). Obs #221 measured the gap with
+  `skills/qa-task/SKILL.md:1605`). Obs #221 measured the gap with
   `grep -nE '^\| *#?12 ' task.335.qa.[1-4].*.md`, which returned no matches.
 - **The criteria reader.** `shared/resources/criteria-section.js:100` (`function readCriteriaEntries`)
   returns the criteria in document order: top-level checkboxes for tasks, numbered items for stories.
@@ -602,6 +602,7 @@ One medium: the set flag misses a parity criterion worded "matches the dry run" 
 | 2026-12-26 |         | QA gate PASS (100/100) — cycle 5, 2 low notes | qa-task |
 | 2026-12-27 |         | Review findings PC-1 and PC-2 fixed: per-run uptime and set-flag command recorded, 1 iteration | qa-fix |
 | 2026-12-27 |         | QA gate CONCERNS (90/100) — cycle 6, 3 findings | qa-task |
+| 2026-12-27 |         | QA cycle 6 findings fixed — 3 findings, 1 iteration | qa-fix |
 <!-- change-log-end -->
 
 ---
@@ -648,7 +649,12 @@ One medium: the set flag misses a parity criterion worded "matches the dry run" 
   reason file by work item and removes it, and Step 6 renders by the check's exit status.
 - **Set flag, measured**: 64 of 220 criteria in tasks 353–372 (whole criterion text). Definition:
   `SET_SIGNAL` in `criteria-grades.js` over `readCriteriaEntries` of each task's own document. The
-  command and its output are in the cycle-5 QA report's addendum.
+  command and its output are in the cycle-5 QA report's addendum. After QA cycle 6 the words "match"
+  and "matches" were added to the pattern; the count is unchanged.
+- **Set flag, known limit**: the flag reads a fixed word list (`every`, `each`, `all`, `any`, `agree`,
+  `agrees`, `match`, `matches`, `parity`). A set or parity worded another way ("matched", "matching",
+  "agreed", "identical to", "same as") is not flagged, so only `qa-task`'s member-by-member rule
+  covers it.
 - **Mutations** (each on a scratch copy; test that went red):
   M1 coverage loop → "a missing index is named"; M2 empty `test_citation` → "a behaviour PASS with an
   empty test_citation"; M3 member status → "7 of 10 members PASS"; M4 citation resolve → "untracked

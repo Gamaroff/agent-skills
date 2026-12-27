@@ -36,7 +36,8 @@ const STATUSES = Object.freeze(["PASS", "FAIL", "UNVERIFIED", "DEFERRED-CI"]);
 
 // Flags a criterion over a set, or a parity of two modes. The flag asks for a
 // member list or a stated reason there is no set; it never grades.
-const SET_SIGNAL = /\b(every|each|all|any)\b|\bagrees?\b|\bparity\b/i;
+const SET_SIGNAL =
+  /\b(every|each|all|any)\b|\bagrees?\b|\bmatch(?:es)?\b|\bparity\b/i;
 
 const CITATION = /^(.+?):(\d+)(?:-(\d+))?$/;
 const NOT_APPLICABLE = /^NOT_APPLICABLE:/;

@@ -238,10 +238,19 @@ test("a flagged PASS needs members or a set_reason", () => {
 // Controls the observations never name (obs #176).
 test("a parity criterion with no flag name is still flagged", () => {
   has(
-    run({
-      criteria: crit("The live output matches, and agrees with, the dry run."),
-    }),
+    run({ criteria: crit("The live output matches the dry run.") }),
+    /says "matches"/,
+  );
+  has(
+    run({ criteria: crit("The live output agrees with the dry run.") }),
     /says "agrees"/,
+  );
+});
+
+test("a criterion with no set or parity word is not flagged", () => {
+  assert.deepEqual(
+    run({ criteria: crit("The live output is printed after the dry run.") }),
+    [],
   );
 });
 

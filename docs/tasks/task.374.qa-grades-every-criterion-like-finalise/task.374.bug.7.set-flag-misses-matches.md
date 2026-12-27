@@ -4,7 +4,7 @@
 **Bug ID**: TASK-374-BUG-7
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: New
+**Status**: Ready for QA
 **Found By**: QA Engineer (code review, reproduced by QA)
 **Date Found**: 2026-12-27
 
@@ -40,8 +40,30 @@ QA can grade such a criterion PASS with no members, which is the gap observation
 
 Flag the word "match" or "matches", test the bare sentence, and re-record the flag's definition and count.
 
+## Developer Fix Cycle
+
+### Iteration 1
+
+**Date**: 2026-12-27
+
+**Root Cause**: `SET_SIGNAL` listed "agrees" and "parity" but not "match", and the control test's
+input held "agrees" too, so it passed without testing the wording the task names.
+
+**Fix Description**: added "match" and "matches" to `SET_SIGNAL`.
+
+**Files Modified**:
+
+- `shared/resources/criteria-grades.js` (and its bundled copies)
+- `shared/resources/tests/criteria-grades.test.mjs`
+
+**Testing**: the test now grades the bare sentence, and a sentence with no set word must stay
+unflagged. With the new word removed, "a parity criterion with no flag name is still flagged" goes
+red.
+
 ## Status History
 
 | Date | Status | Changed By | Notes |
 | --- | --- | --- | --- |
 | 2026-12-27 | New | qa-task | Found in QA cycle 6 |
+| 2026-12-27 | In Progress | qa-fix | Investigation started |
+| 2026-12-27 | Ready for QA | qa-fix | Fix implemented |
