@@ -184,7 +184,7 @@ _Track each QA review/fix cycle._
 
 **Waiting for**: one of these.
 
-1. Approve this wording (recommended): "A criterion conflict stays open and is reported on the PR. A HIGH one reaches a person through the convergence check. A MEDIUM one can keep the loop running until the loop limit escalates. A LOW one on a PASS gate is carried to Deferred Work, so a person sees it only there and in the PR comment." Apply it to lines 56, 84 and 97 of the work item and to Step 2b of `skills/qa-fix/SKILL.md`.
+1. Approve this wording (recommended): "A criterion conflict is not fixed. It stays open and is listed in the fix summary on the PR. Only a HIGH one counts towards the convergence check. A lower one does not escalate on its own: a person sees it when the loop halts, or, when a loop exit carries it, under Deferred Work." The approval also lets qa-fix edit the sections PC-1, PC-4 and PC-5 name (§2 Benefits, §3 Target Architecture and its seeded-remedies list, the Files Summary), which its Step 5 list does not cover. Apply the wording there and in Step 2b of `skills/qa-fix/SKILL.md`, and pass it to qa-fix as `Approved option:` with `gate=` gate 4 and `pr_review=` review 1.
 2. Give an open conflict its own route to a person. This widens the task's Scope.
 3. Stop and leave PR #1103 unmerged.
 
