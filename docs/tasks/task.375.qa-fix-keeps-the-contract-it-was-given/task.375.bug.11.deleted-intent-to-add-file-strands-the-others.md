@@ -4,7 +4,7 @@
 **Bug ID**: TASK-375-BUG-11
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer (diff code review, reproduced by QA)
 **Date Found**: 2026-12-28
 
@@ -72,3 +72,4 @@ file, run from a subdirectory). Each of six mutants of the changed lines turns o
 | ---------- | ------ | ---------- | --------------- |
 | 2026-12-28 | New    | QA         | Filed by gate 3 |
 | 2026-12-28 | Ready for QA | qa-fix | Fix implemented |
+| 2026-12-28 | Closed | qa-task | Verified by task.375.qa.4.qa-fix-keeps-the-contract-it-was-given.md |
