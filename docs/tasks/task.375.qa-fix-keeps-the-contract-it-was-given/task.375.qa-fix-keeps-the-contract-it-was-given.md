@@ -5,7 +5,7 @@ type: task
 description: "qa-fix checks each finding against the success criteria before it fixes, builds an approved option as worded, narrows a claim everywhere it is stated, writes criterion evidence on a continuation line, and makes the cycle's QA artifacts visible to its own fast gate without leaving them staged."
 tags: [qa-fix, observation, qa-loop, criteria-drift]
 category: refactoring
-status: ready-for-development
+status: ready-for-review
 priority: Medium
 created: 2026-12-15
 updated: 2026-12-27
@@ -17,7 +17,7 @@ github_issue: 1092
 
 # Technical Task: qa-fix keeps the contract it was given
 
-**Status:** Ready for Development
+**Status:** Ready for Review
 **Review**: ✅ All review recommendations from `task.375.review.1.qa-fix-keeps-the-contract-it-was-given.md` implemented 2026-12-27
 **GitHub Issue**: [#1092](https://github.com/Gamaroff/agent-skills/issues/1092)
 
@@ -143,10 +143,10 @@ None. The API is stable. qa-fix gains steps and one refusal (Step 5a). The refus
 **Files**: `shared/resources/run-with-untracked-visible.sh`, `shared/resources/tests/run-with-untracked-visible.test.mjs`, `skills/qa-fix/SKILL.md` (Step 4)
 **Dependencies**: none
 
-- [ ] Write the script: NUL-delimited listing of untracked files under `<dir>`, `git add --` (not `-N`) on exactly those, `trap` that resets exactly those on EXIT, INT and TERM, and exit with the command's status
-- [ ] Refuse a `<dir>` outside the repository or not on disk (exit 2), and a missing `--` or empty command (exit 2)
-- [ ] Write the test (Testing Strategy § Unit Tests)
-- [ ] Add the Step 4 paragraph and a block **after** the existing guard block that runs the project gate through the script with `dirname "$STORY_FILE"`
+- [x] Write the script: NUL-delimited listing of untracked files under `<dir>`, `git add --` (not `-N`) on exactly those, `trap` that resets exactly those on EXIT, INT and TERM, and exit with the command's status
+- [x] Refuse a `<dir>` outside the repository or not on disk (exit 2), and a missing `--` or empty command (exit 2)
+- [x] Write the test (Testing Strategy § Unit Tests)
+- [x] Add the Step 4 paragraph and a block **after** the existing guard block that runs the project gate through the script with `dirname "$STORY_FILE"`
 
 ### Phase 2: Criteria check and re-read (obs #195)
 
@@ -154,9 +154,9 @@ None. The API is stable. qa-fix gains steps and one refusal (Step 5a). The refus
 **Files**: `skills/qa-fix/SKILL.md` (new Step 2b, Step 3 exit, Step 7 template)
 **Dependencies**: none
 
-- [ ] Add Step 2b with the two conflict triggers (wording a criterion names; behaviour a criterion describes), the disposition (`open`, reported, not fixed), and the task.328 and task.335 incidents
-- [ ] Add the post-fix re-read: list every criterion whose subject the diff touches, and either revert or record a stale one as a criterion conflict
-- [ ] Add the `Criterion conflict:` line to the Step 7 fix-summary template
+- [x] Add Step 2b with the two conflict triggers (wording a criterion names; behaviour a criterion describes), the disposition (`open`, reported, not fixed), and the task.328 and task.335 incidents
+- [x] Add the post-fix re-read: list every criterion whose subject the diff touches, and either revert or record a stale one as a criterion conflict
+- [x] Add the `Criterion conflict:` line to the Step 7 fix-summary template
 
 ### Phase 3: Approved option word for word (obs #208)
 
@@ -164,10 +164,10 @@ None. The API is stable. qa-fix gains steps and one refusal (Step 5a). The refus
 **Files**: `skills/qa-fix/SKILL.md` (Step 2a), `shared/resources/develop-pipeline-step-5-6-qa-loop.md` (§ Invoke qa-fix)
 **Dependencies**: none
 
-- [ ] Step 2a: copy the approved option's text into an `Approved option:` block in the fix plan, unedited
-- [ ] Before Step 4: mark each clause `built` or `not built — {why}` against the diff, and report every `not built`
-- [ ] QA loop § Invoke qa-fix: on a re-entry after an escalation resolved by choosing an option, pass the option's text verbatim
-- [ ] Add the `Approved option:` slot to the Step 7 template
+- [x] Step 2a: copy the approved option's text into an `Approved option:` block in the fix plan, unedited
+- [x] Before Step 4: mark each clause `built` or `not built — {why}` against the diff, and report every `not built`
+- [x] QA loop § Invoke qa-fix: on a re-entry after an escalation resolved by choosing an option, pass the option's text verbatim
+- [x] Add the `Approved option:` slot to the Step 7 template
 
 ### Phase 4: Narrowing edit list (obs #216)
 
@@ -175,9 +175,9 @@ None. The API is stable. qa-fix gains steps and one refusal (Step 5a). The refus
 **Files**: `skills/qa-fix/SKILL.md` (Step 2.6 and Step 5)
 **Dependencies**: Phase 3 (an approved narrowing is an `Approved option:`)
 
-- [ ] Add the edit-list rule: grep the work item, `CHANGELOG.md` and any named runbook for the old promise's key phrase, update each hit in the same cycle, and list each `path:line` under `Narrowed claim:`
-- [ ] Add Overview's Expected outcome and § Scope to Step 5's authorised list, limited to carrying an approved narrowing, and restate that a criterion edit needs `approved by <name>`
-- [ ] Point Step 2.6's **Scope the claim** and **Narrow the contract** rows at the rule when the move changes what the work item promises
+- [x] Add the edit-list rule: grep the work item, `CHANGELOG.md` and any named runbook for the old promise's key phrase, update each hit in the same cycle, and list each `path:line` under `Narrowed claim:`
+- [x] Add Overview's Expected outcome and § Scope to Step 5's authorised list, limited to carrying an approved narrowing, and restate that a criterion edit needs `approved by <name>`
+- [x] Point Step 2.6's **Scope the claim** and **Narrow the contract** rows at the rule when the move changes what the work item promises
 
 ### Phase 5: Evidence shape and drift self-check (obs #252)
 
@@ -185,10 +185,10 @@ None. The API is stable. qa-fix gains steps and one refusal (Step 5a). The refus
 **Files**: `skills/qa-fix/SKILL.md` (Step 5, new Step 5a), `skills/qa-fix/references/criteria-drift.js` (bundled), `tests/qa-fix-criteria-evidence.test.js`
 **Dependencies**: Phase 4 (an approved rewording must pass the check)
 
-- [ ] Step 5: state the tick-and-continuation-line shape, citing obs #252 and the 5c carry's rule
-- [ ] Add `#### Step 5a: Criterion evidence shape` with the drift block against `HEAD`, refusing an unapproved `reworded`, `added` or `removed`, and treating exit 2 as a refusal
-- [ ] Run `npm run bundle` (all skills: the QA loop document is also bundled into the develop skills) and commit the generated `references/` copies
-- [ ] Write the test (Testing Strategy § Unit Tests)
+- [x] Step 5: state the tick-and-continuation-line shape, citing obs #252 and the 5c carry's rule
+- [x] Add `#### Step 5a: Criterion evidence shape` with the drift block against `HEAD`, refusing an unapproved `reworded`, `added` or `removed`, and treating exit 2 as a refusal
+- [x] Run `npm run bundle` (all skills: the QA loop document is also bundled into the develop skills) and commit the generated `references/` copies
+- [x] Write the test (Testing Strategy § Unit Tests)
 
 ### Phase 6: Records and validation
 
@@ -196,8 +196,8 @@ None. The API is stable. qa-fix gains steps and one refusal (Step 5a). The refus
 **Files**: `CHANGELOG.md`
 **Dependencies**: Phases 1–5
 
-- [ ] Add the `CHANGELOG.md` entry under `[Unreleased]`
-- [ ] Run `npm run validate -- skills/qa-fix/`, `npm run bundle:check`, ShellCheck on the new script, `npm run format:check` and the suite on the LAN server (`npm run test:remote`)
+- [x] Add the `CHANGELOG.md` entry under `[Unreleased]`
+- [x] Run `npm run validate -- skills/qa-fix/`, `npm run bundle:check`, ShellCheck on the new script, `npm run format:check` and the suite on the LAN server (`npm run test:remote`)
 
 ---
 
@@ -426,6 +426,7 @@ None.
 | 2026-12-15 | 1.0     | Initial draft — cut from observations #184, #195, #208, #216, #252 | create-task |
 | 2026-12-27 | 1.1     | Review passed (9/10): Step 5a no longer passes a removed criteria section; criteria split into text and record kinds; unprovable criteria rescoped; empty-list reset test added; bundle step widened | review-task |
 | 2026-12-27 |         | Status → ready-for-development | review-task |
+| 2026-12-27 |         | Implemented: five qa-fix rules, the gate wrapper and the Step 5a check; status → ready-for-review | develop |
 <!-- change-log-end -->
 
 ---
@@ -433,22 +434,34 @@ None.
 ## Progress Tracking
 
 ### Phase 1: Index-visible gate script
-- [ ] Script, test, Step 4 block
+- [x] Script, test, Step 4 block
 
 ### Phase 2: Criteria check and re-read
-- [ ] Step 2b, post-fix re-read, template slot
+- [x] Step 2b, post-fix re-read, template slot
 
 ### Phase 3: Approved option word for word
-- [ ] Step 2a, diff check, QA loop paragraph, template slot
+- [x] Step 2a, diff check, QA loop paragraph, template slot
 
 ### Phase 4: Narrowing edit list
-- [ ] Edit-list rule, authorised sections, Step 2.6 pointers
+- [x] Edit-list rule, authorised sections, Step 2.6 pointers
 
 ### Phase 5: Evidence shape and drift self-check
-- [ ] Step 5 rule, Step 5a block, bundle, test
+- [x] Step 5 rule, Step 5a block, bundle, test
 
 ### Phase 6: Records and validation
-- [ ] CHANGELOG, validate, bundle:check, test:remote
+- [x] CHANGELOG, validate, bundle:check, test:remote
+
+### Implementation Summary
+
+Completed 2026-12-27.
+
+**Approach.** Two rules are mechanical and have behavioural tests: the gate wrapper (`shared/resources/run-with-untracked-visible.sh`) and the Step 5a criterion check. Three are prose in `skills/qa-fix/SKILL.md` (Steps 2a, 2b and 3), held by text checks and by the replays the QA report records.
+
+**Departures from the plan.** Step 5a's `no-criteria` answer is checked against `HEAD` with the engine's own section reader, `criteria-section.js`, not a heading pattern. Step 4's block takes the story file and the gate command as substituted inputs and refuses them unfilled. Step 5a sits at the end of Step 5.
+
+**Testing results.** `npm run test:remote`: 10,110 tests, 10,107 pass, 0 fail. ShellCheck, `format:check`, `bundle:check` and skill validation pass. All nine mutations in the Testing Strategy turn their test red.
+
+**Deferred work.** None. The two items under Future Improvements were out of scope from the start.
 
 ---
 
@@ -481,7 +494,7 @@ None.
 
 ---
 
-**Status:** Ready for Development
+**Status:** Ready for Review
 
 **Next Steps**:
 1. Implement according to implementation plan (`/develop-task`)
