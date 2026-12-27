@@ -649,13 +649,14 @@ Bug 7 is fixed. Three low review findings, none gating. CI had not finished on t
   all the text after `#`; a table row that gives no entry halts the check; finalise Step 3c keys its
   reason file by work item and removes it, and Step 6 renders by the check's exit status.
 - **Set flag, measured**: 64 of 220 criteria in tasks 353–372 (whole criterion text). Definition:
-  `SET_SIGNAL` in `criteria-grades.js` over `readCriteriaEntries` of each task's own document. The
-  command and its output are in the cycle-5 QA report's addendum. After QA cycle 6 the words "match"
-  and "matches" were added to the pattern; the count is unchanged.
+  `SET_SIGNAL` in `criteria-grades.js` over `readCriteriaEntries` of each task's own document. QA
+  cycle 6 added "match" and "matches" to the pattern; the count is unchanged. The final pattern,
+  command and output are in the
+  [cycle-7 QA report](./task.374.qa.7.qa-grades-every-criterion-like-finalise.md).
 - **Set flag, known limit**: the flag reads a fixed word list (`every`, `each`, `all`, `any`, `agree`,
   `agrees`, `match`, `matches`, `parity`). A set or parity worded another way ("matched", "matching",
-  "agreed", "identical to", "same as") is not flagged, so only `qa-task`'s member-by-member rule
-  covers it.
+  "agreed", "identical to", "same as") is not flagged, so only the member-by-member rule in
+  `qa-task` and `qa-story` covers it.
 - **Mutations** (each on a scratch copy; test that went red):
   M1 coverage loop → "a missing index is named"; M2 empty `test_citation` → "a behaviour PASS with an
   empty test_citation"; M3 member status → "7 of 10 members PASS"; M4 citation resolve → "untracked
