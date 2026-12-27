@@ -17,10 +17,14 @@
 # An intent-to-add file (`git add -N`) is staged the same way, because its index
 # blob is empty, and is put back as intent-to-add.
 #
+# A killed run (SIGKILL) cannot restore anything. So the names are recorded in the
+# git directory BEFORE they are staged, and the next run returns what a dead run
+# left: only a recorded file that is still staged as new, each one named.
+#
 # Exit: the command's own status; 2 = usage, or <dir> could not be listed
 # (missing, or outside the repository), and the command did not run; 3 = the
 # command succeeded but its files could not be returned and are still staged
-# (their names are printed).
+# (their names are printed, and the next run tries again).
 set -u
 
 [ $# -ge 3 ] && [ "$2" = "--" ] \
@@ -28,45 +32,89 @@ set -u
 DIR=$1
 shift 2
 [ -d "$DIR" ] || { echo "run-with-untracked-visible: not a directory: $DIR" >&2; exit 2; }
+TOP=$(git rev-parse --show-toplevel) \
+  || { echo "run-with-untracked-visible: not inside a git work tree" >&2; exit 2; }
+GITDIR=$(git rev-parse --absolute-git-dir) \
+  || { echo "run-with-untracked-visible: cannot find the git directory" >&2; exit 2; }
+# One record per running wrapper, named by its process id. Paths in it are relative to $TOP,
+# NUL-delimited: `new` = untracked before the run, `ita` = intent-to-add before the run.
+RECORDS=$GITDIR/run-with-untracked-visible
 
-LIST=$(mktemp) || exit 2
-ITA=$(mktemp) || { rm -f "$LIST"; exit 2; }
-# The `-s` guards are load-bearing: `git reset -q --` with no paths resets the
-# whole index, and would unstage work this script never staged.
+# Return a record's files to what they were, then drop the record. The `-s` guards are
+# load-bearing: `git reset -q --` with no paths resets the whole index, and would unstage
+# work this script never staged.
+unstage() {
+  local ok=1
+  if [ -s "$1/new" ]; then
+    xargs -0 git -C "$TOP" --literal-pathspecs reset -q -- < "$1/new" || ok=0
+  fi
+  if [ -s "$1/ita" ]; then
+    { xargs -0 git -C "$TOP" --literal-pathspecs reset -q -- < "$1/ita" \
+      && xargs -0 git -C "$TOP" --literal-pathspecs add -N -- < "$1/ita"; } || ok=0
+  fi
+  [ "$ok" -eq 1 ] || return 1
+  rm -f "$1/new" "$1/ita"
+  rmdir "$1" 2>/dev/null
+  return 0
+}
+
+# A record whose process is gone was left by a killed run. Keep only the names still staged
+# as new: a file committed since, or unstaged by hand, is not this script's to touch.
+recover() {
+  local rec pid kind p to
+  for rec in "$RECORDS"/*; do
+    [ -d "$rec" ] || continue
+    pid=${rec##*/}
+    [ "$pid" != "$$" ] && kill -0 "$pid" 2>/dev/null && continue
+    : > "$rec/keep.new"
+    : > "$rec/keep.ita"
+    for kind in new ita; do
+      [ -f "$rec/$kind" ] || continue
+      while IFS= read -r -d '' p; do
+        git -C "$TOP" --literal-pathspecs diff --cached --quiet --no-renames --diff-filter=A -- "$p" \
+          && continue
+        to=$kind
+        # A file deleted since cannot be made intent-to-add again; unstaging it is all there is.
+        [ -e "$TOP/$p" ] || [ -L "$TOP/$p" ] || to=new
+        printf '%s\0' "$p" >> "$rec/keep.$to"
+        echo "run-with-untracked-visible: returning a file a killed run left staged: $p" >&2
+      done < "$rec/$kind"
+    done
+    mv -f "$rec/keep.new" "$rec/new"
+    mv -f "$rec/keep.ita" "$rec/ita"
+    unstage "$rec" \
+      || echo "run-with-untracked-visible: could not return a killed run's files; see $rec" >&2
+  done
+}
+recover
+
+REC=$RECORDS/$$
+mkdir -p "$REC" \
+  || { echo "run-with-untracked-visible: cannot write $REC" >&2; exit 2; }
 restore() {
   rc=$?
-  failed=""
-  if [ -s "$LIST" ]; then
-    xargs -0 git --literal-pathspecs reset -q -- < "$LIST" || failed=1
-  fi
-  if [ -s "$ITA" ]; then
-    { xargs -0 git --literal-pathspecs reset -q -- < "$ITA" \
-      && xargs -0 git --literal-pathspecs add -N -- < "$ITA"; } || failed=1
-  fi
-  if [ -n "$failed" ]; then
+  if ! unstage "$REC"; then
     echo "run-with-untracked-visible: could not return these files; they are still staged:" >&2
-    cat "$LIST" "$ITA" | tr '\0' '\n' >&2
+    cat "$REC/new" "$REC/ita" | tr '\0' '\n' >&2
     [ "$rc" -ne 0 ] || rc=3
   fi
-  rm -f "$LIST" "$ITA"
+  rmdir "$RECORDS" 2>/dev/null
   exit "$rc"
 }
 trap restore EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-git ls-files --others --exclude-standard -z -- "$DIR" > "$LIST" \
-  || { echo "run-with-untracked-visible: could not list untracked files under $DIR" >&2; exit 2; }
+git ls-files --others --exclude-standard --full-name -z -- "$DIR" > "$REC/new" \
+  || { : > "$REC/new"; echo "run-with-untracked-visible: could not list untracked files under $DIR" >&2; exit 2; }
 # Listed before the `add` below, which would turn them into ordinary staged files.
-git -C "$DIR" diff --no-renames --diff-filter=A --name-only --relative -z \
-  | while IFS= read -r -d '' f; do printf '%s\0' "$DIR/$f"; done > "$ITA"
-[ "${PIPESTATUS[0]}" -eq 0 ] \
-  || { : > "$ITA"; echo "run-with-untracked-visible: could not list intent-to-add files under $DIR" >&2; exit 2; }
-if [ -s "$LIST" ]; then
-  xargs -0 git --literal-pathspecs add -- < "$LIST" || exit 2
+git -C "$DIR" -c diff.relative=false diff --no-renames --diff-filter=A --name-only -z -- . > "$REC/ita" \
+  || { : > "$REC/ita"; echo "run-with-untracked-visible: could not list intent-to-add files under $DIR" >&2; exit 2; }
+if [ -s "$REC/new" ]; then
+  xargs -0 git -C "$TOP" --literal-pathspecs add -- < "$REC/new" || exit 2
 fi
-if [ -s "$ITA" ]; then
-  xargs -0 git --literal-pathspecs add -- < "$ITA" || exit 2
+if [ -s "$REC/ita" ]; then
+  xargs -0 git -C "$TOP" --literal-pathspecs add -- < "$REC/ita" || exit 2
 fi
 
 "$@"

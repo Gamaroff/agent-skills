@@ -32,6 +32,9 @@ const OUTSIDE = "docs/other.md";
 const ARTIFACTS = [PROBE, BUG, QA].sort();
 
 const quote = (s) => `'${s.replace(/'/g, `'\\''`)}'`;
+// SIGKILL the wrapper from inside its command. The trailing `exit` keeps the calling shell from
+// replacing itself with the wrapper, which would kill the shell under test instead.
+const KILL_WRAPPER = "bash -c 'kill -9 $PPID'; exit $?";
 
 function withRepo(fn) {
   const fx = fixtureRepo();
@@ -185,6 +188,54 @@ for (const sh of SHELLS) {
       assert.equal(r.status, 0, r.stderr);
       assert.match(r.stdout, /## What happened/);
       assert.deepEqual(status(fx.work), before);
+    });
+  });
+
+  // SIGKILL runs no trap, so only the next run can return the files (task.375, bug 8).
+  test(`[${sh}] the next run returns what a killed run left staged`, () => {
+    withRepo((fx) => {
+      git(fx.work, "add", "-N", "--", BUG);
+      const before = status(fx.work);
+      const killed = wrapped(sh, fx, KILL_WRAPPER);
+      assert.equal(killed.status, 137, killed.stderr);
+      assert.ok(
+        status(fx.work).includes(`A  ${QA}`),
+        "calibration: the killed run leaves it staged",
+      );
+      // Staged by hand, and on no record: the recovery must leave it alone.
+      write(fx.work, OUTSIDE, "other\n");
+      git(fx.work, "add", "--", OUTSIDE);
+      const r = wrapped(sh, fx, "true");
+      assert.equal(r.status, 0, r.stderr);
+      assert.ok(r.stderr.includes(QA), r.stderr);
+      assert.deepEqual(status(fx.work), [...before, `A  ${OUTSIDE}`].sort());
+    });
+  });
+
+  test(`[${sh}] a killed run's file that was committed since keeps its staged edit`, () => {
+    withRepo((fx) => {
+      wrapped(sh, fx, KILL_WRAPPER);
+      git(fx.work, "commit", "-q", "-m", "keep the artifacts");
+      write(fx.work, QA, "# QA 1\n\nedited\n");
+      git(fx.work, "add", "--", QA);
+      const r = wrapped(sh, fx, "true");
+      assert.equal(r.status, 0, r.stderr);
+      assert.deepEqual(status(fx.work), [`M  ${QA}`]);
+    });
+  });
+
+  test(`[${sh}] a running wrapper's record is not taken for a killed one`, () => {
+    withRepo((fx) => {
+      // The inner run sees the outer one alive: its files stay staged until the outer one ends.
+      const inner = `bash ${quote(SCRIPT)} ${quote(DIR)} -- true`;
+      const r = wrapped(
+        sh,
+        fx,
+        `bash -c ${quote(`${inner} && git diff --cached --name-only`)}`,
+      );
+      assert.equal(r.status, 0, r.stderr);
+      assert.deepEqual(lines(r.stdout), ARTIFACTS);
+      assert.deepEqual(status(fx.work), allUntracked());
     });
   });
 

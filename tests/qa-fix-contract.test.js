@@ -64,6 +64,7 @@ test("the QA loop passes the approved text to qa-fix on a re-entry", () => {
   const s = between(LOOP, "#### Invoke qa-fix", "#### Third-strike rule");
   assert.match(s, /resolved by choosing a recommended step/);
   assert.match(s, /`Approved option: \{text, verbatim\}`/);
+  assert.match(s, /in reply to the halt\s+or with the resume request/);
 });
 
 test("qa-fix states the narrowing edit list, and Step 5 authorises it for that alone", () => {
@@ -102,6 +103,12 @@ test("the rules agree with each other and say what really happens", () => {
   const b = step2b();
   assert.match(b, /Nor is a fix that makes a failing criterion true/);
   assert.match(b, /counts HIGH findings only/);
+  // An open MEDIUM conflict can still reach the loop limit, and neither place may deny it.
+  assert.match(b, /can keep the loop running until the\s+loop limit escalates/);
+  assert.doesNotMatch(
+    SKILL,
+    /escalates on its own only|not escalate on its\s+own/,
+  );
 });
 
 test("the Step 7 summary has a slot for each contract line", () => {
@@ -160,6 +167,12 @@ test("Step 4's wrapper block keeps the gate command's quoting, and skips an empt
       const r = run(shell, "");
       assert.equal(r.status, 0, r.stdout + r.stderr);
       assert.match(r.stdout, /Gate: skipped \(no gate command\)/);
+    });
+    // A slot repeated in a comment would run the second line outside the wrapper (task.375 gate 2).
+    await t.test(`[${shell}] a two-line gate runs each line once`, () => {
+      const r = run(shell, "echo one\necho two");
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      assert.equal(r.stdout, "one\ntwo\n");
     });
     await t.test(`[${shell}] a failing gate fails the block`, () => {
       assert.equal(run(shell, "exit 4").status, 4);

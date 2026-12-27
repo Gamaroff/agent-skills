@@ -427,17 +427,17 @@ None.
 **Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.375.qa.1.qa-fix-keeps-the-contract-it-was-given.md](./task.375.qa.1.qa-fix-keeps-the-contract-it-was-given.md)
-- **Gate File**: [task.375.gate.1.qa-fix-keeps-the-contract-it-was-given.yml](./task.375.gate.1.qa-fix-keeps-the-contract-it-was-given.yml)
+- **Full Report**: [task.375.qa.2.qa-fix-keeps-the-contract-it-was-given.md](./task.375.qa.2.qa-fix-keeps-the-contract-it-was-given.md)
+- **Gate File**: [task.375.gate.2.qa-fix-keeps-the-contract-it-was-given.yml](./task.375.gate.2.qa-fix-keeps-the-contract-it-was-given.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 10,110
+- **Tests Executed**: 10,125
 - **Phases Verified**: 6/6
 - **Critical Issues**: 0
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: CONCERNS
 
 ### Key Findings
-Seven medium and four low findings, none high. All nine mutations turn their named test red.
+All eleven cycle 1 findings are fixed. Three new medium and two low findings, none high.
 
 <!-- change-log-start -->
 ## Change Log
@@ -450,6 +450,8 @@ Seven medium and four low findings, none high. All nine mutations turn their nam
 | 2026-12-27 |         | Implemented: five qa-fix rules, the gate wrapper and the Step 5a check; status → ready-for-review | develop |
 | 2026-12-27 |         | QA gate CONCERNS (80/100) — 7 medium and 4 low findings | qa-task |
 | 2026-12-27 |         | QA findings fixed — cycle 1, all 11 gate findings and 2 advisory ones, 1 iteration | qa-fix |
+| 2026-12-27 |         | QA gate CONCERNS (80/100) — 3 medium and 2 low findings | qa-task |
+| 2026-12-27 |         | QA findings fixed — cycle 2, all 5 gate findings and 2 advisory ones, 1 iteration | qa-fix |
 <!-- change-log-end -->
 
 ---

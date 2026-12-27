@@ -616,8 +616,9 @@ criterion describes, or a change the user approved (Step 2a).
 **A conflict is not fixed.** Leave the finding `open`, and write
 `Criterion conflict: {finding id} vs criterion {n} — {one sentence}` in the fix summary, which is
 posted on the PR. A person decides it; run interactively, ask them now. In the pipeline, the
-convergence check counts HIGH findings only, so a MEDIUM or LOW conflict does not escalate on its
-own: it stays open on the next gate and in the PR comment. On task.328 a finding asked to ban a
+convergence check counts HIGH findings only, so a MEDIUM or LOW conflict does not trip it: the
+finding stays open on the next gate and in the PR comment, and can keep the loop running until the
+loop limit escalates. On task.328 a finding asked to ban a
 phrase that criterion 4 required; the fix applied the ban and the criterion went false.
 
 ### Step 2.5: Honour the third strike — replace, do not patch again
@@ -744,7 +745,8 @@ Use this summary to ensure fixes follow existing patterns rather than introducin
 **Before leaving Step 3, re-read every criterion the diff touches** (obs #195). List the success or
 acceptance criteria whose subject the diff changed (the files and behaviour each names) and read
 each one against the new code. If a fix made a criterion false or stale, revert that hunk, or leave
-the finding `open` and record it as a `Criterion conflict:` (Step 2b). Never reword the criterion.
+the finding `open` and record it as a `Criterion conflict:` (Step 2b). Never reword the criterion
+yourself; Step 2a says when its text may change.
 On task.335 a fix turned "exactly one" into "at most one", and only a later gate noticed.
 
 ### Step 3.5: Adversarial pass over the fixes themselves
@@ -1036,12 +1038,15 @@ then returns each one to what it was, so the QA loop's step 0 still sees only yo
 into the block; `bash -c` keeps a compound gate (`a && b`) whole inside the wrapper:
 
 The gate command goes into a **single-quoted heredoc**, so its own quotes, `$` and braces reach the
-gate as written. With no gate command (the pipeline's `develop.fastGateCommand` is unset) the block
-says it skipped; record that line in the fix summary.
+gate as written. The gate command is the pipeline's `develop.fastGateCommand`, or, when that is unset,
+the project's own lint and test commands joined with `&&`. Only a project with neither has no gate
+command: the block then says it skipped, and you record that line in the fix summary. Run a long gate
+in the background with a log, so a tool timeout does not kill it. A run that is killed leaves the
+files staged; the next run returns them and names each one.
 
 ```bash
 STORY_FILE="{story-or-task-file}"
-# {gate-command}: the project's gate, e.g. the pipeline's develop.fastGateCommand. Empty when unset.
+# GATE_COMMAND: develop.fastGateCommand, else the project's lint and test commands. Empty: neither.
 IFS= read -r -d '' GATE_COMMAND <<'QA_FIX_GATE_COMMAND_END' || true
 {gate-command}
 QA_FIX_GATE_COMMAND_END
@@ -1095,22 +1100,24 @@ Iterate until:
 - ✅ Overview's Expected outcome and § Scope — only to carry a narrowing the user approved
   (Step 2a), with each edit listed under `Narrowed claim:`
 - ✅ Success / Acceptance Criteria — only a criterion's checkbox tick and the indented evidence
-  line under it (below), never its text
+  line under it (below). Its text changes only as Step 2a says
 
 **A criterion's bound you cannot meet stays an open finding. It is never an edit to the
 criterion** (task.248, obs #139). A criterion's text is outside the sections above. That includes
 an "amendment" written inside an evidence note. Leave the finding `open`, and say in the fix summary
 that the bound is unmet and why. A person may then amend the criterion with `approved by <name>`
-(the pipeline escalates on its own only for a HIGH finding). On task.234 a qa-fix cycle rewrote
+(Step 2b says what the pipeline does with a finding left open). On task.234 a qa-fix cycle rewrote
 criterion #5 to fit what it could deliver. Five QA gates and 5c passed it, and only the DoD caught it.
 
 **A criterion you tick gets its evidence on an indented line under it, never on the criterion's own
 line** (obs #252). `criteria-drift.js` reads a same-line addition as `reworded`, which is an
 unapproved amendment, and finalise fails the criterion for it. On task.369 two parentheticals cost
-the last gate of the budget. The QA loop's 5c carry holds the same rule.
+the last gate of the budget. The QA loop's 5c carry holds the same rule. **Put the evidence after any
+indented lines the criterion already has:** a line inserted above a note reads as `reworded` too.
 
 ```markdown
 - [x] The runner exits 2 on a missing config.
+  Note: the message names the file.
   Evidence: `tests/runner.test.js` "a missing config exits 2"; QA report 4.
 ```
 
@@ -1162,9 +1169,10 @@ the last gate of the budget. The QA loop's 5c carry holds the same rule.
 
 Run this after the Step 5 edits, before reporting the fix. It compares the work item with `HEAD`,
 which is the tree the last QA push left, so only this cycle's edit is judged. A tick is not a
-change. A new indented line under an unchanged criterion (`appended`) passes, and so does a change
-carrying a new `approved by <name>`. An unapproved `reworded`, `added` or `removed` criterion stops
-the run: move the text to a continuation line, or restore the criterion, then run the block again.
+change. A new line after an unchanged criterion's last indented line (`appended`) passes, and so does
+a change carrying a new `approved by <name>`. An unapproved `reworded`, `added` or `removed` criterion
+stops the run: put the text after the criterion's last indented line, or restore the criterion, then
+run the block again.
 
 The script reads the change with `references/criteria-drift.js`, and the `HEAD` copy's section with
 `references/criteria-section.js`.

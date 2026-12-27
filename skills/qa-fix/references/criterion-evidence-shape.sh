@@ -31,7 +31,7 @@ case $rc in
      ') || rc=$?
      [ "$rc" -eq 0 ] || { echo "HALT: the criteria-drift.js answer for $STORY_FILE could not be read (rc $rc)"; exit 1; }
      [ -z "$BAD" ] \
-       || { echo "criterion evidence shape: move the text to a continuation line, or get it approved:"; printf '%s\n' "$BAD"; exit 1; }
+       || { echo "criterion evidence shape: put the text after the criterion's last indented line, or get it approved:"; printf '%s\n' "$BAD"; exit 1; }
      echo "criterion evidence shape: ok" ;;
   1) # Node also exits 1 when it crashes, so the arm is taken on the answer, never on the status.
      REASON=$(printf '%s' "$OUT" | command node -e '

@@ -4,7 +4,7 @@
 **Bug ID**: TASK-375-BUG-2
 **Severity**: MEDIUM
 **Priority**: P1
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-27
 
@@ -55,3 +55,4 @@ and guard on the literal placeholder names only.
 | ---------- | ------------ | ---------- | --------------- |
 | 2026-12-27 | New          | QA         | Filed by gate 1 |
 | 2026-12-27 | Ready for QA | qa-fix     | Fix implemented |
+| 2026-12-27 | Closed | qa-task | Verified by task.375.qa.2.qa-fix-keeps-the-contract-it-was-given.md |

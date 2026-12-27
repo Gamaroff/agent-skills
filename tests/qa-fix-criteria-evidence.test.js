@@ -90,6 +90,13 @@ const CASES = [
     out: /evidence shape: ok/,
   },
   {
+    // A line between the criterion and its note reads as a rewording (task.375, bug 9).
+    name: "evidence above an existing note → exit 1, and says where it goes",
+    after: edit(CRITERION, `${CRITERION}\n  Evidence: x.test.js`),
+    status: 1,
+    out: /after the criterion's last indented line[\s\S]*reworded/,
+  },
+  {
     name: "approved rewording → exit 0",
     after: edit(
       CRITERION,
