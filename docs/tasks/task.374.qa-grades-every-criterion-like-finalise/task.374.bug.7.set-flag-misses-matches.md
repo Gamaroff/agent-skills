@@ -4,7 +4,7 @@
 **Bug ID**: TASK-374-BUG-7
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer (code review, reproduced by QA)
 **Date Found**: 2026-12-27
 
@@ -67,3 +67,4 @@ red.
 | 2026-12-27 | New | qa-task | Found in QA cycle 6 |
 | 2026-12-27 | In Progress | qa-fix | Investigation started |
 | 2026-12-27 | Ready for QA | qa-fix | Fix implemented |
+| 2026-12-27 | Closed | qa-task | Verified by task.374.qa.7.qa-grades-every-criterion-like-finalise.md |
