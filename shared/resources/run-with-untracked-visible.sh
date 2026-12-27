@@ -15,7 +15,7 @@
 # "After step 0, never before it").
 #
 # An intent-to-add file (`git add -N`) is staged the same way, because its index
-# blob is empty, and is put back as intent-to-add.
+# blob is empty, and is put back as intent-to-add. One the command deleted stays unstaged.
 #
 # A killed run (SIGKILL) cannot restore anything. So the names are recorded in the
 # git directory BEFORE they are staged, and the next run returns what a dead run
@@ -43,17 +43,24 @@ RECORDS=$GITDIR/run-with-untracked-visible
 # Return a record's files to what they were, then drop the record. The `-s` guards are
 # load-bearing: `git reset -q --` with no paths resets the whole index, and would unstage
 # work this script never staged.
+# One `add -N` takes every intent-to-add name, so a name it cannot mark fails them all: a file
+# deleted since is left unstaged, and `-f` marks an ignored file that was marked before.
 unstage() {
-  local ok=1
+  local ok=1 p
   if [ -s "$1/new" ]; then
     xargs -0 git -C "$TOP" --literal-pathspecs reset -q -- < "$1/new" || ok=0
   fi
   if [ -s "$1/ita" ]; then
+    : > "$1/mark"
+    while IFS= read -r -d '' p; do
+      if [ -f "$TOP/$p" ] || [ -L "$TOP/$p" ]; then printf '%s\0' "$p" >> "$1/mark"; fi
+    done < "$1/ita"
     { xargs -0 git -C "$TOP" --literal-pathspecs reset -q -- < "$1/ita" \
-      && xargs -0 git -C "$TOP" --literal-pathspecs add -N -- < "$1/ita"; } || ok=0
+      && { [ ! -s "$1/mark" ] \
+        || xargs -0 git -C "$TOP" --literal-pathspecs add -f -N -- < "$1/mark"; }; } || ok=0
   fi
   [ "$ok" -eq 1 ] || return 1
-  rm -f "$1/new" "$1/ita"
+  rm -f "$1/new" "$1/ita" "$1/mark"
   rmdir "$1" 2>/dev/null
   return 0
 }
@@ -61,7 +68,7 @@ unstage() {
 # A record whose process is gone was left by a killed run. Keep only the names still staged
 # as new: a file committed since, or unstaged by hand, is not this script's to touch.
 recover() {
-  local rec pid kind p to
+  local rec pid kind p
   for rec in "$RECORDS"/*; do
     [ -d "$rec" ] || continue
     pid=${rec##*/}
@@ -73,10 +80,7 @@ recover() {
       while IFS= read -r -d '' p; do
         git -C "$TOP" --literal-pathspecs diff --cached --quiet --no-renames --diff-filter=A -- "$p" \
           && continue
-        to=$kind
-        # A file deleted since cannot be made intent-to-add again; unstaging it is all there is.
-        [ -e "$TOP/$p" ] || [ -L "$TOP/$p" ] || to=new
-        printf '%s\0' "$p" >> "$rec/keep.$to"
+        printf '%s\0' "$p" >> "$rec/keep.$kind"
         echo "run-with-untracked-visible: returning a file a killed run left staged: $p" >&2
       done < "$rec/$kind"
     done

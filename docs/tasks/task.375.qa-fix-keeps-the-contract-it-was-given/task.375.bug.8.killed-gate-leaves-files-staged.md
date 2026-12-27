@@ -4,7 +4,7 @@
 **Bug ID**: TASK-375-BUG-8
 **Severity**: MEDIUM
 **Priority**: P1
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-27
 
@@ -61,3 +61,4 @@ wrapper test and the bundled copies.
 | ---------- | ------------ | ---------- | --------------- |
 | 2026-12-27 | New          | QA         | Filed by gate 2 |
 | 2026-12-27 | Ready for QA | qa-fix     | Fix implemented |
+| 2026-12-27 | Closed | qa-task | Verified by task.375.qa.3.qa-fix-keeps-the-contract-it-was-given.md |

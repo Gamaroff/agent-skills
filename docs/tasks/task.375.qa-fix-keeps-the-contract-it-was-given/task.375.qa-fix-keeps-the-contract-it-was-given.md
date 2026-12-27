@@ -8,7 +8,7 @@ category: refactoring
 status: ready-for-review
 priority: Medium
 created: 2026-12-15
-updated: 2026-12-27
+updated: 2026-12-28
 assignee:
 estimated_effort_hours: 16
 risk_level: Medium
@@ -422,28 +422,27 @@ None.
 
 **QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
-**Testing Date**: 2026-12-27
-**Quality Score**: 80/100
+**Testing Date**: 2026-12-28
+**Quality Score**: 90/100
 **Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.375.qa.2.qa-fix-keeps-the-contract-it-was-given.md](./task.375.qa.2.qa-fix-keeps-the-contract-it-was-given.md)
-- **Gate File**: [task.375.gate.2.qa-fix-keeps-the-contract-it-was-given.yml](./task.375.gate.2.qa-fix-keeps-the-contract-it-was-given.yml)
+- **Full Report**: [task.375.qa.3.qa-fix-keeps-the-contract-it-was-given.md](./task.375.qa.3.qa-fix-keeps-the-contract-it-was-given.md)
+- **Gate File**: [task.375.gate.3.qa-fix-keeps-the-contract-it-was-given.yml](./task.375.gate.3.qa-fix-keeps-the-contract-it-was-given.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 10,125
+- **Tests Executed**: 10,135
 - **Phases Verified**: 6/6
 - **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: CONCERNS
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
-All eleven cycle 1 findings are fixed. Three new medium and two low findings, none high.
-
+All cycle 2 findings are fixed. One new medium and one low finding, none high.
 <!-- change-log-start -->
 ## Change Log
 
-| Date       | Version | Description                                                        | Author      |
-| ---------- | ------- | ------------------------------------------------------------------ | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-15 | 1.0     | Initial draft — cut from observations #184, #195, #208, #216, #252 | create-task |
 | 2026-12-27 | 1.1     | Review passed (9/10): Step 5a no longer passes a removed criteria section; criteria split into text and record kinds; unprovable criteria rescoped; empty-list reset test added; bundle step widened | review-task |
 | 2026-12-27 |         | Status → ready-for-development | review-task |
@@ -452,6 +451,8 @@ All eleven cycle 1 findings are fixed. Three new medium and two low findings, no
 | 2026-12-27 |         | QA findings fixed — cycle 1, all 11 gate findings and 2 advisory ones, 1 iteration | qa-fix |
 | 2026-12-27 |         | QA gate CONCERNS (80/100) — 3 medium and 2 low findings | qa-task |
 | 2026-12-27 |         | QA findings fixed — cycle 2, all 5 gate findings and 2 advisory ones, 1 iteration | qa-fix |
+| 2026-12-28 |  | QA gate CONCERNS (90/100) — 1 medium and 1 low finding | qa-task |
+| 2026-12-28 |  | QA findings fixed — cycle 3, both gate findings, 1 iteration | qa-fix |
 <!-- change-log-end -->
 
 ---

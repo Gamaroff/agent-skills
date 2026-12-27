@@ -7,6 +7,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
+import { rmSync } from "node:fs";
 import path from "node:path";
 import {
   ROOT,
@@ -187,6 +188,64 @@ for (const sh of SHELLS) {
       const r = wrapped(sh, fx, `git show ${quote(`:${BUG}`)}`);
       assert.equal(r.status, 0, r.stderr);
       assert.match(r.stdout, /## What happened/);
+      assert.deepEqual(status(fx.work), before);
+    });
+  });
+
+  // A deleted file cannot be marked again, and must not stop the others (task.375, bug 11).
+  test(`[${sh}] a command that deletes an intent-to-add file leaves the others intent-to-add`, () => {
+    withRepo((fx) => {
+      git(fx.work, "add", "-N", "--", BUG, QA);
+      const r = wrapped(sh, fx, `rm ${quote(BUG)}`);
+      assert.equal(r.status, 0, r.stderr);
+      assert.deepEqual(status(fx.work), [` A ${QA}`, `?? ${PROBE}`].sort());
+      // Nothing left to mark: the run still passes, and says nothing.
+      const last = wrapped(sh, fx, `rm ${quote(QA)}`);
+      assert.equal(last.status, 0, last.stderr);
+      assert.equal(last.stderr, "");
+      assert.deepEqual(status(fx.work), [`?? ${PROBE}`]);
+    });
+  });
+
+  test(`[${sh}] a killed run's deleted file does not stop the others being marked again`, () => {
+    withRepo((fx) => {
+      git(fx.work, "add", "-N", "--", BUG, QA);
+      assert.equal(wrapped(sh, fx, KILL_WRAPPER).status, 137);
+      rmSync(path.join(fx.work, BUG));
+      const after = wrapped(sh, fx, "true");
+      assert.equal(after.status, 0, after.stderr);
+      assert.deepEqual(status(fx.work), [` A ${QA}`, `?? ${PROBE}`].sort());
+    });
+  });
+
+  test(`[${sh}] an ignored file marked intent-to-add is marked again after the run`, () => {
+    withRepo((fx) => {
+      const LOG = `${DIR}/probe.log`;
+      write(fx.work, ".git/info/exclude", "*.log\n");
+      write(fx.work, LOG, "log\n");
+      git(fx.work, "add", "-f", "-N", "--", LOG);
+      const before = status(fx.work);
+      assert.ok(before.includes(` A ${LOG}`), before.join(" | "));
+      const r = wrapped(sh, fx, "true");
+      assert.equal(r.status, 0, r.stderr);
+      assert.deepEqual(status(fx.work), before);
+    });
+  });
+
+  // The recorded names are relative to the repository root, whatever the caller's directory and
+  // diff.relative say (task.375, gate 3).
+  test(`[${sh}] a run from a subdirectory stages and returns the same files`, () => {
+    withRepo((fx) => {
+      git(fx.work, "config", "diff.relative", "true");
+      git(fx.work, "add", "-N", "--", BUG);
+      const before = status(fx.work);
+      const r = run(
+        sh,
+        `bash ${quote(SCRIPT)} task.9.fx -- git diff --cached --name-only --no-relative`,
+        { cwd: path.join(fx.work, "docs/tasks") },
+      );
+      assert.equal(r.status, 0, r.stderr);
+      assert.deepEqual(lines(r.stdout), ARTIFACTS);
       assert.deepEqual(status(fx.work), before);
     });
   });
