@@ -1,0 +1,56 @@
+[
+  {
+    "id": "table.no-heading",
+    "sink": "markdown-structure",
+    "direction": "hostile",
+    "input": "| Entry | Sink that fits |\n| --- | --- |\n| `report-lint.js#lintReport` | `markdown-structure` |\n",
+    "why": "A table without its heading is not the disqualified table.",
+    "correct": "Throw.",
+    "spec_ref": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa-grades-every-criterion-like-finalise.md:327"
+  },
+  {
+    "id": "table.heading-without-table",
+    "sink": "markdown-structure",
+    "direction": "hostile",
+    "input": "**Entries disqualified from `internal`**\n\nnone today.\n",
+    "why": "No rows can be read.",
+    "correct": "Throw.",
+    "spec_ref": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa-grades-every-criterion-like-finalise.md:327"
+  },
+  {
+    "id": "table.header-only",
+    "sink": "markdown-structure",
+    "direction": "hostile",
+    "input": "**Entries disqualified from `internal`**\n\n| Entry | Sink that fits |\n| --- | --- |\n",
+    "why": "A header and delimiter with no rows.",
+    "correct": "Throw.",
+    "spec_ref": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa-grades-every-criterion-like-finalise.md:327"
+  },
+  {
+    "id": "table.empty-document",
+    "sink": "markdown-structure",
+    "direction": "hostile",
+    "input": "",
+    "why": "A broken reader is not an empty table.",
+    "correct": "Throw.",
+    "spec_ref": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa-grades-every-criterion-like-finalise.md:327"
+  },
+  {
+    "id": "table.three-rows",
+    "sink": "markdown-structure",
+    "direction": "legitimate",
+    "input": "**Entries disqualified from `internal`** — probed instead.\n\n| Entry | Sink that fits |\n| --- | --- |\n| `report-lint.js#lintReport` | `markdown-structure` |\n| `ci-tree-equivalence.js#isDocsPath` | `git-name` |\n| `pipeline-answers.js#isRefName` | `git-ref-name` |\n\ntext after.\n",
+    "why": "The table as it ships.",
+    "correct": "Return the rows.",
+    "spec_ref": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa-grades-every-criterion-like-finalise.md:413"
+  },
+  {
+    "id": "table.extra-row",
+    "sink": "markdown-structure",
+    "direction": "legitimate",
+    "input": "**Entries disqualified from `internal`**\n\n| Entry | Sink that fits |\n| --- | --- |\n| `report-lint.js#lintReport` | `markdown-structure` |\n| `ci-tree-equivalence.js#isDocsPath` | `git-name` |\n| `pipeline-answers.js#isRefName` | `git-ref-name` |\n| `new-thing.js#parse` | `path` |\n",
+    "why": "A later added row is read.",
+    "correct": "Return the rows.",
+    "spec_ref": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa-grades-every-criterion-like-finalise.md:413"
+  }
+]

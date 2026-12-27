@@ -5,10 +5,12 @@ type: task
 description: "QA's read-back refuses a gate that leaves a criterion ungraded, passes a behaviour criterion with no test, passes a set criterion with an unmapped member, cites a record that is not in the named file, or records an invalid `boundary: internal`, using the same definitions /finalise grades by."
 tags: [qa-task, finalise, qa-story, observation]
 category: refactoring
-status: ready-for-review
+status: accepted
 priority: Medium
 created: 2026-12-15
 updated: 2026-12-27
+completed_date: 2026-12-27
+pr_number: 1102
 assignee:
 estimated_effort_hours: 16
 github_issue: 1094
@@ -16,7 +18,7 @@ github_issue: 1094
 
 # QA grades every criterion the way finalise does
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.374.review.1.qa-grades-every-criterion-like-finalise.md` implemented 2026-12-26
 **GitHub Issue**: [#1094](https://github.com/Gamaroff/agent-skills/issues/1094)
 
@@ -580,13 +582,28 @@ Each fix must be mutation-proven, and the QA report records the mutation and the
 
 ### Key Findings
 Bug 7 is fixed. Three low review findings, none gating. CI had not finished on this head.
+## Definition of Done - PASSED ✅
 
+**Status:** ACCEPTED
+
+**QA gate:** ✅ PASS (100/100), [gate 7](./task.374.gate.7.qa-grades-every-criterion-like-finalise.yml), report [QA 7](./task.374.qa.7.qa-grades-every-criterion-like-finalise.md)
+
+✅ **Acceptance criteria:** 19 of 19
+✅ **Tests and CI:** all 6 checks green on PR #1102 head `1afc2ef47`
+✅ **PR review:** [pr-review 2](./task.374.pr-review.2.qa-grades-every-criterion-like-finalise.md) — APPROVE
+✅ **Documentation:** CHANGELOG and skill docs updated
+✅ **Security:** 4 checks pass; 59 probe cases, 0 reproduced
+**Compliance:** not applicable
+
+**Task marked as ACCEPTED on:** 2026-12-27
+
+**Detailed verification log:** [task.374.dod.1](./task.374.dod.1.qa-grades-every-criterion-like-finalise.md)
 
 <!-- change-log-start -->
 ## Change Log
 
-| Date       | Version | Description | Author |
-| ---------- | ------- | ----------- | ------ |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-15 | 1.0     | Initial draft — cut from observations #188, #190, #194, #198, #203, #221, #227, #258 | create-task |
 | 2026-12-26 | 1.1     | Review passed (8/10) — added the verdict-agreement check, three pinned tests, whole-criterion set flag, quoted `internal_reason` | review-task |
 | 2026-12-26 |         | Status → ready-for-development | review-task |
@@ -604,6 +621,7 @@ Bug 7 is fixed. Three low review findings, none gating. CI had not finished on t
 | 2026-12-27 |         | QA gate CONCERNS (90/100) — cycle 6, 3 findings | qa-task |
 | 2026-12-27 |         | QA cycle 6 findings fixed — 3 findings, 1 iteration | qa-fix |
 | 2026-12-27 |         | QA gate PASS (100/100) — cycle 7, 3 low review findings | qa-task |
+| 2026-12-27 | 1.2 | DoD passed — accepted (PR #1102) | finalise |
 <!-- change-log-end -->
 
 ---
@@ -696,7 +714,7 @@ Bug 7 is fixed. Three low review findings, none gating. CI had not finished on t
 
 ---
 
-**Status:** Ready for Review
+**Status:** Accepted
 
 **Next Steps**:
 1. Implement according to implementation plan

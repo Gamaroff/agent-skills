@@ -1,0 +1,41 @@
+{
+  "sink": "path",
+  "entry": "cli:skills/finalise/references/internal-boundary.js",
+  "name": "internal-boundary check --reason-file",
+  "call_site": null,
+  "verdict": "engages",
+  "reason": "hostile-rejected-legitimate-accepted",
+  "executed": 39,
+  "passed": 39,
+  "reproduced": 0,
+  "overblocked": 0,
+  "declined": 0,
+  "declined_cases": [],
+  "escaped": 0,
+  "observation_limits": [
+    "effects-after-accept"
+  ],
+  "shells": null,
+  "interpreter": null,
+  "fake_gh": null,
+  "argv": [
+    "check",
+    "--reason-file",
+    "{input}"
+  ],
+  "args": null,
+  "refusal": null,
+  "input_shape": null,
+  "slot": null,
+  "binds": null,
+  "fixture_setup": null,
+  "fixture_copy": null,
+  "cases_source": {
+    "kind": "cases-file",
+    "path": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.dod.1.security.cases.1.json",
+    "sha256": "dbb3b7f1695b5201435da1f27f7a1a41e27460a732d43bf74395b3ccd81cef3c",
+    "count": 39
+  },
+  "reason_detail": null,
+  "ran_at": "2026-12-27T07:46:19.211Z"
+}
