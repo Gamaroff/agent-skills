@@ -494,7 +494,7 @@ Completed 2026-12-27.
 
 **Testing results.** `npm run test:remote`: 10,110 tests, 10,107 pass, 0 fail. ShellCheck, `format:check`, `bundle:check` and skill validation pass. All nine mutations in the Testing Strategy turn their test red.
 
-**Deferred work.** None. The two items under Future Improvements were out of scope from the start.
+**Deferred work.** Two low findings from QA cycle 4, listed under Deferred Work above. The two items under Future Improvements were out of scope from the start.
 
 ---
 

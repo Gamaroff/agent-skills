@@ -35,8 +35,8 @@ First pipeline run of task 375: five qa-fix rules that keep a fix aligned with t
 | 1. create-branch           | ✅ Done | Branch `feature/task.{id}.*` exists in git                             | Branch created at `4274a4a6f` | —                    | 2026-12-27T17:02Z |
 | 2. review-task             | ✅ Done | `task.{id}.review.{N}.{name}.md` exists (or skip logged)               | READY 9/10, review 1 | —                    | 2026-12-27T17:08Z |
 | 3. develop                 | ✅ Done | Task status == `Ready for Review`                                      | 20/20; 10,107 tests pass | `.summaries/step-3-loop-audit-1.json` | 2026-12-27T19:21Z |
-| 4. create-pr               | ⏳ Pending | PR URL; issue comment posted                                           |       | —                    |                 |
-| 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.{id}.qa.{N}.*.md`; `task.{id}.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
+| 4. create-pr               | ✅ Done | PR URL; issue comment posted                                           | PR #1103: https://github.com/Gamaroff/agent-skills/pull/1103 | —                    | 2026-12-27T19:22Z |
+| 5–6. qa-task / qa-fix loop | ⚠️ Needs Attention | `task.{id}.qa.{N}.*.md`; `task.{id}.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
 | 7. finalise                | ⏳ Pending | `task.{id}.dod.{N}.*.md`; task `status: accepted`                      |       | —                    |                 |
 | 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
 
@@ -84,6 +84,14 @@ First pipeline run of task 375: five qa-fix rules that keep a fix aligned with t
 ### Step 4 — create-pr
 
 - Staging scope: work item directory, `shared/resources`, `shared/resources/tests`, `skills/qa-fix` and its `references`, `skills/develop-story/references`, `skills/develop-task/references`, `tests`, `CHANGELOG.md`.
+- Commit `cc2df4765`, pushed; PR #1103 (base develop). PR body written by the orchestrator, not the Explore summariser.
+- Post-PR state check: PR #1103 state = OPEN. errors = 0 (read inline with `gh`, no poller subagent).
+- GitHub board: in-review → stage-disabled. PR-opened comment posted on issue 1092.
+
+### Steps 5–6 — QA loop
+
+- QA start board re-assert: stage-disabled.
+- QA Cycle 1 — changes-requested: stage-disabled.
 
 ---
 
@@ -91,11 +99,94 @@ First pipeline run of task 375: five qa-fix rules that keep a fix aligned with t
 
 _Problems encountered and how they were resolved or escalated._
 
+- 2026-12-28 — HALT at 5b: PR review PC-1 needs a person's approval (see QA Cycle 4).
+
 ---
 
 ## QA Iteration History
 
 _Track each QA review/fix cycle._
+
+### QA Cycle 1 — 2026-12-27
+**Gate Result**: CONCERNS
+**Issues Found**: 7 medium and 4 low (gate.1); reviewer findings reproduced for CR-1, CR-2, CR-8, CR-10
+**HIGH findings**: 0
+**MEDIUM findings**: 7
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 1 of 5)
+
+#### qa-fix (5b)
+
+- All 11 gate findings and advisory CR-4, CR-7 fixed; commit `329257dfc`, pushed.
+- Fast gate: green on the LAN server — 10,125 tests, 10,122 pass, 0 fail, 3 skipped.
+- Mutations: failed-reset status, intent-to-add restore, crashed engine, quoted gate command, empty gate — each red, each restored.
+- Step 5a's logic is now `shared/resources/criterion-evidence-shape.sh`.
+- fix_cycle: not supplied — derived from the gate.
+
+### QA Cycle 2 — 2026-12-27
+
+**Gate Result**: CONCERNS
+**Issues Found**: 3 medium and 2 low (gate.2), all new; all 11 cycle 1 findings fixed
+**HIGH findings**: 0
+**MEDIUM findings**: 3
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 2 of 5)
+
+#### qa-fix (5b)
+
+- All 5 gate findings and advisory CR-3, CR-6 fixed; commit `26c37a35e`, pushed.
+- Fast gate: green on the LAN server — 10,135 tests, 10,132 pass, 0 fail, 3 skipped. An earlier run of the same tree hit the 75-minute limit on a loaded server (load about 18; two load-sensitive timing failures in untouched test files).
+- Mutations: recovery, staged-as-new filter, live-process check, braces in the block comment, old refusal message — each red, each restored.
+- fix_cycle: not supplied — derived from the gate.
+
+### QA Cycle 3 — 2026-12-28
+
+**Gate Result**: CONCERNS
+**Issues Found**: 1 medium and 1 low (gate.3), both new; all 5 cycle 2 findings fixed; bugs 8–10 closed, bug 11 filed
+**HIGH findings**: 0
+**MEDIUM findings**: 1
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 3 of 5)
+
+#### qa-fix (5b)
+
+- Both gate 3 findings fixed, plus one related case (an ignored file marked with `git add -f -N`); commit `86f6c8ff9`, pushed.
+- Narrowing residue: the wrapper (repeat subject). Move: consolidate.
+- Fast gate: green on the LAN server — 10,143 tests, 10,140 pass, 0 fail, 3 skipped.
+- Mutations: six mutants of the changed lines, each red, each restored.
+- Findings read inline from gate 3 and bug 11; codebase mapping inline (one known script). No PR review report exists yet.
+- fix_cycle: not supplied — derived from the gate.
+
+### QA Cycle 4 — 2026-12-28
+
+**Gate Result**: PASS
+**Issues Found**: 2 low (gate.4), both carried to Deferred Work; both cycle 3 findings fixed; bug 11 closed
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: CONCERNS
+**Loop exit**: Cosmetic-residue exit taken — PASS gate at cycle 4 with HIGH 0 for cycles 3 and 4; all 2 open findings are LOW and are carried to the gate's recommendations.future by id (T375-CR4-1, T375-CR4-2). This is a CLEAN exit, not a stall: nothing is blocked and nothing is being accepted over; a full qa-fix cycle for cosmetic findings is what this route exists to avoid.
+**Action**: Proceeding to 5c (PR conformance review)
+
+#### 5c review, and HALT at 5b — 2026-12-28
+
+- Review report: `task.375.pr-review.1.qa-fix-keeps-the-contract-it-was-given.md`. CONCERNS: 1 medium (PC-1, coverage), 4 low. `OPEN_COVERAGE=1`, so the route is back to 5b.
+- PC-1: lines 56, 84 and 97 of the work item say a criterion conflict reaches a person at the convergence check. That check counts HIGH findings only, as the shipped qa-fix text says.
+- Not fixable without a person. Correcting it narrows a promise, which needs approval (qa-fix Step 2a). qa-fix Step 5 does not authorise those sections, and bug 4 recorded no decision about them. The other remedy, a new route to a person, is outside this task's Scope.
+- qa-fix was not invoked: applying Step 2a from its installed text ends at the same question. The cycle counter is not incremented and gate 5 is unused.
+- PC-2 corrected here (one line, caused by this run's Deferred Work record). PC-4 and PC-5 stay open for the next fix pass.
+
+**Waiting for**: one of these.
+
+1. Approve this wording (recommended): "A criterion conflict stays open and is reported on the PR. A HIGH one reaches a person through the convergence check. A MEDIUM one can keep the loop running until the loop limit escalates. A LOW one on a PASS gate is carried to Deferred Work, so a person sees it only there and in the PR comment." Apply it to lines 56, 84 and 97 of the work item and to Step 2b of `skills/qa-fix/SKILL.md`.
+2. Give an open conflict its own route to a person. This widens the task's Scope.
+3. Stop and leave PR #1103 unmerged.
 
 ---
 
@@ -104,7 +195,7 @@ _Track each QA review/fix cycle._
 **Finished**: {populated at end}
 **Final Status**: {Completed / Failed / Escalated}
 **Branch**: feature/task.375.qa-fix-keeps-the-contract-it-was-given
-**PR**: {populated after Step 4}
+**PR**: https://github.com/Gamaroff/agent-skills/pull/1103
 **QA Iterations**: {populated at end}
 **DoD Summary**: {populated after Step 7}
 **Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
