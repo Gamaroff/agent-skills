@@ -47,7 +47,7 @@ Skill(qa-task, args="traceability_matrix=<path> code_review_blocking=true record
 ```
 
 - `traceability_matrix=<path>` — a pre-built traceability matrix (see Step 5 / traceability handling); absent → internal mapping.
-- `record_criteria=<path>` — the listing the orchestrator saved from `finalise-record-preflight.js check --json`: every success criterion that says where its record lives, with `index`, `criterion`, `location`, `state` and `measured`. Absent or empty `listed` → nothing extra to write. For each `listed` entry, write the record **into the report its `location` names** (`qa-report` is this run's QA report) as the step that produces the evidence runs, with the command and its output, and cite it from the Findings table. A `state` of `location-absent` for `qa-report` is expected while the report is being written. **Never edit a criterion's wording to fit the evidence**: the evidence moves, the criterion does not. A mutation-proof record names the **test that went red**, not only that one did. An entry with `measured: true` is a candidate, not a classification: its text states a numeric bound. `measured: false` rules nothing out, because the flag is a pattern match that can miss a bound. Classify every listed entry by `finalise-dod-ac-prompt.md` Step 3 first, and grade only a criterion Step 3 calls measured by Step 5's measured-figure rule ("A measured figure counts for this head only as finalise grades it") before its record is written or carried.
+- `record_criteria=<path>` — the listing of criteria that say where their record lives. Write each record, and cite it in the gate, by the rule in `references/qa-record-criteria.md`.
 - `code_review_blocking=true` — run-level override. Set `CODE_REVIEW_BLOCKING_ARG` from this token (default empty when absent). It feeds the canonical resolution in **Step 3b step 6 (Gate mapping)** so high-confidence code-review bugs gate the build (and thus get fixed in the qa-fix loop) without needing per-task frontmatter; a bug QA reproduces by execution gates at any confidence (step 5d). A task still opts **out** with `code_review_blocking: false` in its frontmatter (escape hatch). Absent for standalone runs → code review stays advisory unless the task opts in via frontmatter, except a bug QA reproduces by execution (step 5d).
 
 ## When to Use This Skill
@@ -964,6 +964,11 @@ report is one way to see such a criterion. When one asks it, run
 with `references/red-first.js`, put its table in the QA report, and run its
 `check`. A `missing`, `unproven` or `no-tests` answer is a gate finding.
 
+**Prose about test cases is checked against the cases** (obs #188). When a test or corpus file
+carries a comment or prose that counts or characterises its cases ("every row has two shapes",
+"covers clause Z"), count the cases, or name the case behind each clause. A claim with no case
+behind it is a **LOW** finding.
+
 ### Step 4: Run Tests
 
 Execute all tests mentioned in the testing strategy:
@@ -1093,6 +1098,12 @@ other `category: bug` finding (a bug QA reproduces by execution gates at any con
 ### Step 5: Verify Success Criteria
 
 For each success criterion, compare target vs actual:
+
+**Write the grade you reach for every criterion into the gate's `criteria_grades`** (task.374), one
+entry per criterion, numbered 1..N in document order. The read-back (Step 12b) checks the block by
+finalise's rules (`criteria-grades.js`) and halts on a criterion with no grade, a PASS whose
+citations are missing or do not resolve, a set graded without its members, or a failed criterion
+beside a passing gate. The rules below say how to reach a grade; the block makes it checkable.
 
 **Classify each success criterion the way finalise will, then verify it from evidence, never from its
 checkbox.** Finalise's AC agent (`finalise-dod-ac-prompt.md` Step 3, in the `finalise` skill) sorts
@@ -1444,6 +1455,7 @@ nfr_validation:
     escaped: 0 # the run record's totals.escaped; non-zero is a top_issues[] finding, never PASS
     boundary_signals: [] # Step 3b item 3's criteria classifier, copied (task.248)
     boundary_reason: '' # required when boundary: false sits beside a non-empty boundary_signals
+    internal_reason: '' # required with boundary: internal; QUOTED, begins path#export (task.374)
     notes: 'Specific findings'
   performance:
     status: PASS|CONCERNS|FAIL
@@ -1454,6 +1466,20 @@ nfr_validation:
   maintainability:
     status: PASS|CONCERNS|FAIL
     notes: 'Specific findings'
+
+criteria_grades: # Step 5 — one entry per criterion, 1-based in document order (task.374)
+  - id: 1
+    kind: behaviour # behaviour | no-unit-tests | documentation | measured | process | ci-state | re-run
+    status: PASS # PASS | FAIL | UNVERIFIED | DEFERRED-CI (ci-state only)
+    code_citation: 'path:line' # repository-relative
+    test_citation: 'path:line' # or 'NOT_APPLICABLE: <kind> criterion' for every kind but behaviour
+    members: [] # a set criterion: replace [] with one indented block per member, never a flow list or inline map:
+    #   members:
+    #     - member: '{name}'
+    #       evidence: 'path:line'
+    #       status: PASS
+    set_reason: '' # or, when the flagged criterion is not a set, why
+    record: '' # 'path:line' in a QA report or gate, for a criterion that names one
 
 criteria_drift: # Step 5's criteria-drift.js result (task.248)
   reason: clean|drift|new-document|no-criteria
@@ -1872,7 +1898,7 @@ command node .agents/skills/qa-task/references/qa-read-back.js --doc "{task-file
 (`references/tests/qa-read-back.test.mjs`). It **decides**: exit 0 is clean, exit 1 is a
 Step 12b HALT with each problem and its remedy printed, and exit 2 is "could not look" (bad
 arguments, an unreadable document, a sibling engine that did not load). Exit 2 is never a pass. It
-checks six things:
+checks seven things:
 
 1. **The claims exist.** This cycle's gate and QA report are in the work item's directory, the
    document links **those two files** — not an earlier cycle's (task.158) — and it has a Change Log
@@ -1905,6 +1931,11 @@ checks six things:
    `relaxes: true|false` with a `relaxes_reason`. The drift is re-derived whenever the document
    has criteria, whatever keys the gate carries: a gate that leaves `criteria_drift` out is asked
    all the same.
+7. **The grades answer finalise's rules** (task.374). `criteria-grades.js` checks `criteria_grades`:
+   one grade per criterion, the citations its kind needs, every citation resolving to a tracked or
+   staged line, a set graded member by member, a record criterion citing its record, and no `FAIL`
+   or `UNVERIFIED` grade beside a gate that leaves the loop. When the gate records `boundary:
+   internal`, `internal-boundary.js` runs finalise Step 3c's conditions on `internal_reason`.
 
 **Do not post the PR comment (Step 13) over exit 1 or 2.** Posting over it reproduces task.141: a PR comment linked
 a report that did not exist, found only by CI's `link-check`, and a row was dated after `updated:`,

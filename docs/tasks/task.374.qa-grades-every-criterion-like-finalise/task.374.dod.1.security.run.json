@@ -1,0 +1,138 @@
+{
+  "version": 1,
+  "controls": [
+    {
+      "sink": "markdown-structure",
+      "entry": "shared/resources/internal-boundary.js#readDisqualified",
+      "name": null,
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 6,
+      "passed": 6,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": null,
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": null,
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.dod.1.security.cases.2.json",
+        "sha256": "aa5a992fd083b4e7ece46c2d6b7b322b709482934b21a24e0e9f8ede93ef0dd1",
+        "count": 6
+      },
+      "reason_detail": null,
+      "ran_at": "2026-12-27T07:46:19.645Z"
+    },
+    {
+      "sink": "path",
+      "entry": "fence:skills/finalise/SKILL.md#Step 3c: Aggregate Results",
+      "name": "finalise Step 3c internal-reason guard",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 14,
+      "passed": 14,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept",
+        "outside-sandbox-write"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": null,
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": "{story.{P}.{E}.{S} | task.{id}}",
+      "binds": [
+        {
+          "token": "{Step 0's DOD_N}",
+          "value": "1"
+        }
+      ],
+      "fixture_setup": null,
+      "fixture_copy": [
+        ".agents/skills/finalise/references/internal-boundary.js",
+        ".agents/skills/finalise/references/finalise-dod-security-prompt.md"
+      ],
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.dod.1.security.cases.3.json",
+        "sha256": "50770de4485e78d41c1f6e49ce2b5c0096e25df4c36f1825fb4b3d416032e114",
+        "count": 7
+      },
+      "reason_detail": null,
+      "ran_at": "2026-12-27T07:46:21.196Z"
+    },
+    {
+      "sink": "path",
+      "entry": "cli:skills/finalise/references/internal-boundary.js",
+      "name": "internal-boundary check --reason-file",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 39,
+      "passed": 39,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": null,
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "check",
+        "--reason-file",
+        "{input}"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.dod.1.security.cases.1.json",
+        "sha256": "dbb3b7f1695b5201435da1f27f7a1a41e27460a732d43bf74395b3ccd81cef3c",
+        "count": 39
+      },
+      "reason_detail": null,
+      "ran_at": "2026-12-27T07:46:19.211Z"
+    }
+  ],
+  "totals": {
+    "executed": 59,
+    "reproduced": 0,
+    "escaped": 0
+  },
+  "updated_at": "2026-12-27T07:46:21.196Z"
+}

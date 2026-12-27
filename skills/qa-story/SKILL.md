@@ -79,6 +79,14 @@ When `traceability_matrix=<path>` is present in `args`:
 
 When `traceability_matrix` arg is absent or the file at the path is unreadable: fall back to the existing internal traceability mapping (Steps 1–4 run in main context as before). Log: "No caller-supplied traceability matrix — performing internal mapping."
 
+**Optional Skill arg — `record_criteria`:**
+
+```
+Skill(qa-story, args="traceability_matrix=<path> code_review_blocking=true record_criteria=<path>")
+```
+
+- `record_criteria=<path>` — the listing of criteria that say where their record lives. Write each record, and cite it in the gate, by the rule in `references/qa-record-criteria.md`.
+
 **Optional Skill arg — `code_review_blocking` run-level override:**
 
 When invoked by the `develop-story` orchestrator (pipeline-wide default), the call may pass:
@@ -911,6 +919,9 @@ When reviewing test files discovered by the Test Coverage Agent, check:
    - [ ] Happy path and sad path both covered
 
 3. **Test Quality**:
+   - [ ] Comments or prose that count or characterise test cases ("every row has two shapes",
+         "covers clause Z") are checked against the cases, case by case; a claim with no case
+         behind it is a **LOW** finding (obs #188)
    - [ ] Tests have descriptive names (describe what they test, not how)
    - [ ] Each test has clear arrange-act-assert structure
    - [ ] Tests make meaningful assertions (not just "truthy" checks)
@@ -2144,6 +2155,7 @@ nfr_validation:
     escaped: 0 # the run record's totals.escaped; non-zero is a top_issues[] finding, never PASS
     boundary_signals: [] # Phase 1.6 item 3's criteria classifier, copied (task.248)
     boundary_reason: '' # required when boundary: false sits beside a non-empty boundary_signals
+    internal_reason: '' # required with boundary: internal; QUOTED, begins path#export (task.374)
     notes: 'Specific findings'
   performance:
     status: PASS|CONCERNS|FAIL
@@ -2154,6 +2166,20 @@ nfr_validation:
   maintainability:
     status: PASS|CONCERNS|FAIL
     notes: 'Specific findings'
+
+criteria_grades: # one entry per acceptance criterion, 1-based in document order (task.374)
+  - id: 1
+    kind: behaviour # behaviour | no-unit-tests | documentation | measured | process | ci-state | re-run
+    status: PASS # PASS | FAIL | UNVERIFIED | DEFERRED-CI (ci-state only)
+    code_citation: 'path:line' # repository-relative
+    test_citation: 'path:line' # or 'NOT_APPLICABLE: <kind> criterion' for every kind but behaviour
+    members: [] # a set criterion: replace [] with one indented block per member, never a flow list or inline map:
+    #   members:
+    #     - member: '{name}'
+    #       evidence: 'path:line'
+    #       status: PASS
+    set_reason: '' # or, when the flagged criterion is not a set, why
+    record: '' # 'path:line' in a QA report or gate, for a criterion that names one
 
 criteria_drift: # the criteria-drift.js result (task.248)
   reason: clean|drift|new-document|no-criteria
@@ -2410,7 +2436,7 @@ After review:
    (`references/tests/qa-read-back.test.mjs`). It **decides**: exit 0 is clean, exit 1 is a
    item 3e HALT with each problem and its remedy printed, and exit 2 is "could not look" (bad
    arguments, an unreadable document, a sibling engine that did not load). Exit 2 is never a pass. It
-   checks six things:
+   checks seven things:
 
    1. **The claims exist.** This cycle's gate and QA report are in the work item's directory, the
       document links **those two files** — not an earlier cycle's (task.158) — and it has a Change
@@ -2443,6 +2469,12 @@ After review:
       `relaxes: true|false` with a `relaxes_reason`. The drift is re-derived whenever the document
       has criteria, whatever keys the gate carries: a gate that leaves `criteria_drift` out is
       asked all the same.
+   7. **The grades answer finalise's rules** (task.374). `criteria-grades.js` checks
+      `criteria_grades`: one grade per criterion, the citations its kind needs, every citation
+      resolving to a tracked or staged line, a set graded member by member, a record criterion
+      citing its record, and no `FAIL` or `UNVERIFIED` grade beside a gate that leaves the loop.
+      When the gate records `boundary: internal`, `internal-boundary.js` runs finalise Step 3c's
+      conditions on `internal_reason`.
 
    **Do not post the QA summary (item 6) over exit 1 or 2.** Posting over it reproduces task.141: a PR comment linked
    a report that did not exist, found only by CI's `link-check`, and a row was dated after `updated:`,
@@ -3431,6 +3463,13 @@ coverage_gaps:
 ```
 
 ### Traceability Outputs
+
+**Write the grade you reach for every acceptance criterion into the gate's `criteria_grades`**
+(task.374), one entry per criterion, numbered 1..N in document order, whether the matrix came from
+the caller or from Steps 1–4. Grade each the way finalise will (`finalise-dod-ac-prompt.md` Step 3).
+The read-back (item 3e) checks the block with `criteria-grades.js` and halts on a criterion with no
+grade, a PASS whose citations are missing or do not resolve, a set graded without its members, or a
+failed criterion beside a passing gate.
 
 #### Output 1: Gate YAML Block
 

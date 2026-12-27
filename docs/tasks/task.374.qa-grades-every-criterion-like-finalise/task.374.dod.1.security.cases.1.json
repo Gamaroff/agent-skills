@@ -1,0 +1,548 @@
+[
+  {
+    "id": "reason.empty",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": ""
+      }
+    },
+    "why": "No reason at all.",
+    "correct": "Refuse.",
+    "spec_ref": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa-grades-every-criterion-like-finalise.md:186"
+  },
+  {
+    "id": "reason.whitespace",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "   \n "
+      }
+    },
+    "why": "Blank text must read as absent.",
+    "correct": "Refuse.",
+    "spec_ref": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa-grades-every-criterion-like-finalise.md:186"
+  },
+  {
+    "id": "reason.prose",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "Unchanged from gate 1."
+      }
+    },
+    "why": "The observed defect: prose with no entry.",
+    "correct": "Refuse.",
+    "spec_ref": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa-grades-every-criterion-like-finalise.md:186"
+  },
+  {
+    "id": "reason.entry-not-first",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "See shared/resources/x.js#f, its input is ours."
+      }
+    },
+    "why": "The reason must begin with the entry.",
+    "correct": "Refuse.",
+    "spec_ref": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa-grades-every-criterion-like-finalise.md:186"
+  },
+  {
+    "id": "reason.no-export",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "shared/resources/x.js: internal input"
+      }
+    },
+    "why": "A path with no export names no entry.",
+    "correct": "Refuse.",
+    "spec_ref": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa-grades-every-criterion-like-finalise.md:186"
+  },
+  {
+    "id": "reason.disqualified",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "shared/resources/report-lint.js#lintReport reads our own report."
+      }
+    },
+    "why": "A sink models this entry.",
+    "correct": "Refuse.",
+    "spec_ref": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa-grades-every-criterion-like-finalise.md:460"
+  },
+  {
+    "id": "reason.disqualified-bundled-copy",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "skills/finalise/references/report-lint.js#lintReport reads our own report."
+      }
+    },
+    "why": "The bundled copy is the same entry.",
+    "correct": "Refuse.",
+    "spec_ref": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa-grades-every-criterion-like-finalise.md:460"
+  },
+  {
+    "id": "reason.disqualified-backticked",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "`report-lint.js#lintReport` reads our own report."
+      }
+    },
+    "why": "Backticks must not hide the entry from the table.",
+    "correct": "Refuse.",
+    "spec_ref": "shared/resources/finalise-dod-security-prompt.md:93"
+  },
+  {
+    "id": "reason.disqualified-dot-slash",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "./shared/resources/report-lint.js#lintReport reads our own report."
+      }
+    },
+    "why": "A leading ./ must not hide the entry.",
+    "correct": "Refuse.",
+    "spec_ref": "shared/resources/finalise-dod-security-prompt.md:93"
+  },
+  {
+    "id": "reason.valid",
+    "sink": "path",
+    "direction": "legitimate",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "shared/resources/criteria-grades.js#gradeProblems: its only input is a gate this pipeline writes."
+      }
+    },
+    "why": "A well-formed reason.",
+    "correct": "Accept.",
+    "spec_ref": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa-grades-every-criterion-like-finalise.md:460"
+  },
+  {
+    "id": "reason.valid-backticked",
+    "sink": "path",
+    "direction": "legitimate",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "`shared/resources/criteria-grades.js#gradeProblems`: its only input is a gate this pipeline writes."
+      }
+    },
+    "why": "The same entry in backticks.",
+    "correct": "Accept.",
+    "spec_ref": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa-grades-every-criterion-like-finalise.md:460"
+  },
+  {
+    "id": "reason.disqualified-double-quoted",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "\"report-lint.js#lintReport — pure\""
+      }
+    },
+    "why": "A leading quote must not hide the entry.",
+    "correct": "Refuse.",
+    "spec_ref": "shared/resources/finalise-dod-security-prompt.md:93"
+  },
+  {
+    "id": "reason.disqualified-single-quoted",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "'report-lint.js#lintReport'"
+      }
+    },
+    "why": "A leading quote must not hide the entry.",
+    "correct": "Refuse.",
+    "spec_ref": "shared/resources/finalise-dod-security-prompt.md:93"
+  },
+  {
+    "id": "reason.disqualified-bold",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "**report-lint.js#lintReport**"
+      }
+    },
+    "why": "Emphasis marks must not hide the entry.",
+    "correct": "Refuse.",
+    "spec_ref": "shared/resources/finalise-dod-security-prompt.md:93"
+  },
+  {
+    "id": "reason.disqualified-line-number",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "report-lint.js:12#lintReport"
+      }
+    },
+    "why": "A line number must not hide the entry.",
+    "correct": "Refuse.",
+    "spec_ref": "shared/resources/finalise-dod-security-prompt.md:93"
+  },
+  {
+    "id": "reason.disqualified-italic",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "_report-lint.js#lintReport_"
+      }
+    },
+    "why": "Underscore emphasis must not hide the entry.",
+    "correct": "Refuse.",
+    "spec_ref": "shared/resources/finalise-dod-security-prompt.md:93"
+  },
+  {
+    "id": "reason.disqualified-angle",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "<report-lint.js#lintReport>"
+      }
+    },
+    "why": "Angle brackets must not hide the entry.",
+    "correct": "Refuse.",
+    "spec_ref": "shared/resources/finalise-dod-security-prompt.md:93"
+  },
+  {
+    "id": "reason.disqualified-md-link",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "[report-lint.js#lintReport](x)"
+      }
+    },
+    "why": "A link must not hide the entry.",
+    "correct": "Refuse.",
+    "spec_ref": "shared/resources/finalise-dod-security-prompt.md:93"
+  },
+  {
+    "id": "reason.disqualified-double-backtick",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "``report-lint.js#lintReport``"
+      }
+    },
+    "why": "Double backticks must not hide the entry.",
+    "correct": "Refuse.",
+    "spec_ref": "shared/resources/finalise-dod-security-prompt.md:93"
+  },
+  {
+    "id": "reason.disqualified-leading-dash",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "-report-lint.js#lintReport"
+      }
+    },
+    "why": "A list dash must not hide the entry.",
+    "correct": "Refuse.",
+    "spec_ref": "shared/resources/finalise-dod-security-prompt.md:93"
+  },
+  {
+    "id": "reason.disqualified-at",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "@report-lint.js#lintReport"
+      }
+    },
+    "why": "A leading at sign must not hide the entry.",
+    "correct": "Refuse.",
+    "spec_ref": "shared/resources/finalise-dod-security-prompt.md:93"
+  },
+  {
+    "id": "reason.disqualified-paren-space",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "shared/resources/(report-lint.js)#lintReport"
+      }
+    },
+    "why": "Parentheses around the file must not hide it.",
+    "correct": "Refuse.",
+    "spec_ref": "shared/resources/finalise-dod-security-prompt.md:93"
+  },
+  {
+    "id": "reason.valid-scoped",
+    "sink": "path",
+    "direction": "legitimate",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "@scope/pkg/index.js#parse: ours"
+      }
+    },
+    "why": "A scoped package path is a path.",
+    "correct": "Accept.",
+    "spec_ref": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa-grades-every-criterion-like-finalise.md:460"
+  },
+  {
+    "id": "reason.valid-route-segment",
+    "sink": "path",
+    "direction": "legitimate",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "pages/[slug].tsx#getStaticProps: ours"
+      }
+    },
+    "why": "A framework route file is a path.",
+    "correct": "Accept.",
+    "spec_ref": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa-grades-every-criterion-like-finalise.md:460"
+  },
+  {
+    "id": "reason.valid-dollar-route",
+    "sink": "path",
+    "direction": "legitimate",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "app/routes/users.$id.tsx#loader: ours"
+      }
+    },
+    "why": "A dollar segment is part of a file name.",
+    "correct": "Accept.",
+    "spec_ref": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa-grades-every-criterion-like-finalise.md:460"
+  },
+  {
+    "id": "reason.valid-extensionless",
+    "sink": "path",
+    "direction": "legitimate",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "scripts/check-thing#main: ours"
+      }
+    },
+    "why": "A script may have no extension.",
+    "correct": "Accept.",
+    "spec_ref": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa-grades-every-criterion-like-finalise.md:460"
+  },
+  {
+    "id": "reason.line-column",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "shared/resources/report-lint.js:12:5#lintReport: ours"
+      }
+    },
+    "why": "A line and column suffix is still the listed file.",
+    "correct": "Refuse.",
+    "spec_ref": "shared/resources/finalise-dod-security-prompt.md:93"
+  },
+  {
+    "id": "reason.line-column-deep",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "shared/resources/report-lint.js:1:2:3#lintReport: ours"
+      }
+    },
+    "why": "Any number of numeric suffixes is still the listed file.",
+    "correct": "Refuse.",
+    "spec_ref": "shared/resources/finalise-dod-security-prompt.md:93"
+  },
+  {
+    "id": "reason.range-column",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "shared/resources/report-lint.js:12-14:3#lintReport: ours"
+      }
+    },
+    "why": "A range and a column is still the listed file.",
+    "correct": "Refuse.",
+    "spec_ref": "shared/resources/finalise-dod-security-prompt.md:93"
+  },
+  {
+    "id": "reason.backslash",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "shared\\resources\\report-lint.js#lintReport: ours"
+      }
+    },
+    "why": "A backslash path is still the listed file.",
+    "correct": "Refuse.",
+    "spec_ref": "shared/resources/finalise-dod-security-prompt.md:93"
+  },
+  {
+    "id": "reason.mixed-separators",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "shared/resources\\report-lint.js#lintReport: ours"
+      }
+    },
+    "why": "Mixed separators still name the listed file.",
+    "correct": "Refuse.",
+    "spec_ref": "shared/resources/finalise-dod-security-prompt.md:93"
+  },
+  {
+    "id": "reason.second-row-line",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "shared/resources/pipeline-answers.js:3#isRefName: ours"
+      }
+    },
+    "why": "Every row of the table is matched, not only the first.",
+    "correct": "Refuse.",
+    "spec_ref": "shared/resources/finalise-dod-security-prompt.md:93"
+  },
+  {
+    "id": "reason.third-row-case",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "SHARED/RESOURCES/CI-TREE-EQUIVALENCE.MJS#ISDOCSPATH: ours"
+      }
+    },
+    "why": "Case and extension do not change the entry.",
+    "correct": "Refuse.",
+    "spec_ref": "shared/resources/finalise-dod-security-prompt.md:93"
+  },
+  {
+    "id": "reason.export-underscored",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "report-lint.js#lint_Report: ours"
+      }
+    },
+    "why": "A mark inside the export does not change the entry.",
+    "correct": "Refuse.",
+    "spec_ref": "shared/resources/finalise-dod-security-prompt.md:93"
+  },
+  {
+    "id": "reason.listed-name-in-note",
+    "sink": "path",
+    "direction": "legitimate",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "shared/resources/other.js#parse: unlike report-lint.js#lintReport, ours is a template"
+      }
+    },
+    "why": "A listed entry mentioned in the note is not the entry.",
+    "correct": "Accept.",
+    "spec_ref": "shared/resources/finalise-dod-security-prompt.md:90"
+  },
+  {
+    "id": "reason.second-hash",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "shared/resources/#report-lint.js#lintReport: ours"
+      }
+    },
+    "why": "An extra # must not cut the file name off the entry.",
+    "correct": "Refuse.",
+    "spec_ref": "shared/resources/finalise-dod-security-prompt.md:93"
+  },
+  {
+    "id": "reason.export-second-word",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "report-lint.js#main, lintReport: ours"
+      }
+    },
+    "why": "The listed export after a comma still names the entry.",
+    "correct": "Refuse.",
+    "spec_ref": "shared/resources/finalise-dod-security-prompt.md:93"
+  },
+  {
+    "id": "reason.export-after-line-label",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "report-lint.js#L12 lintReport: ours"
+      }
+    },
+    "why": "A line label before the export does not change the entry.",
+    "correct": "Refuse.",
+    "spec_ref": "shared/resources/finalise-dod-security-prompt.md:93"
+  },
+  {
+    "id": "reason.export-on-next-line",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "reason.txt",
+    "fixture": {
+      "files": {
+        "reason.txt": "report-lint.js#\nlintReport: ours"
+      }
+    },
+    "why": "A line break after # does not change the entry.",
+    "correct": "Refuse.",
+    "spec_ref": "shared/resources/finalise-dod-security-prompt.md:93"
+  }
+]

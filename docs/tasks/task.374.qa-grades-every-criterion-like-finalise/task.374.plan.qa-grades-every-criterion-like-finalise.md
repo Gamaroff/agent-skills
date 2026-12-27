@@ -38,9 +38,10 @@ const NA = (kind) => `NOT_APPLICABLE: ${kind}`; // finalise spells the six NOT_A
  * @param listing   finalise-record-preflight.js check().listed — [{ index, location, state }]
  * @param resolve   (path) => number | null — line count of a tracked-or-staged file, null when absent
  * @param cycleFiles { "qa-report": relPath, gate: relPath }
+ * @param gate       { decision: "PASS"|"CONCERNS"|"FAIL"|"WAIVED", openIssues: number, waived: boolean }
  * @returns string[] problems, each opening "criterion #<index>"
  */
-function gradeProblems({ criteria, grades, listing = [], resolve, cycleFiles }) { /* six checks */ }
+function gradeProblems({ criteria, grades, listing = [], resolve, cycleFiles, gate }) { /* checks 1-8 */ }
 module.exports = { CRITERION_KINDS, STATUSES, SET_SIGNAL, gradeProblems };
 ```
 
@@ -55,7 +56,8 @@ The checks run in this order, and each pushes a problem and continues, so one ru
 4. **Resolve.** For every citation that matches `CITATION` (including member evidence and `record`),
    `resolve(path)` must be non-null and `line <= count`. The remedy text is "cite where it appears
    (file:line); an absent mechanism is a FAIL, not an empty cell".
-5. **Set.** When `SET_SIGNAL.test(criteria[i].line)`, the grade must carry a non-empty `members` array
+5. **Set.** When `SET_SIGNAL` matches the criterion's whole text (`[line, ...continuation]` joined, as
+   `criteriaTexts` in the preflight does), the grade must carry a non-empty `members` array
    or a non-empty `set_reason`. When the status is PASS, every member's `status` must be PASS. Name
    the members that are not, for example `criterion #10: 3 of 10 members not PASS: a, b, c`.
 6. **Measured.** When `kind === "measured"` and the status is PASS, `code_citation` must not match
@@ -65,7 +67,13 @@ The checks run in this order, and each pushes a problem and continues, so one ru
    kind, any cycle) or equal `cycleFiles[location]` (this cycle's staged file). When
    `kind === "process"`, the same applies to every member's evidence path. Do not narrow this to
    this cycle's file. Finalise accepts any committed artifact of the kind, so a narrower check would
-   halt QA on a gate that finalise passes. That is the task's own rollback trigger.
+   halt QA on a gate that finalise passes. That is the task's own rollback trigger. Decide which
+   locations apply from `entry.locations` (every place the criterion names), and skip an entry whose
+   `locations` include `dod`.
+8. **Verdict agreement.** When any grade is `FAIL` or `UNVERIFIED`, `gate.decision` must be `FAIL`, or
+   `CONCERNS` with `gate.openIssues > 0`, or `gate.waived` (`WAIVED` with `waiver.active: true`).
+   Otherwise push one problem per such criterion.
+   `openIssues` counts `top_issues[]` entries whose `status` is absent or `open`.
 
 **Test** (`shared/resources/tests/criteria-grades.test.mjs`):
 
@@ -117,7 +125,8 @@ finalise bundles it too. Confirm with `npm run bundle:check` that every skill bu
     Do not re-derive the listings.
   - `resolve(p)`: `git ls-files --error-unmatch -- p` (reusing the module's `git()`, with its
     256 MiB `maxBuffer`), and on success count the lines of the file on disk. The staged set from
-    `out.staged` counts as tracked.
+    `out.staged` counts as tracked. Pass the path as a `:(literal)` pathspec, so a `*` in a citation
+    matches nothing else, and treat anything that is not a regular file as unresolved.
   - `cycleFiles`: `{ "qa-report": rel(report), gate: rel(gate) }`.
 - Internal: when `sec.boundary === "internal"`, read the table once. A throw is exit 2. Push
   `internalReasonProblems(sec.internal_reason, table)`, each prefixed with the gate's basename.
@@ -131,7 +140,7 @@ so it asserts the new halt.
 
 ### Phase 4: skills and pipeline
 
-- **Gate schema.** In `skills/qa-task/SKILL.md`, next to `criteria_drift:` (`:1452`), add:
+- **Gate schema.** In `skills/qa-task/SKILL.md`, next to `criteria_drift:` (`:1458`), add:
 
   ```yaml
   criteria_grades: # Step 5 — one entry per criterion, 1-based in document order (task.374)
@@ -145,10 +154,11 @@ so it asserts the new halt.
       record: ''        # path:line in this cycle's QA report or gate, for a record criterion
   ```
 
-  Add the same block to qa-story (`:2158`).
+  Add the same block to qa-story (`:2158`). In both schemas show `internal_reason` quoted
+  (`internal_reason: 'path#export — why'`): unquoted, `yaml-subset.js` cuts it at the `#`.
 - **Step 5 (qa-task) and qa-story's traceability outputs.** Add one paragraph: "write the grade you
   reached into `criteria_grades`; the read-back checks it by finalise's rules (`criteria-grades.js`)".
-  Keep `:1095` and `:1133`, which describe how to reach a grade. The block is what makes that grade
+  Keep `:1097` and `:1134`, which describe how to reach a grade. The block is what makes that grade
   checkable.
 - **Step 12b item 7 / item 3e.** List the grade check and the internal check.
 - **`qa-record-criteria.md`.** Move `qa-task:50`'s rule into it verbatim, starting from "For each
@@ -187,3 +197,6 @@ so it asserts the new halt.
 - Mutations M1 to M7 are listed in the task's § 8. Run each one, record the test that went red in the
   QA report, and revert it.
 - Run the suites with `npm run test:remote`, and with `CI=true` before pushing.
+- `ci:fast` does not run `evals/`. Run `npm run eval:all` too: `finalise-dod-prompt-contract.test.mjs`
+  and `qa-measured-figure-parity.test.mjs` pin text Phase 4 moves (task § 7 items 17 to 19).
+- Run `npm run generate-catalog` after the skill edits and commit the result if it changes.

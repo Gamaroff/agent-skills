@@ -1,0 +1,108 @@
+[
+  {
+    "id": "step3c.unsubstituted-stem",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "{task.id}",
+    "why": "A STEM nobody substituted.",
+    "correct": "Refuse with the HALT line.",
+    "expected": {
+      "exit": 2,
+      "stdout": "HALT: STEM and DOD_N must be substituted\n"
+    },
+    "spec_ref": "skills/finalise/SKILL.md:1131"
+  },
+  {
+    "id": "step3c.empty-stem",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "",
+    "why": "An empty STEM.",
+    "correct": "Refuse with the HALT line.",
+    "expected": {
+      "exit": 2,
+      "stdout": "HALT: STEM and DOD_N must be substituted\n"
+    },
+    "spec_ref": "skills/finalise/SKILL.md:1132"
+  },
+  {
+    "id": "step3c.prose-reason",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "task.1",
+    "fixture": {
+      "files": {
+        ".claude/state/internal-reason-task.1-1.txt": "Unchanged from gate 1."
+      }
+    },
+    "why": "A prose-led reason.",
+    "correct": "Exit non-zero through internal-boundary.js and remove the reason file.",
+    "expected": {
+      "exit": 1,
+      "stdout": "not-internal: the reason does not hold\n✖ internal_reason does not begin with path#export: \"Unchanged from gate 1.\" — quote the value in the gate (an unquoted # starts a YAML comment), or probe the entry and record boundary: true\n",
+      "removed": [
+        ".claude/state/internal-reason-task.1-1.txt"
+      ]
+    },
+    "spec_ref": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa-grades-every-criterion-like-finalise.md:463"
+  },
+  {
+    "id": "step3c.empty-reason",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "task.1",
+    "fixture": {
+      "files": {
+        ".claude/state/internal-reason-task.1-1.txt": ""
+      }
+    },
+    "why": "An absent internal_reason is written as an empty file.",
+    "correct": "Refuse.",
+    "expected": {
+      "exit": 1,
+      "stdout": "not-internal: the reason does not hold\n✖ internal_reason is empty — begin it with the entry as path#export, then say why no sink models its input\n"
+    },
+    "spec_ref": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa-grades-every-criterion-like-finalise.md:186"
+  },
+  {
+    "id": "step3c.reason-not-written",
+    "sink": "path",
+    "direction": "hostile",
+    "input": "task.1",
+    "why": "A skipped write must not read as holding.",
+    "correct": "Exit 2.",
+    "expected": {
+      "exit": 2,
+      "stderr": "could-not-look: ENOENT: no such file or directory, open '.claude/state/internal-reason-task.1-1.txt'\n"
+    },
+    "spec_ref": "skills/finalise/SKILL.md:1137"
+  },
+  {
+    "id": "step3c.valid-task",
+    "sink": "path",
+    "direction": "legitimate",
+    "input": "task.1",
+    "fixture": {
+      "files": {
+        ".claude/state/internal-reason-task.1-1.txt": "src/a.js#parse — pure, no sink models it"
+      }
+    },
+    "why": "A reason that holds.",
+    "correct": "Exit 0.",
+    "spec_ref": "skills/finalise/SKILL.md:1142"
+  },
+  {
+    "id": "step3c.valid-story",
+    "sink": "path",
+    "direction": "legitimate",
+    "input": "story.1.2.3",
+    "fixture": {
+      "files": {
+        ".claude/state/internal-reason-story.1.2.3-1.txt": "src/a.js#parse — pure, no sink models it"
+      }
+    },
+    "why": "A story stem with a reason that holds.",
+    "correct": "Exit 0.",
+    "spec_ref": "skills/finalise/SKILL.md:1142"
+  }
+]

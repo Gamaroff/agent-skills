@@ -1,0 +1,361 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "1afc2ef474fe835354129c5ed6e0d87f0f6d8630",
+  "dirty_paths": [
+    "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.implementation.1.qa-grades-every-criterion-like-finalise-initial-run.md",
+    "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.pr-review.2.qa-grades-every-criterion-like-finalise.md"
+  ],
+  "document": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa-grades-every-criterion-like-finalise.md",
+  "result": {
+    "bytes": 13617,
+    "sha256": "f236f6bb80ff2f4eb7d33780e2597f54580cae5748a341a9220692adc280ff58",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 19,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "85dbb80769af946d8b8462a0d458a8701d0a2f8b00faaeb78a281634e98f40e6",
+      "status": "PASS",
+      "description": "gradeProblems names a missing grade; none when all are graded",
+      "code_citation": "shared/resources/criteria-grades.js:120",
+      "test_citation": "shared/resources/tests/criteria-grades.test.mjs:107",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The test drops #12 of 13 and expects exactly that problem; the full set is clean. Lane: .github/workflows/test.yml runs npm test on every pull_request."
+    },
+    {
+      "id": "#2",
+      "text_hash": "22306e67bd1679fa60ae8f06cda8ca2d1e10c4a67f8b2411904de765e6d32f89",
+      "status": "PASS",
+      "description": "Behaviour PASS needs test_citation; documentation PASS may be NOT_APPLICABLE",
+      "code_citation": "shared/resources/criteria-grades.js:141",
+      "test_citation": "shared/resources/tests/criteria-grades.test.mjs:144",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The documentation half is asserted by the test at line 159."
+    },
+    {
+      "id": "#3",
+      "text_hash": "d91b1ba09f4682816f4a0a1848d77f694cc0e74f705e15a34d8082c789ca50fc",
+      "status": "PASS",
+      "description": "Set criteria: failing members named; members or set_reason required",
+      "code_citation": "shared/resources/criteria-grades.js:181",
+      "test_citation": "shared/resources/tests/criteria-grades.test.mjs:216",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Line 216 covers 7 of 10 members, naming t8 to t10. Line 224 covers no members and no set_reason, then a set_reason."
+    },
+    {
+      "id": "#4",
+      "text_hash": "67964837def0e8bc040e61fcc618d52c34526b2dedda1c7f74d944df03952569",
+      "status": "PASS",
+      "description": "Untracked path or line past end of file is a problem",
+      "code_citation": "shared/resources/criteria-grades.js:160",
+      "test_citation": "shared/resources/tests/criteria-grades.test.mjs:191",
+      "members": [],
+      "non_member_fail": null,
+      "note": null
+    },
+    {
+      "id": "#5",
+      "text_hash": "a4fc86323d1be6cfbfcd942947c6e4eae50194811c8a6cbf687cfa227abffb7f",
+      "status": "PASS",
+      "description": "QA-report record criterion needs a record citation into a report",
+      "code_citation": "shared/resources/criteria-grades.js:239",
+      "test_citation": "shared/resources/tests/criteria-grades.test.mjs:441",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Line 422 covers an earlier cycle's committed report and line 427 this cycle's staged one; both are clean."
+    },
+    {
+      "id": "#6",
+      "text_hash": "b5077229318713ffff726b1c1efd3504166a3ea9d16c02f094deb73ecff6f83f",
+      "status": "PASS",
+      "description": "FAIL grade must agree with the gate verdict",
+      "code_citation": "shared/resources/criteria-grades.js:268",
+      "test_citation": "shared/resources/tests/criteria-grades.test.mjs:475",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Line 486 covers the clean cases. A WAIVED gate is exempt only when the waiver is active. The gate schema allows WAIVED only with waiver.active true (skills/qa-task/SKILL.md:1533, skills/qa-story/SKILL.md:2243), so the criterion holds for every valid gate."
+    },
+    {
+      "id": "#7",
+      "text_hash": "ed8a73c8903ccce8ac11f510b923b6ae96c3fa98da4f7ac09d09ea9799eaf133",
+      "status": "PASS",
+      "description": "internalReasonProblems refuses empty, prose-led and disqualified reasons",
+      "code_citation": "shared/resources/internal-boundary.js:78",
+      "test_citation": "shared/resources/tests/internal-boundary.test.mjs:75",
+      "members": [
+        {
+          "member": "empty reason",
+          "evidence": "shared/resources/tests/internal-boundary.test.mjs:81",
+          "status": "PASS"
+        },
+        {
+          "member": "Unchanged from gate 1.",
+          "evidence": "shared/resources/tests/internal-boundary.test.mjs:84",
+          "status": "PASS"
+        },
+        {
+          "member": "skills/x/references/report-lint.js#lintReport",
+          "evidence": "shared/resources/tests/internal-boundary.test.mjs:87",
+          "status": "PASS"
+        },
+        {
+          "member": "path#export not in the table returns no problem",
+          "evidence": "shared/resources/tests/internal-boundary.test.mjs:140",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The disqualified literal is tested with a trailing note appended; the engine reads the entry from the first word, so it is the same path."
+    },
+    {
+      "id": "#8",
+      "text_hash": "7eadb5a0a28a1394592b9e7e748e84e863c1672391d8aa2d929b8ca6b64c49d8",
+      "status": "PASS",
+      "description": "Read-back exits 1 on three bad fixtures and 0 when completed",
+      "code_citation": "shared/resources/qa-read-back.js:401",
+      "test_citation": "shared/resources/tests/qa-read-back.test.mjs:1019",
+      "members": [
+        {
+          "member": "task gate grading every criterion but one, then completed",
+          "evidence": "shared/resources/tests/qa-read-back.test.mjs:1019",
+          "status": "PASS"
+        },
+        {
+          "member": "boundary internal with a prose-led reason, then a valid one",
+          "evidence": "shared/resources/tests/qa-read-back.test.mjs:1100",
+          "status": "PASS"
+        },
+        {
+          "member": "story AC naming the QA report without, then with, record",
+          "evidence": "shared/resources/tests/qa-read-back.test.mjs:1116",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The internal-reason call is at shared/resources/qa-read-back.js:346."
+    },
+    {
+      "id": "#9",
+      "text_hash": "2b3deb1e5e619ccf1cad57c6f1d88e13e8e4852caaa7bee66a76afa2cd3231bf",
+      "status": "PASS",
+      "description": "Both story dispatches carry record_criteria; story preflight block runs",
+      "code_citation": "shared/resources/develop-pipeline-step-5-6-qa-loop.md:273",
+      "test_citation": "shared/resources/tests/record-criteria-dispatch.test.mjs:162",
+      "members": [
+        {
+          "member": "qa-story dispatch with traceability matrix (step doc line 273)",
+          "evidence": "shared/resources/tests/record-criteria-dispatch.test.mjs:203",
+          "status": "PASS"
+        },
+        {
+          "member": "qa-story dispatch without matrix (step doc line 279)",
+          "evidence": "shared/resources/tests/record-criteria-dispatch.test.mjs:203",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The story block test asserts the listing's count and location; unlike the task test it does not deep-equal a direct engine run. The block redirects the engine's own JSON output to the file (step doc lines 261-263)."
+    },
+    {
+      "id": "#10",
+      "text_hash": "e319e6d4cb041a3f3bfae500953e7ff0df81bbc25a262a6f485c2212dfc8d599",
+      "status": "PASS",
+      "description": "Finalise Step 3c block refuses a prose-led reason",
+      "code_citation": "skills/finalise/SKILL.md:1134",
+      "test_citation": "shared/resources/tests/qa-finalise-rules-wiring.test.mjs:315",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The extracted block exits 1 with 'does not begin with path#export', and 0 for a valid reason."
+    },
+    {
+      "id": "#11",
+      "text_hash": "0ecb06954e8c0a2af08f0d5f5461b836212cc493e4a163e231140ce9aae7696f",
+      "status": "PASS",
+      "description": "Median read-back wall time under 10 s over five runs",
+      "code_citation": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa.7.qa-grades-every-criterion-like-finalise.md:69",
+      "test_citation": "NOT_APPLICABLE: measured criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Bound 10 s; median 2323 ms of five runs on the LAN server (2300, 2316, 2323, 2354, 2408), with uptime beside each. Command: node skills/qa-task/references/qa-read-back.js --doc <this task file>. Measured on c8a3f942b, tree-equivalent to head (finalise-delta.js docs-only, exit 0)."
+    },
+    {
+      "id": "#12",
+      "text_hash": "8fb0582f53f0ce98b6714b30320ec3e11307cdfdc3fe1b7c7854bc282426594a",
+      "status": "PASS",
+      "description": "CRITERION_KINDS matches the kinds read from the finalise prompt",
+      "code_citation": "shared/resources/criteria-grades.js:32",
+      "test_citation": "shared/resources/tests/criteria-grades.test.mjs:58",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The test reads the six bold kind names from the prompt at test time and compares behaviour plus those six."
+    },
+    {
+      "id": "#13",
+      "text_hash": "6383b50b685afc784fd16c40b664d705bc801b838435634966fdb5eac8b294fd",
+      "status": "PASS",
+      "description": "Mutations M1 to M7 recorded with the test each turned red",
+      "code_citation": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa.7.qa-grades-every-criterion-like-finalise.md:88",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "M1 coverage loop",
+          "evidence": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa.7.qa-grades-every-criterion-like-finalise.md:88",
+          "status": "PASS"
+        },
+        {
+          "member": "M2 empty test_citation",
+          "evidence": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa.7.qa-grades-every-criterion-like-finalise.md:89",
+          "status": "PASS"
+        },
+        {
+          "member": "M3 member status",
+          "evidence": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa.7.qa-grades-every-criterion-like-finalise.md:90",
+          "status": "PASS"
+        },
+        {
+          "member": "M4 citation resolve",
+          "evidence": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa.7.qa-grades-every-criterion-like-finalise.md:91",
+          "status": "PASS"
+        },
+        {
+          "member": "M5 disqualified table",
+          "evidence": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa.7.qa-grades-every-criterion-like-finalise.md:92",
+          "status": "PASS"
+        },
+        {
+          "member": "M6 read-back internal call",
+          "evidence": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa.7.qa-grades-every-criterion-like-finalise.md:93",
+          "status": "PASS"
+        },
+        {
+          "member": "M7 story dispatch token",
+          "evidence": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa.7.qa-grades-every-criterion-like-finalise.md:94",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Each line names the test that went red. M5's recorded test is the disqualified-reason test, not the scratch-row test that section 8 predicted."
+    },
+    {
+      "id": "#14",
+      "text_hash": "60d41f0378738cc0cd52c735719496b992ccc66786ed021ab7a85943aba8acac",
+      "status": "PASS",
+      "description": "validate exits 0 for three skills, recorded in QA report",
+      "code_citation": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa.7.qa-grades-every-criterion-like-finalise.md:100",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "skills/qa-task/",
+          "evidence": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa.7.qa-grades-every-criterion-like-finalise.md:102",
+          "status": "PASS"
+        },
+        {
+          "member": "skills/qa-story/",
+          "evidence": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa.7.qa-grades-every-criterion-like-finalise.md:103",
+          "status": "PASS"
+        },
+        {
+          "member": "skills/finalise/",
+          "evidence": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa.7.qa-grades-every-criterion-like-finalise.md:104",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Recorded at c8a3f942b; only documentation changed between it and head."
+    },
+    {
+      "id": "#15",
+      "text_hash": "342a607f148c5be0c1c1f27c5e578f66002970b3100428b79cf6c4e83ea10179",
+      "status": "PASS",
+      "description": "CI is green on the PR head",
+      "code_citation": ".github/workflows/test.yml:1",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ 1afc2ef474fe835354129c5ed6e0d87f0f6d8630 — Asks that the PR head's CI run is green; finalise Step 6 grades it.",
+      "ci_reading": "CI reading 1: SUCCESS @ 1afc2ef474fe835354129c5ed6e0d87f0f6d8630"
+    },
+    {
+      "id": "#16",
+      "text_hash": "0d41a871459c207d242ac059a8c2d6c9cf75b45e3e1e20d3ddd07f1a2fa4d6b4",
+      "status": "PASS",
+      "description": "Both QA skills cite qa-record-criteria.md; qa-task no longer restates it",
+      "code_citation": "skills/qa-task/SKILL.md:50",
+      "test_citation": "shared/resources/tests/record-criteria-dispatch.test.mjs:232",
+      "members": [
+        {
+          "member": "skills/qa-task/SKILL.md",
+          "evidence": "skills/qa-task/SKILL.md:50",
+          "status": "PASS"
+        },
+        {
+          "member": "skills/qa-story/SKILL.md",
+          "evidence": "skills/qa-story/SKILL.md:88",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Both args entries point to references/qa-record-criteria.md for how to write and cite records. The qa-task entry no longer carries the rule's text."
+    },
+    {
+      "id": "#17",
+      "text_hash": "75e05b5f25414f55a2fe1cdc16d57d0f0cd32c5e38e536c7de60cfa81eac751e",
+      "status": "PASS",
+      "description": "Step 3a ok row pairs each named item with its artifact line",
+      "code_citation": "skills/finalise/SKILL.md:639",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The row says to pair each item the criterion names with its line in the artifact, and that a grep for a range is not a pairing."
+    },
+    {
+      "id": "#18",
+      "text_hash": "7ae9413a44665e2f9c099b73dee97fc7549daeadaeec2e39eaba852ba42beb32",
+      "status": "PASS",
+      "description": "Both QA skills check prose about test cases against the cases",
+      "code_citation": "skills/qa-task/SKILL.md:967",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [
+        {
+          "member": "skills/qa-task/SKILL.md",
+          "evidence": "skills/qa-task/SKILL.md:967",
+          "status": "PASS"
+        },
+        {
+          "member": "skills/qa-story/SKILL.md",
+          "evidence": "skills/qa-story/SKILL.md:922",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "qa-task says to count the cases or name the case behind each clause; qa-story says to check them case by case. Both rate an unbacked claim LOW."
+    },
+    {
+      "id": "#19",
+      "text_hash": "653b51ac50375b091852e91ff0f015c90b1072458acaa7b67beb485233a616bd",
+      "status": "PASS",
+      "description": "CHANGELOG cites task 374 and names the criteria_grades requirement",
+      "code_citation": "CHANGELOG.md:9",
+      "test_citation": "evals/shared/tests/changelog-entry-drift.test.mjs:305",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The entry under [Unreleased] cites task 374 and says a QA gate now needs a criteria_grades block. The guard runs on each PR but only enforces accepted, merged tasks, so for this entry it is a post-merge guard."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "#9",
+      "note": "The header comment of shared/resources/tests/record-criteria-dispatch.test.mjs (lines 6-7) still says no story form carries the token; the test at line 203 asserts the opposite. It does not change the verdict."
+    }
+  ]
+}

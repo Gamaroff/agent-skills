@@ -249,17 +249,37 @@ Invoke the `/qa-story` skill with the story file path. If the run's mode is `lit
 
 **Code-review-and-fix loop (pipeline default).** Always pass the run-level override `code_review_blocking=true`. This makes the diff code review qa-story already runs (Phase 1.6) gate the build on high-confidence correctness bugs (and on any bug QA reproduces by execution, at any confidence: 5d), which then flow into this loop's qa-fix step (5b) and get fixed and re-reviewed each cycle. A story opts **out** with `code_review_blocking: false` in its frontmatter (escape hatch) — the override never overrides an explicit `false`. See the **Opt-in to blocking** resolution matrix in `shared/resources/code-review-prompt.md`.
 
+**Hand the record criteria to QA** (task.374). An acceptance criterion that says where its record
+lives ("recorded in the QA report") is otherwise graded at `/finalise`, which is three passes too
+late to write the record. List those criteria now, with the engine `/finalise` Step 3a already runs,
+and pass the listing to `/qa-story`:
+
+```bash
+STORY_FILE="{story-file}"
+STORY_DIR="{story-directory}"
+mkdir -p "$STORY_DIR/.summaries"
+command node .agents/skills/develop-story/references/finalise-record-preflight.js check \
+  --doc "$STORY_FILE" --json > "$STORY_DIR/.summaries/record-criteria.json" \
+  || { echo "⚠️ record-criteria preflight failed — omit the record_criteria token from the dispatch"; rm -f "$STORY_DIR/.summaries/record-criteria.json"; }
+```
+
+At QA time a criterion that names the QA report reads `state: location-absent`: that is the normal
+state, because `/qa-story` is what writes that report. It is not a finding. An empty `listed` is fine.
+`/qa-story` writes each listed record by the rule in `shared/resources/qa-record-criteria.md`.
+
 Pass args as space-separated `key=value` tokens. When the traceability matrix was generated:
 
 ```
-Skill(qa-story, args="traceability_matrix={story-directory}/.summaries/qa-traceability-matrix.md code_review_blocking=true")
+Skill(qa-story, args="traceability_matrix={story-directory}/.summaries/qa-traceability-matrix.md code_review_blocking=true record_criteria={story-directory}/.summaries/record-criteria.json")
 ```
 
 If the matrix was not generated (lite mode or mapper failure), omit only the `traceability_matrix` token — still pass `code_review_blocking=true` so the code-review-and-fix loop stays active:
 
 ```
-Skill(qa-story, args="code_review_blocking=true")
+Skill(qa-story, args="code_review_blocking=true record_criteria={story-directory}/.summaries/record-criteria.json")
 ```
+
+Both forms carry `record_criteria` (drop only that token when the preflight above failed).
 
 #### develop-task
 
@@ -292,7 +312,7 @@ If the subagent fails, or that block prints a `⚠️` line (no well-formed mark
 
 Skip this pre-step when `PIPELINE_MODE=lite` OR `HAS_SUCCESS_CRITERIA_TABLE=false`. Tasks with no Success Criteria table (e.g. pure infra cleanup) gain nothing from the mapper.
 
-**Hand the record criteria to QA (task variant only — `qa-story` does not read this token).**
+**Hand the record criteria to QA.**
 A success criterion that says where its record lives ("recorded in the QA report") is otherwise
 graded at `/finalise`, which is three passes too late to write the record. List those criteria now,
 with the engine `/finalise` Step 3a already runs, and pass the listing to `/qa-task`:
@@ -308,8 +328,7 @@ command node .agents/skills/develop-task/references/finalise-record-preflight.js
 
 At QA time a criterion that names the QA report reads `state: location-absent`: that is the normal
 state, because `/qa-task` is what writes that report. It is not a finding. An empty `listed` is fine.
-`/qa-task` writes each listed record, with its command and output, into the report the criterion
-names, and never edits the criterion's wording.
+`/qa-task` writes each listed record by the rule in `shared/resources/qa-record-criteria.md`.
 
 **Invoke `/qa-task`**
 
@@ -329,7 +348,7 @@ If the matrix was not generated (lite mode, no Success Criteria table, or mapper
 Skill(qa-task, args="code_review_blocking=true record_criteria={task-directory}/.summaries/record-criteria.json")
 ```
 
-Both forms carry `record_criteria` (drop only that token when the preflight above failed). The story variant's two `qa-story` dispatches above do not.
+Both forms carry `record_criteria` (drop only that token when the preflight above failed), as the story variant's two `qa-story` dispatches above do.
 
 ### Change Log (shared — who writes what)
 
