@@ -8,7 +8,7 @@ category: refactoring
 status: ready-for-review
 priority: Medium
 created: 2026-12-15
-updated: 2026-12-26
+updated: 2026-12-27
 assignee:
 estimated_effort_hours: 16
 github_issue: 1094
@@ -623,6 +623,7 @@ should not, and success criterion 6 was reworded without an approver.
 | 2026-12-26 |         | QA gate CONCERNS (90/100) — cycle 4, 4 findings | qa-task |
 | 2026-12-26 |         | QA cycle 4 findings fixed — 4 findings, 1 iteration | qa-fix |
 | 2026-12-26 |         | QA gate PASS (100/100) — cycle 5, 2 low notes | qa-task |
+| 2026-12-27 |         | Review findings PC-1 and PC-2 fixed: per-run uptime and set-flag command recorded, 1 iteration | qa-fix |
 <!-- change-log-end -->
 
 ---
@@ -668,7 +669,8 @@ should not, and success criterion 6 was reworded without an approver.
   all the text after `#`; a table row that gives no entry halts the check; finalise Step 3c keys its
   reason file by work item and removes it, and Step 6 renders by the check's exit status.
 - **Set flag, measured**: 64 of 220 criteria in tasks 353–372 (whole criterion text). Definition:
-  `SET_SIGNAL` in `criteria-grades.js` over `readCriteriaEntries` of each task's own document.
+  `SET_SIGNAL` in `criteria-grades.js` over `readCriteriaEntries` of each task's own document. The
+  command and its output are in the cycle-5 QA report's addendum.
 - **Mutations** (each on a scratch copy; test that went red):
   M1 coverage loop → "a missing index is named"; M2 empty `test_citation` → "a behaviour PASS with an
   empty test_citation"; M3 member status → "7 of 10 members PASS"; M4 citation resolve → "untracked

@@ -126,3 +126,47 @@ Reviewer: 2 low findings, neither gating. `boundary: true` — `internalReasonPr
 ## Final Assessment
 
 PASS. The loop's exit gate (`/review-pr`) runs next.
+
+## Addendum — 2026-12-27, added by qa-fix for review findings PC-1 and PC-2
+
+This section was added after gate 5. It does not change the gate or the verdict above.
+
+### Performance, with `uptime` beside each run (PC-1)
+
+Five new runs at `5e63060b7` (code unchanged since `c647a4136`), on the LAN server, tree clean, all exit 0.
+Median **1059 ms**, under the 10 s bound. No outlier.
+
+| Run | Wall time | `uptime` read just before the run |
+| --- | --- | --- |
+| 1 | 1074 ms | `07:20:03 up 8:41, 2 users, load average: 0.53, 0.30, 0.27` |
+| 2 | 1059 ms | `07:20:04 up 8:41, 2 users, load average: 0.53, 0.30, 0.27` |
+| 3 | 1051 ms | `07:20:05 up 8:41, 2 users, load average: 0.53, 0.30, 0.27` |
+| 4 | 1081 ms | `07:20:06 up 8:41, 2 users, load average: 0.53, 0.30, 0.27` |
+| 5 | 1054 ms | `07:20:07 up 8:41, 2 users, load average: 0.57, 0.31, 0.27` |
+
+Command: `node skills/qa-task/references/qa-read-back.js --doc docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa-grades-every-criterion-like-finalise.md`.
+The cycle-5 median above (2505 ms) was taken on a loaded server (load 14–15).
+
+### Set flag, measured (PC-2)
+
+**64 of 220** criteria in the 20 task documents 353–372 are flagged. Reproduced on 2026-12-27.
+
+Definition: `SET_SIGNAL` in `shared/resources/criteria-grades.js`,
+`/\b(every|each|all|any)\b|\bagrees?\b|\bparity\b/i`, tested over the whole text of each entry that
+`readCriteriaEntries` returns for the task's own document.
+
+Command, from the repository root:
+
+```bash
+command node -e '
+const fs=require("fs");
+const {readCriteriaEntries}=require("./shared/resources/criteria-section.js");
+const {SET_SIGNAL}=require("./shared/resources/criteria-grades.js");
+let all=0,flag=0,docs=0;
+for(const d of fs.readdirSync("docs/tasks")){const m=d.match(/^task\.(\d+)\./);if(!m||+m[1]<353||+m[1]>372)continue;
+const e=readCriteriaEntries(fs.readFileSync(`docs/tasks/${d}/${d}.md`,"utf8"))||[];docs++;all+=e.length;
+flag+=e.filter(x=>SET_SIGNAL.test([x.line,...[].concat(x.continuation||[])].join(" "))).length;}
+console.log({docs,all,flag})'
+```
+
+Output: `{ docs: 20, all: 220, flag: 64 }`.
