@@ -148,7 +148,7 @@ The pipeline completed 5 cycles. The final gate read PASS (100/100), but Step 5c
    | 132 | "The refusal fires only on an unapproved rewording that QA's next gate would already report as a finding." | "The refusal fires only on an unapproved change to a success criterion (reworded, added or removed), or when the criteria cannot be read." |
    | 178 | "update each hit in the same cycle, and list each `path:line` under `Narrowed claim:`" | "update each hit qa-fix may edit in the same cycle, and list each `path:line` under `Narrowed claim:`, marking the rest `not edited — outside Step 5`" |
    | 185 | "`skills/qa-fix/references/criteria-drift.js` (bundled)" | "`shared/resources/criterion-evidence-shape.sh`, `skills/qa-fix/references/criteria-drift.js` (bundled)" |
-   | 285 | "The script adds one `git ls-files` and two index writes per gate run" | "The wrapper adds a few `git` reads and index writes per gate run" |
+   | 287 | "The script adds one `git ls-files` and two index writes per gate run" | "The wrapper adds a few `git` reads and index writes per gate run" |
    | 291 | "The script uses `git` and POSIX shell only, and runs under bash and zsh" | "The scripts use `git`, bash and `node`, and are tested under bash and zsh" |
    | 387 | "has no `criteria-drift.js` or `run-with-untracked-visible.sh`." | "has none of `criteria-drift.js`, `criteria-section.js`, `criterion-evidence-shape.sh` or `run-with-untracked-visible.sh`." |
    | 500 | "Two low findings from QA cycle 4, listed under Deferred Work above." | "The low findings from QA cycles 4 and 5, listed under Deferred Work above." |
