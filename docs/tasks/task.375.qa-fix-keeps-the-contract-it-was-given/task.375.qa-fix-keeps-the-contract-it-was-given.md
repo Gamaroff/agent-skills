@@ -427,8 +427,8 @@ None.
 **Gate Decision**: PASS
 
 ### QA Report
-- **Full Report**: [task.375.qa.4.qa-fix-keeps-the-contract-it-was-given.md](./task.375.qa.4.qa-fix-keeps-the-contract-it-was-given.md)
-- **Gate File**: [task.375.gate.4.qa-fix-keeps-the-contract-it-was-given.yml](./task.375.gate.4.qa-fix-keeps-the-contract-it-was-given.yml)
+- **Full Report**: [task.375.qa.5.qa-fix-keeps-the-contract-it-was-given.md](./task.375.qa.5.qa-fix-keeps-the-contract-it-was-given.md)
+- **Gate File**: [task.375.gate.5.qa-fix-keeps-the-contract-it-was-given.yml](./task.375.gate.5.qa-fix-keeps-the-contract-it-was-given.yml)
 
 ### Test Coverage Summary
 - **Tests Executed**: 10,143
@@ -437,12 +437,13 @@ None.
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-Both cycle 3 findings are fixed. No high or medium finding. Two low findings are carried to Deferred Work.
+The wording approved at the PR review halt is in Step 2b and the work item. No high or medium finding. One low finding: the rollback check does not name the second new script.
 
 ## Deferred Work
 
 - **T375-CR4-1** (LOW) — carried to gate 4 `recommendations.future` (route 2b, cycle 4): the wrapper's message and record are wrong when re-marking fails after the reset
 - **T375-CR4-2** (LOW) — carried to gate 4 `recommendations.future` (route 2b, cycle 4): after a killed run, a file staged again by hand is unstaged by the next run
+- **T375-CR5-1** (LOW) — carried to gate 5 `recommendations.future` (route 2b, cycle 5): the rollback check does not name the second new script
 
 <!-- change-log-start -->
 ## Change Log
@@ -461,6 +462,7 @@ Both cycle 3 findings are fixed. No high or medium finding. Two low findings are
 | 2026-12-28 |  | QA findings fixed — cycle 3, both gate findings, 1 iteration | qa-fix |
 | 2026-12-28 |  | QA gate PASS (100/100) — 2 low findings | qa-task |
 | 2026-12-28 |  | PR review 1 findings fixed — cycle 4: the owner's approved conflict wording applied, and the plan now names both scripts; 1 iteration | qa-fix |
+| 2026-12-28 |  | QA gate PASS (100/100) — 1 low finding | qa-task |
 <!-- change-log-end -->
 
 ---
