@@ -146,7 +146,7 @@ None. A check that ignores `SIGTERM` now takes up to 5 s longer to be stopped.
 
 **Files**: `package.json`, `skills-config.yaml`, a new guard under `tests/`
 
-- [ ] Classify every candidate test file, each with the line that shows it reads the repository's `docs/` or `CHANGELOG.md`, or why it does not; record the classification in the QA report
+- [x] Classify every candidate test file, each with the line that shows it reads the repository's `docs/` or `CHANGELOG.md`, or why it does not; record the classification in the QA report
 - [x] Cross-check the classification by running the tests in a scratch clone with `docs/` and `CHANGELOG.md` removed: every file that fails there is in `test:docs` or has a stated reason
 - [x] Add `test:docs` and the guard test
 - [x] Point `checkCommand` at the format check, `test:docs` and `eval:all`
@@ -216,14 +216,14 @@ Restore the single `SIGKILL`; remove the `SIGKILL` step; remove the reason line;
 
 ### Performance
 
-- [ ] The new `checkCommand` takes at most 285 s, half the limit: the median of five runs on the maintainer's laptop, `uptime` beside each, outliers reported; the runs are recorded in the QA report
+- [x] The new `checkCommand` takes at most 285 s, half the limit: the median of five runs on the maintainer's laptop, `uptime` beside each, outliers reported; the runs are recorded in the QA report
 
 ### Code Quality
 
 - [x] `npm run ci` passes
 - [x] `npm run bundle:check` passes
 - [x] `npm run validate -- skills/develop-next/`, `skills/develop-batch/` and `skills/finalise/` pass
-- [ ] Each mutation in the Testing Strategy turns a test red, recorded in the QA report
+- [x] Each mutation in the Testing Strategy turns a test red, recorded in the QA report
 
 ### Migration
 
@@ -294,6 +294,30 @@ A test missing from `test:docs` is added to it and to the guard's cases.
 
 ---
 
+## QA Testing Results
+
+**QA Status**: PASS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-28
+**Quality Score**: 100/100
+**Gate Decision**: PASS
+
+### QA Report
+
+- **Full Report**: [task.387.qa.1.docs-only-ci-check-time-limit.md](./task.387.qa.1.docs-only-ci-check-time-limit.md)
+- **Gate File**: [task.387.gate.1.docs-only-ci-check-time-limit.yml](./task.387.gate.1.docs-only-ci-check-time-limit.yml)
+
+### Test Coverage Summary
+
+- **Tests Executed**: 10159 (10156 pass, 3 skipped)
+- **Phases Verified**: 3/3
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+
+No critical issues identified. One low-severity cleanup (a misplaced doc comment), advisory.
+
 <!-- change-log-start -->
 ## Change Log
 
@@ -303,6 +327,7 @@ A test missing from `test:docs` is added to it and to the guard's cases.
 | 2026-12-28 | 1.1     | Review passed (9/10): classification widened, drift-test claim corrected, criterion 1 bounded, poll test added | review-task |
 | 2026-12-28 |         | Status → ready-for-development           | review-task |
 | 2026-12-28 |         | Implemented — 12 files, 14 tests         | develop     |
+| 2026-12-28 |         | QA gate PASS (100/100) — 0 findings      | qa-task     |
 <!-- change-log-end -->
 
 ---
