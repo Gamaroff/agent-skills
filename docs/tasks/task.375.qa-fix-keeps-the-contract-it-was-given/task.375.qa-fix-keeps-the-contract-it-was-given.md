@@ -5,10 +5,12 @@ type: task
 description: "qa-fix checks each finding against the success criteria before it fixes, builds an approved option as worded or reports what it did not build, carries an approved narrowing to the places it may edit and lists the others it finds, writes criterion evidence below the criterion's last indented line, and makes the work item's untracked files visible to its own fast gate, returning them unless the run is killed or the reset fails."
 tags: [qa-fix, observation, qa-loop, criteria-drift]
 category: refactoring
-status: ready-for-review
+status: accepted
 priority: Medium
 created: 2026-12-15
 updated: 2026-12-28
+completed_date: 2026-12-28
+pr_number: 1103
 assignee:
 estimated_effort_hours: 16
 risk_level: Medium
@@ -17,7 +19,7 @@ github_issue: 1092
 
 # Technical Task: qa-fix keeps the contract it was given
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.375.review.1.qa-fix-keeps-the-contract-it-was-given.md` implemented 2026-12-27
 **GitHub Issue**: [#1092](https://github.com/Gamaroff/agent-skills/issues/1092)
 
@@ -448,6 +450,18 @@ One low finding: a clause on line 243 about killed runs is wider than the wrappe
 - **T375-CR5-1** (LOW) — carried to gate 5 `recommendations.future` (route 2b, cycle 5): the rollback check does not name the second new script (fixed in qa-fix cycle 5)
 - **T375-CR8-1** (LOW) — carried to gate 8 `recommendations.future` (route 2b, cycle 8): the killed-run clause in the Testing Strategy is wider than the wrapper
 
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+- ✅ Acceptance criteria: 17 of 17
+- ✅ QA gate 8: PASS (100/100), `task.375.qa.8.qa-fix-keeps-the-contract-it-was-given.md`
+- ✅ PR review: APPROVE, `task.375.pr-review.3.qa-fix-keeps-the-contract-it-was-given.md`
+- ✅ CI on PR #1103: all 6 checks green
+- ✅ Security: 70 probes, none reproduced
+- ✅ Docs and CHANGELOG updated
+
+**Accepted on:** 2026-12-28. Full evidence: `task.375.dod.1.qa-fix-keeps-the-contract-it-was-given.md`.
 <!-- change-log-start -->
 ## Change Log
 
@@ -472,6 +486,7 @@ One low finding: a clause on line 243 about killed runs is wider than the wrappe
 | 2026-12-28 |  | QA gate CONCERNS (90/100) — 1 finding, partly fixed | qa-task |
 | 2026-12-28 |  | QA findings fixed — cycle 7: the remaining lines that overstated or misstated what shipped, found by phrase search and a full read-only audit; 1 iteration | qa-fix |
 | 2026-12-28 |  | QA gate PASS (100/100) — 1 low finding | qa-task |
+| 2026-12-28 | 1.2 | DoD passed — accepted (PR #1103) | finalise |
 <!-- change-log-end -->
 
 ---
@@ -506,7 +521,7 @@ Completed 2026-12-27.
 
 **Testing results.** `npm run test:remote`: 10,110 tests, 10,107 pass, 0 fail. ShellCheck, `format:check`, `bundle:check` and skill validation pass. All nine mutations in the Testing Strategy turn their test red.
 
-**Deferred work.** The open low findings from QA cycles 4 and 5, listed under Deferred Work above. The three items under Future Improvements were out of scope from the start.
+**Deferred work.** The open low findings are listed under Deferred Work above. The three items under Future Improvements were out of scope from the start.
 
 ---
 
@@ -539,7 +554,7 @@ Completed 2026-12-27.
 
 ---
 
-**Status:** Ready for Review
+**Status:** Accepted
 
 **Next Steps**:
 1. Implement according to implementation plan (`/develop-task`)

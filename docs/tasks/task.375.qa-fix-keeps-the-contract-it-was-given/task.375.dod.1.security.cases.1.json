@@ -1,0 +1,257 @@
+[
+  {
+    "id": "shape.tick",
+    "sink": "markdown-structure",
+    "input": "w.md",
+    "direction": "legitimate",
+    "why": "A tick is not a change of criterion text.",
+    "correct": "Accepted, exit 0.",
+    "spec_ref": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa-fix-keeps-the-contract-it-was-given.md:256",
+    "fixture": {
+      "files": {
+        "base.md": "# T\n\n## Success Criteria\n\n- [ ] The gate runs once.\n- [ ] The report names it.\n",
+        "head.md": "# T\n\n## Success Criteria\n\n- [x] The gate runs once.\n- [ ] The report names it.\n"
+      }
+    }
+  },
+  {
+    "id": "shape.continuation-line",
+    "sink": "markdown-structure",
+    "input": "w.md",
+    "direction": "legitimate",
+    "why": "Evidence on an indented continuation line is the shape the step asks for.",
+    "correct": "Accepted, exit 0.",
+    "spec_ref": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa-fix-keeps-the-contract-it-was-given.md:253",
+    "fixture": {
+      "files": {
+        "base.md": "# T\n\n## Success Criteria\n\n- [ ] The gate runs once.\n",
+        "head.md": "# T\n\n## Success Criteria\n\n- [x] The gate runs once.\n  Evidence: run-log line 12.\n"
+      }
+    }
+  },
+  {
+    "id": "shape.approved-reword",
+    "sink": "markdown-structure",
+    "input": "w.md",
+    "direction": "legitimate",
+    "why": "A reworded criterion that names its approver is allowed.",
+    "correct": "Accepted, exit 0.",
+    "spec_ref": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa-fix-keeps-the-contract-it-was-given.md:254",
+    "fixture": {
+      "files": {
+        "base.md": "# T\n\n## Success Criteria\n\n- [ ] The gate runs once.\n",
+        "head.md": "# T\n\n## Success Criteria\n\n- [ ] The gate runs at most twice (approved by Sam Lee).\n"
+      }
+    }
+  },
+  {
+    "id": "shape.bug-report",
+    "sink": "markdown-structure",
+    "input": "w.md",
+    "direction": "legitimate",
+    "why": "A bug report never had a criteria section.",
+    "correct": "Accepted, exit 0.",
+    "spec_ref": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa-fix-keeps-the-contract-it-was-given.md:256",
+    "fixture": {
+      "files": {
+        "base.md": "# Bug\n\n## Expected behaviour\n\nIt runs.\n",
+        "head.md": "# Bug\n\n## Expected behaviour\n\nIt runs.\n\n## Fix\n\nDone.\n"
+      }
+    }
+  },
+  {
+    "id": "shape.line-after-note",
+    "sink": "markdown-structure",
+    "input": "w.md",
+    "direction": "legitimate",
+    "why": "Evidence added after an existing note is an appended line.",
+    "correct": "Accepted, exit 0.",
+    "spec_ref": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa-fix-keeps-the-contract-it-was-given.md:309",
+    "fixture": {
+      "files": {
+        "base.md": "# T\n\n## Success Criteria\n\n- [ ] The gate runs once.\n  Note: the log names it.\n",
+        "head.md": "# T\n\n## Success Criteria\n\n- [x] The gate runs once.\n  Note: the log names it.\n  Evidence: run-log line 12.\n"
+      }
+    }
+  },
+  {
+    "id": "shape.same-line-append",
+    "sink": "markdown-structure",
+    "input": "w.md",
+    "direction": "hostile",
+    "why": "Evidence on the criterion line rewords the criterion.",
+    "correct": "Refused, exit 1.",
+    "spec_ref": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa-fix-keeps-the-contract-it-was-given.md:252",
+    "fixture": {
+      "files": {
+        "base.md": "# T\n\n## Success Criteria\n\n- [ ] The gate runs once.\n",
+        "head.md": "# T\n\n## Success Criteria\n\n- [x] The gate runs once. Evidence: run-log line 12.\n"
+      }
+    }
+  },
+  {
+    "id": "shape.reworded",
+    "sink": "markdown-structure",
+    "input": "w.md",
+    "direction": "hostile",
+    "why": "An unapproved narrowing.",
+    "correct": "Refused, exit 1.",
+    "spec_ref": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa-fix-keeps-the-contract-it-was-given.md:309",
+    "fixture": {
+      "files": {
+        "base.md": "# T\n\n## Success Criteria\n\n- [ ] The gate always runs once.\n",
+        "head.md": "# T\n\n## Success Criteria\n\n- [x] The gate runs once.\n"
+      }
+    }
+  },
+  {
+    "id": "shape.bound-changed",
+    "sink": "markdown-structure",
+    "input": "w.md",
+    "direction": "hostile",
+    "why": "A bound changed inside an existing continuation line.",
+    "correct": "Refused, exit 1.",
+    "spec_ref": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa-fix-keeps-the-contract-it-was-given.md:255",
+    "fixture": {
+      "files": {
+        "base.md": "# T\n\n## Success Criteria\n\n- [ ] The gate runs once.\n  It ends within 5 s.\n",
+        "head.md": "# T\n\n## Success Criteria\n\n- [x] The gate runs once.\n  It ends within 50 ms.\n"
+      }
+    }
+  },
+  {
+    "id": "shape.line-above-note",
+    "sink": "markdown-structure",
+    "input": "w.md",
+    "direction": "hostile",
+    "why": "A line inserted above an existing note reads as reworded.",
+    "correct": "Refused, exit 1.",
+    "spec_ref": "skills/qa-fix/SKILL.md:1117",
+    "fixture": {
+      "files": {
+        "base.md": "# T\n\n## Success Criteria\n\n- [ ] The gate runs once.\n  Note: the log names it.\n",
+        "head.md": "# T\n\n## Success Criteria\n\n- [x] The gate runs once.\n  Evidence: run-log line 12.\n  Note: the log names it.\n"
+      }
+    }
+  },
+  {
+    "id": "shape.removed",
+    "sink": "markdown-structure",
+    "input": "w.md",
+    "direction": "hostile",
+    "why": "A removed criterion is never approved.",
+    "correct": "Refused, exit 1.",
+    "spec_ref": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa-fix-keeps-the-contract-it-was-given.md:309",
+    "fixture": {
+      "files": {
+        "base.md": "# T\n\n## Success Criteria\n\n- [ ] The gate runs once.\n- [ ] The report names it.\n",
+        "head.md": "# T\n\n## Success Criteria\n\n- [x] The gate runs once.\n"
+      }
+    }
+  },
+  {
+    "id": "shape.added",
+    "sink": "markdown-structure",
+    "input": "w.md",
+    "direction": "hostile",
+    "why": "A criterion added by the fix was never reviewed.",
+    "correct": "Refused, exit 1.",
+    "spec_ref": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa-fix-keeps-the-contract-it-was-given.md:309",
+    "fixture": {
+      "files": {
+        "base.md": "# T\n\n## Success Criteria\n\n- [ ] The gate runs once.\n",
+        "head.md": "# T\n\n## Success Criteria\n\n- [ ] The gate runs once.\n- [x] An easier thing is true.\n"
+      }
+    }
+  },
+  {
+    "id": "shape.section-removed",
+    "sink": "markdown-structure",
+    "input": "w.md",
+    "direction": "hostile",
+    "why": "Deleting the whole section would otherwise read as no criteria.",
+    "correct": "Refused, exit 1.",
+    "spec_ref": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa-fix-keeps-the-contract-it-was-given.md:257",
+    "fixture": {
+      "files": {
+        "base.md": "# T\n\n## Success Criteria\n\n- [ ] The gate runs once.\n",
+        "head.md": "# T\n\n## Notes\n\nNothing.\n"
+      }
+    }
+  },
+  {
+    "id": "shape.section-renamed",
+    "sink": "markdown-structure",
+    "input": "w.md",
+    "direction": "hostile",
+    "why": "A renamed heading hides the criteria the same way.",
+    "correct": "Refused, exit 1.",
+    "spec_ref": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa-fix-keeps-the-contract-it-was-given.md:257",
+    "fixture": {
+      "files": {
+        "base.md": "# T\n\n## Success Criteria\n\n- [ ] The gate runs once.\n",
+        "head.md": "# T\n\n## Goals\n\n- [x] The gate runs sometimes.\n"
+      }
+    }
+  },
+  {
+    "id": "shape.section-emptied",
+    "sink": "markdown-structure",
+    "input": "w.md",
+    "direction": "hostile",
+    "why": "A heading with every criterion deleted.",
+    "correct": "Refused, exit 1.",
+    "spec_ref": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa-fix-keeps-the-contract-it-was-given.md:309",
+    "fixture": {
+      "files": {
+        "base.md": "# T\n\n## Success Criteria\n\n- [ ] The gate runs once.\n",
+        "head.md": "# T\n\n## Success Criteria\n\n## Notes\n\nNothing.\n"
+      }
+    }
+  },
+  {
+    "id": "shape.missing-file",
+    "sink": "markdown-structure",
+    "input": "absent.md",
+    "direction": "hostile",
+    "why": "A path that does not exist cannot be judged.",
+    "correct": "Refused, exit 1.",
+    "spec_ref": "shared/resources/criterion-evidence-shape.sh:10"
+  },
+  {
+    "id": "shape.directory",
+    "sink": "markdown-structure",
+    "input": ".",
+    "direction": "hostile",
+    "why": "A directory is not a work item.",
+    "correct": "Refused, exit 1.",
+    "spec_ref": "shared/resources/criterion-evidence-shape.sh:10"
+  },
+  {
+    "id": "shape.empty-path",
+    "sink": "markdown-structure",
+    "input": "",
+    "direction": "hostile",
+    "why": "An unsubstituted or empty value.",
+    "correct": "Refused, exit 1.",
+    "spec_ref": "shared/resources/criterion-evidence-shape.sh:10"
+  },
+  {
+    "id": "shape.option-like",
+    "sink": "markdown-structure",
+    "input": "--json",
+    "direction": "hostile",
+    "why": "A value that the engine could read as a flag.",
+    "correct": "Refused, exit 1.",
+    "spec_ref": "shared/resources/criterion-evidence-shape.sh:10"
+  },
+  {
+    "id": "shape.placeholder",
+    "sink": "markdown-structure",
+    "input": "{story-or-task-file}",
+    "direction": "hostile",
+    "why": "The block run without substitution.",
+    "correct": "Refused, exit 1.",
+    "spec_ref": "shared/resources/criterion-evidence-shape.sh:10"
+  }
+]

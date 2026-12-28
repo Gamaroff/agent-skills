@@ -1,0 +1,282 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "7ba84489bb81bad3c5028d2e4281891c23191f3f",
+  "dirty_paths": [
+    "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.implementation.1.qa-fix-keeps-the-contract-it-was-given-initial-run.md",
+    "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.pr-review.3.qa-fix-keeps-the-contract-it-was-given.md",
+    "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa-fix-keeps-the-contract-it-was-given.md"
+  ],
+  "document": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa-fix-keeps-the-contract-it-was-given.md",
+  "result": {
+    "bytes": 11463,
+    "sha256": "e80ae4873da13e7f9183751be25b5c2749bf0aa2f25e1d3b477846368e6fc336",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 17,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "5273b5af1983b1510213d80329553e996171e8a59ef247168f01af790c15b4c0",
+      "status": "PASS",
+      "description": "Step 2b states both criterion-conflict triggers and the disposition",
+      "code_citation": "skills/qa-fix/SKILL.md:603",
+      "test_citation": "tests/qa-fix-contract.test.js:40",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Step 2b names both triggers, leaves the finding open, reports Criterion conflict: and does not fix it. The test runs in npm test, which test.yml runs on every pull request."
+    },
+    {
+      "id": "#2",
+      "text_hash": "2af917252103ee1fd7f14ba60d8d6be385614d4046dfa1afea270c0cabcff842",
+      "status": "PASS",
+      "description": "task.328 replay and control results recorded in QA report",
+      "code_citation": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.1.qa-fix-keeps-the-contract-it-was-given.md:77",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "replay",
+          "evidence": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.1.qa-fix-keeps-the-contract-it-was-given.md:77",
+          "status": "PASS"
+        },
+        {
+          "member": "control",
+          "evidence": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.1.qa-fix-keeps-the-contract-it-was-given.md:78",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "CR3-1 gives Criterion conflict and T360-QA-2 enters the fix plan. Re-read against the revised rules at qa.2 lines 66-67."
+    },
+    {
+      "id": "#3",
+      "text_hash": "8aa791b54a0fc02dadb0709f9bcd93ad219479d4b32bc75461b640285fcd4a86",
+      "status": "PASS",
+      "description": "Step 3 re-reads touched criteria and reverts or records stale ones",
+      "code_citation": "skills/qa-fix/SKILL.md:746",
+      "test_citation": "tests/qa-fix-contract.test.js:50",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The text says to revert the hunk, or leave the finding open and record a Criterion conflict."
+    },
+    {
+      "id": "#4",
+      "text_hash": "5e8e20cdb6498d2ec18d243f325436c41c220c9ffa813c6743c8685060ab22e8",
+      "status": "PASS",
+      "description": "task.335 replay is caught by the re-read, recorded in QA report",
+      "code_citation": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.1.qa-fix-keeps-the-contract-it-was-given.md:82",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The post-fix re-read catches criterion 11 going false (re-read at qa.2 line 68). qa.1 line 83 records slack: 'exactly one' can be read as 'no more than one'."
+    },
+    {
+      "id": "#5",
+      "text_hash": "38e03bd76cda81e64155ba01fa675739790120a5e5bf5d91fa5e6cc5fb2c2c40",
+      "status": "PASS",
+      "description": "Step 2a Approved option block, clause marks, and QA loop passthrough",
+      "code_citation": "skills/qa-fix/SKILL.md:561",
+      "test_citation": "tests/qa-fix-contract.test.js:57",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Clause marks are at SKILL.md:565. The QA loop paragraph is at shared/resources/develop-pipeline-step-5-6-qa-loop.md:989, checked by tests/qa-fix-contract.test.js:64."
+    },
+    {
+      "id": "#6",
+      "text_hash": "296bcd58e027ccff51b9267373a6115d021fc9fd3f7475a702ed7c5a951cc8be",
+      "status": "PASS",
+      "description": "task.322 replay and control results recorded in QA report",
+      "code_citation": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.1.qa-fix-keeps-the-contract-it-was-given.md:87",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "replay",
+          "evidence": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.1.qa-fix-keeps-the-contract-it-was-given.md:87",
+          "status": "PASS"
+        },
+        {
+          "member": "control",
+          "evidence": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.1.qa-fix-keeps-the-contract-it-was-given.md:88",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "All three clauses are not built against the failureType rule, and built for a25526723 (re-read at qa.2 lines 69-70). qa.1 line 89 records a limit: the failureType side is not a commit and was marked from its description."
+    },
+    {
+      "id": "#7",
+      "text_hash": "83936a34807559171db267b669281b0a68e1eacc65cabfe9efce67893bba4c0f",
+      "status": "PASS",
+      "description": "Narrowing edit list; Step 5 authorises Expected outcome and Scope only",
+      "code_citation": "skills/qa-fix/SKILL.md:1101",
+      "test_citation": "tests/qa-fix-contract.test.js:71",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The edit list and the Narrowed claim: report are at SKILL.md:569-580. Line 1101 limits the two sections to carrying a user-approved narrowing."
+    },
+    {
+      "id": "#8",
+      "text_hash": "8013529c242412a0c58acdaf1d8c9f799e4014e16a48f4138d231e58b65a2aeb",
+      "status": "PASS",
+      "description": "task.324 replay lists the Expected outcome line",
+      "code_citation": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.2.qa-fix-keeps-the-contract-it-was-given.md:71",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The record says the Expected outcome is listed, at line 43 of the task.324 document at ac180f046. The Testing Strategy says line 42; both fall in the same Expected outcome statement."
+    },
+    {
+      "id": "#9",
+      "text_hash": "e94a9c19a2a25a7c43619793cb59e0164fbcff41abda21205bd92b9ebb1ca57a",
+      "status": "PASS",
+      "description": "Step 5a refuses unapproved changes and lost section; accepts allowed shapes",
+      "code_citation": "shared/resources/criterion-evidence-shape.sh:29",
+      "test_citation": "tests/qa-fix-criteria-evidence.test.js:73",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The cases cover reworded, added, removed and a removed section (exit 1), and a continuation note, approved rewording and tick (exit 0). The criterion's rewording against the reviewed text is approved (Lorien Gamaroff)."
+    },
+    {
+      "id": "#10",
+      "text_hash": "8c3556bed6a6881286288bf6a0d7e0e60a04413e05b6cd6e4b56aacbf8ced77f",
+      "status": "PASS",
+      "description": "Wrapper shows untracked files during command and restores afterwards",
+      "code_citation": "shared/resources/run-with-untracked-visible.sh:112",
+      "test_citation": "shared/resources/tests/run-with-untracked-visible.test.mjs:92",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Visibility is tested at line 81 and the nothing-untracked case at line 114. test.yml installs zsh, so both shells run."
+    },
+    {
+      "id": "#11",
+      "text_hash": "ddb9daaea9035d79037774c8d9e4ba6a236638605e4c361cb526dab517826171",
+      "status": "PASS",
+      "description": "Every Testing Strategy mutation turns its test red, recorded in QA",
+      "code_citation": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.4.qa-fix-keeps-the-contract-it-was-given.md:98",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "Drop the trap",
+          "evidence": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.4.qa-fix-keeps-the-contract-it-was-given.md:98",
+          "status": "PASS"
+        },
+        {
+          "member": "Drop the git add",
+          "evidence": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.4.qa-fix-keeps-the-contract-it-was-given.md:99",
+          "status": "PASS"
+        },
+        {
+          "member": "Stage with git add -N",
+          "evidence": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.4.qa-fix-keeps-the-contract-it-was-given.md:100",
+          "status": "PASS"
+        },
+        {
+          "member": "Reset every path",
+          "evidence": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.4.qa-fix-keeps-the-contract-it-was-given.md:101",
+          "status": "PASS"
+        },
+        {
+          "member": "Exit 0 regardless of the command",
+          "evidence": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.4.qa-fix-keeps-the-contract-it-was-given.md:102",
+          "status": "PASS"
+        },
+        {
+          "member": "Step 5a treats reworded as allowed",
+          "evidence": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.3.qa-fix-keeps-the-contract-it-was-given.md:115",
+          "status": "PASS"
+        },
+        {
+          "member": "Step 5a ignores approved",
+          "evidence": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.3.qa-fix-keeps-the-contract-it-was-given.md:116",
+          "status": "PASS"
+        },
+        {
+          "member": "Step 5a passes every no-criteria answer",
+          "evidence": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.3.qa-fix-keeps-the-contract-it-was-given.md:117",
+          "status": "PASS"
+        },
+        {
+          "member": "Drop the empty-list guard",
+          "evidence": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.4.qa-fix-keeps-the-contract-it-was-given.md:103",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "All nine are recorded red. The wrapper changed once after the qa.4 run (06af36c1f added --literal-pathspecs to the ls-files line) and no later report re-ran the mutations. criterion-evidence-shape.sh has no commit after the qa.3 record."
+    },
+    {
+      "id": "#12",
+      "text_hash": "d98c49ae70e25cf283c0c27937854ab99a05b5eea0ce0bdaf7ca78c3d24f6c3c",
+      "status": "PASS",
+      "description": "Step 4 runs the gate through the wrapper, not additionally",
+      "code_citation": "skills/qa-fix/SKILL.md:1036",
+      "test_citation": "tests/qa-fix-contract.test.js:127",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The text says to use the wrapper in place of a bare run, never in addition. The block at line 1059 makes the one wrapped call and is executed by the test at line 138. The later bash block only shows example gate commands."
+    },
+    {
+      "id": "#13",
+      "text_hash": "7978eada148faba0551576f5fa449e7ea1059c2fc9a3800093cca29ea854eced",
+      "status": "PASS",
+      "description": "Step 5a compares against HEAD, never a remote ref",
+      "code_citation": "skills/qa-fix/SKILL.md:1184",
+      "test_citation": "tests/qa-fix-criteria-evidence.test.js:205",
+      "members": [],
+      "non_member_fail": null,
+      "note": null
+    },
+    {
+      "id": "#14",
+      "text_hash": "5d945b09590e235e3e99125cbd98aa4929655e30e564bf8cd0bba11763c122b9",
+      "status": "PASS",
+      "description": "PR CI passes with two guard tests unchanged",
+      "code_citation": ".github/workflows/test.yml:58",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ 7ba84489bb81bad3c5028d2e4281891c23191f3f — Asks CI to pass on the PR. The unchanged half holds: neither tests/qa-fix-step4-guard.test.js nor shared/resources/tests/qa-loop-stage-before-gate.test.mjs differs from base 4274a4a6f317.",
+      "ci_reading": "CI reading 1: SUCCESS @ 7ba84489bb81bad3c5028d2e4281891c23191f3f"
+    },
+    {
+      "id": "#15",
+      "text_hash": "6a9b3917c928a4f9977c8d7d63354b02bc65fc36da3167aa0deaaae308e5f843",
+      "status": "PASS",
+      "description": "PR CI passes validation, bundle freshness and shellcheck; copies committed",
+      "code_citation": ".github/workflows/validate.yml:128",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ 7ba84489bb81bad3c5028d2e4281891c23191f3f — Asks CI to pass skill validation, bundle check (validate.yml) and shellcheck (shellcheck.yml). The committed half holds: the four qa-fix references copies are tracked and in the PR, as are the two refreshed QA loop copies.",
+      "ci_reading": "CI reading 1: SUCCESS @ 7ba84489bb81bad3c5028d2e4281891c23191f3f"
+    },
+    {
+      "id": "#16",
+      "text_hash": "e2803340a0579b44e6fcc987edb772539866030bb19a56061b9fd62ad2f82311",
+      "status": "PASS",
+      "description": "New script header names obs #184 and step-0 ordering",
+      "code_citation": "shared/resources/run-with-untracked-visible.sh:12",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Line 9 names obs #184, and lines 12-15 say the reset keeps step 0's git diff --stat HEAD no-change HALT reachable, after step 0 and never before."
+    },
+    {
+      "id": "#17",
+      "text_hash": "576c9f66971a4276c74d4310d3f7a21e79d8214c642c3000d1044c254939b925",
+      "status": "PASS",
+      "description": "CHANGELOG Unreleased entry names five rules, script, no consumer action",
+      "code_citation": "CHANGELOG.md:9",
+      "test_citation": "evals/shared/tests/changelog-entry-drift.test.mjs:305",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The entry names all five rules and both new scripts and says no consumer action is needed. The guard runs in npm test but only requires the task 375 citation once the task is accepted and merged."
+    }
+  ],
+  "advisories": []
+}

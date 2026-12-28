@@ -1,0 +1,58 @@
+[
+  {
+    "id": "separator.present",
+    "sink": "markdown-structure",
+    "input": "--",
+    "direction": "legitimate",
+    "why": "The documented separator.",
+    "correct": "Command runs, exit 0.",
+    "spec_ref": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa-fix-keeps-the-contract-it-was-given.md:149",
+    "fixture": {
+      "files": {
+        "item/qa.md": "# QA\n"
+      }
+    }
+  },
+  {
+    "id": "separator.word",
+    "sink": "markdown-structure",
+    "input": "true",
+    "direction": "hostile",
+    "why": "The separator is missing and a command word stands in its place.",
+    "correct": "Refused, exit 2.",
+    "spec_ref": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa-fix-keeps-the-contract-it-was-given.md:149",
+    "fixture": {
+      "files": {
+        "item/qa.md": "# QA\n"
+      }
+    }
+  },
+  {
+    "id": "separator.single-dash",
+    "sink": "markdown-structure",
+    "input": "-",
+    "direction": "hostile",
+    "why": "A near spelling of the separator.",
+    "correct": "Refused, exit 2.",
+    "spec_ref": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa-fix-keeps-the-contract-it-was-given.md:149",
+    "fixture": {
+      "files": {
+        "item/qa.md": "# QA\n"
+      }
+    }
+  },
+  {
+    "id": "separator.empty",
+    "sink": "markdown-structure",
+    "input": "",
+    "direction": "hostile",
+    "why": "An empty value in place of the separator.",
+    "correct": "Refused, exit 2.",
+    "spec_ref": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa-fix-keeps-the-contract-it-was-given.md:149",
+    "fixture": {
+      "files": {
+        "item/qa.md": "# QA\n"
+      }
+    }
+  }
+]
