@@ -301,24 +301,24 @@ A test missing from `test:docs` is added to it and to the guard's cases.
 **QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-28
-**Quality Score**: 70/100
+**Quality Score**: 80/100
 **Gate Decision**: CONCERNS
 
 ### QA Report
 
-- **Full Report**: [task.387.qa.4.docs-only-ci-check-time-limit.md](./task.387.qa.4.docs-only-ci-check-time-limit.md)
-- **Gate File**: [task.387.gate.4.docs-only-ci-check-time-limit.yml](./task.387.gate.4.docs-only-ci-check-time-limit.yml)
+- **Full Report**: [task.387.qa.5.docs-only-ci-check-time-limit.md](./task.387.qa.5.docs-only-ci-check-time-limit.md)
+- **Gate File**: [task.387.gate.5.docs-only-ci-check-time-limit.yml](./task.387.gate.5.docs-only-ci-check-time-limit.yml)
 
 ### Test Coverage Summary
 
-- **Tests Executed**: `test:docs` and `eval:all` on the LAN server, 2420 passed, 0 failed
+- **Tests Executed**: `ci:fast` on the LAN server, 10157 passed, 0 failed, 3 skipped; CI green on `0411efe78`
 - **Phases Verified**: 2/3
 - **Critical Issues**: 0
-- **NFR Status**: Security: CONCERNS, Performance: CONCERNS, Reliability: CONCERNS, Maintainability: PASS
+- **NFR Status**: Security: CONCERNS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
 
-The eight spellings the second DoD run found are fixed. Four low gaps remain in the docs-read detector and its guard, and criterion 5 has no timing at this head.
+Every criterion is met; the check's median time is 237 s against 285 s. Three spellings the docs-read detector misses stay open (bugs 3 to 5). This was the last of five gates.
 
 ---
 
@@ -359,6 +359,7 @@ The eight spellings the second DoD run found are fixed. Four low gaps remain in 
 | 2026-12-28 |  | QA gate CONCERNS (70/100) — 5 findings, cycle 4 | qa-task |
 | 2026-12-28 |  | DoD incomplete — 1 gap identified (run 2) | finalise |
 | 2026-12-28 |  | QA findings fixed — 4 code findings in the docs-read detector and its guard, cycle 4 | qa-fix |
+| 2026-12-28 |  | QA gate CONCERNS (80/100) — 3 findings, cycle 5 | qa-task |
 <!-- change-log-end -->
 
 ---

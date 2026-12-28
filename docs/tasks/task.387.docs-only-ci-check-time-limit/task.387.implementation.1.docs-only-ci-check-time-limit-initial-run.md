@@ -3,7 +3,7 @@
 **Task**: `task.387.docs-only-ci-check-time-limit.md`
 **Run Number**: 1
 **Started**: 2026-12-28 15:23
-**Status**: In Progress
+**Status**: Escalated
 **Report format**: 2
 
 ---
@@ -37,7 +37,7 @@ Stop the whole docs-only CI check at its time limit, say why a check did not pas
 | 2. review-task             | ✅ Done    | `task.387.review.{N}.{name}.md` exists (or skip logged)                | READY TO IMPLEMENT 9/10; 5 important fixed | — | 2026-12-28T13:26Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Inline; 11/12 phase items (classification goes into the QA report) | — | 2026-12-28T15:58Z |
 | 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #1105: https://github.com/Gamaroff/agent-skills/pull/1105 | — | 2026-12-28T15:59Z |
-| 5–6. qa-task / qa-fix loop | ✅ Done | `task.387.qa.{N}.*.md`; `task.387.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 3 cycles (re-entered after the Step 7 gap); gate PASS 100/100; PR review APPROVE | — | 2026-12-28T16:32Z |
+| 5–6. qa-task / qa-fix loop | ⚠️ Needs Attention | `task.387.qa.{N}.*.md`; `task.387.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | Loop limit at cycle 5: gate CONCERNS 80/100, 3 medium open | — | 2026-12-28T16:32Z |
 | 7. finalise                | ⚠️ Needs Attention | `task.387.dod.{N}.*.md`; task `status: accepted`               | Halted twice: dod.1 (closed), dod.2 (open), see Issues Log | —                    |                 |
 | 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
 
@@ -165,7 +165,39 @@ _Problems encountered and how they were resolved or escalated._
 - **Second round of missed spellings on this detector** (bug.1 was the first). QA cycle 3 probed it with 45 cases and found none
 - Everything else passed: 11/11 criteria, PR review APPROVE, gate PASS 100/100, CI SUCCESS on `81e08234346f`, compliance not applicable, docs PASS. Gap report: PR #1105 comment and the task document
 - CI reading 1: SUCCESS @ `81e08234346fddcdeb688e19a57ce3c07a564e81`; no reading 2 (nothing accepted)
-- Observations written: #272 (QA probe cases follow the last fix, not the contract), #273 (a scratch script written by heredoc, against the standing rule)
+- Observations written: #272 (QA probe cases follow the last fix, not the contract), #273 (a scratch script written by heredoc, against the standing rule), #274 (the probe run record reads clean while the runner reports 8 reproduced)
+- **Resolved by option (1), chosen by the user ("go ahead with option 1"), 2026-12-28:** commit `e8b2b9d97` widens the detector for all 8, with the 27 probe cases as samples. LAN `format:check` + `test:docs` + `eval:all` 2420/0; 14 mutants each red; 27 cases, 0 wrong. One test (`key-lookup-single-statement`) is newly detected and listed `NOT_A_READ`
+- QA re-entry after finalise DoD gaps: reenter-qa: re-entered QA at step 5 / qa_phase 5a — qa_max_cycles=5 (base 3), gate_head=d58531aed0b9b0bf7b9ed1a832ef7a23583e1f2c
+
+### QA Loop Limit Reached — 2026-12-28
+
+The pipeline ran 5 qa-task gates, the qa-fix cycles between them and two Definition of Done fixes without a final clean result; the last gate's findings are unfixed.
+
+**Final gate status**: CONCERNS (80/100), `task.387.gate.5.docs-only-ci-check-time-limit.yml`
+**HIGH findings per cycle**: 0, 0, 0, 0, 0 — flat from cycle 1
+**Remaining issues** (from the final gate):
+
+- CR-1 (medium) `tests/lib/docs-reads.js` — the git detector misses a `:(glob)docs/` pathspec, and an argument list with `]` before the path (bug 3)
+- CR-2 (medium) `tests/lib/docs-reads.js` — the `exec` detector misses a command with a quote before or around the path (bug 4)
+- CR-3 (medium) `tests/lib/docs-reads.js` — two inline shell own-directory forms are missed (bug 5)
+
+**What was attempted per cycle**:
+
+- Cycle 1: gate PASS, PR review APPROVE; `/finalise` then found the detector unprobeable, and it moved to `tests/lib/docs-reads.js`
+- Cycle 2: four missed spellings, a 5 s signal window and a fixture root fixed
+- Cycle 3: gate PASS, PR review APPROVE; `/finalise` then found 8 missed spellings, and the detector was widened for all 8
+- Cycle 4: five findings fixed (four detector and guard gaps, the missing timing)
+- Cycle 5: three further spellings found; no fix, the budget is spent
+
+**Likely root cause**: the detector reads source text with regular expressions and its header promises whole families of spellings (`exec` commands, `git ls-files`/`grep`, `dirname "$0"`). Each pass over it has found members of those families the patterns miss. Nothing else is open: all 11 criteria pass, CI is green on `0411efe78` and no tracked test is left out of the docs-only check today.
+
+**Third-strike files**: none (no HIGH finding in any gate)
+
+**Recommended next steps**:
+
+1. Recommended: accept the residual. The three forms are not used by any tracked test that would otherwise be left out, and every criterion is met. It records a waiver in gate 5 and resumes at 5c, then `/finalise`, whose security probe writes fresh cases and can halt again.
+2. Narrow the contract (a change to what the task's guard claims, so it needs the owner's approval): the header lists exactly the forms seen, and every other reader goes in the guard's `HAND` map.
+3. Grant more cycles to widen the patterns. Expect further spellings to be found.
 
 ---
 
@@ -219,6 +251,41 @@ _Track each QA review/fix cycle._
 - Head reviewed d58531aed; review scoped to the files changed since gate 2; five timed runs median 241 s; CI on the head green
 - Probe 45 cases, 0 reproduced; eight detector mutants red against the committed test; TASK-387-BUG-1 closed
 - QA comment posted to PR #1105 and issue #1104 (qa-gate-3)
+
+### QA Cycle 4 — 2026-12-28
+**Gate Result**: CONCERNS
+**Issues Found**: T387-QA4-1 (medium, criterion 5 not timed at this head, bug 2); CR-1 to CR-4 (low, detector and guard gaps, all reproduced)
+**HIGH findings**: 0
+**MEDIUM findings**: 1
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+
+#### qa-fix (5b)
+
+**Fixes Applied**: all five findings. The test's own directory needs a step up; only "." or up-steps may precede the document in a root join; shell spellings detected; a `bash` call lists one script. Docs check timed five times at the fixed head: median 237 s (limit 285 s). Bug 2 → Ready for QA.
+**Commit**: `0411efe78` (pushed)
+**Fast gate**: run on the LAN server before the commit: 10157 passed, 0 failed, 3 skipped
+**PR state after push**: OPEN (read with `gh pr view`; no poller subagent for a single field)
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 4 of 5)
+- Head reviewed e8b2b9d97; review scoped to the files changed since gate 3; the DoD run 2 cases replay with 0 wrong
+- Probe 45 cases planned without sight of the guard's samples, 1 reproduced; route classifier: continue (not-a-pass-gate)
+- QA comment posted to PR #1105 and issue #1104 (qa-gate-4)
+
+### QA Cycle 5 — 2026-12-28
+**Gate Result**: CONCERNS
+**Issues Found**: CR-1 to CR-3 (medium, three spellings the docs-read detector misses, bugs 3 to 5); CR-4 advisory cleanup
+**HIGH findings**: 0
+**MEDIUM findings**: 3
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Escalating — loop limit reached
+- Head reviewed 0411efe78; review scoped to the files changed since gate 4; 117 earlier cases replay with 0 wrong
+- Probe 48 cases planned from the detector's header alone, 0 reproduced; the three findings came from the code review and were reproduced by QA with controls
+- Route classifier: continue (not-a-pass-gate; route 2 declined: product-defect-signal, security and reliability read CONCERNS)
+- Timing recorded in the QA report: median 237 s; CI on the head green; bug 2 closed
+- QA comment posted to PR #1105 and issue #1104 (qa-gate-5)
 
 ---
 
