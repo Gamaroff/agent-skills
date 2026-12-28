@@ -7,15 +7,41 @@
  * test is missing from `npm run test:docs`. A `false` for a real reader drops
  * that test from the docs-only check.
  *
- * `readsDocsInSource` takes the test's source text. It answers direct spellings
- * only, a path written in the test: joined to, interpolated after or added to a
- * root or the test's own directory, or written relative in an `fs` call, a module
- * load, `new URL`, `git ls-files`/`grep` or an `exec` command. From the test's own
- * directory it takes a step up. In a shell test the root is also `$PWD`, `$(pwd)`
- * or `$(git rev-parse --show-toplevel)`, and the test's directory is
- * `dirname "$0"`; a bare relative path in a shell command is not seen. Nor is a
- * read made by a script the test runs, or a path assembled in more than one step:
- * list that test in the guard's HAND map.
+ * `readsDocsInSource` takes the test's source text. It answers true for each
+ * form below. Any other spelling may answer false: list that test in the
+ * guard's HAND map.
+ *
+ * "The document" is `docs`, a path under it, or `CHANGELOG.md`, written whole.
+ * "The root" is REPO, ROOT, REPO_ROOT, repoRoot or `process.cwd()`, or a name
+ * bound with `const`, `let` or `var` to `resolve`/`join` of the test's own
+ * directory and `".."` arguments only, or to
+ * `fileURLToPath(new URL("..", import.meta.url))`. "Its own directory" is
+ * `__dirname`, HERE, here, `import.meta.dirname` or
+ * `dirname(fileURLToPath(import.meta.url))`.
+ *
+ * - `join` or `resolve`: the root, then the quoted document. Only `"."` and
+ *   `".."` arguments stand between.
+ * - `${root}/docs/…` or `root + "/docs/…"`.
+ * - From its own directory, stepping up at least once: `join`/`resolve` with
+ *   `".."` arguments or a quoted `../` path, `${…}/../docs` or
+ *   `… + "/../docs"`.
+ * - A shell test: `$PWD`, `$(pwd)`, `$(git rev-parse --show-toplevel)` or a root
+ *   variable, then `/docs`; `$(dirname "$0")`, `$(cd "$(dirname "$0")" && pwd)`
+ *   or `${0%/*}`, then `/..` and the document.
+ * - An `fs` call whose first argument is the quoted document, or a `join` that
+ *   starts with it.
+ * - `exec` or `execSync` on one command string where the document follows a
+ *   space or `=`, with no other quote before it.
+ * - An import, a `require` or `new URL(…, import.meta.url)` of a quoted path
+ *   that climbs with `../` to the document.
+ * - `"ls-files"` or `"grep"`, then in the same argument array a quoted path that
+ *   starts with `docs`, is `CHANGELOG.md` or is a `*.md` glob.
+ *
+ * It is not looked for, among others: git pathspec magic (`:(glob)docs/**`), a
+ * `]` in an argument array before the path, a quote in a command before the
+ * path, a step up or a redirect inside the shell `cd`, a bare relative path in a
+ * shell command, a read made by a script the test runs, and a path assembled in
+ * more than one step (the bound root aside).
  */
 
 /** Names that mean the repository root whatever the test binds them to. */

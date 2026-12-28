@@ -4,7 +4,7 @@
 **Bug ID**: TASK-387-BUG-4
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: New
+**Status**: Ready for QA
 **Found By**: QA Engineer
 **Date Found**: 2026-12-28
 
@@ -36,3 +36,26 @@ tracked test is left out today.
 
 Match the command up to its own closing delimiter, allowing the other quote characters, or narrow the
 header's list and use the guard's `HAND` map.
+
+## Developer Fix Cycle
+
+### Iteration 1
+
+#### Fix Implementation
+
+**Date**: 2026-12-28
+
+**Decision**: Narrow the promise (approved at the QA loop-limit escalation). The detector is unchanged.
+
+**Fix Description**: The header of `tests/lib/docs-reads.js` now promises an `exec` command only when no
+other quote stands before the path, and names the quoted forms as not looked for. A test written that
+way is added to the guard's `HAND` map by hand.
+
+**Testing**: A check of every listed form and named miss against the detector: 0 wrong.
+
+## Status History
+
+| Date       | Status       | Changed By | Notes                    |
+| ---------- | ------------ | ---------- | ------------------------ |
+| 2026-12-28 | New          | qa-task    | Found in QA cycle 5      |
+| 2026-12-28 | Ready for QA | qa-fix     | Resolved by narrowing    |

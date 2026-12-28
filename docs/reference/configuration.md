@@ -468,8 +468,9 @@ Things worth knowing:
   `checkCommand: "npm run format:check && npm run test:docs && npm run eval:all"`. The full suite
   does not fit its time limit, so `test:docs` runs only the tests that read `docs/` or
   `CHANGELOG.md` (the task-registry drift test among them), and `tests/docs-check-coverage.test.js`
-  fails when one is missing. That guard reads test source, so a new test that reaches a document
-  some other way has to be added by hand. To keep one tested file of a documentation directory as code, exclude it rather than
+  fails when a test that reads them in a form it knows is missing. The forms are listed in
+  `tests/lib/docs-reads.js`; a test that reaches a document any other way has to be added to the
+  guard's list by hand. To keep one tested file of a documentation directory as code, exclude it rather than
   listing its siblings: `- "docs/**"` and `- "!docs/catalogue.md"`. The exclusion wins in any order,
   so a later inclusion cannot undo it.
 - **The same patterns decide two routing questions besides CI.** The Step 5c carry rule fixes a

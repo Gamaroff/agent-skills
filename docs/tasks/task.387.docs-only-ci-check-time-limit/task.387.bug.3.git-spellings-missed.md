@@ -4,7 +4,7 @@
 **Bug ID**: TASK-387-BUG-3
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: New
+**Status**: Ready for QA
 **Found By**: QA Engineer
 **Date Found**: 2026-12-28
 
@@ -35,3 +35,26 @@ tracked test is left out today.
 
 Allow pathspec magic before the path and stop using `]` as the boundary inside quoted arguments, or
 narrow the header's list and use the guard's `HAND` map.
+
+## Developer Fix Cycle
+
+### Iteration 1
+
+#### Fix Implementation
+
+**Date**: 2026-12-28
+
+**Decision**: Narrow the promise (approved at the QA loop-limit escalation). The detector is unchanged.
+
+**Fix Description**: The header of `tests/lib/docs-reads.js` now lists only the forms the detector
+sees and names pathspec magic and a `]` before the path as not looked for. A test written either way
+is added to the guard's `HAND` map by hand.
+
+**Testing**: A check of every listed form and named miss against the detector: 0 wrong.
+
+## Status History
+
+| Date       | Status       | Changed By | Notes                    |
+| ---------- | ------------ | ---------- | ------------------------ |
+| 2026-12-28 | New          | qa-task    | Found in QA cycle 5      |
+| 2026-12-28 | Ready for QA | qa-fix     | Resolved by narrowing    |

@@ -14,7 +14,8 @@ All notable changes to this project will be documented in this file. Format foll
   answer but `tree-equivalent` writes one stderr line, `ci-tree-equivalence: <reason>: <detail>`,
   which the `/finalise` poll shows for `check-failed`. This repository's own check no longer runs
   the full suite, which did not fit its limit: it runs the format check, `eval:all` and `test:docs`,
-  the tests that read `docs/` or `CHANGELOG.md`, held complete by a guard.
+  the tests that read `docs/` or `CHANGELOG.md`, with a guard that fails when a test reading them in
+  a form it knows is left out.
 
 - **qa-fix keeps the contract it was given (task 375).** qa-fix now leaves a finding open when its fix would change wording or behaviour a success criterion names, unless you approved it or it makes a failing criterion true, and re-reads touched criteria before validating (obs #195); copies an approved option word for word and marks each clause built or not built (obs #208); carries an approved narrowing to the places it may edit that a search finds, and lists the others found (obs #216); puts a ticked criterion's evidence on its own indented line and checks that with a new Step 5a, the script `criterion-evidence-shape.sh` (obs #252); and runs the project gate through the new `run-with-untracked-visible.sh`, so a check that reads the index sees the cycle's untracked QA reports (obs #184). No consumer action is needed. (task 375)
 

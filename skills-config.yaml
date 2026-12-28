@@ -60,9 +60,9 @@ ci: # the docs-only rule at the pipeline's CI waits — schema: docs/reference/c
       - "docs/**"
       - "CHANGELOG.md"
     # The full suite does not fit the limit below, so the check runs test:docs: the tests that read
-    # docs/ or CHANGELOG.md (tests/docs-check-coverage.test.js fails when one is missing). CI on
-    # develop still runs everything. Measured 2026-12-28 on the maintainer's laptop: median of five
-    # runs 237 s (235-237 s).
+    # docs/ or CHANGELOG.md (tests/docs-check-coverage.test.js fails when one reading them in a form
+    # it knows is missing). CI on develop still runs everything. Measured 2026-12-28 on the
+    # maintainer's laptop: median of five runs about 240 s; the runs are in the task 387 QA reports.
     checkCommand: "npm run format:check && npm run test:docs && npm run eval:all"
     # Kept under the 600 s tool timeout: /finalise reading 1 and the merge arms run the engine in the
     # foreground. A check that needs longer is killed and the finding is check-failed, which waits for CI.
