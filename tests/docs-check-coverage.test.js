@@ -71,19 +71,31 @@ const NOT_A_READ = {
     "the docs paths are in a fixture tree",
   "tests/key-lookup-single-statement.test.js":
     "`$ROOT/docs` is in a comment and in sample greps; it reads skills/ and shared/",
+  "shared/resources/verify-push-state.test.sh":
+    "`$(pwd -P)/docs` is read inside a fixture repository it `cd`s into",
 };
 
 const scripts = JSON.parse(
   fs.readFileSync(path.join(REPO_ROOT, "package.json"), "utf8"),
 ).scripts;
 
-const listed = new Set(
-  [
-    ...scripts["test:docs:suite"].matchAll(
-      /(?:^|\s)'?([\w./-]+\.test\.(?:sh|js|mjs))'?(?=\s|$)/g,
-    ),
-  ].map((m) => m[1]),
-);
+/**
+ * The test files a suite script runs: every operand of `node --test`, and the one
+ * script of each `bash` call (a second one is only an argument to the first).
+ */
+const listedIn = (suite) =>
+  suite.split(/&&|;/).flatMap((command) => {
+    const [runner, ...operands] = command
+      .trim()
+      .split(/\s+/)
+      .map((word) => word.replace(/^'|'$/g, ""));
+    const files = operands.filter((w) => !w.startsWith("-"));
+    const run =
+      runner === "bash" ? files.slice(0, 1) : runner === "node" ? files : [];
+    return run.filter((w) => /\.test\.(?:sh|js|mjs)$/.test(w));
+  });
+
+const listed = new Set(listedIn(scripts["test:docs:suite"]));
 
 const tracked = execFileSync(
   "git",
@@ -135,6 +147,20 @@ test("the detectors see each spelling, and not a fixture's", () => {
     'execSync("cat docs/reference/configuration.md")',
     'readFileSync(__dirname + "/../docs/reference/configuration.md")',
     "const top = resolve(HERE, '..');\nreadFileSync(top + '/CHANGELOG.md')",
+    'readFileSync(join(REPO_ROOT, "..", "..", "docs", "a.md"))',
+    'readFileSync(join(REPO_ROOT, ".", "docs", "a.md"))',
+    "readFileSync(`${__dirname}/../docs/a.md`)",
+    // As a shell test spells them.
+    'cat "$(dirname "$0")/../../docs/a.md"',
+    'cat "$(dirname -- "$0")"/../docs/a.md',
+    'cat "$(cd "$(dirname "$0")" && pwd)/../../docs/a.md"',
+    'cat "$(dirname "${BASH_SOURCE[0]}")/../CHANGELOG.md"',
+    'cat "${0%/*}/../docs/a.md"',
+    'cat "$REPO_ROOT"/docs/a.md',
+    'cat "$HERE"/../docs/a.md',
+    'cat "$PWD/docs/a.md"',
+    'cat "$(pwd)/CHANGELOG.md"',
+    'cat "$(git rev-parse --show-toplevel)/docs/a.md"',
   ])
     assert.ok(reads("tests/new.test.js", sample), sample);
   // Every root name in every one-step form.
@@ -166,8 +192,25 @@ test("the detectors see each spelling, and not a fixture's", () => {
     'const rel = join("docs", "a.md");',
     'require("./fixtures/docs/a.js")',
     'require("../scripts/docs.js")',
+    // A docs folder further down is not the repository's.
+    'join(REPO_ROOT, "tests", "fixtures", "docs")',
+    'resolve(ROOT, tmp, "docs")',
+    // Beside the test, with no step up.
+    "readdirSync(`${__dirname}/docs`)",
+    'cat "$(dirname "$0")/docs/a.md"',
+    'cat "$TMP/docs/a.md"',
+    'cat "$(mktemp -d)/docs/a.md"',
   ])
     assert.ok(!reads("tests/new.test.js", sample), sample);
+});
+
+test("a suite runs one script for each bash call, and every node --test file", () => {
+  assert.deepEqual(
+    listedIn(
+      "bash a.test.sh b.test.sh && bash c.test.sh && node --test --x=\"${N:-4}\" 'd.test.js' e.test.mjs",
+    ),
+    ["a.test.sh", "c.test.sh", "d.test.js", "e.test.mjs"],
+  );
 });
 
 test("every test that reads docs/ or CHANGELOG.md is in test:docs", () => {

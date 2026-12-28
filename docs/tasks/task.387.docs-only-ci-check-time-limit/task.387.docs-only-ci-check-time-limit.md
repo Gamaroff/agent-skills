@@ -358,6 +358,7 @@ The eight spellings the second DoD run found are fixed. Four low gaps remain in 
 | 2026-12-28 |  | QA gate PASS (100/100) — 0 findings, cycle 3 | qa-task |
 | 2026-12-28 |  | QA gate CONCERNS (70/100) — 5 findings, cycle 4 | qa-task |
 | 2026-12-28 |  | DoD incomplete — 1 gap identified (run 2) | finalise |
+| 2026-12-28 |  | QA findings fixed — 4 code findings in the docs-read detector and its guard, cycle 4 | qa-fix |
 <!-- change-log-end -->
 
 ---

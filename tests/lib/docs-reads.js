@@ -9,10 +9,13 @@
  *
  * `readsDocsInSource` takes the test's source text. It answers direct spellings
  * only, a path written in the test: joined to, interpolated after or added to a
- * root, or written relative in an `fs` call, a module load, `new URL`, `git
- * ls-files`/`grep` or an `exec` command. A read made by a script the test runs is
- * not visible here, nor is a path assembled in more than one step: list that test
- * in the guard's HAND map.
+ * root or the test's own directory, or written relative in an `fs` call, a module
+ * load, `new URL`, `git ls-files`/`grep` or an `exec` command. From the test's own
+ * directory it takes a step up. In a shell test the root is also `$PWD`, `$(pwd)`
+ * or `$(git rev-parse --show-toplevel)`, and the test's directory is
+ * `dirname "$0"`; a bare relative path in a shell command is not seen. Nor is a
+ * read made by a script the test runs, or a path assembled in more than one step:
+ * list that test in the guard's HAND map.
  */
 
 /** Names that mean the repository root whatever the test binds them to. */
@@ -22,6 +25,13 @@ const CWD = "process\\.cwd\\(\\s*\\)";
 /** The directory the test file is in. */
 const HERE =
   "(?:__dirname|HERE|here|import\\.meta\\.dirname|(?:path\\.)?dirname\\(\\s*fileURLToPath\\(\\s*import\\.meta\\.url\\s*\\)\\s*\\))";
+/** `$0` or `${BASH_SOURCE[0]}`: a shell test's own file. */
+const SHELL_SELF = "\\$\\{?(?:0|BASH_SOURCE(?:\\[0\\])?)\\}?";
+/** `$(dirname "$0")`, `$(cd "$(dirname "$0")" && pwd)` or `${0%/*}`, at its end. */
+const SHELL_HERE = `(?:\\bdirname\\s+(?:--\\s+)?"?${SHELL_SELF}"?\\s*\\)(?:"?\\s*&&\\s*pwd(?:\\s+-P)?\\s*\\))?|\\$\\{(?:0|BASH_SOURCE(?:\\[0\\])?)%\\/\\*\\})`;
+/** The repository root a shell test can ask for in place. */
+const SHELL_ROOT =
+  "(?:\\$\\{?PWD\\}?|\\$\\(\\s*(?:pwd(?:\\s+-P)?|git\\s+rev-parse\\s+--show-toplevel)\\s*\\))";
 /** A path argument that only climbs: "..", "../..". */
 const UP = "[\"'`]\\.\\.(?:\\/\\.\\.)*\\/?[\"'`]";
 const DOCS_PATH = "(?:docs(?:\\/[^\"'`]*)?|CHANGELOG\\.md)";
@@ -40,8 +50,9 @@ const FS_CALL =
  * of these, so no spelling is known for one name and missed for another.
  */
 const fromRoot = (root) => [
-  `(?:join|resolve)\\(\\s*${root}\\s*,[^()]*?${DOC}`,
-  `\\$\\{?${root}\\}?(?:\\/\\.\\.)*\\/${IN_DOCS}`,
+  // Only "." or a step up may stand between: a folder there makes it another `docs`.
+  `(?:join|resolve)\\(\\s*${root}\\s*(?:,\\s*(?:${UP}|["'\`]\\.["'\`])\\s*)*,\\s*${DOC}`,
+  `\\$\\{?${root}\\}?"?(?:\\/\\.\\.)*\\/${IN_DOCS}`,
   `(?<![\\w$.])${root}\\s*\\+\\s*["'\`](?:\\/\\.\\.)*\\/${IN_DOCS}`,
 ];
 
@@ -50,8 +61,11 @@ const DETECTORS = [
   ...fromRoot(`(?:${ROOTISH}|${CWD})`),
   // From the test's own directory: it takes a step up to leave it.
   `(?:join|resolve)\\(\\s*${HERE}\\s*,(?:(?:\\s*${UP}\\s*,)+\\s*${DOC}|(?:\\s*${UP}\\s*,)*\\s*${UP_DOC})`,
-  `\\$\\{?${HERE}\\}?(?:\\/\\.\\.)*\\/${IN_DOCS}`,
+  `\\$\\{?${HERE}\\}?"?(?:\\/\\.\\.)+\\/${IN_DOCS}`,
   `(?<![\\w$.])${HERE}\\s*\\+\\s*["'\`](?:\\/\\.\\.)+\\/${IN_DOCS}`,
+  // The same two places as a shell test spells them.
+  `${SHELL_HERE}"?(?:\\/\\.\\.)+\\/${IN_DOCS}`,
+  `${SHELL_ROOT}"?(?:\\/\\.\\.)*\\/${IN_DOCS}`,
   // Relative to the working directory, with no root written.
   `${FS_CALL}\\(\\s*${DOC}`,
   `${FS_CALL}\\(\\s*(?:path\\.)?(?:join|resolve)\\(\\s*${DOC}`,
