@@ -298,27 +298,27 @@ A test missing from `test:docs` is added to it and to the guard's cases.
 
 ## QA Testing Results
 
-**QA Status**: PASS
+**QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-28
-**Quality Score**: 100/100
-**Gate Decision**: PASS
+**Quality Score**: 70/100
+**Gate Decision**: CONCERNS
 
 ### QA Report
 
-- **Full Report**: [task.387.qa.3.docs-only-ci-check-time-limit.md](./task.387.qa.3.docs-only-ci-check-time-limit.md)
-- **Gate File**: [task.387.gate.3.docs-only-ci-check-time-limit.yml](./task.387.gate.3.docs-only-ci-check-time-limit.yml)
+- **Full Report**: [task.387.qa.4.docs-only-ci-check-time-limit.md](./task.387.qa.4.docs-only-ci-check-time-limit.md)
+- **Gate File**: [task.387.gate.4.docs-only-ci-check-time-limit.yml](./task.387.gate.4.docs-only-ci-check-time-limit.yml)
 
 ### Test Coverage Summary
 
-- **Tests Executed**: CI on head d58531aed green; `test:docs` and `eval:all` 2420 passed, 0 failed
-- **Phases Verified**: 3/3
+- **Tests Executed**: `test:docs` and `eval:all` on the LAN server, 2420 passed, 0 failed
+- **Phases Verified**: 2/3
 - **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+- **NFR Status**: Security: CONCERNS, Performance: CONCERNS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
 
-No open finding. The three findings of cycle 2 are fixed. One advisory item outside this task is in the gate's future recommendations: the output-size stop in `/finalise`'s re-run still kills at once.
+The eight spellings the second DoD run found are fixed. Four low gaps remain in the docs-read detector and its guard, and criterion 5 has no timing at this head.
 
 ---
 
@@ -356,6 +356,7 @@ No open finding. The three findings of cycle 2 are fixed. One advisory item outs
 | 2026-12-28 |  | QA gate CONCERNS (90/100) — 3 findings | qa-task |
 | 2026-12-28 |  | QA findings fixed — 3 findings and the sayWhy cleanup, cycle 2 | qa-fix |
 | 2026-12-28 |  | QA gate PASS (100/100) — 0 findings, cycle 3 | qa-task |
+| 2026-12-28 |  | QA gate CONCERNS (70/100) — 5 findings, cycle 4 | qa-task |
 | 2026-12-28 |  | DoD incomplete — 1 gap identified (run 2) | finalise |
 <!-- change-log-end -->
 

@@ -1,0 +1,215 @@
+schema: 2
+task: 'task.387.docs-only-ci-check-time-limit'
+task_title: 'The docs-only CI check fits its time limit and stops at it'
+gate: CONCERNS
+status_reason: 'Four low gaps in the docs-read detector and its guard, one of them a probe case that reproduces, and no timing measurement at this head.'
+reviewer: 'QA Engineer'
+head: 'e8b2b9d9753bda37b53bfee3ecb14b14513e6e06'
+updated: '2026-12-28T18:42:49Z'
+
+top_issues:
+  - id: 'T387-QA4-1'
+    severity: medium
+    file: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.docs-only-ci-check-time-limit.md'
+    finding: 'Criterion 5 has no timing at this head: the five runs were taken before the last code change (bug 2).'
+    suggested_action: 'Take five timed runs at the fixed head and record them in the QA report.'
+    suggested_owner: dev
+    status: open
+  - id: 'CR-1'
+    severity: low
+    file: 'tests/lib/docs-reads.js'
+    finding: '${__dirname}/docs/a.md counts as a repository read with no step up (origin: code-review, reproduced by QA; confidence high).'
+    suggested_action: 'Require an upward step, as the concatenation detector does.'
+    suggested_owner: dev
+    status: open
+  - id: 'CR-2'
+    severity: low
+    file: 'tests/lib/docs-reads.js'
+    finding: 'join(REPO_ROOT, "tests", "fixtures", "docs") and resolve(ROOT, tmp, "docs") count as repository reads (origin: code-review, reproduced by QA; confidence medium).'
+    suggested_action: 'Require the document to follow the root directly or after upward steps only.'
+    suggested_owner: dev
+    status: open
+  - id: 'CR-3'
+    severity: low
+    file: 'tests/docs-check-coverage.test.js'
+    finding: 'bash a.test.sh b.test.sh lists both scripts, and bash runs only the first (origin: code-review, reproduced by QA; confidence medium).'
+    suggested_action: 'Take the listed set from what each command executes.'
+    suggested_owner: dev
+    status: open
+  - id: 'CR-4'
+    severity: low
+    file: 'tests/lib/docs-reads.js'
+    finding: 'A shell test reaching the documents through $(dirname "$0")/../../docs is not detected (origin: code-review, reproduced by QA; confidence low).'
+    suggested_action: 'Recognise the shell own-directory substitutions as the test directory.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 70
+
+evidence:
+  tests_reviewed: 2420
+  phases_verified: 2/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [3]
+
+nfr_validation:
+  security:
+    status: CONCERNS
+    evidence: measured
+    probes_executed: 45
+    escaped: 0
+    boundary: true
+    boundary_signals: []
+    notes: 'readsDocsInSource probed with 45 cases planned from its header: 1 reproduced (dirname-template-no-climb, CR-1), 0 overblocked, 0 escaped.'
+  performance:
+    status: CONCERNS
+    notes: 'No timing at this head (criterion 5).'
+  reliability:
+    status: CONCERNS
+    notes: 'CR-3 and CR-4 let the guard pass with a reader outside the check; no tracked test uses either form today.'
+  maintainability:
+    status: PASS
+    notes: 'One rule for the root names; a comment states a rule one pattern does not keep (CR-1).'
+
+criteria_grades:
+  - id: 1
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/ci-tree-equivalence.js:1286'
+    test_citation: 'shared/resources/tests/ci-tree-equivalence.test.mjs:3799'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 2
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/ci-tree-equivalence.js:1376'
+    test_citation: 'shared/resources/tests/ci-tree-equivalence.test.mjs:3863'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 3
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/ci-tree-equivalence.js:1441'
+    test_citation: 'shared/resources/tests/ci-tree-equivalence.test.mjs:1541'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 4
+    kind: behaviour
+    status: PASS
+    code_citation: 'package.json:28'
+    test_citation: 'tests/docs-check-coverage.test.js:173'
+    members:
+      - member: 'tests the detectors classify as readers'
+        evidence: 'tests/docs-check-coverage.test.js:173'
+        status: PASS
+      - member: 'tests on the hand list'
+        evidence: 'tests/docs-check-coverage.test.js:34'
+        status: PASS
+    set_reason: ''
+    record: ''
+  - id: 5
+    kind: measured
+    status: UNVERIFIED
+    code_citation: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.4.docs-only-ci-check-time-limit.md:91'
+    test_citation: 'NOT_APPLICABLE: measured criterion'
+    members: []
+    set_reason: 'One bound on a median; "each" names the load recorded per run.'
+    record: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.4.docs-only-ci-check-time-limit.md:91'
+  - id: 6
+    kind: ci-state
+    status: DEFERRED-CI
+    code_citation: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.4.docs-only-ci-check-time-limit.md:77'
+    test_citation: 'NOT_APPLICABLE: ci-state criterion'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 7
+    kind: re-run
+    status: PASS
+    code_citation: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.4.docs-only-ci-check-time-limit.md:112'
+    test_citation: 'NOT_APPLICABLE: re-run criterion'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 8
+    kind: re-run
+    status: PASS
+    code_citation: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.4.docs-only-ci-check-time-limit.md:113'
+    test_citation: 'NOT_APPLICABLE: re-run criterion'
+    members:
+      - member: 'skills/develop-next'
+        evidence: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.4.docs-only-ci-check-time-limit.md:113'
+        status: PASS
+      - member: 'skills/develop-batch'
+        evidence: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.4.docs-only-ci-check-time-limit.md:113'
+        status: PASS
+      - member: 'skills/finalise'
+        evidence: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.4.docs-only-ci-check-time-limit.md:113'
+        status: PASS
+    set_reason: ''
+    record: ''
+  - id: 9
+    kind: process
+    status: PASS
+    code_citation: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.4.docs-only-ci-check-time-limit.md:101'
+    test_citation: 'NOT_APPLICABLE: process criterion'
+    members:
+      - member: 'restore the single SIGKILL'
+        evidence: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.1.docs-only-ci-check-time-limit.md:95'
+        status: PASS
+      - member: 'remove the SIGKILL step'
+        evidence: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.1.docs-only-ci-check-time-limit.md:96'
+        status: PASS
+      - member: 'remove the reason line'
+        evidence: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.1.docs-only-ci-check-time-limit.md:97'
+        status: PASS
+      - member: 'remove the poll print'
+        evidence: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.1.docs-only-ci-check-time-limit.md:98'
+        status: PASS
+      - member: 'drop one file from test:docs'
+        evidence: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.3.docs-only-ci-check-time-limit.md:114'
+        status: PASS
+    set_reason: ''
+    record: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.4.docs-only-ci-check-time-limit.md:101'
+  - id: 10
+    kind: documentation
+    status: PASS
+    code_citation: 'CHANGELOG.md:9'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 11
+    kind: documentation
+    status: PASS
+    code_citation: 'docs/reference/configuration.md:487'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+    members: []
+    set_reason: ''
+    record: ''
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix CR-1 to CR-4 and take the five timed runs'
+      refs: ['tests/lib/docs-reads.js', 'tests/docs-check-coverage.test.js']
+  future:
+    - action: "Give the output-size stop in /finalise's re-run the SIGTERM, grace, SIGKILL sequence; it is the base branch's behaviour (observation #268)"
+      refs: ['shared/resources/finalise-rerun-at-head.js']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['CR-1 to CR-4 fixed and criterion 5 measured']
