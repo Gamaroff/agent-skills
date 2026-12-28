@@ -134,12 +134,25 @@ The pipeline completed 5 cycles. The final gate read PASS (100/100), but Step 5c
 
 **Recommended next steps**:
 
-1. Grant 1 more cycle and approve this wording, allowing qa-fix to edit the work item's §1 (lines 36 and 40), §3 (line 86), the Phase checkbox at line 178 and the Implementation Summary at line 500:
-   - Line 36: "3. A narrowing edit list: when a narrowing is approved, every place that states the old promise is found by grep; each one qa-fix may edit is updated in the same cycle, and the rest are listed as `not edited — outside Step 5`."
-   - Line 40, last sentence of Expected outcome: "A run that completes leaves nothing staged that was not staged before it, so it adds nothing to what the QA loop's step 0 sees. A killed run leaves files staged until the next run returns them, and a run that cannot return its files leaves them staged."
-   - Line 86: "It updates every hit it may edit in the same cycle, lists each `path:line` in the fix summary under `Narrowed claim:`, and lists any other hit there as `not edited — outside Step 5`."
-   - Line 178: "Add the edit-list rule: grep the work item, `CHANGELOG.md` and any named runbook for the old promise's key phrase, update each hit qa-fix may edit in the same cycle, and list each `path:line` under `Narrowed claim:`, marking the rest `not edited — outside Step 5`"
-   - Line 500: "**Deferred work.** The low findings from QA cycles 4 and 5 are listed under Deferred Work above."
+1. Grant 2 more cycles and approve the edits below in one go. They are every stale sentence a full read of the work item found: the four PR review 2 named, plus the others (T375-CR5-1 included). The approval also lets qa-fix edit the sections holding these lines.
+
+   | Line | Replace | With |
+   |---|---|---|
+   | 30 | "adds one small script that runs a command with the work item's untracked files visible to the index and then restores them," | "adds two small scripts (one runs a command with the work item's untracked files visible to the index and then restores them, one checks criterion evidence)," |
+   | 36 | "every section that states the old promise is found by grep and updated in the same cycle." | "every place that states the old promise is found by grep; each one qa-fix may edit is updated in the same cycle, and the rest are listed as `not edited — outside Step 5`." |
+   | 40 | "The wrapper leaves nothing staged that was not staged before it, so it adds nothing to what the QA loop's step 0 sees." | "A run that completes leaves nothing staged that was not staged before it, so it adds nothing to what the QA loop's step 0 sees. A killed run leaves files staged until the next run returns them, and a run that cannot return its files leaves them staged." |
+   | 58 | "A narrowing is complete in one cycle." | "A narrowing reaches every place qa-fix may edit in one cycle, and names the rest." |
+   | 86 | "It updates every hit in the same cycle and lists each `path:line` in the fix summary under `Narrowed claim:`." | "It updates every hit it may edit in the same cycle, lists each `path:line` in the fix summary under `Narrowed claim:`, and lists any other hit there as `not edited — outside Step 5`." |
+   | 90 | "and puts them back before qa-fix returns, so step 0 still sees qa-fix's changes alone." | "and puts them back before qa-fix returns (a killed run or a failed reset excepted), so step 0 still sees qa-fix's changes alone." |
+   | 98 | "That is narrowed to approved narrowings only." | "That is narrowed to approved narrowings only, and to the places qa-fix may edit; the rest are listed." |
+   | 132 | "The refusal fires only on an unapproved rewording that QA's next gate would already report as a finding." | "The refusal fires only on an unapproved change to a success criterion (reworded, added or removed), or when the criteria cannot be read." |
+   | 178 | "update each hit in the same cycle, and list each `path:line` under `Narrowed claim:`" | "update each hit qa-fix may edit in the same cycle, and list each `path:line` under `Narrowed claim:`, marking the rest `not edited — outside Step 5`" |
+   | 185 | "`skills/qa-fix/references/criteria-drift.js` (bundled)" | "`shared/resources/criterion-evidence-shape.sh`, `skills/qa-fix/references/criteria-drift.js` (bundled)" |
+   | 285 | "The script adds one `git ls-files` and two index writes per gate run" | "The wrapper adds a few `git` reads and index writes per gate run" |
+   | 291 | "The script uses `git` and POSIX shell only, and runs under bash and zsh" | "The scripts use `git`, bash and `node`, and are tested under bash and zsh" |
+   | 387 | "has no `criteria-drift.js` or `run-with-untracked-visible.sh`." | "has none of `criteria-drift.js`, `criteria-section.js`, `criterion-evidence-shape.sh` or `run-with-untracked-visible.sh`." |
+   | 500 | "Two low findings from QA cycle 4, listed under Deferred Work above." | "The low findings from QA cycles 4 and 5, listed under Deferred Work above." |
+
 2. Or make those edits by hand and re-run `/qa-task`.
 3. Or leave PR #1103 unmerged.
 
