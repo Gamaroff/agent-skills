@@ -36,9 +36,9 @@ Stop the whole docs-only CI check at its time limit, say why a check did not pas
 | 1. create-branch           | ✅ Done    | Branch `feature/task.387.*` exists in git                              | Branch created at `c7bbadd88` | —     | 2026-12-28T13:23Z |
 | 2. review-task             | ✅ Done    | `task.387.review.{N}.{name}.md` exists (or skip logged)                | READY TO IMPLEMENT 9/10; 5 important fixed | — | 2026-12-28T13:26Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Inline; 11/12 phase items (classification goes into the QA report) | — | 2026-12-28T15:58Z |
-| 4. create-pr               | ⏳ Pending | PR URL; issue comment posted                                           |       | —                    |                 |
-| 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.387.qa.{N}.*.md`; `task.387.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
-| 7. finalise                | ⏳ Pending | `task.387.dod.{N}.*.md`; task `status: accepted`                       |       | —                    |                 |
+| 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #1105: https://github.com/Gamaroff/agent-skills/pull/1105 | — | 2026-12-28T15:59Z |
+| 5–6. qa-task / qa-fix loop | ✅ Done | `task.387.qa.{N}.*.md`; `task.387.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 1 cycle; gate PASS 100/100; PR review APPROVE | — | 2026-12-28T16:32Z |
+| 7. finalise                | ⏳ Pending | `task.387.dod.{N}.*.md`; task `status: accepted`                       | Halted: DoD gap (dod.1), see Issues Log | —                    |                 |
 | 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
@@ -80,6 +80,13 @@ Stop the whole docs-only CI check at its time limit, say why a check did not pas
 - Fast gate run on the LAN server (`npm run test:remote`): iteration 1 failed (relationship-assertion lint, rule D, on the new guard; fixed by moving the floor test last, no suppression); iteration 2 ran the whole `ci` chain, TEST_EXIT=0, 10155 passed, 0 failed, 3 skipped
 - After the gate (from an advisor review): the `/finalise` result-reading block now prints the poll's reason line (the poll wrote it to a log nothing read), with a test seen red first; the wrapper-timeout test's limit raised to 6 s and its assertion marked load-sensitive. Checked: the three engine call sites redirect stderr away from what they parse. Re-run locally: the finalise block tests, the engine suite, `prettier --check .`, `bundle:check`, all passing; CI on the PR runs the whole chain again
 - Observations written: #268 (finalise re-run's overflow kill), #269 (lint rule D pairs across tests)
+
+### Step 4 — Create PR
+
+- Commit ee523958e, pushed; PR #1105 into develop. Scope: the work item and the directories of the changed tracked files; no untracked file held; leak check clean
+- PR body written by the orchestrator from the diff it authored; no summariser subagent
+- Post-PR state check (inline `gh pr view`, no poller subagent): OPEN, mergeable
+- GitHub board: in-review → stage-disabled
 
 ---
 
@@ -138,11 +145,34 @@ Median 237 s, no outliers. A first series of five (236–240 s) is discarded: tw
 
 _Problems encountered and how they were resolved or escalated._
 
+### Step 7 — Finalise found one Definition of Done gap (2026-12-28)
+
+- **Gap:** security, `probe mode executed no candidates`. The security agent judged the guard's classifier (`reads` in `tests/docs-check-coverage.test.js`) a boundary; it is not exported, so the probe ran 0 cases. No defect was found. QA had recorded `boundary: false`
+- **Not fixed in the run:** the check carries no severity, so Step 8a does not apply, and a code change needs a new QA gate
+- **Decision needed:** (1) recommended: move the classifier into an importable module whose tested input is the test source, then probe; the resume re-enters QA at 5a. (2) The owner records an override
+- **If (1):** also add lowercase `root` to `ROOTISH`; `join(root, "docs")` against the repository root is not detected today, and no current test was found that does this
+- Everything else passed: 11/11 criteria, PR review APPROVE, gate PASS 100/100, CI SUCCESS on `f5cb7e4a5` (6 checks). Gap report: PR #1105 comment and the task document
+- Observations written: #270 (QA and finalise classified the boundary differently), #271 (commit on a stale message file)
+
 ---
 
 ## QA Iteration History
 
 _Track each QA review/fix cycle._
+
+### QA Cycle 1 — 2026-12-28
+**Gate Result**: PASS
+**Issues Found**: none in top_issues; one advisory low cleanup (CR-1, misplaced doc comment)
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: APPROVE
+**Loop exit**: n/a — this exit not taken
+**Action**: Proceeding to 5c (PR conformance review)
+**Carried to 6a**: task.387.pr-review.1.docs-only-ci-check-time-limit.md, task.387.docs-only-ci-check-time-limit.md (PC-1: `pr_number: 1105` added)
+- Head reviewed ee523958e; five timed runs median 238 s; eight mutations re-proven; CI green on the PR
+- QA comment posted to PR #1105 and issue #1104 (qa-gate-1); GitHub board in-review → stage-disabled
+- Gate + report commit f5cb7e4a5, pushed (qa-pre-5c). **Its message is wrong**: it repeats ee523958e's `fix(ci-tree-equivalence)` subject and body, because writing the new message file failed and the commit ran on the old one. It holds only the gate, the QA report and the task document. Not reworded: that needs a force-push
 
 ---
 
@@ -151,7 +181,7 @@ _Track each QA review/fix cycle._
 **Finished**: {populated at end}
 **Final Status**: {Completed / Failed / Escalated}
 **Branch**: feature/task.387.docs-only-ci-check-time-limit
-**PR**: {populated after Step 4}
+**PR**: https://github.com/Gamaroff/agent-skills/pull/1105
 **QA Iterations**: {populated at end}
 **DoD Summary**: {populated after Step 7}
 **Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}

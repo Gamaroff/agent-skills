@@ -1,0 +1,14 @@
+[
+  {
+    "argv": [
+      "--sink",
+      "git-name",
+      "--entry",
+      "tests/docs-check-coverage.test.js#reads",
+      "--args-json",
+      "[\"const a = 1;\"]"
+    ],
+    "cases_file": "task.387.dod.1.security.cases.json",
+    "cases_sha256": "bb50b8442aa282356bd9ba12cba3bcd0726ea9cd78cae82cae6f3c905d567b7a"
+  }
+]

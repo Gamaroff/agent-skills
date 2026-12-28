@@ -12,6 +12,7 @@ updated: 2026-12-28
 assignee:
 estimated_effort_hours: 8
 github_issue: 1104
+pr_number: 1105
 ---
 
 # Technical Task: The docs-only CI check fits its time limit and stops at it
@@ -318,16 +319,40 @@ A test missing from `test:docs` is added to it and to the guard's cases.
 
 No critical issues identified. One low-severity cleanup (a misplaced doc comment), advisory.
 
+---
+
+## Definition of Done - Gaps Identified
+
+**Status:** IN PROGRESS
+
+### QA Gate Status
+
+**Gate File**: `task.387.gate.1.docs-only-ci-check-time-limit.yml` — PASS (100/100). PR review: APPROVE. All 11 success criteria pass.
+
+### Missing Criteria:
+
+- ⚠️ Security: probe mode executed no candidates. The guard's classifier (`reads` in `tests/docs-check-coverage.test.js`) is not exported, so the probe could not test it. No defect was found.
+
+### Next Steps:
+
+- Move the classifier into an importable module whose tested input is the test file's source text, then probe it. This changes code, so it goes back through QA.
+- Or the owner records an override for this check.
+
+**Estimated Effort:** Small
+
+**Detailed Verification Log:** `task.387.dod.1.docs-only-ci-check-time-limit.md`
+
 <!-- change-log-start -->
 ## Change Log
 
-| Date       | Version | Description                              | Author      |
-| ---------- | ------- | ---------------------------------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-28 | 1.0     | Initial draft — cut from observation #267 | create-task |
 | 2026-12-28 | 1.1     | Review passed (9/10): classification widened, drift-test claim corrected, criterion 1 bounded, poll test added | review-task |
 | 2026-12-28 |         | Status → ready-for-development           | review-task |
 | 2026-12-28 |         | Implemented — 12 files, 14 tests         | develop     |
 | 2026-12-28 |         | QA gate PASS (100/100) — 0 findings      | qa-task     |
+| 2026-12-28 |  | DoD incomplete — 1 gap identified | finalise |
 <!-- change-log-end -->
 
 ---
