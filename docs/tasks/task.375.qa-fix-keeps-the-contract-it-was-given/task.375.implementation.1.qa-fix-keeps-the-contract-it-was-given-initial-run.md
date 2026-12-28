@@ -3,7 +3,7 @@
 **Task**: `task.375.qa-fix-keeps-the-contract-it-was-given.md`
 **Run Number**: 1
 **Started**: 2026-12-27 17:02
-**Status**: In Progress
+**Status**: Escalated
 **Report format**: 2
 
 ---
@@ -93,6 +93,12 @@ First pipeline run of task 375: five qa-fix rules that keep a fix aligned with t
 - QA start board re-assert: stage-disabled.
 - QA Cycle 1 — changes-requested: stage-disabled.
 
+### Resume after the 5c HALT — 2026-12-28T06:17Z
+
+- **The user approved option 1** ("Go ahead", in reply to the halt message). **Approved option**, verbatim: "A criterion conflict is not fixed. It stays open and is listed in the fix summary on the PR. Only a HIGH one counts towards the convergence check. A lower one does not escalate on its own: a person sees it when the loop halts, or, when a loop exit carries it, under Deferred Work."
+- The same approval, as put to the user: the fix step may also edit the work item's §2 Benefits, §3 Target Architecture (with its seeded-remedies list) and Files Summary, which its Step 5 list does not cover, so that PC-1, PC-4 and PC-5 can close. The wording also replaces the current text in Step 2b of `skills/qa-fix/SKILL.md`.
+- Lock restored from the halt snapshot at step 5, `qa_phase` 5b. develop-next run state: `halted` cleared.
+
 ---
 
 ## Issues Log
@@ -100,6 +106,44 @@ First pipeline run of task 375: five qa-fix rules that keep a fix aligned with t
 _Problems encountered and how they were resolved or escalated._
 
 - 2026-12-28 — HALT at 5b: PR review PC-1 needs a person's approval (see QA Cycle 4).
+
+### QA Loop Limit Reached — 2026-12-28
+
+The pipeline completed 5 cycles. The final gate read PASS (100/100), but Step 5c returned CONCERNS with two open coverage findings on cycle 5, which takes the REQUEST CHANGES arm, so the run never cleared the loop's exit gate.
+
+**Final gate status**: PASS
+**HIGH findings per cycle**: 0, 0, 0, 0, 0 — flat
+**Remaining issues** (the final gate has none open; these come from PR review 2):
+
+- PC-1 (medium, coverage) — work item line 86, also 36 and 178: says an approved narrowing updates every hit; the shipped Step 2a updates only the places it may edit.
+- PC-2 (low, coverage) — work item line 40: says the wrapper leaves nothing newly staged; a killed run and exit 3 do.
+- PC-3 (low, trail) — work item line 500: counts two carried findings; there are three.
+- PC-4 (low, consistency) — no `pr_number` in frontmatter; `/finalise` writes it.
+
+**What was attempted per cycle**:
+
+- Cycle 1: all 11 gate findings and two advisory ones fixed (`329257dfc`).
+- Cycle 2: all 5 gate findings and two advisory ones fixed (`26c37a35e`).
+- Cycle 3: both gate findings fixed; wrapper consolidated (`86f6c8ff9`).
+- Cycle 4: PASS; 5c raised PC-1; fixed with the owner's approved wording (`170f0aee5`).
+- Cycle 5: PASS; 5c raised the findings above.
+
+**Likely root cause**: fixes narrowed what shipped, and the work item's earlier sections were not narrowed with it. All 17 success criteria are met or wait only on CI.
+
+**Third-strike files**: none (no gate from 3 to 5 holds a HIGH finding).
+
+**Recommended next steps**:
+
+1. Grant 1 more cycle and approve this wording, allowing qa-fix to edit the work item's §1 (lines 36 and 40), §3 (line 86), the Phase checkbox at line 178 and the Implementation Summary at line 500:
+   - Line 36: "3. A narrowing edit list: when a narrowing is approved, every place that states the old promise is found by grep; each one qa-fix may edit is updated in the same cycle, and the rest are listed as `not edited — outside Step 5`."
+   - Line 40, last sentence of Expected outcome: "A run that completes leaves nothing staged that was not staged before it, so it adds nothing to what the QA loop's step 0 sees. A killed run leaves files staged until the next run returns them, and a run that cannot return its files leaves them staged."
+   - Line 86: "It updates every hit it may edit in the same cycle, lists each `path:line` in the fix summary under `Narrowed claim:`, and lists any other hit there as `not edited — outside Step 5`."
+   - Line 178: "Add the edit-list rule: grep the work item, `CHANGELOG.md` and any named runbook for the old promise's key phrase, update each hit qa-fix may edit in the same cycle, and list each `path:line` under `Narrowed claim:`, marking the rest `not edited — outside Step 5`"
+   - Line 500: "**Deferred work.** The low findings from QA cycles 4 and 5 are listed under Deferred Work above."
+2. Or make those edits by hand and re-run `/qa-task`.
+3. Or leave PR #1103 unmerged.
+
+"Accept the residual" cannot clear this: gate 5 has no open finding, so the writer answers `nothing-to-accept`.
 
 ---
 
@@ -188,12 +232,36 @@ _Track each QA review/fix cycle._
 2. Give an open conflict its own route to a person. This widens the task's Scope.
 3. Stop and leave PR #1103 unmerged.
 
+#### qa-fix (5b) — 2026-12-28
+
+**Fixes Applied**: PC-1 (the approved wording in Step 2b and at work item lines 56, 84 and 97), PC-4 and PC-5 (Target Architecture, Files Summary). PC-2 was fixed before the halt; PC-3 waits for `/finalise`. Approved option: all five clauses `built`. Findings were read from PR review 1's machine-readable block directly (`pr-review-current.js`: `current`), not through the ingester subagent.
+**Not edited**: §11 Rollback verification and the Future Improvements note, outside the approval.
+**Note**: QA cycle 2 (T375-CR2-5) had rejected "does not escalate on its own" standing alone. The approved sentence adds the halt clause, and `tests/qa-fix-contract.test.js` now allows the phrase only with it.
+**Fast gate**: green on the LAN server — 10,143 tests, 10,140 pass, 0 fail, 3 skipped.
+**Commit**: `170f0aee5` (push deferred, site `qa-review-fix`). PR and issue comments posted (`qa-fix-4`).
+
+### QA Cycle 5 — 2026-12-28
+
+**Gate Result**: PASS
+**Issues Found**: 1 low (gate.5), carried to Deferred Work
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: CONCERNS
+**Loop exit**: Cosmetic-residue exit taken — PASS gate at cycle 5 with HIGH 0 for cycles 4 and 5; all 1 open findings are LOW and are carried to the gate's recommendations.future by id (T375-CR5-1). This is a CLEAN exit, not a stall: nothing is blocked and nothing is being accepted over; a full qa-fix cycle for cosmetic findings is what this route exists to avoid.
+**Action**: Escalating — loop limit reached
+
+#### 5c review — 2026-12-28
+
+- Review report: `task.375.pr-review.2.qa-fix-keeps-the-contract-it-was-given.md`. CONCERNS: PC-1 (medium, coverage), PC-2 (low, coverage), PC-3 (low, trail), PC-4 (low, consistency).
+- `OPEN_COVERAGE=2`, so the route is the REQUEST CHANGES arm. At cycle 5 of 5 that is Loop Escalation (loop limit via review).
+
 ---
 
 ## Completion
 
 **Finished**: {populated at end}
-**Final Status**: {Completed / Failed / Escalated}
+**Final Status**: Escalated
 **Branch**: feature/task.375.qa-fix-keeps-the-contract-it-was-given
 **PR**: https://github.com/Gamaroff/agent-skills/pull/1103
 **QA Iterations**: {populated at end}
