@@ -4,7 +4,7 @@
 **Bug ID**: TASK-375-BUG-12
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer (diff code review, then a full audit)
 **Date Found**: 2026-12-28
 
@@ -75,3 +75,4 @@ too (criterion text is unchanged).
 | 2026-12-28 | Ready for QA | qa-fix     | Fix implemented |
 | 2026-12-28 | Reopened | qa-task | Not fixed by task.375.qa.7.qa-fix-keeps-the-contract-it-was-given.md (partial) |
 | 2026-12-28 | Ready for QA | qa-fix | Fix implemented (iteration 2) |
+| 2026-12-28 | Closed | qa-task | Verified by task.375.qa.8.qa-fix-keeps-the-contract-it-was-given.md |

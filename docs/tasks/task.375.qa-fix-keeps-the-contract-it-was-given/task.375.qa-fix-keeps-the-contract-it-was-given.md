@@ -422,30 +422,31 @@ None.
 
 ## QA Testing Results
 
-**QA Status**: CONCERNS
+**QA Status**: PASS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-28
-**Quality Score**: 90/100
-**Gate Decision**: CONCERNS
+**Quality Score**: 100/100
+**Gate Decision**: PASS
 
 ### QA Report
-- **Full Report**: [task.375.qa.7.qa-fix-keeps-the-contract-it-was-given.md](./task.375.qa.7.qa-fix-keeps-the-contract-it-was-given.md)
-- **Gate File**: [task.375.gate.7.qa-fix-keeps-the-contract-it-was-given.yml](./task.375.gate.7.qa-fix-keeps-the-contract-it-was-given.yml)
+- **Full Report**: [task.375.qa.8.qa-fix-keeps-the-contract-it-was-given.md](./task.375.qa.8.qa-fix-keeps-the-contract-it-was-given.md)
+- **Gate File**: [task.375.gate.8.qa-fix-keeps-the-contract-it-was-given.yml](./task.375.gate.8.qa-fix-keeps-the-contract-it-was-given.yml)
 
 ### Test Coverage Summary
 - **Tests Executed**: 10,145
 - **Phases Verified**: 6/6
 - **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: CONCERNS
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-One medium finding, partly fixed: lines 100, 148 and 190 of this document still differ from what shipped. The wrapper finding from cycle 6 is fixed.
+One low finding: a clause on line 243 about killed runs is wider than the wrapper. The medium finding from gate 7 is fixed.
 
 ## Deferred Work
 
 - **T375-CR4-1** (LOW) — carried to gate 4 `recommendations.future` (route 2b, cycle 4): the wrapper's message and record are wrong when re-marking fails after the reset
 - **T375-CR4-2** (LOW) — carried to gate 4 `recommendations.future` (route 2b, cycle 4): after a killed run, a file staged again by hand is unstaged by the next run
 - **T375-CR5-1** (LOW) — carried to gate 5 `recommendations.future` (route 2b, cycle 5): the rollback check does not name the second new script (fixed in qa-fix cycle 5)
+- **T375-CR8-1** (LOW) — carried to gate 8 `recommendations.future` (route 2b, cycle 8): the killed-run clause in the Testing Strategy is wider than the wrapper
 
 <!-- change-log-start -->
 ## Change Log
@@ -470,6 +471,7 @@ One medium finding, partly fixed: lines 100, 148 and 190 of this document still 
 | 2026-12-28 |  | QA findings fixed — cycle 6: the owner-approved corrections to the work item and criterion 9, and the wrapper reads its directory literally; 1 iteration | qa-fix |
 | 2026-12-28 |  | QA gate CONCERNS (90/100) — 1 finding, partly fixed | qa-task |
 | 2026-12-28 |  | QA findings fixed — cycle 7: the remaining lines that overstated or misstated what shipped, found by phrase search and a full read-only audit; 1 iteration | qa-fix |
+| 2026-12-28 |  | QA gate PASS (100/100) — 1 low finding | qa-task |
 <!-- change-log-end -->
 
 ---
