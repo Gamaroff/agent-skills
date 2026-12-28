@@ -306,19 +306,19 @@ A test missing from `test:docs` is added to it and to the guard's cases.
 
 ### QA Report
 
-- **Full Report**: [task.387.qa.5.docs-only-ci-check-time-limit.md](./task.387.qa.5.docs-only-ci-check-time-limit.md)
-- **Gate File**: [task.387.gate.5.docs-only-ci-check-time-limit.yml](./task.387.gate.5.docs-only-ci-check-time-limit.yml)
+- **Full Report**: [task.387.qa.6.docs-only-ci-check-time-limit.md](./task.387.qa.6.docs-only-ci-check-time-limit.md)
+- **Gate File**: [task.387.gate.6.docs-only-ci-check-time-limit.yml](./task.387.gate.6.docs-only-ci-check-time-limit.yml)
 
 ### Test Coverage Summary
 
-- **Tests Executed**: `ci:fast` on the LAN server, 10157 passed, 0 failed, 3 skipped; CI green on `0411efe78`
+- **Tests Executed**: CI green on `6b3b69331`; `ci:fast` on the LAN server, 10157 passed, 0 failed, 3 skipped
 - **Phases Verified**: 2/3
 - **Critical Issues**: 0
 - **NFR Status**: Security: CONCERNS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
 
-Every criterion is met; the check's median time is 237 s against 285 s. Three spellings the docs-read detector misses stay open (bugs 3 to 5). This was the last of five gates.
+Every criterion is met; the check's median time is 237 s against 285 s. The docs-read detector's description still promises five spellings its patterns miss, two of them medium (bugs 6 and 7). No tracked test is left out today. This was the extra gate the owner granted.
 
 ---
 
@@ -361,6 +361,7 @@ Every criterion is met; the check's median time is 237 s against 285 s. Three sp
 | 2026-12-28 |  | QA findings fixed — 4 code findings in the docs-read detector and its guard, cycle 4 | qa-fix |
 | 2026-12-28 |  | QA gate CONCERNS (80/100) — 3 findings, cycle 5 | qa-task |
 | 2026-12-28 |  | QA findings resolved — the guard's promise narrowed to the forms it sees (bugs 3 to 5), duplicate sample removed, cycle 5 | qa-fix |
+| 2026-12-28 |  | QA gate CONCERNS (80/100) — 5 findings, cycle 6 | qa-task |
 <!-- change-log-end -->
 
 ---

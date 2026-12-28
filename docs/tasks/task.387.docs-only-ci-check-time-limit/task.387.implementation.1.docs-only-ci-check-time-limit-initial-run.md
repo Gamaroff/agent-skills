@@ -37,7 +37,7 @@ Stop the whole docs-only CI check at its time limit, say why a check did not pas
 | 2. review-task             | ✅ Done    | `task.387.review.{N}.{name}.md` exists (or skip logged)                | READY TO IMPLEMENT 9/10; 5 important fixed | — | 2026-12-28T13:26Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Inline; 11/12 phase items (classification goes into the QA report) | — | 2026-12-28T15:58Z |
 | 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #1105: https://github.com/Gamaroff/agent-skills/pull/1105 | — | 2026-12-28T15:59Z |
-| 5–6. qa-task / qa-fix loop | ⚠️ Needs Attention | `task.387.qa.{N}.*.md`; `task.387.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | Loop limit at cycle 5: gate CONCERNS 80/100, 3 medium open | — |                 |
+| 5–6. qa-task / qa-fix loop | ⚠️ Needs Attention | `task.387.qa.{N}.*.md`; `task.387.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | Loop limit at cycle 6 (the one granted extra): gate CONCERNS 80/100, 2 medium and 3 low open | — |                 |
 | 7. finalise                | ⚠️ Needs Attention | `task.387.dod.{N}.*.md`; task `status: accepted`               | Halted twice (dod.1, dod.2), both fixed; not re-run since, see Issues Log | —                    |                 |
 | 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
 
@@ -199,6 +199,36 @@ The pipeline ran 5 qa-task gates, the qa-fix cycles between them and two Definit
 2. Accept the residual. It waives gate 5 and resumes at 5c, then `/finalise`. Its security step plans fresh cases from the header and does not read gate waivers, so the same gaps are likely to halt the run again at Step 7.
 3. Grant more cycles to widen the patterns. Expect further spellings to be found.
 
+### QA Loop Limit Reached — 2026-12-28
+
+The owner granted one extra cycle after the entry above. The pipeline then ran the cycle 5 fix and gate 6, which is not clean; its findings are unfixed.
+
+**Final gate status**: CONCERNS (80/100), `task.387.gate.6.docs-only-ci-check-time-limit.yml`
+**HIGH findings per cycle**: 0, 0, 0, 0, 0, 0 — flat from cycle 1
+**Remaining issues** (from the final gate):
+
+- CR-1 (medium) `tests/lib/docs-reads.js` — git glob and quote forms the header promises answer false (bug 6)
+- CR-2 (medium) `tests/lib/docs-reads.js` — a command in a template literal over two lines answers false (bug 7)
+- CR-3 (low) `tests/lib/docs-reads.js` — some `fs` calls and `path.posix.join` answer false
+- CR-4 (low) `tests/lib/docs-reads.js` — a `./../docs` path in `require` answers false
+- CR-5 (low) `tests/lib/docs-reads.js` — a modified or split-quoted root variable answers false
+
+**What was attempted per cycle**:
+
+- Cycles 1 to 5: as listed above
+- Cycle 5 fix: the header was narrowed to a list of forms (`6b3b69331`); no pattern changed
+- Cycle 6: gate only; cycle 5's three findings closed, five new gaps between the header and the patterns
+
+**Likely root cause**: the narrowed header is still prose. "An `fs` call" or "a `*.md` glob" covers more than a regular expression does, and nothing in the suite holds the two together. All 11 criteria pass, CI is green on `6b3b69331`, the check's median is 237 s against 285 s, and no tracked test is left out of the docs-only check today.
+
+**Third-strike files**: none (no HIGH finding in any gate)
+
+**Recommended next steps**:
+
+1. Recommended: grant 1 cycle that makes the promise a set the suite enumerates. The header promises true only for the positive samples of the guard test, with no family wording; the task's "What the guard answers" line, the CHANGELOG, the configuration reference and the config comment point at the same place. No pattern changes; the timing is measured again at the new head.
+2. Accept the residual. It waives gate 6 and resumes at 5c, then `/finalise`. Its security step plans fresh cases from the header and does not read gate waivers, so one of these gaps can halt the run again at Step 7.
+3. Grant more cycles to widen the patterns. Expect further spellings to be found.
+
 ---
 
 ## QA Iteration History
@@ -286,6 +316,26 @@ _Track each QA review/fix cycle._
 - Route classifier: continue (not-a-pass-gate; route 2 declined: product-defect-signal, security and reliability read CONCERNS)
 - Timing recorded in the QA report: median 237 s; CI on the head green; bug 2 closed
 - QA comment posted to PR #1105 and issue #1104 (qa-gate-5)
+- QA loop re-entry: 1 extra cycles granted; 0 cycle(s) run outside the loop back-filled from disk. The owner chose "Narrow what the check promises" (2026-12-28); re-entered at 5b
+
+**Fixes Applied**: bugs 3 to 5 resolved by narrowing the guard's promise to the forms it sees; detector patterns unchanged; duplicate sample removed. Repeat-subject trigger fired on `tests/lib/docs-reads.js`; move: narrow the contract. The gate's findings were read inline, not through the ingester subagent (they were written in this session)
+**Commit**: `6b3b69331`
+
+### QA Cycle 6 — 2026-12-28
+**Gate Result**: CONCERNS
+**Issues Found**: CR-1, CR-2 (medium, bugs 6 and 7), CR-3 to CR-5 (low): the narrowed header promises spellings the patterns miss; CR-6 advisory cleanup. Bugs 3 to 5 closed
+**HIGH findings**: 0
+**MEDIUM findings**: 2
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Escalating — loop limit reached
+- Head reviewed 6b3b69331; review scoped to the files changed since gate 5; 232 earlier cases replayed, 1 differs and is a path case the guard now judges itself
+- Probe 66 cases planned from the new header alone, 0 reproduced; the five findings came from the code review and were reproduced by QA with controls
+- Mutations: the four new samples and the cycle 5 mutants each turn the detector test red
+- Route classifier: not run; gate N is the budget's last, so no fix runs on any route
+- Timing recorded in the QA report: median 237 s (runs 237, 237, 238, 238, 237); CI on the head green
+- QA comment posted to PR #1105 and issue #1104 (qa-gate-6)
 
 ---
 

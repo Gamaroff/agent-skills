@@ -4,7 +4,7 @@
 **Bug ID**: TASK-387-BUG-5
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-28
 
@@ -60,3 +60,4 @@ that way is added to the guard's `HAND` map by hand.
 | ---------- | ------------ | ---------- | ------------------------ |
 | 2026-12-28 | New          | qa-task    | Found in QA cycle 5      |
 | 2026-12-28 | Ready for QA | qa-fix     | Resolved by narrowing    |
+| 2026-12-28 | Closed | qa-task | Verified by task.387.qa.6.docs-only-ci-check-time-limit.md |

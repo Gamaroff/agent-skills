@@ -1,0 +1,218 @@
+schema: 2
+task: 'task.387.docs-only-ci-check-time-limit'
+task_title: 'The docs-only CI check fits its time limit and stops at it'
+gate: CONCERNS
+status_reason: 'Every criterion is met and the cycle 5 findings are closed; the narrowed description of the docs-read detector still promises five spellings the patterns miss, two of them medium, each reproduced by QA.'
+reviewer: 'QA Engineer'
+head: '6b3b69331ead5142325a34f29f7ba68c1b3df3c3'
+updated: '2026-12-28T21:04:49Z'
+
+top_issues:
+  - id: 'CR-1'
+    severity: medium
+    file: 'tests/lib/docs-reads.js'
+    finding: 'git glob and quote forms the header promises answer false: docs*, *.md globs with a folder pattern, a backtick-quoted verb, a path over 200 characters on (origin: code-review, reproduced by QA; confidence high).'
+    suggested_action: 'Make the promise the positive samples of the guard test, or widen the pattern.'
+    suggested_owner: dev
+    status: open
+  - id: 'CR-2'
+    severity: medium
+    file: 'tests/lib/docs-reads.js'
+    finding: 'An exec command in a template literal over two lines answers false (origin: code-review, reproduced by QA; confidence high).'
+    suggested_action: 'As CR-1, or allow newlines inside a backtick command.'
+    suggested_owner: dev
+    status: open
+  - id: 'CR-3'
+    severity: low
+    file: 'tests/lib/docs-reads.js'
+    finding: 'fs.watch, fs.statfsSync, fs.openAsBlob and a path.posix.join argument answer false (origin: code-review, reproduced by QA; confidence high).'
+    suggested_action: 'As CR-1, or name the fs functions.'
+    suggested_owner: dev
+    status: open
+  - id: 'CR-4'
+    severity: low
+    file: 'tests/lib/docs-reads.js'
+    finding: 'A ./../docs path in require answers false (origin: code-review, reproduced by QA; confidence medium).'
+    suggested_action: 'As CR-1, or say the path begins with ../.'
+    suggested_owner: dev
+    status: open
+  - id: 'CR-5'
+    severity: low
+    file: 'tests/lib/docs-reads.js'
+    finding: 'A root variable with a modifier, or quoted apart from its path, answers false (origin: code-review, reproduced by QA; confidence low).'
+    suggested_action: 'As CR-1, or say the variable is a plain $NAME followed by the path.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 80
+
+evidence:
+  tests_reviewed: 10157
+  phases_verified: 2/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [3]
+
+nfr_validation:
+  security:
+    status: CONCERNS
+    evidence: measured
+    probes_executed: 66
+    escaped: 0
+    boundary: true
+    boundary_signals: []
+    notes: 'readsDocsInSource probed with 66 cases planned from its new header: 0 reproduced, 0 overblocked, 0 escaped. The code review found five misses outside the planned set, reproduced by hand.'
+  performance:
+    status: PASS
+    notes: 'checkCommand median 237 s over five runs at this head, against 285 s.'
+  reliability:
+    status: CONCERNS
+    notes: 'CR-1 to CR-5 let the guard pass with a reader outside the check; no tracked test is left out today.'
+  maintainability:
+    status: PASS
+    notes: 'The description is prose that nothing in the suite holds to the patterns (CR-6).'
+
+criteria_grades:
+  - id: 1
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/ci-tree-equivalence.js:1286'
+    test_citation: 'shared/resources/tests/ci-tree-equivalence.test.mjs:3799'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 2
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/ci-tree-equivalence.js:1376'
+    test_citation: 'shared/resources/tests/ci-tree-equivalence.test.mjs:3863'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 3
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/ci-tree-equivalence.js:1441'
+    test_citation: 'shared/resources/tests/ci-tree-equivalence.test.mjs:1541'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 4
+    kind: behaviour
+    status: PASS
+    code_citation: 'package.json:28'
+    test_citation: 'tests/docs-check-coverage.test.js:220'
+    members:
+      - member: 'tests the detectors classify as readers'
+        evidence: 'tests/docs-check-coverage.test.js:220'
+        status: PASS
+      - member: 'tests on the hand list'
+        evidence: 'tests/docs-check-coverage.test.js:34'
+        status: PASS
+    set_reason: ''
+    record: ''
+  - id: 5
+    kind: measured
+    status: PASS
+    code_citation: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.6.docs-only-ci-check-time-limit.md:114'
+    test_citation: 'NOT_APPLICABLE: measured criterion'
+    members: []
+    set_reason: 'One bound on a median; "each" names the load recorded per run.'
+    record: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.6.docs-only-ci-check-time-limit.md:114'
+  - id: 6
+    kind: ci-state
+    status: PASS
+    code_citation: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.6.docs-only-ci-check-time-limit.md:147'
+    test_citation: 'NOT_APPLICABLE: ci-state criterion'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 7
+    kind: re-run
+    status: PASS
+    code_citation: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.6.docs-only-ci-check-time-limit.md:150'
+    test_citation: 'NOT_APPLICABLE: re-run criterion'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 8
+    kind: re-run
+    status: PASS
+    code_citation: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.6.docs-only-ci-check-time-limit.md:151'
+    test_citation: 'NOT_APPLICABLE: re-run criterion'
+    members:
+      - member: 'skills/develop-next'
+        evidence: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.6.docs-only-ci-check-time-limit.md:151'
+        status: PASS
+      - member: 'skills/develop-batch'
+        evidence: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.6.docs-only-ci-check-time-limit.md:151'
+        status: PASS
+      - member: 'skills/finalise'
+        evidence: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.6.docs-only-ci-check-time-limit.md:151'
+        status: PASS
+    set_reason: ''
+    record: ''
+  - id: 9
+    kind: process
+    status: PASS
+    code_citation: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.6.docs-only-ci-check-time-limit.md:121'
+    test_citation: 'NOT_APPLICABLE: process criterion'
+    members:
+      - member: 'restore the single SIGKILL'
+        evidence: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.6.docs-only-ci-check-time-limit.md:121'
+        status: PASS
+      - member: 'remove the SIGKILL step'
+        evidence: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.6.docs-only-ci-check-time-limit.md:123'
+        status: PASS
+      - member: 'remove the reason line'
+        evidence: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.6.docs-only-ci-check-time-limit.md:125'
+        status: PASS
+      - member: 'remove the poll print'
+        evidence: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.6.docs-only-ci-check-time-limit.md:127'
+        status: PASS
+      - member: 'drop one file from test:docs'
+        evidence: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.6.docs-only-ci-check-time-limit.md:129'
+        status: PASS
+    set_reason: ''
+    record: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.6.docs-only-ci-check-time-limit.md:121'
+  - id: 10
+    kind: documentation
+    status: PASS
+    code_citation: 'CHANGELOG.md:9'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 11
+    kind: documentation
+    status: PASS
+    code_citation: 'docs/reference/configuration.md:488'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+    members: []
+    set_reason: ''
+    record: ''
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Close CR-1 to CR-5, or accept them as a residual; no fix runs without a new grant'
+      refs: ['tests/lib/docs-reads.js']
+  future:
+    - action: 'Make the description promise the positive samples of the guard test, so the suite holds it (CR-6)'
+      refs: ['tests/lib/docs-reads.js', 'tests/docs-check-coverage.test.js']
+      remedy: unverified
+    - action: "Give the output-size stop in /finalise's re-run the SIGTERM, grace, SIGKILL sequence; it is the base branch's behaviour (observation #268)"
+      refs: ['shared/resources/finalise-rerun-at-head.js']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['CR-1 to CR-5 fixed or accepted as a residual']
