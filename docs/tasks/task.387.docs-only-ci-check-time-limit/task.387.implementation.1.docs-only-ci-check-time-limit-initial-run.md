@@ -37,8 +37,8 @@ Stop the whole docs-only CI check at its time limit, say why a check did not pas
 | 2. review-task             | ✅ Done    | `task.387.review.{N}.{name}.md` exists (or skip logged)                | READY TO IMPLEMENT 9/10; 5 important fixed | — | 2026-12-28T13:26Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Inline; 11/12 phase items (classification goes into the QA report) | — | 2026-12-28T15:58Z |
 | 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #1105: https://github.com/Gamaroff/agent-skills/pull/1105 | — | 2026-12-28T15:59Z |
-| 5–6. qa-task / qa-fix loop | ⚠️ Needs Attention | `task.387.qa.{N}.*.md`; `task.387.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | Loop limit at cycle 5: gate CONCERNS 80/100, 3 medium open | — | 2026-12-28T16:32Z |
-| 7. finalise                | ⚠️ Needs Attention | `task.387.dod.{N}.*.md`; task `status: accepted`               | Halted twice: dod.1 (closed), dod.2 (open), see Issues Log | —                    |                 |
+| 5–6. qa-task / qa-fix loop | ⚠️ Needs Attention | `task.387.qa.{N}.*.md`; `task.387.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | Loop limit at cycle 5: gate CONCERNS 80/100, 3 medium open | — |                 |
+| 7. finalise                | ⚠️ Needs Attention | `task.387.dod.{N}.*.md`; task `status: accepted`               | Halted twice (dod.1, dod.2), both fixed; not re-run since, see Issues Log | —                    |                 |
 | 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
@@ -195,8 +195,8 @@ The pipeline ran 5 qa-task gates, the qa-fix cycles between them and two Definit
 
 **Recommended next steps**:
 
-1. Recommended: accept the residual. The three forms are not used by any tracked test that would otherwise be left out, and every criterion is met. It records a waiver in gate 5 and resumes at 5c, then `/finalise`, whose security probe writes fresh cases and can halt again.
-2. Narrow the contract (a change to what the task's guard claims, so it needs the owner's approval): the header lists exactly the forms seen, and every other reader goes in the guard's `HAND` map.
+1. Recommended: grant 1 cycle with the move "narrow the contract" (it changes what the task's guard claims, so it needs the owner's approval): the header lists only the forms the detector sees, every other reader goes in the guard's `HAND` map, and the task's "What the guard answers" line says the same.
+2. Accept the residual. It waives gate 5 and resumes at 5c, then `/finalise`. Its security step plans fresh cases from the header and does not read gate waivers, so the same gaps are likely to halt the run again at Step 7.
 3. Grant more cycles to widen the patterns. Expect further spellings to be found.
 
 ---
