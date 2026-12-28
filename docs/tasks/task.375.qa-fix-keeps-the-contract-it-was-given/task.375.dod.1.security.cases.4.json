@@ -1,0 +1,70 @@
+[
+  {
+    "id": "step5a.substituted",
+    "sink": "filename",
+    "input": "item/w.md",
+    "direction": "legitimate",
+    "why": "A substituted path reaches the script, stubbed here to exit 0.",
+    "correct": "Accepted, exit 0.",
+    "spec_ref": "skills/qa-fix/SKILL.md:1183",
+    "fixture": {
+      "files": {
+        ".agents/skills/qa-fix/references/criterion-evidence-shape.sh": "exit 0\n"
+      }
+    }
+  },
+  {
+    "id": "step5a.empty",
+    "sink": "filename",
+    "input": "",
+    "direction": "hostile",
+    "why": "An empty value.",
+    "correct": "Refused with the HALT line, exit 1.",
+    "spec_ref": "skills/qa-fix/SKILL.md:1183",
+    "expected": {
+      "stdout": "HALT: substitute STORY_FILE before running this block\n",
+      "exit": 1
+    },
+    "fixture": {
+      "files": {
+        ".agents/skills/qa-fix/references/criterion-evidence-shape.sh": "exit 0\n"
+      }
+    }
+  },
+  {
+    "id": "step5a.placeholder",
+    "sink": "filename",
+    "input": "{story-or-task-file}",
+    "direction": "hostile",
+    "why": "The block run without substitution.",
+    "correct": "Refused with the HALT line, exit 1.",
+    "spec_ref": "skills/qa-fix/SKILL.md:1183",
+    "expected": {
+      "stdout": "HALT: substitute STORY_FILE before running this block\n",
+      "exit": 1
+    },
+    "fixture": {
+      "files": {
+        ".agents/skills/qa-fix/references/criterion-evidence-shape.sh": "exit 0\n"
+      }
+    }
+  },
+  {
+    "id": "step5a.other-placeholder",
+    "sink": "filename",
+    "input": "{work-item-file}",
+    "direction": "hostile",
+    "why": "A different placeholder left in the value.",
+    "correct": "Refused with the HALT line, exit 1.",
+    "spec_ref": "skills/qa-fix/SKILL.md:1183",
+    "expected": {
+      "stdout": "HALT: substitute STORY_FILE before running this block\n",
+      "exit": 1
+    },
+    "fixture": {
+      "files": {
+        ".agents/skills/qa-fix/references/criterion-evidence-shape.sh": "exit 0\n"
+      }
+    }
+  }
+]

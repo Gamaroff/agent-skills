@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# run-with-untracked-visible.sh <dir> -- <command> [args…]
+#
+# Stage every untracked file under <dir> for the command's duration, then return
+# each one to untracked.
+#
+# Why stage: an index-reading check (the doc-links corpus test) reads an
+# untracked QA artifact as a dead link, so a fast gate went red on the cycle's
+# own gate and report (obs #184, task 320 cycle 5).
+# Why `git add` and not `git add -N`: an intent-to-add blob is empty, and the
+# link check reads headings with `git show :<path>`.
+# Why reset afterwards: the QA loop's step 0 reads `git diff --stat HEAD` to see
+# whether qa-fix changed anything, and a file left staged there makes its
+# no-change HALT unreachable (develop-pipeline-step-5-6-qa-loop.md, step 0:
+# "After step 0, never before it").
+#
+# An intent-to-add file (`git add -N`) is staged the same way, because its index
+# blob is empty, and is put back as intent-to-add. One the command deleted stays unstaged.
+#
+# A killed run (SIGKILL) cannot restore anything. So the names are recorded in the
+# git directory BEFORE they are staged, and the next run returns what a dead run
+# left: only a recorded file that is still staged as new, each one named.
+#
+# Exit: the command's own status; 2 = usage, or <dir> could not be listed
+# (missing, or outside the repository), and the command did not run; 3 = the
+# command succeeded but its files could not be returned and are still staged
+# (their names are printed, and the next run tries again).
+set -u
+
+[ $# -ge 3 ] && [ "$2" = "--" ] \
+  || { echo "usage: run-with-untracked-visible.sh <dir> -- <command> [args…]" >&2; exit 2; }
+DIR=$1
+shift 2
+[ -d "$DIR" ] || { echo "run-with-untracked-visible: not a directory: $DIR" >&2; exit 2; }
+TOP=$(git rev-parse --show-toplevel) \
+  || { echo "run-with-untracked-visible: not inside a git work tree" >&2; exit 2; }
+GITDIR=$(git rev-parse --absolute-git-dir) \
+  || { echo "run-with-untracked-visible: cannot find the git directory" >&2; exit 2; }
+# One record per running wrapper, named by its process id. Paths in it are relative to $TOP,
+# NUL-delimited: `new` = untracked before the run, `ita` = intent-to-add before the run.
+RECORDS=$GITDIR/run-with-untracked-visible
+
+# Return a record's files to what they were, then drop the record. The `-s` guards are
+# load-bearing: `git reset -q --` with no paths resets the whole index, and would unstage
+# work this script never staged.
+# One `add -N` takes every intent-to-add name, so a name it cannot mark fails them all: a file
+# deleted since is left unstaged, and `-f` marks an ignored file that was marked before.
+unstage() {
+  local ok=1 p
+  if [ -s "$1/new" ]; then
+    xargs -0 git -C "$TOP" --literal-pathspecs reset -q -- < "$1/new" || ok=0
+  fi
+  if [ -s "$1/ita" ]; then
+    : > "$1/mark"
+    while IFS= read -r -d '' p; do
+      if [ -f "$TOP/$p" ] || [ -L "$TOP/$p" ]; then printf '%s\0' "$p" >> "$1/mark"; fi
+    done < "$1/ita"
+    { xargs -0 git -C "$TOP" --literal-pathspecs reset -q -- < "$1/ita" \
+      && { [ ! -s "$1/mark" ] \
+        || xargs -0 git -C "$TOP" --literal-pathspecs add -f -N -- < "$1/mark"; }; } || ok=0
+  fi
+  [ "$ok" -eq 1 ] || return 1
+  rm -f "$1/new" "$1/ita" "$1/mark"
+  rmdir "$1" 2>/dev/null
+  return 0
+}
+
+# A record whose process is gone was left by a killed run. Keep only the names still staged
+# as new: a file committed since, or unstaged by hand, is not this script's to touch.
+recover() {
+  local rec pid kind p
+  for rec in "$RECORDS"/*; do
+    [ -d "$rec" ] || continue
+    pid=${rec##*/}
+    [ "$pid" != "$$" ] && kill -0 "$pid" 2>/dev/null && continue
+    : > "$rec/keep.new"
+    : > "$rec/keep.ita"
+    for kind in new ita; do
+      [ -f "$rec/$kind" ] || continue
+      while IFS= read -r -d '' p; do
+        git -C "$TOP" --literal-pathspecs diff --cached --quiet --no-renames --diff-filter=A -- "$p" \
+          && continue
+        printf '%s\0' "$p" >> "$rec/keep.$kind"
+        echo "run-with-untracked-visible: returning a file a killed run left staged: $p" >&2
+      done < "$rec/$kind"
+    done
+    mv -f "$rec/keep.new" "$rec/new"
+    mv -f "$rec/keep.ita" "$rec/ita"
+    unstage "$rec" \
+      || echo "run-with-untracked-visible: could not return a killed run's files; see $rec" >&2
+  done
+}
+recover
+
+REC=$RECORDS/$$
+mkdir -p "$REC" \
+  || { echo "run-with-untracked-visible: cannot write $REC" >&2; exit 2; }
+restore() {
+  rc=$?
+  if ! unstage "$REC"; then
+    echo "run-with-untracked-visible: could not return these files; they are still staged:" >&2
+    cat "$REC/new" "$REC/ita" | tr '\0' '\n' >&2
+    [ "$rc" -ne 0 ] || rc=3
+  fi
+  rmdir "$RECORDS" 2>/dev/null
+  exit "$rc"
+}
+trap restore EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+git --literal-pathspecs ls-files --others --exclude-standard --full-name -z -- "$DIR" > "$REC/new" \
+  || { : > "$REC/new"; echo "run-with-untracked-visible: could not list untracked files under $DIR" >&2; exit 2; }
+# Listed before the `add` below, which would turn them into ordinary staged files.
+git -C "$DIR" -c diff.relative=false diff --no-renames --diff-filter=A --name-only -z -- . > "$REC/ita" \
+  || { : > "$REC/ita"; echo "run-with-untracked-visible: could not list intent-to-add files under $DIR" >&2; exit 2; }
+if [ -s "$REC/new" ]; then
+  xargs -0 git -C "$TOP" --literal-pathspecs add -- < "$REC/new" || exit 2
+fi
+if [ -s "$REC/ita" ]; then
+  xargs -0 git -C "$TOP" --literal-pathspecs add -- < "$REC/ita" || exit 2
+fi
+
+"$@"

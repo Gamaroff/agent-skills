@@ -35,12 +35,12 @@ DIR=$1; shift 2
 [ -d "$DIR" ] || { echo "not a directory: $DIR" >&2; exit 2; }
 git -C "$DIR" rev-parse --show-toplevel >/dev/null 2>&1 || { echo "not in a repository: $DIR" >&2; exit 2; }
 LIST=$(mktemp) || exit 2
-restore() { [ -s "$LIST" ] && xargs -0 git reset -q -- < "$LIST"; rm -f "$LIST"; }
+restore() { [ -s "$LIST" ] && xargs -0 git --literal-pathspecs reset -q -- < "$LIST"; rm -f "$LIST"; }
 trap restore EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 git ls-files --others --exclude-standard -z -- "$DIR" > "$LIST" || exit 2
-[ -s "$LIST" ] && { xargs -0 git add -- < "$LIST" || exit 2; }
+[ -s "$LIST" ] && { xargs -0 git --literal-pathspecs add -- < "$LIST" || exit 2; }
 "$@"
 ```
 
@@ -54,8 +54,10 @@ Before relying on it, check these points:
 > **Run the gate with this cycle's QA artifacts visible (obs #184).** QA has just written this cycle's gate, QA report and any bug reports or probe files into the work item's directory, and they are untracked. The doc-links corpus check reads the index, so a link from the work item or the QA report to one of them reads as dead. Run the gate through the wrapper. It stages every untracked file in the directory for the run, then returns each one to untracked. This is so the QA loop's step 0 still sees only your changes:
 >
 > ```bash
-> bash .agents/skills/qa-fix/references/run-with-untracked-visible.sh "$(dirname "$STORY_FILE")" -- <gate command>
+> bash .agents/skills/qa-fix/references/run-with-untracked-visible.sh "$(dirname "$STORY_FILE")" -- bash -c "<gate command>"
 > ```
+>
+> `bash -c` keeps a compound gate (`a && b`) whole inside the wrapper. `$STORY_FILE` is an input, re-bound in this block.
 
 The guard block must stay the **first** ```bash block under `### Step 4: Validate`, because `tests/qa-fix-step4-guard.test.js:23` selects it that way.
 
@@ -115,14 +117,19 @@ case $rc in
        for (const c of r.changed) if (c.kind !== "appended" && !c.approved) console.log(`${c.id} ${c.kind}`);')
      [ -z "$BAD" ] || { printf 'criterion evidence shape: move the text to a continuation line, or get it approved:\n%s\n' "$BAD"; exit 1; }
      echo "criterion evidence shape: ok" ;;
-  1) echo "criterion evidence shape: no criteria section" ;;
+  1) # no-criteria covers two cases: a document that never had a section (a bug report), and one
+     # whose section this fix removed or renamed. Only HEAD tells them apart.
+     if git show "HEAD:$STORY_FILE" 2>/dev/null | grep -qE '^##[[:space:]]+([0-9]+\.[[:space:]]+)?(Success|Acceptance) Criteria'; then
+       echo "criterion evidence shape: the criteria section at HEAD is gone from $STORY_FILE"; exit 1
+     fi
+     echo "criterion evidence shape: no criteria section" ;;
   *) echo "HALT: criteria-drift.js could not judge $STORY_FILE (rc $rc)"; exit 1 ;;
 esac
 ```
 
 The test runs this block through `blockBy` with an anchor of `DRIFT_JS=.agents/skills/qa-fix/references/criteria-drift.js`, with `.agents/skills/qa-fix/references` resolved to `shared/resources` in the fixture, in the same way as the 5c test (`acceptance-commit-carries-5c.test.mjs`). If the `node -e` parse of a non-JSON `OUT` fails, the result must not read as clean: `BAD` is then empty only if node printed nothing. Make the parse failure exit non-zero and check `$?`. Do not trust the empty string.
 
-Then run `npm run bundle:skill skills/qa-fix` and `npm run bundle:check`, and commit the generated copies. Expect `criteria-drift.js`, `criteria-section.js` and `run-with-untracked-visible.sh`. `doc-id.js` is already present.
+Then run `npm run bundle` (all skills, because the QA loop document is bundled into the develop skills too) and `npm run bundle:check`, and commit the generated copies. Expect `criteria-drift.js`, `criteria-section.js` and `run-with-untracked-visible.sh`. `doc-id.js` is already present.
 
 ### Phase 6: Records
 

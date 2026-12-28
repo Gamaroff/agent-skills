@@ -986,6 +986,13 @@ Log in Decisions Log, once per cycle: "QA Cycle {N} — changes-requested: {land
 
 Invoke the `/qa-fix` skill with the path to the most recent **gate file** (the `.yml` file located using the sort command above). The gate file is the authoritative source of issues for qa-fix.
 
+**On a re-entry after a Loop Escalation that the user resolved by choosing a recommended step**, pass
+that step's text in the `/qa-fix` invocation as `Approved option: {text, verbatim}`. qa-fix builds
+what the text says and checks its diff against it, clause by clause (qa-fix Step 2a, obs #208).
+No prompt offers the recommended steps: the user names one in their own words, in reply to the halt
+or with the resume request. Record that step's text verbatim in the Decisions Log then; this
+re-entry reads it from there.
+
 **A qa-fix record is an H4 under its cycle's H3 — never a second H3 and never a suffix on the cycle's
 heading (obs #92).** When this cycle's fix result goes into QA Iteration History, write it as
 `#### qa-fix (5b)` directly under that cycle's `### QA Cycle {N} — {YYYY-MM-DD}` entry. On task.230

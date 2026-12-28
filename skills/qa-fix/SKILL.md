@@ -558,7 +558,26 @@ Options:
 **Only Proceed After Clarity**:
 
 - Wait for user responses to clarifying questions
-- Update fix plan based on user decisions
+- Copy the chosen option's text into the fix plan as an `Approved option:` block, **word for word**.
+  Do not paraphrase or narrow it: an approval covers the option as worded (obs #208). On task.322
+  "always take names from the head's own tree" was built as a rule keyed on `failureType`, and no
+  one saw the difference until a gate did. An invocation that carries an `Approved option:` (a
+  re-entry after a Loop Escalation) is the same approval.
+- Before Step 4, split the approved text into its clauses and mark each `built` or
+  `not built — {why}` against the diff. An absolute word ("always", "never", "at all") is a clause
+  of its own: a rule that holds only under a condition has not built it. Report every `not built` in
+  the fix summary; never ship one silently.
+- **An approved narrowing is applied everywhere the old promise is stated** (obs #216). Search for
+  the old promise with two or three short fragments of it, each two or three words, because a phrase
+  that wraps onto a second line returns no hit:
+  `git grep -n -F "<phrase>" -- "<work item>" CHANGELOG.md <each runbook the work item names>`.
+  Read the Overview's **Expected outcome** whether or not a fragment hits it: a reviewer reads it
+  first, and it is the line most often missed (task.324). In this cycle, update each place that
+  states the old promise and that you may edit: the Expected outcome and § Scope (Step 5), the
+  CHANGELOG entry and the runbooks. List each `path:line` under `Narrowed claim:` in the fix
+  summary. A place outside those (the title, another section of the work item) is listed there too,
+  as `not edited — outside Step 5`. A success criterion's text changes only with `approved by <name>`
+  on it (obs #139). Without an approval a narrowing is not yours to make: leave the finding open.
 - Record the chosen approach in the Dev Agent Record — **not** as its own Change Log row. The
   Change Log gets one row per fix cycle (see the authorised-sections list below); a row per
   decision is the churn this format exists to avoid.
@@ -580,6 +599,28 @@ says `unverified`.
 - Keep changes minimal and targeted
 - Follow project architecture and coding standards
 - When in doubt about scope or approach, ask rather than assume
+
+#### Step 2b: Check each finding against the success criteria
+
+Read each finding's suggested action against the work item's `## Success Criteria` (task) or
+`## Acceptance Criteria` (story) before it enters the fix plan (obs #195). It is a **criterion
+conflict** when the action:
+
+- changes or bans wording that a criterion quotes or names, or
+- removes or changes behaviour that a criterion describes.
+
+A shared topic is not enough: an action that only names the same subject as a criterion is not a
+conflict. Nor is a fix that makes a failing criterion true, since it delivers the behaviour the
+criterion describes, or a change the user approved (Step 2a).
+
+**A criterion conflict is not fixed.** It stays open and is listed in the fix summary on the PR. Only
+a HIGH one counts towards the convergence check. A lower one does not escalate on its own: a person
+sees it when the loop halts, or, when a loop exit carries it, under Deferred Work.
+
+Leave the finding `open`, and write
+`Criterion conflict: {finding id} vs criterion {n} — {one sentence}` in that summary. A person decides
+it; run interactively, ask them now. On task.328 a finding asked to ban a phrase that criterion 4
+required; the fix applied the ban and the criterion went false.
 
 ### Step 2.5: Honour the third strike — replace, do not patch again
 
@@ -659,8 +700,8 @@ it — before the third patch, not after it.
 | Move | When it is right |
 | ---- | ---------------- |
 | **Consolidate the contract** | The subject is a record the skill passes between its own steps (a state file, run-state JSON, a handoff record), or a rule stated at several sites. Define it once: a field / writer / readers table; ownership moved into the skill's script so a test holds it; or one statement plus citations plus a single-statement test (task.130). When the subject is a deny-list over a parser's input, consolidating means an allow-list of the accepted shapes that refuses everything else; copying more of the parser is still a patch (obs #276). |
-| **Scope the claim** | The subject is a best-effort derivation (compatibility, migration, inference) that lacks the fact it needs. Flag the value `unverifiable`, document the limitation, or drop the precision. Do not add another rule (task.143 cycles 3 and 6). |
-| **Narrow the contract** | Successive fixes to one function each open a new edge at one boundary, and the task itself says the function's input cannot decide that boundary (task.202 ran five cycles on a parser the task called undecidable from its input, obs #42). Refuse every ambiguous shape and leave the decision to the caller; do not add another rule that guesses. |
+| **Scope the claim** | The subject is a best-effort derivation (compatibility, migration, inference) that lacks the fact it needs. Flag the value `unverifiable`, document the limitation, or drop the precision. Do not add another rule (task.143 cycles 3 and 6). Once approved, the narrowing is applied by Step 2a's edit list. |
+| **Narrow the contract** | Successive fixes to one function each open a new edge at one boundary, and the task itself says the function's input cannot decide that boundary (task.202 ran five cycles on a parser the task called undecidable from its input, obs #42). Refuse every ambiguous shape and leave the decision to the caller; do not add another rule that guesses. Once approved, the narrowing is applied by Step 2a's edit list. |
 | **Extract to a script** | The subject is operational shell inside a fenced block of a skill document, and it has drawn a MEDIUM on two consecutive gates (task.189 drew one per cycle from one block; consolidating inside the block did not reduce its edges, obs #63). Move the shell to a script with one test per edge and leave a one-line call in the document. |
 | **Waive** | As in Step 2.5, with the reason stated. |
 | **Patch** | Allowed. Say why no structural move applies — for example, the findings are distinct defects in the deliverable itself (task.117 gates 1→2, where the offer fires and patch is the right answer). |
@@ -701,6 +742,13 @@ Use this summary to ensure fixes follow existing patterns rather than introducin
 - Maintain test co-location (.spec.ts files next to source)
 - **A fix that widens what a shared parser, validator or resolver accepts audits its importers** (obs #36). List them with `git grep -l "<function name>"`, name each one that writes based on the result, and record one line per writer on why newly accepted input is safe for it (in the Step 7 PR summary's Verification section). Example: bug.19 widened `parseRegistry`, and `registry-tick.js --annotate`, which imports it, would have written prose into the path cell. A fix that narrows or changes no accepted input skips this and says so.
 - **Pattern before change**: Before modifying each file, spend one Read() to confirm the existing pattern in that file — do not assume from memory. After implementing each fix, summarize what changed in 2-3 lines and move on; do not retain the full file content.
+
+**Before leaving Step 3, re-read every criterion the diff touches** (obs #195). List the success or
+acceptance criteria whose subject the diff changed (the files and behaviour each names) and read
+each one against the new code. If a fix made a criterion false or stale, revert that hunk, or leave
+the finding `open` and record it as a `Criterion conflict:` (Step 2b). Never reword the criterion
+yourself; Step 2a says when its text may change.
+On task.335 a fix turned "exactly one" into "at most one", and only a later gate noticed.
 
 ### Step 3.5: Adversarial pass over the fixes themselves
 
@@ -982,6 +1030,37 @@ UNTRACKED=$(printf '%s\n' "$CHANGED_PATHS" | tr -s ' \t' '\n\n' | grep -v '^$' |
   || { echo "untracked files under the changed paths — stage them first:"; printf '%s\n' "$UNTRACKED"; exit 1; }
 ```
 
+**Run the gate with this cycle's QA artifacts visible** (obs #184). QA has just written this
+cycle's gate, QA report and any bug reports or probe files into the work item's directory, and they
+are untracked. A check that reads the index, such as a doc-links corpus test, reads a link to one of
+them as dead. Run the project's gate through the wrapper, **in place of** a bare run of it, never in
+addition. The wrapper stages every untracked and intent-to-add file in that directory for the run,
+then returns each one to what it was, so the QA loop's step 0 still sees only your changes. Both inputs are substituted
+into the block; `bash -c` keeps a compound gate (`a && b`) whole inside the wrapper:
+
+The gate command goes into a **single-quoted heredoc**, so its own quotes, `$` and braces reach the
+gate as written. The gate command is the pipeline's `develop.fastGateCommand`, or, when that is unset,
+the project's own lint and test commands joined with `&&`. Only a project with neither has no gate
+command: the block then says it skipped, and you record that line in the fix summary. Run a long gate
+in the background with a log, so a tool timeout does not kill it. A run that is killed leaves the
+files staged; the next run returns them and names each one.
+
+```bash
+STORY_FILE="{story-or-task-file}"
+# GATE_COMMAND: develop.fastGateCommand, else the project's lint and test commands. Empty: neither.
+IFS= read -r -d '' GATE_COMMAND <<'QA_FIX_GATE_COMMAND_END' || true
+{gate-command}
+QA_FIX_GATE_COMMAND_END
+SLOT_FILE=$(printf '{%s}' story-or-task-file)
+SLOT_GATE=$(printf '{%s}' gate-command)
+case "$STORY_FILE" in ''|*"$SLOT_FILE"*) echo "HALT: substitute STORY_FILE before running this block"; exit 1 ;; esac
+case "$GATE_COMMAND" in *"$SLOT_GATE"*) echo "HALT: substitute GATE_COMMAND before running this block"; exit 1 ;; esac
+[ -n "$(printf '%s' "$GATE_COMMAND" | tr -d ' \t\n')" ] || { echo "Gate: skipped (no gate command)"; exit 0; }
+bash .agents/skills/qa-fix/references/run-with-untracked-visible.sh "$(dirname "$STORY_FILE")" -- bash -c "$GATE_COMMAND"
+```
+
+The commands a project puts in its gate:
+
 ```bash
 # For your project:
 npx nx lint <project>
@@ -1019,13 +1098,29 @@ Iterate until:
   `| 2026-05-14 |  | QA findings fixed — gate PASS (9/10), 2 iterations | qa-fix |`
 - ✅ Status (see Status Rule below)
 - ✅ Bug Reports section (update bug statuses when fixes applied)
+- ✅ Overview's Expected outcome and § Scope — only to carry a narrowing the user approved
+  (Step 2a), with each edit listed under `Narrowed claim:`
+- ✅ Success / Acceptance Criteria — only a criterion's checkbox tick and the indented evidence
+  line under it (below). Its text changes only as Step 2a says
 
 **A criterion's bound you cannot meet stays an open finding. It is never an edit to the
-criterion** (task.248, obs #139). Success and Acceptance Criteria are outside the sections above.
-That includes an "amendment" written inside an evidence note. Leave the finding `open`, and say in
-the fix summary that the bound is unmet and why. The pipeline's convergence check then escalates to
-a human, who may amend the criterion with `approved by <name>`. On task.234 a qa-fix cycle rewrote
+criterion** (task.248, obs #139). A criterion's text is outside the sections above. That includes
+an "amendment" written inside an evidence note. Leave the finding `open`, and say in the fix summary
+that the bound is unmet and why. A person may then amend the criterion with `approved by <name>`
+(Step 2b says what the pipeline does with a finding left open). On task.234 a qa-fix cycle rewrote
 criterion #5 to fit what it could deliver. Five QA gates and 5c passed it, and only the DoD caught it.
+
+**A criterion you tick gets its evidence on an indented line under it, never on the criterion's own
+line** (obs #252). `criteria-drift.js` reads a same-line addition as `reworded`, which is an
+unapproved amendment, and finalise fails the criterion for it. On task.369 two parentheticals cost
+the last gate of the budget. The QA loop's 5c carry holds the same rule. **Put the evidence after any
+indented lines the criterion already has:** a line inserted above a note reads as `reworded` too.
+
+```markdown
+- [x] The runner exits 2 on a missing config.
+  Note: the message names the file.
+  Evidence: `tests/runner.test.js` "a missing config exits 2"; QA report 4.
+```
 
 **CRITICAL - Bug Report File Authorization**: Dev agent may update these sections in bug reports:
 
@@ -1070,6 +1165,24 @@ criterion #5 to fit what it could deliver. Five QA gates and 5c passed it, and o
 > [`document-status-lifecycle.md`](references/document-status-lifecycle.md) and a consumer repo that
 > lints its status vocabulary will go red on it. **Bug-report** statuses are a separate lifecycle;
 > `Reopened` stays valid there.
+
+#### Step 5a: Criterion evidence shape
+
+Run this after the Step 5 edits, before reporting the fix. It compares the work item with `HEAD`,
+which is the tree the last QA push left, so only this cycle's edit is judged. A tick is not a
+change. A new line after an unchanged criterion's last indented line (`appended`) passes, and so does
+a change carrying a new `approved by <name>`. An unapproved `reworded`, `added` or `removed` criterion
+stops the run: put the text after the criterion's last indented line, or restore the criterion, then
+run the block again.
+
+The script reads the change with `references/criteria-drift.js`, and the `HEAD` copy's section with
+`references/criteria-section.js`.
+
+```bash
+STORY_FILE="{story-or-task-file}"
+case "$STORY_FILE" in ''|*'{'*) echo "HALT: substitute STORY_FILE before running this block"; exit 1 ;; esac
+bash .agents/skills/qa-fix/references/criterion-evidence-shape.sh --base HEAD "$STORY_FILE"
+```
 
 ### Step 6: Do NOT Edit Gate Files
 
@@ -1161,6 +1274,13 @@ documentation fix, the Step 2.6 \`Narrowing residue:\` / \`Move:\` block, the St
 \`Struck mechanism:\` block. Paste each in its fixed shape. This template is a double-quoted
 string: escape every backtick, \$ and double quote you paste, or the shell runs or empties it and
 the posted record no longer matches what ran.]
+
+### 📐 Contract
+
+[Only the lines that apply — omit this section when none does: each \`Criterion conflict:\` (Step
+2b or the Step 3 re-read), the \`Approved option:\` block with its \`built\` / \`not built\` marks
+(Step 2a), and each \`path:line\` under \`Narrowed claim:\` (Step 2a). Escape backticks, \$ and
+double quotes, as above.]
 
 ### 🎯 Bug Report Updates
 

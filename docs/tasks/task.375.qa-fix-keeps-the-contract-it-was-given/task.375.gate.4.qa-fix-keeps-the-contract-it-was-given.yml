@@ -1,0 +1,217 @@
+schema: 2
+task: 'task.375.qa-fix-keeps-the-contract-it-was-given'
+task_title: 'qa-fix keeps the contract it was given'
+gate: PASS
+status_reason: 'Both cycle 3 findings are fixed. No high or medium finding. Two low findings on rare paths of the gate wrapper.'
+reviewer: 'QA Engineer'
+head: '86f6c8ff942243398c3a7163187bca11978d402e'
+updated: '2026-12-27T23:10:36Z'
+
+top_issues:
+  - id: 'T375-CR4-1'
+    severity: low
+    file: 'shared/resources/run-with-untracked-visible.sh'
+    finding: 'When git add -f -N fails after the reset succeeded, the message says the files are still staged although they are untracked, and the next run drops the record, losing the intent-to-add marks. Origin: code-review, reproduced by QA.'
+    suggested_action: 'Word the message for the state the files are in, and keep intent-to-add entries in the record until they are marked again.'
+    suggested_owner: dev
+    status: closed
+    resolution: 'carried to recommendations.future (route 2b)'
+  - id: 'T375-CR4-2'
+    severity: low
+    file: 'shared/resources/run-with-untracked-visible.sh'
+    finding: 'After a killed run, the next run unstages a recorded file that a person has staged again since. The file is named and the working copy is untouched. Origin: code-review, reproduced by QA.'
+    suggested_action: 'Record the blob staged for each file and reset only the entries whose index blob still matches.'
+    suggested_owner: dev
+    status: closed
+    resolution: 'carried to recommendations.future (route 2b)'
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 10143
+  phases_verified: '6/6'
+  trace:
+    phases_covered: [1, 2, 3, 4, 5, 6]
+    phases_with_issues: [5]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 48
+    escaped: 0
+    boundary: true
+    boundary_signals: ['never', 'refuses']
+    notes: 'Both scripts probed with shell-argv under bash and zsh; both engage.'
+  performance:
+    status: PASS
+    notes: 'The gate runs once, through the wrapper.'
+  reliability:
+    status: PASS
+    notes: 'T375-CR4-1 and T375-CR4-2 are on rare paths and touch no file contents.'
+  maintainability:
+    status: PASS
+    notes: 'The delete, ignored-file and subdirectory paths are each held by a test.'
+
+criteria_grades:
+  - id: 1
+    kind: documentation
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:612'
+    test_citation: 'tests/qa-fix-contract.test.js:40'
+  - id: 2
+    kind: process
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:603'
+    test_citation: 'NOT_APPLICABLE: process criterion'
+    members:
+      - member: 'replay'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.2.qa-fix-keeps-the-contract-it-was-given.md:66'
+        status: PASS
+      - member: 'control'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.2.qa-fix-keeps-the-contract-it-was-given.md:67'
+        status: PASS
+    record: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.2.qa-fix-keeps-the-contract-it-was-given.md:66'
+  - id: 3
+    kind: documentation
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:745'
+    test_citation: 'tests/qa-fix-contract.test.js:49'
+    set_reason: 'One rule about how qa-fix re-reads; the criterion lists no members'
+  - id: 4
+    kind: process
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:745'
+    test_citation: 'NOT_APPLICABLE: process criterion'
+    record: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.2.qa-fix-keeps-the-contract-it-was-given.md:68'
+  - id: 5
+    kind: documentation
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:561'
+    test_citation: 'tests/qa-fix-contract.test.js:56'
+  - id: 6
+    kind: process
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:566'
+    test_citation: 'NOT_APPLICABLE: process criterion'
+    members:
+      - member: 'replay'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.2.qa-fix-keeps-the-contract-it-was-given.md:69'
+        status: PASS
+      - member: 'control'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.2.qa-fix-keeps-the-contract-it-was-given.md:70'
+        status: PASS
+    record: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.2.qa-fix-keeps-the-contract-it-was-given.md:69'
+  - id: 7
+    kind: documentation
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:1100'
+    test_citation: 'tests/qa-fix-contract.test.js:70'
+  - id: 8
+    kind: process
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:570'
+    test_citation: 'NOT_APPLICABLE: process criterion'
+    record: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.2.qa-fix-keeps-the-contract-it-was-given.md:71'
+  - id: 9
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/criterion-evidence-shape.sh:33'
+    test_citation: 'tests/qa-fix-criteria-evidence.test.js:150'
+  - id: 10
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/run-with-untracked-visible.sh:118'
+    test_citation: 'shared/resources/tests/run-with-untracked-visible.test.mjs:92'
+  - id: 11
+    kind: process
+    status: PASS
+    code_citation: 'shared/resources/run-with-untracked-visible.sh:118'
+    test_citation: 'NOT_APPLICABLE: process criterion'
+    members:
+      - member: 'trap reset removed'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.4.qa-fix-keeps-the-contract-it-was-given.md:98'
+        status: PASS
+      - member: 'git add removed'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.4.qa-fix-keeps-the-contract-it-was-given.md:99'
+        status: PASS
+      - member: 'git add -N'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.4.qa-fix-keeps-the-contract-it-was-given.md:100'
+        status: PASS
+      - member: 'whole-index reset'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.4.qa-fix-keeps-the-contract-it-was-given.md:101'
+        status: PASS
+      - member: 'exit forced to 0'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.4.qa-fix-keeps-the-contract-it-was-given.md:102'
+        status: PASS
+      - member: 'reworded allowed'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.3.qa-fix-keeps-the-contract-it-was-given.md:115'
+        status: PASS
+      - member: 'approved ignored'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.3.qa-fix-keeps-the-contract-it-was-given.md:116'
+        status: PASS
+      - member: 'no-criteria passed'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.3.qa-fix-keeps-the-contract-it-was-given.md:117'
+        status: PASS
+      - member: 'empty-list guard removed'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.4.qa-fix-keeps-the-contract-it-was-given.md:103'
+        status: PASS
+    record: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.4.qa-fix-keeps-the-contract-it-was-given.md:98'
+  - id: 12
+    kind: behaviour
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:1058'
+    test_citation: 'tests/qa-fix-contract.test.js:121'
+  - id: 13
+    kind: behaviour
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:1183'
+    test_citation: 'tests/qa-fix-criteria-evidence.test.js:205'
+  - id: 14
+    kind: ci-state
+    status: DEFERRED-CI
+    code_citation: ''
+    test_citation: 'NOT_APPLICABLE: ci-state criterion'
+  - id: 15
+    kind: ci-state
+    status: DEFERRED-CI
+    code_citation: ''
+    test_citation: 'NOT_APPLICABLE: ci-state criterion'
+  - id: 16
+    kind: documentation
+    status: PASS
+    code_citation: 'shared/resources/run-with-untracked-visible.sh:9'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+  - id: 17
+    kind: documentation
+    status: PASS
+    code_citation: 'CHANGELOG.md:9'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'If a killed gate is not rerun through the wrapper, the artifacts stay staged at step 0 until the next run returns them'
+      refs: ['skills/qa-fix/SKILL.md']
+      remedy: unverified
+    - action: 'T375-CR4-1: when git add -f -N fails after the reset succeeded, the message says the files are still staged although they are untracked, and the next run drops the record. Word the message for the state the files are in, and keep intent-to-add entries in the record until they are marked again.'
+      refs: ['shared/resources/run-with-untracked-visible.sh']
+      remedy: unverified
+      carried_from: 'top_issues (route 2b, cycle 4)'
+    - action: 'T375-CR4-2: after a killed run, the next run unstages a recorded file that a person has staged again since. Record the blob staged for each file and reset only the entries whose index blob still matches.'
+      refs: ['shared/resources/run-with-untracked-visible.sh']
+      remedy: unverified
+      carried_from: 'top_issues (route 2b, cycle 4)'
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []
