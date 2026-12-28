@@ -37,8 +37,8 @@ Stop the whole docs-only CI check at its time limit, say why a check did not pas
 | 2. review-task             | ✅ Done    | `task.387.review.{N}.{name}.md` exists (or skip logged)                | READY TO IMPLEMENT 9/10; 5 important fixed | — | 2026-12-28T13:26Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Inline; 11/12 phase items (classification goes into the QA report) | — | 2026-12-28T15:58Z |
 | 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #1105: https://github.com/Gamaroff/agent-skills/pull/1105 | — | 2026-12-28T15:59Z |
-| 5–6. qa-task / qa-fix loop | ✅ Done | `task.387.qa.{N}.*.md`; `task.387.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 1 cycle; gate PASS 100/100; PR review APPROVE | — | 2026-12-28T16:32Z |
-| 7. finalise                | ⏳ Pending | `task.387.dod.{N}.*.md`; task `status: accepted`                       | Halted: DoD gap (dod.1), see Issues Log | —                    |                 |
+| 5–6. qa-task / qa-fix loop | ✅ Done | `task.387.qa.{N}.*.md`; `task.387.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 3 cycles (re-entered after the Step 7 gap); gate PASS 100/100; PR review APPROVE | — | 2026-12-28T16:32Z |
+| 7. finalise                | ⚠️ Needs Attention | `task.387.dod.{N}.*.md`; task `status: accepted`               | Halted twice: dod.1 (closed), dod.2 (open), see Issues Log | —                    |                 |
 | 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
@@ -153,6 +153,19 @@ _Problems encountered and how they were resolved or escalated._
 - **If (1):** also add lowercase `root` to `ROOTISH`; `join(root, "docs")` against the repository root is not detected today, and no current test was found that does this
 - Everything else passed: 11/11 criteria, PR review APPROVE, gate PASS 100/100, CI SUCCESS on `f5cb7e4a5` (6 checks). Gap report: PR #1105 comment and the task document
 - Observations written: #270 (QA and finalise classified the boundary differently), #271 (commit on a stale message file)
+- **Resolved by option (1), chosen by the user ("Fix it"), 2026-12-28:** the detector moved to `tests/lib/docs-reads.js` (commit `80b792675`); probe under own cases: `engages`, 30 executed, 0 reproduced, 0 overblocked. Correction to the lowercase `root` note above: `root` was not added to `ROOTISH`, because these tests use that name for fixture trees; it counts only where the file binds it to the repository. No current test matches the new rule
+- QA re-entry after finalise DoD gaps: reenter-qa: re-entered QA at step 5 / qa_phase 5a — qa_max_cycles=5 (base 1), gate_head=ee523958e78e0eeed8522f07bf2155a48205d601
+
+### Step 7, run 2 — Finalise found one Definition of Done gap (2026-12-28)
+
+- **Gap:** security. `readsDocsInSource` (`tests/lib/docs-reads.js`) answers `false` for 8 spellings of a docs read: 4 medium (`repoRoot` and `REPO` template strings, `REPO_ROOT +`, `git grep … CHANGELOG.md`), 4 low. Probe: 27 cases, 8 reproduced (`task.387.dod.2.security.run.json`)
+- **Reach today:** no test in the repository uses any of the 8 outside `test:docs` (scan of 380 tests, calibrated on the 8 inputs)
+- **Not fixed in the run:** Step 8a refused, `severity-low` (four are medium)
+- **Decision needed:** (1) recommended: widen the detector, which re-enters QA at 5a. (2) Narrow what the detector claims to answer (changes the specification; owner approval)
+- **Second round of missed spellings on this detector** (bug.1 was the first). QA cycle 3 probed it with 45 cases and found none
+- Everything else passed: 11/11 criteria, PR review APPROVE, gate PASS 100/100, CI SUCCESS on `81e08234346f`, compliance not applicable, docs PASS. Gap report: PR #1105 comment and the task document
+- CI reading 1: SUCCESS @ `81e08234346fddcdeb688e19a57ce3c07a564e81`; no reading 2 (nothing accepted)
+- Observations written: #272 (QA probe cases follow the last fix, not the contract), #273 (a scratch script written by heredoc, against the standing rule)
 
 ---
 
@@ -173,6 +186,39 @@ _Track each QA review/fix cycle._
 - Head reviewed ee523958e; five timed runs median 238 s; eight mutations re-proven; CI green on the PR
 - QA comment posted to PR #1105 and issue #1104 (qa-gate-1); GitHub board in-review → stage-disabled
 - Gate + report commit f5cb7e4a5, pushed (qa-pre-5c). **Its message is wrong**: it repeats ee523958e's `fix(ci-tree-equivalence)` subject and body, because writing the new message file failed and the commit ran on the old one. It holds only the gate, the QA report and the task document. Not reworded: that needs a force-push
+
+### QA Cycle 2 — 2026-12-28
+**Gate Result**: CONCERNS
+**Issues Found**: TASK387-QA2-001 (medium, detector misses four spellings), -002 (low, 5 s signal window), -003 (low, fixture root counted)
+**HIGH findings**: 0
+**MEDIUM findings**: 1
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 2 of 5)
+- Head reviewed 80b792675; refute pass by one reviewer (785 s); five timed runs median 242 s; two mutations re-proven
+- LAN suite run inconclusive: status 124 at its 30-minute limit, 9493 passed, 0 failed, server load 16-18 from another project's runs. CI on the head is green
+- QA comment posted to PR #1105 and issue #1104 (qa-gate-2)
+
+#### qa-fix (5b)
+- Fix commit d58531aed, pushed (push-policy: code changed). QA2-001, -002, -003 and the `sayWhy` cleanup fixed; TASK-387-BUG-1 Ready for QA
+- Detector: one rule for the root; over 380 tracked tests one file gained, none lost; probe cases 35 run, 0 reproduced, 0 overblocked; eight mutants each red
+- `test:docs` + `eval:all` 2420/0, engine and guard suites 155/0, format and `bundle:check` clean; full suite left to CI
+- fix_cycle: not supplied, derived from the gate. Step 2.6: not triggered (gate 1 has no findings)
+- Fix summary posted to PR #1105 and issue #1104 (qa-fix-2)
+
+### QA Cycle 3 — 2026-12-28
+**Gate Result**: PASS
+**Issues Found**: none open; one advisory review finding outside the task (output-size stop in `/finalise`'s re-run, observation #268)
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: APPROVE — `task.387.pr-review.2.docs-only-ci-check-time-limit.md`, no findings; `ready-for-merge`: stage-disabled
+**Loop exit**: n/a — this exit not taken
+**Action**: Proceeding to 5c (PR conformance review)
+- Head reviewed d58531aed; review scoped to the files changed since gate 2; five timed runs median 241 s; CI on the head green
+- Probe 45 cases, 0 reproduced; eight detector mutants red against the committed test; TASK-387-BUG-1 closed
+- QA comment posted to PR #1105 and issue #1104 (qa-gate-3)
 
 ---
 

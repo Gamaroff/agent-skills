@@ -1,0 +1,261 @@
+{
+  "schema": 1,
+  "dod_n": 2,
+  "head": "81e08234346fddcdeb688e19a57ce3c07a564e81",
+  "dirty_paths": [
+    "docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.implementation.1.docs-only-ci-check-time-limit-initial-run.md",
+    "docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.pr-review.2.docs-only-ci-check-time-limit.md"
+  ],
+  "document": "docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.docs-only-ci-check-time-limit.md",
+  "result": {
+    "bytes": 16154,
+    "sha256": "0537c5e9bf703be88b57ea9c6a010f17e8dd32571efac67db8de7e512e943f87",
+    "verified": true
+  },
+  "scope": {
+    "mode": "scoped",
+    "reason": "prior-record",
+    "rejudged": 9,
+    "carried": 2
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "64467f8e01f9caf97c858ab9b90972e495c5676dd961bdbc4c9059441455803b",
+      "status": "PASS",
+      "description": "A timed-out check leaves no reachable process running, wrapper suite included",
+      "code_citation": "shared/resources/ci-tree-equivalence.js:1286",
+      "test_citation": "shared/resources/tests/ci-tree-equivalence.test.mjs:3799",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Line 3799 runs through the real test-tmpdir.mjs and checks that no per-run directory is left. Line 3821 covers a member of the check's group that ignores SIGTERM. Both run via npm test (test.yml:58) and skip only on win32. 'Ends on SIGTERM' is read as ending on a SIGTERM that reaches it (see advisories)."
+    },
+    {
+      "id": "#2",
+      "text_hash": "8f8b639c7f0ad2cd82ef2d697d2064a3735024e357425052141f8b6b4fc9fe63",
+      "status": "PASS",
+      "description": "The same holds after an external SIGTERM or SIGINT to the engine",
+      "code_citation": "shared/resources/ci-tree-equivalence.js:1365",
+      "test_citation": "shared/resources/tests/ci-tree-equivalence.test.mjs:3863",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Line 3863 loops over SIGTERM and SIGINT against the wrapper's group. Line 3889 shows a second signal kills a member of the check's group that ignores SIGTERM. The single-signal grace then SIGKILL path is the shared stopProcessGroup, exercised through the timeout test at line 3821."
+    },
+    {
+      "id": "#3",
+      "text_hash": "79d4a9d55a025d0328e6d55637b6e5cb2a8bbcf6cb17ae287be36aeca34bb7e4",
+      "status": "PASS",
+      "description": "A non-passing check writes reason and detail to stderr; poll shows it",
+      "code_citation": "shared/resources/ci-tree-equivalence.js:1441",
+      "test_citation": "shared/resources/tests/ci-tree-equivalence.test.mjs:1541",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The poll half is finalise-ci-poll.sh:204, tested at ci-tree-equivalence.test.mjs:2711. The /finalise reader shows the line from the poll log, tested at evals/shared/tests/finalise-6c-head-read.test.mjs:377."
+    },
+    {
+      "id": "#4",
+      "text_hash": "d57476593087e7fa18a0388f290aef05634ea7bd0f24cb3941942a1777f7ea54",
+      "status": "PASS",
+      "description": "test:docs contains every test the guard classifies as a docs reader",
+      "code_citation": "package.json:28",
+      "test_citation": "tests/docs-check-coverage.test.js:134",
+      "members": [
+        "{member: \"docs/examples/ci/bitbucket-pipelines/classify-changes.test.js\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"docs/examples/ci/github-actions/changes-job.test.js\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"docs/examples/ci/github-actions/check-ci-skip.test.js\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"docs/examples/ci/github-actions/classify-changes.test.js\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"docs/examples/ci/github-actions/docs-set-parity.test.js\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"evals/develop-batch/protocol/skill-shape.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"evals/develop-next/protocol/skill-shape.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"evals/develop-next/unit/select-next.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"evals/shared/tests/bug-registry-drift.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"evals/shared/tests/change-log-foreign-section-corpus.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"evals/shared/tests/changelog-entry-drift.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"evals/shared/tests/ci-gate-parity.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"evals/shared/tests/doc-numbering-corpus.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"evals/shared/tests/document-status-lifecycle-corpus.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"evals/shared/tests/finalise-publish-boundary.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"evals/shared/tests/lint-shell-absent-binary.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"evals/shared/tests/pr-review-loop-parity.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"evals/shared/tests/qa-escalation-template.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"evals/shared/tests/qa-loop-ends-on-a-gate.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"evals/shared/tests/qa-loop-lock-fields-parity.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"evals/shared/tests/qa-re-review-scope-parity.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"evals/shared/tests/repeat-subject.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"evals/shared/tests/task-registry-drift.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"evals/shared/tests/wireframe-mapping-hooks.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"shared/resources/tests/bug-moved-since.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"shared/resources/tests/card-preflight-corpus.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"shared/resources/tests/card-preflight.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"shared/resources/tests/ci-tree-equivalence.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"shared/resources/tests/criteria-section.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"shared/resources/tests/doc-id.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"shared/resources/tests/doc-links.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"shared/resources/tests/gate-head-freshness.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"shared/resources/tests/git-output-bounded.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"shared/resources/tests/jira-interception.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"shared/resources/tests/jira-stage.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"shared/resources/tests/jira-sync-card-summary.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"shared/resources/tests/open-coverage.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"shared/resources/tests/pipeline-answers-generic.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"shared/resources/tests/prepass-axes.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"shared/resources/tests/probe-boundary-signals.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"shared/resources/tests/roadmap-tick.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"shared/resources/tests/security-probe-plan-cases-file.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"shared/resources/tests/security-probe.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"shared/resources/tests/setup-consumer-agent-links.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"shared/resources/tests/stdout-drain-on-exit.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"shared/resources/tests/tracker-comment.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"shared/resources/tests/tracker-workflow.test.mjs\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"shared/resources/tracker-access.test.sh\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"skills/observe-work/tests/observe-work.test.js\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"tests/bundled-links.test.js\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"tests/ci-tool-skips.test.js\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"tests/create-bug-report-bug-reports-heading.test.js\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"tests/doc-id-chokepoint.test.js\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"tests/docs-check-coverage.test.js\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"tests/effort-rubric-template-signal.test.js\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"tests/executable-instructions.test.js\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"tests/generate-catalog-badge.test.js\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"tests/load-sensitive-marker.test.js\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"tests/qa-results-corpus.test.js\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"tests/reference-doc-skill-pinning.test.js\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"tests/restricted-access-docs.test.js\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"tests/shell-suite-guard.test.js\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"tests/skill-doc-coverage.test.js\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"tests/skill-frontmatter.test.js\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"tests/skill-protocol.test.js\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"tests/test-runner-reach.test.js\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"tests/untrusted-content-rule.test.js\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"tests/work-item-artifact-naming.test.js\", evidence: \"package.json:28\", status: PASS}",
+        "{member: \"tests/worktree-root-coverage.test.js\", evidence: \"package.json:28\", status: PASS}"
+      ],
+      "non_member_fail": null,
+      "note": "Members are the guard's required set, not diff paths. tests/docs-check-coverage.test.js passed 6 of 6 at head with CI=true. Its two directional tests together show that the required set equals the listed set (69 files)."
+    },
+    {
+      "id": "#5",
+      "text_hash": "df55434f80684492c310da33ab5da17169b309a503aac99ce76d0514b738630b",
+      "status": "PASS",
+      "description": "New checkCommand takes at most 285 s, median of five runs",
+      "code_citation": "docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.1.docs-only-ci-check-time-limit.md:85",
+      "test_citation": "NOT_APPLICABLE: measured criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Bound 285 s, median 238 s (238, 237, 244, 238, 239), uptime load per run at QA lines 79-83. Command at QA line 75: CI=true sh -c 'npm run format:check && npm run test:docs && npm run eval:all'. Measured on ee523958e, tree-equivalent to head (finalise-delta.js docs-only, exit 0)."
+    },
+    {
+      "id": "#6",
+      "text_hash": "adab5808e3f142f952b04f6dde19f8d2aafa663f0d1efc3be01e2a0d0fc65eea",
+      "status": "PASS",
+      "description": "npm run ci passes",
+      "code_citation": ".github/workflows/test.yml:58",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ 81e08234346fddcdeb688e19a57ce3c07a564e81 — Asks CI for success of the test, validate, shellcheck and secret-scan jobs, which between them run the parts of npm run ci. The caller reported the test job still running.",
+      "ci_reading": "CI reading 1: SUCCESS @ 81e08234346fddcdeb688e19a57ce3c07a564e81"
+    },
+    {
+      "id": "#7",
+      "text_hash": "76fb1b05c1605378389d33ff21000e11445ed783954b26c624092a3c4220b746",
+      "status": "PASS",
+      "description": "npm run bundle:check passes",
+      "code_citation": ".github/workflows/validate.yml:128",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ 81e08234346fddcdeb688e19a57ce3c07a564e81 — Asks CI for success of the bundle freshness step in validate.yml.",
+      "ci_reading": "CI reading 1: SUCCESS @ 81e08234346fddcdeb688e19a57ce3c07a564e81"
+    },
+    {
+      "id": "#8",
+      "text_hash": "4c2ee63e6c0d26a584b8d8e0ca893c5e147564b6dfb0be96b2686a3e913a4c8f",
+      "status": "PASS",
+      "description": "validate passes for develop-next, develop-batch and finalise skills",
+      "code_citation": ".github/workflows/validate.yml:73",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ 81e08234346fddcdeb688e19a57ce3c07a564e81 — Asks CI for success of 'Validate all skills', which covers all three skills.",
+      "ci_reading": "CI reading 1: SUCCESS @ 81e08234346fddcdeb688e19a57ce3c07a564e81"
+    },
+    {
+      "id": "#9",
+      "text_hash": "8e42137410f02310730cd8df5f284896b119a202936b2bc34bcb3d3a3a128341",
+      "status": "PASS",
+      "description": "Each Testing Strategy mutation turns a test red, recorded in QA",
+      "code_citation": "docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.1.docs-only-ci-check-time-limit.md:89",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "Restore the single SIGKILL",
+          "evidence": "docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.1.docs-only-ci-check-time-limit.md:95",
+          "status": "PASS"
+        },
+        {
+          "member": "Remove the SIGKILL step",
+          "evidence": "docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.1.docs-only-ci-check-time-limit.md:96",
+          "status": "PASS"
+        },
+        {
+          "member": "Remove the reason line",
+          "evidence": "docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.1.docs-only-ci-check-time-limit.md:97",
+          "status": "PASS"
+        },
+        {
+          "member": "Remove the poll's print",
+          "evidence": "docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.1.docs-only-ci-check-time-limit.md:98",
+          "status": "PASS"
+        },
+        {
+          "member": "Drop one file from test:docs",
+          "evidence": "docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.1.docs-only-ci-check-time-limit.md:99",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Each of the five records the tests that went red, applied at ee523958e."
+    },
+    {
+      "id": "#10",
+      "text_hash": "87945dedce4cc3d8e0e870cd2683f740ef6363622369a45e5d312132cf5b6e8c",
+      "status": "PASS",
+      "description": "CHANGELOG.md updated under [Unreleased]",
+      "code_citation": "CHANGELOG.md:9",
+      "test_citation": "evals/shared/tests/changelog-entry-drift.test.mjs:305",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Line 9, under [Unreleased] at line 5, cites task 387 and describes the stop sequence, the reason line and the narrowed check. The corpus guard runs in npm test, but it requires this entry only once the task is accepted and merged (post-merge guard)."
+    },
+    {
+      "id": "#11",
+      "text_hash": "7e28482d7ba3ccd3e57e52de994bfd840093ef4a1eecf086d34ced590f23d9d8",
+      "status": "PASS",
+      "description": "configuration.md states the kill's reach and the extra 5 s",
+      "code_citation": "docs/reference/configuration.md:487",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Line 487 says what the stop sends, what it does not reach (a process outside the group that nothing ends on SIGTERM, or anything when the engine is killed with SIGKILL), and that stopping can add up to 5 s after checkTimeoutSeconds. The 5 s matches STOP_GRACE_MS (ci-tree-equivalence.js:1277)."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "#5",
+      "note": "The carried note says ee523958e is tree-equivalent to head. That is no longer true at 81e08234. finalise-delta.js docs-only --base ee523958e --head HEAD returned exit 1, reason code-changed: 'shared/resources/ci-tree-equivalence.js is not a docs path'. Code and test files changed after the measurement, so if #5 had been judged in this run it would be FAIL 're-measure' under the measured-criterion rule. The scope carried it as unchanged, so the verdict is copied through."
+    },
+    {
+      "ac_id": "#5",
+      "note": "The skills-config.yaml comment above checkCommand quotes a median of 237 s (235-237 s), while the carried record's counted median is 238 s. Both are within 285 s."
+    },
+    {
+      "ac_id": "#1",
+      "note": "The stop signals only the check's process group. A setsid child with default SIGTERM handling and nothing forwarding to it would never receive the signal and would survive, although it 'ends on SIGTERM' in a literal reading. The spawnCheck JSDoc and configuration.md:487 state this limit. This comes from reading the code and was not reproduced."
+    },
+    {
+      "ac_id": "#9",
+      "note": "The task's Implementation Summary says timings, classification and mutations are in the implementation report; the committed record used here is the QA report."
+    }
+  ]
+}

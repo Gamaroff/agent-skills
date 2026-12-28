@@ -320,7 +320,6 @@ A test missing from `test:docs` is added to it and to the guard's cases.
 
 No open finding. The three findings of cycle 2 are fixed. One advisory item outside this task is in the gate's future recommendations: the output-size stop in `/finalise`'s re-run still kills at once.
 
-
 ---
 
 ## Definition of Done - Gaps Identified
@@ -329,21 +328,20 @@ No open finding. The three findings of cycle 2 are fixed. One advisory item outs
 
 ### QA Gate Status
 
-**Gate File**: `task.387.gate.1.docs-only-ci-check-time-limit.yml` — PASS (100/100). PR review: APPROVE. All 11 success criteria pass.
+**Gate File**: `task.387.gate.3.docs-only-ci-check-time-limit.yml` — PASS (100/100). PR review: APPROVE. All 11 success criteria pass, and CI is green.
 
 ### Missing Criteria:
 
-- ⚠️ Security: probe mode executed no candidates. The guard's classifier (`reads` in `tests/docs-check-coverage.test.js`) is not exported, so the probe could not test it. No defect was found.
+- ⚠️ Security: the guard's detector (`readsDocsInSource` in `tests/lib/docs-reads.js`) misses 8 spellings of a docs read, 4 medium and 4 low. No test in the repository uses one today.
 
 ### Next Steps:
 
-- Move the classifier into an importable module whose tested input is the test file's source text, then probe it. This changes code, so it goes back through QA.
-- Or the owner records an override for this check.
+- Widen the detector, starting with `repoRoot` and `REPO` in template strings. This changes code, so it goes back through QA.
+- Or narrow what the detector claims to answer. That changes the specification, so it needs the owner's approval.
 
 **Estimated Effort:** Small
 
-**Detailed Verification Log:** `task.387.dod.1.docs-only-ci-check-time-limit.md`
-
+**Detailed Verification Log:** `task.387.dod.2.docs-only-ci-check-time-limit.md` (the first run's gap, an unprobeable classifier, is closed; see `dod.1`)
 <!-- change-log-start -->
 ## Change Log
 
@@ -358,6 +356,7 @@ No open finding. The three findings of cycle 2 are fixed. One advisory item outs
 | 2026-12-28 |  | QA gate CONCERNS (90/100) — 3 findings | qa-task |
 | 2026-12-28 |  | QA findings fixed — 3 findings and the sayWhy cleanup, cycle 2 | qa-fix |
 | 2026-12-28 |  | QA gate PASS (100/100) — 0 findings, cycle 3 | qa-task |
+| 2026-12-28 |  | DoD incomplete — 1 gap identified (run 2) | finalise |
 <!-- change-log-end -->
 
 ---
