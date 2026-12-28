@@ -109,6 +109,25 @@ _Problems encountered and how they were resolved or escalated._
 
 - 2026-12-28 — HALT at 5b: PR review PC-1 needs a person's approval (see QA Cycle 4).
 
+### QA Loop Limit Reached — 2026-12-28 (second, after gate 7)
+
+The pipeline ran 7 qa-task gates and 6 qa-fix cycles without a clean PASS; the last gate's finding is unfixed.
+
+**Final gate status**: CONCERNS (90/100), head `06af36c1f`
+**HIGH findings per cycle**: 0, 0, 0, 0, 0, 0, 0
+**Remaining issues**: T375-CR6-1, medium, the work item. Line 100 says the remaining places are all listed (shipped: the others a search finds). Plan steps at lines 148 and 190 are worded more narrowly than what shipped (borderline).
+
+**What was attempted per cycle**: cycles 1 to 4 fixed findings in the skill, the two scripts and their tests; cycle 5 applied the 14 approved edits; cycle 6 applied the owner's "option 1" corrections, criterion 9 and the wrapper's literal listing.
+
+**Likely root cause**: each correction pass worked from a review's or an audit's list of sentences. Cycle 6 did not run Step 2a's own fragment search, and both audits passed over line 100. Its fix summary marked "every sentence that overstates" as built, and said a second audit found none left: both were wrong.
+
+**Third-strike files**: none.
+
+**Recommended next steps**:
+1. (Recommended) Grant 1 more cycle: correct lines 100, 148 and 190, found with Step 2a's fragment search, then gate 8 and the PR review.
+2. Accept the residual: gate 7 `WAIVED`, approved by the owner.
+3. Stop here; the PR stays open.
+
 ### QA Loop Limit Reached — 2026-12-28
 
 The pipeline completed 5 cycles. The final gate read PASS (100/100), but Step 5c returned CONCERNS with two open coverage findings on cycle 5, which takes the REQUEST CHANGES arm, so the run never cleared the loop's exit gate.
@@ -287,6 +306,21 @@ _Track each QA review/fix cycle._
 - Options put to the owner: (1, recommended) approve correcting every sentence that states more than shipped, frontmatter included and Success Criteria excluded, from the audit, plus one line saying the shipped skill and scripts govern; (2) the line and the description only; (3) waive T375-CR6-1. Criterion 9's text is a separate yes or no. T375-CR6-2 is a code fix and is made in cycle 6 under any option.
 - One gate is left (7). A coverage or REQUEST CHANGES finding after it escalates again with no budget.
 - On resume: restore the lock, confirm `qa_max_cycles` 7, set `qa_phase` 5b, and audit the edited work item again before running the gate.
+- Resumed 2026-12-28. The owner replied "option 1". Approved option, as put to the owner: "Fix every sentence that overstates what shipped (not the success criteria), and add a line saying the skill and scripts win where the document differs". The reply did not answer the criterion 9 question, so its text is unchanged.
+- Lock restored at step 5, `qa_phase` 5b, `qa_max_cycles` 7. Cycle 6's qa-fix fixes T375-CR6-1 under that approval, and T375-CR6-2.
+- The owner then wrote "yes to criterion 9", answering the question put with the options. Criterion 9's "continuation-line note" wording is corrected to the shipped behaviour and carries `approved by Lorien Gamaroff` (the git user).
+
+### QA Cycle 7 — 2026-12-28
+
+**Gate Result**: CONCERNS
+**Issues Found**: 1 (gate.7): T375-CR6-1 medium, partly fixed (work item lines 100, 148, 190). T375-CR6-2 is fixed. Head `06af36c1f`.
+**HIGH findings**: 0
+**MEDIUM findings**: 1
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Action**: Escalating — loop limit reached
+
+- Route classifier: `continue` (route 2b is PASS-only; route 2 declined, product-defect signal). Budget test at cycle 7 of 7: escalate.
 
 ---
 

@@ -4,7 +4,7 @@
 **Bug ID**: TASK-375-BUG-12
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Reopened
 **Found By**: QA Engineer (diff code review, then a full audit)
 **Date Found**: 2026-12-28
 
@@ -58,3 +58,4 @@ Overview. The Next Steps list, which claims nothing about the change, is left.
 | ---------- | ------------ | ---------- | --------------- |
 | 2026-12-28 | New          | QA         | Filed by gate 6 |
 | 2026-12-28 | Ready for QA | qa-fix     | Fix implemented |
+| 2026-12-28 | Reopened | qa-task | Not fixed by task.375.qa.7.qa-fix-keeps-the-contract-it-was-given.md (partial) |

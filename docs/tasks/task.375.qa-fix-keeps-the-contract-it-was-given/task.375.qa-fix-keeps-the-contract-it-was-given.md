@@ -429,17 +429,17 @@ None.
 **Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.375.qa.6.qa-fix-keeps-the-contract-it-was-given.md](./task.375.qa.6.qa-fix-keeps-the-contract-it-was-given.md)
-- **Gate File**: [task.375.gate.6.qa-fix-keeps-the-contract-it-was-given.yml](./task.375.gate.6.qa-fix-keeps-the-contract-it-was-given.yml)
+- **Full Report**: [task.375.qa.7.qa-fix-keeps-the-contract-it-was-given.md](./task.375.qa.7.qa-fix-keeps-the-contract-it-was-given.md)
+- **Gate File**: [task.375.gate.7.qa-fix-keeps-the-contract-it-was-given.yml](./task.375.gate.7.qa-fix-keeps-the-contract-it-was-given.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 10,143
+- **Tests Executed**: 10,145
 - **Phases Verified**: 6/6
 - **Critical Issues**: 0
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: CONCERNS
 
 ### Key Findings
-One medium finding: the work item still states some wider promises than shipped. One low finding: the test wrapper treats a directory name starting with a colon as a pathspec.
+One medium finding, partly fixed: lines 100, 148 and 190 of this document still differ from what shipped. The wrapper finding from cycle 6 is fixed.
 
 ## Deferred Work
 
@@ -468,6 +468,7 @@ One medium finding: the work item still states some wider promises than shipped.
 | 2026-12-28 |  | PR review 2 findings fixed — cycle 5: the 14 owner-approved edits to the work item; 1 iteration | qa-fix |
 | 2026-12-28 |  | QA gate CONCERNS (90/100) — 2 findings | qa-task |
 | 2026-12-28 |  | QA findings fixed — cycle 6: the owner-approved corrections to the work item and criterion 9, and the wrapper reads its directory literally; 1 iteration | qa-fix |
+| 2026-12-28 |  | QA gate CONCERNS (90/100) — 1 finding, partly fixed | qa-task |
 <!-- change-log-end -->
 
 ---
