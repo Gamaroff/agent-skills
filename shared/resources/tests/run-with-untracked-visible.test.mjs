@@ -140,6 +140,20 @@ for (const sh of SHELLS) {
     });
   });
 
+  // A directory name that git would read as pathspec magic: `:(top)` alone means the whole tree.
+  test(`[${sh}] a directory named like pathspec magic stages only its own files`, () => {
+    withRepo((fx) => {
+      write(fx.work, ":(top)/in.md", "in\n");
+      const r = wrapped(sh, fx, "git diff --cached --name-only", ":(top)");
+      assert.equal(r.status, 0, r.stderr);
+      assert.deepEqual(lines(r.stdout), [":(top)/in.md"]);
+      assert.deepEqual(
+        status(fx.work),
+        [...allUntracked(), "?? :(top)/in.md"].sort(),
+      );
+    });
+  });
+
   test(`[${sh}] the command's exit status is the script's`, () => {
     withRepo((fx) => {
       const r = wrapped(sh, fx, "bash -c 'exit 3'");

@@ -4,7 +4,7 @@
 **Bug ID**: TASK-375-BUG-12
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: New
+**Status**: Ready for QA
 **Found By**: QA Engineer (diff code review, then a full audit)
 **Date Found**: 2026-12-28
 
@@ -34,8 +34,27 @@ A reader of the document or its tracker card is told more than the skill does. N
 
 The owner decides. The audit entries are in QA report 6.
 
+## Developer Fix Cycle
+
+### Iteration 1
+
+**Date**: 2026-12-28
+
+**Root Cause**: each review pass corrected the sentences it named and did not read the rest of the
+document.
+
+**Fix Description**: the owner approved "Fix every sentence that overstates what shipped (not the
+success criteria), and add a line saying the skill and scripts win where the document differs", and
+separately approved criterion 9. The audit's entries are applied, with the line at the top of the
+Overview. The Next Steps list, which claims nothing about the change, is left.
+
+**Files Modified**: the work item and `CHANGELOG.md`.
+
+**Testing**: a second read-only audit of the edited document.
+
 ## Status History
 
-| Date       | Status | Changed By | Notes           |
-| ---------- | ------ | ---------- | --------------- |
-| 2026-12-28 | New    | QA         | Filed by gate 6 |
+| Date       | Status       | Changed By | Notes           |
+| ---------- | ------------ | ---------- | --------------- |
+| 2026-12-28 | New          | QA         | Filed by gate 6 |
+| 2026-12-28 | Ready for QA | qa-fix     | Fix implemented |

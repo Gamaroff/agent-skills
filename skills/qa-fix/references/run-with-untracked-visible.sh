@@ -110,7 +110,7 @@ trap restore EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-git ls-files --others --exclude-standard --full-name -z -- "$DIR" > "$REC/new" \
+git --literal-pathspecs ls-files --others --exclude-standard --full-name -z -- "$DIR" > "$REC/new" \
   || { : > "$REC/new"; echo "run-with-untracked-visible: could not list untracked files under $DIR" >&2; exit 2; }
 # Listed before the `add` below, which would turn them into ordinary staged files.
 git -C "$DIR" -c diff.relative=false diff --no-renames --diff-filter=A --name-only -z -- . > "$REC/ita" \
