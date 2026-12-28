@@ -198,7 +198,13 @@ tree_equivalent() {
     TREE_EQ=$sha; return 0
   fi
   case "$(printf '%s' "$out" | jq -r '.reason // empty' 2>/dev/null)" in
-    code-changed|check-failed|disabled) TE_LATCHED=1 ;;
+    check-failed)
+      TE_LATCHED=1
+      # The engine's stderr is discarded above (it carries the check's whole output), so its reason
+      # is read back from the record. Once: the latch stops the engine being asked again.
+      printf 'ci-tree-equivalence: check-failed: %s\n' \
+        "$(printf '%s' "$out" | jq -r '.detail // empty' 2>/dev/null)" >&2 ;;
+    code-changed|disabled) TE_LATCHED=1 ;;
   esac
   return 1
 }

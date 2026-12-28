@@ -1538,6 +1538,49 @@ test("CR2-6: both GitHub reads paginate — a failing status beyond the first pa
   }
 });
 
+test("task.387: every answer but tree-equivalent says its reason and detail on stderr, in one line", async () => {
+  const answer = async (config, argv, checks) => {
+    const t = greenThenDocs(1, { config });
+    try {
+      return await runEngine(t.dir, argv, {
+        exec: fakeExec({ checks: checks(t.green) }),
+      });
+    } finally {
+      cleanup(t.dir);
+    }
+  };
+  const green = (sha) => ({ [sha]: GREEN });
+  const argv = ["--head-rollup", "PENDING", "--json"];
+  const line = (r) =>
+    r.stderr.split("\n").filter((l) => l.startsWith("ci-tree-equivalence: "));
+
+  const timedOut = await answer(
+    'ci:\n  docsOnly:\n    checkCommand: "sleep 20"\n    checkTimeoutSeconds: 1\n',
+    argv,
+    green,
+  );
+  assert.deepEqual(line(timedOut), [
+    "ci-tree-equivalence: check-failed: ci.docsOnly.checkCommand timed out after 1s",
+  ]);
+
+  const failed = await answer(
+    'ci:\n  docsOnly:\n    checkCommand: "exit 7"\n',
+    argv,
+    green,
+  );
+  assert.deepEqual(line(failed), [
+    "ci-tree-equivalence: check-failed: ci.docsOnly.checkCommand exited 7",
+  ]);
+
+  // An answer that never ran a check says why too, and a green one says nothing.
+  const noAncestor = await answer(undefined, argv, () => ({}));
+  assert.equal(line(noAncestor).length, 1, noAncestor.stderr);
+  assert.match(line(noAncestor)[0], /: no-green-ancestor: /);
+  const equivalent = await answer(undefined, argv, green);
+  assert.equal(equivalent.exitCode, 0, equivalent.stdout);
+  assert.deepEqual(line(equivalent), []);
+});
+
 test("CR2-7: a checkCommand that hangs is killed at ci.docsOnly.checkTimeoutSeconds and is check-failed", async () => {
   const { dir, green } = greenThenDocs(1, {
     config:
@@ -2665,6 +2708,26 @@ test("6c poll: a code head does NOT write a sha; the answer is latched, so the e
   }
 });
 
+test("task.387: the 6c poll shows why a local check did not pass, once, and its result line is unchanged", () => {
+  const { dir, green } = greenThenDocs(1, {
+    config: 'ci:\n  docsOnly:\n    checkCommand: "exit 7"\n',
+  });
+  try {
+    const head = git(dir, "rev-parse", "HEAD");
+    const r = runPoll({ dir, head, green, maxWait: 120 });
+    assert.equal(r.line, `PENDING ${head} 3 120s TREE_EQ=`, r.stderr);
+    assert.equal(r.calls, 1, "check-failed is latched");
+    assert.equal(
+      r.stderr.match(/check-failed: ci\.docsOnly\.checkCommand exited 7/g)
+        ?.length,
+      1,
+      r.stderr,
+    );
+  } finally {
+    cleanup(dir);
+  }
+});
+
 test("6c poll: no green ancestor yet is NOT latched — the ancestor's run may finish, so it is asked again", () => {
   const { dir } = greenThenDocs(1);
   try {
@@ -2952,12 +3015,10 @@ test("this repository's own skills-config.yaml override parses (a block list, no
     matchesAnyGlob("docs/tasks/task.1.x/task.1.x.md", cfg.patterns),
     true,
   );
-  assert.match(cfg.checkCommand, /ci:fast/);
-  assert.match(
-    cfg.checkCommand,
-    /eval:all/,
-    "ci:fast alone misses task-registry-drift",
-  );
+  // test:docs holds the tests that read docs/ (task-registry-drift among them); the full suite
+  // does not fit the check's time limit (task.387).
+  assert.match(cfg.checkCommand, /test:docs/);
+  assert.match(cfg.checkCommand, /eval:all/);
 });
 
 test("configuration.md documents all five ci.docsOnly keys, the **/*.md spelling and the block-list rule", () => {
@@ -3662,6 +3723,199 @@ for (const signal of ["SIGTERM", "SIGINT"]) {
     }
   });
 }
+
+// ── task.387: the stop sequence reaches a second process group ──────────────────
+// `npm test` starts its suite `detached` again (scripts/test-tmpdir.mjs), so it is not in the
+// check's group. SIGKILL on the check's group cannot be forwarded to it; SIGTERM can.
+
+const TMPDIR_WRAPPER = join(
+  __dirname,
+  "..",
+  "..",
+  "..",
+  "scripts",
+  "test-tmpdir.mjs",
+);
+
+const pidAlive = (p) => {
+  try {
+    process.kill(p, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const readPid = (file) => {
+  try {
+    return Number(readFileSync(file, "utf8").trim()) || 0;
+  } catch {
+    return 0;
+  }
+};
+
+/** True once every pid is gone; polls for a second, since a kill lands asynchronously. */
+async function allDead(pids) {
+  for (let i = 0; i < 20 && pids.some(pidAlive); i += 1)
+    await new Promise((res) => setTimeout(res, 50));
+  return !pids.some(pidAlive);
+}
+
+/** A scratch directory for pid files, removed with every process they name. */
+function stopFixture(t, ...names) {
+  const work = mkdtempSync(join(tmpdir(), "ci-tree-eq-stop-"));
+  const files = names.map((n) => join(work, n));
+  t.after(() => {
+    for (const pid of files.map(readPid))
+      if (pid > 1 && pidAlive(pid)) process.kill(pid, "SIGKILL");
+    rmSync(work, { recursive: true, force: true });
+  });
+  return { work, files };
+}
+
+/**
+ * A check whose work runs through the real TMPDIR wrapper: the suite's leader ends on SIGTERM, and
+ * leaves a member that ignores it, which only the wrapper's own 2 s reap can end. Returns the
+ * command that runs it, from a script file so no quoting passes through skills-config.yaml.
+ */
+function wrappedCheck(work, leaderFile, stubbornFile) {
+  const suite = join(work, "suite.sh");
+  writeFileSync(
+    suite,
+    `(trap '' TERM; exec sleep 30) & echo $! > '${stubbornFile}'\necho $$ > '${leaderFile}'\nwait\n`,
+  );
+  const check = join(work, "check.sh");
+  writeFileSync(
+    check,
+    `'${process.execPath}' '${TMPDIR_WRAPPER}' -- sh '${suite}'\n`,
+  );
+  return `sh '${check}'`;
+}
+
+// The limit under test, not a spawn budget: long enough for the wrapper to start its suite.
+const WRAPPED_CHECK_LIMIT_MS = 6000;
+const SHELL_CHECK_LIMIT_MS = 500;
+
+test("task.387: a timed-out check leaves nothing running in the TMPDIR wrapper's group, and no per-run directory", async (t) => {
+  if (process.platform === "win32") return;
+  const { work, files } = stopFixture(t, "leader.pid", "stubborn.pid");
+  const r = await eng.spawnCheck("sh", ["-c", wrappedCheck(work, ...files)], {
+    timeout: WRAPPED_CHECK_LIMIT_MS,
+    stdio: "ignore",
+    env: { ...process.env, TMPDIR: work },
+  });
+  assert.equal(r.error?.code, "ETIMEDOUT");
+  const pids = files.map(readPid);
+  assert.ok(
+    pids.every((p) => p > 1),
+    loadSensitive("the suite recorded both pids before the timeout"),
+  );
+  assert.ok(await allDead(pids), `still running: ${pids.filter(pidAlive)}`);
+  assert.deepEqual(
+    readdirSync(work).filter((n) => n.startsWith("agent-skills-test-")),
+    [],
+    "the wrapper removed its per-run directory",
+  );
+});
+
+test("task.387: a timed-out check whose shell dies first is resolved only after SIGKILL ended the member ignoring SIGTERM", async (t) => {
+  if (process.platform === "win32") return;
+  const { files } = stopFixture(t, "stubborn.pid");
+  const r = await eng.spawnCheck(
+    "sh",
+    ["-c", `(trap '' TERM; exec sleep 30) & echo $! > '${files[0]}'; wait`],
+    { timeout: SHELL_CHECK_LIMIT_MS, graceMs: 300, stdio: "ignore" },
+  );
+  assert.equal(r.error?.code, "ETIMEDOUT");
+  const pid = readPid(files[0]);
+  assert.ok(pid > 1, "the check recorded its member's pid");
+  assert.ok(await allDead([pid]), "the member that ignores SIGTERM is dead");
+});
+
+/** The engine as its own process, running `check`, so a signal to it is a real one. */
+function startEngine(dir, bin) {
+  const engine = require("node:child_process").spawn(
+    process.execPath,
+    [ENGINE_PATH, "--head-rollup", "PENDING", "--json"],
+    {
+      cwd: dir,
+      env: {
+        ...process.env,
+        PATH: `${bin}:${process.env.PATH}`,
+        VCS: "github",
+      },
+      stdio: "ignore",
+    },
+  );
+  const exited = new Promise((res) =>
+    engine.on("exit", (code, sig) => res({ code, sig })),
+  );
+  return { engine, exited };
+}
+
+async function waitForPids(files) {
+  for (let i = 0; i < 200 && !files.every(readPid); i += 1)
+    await new Promise((res) => setTimeout(res, 50));
+  return files.map(readPid);
+}
+
+for (const signal of ["SIGTERM", "SIGINT"]) {
+  test(`task.387: an external ${signal} to the engine stops the TMPDIR wrapper's group too`, async (t) => {
+    if (process.platform === "win32") return;
+    const { work, files } = stopFixture(t, "leader.pid", "stubborn.pid");
+    const { dir, green } = greenThenDocs(1, {
+      config: `ci:\n  docsOnly:\n    checkTimeoutSeconds: 120\n    checkCommand: "${wrappedCheck(work, ...files)}"\n`,
+    });
+    const bin = fakeGhOnPath(green);
+    const { engine, exited } = startEngine(dir, bin);
+    t.after(() => {
+      if (engine.exitCode === null && engine.signalCode === null)
+        engine.kill("SIGKILL");
+      cleanup(dir);
+      cleanup(bin);
+    });
+    const pids = await waitForPids(files);
+    assert.ok(
+      pids.every((p) => p > 1),
+      "the suite started",
+    );
+    engine.kill(signal);
+    const { code, sig } = await exited;
+    assert.ok(sig === signal || (code !== null && code !== 0));
+    assert.ok(await allDead(pids), `still running: ${pids.filter(pidAlive)}`);
+  });
+}
+
+test("task.387: a second signal during the grace period goes straight to SIGKILL", async (t) => {
+  if (process.platform === "win32") return;
+  const { files } = stopFixture(t, "stubborn.pid");
+  const check = `trap '' TERM; sleep 30 & echo $! > '${files[0]}'; wait`;
+  const { dir, green } = greenThenDocs(1, {
+    config: `ci:\n  docsOnly:\n    checkTimeoutSeconds: 120\n    checkCommand: "${check}"\n`,
+  });
+  const bin = fakeGhOnPath(green);
+  const { engine, exited } = startEngine(dir, bin);
+  t.after(() => {
+    if (engine.exitCode === null && engine.signalCode === null)
+      engine.kill("SIGKILL");
+    cleanup(dir);
+    cleanup(bin);
+  });
+  const [pid] = await waitForPids(files);
+  assert.ok(pid > 1, "the check started");
+  const t0 = Date.now();
+  engine.kill("SIGTERM");
+  await new Promise((res) => setTimeout(res, 200));
+  assert.ok(pidAlive(pid), "the check ignores the first signal");
+  engine.kill("SIGTERM");
+  await exited;
+  const ms = Date.now() - t0;
+  assert.ok(
+    ms < eng.STOP_GRACE_MS,
+    loadSensitive(`the second signal must not wait out the grace (${ms}ms)`),
+  );
+  assert.ok(await allDead([pid]));
+});
 
 // A reference implementation of the glob semantics, as a RegExp, for SMALL inputs only. The matcher
 // used to BE this (with a run-collapse guard) and was exponential on `*a` repeated; it is kept here

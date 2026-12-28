@@ -642,8 +642,9 @@ Every command below branches on `VCS` (resolved in Step 0). The GitHub path is u
      test suite there can outlive the tool timeout (obs #270). Run the block as a background command
      and read its last line on the notification; the check's own output is in
      `.claude/state/ci-tree-eq.log`. The cheaper alternative is to re-sample the head's rollup once
-     first and run the block only if the head is still pending. A killed engine takes the check's
-     process group with it (obs #94), but a foreground call still loses the answer.
+     first and run the block only if the head is still pending. An engine ended by `SIGTERM` or `SIGINT`
+     stops the check before it exits (obs #94); one ended by `SIGKILL` cannot. Either way a foreground
+     call loses the answer.
 
      **Never run this block alongside `<qualityGateCommand>`. Run them one after the other: this
      block first, the quality gate after its notification.** Both are full suites when
