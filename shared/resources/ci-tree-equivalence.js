@@ -1434,10 +1434,6 @@ function dirtyNonDocsPaths(exec, root, patterns) {
 }
 
 /**
- * Run the engine. Returns { exitCode, result }. Never throws: an unexpected failure is reported
- * as `unverifiable` with exit 1, because a throw that escaped to exit 0 would be a wrong "yes".
- */
-/**
  * Why the answer is not `tree-equivalent`, as one stderr line. The call sites read `greenSha` alone
  * from stdout and keep stderr in a log, so without this line a check that timed out reads there as a
  * failing test (task.387).
@@ -1448,6 +1444,10 @@ function sayWhy(stderr, { reason, detail }) {
   stderr.write(`ci-tree-equivalence: ${reason}: ${oneLine}\n`);
 }
 
+/**
+ * Run the engine. Returns { exitCode, result }. Never throws: an unexpected failure is reported
+ * as `unverifiable` with exit 1, because a throw that escaped to exit 0 would be a wrong "yes".
+ */
 async function run({
   argv = process.argv.slice(2),
   env = process.env,

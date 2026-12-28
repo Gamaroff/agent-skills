@@ -9,7 +9,8 @@ All notable changes to this project will be documented in this file. Format foll
 - **The docs-only CI check stops completely and says why it did not pass (task 387).** A check that
   times out, or whose engine gets `SIGTERM`, `SIGINT` or `SIGHUP`, is now sent `SIGTERM`, given 5 s,
   then killed, so a test runner that started its suite in a process group of its own ends it instead
-  of leaving it running (obs #267). Stopping can add up to 5 s after `checkTimeoutSeconds`. Every
+  of leaving it running (obs #267). Stopping can add up to 5 s after `checkTimeoutSeconds`, and whatever
+  stops the engine should allow more than 5 s before force-killing it. Every
   answer but `tree-equivalent` writes one stderr line, `ci-tree-equivalence: <reason>: <detail>`,
   which the `/finalise` poll shows for `check-failed`. This repository's own check no longer runs
   the full suite, which did not fit its limit: it runs the format check, `eval:all` and `test:docs`,

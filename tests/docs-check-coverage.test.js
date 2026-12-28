@@ -51,7 +51,6 @@ const HAND = {
     "lists every tracked .js, docs/examples included",
   "shared/resources/tests/jira-stage.test.mjs":
     "jira-sync.js looks for docs/development/jira-workflow.json",
-  "shared/resources/tests/jira-sync-card-summary.test.mjs": "ls of docs/tasks",
   "shared/resources/tests/open-coverage.test.mjs":
     "git ls-files of the PR review reports",
   "shared/resources/tests/pipeline-answers-generic.test.mjs":
@@ -111,12 +110,22 @@ test("the detectors see each spelling, and not a fixture's", () => {
     'CONFIG_DOC="$HERE/../../docs/reference/configuration.md"',
     'const root = path.resolve(__dirname, "..");\npath.join(root, "docs")',
     'const root = fileURLToPath(new URL("../..", import.meta.url));\njoin(root, "CHANGELOG.md")',
+    'join(HERE, "..", "..", "..", "docs", "a.md")',
+    'join(HERE, "../../docs/a.md")',
+    'readFileSync("CHANGELOG.md", "utf8")',
+    'readFileSync(new URL("../../../CHANGELOG.md", import.meta.url))',
+    'const repo = resolve(HERE, "../..");\njoin(repo, "docs", "a.md")',
+    'const top = path.join(\n  path.dirname(fileURLToPath(import.meta.url)),\n  "..",\n);\npath.join(top, "docs")',
+    "const up = join(__dirname, '..');\nexecSync(`ls ${up}/docs/tasks`)",
   ])
     assert.ok(reads("tests/new.test.js", sample), sample);
   for (const sample of [
     'path.join(tmp, "docs", "tasks")',
     'path.join(root, "docs", "tasks")',
     'const root = makeConsumerRoot(REPO_ROOT, "x-");\njoin(root, "docs")',
+    'const root = path.join(__dirname, "fixtures");\njoin(root, "docs")',
+    'const root = resolve(HERE, "../../fixtures");\njoin(root, "docs")',
+    'join(__dirname, "fixtures", "docs")',
     'const citation = "docs/tasks/task.1.x.md";',
   ])
     assert.ok(!reads("tests/new.test.js", sample), sample);

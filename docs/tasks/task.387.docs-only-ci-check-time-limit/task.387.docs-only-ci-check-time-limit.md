@@ -298,27 +298,27 @@ A test missing from `test:docs` is added to it and to the guard's cases.
 
 ## QA Testing Results
 
-**QA Status**: PASS
+**QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-28
-**Quality Score**: 100/100
-**Gate Decision**: PASS
+**Quality Score**: 90/100
+**Gate Decision**: CONCERNS
 
 ### QA Report
 
-- **Full Report**: [task.387.qa.1.docs-only-ci-check-time-limit.md](./task.387.qa.1.docs-only-ci-check-time-limit.md)
-- **Gate File**: [task.387.gate.1.docs-only-ci-check-time-limit.yml](./task.387.gate.1.docs-only-ci-check-time-limit.yml)
+- **Full Report**: [task.387.qa.2.docs-only-ci-check-time-limit.md](./task.387.qa.2.docs-only-ci-check-time-limit.md)
+- **Gate File**: [task.387.gate.2.docs-only-ci-check-time-limit.yml](./task.387.gate.2.docs-only-ci-check-time-limit.yml)
 
 ### Test Coverage Summary
 
-- **Tests Executed**: 10159 (10156 pass, 3 skipped)
+- **Tests Executed**: CI on the head green (all six checks); LAN server run inconclusive at its 30-minute limit
 - **Phases Verified**: 3/3
 - **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
 
-No critical issues identified. One low-severity cleanup (a misplaced doc comment), advisory.
+The detector behind the docs-check guard misses four ordinary spellings of a documents read (medium, [task.387.bug.1.detector-misses-spellings.md](./task.387.bug.1.detector-misses-spellings.md)). Two low findings sit beside it.
 
 ---
 
@@ -354,6 +354,8 @@ No critical issues identified. One low-severity cleanup (a misplaced doc comment
 | 2026-12-28 |         | Implemented — 12 files, 14 tests         | develop     |
 | 2026-12-28 |         | QA gate PASS (100/100) — 0 findings      | qa-task     |
 | 2026-12-28 |  | DoD incomplete — 1 gap identified | finalise |
+| 2026-12-28 |  | QA gate CONCERNS (90/100) — 3 findings | qa-task |
+| 2026-12-28 |  | QA findings fixed — 3 findings and the sayWhy cleanup, cycle 2 | qa-fix |
 <!-- change-log-end -->
 
 ---
