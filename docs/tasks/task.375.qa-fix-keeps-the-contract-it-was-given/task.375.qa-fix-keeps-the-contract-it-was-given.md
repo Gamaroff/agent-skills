@@ -37,9 +37,9 @@ This task changes `skills/qa-fix/SKILL.md` at Steps 2a, 2b, 2.6, 3, 4, 5, 5a and
 2. An `Approved option:` block in the fix plan, holding the user's approved option word for word, and a diff check against it before Step 4.
 3. A narrowing edit list: when a narrowing is approved, the work item, `CHANGELOG.md` and named runbooks are searched for fragments of the old promise, and the Expected outcome is read; each place found that qa-fix may edit is updated in the same cycle, and the others found are listed as `not edited — outside Step 5`.
 4. A Step 5 rule and a block: tick a criterion and put its evidence on an indented line after the criterion's last indented line. `criteria-drift.js` against `HEAD` must then report no unapproved `reworded`, `added` or `removed` criterion before qa-fix returns.
-5. `shared/resources/run-with-untracked-visible.sh`: stages the work item directory's untracked and intent-to-add files, runs the gate, and returns each to what it was. qa-fix Step 4 runs its gate through it.
+5. `shared/resources/run-with-untracked-visible.sh`: stages the work item directory's untracked (not ignored) and intent-to-add files, runs the gate, and returns each to what it was (an intent-to-add file the gate deleted stays unstaged; a killed run or a failed reset excepted). qa-fix Step 4 runs its gate through it.
 
-**Expected outcome**: A qa-fix cycle that meets a reviewer finding conflicting with a success criterion reports `Criterion conflict:` and leaves the finding open, rather than changing the criterion's subject. A cycle that ticks a criterion leaves `criteria-drift.js --base HEAD` reporting the criterion as unchanged, `appended` or approved. qa-fix's fast gate passes the doc-links corpus check on a cycle whose QA report links untracked bug reports. A run whose files are returned leaves nothing staged that was not staged before it, so it adds nothing to what the QA loop's step 0 sees. A killed run leaves files staged until the next run returns them, and a run that cannot return its files leaves them staged.
+**Expected outcome**: A qa-fix cycle that meets a reviewer finding conflicting with a success criterion reports `Criterion conflict:` and leaves the finding open, rather than changing the criterion's subject. A cycle that ticks a criterion leaves `criteria-drift.js --base HEAD` reporting the criterion as unchanged, `appended` or approved. qa-fix's fast gate passes the doc-links corpus check on a cycle whose QA report links untracked bug reports. A run whose files are returned leaves nothing staged that was not staged before it, so it adds nothing to what the QA loop's step 0 sees. A killed run leaves files staged until the next run returns them, and a run that cannot return its files leaves them staged, or untracked if only the intent-to-add re-mark failed.
 
 ---
 
@@ -59,7 +59,7 @@ This task changes `skills/qa-fix/SKILL.md` at Steps 2a, 2b, 2.6, 3, 4, 5, 5a and
 2. The fix is checked clause by clause against the approved wording, and any clause not built is reported.
 3. A narrowing reaches, in one cycle, each place found that qa-fix may edit, and names the others found. Task 324 spent a fix cycle and a gate on documents alone.
 4. Criterion evidence has one shape, the one `criteria-drift.js` accepts, and qa-fix checks it before QA does. Task 369 spent its last gate on two lines of formatting.
-5. qa-fix's gate sees the work item's untracked files, and the wrapper adds nothing to what the QA loop's no-change HALT reads (a killed run or failed reset excepted).
+5. qa-fix's gate sees the work item's untracked (not ignored) files, and the wrapper adds nothing to what the QA loop's no-change HALT reads (a killed run or failed reset excepted).
 
 ---
 
@@ -83,21 +83,21 @@ Every name below was grepped on `develop` at `7a6a97d2b`. Later tasks moved the 
 
 ### Target Architecture
 
-- **Step 2b, Criteria check (obs #195).** Before a finding enters the fix plan, its suggested action is read against `## Success Criteria` (or Acceptance Criteria for a story). The check fires when the action would change or ban wording that a criterion quotes or names, or would remove or change behaviour a criterion describes, unless the user approved it or it makes a failing criterion true. The finding is then marked `criterion conflict`, stays `open`, and is reported in the fix summary as `Criterion conflict: {finding id} vs criterion {n} — {one sentence}`. This is the same disposition as obs #139's unmet bound (`:1023`). A criterion conflict is not fixed. It stays open and is listed in the fix summary on the PR. Only a HIGH one counts towards the convergence check. A lower one does not escalate on its own: a person sees it when the loop halts, or, when a loop exit carries it, under Deferred Work. Before leaving Step 3, every criterion whose subject the diff touches is re-read, and a fix that has made one stale is either reverted or recorded as a criterion conflict.
-- **Approved option (obs #208).** When the fix comes from an option the user approved, whether in Step 2a or at a Loop Escalation, the fix plan holds an `Approved option:` block holding the option's text word for word. Before Step 4, each clause of that text is set against the diff and marked `built` or `not built — {why}`. A clause marked `not built` is reported. The QA loop's § Invoke qa-fix gets one paragraph: on a re-entry after an escalation the user resolved by choosing an option, pass that option's text in the invocation verbatim.
+- **Step 2b, Criteria check (obs #195).** Before a finding enters the fix plan, its suggested action is read against `## Success Criteria` (or Acceptance Criteria for a story). The check fires when the action would change or ban wording that a criterion quotes or names, or would remove or change behaviour a criterion describes, unless the user approved it or it makes a failing criterion true. The finding is then marked `criterion conflict`, stays `open`, and is reported in the fix summary as `Criterion conflict: {finding id} vs criterion {n} — {one sentence}`; an interactive run also asks the user then. This is the same disposition as obs #139's unmet bound (`:1023`). A criterion conflict is not fixed. It stays open and is listed in the fix summary on the PR. Only a HIGH one counts towards the convergence check. A lower one does not escalate on its own: a person sees it when the loop halts, or, when a loop exit carries it, under Deferred Work. Before leaving Step 3, every criterion whose subject the diff touches is re-read, and a fix that has made one stale is either reverted or recorded as a criterion conflict.
+- **Approved option (obs #208).** When the fix comes from an option the user approved, whether in Step 2a or at a Loop Escalation, the fix plan holds an `Approved option:` block holding the option's text word for word. Before Step 4, each clause of that text is set against the diff and marked `built` or `not built — {why}`. A clause marked `not built` is reported. The QA loop's § Invoke qa-fix gets one paragraph: on a re-entry after an escalation the user resolved by choosing a recommended step, pass that step's text, as recorded in the Decisions Log, in the invocation verbatim.
 - **Narrowing edit list (obs #216).** When an approved narrowing is applied (an `Approved option:` that narrows a claim, or a Step 2.6 **Scope the claim** / **Narrow the contract** move that the user approved), qa-fix greps the work item, `CHANGELOG.md` and any runbook the work item names for two or three short fragments of the old promise, and reads the Expected outcome whether or not one hits it. It updates each place found that it may edit in the same cycle, lists each `path:line` in the fix summary under `Narrowed claim:`, and lists any other hit there as `not edited — outside Step 5`. Step 5's authorised-sections list gains Overview's Expected outcome and § Scope, **for this purpose only**. A criterion's own text is still changed only with `approved by <name>`, so obs #139's rule holds.
-- **Evidence shape (obs #252).** Step 5 states the tick-and-evidence shape: tick the checkbox, and put the evidence on an indented line after the criterion's last indented line, never on the criterion's line. A new `#### Step 5a: Criterion evidence shape` block runs the new script `shared/resources/criterion-evidence-shape.sh --base HEAD "$STORY_FILE"` (a script so that the guard can be probed, bug 7), which runs the bundled `criteria-drift.js --doc "$STORY_FILE" --base HEAD --json` and reads the `HEAD` copy's section with `criteria-section.js`. It refuses (exit 1, naming each criterion) on any changed criterion whose kind is `reworded`, `added` or `removed` and whose `approved` is false. qa-fix moves the text after the criterion's last indented line, or restores the criterion, and re-runs the block. Exit 2 from the engine is a refusal, never clean. The engine's exit 0 covers `clean`, `drift` and `new-document`; its exit 1 passes only when it answers `no-criteria` and the document had no criteria section at `HEAD` either.
-- **Index-visible gate (obs #184).** `shared/resources/run-with-untracked-visible.sh <dir> -- <command…>` lists `git --literal-pathspecs ls-files --others --exclude-standard -z -- <dir>`, stages exactly those paths with `git add --` (not `-N`, see the measured properties above), runs the command, and on every exit a trap can catch runs `git reset -q --` on exactly those paths, matched literally (`git --literal-pathspecs`) and never with an empty list. It also handles three cases. **Intent-to-add:** a `git add -N` file under `<dir>` is staged the same way, because its index blob is empty, and is put back as intent-to-add; one the command deleted stays unstaged. **A killed run:** the names are recorded in the git directory before they are staged, so the next run returns what a dead run left (only a recorded file still staged as new) and names each one. **Exit:** the command's own status; 2 for usage, or when the repository, directory, record or `git add` fails, and the command did not run; 3 when the command succeeded but its files could not be returned and are still staged. qa-fix Step 4 runs its fast gate through it with `<dir>` set to the work item directory (`dirname "$STORY_FILE"`), passing the gate as `bash -c "<gate>"` so that a compound gate (`a && b`) runs whole inside the wrapper. The script's new block sits **after** the existing guard block, so `fence:…#Step 4: Validate` still selects the guard.
+- **Evidence shape (obs #252).** Step 5 states the tick-and-evidence shape: tick the checkbox, and put the evidence on an indented line after the criterion's last indented line, never on the criterion's line. A new `#### Step 5a: Criterion evidence shape` block runs the new script `shared/resources/criterion-evidence-shape.sh --base HEAD "$STORY_FILE"` (a script so that the guard can be probed, bug 7), which runs the bundled `criteria-drift.js --doc "$STORY_FILE" --base HEAD --json` and, on a `no-criteria` answer, reads the `HEAD` copy's section with `criteria-section.js`. It refuses (exit 1, naming each criterion) on any changed criterion whose kind is `reworded`, `added` or `removed` and whose `approved` is false. qa-fix moves the text after the criterion's last indented line, or restores the criterion, and re-runs the block. Exit 2 from the engine is a refusal, never clean. The engine's exit 0 covers `clean`, `drift` and `new-document`; its exit 1 passes only when it answers `no-criteria` and the document had no criteria section at `HEAD` either.
+- **Index-visible gate (obs #184).** `shared/resources/run-with-untracked-visible.sh <dir> -- <command…>` lists `git --literal-pathspecs ls-files --others --exclude-standard -z -- <dir>`, stages exactly those paths with `git add --` (not `-N`, see the measured properties above), runs the command, and on every exit a trap can catch runs `git reset -q --` on exactly those paths, matched literally (`git --literal-pathspecs`) and never with an empty list. It also handles three cases. **Intent-to-add:** a `git add -N` file under `<dir>` is staged the same way, because its index blob is empty, and is put back as intent-to-add; one the command deleted stays unstaged. **A killed run:** the names are recorded in the git directory before they are staged, so the next run returns what a dead run left (only a recorded file still staged as new) and names each one. **Exit:** the command's own status; 2 for usage, or when the repository, directory, record or `git add` fails, and the command did not run; 3 when the command succeeded but its files could not be returned (still staged, or untracked if only the intent-to-add re-mark failed). qa-fix Step 4 runs its fast gate through it with `<dir>` set to the work item directory (`dirname "$STORY_FILE"`), passing the gate as `bash -c "<gate>"` so that a compound gate (`a && b`) runs whole inside the wrapper. The script's new block sits **after** the existing guard block, so `fence:…#Step 4: Validate` still selects the guard.
 
-**Second mechanism check (obs #103).** The script sits beside step 0-stage (`:1286`) and does not replace it. 0-stage stages the evidence for the `fix(...)` commit and runs after step 0. The script makes every untracked and intent-to-add file in the directory visible only while qa-fix's gate runs, and puts them back before qa-fix returns (a killed run or a failed reset excepted), so it adds nothing to what step 0 sees. Step 5a sits beside the 5c carry's drift check (`:1887`) and QA's Step 5 drift report (`skills/qa-task/SKILL.md:1144`). The 5c check judges 5c's edits, QA's check reports at the next gate (too late for task 369), and Step 5a judges qa-fix's edits before they reach a gate.
+**Second mechanism check (obs #103).** The script sits beside step 0-stage (`:1286`) and does not replace it. 0-stage stages the evidence for the `fix(...)` commit and runs after step 0. The script makes every untracked (not ignored) and intent-to-add file in the directory visible only while qa-fix's gate runs, and puts them back before qa-fix returns (a killed run or a failed reset excepted), so it adds nothing to what step 0 sees. Step 5a sits beside the 5c carry's drift check (`:1887`) and QA's Step 5 drift report (`skills/qa-task/SKILL.md:1144`). The 5c check judges 5c's edits, QA's check reports at the next gate (too late for task 369), and Step 5a judges qa-fix's edits before they reach a gate.
 
 `qa-read-back.js` also stages QA's artifacts: at QA Step 12b it adds the document, the gate, the report and untracked link targets in the work item directory, and does not reset them (`shared/resources/qa-read-back.js`, "Staging"). The wrapper sits beside it and covers what is still untracked when qa-fix runs; it neither unstages nor relies on that staging. Whether that earlier staging already shows in step 0's `git diff --stat HEAD` is outside this task.
 
 The narrowing edit list sits beside qa-fix Step 3.5's population check (obs #254), which already reads the work item and `CHANGELOG.md` for a restated rule. The new rule covers an approved narrowing of a promise, not a rule restated by a fix.
 
 **Seeded remedies narrowed (obs #156).**
-- Obs #195 asked qa-fix to "escalate" a criterion conflict. qa-fix has no escalation path of its own. The remedy is narrowed to "leave open and report", the path obs #139 already uses. A criterion conflict is not fixed. It stays open and is listed in the fix summary on the PR. Only a HIGH one counts towards the convergence check. A lower one does not escalate on its own: a person sees it when the loop halts, or, when a loop exit carries it, under Deferred Work. Its second idea, giving the code-review prompt the criteria list, is out of scope.
-- Obs #216 asked for every promise-stating section to be edited. That is narrowed to approved narrowings only, and to the places qa-fix may edit; the rest are listed. A criterion edit still needs `approved by <name>`, because `criteria-drift.js` reports an unapproved `reworded` (`criteria-drift.test.mjs:46`, `task.234: the approved wording is approved, and names the approver`).
+- Obs #195 asked qa-fix to "escalate" a criterion conflict. qa-fix has no escalation path of its own. The remedy is narrowed to "leave open and report" (an interactive run also asks the user), the path obs #139 already uses. A criterion conflict is not fixed. It stays open and is listed in the fix summary on the PR. Only a HIGH one counts towards the convergence check. A lower one does not escalate on its own: a person sees it when the loop halts, or, when a loop exit carries it, under Deferred Work. Its second idea, giving the code-review prompt the criteria list, is out of scope.
+- Obs #216 asked for every promise-stating section to be edited. That is narrowed to approved narrowings only, and to the places found that qa-fix may edit; the others found are listed. A criterion edit still needs `approved by <name>`, because `criteria-drift.js` reports an unapproved `reworded` (`criteria-drift.test.mjs:53`, `task.234: an amendment inserted above an existing evidence note is reworded`).
 - Obs #184 asked qa-fix to stage the artifacts. A real `git add` left in place would show in step 0's `git diff --stat HEAD` and make the no-change HALT unreachable, which `qa-loop-stage-before-gate.test.mjs:54` holds against. The remedy is narrowed to staging for the gate's duration only, then resetting (a killed run or failed reset excepted).
 - Obs #252's 5c-carry half is already shipped (`:1857`, obs #147) and is dropped. Its helper that writes the tick and the note together is out of scope: Step 5a's check makes the shape mechanical at the point of failure.
 
@@ -131,7 +131,7 @@ The narrowing edit list sits beside qa-fix Step 3.5's population check (obs #254
 
 ## 5. Breaking Changes
 
-None. The API is stable. qa-fix gains steps and new refusals: Step 4's gate block (an unfilled input, or the wrapper cannot stage or return files) and Step 5a (an unapproved change to a criterion, a lost criteria section, or criteria it cannot read). No existing script, flag or file format changes.
+None. The API is stable. qa-fix gains steps and new refusals: Step 4's gate block (an unfilled input, or the wrapper cannot stage or return files) and Step 5a (an unapproved rewording, addition or removal of a criterion, a lost criteria section, or criteria it cannot read). No existing script, flag or file format changes.
 
 ---
 
@@ -145,7 +145,7 @@ None. The API is stable. qa-fix gains steps and new refusals: Step 4's gate bloc
 **Files**: `shared/resources/run-with-untracked-visible.sh`, `shared/resources/tests/run-with-untracked-visible.test.mjs`, `skills/qa-fix/SKILL.md` (Step 4)
 **Dependencies**: none
 
-- [x] Write the script: NUL-delimited listing of untracked files under `<dir>`, `git add --` (not `-N`) on exactly those, `trap` that resets exactly those on EXIT, INT and TERM, and exit with the command's status
+- [x] Write the script: NUL-delimited listing of untracked and intent-to-add files under `<dir>`, `git add --` (not `-N`) on them, a `trap` on EXIT, INT and TERM that returns each to what it was (a deleted intent-to-add file stays unstaged), and exit with the command's status (the script's own failures use 2 and 3, which the command can also return)
 - [x] Refuse a `<dir>` outside the repository or not on disk (exit 2), and a missing `--` or empty command (exit 2)
 - [x] Write the test (Testing Strategy § Unit Tests)
 - [x] Add the Step 4 paragraph and a block **after** the existing guard block that runs the project gate through the script with `dirname "$STORY_FILE"`
@@ -179,7 +179,7 @@ None. The API is stable. qa-fix gains steps and new refusals: Step 4's gate bloc
 
 - [x] Add the edit-list rule: grep the work item, `CHANGELOG.md` and any named runbook for short fragments of the old promise (and read the Expected outcome), update each place found that qa-fix may edit in the same cycle, and list each `path:line` under `Narrowed claim:`, marking the rest `not edited — outside Step 5`
 - [x] Add Overview's Expected outcome and § Scope to Step 5's authorised list, limited to carrying an approved narrowing, and restate that a criterion edit needs `approved by <name>`
-- [x] Point Step 2.6's **Scope the claim** and **Narrow the contract** rows at the rule when the move changes what the work item promises
+- [x] Point Step 2.6's **Scope the claim** and **Narrow the contract** rows at the rule once the move is approved
 
 ### Phase 5: Evidence shape and drift self-check (obs #252)
 
@@ -187,7 +187,7 @@ None. The API is stable. qa-fix gains steps and new refusals: Step 4's gate bloc
 **Files**: `skills/qa-fix/SKILL.md` (Step 5, new Step 5a), `shared/resources/criterion-evidence-shape.sh`, `skills/qa-fix/references/criteria-drift.js` (bundled), `tests/qa-fix-criteria-evidence.test.js`
 **Dependencies**: Phase 4 (an approved rewording must pass the check)
 
-- [x] Step 5: state the tick-and-continuation-line shape, citing obs #252 and the 5c carry's rule
+- [x] Step 5: state the tick-and-evidence shape (evidence after the criterion's last indented line), citing obs #252 and the 5c carry's rule
 - [x] Add `#### Step 5a: Criterion evidence shape` with the drift block against `HEAD`, refusing an unapproved `reworded`, `added` or `removed`, and treating exit 2 as a refusal
 - [x] Run `npm run bundle` (all skills: the QA loop document is also bundled into the develop skills) and commit the generated `references/` copies
 - [x] Write the test (Testing Strategy § Unit Tests)
@@ -208,7 +208,7 @@ None. The API is stable. qa-fix gains steps and new refusals: Step 4's gate bloc
 ### Files to Modify (Core Implementation)
 
 1. ✅ `skills/qa-fix/SKILL.md`: Steps 2a, 2b (new), 2.6, 3, 4, 5, 5a (new), 7 template
-2. ✅ `shared/resources/develop-pipeline-step-5-6-qa-loop.md`: § Invoke qa-fix (`:966`), one paragraph
+2. ✅ `shared/resources/develop-pipeline-step-5-6-qa-loop.md`: § Invoke qa-fix, one paragraph
 
 ### Files to Create
 
@@ -240,7 +240,7 @@ None.
 - **Calibration (known failure first):** without the script, `git ls-files` does not list an untracked QA report under the work item directory.
 - With the script and a command of `git ls-files`, the QA report, a bug report and a probe file are listed during the run.
 - After the run, `git diff --stat HEAD` prints nothing, and `git status --short` shows each file as `??`. This is the property step 0's no-change HALT depends on.
-- A file already staged before the run is still staged after it. The script resets only what it added.
+- A file already staged before the run is still staged after it. The script resets only paths it or a killed run staged, so a file a killed run's record names is not kept.
 - The command's exit status is the script's (a command exiting 3 gives 3). A wrapper sent `TERM` still leaves the files reset.
 - A path holding a space is staged and reset.
 - A fragment link from the QA report into an untracked bug report's heading resolves under `doc-links.js` during the run. This is the test that tells a real `git add` from `git add -N`.
@@ -249,12 +249,12 @@ None.
 
 **`qa-fix-criteria-evidence.test.js`** (behavioural, runs the Step 5a block found by its script invocation with `blockBy`, in a fixture repository with a committed task document):
 
-- Evidence appended as a parenthetical on the criterion line → exit 1, naming the criterion (the task.369 shape).
+- Evidence appended as a parenthetical on the criterion line → exit 1, reporting `reworded` (the task.369 shape).
 - The same evidence on an indented continuation line → exit 0.
 - A reworded criterion carrying `approved by <name>` → exit 0.
 - **Control, not named by the rule's text:** an edit inside an existing continuation line that changes a bound (`within 5` → `within 50 ms`) → exit 1 (`criteria-drift.test.mjs:101`'s case, reached through the block).
 - Tick only → exit 0. A document with no criteria section at `HEAD` either (a bug report) → the block's no-criteria message, exit 0.
-- A criteria section that `HEAD` has and the working tree has not (removed, or its heading renamed) → exit 1. `criteria-drift.js` answers `no-criteria` (exit 1) for both this and the bug report, so the block reads `HEAD` to tell them apart.
+- A criteria section that `HEAD` has and the working tree has not (its heading renamed) → exit 1. `criteria-drift.js` answers `no-criteria` (exit 1) for both this and the bug report, so the block reads `HEAD` to tell them apart.
 
 **Mutation list (each must turn at least the named test red):**
 
@@ -265,9 +265,9 @@ None.
 | Stage with `git add -N` in place of `git add` | "a fragment link into an untracked bug report resolves" |
 | Reset every path, not only those added | "a file already staged stays staged" |
 | Exit 0 regardless of the command | "the command's exit status is the script's" |
-| Step 5a block treats `reworded` as allowed | "evidence on the criterion line → exit 1" |
-| Step 5a block ignores `approved` | "approved rewording → exit 0" |
-| Step 5a block passes every `no-criteria` answer | "a removed criteria section → exit 1" |
+| Step 5a script treats `reworded` as allowed | "evidence on the criterion line → exit 1" |
+| Step 5a script ignores `approved` | "approved rewording → exit 0" |
+| Step 5a script passes every `no-criteria` answer | "a removed criteria section → exit 1" |
 | Drop the empty-list guard before the reset | "with nothing untracked, a staged file stays staged" |
 
 ### Integration Tests
@@ -276,9 +276,9 @@ None.
 - `shared/resources/tests/qa-loop-stage-before-gate.test.mjs` still passes. The loop's order is unchanged.
 - `npm run bundle:check` reports no `UNREACHED` or untracked copy in `skills/qa-fix/references/`.
 
-### Behavioural evidence for the prose rules (Steps 2a, 2b, 2.6/5)
+### Behavioural evidence for the prose rules (Steps 2a, 2b, 3, 5)
 
-`tests/qa-fix-contract.test.js` holds the prose rules by text checks (and also runs Step 4's block). A text check proves presence, not behaviour. The behavioural evidence is one replay per rule, run by a subagent that is given the revised Step 2 and recorded in the QA report:
+`tests/qa-fix-contract.test.js` holds the prose rules, except the Step 2.6 pointer rows, by text checks (and also runs Step 4's block). A text check proves presence, not behaviour. The behavioural evidence is one replay per rule, run by a subagent that is given the revised step text and recorded in the QA report:
 
 - **Criteria check:** the task.328 finding CR3-1 against criterion 4 must give `Criterion conflict`. **Control:** a finding that touches no criterion (any LOW style finding from a recent gate) must enter the fix plan. **Second instance, varied in direction:** task.335's criterion #11/#12 pair, where the fix makes the criterion stale and the finding does not quote it, must be caught by the post-fix re-read.
 - **Approved option:** task.322's approved text ("always take names from the head's own tree") against a diff keyed on `failureType` must give a clause marked `not built`. **Control:** a diff that matches the text gives every clause `built`.
@@ -290,7 +290,7 @@ None needed. The wrapper adds a few `git` reads and index writes per gate run, a
 
 ### Consumer Tests
 
-Consumer repositories get qa-fix through the bundled skill. The scripts use `git`, bash and `node`, and are tested under bash and zsh (`SHELLS` from `executed-prose.mjs`).
+Consumer repositories get qa-fix through the bundled skill. The scripts use `git`, bash and `node`, run under bash, and are tested called from bash and zsh (`SHELLS` from `executed-prose.mjs`).
 
 ---
 
@@ -383,7 +383,7 @@ None.
 
 **Steps**:
 1. `git revert` the task's merge commit on `develop`.
-2. Run `npm run bundle` and commit, if the revert left generated copies behind.
+2. `git rm` any generated copy the revert left behind (the bundler never deletes one), run `npm run bundle` and `npm run bundle:check`, and commit.
 3. Re-run `npm run bundle:check`.
 
 **Verification**: `tests/qa-fix-step4-guard.test.js` and `qa-loop-stage-before-gate.test.mjs` pass, and `skills/qa-fix/references/` has none of `criteria-drift.js`, `criteria-section.js`, `criterion-evidence-shape.sh` or `run-with-untracked-visible.sh`.
@@ -469,6 +469,7 @@ One medium finding, partly fixed: lines 100, 148 and 190 of this document still 
 | 2026-12-28 |  | QA gate CONCERNS (90/100) — 2 findings | qa-task |
 | 2026-12-28 |  | QA findings fixed — cycle 6: the owner-approved corrections to the work item and criterion 9, and the wrapper reads its directory literally; 1 iteration | qa-fix |
 | 2026-12-28 |  | QA gate CONCERNS (90/100) — 1 finding, partly fixed | qa-task |
+| 2026-12-28 |  | QA findings fixed — cycle 7: the remaining lines that overstated or misstated what shipped, found by phrase search and a full read-only audit; 1 iteration | qa-fix |
 <!-- change-log-end -->
 
 ---

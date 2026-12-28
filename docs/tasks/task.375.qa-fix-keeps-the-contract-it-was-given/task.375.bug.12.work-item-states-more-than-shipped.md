@@ -4,7 +4,7 @@
 **Bug ID**: TASK-375-BUG-12
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Reopened
+**Status**: Ready for QA
 **Found By**: QA Engineer (diff code review, then a full audit)
 **Date Found**: 2026-12-28
 
@@ -52,6 +52,21 @@ Overview. The Next Steps list, which claims nothing about the change, is left.
 
 **Testing**: a second read-only audit of the edited document.
 
+### Iteration 2
+
+**Date**: 2026-12-28
+
+**Root Cause**: iteration 1 worked from the audits' lists and did not search for fragments of the
+old promise, so line 100 was missed.
+
+**Fix Description**: a phrase search of the work item and `CHANGELOG.md` corrected lines 100, 148,
+190 and 243. A full read-only audit then found more that the search had missed; those are corrected
+too (criterion text is unchanged).
+
+**Files Modified**: the work item.
+
+**Testing**: the search, and the next QA gate.
+
 ## Status History
 
 | Date       | Status       | Changed By | Notes           |
@@ -59,3 +74,4 @@ Overview. The Next Steps list, which claims nothing about the change, is left.
 | 2026-12-28 | New          | QA         | Filed by gate 6 |
 | 2026-12-28 | Ready for QA | qa-fix     | Fix implemented |
 | 2026-12-28 | Reopened | qa-task | Not fixed by task.375.qa.7.qa-fix-keeps-the-contract-it-was-given.md (partial) |
+| 2026-12-28 | Ready for QA | qa-fix | Fix implemented (iteration 2) |
