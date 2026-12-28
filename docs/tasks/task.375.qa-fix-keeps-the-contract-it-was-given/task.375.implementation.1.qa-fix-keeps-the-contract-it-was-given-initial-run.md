@@ -3,7 +3,7 @@
 **Task**: `task.375.qa-fix-keeps-the-contract-it-was-given.md`
 **Run Number**: 1
 **Started**: 2026-12-27 17:02
-**Status**: In Progress
+**Status**: Completed
 **Report format**: 2
 
 ---
@@ -36,9 +36,9 @@ First pipeline run of task 375: five qa-fix rules that keep a fix aligned with t
 | 2. review-task             | ✅ Done | `task.{id}.review.{N}.{name}.md` exists (or skip logged)               | READY 9/10, review 1 | —                    | 2026-12-27T17:08Z |
 | 3. develop                 | ✅ Done | Task status == `Ready for Review`                                      | 20/20; 10,107 tests pass | `.summaries/step-3-loop-audit-1.json` | 2026-12-27T19:21Z |
 | 4. create-pr               | ✅ Done | PR URL; issue comment posted                                           | PR #1103: https://github.com/Gamaroff/agent-skills/pull/1103 | —                    | 2026-12-27T19:22Z |
-| 5–6. qa-task / qa-fix loop | ⚠️ Needs Attention | `task.{id}.qa.{N}.*.md`; `task.{id}.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
-| 7. finalise                | ⏳ Pending | `task.{id}.dod.{N}.*.md`; task `status: accepted`                      |       | —                    |                 |
-| 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
+| 5–6. qa-task / qa-fix loop | ✅ Done | `task.{id}.qa.{N}.*.md`; `task.{id}.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | Gate 8 PASS 100/100; PR review 3 APPROVE; 8 of 9 cycles | —                    | 2026-12-28T10:16Z |
+| 7. finalise                | ✅ Done | `task.{id}.dod.{N}.*.md`; task `status: accepted`                      | DoD 1 accepted; acceptance commit `e449dffce` | —                    | 2026-12-28T10:42Z |
+| 8. commit-changes          | ✅ Done | All artifacts committed and pushed                                     | Implementation report | —                    | 2026-12-28T10:42Z |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
 >
@@ -102,6 +102,10 @@ First pipeline run of task 375: five qa-fix rules that keep a fix aligned with t
 - 2026-12-28 — qa-fix cycle 5 (5b): all 14 edits built word for word (commit `ebad0c176`, documentation only); two bookkeeping additions (the Deferred Work line marked fixed, one Change Log row). `fix_cycle`: not supplied, derived from gate 5. Push deferred by `push-policy.sh --site qa-cycle` (every unpushed path is documentation). Gate: the first `test:remote` run hit its 30-minute limit on the loaded shared server with no failing test; the rerun with `--timeout-min 75` passed (10,143 tests, 0 failed). PR comment and issue comment `qa-fix-5` posted.
 
 ---
+
+- 2026-12-28 — Loop-limit halt (gate 7) answered by the owner: "option 1". Approved option, as put to the owner: "Grant 2 more cycles (recommended): I fix the three lines using the phrase search, then run QA, PR review and merge. The second cycle is spare in case the PR review finds something, so you aren't asked again." QA loop re-entry: 2 extra cycles granted (`qa_max_cycles` 9, re-enters at 5b); 0 cycles run outside the loop back-filled. The earlier approval, "Fix every sentence that overstates what shipped (not the success criteria)", still covers any further sentence the search finds. develop-next run state: `halted` cleared.
+
+- 2026-12-28 — Step 7 (finalise). Decision: ACCEPTED (DoD 1). CI reading 1: SUCCESS @ `7ba84489bb81`; CI reading 2: SUCCESS @ `e449dffcedddc7f98088c6762ffcf7301f21f3fb`, 6 checks. PR comment posted; issue #1092 commented and closed; board already Done; Document link unchanged. Security: 70 probes, 0 reproduced; plan extracted from the agent's transcript. Three spec challenges are recorded in the DoD for the owner. Criterion 11 note: the wrapper changed after the qa.4 mutation run and the mutations were not re-run.
 
 ## Issues Log
 
@@ -322,14 +326,37 @@ _Track each QA review/fix cycle._
 
 - Route classifier: `continue` (route 2b is PASS-only; route 2 declined, product-defect signal). Budget test at cycle 7 of 7: escalate.
 
+#### 5b fix, cycle 7 — 2026-12-28
+
+- Commit `d2198a0d9` (held by the push policy at the time). A phrase search found lines 100, 148, 190 and 243; a full read-only audit then found further misstatements the search had missed. All corrected; no success criterion changed. Full suite 10,145 / 10,142 / 0 / 3.
+- The cycle 6 fix summary had said every overstating sentence was corrected and that a second audit found none left. Both statements were wrong; the cycle 7 comment says so.
+- Narrowing residue (repeat subject, the work item): patch — the precedence line added in cycle 6 is the structural move.
+- Not edited: success criteria lines 310 and 326 are loosely worded and need a named approval to change.
+
+### QA Cycle 8 — 2026-12-28
+
+**Gate Result**: PASS
+**Issues Found**: 1 low (gate.8): T375-CR8-1, carried to Deferred Work
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: APPROVE (task.375.pr-review.3; two low findings: PC-1 fixed, PC-2 recorded — `pr_number` is for finalise to write)
+**Carried to 6a**: task.375.pr-review.3.qa-fix-keeps-the-contract-it-was-given.md, task.375.qa-fix-keeps-the-contract-it-was-given.md
+**Loop exit**: Cosmetic-residue exit taken — PASS gate at cycle 8 with HIGH 0 for cycles 7 and 8; all 1 open findings are LOW and are carried to the gate's recommendations.future by id (T375-CR8-1). This is a CLEAN exit, not a stall: nothing is blocked and nothing is being accepted over; a full qa-fix cycle for cosmetic findings is what this route exists to avoid.
+**Action**: Proceeding to 5c (PR conformance review)
+
 ---
 
 ## Completion
 
-**Finished**: {populated at end}
-**Final Status**: {populated at end}
+**Finished**: 2026-12-28 12:42
+**Final Status**: Completed
 **Branch**: feature/task.375.qa-fix-keeps-the-contract-it-was-given
 **PR**: https://github.com/Gamaroff/agent-skills/pull/1103
-**QA Iterations**: {populated at end}
-**DoD Summary**: {populated after Step 7}
-**Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
+**QA Iterations**: 8
+**DoD Summary**: `task.375.dod.1.qa-fix-keeps-the-contract-it-was-given.md`
+**Tracker debt**: none
+
+### Completion Summary
+
+Implemented five `qa-fix` rules that keep a fix within the work item's contract, a script that refuses unapproved criterion changes, and a script that makes the work item's untracked files visible to the fast gate. QA took 8 cycles, with three halts answered by the owner: most later findings were lines in the work item that stated more than shipped. Criterion 9 was reworded with the owner's approval. Gate 8 passed at 100/100 and the PR review approved.
