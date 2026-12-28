@@ -420,24 +420,24 @@ None.
 
 ## QA Testing Results
 
-**QA Status**: PASS
+**QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-28
-**Quality Score**: 100/100
-**Gate Decision**: PASS
+**Quality Score**: 90/100
+**Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.375.qa.5.qa-fix-keeps-the-contract-it-was-given.md](./task.375.qa.5.qa-fix-keeps-the-contract-it-was-given.md)
-- **Gate File**: [task.375.gate.5.qa-fix-keeps-the-contract-it-was-given.yml](./task.375.gate.5.qa-fix-keeps-the-contract-it-was-given.yml)
+- **Full Report**: [task.375.qa.6.qa-fix-keeps-the-contract-it-was-given.md](./task.375.qa.6.qa-fix-keeps-the-contract-it-was-given.md)
+- **Gate File**: [task.375.gate.6.qa-fix-keeps-the-contract-it-was-given.yml](./task.375.gate.6.qa-fix-keeps-the-contract-it-was-given.yml)
 
 ### Test Coverage Summary
 - **Tests Executed**: 10,143
 - **Phases Verified**: 6/6
 - **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: CONCERNS
 
 ### Key Findings
-The wording approved at the PR review halt is in Step 2b and the work item. No high or medium finding. One low finding: the rollback check does not name the second new script.
+One medium finding: the work item still states some wider promises than shipped. One low finding: the test wrapper treats a directory name starting with a colon as a pathspec.
 
 ## Deferred Work
 
@@ -464,6 +464,7 @@ The wording approved at the PR review halt is in Step 2b and the work item. No h
 | 2026-12-28 |  | PR review 1 findings fixed — cycle 4: the owner's approved conflict wording applied, and the plan now names both scripts; 1 iteration | qa-fix |
 | 2026-12-28 |  | QA gate PASS (100/100) — 1 low finding | qa-task |
 | 2026-12-28 |  | PR review 2 findings fixed — cycle 5: the 14 owner-approved edits to the work item; 1 iteration | qa-fix |
+| 2026-12-28 |  | QA gate CONCERNS (90/100) — 2 findings | qa-task |
 <!-- change-log-end -->
 
 ---

@@ -3,7 +3,7 @@
 **Task**: `task.375.qa-fix-keeps-the-contract-it-was-given.md`
 **Run Number**: 1
 **Started**: 2026-12-27 17:02
-**Status**: Escalated
+**Status**: In Progress
 **Report format**: 2
 
 ---
@@ -98,6 +98,8 @@ First pipeline run of task 375: five qa-fix rules that keep a fix aligned with t
 - **The user approved option 1** ("Go ahead", in reply to the halt message). **Approved option**, verbatim: "A criterion conflict is not fixed. It stays open and is listed in the fix summary on the PR. Only a HIGH one counts towards the convergence check. A lower one does not escalate on its own: a person sees it when the loop halts, or, when a loop exit carries it, under Deferred Work."
 - The same approval, as put to the user: the fix step may also edit the work item's §2 Benefits, §3 Target Architecture (with its seeded-remedies list) and Files Summary, which its Step 5 list does not cover, so that PC-1, PC-4 and PC-5 can close. The wording also replaces the current text in Step 2b of `skills/qa-fix/SKILL.md`.
 - Lock restored from the halt snapshot at step 5, `qa_phase` 5b. develop-next run state: `halted` cleared.
+- 2026-12-28 — Loop-limit halt answered by the owner: "I approve option 1". QA loop re-entry: 2 extra cycles granted (`qa_max_cycles` 7, re-enters at 5b); 0 cycles run outside the loop back-filled. The approval covers the 14 edits listed under "QA Loop Limit Reached", word for word, and lets qa-fix edit the sections holding them. develop-next run state: `halted` cleared.
+- 2026-12-28 — qa-fix cycle 5 (5b): all 14 edits built word for word (commit `ebad0c176`, documentation only); two bookkeeping additions (the Deferred Work line marked fixed, one Change Log row). `fix_cycle`: not supplied, derived from gate 5. Push deferred by `push-policy.sh --site qa-cycle` (every unpushed path is documentation). Gate: the first `test:remote` run hit its 30-minute limit on the loaded shared server with no failing test; the rerun with `--timeout-min 75` passed (10,143 tests, 0 failed). PR comment and issue comment `qa-fix-5` posted.
 
 ---
 
@@ -269,12 +271,25 @@ _Track each QA review/fix cycle._
 - Review report: `task.375.pr-review.2.qa-fix-keeps-the-contract-it-was-given.md`. CONCERNS: PC-1 (medium, coverage), PC-2 (low, coverage), PC-3 (low, trail), PC-4 (low, consistency).
 - `OPEN_COVERAGE=2`, so the route is the REQUEST CHANGES arm. At cycle 5 of 5 that is Loop Escalation (loop limit via review).
 
+### QA Cycle 6 — 2026-12-28
+
+**Gate Result**: CONCERNS
+**Issues Found**: 2 (gate.6): T375-CR6-1 medium (the work item still states some wider promises), T375-CR6-2 low (the wrapper's untracked listing reads a directory name as a pathspec; reproduced, with a control)
+**HIGH findings**: 0
+**MEDIUM findings**: 1
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Action**: Running qa-fix (cycle 6 of 7)
+
+- Convergence check: HIGH 0, does not trip. Route 2: the residue is not test machinery. Route 2b: the gate is not PASS. So 5b.
+- Held for the owner before 5b: T375-CR6-1's fix is in the frontmatter and in sections qa-fix may not edit, and the approval given covers the 14 listed edits only.
+
 ---
 
 ## Completion
 
 **Finished**: {populated at end}
-**Final Status**: Escalated
+**Final Status**: {populated at end}
 **Branch**: feature/task.375.qa-fix-keeps-the-contract-it-was-given
 **PR**: https://github.com/Gamaroff/agent-skills/pull/1103
 **QA Iterations**: {populated at end}
