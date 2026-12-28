@@ -174,3 +174,153 @@ The probe commands and cases are in the run record `task.375.qa.6.security.run.j
 
 **Deployment Recommendation**: CONDITIONAL
 **Conditions**: T375-CR6-1 decided and T375-CR6-2 fixed.
+
+Bug report for T375-CR6-1: [task.375.bug.12](./task.375.bug.12.work-item-states-more-than-shipped.md). `repeat-subject.mjs` names the work item as a repeat subject (gate 5 to gate 6), which offers qa-fix Step 2.6's "scope the claim" move.
+
+---
+
+## Appendix: audit of the work item against the shipped code
+
+A read-only audit, 2026-12-28. `OLD` is the text in the work item; `NEW` is the proposed wording. Success criteria are not in this list. "borderline" marks text that may be terse rather than false. Nothing here has been applied.
+
+```text
+OLD: builds an approved option as worded, narrows a claim everywhere it is stated, writes criterion evidence on a continuation line, and makes the cycle's QA artifacts visible to its own fast gate without leaving them staged
+NEW: builds an approved option as worded or reports what it did not build, carries an approved narrowing to the places it may edit and lists the others it finds, writes criterion evidence below the criterion's last indented line, and makes the work item's untracked files visible to its own fast gate, returning them unless the run is killed or the reset fails
+
+OLD: in five places
+NEW: at Steps 2a, 2b, 2.6, 3, 4, 5, 5a and 7
+
+OLD: and then restores them
+NEW: and then restores them (a killed run or failed reset excepted)
+
+OLD: each finding whose suggested action would change the wording, or remove the behaviour, that a success criterion names is a **criterion conflict**
+NEW: each finding whose suggested action would change or ban wording a criterion names, or remove or change behaviour it describes, is a **criterion conflict**, unless the user approved it or it makes a failing criterion true
+
+OLD: every place that states the old promise is found by grep
+NEW: the work item, `CHANGELOG.md` and named runbooks are searched for fragments of the old promise, and the Expected outcome is read
+
+OLD: put its evidence on an indented continuation line
+NEW: put its evidence on an indented line after the criterion's last indented line
+
+OLD (borderline): stages the work item directory's untracked files, runs the gate, and resets exactly those paths
+NEW: stages the directory's untracked and intent-to-add files, runs the gate, and returns each to what it was
+
+OLD: A qa-fix cycle that applies a reviewer finding conflicting with a success criterion
+NEW: A qa-fix cycle that meets a reviewer finding conflicting with a success criterion
+
+OLD (borderline): reporting the criterion as unchanged or `appended`
+NEW: unchanged, `appended` or approved
+
+OLD (borderline): A run that completes leaves nothing staged that was not staged before it
+NEW: A run whose files are returned leaves nothing staged that was not staged before it
+
+OLD: The fix the user approved is the fix that gets built, checked by a diff against the approved wording.
+NEW: The fix is checked clause by clause against the approved wording, and any clause not built is reported.
+
+OLD: A narrowing reaches every place qa-fix may edit in one cycle, and names the rest.
+NEW: A narrowing reaches, in one cycle, each place found that qa-fix may edit, and names the others found.
+
+OLD: qa-fix's gate measures the tree QA will review, and the QA loop's no-change HALT still works.
+NEW: qa-fix's gate sees the work item's untracked files, and the wrapper adds nothing to what the no-change HALT reads (a killed run or failed reset excepted).
+
+OLD: The check fires when the action would change wording that a criterion quotes or names, or would remove or change behaviour a criterion describes.
+NEW: The check fires when the action would change or ban such wording, or remove or change such behaviour, unless the user approved it or it makes a failing criterion true.
+
+OLD (borderline): the fix plan opens with an `Approved option:` block
+NEW: the fix plan holds an `Approved option:` block
+
+OLD: for the old promise's key phrase   (approach section)
+NEW: for two or three short fragments of the old promise, and reads the Expected outcome whether or not one hits it
+
+OLD: put the evidence on an indented continuation line under the criterion, never on the criterion's line.
+NEW: put the evidence on an indented line after the criterion's last indented line, never on the criterion's line.
+
+OLD: qa-fix moves the text to a continuation line and re-runs the block.
+NEW: qa-fix moves the text after the criterion's last indented line, or restores the criterion, and re-runs the block.
+
+OLD: The engine's exit 0 covers both `clean` and `drift`, and exit 1 is `no-criteria`: the block passes exit 1 only when the document had no criteria section at `HEAD` either.
+NEW: Exit 0 covers `clean`, `drift` and `new-document`; exit 1 passes only when the engine answers `no-criteria` and `HEAD` had no criteria section either.
+
+OLD: 2 for usage or a directory it cannot list, when the command did not run
+NEW: 2 for usage, or when the repository, directory, record or `git add` fails, and the command did not run
+
+OLD (borderline): on every exit (trap)
+NEW: on every exit a trap can catch
+
+OLD: The script makes the same files visible ... so step 0 still sees qa-fix's changes alone.
+NEW: The script makes every untracked and intent-to-add file in the directory visible ... so it adds nothing to what step 0 sees.
+
+OLD (borderline): The narrowing edit list extends qa-fix Step 3.5's population check (obs #254)
+NEW: The narrowing edit list sits beside qa-fix Step 3.5's population check (obs #254)
+
+OLD (borderline): staging for the gate's duration only, then resetting
+NEW: add "(a killed run or failed reset excepted)"
+
+OLD (borderline): a fragment link into a new file the fix created reads as `no-anchor`   (also under Future Improvements)
+NEW: a fragment link into a new file the fix created outside the work item directory reads as `no-anchor`
+
+OLD: Step 2a (approved option), new Step 2b (criteria check), Step 3 exit
+NEW: Step 2a (approved option, narrowing edit list), new Step 2b (criteria check), Step 2.6, Step 3 exit
+
+OLD (borderline): `shared/resources/run-with-untracked-visible.sh` and its test.
+NEW: add `criterion-evidence-shape.sh`, `tests/qa-fix-criteria-evidence.test.js` and `tests/qa-fix-contract.test.js`
+
+OLD (borderline): The QA loop escalation's own flow
+NEW: The QA loop escalation's own flow, beyond recording the chosen step's text
+
+OLD: qa-fix gains steps and one refusal (Step 5a). The refusal fires only on an unapproved change to a success criterion (reworded, added or removed), or when the criteria cannot be read.
+NEW: qa-fix gains steps and new refusals: Step 4's block (unfilled input, or the wrapper cannot stage or return files) and Step 5a (an unapproved criterion change, a lost section, or criteria it cannot read).
+
+OLD (borderline): No script, flag or file format changes.
+NEW: No existing script, flag or file format changes.
+
+OLD: the disposition (`open`, reported, not fixed), and the task.328 and task.335 incidents
+NEW: the disposition (`open`, reported, not fixed) and the task.328 incident (task.335 is cited at the Step 3 exit)
+
+OLD: (Step 2.6 and Step 5)
+NEW: (Step 2a, Step 2.6 and Step 5)
+
+OLD: for the old promise's key phrase   (implementation phase)
+NEW: for short fragments of the old promise (and read the Expected outcome)
+
+OLD: text checks for Steps 2a, 2b and 5
+NEW: text checks for Steps 2a, 2b, 3, 4, 5, 7 and the QA loop paragraph, and a run of Step 4's block
+
+OLD: A command killed by `TERM` still leaves the files reset.
+NEW: A wrapper sent `TERM` still leaves the files reset.
+
+OLD: found by its heading anchor with `blockBy`
+NEW: found by its script invocation with `blockBy`
+
+OLD (borderline): (each must turn exactly the named test red)
+NEW: (each must turn at least the named test red)
+
+OLD: `tests/qa-fix-contract.test.js` asserts only that each rule exists and cites its observation.
+NEW: `tests/qa-fix-contract.test.js` holds the prose rules by text checks (and also runs Step 4's block).
+
+OLD: The test kills the command with `TERM` and checks `git diff --stat HEAD`.
+NEW: The test sends `TERM` to the wrapper and checks `git status`.
+
+OLD: and Step 5a refuses an unapproved one.
+NEW: and Step 5a refuses an unapproved rewording, addition or removal (an appended line passes, for QA to judge).
+
+OLD: Step 5a refuses a tick-only or continuation-line edit.
+NEW: Step 5a refuses a tick-only edit, or a line added after a criterion's last indented line.
+
+OLD: Phase 5 (Step 5a and bundle) or Phase 4 (authorised sections)
+NEW: Phase 5 (Step 5 rule, Step 5a, its script and bundle) or Phase 4 (Step 2a rule, Step 2.6 pointers, Step 5 entry)
+
+OLD (borderline): Each phase's change is separate in `SKILL.md`.
+NEW: Phases 3 and 4 share Step 2a, and Phases 2 to 4 share the Step 7 section.
+
+OLD: The low findings from QA cycles 4 and 5 ... The two items under Future Improvements
+NEW: The open low findings from QA cycles 4 and 5 ... The three items under Future Improvements
+
+OLD (borderline): `run-with-untracked-visible.sh` resets exactly the paths it added.
+NEW: resets only paths it or a killed run staged, and marks intent-to-add files again.
+
+OLD (borderline): Implement according to implementation plan (`/develop-task`)
+NEW: replace the three next steps with "Finalise."
+```
+
+Criterion 9, outside the list: "It accepts a continuation-line note" is wider than shipped, because a note placed above an existing indented line is refused. Its text changes only with `approved by` and a name.

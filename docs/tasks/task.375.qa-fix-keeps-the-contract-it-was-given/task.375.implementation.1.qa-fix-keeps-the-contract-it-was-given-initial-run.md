@@ -283,6 +283,10 @@ _Track each QA review/fix cycle._
 
 - Convergence check: HIGH 0, does not trip. Route 2: the residue is not test machinery. Route 2b: the gate is not PASS. So 5b.
 - Held for the owner before 5b: T375-CR6-1's fix is in the frontmatter and in sections qa-fix may not edit, and the approval given covers the 14 listed edits only.
+- HALT, owner decision. T375-CR6-1's suggested action has two options, and either needs an approval not given. Audit of the whole work item: QA report 6, Appendix. Bug report: `task.375.bug.12`. `repeat-subject.mjs` (gate 6 against gate 5, fix commit `ebad0c176`) names the work item as a repeat subject.
+- Options put to the owner: (1, recommended) approve correcting every sentence that states more than shipped, frontmatter included and Success Criteria excluded, from the audit, plus one line saying the shipped skill and scripts govern; (2) the line and the description only; (3) waive T375-CR6-1. Criterion 9's text is a separate yes or no. T375-CR6-2 is a code fix and is made in cycle 6 under any option.
+- One gate is left (7). A coverage or REQUEST CHANGES finding after it escalates again with no budget.
+- On resume: restore the lock, confirm `qa_max_cycles` 7, set `qa_phase` 5b, and audit the edited work item again before running the gate.
 
 ---
 
