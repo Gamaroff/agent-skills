@@ -19,29 +19,16 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
+const { readsDocsInSource } = require("./lib/docs-reads.js");
 
 const REPO_ROOT = path.resolve(__dirname, "..");
 const eng = require(
   path.join(REPO_ROOT, "shared", "resources", "ci-tree-equivalence.js"),
 );
 
-const ROOTISH = "(?:REPO|ROOT|REPO_ROOT|repoRoot)";
-const DOC = "[\"'`](?:docs(?:\\/[^\"'`]*)?|CHANGELOG\\.md)[\"'`]";
-
-/** How test source usually names the repository's own documents. */
-const DETECTORS = [
-  new RegExp(`(?:join|resolve)\\(\\s*${ROOTISH}\\s*,[^()]*?${DOC}`),
-  new RegExp(
-    `(?:join|resolve)\\(\\s*__dirname\\s*,(?:\\s*["']\\.\\.["']\\s*,)+\\s*${DOC}`,
-  ),
-  new RegExp(`\\bread(?:Outside|Doc)?\\(\\s*${DOC}`),
-  /["'](?:ls-files|grep)["'][^\]]{0,200}?["'](?:docs(?:\/[^"']*)?|(?:\*\*?\/)?\*[\w.-]*\.md)["']/,
-  /\$\{?(?:HERE|ROOT|REPO_ROOT)\}?(?:\/\.\.)*\/(?:docs\/|CHANGELOG\.md)/,
-];
-
 /** A test under docs/ is a reader by where it lives: a docs-only commit can edit what it tests. */
 const reads = (file, source) =>
-  file.startsWith("docs/") || DETECTORS.some((re) => re.test(source));
+  file.startsWith("docs/") || readsDocsInSource(source);
 
 /** Readers the detectors cannot see, each with what does the reading. */
 const HAND = {
@@ -122,10 +109,14 @@ test("the detectors see each spelling, and not a fixture's", () => {
     'readFileSync(join(ROOT, "CHANGELOG.md"))',
     '["ls-files", "-z", "--", "docs/**/*.md"]',
     'CONFIG_DOC="$HERE/../../docs/reference/configuration.md"',
+    'const root = path.resolve(__dirname, "..");\npath.join(root, "docs")',
+    'const root = fileURLToPath(new URL("../..", import.meta.url));\njoin(root, "CHANGELOG.md")',
   ])
     assert.ok(reads("tests/new.test.js", sample), sample);
   for (const sample of [
     'path.join(tmp, "docs", "tasks")',
+    'path.join(root, "docs", "tasks")',
+    'const root = makeConsumerRoot(REPO_ROOT, "x-");\njoin(root, "docs")',
     'const citation = "docs/tasks/task.1.x.md";',
   ])
     assert.ok(!reads("tests/new.test.js", sample), sample);

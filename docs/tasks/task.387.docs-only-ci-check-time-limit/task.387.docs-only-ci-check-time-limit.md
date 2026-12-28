@@ -171,6 +171,7 @@ None. A check that ignores `SIGTERM` now takes up to 5 s longer to be stopped.
 
 5. ✅ `shared/resources/tests/ci-tree-equivalence.test.mjs`
 6. ✅ `tests/docs-check-coverage.test.js` (new) - the guard
+   `tests/lib/docs-reads.js` (new) - the guard's detector, importable so it can be probed
    `evals/shared/tests/finalise-6c-head-read.test.mjs` - the reading shows the poll's reason line
 
 ### Documentation
