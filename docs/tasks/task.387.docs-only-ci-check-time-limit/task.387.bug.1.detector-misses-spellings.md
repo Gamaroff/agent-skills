@@ -4,7 +4,7 @@
 **Bug ID**: TASK-387-BUG-1
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: ✅ Ready for QA
+**Status**: ✅ Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-28
 
@@ -90,3 +90,4 @@ one gained file and none lost.
 | 2026-12-28 | New          | qa-task    | Found in QA cycle 2            |
 | 2026-12-28 | In Progress  | qa-fix     | Investigation started          |
 | 2026-12-28 | Ready for QA | qa-fix     | Fix implemented, awaiting gate |
+| 2026-12-28 | Closed | qa-task | Verified by task.387.qa.3.docs-only-ci-check-time-limit.md |

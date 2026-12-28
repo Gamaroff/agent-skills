@@ -1,0 +1,37 @@
+{
+  "sink": "git-name",
+  "entry": "tests/lib/docs-reads.js#readsDocsInSource",
+  "name": null,
+  "call_site": null,
+  "verdict": "engages",
+  "reason": "hostile-rejected-legitimate-accepted",
+  "executed": 45,
+  "passed": 45,
+  "reproduced": 0,
+  "overblocked": 0,
+  "declined": 0,
+  "declined_cases": [],
+  "escaped": 0,
+  "observation_limits": [
+    "effects-after-accept"
+  ],
+  "shells": null,
+  "interpreter": null,
+  "fake_gh": null,
+  "argv": null,
+  "args": null,
+  "refusal": null,
+  "input_shape": null,
+  "slot": null,
+  "binds": null,
+  "fixture_setup": null,
+  "fixture_copy": null,
+  "cases_source": {
+    "kind": "cases-file",
+    "path": "docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.3.security.cases.json",
+    "sha256": "ccd3c4c23155d63b3cd9c44988011ff9681f19df589f625e14eec3d726181d68",
+    "count": 45
+  },
+  "reason_detail": null,
+  "ran_at": "2026-12-28T17:42:12.615Z"
+}
