@@ -2,7 +2,7 @@
 
 **Purpose:** Central tracking for all task numbers in this repo.
 **Last Updated:** 2026-12-25
-**Next Available Task Number:** **387**
+**Next Available Task Number:** **388**
 
 ## How to use
 
@@ -428,6 +428,7 @@ grep -i "<keyword>" docs/tasks/task-registry.md
 | 384 | [test:remote survives dropped connections and host load](task.384.test-remote-dropped-connections-and-host-load/task.384.test-remote-dropped-connections-and-host-load.md) | planned | infrastructure | Medium | 2026-12-15 | [#1090](https://github.com/Gamaroff/agent-skills/issues/1090) | — cut from observations #189, #197, #201, #223, #231 (2026-12-15 review) |
 | 385 | [Small engine fixes](task.385.small-engine-fixes/task.385.small-engine-fixes.md) | planned | refactoring | Medium | 2026-12-15 | [#1097](https://github.com/Gamaroff/agent-skills/issues/1097) | — cut from observations #182, #248, #249, #251, #256, #257 (2026-12-15 review) |
 | 386 | [The bug template's own filler line stops halting finalise](task.386.bug-template-line-halts-finalise/task.386.bug-template-line-halts-finalise.md) | accepted | refactoring | Medium | 2026-12-25 | [#1098](https://github.com/Gamaroff/agent-skills/issues/1098) | — cut from a tinker-city finalise halt (tinker-city PR 1465, 2026-12-25) |
+| 387 | [The docs-only CI check fits its time limit and stops at it](task.387.docs-only-ci-check-time-limit/task.387.docs-only-ci-check-time-limit.md) | planned | infrastructure | Medium | 2026-12-28 | [#1104](https://github.com/Gamaroff/agent-skills/issues/1104) | — cut from observation #267 · task.375's merge gate: the docs-only check outlived its 570 s limit and kept running · three phases · independent |
 
 - **Tasks 145 and 146 are task.144's observation follow-ups (obs #168, #169)**, filed 2026-09-24 — one shippable unit each, independent of each other. **145** makes review check that a criterion's stated outcome is one the deciding function can return (task.144's accept-all fixture was promised `present-but-inert` and could only score `absent`); **146** makes a fix to an identity rule prove both directions, because task.144's record key was patched once per direction for four QA cycles. Both are prose checks held by a population test; neither touches runtime code. Each observation is set `actioned` when its task's PR merges.
 
