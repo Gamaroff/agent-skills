@@ -69,6 +69,8 @@ const HAND = {
 const NOT_A_READ = {
   "shared/resources/tests/migrate-doc-numbering.test.mjs":
     "the docs paths are in a fixture tree",
+  "tests/key-lookup-single-statement.test.js":
+    "`$ROOT/docs` is in a comment and in sample greps; it reads skills/ and shared/",
 };
 
 const scripts = JSON.parse(
@@ -117,8 +119,33 @@ test("the detectors see each spelling, and not a fixture's", () => {
     'const repo = resolve(HERE, "../..");\njoin(repo, "docs", "a.md")',
     'const top = path.join(\n  path.dirname(fileURLToPath(import.meta.url)),\n  "..",\n);\npath.join(top, "docs")',
     "const up = join(__dirname, '..');\nexecSync(`ls ${up}/docs/tasks`)",
+    'join(__dirname, "..", "docs", "tasks")',
+    "path.join(\n  REPO_ROOT,\n  'docs',\n  'tasks',\n);",
+    'readFileSync(`docs/reference/configuration.md`, "utf8")',
+    'readFileSync(new URL("../CHANGELOG.md", import.meta.url))',
+    'readFileSync(`${repoRoot}/docs/reference/configuration.md`, "utf8")',
+    'readFileSync(`${REPO}/CHANGELOG.md`, "utf8")',
+    'readFileSync(REPO_ROOT + "/docs/reference/configuration.md", "utf8")',
+    'readdirSync(join(process.cwd(), "docs", "tasks"))',
+    'assert.ok(existsSync("docs/reference/configuration.md"));',
+    'const c = require("../docs/examples/ci/github-actions/classify-changes.js");',
+    'import { classify } from "../docs/examples/ci/github-actions/classify-changes.js";',
+    '["grep", "-c", "task 387", "--", "CHANGELOG.md"]',
+    'readdirSync(join("docs", "tasks"))',
+    'execSync("cat docs/reference/configuration.md")',
+    'readFileSync(__dirname + "/../docs/reference/configuration.md")',
+    "const top = resolve(HERE, '..');\nreadFileSync(top + '/CHANGELOG.md')",
   ])
     assert.ok(reads("tests/new.test.js", sample), sample);
+  // Every root name in every one-step form.
+  for (const root of ["REPO", "ROOT", "REPO_ROOT", "repoRoot", "process.cwd()"])
+    for (const sample of [
+      `join(${root}, "docs", "a.md")`,
+      `readdirSync(\`\${${root}}/docs\`)`,
+      `readFileSync(\`\${${root}}/CHANGELOG.md\`)`,
+      `readFileSync(${root} + "/docs/a.md")`,
+    ])
+      assert.ok(reads("tests/new.test.js", sample), sample);
   for (const sample of [
     'path.join(tmp, "docs", "tasks")',
     'path.join(root, "docs", "tasks")',
@@ -127,6 +154,18 @@ test("the detectors see each spelling, and not a fixture's", () => {
     'const root = resolve(HERE, "../../fixtures");\njoin(root, "docs")',
     'join(__dirname, "fixtures", "docs")',
     'const citation = "docs/tasks/task.1.x.md";',
+    'join(__dirname, "fixtures", "docs")',
+    'const root = path.join(__dirname, "fixtures");\njoin(root, "docs", "a.md")',
+    'new URL("./fixtures/docs/a.md", import.meta.url)',
+    'readFileSync(join(tmp, "CHANGELOG.md"))',
+    'readFileSync(join(REPO_ROOT, "package.json"), "utf8")',
+    "",
+    'readFileSync(tmp + "/docs/a.md")',
+    "readdirSync(`${tmp}/docs`)",
+    "readFileSync(`${ROOT}/docsite/a.md`)",
+    'const rel = join("docs", "a.md");',
+    'require("./fixtures/docs/a.js")',
+    'require("../scripts/docs.js")',
   ])
     assert.ok(!reads("tests/new.test.js", sample), sample);
 });

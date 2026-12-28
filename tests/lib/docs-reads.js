@@ -8,13 +8,17 @@
  * that test from the docs-only check.
  *
  * `readsDocsInSource` takes the test's source text. It answers direct spellings
- * only, a path written in the test. A read made by a script the test runs is not
- * visible here, nor is a path assembled in more than one step: list that test in
- * the guard's HAND map.
+ * only, a path written in the test: joined to, interpolated after or added to a
+ * root, or written relative in an `fs` call, a module load, `new URL`, `git
+ * ls-files`/`grep` or an `exec` command. A read made by a script the test runs is
+ * not visible here, nor is a path assembled in more than one step: list that test
+ * in the guard's HAND map.
  */
 
 /** Names that mean the repository root whatever the test binds them to. */
 const ROOTISH = "(?:REPO|ROOT|REPO_ROOT|repoRoot)";
+/** The working directory: the repository root when the suite runs. */
+const CWD = "process\\.cwd\\(\\s*\\)";
 /** The directory the test file is in. */
 const HERE =
   "(?:__dirname|HERE|here|import\\.meta\\.dirname|(?:path\\.)?dirname\\(\\s*fileURLToPath\\(\\s*import\\.meta\\.url\\s*\\)\\s*\\))";
@@ -25,17 +29,39 @@ const DOC = `["'\`](?:\\.\\/)?${DOCS_PATH}["'\`]`;
 /** Climbs and names the document in one string: "../../CHANGELOG.md". */
 const UP_DOC = `["'\`](?:\\.\\.\\/)+${DOCS_PATH}["'\`]`;
 
+/** A document named after a `/`, with more path or nothing following. */
+const IN_DOCS = "(?:docs(?![\\w-])|CHANGELOG\\.md)";
+/** `fs` calls (and the tests' own readers) whose first argument is a path. */
+const FS_CALL =
+  "\\b(?:read(?:Outside|Doc|FileSync|File|dirSync|dir|linkSync|link)?|(?:exists|stat|lstat|access|open|opendir|realpath|copyFile|cp|glob)(?:Sync)?|createReadStream)";
+
+/**
+ * A document reached from `root` in one step. Every root name goes through all
+ * of these, so no spelling is known for one name and missed for another.
+ */
+const fromRoot = (root) => [
+  `(?:join|resolve)\\(\\s*${root}\\s*,[^()]*?${DOC}`,
+  `\\$\\{?${root}\\}?(?:\\/\\.\\.)*\\/${IN_DOCS}`,
+  `(?<![\\w$.])${root}\\s*\\+\\s*["'\`](?:\\/\\.\\.)*\\/${IN_DOCS}`,
+];
+
 /** How test source usually names the repository's own documents. */
 const DETECTORS = [
-  new RegExp(`(?:join|resolve)\\(\\s*${ROOTISH}\\s*,[^()]*?${DOC}`),
-  new RegExp(
-    `(?:join|resolve)\\(\\s*${HERE}\\s*,(?:(?:\\s*${UP}\\s*,)+\\s*${DOC}|(?:\\s*${UP}\\s*,)*\\s*${UP_DOC})`,
-  ),
-  new RegExp(`\\bread(?:Outside|Doc|FileSync|File|dirSync|dir)?\\(\\s*${DOC}`),
-  new RegExp(`new URL\\(\\s*${UP_DOC}\\s*,\\s*import\\.meta\\.url`),
-  /["'](?:ls-files|grep)["'][^\]]{0,200}?["'](?:docs(?:\/[^"']*)?|(?:\*\*?\/)?\*[\w.-]*\.md)["']/,
-  /\$\{?(?:HERE|ROOT|REPO_ROOT)\}?(?:\/\.\.)*\/(?:docs\/|CHANGELOG\.md)/,
-];
+  ...fromRoot(`(?:${ROOTISH}|${CWD})`),
+  // From the test's own directory: it takes a step up to leave it.
+  `(?:join|resolve)\\(\\s*${HERE}\\s*,(?:(?:\\s*${UP}\\s*,)+\\s*${DOC}|(?:\\s*${UP}\\s*,)*\\s*${UP_DOC})`,
+  `\\$\\{?${HERE}\\}?(?:\\/\\.\\.)*\\/${IN_DOCS}`,
+  `(?<![\\w$.])${HERE}\\s*\\+\\s*["'\`](?:\\/\\.\\.)+\\/${IN_DOCS}`,
+  // Relative to the working directory, with no root written.
+  `${FS_CALL}\\(\\s*${DOC}`,
+  `${FS_CALL}\\(\\s*(?:path\\.)?(?:join|resolve)\\(\\s*${DOC}`,
+  `\\bexec(?:Sync)?\\(\\s*["'\`][^"'\`\\n]*[\\s=](?:\\.\\/)?${IN_DOCS}`,
+  // Relative to the test file.
+  `(?:\\bfrom|\\bimport|\\b(?:require(?:\\.resolve)?|import)\\s*\\()\\s*${UP_DOC}`,
+  `new URL\\(\\s*${UP_DOC}\\s*,\\s*import\\.meta\\.url`,
+  // Listed or searched by git.
+  `["'](?:ls-files|grep)["'][^\\]]{0,200}?["'](?:docs(?:\\/[^"']*)?|CHANGELOG\\.md|(?:\\*\\*?\\/)?\\*[\\w.-]*\\.md)["']`,
+].map((source) => new RegExp(source));
 
 /**
  * Any other name, `root` above all, is usually a fixture tree in these tests. It
@@ -48,8 +74,7 @@ const BOUND_ROOT = new RegExp(
 );
 
 const readsThrough = (source, name) =>
-  new RegExp(`(?:join|resolve)\\(\\s*${name}\\s*,[^()]*?${DOC}`).test(source) ||
-  new RegExp(`\\$\\{${name}\\}\\/${DOCS_PATH}`).test(source);
+  fromRoot(name).some((pattern) => new RegExp(pattern).test(source));
 
 const readsDocsInSource = (source) =>
   DETECTORS.some((re) => re.test(source)) ||
