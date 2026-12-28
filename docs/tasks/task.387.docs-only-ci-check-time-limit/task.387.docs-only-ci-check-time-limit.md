@@ -5,7 +5,7 @@ type: task
 description: "The docs-only CI check in this repository cannot finish within its limit, and a test suite it starts keeps running after the engine kills it; stop the whole check and narrow it to what reads documentation."
 tags: [develop-next, finalise, ci, observation]
 category: infrastructure
-status: planned
+status: ready-for-development
 priority: Medium
 created: 2026-12-28
 updated: 2026-12-28
@@ -16,7 +16,8 @@ github_issue: 1104
 
 # Technical Task: The docs-only CI check fits its time limit and stops at it
 
-**Status:** Planned
+**Status:** Ready for Development
+**Review**: ✅ All review recommendations from `task.387.review.1.docs-only-ci-check-time-limit.md` implemented 2026-12-28
 
 **GitHub Issue**: [#1104](https://github.com/Gamaroff/agent-skills/issues/1104)
 
@@ -64,10 +65,14 @@ Fix two faults in the docs-only CI shortcut (`ci-tree-equivalence.js` with `ci.d
 
 ### Which tests read documentation
 
-Not yet classified. Two measurements bound the set, out of 379 test files (`git ls-files '*.test.js' '*.test.mjs' '*.test.sh' | grep -v '/references/' | wc -l`):
+Not yet classified. Two measurements give a starting set, out of 379 test files (`git ls-files '*.test.js' '*.test.mjs' '*.test.sh' | grep -v '/references/' | wc -l`). Neither is an upper bound:
 
 - **182** name `docs/` or `CHANGELOG` anywhere, many of them fixtures: `git grep -lE "docs/|['\"]docs['\"]|CHANGELOG" -- '*.test.js' '*.test.mjs' '*.test.sh' ':!*/references/*' | wc -l`
 - **44** join the repository root to `docs` or `CHANGELOG.md`, which misses other spellings: `git grep -lE "(join|resolve)\((ROOT|REPO|REPO_ROOT|repoRoot|root)\b[^)]*['\"](docs|CHANGELOG\.md)" -- '*.test.js' '*.test.mjs' ':!*/references/*' | wc -l`
+
+Both greps miss a test that reaches a document without naming `docs`. `shared/resources/tests/open-coverage.test.mjs:561` reads the review reports under `docs/` through `git ls-files "*pr-review.*.md"` and matches neither. So the classification also covers every test that lists tracked files (`git grep -lE 'ls-files|git grep' -- '*.test.*'`).
+
+**The task-registry drift test is not in `eval:all`.** `evals/shared/tests/*.test.mjs` (drift, numbering and corpus tests that read `docs/`) runs under `npm test` through `test:suite`; `eval:all` runs eval scenarios only. The comment above `checkCommand` (`skills-config.yaml:61`) and `docs/reference/configuration.md:466-469` both say otherwise. Once `npm test` leaves the check, those tests must be in `test:docs`, and both sentences corrected.
 
 ### Target Architecture
 
@@ -90,6 +95,7 @@ Not yet classified. Two measurements bound the set, out of 379 test files (`git 
 ✅ The engine's one-line reason, and the poll passing it on
 ✅ `test:docs`, its guard, and this repository's `checkCommand`
 ✅ The sentences about the kill in `docs/reference/configuration.md` and the three `SKILL.md` files
+✅ The sentences that describe this repository's `checkCommand` (`skills-config.yaml`, `docs/reference/configuration.md`)
 
 ### Out of Scope
 
@@ -141,8 +147,10 @@ None. A check that ignores `SIGTERM` now takes up to 5 s longer to be stopped.
 **Files**: `package.json`, `skills-config.yaml`, a new guard under `tests/`
 
 - [ ] Classify every candidate test file, each with the line that shows it reads the repository's `docs/` or `CHANGELOG.md`, or why it does not; record the classification in the QA report
+- [ ] Cross-check the classification by running the tests in a scratch clone with `docs/` and `CHANGELOG.md` removed: every file that fails there is in `test:docs` or has a stated reason
 - [ ] Add `test:docs` and the guard test
 - [ ] Point `checkCommand` at the format check, `test:docs` and `eval:all`
+- [ ] Correct the comment above `checkCommand` and the passage in `docs/reference/configuration.md` that quotes it
 - [ ] Time it five times and record the runs
 
 **Dependencies**: none (independent of Phases 1 and 2)
@@ -182,13 +190,17 @@ Bundled `references/` copies are regenerated with `npm run bundle`.
 - [ ] An external `SIGTERM` or `SIGINT` to the engine stops the second group too
 - [ ] The existing timeout and signal tests stay green (`SEC-1`, `SEC-1b`, `CR2-7`)
 - [ ] A timeout writes a stderr line that names the timeout
+- [ ] A poll that latches `check-failed` prints the engine's `detail` to stderr, and its result line is unchanged
 - [ ] The guard fails when a listed test is removed from `test:docs`, and has a floor so an empty scan cannot pass
+- [ ] `finalise-rerun-at-head`'s tests stay green (the second user of `spawnCheck`)
+
+The new stop-sequence tests run the real `spawnCheck`: `SEC-1` injects a synchronous spawn and so never reaches it.
 
 Every test that creates a temporary directory removes it with `t.after`.
 
 ### Mutation checks
 
-Restore the single `SIGKILL`; remove the `SIGKILL` step; remove the reason line; drop one file from `test:docs`. Each must turn a named test red.
+Restore the single `SIGKILL`; remove the `SIGKILL` step; remove the reason line; remove the poll's print; drop one file from `test:docs`. Each must turn a named test red.
 
 ---
 
@@ -196,7 +208,7 @@ Restore the single `SIGKILL`; remove the `SIGKILL` step; remove the reason line;
 
 ### Functional
 
-- [ ] After a timeout, no process started by the check is running, including a suite started through `scripts/test-tmpdir.mjs`
+- [ ] After a timeout, no process the check started that ends on `SIGTERM`, or that shares the engine's process group, is running, including a suite started through `scripts/test-tmpdir.mjs`
 - [ ] After an external `SIGTERM` or `SIGINT` to the engine, the same holds
 - [ ] A check that does not pass writes its reason and detail to stderr, and the `/finalise` poll shows that line
 - [ ] `test:docs` contains every test the guard classifies as reading the repository's `docs/` or `CHANGELOG.md`
@@ -215,7 +227,7 @@ Restore the single `SIGKILL`; remove the `SIGKILL` step; remove the reason line;
 ### Migration
 
 - [ ] `CHANGELOG.md` updated under `[Unreleased]`
-- [ ] `docs/reference/configuration.md` states what the kill does and does not reach
+- [ ] `docs/reference/configuration.md` states what the kill does and does not reach, and that stopping can add up to 5 s after `checkTimeoutSeconds`
 
 ---
 
@@ -272,6 +284,8 @@ A test missing from `test:docs` is added to it and to the guard's cases.
 | Date       | Version | Description                              | Author      |
 | ---------- | ------- | ---------------------------------------- | ----------- |
 | 2026-12-28 | 1.0     | Initial draft — cut from observation #267 | create-task |
+| 2026-12-28 | 1.1     | Review passed (9/10): classification widened, drift-test claim corrected, criterion 1 bounded, poll test added | review-task |
+| 2026-12-28 |         | Status → ready-for-development           | review-task |
 <!-- change-log-end -->
 
 ---
