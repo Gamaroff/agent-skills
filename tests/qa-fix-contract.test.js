@@ -41,7 +41,8 @@ test("Step 2b states both criterion-conflict triggers and the disposition", () =
   const s = step2b();
   assert.match(s, /changes or bans wording that a criterion quotes or names/);
   assert.match(s, /removes or changes behaviour that a criterion describes/);
-  assert.match(s, /A conflict is not fixed\.\*\* Leave the finding `open`/);
+  assert.match(s, /A criterion conflict is not fixed\.\*\*/);
+  assert.match(s, /Leave the finding `open`/);
   assert.match(s, /Criterion conflict: \{finding id\} vs criterion \{n\}/);
   assert.match(s, /obs #195/);
 });
@@ -102,12 +103,17 @@ test("the rules agree with each other and say what really happens", () => {
   );
   const b = step2b();
   assert.match(b, /Nor is a fix that makes a failing criterion true/);
-  assert.match(b, /counts HIGH findings only/);
-  // An open MEDIUM conflict can still reach the loop limit, and neither place may deny it.
-  assert.match(b, /can keep the loop running until the\s+loop limit escalates/);
+  // The wording the owner approved at the 5c halt, word for word (task 375, PC-1).
+  const approved =
+    "A criterion conflict is not fixed.** It stays open and is listed in the fix summary on the PR. " +
+    "Only a HIGH one counts towards the convergence check. A lower one does not escalate on its own: " +
+    "a person sees it when the loop halts, or, when a loop exit carries it, under Deferred Work.";
+  assert.ok(b.includes(approved), "Step 2b carries the approved wording");
+  // An open MEDIUM conflict can still reach the loop limit: "does not escalate on its own" may
+  // only appear with the clause that says a person still sees it when the loop halts.
   assert.doesNotMatch(
-    SKILL,
-    /escalates on its own only|not escalate on its\s+own/,
+    SKILL.replace(/\s+/g, " "),
+    /escalates on its own only|not escalate on its own(?!: a person sees it when the loop halts)/,
   );
 });
 

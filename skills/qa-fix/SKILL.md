@@ -613,13 +613,14 @@ A shared topic is not enough: an action that only names the same subject as a cr
 conflict. Nor is a fix that makes a failing criterion true, since it delivers the behaviour the
 criterion describes, or a change the user approved (Step 2a).
 
-**A conflict is not fixed.** Leave the finding `open`, and write
-`Criterion conflict: {finding id} vs criterion {n} — {one sentence}` in the fix summary, which is
-posted on the PR. A person decides it; run interactively, ask them now. In the pipeline, the
-convergence check counts HIGH findings only, so a MEDIUM or LOW conflict does not trip it: the
-finding stays open on the next gate and in the PR comment, and can keep the loop running until the
-loop limit escalates. On task.328 a finding asked to ban a
-phrase that criterion 4 required; the fix applied the ban and the criterion went false.
+**A criterion conflict is not fixed.** It stays open and is listed in the fix summary on the PR. Only
+a HIGH one counts towards the convergence check. A lower one does not escalate on its own: a person
+sees it when the loop halts, or, when a loop exit carries it, under Deferred Work.
+
+Leave the finding `open`, and write
+`Criterion conflict: {finding id} vs criterion {n} — {one sentence}` in that summary. A person decides
+it; run interactively, ask them now. On task.328 a finding asked to ban a phrase that criterion 4
+required; the fix applied the ban and the criterion went false.
 
 ### Step 2.5: Honour the third strike — replace, do not patch again
 
