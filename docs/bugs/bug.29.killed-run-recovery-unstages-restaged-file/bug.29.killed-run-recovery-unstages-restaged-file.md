@@ -1,6 +1,6 @@
 ---
 type: bug
-status: ready-for-qa # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
+status: closed # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
 severity: 'Minor'
 priority: 'Low'
 created: '2026-12-29'
@@ -11,7 +11,7 @@ github_issue: 1107
 
 **Bug ID**: bug.29.killed-run-recovery-unstages-restaged-file
 **Related**: Follow-up to [task 375](../../tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa-fix-keeps-the-contract-it-was-given.md), which carried it as deferred item `T375-CR4-2` (low)
-**Status**: ✅ Ready for QA
+**Status**: ✅ Closed
 **Priority**: Low
 **Severity**: Minor
 **Created**: 2026-12-29
@@ -209,15 +209,14 @@ Alternatives rejected:
 | 2026-12-29 | Reopened | develop-bug | Re-entered the verify loop for the DoD gaps |
 | 2026-12-29 | Ready for QA | develop-bug | Gaps fixed; verify cycle 2 passed |
 | 2026-12-29 | Ready for QA | finalise | DoD verified — bug.29.dod.2.killed-run-recovery-unstages-restaged-file.md |
+| 2026-12-29 | Closed | develop-bug | Fix verified and accepted |
 
 ---
 
 ## Resolution Summary
 
-[Will be completed when bug is closed]
-
-**Final Status**: [Closed status]
-**Total Iterations**: [Number]
-**Time to Resolution**: [Duration]
-**Final Fix Details**: [Summary]
-**Lessons Learned**: [Key takeaways]
+**Final Status**: Closed — Fixed
+**Total Iterations**: 2
+**Time to Resolution**: same day (filed and closed 2026-12-29)
+**Final Fix Details**: Recovery treated "still staged as new" as proof the dead run had staged a file, so it also unstaged the owner's later `git add`. It now unstages nothing: it names each file still staged and prints the command that returns it, quoted for bash and zsh.
+**Lessons Learned**: A state check cannot tell who produced the state; when it cannot, report and leave the choice to the owner. A printed command is part of the behaviour: test it pasted into each shell the owner may use. The lite verify loop had no diff review, and the zsh defect got through to finalise.

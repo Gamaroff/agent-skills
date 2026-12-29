@@ -9,12 +9,12 @@ started: '2026-12-29T11:07:31Z'
 # Implementation Report — bug.29
 
 **Started:** 2026-12-29T11:07:31Z
-**Finished:** —
-**Final Status:** Halted at Step 7 — Definition of Done gaps
+**Finished:** 2026-12-29T14:21Z
+**Final Status:** Completed
 **Branch model:** bugfix (base: develop, PR target: develop)
 **Severity / Priority:** Minor / Low
 **Lite mode:** on
-**Fix Iterations:** 0
+**Fix Iterations:** 2
 
 ## Pipeline Progress
 
@@ -24,9 +24,9 @@ started: '2026-12-29T11:07:31Z'
 | 2 | review-bug | ✅ Done | READY TO FIX 10/10; tracker #1107 opened | | 2026-12-29T11:08Z |
 | 3 | investigate-fix | ✅ Done | Recovery names files and unstages nothing; fast gate green on the third run | | 2026-12-29T13:34Z |
 | 4 | create-pr | ✅ Done | PR #1108: https://github.com/Gamaroff/agent-skills/pull/1108 | | 2026-12-29T13:36Z |
-| 5–6 | verify-fix loop | ✅ Done | PASS on cycle 1 (lite mode) | | 2026-12-29T13:38Z |
-| 7 | finalise-close | ⚠️ Needs Attention | DoD gaps (3); halted, bug not closed | | |
-| 8 | commit-changes | ⏳ Pending | | | |
+| 5–6 | verify-fix loop | ✅ Done | PASS on cycle 1; re-entered after DoD gaps, PASS on cycle 2 (lite mode) | | 2026-12-29T13:38Z |
+| 7 | finalise-close | ✅ Done | DoD run 1 found 3 gaps, fixed in cycle 2; run 2 accepted; bug closed, #1107 closed | | 2026-12-29T14:21Z |
+| 8 | commit-changes | ✅ Done | | | 2026-12-29T14:21Z |
 
 ## Decisions Log
 
@@ -43,12 +43,23 @@ started: '2026-12-29T11:07:31Z'
 - 2026-12-29T13:36Z — Step 4: commit `6b0ebb3f8`, PR #1108 to `develop`. PR body written by the orchestrator from the diff it had just reviewed, without the Explore summariser. Issue comment posted; board `in-review` stage is disabled in this repo.
 
 - 2026-12-29T13:38Z — GitHub #1107 in-qa and ready-for-merge: stages disabled here.
+- 2026-12-29T13:59Z — After the Step 7 halt the user said "go ahead": fix the three gaps (`4a2f6b4bc`), re-enter the verify loop with `reenter-verify-after-finalise.sh`, finalise again.
+- 2026-12-29T14:12Z — DoD run 2 accepted. CI reading 1: SUCCESS @ `4a2f6b4bccb7`; CI reading 2: SUCCESS (tree-equivalent to 4a2f6b4bccb7) @ `a05224cce137`. PR summary comment posted; #1107 commented and closed; board already `Done`.
+- 2026-12-29T14:21Z — Resolution Summary written, `status: closed`, registry row 29 mirrored to `closed`.
 
 ## QA Iteration History
 
 ### Verify Cycle 1 — 2026-12-29
 **Regression test**: pass
 **Suite + lint**: pass (188/188; shellcheck, bundle:check)
+**Code review**: not run (lite mode) · Applied non-blocking: 0 · Declined: 0
+**Fast gate**: n/a
+**Verdict**: PASS
+**Action**: Proceeding to finalise
+
+### Verify Cycle 2 — 2026-12-29 (DoD-gaps re-entry)
+**Regression test**: pass (failed under zsh before commit `4a2f6b4bc`)
+**Suite + lint**: pass (1918/1918; shellcheck, format:check, bundle:check)
 **Code review**: not run (lite mode) · Applied non-blocking: 0 · Declined: 0
 **Fast gate**: n/a
 **Verdict**: PASS
@@ -68,4 +79,6 @@ started: '2026-12-29T11:07:31Z'
 
 **Branch:** `bugfix/bug.29.killed-run-recovery-unstages-restaged-file`
 **PR:** #1108: https://github.com/Gamaroff/agent-skills/pull/1108
-**DoD Summary:** `bug.29.dod.1.killed-run-recovery-unstages-restaged-file.md` (gaps)
+**DoD Summary:** `bug.29.dod.2.killed-run-recovery-unstages-restaged-file.md` (accepted)
+
+The fix was implemented in two iterations. Recovery after a killed run now unstages nothing: it names each file still staged and prints the command that returns it, quoted for bash and zsh. The notable decision: files a killed run staged are no longer returned automatically.
