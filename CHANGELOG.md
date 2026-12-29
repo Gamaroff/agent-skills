@@ -69,6 +69,11 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Fixed
 
+- **A killed gate run's recovery no longer unstages anything (bug 29).** The run after a killed
+  `run-with-untracked-visible.sh` used to unstage every recorded file still staged as new, including
+  one you had staged with `git add` since. It now names each such file, with the command that
+  unstages it, on every run until none is staged as new. Run that command if you did not stage the
+  file yourself.
 - **A bug report no longer carries a filler line that halts `/finalise --bug` (task 386).** The
   template and `qa-story`'s inline copy wrote `[This section will be filled by developer during fix
   process]` (or `[Leave empty - …]`) under `## Developer Fix Cycle`, and nothing told anyone to

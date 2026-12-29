@@ -1,0 +1,48 @@
+{
+  "sink": "shell-exec",
+  "entry": "shell-argv:shared/resources/run-with-untracked-visible.sh",
+  "name": "killed-run-keeps-staging",
+  "call_site": null,
+  "verdict": "engages",
+  "reason": "hostile-rejected-legitimate-accepted",
+  "executed": 12,
+  "passed": 12,
+  "reproduced": 0,
+  "overblocked": 0,
+  "declined": 0,
+  "declined_cases": [],
+  "escaped": 0,
+  "observation_limits": [
+    "effects-after-accept"
+  ],
+  "shells": [
+    "bash",
+    "zsh"
+  ],
+  "interpreter": null,
+  "fake_gh": null,
+  "argv": [
+    "work",
+    "--",
+    "bash",
+    "-c",
+    "IFS=; set -f; mapfile -d '' -t A < /proc/$PPID/cmdline; W=${A[1]}; [[ -f $W ]] || exit 90; F=work/$1; echo x > $F || exit 92; bash $W work -- bash -c 'kill -9 $PPID'; [[ $? -eq 137 ]] || exit 94; [[ $(git diff --cached --name-only) ]] || exit 95; case ${PROBE_OWNER:-none} in readd) git --literal-pathspecs add -- $F;; edit) echo owner >> $F; git --literal-pathspecs add -- $F;; unstage) git --literal-pathspecs reset -q -- $F;; commit) git commit -q -m owner;; esac; S=$(git ls-files -s); for r in 1 2; do bash $W work -- true 2> .git/probe-err || exit 96; [ $(git ls-files -s) = $S ] || exit 97; if [[ ${PROBE_OWNER:-none} == unstage || ${PROBE_OWNER:-none} == commit ]]; then [[ ! -s .git/probe-err ]] || exit 98; else grep -q '^  git ' .git/probe-err || exit 99; fi; done",
+    "driver",
+    "{input}"
+  ],
+  "args": null,
+  "refusal": null,
+  "input_shape": null,
+  "slot": null,
+  "binds": null,
+  "fixture_setup": "/home/gamaroff/Development/agent-skills/shared/resources/tests/fixtures/security-probe/setup-git-repo.sh",
+  "fixture_copy": null,
+  "cases_source": {
+    "kind": "cases-file",
+    "path": "docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.dod.2.security.cases.2.json",
+    "sha256": "86adb995b623ccc1f9f74861abf3ec3ab9b7492b2e0bccc59097385c1a121bbb",
+    "count": 6
+  },
+  "reason_detail": null,
+  "ran_at": "2026-12-29T14:03:08.705Z"
+}

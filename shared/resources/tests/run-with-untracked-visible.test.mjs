@@ -7,7 +7,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { rmSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import path from "node:path";
 import {
   ROOT,
@@ -221,17 +221,6 @@ for (const sh of SHELLS) {
     });
   });
 
-  test(`[${sh}] a killed run's deleted file does not stop the others being marked again`, () => {
-    withRepo((fx) => {
-      git(fx.work, "add", "-N", "--", BUG, QA);
-      assert.equal(wrapped(sh, fx, KILL_WRAPPER).status, 137);
-      rmSync(path.join(fx.work, BUG));
-      const after = wrapped(sh, fx, "true");
-      assert.equal(after.status, 0, after.stderr);
-      assert.deepEqual(status(fx.work), [` A ${QA}`, `?? ${PROBE}`].sort());
-    });
-  });
-
   test(`[${sh}] an ignored file marked intent-to-add is marked again after the run`, () => {
     withRepo((fx) => {
       const LOG = `${DIR}/probe.log`;
@@ -264,24 +253,105 @@ for (const sh of SHELLS) {
     });
   });
 
-  // SIGKILL runs no trap, so only the next run can return the files (task.375, bug 8).
-  test(`[${sh}] the next run returns what a killed run left staged`, () => {
+  // SIGKILL runs no trap, so only the next run can report the files (task.375, bug 8). It cannot
+  // tell them from files the owner staged since, so it unstages nothing (bug.29).
+  for (const [name, ownerAdds] of [
+    ["left alone", () => {}],
+    ["staged again by the owner, unchanged", (fx) => git(fx.work, "add", QA)],
+    [
+      "changed and then staged by the owner",
+      (fx) => {
+        write(fx.work, QA, "# QA 1\n\nowner's edit\n");
+        git(fx.work, "add", "--", QA);
+      },
+    ],
+  ]) {
+    test(`[${sh}] the next run names a killed run's file and keeps it staged: ${name}`, () => {
+      withRepo((fx) => {
+        assert.equal(wrapped(sh, fx, KILL_WRAPPER).status, 137);
+        assert.ok(
+          status(fx.work).includes(`A  ${QA}`),
+          "calibration: the killed run leaves it staged",
+        );
+        ownerAdds(fx);
+        const staged = git(fx.work, "ls-files", "-s");
+        // Twice: the notice stays until the owner has decided.
+        for (const round of [1, 2]) {
+          const r = wrapped(sh, fx, "true");
+          assert.equal(r.status, 0, r.stderr);
+          assert.ok(r.stderr.includes(QA), `round ${round}: ${r.stderr}`);
+          assert.equal(git(fx.work, "ls-files", "-s"), staged);
+        }
+      });
+    });
+  }
+
+  test(`[${sh}] the printed command returns a killed run's files to what they were`, () => {
     withRepo((fx) => {
       git(fx.work, "add", "-N", "--", BUG);
       const before = status(fx.work);
-      const killed = wrapped(sh, fx, KILL_WRAPPER);
-      assert.equal(killed.status, 137, killed.stderr);
-      assert.ok(
-        status(fx.work).includes(`A  ${QA}`),
-        "calibration: the killed run leaves it staged",
-      );
-      // Staged by hand, and on no record: the recovery must leave it alone.
-      write(fx.work, OUTSIDE, "other\n");
-      git(fx.work, "add", "--", OUTSIDE);
+      assert.equal(wrapped(sh, fx, KILL_WRAPPER).status, 137);
       const r = wrapped(sh, fx, "true");
+      const commands = lines(r.stderr)
+        .filter((l) => l.startsWith("  git "))
+        .map((l) => l.trim());
+      assert.equal(commands.length, ARTIFACTS.length, r.stderr);
+      for (const command of commands) {
+        const ran = run(sh, command, { cwd: fx.work });
+        assert.equal(ran.status, 0, `${command}: ${ran.stderr}`);
+      }
+      assert.deepEqual(status(fx.work), before);
+      // Nothing left to decide: the next run says nothing and drops the record.
+      const last = wrapped(sh, fx, "true");
+      assert.equal(last.stderr, "");
+      assert.equal(
+        existsSync(path.join(fx.work, ".git/run-with-untracked-visible")),
+        false,
+      );
+    });
+  });
+
+  // zsh reads a leading `=` as "the path of this command", so a bare `=ls` in a pasted command
+  // names /usr/bin/ls (bug.29). Both printed forms carry the name: untracked and intent-to-add.
+  test(`[${sh}] the printed command takes a name that starts with =`, () => {
+    withRepo((fx) => {
+      write(fx.work, "=ls", "untracked\n");
+      write(fx.work, "=cat", "intent\n");
+      git(fx.work, "add", "-N", "--", "=cat");
+      const before = status(fx.work);
+      assert.equal(wrapped(sh, fx, KILL_WRAPPER, ".").status, 137);
+      const commands = lines(wrapped(sh, fx, "true").stderr)
+        .filter((l) => l.startsWith("  git "))
+        .map((l) => l.trim());
+      assert.ok(
+        commands.some((c) => c.includes("=ls")) &&
+          commands.some((c) => c.includes("=cat")),
+        `calibration: both names have a command: ${commands.join("\n")}`,
+      );
+      for (const command of commands) {
+        const ran = run(sh, command, { cwd: fx.work });
+        assert.equal(ran.status, 0, `${command}: ${ran.stderr}`);
+      }
+      assert.deepEqual(status(fx.work), before);
+    });
+  });
+
+  // A dead run's record can carry the process id the next run is given (bug.29).
+  test(`[${sh}] a kept record with this run's process id is not overwritten`, () => {
+    withRepo((fx) => {
+      git(fx.work, "add", "--", QA);
+      const r = run(
+        sh,
+        `sh -c ${quote(
+          `mkdir -p .git/run-with-untracked-visible/$$ && ` +
+            `printf '%s\\0' ${quote(QA)} > .git/run-with-untracked-visible/$$/new && ` +
+            `exec bash ${quote(SCRIPT)} ${quote(DIR)} -- true`,
+        )}`,
+        { cwd: fx.work },
+      );
       assert.equal(r.status, 0, r.stderr);
-      assert.ok(r.stderr.includes(QA), r.stderr);
-      assert.deepEqual(status(fx.work), [...before, `A  ${OUTSIDE}`].sort());
+      const next = wrapped(sh, fx, "true");
+      assert.ok(next.stderr.includes(QA), next.stderr);
     });
   });
 

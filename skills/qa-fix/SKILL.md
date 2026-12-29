@@ -1069,8 +1069,7 @@ The gate command goes into a **single-quoted heredoc**, so its own quotes, `$` a
 gate as written. The gate command is the pipeline's `develop.fastGateCommand`, or, when that is unset,
 the project's own lint and test commands joined with `&&`. Only a project with neither has no gate
 command: the block then says it skipped, and you record that line in the fix summary. Run a long gate
-in the background with a log, so a tool timeout does not kill it. A run that is killed leaves the
-files staged; the next run returns them and names each one.
+in the background with a log, so a tool timeout does not kill it.
 
 ```bash
 STORY_FILE="{story-or-task-file}"
@@ -1085,6 +1084,10 @@ case "$GATE_COMMAND" in *"$SLOT_GATE"*) echo "HALT: substitute GATE_COMMAND befo
 [ -n "$(printf '%s' "$GATE_COMMAND" | tr -d ' \t\n')" ] || { echo "Gate: skipped (no gate command)"; exit 0; }
 bash .agents/skills/qa-fix/references/run-with-untracked-visible.sh "$(dirname "$STORY_FILE")" -- bash -c "$GATE_COMMAND"
 ```
+
+A run that was killed can leave files staged. The next run names each one, with the command that
+unstages it, and changes nothing. Run that command for a file that nobody staged on purpose, so
+`git diff --stat HEAD` shows only what this fix changed.
 
 The commands a project puts in its gate:
 
