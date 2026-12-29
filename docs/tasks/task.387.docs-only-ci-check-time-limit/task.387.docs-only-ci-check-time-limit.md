@@ -5,10 +5,11 @@ type: task
 description: "The docs-only CI check in this repository cannot finish within its limit, and a test suite it starts keeps running after the engine kills it; stop the whole check and narrow it to what reads documentation."
 tags: [develop-next, finalise, ci, observation]
 category: infrastructure
-status: ready-for-review
+status: accepted
 priority: Medium
 created: 2026-12-28
 updated: 2026-12-29
+completed_date: 2026-12-29
 assignee:
 estimated_effort_hours: 8
 github_issue: 1104
@@ -17,7 +18,7 @@ pr_number: 1105
 
 # Technical Task: The docs-only CI check fits its time limit and stops at it
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.387.review.1.docs-only-ci-check-time-limit.md` implemented 2026-12-28
 
 **GitHub Issue**: [#1104](https://github.com/Gamaroff/agent-skills/issues/1104)
@@ -322,26 +323,23 @@ Every criterion is met; the check's median time is 241 s against 285 s. The docs
 
 ---
 
-## Definition of Done - Gaps Identified
+## Definition of Done - PASSED ✅
 
-**Status:** IN PROGRESS
+**Status:** ACCEPTED
 
-### QA Gate Status
+**Gate File**: `task.387.gate.7.docs-only-ci-check-time-limit.yml` — PASS (100/100). PR review: APPROVE.
 
-**Gate File**: `task.387.gate.3.docs-only-ci-check-time-limit.yml` — PASS (100/100). PR review: APPROVE. All 11 success criteria pass, and CI is green.
+- ✅ **Success criteria:** 11 of 11
+- ✅ **Tests and CI:** all six checks green on `da4763b57`; 92 security probes held
+- ✅ **Documentation:** `CHANGELOG.md`, `docs/reference/configuration.md` and three `SKILL.md` files
+- ✅ **Security:** passed; compliance does not apply
 
-### Missing Criteria:
+**Known limits, approved by the owner:** the guard promises only the sources its own test asserts. The stop reaches the
+check's process group, not a process that leaves it.
 
-- ⚠️ Security: the guard's detector (`readsDocsInSource` in `tests/lib/docs-reads.js`) misses 8 spellings of a docs read, 4 medium and 4 low. No test in the repository uses one today.
+Earlier runs found two gaps, both closed before this one (`dod.1`, `dod.2`).
 
-### Next Steps:
-
-- Widen the detector, starting with `repoRoot` and `REPO` in template strings. This changes code, so it goes back through QA.
-- Or narrow what the detector claims to answer. That changes the specification, so it needs the owner's approval.
-
-**Estimated Effort:** Small
-
-**Detailed Verification Log:** `task.387.dod.2.docs-only-ci-check-time-limit.md` (the first run's gap, an unprobeable classifier, is closed; see `dod.1`)
+**Detailed Verification Log:** `task.387.dod.3.docs-only-ci-check-time-limit.md`
 <!-- change-log-start -->
 ## Change Log
 
@@ -364,6 +362,7 @@ Every criterion is met; the check's median time is 241 s against 285 s. The docs
 | 2026-12-28 |  | QA gate CONCERNS (80/100) — 5 findings, cycle 6 | qa-task |
 | 2026-12-29 |  | QA findings resolved — the guard now promises only its own samples (bugs 6, 7 and three low findings), cycle 6 | qa-fix |
 | 2026-12-29 |  | QA gate PASS (100/100) — 0 findings, cycle 7 | qa-task |
+| 2026-12-29 | 1.2 | DoD passed — accepted (PR #1105) | finalise |
 <!-- change-log-end -->
 
 ---

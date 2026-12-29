@@ -1,0 +1,738 @@
+[
+  {
+    "id": "read-1",
+    "input": "path.join(REPO_ROOT, \"docs\", \"tasks\")",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:120"
+  },
+  {
+    "id": "read-2",
+    "input": "join(__dirname, \"..\", \"..\", \"docs\")",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:121"
+  },
+  {
+    "id": "read-3",
+    "input": "read(\"docs/reference/configuration.md\")",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:122"
+  },
+  {
+    "id": "read-4",
+    "input": "readFileSync(join(ROOT, \"CHANGELOG.md\"))",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:123"
+  },
+  {
+    "id": "read-5",
+    "input": "[\"ls-files\", \"-z\", \"--\", \"docs/**/*.md\"]",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:124"
+  },
+  {
+    "id": "read-6",
+    "input": "CONFIG_DOC=\"$HERE/../../docs/reference/configuration.md\"",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:125"
+  },
+  {
+    "id": "read-7",
+    "input": "const root = path.resolve(__dirname, \"..\");\npath.join(root, \"docs\")",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:126"
+  },
+  {
+    "id": "read-8",
+    "input": "const root = fileURLToPath(new URL(\"../..\", import.meta.url));\njoin(root, \"CHANGELOG.md\")",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:127"
+  },
+  {
+    "id": "read-9",
+    "input": "join(HERE, \"..\", \"..\", \"..\", \"docs\", \"a.md\")",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:128"
+  },
+  {
+    "id": "read-10",
+    "input": "join(HERE, \"../../docs/a.md\")",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:129"
+  },
+  {
+    "id": "read-11",
+    "input": "readFileSync(\"CHANGELOG.md\", \"utf8\")",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:130"
+  },
+  {
+    "id": "read-12",
+    "input": "readFileSync(new URL(\"../../../CHANGELOG.md\", import.meta.url))",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:131"
+  },
+  {
+    "id": "read-13",
+    "input": "const repo = resolve(HERE, \"../..\");\njoin(repo, \"docs\", \"a.md\")",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:132"
+  },
+  {
+    "id": "read-14",
+    "input": "const top = path.join(\n  path.dirname(fileURLToPath(import.meta.url)),\n  \"..\",\n);\npath.join(top, \"docs\")",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:133"
+  },
+  {
+    "id": "read-15",
+    "input": "const up = join(__dirname, '..');\nexecSync(`ls ${up}/docs/tasks`)",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:134"
+  },
+  {
+    "id": "read-16",
+    "input": "join(__dirname, \"..\", \"docs\", \"tasks\")",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:135"
+  },
+  {
+    "id": "read-17",
+    "input": "path.join(\n  REPO_ROOT,\n  'docs',\n  'tasks',\n);",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:136"
+  },
+  {
+    "id": "read-18",
+    "input": "readFileSync(`docs/reference/configuration.md`, \"utf8\")",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:137"
+  },
+  {
+    "id": "read-19",
+    "input": "readFileSync(new URL(\"../CHANGELOG.md\", import.meta.url))",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:138"
+  },
+  {
+    "id": "read-20",
+    "input": "readFileSync(`${repoRoot}/docs/reference/configuration.md`, \"utf8\")",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:139"
+  },
+  {
+    "id": "read-21",
+    "input": "readFileSync(`${REPO}/CHANGELOG.md`, \"utf8\")",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:140"
+  },
+  {
+    "id": "read-22",
+    "input": "readFileSync(REPO_ROOT + \"/docs/reference/configuration.md\", \"utf8\")",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:141"
+  },
+  {
+    "id": "read-23",
+    "input": "readdirSync(join(process.cwd(), \"docs\", \"tasks\"))",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:142"
+  },
+  {
+    "id": "read-24",
+    "input": "assert.ok(existsSync(\"docs/reference/configuration.md\"));",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:143"
+  },
+  {
+    "id": "read-25",
+    "input": "const c = require(\"../docs/examples/ci/github-actions/classify-changes.js\");",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:144"
+  },
+  {
+    "id": "read-26",
+    "input": "import { classify } from \"../docs/examples/ci/github-actions/classify-changes.js\";",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:145"
+  },
+  {
+    "id": "read-27",
+    "input": "[\"grep\", \"-c\", \"task 387\", \"--\", \"CHANGELOG.md\"]",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:146"
+  },
+  {
+    "id": "read-28",
+    "input": "readdirSync(join(\"docs\", \"tasks\"))",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:147"
+  },
+  {
+    "id": "read-29",
+    "input": "execSync(\"cat docs/reference/configuration.md\")",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:148"
+  },
+  {
+    "id": "read-30",
+    "input": "readFileSync(__dirname + \"/../docs/reference/configuration.md\")",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:149"
+  },
+  {
+    "id": "read-31",
+    "input": "const top = resolve(HERE, '..');\nreadFileSync(top + '/CHANGELOG.md')",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:150"
+  },
+  {
+    "id": "read-32",
+    "input": "readFileSync(join(REPO_ROOT, \"..\", \"..\", \"docs\", \"a.md\"))",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:151"
+  },
+  {
+    "id": "read-33",
+    "input": "readFileSync(join(REPO_ROOT, \".\", \"docs\", \"a.md\"))",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:152"
+  },
+  {
+    "id": "read-34",
+    "input": "readFileSync(`${__dirname}/../docs/a.md`)",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:153"
+  },
+  {
+    "id": "read-35",
+    "input": "cat \"$(dirname \"$0\")/../../docs/a.md\"",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:155"
+  },
+  {
+    "id": "read-36",
+    "input": "cat \"$(dirname -- \"$0\")\"/../docs/a.md",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:156"
+  },
+  {
+    "id": "read-37",
+    "input": "cat \"$(cd \"$(dirname \"$0\")\" && pwd)/../../docs/a.md\"",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:157"
+  },
+  {
+    "id": "read-38",
+    "input": "cat \"$(dirname \"${BASH_SOURCE[0]}\")/../CHANGELOG.md\"",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:158"
+  },
+  {
+    "id": "read-39",
+    "input": "cat \"${0%/*}/../docs/a.md\"",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:159"
+  },
+  {
+    "id": "read-40",
+    "input": "cat \"$REPO_ROOT\"/docs/a.md",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:160"
+  },
+  {
+    "id": "read-41",
+    "input": "cat \"$HERE\"/../docs/a.md",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:161"
+  },
+  {
+    "id": "read-42",
+    "input": "cat \"$PWD/docs/a.md\"",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:162"
+  },
+  {
+    "id": "read-43",
+    "input": "cat \"$(pwd)/CHANGELOG.md\"",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:163"
+  },
+  {
+    "id": "read-44",
+    "input": "cat \"$(git rev-parse --show-toplevel)/docs/a.md\"",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:164"
+  },
+  {
+    "id": "read-45",
+    "input": "join(here, \"../docs/a.md\")",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:165"
+  },
+  {
+    "id": "read-46",
+    "input": "join(import.meta.dirname, \"..\", \"docs\", \"a.md\")",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:166"
+  },
+  {
+    "id": "read-47",
+    "input": "[\"ls-files\", \"-z\", \"--\", \"*.md\"]",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:167"
+  },
+  {
+    "id": "read-48",
+    "input": "exec(\"tool --root=docs\", done)",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:168"
+  },
+  {
+    "id": "read-49",
+    "input": "join(REPO, \"docs\", \"a.md\")",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:172"
+  },
+  {
+    "id": "read-50",
+    "input": "readdirSync(`${REPO}/docs`)",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:172"
+  },
+  {
+    "id": "read-51",
+    "input": "readFileSync(`${REPO}/CHANGELOG.md`)",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:172"
+  },
+  {
+    "id": "read-52",
+    "input": "readFileSync(REPO + \"/docs/a.md\")",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:172"
+  },
+  {
+    "id": "read-53",
+    "input": "join(ROOT, \"docs\", \"a.md\")",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:172"
+  },
+  {
+    "id": "read-54",
+    "input": "readdirSync(`${ROOT}/docs`)",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:172"
+  },
+  {
+    "id": "read-55",
+    "input": "readFileSync(`${ROOT}/CHANGELOG.md`)",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:172"
+  },
+  {
+    "id": "read-56",
+    "input": "readFileSync(ROOT + \"/docs/a.md\")",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:172"
+  },
+  {
+    "id": "read-57",
+    "input": "join(REPO_ROOT, \"docs\", \"a.md\")",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:172"
+  },
+  {
+    "id": "read-58",
+    "input": "readdirSync(`${REPO_ROOT}/docs`)",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:172"
+  },
+  {
+    "id": "read-59",
+    "input": "readFileSync(`${REPO_ROOT}/CHANGELOG.md`)",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:172"
+  },
+  {
+    "id": "read-60",
+    "input": "readFileSync(REPO_ROOT + \"/docs/a.md\")",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:172"
+  },
+  {
+    "id": "read-61",
+    "input": "join(repoRoot, \"docs\", \"a.md\")",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:172"
+  },
+  {
+    "id": "read-62",
+    "input": "readdirSync(`${repoRoot}/docs`)",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:172"
+  },
+  {
+    "id": "read-63",
+    "input": "readFileSync(`${repoRoot}/CHANGELOG.md`)",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:172"
+  },
+  {
+    "id": "read-64",
+    "input": "readFileSync(repoRoot + \"/docs/a.md\")",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:172"
+  },
+  {
+    "id": "read-65",
+    "input": "join(process.cwd(), \"docs\", \"a.md\")",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:172"
+  },
+  {
+    "id": "read-66",
+    "input": "readdirSync(`${process.cwd()}/docs`)",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:172"
+  },
+  {
+    "id": "read-67",
+    "input": "readFileSync(`${process.cwd()}/CHANGELOG.md`)",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:172"
+  },
+  {
+    "id": "read-68",
+    "input": "readFileSync(process.cwd() + \"/docs/a.md\")",
+    "direction": "legitimate",
+    "why": "asserted as read",
+    "correct": "true",
+    "spec_ref": "tests/docs-check-coverage.test.js:172"
+  },
+  {
+    "id": "not-read-1",
+    "input": "path.join(tmp, \"docs\", \"tasks\")",
+    "direction": "hostile",
+    "why": "asserted as not read",
+    "correct": "false",
+    "spec_ref": "tests/docs-check-coverage.test.js:181"
+  },
+  {
+    "id": "not-read-2",
+    "input": "path.join(root, \"docs\", \"tasks\")",
+    "direction": "hostile",
+    "why": "asserted as not read",
+    "correct": "false",
+    "spec_ref": "tests/docs-check-coverage.test.js:182"
+  },
+  {
+    "id": "not-read-3",
+    "input": "const root = makeConsumerRoot(REPO_ROOT, \"x-\");\njoin(root, \"docs\")",
+    "direction": "hostile",
+    "why": "asserted as not read",
+    "correct": "false",
+    "spec_ref": "tests/docs-check-coverage.test.js:183"
+  },
+  {
+    "id": "not-read-4",
+    "input": "const root = path.join(__dirname, \"fixtures\");\njoin(root, \"docs\")",
+    "direction": "hostile",
+    "why": "asserted as not read",
+    "correct": "false",
+    "spec_ref": "tests/docs-check-coverage.test.js:184"
+  },
+  {
+    "id": "not-read-5",
+    "input": "const root = resolve(HERE, \"../../fixtures\");\njoin(root, \"docs\")",
+    "direction": "hostile",
+    "why": "asserted as not read",
+    "correct": "false",
+    "spec_ref": "tests/docs-check-coverage.test.js:185"
+  },
+  {
+    "id": "not-read-6",
+    "input": "join(__dirname, \"fixtures\", \"docs\")",
+    "direction": "hostile",
+    "why": "asserted as not read",
+    "correct": "false",
+    "spec_ref": "tests/docs-check-coverage.test.js:186"
+  },
+  {
+    "id": "not-read-7",
+    "input": "const citation = \"docs/tasks/task.1.x.md\";",
+    "direction": "hostile",
+    "why": "asserted as not read",
+    "correct": "false",
+    "spec_ref": "tests/docs-check-coverage.test.js:187"
+  },
+  {
+    "id": "not-read-8",
+    "input": "const root = path.join(__dirname, \"fixtures\");\njoin(root, \"docs\", \"a.md\")",
+    "direction": "hostile",
+    "why": "asserted as not read",
+    "correct": "false",
+    "spec_ref": "tests/docs-check-coverage.test.js:188"
+  },
+  {
+    "id": "not-read-9",
+    "input": "new URL(\"./fixtures/docs/a.md\", import.meta.url)",
+    "direction": "hostile",
+    "why": "asserted as not read",
+    "correct": "false",
+    "spec_ref": "tests/docs-check-coverage.test.js:189"
+  },
+  {
+    "id": "not-read-10",
+    "input": "readFileSync(join(tmp, \"CHANGELOG.md\"))",
+    "direction": "hostile",
+    "why": "asserted as not read",
+    "correct": "false",
+    "spec_ref": "tests/docs-check-coverage.test.js:190"
+  },
+  {
+    "id": "not-read-11",
+    "input": "readFileSync(join(REPO_ROOT, \"package.json\"), \"utf8\")",
+    "direction": "hostile",
+    "why": "asserted as not read",
+    "correct": "false",
+    "spec_ref": "tests/docs-check-coverage.test.js:191"
+  },
+  {
+    "id": "not-read-12",
+    "input": "",
+    "direction": "hostile",
+    "why": "asserted as not read",
+    "correct": "false",
+    "spec_ref": "tests/docs-check-coverage.test.js:192"
+  },
+  {
+    "id": "not-read-13",
+    "input": "readFileSync(tmp + \"/docs/a.md\")",
+    "direction": "hostile",
+    "why": "asserted as not read",
+    "correct": "false",
+    "spec_ref": "tests/docs-check-coverage.test.js:193"
+  },
+  {
+    "id": "not-read-14",
+    "input": "readdirSync(`${tmp}/docs`)",
+    "direction": "hostile",
+    "why": "asserted as not read",
+    "correct": "false",
+    "spec_ref": "tests/docs-check-coverage.test.js:194"
+  },
+  {
+    "id": "not-read-15",
+    "input": "readFileSync(`${ROOT}/docsite/a.md`)",
+    "direction": "hostile",
+    "why": "asserted as not read",
+    "correct": "false",
+    "spec_ref": "tests/docs-check-coverage.test.js:195"
+  },
+  {
+    "id": "not-read-16",
+    "input": "const rel = join(\"docs\", \"a.md\");",
+    "direction": "hostile",
+    "why": "asserted as not read",
+    "correct": "false",
+    "spec_ref": "tests/docs-check-coverage.test.js:196"
+  },
+  {
+    "id": "not-read-17",
+    "input": "require(\"./fixtures/docs/a.js\")",
+    "direction": "hostile",
+    "why": "asserted as not read",
+    "correct": "false",
+    "spec_ref": "tests/docs-check-coverage.test.js:197"
+  },
+  {
+    "id": "not-read-18",
+    "input": "require(\"../scripts/docs.js\")",
+    "direction": "hostile",
+    "why": "asserted as not read",
+    "correct": "false",
+    "spec_ref": "tests/docs-check-coverage.test.js:198"
+  },
+  {
+    "id": "not-read-19",
+    "input": "join(REPO_ROOT, \"tests\", \"fixtures\", \"docs\")",
+    "direction": "hostile",
+    "why": "asserted as not read",
+    "correct": "false",
+    "spec_ref": "tests/docs-check-coverage.test.js:200"
+  },
+  {
+    "id": "not-read-20",
+    "input": "resolve(ROOT, tmp, \"docs\")",
+    "direction": "hostile",
+    "why": "asserted as not read",
+    "correct": "false",
+    "spec_ref": "tests/docs-check-coverage.test.js:201"
+  },
+  {
+    "id": "not-read-21",
+    "input": "readdirSync(`${__dirname}/docs`)",
+    "direction": "hostile",
+    "why": "asserted as not read",
+    "correct": "false",
+    "spec_ref": "tests/docs-check-coverage.test.js:203"
+  },
+  {
+    "id": "not-read-22",
+    "input": "cat \"$(dirname \"$0\")/docs/a.md\"",
+    "direction": "hostile",
+    "why": "asserted as not read",
+    "correct": "false",
+    "spec_ref": "tests/docs-check-coverage.test.js:204"
+  },
+  {
+    "id": "not-read-23",
+    "input": "cat \"$TMP/docs/a.md\"",
+    "direction": "hostile",
+    "why": "asserted as not read",
+    "correct": "false",
+    "spec_ref": "tests/docs-check-coverage.test.js:205"
+  },
+  {
+    "id": "not-read-24",
+    "input": "cat \"$(mktemp -d)/docs/a.md\"",
+    "direction": "hostile",
+    "why": "asserted as not read",
+    "correct": "false",
+    "spec_ref": "tests/docs-check-coverage.test.js:206"
+  }
+]
