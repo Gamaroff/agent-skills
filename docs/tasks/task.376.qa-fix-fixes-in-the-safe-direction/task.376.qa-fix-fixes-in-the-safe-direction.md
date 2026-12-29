@@ -100,12 +100,12 @@ All names below were grepped on `develop` at `7a6a97d2b`.
 - ✅ `skills/qa-task/SKILL.md` and `skills/qa-story/SKILL.md`: one clause in the shared "Identity rules —" paragraph, byte-identical.
 - ✅ Tests in `tests/identity-rule-probe.test.js`, `tests/qa-fix-structural-move.test.js` and a new `tests/qa-fix-safe-direction.test.js`.
 - ✅ `CHANGELOG.md` `[Unreleased]` entry.
+- ✅ `shared/resources/code-review-prompt.md` and its bundled copies: the refute description names history lookups (added by the fix for bug 3).
 
 ### Out of Scope
 
 - ❌ A third Step 2.6 trigger (see Target Architecture; open question 1).
 - ❌ The QA loop and refute directive's other paragraphs. Only the identity clause changes.
-- ❌ `shared/resources/code-review-prompt.md`. Its cycle-2 description says the refute pass asks for "one pair that must be the same and one that must differ", which stays true.
 - ❌ A mechanical check that a fix applied the probes. Prose rules plus a hand-run control are the evidence, as for obs #169 (task.146) and obs #167/#172 (task.148).
 
 ---
@@ -166,6 +166,7 @@ None. The changes add rules to a skill's prose. The Step 7 template gains one op
 1. ✅ `skills/qa-fix/SKILL.md`: Step 3 bullet, Step 3.5 costly-side part and identity widening, Step 7 slot.
 2. ✅ `skills/qa-task/SKILL.md`: one clause in the refute directive's identity paragraph.
 3. ✅ `skills/qa-story/SKILL.md`: the same clause, byte-identical.
+- ✅ `shared/resources/code-review-prompt.md`: the refute description names history lookups (bug 3).
 
 ### Files to Modify (Tests)
 
@@ -364,6 +365,30 @@ One low finding, waived: the restrictive-input exception covers only the input t
 
 - **TASK376-QA-7** (LOW) — carried to gate 3 `recommendations.future` (route 2b, cycle 3): the restrictive-input exception in `skills/qa-fix/SKILL.md` covers only the input the finding shows
 
+## Definition of Done - Gaps Identified
+
+**Status:** IN PROGRESS
+
+### QA Gate Status
+
+**Gate File**: `task.376.gate.3.qa-fix-fixes-in-the-safe-direction.yml`, ✅ PASS (100/100).
+
+### Missing Criteria:
+
+- [ ] Success criterion 1: it says a fix asserts "each" previously restrictive input still is; the shipped rule (`skills/qa-fix/SKILL.md:893`) has one exception, for an input the finding shows was wrongly restricted. The criterion needs an amendment approved by a named person.
+- [ ] Success criterion 6: the control-case record in `task.376.qa.1…md` has no verdict for the history-lookup rule on task.375 or task.357.
+- [ ] Success criterion 10: CI on the PR head `8e51cea3e` had not finished when it was read.
+
+### Next Steps:
+
+- [ ] Approve or refuse this ending for criterion 1: "…asserts each still does after it, except an input the finding itself shows was wrongly restricted, whose new outcome it asserts instead (Phase 1)."
+- [ ] Add the history-lookup verdict to the control-case record.
+- [ ] Re-run `/finalise` (documentation-only fixes).
+
+**Estimated Effort:** Small
+
+**Detailed Verification Log:** `task.376.dod.1.qa-fix-fixes-in-the-safe-direction.md`
+
 ## Change Log
 
 <!-- change-log-start -->
@@ -379,6 +404,7 @@ One low finding, waived: the restrictive-input exception covers only the input t
 | 2026-12-29 |         | QA gate PASS (100/100) — 2 findings | qa-task |
 | 2026-12-29 |         | QA findings fixed — 1 of 2, 1 waived, awaiting re-review (2 iterations) | qa-fix |
 | 2026-12-29 |         | QA gate PASS (100/100) — 1 finding | qa-task |
+| 2026-12-29 |         | DoD incomplete — 3 gaps identified | finalise |
 
 <!-- change-log-end -->
 

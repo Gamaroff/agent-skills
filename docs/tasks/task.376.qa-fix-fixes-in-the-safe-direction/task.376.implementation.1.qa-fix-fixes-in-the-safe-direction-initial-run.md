@@ -36,9 +36,9 @@ Add three rules to `qa-fix` that point a fix toward the safe side, and widen the
 | 1. create-branch           | ✅ Done | Branch `feature/task.376.*` exists in git                              | Branch created from develop at `3db583832`, pushed | —                    | 2026-12-29T07:40Z |
 | 2. review-task             | ✅ Done | `task.376.review.{N}.{name}.md` exists (or skip logged)                | READY TO IMPLEMENT 9/10; 2 important fixes applied | —                    | 2026-12-29T07:43Z |
 | 3. develop                 | ✅ Done | Task status == `Ready for Review`                                      | 17/17; `ci:fast` 10162 passed, 0 failed (first run hit the 30 min limit) | `.summaries/step-3-iteration-audit-1.json` | 2026-12-29T08:37Z |
-| 4. create-pr               | ⏳ Pending | PR URL; issue comment posted                                           |       | —                    |                 |
-| 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.376.qa.{N}.*.md`; `task.376.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
-| 7. finalise                | ⏳ Pending | `task.376.dod.{N}.*.md`; task `status: accepted`                       |       | —                    |                 |
+| 4. create-pr               | ✅ Done | PR URL; issue comment posted                                           | PR #1106: https://github.com/Gamaroff/agent-skills/pull/1106 | —                    | 2026-12-29T08:38Z |
+| 5–6. qa-task / qa-fix loop | ✅ Done | `task.376.qa.{N}.*.md`; `task.376.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 3 cycles; gate 3 PASS 100; PR review APPROVE | —                    | 2026-12-29T10:01Z |
+| 7. finalise                | ❌ Failed | `task.376.dod.{N}.*.md`; task `status: accepted`                       | HALT: DoD gaps (dod.1) — criteria 1 and 6 fail, criterion 10 ungraded | —                    |                 |
 | 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
@@ -78,6 +78,14 @@ Add three rules to `qa-fix` that point a fix toward the safe side, and widen the
 - Loop audit agent dispatched 08:37Z, returned in 6 s: ready-for-review, 17/17.
 - Control case found a real gap in task.375's `run-with-untracked-visible.sh` (it unstages an owner's `git add` after a killed run), reproduced; logged as observation #278, out of scope here.
 - Development completion comment posted to github issue 1085.
+- Step 4 staging scope: the work-item dir, `CHANGELOG.md`, `skills/qa-fix`, `skills/qa-story`, `skills/qa-task`, `tests`. Nothing held aside; leak check clean.
+- PR created: https://github.com/Gamaroff/agent-skills/pull/1106 (commit `e54ab3a5d`). PR body written inline, not by the summariser agent: the diff was already in context.
+- Post-PR state check run inline (one `gh pr view`, no poller agent): PR #1106 state = OPEN, mergeable. errors = 0.
+- GitHub board: in-review → stage-disabled.
+- QA cycle 1: traceability mapper skipped (no Success Criteria table). QA-start board re-assert → stage-disabled. Code review agent returned in 342 s.
+- QA Cycle 1 — changes-requested: disabled.
+- qa-fix cycle 1: fix_cycle not supplied, derived from the gate. Findings read inline and the codebase map skipped (the five findings named their lines). Criterion 1 says "each"; the shipped rule has one exception, listed as a narrowed claim on the PR, criterion text not edited.
+- Post-fix PR state check run inline: PR #1106 = OPEN.
 
 ---
 
@@ -86,12 +94,60 @@ Add three rules to `qa-fix` that point a fix toward the safe side, and widen the
 _Problems encountered and how they were resolved or escalated._
 
 - The task's line numbers were measured at `7a6a97d2b`. Sibling task.375 has since merged changes to `skills/qa-fix/SKILL.md`, so anchors are located by quoted text.
+- **Step 7 HALT, 2026-12-29T10:09Z — Definition of Done gaps** (`task.376.dod.1`):
+  - Criterion 1 says "each"; the shipped rule has one exception. Amending a criterion needs a named approval, so the run did not edit it.
+  - Criterion 6: the control-case record has no history-lookup verdict on task.375 or task.357. The record preflight said `ok`; its named items were checked by search, not paired line by line.
+  - Criterion 10: CI reading 1 was `PENDING` (`test` still running) at `8e51cea3e`.
+  - Step 8a not applied: criterion 1 cannot be closed by a commit. The tree-equivalence check was not run.
 
 ---
 
 ## QA Iteration History
 
 _Track each QA review/fix cycle._
+
+### QA Cycle 1 — 2026-12-29
+**Gate Result**: FAIL
+**Issues Found**: 5 — QA-1 (high, costly-side row), QA-2 (medium, task 345 claim), QA-3 (medium, shared refute description), QA-4 (low, task 335 claim), QA-5 (low, unscoped assertion)
+**HIGH findings**: 1
+**MEDIUM findings**: 2
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 1 of 5)
+
+#### qa-fix (5b)
+**Fixes Applied**: costly-side row excepts a wrongly-restricted input; task 323, 345 and 335 examples corrected; history lookups added to the shared refute description; two test assertions scoped.
+**Commit**: `23b2e9da1` (pushed)
+**Fast gate**: `ci:fast` on the LAN server, exit 0
+
+### QA Cycle 2 — 2026-12-29
+**Gate Result**: PASS
+**Issues Found**: 2 low (task 323 count; restrictive-input exception covers only the shown input)
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (not re-run — cycle 2)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 2 of 5)
+
+#### qa-fix (5b)
+**Fixes Applied**: task 323 history sentence (QA-6). QA-7 waived: the rule errs to the restrictive side, and widening it conflicts with success criterion 1.
+**Commit**: `28a61acdf` (pushed)
+**Fast gate**: `ci:fast` on the LAN server: 1 of 10165 failed (`task.387: a second signal during the grace period goes straight to SIGKILL`, untouched by this branch); passed 3 of 3 alone, recorded as a load flake
+**Decisions**: fix_cycle 2 (caller-supplied); findings read inline; no codebase mapping (one sentence); move: patch
+
+---
+
+### QA Cycle 3 — 2026-12-29
+**Gate Result**: PASS
+**Issues Found**: 1 low (TASK376-QA-7, waived by qa-fix); 1 advisory code-review finding, carried
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (not re-run — cycle 3)
+**PR Review**: APPROVE — task.376.pr-review.1 (3 low: PC-2 and PC-3 fixed and staged; PC-1 not fixed, a success criterion changes only with a named approval)
+**Loop exit**: Cosmetic-residue exit taken — PASS gate at cycle 3 with HIGH 0 for cycles 2 and 3; all 1 open findings are LOW and are carried to the gate's recommendations.future by id (TASK376-QA-7). This is a CLEAN exit, not a stall: nothing is blocked and nothing is being accepted over; a full qa-fix cycle for cosmetic findings is what this route exists to avoid.
+**Action**: Proceeding to 5c (PR conformance review)
 
 ---
 
@@ -100,7 +156,7 @@ _Track each QA review/fix cycle._
 **Finished**: {populated at end}
 **Final Status**: {Completed / Failed / Escalated}
 **Branch**: {populated after Step 1}
-**PR**: {populated after Step 4}
+**PR**: https://github.com/Gamaroff/agent-skills/pull/1106
 **QA Iterations**: {populated at end}
 **DoD Summary**: {populated after Step 7}
 **Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}

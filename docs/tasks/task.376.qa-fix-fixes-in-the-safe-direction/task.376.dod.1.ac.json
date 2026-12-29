@@ -1,0 +1,256 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "8e51cea3e450d188e52e7117340a1ed081b8325b",
+  "dirty_paths": [
+    "docs/tasks/task.376.qa-fix-fixes-in-the-safe-direction/task.376.gate.3.qa-fix-fixes-in-the-safe-direction.yml",
+    "docs/tasks/task.376.qa-fix-fixes-in-the-safe-direction/task.376.implementation.1.qa-fix-fixes-in-the-safe-direction-initial-run.md",
+    "docs/tasks/task.376.qa-fix-fixes-in-the-safe-direction/task.376.pr-review.1.qa-fix-fixes-in-the-safe-direction.md",
+    "docs/tasks/task.376.qa-fix-fixes-in-the-safe-direction/task.376.qa-fix-fixes-in-the-safe-direction.md"
+  ],
+  "document": "/home/gamaroff/Development/agent-skills/docs/tasks/task.376.qa-fix-fixes-in-the-safe-direction/task.376.qa-fix-fixes-in-the-safe-direction.md",
+  "result": {
+    "bytes": 11735,
+    "sha256": "6215e02661f9538bf5d2cd283e98b4728feea9c1493615299c674775380714b1",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 12,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "2b8fa67f9e88384e4ddfce60d2fcc81020707ca6249db3d77183f1cdf04e78ac",
+      "status": "FAIL",
+      "description": "Costly-side rule: every previously restrictive input stays restrictive",
+      "code_citation": "skills/qa-fix/SKILL.md:893",
+      "test_citation": "tests/qa-fix-safe-direction.test.js:63",
+      "members": [],
+      "non_member_fail": "The shipped row adds an exception to the criterion's 'each', and criterion 1 was not amended to allow it.",
+      "note": "The criterion says the fix 'asserts each still does after it'. The row says that, then adds: 'The one exception is an input the finding itself shows was wrongly restricted ... assert its new outcome instead'. criteria-drift is clean, so the criterion text is unchanged and the departure is in the deliverable. qa.2 recorded this and left the amendment to a person. The shipped behaviour is right: without the exception a false-restrictive finding cannot be fixed. The remedy is an approved amendment to criterion 1, not removal of the exception. The rest of the criterion (placement after the classifier probe, population) is met."
+    },
+    {
+      "id": "#2",
+      "text_hash": "55165b1f65a8eb505c320ffb93018cea63a33ed3face419940c36555784a4758",
+      "status": "PASS",
+      "description": "Test asserts costly direction; undecidable boundary goes to Scope the claim",
+      "code_citation": "skills/qa-fix/SKILL.md:894",
+      "test_citation": "tests/qa-fix-safe-direction.test.js:89",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Documentation criterion. Line 894 requires the test to assert the data-loss or wrongly-permissive direction even when the finding named only the other (also asserted by the test at :63). Line 895 routes an undecidable boundary to Scope the claim, with approval (Step 2a)."
+    },
+    {
+      "id": "#3",
+      "text_hash": "cd111b4997d055c39c22aad2da81b4855a0768c6598d6327a9f30915fe1a4072",
+      "status": "PASS",
+      "description": "New shared-state recovery defaults to HALT unless evidence rules out another actor",
+      "code_citation": "skills/qa-fix/SKILL.md:744",
+      "test_citation": "tests/qa-fix-safe-direction.test.js:108",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Documentation criterion. The Step 3 bullet says such a recovery defaults to a HALT that prints both sides, and the automatic arm is added only when the fix names evidence ruling out another actor."
+    },
+    {
+      "id": "#4",
+      "text_hash": "7ddbff70f1f0c43d0974f03c5dca2ca556ce0c1f82e048852a64be880c6c8724",
+      "status": "PASS",
+      "description": "FIX_SUMMARY names Recovery arms block and still renders in a shell",
+      "code_citation": "skills/qa-fix/SKILL.md:1302",
+      "test_citation": "tests/qa-fix-safe-direction.test.js:121",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The test runs the assignment under bash -e and reads the rendered line with its literal backticks. It passed in this check (25/25 across the three task test files)."
+    },
+    {
+      "id": "#5",
+      "text_hash": "c1bfddf10e304b0ef4f88dcda9e4118985a6461c72cf2d6ec47caf91942b6b69",
+      "status": "PASS",
+      "description": "Identity probe and refute directives name history lookups; should-not-merge example",
+      "code_citation": "skills/qa-fix/SKILL.md:849",
+      "test_citation": "tests/identity-rule-probe.test.js:132",
+      "members": [
+        {
+          "member": "qa-fix identity probe names git log --follow and rename/copy detection (SKILL.md:849-850)",
+          "evidence": "tests/identity-rule-probe.test.js:146",
+          "status": "PASS"
+        },
+        {
+          "member": "qa-fix should-not-merge example (SKILL.md:864-866)",
+          "evidence": "tests/identity-rule-probe.test.js:147",
+          "status": "PASS"
+        },
+        {
+          "member": "qa-task refute directive (SKILL.md:637)",
+          "evidence": "tests/identity-rule-probe.test.js:86",
+          "status": "PASS"
+        },
+        {
+          "member": "qa-story refute directive (SKILL.md:1160)",
+          "evidence": "tests/identity-rule-probe.test.js:86",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Documentation criterion: all four statements are present in the shipped text. The test does not pin the tool names in the qa-fix probe (see advisories)."
+    },
+    {
+      "id": "#6",
+      "text_hash": "6b660aad19bd5a1a1a563609f9d4c8454861ac60afbc453d11e38516204c7461",
+      "status": "FAIL",
+      "description": "QA report records each rule's verdict on chosen task, plus leave-alone",
+      "code_citation": "docs/tasks/task.376.qa-fix-fixes-in-the-safe-direction/task.376.qa.1.qa-fix-fixes-in-the-safe-direction.md:82",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "HALT on shared state: verdict on a chosen task",
+          "evidence": "docs/tasks/task.376.qa-fix-fixes-in-the-safe-direction/task.376.qa.1.qa-fix-fixes-in-the-safe-direction.md:88",
+          "status": "PASS"
+        },
+        {
+          "member": "Costly side: verdict on a chosen task",
+          "evidence": "docs/tasks/task.376.qa-fix-fixes-in-the-safe-direction/task.376.qa.1.qa-fix-fixes-in-the-safe-direction.md:89",
+          "status": "PASS"
+        },
+        {
+          "member": "History lookups: verdict on a chosen task",
+          "evidence": null,
+          "status": "FAIL"
+        },
+        {
+          "member": "Leave-alone instance where none fires",
+          "evidence": "docs/tasks/task.376.qa-fix-fixes-in-the-safe-direction/task.376.qa.1.qa-fix-fixes-in-the-safe-direction.md:90",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The task.375 row judges only HALT and the task.357 row judges only the costly side. The history-lookup rule appears only in the task.352 leave-alone row, so it has no verdict on either chosen task. Section 8 asks to say whether each rule would have fired. One added row or sentence in a QA report closes this."
+    },
+    {
+      "id": "#7",
+      "text_hash": "40e2eec9bbfc944b31e52a75427b8083821af7ad7851738df0e91727a61885fb",
+      "status": "PASS",
+      "description": "Performance not applicable: no runtime code changes",
+      "code_citation": "docs/tasks/task.376.qa-fix-fixes-in-the-safe-direction/task.376.qa-fix-fixes-in-the-safe-direction.md:206",
+      "test_citation": "NOT_APPLICABLE: task states no performance tests apply, prose and test-only change (task document line 206)",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The changed-file list holds only Markdown, gate YAML and three tests/*.test.js files, so no runtime code changed."
+    },
+    {
+      "id": "#8",
+      "text_hash": "10ea424af81583bc7b77e271664ceebb16919d107352dfc1f346b801d731fa74",
+      "status": "PASS",
+      "description": "Each new test mutation-proven red, recorded in QA report",
+      "code_citation": "docs/tasks/task.376.qa-fix-fixes-in-the-safe-direction/task.376.qa.2.qa-fix-fixes-in-the-safe-direction.md:90",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "costly-side probe sits in Step 3.5 after the classifier probe (test :53)",
+          "evidence": "docs/tasks/task.376.qa-fix-fixes-in-the-safe-direction/task.376.qa.2.qa-fix-fixes-in-the-safe-direction.md:90",
+          "status": "PASS"
+        },
+        {
+          "member": "costly-side probe names its population and three rows (test :63)",
+          "evidence": "docs/tasks/task.376.qa-fix-fixes-in-the-safe-direction/task.376.qa.2.qa-fix-fixes-in-the-safe-direction.md:91",
+          "status": "PASS"
+        },
+        {
+          "member": "undecidable boundary scoped with approval, safe-side low waived (test :89)",
+          "evidence": "docs/tasks/task.376.qa-fix-fixes-in-the-safe-direction/task.376.qa.2.qa-fix-fixes-in-the-safe-direction.md:92",
+          "status": "PASS"
+        },
+        {
+          "member": "Step 3 makes a new shared-state recovery a HALT (test :108)",
+          "evidence": "docs/tasks/task.376.qa-fix-fixes-in-the-safe-direction/task.376.qa.2.qa-fix-fixes-in-the-safe-direction.md:93",
+          "status": "PASS"
+        },
+        {
+          "member": "Step 7 summary renders the Recovery arms line (test :121)",
+          "evidence": "docs/tasks/task.376.qa-fix-fixes-in-the-safe-direction/task.376.qa.2.qa-fix-fixes-in-the-safe-direction.md:94",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The units are the five new tests in tests/qa-fix-safe-direction.test.js. tests/ is unchanged between 23b2e9da1, where the proofs ran, and the head."
+    },
+    {
+      "id": "#9",
+      "text_hash": "46f0382ea2ca8a156ecceef4dc5f89d2df0269bb9951c975fcd004c0441f0de5",
+      "status": "PASS",
+      "description": "Refute parity test still passes",
+      "code_citation": "skills/qa-task/SKILL.md:637",
+      "test_citation": "tests/identity-rule-probe.test.js:65",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Passed in this check. It runs per PR through 'tests/*.test.js' in npm test (.github/workflows/test.yml:58)."
+    },
+    {
+      "id": "#10",
+      "text_hash": "917e218f65aaef6b31f74c000beb96d380bb3fd77b70395d6a1fde970ec1fae9",
+      "status": "DEFERRED-CI",
+      "description": "CI green on PR head, including skill validation and full suite",
+      "code_citation": ".github/workflows/validate.yml:67",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Asks CI on the PR head to pass, including the 'Validate all skills' step (validate.yml:67) and the full suite (test.yml:58)."
+    },
+    {
+      "id": "#11",
+      "text_hash": "7a3c76b5a949bd7dfde2130cba9fab94148cfc9dc194af994abd3b9e9e1d73a2",
+      "status": "PASS",
+      "description": "CHANGELOG Unreleased carries an entry citing task 376",
+      "code_citation": "CHANGELOG.md:9",
+      "test_citation": "evals/shared/tests/changelog-entry-drift.test.mjs:305",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The entry under [Unreleased] is headed '(task 376)' and describes the three rules and the exception. The cited guard runs in npm test, but it checks only accepted tasks merged since the last tag, so it does not yet cover 376."
+    },
+    {
+      "id": "#12",
+      "text_hash": "3431c0d57301fa7d8e3165b6a29817e7d41c34a9b07560e3dbe1b8c101d7b8e7",
+      "status": "PASS",
+      "description": "Population probe block with each hit's disposition in QA report",
+      "code_citation": "docs/tasks/task.376.qa-fix-fixes-in-the-safe-direction/task.376.qa.1.qa-fix-fixes-in-the-safe-direction.md:126",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "identity rule hits: qa-fix, qa-task, qa-story SKILL.md",
+          "evidence": "docs/tasks/task.376.qa-fix-fixes-in-the-safe-direction/task.376.qa.1.qa-fix-fixes-in-the-safe-direction.md:128",
+          "status": "PASS"
+        },
+        {
+          "member": "identity-rule hit: shared/resources/code-review-prompt.md",
+          "evidence": "docs/tasks/task.376.qa-fix-fixes-in-the-safe-direction/task.376.qa.2.qa-fix-fixes-in-the-safe-direction.md:104",
+          "status": "PASS"
+        },
+        {
+          "member": "Step 2.6 hits: qa-fix SKILL.md and develop-pipeline-step-5-6-qa-loop.md",
+          "evidence": "docs/tasks/task.376.qa-fix-fixes-in-the-safe-direction/task.376.qa.1.qa-fix-fixes-in-the-safe-direction.md:132",
+          "status": "PASS"
+        },
+        {
+          "member": "recovery hits: qa-fix SKILL.md and the remaining files as one group",
+          "evidence": "docs/tasks/task.376.qa-fix-fixes-in-the-safe-direction/task.376.qa.1.qa-fix-fixes-in-the-safe-direction.md:134",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The record spans two reports. qa.1 covers the three task subjects, and qa.2:104-113 shows the code-review-prompt hit, marked 'Not updated' in qa.1, as updated. The other recovery hits have one shared disposition (used for resume, error or railway recovery), not one line each. This is accepted because it covers every remaining hit and gives the reason."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "#5",
+      "note": "tests/identity-rule-probe.test.js:146-151 asserts 'history-following lookup that decides two paths', the should-not-merge sentence and '(obs #255)'. None matches 'git log --follow' or 'rename or copy detection' in qa-fix's identity probe, so deleting the tool-name parenthetical at skills/qa-fix/SKILL.md:849-851 would leave the test green. This comes from reading the assertions; no mutation was run."
+    },
+    {
+      "ac_id": "#4",
+      "note": "The owed-blocks check before posting (skills/qa-fix/SKILL.md, about lines 1233-1244) does not list Recovery arms, so a summary that omits an arm looks the same as one with none. Gate 3 already carries this in recommendations.future."
+    }
+  ]
+}
