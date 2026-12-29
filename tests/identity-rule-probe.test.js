@@ -78,6 +78,8 @@ for (const rel of [TASK, STORY]) {
       block,
       /one pair that must be the same and one\s+that must differ/,
     );
+    // A history-following lookup decides identity too (task.376, obs #255).
+    assert.match(block, /history-following lookup \(git log --follow, rename/);
   });
 
   test(`${rel}: the identity entry sits outside the four-transition list`, () => {
@@ -127,6 +129,14 @@ test("qa-fix Step 3.5 probes both directions of an identity rule", () => {
     section,
     /\*\*For a fix to an identity rule, probe both directions\.\*\*/,
   );
+  // History lookups are in the population, with their should-not-merge pair
+  // (task.376, obs #255).
+  assert.match(section, /history-following lookup that decides two paths/);
+  assert.match(
+    section,
+    /should-not-merge pair is two documents that held one path/,
+  );
+  assert.match(section, /\(obs #255\)/);
   for (const row of [
     "Should merge",
     "Should not merge",

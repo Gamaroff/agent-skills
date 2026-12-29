@@ -6,6 +6,13 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Changed
 
+- **qa-fix fixes in the safe direction (task 376).** For a staleness, invalidation or permission
+  rule, or a classifier that advises an irreversible action, the fixer lists what read restrictive
+  before the fix and asserts each still does, and scopes a boundary the rule cannot decide, with
+  approval, instead of tightening it again. A new automatic recovery on shared state defaults to a
+  HALT that prints both sides, and the fix summary lists each arm under `Recovery arms:`.
+  History-following lookups (`git log --follow`, rename and copy detection, blame) are now identity
+  rules in `qa-fix` and in the refute pass of `qa-task` and `qa-story`.
 - **The docs-only CI check stops completely and says why it did not pass (task 387).** A check that
   times out, or whose engine gets `SIGTERM`, `SIGINT` or `SIGHUP`, is now sent `SIGTERM`, given 5 s,
   then killed, so a test runner that started its suite in a process group of its own ends it instead
