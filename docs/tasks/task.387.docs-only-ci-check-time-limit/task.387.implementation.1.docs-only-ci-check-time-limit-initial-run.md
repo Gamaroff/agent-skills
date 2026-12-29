@@ -3,7 +3,7 @@
 **Task**: `task.387.docs-only-ci-check-time-limit.md`
 **Run Number**: 1
 **Started**: 2026-12-28 15:23
-**Status**: In Progress
+**Status**: Completed
 **Report format**: 2
 
 ---
@@ -37,9 +37,9 @@ Stop the whole docs-only CI check at its time limit, say why a check did not pas
 | 2. review-task             | ✅ Done    | `task.387.review.{N}.{name}.md` exists (or skip logged)                | READY TO IMPLEMENT 9/10; 5 important fixed | — | 2026-12-28T13:26Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Inline; 11/12 phase items (classification goes into the QA report) | — | 2026-12-28T15:58Z |
 | 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #1105: https://github.com/Gamaroff/agent-skills/pull/1105 | — | 2026-12-28T15:59Z |
-| 5–6. qa-task / qa-fix loop | ⚠️ Needs Attention | `task.387.qa.{N}.*.md`; `task.387.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | Cycle 7 (the second granted extra): gate PASS 100/100, nothing open; 5c next | — |                 |
-| 7. finalise                | ⚠️ Needs Attention | `task.387.dod.{N}.*.md`; task `status: accepted`               | Halted twice (dod.1, dod.2), both fixed; not re-run since, see Issues Log | —                    |                 |
-| 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
+| 5–6. qa-task / qa-fix loop | ✅ Done | `task.387.qa.{N}.*.md`; `task.387.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 7 cycles (5 budgeted, 2 granted); gate 7 PASS 100/100; PR review APPROVE | — | 2026-12-29T05:54Z |
+| 7. finalise                | ✅ Done | `task.387.dod.{N}.*.md`; task `status: accepted`               | dod.3 ACCEPTED; halted twice before (dod.1, dod.2), both fixed | —                    | 2026-12-29T06:08Z |
+| 8. commit-changes          | ✅ Done | All artifacts committed and pushed                                     | Implementation report only | —                    | 2026-12-29T06:09Z |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
 >
@@ -89,6 +89,18 @@ Stop the whole docs-only CI check at its time limit, say why a check did not pas
 - GitHub board: in-review → stage-disabled
 
 ---
+
+### Step 7 — Finalise, third run (2026-12-29)
+
+- DoD summary: `task.387.dod.3.docs-only-ci-check-time-limit.md` — ACCEPTED (11/11; security probe 92 cases, 0 reproduced; re-run scope 6 re-judged, 5 carried)
+- CI reading 1: SUCCESS @ da4763b57cf7; CI reading 2: SUCCESS (tree-equivalent to 78e6f019a79a) @ fdc9adc2b999
+- Acceptance commit fdc9adc2b, carrying the 5c review report; registry ticked; 6d: CHANGELOG cites (task 387)
+- DoD body posted to PR: canonical summary issuecomment-8176302648, DoD body issuecomment-8176303081
+- issue close: #1104 comment posted (done), closed as completed, state read back CLOSED; the issue's document links already pointed at develop
+- board transition: done → already (the card was already on Done)
+- Task completed. The PR is not merged
+- DoD advisory, not a gap: the stop reaches the check's process group only; a child that starts its own session with nothing forwarding the signal would survive (read from code; `configuration.md` states the limit)
+- The AC record's carried citation for criterion 5 names QA report 1's timing; QA report 7's (median 241 s at 78e6f019a) is the one that holds
 
 ## Step 3 record — for the QA report
 
@@ -349,7 +361,8 @@ _Track each QA review/fix cycle._
 **HIGH findings**: 0
 **MEDIUM findings**: 0
 **Traceability**: skipped (no Success Criteria table)
-**PR Review**: pending — 5c not yet run
+**PR Review**: ✅ APPROVE, no findings (`task.387.pr-review.3.docs-only-ci-check-time-limit.md`, conformance lens only)
+**Carried to 6a**: `task.387.pr-review.3.docs-only-ci-check-time-limit.md`
 **Loop exit**: n/a — this exit not taken
 **Action**: Proceeding to 5c (PR conformance review)
 - Head reviewed 78e6f019a (the cycle 6 fix commit); review scoped to the files changed since gate 6
@@ -364,10 +377,18 @@ _Track each QA review/fix cycle._
 
 ## Completion
 
-**Finished**: {populated at end}
-**Final Status**: {Completed / Failed / Escalated}
+**Finished**: 2026-12-29T06:09Z
+**Final Status**: Completed
 **Branch**: feature/task.387.docs-only-ci-check-time-limit
 **PR**: https://github.com/Gamaroff/agent-skills/pull/1105
-**QA Iterations**: {populated at end}
-**DoD Summary**: {populated after Step 7}
-**Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
+**QA Iterations**: 7 (5 budgeted, 2 granted by the owner)
+**DoD Summary**: `task.387.dod.3.docs-only-ci-check-time-limit.md`
+**Tracker debt**: none
+
+### Completion Summary
+
+The docs-only CI check now stops its whole process group at its time limit or on a signal (`SIGTERM`, up to 5 s, then
+`SIGKILL`), says why it did not pass, and runs only the format check, the documentation-reading tests and the evals
+(median 241 s against a 285 s bound). QA took seven cycles, most of them on the guard that keeps the documentation-test
+list honest. The owner narrowed its promise to the sources its own test asserts. Finalise halted twice on real gaps and
+accepted on the third run. The PR is open and not merged.
