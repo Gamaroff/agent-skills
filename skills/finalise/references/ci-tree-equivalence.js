@@ -1270,6 +1270,47 @@ function killProcessGroup(pid) {
   }
 }
 
+/**
+ * How long a stopped check gets between SIGTERM and SIGKILL. Keep it longer than the 2 s that
+ * `scripts/test-tmpdir.mjs` allows its own group (`reapGroup`), so a wrapper in the check's group
+ * finishes ending its suite before the group is killed.
+ */
+const STOP_GRACE_MS = 5000;
+const STOP_POLL_MS = 50;
+
+/**
+ * Stop a running check's group: SIGTERM, up to `graceMs` for the group to empty, then SIGKILL.
+ * SIGTERM comes first because a process can forward it to a group of its own (the suite a TMPDIR
+ * wrapper started `detached`) and cannot forward SIGKILL (task.387). Resolves when the sequence has
+ * run.
+ */
+function stopProcessGroup(pid, graceMs) {
+  if (!Number.isInteger(pid) || pid <= 1 || process.platform === "win32")
+    return Promise.resolve();
+  // Signal 0 only asks. Anything but "no such group" reads as still there.
+  const signalGroup = (sig) => {
+    try {
+      process.kill(-pid, sig);
+      return true;
+    } catch (e) {
+      return e.code !== "ESRCH";
+    }
+  };
+  return new Promise((resolve) => {
+    signalGroup("SIGTERM");
+    const deadline = Date.now() + graceMs;
+    const poll = () => {
+      if (!signalGroup(0)) return resolve();
+      if (Date.now() >= deadline) {
+        killProcessGroup(pid);
+        return resolve();
+      }
+      setTimeout(poll, STOP_POLL_MS);
+    };
+    poll();
+  });
+}
+
 /** Signals a caller sends to stop the engine (`timeout`, Ctrl-C, a closed terminal). */
 const FORWARDED_SIGNALS = ["SIGTERM", "SIGINT", "SIGHUP"];
 
@@ -1278,16 +1319,24 @@ const FORWARDED_SIGNALS = ["SIGTERM", "SIGINT", "SIGHUP"];
  * short of SIGKILL. Resolves with the `spawnSync`-shaped `{ pid, status, signal, error }` the caller
  * reads, so an injected synchronous `spawn` in a test is a drop-in.
  *
- * `onSpawn`, when given, gets the child, to stop it on a condition of the caller's. What a kill cannot reach: a descendant that
- * left the process group (`setsid`, a daemon, and coreutils' `timeout`, which makes a group of its own)
- * outlives a timeout and a signal.
+ * `onSpawn`, when given, gets the child, to stop it on a condition of the caller's.
+ *
+ * A timeout and a forwarded signal stop the group with `stopProcessGroup` (SIGTERM, `graceMs`,
+ * SIGKILL), and the promise resolves only after that has run, even when the shell dies first. A
+ * second signal during the wait goes straight to SIGKILL. What this cannot reach: a descendant that
+ * left the process group (`setsid`, a daemon, coreutils' `timeout`) and does not end on a SIGTERM
+ * forwarded to it, and anything at all when the engine itself is killed with SIGKILL.
  *
  * Why not `spawnSync` (obs #94): it blocks the event loop, so a SIGTERM to the engine (e.g. from
  * `timeout 120 node ci-tree-equivalence.js …`) ran no handler — node died at once and the detached
  * group, an `npm run ci:fast` in practice, ran on beside the real gate. Here a forwarded signal
- * kills the group, then re-raises itself so the engine's own exit still says it was signalled.
+ * stops the group, then re-raises itself so the engine's own exit still says it was signalled.
  */
-function spawnCheck(file, args, { timeout, onSpawn, ...opts } = {}) {
+function spawnCheck(
+  file,
+  args,
+  { timeout, onSpawn, graceMs = STOP_GRACE_MS, ...opts } = {},
+) {
   return new Promise((resolve) => {
     let child;
     try {
@@ -1306,11 +1355,23 @@ function spawnCheck(file, args, { timeout, onSpawn, ...opts } = {}) {
       for (const [sig, fn] of handlers) process.removeListener(sig, fn);
       handlers.clear();
     };
+    // The stop sequence, once a timeout or a signal has started it; both share the one run.
+    let stopping = null;
+    const stop = () => (stopping ??= stopProcessGroup(pid, graceMs));
+    const reraise = (sig) => {
+      release();
+      process.kill(process.pid, sig);
+    };
+    let signalled = false;
     for (const sig of FORWARDED_SIGNALS) {
       const fn = () => {
-        release();
-        killProcessGroup(pid);
-        process.kill(process.pid, sig);
+        if (signalled) {
+          killProcessGroup(pid);
+          reraise(sig);
+          return;
+        }
+        signalled = true;
+        stop().then(() => reraise(sig));
       };
       handlers.set(sig, fn);
       process.on(sig, fn);
@@ -1318,7 +1379,7 @@ function spawnCheck(file, args, { timeout, onSpawn, ...opts } = {}) {
     if (timeout > 0) {
       timer = setTimeout(() => {
         timedOut = true;
-        killProcessGroup(pid);
+        stop();
       }, timeout);
     }
     child.on("error", (error) => {
@@ -1326,13 +1387,19 @@ function spawnCheck(file, args, { timeout, onSpawn, ...opts } = {}) {
       resolve({ pid, status: null, signal: null, error });
     });
     child.on("exit", (status, signal) => {
-      release();
-      const error = timedOut
-        ? Object.assign(new Error("checkCommand timed out"), {
-            code: "ETIMEDOUT",
-          })
-        : undefined;
-      resolve({ pid, status, signal, error });
+      // The shell is often the first to die: hold the answer, and the signal handlers, until the
+      // group it led has been stopped.
+      const finish = () => {
+        release();
+        const error = timedOut
+          ? Object.assign(new Error("checkCommand timed out"), {
+              code: "ETIMEDOUT",
+            })
+          : undefined;
+        resolve({ pid, status, signal, error });
+      };
+      if (stopping) stopping.then(finish);
+      else finish();
     });
   });
 }
@@ -1365,6 +1432,17 @@ function dirtyNonDocsPaths(exec, root, patterns) {
     }
   }
   return dirty.filter((f) => !isDocsPath(f, patterns));
+}
+
+/**
+ * Why the answer is not `tree-equivalent`, as one stderr line. The call sites read `greenSha` alone
+ * from stdout and keep stderr in a log, so without this line a check that timed out reads there as a
+ * failing test (task.387).
+ */
+function sayWhy(stderr, { reason, detail }) {
+  if (reason === REASONS.TREE_EQUIVALENT) return;
+  const oneLine = String(detail).replace(/\s*[\r\n]\s*/g, " ");
+  stderr.write(`ci-tree-equivalence: ${reason}: ${oneLine}\n`);
 }
 
 /**
@@ -1511,6 +1589,7 @@ async function run({
       }
     }
     exitCode = exitCodeFor(result.reason);
+    sayWhy(stderr, result);
     if (args.json) {
       // `changed` is capped: a huge delta made the record larger than a pipe buffer (CR3-7).
       stdout.write(
@@ -1542,6 +1621,7 @@ async function run({
       detail: `unexpected failure: ${message}`,
       reads: { diffs: 0, rollups: 0 },
     };
+    sayWhy(stderr, result);
     stdout.write(
       argv.includes("--json")
         ? `${JSON.stringify({ checkExit: null, ...result })}\n`
@@ -1764,6 +1844,7 @@ module.exports = {
   topLevelKeys,
   spawnCheck,
   killProcessGroup,
+  STOP_GRACE_MS,
   settle,
   DEFAULT_CHECK_TIMEOUT_SECONDS,
   DEFAULT_SETTLE_SECONDS,

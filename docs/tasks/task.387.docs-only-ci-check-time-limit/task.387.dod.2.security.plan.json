@@ -1,0 +1,12 @@
+[
+  {
+    "argv": [
+      "--sink",
+      "git-name",
+      "--entry",
+      "tests/lib/docs-reads.js#readsDocsInSource"
+    ],
+    "cases_file": "task.387.dod.2.security.cases.json",
+    "cases_sha256": "d62e0cf4fd7d9806737c75a2c4b5e4b9401e26b216e66c41b4a8444e2a88ee65"
+  }
+]

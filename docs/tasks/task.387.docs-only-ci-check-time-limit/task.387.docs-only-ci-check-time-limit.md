@@ -5,18 +5,21 @@ type: task
 description: "The docs-only CI check in this repository cannot finish within its limit, and a test suite it starts keeps running after the engine kills it; stop the whole check and narrow it to what reads documentation."
 tags: [develop-next, finalise, ci, observation]
 category: infrastructure
-status: planned
+status: accepted
 priority: Medium
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-29
+completed_date: 2026-12-29
 assignee:
 estimated_effort_hours: 8
 github_issue: 1104
+pr_number: 1105
 ---
 
 # Technical Task: The docs-only CI check fits its time limit and stops at it
 
-**Status:** Planned
+**Status:** Accepted
+**Review**: ✅ All review recommendations from `task.387.review.1.docs-only-ci-check-time-limit.md` implemented 2026-12-28
 
 **GitHub Issue**: [#1104](https://github.com/Gamaroff/agent-skills/issues/1104)
 
@@ -64,20 +67,24 @@ Fix two faults in the docs-only CI shortcut (`ci-tree-equivalence.js` with `ci.d
 
 ### Which tests read documentation
 
-Not yet classified. Two measurements bound the set, out of 379 test files (`git ls-files '*.test.js' '*.test.mjs' '*.test.sh' | grep -v '/references/' | wc -l`):
+Not yet classified. Two measurements give a starting set, out of 379 test files (`git ls-files '*.test.js' '*.test.mjs' '*.test.sh' | grep -v '/references/' | wc -l`). Neither is an upper bound:
 
 - **182** name `docs/` or `CHANGELOG` anywhere, many of them fixtures: `git grep -lE "docs/|['\"]docs['\"]|CHANGELOG" -- '*.test.js' '*.test.mjs' '*.test.sh' ':!*/references/*' | wc -l`
 - **44** join the repository root to `docs` or `CHANGELOG.md`, which misses other spellings: `git grep -lE "(join|resolve)\((ROOT|REPO|REPO_ROOT|repoRoot|root)\b[^)]*['\"](docs|CHANGELOG\.md)" -- '*.test.js' '*.test.mjs' ':!*/references/*' | wc -l`
+
+Both greps miss a test that reaches a document without naming `docs`. `shared/resources/tests/open-coverage.test.mjs:561` reads the review reports under `docs/` through `git ls-files "*pr-review.*.md"` and matches neither. So the classification also covers every test that lists tracked files (`git grep -lE 'ls-files|git grep' -- '*.test.*'`).
+
+**The task-registry drift test is not in `eval:all`.** `evals/shared/tests/*.test.mjs` (drift, numbering and corpus tests that read `docs/`) runs under `npm test` through `test:suite`; `eval:all` runs eval scenarios only. The comment above `checkCommand` (`skills-config.yaml:61`) and `docs/reference/configuration.md:466-469` both say otherwise. Once `npm test` leaves the check, those tests must be in `test:docs`, and both sentences corrected.
 
 ### Target Architecture
 
 - On timeout or forwarded signal the engine sends `SIGTERM` to the group, waits a grace period longer than the wrapper's own 2 s reap (5 s), then sends `SIGKILL`.
 - Every answer other than `tree-equivalent` writes `reason: detail` as one line on stderr, and the poll passes it on.
-- This repository's `checkCommand` runs the format check, a new `test:docs` script and `eval:all`. `test:docs` holds the tests that read the repository's own `docs/` or `CHANGELOG.md`, and a guard test fails when such a test is missing from it.
+- This repository's `checkCommand` runs the format check, a new `test:docs` script and `eval:all`. `test:docs` holds the tests that read the repository's own `docs/` or `CHANGELOG.md`, and a guard test fails when a test it detects as reading them is missing from it.
 
 ### Important Clarifications
 
-- **What the guard answers.** It reads test source, so it answers honest mistakes (a new test that reads `docs/` and is not listed). It does not answer a test written to hide its read, or one that reads `docs/` only through a script it runs.
+- **What the guard answers.** It reads test source, so it answers honest mistakes: a new test that reads `docs/` in one of the spellings in the guard's own test "the detectors see each spelling, and not a fixture's" and is not in `test:docs`. The detector (`tests/lib/docs-reads.js`) promises those samples and nothing else. A test that reads them any other way, among them one written to hide its read or one that reads through a script it runs, may go unseen and is added to the guard's hand list. (Narrowed 2026-12-28 and again 2026-12-29, both approved at a QA loop-limit escalation.)
 - **What stays unfixed.** A suite that ignores `SIGTERM`, and an engine that is itself killed with `SIGKILL`, can still leave processes.
 
 ---
@@ -90,6 +97,7 @@ Not yet classified. Two measurements bound the set, out of 379 test files (`git 
 ✅ The engine's one-line reason, and the poll passing it on
 ✅ `test:docs`, its guard, and this repository's `checkCommand`
 ✅ The sentences about the kill in `docs/reference/configuration.md` and the three `SKILL.md` files
+✅ The sentences that describe this repository's `checkCommand` (`skills-config.yaml`, `docs/reference/configuration.md`)
 
 ### Out of Scope
 
@@ -116,9 +124,9 @@ None. A check that ignores `SIGTERM` now takes up to 5 s longer to be stopped.
 
 **Files**: `shared/resources/ci-tree-equivalence.js`, `shared/resources/tests/ci-tree-equivalence.test.mjs`
 
-- [ ] Write the failing test first: a check whose work runs in a second process group that forwards `SIGTERM` must leave nothing running after a timeout
-- [ ] Replace the single `SIGKILL` with `SIGTERM`, a grace period, then `SIGKILL`, on timeout and on a forwarded signal
-- [ ] Resolve only after the sequence has run, even when the shell exits during the grace period
+- [x] Write the failing test first: a check whose work runs in a second process group that forwards `SIGTERM` must leave nothing running after a timeout
+- [x] Replace the single `SIGKILL` with `SIGTERM`, a grace period, then `SIGKILL`, on timeout and on a forwarded signal
+- [x] Resolve only after the sequence has run, even when the shell exits during the grace period
 
 **Dependencies**: none
 
@@ -128,9 +136,9 @@ None. A check that ignores `SIGTERM` now takes up to 5 s longer to be stopped.
 
 **Files**: `shared/resources/ci-tree-equivalence.js`, `shared/resources/finalise-ci-poll.sh`
 
-- [ ] Write `reason: detail` to stderr for every answer other than `tree-equivalent`
-- [ ] Make the poll keep that line when it latches `check-failed`
-- [ ] Correct the sentences about the kill in `docs/reference/configuration.md` and in the `develop-next`, `develop-batch` and `finalise` `SKILL.md` files
+- [x] Write `reason: detail` to stderr for every answer other than `tree-equivalent`
+- [x] Make the poll keep that line when it latches `check-failed`
+- [x] Correct the sentences about the kill in `docs/reference/configuration.md` and in the `develop-next`, `develop-batch` and `finalise` `SKILL.md` files
 
 **Dependencies**: Phase 1 (the corrected sentences describe it)
 
@@ -140,10 +148,12 @@ None. A check that ignores `SIGTERM` now takes up to 5 s longer to be stopped.
 
 **Files**: `package.json`, `skills-config.yaml`, a new guard under `tests/`
 
-- [ ] Classify every candidate test file, each with the line that shows it reads the repository's `docs/` or `CHANGELOG.md`, or why it does not; record the classification in the QA report
-- [ ] Add `test:docs` and the guard test
-- [ ] Point `checkCommand` at the format check, `test:docs` and `eval:all`
-- [ ] Time it five times and record the runs
+- [x] Classify every candidate test file, each with the line that shows it reads the repository's `docs/` or `CHANGELOG.md`, or why it does not; record the classification in the QA report
+- [x] Cross-check the classification by running the tests in a scratch clone with `docs/` and `CHANGELOG.md` removed: every file that fails there is in `test:docs` or has a stated reason
+- [x] Add `test:docs` and the guard test
+- [x] Point `checkCommand` at the format check, `test:docs` and `eval:all`
+- [x] Correct the comment above `checkCommand` and the passage in `docs/reference/configuration.md` that quotes it
+- [x] Time it five times and record the runs
 
 **Dependencies**: none (independent of Phases 1 and 2)
 
@@ -162,6 +172,8 @@ None. A check that ignores `SIGTERM` now takes up to 5 s longer to be stopped.
 
 5. ✅ `shared/resources/tests/ci-tree-equivalence.test.mjs`
 6. ✅ `tests/docs-check-coverage.test.js` (new) - the guard
+   `tests/lib/docs-reads.js` (new) - the guard's detector, importable so it can be probed
+   `evals/shared/tests/finalise-6c-head-read.test.mjs` - the reading shows the poll's reason line
 
 ### Documentation
 
@@ -177,18 +189,22 @@ Bundled `references/` copies are regenerated with `npm run bundle`.
 
 ### Unit Tests
 
-- [ ] A timed-out check with a second process group leaves nothing running, and no `agent-skills-test-*` directory when it ran through the wrapper
-- [ ] A check that ignores `SIGTERM` in the engine's own group is still stopped (only this test fails if the `SIGKILL` step is removed)
-- [ ] An external `SIGTERM` or `SIGINT` to the engine stops the second group too
-- [ ] The existing timeout and signal tests stay green (`SEC-1`, `SEC-1b`, `CR2-7`)
-- [ ] A timeout writes a stderr line that names the timeout
-- [ ] The guard fails when a listed test is removed from `test:docs`, and has a floor so an empty scan cannot pass
+- [x] A timed-out check with a second process group leaves nothing running, and no `agent-skills-test-*` directory when it ran through the wrapper
+- [x] A check that ignores `SIGTERM` in the engine's own group is still stopped (only this test fails if the `SIGKILL` step is removed)
+- [x] An external `SIGTERM` or `SIGINT` to the engine stops the second group too
+- [x] The existing timeout and signal tests stay green (`SEC-1`, `SEC-1b`, `CR2-7`)
+- [x] A timeout writes a stderr line that names the timeout
+- [x] A poll that latches `check-failed` prints the engine's `detail` to stderr, and its result line is unchanged
+- [x] The guard fails when a listed test is removed from `test:docs`, and has a floor so an empty scan cannot pass
+- [x] `finalise-rerun-at-head`'s tests stay green (the second user of `spawnCheck`)
+
+The new stop-sequence tests run the real `spawnCheck`: `SEC-1` injects a synchronous spawn and so never reaches it.
 
 Every test that creates a temporary directory removes it with `t.after`.
 
 ### Mutation checks
 
-Restore the single `SIGKILL`; remove the `SIGKILL` step; remove the reason line; drop one file from `test:docs`. Each must turn a named test red.
+Restore the single `SIGKILL`; remove the `SIGKILL` step; remove the reason line; remove the poll's print; drop one file from `test:docs`. Each must turn a named test red.
 
 ---
 
@@ -196,26 +212,26 @@ Restore the single `SIGKILL`; remove the `SIGKILL` step; remove the reason line;
 
 ### Functional
 
-- [ ] After a timeout, no process started by the check is running, including a suite started through `scripts/test-tmpdir.mjs`
-- [ ] After an external `SIGTERM` or `SIGINT` to the engine, the same holds
-- [ ] A check that does not pass writes its reason and detail to stderr, and the `/finalise` poll shows that line
-- [ ] `test:docs` contains every test the guard classifies as reading the repository's `docs/` or `CHANGELOG.md`
+- [x] After a timeout, no process the check started that ends on `SIGTERM`, or that shares the engine's process group, is running, including a suite started through `scripts/test-tmpdir.mjs`
+- [x] After an external `SIGTERM` or `SIGINT` to the engine, the same holds
+- [x] A check that does not pass writes its reason and detail to stderr, and the `/finalise` poll shows that line
+- [x] `test:docs` contains every test the guard classifies as reading the repository's `docs/` or `CHANGELOG.md`
 
 ### Performance
 
-- [ ] The new `checkCommand` takes at most 285 s, half the limit: the median of five runs on the maintainer's laptop, `uptime` beside each, outliers reported; the runs are recorded in the QA report
+- [x] The new `checkCommand` takes at most 285 s, half the limit: the median of five runs on the maintainer's laptop, `uptime` beside each, outliers reported; the runs are recorded in the QA report
 
 ### Code Quality
 
-- [ ] `npm run ci` passes
-- [ ] `npm run bundle:check` passes
-- [ ] `npm run validate -- skills/develop-next/`, `skills/develop-batch/` and `skills/finalise/` pass
-- [ ] Each mutation in the Testing Strategy turns a test red, recorded in the QA report
+- [x] `npm run ci` passes
+- [x] `npm run bundle:check` passes
+- [x] `npm run validate -- skills/develop-next/`, `skills/develop-batch/` and `skills/finalise/` pass
+- [x] Each mutation in the Testing Strategy turns a test red, recorded in the QA report
 
 ### Migration
 
-- [ ] `CHANGELOG.md` updated under `[Unreleased]`
-- [ ] `docs/reference/configuration.md` states what the kill does and does not reach
+- [x] `CHANGELOG.md` updated under `[Unreleased]`
+- [x] `docs/reference/configuration.md` states what the kill does and does not reach, and that stopping can add up to 5 s after `checkTimeoutSeconds`
 
 ---
 
@@ -266,12 +282,87 @@ A test missing from `test:docs` is added to it and to the guard's cases.
 
 ---
 
+## Implementation Summary
+
+**Completed**: 2026-12-28
+
+- **Stop.** A timeout or a forwarded signal now sends `SIGTERM` to the check's group, waits up to 5 s, then sends `SIGKILL`. The answer is held until that has run.
+- **Reason.** Every answer but `tree-equivalent` writes one stderr line; the `/finalise` poll passes it on for `check-failed`.
+- **Check.** `checkCommand` runs the format check, `test:docs` (69 test files) and `eval:all`. `tests/docs-check-coverage.test.js` holds the set.
+- **Left out of `test:docs`.** `tests/test-colab-runner.test.js` and `tests/test-remote-runner.test.js` use git only to list ignored paths, so a documentation edit cannot change their result. The first alone takes 436 s.
+
+**Testing results.** `npm run ci` passed on the LAN server (10155 passed, 0 failed, 3 skipped). The new check passed five times on the laptop: median 237 s. Timings, classification and mutations are in the implementation report.
+
+**Deferred work.** `finalise-rerun-at-head.js` still ends a check whose output outgrows its limit with an immediate `SIGKILL`, so a second process group would survive that path. It is outside this task.
+
+---
+
+## QA Testing Results
+
+**QA Status**: PASS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-29
+**Quality Score**: 100/100
+**Gate Decision**: PASS
+
+### QA Report
+
+- **Full Report**: [task.387.qa.7.docs-only-ci-check-time-limit.md](./task.387.qa.7.docs-only-ci-check-time-limit.md)
+- **Gate File**: [task.387.gate.7.docs-only-ci-check-time-limit.yml](./task.387.gate.7.docs-only-ci-check-time-limit.yml)
+
+### Test Coverage Summary
+
+- **Tests Executed**: CI `test` job green on `78e6f019a`: 10158 of 10160 passed, 0 failed, 2 skipped
+- **Phases Verified**: 3/3
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+
+Every criterion is met; the check's median time is 241 s against 285 s. The docs-read detector now promises only the samples of its guard's own test, and all 92 hold. This was the second extra gate the owner granted.
+
+---
+
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+**Gate File**: `task.387.gate.7.docs-only-ci-check-time-limit.yml` — PASS (100/100). PR review: APPROVE.
+
+- ✅ **Success criteria:** 11 of 11
+- ✅ **Tests and CI:** all six checks green on `da4763b57`; 92 security probes held
+- ✅ **Documentation:** `CHANGELOG.md`, `docs/reference/configuration.md` and three `SKILL.md` files
+- ✅ **Security:** passed; compliance does not apply
+
+**Known limits, approved by the owner:** the guard promises only the sources its own test asserts. The stop reaches the
+check's process group, not a process that leaves it.
+
+Earlier runs found two gaps, both closed before this one (`dod.1`, `dod.2`).
+
+**Detailed Verification Log:** `task.387.dod.3.docs-only-ci-check-time-limit.md`
 <!-- change-log-start -->
 ## Change Log
 
-| Date       | Version | Description                              | Author      |
-| ---------- | ------- | ---------------------------------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-28 | 1.0     | Initial draft — cut from observation #267 | create-task |
+| 2026-12-28 | 1.1     | Review passed (9/10): classification widened, drift-test claim corrected, criterion 1 bounded, poll test added | review-task |
+| 2026-12-28 |         | Status → ready-for-development           | review-task |
+| 2026-12-28 |         | Implemented — 12 files, 14 tests         | develop     |
+| 2026-12-28 |         | QA gate PASS (100/100) — 0 findings      | qa-task     |
+| 2026-12-28 |  | DoD incomplete — 1 gap identified | finalise |
+| 2026-12-28 |  | QA gate CONCERNS (90/100) — 3 findings | qa-task |
+| 2026-12-28 |  | QA findings fixed — 3 findings and the sayWhy cleanup, cycle 2 | qa-fix |
+| 2026-12-28 |  | QA gate PASS (100/100) — 0 findings, cycle 3 | qa-task |
+| 2026-12-28 |  | QA gate CONCERNS (70/100) — 5 findings, cycle 4 | qa-task |
+| 2026-12-28 |  | DoD incomplete — 1 gap identified (run 2) | finalise |
+| 2026-12-28 |  | QA findings fixed — 4 code findings in the docs-read detector and its guard, cycle 4 | qa-fix |
+| 2026-12-28 |  | QA gate CONCERNS (80/100) — 3 findings, cycle 5 | qa-task |
+| 2026-12-28 |  | QA findings resolved — the guard's promise narrowed to the forms it sees (bugs 3 to 5), duplicate sample removed, cycle 5 | qa-fix |
+| 2026-12-28 |  | QA gate CONCERNS (80/100) — 5 findings, cycle 6 | qa-task |
+| 2026-12-29 |  | QA findings resolved — the guard now promises only its own samples (bugs 6, 7 and three low findings), cycle 6 | qa-fix |
+| 2026-12-29 |  | QA gate PASS (100/100) — 0 findings, cycle 7 | qa-task |
+| 2026-12-29 | 1.2 | DoD passed — accepted (PR #1105) | finalise |
 <!-- change-log-end -->
 
 ---
@@ -279,17 +370,17 @@ A test missing from `test:docs` is added to it and to the guard's cases.
 ## Progress Tracking
 
 ### Phase 1: Stop the whole check
-- [ ] Failing test
-- [ ] Stop sequence
+- [x] Failing test
+- [x] Stop sequence
 
 ### Phase 2: Say why
-- [ ] Reason line and poll
-- [ ] Corrected sentences
+- [x] Reason line and poll
+- [x] Corrected sentences
 
 ### Phase 3: A check that fits
-- [ ] Classification
-- [ ] `test:docs`, guard, config
-- [ ] Timing
+- [x] Classification
+- [x] `test:docs`, guard, config
+- [x] Timing
 
 ---
 

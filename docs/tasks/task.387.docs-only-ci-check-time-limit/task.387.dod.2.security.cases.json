@@ -1,0 +1,218 @@
+[
+  {
+    "id": "rootish-join",
+    "input": "path.join(REPO_ROOT, \"docs\", \"tasks\")",
+    "direction": "legitimate",
+    "why": "reads the repository's docs",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:4"
+  },
+  {
+    "id": "dirname-up",
+    "input": "join(__dirname, \"..\", \"docs\", \"tasks\")",
+    "direction": "legitimate",
+    "why": "reads the repository's docs",
+    "correct": "true",
+    "spec_ref": "docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.docs-only-ci-check-time-limit.md:82"
+  },
+  {
+    "id": "rootish-changelog",
+    "input": "readFileSync(join(ROOT, \"CHANGELOG.md\"))",
+    "direction": "legitimate",
+    "why": "reads CHANGELOG.md",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:4"
+  },
+  {
+    "id": "wrapped-single-quote",
+    "input": "path.join(\n  REPO_ROOT,\n  'docs',\n  'tasks',\n);",
+    "direction": "legitimate",
+    "why": "direct spelling, wrapped over lines",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:10"
+  },
+  {
+    "id": "backtick-read",
+    "input": "readFileSync(`docs/reference/configuration.md`, \"utf8\")",
+    "direction": "legitimate",
+    "why": "direct spelling in a template literal",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:10"
+  },
+  {
+    "id": "cwd-changelog",
+    "input": "readFileSync(\"CHANGELOG.md\", \"utf8\")",
+    "direction": "legitimate",
+    "why": "path written in the test",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:10"
+  },
+  {
+    "id": "url-changelog",
+    "input": "readFileSync(new URL(\"../CHANGELOG.md\", import.meta.url))",
+    "direction": "legitimate",
+    "why": "path written in the test",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:10"
+  },
+  {
+    "id": "bound-root",
+    "input": "const repo = resolve(HERE, \"../..\");\njoin(repo, \"docs\", \"a.md\")",
+    "direction": "legitimate",
+    "why": "root bound to the test's location by steps up",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:42"
+  },
+  {
+    "id": "template-reporoot",
+    "input": "readFileSync(`${repoRoot}/docs/reference/configuration.md`, \"utf8\")",
+    "direction": "legitimate",
+    "why": "repoRoot names the repository root whatever binds it",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:16"
+  },
+  {
+    "id": "template-repo",
+    "input": "readFileSync(`${REPO}/CHANGELOG.md`, \"utf8\")",
+    "direction": "legitimate",
+    "why": "REPO names the repository root whatever binds it",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:16"
+  },
+  {
+    "id": "concat-rootish",
+    "input": "readFileSync(REPO_ROOT + \"/docs/reference/configuration.md\", \"utf8\")",
+    "direction": "legitimate",
+    "why": "one-step path written in the test",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:10"
+  },
+  {
+    "id": "process-cwd-join",
+    "input": "readdirSync(join(process.cwd(), \"docs\", \"tasks\"))",
+    "direction": "legitimate",
+    "why": "an honest new test reading docs/ from the repository root",
+    "correct": "true",
+    "spec_ref": "docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.docs-only-ci-check-time-limit.md:86"
+  },
+  {
+    "id": "exists-check",
+    "input": "assert.ok(existsSync(\"docs/reference/configuration.md\"));",
+    "direction": "legitimate",
+    "why": "a docs-only commit can change the result",
+    "correct": "true",
+    "spec_ref": "docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.docs-only-ci-check-time-limit.md:86"
+  },
+  {
+    "id": "require-docs-module",
+    "input": "const c = require(\"../docs/examples/ci/github-actions/classify-changes.js\");",
+    "direction": "legitimate",
+    "why": "loads a file under docs/ by a path written in the test",
+    "correct": "true",
+    "spec_ref": "docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.docs-only-ci-check-time-limit.md:82"
+  },
+  {
+    "id": "import-docs-module",
+    "input": "import { classify } from \"../docs/examples/ci/github-actions/classify-changes.js\";",
+    "direction": "legitimate",
+    "why": "loads a file under docs/ by a path written in the test",
+    "correct": "true",
+    "spec_ref": "docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.docs-only-ci-check-time-limit.md:82"
+  },
+  {
+    "id": "git-grep-changelog",
+    "input": "execFileSync(\"git\", [\"grep\", \"-c\", \"task 387\", \"--\", \"CHANGELOG.md\"])",
+    "direction": "legitimate",
+    "why": "reads CHANGELOG.md by a path written in the test",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:10"
+  },
+  {
+    "id": "ls-files-docs",
+    "input": "execFileSync(\"git\", [\"ls-files\", \"-z\", \"--\", \"docs/**/*.md\"])",
+    "direction": "legitimate",
+    "why": "lists the repository's documents",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:10"
+  },
+  {
+    "id": "tmp-join",
+    "input": "path.join(tmp, \"docs\", \"tasks\")",
+    "direction": "hostile",
+    "why": "temporary tree",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:4"
+  },
+  {
+    "id": "root-unbound",
+    "input": "path.join(root, \"docs\", \"tasks\")",
+    "direction": "hostile",
+    "why": "root not bound to the test's location",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:42"
+  },
+  {
+    "id": "root-fixture",
+    "input": "const root = makeConsumerRoot(REPO_ROOT, \"x-\");\njoin(root, \"docs\")",
+    "direction": "hostile",
+    "why": "fixture root",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:42"
+  },
+  {
+    "id": "fixture-under-dirname",
+    "input": "const root = path.join(__dirname, \"fixtures\");\njoin(root, \"docs\", \"a.md\")",
+    "direction": "hostile",
+    "why": "fixture directory, not steps up",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:42"
+  },
+  {
+    "id": "fixture-chain",
+    "input": "join(__dirname, \"fixtures\", \"docs\")",
+    "direction": "hostile",
+    "why": "a fixture's docs folder",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:4"
+  },
+  {
+    "id": "fixture-url",
+    "input": "new URL(\"./fixtures/docs/a.md\", import.meta.url)",
+    "direction": "hostile",
+    "why": "a fixture document",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:4"
+  },
+  {
+    "id": "fixture-tmp-read",
+    "input": "readFileSync(join(tmp, \"CHANGELOG.md\"))",
+    "direction": "hostile",
+    "why": "changelog in a temporary tree",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:4"
+  },
+  {
+    "id": "citation-string",
+    "input": "const citation = \"docs/tasks/task.1.x.md\";",
+    "direction": "hostile",
+    "why": "a string that is never read",
+    "correct": "false",
+    "spec_ref": "tests/docs-check-coverage.test.js:129"
+  },
+  {
+    "id": "other-file",
+    "input": "readFileSync(join(REPO_ROOT, \"package.json\"), \"utf8\")",
+    "direction": "hostile",
+    "why": "reads neither docs/ nor CHANGELOG.md",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:4"
+  },
+  {
+    "id": "empty",
+    "input": "",
+    "direction": "hostile",
+    "why": "reads nothing",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:4"
+  }
+]

@@ -1704,9 +1704,10 @@ Bash tool's `run_in_background`), never in the foreground and never under `timeo
 last line, `CI_ROLLUP=… CI_TREE_EQ=…`, on the completion notification. The check's own output goes
 to `.claude/state/ci-tree-eq.log`, so the notification stays readable. The cheaper alternative is
 to re-sample the head's rollup once more first and run the block only if it is still
-`PENDING`/`NONE`. A killed engine now takes the check's whole process group with it, so a
-foreground call no longer leaves the suite running beside the real gate (obs #94) — but it still
-loses the answer, which is why the block is the background form. **The block marks and clears its
+`PENDING`/`NONE`. An engine ended by `SIGTERM` or `SIGINT` stops the check before it exits, so a
+foreground call ended that way no longer leaves the suite running beside the real gate (obs #94);
+one ended by `SIGKILL` cannot. Either way the answer is lost, which is why the block is the
+background form. **The block marks and clears its
 own wait** (`set-waiting-on.sh "step-6 tree-equivalence check"`), as the probe-plan block does, so
 inside a `/develop-*` pipeline the yielded turn is not re-prompted as a stall; standalone there is
 no lock and both calls are silent no-ops:
@@ -2708,6 +2709,9 @@ standalone.
      CI_TREE_EQ_2=${CI_TREE_EQ_FIELD#TREE_EQ=}
      # The wait is over — clear the mark before anything below can HALT (task.124).
      bash .agents/skills/finalise/references/set-waiting-on.sh --clear
+     # Why the docs-only check did not pass, when the poll latched it (task.387): the poll writes
+     # that to its log, which nothing else reads on a clean turn.
+     grep '^ci-tree-equivalence: ' .claude/state/finalise-ci-poll.log 2>/dev/null || true
      # CI_HEAD_READ is the head the poll SAMPLED from the PR, so this catches a push that landed
      # mid-poll ("unknown" when the poll could not read it — a HALT, not a pass).
      [ "${CI_HEAD_READ:0:12}" = "${CI_HEAD_2:0:12}" ] \

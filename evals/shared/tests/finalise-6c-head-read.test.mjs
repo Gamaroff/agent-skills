@@ -351,10 +351,12 @@ function readerBlock() {
     .join("\n");
 }
 
-function runReader(t, { head2, merged, result, boundHead = "" }) {
+function runReader(t, { head2, merged, result, boundHead = "", pollLog }) {
   const root = makeConsumerRoot(REPO_ROOT, "finalise-6c-reader-");
   const state = path.join(root, ".claude", "state");
   spawnSync("mkdir", ["-p", state]);
+  if (pollLog)
+    writeFileSync(path.join(state, "finalise-ci-poll.log"), `${pollLog}\n`);
   writeFileSync(path.join(state, "finalise-ci-head-2.txt"), `${head2}\n`);
   if (merged)
     writeFileSync(path.join(state, "finalise-ci-merged.txt"), `${merged}\n`);
@@ -371,6 +373,18 @@ function runReader(t, { head2, merged, result, boundHead = "" }) {
 }
 
 const MERGE_C = "c".repeat(40);
+
+test("6c reader: the docs-only check's reason, which the poll wrote to its log, is shown with the reading", (t) => {
+  const why =
+    "ci-tree-equivalence: check-failed: ci.docsOnly.checkCommand timed out after 570s";
+  const r = runReader(t, {
+    head2: PUSHED,
+    result: `PENDING ${PUSHED} 3 1500s TREE_EQ=`,
+    pollLog: `ci-tree-equivalence off: not this line\n${why}`,
+  });
+  assert.ok(r.stdout.split("\n").includes(why), r.stdout + r.stderr);
+  assert.doesNotMatch(r.stdout, /not this line/);
+});
 
 test("6c reader, merged: the record names the merge commit and says the acceptance commit was not gated", (t) => {
   // The shell may still carry the acceptance head; the merged record decides which head was polled.

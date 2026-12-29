@@ -28,16 +28,16 @@ The probe sees only the outer group. That is enough for a suite that honours `SI
 ## Phase 2: Say why
 
 - In `run`, after `result` is final and `reason` is not `tree-equivalent`, write `ci-tree-equivalence: <reason>: <detail>` to `stderr`. With `--json`, stdout is unchanged.
-- `shared/resources/finalise-ci-poll.sh`, `tree_equivalent`: it runs the engine with `2>/dev/null`. Read `.detail` from the captured JSON and print it to stderr when latching `check-failed`. The result file's one-line format does not change.
+- `shared/resources/finalise-ci-poll.sh`, `tree_equivalent`: it runs the engine with `2>/dev/null`. Read `.detail` from the captured JSON and print it to stderr when latching `check-failed`. The result file's one-line format does not change. Add the poll's test beside the existing `6c poll:` tests.
 - Sentences to correct: `docs/reference/configuration.md` (the `checkCommand` bullet, "leaves none behind" and the interrupted-engine sentences), and "takes the check's process group with it" in the three `SKILL.md` files.
 
 ## Phase 3: A check that fits
 
-1. Candidates: the 182 files of the wider grep in the task document. For each, open it and record `file:line` of a read of the repository's own `docs/` or `CHANGELOG.md`, or "fixture only".
-2. Also look for tests that run a script which reads `docs/` (for example the doc-links and card-preflight corpus tests).
+1. Candidates: the 182 files of the wider grep in the task document, plus every test that lists tracked files (`git grep -lE 'ls-files|git grep' -- '*.test.*' ':!*/references/*'`). For each, record `file:line` of a read of the repository's own `docs/` or `CHANGELOG.md`, or "fixture only". `evals/shared/tests/` is in the population: `eval:all` does not run it.
+2. Also look for tests that run a script which reads `docs/` (for example the doc-links and card-preflight corpus tests). Cross-check in a scratch clone: remove `docs/` and `CHANGELOG.md`, commit, run each test file, and account for every one that fails.
 3. `package.json`: `test:docs` runs `node scripts/test-tmpdir.mjs -- node --test <files>`, with any shell test run by `bash` before it. Check the leak ratchet accepts a subset run.
 4. `tests/docs-check-coverage.test.js`: find test files whose source reads the repository root's `docs` or `CHANGELOG.md`, subtract the `test:docs` list, expect nothing left. Assert a minimum count of matches so an empty scan fails. Keep a short allowlist with a reason per entry.
-5. `skills-config.yaml`: `checkCommand: "npm run format:check && npm run test:docs && npm run eval:all"`. Update the comment above it with the measured median.
+5. `skills-config.yaml`: `checkCommand: "npm run format:check && npm run test:docs && npm run eval:all"`. Update the comment above it with the measured median, and remove its two claims that stop being true (the drift test sits in `eval:all`; `changelog-entry-drift` runs in `checkCommand`'s `npm test`). Same for the passage that quotes the command in `docs/reference/configuration.md`.
 6. Time with `uptime` then `time sh -c '<checkCommand>'`, five times, nothing else running.
 
 ## Key Patterns and References

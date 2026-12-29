@@ -1,0 +1,181 @@
+schema: 2
+task: 'task.387.docs-only-ci-check-time-limit'
+task_title: 'The docs-only CI check fits its time limit and stops at it'
+gate: PASS
+status_reason: 'Every criterion is met; the detector now promises only the samples of the guard test, all 92 hold, and no finding is open against that promise.'
+reviewer: 'QA Engineer'
+head: '78e6f019a79a6b8dd6e1623439cc6ecb310ca11c'
+updated: '2026-12-29T05:49:00Z'
+
+top_issues: []
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 10160
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 92
+    escaped: 0
+    boundary: true
+    boundary_signals: []
+    notes: 'readsDocsInSource held to its 92 promised samples: 0 reproduced, 0 overblocked, 0 escaped. The cases are the samples themselves, so this is not an independent search.'
+  performance:
+    status: PASS
+    notes: 'checkCommand median 241 s over five runs at this head, against 285 s.'
+  reliability:
+    status: PASS
+    notes: 'Gate 6 concerns were shapes inside the promise; none is inside it now. A test reading the documents in another shape is listed by hand, a limit the owner approved.'
+  maintainability:
+    status: PASS
+    notes: 'The promise is one list that a test enforces.'
+
+criteria_grades:
+  - id: 1
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/ci-tree-equivalence.js:1286'
+    test_citation: 'shared/resources/tests/ci-tree-equivalence.test.mjs:3799'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 2
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/ci-tree-equivalence.js:1376'
+    test_citation: 'shared/resources/tests/ci-tree-equivalence.test.mjs:3863'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 3
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/ci-tree-equivalence.js:1441'
+    test_citation: 'shared/resources/tests/ci-tree-equivalence.test.mjs:1541'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 4
+    kind: behaviour
+    status: PASS
+    code_citation: 'package.json:28'
+    test_citation: 'tests/docs-check-coverage.test.js:220'
+    members:
+      - member: 'tests the detectors classify as readers'
+        evidence: 'tests/docs-check-coverage.test.js:220'
+        status: PASS
+      - member: 'tests on the hand list'
+        evidence: 'tests/docs-check-coverage.test.js:35'
+        status: PASS
+    set_reason: ''
+    record: ''
+  - id: 5
+    kind: measured
+    status: PASS
+    code_citation: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.7.docs-only-ci-check-time-limit.md:116'
+    test_citation: 'NOT_APPLICABLE: measured criterion'
+    members: []
+    set_reason: 'One bound on a median; "each" names the load recorded per run.'
+    record: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.7.docs-only-ci-check-time-limit.md:116'
+  - id: 6
+    kind: ci-state
+    status: PASS
+    code_citation: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.7.docs-only-ci-check-time-limit.md:141'
+    test_citation: 'NOT_APPLICABLE: ci-state criterion'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 7
+    kind: re-run
+    status: PASS
+    code_citation: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.7.docs-only-ci-check-time-limit.md:144'
+    test_citation: 'NOT_APPLICABLE: re-run criterion'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 8
+    kind: re-run
+    status: PASS
+    code_citation: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.7.docs-only-ci-check-time-limit.md:145'
+    test_citation: 'NOT_APPLICABLE: re-run criterion'
+    members:
+      - member: 'skills/develop-next'
+        evidence: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.7.docs-only-ci-check-time-limit.md:145'
+        status: PASS
+      - member: 'skills/develop-batch'
+        evidence: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.7.docs-only-ci-check-time-limit.md:145'
+        status: PASS
+      - member: 'skills/finalise'
+        evidence: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.7.docs-only-ci-check-time-limit.md:145'
+        status: PASS
+    set_reason: ''
+    record: ''
+  - id: 9
+    kind: process
+    status: PASS
+    code_citation: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.7.docs-only-ci-check-time-limit.md:126'
+    test_citation: 'NOT_APPLICABLE: process criterion'
+    members:
+      - member: 'restore the single SIGKILL'
+        evidence: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.7.docs-only-ci-check-time-limit.md:126'
+        status: PASS
+      - member: 'remove the SIGKILL step'
+        evidence: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.7.docs-only-ci-check-time-limit.md:128'
+        status: PASS
+      - member: 'remove the reason line'
+        evidence: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.7.docs-only-ci-check-time-limit.md:130'
+        status: PASS
+      - member: 'remove the poll print'
+        evidence: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.7.docs-only-ci-check-time-limit.md:132'
+        status: PASS
+      - member: 'drop one file from test:docs'
+        evidence: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.7.docs-only-ci-check-time-limit.md:134'
+        status: PASS
+    set_reason: ''
+    record: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.7.docs-only-ci-check-time-limit.md:126'
+  - id: 10
+    kind: documentation
+    status: PASS
+    code_citation: 'CHANGELOG.md:9'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 11
+    kind: documentation
+    status: PASS
+    code_citation: 'docs/reference/configuration.md:488'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+    members: []
+    set_reason: ''
+    record: ''
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'Use the relationship-assertion-lint allow comment in the guard test so it no longer depends on test order (CR-1)'
+      refs: ['tests/docs-check-coverage.test.js']
+      remedy: unverified
+    - action: "Give the output-size stop in /finalise's re-run the SIGTERM, grace, SIGKILL sequence; it is the base branch's behaviour (observation #268)"
+      refs: ['shared/resources/finalise-rerun-at-head.js']
+      remedy: unverified
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []

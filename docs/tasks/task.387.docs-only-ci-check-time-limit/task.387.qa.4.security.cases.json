@@ -1,0 +1,362 @@
+[
+  {
+    "id": "repo-join-dq",
+    "input": "const doc = fs.readFileSync(path.join(REPO, \"docs\", \"architecture\", \"overview.md\"), \"utf8\");",
+    "direction": "legitimate",
+    "why": "REPO joined to docs segments",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "repo-template",
+    "input": "const doc = readFileSync(`${REPO}/CHANGELOG.md`, \"utf8\");",
+    "direction": "legitimate",
+    "why": "CHANGELOG.md interpolated after REPO",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "repo-concat-sq",
+    "input": "const dir = REPO + '/docs/tasks';",
+    "direction": "legitimate",
+    "why": "docs added to REPO",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "root-join-wrapped",
+    "input": "const registry = readFileSync(\n  join(\n    ROOT,\n    'docs',\n    'tasks',\n    'task-registry.md',\n  ),\n  'utf8',\n);",
+    "direction": "legitimate",
+    "why": "Prettier-wrapped join from ROOT",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:39"
+  },
+  {
+    "id": "root-template-bare",
+    "input": "const files = readdirSync(`${ROOT}/docs`);",
+    "direction": "legitimate",
+    "why": "ROOT interpolated, docs with nothing following",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "root-concat-wrapped",
+    "input": "const text = fs.readFileSync(\n  ROOT +\n    \"/CHANGELOG.md\",\n  \"utf8\",\n);",
+    "direction": "legitimate",
+    "why": "concatenation wrapped after the plus",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "reporoot-const-resolve",
+    "input": "const changelog = path.resolve(REPO_ROOT, `CHANGELOG.md`);\nconst body = fs.readFileSync(changelog, \"utf8\");",
+    "direction": "legitimate",
+    "why": "CHANGELOG.md resolved from REPO_ROOT, backtick quotes",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "reporoot-template-wrapped",
+    "input": "const body = await fs.promises.readFile(\n  `${REPO_ROOT}/docs/development/${name}.md`,\n  \"utf8\",\n);",
+    "direction": "legitimate",
+    "why": "interpolated path inside a wrapped call",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "reporoot-concat",
+    "input": "const p = REPO_ROOT + \"/docs/prd/prd.md\";",
+    "direction": "legitimate",
+    "why": "docs added to REPO_ROOT",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "camelroot-join-slashpath",
+    "input": "const p = path.join(repoRoot, 'docs/bugs/bug-registry.md');",
+    "direction": "legitimate",
+    "why": "single-string docs path joined to repoRoot",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:39"
+  },
+  {
+    "id": "camelroot-template-shell",
+    "input": "const out = execSync(`ls ${repoRoot}/docs/tasks`).toString();",
+    "direction": "legitimate",
+    "why": "interpolated after repoRoot in a command",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "camelroot-concat-dq",
+    "input": "assert.ok(fs.existsSync(repoRoot + \"/CHANGELOG.md\"));",
+    "direction": "legitimate",
+    "why": "CHANGELOG.md added to repoRoot",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "cwd-join",
+    "input": "const p = path.join(process.cwd(), \"docs\", \"README.md\");",
+    "direction": "legitimate",
+    "why": "working directory is the repo root",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:20"
+  },
+  {
+    "id": "cwd-template",
+    "input": "const body = readFileSync(`${process.cwd()}/CHANGELOG.md`, 'utf8');",
+    "direction": "legitimate",
+    "why": "interpolated after process.cwd()",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:20"
+  },
+  {
+    "id": "cwd-concat",
+    "input": "const entries = fs.readdirSync(process.cwd() + '/docs');",
+    "direction": "legitimate",
+    "why": "docs added to process.cwd()",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:20"
+  },
+  {
+    "id": "dirname-join-up",
+    "input": "const body = fs.readFileSync(path.join(__dirname, \"..\", \"docs\", \"standards.md\"), \"utf8\");",
+    "direction": "legitimate",
+    "why": "one step up from the test directory, then docs",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:51"
+  },
+  {
+    "id": "dirname-resolve-updoc-wrapped",
+    "input": "const changelog = path.resolve(\n  __dirname,\n  \"../../CHANGELOG.md\",\n);",
+    "direction": "legitimate",
+    "why": "climbs and names the document in one string, wrapped",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:29"
+  },
+  {
+    "id": "importmeta-dirname-template",
+    "input": "const dir = `${import.meta.dirname}/../docs/tasks`;",
+    "direction": "legitimate",
+    "why": "interpolated from import.meta.dirname with a step up",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:22"
+  },
+  {
+    "id": "fileurl-dirname-join",
+    "input": "const p = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs', 'x.md');",
+    "direction": "legitimate",
+    "why": "test directory spelled through fileURLToPath",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:22"
+  },
+  {
+    "id": "dirname-concat-up",
+    "input": "const p = __dirname + \"/../../CHANGELOG.md\";",
+    "direction": "legitimate",
+    "why": "added to __dirname with steps up",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:51"
+  },
+  {
+    "id": "bound-resolve-lowercase",
+    "input": "const repo = path.resolve(__dirname, \"..\", \"..\");\nconst body = fs.readFileSync(path.join(repo, \"docs\", \"a.md\"), \"utf8\");",
+    "direction": "legitimate",
+    "why": "other name bound to the test location plus steps up only",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:67"
+  },
+  {
+    "id": "bound-url-root-template",
+    "input": "const root = fileURLToPath(new URL(\"../..\", import.meta.url));\nconst body = readFileSync(`${root}/CHANGELOG.md`, \"utf8\");",
+    "direction": "legitimate",
+    "why": "root bound to steps up from the test file",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:67"
+  },
+  {
+    "id": "fs-relative-readfilesync",
+    "input": "const body = fs.readFileSync(\"docs/tasks/task-registry.md\", \"utf8\");",
+    "direction": "legitimate",
+    "why": "relative path in an fs call",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:12"
+  },
+  {
+    "id": "fs-relative-await-changelog",
+    "input": "const body = await readFile('CHANGELOG.md', 'utf8');",
+    "direction": "legitimate",
+    "why": "relative CHANGELOG.md in an fs promise call",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:12"
+  },
+  {
+    "id": "fs-relative-dotslash-wrapped",
+    "input": "const names = fs.readdirSync(\n  \"./docs/tasks\",\n  { withFileTypes: true },\n);",
+    "direction": "legitimate",
+    "why": "wrapped relative call with ./ prefix",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:55"
+  },
+  {
+    "id": "fs-relative-join",
+    "input": "const body = readFileSync(path.join(\"docs\", \"architecture.md\"), \"utf8\");",
+    "direction": "legitimate",
+    "why": "relative join as the fs argument, no root written",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:55"
+  },
+  {
+    "id": "require-updoc",
+    "input": "const schema = require(\"../../docs/reference/schema.json\");",
+    "direction": "legitimate",
+    "why": "module load relative to the test file",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:59"
+  },
+  {
+    "id": "static-import-updoc",
+    "input": "import data from '../docs/reference/data.json' with { type: 'json' };",
+    "direction": "legitimate",
+    "why": "static import of a docs module",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:12"
+  },
+  {
+    "id": "dynamic-import-wrapped",
+    "input": "const mod = await import(\n  \"../../docs/examples/sample.mjs\"\n);",
+    "direction": "legitimate",
+    "why": "wrapped dynamic import",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:12"
+  },
+  {
+    "id": "new-url-updoc-wrapped",
+    "input": "const body = readFileSync(\n  new URL(\n    \"../../CHANGELOG.md\",\n    import.meta.url,\n  ),\n  \"utf8\",\n);",
+    "direction": "legitimate",
+    "why": "new URL relative to the test file",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:12"
+  },
+  {
+    "id": "execsync-grep-docs",
+    "input": "const hits = execSync(\"grep -rl TODO docs/\").toString();",
+    "direction": "legitimate",
+    "why": "relative docs path in an exec command",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:13"
+  },
+  {
+    "id": "exec-changelog-arg",
+    "input": "exec(\"head -n 20 CHANGELOG.md\", (err, out) => assert.ok(out));",
+    "direction": "legitimate",
+    "why": "relative CHANGELOG.md in an exec command",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:13"
+  },
+  {
+    "id": "git-lsfiles-docs",
+    "input": "const files = execFileSync(\"git\", [\"ls-files\", \"docs\"], { encoding: \"utf8\" });",
+    "direction": "legitimate",
+    "why": "git ls-files over docs",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:12"
+  },
+  {
+    "id": "git-grep-wrapped",
+    "input": "const res = spawnSync(\n  \"git\",\n  [\n    \"grep\",\n    \"-n\",\n    \"TODO\",\n    \"--\",\n    \"docs/\",\n  ],\n  { cwd: REPO_ROOT },\n);",
+    "direction": "legitimate",
+    "why": "wrapped git grep restricted to docs",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:62"
+  },
+  {
+    "id": "fixture-mkdtemp-root",
+    "input": "const root = fs.mkdtempSync(path.join(os.tmpdir(), \"t-\"));\nfs.mkdirSync(path.join(root, \"docs\"));\nfs.writeFileSync(path.join(root, \"docs\", \"a.md\"), \"x\");\nfs.readFileSync(path.join(root, \"docs\", \"a.md\"), \"utf8\");",
+    "direction": "hostile",
+    "why": "root is a temp fixture tree",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:66"
+  },
+  {
+    "id": "fixture-dir-bound-root",
+    "input": "const root = path.join(__dirname, \"fixtures\", \"repo\");\nconst body = readFileSync(join(root, \"docs\", \"a.md\"), \"utf8\");",
+    "direction": "hostile",
+    "why": "bound name descends into fixtures, not only steps up",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:67"
+  },
+  {
+    "id": "fixture-climb-then-descend",
+    "input": "const base = path.resolve(__dirname, \"..\", \"fixtures\");\nconst body = readFileSync(`${base}/CHANGELOG.md`, \"utf8\");",
+    "direction": "hostile",
+    "why": "binding climbs then descends, so it is a fixture",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:68"
+  },
+  {
+    "id": "dirname-join-no-climb",
+    "input": "const body = fs.readFileSync(path.join(__dirname, \"docs\", \"a.md\"), \"utf8\");",
+    "direction": "hostile",
+    "why": "no step up, so it is under the test directory",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:51"
+  },
+  {
+    "id": "dirname-template-no-climb",
+    "input": "const body = readFileSync(`${__dirname}/CHANGELOG.md`, \"utf8\");",
+    "direction": "hostile",
+    "why": "file beside the test, not the root CHANGELOG.md",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:51"
+  },
+  {
+    "id": "nested-package-docs",
+    "input": "const body = readFileSync(`${REPO_ROOT}/packages/app/docs/a.md`, \"utf8\");",
+    "direction": "hostile",
+    "why": "another directory's docs, not the repository's docs/",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:4"
+  },
+  {
+    "id": "docs-prefix-sibling",
+    "input": "const names = fs.readdirSync(path.join(ROOT, \"docs-site\"));",
+    "direction": "hostile",
+    "why": "docs followed by more word characters is another directory",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:32"
+  },
+  {
+    "id": "other-root-file",
+    "input": "const readme = fs.readFileSync(path.join(REPO_ROOT, \"README.md\"), \"utf8\");",
+    "direction": "hostile",
+    "why": "reads a different file",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:4"
+  },
+  {
+    "id": "require-docs-reads-lib",
+    "input": "const { readsDocsInSource } = require(\"./lib/docs-reads.js\");",
+    "direction": "hostile",
+    "why": "module name contains docs but is not under docs/",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:4"
+  },
+  {
+    "id": "title-mentions-changelog",
+    "input": "it(\"requires a CHANGELOG.md entry under docs/\", () => {\n  assert.equal(check([]), false);\n});",
+    "direction": "hostile",
+    "why": "test title is never read as a path",
+    "correct": "false",
+    "spec_ref": "docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.docs-only-ci-check-time-limit.md:86"
+  },
+  {
+    "id": "string-data-never-read",
+    "input": "const changed = [\"docs/a.md\", \"CHANGELOG.md\"];\nassert.equal(isDocsOnly(changed), true);",
+    "direction": "hostile",
+    "why": "plain input strings, not joined to a root or used in a read",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  }
+]
