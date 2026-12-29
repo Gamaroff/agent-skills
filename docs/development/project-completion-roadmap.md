@@ -99,6 +99,14 @@ the line can halt any bug run in this repository or a consumer until it ships.
 
 - [x] **T386** The bug template's own filler line stops halting finalise · deps: none · touches: templates~, qa-skills~, finalise~, test-harness~, bundles~ · /develop-task docs/tasks/task.386.bug-template-line-halts-finalise/task.386.bug-template-line-halts-finalise.md — ✅ **accepted + merged** ([PR #1099](https://github.com/Gamaroff/agent-skills/pull/1099), `062b787c6`, QA PASS 100/100, CI 6/6 green)
 
+## PHASE 32 — task 375's killed-run recovery (opened 2026-12-29)
+
+One bug, filed from observation #278. Task 375 carried it as `T375-CR4-2`; task 376's control case found
+it again. The phase puts B29 ahead of the registry fallback, which would otherwise offer T377 first.
+**Tick the row `[x]` when the bug is closed, and archive the phase at close.**
+
+- [ ] **B29** A killed run's recovery unstages a file the owner staged since · deps: none · touches: test-harness~, bundles~ · /develop-bug docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md
+
 ## Deferred / human-gated
 
 Rows here are invisible to selection. Move a row up into a phase when it becomes actionable.

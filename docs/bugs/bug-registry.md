@@ -1,8 +1,8 @@
 # Bug Registry
 
 **Purpose:** Central tracking for all general (cross-cutting) bug numbers in this repo.
-**Last Updated:** 2026-12-14
-**Next Available Bug Number:** **29**
+**Last Updated:** 2026-12-29
+**Next Available Bug Number:** **30**
 
 ## How to use
 
@@ -55,6 +55,7 @@
 | 26 | [Repo-wide git calls in tests, evals and scripts cap their output at Node's 1 MiB default `maxBuffer`](bug.26.git-output-default-maxbuffer/bug.26.git-output-default-maxbuffer.md) | closed       | Major | High | 2026-12-08 | test/eval/script git calls (`shared/resources/tests/git-output-bounded.test.mjs` guard scope) |
 | 27 | [`lockctl.sh` takes the `test:remote` lock with `mkdir`, which lets more than one process win under uutils coreutils, so CI Test goes red at random](bug.27.lockctl-mkdir-not-atomic/bug.27.lockctl-mkdir-not-atomic.md) | closed       | Major | High | 2026-12-11 | `test:remote` runner (`scripts/remote-test/lockctl.sh`) |
 | 28 | [Two `tests/test-colab-runner.test.js` tests are red on a clean `develop` in the LAN server container](bug.28.colab-runner-tests-red-on-lan-server/bug.28.colab-runner-tests-red-on-lan-server.md) | closed      | Major | Medium | 2026-12-14 | `tests/test-colab-runner.test.js` |
+| 29 | [After a killed run, `run-with-untracked-visible.sh` unstages a file the owner staged since](bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md) | new | Minor | Low | 2026-12-29 | `qa-fix` (`shared/resources/run-with-untracked-visible.sh`) |
 
 ---
 
