@@ -102,11 +102,16 @@ review-task, after task 377's check 33:
 - Then the ❌ list (`:1318-1343`), "Issues to Flag" (`:1345`) and Detection Rules (`:2523`).
 - Run `tests/review-allow-list-timing-checks.test.js` alone afterwards: it derives check numbers from the list.
 
+Story threat question (owner decision, 2026-12-29). Trigger in both skills: the story's deliverable is a static check over author-controlled text. Each cites `references/authoring-checks.md#a-static-guards-stated-threat` and restates none of it.
+
+- create-story: ask at § 2.1, with the story's other special requirements, and write the answer into the story's Dev Notes under Testing Requirements (§ 5.3).
+- review-story: in Step 5 (Completeness and Gap Analysis), report a missing threat as **Important** and add it to the unified question point; never guess it. Validate mode reports it without asking. Task 377 also edits this file: re-read the step numbers after it merges.
+
 qa-story: add the rule after the "Document in QA Report Only" list (`:2840-2852`), with "the story or its plan" as the source of the stated threat, and one sentence at step 5d (`:1382`) citing the same anchor.
 
 ### Phase 5: Tests, bundle, changelog
 
-After `npm run bundle`, check that `review-task`, `qa-story` and `qa-task` gained `authoring-checks.md` only. A fragment citation must not pull the engine into them. Commit any new `references/` file; `bundle:check` fails on an untracked copy.
+After `npm run bundle`, check that `review-task`, `review-story`, `qa-story` and `qa-task` gained `authoring-checks.md` only. A fragment citation must not pull the engine into them. Commit any new `references/` file; `bundle:check` fails on an untracked copy.
 
 ## Key Patterns and References
 

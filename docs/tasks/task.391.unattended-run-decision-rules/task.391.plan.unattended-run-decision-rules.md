@@ -50,10 +50,10 @@ finalise-delta.js merge-rerun-eligible --head <rev> --pr-base <rev> --attempts <
 
 `--failed-list` holds `[{"file": "…", "test": "…", "record": "…"}]`. It is a file because test titles hold quotes and backticks; nothing of them is substituted into a shell block. Unreadable or not that shape: exit 2.
 
-- `parseArgs`: accept the command. It takes no `--base`. Add the reasons `not-on-record`, `gate-not-run`, `gate-not-passed` to `REASONS`, `USAGE` and the header.
+- `parseArgs`: accept the command. It takes no `--base`. Add the reasons `not-on-record`, `record-closed`, `gate-not-run`, `gate-not-passed` to `REASONS`, `USAGE` and the header.
 - `decide`: branch out **before** `readConfigAtCommit`, so `ci.docsOnly.enabled: false` does not answer `disabled` for this arm.
 - Reuse, do not copy: `canonicalFile`, the regular-file (`ls-tree`) check, and the PR-diff computation (`merge-base` + `diffNames`). Extract the last two into functions both arms call. Run the existing tests unchanged after the extraction.
-- Branch order: `already-rerun` → `no-failed-file` (empty list) → `bad-failed-file` → `unverifiable` → `in-diff` → `not-on-record` → `gate-not-run` (no `--gate-log`) → `gate-not-passed` → `eligible`. Every listed failure must pass each check.
+- Branch order: `already-rerun` → `no-failed-file` (empty list) → `bad-failed-file` → `unverifiable` → `in-diff` → `not-on-record` → `record-closed` → `gate-not-run` (no `--gate-log`) → `gate-not-passed` → `eligible`. Every listed failure must pass each check.
 
 Name match:
 
@@ -75,6 +75,12 @@ Record kinds, decided from the path:
 - **Bug report**: basename matches `^bug\.\d+\.[^.]+\.md$` or `\.bug\.\d+\.[^.]+\.md$`. Read with `git show <pr-base>:<path>`; search the whole text.
 - **Task document**: basename matches `^task\.\d+\.[^.]+\.md$`. Read the same way; search only the frontmatter `title` and `description` and the `## … Overview` and `## … Motivation` sections.
 - Anything else (plan, QA report, gate, implementation report) → `not-on-record`.
+
+**A record counts only while its fix has not merged** (owner decision, 2026-12-29); otherwise `record-closed`:
+
+- Observation: frontmatter `status` is `open` or `parked`, and the file is not under `archive/`. When `parked_until` holds `task.<N>`, read that task's document at `<pr-base>`; `accepted` closes the record. A named task that cannot be found closes it too.
+- Bug report: `status` at `<pr-base>` is not `closed` or `cancelled`.
+- Task document: `status` at `<pr-base>` is not `accepted`, `cancelled` or `superseded`.
 
 Slugs hold no dots, so the patterns exclude `task.N.plan.…`, `.qa.`, `.implementation.`. Check `tests/doc-id-chokepoint.test.js` stays green.
 

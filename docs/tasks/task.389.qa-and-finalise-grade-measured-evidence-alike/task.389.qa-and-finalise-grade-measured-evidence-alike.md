@@ -25,7 +25,7 @@ github_issue: 1110
 
 QA and `/finalise` both grade success criteria whose evidence is a record or a measurement. Four runs showed them disagreeing, or both passing on evidence that was not there (observations 261, 264, 277 and 280). This task gives the two gates one rule for each case.
 
-**Scope**: one rule for reading a cited record, one route for red-first evidence, a `confirm` command that writes the item-by-item pairing, and a re-run scope that re-judges a measurement after the code changed. The threat `confirm` answers is **honest mistakes** (a grep taken for a pairing), not an agent working against it.
+**Scope**: one rule for reading a cited record, one route for red-first evidence, a `confirm` command that writes the item-by-item pairing, a re-run scope that re-judges a measurement after the code changed, and one head-commit rule for every measured bound. The threat `confirm` answers is **honest mistakes** (a grep taken for a pairing), not an agent working against it.
 
 **Key deliverables**: four commits, one per phase, each with a test that fails when that commit is reverted.
 
@@ -72,6 +72,7 @@ Current-state names below were grepped on `develop` at `40207b9c7` (2026-12-29).
 - **One red-first sentence** in the process bullet that cites the `mutation-proving.md` section. It does not restate the table.
 - **`finalise-record-preflight.js confirm`**: the agent supplies item, file and line; the engine checks each line and prints one row per item. A blank or wrong line answers `unpaired`. `/finalise` and QA both run it. It sits beside `check`, and beside `recorded()`, which holds one line per criterion.
 - **A third always-re-judged kind**, `measured`, beside `ci-state` and `rerun-at-head`.
+- **One head rule for every measured bound** (owner decision, 2026-12-29). Today the AC prompt holds only a wall-clock figure to the head commit, or to an earlier commit that differs from it in documentation only. A size, count or rate figure is held to it too. Load per run and the median of five runs stay wall-clock requirements. QA applies this rule whole, so it needs no edit of its own.
 
 ### Important Clarifications
 
@@ -88,12 +89,13 @@ Current-state names below were grepped on `develop` at `40207b9c7` (2026-12-29).
 ✅ `qa-record-criteria.md`: cite rule 8 and run `confirm`.
 ✅ `confirm` in the preflight engine, and `/finalise` Step 3a's `ok` row.
 ✅ The `measured` re-judge reason, and `/finalise`'s prose that lists the reasons.
+✅ The AC prompt's head-commit rule, extended from wall-clock bounds to every measured bound.
 
 ### Out of Scope
 
 ❌ **A new gate field or read-back halt for pairings.** QA's pairing goes in its report.
 ❌ **Changing what `check` lists or its `NUMERIC_BOUND` pattern.**
-❌ **A head rule for size, count or rate bounds.** Today only a wall-clock bound has one (§ Notes).
+❌ **Load or median-of-five requirements for size, count or rate bounds.** They answer timing noise only.
 ❌ **Changing `red-first.js` or `mutation-proving.md`.**
 ❌ **Guarding against an agent that invents pairings.** The threat here is honest mistakes.
 
@@ -101,7 +103,7 @@ Current-state names below were grepped on `develop` at `40207b9c7` (2026-12-29).
 
 ## 5. Breaking Changes
 
-None to an existing command or file format. Three behaviours change.
+None to an existing command or file format. Four behaviours change.
 
 1. **A record missing a named item now fails**, in QA and `/finalise`.
    **Migration Path**: write the missing item into the named report and commit it.
@@ -109,6 +111,8 @@ None to an existing command or file format. Three behaviours change.
    **Migration Path**: none for documents; the step writes the pairing itself.
 3. **A re-run can fail a measured criterion it used to carry.** The AC agent then applies its existing rule, which can answer "re-measure".
    **Migration Path**: take the measurement again on the head and commit it.
+4. **A size, count or rate figure taken before a code change now fails**, as a wall-clock figure does today.
+   **Migration Path**: take the figure again on the head and commit it.
 
 ---
 
@@ -147,8 +151,9 @@ One phase is one commit. Phases 1, 2 and 4 are independent. Phase 3 edits `qa-re
 ### Phase 4: Re-judge a measurement (obs #277)
 
 **Risk Level**: Medium
-**Files**: `shared/resources/finalise-rerun-scope.js`, its test, `skills/finalise/SKILL.md`
+**Files**: `shared/resources/finalise-rerun-scope.js`, its test, `shared/resources/finalise-dod-ac-prompt.md`, `shared/resources/tests/qa-finalise-rules-wiring.test.mjs`, `skills/finalise/SKILL.md`
 
+- [ ] Split the wall-clock bullet of the AC prompt: the head-commit rule holds every measured bound; load and the median of five stay wall-clock only. Add the wording test.
 - [ ] Add the `measured` reason before the `p.status !== "PASS"` branch.
 - [ ] Update the assertion at test line 375 and add the cases in § 8.
 - [ ] Name `measured` in `/finalise`'s "re-run scope" paragraph.
@@ -186,6 +191,7 @@ After the phases: `npm run bundle`, the CHANGELOG entry and `npm run validate --
 
 - [ ] **Phases 1, 2**: rule 8's text has one home; `qa-record-criteria.md` cites it; the process bullet cites a heading that exists. These hold the wording, not an agent's behaviour.
 - [ ] **Phase 3**: `confirmed` for a good pairing, one output row per item. `unpaired`, exit 1, for each: blank line; line past the end; blank target line; a file outside the named location; the implementation report; an empty item; a listed QA-report criterion with no pairing. A criterion that also names the DoD needs none.
+- [ ] **Phase 4**, wording: the head-commit rule names size, count and rate bounds, not only wall-clock ones.
 - [ ] **Phase 4**, each a scoped run:
   - measured PASS, a file outside the directory changed: `measured`;
   - only a DoD file inside the directory changed: `unchanged`;
@@ -214,6 +220,7 @@ Revert each phase's core change alone and confirm its test goes red. Record the 
 - [ ] `confirm` prints one row per named item and answers `unpaired` when an item has no valid line.
 - [ ] `/finalise` Step 3a does not treat an `ok` state as confirmed until `confirm` answers `confirmed`.
 - [ ] A scoped re-run re-judges a measured criterion as `measured` when a file outside the work item's directory changed.
+- [ ] The AC prompt holds every measured figure to the head commit, or to an earlier commit that differs from it in documentation only; load per run and the median of five remain wall-clock requirements.
 
 ### Performance
 
@@ -228,7 +235,7 @@ Revert each phase's core change alone and confirm its test goes red. Record the 
 
 ### Migration
 
-- [ ] `CHANGELOG.md` has an `[Unreleased]` entry naming the three behaviour changes.
+- [ ] `CHANGELOG.md` has an `[Unreleased]` entry naming the four behaviour changes.
 - [ ] `skills/finalise/SKILL.md` names `measured` among the re-judge reasons.
 
 ---
@@ -239,7 +246,7 @@ Revert each phase's core change alone and confirm its test goes red. Record the 
 
 **1. Re-runs halt more often**
 
-- **Risk**: any code change now re-judges a wall-clock criterion, and its existing rule then asks for a new measurement.
+- **Risk**: any code change now re-judges a measured criterion, and the head rule then asks for a new measurement.
 - **Probability**: Medium. **Impact**: Major.
 - **Mitigation**: this is the intended rule. Documentation-only changes still pass through `finalise-delta.js`.
 - **Rollback**: revert Phase 4.
@@ -280,6 +287,7 @@ A spelling or location `confirm` does not accept yet: add the case to the test a
 | Date       | Version | Description                                              | Author      |
 | ---------- | ------- | -------------------------------------------------------- | ----------- |
 | 2026-12-29 | 1.0     | Initial draft — cut from observations #261, #264, #277, #280 | create-task |
+| 2026-12-29 | 1.1     | Owner decision: the head-commit rule covers every measured bound | create-task |
 <!-- change-log-end -->
 
 ---
@@ -306,9 +314,9 @@ A spelling or location `confirm` does not accept yet: add the case to the test a
 
 ## Notes
 
-### Open question for the owner
+### Owner decision (2026-12-29)
 
-The AC prompt's head rule covers wall-clock bounds only. After Phase 4, a size, count or rate bound is judged again, but from the same old record, so it can pass on a stale figure. Should the head rule cover every measured bound? This task does not change it.
+The head-commit rule covers every measured bound, not only wall-clock ones (Phase 4). Without it a re-judged size, count or rate bound could pass again on the same old figure.
 
 ### Ordering
 

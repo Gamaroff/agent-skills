@@ -75,7 +75,7 @@ A failed CI test in a `develop-next` or `develop-batch` merge gate gets **one** 
 
 1. the failing test file is outside the PR's diff;
 2. the same head commit passed the full quality gate;
-3. the flake is already on record (an observation-log entry, or a filed bug or task, naming that test).
+3. the flake is already on record (an observation-log entry, or a filed bug or task, naming that test), and **the fix for that record has not merged**. A failure after its fix merged means the fix did not work, or something new is wrong, so the run halts.
 
 The re-run is always recorded in the run report. Otherwise, or if the re-run fails, HALT.
 
@@ -98,11 +98,11 @@ Either trigger, or doubt, runs `/review-code`. The cycle entry records `Diff rev
 
 **What "on record" means.** The agent cites one record per failing test, and the engine checks it:
 
-| Record | Where the test must be named |
-| --- | --- |
-| observation-log entry (active or `archive/`, any status) | anywhere in the entry |
-| bug report (general, story or task) | anywhere in it, as it is on the PR's base branch |
-| task document | its title, description, Overview or Motivation, as on the base branch |
+| Record | Where the test must be named | Counts while |
+| --- | --- | --- |
+| observation-log entry | anywhere in the entry | `open` or `parked`, outside `archive/`; a `parked_until` that names a task counts only while that task is not `accepted` on the base |
+| bug report (general, story or task) | anywhere in it, as it is on the PR's base branch | not `closed` or `cancelled` on the base |
+| task document | its title, description, Overview or Motivation, as on the base branch | not `accepted`, `cancelled` or `superseded` on the base |
 
 "Names the test" means the full test title, or the title's leading label (`SEC-1b`) together with the test file's name. A record that this run wrote does not count.
 
@@ -161,7 +161,7 @@ No API breaks. `finalise-delta.js` gains a command; the two existing ones are un
 
 **Files**: `shared/resources/finalise-delta.js`, `skills/develop-next/SKILL.md`, `skills/develop-batch/SKILL.md`, two test files
 
-- [ ] `merge-rerun-eligible` decides in this order, with exit 0 only for `eligible`: `already-rerun`, `no-failed-file`, `bad-failed-file`, `unverifiable`, `in-diff`, `not-on-record`, `gate-not-run`, `gate-not-passed`, `eligible`. `ci.docsOnly` settings do not apply to it.
+- [ ] `merge-rerun-eligible` decides in this order, with exit 0 only for `eligible`: `already-rerun`, `no-failed-file`, `bad-failed-file`, `unverifiable`, `in-diff`, `not-on-record`, `record-closed`, `gate-not-run`, `gate-not-passed`, `eligible`. `ci.docsOnly` settings do not apply to it.
 - [ ] `develop-next` Step 3: one fenced block for the five steps of § 3; point the `**CI checks**` bullet and the HALT line at it.
 - [ ] Gate block (from task 383): add the `GATE_HEAD=` line, in the checkout and the scratch-worktree form.
 - [ ] Add `ciRerun` to both run-state schemas and a `CI re-run:` line to both run reports, on a merge and on a HALT.
@@ -202,6 +202,7 @@ Generated: `skills/{develop-next,develop-batch,finalise}/references/` copies, by
 - [ ] One `eligible` case, and one unmatched control for every refusal reason.
 - [ ] `SEC-1` is not named by a record that holds only `SEC-1b`.
 - [ ] A task document naming the test only in Success Criteria, and a bug report the PR itself adds, are both `not-on-record`.
+- [ ] An actioned or archived entry, a `parked` entry whose task is `accepted`, a `closed` bug and an `accepted` task are each `record-closed`.
 - [ ] A gate log with another head, a non-zero `GATE_EXIT` or no `GATE_EXIT` line is `gate-not-passed`.
 
 ### Integration Tests
@@ -229,7 +230,7 @@ A fresh reviewer gets only the new Phase 1 rule and three diffs: bug.29's fix (m
 - [ ] A lite-mode verify cycle whose diff hits either trigger runs `/review-code` and records why.
 - [ ] A lite-mode cycle whose diff hits neither records `skipped (neither trigger)`.
 - [ ] `develop-bug` Step 3 records the stale-sentence search.
-- [ ] `merge-rerun-eligible` exits 0 only when the file is outside the diff, the test is on record, the gate log shows exit 0 on the same head and no re-run is spent (branches: Phase 2).
+- [ ] `merge-rerun-eligible` exits 0 only when the file is outside the diff, the test is on a record whose fix has not merged, the gate log shows exit 0 on the same head and no re-run is spent (branches: Phase 2).
 - [ ] An item gets at most one re-run, including after a crash and resume.
 - [ ] A refused or failed re-run halts with the engine's reason.
 
@@ -288,6 +289,7 @@ A fresh reviewer gets only the new Phase 1 rule and three diffs: bug.29's fix (m
 | Date       | Version | Description                                      | Author      |
 | ---------- | ------- | ------------------------------------------------ | ----------- |
 | 2026-12-29 | 1.0     | Initial draft — cut from observations #282, #283 | create-task |
+| 2026-12-29 | 1.1     | Owner decision: a record whose fix has merged does not count | create-task |
 <!-- change-log-end -->
 
 ---
@@ -314,9 +316,9 @@ A fresh reviewer gets only the new Phase 1 rule and three diffs: bug.29's fix (m
 - **Task 382** adds a different bullet to Step 3 in both orchestrators. Either order; the second one rebases.
 - **Task 384** fixes `SEC-1b` and writes an observation when `/finalise` clears a red. Such an entry counts as a record here. No shared file.
 
-### Open question for the owner
+### Owner decision on merged fixes (2026-12-29)
 
-Should a record whose fix has merged (an actioned entry, a closed bug, an accepted task) still count? This document follows the decision as worded: it counts. So after task 384, obs #197 would still allow one re-run of `SEC-1b`.
+A record whose fix has merged does not count (§ 3). So once task 384 merges, obs #197 no longer allows a re-run of `SEC-1b`.
 
 ### Choices made in drafting, open to change
 

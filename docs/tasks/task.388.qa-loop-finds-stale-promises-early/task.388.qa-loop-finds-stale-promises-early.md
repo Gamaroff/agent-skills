@@ -313,9 +313,9 @@ Wording problems in the offers or the prompt bullet are fixed forward.
 - **task.378**: edits `pr-conformance-prompt.md` and `qa-fix` Step 3. The registry already puts 381 and 382 before 378; land this after 381, and merge with 378 in either order.
 - **task.382** (resume contract), **task.383** (`finalise` 6c) and **task.385** (`qa-fix` Step 7) touch nearby text. Either order.
 
-### Open question for the owner
+### Owner decision (2026-12-29)
 
-Obs #262 allows "once early" or "whenever the next gate is the last one". This plan runs it at cycle 1: it leaves the most cycles and costs one review on most runs. The other timing costs less and leaves one cycle.
+The early conformance pass runs at cycle 1. Obs #262 also allowed "whenever the next gate is the last one", which costs less but leaves one fix cycle.
 
 ---
 

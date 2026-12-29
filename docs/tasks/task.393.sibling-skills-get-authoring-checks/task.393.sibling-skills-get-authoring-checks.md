@@ -25,9 +25,9 @@ github_issue: 1114
 
 Task 373 added authoring checks to `create-task` and one grading rule to `qa-task`. The sibling skills did not get them (obs #259). This task states each rule once in a new shared resource, cites it from every skill that needs it, and turns the duplicate search into one shared engine.
 
-**Scope**: `review-task` gets the third-copy check and the threat check. `create-story` and `create-epic` get the duplicate search and the recorded-answer check. `qa-story` gets the concealment grading rule. `create-task` and `qa-task` cite the shared text in place of their own.
+**Scope**: `review-task` gets the third-copy check and the threat check. `create-story` and `review-story` get the threat question, so a story states what its guard answers. `create-story` and `create-epic` get the duplicate search and the recorded-answer check. `qa-story` gets the concealment grading rule. `create-task` and `qa-task` cite the shared text in place of their own.
 
-**Expected outcome**: each of the four skills applies its check, and no rule is written out in two places.
+**Expected outcome**: each of the five skills applies its check, and no rule is written out in two places.
 
 ---
 
@@ -77,7 +77,8 @@ Read on `develop` at `40207b9c7`.
 | --- | --- | --- | --- | --- | --- |
 | create-task | cites | cites | cites | cites | |
 | review-task | new check | new check | | | |
-| create-story | | | new (effort, tracker) | new | |
+| create-story | | new | new (effort, tracker) | new | |
+| review-story | | new | | | |
 | create-epic | | | new (tracker) | new | |
 | qa-task | | | | | cites |
 | qa-story | | | | | new |
@@ -96,14 +97,13 @@ Read on `develop` at `40207b9c7`.
 ### In Scope
 
 ✅ `shared/resources/authoring-checks.md` (new) and `shared/resources/overlapping-items.js` (new), with their bundled copies.
-✅ SKILL.md edits to `create-task`, `review-task`, `create-story`, `create-epic`, `qa-task`, `qa-story`.
+✅ SKILL.md edits to `create-task`, `review-task`, `create-story`, `review-story`, `create-epic`, `qa-task`, `qa-story`.
 ✅ `findOverlappingTasks` delegating to the shared engine.
 ✅ Tests for the engine and for the citing sites; `CHANGELOG.md`.
 
 ### Out of Scope
 
-❌ `review-story`: obs #259 does not name it.
-❌ Asking a **story** author for a guard's threat (create-story, review-story). See Notes.
+❌ Any other `review-story` check: it gets the threat question only (owner decision, see Notes).
 ❌ An effort question for `create-epic`: epics carry no effort estimate.
 ❌ Searching across kinds (a story against tasks), or searching document bodies.
 ❌ Changing what any rule says, beyond naming step 5d in the concealment rule.
@@ -152,11 +152,12 @@ None. `findOverlappingTasks` keeps its signature, output and refusals. `create-s
 
 **Dependencies**: Phases 1 and 2.
 
-### Phase 4: review-task and qa-story
+### Phase 4: review-task, the story threat question, and qa-story
 
-**Risk Level**: Low. **Files**: `skills/review-task/SKILL.md`, `skills/qa-story/SKILL.md`.
+**Risk Level**: Low. **Files**: `skills/review-task/SKILL.md`, `skills/create-story/SKILL.md`, `skills/review-story/SKILL.md`, `skills/qa-story/SKILL.md`.
 
 - [ ] review-task: two Step 3 checks under the next free numbers (34 and 35 after task 377): third copy (**Critical**) and unstated threat (**Important**, asked of the author, never guessed). Add their ❌ lines, Issues to Flag entries and Detection Rules.
+- [ ] create-story and review-story: when a story's deliverable is a static check over author-controlled text, ask which threat it answers and write the answer into the story; review-story reports a missing one as **Important**.
 - [ ] qa-story: the concealment rule under "When to Create Bug Reports", cited again at step 5d.
 
 **Dependencies**: Phase 1; task 377 merged.
@@ -190,11 +191,12 @@ None. `findOverlappingTasks` keeps its signature, output and refusals. `create-s
 9. `skills/review-task/SKILL.md`
 10. `skills/qa-story/SKILL.md`
 11. `skills/qa-task/SKILL.md`
-12. `CHANGELOG.md`
+12. `skills/review-story/SKILL.md`
+13. `CHANGELOG.md`
 
 ### Files Regenerated
 
-13. `skills/{create-task,review-task,create-story,create-epic,qa-story,qa-task}/references/` copies, by `npm run bundle`.
+14. `skills/{create-task,review-task,create-story,review-story,create-epic,qa-story,qa-task}/references/` copies, by `npm run bundle`.
 
 ### Files to Delete
 
@@ -239,6 +241,7 @@ None. The task search does the same reads as before.
 ### Functional
 
 - [ ] review-task states a Critical third-copy check and an Important unstated-threat check, each citing the rule document.
+- [ ] create-story and review-story ask which threat a story's static guard answers, and the answer is written into the story.
 - [ ] create-story and create-epic search for an existing item before writing one, and state the three choices by citation.
 - [ ] create-story checks both answers and create-epic checks the tracker answer before closing the run.
 - [ ] qa-story grades a concealment finding by the stated threat, including at step 5d.
@@ -251,7 +254,7 @@ None. The task search does the same reads as before.
 
 ### Code Quality
 
-- [ ] `npm run validate -- skills/create-task/`, `npm run validate -- skills/review-task/`, `npm run validate -- skills/create-story/`, `npm run validate -- skills/create-epic/`, `npm run validate -- skills/qa-story/` and `npm run validate -- skills/qa-task/` each exit 0.
+- [ ] `npm run validate -- skills/create-task/`, `npm run validate -- skills/review-task/`, `npm run validate -- skills/create-story/`, `npm run validate -- skills/review-story/`, `npm run validate -- skills/create-epic/`, `npm run validate -- skills/qa-story/` and `npm run validate -- skills/qa-task/` each exit 0.
 - [ ] `npm run bundle:check` and `npm run test:remote` pass, and `overlapping-tasks.test.js` is unmodified.
 
 ### Migration
@@ -301,6 +304,7 @@ None.
 | Date       | Version | Description                          | Author      |
 | ---------- | ------- | ------------------------------------ | ----------- |
 | 2026-12-29 | 1.0     | Initial draft — cut from observation #259 | create-task |
+| 2026-12-29 | 1.1     | Owner decision: create-story and review-story ask a story guard's threat | create-task |
 <!-- change-log-end -->
 
 ---
@@ -327,5 +331,5 @@ None.
 
 - **Ordering**: **task 377 must merge first.** It adds review-task check 33 and Detection Rule 17, rewrites parts of the same file, and adds an item to create-task § 3.5.
 - Tasks 378 and 381 also edit `qa-story` and `qa-task`, in other sections. No fixed order; the later one merges `develop` and re-runs `npm run bundle`.
-- **Open for the owner**: nothing asks a story author to state a guard's threat, so the `qa-story` rule fires only when a story states it unprompted. Adding the question to `create-story` and `review-story` is outside obs #259.
+- **Owner decision (2026-12-29)**: `create-story` and `review-story` ask which threat a story's static guard answers. Without the question the `qa-story` rule would rarely have an answer to grade by. This goes beyond obs #259.
 - QA report: `task.393.qa.{N}.sibling-skills-get-authoring-checks.md`; bugs: `task.393.bug.{N}.{name}.md`; gate: `task.393.gate.{N}.sibling-skills-get-authoring-checks.yml`, all in this directory.

@@ -114,6 +114,13 @@ Tests: line 375 becomes `measured`. The "every documented reason is reached" tes
 
 `skills/finalise/SKILL.md` :727–:729: add "every measured criterion when a file outside the work item's directory changed (`measured`)".
 
+**The head rule** (owner decision, 2026-12-29). In `finalise-dod-ac-prompt.md`, split the sub-bullet that opens "A wall-clock bound decays with every later commit and every change in machine load" into two:
+
+1. "A measured figure decays with every later commit": the figure is taken on the PR's head commit, or on an earlier commit M that `finalise-delta.js docs-only` answers `tree-equivalent` for. Keep the command, the `note` wording and the `re-measure` FAIL as they are, for every measured bound.
+2. The wall-clock additions: `uptime` beside `time`, and the median of at least five runs.
+
+`qa-task` and `qa-story` apply the measured rule whole, so they need no edit. The wording test goes in `qa-finalise-rules-wiring.test.mjs`.
+
 ## Testing Approach
 
 `node --test <file>` for one file; `npm run test:remote` for the suite. Temp repositories use the suites' existing `mkRepo`/`cleanup` helpers.
