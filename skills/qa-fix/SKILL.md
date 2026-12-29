@@ -741,6 +741,7 @@ Use this summary to ensure fixes follow existing patterns rather than introducin
   - Follow DI boundaries and existing patterns
 - Maintain test co-location (.spec.ts files next to source)
 - **A fix that widens what a shared parser, validator or resolver accepts audits its importers** (obs #36). List them with `git grep -l "<function name>"`, name each one that writes based on the result, and record one line per writer on why newly accepted input is safe for it (in the Step 7 PR summary's Verification section). Example: bug.19 widened `parseRegistry`, and `registry-tick.js --annotate`, which imports it, would have written prose into the path cell. A fix that narrows or changes no accepted input skips this and says so.
+- **A fix that adds an automatic recovery acting on shared state defaults to a HALT that prints both sides** (obs #222). Shared state is anything another actor can change: a remote branch, a lock, a tracker field. A recovery that resolves a divergence there (a fast-forward, rebase, push or drop) usually cannot tell this run's own earlier state from someone else's action, so stop and print both sides. Add the automatic arm only when the fix names the evidence that rules out another actor. List every new arm, HALT or automatic, in the fix summary's `Recovery arms:` block, so a reviewer can check each one on purpose. On task.335 a qa-fix pass added an arm that would fast-forward onto commits someone else had pushed; the next gate found that unreviewed commits could merge, and the fix deleted the arm (`add857d96`).
 - **Pattern before change**: Before modifying each file, spend one Read() to confirm the existing pattern in that file — do not assume from memory. After implementing each fix, summarize what changed in 2-3 lines and move on; do not retain the full file content.
 
 **Before leaving Step 3, re-read every criterion the diff touches** (obs #195). List the success or
@@ -845,8 +846,9 @@ not show them. (obs #21)
 
 **For a fix to an identity rule, probe both directions.** When the fix changes a rule that decides
 whether two things are the same — a dedupe key, a cache key, a record identity, a normaliser, an
-equality or hash-of-key function — the rule can fail by **splitting** what is one or **merging** what
-is two, and a fix for one direction pushes toward the other. On one task, four of five QA cycles
+equality or hash-of-key function, or a history-following lookup that decides two paths are one
+document (`git log --follow`, rename or copy detection with `git diff -M` or `-C`, blame or copy
+tracking) — the rule can fail by **splitting** what is one or **merging** what is two, and a fix for one direction pushes toward the other. On one task, four of five QA cycles
 circled a single record key: the whole template split re-runs; keying on the flag before the input
 merged different controls; the argv skeleton merged `--mode strict` and `--mode lax`; and the PR
 review then found a declined probe split from its corrected re-run. Each fix's test proved only the
@@ -859,6 +861,12 @@ sites** rather than synthetic strings — each counter-example above was a real 
 | **Should not merge** | Two inputs a real call site treats as two — does the new rule still give them two? |
 | **Which direction did the last fix move?** | A fix for a split pushes toward merging, and vice versa — the test must carry the pair for the direction the finding did **not** name |
 
+For a history lookup, the should-not-merge pair is two documents that held one path at different
+times, or a document filed from a template that rename detection reads as the rename of a deleted
+one: neither may take the other's add commit. On task.372 one fix followed a rename with
+`git log --follow`, and the next gate found it returned another document's add commit (obs #255).
+The repair walks a rename only when its source carries the same id (`b370edc6c`).
+
 **For a fix that widens or narrows a classifier, probe both sides of it (obs #16).** A classifier
 is any error/refusal split, allow/deny boundary or "could not look" class. Each fix pushes it one
 way, and a loop that only tests the named direction swings to the opposite false result (task.180
@@ -869,6 +877,25 @@ ran HIGH 1, 1, 1 over one error/refusal split):
 | **Must now catch** | One case the rule must now catch, that it did not before |
 | **Must still leave alone** | One case it must still leave alone, including a failure that happens after the decision was already made |
 | **Which direction did the last fix move?** | Name it, and test the other direction |
+
+**For a rule whose two errors cost differently, test the costly side (obs #211, #230).** This
+extends the classifier probe above; it does not replace a row of it. It applies to a staleness,
+invalidation or permission rule, and to any classifier whose output advises an irreversible action
+(force-push, delete, drop, merge). One of the two errors only costs time; the other loses data or
+permits what it should refuse, so "test the other direction" is not enough. On task.323 each of
+the first four fixes was followed by further findings, and after the second, third and fourth a
+stale record read as current. On task.345 the first fix loosened a patch-id `=` marker
+that certified a force-push, the second restored it, and the third stopped certifying, because a
+patch-id cannot prove two commits identical.
+
+| Probe | Ask |
+| ----- | --- |
+| **What read restrictive before the fix?** | List the inputs that gave the restrictive outcome (stale, refused, not recorded, HALT) before the fix, and assert in a test that each still does after it. The one exception is an input the finding itself shows was wrongly restricted: name it, say why that was wrong, and assert its new outcome instead |
+| **Which direction loses data or permits wrongly?** | Name it, and make the fix's test assert it, even when the finding named only the other direction |
+| **Can the rule decide this boundary at all?** | If its equivalence (patch-id, hash, normalised key) is coarser than the safety property, do not tighten it again: take Step 2.6's **Scope the claim**, so the advice names a check for the owner instead of certifying the action. That is a narrowing, so it needs approval (Step 2a); without one, leave the finding open |
+
+A low finding about a rule that already errs toward the safe side may be better accepted and
+documented (Step 2.6 **Waive**, with the reason) than changed.
 
 **For a fix to a writer, a refusal or an input class, test the property, not the repro.** A repro
 is one point in its input class, and a test that counts the token the finding named passes on a
@@ -1271,7 +1298,9 @@ FIX_SUMMARY="**Status**: ✅ Fixes Complete - Ready for Re-Review 🔄
 
 [Only the blocks that apply — omit this section when none does: the Step 3.5 \`Probe:\` block for a
 documentation fix, the Step 2.6 \`Narrowing residue:\` / \`Move:\` block, the Step 2.5
-\`Struck mechanism:\` block. Paste each in its fixed shape. This template is a double-quoted
+\`Struck mechanism:\` block, and the Step 3 block with one line per new recovery arm:
+\`Recovery arms: {what it does} — HALT | automatic: {evidence that rules out another actor}\`
+Paste each in its fixed shape. This template is a double-quoted
 string: escape every backtick, \$ and double quote you paste, or the shell runs or empties it and
 the posted record no longer matches what ran.]
 

@@ -634,7 +634,8 @@ Adversarially review the change set's **diff** for **correctness bugs** (logic e
                            state?
 
    Identity rules — for every change to a dedupe, cache or record key, a normaliser or an equality
-   predicate, whether or not it touches a lifecycle: find one pair that must be the same and one
+   predicate, or a history-following lookup (git log --follow, rename or copy detection, blame),
+   whether or not it touches a lifecycle: find one pair that must be the same and one
    that must differ. A key changed to fix one direction has usually broken the other.
 
    Resource bounds — for every change that runs a configured command, compiles a caller-supplied

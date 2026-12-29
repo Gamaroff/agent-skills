@@ -1,0 +1,194 @@
+schema: 2
+task: 'task.376.qa-fix-fixes-in-the-safe-direction'
+task_title: 'qa-fix fixes in the safe direction'
+gate: FAIL
+status_reason: 'The new costly-side rule blocks a fix for a false-restrictive finding (QA-1); two history claims are false and one restatement of the directive was missed.'
+reviewer: 'QA Engineer'
+head: 'e54ab3a5d53e20a81234006ee7a50bca1187f55d'
+updated: '2026-12-29T08:50:24Z'
+
+top_issues:
+  - id: 'TASK376-QA-1'
+    severity: high
+    file: 'skills/qa-fix/SKILL.md'
+    finding: 'Line 892 requires every input that read restrictive before the fix to stay restrictive, so a fix for a false-stale or false-refusal finding cannot satisfy it (CR-1).'
+    suggested_action: 'Carve out the input the finding itself shows was wrongly restricted, with the reason stated. Change the skill prose only; leave the task criterion wording unchanged.'
+    suggested_owner: dev
+    status: open
+  - id: 'TASK376-QA-2'
+    severity: medium
+    file: 'skills/qa-fix/SKILL.md'
+    finding: 'Line 887 says three task 345 cycles tightened the marker; cycle 1 loosened it, cycle 2 restored it, cycle 3 stopped certifying (CR-2). The task 323 sentence beside it overstates "each fix" (CR-5).'
+    suggested_action: 'Restate both sentences as the commits and gates show.'
+    suggested_owner: dev
+    status: open
+  - id: 'TASK376-QA-3'
+    severity: medium
+    file: 'shared/resources/code-review-prompt.md'
+    finding: 'Line 280 restates the identity-rule population without history-following lookups; the population probe missed the hyphenated spelling (CR-6).'
+    suggested_action: 'Add the clause to the shared source, run npm run bundle, and assert it in the shared-description test.'
+    suggested_owner: dev
+    status: open
+  - id: 'TASK376-QA-4'
+    severity: low
+    file: 'skills/qa-fix/SKILL.md'
+    finding: 'Line 744 says a qa-fix pass fast-forwarded onto commits someone else had pushed; it added an arm that would, and gate 6 found it by reading (CR-3). The closing claim that the next gate checks each arm has no reader (CR-4).'
+    suggested_action: 'Say the pass added such an arm, and say a reviewer can check the listed arms.'
+    suggested_owner: dev
+    status: open
+  - id: 'TASK376-QA-5'
+    severity: low
+    file: 'tests/identity-rule-probe.test.js'
+    finding: 'The history-lookup assertions search all of Step 3.5 and the whole refute block; moving the clause to the end of Step 3.5 leaves the test green (CR-7, measured).'
+    suggested_action: 'Slice from each identity-rule lead to the next lead or blank line before asserting.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 80
+
+evidence:
+  tests_reviewed: 25
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: [1, 2, 3, 4]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: false
+    boundary_signals: []
+    boundary_reason: 'The diff adds prose, one assignment line and tests; nothing accepts or refuses input.'
+    notes: 'No runtime code.'
+  performance:
+    status: PASS
+    notes: 'No runtime code.'
+  reliability:
+    status: CONCERNS
+    notes: 'The rule as written can stall a fix loop (QA-1).'
+  maintainability:
+    status: CONCERNS
+    notes: 'False worked examples and two disagreeing statements of one directive.'
+
+criteria_grades:
+  - id: 1
+    kind: behaviour
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:892'
+    test_citation: 'tests/qa-fix-safe-direction.test.js:63'
+    members: []
+    set_reason: 'Not a set: "each" is inside the rule being stated, one table row.'
+    record: ''
+  - id: 2
+    kind: behaviour
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:893'
+    test_citation: 'tests/qa-fix-safe-direction.test.js:84'
+    members: []
+    set_reason: 'Not a set: "any" describes how narrowing approval works elsewhere.'
+    record: ''
+  - id: 3
+    kind: behaviour
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:744'
+    test_citation: 'tests/qa-fix-safe-direction.test.js:103'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 4
+    kind: behaviour
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:1301'
+    test_citation: 'tests/qa-fix-safe-direction.test.js:116'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 5
+    kind: behaviour
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:849'
+    test_citation: 'tests/identity-rule-probe.test.js:125'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 6
+    kind: process
+    status: PASS
+    code_citation: 'docs/tasks/task.376.qa-fix-fixes-in-the-safe-direction/task.376.qa.1.qa-fix-fixes-in-the-safe-direction.md:82'
+    test_citation: 'NOT_APPLICABLE: process criterion'
+    members: []
+    set_reason: 'One control record; the three rules are rows of its table.'
+    record: 'docs/tasks/task.376.qa-fix-fixes-in-the-safe-direction/task.376.qa.1.qa-fix-fixes-in-the-safe-direction.md:82'
+  - id: 7
+    kind: documentation
+    status: PASS
+    code_citation: 'docs/tasks/task.376.qa-fix-fixes-in-the-safe-direction/task.376.qa-fix-fixes-in-the-safe-direction.md:223'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 8
+    kind: process
+    status: UNVERIFIED
+    code_citation: 'docs/tasks/task.376.qa-fix-fixes-in-the-safe-direction/task.376.qa.1.qa-fix-fixes-in-the-safe-direction.md:92'
+    test_citation: 'NOT_APPLICABLE: process criterion'
+    members: []
+    set_reason: 'Re-proven on the final tests after QA-5 is fixed.'
+    record: 'docs/tasks/task.376.qa-fix-fixes-in-the-safe-direction/task.376.qa.1.qa-fix-fixes-in-the-safe-direction.md:92'
+  - id: 9
+    kind: behaviour
+    status: PASS
+    code_citation: 'skills/qa-task/SKILL.md:636'
+    test_citation: 'tests/identity-rule-probe.test.js:65'
+    members: []
+    set_reason: 'Not a set: one named test.'
+    record: ''
+  - id: 10
+    kind: ci-state
+    status: DEFERRED-CI
+    code_citation: '.github/workflows/validate.yml:73'
+    test_citation: 'NOT_APPLICABLE: ci-state criterion'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 11
+    kind: documentation
+    status: PASS
+    code_citation: 'CHANGELOG.md:9'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 12
+    kind: process
+    status: FAIL
+    code_citation: 'shared/resources/code-review-prompt.md:280'
+    test_citation: 'NOT_APPLICABLE: process criterion'
+    members: []
+    set_reason: 'One probe block; the missed hit is QA-3.'
+    record: 'docs/tasks/task.376.qa-fix-fixes-in-the-safe-direction/task.376.qa.1.qa-fix-fixes-in-the-safe-direction.md:124'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix TASK376-QA-1, then QA-2 and QA-3.'
+      refs: ['skills/qa-fix/SKILL.md', 'shared/resources/code-review-prompt.md']
+  future:
+    - action: 'File a bug for the task.375 recovery gap (observation #278).'
+      refs: ['shared/resources/run-with-untracked-visible.sh']
+      remedy: unverified
+
+deployment_readiness:
+  staging: BLOCKED
+  production: BLOCKED
+  conditions: []

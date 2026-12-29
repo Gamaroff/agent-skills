@@ -5,11 +5,13 @@ type: task
 description: "qa-fix tests the costly side of every fix to an asymmetric rule, halts instead of adding an automatic recovery that acts on shared state, and treats history-following git lookups as identity rules."
 tags: [qa-fix, observation]
 category: refactoring
-status: planned
+status: accepted
 priority: Medium
 risk_level: low
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-29
+completed_date: 2026-12-29
+pr_number: 1106
 assignee:
 estimated_effort_hours: 16
 github_issue: 1085
@@ -17,7 +19,8 @@ github_issue: 1085
 
 # qa-fix fixes in the safe direction
 
-**Status:** Planned
+**Status:** Accepted
+**Review**: ✅ All important review recommendations from `task.376.review.1.qa-fix-fixes-in-the-safe-direction.md` implemented 2026-12-29
 **GitHub Issue**: [#1085](https://github.com/Gamaroff/agent-skills/issues/1085)
 
 ---
@@ -74,7 +77,7 @@ All names below were grepped on `develop` at `7a6a97d2b`.
 
 | Obs | Site | Change |
 | --- | ---- | ------ |
-| #211, #230 | Step 3.5 classifier probe (`:814`) | A paragraph and table after the existing one: **for a rule whose two errors cost differently, test the costly side**. Population: staleness, invalidation and permission rules, and any classifier whose output advises an irreversible action (force-push, delete, drop, merge). Rows: list the inputs that read the restrictive outcome before the fix and assert each still does; name the direction that loses data or permits wrongly and test it whatever the finding named; ask whether the classifier can decide that boundary at all, and if not, take Step 2.6's **Scope the claim** (the advice names a check for the owner instead of certifying the action). A low finding that already errs toward safe may be waived (Step 2.6 **Waive**) rather than changed. |
+| #211, #230 | Step 3.5 classifier probe (`:814`) | A paragraph and table after the existing one: **for a rule whose two errors cost differently, test the costly side**. Population: staleness, invalidation and permission rules, and any classifier whose output advises an irreversible action (force-push, delete, drop, merge). Rows: list the inputs that read the restrictive outcome before the fix and assert each still does; name the direction that loses data or permits wrongly and test it whatever the finding named; ask whether the classifier can decide that boundary at all, and if not, take Step 2.6's **Scope the claim** (the advice names a check for the owner instead of certifying the action). Scope the claim is a narrowing, so task.375's rule applies: it needs approval (Step 2a), and without one the finding stays open rather than being tightened again. A low finding that already errs toward safe may be waived (Step 2.6 **Waive**) rather than changed. |
 | #222 | Step 3 rules (beside `:702`) | A bullet: **a fix that adds an automatic recovery acting on shared state defaults to a HALT that prints both sides**. The automatic arm is allowed only when the fix names the evidence that rules out another actor. Each new arm goes in the fix summary. |
 | #222 | Step 7 template (`:1156` slot) | The `🔎` slot also names a `Recovery arms:` block: one line per new arm, `{what it does} — HALT | automatic: {evidence that rules out another actor}`. |
 | #255 | Step 3.5 identity probe (`:798`) | The population sentence names history-following lookups (`git log --follow`, `diff -M`/`-C`, blame and copy tracking), with a should-not-merge example: two documents that share a path, or a document filed from a template read as the rename of a deleted one. |
@@ -99,12 +102,12 @@ All names below were grepped on `develop` at `7a6a97d2b`.
 - ✅ `skills/qa-task/SKILL.md` and `skills/qa-story/SKILL.md`: one clause in the shared "Identity rules —" paragraph, byte-identical.
 - ✅ Tests in `tests/identity-rule-probe.test.js`, `tests/qa-fix-structural-move.test.js` and a new `tests/qa-fix-safe-direction.test.js`.
 - ✅ `CHANGELOG.md` `[Unreleased]` entry.
+- ✅ `shared/resources/code-review-prompt.md` and its bundled copies: the refute description names history lookups (added by the fix for bug 3).
 
 ### Out of Scope
 
 - ❌ A third Step 2.6 trigger (see Target Architecture; open question 1).
 - ❌ The QA loop and refute directive's other paragraphs. Only the identity clause changes.
-- ❌ `shared/resources/code-review-prompt.md`. Its cycle-2 description says the refute pass asks for "one pair that must be the same and one that must differ", which stays true.
 - ❌ A mechanical check that a fix applied the probes. Prose rules plus a hand-run control are the evidence, as for obs #169 (task.146) and obs #167/#172 (task.148).
 
 ---
@@ -123,37 +126,38 @@ None. The changes add rules to a skill's prose. The Step 7 template gains one op
 
 **Risk**: Low. **Files**: `skills/qa-fix/SKILL.md`, `tests/qa-fix-safe-direction.test.js`.
 
-- [ ] Add the "rule whose two errors cost differently" paragraph and table directly after the classifier probe table (`:819-823`), before *"For a fix to a writer, a refusal or an input class"* (`:825`).
-- [ ] State that it extends the classifier probe (one sentence), and route an undecidable boundary to Step 2.6 **Scope the claim** and a safe-side low finding to **Waive**, by name, without restating the moves.
-- [ ] Cite obs #211 and #230, each with its one-line incident.
-- [ ] Add tests: the paragraph sits inside Step 3.5, after the classifier probe; its rows are present; it names Scope the claim and Waive.
+- [x] Add the "rule whose two errors cost differently" paragraph and table directly after the classifier probe table (`:819-823`), before *"For a fix to a writer, a refusal or an input class"* (`:825`).
+- [x] State that it extends the classifier probe (one sentence), and route an undecidable boundary to Step 2.6 **Scope the claim** and a safe-side low finding to **Waive**, by name, without restating the moves.
+- [x] Cite obs #211 and #230, each with its one-line incident.
+- [x] Add tests: the paragraph sits inside Step 3.5, after the classifier probe; its rows are present; it names Scope the claim and Waive.
 
 ### Phase 2: HALT on shared state (obs #222)
 
 **Risk**: Low. **Files**: `skills/qa-fix/SKILL.md`, `tests/qa-fix-safe-direction.test.js`, `tests/qa-fix-structural-move.test.js`.
 
-- [ ] Add the Step 3 bullet after the importer-audit bullet (`:702`).
-- [ ] Add the `Recovery arms:` block to the `🔎` slot of `FIX_SUMMARY`, escaping every backtick and `$`.
-- [ ] Add `"Recovery arms:"` to the slot list in `tests/qa-fix-structural-move.test.js:235`.
-- [ ] Add tests: the bullet is in Step 3; it names HALT, both sides, and the evidence condition.
+- [x] Add the Step 3 bullet after the importer-audit bullet (`:702`).
+- [x] Add the `Recovery arms:` block to the `🔎` slot of `FIX_SUMMARY`, escaping every backtick and `$`.
+- [x] Add `"Recovery arms:"` to the slot list in `tests/qa-fix-structural-move.test.js:235`.
+- [x] Add tests: the bullet is in Step 3; it names HALT, both sides, and the evidence condition.
+- [x] Add a test that runs the `FIX_SUMMARY` assignment in a shell and asserts the rendered text carries the `Recovery arms:` line with its literal backticks.
 
 ### Phase 3: History lookups are identity rules (obs #255)
 
 **Risk**: Low. **Files**: `skills/qa-fix/SKILL.md`, `skills/qa-task/SKILL.md`, `skills/qa-story/SKILL.md`, `tests/identity-rule-probe.test.js`.
 
-- [ ] Widen the population sentence at `:798-800` and add the should-not-merge example under the table.
-- [ ] Add the same clause to the "Identity rules —" paragraph in `qa-task:636` and `qa-story:1148`, byte for byte, without adding a list item to the `REFUTE PASS.` block.
-- [ ] Extend `tests/identity-rule-probe.test.js`: qa-fix Step 3.5 and both refute blocks name `git log --follow`.
+- [x] Widen the population sentence at `:798-800` and add the should-not-merge example under the table.
+- [x] Add the same clause to the "Identity rules —" paragraph in `qa-task:636` and `qa-story:1148`, byte for byte, without adding a list item to the `REFUTE PASS.` block.
+- [x] Extend `tests/identity-rule-probe.test.js`: qa-fix Step 3.5 and both refute blocks name `git log --follow`.
 
 ### Phase 4: Probe, control case, CHANGELOG and validation
 
 **Risk**: Low. **Files**: `CHANGELOG.md`.
 
-- [ ] Run qa-fix's own Step 3.5 population command for each changed subject (`identity rule`, `Step 2.6`, `recovery`) and record every hit.
-- [ ] Mutation-prove each new test: remove the statement it holds and confirm it goes red.
-- [ ] Hand-apply the new rules to a control case that is none of tasks 323, 335, 345 or 372 (§ 8).
-- [ ] Add the `[Unreleased]` CHANGELOG entry citing task 376.
-- [ ] Run `npm run validate -- skills/qa-fix/`, `skills/qa-task/` and `skills/qa-story/`.
+- [x] Run qa-fix's own Step 3.5 population command for each changed subject (`identity rule`, `Step 2.6`, `recovery`) and record every hit.
+- [x] Mutation-prove each new test: remove the statement it holds and confirm it goes red.
+- [x] Hand-apply the new rules to a control case that is none of tasks 323, 335, 345 or 372 (§ 8).
+- [x] Add the `[Unreleased]` CHANGELOG entry citing task 376.
+- [x] Run `npm run validate -- skills/qa-fix/`, `skills/qa-task/` and `skills/qa-story/`.
 
 ---
 
@@ -164,6 +168,7 @@ None. The changes add rules to a skill's prose. The Step 7 template gains one op
 1. ✅ `skills/qa-fix/SKILL.md`: Step 3 bullet, Step 3.5 costly-side part and identity widening, Step 7 slot.
 2. ✅ `skills/qa-task/SKILL.md`: one clause in the refute directive's identity paragraph.
 3. ✅ `skills/qa-story/SKILL.md`: the same clause, byte-identical.
+- ✅ `shared/resources/code-review-prompt.md`: the refute description names history lookups (bug 3).
 
 ### Files to Modify (Tests)
 
@@ -212,28 +217,27 @@ Not applicable. Prose and test-only change.
 
 ### Functional
 
-- [ ] qa-fix Step 3.5 states, after the classifier probe, that a fix to a staleness, invalidation or permission rule, or to a classifier advising an irreversible action, lists the inputs that read restrictive before the fix and asserts each still does after it (Phase 1).
-- [ ] The same part says the fix's test asserts the data-loss or wrongly-permissive direction whatever direction the finding named, and sends a boundary the classifier cannot decide to Step 2.6 **Scope the claim** (Phase 1).
-- [ ] qa-fix Step 3 states that a new automatic recovery acting on shared state defaults to a HALT that prints both sides, and is allowed only with named evidence that rules out another actor (Phase 2).
-- [ ] The Step 7 `FIX_SUMMARY` template names a `Recovery arms:` block, and the posted template still renders (backticks and `$` escaped) (Phase 2).
-- [ ] The qa-fix identity probe and both refute directives name `git log --follow` and rename/copy detection as identity rules, and qa-fix carries a should-not-merge example (Phase 3).
-- [ ] The control case is recorded in the QA report: each rule's verdict on the chosen task, and the leave-alone instance where none fires.
+- [x] qa-fix Step 3.5 states, after the classifier probe, that a fix to a staleness, invalidation or permission rule, or to a classifier advising an irreversible action, lists the inputs that read restrictive before the fix and asserts each still does after it, except an input the finding itself shows was wrongly restricted, whose new outcome it asserts instead (Phase 1). *(Amended 2026-12-29, after finalise DoD 1: exception added — amendment approved by Lorien Gamaroff.)*
+- [x] The same part says the fix's test asserts the data-loss or wrongly-permissive direction whatever direction the finding named, and sends a boundary the classifier cannot decide to Step 2.6 **Scope the claim**, which needs approval as any narrowing does (Phase 1).
+- [x] qa-fix Step 3 states that a new automatic recovery acting on shared state defaults to a HALT that prints both sides, and is allowed only with named evidence that rules out another actor (Phase 2).
+- [x] The Step 7 `FIX_SUMMARY` template names a `Recovery arms:` block, and the assignment still renders when a shell runs it (backticks and `$` escaped), held by a test in `tests/qa-fix-safe-direction.test.js` that runs the assignment and reads the result (Phase 2).
+- [x] The qa-fix identity probe and both refute directives name `git log --follow` and rename/copy detection as identity rules, and qa-fix carries a should-not-merge example (Phase 3).
+- [x] The control case is recorded in the QA report: each rule's verdict on the chosen task, and the leave-alone instance where none fires.
 
 ### Performance
 
-- [ ] Not applicable: no runtime code changes.
+- [x] Not applicable: no runtime code changes.
 
 ### Code Quality
 
-- [ ] Each new test is mutation-proven red, and the proof is recorded in the QA report.
-- [ ] `tests/identity-rule-probe.test.js:65` (refute parity) still passes.
-- [ ] `npm run validate -- skills/qa-fix/`, `npm run validate -- skills/qa-task/` and `npm run validate -- skills/qa-story/` pass.
-- [ ] The full suite passes through `npm run test:remote` (`CI=true` parity).
+- [x] Each new test is mutation-proven red, and the proof is recorded in the QA report.
+- [x] `tests/identity-rule-probe.test.js:65` (refute parity) still passes.
+- [x] CI on the PR head passes, including the skill validation job (`.github/workflows/validate.yml`, which runs `quick_validate.py` on `qa-fix`, `qa-task` and `qa-story`) and the full test suite.
 
 ### Migration
 
-- [ ] `CHANGELOG.md` `[Unreleased]` carries an entry citing task 376.
-- [ ] The Step 3.5 population probe's `Probe:` block, with each hit's disposition, is in the QA report.
+- [x] `CHANGELOG.md` `[Unreleased]` carries an entry citing task 376.
+- [x] The Step 3.5 population probe's `Probe:` block, with each hit's disposition, is in the QA report.
 
 ---
 
@@ -286,14 +290,143 @@ None.
 
 ---
 
+## Implementation Summary
+
+**Completed**: 2026-12-29
+
+### Approach
+
+Each rule is a self-contained block beside the probe it extends, so each reverts alone. The plan
+named every hunk, so it was implemented directly, with no separate `/develop` pass.
+
+### Testing Results
+
+- `ci:fast` on the LAN server: 10162 passed, 0 failed, 3 skipped. A first run hit the 30-minute
+  limit on a busy server with no test failed; it was re-run with `--timeout-min 60`.
+- `quick_validate.py` passes for `qa-fix`, `qa-task` and `qa-story`; `bundle:check` clean; catalog
+  regenerated with no change.
+- Mutation proofs, all reverted:
+
+  | Mutation | Test that went red |
+  | --- | --- |
+  | Costly-side lead replaced | placement, rows, scope/waive |
+  | Costly-side block moved below the writer probe lead | placement, rows, scope/waive |
+  | Step 3 bullet lead replaced | shared-state HALT |
+  | History clause removed from qa-fix's identity probe | qa-fix both-directions probe |
+  | Refute clause removed from `qa-story` only | parity, qa-story identity entry |
+  | `Recovery arms:` line removed from the template | render test, structural-move slot list |
+  | Its backticks left unescaped | render test |
+
+### Population probe
+
+`Probe:` the Step 3.5 population command, run for each subject.
+
+- `identity rule` (3 files): `qa-fix`, `qa-task`, `qa-story` `SKILL.md`, all updated.
+- `Step 2.6` (2 files): `qa-fix/SKILL.md` updated;
+  `shared/resources/develop-pipeline-step-5-6-qa-loop.md` unaffected (cites Step 2.6, restates
+  nothing).
+- `recovery` (40 files): `qa-fix/SKILL.md` updated; the rest use the word for resume, error or
+  railway recovery and restate no qa-fix rule.
+
+### Control case
+
+| Case | Rule | Verdict | What it asked |
+| --- | --- | --- | --- |
+| task.375 `26c37a35e`: a killed run's staged files are unstaged automatically | HALT on shared state | Fires | What rules out another actor? Nothing does: a `git add` by the owner after the kill also reads "staged as new". Reproduced: the next run turns `A  f.txt` back into `?? f.txt`. Logged as observation #278; not fixed here. |
+| task.357 `b6af62cb1`: refuse a merge commit that is not a hash | Costly side | Fires | Can the rule decide this boundary? A hex-shape check cannot tell a hash from a ref named in hex (a branch `deadbeef` resolves to its own tip). Contrived here, since the value comes from the forge. |
+| task.352 `1591a4e5d`: remove `jq` from the engine, unset `CDPATH` | All three | None fires | Leave-alone instance: no asymmetric rule, no new recovery, no history lookup. |
+| task.375 `26c37a35e` | History lookup | Does not fire | Added 2026-12-29. Its `git diff` calls pass `--no-renames`, so no two paths are read as one document. |
+| task.357 `b6af62cb1` | History lookup | Does not fire | Added 2026-12-29. The change checks one commit hash and follows no history. |
+
+### Deferred Work
+
+The task.375 recovery gap (observation #278).
+
+---
+
+## QA Testing Results
+
+**QA Status**: PASS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-29
+**Quality Score**: 100/100
+**Gate Decision**: PASS
+
+### QA Report
+- **Full Report**: [task.376.qa.3.qa-fix-fixes-in-the-safe-direction.md](./task.376.qa.3.qa-fix-fixes-in-the-safe-direction.md)
+- **Gate File**: [task.376.gate.3.qa-fix-fixes-in-the-safe-direction.yml](./task.376.gate.3.qa-fix-fixes-in-the-safe-direction.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 25
+- **Phases Verified**: 4/4
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+One low finding, waived: the restrictive-input exception covers only the input the finding shows.
+
+## Deferred Work
+
+- **TASK376-QA-7** (LOW) — carried to gate 3 `recommendations.future` (route 2b, cycle 3): the restrictive-input exception in `skills/qa-fix/SKILL.md` covers only the input the finding shows
+
+## Definition of Done - Gaps Identified — run 1 (historical, superseded)
+
+**Status at run 1:** IN PROGRESS
+
+### QA Gate Status
+
+**Gate File**: `task.376.gate.3.qa-fix-fixes-in-the-safe-direction.yml`, ✅ PASS (100/100).
+
+### Missing Criteria:
+
+- [ ] Success criterion 1: it says a fix asserts "each" previously restrictive input still is; the shipped rule (`skills/qa-fix/SKILL.md:893`) has one exception, for an input the finding shows was wrongly restricted. The criterion needs an amendment approved by a named person.
+- [ ] Success criterion 6: the control-case record in `task.376.qa.1…md` has no verdict for the history-lookup rule on task.375 or task.357.
+- [ ] Success criterion 10: CI on the PR head `8e51cea3e` had not finished when it was read.
+
+### Next Steps:
+
+- [ ] Approve or refuse this ending for criterion 1: "…asserts each still does after it, except an input the finding itself shows was wrongly restricted, whose new outcome it asserts instead (Phase 1)."
+- [ ] Add the history-lookup verdict to the control-case record.
+- [ ] Re-run `/finalise` (documentation-only fixes).
+
+**Estimated Effort:** Small
+
+**Detailed Verification Log:** `task.376.dod.1.qa-fix-fixes-in-the-safe-direction.md`
+
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+**Gate:** `task.376.gate.3.qa-fix-fixes-in-the-safe-direction.yml`, ✅ PASS (100/100).
+
+- ✅ **Acceptance criteria:** 12 of 12 met
+- ✅ **Tests:** 5 new tests, each mutation-proven
+- ✅ **PR review:** PR #1106, review verdict APPROVE
+- ✅ **Documentation:** CHANGELOG entry and skill text present
+- ✅ **Security:** pass (prose and tests only; no boundary)
+- ✅ **Compliance:** not applicable
+- ✅ **CI:** read as success on `e679c7f90`, tree-equivalent to `28a61acdf`
+
+**Task marked as ACCEPTED on:** 2026-12-29
+
+**Detailed Verification Log:** `task.376.dod.2.qa-fix-fixes-in-the-safe-direction.md`
+<!-- change-log-start -->
 ## Change Log
 
-<!-- change-log-start -->
-
-| Date       | Version | Description                                                  | Author      |
-| ---------- | ------- | ------------------------------------------------------------ | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-15 | 1.0     | Initial draft — cut from observations #211, #222, #230, #255 | create-task |
-
+| 2026-12-29 | 1.1     | Review passed (9/10): Scope the claim noted as needing approval (task.375); CI criteria merged; render test named | review-task |
+| 2026-12-29 |         | Status → ready-for-development | review-task |
+| 2026-12-29 |         | Implemented — 7 files, 5 tests added | develop |
+| 2026-12-29 |         | QA gate FAIL (80/100) — 5 findings | qa-task |
+| 2026-12-29 |         | QA findings fixed — 5 of 5, awaiting re-review (1 iteration) | qa-fix |
+| 2026-12-29 |         | QA gate PASS (100/100) — 2 findings | qa-task |
+| 2026-12-29 |         | QA findings fixed — 1 of 2, 1 waived, awaiting re-review (2 iterations) | qa-fix |
+| 2026-12-29 |         | QA gate PASS (100/100) — 1 finding | qa-task |
+| 2026-12-29 |         | DoD incomplete — 3 gaps identified | finalise |
+| 2026-12-29 | 1.2     | Criterion 1 amended with the owner's approval; control case gains the history-lookup verdicts | develop-task |
+| 2026-12-29 | 1.3 | DoD passed — accepted (PR #1106) | finalise |
 <!-- change-log-end -->
 
 ---
@@ -302,19 +435,19 @@ None.
 
 ### Phase 1: Costly-side probe in Step 3.5
 
-- [ ] Not started
+- [x] Done
 
 ### Phase 2: HALT on shared state
 
-- [ ] Not started
+- [x] Done
 
 ### Phase 3: History lookups are identity rules
 
-- [ ] Not started
+- [x] Done
 
 ### Phase 4: Probe, control case, CHANGELOG and validation
 
-- [ ] Not started
+- [x] Done
 
 ---
 

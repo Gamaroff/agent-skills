@@ -244,6 +244,7 @@ test("the Step 7 fix-summary template carries a slot for Probe:, Narrowing resid
     "Narrowing residue:",
     "Move:",
     "Struck mechanism:",
+    "Recovery arms:",
   ]) {
     assert.ok(tpl.includes(block), `the template does not name ${block}`);
   }
