@@ -27,7 +27,7 @@
 # Exit: the command's own status; 2 = usage, or <dir> could not be listed
 # (missing, or outside the repository), and the command did not run; 3 = the
 # command succeeded but its files could not be returned and are still staged
-# (their names are printed, and the next run tries again).
+# (their names are printed; the next run names each one again, with the command that returns it).
 set -u
 
 [ $# -ge 3 ] && [ "$2" = "--" ] \
@@ -69,11 +69,20 @@ unstage() {
   return 0
 }
 
+# A path as one word of a command the owner pastes. zsh reads a leading `=` as "the path of this
+# command" (`=ls` becomes /usr/bin/ls), and bash's %q leaves it bare.
+quote_path() {
+  local q
+  q=$(printf '%q' "$1")
+  case $q in =*) q="\\$q" ;; esac
+  printf '%s' "$q"
+}
+
 # A record whose process is gone was left by a killed run. Name each file still staged as new,
 # with the command that returns it, and change nothing: the owner may have staged it since. The
 # record stays, so the notice repeats, until none of its files is staged as new.
 report_killed() {
-  local rec pid kind p left git_cmd
+  local rec pid kind p q left git_cmd
   git_cmd="git -C $(printf '%q' "$TOP") --literal-pathspecs"
   for rec in "$RECORDS"/*; do
     [ -d "$rec" ] || continue
@@ -87,11 +96,12 @@ report_killed() {
         git -C "$TOP" --literal-pathspecs diff --cached --quiet --no-renames --diff-filter=A -- "$p" \
           && continue
         left=1
+        q=$(quote_path "$p")
         echo "run-with-untracked-visible: a killed run may have left this staged. It is kept; if you did not stage it, run:" >&2
         if [ "$kind" = ita ] && { [ -f "$TOP/$p" ] || [ -L "$TOP/$p" ]; }; then
-          printf '  %s reset -q -- %q && %s add -f -N -- %q\n' "$git_cmd" "$p" "$git_cmd" "$p" >&2
+          printf '  %s reset -q -- %s && %s add -f -N -- %s\n' "$git_cmd" "$q" "$git_cmd" "$q" >&2
         else
-          printf '  %s reset -q -- %q\n' "$git_cmd" "$p" >&2
+          printf '  %s reset -q -- %s\n' "$git_cmd" "$q" >&2
         fi
       done < "$rec/$kind"
     done

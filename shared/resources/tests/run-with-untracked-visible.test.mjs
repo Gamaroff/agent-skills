@@ -311,6 +311,31 @@ for (const sh of SHELLS) {
     });
   });
 
+  // zsh reads a leading `=` as "the path of this command", so a bare `=ls` in a pasted command
+  // names /usr/bin/ls (bug.29). Both printed forms carry the name: untracked and intent-to-add.
+  test(`[${sh}] the printed command takes a name that starts with =`, () => {
+    withRepo((fx) => {
+      write(fx.work, "=ls", "untracked\n");
+      write(fx.work, "=cat", "intent\n");
+      git(fx.work, "add", "-N", "--", "=cat");
+      const before = status(fx.work);
+      assert.equal(wrapped(sh, fx, KILL_WRAPPER, ".").status, 137);
+      const commands = lines(wrapped(sh, fx, "true").stderr)
+        .filter((l) => l.startsWith("  git "))
+        .map((l) => l.trim());
+      assert.ok(
+        commands.some((c) => c.includes("=ls")) &&
+          commands.some((c) => c.includes("=cat")),
+        `calibration: both names have a command: ${commands.join("\n")}`,
+      );
+      for (const command of commands) {
+        const ran = run(sh, command, { cwd: fx.work });
+        assert.equal(ran.status, 0, `${command}: ${ran.stderr}`);
+      }
+      assert.deepEqual(status(fx.work), before);
+    });
+  });
+
   // A dead run's record can carry the process id the next run is given (bug.29).
   test(`[${sh}] a kept record with this run's process id is not overwritten`, () => {
     withRepo((fx) => {

@@ -1069,8 +1069,7 @@ The gate command goes into a **single-quoted heredoc**, so its own quotes, `$` a
 gate as written. The gate command is the pipeline's `develop.fastGateCommand`, or, when that is unset,
 the project's own lint and test commands joined with `&&`. Only a project with neither has no gate
 command: the block then says it skipped, and you record that line in the fix summary. Run a long gate
-in the background with a log, so a tool timeout does not kill it. A run that is killed leaves the
-files staged; the next run returns them and names each one.
+in the background with a log, so a tool timeout does not kill it.
 
 ```bash
 STORY_FILE="{story-or-task-file}"
