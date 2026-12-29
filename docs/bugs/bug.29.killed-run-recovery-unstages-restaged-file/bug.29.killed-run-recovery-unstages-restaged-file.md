@@ -1,21 +1,23 @@
 ---
 type: bug
-status: new # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
+status: ready-for-qa # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
 severity: 'Minor'
 priority: 'Low'
 created: '2026-12-29'
 related: 'none — follow-up to the accepted task 375'
 description: 'After a killed run, the next run of run-with-untracked-visible.sh unstages a file the owner staged with git add since'
+github_issue: 1107
 ---
 
 **Bug ID**: bug.29.killed-run-recovery-unstages-restaged-file
 **Related**: Follow-up to [task 375](../../tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa-fix-keeps-the-contract-it-was-given.md), which carried it as deferred item `T375-CR4-2` (low)
-**Status**: 🆕 New
+**Status**: ✅ Ready for QA
 **Priority**: Low
 **Severity**: Minor
 **Created**: 2026-12-29
 **Assigned To**: Unassigned
 **QA Engineer**: Unassigned
+**GitHub**: [#1107](https://github.com/Gamaroff/agent-skills/issues/1107)
 
 ---
 
@@ -93,25 +95,51 @@ run-with-untracked-visible: returning a file a killed run left staged: work/f.tx
 
 #### Investigation (New → In Progress)
 
-**Date**: [Date]
-**Developer**: [Name]
+**Date**: 2026-12-29
 
-[Investigation notes, root cause analysis]
+**Reproduction**: new tests in `shared/resources/tests/run-with-untracked-visible.test.mjs` run a killed wrapper, then a second run. On the unfixed script 10 of 46 fail, under bash and zsh: the second run unstages the file whether or not the owner staged it again.
+
+**Root Cause Analysis**: `recover()` in `shared/resources/run-with-untracked-visible.sh` reset every recorded path that was "still staged as new". The owner's `git add` leaves that same state. When the file is unchanged the index does not change at all, so no index check can separate the two.
+
+**Proposed Fix**: recovery unstages nothing; it names each file and prints the command.
+
+Alternatives rejected:
+
+- Reset only entries whose blob still matches: it covers the changed case only.
+- A marker on the entry (zeroed stat data): any `git status` refreshes it, so it would rarely hold.
+- A temporary index through `GIT_INDEX_FILE`: the gate runs test suites that create their own repositories, and they would inherit it.
 
 #### Fix Implementation (In Progress → Ready for QA)
 
-**Date**: [Date]
+**Date**: 2026-12-29
 
-**Root Cause**: [Explanation]
+**Root Cause**: recovery could not tell its own staging from the owner's, and unstaged both.
 
-**Fix Description**: [What was changed]
+**Fix Description**:
+
+- The run after a killed one names each recorded file still staged as new, prints the `git reset` command (plus `git add -f -N` for a file that was intent-to-add), and changes nothing. The notice repeats until no recorded file is staged as new.
+- A run's record is named `<process id>.<random>`, so a run given a dead run's process id does not overwrite the kept record.
+- **This narrows TASK-375-BUG-8's fix:** files left by a killed run are no longer returned automatically. `qa-fix` now says to run the printed command for a file nobody staged on purpose.
 
 **Files Modified**:
 
-- [file1.ts]
-- [file2.ts]
+- `shared/resources/run-with-untracked-visible.sh` — `recover()` replaced by `report_killed()`; record name
+- `shared/resources/tests/run-with-untracked-visible.test.mjs` — regression tests; two tests of the old recovery replaced
+- `skills/qa-fix/SKILL.md` — what to do with the notice
+- `skills/qa-fix/references/run-with-untracked-visible.sh` — rebuilt bundle
+- `CHANGELOG.md` — entry under Unreleased
 
-**Testing**: [How the fix was tested]
+**Testing**:
+
+- `the next run names a killed run's file and keeps it staged` (three cases: left alone, staged again unchanged, changed then staged) fails on the old script and passes now.
+- Removing the random suffix turns `a kept record with this run's process id is not overwritten` red.
+- 46 of 46 wrapper tests pass under bash and zsh; `shellcheck` is clean; `bundle:check` passes.
+- The fix changes no parser's accepted input, so there are no importers to audit.
+
+**Verification Steps for QA**:
+
+1. Run the report's four reproduction steps. Both cases must stay staged, and the file must be named.
+2. Run the printed command. The file returns to untracked, and the next run says nothing.
 
 #### QA Verification (Ready for QA → Closed/Reopened)
 
@@ -131,6 +159,9 @@ run-with-untracked-visible: returning a file a killed run left staged: work/f.tx
 | Date       | Status | Changed By | Notes       |
 | ---------- | ------ | ---------- | ----------- |
 | 2026-12-29 | New    | Claude     | Bug created |
+| 2026-12-29 | New | ensure-bug-github-issue | GitHub issue created (#1107) |
+| 2026-12-29 | In Progress | develop-bug | Reproduced; investigation started |
+| 2026-12-29 | Ready for QA | develop-bug | Fix implemented + regression test |
 
 ---
 

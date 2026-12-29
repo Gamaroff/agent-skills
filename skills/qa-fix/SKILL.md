@@ -1086,6 +1086,10 @@ case "$GATE_COMMAND" in *"$SLOT_GATE"*) echo "HALT: substitute GATE_COMMAND befo
 bash .agents/skills/qa-fix/references/run-with-untracked-visible.sh "$(dirname "$STORY_FILE")" -- bash -c "$GATE_COMMAND"
 ```
 
+A run that was killed can leave files staged. The next run names each one, with the command that
+unstages it, and changes nothing. Run that command for a file that nobody staged on purpose, so
+`git diff --stat HEAD` shows only what this fix changed.
+
 The commands a project puts in its gate:
 
 ```bash
