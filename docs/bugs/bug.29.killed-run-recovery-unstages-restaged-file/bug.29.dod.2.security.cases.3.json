@@ -1,0 +1,214 @@
+[
+  {
+    "id": "lead.equals-ita-zsh",
+    "sink": "shell-exec",
+    "input": "=ls",
+    "direction": "hostile",
+    "why": "The two-command intent-to-add line carries a leading = twice.",
+    "correct": "Pasted into zsh, the file is intent-to-add again.",
+    "spec_ref": "docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md:120",
+    "fixture": {
+      "files": {
+        "work/keep": "k\n"
+      },
+      "env": {
+        "PROBE_DIR": ".",
+        "PROBE_PASTE": "zsh",
+        "PROBE_MODE": "ita"
+      }
+    },
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "lead.equals-bash",
+    "sink": "shell-exec",
+    "input": "=ls",
+    "direction": "hostile",
+    "why": "The added backslash must not change what bash reads.",
+    "correct": "Pasted into bash, the file returns to untracked.",
+    "spec_ref": "docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md:142",
+    "fixture": {
+      "files": {
+        "work/keep": "k\n"
+      },
+      "env": {
+        "PROBE_DIR": "."
+      }
+    },
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "lead.equals-subst",
+    "sink": "shell-exec",
+    "input": "=$(touch PWNED)",
+    "direction": "hostile",
+    "why": "A leading = composed with a command substitution.",
+    "correct": "Nothing runs; the file returns to untracked.",
+    "spec_ref": "docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md:184",
+    "fixture": {
+      "files": {
+        "work/keep": "k\n"
+      },
+      "env": {
+        "PROBE_DIR": ".",
+        "PROBE_PASTE": "zsh"
+      }
+    },
+    "expected": {
+      "exit": 0,
+      "absent": [
+        "PWNED"
+      ]
+    }
+  },
+  {
+    "id": "lead.equals-spaced",
+    "sink": "shell-exec",
+    "input": "=a b",
+    "direction": "hostile",
+    "why": "A leading = in a name that needs other escapes too.",
+    "correct": "Pasted into zsh, the file returns to untracked.",
+    "spec_ref": "docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md:184",
+    "fixture": {
+      "files": {
+        "work/keep": "k\n"
+      },
+      "env": {
+        "PROBE_DIR": ".",
+        "PROBE_PASTE": "zsh"
+      }
+    },
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "lead.equals-double",
+    "sink": "shell-exec",
+    "input": "==x",
+    "direction": "hostile",
+    "why": "Only the first = is escaped.",
+    "correct": "Pasted into zsh, the file returns to untracked.",
+    "spec_ref": "docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md:184",
+    "fixture": {
+      "files": {
+        "work/keep": "k\n"
+      },
+      "env": {
+        "PROBE_DIR": ".",
+        "PROBE_PASTE": "zsh"
+      }
+    },
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "lead.equals-alone",
+    "sink": "shell-exec",
+    "input": "=",
+    "direction": "hostile",
+    "why": "The shortest name with a leading =.",
+    "correct": "Pasted into zsh, the file returns to untracked.",
+    "spec_ref": "docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md:184",
+    "fixture": {
+      "files": {
+        "work/keep": "k\n"
+      },
+      "env": {
+        "PROBE_DIR": ".",
+        "PROBE_PASTE": "zsh"
+      }
+    },
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "lead.hash-zsh",
+    "sink": "shell-exec",
+    "input": "#x",
+    "direction": "hostile",
+    "why": "A bare leading # would comment out the path and widen the reset.",
+    "correct": "Only this file is unstaged; the decoy stays staged.",
+    "spec_ref": "docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md:142",
+    "fixture": {
+      "files": {
+        "work/keep": "k\n"
+      },
+      "env": {
+        "PROBE_DIR": ".",
+        "PROBE_PASTE": "zsh"
+      }
+    },
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "lead.tilde-zsh",
+    "sink": "shell-exec",
+    "input": "~x",
+    "direction": "hostile",
+    "why": "A bare leading ~ names a user's home directory.",
+    "correct": "Pasted into zsh, the file returns to untracked.",
+    "spec_ref": "docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md:142",
+    "fixture": {
+      "files": {
+        "work/keep": "k\n"
+      },
+      "env": {
+        "PROBE_DIR": ".",
+        "PROBE_PASTE": "zsh"
+      }
+    },
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "lead.equals-inside",
+    "sink": "shell-exec",
+    "input": "a=b.md",
+    "direction": "legitimate",
+    "why": "An = that is not leading needs no escape.",
+    "correct": "Pasted into zsh, the file returns to untracked.",
+    "spec_ref": "docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md:142",
+    "fixture": {
+      "files": {
+        "work/keep": "k\n"
+      },
+      "env": {
+        "PROBE_DIR": ".",
+        "PROBE_PASTE": "zsh"
+      }
+    },
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "lead.non-ascii-zsh",
+    "sink": "shell-exec",
+    "input": "über.md",
+    "direction": "legitimate",
+    "why": "bash %q output for non-ASCII bytes, pasted into zsh.",
+    "correct": "The file returns to untracked.",
+    "spec_ref": "docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md:142",
+    "fixture": {
+      "files": {
+        "work/keep": "k\n"
+      },
+      "env": {
+        "PROBE_PASTE": "zsh"
+      }
+    },
+    "expected": {
+      "exit": 0
+    }
+  }
+]

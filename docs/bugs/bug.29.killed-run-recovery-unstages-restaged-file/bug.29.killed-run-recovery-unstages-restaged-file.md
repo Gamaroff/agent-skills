@@ -150,6 +150,48 @@ Alternatives rejected:
 
 **Notes**: The regression tests pass (they failed before the fix). The wrapper and `qa-fix` suites pass (188 of 188), `shellcheck` and `bundle:check` are clean. Lite mode: no diff code review. The reported failure no longer reproduces.
 
+**Decision**: Reopened (finalise DoD run 1 found 3 gaps)
+
+### Iteration 2
+
+#### Re-Investigation
+
+**Date**: 2026-12-29
+
+`/finalise` did not accept the fix ([DoD run 1](bug.29.dod.1.killed-run-recovery-unstages-restaged-file.md)): 3 gaps.
+
+1. The printed command failed in zsh for a top-level path that starts with `=`. zsh reads `=ls` as the path of the `ls` command; bash's `printf %q` leaves the `=` bare. Git exited 128 and the file stayed staged. Of 376 names (each printable ASCII character leading, inside, trailing and alone), only this form was read differently.
+2. `skills/qa-fix/SKILL.md` still said the next run returns a killed run's files.
+3. The script's header comment said the next run tries again.
+
+#### Fix Implementation (In Progress → Ready for QA)
+
+**Date**: 2026-12-29
+
+**Root Cause**: the path was quoted for bash only, and two sentences were missed when the recovery changed.
+
+**Fix Description**: `quote_path()` escapes a leading `=` in both printed commands. The two sentences are corrected. Commit `4a2f6b4bc`.
+
+**Files Modified**:
+
+- `shared/resources/run-with-untracked-visible.sh` — `quote_path()`; header comment
+- `shared/resources/tests/run-with-untracked-visible.test.mjs` — regression test
+- `skills/qa-fix/SKILL.md` — stale sentence removed
+- `skills/qa-fix/references/run-with-untracked-visible.sh` — rebuilt bundle
+
+**Testing**: `the printed command takes a name that starts with =` failed under zsh before the fix and passes under bash and zsh now.
+
+**Verification Steps for QA**: kill a wrapped run over an untracked `=ls`, run the wrapper again, and paste the printed command into zsh. The file returns to untracked.
+
+#### QA Verification (Ready for QA → Closed/Reopened)
+
+**Date**: 2026-12-29
+**Verified by**: develop-bug
+
+**Verification Result**: ✅ Fixed
+
+**Notes**: The new test passes (failed under zsh before the fix). The 1918 tests that touch `qa-fix` or the wrapper pass; `shellcheck`, `format:check` and `bundle:check` are clean. Lite mode: no diff code review.
+
 **Decision**: Closed (finalised in Step 7)
 
 ---
@@ -164,6 +206,9 @@ Alternatives rejected:
 | 2026-12-29 | Ready for QA | develop-bug | Fix implemented + regression test |
 | 2026-12-29 | Ready for QA | develop-bug | Fix verified — bug scenario gone |
 | 2026-12-29 | Ready for QA | finalise | DoD incomplete — 3 gap(s) — bug.29.dod.1.killed-run-recovery-unstages-restaged-file.md |
+| 2026-12-29 | Reopened | develop-bug | Re-entered the verify loop for the DoD gaps |
+| 2026-12-29 | Ready for QA | develop-bug | Gaps fixed; verify cycle 2 passed |
+| 2026-12-29 | Ready for QA | finalise | DoD verified — bug.29.dod.2.killed-run-recovery-unstages-restaged-file.md |
 
 ---
 

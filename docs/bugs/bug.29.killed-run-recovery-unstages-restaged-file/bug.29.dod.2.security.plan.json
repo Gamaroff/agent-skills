@@ -1,0 +1,50 @@
+[
+  {
+    "argv": [
+      "--sink",
+      "shell-exec",
+      "--entry",
+      "shell-argv:shared/resources/run-with-untracked-visible.sh",
+      "--argv",
+      "[\"work\",\"--\",\"bash\",\"-c\",\"IFS=; set -f; mapfile -d '' -t A < /proc/$PPID/cmdline; W=${A[1]}; [[ -f $W ]] || exit 90; C=$PWD; D=${PROBE_DIR:-work}; N=$1; if [[ ${PROBE_TOP:-} == 1 ]]; then mkdir -- $1 && cd -- $1 && git init -q && mkdir work || exit 91; N=f.txt; fi; R=$PWD; F=$D/$N; [[ $D == . ]] && F=$N; echo x > $F || exit 92; if [[ ${PROBE_MODE:-new} == ita ]]; then git --literal-pathspecs add -N -- $F || exit 93; fi; bash $W $D -- bash -c 'kill -9 $PPID'; [[ $? -eq 137 ]] || exit 94; echo d > work/zz-decoy && git add -- work/zz-decoy || exit 95; bash $W $D -- true 2> .git/probe-err || exit 96; grep '^  git ' .git/probe-err > .git/probe-cmds; [[ $(wc -l < .git/probe-cmds) -eq 1 ]] || exit 97; cd -- $C; ${PROBE_PASTE:-bash} $R/.git/probe-cmds || exit 98; cd -- $R; [[ $(git diff --cached --name-only) == work/zz-decoy ]] || exit 99; [[ -f $F ]] || exit 81; s=$(git --literal-pathspecs status --porcelain -uall -- $F | head -c 2); if [[ ${PROBE_MODE:-new} == ita ]]; then [[ $s == ' A' ]] || exit 82; else [[ $s == '??' ]] || exit 83; fi; bash $W $D -- true 2> .git/probe-err2 || exit 84; [[ ! -s .git/probe-err2 ]] || exit 85\",\"driver\",\"{input}\"]",
+      "--fixture-setup",
+      "shared/resources/tests/fixtures/security-probe/setup-git-repo.sh",
+      "--name",
+      "killed-run-printed-command"
+    ],
+    "cases_file": "bug.29.dod.2.security.cases.1.json",
+    "cases_sha256": "60d60d91138eb58edd8ae5026f7f5a66c588429e1eb299c0e15b336128f274f0"
+  },
+  {
+    "argv": [
+      "--sink",
+      "shell-exec",
+      "--entry",
+      "shell-argv:shared/resources/run-with-untracked-visible.sh",
+      "--argv",
+      "[\"work\",\"--\",\"bash\",\"-c\",\"IFS=; set -f; mapfile -d '' -t A < /proc/$PPID/cmdline; W=${A[1]}; [[ -f $W ]] || exit 90; F=work/$1; echo x > $F || exit 92; bash $W work -- bash -c 'kill -9 $PPID'; [[ $? -eq 137 ]] || exit 94; [[ $(git diff --cached --name-only) ]] || exit 95; case ${PROBE_OWNER:-none} in readd) git --literal-pathspecs add -- $F;; edit) echo owner >> $F; git --literal-pathspecs add -- $F;; unstage) git --literal-pathspecs reset -q -- $F;; commit) git commit -q -m owner;; esac; S=$(git ls-files -s); for r in 1 2; do bash $W work -- true 2> .git/probe-err || exit 96; [ $(git ls-files -s) = $S ] || exit 97; if [[ ${PROBE_OWNER:-none} == unstage || ${PROBE_OWNER:-none} == commit ]]; then [[ ! -s .git/probe-err ]] || exit 98; else grep -q '^  git ' .git/probe-err || exit 99; fi; done\",\"driver\",\"{input}\"]",
+      "--fixture-setup",
+      "shared/resources/tests/fixtures/security-probe/setup-git-repo.sh",
+      "--name",
+      "killed-run-keeps-staging"
+    ],
+    "cases_file": "bug.29.dod.2.security.cases.2.json",
+    "cases_sha256": "86adb995b623ccc1f9f74861abf3ec3ab9b7492b2e0bccc59097385c1a121bbb"
+  },
+  {
+    "argv": [
+      "--sink",
+      "shell-exec",
+      "--entry",
+      "shell-argv:shared/resources/run-with-untracked-visible.sh",
+      "--argv",
+      "[\"work\",\"--\",\"bash\",\"-c\",\"IFS=; set -f; mapfile -d '' -t A < /proc/$PPID/cmdline; W=${A[1]}; [[ -f $W ]] || exit 90; C=$PWD; D=${PROBE_DIR:-work}; N=$1; if [[ ${PROBE_TOP:-} == 1 ]]; then mkdir -- $1 && cd -- $1 && git init -q && mkdir work || exit 91; N=f.txt; fi; R=$PWD; F=$D/$N; [[ $D == . ]] && F=$N; echo x > $F || exit 92; if [[ ${PROBE_MODE:-new} == ita ]]; then git --literal-pathspecs add -N -- $F || exit 93; fi; bash $W $D -- bash -c 'kill -9 $PPID'; [[ $? -eq 137 ]] || exit 94; echo d > work/zz-decoy && git add -- work/zz-decoy || exit 95; bash $W $D -- true 2> .git/probe-err || exit 96; grep '^  git ' .git/probe-err > .git/probe-cmds; [[ $(wc -l < .git/probe-cmds) -eq 1 ]] || exit 97; cd -- $C; ${PROBE_PASTE:-bash} $R/.git/probe-cmds || exit 98; cd -- $R; [[ $(git diff --cached --name-only) == work/zz-decoy ]] || exit 99; [[ -f $F ]] || exit 81; s=$(git --literal-pathspecs status --porcelain -uall -- $F | head -c 2); if [[ ${PROBE_MODE:-new} == ita ]]; then [[ $s == ' A' ]] || exit 82; else [[ $s == '??' ]] || exit 83; fi; bash $W $D -- true 2> .git/probe-err2 || exit 84; [[ ! -s .git/probe-err2 ]] || exit 85\",\"driver\",\"{input}\"]",
+      "--fixture-setup",
+      "shared/resources/tests/fixtures/security-probe/setup-git-repo.sh",
+      "--name",
+      "killed-run-printed-command-leading-characters"
+    ],
+    "cases_file": "bug.29.dod.2.security.cases.3.json",
+    "cases_sha256": "204c12d2e8dda5f364cc90936673c5f67c7ae76de47964715ebeb8e703c2f0cb"
+  }
+]
