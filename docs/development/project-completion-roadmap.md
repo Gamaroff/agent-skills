@@ -105,7 +105,7 @@ One bug, filed from observation #278. Task 375 carried it as `T375-CR4-2`; task 
 it again. The phase puts B29 ahead of the registry fallback, which would otherwise offer T377 first.
 **Tick the row `[x]` when the bug is closed, and archive the phase at close.**
 
-- [ ] **B29** A killed run's recovery unstages a file the owner staged since · deps: none · touches: test-harness~, bundles~ · /develop-bug docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md
+- [x] **B29** A killed run's recovery unstages a file the owner staged since · deps: none · touches: test-harness~, bundles~ · /develop-bug docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md — ✅ **accepted + merged** ([PR #1108](https://github.com/Gamaroff/agent-skills/pull/1108), `dc1c5fc0d`, QA PASS in the bug verify loop (no gate score), DoD run 2 accepted, CI 6/6 green on the second attempt, quality gate passed)
 
 ## Deferred / human-gated
 
@@ -347,3 +347,4 @@ fallback (T99–T105, T107) have no row here and that is correct; do not backfil
 | 2026-12-15 | **T371 accepted + merged — PR #1079** `casesSourceFor` now decides containment on real paths (in-repo cases files under a symlinked root are recorded repo-relative; in-repo links to outside files are recorded absolute), and probe-boundary-rule §3.3 states that `executed`/`declined` count (case, shell) runs. QA 4 cycles, gate 4 PASS 100; 5c CONCERNS (PC-2 fixed and carried); DoD 9/9; CI green; quality gate `npm run ci` passed. |
 | 2026-12-25 | **Phase 31 opened with T386** (issue #1098), on the owner's request. T386 (task 386) stops the bug report template from writing a filler line that nothing removes, clears it from reports already filed, and makes `bug-iterations` the one judge of it. In tinker-city, 11 DoD summaries list the line as a gap, and in 3 it was the only one. No `deps:`. |
 | 2026-12-25 | **T386 accepted + merged — PR #1099** The bug report template no longer writes a filler line under Developer Fix Cycle, and `/finalise` now names a leftover filler line with its line number instead of halting on it unexplained. One QA cycle (PASS 100/100), PR review APPROVE, DoD 10/10; CI green on the PR head and the full quality gate passed. |
+| 2026-12-29 | **B29 accepted + merged — PR #1108** A killed gate run's recovery no longer unstages anything: it names each recorded file still staged as new, with the command that unstages it, on every run until none is staged. A file the owner staged since the killed run keeps its staging. B29 is Phase 32's only row, so the phase is complete. |
