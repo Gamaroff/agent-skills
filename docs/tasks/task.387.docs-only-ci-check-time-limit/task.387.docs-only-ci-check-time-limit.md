@@ -8,7 +8,7 @@ category: infrastructure
 status: ready-for-review
 priority: Medium
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-29
 assignee:
 estimated_effort_hours: 8
 github_issue: 1104
@@ -79,11 +79,11 @@ Both greps miss a test that reaches a document without naming `docs`. `shared/re
 
 - On timeout or forwarded signal the engine sends `SIGTERM` to the group, waits a grace period longer than the wrapper's own 2 s reap (5 s), then sends `SIGKILL`.
 - Every answer other than `tree-equivalent` writes `reason: detail` as one line on stderr, and the poll passes it on.
-- This repository's `checkCommand` runs the format check, a new `test:docs` script and `eval:all`. `test:docs` holds the tests that read the repository's own `docs/` or `CHANGELOG.md`, and a guard test fails when a test that reads them in a form it knows is missing from it.
+- This repository's `checkCommand` runs the format check, a new `test:docs` script and `eval:all`. `test:docs` holds the tests that read the repository's own `docs/` or `CHANGELOG.md`, and a guard test fails when a test it detects as reading them is missing from it.
 
 ### Important Clarifications
 
-- **What the guard answers.** It reads test source, so it answers honest mistakes: a new test that reads `docs/` in one of the forms listed in `tests/lib/docs-reads.js` and is not in `test:docs`. A test that reads them any other way, among them one written to hide its read or one that reads through a script it runs, is added to the guard's hand list. (Narrowed 2026-12-28, approved at the QA loop-limit escalation.)
+- **What the guard answers.** It reads test source, so it answers honest mistakes: a new test that reads `docs/` in one of the spellings in the guard's own test "the detectors see each spelling, and not a fixture's" and is not in `test:docs`. The detector (`tests/lib/docs-reads.js`) promises those samples and nothing else. A test that reads them any other way, among them one written to hide its read or one that reads through a script it runs, may go unseen and is added to the guard's hand list. (Narrowed 2026-12-28 and again 2026-12-29, both approved at a QA loop-limit escalation.)
 - **What stays unfixed.** A suite that ignores `SIGTERM`, and an engine that is itself killed with `SIGKILL`, can still leave processes.
 
 ---
@@ -362,6 +362,7 @@ Every criterion is met; the check's median time is 237 s against 285 s. The docs
 | 2026-12-28 |  | QA gate CONCERNS (80/100) — 3 findings, cycle 5 | qa-task |
 | 2026-12-28 |  | QA findings resolved — the guard's promise narrowed to the forms it sees (bugs 3 to 5), duplicate sample removed, cycle 5 | qa-fix |
 | 2026-12-28 |  | QA gate CONCERNS (80/100) — 5 findings, cycle 6 | qa-task |
+| 2026-12-29 |  | QA findings resolved — the guard now promises only its own samples (bugs 6, 7 and three low findings), cycle 6 | qa-fix |
 <!-- change-log-end -->
 
 ---

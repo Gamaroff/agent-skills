@@ -7,41 +7,15 @@
  * test is missing from `npm run test:docs`. A `false` for a real reader drops
  * that test from the docs-only check.
  *
- * `readsDocsInSource` takes the test's source text. It answers true for each
- * form below. Any other spelling may answer false: list that test in the
- * guard's HAND map.
+ * `readsDocsInSource` takes the test's source text. What it promises is a closed
+ * set, held by the guard's test "the detectors see each spelling, and not a
+ * fixture's": true for every source that test asserts as read, and false for
+ * every source it asserts as not read. Nothing else is promised. For any other
+ * source either answer is outside the promise: list a reader it misses in the
+ * guard's HAND map, and a test it wrongly detects in NOT_A_READ.
  *
- * "The document" is `docs`, a path under it, or `CHANGELOG.md`, written whole.
- * "The root" is REPO, ROOT, REPO_ROOT, repoRoot or `process.cwd()`, or a name
- * bound with `const`, `let` or `var` to `resolve`/`join` of the test's own
- * directory and `".."` arguments only, or to
- * `fileURLToPath(new URL("..", import.meta.url))`. "Its own directory" is
- * `__dirname`, HERE, here, `import.meta.dirname` or
- * `dirname(fileURLToPath(import.meta.url))`.
- *
- * - `join` or `resolve`: the root, then the quoted document. Only `"."` and
- *   `".."` arguments stand between.
- * - `${root}/docs/…` or `root + "/docs/…"`.
- * - From its own directory, stepping up at least once: `join`/`resolve` with
- *   `".."` arguments or a quoted `../` path, `${…}/../docs` or
- *   `… + "/../docs"`.
- * - A shell test: `$PWD`, `$(pwd)`, `$(git rev-parse --show-toplevel)` or a root
- *   variable, then `/docs`; `$(dirname "$0")`, `$(cd "$(dirname "$0")" && pwd)`
- *   or `${0%/*}`, then `/..` and the document.
- * - An `fs` call whose first argument is the quoted document, or a `join` that
- *   starts with it.
- * - `exec` or `execSync` on one command string where the document follows a
- *   space or `=`, with no other quote before it.
- * - An import, a `require` or `new URL(…, import.meta.url)` of a quoted path
- *   that climbs with `../` to the document.
- * - `"ls-files"` or `"grep"`, then in the same argument array a quoted path that
- *   starts with `docs`, is `CHANGELOG.md` or is a `*.md` glob.
- *
- * It is not looked for, among others: git pathspec magic (`:(glob)docs/**`), a
- * `]` in an argument array before the path, a quote in a command before the
- * path, a step up or a redirect inside the shell `cd`, a bare relative path in a
- * shell command, a read made by a script the test runs, and a path assembled in
- * more than one step (the bound root aside).
+ * The patterns below, and the comments beside them, say how those samples are
+ * met. They widen no promise.
  */
 
 /** Names that mean the repository root whatever the test binds them to. */
@@ -67,7 +41,7 @@ const UP_DOC = `["'\`](?:\\.\\.\\/)+${DOCS_PATH}["'\`]`;
 
 /** A document named after a `/`, with more path or nothing following. */
 const IN_DOCS = "(?:docs(?![\\w-])|CHANGELOG\\.md)";
-/** `fs` calls (and the tests' own readers) whose first argument is a path. */
+/** The call names looked for before a path: some `fs` calls and the tests' own readers. */
 const FS_CALL =
   "\\b(?:read(?:Outside|Doc|FileSync|File|dirSync|dir|linkSync|link)?|(?:exists|stat|lstat|access|open|opendir|realpath|copyFile|cp|glob)(?:Sync)?|createReadStream)";
 
@@ -105,8 +79,8 @@ const DETECTORS = [
 
 /**
  * Any other name, `root` above all, is usually a fixture tree in these tests. It
- * counts only in a file that binds it to the test's own location and nothing but
- * steps up from there.
+ * counts only where this pattern matches its binding: the test's own location
+ * and steps up from there.
  */
 const BOUND_ROOT = new RegExp(
   `\\b(?:const|let|var)\\s+([A-Za-z_]\\w*)\\s*=\\s*(?:(?:path\\.)?(?:resolve|join)\\(\\s*${HERE}\\s*(?:,\\s*${UP}\\s*)+(?:,\\s*)?\\)|fileURLToPath\\(\\s*new URL\\(\\s*${UP}\\s*,\\s*import\\.meta\\.url\\s*\\)\\s*(?:,\\s*)?\\))`,

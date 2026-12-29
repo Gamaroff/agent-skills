@@ -4,7 +4,7 @@
 **Bug ID**: TASK-387-BUG-6
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: New
+**Status**: ✅ Ready for QA
 **Found By**: QA Engineer
 **Date Found**: 2026-12-28
 
@@ -45,8 +45,26 @@ Make the promise the set the suite enumerates: the header promises true for the 
 `tests/docs-check-coverage.test.js` and describes them, no more. The alternative is another widening of
 the pattern.
 
+## Developer Fix Cycle
+
+### Iteration 1
+
+#### Fix Implementation
+
+**Date**: 2026-12-29
+
+**Decision**: Narrow the promise (approved at the QA loop-limit escalation). The detector is unchanged.
+
+**Fix Description**: The header of `tests/lib/docs-reads.js` no longer describes forms. It promises
+only the sources the guard test "the detectors see each spelling, and not a fixture's" asserts. None
+of the spellings above is one of them, so none is promised.
+
+**Testing**: The code of the two `.js` files is unchanged (every changed line is a comment); the guard
+test passes 7 of 7.
+
 ## Status History
 
-| Date       | Status | Changed By | Notes               |
-| ---------- | ------ | ---------- | ------------------- |
-| 2026-12-28 | New    | qa-task    | Found in QA cycle 6 |
+| Date       | Status       | Changed By | Notes                 |
+| ---------- | ------------ | ---------- | --------------------- |
+| 2026-12-28 | New          | qa-task    | Found in QA cycle 6   |
+| 2026-12-29 | Ready for QA | qa-fix     | Resolved by narrowing |

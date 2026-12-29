@@ -4,7 +4,7 @@
 **Bug ID**: TASK-387-BUG-7
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: New
+**Status**: ✅ Ready for QA
 **Found By**: QA Engineer
 **Date Found**: 2026-12-28
 
@@ -42,8 +42,24 @@ tracked test is left out today.
 
 As for bug 6: make the promise the set the suite enumerates, or widen the pattern.
 
+## Developer Fix Cycle
+
+### Iteration 1
+
+#### Fix Implementation
+
+**Date**: 2026-12-29
+
+**Decision**: Narrow the promise (approved at the QA loop-limit escalation). The detector is unchanged.
+
+**Fix Description**: The header of `tests/lib/docs-reads.js` no longer promises `exec` forms in
+general. It promises only the sources the guard test asserts; a command over two lines is not one.
+
+**Testing**: The code of the two `.js` files is unchanged; the guard test passes 7 of 7.
+
 ## Status History
 
-| Date       | Status | Changed By | Notes               |
-| ---------- | ------ | ---------- | ------------------- |
-| 2026-12-28 | New    | qa-task    | Found in QA cycle 6 |
+| Date       | Status       | Changed By | Notes                 |
+| ---------- | ------------ | ---------- | --------------------- |
+| 2026-12-28 | New          | qa-task    | Found in QA cycle 6   |
+| 2026-12-29 | Ready for QA | qa-fix     | Resolved by narrowing |

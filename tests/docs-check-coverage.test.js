@@ -5,9 +5,10 @@
  * (`ci.docsOnly.checkCommand`), so it must hold every test whose result a commit that edits only
  * `docs/` or `CHANGELOG.md` can change. This fails when one it detects, or one listed in HAND, is missing.
  *
- * What it answers: honest mistakes. It reads test source, so it sees a new test that reads them in
- * one of the forms listed in tests/lib/docs-reads.js. A test that reaches them any other way (a
- * helper, an unrestricted `git ls-files`, a script it runs) is listed by hand in HAND.
+ * What it answers: honest mistakes. It reads test source, and its detector is held only to the
+ * samples in "the detectors see each spelling, and not a fixture's" below. A test that reaches them
+ * any other way (a helper, an unrestricted `git ls-files`, a script it runs) may go unseen, and is
+ * listed by hand in HAND.
  *
  * Not listed on purpose: tests/test-colab-runner.test.js and tests/test-remote-runner.test.js run the
  * runners over the real tree with fake `colab`/`ssh`, and use git only to list ignored paths, so no
@@ -161,7 +162,6 @@ test("the detectors see each spelling, and not a fixture's", () => {
     'cat "$PWD/docs/a.md"',
     'cat "$(pwd)/CHANGELOG.md"',
     'cat "$(git rev-parse --show-toplevel)/docs/a.md"',
-    // Each form the detector's header lists and nothing above spells.
     'join(here, "../docs/a.md")',
     'join(import.meta.dirname, "..", "docs", "a.md")',
     '["ls-files", "-z", "--", "*.md"]',

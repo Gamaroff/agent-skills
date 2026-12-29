@@ -3,7 +3,7 @@
 **Task**: `task.387.docs-only-ci-check-time-limit.md`
 **Run Number**: 1
 **Started**: 2026-12-28 15:23
-**Status**: Escalated
+**Status**: In Progress
 **Report format**: 2
 
 ---
@@ -229,6 +229,8 @@ The owner granted one extra cycle after the entry above. The pipeline then ran t
 2. Accept the residual. It waives gate 6 and resumes at 5c, then `/finalise`. Its security step plans fresh cases from the header and does not read gate waivers, so one of these gaps can halt the run again at Step 7.
 3. Grant more cycles to widen the patterns. Expect further spellings to be found.
 
+**Resolved by option (1), chosen by the user ("One more cycle"), 2026-12-29:** the guard now promises only the sources its own test asserts; no pattern changed. QA loop re-entry: 1 extra cycle granted (`qa_max_cycles` 7, re-entered at 5b); 0 cycle(s) run outside the loop back-filled from disk
+
 ---
 
 ## QA Iteration History
@@ -336,6 +338,10 @@ _Track each QA review/fix cycle._
 - Route classifier: not run; gate N is the budget's last, so no fix runs on any route
 - Timing recorded in the QA report: median 237 s (runs 237, 237, 238, 238, 237); CI on the head green
 - QA comment posted to PR #1105 and issue #1104 (qa-gate-6)
+- fix_cycle: 6 (caller-supplied). The gate's findings were read inline, not through the ingester subagent (they were written in this session)
+
+**Fixes Applied**: bugs 6 and 7 and the three low findings resolved by narrowing: the detector's header promises only the sources the guard test asserts, and describes no forms. No pattern, sample or code line changed (every changed line in the two `.js` files is a comment). Repeat-subject trigger on `tests/lib/docs-reads.js`; move: consolidate (the promise is now stated once, as the test). The same claim updated in the CHANGELOG, `configuration.md`, the `skills-config.yaml` comment and the task document
+**Commit**: see the cycle 7 entry
 
 ---
 
