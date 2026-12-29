@@ -2195,9 +2195,11 @@ function makeRemoteRun(t) {
     `#!/usr/bin/env bash
 printf '%s\\n' "$*" >>"${log}"
 case "$1" in
+  ps) [ -e "${dir}/killed" ] || [ -e "${dir}/gone" ] || echo abc123 ;;
   run)
+    while [ $# -gt 0 ]; do [ "$1" = --cidfile ] && printf ownid >"$2"; shift; done
     [ -z "\${FAKE_FLOOD:-}" ] || head -c 1000000 /dev/zero >&2 &
-    if [ -n "\${FAKE_RUN_STATUS:-}" ]; then sleep "\${FAKE_RUN_S:-0}"; exit "$FAKE_RUN_STATUS"; fi
+    if [ -n "\${FAKE_RUN_STATUS:-}" ]; then sleep "\${FAKE_RUN_S:-0}"; : >"${dir}/gone"; exit "$FAKE_RUN_STATUS"; fi
     for _ in $(seq 200); do [ -e "${dir}/killed" ] && exit 137; sleep 0.1; done
     exit 99 ;;
   kill)
@@ -2237,7 +2239,7 @@ test("remote-run.sh starts the named container with the limit inside it", async 
   assert.match(
     runCall,
     new RegExp(
-      `^run --rm --init --name ${RD} --user \\d+:\\d+ --cpu-shares 128 `,
+      `^run --rm --init --name ${RD} --cidfile \\S+/cid --user \\d+:\\d+ --cpu-shares 128 `,
     ),
   );
   assert.match(
@@ -2308,7 +2310,9 @@ function makeOrphan(t) {
     `#!/usr/bin/env bash
 printf '%s\\n' "$*" >>"${f.dir}/docker.log"
 case "$1" in
-  run) : >"${f.dir}/alive"; exit "\${FAKE_RUN_STATUS:-1}" ;;
+  run)
+    while [ $# -gt 0 ]; do [ "$1" = --cidfile ] && printf ownid >"$2"; shift; done
+    : >"${f.dir}/alive"; exit "\${FAKE_RUN_STATUS:-1}" ;;
   ps) [ ! -e "${f.dir}/alive" ] || echo abc123 ;;
   kill)
     [ -e "${f.dir}/alive" ] || exit 1
@@ -2340,6 +2344,57 @@ test("remote-run.sh stops a container its docker run left behind, and records it
       /stopped/,
     );
   }
+});
+
+test("remote-run.sh stops a container that docker creates after the client is gone", async (t) => {
+  const f = makeRemoteRun(t);
+  fs.writeFileSync(
+    path.join(f.dir, "docker"),
+    `#!/usr/bin/env bash
+printf '%s\\n' "$*" >>"${f.dir}/docker.log"
+case "$1" in
+  run)
+    while [ $# -gt 0 ]; do [ "$1" = --cidfile ] && cid=$2; shift; done
+    sleep 2; printf ownid >"$cid"
+    for _ in $(seq 200); do [ -e "${f.dir}/killed" ] && exit 137; sleep 0.1; done
+    exit 99 ;;
+  ps) [ -e "${f.dir}/killed" ] || echo abc123 ;;
+  kill) : >"${f.dir}/killed" ;;
+esac
+`,
+  );
+  const { child, done } = f.start(30);
+  child.stderr.resume();
+  child.stdin.end();
+  assert.equal(await done, 137);
+  assert.equal(f.killed().length, 1);
+});
+
+// This run's container is gone, its client lingers, and the next run has taken the name.
+test("remote-run.sh leaves the next run's container, which has the same name", async (t) => {
+  const f = makeRemoteRun(t);
+  fs.writeFileSync(
+    path.join(f.dir, "docker"),
+    `#!/usr/bin/env bash
+printf '%s\\n' "$*" >>"${f.dir}/docker.log"
+case "$1" in
+  run)
+    while [ $# -gt 0 ]; do [ "$1" = --cidfile ] && printf ownid >"$2"; shift; done
+    sleep 3; exit 137 ;;
+  ps) case "$*" in *id=ownid*) ;; *) echo next-run ;; esac ;;
+  kill) exit 0 ;;
+esac
+`,
+  );
+  const { child, done } = f.start(30);
+  child.stderr.resume();
+  child.stdin.end();
+  assert.equal(await done, 137);
+  assert.deepEqual(f.killed(), []);
+  assert.ok(
+    f.calls().some((c) => c.includes("id=ownid")),
+    "the watcher asked about its own container",
+  );
 });
 
 test("remote-run.sh refuses bad arguments with 2, before docker", async (t) => {

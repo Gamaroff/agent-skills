@@ -26,20 +26,37 @@ for s in "$@"; do
   [[ "$s" =~ ^[A-Za-z0-9:._-]+$ && "$s" != -* ]] || bad "bad script name '$s'"
 done
 
+# The container's name is the branch's, so the next run takes it again. docker writes this run's
+# container id here, outside the synced tree, and nothing stops a container that is not that one.
+cid_dir=$(mktemp -d) || bad "cannot make a directory for the container id"
+cidfile=$cid_dir/cid
+
 # The bound is enforced here: `timeout` runs the scripts in the container and kills their process
 # group, and `--init` reaps what they leave behind. `</dev/null`: the container must not read the
 # client's lines.
-docker run --rm --init --name "$run_dir" --user "$(id -u):$(id -g)" --cpu-shares 128 \
+docker run --rm --init --name "$run_dir" --cidfile "$cidfile" --user "$(id -u):$(id -g)" --cpu-shares 128 \
   -v "$PWD:/work" -w /work -e HOME=/home/node -e CI=true -e GIT_CONFIG_COUNT=1 \
   -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
   "$image" timeout -k 30s "${tmo}m" bash scripts/remote-test/container.sh "$@" </dev/null &
 run_pid=$!
 
-# container_there: 0 when a container of this name exists, or docker cannot say.
-container_there() {
-  local ids
-  ids=$(docker ps -a -q --filter "name=^/$run_dir\$" 2>/dev/null) || return 0
+# own_there: 0 when this run's container exists, or docker cannot say. No id yet: nothing of ours.
+own_there() {
+  local cid ids
+  cid=$(cat "$cidfile" 2>/dev/null)
+  [ -n "$cid" ] || return 1
+  ids=$(docker ps -a -q --filter "id=$cid" 2>/dev/null) || return 0
   [ -n "$ids" ]
+}
+
+# stop_own: kill this run's container, only when docker shows that it exists. While it does, the
+# name is its own.
+stop_own() {
+  local cid
+  cid=$(cat "$cidfile" 2>/dev/null)
+  [ -n "$cid" ] || return 1
+  [ -n "$(docker ps -a -q --filter "id=$cid" 2>/dev/null)" ] || return 1
+  docker kill "$run_dir" >/dev/null 2>&1
 }
 
 # note TEXT: to a file in the run directory, which outlives the client, then to the client.
@@ -54,7 +71,7 @@ exec 3<&0
 (
   while IFS= read -r -t "$hb" -u 3 _; do :; done
   # The `docker run` client can be gone with its container still running, so both are asked.
-  kill -0 "$run_pid" 2>/dev/null || container_there || exit 0
+  kill -0 "$run_pid" 2>/dev/null || own_there || exit 0
   # From here on the watcher must finish: the run ending under the kill would otherwise end it too.
   trap '' TERM
   # Kill first, report after: a silenced client stops draining, and a write to a full pipe blocks.
@@ -62,16 +79,16 @@ exec 3<&0
   # loaded docker can fail a kill. Bounded, so that a dead daemon does not keep this for ever.
   stopped=""
   for _ in $(seq 600); do
-    if docker kill "$run_dir" >/dev/null 2>&1; then
+    if stop_own; then
       stopped=1
       break
     fi
-    kill -0 "$run_pid" 2>/dev/null || container_there || break
+    kill -0 "$run_pid" 2>/dev/null || own_there || break
     sleep 1
   done
   if [ -n "$stopped" ]; then
     note "the client sent nothing (end of input, or ${hb}s of silence); stopped $run_dir"
-  elif container_there; then
+  elif own_there; then
     note "the client sent nothing, and $run_dir could not be stopped"
   fi
 ) &
@@ -82,7 +99,10 @@ status=$?
 kill "$watch_pid" 2>/dev/null
 # The client can end and leave its container running (a closed output, a docker error). The name is the
 # branch's, and the next run needs it.
-if container_there && docker kill "$run_dir" >/dev/null 2>&1; then
+if stop_own; then
   note "docker run ended and left $run_dir running; stopped it"
 fi
+# The watcher may still be retrying a kill, and it needs the id. One still reading has ended above.
+wait "$watch_pid" 2>/dev/null
+rm -rf "$cid_dir"
 exit "$status"

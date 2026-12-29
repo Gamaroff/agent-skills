@@ -356,14 +356,17 @@ Two behaviour changes a user of the route will notice:
 - [x] `npm run test:remote -- --reclaim` removes this branch's container and lock in one command when the owner is this host with a dead pid, and refuses, removing nothing, for another host or a live pid (Phase 3).
 - [x] The container refusal and the lock refusal each name `--reclaim` when it would succeed, and otherwise name both manual commands in one line (Phase 3).
 - [x] SEC-1 and SEC-1b each pass 20 of 20 runs on .249 at a load of at least 2× the core count, and each still fails when the engine leaves its child alive (Phase 4). Runs, loads and the mutation result recorded in the QA report.
-- [ ] *(Not met: not reproduced. 20/20 at load 13.6–21.1, and 20/20 again beside a full run at load up to 35.)* The push-held test's under-load failure is reproduced and its message recorded before any change; after the fix it passes 20 of 20 runs under the same load (Phase 4). Recorded in the QA report.
+- [ ] The push-held test's under-load failure is reproduced and its message recorded before any change; after the fix it passes 20 of 20 runs under the same load (Phase 4). Recorded in the QA report.
+  Note: not met. Not reproduced: 20/20 at load 13.6–21.1, and 20/20 again beside a full run at load up to 35.
 - [x] After a green second attempt, `/finalise` Step 6 writes exactly one observation naming the failing test file, writes none when an open entry already names it, and records `observation not logged: {reason}` when the workspace does not resolve (Phase 5).
 
 ### Performance
 
 - [x] A run on an idle host spends no more than 5 s longer before its sync than today. Measured as the median of five runs each way on .249, interleaved, with `uptime` beside each; recorded in the QA report.
-- [x] *(Runs 4–8 passed. Runs 1 and 3 hit the 30-minute limit while other work loaded the server; obs #285.)* The heartbeat adds no failed runs: five consecutive full `ci:fast` runs on .249 with the watchdog in place finish with the same status as without it. Recorded in the QA report.
-- [x] *(Same as `develop`: SEC-1 1.06 s on both, its own timeout; SEC-1b 0.2–0.3 s.)* SEC-1 and SEC-1b on an idle laptop take no longer than today's 0.3–0.4 s each (the deadline is a ceiling, not a wait).
+- [x] The heartbeat adds no failed runs: five consecutive full `ci:fast` runs on .249 with the watchdog in place finish with the same status as without it. Recorded in the QA report.
+  Evidence: runs 4–8 passed. Runs 1 and 3 hit the 30-minute limit while other work loaded the server (obs #285).
+- [x] SEC-1 and SEC-1b on an idle laptop take no longer than today's 0.3–0.4 s each (the deadline is a ceiling, not a wait).
+  Evidence: same as `develop`: SEC-1 1.06 s on both, its own timeout; SEC-1b 0.2–0.3 s.
 
 ### Code Quality
 
@@ -464,6 +467,27 @@ Two behaviour changes a user of the route will notice:
 
 ---
 
+## QA Testing Results
+
+**QA Status**: FAIL
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-30
+**Quality Score**: 70/100
+**Gate Decision**: FAIL
+
+### QA Report
+- **Full Report**: [task.384.qa.1](./task.384.qa.1.test-remote-dropped-connections-and-host-load.md)
+- **Gate File**: [task.384.gate.1](./task.384.gate.1.test-remote-dropped-connections-and-host-load.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 348 (targeted)
+- **Phases Verified**: 4/6
+- **Critical Issues**: 1
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: FAIL, Maintainability: PASS
+
+### Key Findings
+The watchdog can stop the next run's container. The secret scan is red on a false positive. Three success criteria were reworded after review.
+
 <!-- change-log-start -->
 ## Change Log
 
@@ -473,6 +497,8 @@ Two behaviour changes a user of the route will notice:
 | 2026-12-29 | 1.1     | Review passed (9/10) — fixed the watchdog's stdin and kill order, the heartbeat delay, the broken runner tests, reclaim's false success, and the observation block's duplicate handling | review-task |
 | 2026-12-29 |         | Status → ready-for-development | review-task |
 | 2026-12-30 |         | Implemented — 15 files, about 45 tests; push-held flake not reproduced | develop |
+| 2026-12-30 |         | QA gate FAIL (70/100) — 5 findings (1 high, 4 medium) | qa-task |
+| 2026-12-30 |         | QA findings fixed — 5 of 5, cycle 1 | qa-fix |
 <!-- change-log-end -->
 
 ---

@@ -260,7 +260,7 @@ etime_seconds() {
 
 # reclaimable DESCRIBE_OUTPUT: 0 when the owner is this machine and its process is gone. Sets
 # RECLAIM_TOKEN on success and RECLAIM_WHY on refusal. Anything that cannot be told is a refusal.
-RECLAIM_TOKEN=""
+RECLAIM_TOKEN="" # gitleaks:allow — an empty variable; the rule reads the next line as its value
 RECLAIM_WHY=""
 reclaimable() {
   local who token host pid elapsed secs started
