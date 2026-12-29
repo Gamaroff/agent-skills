@@ -20,7 +20,7 @@ finished work. Rules:
 §"Registry fallback frontier".
 
 Add a phase only to express *sequencing* the registries cannot: a deliberate order, a dependency
-chain, a human gate. Phase 31 is open; the rows of Phases 29 and 30 are all ticked; Phase 28 closed on
+chain, a human gate. Phase 33 is open; the rows of Phases 29 to 32 are all ticked; Phase 28 closed on
 2026-12-07 and is archived.
 
 > ⚠️ **A phase costs upkeep that a registry row does not, and the cost is not obvious.** Roadmap rows
@@ -106,6 +106,39 @@ it again. The phase puts B29 ahead of the registry fallback, which would otherwi
 **Tick the row `[x]` when the bug is closed, and archive the phase at close.**
 
 - [x] **B29** A killed run's recovery unstages a file the owner staged since · deps: none · touches: test-harness~, bundles~ · /develop-bug docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md — ✅ **accepted + merged** ([PR #1108](https://github.com/Gamaroff/agent-skills/pull/1108), `dc1c5fc0d`, QA PASS in the bug verify loop (no gate score), DoD run 2 accepted, CI 6/6 green on the second attempt, quality gate passed)
+
+## PHASE 33 — the two observation reviews' tasks (opened 2026-12-29)
+
+Fifteen tasks: 377 to 385 from the 2026-12-15 review and 388 to 393 from the 2026-12-29 review. The
+phase exists because the registry fallback takes them in number order, which would build 378 before
+381 and 382. **The order:**
+
+- **T384 first.** It is independent, and it fixes the load-sensitive tests and dropped connections that
+  stop unattended runs.
+- **T381 and T382 before T378** (they share the resume contract, `accept-qa-residual`,
+  `file-write-rules.md` and `mutation-proving.md`).
+- **The newer tasks after the ones they wait for:** T388 after T381, T390 after T380, T391 after T383,
+  T393 after T377.
+
+The other rows are independent; their order only keeps conflicts on one side. A newly filed bug or task
+waits behind this phase unless it is given a row here. **Tick each row `[x]` when its task is accepted,
+and archive the phase at close.**
+
+- [ ] **T384** test:remote survives dropped connections and host load · deps: none · touches: finalise~, test-harness~, bundles~ · /develop-task docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.test-remote-dropped-connections-and-host-load.md
+- [ ] **T381** The QA loop escalates designs and owner-only entries · deps: none · touches: pipeline-steps~, qa-skills~, test-harness~, bundles~ · /develop-task docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md
+- [ ] **T382** Pipeline completion checks run before commit and merge · deps: none · touches: orchestrators~, pipeline-steps~, finalise~, test-harness~, bundles~ · /develop-task docs/tasks/task.382.pipeline-completion-checks-before-commit-and-merge/task.382.pipeline-completion-checks-before-commit-and-merge.md
+- [ ] **T383** finalise 6c reads current CI on the right host · deps: none · touches: orchestrators~, finalise~, docs-config~, test-harness~, bundles~ · /develop-task docs/tasks/task.383.finalise-6c-current-ci-right-host/task.383.finalise-6c-current-ci-right-host.md
+- [ ] **T380** Security probe runs the shells and cases its targets need · deps: none · touches: finalise~, test-harness~, bundles~ · /develop-task docs/tasks/task.380.security-probe-shells-and-cases/task.380.security-probe-shells-and-cases.md
+- [ ] **T379** Pipeline artifacts pass the remote link check · deps: none · touches: pipeline-steps~, test-harness~, bundles~ · /develop-task docs/tasks/task.379.pipeline-artifacts-pass-the-remote-link-check/task.379.pipeline-artifacts-pass-the-remote-link-check.md
+- [ ] **T385** Small engine fixes · deps: none · touches: pipeline-steps~, selection~, templates~, test-harness~, bundles~ · /develop-task docs/tasks/task.385.small-engine-fixes/task.385.small-engine-fixes.md
+- [ ] **T377** review-task checks evidence, not wording · deps: none · touches: pipeline-steps~, review-skills~, templates~, test-harness~, bundles~ · /develop-task docs/tasks/task.377.review-task-checks-evidence-not-wording/task.377.review-task-checks-evidence-not-wording.md
+- [ ] **T378** QA records and reviewer hygiene · deps: T381, T382 · touches: qa-skills~, mutation-proving~, test-harness~, bundles~ · /develop-task docs/tasks/task.378.qa-records-and-reviewer-hygiene/task.378.qa-records-and-reviewer-hygiene.md
+- [ ] **T388** The QA loop finds stale promises early · deps: T381 · touches: pipeline-steps~, qa-skills~, finalise~, test-harness~, bundles~ · /develop-task docs/tasks/task.388.qa-loop-finds-stale-promises-early/task.388.qa-loop-finds-stale-promises-early.md
+- [ ] **T389** QA and finalise grade measured evidence alike · deps: none · touches: finalise~, test-harness~, bundles~ · /develop-task docs/tasks/task.389.qa-and-finalise-grade-measured-evidence-alike/task.389.qa-and-finalise-grade-measured-evidence-alike.md
+- [ ] **T390** QA probes a boundary the way finalise will · deps: T380 · touches: finalise~, qa-skills~, test-harness~, bundles~ · /develop-task docs/tasks/task.390.qa-probes-the-way-finalise-will/task.390.qa-probes-the-way-finalise-will.md
+- [ ] **T391** Rules for what an unattended run may decide · deps: T383 · touches: orchestrators~, test-harness~, bundles~ · /develop-task docs/tasks/task.391.unattended-run-decision-rules/task.391.unattended-run-decision-rules.md
+- [ ] **T392** Small fixes: bug template, overflow stop, lint scope, commit message · deps: none · touches: qa-skills~, test-harness~, bundles~ · /develop-task docs/tasks/task.392.small-fixes-from-the-12-29-review/task.392.small-fixes-from-the-12-29-review.md
+- [ ] **T393** Sibling skills get the authoring checks · deps: T377 · touches: review-skills~, templates~, qa-skills~, test-harness~, bundles~ · /develop-task docs/tasks/task.393.sibling-skills-get-authoring-checks/task.393.sibling-skills-get-authoring-checks.md
 
 ## Deferred / human-gated
 
@@ -348,3 +381,4 @@ fallback (T99–T105, T107) have no row here and that is correct; do not backfil
 | 2026-12-25 | **Phase 31 opened with T386** (issue #1098), on the owner's request. T386 (task 386) stops the bug report template from writing a filler line that nothing removes, clears it from reports already filed, and makes `bug-iterations` the one judge of it. In tinker-city, 11 DoD summaries list the line as a gap, and in 3 it was the only one. No `deps:`. |
 | 2026-12-25 | **T386 accepted + merged — PR #1099** The bug report template no longer writes a filler line under Developer Fix Cycle, and `/finalise` now names a leftover filler line with its line number instead of halting on it unexplained. One QA cycle (PASS 100/100), PR review APPROVE, DoD 10/10; CI green on the PR head and the full quality gate passed. |
 | 2026-12-29 | **B29 accepted + merged — PR #1108** A killed gate run's recovery no longer unstages anything: it names each recorded file still staged as new, with the command that unstages it, on every run until none is staged. A file the owner staged since the killed run keeps its staging. B29 is Phase 32's only row, so the phase is complete. |
+| 2026-12-29 | **Phase 33 opened**, on the owner's request, with the fifteen open tasks from the two observation reviews (377–385 and 388–393). It exists for their order: T384 first, T381 and T382 before T378, and each newer task after the one it waits for. |
