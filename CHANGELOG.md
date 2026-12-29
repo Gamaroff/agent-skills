@@ -6,6 +6,13 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Changed
 
+- **`test:remote` survives a dropped connection and waits for a busy host (task 384).** The server
+  stops the container when the laptop's lines stop, `--reclaim` clears a dead run of this laptop
+  without waiting for the lock to go stale, a loaded host is waited for (exit 75 when it stays
+  busy), and a red run prints the host's load. Two load-sensitive tests wait longer for a killed
+  process (obs #197, #223, #231), and `/finalise` now logs a red that one re-run cleared (obs #189,
+  #201).
+
 - **qa-fix fixes in the safe direction (task 376).** For a staleness, invalidation or permission
   rule, or a classifier that advises an irreversible action, the fixer lists what read restrictive
   before the fix and asserts each still does (except the input the finding shows was wrongly

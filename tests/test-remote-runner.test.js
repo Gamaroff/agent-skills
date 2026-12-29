@@ -20,19 +20,21 @@ const os = require("os");
 const path = require("path");
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { spawnSync } = require("child_process");
+const { spawn, spawnSync } = require("child_process");
 const { pathToFileURL } = require("node:url");
 
 // The spawn timeout is the shared budget, never a literal chosen against an idle machine
 // (tests/test-harness-concurrency.test.js fails on a hardcoded `timeout:` figure).
 let budget;
+let loadSensitive;
 test.before(async () => {
-  const { spawnBudget } = await import(
+  const spawnBudgetModule = await import(
     pathToFileURL(
       path.join(__dirname, "..", "shared", "resources", "spawn-budget.mjs"),
     ).href
   );
-  budget = spawnBudget("TEST_REMOTE_RUNNER");
+  loadSensitive = spawnBudgetModule.loadSensitive;
+  budget = spawnBudgetModule.spawnBudget("TEST_REMOTE_RUNNER");
 });
 
 const REPO_ROOT = path.resolve(__dirname, "..");
@@ -54,11 +56,22 @@ case "$*" in
   *"bash -s -- release "*) cat >/dev/null; exit "\${STUB_RELEASE_STATUS:-0}" ;;
   *"bash -s -- unlock "*) cat >/dev/null; printf '%s' "\${STUB_UNLOCK_OUT:-}"; exit "\${STUB_UNLOCK_STATUS:-0}" ;;
   *"bash -s -- prune "*) cat >/dev/null; exit "\${STUB_PRUNE_STATUS:-0}" ;;
+  *"bash -s -- describe "*) cat >/dev/null; printf '%s' "\${STUB_DESCRIBE_OUT:-}"; exit "\${STUB_DESCRIBE_STATUS:-30}" ;;
+  *"bash -s -- reclaim "*) cat >/dev/null; exit "\${STUB_RECLAIM_STATUS:-0}" ;;
   *"bash -s"*) cat >"${dir}/reap.sh"; exit 0 ;;
   *"docker ps -a"*) [ "\${STUB_CHECK_FAIL:-}" = "1" ] && exit 255; [ -n "\${STUB_CONTAINER:-}" ] && echo "\${STUB_CONTAINER}"; exit 0 ;;
   *"touch "*"docker image inspect"*) [ "\${STUB_TOUCH_FAIL:-}" = "1" ] && exit 1; exit 0 ;;
   *"docker version"*) [ "\${STUB_PROBE_FAIL:-}" = "1" ] && exit 255; exit 0 ;;
-  *container.sh*)
+  *"/proc/loadavg"*)
+    [ "\${STUB_LOAD_FAIL:-}" = "1" ] && exit 255
+    # STUB_LOAD_SEQ: one value per call, the last one repeating. Otherwise STUB_LOAD.
+    load="\${STUB_LOAD:-0.10}"
+    if [ -n "\${STUB_LOAD_SEQ:-}" ]; then
+      n=$(cat "${dir}/load.n" 2>/dev/null || echo 0); echo $((n + 1)) >"${dir}/load.n"
+      read -r -a seq <<<"$STUB_LOAD_SEQ"; load="\${seq[$n]:-\${seq[\${#seq[@]} - 1]}}"
+    fi
+    printf '%s %s\\n  other-container Up 2 hours\\n' "$load" "\${STUB_NPROC:-8}"; exit 0 ;;
+  *remote-run.sh*)
     # STUB_SIGINT=1 sends Ctrl-C to the runner (this stub's grandparent: runner -> timeout -> ssh).
     if [ "\${STUB_SIGINT:-}" = "1" ]; then kill -INT "$(ps -o ppid= -p "$PPID" | tr -d ' ')"; sleep 1; fi
     exit "\${STUB_RUN_STATUS:-0}" ;;
@@ -149,8 +162,8 @@ function runName(t, repo, env = {}) {
     },
   );
   const calls = fs.readFileSync(stubs.log, "utf8").split("\n").filter(Boolean);
-  const runCall = calls.find((c) => c.includes("container.sh"));
-  const m = runCall && runCall.match(/--name (\S+)/);
+  const runCall = calls.find((c) => c.includes("remote-run.sh"));
+  const m = runCall && runCall.match(/remote-run\.sh (\S+)/);
   assert.ok(m, `no named run call; status ${res.status}: ${res.stderr}`);
   return m[1];
 }
@@ -280,7 +293,7 @@ test("the runner's exit status equals the remote run's status", (t) => {
       `remote status ${status} must be the runner's status, got ${r.status}`,
     );
     assert.ok(
-      r.calls.some((c) => c.includes("container.sh") && c.includes("ci:fast")),
+      r.calls.some((c) => c.includes("remote-run.sh") && c.includes("ci:fast")),
       "the container run must have been attempted with the requested script",
     );
   }
@@ -289,19 +302,18 @@ test("the runner's exit status equals the remote run's status", (t) => {
 test("the default target is ci:fast", (t) => {
   const r = run(t, []);
   assert.equal(r.status, 0);
-  const runCall = r.calls.find((c) => c.includes("container.sh"));
+  const runCall = r.calls.find((c) => c.includes("remote-run.sh"));
   assert.ok(runCall, "a container run call is expected");
-  assert.match(runCall, /container\.sh ci:fast$/);
-  assert.match(runCall, /--cpu-shares 128/);
+  assert.match(runCall, /remote-run\.sh agent-skills-test-\S+ .* ci:fast$/);
 });
 
 test("the default limit fits the scripts: 30m for ci:fast, 75m when ci is asked for (obs #214)", (t) => {
   const limitOf = (args, env) => {
     const r = run(t, args, env);
     assert.equal(r.status, 0, r.stderr);
-    const runCall = r.calls.find((c) => c.includes("container.sh"));
+    const runCall = r.calls.find((c) => c.includes("remote-run.sh"));
     assert.ok(runCall, "a container run call is expected");
-    return runCall.match(/timeout -k 30s (\d+)m /)[1];
+    return runCall.match(/remote-run\.sh \S+ \S+ (\d+) /)[1];
   };
   assert.equal(limitOf([]), "30");
   assert.equal(limitOf(["--run", "eval:all"]), "30");
@@ -315,13 +327,15 @@ test("the default limit fits the scripts: 30m for ci:fast, 75m when ci is asked 
   );
 });
 
-test("the run is named, bounded inside the container, and reaped by --init", (t) => {
+// What remote-run.sh then does with these (docker's flags, the limit inside the container) is held
+// below, where the script runs for real against a fake docker.
+test("the run call hands remote-run.sh the name, the image, the limit and the heartbeat", (t) => {
   const r = run(t, ["--timeout-min", "20"]);
-  const runCall = r.calls.find((c) => c.includes("container.sh"));
-  assert.match(runCall, /docker run --rm --init --name agent-skills-test-\S+/);
+  const runCall = r.calls.find((c) => c.includes("remote-run.sh"));
+  assert.match(runCall, /-o ServerAliveInterval=15 -o ServerAliveCountMax=4 /);
   assert.match(
     runCall,
-    /timeout -k 30s 20m bash scripts\/remote-test\/container\.sh ci:fast$/,
+    /bash scripts\/remote-test\/remote-run\.sh agent-skills-test-\S+ agent-skills-test:[0-9a-f]{12} 20 120 ci:fast$/,
   );
 });
 
@@ -329,8 +343,8 @@ test("a run that hits the limit kills the named container; an ordinary failure d
   const timedOut = run(t, [], { STUB_RUN_STATUS: "124" });
   assert.equal(timedOut.status, 124);
   const name = timedOut.calls
-    .find((c) => c.includes("container.sh"))
-    .match(/--name (\S+)/)[1];
+    .find((c) => c.includes("remote-run.sh"))
+    .match(/remote-run\.sh (\S+)/)[1];
   assert.ok(
     timedOut.calls.some((c) => c.includes(`docker kill ${name}`)),
     `a timed-out run must docker kill ${name}; calls: ${timedOut.calls.join(" | ")}`,
@@ -369,8 +383,8 @@ test("--timeout-min accepts a leading zero and refuses an absurd length", (t) =>
   const ok = run(t, ["--timeout-min", "08"]);
   assert.equal(ok.status, 0, ok.stderr);
   assert.match(
-    ok.calls.find((c) => c.includes("container.sh")),
-    /timeout -k 30s 8m /,
+    ok.calls.find((c) => c.includes("remote-run.sh")),
+    /remote-run\.sh \S+ \S+ 8 /,
   );
   const long = run(t, ["--timeout-min", "99999999999999999999"]);
   assert.equal(long.status, 2);
@@ -522,7 +536,7 @@ exec "${realGit}" "$@"
     `the lock taken before the sync must be released on this path; calls: ${calls.join(" | ")}`,
   );
   assert.ok(
-    !calls.some((c) => c.includes("container.sh")),
+    !calls.some((c) => c.includes("remote-run.sh")),
     "no container may be started",
   );
 });
@@ -537,7 +551,7 @@ test("a container already holding the run's name stops the run before any sync",
     `no rsync may run while the name is taken; calls: ${r.calls.join(" | ")}`,
   );
   assert.ok(
-    !r.calls.some((c) => c.includes("container.sh")),
+    !r.calls.some((c) => c.includes("remote-run.sh")),
     "no container may be started",
   );
 });
@@ -546,8 +560,8 @@ test("the container-name guard filters on the exact run name, and a failed check
   const ok = run(t, []);
   const check = ok.calls.find((c) => c.includes("docker ps -a"));
   const name = ok.calls
-    .find((c) => c.includes("container.sh"))
-    .match(/--name (\S+)/)[1];
+    .find((c) => c.includes("remote-run.sh"))
+    .match(/remote-run\.sh (\S+)/)[1];
   assert.ok(
     check.includes(`--filter name=^/${name}$`),
     `the filter must be anchored on the run name; got: ${check}`,
@@ -564,7 +578,7 @@ test("a failing touch or image step stops the run before the container starts", 
   const r = run(t, [], { STUB_TOUCH_FAIL: "1" });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /could not build the test image/);
-  assert.ok(!r.calls.some((c) => c.includes("container.sh")));
+  assert.ok(!r.calls.some((c) => c.includes("remote-run.sh")));
 });
 
 test("a dropped ssh session (255) kills the named container; docker's own failure (125) does not", (t) => {
@@ -788,7 +802,7 @@ test("a held lock stops the run before any sync, names the owner, and never rele
   assert.match(r.stderr, /Wait for it to finish/);
   assert.doesNotMatch(r.stderr, /Clear it with/);
   assert.ok(!r.calls.some((c) => c.startsWith("rsync")), "no sync may run");
-  assert.ok(!r.calls.some((c) => c.includes("container.sh")), "no container");
+  assert.ok(!r.calls.some((c) => c.includes("remote-run.sh")), "no container");
   assert.equal(
     sshCalls(r, "release").length,
     0,
@@ -843,7 +857,7 @@ test("a free lock is taken before the sync and released after the run, adding on
   assert.equal(r.status, 0, r.stderr);
   const takeAt = r.calls.findIndex((c) => c.includes("bash -s -- take "));
   const rsyncAt = r.calls.findIndex((c) => c.startsWith("rsync"));
-  const runAt = r.calls.findIndex((c) => c.includes("container.sh"));
+  const runAt = r.calls.findIndex((c) => c.includes("remote-run.sh"));
   const releaseAt = r.calls.findIndex((c) => c.includes("bash -s -- release "));
   assert.ok(
     takeAt >= 0 && takeAt < rsyncAt && rsyncAt < runAt && runAt < releaseAt,
@@ -1796,4 +1810,551 @@ test("lockctl prune removes nothing while any run holds a lock, or when docker c
     "a tag that could not be removed is reported, not swallowed",
   );
   assert.match(fail.stderr, /could not remove: agent-skills-test:aaaaaaaaaaaa/);
+});
+
+// --- task.384: the host's load ------------------------------------------------------------------
+
+const loadCalls = (r) => r.calls.filter((c) => c.includes("/proc/loadavg"));
+const NO_WAIT = { TEST_REMOTE_LOAD_POLL_S: "0" };
+
+test("a load below the threshold runs at once and shows the load and the containers", (t) => {
+  const r = run(t, [], { STUB_LOAD: "7.99", STUB_NPROC: "8" });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(
+    r.stdout,
+    /server load before the run: 7\.99 on 8 cores \(threshold 8\)/,
+  );
+  assert.match(r.stdout, /other-container Up 2 hours/);
+  assert.doesNotMatch(r.stdout, /checking again/);
+  assert.equal(loadCalls(r).length, 1);
+});
+
+test("a load at the threshold that stays is exit 75 before any lock take or sync", (t) => {
+  const r = run(t, [], {
+    ...NO_WAIT,
+    STUB_LOAD: "8.00",
+    TEST_REMOTE_LOAD_WAIT_MIN: "0",
+  });
+  assert.equal(r.status, 75, r.stderr);
+  assert.match(
+    r.stderr,
+    /^✗ host-busy: load 8\.00 on 8 cores, at or above 8 for 0m; nothing was synced\./m,
+  );
+  assert.equal(sshCalls(r, "take").length, 0, "no lock take");
+  assert.ok(!r.calls.some((c) => c.startsWith("rsync")), "no sync");
+});
+
+test("TEST_REMOTE_MAX_LOAD replaces the core count as the threshold", (t) => {
+  const env = {
+    ...NO_WAIT,
+    STUB_LOAD: "3.00",
+    TEST_REMOTE_LOAD_WAIT_MIN: "0",
+  };
+  assert.equal(run(t, [], { ...env, TEST_REMOTE_MAX_LOAD: "2.5" }).status, 75);
+  assert.equal(run(t, [], { ...env, TEST_REMOTE_MAX_LOAD: "3.5" }).status, 0);
+});
+
+test("a busy host that clears is waited for, then the run goes on", (t) => {
+  const r = run(t, [], { ...NO_WAIT, STUB_LOAD_SEQ: "9 9 1" });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.match(/checking again/g).length, 2);
+  assert.equal(loadCalls(r).length, 3);
+});
+
+test("a busy host is re-checked once per waited minute, then given up on", (t) => {
+  const r = run(t, [], {
+    ...NO_WAIT,
+    STUB_LOAD: "9",
+    TEST_REMOTE_LOAD_WAIT_MIN: "2",
+  });
+  assert.equal(r.status, 75, r.stderr);
+  assert.equal(loadCalls(r).length, 3);
+  assert.match(r.stderr, /for 2m/);
+});
+
+test("a load that cannot be read is said and does not block the run", (t) => {
+  for (const env of [{ STUB_LOAD_FAIL: "1" }, { STUB_LOAD: "abc" }]) {
+    const r = run(t, [], env);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /could not read the host's load; running anyway/);
+  }
+});
+
+test("a host that stops answering after a busy reading is still waited for", (t) => {
+  const clears = run(t, [], { ...NO_WAIT, STUB_LOAD_SEQ: "9 x 1" });
+  assert.equal(clears.status, 0, clears.stderr);
+  assert.equal(loadCalls(clears).length, 3);
+  assert.doesNotMatch(clears.stdout, /running anyway/);
+  const stays = run(t, [], {
+    ...NO_WAIT,
+    STUB_LOAD_SEQ: "9 x",
+    TEST_REMOTE_LOAD_WAIT_MIN: "1",
+  });
+  assert.equal(stays.status, 75, stays.stderr);
+  assert.match(stays.stderr, /stopped answering after 9 on 8 cores/);
+  assert.ok(!stays.calls.some((c) => c.startsWith("rsync")));
+});
+
+test("a red run prints the load at its start and end; a green run prints neither", (t) => {
+  const red = run(t, [], { STUB_RUN_STATUS: "1", STUB_LOAD_SEQ: "1.5 6.5" });
+  assert.equal(red.status, 1);
+  assert.match(red.stderr, /host load at start: 1\.5 on 8 cores/);
+  assert.match(red.stderr, /host load at end: 6\.5 on 8 cores/);
+  const gone = run(t, [], { STUB_RUN_STATUS: "255", STUB_LOAD_SEQ: "1.5 x" });
+  assert.match(gone.stderr, /host load at end: unreadable/);
+  const green = run(t, []);
+  assert.doesNotMatch(green.stdout + green.stderr, /host load at/);
+});
+
+test("a bad load or heartbeat setting is exit 2 before any ssh", (t) => {
+  for (const env of [
+    { TEST_REMOTE_MAX_LOAD: "abc" },
+    { TEST_REMOTE_LOAD_WAIT_MIN: "-1" },
+    { TEST_REMOTE_HEARTBEAT_S: "59" },
+    { TEST_REMOTE_HEARTBEAT_S: "soon" },
+  ]) {
+    const r = run(t, [], env);
+    assert.equal(r.status, 2, `${JSON.stringify(env)}: ${r.stderr}`);
+    assert.deepEqual(r.calls, []);
+  }
+  const least = run(t, [], { TEST_REMOTE_HEARTBEAT_S: "60" });
+  assert.equal(least.status, 0, least.stderr);
+});
+
+// --- task.384: the lines the server's watchdog reads --------------------------------------------
+
+test("the run's ssh session is fed a line every send interval", (t) => {
+  const stubs = makeStubs(t);
+  const ssh = path.join(stubs.dir, "ssh");
+  // The container run reads two lines from the session's input, as remote-run.sh would.
+  fs.writeFileSync(
+    ssh,
+    fs
+      .readFileSync(ssh, "utf8")
+      .replace(
+        "  *remote-run.sh*)",
+        `  *remote-run.sh*)\n    n=0; while [ $n -lt 2 ] && IFS= read -r -t 20 _; do n=$((n + 1)); done; echo "beats $n" >>"${stubs.log}"`,
+      ),
+  );
+  const r = spawnSync("bash", [RUNNER], {
+    cwd: REPO_ROOT,
+    encoding: "utf8",
+    env: {
+      ...baseEnv(),
+      PATH: `${stubs.dir}:${process.env.PATH}`,
+      TEST_REMOTE_HEARTBEAT_SEND_S: "1",
+    },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(fs.readFileSync(stubs.log, "utf8"), /^beats 2$/m);
+});
+
+test("the heartbeat writer does not hold a finished run open until its next line", (t) => {
+  const started = Date.now();
+  const r = run(t, []); // the default interval, 30 s
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(
+    Date.now() - started < 25_000,
+    loadSensitive(
+      `the run took ${Date.now() - started} ms: it waited for the writer`,
+    ),
+  );
+});
+
+test("a runner killed with no cleanup stops sending, so the session's input ends", async (t) => {
+  const stubs = makeStubs(t);
+  const ssh = path.join(stubs.dir, "ssh");
+  fs.writeFileSync(
+    ssh,
+    fs
+      .readFileSync(ssh, "utf8")
+      .replace(
+        "  *remote-run.sh*)",
+        `  *remote-run.sh*)\n    echo started >>"${stubs.log}"\n    while IFS= read -r -t 20 _; do :; done; [ $? -gt 128 ] || echo input-ended >>"${stubs.log}"`,
+      ),
+  );
+  const child = spawn("bash", [RUNNER], {
+    cwd: REPO_ROOT,
+    stdio: "ignore",
+    detached: true, // its own group, so what it leaves behind can be swept
+    env: {
+      ...baseEnv(),
+      PATH: `${stubs.dir}:${process.env.PATH}`,
+      TEST_REMOTE_HEARTBEAT_SEND_S: "1",
+    },
+  });
+  t.after(() => {
+    try {
+      process.kill(-child.pid, "SIGKILL");
+    } catch {
+      /* the group is already empty */
+    }
+  });
+  const logged = async (word) => {
+    const until = Date.now() + 15_000;
+    while (Date.now() < until) {
+      if (fs.readFileSync(stubs.log, "utf8").split("\n").includes(word))
+        return true;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    return false;
+  };
+  assert.ok(await logged("started"), "the run call was reached");
+  child.kill("SIGKILL");
+  assert.ok(await logged("input-ended"), "the writer outlived its runner");
+});
+
+// --- task.384: --reclaim and the refusals that name it ------------------------------------------
+
+const thisHost = () =>
+  spawnSync("bash", ["-c", "hostname -s | tr -c 'A-Za-z0-9._-' '-'"], {
+    encoding: "utf8",
+  }).stdout;
+const deadPid = () => spawnSync("true").pid;
+const nowSec = () => Math.floor(Date.now() / 1000);
+const described = ({
+  host = thisHost(),
+  pid = deadPid(),
+  epoch = nowSec(),
+  token,
+  state = "live",
+} = {}) =>
+  `start=${epoch}\ntimeout_min=30\ntoken=${token ?? `${host}-${pid}-${epoch}`}\nowner=${host}/pid-${pid}\nage_s=5\nstate=${state}\n`;
+const reclaimWith = (t, out, env = {}) =>
+  run(t, ["--reclaim"], {
+    STUB_DESCRIBE_STATUS: "0",
+    STUB_DESCRIBE_OUT: out,
+    ...env,
+  });
+
+test("--reclaim removes a dead run of this machine, passing the token it judged", (t) => {
+  const host = thisHost();
+  const pid = deadPid();
+  const out = described({ host, pid, epoch: 1700000000 });
+  const r = reclaimWith(t, out);
+  assert.equal(r.status, 0, r.stderr);
+  const [call, ...rest] = sshCalls(r, "reclaim");
+  assert.equal(rest.length, 0);
+  assert.ok(call.endsWith(`${host}-${pid}-1700000000`), call);
+});
+
+test("--reclaim takes a live pid that started after the lock as a reused one", (t) => {
+  const r = reclaimWith(t, described({ pid: process.pid, epoch: 1000 }));
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(sshCalls(r, "reclaim").length, 1);
+});
+
+test("--reclaim refuses, removing nothing, what it cannot show to be dead", (t) => {
+  for (const [out, why] of [
+    [described({ host: "other-laptop-" }), /another machine/],
+    [described({ pid: process.pid, epoch: nowSec() }), /still running here/],
+    ["owner=(no readable owner file)\nstate=unknown\n", /cannot be read/],
+    [described({ token: "x;reboot" }), /token cannot be read/],
+  ]) {
+    const r = reclaimWith(t, out);
+    assert.equal(r.status, 32, `${out}: ${r.stderr}`);
+    assert.match(r.stderr, why);
+    assert.match(r.stderr, /Nothing was removed/);
+    assert.equal(sshCalls(r, "reclaim").length, 0);
+  }
+});
+
+test("--reclaim with no lock is 30, passes lockctl's refusal through, and stands alone", (t) => {
+  const none = run(t, ["--reclaim"]);
+  assert.equal(none.status, 30, none.stderr);
+  assert.equal(sshCalls(none, "reclaim").length, 0);
+  const changed = reclaimWith(t, described(), { STUB_RECLAIM_STATUS: "50" });
+  assert.equal(changed.status, 50);
+  for (const args of [
+    ["--reclaim", "--unlock"],
+    ["--reclaim", "--run", "lint"],
+    ["--reclaim", "--reap", "7"],
+  ]) {
+    const r = run(t, args);
+    assert.equal(r.status, 2, `${args.join(" ")}: ${r.stderr}`);
+    assert.deepEqual(r.calls, []);
+  }
+});
+
+const BOTH_BY_HAND =
+  /ssh \S+ "docker rm -f (agent-skills-test-\S+); chmod u\+rwx ~\/\1\.lock; rm -rf ~\/\1\.lock"/;
+
+test("the container refusal names --reclaim only for a dead run of this machine", (t) => {
+  const env = { STUB_CONTAINER: "abc123", STUB_DESCRIBE_STATUS: "0" };
+  const dead = run(t, [], { ...env, STUB_DESCRIBE_OUT: described() });
+  assert.equal(dead.status, 1);
+  assert.match(dead.stderr, /npm run test:remote -- --reclaim/);
+  for (const r of [
+    run(t, [], {
+      ...env,
+      STUB_DESCRIBE_OUT: described({ host: "other-laptop-" }),
+    }),
+    run(t, [], { STUB_CONTAINER: "abc123" }), // a container with no lock
+  ]) {
+    assert.equal(r.status, 1);
+    assert.doesNotMatch(r.stderr, /--reclaim/);
+    assert.match(r.stderr, BOTH_BY_HAND);
+  }
+});
+
+test("the lock refusal names --reclaim only for a dead run of this machine", (t) => {
+  const held = (out) =>
+    run(t, [], { STUB_LOCK_STATUS: "10", STUB_LOCK_OUT: out });
+  const dead = held(described());
+  assert.equal(dead.status, 1);
+  assert.match(dead.stderr, /Clear it with: npm run test:remote -- --reclaim/);
+  const theirs = held(described({ host: "other-laptop-" }));
+  assert.equal(theirs.status, 1);
+  assert.doesNotMatch(theirs.stderr, /--reclaim/);
+  assert.match(theirs.stderr, BOTH_BY_HAND);
+});
+
+test("lockctl describe prints the owner and state, and is 30 with no lock", (t) => {
+  const c = makeCtl(t);
+  assert.equal(c.ctl(["describe", RD, "10"]).status, 30);
+  c.writeOwner({ start: nowS(), timeout_min: 30, token: "tok-1", owner: "h" });
+  const r = c.ctl(["describe", RD, "10"]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^token=tok-1$/m);
+  assert.match(r.stdout, /^state=live$/m);
+});
+
+const OWNER = {
+  start: 1700000000,
+  timeout_min: 30,
+  token: "tok-1",
+  owner: "h",
+};
+
+test("lockctl reclaim removes the container and then the lock of the judged owner", (t) => {
+  const c = makeCtl(t);
+  assert.equal(c.ctl(["reclaim", RD, "tok-1"]).status, 30, "no lock");
+  c.writeOwner(OWNER);
+  const r = c.ctl(["reclaim", RD, "tok-1"]);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.ok(c.dockerCalls().includes(`rm -f ${RD}`));
+  assert.ok(!fs.existsSync(c.lockDir), "the lock is gone");
+});
+
+test("lockctl reclaim leaves a lock whose owner is not the one judged", (t) => {
+  const c = makeCtl(t);
+  c.writeOwner(OWNER);
+  const r = c.ctl(["reclaim", RD, "tok-old"]);
+  assert.equal(r.status, 50, r.stdout);
+  assert.ok(
+    !c.dockerCalls().some((x) => x.startsWith("rm ")),
+    "nothing removed",
+  );
+  assert.ok(fs.existsSync(path.join(c.lockDir, "owner")));
+});
+
+test("lockctl reclaim leaves the lock when it changes hands during the container removal", (t) => {
+  const c = makeCtl(t);
+  c.writeOwner(OWNER);
+  c.stub(
+    "docker",
+    `[ "$1" = rm ] && printf 'start=1\\ntimeout_min=30\\ntoken=tok-new\\nowner=h\\n' >"$LOCK_DIR/owner"; exit 0`,
+  );
+  const r = c.ctl(["reclaim", RD, "tok-1"]);
+  assert.equal(r.status, 50, r.stdout);
+  assert.match(
+    fs.readFileSync(path.join(c.lockDir, "owner"), "utf8"),
+    /token=tok-new/,
+  );
+});
+
+test("lockctl reclaim keeps the lock when the container is still there or docker cannot say", (t) => {
+  for (const env of [{ FAKE_CONTAINER: "abc123" }, { FAKE_PS_FAIL: "1" }]) {
+    const c = makeCtl(t);
+    c.writeOwner(OWNER);
+    const r = c.ctl(["reclaim", RD, "tok-1"], env);
+    assert.equal(r.status, 21, `${JSON.stringify(env)}: ${r.stdout}`);
+    assert.ok(fs.existsSync(path.join(c.lockDir, "owner")), "the lock is kept");
+    assert.doesNotMatch(r.stdout, /^reclaimed/m);
+  }
+});
+
+// --- task.384: remote-run.sh, run for real against a fake docker --------------------------------
+
+const REMOTE_RUN = path.join(
+  REPO_ROOT,
+  "scripts",
+  "remote-test",
+  "remote-run.sh",
+);
+const IMG = "agent-skills-test:0123456789ab";
+
+/** A fake docker whose `run` lasts until `kill`, or ends on its own with FAKE_RUN_STATUS. */
+function makeRemoteRun(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "remote-run-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const log = path.join(dir, "docker.log");
+  fs.writeFileSync(log, "");
+  fs.writeFileSync(
+    path.join(dir, "docker"),
+    `#!/usr/bin/env bash
+printf '%s\\n' "$*" >>"${log}"
+case "$1" in
+  run)
+    [ -z "\${FAKE_FLOOD:-}" ] || head -c 1000000 /dev/zero >&2 &
+    if [ -n "\${FAKE_RUN_STATUS:-}" ]; then sleep "\${FAKE_RUN_S:-0}"; exit "$FAKE_RUN_STATUS"; fi
+    for _ in $(seq 200); do [ -e "${dir}/killed" ] && exit 137; sleep 0.1; done
+    exit 99 ;;
+  kill)
+    if [ -n "\${FAKE_KILL_FAILS_ONCE:-}" ] && [ ! -e "${dir}/failed" ]; then : >"${dir}/failed"; exit 1; fi
+    : >"${dir}/killed"; exit 0 ;;
+esac
+`,
+    { mode: 0o755 },
+  );
+  const start = (
+    hb,
+    env = {},
+    args = [RD, IMG, "20", String(hb), "ci:fast"],
+  ) => {
+    const child = spawn("bash", [REMOTE_RUN, ...args], {
+      cwd: dir,
+      stdio: ["pipe", "ignore", "pipe"],
+      env: { ...baseEnv(), PATH: `${dir}:${process.env.PATH}`, ...env },
+    });
+    child.stdin.on("error", () => {});
+    const done = new Promise((resolve) => child.on("close", resolve));
+    const exited = new Promise((resolve) => child.on("exit", resolve));
+    t.after(() => child.kill("SIGKILL"));
+    return { child, done, exited };
+  };
+  const calls = () => fs.readFileSync(log, "utf8").split("\n").filter(Boolean);
+  const killed = () => calls().filter((c) => c === `kill ${RD}`);
+  return { dir, start, calls, killed };
+}
+
+test("remote-run.sh starts the named container with the limit inside it", async (t) => {
+  const f = makeRemoteRun(t);
+  const { child, done } = f.start(30, { FAKE_RUN_STATUS: "0" });
+  child.stderr.resume();
+  assert.equal(await done, 0);
+  const [runCall] = f.calls();
+  assert.match(
+    runCall,
+    new RegExp(
+      `^run --rm --init --name ${RD} --user \\d+:\\d+ --cpu-shares 128 `,
+    ),
+  );
+  assert.match(
+    runCall,
+    /agent-skills-test:0123456789ab timeout -k 30s 20m bash scripts\/remote-test\/container\.sh ci:fast$/,
+  );
+});
+
+test("remote-run.sh stops the container when its input ends", async (t) => {
+  const f = makeRemoteRun(t);
+  const { child, done } = f.start(30);
+  child.stderr.resume();
+  child.stdin.end();
+  assert.equal(await done, 137);
+  assert.equal(f.killed().length, 1);
+});
+
+test("remote-run.sh stops the container when the lines stop but the input stays open", async (t) => {
+  const f = makeRemoteRun(t);
+  const { child, done } = f.start(1);
+  child.stderr.resume();
+  child.stdin.write("\n");
+  assert.equal(await done, 137);
+  assert.equal(f.killed().length, 1);
+});
+
+test("remote-run.sh leaves a run whose lines keep arriving, and exits with its status", async (t) => {
+  const f = makeRemoteRun(t);
+  const { child, done } = f.start(2, {
+    FAKE_RUN_STATUS: "7",
+    FAKE_RUN_S: "3",
+  });
+  child.stderr.resume();
+  const beat = setInterval(() => child.stdin.write("\n"), 200);
+  t.after(() => clearInterval(beat));
+  assert.equal(await done, 7);
+  clearInterval(beat);
+  assert.deepEqual(f.killed(), []);
+});
+
+test("remote-run.sh kills before it reports: a stderr nobody reads cannot stop the kill", async (t) => {
+  const f = makeRemoteRun(t);
+  // stderr is not read until the kill is seen, so it fills, as it does when the client is silent.
+  const { child, done } = f.start(30, { FAKE_FLOOD: "1" });
+  child.stdin.end();
+  const until = Date.now() + 15_000;
+  while (f.killed().length === 0 && Date.now() < until)
+    await new Promise((r) => setTimeout(r, 50));
+  assert.equal(f.killed().length, 1, "docker kill was not reached");
+  child.stderr.resume();
+  await done;
+});
+
+test("remote-run.sh tries the kill again while the run is still going", async (t) => {
+  const f = makeRemoteRun(t);
+  const { child, done } = f.start(30, { FAKE_KILL_FAILS_ONCE: "1" });
+  child.stderr.resume();
+  child.stdin.end();
+  assert.equal(await done, 137);
+  assert.equal(f.killed().length, 2);
+});
+
+// A fake whose container outlives its `docker run` client: `alive` is the container.
+function makeOrphan(t) {
+  const f = makeRemoteRun(t);
+  fs.writeFileSync(
+    path.join(f.dir, "docker"),
+    `#!/usr/bin/env bash
+printf '%s\\n' "$*" >>"${f.dir}/docker.log"
+case "$1" in
+  run) : >"${f.dir}/alive"; exit "\${FAKE_RUN_STATUS:-1}" ;;
+  ps) [ ! -e "${f.dir}/alive" ] || echo abc123 ;;
+  kill)
+    [ -e "${f.dir}/alive" ] || exit 1
+    for i in $(seq "\${FAKE_KILL_FAILS:-0}"); do mkdir "${f.dir}/failed$i" 2>/dev/null && exit 1; done
+    rm -f "${f.dir}/alive" ;;
+esac
+`,
+  );
+  return f;
+}
+
+test("remote-run.sh stops a container its docker run left behind, and records it", async (t) => {
+  for (const env of [{}, { FAKE_KILL_FAILS: "2" }]) {
+    const f = makeOrphan(t);
+    const { child, done } = f.start(30, env);
+    child.stderr.resume();
+    // Two failed kills use up the end-of-run try and the watcher's first: only its retry is left.
+    if (env.FAKE_KILL_FAILS) child.stdin.end();
+    assert.equal(await done, 1);
+    const until = Date.now() + 15_000;
+    while (fs.existsSync(path.join(f.dir, "alive")) && Date.now() < until)
+      await new Promise((r) => setTimeout(r, 50));
+    assert.ok(
+      !fs.existsSync(path.join(f.dir, "alive")),
+      `the container is still there: ${JSON.stringify(env)}`,
+    );
+    assert.match(
+      fs.readFileSync(path.join(f.dir, "watchdog.log"), "utf8"),
+      /stopped/,
+    );
+  }
+});
+
+test("remote-run.sh refuses bad arguments with 2, before docker", async (t) => {
+  const f = makeRemoteRun(t);
+  for (const args of [
+    [],
+    ["other", IMG, "20", "60", "ci:fast"],
+    [RD, "ubuntu:latest", "20", "60", "ci:fast"],
+    [RD, IMG, "x", "60", "ci:fast"],
+    [RD, IMG, "20", "0", "ci:fast"],
+    [RD, IMG, "20", "60", "a;b"],
+  ]) {
+    const { child, done } = f.start(0, {}, args);
+    child.stderr.resume();
+    assert.equal(await done, 2, args.join(" "));
+  }
+  assert.deepEqual(f.calls(), []);
 });

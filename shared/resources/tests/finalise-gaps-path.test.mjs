@@ -678,7 +678,11 @@ for (const shell of SHELLS) {
   // finalise's `## Pipeline Lock Cooperation` block, extracted and run as written, from a
   // consumer-shaped root whose `.agents/skills` points at this repository's skills.
   test(`[${shell}] the cooperation block, as written in SKILL.md, holds on GAPS and advances on ACCEPTED`, () => {
-    const block = blockBy(readDoc(SKILL), "--skill finalise");
+    // Keyed on the lock script's own call: `--skill finalise` alone is also an observation-log argument.
+    const block = blockBy(
+      readDoc(SKILL),
+      "advance-pipeline-lock.sh --skill finalise",
+    );
     for (const [line, want] of [
       [GAPS_LINE, 7],
       [ACCEPTED_LINE, 8],

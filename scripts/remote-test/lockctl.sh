@@ -6,7 +6,10 @@
 #   take    RUN_DIR TOKEN TIMEOUT_MIN OWNER_DESC [MARGIN_MIN]   make the run directory and take its lock
 #   release RUN_DIR TOKEN                          remove the lock, only if the owner file holds TOKEN
 #   unlock  RUN_DIR MARGIN_MIN                     remove the lock, only if it is stale
-#   prune   CURRENT_IMAGE                          remove old agent-skills-test image tags by explicit name
+#   describe RUN_DIR MARGIN_MIN                    print the owner file, the age and the state
+#   reclaim RUN_DIR SEEN_TOKEN                     remove the run's container, then its lock, only while
+#                                                  the owner file still holds SEEN_TOKEN
+#   prune  CURRENT_IMAGE                          remove old agent-skills-test image tags by explicit name
 #
 # The lock is the file ~/RUN_DIR.lock/owner, and a run holds it when its `ln` made that file. The
 # directory alone is not the lock: `mkdir` is not exclusive everywhere. The server's own mkdir (uutils
@@ -22,9 +25,15 @@
 # written (nothing taken), 12 could not create. release: 0 released or already gone, 20 held by another
 # owner or its owner cannot be read (left alone), 21 could not remove. unlock: 0 removed, 21 could not remove, 30 no lock
 # (or released), 32 not removed (it may be live, or it changed while being checked), 33 not removed (no
-# container, and an owner file that cannot be read or is not valid: it never goes stale). prune: 0 done,
-# 40 refused (a lock is held or cannot be read), 41 docker failed (nothing removed), 42 a tag could not
-# be removed, 43 the locks could not be listed (nothing removed). Every op: 2 bad arguments.
+# container, and an owner file that cannot be read or is not valid: it never goes stale). describe: 0
+# printed, 30 no lock. reclaim: 0 container and lock removed, 21 the container or the lock could not be
+# removed (the lock is kept while the container may be there), 30 no lock, 50 the owner changed
+# (nothing further removed). prune: 0 done, 40 refused (a lock is held or cannot be read), 41 docker
+# failed (nothing removed), 42 a tag could not be removed, 43 the locks could not be listed (nothing
+# removed). Every op: 2 bad arguments.
+#
+# reclaim does not judge the owner: run.sh does, because only the laptop can tell whether the owner's
+# process is alive. The token it passes is what ties that judgement to the lock being removed.
 set -uo pipefail
 
 op=${1:-}
@@ -148,6 +157,37 @@ case "$op" in
     echo "not removed: the lock is $state (a run in its sync or build phase has no container yet, so only an expired lock is removed)"
     exit 32
     ;;
+  describe)
+    run_dir=${2:-}; margin=${3:-}
+    valid_run_dir "$run_dir" || { echo "bad run directory name '$run_dir'" >&2; exit 2; }
+    [[ "$margin" =~ ^[0-9]{1,4}$ ]] || { echo "bad margin '$margin'" >&2; exit 2; }
+    unheld "$(lock_dir "$run_dir")" && exit 30
+    describe "$run_dir" "$margin"
+    exit 0
+    ;;
+  reclaim)
+    run_dir=${2:-}; seen=${3:-}
+    valid_run_dir "$run_dir" || { echo "bad run directory name '$run_dir'" >&2; exit 2; }
+    [ -n "$seen" ] || { echo "reclaim needs the token that was judged" >&2; exit 2; }
+    d=$(lock_dir "$run_dir")
+    unheld "$d" && { echo "no run holds the lock $d"; exit 30; }
+    if [ "$(owner_field "$d/owner" token)" != "$seen" ]; then
+      echo "not reclaimed: the lock's owner changed"
+      exit 50
+    fi
+    docker rm -f "$run_dir" >/dev/null 2>&1 # no such container is fine
+    # A failed removal (the daemon is down) must not read as reclaimed: the container has to be gone.
+    left=$(docker ps -a -q --filter "name=^/$run_dir\$") || { echo "not reclaimed: docker could not be read"; exit 21; }
+    [ -z "$left" ] || { echo "not reclaimed: the container $run_dir could not be removed"; exit 21; }
+    # Removing took docker calls, and in that time the lock can have changed hands.
+    if [ "$(owner_field "$d/owner" token)" != "$seen" ]; then
+      echo "not reclaimed: the lock's owner changed"
+      exit 50
+    fi
+    drop_lock "$d" || { echo "not reclaimed: the lock $d could not be removed"; exit 21; }
+    echo "reclaimed: the container and the lock of $run_dir"
+    exit 0
+    ;;
   prune)
     current=${2:-}
     [[ "$current" =~ ^agent-skills-test:[A-Za-z0-9._-]+$ ]] || { echo "bad image '$current'" >&2; exit 2; }
@@ -180,7 +220,7 @@ case "$op" in
     exit 0
     ;;
   *)
-    echo "usage: lockctl.sh take|release|unlock|prune ..." >&2
+    echo "usage: lockctl.sh take|release|unlock|describe|reclaim|prune ..." >&2
     exit 2
     ;;
 esac

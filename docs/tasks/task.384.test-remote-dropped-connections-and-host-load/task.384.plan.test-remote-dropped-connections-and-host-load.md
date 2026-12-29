@@ -46,9 +46,11 @@ host_load() {
 
 ```bash
 npm run test:remote -- --run ci:fast &      # note the RUN_DIR it prints
-sleep 60; pkill -STOP -f 'ssh .*agent-skills-test-'   # client goes silent, TCP stays open
+# anchored on ^ssh and on this run's RUN_DIR: unanchored it also stops the local `timeout` and other
+# worktrees' runs
+sleep 60; pkill -STOP -f '^ssh .*agent-skills-test-<key>'   # client goes silent, TCP stays open
 ssh ci@192.168.1.249 'docker ps --format "{{.Names}} {{.Status}}"'   # every 60 s for 10 min
-pkill -CONT -f 'ssh .*agent-skills-test-'
+pkill -CONT -f '^ssh .*agent-skills-test-<key>'
 ```
 
 Record what the server side does (container still running? for how long?) in the QA report. Expected from § 3: it keeps running. Use a scratch branch so the lock is yours.
@@ -71,11 +73,12 @@ docker run --rm --init --name "$run_dir" --user "$(id -u):$(id -g)" --cpu-shares
   -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
   "$image" timeout -k 30s "${tmo}m" bash scripts/remote-test/container.sh "$@" </dev/null &
 run_pid=$!
+exec 3<&0   # a background subshell's stdin is /dev/null here; the watcher must read the ssh stream
 (
-  while IFS= read -r -t "$hb" _; do :; done
+  while IFS= read -r -t "$hb" -u 3 _; do :; done
   kill -0 "$run_pid" 2>/dev/null || exit 0
-  echo "watchdog: no heartbeat for ${hb}s; stopping $run_dir" >&2
-  docker kill "$run_dir" >/dev/null 2>&1
+  docker kill "$run_dir" >/dev/null 2>&1   # kill first: a stopped client makes the next write block
+  echo "watchdog: no heartbeat for ${hb}s; stopped $run_dir" >&2
 ) &
 watch_pid=$!
 wait "$run_pid"; status=$?
@@ -85,6 +88,9 @@ exit "$status"
 
 Points to keep:
 - `docker run … </dev/null`: the container must not eat the heartbeat stream.
+- `exec 3<&0` and `read -u 3`: without them the watcher reads `/dev/null`, gets EOF at once and kills
+  every run (measured in review 1).
+- `docker kill` before the message: a write to a full pipe blocks, and a silenced client fills it.
 - `read -t` returns non-zero on both EOF and timeout, so one loop covers both.
 - The arguments are exactly today's `REMOTE_CMD` (`run.sh:336`); diff them when moving.
 - Validate the script names the same way `run.sh` already does before splicing (`--run` validation, `run.sh` usage row "`[A-Za-z0-9:._-]`").
@@ -94,14 +100,22 @@ Points to keep:
 ```bash
 REMOTE_CMD="cd \"\$HOME/$RUN_DIR\" && touch . && bash scripts/remote-test/remote-run.sh $RUN_DIR $IMAGE $TIMEOUT_MIN $HEARTBEAT_S ${SCRIPTS[*]}"
 RUN_STARTED=1
-{ while sleep 30; do echo; done; } | timeout --foreground -k 1m "$((TIMEOUT_MIN + 1))m" \
-  ssh -o BatchMode=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=4 "$HOST" "$REMOTE_CMD"
-STATUS=${PIPESTATUS[1]}
+# The writer is a process substitution, not a pipeline element: a pipeline waits for the writer's
+# next echo, which added up to 30 s to every run (measured in review 1).
+exec 4< <(exec 2>/dev/null; trap 'kill "$s" 2>/dev/null; exit 0' TERM
+  while :; do sleep 30 & s=$!; wait "$s"; echo || exit 0; done)
+HB_PID=$!
+timeout --foreground -k 1m "$((TIMEOUT_MIN + 1))m" \
+  ssh -o BatchMode=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=4 "$HOST" "$REMOTE_CMD" <&4
+STATUS=$?
+kill "$HB_PID" 2>/dev/null; exec 4<&-
 ```
 
-The heartbeat subshell must die with the pipeline: when ssh exits the writer gets SIGPIPE on its next `echo` (≤ 30 s). If that 30 s tail is visible in tests, run the writer as a background job writing to a fifo and kill it after `wait`. `STATUS` must come from the `timeout`/ssh element, not the writer — the existing 255 test (`tests/test-remote-runner.test.js:570`) guards this.
+Also kill `HB_PID` in `cleanup`, so an interrupted run leaves no writer. Refuse a `TEST_REMOTE_HEARTBEAT_S` under 60 (usage error): at or below the 30 s send interval the watchdog kills healthy runs.
 
-**Tests** (`tests/test-remote-runner.test.js`): run `remote-run.sh` with `bash` from a temp dir, a fake `docker` on PATH whose `run` sleeps until killed (or `exit $STUB_RUN_STATUS`) and whose `kill` appends to a calls file. Cases: stdin `/dev/null` → `kill` called; stdin a pipe that writes one line then stays open with `HEARTBEAT_S=1` → `kill` within 3 s; stdin a pipe fed every 0.2 s with `HEARTBEAT_S=1` while `run` exits 7 → no kill, status 7. Remove the temp dirs in `t.after` (obs #137).
+**Existing tests this breaks** (`tests/test-remote-runner.test.js`), to update in the same commit: the stub `ssh` case `*container.sh*` (`:61`) becomes `*remote-run.sh*`, or every status and SIGINT case silently falls through to `exit 0`; every `includes("container.sh")` lookup (near `:152`, `:283`–`373`, `:525`–`567`, `:791`, `:846`) follows; the `docker run` flag assertions (`:295`, `:321`) and `timeout -k 30s Nm` (`:304`, `:324`, `:373`) move to the `remote-run.sh` cases with the fake `docker`, and the runner-side assertion becomes `remote-run.sh RUN_DIR IMAGE <min> <hb> ci:fast$`.
+
+**Tests** (`tests/test-remote-runner.test.js`): run `remote-run.sh` with `bash` from a temp dir, a fake `docker` on PATH whose `run` sleeps until killed (or `exit $STUB_RUN_STATUS`) and whose `kill` appends to a calls file. Cases: stdin `/dev/null` → `kill` called; stdin a pipe that writes one line then stays open with `HEARTBEAT_S=1` → `kill` within 3 s; stdin a pipe fed every 0.2 s with `HEARTBEAT_S=1` while `run` exits 7 → no kill, status 7; a fake `run` that floods stderr into a pipe nobody reads → `kill` still called. Remove the temp dirs in `t.after` (obs #137).
 
 ### Phase 3: Reclaim
 
@@ -116,6 +130,9 @@ The heartbeat subshell must die with the pipeline: when ssh exits the writer get
     held=$(owner_field "$d/owner" token)
     [ "$held" = "$seen" ] || { echo "not reclaimed: the lock's owner changed"; exit 50; }
     docker rm -f "$run_dir" >/dev/null 2>&1   # absent container is fine
+    # a failed rm (daemon down) must not read as reclaimed: confirm the container is gone
+    left=$(docker ps -a --filter "name=^/${run_dir}\$" --format '{{.Names}}') || { echo "not reclaimed: docker could not be read"; exit 21; }
+    [ -z "$left" ] || { echo "not reclaimed: the container could not be removed"; exit 21; }
     [ "$(owner_field "$d/owner" token)" = "$seen" ] || { echo "not reclaimed: the lock's owner changed"; exit 50; }
     drop_lock "$d" || exit 21
     echo "reclaimed: container and lock of $run_dir"; exit 0 ;;
@@ -126,7 +143,7 @@ Pick unused codes (50 refused, 21 reused for "could not remove" as `unlock` does
 **`scripts/remote-test/run.sh`:**
 - Parse `--reclaim` beside `--unlock` (`:78`), and add it to the "stands alone" check (`:117`–`125`) and the usage line (`:49`).
 - Read the owner with a read-only describe. `take` already prints `describe` on 10, but `--reclaim` must not take; add a `describe RUN_DIR MARGIN` op to `lockctl.sh` that exits 0 with the same lines (30 when no lock).
-- Owner `owner=HOST/pid-PID` (`run.sh:279`), token `HOST-PID-EPOCH` (`run.sh:239`). Same host: `[ "$owner_host" = "$(hostname -s | tr -c 'A-Za-z0-9._-' '-')" ]` — use the same sanitising as `:239` so they compare equal. Dead pid: `! kill -0 "$pid" 2>/dev/null`, or alive and `ps -o lstart= -p "$pid"` later than the token's epoch.
+- Owner `owner=HOST/pid-PID` (`run.sh:279`), token `HOST-PID-EPOCH` (`run.sh:239`). Same host: `[ "$owner_host" = "$(hostname -s | tr -c 'A-Za-z0-9._-' '-')" ]` — use the same sanitising as `:239` so they compare equal (it turns the trailing newline into `-`, so a bare `hostname -s` never matches). Dead pid: `! kill -0 "$pid" 2>/dev/null`, or alive and `ps -o lstart= -p "$pid"` later than the token's epoch.
 - Refusal messages at `:226`–`227` and `:298`–`302`: compute "reclaimable" from the same describe output; print `Clear it with: npm run test:remote -- --reclaim` when true, else `Remove both by hand: ssh $HOST docker rm -f $RUN_DIR && npm run test:remote -- --unlock` plus the `chmod … rm -rf` form `:202` already prints for an unjudgeable owner. Note that the container check at `:220` runs before the lock read; reorder only the message, not the guard.
 
 **Guide** (`docs/contributing/testing-remote.md`): option row after `--unlock` (`:25`), the "What the lock does not hold" paragraph (`:45`), two troubleshooting rows (`:67`–`74`).
@@ -147,7 +164,8 @@ Put the constant beside `CLI_BUDGET` (`:40`) and use it at both sites. The SEC-1
 
 ```bash
 # in the synced run dir, inside the test image or with node on PATH
-( for i in $(seq 20); do yes >/dev/null & done; sleep 600; kill 0 ) &
+load=(); for i in $(seq 20); do timeout 900 yes >/dev/null & load+=($!); done
+trap 'kill "${load[@]}" 2>/dev/null' EXIT   # never `kill 0`: it signals this loop's own group
 for i in $(seq 20); do uptime; command node --test --test-name-pattern="push-held says what is the remote" shared/resources/tests/push-policy.test.mjs 2>&1 | grep -E "^not ok|expected|actual|# (pass|fail)"; done
 ```
 
@@ -168,33 +186,20 @@ Record each run's `uptime`, verdict and the failing assertion's expected/actual.
 
 Insert after the paragraph ending "never as plain `SUCCESS`" (`skills/finalise/SKILL.md:1758`–`1761`), before the decision table:
 
-```bash
-# Step 6, after a green second attempt only. INPUTS: {test-file} (the failing test file from the re-run
-# line), {run-id}, {sha12}. Writes at most one observation; never blocks acceptance.
-if source .agents/skills/finalise/references/resolve-observation-workspace.sh 2>/dev/null; then
-  OBS=.agents/skills/finalise/references/observation-log.js
-  if command node "$OBS" scan --status open --json | command node -e '
-    const s = JSON.parse(require("fs").readFileSync(0, "utf8"));
-    process.exit(s.reason === "ok" && s.entries.some((e) => (e.title || "").includes(process.argv[1])) ? 0 : 1);
-  ' -- "{test-file}"; then
-    echo "observation not logged: an open entry already names {test-file}"
-  else
-    BODY=$(mktemp) && trap 'rm -f "$BODY"' EXIT
-    # body: Issue (the CI re-run line, run id, head), Improvement, Principle — written with printf, never a heredoc
-    command node "$OBS" write --title "CI red cleared by one re-run: {test-file}" --skill finalise \
-      --siblings-checked "none" --body-file "$BODY" --json
-  fi
-else
-  echo "observation not logged: no observation workspace"
-fi
-```
+For each failing test file (the re-run arm takes `{failed-files}`, one path per line, so loop over the same list):
+
+1. Source `resolve-observation-workspace.sh`; on failure record `observation not logged: no observation workspace`.
+2. `scan --json` (all statuses) and skip when an entry whose status is `open` or `parked` has a title naming this file.
+3. `write` with title `CI red cleared by one re-run: {file}`, `--skill finalise`, `--siblings-checked none`.
+4. **On `possible-duplicate`**, re-run the same `write` with `--not-duplicate-of` the candidate ids. Step 2 has already shown that none of them names this file. Without this, a second cleared red is never logged: two such titles overlap at 0.46 (measured in review 1).
+5. Record `observation logged: #N`, or `observation not logged: {reason}` for any other non-`ok` answer.
 
 - Write the body with `printf` lines; a heredoc in a step doc is a trap here (global shell rule).
-- The DoD running summary records the outcome line (`observation logged: #N` or `observation not logged: …`).
-- Placeholders follow the step's existing INPUTS convention; `{test-file}` is one path, so it is safe inside single quotes only if it is validated — reuse the `bad-failed-file` reduction the engine already did (the engine has refused anything that is not a file inside the repo before this block can run).
+- Feed the file list the way the re-run block does (a quoted heredoc into a `while read` loop): the engine has already refused anything that is not a file inside the repository (`bad-failed-file`).
 - Run `npm run bundle`; check the closure line for finalise and `git status` for new `references/` files, and commit them.
+- After the edit run the `finalise-*` suites in `evals/shared/tests/` and `shared/resources/tests/`: many read this `SKILL.md`.
 
-Test (`evals/shared/tests/finalise-cleared-red-observation.test.mjs`): extract the fence the way `evals/shared/tests/finalise-bug-mode.test.mjs` extracts finalise fences, substitute the placeholders, run with `OBSERVATION_WORKSPACE`-style env pointing at a temp workspace (read `resolve-observation-workspace.sh` for the exact variable), and assert: one entry written; a second run writes none and prints `already names`; with no workspace, none written and the reason printed. Remove temp dirs in `t.after`.
+Test (`evals/shared/tests/finalise-cleared-red-observation.test.mjs`): extract the fence the way `evals/shared/tests/finalise-bug-mode.test.mjs` extracts finalise fences, substitute the placeholders and run with `OBS_WORKSPACE` set. The resolver refuses anything under `/tmp`, so make the workspace under a scratch root in the main checkout, as `shared/resources/tests/observation-log.test.mjs:81` (`scratchRoot`) does; `observations.workspace` in `skills-config.yaml` would win over the variable (not set here — assert the block reports the workspace it wrote). Assert: one entry written; a second run writes none and prints `already names`; a second, different file writes a second entry; with `OBS_WORKSPACE` under `/tmp` (the refused case — a missing directory is simply created), none written and the reason printed. Remove the scratch dirs in `t.after`.
 
 ### Phase 6: Docs and changelog
 
