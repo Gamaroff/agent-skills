@@ -4,7 +4,7 @@
 **Bug ID**: TASK-387-BUG-7
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: ✅ Ready for QA
+**Status**: ✅ Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-28
 
@@ -63,3 +63,4 @@ general. It promises only the sources the guard test asserts; a command over two
 | ---------- | ------------ | ---------- | --------------------- |
 | 2026-12-28 | New          | qa-task    | Found in QA cycle 6   |
 | 2026-12-29 | Ready for QA | qa-fix     | Resolved by narrowing |
+| 2026-12-29 | Closed | qa-task | Closed by narrowing; verified by task.387.qa.7.docs-only-ci-check-time-limit.md |

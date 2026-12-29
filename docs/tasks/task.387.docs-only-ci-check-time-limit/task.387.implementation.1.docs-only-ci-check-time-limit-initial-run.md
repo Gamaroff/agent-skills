@@ -37,7 +37,7 @@ Stop the whole docs-only CI check at its time limit, say why a check did not pas
 | 2. review-task             | ✅ Done    | `task.387.review.{N}.{name}.md` exists (or skip logged)                | READY TO IMPLEMENT 9/10; 5 important fixed | — | 2026-12-28T13:26Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Inline; 11/12 phase items (classification goes into the QA report) | — | 2026-12-28T15:58Z |
 | 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #1105: https://github.com/Gamaroff/agent-skills/pull/1105 | — | 2026-12-28T15:59Z |
-| 5–6. qa-task / qa-fix loop | ⚠️ Needs Attention | `task.387.qa.{N}.*.md`; `task.387.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | Loop limit at cycle 6 (the one granted extra): gate CONCERNS 80/100, 2 medium and 3 low open | — |                 |
+| 5–6. qa-task / qa-fix loop | ⚠️ Needs Attention | `task.387.qa.{N}.*.md`; `task.387.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | Cycle 7 (the second granted extra): gate PASS 100/100, nothing open; 5c next | — |                 |
 | 7. finalise                | ⚠️ Needs Attention | `task.387.dod.{N}.*.md`; task `status: accepted`               | Halted twice (dod.1, dod.2), both fixed; not re-run since, see Issues Log | —                    |                 |
 | 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
 
@@ -342,6 +342,23 @@ _Track each QA review/fix cycle._
 
 **Fixes Applied**: bugs 6 and 7 and the three low findings resolved by narrowing: the detector's header promises only the sources the guard test asserts, and describes no forms. No pattern, sample or code line changed (every changed line in the two `.js` files is a comment). Repeat-subject trigger on `tests/lib/docs-reads.js`; move: consolidate (the promise is now stated once, as the test). The same claim updated in the CHANGELOG, `configuration.md`, the `skills-config.yaml` comment and the task document
 **Commit**: see the cycle 7 entry
+
+### QA Cycle 7 — 2026-12-29
+**Gate Result**: PASS
+**Issues Found**: none open; one advisory cleanup (the guard test's floor test depends on being last). Bugs 6 and 7 closed
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: pending — 5c not yet run
+**Loop exit**: n/a — this exit not taken
+**Action**: Proceeding to 5c (PR conformance review)
+- Head reviewed 78e6f019a (the cycle 6 fix commit); review scoped to the files changed since gate 6
+- Reliability is PASS where gate 6 had CONCERNS: no shape inside the promise is missed. Shapes outside it stay a stated, owner-approved limit
+- Probe 92 cases (the guard's own samples), 0 reproduced, 0 escaped; not an independent search
+- Timing at this head: median 241 s (runs 241, 238, 238, 243, 242); CI on the head green (10158 passed, 0 failed, 2 skipped)
+- LAN `npm run test:remote` on the fix gave no verdict (30-minute limit, server busy with another project's CI)
+- Mutation M5 re-run at this head (red, restored); gate 6 wrongly said its test was unchanged since gate 3
+- QA comment posted to PR #1105 and issue #1104 (qa-gate-7)
 
 ---
 

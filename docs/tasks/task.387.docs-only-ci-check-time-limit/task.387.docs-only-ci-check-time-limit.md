@@ -298,27 +298,27 @@ A test missing from `test:docs` is added to it and to the guard's cases.
 
 ## QA Testing Results
 
-**QA Status**: CONCERNS
+**QA Status**: PASS
 **QA Engineer**: QA Engineer
-**Testing Date**: 2026-12-28
-**Quality Score**: 80/100
-**Gate Decision**: CONCERNS
+**Testing Date**: 2026-12-29
+**Quality Score**: 100/100
+**Gate Decision**: PASS
 
 ### QA Report
 
-- **Full Report**: [task.387.qa.6.docs-only-ci-check-time-limit.md](./task.387.qa.6.docs-only-ci-check-time-limit.md)
-- **Gate File**: [task.387.gate.6.docs-only-ci-check-time-limit.yml](./task.387.gate.6.docs-only-ci-check-time-limit.yml)
+- **Full Report**: [task.387.qa.7.docs-only-ci-check-time-limit.md](./task.387.qa.7.docs-only-ci-check-time-limit.md)
+- **Gate File**: [task.387.gate.7.docs-only-ci-check-time-limit.yml](./task.387.gate.7.docs-only-ci-check-time-limit.yml)
 
 ### Test Coverage Summary
 
-- **Tests Executed**: CI green on `6b3b69331`; `ci:fast` on the LAN server, 10157 passed, 0 failed, 3 skipped
-- **Phases Verified**: 2/3
+- **Tests Executed**: CI `test` job green on `78e6f019a`: 10158 of 10160 passed, 0 failed, 2 skipped
+- **Phases Verified**: 3/3
 - **Critical Issues**: 0
-- **NFR Status**: Security: CONCERNS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
 
-Every criterion is met; the check's median time is 237 s against 285 s. The docs-read detector's description still promises five spellings its patterns miss, two of them medium (bugs 6 and 7). No tracked test is left out today. This was the extra gate the owner granted.
+Every criterion is met; the check's median time is 241 s against 285 s. The docs-read detector now promises only the samples of its guard's own test, and all 92 hold. This was the second extra gate the owner granted.
 
 ---
 
@@ -363,6 +363,7 @@ Every criterion is met; the check's median time is 237 s against 285 s. The docs
 | 2026-12-28 |  | QA findings resolved — the guard's promise narrowed to the forms it sees (bugs 3 to 5), duplicate sample removed, cycle 5 | qa-fix |
 | 2026-12-28 |  | QA gate CONCERNS (80/100) — 5 findings, cycle 6 | qa-task |
 | 2026-12-29 |  | QA findings resolved — the guard now promises only its own samples (bugs 6, 7 and three low findings), cycle 6 | qa-fix |
+| 2026-12-29 |  | QA gate PASS (100/100) — 0 findings, cycle 7 | qa-task |
 <!-- change-log-end -->
 
 ---
