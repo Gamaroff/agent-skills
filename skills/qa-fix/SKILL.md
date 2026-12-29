@@ -741,7 +741,7 @@ Use this summary to ensure fixes follow existing patterns rather than introducin
   - Follow DI boundaries and existing patterns
 - Maintain test co-location (.spec.ts files next to source)
 - **A fix that widens what a shared parser, validator or resolver accepts audits its importers** (obs #36). List them with `git grep -l "<function name>"`, name each one that writes based on the result, and record one line per writer on why newly accepted input is safe for it (in the Step 7 PR summary's Verification section). Example: bug.19 widened `parseRegistry`, and `registry-tick.js --annotate`, which imports it, would have written prose into the path cell. A fix that narrows or changes no accepted input skips this and says so.
-- **A fix that adds an automatic recovery acting on shared state defaults to a HALT that prints both sides** (obs #222). Shared state is anything another actor can change: a remote branch, a lock, a tracker field. A recovery that resolves a divergence there (a fast-forward, rebase, push or drop) usually cannot tell this run's own earlier state from someone else's action, so stop and print both sides. Add the automatic arm only when the fix names the evidence that rules out another actor. List every new arm, HALT or automatic, in the fix summary's `Recovery arms:` block, so the next gate checks each one on purpose. On task.335 a qa-fix pass fast-forwarded onto commits someone else had pushed; the next gate found that unreviewed commits could merge, and the fix deleted the arm (`add857d96`).
+- **A fix that adds an automatic recovery acting on shared state defaults to a HALT that prints both sides** (obs #222). Shared state is anything another actor can change: a remote branch, a lock, a tracker field. A recovery that resolves a divergence there (a fast-forward, rebase, push or drop) usually cannot tell this run's own earlier state from someone else's action, so stop and print both sides. Add the automatic arm only when the fix names the evidence that rules out another actor. List every new arm, HALT or automatic, in the fix summary's `Recovery arms:` block, so a reviewer can check each one on purpose. On task.335 a qa-fix pass added an arm that would fast-forward onto commits someone else had pushed; the next gate found that unreviewed commits could merge, and the fix deleted the arm (`add857d96`).
 - **Pattern before change**: Before modifying each file, spend one Read() to confirm the existing pattern in that file — do not assume from memory. After implementing each fix, summarize what changed in 2-3 lines and move on; do not retain the full file content.
 
 **Before leaving Step 3, re-read every criterion the diff touches** (obs #195). List the success or
@@ -882,14 +882,15 @@ ran HIGH 1, 1, 1 over one error/refusal split):
 extends the classifier probe above; it does not replace a row of it. It applies to a staleness,
 invalidation or permission rule, and to any classifier whose output advises an irreversible action
 (force-push, delete, drop, merge). One of the two errors only costs time; the other loses data or
-permits what it should refuse, so "test the other direction" is not enough. On task.323 each fix
-turned a stale case current, every reverse test passed, and three cycles in a row found the case the
-last fix had loosened. On task.345 three cycles tightened a patch-id `=` marker that certified a
-force-push, and the marker could never prove two commits identical.
+permits what it should refuse, so "test the other direction" is not enough. On task.323 three of
+four fixes each produced the next cycle's finding, and two of the three read a stale record as
+current while every reverse test passed. On task.345 the first fix loosened a patch-id `=` marker
+that certified a force-push, the second restored it, and the third stopped certifying, because a
+patch-id cannot prove two commits identical.
 
 | Probe | Ask |
 | ----- | --- |
-| **What read restrictive before the fix?** | List the inputs that gave the restrictive outcome (stale, refused, not recorded, HALT) before the fix, and assert in a test that each still does after it |
+| **What read restrictive before the fix?** | List the inputs that gave the restrictive outcome (stale, refused, not recorded, HALT) before the fix, and assert in a test that each still does after it. The one exception is an input the finding itself shows was wrongly restricted: name it, say why that was wrong, and assert its new outcome instead |
 | **Which direction loses data or permits wrongly?** | Name it, and make the fix's test assert it, even when the finding named only the other direction |
 | **Can the rule decide this boundary at all?** | If its equivalence (patch-id, hash, normalised key) is coarser than the safety property, do not tighten it again: take Step 2.6's **Scope the claim**, so the advice names a check for the owner instead of certifying the action. That is a narrowing, so it needs approval (Step 2a); without one, leave the finding open |
 

@@ -78,8 +78,15 @@ for (const rel of [TASK, STORY]) {
       block,
       /one pair that must be the same and one\s+that must differ/,
     );
-    // A history-following lookup decides identity too (task.376, obs #255).
-    assert.match(block, /history-following lookup \(git log --follow, rename/);
+    // A history-following lookup decides identity too (task.376, obs #255), and
+    // it is stated in the Identity rules paragraph, not elsewhere in the block.
+    const paragraph = block
+      .slice(block.search(/^\s*Identity rules — /m))
+      .split(/\n\s*\n/)[0];
+    assert.match(
+      paragraph,
+      /history-following lookup \(git log --follow, rename/,
+    );
   });
 
   test(`${rel}: the identity entry sits outside the four-transition list`, () => {
@@ -130,13 +137,18 @@ test("qa-fix Step 3.5 probes both directions of an identity rule", () => {
     /\*\*For a fix to an identity rule, probe both directions\.\*\*/,
   );
   // History lookups are in the population, with their should-not-merge pair
-  // (task.376, obs #255).
-  assert.match(section, /history-following lookup that decides two paths/);
+  // (task.376, obs #255). Held in the identity probe alone: its lead to the
+  // next probe's lead.
+  const start = section.indexOf("**For a fix to an identity rule");
+  const end = section.indexOf("**For a fix that widens or narrows", start);
+  assert.ok(start !== -1 && end !== -1, "identity probe not bounded");
+  const probe = section.slice(start, end);
+  assert.match(probe, /history-following lookup that decides two paths/);
   assert.match(
-    section,
+    probe,
     /should-not-merge pair is two documents that held one path/,
   );
-  assert.match(section, /\(obs #255\)/);
+  assert.match(probe, /\(obs #255\)/);
   for (const row of [
     "Should merge",
     "Should not merge",
@@ -169,6 +181,15 @@ test("the shared cycle-2 description names both refute probes", () => {
   assert.match(
     section,
     /one pair that must be the same and one that must differ/,
+  );
+  // The identity bullet names history lookups too (task.376), in that bullet.
+  const bullet = section
+    .split(/\n(?=- )/)
+    .find((b) => b.includes("a dedupe, cache or record key"));
+  assert.ok(bullet, "the identity bullet is missing");
+  assert.match(
+    bullet,
+    /history-following lookup \(git log --follow, rename or copy detection, blame\)/,
   );
   // The template is the FENCED block after its heading — fence to fence. It
   // carries `## Inputs` etc. inside the fence, so slicing to the next `## `

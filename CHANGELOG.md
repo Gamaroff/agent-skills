@@ -8,7 +8,8 @@ All notable changes to this project will be documented in this file. Format foll
 
 - **qa-fix fixes in the safe direction (task 376).** For a staleness, invalidation or permission
   rule, or a classifier that advises an irreversible action, the fixer lists what read restrictive
-  before the fix and asserts each still does, and scopes a boundary the rule cannot decide, with
+  before the fix and asserts each still does (except the input the finding shows was wrongly
+  restricted), and scopes a boundary the rule cannot decide, with
   approval, instead of tightening it again. A new automatic recovery on shared state defaults to a
   HALT that prints both sides, and the fix summary lists each arm under `Recovery arms:`.
   History-following lookups (`git log --follow`, rename and copy detection, blame) are now identity

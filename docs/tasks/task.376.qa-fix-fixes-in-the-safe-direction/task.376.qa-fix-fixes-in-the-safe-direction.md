@@ -339,6 +339,27 @@ The task.375 recovery gap (observation #278).
 
 ---
 
+## QA Testing Results
+
+**QA Status**: FAIL
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-29
+**Quality Score**: 80/100
+**Gate Decision**: FAIL
+
+### QA Report
+- **Full Report**: [task.376.qa.1.qa-fix-fixes-in-the-safe-direction.md](./task.376.qa.1.qa-fix-fixes-in-the-safe-direction.md)
+- **Gate File**: [task.376.gate.1.qa-fix-fixes-in-the-safe-direction.yml](./task.376.gate.1.qa-fix-fixes-in-the-safe-direction.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 25
+- **Phases Verified**: 4/4
+- **Critical Issues**: 1
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: CONCERNS
+
+### Key Findings
+One high finding (the costly-side rule blocks a fix for a false-restrictive finding), two medium and two low.
+
 ## Change Log
 
 <!-- change-log-start -->
@@ -349,6 +370,8 @@ The task.375 recovery gap (observation #278).
 | 2026-12-29 | 1.1     | Review passed (9/10): Scope the claim noted as needing approval (task.375); CI criteria merged; render test named | review-task |
 | 2026-12-29 |         | Status → ready-for-development | review-task |
 | 2026-12-29 |         | Implemented — 7 files, 5 tests added | develop |
+| 2026-12-29 |         | QA gate FAIL (80/100) — 5 findings | qa-task |
+| 2026-12-29 |         | QA findings fixed — 5 of 5, awaiting re-review (1 iteration) | qa-fix |
 
 <!-- change-log-end -->
 

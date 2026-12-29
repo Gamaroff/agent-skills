@@ -78,6 +78,11 @@ test("the costly-side probe names its population and carries its three rows", ()
     );
   }
   assert.match(text, /assert in a test that each still does after it/);
+  // Without the exception, a false-restrictive finding can never be fixed.
+  assert.match(
+    text,
+    /an input the finding itself shows was wrongly restricted: name it, say why that was wrong, and assert its new outcome/,
+  );
   assert.match(text, /even when the finding named only the other direction/);
 });
 
