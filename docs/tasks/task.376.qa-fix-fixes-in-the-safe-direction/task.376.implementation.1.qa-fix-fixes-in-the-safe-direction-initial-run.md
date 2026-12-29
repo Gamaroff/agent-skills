@@ -38,8 +38,8 @@ Add three rules to `qa-fix` that point a fix toward the safe side, and widen the
 | 3. develop                 | ✅ Done | Task status == `Ready for Review`                                      | 17/17; `ci:fast` 10162 passed, 0 failed (first run hit the 30 min limit) | `.summaries/step-3-iteration-audit-1.json` | 2026-12-29T08:37Z |
 | 4. create-pr               | ✅ Done | PR URL; issue comment posted                                           | PR #1106: https://github.com/Gamaroff/agent-skills/pull/1106 | —                    | 2026-12-29T08:38Z |
 | 5–6. qa-task / qa-fix loop | ✅ Done | `task.376.qa.{N}.*.md`; `task.376.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 3 cycles; gate 3 PASS 100; PR review APPROVE | —                    | 2026-12-29T10:01Z |
-| 7. finalise                | ❌ Failed | `task.376.dod.{N}.*.md`; task `status: accepted`                       | HALT: DoD gaps (dod.1) — criteria 1 and 6 fail, criterion 10 ungraded | —                    |                 |
-| 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
+| 7. finalise                | ✅ Done | `task.376.dod.{N}.*.md`; task `status: accepted`                       | Run 1 halted on DoD gaps (dod.1); run 2 ACCEPTED (dod.2) after the owner approved the amended criterion 1 | —                    | 2026-12-29T10:29Z |
+| 8. commit-changes          | ✅ Done | All artifacts committed and pushed                                     | Implementation report commit and final push | —                    | 2026-12-29T10:29Z |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
 >
@@ -86,6 +86,12 @@ Add three rules to `qa-fix` that point a fix toward the safe side, and widen the
 - QA Cycle 1 — changes-requested: disabled.
 - qa-fix cycle 1: fix_cycle not supplied, derived from the gate. Findings read inline and the codebase map skipped (the five findings named their lines). Criterion 1 says "each"; the shipped rule has one exception, listed as a narrowed claim on the PR, criterion text not edited.
 - Post-fix PR state check run inline: PR #1106 = OPEN.
+- Resume after the Step 7 HALT: the owner approved the amended criterion 1. Phase 0b took the Recommended "Re-enter QA at 5a"; `reenter-qa-after-finalise.sh` refused `no-code-moved` (expected, a document-only fix), so the lock was restored at step 7 (`advance-pipeline-lock.sh --restore --allow-dod-gaps`). Phase 0a detector agent not dispatched; state checked inline.
+- DoD summary: `task.376.dod.2.qa-fix-fixes-in-the-safe-direction.md`.
+- CI reading 1: SUCCESS (tree-equivalent to 28a61acdfdec) @ e679c7f90d9a9a968e1f8d5a638ce587a8df72d1. CI reading 2: SUCCESS (tree-equivalent to 8e51cea3e450) @ ac41e77b395b4582168441dbbbe1b839ce48b450.
+- DoD body posted to PR: https://github.com/Gamaroff/agent-skills/pull/1106#issuecomment-8182407778
+- GitHub Issue #1085 — close: CLOSED ✅. Board: done → already.
+- Task completed.
 
 ---
 
@@ -153,10 +159,14 @@ _Track each QA review/fix cycle._
 
 ## Completion
 
-**Finished**: {populated at end}
-**Final Status**: {Completed / Failed / Escalated}
-**Branch**: {populated after Step 1}
+**Finished**: 2026-12-29T10:29Z
+**Final Status**: Completed
+**Branch**: feature/task.376.qa-fix-fixes-in-the-safe-direction
 **PR**: https://github.com/Gamaroff/agent-skills/pull/1106
-**QA Iterations**: {populated at end}
-**DoD Summary**: {populated after Step 7}
-**Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
+**QA Iterations**: 3
+**DoD Summary**: task.376.dod.2.qa-fix-fixes-in-the-safe-direction.md
+**Tracker debt**: none
+
+### Completion Summary
+
+`qa-fix` now fixes a finding in the safe direction: a rule that could restrict a healthy input gets a control case, and the QA skills' refute check looks up the history of the inputs a fix changes. QA took 3 cycles (gate 3 PASS 100) and the PR review approved. `/finalise` halted once on two unmet criteria and passed on the second run, after the owner approved a narrowed wording of criterion 1. TASK376-QA-7 is carried.
