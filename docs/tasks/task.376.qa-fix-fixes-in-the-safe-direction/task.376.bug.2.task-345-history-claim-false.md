@@ -4,7 +4,7 @@
 **Bug ID**: TASK-376-BUG-2
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-29
 
@@ -59,3 +59,4 @@ current" for task 323: gate 2's QA-4 and QA-5 were wrongly-restrictive.
 | 2026-12-29 | Reopened | qa-task | Not fixed by task.376.qa.2.qa-fix-fixes-in-the-safe-direction.md: the task 323 count is still loose |
 | 2026-12-29 | In Progress | qa-fix | Investigation started |
 | 2026-12-29 | Ready for QA | qa-fix | Fix implemented |
+| 2026-12-29 | Closed | qa-task | Verified by task.376.qa.3.qa-fix-fixes-in-the-safe-direction.md |

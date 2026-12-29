@@ -1,0 +1,176 @@
+schema: 2
+task: 'task.376.qa-fix-fixes-in-the-safe-direction'
+task_title: 'qa-fix fixes in the safe direction'
+gate: PASS
+status_reason: 'The task 323 sentence now matches the gates; one low finding, waived by qa-fix, remains open.'
+reviewer: 'QA Engineer'
+head: '28a61acdfdec902e4d91d4a75a8951c4a26308ff'
+updated: '2026-12-29T09:56:19Z'
+
+top_issues:
+  - id: 'TASK376-QA-7'
+    severity: low
+    file: 'skills/qa-fix/SKILL.md'
+    finding: 'Line 893 excepts only the input the finding shows, so other members of the same wrongly restricted class must still read restrictive. qa-fix waived it: the rule errs to the restrictive side, and widening it conflicts with success criterion 1.'
+    suggested_action: 'Except the class, name its boundary and assert a near neighbour outside it, once a person has amended criterion 1.'
+    suggested_owner: po
+    status: closed
+    resolution: 'carried to recommendations.future (route 2b)'
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 25
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: [1]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: false
+    boundary_signals: []
+    boundary_reason: 'The diff adds prose, one assignment line and tests; nothing accepts or refuses input.'
+    notes: 'No runtime code.'
+  performance:
+    status: PASS
+    notes: 'No runtime code.'
+  reliability:
+    status: PASS
+    notes: 'No open finding affects a fix loop.'
+  maintainability:
+    status: PASS
+    notes: 'Statements agree.'
+
+criteria_grades:
+  - id: 1
+    kind: behaviour
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:893'
+    test_citation: 'tests/qa-fix-safe-direction.test.js:63'
+    members: []
+    set_reason: 'Not a set: "each" is inside the rule being stated, one table row.'
+    record: ''
+  - id: 2
+    kind: behaviour
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:894'
+    test_citation: 'tests/qa-fix-safe-direction.test.js:89'
+    members: []
+    set_reason: 'Not a set: "any" describes how narrowing approval works elsewhere.'
+    record: ''
+  - id: 3
+    kind: behaviour
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:744'
+    test_citation: 'tests/qa-fix-safe-direction.test.js:108'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 4
+    kind: behaviour
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:1302'
+    test_citation: 'tests/qa-fix-safe-direction.test.js:121'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 5
+    kind: behaviour
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:849'
+    test_citation: 'tests/identity-rule-probe.test.js:132'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 6
+    kind: process
+    status: PASS
+    code_citation: 'docs/tasks/task.376.qa-fix-fixes-in-the-safe-direction/task.376.qa.1.qa-fix-fixes-in-the-safe-direction.md:82'
+    test_citation: 'NOT_APPLICABLE: process criterion'
+    members: []
+    set_reason: 'One control record; the three rules are rows of its table.'
+    record: 'docs/tasks/task.376.qa-fix-fixes-in-the-safe-direction/task.376.qa.1.qa-fix-fixes-in-the-safe-direction.md:82'
+  - id: 7
+    kind: documentation
+    status: PASS
+    code_citation: 'docs/tasks/task.376.qa-fix-fixes-in-the-safe-direction/task.376.qa-fix-fixes-in-the-safe-direction.md:157'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 8
+    kind: process
+    status: PASS
+    code_citation: 'docs/tasks/task.376.qa-fix-fixes-in-the-safe-direction/task.376.qa.2.qa-fix-fixes-in-the-safe-direction.md:90'
+    test_citation: 'NOT_APPLICABLE: process criterion'
+    members: []
+    set_reason: 'One proof list: each of the five new tests has a proof line and the red-first line.'
+    record: 'docs/tasks/task.376.qa-fix-fixes-in-the-safe-direction/task.376.qa.2.qa-fix-fixes-in-the-safe-direction.md:90'
+  - id: 9
+    kind: behaviour
+    status: PASS
+    code_citation: 'skills/qa-task/SKILL.md:636'
+    test_citation: 'tests/identity-rule-probe.test.js:65'
+    members: []
+    set_reason: 'Not a set: one named test.'
+    record: ''
+  - id: 10
+    kind: ci-state
+    status: DEFERRED-CI
+    code_citation: '.github/workflows/validate.yml:73'
+    test_citation: 'NOT_APPLICABLE: ci-state criterion'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 11
+    kind: documentation
+    status: PASS
+    code_citation: 'CHANGELOG.md:9'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 12
+    kind: process
+    status: PASS
+    code_citation: 'docs/tasks/task.376.qa-fix-fixes-in-the-safe-direction/task.376.qa.2.qa-fix-fixes-in-the-safe-direction.md:104'
+    test_citation: 'NOT_APPLICABLE: process criterion'
+    members: []
+    set_reason: 'One probe block with a disposition per hit.'
+    record: 'docs/tasks/task.376.qa-fix-fixes-in-the-safe-direction/task.376.qa.2.qa-fix-fixes-in-the-safe-direction.md:104'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+recommendations:
+  immediate: []
+  future:
+    - action: 'TASK376-QA-7: except the whole wrongly restricted class at qa-fix SKILL.md line 893, name its boundary and assert a near neighbour outside it, once a person has amended criterion 1.'
+      refs: ['skills/qa-fix/SKILL.md']
+      carried_from: 'top_issues (route 2b, cycle 3)'
+      remedy: unverified
+    - action: 'Add the Recovery arms block to the qa-fix pre-post owed-blocks check (code-review CR-1, low/medium).'
+      refs: ['skills/qa-fix/SKILL.md']
+      remedy: unverified
+    - action: 'File a bug for the task.375 recovery gap (observation #278).'
+      refs: ['shared/resources/run-with-untracked-visible.sh']
+      remedy: unverified
+    - action: 'Make the task.387 second-signal test stable under load (failed once in a full ci:fast run, passed 3 of 3 alone).'
+      refs: ['shared/resources/tests/ci-tree-equivalence.test.mjs']
+      remedy: unverified
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []

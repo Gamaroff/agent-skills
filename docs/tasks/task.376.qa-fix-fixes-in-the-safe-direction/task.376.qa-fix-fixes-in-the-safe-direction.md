@@ -348,8 +348,8 @@ The task.375 recovery gap (observation #278).
 **Gate Decision**: PASS
 
 ### QA Report
-- **Full Report**: [task.376.qa.2.qa-fix-fixes-in-the-safe-direction.md](./task.376.qa.2.qa-fix-fixes-in-the-safe-direction.md)
-- **Gate File**: [task.376.gate.2.qa-fix-fixes-in-the-safe-direction.yml](./task.376.gate.2.qa-fix-fixes-in-the-safe-direction.yml)
+- **Full Report**: [task.376.qa.3.qa-fix-fixes-in-the-safe-direction.md](./task.376.qa.3.qa-fix-fixes-in-the-safe-direction.md)
+- **Gate File**: [task.376.gate.3.qa-fix-fixes-in-the-safe-direction.yml](./task.376.gate.3.qa-fix-fixes-in-the-safe-direction.yml)
 
 ### Test Coverage Summary
 - **Tests Executed**: 25
@@ -358,8 +358,11 @@ The task.375 recovery gap (observation #278).
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-Two low wording findings in `skills/qa-fix/SKILL.md`: the task 323 count and the breadth of the
-restrictive-input exception.
+One low finding, waived: the restrictive-input exception covers only the input the finding shows.
+
+## Deferred Work
+
+- **TASK376-QA-7** (LOW) — carried to gate 3 `recommendations.future` (route 2b, cycle 3): the restrictive-input exception in `skills/qa-fix/SKILL.md` covers only the input the finding shows
 
 ## Change Log
 
@@ -375,6 +378,7 @@ restrictive-input exception.
 | 2026-12-29 |         | QA findings fixed — 5 of 5, awaiting re-review (1 iteration) | qa-fix |
 | 2026-12-29 |         | QA gate PASS (100/100) — 2 findings | qa-task |
 | 2026-12-29 |         | QA findings fixed — 1 of 2, 1 waived, awaiting re-review (2 iterations) | qa-fix |
+| 2026-12-29 |         | QA gate PASS (100/100) — 1 finding | qa-task |
 
 <!-- change-log-end -->
 
