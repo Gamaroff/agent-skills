@@ -5,11 +5,13 @@ type: task
 description: "qa-fix tests the costly side of every fix to an asymmetric rule, halts instead of adding an automatic recovery that acts on shared state, and treats history-following git lookups as identity rules."
 tags: [qa-fix, observation]
 category: refactoring
-status: ready-for-review
+status: accepted
 priority: Medium
 risk_level: low
 created: 2026-12-15
 updated: 2026-12-29
+completed_date: 2026-12-29
+pr_number: 1106
 assignee:
 estimated_effort_hours: 16
 github_issue: 1085
@@ -17,7 +19,7 @@ github_issue: 1085
 
 # qa-fix fixes in the safe direction
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All important review recommendations from `task.376.review.1.qa-fix-fixes-in-the-safe-direction.md` implemented 2026-12-29
 **GitHub Issue**: [#1085](https://github.com/Gamaroff/agent-skills/issues/1085)
 
@@ -220,22 +222,22 @@ Not applicable. Prose and test-only change.
 - [x] qa-fix Step 3 states that a new automatic recovery acting on shared state defaults to a HALT that prints both sides, and is allowed only with named evidence that rules out another actor (Phase 2).
 - [x] The Step 7 `FIX_SUMMARY` template names a `Recovery arms:` block, and the assignment still renders when a shell runs it (backticks and `$` escaped), held by a test in `tests/qa-fix-safe-direction.test.js` that runs the assignment and reads the result (Phase 2).
 - [x] The qa-fix identity probe and both refute directives name `git log --follow` and rename/copy detection as identity rules, and qa-fix carries a should-not-merge example (Phase 3).
-- [ ] The control case is recorded in the QA report: each rule's verdict on the chosen task, and the leave-alone instance where none fires.
+- [x] The control case is recorded in the QA report: each rule's verdict on the chosen task, and the leave-alone instance where none fires.
 
 ### Performance
 
-- [ ] Not applicable: no runtime code changes.
+- [x] Not applicable: no runtime code changes.
 
 ### Code Quality
 
-- [ ] Each new test is mutation-proven red, and the proof is recorded in the QA report.
-- [ ] `tests/identity-rule-probe.test.js:65` (refute parity) still passes.
-- [ ] CI on the PR head passes, including the skill validation job (`.github/workflows/validate.yml`, which runs `quick_validate.py` on `qa-fix`, `qa-task` and `qa-story`) and the full test suite.
+- [x] Each new test is mutation-proven red, and the proof is recorded in the QA report.
+- [x] `tests/identity-rule-probe.test.js:65` (refute parity) still passes.
+- [x] CI on the PR head passes, including the skill validation job (`.github/workflows/validate.yml`, which runs `quick_validate.py` on `qa-fix`, `qa-task` and `qa-story`) and the full test suite.
 
 ### Migration
 
-- [ ] `CHANGELOG.md` `[Unreleased]` carries an entry citing task 376.
-- [ ] The Step 3.5 population probe's `Probe:` block, with each hit's disposition, is in the QA report.
+- [x] `CHANGELOG.md` `[Unreleased]` carries an entry citing task 376.
+- [x] The Step 3.5 population probe's `Probe:` block, with each hit's disposition, is in the QA report.
 
 ---
 
@@ -367,9 +369,9 @@ One low finding, waived: the restrictive-input exception covers only the input t
 
 - **TASK376-QA-7** (LOW) — carried to gate 3 `recommendations.future` (route 2b, cycle 3): the restrictive-input exception in `skills/qa-fix/SKILL.md` covers only the input the finding shows
 
-## Definition of Done - Gaps Identified
+## Definition of Done - Gaps Identified — run 1 (historical, superseded)
 
-**Status:** IN PROGRESS
+**Status at run 1:** IN PROGRESS
 
 ### QA Gate Status
 
@@ -391,12 +393,28 @@ One low finding, waived: the restrictive-input exception covers only the input t
 
 **Detailed Verification Log:** `task.376.dod.1.qa-fix-fixes-in-the-safe-direction.md`
 
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+**Gate:** `task.376.gate.3.qa-fix-fixes-in-the-safe-direction.yml`, ✅ PASS (100/100).
+
+- ✅ **Acceptance criteria:** 12 of 12 met
+- ✅ **Tests:** 5 new tests, each mutation-proven
+- ✅ **PR review:** PR #1106, review verdict APPROVE
+- ✅ **Documentation:** CHANGELOG entry and skill text present
+- ✅ **Security:** pass (prose and tests only; no boundary)
+- ✅ **Compliance:** not applicable
+- ✅ **CI:** read as success on `e679c7f90`, tree-equivalent to `28a61acdf`
+
+**Task marked as ACCEPTED on:** 2026-12-29
+
+**Detailed Verification Log:** `task.376.dod.2.qa-fix-fixes-in-the-safe-direction.md`
+<!-- change-log-start -->
 ## Change Log
 
-<!-- change-log-start -->
-
-| Date       | Version | Description                                                  | Author      |
-| ---------- | ------- | ------------------------------------------------------------ | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-15 | 1.0     | Initial draft — cut from observations #211, #222, #230, #255 | create-task |
 | 2026-12-29 | 1.1     | Review passed (9/10): Scope the claim noted as needing approval (task.375); CI criteria merged; render test named | review-task |
 | 2026-12-29 |         | Status → ready-for-development | review-task |
@@ -408,7 +426,7 @@ One low finding, waived: the restrictive-input exception covers only the input t
 | 2026-12-29 |         | QA gate PASS (100/100) — 1 finding | qa-task |
 | 2026-12-29 |         | DoD incomplete — 3 gaps identified | finalise |
 | 2026-12-29 | 1.2     | Criterion 1 amended with the owner's approval; control case gains the history-lookup verdicts | develop-task |
-
+| 2026-12-29 | 1.3 | DoD passed — accepted (PR #1106) | finalise |
 <!-- change-log-end -->
 
 ---
