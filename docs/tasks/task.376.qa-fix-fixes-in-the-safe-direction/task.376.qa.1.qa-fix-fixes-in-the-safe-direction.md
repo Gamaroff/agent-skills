@@ -88,6 +88,8 @@ Chosen recent fixes, judged against the three new rules:
 | task.375 `26c37a35e`: a killed run's staged files are unstaged automatically | HALT on shared state | Fires | What rules out another actor? Nothing does: a `git add` by the owner after the kill also reads "staged as new". Reproduced with a scratch repository: after `SIGKILL` the status reads `A  f.txt`; the owner runs `git add`; the next wrapper run leaves `?? f.txt`. Observation #278. |
 | task.357 `b6af62cb1`: refuse a merge commit that is not a hash | Costly side | Fires | Can the rule decide this boundary? A hex-shape check cannot tell a hash from a ref named in hex (branch `deadbeef` resolves to its own tip). Contrived here: the value comes from the forge. |
 | task.352 `1591a4e5d`: remove `jq` from the engine, unset `CDPATH` | All three | None fires | Leave-alone instance: no asymmetric rule, no new recovery, no history lookup. |
+| task.375 `26c37a35e` | History lookup | Does not fire | Added 2026-12-29 (DoD 1). Its `git diff` calls pass `--no-renames`, so no two paths are read as one document. |
+| task.357 `b6af62cb1` | History lookup | Does not fire | Added 2026-12-29 (DoD 1). The change checks one commit hash and follows no history. |
 
 ### Mutation-proof record (criterion 8)
 

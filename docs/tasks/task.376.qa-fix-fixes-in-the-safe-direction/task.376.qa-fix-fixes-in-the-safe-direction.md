@@ -215,7 +215,7 @@ Not applicable. Prose and test-only change.
 
 ### Functional
 
-- [x] qa-fix Step 3.5 states, after the classifier probe, that a fix to a staleness, invalidation or permission rule, or to a classifier advising an irreversible action, lists the inputs that read restrictive before the fix and asserts each still does after it (Phase 1).
+- [x] qa-fix Step 3.5 states, after the classifier probe, that a fix to a staleness, invalidation or permission rule, or to a classifier advising an irreversible action, lists the inputs that read restrictive before the fix and asserts each still does after it, except an input the finding itself shows was wrongly restricted, whose new outcome it asserts instead (Phase 1). *(Amended 2026-12-29, after finalise DoD 1: exception added — amendment approved by Lorien Gamaroff.)*
 - [x] The same part says the fix's test asserts the data-loss or wrongly-permissive direction whatever direction the finding named, and sends a boundary the classifier cannot decide to Step 2.6 **Scope the claim**, which needs approval as any narrowing does (Phase 1).
 - [x] qa-fix Step 3 states that a new automatic recovery acting on shared state defaults to a HALT that prints both sides, and is allowed only with named evidence that rules out another actor (Phase 2).
 - [x] The Step 7 `FIX_SUMMARY` template names a `Recovery arms:` block, and the assignment still renders when a shell runs it (backticks and `$` escaped), held by a test in `tests/qa-fix-safe-direction.test.js` that runs the assignment and reads the result (Phase 2).
@@ -333,6 +333,8 @@ named every hunk, so it was implemented directly, with no separate `/develop` pa
 | task.375 `26c37a35e`: a killed run's staged files are unstaged automatically | HALT on shared state | Fires | What rules out another actor? Nothing does: a `git add` by the owner after the kill also reads "staged as new". Reproduced: the next run turns `A  f.txt` back into `?? f.txt`. Logged as observation #278; not fixed here. |
 | task.357 `b6af62cb1`: refuse a merge commit that is not a hash | Costly side | Fires | Can the rule decide this boundary? A hex-shape check cannot tell a hash from a ref named in hex (a branch `deadbeef` resolves to its own tip). Contrived here, since the value comes from the forge. |
 | task.352 `1591a4e5d`: remove `jq` from the engine, unset `CDPATH` | All three | None fires | Leave-alone instance: no asymmetric rule, no new recovery, no history lookup. |
+| task.375 `26c37a35e` | History lookup | Does not fire | Added 2026-12-29. Its `git diff` calls pass `--no-renames`, so no two paths are read as one document. |
+| task.357 `b6af62cb1` | History lookup | Does not fire | Added 2026-12-29. The change checks one commit hash and follows no history. |
 
 ### Deferred Work
 
@@ -405,6 +407,7 @@ One low finding, waived: the restrictive-input exception covers only the input t
 | 2026-12-29 |         | QA findings fixed — 1 of 2, 1 waived, awaiting re-review (2 iterations) | qa-fix |
 | 2026-12-29 |         | QA gate PASS (100/100) — 1 finding | qa-task |
 | 2026-12-29 |         | DoD incomplete — 3 gaps identified | finalise |
+| 2026-12-29 | 1.2     | Criterion 1 amended with the owner's approval; control case gains the history-lookup verdicts | develop-task |
 
 <!-- change-log-end -->
 
