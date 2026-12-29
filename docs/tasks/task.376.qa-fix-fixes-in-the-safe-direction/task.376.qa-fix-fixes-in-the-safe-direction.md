@@ -341,24 +341,25 @@ The task.375 recovery gap (observation #278).
 
 ## QA Testing Results
 
-**QA Status**: FAIL
+**QA Status**: PASS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-29
-**Quality Score**: 80/100
-**Gate Decision**: FAIL
+**Quality Score**: 100/100
+**Gate Decision**: PASS
 
 ### QA Report
-- **Full Report**: [task.376.qa.1.qa-fix-fixes-in-the-safe-direction.md](./task.376.qa.1.qa-fix-fixes-in-the-safe-direction.md)
-- **Gate File**: [task.376.gate.1.qa-fix-fixes-in-the-safe-direction.yml](./task.376.gate.1.qa-fix-fixes-in-the-safe-direction.yml)
+- **Full Report**: [task.376.qa.2.qa-fix-fixes-in-the-safe-direction.md](./task.376.qa.2.qa-fix-fixes-in-the-safe-direction.md)
+- **Gate File**: [task.376.gate.2.qa-fix-fixes-in-the-safe-direction.yml](./task.376.gate.2.qa-fix-fixes-in-the-safe-direction.yml)
 
 ### Test Coverage Summary
 - **Tests Executed**: 25
 - **Phases Verified**: 4/4
-- **Critical Issues**: 1
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: CONCERNS
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-One high finding (the costly-side rule blocks a fix for a false-restrictive finding), two medium and two low.
+Two low wording findings in `skills/qa-fix/SKILL.md`: the task 323 count and the breadth of the
+restrictive-input exception.
 
 ## Change Log
 
@@ -372,6 +373,8 @@ One high finding (the costly-side rule blocks a fix for a false-restrictive find
 | 2026-12-29 |         | Implemented — 7 files, 5 tests added | develop |
 | 2026-12-29 |         | QA gate FAIL (80/100) — 5 findings | qa-task |
 | 2026-12-29 |         | QA findings fixed — 5 of 5, awaiting re-review (1 iteration) | qa-fix |
+| 2026-12-29 |         | QA gate PASS (100/100) — 2 findings | qa-task |
+| 2026-12-29 |         | QA findings fixed — 1 of 2, 1 waived, awaiting re-review (2 iterations) | qa-fix |
 
 <!-- change-log-end -->
 

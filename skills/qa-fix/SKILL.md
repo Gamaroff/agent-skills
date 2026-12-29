@@ -882,9 +882,9 @@ ran HIGH 1, 1, 1 over one error/refusal split):
 extends the classifier probe above; it does not replace a row of it. It applies to a staleness,
 invalidation or permission rule, and to any classifier whose output advises an irreversible action
 (force-push, delete, drop, merge). One of the two errors only costs time; the other loses data or
-permits what it should refuse, so "test the other direction" is not enough. On task.323 three of
-four fixes each produced the next cycle's finding, and two of the three read a stale record as
-current while every reverse test passed. On task.345 the first fix loosened a patch-id `=` marker
+permits what it should refuse, so "test the other direction" is not enough. On task.323 each of
+the first four fixes was followed by further findings, and after the second, third and fourth a
+stale record read as current. On task.345 the first fix loosened a patch-id `=` marker
 that certified a force-push, the second restored it, and the third stopped certifying, because a
 patch-id cannot prove two commits identical.
 

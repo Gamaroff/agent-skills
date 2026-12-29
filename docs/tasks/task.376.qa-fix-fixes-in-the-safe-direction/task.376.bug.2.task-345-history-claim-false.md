@@ -39,10 +39,23 @@ current" for task 323: gate 2's QA-4 and QA-5 were wrongly-restrictive.
 
 **Testing**: prose history; checked against the three commits and task 323 gates 2 to 5.
 
+### Iteration 2
+
+**Date**: 2026-12-29
+
+**Root cause**: the task 323 count left out the low findings without saying so.
+
+**Fix**: the sentence now says each of the first four fixes was followed by further findings, and that a stale record read as current after the second, third and fourth.
+
+**Testing**: checked against task 323 gates 2 to 5; no test holds a history example.
+
 ## Status History
 
 | Date | Status | Changed By | Notes |
 | ---- | ------ | ---------- | ----- |
 | 2026-12-29 | New | qa-task | Found in QA cycle 1 |
+| 2026-12-29 | In Progress | qa-fix | Investigation started |
+| 2026-12-29 | Ready for QA | qa-fix | Fix implemented |
+| 2026-12-29 | Reopened | qa-task | Not fixed by task.376.qa.2.qa-fix-fixes-in-the-safe-direction.md: the task 323 count is still loose |
 | 2026-12-29 | In Progress | qa-fix | Investigation started |
 | 2026-12-29 | Ready for QA | qa-fix | Fix implemented |

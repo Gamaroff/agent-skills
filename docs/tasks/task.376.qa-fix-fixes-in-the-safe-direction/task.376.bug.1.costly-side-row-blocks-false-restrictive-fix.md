@@ -4,7 +4,7 @@
 **Bug ID**: TASK-376-BUG-1
 **Severity**: HIGH
 **Priority**: P1
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-29
 
@@ -47,3 +47,4 @@ reason stated. Change the skill prose only; the task's criterion 1 wording stays
 | 2026-12-29 | New | qa-task | Found in QA cycle 1 |
 | 2026-12-29 | In Progress | qa-fix | Investigation started |
 | 2026-12-29 | Ready for QA | qa-fix | Fix implemented |
+| 2026-12-29 | Closed | qa-task | Verified by task.376.qa.2.qa-fix-fixes-in-the-safe-direction.md |
