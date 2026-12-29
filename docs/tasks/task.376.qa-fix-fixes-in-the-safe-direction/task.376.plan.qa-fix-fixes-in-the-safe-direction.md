@@ -35,7 +35,7 @@ identical.
 | ----- | --- |
 | **What read restrictive before the fix?** | List the inputs that gave the restrictive outcome (stale, refused, not recorded, HALT) before the fix, and assert in a test that each still does after it |
 | **Which direction loses data or permits wrongly?** | Name it, and test it, even when the finding named only the other direction |
-| **Can the rule decide this boundary at all?** | If its equivalence (patch-id, hash, normalised key) is coarser than the safety property, do not tighten it again: take Step 2.6's **Scope the claim**, so the advice names a check for the owner instead of certifying the action |
+| **Can the rule decide this boundary at all?** | If its equivalence (patch-id, hash, normalised key) is coarser than the safety property, do not tighten it again: take Step 2.6's **Scope the claim**, so the advice names a check for the owner instead of certifying the action. That is a narrowing: it needs approval (Step 2a), and without one the finding stays open |
 
 A low finding that already errs toward the safe side may be better documented and accepted
 (Step 2.6 **Waive**, with the reason) than changed.
@@ -70,6 +70,7 @@ Inside the double-quoted string, write backticks as `\``, `$` as `\$` and `"` as
 
 - `tests/qa-fix-safe-direction.test.js`: slice `### Step 3: Apply Changes`; assert the bold lead, `HALT`, `both sides`, `rules out another actor`, `(obs #222)`.
 - `tests/qa-fix-structural-move.test.js:235`: add `"Recovery arms:"` to the block list.
+- `tests/qa-fix-safe-direction.test.js`: extract the `FIX_SUMMARY="…"` assignment from `skills/qa-fix/SKILL.md`, run it in `bash`, print the variable, and assert the `Recovery arms:` line comes out with its backticks literal and no command substitution error.
 
 ### Phase 3: History lookups are identity rules (obs #255)
 
