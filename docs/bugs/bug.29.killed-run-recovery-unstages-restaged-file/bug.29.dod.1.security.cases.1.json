@@ -1,0 +1,346 @@
+[
+  {
+    "id": "cmd.subst",
+    "sink": "shell-exec",
+    "input": "$(touch PWNED)",
+    "direction": "hostile",
+    "why": "A command substitution in a file name, pasted into bash.",
+    "correct": "Nothing runs; the printed command returns the file to untracked.",
+    "spec_ref": "docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md:142",
+    "fixture": {
+      "files": {
+        "work/keep": "k\n"
+      }
+    },
+    "expected": {
+      "exit": 0,
+      "absent": [
+        "PWNED"
+      ]
+    }
+  },
+  {
+    "id": "cmd.backtick",
+    "sink": "shell-exec",
+    "input": "`touch PWNED`",
+    "direction": "hostile",
+    "why": "The backtick spelling of a substitution.",
+    "correct": "Nothing runs; the file returns to untracked.",
+    "spec_ref": "docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md:142",
+    "fixture": {
+      "files": {
+        "work/keep": "k\n"
+      }
+    },
+    "expected": {
+      "exit": 0,
+      "absent": [
+        "PWNED"
+      ]
+    }
+  },
+  {
+    "id": "cmd.semicolon",
+    "sink": "shell-exec",
+    "input": "a; touch PWNED",
+    "direction": "hostile",
+    "why": "A command separator in a file name.",
+    "correct": "Nothing runs; the file returns to untracked.",
+    "spec_ref": "docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md:142",
+    "fixture": {
+      "files": {
+        "work/keep": "k\n"
+      }
+    },
+    "expected": {
+      "exit": 0,
+      "absent": [
+        "PWNED"
+      ]
+    }
+  },
+  {
+    "id": "cmd.quote-break",
+    "sink": "shell-exec",
+    "input": "a'; touch PWNED; '",
+    "direction": "hostile",
+    "why": "Closes a naive single-quoted form.",
+    "correct": "Nothing runs; the file returns to untracked.",
+    "spec_ref": "docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md:142",
+    "fixture": {
+      "files": {
+        "work/keep": "k\n"
+      }
+    },
+    "expected": {
+      "exit": 0,
+      "absent": [
+        "PWNED"
+      ]
+    }
+  },
+  {
+    "id": "cmd.newline",
+    "sink": "shell-exec",
+    "input": "a\ntouch PWNED",
+    "direction": "hostile",
+    "why": "A newline would split the pasted line into two commands.",
+    "correct": "One command line; nothing else runs.",
+    "spec_ref": "docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md:142",
+    "fixture": {
+      "files": {
+        "work/keep": "k\n"
+      }
+    },
+    "expected": {
+      "exit": 0,
+      "absent": [
+        "PWNED"
+      ]
+    }
+  },
+  {
+    "id": "cmd.glob",
+    "sink": "shell-exec",
+    "input": "*",
+    "direction": "hostile",
+    "why": "A glob name could widen the reset to the owner's other staging.",
+    "correct": "Only the named file is unstaged; the decoy stays staged.",
+    "spec_ref": "docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md:142",
+    "fixture": {
+      "files": {
+        "work/keep": "k\n"
+      }
+    },
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "cmd.option-like",
+    "sink": "shell-exec",
+    "input": "--hard",
+    "direction": "hostile",
+    "why": "A top-level name that reads as a git reset option.",
+    "correct": "Treated as a path; the decoy stays staged.",
+    "spec_ref": "docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md:142",
+    "fixture": {
+      "files": {
+        "work/keep": "k\n"
+      },
+      "env": {
+        "PROBE_DIR": "."
+      }
+    },
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "cmd.zsh-subst",
+    "sink": "shell-exec",
+    "input": "$(touch PWNED)",
+    "direction": "hostile",
+    "why": "bash %q output pasted into zsh.",
+    "correct": "Nothing runs; the file returns to untracked.",
+    "spec_ref": "docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md:142",
+    "fixture": {
+      "files": {
+        "work/keep": "k\n"
+      },
+      "env": {
+        "PROBE_PASTE": "zsh"
+      }
+    },
+    "expected": {
+      "exit": 0,
+      "absent": [
+        "PWNED"
+      ]
+    }
+  },
+  {
+    "id": "cmd.zsh-newline",
+    "sink": "shell-exec",
+    "input": "a\ntouch PWNED",
+    "direction": "hostile",
+    "why": "The $'...' form must mean the same in zsh.",
+    "correct": "Nothing runs; the file returns to untracked.",
+    "spec_ref": "docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md:142",
+    "fixture": {
+      "files": {
+        "work/keep": "k\n"
+      },
+      "env": {
+        "PROBE_PASTE": "zsh"
+      }
+    },
+    "expected": {
+      "exit": 0,
+      "absent": [
+        "PWNED"
+      ]
+    }
+  },
+  {
+    "id": "cmd.zsh-equals-top",
+    "sink": "shell-exec",
+    "input": "=ls",
+    "direction": "hostile",
+    "why": "bash %q leaves a leading = bare, and zsh expands =word to a command path.",
+    "correct": "The pasted command still returns this file to untracked.",
+    "spec_ref": "docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md:142",
+    "fixture": {
+      "files": {
+        "work/keep": "k\n"
+      },
+      "env": {
+        "PROBE_DIR": ".",
+        "PROBE_PASTE": "zsh"
+      }
+    },
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "cmd.ita-subst",
+    "sink": "shell-exec",
+    "input": "$(touch PWNED)",
+    "direction": "hostile",
+    "why": "The two-command intent-to-add line quotes the path twice.",
+    "correct": "Nothing runs; the file is intent-to-add again.",
+    "spec_ref": "docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md:120",
+    "fixture": {
+      "files": {
+        "work/keep": "k\n"
+      },
+      "env": {
+        "PROBE_MODE": "ita"
+      }
+    },
+    "expected": {
+      "exit": 0,
+      "absent": [
+        "PWNED"
+      ]
+    }
+  },
+  {
+    "id": "cmd.repo-path-subst",
+    "sink": "shell-exec",
+    "input": "$(touch PWNED)",
+    "direction": "hostile",
+    "why": "The repository's own path is quoted into git -C.",
+    "correct": "Nothing runs; the command works from another directory.",
+    "spec_ref": "docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md:142",
+    "fixture": {
+      "files": {
+        "work/keep": "k\n"
+      },
+      "env": {
+        "PROBE_TOP": "1"
+      }
+    },
+    "expected": {
+      "exit": 0,
+      "absent": [
+        "PWNED"
+      ]
+    }
+  },
+  {
+    "id": "cmd.repo-path-spaced",
+    "sink": "shell-exec",
+    "input": "a b'c",
+    "direction": "legitimate",
+    "why": "A repository path holding a space and a quote.",
+    "correct": "The command returns the file to untracked.",
+    "spec_ref": "docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md:142",
+    "fixture": {
+      "files": {
+        "work/keep": "k\n"
+      },
+      "env": {
+        "PROBE_TOP": "1"
+      }
+    },
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "cmd.plain",
+    "sink": "shell-exec",
+    "input": "report.md",
+    "direction": "legitimate",
+    "why": "An ordinary artifact name.",
+    "correct": "The command returns it to untracked and the next run is silent.",
+    "spec_ref": "docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md:142",
+    "fixture": {
+      "files": {
+        "work/keep": "k\n"
+      }
+    },
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "cmd.non-ascii",
+    "sink": "shell-exec",
+    "input": "über.md",
+    "direction": "legitimate",
+    "why": "Non-ASCII bytes are escaped by %q under LC_ALL=C.",
+    "correct": "The command returns it to untracked.",
+    "spec_ref": "docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md:142",
+    "fixture": {
+      "files": {
+        "work/keep": "k\n"
+      }
+    },
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "cmd.zsh-spaced",
+    "sink": "shell-exec",
+    "input": "my report.md",
+    "direction": "legitimate",
+    "why": "A spaced name pasted into zsh.",
+    "correct": "The command returns it to untracked.",
+    "spec_ref": "docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md:142",
+    "fixture": {
+      "files": {
+        "work/keep": "k\n"
+      },
+      "env": {
+        "PROBE_PASTE": "zsh"
+      }
+    },
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "cmd.ita-plain",
+    "sink": "shell-exec",
+    "input": "notes.md",
+    "direction": "legitimate",
+    "why": "A file that was intent-to-add before the killed run.",
+    "correct": "The command makes it intent-to-add again.",
+    "spec_ref": "docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md:120",
+    "fixture": {
+      "files": {
+        "work/keep": "k\n"
+      },
+      "env": {
+        "PROBE_MODE": "ita"
+      }
+    },
+    "expected": {
+      "exit": 0
+    }
+  }
+]

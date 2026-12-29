@@ -143,14 +143,14 @@ Alternatives rejected:
 
 #### QA Verification (Ready for QA → Closed/Reopened)
 
-**Date**: [Date]
-**QA Engineer**: [Name]
+**Date**: 2026-12-29
+**Verified by**: develop-bug
 
-**Verification Result**: ✅ Fixed | ⚠️ Still Failing
+**Verification Result**: ✅ Fixed
 
-**Notes**: [Testing notes]
+**Notes**: The regression tests pass (they failed before the fix). The wrapper and `qa-fix` suites pass (188 of 188), `shellcheck` and `bundle:check` are clean. Lite mode: no diff code review. The reported failure no longer reproduces.
 
-**Decision**: Closed | Reopened
+**Decision**: Closed (finalised in Step 7)
 
 ---
 
@@ -162,6 +162,8 @@ Alternatives rejected:
 | 2026-12-29 | New | ensure-bug-github-issue | GitHub issue created (#1107) |
 | 2026-12-29 | In Progress | develop-bug | Reproduced; investigation started |
 | 2026-12-29 | Ready for QA | develop-bug | Fix implemented + regression test |
+| 2026-12-29 | Ready for QA | develop-bug | Fix verified — bug scenario gone |
+| 2026-12-29 | Ready for QA | finalise | DoD incomplete — 3 gap(s) — bug.29.dod.1.killed-run-recovery-unstages-restaged-file.md |
 
 ---
 

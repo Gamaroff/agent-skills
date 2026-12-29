@@ -1,0 +1,119 @@
+[
+  {
+    "id": "keep.left-alone",
+    "sink": "shell-exec",
+    "input": "a.md",
+    "direction": "hostile",
+    "why": "Recovery cannot tell this from the owner's staging.",
+    "correct": "The index is unchanged and the file is named on both runs.",
+    "spec_ref": "docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md:120",
+    "fixture": {
+      "files": {
+        "work/keep": "k\n"
+      }
+    },
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "keep.readd",
+    "sink": "shell-exec",
+    "input": "a.md",
+    "direction": "hostile",
+    "why": "The owner staged the unchanged file again.",
+    "correct": "It stays staged and is named.",
+    "spec_ref": "docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md:141",
+    "fixture": {
+      "files": {
+        "work/keep": "k\n"
+      },
+      "env": {
+        "PROBE_OWNER": "readd"
+      }
+    },
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "keep.edit",
+    "sink": "shell-exec",
+    "input": "a.md",
+    "direction": "hostile",
+    "why": "The owner's edited version exists in the index.",
+    "correct": "It stays staged and is named.",
+    "spec_ref": "docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md:141",
+    "fixture": {
+      "files": {
+        "work/keep": "k\n"
+      },
+      "env": {
+        "PROBE_OWNER": "edit"
+      }
+    },
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "keep.bracket-name",
+    "sink": "shell-exec",
+    "input": "a [1].md",
+    "direction": "hostile",
+    "why": "A pathspec-shaped name must be matched literally.",
+    "correct": "It stays staged and is named.",
+    "spec_ref": "docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md:141",
+    "fixture": {
+      "files": {
+        "work/keep": "k\n"
+      },
+      "env": {
+        "PROBE_OWNER": "readd"
+      }
+    },
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "keep.unstaged-by-owner",
+    "sink": "shell-exec",
+    "input": "a.md",
+    "direction": "legitimate",
+    "why": "Nothing recorded is still staged.",
+    "correct": "The next runs are silent and leave the index alone.",
+    "spec_ref": "docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md:120",
+    "fixture": {
+      "files": {
+        "work/keep": "k\n"
+      },
+      "env": {
+        "PROBE_OWNER": "unstage"
+      }
+    },
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "keep.committed",
+    "sink": "shell-exec",
+    "input": "a.md",
+    "direction": "legitimate",
+    "why": "A committed file is no longer staged as new.",
+    "correct": "The next runs are silent.",
+    "spec_ref": "docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md:120",
+    "fixture": {
+      "files": {
+        "work/keep": "k\n"
+      },
+      "env": {
+        "PROBE_OWNER": "commit"
+      }
+    },
+    "expected": {
+      "exit": 0
+    }
+  }
+]
