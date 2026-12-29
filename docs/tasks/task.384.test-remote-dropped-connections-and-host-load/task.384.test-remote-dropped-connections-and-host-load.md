@@ -5,10 +5,10 @@ type: task
 description: "A dropped ssh connection no longer leaves an orphan container and a live lock on the LAN server, a busy host is reported as host-busy instead of a red verdict, and three tests stop false-failing under load."
 tags: [test-remote, develop-task, develop-next, ci-tree-equivalence-tests, finalise, observation]
 category: infrastructure
-status: planned
+status: ready-for-development
 priority: Medium
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-29
 assignee:
 estimated_effort_hours: 16
 github_issue: 1090
@@ -16,7 +16,8 @@ github_issue: 1090
 
 # test:remote survives dropped connections and host load
 
-**Status:** Planned
+**Status:** Ready for Development
+**Review**: ✅ All review recommendations from `task.384.review.1.test-remote-dropped-connections-and-host-load.md` implemented 2026-12-29
 
 **GitHub Issue**: [#1090](https://github.com/Gamaroff/agent-skills/issues/1090)
 
@@ -183,9 +184,10 @@ Two behaviour changes a user of the route will notice:
 
 **Changes**:
 - [ ] First, measure on .249 what the remote side sees when the client goes silent: start a run, `kill -STOP` the local ssh, and record whether the remote shell gets HUP, EOF or nothing, and for how long. Record the commands and the result in the QA report. Proceed with the heartbeat design whatever the answer; the measurement sets the default for `TEST_REMOTE_HEARTBEAT_S`.
-- [ ] Add `remote-run.sh RUN_DIR IMAGE TIMEOUT_MIN HEARTBEAT_S SCRIPT...`: validate its arguments as `lockctl.sh` does, start `docker run` (the arguments of today's `REMOTE_CMD`, unchanged) in the background, start a watcher on stdin, and on EOF or a missed heartbeat run `docker kill RUN_DIR`. Exit with `docker run`'s status.
+- [ ] Add `remote-run.sh RUN_DIR IMAGE TIMEOUT_MIN HEARTBEAT_S SCRIPT...`: validate its arguments as `lockctl.sh` does, refuse a `HEARTBEAT_S` under 60 in `run.sh` (at or below the 30 s send interval it kills healthy runs), start `docker run` (the arguments of today's `REMOTE_CMD`, unchanged) in the background, start a watcher on stdin, and on EOF or a missed heartbeat run `docker kill RUN_DIR`. Exit with `docker run`'s status.
 - [ ] In `run.sh`, feed the ssh session a heartbeat line every 30 s, pass `-o ServerAliveInterval=15 -o ServerAliveCountMax=4`, and call `remote-run.sh` in place of the inline `REMOTE_CMD`. Keep the 124/137/255 laptop-side kill.
-- [ ] Tests run `remote-run.sh` locally with a fake `docker` on PATH: stdin closed → `docker kill` called; heartbeats stop → `docker kill` within the window; heartbeats continue → no kill, and the script exits with the fake `docker run`'s status.
+- [ ] Tests run `remote-run.sh` locally with a fake `docker` on PATH: stdin closed → `docker kill` called; heartbeats stop → `docker kill` within the window; heartbeats continue → no kill, and the script exits with the fake `docker run`'s status; `docker kill` is still called when nobody reads the script's stderr.
+- [ ] Update the runner tests the move breaks: the stub `ssh` case and every `container.sh` lookup follow the new remote command, and the docker-flag and `timeout -k 30s` assertions move to the `remote-run.sh` cases (the list is in the plan).
 
 **Dependencies**: None (independent of Phase 1).
 
@@ -202,8 +204,8 @@ Two behaviour changes a user of the route will notice:
 - `tests/test-remote-runner.test.js`
 
 **Changes**:
-- [ ] `lockctl.sh reclaim RUN_DIR SEEN_TOKEN`: refuse (new exit code) unless the owner file's token equals `SEEN_TOKEN`; then `docker rm -f RUN_DIR` and `drop_lock`, re-checking the owner file between the two as `unlock` does at `lockctl.sh:131`–`138`.
-- [ ] `run.sh --reclaim` (stands alone, like `--unlock`): read the owner via `lockctl take`'s describe output or a read-only `describe` op, and proceed only when the owner's host equals `hostname -s` here and its pid is not live here (or is live and started after the lock's `start`). Otherwise refuse and say which condition failed.
+- [ ] `lockctl.sh reclaim RUN_DIR SEEN_TOKEN`: refuse (new exit code) unless the owner file's token equals `SEEN_TOKEN`; then `docker rm -f RUN_DIR` and `drop_lock`, re-checking the owner file between the two as `unlock` does at `lockctl.sh:131`–`138`. If the container is still there after `docker rm -f`, or docker cannot be read, keep the lock and exit 21: never report a reclaim that did not happen.
+- [ ] `run.sh --reclaim` (stands alone, like `--unlock`): read the owner via `lockctl take`'s describe output or a read-only `describe` op, and proceed only when the owner's host equals this host's name, sanitised the same way the owner string is (`tr`, which turns the trailing newline into `-`) and its pid is not live here (or is live and started after the lock's `start`). Otherwise refuse and say which condition failed.
 - [ ] Both pre-sync refusals (`run.sh:226`–`227` and `:298`–`302`) name `npm run test:remote -- --reclaim` when the owner is this host with a dead pid, and otherwise name both manual commands (container and lock) in one line.
 - [ ] Guide: a `--reclaim` option row, step 4's "What the lock does not hold" paragraph, and troubleshooting rows for the container refusal and the dead-owner lock.
 - [ ] Tests: a lock from this host with a dead pid is reclaimed (container and lock gone); a lock from another host is refused; a lock from this host with a live pid is refused; a lock whose token changed between read and remove is left alone.
@@ -223,7 +225,7 @@ Two behaviour changes a user of the route will notice:
 - `docs/contributing/traps.md` (only if `push-policy.test.mjs` gains the marker)
 
 **Changes**:
-- [ ] SEC-1 (`:3580`) and SEC-1b (`:3649`): poll `alive(pid)` every 50 ms until a deadline of `min(CLI_BUDGET.timeoutMs, 15000)` ms rather than 20 iterations. Keep the assertion and its message.
+- [ ] SEC-1 (`:3616`) and SEC-1b (`:3659`): poll `alive(pid)` every 50 ms until a deadline of `min(CLI_BUDGET.timeoutMs, 15000)` ms rather than 20 iterations. Keep the assertion and its message.
 - [ ] push-held: reproduce the failure under load first (the test in a loop beside a CPU load at about 2.5× the core count, on .249), and record the failing assertion's message in the QA report.
 - [ ] If the reproduced message is the `no answer in 5 s` line: read `LOCAL_SECONDS` from `PUSH_HELD_LOCAL_SECONDS` when set (as `push-held.sh:46`–`47` read `PUSH_HELD_SECONDS`), keep the default literal `LOCAL_SECONDS=5` so the bound guard at `push-policy.test.mjs:1872`–`1880` still reads it, and have `heldIn` pass a generous value everywhere except the two timeout cases at `:1591`–`1607`, which keep 5 s.
 - [ ] If the reproduced message is something else, fix that dependency instead and say so in the implementation report. If a timing dependence remains after the fix, wrap its message with `loadSensitive()` and add the file to `traps.md` § Load-sensitive tests.
@@ -241,10 +243,10 @@ Two behaviour changes a user of the route will notice:
 - `evals/shared/tests/finalise-cleared-red-observation.test.mjs` (new)
 
 **Changes**:
-- [ ] After "Accept only on a green second attempt" (`skills/finalise/SKILL.md:1758`), add one block: resolve the observation workspace (`source … resolve-observation-workspace.sh || …`); on success, `observation-log.js scan --status open --json` and skip when an open entry's title already names the failing test file; else `observation-log.js write` with title `CI red cleared by one re-run: {test file}` and a body that holds the CI re-run line, the run id and the head.
+- [ ] After "Accept only on a green second attempt" (`skills/finalise/SKILL.md:1784`), add one block, run for each failing test file: resolve the observation workspace (`source … resolve-observation-workspace.sh || …`); on success, `observation-log.js scan --json` and skip when an `open` or `parked` entry's title already names the file; else `observation-log.js write` with title `CI red cleared by one re-run: {test file}` and a body that holds the CI re-run line, the run id and the head. On `possible-duplicate` (two such titles overlap), re-run the write with `--not-duplicate-of` the candidates, which the scan has shown do not name this file.
 - [ ] Where the workspace does not resolve, or the write does not answer `ok`, the DoD running summary says `observation not logged: {reason}` and acceptance proceeds unchanged.
 - [ ] `npm run bundle` for the finalise closure; confirm the bundler's `closure M (±K)` line names only the observation-log engine and its resolver.
-- [ ] Test: the block, run against a temp workspace, writes one entry; run again with that entry open, writes none; with no workspace, writes none and prints the reason.
+- [ ] Test: the block, run against a scratch workspace outside `/tmp` (the resolver refuses `/tmp`), writes one entry; run again with that entry open, writes none; a second test file writes a second entry; with a refused workspace, writes none and prints the reason.
 
 **Dependencies**: None.
 
@@ -468,6 +470,8 @@ Two behaviour changes a user of the route will notice:
 | Date       | Version | Description                                                        | Author      |
 | ---------- | ------- | ------------------------------------------------------------------ | ----------- |
 | 2026-12-15 | 1.0     | Initial draft — cut from observations #189, #197, #201, #223, #231 | create-task |
+| 2026-12-29 | 1.1     | Review passed (9/10) — fixed the watchdog's stdin and kill order, the heartbeat delay, the broken runner tests, reclaim's false success, and the observation block's duplicate handling | review-task |
+| 2026-12-29 |         | Status → ready-for-development | review-task |
 <!-- change-log-end -->
 
 ---
@@ -539,7 +543,7 @@ Two behaviour changes a user of the route will notice:
 
 ---
 
-**Status:** Planned
+**Status:** Ready for Development
 
 **Next Steps**:
 1. Implement according to the implementation plan (`/develop-task`)
