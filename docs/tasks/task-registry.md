@@ -1,8 +1,8 @@
 # Task Registry
 
 **Purpose:** Central tracking for all task numbers in this repo.
-**Last Updated:** 2026-12-25
-**Next Available Task Number:** **388**
+**Last Updated:** 2026-12-29
+**Next Available Task Number:** **394**
 
 ## How to use
 
@@ -429,6 +429,12 @@ grep -i "<keyword>" docs/tasks/task-registry.md
 | 385 | [Small engine fixes](task.385.small-engine-fixes/task.385.small-engine-fixes.md) | planned | refactoring | Medium | 2026-12-15 | [#1097](https://github.com/Gamaroff/agent-skills/issues/1097) | — cut from observations #182, #248, #249, #251, #256, #257 (2026-12-15 review) |
 | 386 | [The bug template's own filler line stops halting finalise](task.386.bug-template-line-halts-finalise/task.386.bug-template-line-halts-finalise.md) | accepted | refactoring | Medium | 2026-12-25 | [#1098](https://github.com/Gamaroff/agent-skills/issues/1098) | — cut from a tinker-city finalise halt (tinker-city PR 1465, 2026-12-25) |
 | 387 | [The docs-only CI check fits its time limit and stops at it](task.387.docs-only-ci-check-time-limit/task.387.docs-only-ci-check-time-limit.md) | accepted | infrastructure | Medium | 2026-12-28 | [#1104](https://github.com/Gamaroff/agent-skills/issues/1104) | — cut from observation #267 · task.375's merge gate: the docs-only check outlived its 570 s limit and kept running · three phases · independent · PR #1105 merged |
+| 388 | [The QA loop finds stale promises early](task.388.qa-loop-finds-stale-promises-early/task.388.qa-loop-finds-stale-promises-early.md) | planned | refactoring | Medium | 2026-12-29 | [#1109](https://github.com/Gamaroff/agent-skills/issues/1109) | task.381 — cut from observations #262, #265, #275, #276, #279 (2026-12-29 review) |
+| 389 | [QA and finalise grade measured evidence alike](task.389.qa-and-finalise-grade-measured-evidence-alike/task.389.qa-and-finalise-grade-measured-evidence-alike.md) | planned | refactoring | Medium | 2026-12-29 | [#1110](https://github.com/Gamaroff/agent-skills/issues/1110) | — cut from observations #261, #264, #277, #280 (2026-12-29 review) |
+| 390 | [QA probes a boundary the way finalise will](task.390.qa-probes-the-way-finalise-will/task.390.qa-probes-the-way-finalise-will.md) | planned | testing | Medium | 2026-12-29 | [#1111](https://github.com/Gamaroff/agent-skills/issues/1111) | task.380 — cut from observations #266, #270, #272, #274 (2026-12-29 review) |
+| 391 | [Rules for what an unattended run may decide](task.391.unattended-run-decision-rules/task.391.unattended-run-decision-rules.md) | planned | refactoring | Medium | 2026-12-29 | [#1112](https://github.com/Gamaroff/agent-skills/issues/1112) | task.383 — cut from observations #282, #283 (2026-12-29 review) |
+| 392 | [Small fixes: bug template, overflow stop, lint scope, commit message](task.392.small-fixes-from-the-12-29-review/task.392.small-fixes-from-the-12-29-review.md) | planned | refactoring | Medium | 2026-12-29 | [#1113](https://github.com/Gamaroff/agent-skills/issues/1113) | — cut from observations #260, #268, #269, #271 (2026-12-29 review) |
+| 393 | [Sibling skills get the authoring checks](task.393.sibling-skills-get-authoring-checks/task.393.sibling-skills-get-authoring-checks.md) | planned | refactoring | Medium | 2026-12-29 | [#1114](https://github.com/Gamaroff/agent-skills/issues/1114) | task.377 — cut from observation #259 (2026-12-29 review) |
 
 - **Tasks 145 and 146 are task.144's observation follow-ups (obs #168, #169)**, filed 2026-09-24 — one shippable unit each, independent of each other. **145** makes review check that a criterion's stated outcome is one the deciding function can return (task.144's accept-all fixture was promised `present-but-inert` and could only score `absent`); **146** makes a fix to an identity rule prove both directions, because task.144's record key was patched once per direction for four QA cycles. Both are prose checks held by a population test; neither touches runtime code. Each observation is set `actioned` when its task's PR merges.
 
@@ -445,6 +451,8 @@ grep -i "<keyword>" docs/tasks/task-registry.md
 ---
 
 ## Notes
+
+- **Tasks 388–393 were cut from the 2026-12-29 observation review**, one group of observations each, filed together. Each is one shippable unit, and none depends on another in the batch. Four wait on the 2026-12-15 batch, which edits the same code: **388 after 381** (the QA loop's escalation flow), **390 after 380** (the probe engine and boundary rule), **391 after 383** (the re-run arm in `finalise-delta`), **393 after 377** (the review skills' checks). 389 and 392 are independent.
 
 - **Tasks 373–385 were cut from the 2026-12-15 observation review**, one group of observations each, filed together. Each is one shippable unit, and none depends on another to work. Several touch the same files, so land these in this order to keep conflicts on one side: **373 first** (it fixes the `--from-observation` split bug #241); **376 → 381 → 375** (all edit `skills/qa-fix/SKILL.md` or the QA loop's escalation flow); **381 and 382 before 378** (shared resume contract, `accept-qa-residual`, `file-write-rules.md`, `mutation-proving.md`); **377 after 374** (374 defers the review-task halves of obs #194 and #198 to 377). 379, 380, 383, 384 and 385 are independent of the rest.
 
