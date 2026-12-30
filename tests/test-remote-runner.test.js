@@ -79,6 +79,10 @@ case "$*" in
     fi
     # "late": this read answers, 15 s from now. One process, so that the bound's kill ends it.
     [ "$load" != late ] || exec "${process.execPath}" -e 'setTimeout(() => console.log("9.90 8"), 15000)'
+    # "hung-list": the load line arrives, then the container list takes 15 s.
+    if [ "$load" = hung-list ]; then
+      echo "9.50 8"; exec "${process.execPath}" -e 'setTimeout(() => console.log("  late-container Up"), 15000)'
+    fi
     printf '%s %s\\n  other-container Up 2 hours\\n' "$load" "\${STUB_NPROC:-8}"; exit 0 ;;
   *remote-run.sh*)
     # STUB_SIGINT=1 sends Ctrl-C to the runner (this stub's grandparent: runner -> timeout -> ssh).
@@ -103,18 +107,18 @@ exit 0
 }
 
 /**
- * The environment a runner spawn starts from: this process's, without TEST_LOCAL. The runner reads
- * TEST_LOCAL to skip ssh, so a TEST_LOCAL=1 npm run test:remote leaked it into every spawn below
- * and failed the tests that expect the ssh path (14 of 19). A test that wants it passes it in `env`.
+ * The environment a runner spawn starts from: this process's, without TEST_LOCAL and without any
+ * TEST_REMOTE_ setting. The runner reads TEST_LOCAL to skip ssh, so a TEST_LOCAL=1 npm run
+ * test:remote leaked it into every spawn below and failed the tests that expect the ssh path
+ * (14 of 19). The caller's TEST_REMOTE_ settings (a higher TEST_REMOTE_MAX_LOAD, after an exit 75)
+ * likewise replace the defaults under test. A test that wants one passes it in `env`.
  */
 function baseEnv() {
-  // A caller's own TEST_REMOTE_TIMEOUT_MIN would mask the per-script default under test.
-  const {
-    TEST_LOCAL: _dropped,
-    TEST_REMOTE_TIMEOUT_MIN: _limit,
-    ...rest
-  } = process.env;
-  return rest;
+  return Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([name]) => name !== "TEST_LOCAL" && !name.startsWith("TEST_REMOTE_"),
+    ),
+  );
 }
 
 function run(t, args, env = {}) {
@@ -242,6 +246,27 @@ test("an unreachable server fails loudly, names TEST_LOCAL=1 and does not run lo
     r.calls.filter((c) => c.startsWith("rsync")).length,
     0,
     "no sync after a failed probe",
+  );
+});
+
+test("no TEST_REMOTE_ setting of the caller's reaches a runner spawn", (t) => {
+  const names = [
+    "TEST_REMOTE_MAX_LOAD",
+    "TEST_REMOTE_LOAD_WAIT_MIN",
+    "TEST_REMOTE_HEARTBEAT_S",
+    "TEST_REMOTE_HOST",
+  ];
+  const prior = names.map((n) => [n, process.env[n]]);
+  t.after(() => {
+    for (const [n, v] of prior) {
+      if (v === undefined) delete process.env[n];
+      else process.env[n] = v;
+    }
+  });
+  for (const n of names) process.env[n] = "1";
+  assert.deepEqual(
+    Object.keys(baseEnv()).filter((n) => n.startsWith("TEST_REMOTE_")),
+    [],
   );
 });
 
@@ -1930,11 +1955,44 @@ test("a host that is slow to answer the end load read cannot hold a red run", (t
   const r = run(t, [], {
     STUB_RUN_STATUS: "1",
     STUB_LOAD_SEQ: "1.5 late",
-    TEST_REMOTE_LOAD_END_S: "1",
+    TEST_REMOTE_LOAD_READ_S: "2",
   });
   assert.equal(r.status, 1, r.stderr);
   // An unbounded read would wait for the late answer and print its figure.
   assert.match(r.stderr, /host load at end: unreadable/);
+});
+
+test("a container list that hangs does not hold the wait, and the load line read is kept", (t) => {
+  const r = run(t, [], {
+    ...NO_WAIT,
+    STUB_LOAD_SEQ: "hung-list",
+    TEST_REMOTE_LOAD_WAIT_MIN: "0",
+    TEST_REMOTE_LOAD_READ_S: "2",
+  });
+  assert.equal(r.status, 75, r.stderr);
+  assert.match(r.stderr, /host-busy: load 9\.50 on 8 cores, at or above 8/);
+  // An unbounded read would wait for the rest of the list and print it.
+  assert.doesNotMatch(r.stdout, /late-container/);
+});
+
+test("a host that does not answer the first load read inside the bound is waited for", (t) => {
+  const clears = run(t, [], {
+    ...NO_WAIT,
+    STUB_LOAD_SEQ: "late 1",
+    TEST_REMOTE_LOAD_READ_S: "2",
+  });
+  assert.equal(clears.status, 0, clears.stderr);
+  assert.match(clears.stdout, /host-busy: the host does not answer/);
+  assert.doesNotMatch(clears.stdout, /running anyway/);
+  assert.equal(loadCalls(clears).length, 2);
+  const stays = run(t, [], {
+    ...NO_WAIT,
+    STUB_LOAD_SEQ: "late",
+    TEST_REMOTE_LOAD_WAIT_MIN: "0",
+    TEST_REMOTE_LOAD_READ_S: "2",
+  });
+  assert.equal(stays.status, 75, stays.stderr);
+  assert.ok(!stays.calls.some((c) => c.startsWith("rsync")));
 });
 
 test("a container that appears while the run waits stops it before any sync, and gives the lock back", (t) => {
@@ -2015,7 +2073,7 @@ test("a runner killed with no cleanup stops sending, so the session's input ends
       .readFileSync(ssh, "utf8")
       .replace(
         "  *remote-run.sh*)",
-        `  *remote-run.sh*)\n    echo started >>"${stubs.log}"\n    while IFS= read -r -t 20 _; do :; done; [ $? -gt 128 ] || echo input-ended >>"${stubs.log}"`,
+        `  *remote-run.sh*)\n    echo started >>"${stubs.log}"\n    while :; do IFS= read -r -t 20 _ || { rc=$?; break; }; done; [ "$rc" -gt 128 ] || echo input-ended >>"${stubs.log}"`,
       ),
   );
   const child = spawn("bash", [RUNNER], {

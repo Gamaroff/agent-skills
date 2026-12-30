@@ -58,7 +58,7 @@ LOCK_MARGIN_MIN="${TEST_REMOTE_LOCK_MARGIN_MIN:-10}"
 MAX_LOAD="${TEST_REMOTE_MAX_LOAD:-}"
 LOAD_WAIT_MIN="${TEST_REMOTE_LOAD_WAIT_MIN:-10}"
 LOAD_POLL_S="${TEST_REMOTE_LOAD_POLL_S:-60}" # set by the tests, and by nothing else
-LOAD_END_S="${TEST_REMOTE_LOAD_END_S:-20}"   # the bound on a red run's end load read; likewise
+LOAD_READ_S="${TEST_REMOTE_LOAD_READ_S:-20}" # the bound on each load read; likewise
 HEARTBEAT_S="${TEST_REMOTE_HEARTBEAT_S:-120}"
 HEARTBEAT_SEND_S="${TEST_REMOTE_HEARTBEAT_SEND_S:-30}" # set by the tests, and by nothing else
 
@@ -358,10 +358,13 @@ fi
 # --- the host's load: waited for before anything is taken or synced ----------------------------
 # One call: "<1-minute load> <cores>" on the first line, then the running containers for the reader.
 LOAD_LINE='read -r l1 _ </proc/loadavg && printf "%s %s\n" "$l1" "$(nproc)"'
-host_load() {
-  ssh -o BatchMode=yes -o ConnectTimeout=10 "$HOST" \
-    "$LOAD_LINE; docker ps --format \"  {{.Names}} {{.Status}}\""
+# Every load read goes through here and is bounded: a loaded docker daemon can hang `docker ps`, and
+# that must not hold a run past its wait. What had arrived when the bound ended the call is kept; a
+# status of 124 or 137 says the bound ended it.
+load_ssh() {
+  timeout --foreground -k 5 "$LOAD_READ_S" ssh -o BatchMode=yes -o ConnectTimeout=10 "$HOST" "$1"
 }
+host_load() { load_ssh "$LOAD_LINE; docker ps --format \"  {{.Names}} {{.Status}}\""; }
 
 # read_load SAMPLE: sets LOAD and CORES from the sample's first line; 1 when it is not two numbers.
 read_load() {
@@ -375,6 +378,7 @@ LOAD_START=unreadable
 WAITS=0
 while :; do
   SAMPLE=$(host_load)
+  SAMPLE_STATUS=$?
   if read_load "$SAMPLE"; then
     LOAD_START="$LOAD on $CORES cores"
     THRESHOLD=${MAX_LOAD:-$CORES}
@@ -382,12 +386,15 @@ while :; do
     [[ "$SAMPLE" != *$'\n'* ]] || printf '%s\n' "${SAMPLE#*$'\n'}"
     awk -v l="$LOAD" -v t="$THRESHOLD" 'BEGIN { exit !(l >= t) }' || break
     BUSY="load $LOAD on $CORES cores, at or above $THRESHOLD"
-  elif [ "$WAITS" -eq 0 ]; then
+  elif [ "$WAITS" -eq 0 ] && [ "$SAMPLE_STATUS" != 124 ] && [ "$SAMPLE_STATUS" != 137 ]; then
     echo "⚠ could not read the host's load; running anyway"
     break
-  else
+  elif [ "$LOAD_START" != unreadable ]; then
     # After a busy reading, a host that does not answer is more likely busier than free.
     BUSY="the host stopped answering after $LOAD_START (threshold $THRESHOLD)"
+  else
+    # No answer inside the bound is a loaded host, not one whose load cannot be read.
+    BUSY="the host does not answer (each read is given ${LOAD_READ_S}s)"
   fi
   if [ "$WAITS" -ge "$LOAD_WAIT_MIN" ]; then
     echo "✗ host-busy: $BUSY for ${LOAD_WAIT_MIN}m; nothing was synced. Wait, or set TEST_REMOTE_MAX_LOAD." >&2
@@ -557,7 +564,7 @@ fi
 # loaded daemon can hang. A host that does not answer reads as unreadable.
 if [ "$STATUS" -ne 0 ]; then
   LOAD_END=unreadable
-  ! read_load "$(timeout --foreground -k 5 "$LOAD_END_S" ssh -o BatchMode=yes -o ConnectTimeout=10 "$HOST" "$LOAD_LINE" 2>/dev/null)" ||
+  ! read_load "$(load_ssh "$LOAD_LINE" 2>/dev/null)" ||
     LOAD_END="$LOAD on $CORES cores"
   echo "▶ host load at start: $LOAD_START" >&2
   echo "▶ host load at end: $LOAD_END" >&2

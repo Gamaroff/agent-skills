@@ -4,7 +4,7 @@
 **Bug ID**: TASK-384-BUG-4
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: ✅ Ready for QA
+**Status**: ✅ Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-30
 
@@ -52,3 +52,4 @@ and the new record test both fail. Runner tests: 107 pass.
 | Date | Status | Changed By | Notes |
 | --- | --- | --- | --- |
 | 2026-12-30 | Ready for QA | qa-fix | Fix in cycle 2 |
+| 2026-12-30 | Closed | qa-task | Verified by task.384.qa.3.test-remote-dropped-connections-and-host-load.md |

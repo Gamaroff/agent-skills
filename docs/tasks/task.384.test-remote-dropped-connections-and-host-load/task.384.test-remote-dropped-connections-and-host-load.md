@@ -476,17 +476,21 @@ Two behaviour changes a user of the route will notice:
 **Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.384.qa.2](./task.384.qa.2.test-remote-dropped-connections-and-host-load.md)
-- **Gate File**: [task.384.gate.2](./task.384.gate.2.test-remote-dropped-connections-and-host-load.yml)
+
+- **Full Report**: [task.384.qa.3](./task.384.qa.3.test-remote-dropped-connections-and-host-load.md)
+- **Gate File**: [task.384.gate.3](./task.384.gate.3.test-remote-dropped-connections-and-host-load.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 350 (targeted)
-- **Phases Verified**: 4/6
+
+- **Tests Executed**: 115
+- **Phases Verified**: 6/6
 - **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: CONCERNS, Reliability: CONCERNS, Maintainability: PASS
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: CONCERNS
 
 ### Key Findings
-Cycle 1 findings are fixed. A left-behind container is not retried; the container check goes stale during the load wait; the kill waits behind a load read; a new test fails with a temp directory under home. CI's test job lost its runner. Criterion #8 is not met and timed measurements need repeating.
+
+The cycle 2 faults are fixed. One medium fault (the runner tests inherit `TEST_REMOTE_*`) and two
+low ones are open, and the measured criteria are not taken on this code.
 
 <!-- change-log-start -->
 ## Change Log
@@ -501,6 +505,8 @@ Cycle 1 findings are fixed. A left-behind container is not retried; the containe
 | 2026-12-30 |         | QA findings fixed — 5 of 5, cycle 1 | qa-fix |
 | 2026-12-30 |         | QA gate CONCERNS (80/100) — 7 findings (6 medium, 1 low) | qa-task |
 | 2026-12-30 |         | QA findings fixed — 5 of 7, cycle 2; criterion #8 amended (approved by Lorien Gamaroff); CI result and measurements still open | qa-fix |
+| 2026-12-30 |         | QA gate CONCERNS (80/100) — 5 findings (3 medium, 2 low) | qa-task |
+| 2026-12-30 |         | QA findings fixed — 3 of 5, cycle 3; CI result and measurements still open | qa-fix |
 <!-- change-log-end -->
 
 ---
