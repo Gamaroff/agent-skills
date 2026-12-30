@@ -4,7 +4,7 @@
 **Bug ID**: TASK-384-BUG-12
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-30
 
@@ -73,3 +73,4 @@ before the fix with "must not outlive the engine", and pass after it (147/147 in
 | 2026-12-30 | New | qa-task | Found by the loaded runs; cause shown with a control |
 | 2026-12-30 | In Progress | qa-fix | Root cause: handlers installed after the spawn |
 | 2026-12-30 | Ready for QA | qa-fix | Fixed, cycle 5 |
+| 2026-12-30 | Closed | qa-task | Verified by task.384.qa.6 |

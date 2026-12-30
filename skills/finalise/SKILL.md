@@ -1788,7 +1788,7 @@ further re-run: the engine answers `already-rerun` from then on. A green second 
 reading 1: SUCCESS after one re-run (see the CI re-run line)`, never as plain `SUCCESS`.
 
 **Then log the red that the re-run cleared.** A test that fails and passes on the same commit is flaky or
-load-sensitive; with no record, the next run meets it as if new (task.384, obs #201). Run this block only
+load-sensitive; with no record, the next run meets it as if new (task.384, obs #223). Run this block only
 after a green second attempt, and copy each line it prints into the DoD running summary. No outcome of it
 blocks acceptance.
 

@@ -4,7 +4,7 @@
 **Bug ID**: TASK-384-BUG-11
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-30
 
@@ -73,3 +73,4 @@ fails the cap's test.
 | 2026-12-30 | New | qa-task | Reproduced, with a control on `12876ecd3` |
 | 2026-12-30 | In Progress | qa-fix | Root cause: one failure path for a slow and a broken check |
 | 2026-12-30 | Ready for QA | qa-fix | Fixed, cycle 5 |
+| 2026-12-30 | Closed | qa-task | Verified by task.384.qa.6 |

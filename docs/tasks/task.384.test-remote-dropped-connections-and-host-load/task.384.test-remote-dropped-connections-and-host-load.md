@@ -2,7 +2,7 @@
 id: task.384
 title: "test:remote survives dropped connections and host load"
 type: task
-description: "A dropped ssh connection no longer leaves an orphan container and a live lock on the LAN server, a busy host is reported as host-busy instead of a red verdict, and three tests stop false-failing under load."
+description: "A dropped ssh connection no longer leaves an orphan container and a live lock on the LAN server, a busy host is reported as host-busy instead of a red verdict, and two load-sensitive tests stop false-failing under load."
 tags: [test-remote, develop-task, develop-next, ci-tree-equivalence-tests, finalise, observation]
 category: infrastructure
 status: ready-for-review
@@ -12,6 +12,7 @@ updated: 2026-12-30
 assignee:
 estimated_effort_hours: 16
 github_issue: 1090
+pr_number: 1115
 ---
 
 # test:remote survives dropped connections and host load
@@ -25,9 +26,9 @@ github_issue: 1090
 
 ## 1. Overview
 
-`npm run test:remote` runs the suites on the shared LAN server. This task makes it survive the two things that turn its runs red or stuck without any code failure: a dropped ssh connection, and a host that another job has saturated. It also fixes the three tests whose verdict depends on machine load, and has `/finalise` keep a record when a re-run clears a red outside the diff.
+`npm run test:remote` runs the suites on the shared LAN server. This task makes it survive the two things that turn its runs red or stuck without any code failure: a dropped ssh connection, and a host that another job has saturated. It also fixes two of the three tests whose verdict depends on machine load (the third did not reproduce), and has `/finalise` keep a record when a re-run clears a red outside the diff.
 
-**Scope**: the runner (`scripts/remote-test/run.sh`, `scripts/remote-test/lockctl.sh`, one new server-side script), its guide (`docs/contributing/testing-remote.md`), one load-sensitive test file (`ci-tree-equivalence.test.mjs`), and the one-re-run arm of `skills/finalise/SKILL.md` Step 6.
+**Scope**: the runner (`scripts/remote-test/run.sh`, `scripts/remote-test/lockctl.sh`, one new server-side script), its guide (`docs/contributing/testing-remote.md`), one load-sensitive test file (`ci-tree-equivalence.test.mjs`) and the engine it tests (`ci-tree-equivalence.js`, signal handling only), and the one-re-run arm of `skills/finalise/SKILL.md` Step 6.
 
 **Key deliverables**:
 
@@ -54,7 +55,7 @@ github_issue: 1090
 1. **No manual cleanup after a network drop**: the server stops the orphan itself, and a person who does want it gone sooner has one command.
 2. **A red means the code**: a saturated host gives `host-busy`, not a 20-minute run that ends in a misleading red.
 3. **Evidence stays with the result**: a red run says what the load was, so a reader can tell an environment failure from a code failure without asking.
-4. **Fewer re-run-it-away reds**: three load-sensitive tests stop training readers to dismiss red gates, including the real ones (obs #189 Principle).
+4. **Fewer re-run-it-away reds**: two load-sensitive tests stop training readers to dismiss red gates, including the real ones (obs #189 Principle).
 5. **Recurring flakes become visible**: each cleared red lands in the observation log, where a second occurrence is found by a scan, not by memory.
 
 ---
@@ -104,9 +105,9 @@ Every name below was grepped on `develop` at `7a6a97d2b`.
 ### Target Architecture
 
 - **Server-side watchdog.** The container is started by a new tracked script, `scripts/remote-test/remote-run.sh`, which travels with the sync like `container.sh`. It starts `docker run` and a watcher. The watcher reads heartbeat lines from the ssh session's stdin, which the laptop writes every 30 s. On EOF or on no heartbeat for `TEST_REMOTE_HEARTBEAT_S` (default 120 s) it runs `docker kill $RUN_DIR`. The laptop also passes `-o ServerAliveInterval=15 -o ServerAliveCountMax=4`, so its own ssh exits within about a minute of a silent drop and takes the 255 path at once. The exit status is still `docker run`'s.
-- **Reclaim.** `npm run test:remote -- --reclaim` removes this branch's container and lock in one server call, only when the lock's owner names this laptop's host and its pid is not a live process here (or is a live process that started after the lock's `start`). A new `lockctl.sh reclaim` op does the server half and re-checks that the owner file did not change between the judgement and the removal, as `unlock` already does (`lockctl.sh:131`–`138`). The two pre-sync refusals name `--reclaim` when it applies, and both commands in one line when it does not.
-- **Host load.** Before taking the lock, the runner reads the server's 1-minute load and core count in the probe it already makes. At or above `TEST_REMOTE_MAX_LOAD` (default: the core count), it re-samples every 60 s for up to `TEST_REMOTE_LOAD_WAIT_MIN` (default 10), then exits **75** with a line that starts `✗ host-busy:`, holding no lock and having synced nothing. On every non-zero exit after the run starts, it prints the load at the start and at the end.
-- **Tests.** SEC-1 and SEC-1b poll until a deadline derived from `CLI_BUDGET` rather than for a fixed 1 s; a child that never dies still fails, at the deadline. The push-held bound becomes overridable by the tests only (`PUSH_HELD_LOCAL_SECONDS`, read the way `PUSH_HELD_SECONDS` is read at `push-held.sh:46`–`47`). The push-held test passes a generous value everywhere except its own timeout cases, which keep 5 s.
+- **Reclaim.** `npm run test:remote -- --reclaim` removes this branch's container and lock in one server call, only when the lock's owner names this laptop's host and its pid is not a live process here (or is a live process that started after the lock's `start`). A new `lockctl.sh reclaim` op does the server half and re-checks that the owner file did not change between the judgement and the removal, as `unlock` already does (`lockctl.sh:131`–`138`). The two pre-sync refusals name `--reclaim` when it applies, and both commands in one line when it does not; a lock that is already stale, with no container left, names `--unlock`.
+- **Host load.** Before taking the lock, the runner reads the server's 1-minute load and core count in the probe it already makes. At or above `TEST_REMOTE_MAX_LOAD` (default: the core count), it re-samples every 60 s for up to `TEST_REMOTE_LOAD_WAIT_MIN` (default 10), then exits **75** with a line that starts `✗ host-busy:`, holding no lock and having synced nothing. On every non-zero exit after the run starts, it prints the load at the start and at the end. Each load read and container check is given 20 s; one that does not answer in that time is a busy host and shares the same wait. The container check runs again after the lock is taken, and at most three more waits are spent while the run holds the lock.
+- **Tests.** SEC-1 and SEC-1b poll until a deadline derived from `CLI_BUDGET` rather than for a fixed 1 s; a child that never dies still fails, at the deadline. The push-held bound was to become overridable by the tests if its failure reproduced under load; it did not, so `push-held.sh` and `push-policy.test.mjs` are unchanged.
 - **Cleared reds are logged.** After a green second attempt, `/finalise` Step 6 writes one observation through `observation-log.js write` when the observation workspace resolves, unless an open entry already names the same test file. Where the workspace does not resolve, the DoD says so and nothing else changes.
 
 ### Important Clarifications
@@ -125,6 +126,7 @@ Every name below was grepped on `develop` at `7a6a97d2b`.
 ✅ **Reclaim**: `--reclaim` flag, `lockctl.sh reclaim` op, both pre-sync refusals and the guide's troubleshooting rows.
 ✅ **Host load**: pre-run load threshold with bounded wait and exit 75 `host-busy`; start/end load on a red run.
 ✅ **Load-sensitive tests**: SEC-1 and SEC-1b deadlines; the push-held reproduction attempt (not reproducible, so no change).
+✅ **CI-equivalence signals** (added in the QA loop, bug 12): the engine installs its signal handlers before it starts its command, held by the SEC-1c tests.
 ✅ **Cleared-red record**: `/finalise` Step 6 writes one observation after a green second attempt.
 ✅ **Docs**: `docs/contributing/testing-remote.md`, `docs/contributing/traps.md` (only if the marker list changes), `CHANGELOG.md`.
 
@@ -141,7 +143,7 @@ Every name below was grepped on `develop` at `7a6a97d2b`.
 
 ## 5. Breaking Changes
 
-None to an API or a consumer: `test:remote` is a repository-local developer route, not shipped in any skill.
+None to an API or a setting. `test:remote` is a repository-local developer route, not shipped in any skill. One shipped file changed: the CI-equivalence engine (`ci-tree-equivalence.js`, bundled into the skills that use it) now takes signals before it starts its command, so a `SIGTERM` or `SIGINT` in that moment no longer leaves the command running. No call changes.
 
 Two behaviour changes a user of the route will notice:
 
@@ -165,7 +167,8 @@ Two behaviour changes a user of the route will notice:
 **Changes**:
 - [x] Replace the `uptime` print (`run.sh:231`–`232`) with a sample of `/proc/loadavg` and `nproc` in the same ssh call, still printed for the reader.
 - [x] At or above `TEST_REMOTE_MAX_LOAD` (default `nproc`), re-sample every 60 s up to `TEST_REMOTE_LOAD_WAIT_MIN` (default 10); then exit 75 with `✗ host-busy: load {L} on {N} cores, at or above {T} for {W}m; nothing was synced. Wait, or set TEST_REMOTE_MAX_LOAD.` The check runs before the lock take, so a busy exit holds no lock.
-- [x] A sample that cannot be read is reported and does not block the run (the route already proved the host reachable).
+- [x] A sample that cannot be read is reported and does not block a run that has not had to wait (the route already proved the host reachable). A read the 20 s bound ends, or one that fails after a busy reading, is waited for. Known limit (C6-CR-1): after a container-check wait, a read that fails for another reason is waited for too.
+- [x] *(Added in the QA loop.)* The container check has the same 20 s bound, is waited for as a busy host, and runs again after the lock is taken, with at most three more waits.
 - [x] After the run, on any non-zero status, print `host load at start: …` and `host load at end: …` (the end sample is best-effort: a dropped host prints `unreadable`).
 - [x] Stub tests: load below, at and above the threshold; wait then clear; wait then give up; unreadable sample; red run prints both loads; green run does not.
 
@@ -206,7 +209,7 @@ Two behaviour changes a user of the route will notice:
 **Changes**:
 - [x] `lockctl.sh reclaim RUN_DIR SEEN_TOKEN`: refuse (new exit code) unless the owner file's token equals `SEEN_TOKEN`; then `docker rm -f RUN_DIR` and `drop_lock`, re-checking the owner file between the two as `unlock` does at `lockctl.sh:131`–`138`. If the container is still there after `docker rm -f`, or docker cannot be read, keep the lock and exit 21: never report a reclaim that did not happen.
 - [x] `run.sh --reclaim` (stands alone, like `--unlock`): read the owner via `lockctl take`'s describe output or a read-only `describe` op, and proceed only when the owner's host equals this host's name, sanitised the same way the owner string is (`tr`, which turns the trailing newline into `-`) and its pid is not live here (or is live and started after the lock's `start`). Otherwise refuse and say which condition failed.
-- [x] Both pre-sync refusals (`run.sh:226`–`227` and `:298`–`302`) name `npm run test:remote -- --reclaim` when the owner is this host with a dead pid, and otherwise name both manual commands (container and lock) in one line.
+- [x] Both pre-sync refusals (`run.sh:226`–`227` and `:298`–`302`) name `npm run test:remote -- --reclaim` when the owner is this host with a dead pid, and otherwise name both manual commands (container and lock) in one line; a stale lock names `--unlock`.
 - [x] Guide: a `--reclaim` option row, step 4's "What the lock does not hold" paragraph, and troubleshooting rows for the container refusal and the dead-owner lock.
 - [x] Tests: a lock from this host with a dead pid is reclaimed (container and lock gone); a lock from another host is refused; a lock from this host with a live pid is refused; a lock whose token changed between read and remove is left alone.
 
@@ -274,8 +277,9 @@ Two behaviour changes a user of the route will notice:
 
 1. ✅ `scripts/remote-test/run.sh` - load threshold and evidence, heartbeat and keep-alive, `--reclaim`, refusal text
 2. ✅ `scripts/remote-test/lockctl.sh` - `reclaim` op and its exit codes in the header
-3. ✅ `shared/resources/push-held.sh` - test-only override for `LOCAL_SECONDS` (only if Phase 4's reproduction names it)
+3. ➖ `shared/resources/push-held.sh` - not changed: Phase 4's reproduction did not name it
 4. ✅ `skills/finalise/SKILL.md` - Step 6 cleared-red observation block
+- ✅ `shared/resources/ci-tree-equivalence.js` - signal handlers before the check starts (added in the QA loop, bug 12)
 
 ### Files to Create
 
@@ -284,19 +288,19 @@ Two behaviour changes a user of the route will notice:
 ### Files to Modify (Tests)
 
 6. ✅ `tests/test-remote-runner.test.js` - Phases 1, 2, 3
-7. ✅ `shared/resources/tests/ci-tree-equivalence.test.mjs` - SEC-1, SEC-1b deadlines
-8. ✅ `shared/resources/tests/push-policy.test.mjs` - push-held test bound
+7. ✅ `shared/resources/tests/ci-tree-equivalence.test.mjs` - SEC-1, SEC-1b deadlines; the SEC-1c signal tests
+8. ➖ `shared/resources/tests/push-policy.test.mjs` - not changed: the failure did not reproduce
 9. ✅ `evals/shared/tests/finalise-cleared-red-observation.test.mjs` (new) - the Phase 5 block, run from its fence, as `evals/shared/tests/finalise-bug-mode.test.mjs` runs finalise fences
 
 ### Files to Modify (Documentation)
 
 10. ✅ `docs/contributing/testing-remote.md` - options, step 4, step 5, host rules, troubleshooting
-11. ✅ `docs/contributing/traps.md` - only if `push-policy.test.mjs` joins the load-sensitive list
+11. ✅ `docs/contributing/traps.md` - `tests/test-remote-runner.test.js` joins the load-sensitive list
 12. ✅ `CHANGELOG.md` - `[Unreleased]`
 
 ### Generated
 
-13. ✅ `skills/*/references/` copies regenerated by `npm run bundle` after the finalise and `push-held.sh` changes
+13. ✅ `skills/*/references/` copies regenerated by `npm run bundle` after the finalise and `ci-tree-equivalence.js` changes
 
 ---
 
@@ -329,7 +333,7 @@ Two behaviour changes a user of the route will notice:
 
 **Actions**:
 - [x] Each test run 20 times on .249 beside a CPU load of about 2.5× the core count, with `uptime` beside each run; report passes, failures and outliers (none dropped). Record in the QA report.
-- [ ] *(SEC-1b half done, red at its deadline. The push-held half has no change to mutate: nothing was reproduced, and criterion #8 was amended on 2026-12-30.)* Mutation: make the engine leave its child alive (skip the group kill) → SEC-1b fails at its deadline. Make the test's bound mutation (`PUSH_HELD_LOCAL_SECONDS` ignored) → the push-held test fails under the same load.
+- [x] *(SEC-1b half done, red at its deadline (QA report 6). The push-held half does not apply: nothing was reproduced, so there is no change to mutate, and criterion #8 was amended on 2026-12-30.)* Mutation: make the engine leave its child alive (skip the group kill) → SEC-1b fails at its deadline. Make the test's bound mutation (`PUSH_HELD_LOCAL_SECONDS` ignored) → the push-held test fails under the same load.
 
 ### Mutation list (each must turn a named test red)
 
@@ -354,7 +358,7 @@ Two behaviour changes a user of the route will notice:
 - [x] With the ssh client silenced (`kill -STOP`), the run's container is gone from `docker ps` on .249 within `TEST_REMOTE_HEARTBEAT_S` + 60 s, with no laptop action (Phase 2). Measured once on .249 and recorded in the QA report.
 - [x] `remote-run.sh` with its stdin closed calls `docker kill RUN_DIR`; with heartbeats arriving it does not, and it exits with `docker run`'s status (Phase 2; stub test).
 - [x] `npm run test:remote -- --reclaim` removes this branch's container and lock in one command when the owner is this host with a dead pid, and refuses, removing nothing, for another host or a live pid (Phase 3).
-- [x] The container refusal and the lock refusal each name `--reclaim` when it would succeed, and otherwise name both manual commands in one line (Phase 3).
+- [x] The container refusal and the lock refusal each name `--reclaim` when it would succeed. Otherwise they name both manual commands in one line, except a lock refusal for a stale lock (no container left), which names `--unlock` (Phase 3). Amended 2026-12-30, approved by Lorien Gamaroff.
 - [x] SEC-1 and SEC-1b each pass 20 of 20 runs on .249 at a load of at least 2× the core count, and each still fails when the engine leaves its child alive (Phase 4). Runs, loads and the mutation result recorded in the QA report.
 - [x] The push-held test's under-load failure was not reproducible, so its guard is kept as it was: `push-held.sh` and `push-policy.test.mjs` are unchanged (Phase 4). The attempts, their loads and their results are recorded in the QA reports. Amended 2026-12-30, approved by Lorien Gamaroff.
   Evidence: 20/20 at load 13.6–21.1 and 20/20 at load 3.8–35.2 beside a full run (QA report 1); one run on one core at load 101.7 passed in 383 s (QA report 2).
@@ -567,7 +571,8 @@ cannot be read is waited for instead of passed over, and one sentence in the gui
 
 **Deferred work**:
 
-- The `push-held` flake (observation #189) did not reproduce, so its success criterion is not met and `push-held.sh` is unchanged.
+- The `push-held` flake (observation #189) did not reproduce, so `push-held.sh` is unchanged. Success criterion #8 was amended on 2026-12-30 to record that.
+- Known limit (C6-CR-1): after a container-check wait, a load that cannot be read for a reason other than the time bound is waited for, and the run can end 75.
 - The 30-minute default limit is close to the suite's duration on the server (observation #285).
 - `shared/resources/tests/finalise-gaps-path.test.mjs` was edited although the Files Summary did not list it: it picked the lock block by a string the new observation block also carries.
 
