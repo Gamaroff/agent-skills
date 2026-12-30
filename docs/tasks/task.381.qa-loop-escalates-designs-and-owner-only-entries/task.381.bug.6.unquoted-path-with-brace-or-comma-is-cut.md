@@ -4,7 +4,7 @@
 **Bug ID**: TASK-381-BUG-6
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: New
+**Status**: Ready for QA
 **Found By**: QA Engineer
 **Date Found**: 2026-12-31
 
@@ -28,8 +28,17 @@ Run `repeat-subject.mjs --severity high` with the same gate as both inputs, hold
 
 The design-decision halt and the structural-move offer do not fire for such a file, with no message.
 
+## Developer Fix Cycle
+
+### Iteration 1
+
+**Root cause**: the module was moved onto a reader that ends an unquoted value at a flow character on every line.
+**Fix**: the line-based reader is back; only a one-line `{…}` entry is split into its pairs. The quoted-value change to `qa-diminishing-returns.js` is reverted.
+**Files**: `shared/resources/repeat-subject.mjs`, `shared/resources/qa-diminishing-returns.js`; test `gateFiles keeps an unquoted block path that holds a comma or braces` (red before the fix).
+
 ## Status History
 
 | Date | Status | Changed By | Notes |
 | --- | --- | --- | --- |
 | 2026-12-31 | New | qa-task | Found in QA cycle 6 |
+| 2026-12-31 | Ready for QA | qa-fix | Fixed |

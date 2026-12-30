@@ -246,7 +246,7 @@ None to an API. The pipeline changes behaviour in three places that a consumer m
 ### Files to Modify (Documentation)
 
 15. `CHANGELOG.md`
-    - New (added after DoD run 1): `docs/runbooks/qa-flow.md` and the `develop-task` and `develop-story` READMEs show the two halts; `repeat-subject.mjs` reads gate entries through `readTopIssues`, which now takes a quoted value whole
+    - New (added after DoD run 1): `docs/runbooks/qa-flow.md` and the `develop-task` and `develop-story` READMEs show the two halts; `repeat-subject.mjs` also reads a one-line `{…}` gate entry, and stays self-contained
 
 ### Files to Delete
 
@@ -418,6 +418,7 @@ Two medium regressions in `repeat-subject.mjs` from the DoD-gap fix (bugs 6 and 
 | 2026-12-30 |         | QA gate PASS (100/100) — 0 findings, cycle 5 | qa-task |
 | 2026-12-30 |  | DoD incomplete — 3 gaps identified | finalise |
 | 2026-12-31 |  | QA gate CONCERNS (90/100) — 2 findings, cycle 6 | qa-task |
+| 2026-12-31 |  | QA findings fixed, 1 iteration (cycle 6): `repeat-subject.mjs` is self-contained again and keeps unquoted paths whole | qa-fix |
 <!-- change-log-end -->
 
 ## Progress Tracking

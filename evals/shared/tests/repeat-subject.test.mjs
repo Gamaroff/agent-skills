@@ -6,12 +6,14 @@
 // gate names it, a finding in the previous gate also named it, and the fix between them changed it.
 // Each clause has a control below that must stay silent; dropping the clause makes its control red.
 //
-// Fixtures: inline gate text for the library, and task.295's own committed gates for the CLI, so no
-// temporary directory is created (and none can leak).
+// Fixtures: inline gate text for the library, and task.295's own committed gates for the CLI. One
+// test copies the script into a temporary directory, and removes it.
 
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
@@ -150,6 +152,35 @@ test("gateFiles keeps a quoted path that holds a comma or braces", () => {
     assert.deepEqual(gateFiles(gate({ file: `'${file}'` })), [file]);
     assert.deepEqual(gateFiles(flowGate(`{id: 'A', file: "${file}"}`)), [file]);
   }
+});
+
+test("gateFiles keeps an unquoted block path that holds a comma or braces", () => {
+  for (const file of ["app/{id}/route.ts", "a,b.sh"]) {
+    assert.deepEqual(gateFiles(gate({ file })), [file]);
+  }
+});
+
+test("the script runs alone in a consumer whose package is type: module", (t) => {
+  // The bundled copy lands under the consumer's package.json, which decides how a `.js` file loads.
+  const dir = mkdtempSync(path.join(tmpdir(), "repeat-subject-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(path.join(dir, "package.json"), '{"type":"module"}\n');
+  copyFileSync(SCRIPT, path.join(dir, "repeat-subject.mjs"));
+  const r = spawnSync(
+    "node",
+    [
+      path.join(dir, "repeat-subject.mjs"),
+      "--current",
+      GATE4,
+      "--previous",
+      GATE3,
+      "--changed",
+      "scripts/remote-test/run.sh",
+    ],
+    { cwd: ROOT, encoding: "utf8" },
+  );
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(JSON.parse(r.stdout).reason, "ok");
 });
 
 // ── the CLI, on task.295's real gates ───────────────────────────────────────────────────────────

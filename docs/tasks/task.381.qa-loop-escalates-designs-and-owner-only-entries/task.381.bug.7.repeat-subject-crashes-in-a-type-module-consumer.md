@@ -4,7 +4,7 @@
 **Bug ID**: TASK-381-BUG-7
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: New
+**Status**: Ready for QA
 **Found By**: QA Engineer
 **Date Found**: 2026-12-31
 
@@ -28,8 +28,17 @@ It prints its JSON, as the `fed89ac62` version does in the same directory.
 
 The command fails at load in such a consumer project.
 
+## Developer Fix Cycle
+
+### Iteration 1
+
+**Root cause**: a self-contained ESM script was given an import of a CommonJS file.
+**Fix**: the import is gone.
+**Files**: `shared/resources/repeat-subject.mjs`; test `the script runs alone in a consumer whose package is type: module` (red before the fix).
+
 ## Status History
 
 | Date | Status | Changed By | Notes |
 | --- | --- | --- | --- |
 | 2026-12-31 | New | qa-task | Found in QA cycle 6 |
+| 2026-12-31 | Ready for QA | qa-fix | Fixed |
