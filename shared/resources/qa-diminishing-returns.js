@@ -233,16 +233,16 @@ function readTopIssues(gateContent) {
 
 // `id` is anchored to the KEY POSITION — the start of the text readKeysInto is
 // given (a dash line's remainder, or a key line) or an inline-map separator —
-// while the four enumeration keys keep the looser `[{,\s]` prefix they always
+// while the other keys keep the looser `[{,\s]` prefix they always
 // had. With the loose prefix, a scalar that mentions " id: 42" on the dash line
 // BEFORE the real `id:` key was captured under the first-wins rule and carried
 // into recommendations.future by route 2b (task.123 QA cycle 1, CR-7).
 const KEY_RE =
   /(?:(?:^|[{,])[ \t]*(id)|(?:^|[{,\s])(severity|file|category|status|suggested_owner))[ \t]*:[ \t]*([^,}]*)/g;
 
-// Three of the four keys are ENUMERATIONS, where case carries no information and
-// folding makes the comparison robust. The fourth, `file:`, is a FILESYSTEM
-// PATH, where case IS information.
+// `severity`, `category`, `status` and `suggested_owner` are ENUMERATIONS, where
+// case carries no information and folding makes the comparison robust. `file:` is
+// a FILESYSTEM PATH, where case IS information.
 //
 // Folding all four was the original form, and it silently disabled the whole
 // feature for any consumer whose `qa.testArtifactGlobs` contains a capital

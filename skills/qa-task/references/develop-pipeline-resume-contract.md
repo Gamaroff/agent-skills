@@ -814,40 +814,27 @@ triggers are in the QA loop's **Owner-decision halt**). Neither spends a cycle a
 `qa_max_cycles`. **Nothing is restored until the run is going on.**
 
 **`owner-decision`.** The run halted because every open entry was the owner's. Re-running the gate
-over an unchanged tree would halt again, so first ask whether anything changed. The base is the
-commit that last wrote gate `N`, **not** the gate's `head:`: the halt itself commits the gate, the QA
-report and the document after that head. The working tree is compared, so an uncommitted edit counts;
-an untracked new file is not seen. Substitute the work item's directory (repository-relative) and the
-newest gate into the first lines:
+over an unchanged tree would halt again, so first ask whether anything changed. Substitute the work
+item's directory and read the one line the script prints:
 
 ```bash
-DOC_DIR="{doc-directory}"
-GATE_N="{newest-gate}"
-VERDICT=could-not-look
-G=""
-case "$DOC_DIR$GATE_N" in
-  *'{'*) echo "⚠️  inputs not substituted" >&2 ;;
-  *) [ -n "$DOC_DIR" ] && [ -n "$GATE_N" ] && G=$(git log -1 --format=%H -- "$GATE_N") ;;
-esac
-if [ -n "$G" ]; then
-  git diff --quiet "$G" -- . ":(exclude)$DOC_DIR/*.implementation.*"
-  case $? in
-    0) VERDICT=unchanged ;;
-    1) VERDICT=changed ;;
-  esac
-fi
-echo "OWNER_CHANGE=$VERDICT"
+bash .agents/skills/{develop-story|develop-task}/references/owner-change-since-gate.sh "{doc-directory}"
 ```
+
+The script finds the newest gate itself and measures from the commit that last wrote it; what it
+compares, and what it cannot see, is in its header. It exits non-zero on every answer but `changed`,
+which is a refusal and not a failed step.
 
 - `unchanged` → **refuse**: print the halt's message again and stop. Restore nothing.
 - `changed` → run `advance-pipeline-lock.sh --restore {doc-directory}` and re-enter at **5a** as
   cycle `N+1`. The restore keeps the `qa_phase` the halt wrote.
-- `could-not-look` (the gate was never committed, or git failed) → surface it and stop. Do not
-  re-enter on a check that did not run.
+- `could-not-look` (no single newest gate, the gate was never committed, or git failed) → surface it
+  and stop. Do not re-enter on a check that did not run.
 
-**`design-decision`.** When the Decisions Log already holds `Design decision: {file} — …` for the
-halt's subject, use that answer. Otherwise ask with `AskUserQuestion` (header `Design`), from the
-`### Design Decision Required` entry:
+**`design-decision`.** One halt can name several subjects, each with its own
+`### Design Decision Required` entry: answer and record each before re-entering. When the Decisions
+Log already holds `Design decision: {file} — …` for a subject, use that answer. Otherwise ask with
+`AskUserQuestion` (header `Design`), from that subject's entry:
 
 - **Replace with {the named alternative}** — Recommended when the entry says so
 - **Keep and patch** — the third-strike rule still binds
@@ -865,7 +852,8 @@ Log and run `--restore {doc-directory}`. Then:
 - **waive, with another entry still open** → the same 5b re-entry for those entries, telling
   `/qa-fix` that the waived one is not to be changed.
 - **waive, with nothing left open** → there is nothing to fix. Run `set-qa-phase.sh 5a` and re-enter
-  at **5a** as cycle `N+1`, so a new gate judges the tree.
+  at **5a** as cycle `N+1`, so a new gate judges the tree. Name the waived entry and its reason in
+  that QA run's Skill args, so the new gate does not raise it again as open.
 
 ### Re-entry after a finalise DoD-gaps halt
 

@@ -442,12 +442,13 @@ test("gate comment: no readable gate is 'could not look', no call", () => {
 
 // ── 3. the resume refusal ───────────────────────────────────────────────────
 
-const refusalBlock = blockWith(resumeDoc, 'echo "OWNER_CHANGE=$VERDICT"');
+const refusalBlock = blockWith(resumeDoc, "owner-change-since-gate.sh");
 const DOC = "docs/tasks/task.42.x";
+const GATE = `${DOC}/task.42.gate.3.x.yml`;
 
 /** The halt's shape: the gate commit holds the gate and the document, after the gated head. */
 function haltedRepo({ commitGate = true } = {}) {
-  const c = consumer([]);
+  const c = consumer(["owner-change-since-gate.sh", "qa-cycle.sh"]);
   initRepo(c.dir);
   commit(c.dir, `${DOC}/task.42.x.md`, "criterion\n", "chore: base");
   put(c.dir, `${DOC}/task.42.gate.3.x.yml`, "gate: CONCERNS\n");
@@ -460,17 +461,15 @@ function haltedRepo({ commitGate = true } = {}) {
   return c;
 }
 
-function refusal(c) {
-  const r = run(
-    fill(refusalBlock, {
-      DOC_DIR: DOC,
-      GATE_N: `${DOC}/task.42.gate.3.x.yml`,
-    }),
-    {},
-    c.dir,
-  );
-  assert.equal(r.status, 0, r.stderr);
-  return r.stdout.trim().split("\n").pop().replace("OWNER_CHANGE=", "");
+const EXIT_OF = { changed: 0, unchanged: 1, "could-not-look": 2 };
+
+/** Run the contract's block with `docDir` in its slot; the printed answer and the exit must agree. */
+function refusal(c, docDir = DOC) {
+  const block = refusalBlock.replace("{doc-directory}", () => docDir);
+  const r = run(block, {}, c.dir);
+  const verdict = r.stdout.trim().replace("OWNER_CHANGE=", "");
+  assert.equal(r.status, EXIT_OF[verdict], `${r.stdout}${r.stderr}`);
+  return verdict;
 }
 
 test("resume: nothing changed since the halt is refused, report edits notwithstanding", () => {
@@ -496,6 +495,28 @@ test("resume: an uncommitted owner change re-enters", () => {
 
 test("resume: a gate that was never committed is 'could not look'", () => {
   assert.equal(refusal(haltedRepo({ commitGate: false })), "could-not-look");
+});
+
+test("resume: a halt committed in two parts reads as changed, so the halt commits once", () => {
+  const c = haltedRepo({ commitGate: false });
+  git(c.dir, "add", "--", GATE);
+  git(c.dir, "commit", "-q", "-m", "docs(task.42): gate");
+  git(c.dir, "add", "--", "docs");
+  git(c.dir, "commit", "-q", "-m", "docs(task.42): report");
+  assert.equal(refusal(c), "changed");
+});
+
+test("resume: an unsubstituted or wrong directory is 'could not look'", () => {
+  const c = haltedRepo();
+  assert.equal(refusal(c, "{doc-directory}"), "could-not-look");
+  assert.equal(refusal(c, ""), "could-not-look");
+  assert.equal(refusal(c, "docs/tasks/nowhere"), "could-not-look");
+});
+
+test("resume: two files claiming the newest gate are 'could not look'", () => {
+  const c = haltedRepo();
+  put(c.dir, `${DOC}/task.42.gate.3.y.yml`, "gate: PASS\n");
+  assert.equal(refusal(c), "could-not-look");
 });
 
 // ── 4. the acceptance offer ─────────────────────────────────────────────────

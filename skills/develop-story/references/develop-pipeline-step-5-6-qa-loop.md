@@ -1100,7 +1100,7 @@ loop continues to the budget test. `OWNER_DECISION=none` continues to 5b.
 
 1. Overwrite the cycle entry's routing rows: `**Action**: Halting — owner decision required` (or
    `Halting — design decision required`) and `**PR Review**: not reached — gate did not exit the loop`.
-2. For `design-decision`, write this Issues Log entry first:
+2. For `design-decision`, first write this Issues Log entry, one for each subject the block printed:
 
    ```
    ### Design Decision Required — {YYYY-MM-DD}
@@ -1117,10 +1117,10 @@ loop continues to the budget test. `OWNER_DECISION=none` continues to 5b.
    bash .agents/skills/{develop-story|develop-task}/references/set-qa-phase.sh {5a|5b}
    ```
 
-4. **Commit everything this cycle wrote in the work item's directory** — gate `N`, QA report `N`, the
-   document's QA section, bug reports — with the implementation report. A resume after
-   `owner-decision` compares the tree with the commit that last wrote gate `N`, so a pipeline file
-   left out here would read as the owner's change.
+4. **Commit, in one commit, everything this cycle wrote in the work item's directory** — gate `N`,
+   QA report `N`, the document's QA section, bug reports — with the implementation report. A resume
+   after `owner-decision` compares the tree with the commit that last wrote gate `N`, so a pipeline
+   file left out, or committed after it, reads as the owner's change.
 5. Run the orchestrator's one HALT block (Error Recovery Principles) with `halt_reason`
    `owner-decision` or `design-decision` and `halt_step` 5.
 6. Print the message. For `owner-decision`: each open entry's id, file, `finding` and
@@ -1242,7 +1242,7 @@ patch it again.** The permitted moves are exactly three:
 >
 > **The second strike is the owner's, not the fixer's.** A file that is HIGH on two consecutive
 > gates, with the fix between them having changed it, halts for a design decision before 5b
-> (**Owner-decision halt**, below). This rule is what binds when the owner answered keep, or when
+> (**Owner-decision halt**, above). This rule is what binds when the owner answered keep, or when
 > the loop is past that point. For a file this pipeline created (a test helper, a fixture parser, a
 > scratch script) the halt's recommended answer is delete or replace: task.110 spent five cycles
 > patching one such parser before replacing it (obs #105).

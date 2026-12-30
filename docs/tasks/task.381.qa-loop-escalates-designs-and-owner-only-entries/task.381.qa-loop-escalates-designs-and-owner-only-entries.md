@@ -355,6 +355,27 @@ None.
 
 ---
 
+## QA Testing Results
+
+**QA Status**: CONCERNS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-30
+**Quality Score**: 90/100
+**Gate Decision**: CONCERNS
+
+### QA Report
+- **Full Report**: [task.381.qa.1.qa-loop-escalates-designs-and-owner-only-entries.md](./task.381.qa.1.qa-loop-escalates-designs-and-owner-only-entries.md)
+- **Gate File**: [task.381.gate.1.qa-loop-escalates-designs-and-owner-only-entries.yml](./task.381.gate.1.qa-loop-escalates-designs-and-owner-only-entries.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 10,262 (10,259 pass, 0 fail, 3 skipped)
+- **Phases Verified**: 5/5
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+
+### Key Findings
+Two medium findings: a halt committed in two parts reads as the owner's change (QA-381-1), and the resume refusal cannot be probed (QA-381-2).
+
 ## Change Log
 
 <!-- change-log-start -->
@@ -365,6 +386,8 @@ None.
 | 2026-12-30 | 1.1     | Review passed (8/10): resume refusal re-based on the gate's commit, fix-commit lookup scoped, `Approved option:` form, resume states, test and lint criteria | review-task |
 | 2026-12-30 |         | Status → ready-for-development | review-task |
 | 2026-12-30 |         | Implemented: owner-decision and design-decision halts, `--severity`, `--check`, gate-comment check. Status → ready-for-review | develop |
+| 2026-12-30 |         | QA gate CONCERNS (90/100) — 2 findings | qa-task |
+| 2026-12-30 |         | QA findings fixed, 1 iteration: halt commits once; resume check extracted to `owner-change-since-gate.sh` | qa-fix |
 
 <!-- change-log-end -->
 
