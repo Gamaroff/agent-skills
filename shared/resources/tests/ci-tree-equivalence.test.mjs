@@ -3729,6 +3729,57 @@ for (const signal of ["SIGTERM", "SIGINT"]) {
   });
 }
 
+// task.384: the handlers were installed after the spawn, so a signal in between ended the engine by
+// default and the check ran on (SEC-1b failed 2 of 20 runs on a loaded host). The signal is raised
+// here from inside the spawn itself, the earliest moment a group exists: no load, no timing.
+for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"]) {
+  test(`SEC-1c: a ${signal} that arrives while the check is starting still stops its group`, async () => {
+    if (process.platform === "win32") return;
+    const pidFile = join(tmpdir(), `ci-tree-eq-start-${signal}-${process.pid}`);
+    rmSync(pidFile, { force: true });
+    const script = `
+      const cp = require("node:child_process");
+      const real = cp.spawn;
+      cp.spawn = (...args) => {
+        const child = real(...args);
+        require("node:fs").writeFileSync(${JSON.stringify(pidFile)}, String(child.pid));
+        process.kill(process.pid, ${JSON.stringify(signal)});
+        return child;
+      };
+      require(${JSON.stringify(ENGINE_PATH)}).spawnCheck("sh", ["-c", "sleep 30"], { timeout: ${CLI_BUDGET.timeoutMs} });
+    `;
+    const alive = (p) => {
+      try {
+        process.kill(p, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    let pid = 0;
+    try {
+      const r = spawnSync(process.execPath, ["-e", script], {
+        stdio: "ignore",
+        timeout: CLI_BUDGET.timeoutMs,
+      });
+      pid = Number(readFileSync(pidFile, "utf8").trim()) || 0;
+      assert.ok(pid > 1, "the check was started");
+      assert.equal(r.signal, signal, "the engine still ends by the signal");
+      const deadline = Date.now() + DEATH_DEADLINE_MS;
+      while (alive(-pid) && Date.now() < deadline)
+        await new Promise((res) => setTimeout(res, 50));
+      assert.equal(
+        alive(-pid),
+        false,
+        `the check's group must not outlive the engine on ${signal}`,
+      );
+    } finally {
+      if (pid > 1 && alive(-pid)) process.kill(-pid, "SIGKILL");
+      rmSync(pidFile, { force: true });
+    }
+  });
+}
+
 // ── task.387: the stop sequence reaches a second process group ──────────────────
 // `npm test` starts its suite `detached` again (scripts/test-tmpdir.mjs), so it is not in the
 // check's group. SIGKILL on the check's group cannot be forwarded to it; SIGTERM can.

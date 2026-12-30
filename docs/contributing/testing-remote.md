@@ -65,7 +65,7 @@ Changing `scripts/remote-test/Dockerfile` builds a new image tag on the next run
 The server is shared with another repository's CI runner and is also a gaming PC. It is WSL2.
 
 - Everything stays under the SSH user's home. Never write to the Windows C: drive: it once filled to 100% and WSL went read-only.
-- The route prints the load and the running containers before each run. At or above `TEST_REMOTE_MAX_LOAD` it waits, then exits 75 with nothing synced. Each load read is given 20 seconds, and a server that does not answer in time counts as busy. A load it cannot read for any other reason does not block the run. The check for a container of this run's name is given the same 20 seconds, and one that does not answer stops the run.
+- The route prints the load and the running containers before each run. At or above `TEST_REMOTE_MAX_LOAD` it waits, then exits 75 with nothing synced. Each load read and container check is given 20 seconds, and a server that does not answer in time counts as busy: the two share one wait, and at most three of its checks are spent while the run holds the lock. A load it cannot read for any other reason does not block the run. The check for a container of this run's name is given the same 20 seconds, and one that does not answer stops the run.
 - Do not prune Docker globally. Remove only what this route made (`agent-skills-test:*` images, `~/agent-skills-test-*` directories).
 - Do not probe a closed loopback port on the server: it hangs for over two minutes.
 

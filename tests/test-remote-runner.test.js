@@ -63,6 +63,12 @@ case "$*" in
     [ "\${STUB_CHECK_FAIL:-}" = "1" ] && exit 255
     # STUB_CHECK_LATE: the check answers, 15 s from now. One process, so the bound's kill ends it.
     [ "\${STUB_CHECK_LATE:-}" != 1 ] || exec "${process.execPath}" -e 'setTimeout(() => {}, 15000)'
+    # STUB_CHECK_SEQ: "ok" or "late" per check, the last one repeating.
+    if [ -n "\${STUB_CHECK_SEQ:-}" ]; then
+      n=$(cat "${dir}/check.n" 2>/dev/null || echo 0); echo $((n + 1)) >"${dir}/check.n"
+      read -r -a checks <<<"$STUB_CHECK_SEQ"
+      [ "\${checks[$n]:-\${checks[\${#checks[@]} - 1]}}" != late ] || exec "${process.execPath}" -e 'setTimeout(() => {}, 15000)'
+    fi
     [ -n "\${STUB_CONTAINER:-}" ] && echo "\${STUB_CONTAINER}"
     # STUB_CONTAINER_LATE: nothing at the first ask, this id from the second.
     if [ -n "\${STUB_CONTAINER_LATE:-}" ]; then
@@ -1972,14 +1978,74 @@ test("ssh's connect limit is past the read bound, so a slow handshake ends as no
   }
 });
 
-test("a container check that gets no answer inside the bound stops the run before any sync", (t) => {
+const checkCalls = (r) => r.calls.filter((c) => c.includes("docker ps -a"));
+
+test("a container check that never answers inside the bound is exit 75 before any lock take or sync", (t) => {
   const r = run(t, [], {
+    ...NO_WAIT,
     STUB_CHECK_LATE: "1",
+    TEST_REMOTE_LOAD_WAIT_MIN: "1",
     TEST_REMOTE_LOAD_READ_S: "2",
   });
-  assert.equal(r.status, 1, r.stderr);
-  assert.match(r.stderr, /could not check/);
+  assert.equal(r.status, 75, r.stderr);
+  assert.match(
+    r.stderr,
+    /^✗ host-busy: the host did not answer the container check .* for 1m; nothing was synced\./m,
+  );
+  assert.equal(checkCalls(r).length, 2, "asked again after the wait");
+  assert.equal(sshCalls(r, "take").length, 0, "no lock take");
   assert.ok(!r.calls.some((c) => c.startsWith("rsync")), r.calls.join(" | "));
+});
+
+test("a slow container check that then answers is waited for, then the run goes on", (t) => {
+  // 5 s, not 2: the answering calls must not lose to a loaded machine.
+  const r = run(t, [], {
+    ...NO_WAIT,
+    STUB_CHECK_SEQ: "late ok",
+    TEST_REMOTE_LOAD_READ_S: "5",
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.match(/checking again/g).length, 1);
+  assert.ok(r.calls.some((c) => c.startsWith("rsync")));
+});
+
+test("a container check that stops answering after the lock is taken ends 75 and gives the lock back", (t) => {
+  const r = run(t, [], {
+    ...NO_WAIT,
+    STUB_CHECK_SEQ: "ok late",
+    TEST_REMOTE_LOAD_WAIT_MIN: "0",
+    TEST_REMOTE_LOAD_READ_S: "5",
+  });
+  assert.equal(r.status, 75, r.stderr);
+  assert.equal(sshCalls(r, "take").length, 1);
+  assert.equal(sshCalls(r, "release").length, 1, "the lock is given back");
+  assert.ok(!r.calls.some((c) => c.startsWith("rsync")), r.calls.join(" | "));
+});
+
+test("a wait spent holding the lock is at most three, whatever the wait setting", (t) => {
+  const r = run(t, [], {
+    ...NO_WAIT,
+    STUB_CHECK_SEQ: "ok late",
+    TEST_REMOTE_LOAD_WAIT_MIN: "999",
+    TEST_REMOTE_LOAD_READ_S: "3",
+  });
+  assert.equal(r.status, 75, r.stderr);
+  assert.equal(r.stdout.match(/checking again/g).length, 3);
+  assert.equal(sshCalls(r, "release").length, 1, "the lock is given back");
+});
+
+test("the container check and the load read share one wait budget", (t) => {
+  const r = run(t, [], {
+    ...NO_WAIT,
+    STUB_CHECK_SEQ: "late ok",
+    STUB_LOAD: "9.00",
+    TEST_REMOTE_LOAD_WAIT_MIN: "1",
+    TEST_REMOTE_LOAD_READ_S: "5",
+  });
+  assert.equal(r.status, 75, r.stderr);
+  assert.match(r.stderr, /host-busy: load 9\.00 on 8 cores, at or above 8/);
+  assert.equal(r.stdout.match(/checking again/g).length, 1);
+  assert.equal(sshCalls(r, "take").length, 0, "no lock take");
 });
 
 test("a host that is slow to answer the end load read cannot hold a red run", (t) => {
@@ -2022,7 +2088,7 @@ test("a host that does not answer the first load read inside the bound is waited
     ...NO_WAIT,
     STUB_LOAD_SEQ: "late",
     TEST_REMOTE_LOAD_WAIT_MIN: "0",
-    TEST_REMOTE_LOAD_READ_S: "2",
+    TEST_REMOTE_LOAD_READ_S: "5",
   });
   assert.equal(stays.status, 75, stays.stderr);
   assert.ok(!stays.calls.some((c) => c.startsWith("rsync")));

@@ -4,7 +4,7 @@
 **Bug ID**: TASK-384-BUG-11
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: New
+**Status**: Ready for QA
 **Found By**: QA Engineer
 **Date Found**: 2026-12-30
 
@@ -42,8 +42,34 @@ risk; the run has to be started again by hand.
 Treat status 124 or 137 from the container check as a busy server that shares the load wait, and exit
 75 when the wait ends. Never sync without a successful check. Hold it with a stub test.
 
+## Developer Fix Cycle
+
+### Iteration 1
+
+#### Investigation (New → In Progress)
+
+**Date**: 2026-12-30
+
+**Root Cause**: cycle 4 bounded the container check but kept its one failure path, "could not check",
+which runs before the load wait.
+
+#### Fix (In Progress → Ready for QA)
+
+**Date**: 2026-12-30
+
+**Change**: `check_containers` in `scripts/remote-test/run.sh` treats status 124 or 137 as a busy host
+and waits on the load wait's own budget, then exits 75 `host-busy`; any other failure still exits 1.
+Both call sites use it. The wait after the lock is taken is capped at three, so a long
+`TEST_REMOTE_LOAD_WAIT_MIN` cannot age the lock into looking stale.
+
+**Tests**: five stub tests in `tests/test-remote-runner.test.js` (116/116). Removing the busy arm
+fails four; restoring the old second call site or a separate budget fails one each; raising the cap
+fails the cap's test.
+
 ## Status History
 
 | Date | Status | Changed By | Notes |
 | --- | --- | --- | --- |
 | 2026-12-30 | New | qa-task | Reproduced, with a control on `12876ecd3` |
+| 2026-12-30 | In Progress | qa-fix | Root cause: one failure path for a slow and a broken check |
+| 2026-12-30 | Ready for QA | qa-fix | Fixed, cycle 5 |

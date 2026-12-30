@@ -24,8 +24,9 @@
 # once its run's timeout plus the margin has passed; a run refuses and names --reclaim when the dead
 # owner is this laptop, else --unlock, which removes only a stale lock.
 #
-# A host whose 1-minute load is at or above TEST_REMOTE_MAX_LOAD is waited for, one check a minute;
-# after TEST_REMOTE_LOAD_WAIT_MIN the run ends with 75 and nothing synced. A red run prints the
+# A host whose 1-minute load is at or above TEST_REMOTE_MAX_LOAD, or that does not answer a load or
+# container read within 20 s, is waited for, one check a minute; after TEST_REMOTE_LOAD_WAIT_MIN the
+# run ends with 75 and nothing synced. A red run prints the
 # host's load at its start and at its end.
 #
 # Exit status is the run's own: 0 green, the failing script's code on red, 2 on a usage error,
@@ -334,7 +335,7 @@ echo "▶ $HOST:~/$RUN_DIR  scripts: ${SCRIPTS[*]}  (timeout ${TIMEOUT_MIN}m)"
 # covers the whole window; this container-name check is the second layer. The container is named
 # after the run directory, so a container of that name means a run is executing in it, or one was
 # left behind by a crash, and the sync is refused: `rsync --delete` would rewrite the tree under it.
-# Every read of the server goes through here and is bounded: a loaded docker daemon can hang
+# Every load and container read goes through here and is bounded: a loaded docker daemon can hang
 # `docker ps`, and that must not hold a run past its wait. What had arrived when the bound ended the
 # call is kept; a status of 124 or 137 says the bound ended it. ssh's own connect limit is set past
 # the bound: the shorter one would end a slow handshake as 255, which reads as "cannot be read".
@@ -348,7 +349,33 @@ check_failed() {
   echo "✗ could not check $HOST for a running or stale container named $RUN_DIR" >&2
   exit 1
 }
-EXISTING=$(named_containers) || check_failed
+# busy_wait REASON ADVICE: one more wait for a busy host, or exit 75 once LOAD_WAIT_MIN waits are
+# spent. The container checks and the load reads share the one budget, counted in WAITS.
+WAITS=0
+busy_wait() {
+  if [ "$WAITS" -ge "$LOAD_WAIT_MIN" ]; then
+    echo "✗ host-busy: $1 for ${LOAD_WAIT_MIN}m; nothing was synced. $2" >&2
+    exit 75
+  fi
+  echo "⏳ host-busy: $1; checking again in ${LOAD_POLL_S}s, for up to ${LOAD_WAIT_MIN}m"
+  WAITS=$((WAITS + 1))
+  sleep "$LOAD_POLL_S"
+}
+# check_containers: sets EXISTING. A check the bound ended (124 or 137) is a busy host, waited for;
+# any other failure ends the run. It returns only with an answer: nothing is synced without one.
+check_containers() {
+  local status
+  while :; do
+    EXISTING=$(named_containers)
+    status=$?
+    case "$status" in
+      0) return 0 ;;
+      124 | 137) busy_wait "the host did not answer the container check (each read is given ${LOAD_READ_S}s)" "Wait, then run again." ;;
+      *) check_failed ;;
+    esac
+  done
+}
+check_containers
 if [ -n "$EXISTING" ]; then
   # Judged from the lock: only its owner says whether the run that started the container is dead.
   HINT="Wait for it. If you know that run is dead, remove its container and lock with: $(manual_clear)"
@@ -376,7 +403,6 @@ read_load() {
 }
 
 LOAD_START=unreadable
-WAITS=0
 while :; do
   SAMPLE=$(host_load)
   SAMPLE_STATUS=$?
@@ -397,13 +423,7 @@ while :; do
     # No answer inside the bound is a loaded host, not one whose load cannot be read.
     BUSY="the host does not answer (each read is given ${LOAD_READ_S}s)"
   fi
-  if [ "$WAITS" -ge "$LOAD_WAIT_MIN" ]; then
-    echo "✗ host-busy: $BUSY for ${LOAD_WAIT_MIN}m; nothing was synced. Wait, or set TEST_REMOTE_MAX_LOAD." >&2
-    exit 75
-  fi
-  echo "⏳ host-busy: $BUSY; checking again in ${LOAD_POLL_S}s, for up to ${LOAD_WAIT_MIN}m"
-  WAITS=$((WAITS + 1))
-  sleep "$LOAD_POLL_S"
+  busy_wait "$BUSY" "Wait, or set TEST_REMOTE_MAX_LOAD."
 done
 
 # --- the lock: taken before the sync, released by one cleanup on every exit path ----------------
@@ -501,7 +521,10 @@ trap 'SIGNALLED=1; exit 130' INT TERM
 
 # Asked again now that the lock is held: the load wait can be long, and a container can be left
 # behind during it (a dead session's, whose lock is gone). The sync below would rewrite its tree.
-EXISTING=$(named_containers) || check_failed
+# A wait here is spent holding the lock, so it is capped at three more: a lock held for a long
+# TEST_REMOTE_LOAD_WAIT_MIN would read as stale to --unlock. The trap above gives it back on exit 75.
+[ "$LOAD_WAIT_MIN" -le $((WAITS + 3)) ] || LOAD_WAIT_MIN=$((WAITS + 3))
+check_containers
 if [ -n "$EXISTING" ]; then
   {
     echo "✗ a container named $RUN_DIR appeared on $HOST since this run first looked, so nothing was synced."

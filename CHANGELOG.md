@@ -11,7 +11,8 @@ All notable changes to this project will be documented in this file. Format foll
   without waiting for the lock to go stale, a loaded host is waited for (exit 75 when it stays
   busy), and a red run prints the host's load. Two load-sensitive tests wait longer for a killed
   process (obs #197, #223, #231), and `/finalise` now logs a red that one re-run cleared (obs #189,
-  #201).
+  #201). The CI-equivalence check now takes signals before it starts its command, so a `SIGTERM` or
+  `SIGINT` in that moment no longer leaves the command running.
 
 - **qa-fix fixes in the safe direction (task 376).** For a staleness, invalidation or permission
   rule, or a classifier that advises an irreversible action, the fixer lists what read restrictive

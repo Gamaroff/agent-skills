@@ -511,6 +511,7 @@ starts leaves it running (criterion #7, 18 of 20; bug 12).
 | 2026-12-30 |         | QA gate CONCERNS (90/100) — 2 findings (2 medium) | qa-task |
 | 2026-12-30 |         | QA findings fixed — 1 of 2, cycle 4; measurements still open | qa-fix |
 | 2026-12-30 |         | QA gate CONCERNS (90/100) — 2 findings (2 medium) | qa-task |
+| 2026-12-30 |         | QA findings fixed — 2 of 2, cycle 5 (2 extra cycles granted); measurements to be taken again | qa-fix |
 <!-- change-log-end -->
 
 ---

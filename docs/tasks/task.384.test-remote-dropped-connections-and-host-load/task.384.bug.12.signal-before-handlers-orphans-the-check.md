@@ -4,7 +4,7 @@
 **Bug ID**: TASK-384-BUG-12
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: New
+**Status**: Ready for QA
 **Found By**: QA Engineer
 **Date Found**: 2026-12-30
 
@@ -44,8 +44,32 @@ and criterion #7 is not met.
 Install the signal handlers before the spawn, and have them stop the group once its id is known. Hold
 it with the delayed-spawn case, not with load.
 
+## Developer Fix Cycle
+
+### Iteration 1
+
+#### Investigation (New → In Progress)
+
+**Date**: 2026-12-30
+
+**Root Cause**: `spawnCheck` installed its signal handlers after the spawn.
+
+#### Fix (In Progress → Ready for QA)
+
+**Date**: 2026-12-30
+
+**Change**: the handlers are installed before the spawn; they run only after the spawn has returned,
+when the group's id is known. A spawn that throws removes them. The engine is bundled into eight
+skills, rebuilt with `npm run bundle`.
+
+**Tests**: `SEC-1c` raises `SIGTERM`, `SIGINT` and `SIGHUP` from inside the spawn. All three failed
+before the fix with "must not outlive the engine", and pass after it (147/147 in the file). Criterion
+#7's loaded runs are taken again by QA.
+
 ## Status History
 
 | Date | Status | Changed By | Notes |
 | --- | --- | --- | --- |
 | 2026-12-30 | New | qa-task | Found by the loaded runs; cause shown with a control |
+| 2026-12-30 | In Progress | qa-fix | Root cause: handlers installed after the spawn |
+| 2026-12-30 | Ready for QA | qa-fix | Fixed, cycle 5 |

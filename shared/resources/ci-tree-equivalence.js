@@ -1338,14 +1338,7 @@ function spawnCheck(
 ) {
   return new Promise((resolve) => {
     let child;
-    try {
-      child = spawnAsync(file, args, { ...opts, detached: true });
-    } catch (error) {
-      resolve({ pid: undefined, status: null, signal: null, error });
-      return;
-    }
-    const pid = child.pid;
-    if (onSpawn) onSpawn(child);
+    let pid;
     let timedOut = false;
     let timer = null;
     const handlers = new Map();
@@ -1375,6 +1368,18 @@ function spawnCheck(
       handlers.set(sig, fn);
       process.on(sig, fn);
     }
+    // The handlers above are installed BEFORE the spawn: a signal that arrived between the two
+    // ended the engine by default and left the group running (task.384). Node runs a handler only
+    // after this synchronous block has returned, so `pid` is set by then.
+    try {
+      child = spawnAsync(file, args, { ...opts, detached: true });
+    } catch (error) {
+      release();
+      resolve({ pid: undefined, status: null, signal: null, error });
+      return;
+    }
+    pid = child.pid;
+    if (onSpawn) onSpawn(child);
     if (timeout > 0) {
       timer = setTimeout(() => {
         timedOut = true;
