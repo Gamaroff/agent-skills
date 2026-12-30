@@ -365,8 +365,8 @@ None.
 **Gate Decision**: PASS
 
 ### QA Report
-- **Full Report**: [task.381.qa.4.qa-loop-escalates-designs-and-owner-only-entries.md](./task.381.qa.4.qa-loop-escalates-designs-and-owner-only-entries.md)
-- **Gate File**: [task.381.gate.4.qa-loop-escalates-designs-and-owner-only-entries.yml](./task.381.gate.4.qa-loop-escalates-designs-and-owner-only-entries.yml)
+- **Full Report**: [task.381.qa.5.qa-loop-escalates-designs-and-owner-only-entries.md](./task.381.qa.5.qa-loop-escalates-designs-and-owner-only-entries.md)
+- **Gate File**: [task.381.gate.5.qa-loop-escalates-designs-and-owner-only-entries.yml](./task.381.gate.5.qa-loop-escalates-designs-and-owner-only-entries.yml)
 
 ### Test Coverage Summary
 - **Tests Executed**: 10,269 pass, 0 fail, 3 skipped
@@ -375,7 +375,7 @@ None.
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-All findings from cycles 1–3 are closed. One follow-up: the `top_issues` reader, unchanged here, stops at a column-0 comment.
+All QA and PR review findings are closed. One follow-up: the `top_issues` reader, unchanged here, stops at a column-0 comment.
 
 ## Change Log
 
@@ -395,6 +395,7 @@ All findings from cycles 1–3 are closed. One follow-up: the `top_issues` reade
 | 2026-12-30 |         | QA findings fixed, 1 iteration: the 5b step takes the design move from the logged line; a nested flow map is not an NFR entry | qa-fix |
 | 2026-12-30 |         | QA gate PASS (100/100) — 0 findings | qa-task |
 | 2026-12-30 |         | QA findings fixed, 1 iteration (PR review): restore case for an owner-decision halt; body status and files list aligned | qa-fix |
+| 2026-12-30 |         | QA gate PASS (100/100) — 0 findings, cycle 5 | qa-task |
 
 <!-- change-log-end -->
 
