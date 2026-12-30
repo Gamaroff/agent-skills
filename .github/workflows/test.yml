@@ -8,6 +8,9 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # the docs-only check reads this workflow's earlier runs
     steps:
       - uses: actions/checkout@v7
         with:
@@ -54,8 +57,38 @@ jobs:
       - name: Formatting
         run: npm run format:check
 
+      # A pull request that changes only docs/ and CHANGELOG.md, or a push that adds only those to a
+      # green one, runs the tests that read them (test:docs) in place of the full suite. This is the
+      # template this repository ships: docs/runbooks/ci-docs-only-skip.md. The docs set is
+      # `ci.docsOnly.patterns` in skills-config.yaml, and tests/docs-check-coverage.test.js keeps
+      # test:docs complete for it. Every other .md file here is a skill or a rule tests read: code.
+      #
+      # Pull requests only. A push to develop or main always runs everything, because
+      # scripts/release-ci-verdict.mjs takes a green run of this workflow as proof for a release.
+      - name: Docs-only check
+        id: changes
+        if: github.event_name == 'pull_request'
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_ACTION: ${{ github.event.action }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.event.after }}
+          GITHUB_TOKEN: ${{ github.token }}
+          CI_WORKFLOW_PATH: .github/workflows/test.yml
+          DOCS_PATTERNS: 'docs/* CHANGELOG.md'
+          # The classifier's own default list, plus the templates (this check runs one of them).
+          CODE_PATTERNS: 'docs/examples/* scripts/* */scripts/* test/* */test/* tests/* */tests/* __tests__/* */__tests__/* *.test.* *.spec.*'
+        run: bash docs/examples/ci/github-actions/classify-changes.sh
+
+      # `!= 'false'`, never `== 'true'`: a check that was skipped or wrote nothing runs the full suite.
       - name: Hermetic test suite (L1–L4)
+        if: steps.changes.outputs.code != 'false'
         run: npm test
+
+      - name: Tests that read docs/ (docs-only change)
+        if: steps.changes.outputs.code == 'false'
+        run: npm run test:docs
 
       - name: End-to-end replay evals (L4)
         run: npm run eval:all

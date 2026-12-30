@@ -137,6 +137,7 @@ const SETUP_STEPS = [
   "Install dependencies",
   "Install ShellCheck (pinned)",
   "Install gitleaks (pinned)",
+  "Docs-only check",
 ];
 
 /**
@@ -148,6 +149,9 @@ const EXCLUDED_STEPS = {
     "regenerate-and-diff of every bundled copy; the pre-commit hook re-bundles on " +
     "every commit that touches shared/resources/ or a SKILL.md (the only way a " +
     "copy goes stale), and bundle:check covers the read-only per-file half",
+  "Tests that read docs/ (docs-only change)":
+    "a subset of `npm test`, run in its place on a docs-only pull request; the " +
+    "composite always runs the whole suite",
 };
 
 // ---------------------------------------------------------------------------
@@ -214,7 +218,10 @@ function workflowInvocations() {
   // file is how a trailing comment was kept by one and stripped by the other
   // (QA cycle 6).
   const steps = stepsOfJob(parseWorkflow(workflow), TEST_JOB) ?? [];
-  return steps.map((st) => scriptInvokedBy(st.run)).filter((n) => n !== null);
+  return steps
+    .filter((st) => !(st.name in EXCLUDED_STEPS))
+    .map((st) => scriptInvokedBy(st.run))
+    .filter((n) => n !== null);
 }
 
 /**
@@ -321,6 +328,8 @@ function jobStepsFromText(text, job) {
  * setup | excluded | unclassified.
  */
 function classify(step) {
+  // First: an excluded step may itself be an `npm run …`.
+  if (step.name in EXCLUDED_STEPS) return { kind: "excluded", script: null };
   const script = scriptInvokedBy(step.run);
   if (script !== null) return { kind: "script", script };
   if (step.uses && SETUP_ACTIONS.some((p) => step.uses.startsWith(p)))
@@ -328,7 +337,6 @@ function classify(step) {
   if (step.name in LANE_TWINS)
     return { kind: "twin", script: LANE_TWINS[step.name] };
   if (SETUP_STEPS.includes(step.name)) return { kind: "setup", script: null };
-  if (step.name in EXCLUDED_STEPS) return { kind: "excluded", script: null };
   return { kind: "unclassified", script: null };
 }
 
@@ -631,6 +639,42 @@ test("every npm script any green job invokes actually exists", () => {
   // guard cannot silently disappear if GREEN_JOBS is ever reduced.
   const missingInTestYml = workflowInvocations().filter((n) => !(n in scripts));
   assert.deepEqual(missingInTestYml, []);
+});
+
+test("test.yml replaces the full suite only on a docs-only pull request", () => {
+  // Read from the parsed job, because stepsOfJob() drops `if:` and `env:`.
+  const { steps } = parseWorkflow(workflow).jobs[TEST_JOB];
+  const running = (cmd) => steps.filter((s) => s.run === cmd);
+  const [full] = running("npm test");
+  const [docs] = running("npm run test:docs");
+  const check = steps.find((s) => s.id === "changes");
+
+  // A skipped or silent check leaves the output empty, and empty must mean "run everything".
+  assert.equal(full.if, "steps.changes.outputs.code != 'false'");
+  assert.equal(docs.if, "steps.changes.outputs.code == 'false'");
+  assert.ok("test:docs" in scripts, "package.json must define `test:docs`");
+  // A push run on develop is release evidence (scripts/release-ci-verdict.mjs): never shortened.
+  assert.equal(check.if, "github.event_name == 'pull_request'");
+
+  // What the classifier answers with this workflow's own patterns.
+  const script = check.run.replace(/^bash /, "");
+  const kind = (path) =>
+    spawnSync("bash", ["-c", `. "${script}"; is_docs "$1"`, "bash", path], {
+      cwd: repoRoot,
+      env: { ...process.env, ...check.env },
+    }).status === 0
+      ? "docs"
+      : "code";
+  for (const p of ["docs/tasks/task.1.x/task.1.x.md", "CHANGELOG.md"])
+    assert.equal(kind(p), "docs", p);
+  for (const p of [
+    "skills/finalise/SKILL.md",
+    "shared/resources/file-write-rules.md",
+    "AGENTS.md",
+    script,
+    ".github/workflows/test.yml",
+  ])
+    assert.equal(kind(p), "code", p);
 });
 
 test("CI still names each tier separately, so a red build says which broke", () => {
