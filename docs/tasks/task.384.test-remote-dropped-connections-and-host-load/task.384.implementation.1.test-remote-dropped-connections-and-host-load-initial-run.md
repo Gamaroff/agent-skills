@@ -3,7 +3,7 @@
 **Task**: `task.384.test-remote-dropped-connections-and-host-load.md`
 **Run Number**: 1
 **Started**: 2026-12-29 17:18
-**Status**: In Progress
+**Status**: Completed
 **Report format**: 2
 
 ---
@@ -36,9 +36,9 @@ First pipeline run for task 384: make `npm run test:remote` survive a dropped ss
 | 2. review-task             | ✅ Done    | `task.384.review.{N}.{name}.md` exists (or skip logged)                | READY TO IMPLEMENT, 9/10 after 2 critical and 8 important fixes; committed `79a8f34b3` | — | 2026-12-29T17:25Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Built inline; `ci:fast` 10204 pass, 0 fail, five runs in a row; `push-held` not reproduced | — | 2026-12-29T23:15Z |
 | 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #1115: https://github.com/Gamaroff/agent-skills/pull/1115 | — | 2026-12-29T23:16Z |
-| 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.384.qa.{N}.*.md`; `task.384.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
-| 7. finalise                | ⏳ Pending | `task.384.dod.{N}.*.md`; task `status: accepted`                       |       | —                    |                 |
-| 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
+| 5–6. qa-task / qa-fix loop | ✅ Done | `task.384.qa.{N}.*.md`; `task.384.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 7 QA cycles (2 granted); gate 7 PASS; PR review APPROVE | — | 2026-12-30T15:22Z |
+| 7. finalise                | ✅ Done    | `task.384.dod.{N}.*.md`; task `status: accepted`                       | DoD 1 accepted, AC 20/20; `d7f800847`; #1090 closed, card Done | — | 2026-12-30T16:23Z |
+| 8. commit-changes          | ✅ Done    | All artifacts committed and pushed                                     | This report | — | 2026-12-30T16:23Z |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent.
 >
@@ -90,6 +90,18 @@ First pipeline run for task 384: make `npm run test:remote` survive a dropped ss
 
 - 2026-12-30: the owner approved amending criterion #8 to "not reproducible; guard kept". Key deliverable 4 and § 4 Scope narrowed to match; `description`, the Overview paragraph and Motivation were not edited.
 - Cycle 2 push deferred: red fast gate (2 attempts used).
+- 2026-12-30: QA loop re-entry: 2 extra cycles granted by the owner ("grant and fix") at the loop-limit escalation; 0 cycles run outside the loop. Re-entering at 5b: fix first.
+
+### Step 7 — finalise
+
+- DoD summary: `task.384.dod.1.test-remote-dropped-connections-and-host-load.md` — accepted.
+- The first AC pass failed criteria #3, #10 and #12: their wall-clock figures dated from `780bc1209`, before a later non-docs change. They were retaken on `9c8fa5bed`, committed (`3581a245e`) and re-judged by a fresh agent: all pass.
+- CI reading 1: SUCCESS @ `9c8fa5bed427`; CI reading 2: SUCCESS (tree-equivalent to `9c8fa5bed427`) @ `d7f800847ba7`. The acceptance commit's own CI finished later: 6/6 SUCCESS (read 2026-12-30T16:23Z).
+- PR canonical summary: https://github.com/Gamaroff/agent-skills/pull/1115#issuecomment-8227178855
+- DoD body posted to PR: https://github.com/Gamaroff/agent-skills/pull/1115#issuecomment-8227194882
+- Issue close: #1090 CLOSED. Board: already Done. Document link already pointed to `develop`.
+- Bug-registry stage: `not-a-general-bug` (run after the acceptance commit; it writes nothing for a task).
+- Task completed. Tracker debt: none.
 
 ---
 
@@ -223,14 +235,51 @@ The pipeline ran 5 qa-task gates and 4 qa-fix cycles without a clean PASS; the l
 2. Then take every measured criterion again (#3, #7, #10, #11, #12): both fixes change code, so today's figures stop counting. Today they took about 3 hours of server time.
 3. Accepting the residual instead waives the gate only. Criteria #1 and #7 still fail at finalise unless the owner amends them.
 
+#### qa-fix after the grant (cycle 5) — 2026-12-30
+
+**Fixes Applied**: a container check the bound ends is a busy host that shares the load wait and ends 75, with at most three waits under the lock (bug 11); the CI-equivalence check installs its signal handlers before the spawn, held by `SEC-1c` (bug 12). Narrowing residue: `run.sh` (repeat subject), move: consolidate.
+**Commit**: `780bc1209`, pushed.
+**Gate**: full `ci:fast` on the server, 10222 pass, 0 fail, 3 skipped. The run before it failed on the new test's hardcoded timeout (fixed) and once on `runProbeSpec … background write` (load, untouched here, 3 of 3 alone). One earlier run was stopped by Claude Code for low laptop memory; its lock was cleared with `--reclaim`, the first real use of that option.
+
+### QA Cycle 6 — 2026-12-30
+
+**Gate Result**: PASS
+**Issues Found**: 2 low — after one container-check wait, a load that fails for a reason other than the time bound ends 75 instead of running anyway (C6-CR-1, introduced by cycle 5); one stale sentence in `testing-remote.md` (C6-CR-2)
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: CONCERNS — 13 findings, 1 of them coverage (`task.384.pr-review.1`)
+**Loop exit**: n/a — this exit not taken
+**Action**: gate 6 committed (`5b6507ecc`), handed to 5c with its two low findings open; the open coverage finding returns the run to qa-fix. The user directed: fix the sentence, leave C6-CR-1 recorded.
+
+Two background measurement runs were stopped by Claude Code for low laptop memory and carried on from the last finished step. The user asked for the other session's Android emulator to be closed once; it was.
+
+#### qa-fix after the PR review (cycle 6) — 2026-12-30
+
+**Fixes Applied**: all 13 review findings. PC-1 by amending criterion #6 (user chose "Amend the criterion"); PC-2 to PC-13 by document edits, one of them a citation in `skills/finalise/SKILL.md`.
+**Narrowing residue**: `scripts/remote-test/run.sh` (repeat subject). **Move**: waive — C6-CR-1 stays recorded, as the user directed; it errs on the side of not running.
+**Gate**: full `ci:fast` on the server, 10222 pass, 0 fail, 3 skipped.
+
+### QA Cycle 7 — 2026-12-30
+
+**Gate**: PASS (100/100) — `task.384.gate.7`, head `8428f24b7`, 0 open. C6-CR-1 moved to future work, as the user directed.
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: APPROVE — 1 low documentation finding, fixed at 5c (`task.384.pr-review.2`)
+**Loop exit**: n/a — this exit not taken
+**Action**: Proceeding to 5c
+
 ---
 
 ## Completion
 
-**Finished**: {populated at end}
-**Final Status**: {Completed / Failed / Escalated}
-**Branch**: {populated after Step 1}
-**PR**: {populated after Step 4}
-**QA Iterations**: {populated at end}
-**DoD Summary**: {populated after Step 7}
-**Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
+**Finished**: 2026-12-30T16:23Z
+**Final Status**: Completed
+**Branch**: `feature/task.384.test-remote-dropped-connections-and-host-load`
+**PR**: https://github.com/Gamaroff/agent-skills/pull/1115
+**QA Iterations**: 7
+**DoD Summary**: `task.384.dod.1.test-remote-dropped-connections-and-host-load.md` — accepted
+**Tracker debt**: none
+
+### Completion Summary
+
+Implemented: the remote runner now survives a dropped ssh connection (a server-side watchdog stops the orphaned container, `--reclaim` removes a dead run's lock), waits for a busy host before it starts, and three load-sensitive tests are fixed or marked. QA took 7 cycles, two of them granted by the owner after the loop limit. Notable decisions: criterion #8 amended to "not reproducible; guard kept" (the `push-held` flake never reproduced), criterion #6 amended after the PR review, and C6-CR-1 left as a recorded known limit.
