@@ -4,7 +4,7 @@
 **Bug ID**: TASK-384-BUG-10
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-30
 
@@ -64,3 +64,4 @@ against the silent listener, ends 124 after 20 s.
 | ---------- | ------------ | ---------- | ---------------- |
 | 2026-12-30 | In Progress  | qa-fix     | Reproduced by QA |
 | 2026-12-30 | Ready for QA | qa-fix     | Fixed, cycle 4   |
+| 2026-12-30 | Closed | qa-task | Verified by task.384.qa.5 |

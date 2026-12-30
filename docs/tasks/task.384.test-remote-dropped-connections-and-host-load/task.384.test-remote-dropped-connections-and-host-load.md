@@ -477,20 +477,21 @@ Two behaviour changes a user of the route will notice:
 
 ### QA Report
 
-- **Full Report**: [task.384.qa.4](./task.384.qa.4.test-remote-dropped-connections-and-host-load.md)
-- **Gate File**: [task.384.gate.4](./task.384.gate.4.test-remote-dropped-connections-and-host-load.yml)
+- **Full Report**: [task.384.qa.5](./task.384.qa.5.test-remote-dropped-connections-and-host-load.md)
+- **Gate File**: [task.384.gate.5](./task.384.gate.5.test-remote-dropped-connections-and-host-load.yml)
 
 ### Test Coverage Summary
 
-- **Tests Executed**: 121
+- **Tests Executed**: 123
 - **Phases Verified**: 6/6
 - **Critical Issues**: 0
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
 
-The cycle 3 faults are fixed. One medium fault is open (a server too slow to finish the SSH
-handshake is not waited for), and four measured criteria are not taken on this code.
+Every measured criterion now has a figure on this code. Two medium faults are open: a slow docker
+daemon ends the run before the load wait (criterion #1, bug 11), and a signal right after the check
+starts leaves it running (criterion #7, 18 of 20; bug 12).
 
 <!-- change-log-start -->
 ## Change Log
@@ -509,6 +510,7 @@ handshake is not waited for), and four measured criteria are not taken on this c
 | 2026-12-30 |         | QA findings fixed — 3 of 5, cycle 3; CI result and measurements still open | qa-fix |
 | 2026-12-30 |         | QA gate CONCERNS (90/100) — 2 findings (2 medium) | qa-task |
 | 2026-12-30 |         | QA findings fixed — 1 of 2, cycle 4; measurements still open | qa-fix |
+| 2026-12-30 |         | QA gate CONCERNS (90/100) — 2 findings (2 medium) | qa-task |
 <!-- change-log-end -->
 
 ---

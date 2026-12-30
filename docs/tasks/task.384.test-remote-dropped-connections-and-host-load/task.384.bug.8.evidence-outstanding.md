@@ -4,7 +4,7 @@
 **Bug ID**: TASK-384-BUG-8
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: 🔄 In Progress
+**Status**: ✅ Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-30
 
@@ -50,3 +50,4 @@ stays open.
 | Date | Status | Changed By | Notes |
 | --- | --- | --- | --- |
 | 2026-12-30 | In Progress | qa-fix | #8 amended; measurements outstanding |
+| 2026-12-30 | Closed | qa-task | Every criterion now has evidence for the head (task.384.qa.5); #1 and #7 fail and are bugs 11 and 12 |
