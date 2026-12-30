@@ -61,6 +61,8 @@ case "$*" in
   *"bash -s"*) cat >"${dir}/reap.sh"; exit 0 ;;
   *"docker ps -a"*)
     [ "\${STUB_CHECK_FAIL:-}" = "1" ] && exit 255
+    # STUB_CHECK_LATE: the check answers, 15 s from now. One process, so the bound's kill ends it.
+    [ "\${STUB_CHECK_LATE:-}" != 1 ] || exec "${process.execPath}" -e 'setTimeout(() => {}, 15000)'
     [ -n "\${STUB_CONTAINER:-}" ] && echo "\${STUB_CONTAINER}"
     # STUB_CONTAINER_LATE: nothing at the first ask, this id from the second.
     if [ -n "\${STUB_CONTAINER_LATE:-}" ]; then
@@ -1951,11 +1953,42 @@ test("the container is stopped before the end load is read, which asks docker no
   assert.doesNotMatch(after[loadAt], /docker/);
 });
 
-test("a host that is slow to answer the end load read cannot hold a red run", (t) => {
+test("ssh's connect limit is past the read bound, so a slow handshake ends as no answer", (t) => {
+  // A shorter one ends first with 255, which the wait reads as "cannot be read" and runs on.
+  for (const [env, bound] of [
+    [{}, 20],
+    [{ TEST_REMOTE_LOAD_READ_S: "45" }, 45],
+  ]) {
+    const r = run(t, [], env);
+    assert.equal(r.status, 0, r.stderr);
+    const bounded = r.calls.filter(
+      (c) => c.includes("/proc/loadavg") || c.includes("docker ps -a"),
+    );
+    assert.ok(bounded.length >= 3, r.calls.join(" | "));
+    for (const call of bounded) {
+      const limit = /ConnectTimeout=(\d+)/.exec(call);
+      assert.ok(limit && Number(limit[1]) > bound, `${bound}s: ${call}`);
+    }
+  }
+});
+
+test("a container check that gets no answer inside the bound stops the run before any sync", (t) => {
   const r = run(t, [], {
+    STUB_CHECK_LATE: "1",
+    TEST_REMOTE_LOAD_READ_S: "2",
+  });
+  assert.equal(r.status, 1, r.stderr);
+  assert.match(r.stderr, /could not check/);
+  assert.ok(!r.calls.some((c) => c.startsWith("rsync")), r.calls.join(" | "));
+});
+
+test("a host that is slow to answer the end load read cannot hold a red run", (t) => {
+  // 5 s, not 2: the first read answers at once and must not lose to a loaded machine.
+  const r = run(t, [], {
+    ...NO_WAIT,
     STUB_RUN_STATUS: "1",
     STUB_LOAD_SEQ: "1.5 late",
-    TEST_REMOTE_LOAD_READ_S: "2",
+    TEST_REMOTE_LOAD_READ_S: "5",
   });
   assert.equal(r.status, 1, r.stderr);
   // An unbounded read would wait for the late answer and print its figure.
@@ -1967,7 +2000,7 @@ test("a container list that hangs does not hold the wait, and the load line read
     ...NO_WAIT,
     STUB_LOAD_SEQ: "hung-list",
     TEST_REMOTE_LOAD_WAIT_MIN: "0",
-    TEST_REMOTE_LOAD_READ_S: "2",
+    TEST_REMOTE_LOAD_READ_S: "5",
   });
   assert.equal(r.status, 75, r.stderr);
   assert.match(r.stderr, /host-busy: load 9\.50 on 8 cores, at or above 8/);
@@ -1979,7 +2012,7 @@ test("a host that does not answer the first load read inside the bound is waited
   const clears = run(t, [], {
     ...NO_WAIT,
     STUB_LOAD_SEQ: "late 1",
-    TEST_REMOTE_LOAD_READ_S: "2",
+    TEST_REMOTE_LOAD_READ_S: "5",
   });
   assert.equal(clears.status, 0, clears.stderr);
   assert.match(clears.stdout, /host-busy: the host does not answer/);

@@ -4,7 +4,7 @@
 **Bug ID**: TASK-384-BUG-7
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: ✅ Ready for QA
+**Status**: ✅ Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-30
 
@@ -49,3 +49,4 @@ run of the job comes with the next push, and its result decides this bug.
 | Date | Status | Changed By | Notes |
 | --- | --- | --- | --- |
 | 2026-12-30 | Ready for QA | qa-fix | No code change; QA reads CI on the new head |
+| 2026-12-30 | Closed | qa-task | Verified by task.384.qa.4.test-remote-dropped-connections-and-host-load.md |

@@ -58,7 +58,7 @@ LOCK_MARGIN_MIN="${TEST_REMOTE_LOCK_MARGIN_MIN:-10}"
 MAX_LOAD="${TEST_REMOTE_MAX_LOAD:-}"
 LOAD_WAIT_MIN="${TEST_REMOTE_LOAD_WAIT_MIN:-10}"
 LOAD_POLL_S="${TEST_REMOTE_LOAD_POLL_S:-60}" # set by the tests, and by nothing else
-LOAD_READ_S="${TEST_REMOTE_LOAD_READ_S:-20}" # the bound on each load read; likewise
+LOAD_READ_S="${TEST_REMOTE_LOAD_READ_S:-20}" # the bound on each load and container read; likewise
 HEARTBEAT_S="${TEST_REMOTE_HEARTBEAT_S:-120}"
 HEARTBEAT_SEND_S="${TEST_REMOTE_HEARTBEAT_SEND_S:-30}" # set by the tests, and by nothing else
 
@@ -334,9 +334,16 @@ echo "▶ $HOST:~/$RUN_DIR  scripts: ${SCRIPTS[*]}  (timeout ${TIMEOUT_MIN}m)"
 # covers the whole window; this container-name check is the second layer. The container is named
 # after the run directory, so a container of that name means a run is executing in it, or one was
 # left behind by a crash, and the sync is refused: `rsync --delete` would rewrite the tree under it.
+# Every read of the server goes through here and is bounded: a loaded docker daemon can hang
+# `docker ps`, and that must not hold a run past its wait. What had arrived when the bound ended the
+# call is kept; a status of 124 or 137 says the bound ended it. ssh's own connect limit is set past
+# the bound: the shorter one would end a slow handshake as 255, which reads as "cannot be read".
+load_ssh() {
+  timeout --foreground -k 5 "$LOAD_READ_S" ssh -o BatchMode=yes -o ConnectTimeout="$((LOAD_READ_S + 10))" "$HOST" "$1"
+}
 # named_containers: the ids of the containers named after the run directory; fails when docker could
-# not be asked.
-named_containers() { ssh -o BatchMode=yes "$HOST" "docker ps -a -q --filter name=^/${RUN_DIR}\$"; }
+# not be asked, or gave no answer inside the bound.
+named_containers() { load_ssh "docker ps -a -q --filter name=^/${RUN_DIR}\$"; }
 check_failed() {
   echo "✗ could not check $HOST for a running or stale container named $RUN_DIR" >&2
   exit 1
@@ -358,12 +365,6 @@ fi
 # --- the host's load: waited for before anything is taken or synced ----------------------------
 # One call: "<1-minute load> <cores>" on the first line, then the running containers for the reader.
 LOAD_LINE='read -r l1 _ </proc/loadavg && printf "%s %s\n" "$l1" "$(nproc)"'
-# Every load read goes through here and is bounded: a loaded docker daemon can hang `docker ps`, and
-# that must not hold a run past its wait. What had arrived when the bound ended the call is kept; a
-# status of 124 or 137 says the bound ended it.
-load_ssh() {
-  timeout --foreground -k 5 "$LOAD_READ_S" ssh -o BatchMode=yes -o ConnectTimeout=10 "$HOST" "$1"
-}
 host_load() { load_ssh "$LOAD_LINE; docker ps --format \"  {{.Names}} {{.Status}}\""; }
 
 # read_load SAMPLE: sets LOAD and CORES from the sample's first line; 1 when it is not two numbers.

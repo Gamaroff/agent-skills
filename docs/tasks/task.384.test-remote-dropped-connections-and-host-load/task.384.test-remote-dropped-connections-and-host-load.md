@@ -472,25 +472,25 @@ Two behaviour changes a user of the route will notice:
 **QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-30
-**Quality Score**: 80/100
+**Quality Score**: 90/100
 **Gate Decision**: CONCERNS
 
 ### QA Report
 
-- **Full Report**: [task.384.qa.3](./task.384.qa.3.test-remote-dropped-connections-and-host-load.md)
-- **Gate File**: [task.384.gate.3](./task.384.gate.3.test-remote-dropped-connections-and-host-load.yml)
+- **Full Report**: [task.384.qa.4](./task.384.qa.4.test-remote-dropped-connections-and-host-load.md)
+- **Gate File**: [task.384.gate.4](./task.384.gate.4.test-remote-dropped-connections-and-host-load.yml)
 
 ### Test Coverage Summary
 
-- **Tests Executed**: 115
+- **Tests Executed**: 121
 - **Phases Verified**: 6/6
 - **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: CONCERNS
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
 
-The cycle 2 faults are fixed. One medium fault (the runner tests inherit `TEST_REMOTE_*`) and two
-low ones are open, and the measured criteria are not taken on this code.
+The cycle 3 faults are fixed. One medium fault is open (a server too slow to finish the SSH
+handshake is not waited for), and four measured criteria are not taken on this code.
 
 <!-- change-log-start -->
 ## Change Log
@@ -507,6 +507,8 @@ low ones are open, and the measured criteria are not taken on this code.
 | 2026-12-30 |         | QA findings fixed — 5 of 7, cycle 2; criterion #8 amended (approved by Lorien Gamaroff); CI result and measurements still open | qa-fix |
 | 2026-12-30 |         | QA gate CONCERNS (80/100) — 5 findings (3 medium, 2 low) | qa-task |
 | 2026-12-30 |         | QA findings fixed — 3 of 5, cycle 3; CI result and measurements still open | qa-fix |
+| 2026-12-30 |         | QA gate CONCERNS (90/100) — 2 findings (2 medium) | qa-task |
+| 2026-12-30 |         | QA findings fixed — 1 of 2, cycle 4; measurements still open | qa-fix |
 <!-- change-log-end -->
 
 ---
