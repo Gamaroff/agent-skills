@@ -147,6 +147,30 @@ test("gateFiles reads one-line {…} entries, with --severity and openOnly appli
   );
 });
 
+test("gateFiles reads a one-line entry in a CRLF file, past a brace in a comment, and never from a block scalar", () => {
+  const high = "{id: 'A', severity: high, file: a.sh}";
+  const crlf = flowGate(`${high} # note`).replaceAll("\n", "\r\n");
+  assert.deepEqual(gateFiles(crlf, { severity: "high" }), ["a.sh"]);
+
+  const commented = flowGate(`${high} # status: fixed, see {cycle 1}`);
+  assert.deepEqual(gateFiles(commented, { openOnly: true }), ["a.sh"]);
+  const quoted = flowGate(
+    "{id: 'A', finding: 'it''s } # no comment', severity: high, file: a.sh}",
+  );
+  assert.deepEqual(gateFiles(quoted, { severity: "high" }), ["a.sh"]);
+
+  // A `- {…}` line inside a block scalar, and a list nested in an entry, start no entry.
+  const block = flowGate(
+    "id: 'A'\n    severity: medium\n    finding: |\n      The example row is:\n      - {severity: high, file: b.sh}\n    file: a.sh",
+  );
+  assert.deepEqual(gateFiles(block, { severity: "high" }), []);
+  assert.deepEqual(gateFiles(block), ["a.sh"]);
+  const nested = flowGate(
+    "id: 'A'\n    severity: high\n    refs:\n      - x.md\n    file: a.sh",
+  );
+  assert.deepEqual(gateFiles(nested, { severity: "high" }), ["a.sh"]);
+});
+
 test("gateFiles keeps a quoted path that holds a comma or braces", () => {
   for (const file of ["app/{id}/route.ts", "a,b.sh"]) {
     assert.deepEqual(gateFiles(gate({ file: `'${file}'` })), [file]);

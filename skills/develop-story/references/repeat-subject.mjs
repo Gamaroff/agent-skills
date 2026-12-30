@@ -40,13 +40,41 @@ function unquote(value) {
 
 // A one-line `- {key: value, …}` entry is read as one line per pair. A quoted value is taken whole,
 // so text inside a `finding:` is never read as a key.
-const FLOW_ENTRY = /^\s*-\s*\{(.*)\}\s*(?:#.*)?$/;
+const FLOW_OPEN = /^\s*-\s*\{/;
 const FLOW_PAIR = /(\w+)\s*:\s*("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^,}]*)/g;
 
+// The text between an entry's braces, or null when the line is not one whole flow entry. The entry
+// closes at the brace that matches its opening one, outside quotes, and only a comment may follow.
+// A quote opens a string only where a value can start, so an apostrophe in plain text opens none.
+function flowBody(line) {
+  const open = line.match(FLOW_OPEN);
+  if (!open) return null;
+  let depth = 1;
+  let quote = "";
+  let prev = "{";
+  for (let i = open[0].length; i < line.length; i++) {
+    const c = line[i];
+    if (quote) {
+      if (c === "\\" && quote === '"') i++;
+      else if (c === "'" && quote === "'" && line[i + 1] === "'") i++;
+      else if (c === quote) quote = "";
+    } else if ((c === '"' || c === "'") && "{[,:".includes(prev)) {
+      quote = c;
+    } else if (c === "{") {
+      depth++;
+    } else if (c === "}" && --depth === 0) {
+      const rest = line.slice(i + 1);
+      return /^\s*(?:#.*)?$/.test(rest) ? line.slice(open[0].length, i) : null;
+    }
+    if (c.trim()) prev = c;
+  }
+  return null;
+}
+
 function keyLines(line) {
-  const flow = line.match(FLOW_ENTRY);
-  if (!flow) return [line];
-  return [...flow[1].matchAll(FLOW_PAIR)].map((m) => `${m[1]}: ${m[2]}`);
+  const body = flowBody(line);
+  if (body === null) return [line];
+  return [...body.matchAll(FLOW_PAIR)].map((m) => `${m[1]}: ${m[2]}`);
 }
 
 function normalise(p) {
@@ -57,18 +85,23 @@ function normalise(p) {
  * The `file:` values of a gate's `top_issues[]` entries. With `openOnly`, an entry whose `status:` is
  * resolved, fixed, closed, waived or deferred is skipped (an absent status is open). With `severity`,
  * only entries of that severity count. Reads the block from `top_issues:` to the next top-level key;
- * entries start at a `- ` item.
+ * entries start at a `- ` item indented as the first one is, so a deeper `- ` line (a nested list,
+ * or text in a block scalar) starts none.
  */
 export function gateFiles(text, { openOnly = false, severity = null } = {}) {
-  const lines = String(text).split("\n");
+  const lines = String(text).split(/\r?\n/);
   const start = lines.findIndex((l) => /^top_issues:\s*$/.test(l));
   if (start === -1) return [];
   const entries = [];
   let cur = null;
+  let indent = null;
   for (let i = start + 1; i < lines.length; i++) {
     const line = lines[i];
     if (/^\S/.test(line)) break; // next top-level key ends the block
-    if (/^\s*-\s/.test(line)) {
+    const item = line.match(/^(\s*)-\s/);
+    if (item) {
+      indent ??= item[1].length;
+      if (item[1].length > indent) continue;
       cur = { file: null, status: null, severity: null };
       entries.push(cur);
     }
