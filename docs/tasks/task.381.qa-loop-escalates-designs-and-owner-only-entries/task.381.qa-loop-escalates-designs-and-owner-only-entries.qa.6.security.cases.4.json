@@ -1,0 +1,143 @@
+[
+  {
+    "id": "previous-medium",
+    "input": "c.yml",
+    "direction": "hostile",
+    "why": "Only one of the two gates is HIGH.",
+    "correct": "no subjects",
+    "expected": {
+      "stdout": "{\"reason\":\"ok\",\"subjects\":[]}\n",
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "c.yml": "top_issues:\n  - id: 'A'\n    severity: high\n    file: a.js\n",
+        "p.yml": "top_issues:\n  - id: 'A'\n    severity: medium\n    file: a.js\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:261"
+  },
+  {
+    "id": "current-medium",
+    "input": "c.yml",
+    "direction": "hostile",
+    "why": "The current gate is not HIGH.",
+    "correct": "no subjects",
+    "expected": {
+      "stdout": "{\"reason\":\"ok\",\"subjects\":[]}\n",
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "c.yml": "top_issues:\n  - id: 'A'\n    severity: medium\n    file: a.js\n",
+        "p.yml": "top_issues:\n  - id: 'A'\n    severity: high\n    file: a.js\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:115"
+  },
+  {
+    "id": "fix-did-not-touch",
+    "input": "c.yml",
+    "direction": "hostile",
+    "why": "The fix changed a.js, not the twice-HIGH b.js.",
+    "correct": "no subjects",
+    "expected": {
+      "stdout": "{\"reason\":\"ok\",\"subjects\":[]}\n",
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "c.yml": "top_issues:\n  - id: 'A'\n    severity: high\n    file: b.js\n",
+        "p.yml": "top_issues:\n  - id: 'A'\n    severity: high\n    file: b.js\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:261"
+  },
+  {
+    "id": "no-top-issues-block",
+    "input": "c.yml",
+    "direction": "hostile",
+    "why": "A gate that cannot be read must not answer an empty list.",
+    "correct": "exit 1",
+    "expected": {
+      "exit": 1
+    },
+    "fixture": {
+      "files": {
+        "c.yml": "gate: FAIL\n",
+        "p.yml": "top_issues:\n  - id: 'A'\n    severity: high\n    file: a.js\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:201"
+  },
+  {
+    "id": "missing-current-gate",
+    "input": "nowhere.yml",
+    "direction": "hostile",
+    "why": "A missing gate is could-not-look.",
+    "correct": "exit 1",
+    "expected": {
+      "exit": 1
+    },
+    "fixture": {
+      "files": {
+        "p.yml": "top_issues:\n  - id: 'A'\n    severity: high\n    file: a.js\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:201"
+  },
+  {
+    "id": "two-high-strikes",
+    "input": "c.yml",
+    "direction": "legitimate",
+    "why": "HIGH on both gates and the fix touched the file.",
+    "correct": "subjects a.js",
+    "expected": {
+      "stdout": "{\"reason\":\"ok\",\"subjects\":[\"a.js\"]}\n",
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "c.yml": "top_issues:\n  - id: 'A'\n    severity: high\n    file: a.js\n",
+        "p.yml": "top_issues:\n  - id: 'A'\n    severity: high\n    file: a.js\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:291"
+  },
+  {
+    "id": "quoted-uppercase-high",
+    "input": "c.yml",
+    "direction": "legitimate",
+    "why": "A quoted or capitalised severity is still HIGH.",
+    "correct": "subjects a.js",
+    "expected": {
+      "stdout": "{\"reason\":\"ok\",\"subjects\":[\"a.js\"]}\n",
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "c.yml": "top_issues:\n  - id: 'A'\n    severity: 'HIGH'\n    file: 'a.js'\n",
+        "p.yml": "top_issues:\n  - id: 'A'\n    severity: \"High\"\n    file: \"a.js\"\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:291"
+  },
+  {
+    "id": "flow-style-entries",
+    "input": "c.yml",
+    "direction": "legitimate",
+    "why": "Flow-style entries are a second consecutive HIGH on the same file too.",
+    "correct": "subjects a.js",
+    "expected": {
+      "stdout": "{\"reason\":\"ok\",\"subjects\":[\"a.js\"]}\n",
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "c.yml": "top_issues:\n  - {id: 'A', severity: high, file: a.js}\n",
+        "p.yml": "top_issues:\n  - {id: 'A', severity: high, file: a.js}\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:291"
+  }
+]

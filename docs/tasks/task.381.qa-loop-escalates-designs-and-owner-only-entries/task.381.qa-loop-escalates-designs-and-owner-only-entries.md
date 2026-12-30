@@ -8,7 +8,7 @@ category: other
 status: ready-for-review
 priority: Medium
 created: 2026-12-15
-updated: 2026-12-30
+updated: 2026-12-31
 assignee:
 estimated_effort_hours: 16
 github_issue: 1096
@@ -360,24 +360,24 @@ None.
 
 ## QA Testing Results
 
-**QA Status**: PASS
+**QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
-**Testing Date**: 2026-12-30
-**Quality Score**: 100/100
-**Gate Decision**: PASS
+**Testing Date**: 2026-12-31
+**Quality Score**: 90/100
+**Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.381.qa.5.qa-loop-escalates-designs-and-owner-only-entries.md](./task.381.qa.5.qa-loop-escalates-designs-and-owner-only-entries.md)
-- **Gate File**: [task.381.gate.5.qa-loop-escalates-designs-and-owner-only-entries.yml](./task.381.gate.5.qa-loop-escalates-designs-and-owner-only-entries.yml)
+- **Full Report**: [task.381.qa.6.qa-loop-escalates-designs-and-owner-only-entries.md](./task.381.qa.6.qa-loop-escalates-designs-and-owner-only-entries.md)
+- **Gate File**: [task.381.gate.6.qa-loop-escalates-designs-and-owner-only-entries.yml](./task.381.gate.6.qa-loop-escalates-designs-and-owner-only-entries.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 10,269 pass, 0 fail, 3 skipped
+- **Tests Executed**: 10,271 pass, 0 fail, 3 skipped
 - **Phases Verified**: 5/5
 - **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
-All QA and PR review findings are closed. Six follow-ups, not gated, are listed under `recommendations.future` in gate 5.
+Two medium regressions in `repeat-subject.mjs` from the DoD-gap fix (bugs 6 and 7).
 
 ## Definition of Done - Gaps Identified
 
@@ -417,6 +417,7 @@ All QA and PR review findings are closed. Six follow-ups, not gated, are listed 
 | 2026-12-30 |         | QA findings fixed, 1 iteration (PR review): restore case for an owner-decision halt; body status and files list aligned | qa-fix |
 | 2026-12-30 |         | QA gate PASS (100/100) — 0 findings, cycle 5 | qa-task |
 | 2026-12-30 |  | DoD incomplete — 3 gaps identified | finalise |
+| 2026-12-31 |  | QA gate CONCERNS (90/100) — 2 findings, cycle 6 | qa-task |
 <!-- change-log-end -->
 
 ## Progress Tracking
