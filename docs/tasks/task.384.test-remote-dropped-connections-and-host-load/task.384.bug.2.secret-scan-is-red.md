@@ -4,7 +4,7 @@
 **Bug ID**: TASK-384-BUG-2
 **Severity**: MEDIUM
 **Priority**: P1
-**Status**: ✅ Ready for QA
+**Status**: ✅ Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-30
 
@@ -42,3 +42,9 @@ Rename the variable, or add `gitleaks:allow` with a reason on the same line.
 **Fix**: `gitleaks:allow` with its reason on `run.sh:263`.
 
 **Testing**: `npm run lint:secrets` reports `gitleaks: clean`, its self-check caught.
+
+## Status History
+
+| Date | Status | Changed By | Notes |
+| --- | --- | --- | --- |
+| 2026-12-30 | Closed | qa-task | Verified by task.384.qa.2.test-remote-dropped-connections-and-host-load.md |

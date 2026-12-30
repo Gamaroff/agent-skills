@@ -4,7 +4,7 @@
 **Bug ID**: TASK-384-BUG-1
 **Severity**: HIGH
 **Priority**: P1
-**Status**: ✅ Ready for QA
+**Status**: ✅ Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-30
 
@@ -57,3 +57,9 @@ success criterion #4 says, so a window of milliseconds remains between the two d
 gone is still stopped), each red with its guard removed. Runner tests: 103 pass. Frozen client on
 .249 with real docker: the container was gone after 114 s, the watchdog recorded it, no lock or
 container was left.
+
+## Status History
+
+| Date | Status | Changed By | Notes |
+| --- | --- | --- | --- |
+| 2026-12-30 | Closed | qa-task | Verified by task.384.qa.2.test-remote-dropped-connections-and-host-load.md |

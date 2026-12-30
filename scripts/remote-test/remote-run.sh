@@ -59,6 +59,20 @@ stop_own() {
   docker kill "$run_dir" >/dev/null 2>&1
 }
 
+# stop_own_retried TRIES: the one way this run's container is stopped, by the watcher and at the end
+# of the run. Retried: a client that vanishes during start-up can do so before the container exists,
+# and a loaded docker can fail a kill or a listing. TRIES, a second apart, is the bound, so that a
+# dead daemon does not keep this for ever. 0 when a kill landed; 1 when there is nothing of this
+# run's left to stop, or the tries ran out.
+stop_own_retried() {
+  for _ in $(seq "$1"); do
+    stop_own && return 0
+    kill -0 "$run_pid" 2>/dev/null || own_there || return 1
+    sleep 1
+  done
+  return 1
+}
+
 # note TEXT: to a file in the run directory, which outlives the client, then to the client.
 note() {
   echo "$(date '+%F %T') $1" >>watchdog.log 2>/dev/null
@@ -75,18 +89,7 @@ exec 3<&0
   # From here on the watcher must finish: the run ending under the kill would otherwise end it too.
   trap '' TERM
   # Kill first, report after: a silenced client stops draining, and a write to a full pipe blocks.
-  # Retried: a client that vanishes during start-up can do so before the container exists, and a
-  # loaded docker can fail a kill. Bounded, so that a dead daemon does not keep this for ever.
-  stopped=""
-  for _ in $(seq 600); do
-    if stop_own; then
-      stopped=1
-      break
-    fi
-    kill -0 "$run_pid" 2>/dev/null || own_there || break
-    sleep 1
-  done
-  if [ -n "$stopped" ]; then
+  if stop_own_retried 600; then
     note "the client sent nothing (end of input, or ${hb}s of silence); stopped $run_dir"
   elif own_there; then
     note "the client sent nothing, and $run_dir could not be stopped"
@@ -98,9 +101,12 @@ wait "$run_pid"
 status=$?
 kill "$watch_pid" 2>/dev/null
 # The client can end and leave its container running (a closed output, a docker error). The name is the
-# branch's, and the next run needs it.
-if stop_own; then
+# branch's, and the next run needs it. Fewer tries than the watcher's: a client may still be waiting
+# for this exit status.
+if stop_own_retried 30; then
   note "docker run ended and left $run_dir running; stopped it"
+elif own_there; then
+  note "docker run ended, and $run_dir could not be confirmed stopped"
 fi
 # The watcher may still be retrying a kill, and it needs the id. One still reading has ended above.
 wait "$watch_pid" 2>/dev/null

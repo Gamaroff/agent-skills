@@ -58,6 +58,7 @@ LOCK_MARGIN_MIN="${TEST_REMOTE_LOCK_MARGIN_MIN:-10}"
 MAX_LOAD="${TEST_REMOTE_MAX_LOAD:-}"
 LOAD_WAIT_MIN="${TEST_REMOTE_LOAD_WAIT_MIN:-10}"
 LOAD_POLL_S="${TEST_REMOTE_LOAD_POLL_S:-60}" # set by the tests, and by nothing else
+LOAD_END_S="${TEST_REMOTE_LOAD_END_S:-20}"   # the bound on a red run's end load read; likewise
 HEARTBEAT_S="${TEST_REMOTE_HEARTBEAT_S:-120}"
 HEARTBEAT_SEND_S="${TEST_REMOTE_HEARTBEAT_SEND_S:-30}" # set by the tests, and by nothing else
 
@@ -333,10 +334,14 @@ echo "▶ $HOST:~/$RUN_DIR  scripts: ${SCRIPTS[*]}  (timeout ${TIMEOUT_MIN}m)"
 # covers the whole window; this container-name check is the second layer. The container is named
 # after the run directory, so a container of that name means a run is executing in it, or one was
 # left behind by a crash, and the sync is refused: `rsync --delete` would rewrite the tree under it.
-EXISTING=$(ssh -o BatchMode=yes "$HOST" "docker ps -a -q --filter name=^/${RUN_DIR}\$") || {
+# named_containers: the ids of the containers named after the run directory; fails when docker could
+# not be asked.
+named_containers() { ssh -o BatchMode=yes "$HOST" "docker ps -a -q --filter name=^/${RUN_DIR}\$"; }
+check_failed() {
   echo "✗ could not check $HOST for a running or stale container named $RUN_DIR" >&2
   exit 1
 }
+EXISTING=$(named_containers) || check_failed
 if [ -n "$EXISTING" ]; then
   # Judged from the lock: only its owner says whether the run that started the container is dead.
   HINT="Wait for it. If you know that run is dead, remove its container and lock with: $(manual_clear)"
@@ -352,9 +357,10 @@ fi
 
 # --- the host's load: waited for before anything is taken or synced ----------------------------
 # One call: "<1-minute load> <cores>" on the first line, then the running containers for the reader.
+LOAD_LINE='read -r l1 _ </proc/loadavg && printf "%s %s\n" "$l1" "$(nproc)"'
 host_load() {
   ssh -o BatchMode=yes -o ConnectTimeout=10 "$HOST" \
-    'read -r l1 _ </proc/loadavg && printf "%s %s\n" "$l1" "$(nproc)"; docker ps --format "  {{.Names}} {{.Status}}"'
+    "$LOAD_LINE; docker ps --format \"  {{.Names}} {{.Status}}\""
 }
 
 # read_load SAMPLE: sets LOAD and CORES from the sample's first line; 1 when it is not two numbers.
@@ -485,6 +491,17 @@ LOCK_HELD=1
 trap cleanup EXIT
 trap 'SIGNALLED=1; exit 130' INT TERM
 
+# Asked again now that the lock is held: the load wait can be long, and a container can be left
+# behind during it (a dead session's, whose lock is gone). The sync below would rewrite its tree.
+EXISTING=$(named_containers) || check_failed
+if [ -n "$EXISTING" ]; then
+  {
+    echo "✗ a container named $RUN_DIR appeared on $HOST since this run first looked, so nothing was synced."
+    echo "  No run holds its lock. Once you know nobody is testing this branch: ssh $HOST docker rm -f $RUN_DIR"
+  } >&2
+  exit 1
+fi
+
 # --- sync: the tree as git sees it ------------------------------------------------------------
 # The rules (what is excluded, and how a linked worktree's .git travels) live in the shared helper.
 sync_worktree_to_remote "$REPO_ROOT" "$HOST:$RUN_DIR" || exit 1
@@ -528,19 +545,21 @@ timeout --foreground -k 1m "$((TIMEOUT_MIN + 1))m" ssh -o BatchMode=yes -o Serve
 STATUS=$?
 stop_heartbeat
 exec 4<&-
-# A red verdict is read against the host it ran on. Taken before the kill below, while the run may
-# still be on it; a host that cannot be reached reads as unreadable.
-if [ "$STATUS" -ne 0 ]; then
-  LOAD_END=unreadable
-  ! read_load "$(host_load 2>/dev/null)" || LOAD_END="$LOAD on $CORES cores"
-  echo "▶ host load at start: $LOAD_START" >&2
-  echo "▶ host load at end: $LOAD_END" >&2
-fi
 # 124 and 137 are the limit or a kill, 255 is a dropped ssh session; none of them says the remote
 # container stopped. 125 (docker could not start it, e.g. the name is taken) is left alone: the
 # container by that name belongs to another run.
 if [ "$STATUS" -eq 124 ] || [ "$STATUS" -eq 137 ] || [ "$STATUS" -eq 255 ]; then
   echo "✗ the run ended with status $STATUS (its ${TIMEOUT_MIN}-minute limit, a kill, or a dropped ssh session); stopping container $RUN_DIR on $HOST" >&2
   kill_remote_container
+fi
+# A red verdict is read against the host it ran on. Read after the kill above, which a slow host must
+# not delay (the 1-minute average still shows the run), bounded, and with no docker call, which a
+# loaded daemon can hang. A host that does not answer reads as unreadable.
+if [ "$STATUS" -ne 0 ]; then
+  LOAD_END=unreadable
+  ! read_load "$(timeout --foreground -k 5 "$LOAD_END_S" ssh -o BatchMode=yes -o ConnectTimeout=10 "$HOST" "$LOAD_LINE" 2>/dev/null)" ||
+    LOAD_END="$LOAD on $CORES cores"
+  echo "▶ host load at start: $LOAD_START" >&2
+  echo "▶ host load at end: $LOAD_END" >&2
 fi
 exit "$STATUS"

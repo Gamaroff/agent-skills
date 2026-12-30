@@ -4,7 +4,7 @@
 **Bug ID**: TASK-384-BUG-3
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: ✅ Ready for QA
+**Status**: ✅ Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-30
 
@@ -41,3 +41,9 @@ Restore the three criteria to their reviewed text and move the notes to the Impl
 criterion.
 
 **Testing**: `criteria-drift.js` against the reviewed blob reports all three as `appended`.
+
+## Status History
+
+| Date | Status | Changed By | Notes |
+| --- | --- | --- | --- |
+| 2026-12-30 | Closed | qa-task | Verified by task.384.qa.2.test-remote-dropped-connections-and-host-load.md |

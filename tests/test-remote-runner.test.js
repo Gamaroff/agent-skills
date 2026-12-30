@@ -59,7 +59,14 @@ case "$*" in
   *"bash -s -- describe "*) cat >/dev/null; printf '%s' "\${STUB_DESCRIBE_OUT:-}"; exit "\${STUB_DESCRIBE_STATUS:-30}" ;;
   *"bash -s -- reclaim "*) cat >/dev/null; exit "\${STUB_RECLAIM_STATUS:-0}" ;;
   *"bash -s"*) cat >"${dir}/reap.sh"; exit 0 ;;
-  *"docker ps -a"*) [ "\${STUB_CHECK_FAIL:-}" = "1" ] && exit 255; [ -n "\${STUB_CONTAINER:-}" ] && echo "\${STUB_CONTAINER}"; exit 0 ;;
+  *"docker ps -a"*)
+    [ "\${STUB_CHECK_FAIL:-}" = "1" ] && exit 255
+    [ -n "\${STUB_CONTAINER:-}" ] && echo "\${STUB_CONTAINER}"
+    # STUB_CONTAINER_LATE: nothing at the first ask, this id from the second.
+    if [ -n "\${STUB_CONTAINER_LATE:-}" ]; then
+      [ -e "${dir}/asked" ] && echo "\${STUB_CONTAINER_LATE}"; : >"${dir}/asked"
+    fi
+    exit 0 ;;
   *"touch "*"docker image inspect"*) [ "\${STUB_TOUCH_FAIL:-}" = "1" ] && exit 1; exit 0 ;;
   *"docker version"*) [ "\${STUB_PROBE_FAIL:-}" = "1" ] && exit 255; exit 0 ;;
   *"/proc/loadavg"*)
@@ -70,6 +77,8 @@ case "$*" in
       n=$(cat "${dir}/load.n" 2>/dev/null || echo 0); echo $((n + 1)) >"${dir}/load.n"
       read -r -a seq <<<"$STUB_LOAD_SEQ"; load="\${seq[$n]:-\${seq[\${#seq[@]} - 1]}}"
     fi
+    # "late": this read answers, 15 s from now. One process, so that the bound's kill ends it.
+    [ "$load" != late ] || exec "${process.execPath}" -e 'setTimeout(() => console.log("9.90 8"), 15000)'
     printf '%s %s\\n  other-container Up 2 hours\\n' "$load" "\${STUB_NPROC:-8}"; exit 0 ;;
   *remote-run.sh*)
     # STUB_SIGINT=1 sends Ctrl-C to the runner (this stub's grandparent: runner -> timeout -> ssh).
@@ -870,10 +879,11 @@ test("a free lock is taken before the sync and released after the run, adding on
     "the release carries the token the take wrote",
   );
   // task.295's route made 6 ssh calls (probe, container check, load, mkdir, image, run). The take
-  // replaces the mkdir, so the lock adds exactly one call: the release.
+  // replaces the mkdir, so the lock adds one call, the release. The eighth is the second container
+  // check, made once the lock is held.
   assert.equal(
     r.calls.filter((c) => c.startsWith("ssh")).length,
-    7,
+    8,
     r.calls.join(" | "),
   );
   assert.ok(
@@ -1906,6 +1916,41 @@ test("a red run prints the load at its start and end; a green run prints neither
   assert.doesNotMatch(green.stdout + green.stderr, /host load at/);
 });
 
+test("the container is stopped before the end load is read, which asks docker nothing", (t) => {
+  const r = run(t, [], { STUB_RUN_STATUS: "255" });
+  const runAt = r.calls.findIndex((c) => c.includes("remote-run.sh"));
+  const after = r.calls.slice(runAt + 1);
+  const killAt = after.findIndex((c) => c.includes("docker kill"));
+  const loadAt = after.findIndex((c) => c.includes("/proc/loadavg"));
+  assert.ok(killAt >= 0 && killAt < loadAt, r.calls.join(" | "));
+  assert.doesNotMatch(after[loadAt], /docker/);
+});
+
+test("a host that is slow to answer the end load read cannot hold a red run", (t) => {
+  const r = run(t, [], {
+    STUB_RUN_STATUS: "1",
+    STUB_LOAD_SEQ: "1.5 late",
+    TEST_REMOTE_LOAD_END_S: "1",
+  });
+  assert.equal(r.status, 1, r.stderr);
+  // An unbounded read would wait for the late answer and print its figure.
+  assert.match(r.stderr, /host load at end: unreadable/);
+});
+
+test("a container that appears while the run waits stops it before any sync, and gives the lock back", (t) => {
+  const r = run(t, [], {
+    ...NO_WAIT,
+    STUB_LOAD_SEQ: "9 1",
+    STUB_CONTAINER_LATE: "abc123",
+  });
+  assert.equal(r.status, 1, r.stderr);
+  assert.match(r.stderr, /appeared/);
+  assert.match(r.stderr, /docker rm -f agent-skills-test-/);
+  assert.ok(!r.calls.some((c) => c.startsWith("rsync")), r.calls.join(" | "));
+  assert.ok(!r.calls.some((c) => c.includes("remote-run.sh")));
+  assert.ok(r.calls.some((c) => c.includes("bash -s -- release ")));
+});
+
 test("a bad load or heartbeat setting is exit 2 before any ssh", (t) => {
   for (const env of [
     { TEST_REMOTE_MAX_LOAD: "abc" },
@@ -2325,12 +2370,12 @@ esac
 }
 
 test("remote-run.sh stops a container its docker run left behind, and records it", async (t) => {
+  // The input stays open, so the watcher is still reading when the run ends: the end-of-run stop is
+  // the only one there is, and with a failed kill only its retry gets the container.
   for (const env of [{}, { FAKE_KILL_FAILS: "2" }]) {
     const f = makeOrphan(t);
     const { child, done } = f.start(30, env);
     child.stderr.resume();
-    // Two failed kills use up the end-of-run try and the watcher's first: only its retry is left.
-    if (env.FAKE_KILL_FAILS) child.stdin.end();
     assert.equal(await done, 1);
     const until = Date.now() + 15_000;
     while (fs.existsSync(path.join(f.dir, "alive")) && Date.now() < until)
@@ -2395,6 +2440,22 @@ esac
     f.calls().some((c) => c.includes("id=ownid")),
     "the watcher asked about its own container",
   );
+});
+
+test("remote-run.sh records a container left behind that it cannot stop, and ends", async (t) => {
+  const f = makeOrphan(t);
+  // The pauses between tries are skipped here: the bound under test is the number of tries.
+  fs.writeFileSync(path.join(f.dir, "sleep"), "#!/usr/bin/env bash\n", {
+    mode: 0o755,
+  });
+  const { child, done } = f.start(30, { FAKE_KILL_FAILS: "100" });
+  child.stderr.resume();
+  assert.equal(await done, 1);
+  assert.match(
+    fs.readFileSync(path.join(f.dir, "watchdog.log"), "utf8"),
+    /could not be confirmed stopped/,
+  );
+  assert.equal(f.killed().length, 30);
 });
 
 test("remote-run.sh refuses bad arguments with 2, before docker", async (t) => {

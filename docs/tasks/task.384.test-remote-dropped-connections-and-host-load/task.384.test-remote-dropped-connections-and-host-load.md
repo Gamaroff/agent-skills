@@ -27,14 +27,14 @@ github_issue: 1090
 
 `npm run test:remote` runs the suites on the shared LAN server. This task makes it survive the two things that turn its runs red or stuck without any code failure: a dropped ssh connection, and a host that another job has saturated. It also fixes the three tests whose verdict depends on machine load, and has `/finalise` keep a record when a re-run clears a red outside the diff.
 
-**Scope**: the runner (`scripts/remote-test/run.sh`, `scripts/remote-test/lockctl.sh`, one new server-side script), its guide (`docs/contributing/testing-remote.md`), two load-sensitive test files (`ci-tree-equivalence.test.mjs`, `push-policy.test.mjs`) and the bound they lean on (`shared/resources/push-held.sh`), and the one-re-run arm of `skills/finalise/SKILL.md` Step 6.
+**Scope**: the runner (`scripts/remote-test/run.sh`, `scripts/remote-test/lockctl.sh`, one new server-side script), its guide (`docs/contributing/testing-remote.md`), one load-sensitive test file (`ci-tree-equivalence.test.mjs`), and the one-re-run arm of `skills/finalise/SKILL.md` Step 6.
 
 **Key deliverables**:
 
 1. A run whose ssh client vanishes stops its container on the server by itself, within a bounded time.
 2. A dead run from this laptop can be reclaimed (container and lock) in one command, and every refusal names that command.
 3. The runner reads the host's load before a run and reports `host-busy` rather than starting on a saturated host. A red run prints the load at its start and end.
-4. SEC-1, SEC-1b and the push-held test no longer fail on a loaded host, and still fail on the defect each one guards.
+4. SEC-1 and SEC-1b no longer fail on a loaded host, and still fail on the defect each one guards. The push-held failure was not reproducible, so that test and its bound are unchanged.
 5. A red cleared by `/finalise`'s one re-run leaves an observation, not only a DoD line.
 
 ---
@@ -124,7 +124,7 @@ Every name below was grepped on `develop` at `7a6a97d2b`.
 ✅ **Dropped connection**: server-side watchdog script, ssh keep-alive options, the existing 255 path kept.
 ✅ **Reclaim**: `--reclaim` flag, `lockctl.sh reclaim` op, both pre-sync refusals and the guide's troubleshooting rows.
 ✅ **Host load**: pre-run load threshold with bounded wait and exit 75 `host-busy`; start/end load on a red run.
-✅ **Load-sensitive tests**: SEC-1 and SEC-1b deadlines; push-held reproduce-then-fix, with the marker and the traps list if a timing dependence remains.
+✅ **Load-sensitive tests**: SEC-1 and SEC-1b deadlines; the push-held reproduction attempt (not reproducible, so no change).
 ✅ **Cleared-red record**: `/finalise` Step 6 writes one observation after a green second attempt.
 ✅ **Docs**: `docs/contributing/testing-remote.md`, `docs/contributing/traps.md` (only if the marker list changes), `CHANGELOG.md`.
 
@@ -329,7 +329,7 @@ Two behaviour changes a user of the route will notice:
 
 **Actions**:
 - [x] Each test run 20 times on .249 beside a CPU load of about 2.5× the core count, with `uptime` beside each run; report passes, failures and outliers (none dropped). Record in the QA report.
-- [ ] *(SEC-1b half done, red at its deadline. The push-held half has no change to mutate: nothing was reproduced.)* Mutation: make the engine leave its child alive (skip the group kill) → SEC-1b fails at its deadline. Make the test's bound mutation (`PUSH_HELD_LOCAL_SECONDS` ignored) → the push-held test fails under the same load.
+- [ ] *(SEC-1b half done, red at its deadline. The push-held half has no change to mutate: nothing was reproduced, and criterion #8 was amended on 2026-12-30.)* Mutation: make the engine leave its child alive (skip the group kill) → SEC-1b fails at its deadline. Make the test's bound mutation (`PUSH_HELD_LOCAL_SECONDS` ignored) → the push-held test fails under the same load.
 
 ### Mutation list (each must turn a named test red)
 
@@ -356,8 +356,8 @@ Two behaviour changes a user of the route will notice:
 - [x] `npm run test:remote -- --reclaim` removes this branch's container and lock in one command when the owner is this host with a dead pid, and refuses, removing nothing, for another host or a live pid (Phase 3).
 - [x] The container refusal and the lock refusal each name `--reclaim` when it would succeed, and otherwise name both manual commands in one line (Phase 3).
 - [x] SEC-1 and SEC-1b each pass 20 of 20 runs on .249 at a load of at least 2× the core count, and each still fails when the engine leaves its child alive (Phase 4). Runs, loads and the mutation result recorded in the QA report.
-- [ ] The push-held test's under-load failure is reproduced and its message recorded before any change; after the fix it passes 20 of 20 runs under the same load (Phase 4). Recorded in the QA report.
-  Note: not met. Not reproduced: 20/20 at load 13.6–21.1, and 20/20 again beside a full run at load up to 35.
+- [x] The push-held test's under-load failure was not reproducible, so its guard is kept as it was: `push-held.sh` and `push-policy.test.mjs` are unchanged (Phase 4). The attempts, their loads and their results are recorded in the QA reports. Amended 2026-12-30, approved by Lorien Gamaroff.
+  Evidence: 20/20 at load 13.6–21.1 and 20/20 at load 3.8–35.2 beside a full run (QA report 1); one run on one core at load 101.7 passed in 383 s (QA report 2).
 - [x] After a green second attempt, `/finalise` Step 6 writes exactly one observation naming the failing test file, writes none when an open entry already names it, and records `observation not logged: {reason}` when the workspace does not resolve (Phase 5).
 
 ### Performance
@@ -469,24 +469,24 @@ Two behaviour changes a user of the route will notice:
 
 ## QA Testing Results
 
-**QA Status**: FAIL
+**QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-30
-**Quality Score**: 70/100
-**Gate Decision**: FAIL
+**Quality Score**: 80/100
+**Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.384.qa.1](./task.384.qa.1.test-remote-dropped-connections-and-host-load.md)
-- **Gate File**: [task.384.gate.1](./task.384.gate.1.test-remote-dropped-connections-and-host-load.yml)
+- **Full Report**: [task.384.qa.2](./task.384.qa.2.test-remote-dropped-connections-and-host-load.md)
+- **Gate File**: [task.384.gate.2](./task.384.gate.2.test-remote-dropped-connections-and-host-load.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 348 (targeted)
+- **Tests Executed**: 350 (targeted)
 - **Phases Verified**: 4/6
-- **Critical Issues**: 1
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: FAIL, Maintainability: PASS
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: CONCERNS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
-The watchdog can stop the next run's container. The secret scan is red on a false positive. Three success criteria were reworded after review.
+Cycle 1 findings are fixed. A left-behind container is not retried; the container check goes stale during the load wait; the kill waits behind a load read; a new test fails with a temp directory under home. CI's test job lost its runner. Criterion #8 is not met and timed measurements need repeating.
 
 <!-- change-log-start -->
 ## Change Log
@@ -499,6 +499,8 @@ The watchdog can stop the next run's container. The secret scan is red on a fals
 | 2026-12-30 |         | Implemented — 15 files, about 45 tests; push-held flake not reproduced | develop |
 | 2026-12-30 |         | QA gate FAIL (70/100) — 5 findings (1 high, 4 medium) | qa-task |
 | 2026-12-30 |         | QA findings fixed — 5 of 5, cycle 1 | qa-fix |
+| 2026-12-30 |         | QA gate CONCERNS (80/100) — 7 findings (6 medium, 1 low) | qa-task |
+| 2026-12-30 |         | QA findings fixed — 5 of 7, cycle 2; criterion #8 amended (approved by Lorien Gamaroff); CI result and measurements still open | qa-fix |
 <!-- change-log-end -->
 
 ---

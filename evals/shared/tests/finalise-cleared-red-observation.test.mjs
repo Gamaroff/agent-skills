@@ -16,7 +16,6 @@ import {
   rmSync,
 } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { makeConsumerRoot } from "../lib/consumer-root.mjs";
@@ -115,7 +114,8 @@ test("a second failing file gets its own entry, though its title resembles the f
 });
 
 test("a workspace that cannot be used is said, writes nothing and does not block", (t) => {
-  const ws = workspaceFor(t, tmpdir());
+  // /tmp by name: the resolver refuses it, and not a TMPDIR that points somewhere else.
+  const ws = workspaceFor(t, "/tmp");
   const [line] = run(ws, [A]);
   assert.match(line, /^observation not logged: no observation workspace \(/);
   assert.deepEqual(entries(ws), []);
