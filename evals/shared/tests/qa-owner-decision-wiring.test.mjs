@@ -277,6 +277,43 @@ test("no fix commit of this work item is 'could not look', not a quiet no", () =
   const out = decide(loopRepo({ fixed: null }), {});
   assert.equal(out.decision, "none");
   assert.match(out.stderr, /design check could not look/);
+  assert.match(out.stderr, /none ran, or it used another subject/);
+});
+
+test("an unreadable history is named apart from a missing fix commit", () => {
+  const out = decide(loopRepo(), { BASE: "no-such-branch" });
+  assert.equal(out.decision, "none");
+  assert.match(out.stderr, /could not look \(git log failed/);
+  assert.doesNotMatch(out.stderr, /none ran/);
+});
+
+// The logged answer must reach qa-fix on every 5b entry, not only the one that
+// follows the halt (task.381 QA-381-4).
+const decisionsBlock = blockWith(loopDoc, "design decisions: could not look");
+
+function decisions(report) {
+  const c = consumer([]);
+  if (report !== null) put(c.dir, "report.md", report);
+  const r = run(fill(decisionsBlock, { REPORT: "report.md" }), {}, c.dir);
+  return { status: r.status, out: r.stdout.trim() };
+}
+
+test("5b entry: a logged design decision is printed for the invocation", () => {
+  const line = `- Design decision: ${ENGINE_FILE} — replace by Test Owner`;
+  assert.deepEqual(decisions(`## Decisions Log\n\n${line}\n`), {
+    status: 0,
+    out: line,
+  });
+});
+
+test("5b entry: no decision, and no readable report, answer differently", () => {
+  assert.deepEqual(
+    decisions("## Issues Log\n\n### Design Decision Required — 2026-12-30\n"),
+    { status: 0, out: "design decisions: none" },
+  );
+  const missing = decisions(null);
+  assert.equal(missing.status, 1);
+  assert.match(missing.out, /could not look/);
 });
 
 test("a broken repeat-subject engine is 'could not look'", () => {

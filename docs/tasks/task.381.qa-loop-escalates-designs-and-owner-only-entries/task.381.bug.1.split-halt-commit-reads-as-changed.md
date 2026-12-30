@@ -4,7 +4,7 @@
 **Bug ID**: TASK-381-BUG-1
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-30
 
@@ -50,3 +50,4 @@ test, so a change to it is seen.
 | --- | --- | --- | --- |
 | 2026-12-30 | New | qa-task | Found in QA cycle 1 |
 | 2026-12-30 | Ready for QA | qa-fix | Halt commits once |
+| 2026-12-30 | Closed | qa-task | Verified in QA cycle 2 |

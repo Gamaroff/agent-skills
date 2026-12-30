@@ -660,6 +660,52 @@ test("classifyOwnerOnly: a non-PASS NFR keeps the loop going", () => {
   );
 });
 
+// The gate template writes each NFR as a flow map; the block reader alone saw
+// no status at all there, so a FAIL read as owner-only (task.381 QA-381-3).
+const flowNfrGate = (entry) =>
+  ownerGate([{ id: "A", owner: "po" }]).replace(
+    "  security:\n    status: PASS",
+    entry,
+  );
+
+test("classifyOwnerOnly: flow-style NFR statuses are read like block ones", () => {
+  for (const status of ["FAIL", "'CONCERNS'"])
+    assert.equal(
+      classifyOwnerOnly(
+        flowNfrGate(`  security: { status: ${status}, notes: 'x' }`),
+      ).reason,
+      "nfr-not-pass",
+      status,
+    );
+});
+
+test("classifyOwnerOnly: a flow-style PASS stays owner-only, whatever its notes say", () => {
+  assert.equal(
+    classifyOwnerOnly(
+      flowNfrGate(
+        '  security: { notes: "red, status: FAIL, {now} fixed", status: PASS }',
+      ),
+    ).reason,
+    "owner-only",
+  );
+});
+
+test("classifyOwnerOnly: an NFR entry with no readable status is not a PASS", () => {
+  assert.equal(
+    classifyOwnerOnly(flowNfrGate("  security: { notes: 'x' }")).reason,
+    "nfr-not-pass",
+  );
+  assert.equal(
+    classifyOwnerOnly(
+      ownerGate([{ id: "A", owner: "po" }]).replace(
+        "nfr_validation:\n  security:\n    status: PASS",
+        "nfr_validation: { security: { status: FAIL } }",
+      ),
+    ).reason,
+    "nfr-not-pass",
+  );
+});
+
 test("classifyOwnerOnly: every entry closed is no-open-entry", () => {
   assert.equal(
     classifyOwnerOnly(ownerGate([{ id: "A", owner: "po", status: "resolved" }]))

@@ -360,21 +360,21 @@ None.
 **QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-30
-**Quality Score**: 90/100
+**Quality Score**: 85/100
 **Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.381.qa.1.qa-loop-escalates-designs-and-owner-only-entries.md](./task.381.qa.1.qa-loop-escalates-designs-and-owner-only-entries.md)
-- **Gate File**: [task.381.gate.1.qa-loop-escalates-designs-and-owner-only-entries.yml](./task.381.gate.1.qa-loop-escalates-designs-and-owner-only-entries.yml)
+- **Full Report**: [task.381.qa.2.qa-loop-escalates-designs-and-owner-only-entries.md](./task.381.qa.2.qa-loop-escalates-designs-and-owner-only-entries.md)
+- **Gate File**: [task.381.gate.2.qa-loop-escalates-designs-and-owner-only-entries.yml](./task.381.gate.2.qa-loop-escalates-designs-and-owner-only-entries.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 10,262 (10,259 pass, 0 fail, 3 skipped)
+- **Tests Executed**: 10,265 (10,262 pass, 0 fail, 3 skipped)
 - **Phases Verified**: 5/5
 - **Critical Issues**: 0
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
-Two medium findings: a halt committed in two parts reads as the owner's change (QA-381-1), and the resume refusal cannot be probed (QA-381-2).
+Cycle 1's two findings are fixed. New: a flow-style NFR FAIL halts for the owner (QA-381-3), an interrupted design resume loses the answer (QA-381-4), and one warning names the wrong cause (QA-381-5).
 
 ## Change Log
 
@@ -388,6 +388,8 @@ Two medium findings: a halt committed in two parts reads as the owner's change (
 | 2026-12-30 |         | Implemented: owner-decision and design-decision halts, `--severity`, `--check`, gate-comment check. Status → ready-for-review | develop |
 | 2026-12-30 |         | QA gate CONCERNS (90/100) — 2 findings | qa-task |
 | 2026-12-30 |         | QA findings fixed, 1 iteration: halt commits once; resume check extracted to `owner-change-since-gate.sh` | qa-fix |
+| 2026-12-30 |         | QA gate CONCERNS (85/100) — 3 findings | qa-task |
+| 2026-12-30 |         | QA findings fixed, 1 iteration: flow-style NFR statuses read; a logged design decision goes with every 5b entry; the design-check warning names its cause | qa-fix |
 
 <!-- change-log-end -->
 

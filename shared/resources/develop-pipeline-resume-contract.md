@@ -846,10 +846,9 @@ Log and run `--restore {doc-directory}`. Then:
 
 - **keep or replace** → overwrite the cycle entry's Action row with
   `Running qa-fix (cycle N of {QA_MAX_CYCLES})`, so an interrupted run resumes by the ordinary row,
-  and re-enter **5b** on gate `N`. Pass the move to `/qa-fix` as `Approved option: {text, verbatim}`;
-  for **replace**, the text adds "You may NOT patch {mechanism}; replace it with {alternative}."
-- **waive, with another entry still open** → the same 5b re-entry for those entries, telling
-  `/qa-fix` that the waived one is not to be changed.
+  and re-enter **5b** on gate `N`. The logged line is what carries the answer into `/qa-fix`, on
+  this entry and every later one (`develop-pipeline-step-5-6-qa-loop.md`, **Invoke qa-fix**).
+- **waive, with another entry still open** → the same 5b re-entry for those entries.
 - **waive, with nothing left open** → there is nothing to fix. Run `set-qa-phase.sh 5a` and re-enter
   at **5a** as cycle `N+1`, so a new gate judges the tree. Name the waived entry and its reason in
   that QA run's Skill args, so the new gate does not raise it again as open.

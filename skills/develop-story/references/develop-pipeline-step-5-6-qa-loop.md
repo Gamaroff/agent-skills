@@ -1068,12 +1068,16 @@ esac
 if [ "$DECISION" = none ] && [ "$CYCLE" -ge 2 ]; then
   # Cycle N-1's fix commits: this work item's own subject, on this branch only. The trailing
   # space-or-end keeps cycle 1 off cycle 10.
-  FIXED=$(git log --format= --name-only -E \
-    --grep="^fix\($WORK_ITEM\): qa-fix cycle $((CYCLE-1))( |\$)" "origin/$BASE..HEAD" | sort -u)
+  # Not piped: a pipe hides git's status, and an unreadable history is not an empty one.
+  LOGGED=$(git log --format= --name-only -E \
+    --grep="^fix\($WORK_ITEM\): qa-fix cycle $((CYCLE-1))( |\$)" "origin/$BASE..HEAD") || LOGGED="?"
+  FIXED=$(printf '%s\n' "$LOGGED" | sort -u)
   CHANGED=()
   while IFS= read -r f; do [ -n "$f" ] && CHANGED+=(--changed "$f"); done <<< "$FIXED"
-  if [ "${#CHANGED[@]}" -eq 0 ]; then
-    echo "⚠️  design check could not look (no cycle $((CYCLE-1)) fix commit on this branch)" >&2
+  if [ "$LOGGED" = "?" ]; then
+    echo "⚠️  design check could not look (git log failed for origin/$BASE..HEAD)" >&2
+  elif [ "${#CHANGED[@]}" -eq 0 ]; then
+    echo "⚠️  design check could not look (no cycle $((CYCLE-1)) fix commit on this branch: none ran, or it used another subject)" >&2
   elif RS=$(command node .agents/skills/{develop-story|develop-task}/references/repeat-subject.mjs \
       --current "$GATE_N" --previous "$GATE_N1" --severity high "${CHANGED[@]}"); then
     while IFS= read -r f; do
@@ -1166,6 +1170,24 @@ what the text says and checks its diff against it, clause by clause (qa-fix Step
 No prompt offers the recommended steps: the user names one in their own words, in reply to the halt
 or with the resume request. Record that step's text verbatim in the Decisions Log then; this
 re-entry reads it from there.
+
+**A logged design decision goes with every entry into 5b**, the one that follows the halt and any
+later one: an interrupted run re-enters by the ordinary row, and a later gate can name the file
+again. Before invoking, run this and read what it prints:
+
+```bash
+REPORT="{implementation-report-path}"
+case "$REPORT" in ''|*'{'*) echo "design decisions: could not look (report not substituted)"; exit 1 ;; esac
+[ -r "$REPORT" ] || { echo "design decisions: could not look (no readable report)"; exit 1; }
+grep -F -- 'Design decision: ' "$REPORT" || echo "design decisions: none"
+```
+
+For each printed line whose `{file}` an entry of gate `N` names, take the move and the alternative
+from that file's `### Design Decision Required` entry in the Issues Log and add to the invocation:
+
+- **keep** → `Approved option: keep and patch {file}` — the third-strike rule still binds.
+- **replace** → `Approved option: replace {mechanism} with {alternative}. You may NOT patch {mechanism}.`
+- **waive** → tell `/qa-fix` that the waived entry is not to be changed.
 
 **A qa-fix record is an H4 under its cycle's H3 — never a second H3 and never a suffix on the cycle's
 heading (obs #92).** When this cycle's fix result goes into QA Iteration History, write it as

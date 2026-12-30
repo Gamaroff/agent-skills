@@ -351,18 +351,38 @@ function readNfrStatuses(gateContent) {
   const lines = splitLines(gateContent);
   let inBlock = false;
   const out = [];
+  const push = (raw) => {
+    const v = scalarValue(raw).toLowerCase();
+    if (v !== "") out.push(v);
+  };
   for (const line of lines) {
     if (!inBlock) {
-      if (/^nfr_validation[ \t]*:/.test(line)) inBlock = true;
+      const head = line.match(/^nfr_validation[ \t]*:(.*)$/);
+      if (head) {
+        inBlock = true;
+        // A whole block written on the header line is not read here, and "not
+        // read" must not look like "all PASS".
+        const inline = scalarValue(head[1]);
+        if (inline !== "" && inline !== "{}") out.push("unreadable");
+      }
       continue;
     }
     if (line.trim() === "") continue;
     if (indentOf(line) === 0) break;
-    const m = line.match(/^[ \t]+status[ \t]*:[ \t]*(.+)$/);
-    if (m) {
-      const v = scalarValue(m[1]).toLowerCase();
-      if (v !== "") out.push(v);
+    // `security: { status: FAIL, notes: "" }`, the flow style of the gate
+    // template. A quoted value is consumed whole, so a `status:` inside notes
+    // is not an entry's status.
+    const flow = line.match(/^[ \t]+[A-Za-z_-]+[ \t]*:[ \t]*\{(.*)$/);
+    if (flow) {
+      const pairs = flow[1].matchAll(
+        /([A-Za-z_]+)[ \t]*:[ \t]*("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^,}]*)/g,
+      );
+      const found = [...pairs].find((p) => p[1] === "status");
+      push(found ? found[2] : "unreadable");
+      continue;
     }
+    const m = line.match(/^[ \t]+status[ \t]*:[ \t]*(.+)$/);
+    if (m) push(m[1]);
   }
   return out;
 }

@@ -14,14 +14,16 @@ top_issues:
     finding: 'The owner-decision refusal compares with the last commit that wrote gate N, and the halt step does not require one commit, so a split halt commit reads as changed (origin: code-review, reproduced by QA)'
     suggested_action: 'Require one commit for everything the cycle wrote in the halt step'
     suggested_owner: dev
-    status: open
+    status: closed
+    fixed_date: '2026-12-30'
   - id: 'QA-381-2'
     severity: medium
     file: 'shared/resources/develop-pipeline-resume-contract.md'
     finding: 'The resume refusal is a fenced block that decides on repository state and no probe form can set up a repository for it'
     suggested_action: 'Move the check into a script, cover it in the wiring test and probe it with shell-argv and a fixture setup'
     suggested_owner: dev
-    status: open
+    status: closed
+    fixed_date: '2026-12-30'
 
 waiver:
   active: false

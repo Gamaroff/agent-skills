@@ -4,7 +4,7 @@
 **Bug ID**: TASK-381-BUG-2
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-30
 
@@ -53,3 +53,4 @@ gate itself. Exit 0 re-enters; 1 and 2 refuse. The `shell-argv:` form reaches it
 | --- | --- | --- | --- |
 | 2026-12-30 | New | qa-task | Found in QA cycle 1 |
 | 2026-12-30 | Ready for QA | qa-fix | Extracted to a script |
+| 2026-12-30 | Closed | qa-task | Verified in QA cycle 2: probe engages |
