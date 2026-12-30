@@ -357,24 +357,24 @@ None.
 
 ## QA Testing Results
 
-**QA Status**: CONCERNS
+**QA Status**: PASS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-30
-**Quality Score**: 90/100
-**Gate Decision**: CONCERNS
+**Quality Score**: 100/100
+**Gate Decision**: PASS
 
 ### QA Report
-- **Full Report**: [task.381.qa.3.qa-loop-escalates-designs-and-owner-only-entries.md](./task.381.qa.3.qa-loop-escalates-designs-and-owner-only-entries.md)
-- **Gate File**: [task.381.gate.3.qa-loop-escalates-designs-and-owner-only-entries.yml](./task.381.gate.3.qa-loop-escalates-designs-and-owner-only-entries.yml)
+- **Full Report**: [task.381.qa.4.qa-loop-escalates-designs-and-owner-only-entries.md](./task.381.qa.4.qa-loop-escalates-designs-and-owner-only-entries.md)
+- **Gate File**: [task.381.gate.4.qa-loop-escalates-designs-and-owner-only-entries.yml](./task.381.gate.4.qa-loop-escalates-designs-and-owner-only-entries.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 10,268 pass, 0 fail, 3 skipped
+- **Tests Executed**: 10,269 pass, 0 fail, 3 skipped
 - **Phases Verified**: 5/5
 - **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-Cycle 2's three findings are fixed. New: the 5b step names the wrong source for the owner's move (QA-381-6), and a nested flow map reads as not PASS (QA-381-7).
+All findings from cycles 1–3 are closed. One follow-up: the `top_issues` reader, unchanged here, stops at a column-0 comment.
 
 ## Change Log
 
@@ -392,6 +392,7 @@ Cycle 2's three findings are fixed. New: the 5b step names the wrong source for 
 | 2026-12-30 |         | QA findings fixed, 1 iteration: flow-style NFR statuses read; a logged design decision goes with every 5b entry; the design-check warning names its cause | qa-fix |
 | 2026-12-30 |         | QA gate CONCERNS (90/100) — 2 findings | qa-task |
 | 2026-12-30 |         | QA findings fixed, 1 iteration: the 5b step takes the design move from the logged line; a nested flow map is not an NFR entry | qa-fix |
+| 2026-12-30 |         | QA gate PASS (100/100) — 0 findings | qa-task |
 
 <!-- change-log-end -->
 

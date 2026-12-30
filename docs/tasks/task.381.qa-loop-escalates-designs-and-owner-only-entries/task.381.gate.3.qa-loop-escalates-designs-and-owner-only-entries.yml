@@ -14,14 +14,16 @@ top_issues:
     finding: 'Invoke qa-fix says to take the move from the Issues Log entry, which records only a recommendation (origin: code-review, confirmed by QA against the entry template)'
     suggested_action: 'Take the move from the printed Design decision line, and only the mechanism and alternative from the entry'
     suggested_owner: dev
-    status: open
+    status: closed
+    fixed_date: '2026-12-30'
   - id: 'QA-381-7'
     severity: low
     file: 'shared/resources/qa-diminishing-returns.js'
     finding: 'A flow map nested under a block-style NFR entry adds unreadable, so an all-PASS gate reads as not PASS (origin: code-review, reproduced by QA)'
     suggested_action: 'Apply the flow-map branch only at the indent of the NFR entries, with a PASS control'
     suggested_owner: dev
-    status: open
+    status: closed
+    fixed_date: '2026-12-30'
 
 waiver:
   active: false
