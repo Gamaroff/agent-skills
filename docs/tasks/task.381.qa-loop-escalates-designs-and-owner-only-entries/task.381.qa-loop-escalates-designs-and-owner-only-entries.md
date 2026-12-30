@@ -5,7 +5,7 @@ type: task
 description: "The develop-task / develop-story QA loop halts for the owner when a gate's only open entries are owner-only or when one mechanism draws HIGH findings on two consecutive gates, offers the loop-limit residual acceptance only where its writer accepts the gate, and makes sure each cycle's qa-gate tracker comment was posted."
 tags: [develop-task, develop-story, qa-loop, observation]
 category: other
-status: ready-for-development
+status: ready-for-review
 priority: Medium
 created: 2026-12-15
 updated: 2026-12-30
@@ -111,7 +111,7 @@ The test fixtures, not this prose, hold the outcome.
 **One owner-decision halt with two triggers**, evaluated in Outcome branching **after** the Convergence check and the route classifier, and **before** the budget test. It is a resolution of the two arms that road to 5b, not a new arm, so the five-arm exhaustiveness held by `pr-review-loop-parity.test.mjs` is unchanged. It runs only on a 5a entry. A 5c `REQUEST CHANGES` re-entry skips it, as the narrowing offer does.
 
 1. **Owner-only queue (obs #253).** New pure function `classifyOwnerOnly(gateContent)` in `qa-diminishing-returns.js`. It returns `owner-only` when (a) at least one entry is open, (b) every open entry's `suggested_owner` is `po` or `sm`, and (c) no `nfr_validation.*.status` reads other than PASS (via `readNfrStatuses`, `:342`). Otherwise it returns `has-dev-entry`, `no-open-entry`, `nfr-not-pass` or `gate-unreadable`. It never throws. A missing `suggested_owner` counts as `dev`. On `owner-only`: write `**Action**: Halting — owner decision required`, run `set-qa-phase.sh 5a`, commit gate N and QA report N, then `--halt --reason owner-decision`. The resume table's new row re-enters at **5a**. Phase 0b refuses that re-entry (re-surfacing the halt) when nothing changed since the halt. The base is **the commit that last wrote gate N**, not the gate's `head:`: the halt itself commits gate N, QA report N and the task document's QA section after `head:`, so a comparison from `head:` never reads "unchanged" (task.371 gate 3: `git diff --stat 2396728a dbd5a6bc` lists those three files). So the halt commits everything the cycle wrote in the work item's directory except the implementation report, and the refusal compares the **working tree** (an uncommitted owner edit counts) against that commit: `G=$(git log -1 --format=%H -- "$GATE_N"); git diff --quiet "$G" -- . ':(exclude){doc-directory}/*.implementation.*'`. Exit 0 refuses, exit 1 re-enters, and an empty `G` or any other exit is "could not look": surface it and do not re-enter. An untracked new file is not seen; the halt message says to commit the change.
-2. **Design decision (obs #206, #228).** `repeat-subject.mjs` gains `--severity high`, which filters both gates' entries to `severity: high` before the subject comparison (the default is unchanged, so `qa-fix` Step 2.6 reads as before). From cycle 2, run it over gate N, gate N-1 and cycle N-1's qa-fix commit. That commit is looked up on this branch and by this work item's own subject (`git log -1 --format=%H -F --grep="fix(task.{id}): qa-fix cycle {N-1} " {base}..HEAD`, `fix(story.{P}.{E}.{S})` for a story): a bare `qa-fix cycle {N-1}` also matches another work item's commit, and cycle 1 matches cycle 10. No commit found is "could not look". A non-empty `subjects` list halts **unless** the subject is already on its third strike (the third-strike rule then governs) or the report's Decisions Log already holds `Design decision: {file}` from an earlier owner answer. On a halt, write `**Action**: Halting — design decision required`, an Issues Log entry naming the mechanism (from the two `finding:` texts), the edge case each gate found, and a simpler alternative, then `--halt --reason design-decision` at `qa_phase: 5b`. On resume, Phase 0b asks the owner **keep** (patch allowed, and the third-strike rule still binds), **replace** with the named alternative, or **waive**. It logs `Design decision: {file} — {keep|replace|waive} by {owner}` and re-enters at **5b**, passing the chosen move's text to qa-fix as `Approved option: {text, verbatim}`, the form the loop already uses for a named option (task.375; qa-fix Step 2a). For **replace**, the text says the named mechanism may not be patched. The pre-strike paragraph at `:1043` is **replaced** by this trigger: its input (HIGH in one file on two cycles, with the fix touching it) is a subset of the new trigger's. Its "pipeline-created file → delete or replace" advice becomes the escalation entry's recommended answer for such a file.
+2. **Design decision (obs #206, #228).** `repeat-subject.mjs` gains `--severity high`, which filters both gates' entries to `severity: high` before the subject comparison (the default is unchanged, so `qa-fix` Step 2.6 reads as before). From cycle 2, run it over gate N, gate N-1 and cycle N-1's qa-fix commit. Those commits are looked up on this branch and by this work item's own subject, anchored at both ends (`git log -E --grep="^fix\(task\.{id}\): qa-fix cycle {N-1}( |$)" origin/{base}..HEAD`, `fix(story.{P}.{E}.{S})` for a story): a bare `qa-fix cycle {N-1}` also matches another work item's commit, cycle 1 matches cycle 10, and a subject may end at the number. No commit found is "could not look". A non-empty `subjects` list halts **unless** the subject is already on its third strike (the third-strike rule then governs) or the report's Decisions Log already holds `Design decision: {file}` from an earlier owner answer. On a halt, write `**Action**: Halting — design decision required`, an Issues Log entry naming the mechanism (from the two `finding:` texts), the edge case each gate found, and a simpler alternative, then `--halt --reason design-decision` at `qa_phase: 5b`. On resume, Phase 0b asks the owner **keep** (patch allowed, and the third-strike rule still binds), **replace** with the named alternative, or **waive**. It logs `Design decision: {file} — {keep|replace|waive} by {owner}` and re-enters at **5b**, passing the chosen move's text to qa-fix as `Approved option: {text, verbatim}`, the form the loop already uses for a named option (task.375; qa-fix Step 2a). For **replace**, the text says the named mechanism may not be patched. The pre-strike paragraph at `:1043` is **replaced** by this trigger: its input (HIGH in one file on two cycles, with the fix touching it) is a subset of the new trigger's. Its "pipeline-created file → delete or replace" advice becomes the escalation entry's recommended answer for such a file.
 3. **At the budget.** When `N == QA_MAX_CYCLES`, the budget test fires first, as today. The loop-limit escalation entry then names any owner-only entries and any HIGH repeat subject under a new `**Owner decisions pending**` line. This keeps every loop-limit decision the tests hold.
 
 **Residual acceptance (obs #209).** `accept-qa-residual.js` gains `--check`: it runs the same plan (`planGateEdit` and `planReportEdit`) and writes nothing. It prints `acceptable` (exit 0), `already` (exit 0) or the refusal the real call would print (exit 1). Phase 0b runs it and offers "Accept the residual" only on exit 0. HALT option 2's text says the option applies to a non-FAIL gate (CONCERNS, or PASS with open entries). It also says a FAIL gate's owner chooses between a grant (option 4), fixing by hand (option 1), or leaving the PR open behind a follow-up task.
@@ -181,38 +181,38 @@ None to an API. The pipeline changes behaviour in three places that a consumer m
 
 ### Phase 1: Residual acceptance offered only where it is accepted (obs #209) — Low risk
 
-- [ ] `accept-qa-residual.js`: add a `check` option to `acceptResidual` that returns `acceptable` (or `already`) after both plans pass, before any `writeAtomic`. Add a CLI `--check` that makes `--approved-by` and `--reason` optional.
-- [ ] `accept-qa-residual.sh`: pass `--check` through. Under `--check` it writes no lock.
-- [ ] Phase 0b in `skills/develop-task/SKILL.md`, `skills/develop-story/SKILL.md` and resume contract step 3b: run `--check` first, and offer "Accept the residual" only on exit 0. On `fail-gate`, say why, and list the FAIL choices.
-- [ ] HALT option 2 in both templates (`develop-pipeline-step-5-6-qa-loop.md:2263`, `:2288`): "(loop limit, non-FAIL gate only)", plus one line naming a FAIL gate's choices.
+- [x] `accept-qa-residual.js`: add a `check` option to `acceptResidual` that returns `acceptable` (or `already`) after both plans pass, before any `writeAtomic`. Add a CLI `--check` that makes `--approved-by` and `--reason` optional.
+- [x] `accept-qa-residual.sh`: pass `--check` through. Under `--check` it writes no lock.
+- [x] Phase 0b in `skills/develop-task/SKILL.md`, `skills/develop-story/SKILL.md` and resume contract step 3b: run `--check` first, and offer "Accept the residual" only on exit 0. On `fail-gate`, say why, and list the FAIL choices.
+- [x] HALT option 2 in both templates (`develop-pipeline-step-5-6-qa-loop.md:2263`, `:2288`): "(loop limit, non-FAIL gate only)", plus one line naming a FAIL gate's choices.
 
 ### Phase 2: Owner-only queue halts at 5a (obs #253) — Medium risk
 
-- [ ] `qa-diminishing-returns.js`: `KEY_RE` and the entry shape read `suggested_owner` (case-insensitive). Add `classifyOwnerOnly(gateContent)` with the five reasons listed in § 3, and export it.
-- [ ] `qa-task` Step 5 and `qa-story` (the criteria-drift paragraph): the drift entry carries `suggested_owner: po`.
-- [ ] Outcome branching: an owner-decision block after the route classifier and before the budget test (only when `N < QA_MAX_CYCLES`, and only on a 5a entry). On `owner-only`: write the Action and PR Review rows, run `set-qa-phase.sh 5a`, commit gate and report (path 2's shape), push held, `--halt --reason owner-decision`, and print the HALT message listing each entry's `suggested_action`.
-- [ ] Add the Action value `Halting — owner decision required` to the closed set at `:429-430`.
-- [ ] Resume contract: a `Halting —` precedence sentence and a row for each new value. Phase 0b re-entry for `owner-decision` at 5a, refused while the working tree matches the commit that last wrote gate N, the implementation report excluded (§ 3, item 1). The refusal is a fenced block in the resume contract that a test extracts and runs.
+- [x] `qa-diminishing-returns.js`: `KEY_RE` and the entry shape read `suggested_owner` (case-insensitive). Add `classifyOwnerOnly(gateContent)` with the five reasons listed in § 3, and export it.
+- [x] `qa-task` Step 5 and `qa-story` (the criteria-drift paragraph): the drift entry carries `suggested_owner: po`.
+- [x] Outcome branching: an owner-decision block after the route classifier and before the budget test (only when `N < QA_MAX_CYCLES`, and only on a 5a entry). On `owner-only`: write the Action and PR Review rows, run `set-qa-phase.sh 5a`, commit gate and report (path 2's shape), push held, `--halt --reason owner-decision`, and print the HALT message listing each entry's `suggested_action`.
+- [x] Add the Action value `Halting — owner decision required` to the closed set at `:429-430`.
+- [x] Resume contract: a `Halting —` precedence sentence and a row for each new value. Phase 0b re-entry for `owner-decision` at 5a, refused while the working tree matches the commit that last wrote gate N, the implementation report excluded (§ 3, item 1). The refusal is a fenced block in the resume contract that a test extracts and runs.
 
 ### Phase 3: Two strikes on one mechanism halt for a design decision (obs #206, #228) — Medium risk
 
-- [ ] `repeat-subject.mjs`: `gateFiles(text, { openOnly, severity })` reads `severity:`. `repeatSubjects` and the CLI take `--severity high`. The default is unchanged.
-- [ ] Owner-decision block, design trigger: cycle ≥ 2, run `repeat-subject.mjs --severity high --fix-commit <cycle N-1 qa-fix commit>`, and skip subjects on a third strike or with a logged `Design decision: {file}`. A non-zero exit is logged as "could not look", never read as no subjects.
-- [ ] On a halt: an Issues Log entry (mechanism, edge case per gate, simpler alternative), the Action `Halting — design decision required`, and `--halt --reason design-decision` at `qa_phase: 5b`.
-- [ ] Phase 0b: keep / replace / waive prompt, the Decisions Log line, re-entry at 5b, and the move's text passed to qa-fix as `Approved option:`.
-- [ ] Replace the pre-strike paragraph (`:1043`) with a pointer to the design trigger, keeping its pipeline-created-file advice as the recommended answer.
-- [ ] Loop-limit templates: add a `**Owner decisions pending**` line (owner-only entries and HIGH repeat subjects, or "none").
+- [x] `repeat-subject.mjs`: `gateFiles(text, { openOnly, severity })` reads `severity:`. `repeatSubjects` and the CLI take `--severity high`. The default is unchanged.
+- [x] Owner-decision block, design trigger: cycle ≥ 2, run `repeat-subject.mjs --severity high --fix-commit <cycle N-1 qa-fix commit>`, and skip subjects on a third strike or with a logged `Design decision: {file}`. A non-zero exit is logged as "could not look", never read as no subjects.
+- [x] On a halt: an Issues Log entry (mechanism, edge case per gate, simpler alternative), the Action `Halting — design decision required`, and `--halt --reason design-decision` at `qa_phase: 5b`.
+- [x] Phase 0b: keep / replace / waive prompt, the Decisions Log line, re-entry at 5b, and the move's text passed to qa-fix as `Approved option:`.
+- [x] Replace the pre-strike paragraph (`:1043`) with a pointer to the design trigger, keeping its pipeline-created-file advice as the recommended answer.
+- [x] Loop-limit templates: add a `**Owner decisions pending**` line (owner-only entries and HIGH repeat subjects, or "none").
 
 ### Phase 4: Post-if-missing qa-gate comment (obs #200) — Low risk
 
-- [ ] After 5a reads gate N, when `TRACKER_ISSUE` is set: write the body with the file tool to `.claude/state/qa-gate-ensure-body.md`, read `open_count` via `gate-open-count.js` and `blocking_count` from the gate, and make one `tracker-comment.js --stage "qa-gate-${N}"` call with `verdict`, `blocking_count` and `open_count`. Branch on `reason` (`already`, `posted`, `unverifiable`, other).
-- [ ] Rewrite `:558-566` to say the skill posts and the loop makes sure, and why that is not task.121's race.
+- [x] After 5a reads gate N, when `TRACKER_ISSUE` is set: write the body with the file tool to `.claude/state/qa-gate-ensure-body.md`, read `open_count` via `gate-open-count.js` and `blocking_count` from the gate, and make one `tracker-comment.js --stage "qa-gate-${N}"` call with `verdict`, `blocking_count` and `open_count`. Branch on `reason` (`already`, `posted`, `unverifiable`, other).
+- [x] Rewrite `:558-566` to say the skill posts and the loop makes sure, and why that is not task.121's race.
 
 ### Phase 5: Tests, bundle and docs — Low risk
 
-- [ ] Unit tests for each engine change, a wiring test for the step-doc blocks, and parity-test updates (see § 8).
-- [ ] `npm run bundle` (it brings `repeat-subject.mjs` and `gate-open-count.js` into `develop-task` and `develop-story`), `npm run bundle:check`, and the CHANGELOG entry.
-- [ ] Doc sweep: grep for every restatement of HALT option 2, the pre-strike shape and "orchestrator posts nothing" (`git grep -n 'pre-strike\|loop limit only\|posts nothing to the tracker'`) and update each one, or name it as out of scope.
+- [x] Unit tests for each engine change, a wiring test for the step-doc blocks, and parity-test updates (see § 8).
+- [x] `npm run bundle` (it brings `repeat-subject.mjs` and `gate-open-count.js` into `develop-task` and `develop-story`), `npm run bundle:check`, and the CHANGELOG entry.
+- [x] Doc sweep: grep for every restatement of HALT option 2, the pre-strike shape and "orchestrator posts nothing" (`git grep -n 'pre-strike\|loop limit only\|posts nothing to the tracker'`) and update each one, or name it as out of scope.
 
 ---
 
@@ -364,6 +364,7 @@ None.
 | 2026-12-15 | 1.0     | Initial draft — cut from observations #200, #206, #209, #228, #253 | create-task |
 | 2026-12-30 | 1.1     | Review passed (8/10): resume refusal re-based on the gate's commit, fix-commit lookup scoped, `Approved option:` form, resume states, test and lint criteria | review-task |
 | 2026-12-30 |         | Status → ready-for-development | review-task |
+| 2026-12-30 |         | Implemented: owner-decision and design-decision halts, `--severity`, `--check`, gate-comment check. Status → ready-for-review | develop |
 
 <!-- change-log-end -->
 
@@ -371,23 +372,68 @@ None.
 
 ### Phase 1: Residual acceptance offered only where it is accepted
 
-- [ ] Not started
+- [x] Complete
 
 ### Phase 2: Owner-only queue halts at 5a
 
-- [ ] Not started
+- [x] Complete
 
 ### Phase 3: Two strikes on one mechanism halt for a design decision
 
-- [ ] Not started
+- [x] Complete
 
 ### Phase 4: Post-if-missing qa-gate comment
 
-- [ ] Not started
+- [x] Complete
 
 ### Phase 5: Tests, bundle and docs
 
-- [ ] Not started
+- [x] Complete
+
+---
+
+## Implementation Summary
+
+**Completion Date**: 2026-12-30
+
+All five phases are in. Four points differ from the plan:
+
+- **Waive** stamps the one gate entry `status: waived` and leaves the gate token alone; when nothing is left open the run re-enters at 5a, not 5b, because there is nothing to fix (pre-PR review).
+- The fix-commit lookup is an anchored regex, not the plan's `-F` string with a trailing space, which misses a subject that ends at the cycle number (§ 3, item 2).
+- § 7 names four fixtures. Two are files (`owner-only-t371-gate-3.yml`, `owner-mixed-t371-gate-2.yml`); the missing-owner and NFR cases are inline in the unit tests.
+- `package.json` gained the new wiring test in `test:docs:suite`, because it reads gate files under `docs/`.
+
+## Testing Results
+
+| Check | Result |
+| --- | --- |
+| `npm run test:remote -- --run ci` (every lane, after the pre-PR review fixes) | 10,262 tests: 10,259 pass, 0 fail, 3 skipped; `eval:all`, `validate:all`, `check:generated`, `bundle:check`, ShellCheck clean. An earlier `ci:fast` run had 2 failures, both in the new test file, since fixed |
+| `npm run lint:secrets` | clean (run locally; the LAN container has no gitleaks) |
+| `bash shared/resources/accept-qa-residual.test.sh` | 12 passed, 0 failed |
+| `npm run bundle:check` | 130 skills, 0 problems |
+| `npm run lint:shell` | clean |
+| `npm run validate` | pass: `develop-task`, `develop-story`, `qa-task`, `qa-story` |
+
+**Mutations**, each red then reverted:
+
+| Mutation | Red test |
+| --- | --- |
+| Owner-only branch removed | `owner-only queue: the loop halts for the owner` |
+| `suggested_owner` dropped from `KEY_RE` | `classifyOwnerOnly: task.371 gate 3 is owner-only, gate 2 is not` |
+| `--severity` made a no-op | `--severity high: a HIGH that was MEDIUM on either gate is not two strikes` |
+| `--check` writes | `--check: a CONCERNS gate with open entries → acceptable, no byte changed` |
+| Logged `Design decision` ignored | `control: a logged Design decision for the file suppresses the second halt` |
+| Fix-commit grep unscoped | `a cycle-10 fix commit is not cycle 1's` |
+| Gate comment posted under `qa-gate` without the cycle | the three `gate comment: one call` cases |
+| Refusal compares `HEAD`, not the working tree | `resume: an uncommitted owner change re-enters` |
+| Refusal counts the implementation report | `resume: nothing changed since the halt is refused` |
+| Acceptance offered without the check | `acceptance is offered on a CONCERNS gate and not on a FAIL gate` |
+
+## Deferred Work
+
+- `develop-bug`'s verify loop (out of scope, § 4).
+- `qa-fix` Step 2.6 finds the previous fix commit with an unscoped grep (observation #292).
+- The three open questions in Notes.
 
 ---
 
