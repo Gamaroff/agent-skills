@@ -350,6 +350,7 @@ function readNfrStatuses(gateContent) {
   if (typeof gateContent !== "string") return null;
   const lines = splitLines(gateContent);
   let inBlock = false;
+  let entryIndent = null;
   const out = [];
   const push = (raw) => {
     const v = scalarValue(raw).toLowerCase();
@@ -367,13 +368,16 @@ function readNfrStatuses(gateContent) {
       }
       continue;
     }
-    if (line.trim() === "") continue;
+    // A comment is skipped, so it can neither end the block nor set the indent.
+    if (line.trim() === "" || line.trim().startsWith("#")) continue;
     if (indentOf(line) === 0) break;
+    // The first line of the block sets the indent of the NFR entries.
+    if (entryIndent === null) entryIndent = indentOf(line);
     // `security: { status: FAIL, notes: "" }`, the flow style of the gate
     // template. A quoted value is consumed whole, so a `status:` inside notes
-    // is not an entry's status.
+    // is not an entry's status. A flow map nested deeper is not an entry.
     const flow = line.match(/^[ \t]+[A-Za-z_-]+[ \t]*:[ \t]*\{(.*)$/);
-    if (flow) {
+    if (flow && indentOf(line) === entryIndent) {
       const pairs = flow[1].matchAll(
         /([A-Za-z_]+)[ \t]*:[ \t]*("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^,}]*)/g,
       );

@@ -690,6 +690,22 @@ test("classifyOwnerOnly: a flow-style PASS stays owner-only, whatever its notes 
   );
 });
 
+test("readNfrStatuses: a flow map nested under a block entry is not an entry", () => {
+  assert.deepEqual(
+    readNfrStatuses(
+      "nfr_validation:\n  security:\n    status: PASS\n    detail: { tests: 3 }\n",
+    ),
+    ["pass"],
+  );
+  // A deeper comment first must not move the entry indent and hide a FAIL.
+  assert.deepEqual(
+    readNfrStatuses(
+      "nfr_validation:\n      # deeper note\n# column note\n  security: { status: FAIL }\n",
+    ),
+    ["fail"],
+  );
+});
+
 test("classifyOwnerOnly: an NFR entry with no readable status is not a PASS", () => {
   assert.equal(
     classifyOwnerOnly(flowNfrGate("  security: { notes: 'x' }")).reason,

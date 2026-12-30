@@ -14,21 +14,24 @@ top_issues:
     finding: 'readNfrStatuses reads only block-style status lines, so a flow-style NFR FAIL classifies as owner-only (origin: code-review, reproduced by QA)'
     suggested_action: 'Read the status inside a flow map as well, and test the block and flow pair'
     suggested_owner: dev
-    status: open
+    status: closed
+    fixed_date: '2026-12-30'
   - id: 'QA-381-4'
     severity: medium
     file: 'shared/resources/develop-pipeline-resume-contract.md'
     finding: 'A keep or replace resume interrupted during 5b resumes by the ordinary row and never passes the logged design decision to qa-fix (origin: code-review)'
     suggested_action: 'At every 5b entry, look up a Design decision line for the gate subjects and pass it as the approved option'
     suggested_owner: dev
-    status: open
+    status: closed
+    fixed_date: '2026-12-30'
   - id: 'QA-381-5'
     severity: low
     file: 'shared/resources/develop-pipeline-step-5-6-qa-loop.md'
     finding: 'The design check prints one could-not-look warning for both an unreadable history and a cycle that ran no fix (origin: code-review)'
     suggested_action: 'Say which of the two happened'
     suggested_owner: dev
-    status: open
+    status: closed
+    fixed_date: '2026-12-30'
 
 waiver:
   active: false

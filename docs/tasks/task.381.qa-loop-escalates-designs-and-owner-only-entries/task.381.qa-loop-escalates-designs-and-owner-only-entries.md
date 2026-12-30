@@ -360,21 +360,21 @@ None.
 **QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-30
-**Quality Score**: 85/100
+**Quality Score**: 90/100
 **Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.381.qa.2.qa-loop-escalates-designs-and-owner-only-entries.md](./task.381.qa.2.qa-loop-escalates-designs-and-owner-only-entries.md)
-- **Gate File**: [task.381.gate.2.qa-loop-escalates-designs-and-owner-only-entries.yml](./task.381.gate.2.qa-loop-escalates-designs-and-owner-only-entries.yml)
+- **Full Report**: [task.381.qa.3.qa-loop-escalates-designs-and-owner-only-entries.md](./task.381.qa.3.qa-loop-escalates-designs-and-owner-only-entries.md)
+- **Gate File**: [task.381.gate.3.qa-loop-escalates-designs-and-owner-only-entries.yml](./task.381.gate.3.qa-loop-escalates-designs-and-owner-only-entries.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 10,265 (10,262 pass, 0 fail, 3 skipped)
+- **Tests Executed**: 10,268 pass, 0 fail, 3 skipped
 - **Phases Verified**: 5/5
 - **Critical Issues**: 0
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
-Cycle 1's two findings are fixed. New: a flow-style NFR FAIL halts for the owner (QA-381-3), an interrupted design resume loses the answer (QA-381-4), and one warning names the wrong cause (QA-381-5).
+Cycle 2's three findings are fixed. New: the 5b step names the wrong source for the owner's move (QA-381-6), and a nested flow map reads as not PASS (QA-381-7).
 
 ## Change Log
 
@@ -390,6 +390,8 @@ Cycle 1's two findings are fixed. New: a flow-style NFR FAIL halts for the owner
 | 2026-12-30 |         | QA findings fixed, 1 iteration: halt commits once; resume check extracted to `owner-change-since-gate.sh` | qa-fix |
 | 2026-12-30 |         | QA gate CONCERNS (85/100) — 3 findings | qa-task |
 | 2026-12-30 |         | QA findings fixed, 1 iteration: flow-style NFR statuses read; a logged design decision goes with every 5b entry; the design-check warning names its cause | qa-fix |
+| 2026-12-30 |         | QA gate CONCERNS (90/100) — 2 findings | qa-task |
+| 2026-12-30 |         | QA findings fixed, 1 iteration: the 5b step takes the design move from the logged line; a nested flow map is not an NFR entry | qa-fix |
 
 <!-- change-log-end -->
 

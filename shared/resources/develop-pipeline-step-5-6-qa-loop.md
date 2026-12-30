@@ -1181,12 +1181,14 @@ case "$REPORT" in ''|*'{'*) echo "design decisions: could not look (report not s
 grep -F -- 'Design decision: ' "$REPORT" || echo "design decisions: none"
 ```
 
-For each printed line whose `{file}` an entry of gate `N` names, take the move and the alternative
-from that file's `### Design Decision Required` entry in the Issues Log and add to the invocation:
+For each printed line whose `{file}` an entry of gate `N` names, take the move **from that line**,
+never from a recommendation, and the mechanism and alternative from that file's
+`### Design Decision Required` entry in the Issues Log. Then add to the invocation:
 
 - **keep** → `Approved option: keep and patch {file}` — the third-strike rule still binds.
 - **replace** → `Approved option: replace {mechanism} with {alternative}. You may NOT patch {mechanism}.`
-- **waive** → tell `/qa-fix` that the waived entry is not to be changed.
+- **waive** → tell `/qa-fix` not to change the entry gate `N` marks `status: waived`. A later
+  gate's finding on the same file is a new one and is fixed as usual.
 
 **A qa-fix record is an H4 under its cycle's H3 — never a second H3 and never a suffix on the cycle's
 heading (obs #92).** When this cycle's fix result goes into QA Iteration History, write it as
