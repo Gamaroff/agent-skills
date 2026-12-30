@@ -1,0 +1,329 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "3581a245ed932312ce099c1bc759c458a997d874",
+  "dirty_paths": [
+    "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.implementation.1.test-remote-dropped-connections-and-host-load-initial-run.md",
+    "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.pr-review.2.test-remote-dropped-connections-and-host-load.md",
+    "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.test-remote-dropped-connections-and-host-load.md"
+  ],
+  "document": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.test-remote-dropped-connections-and-host-load.md",
+  "result": {
+    "bytes": 13254,
+    "sha256": "0e820e0876a7c82302f112252420fd6933f24dd520341f69c1b4d85588dd2c04",
+    "verified": true
+  },
+  "scope": {
+    "mode": "scoped",
+    "reason": "prior-record",
+    "rejudged": 6,
+    "carried": 14
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "080d1a22ab6e23721d586cac1b9e91d2e43836c6a4c888e88ffc965469364a88",
+      "status": "PASS",
+      "description": "Busy host exits 75 with host-busy; no lock take, no rsync",
+      "code_citation": "scripts/remote-test/run.sh:358",
+      "test_citation": "tests/test-remote-runner.test.js:1875",
+      "members": [],
+      "non_member_fail": null,
+      "note": null
+    },
+    {
+      "id": "#2",
+      "text_hash": "0ebd310ad5beff9ef2605976b5a9c824458aa0665cb6ca27b715f79d0b2261e3",
+      "status": "PASS",
+      "description": "Red run prints start and end load; green run prints neither",
+      "code_citation": "scripts/remote-test/run.sh:593",
+      "test_citation": "tests/test-remote-runner.test.js:1941",
+      "members": [],
+      "non_member_fail": null,
+      "note": null
+    },
+    {
+      "id": "#3",
+      "text_hash": "471f4580e60d421cfb837cb8f88028d92d660a274c08c85f490e319ae0dca4f1",
+      "status": "PASS",
+      "description": "Silenced ssh client: container gone within heartbeat plus 60 s",
+      "code_citation": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.7.test-remote-dropped-connections-and-host-load.md:83",
+      "test_citation": "NOT_APPLICABLE: measured criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Bound 180 s (heartbeat default 120 at run.sh:63, plus 60). Median 115 s over five runs (114-126 s, table at lines 87-91), load recorded before and after each. Command: run.sh --run ci:fast, then kill -STOP of ssh. Measured on 9c8fa5bed, tree-equivalent to head 3581a245e (finalise-delta docs-only, exit 0). Committed in 3581a245e."
+    },
+    {
+      "id": "#4",
+      "text_hash": "f9ae77fa0bdd7b027eff8e29e427e29dae226f0edc0b2067b7af0b8cda81ec5d",
+      "status": "PASS",
+      "description": "remote-run.sh kills on closed stdin, not on heartbeats; passes status through",
+      "code_citation": "scripts/remote-test/remote-run.sh:86",
+      "test_citation": "tests/test-remote-runner.test.js:2453",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The heartbeats-arriving case and exit status pass-through are at tests/test-remote-runner.test.js:2471."
+    },
+    {
+      "id": "#5",
+      "text_hash": "f2b3782d369838414e4525aedf428d05142f4b71929a9fa6acf2ca046bdccf80",
+      "status": "PASS",
+      "description": "--reclaim removes a dead local run; refuses other host or live pid",
+      "code_citation": "scripts/remote-test/run.sh:267",
+      "test_citation": "tests/test-remote-runner.test.js:2249",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Dead-pid reclaim is tested at :2232; the server-side removal of container then lock at :2331."
+    },
+    {
+      "id": "#6",
+      "text_hash": "03ffd9a136c8fe06c9c479a63444c4bc14b418c935e8af1432782347f36d1d29",
+      "status": "PASS",
+      "description": "Both refusals name --reclaim, else manual commands; stale lock names --unlock",
+      "code_citation": "scripts/remote-test/run.sh:383",
+      "test_citation": "tests/test-remote-runner.test.js:2284",
+      "members": [
+        {
+          "member": "container refusal",
+          "evidence": "tests/test-remote-runner.test.js:2284",
+          "status": "PASS"
+        },
+        {
+          "member": "lock refusal",
+          "evidence": "tests/test-remote-runner.test.js:2302",
+          "status": "PASS"
+        },
+        {
+          "member": "stale-lock refusal",
+          "evidence": "tests/test-remote-runner.test.js:868",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Amendment approved by Lorien Gamaroff (criteria-drift). Two other refusal messages are listed under advisories."
+    },
+    {
+      "id": "#7",
+      "text_hash": "fb44a2da041e7ab59f703a38d727c9fcbc31021f3aa97ad02a926ed577b53b8e",
+      "status": "PASS",
+      "description": "SEC-1 and SEC-1b pass 20/20 under load; fail on a surviving child",
+      "code_citation": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.6.test-remote-dropped-connections-and-host-load.md:98",
+      "test_citation": "NOT_APPLICABLE: measured criterion",
+      "members": [
+        {
+          "member": "SEC-1",
+          "evidence": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.6.test-remote-dropped-connections-and-host-load.md:124",
+          "status": "PASS"
+        },
+        {
+          "member": "SEC-1b",
+          "evidence": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.6.test-remote-dropped-connections-and-host-load.md:125",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Bound 20/20 at 2x cores or more: 20 pass at loads 16.09-20.34 on 8 cores (node --test --test-name-pattern=SEC-1 beside 40 yes processes, line 98). Mutation results are at lines 124-125."
+    },
+    {
+      "id": "#8",
+      "text_hash": "c781b9572b461171408a732ad664a9ad1905dd7fc90c078613c2f99248db7006",
+      "status": "PASS",
+      "description": "push-held not reproducible; guard unchanged; attempts and loads recorded",
+      "code_citation": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.1.test-remote-dropped-connections-and-host-load.md:96",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "QA 1 line 96 records 20/20 at load 13.6-21.1 and 20/20 at 3.8-35.2; QA 2 line 96 records the one-core run at load 101.7. Neither push-held.sh nor push-policy.test.mjs is in the diff. Amendment approved."
+    },
+    {
+      "id": "#9",
+      "text_hash": "23154cc1e4944b408a1825dfc2357fdc08d99cfd4fa45b3127e9cccf6401b38c",
+      "status": "PASS",
+      "description": "One observation per cleared red, none if open; unresolved workspace recorded",
+      "code_citation": "skills/finalise/SKILL.md:1796",
+      "test_citation": "evals/shared/tests/finalise-cleared-red-observation.test.mjs:87",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The same file also covers a second failing file and a refused workspace."
+    },
+    {
+      "id": "#10",
+      "text_hash": "caaf06ba00dc0b04fd39ce6b186d3d6763c89eb045f6439b010dd3da716a3df1",
+      "status": "PASS",
+      "description": "Idle host adds no more than 5 s before sync",
+      "code_citation": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.7.test-remote-dropped-connections-and-host-load.md:93",
+      "test_citation": "NOT_APPLICABLE: measured criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Bound 5 s; added 0.33 s (medians 2.06 s on develop, 2.39 s on the branch, five interleaved pairs, lines 97-101). Measured on 9c8fa5bed, tree-equivalent to head. One load sample per pair; 1-minute 1.51-1.70 on 8 cores, 5-minute 5.10-5.41. QA 7 does not restate the script; the committed command (run.sh --run ci:fast timed to its first rsync, stand-in rsync) is at qa.4 lines 110-112."
+    },
+    {
+      "id": "#11",
+      "text_hash": "6d6095385dec69ef7d06c519586deb834bbfdd818e26054632e414920cf1aa81",
+      "status": "PASS",
+      "description": "Five consecutive ci:fast runs keep the same status with watchdog",
+      "code_citation": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.6.test-remote-dropped-connections-and-host-load.md:100",
+      "test_citation": "NOT_APPLICABLE: measured criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Five runs of npm run test:remote -- --timeout-min 60 --run ci:fast all exit 0 (10222 pass, 0 fail) on 780bc1209. They used a 60-minute limit, not the 30-minute default. The appended evidence note does not relax the bound."
+    },
+    {
+      "id": "#12",
+      "text_hash": "741e202553f0df70df9ba8a41282938c4eaa04c1041f640f8e4ec2aeb2272eb2",
+      "status": "PASS",
+      "description": "SEC-1 and SEC-1b take no longer on an idle laptop",
+      "code_citation": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.7.test-remote-dropped-connections-and-host-load.md:103",
+      "test_citation": "NOT_APPLICABLE: measured criterion",
+      "members": [
+        {
+          "member": "SEC-1",
+          "evidence": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.6.test-remote-dropped-connections-and-host-load.md:101",
+          "status": "PASS"
+        },
+        {
+          "member": "SEC-1b",
+          "evidence": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.6.test-remote-dropped-connections-and-host-load.md:101",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "PASS from merged members (2 counted)"
+    },
+    {
+      "id": "#13",
+      "text_hash": "e4d1e25b19b5f9782d8511abfad2a1085e200f1903635b5dd4845b5526ab5d4e",
+      "status": "PASS",
+      "description": "npm run test:remote (ci:fast) passes",
+      "code_citation": ".github/workflows/test.yml:58",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ 9c8fa5bed42778cc9bb21405aceec532651baec5 — Asks CI for a green test job on the head (format:check and npm test, the two steps of ci:fast).",
+      "ci_reading": "CI reading 1: SUCCESS @ 9c8fa5bed42778cc9bb21405aceec532651baec5"
+    },
+    {
+      "id": "#14",
+      "text_hash": "63695dde633792aca18dc29bdbfecc01a0324784c385fbdc1fbc7b2f81ddb661",
+      "status": "PASS",
+      "description": "npm run lint:shell passes, including remote-run.sh",
+      "code_citation": ".github/workflows/shellcheck.yml:120",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ 9c8fa5bed42778cc9bb21405aceec532651baec5 — Asks CI for a green shellcheck job on the head, the twin of lint:shell; scripts/lint-shell.sh:38 selects tracked *.sh files, which includes remote-run.sh.",
+      "ci_reading": "CI reading 1: SUCCESS @ 9c8fa5bed42778cc9bb21405aceec532651baec5"
+    },
+    {
+      "id": "#15",
+      "text_hash": "67223e4493e5fcfd01a293281be560f530fd9dc15302b2c5e5b6d40ca4a50402",
+      "status": "PASS",
+      "description": "bundle:check has 0 problems and validate skills/finalise passes",
+      "code_citation": ".github/workflows/validate.yml:128",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ 9c8fa5bed42778cc9bb21405aceec532651baec5 — Asks CI for a green validate workflow on the head: bundle_skill.py --check (line 128) and quick_validate.py (line 73).",
+      "ci_reading": "CI reading 1: SUCCESS @ 9c8fa5bed42778cc9bb21405aceec532651baec5"
+    },
+    {
+      "id": "#16",
+      "text_hash": "c8396959f9844e511975e886fa18f8dea6f7c80170387857c1b5767d7b10b89d",
+      "status": "PASS",
+      "description": "load-sensitive-marker test passes; traps list and usage agree",
+      "code_citation": "docs/contributing/traps.md:200",
+      "test_citation": "tests/load-sensitive-marker.test.js:129",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The test is in the npm test lane; its result on this head comes with the CI test job."
+    },
+    {
+      "id": "#17",
+      "text_hash": "bb54a3e5c71995f6a46de32dcebca9a2bda866aff885845e2edf1f676baf7a6e",
+      "status": "PASS",
+      "description": "Each section 8 mutation turns its named test red; recorded",
+      "code_citation": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.6.test-remote-dropped-connections-and-host-load.md:118",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "watcher docker kill deleted",
+          "evidence": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.6.test-remote-dropped-connections-and-host-load.md:118",
+          "status": "PASS"
+        },
+        {
+          "member": "reclaim token re-check removed",
+          "evidence": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.6.test-remote-dropped-connections-and-host-load.md:120",
+          "status": "PASS"
+        },
+        {
+          "member": "--reclaim host comparison dropped",
+          "evidence": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.6.test-remote-dropped-connections-and-host-load.md:121",
+          "status": "PASS"
+        },
+        {
+          "member": "at the threshold treated as below",
+          "evidence": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.6.test-remote-dropped-connections-and-host-load.md:122",
+          "status": "PASS"
+        },
+        {
+          "member": "Phase 5 open-entry check removed",
+          "evidence": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.6.test-remote-dropped-connections-and-host-load.md:123",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": null
+    },
+    {
+      "id": "#18",
+      "text_hash": "5c4d27a7cea7322ecc9d2a2606bf86bee11007daf95b5313b55af7b93c86a900",
+      "status": "PASS",
+      "description": "Guide describes --reclaim, watchdog, threshold, exit 75, troubleshooting",
+      "code_citation": "docs/contributing/testing-remote.md:53",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Line 53 describes the watchdog, 27 and 52 --reclaim, 30 and 68 the threshold and exit 75, and 79-83 the troubleshooting rows."
+    },
+    {
+      "id": "#19",
+      "text_hash": "cc027ab0ebc044b90781eb615ad8fdc47b55374bef46931cd56ce45fe419ab6c",
+      "status": "PASS",
+      "description": "CHANGELOG Unreleased names task 384 and the five observations",
+      "code_citation": "CHANGELOG.md:9",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The entry at lines 9-19 names task 384 and obs #201, #231, #197, #223 and #189."
+    },
+    {
+      "id": "#20",
+      "text_hash": "38e5936ec33d007070ce97122b8f4daece8937df1e25c08179749034b07685b1",
+      "status": "PASS",
+      "description": "traps.md lists push-policy.test.mjs only if it carries the marker",
+      "code_citation": "docs/contributing/traps.md:174",
+      "test_citation": "tests/load-sensitive-marker.test.js:129",
+      "members": [],
+      "non_member_fail": null,
+      "note": "push-policy.test.mjs has no loadSensitive( call and is not listed."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "#12",
+      "note": "The criterion says 0.3-0.4 s each, but SEC-1 takes about 1.06 s on develop and on the branch (qa.7 line 103). Read literally, SEC-1 misses it; the wording needs an approved amendment."
+    },
+    {
+      "ac_id": "#12",
+      "note": "In the retaken figures the SEC-1 median is 1.07 s on the branch against 1.06 s on develop (qa.7 lines 107-111), a 10 ms difference. SEC-1b is 0.19 s against 0.20 s."
+    },
+    {
+      "ac_id": "#6",
+      "note": "The unknown-state lock refusal (scripts/remote-test/run.sh:494-495, as reported by the first pass) names only --unlock: neither --reclaim nor the two manual commands. It was not counted as the criterion's lock refusal because it says it cannot tell whether the lock is held."
+    },
+    {
+      "ac_id": "#6",
+      "note": "The refusal for a container that appears after the lock is taken (scripts/remote-test/run.sh:530 onwards, as reported by the first pass) names only docker rm -f. That run's own lock is released on exit, so this looks correct."
+    }
+  ]
+}

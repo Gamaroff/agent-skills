@@ -38,6 +38,9 @@ const ENGINE_PATH = join(__dirname, "..", "ci-tree-equivalence.js");
 const eng = require(ENGINE_PATH);
 const { REASONS } = eng;
 const CLI_BUDGET = spawnBudget("CI_TREE_EQ");
+// How long a killed check's child gets to disappear. A loaded machine reaps late, and one second was
+// not enough there (obs #197); a child that was never killed outlives any of this (`sleep 30`).
+const DEATH_DEADLINE_MS = Math.min(CLI_BUDGET.timeoutMs, 15_000);
 
 // ── fixtures ──────────────────────────────────────────────────────────────
 
@@ -3637,8 +3640,9 @@ test("SEC-1: a checkCommand that times out leaves no child process running", asy
     assert.match(JSON.parse(r.stdout).detail, /timed out/);
     pid = Number(readFileSync(pidFile, "utf8").trim());
     assert.ok(pid > 1, "the check recorded its child's pid");
-    // the group kill is synchronous; allow one tick for the kernel to reap
-    for (let i = 0; i < 20 && alive(pid); i += 1)
+    // the group kill is synchronous; the kernel reaps when it gets to it
+    const deadline = Date.now() + DEATH_DEADLINE_MS;
+    while (alive(pid) && Date.now() < deadline)
       await new Promise((res) => setTimeout(res, 50));
     assert.equal(
       alive(pid),
@@ -3707,7 +3711,8 @@ for (const signal of ["SIGTERM", "SIGINT"]) {
         sig === signal || (code !== null && code !== 0),
         `the engine must not report success after ${signal} (code ${code}, signal ${sig})`,
       );
-      for (let i = 0; i < 20 && alive(pid); i += 1) await sleep(50);
+      const deadline = Date.now() + DEATH_DEADLINE_MS;
+      while (alive(pid) && Date.now() < deadline) await sleep(50);
       assert.equal(
         alive(pid),
         false,
@@ -3720,6 +3725,57 @@ for (const signal of ["SIGTERM", "SIGINT"]) {
       rmSync(pidFile, { force: true });
       cleanup(dir);
       cleanup(bin);
+    }
+  });
+}
+
+// task.384: the handlers were installed after the spawn, so a signal in between ended the engine by
+// default and the check ran on (SEC-1b failed 2 of 20 runs on a loaded host). The signal is raised
+// here from inside the spawn itself, the earliest moment a group exists: no load, no timing.
+for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"]) {
+  test(`SEC-1c: a ${signal} that arrives while the check is starting still stops its group`, async () => {
+    if (process.platform === "win32") return;
+    const pidFile = join(tmpdir(), `ci-tree-eq-start-${signal}-${process.pid}`);
+    rmSync(pidFile, { force: true });
+    const script = `
+      const cp = require("node:child_process");
+      const real = cp.spawn;
+      cp.spawn = (...args) => {
+        const child = real(...args);
+        require("node:fs").writeFileSync(${JSON.stringify(pidFile)}, String(child.pid));
+        process.kill(process.pid, ${JSON.stringify(signal)});
+        return child;
+      };
+      require(${JSON.stringify(ENGINE_PATH)}).spawnCheck("sh", ["-c", "sleep 30"], { timeout: ${CLI_BUDGET.timeoutMs} });
+    `;
+    const alive = (p) => {
+      try {
+        process.kill(p, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    let pid = 0;
+    try {
+      const r = spawnSync(process.execPath, ["-e", script], {
+        stdio: "ignore",
+        timeout: CLI_BUDGET.timeoutMs,
+      });
+      pid = Number(readFileSync(pidFile, "utf8").trim()) || 0;
+      assert.ok(pid > 1, "the check was started");
+      assert.equal(r.signal, signal, "the engine still ends by the signal");
+      const deadline = Date.now() + DEATH_DEADLINE_MS;
+      while (alive(-pid) && Date.now() < deadline)
+        await new Promise((res) => setTimeout(res, 50));
+      assert.equal(
+        alive(-pid),
+        false,
+        `the check's group must not outlive the engine on ${signal}`,
+      );
+    } finally {
+      if (pid > 1 && alive(-pid)) process.kill(-pid, "SIGKILL");
+      rmSync(pidFile, { force: true });
     }
   });
 }

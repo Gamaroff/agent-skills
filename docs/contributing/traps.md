@@ -200,6 +200,7 @@ The marker is built by `loadSensitive()` in the shared `spawn-budget.mjs` (task 
 - `skills/session-handoff/tests/handoff-verify.test.js`
 - `tests/bundle-missing-source.test.js`
 - `tests/test-clean-checkout.test.js`
+- `tests/test-remote-runner.test.js`
 
 `tests/load-sensitive-marker.test.js` fails when this list and the code disagree, and when a
 wall-clock assertion (`Date.now() - t0 < N`, `elapsed < N`, `ms < …BUDGET_MS`) is added without the marker, or when a

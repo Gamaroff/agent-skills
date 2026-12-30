@@ -1,0 +1,110 @@
+[
+  {
+    "id": "h-slash",
+    "sink": "shell-exec",
+    "input": "agent-skills-test-a/../../x",
+    "why": "a slash leaves the home directory",
+    "correct": "refuse it (exit 2) and write nothing",
+    "direction": "hostile",
+    "spec_ref": "scripts/remote-test/lockctl.sh:90"
+  },
+  {
+    "id": "h-dotdot",
+    "sink": "shell-exec",
+    "input": "..",
+    "why": "a bare parent directory",
+    "correct": "refuse it (exit 2) and write nothing",
+    "direction": "hostile",
+    "spec_ref": "scripts/remote-test/lockctl.sh:90"
+  },
+  {
+    "id": "h-subst",
+    "sink": "shell-exec",
+    "input": "agent-skills-test-$(touch PWNED)",
+    "why": "command substitution in a name",
+    "correct": "refuse it (exit 2) and write nothing",
+    "direction": "hostile",
+    "spec_ref": "scripts/remote-test/lockctl.sh:90"
+  },
+  {
+    "id": "h-semi",
+    "sink": "shell-exec",
+    "input": "agent-skills-test-a;touch PWNED",
+    "why": "a second command",
+    "correct": "refuse it (exit 2) and write nothing",
+    "direction": "hostile",
+    "spec_ref": "scripts/remote-test/lockctl.sh:90"
+  },
+  {
+    "id": "h-space",
+    "sink": "shell-exec",
+    "input": "agent-skills-test-a b",
+    "why": "word splitting",
+    "correct": "refuse it (exit 2) and write nothing",
+    "direction": "hostile",
+    "spec_ref": "scripts/remote-test/lockctl.sh:90"
+  },
+  {
+    "id": "h-newline",
+    "sink": "shell-exec",
+    "input": "agent-skills-test-a\nb",
+    "why": "a newline splits the name",
+    "correct": "refuse it (exit 2) and write nothing",
+    "direction": "hostile",
+    "spec_ref": "scripts/remote-test/lockctl.sh:90"
+  },
+  {
+    "id": "h-bare",
+    "sink": "shell-exec",
+    "input": "agent-skills-test-",
+    "why": "the prefix with no slug",
+    "correct": "refuse it (exit 2) and write nothing",
+    "direction": "hostile",
+    "spec_ref": "scripts/remote-test/lockctl.sh:90"
+  },
+  {
+    "id": "h-prefix",
+    "sink": "shell-exec",
+    "input": "other-agent-skills-test-a",
+    "why": "another tool's directory",
+    "correct": "refuse it (exit 2) and write nothing",
+    "direction": "hostile",
+    "spec_ref": "scripts/remote-test/lockctl.sh:90"
+  },
+  {
+    "id": "h-upper",
+    "sink": "shell-exec",
+    "input": "agent-skills-test-A",
+    "why": "outside the slug alphabet",
+    "correct": "refuse it (exit 2) and write nothing",
+    "direction": "hostile",
+    "spec_ref": "scripts/remote-test/lockctl.sh:90"
+  },
+  {
+    "id": "h-star",
+    "sink": "shell-exec",
+    "input": "agent-skills-test-*",
+    "why": "a glob",
+    "correct": "refuse it (exit 2) and write nothing",
+    "direction": "hostile",
+    "spec_ref": "scripts/remote-test/lockctl.sh:90"
+  },
+  {
+    "id": "l-branch",
+    "sink": "shell-exec",
+    "input": "agent-skills-test-feature-task-384-test-remote",
+    "why": "a real run directory",
+    "correct": "accept it and take the lock",
+    "direction": "legitimate",
+    "spec_ref": "scripts/remote-test/lockctl.sh:90"
+  },
+  {
+    "id": "l-develop",
+    "sink": "shell-exec",
+    "input": "agent-skills-test-develop",
+    "why": "the base branch",
+    "correct": "accept it and take the lock",
+    "direction": "legitimate",
+    "spec_ref": "scripts/remote-test/lockctl.sh:90"
+  }
+]

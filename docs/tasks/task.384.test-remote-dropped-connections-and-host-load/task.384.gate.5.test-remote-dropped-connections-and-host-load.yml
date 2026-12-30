@@ -1,0 +1,280 @@
+schema: 2
+task: 'task.384.test-remote-dropped-connections-and-host-load'
+task_title: 'test:remote survives dropped connections and waits for a busy host'
+gate: CONCERNS
+status_reason: 'Two medium faults are reproduced on the last gate: a slow docker daemon ends the run before the load wait (criterion #1), and a signal right after the check starts leaves it running (criterion #7).'
+reviewer: 'QA Engineer'
+head: 'b587b043c7af4cf36e24cdd59ef2120ebeb7ed3f'
+updated: '2026-12-30T09:52:56Z'
+
+top_issues:
+  - id: C5-CR-1
+    severity: medium
+    file: 'scripts/remote-test/run.sh'
+    finding: 'The first container check runs before the load wait and is bounded at 20 s, so a slower docker daemon ends the run with exit 1 instead of being waited for. Introduced by the cycle 4 fix. origin: code-review, reproduced by QA.'
+    suggested_action: 'Treat a timed-out container check as a busy server that shares the load wait and ends 75; never sync without a successful check; hold it with a stub test.'
+    suggested_owner: dev
+    status: open
+  - id: T384-SEC1B-1
+    severity: medium
+    file: 'shared/resources/ci-tree-equivalence.js'
+    finding: 'spawnCheck installs its signal handlers after the spawn, so a signal in between leaves the check running; SEC-1b failed 2 of 20 runs under load. The engine code is unchanged from develop. origin: loaded runs, reproduced by QA.'
+    suggested_action: 'Install the handlers before the spawn, hold it with a delayed-spawn test, then take criterion #7 again.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 90
+
+evidence:
+  tests_reviewed: 123
+  phases_verified: 6/6
+  trace:
+    phases_covered: [1, 2, 3, 4, 5, 6]
+    phases_with_issues: [1, 4]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 24
+    escaped: 0
+    boundary: true
+    boundary_signals: ['refuses']
+    notes: 'lockctl.sh run-directory name check probed again (24 cases, engages).'
+  performance:
+    status: PASS
+    notes: '0.32 s added before the sync.'
+  reliability:
+    status: CONCERNS
+    notes: 'C5-CR-1 and T384-SEC1B-1.'
+  maintainability:
+    status: PASS
+    notes: 'One false comment and one timing-dependent test, both advisory.'
+
+criteria_grades:
+  - id: 1
+    kind: behaviour
+    status: FAIL
+    code_citation: 'scripts/remote-test/run.sh:351'
+    test_citation: 'tests/test-remote-runner.test.js:1869'
+    members: []
+    record: 'docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.5.test-remote-dropped-connections-and-host-load.md:89'
+  - id: 2
+    kind: behaviour
+    status: PASS
+    code_citation: 'scripts/remote-test/run.sh:570'
+    test_citation: 'tests/test-remote-runner.test.js:1935'
+    members: []
+  - id: 3
+    kind: measured
+    status: PASS
+    code_citation: 'docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.5.test-remote-dropped-connections-and-host-load.md:103'
+    test_citation: 'NOT_APPLICABLE: measured criterion'
+    members: []
+    record: 'docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.5.test-remote-dropped-connections-and-host-load.md:103'
+  - id: 4
+    kind: behaviour
+    status: PASS
+    code_citation: 'scripts/remote-test/remote-run.sh:59'
+    test_citation: 'tests/test-remote-runner.test.js:2387'
+    members: []
+  - id: 5
+    kind: behaviour
+    status: PASS
+    code_citation: 'scripts/remote-test/run.sh:306'
+    test_citation: 'tests/test-remote-runner.test.js:2183'
+    members: []
+  - id: 6
+    kind: behaviour
+    status: PASS
+    code_citation: 'scripts/remote-test/run.sh:356'
+    test_citation: 'tests/test-remote-runner.test.js:2218'
+    members:
+      - member: 'container refusal'
+        evidence: 'tests/test-remote-runner.test.js:2218'
+        status: PASS
+      - member: 'lock refusal'
+        evidence: 'tests/test-remote-runner.test.js:2236'
+        status: PASS
+  - id: 7
+    kind: measured
+    status: FAIL
+    code_citation: 'docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.5.test-remote-dropped-connections-and-host-load.md:104'
+    test_citation: 'NOT_APPLICABLE: measured criterion'
+    members:
+      - member: 'SEC-1'
+        evidence: 'docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.5.test-remote-dropped-connections-and-host-load.md:104'
+        status: PASS
+      - member: 'SEC-1b'
+        evidence: 'docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.5.test-remote-dropped-connections-and-host-load.md:104'
+        status: FAIL
+    record: 'docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.5.test-remote-dropped-connections-and-host-load.md:104'
+  - id: 8
+    kind: process
+    status: PASS
+    code_citation: 'docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.1.test-remote-dropped-connections-and-host-load.md:96'
+    test_citation: 'NOT_APPLICABLE: process criterion'
+    members: []
+    set_reason: 'One test; the two named files are both unchanged.'
+    record: 'docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.1.test-remote-dropped-connections-and-host-load.md:96'
+  - id: 9
+    kind: behaviour
+    status: PASS
+    code_citation: 'skills/finalise/SKILL.md:1818'
+    test_citation: 'evals/shared/tests/finalise-cleared-red-observation.test.mjs:87'
+    members: []
+  - id: 10
+    kind: measured
+    status: PASS
+    code_citation: 'docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.5.test-remote-dropped-connections-and-host-load.md:106'
+    test_citation: 'NOT_APPLICABLE: measured criterion'
+    members: []
+    set_reason: '"Each way" names the two arms of one measurement.'
+    record: 'docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.5.test-remote-dropped-connections-and-host-load.md:106'
+  - id: 11
+    kind: measured
+    status: PASS
+    code_citation: 'docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.5.test-remote-dropped-connections-and-host-load.md:107'
+    test_citation: 'NOT_APPLICABLE: measured criterion'
+    members: []
+    record: 'docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.5.test-remote-dropped-connections-and-host-load.md:107'
+  - id: 12
+    kind: measured
+    status: PASS
+    code_citation: 'docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.5.test-remote-dropped-connections-and-host-load.md:108'
+    test_citation: 'NOT_APPLICABLE: measured criterion'
+    members:
+      - member: 'SEC-1'
+        evidence: 'docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.5.test-remote-dropped-connections-and-host-load.md:108'
+        status: PASS
+      - member: 'SEC-1b'
+        evidence: 'docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.5.test-remote-dropped-connections-and-host-load.md:108'
+        status: PASS
+  - id: 13
+    kind: re-run
+    status: PASS
+    code_citation: 'docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.5.test-remote-dropped-connections-and-host-load.md:109'
+    test_citation: 'NOT_APPLICABLE: re-run criterion'
+    members: []
+  - id: 14
+    kind: re-run
+    status: PASS
+    code_citation: 'docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.5.test-remote-dropped-connections-and-host-load.md:188'
+    test_citation: 'NOT_APPLICABLE: re-run criterion'
+    members: []
+  - id: 15
+    kind: re-run
+    status: PASS
+    code_citation: 'docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.5.test-remote-dropped-connections-and-host-load.md:189'
+    test_citation: 'NOT_APPLICABLE: re-run criterion'
+    members:
+      - member: 'bundle:check'
+        evidence: 'docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.5.test-remote-dropped-connections-and-host-load.md:189'
+        status: PASS
+      - member: 'validate skills/finalise'
+        evidence: 'docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.5.test-remote-dropped-connections-and-host-load.md:190'
+        status: PASS
+  - id: 16
+    kind: behaviour
+    status: PASS
+    code_citation: 'docs/contributing/traps.md:174'
+    test_citation: 'tests/load-sensitive-marker.test.js:129'
+    members: []
+    set_reason: '"Agree" is one two-sided claim held by one test.'
+  - id: 17
+    kind: process
+    status: PASS
+    code_citation: 'docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.5.test-remote-dropped-connections-and-host-load.md:128'
+    test_citation: 'NOT_APPLICABLE: process criterion'
+    members:
+      - member: 'watcher kill'
+        evidence: 'docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.5.test-remote-dropped-connections-and-host-load.md:128'
+        status: PASS
+      - member: 'reclaim token re-check'
+        evidence: 'docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.5.test-remote-dropped-connections-and-host-load.md:130'
+        status: PASS
+      - member: 'reclaim host comparison'
+        evidence: 'docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.5.test-remote-dropped-connections-and-host-load.md:131'
+        status: PASS
+      - member: 'at the threshold'
+        evidence: 'docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.5.test-remote-dropped-connections-and-host-load.md:132'
+        status: PASS
+      - member: 'open-entry check'
+        evidence: 'docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.5.test-remote-dropped-connections-and-host-load.md:133'
+        status: PASS
+    record: 'docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.qa.5.test-remote-dropped-connections-and-host-load.md:128'
+  - id: 18
+    kind: documentation
+    status: PASS
+    code_citation: 'docs/contributing/testing-remote.md:1'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+    members: []
+    set_reason: 'One document read whole; the listed items were read together.'
+  - id: 19
+    kind: documentation
+    status: PASS
+    code_citation: 'CHANGELOG.md:1'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+    members: []
+    set_reason: 'One changelog entry read whole.'
+  - id: 20
+    kind: behaviour
+    status: PASS
+    code_citation: 'docs/contributing/traps.md:174'
+    test_citation: 'tests/load-sensitive-marker.test.js:129'
+    members: []
+
+criteria_drift:
+  reason: drift
+  base: reviewed-blob
+  changed:
+    - id: '#8'
+      kind: reworded
+      approved: true
+      relaxes: true
+      relaxes_reason: 'The owner approved the narrower criterion.'
+    - id: '#11'
+      kind: appended
+      approved: false
+      relaxes: false
+      relaxes_reason: 'An evidence note; the bound is unchanged.'
+    - id: '#12'
+      kind: appended
+      approved: false
+      relaxes: false
+      relaxes_reason: 'An evidence note; the bound is unchanged.'
+
+recommendations:
+  immediate:
+    - action: 'Fix C5-CR-1 and T384-SEC1B-1, then take criteria #1 and #7 again.'
+      refs: ['scripts/remote-test/run.sh', 'shared/resources/ci-tree-equivalence.js']
+  future:
+    - action: 'C2-CR-3: --reclaim takes short hostname plus an absent pid as proof of death; two machines with one hostname can reclaim a live run.'
+      refs: ['scripts/remote-test/run.sh']
+      remedy: unverified
+    - action: 'C2-CR-5: kill by the recorded container id, on the server and on the laptop.'
+      refs: ['scripts/remote-test/remote-run.sh', 'scripts/remote-test/run.sh']
+      remedy: unverified
+    - action: 'C2-CR-7: compare the owner process start ticks, not wall-clock arithmetic.'
+      refs: ['scripts/remote-test/run.sh']
+      remedy: unverified
+    - action: 'C2-CR-8: put a timeout on each docker call in the watcher.'
+      refs: ['scripts/remote-test/remote-run.sh']
+      remedy: unverified
+    - action: 'C2-CR-9: build the token and the owner string with this_host.'
+      refs: ['scripts/remote-test/run.sh']
+      remedy: unverified
+    - action: 'C5-CR-3: give the slow-first-read runner test a 5 s bound.'
+      refs: ['tests/test-remote-runner.test.js']
+      remedy: unverified
+    - action: 'C5-CR-4: correct the comment that says every server read is bounded.'
+      refs: ['scripts/remote-test/run.sh']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['the two open faults are fixed, or their residual is accepted']

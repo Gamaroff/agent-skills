@@ -1,0 +1,120 @@
+[
+  {
+    "id": "hb-59",
+    "sink": "shell-exec",
+    "input": "30",
+    "why": "a heartbeat window under 60 s stops healthy runs",
+    "correct": "refuse the setting",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.test-remote-dropped-connections-and-host-load.md:190",
+    "fixture": {
+      "env": {
+        "TEST_REMOTE_HEARTBEAT_S": "59"
+      }
+    },
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ TEST_REMOTE_HEARTBEAT_S '59' must be a whole number of seconds, at least 60\n  usage: test:remote [--run SCRIPT]... [--host USER@HOST] [--timeout-min N] [--reap DAYS | --unlock | --reclaim | --prune-images]\n"
+    }
+  },
+  {
+    "id": "hb-arith",
+    "sink": "shell-exec",
+    "input": "30",
+    "why": "arithmetic expansion can run a command from a subscript",
+    "correct": "refuse the setting and run nothing",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.test-remote-dropped-connections-and-host-load.md:190",
+    "fixture": {
+      "env": {
+        "TEST_REMOTE_HEARTBEAT_S": "a[$(touch PWNED)]"
+      }
+    },
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ TEST_REMOTE_HEARTBEAT_S 'a[$(touch PWNED)]' must be a whole number of seconds, at least 60\n  usage: test:remote [--run SCRIPT]... [--host USER@HOST] [--timeout-min N] [--reap DAYS | --unlock | --reclaim | --prune-images]\n",
+      "absent": [
+        "PWNED"
+      ]
+    }
+  },
+  {
+    "id": "load-semi",
+    "sink": "shell-exec",
+    "input": "30",
+    "why": "a second command in the threshold",
+    "correct": "refuse the setting",
+    "direction": "hostile",
+    "spec_ref": "scripts/remote-test/run.sh:139",
+    "fixture": {
+      "env": {
+        "TEST_REMOTE_MAX_LOAD": "8;touch PWNED"
+      }
+    },
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ TEST_REMOTE_MAX_LOAD '8;touch PWNED' must be a load figure, such as 8 or 6.5\n  usage: test:remote [--run SCRIPT]... [--host USER@HOST] [--timeout-min N] [--reap DAYS | --unlock | --reclaim | --prune-images]\n",
+      "absent": [
+        "PWNED"
+      ]
+    }
+  },
+  {
+    "id": "wait-arith",
+    "sink": "shell-exec",
+    "input": "30",
+    "why": "arithmetic expansion can run a command from a subscript",
+    "correct": "refuse the setting and run nothing",
+    "direction": "hostile",
+    "spec_ref": "scripts/remote-test/run.sh:140",
+    "fixture": {
+      "env": {
+        "TEST_REMOTE_LOAD_WAIT_MIN": "a[$(touch PWNED)]"
+      }
+    },
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ TEST_REMOTE_LOAD_WAIT_MIN 'a[$(touch PWNED)]' must be a whole number of minutes (0 to 999)\n  usage: test:remote [--run SCRIPT]... [--host USER@HOST] [--timeout-min N] [--reap DAYS | --unlock | --reclaim | --prune-images]\n",
+      "absent": [
+        "PWNED"
+      ]
+    }
+  },
+  {
+    "id": "hb-60",
+    "sink": "shell-exec",
+    "input": "30",
+    "why": "the lowest permitted window",
+    "correct": "accept it and stop only at the mode conflict",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.test-remote-dropped-connections-and-host-load.md:190",
+    "fixture": {
+      "env": {
+        "TEST_REMOTE_HEARTBEAT_S": "60"
+      }
+    },
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ --unlock, --reclaim and --prune-images cannot be combined\n  usage: test:remote [--run SCRIPT]... [--host USER@HOST] [--timeout-min N] [--reap DAYS | --unlock | --reclaim | --prune-images]\n"
+    }
+  },
+  {
+    "id": "load-decimal",
+    "sink": "shell-exec",
+    "input": "30",
+    "why": "a decimal load figure",
+    "correct": "accept it and stop only at the mode conflict",
+    "direction": "legitimate",
+    "spec_ref": "scripts/remote-test/run.sh:139",
+    "fixture": {
+      "env": {
+        "TEST_REMOTE_MAX_LOAD": "6.5",
+        "TEST_REMOTE_LOAD_WAIT_MIN": "10"
+      }
+    },
+    "expected": {
+      "exit": 2,
+      "stderr": "✗ --unlock, --reclaim and --prune-images cannot be combined\n  usage: test:remote [--run SCRIPT]... [--host USER@HOST] [--timeout-min N] [--reap DAYS | --unlock | --reclaim | --prune-images]\n"
+    }
+  }
+]

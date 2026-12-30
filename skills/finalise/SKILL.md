@@ -1787,6 +1787,49 @@ in the DoD running summary: `CI re-run: attempt 1 FAILURE on {failing job}, {tes
 further re-run: the engine answers `already-rerun` from then on. A green second attempt is recorded as `CI
 reading 1: SUCCESS after one re-run (see the CI re-run line)`, never as plain `SUCCESS`.
 
+**Then log the red that the re-run cleared.** A test that fails and passes on the same commit is flaky or
+load-sensitive; with no record, the next run meets it as if new (task.384, obs #223). Run this block only
+after a green second attempt, and copy each line it prints into the DoD running summary. No outcome of it
+blocks acceptance.
+
+```bash
+# Step 6, log a red that one re-run cleared. INPUTS, substituted into THIS block: {failed-files} (the same
+# list the eligibility block took), {run-id} and {sha12}.
+OBS_JS=.agents/skills/finalise/references/observation-log.js
+OBS_OK=1
+source .agents/skills/finalise/references/resolve-observation-workspace.sh || OBS_OK=0
+while IFS= read -r f <&3; do
+  [ -n "$f" ] || continue
+  if [ "$OBS_OK" != 1 ]; then echo "observation not logged: no observation workspace ($f)"; continue; fi
+  # One entry per file: an open or parked one whose title names it is the record already.
+  SEEN=$(command node "$OBS_JS" scan --json | command node -e '
+    const s = JSON.parse(require("fs").readFileSync(0, "utf8"));
+    if (s.reason !== "ok" && s.reason !== "empty") { process.stdout.write("!" + s.reason); process.exit(0); }
+    const hit = (s.entries || []).find((e) => (e.status === "open" || e.status === "parked")
+      && (" " + e.title + " ").includes(" " + process.argv[1] + " "));
+    process.stdout.write(hit ? "#" + hit.id : "");' -- "$f") || SEEN='!scan-failed'
+  case "$SEEN" in
+    '#'*) echo "observation not logged: $SEEN already names $f"; continue ;;
+    '!'*) echo "observation not logged: ${SEEN#?} ($f)"; continue ;;
+  esac
+  BODY=$(mktemp)
+  printf '## Issue\n\n`%s` failed in CI run %s at %s and passed on one re-run of the same commit. The delta from the last green head was documentation only, so this change did not cause it.\n\n## Improvement\n\nMake the test independent of timing and host load, or mark it with loadSensitive() and list it in traps.md.\n\n## Principle\n\nA red that a re-run clears is recorded, or it is met again as if new.\n' \
+    "$f" "{run-id}" "{sha12}" >"$BODY"
+  WRITE=(write --title "CI red cleared by one re-run: $f" --skill finalise --siblings-checked none --body-file "$BODY" --json)
+  OUT=$(command node "$OBS_JS" "${WRITE[@]}")
+  # No open entry names this file (checked above), so a title that only resembles another file's is not a duplicate.
+  IDS=$(printf '%s' "$OUT" | jq -r 'select(.reason == "possible-duplicate") | [.candidates[].id] | join(",")' 2>/dev/null)
+  [ -z "$IDS" ] || OUT=$(command node "$OBS_JS" "${WRITE[@]}" --not-duplicate-of "$IDS")
+  rm -f "$BODY"
+  [ -n "$OUT" ] || OUT='{}'
+  printf '%s' "$OUT" | jq -r --arg f "$f" 'if .reason == "ok" then "observation logged: #\(.id) (\($f))"
+    else "observation not logged: \(.reason // "no answer") (\($f))" end' 2>/dev/null \
+    || echo "observation not logged: no answer ($f)"
+done 3<<'FAILED_FILES_END'
+{failed-files}
+FAILED_FILES_END
+```
+
 | `CI_ROLLUP` | Decision                                                                                                                                                                                                                                                                                                |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `SUCCESS`   | Proceed — CI column passes. When `CI_TREE_EQ` is set the head's own CI has **not** finished and the reading is satisfied by the docs-only rule above: record `CI reading 1: SUCCESS (tree-equivalent to {CI_TREE_EQ}) @ {CI_HEAD_1}`, never plain `SUCCESS`                                                                                                                                                                                                                                                                              |
