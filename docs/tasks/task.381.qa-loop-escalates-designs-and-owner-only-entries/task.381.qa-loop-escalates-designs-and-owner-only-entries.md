@@ -16,7 +16,7 @@ github_issue: 1096
 
 # The QA loop escalates designs and owner-only entries
 
-**Status:** Ready for Development
+**Status:** Ready for Review
 **Review**: ✅ All review recommendations from `task.381.review.1.qa-loop-escalates-designs-and-owner-only-entries.md` implemented 2026-12-30
 **GitHub Issue**: [#1096](https://github.com/Gamaroff/agent-skills/issues/1096)
 
@@ -227,6 +227,7 @@ None to an API. The pipeline changes behaviour in three places that a consumer m
 5. `shared/resources/repeat-subject.mjs`: `--severity`
 6. `shared/resources/accept-qa-residual.js` and `shared/resources/accept-qa-residual.sh`: `--check`
 7. `skills/qa-task/SKILL.md` and `skills/qa-story/SKILL.md`: `suggested_owner: po` on criteria-drift entries
+    - New (added in QA): `shared/resources/owner-change-since-gate.sh`, the resume refusal as a script
 
 ### Files to Modify (Tests)
 
@@ -393,6 +394,7 @@ All findings from cycles 1–3 are closed. One follow-up: the `top_issues` reade
 | 2026-12-30 |         | QA gate CONCERNS (90/100) — 2 findings | qa-task |
 | 2026-12-30 |         | QA findings fixed, 1 iteration: the 5b step takes the design move from the logged line; a nested flow map is not an NFR entry | qa-fix |
 | 2026-12-30 |         | QA gate PASS (100/100) — 0 findings | qa-task |
+| 2026-12-30 |         | QA findings fixed, 1 iteration (PR review): restore case for an owner-decision halt; body status and files list aligned | qa-fix |
 
 <!-- change-log-end -->
 
@@ -424,12 +426,13 @@ All findings from cycles 1–3 are closed. One follow-up: the `top_issues` reade
 
 **Completion Date**: 2026-12-30
 
-All five phases are in. Four points differ from the plan:
+All five phases are in. Five points differ from the plan:
 
 - **Waive** stamps the one gate entry `status: waived` and leaves the gate token alone; when nothing is left open the run re-enters at 5a, not 5b, because there is nothing to fix (pre-PR review).
 - The fix-commit lookup is an anchored regex, not the plan's `-F` string with a trailing space, which misses a subject that ends at the cycle number (§ 3, item 2).
 - § 7 names four fixtures. Two are files (`owner-only-t371-gate-3.yml`, `owner-mixed-t371-gate-2.yml`); the missing-owner and NFR cases are inline in the unit tests.
 - `package.json` gained the new wiring test in `test:docs:suite`, because it reads gate files under `docs/`.
+- The resume refusal is a script, `shared/resources/owner-change-since-gate.sh`, not an inline block in the resume contract, so a probe can run it (QA cycle 1).
 
 ## Testing Results
 
