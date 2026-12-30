@@ -64,9 +64,9 @@ Full model: [`docs/contributing/releases.md`](./docs/contributing/releases.md#br
 2. Merge the latest `develop`, then run the gates in [the next section](#before-you-open-a-pr) on the merged result. Run the whole lanes, not a hand-picked list of test files.
 3. Open the PR and merge it when it is green. If CI finds something, fix it, repeat step 2, and push once.
 
-Put closing records (a status change, a DoD file) in the last commit before you open the PR where you can. The test job has no docs-only skip, so a separate documentation PR costs a full run too.
+Put closing records (a status change, a DoD file) in the last commit before you open the PR where you can. A PR that changes only `docs/` and `CHANGELOG.md`, or a push that adds only those to a green PR, runs the tests that read them (`npm run test:docs`) in place of the full suite. Any other file, every `SKILL.md` included, gets the full suite.
 
-The `/develop-*` pipelines open the PR at Step 4 and review after it. Before Step 4, run `/review-code develop...HEAD`, fix what it finds, and do step 2. [Task 394](./docs/tasks/task.394.open-the-pr-after-review/task.394.open-the-pr-after-review.md) will let the pipelines do this themselves.
+The `/develop-*` pipelines open the PR at Step 4 and review after it. Before Step 4, run `/review-code develop...HEAD`, fix what it finds, and do step 2.
 
 ### Before you open a PR
 
