@@ -5,10 +5,11 @@ type: task
 description: "A dropped ssh connection no longer leaves an orphan container and a live lock on the LAN server, a busy host is reported as host-busy instead of a red verdict, and two load-sensitive tests stop false-failing under load."
 tags: [test-remote, develop-task, develop-next, ci-tree-equivalence-tests, finalise, observation]
 category: infrastructure
-status: ready-for-review
+status: accepted
 priority: Medium
 created: 2026-12-15
 updated: 2026-12-30
+completed_date: 2026-12-30
 assignee:
 estimated_effort_hours: 16
 github_issue: 1090
@@ -17,7 +18,7 @@ pr_number: 1115
 
 # test:remote survives dropped connections and host load
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.384.review.1.test-remote-dropped-connections-and-host-load.md` implemented 2026-12-29
 
 **GitHub Issue**: [#1090](https://github.com/Gamaroff/agent-skills/issues/1090)
@@ -369,6 +370,7 @@ Two behaviour changes a user of the route will notice:
 - [x] A run on an idle host spends no more than 5 s longer before its sync than today. Measured as the median of five runs each way on .249, interleaved, with `uptime` beside each; recorded in the QA report.
 - [x] The heartbeat adds no failed runs: five consecutive full `ci:fast` runs on .249 with the watchdog in place finish with the same status as without it. Recorded in the QA report.
   Evidence: runs 4–8 passed. Runs 1 and 3 hit the 30-minute limit while other work loaded the server (obs #285).
+  Retaken on `780bc1209` after the QA fixes: five runs, all exit 0 (QA report 6).
 - [x] SEC-1 and SEC-1b on an idle laptop take no longer than today's 0.3–0.4 s each (the deadline is a ceiling, not a wait).
   Evidence: same as `develop`: SEC-1 1.06 s on both, its own timeout; SEC-1b 0.2–0.3 s.
 
@@ -497,11 +499,27 @@ All 20 criteria are met and no finding is open. One low limit is kept on the own
 (C6-CR-1): after a slow container check, a load that cannot be read is waited for instead of passed
 over.
 
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+**QA**: gate 7 PASS, 100/100 ([QA report 7](./task.384.qa.7.test-remote-dropped-connections-and-host-load.md), [gate](./task.384.gate.7.test-remote-dropped-connections-and-host-load.yml))
+
+✅ **Acceptance criteria:** 20 of 20 met
+✅ **Tests and PR:** CI green on PR #1115 at `9c8fa5bed`; [PR review 2](./task.384.pr-review.2.test-remote-dropped-connections-and-host-load.md) APPROVE
+✅ **Documentation:** CHANGELOG, `testing-remote.md`, `traps.md`
+✅ **Security review:** 84 boundary probes, none reproduced, none escaped
+⚠️ **Compliance review:** not applicable (developer test tooling)
+
+**Detailed verification log:** [task.384.dod.1](./task.384.dod.1.test-remote-dropped-connections-and-host-load.md)
+
+**Accepted on:** 2026-12-30
+
 <!-- change-log-start -->
 ## Change Log
 
-| Date       | Version | Description                                                        | Author      |
-| ---------- | ------- | ------------------------------------------------------------------ | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-15 | 1.0     | Initial draft — cut from observations #189, #197, #201, #223, #231 | create-task |
 | 2026-12-29 | 1.1     | Review passed (9/10) — fixed the watchdog's stdin and kill order, the heartbeat delay, the broken runner tests, reclaim's false success, and the observation block's duplicate handling | review-task |
 | 2026-12-29 |         | Status → ready-for-development | review-task |
@@ -519,6 +537,7 @@ over.
 | 2026-12-30 |         | QA gate PASS (100/100) — 2 findings (2 low) | qa-task |
 | 2026-12-30 |         | PR review findings fixed — 13 of 13, cycle 6; criterion #6 amended, approved by Lorien Gamaroff | qa-fix |
 | 2026-12-30 |         | QA gate PASS (100/100) — 0 findings | qa-task |
+| 2026-12-30 | 1.2 | DoD passed — accepted (PR #1115) | finalise |
 <!-- change-log-end -->
 
 ---
@@ -613,7 +632,7 @@ over.
 
 ---
 
-**Status:** Ready for Review
+**Status:** Accepted
 
 **Next Steps**:
 1. Implement according to the implementation plan (`/develop-task`)

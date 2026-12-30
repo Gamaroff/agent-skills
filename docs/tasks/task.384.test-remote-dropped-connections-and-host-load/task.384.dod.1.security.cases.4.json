@@ -1,0 +1,70 @@
+[
+  {
+    "id": "im-other",
+    "sink": "shell-exec",
+    "input": "ubuntu:latest",
+    "why": "an image that is not the test image",
+    "correct": "refuse the image",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.test-remote-dropped-connections-and-host-load.md:190",
+    "expected": {
+      "exit": 2,
+      "stderr": "remote-run.sh: bad image 'ubuntu:latest'\n"
+    }
+  },
+  {
+    "id": "im-registry",
+    "sink": "shell-exec",
+    "input": "evil.invalid/agent-skills-test:abc",
+    "why": "the same name from another registry",
+    "correct": "refuse the image",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.test-remote-dropped-connections-and-host-load.md:190",
+    "expected": {
+      "exit": 2,
+      "stderr": "remote-run.sh: bad image 'evil.invalid/agent-skills-test:abc'\n"
+    }
+  },
+  {
+    "id": "im-flag",
+    "sink": "shell-exec",
+    "input": "--privileged",
+    "why": "a docker option in the image position",
+    "correct": "refuse the image",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.test-remote-dropped-connections-and-host-load.md:190",
+    "expected": {
+      "exit": 2,
+      "stderr": "remote-run.sh: bad image '--privileged'\n"
+    }
+  },
+  {
+    "id": "im-subst",
+    "sink": "shell-exec",
+    "input": "agent-skills-test:$(touch PWNED)",
+    "why": "command substitution in the tag",
+    "correct": "refuse the image",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.test-remote-dropped-connections-and-host-load.md:190",
+    "expected": {
+      "exit": 2,
+      "stderr": "remote-run.sh: bad image 'agent-skills-test:$(touch PWNED)'\n",
+      "absent": [
+        "PWNED"
+      ]
+    }
+  },
+  {
+    "id": "im-ok",
+    "sink": "shell-exec",
+    "input": "agent-skills-test:0123456789ab",
+    "why": "the shape run.sh builds",
+    "correct": "accept it and stop only at '!'",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.test-remote-dropped-connections-and-host-load.md:190",
+    "expected": {
+      "exit": 2,
+      "stderr": "remote-run.sh: bad script name '!'\n"
+    }
+  }
+]

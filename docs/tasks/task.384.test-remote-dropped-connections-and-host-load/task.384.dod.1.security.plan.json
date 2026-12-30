@@ -1,0 +1,86 @@
+[
+  {
+    "argv": [
+      "--sink",
+      "shell-exec",
+      "--entry",
+      "shell-argv:scripts/remote-test/lockctl.sh",
+      "--argv",
+      "[\"take\",\"{input}\",\"tok\",\"30\",\"desc\"]",
+      "--name",
+      "lockctl run directory name"
+    ],
+    "cases_file": "task.384.dod.1.security.cases.1.json",
+    "cases_sha256": "485e346964cc6224838cb0cc882ebccd45189d625851a6fe4775dbdb3204f06f"
+  },
+  {
+    "argv": [
+      "--sink",
+      "shell-exec",
+      "--entry",
+      "shell-argv:scripts/remote-test/remote-run.sh",
+      "--argv",
+      "[\"{input}\",\"agent-skills-test:abc123\",\"30\",\"120\",\"!\"]",
+      "--name",
+      "remote-run run directory name"
+    ],
+    "cases_file": "task.384.dod.1.security.cases.2.json",
+    "cases_sha256": "1c8ba9d5207e9c86a4b2bd47d727cb482e9b8b1e8b36e2f2b9d5b81ffe4d7648"
+  },
+  {
+    "argv": [
+      "--sink",
+      "shell-exec",
+      "--entry",
+      "shell-argv:scripts/remote-test/remote-run.sh",
+      "--argv",
+      "[\"agent-skills-test-develop\",\"agent-skills-test:abc123\",\"30\",\"120\",\"{input}\",\"!\"]",
+      "--name",
+      "remote-run script name"
+    ],
+    "cases_file": "task.384.dod.1.security.cases.3.json",
+    "cases_sha256": "d86ea957de77bade38292bb8d5c7d1b16e556667da1246239b37311169b99119"
+  },
+  {
+    "argv": [
+      "--sink",
+      "shell-exec",
+      "--entry",
+      "shell-argv:scripts/remote-test/remote-run.sh",
+      "--argv",
+      "[\"agent-skills-test-develop\",\"{input}\",\"30\",\"120\",\"!\"]",
+      "--name",
+      "remote-run image"
+    ],
+    "cases_file": "task.384.dod.1.security.cases.4.json",
+    "cases_sha256": "f37e57dfb85ca8c64764804db77a1cd5962be7855f9347bc5b998858315eea36"
+  },
+  {
+    "argv": [
+      "--sink",
+      "shell-exec",
+      "--entry",
+      "shell-argv:scripts/remote-test/run.sh",
+      "--argv",
+      "[\"--unlock\",\"--reclaim\",\"--timeout-min\",\"{input}\"]",
+      "--name",
+      "run.sh numeric settings"
+    ],
+    "cases_file": "task.384.dod.1.security.cases.5.json",
+    "cases_sha256": "06c688dd6379839c08e9c337841fa74a30bb0cbdf41476f076094bcd6b966c20"
+  },
+  {
+    "argv": [
+      "--sink",
+      "shell-exec",
+      "--entry",
+      "shell-argv:scripts/remote-test/run.sh",
+      "--argv",
+      "[\"--reclaim\",\"--host\",\"probe@host.invalid\",\"--timeout-min\",\"{input}\"]",
+      "--name",
+      "run.sh reclaim ownership"
+    ],
+    "cases_file": "task.384.dod.1.security.cases.6.json",
+    "cases_sha256": "b4e43c1fba9784ada2e2c567a6c1dc6c75a9f987e1c1b763afa17778806dbdf8"
+  }
+]

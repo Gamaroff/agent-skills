@@ -1,0 +1,287 @@
+{
+  "version": 1,
+  "controls": [
+    {
+      "sink": "shell-exec",
+      "entry": "shell-argv:scripts/remote-test/remote-run.sh",
+      "name": "remote-run script name",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 12,
+      "passed": 12,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "agent-skills-test-develop",
+        "agent-skills-test:abc123",
+        "30",
+        "120",
+        "{input}",
+        "!"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.dod.1.security.cases.3.json",
+        "sha256": "d86ea957de77bade38292bb8d5c7d1b16e556667da1246239b37311169b99119",
+        "count": 6
+      },
+      "reason_detail": null,
+      "ran_at": "2026-12-30T15:27:52.535Z"
+    },
+    {
+      "sink": "shell-exec",
+      "entry": "shell-argv:scripts/remote-test/lockctl.sh",
+      "name": "lockctl run directory name",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 24,
+      "passed": 24,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "take",
+        "{input}",
+        "tok",
+        "30",
+        "desc"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.dod.1.security.cases.1.json",
+        "sha256": "485e346964cc6224838cb0cc882ebccd45189d625851a6fe4775dbdb3204f06f",
+        "count": 12
+      },
+      "reason_detail": null,
+      "ran_at": "2026-12-30T15:27:51.104Z"
+    },
+    {
+      "sink": "shell-exec",
+      "entry": "shell-argv:scripts/remote-test/run.sh",
+      "name": "run.sh reclaim ownership",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 16,
+      "passed": 16,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "--reclaim",
+        "--host",
+        "probe@host.invalid",
+        "--timeout-min",
+        "{input}"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.dod.1.security.cases.6.json",
+        "sha256": "b4e43c1fba9784ada2e2c567a6c1dc6c75a9f987e1c1b763afa17778806dbdf8",
+        "count": 8
+      },
+      "reason_detail": null,
+      "ran_at": "2026-12-30T15:27:55.282Z"
+    },
+    {
+      "sink": "shell-exec",
+      "entry": "shell-argv:scripts/remote-test/run.sh",
+      "name": "run.sh numeric settings",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 12,
+      "passed": 12,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "--unlock",
+        "--reclaim",
+        "--timeout-min",
+        "{input}"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.dod.1.security.cases.5.json",
+        "sha256": "06c688dd6379839c08e9c337841fa74a30bb0cbdf41476f076094bcd6b966c20",
+        "count": 6
+      },
+      "reason_detail": null,
+      "ran_at": "2026-12-30T15:27:53.974Z"
+    },
+    {
+      "sink": "shell-exec",
+      "entry": "shell-argv:scripts/remote-test/remote-run.sh",
+      "name": "remote-run image",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 10,
+      "passed": 10,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "agent-skills-test-develop",
+        "{input}",
+        "30",
+        "120",
+        "!"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.dod.1.security.cases.4.json",
+        "sha256": "f37e57dfb85ca8c64764804db77a1cd5962be7855f9347bc5b998858315eea36",
+        "count": 5
+      },
+      "reason_detail": null,
+      "ran_at": "2026-12-30T15:27:53.192Z"
+    },
+    {
+      "sink": "shell-exec",
+      "entry": "shell-argv:scripts/remote-test/remote-run.sh",
+      "name": "remote-run run directory name",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 10,
+      "passed": 10,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "{input}",
+        "agent-skills-test:abc123",
+        "30",
+        "120",
+        "!"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.dod.1.security.cases.2.json",
+        "sha256": "1c8ba9d5207e9c86a4b2bd47d727cb482e9b8b1e8b36e2f2b9d5b81ffe4d7648",
+        "count": 5
+      },
+      "reason_detail": null,
+      "ran_at": "2026-12-30T15:27:51.767Z"
+    }
+  ],
+  "totals": {
+    "executed": 84,
+    "reproduced": 0,
+    "escaped": 0
+  },
+  "updated_at": "2026-12-30T15:27:55.282Z"
+}
