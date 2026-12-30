@@ -360,24 +360,24 @@ None.
 
 ## QA Testing Results
 
-**QA Status**: CONCERNS
+**QA Status**: PASS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-31
-**Quality Score**: 90/100
-**Gate Decision**: CONCERNS
+**Quality Score**: 100/100
+**Gate Decision**: PASS
 
 ### QA Report
-- **Full Report**: [task.381.qa.6.qa-loop-escalates-designs-and-owner-only-entries.md](./task.381.qa.6.qa-loop-escalates-designs-and-owner-only-entries.md)
-- **Gate File**: [task.381.gate.6.qa-loop-escalates-designs-and-owner-only-entries.yml](./task.381.gate.6.qa-loop-escalates-designs-and-owner-only-entries.yml)
+- **Full Report**: [task.381.qa.7.qa-loop-escalates-designs-and-owner-only-entries.md](./task.381.qa.7.qa-loop-escalates-designs-and-owner-only-entries.md)
+- **Gate File**: [task.381.gate.7.qa-loop-escalates-designs-and-owner-only-entries.yml](./task.381.gate.7.qa-loop-escalates-designs-and-owner-only-entries.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 10,271 pass, 0 fail, 3 skipped
+- **Tests Executed**: 10,273 pass, 0 fail, 3 skipped
 - **Phases Verified**: 5/5
 - **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-Two medium regressions in `repeat-subject.mjs` from the DoD-gap fix (bugs 6 and 7).
+Both gate 6 findings are fixed. Two low limits of the `--severity` filter are carried as deferred work.
 
 ## Definition of Done - Gaps Identified
 
@@ -419,6 +419,7 @@ Two medium regressions in `repeat-subject.mjs` from the DoD-gap fix (bugs 6 and 
 | 2026-12-30 |  | DoD incomplete — 3 gaps identified | finalise |
 | 2026-12-31 |  | QA gate CONCERNS (90/100) — 2 findings, cycle 6 | qa-task |
 | 2026-12-31 |  | QA findings fixed, 1 iteration (cycle 6): `repeat-subject.mjs` is self-contained again and keeps unquoted paths whole | qa-fix |
+| 2026-12-31 |  | QA gate PASS (100/100) — 2 low findings carried to Deferred Work, cycle 7 | qa-task |
 <!-- change-log-end -->
 
 ## Progress Tracking
@@ -489,6 +490,8 @@ All five phases are in. Six points differ from the plan:
 - `develop-bug`'s verify loop (out of scope, § 4).
 - `qa-fix` Step 2.6 finds the previous fix commit with an unscoped grep (observation #292).
 - The three open questions in Notes.
+- **T381-CR-701** (LOW) — carried to gate 7 `recommendations.future` (route 2b, cycle 7): with `--severity`, a `#` comment on a severity line drops the severity.
+- **T381-CR-702** (LOW) — carried to gate 7 `recommendations.future` (route 2b, cycle 7): with `--severity`, a list nested in an entry splits `file` from `severity`.
 
 ---
 

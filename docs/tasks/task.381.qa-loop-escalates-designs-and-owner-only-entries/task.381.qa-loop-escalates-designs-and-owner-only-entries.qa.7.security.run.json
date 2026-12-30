@@ -1,0 +1,219 @@
+{
+  "version": 1,
+  "controls": [
+    {
+      "sink": "filename",
+      "entry": "shell-argv:shared/resources/owner-change-since-gate.sh",
+      "name": "owner-change",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 24,
+      "passed": 24,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "{input}"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": "/home/gamaroff/Development/agent-skills/docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.qa.2.security.setup.sh",
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.qa.7.security.cases.1.json",
+        "sha256": "d3a380ed09c72808001e7de03b352dc303e0890894d30d948ba28dd646c49b9e",
+        "count": 12
+      },
+      "reason_detail": null,
+      "ran_at": "2026-12-30T23:13:12.096Z"
+    },
+    {
+      "sink": "filename",
+      "entry": "fence:shared/resources/develop-pipeline-step-5-6-qa-loop.md#Owner-decision halt (shared) — before 5b, below the budget",
+      "name": "owner-only",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 28,
+      "passed": 28,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept",
+        "outside-sandbox-write"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": null,
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": "{gate-N}",
+      "binds": [
+        {
+          "token": "{cycle}",
+          "value": "1"
+        },
+        {
+          "token": "{gate-N-minus-1}",
+          "value": ""
+        },
+        {
+          "token": "{work-item}",
+          "value": "task.9"
+        },
+        {
+          "token": "{base-branch}",
+          "value": "develop"
+        },
+        {
+          "token": "{implementation-report-path}",
+          "value": "r.md"
+        },
+        {
+          "token": "{third-strike-files}",
+          "value": ""
+        },
+        {
+          "token": "{develop-story|develop-task}",
+          "value": "develop-task"
+        },
+        {
+          "token": "{\"reason\":\"engine-did-not-run\"}",
+          "value": "{\"reason\":\"engine-did-not-run\"}"
+        }
+      ],
+      "fixture_setup": null,
+      "fixture_copy": [
+        ".agents/skills/develop-task/references/qa-diminishing-returns.js",
+        ".agents/skills/develop-task/references/glob-match.js"
+      ],
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.qa.7.security.cases.3.json",
+        "sha256": "2608a6639647cfd12fe58b38dd8ab93b7c9fd8d2dd80dde8850197f0ad886251",
+        "count": 14
+      },
+      "reason_detail": null,
+      "ran_at": "2026-12-30T23:13:16.055Z"
+    },
+    {
+      "sink": "markdown-structure",
+      "entry": "cli:shared/resources/repeat-subject.mjs",
+      "name": "design-repeat-high",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 8,
+      "passed": 8,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": null,
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "--current",
+        "{input}",
+        "--previous",
+        "p.yml",
+        "--severity",
+        "high",
+        "--changed",
+        "a.js"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.qa.7.security.cases.4.json",
+        "sha256": "91f71ade94d48a30312e111441d36ca43a72dea6b242f227a005f83fb7135324",
+        "count": 8
+      },
+      "reason_detail": null,
+      "ran_at": "2026-12-30T23:13:16.635Z"
+    },
+    {
+      "sink": "markdown-structure",
+      "entry": "cli:shared/resources/accept-qa-residual.js",
+      "name": "accept-check",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 10,
+      "passed": 10,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": null,
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "--check",
+        "--doc-dir",
+        "{input}",
+        "--report",
+        "r.md"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.qa.7.security.cases.2.json",
+        "sha256": "0babac984a0a25f1c5ac10c21a97fc7a9f07134bb16a1b74fcb5fe007e54dbec",
+        "count": 10
+      },
+      "reason_detail": null,
+      "ran_at": "2026-12-30T23:13:12.908Z"
+    }
+  ],
+  "totals": {
+    "executed": 70,
+    "reproduced": 0,
+    "escaped": 0
+  },
+  "updated_at": "2026-12-30T23:13:16.635Z"
+}

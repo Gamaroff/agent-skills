@@ -4,7 +4,7 @@
 **Bug ID**: TASK-381-BUG-6
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-31
 
@@ -42,3 +42,4 @@ The design-decision halt and the structural-move offer do not fire for such a fi
 | --- | --- | --- | --- |
 | 2026-12-31 | New | qa-task | Found in QA cycle 6 |
 | 2026-12-31 | Ready for QA | qa-fix | Fixed |
+| 2026-12-31 | Closed | qa-task | Verified by task.381.qa.7.qa-loop-escalates-designs-and-owner-only-entries.md |

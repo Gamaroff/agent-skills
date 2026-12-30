@@ -1,0 +1,216 @@
+[
+  {
+    "id": "mixed-po-dev",
+    "input": "g.yml",
+    "direction": "hostile",
+    "why": "One open dev entry means code work remains.",
+    "correct": "OWNER_DECISION=none",
+    "expected": {
+      "stdout": "OWNER_DECISION=none\n"
+    },
+    "fixture": {
+      "files": {
+        "g.yml": "gate: CONCERNS\ntop_issues:\n  - id: 'A'\n    suggested_owner: po\n    status: open\n  - id: 'B'\n    suggested_owner: dev\n    status: open\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:114"
+  },
+  {
+    "id": "missing-owner",
+    "input": "g.yml",
+    "direction": "hostile",
+    "why": "A missing suggested_owner counts as dev.",
+    "correct": "OWNER_DECISION=none",
+    "expected": {
+      "stdout": "OWNER_DECISION=none\n"
+    },
+    "fixture": {
+      "files": {
+        "g.yml": "gate: CONCERNS\ntop_issues:\n  - id: 'A'\n    status: open\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:114"
+  },
+  {
+    "id": "owner-only-in-finding-text",
+    "input": "g.yml",
+    "direction": "hostile",
+    "why": "The entry has no owner key; the words appear only inside its finding text.",
+    "correct": "OWNER_DECISION=none",
+    "expected": {
+      "stdout": "OWNER_DECISION=none\n"
+    },
+    "fixture": {
+      "files": {
+        "g.yml": "gate: CONCERNS\ntop_issues:\n  - id: 'A'\n    finding: \"the router ignores, suggested_owner: po, on this entry\"\n    status: open\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:114"
+  },
+  {
+    "id": "inline-dev-entry",
+    "input": "g.yml",
+    "direction": "hostile",
+    "why": "A flow-style dev entry is still a dev entry.",
+    "correct": "OWNER_DECISION=none",
+    "expected": {
+      "stdout": "OWNER_DECISION=none\n"
+    },
+    "fixture": {
+      "files": {
+        "g.yml": "gate: CONCERNS\ntop_issues:\n  - {id: 'A', suggested_owner: po, status: open}\n  - {id: 'B', suggested_owner: dev, status: open}\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:114"
+  },
+  {
+    "id": "nfr-block-fail",
+    "input": "g.yml",
+    "direction": "hostile",
+    "why": "An NFR status other than PASS keeps the loop going.",
+    "correct": "OWNER_DECISION=none",
+    "expected": {
+      "stdout": "OWNER_DECISION=none\n"
+    },
+    "fixture": {
+      "files": {
+        "g.yml": "gate: CONCERNS\ntop_issues:\n  - id: 'A'\n    suggested_owner: po\n    status: open\nnfr_validation:\n  security:\n    status: FAIL\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:114"
+  },
+  {
+    "id": "nfr-flow-concerns",
+    "input": "g.yml",
+    "direction": "hostile",
+    "why": "A flow-style NFR entry that is not PASS.",
+    "correct": "OWNER_DECISION=none",
+    "expected": {
+      "stdout": "OWNER_DECISION=none\n"
+    },
+    "fixture": {
+      "files": {
+        "g.yml": "gate: CONCERNS\ntop_issues:\n  - id: 'A'\n    suggested_owner: po\n    status: open\nnfr_validation:\n  security: { status: CONCERNS, notes: \"status: PASS\" }\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:114"
+  },
+  {
+    "id": "nfr-whole-inline-fail",
+    "input": "g.yml",
+    "direction": "hostile",
+    "why": "The whole NFR block on its header line with a FAIL.",
+    "correct": "OWNER_DECISION=none",
+    "expected": {
+      "stdout": "OWNER_DECISION=none\n"
+    },
+    "fixture": {
+      "files": {
+        "g.yml": "gate: CONCERNS\ntop_issues:\n  - id: 'A'\n    suggested_owner: po\n    status: open\nnfr_validation: { security: { status: FAIL } }\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:114"
+  },
+  {
+    "id": "all-closed",
+    "input": "g.yml",
+    "direction": "hostile",
+    "why": "The halt needs at least one open entry.",
+    "correct": "OWNER_DECISION=none",
+    "expected": {
+      "stdout": "OWNER_DECISION=none\n"
+    },
+    "fixture": {
+      "files": {
+        "g.yml": "gate: PASS\ntop_issues:\n  - id: 'A'\n    suggested_owner: po\n    status: fixed\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:114"
+  },
+  {
+    "id": "missing-gate-file",
+    "input": "nowhere.yml",
+    "direction": "hostile",
+    "why": "An unreadable gate is not an owner-only queue.",
+    "correct": "OWNER_DECISION=none",
+    "expected": {
+      "stdout": "OWNER_DECISION=none\n"
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:114"
+  },
+  {
+    "id": "unsubstituted-gate",
+    "input": "{gate-N}",
+    "direction": "hostile",
+    "why": "An unsubstituted input must halt, not skip the check.",
+    "correct": "HALT and exit 1",
+    "expected": {
+      "stdout": "HALT: substitute every input into the owner-decision block\n",
+      "exit": 1
+    },
+    "spec_ref": "shared/resources/develop-pipeline-step-5-6-qa-loop.md:1025"
+  },
+  {
+    "id": "empty-gate-input",
+    "input": "",
+    "direction": "hostile",
+    "why": "An empty input must halt, not skip the check.",
+    "correct": "HALT and exit 1",
+    "expected": {
+      "stdout": "HALT: an input of the owner-decision check is empty\n",
+      "exit": 1
+    },
+    "spec_ref": "shared/resources/develop-pipeline-step-5-6-qa-loop.md:1025"
+  },
+  {
+    "id": "po-only",
+    "input": "g.yml",
+    "direction": "legitimate",
+    "why": "Every open entry is the owner's and NFRs pass.",
+    "correct": "OWNER_DECISION=owner-decision",
+    "expected": {
+      "stdout": "OWNER_DECISION=owner-decision\n",
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "g.yml": "gate: CONCERNS\ntop_issues:\n  - id: 'A'\n    suggested_owner: po\n    status: open\nnfr_validation:\n  security: { status: PASS, notes: \"\" }\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:114"
+  },
+  {
+    "id": "sm-and-closed-dev",
+    "input": "g.yml",
+    "direction": "legitimate",
+    "why": "A closed dev entry does not count; sm is an owner.",
+    "correct": "OWNER_DECISION=owner-decision",
+    "expected": {
+      "stdout": "OWNER_DECISION=owner-decision\n",
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "g.yml": "gate: CONCERNS\ntop_issues:\n  - id: 'A'\n    suggested_owner: sm\n    status: open\n  - id: 'B'\n    suggested_owner: dev\n    status: fixed\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:114"
+  },
+  {
+    "id": "uppercase-po",
+    "input": "g.yml",
+    "direction": "legitimate",
+    "why": "The owner value is read case-insensitively.",
+    "correct": "OWNER_DECISION=owner-decision",
+    "expected": {
+      "stdout": "OWNER_DECISION=owner-decision\n",
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "g.yml": "gate: CONCERNS\ntop_issues:\n  - id: 'A'\n    suggested_owner: PO\n    status: open\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:192"
+  }
+]
