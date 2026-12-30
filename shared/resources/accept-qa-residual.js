@@ -34,10 +34,15 @@
  * The highest gate is asked of qa-cycle.sh `--path gate`, the one definition of "the QA cycle".
  *
  * Exit codes (the tracker-comment.js / observation-log.js contract):
- *   0  accepted | already
+ *   0  accepted | acceptable | already
  *   1  no-gate | unreadable-gate | fail-gate | nothing-to-accept | no-report | no-report-entry |
  *      report-malformed | no-loop-limit | engine-unavailable | write-failed
  *   2  usage
+ *
+ * `--check` (task.381, obs #209) runs the same two plans and writes nothing: `acceptable` when the
+ * real call would record, `already` when it would find nothing to do, else the refusal the real
+ * call would give. It is what lets Phase 0b offer the acceptance only where it can be taken.
+ * `--approved-by` and `--reason` are optional under it.
  *
  * Every refusal is decided before the first write, so a refusal changes no byte.
  *
@@ -70,6 +75,7 @@ const ORIGIN_BACKFILL = "run outside the loop (operator)";
 
 const EXIT = Object.freeze({
   accepted: 0,
+  acceptable: 0,
   already: 0,
   "no-gate": 1,
   "unreadable-gate": 1,
@@ -597,7 +603,8 @@ function writeAtomic(file, content) {
 }
 
 /**
- * Record the acceptance. `opts`: { docDir, report, approvedBy, reason, now (Date) }.
+ * Record the acceptance. `opts`: { docDir, report, approvedBy, reason, now (Date), check }.
+ * With `check`, nothing is written and `approvedBy` / `reason` may be absent.
  */
 function acceptResidual(opts) {
   const now = opts.now || new Date();
@@ -606,9 +613,10 @@ function acceptResidual(opts) {
   // One line wherever it lands: a CR/LF in either would forge report lines (T251-CR-2).
   const oneLine = (s) =>
     typeof s === "string" ? s.replace(/[\r\n]+/g, " ").trim() : s;
+  // Under `check` neither is ever written; the plans still read them, so they need a value.
   const o = {
-    approvedBy: oneLine(opts.approvedBy),
-    reason: oneLine(opts.reason),
+    approvedBy: oneLine(opts.approvedBy) || (opts.check ? "(check)" : ""),
+    reason: oneLine(opts.reason) || (opts.check ? "(check)" : ""),
     timestamp,
     date,
   };
@@ -659,6 +667,14 @@ function acceptResidual(opts) {
       gateWritten: false,
       reportWritten: false,
     });
+  // Both plans passed, so the writes below are all that is left: `--check` stops here.
+  if (opts.check)
+    return result("acceptable", {
+      gate: g.path,
+      cycle: g.n,
+      gateWritten: false,
+      reportWritten: false,
+    });
 
   try {
     if (gatePlan.state === "edit") writeAtomic(g.path, gatePlan.content);
@@ -684,7 +700,8 @@ function acceptResidual(opts) {
 
 const USAGE =
   "Usage: accept-qa-residual.js --doc-dir <dir> --report <implementation-report> " +
-  '--approved-by "<name>" --reason "<text>" [--now <iso>] [--json]';
+  '--approved-by "<name>" --reason "<text>" [--now <iso>] [--json]\n' +
+  "       accept-qa-residual.js --check --doc-dir <dir> --report <implementation-report> [--json]";
 
 function parseArgs(argv) {
   const a = { json: false };
@@ -698,12 +715,16 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i];
     if (k === "--json") a.json = true;
+    else if (k === "--check") a.check = true;
     else if (takes[k]) {
       if (i + 1 >= argv.length) return { error: `${k} needs a value` };
       a[takes[k]] = argv[++i];
     } else return { error: `unknown argument "${k}"` };
   }
-  for (const k of ["--doc-dir", "--report", "--approved-by", "--reason"]) {
+  const required = a.check
+    ? ["--doc-dir", "--report"]
+    : ["--doc-dir", "--report", "--approved-by", "--reason"];
+  for (const k of required) {
     const v = a[takes[k]];
     if (typeof v !== "string" || v.trim() === "")
       return { error: `${k} is required and must not be empty` };

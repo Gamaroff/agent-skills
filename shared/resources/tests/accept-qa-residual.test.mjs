@@ -292,6 +292,77 @@ test("control: only open entries are stamped; a resolved entry is byte-identical
   }
 });
 
+// ─── 2b. --check: the same plans, no write (task.381, obs #209) ─────────────
+
+// Every case hashes nothing and compares bytes: a check that writes is the one defect it exists
+// to rule out.
+function checks(name, gate, want, exitCode) {
+  test(`--check: ${name} → ${want}, no byte changed`, () => {
+    const fx = fixture(gate, REPORT("Escalating — loop limit reached"));
+    try {
+      const before = read(fx.gate);
+      const repBefore = read(fx.report);
+      // No approver and no reason: the question needs neither.
+      const r = acceptResidual({
+        docDir: fx.doc,
+        report: fx.report,
+        now: NOW,
+        check: true,
+      });
+      assert.equal(r.reason, want);
+      assert.equal(r.exitCode, exitCode);
+      assert.equal(read(fx.gate), before);
+      assert.equal(read(fx.report), repBefore);
+      const cli = spawnSync(
+        process.execPath,
+        [
+          ENGINE,
+          "--check",
+          "--doc-dir",
+          fx.doc,
+          "--report",
+          fx.report,
+          "--json",
+        ],
+        { encoding: "utf8" },
+      );
+      assert.equal(cli.status, exitCode, cli.stderr);
+      assert.equal(JSON.parse(cli.stdout).reason, want);
+      assert.equal(read(fx.gate), before);
+      assert.equal(read(fx.report), repBefore);
+    } finally {
+      rmSync(fx.root, { recursive: true, force: true });
+    }
+  });
+}
+
+checks("a CONCERNS gate with open entries", GATE_250, "acceptable", 0);
+checks(
+  "a FAIL gate",
+  GATE_250.replace("gate: CONCERNS", "gate: FAIL"),
+  "fail-gate",
+  1,
+);
+
+test("--check: after a real acceptance it answers already", () => {
+  const fx = fixture(GATE_250, REPORT("Escalating — loop limit reached"));
+  try {
+    assert.equal(run(fx).reason, "accepted");
+    const after = read(fx.gate);
+    const r = acceptResidual({
+      docDir: fx.doc,
+      report: fx.report,
+      now: NOW,
+      check: true,
+    });
+    assert.equal(r.reason, "already");
+    assert.equal(r.exitCode, 0);
+    assert.equal(read(fx.gate), after);
+  } finally {
+    rmSync(fx.root, { recursive: true, force: true });
+  }
+});
+
 // ─── 3. refusals: byte-identical afterwards ─────────────────────────────────
 
 function refuses(name, gate, action, want, opts = {}) {

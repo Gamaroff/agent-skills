@@ -163,7 +163,7 @@ function scalarValue(raw) {
 
 /**
  * The `top_issues[]` entries a gate raises, as `{id, severity, file, category,
- * status}` — every field a string or null, never undefined. `id` is what route 2b
+ * status, suggested_owner}` — every field a string or null, never undefined. `id` is what route 2b
  * carries into `recommendations.future`; like `file` it is case-preserved.
  *
  * Returns `[]` for a gate with no `top_issues:` block, and `null` when the input
@@ -210,6 +210,7 @@ function readTopIssues(gateContent) {
         file: null,
         category: null,
         status: null,
+        suggested_owner: null,
       };
       // An inline entry — `- {severity: high, file: x}` — or the first key on the
       // dash line, which is the common `- id: "…"` form.
@@ -237,7 +238,7 @@ function readTopIssues(gateContent) {
 // BEFORE the real `id:` key was captured under the first-wins rule and carried
 // into recommendations.future by route 2b (task.123 QA cycle 1, CR-7).
 const KEY_RE =
-  /(?:(?:^|[{,])[ \t]*(id)|(?:^|[{,\s])(severity|file|category|status))[ \t]*:[ \t]*([^,}]*)/g;
+  /(?:(?:^|[{,])[ \t]*(id)|(?:^|[{,\s])(severity|file|category|status|suggested_owner))[ \t]*:[ \t]*([^,}]*)/g;
 
 // Three of the four keys are ENUMERATIONS, where case carries no information and
 // folding makes the comparison robust. The fourth, `file:`, is a FILESYSTEM
@@ -258,7 +259,12 @@ const KEY_RE =
 // lowercase, so the fold was a no-op suite-wide. Mutation-proving asks whether a
 // test can fail when the behaviour is removed; it cannot see a fixture
 // population that never exercises the behaviour in the first place.
-const CASE_INSENSITIVE_KEYS = new Set(["severity", "category", "status"]);
+const CASE_INSENSITIVE_KEYS = new Set([
+  "severity",
+  "category",
+  "status",
+  "suggested_owner",
+]);
 
 // Which positions of `text` may start one of the entry's own keys (task.278,
 // obs #151). The caller already keeps deeper-indented lines out, so the defect
@@ -581,6 +587,41 @@ function countRaised(gateContent) {
 
 function isOpen(entry) {
   return entry.status === null || entry.status === "open";
+}
+
+// The `suggested_owner` values whose remedy is not code (task.381, obs #253). Every other value —
+// and none at all — is `dev`: a misfiled entry then loops as before and never halts a run.
+const OWNER_ONLY = new Set(["po", "sm"]);
+
+/**
+ * Is every open entry of this gate the owner's to resolve? Such a queue has nothing for qa-fix to
+ * do, and the loop halts for the owner instead of spending a cycle on it.
+ *
+ * `{ownerOnly, reason, ids}`; `reason` is `owner-only`, `has-dev-entry`, `no-open-entry`,
+ * `nfr-not-pass` or `gate-unreadable`. Never throws. An NFR status other than PASS keeps the loop
+ * going: the QA report's NFR section is a fix queue too.
+ */
+function classifyOwnerOnly(gateContent) {
+  const no = (reason, ids = []) => ({ ownerOnly: false, reason, ids });
+  const entries = readTopIssues(gateContent);
+  // No `top_issues:` key at all is a file this cannot read, not a gate that raised nothing.
+  if (entries === null || !/^top_issues[ \t]*:/m.test(gateContent))
+    return no("gate-unreadable");
+  const open = entries.filter(isOpen);
+  if (open.length === 0) return no("no-open-entry");
+  const dev = open.filter((e) => !OWNER_ONLY.has(e.suggested_owner));
+  if (dev.length)
+    return no(
+      "has-dev-entry",
+      dev.map((e) => e.id),
+    );
+  if ((readNfrStatuses(gateContent) || []).some((s) => s !== "pass"))
+    return no("nfr-not-pass");
+  return {
+    ownerOnly: true,
+    reason: "owner-only",
+    ids: open.map((e) => e.id),
+  };
 }
 
 function allInts(arr, n) {
@@ -1008,6 +1049,7 @@ module.exports = {
   classifyDiminishingReturns,
   classifyLoopRoute,
   classifyNarrowingResidue,
+  classifyOwnerOnly,
   NARROWING_WINDOW,
   VERDICTS,
   ROUTES,

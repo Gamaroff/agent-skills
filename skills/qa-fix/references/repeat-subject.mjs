@@ -44,10 +44,11 @@ function normalise(p) {
 
 /**
  * The `file:` values of a gate's `top_issues[]` entries. With `openOnly`, an entry whose `status:` is
- * resolved, fixed, closed, waived or deferred is skipped (an absent status is open). Reads the block
- * from `top_issues:` to the next top-level key; entries start at a `- ` item.
+ * resolved, fixed, closed, waived or deferred is skipped (an absent status is open). With `severity`,
+ * only entries of that severity count. Reads the block from `top_issues:` to the next top-level key;
+ * entries start at a `- ` item.
  */
-export function gateFiles(text, { openOnly = false } = {}) {
+export function gateFiles(text, { openOnly = false, severity = null } = {}) {
   const lines = String(text).split("\n");
   const start = lines.findIndex((l) => /^top_issues:\s*$/.test(l));
   if (start === -1) return [];
@@ -57,7 +58,7 @@ export function gateFiles(text, { openOnly = false } = {}) {
     const line = lines[i];
     if (/^\S/.test(line)) break; // next top-level key ends the block
     if (/^\s*-\s/.test(line)) {
-      cur = { file: null, status: null };
+      cur = { file: null, status: null, severity: null };
       entries.push(cur);
     }
     if (!cur) continue;
@@ -65,22 +66,33 @@ export function gateFiles(text, { openOnly = false } = {}) {
     if (f && cur.file === null) cur.file = normalise(unquote(f[1]));
     const s = line.match(/^\s*(?:-\s+)?status:\s*(.+?)\s*$/);
     if (s && cur.status === null) cur.status = unquote(s[1]).toLowerCase();
+    const v = line.match(/^\s*(?:-\s+)?severity:\s*(.+?)\s*$/);
+    if (v && cur.severity === null) cur.severity = unquote(v[1]).toLowerCase();
   }
   return [
     ...new Set(
       entries
         .filter((e) => e.file)
+        .filter((e) => !severity || e.severity === severity)
         .filter((e) => !openOnly || !CLOSED.has(e.status ?? "open"))
         .map((e) => e.file),
     ),
   ];
 }
 
-/** The repeat subjects, in the current gate's order. */
-export function repeatSubjects({ current, previous, changed }) {
-  const prev = new Set(gateFiles(previous));
+/**
+ * The repeat subjects, in the current gate's order. With `severity`, only a subject both gates name
+ * at that severity counts (task.381): the QA loop's design trigger asks for two HIGH strikes.
+ */
+export function repeatSubjects({
+  current,
+  previous,
+  changed,
+  severity = null,
+}) {
+  const prev = new Set(gateFiles(previous, { severity }));
   const edited = new Set((changed ?? []).map(normalise));
-  return gateFiles(current, { openOnly: true }).filter(
+  return gateFiles(current, { openOnly: true, severity }).filter(
     (f) => prev.has(f) && edited.has(f),
   );
 }
@@ -103,6 +115,7 @@ function cli(argv) {
   let currentPath = "";
   let previousPath = "";
   let commit = "";
+  let severity = null;
   const changed = [];
   let haveChanged = false;
   for (let i = 0; i < argv.length; i++) {
@@ -114,7 +127,11 @@ function cli(argv) {
     if (a === "--current") currentPath = next();
     else if (a === "--previous") previousPath = next();
     else if (a === "--fix-commit") commit = next();
-    else if (a === "--changed") {
+    else if (a === "--severity") {
+      severity = next().toLowerCase();
+      if (!["low", "medium", "high"].includes(severity))
+        fail(2, `--severity takes low, medium or high, not ${severity}`);
+    } else if (a === "--changed") {
       haveChanged = true;
       changed.push(next());
     } else fail(2, `unknown argument: ${a}`);
@@ -147,7 +164,12 @@ function cli(argv) {
   if (!/^top_issues:/m.test(current) || !/^top_issues:/m.test(previous)) {
     fail(1, "a gate has no top_issues block — cannot decide a repeat subject");
   }
-  const subjects = repeatSubjects({ current, previous, changed: files });
+  const subjects = repeatSubjects({
+    current,
+    previous,
+    changed: files,
+    severity,
+  });
   process.stdout.write(`${JSON.stringify({ reason: "ok", subjects })}\n`);
 }
 

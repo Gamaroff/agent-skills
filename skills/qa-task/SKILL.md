@@ -1166,8 +1166,9 @@ case $rc in
 esac
 ```
 
-Each `MEDIUM` line is a `top_issues[]` entry. Record the result in the gate's `criteria_drift`
-block (Step 10). For each `ANSWER` line, read the appended text and say whether it relaxes the
+Each `MEDIUM` line is a `top_issues[]` entry **with `suggested_owner: po`**: the remedy (approve the
+rewording, or restore it) belongs to the owner, and the QA loop halts for the owner on a queue of
+such entries (task.381). Record the result in the gate's `criteria_drift` block (Step 10). For each `ANSWER` line, read the appended text and say whether it relaxes the
 criterion: an evidence note does not, but a widened bound or an added exception does. An appended
 change with `relaxes: true` and no `approved by <name>` is the same MEDIUM finding. Never edit a
 criterion back yourself; the remedy belongs to the owner. Step 12b's read-back halts on an appended

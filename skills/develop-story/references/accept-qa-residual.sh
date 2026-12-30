@@ -26,6 +26,11 @@
 # Usage:
 #   bash .agents/skills/{develop-story|develop-task}/references/accept-qa-residual.sh \
 #     <doc-dir> <implementation-report> "<approved-by>" "<reason>"
+#   bash .agents/skills/{develop-story|develop-task}/references/accept-qa-residual.sh \
+#     --check <doc-dir> <implementation-report>
+#
+# `--check` asks only whether the acceptance would be recorded (task.381, obs #209): it prints the
+# engine's JSON line, exits with the engine's code, and writes and restores nothing.
 #
 # Prints the engine's JSON line, then
 #   accept-qa-residual: reason=<accepted|already> reenter_at=5c
@@ -48,8 +53,21 @@ ADVANCE="$HERE/advance-pipeline-lock.sh"
 
 usage() {
   echo 'Usage: accept-qa-residual.sh <doc-dir> <implementation-report> "<approved-by>" "<reason>"' >&2
+  echo '       accept-qa-residual.sh --check <doc-dir> <implementation-report>' >&2
   exit 2
 }
+
+# The read-only question, answered before anything here can write.
+if [ "${1:-}" = "--check" ]; then
+  [ -d "${2:-}" ] || usage
+  [ -n "${3:-}" ] || usage
+  if [ ! -f "$ENGINE" ]; then
+    echo "accept-qa-residual: accept-qa-residual.js not found beside this script ($ENGINE) — re-bundle the skill" >&2
+    exit 1
+  fi
+  command node "$ENGINE" --check --doc-dir "$2" --report "$3" --json
+  exit $?
+fi
 
 DOC_DIR="${1:-}"
 REPORT="${2:-}"

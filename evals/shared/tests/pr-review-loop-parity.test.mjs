@@ -532,8 +532,8 @@ test("the Action row the consumers read has a writer on every route: post-guard 
   );
   assert.match(
     branching,
-    /value set is exactly `\{Proceeding to 5c \(PR conformance review\), Running qa-fix \(cycle \{N\} of \{QA_MAX_CYCLES\}\), Escalating — loop not converging, Escalating — loop limit reached\}`/,
-    "the preamble must state the closed value set of the Action row (task.123: 'of {QA_MAX_CYCLES}', plus the half-cycle's 'Escalating — loop limit reached')",
+    /value set is exactly `\{Proceeding to 5c \(PR conformance review\), Running qa-fix \(cycle \{N\} of \{QA_MAX_CYCLES\}\), Escalating — loop not converging, Escalating — loop limit reached, Halting — owner decision required, Halting — design decision required\}`/,
+    "the preamble must state the closed value set of the Action row (task.123: 'of {QA_MAX_CYCLES}', plus the half-cycle's 'Escalating — loop limit reached'; task.381: the two owner-decision halts)",
   );
   // task.123: the Cosmetic-residue exit writes the row as its first step too, and the
   // half-cycle's fourth resolution has a writer sentence.
@@ -2057,6 +2057,20 @@ test("the 5c resume check reads the report, not the filesystem", () => {
     /\*\*Precedence:\s*(?:>\s*)?an `\*\*Action\*\*` that begins `Escalating —` wins over every PR Review value\*\*/,
     "the 5c sub-state preamble must state that an Escalating Action takes precedence",
   );
+  // task.381: an owner-decision halt left the loop too, and its two rows say where the run goes.
+  assert.match(
+    resume,
+    /an `\*\*Action\*\*` that begins `Halting —` wins over every PR(?:\s*>)?\s+Review value/,
+    "the 5c sub-state preamble must state that a Halting Action takes precedence",
+  );
+  for (const value of [
+    "Halting — owner decision required",
+    "Halting — design decision required",
+  ])
+    assert.ok(
+      subStateRows.some((r) => r.key.includes(`\`${value}\``)),
+      `the resume table needs a row for '${value}'`,
+    );
   const rcRow = subStateRows.find((r) => r.key.includes("`REQUEST CHANGES`"));
   assert.ok(rcRow, "the REQUEST CHANGES row must exist");
   assert.match(

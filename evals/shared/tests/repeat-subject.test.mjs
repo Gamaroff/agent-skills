@@ -176,6 +176,81 @@ test("CLI --fix-commit takes the changed files from git; a bad commit is an erro
   );
 });
 
+// ── --severity (task.381, obs #228): the QA loop's design trigger asks for two HIGH strikes ──
+
+const T348 = "docs/tasks/task.348.roadmap-tick-newest-first-change-log";
+const T348_G2 = `${T348}/task.348.gate.2.roadmap-tick-newest-first-change-log.yml`;
+const T348_G3 = `${T348}/task.348.gate.3.roadmap-tick-newest-first-change-log.yml`;
+const ENGINE_FILE = "shared/resources/roadmap-tick.js";
+
+const sevGate = (severity) =>
+  [
+    "top_issues:",
+    "  - id: 'X-1'",
+    `    severity: ${severity}`,
+    "    file: a.sh",
+    "waiver:",
+    "",
+  ].join("\n");
+
+test("--severity high: task.348 gates 2 and 3 name roadmap-tick.js twice at HIGH", () => {
+  const args = [
+    "--current",
+    T348_G3,
+    "--previous",
+    T348_G2,
+    "--changed",
+    ENGINE_FILE,
+  ];
+  for (const extra of [[], ["--severity", "high"], ["--severity", "HIGH"]]) {
+    const r = cli([...args, ...extra]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(JSON.parse(r.stdout).subjects, [ENGINE_FILE]);
+  }
+});
+
+test("--severity high: a HIGH that was MEDIUM on either gate is not two strikes; without the flag it repeats", () => {
+  for (const [current, previous] of [
+    ["high", "medium"],
+    ["medium", "high"],
+  ]) {
+    const input = {
+      current: sevGate(current),
+      previous: sevGate(previous),
+      changed: ["a.sh"],
+    };
+    assert.deepEqual(repeatSubjects({ ...input, severity: "high" }), []);
+    assert.deepEqual(repeatSubjects(input), ["a.sh"]);
+  }
+});
+
+test("control: --severity high on a file the fix did not touch stays silent", () => {
+  assert.deepEqual(
+    repeatSubjects({
+      current: sevGate("high"),
+      previous: sevGate("high"),
+      changed: ["other.sh"],
+      severity: "high",
+    }),
+    [],
+  );
+});
+
+test("--severity with any other value is a usage error", () => {
+  const r = cli([
+    "--current",
+    GATE4,
+    "--previous",
+    GATE3,
+    "--changed",
+    "a",
+    "--severity",
+    "urgent",
+  ]);
+  assert.equal(r.status, 2);
+  assert.equal(r.stdout, "");
+});
+
 test("CLI refusals: usage is exit 2, an unreadable or block-less gate is exit 1, and neither prints a list", () => {
   for (const [args, status, message] of [
     [[], 2, /--current and --previous are required/],

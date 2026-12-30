@@ -446,7 +446,9 @@ resume contract's escalation row read, and the Action write must not blank it (t
 CR-1). A loop-limit escalation therefore always leaves the same Action signal the Convergence trip
 leaves, and a resume reads it from the last entry's Action row rather than from which route happened
 to run (task.123 QA cycle 2, CR-4). The row's value set is exactly `{Proceeding to 5c
-(PR conformance review), Running qa-fix (cycle {N} of {QA_MAX_CYCLES}), Escalating — loop not converging, Escalating — loop limit reached}`.
+(PR conformance review), Running qa-fix (cycle {N} of {QA_MAX_CYCLES}), Escalating — loop not converging, Escalating — loop limit reached, Halting — owner decision required, Halting — design decision required}`.
+An `**Action**` that begins `Halting —` is the **Owner-decision halt** (below): the run stopped for the
+owner without escalating, and a resume re-enters at the phase the halt wrote.
 An owner's acceptance of a loop-limit residual adds no value: `accept-qa-residual.sh` moves the entry
 from `Escalating — loop limit reached` to `Proceeding to 5c (PR conformance review)`, and its
 `**Loop exit**` row names the decision (Loop Escalation, option 2; task.251).
@@ -487,6 +489,9 @@ classifier both resolve to 5b, if `N == QA_MAX_CYCLES` → **Loop Escalation**, 
 with the gate's findings open and unfixed (Loop Setup states the rule). Overwrite the cycle's entry
 with `**Action**: Escalating — loop limit reached` and `**PR Review**: not reached — gate did not
 exit the loop`. Gate `N` and QA report `N` are committed with the escalation (Loop Escalation).
+
+**Below the budget, one more question comes before 5b**: is the next move the owner's and not
+`/qa-fix`'s? Run the **Owner-decision halt** (below) on every 5a entry that both arms above send to 5b.
 
 > **5b is entered on an open finding, never on the verdict token.** The token says how worried QA
 > is; the queue says whether there is anything to fix; and `/qa-fix` consumes the queue. A router
@@ -532,7 +537,7 @@ Log the result in the QA Iteration History section:
 **Traceability**: {mapped / skipped ({reason})}
 **PR Review**: {pending — 5c not yet run / APPROVE / CONCERNS / REQUEST CHANGES / review failed / not reached — gate did not exit the loop}
 **Loop exit**: {n/a — this exit not taken / the `describeLoopRoute()` message verbatim / residual accepted by {approver} on {date} (accept-qa-residual)}
-**Action**: {Proceeding to 5c (PR conformance review) / Running qa-fix (cycle N of {QA_MAX_CYCLES}) / Escalating — loop not converging / Escalating — loop limit reached}
+**Action**: {Proceeding to 5c (PR conformance review) / Running qa-fix (cycle N of {QA_MAX_CYCLES}) / Escalating — loop not converging / Escalating — loop limit reached / Halting — owner decision required / Halting — design decision required}
 ```
 
 An entry back-filled on resume for a cycle the operator ran outside the loop carries `**Origin**:
@@ -574,15 +579,63 @@ is a function precisely so that what lands here is assertable rather than compos
 > loop did not continue there, it exited by the ordinary route. A row whose whole purpose is letting a
 > reader distinguish two exits must not itself assert something untrue about one of them.
 
-**The per-cycle gate comment is posted by the QA skill itself** (`qa-task` / `qa-story` Step 13b,
-stage `qa-gate-{N}`, suffixed with the cycle it derives from the gate filename). The orchestrator
-posts nothing to the tracker issue here. This step used to carry its own `qa-cycle-{N}` block for
-the same moment; it was never observed posting, and once the skill's stage is cycle-scoped the two
-would race for one marker — whichever posted first would win and the other would silently read
-`already` (task.121). `qa-cycle` stays in the engine for `develop-bug`'s verify loop, which never
-runs `qa-task` / `qa-story` and so posts it as its only per-cycle *gate* comment (it does run
-`/qa-fix` on a FAIL cycle, whose own per-cycle comment is a separate concern — see the
-follow-up named in task.121's PR review).
+**The QA skill posts the per-cycle gate comment, and the loop makes sure it did.** `qa-task` /
+`qa-story` Step 13b post it under stage `qa-gate-{N}`, suffixed with the cycle they derive from the
+gate filename. A skipped post is otherwise invisible (obs #200: cycle 2's comment was noticed in
+cycle 3). So, **as soon as 5a has read gate `N`**, run the block below. It makes the same call under
+the same stage, and the engine reads its own marker: `already` is the expected answer and posts
+nothing. This is not task.121's race between two writers for one marker, because this call runs
+after the QA skill has returned. `qa-cycle` stays in the engine for `develop-bug`'s verify loop, which
+never runs `qa-task` / `qa-story`.
+
+Substitute the work item's directory and the run's own tracker issue and PR into its first lines.
+
+```bash
+DOC_DIR="{doc-directory}"
+TRACKER_ISSUE="{tracker-issue}"           # empty when the run has none
+PR_NUMBER="{pr-number}"
+PR_URL="{pr-url}"
+case "$DOC_DIR$TRACKER_ISSUE$PR_NUMBER$PR_URL" in
+  *'{'*) echo "gate comment: could not look (inputs not substituted) — Decisions Log"; TRACKER_ISSUE="" ;;
+esac
+if [ -n "$TRACKER_ISSUE" ]; then
+  # The cycle and the gate come from the one helper the QA skill uses, so the stage key matches.
+  QA_CYCLE=$(bash .agents/skills/{develop-story|develop-task}/references/qa-cycle.sh "$DOC_DIR") || QA_CYCLE=""
+  THIS_GATE=""
+  if [ -n "$QA_CYCLE" ]; then
+    THIS_GATE=$(bash .agents/skills/{develop-story|develop-task}/references/qa-cycle.sh "$DOC_DIR" --path gate) || THIS_GATE=""
+  fi
+  OPEN_COUNT=""
+  if [ -n "$THIS_GATE" ]; then
+    OPEN_COUNT=$(command node .agents/skills/{develop-story|develop-task}/references/gate-open-count.js "$THIS_GATE") || OPEN_COUNT=""
+  fi
+  if [ -z "$OPEN_COUNT" ]; then
+    echo "gate comment: could not look (no readable gate) — Decisions Log"
+  else
+    GATE_TOKEN=$(sed -n 's/^gate:[[:space:]]*\([A-Z]*\).*/\1/p' "$THIS_GATE" | head -1)
+    SCORE=$(sed -n 's/^quality_score:[[:space:]]*\([0-9]*\).*/\1/p' "$THIS_GATE" | head -1)
+    BLOCKING_COUNT=$(grep -c '^ *severity: high' "$THIS_GATE" || true)
+    mkdir -p .claude/state
+    printf 'QA %s (%s/100) — PR #%s: %s\n' "$GATE_TOKEN" "$SCORE" "$PR_NUMBER" "$PR_URL" \
+      > .claude/state/qa-gate-ensure-body.md
+    REASON=$(command node .agents/skills/{develop-story|develop-task}/references/tracker-comment.js \
+      --issue "$TRACKER_ISSUE" --body-file .claude/state/qa-gate-ensure-body.md \
+      --stage "qa-gate-${QA_CYCLE}" \
+      --slot verdict="$GATE_TOKEN" --slot blocking_count="${BLOCKING_COUNT:-0}" \
+      --slot open_count="$OPEN_COUNT" --json | jq -r '.reason // empty')
+    case "$REASON" in
+      already) echo "gate comment: qa-gate-$QA_CYCLE is on the issue" ;;
+      posted) echo "gate comment: qa-gate-$QA_CYCLE was MISSING, posted by the loop — Issues Log" ;;
+      *) echo "gate comment: ${REASON:-no answer} for qa-gate-$QA_CYCLE — Decisions Log" ;;
+    esac
+    rm -f .claude/state/qa-gate-ensure-body.md
+  fi
+fi
+```
+
+Log what the line says: `posted` in the Issues Log (`QA Cycle {N}: the qa-gate-{N} comment was
+missing; posted by the loop`), any other answer but `already` in the Decisions Log. **This never
+blocks a cycle.**
 
 **Remaining Work Status block (required, per cycle).** Before re-invoking the QA skill for the next cycle, emit the block with the position line `Steps 5–6/8 — QA LOOP ⏳ in progress, cycle {N}/5`. On the cycle that exits the loop, the block is emitted as part of the Step 7 transition instead, in the form 5c specifies (`Steps 5–6/8 — QA LOOP ✅ complete ({N} cycles, {gate}, PR review {verdict})`). Format: [`shared/resources/develop-pipeline-remaining-work-banner.md`](develop-pipeline-remaining-work-banner.md).
 
@@ -954,6 +1007,126 @@ was expensive, and the expense bought nothing 5c would not have seen anyway.
 > either to "PASS or CONCERNS with only LOWs" is the mutation the fixture table's
 > `concerns-low-only` row exists to catch.
 
+### Owner-decision halt (shared) — before 5b, below the budget
+
+Some gates ask for a decision, not a fix. This check halts for the owner instead of spending a cycle.
+Run it when **all** of these hold: 5b is about to be entered **from 5a** (a 5c `REQUEST CHANGES`
+re-entry skips it), the Convergence check and the route classifier both resolved to 5b, and
+`N < QA_MAX_CYCLES` (at the budget the budget test governs, and the escalation entry names what is
+pending). A halt consumes no cycle and changes no budget field.
+
+| Trigger | Fires when | Resume re-enters at |
+| :--- | :--- | :--- |
+| **Owner-only queue** (obs #253) | every open `top_issues[]` entry reads `suggested_owner: po` or `sm`, and no NFR status is other than PASS | **5a**, so a gate reads the owner's change |
+| **Design decision** (obs #206, #228) | from cycle 2, one file has a HIGH finding on gates `N-1` and `N`, and cycle `N-1`'s fix changed it | **5b** on gate `N`, with the owner's answer (**5a** after a waive that leaves nothing open) |
+
+At cycle 3 or later, run the **Third-strike rule**'s comparison first: a file it prints is that
+rule's, not this one's. Then run the block. Substitute each input into its first lines; a block run
+with one left unsubstituted or empty HALTs rather than skip a check:
+
+| Variable | Where it comes from |
+| :--- | :--- |
+| `$CYCLE` | the QA cycle counter from **Loop Setup** |
+| `$GATE_N`, `$GATE_N1` | the paths of cycle `N`'s and cycle `N-1`'s gates (`$GATE_N1` empty at cycle 1) |
+| `$WORK_ITEM` | `task.{id}`, or `story.{P}.{E}.{S}` |
+| `$BASE` | the PR's base branch |
+| `$REPORT` | the implementation report's path |
+| `$THIRD_STRIKE` | the lines the third-strike comparison printed; empty below cycle 3 or when it printed none |
+
+```bash
+# Substitute every input: a fresh shell carries nothing over.
+CYCLE="{cycle}"
+GATE_N="{gate-N}"
+GATE_N1="{gate-N-minus-1}"                # empty at cycle 1
+WORK_ITEM="{work-item}"
+BASE="{base-branch}"
+REPORT="{implementation-report-path}"
+THIRD_STRIKE="{third-strike-files}"       # empty when the comparison printed none
+case "$CYCLE$GATE_N$GATE_N1$WORK_ITEM$BASE$REPORT$THIRD_STRIKE" in
+  *'{'*) echo "HALT: substitute every input into the owner-decision block"; exit 1 ;;
+esac
+for v in "$CYCLE" "$GATE_N" "$WORK_ITEM" "$BASE" "$REPORT"; do
+  [ -n "$v" ] || { echo "HALT: an input of the owner-decision check is empty"; exit 1; }
+done
+DECISION=none
+SUBJECTS=""
+OWNER_JSON=$(command node -e '
+  const fs = require("fs");
+  const { classifyOwnerOnly } =
+    require("./.agents/skills/{develop-story|develop-task}/references/qa-diminishing-returns.js");
+  let gate = null;
+  try { gate = fs.readFileSync(process.argv[1], "utf8"); } catch {}
+  console.log(JSON.stringify(classifyOwnerOnly(gate)));
+' "$GATE_N") || OWNER_JSON='{"reason":"engine-did-not-run"}'
+OWNER_REASON=$(printf '%s' "$OWNER_JSON" | jq -r '.reason')
+case "$OWNER_REASON" in
+  owner-only) DECISION=owner-decision ;;
+  gate-unreadable|engine-did-not-run) echo "⚠️  owner check could not look ($OWNER_REASON)" >&2 ;;
+esac
+
+if [ "$DECISION" = none ] && [ "$CYCLE" -ge 2 ]; then
+  # Cycle N-1's fix commits: this work item's own subject, on this branch only. The trailing
+  # space-or-end keeps cycle 1 off cycle 10.
+  FIXED=$(git log --format= --name-only -E \
+    --grep="^fix\($WORK_ITEM\): qa-fix cycle $((CYCLE-1))( |\$)" "origin/$BASE..HEAD" | sort -u)
+  CHANGED=()
+  while IFS= read -r f; do [ -n "$f" ] && CHANGED+=(--changed "$f"); done <<< "$FIXED"
+  if [ "${#CHANGED[@]}" -eq 0 ]; then
+    echo "⚠️  design check could not look (no cycle $((CYCLE-1)) fix commit on this branch)" >&2
+  elif RS=$(command node .agents/skills/{develop-story|develop-task}/references/repeat-subject.mjs \
+      --current "$GATE_N" --previous "$GATE_N1" --severity high "${CHANGED[@]}"); then
+    while IFS= read -r f; do
+      [ -n "$f" ] || continue
+      printf '%s\n' "$THIRD_STRIKE" | grep -qxF -- "$f" && continue
+      # The owner has already answered for this file: no second halt.
+      grep -qF -- "Design decision: $f " "$REPORT" && continue
+      SUBJECTS="$SUBJECTS$f
+"
+    done <<< "$(printf '%s' "$RS" | jq -r '.subjects[]')"
+    [ -n "$SUBJECTS" ] && DECISION=design-decision
+  else
+    echo "⚠️  design check could not look (repeat-subject failed) — no verdict this cycle" >&2
+  fi
+fi
+echo "OWNER_DECISION=$DECISION"
+printf '%s' "$SUBJECTS"
+```
+
+A check that could not look is logged in the Decisions Log as such, never as a quiet cycle, and the
+loop continues to the budget test. `OWNER_DECISION=none` continues to 5b.
+
+**On `owner-decision` or `design-decision`, halt, in this order:**
+
+1. Overwrite the cycle entry's routing rows: `**Action**: Halting — owner decision required` (or
+   `Halting — design decision required`) and `**PR Review**: not reached — gate did not exit the loop`.
+2. For `design-decision`, write this Issues Log entry first:
+
+   ```
+   ### Design Decision Required — {YYYY-MM-DD}
+   **Subject**: {file}
+   **Mechanism**: {one line, from the two gates' finding: texts}
+   **Edge cases**: gate {N-1}: {…}; gate {N}: {…}
+   **Simpler alternative**: {named, e.g. "select the table by 1-based index, not by heading anchor"}
+   **Recommended**: {replace | keep, with the reason; for a file this pipeline created: delete or replace}
+   ```
+
+3. Set the phase the resume re-enters at: `5a` for `owner-decision`, `5b` for `design-decision`.
+
+   ```bash
+   bash .agents/skills/{develop-story|develop-task}/references/set-qa-phase.sh {5a|5b}
+   ```
+
+4. **Commit everything this cycle wrote in the work item's directory** — gate `N`, QA report `N`, the
+   document's QA section, bug reports — with the implementation report. A resume after
+   `owner-decision` compares the tree with the commit that last wrote gate `N`, so a pipeline file
+   left out here would read as the owner's change.
+5. Run the orchestrator's one HALT block (Error Recovery Principles) with `halt_reason`
+   `owner-decision` or `design-decision` and `halt_step` 5.
+6. Print the message. For `owner-decision`: each open entry's id, file, `finding` and
+   `suggested_action`, then "Make the change, commit it, and re-run the pipeline; it re-enters at 5a
+   so a gate reads it." For `design-decision`: the Issues Log entry, then "Re-run the pipeline;
+   Phase 0b asks keep, replace or waive."
+
 ### 5b. Run QA Fix (shared)
 
 **File changes in the QA loop** (including edits to the implementation report) use the file-edit tool, one hunk per call; never an interpreter script, `sed -i`, or a heredoc carrying file content (`shared/resources/file-write-rules.md#the-rule`; the third slip was a `sed -i` on the report here, obs #123).
@@ -1066,12 +1239,12 @@ patch it again.** The permitted moves are exactly three:
 > be patched again. A fixer told only "you may not patch `foo.js`" has to decide alone whether a
 > one-line fix to an unrelated function in `foo.js` is a fourth patch (obs #98).
 >
-> **A recognisable pre-strike shape**: from cycle 2 onward, if every HIGH finding of the last two
-> cycles sits in **one file this pipeline created** — a test helper, a fixture parser, a scratch
-> script — the third strike is a cycle away and the third-strike menu already applies. Task.110
-> spent five cycles patching one test-helper YAML parser before replacing it with a real reader
-> (obs #105); naming the pattern at cycle 2 would have saved three. Offer the menu early; do not
-> wait for the detector to prove what the diff already shows.
+> **The second strike is the owner's, not the fixer's.** A file that is HIGH on two consecutive
+> gates, with the fix between them having changed it, halts for a design decision before 5b
+> (**Owner-decision halt**, below). This rule is what binds when the owner answered keep, or when
+> the loop is past that point. For a file this pipeline created (a test helper, a fixture parser, a
+> scratch script) the halt's recommended answer is delete or replace: task.110 spent five cycles
+> patching one such parser before replacing it (obs #105).
 
 1. **Delete the artifact** — if what it was for is already covered, or was never worth its cost.
 2. **Replace its mechanism** — a different approach to the same job, not another correction to this
@@ -1109,7 +1282,7 @@ footing.
 
 #### Narrowing-residue offer — a structural move before another patch (obs #172)
 
-The third strike above is HIGH-only, and so is its pre-strike shape. A loop can also spend its budget
+The third strike above is HIGH-only, and so is the design-decision halt that precedes it. A loop can also spend its budget
 at **HIGH 0**, with each cycle's MEDIUM narrowing one mechanism: task.143 ran 7 cycles, MEDIUM
 `2, 1, 2, 0, 1, 1, 0`, every MEDIUM from cycle 2 in one legacy-migration derivation, and none of the
 Convergence check, the third strike, route 2 or route 2b fits that shape. This check **does not stop
@@ -2160,6 +2333,9 @@ working}
 — struck, or one strike from the third-strike rule, as filling rule 1's table says — each with its
 mechanism read from its `finding:` texts — or "none"}
 
+**Owner decisions pending**: {the open owner-only entry ids; the files HIGH on the last two gates —
+filling rule 4 — or "none"}
+
 **Recommended next steps**:
 1. {Specific action. For each third-strike file: delete, replace or waive the struck mechanism,
    naming it — never a patch to it, which the resumed run refuses (filling rule 1). On a discovery
@@ -2206,6 +2382,9 @@ working}
 — struck, or one strike from the third-strike rule, as filling rule 1's table says — each with its
 mechanism read from its `finding:` texts — or "none"}
 
+**Owner decisions pending**: {the open owner-only entry ids; the files HIGH on the last two gates —
+filling rule 4 — or "none"}
+
 **Recommended next steps**:
 1. {Specific action. For each third-strike file: delete, replace or waive the struck mechanism,
    naming it — never a patch to it, which the resumed run refuses (filling rule 1). On a discovery
@@ -2218,7 +2397,7 @@ mechanism read from its `finding:` texts — or "none"}
 #### Filling the escalation entry — rules both templates share
 
 A recommendation written at a halt must already obey the rules the resumed run will apply (obs #71).
-Three lines of the entry carry that, and each is filled from evidence on disk, not from memory:
+Four lines of the entry carry that, and each is filled from evidence on disk, not from memory:
 
 1. **Third-strike files — run the comparison the resumed 5b will run.** Use the `high_files()`
    function under **Third-strike rule — replace, do not patch again** (above; do not copy it). Which
@@ -2255,6 +2434,12 @@ Three lines of the entry carry that, and each is filled from evidence on disk, n
    `convergence_from_cycle`, list every cycle and put `|` after cycle `convergence_from_cycle - 1`,
    so the reader sees which readings the trip counted.
 
+4. **Owner decisions pending — ask the two engines, do not judge.** The budget fires before the
+   **Owner-decision halt**, so the entry names what that halt would have asked: the open entry ids
+   when `classifyOwnerOnly` answers `owner-only` for gate `N`, and the files
+   `repeat-subject.mjs --severity high` prints for gates `N-1` and `N` over cycle `N-1`'s fix. A
+   check that could not look is written as such, not as "none".
+
 Set report status to `Escalated`. Invoke the `/commit-changes` skill to commit the implementation
 report — **and, on a convergence stall or a loop limit, this cycle's gate `.yml` and QA report `.md`
 alongside it** (gate N and QA report N), since both halt before 5b and so have no `fix(...)` commit
@@ -2286,9 +2471,10 @@ On a convergence stall the remaining findings are outstanding, not accepted — 
 because it was no longer reducing them, which is a reason to look at them, not past them.
 Options:
 1. Fix remaining issues manually, then re-run /qa-story
-2. Accept the residual (loop limit only): re-run /develop-story and pick "Accept the residual"
-   in Phase 0b — it records the waiver in the gate and resumes at Step 5c (/review-pr), then
-   /finalise
+2. Accept the residual (loop limit, non-FAIL gate only): re-run /develop-story and pick "Accept
+   the residual" in Phase 0b — it records the waiver in the gate and resumes at Step 5c
+   (/review-pr), then /finalise. A FAIL gate cannot be waived: grant more cycles (4), fix by hand
+   (1), or leave the PR open behind a follow-up task
 3. Update the story requirements if issues reflect unintended scope
 4. Re-run /develop-story to resume with more cycles — Phase 0b offers
    "Resume the QA loop with {k} more cycles"; any /qa-story you run by hand in between is counted
@@ -2311,9 +2497,10 @@ On a convergence stall the remaining findings are outstanding, not accepted — 
 because it was no longer reducing them, which is a reason to look at them, not past them.
 Options:
 1. Fix remaining issues manually, then re-run /qa-task
-2. Accept the residual (loop limit only): re-run /develop-task and pick "Accept the residual"
-   in Phase 0b — it records the waiver in the gate and resumes at Step 5c (/review-pr), then
-   /finalise
+2. Accept the residual (loop limit, non-FAIL gate only): re-run /develop-task and pick "Accept
+   the residual" in Phase 0b — it records the waiver in the gate and resumes at Step 5c
+   (/review-pr), then /finalise. A FAIL gate cannot be waived: grant more cycles (4), fix by hand
+   (1), or leave the PR open behind a follow-up task
 3. Update the task requirements if issues reflect unintended scope
 4. Re-run /develop-task to resume with more cycles — Phase 0b offers
    "Resume the QA loop with {k} more cycles"; any /qa-task you run by hand in between is counted

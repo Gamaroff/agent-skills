@@ -1,0 +1,74 @@
+schema: 2
+task: 'task.371.task-370-probe-follow-ups'
+task_title: 'Task 370 probe follow-ups — real-path containment and §3.3 run counts'
+gate: CONCERNS
+status_reason: 'T371-QA-2 is fixed and mutation-proven. Criterion #4 is still reworded without an approver, which only the owner can resolve. The refute pass found that a cases file which is a dangling symlink or a symlink loop is recorded relative (low).'
+reviewer: 'QA Engineer'
+head: '18d01011088ae172583661a3d07a0be56de0cdd9'
+updated: '2026-12-15T06:04:12Z'
+
+top_issues:
+  - id: 'T371-QA-1'
+    severity: medium
+    file: 'docs/tasks/task.371.task-370-probe-follow-ups/task.371.task-370-probe-follow-ups.md'
+    finding: 'Success criterion #4 is still reworded after review and has no approver. criteria-drift.js reports it as reworded with approved false, and /finalise fails an unapproved edit.'
+    suggested_action: 'The owner adds "approved by <name>" to criterion #4 (the reason is in the Dev Agent Record) or restores the reviewed wording. QA and qa-fix must not approve it.'
+    suggested_owner: po
+    status: open
+  - id: 'T371-QA-3'
+    severity: low
+    file: 'shared/resources/security-probe.mjs'
+    finding: 'origin: code-review CR-1 (cycle 2 refute pass), reproduced by QA. When the cases file is an in-repo symlink that cannot be resolved (dangling, or a loop), realpathSafe resolves its parent and does not follow the link, so the file is recorded relative (t/gone.json, t/loop.json). The control, a resolvable link to an outside file, is recorded absolute. The base records all three relative, so this is the class criterion #2 names, left unfinished. The CLI can reach it only if the target goes missing between reading the bytes and recording the path.'
+    suggested_action: 'Decide containment for the file as it was read: lstat it, and record a symlink that realpath cannot resolve as absolute. Add the dangling-link case to the T370-CR-4 test.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 90
+
+evidence:
+  tests_reviewed: 25
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [1]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: false
+    boundary_signals: []
+    notes: 'boundary: false. The candidates are casesSourceFor, which chooses how a cases-file path is recorded and blocks no action, and isWithin, which this diff does not change. The diff adds no accept/reject predicate.'
+  performance:
+    status: PASS
+    notes: 'One realpathSafe walk each for the root and the file, once per run that records a cases file. The cost is negligible.'
+  reliability:
+    status: PASS
+    notes: 'A missing path now resolves through its deepest existing ancestor. T371-QA-3 is the one remaining edge: a symlink that cannot be resolved.'
+  maintainability:
+    status: PASS
+    notes: 'The local helper is replaced by the module''s existing realpathSafe. The JSDoc names it.'
+
+criteria_drift:
+  reason: drift
+  base: reviewed-blob
+  changed:
+    - id: '#4'
+      kind: reworded
+      approved: false
+
+recommendations:
+  immediate:
+    - action: 'Owner approval, or restoration, of the reworded criterion #4'
+      refs: ['docs/tasks/task.371.task-370-probe-follow-ups/task.371.task-370-probe-follow-ups.md']
+  future: []
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['criterion #4 approved or restored']
