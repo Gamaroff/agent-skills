@@ -119,6 +119,8 @@ phase exists because the registry fallback takes them in number order, which wou
   `file-write-rules.md` and `mutation-proving.md`).
 - **The newer tasks after the ones they wait for:** T388 after T381, T390 after T380, T391 after T383,
   T393 after T377.
+- **T394 (added 2026-12-30) straight after T381 and T382.** It does not wait for T388, so T388 builds
+  on T394's version of the QA loop document.
 
 The other rows are independent; their order only keeps conflicts on one side. A newly filed bug or task
 waits behind this phase unless it is given a row here. **Tick each row `[x]` when its task is accepted,
@@ -127,6 +129,7 @@ and archive the phase at close.**
 - [x] **T384** test:remote survives dropped connections and host load · deps: none · touches: finalise~, test-harness~, bundles~ · /develop-task docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.test-remote-dropped-connections-and-host-load.md — ✅ **accepted + merged** ([PR #1115](https://github.com/Gamaroff/agent-skills/pull/1115), `f7ba57400`, QA PASS 100/100)
 - [ ] **T381** The QA loop escalates designs and owner-only entries · deps: none · touches: pipeline-steps~, qa-skills~, test-harness~, bundles~ · /develop-task docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md
 - [ ] **T382** Pipeline completion checks run before commit and merge · deps: none · touches: orchestrators~, pipeline-steps~, finalise~, test-harness~, bundles~ · /develop-task docs/tasks/task.382.pipeline-completion-checks-before-commit-and-merge/task.382.pipeline-completion-checks-before-commit-and-merge.md
+- [ ] **T394** Pipelines can open the PR after the review loop · deps: T381, T382 · touches: pipeline-steps~, qa-skills~, review-skills~, orchestrators~, docs-config~, test-harness~, bundles~ · /develop-task docs/tasks/task.394.open-the-pr-after-review/task.394.open-the-pr-after-review.md
 - [ ] **T383** finalise 6c reads current CI on the right host · deps: none · touches: orchestrators~, finalise~, docs-config~, test-harness~, bundles~ · /develop-task docs/tasks/task.383.finalise-6c-current-ci-right-host/task.383.finalise-6c-current-ci-right-host.md
 - [ ] **T380** Security probe runs the shells and cases its targets need · deps: none · touches: finalise~, test-harness~, bundles~ · /develop-task docs/tasks/task.380.security-probe-shells-and-cases/task.380.security-probe-shells-and-cases.md
 - [ ] **T379** Pipeline artifacts pass the remote link check · deps: none · touches: pipeline-steps~, test-harness~, bundles~ · /develop-task docs/tasks/task.379.pipeline-artifacts-pass-the-remote-link-check/task.379.pipeline-artifacts-pass-the-remote-link-check.md
@@ -383,3 +386,4 @@ fallback (T99–T105, T107) have no row here and that is correct; do not backfil
 | 2026-12-29 | **B29 accepted + merged — PR #1108** A killed gate run's recovery no longer unstages anything: it names each recorded file still staged as new, with the command that unstages it, on every run until none is staged. A file the owner staged since the killed run keeps its staging. B29 is Phase 32's only row, so the phase is complete. |
 | 2026-12-29 | **Phase 33 opened**, on the owner's request, with the fifteen open tasks from the two observation reviews (377–385 and 388–393). It exists for their order: T384 first, T381 and T382 before T378, and each newer task after the one it waits for. |
 | 2026-12-30 | **T384 accepted + merged — PR #1115** `npm run test:remote` now survives a dropped ssh connection (a server-side watchdog stops the orphaned container; `--reclaim` removes a dead run's lock), waits for a busy host before starting, and three load-sensitive tests are fixed or marked. Seven QA cycles, two granted at the loop limit. |
+| 2026-12-30 | **T394 added to Phase 33**, on the owner's request, after T381 and T382 and ahead of T388, to bring its CI saving in early. |

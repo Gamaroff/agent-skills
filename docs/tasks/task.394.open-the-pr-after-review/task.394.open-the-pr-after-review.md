@@ -283,6 +283,7 @@ Problems with a named command are fixed in the project's configuration.
 | Date       | Version | Description                                                    | Author      |
 | ---------- | ------- | -------------------------------------------------------------- | ----------- |
 | 2026-12-30 | 1.0     | Initial draft, from the measured CI cost of one consumer's fix | create-task |
+| 2026-12-30 | 1.1     | Ordering: runs before task 388, on the owner's request         | Claude      |
 <!-- change-log-end -->
 
 ---
@@ -317,8 +318,8 @@ Problems with a named command are fixed in the project's configuration.
 
 ### Ordering
 
-- **Task 381** and **task 388** edit the QA loop document. Land Phases 2 and 3 after them. Phase 1 can land at any time.
-- **Task 382** edits the resume contract. Land Phase 3 after it.
+- **Task 381** edits the QA loop document and **task 382** edits the resume contract. The roadmap runs this task after both.
+- **Task 388** also edits the QA loop document. It runs after this task and builds on its changes.
 
 ---
 
