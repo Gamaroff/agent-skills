@@ -481,8 +481,8 @@ Two behaviour changes a user of the route will notice:
 
 ### QA Report
 
-- **Full Report**: [task.384.qa.6](./task.384.qa.6.test-remote-dropped-connections-and-host-load.md)
-- **Gate File**: [task.384.gate.6](./task.384.gate.6.test-remote-dropped-connections-and-host-load.yml)
+- **Full Report**: [task.384.qa.7](./task.384.qa.7.test-remote-dropped-connections-and-host-load.md)
+- **Gate File**: [task.384.gate.7](./task.384.gate.7.test-remote-dropped-connections-and-host-load.yml)
 
 ### Test Coverage Summary
 
@@ -493,8 +493,9 @@ Two behaviour changes a user of the route will notice:
 
 ### Key Findings
 
-All 20 criteria are met. Two low findings are recorded: after a slow container check, a load that
-cannot be read is waited for instead of passed over, and one sentence in the guide is stale.
+All 20 criteria are met and no finding is open. One low limit is kept on the owner's direction
+(C6-CR-1): after a slow container check, a load that cannot be read is waited for instead of passed
+over.
 
 <!-- change-log-start -->
 ## Change Log
@@ -516,6 +517,8 @@ cannot be read is waited for instead of passed over, and one sentence in the gui
 | 2026-12-30 |         | QA gate CONCERNS (90/100) — 2 findings (2 medium) | qa-task |
 | 2026-12-30 |         | QA findings fixed — 2 of 2, cycle 5 (2 extra cycles granted); measurements to be taken again | qa-fix |
 | 2026-12-30 |         | QA gate PASS (100/100) — 2 findings (2 low) | qa-task |
+| 2026-12-30 |         | PR review findings fixed — 13 of 13, cycle 6; criterion #6 amended, approved by Lorien Gamaroff | qa-fix |
+| 2026-12-30 |         | QA gate PASS (100/100) — 0 findings | qa-task |
 <!-- change-log-end -->
 
 ---
