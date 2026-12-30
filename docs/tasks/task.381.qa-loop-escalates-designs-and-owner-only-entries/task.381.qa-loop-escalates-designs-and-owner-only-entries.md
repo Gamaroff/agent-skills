@@ -12,6 +12,7 @@ updated: 2026-12-30
 assignee:
 estimated_effort_hours: 16
 github_issue: 1096
+pr_number: 1118
 ---
 
 # The QA loop escalates designs and owner-only entries
@@ -375,14 +376,32 @@ None.
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-All QA and PR review findings are closed. One follow-up: the `top_issues` reader, unchanged here, stops at a column-0 comment.
+All QA and PR review findings are closed. Six follow-ups, not gated, are listed under `recommendations.future` in gate 5.
 
+## Definition of Done - Gaps Identified
+
+**Status:** IN PROGRESS. QA gate 5 PASS (100/100) and PR review APPROVE; `/finalise` found three gaps, all low.
+
+### Missing Criteria:
+
+- ⚠️ `docs/runbooks/qa-flow.md`, "How the loop ends", counts five exits and omits the owner-decision and design-decision halts.
+- ⚠️ The `develop-task` and `develop-story` README flowcharts and resume diagrams do not show the two halts or their `halt_reason` values.
+- ⚠️ `repeat-subject.mjs --severity high` returns no subject for gate entries written as one-line `{…}` mappings, so the design halt does not fire on them.
+
+### Next Steps:
+
+- [ ] Add both halts to the runbook and the two READMEs.
+- [ ] Read one-line entries in `gateFiles` with a test, or record the owner's deferral of case `flow-style-entries` in `deferrals.json`.
+- [ ] Resume: the fix is outside `docs/`, so it re-enters QA at 5a before `/finalise`.
+
+**Estimated Effort:** Small.
+
+**Detailed Verification Log:** See `task.381.dod.1.qa-loop-escalates-designs-and-owner-only-entries.md`.
+<!-- change-log-start -->
 ## Change Log
 
-<!-- change-log-start -->
-
-| Date       | Version | Description                                                          | Author      |
-| ---------- | ------- | -------------------------------------------------------------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-15 | 1.0     | Initial draft — cut from observations #200, #206, #209, #228, #253 | create-task |
 | 2026-12-30 | 1.1     | Review passed (8/10): resume refusal re-based on the gate's commit, fix-commit lookup scoped, `Approved option:` form, resume states, test and lint criteria | review-task |
 | 2026-12-30 |         | Status → ready-for-development | review-task |
@@ -396,7 +415,7 @@ All QA and PR review findings are closed. One follow-up: the `top_issues` reader
 | 2026-12-30 |         | QA gate PASS (100/100) — 0 findings | qa-task |
 | 2026-12-30 |         | QA findings fixed, 1 iteration (PR review): restore case for an owner-decision halt; body status and files list aligned | qa-fix |
 | 2026-12-30 |         | QA gate PASS (100/100) — 0 findings, cycle 5 | qa-task |
-
+| 2026-12-30 |  | DoD incomplete — 3 gaps identified | finalise |
 <!-- change-log-end -->
 
 ## Progress Tracking
@@ -427,13 +446,14 @@ All QA and PR review findings are closed. One follow-up: the `top_issues` reader
 
 **Completion Date**: 2026-12-30
 
-All five phases are in. Five points differ from the plan:
+All five phases are in. Six points differ from the plan:
 
 - **Waive** stamps the one gate entry `status: waived` and leaves the gate token alone; when nothing is left open the run re-enters at 5a, not 5b, because there is nothing to fix (pre-PR review).
 - The fix-commit lookup is an anchored regex, not the plan's `-F` string with a trailing space, which misses a subject that ends at the cycle number (§ 3, item 2).
 - § 7 names four fixtures. Two are files (`owner-only-t371-gate-3.yml`, `owner-mixed-t371-gate-2.yml`); the missing-owner and NFR cases are inline in the unit tests.
 - `package.json` gained the new wiring test in `test:docs:suite`, because it reads gate files under `docs/`.
 - The resume refusal is a script, `shared/resources/owner-change-since-gate.sh`, not an inline block in the resume contract, so a probe can run it (QA cycle 1).
+- An `owner-decision` or `design-decision` halt defers the lock restore until the owner's answer is checked, not the restore-here rule § 10 names.
 
 ## Testing Results
 

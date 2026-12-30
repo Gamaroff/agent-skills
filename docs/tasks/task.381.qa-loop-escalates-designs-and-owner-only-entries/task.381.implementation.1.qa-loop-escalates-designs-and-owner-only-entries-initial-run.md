@@ -36,9 +36,9 @@ First run for task.381: two owner-decision halts in the QA loop, a read-only che
 | 1. create-branch           | ✅ Done | Branch `feature/task.381.*` exists in git                             | Branch created at `789468a97` | —                    | 2026-12-30T17:08Z |
 | 2. review-task             | ✅ Done | `task.381.review.{N}.{name}.md` exists (or skip logged)               | 8/10, ready; 1 critical + 5 important fixed | —                    | 2026-12-30T17:11Z |
 | 3. develop                 | ✅ Done | Task status == `Ready for Review`                                      | 20/20; gate 10,257 pass, 0 fail | `.summaries/step-3-iteration-audit-1.json` | 2026-12-30T18:01Z |
-| 4. create-pr               | ⏳ Pending | PR URL; issue comment posted                                           |       | —                    |                 |
-| 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.381.qa.{N}.*.md`; `task.381.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
-| 7. finalise                | ⏳ Pending | `task.381.dod.{N}.*.md`; task `status: accepted`                      |       | —                    |                 |
+| 4. create-pr               | ✅ Done | PR URL; issue comment posted                                           | PR #1118: https://github.com/Gamaroff/agent-skills/pull/1118 | —                    | 2026-12-30T18:27Z |
+| 5–6. qa-task / qa-fix loop | ✅ Done | `task.381.qa.{N}.*.md`; `task.381.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 5 gates: CONCERNS ×3, then PASS ×2; PR review APPROVE | —                    | 2026-12-30T20:29Z |
+| 7. finalise                | ⚠️ Needs Attention | `task.381.dod.{N}.*.md`; task `status: accepted`               | DoD gaps (3, low); not accepted | —                    |                 |
 | 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
@@ -74,18 +74,101 @@ First run for task.381: two owner-decision halts in the QA loop, a read-only che
 - Deviation from the plan: the fix-commit lookup is an anchored `-E` regex; the plan's `-F` string with a trailing space misses a subject that ends at the cycle number. Task doc § 3 updated
 - Pre-PR review (project rule "open the PR last"): `/review-code --effort medium`, one Explore reviewer: 6 bug findings (3 medium, 3 low), all fixed. CR-1 changed the waive route: one gate entry is stamped `waived`, the gate token is untouched, and with nothing left open the run re-enters at 5a. CR-2 to CR-5: each new block now takes its inputs as `{placeholders}` and says so when one is unfilled. CR-6: the re-entry rewrites the Action row
 - Full CI lanes on the LAN server before the PR (`test:remote -- --run ci`): green, 10,259 pass, 0 fail; `lint:secrets` clean locally. `develop` had not moved
+- Step 4 scope: the 18 paths in `.claude/state/step4-scope-paths.txt` (work-item dir, CHANGELOG.md, package.json, shared/resources, evals/shared/tests and the changed skill dirs); nothing was held out. Commits `259f5df8a` (change) and `f3c6ca4e9` (task docs, report). PR body written inline rather than by the summariser subagent, since this run authored the whole diff
+- PR: https://github.com/Gamaroff/agent-skills/pull/1118. PR comment posted to #1096. Post-PR state check: OPEN, 0 errors. GitHub board: in-review → stage-disabled
 
 ---
+
+- QA start: GitHub board re-assert → stage-disabled. QA Cycle 1 gate comment: `qa-gate-1` on the issue (checked by this change's own block). Owner-decision check: none. changes-requested: stage-disabled
+- QA Cycle 1 fix scope: QA-381-1 and QA-381-2 from the gate, plus the advisory CR-2 to CR-5, taken because CR-2 lets a later cycle patch what the owner waived and the rest are one-line edits
 
 ## Issues Log
 
 _Problems encountered and how they were resolved or escalated._
+
+- **Step 7 HALT — `/finalise` found three DoD gaps** (`task.381.dod.1.…`): `docs/runbooks/qa-flow.md` omits the two new halts; the `develop-task` and `develop-story` READMEs omit them; `repeat-subject.mjs --severity high` misses one-line `{…}` gate entries (probe `flow-style-entries`, low). Two sections fail, so fix-and-recheck does not apply. Fixing needs changes outside `docs/`, so the resume re-enters QA at 5a.
 
 ---
 
 ## QA Iteration History
 
 _Track each QA review/fix cycle._
+
+### QA Cycle 1 — 2026-12-30
+**Gate Result**: CONCERNS (90/100)
+**Issues Found**: 2 — QA-381-1 (a split halt commit reads as the owner's change, medium), QA-381-2 (the resume refusal cannot be probed, medium)
+**HIGH findings**: 0
+**MEDIUM findings**: 2
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 1 of 5)
+
+#### qa-fix (5b)
+**Fixes Applied**: halt commits once; resume check moved to `owner-change-since-gate.sh`; CR-2 to CR-5
+**Commit**: `fbc9edbc7`
+**Fast gate**: `ci:fast` on the LAN server, 10,262 pass, 0 fail (run before the last bug-report text edits)
+**Not fixed**: an owner commit that writes gate N reads as unchanged; success criterion 7 fixes that base
+
+### QA Cycle 2 — 2026-12-30
+**Gate Result**: CONCERNS (85/100)
+**Issues Found**: 3 — QA-381-3 (a flow-style NFR FAIL reads as owner-only, medium), QA-381-4 (an interrupted design resume loses the answer, medium), QA-381-5 (one warning for two causes, low); four advisory
+**HIGH findings**: 0
+**MEDIUM findings**: 2
+**Traceability**: skipped (not re-run — cycle 2)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 2 of 5)
+
+#### qa-fix (5b)
+**Fixes Applied**: QA-381-3, QA-381-4, QA-381-5; repeat subject on the resume contract → consolidate
+**Commit**: `d55a08f36`
+**Fast gate**: `ci:fast` on the LAN server, 10,268 pass, 0 fail, 3 skipped
+**Not fixed**: the four advisory findings in QA report 2
+**Note**: findings were consolidated inline; the findings-ingester and pre-fix mapping subagents were not run (the artefacts were already in context)
+
+### QA Cycle 3 — 2026-12-30
+**Gate Result**: CONCERNS (90/100)
+**Issues Found**: 2 — QA-381-6 (5b step names the wrong source for the design move, medium), QA-381-7 (nested flow map reads as not PASS, low); one pre-existing follow-up in `qa-safety-clause1.sh`
+**HIGH findings**: 0
+**MEDIUM findings**: 1
+**Traceability**: skipped (not re-run — cycle 3)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 3 of 5)
+
+#### qa-fix (5b)
+**Fixes Applied**: QA-381-6, QA-381-7; repeat subject on the step doc and the NFR reader → patch
+**Commit**: `a0dd56917`
+**Fast gate**: `ci:fast` on the LAN server, 10,269 pass, 0 fail, 3 skipped
+**Not fixed**: the pre-existing flow-style gap in `qa-safety-clause1.sh` (follow-up)
+**Note**: findings were consolidated inline, as in cycle 2; the repeat-subject check was run after the edit, before the commit
+
+### QA Cycle 4 — 2026-12-30
+**Gate Result**: PASS (100/100)
+**Issues Found**: 0 gated; one pre-existing follow-up — `readTopIssues` stops at a column-0 comment (reproduced; 0 of 1,370 tracked gates affected)
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (not re-run — cycle 4)
+**PR Review**: CONCERNS — 4 conformance findings, 1 of them open coverage, so back to 5b
+**Loop exit**: n/a — this exit not taken
+**Action**: Proceeding to 5c (PR conformance review)
+
+#### qa-fix (5b)
+**Fixes Applied**: PC-1 (restore case), PC-2 (this entry's Action row), PC-3, PC-4
+**Commit**: `fed89ac62` — push deferred by `push-policy.sh` (site `qa-review-fix`); gate 5's push carries it
+**Fast gate**: `ci:fast` on the LAN server, 10,269 pass, 0 fail, 3 skipped; lock test 253 pass
+
+### QA Cycle 5 — 2026-12-30
+**Gate Result**: PASS (100/100)
+**Issues Found**: none
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (not re-run — cycle 5)
+**PR Review**: APPROVE (`task.381.pr-review.2.qa-loop-escalates-designs-and-owner-only-entries.md`)
+**Carried to 6a**: pr-review.2 and the task document (PC-1 to PC-3 fixed)
+**Loop exit**: n/a — this exit not taken
+**Action**: Proceeding to 5c (PR conformance review)
 
 ---
 
