@@ -86,6 +86,9 @@ Two of the six workflows are `paths:`-filtered:
 | `validate.yml` | `skills/**`, `shared/resources/**`, `scripts/generate-skill-dependencies.mjs`, … |
 | `test.yml`, `shellcheck.yml`, `secret-scan.yml`, `branch-policy.yml` | unfiltered |
 
+On a PR that changes only `docs/` and `CHANGELOG.md`, the `test` check runs `npm run test:docs` in
+place of `npm test`, so its green says nothing about the full suite.
+
 A docs-only PR shows 5 checks; a skills PR shows 6. **A skipped check and a check that failed to
 start look identical in `gh pr checks`** — confirm via the rollup. Note `docs-link-check` does *not*
 fire on `skills/**/*.md` or `shared/resources/**/*.md`.
