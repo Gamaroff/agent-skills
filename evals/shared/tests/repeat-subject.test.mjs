@@ -115,6 +115,43 @@ test("gateFiles reads only the top_issues block", () => {
   assert.deepEqual(gateFiles(text), ["a.sh"]);
 });
 
+const flowGate = (...entries) =>
+  [
+    "gate: FAIL",
+    "top_issues:",
+    ...entries.map((e) => `  - ${e}`),
+    "waiver:",
+    "  active: false",
+    "",
+  ].join("\n");
+
+test("gateFiles reads one-line {…} entries, with --severity and openOnly applied", () => {
+  const text = flowGate(
+    "{id: 'A', severity: high, file: 'a.sh'}",
+    "{id: 'B', severity: low, file: b.sh, status: resolved}",
+    "{id: 'C', severity: HIGH, finding: 'x, file: no.sh', file: ./c.sh}",
+  );
+  assert.deepEqual(gateFiles(text), ["a.sh", "b.sh", "c.sh"]);
+  assert.deepEqual(gateFiles(text, { severity: "high" }), ["a.sh", "c.sh"]);
+  assert.deepEqual(gateFiles(text, { openOnly: true }), ["a.sh", "c.sh"]);
+  assert.deepEqual(
+    repeatSubjects({
+      current: text,
+      previous: text,
+      changed: ["a.sh"],
+      severity: "high",
+    }),
+    ["a.sh"],
+  );
+});
+
+test("gateFiles keeps a quoted path that holds a comma or braces", () => {
+  for (const file of ["app/{id}/route.ts", "a,b.sh"]) {
+    assert.deepEqual(gateFiles(gate({ file: `'${file}'` })), [file]);
+    assert.deepEqual(gateFiles(flowGate(`{id: 'A', file: "${file}"}`)), [file]);
+  }
+});
+
 // ── the CLI, on task.295's real gates ───────────────────────────────────────────────────────────
 
 function cli(args) {

@@ -246,6 +246,7 @@ None to an API. The pipeline changes behaviour in three places that a consumer m
 ### Files to Modify (Documentation)
 
 15. `CHANGELOG.md`
+    - New (added after DoD run 1): `docs/runbooks/qa-flow.md` and the `develop-task` and `develop-story` READMEs show the two halts; `repeat-subject.mjs` reads gate entries through `readTopIssues`, which now takes a quoted value whole
 
 ### Files to Delete
 

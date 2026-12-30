@@ -24,19 +24,9 @@
 import { readFileSync, realpathSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import gateReader from "./qa-diminishing-returns.js";
 
 const CLOSED = new Set(["resolved", "fixed", "closed", "waived", "deferred"]);
-
-function unquote(value) {
-  let v = value.trim();
-  if (
-    v.length >= 2 &&
-    ((v[0] === "'" && v.at(-1) === "'") || (v[0] === '"' && v.at(-1) === '"'))
-  ) {
-    v = v.slice(1, -1);
-  }
-  return v;
-}
 
 function normalise(p) {
   return p.replace(/^\.\//, "");
@@ -45,37 +35,18 @@ function normalise(p) {
 /**
  * The `file:` values of a gate's `top_issues[]` entries. With `openOnly`, an entry whose `status:` is
  * resolved, fixed, closed, waived or deferred is skipped (an absent status is open). With `severity`,
- * only entries of that severity count. Reads the block from `top_issues:` to the next top-level key;
- * entries start at a `- ` item.
+ * only entries of that severity count. The entries come from `readTopIssues`, the reader the loop's
+ * other classifiers use, so a one-line `{…}` entry is read like a block one.
  */
 export function gateFiles(text, { openOnly = false, severity = null } = {}) {
-  const lines = String(text).split("\n");
-  const start = lines.findIndex((l) => /^top_issues:\s*$/.test(l));
-  if (start === -1) return [];
-  const entries = [];
-  let cur = null;
-  for (let i = start + 1; i < lines.length; i++) {
-    const line = lines[i];
-    if (/^\S/.test(line)) break; // next top-level key ends the block
-    if (/^\s*-\s/.test(line)) {
-      cur = { file: null, status: null, severity: null };
-      entries.push(cur);
-    }
-    if (!cur) continue;
-    const f = line.match(/^\s*(?:-\s+)?file:\s*(.+?)\s*$/);
-    if (f && cur.file === null) cur.file = normalise(unquote(f[1]));
-    const s = line.match(/^\s*(?:-\s+)?status:\s*(.+?)\s*$/);
-    if (s && cur.status === null) cur.status = unquote(s[1]).toLowerCase();
-    const v = line.match(/^\s*(?:-\s+)?severity:\s*(.+?)\s*$/);
-    if (v && cur.severity === null) cur.severity = unquote(v[1]).toLowerCase();
-  }
   return [
     ...new Set(
-      entries
+      gateReader
+        .readTopIssues(String(text))
         .filter((e) => e.file)
         .filter((e) => !severity || e.severity === severity)
         .filter((e) => !openOnly || !CLOSED.has(e.status ?? "open"))
-        .map((e) => e.file),
+        .map((e) => normalise(e.file)),
     ),
   ];
 }

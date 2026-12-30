@@ -238,8 +238,9 @@ function readTopIssues(gateContent) {
 // had. With the loose prefix, a scalar that mentions " id: 42" on the dash line
 // BEFORE the real `id:` key was captured under the first-wins rule and carried
 // into recommendations.future by route 2b (task.123 QA cycle 1, CR-7).
+// A quoted value is taken whole, so a path such as `'app/{id}/route.ts'` is not cut at its brace.
 const KEY_RE =
-  /(?:(?:^|[{,])[ \t]*(id)|(?:^|[{,\s])(severity|file|category|status|suggested_owner))[ \t]*:[ \t]*([^,}]*)/g;
+  /(?:(?:^|[{,])[ \t]*(id)|(?:^|[{,\s])(severity|file|category|status|suggested_owner))[ \t]*:[ \t]*("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^,}]*)/g;
 
 // `severity`, `category`, `status` and `suggested_owner` are ENUMERATIONS, where
 // case carries no information and folding makes the comparison robust. `file:` is
