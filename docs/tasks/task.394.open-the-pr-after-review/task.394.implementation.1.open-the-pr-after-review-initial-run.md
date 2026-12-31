@@ -99,6 +99,7 @@ Implement task 394: a readiness step before a PR's first push, `pipeline.openPr:
 - QA cycle 3: halted on design decision. Design decision: shared/resources/develop-pipeline-step-5-6-qa-loop.md — replace by Lorien Gamaroff
 - Re-entry at 5b on gate 3, cycle 3. QA Cycle 3 — changes-requested: stage-disabled.
 - qa-fix cycle 3: `develop-bug` writes no gate, so the reviewed commit is read from a `**Verified head**` line in the bug report's QA Verification — accepted by Lorien Gamaroff over writing a gate file or storing it on the lock.
+- QA residual accepted at the loop-limit escalation (cycle 5): gate.5 recorded as WAIVED (T394-C5-CR-1, T394-C5-CR-2); approved by Lorien Gamaroff on 2026-12-31 — residual accepted at the loop-limit escalation: two low findings, T394-C5-CR-1 and T394-C5-CR-2. Recorded by accept-qa-residual; the run resumes at Step 5c.
 
 ---
 
@@ -140,6 +141,24 @@ The pipeline ran 5 qa-task gates and 4 qa-fix cycles. The last gate reads PASS b
 1. Accept the residual: waive the two low findings, then `/review-pr` and `/finalise`.
 2. Or grant one more cycle to fix both.
 3. Or fix both by hand and re-run QA.
+
+### QA Loop Limit Reached — 2026-12-31 (via review)
+
+The owner accepted gate 5's two low findings, and Step 5c ran. It returned CONCERNS with two open coverage findings, which the pipeline treats as REQUEST CHANGES. All 5 cycles are used, so the findings are handed over unfixed.
+
+**Final gate status**: WAIVED
+**HIGH findings per cycle**: 3, 2, 2, 1, 0
+**Remaining issues** (from `task.394.pr-review.1`):
+- PC-1, medium, `shared/resources/develop-pipeline-resume-contract.md`: the `openPr: late` resume rules do not cover how a `/develop-bug` run records its verify cycles.
+- PC-2, medium, task document: the promised pause-and-resume test for a late run does not exist.
+- PC-3, low, task document: the Phase 1 item on `--scope` is out of date.
+
+**Likely root cause**: 5c had not run before the last cycle, so its findings arrive with no budget left.
+
+**Recommended next steps**:
+1. Grant one more cycle: fix all three, gate, then `/review-pr` again (recommended).
+2. Or fix them by hand and re-run QA.
+3. Or leave the PR open and take them as a follow-up.
 
 ---
 
@@ -232,9 +251,9 @@ _Track each QA review/fix cycle._
 **HIGH findings**: 0
 **MEDIUM findings**: 0
 **Traceability**: skipped (not re-run — cycle 5)
-**PR Review**: not reached — gate did not exit the loop
-**Loop exit**: n/a — this exit not taken
-**Action**: Escalating — loop limit reached
+**PR Review**: CONCERNS — 2 open coverage findings ([pr-review.1](./task.394.pr-review.1.open-the-pr-after-review.md)); counts as REQUEST CHANGES, and no cycle is left
+**Loop exit**: residual accepted by Lorien Gamaroff on 2026-12-31 (accept-qa-residual)
+**Action**: Proceeding to 5c (PR conformance review)
 
 ---
 
