@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+### Fixed
+
+- **An `access:` restriction supplied by `<<` is no longer lost on PyYAML 6.0.5 (bug 30).** That
+  version keeps only the last `<<` line of a mapping, so `access.tracker: manual` from an earlier
+  line resolved to `full` with no warning. The config reader now combines the lines itself. v0.75.1
+  and the v0.76.0 tag have the fault. v0.76.0 has no GitHub release.
+
 ## [v0.76.0] - 2026-12-31
 
 ### Added
