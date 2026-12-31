@@ -121,6 +121,7 @@ phase exists because the registry fallback takes them in number order, which wou
   T393 after T377.
 - **T394 (added 2026-12-30) straight after T381 and T382.** It does not wait for T388, so T388 builds
   on T394's version of the QA loop document.
+- **T395 (added 2026-12-31) straight after T394.** It closes two gaps in T394's readiness step.
 
 The other rows are independent; their order only keeps conflicts on one side. A newly filed bug or task
 waits behind this phase unless it is given a row here. **Tick each row `[x]` when its task is accepted,
@@ -130,6 +131,7 @@ and archive the phase at close.**
 - [x] **T381** The QA loop escalates designs and owner-only entries · deps: none · touches: pipeline-steps~, qa-skills~, test-harness~, bundles~ · /develop-task docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md — ✅ **accepted + merged** ([PR #1118](https://github.com/Gamaroff/agent-skills/pull/1118), `94f77feb4`, QA PASS 100/100)
 - [ ] **T382** Pipeline completion checks run before commit and merge · deps: none · touches: orchestrators~, pipeline-steps~, finalise~, test-harness~, bundles~ · /develop-task docs/tasks/task.382.pipeline-completion-checks-before-commit-and-merge/task.382.pipeline-completion-checks-before-commit-and-merge.md
 - [x] **T394** Pipelines can open the PR after the review loop · deps: T381, T382 · touches: pipeline-steps~, qa-skills~, review-skills~, orchestrators~, docs-config~, test-harness~, bundles~ · /develop-task docs/tasks/task.394.open-the-pr-after-review/task.394.open-the-pr-after-review.md — ✅ **accepted + merged** ([PR #1120](https://github.com/Gamaroff/agent-skills/pull/1120))
+- [ ] **T395** Readiness checks what the PR will hold · deps: T394 · touches: pipeline-steps~, docs-config~, test-harness~, bundles~ · /develop-task docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md
 - [ ] **T383** finalise 6c reads current CI on the right host · deps: none · touches: orchestrators~, finalise~, docs-config~, test-harness~, bundles~ · /develop-task docs/tasks/task.383.finalise-6c-current-ci-right-host/task.383.finalise-6c-current-ci-right-host.md
 - [ ] **T380** Security probe runs the shells and cases its targets need · deps: none · touches: finalise~, test-harness~, bundles~ · /develop-task docs/tasks/task.380.security-probe-shells-and-cases/task.380.security-probe-shells-and-cases.md
 - [ ] **T379** Pipeline artifacts pass the remote link check · deps: none · touches: pipeline-steps~, test-harness~, bundles~ · /develop-task docs/tasks/task.379.pipeline-artifacts-pass-the-remote-link-check/task.379.pipeline-artifacts-pass-the-remote-link-check.md
@@ -389,3 +391,4 @@ fallback (T99–T105, T107) have no row here and that is correct; do not backfil
 | 2026-12-30 | **T394 added to Phase 33**, on the owner's request, after T381 and T382 and ahead of T388, to bring its CI saving in early. |
 | 2026-12-31 | **T381 accepted + merged — PR #1118** The QA loop now halts for the owner on a design question or an owner-only gate entry, checks residual acceptance read-only and posts the gate comment only when it is missing; accepted after seven QA cycles and two DoD runs. |
 | 2026-12-31 | **T394 accepted + merged — PR #1120** Pipelines can open the PR after the review loop: a readiness step before the first push, `pipeline.openPr: early \| late` (default unchanged), `/review-pr --range`, and a bug closing record that can follow the merge. Accepted after eight QA cycles and four owner-decided halts. |
+| 2026-12-31 | **T395 added to Phase 33**, on the owner's request, after T394: it closes the two gaps T394's security review raised in the readiness step. |
