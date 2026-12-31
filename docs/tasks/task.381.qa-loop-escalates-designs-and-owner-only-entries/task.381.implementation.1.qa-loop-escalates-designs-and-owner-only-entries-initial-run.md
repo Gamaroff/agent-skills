@@ -3,7 +3,7 @@
 **Task**: `task.381.qa-loop-escalates-designs-and-owner-only-entries.md`
 **Run Number**: 1
 **Started**: 2026-12-30 17:07
-**Status**: In Progress
+**Status**: Completed
 **Report format**: 2
 
 ---
@@ -38,8 +38,8 @@ First run for task.381: two owner-decision halts in the QA loop, a read-only che
 | 3. develop                 | ✅ Done | Task status == `Ready for Review`                                      | 20/20; gate 10,257 pass, 0 fail | `.summaries/step-3-iteration-audit-1.json` | 2026-12-30T18:01Z |
 | 4. create-pr               | ✅ Done | PR URL; issue comment posted                                           | PR #1118: https://github.com/Gamaroff/agent-skills/pull/1118 | —                    | 2026-12-30T18:27Z |
 | 5–6. qa-task / qa-fix loop | ✅ Done | `task.381.qa.{N}.*.md`; `task.381.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 5 gates: CONCERNS ×3, then PASS ×2; PR review APPROVE | —                    | 2026-12-30T20:29Z |
-| 7. finalise                | ⚠️ Needs Attention | `task.381.dod.{N}.*.md`; task `status: accepted`               | DoD gaps (3, low); not accepted | —                    |                 |
-| 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
+| 7. finalise                | ✅ Done | `task.381.dod.{N}.*.md`; task `status: accepted`               | Run 1: 3 low gaps, halted. Run 2: accepted after one fix-and-recheck (`dod.2`) | —                    | 2026-12-31T00:12Z |
+| 8. commit-changes          | ✅ Done | All artifacts committed and pushed                                     |       | —                    | 2026-12-31T00:12Z |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
 >
@@ -81,6 +81,17 @@ First run for task.381: two owner-decision halts in the QA loop, a read-only che
 
 - QA start: GitHub board re-assert → stage-disabled. QA Cycle 1 gate comment: `qa-gate-1` on the issue (checked by this change's own block). Owner-decision check: none. changes-requested: stage-disabled
 - QA Cycle 1 fix scope: QA-381-1 and QA-381-2 from the gate, plus the advisory CR-2 to CR-5, taken because CR-2 lets a later cycle patch what the owner waived and the rest are one-line edits
+- DoD gaps closed on the owner's "Go ahead" (2026-12-31), in `6c40f7729`, without a `/qa-fix` run; `ci:fast` on the LAN server: 10,271 pass, 0 fail, 3 skipped
+- Resume: Phase 0a detector not dispatched (PR state and artifacts checked inline). QA re-entry after finalise DoD gaps: reenter-qa: re-entered QA at step 5 / qa_phase 5a — qa_max_cycles=7 (base 5), gate_head=fed89ac620716c7149967db10ace066ddf4a4f19
+- QA cycle 6: owner check `has-dev-entry`, route `continue` (`not-a-pass-gate`), no HIGH so no design check. qa-fix cycle 6 (`a8161b518`): findings ingested inline (two, already in context), fix_cycle derived from the gate
+- DoD summary: `task.381.dod.2.qa-loop-escalates-designs-and-owner-only-entries.md`
+- Step 8a (fix-and-recheck): `997b1081d` fixed the one-line gate reader in `repeat-subject.mjs` during `/finalise`, after the QA loop had exited. Verified inline (red on revert, LAN fast gate 10,274 pass, 0 fail, probes 0 reproduced); no further QA cycle or independent review
+- CI reading 1: SUCCESS @ `776f69b3e`; on the fix head SUCCESS @ `997b1081d`. CI reading 2: SUCCESS (tree-equivalent to `997b1081d100`) @ `295202866`
+- DoD body posted to PR — comment URL: https://github.com/Gamaroff/agent-skills/pull/1118#issuecomment-8238975618
+- GitHub issue #1096 — close: ✅ CLOSED (by `/finalise`)
+- Board transition: Done ✅ (already there)
+- Task completed
+- `finalise` was loaded again after a compaction, for the load record only; the step was not run again
 
 ## Issues Log
 
@@ -170,14 +181,43 @@ _Track each QA review/fix cycle._
 **Loop exit**: n/a — this exit not taken
 **Action**: Proceeding to 5c (PR conformance review)
 
+### QA Cycle 6 — 2026-12-31
+**Gate Result**: CONCERNS (90/100)
+**Issues Found**: 2, both regressions from `6c40f7729` in `repeat-subject.mjs`: CR-601 (unquoted path with a brace or comma is cut), CR-602 (crash at load under `"type": "module"`)
+**HIGH findings**: 0
+**MEDIUM findings**: 2
+**Traceability**: skipped (not re-run — cycle 6)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 6 of 7)
+
+#### qa-fix (5b)
+**Fixes Applied**: T381-CR-601, T381-CR-602 (bugs 6 and 7)
+**Commit**: `a8161b518` — pushed at once
+**Fast gate**: `ci:fast` on the LAN server, 10,273 pass, 0 fail, 3 skipped; the first run failed on formatting
+
+### QA Cycle 7 — 2026-12-31
+**Gate Result**: PASS (100/100)
+**Issues Found**: 2 low (CR-701, CR-702), both limits of the `--severity` filter on shapes no committed gate holds; the reviewer rated them medium
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (not re-run — cycle 7)
+**PR Review**: APPROVE (`task.381.pr-review.3`) — 5 low: PC-1 fixed here; PC-2 to PC-5 carried into the acceptance commit. Not fixed: PC-5's CHANGELOG half (the carry clears only the task document). `ready-for-merge`: stage-disabled
+**Loop exit**: Cosmetic-residue exit taken — PASS gate at cycle 7 with HIGH 0 for cycles 6 and 7; all 2 open findings are LOW and are carried to the gate's recommendations.future by id (T381-CR-701, T381-CR-702). This is a CLEAN exit, not a stall: nothing is blocked and nothing is being accepted over; a full qa-fix cycle for cosmetic findings is what this route exists to avoid.
+**Action**: Proceeding to 5c (PR conformance review)
+
 ---
 
 ## Completion
 
-**Finished**: {populated at end}
-**Final Status**: {Completed / Failed / Escalated}
+**Finished**: 2026-12-31 00:12
+**Final Status**: Completed
 **Branch**: feature/task.381.qa-loop-escalates-designs-and-owner-only-entries
-**PR**: {populated after Step 4}
-**QA Iterations**: {populated at end}
-**DoD Summary**: {populated after Step 7}
-**Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
+**PR**: https://github.com/Gamaroff/agent-skills/pull/1118
+**QA Iterations**: 7
+**DoD Summary**: `task.381.dod.2.qa-loop-escalates-designs-and-owner-only-entries.md`
+**Tracker debt**: none
+
+### Completion Summary
+
+The QA loop now halts for the owner on a design question or an owner-only gate entry, checks residual acceptance read-only, and posts the gate comment only when it is missing. Accepted after seven QA cycles and two DoD runs. The second DoD run fixed three low defects in the one-line gate reader. One low limit of the `--severity` filter (T381-CR-701) is carried in Deferred Work.
