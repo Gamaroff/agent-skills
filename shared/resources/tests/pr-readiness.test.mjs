@@ -292,7 +292,8 @@ test("a re-run after a failed test still names the merge made since the reviewed
   assert.equal(first.json.reason, "tests-failed", first.err);
   assert.deepEqual(first.json.overlap, ["shared.txt"]);
 
-  commit(wt, "ok", "ok\n");
+  // `ok` is untracked: it lets the test command pass without a commit no review has read.
+  write(wt, "ok", "ok\n");
   const second = ready(wt);
   assert.equal(second.json.reason, "ready", second.err);
   assert.equal(second.json.merged, true);
@@ -303,6 +304,104 @@ test("a re-run after a failed test still names the merge made since the reviewed
   const bad = ready(wt);
   assert.equal(bad.code, 2, bad.err);
   assert.match(bad.err, /reviewed_head/);
+});
+
+/** A reviewed branch: the lock as the loop leaves it, with `.claude/` ignored. */
+function reviewed(
+  t,
+  { pipeline = "", blobs, dir = "docs/tasks/task.1.x" } = {},
+) {
+  const { wt } = fixture(t, { pipeline });
+  write(wt, ".git/info/exclude", ".claude/\n");
+  write(wt, `${dir}/task.md`, "task\n");
+  git(wt, "add", "-A");
+  git(wt, "commit", "-q", "-m", "work item");
+  const lock = { reviewed_head: head(wt), task_or_story_directory: dir };
+  write(
+    wt,
+    LOCK,
+    JSON.stringify({ ...lock, ...(blobs && { reviewed_blobs: blobs }) }),
+  );
+  return wt;
+}
+
+test("work committed after the review is unreviewed-commits, and stays so until reviewed (T394-C2-CR-2)", (t) => {
+  const wt = reviewed(t);
+  commit(wt, "src/late fix.js", "1\n");
+  for (const run of [1, 2]) {
+    const r = ready(wt);
+    assert.equal(r.json.reason, "unreviewed-commits", `run ${run}: ${r.err}`);
+    assert.deepEqual(r.json.paths, ["src/late fix.js"]);
+    assert.equal(r.code, 1);
+  }
+});
+
+test("a deleted file and a file outside the work item count too", (t) => {
+  const wt = reviewed(t);
+  git(wt, "rm", "-q", "mine.txt");
+  git(wt, "commit", "-q", "-m", "drop");
+  commit(wt, "docs/tasks/task.2.y/task.md", "other\n");
+  const r = ready(wt);
+  assert.equal(r.json.reason, "unreviewed-commits", r.err);
+  assert.deepEqual(r.json.paths, ["docs/tasks/task.2.y/task.md", "mine.txt"]);
+});
+
+test("the records in the work item's directory need no second review, however the lock spells it", (t) => {
+  for (const spell of [(d) => d, (d) => `${d}/`, (d, wt) => join(wt, d)]) {
+    const wt = reviewed(t);
+    const dir = "docs/tasks/task.1.x";
+    const lock = JSON.parse(readFileSync(join(wt, LOCK), "utf8"));
+    lock.task_or_story_directory = spell(dir, wt);
+    write(wt, LOCK, JSON.stringify(lock));
+    commit(wt, `${dir}/report.md`, "report\n");
+    const r = ready(wt);
+    assert.equal(r.json.reason, "ready", `${spell(dir, wt)}: ${r.err}`);
+  }
+});
+
+test("the carry's recorded content passes; a later edit of the same file does not", (t) => {
+  const wt = reviewed(t);
+  write(wt, "docs/guide.md", "fixed\n");
+  const blob = git(wt, "hash-object", "docs/guide.md");
+  const lock = JSON.parse(readFileSync(join(wt, LOCK), "utf8"));
+  write(
+    wt,
+    LOCK,
+    JSON.stringify({ ...lock, reviewed_blobs: { "docs/guide.md": [blob] } }),
+  );
+  commit(wt, "docs/guide.md", "fixed\n");
+  assert.equal(ready(wt).json.reason, "ready");
+
+  commit(wt, "docs/guide.md", "rewritten\n");
+  const r = ready(wt);
+  assert.equal(r.json.reason, "unreviewed-commits", r.err);
+  assert.deepEqual(r.json.paths, ["docs/guide.md"]);
+});
+
+test("what prepareCommand changed is committed and ready, with no second review", (t) => {
+  const wt = reviewed(t, {
+    pipeline:
+      "  prepareCommand: echo generated > gen.txt; echo g > 'a b.txt'; rm -f mine.txt\n",
+  });
+  const first = ready(wt);
+  assert.equal(first.json.reason, "prepare-changed-files", first.err);
+  assert.equal(first.json.paths.length, 3, String(first.json.paths));
+  git(wt, "add", "-A", "gen.txt", "a b.txt", "mine.txt");
+  git(wt, "commit", "-q", "-m", "generated");
+  const second = ready(wt);
+  assert.equal(second.json.reason, "ready", second.err);
+});
+
+test("an unreadable work item directory excludes nothing", (t) => {
+  const wt = reviewed(t);
+  const lock = JSON.parse(readFileSync(join(wt, LOCK), "utf8"));
+  write(
+    wt,
+    LOCK,
+    JSON.stringify({ ...lock, task_or_story_directory: "docs/gone" }),
+  );
+  commit(wt, "src/a.js", "1\n");
+  assert.deepEqual(ready(wt).json.paths, ["src/a.js"]);
 });
 
 test("a base written as a refspec is refused and no local ref is written (T394-SEC-1)", (t) => {

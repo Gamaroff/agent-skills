@@ -150,7 +150,7 @@ if [ "$SITE" = halt ]; then
   fi
   # A late bug run waiting for its PR to merge: one more push would start CI again (task.394).
   [ -z "$(jq -r '.push_hold // ""' "$LOCK" 2>/dev/null)" ] \
-    || answer "kept local — the PR is ready to merge, and a push would start its CI again"
+    || answer "kept local — the run waits on its PR, and a push would start its CI again"
   [ -n "$BRANCH" ] && [ "$RUN_BRANCH" = "$BRANCH" ] \
     || answer "kept local — the checkout is not on the run's branch"
 fi

@@ -135,9 +135,11 @@ while IFS= read -r p; do
     || { echo "HALT: $p carries no task_or_story_directory — a legacy snapshot is no document's by evidence; the detector mislabelled it; nothing deleted"; exit 1; }
   [ "$(canon "$SNAP_DIR")" = "$(canon "{doc-directory}")" ] \
     || { echo "HALT: $p is not a snapshot for {doc-directory} (task_or_story_directory: '$SNAP_DIR') — the detector mislabelled it; nothing deleted"; exit 1; }
-  # A run that halted to WAIT for this merge (openPr: late, task.394) has not finished.
-  if [ "$(jq -r '.halt_reason // ""' "$p")" = "ready-to-merge" ]; then
-    echo "stale snapshot $p KEPT — it waits for this merge to close the bug (halt_reason ready-to-merge)"
+  # A late /develop-bug run stopped at or after Step 7 still owes the close (openPr: late, task.394):
+  # the merge is what it waits for, not evidence that it finished. These fields outlive a restore and a
+  # second halt, which halt_reason does not.
+  if jq -e '.skill == "develop-bug" and .open_pr == "late" and ((.halt_step // .current_step // 0) | tostring | tonumber) >= 7' "$p" >/dev/null 2>&1; then
+    echo "stale snapshot $p KEPT — its late bug run still has the bug to close"
     continue
   fi
   SNAP_PR=$(jq -r '.pr_url // ""' "$p" 2>/dev/null)
@@ -450,7 +452,7 @@ porcelain re-read.
 `task_or_story_directory` is not this document's, it is **refused, not resumed** — and when a
 snapshot for *this* document names a `pr_url` that is `MERGED`, the detector reports it as
 `stale-snapshot` and **the orchestrator deletes it** (§ Consume Output, verified on disk) rather
-than offering a resume of merged work (obs #88; the detector prompt's Step 1; task.130). The one exception is a snapshot whose `halt_reason` is `ready-to-merge` (`/develop-bug`, `openPr: late`, task.394): it waits for that merge, is kept, and resumes at Step 7. A document that reads `status: accepted` is **not** evidence the run
+than offering a resume of merged work (obs #88; the detector prompt's Step 1; task.130). The one exception is a `/develop-bug` snapshot with `open_pr: late` halted at Step 7 or later (task.394): it still owes the bug close, is kept, and resumes at its halted step. A document that reads `status: accepted` is **not** evidence the run
 finished — `/finalise` writes it before its second CI reading and before Step 8 — so an accepted
 document with an unmerged PR keeps its snapshot (task.124 QA cycle 2, CR-1). A completed run also deletes its own snapshot at Step 8, so a snapshot
 that reaches this point is either this run's live one or a leftover the detector names.
@@ -526,8 +528,7 @@ without the field is `early`.
 | before the Step 4 commit | no "openPr: late — Step 4 committed" line in the Decisions Log | Step 4 |
 | committed, no PR | that line, and no `### QA Cycle` entry | Step 5 |
 | mid-loop | the last `### QA Cycle` entry holds no terminal 5c verdict (the rule of the 5–6 row) | Step 5–6, by the ordinary cycle count |
-| loop passed, readiness not `ready` | a terminal verdict, `pr_url` empty, and `.claude/state/pr-readiness.json` absent or not `ready` | the QA loop's **After the loop: open the PR**, step 1 |
-| pushed, no PR | a terminal verdict, `origin/<branch>` at `HEAD`, and no PR for the branch | the same section, step 4 (open the PR) |
+| loop passed, no PR | a terminal verdict, `pr_url` empty, and no PR for the branch, pushed or not | the QA loop's **After the loop: open the PR**, step 1: readiness runs again, whatever an earlier record says |
 | PR open, `pr_url` not yet written | a PR exists for the branch and the lock's `pr_url` is empty | write `pr_url`, then the same section from step 4's Post-PR Steps |
 
 Step 4 is proven by its commit, not by a PR. No per-cycle PR comment is expected, so the 5–6 row's

@@ -300,21 +300,21 @@ Problems with a named command are fixed in the project's configuration.
 **QA Status**: FAIL
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-31
-**Quality Score**: 70/100
+**Quality Score**: 80/100
 **Gate Decision**: FAIL
 
 ### QA Report
-- **Full Report**: [task.394.qa.1.open-the-pr-after-review.md](./task.394.qa.1.open-the-pr-after-review.md)
-- **Gate File**: [task.394.gate.1.open-the-pr-after-review.yml](./task.394.gate.1.open-the-pr-after-review.yml)
+- **Full Report**: [task.394.qa.2.open-the-pr-after-review.md](./task.394.qa.2.open-the-pr-after-review.md)
+- **Gate File**: [task.394.gate.2.open-the-pr-after-review.yml](./task.394.gate.2.open-the-pr-after-review.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 80
+- **Tests Executed**: 134
 - **Phases Verified**: 4/5
-- **Critical Issues**: 3
-- **NFR Status**: Security: CONCERNS, Performance: PASS, Reliability: FAIL, Maintainability: PASS
+- **Critical Issues**: 2
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: FAIL, Maintainability: PASS
 
 ### Key Findings
-The re-run after the merge never reaches the bug close. The documented config block is rejected. A readiness re-run loses the merge record. Four medium findings and one low one.
+All eight cycle 1 findings are fixed. A late resume can open the PR without a passing readiness step, and a fix made after a readiness halt reaches the PR unreviewed. Three medium and two low findings.
 
 ## Change Log
 
@@ -328,6 +328,8 @@ The re-run after the merge never reaches the bug close. The documented config bl
 | 2026-12-31 |         | Implemented — 63 files (bundled copies included), 3 new test files | develop |
 | 2026-12-31 |         | QA gate FAIL (70/100) — 8 findings | qa-task |
 | 2026-12-31 |         | QA findings fixed (8), criterion 4 exception approved by Lorien Gamaroff | qa-fix |
+| 2026-12-31 |         | QA gate FAIL (80/100) — 7 findings | qa-task |
+| 2026-12-31 |         | QA findings fixed (7 and the post-merge close sequence): unreviewed commits, resume rows, close halts | qa-fix |
 <!-- change-log-end -->
 
 ---

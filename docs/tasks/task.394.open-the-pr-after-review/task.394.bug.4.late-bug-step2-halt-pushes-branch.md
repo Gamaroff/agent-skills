@@ -4,7 +4,7 @@
 **Bug ID**: TASK-394-BUG-4
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-31
 
@@ -38,6 +38,7 @@ Push a late HALT only once there is work to keep (for `develop-bug`, after Step 
 | --- | --- | --- | --- |
 | 2026-12-31 | New | qa-task | Found in QA cycle 1 |
 | 2026-12-31 | Ready for QA | qa-fix | Fixed in QA fix cycle 1 |
+| 2026-12-31 | Closed | qa-task | Verified in QA cycle 2 on 72ffcb60a: the four suites pass (134/134) and the reviewer re-probed the fix |
 
 ## Developer Fix Cycle 1
 

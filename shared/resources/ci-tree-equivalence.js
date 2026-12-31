@@ -749,6 +749,26 @@ function skipMarkerOf(v) {
 }
 
 /**
+ * True when `pipeline.<key>` is written in quotes that hold an escape: a backslash inside double
+ * quotes, or a doubled quote inside single ones.
+ */
+function escapedScalar(text, key) {
+  let inBlock = false;
+  for (const line of text.split(/\r?\n/)) {
+    if (/^[^\s#]/.test(line)) {
+      inBlock = /^["']?pipeline["']?\s*:/.test(line);
+      continue;
+    }
+    const m = inBlock && line.match(/^\s+["']?(\w+)["']?\s*:\s*(["'])(.*)$/);
+    if (!m || m[1] !== key) continue;
+    if (m[2] === '"' ? /^[^"\\]*\\/.test(m[3]) : /^[^']*''/.test(m[3])) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * The `pipeline:` block, read by the push-policy mode alone (task.319). It is kept out of
  * `parseConfig` so that a mistake in a push key cannot turn the docs-only rule's CI waits into usage
  * errors; it gets the same refusals as `ci`: an unknown key, a misspelt one, a flow mapping, and a
@@ -807,6 +827,13 @@ function parsePipelineConfig(rawText) {
     // runs as a redirection that exits 0: a command that never ran would read as one that passed.
     if (typeof v !== "string" || v.trim() === "" || /^[|>]/.test(v.trim())) {
       throw new UsageError(`pipeline.${key} must be a command on one line`);
+    }
+    // The YAML subset strips the quotes and keeps the escapes, so `"a \"b\""` would run with its
+    // backslashes: a different command from the one written. Refused, not interpreted.
+    if (escapedScalar(text, key)) {
+      throw new UsageError(
+        `pipeline.${key} holds an escape inside quotes, which is not read: use the other quote style, or none`,
+      );
     }
     cfg[key] = v.trim();
   }

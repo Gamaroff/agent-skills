@@ -13,7 +13,13 @@
 # that merged the base and then failed, or a conflict resolved by hand, would otherwise read as "nothing
 # to review again" on the next run.
 #
-# Order: refuse a dirty tree; fetch the base and merge it (unless pipeline.refreshBase is false); run
+# A commit made on the branch after that review is `unreviewed-commits`, unless every file it changes is
+# under the lock's `task_or_story_directory` (the pipeline's records) or holds content the pipeline itself
+# commits after the review, named in the lock's `reviewed_blobs` ({path: [blob]}): the loop notes there the
+# doc fixes it carried, and this script what prepareCommand changed. Content, not path, so an edit of
+# your own to one of those files is still seen.
+#
+# Order: refuse a dirty tree; refuse unreviewed commits; fetch the base and merge it (unless pipeline.refreshBase is false); run
 # pipeline.prepareCommand (regenerate generated files); run pipeline.affectedTestCommand. The first step
 # that fails ends the run. The caller commits its own work BEFORE calling: the script never commits
 # anything but the base merge, and never pushes.
@@ -24,6 +30,7 @@
 #   reason                 what it means
 #   ready                  merge, prepare and tests are done; push
 #   dirty-tree             a tracked file is staged or modified (`paths`); commit it, then run again
+#   unreviewed-commits     `paths` were committed after the review cleared; review again
 #   base-unreadable        the base could not be fetched
 #   base-conflict          git refused the merge; it was aborted and the tree is as it was
 #   prepare-failed         prepareCommand exited non-zero
@@ -114,13 +121,59 @@ finish() { # reason
 
 TOP=$(git rev-parse --show-toplevel 2>/dev/null) || usage "not inside a git work tree"
 cd "$TOP" || usage "cannot enter $TOP"
-REVIEWED=""
+REVIEWED="" RECORDS="" CLEARED=""
 LOCK=.claude/state/develop-pipeline.lock
 if [ -f "$LOCK" ]; then
-  REVIEWED=$(command node -e '
-    process.stdout.write(String(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).reviewed_head || ""));' \
+  # reviewed_head, the work item's directory, then one "blob<TAB>path" row per reviewed_blobs entry.
+  LOCKED=$(command node -e '
+    const l = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+    const rows = Object.entries(l.reviewed_blobs || {})
+      .flatMap(([p, shas]) => [].concat(shas).map((sha) => sha + "\t" + p));
+    process.stdout.write([l.reviewed_head || "", l.task_or_story_directory || "", ...rows].join("\n") + "\n");' \
     "$LOCK" 2>/dev/null) || usage "the pipeline lock $LOCK could not be read"
+  REVIEWED=$(printf '%s\n' "$LOCKED" | sed -n 1p)
+  RECORDS=$(printf '%s\n' "$LOCKED" | sed -n 2p)
+  CLEARED=$(printf '%s\n' "$LOCKED" | sed -n '3,$p')
 fi
+
+# Files the branch's own commits since the review changed, less the records and the named content.
+unreviewed() {
+  local c meta path sha prefix=""
+  local spec=(. ':(exclude,top).claude/state')
+  # Repo-relative, asked of git: empty at the repository root, where an exclusion would hide everything.
+  [ -z "$RECORDS" ] || prefix=$(git -C "$RECORDS" rev-parse --show-prefix 2>/dev/null) || prefix=""
+  [ -z "$prefix" ] || spec+=(":(exclude,top,literal)$prefix")
+  for c in $(git rev-list --first-parent --no-merges "$REVIEWED..HEAD"); do
+    # A commit that cannot be read is reported, never skipped as clean.
+    { git -c core.quotePath=false diff-tree -r --no-renames --no-commit-id "$c" -- "${spec[@]}" \
+        || printf 'x\tunreadable commit %s\n' "$c"; } |
+      while IFS=$'\t' read -r meta path; do
+        sha=$(printf '%s' "$meta" | awk '{print $4}')
+        printf '%s\n' "$CLEARED" | grep -qxF -- "$sha"$'\t'"$path" || printf '%s\n' "$path"
+      done
+  done | sort -u
+}
+
+# Note what prepareCommand left, so the commit of it is not taken for unreviewed work.
+remember() { # newline-separated paths
+  printf '%s\n' "$1" | while IFS= read -r p; do
+    p=${p#\"}
+    p=${p%\"}   # git status quotes a path with a space
+    [ -n "$p" ] || continue
+    if [ -e "$p" ]; then printf '%s\t%s\n' "$(git hash-object -- "$p")" "$p"; else printf '%040d\t%s\n' 0 "$p"; fi
+  done | command node -e '
+    const fs = require("fs");
+    const file = process.argv[1];
+    const lock = JSON.parse(fs.readFileSync(file, "utf8"));
+    const blobs = { ...lock.reviewed_blobs };
+    for (const row of fs.readFileSync(0, "utf8").split("\n").filter(Boolean)) {
+      const [sha, path] = row.split("\t");
+      blobs[path] = [...new Set([].concat(blobs[path] || [], sha))];
+    }
+    fs.writeFileSync(file + ".readiness", JSON.stringify({ ...lock, reviewed_blobs: blobs }, null, 2) + "\n");
+    fs.renameSync(file + ".readiness", file);' "$LOCK"
+}
+
 if [ -n "$REVIEWED" ]; then
   # A commit that is not behind HEAD says nothing about what was merged since the review.
   REVIEWED=$(git rev-parse --verify --quiet --end-of-options "$REVIEWED^{commit}") \
@@ -136,6 +189,11 @@ DIRTY=$(status --untracked-files=no)
 if [ -n "$DIRTY" ]; then
   PATHS=$(printf '%s\n' "$DIRTY" | cut -c4-)
   finish dirty-tree
+fi
+
+if [ -n "$REVIEWED" ]; then
+  PATHS=$(unreviewed)
+  [ -z "$PATHS" ] || finish unreviewed-commits
 fi
 
 CONFIG=""
@@ -194,6 +252,8 @@ if [ -n "$PREPARE_CMD" ]; then
   AFTER=$(everything)
   if [ "$AFTER" != "$BEFORE" ]; then
     PATHS=$(printf '%s\n' "$AFTER" | grep -vxF -f <(printf '%s\n' "$BEFORE") | cut -c4- || true)
+    # A lock that cannot be written only costs a review: the commit then reads as unreviewed.
+    [ -z "$REVIEWED" ] || remember "$PATHS" || echo "pr-readiness: reviewed_blobs was not written" >&2
     finish prepare-changed-files
   fi
 fi

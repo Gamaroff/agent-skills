@@ -37,18 +37,21 @@ A PR exists from Step 4, so `/qa-fix` (which requires an active PR) applies clea
 
 **When a verify passes**, open the PR before Step 7. The lock stays at step 5 until it is open. In order:
 
-1. Record the commit the verify judged (the readiness script reports every merge since it), then commit what is left with `/commit-changes --scope {bug-directory}` (the implementation report included):
+1. Record the commit the verify judged, and the content of any staged fix it carried (the readiness script reports every merge since that commit and refuses other work committed since), then commit what is left with `/commit-changes --scope {bug-directory}` (the implementation report included):
 
    ```bash
-   # The commit the verify cleared (task.394). Kept when already recorded.
+   # The commit the verify cleared, and the staged fixes it carried (task.394). Kept when already recorded.
    LOCK=.claude/state/develop-pipeline.lock
-   TMP=$(mktemp "$LOCK.XXXXXX") \
-     && jq --arg h "$(git rev-parse HEAD)" '.reviewed_head //= $h' "$LOCK" > "$TMP" \
+   BLOBS=$(git -c core.quotePath=false diff --cached --raw --no-renames --abbrev=40 \
+       | jq -Rn '[inputs | split("\t") | {(.[1]): [.[0] | split(" ")[3]]}] | add // {}') \
+     && TMP=$(mktemp "$LOCK.XXXXXX") \
+     && jq --arg h "$(git rev-parse HEAD)" --argjson b "$BLOBS" \
+          'if .reviewed_head then . else .reviewed_head = $h | .reviewed_blobs = $b end' "$LOCK" > "$TMP" \
      && mv "$TMP" "$LOCK" \
      || { rm -f "$TMP"; echo "HALT: the lock was not updated with reviewed_head"; exit 1; }
    ```
 2. Run the [Readiness Step](develop-pipeline-step-4-create-pr.md#readiness-step), with its table and its rule: any `reason` but `ready` stops the PR from opening.
-3. If the record's `merged` is `true` and its `overlap` is not empty, the verify is out of date for those files: clear the recorded commit (`jq 'del(.reviewed_head)'` on the lock) and return to **5a** for one more cycle. It counts against the budget; at `N == MAX_ITER`, escalate instead.
+3. If the record's `reason` is `unreviewed-commits`, or its `merged` is `true` and its `overlap` is not empty, the verify is out of date: clear what was recorded (`jq 'del(.reviewed_head, .reviewed_blobs)'` on the lock) and return to **5a** for one more cycle. It counts against the budget; at `N == MAX_ITER`, escalate instead.
 4. Invoke `/create-pr` as [that step](develop-pipeline-step-4-create-pr.md#invoke-create-pr) sets out, write the lock's `pr_url`, and do its Post-PR Steps and tracker updates (`in-review`).
 5. Signal `ready-for-merge` (the block in 5a's PASS path).
 6. Post one summary comment on the PR, one row per Verify Cycle: write `.claude/state/comment-body.md` with the file tool, then in a later call `source .agents/skills/develop-bug/references/resolve-platform.sh || exit 1` and `tracker_write gh pr comment {PR_NUMBER} --body-file .claude/state/comment-body.md` (Bitbucket: the PR comment API, as `/create-pr` uses it). A failure is logged and does not stop the run.

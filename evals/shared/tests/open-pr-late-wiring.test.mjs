@@ -45,8 +45,11 @@ const haltBlock = blockBy(
   "advance-pipeline-lock.sh --halt",
 );
 const ontoBase = blockBy(readDoc(BUG_CLOSE), "Onto the merged base");
-const recordReviewed = blockBy(readDoc(LOOP), ".reviewed_head //= $h");
-const clearReviewed = blockBy(readDoc(LOOP), "del(.reviewed_head)");
+const recordReviewed = blockBy(readDoc(LOOP), ".reviewed_head = $h");
+const clearReviewed = blockBy(
+  readDoc(LOOP),
+  "del(.reviewed_head, .reviewed_blobs)",
+);
 const batchRefusal = blockBy(
   readDoc("skills/develop-batch/SKILL.md"),
   "/develop-batch needs early",
@@ -56,6 +59,9 @@ const step1 = (code) =>
   bind(code, { "{develop-story|develop-task|develop-bug}": "develop-task" });
 const loopBlock = (code) =>
   bind(code, { "{develop-story|develop-task}": "develop-task" });
+
+// The one line `pr_read` asks `gh pr view` for: number, head, base, head branch, state, merge commit.
+const prView = (state) => `echo "1 0123abc develop feature/x ${state} -"`;
 
 // A clone whose bare origin appends one line per received push, with the shipped scripts where an
 // installed skill keeps them, and `pipeline:` committed on the branch.
@@ -223,7 +229,7 @@ for (const shell of SHELLS) {
 
   test(`[${shell}] the bug close: early or develop-next finalise in the PR; an attended late run waits for the merge`, (t) => {
     const p = pipeline(t);
-    const { bin } = ghStub(p.dir, 'cat "$here/state"');
+    const { bin } = ghStub(p.dir, prView('$(cat "$here/state")'));
     const state = (s) => fs.writeFileSync(path.join(p.dir, "state"), `${s}\n`);
     const answer = (mode, inPr) => {
       setLock(p.work, {
@@ -243,6 +249,27 @@ for (const shell of SHELLS) {
     assert.equal(answer("late", "yes"), "finalise");
     state("MERGED");
     assert.equal(answer("late", "no"), "finalise-post-merge");
+    assert.equal(lock(p.work).push_hold, undefined);
+    // Not open and not merged is never "ready to merge" (T394-C2-CR-6), and pushes nothing either.
+    for (const [seen, want] of [
+      ["CLOSED", "halt-pr-closed"],
+      ["DECLINED", "halt-pr-closed"],
+      ["", "halt-pr-unread"],
+    ]) {
+      state(seen);
+      assert.equal(answer("late", "no"), want, `state '${seen}'`);
+      assert.equal(lock(p.work).push_hold, want);
+    }
+    const down = ghStub(path.join(p.dir, "down"), "exit 1");
+    setLock(p.work, {
+      open_pr: "late",
+      pr_url: "https://forge.test/o/r/pull/1",
+    });
+    const r = run(shell, bind(bugClose, { "{finalise-in-pr}": "no" }), {
+      cwd: p.work,
+      bin: down.bin,
+    });
+    assert.match(r.stdout, /BUG_CLOSE=halt-pr-unread/, r.stderr);
   });
 
   test(`[${shell}] /develop-batch refuses openPr late, naming the key`, (t) => {
@@ -264,7 +291,7 @@ for (const shell of SHELLS) {
     const p = pipeline(t);
     git(p.work, "push", "-q", "origin", "HEAD");
     commitWork(p.work, 1);
-    const { bin } = ghStub(p.dir, "echo OPEN");
+    const { bin } = ghStub(p.dir, prView("OPEN"));
     setLock(p.work, {
       skill: "develop-bug",
       tracker_step: "opened",
@@ -300,7 +327,7 @@ for (const shell of SHELLS) {
 
   test(`[${shell}] the post-merge close starts from the merged base, not the bugfix branch (T394-CR-6)`, (t) => {
     const p = pipeline(t);
-    const { bin } = ghStub(p.dir, "echo develop");
+    const { bin } = ghStub(p.dir, prView("MERGED"));
     setLock(p.work, { pr_url: "https://forge.test/o/r/pull/1" });
     // A run as it really stands: the report is tracked, the PR merged on the remote while the local
     // develop is stale, one record commit was never pushed, and the report has a later edit.
@@ -357,8 +384,74 @@ for (const shell of SHELLS) {
     assert.equal(record().merged, true, "the re-run forgot the merge");
     ok(shell, clearReviewed, p.work);
     assert.equal("reviewed_head" in lock(p.work), false);
+    assert.equal("reviewed_blobs" in lock(p.work), false);
   });
+
+  const bugRecord = blockBy(
+    readDoc(
+      "skills/develop-bug/references/develop-bug-step-5-6-verify-loop.md",
+    ),
+    ".reviewed_head = $h",
+  );
+  for (const [who, record] of [
+    ["story/task", recordReviewed],
+    ["bug", bugRecord],
+  ]) {
+    test(`[${shell}] the ${who} record block clears the carry it staged, and nothing committed after (T394-C2-CR-2)`, (t) => {
+      const p = pipeline(t, "  openPr: late\n");
+      commitWork(p.work, 0);
+      write(p.work, "docs/guide one.md", "carried fix\n");
+      git(p.work, "add", "docs/guide one.md");
+      ok(shell, record, p.work);
+      git(p.work, "commit", "-q", "-m", "carry");
+      const step = bind(readiness, {
+        [SKILL_PH]: "develop-task",
+        "{Q2_answer}": "develop",
+      });
+      ok(shell, step, p.work);
+
+      commitWork(p.work, 9);
+      // A second pass of the record block must not move the record onto the unread commit.
+      ok(shell, record, p.work);
+      const r = run(shell, step, { cwd: p.work });
+      assert.equal(r.status, 1, r.stdout);
+      assert.match(r.stdout, /"reason":"unreviewed-commits"/);
+      assert.match(r.stdout, /src\/change-9\.js/);
+    });
+  }
 }
+
+test("the parser refuses a command whose quotes hold an escape (T394-C2-CR-8)", () => {
+  const block = (v) => `pipeline:\n  prepareCommand: ${v}\n`;
+  for (const v of [`"echo \\"a b\\""`, `'echo ''a b'''`, `"grep '\\\\.'"`]) {
+    assert.throws(
+      () => parsePipelineConfig(block(v)),
+      /escape inside quotes/,
+      v,
+    );
+  }
+  for (const [v, want] of [
+    [`'echo "a b"'`, `echo "a b"`],
+    [`"echo 'a b'"`, `echo 'a b'`],
+    [`printf 'a\\n'`, `printf 'a\\n'`],
+    [`""`, ""],
+    [`'' # none`, ""],
+  ]) {
+    assert.equal(parsePipelineConfig(block(v)).prepareCommand || "", want, v);
+  }
+});
+
+test("every base read in the QA skills also reads the no-PR base (T394-C2-CR-7)", () => {
+  for (const skill of ["qa-task", "qa-story"]) {
+    const lines = readDoc(`skills/${skill}/SKILL.md`)
+      .split("\n")
+      .filter((l) => l.includes("--json baseRefName"));
+    assert.ok(lines.length > 0, `${skill}: no base read found`);
+    for (const l of lines) {
+      assert.match(l, /\.claude\/state\/qa-pr-none-base/, `${skill}: ${l}`);
+    }
+  }
+});
 
 test("the pipeline block configuration.md shows is one the parser accepts (T394-CR-2)", () => {
   const block = readDoc("docs/reference/configuration.md").match(

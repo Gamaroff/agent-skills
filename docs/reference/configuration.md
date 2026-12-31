@@ -511,8 +511,8 @@ What changes under `late`:
 
 - No work commit leaves the machine until the PR opens, so the local branch is the only copy. A HALT
   still pushes the branch. Two exceptions, both for `/develop-bug`: a run halted before Step 2b
-  (duplicate, stale or too thin to fix) stays local, and the "ready to merge" halt pushes nothing, so
-  CI is not started again.
+  (duplicate, stale or too thin to fix) stays local, and a halt at the bug close ("ready to merge",
+  PR closed, PR unreadable) pushes nothing, so CI is not started again.
 - QA and `/review-pr` read the local range. The PR gets one summary comment of the review cycles; the
   tracker issue gets its comments as usual.
 - An attended `/develop-bug` stops with the PR ready to merge and closes the bug on a documentation
@@ -521,7 +521,11 @@ What changes under `late`:
 
 Before any PR opens, `early` included, the **readiness step**
 ([`pr-readiness.sh`](../../shared/resources/pr-readiness.sh)) merges the latest base
-(`refreshBase`), runs `prepareCommand`, then runs `affectedTestCommand`.
+(`refreshBase`), runs `prepareCommand`, then runs `affectedTestCommand`. Under `late` it first refuses
+work committed since the review cleared, apart from the work item's own records and the content the
+pipeline commits for you (carried doc fixes, `prepareCommand` output), and the run reviews again.
+
+A command in quotes that holds an escape (`"echo \"a b\""`) is refused: use the other quote style.
 
 ## When the pipelines push
 
