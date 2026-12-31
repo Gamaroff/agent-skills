@@ -1,0 +1,386 @@
+[
+  {
+    "id": "join-repo-root-docs",
+    "input": "import { test } from 'node:test';\nimport { readFileSync } from 'node:fs';\nimport path from 'node:path';\nimport { REPO_ROOT } from './helpers.js';\ntest('configuration', () => {\n  readFileSync(path.join(REPO_ROOT, 'docs', 'reference', 'configuration.md'), 'utf8');\n});\n",
+    "direction": "legitimate",
+    "why": "joined to a root; REPO_ROOT means the repository root",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "join-repo-changelog",
+    "input": "const fs = require('fs');\nconst path = require('path');\nconst { REPO } = require('./paths');\ntest('changelog has an entry', () => {\n  fs.readFileSync(path.join(REPO, 'CHANGELOG.md'), 'utf8');\n});\n",
+    "direction": "legitimate",
+    "why": "joined to a root; REPO means the repository root; CHANGELOG.md",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "join-repoRoot-single-segment",
+    "input": "import { readdirSync } from \"node:fs\";\nimport { join } from \"node:path\";\nimport { repoRoot } from \"./env.js\";\ntest(\"standards exist\", () => {\n  readdirSync(join(repoRoot, \"docs/standards\"));\n});\n",
+    "direction": "legitimate",
+    "why": "joined to a root; repoRoot means the repository root",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "join-process-cwd",
+    "input": "import fs from 'node:fs';\nimport path from 'node:path';\ntest('templates', () => {\n  fs.existsSync(path.join(process.cwd(), 'docs', 'templates', 'epic-template.md'));\n});\n",
+    "direction": "legitimate",
+    "why": "joined to a root; process.cwd() means the repository root",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "root-wrapped-trailing-comma",
+    "input": "import { readFileSync } from \"node:fs\";\nimport path from \"node:path\";\nimport { ROOT } from \"./root.js\";\nconst doc = readFileSync(\n  path.join(\n    ROOT,\n    \"docs\",\n    \"standards\",\n    \"bug-documents.md\",\n  ),\n  \"utf8\",\n);\n",
+    "direction": "legitimate",
+    "why": "joined to a root; formatting wrap with trailing commas",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "root-name-bound-to-tmp-still-root",
+    "input": "import { mkdtempSync, readFileSync } from 'node:fs';\nimport { tmpdir } from 'node:os';\nimport { join } from 'node:path';\nconst ROOT = mkdtempSync(join(tmpdir(), 'x-'));\ntest('reads', () => {\n  readFileSync(join(ROOT, 'docs', 'a.md'), 'utf8');\n});\n",
+    "direction": "legitimate",
+    "why": "root names mean the repository root whatever the test binds them to",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "interpolated-after-root",
+    "input": "import { readFileSync } from 'node:fs';\nimport { REPO_ROOT } from './helpers.mjs';\ntest('guide', () => {\n  readFileSync(`${REPO_ROOT}/docs/guide.md`, 'utf8');\n});\n",
+    "direction": "legitimate",
+    "why": "interpolated after a root",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "added-to-root-changelog",
+    "input": "const fs = require('node:fs');\nconst { ROOT } = require('./root');\ntest('release notes', () => {\n  fs.readFileSync(ROOT + '/CHANGELOG.md', 'utf8');\n});\n",
+    "direction": "legitimate",
+    "why": "added to a root",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "dirname-step-up-docs",
+    "input": "import { readFileSync } from \"node:fs\";\nimport { dirname, join } from \"node:path\";\nimport { fileURLToPath } from \"node:url\";\nconst __dirname = dirname(fileURLToPath(import.meta.url));\ntest(\"guide\", () => {\n  readFileSync(join(__dirname, \"..\", \"docs\", \"guide.md\"), \"utf8\");\n});\n",
+    "direction": "legitimate",
+    "why": "joined to the test's own directory (__dirname) with a step up",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "here-upper-step-up-changelog",
+    "input": "import { readFileSync } from 'node:fs';\nimport path from 'node:path';\nimport { fileURLToPath } from 'node:url';\nconst HERE = path.dirname(fileURLToPath(import.meta.url));\ntest('changelog', () => {\n  readFileSync(path.resolve(HERE, '..', 'CHANGELOG.md'), 'utf8');\n});\n",
+    "direction": "legitimate",
+    "why": "the test's own directory written HERE, with a step up",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "here-lower-template-step-up",
+    "input": "import { readFileSync } from 'node:fs';\nimport { dirname } from 'node:path';\nimport { fileURLToPath } from 'node:url';\nconst here = dirname(fileURLToPath(import.meta.url));\ntest('arch', () => {\n  readFileSync(`${here}/../docs/architecture.md`, 'utf8');\n});\n",
+    "direction": "legitimate",
+    "why": "interpolated after the test's own directory (here), with a step up",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "import-meta-dirname-step-up",
+    "input": "import { readdirSync } from 'node:fs';\nimport { join } from 'node:path';\ntest('list docs', () => {\n  readdirSync(join(import.meta.dirname, '..', 'docs'));\n});\n",
+    "direction": "legitimate",
+    "why": "the test's own directory written import.meta.dirname, with a step up",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "inline-fileurltopath-step-up",
+    "input": "import { readFileSync } from 'node:fs';\nimport path from 'node:path';\nimport { fileURLToPath } from 'node:url';\ntest('x', () => {\n  readFileSync(\n    path.join(\n      path.dirname(fileURLToPath(import.meta.url)),\n      '..',\n      'docs',\n      'x.md',\n    ),\n    'utf8',\n  );\n});\n",
+    "direction": "legitimate",
+    "why": "the test's own directory written dirname(fileURLToPath(import.meta.url)), with a step up",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "other-name-bound-steps-up",
+    "input": "import { readFileSync } from 'node:fs';\nimport { dirname, join } from 'node:path';\nimport { fileURLToPath } from 'node:url';\nconst TOP = join(dirname(fileURLToPath(import.meta.url)), '..', '..');\ntest('guide', () => {\n  readFileSync(join(TOP, 'docs', 'guide.md'), 'utf8');\n});\n",
+    "direction": "legitimate",
+    "why": "another name bound to the test's own directory joined with nothing but steps up is a root",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "relative-readfile-nested-parse",
+    "input": "const fs = require('fs');\ntest('registry', () => {\n  const data = JSON.parse(fs.readFileSync('docs/qa/uat-surfaces.json', 'utf8'));\n});\n",
+    "direction": "legitimate",
+    "why": "written relative in an fs call",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "relative-existssync-changelog",
+    "input": "import { existsSync } from \"node:fs\";\nimport assert from \"node:assert\";\ntest(\"changelog present\", () => {\n  assert.ok(existsSync(\"CHANGELOG.md\"));\n});\n",
+    "direction": "legitimate",
+    "why": "written relative in an fs call; CHANGELOG.md",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "module-load-require-relative",
+    "input": "const assert = require('assert');\nconst manifest = require('../docs/manifest.json');\ntest('manifest', () => {\n  assert.ok(manifest);\n});\n",
+    "direction": "legitimate",
+    "why": "written relative in a module load, with a step up",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "new-url-relative",
+    "input": "import { readFileSync } from 'node:fs';\ntest('guide', () => {\n  readFileSync(new URL('../docs/guide.md', import.meta.url), 'utf8');\n});\n",
+    "direction": "legitimate",
+    "why": "written relative in new URL",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "git-ls-files-array",
+    "input": "import { execFileSync } from \"node:child_process\";\ntest(\"tracked docs\", () => {\n  const out = execFileSync(\"git\", [\"ls-files\", \"-z\", \"--\", \"docs/tasks\", \"docs/prd\"], {\n    encoding: \"utf8\",\n  });\n});\n",
+    "direction": "legitimate",
+    "why": "written relative in git ls-files",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "git-grep-command-string",
+    "input": "const { execSync } = require('node:child_process');\ntest('no stale links', () => {\n  execSync('git grep -n TODO -- docs/', { encoding: 'utf8' });\n});\n",
+    "direction": "legitimate",
+    "why": "written relative in git grep",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "exec-cat-changelog",
+    "input": "import { execSync } from 'node:child_process';\ntest('head of changelog', () => {\n  const text = execSync('cat CHANGELOG.md').toString();\n});\n",
+    "direction": "legitimate",
+    "why": "written relative in an exec command",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "shell-pwd-docs",
+    "input": "#!/usr/bin/env bash\nset -euo pipefail\ngrep -q 'Usage' \"$PWD/docs/guide.md\"\necho ok\n",
+    "direction": "legitimate",
+    "why": "in a shell test the root is also $PWD",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "shell-subshell-pwd-changelog",
+    "input": "#!/usr/bin/env bash\nset -e\ntest -f \"$(pwd)/CHANGELOG.md\"\n",
+    "direction": "legitimate",
+    "why": "in a shell test the root is also $(pwd)",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "shell-git-toplevel-docs",
+    "input": "#!/usr/bin/env bash\nset -e\ncat \"$(git rev-parse --show-toplevel)/docs/reference/configuration.md\" >/dev/null\n",
+    "direction": "legitimate",
+    "why": "in a shell test the root is also $(git rev-parse --show-toplevel)",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "shell-dirname-step-up",
+    "input": "#!/usr/bin/env bash\nset -e\ngrep -c '##' \"$(dirname \"$0\")/../docs/guide.md\"\n",
+    "direction": "legitimate",
+    "why": "in a shell test the test's directory is dirname \"$0\", with a step up",
+    "correct": "true",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "tmp-lowercase-root-docs",
+    "input": "import { mkdtempSync, readFileSync } from \"node:fs\";\nimport { tmpdir } from \"node:os\";\nimport path from \"node:path\";\ntest(\"writes registry\", () => {\n  const root = mkdtempSync(path.join(tmpdir(), \"uat-\"));\n  readFileSync(path.join(root, \"docs/qa/uat-registry.md\"), \"utf8\");\n});\n",
+    "direction": "hostile",
+    "why": "a docs directory under a temporary folder is not the repository's docs",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "tmp-interpolated-docs",
+    "input": "import { mkdtempSync, existsSync } from 'node:fs';\nimport { tmpdir } from 'node:os';\nimport { join } from 'node:path';\ntest('t', () => {\n  const dir = mkdtempSync(join(tmpdir(), 'r-'));\n  existsSync(`${dir}/docs/bugs/bug.1.x.md`);\n});\n",
+    "direction": "hostile",
+    "why": "a docs directory under a temporary folder is not the repository's docs",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "tmp-changelog",
+    "input": "const fs = require('fs');\nconst os = require('os');\nconst path = require('path');\ntest('bump', () => {\n  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rel-'));\n  fs.readFileSync(path.join(tmp, 'CHANGELOG.md'), 'utf8');\n});\n",
+    "direction": "hostile",
+    "why": "only a root or the test's own directory reaches the repository's CHANGELOG.md",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "fixtures-docs-under-dirname",
+    "input": "import { readFileSync } from 'node:fs';\nimport { dirname, join } from 'node:path';\nimport { fileURLToPath } from 'node:url';\nconst __dirname = dirname(fileURLToPath(import.meta.url));\ntest('fx', () => {\n  readFileSync(join(__dirname, 'fixtures', 'docs', 'a.md'), 'utf8');\n});\n",
+    "direction": "hostile",
+    "why": "a docs directory under a fixture folder is not the repository's docs",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "step-up-then-fixtures-docs",
+    "input": "import { readdirSync } from 'node:fs';\nimport { join } from 'node:path';\ntest('fx', () => {\n  readdirSync(join(import.meta.dirname, '..', 'fixtures', 'docs'));\n});\n",
+    "direction": "hostile",
+    "why": "a docs directory under a fixture folder is not the repository's docs",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "dirname-docs-no-step-up",
+    "input": "const fs = require('fs');\nconst path = require('path');\ntest('local docs', () => {\n  fs.readFileSync(path.join(__dirname, 'docs', 'sample.md'), 'utf8');\n});\n",
+    "direction": "hostile",
+    "why": "from the test's own directory it takes a step up",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "module-load-no-step-up",
+    "input": "const assert = require('assert');\nconst sample = require('./docs/sample.json');\ntest('sample', () => {\n  assert.ok(sample);\n});\n",
+    "direction": "hostile",
+    "why": "module load relative to the test's own directory takes a step up",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "new-url-no-step-up",
+    "input": "import { readFileSync } from 'node:fs';\ntest('local', () => {\n  readFileSync(new URL('./docs/sample.md', import.meta.url), 'utf8');\n});\n",
+    "direction": "hostile",
+    "why": "new URL relative to the test's own directory takes a step up",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "other-name-bound-into-subfolder",
+    "input": "import { readFileSync } from 'node:fs';\nimport { dirname, join } from 'node:path';\nimport { fileURLToPath } from 'node:url';\nconst BASE = join(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures');\ntest('x', () => {\n  readFileSync(join(BASE, 'docs', 'a.md'), 'utf8');\n});\n",
+    "direction": "hostile",
+    "why": "another name is a root only when bound with nothing but steps up",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "other-name-unbound-to-test-dir",
+    "input": "import { readFileSync } from 'node:fs';\nimport { join } from 'node:path';\nimport { makeSandbox } from './sandbox.js';\nconst base = makeSandbox();\ntest('x', () => {\n  readFileSync(join(base, 'docs', 'a.md'), 'utf8');\n});\n",
+    "direction": "hostile",
+    "why": "another name counts as a root only when the same file binds it to the test's own directory",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "two-step-segment-variable",
+    "input": "import { readFileSync } from 'node:fs';\nimport { join } from 'node:path';\nimport { ROOT } from './root.js';\nconst area = 'docs';\ntest('x', () => {\n  readFileSync(join(ROOT, area, 'guide.md'), 'utf8');\n});\n",
+    "direction": "hostile",
+    "why": "a path assembled in more than one step is not seen",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "two-step-changelog-name",
+    "input": "import { readFileSync } from 'node:fs';\nimport { REPO_ROOT } from './helpers.js';\nconst stem = 'CHANGE' + 'LOG';\ntest('x', () => {\n  readFileSync(`${REPO_ROOT}/${stem}.md`, 'utf8');\n});\n",
+    "direction": "hostile",
+    "why": "a path assembled in more than one step is not seen",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "script-run-by-node",
+    "input": "import { execFileSync } from 'node:child_process';\nimport assert from 'node:assert';\ntest('docs lint', () => {\n  const out = execFileSync('node', ['scripts/check-docs.mjs'], { encoding: 'utf8' });\n  assert.match(out, /ok/);\n});\n",
+    "direction": "hostile",
+    "why": "a read made by a script the test runs is not seen",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "script-run-by-shell",
+    "input": "#!/usr/bin/env bash\nset -e\nbash \"$(dirname \"$0\")/../scripts/lint-changelog.sh\"\n",
+    "direction": "hostile",
+    "why": "a read made by a script the test runs is not seen",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "shell-bare-relative-cat",
+    "input": "#!/usr/bin/env bash\nset -e\ncat docs/guide.md >/dev/null\n",
+    "direction": "hostile",
+    "why": "a bare relative path in a shell command is not seen",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "shell-bare-relative-test-changelog",
+    "input": "#!/bin/sh\nif [ -f CHANGELOG.md ]; then\n  grep -q Unreleased CHANGELOG.md\nfi\n",
+    "direction": "hostile",
+    "why": "a bare relative path in a shell command is not seen",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "shell-source-sibling-guard",
+    "input": "#!/usr/bin/env bash\nset -euo pipefail\n. \"$(dirname \"$0\")/undefined-command-guard.sh\"\necho ok\n",
+    "direction": "hostile",
+    "why": "a path from the test's directory that names neither docs/ nor CHANGELOG.md",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "shell-mktemp-docs",
+    "input": "#!/usr/bin/env bash\nset -e\nTMP=\"$(mktemp -d)\"\nmkdir -p \"$TMP/docs\"\necho hi > \"$TMP/docs/a.md\"\ncat \"$TMP/docs/a.md\"\n",
+    "direction": "hostile",
+    "why": "a docs directory under a temporary folder is not the repository's docs",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "near-miss-docsite",
+    "input": "import { readFileSync } from 'node:fs';\nimport { join } from 'node:path';\nimport { REPO_ROOT } from './helpers.js';\ntest('x', () => {\n  readFileSync(join(REPO_ROOT, 'docsite', 'index.md'), 'utf8');\n});\n",
+    "direction": "hostile",
+    "why": "only the repository's docs/, not a similarly named directory",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "near-miss-changelog-fragment",
+    "input": "import { readFileSync } from 'node:fs';\nimport { ROOT } from './root.js';\ntest('x', () => {\n  readFileSync(`${ROOT}/scripts/changelog-utils.js`, 'utf8');\n});\n",
+    "direction": "hostile",
+    "why": "only CHANGELOG.md, not a similarly named file",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "nested-package-docs",
+    "input": "const fs = require('fs');\nconst path = require('path');\nconst { ROOT } = require('./root');\ntest('dep docs', () => {\n  fs.readdirSync(path.join(ROOT, 'node_modules', 'some-pkg', 'docs'));\n});\n",
+    "direction": "hostile",
+    "why": "only this repository's own docs/",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "docs-only-in-assert-message",
+    "input": "import assert from 'node:assert';\nimport { slug } from '../src/slug.js';\ntest('slug', () => {\n  assert.equal(slug('A B'), 'a-b', 'see docs/guide.md for the rule');\n});\n",
+    "direction": "hostile",
+    "why": "a mention in a message is not a path joined to a root or given to an fs call, load, URL, git or exec",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  },
+  {
+    "id": "docs-as-pure-function-input",
+    "input": "import assert from 'node:assert';\nimport { classify } from '../src/classify.js';\ntest('classify', () => {\n  assert.equal(classify('docs/guide.md'), 'documentation');\n});\n",
+    "direction": "hostile",
+    "why": "relative paths count only in an fs call, module load, new URL, git ls-files/grep or exec command",
+    "correct": "false",
+    "spec_ref": "tests/lib/docs-reads.js:11"
+  }
+]

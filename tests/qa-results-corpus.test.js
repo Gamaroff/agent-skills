@@ -52,6 +52,7 @@ const FLOOR_DOCS = 50;
 
 function trackedDocs() {
   const out = execFileSync("git", ["ls-files", "-z", "--", "docs/**/*.md"], {
+    maxBuffer: 256 * 1024 * 1024,
     cwd: REPO_ROOT,
     encoding: "utf8",
   });

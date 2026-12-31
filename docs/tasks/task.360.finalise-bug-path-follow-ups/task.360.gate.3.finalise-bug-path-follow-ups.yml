@@ -1,0 +1,70 @@
+schema: 2
+task: 'task.360.finalise-bug-path-follow-ups'
+task_title: 'finalise bug-path follow-ups from task 359'
+gate: PASS
+status_reason: 'All three cycle-2 findings are fixed and the behaviour holds. One low wording finding: "can never finish" is not true when the run binds the parent stem. No code path is wrong.'
+reviewer: 'QA Engineer'
+head: '8b07fd62e1a565e6eef1adab584fcf08c42ddd97'
+updated: '2026-12-10T21:32:25Z'
+
+top_issues:
+  - id: 'T360-QA-6'
+    severity: low
+    file: 'skills/finalise/SKILL.md'
+    finding: 'The --bug paragraph, the HALT text and the CHANGELOG say a flagless story or task bug run could never finish because 7.7 refuses it. 7.7 refuses only when STEM is the bug prefix. A task run is offered task.{id} as its stem, and with the parent stem the guard passes (origin: code-review CR-1, reproduced by QA).'
+    suggested_action: 'Qualify the claim in the three places: 7.7 refuses only under the bug prefix; under the parent stem the run could publish its verdict as the parent item. Reword the HALT text so it does not say never.'
+    suggested_owner: dev
+    status: closed
+    resolution: 'carried to recommendations.future (route 2b)'
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 156
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 14
+    escaped: 0
+    boundary: true
+    boundary_signals: []
+    notes: 'The Document-kind block was probed again with the reworded HALT text (task.360.qa.3.security.run.json): four hostile inputs refused, three legitimate accepted, in bash and zsh.'
+  performance:
+    status: PASS
+    notes: 'No runtime path change.'
+  reliability:
+    status: PASS
+    notes: 'The refusal and the 7.4 guards hold. The finding is about the reason given, not the refusal.'
+  maintainability:
+    status: PASS
+    notes: 'One low wording finding.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'T360-QA-6: the --bug paragraph, the HALT text and the CHANGELOG say a flagless story or task bug run could never finish because 7.7 refuses it. 7.7 refuses only under the bug prefix; under the parent stem the guard passes. Qualify the claim in the three places and reword the HALT text so it does not say never.'
+      refs: ['skills/finalise/SKILL.md', 'CHANGELOG.md']
+      carried_from: 'top_issues (route 2b, cycle 3)'
+    - action: 'The Step 7.3 status-history.js block in /finalise reads $DOC_FILE, which that block does not bind, and has no placeholder guard. Out of scope here (task section 4); give it its own item.'
+      refs: ['skills/finalise/SKILL.md']
+      remedy: unverified
+      provenance: pre-existing
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []

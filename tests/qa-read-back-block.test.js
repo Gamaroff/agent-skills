@@ -38,6 +38,11 @@ const ENGINES = [
   "yaml-subset.js",
   "probe-boundary-signals.mjs",
   "criteria-section.js",
+  // task.374 — the grade check, the internal-reason check and its table.
+  "criteria-grades.js",
+  "internal-boundary.js",
+  "finalise-record-preflight.js",
+  "finalise-dod-security-prompt.md",
 ];
 const DOC_DIR = "docs/tasks/task.9.x";
 const DOC = `${DOC_DIR}/task.9.x.md`;
@@ -99,6 +104,7 @@ function consumerRepo(skill, mutate) {
     );
   const git = (...args) =>
     spawnSync("git", ["-c", "user.email=a@b", "-c", "user.name=a", ...args], {
+      maxBuffer: 256 * 1024 * 1024,
       cwd: root,
     });
   git("init", "-q");

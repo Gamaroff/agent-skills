@@ -42,6 +42,7 @@ function tmp(prefix) {
 
 function git(dir, ...args) {
   const r = spawnSync("git", args, {
+    maxBuffer: 256 * 1024 * 1024,
     cwd: dir,
     encoding: "utf8",
     env: {

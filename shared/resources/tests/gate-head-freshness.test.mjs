@@ -64,7 +64,13 @@ const INSTANT =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 
 function gitOk(cwd, ...args) {
-  return spawnSync("git", args, { cwd, encoding: "utf8" }).status === 0;
+  return (
+    spawnSync("git", args, {
+      cwd,
+      encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
+    }).status === 0
+  );
 }
 
 /**
@@ -96,6 +102,7 @@ export function checkGate(yml, cwd) {
   const authored = execFileSync("git", ["log", "-1", "--format=%aI", head], {
     cwd,
     encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
   }).trim();
   if (updatedAt < Date.parse(authored)) {
     problems.push(
@@ -171,7 +178,7 @@ test("every schema-2 gate under docs/ is well-formed and does not predate the he
       "--",
       ":(glob)docs/**/*.gate.*.yml",
     ],
-    { cwd: ROOT, encoding: "utf8" },
+    { cwd: ROOT, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
   )
     .split("\n")
     .filter(Boolean)
@@ -213,7 +220,12 @@ function scratch() {
     GIT_COMMITTER_DATE: "2026-09-20T13:12:00+02:00",
   };
   const git = (...a) =>
-    execFileSync("git", a, { cwd: dir, env, encoding: "utf8" }).trim();
+    execFileSync("git", a, {
+      cwd: dir,
+      env,
+      encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
+    }).trim();
   git("init", "-q", "-b", "main");
   fs.writeFileSync(path.join(dir, "a.txt"), "a\n");
   git("add", "a.txt");

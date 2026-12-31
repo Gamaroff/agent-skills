@@ -83,6 +83,28 @@
  *                        entry form only: refused (exit 2, `bad-args`) with every
  *                        other form. Recorded as `args`. The engine never guesses
  *                        an argument; the caller states it
+ *   --refusal <null|non-null> the JS form's verdict direction (task 351): which
+ *                        return value means the export REFUSED the input.
+ *                        `null` (the default, today's reading): `null`,
+ *                        `undefined`, `false` or `{ ok: false }` is a refusal,
+ *                        anything else acceptance. `non-null`: for a predicate
+ *                        shaped `fn(value): string | null` that returns the
+ *                        offending key, or null when nothing was refused — any
+ *                        return other than `null` or `undefined` is a refusal,
+ *                        the empty string and `false` included. A throw is a
+ *                        refusal under both. The JS entry form only: refused
+ *                        (exit 2, `bad-refusal`) with every other form or value.
+ *                        Recorded as `refusal`
+ *   --input-shape <string|object-key> the JS form's argument shape (task 351).
+ *                        `string` (the default): the case's input is the
+ *                        argument. `object-key`: the argument is an object whose
+ *                        one own key is the case's input (`{ [input]: "x" }`,
+ *                        defined as an own property, so `__proto__` stays a key
+ *                        and never sets the prototype), for a payload predicate
+ *                        that judges key names. The JS entry form only: refused
+ *                        (exit 2, `bad-input-shape`) with every other form or
+ *                        value. Recorded as `input_shape`. Pair it with the
+ *                        `payload-key` sink
  *   --cases-file <path>  JSON array of cases, replacing the corpus for this run
  *   --fake-gh <dir>      a directory holding an executable `gh`, prepended to
  *                        PATH for every shell run (with FAKE_GH=1 in its env) so
@@ -337,6 +359,7 @@
  */
 
 import { spawnSync } from "node:child_process";
+import { boundedSpawnSync } from "./bounded-spawn.js";
 import { createHash, randomBytes } from "node:crypto";
 import {
   accessSync,
@@ -477,9 +500,31 @@ async function run() {
     };
   }
 
+  // --input-shape object-key (task 351): the argument is an object whose one
+  // own key is the case's input. defineProperty, not an object literal or an
+  // assignment: assigning "__proto__" sets the prototype and leaves no key.
+  let arg = spec.input;
+  if (spec.inputShape === "object-key") {
+    arg = {};
+    Object.defineProperty(arg, String(spec.input), {
+      value: "x",
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+  }
+
   try {
     const extra = Array.isArray(spec.extraArgs) ? spec.extraArgs : [];
-    const returned = await fn(spec.input, ...extra);
+    const returned = await fn(arg, ...extra);
+    // --refusal non-null (task 351): a predicate shaped fn(value): string | null
+    // answers null for "nothing refused" and the offending key for a refusal,
+    // so any value other than null or undefined is a refusal: "" included,
+    // because the empty string can be the offending key.
+    if (spec.refusal === "non-null") {
+      const refused = returned !== null && returned !== undefined;
+      return { stage: "call", outcome: refused ? "rejected" : "accepted" };
+    }
     // A control "rejects" by throwing, or by answering with a value that means
     // "no". Returning null/undefined/false is the non-throwing rejection shape a
     // validator commonly uses; treating it as acceptance would score a working
@@ -1301,7 +1346,7 @@ export function forceRemoveTree(root) {
     );
   }
   const run = (cmd, argv) => {
-    const r = spawnSync(cmd, argv, {
+    const r = boundedSpawnSync(cmd, argv, {
       encoding: "utf8",
       stdio: ["ignore", "ignore", "pipe"],
     });
@@ -1461,6 +1506,36 @@ function realpathSafe(p) {
     } catch {
       const parent = dirname(cur);
       if (parent === cur) return p;
+      missing.unshift(basename(cur));
+      cur = parent;
+    }
+  }
+}
+
+/**
+ * `realpathSafe`, but only for a path whose real location is known: `null`
+ * when a segment that does not resolve still exists as a name (a dangling
+ * symlink, a symlink loop), since where it points cannot be read. A segment
+ * that is truly absent (lstat ENOENT) is re-joined as `realpathSafe` does
+ * (T371-QA-3). Used where a wrong "inside" answer is worse than none.
+ */
+function realpathProvable(p) {
+  const missing = [];
+  let cur = p;
+  for (;;) {
+    try {
+      return join(realpathSync(cur), ...missing);
+    } catch {
+      try {
+        lstatSync(cur);
+        return null; // the name exists but cannot be resolved
+      } catch (e) {
+        // Only a truly absent segment walks up; any other failure (EACCES…)
+        // is "could not look", never "inside".
+        if (e?.code !== "ENOENT" && e?.code !== "ENOTDIR") return null;
+      }
+      const parent = dirname(cur);
+      if (parent === cur) return null;
       missing.unshift(basename(cur));
       cur = parent;
     }
@@ -1995,6 +2070,12 @@ export function unboundPlaceholders(block, slot) {
  *                                 required with cli:, a `bad-argv` decline with any other form
  * @param {Array} [spec.args]      fixed extra arguments appended after each case's input
  *                                 (task.131) — the JS form only, a `bad-args` decline otherwise
+ * @param {string} [spec.refusal]  `null` (default) or `non-null` — which return means
+ *                                 "refused" (task 351); the JS form only, a `bad-refusal`
+ *                                 decline otherwise
+ * @param {string} [spec.inputShape] `string` (default) or `object-key` — how the case's
+ *                                 input is passed (task 351); the JS form only, a
+ *                                 `bad-input-shape` decline otherwise
  * @param {string} [spec.slot]     the fence: form's placeholder token (task.180) — required
  *                                 with fence:, a `bad-slot` decline with any other form
  * @param {string[]} [spec.binds]  the fence: form's fixed placeholders, `token=value` each
@@ -2010,6 +2091,8 @@ export function runProbeSpec({
   fakeGh,
   argv,
   args,
+  refusal,
+  inputShape,
   slot,
   binds,
   fixtureSetup,
@@ -2064,6 +2147,10 @@ export function runProbeSpec({
     // The fixed extra arguments every JS call received after its input, or null
     // (task.131). Stated so the record says how the export was called.
     args: null,
+    // The JS form's verdict direction and argument shape (task 351), or null
+    // for the defaults. Stated so the record says how a return was read.
+    refusal: null,
+    inputShape: null,
     // The fence: form's placeholder token, or null (task.180).
     slot: null,
     // The fence: form's fixed placeholders `[{token, value}]`, or null (task.334).
@@ -2194,6 +2281,36 @@ export function runProbeSpec({
       return decline("bad-args", "--args-json must be a JSON array");
     }
     base.args = args;
+  }
+  // `refusal` and `inputShape` (task 351) — validated here for the reason
+  // `args` is: a library caller crosses this boundary. Only the JS runner reads
+  // a return value or builds the argument. The default value is stored as null,
+  // so a run that names the default records and keys exactly as one that
+  // names nothing.
+  for (const [value, flag, reason, allowed, field] of [
+    [refusal, "--refusal", "bad-refusal", ["null", "non-null"], "refusal"],
+    [
+      inputShape,
+      "--input-shape",
+      "bad-input-shape",
+      ["string", "object-key"],
+      "inputShape",
+    ],
+  ]) {
+    if (value === undefined || value === null) continue;
+    if (resolved.kind !== "js") {
+      return decline(
+        reason,
+        `${flag} applies to the JS entry form (path#export) only — the other forms do not call a function`,
+      );
+    }
+    if (!allowed.includes(value)) {
+      return decline(
+        reason,
+        `${flag} must be one of ${allowed.join(", ")} (got ${JSON.stringify(value)})`,
+      );
+    }
+    base[field] = value === allowed[0] ? null : value;
   }
   if (
     isCliForm &&
@@ -2811,6 +2928,9 @@ export function runProbeSpec({
                 // null when --args-json was not given; the runner's own
                 // Array.isArray default is the one place the fallback lives.
                 extraArgs: base.args,
+                // null for the defaults (task 351).
+                refusal: base.refusal,
+                inputShape: base.inputShape,
               },
         ),
         cwd: childCwd,
@@ -2979,6 +3099,8 @@ export function runProbeSpec({
     fakeGh: fakeGhDir,
     argv: template,
     args: base.args,
+    refusal: base.refusal,
+    inputShape: base.inputShape,
     slot: base.slot,
     binds: base.binds,
     fixtureSetup: base.fixtureSetup,
@@ -3271,11 +3393,12 @@ function watchedSpawn(
     env: leash.env,
     encoding: "utf8",
     timeout: timeoutMs,
-    maxBuffer: 8 * 1024 * 1024,
     detached: true,
     ...(extraFds > 0
       ? { stdio: ["pipe", "pipe", "pipe", ...Array(extraFds).fill("pipe")] }
       : {}),
+    // After the spread, so nothing the spread builds can override the bound (T358-CR-3).
+    maxBuffer: 8 * 1024 * 1024,
   });
   reapGroup(child.pid);
   const tag = shell === null ? {} : { shell };
@@ -4956,7 +5079,18 @@ const controlKey = (c) => {
   // two --names against one entry were two controls the caller meant, and sink +
   // entry alone made the second replace the first. An UNNAMED JS control keeps
   // the bare key, so its entry-file name is the one it always had.
-  if (!isCli) return name !== null ? `${base}\u0000name:${name}` : base;
+  if (!isCli) {
+    if (name !== null) return `${base}\u0000name:${name}`;
+    // A non-default verdict direction or argument shape is part of how an
+    // unnamed JS control was called (task 351): two runs of one export that
+    // read its return differently are two controls. Both default → the bare
+    // key, so every existing entry-file name is unchanged. A record entry
+    // carries `input_shape`, a result `inputShape`: either is read.
+    const shape = c.input_shape ?? c.inputShape ?? null;
+    const refusal = c.refusal ?? null;
+    if (refusal === null && shape === null) return base;
+    return `${base}\u0000adapter:${refusal ?? "null"},${shape ?? "string"}`;
+  }
   if (name !== null) return `${base}\u0000name:${name}`;
   return Array.isArray(c.argv) ? `${base}\u0000${cliControlKey(c.argv)}` : base;
 };
@@ -4986,6 +5120,93 @@ function cliControlName(c) {
   return typeof c.name === "string" && c.name.trim() !== ""
     ? c.name.trim()
     : null;
+}
+
+/**
+ * The rule a corpus-driven `rejects-every-input` points at (task 370). A control
+ * that accepts only a fixed set of values refuses every stock corpus's
+ * legitimate cases, so the verdict there is a corpus mismatch the reader can fix
+ * by supplying cases, not evidence about the control.
+ */
+export const CLOSED_ALLOW_LIST_RULE =
+  "probe-boundary-rule.md#33-a-closed-allow-list-needs-its-own-cases";
+
+/**
+ * Where a run's cases came from (task 370): `{kind: "corpus", sink, count}` or
+ * `{kind: "cases-file", path, sha256, count}`, or null when neither can be said
+ * (an unknown sink, which the run declines anyway). `bytes` are the cases
+ * file's bytes exactly as read and parsed, so the hash is of what ran. The
+ * hash is sha256 in lowercase hex, the form security-probe-plan.mjs records as
+ * `cases_sha256`, so a record can be compared with its plan. `path` is always
+ * derived from the file as resolved against the cwd, the same way the CLI read
+ * it: relative to `repoRoot` when the file is inside it, else absolute. The
+ * caller's string is never recorded as given, so a relative path always means
+ * a file inside the repository (T370-CR-2). Inside is decided on real paths
+ * (`realpathSafe`, which resolves a path that does not exist through its
+ * deepest existing ancestor — T371-QA-2), so a symlinked
+ * spelling of the root still contains its own files, and an in-repo symlink to
+ * a file outside the repository is outside and recorded absolute (T370-CR-4).
+ * A link on the file's path that cannot be resolved (dangling, a loop) is
+ * recorded absolute too: where it points cannot be read (T371-QA-3).
+ */
+export function casesSourceFor({ sink, casesFile, bytes, cases, repoRoot }) {
+  if (typeof casesFile === "string" && casesFile !== "") {
+    const file = resolve(casesFile);
+    let path = file;
+    if (typeof repoRoot === "string" && repoRoot !== "") {
+      // Real paths, so a symlinked spelling of the root still contains its own
+      // files, and an in-repo link to an outside file is outside (T370-CR-4).
+      // realpathSafe resolves the deepest existing ancestor, so a file that
+      // does not exist under a symlinked root is still inside it (T371-QA-2).
+      // The file side uses realpathProvable: a dangling link or a loop on its
+      // path cannot be shown to be inside, so it is recorded absolute — a
+      // relative path always means a file inside the repository (T371-QA-3).
+      const root = realpathSafe(resolve(repoRoot));
+      const target = realpathProvable(file);
+      // isWithin, never a bare startsWith("..") — an in-tree `..name/`
+      // directory is inside the root and keeps its relative path (T370-CR-1).
+      if (target !== null && target !== root && isWithin(root, target))
+        path = relative(root, target);
+    }
+    return {
+      kind: "cases-file",
+      path,
+      sha256:
+        bytes === undefined || bytes === null
+          ? null
+          : createHash("sha256").update(bytes).digest("hex"),
+      count: Array.isArray(cases) ? cases.length : null,
+    };
+  }
+  if (typeof sink !== "string" || sink === "") return null;
+  let count;
+  try {
+    count = corpusFor(sink).length;
+  } catch {
+    return null;
+  }
+  return { kind: "corpus", sink, count };
+}
+
+/**
+ * The result with its case source attached, and the reason detail that source
+ * implies (task 370). The verdict and reason are never changed: a corpus run
+ * against a closed allow-list stays `unverifiable`. Only when that run reads
+ * `rejects-every-input` does `reasonDetail` name the rule; every other result
+ * carries `reasonDetail: null`. Set here, not in computeVerdict, which sees
+ * only case results and cannot tell a corpus run from a cases-file run.
+ */
+export function withCasesSource(result, casesSource) {
+  const source = casesSource ?? null;
+  const reasonDetail =
+    source?.kind === "corpus" &&
+    result?.verdict === "unverifiable" &&
+    result?.reason === "rejects-every-input"
+      ? `every case was refused, the stock ${source.sink} corpus's legitimate ones included: ` +
+        `a control that accepts only a fixed set of values does not fit a stock corpus — ` +
+        `probe it with a cases file of its own (${CLOSED_ALLOW_LIST_RULE})`
+      : null;
+  return { ...result, casesSource: source, reasonDetail };
 }
 
 /**
@@ -5041,6 +5262,11 @@ export function toRecordEntry(result, { name, callSite } = {}) {
     argv: Array.isArray(result.argv) ? [...result.argv] : null,
     // The JS form's fixed extra arguments (task.131), or null.
     args: Array.isArray(result.args) ? [...result.args] : null,
+    // The JS form's verdict direction and argument shape (task 351), or null
+    // for the defaults — the record says how a return was read.
+    refusal: typeof result.refusal === "string" ? result.refusal : null,
+    input_shape:
+      typeof result.inputShape === "string" ? result.inputShape : null,
     // The fence: form's placeholder token (task.180), or null for every other
     // form. Part of an unnamed fence: control's key — see controlKey.
     slot: typeof result.slot === "string" ? result.slot : null,
@@ -5058,6 +5284,17 @@ export function toRecordEntry(result, { name, callSite } = {}) {
     fixture_copy: Array.isArray(result.fixtureCopy)
       ? [...result.fixtureCopy]
       : null,
+    // Where the cases came from (task 370), or null for a result that never
+    // went through withCasesSource. Two runs of one control with different
+    // case sets otherwise read the same. Not part of controlKey.
+    cases_source:
+      result.casesSource && typeof result.casesSource === "object"
+        ? { ...result.casesSource }
+        : null,
+    // Why a verdict reads as it does when the reason alone misleads (task 370):
+    // a corpus-driven rejects-every-input names the closed-allow-list rule.
+    reason_detail:
+      typeof result.reasonDetail === "string" ? result.reasonDetail : null,
     ran_at: new Date().toISOString(),
   };
 }
@@ -5434,6 +5671,8 @@ const OPERAND_FLAGS = Object.freeze({
   "--fake-gh": "fakeGh",
   "--argv": "argv",
   "--args-json": "argsJson",
+  "--refusal": "refusal",
+  "--input-shape": "inputShape",
   "--slot": "slot",
   "--fixture-setup": "fixtureSetup",
   "--repo-root": "repoRoot",
@@ -5653,6 +5892,39 @@ export function main(argv = process.argv.slice(2)) {
     }
   }
 
+  // `--refusal` and `--input-shape` (task 351): ARGUMENT errors like
+  // --args-json's, exit 2 before any case runs or any record is touched.
+  for (const [value, flag, reason, allowed] of [
+    [opts.refusal, "--refusal", "bad-refusal", ["null", "non-null"]],
+    [
+      opts.inputShape,
+      "--input-shape",
+      "bad-input-shape",
+      ["string", "object-key"],
+    ],
+  ]) {
+    if (value === undefined) continue;
+    if (
+      isCliEntry ||
+      isFenceEntry ||
+      isShellArgvEntry ||
+      opts.entry.startsWith(ESLINT_PREFIX) ||
+      opts.entry.startsWith(SHELL_PREFIX) ||
+      opts.entry.startsWith(SHELL_FN_PREFIX)
+    ) {
+      process.stderr.write(
+        `${reason}: ${flag} applies to the JS entry form (path#export) only\n`,
+      );
+      return 2;
+    }
+    if (!allowed.includes(value)) {
+      process.stderr.write(
+        `${reason}: ${flag} must be one of ${allowed.join(", ")} (got ${value})\n`,
+      );
+      return 2;
+    }
+  }
+
   // The two refusals below are ARGUMENT errors that a `--json` caller must be
   // able to read: stderr carries the line, and under --json stdout carries
   // `{reason, detail}`. Both run before preflightRecord, so a run the engine
@@ -5666,9 +5938,12 @@ export function main(argv = process.argv.slice(2)) {
   };
 
   let cases;
+  // The cases file's bytes, read once: what is parsed is what is hashed (task 370).
+  let casesBytes;
   if (opts.casesFile) {
     try {
-      cases = JSON.parse(readFileSync(opts.casesFile, "utf8"));
+      casesBytes = readFileSync(opts.casesFile);
+      cases = JSON.parse(casesBytes.toString("utf8"));
     } catch (e) {
       process.stderr.write(`cannot read --cases-file: ${e.message}\n`);
       return 2;
@@ -5700,13 +5975,15 @@ export function main(argv = process.argv.slice(2)) {
     }
   }
 
-  const result = runProbeSpec({
+  const probed = runProbeSpec({
     sink: opts.sink,
     entry: opts.entry,
     cases,
     fakeGh: opts.fakeGh,
     argv: opts.argv,
     args: extraArgs,
+    refusal: opts.refusal,
+    inputShape: opts.inputShape,
     slot: opts.slot,
     binds: opts.bind,
     fixtureSetup: opts.fixtureSetup,
@@ -5714,6 +5991,17 @@ export function main(argv = process.argv.slice(2)) {
     timeoutMs: opts.timeoutMs,
     repoRoot,
   });
+  // Before the record and the output: both must say where the cases came from (task 370).
+  const result = withCasesSource(
+    probed,
+    casesSourceFor({
+      sink: opts.sink,
+      casesFile: opts.casesFile,
+      bytes: casesBytes,
+      cases,
+      repoRoot,
+    }),
+  );
 
   const escaped = result.escapes?.length ?? 0;
 
@@ -5754,6 +6042,9 @@ export function main(argv = process.argv.slice(2)) {
         (escaped > 0 ? `, ESCAPED ${escaped}` : "") +
         `\n`,
     );
+    // On stderr, so stdout stays the one summary line callers read (task 370).
+    if (result.reasonDetail)
+      process.stderr.write(`note: ${result.reasonDetail}\n`);
   }
 
   // `unverifiable` exits 1, not 0. See the exit-code note at the top of the file.

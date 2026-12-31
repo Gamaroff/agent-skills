@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "controls": [
+    {
+      "sink": "markdown-structure",
+      "entry": "cli:shared/resources/accept-qa-residual.js",
+      "name": "accept-check",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 10,
+      "passed": 10,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": null,
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "--check",
+        "--doc-dir",
+        "{input}",
+        "--report",
+        "r.md"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.qa.1.security.cases.json",
+        "sha256": "0babac984a0a25f1c5ac10c21a97fc7a9f07134bb16a1b74fcb5fe007e54dbec",
+        "count": 10
+      },
+      "reason_detail": null,
+      "ran_at": "2026-12-30T18:29:33.218Z"
+    }
+  ],
+  "totals": {
+    "executed": 10,
+    "reproduced": 0,
+    "escaped": 0
+  },
+  "updated_at": "2026-12-30T18:29:33.218Z"
+}

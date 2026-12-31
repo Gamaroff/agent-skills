@@ -245,6 +245,7 @@ function git(cwd, ...args) {
   return execFileSync("git", args, {
     cwd,
     encoding: "utf-8",
+    maxBuffer: 256 * 1024 * 1024,
     stdio: ["ignore", "pipe", "pipe"],
   }).trim();
 }

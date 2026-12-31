@@ -1,0 +1,98 @@
+[
+  {
+    "argv": [
+      "--sink",
+      "shell-exec",
+      "--entry",
+      "shell-argv:scripts/colab/run.sh",
+      "--argv",
+      "[\"--run\",\"{input}\",\"--help\"]",
+      "--name",
+      "run.sh --run"
+    ],
+    "cases_file": "task.363.dod.1.security.cases.1.json",
+    "cases_sha256": "97acda733e1275307fba8eacdbcbc804b1bd8c72b88f9a10d011ef04913df482"
+  },
+  {
+    "argv": [
+      "--sink",
+      "shell-exec",
+      "--entry",
+      "shell-argv:scripts/colab/run.sh",
+      "--argv",
+      "[\"--session\",\"{input}\",\"--help\"]",
+      "--name",
+      "run.sh --session"
+    ],
+    "cases_file": "task.363.dod.1.security.cases.2.json",
+    "cases_sha256": "567e72279323bfe0a1d3dc001893438638fde449fabfac30bd35816ac9d758a7"
+  },
+  {
+    "argv": [
+      "--sink",
+      "shell-exec",
+      "--entry",
+      "shell-argv:scripts/colab/run.sh",
+      "--argv",
+      "[\"--gpu\",\"{input}\",\"--help\"]",
+      "--name",
+      "run.sh --gpu"
+    ],
+    "cases_file": "task.363.dod.1.security.cases.3.json",
+    "cases_sha256": "b6cd67dd06b6616898b2c97fc117894e5409032b9323982b2c6a59e10e680e50"
+  },
+  {
+    "argv": [
+      "--sink",
+      "shell-exec",
+      "--entry",
+      "shell-argv:scripts/colab/run.sh",
+      "--argv",
+      "[\"--run\",\"no-such-script\",\"--timeout-min\",\"{input}\"]",
+      "--name",
+      "run.sh --timeout-min"
+    ],
+    "cases_file": "task.363.dod.1.security.cases.4.json",
+    "cases_sha256": "2d8236de8fb8af6fdf94643917df251d8e7cb111fa24139bb5f5b91d6daf7137"
+  },
+  {
+    "argv": [
+      "--sink",
+      "filename",
+      "--entry",
+      "shell-fn:scripts/colab/colab-lib.sh#base10",
+      "--name",
+      "colab-lib.sh base10"
+    ],
+    "cases_file": "task.363.dod.1.security.cases.5.json",
+    "cases_sha256": "93fcd25765c782f62d29004e965089699595c91182e374443aae4b3e5d32bcef"
+  },
+  {
+    "argv": [
+      "--sink",
+      "path",
+      "--entry",
+      "shell-argv:scripts/colab/run.sh",
+      "--argv",
+      "[\"--identity\",\"{input}\"]",
+      "--name",
+      "run.sh --identity"
+    ],
+    "cases_file": "task.363.dod.1.security.cases.6.json",
+    "cases_sha256": "0f8786f50acfbf13920b876d9befebcf10bfaa7cbd4b2f54396c5253226b57b7"
+  },
+  {
+    "argv": [
+      "--sink",
+      "git-name",
+      "--entry",
+      "shell-argv:scripts/lib/sync-worktree.sh",
+      "--argv",
+      "[\"{input}\"]",
+      "--name",
+      "sync-worktree.sh unsent files"
+    ],
+    "cases_file": "task.363.dod.1.security.cases.7.json",
+    "cases_sha256": "eff269544cd4adc708fd37d6078bca7d9549fb5db031d1a6886b8f6e3e6b0c1b"
+  }
+]

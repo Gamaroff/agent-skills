@@ -4,6 +4,527 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+## [v0.76.0] - 2026-12-31
+
+### Added
+
+- **Pipelines can open the PR after the review loop (task 394).** `pipeline.openPr: late` keeps the
+  review loop on the local branch, then pushes once and opens the PR, so one change costs one CI run.
+  `early` stays the default. Under either, a readiness step now runs before a PR opens: it merges the
+  latest base (`pipeline.refreshBase`), runs `pipeline.prepareCommand` and then
+  `pipeline.affectedTestCommand`, and stops the PR on any failure, or when a command commits or leaves
+  a tracked file modified. `/create-pr` then gets only the work-item directory as its scope, so it
+  commits no file the step did not check. Under `late` it also compares the
+  branch with the commit the review judged, merged with the base: anything else (a later commit, a
+  merge of another branch, an edit inside a merge) sends the run back to the review. `/review-pr` takes
+  `--range <base>...<head> --work-item <path>` for a change with no PR, and `/qa-task`, `/qa-story`
+  and `/qa-fix` take `pr=none base=<branch>` from a pipeline.
+
+### Changed
+
+- **The QA loop halts for the owner when the next move is theirs (task 381).** Two new halts in
+  `/develop-task` and `/develop-story`, both below the cycle budget and neither consuming a cycle:
+  `owner-decision`, when every open gate entry is `suggested_owner: po` or `sm` (criteria-drift
+  entries are now filed as `po`; a resume re-enters at 5a and is refused while nothing changed), and
+  `design-decision`, when one file is HIGH on two consecutive gates and the fix between them changed
+  it (a resume asks keep, replace or waive). `repeat-subject.mjs` takes `--severity`, and the
+  pre-strike paragraph is replaced by the second halt. "Accept the residual" is now offered only when
+  `accept-qa-residual.sh --check`, which writes nothing, says the writer would take it: never on a
+  FAIL gate. After each gate the loop also makes sure the `qa-gate-{N}` tracker comment was posted
+  (obs #200, #206, #209, #228, #253).
+- **`test:remote` survives a dropped connection and waits for a busy host (task 384).** The server
+  stops the container when the laptop's lines stop, `--reclaim` clears a dead run of this laptop
+  without waiting for the lock to go stale, a loaded host is waited for (exit 75 when it stays
+  busy), and a red run prints the host's load (obs #201, #231). Two load-sensitive tests wait
+  longer for a killed process (obs #197), and `/finalise` now logs a red that one re-run cleared
+  (obs #223). The push-held test's failure under load (obs #189) did not reproduce, so nothing
+  changed for it. The CI-equivalence check now takes signals before it starts its command, so a
+  `SIGTERM` or `SIGINT` in that moment no longer leaves the command running.
+
+- **qa-fix fixes in the safe direction (task 376).** For a staleness, invalidation or permission
+  rule, or a classifier that advises an irreversible action, the fixer lists what read restrictive
+  before the fix and asserts each still does (except the input the finding shows was wrongly
+  restricted), and scopes a boundary the rule cannot decide, with
+  approval, instead of tightening it again. A new automatic recovery on shared state defaults to a
+  HALT that prints both sides, and the fix summary lists each arm under `Recovery arms:`.
+  History-following lookups (`git log --follow`, rename and copy detection, blame) are now identity
+  rules in `qa-fix` and in the refute pass of `qa-task` and `qa-story`.
+- **The docs-only CI check stops completely and says why it did not pass (task 387).** A check that
+  times out, or whose engine gets `SIGTERM`, `SIGINT` or `SIGHUP`, is now sent `SIGTERM`, given 5 s,
+  then killed, so a test runner that started its suite in a process group of its own ends it instead
+  of leaving it running (obs #267). Stopping can add up to 5 s after `checkTimeoutSeconds`, and whatever
+  stops the engine should allow more than 5 s before force-killing it. Every
+  answer but `tree-equivalent` writes one stderr line, `ci-tree-equivalence: <reason>: <detail>`,
+  which the `/finalise` poll shows for `check-failed`. This repository's own check no longer runs
+  the full suite, which did not fit its limit: it runs the format check, `eval:all` and `test:docs`,
+  the tests that read `docs/` or `CHANGELOG.md`, with a guard that fails when a test it detects as
+  reading them is left out. It detects from the test's source and promises only the spellings in its
+  own samples.
+
+- **qa-fix keeps the contract it was given (task 375).** qa-fix now leaves a finding open when its fix would change wording or behaviour a success criterion names, unless you approved it or it makes a failing criterion true, and re-reads touched criteria before validating (obs #195); copies an approved option word for word and marks each clause built or not built (obs #208); carries an approved narrowing to the places it may edit that a search finds, and lists the others found (obs #216); puts a ticked criterion's evidence on its own indented line and checks that with a new Step 5a, the script `criterion-evidence-shape.sh` (obs #252); and runs the project gate through the new `run-with-untracked-visible.sh`, so a check that reads the index sees the cycle's untracked QA reports (obs #184). No consumer action is needed. (task 375)
+
+### Added
+
+- **QA grades every criterion the way `/finalise` does (task 374).** A QA gate over a document with
+  success or acceptance criteria now needs a `criteria_grades` block, one grade per criterion, and
+  `qa-read-back.js` halts without it — including on work already in flight, at its next QA cycle.
+  It also halts on a criteria section that holds text but no numbered or checkbox entry (plain
+  bullets, or criteria written as headings): write each as `- [ ]` or `1.`.
+  The new `criteria-grades.js` checks each grade's citations, sets member by member, records named in
+  the QA report or gate, and that no failed criterion sits beside a passing gate. The new
+  `internal-boundary.js` runs finalise Step 3c's `boundary: internal` conditions, in QA's read-back
+  and in `/finalise`; quote `internal_reason` in the gate, or YAML cuts it at the `#`. `qa-story`
+  now reads `record_criteria=`, by the rule both QA skills cite in `qa-record-criteria.md`
+  (obs #188, #190, #194, #198, #203, #221, #227, #258).
+
+- **`create-task` checks what it asks and what already exists (task 373).** A
+  `--from-observation` run cut into several tasks now seeds once per task, checked by
+  `planSeedRuns`, so each entry parks on the task that fixes it (obs #241). Before a task number is
+  read, `findOverlappingTasks` lists every task in a non-terminal status whose title, description or
+  registry title holds one of the brief's terms, and the author chooses to amend, supersede or keep
+  the new one distinct (obs #219).
+  The registry row is not written until the effort and tracker answers are recorded (obs #181).
+  § 3.5 gains a Critical item for a third prose copy of a procedure (obs #204). A static check over
+  author-controlled text states its threat, and `qa-task` records a concealment finding against an
+  honest-mistakes guard as a limit, not a bug (obs #215). The effort rubric's `has_integration`
+  signal no longer counts headings, template lines or a template's own label (`**Migration Path**:`),
+  so some new estimates are lower (obs #180).
+- **`bug-moved-since.js`: which commits changed the files a bug names since it was filed (task 372).**
+  A new engine in `shared/resources/`. Its baseline is the commit that added the bug file, or, for an
+  uncommitted bug, its `created` date counted from local midnight. The named files are the backticked
+  tokens that, with any `:N` anchor removed, equal a tracked file; directories, globs and `.` never
+  match. It answers `moved`, `unmoved` or `no-files` (exit 0), or `no-baseline`, `shallow` or
+  `git-failed` (exit 1). A shallow clone is refused, because git names the shallow boundary as the
+  add commit there and exits 0. The add commit is the newest add of the bug's path, traced back
+  through a rename only when the old name carries the same bug id: a bug moved after filing keeps its
+  filing commit, and a bug filed over another bug's file or at a reused path does not take that
+  document's add. Named files reach git as literal paths, so `app/[id]/page.tsx` never matches
+  `app/i/page.tsx`. `--head` refuses a reflog selector (`@{…}`), whose commit depends on the
+  local checkout.
+
+### Fixed
+
+- **A killed gate run's recovery no longer unstages anything (bug 29).** The run after a killed
+  `run-with-untracked-visible.sh` used to unstage every recorded file still staged as new, including
+  one you had staged with `git add` since. It now names each such file, with the command that
+  unstages it, on every run until none is staged as new. Run that command if you did not stage the
+  file yourself.
+- **A bug report no longer carries a filler line that halts `/finalise --bug` (task 386).** The
+  template and `qa-story`'s inline copy wrote `[This section will be filled by developer during fix
+  process]` (or `[Leave empty - …]`) under `## Developer Fix Cycle`, and nothing told anyone to
+  remove it. `finalise-preconditions.js bug-iterations` skipped every line above `### Iteration 1`,
+  so it never saw it, and the fix-evidence agent graded the same text differently from run to run: a
+  finished run could halt on a line the template had written. Both templates now omit it;
+  `develop-bug` Step 3 and `qa-fix` (both places it starts an investigation) delete it from a report
+  filed before this change; and `bug-iterations` is the one judge, answering `missing` (exit 1) with
+  the line number for either known spelling. An author's own text above the first iteration, and the
+  line quoted inside a fenced block, still pass. **Migration:** a report that did not go through
+  `develop-bug` Step 3 or `qa-fix` after this change and still holds the line now fails
+  `bug-iterations`; delete the line the message names. Closed reports are not edited.
+- **The variable-command spawn guard reads template-literal commands and only the options argument
+  Node reads (task 362).** T358-CR-9: a template with an interpolation (`ls ${dir}`) is now a variable
+  command, so the two unbounded `execSync` listings in `jira-sync-card-summary.test.mjs` were found and
+  bounded; an `execSync` template that starts with `git ` stays the direct-call scan's, and under
+  `execFileSync` / `spawnSync` it is this scan's, since the direct-call scan does not read it there.
+  T358-CR-10: both scans read the bound and the `stdio: "ignore"` exemption only from the argument
+  Node takes as options (`arg[1]` for `execSync`; `arg[1]` when it is an object, else `arg[2]`, for
+  `execFileSync` / `spawnSync`), so an option in any later argument is no bound and no exemption. The
+  stdio calibration cases now each fail under the old text match, and `numericNames` strips comments
+  once per source.
+- **A probe record kept an in-repo cases file absolute when the repository root was a symlink
+  (task 371).** T370-CR-4: `casesSourceFor` in `security-probe.mjs` compared the resolved file and root as
+  text, so a root spelled through a symlink did not contain its own files. Containment is now decided
+  on real paths, and an in-repo symlink to a file outside the repository is recorded absolute, since
+  the bytes that ran live outside it. A missing file under a symlinked root stays relative. A link on
+  the file's path that cannot be resolved (a dangling link or a loop) is recorded absolute, so a
+  relative path always means a file inside the repository. `probe-boundary-rule.md` §3.3 now says that `executed` and
+  `declined` count (case, shell) runs rather than cases (T370-CR-5).
+- **Two `/finalise` blocks read `$DOC_FILE` without setting it (task 365).** Each fenced block is its
+  own shell. The Step 0 `PRIOR_DOD` count read an empty path, so `grep -c` found nothing and the count
+  was always 0: the reopened-work rule never applied, with no error. The Step 7.3 bug-mode Status
+  History call exited 2 (`--file is required`). Both blocks now bind the path and HALT on an empty or
+  unsubstituted value; the Status History block also runs the engine from
+  `.agents/skills/finalise/references/`. The count prints one number (`grep -c … || echo 0` printed
+  `0` twice on no match) and HALTs on a directory or a failing `grep`, where `|| true` had printed
+  `PRIOR_DOD=0` at exit 0. A test finds every bash block that reads `$DOC_FILE` and fails on one that
+  does not bind it to a `{placeholder}` before the first read.
+
+### Changed
+
+- **review-bug's stale pre-pass reads the commits that changed the bug's files first (task 372).**
+  Phase 1.5 runs `bug-moved-since.js` before the dispatch and passes its JSON to Agent B as
+  `{MOVED_SINCE}`. Agent B reads each listed diff, and a commit that changes the code path where
+  Expected and Actual diverge is `reproduces: unlikely` with the sha as `found_at`. On bug.28 the
+  lookup lists the fixing commit `aa7fcba67`, which Agent B had missed. A failed lookup leaves the
+  pre-pass as it was. The verdict rules are unchanged.
+- **A closed name allow-list is probed with its own cases, and the run record says which cases ran
+  (task 370).** A control that accepts only a fixed set of values (a name table, an enum, a list of
+  exact hosts) refuses every stock corpus's legitimate cases and reads `unverifiable`
+  (`rejects-every-input`). `probe-boundary-rule.md` §3.3 now states that once, for every sink,
+  replacing the `url-authority`-only paragraph. The two security prompts and `qa-task`/`qa-story` cite
+  it, and the QA skills keep their cases file beside the run record
+  (`<stem>.qa.<N>.security.cases.json`), never under the ignored `.claude/state/`. Each control in a
+  run record now carries `cases_source` (`corpus` with sink and count, or `cases-file` with path,
+  sha256 and count). A corpus-driven `rejects-every-input` also carries `reason_detail`, which names
+  the rule. No verdict changes. Older records without the fields still load.
+  `tests/fixtures/probe/agent-names.cases.json` reads `bootstrap.sh --agent` as `engages`.
+- **Wording that said "never" now says what holds (task 365).** `--unlock` does not remove a lock it
+  reads as live, but a lock that changes hands in the few commands before the removal is removed
+  (bug 27). The exit 32 message says the lock "may belong to a live run". Both `--prune-images`
+  passages name the unreadable-lock refusal. The `/finalise` HALT and its `--bug` paragraph no longer
+  say such a run "can never finish". A characterization test holds the runner's stop when
+  `git ls-files` fails: exit 1, no `rsync`, the lock released.
+
+- **Dogfood `colab-workstation` skill in `agent-skills` and remove duplicated `scripts/colab/` (task 367).**
+  Configured the `colab:` block in `skills-config.yaml` (`session: agent-skills`, `host: colab-dev`,
+  `remoteDir: /content/agent-skills`, `installAgy: true`, `defaultRunScript: ci:fast`), routed
+  `npm run test:colab`, `colab:ssh-config`, `colab:up`, and `colab:down` in `package.json` to
+  `skills/colab-workstation/scripts/`, retargeted `tests/test-colab-runner.test.js` and
+  `tests/test-colab-workstation.test.js` to the skill scripts, updated contributor docs and runbooks
+  to `.agents/skills/colab-workstation/scripts/as-colabrunner.sh`, and removed `scripts/colab/`
+  (keeping `scripts/lib/sync-worktree.sh` for `scripts/remote-test/run.sh`).
+  **`~/.ssh/config` migration:** contributors who ran `colab:ssh-config --apply` before this change
+  have a legacy `# BEGIN agent-skills colab-dev` … `# END agent-skills colab-dev` block.
+  `npm run colab:ssh-config -- --apply` replaces it with `# BEGIN colab-workstation colab-dev`
+  (task 368); no manual delete is needed.
+
+### Fixed
+
+- **`ssh-config.sh` migrates the pre-task.367 fence instead of refusing it (task 368).** A config
+  holding `# BEGIN agent-skills <alias>` … `# END agent-skills <alias>` read as the user's own
+  `Host <alias>`, so `--check` and `--apply` exited 2 with `unmanaged-host-conflict` and the first
+  `colab:up` after the upgrade failed at the SSH step. `--check` now reports `legacy-fence` (exit 1),
+  `--apply` replaces the old block with the `colab-workstation` fence and leaves every other line
+  unchanged, and `--remove` removes it. A legacy fence that does not pair, or sits beside a current
+  fence for the same alias, is `malformed-markers` and nothing is written; a fenceless `Host <alias>`
+  still refuses. `dev-up.sh` prints the `--apply` hint for a legacy fence.
+
+- **Two `test:remote` runs can no longer hold one lock (bug 27).** `lockctl.sh` took the lock with
+  `mkdir`, trusting that only one caller can succeed. uutils coreutils' `mkdir` (Ubuntu 26.04: the LAN
+  server and the CI runner) can succeed for several at once, so two runs could both hold the lock and
+  CI's `lockctl take is atomic` test failed at random. The lock is now the `owner` file, made with
+  `ln`, which only one caller can win, and it is complete from the moment it exists. `release` and
+  `--unlock` remove that file and then the directory only if it is empty, so they do not delete a
+  lock taken while they clean up. `--unlock` also checks, just before it removes the file, that the
+  owner is still the one it judged stale. An empty `.lock` directory is now held by
+  nobody, and no longer blocks a run or `--prune-images`; it used to need removing by hand.
+  A run that cannot read the lock now says so, instead of telling you to wait for it to expire.
+  `--unlock` prints a command for removing a lock by hand only when it can never judge the lock and the
+  run has no container (exit 33), no longer for a live one.
+  `--prune-images` refuses when the locks cannot be listed. `--reap`
+  also removes the temporary files that killed runs left behind, and fails if the directories could
+  not be listed or any of them could not be removed, not only the last one. The PreCompact hook's comments and
+  docs blamed the kernel for the same fault (bug 21); they now blame `mkdir` itself.
+
+- **One bounded spawn helper for wrappers whose command is a variable, and a guard that sees them
+  (task 358).** Bug 26's guard matched only a literal `"git"` first argument, so a wrapper such as
+  `makeExec(cmd, args)` — the shape of its real regression — was invisible to it, and wrappers were
+  bounded by hand (obs #239). `shared/resources/bounded-spawn.js` now holds the bound once
+  (`MAX_BUFFER`, 256 MiB; `boundedSpawnSync`, `boundedExecFileSync`). It keeps a caller's own
+  `maxBuffer`, and fills the bound in when the caller set none or forwarded `maxBuffer: undefined`,
+  which Node reads as no limit at all. `makeExec` in `tick-in-pr.js` and `gh-stage.js`, the wrappers
+  in `finalise-rerun-at-head.js`, `handover-verify.js`, `security-probe.mjs` and
+  `tracker-reconcile.js`, loop-supervisor's `run-loop.mjs` probe, and the test helpers that bug 26
+  bounded by hand now call it. `git-output-bounded.test.mjs` gains a second scan: every
+  sync spawn of a non-literal command sets `maxBuffer`, captures nothing (`stdio: "ignore"`), runs an
+  exempt category (a node CLI, a test's shell runner; each with its reason), or sits in a reasoned
+  per-file allow-list (three test files). It is calibrated on the pre-bug-26 `makeExec`, inlined
+  because a shallow clone has no history.
+
+- **`/finalise --bug` commits a general bug's registry row with its report (task 359).** A general
+  bug's status lives in the bug file and in its row of `docs/bugs/bug-registry.md`, and
+  `bug-registry-drift` fails any commit where they disagree. develop-bug and `/qa-fix` mirror the
+  row into the working tree only, so the acceptance commit could ship the report without its row.
+  Bug 26's did, and CI went red on the acceptance head (obs #240). Step 7.4 now also runs
+  `registry-tick.js --bug-status --stage`, unconditionally. It stages that one row at the status
+  the file already has. It never writes `closed`, and a parallel session's uncommitted row stays
+  out. A story or task bug, and every non-bug document, answers `not-a-general-bug`. 6a's subject
+  suffixes now know the bug registry: a `--bug` run of a general bug (`bug.{N}` stem) reads
+  `; registry mirrored`, where the staged row would otherwise have read as `; 5c review carried`.
+  On any other run, a staged bug registry is still reported as carried.
+  Step 7.4 gives each failure `reason` its own action. A row the engine cannot stage is logged in
+  the DoD file and left out of the commit, and the bug registry is never `git add`ed by hand, so a
+  parallel session's row cannot ride along.
+
+### Added
+
+- **`colab-workstation` installs a choice of agent CLIs (task 369).** `bootstrap.sh` holds an agent
+  table (`agy`, `claude`, `codex`; `bootstrap.sh --list-agents` prints it) and one installer for all
+  of them, chosen by a repeatable `dev-up.sh --agent NAME` or the new `colab.agents` key, a
+  comma-separated string (`agents: claude,agy`, or `none`). `claude` gets no
+  auto-approve alias, because Claude Code refuses it as root; `codex` gets `codexd`. When nothing is
+  configured, the skill asks which CLIs to install, and `dev-up.sh` run directly installs none and
+  says how to choose. `dev-up.sh` checks the names, exactly, before any ssh call, and is the only
+  script that refuses a bad agent setting (anything outside the allow-list: `none` or names
+  separated by commas, and `installAgy` true or false) with exit 2; the other scripts ignore it, so neither a
+  typo nor a bad shape can stop `colab:down`. `colab.installAgy` and `--install-agy` /
+  `--no-install-agy` still work, and `agy`'s files and stamp are unchanged, so a warm VM is not
+  reinstalled. This repository's config drops `installAgy`.
+
+- **`develop-bug`: dedicated DoD-gaps re-entry, owner-granted verify cycles, and deterministic
+  iteration-record verification (task 361).** Adds `shared/resources/reenter-verify-after-finalise.sh`
+  (bundled into `skills/develop-bug/references/`) so a bug run whose `/finalise --bug` reports gaps
+  closed by a code change can lower `current_step` from 7 to 5 atomically after measuring committed
+  non-docs movement since the newest DoD commit via `ci-tree-equivalence.js`, leaving
+  `reenter-qa-after-finalise.sh` unchanged for stories and tasks. Adds
+  `shared/resources/grant-verify-cycles.sh` (bundled into `skills/develop-bug/references/`) to record
+  owner-granted verify cycles past the default limit of 5 in the pipeline lock (`verify_cycle_limit`
+  and `verify_cycle_grants[]`), with the verify loop reading the active limit from the lock, stamping
+  `(owner-granted by <owner>)` headings, and requiring `#### Investigation` / `#### Re-Investigation`,
+  `#### Fix Implementation`, and `**Decision**:` on every re-entered and granted iteration. Adds
+  `finalise-preconditions.js bug-iterations --file <bug-file>` and wires it into `/finalise --bug`'s
+  fix-evidence check.
+
+- **Reusable `colab-workstation` skill for any consumer repository (task 366).** Packaged the
+  parameterized Google Colab Remote-SSH workstation (`dev-up.sh`, `dev-down.sh`, `ssh-config.sh`,
+  `audit-unsaved.sh`, `as-colabrunner.sh`, `bootstrap.sh`) and headless test offload (`run.sh`,
+  `sync-worktree.sh`) into a self-contained `skills/colab-workstation/` skill. Defaults derive
+  automatically from the repository slug (`<repo>`, `colab-<repo>`, `/content/<repo>`,
+  `cm-<slug16>-<hash8>`) with optional `colab:` overrides in `skills-config.yaml` (resolved via
+  `resolve-colab-config.sh` and bundled `read-config.sh`), multi-repo-safe `# BEGIN colab-workstation`
+  SSH config fences, opt-in Antigravity CLI (`agy` + `agyd` alias) provisioning via
+  `colab.installAgy: true` / `--install-agy`, and per-repo `colab.installCommand` and
+  repo-root-contained `colab.bootstrapHook` hooks. Documented the `colab:` schema in
+  `docs/reference/configuration.md` and added an offline test suite at
+  `skills/colab-workstation/tests/colab-workstation.test.js`.
+
+- **`npm run colab:up` / `colab:down`: work on a Google Colab VM over SSH (task 364).** `colab:up`
+  starts a VM (or uses the running one), installs the CI toolchain plus `tmux` and the GitHub CLI,
+  clones the repository with its full history into `/content/agent-skills` and runs `npm install`.
+  `npm run colab:ssh-config -- --apply` writes a fenced `Host colab-dev` block at the top of
+  `~/.ssh/config`, so VS Code, Cursor or Antigravity connect over Remote-SSH and share one
+  connection, under Colab's SSH limit. The block's `ProxyCommand` asks `colab status` first, so an IDE
+  that reconnects after the VM has gone cannot start a new one. `--remove` gives back the original
+  file. `colab:down` stops the VM only when `/content/agent-skills` and its worktrees hold no
+  modified, staged or untracked files, no commit on no remote branch and no stash. It exits 3 with
+  the list when they do, and 1, leaving the VM up, when it cannot tell. A GitHub token goes to the
+  VM only with `--gh-auth` or `--gh-token-stdin`, and only on stdin. Tests run on the VM as the
+  non-root user in a copy, with `scripts/colab/as-colabrunner.sh`. With Google Drive mounted,
+  downloads are cached on Drive and the observation log lives there. Guide:
+  `docs/contributing/colab-remote-dev.md`.
+- **`npm run test:colab`: run the suites on a Google Colab VM (task 363).** It starts a CPU VM,
+  installs the CI toolchain on it (`scripts/colab/bootstrap.sh`), sends the working tree and `.git`,
+  runs root npm scripts (default `ci:fast`) as a non-root user, exits with their status, and stops
+  the VM however the run ends. `--keep` leaves the VM up so the next run skips the setup, `--session`
+  uses a running one, and `--colab-config` keeps parallel runs apart. A failure to reach Colab is
+  loud and never falls back to a local run. The working-tree and linked-worktree `.git` sync of
+  `npm run test:remote` moved to `scripts/lib/sync-worktree.sh`, which both routes now use. Two things
+  change for `npm run test:remote`: it stops when git cannot list the ignored files, and it no longer
+  sends the files of an untracked clone, a worktree or a submodule inside this one, or any nested
+  `.git`. Usage, and what still leaves your machine: `docs/contributing/testing-colab.md`.
+
+- **`/finalise` on an already-merged PR: reading 2 on the merge commit, and the body rung confirms
+  the item's own merged PR (task 357).** Both were HALTs before. `resolve-pr-number.sh`'s body rung
+  now confirms a cited PR that is `MERGED` when its head branch is this item's own
+  (`feature/<stem>`, `bugfix/<stem>` for a bug) and its merge commit resolves locally and is an
+  ancestor of `HEAD`; another item's merged PR, a merge commit the clone lacks, a merge commit that
+  is not a hash (`pr-read.sh`'s `pr_read_merge_commit_ok` — `git rev-parse` would resolve `HEAD` or
+  a branch name too) and an unreadable state are still refused. On a merged PR, 6c reads CI on the PR's merge commit
+  (`finalise-ci-poll.sh --commit <sha>`: `gh api graphql` on GitHub, `/commit/<sha>/statuses` on
+  Bitbucket), with floor 0 and the docs-only rule off, and records `CI reading 2: … @ <merge>
+  (merge commit of PR #N; the acceptance commit <sha> itself was not gated)`. `NONE` and `FAILURE`
+  on the merge commit still HALT. Bug mode's fix-evidence agent now takes `<PR_STATE>` and
+  `<PR_REVIEW_DECISION>` from Step 3a instead of running `gh pr view`, so it reads a Bitbucket PR.
+
+- **The probe engine reads a returns-the-offending-key predicate, and a `payload-key` sink (task 351,
+  phase 3).** `security-probe.mjs` takes `--refusal null|non-null` and `--input-shape
+  string|object-key` on the JS export form. `non-null` reads any return but `null` or `undefined` as a
+  refusal, the empty string included, for a predicate shaped `fn(payload): string | null`;
+  `object-key` passes `{ [input]: "x" }` with the case's input as an own key, so `__proto__` stays a
+  key. Both default to today's reading, are refused (exit 2, `bad-refusal` / `bad-input-shape`) on any
+  other entry form, are recorded (`refusal`, `input_shape`), and a non-default pair keys an unnamed
+  control apart from its default run. The new `payload-key` sink holds the three prototype-reaching
+  key names and six key shapes real payloads carry. The `filename` sink is unchanged.
+- **`/finalise` reads a merged PR on Bitbucket without `gh` (task 351, phase 4).** `pr-read.sh` also
+  returns `PR_READ_STATE` and `PR_READ_MERGE_COMMIT` on both forges. Step 0b reads the PR state
+  through it (the review decision stays a GitHub read; on Bitbucket it is `unknown`, never missing);
+  Step 3a reads state, base and review decision once and hands them to the AC agent, which runs no
+  `gh`; Step 6c reads the PR head through it. `finalise-diff.sh` reads a merged PR's change from its
+  merge commit (`source=merge-commit`) when the PR reads `MERGED` and the merge commit, a true
+  two-parent merge of the PR head, is in the checkout; a squash or fast-forward merge keeps today's
+  answer. What CI reading 2 means on an already-merged PR, and the resolver's body rung on one, are
+  deferred to task 357; both fail closed today.
+
+- **A `git-ref-name` sink in the security-input corpus (task 354).** The corpus now models a guard
+  that decides whether a value may be passed to git as a ref name (`git fetch`, `git checkout`, a
+  pull request `--base`), with 17 hostile and 5 legitimate cases. `isRefName` was proved against it:
+  `security-probe.mjs --sink git-ref-name --entry 'shared/resources/pipeline-answers.js#isRefName'`
+  answers `engages`, each of its refusal lines removed in a scratch copy reproduces exactly the cases
+  the test table lists, and a guard written from git's own rules answers `present-but-inert` (it
+  admits `+develop` and `@{-1}`). Probed under `git-name` the same guard read as `present-but-inert`
+  for refusing names that are valid repository paths. `git-name` is unchanged; the two prompts that
+  enumerate the sinks, the corpus document and the boundary rule name the new sink, and the document's
+  "not closed" line no longer states a count.
+
+### Changed
+
+- **`/finalise` refuses a bug report run without `--bug` at its first block (task 360).** It used to
+  print a hint and continue. A general bug then stopped at Step 0b with a usage message. A story or
+  task bug passed Step 0b on its parent's gate and review: 7.2 wrote `status: accepted`, which is not
+  a bug status, and 6a committed and pushed it. 7.7 refused only when the run did not bind the
+  parent's stem (T360-QA-6, task 365). Both now HALT with nothing written.
+  Migration: re-run as `/finalise --bug <path>`, as the HALT says; `develop-bug` already does. Both
+  `registry-tick.js` calls in Step 7.4 also HALT on an unsubstituted document path and on a non-zero
+  engine exit. Before, either one left an empty payload that no table row covered.
+
+- **A story or task finalised on a base branch takes the post-merge docs route (task 357).** Task
+  272's route was bug-only: on `develop`, `main` or `master`, a story or task committed
+  `status: accepted` straight to the base, which was never a supported route. 6a now commits it on
+  `docs/<stem>-dod`, pushes that branch, never pushes the base, and HALTs with `post-merge-docs-pr`
+  naming the re-run (`/finalise`, or `/finalise --bug` for a bug). `finalise-preconditions.js` states
+  the route for a merged story or task too.
+
+- **`/finalise` reads a merged GitHub PR from its merge commit, not `gh pr diff` (task 351).** When the
+  PR is merged by a true merge commit and that commit is in the checkout, `finalise-diff.sh` now answers
+  `source=merge-commit` on GitHub too, where it used to ask the forge (`source=forge`). The patch then
+  leaves bundled `skills/*/references/` copies out, as the merge-base route does; the names list still
+  holds them. A squash or rebase merge, or a merge commit not in the checkout, still asks the forge.
+- **Breaking (narrow): a `skills-config.yaml` document marker that carries content on its row is
+  refused (task 347).** A file such as `--- {pipeline: {pushRecordCommits: eager}}` followed by
+  `other: 1` was read as no key, so it silently yielded the `pipeline`, `ci.docsOnly` and
+  `finalise.rerunAtHead` defaults (T326-CR-701). It is now a usage error (exit 2) that names the row,
+  on the `ci`, `pipeline` and `finalise` paths. A marker row alone in the file was already refused as
+  not a mapping on the `ci` and `finalise` paths; the `pipeline` path read it as the defaults, and now
+  refuses it. The push-policy read now stops at that error before it reads
+  `developNext.mergeStrategy`, which it could read from such a file before. Migration: put the content
+  on its own lines under a bare `---`. These are read as before: a bare `---` or `...`; one followed by
+  a comment; and a `---` carrying only the root map tag (`!!map` or `!<tag:yaml.org,2002:map>`)
+  and/or an anchor named in `[A-Za-z0-9_-]` (`--- !!map`, `--- &root`), which tag the mapping below
+  them. Any other property on a `---` row (a local tag, an anchor with any other character, or a
+  node written against the property, as in `--- !!map{…}`) is refused. No tracked YAML file carries
+  a refused shape.
+- **Breaking (narrow): `tick-in-pr.js` answers a refused ref name with `reason: "ref-name-refused"`
+  (task 353).** A `--base` or `--branch` that `isRefName` declines used to answer `usage`, which read
+  as a malformed call even for a name git accepts (`fix/a+b`, `feat/x@y`, `topic/c++`): `isRefName`
+  is narrower than git on purpose. It now answers `ref-name-refused`, exit 2 unchanged, with a message
+  that names the accepted set (`letters, digits, . _ - / only; no leading -, no .., no .lock`). The
+  wording lives once, as `REF_NAME_RULE` exported by `pipeline-answers.js`, and the pipelines'
+  up-front answers print the same text. Migration: a caller that matched `reason == "usage"` to
+  detect this refusal should match `ref-name-refused`, or test the exit code; no in-repo caller does.
+- **Breaking (narrow): `roadmap-tick.js --change-log` refuses a `none` carrying an invisible
+  character (task 356).** A `none` with a zero-width space (U+200B) or any other Unicode format
+  (`Cf`) character, leading, trailing or inside the word, now answers `usage`, exit 2, before
+  anything is read or written, under a run and under `--check`; the message shows each invisible
+  character as an escape (`"none\u{200B}"`). Before, `trim()` left those characters in place and the
+  value was read as a path. A value that does not fold to `none` (`none.md`, a path with a format
+  character elsewhere) is unchanged. Migration: write `none`, or rename a Change Log file whose name
+  folds to it.
+- **Breaking (narrow): `roadmap-tick.js --change-log` refuses a whitespace-padded `none` (task 343).**
+  `none␠`, `␠none`, `NONE␠` and `\tnone` now answer `usage`, exit 2, before anything is read or
+  written, under a run and under `--check`. Before, a padded keyword was read as a path: with a file
+  of that name present it became the Change Log and the tick succeeded, and without one it answered
+  `unreadable`. Only a quoted `roadmapChangeLog` value keeps its padding, so only that and a
+  hand-run command are affected. Migration: write `none` with no surrounding spaces. Also corrects
+  the reason given in a test comment (a test-only change).
+- **Breaking (narrow): `tick-in-pr.js` refuses a `--base` or `--branch` that is not a branch name
+  (task 344).** A refspec (`develop:refs/heads/main`), a single-dash value (`-m`) or any other
+  malformed name now answers `usage`, exit 2, before any git command runs. Before, the engine passed
+  the value to `git fetch origin <value>`, where a refspec wrote a local ref and a leading dash was
+  read as an option. The rule is `isRefName` from `pipeline-answers.js`, the one the pipelines'
+  up-front answers already use, so `develop-next` and `develop-batch` now bundle that file too.
+  Migration: only a caller passing such a value is affected — pass the plain branch name
+  (`develop`, not `develop:refs/heads/develop`).
+
+### Fixed
+
+- **Git calls in tests, evals and scripts no longer fail with `ENOBUFS` once the tracked-file list
+  passes 1 MiB (bug 26).** 144 `execFileSync`/`spawnSync("git", …)` calls outside the top level of
+  `shared/resources/` had no `maxBuffer`, so Node's 1 MiB default capped them. The repository's
+  `git ls-files` output was about 2 KB under that cap, and task 357's acceptance commit crossed it and
+  turned CI red. Each call now sets `maxBuffer`, as do the wrapper definitions that run git with a
+  variable command (`EXEC_OPTS` in `ci-tree-equivalence.js` and `finalise-delta.js`, the `git` helper
+  in `finding-anchors.js`, `makeExec` in `tick-in-pr.js`, and five test `sh`/`run` helpers). The guard
+  `git-output-bounded.test.mjs` (task 351) scanned only the top level of `shared/resources/`. It now
+  scans every tracked `.js`/`.mjs`/`.cjs` source, skipping only the bundler's `references/` copies,
+  and floors the number of calls its matcher recognises. It sees **direct** git calls only: a call
+  routed through a wrapper whose command is a variable is not checked (observation #239).
+- **A `skills-config.yaml` whose second document is indented whole is now refused, not read as the
+  defaults (bug 25).** The strict reader in `ci-tree-equivalence.js` measured every row against the
+  indent of the file's first row, so after a mid-file `---` (bare, `--- !!map` or `--- &root`) or
+  `...`, a document indented whole looked nested and its `ci`, `pipeline` and `finalise` keys were
+  neither read nor refused. The indent reference is now taken per document, and such a file is
+  refused with the same message as an indented first document.
+- **`/finalise`'s re-run at head no longer skips a listed command shown only under an AC heading
+  (bug 24).** When the criteria section held a criterion the reader could read, `finalise-rerun-at-head.js`
+  compared only those criteria with `finalise.rerunAtHead`. A listed command shown under an `## AC1`
+  heading, or under a `### AC1` inside the section, was never run, and the engine answered `none-named`.
+  It now answers `scan-broken` and names the command, before anything runs. In a document that also holds
+  an HTML block, it searches the whole document. Nothing found under an AC heading is run.
+- **`/finalise` no longer fails with `ENOBUFS` in a large repository (task 351, phase 1; shipped in
+  v0.75.0 without an entry).** Node caps a child's output at 1 MiB unless the call sets `maxBuffer`, so
+  a repository whose `git ls-files` printed more than that made `finalise-rerun-scope.js merge` exit 2,
+  `qa-read-back.js` fail through `criteria-drift.js`, and `doc-links.js` read the oversized listing as
+  "git said no". Every git call in `shared/resources` that can print without bound now sets
+  `maxBuffer` (256 MiB), and a guard test fails on a new one that does not. This entry also covers a
+  test, added now, that reads a document larger than 1 MiB through `criteria-drift.js`.
+- **The owner can defer a failing compliance check (task 351, phase 2; shipped in v0.75.0 without an
+  entry).** `finalise-deferral-match.js` takes `--area` and `--check` and derives the case id
+  (`gdpr.right-to-delete`), so a failing compliance check whose owner recorded a deferral in
+  `deferrals.json` renders as `Deferred` with owner, date and task instead of FAIL. Same record, same
+  `finalise.deferralApprover`, same matcher as security-probe deferrals.
+- **qa-fix Step 4 refuses a changed directory when its gitlink listing fails (task 355).** The
+  guard's `look_gitlinks` helper parses `git ls-files -s -z` through a pipe, which hides git's exit
+  status, and gated on a separate newline listing instead. When only the parsed listing failed, the
+  helper read nothing, found no gitlink, and admitted an untracked file inside one. The listing now
+  reports its own failure as a `could-not-look` record in the stream, at every depth, and the
+  directory is refused. The record opens with a NUL, so a record git cut off before dying cannot
+  swallow it. Held by three scenarios with a `git` shim on `PATH` (the failure at depth 1, at
+  depth 2, and after a partial record) under bash and zsh, a pass-through-shim twin that is still
+  admitted, and a mutant per clause plus one that restores the old gate.
+- **`tick-in-pr.js probe` reads every PR note in a task-registry row (task 346).** A row that already
+  noted one PR and then gained a second (`PR #10 merged · PR #20 accepted`) read as not ticked for
+  PR 20, because the registry arm read only the first note. The in-PR tick was then skipped and the
+  item fell back to the post-merge route, while `registry-tick.js` saw PR 20 and answered `already`.
+  The selector gains `mergedPrNotes` (every note, in row order); `mergedPrNote` is now its first.
+  A consumer whose installed `select-next.mjs` predates this keeps the first-note read, with no
+  error. Two test assertions are added for the in-PR tick block: the one automatic re-tick stays
+  spent across a resume, and `tickCommit` moves to the re-tick after the owner's push. Each is held by
+  a test that a named mutation turns red.
+- **`develop-batch`'s in-PR tick is hardened against three gaps from task 336's QA (task 349).** The
+  block test that checks the "outside a repository" HALT now scans every bash block of the SKILL.md
+  for `--git-common-dir` and asserts exactly four deriving blocks, naming the one exception (the
+  `info/exclude` write), so a fifth block fails the test instead of going unchecked. The Step 0.1 tick
+  reconcile and the Step 3.1a route and tick now act on `roadmap`-sourced items only: any other
+  `source` is skipped with a named line (a run state with no `source` field is still treated as
+  `roadmap`). Each per-item run-state write (Steps 0.1, 3.1a, 3.3 and 3.5) now HALTs with
+  `run state holds N entries for <id> — nothing written` when the id matches none or several entries,
+  where it used to exit 0 having lost the write or written both entries. Held by new block tests, each
+  mutation-proved.
+- **The develop pipelines commit the reviewed document with its review report at the end of Step 2
+  (task 352, obs #193).** `record-reviewed-blob.js` stores the reviewed bytes as a loose object, which
+  a push does not carry and gc prunes, so in any other clone the criteria-drift base fell back to the
+  commit that added the report: the pre-review document. Every criterion the review added then read as
+  unapproved drift and `/finalise` failed it (tasks 327, 334, 315). A new engine,
+  `commit-reviewed-doc.sh`, commits exactly the document and the newest review report, only while the
+  document still hashes to the report's stamp, and checks that `HEAD:<document>` is the stamped blob.
+  `develop-task` and `develop-story` Step 2 call it on every path that proceeds to Step 3. Every
+  outcome is non-blocking (`committed`, `already-committed`, `stale-stamp`, `no-stamp`, `no-report`,
+  `no-doc`, `git-failed`, `commit-failed`, `unverified`); a hook refusal is reported, never bypassed.
+  A fresh-clone test reads base `reviewed-blob` with the commit and `review-commit` with unapproved
+  drift without it. The Step 2 block refuses an unsubstituted skill name in the script path as well
+  as in its two inputs, the engine runs no `jq` (its JSON and the work item id come from `node`, so a
+  missing or failing `jq` can neither silence the answer nor turn the commit subject into
+  `docs(work-item)`, and the values reach `node` on stdin, so a hook output past the 128 KB
+  argument limit arrives whole), and a relative path that starts with a dash, or one that a set `CDPATH` would
+  redirect, is read as the path it is. `develop-bug` is unchanged: no bug-mode
+  reader runs `criteria-drift.js`.
+- **`qa-fix` Step 4 guard looks inside nested gitlinks (task 316).** The gitlink look beneath a
+  changed directory judged one level: a gitlink inside a checked-out gitlink was never listed, so an
+  untracked file two levels down read clean and the directory above it was admitted. The look is
+  now a recursive helper (`look_gitlinks`) that applies the same questions to every gitlink it
+  finds, down to a literal cap of 8 gitlinks (`GL_CAP`); a chain longer than the cap is refused as
+  "could not look", never admitted. `git submodule foreach --recursive` was measured and rejected: it
+  visits registered submodules only. The nested listing is NUL-delimited too, so a nested gitlink at
+  a quoted path is judged. Scenarios and one mutant per clause hold it under bash and zsh.
+- **`/develop-next` pins every force-push lease to the SHA it checked (task 350).** The in-PR tick
+  block's `stale` arm and the merge-refusal block used a bare `--force-with-lease=<branch>`, which,
+  after a fetch, matches whatever origin holds: a push to the item branch made between the guard and
+  the force-push was overwritten. The tick block now reads `origin/<branch>` once into `LEASE` at its
+  divergence guard and pins its push to it; the refusal block pins its push to the refused tick
+  commit. Every recovery command a HALT prints names the same `--force-with-lease=<branch>:<sha>`, so
+  a command pasted after a fetch is refused rather than deleting someone else's commit. This is the
+  rule develop-batch has followed since task 336; the two orchestrators now state it the same way.
+
 ## [v0.75.1] - 2026-12-04
 
 ### Changed

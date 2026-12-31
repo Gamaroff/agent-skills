@@ -1,0 +1,72 @@
+schema: 2
+task: 'task.355.qa-fix-step4-guard-reports-a-failed-nul-listing'
+task_title: 'qa-fix Step 4 guard reports a failed NUL listing'
+gate: PASS
+status_reason: 'The refute pass found no hole in the cycle 1 fix: a partial record before a failure is now refused, and an output ending on a NUL leaves only a skipped empty record. One LOW finding remains: the parsed listing discards git stderr, so a failure gives no diagnostic.'
+reviewer: 'QA Engineer'
+head: '2443960c5bb5217fe08f561734b7e3a4b9c02d11'
+updated: '2026-12-07T08:41:41Z'
+
+top_issues:
+  - id: 'T355-QA-2'
+    severity: low
+    file: 'skills/qa-fix/SKILL.md'
+    finding: 'The removed proxy listing let git stderr through. The one listing left sends it to /dev/null, so a failed listing surfaces only as the boundary HALT ("a symlink or a nested repository"), with no git diagnostic: an operator cannot tell a retryable git failure from a real boundary. origin: code-review (CR-1, confidence high), mapped under code_review_blocking.'
+    suggested_action: 'Either let the parsed listing stderr through when it fails (without surfacing the broken-pipe noise of an early break), or give a could-not-look result its own HALT text naming the git failure.'
+    suggested_owner: dev
+    status: closed
+    resolution: carried to recommendations.future (route 2b)
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 79
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [1]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 36
+    escaped: 0
+    boundary: true
+    boundary_signals: ['refused', 'is refused']
+    boundary_reason: ''
+    notes: 'Probe engine, fence form (fence:skills/qa-fix/SKILL.md#Step 4: Validate), task 286 cases file, at head 2443960c5: 36 executed, 0 reproduced, 0 escaped, verdict engages. Run record beside this gate.'
+  performance:
+    status: PASS
+    notes: 'One git call fewer per changed directory than before the task.'
+  reliability:
+    status: PASS
+    notes: 'A failed parsed listing is refused at depths 1 and 2 and after a partial record. T355-QA-2 is a diagnostics gap, not a false clean.'
+  maintainability:
+    status: PASS
+    notes: 'A mutant for each clause, the leading NUL included. CR-2 (shim quoting) is advisory.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'T355-QA-2: the parsed listing sends git stderr to /dev/null, so a failed listing surfaces only as the boundary HALT with no git diagnostic.'
+      suggested_action: 'Either let the parsed listing stderr through when it fails (without surfacing the broken-pipe noise of an early break), or give a could-not-look result its own HALT text naming the git failure.'
+      refs: ['skills/qa-fix/SKILL.md']
+      remedy: unverified
+      carried_from: top_issues (route 2b, cycle 2)
+    - action: 'gitShim embeds `partial` as a printf format inside single quotes; a future value with a quote or % would write different bytes (CR-2, cleanup).'
+      refs: ['tests/qa-fix-step4-guard.test.js']
+      remedy: unverified
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []

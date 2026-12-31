@@ -1,0 +1,34 @@
+[
+  {
+    "argv": [
+      "--sink",
+      "filename",
+      "--entry",
+      "fence:skills/finalise/SKILL.md#Document kind — story, task, or bug",
+      "--slot",
+      "{the document path argument}",
+      "--bind",
+      "{--bug when the invocation carried it, else empty}=",
+      "--name",
+      "document-kind-without-bug-flag"
+    ],
+    "cases_file": "task.360.dod.1.security.cases.1.json",
+    "cases_sha256": "a51fafa87d4373bb6e3a43b3c181cdf035f874783534f5dbe3c9c6eb240f5c0d"
+  },
+  {
+    "argv": [
+      "--sink",
+      "filename",
+      "--entry",
+      "fence:skills/finalise/SKILL.md#Document kind — story, task, or bug",
+      "--slot",
+      "{the document path argument}",
+      "--bind",
+      "{--bug when the invocation carried it, else empty}=--bug",
+      "--name",
+      "document-kind-with-bug-flag"
+    ],
+    "cases_file": "task.360.dod.1.security.cases.2.json",
+    "cases_sha256": "2bf86dc420aaa47bede763dc4d30c25073f4e983ae9561cbd0a6eb5a32909024"
+  }
+]

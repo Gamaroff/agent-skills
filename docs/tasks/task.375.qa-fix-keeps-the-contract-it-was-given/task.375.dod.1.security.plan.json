@@ -1,0 +1,64 @@
+[
+  {
+    "argv": [
+      "--sink",
+      "markdown-structure",
+      "--entry",
+      "shell-argv:shared/resources/criterion-evidence-shape.sh",
+      "--argv",
+      "[\"--base\",\"HEAD\",\"{input}\"]",
+      "--fixture-setup",
+      "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.8.security.setup.sh",
+      "--name",
+      "criterion-evidence-shape"
+    ],
+    "cases_file": "task.375.dod.1.security.cases.1.json",
+    "cases_sha256": "0b4d5067b7f5ac8676dd50818e4727d5b8403df4bfcef5fd1a95f6b9ec59936e"
+  },
+  {
+    "argv": [
+      "--sink",
+      "markdown-structure",
+      "--entry",
+      "shell-argv:shared/resources/run-with-untracked-visible.sh",
+      "--argv",
+      "[\"{input}\",\"--\",\"true\"]",
+      "--fixture-setup",
+      "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.8.security.setup.sh",
+      "--name",
+      "untracked-wrapper-directory"
+    ],
+    "cases_file": "task.375.dod.1.security.cases.2.json",
+    "cases_sha256": "5fb9fbd5065008bcdf8bea8d05c39372fdb5748ba1f1010f1dcf22fb18af4abe"
+  },
+  {
+    "argv": [
+      "--sink",
+      "markdown-structure",
+      "--entry",
+      "shell-argv:shared/resources/run-with-untracked-visible.sh",
+      "--argv",
+      "[\"item\",\"{input}\",\"true\"]",
+      "--fixture-setup",
+      "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.8.security.setup.sh",
+      "--name",
+      "untracked-wrapper-separator"
+    ],
+    "cases_file": "task.375.dod.1.security.cases.3.json",
+    "cases_sha256": "3d3352853cfd6b6c38039352b054d5fadd644bd4e0a9403fe828f568de0385cf"
+  },
+  {
+    "argv": [
+      "--sink",
+      "filename",
+      "--entry",
+      "fence:skills/qa-fix/SKILL.md#Step 5a: Criterion evidence shape",
+      "--slot",
+      "{story-or-task-file}",
+      "--name",
+      "step-5a-placeholder-guard"
+    ],
+    "cases_file": "task.375.dod.1.security.cases.4.json",
+    "cases_sha256": "6bc9e4675b7e98a5922639d77310704cd6dd35de81a34f2fba5db5c5575696e5"
+  }
+]

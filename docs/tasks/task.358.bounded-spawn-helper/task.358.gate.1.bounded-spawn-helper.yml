@@ -1,0 +1,71 @@
+schema: 2
+task: 'task.358.bounded-spawn-helper'
+task_title: 'Bounded spawn helper for wrappers whose command is a variable'
+gate: PASS
+status_reason: 'All four phases are verified, all 11 success criteria pass, the § 8 mutations go red as named, and the fast gate is green (9,742 tests). One low finding (CR-1, reproduced by QA): the new scan accepts any call text containing maxBuffer, including an undefined or forwarded value.'
+reviewer: 'QA Engineer'
+head: '90fe4abfff28a2d0c4eb111f2b70edcfaa01c38c'
+updated: '2026-12-09T04:08:06Z'
+
+top_issues:
+  - id: 'T358-CR-1'
+    severity: low
+    file: 'shared/resources/tests/git-output-bounded.test.mjs'
+    finding: 'unboundedVariableSpawns accepts any call text containing the word maxBuffer, so spawnSync(cmd, args, { maxBuffer: undefined }) and { maxBuffer: opts.maxBuffer } pass the guard; Node reads an explicit undefined as no limit, the case bounded-spawn.js exists for (origin: code-review, reproduced by QA; reviewer confidence medium).'
+    suggested_action: 'Accept maxBuffer only with a value that bounds (a numeric expression or MAX_BUFFER), and add calibration cases flagging { maxBuffer: undefined } and { maxBuffer: opts.maxBuffer }.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 9742
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: [3]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary_signals: []
+    boundary_reason: ''
+    notes: 'boundary: false. Candidates read: withBound (fills an option and never refuses), and the guard predicates in git-output-bounded.test.mjs (a test-suite scanner over tracked source, not an input gate in shipped code; hostile inputs are its in-test calibration cases). No new input surface; the helper passes argv straight to spawnSync and execFileSync with no shell.'
+  performance:
+    status: PASS
+    notes: 'No runtime bound claimed. The guard reads about 520 tracked files once (about 60 ms in the suite).'
+  reliability:
+    status: PASS
+    notes: 'The helper keeps a caller maxBuffer and fills the bound otherwise; the 1 MiB ENOBUFS failure is now unreachable through the migrated wrappers.'
+  maintainability:
+    status: PASS
+    notes: 'The bound is defined once. Exemptions and allow-list entries carry reasons, and a test enforces them.'
+
+criteria_drift:
+  reason: drift
+  base: reviewed-blob
+  changed:
+    - id: '#5'
+      kind: reworded
+      approved: true
+    - id: '#6'
+      kind: reworded
+      approved: true
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'CR-2 (cleanup): the stdio "ignore" exemption matches anywhere in the call text, so a later object spread that restores piped stdout still counts as capturing nothing; accept it only when no spread follows.'
+      refs: ['shared/resources/tests/git-output-bounded.test.mjs']
+      remedy: unverified
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []

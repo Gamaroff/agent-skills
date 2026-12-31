@@ -29,7 +29,12 @@ const GIT_ENV = {
 };
 
 function git(cwd, ...args) {
-  const r = spawnSync("git", args, { cwd, env: GIT_ENV, encoding: "utf8" });
+  const r = spawnSync("git", args, {
+    maxBuffer: 256 * 1024 * 1024,
+    cwd,
+    env: GIT_ENV,
+    encoding: "utf8",
+  });
   assert.equal(r.status, 0, `git ${args.join(" ")}: ${r.stderr}`);
   return r.stdout.trim();
 }
@@ -129,8 +134,10 @@ for (const shell of SHELLS) {
     const c = clone(o, "c");
     // The premise: the source commit did not travel with the clone.
     assert.notEqual(
-      spawnSync("git", ["cat-file", "-e", `${o.head}^{commit}`], { cwd: c })
-        .status,
+      spawnSync("git", ["cat-file", "-e", `${o.head}^{commit}`], {
+        maxBuffer: 256 * 1024 * 1024,
+        cwd: c,
+      }).status,
       0,
     );
     const r = run(shell, c, [

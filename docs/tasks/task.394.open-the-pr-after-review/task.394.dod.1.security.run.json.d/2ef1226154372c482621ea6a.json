@@ -1,0 +1,43 @@
+{
+  "sink": null,
+  "entry": "shell-argv:shared/resources/push-held.sh",
+  "name": "push-held-halt-late",
+  "call_site": null,
+  "verdict": "engages",
+  "reason": "hostile-rejected-legitimate-accepted",
+  "executed": 10,
+  "passed": 10,
+  "reproduced": 0,
+  "overblocked": 0,
+  "declined": 0,
+  "declined_cases": [],
+  "escaped": 0,
+  "observation_limits": [
+    "effects-after-accept"
+  ],
+  "shells": [
+    "bash",
+    "zsh"
+  ],
+  "interpreter": null,
+  "fake_gh": null,
+  "argv": [
+    "--site",
+    "{input}"
+  ],
+  "args": null,
+  "refusal": null,
+  "input_shape": null,
+  "slot": null,
+  "binds": null,
+  "fixture_setup": "/home/gamaroff/Development/agent-skills/docs/tasks/task.394.open-the-pr-after-review/task.394.qa.1.security.setup.sh",
+  "fixture_copy": null,
+  "cases_source": {
+    "kind": "cases-file",
+    "path": "docs/tasks/task.394.open-the-pr-after-review/task.394.dod.1.security.cases.4.json",
+    "sha256": "535a464a560facb3ec6a4740f4e111c452104b49b29e715bce3578041f71f34b",
+    "count": 5
+  },
+  "reason_detail": null,
+  "ran_at": "2026-12-31T13:02:24.748Z"
+}

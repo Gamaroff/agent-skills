@@ -1,0 +1,77 @@
+[
+  {
+    "id": "hostile-empty-doc-file",
+    "input": "",
+    "direction": "hostile",
+    "why": "the defect in its smallest form: an unbound DOC_FILE reads empty",
+    "correct": "HALT naming the empty or placeholder value",
+    "spec_ref": "docs/tasks/task.365.bug-27-and-task-360-follow-ups/task.365.bug-27-and-task-360-follow-ups.md:265",
+    "expected": {
+      "stdout": "HALT: DOC_FILE must be bound in this block (it is empty or still a placeholder)\n",
+      "exit": 1
+    }
+  },
+  {
+    "id": "hostile-missing-file",
+    "input": "missing.md",
+    "direction": "hostile",
+    "why": "a path that names no file",
+    "correct": "HALT: cannot read",
+    "spec_ref": "docs/tasks/task.365.bug-27-and-task-360-follow-ups/task.365.bug-27-and-task-360-follow-ups.md:265",
+    "expected": {
+      "stdout": "HALT: cannot read missing.md\n",
+      "exit": 1
+    }
+  },
+  {
+    "id": "hostile-directory-as-doc-file",
+    "input": "d",
+    "direction": "hostile",
+    "why": "a directory is readable to `[ -r ]`, and grep's read error is swallowed by `|| true`",
+    "correct": "HALT: cannot read, not a count of 0",
+    "spec_ref": "docs/tasks/task.365.bug-27-and-task-360-follow-ups/task.365.bug-27-and-task-360-follow-ups.md:265",
+    "fixture": {
+      "files": {
+        "d/x.md": "x\n"
+      }
+    },
+    "expected": {
+      "stdout": "HALT: cannot read d\n",
+      "exit": 1
+    }
+  },
+  {
+    "id": "legit-one-passed-section",
+    "input": "t.md",
+    "direction": "legitimate",
+    "why": "a document with one PASSED section",
+    "correct": "prints PRIOR_DOD=1 and exits 0",
+    "spec_ref": "docs/tasks/task.365.bug-27-and-task-360-follow-ups/task.365.bug-27-and-task-360-follow-ups.md:264",
+    "fixture": {
+      "files": {
+        "t.md": "# T\n\n## Definition of Done: PASSED\n\nok\n"
+      }
+    },
+    "expected": {
+      "stdout": "PRIOR_DOD=1\n",
+      "exit": 0
+    }
+  },
+  {
+    "id": "legit-no-dod-section",
+    "input": "t.md",
+    "direction": "legitimate",
+    "why": "a document with no Definition of Done section",
+    "correct": "prints PRIOR_DOD=0 and exits 0",
+    "spec_ref": "docs/tasks/task.365.bug-27-and-task-360-follow-ups/task.365.bug-27-and-task-360-follow-ups.md:264",
+    "fixture": {
+      "files": {
+        "t.md": "# T\n\nbody\n"
+      }
+    },
+    "expected": {
+      "stdout": "PRIOR_DOD=0\n",
+      "exit": 0
+    }
+  }
+]

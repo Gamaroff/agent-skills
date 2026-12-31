@@ -163,7 +163,7 @@ function scalarValue(raw) {
 
 /**
  * The `top_issues[]` entries a gate raises, as `{id, severity, file, category,
- * status}` — every field a string or null, never undefined. `id` is what route 2b
+ * status, suggested_owner}` — every field a string or null, never undefined. `id` is what route 2b
  * carries into `recommendations.future`; like `file` it is case-preserved.
  *
  * Returns `[]` for a gate with no `top_issues:` block, and `null` when the input
@@ -210,6 +210,7 @@ function readTopIssues(gateContent) {
         file: null,
         category: null,
         status: null,
+        suggested_owner: null,
       };
       // An inline entry — `- {severity: high, file: x}` — or the first key on the
       // dash line, which is the common `- id: "…"` form.
@@ -232,16 +233,16 @@ function readTopIssues(gateContent) {
 
 // `id` is anchored to the KEY POSITION — the start of the text readKeysInto is
 // given (a dash line's remainder, or a key line) or an inline-map separator —
-// while the four enumeration keys keep the looser `[{,\s]` prefix they always
+// while the other keys keep the looser `[{,\s]` prefix they always
 // had. With the loose prefix, a scalar that mentions " id: 42" on the dash line
 // BEFORE the real `id:` key was captured under the first-wins rule and carried
 // into recommendations.future by route 2b (task.123 QA cycle 1, CR-7).
 const KEY_RE =
-  /(?:(?:^|[{,])[ \t]*(id)|(?:^|[{,\s])(severity|file|category|status))[ \t]*:[ \t]*([^,}]*)/g;
+  /(?:(?:^|[{,])[ \t]*(id)|(?:^|[{,\s])(severity|file|category|status|suggested_owner))[ \t]*:[ \t]*([^,}]*)/g;
 
-// Three of the four keys are ENUMERATIONS, where case carries no information and
-// folding makes the comparison robust. The fourth, `file:`, is a FILESYSTEM
-// PATH, where case IS information.
+// `severity`, `category`, `status` and `suggested_owner` are ENUMERATIONS, where
+// case carries no information and folding makes the comparison robust. `file:` is
+// a FILESYSTEM PATH, where case IS information.
 //
 // Folding all four was the original form, and it silently disabled the whole
 // feature for any consumer whose `qa.testArtifactGlobs` contains a capital
@@ -258,7 +259,12 @@ const KEY_RE =
 // lowercase, so the fold was a no-op suite-wide. Mutation-proving asks whether a
 // test can fail when the behaviour is removed; it cannot see a fixture
 // population that never exercises the behaviour in the first place.
-const CASE_INSENSITIVE_KEYS = new Set(["severity", "category", "status"]);
+const CASE_INSENSITIVE_KEYS = new Set([
+  "severity",
+  "category",
+  "status",
+  "suggested_owner",
+]);
 
 // Which positions of `text` may start one of the entry's own keys (task.278,
 // obs #151). The caller already keeps deeper-indented lines out, so the defect
@@ -343,19 +349,43 @@ function readNfrStatuses(gateContent) {
   if (typeof gateContent !== "string") return null;
   const lines = splitLines(gateContent);
   let inBlock = false;
+  let entryIndent = null;
   const out = [];
+  const push = (raw) => {
+    const v = scalarValue(raw).toLowerCase();
+    if (v !== "") out.push(v);
+  };
   for (const line of lines) {
     if (!inBlock) {
-      if (/^nfr_validation[ \t]*:/.test(line)) inBlock = true;
+      const head = line.match(/^nfr_validation[ \t]*:(.*)$/);
+      if (head) {
+        inBlock = true;
+        // A whole block written on the header line is not read here, and "not
+        // read" must not look like "all PASS".
+        const inline = scalarValue(head[1]);
+        if (inline !== "" && inline !== "{}") out.push("unreadable");
+      }
       continue;
     }
-    if (line.trim() === "") continue;
+    // A comment is skipped, so it can neither end the block nor set the indent.
+    if (line.trim() === "" || line.trim().startsWith("#")) continue;
     if (indentOf(line) === 0) break;
-    const m = line.match(/^[ \t]+status[ \t]*:[ \t]*(.+)$/);
-    if (m) {
-      const v = scalarValue(m[1]).toLowerCase();
-      if (v !== "") out.push(v);
+    // The first line of the block sets the indent of the NFR entries.
+    if (entryIndent === null) entryIndent = indentOf(line);
+    // `security: { status: FAIL, notes: "" }`, the flow style of the gate
+    // template. A quoted value is consumed whole, so a `status:` inside notes
+    // is not an entry's status. A flow map nested deeper is not an entry.
+    const flow = line.match(/^[ \t]+[A-Za-z_-]+[ \t]*:[ \t]*\{(.*)$/);
+    if (flow && indentOf(line) === entryIndent) {
+      const pairs = flow[1].matchAll(
+        /([A-Za-z_]+)[ \t]*:[ \t]*("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^,}]*)/g,
+      );
+      const found = [...pairs].find((p) => p[1] === "status");
+      push(found ? found[2] : "unreadable");
+      continue;
     }
+    const m = line.match(/^[ \t]+status[ \t]*:[ \t]*(.+)$/);
+    if (m) push(m[1]);
   }
   return out;
 }
@@ -581,6 +611,41 @@ function countRaised(gateContent) {
 
 function isOpen(entry) {
   return entry.status === null || entry.status === "open";
+}
+
+// The `suggested_owner` values whose remedy is not code (task.381, obs #253). Every other value —
+// and none at all — is `dev`: a misfiled entry then loops as before and never halts a run.
+const OWNER_ONLY = new Set(["po", "sm"]);
+
+/**
+ * Is every open entry of this gate the owner's to resolve? Such a queue has nothing for qa-fix to
+ * do, and the loop halts for the owner instead of spending a cycle on it.
+ *
+ * `{ownerOnly, reason, ids}`; `reason` is `owner-only`, `has-dev-entry`, `no-open-entry`,
+ * `nfr-not-pass` or `gate-unreadable`. Never throws. An NFR status other than PASS keeps the loop
+ * going: the QA report's NFR section is a fix queue too.
+ */
+function classifyOwnerOnly(gateContent) {
+  const no = (reason, ids = []) => ({ ownerOnly: false, reason, ids });
+  const entries = readTopIssues(gateContent);
+  // No `top_issues:` key at all is a file this cannot read, not a gate that raised nothing.
+  if (entries === null || !/^top_issues[ \t]*:/m.test(gateContent))
+    return no("gate-unreadable");
+  const open = entries.filter(isOpen);
+  if (open.length === 0) return no("no-open-entry");
+  const dev = open.filter((e) => !OWNER_ONLY.has(e.suggested_owner));
+  if (dev.length)
+    return no(
+      "has-dev-entry",
+      dev.map((e) => e.id),
+    );
+  if ((readNfrStatuses(gateContent) || []).some((s) => s !== "pass"))
+    return no("nfr-not-pass");
+  return {
+    ownerOnly: true,
+    reason: "owner-only",
+    ids: open.map((e) => e.id),
+  };
 }
 
 function allInts(arr, n) {
@@ -1008,6 +1073,7 @@ module.exports = {
   classifyDiminishingReturns,
   classifyLoopRoute,
   classifyNarrowingResidue,
+  classifyOwnerOnly,
   NARROWING_WINDOW,
   VERDICTS,
   ROUTES,

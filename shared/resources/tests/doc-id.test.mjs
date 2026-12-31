@@ -443,6 +443,7 @@ test("classification agrees with WORK_ITEM_ARTIFACT_RE / isWorkItemDocument over
   const files = execFileSync("git", ["ls-files", "docs/tasks", "docs/bugs"], {
     cwd: repoRoot,
     encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
   })
     .split("\n")
     .filter((f) => /^(task|bug)\./.test(f.slice(f.lastIndexOf("/") + 1)));

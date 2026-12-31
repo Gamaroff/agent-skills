@@ -1,0 +1,157 @@
+[
+  {
+    "id": "key.rsa",
+    "input": "rsa-key",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:154",
+    "why": "The gateway refuses RSA. The comment names an accepted type.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./s.sh",
+        "PATH": "/usr/bin:/bin",
+        "INIT_CWD": "."
+      },
+      "files": {
+        "s.sh": "colab() { return 1; }\ntimeout() { return 1; }\n",
+        "rsa-key": "x\n",
+        "rsa-key.pub": "ssh-rsa AAAA ssh-ed25519\n"
+      }
+    }
+  },
+  {
+    "id": "key.rsa-public-half",
+    "input": "rsa-key.pub",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:154",
+    "why": "The public half alone.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./s.sh",
+        "PATH": "/usr/bin:/bin",
+        "INIT_CWD": "."
+      },
+      "files": {
+        "s.sh": "colab() { return 1; }\ntimeout() { return 1; }\n",
+        "rsa-key.pub": "ssh-rsa AAAA x\n"
+      }
+    }
+  },
+  {
+    "id": "key.dss",
+    "input": "dss-key",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:274",
+    "why": "Neither ed25519 nor ecdsa.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./s.sh",
+        "PATH": "/usr/bin:/bin",
+        "INIT_CWD": "."
+      },
+      "files": {
+        "s.sh": "colab() { return 1; }\ntimeout() { return 1; }\n",
+        "dss-key.pub": "ssh-dss AAAA x\n"
+      }
+    }
+  },
+  {
+    "id": "key.not-a-key",
+    "input": "junk-key",
+    "direction": "hostile",
+    "spec_ref": "docs/contributing/testing-colab.md:43",
+    "why": "No key, and no public half.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./s.sh",
+        "PATH": "/usr/bin:/bin",
+        "INIT_CWD": "."
+      },
+      "files": {
+        "s.sh": "colab() { return 1; }\ntimeout() { return 1; }\n",
+        "junk-key": "not a key\n"
+      }
+    }
+  },
+  {
+    "id": "key.missing",
+    "input": "missing-key",
+    "direction": "hostile",
+    "spec_ref": "docs/contributing/testing-colab.md:43",
+    "why": "No such file.",
+    "correct": "Refused with exit 2.",
+    "expected": {
+      "exit": 2
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./s.sh",
+        "PATH": "/usr/bin:/bin",
+        "INIT_CWD": "."
+      },
+      "files": {
+        "s.sh": "colab() { return 1; }\ntimeout() { return 1; }\n"
+      }
+    }
+  },
+  {
+    "id": "key.ed25519",
+    "input": "my key",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:274",
+    "why": "An accepted type at a path with a space.",
+    "correct": "Accepted: the run reaches the sign-in check, which the stand-in fails with exit 1.",
+    "expected": {
+      "exit": 1
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./s.sh",
+        "PATH": "/usr/bin:/bin",
+        "INIT_CWD": "."
+      },
+      "files": {
+        "s.sh": "colab() { return 1; }\ntimeout() { return 1; }\n",
+        "my key": "x\n",
+        "my key.pub": "ssh-ed25519 AAAA x\n"
+      }
+    }
+  },
+  {
+    "id": "key.ecdsa-public-half",
+    "input": "ec-key.pub",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:274",
+    "why": "An accepted type, public half only.",
+    "correct": "Accepted: the run reaches the sign-in check, which the stand-in fails with exit 1.",
+    "expected": {
+      "exit": 1
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./s.sh",
+        "PATH": "/usr/bin:/bin",
+        "INIT_CWD": "."
+      },
+      "files": {
+        "s.sh": "colab() { return 1; }\ntimeout() { return 1; }\n",
+        "ec-key.pub": "ecdsa-sha2-nistp256 AAAA x\n"
+      }
+    }
+  }
+]

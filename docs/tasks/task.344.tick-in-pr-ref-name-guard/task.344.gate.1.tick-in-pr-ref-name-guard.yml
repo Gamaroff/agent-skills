@@ -1,0 +1,61 @@
+schema: 2
+task: 'task.344.tick-in-pr-ref-name-guard'
+task_title: 'tick-in-pr refuses a --base or --branch that is not a branch name'
+gate: PASS
+status_reason: 'Both phases delivered; the guard refuses every hostile value before any git call and each of the three task mutations turns the task.344 test red. One advisory code-review finding (the deliberate isRefName narrowing refuses some git-valid names) is the task''s stated design and is routed to future.'
+reviewer: 'QA Engineer'
+head: '25f86e5aa6d1ff7988fe3ce3859be281d740bf42'
+updated: '2026-12-04T16:00:46Z'
+
+top_issues: []
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 147
+  phases_verified: 2/2
+  trace:
+    phases_covered: [1, 2]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 26
+    escaped: 0
+    boundary: true
+    boundary_signals: []
+    notes: 'parseArgs guard (isRefName) probed with the git-name corpus (26 executed, 0 escaped; run record task.344.qa.1.security.run.json). The corpus models repository file-path classifiers, not ref names: its 2 hostile accepts (skills-config.yaml-shaped names) are valid branch names, and its 8 legitimate rejects are the documented narrowing to [A-Za-z0-9._/-]. Ref-name hostility is held by the committed task.344 test (7 values x 3 call sites, no ref written).'
+  performance:
+    status: PASS
+    notes: 'Pure string check in parseArgs; no added git process (tick-in-pr.js:521-526).'
+  reliability:
+    status: PASS
+    notes: 'Refusal is usage (exit 2) before makeExec; existing route/probe/needs-rebase/refusal suites unchanged (28/37/23 pass).'
+  maintainability:
+    status: PASS
+    notes: 'Reuses the repository''s one branch-name rule; bundle:check clean; validate develop-next and develop-batch exit 0.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'probe --branch on a git-valid name outside [A-Za-z0-9._/-] (e.g. fix/a+b) answers usage, which develop-next/develop-batch report as a caller error; consider a refusal reason of its own or a CHANGELOG line naming the character set (CR-1, advisory, by design per task section 3).'
+      refs: ['shared/resources/tick-in-pr.js']
+      remedy: unverified
+    - action: 'The security-input corpus has no sink for git ref names; git-name models repository file paths. A ref-name sink would let ref guards be probed measured against the right model.'
+      refs: ['shared/resources/security-input-corpus.mjs']
+      remedy: unverified
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []

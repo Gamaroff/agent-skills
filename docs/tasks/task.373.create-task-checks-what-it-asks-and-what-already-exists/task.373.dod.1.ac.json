@@ -1,0 +1,396 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "3db227c131e3a42df86138564c11bc22d1cd637e",
+  "dirty_paths": [
+    "docs/tasks/task.373.create-task-checks-what-it-asks-and-what-already-exists/task.373.bug.1.seed-step-ignores-the-destination-task.md",
+    "docs/tasks/task.373.create-task-checks-what-it-asks-and-what-already-exists/task.373.bug.2.new-writes-are-outside-allowed-writes.md",
+    "docs/tasks/task.373.create-task-checks-what-it-asks-and-what-already-exists/task.373.bug.3.inline-restatements-still-scan-the-whole-body.md",
+    "docs/tasks/task.373.create-task-checks-what-it-asks-and-what-already-exists/task.373.bug.4.seed-step-fills-the-id-slot-with-every-entry.md",
+    "docs/tasks/task.373.create-task-checks-what-it-asks-and-what-already-exists/task.373.bug.5.amend-choice-has-no-route.md",
+    "docs/tasks/task.373.create-task-checks-what-it-asks-and-what-already-exists/task.373.bug.6.concealment-rule-conflicts-with-the-gate-mapping.md",
+    "docs/tasks/task.373.create-task-checks-what-it-asks-and-what-already-exists/task.373.bug.7.ordering-note-is-outside-allowed-writes.md",
+    "docs/tasks/task.373.create-task-checks-what-it-asks-and-what-already-exists/task.373.create-task-checks-what-it-asks-and-what-already-exists.md",
+    "docs/tasks/task.373.create-task-checks-what-it-asks-and-what-already-exists/task.373.implementation.1.create-task-checks-what-it-asks-and-what-already-exists-initial-run.md",
+    "docs/tasks/task.373.create-task-checks-what-it-asks-and-what-already-exists/task.373.pr-review.1.create-task-checks-what-it-asks-and-what-already-exists.md"
+  ],
+  "document": "docs/tasks/task.373.create-task-checks-what-it-asks-and-what-already-exists/task.373.create-task-checks-what-it-asks-and-what-already-exists.md",
+  "result": {
+    "bytes": 13110,
+    "sha256": "3f1460b08f7e78cb2745f34f8d2d6b71ff91457c4d31f504abd59bbc3bd219c9",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 15,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "2823ec6a40dc43281483458735f47dd4fed6cc54d065aa956035444e7aa07c48",
+      "status": "PASS",
+      "description": "planSeedRuns returns one disjoint run per task and refuses partition defects",
+      "code_citation": "skills/create-task/scripts/lib.js:485",
+      "test_citation": "skills/create-task/tests/from-observation.test.js:124",
+      "members": [
+        {
+          "member": "one run per task with disjoint ids",
+          "evidence": "skills/create-task/tests/from-observation.test.js:108",
+          "status": "PASS"
+        },
+        {
+          "member": "id that no group carries",
+          "evidence": "skills/create-task/tests/from-observation.test.js:128",
+          "status": "PASS"
+        },
+        {
+          "member": "id in two groups",
+          "evidence": "skills/create-task/tests/from-observation.test.js:129",
+          "status": "PASS"
+        },
+        {
+          "member": "group id that was not selected",
+          "evidence": "skills/create-task/tests/from-observation.test.js:134",
+          "status": "PASS"
+        },
+        {
+          "member": "repeated taskId",
+          "evidence": "skills/create-task/tests/from-observation.test.js:135",
+          "status": "PASS"
+        },
+        {
+          "member": "non-integer taskId",
+          "evidence": "skills/create-task/tests/from-observation.test.js:136",
+          "status": "PASS"
+        },
+        {
+          "member": "empty group",
+          "evidence": "skills/create-task/tests/from-observation.test.js:138",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Lane: test.yml runs npm test on every pull_request, and test:suite globs skills/create-task/tests/*.test.js."
+    },
+    {
+      "id": "#2",
+      "text_hash": "be613c4d3bee7086d0e7de394b1c826695d489cd193ffb8c83eeff3a5449f216",
+      "status": "PASS",
+      "description": "Two new SKILL.md bash blocks read a file and are run by tests",
+      "code_citation": "skills/create-task/SKILL.md:198",
+      "test_citation": "skills/create-task/tests/overlapping-tasks.test.js:151",
+      "members": [
+        {
+          "member": "duplicate check block (section 1)",
+          "evidence": "skills/create-task/tests/overlapping-tasks.test.js:151",
+          "status": "PASS"
+        },
+        {
+          "member": "seed split block (section 1.1)",
+          "evidence": "skills/create-task/tests/overlapping-tasks.test.js:179",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The seed split block reads its file at SKILL.md:287."
+    },
+    {
+      "id": "#3",
+      "text_hash": "97153f8164b98def8677eb0aa2c18d0f45bd647681336fc1f692b83db7b22113",
+      "status": "PASS",
+      "description": "Two seed block runs park vectors naming only their own task",
+      "code_citation": "skills/create-task/SKILL.md:299",
+      "test_citation": "skills/create-task/tests/seed-step-block.test.js:180",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The park condition naming the task id is built at skills/create-task/scripts/lib.js:445."
+    },
+    {
+      "id": "#4",
+      "text_hash": "146e0790ea6921b819076352bb703443a5b18b766618bd674f51700476c8289f",
+      "status": "PASS",
+      "description": "Restated has_integration ignores template text; authored webhook scores true",
+      "code_citation": "shared/resources/effort-estimation-rubric.md:31",
+      "test_citation": "tests/effort-rubric-template-signal.test.js:86",
+      "members": [
+        {
+          "member": "empty task template scores false",
+          "evidence": "tests/effort-rubric-template-signal.test.js:86",
+          "status": "PASS"
+        },
+        {
+          "member": "story template fixed text scores false",
+          "evidence": "tests/effort-rubric-template-signal.test.js:86",
+          "status": "PASS"
+        },
+        {
+          "member": "tasks 321, 322 and 323 score false",
+          "evidence": "tests/effort-rubric-template-signal.test.js:108",
+          "status": "PASS"
+        },
+        {
+          "member": "body with webhook in a sentence scores true",
+          "evidence": "tests/effort-rubric-template-signal.test.js:136",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The rubric is prose an agent applies, so the test implements the rule itself; the task states this as a risk. Lane: test:suite globs tests/*.test.js."
+    },
+    {
+      "id": "#5",
+      "text_hash": "2b79b176f3093f7073fa9c23890983a977cf532f0267d674dc0176241e921dc0",
+      "status": "PASS",
+      "description": "findOverlappingTasks lists open matches and never terminal ones",
+      "code_citation": "skills/create-task/scripts/lib.js:564",
+      "test_citation": "skills/create-task/tests/overlapping-tasks.test.js:84",
+      "members": [
+        {
+          "member": "matched by description",
+          "evidence": "skills/create-task/tests/overlapping-tasks.test.js:84",
+          "status": "PASS"
+        },
+        {
+          "member": "matched by registry title",
+          "evidence": "skills/create-task/tests/overlapping-tasks.test.js:84",
+          "status": "PASS"
+        },
+        {
+          "member": "document with no registry row",
+          "evidence": "skills/create-task/tests/overlapping-tasks.test.js:84",
+          "status": "PASS"
+        },
+        {
+          "member": "accepted never listed",
+          "evidence": "skills/create-task/tests/overlapping-tasks.test.js:84",
+          "status": "PASS"
+        },
+        {
+          "member": "cancelled never listed",
+          "evidence": "skills/create-task/tests/overlapping-tasks.test.js:84",
+          "status": "PASS"
+        },
+        {
+          "member": "superseded never listed",
+          "evidence": "skills/create-task/tests/overlapping-tasks.test.js:84",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": null
+    },
+    {
+      "id": "#6",
+      "text_hash": "cc827d03fb19ef5a44c39687e4f2669a91d9ce76f8dff4818f36f964fb643e8e",
+      "status": "PASS",
+      "description": "Section 5 recorded-answer step precedes registry row, accepts reported rubric value",
+      "code_citation": "skills/create-task/SKILL.md:910",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Section 5 step 0 says both answers are recorded before the registry row, and lists the rubric value written and reported under --from-observation as accepted. Line 239 places the row in Step 5."
+    },
+    {
+      "id": "#7",
+      "text_hash": "e71648013041d7477591d73f3b709fc80050e76c6a5e903e630d76e92a0371cc",
+      "status": "PASS",
+      "description": "Third-copy Critical item in 3.5; threat question in 1 and 1.1",
+      "code_citation": "skills/create-task/SKILL.md:663",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [
+        {
+          "member": "3.5 third-copy Critical item",
+          "evidence": "skills/create-task/SKILL.md:663",
+          "status": "PASS"
+        },
+        {
+          "member": "section 1 threat question",
+          "evidence": "skills/create-task/SKILL.md:176",
+          "status": "PASS"
+        },
+        {
+          "member": "section 1.1 step 4 threat question",
+          "evidence": "skills/create-task/SKILL.md:357",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Line 663 sits under the Critical heading of 3.5; line 176 asks which threat a static guard answers; line 357 is inside step 4 of 1.1 and asks the same."
+    },
+    {
+      "id": "#8",
+      "text_hash": "57e77278e28966b1c7d4a8f6919053c6c6b35ef09917f76e0d207f24aa42e4de",
+      "status": "PASS",
+      "description": "qa-task Step 9 records concealment findings as limits, not bugs",
+      "code_citation": "skills/qa-task/SKILL.md:1276",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The paragraph inside Step 9 says such a finding goes under Recommendations as a limit, gets no bug file and does not count toward the gate verdict. The gate mapping earlier in the file states that this rule takes precedence."
+    },
+    {
+      "id": "#9",
+      "text_hash": "0a1ecd1e7598fd589b9f47ee8f12df18fc916750c699f854ac9d68c2d6c63f71",
+      "status": "PASS",
+      "description": "findOverlappingTasks over full tree finishes under 2 s",
+      "code_citation": "docs/tasks/task.373.create-task-checks-what-it-asks-and-what-already-exists/task.373.qa.4.create-task-checks-what-it-asks-and-what-already-exists.md:78",
+      "test_citation": "NOT_APPLICABLE: measured criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Bound 2 s. Median 0.109 s over five runs, each with uptime recorded, using the criterion's time command node -e call to findOverlappingTasks. Measured on 928e5638b, tree-equivalent to head (finalise-delta docs-only, exit 0)."
+    },
+    {
+      "id": "#10",
+      "text_hash": "f6cdb34088e9bfab96151ed357c0bc1c2de8e4bd2d14a31b16f2d1045749790e",
+      "status": "PASS",
+      "description": "No new dependency added to package.json",
+      "code_citation": "package.json:77",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "package.json is not in the PR names list and its diff from base to head is empty, so the dependency block is unchanged."
+    },
+    {
+      "id": "#11",
+      "text_hash": "d35c41c76b82db415188f58fb775dce27456700a2348c8ada7889719364724f8",
+      "status": "PASS",
+      "description": "test:remote passes; Mutation Proof names red test for each mutation",
+      "code_citation": "docs/tasks/task.373.create-task-checks-what-it-asks-and-what-already-exists/task.373.qa.4.create-task-checks-what-it-asks-and-what-already-exists.md:107",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "planSeedRuns accepts an id in two groups",
+          "evidence": "docs/tasks/task.373.create-task-checks-what-it-asks-and-what-already-exists/task.373.qa.4.create-task-checks-what-it-asks-and-what-already-exists.md:113",
+          "status": "PASS"
+        },
+        {
+          "member": "status filter dropped in findOverlappingTasks",
+          "evidence": "docs/tasks/task.373.create-task-checks-what-it-asks-and-what-already-exists/task.373.qa.4.create-task-checks-what-it-asks-and-what-already-exists.md:115",
+          "status": "PASS"
+        },
+        {
+          "member": "only the registry read in findOverlappingTasks",
+          "evidence": "docs/tasks/task.373.create-task-checks-what-it-asks-and-what-already-exists/task.373.qa.4.create-task-checks-what-it-asks-and-what-already-exists.md:117",
+          "status": "PASS"
+        },
+        {
+          "member": "template-verbatim clause removed from the test's rule",
+          "evidence": "docs/tasks/task.373.create-task-checks-what-it-asks-and-what-already-exists/task.373.qa.4.create-task-checks-what-it-asks-and-what-already-exists.md:119",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Suite record at qa.4:90-104: 10013 tests, 10010 pass, 0 fail, 3 skipped, TEST_EXIT=0. Measured on 928e5638b, tree-equivalent to head. lib.js and the rubric are unchanged since the mutation runs."
+    },
+    {
+      "id": "#12",
+      "text_hash": "1fdb87966152da9e458179910187b106abc2e71d4f958ce99f2703ed167c418a",
+      "status": "PASS",
+      "description": "bundle:check passes with four regenerated rubric copies committed",
+      "code_citation": "skills/create-task/references/effort-estimation-rubric.md:32",
+      "test_citation": ".github/workflows/validate.yml:128",
+      "members": [
+        {
+          "member": "skills/create-story/references/effort-estimation-rubric.md",
+          "evidence": ".github/workflows/validate.yml:128",
+          "status": "PASS"
+        },
+        {
+          "member": "skills/create-task/references/effort-estimation-rubric.md",
+          "evidence": ".github/workflows/validate.yml:128",
+          "status": "PASS"
+        },
+        {
+          "member": "skills/review-story/references/effort-estimation-rubric.md",
+          "evidence": ".github/workflows/validate.yml:128",
+          "status": "PASS"
+        },
+        {
+          "member": "skills/review-task/references/effort-estimation-rubric.md",
+          "evidence": ".github/workflows/validate.yml:128",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Each committed copy differs from the source only by the generated banner. qa.4:57 records 130 skills checked, 0 problems. The workflow triggers on skills/** and shared/resources/**."
+    },
+    {
+      "id": "#13",
+      "text_hash": "1b0d956b95b5991934ebd31d1f459179ce2e30997ce41beda65c46bef3c2cfc0",
+      "status": "PASS",
+      "description": "validate passes for create-task and qa-task",
+      "code_citation": "skills/create-task/SKILL.md:1",
+      "test_citation": ".github/workflows/validate.yml:67",
+      "members": [
+        {
+          "member": "skills/create-task/",
+          "evidence": ".github/workflows/validate.yml:67",
+          "status": "PASS"
+        },
+        {
+          "member": "skills/qa-task/",
+          "evidence": ".github/workflows/validate.yml:67",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The per-PR step runs quick_validate.py on every skill directory. qa.4:58 records both passing."
+    },
+    {
+      "id": "#14",
+      "text_hash": "373544103c530c3b13e76f43a90e7b39daa1d7421880d116fbde62ec6b99bf70",
+      "status": "PASS",
+      "description": "CHANGELOG.md names the six observations",
+      "code_citation": "CHANGELOG.md:9",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [
+        {
+          "member": "obs #180",
+          "evidence": "CHANGELOG.md:19",
+          "status": "PASS"
+        },
+        {
+          "member": "obs #181",
+          "evidence": "CHANGELOG.md:15",
+          "status": "PASS"
+        },
+        {
+          "member": "obs #204",
+          "evidence": "CHANGELOG.md:16",
+          "status": "PASS"
+        },
+        {
+          "member": "obs #215",
+          "evidence": "CHANGELOG.md:18",
+          "status": "PASS"
+        },
+        {
+          "member": "obs #219",
+          "evidence": "CHANGELOG.md:14",
+          "status": "PASS"
+        },
+        {
+          "member": "obs #241",
+          "evidence": "CHANGELOG.md:11",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The task 373 entry under Added cites all six observations by number."
+    },
+    {
+      "id": "#15",
+      "text_hash": "266a78638e5732ef40f71a48d5ffdf7810cf4bc8576eecf22c43ef6eca440d5f",
+      "status": "PASS",
+      "description": "PR changes no estimated_effort_hours line in other tasks' documents",
+      "code_citation": "docs/tasks/task.373.create-task-checks-what-it-asks-and-what-already-exists/task.373.qa.4.create-task-checks-what-it-asks-and-what-already-exists.md:87",
+      "test_citation": "NOT_APPLICABLE: measured criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Bound 0, recorded value 0, from the git diff and grep -c command at qa.4:80-88. The same diff from f1a7608df920 to 3db227c131e3 also printed 0 in this check."
+    }
+  ],
+  "advisories": []
+}

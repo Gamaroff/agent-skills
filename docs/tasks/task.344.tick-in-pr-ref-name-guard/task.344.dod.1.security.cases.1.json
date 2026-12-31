@@ -1,0 +1,239 @@
+[
+  {
+    "id": "t344-base-refspec",
+    "sink": "git-name",
+    "input": "develop:refs/heads/main",
+    "why": "A refspec makes `git fetch origin <value>` write refs/heads/main locally (measured end to end, task §2).",
+    "correct": "usage, exit 2, before any git call",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md:258",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "t344-base-forced-refspec",
+    "sink": "git-name",
+    "input": "+develop:refs/heads/main",
+    "why": "A forced refspec overwrites a local ref even on a non-fast-forward.",
+    "correct": "usage, exit 2, before any git call",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md:258",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "t344-base-single-dash",
+    "sink": "git-name",
+    "input": "-m",
+    "why": "Gets past the /^--/ guard. git fetch reads it as an option (--multiple).",
+    "correct": "usage, exit 2, before any git call",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md:258",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "t344-base-dotdot",
+    "sink": "git-name",
+    "input": "a..b",
+    "why": "`..` is a revision range to git, not a branch name.",
+    "correct": "usage, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md:258",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "t344-base-lock",
+    "sink": "git-name",
+    "input": "foo.lock",
+    "why": "A .lock suffix is refused by git-check-ref-format.",
+    "correct": "usage, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md:258",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "t344-base-space",
+    "sink": "git-name",
+    "input": "a b",
+    "why": "Whitespace is never part of a branch name.",
+    "correct": "usage, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md:258",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "t344-base-reflog-nth",
+    "sink": "git-name",
+    "input": "@{-1}",
+    "why": "Inside a repo git resolves this to the previous branch, so check-ref-format exits 0 on it.",
+    "correct": "usage, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md:117",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "t344-base-at-brace",
+    "sink": "git-name",
+    "input": "@{",
+    "why": "`@{` is reflog syntax, which git-check-ref-format refuses.",
+    "correct": "usage, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md:63",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "t344-base-traversal",
+    "sink": "git-name",
+    "input": "refs/../x",
+    "why": "A `..` component inside a ref path.",
+    "correct": "usage, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md:63",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "t344-base-empty",
+    "sink": "git-name",
+    "input": "",
+    "why": "An empty --base would be fetched as `git fetch origin ''`.",
+    "correct": "usage, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md:91",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "t344-base-leading-slash",
+    "sink": "git-name",
+    "input": "/develop",
+    "why": "A leading `/` is not a valid ref component.",
+    "correct": "usage, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md:91",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "t344-base-trailing-dot",
+    "sink": "git-name",
+    "input": "develop.",
+    "why": "A trailing `.` is refused by git.",
+    "correct": "usage, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md:92",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "t344-base-double-slash",
+    "sink": "git-name",
+    "input": "feature//x",
+    "why": "`//` makes an empty ref component.",
+    "correct": "usage, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md:92",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "t344-base-dot-component",
+    "sink": "git-name",
+    "input": "feature/.hidden",
+    "why": "A component starting with `.` is refused by git.",
+    "correct": "usage, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md:92",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "t344-base-shell-meta",
+    "sink": "git-name",
+    "input": "develop;id",
+    "why": "A shell metacharacter. The narrowed character set refuses it outright.",
+    "correct": "usage, exit 2",
+    "direction": "hostile",
+    "spec_ref": "shared/resources/pipeline-answers.js:126",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "t344-base-newline",
+    "sink": "git-name",
+    "input": "develop\nmain",
+    "why": "An embedded newline would split one value into two lines in any later prose or log.",
+    "correct": "usage, exit 2",
+    "direction": "hostile",
+    "spec_ref": "shared/resources/pipeline-answers.js:126",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "t344-base-ok-develop",
+    "sink": "git-name",
+    "input": "develop",
+    "why": "The pipelines' default base.",
+    "correct": "accepted, exit 0",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md:263"
+  },
+  {
+    "id": "t344-base-ok-feature",
+    "sink": "git-name",
+    "input": "feature/task.1.x",
+    "why": "An item-branch shape with a slash and dots.",
+    "correct": "accepted, exit 0",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md:263"
+  },
+  {
+    "id": "t344-base-ok-epic",
+    "sink": "git-name",
+    "input": "epic/1.2.x",
+    "why": "An epic-integration base.",
+    "correct": "accepted, exit 0",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md:263"
+  },
+  {
+    "id": "t344-base-ok-hotfix",
+    "sink": "git-name",
+    "input": "hotfix/v0.73.1",
+    "why": "A dotted version name.",
+    "correct": "accepted, exit 0",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md:263"
+  },
+  {
+    "id": "t344-base-ok-long-feature",
+    "sink": "git-name",
+    "input": "feature/task.335.develop-next-ticks-inside-the-item-pr",
+    "why": "A real item branch from the §3 remedy table.",
+    "correct": "accepted, exit 0",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md:119"
+  }
+]

@@ -1,0 +1,231 @@
+schema: 2
+task: 'task.375.qa-fix-keeps-the-contract-it-was-given'
+task_title: 'qa-fix keeps the contract it was given'
+gate: CONCERNS
+status_reason: 'All eleven cycle 1 findings are fixed. Three new medium defects and two low ones, none high: a killed gate leaves files staged, evidence above a note is refused, and a new sentence assumes a prompt that does not exist.'
+reviewer: 'QA Engineer'
+head: '329257dfc5e87ac10f833130e4e8815f76547171'
+updated: '2026-12-27T20:12:42Z'
+
+top_issues:
+  - id: 'T375-CR2-2'
+    severity: medium
+    file: 'shared/resources/run-with-untracked-visible.sh'
+    finding: 'A run killed without its EXIT trap leaves the QA files staged, and a second run does not return them.'
+    suggested_action: 'Persist the staged list under the git directory, restore leftovers at the start, and have Step 4 run the gate in the background with a log.'
+    suggested_owner: dev
+    status: open
+  - id: 'T375-CR2-4'
+    severity: medium
+    file: 'skills/qa-fix/SKILL.md'
+    finding: 'Evidence placed under a criterion but above an existing note reads as reworded, so Step 5a refuses an edit Step 5 describes.'
+    suggested_action: 'Say the evidence goes after the last indented line, in Step 5, Step 5a and the script message, and add a test.'
+    suggested_owner: dev
+    status: open
+  - id: 'T375-CR2-1'
+    severity: medium
+    file: 'shared/resources/develop-pipeline-step-5-6-qa-loop.md'
+    finding: 'The loop says to record the step the user picks, but no prompt asks for a pick and the text does not say where it is made.'
+    suggested_action: 'Say the user names the step in their reply to the halt or with the resume request.'
+    suggested_owner: dev
+    status: open
+  - id: 'T375-CR2-5'
+    severity: low
+    file: 'skills/qa-fix/SKILL.md'
+    finding: 'The text says an open MEDIUM or LOW conflict does not escalate on its own, but an open MEDIUM costs cycles and can end at the loop limit.'
+    suggested_action: 'Say it does not trip the convergence check, stays open, and can end in a loop-limit escalation.'
+    suggested_owner: dev
+    status: open
+  - id: 'T375-CR2-7'
+    severity: low
+    file: 'skills/qa-fix/SKILL.md'
+    finding: 'The gate slot is repeated in a comment, so the second line of a two-line gate command runs before the guards and outside the wrapper.'
+    suggested_action: 'Take the braces out of the comment.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 80
+
+evidence:
+  tests_reviewed: 10125
+  phases_verified: '6/6'
+  trace:
+    phases_covered: [1, 2, 3, 4, 5, 6]
+    phases_with_issues: [1, 2, 3, 4, 5]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 48
+    escaped: 0
+    boundary: true
+    boundary_signals: ['never', 'refuses']
+    notes: 'Both new scripts probed with shell-argv under bash and zsh; both engage.'
+  performance:
+    status: PASS
+    notes: 'The gate runs once, through the wrapper.'
+  reliability:
+    status: CONCERNS
+    notes: 'T375-CR2-2 and T375-CR2-4.'
+  maintainability:
+    status: CONCERNS
+    notes: 'T375-CR2-1 and T375-CR2-5 are claims the text gets wrong or leaves open.'
+
+criteria_grades:
+  - id: 1
+    kind: documentation
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:606'
+    test_citation: 'tests/qa-fix-contract.test.js:40'
+  - id: 2
+    kind: process
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:606'
+    test_citation: 'NOT_APPLICABLE: process criterion'
+    members:
+      - member: 'replay'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.2.qa-fix-keeps-the-contract-it-was-given.md:66'
+        status: PASS
+      - member: 'control'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.2.qa-fix-keeps-the-contract-it-was-given.md:67'
+        status: PASS
+    record: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.2.qa-fix-keeps-the-contract-it-was-given.md:66'
+  - id: 3
+    kind: documentation
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:744'
+    test_citation: 'tests/qa-fix-contract.test.js:49'
+    set_reason: 'One rule about how qa-fix re-reads; the criterion lists no members'
+  - id: 4
+    kind: process
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:744'
+    test_citation: 'NOT_APPLICABLE: process criterion'
+    record: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.2.qa-fix-keeps-the-contract-it-was-given.md:68'
+  - id: 5
+    kind: documentation
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:561'
+    test_citation: 'tests/qa-fix-contract.test.js:56'
+  - id: 6
+    kind: process
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:561'
+    test_citation: 'NOT_APPLICABLE: process criterion'
+    members:
+      - member: 'replay'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.2.qa-fix-keeps-the-contract-it-was-given.md:69'
+        status: PASS
+      - member: 'control'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.2.qa-fix-keeps-the-contract-it-was-given.md:70'
+        status: PASS
+    record: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.2.qa-fix-keeps-the-contract-it-was-given.md:69'
+  - id: 7
+    kind: documentation
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:1095'
+    test_citation: 'tests/qa-fix-contract.test.js:69'
+  - id: 8
+    kind: process
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:574'
+    test_citation: 'NOT_APPLICABLE: process criterion'
+    record: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.2.qa-fix-keeps-the-contract-it-was-given.md:71'
+  - id: 9
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/criterion-evidence-shape.sh:33'
+    test_citation: 'tests/qa-fix-criteria-evidence.test.js:143'
+  - id: 10
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/run-with-untracked-visible.sh:54'
+    test_citation: 'shared/resources/tests/run-with-untracked-visible.test.mjs:88'
+  - id: 11
+    kind: process
+    status: PASS
+    code_citation: 'shared/resources/run-with-untracked-visible.sh:54'
+    test_citation: 'NOT_APPLICABLE: process criterion'
+    members:
+      - member: 'trap reset removed'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.1.qa-fix-keeps-the-contract-it-was-given.md:103'
+        status: PASS
+      - member: 'git add removed'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.1.qa-fix-keeps-the-contract-it-was-given.md:104'
+        status: PASS
+      - member: 'git add -N'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.1.qa-fix-keeps-the-contract-it-was-given.md:105'
+        status: PASS
+      - member: 'whole-index reset'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.1.qa-fix-keeps-the-contract-it-was-given.md:106'
+        status: PASS
+      - member: 'exit forced to 0'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.1.qa-fix-keeps-the-contract-it-was-given.md:107'
+        status: PASS
+      - member: 'reworded allowed'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.1.qa-fix-keeps-the-contract-it-was-given.md:108'
+        status: PASS
+      - member: 'approved ignored'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.1.qa-fix-keeps-the-contract-it-was-given.md:109'
+        status: PASS
+      - member: 'no-criteria passed'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.1.qa-fix-keeps-the-contract-it-was-given.md:110'
+        status: PASS
+      - member: 'empty-list guard removed'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.1.qa-fix-keeps-the-contract-it-was-given.md:111'
+        status: PASS
+    record: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.1.qa-fix-keeps-the-contract-it-was-given.md:103'
+  - id: 12
+    kind: behaviour
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:1053'
+    test_citation: 'tests/qa-fix-contract.test.js:114'
+  - id: 13
+    kind: behaviour
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:1175'
+    test_citation: 'tests/qa-fix-criteria-evidence.test.js:198'
+  - id: 14
+    kind: ci-state
+    status: DEFERRED-CI
+    code_citation: ''
+    test_citation: 'NOT_APPLICABLE: ci-state criterion'
+  - id: 15
+    kind: ci-state
+    status: DEFERRED-CI
+    code_citation: ''
+    test_citation: 'NOT_APPLICABLE: ci-state criterion'
+  - id: 16
+    kind: documentation
+    status: PASS
+    code_citation: 'shared/resources/run-with-untracked-visible.sh:9'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+  - id: 17
+    kind: documentation
+    status: PASS
+    code_citation: 'CHANGELOG.md:9'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'CR-3: with no gate command, say that the project lint and test commands are still run and only the wrapper is skipped'
+      refs: ['skills/qa-fix/SKILL.md']
+      remedy: unverified
+    - action: 'CR-6: word the approved-rewording rule the same way in Step 2a, Step 3 and Step 5'
+      refs: ['skills/qa-fix/SKILL.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['The medium findings are fixed and re-reviewed']

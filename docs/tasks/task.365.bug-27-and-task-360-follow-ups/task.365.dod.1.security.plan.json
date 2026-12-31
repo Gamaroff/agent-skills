@@ -1,0 +1,16 @@
+[
+  {
+    "argv": [
+      "--sink",
+      "filename",
+      "--entry",
+      "fence:skills/finalise/SKILL.md#Step 2: Check for and Review QA Reports",
+      "--slot",
+      "{the document path argument}",
+      "--name",
+      "PRIOR_DOD block DOC_FILE guard"
+    ],
+    "cases_file": "task.365.dod.1.security.cases.json",
+    "cases_sha256": "a66876c99b18a592330f1f20659fa33018bfd6276b947a56c80c489e4d8f4d34"
+  }
+]

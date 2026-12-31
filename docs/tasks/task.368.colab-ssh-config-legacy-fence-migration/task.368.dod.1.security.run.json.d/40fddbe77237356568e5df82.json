@@ -1,0 +1,41 @@
+{
+  "sink": "filename",
+  "entry": "shell-argv:skills/colab-workstation/scripts/ssh-config.sh",
+  "name": "ssh-config.sh --check state classifier",
+  "call_site": null,
+  "verdict": "engages",
+  "reason": "hostile-rejected-legitimate-accepted",
+  "executed": 28,
+  "passed": 28,
+  "reproduced": 0,
+  "overblocked": 0,
+  "declined": 0,
+  "declined_cases": [],
+  "escaped": 0,
+  "observation_limits": [
+    "effects-after-accept"
+  ],
+  "shells": [
+    "bash",
+    "zsh"
+  ],
+  "interpreter": null,
+  "fake_gh": null,
+  "argv": [
+    "--check",
+    "--host",
+    "colab-dev",
+    "--identity",
+    "k.pub",
+    "--config-file",
+    "{input}"
+  ],
+  "args": null,
+  "refusal": null,
+  "input_shape": null,
+  "slot": null,
+  "binds": null,
+  "fixture_setup": null,
+  "fixture_copy": null,
+  "ran_at": "2026-12-14T05:35:58.488Z"
+}

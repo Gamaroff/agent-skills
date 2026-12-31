@@ -1,0 +1,59 @@
+schema: 2
+task: 'task.353.tick-in-pr-ref-name-refusal-reason'
+task_title: 'tick-in-pr answers a refused ref name with a reason of its own'
+gate: PASS
+status_reason: 'Both refusal sites share one REF_NAME_RULE; tick-in-pr answers ref-name-refused (exit 2) with the accepted set in the message. Tests green (91/91 in the two files, ci:fast 9585/0 on the LAN server); three mutations each turn a committed test red; bundle:check and validate clean. No open finding.'
+reviewer: 'QA Engineer'
+head: '601761e35f606e679e2606ebaca149de20ff415a'
+updated: '2026-12-06T12:58:52Z'
+
+top_issues: []
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 91
+  phases_verified: '3/3'
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 26
+    escaped: 0
+    boundary_signals: ['refused']
+    boundary_reason: 'isRefName, the predicate that decides, is unchanged by this diff (identical on origin/develop); the diff renames the answer to ref-name-refused and shares the rule text. The git-name sink was run against isRefName anyway: 26 executed, 0 escaped. Two hostile cases (config-root, config-nested) were accepted; both are file-path cases for a docs classifier (skills-config.yaml), and that string is a valid branch name. Same result on base, so pre-existing and not a finding.'
+    notes: 'The refusal still happens before any git call (task 344 test, re-run green); only the reason label and message changed.'
+  performance:
+    status: PASS
+    notes: 'One string constant and one instanceof check on an error path.'
+  reliability:
+    status: PASS
+    notes: 'RefNameRefused extends UsageError, so any catch for UsageError still sees it; the control case shows a generic bad flag still answers usage.'
+  maintainability:
+    status: PASS
+    notes: 'The rule wording now lives once (REF_NAME_RULE); tests follow the constant, with exact equality and endsWith so a hand-copied extension fails.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'The git-name corpus sink is built for doc-path classifiers, so two of its cases read as accepted when probed against a branch-name predicate. A ref-name sink would let isRefName be probed without a by-hand reading.'
+      refs: ['.agents/skills/qa-task/references/security-input-corpus.mjs']
+      remedy: unverified
+      provenance: pre-existing
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []

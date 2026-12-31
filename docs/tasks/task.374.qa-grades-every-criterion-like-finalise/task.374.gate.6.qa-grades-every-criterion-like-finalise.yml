@@ -1,0 +1,245 @@
+schema: 2
+task: 'task.374.qa-grades-every-criterion-like-finalise'
+task_title: 'QA grades every criterion like finalise'
+gate: CONCERNS
+status_reason: 'The set flag misses a parity criterion worded "matches the dry run", which the task says it is tested on. Two low record errors.'
+reviewer: 'QA Engineer'
+head: '9e60e908c35d5ff5c33ae36b4d337994fb76e3de'
+updated: '2026-12-27T05:49:10Z'
+
+top_issues:
+  - id: 'QA6-1'
+    severity: medium
+    file: 'shared/resources/criteria-grades.js'
+    finding: 'SET_SIGNAL does not flag "The live output matches the dry run.", so a parity criterion worded that way can be graded PASS with no members; the test for that control passes only because its input adds "agrees with" (origin: code-review, reproduced by QA)'
+    suggested_action: 'Flag the word match or matches, test the bare sentence, and re-record the flag definition and count'
+    suggested_owner: dev
+    status: open
+  - id: 'QA6-2'
+    severity: low
+    file: 'docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa-grades-every-criterion-like-finalise.md'
+    finding: 'Three qa-task SKILL.md line citations in Current Architecture are wrong at the commit the section says they were grepped on'
+    suggested_action: 'Restore the line numbers that hold at 7a6a97d2b'
+    suggested_owner: dev
+    status: open
+  - id: 'QA6-3'
+    severity: low
+    file: 'docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.implementation.1.qa-grades-every-criterion-like-finalise-initial-run.md'
+    finding: 'The escalation entry says the record gaps were there in every cycle; qa.1 and qa.2 do record uptime beside each run'
+    suggested_action: 'Say the per-run uptime was missing from cycle 3 and the flag record in every cycle'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 90
+expires: '2027-01-10T05:49:10Z'
+
+evidence:
+  tests_reviewed: 272
+  phases_verified: '4/4'
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    boundary: true
+    evidence: measured
+    probes_executed: 39
+    escaped: 0
+    boundary_signals: []
+    notes: 'internalReasonProblems: 0 of 39 reproduce, 0 refused wrongly'
+  performance:
+    status: PASS
+    notes: 'The measured read-back time is in the QA report'
+  reliability:
+    status: PASS
+    notes: 'The check halts when it cannot look'
+  maintainability:
+    status: CONCERNS
+    notes: 'A control the task names is not really tested; two low record errors'
+
+criteria_grades:
+  - id: 1
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/criteria-grades.js:101'
+    test_citation: 'shared/resources/tests/criteria-grades.test.mjs:107'
+    set_reason: 'One behaviour over a quantified input, not a set of deliverables'
+  - id: 2
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/criteria-grades.js:140'
+    test_citation: 'shared/resources/tests/criteria-grades.test.mjs:144'
+  - id: 3
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/criteria-grades.js:180'
+    test_citation: 'shared/resources/tests/criteria-grades.test.mjs:216'
+    set_reason: 'One check with three named outcomes; the numbers are its test input'
+  - id: 4
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/criteria-grades.js:159'
+    test_citation: 'shared/resources/tests/criteria-grades.test.mjs:191'
+  - id: 5
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/criteria-grades.js:238'
+    test_citation: 'shared/resources/tests/criteria-grades.test.mjs:432'
+  - id: 6
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/criteria-grades.js:267'
+    test_citation: 'shared/resources/tests/criteria-grades.test.mjs:466'
+  - id: 7
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/internal-boundary.js:78'
+    test_citation: 'shared/resources/tests/internal-boundary.test.mjs:75'
+  - id: 8
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/qa-read-back.js:338'
+    test_citation: 'shared/resources/tests/qa-read-back.test.mjs:1019'
+    members:
+      - member: 'one criterion ungraded'
+        evidence: 'shared/resources/tests/qa-read-back.test.mjs:1019'
+        status: PASS
+      - member: 'prose-led internal reason'
+        evidence: 'shared/resources/tests/qa-read-back.test.mjs:1100'
+        status: PASS
+      - member: 'story AC with no record citation'
+        evidence: 'shared/resources/tests/qa-read-back.test.mjs:1116'
+        status: PASS
+  - id: 9
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/develop-pipeline-step-5-6-qa-loop.md:261'
+    test_citation: 'shared/resources/tests/record-criteria-dispatch.test.mjs:162'
+  - id: 10
+    kind: behaviour
+    status: PASS
+    code_citation: 'skills/finalise/SKILL.md:1134'
+    test_citation: 'shared/resources/tests/qa-finalise-rules-wiring.test.mjs:315'
+  - id: 11
+    kind: measured
+    status: PASS
+    code_citation: 'docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa.5.qa-grades-every-criterion-like-finalise.md:137'
+    test_citation: 'NOT_APPLICABLE: measured criterion'
+    set_reason: 'One median bound; the five runs are its sample'
+    record: 'docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa.5.qa-grades-every-criterion-like-finalise.md:137'
+  - id: 12
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/criteria-grades.js:23'
+    test_citation: 'shared/resources/tests/criteria-grades.test.mjs:58'
+  - id: 13
+    kind: process
+    status: PASS
+    code_citation: 'docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa.5.qa-grades-every-criterion-like-finalise.md:73'
+    test_citation: 'NOT_APPLICABLE: process criterion'
+    record: 'docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa.5.qa-grades-every-criterion-like-finalise.md:73'
+    members:
+      - member: 'M1'
+        evidence: 'docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa.5.qa-grades-every-criterion-like-finalise.md:73'
+        status: PASS
+      - member: 'M2'
+        evidence: 'docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa.5.qa-grades-every-criterion-like-finalise.md:74'
+        status: PASS
+      - member: 'M3'
+        evidence: 'docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa.5.qa-grades-every-criterion-like-finalise.md:75'
+        status: PASS
+      - member: 'M4'
+        evidence: 'docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa.5.qa-grades-every-criterion-like-finalise.md:76'
+        status: PASS
+      - member: 'M5'
+        evidence: 'docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa.5.qa-grades-every-criterion-like-finalise.md:77'
+        status: PASS
+      - member: 'M6'
+        evidence: 'docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa.5.qa-grades-every-criterion-like-finalise.md:78'
+        status: PASS
+      - member: 'M7'
+        evidence: 'docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa.5.qa-grades-every-criterion-like-finalise.md:79'
+        status: PASS
+  - id: 14
+    kind: process
+    status: PASS
+    code_citation: 'docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa.5.qa-grades-every-criterion-like-finalise.md:86'
+    test_citation: 'NOT_APPLICABLE: process criterion'
+    record: 'docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa.5.qa-grades-every-criterion-like-finalise.md:86'
+    members:
+      - member: 'qa-task'
+        evidence: 'docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa.5.qa-grades-every-criterion-like-finalise.md:86'
+        status: PASS
+      - member: 'qa-story'
+        evidence: 'docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa.5.qa-grades-every-criterion-like-finalise.md:87'
+        status: PASS
+      - member: 'finalise'
+        evidence: 'docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa.5.qa-grades-every-criterion-like-finalise.md:88'
+        status: PASS
+  - id: 15
+    kind: ci-state
+    status: DEFERRED-CI
+    code_citation: '.github/workflows/test.yml:1'
+    test_citation: 'NOT_APPLICABLE: ci-state criterion'
+  - id: 16
+    kind: documentation
+    status: PASS
+    code_citation: 'skills/qa-task/SKILL.md:50'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+    members:
+      - member: 'qa-task'
+        evidence: 'skills/qa-task/SKILL.md:50'
+        status: PASS
+      - member: 'qa-story'
+        evidence: 'skills/qa-story/SKILL.md:88'
+        status: PASS
+  - id: 17
+    kind: documentation
+    status: PASS
+    code_citation: 'skills/finalise/SKILL.md:639'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+    set_reason: 'One sentence in one row'
+  - id: 18
+    kind: documentation
+    status: PASS
+    code_citation: 'skills/qa-task/SKILL.md:967'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+    members:
+      - member: 'qa-task'
+        evidence: 'skills/qa-task/SKILL.md:967'
+        status: PASS
+      - member: 'qa-story'
+        evidence: 'skills/qa-story/SKILL.md:922'
+        status: PASS
+  - id: 19
+    kind: documentation
+    status: PASS
+    code_citation: 'CHANGELOG.md:9'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'Gate 5 CR-1: have Step 3c tell a failed load from an invalid reason'
+      refs:
+        - 'skills/finalise/SKILL.md'
+      remedy: unverified
+    - action: 'Gate 5 CR-2: add the bug-prefix form to the Step 3c STEM placeholder'
+      refs:
+        - 'skills/finalise/SKILL.md'
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: []

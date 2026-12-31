@@ -1,0 +1,192 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "30d6df0548a61918bc6622786552c406cdc1adc8",
+  "dirty_paths": [
+    "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.implementation.1.tick-in-pr-ref-name-guard-initial-run.md",
+    "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.pr-review.1.tick-in-pr-ref-name-guard.md"
+  ],
+  "document": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.tick-in-pr-ref-name-guard.md",
+  "result": {
+    "bytes": 8203,
+    "sha256": "6147b98727dcf6b64e075480349ef1c04d9600728628662c3dcce87720697771",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 9,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "F1",
+      "text_hash": "3573ae5e64dbbb4cacfc3a974a25a0f4f7f732ade5f3c85711c3ccdebc563830",
+      "status": "PASS",
+      "description": "hostile --base/--branch values answer usage, exit 2, naming the flag",
+      "code_citation": "shared/resources/tick-in-pr.js:522",
+      "test_citation": "shared/resources/tests/tick-in-pr.test.mjs:310",
+      "members": [
+        {
+          "member": "needs-rebase --base x 7 hostile values",
+          "evidence": "shared/resources/tests/tick-in-pr.test.mjs:324",
+          "status": "PASS"
+        },
+        {
+          "member": "refusal --base x 7 hostile values",
+          "evidence": "shared/resources/tests/tick-in-pr.test.mjs:325",
+          "status": "PASS"
+        },
+        {
+          "member": "probe --branch x 7 hostile values",
+          "evidence": "shared/resources/tests/tick-in-pr.test.mjs:329",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The BAD list (lines 315-322) holds all seven values from F1 and loops over all three commands. It asserts code 2, reason usage, /must be a branch name/, and that the message starts with the flag. parseArgs checks o.base and o.branch with isRefName before run builds exec. Runs per PR in npm test (test.yml, shared/resources/tests/*.test.mjs)."
+    },
+    {
+      "id": "F2",
+      "text_hash": "11c0ba7096df1a71e6e8368f7f964d9a6410a5e326996278e5783e57b9eac752",
+      "status": "PASS",
+      "description": "refspec --base run leaves no refs/heads/main in the clone",
+      "code_citation": "shared/resources/tick-in-pr.js:521",
+      "test_citation": "shared/resources/tests/tick-in-pr.test.mjs:341",
+      "members": [],
+      "non_member_fail": null,
+      "note": "After the refspec runs, assert.throws on git rev-parse -q --verify refs/heads/main (line 344). QA mutation 3 (/^-/ swap) recorded red at needs-rebase --base develop:refs/heads/main."
+    },
+    {
+      "id": "F3",
+      "text_hash": "e8516dec4fb5cffc487b9d8a06c5a3d087d9094c77e8258844d75345d8bd261e",
+      "status": "PASS",
+      "description": "legitimate branch names still accepted; three existing suites pass",
+      "code_citation": "shared/resources/tick-in-pr.js:523",
+      "test_citation": "shared/resources/tests/tick-in-pr.test.mjs:350",
+      "members": [
+        {
+          "member": "develop (--base)",
+          "evidence": "shared/resources/tests/tick-in-pr.test.mjs:498",
+          "status": "PASS"
+        },
+        {
+          "member": "feature/task.1.x (--branch)",
+          "evidence": "shared/resources/tests/tick-in-pr.test.mjs:364",
+          "status": "PASS"
+        },
+        {
+          "member": "epic/1.2.x (--base via route)",
+          "evidence": "shared/resources/tests/tick-in-pr.test.mjs:350",
+          "status": "PASS"
+        },
+        {
+          "member": "hotfix/v0.73.1 (--base via route)",
+          "evidence": "shared/resources/tests/tick-in-pr.test.mjs:350",
+          "status": "PASS"
+        },
+        {
+          "member": "tick-in-pr.test.mjs existing tests",
+          "evidence": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.qa.1.tick-in-pr-ref-name-guard.md:142",
+          "status": "PASS"
+        },
+        {
+          "member": "tick-in-pr-blocks.test.mjs",
+          "evidence": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.qa.1.tick-in-pr-ref-name-guard.md:143",
+          "status": "PASS"
+        },
+        {
+          "member": "tick-in-pr-batch-blocks.test.mjs",
+          "evidence": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.qa.1.tick-in-pr-ref-name-guard.md:144",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "All three suites are in shared/resources/tests/ and run per PR under npm test. QA recorded 28/28, 37/37 and 23/23."
+    },
+    {
+      "id": "P1",
+      "text_hash": "e8c356e8f00e9e143a51a96a57eed453891a4cd15cba1b7e712ee2ed47c533e3",
+      "status": "PASS",
+      "description": "no performance bound; pure string check, no git process added",
+      "code_citation": "shared/resources/tick-in-pr.js:521",
+      "test_citation": "shared/resources/tests/tick-in-pr.test.mjs:310",
+      "members": [],
+      "non_member_fail": null,
+      "note": "No numeric bound, so not a measured criterion; judged as behaviour. The check (lines 521-526) is a pure isRefName call in parseArgs with no exec. The test proves the refusal happens before any git call (usage exit 2, no ref written). Valid-name controls take the existing paths unchanged."
+    },
+    {
+      "id": "Q1",
+      "text_hash": "38f2f1ef8ad2b2a2acb1111a2371b15d45e6a0d8e3621453e779287ed0af2d66",
+      "status": "PASS",
+      "description": "each section 8 mutation turns red only the tests it names",
+      "code_citation": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.qa.1.tick-in-pr-ref-name-guard.md:128",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "delete the o.base check",
+          "evidence": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.qa.1.tick-in-pr-ref-name-guard.md:130",
+          "status": "PASS"
+        },
+        {
+          "member": "delete the o.branch check",
+          "evidence": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.qa.1.tick-in-pr-ref-name-guard.md:131",
+          "status": "PASS"
+        },
+        {
+          "member": "isRefName replaced by leading-dash regex",
+          "evidence": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.qa.1.tick-in-pr-ref-name-guard.md:132",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Each mutation names the red test and the case that failed (--base case for 1, --branch case for 2, refspec case for 3). Restore was confirmed by cmp and 28/28. The record does not say outright that the other tests stayed green while each mutation was in. No existing test passes a value whose result any mutated check changes, so only the named test can go red."
+    },
+    {
+      "id": "Q2",
+      "text_hash": "765dba50a99ec79409c5ebf5c2277e8039b509e867abd35fc7df53e948d64df0",
+      "status": "PASS",
+      "description": "bundle:check clean; validate develop-next and develop-batch exit 0",
+      "code_citation": "docs/tasks/task.344.tick-in-pr-ref-name-guard/task.344.qa.1.tick-in-pr-ref-name-guard.md:164",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The criterion asks that the results be recorded in the QA report. Line 164 records bundle:check with 129 skills and 0 problems; lines 165-166 record validate rc 0 for both skills. The bundled copies carry the guard (skills/develop-next/references/tick-in-pr.js:524 and skills/develop-batch/references/tick-in-pr.js:524). validate.yml also enforces the bundle per PR."
+    },
+    {
+      "id": "Q3",
+      "text_hash": "cc46b7a18e9d9976db902ab30dfec9d898a7e823a39a7ce88f7629e03c56b874",
+      "status": "PASS",
+      "description": "PR CI run green; pre-push test:remote result recorded",
+      "code_citation": ".github/workflows/test.yml:1",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ 30d6df0548a61918bc6622786552c406cdc1adc8 — Asks that PR #1025's CI run be green; graded by /finalise Step 6 from CI reading 1. The record half is present: QA report line 69 records ci:fast via test:remote, 9516 pass / 0 fail.",
+      "ci_reading": "CI reading 1: SUCCESS @ 30d6df0548a61918bc6622786552c406cdc1adc8"
+    },
+    {
+      "id": "Q4",
+      "text_hash": "9be19e3cfacf17c76136912d1aa76a61642af522ccc6ec3f4e830efdf95fc57a",
+      "status": "PASS",
+      "description": "tick-in-pr.js requires pipeline-answers.js, calls isRefName for base/branch",
+      "code_citation": "shared/resources/tick-in-pr.js:73",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Line 73 reads const { isRefName } = require(\\\"./pipeline-answers.js\\\"). Lines 522-523 loop over [\\\"base\\\",\\\"branch\\\"] calling !isRefName(o[k]). That is what the criterion says the file must contain. The behaviour is held by section 8 mutation 3, recorded red at QA report line 132."
+    },
+    {
+      "id": "M1",
+      "text_hash": "0925748a629b33b926e332464e0aee9208893e922ba0904c26eb5fee9a8ba0ef",
+      "status": "PASS",
+      "description": "CHANGELOG [Unreleased] entry cites (task 344) with migration note",
+      "code_citation": "CHANGELOG.md:9",
+      "test_citation": "shared/resources/tests/changelog-cites.test.mjs:1",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Under [Unreleased] > Changed, lines 9-16 hold the entry 'Breaking (narrow): tick-in-pr.js refuses a --base or --branch that is not a branch name (task 344)'. Line 15 holds the section 5 migration note: pass the plain branch name (develop, not develop:refs/heads/develop). The changelog-cites corpus guard runs per PR under npm test."
+    }
+  ],
+  "advisories": []
+}

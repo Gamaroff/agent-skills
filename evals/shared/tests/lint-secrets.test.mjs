@@ -174,7 +174,11 @@ function sandbox({ stub = true, files = { "a.txt": "hello\n" } } = {}) {
     chmodSync(path.join(bin, "gitleaks"), 0o755);
   }
   const git = (...args) => {
-    const r = spawnSync("git", args, { cwd: repo, encoding: "utf8" });
+    const r = spawnSync("git", args, {
+      cwd: repo,
+      encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
+    });
     assert.equal(r.status, 0, `git ${args.join(" ")}: ${r.stderr}`);
     return r.stdout.trim();
   };

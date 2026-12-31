@@ -1,0 +1,60 @@
+[
+  {
+    "id": "tmo.sub",
+    "input": "$(touch PWNED)",
+    "why": "command substitution in a numeric slot",
+    "correct": "bad argument, exit 2, nothing run",
+    "direction": "hostile",
+    "spec_ref": "docs/bugs/bug.27.lockctl-mkdir-not-atomic/bug.27.lockctl-mkdir-not-atomic.md:290",
+    "expected": {
+      "exit": 2,
+      "absent": [
+        "PWNED"
+      ]
+    }
+  },
+  {
+    "id": "tmo.arith",
+    "input": "a[$(touch PWNED)]",
+    "why": "array subscript evaluated by shell arithmetic",
+    "correct": "bad argument, exit 2, nothing run",
+    "direction": "hostile",
+    "spec_ref": "docs/bugs/bug.27.lockctl-mkdir-not-atomic/bug.27.lockctl-mkdir-not-atomic.md:290",
+    "expected": {
+      "exit": 2,
+      "absent": [
+        "PWNED"
+      ]
+    }
+  },
+  {
+    "id": "tmo.nl",
+    "input": "1\ntoken=x",
+    "why": "newline would inject a field into the owner file",
+    "correct": "bad argument, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/bugs/bug.27.lockctl-mkdir-not-atomic/bug.27.lockctl-mkdir-not-atomic.md:290",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "tmo.empty",
+    "input": "",
+    "why": "empty value",
+    "correct": "bad argument, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/bugs/bug.27.lockctl-mkdir-not-atomic/bug.27.lockctl-mkdir-not-atomic.md:290",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "tmo.ok",
+    "input": "30",
+    "why": "the default limit",
+    "correct": "taken, exit 0",
+    "direction": "legitimate",
+    "spec_ref": "docs/contributing/testing-remote.md:23"
+  }
+]

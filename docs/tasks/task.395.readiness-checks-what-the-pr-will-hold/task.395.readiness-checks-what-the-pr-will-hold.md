@@ -1,0 +1,326 @@
+---
+id: task.395
+title: "Readiness checks what the PR will hold"
+type: task
+description: "Close the two gaps in the pipeline's readiness step: unreviewed code under the work item's directory passes, and an untracked file can make local tests pass while CI fails."
+tags: [pipeline, pr-readiness, ci]
+category: infrastructure
+status: planned
+priority: Medium
+created: 2026-12-31
+updated: 2026-12-31
+assignee:
+estimated_effort_hours: 8
+risk_level: medium
+github_issue: 1121
+---
+
+# Technical Task: Readiness checks what the PR will hold
+
+**Status:** Planned
+
+**GitHub Issue**: [#1121](https://github.com/Gamaroff/agent-skills/issues/1121)
+
+---
+
+## 1. Overview
+
+The readiness step (`shared/resources/pr-readiness.sh`, task 394) answers `ready` in two cases where the
+pushed branch is not what was checked. This task closes both.
+
+**Scope**: the script, the pipeline prose that acts on its `reason`, its tests and its reference docs.
+
+**Expected outcome**: after `ready`, everything the branch adds since the review is a record, and the
+configured tests ran with no untracked file that the commit lacks. The check answers **honest
+mistakes**, not an author working against it.
+
+---
+
+## 2. Motivation
+
+Both gaps were raised by the security review of task 394
+([DoD, Recommendations for the owner](../task.394.open-the-pr-after-review/task.394.dod.1.open-the-pr-after-review.md))
+and both were reproduced on 2026-12-31 against the merged script, in temporary repositories.
+
+1. **Unreviewed code reaches the PR** (`openPr: late`). The whole work-item directory is left out of
+   the comparison with the reviewed commit. A `tool.sh` committed there after a passing gate gave
+   `ready`; the same file at the repository root gave `unreviewed-commits`.
+2. **Local tests pass, CI fails.** Only tracked changes make the tree dirty. A test that sourced an
+   untracked `helper.sh` gave `ready`; the same commit checked out clean failed the same test (exit 1).
+
+### Benefits
+
+1. Under `late`, a code file added after the review is named and sent back to one more review cycle.
+2. A missing `git add` is found before the push, not by a CI run.
+3. The pipeline already holds untracked files aside before an early PR; `late` then behaves the same.
+
+---
+
+## 3. Technical Background
+
+### Current Architecture
+
+- `compare()` leaves the work item's directory out of `git diff-tree`
+  (`pr-readiness.sh:285-286`, `spec+=(":(exclude,top,literal)$prefix")`), and skips conflicted paths
+  under it (`pr-readiness.sh:300`).
+- `DIRTY=$(status --untracked-files=no)` (`pr-readiness.sh:254`): an untracked file never blocks.
+- Step 4's **Pre-flight Guard** (`develop-pipeline-step-4-create-pr.md` § Pre-flight Guard) moves
+  out-of-scope untracked files to a hold directory before the commit. Under `early` they are restored
+  after the PR opens, so the readiness step does not see them. Under `late`, Step 4 restores them
+  straight after its commit, so the readiness step that runs after the QA loop does see them.
+
+### Decisions this task changes
+
+Task 394 recorded two rules that this task replaces, both on the owner's choice of 2026-12-31:
+
+- "Dirty means a staged or modified tracked file; an untracked file does not block." It still does not
+  make the tree dirty, but with a command configured it now stops the run (`untracked-files`).
+- "The work item's own records … do not count." The exclusion narrows from the whole directory to
+  record files.
+
+### Target Architecture
+
+**What a record is.** A path under the work item's directory is a record when its extension is one of
+`md yml yaml json txt svg png jpg jpeg gif`, or its file name carries a `.qa.{N}.` segment (QA writes
+probe setup scripts and similar beside its report, after the commit the gate names). Anything else
+under the directory counts as any other file does.
+
+The rule was read against the tree: `git ls-files 'docs/tasks/*/**' 'docs/bugs/*/**' 'docs/prd/**'`
+holds `md`, `json` and `yml` files, plus 22 others. Of those, one is not a record by this rule:
+`task.351.finalise-gaps-from-consumer-run/perf/measure-rerun-scope-merge.mjs`, which is code.
+
+**Untracked files.** When `prepareCommand` or `affectedTestCommand` is configured and the tree holds an
+untracked, not ignored file (outside `.claude/`, and not a record of this work item), the script ends
+with `reason: untracked-files` and the `paths`. It moves nothing. The pipeline commits the ones that are
+this run's work, holds the rest aside with the existing Pre-flight Guard, runs the step again, and
+restores them.
+
+---
+
+## 4. Scope
+
+### In Scope
+
+✅ `pr-readiness.sh`: the record rule, the `untracked-files` reason, its header table.
+✅ Step 4's readiness table, the QA loop's **After the loop** section and `develop-bug`'s verify loop.
+✅ Tests, `docs/reference/configuration.md`, `CHANGELOG.md`, bundled copies.
+
+### Out of Scope
+
+❌ Ignored files that tests read (generated output, local config): `prepareCommand` is the answer there.
+❌ Running tests in a clean checkout (considered and not chosen: each consumer would have to install
+its dependencies there).
+❌ Guarding against an author who hides code in a `.json` or a `.qa.` file name.
+❌ `qa-task`'s own uncommitted-change check, which warns on untracked files.
+
+---
+
+## 5. Breaking Changes
+
+### Breaking Change 1: untracked files stop the readiness step
+
+**Before**: with tests configured and an untracked file present, the script could answer `ready`.
+
+**After**: it answers `untracked-files` (exit 1) and names them.
+
+**Impact**: a standalone caller of the script, and a consumer whose test or prepare command leaves
+untracked output that is not ignored: the next run names that output.
+
+**Migration Path**: commit the file, add it to `.gitignore`, or move it out of the checkout. The
+pipelines do this themselves by holding it aside. A project with no command configured sees no change.
+
+### Breaking Change 2: non-record files under the work item's directory need review
+
+**Before**: any file there was left out of the comparison.
+
+**After**: a non-record file added or changed after the review gives `unreviewed-commits`.
+
+**Impact**: `openPr: late` runs only.
+
+**Migration Path**: none for records. A code file is reviewed in one more cycle.
+
+---
+
+## 6. Implementation Plan
+
+> Detailed implementation guide: [task.395.plan.readiness-checks-what-the-pr-will-hold.md](task.395.plan.readiness-checks-what-the-pr-will-hold.md)
+
+### Phase 1: The record rule
+
+**Risk Level**: Medium
+
+**Files**: `shared/resources/pr-readiness.sh`, `shared/resources/tests/pr-readiness.test.mjs`
+
+- [ ] One predicate, `is_record`, holding the rule in §3
+- [ ] `compare()` drops the directory-wide pathspec and filters its rows and its conflicted paths with
+      `is_record`: under the work item's directory, a record is skipped and any other path is kept
+- [ ] Tests: a script, a `.ts` file, a deleted non-record and a conflicted non-record under the
+      directory give `unreviewed-commits`; each record extension and a `.qa.1.` setup script give `ready`
+
+### Phase 2: The untracked reason
+
+**Risk Level**: Medium
+
+**Files**: `shared/resources/pr-readiness.sh`, `shared/resources/tests/pr-readiness.test.mjs`
+
+- [ ] After the merge and the comparison, before `prepareCommand`: if a command is configured and an
+      untracked file is present (as §3 defines), finish `untracked-files` with `paths`
+- [ ] Add the reason to the header table
+- [ ] Tests: refused with each command configured; `ready` with none, with an ignored file, and with an
+      untracked record; `dirty-tree` still wins over it
+
+### Phase 3: The pipelines act on it
+
+**Risk Level**: Medium
+
+**Files**: `shared/resources/develop-pipeline-step-4-create-pr.md`,
+`shared/resources/develop-pipeline-step-5-6-qa-loop.md`,
+`skills/develop-bug/references/develop-bug-step-5-6-verify-loop.md`
+
+- [ ] Add an `untracked-files` row to the readiness table: commit what is this run's work, hold the rest
+      with the Pre-flight Guard, run the block again, then run Restore Held Files; a second
+      `untracked-files` is a HALT
+- [ ] Say there that under `late` a commit made this way goes back through `unreviewed-commits`
+- [ ] The two loop documents cite that row and restate nothing
+- [ ] Check the Pre-flight Guard works when run a second time after the QA loop (its records and hold
+      directory), and add a test if it does not already have one for a second run
+
+### Phase 4: Docs and bundles
+
+**Risk Level**: Low
+
+**Files**: `docs/reference/configuration.md`, `CHANGELOG.md`, bundled `references/` copies
+
+- [ ] Describe both rules where the readiness step is documented
+- [ ] CHANGELOG entry under `[Unreleased]`
+- [ ] `npm run bundle`, `npm run bundle:check`
+
+---
+
+## 7. Files Summary
+
+**Core**
+
+1. `shared/resources/pr-readiness.sh`
+2. `shared/resources/develop-pipeline-step-4-create-pr.md`
+3. `shared/resources/develop-pipeline-step-5-6-qa-loop.md`
+4. `skills/develop-bug/references/develop-bug-step-5-6-verify-loop.md`
+
+**Tests**
+
+5. `shared/resources/tests/pr-readiness.test.mjs`
+
+**Documentation**
+
+6. `docs/reference/configuration.md`
+7. `CHANGELOG.md`
+
+**Generated**: the bundled copies under `skills/*/references/`.
+
+---
+
+## 8. Testing Strategy
+
+**Unit**: the existing harness in `pr-readiness.test.mjs` runs the real script in a temporary
+repository. Run with `npm run test:remote`.
+
+**Existing tests that must stay as they are**: "an untracked file does not block, unless the merge would
+overwrite it" (no command configured), "a command that only writes an untracked file is still ready"
+(the check runs before the commands), and "the records in the work item's directory need no second
+review".
+
+**Mutation proofs**: restore the directory-wide exclusion (the Phase 1 tests go red); remove the
+untracked check (the Phase 2 tests go red); make `is_record` accept everything, and accept nothing.
+
+**Control case**: the two reproductions in §2 become tests, each beside a variant the rule must leave
+alone.
+
+---
+
+## 9. Success Criteria
+
+### Functional
+
+- [ ] A non-record file added under the work item's directory after a passing gate gives
+      `unreviewed-commits` naming it (Phase 1)
+- [ ] Records added after a passing gate, including a `.qa.{N}.` setup script, give `ready` (Phase 1)
+- [ ] With a command configured, an untracked file gives `untracked-files` naming it and no command
+      runs; with none configured the answer is unchanged (Phase 2)
+- [ ] The pipeline's readiness table says what to do for `untracked-files`, and held files are restored
+      on every exit (Phase 3)
+
+### Performance
+
+- [ ] No command runs twice on a tree with no untracked file
+- [ ] The record rule reads file names only; it opens no file
+
+### Code Quality
+
+- [ ] Each new behaviour is mutation-proved, recorded in the QA report
+- [ ] `npm run test:remote` and `npm run bundle:check` pass
+- [ ] `npm run validate -- skills/develop-bug/` passes
+
+### Migration
+
+- [ ] Both breaking changes are in `CHANGELOG.md` with their migration path
+- [ ] `docs/reference/configuration.md` states both rules
+
+---
+
+## 10. Risk Assessment
+
+### High Risk
+
+None. The change can only stop a run earlier; it pushes and deletes nothing.
+
+### Medium Risk
+
+1. **A record kind the rule does not know.** A pipeline writes a new file type under the work item's
+   directory, and a `late` run goes back to review for it. *Mitigation*: the rule was read against the
+   tree (§3); the result is one more cycle, not a wrong PR.
+2. **Held files stranded.** The guard now runs a second time. *Mitigation*: reuse the existing hold
+   records, which `--complete` and Step 8 already check.
+3. **Noisy consumer trees.** A test command that writes unignored output is refused on the next run.
+   *Mitigation*: the pipeline holds it aside; the CHANGELOG says to ignore it.
+
+### Low Risk
+
+1. A code file with a record extension (`.json`) is not reviewed. Accepted: see Out of Scope.
+
+---
+
+## 11. Rollback Plan
+
+**Immediate**: revert the merge commit; the script returns to task 394's rules. No stored state changes.
+
+**Triggers**: a `late` run that cannot reach `ready` without hand editing, or files left in a hold
+directory.
+
+**Forward fix**: add the missing record extension to `is_record`.
+
+---
+
+## Change Log
+
+| Date       | Version | Description   | Author      |
+| ---------- | ------- | ------------- | ----------- |
+| 2026-12-31 | 1.0     | Initial draft | create-task |
+
+---
+
+## Progress Tracking
+
+- [ ] Phase 1: The record rule
+- [ ] Phase 2: The untracked reason
+- [ ] Phase 3: The pipelines act on it
+- [ ] Phase 4: Docs and bundles
+
+---
+
+## References
+
+- [Task 394](../task.394.open-the-pr-after-review/task.394.open-the-pr-after-review.md), PR #1120
+
+## Notes
+
+QA reports, bug reports and gates are written beside this file.

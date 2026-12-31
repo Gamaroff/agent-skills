@@ -79,6 +79,7 @@ import {
   resolveAdapter,
 } from "../references/adapters.js";
 import { parseYamlSubset } from "../references/yaml-subset.js";
+import { boundedSpawnSync } from "../references/bounded-spawn.js";
 import {
   ENGINES,
   resolveEngine,
@@ -479,6 +480,7 @@ const readJson = (p) => {
 const gitOut = (cwd, args) => {
   try {
     return execFileSync("git", args, {
+      maxBuffer: 256 * 1024 * 1024,
       cwd,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
@@ -1050,7 +1052,12 @@ function runProbe(adapter, opts, cwd, nodeBin) {
 }
 
 function spawnSyncCapture(bin, args, cwd, timeoutMs) {
-  const r = spawnSync(bin, args, { cwd, encoding: "utf8", timeout: timeoutMs });
+  // The command is a variable: bounded through bounded-spawn.js (task 358).
+  const r = boundedSpawnSync(bin, args, {
+    cwd,
+    encoding: "utf8",
+    timeout: timeoutMs,
+  });
   return {
     code: r.status,
     stdout: r.stdout || "",

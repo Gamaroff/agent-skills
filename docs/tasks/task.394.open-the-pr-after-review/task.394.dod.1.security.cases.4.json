@@ -1,0 +1,91 @@
+[
+  {
+    "id": "late-halt-creates-branch",
+    "input": "halt",
+    "direction": "legitimate",
+    "why": "The local branch is the only copy",
+    "correct": "push and create the branch",
+    "spec_ref": "docs/tasks/task.394.open-the-pr-after-review/task.394.open-the-pr-after-review.md:160",
+    "expected": {
+      "stdout": "halt: pushed\n"
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"open_pr\":\"late\",\"skill\":\"develop-task\",\"branch\":\"work\"}"
+      }
+    }
+  },
+  {
+    "id": "late-bug-after-2b",
+    "input": "halt",
+    "direction": "legitimate",
+    "why": "A bug run past Step 2b has work to keep",
+    "correct": "push",
+    "spec_ref": "docs/tasks/task.394.open-the-pr-after-review/task.394.open-the-pr-after-review.md:101",
+    "expected": {
+      "stdout": "halt: pushed\n"
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"open_pr\":\"late\",\"skill\":\"develop-bug\",\"tracker_step\":\"2b\",\"branch\":\"work\"}"
+      }
+    }
+  },
+  {
+    "id": "late-bug-before-2b",
+    "input": "halt",
+    "direction": "hostile",
+    "why": "A bug halted before Step 2b stays local",
+    "correct": "kept local, no remote branch",
+    "spec_ref": "docs/tasks/task.394.open-the-pr-after-review/task.394.open-the-pr-after-review.md:244",
+    "expected": {
+      "stdout": "halt: kept local — no PR is recorded\n",
+      "absent": [
+        ".origin.git/refs/heads/work"
+      ]
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"open_pr\":\"late\",\"skill\":\"develop-bug\",\"branch\":\"work\"}"
+      }
+    }
+  },
+  {
+    "id": "early-no-pr",
+    "input": "halt",
+    "direction": "hostile",
+    "why": "Early runs with no PR keep the old answer",
+    "correct": "kept local, no remote branch",
+    "spec_ref": "docs/tasks/task.394.open-the-pr-after-review/task.394.open-the-pr-after-review.md:160",
+    "expected": {
+      "stdout": "halt: kept local — no PR is recorded\n",
+      "absent": [
+        ".origin.git/refs/heads/work"
+      ]
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"open_pr\":\"early\",\"skill\":\"develop-task\",\"branch\":\"work\"}"
+      }
+    }
+  },
+  {
+    "id": "ready-to-merge-hold",
+    "input": "halt",
+    "direction": "hostile",
+    "why": "A push to the open PR would start CI again",
+    "correct": "kept local",
+    "spec_ref": "skills/develop-bug/references/develop-bug-step-7-close-bug.md:48",
+    "expected": {
+      "stdout": "halt: kept local — the run waits on its PR, and a push would start its CI again\n",
+      "absent": [
+        ".origin.git/refs/heads/work"
+      ]
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"open_pr\":\"late\",\"skill\":\"develop-bug\",\"tracker_step\":\"7\",\"branch\":\"work\",\"pr_url\":\"https://example.invalid/pull/5\",\"push_hold\":\"halt-ready-to-merge\"}"
+      }
+    }
+  }
+]

@@ -1462,7 +1462,10 @@ test("gh-stage.js does not depend on jira-sync.js", () => {
   // consumers, and every require here is bundled with it. `defer-mutation.js`
   // (task.52) is on the list because the access gate needs it; it pulls in only
   // node built-ins, so the GitHub-only property above still holds transitively.
+  // `bounded-spawn.js` (task 358) bounds `makeExec`'s output; it requires only
+  // `child_process`.
   assert.deepEqual(requires.filter((r) => r.startsWith(".")).sort(), [
+    "./bounded-spawn.js",
     "./defer-mutation.js",
     "./tracker-workflow.js",
     "./yaml-subset.js",

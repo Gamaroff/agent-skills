@@ -1,0 +1,74 @@
+schema: 2
+task: 'task.358.bounded-spawn-helper'
+task_title: 'Bounded spawn helper for wrappers whose command is a variable'
+gate: CONCERNS
+status_reason: 'Cycle 1''s finding is fixed and held by a committed test that goes red when the fix is reverted. The refute pass found the fix itself incomplete (T358-CR-3, medium, reproduced by QA): the new literal-bound check matches the text anywhere in the call, so a later spread of an undefined maxBuffer, a nested call and an undefined constant still pass the guard.'
+reviewer: 'QA Engineer'
+head: '4301a7ac304c77d1f64fcab854148ccb6948622d'
+updated: '2026-12-09T04:29:52Z'
+
+top_issues:
+  - id: 'T358-CR-3'
+    severity: medium
+    file: 'shared/resources/tests/git-output-bounded.test.mjs'
+    finding: 'LITERAL_BOUND looks for the text "maxBuffer: <literal>" anywhere in the call, so { maxBuffer: 1 << 28, ...opts } and { maxBuffer: 1 << 28, ...{ maxBuffer: undefined } } pass the guard although the later spread sets maxBuffer to undefined, which Node reads as no limit; a literal inside a nested call (mk({ maxBuffer: 1 << 28 })) and an undefined UPPER_SNAKE name (maxBuffer: UNDEF) pass too (origin: code-review, reproduced by QA; reviewer confidence high; controls: a plain literal passes, and no maxBuffer or maxBuffer: undefined is flagged).'
+    suggested_action: 'Count the literal only when it is the last maxBuffer in the call options and no spread or nested call follows it, resolve UPPER_SNAKE names against an allow-list (MAX_BUFFER and the constants this repository defines as numeric literals), and add calibration cases for the spread, nested and undefined-name spellings in both scans.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 90
+
+evidence:
+  tests_reviewed: 9739
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: [3]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary_signals: []
+    boundary_reason: ''
+    notes: 'boundary: false. Candidates read: withBound (fills an option and never refuses), LITERAL_BOUND and unboundedVariableSpawns / unboundedGitCalls in git-output-bounded.test.mjs (a test-suite scanner over tracked source, not an input gate in shipped code; hostile inputs are its in-test calibration cases, and QA ran the spellings by hand). No new input surface.'
+  performance:
+    status: PASS
+    notes: 'The reviewer ran a 100k-term timing probe against the new pattern with no backtracking blow-up; the guard still reads about 520 tracked files once.'
+  reliability:
+    status: PASS
+    notes: 'The helper keeps a caller maxBuffer and fills the bound otherwise; the 1 MiB ENOBUFS failure is unreachable through the migrated wrappers.'
+  maintainability:
+    status: PASS
+    notes: 'The bound is defined once. The guard has a known hole (T358-CR-3), tracked as an issue, not an NFR failure.'
+
+criteria_drift:
+  reason: drift
+  base: reviewed-blob
+  changed:
+    - id: '#5'
+      kind: reworded
+      approved: true
+    - id: '#6'
+      kind: reworded
+      approved: true
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'CR-2 (cleanup, from cycle 1): the stdio "ignore" exemption matches anywhere in the call text, so a later object spread that restores piped stdout still counts as capturing nothing; accept it only when no spread follows.'
+      refs: ['shared/resources/tests/git-output-bounded.test.mjs']
+      remedy: unverified
+    - action: 'CR-4 (cleanup, reproduced by QA): LITERAL_BOUND rejects correct bounded spellings (1e9, 1024 ** 3, (256 * 1024 * 1024), 256 * 1024 * 1024 + 1, a quoted "maxBuffer" key). It errs toward red, so no live site is affected; accept those forms or document that only * and << are supported.'
+      refs: ['shared/resources/tests/git-output-bounded.test.mjs']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T358-CR-3 fixed, or accepted by the owner']

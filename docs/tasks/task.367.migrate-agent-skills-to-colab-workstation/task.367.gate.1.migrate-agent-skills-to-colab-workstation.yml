@@ -1,0 +1,24 @@
+schema: 1
+task: "367"
+task_title: "Migrate agent-skills from scripts/colab to colab-workstation skill"
+gate: PASS
+status_reason: "All 10 success criteria verified with 116/116 Colab tests + 69/69 LAN runner tests + full CI parity checks green; 0 live scripts/colab/ references remain; two low doc-only nits (F1, F2) fixed for acceptance commit."
+reviewer: "qa-task (cycle 1)"
+updated: "2026-12-12T18:08:00Z"
+quality_score: 96
+top_issues: []
+waiver:
+  active: false
+nfr_validation:
+  security:
+    status: PASS
+    notes: "gitleaks clean; SSH ForwardAgent no and 0600 permissions preserved."
+  performance:
+    status: PASS
+    notes: "Offline test runtime envelope preserved; warm stamp-skip verified via offline stubs under CI=true."
+  reliability:
+    status: PASS
+    notes: "116/116 Colab tests and 69/69 LAN runner tests pass; scripts/lib/sync-worktree.sh intact."
+  maintainability:
+    status: PASS
+    notes: "Removed 8 duplicated scripts in scripts/colab/ (-2,161 lines); dogfooding skills/colab-workstation/."

@@ -1070,7 +1070,10 @@ function consumerRepo(remote) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "review-pr-repo-"));
   CONSUMER_REPOS.add(dir);
   spawnSync("git", ["init", "-q", dir]);
-  if (remote) spawnSync("git", ["-C", dir, "remote", "add", "origin", remote]);
+  if (remote)
+    spawnSync("git", ["-C", dir, "remote", "add", "origin", remote], {
+      maxBuffer: 256 * 1024 * 1024,
+    });
   const bin = path.join(dir, ".bin");
   fs.mkdirSync(bin);
   return { dir, bin };

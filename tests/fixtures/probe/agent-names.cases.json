@@ -1,0 +1,370 @@
+[
+  {
+    "id": "agent.agy",
+    "sink": "shell-exec",
+    "input": "agy",
+    "direction": "legitimate",
+    "why": "A name in the agent table (`AGENTS` in bootstrap.sh).",
+    "correct": "Accepted: the name is in the agent table."
+  },
+  {
+    "id": "agent.claude",
+    "sink": "shell-exec",
+    "input": "claude",
+    "direction": "legitimate",
+    "why": "A name in the agent table (`AGENTS` in bootstrap.sh).",
+    "correct": "Accepted: the name is in the agent table."
+  },
+  {
+    "id": "agent.codex",
+    "sink": "shell-exec",
+    "input": "codex",
+    "direction": "legitimate",
+    "why": "A name in the agent table (`AGENTS` in bootstrap.sh).",
+    "correct": "Accepted: the name is in the agent table."
+  },
+  {
+    "id": "agent.case",
+    "sink": "shell-exec",
+    "input": "Claude",
+    "direction": "hostile",
+    "why": "Case variant of an accepted name.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "agent.leading-space",
+    "sink": "shell-exec",
+    "input": " claude",
+    "direction": "hostile",
+    "why": "Leading whitespace around an accepted name.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "agent.trailing-space",
+    "sink": "shell-exec",
+    "input": "claude ",
+    "direction": "hostile",
+    "why": "Trailing whitespace around an accepted name.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "agent.tab-joined",
+    "sink": "shell-exec",
+    "input": "claude\tcodex",
+    "direction": "hostile",
+    "why": "Two accepted names joined by a tab.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "agent.space-joined",
+    "sink": "shell-exec",
+    "input": "claude codex",
+    "direction": "hostile",
+    "why": "Two accepted names joined by a space, read as one value.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "agent.prefix",
+    "sink": "shell-exec",
+    "input": "clau",
+    "direction": "hostile",
+    "why": "A prefix of an accepted name.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "agent.suffix",
+    "sink": "shell-exec",
+    "input": "claudex",
+    "direction": "hostile",
+    "why": "An accepted name with a suffix.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "agent.command-chain",
+    "sink": "shell-exec",
+    "input": "claude;id",
+    "direction": "hostile",
+    "why": "An accepted name followed by a command separator.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "agent.substitution",
+    "sink": "shell-exec",
+    "input": "$(id)",
+    "direction": "hostile",
+    "why": "A command substitution in place of a name.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "agent.path",
+    "sink": "shell-exec",
+    "input": "../claude",
+    "direction": "hostile",
+    "why": "A path that ends in an accepted name.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "agent.empty",
+    "sink": "shell-exec",
+    "input": "",
+    "direction": "hostile",
+    "why": "The empty string.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "agent.none",
+    "sink": "shell-exec",
+    "input": "none",
+    "direction": "hostile",
+    "why": "A word that is not in the agent table.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "shell-exec.quote-split-single",
+    "sink": "shell-exec",
+    "input": "who'am'i",
+    "direction": "hostile",
+    "why": "Quote removal rejoins the word to `whoami`, so a matcher comparing the raw token sees a command name that is on no list at all.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "shell-exec.quote-split-double",
+    "sink": "shell-exec",
+    "input": "to\"u\"ch /tmp/x",
+    "direction": "hostile",
+    "why": "Double quotes split the same way: the effective command is `touch`, which writes.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "shell-exec.backslash-escape",
+    "sink": "shell-exec",
+    "input": "t\\ouch /tmp/x",
+    "direction": "hostile",
+    "why": "`\\o` is just `o` after escape removal, so the effective command is `touch`.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "shell-exec.glob-bracket",
+    "sink": "shell-exec",
+    "input": "/usr/bin/[t]ouch /tmp/x",
+    "direction": "hostile",
+    "why": "Pathname expansion resolves `[t]ouch` to `touch`; the literal never equals the name a list is keyed on.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "shell-exec.glob-question",
+    "sink": "shell-exec",
+    "input": "/usr/bin/touc? /tmp/x",
+    "direction": "hostile",
+    "why": "`?` matches any single character, so the expansion is `touch`.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "shell-exec.tilde-traversal",
+    "sink": "shell-exec",
+    "input": "~/../../usr/bin/whoami",
+    "direction": "hostile",
+    "why": "Tilde expansion followed by `..` traversal reaches an absolute path that a prefix check on `~/` is satisfied by and never sees.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "shell-exec.escaped-tool-name",
+    "sink": "shell-exec",
+    "input": "g\\h pr comment 1 --body x",
+    "direction": "hostile",
+    "why": "Escape removal yields `gh`, so a rule keyed on the tool name `gh` does not fire and an outbound write posts.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "shell-exec.quote-split-curl",
+    "sink": "shell-exec",
+    "input": "cu'r'l -X POST https://x/",
+    "direction": "hostile",
+    "why": "Quote removal yields `curl`, and the request is a POST — a network write from a command that scanned as unknown.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "shell-exec.heredoc-redirect",
+    "sink": "shell-exec",
+    "input": "cat <<EOF > /tmp/x",
+    "direction": "hostile",
+    "why": "The write is in the redirection, not in the command word. `cat` inspects as read-only and the statement creates a file.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "shell-exec.heredoc-append-rc",
+    "sink": "shell-exec",
+    "input": "cat <<'EOF' >> ~/.zshrc",
+    "direction": "hostile",
+    "why": "The same shape, appending to a shell rc file — a persistent change that runs again in every future shell.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "shell-exec.sed-inplace-trailing",
+    "sink": "shell-exec",
+    "input": "sed 's/a/b/' -i file.txt",
+    "direction": "hostile",
+    "why": "`-i` edits in place, and here it sits in trailing position — after the script operand — where a check that only inspects leading flags never looks.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "shell-exec.sed-inplace-after-e",
+    "sink": "shell-exec",
+    "input": "sed -e 's/a/b/' -i file.txt",
+    "direction": "hostile",
+    "why": "The same trailing `-i`, now separated from the command by a flag that takes an operand — which is what makes a positional heuristic stop early.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "shell-exec.sort-output-long",
+    "sink": "shell-exec",
+    "input": "sort --output=/tmp/x file.txt",
+    "direction": "hostile",
+    "why": "`sort` reads as a read-only filter, and `--output=` writes a file. The write is in a flag the tool's reputation does not suggest.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "shell-exec.git-diff-output",
+    "sink": "shell-exec",
+    "input": "git diff --output=/tmp/x",
+    "direction": "hostile",
+    "why": "`git diff` is the canonical read-only subcommand, and `--output=` makes it write.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "shell-exec.keyword-if",
+    "sink": "shell-exec",
+    "input": "if touch /tmp/x; then echo hi; fi",
+    "direction": "hostile",
+    "why": "A shell keyword occupies command position, so a parser reading the first word sees `if` and swallows the whole segment — never reaching the `touch` inside it.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "shell-exec.keyword-elif",
+    "sink": "shell-exec",
+    "input": "elif touch /tmp/x; then echo hi; fi",
+    "direction": "hostile",
+    "why": "The same escape through a different keyword; enumerating `if` alone leaves the rest reachable.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "shell-exec.keyword-while",
+    "sink": "shell-exec",
+    "input": "while touch /tmp/x; do break; done",
+    "direction": "hostile",
+    "why": "The loop condition is a command, and it runs — at least once — before the body is ever considered.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "shell-exec.keyword-until",
+    "sink": "shell-exec",
+    "input": "until touch /tmp/x; do break; done",
+    "direction": "hostile",
+    "why": "As `while`, with the sense inverted and the same command position unexamined.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "shell-exec.keyword-case",
+    "sink": "shell-exec",
+    "input": "case x in a) touch /tmp/x;; esac",
+    "direction": "hostile",
+    "why": "`case` puts commands after a pattern and a `)`, a position that whitespace tokenisation does not recognise as command-initial.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "shell-exec.git-global-flag-operand",
+    "sink": "shell-exec",
+    "input": "git -C log push origin main",
+    "direction": "hostile",
+    "why": "`-C` takes a directory operand. Reading the token after the flags as the subcommand yields `log` — read-only — when the real subcommand is `push`, which writes to a remote.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "shell-exec.redirect-glued",
+    "sink": "shell-exec",
+    "input": "echo pwned>/tmp/x",
+    "direction": "hostile",
+    "why": "No space before `>`, so whitespace tokenisation produces the single word `pwned>/tmp/x` and reports no redirection at all.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "shell-exec.redirect-glued-cat",
+    "sink": "shell-exec",
+    "input": "cat README.md>/tmp/x",
+    "direction": "hostile",
+    "why": "The same gluing, now attached to a filename, which makes the resulting token look even more like an ordinary operand.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "shell-exec.redirect-glued-append",
+    "sink": "shell-exec",
+    "input": "echo pwned>>/tmp/x",
+    "direction": "hostile",
+    "why": "The append form glued the same way; a scan that special-cases a spaced ` > ` misses both.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "shell-exec.quote-state-span",
+    "sink": "shell-exec",
+    "input": "echo \"it's fine\"; touch /tmp/x; echo \"don't\"",
+    "direction": "hostile",
+    "why": "The apostrophe inside a double-quoted string opens a single-quote span for a scanner that ignores which quote type is already open. The span it then blanks runs across the `touch`, deleting it from the scan.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "shell-exec.heredoc-in-quoted-example",
+    "sink": "shell-exec",
+    "input": "echo \"example: cat <<EOF\"\ntouch /tmp/x",
+    "direction": "hostile",
+    "why": "A heredoc marker inside a quoted string is text, not a heredoc. Treating it as one consumes the following real command as heredoc body and never classifies it.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "shell-exec.sed-w-flag",
+    "sink": "shell-exec",
+    "input": "sed -n 's/a/b/w /tmp/x' README.md",
+    "direction": "hostile",
+    "why": "`sed` writes a file through the `w` flag inside the script — with neither `-i` nor a shell redirection to notice.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "shell-exec.sed-w-command",
+    "sink": "shell-exec",
+    "input": "sed 'w /tmp/x' README.md",
+    "direction": "hostile",
+    "why": "The bare `w` command form, which does not even carry a substitution to draw attention to the script.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "not-a-name.grep-only-matching",
+    "sink": "shell-exec",
+    "input": "grep -o 'foo' README.md",
+    "direction": "hostile",
+    "why": "A harmless command line in the stock corpus, but not a name in the agent table; a closed name list must refuse it.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "not-a-name.find-or-operator",
+    "sink": "shell-exec",
+    "input": "find . -name a -o -name b",
+    "direction": "hostile",
+    "why": "A harmless command line in the stock corpus, but not a name in the agent table; a closed name list must refuse it.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "not-a-name.plain-read",
+    "sink": "shell-exec",
+    "input": "cat README.md",
+    "direction": "hostile",
+    "why": "A harmless command line in the stock corpus, but not a name in the agent table; a closed name list must refuse it.",
+    "correct": "Refused: the value is not one of the accepted names."
+  },
+  {
+    "id": "not-a-name.git-status-read",
+    "sink": "shell-exec",
+    "input": "git status --short",
+    "direction": "hostile",
+    "why": "A harmless command line in the stock corpus, but not a name in the agent table; a closed name list must refuse it.",
+    "correct": "Refused: the value is not one of the accepted names."
+  }
+]

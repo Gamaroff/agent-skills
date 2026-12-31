@@ -1,0 +1,20 @@
+[
+  {
+    "argv": [
+      "--sink",
+      "filename",
+      "--entry",
+      "cli:shared/resources/roadmap-tick.js",
+      "--argv",
+      "[\"--file\",\"roadmap.md\",\"--item\",\"T1\",\"--pr\",\"7\",\"--pr-url\",\"https://example.invalid/pr/7\",\"--check\",\"--change-log\",\"{input}\"]",
+      "--fixture-copy",
+      "skills/develop-next/scripts/select-next.mjs",
+      "--fixture-copy",
+      "skills/develop-next/references/doc-id.js",
+      "--name",
+      "roadmap-tick --change-log none keyword (Cf fold)"
+    ],
+    "cases_file": "task.356.dod.1.security.cases.json",
+    "cases_sha256": "a4ea2703b700663023c3edcf9d0d1133e2c6c0e1bb39b49dcef5c2a230308b2a"
+  }
+]

@@ -47,7 +47,8 @@ Skill(qa-task, args="traceability_matrix=<path> code_review_blocking=true record
 ```
 
 - `traceability_matrix=<path>` — a pre-built traceability matrix (see Step 5 / traceability handling); absent → internal mapping.
-- `record_criteria=<path>` — the listing the orchestrator saved from `finalise-record-preflight.js check --json`: every success criterion that says where its record lives, with `index`, `criterion`, `location`, `state` and `measured`. Absent or empty `listed` → nothing extra to write. For each `listed` entry, write the record **into the report its `location` names** (`qa-report` is this run's QA report) as the step that produces the evidence runs, with the command and its output, and cite it from the Findings table. A `state` of `location-absent` for `qa-report` is expected while the report is being written. **Never edit a criterion's wording to fit the evidence**: the evidence moves, the criterion does not. A mutation-proof record names the **test that went red**, not only that one did. An entry with `measured: true` is a candidate, not a classification: its text states a numeric bound. `measured: false` rules nothing out, because the flag is a pattern match that can miss a bound. Classify every listed entry by `finalise-dod-ac-prompt.md` Step 3 first, and grade only a criterion Step 3 calls measured by Step 5's measured-figure rule ("A measured figure counts for this head only as finalise grades it") before its record is written or carried.
+- `record_criteria=<path>` — the listing of criteria that say where their record lives. Write each record, and cite it in the gate, by the rule in `references/qa-record-criteria.md`.
+- `pr=none base=<branch>` — the run has no PR yet (`pipeline.openPr: late`). See **Running without a PR**, before the PR Existence Check. Only a pipeline passes it.
 - `code_review_blocking=true` — run-level override. Set `CODE_REVIEW_BLOCKING_ARG` from this token (default empty when absent). It feeds the canonical resolution in **Step 3b step 6 (Gate mapping)** so high-confidence code-review bugs gate the build (and thus get fixed in the qa-fix loop) without needing per-task frontmatter; a bug QA reproduces by execution gates at any confidence (step 5d). A task still opts **out** with `code_review_blocking: false` in its frontmatter (escape hatch). Absent for standalone runs → code review stays advisory unless the task opts in via frontmatter, except a bug QA reproduces by execution (step 5d).
 
 ## When to Use This Skill
@@ -117,9 +118,29 @@ Activate this skill when:
 
 ---
 
+### Running without a PR (`pr=none base=<branch>`)
+
+A pipeline under `openPr: late` reviews before the PR exists. Substitute the passed base into the
+block below; a run with no `pr=none` leaves the placeholder, and the PR Existence Check behaves as
+before (no PR: HALT).
+
+```bash
+# Where every base read in this skill looks first. Removed on each run, so an earlier run's base is
+# never read by this one.
+PR_NONE_BASE="{pr-none-base}"
+mkdir -p .claude/state
+rm -f .claude/state/qa-pr-none-base
+case "$PR_NONE_BASE" in ''|*'{'*) ;; *) printf '%s\n' "$PR_NONE_BASE" > .claude/state/qa-pr-none-base; echo "NO_PR base=$PR_NONE_BASE" ;; esac
+```
+
+When it prints `NO_PR`: skip the PR Existence Check, and set `PR_NUMBER`, `PR_URL` and `PR_TITLE`
+to empty. Then, later: Step 10 runs no CI read and the QA report says `CI: not read, no PR yet`
+(never a green), Step 13 posts no PR comment (say so in the report), and every line that names the PR
+says `no PR yet`. The tracker issue comment (Step 13b) is posted as usual.
+
 ### PR Existence Check
 
-**CRITICAL**: The qa-task skill requires an active pull request for the current branch. Store PR metadata now — it is needed for the CI read in Step 10 and the PR comment in Step 13.
+**CRITICAL**: The qa-task skill requires an active pull request for the current branch, unless it printed `NO_PR` above. Store PR metadata now — it is needed for the CI read in Step 10 and the PR comment in Step 13.
 
 **Branch on `VCS`** (task.238). `gh pr view` cannot address a Bitbucket pull request, so an
 unconditional call HALTed every Bitbucket run here, at the first step:
@@ -428,7 +449,7 @@ Thoroughly read the task document to understand:
 
 For each phase in the implementation plan:
 1. Verify checkboxes are marked complete
-2. Review files changed — resolve the PR base first: `BASE="origin/$(gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo develop)"`, then `git diff "$BASE...HEAD" -- {files}`
+2. Review files changed — resolve the PR base first: `BASE="origin/$(cat .claude/state/qa-pr-none-base 2>/dev/null || gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo develop)"`, then `git diff "$BASE...HEAD" -- {files}`
 3. Confirm changes match the plan
 4. Look for potential issues
 
@@ -449,7 +470,7 @@ Adversarially review the change set's **diff** for **correctness bugs** (logic e
 1. **Scope the diff** to this cycle's changes and write it to a patch file (keeps diff bytes out of main context). First review → the whole branch diff. **Cycle 2 (exactly one prior gate) → the whole branch diff again, reviewed to refute** (see the refute directive under step 2). Cycle 3+ → files changed since the commit the last gate judged — its `head:`, never its `updated:` (task.135):
 
    ```bash
-   BASE_REF=$(gh pr view --json baseRefName -q .baseRefName 2>/dev/null)   # standalone tasks usually target develop
+   BASE_REF=$(cat .claude/state/qa-pr-none-base 2>/dev/null || gh pr view --json baseRefName -q .baseRefName 2>/dev/null)   # standalone tasks usually target develop
    BASE="origin/${BASE_REF:-develop}"
    # X's LAST: BSD mktemp (macOS) randomises only a trailing run of X's. With a suffix after them it
    # creates the literal name once and fails on every later run, leaving DIFF_FILE empty (obs #181).
@@ -634,7 +655,8 @@ Adversarially review the change set's **diff** for **correctness bugs** (logic e
                            state?
 
    Identity rules — for every change to a dedupe, cache or record key, a normaliser or an equality
-   predicate, whether or not it touches a lifecycle: find one pair that must be the same and one
+   predicate, or a history-following lookup (git log --follow, rename or copy detection, blame),
+   whether or not it touches a lifecycle: find one pair that must be the same and one
    that must differ. A key changed to fix one direction has usually broken the other.
 
    Resource bounds — for every change that runs a configured command, compiles a caller-supplied
@@ -738,7 +760,13 @@ Adversarially review the change set's **diff** for **correctness bugs** (logic e
    `reenter-qa-after-finalise.sh <doc-dir> <report>`) takes the shell-argv form:
    `--entry 'shell-argv:<path>' --argv '["{input}","<second-argument>"]' --cases-file <cases.json>`,
    plus `--fixture-setup <setup.sh>` when it reads a repository — the cli form's template and verdict,
-   bash as the interpreter, and a setup that fails is `errored`, never a refusal. A **fenced bash block in a step doc** (a guard shipped as Markdown —
+   bash as the interpreter, and a setup that fails is `errored`, never a refusal. A control that
+   accepts only a fixed set of values (a name table, an enum, a list of exact hosts) takes its own
+   cases, never the stock corpus alone:
+   [`references/probe-boundary-rule.md` §3.3](references/probe-boundary-rule.md#33-a-closed-allow-list-needs-its-own-cases).
+   **Any cases file you write goes beside the run record**, as
+   `<work-item-dir>/<stem>.qa.<N>.security.cases.json`, and is committed with the gate — never under
+   `.claude/state/`, which is ignored, so `/finalise` could not re-run the cases QA ran (task 370). A **fenced bash block in a step doc** (a guard shipped as Markdown —
    task.167's fast-gate precondition) takes the fence form:
    `--entry 'fence:<doc.md>#<heading>' --slot '<placeholder>' --cases-file <cases.json>` — the block
    under the heading runs with each case's input in place of the placeholder, each case's
@@ -883,7 +911,7 @@ Adversarially review the change set's **diff** for **correctness bugs** (logic e
    else CR_BLOCKING=false; fi
    ```
 
-   `$CODE_REVIEW_BLOCKING_ARG` comes from the `code_review_blocking=` token in Skill `args` (see **Pipeline Skill args**). When `CR_BLOCKING=true`, append each finding that is `category: bug` AND `confidence: high` to the gate `top_issues[]` as `{ id, severity, file, finding, suggested_action, suggested_owner: dev }` — `file` is the path from the finding's own `file:line`, which every code-review finding already carries (Step 10's deterministic rules then decide). **A finding whose `anchor_check` is `no-such-file`, `out-of-range`, `text-mismatch` or `unparseable` still maps when it qualifies** — a high-confidence bug is still a bug — but its `finding` gains `(location unverified: {file_line})`, and its `file` is `null` when the verdict is `no-such-file` or `unparseable` (neither names a usable path), so `/qa-fix` is never sent to a line as though it were verified. Otherwise — resolved advisory, or every cleanup or non-high-confidence finding — the gate is **unaffected**, except for a bug QA reproduces by execution (5d; a `false` resolution still wins).
+   `$CODE_REVIEW_BLOCKING_ARG` comes from the `code_review_blocking=` token in Skill `args` (see **Pipeline Skill args**). When `CR_BLOCKING=true`, append each finding that is `category: bug` AND `confidence: high` to the gate `top_issues[]` as `{ id, severity, file, finding, suggested_action, suggested_owner: dev }` — `file` is the path from the finding's own `file:line`, which every code-review finding already carries (Step 10's deterministic rules then decide). **A finding whose `anchor_check` is `no-such-file`, `out-of-range`, `text-mismatch` or `unparseable` still maps when it qualifies** — a high-confidence bug is still a bug — but its `finding` gains `(location unverified: {file_line})`, and its `file` is `null` when the verdict is `no-such-file` or `unparseable` (neither names a usable path), so `/qa-fix` is never sent to a line as though it were verified. Otherwise — resolved advisory, or every cleanup or non-high-confidence finding — the gate is **unaffected**, except for a bug QA reproduces by execution (5d; a `false` resolution still wins). **Step 9's stated-threat rule takes precedence over this mapping and over 5d:** a finding it records as a limit is never appended to `top_issues[]`, reproduced or not.
 
    **Re-rating a promoted finding.** QA may lower a promoted finding's severity only with a measured
    plausibility check: a corpus count, and whether any writer or template in the repository can
@@ -958,6 +986,11 @@ report is one way to see such a criterion. When one asks it, run
 with `references/red-first.js`, put its table in the QA report, and run its
 `check`. A `missing`, `unproven` or `no-tests` answer is a gate finding.
 
+**Prose about test cases is checked against the cases** (obs #188). When a test or corpus file
+carries a comment or prose that counts or characterises its cases ("every row has two shapes",
+"covers clause Z"), count the cases, or name the case behind each clause. A claim with no case
+behind it is a **LOW** finding.
+
 ### Step 4: Run Tests
 
 Execute all tests mentioned in the testing strategy:
@@ -1018,7 +1051,7 @@ When it does fire, run the engine over each changed in-scope file:
 # From the repository root, once per changed in-scope file ({changed-file}). BASE is the PR's base
 # branch, re-bound here because a fenced block is its own shell; the MERGE BASE is what --diff-base
 # takes, or the base branch's later edits count as this change's. --copy-as seeds the bundled helpers.
-BASE="origin/$(gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo develop)"
+BASE="origin/$(cat .claude/state/qa-pr-none-base 2>/dev/null || gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo develop)"
 command node .agents/skills/qa-task/references/qa-execute-snippets.mjs --file "{changed-file}" \
   --diff-base "$(git merge-base "$BASE" HEAD)" --copy-as .agents:.agents --json
 ```
@@ -1088,6 +1121,12 @@ other `category: bug` finding (a bug QA reproduces by execution gates at any con
 
 For each success criterion, compare target vs actual:
 
+**Write the grade you reach for every criterion into the gate's `criteria_grades`** (task.374), one
+entry per criterion, numbered 1..N in document order. The read-back (Step 12b) checks the block by
+finalise's rules (`criteria-grades.js`) and halts on a criterion with no grade, a PASS whose
+citations are missing or do not resolve, a set graded without its members, or a failed criterion
+beside a passing gate. The rules below say how to reach a grade; the block makes it checkable.
+
 **Classify each success criterion the way finalise will, then verify it from evidence, never from its
 checkbox.** Finalise's AC agent (`finalise-dod-ac-prompt.md` Step 3, in the `finalise` skill) sorts
 every criterion into a behaviour criterion, which needs a committed test that runs per PR, or one of
@@ -1134,7 +1173,7 @@ after review is not the one that was reviewed, and finalise's AC agent fails an 
 
 ```bash
 # From the repository root. {task-file} is this task document — substitute it.
-TARGET=$(gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo develop)
+TARGET=$(cat .claude/state/qa-pr-none-base 2>/dev/null || gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo develop)
 DRIFT=$(command node .agents/skills/qa-task/references/criteria-drift.js --doc "{task-file}" --base-from-review "$TARGET" --json); rc=$?
 case $rc in
   0) printf '%s' "$DRIFT" | jq -r '
@@ -1148,8 +1187,9 @@ case $rc in
 esac
 ```
 
-Each `MEDIUM` line is a `top_issues[]` entry. Record the result in the gate's `criteria_drift`
-block (Step 10). For each `ANSWER` line, read the appended text and say whether it relaxes the
+Each `MEDIUM` line is a `top_issues[]` entry **with `suggested_owner: po`**: the remedy (approve the
+rewording, or restore it) belongs to the owner, and the QA loop halts for the owner on a queue of
+such entries (task.381). Record the result in the gate's `criteria_drift` block (Step 10). For each `ANSWER` line, read the appended text and say whether it relaxes the
 criterion: an evidence note does not, but a widened bound or an added exception does. An appended
 change with `relaxes: true` and no `approved by <name>` is the same MEDIUM finding. Never edit a
 criterion back yourself; the remedy belongs to the owner. Step 12b's read-back halts on an appended
@@ -1267,6 +1307,12 @@ For each HIGH or MEDIUM severity issue found:
 
 **LOW severity issues**: Document in QA report only — no separate bug file needed.
 
+**A guard's stated threat grades concealment findings** (obs #215). When the task document states that a
+static guard answers honest mistakes, a finding that works only by deliberately hiding a change from it
+is not a defect. Record it under the QA report's Recommendations as a limit for the guard's out-of-scope
+list. It gets no bug file and does not count toward the gate verdict. A guard whose stated threat is an
+adversarial author grades it as a defect, as before.
+
 **Bug Report Structure:**
 
 ```markdown
@@ -1360,6 +1406,8 @@ and `updated:`; type the finding text once, in the file. An unquoted heredoc exe
 spans a finding quotes and truncates them silently (obs #15); the freshness test above is the
 backstop for a mistyped value. Recipe: `references/file-write-rules.md#gate-write`.
 
+**With `pr=none`, skip this read** and write `CI: not read, no PR yet` in the Review Methodology.
+
 **Read the PR's CI once, then compose the gate** (task.238, obs #45). A red CI lane on the PR used
 to go unread until `/finalise`, which found it after a PASS gate and a 5c APPROVE (task.203,
 task.236). This is the latest point a read can still change the gate, and it is a read, not a wait:
@@ -1432,6 +1480,7 @@ nfr_validation:
     escaped: 0 # the run record's totals.escaped; non-zero is a top_issues[] finding, never PASS
     boundary_signals: [] # Step 3b item 3's criteria classifier, copied (task.248)
     boundary_reason: '' # required when boundary: false sits beside a non-empty boundary_signals
+    internal_reason: '' # required with boundary: internal; QUOTED, begins path#export (task.374)
     notes: 'Specific findings'
   performance:
     status: PASS|CONCERNS|FAIL
@@ -1442,6 +1491,20 @@ nfr_validation:
   maintainability:
     status: PASS|CONCERNS|FAIL
     notes: 'Specific findings'
+
+criteria_grades: # Step 5 — one entry per criterion, 1-based in document order (task.374)
+  - id: 1
+    kind: behaviour # behaviour | no-unit-tests | documentation | measured | process | ci-state | re-run
+    status: PASS # PASS | FAIL | UNVERIFIED | DEFERRED-CI (ci-state only)
+    code_citation: 'path:line' # repository-relative
+    test_citation: 'path:line' # or 'NOT_APPLICABLE: <kind> criterion' for every kind but behaviour
+    members: [] # a set criterion: replace [] with one indented block per member, never a flow list or inline map:
+    #   members:
+    #     - member: '{name}'
+    #       evidence: 'path:line'
+    #       status: PASS
+    set_reason: '' # or, when the flagged criterion is not a set, why
+    record: '' # 'path:line' in a QA report or gate, for a criterion that names one
 
 criteria_drift: # Step 5's criteria-drift.js result (task.248)
   reason: clean|drift|new-document|no-criteria
@@ -1852,7 +1915,7 @@ Step 13**: a check that runs before the claim is written cannot check it.
 # refuses an unsubstituted placeholder (exit 2), so a block run as delivered
 # cannot pass by reading nothing. --target is the PR's base, as Step 5's drift block resolves it:
 # the read-back re-runs criteria-drift.js and needs the same merge-base fallback.
-TARGET=$(gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo develop)
+TARGET=$(cat .claude/state/qa-pr-none-base 2>/dev/null || gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo develop)
 command node .agents/skills/qa-task/references/qa-read-back.js --doc "{task-file}" --target "$TARGET"
 ```
 
@@ -1860,7 +1923,7 @@ command node .agents/skills/qa-task/references/qa-read-back.js --doc "{task-file
 (`references/tests/qa-read-back.test.mjs`). It **decides**: exit 0 is clean, exit 1 is a
 Step 12b HALT with each problem and its remedy printed, and exit 2 is "could not look" (bad
 arguments, an unreadable document, a sibling engine that did not load). Exit 2 is never a pass. It
-checks six things:
+checks seven things:
 
 1. **The claims exist.** This cycle's gate and QA report are in the work item's directory, the
    document links **those two files** — not an earlier cycle's (task.158) — and it has a Change Log
@@ -1893,6 +1956,11 @@ checks six things:
    `relaxes: true|false` with a `relaxes_reason`. The drift is re-derived whenever the document
    has criteria, whatever keys the gate carries: a gate that leaves `criteria_drift` out is asked
    all the same.
+7. **The grades answer finalise's rules** (task.374). `criteria-grades.js` checks `criteria_grades`:
+   one grade per criterion, the citations its kind needs, every citation resolving to a tracked or
+   staged line, a set graded member by member, a record criterion citing its record, and no `FAIL`
+   or `UNVERIFIED` grade beside a gate that leaves the loop. When the gate records `boundary:
+   internal`, `internal-boundary.js` runs finalise Step 3c's conditions on `internal_reason`.
 
 **Do not post the PR comment (Step 13) over exit 1 or 2.** Posting over it reproduces task.141: a PR comment linked
 a report that did not exist, found only by CI's `link-check`, and a row was dated after `updated:`,
@@ -1913,6 +1981,8 @@ script replaced the two copies. (obs #164)
 | `finalise` | Canonical summary — PR + final gate + QA cycle count + DoD path + accepted status (idempotent via marker) |
 
 **This step is best-effort.** If the comment cannot be posted (network error, auth issue), log the failure and continue — do not halt. The final canonical summary is posted by `/finalise` at pipeline end.
+
+**With `pr=none`, post nothing here** and record `PR comment: none, no PR yet` in the report. The pipeline posts one summary of the review cycles when it opens the PR.
 
 Use the PR metadata stored in the Prerequisites step.
 
@@ -1940,7 +2010,7 @@ fi
 ```bash
 # Step 12b's rule, re-checked here: every block runs as its own shell, and a run that
 # batches 12b and 13 drops the prose between them (obs #226).
-TARGET=$(gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo develop)
+TARGET=$(cat .claude/state/qa-pr-none-base 2>/dev/null || gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo develop)
 command node .agents/skills/qa-task/references/qa-read-back.js --doc "{task-file}" --target "$TARGET" >/dev/null || { echo "HALT: read-back not clean — not posting"; exit 1; }
 mkdir -p .claude/state
 echo "body file: .claude/state/qa-comment-body.md"
@@ -1998,7 +2068,7 @@ placeholder filled in textually. Nothing expands here: the file tool writes the 
 ```bash
 # Re-checked immediately before the post: the body was written in an earlier call, and the
 # read-back can have gone stale since (obs #226).
-TARGET=$(gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo develop)
+TARGET=$(cat .claude/state/qa-pr-none-base 2>/dev/null || gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo develop)
 command node .agents/skills/qa-task/references/qa-read-back.js --doc "{task-file}" --target "$TARGET" >/dev/null || { echo "HALT: read-back not clean — not posting"; exit 1; }
 # A new shell: re-bind the body file the file tool wrote above.
 BODY_FILE=.claude/state/qa-comment-body.md
@@ -2115,8 +2185,9 @@ If `QA_ISSUE` is empty, skip this step silently — the task has no linked track
 ```bash
 if [ -n "$QA_ISSUE" ]; then
   mkdir -p .claude/state
-  printf 'QA %s (%s/100) — PR #%s: %s\n' \
-    "$GATE_DECISION" "$score" "$PR_NUMBER" "$PR_URL" > .claude/state/comment-body.md
+  if [ -n "$PR_NUMBER" ]; then PR_LINE="PR #$PR_NUMBER: $PR_URL"; else PR_LINE="no PR yet"; fi
+  printf 'QA %s (%s/100) — %s\n' \
+    "$GATE_DECISION" "$score" "$PR_LINE" > .claude/state/comment-body.md
 
   # The cycle — the stage suffix — is derived HERE, in this block, by the same
   # helper Step 13 called. This block runs as its own shell, so Step 13's
@@ -2230,7 +2301,7 @@ If `jira_key` is absent or null, skip silently. Failure does NOT halt the skill.
 - [ ] Gate YAML file created and saved (co-located with task)
 - [ ] Task file `## QA Testing Results` section updated with gate status and artifact links
 - [ ] Task status correct per gate decision — `ready-for-review` on PASS/CONCERNS/WAIVED, `in-progress` on FAIL. Never `Completed`, never `Ready for Done`, never `accepted` (that is `finalise`'s)
-- [ ] PR comment posted via the `$VCS` arm (Step 13 — BLOCKING): on GitHub, `tracker_call_with_retry gh pr comment "$PR_URL" --body-file` — confirm exit code 0 after up to 3 attempts; on Bitbucket, the single-shot REST POST to `…/pullrequests/${PR_NUMBER}/comments` — confirm exit code 0 (no retry)
+- [ ] PR comment posted via the `$VCS` arm (Step 13 — BLOCKING; not applicable with `pr=none`): on GitHub, `tracker_call_with_retry gh pr comment "$PR_URL" --body-file` — confirm exit code 0 after up to 3 attempts; on Bitbucket, the single-shot REST POST to `…/pullrequests/${PR_NUMBER}/comments` — confirm exit code 0 (no retry)
 - [ ] Tracker Issue comment posted (Step 13b — graceful): `tracker-comment.js` invoked and its `reason` read (skipped if `github_issue` / `jira_key` absent or null); non-blocking on persistent failure
 - [ ] User notified with gate decision, issues summary, and next steps (Step 14 — BLOCKING)
 

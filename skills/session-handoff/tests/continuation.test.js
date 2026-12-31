@@ -304,7 +304,12 @@ const GIT_ENV = {
   GIT_COMMITTER_EMAIL: "t@example.com",
 };
 const git = (cwd, ...args) =>
-  execFileSync("git", args, { cwd, env: GIT_ENV, encoding: "utf8" }).trim();
+  execFileSync("git", args, {
+    maxBuffer: 256 * 1024 * 1024,
+    cwd,
+    env: GIT_ENV,
+    encoding: "utf8",
+  }).trim();
 
 function tempRepo(t, branch) {
   const dir = fs.realpathSync(

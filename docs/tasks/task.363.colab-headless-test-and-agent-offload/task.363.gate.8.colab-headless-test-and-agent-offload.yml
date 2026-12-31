@@ -1,0 +1,98 @@
+schema: 2
+task: 'task.363.colab-headless-test-and-agent-offload'
+task_title: 'Headless Colab CLI test and agent offload route (test:colab)'
+gate: CONCERNS
+status_reason: 'The three findings of cycle 7 are fixed. Two medium findings are open: an interrupted run frees its VM before it has stopped it, and a runner test fails on CI, where timeout is the uutils version.'
+reviewer: 'QA Engineer'
+head: '520d6bcd8b2cd03ff6aec27c176bb8f72325262a'
+updated: '2026-12-11T13:01:48Z'
+
+top_issues:
+  - id: 'T363-C8-1'
+    severity: medium
+    file: 'scripts/colab/run.sh'
+    finding: 'The ssh that holds the VM lock is in the run''s process group, and the real client ends on INT, TERM and HUP. A Ctrl-C before the suite starts frees the lock while the cleanup still stops the VM, so a second run on the same session name can be let in and lose its VM (origin: code review, reproduced by QA with the real ssh client and a stub colab).'
+    suggested_action: 'Start the lock''s ssh in a process group of its own, so that only closing descriptor 8 ends it, and add a test that signals the whole group with a stub ssh that ends on a signal.'
+    suggested_owner: dev
+    status: open
+  - id: 'T363-CI-1'
+    severity: medium
+    file: 'tests/test-colab-runner.test.js'
+    finding: 'CI check test failed on 520d6bcd8b2c (https://github.com/Gamaroff/agent-skills/actions/runs/48784448117/job/149981052090); green on develop. The cleanup now ignores TERM, and uutils timeout (Ubuntu 26.04) passes that on to its command, where GNU timeout does not. A test asserts the GNU behaviour. The -k limits of the runner still hold.'
+    suggested_action: 'Give the CLI the default TERM again, or assert the result instead: a stop that hangs is ended by -k. Cover both kinds of timeout with a stub.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 80
+
+evidence:
+  tests_reviewed: 109
+  phases_verified: 6/6
+  trace:
+    phases_covered: [1, 2, 3, 4, 5, 6]
+    phases_with_issues: [3, 4]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 50
+    escaped: 0
+    boundary: true
+    boundary_signals: ['refused', 'is refused']
+    notes: 'The --run and --session guards were probed again at this head under bash and zsh: all 50 as required.'
+  performance:
+    status: PASS
+    notes: 'Unchanged. The run times of cycle 2 stand.'
+  reliability:
+    status: CONCERNS
+    notes: 'An interrupted run gives up its VM''s lock before it has stopped the VM (T363-C8-1).'
+  maintainability:
+    status: CONCERNS
+    notes: 'One runner test depends on which timeout is installed, and is red on CI (T363-CI-1). ShellCheck and Prettier are clean.'
+
+criteria_drift:
+  reason: drift
+  base: reviewed-blob
+  changed:
+    - id: '#8'
+      kind: reworded
+      approved: true
+
+bug_resolution:
+  bugs_fixed: 5
+  bugs_remaining: 2
+  fix_date: '2026-12-11'
+  total_iterations: 7
+  verification_method: 'Named tests and eight mutations at this head, and the code review; bugs 1 to 5 closed, bugs 6 and 7 new'
+
+recommendations:
+  immediate:
+    - action: 'Fix the two open findings.'
+      refs: ['scripts/colab/run.sh', 'tests/test-colab-runner.test.js']
+  future:
+    - action: 'The LAN container has GNU timeout (Debian), and CI has the uutils version (Ubuntu 26.04), so the fast gate cannot show a difference between them.'
+      refs: ['scripts/remote-test/Dockerfile']
+      remedy: unverified
+    - action: 'Known limit: a run reads its new VM''s endpoint just after the create, so a second creator of the name in that moment is taken for its own VM.'
+      refs: ['scripts/colab/run.sh']
+      remedy: unverified
+    - action: 'A plain run could also try its session name when Colab''s list misses the endpoint for seconds. It prints the stop command today.'
+      refs: ['scripts/colab/run.sh']
+      remedy: unverified
+    - action: 'CR-6 of cycle 2 (low confidence, not reproduced): on a kept VM, a bootstrap that outlives its run may overlap the next run. Let the lock command treat a running bootstrap as busy.'
+      refs: ['scripts/colab/colab-lib.sh', 'scripts/colab/bootstrap.sh']
+      remedy: unverified
+    - action: 'The TEST_LOCAL block and the 30/75 minute default are copies of those in scripts/remote-test/run.sh; move them to a shared function.'
+      refs: ['scripts/colab/run.sh', 'scripts/remote-test/run.sh']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions:
+    - 'The PR''s test job is green.'
+    - 'T363-C8-1 is closed, or accepted by the owner.'

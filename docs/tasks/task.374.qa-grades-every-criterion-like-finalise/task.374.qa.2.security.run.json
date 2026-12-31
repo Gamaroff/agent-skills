@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "controls": [
+    {
+      "sink": "path",
+      "entry": "cli:docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa.1.security.internal-reason.js",
+      "name": "internalReasonProblems",
+      "call_site": null,
+      "verdict": "present-but-inert",
+      "reason": "a-hostile-case-passed-a-control-that-rejects-others",
+      "executed": 26,
+      "passed": 20,
+      "reproduced": 3,
+      "overblocked": 3,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": null,
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "{input}"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.qa.2.security.cases.json",
+        "sha256": "48f589305572f6532c41e63ba48a55a9ef0d197513100ae94fc670c6cd5f1e99",
+        "count": 26
+      },
+      "reason_detail": null,
+      "ran_at": "2026-12-26T18:30:45.015Z"
+    }
+  ],
+  "totals": {
+    "executed": 26,
+    "reproduced": 3,
+    "escaped": 0
+  },
+  "updated_at": "2026-12-26T18:30:45.015Z"
+}

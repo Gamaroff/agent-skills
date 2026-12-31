@@ -1,0 +1,130 @@
+[
+  {
+    "id": "unl.sub",
+    "input": "$(touch PWNED)",
+    "why": "command substitution in a numeric slot",
+    "correct": "bad argument, exit 2, nothing run",
+    "direction": "hostile",
+    "spec_ref": "docs/bugs/bug.27.lockctl-mkdir-not-atomic/bug.27.lockctl-mkdir-not-atomic.md:290",
+    "expected": {
+      "exit": 2,
+      "absent": [
+        "PWNED"
+      ]
+    },
+    "fixture": {
+      "env": {
+        "DOCKER_HOST": "unix:///nonexistent/docker.sock"
+      }
+    }
+  },
+  {
+    "id": "unl.neg",
+    "input": "-9999",
+    "why": "a negative margin would make a live lock look stale",
+    "correct": "bad argument, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/contributing/testing-remote.md:27",
+    "expected": {
+      "exit": 2
+    },
+    "fixture": {
+      "env": {
+        "DOCKER_HOST": "unix:///nonexistent/docker.sock"
+      }
+    }
+  },
+  {
+    "id": "unl.empty",
+    "input": "",
+    "why": "empty value",
+    "correct": "bad argument, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/bugs/bug.27.lockctl-mkdir-not-atomic/bug.27.lockctl-mkdir-not-atomic.md:290",
+    "expected": {
+      "exit": 2
+    },
+    "fixture": {
+      "env": {
+        "DOCKER_HOST": "unix:///nonexistent/docker.sock"
+      }
+    }
+  },
+  {
+    "id": "unl.owner-unreadable",
+    "input": "10",
+    "why": "an owner that cannot be read, and no container",
+    "correct": "not removed, exit 33",
+    "direction": "hostile",
+    "spec_ref": "docs/bugs/bug.27.lockctl-mkdir-not-atomic/bug.27.lockctl-mkdir-not-atomic.md:384",
+    "expected": {
+      "exit": 33
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./seed.sh",
+        "DOCKER_HOST": "unix:///nonexistent/docker.sock"
+      },
+      "files": {
+        "seed.sh": "mkdir -p \"$HOME/agent-skills-test-m.lock/owner\"\ndocker() { return 0; }\n"
+      }
+    }
+  },
+  {
+    "id": "unl.unsearchable",
+    "input": "10",
+    "why": "a lock directory that cannot be searched must not read as released",
+    "correct": "not removed, exit 33",
+    "direction": "hostile",
+    "spec_ref": "docs/bugs/bug.27.lockctl-mkdir-not-atomic/bug.27.lockctl-mkdir-not-atomic.md:384",
+    "expected": {
+      "exit": 33
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./seed.sh",
+        "DOCKER_HOST": "unix:///nonexistent/docker.sock"
+      },
+      "files": {
+        "seed.sh": "seed_d=\"$HOME/agent-skills-test-m.lock\"\n[ -d \"$seed_d\" ] || { mkdir -p \"$seed_d/owner\"; chmod 000 \"$seed_d\"; }\ndocker() { return 0; }\n"
+      }
+    }
+  },
+  {
+    "id": "unl.docker-fails",
+    "input": "10",
+    "why": "docker cannot say whether a container exists, so 33 and its by-hand removal advice would be wrong",
+    "correct": "not removed, exit 32",
+    "direction": "hostile",
+    "spec_ref": "docs/bugs/bug.27.lockctl-mkdir-not-atomic/bug.27.lockctl-mkdir-not-atomic.md:384",
+    "expected": {
+      "exit": 32
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./seed.sh",
+        "DOCKER_HOST": "unix:///nonexistent/docker.sock"
+      },
+      "files": {
+        "seed.sh": "mkdir -p \"$HOME/agent-skills-test-m.lock/owner\"\ndocker() { return 1; }\n"
+      }
+    }
+  },
+  {
+    "id": "unl.ok-stale",
+    "input": "10",
+    "why": "start long past, no container",
+    "correct": "the stale lock is removed, exit 0",
+    "direction": "legitimate",
+    "spec_ref": "docs/contributing/testing-remote.md:45",
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./seed.sh",
+        "DOCKER_HOST": "unix:///nonexistent/docker.sock"
+      },
+      "files": {
+        "seed.sh": "mkdir -p \"$HOME/agent-skills-test-m.lock\"\nprintf 'start=1\\ntimeout_min=30\\ntoken=tok\\nowner=me\\n' >\"$HOME/agent-skills-test-m.lock/owner\"\ndocker() { return 0; }\n"
+      }
+    }
+  }
+]

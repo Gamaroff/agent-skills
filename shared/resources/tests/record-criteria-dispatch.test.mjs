@@ -31,7 +31,6 @@ const STEP_DOC = join(
   "resources",
   "develop-pipeline-step-5-6-qa-loop.md",
 );
-const QA_TASK = join(REPO_ROOT, "skills", "qa-task", "SKILL.md");
 const ENGINE = join(
   REPO_ROOT,
   "shared",
@@ -46,15 +45,16 @@ after(() => {
 
 const doc = readFileSync(STEP_DOC, "utf8");
 
-// The fenced bash block that runs the preflight: the one that mentions record-criteria.json.
-function extractPreflightBlock() {
+// The fenced bash block that runs the preflight for one orchestrator. One each, so each
+// consumer's own bundled engine is the one run.
+function extractPreflightBlock(orchestrator = "develop-task") {
   const blocks = [...doc.matchAll(/```bash\n([\s\S]*?)```/g)].map((m) => m[1]);
-  const hits = blocks.filter((b) => b.includes("finalise-record-preflight.js"));
-  assert.equal(
-    hits.length,
-    1,
-    "exactly one fenced block runs the record preflight",
+  const runs = blocks.filter((b) => b.includes("finalise-record-preflight.js"));
+  assert.equal(runs.length, 2, "one preflight block per orchestrator");
+  const hits = runs.filter((b) =>
+    b.includes(`.agents/skills/${orchestrator}/references/`),
   );
+  assert.equal(hits.length, 1, `exactly one block runs ${orchestrator}'s copy`);
   return hits[0];
 }
 
@@ -67,6 +67,7 @@ function makeFixture() {
     execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], {
       cwd: root,
       stdio: "pipe",
+      maxBuffer: 256 * 1024 * 1024,
     });
   git("init", "-q");
   const dir = join(root, "docs", "tasks", "task.1.fixture");
@@ -157,7 +158,49 @@ test("a failing preflight leaves no half-written listing behind", () => {
   );
 });
 
-test("both task-variant dispatches carry record_criteria and no story dispatch does", () => {
+// task.374 (obs #258): a story criterion's named record location reaches qa-story too.
+test("the story preflight block writes the engine's own listing for a story", () => {
+  const { root } = makeFixture();
+  const dir = join(root, "docs", "prd", "p", "stories", "story.9.1.1.x");
+  mkdirSync(dir, { recursive: true });
+  const storyFile = join(dir, "story.9.1.1.x.md");
+  writeFileSync(
+    storyFile,
+    [
+      "---",
+      "type: story",
+      "---",
+      "",
+      "# Story",
+      "",
+      "## Acceptance Criteria",
+      "",
+      "1. Each refusal is recorded in the QA report.",
+      "",
+    ].join("\n"),
+  );
+  const refs = join(root, ".agents", "skills", "develop-story", "references");
+  mkdirSync(refs, { recursive: true });
+  for (const f of ["finalise-record-preflight.js", "criteria-section.js"])
+    copyFileSync(join(REPO_ROOT, "shared", "resources", f), join(refs, f));
+  execFileSync("git", ["add", "-A"], { cwd: root, stdio: "pipe" });
+  const block = extractPreflightBlock("develop-story")
+    .replace("{story-file}", storyFile)
+    .replace("{story-directory}", dir);
+  const run = spawnSync("bash", ["-c", block], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: BUDGET.timeoutMs,
+  });
+  assert.equal(run.status, 0, run.stderr);
+  const written = JSON.parse(
+    readFileSync(join(dir, ".summaries", "record-criteria.json"), "utf8"),
+  );
+  assert.equal(written.listed.length, 1, run.stdout);
+  assert.equal(written.listed[0].location, "qa-report");
+});
+
+test("both variants' dispatches carry record_criteria", () => {
   const taskForms = doc
     .split("\n")
     .filter((l) => l.startsWith("Skill(qa-task,"));
@@ -172,24 +215,43 @@ test("both task-variant dispatches carry record_criteria and no story dispatch d
   assert.equal(
     storyForms.length,
     2,
-    "story-variant dispatch forms are untouched",
+    "story-variant dispatch forms: with and without the matrix",
   );
   for (const l of taskForms)
     assert.match(
       l,
       /record_criteria=\{task-directory\}\/\.summaries\/record-criteria\.json/,
     );
-  for (const l of storyForms) assert.doesNotMatch(l, /record_criteria/);
+  for (const l of storyForms)
+    assert.match(
+      l,
+      /record_criteria=\{story-directory\}\/\.summaries\/record-criteria\.json/,
+    );
 });
 
-test("qa-task documents record_criteria among its pipeline args", () => {
-  const skill = readFileSync(QA_TASK, "utf8");
-  const section = skill.slice(
-    skill.indexOf("## Pipeline Skill args"),
-    skill.indexOf("## When to Use This Skill"),
-  );
-  assert.match(section, /Skill\(qa-task, args="[^"]*record_criteria=<path>"\)/);
-  assert.match(section, /`record_criteria=<path>`/);
-  assert.match(section, /Never edit a criterion's wording/);
-  assert.match(section, /names the \*\*test that went red\*\*/);
+test("both QA skills document record_criteria and cite the one rule", () => {
+  for (const name of ["qa-task", "qa-story"]) {
+    const skill = readFileSync(
+      join(REPO_ROOT, "skills", name, "SKILL.md"),
+      "utf8",
+    );
+    assert.match(
+      skill,
+      new RegExp(`Skill\\(${name}, args="[^"]*record_criteria=<path>"\\)`),
+    );
+    const bullet = skill
+      .split("\n")
+      .find((l) => l.startsWith("- `record_criteria=<path>`"));
+    assert.ok(bullet, `${name}: no record_criteria bullet`);
+    assert.match(
+      bullet,
+      /references\/qa-record-criteria\.md|shared\/resources\/qa-record-criteria\.md/,
+    );
+  }
+  const rule = readFileSync(
+    join(REPO_ROOT, "shared", "resources", "qa-record-criteria.md"),
+    "utf8",
+  ).replace(/\s+/g, " ");
+  assert.match(rule, /Never edit a criterion's wording/);
+  assert.match(rule, /names the \*\*test that went red\*\*/);
 });

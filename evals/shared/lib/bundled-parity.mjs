@@ -13,8 +13,8 @@
  * `--check` is read-only and cheap (one skill: well under a second). Results
  * are memoised per skill for the life of the process.
  */
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { boundedExecFileSync } from "../../../shared/resources/bounded-spawn.js";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -51,10 +51,14 @@ export function bundleCheck(skillDir, { python = "python3" } = {}) {
   let stdout = "";
   let spawned = true;
   try {
-    stdout = execFileSync(python, [BUNDLER, "--check", resolve(skillDir)], {
-      encoding: "utf-8",
-      cwd: repoRoot,
-    });
+    stdout = boundedExecFileSync(
+      python,
+      [BUNDLER, "--check", resolve(skillDir)],
+      {
+        encoding: "utf-8",
+        cwd: repoRoot,
+      },
+    );
   } catch (err) {
     // A non-zero exit still means the bundler RAN (it exits 1 on problems);
     // a missing binary or an unresolvable skill prints no summary line.

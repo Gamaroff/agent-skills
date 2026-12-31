@@ -169,11 +169,12 @@ test("calibration: the identity check sees a one-word drift and passes a match (
   assert.equal(sameParagraph(null, "qa-task", null, "qa-story"), false);
 });
 
-test("qa-task's record_criteria token sends a measured entry through the rule", () => {
-  const line = read("qa-task")
-    .split("\n")
-    .find((l) => l.startsWith("- `record_criteria=<path>`"));
-  assert.ok(line, "the record_criteria token line is present");
+test("the record_criteria rule sends a measured entry through the measured-figure rule", () => {
+  // task.374: the rule moved to the one file both QA skills cite.
+  const line = readFileSync(
+    join(REPO_ROOT, "shared", "resources", "qa-record-criteria.md"),
+    "utf8",
+  ).replace(/\s+/g, " ");
   assert.match(line, /`measured: true`/);
   assert.match(line, /measured-figure rule/);
   // measured: true is a regex hit, not Step 3's classification (QA-3, CR3-2).
@@ -185,8 +186,7 @@ test("qa-task's record_criteria token sends a measured entry through the rule", 
   // The flag is listed, and false rules nothing out (QA-4, CR4-3).
   assert.match(line, /`state` and `measured`/);
   assert.match(line, /`measured: false` rules nothing out/);
-  // The sentence ends the bullet: the next args token keeps its own list item (task 328 QA-1, CR-1).
-  assert.doesNotMatch(line, /`code_review_blocking=true`/);
+  // The next args token keeps its own list item (task 328 QA-1, CR-1).
   assert.ok(
     read("qa-task")
       .split("\n")

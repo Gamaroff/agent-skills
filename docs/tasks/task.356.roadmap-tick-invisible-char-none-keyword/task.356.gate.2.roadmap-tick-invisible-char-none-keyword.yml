@@ -1,0 +1,62 @@
+schema: 2
+task: 'task.356.roadmap-tick-invisible-char-none-keyword'
+task_title: 'roadmap-tick refuses a none carrying an invisible character'
+gate: PASS
+status_reason: 'Cycle 2 refute pass over the whole branch after the 5c fix: Test H now holds escapes (0 literal format characters), 86/86 pass, the fold mutation still reds Test H, and the 9-case CLI probe engages with 0 escapes. The one new reviewer finding (CR-1, an inaccurate U+FEFF comment) is an advisory cleanup. CI HEAD_MISMATCH (fix commit deferred by push policy); graded once at finalise.'
+reviewer: 'QA Engineer'
+head: 'c784de17a73318112220d15c7b1c79a488ae87a2'
+updated: '2026-12-07T10:12:32Z'
+
+top_issues: []
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 86
+  phases_verified: '3/3'
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 9
+    escaped: 0
+    boundary: true
+    boundary_signals: ["refused","are refused"]
+    notes: 'cli: probe of shared/resources/roadmap-tick.js --check --change-log {input}, re-run at c784de17a: 8 hostile Cf-carrying values refused, the exact none accepted (verdict engages; record task.356.qa.2.security.run.json).'
+  performance:
+    status: PASS
+    notes: 'One regex replace over a short flag value; no performance bound claimed (P1).'
+  reliability:
+    status: PASS
+    notes: 'A refused value exits 2 before anything is read or written, under a run and under --check; unchanged since gate 1.'
+  maintainability:
+    status: PASS
+    notes: 'Test H now spells each invisible input as a \u{...} escape, so the test source shows what it tests. One advisory comment inaccuracy (CR-1).'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'CR-1 (code review cleanup, low/high, new on this branch): the comment at roadmap-tick.js:827 lists U+FEFF among the characters trim() leaves in place, but trim() strips U+FEFF (measured: "\u{FEFF}none".trim() is "none"); the CHANGELOG before-statement generalises the same claim. Drop U+FEFF from the list or name it as covered by trim().'
+      refs: ['shared/resources/roadmap-tick.js', 'CHANGELOG.md']
+      remedy: unverified
+    - action: 'CR-1 of gate 1 (pre-existing, carried): a none carrying a non-Cf default-ignorable character (U+034F, U+FE0F, U+3164) is still read as a path. Follow-up: widen the fold to \p{Default_Ignorable_Code_Point}, or narrow the wording to "format (Cf) characters".'
+      refs: ['shared/resources/roadmap-tick.js', 'docs/reference/configuration.md']
+      provenance: pre-existing
+      remedy: unverified
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []

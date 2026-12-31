@@ -56,7 +56,13 @@ const git = (cwd, ...args) =>
   execFileSync(
     "git",
     ["-c", "maintenance.auto=false", "-c", "gc.auto=0", ...args],
-    { cwd, env: GIT_ENV, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+    {
+      cwd,
+      env: GIT_ENV,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      maxBuffer: 256 * 1024 * 1024,
+    },
   ).trim();
 
 const ROADMAP_TEXT = (changeLogHeader = "| Date | Change |") =>
@@ -305,6 +311,103 @@ test("route: in-task-pr on the base → in-task-pr for either skill (develop-bat
   }
 });
 
+// ── ref names (task.344) ─────────────────────────────────────────────────────
+
+test("ref names: a --base or --branch that is not a branch name exits 2 before any git call, and writes no ref (task.344)", (t) => {
+  const f = fixture(t);
+  // `-m` and the two refspecs pass the generic `/^--/` "needs a value" guard,
+  // so they hold the new check on their own (obs #154).
+  const BAD = [
+    "develop:refs/heads/main",
+    "+develop:refs/heads/main",
+    "-m",
+    "a..b",
+    "foo.lock",
+    "a b",
+    "@{-1}",
+  ];
+  for (const v of BAD) {
+    for (const [flag, args] of [
+      ["--base", ["needs-rebase", "--base", v, "--file", ROADMAP]],
+      ["--base", ["refusal", "--pr", "7", "--base", v, "--file", ROADMAP]],
+      [
+        "--branch",
+        probeArgs().map((a, i, all) => (all[i - 1] === "--branch" ? v : a)),
+      ],
+    ]) {
+      const r = f.cli(args);
+      const what = `${args[0]} ${flag} ${JSON.stringify(v)}`;
+      assert.equal(r.code, 2, what);
+      assert.equal(r.out.reason, "ref-name-refused", what);
+      assert.match(r.out.message, /must be a branch name/, what);
+      assert.ok(r.out.message.startsWith(flag), `${what}: names the flag`);
+    }
+  }
+  // The behaviour the guard exists for: a refspec fetch must not write a ref.
+  assert.throws(
+    () => f.git("rev-parse", "-q", "--verify", "refs/heads/main"),
+    undefined,
+    "refs/heads/main must not exist after the refspec runs",
+  );
+
+  // Controls: a slash name and a dotted version name are still accepted as
+  // --base (through route, which touches no git), and the fixture's own
+  // `feature/task.1.x` as --branch (probe answers none, exit 0).
+  for (const ok of ["epic/1.2.x", "hotfix/v0.73.1"]) {
+    const r = f.cli([
+      "route",
+      "--tick-via",
+      "in-task-pr",
+      "--skill",
+      "develop-next",
+      "--pr-base",
+      "develop",
+      "--base",
+      ok,
+    ]);
+    assert.equal(r.code, 0, ok);
+  }
+  assert.equal(f.cli(probeArgs()).code, 0, ITEM_BRANCH);
+});
+
+test("ref names: a git-valid name isRefName declines answers ref-name-refused and names the accepted set (task.353)", async (t) => {
+  const f = fixture(t);
+  const { createRequire } = await import("node:module");
+  // Imported, not restated: the assertion follows the constant.
+  const { REF_NAME_RULE } = createRequire(import.meta.url)(
+    join(RES, "pipeline-answers.js"),
+  );
+  assert.ok(REF_NAME_RULE && REF_NAME_RULE.length > 0, "the rule text exists");
+  // git check-ref-format --branch accepts every one of these; isRefName does not.
+  const NARROWED = ["fix/a+b", "feat/x@y", "feat/ä", "topic/c++", "a=b"];
+  for (const v of NARROWED) {
+    for (const [flag, args] of [
+      ["--base", ["needs-rebase", "--base", v, "--file", ROADMAP]],
+      ["--base", ["refusal", "--pr", "7", "--base", v, "--file", ROADMAP]],
+      [
+        "--branch",
+        probeArgs().map((a, i, all) => (all[i - 1] === "--branch" ? v : a)),
+      ],
+    ]) {
+      const r = f.cli(args);
+      const what = `${args[0]} ${flag} ${JSON.stringify(v)}`;
+      assert.equal(r.code, 2, what);
+      assert.equal(r.out.reason, "ref-name-refused", what);
+      // endsWith, not includes: the message ends with the whole rule, so a copy
+      // that only starts like it does not pass.
+      assert.ok(
+        r.out.message.endsWith(`: ${REF_NAME_RULE}`),
+        `${what}: names the set`,
+      );
+      assert.ok(r.out.message.startsWith(flag), `${what}: names the flag`);
+    }
+  }
+  // Control: a generic malformed call is still a usage error, not a refused name.
+  const u = f.cli(["probe", "--bogus"]);
+  assert.equal(u.code, 2);
+  assert.equal(u.out.reason, "usage");
+});
+
 // ── probe ────────────────────────────────────────────────────────────────────
 
 test("probe: no tick on the item branch → none (exit 0)", (t) => {
@@ -409,6 +512,69 @@ test("probe, registry arm: a row noting `PR #N accepted` or `PR #N merged` → o
       "none",
     );
   }
+});
+
+test("probe, registry arm: a row noting two PRs is ticked for each, and not for a third (task.346, T335-CR-204)", (t) => {
+  const f = fixture(t);
+  for (const pr of ["10", "20"]) {
+    f.node(REGISTRY_TICK, [
+      "--annotate",
+      "--file",
+      "docs/tasks/task.1.x/task.1.x.md",
+      "--pr",
+      pr,
+      "--wording",
+      "accepted",
+      "--json",
+    ]);
+  }
+  assert.match(
+    readFileSync(join(f.wt, REGISTRY), "utf8"),
+    /PR #10 accepted · PR #20 accepted/,
+  );
+  f.git("add", REGISTRY);
+  f.git("commit", "-q", "-m", "annotate twice");
+  f.git("push", "-q", "origin", ITEM_BRANCH);
+  const sha = f.git("rev-parse", "HEAD");
+  for (const pr of [10, 20]) {
+    const r = f.cli(probeArgs("task-registry", pr, REGISTRY, "task.1"));
+    assert.equal(r.out.reason, "on-branch", `PR ${pr}`);
+    assert.equal(r.out.sha, sha);
+  }
+  assert.equal(
+    f.cli(probeArgs("task-registry", 77, REGISTRY, "task.1")).out.reason,
+    "none",
+  );
+});
+
+test("hasTick, registry arm: reads every note through mergedPrNotes; an older selector with only mergedPrNote keeps the first-note read and does not throw (task.346)", async () => {
+  const { createRequire } = await import("node:module");
+  const { hasTick } = createRequire(import.meta.url)(CLI);
+  const real = await import(pathToFileURL(SELECTOR).href);
+  const raw = "| 1 | x | PR #10 merged · PR #20 merged |";
+  const stubParse = {
+    parseRegistry: () => ({ rows: [{ n: 1, raw }] }),
+  };
+  const full = {
+    ...stubParse,
+    mergedPrNote: real.mergedPrNote,
+    mergedPrNotes: real.mergedPrNotes,
+  };
+  const old = { ...stubParse, mergedPrNote: real.mergedPrNote };
+  const ask = (selector, pr, item = "task.1") =>
+    hasTick("ignored", { source: "task-registry", item, pr }, selector);
+  // pr arrives from parseArgs as a string.
+  assert.equal(ask(full, "20"), true, "second note, full selector");
+  assert.equal(ask(full, "10"), true, "first note, full selector");
+  assert.equal(ask(full, "77"), false, "a PR the row does not name");
+  assert.equal(ask(full, "2"), false, "a prefix of 20 is not PR 20");
+  assert.equal(ask(full, "20", "task.2"), false, "another task's row");
+  assert.equal(ask(old, "10"), true, "older selector: first note still read");
+  assert.equal(
+    ask(old, "20"),
+    false,
+    "older selector: today's first-note read",
+  );
 });
 
 // ── needs-rebase ─────────────────────────────────────────────────────────────

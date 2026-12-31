@@ -1,0 +1,63 @@
+schema: 2
+task: 'task.355.qa-fix-step4-guard-reports-a-failed-nul-listing'
+task_title: 'qa-fix Step 4 guard reports a failed NUL listing'
+gate: PASS
+status_reason: 'Every success criterion holds: both failed-listing scenarios are refused under bash and zsh, the clean twin is admitted, and the proxy-only mutant goes red. One LOW finding, reproduced by QA: a partial record written before a failure swallows the failure record.'
+reviewer: 'QA Engineer'
+head: '014a711691127005ace9680d1905b31f92ffc445'
+updated: '2026-12-07T08:36:35Z'
+
+top_issues:
+  - id: 'T355-QA-1'
+    severity: low
+    file: 'skills/qa-fix/SKILL.md'
+    finding: 'If git writes a partial record (no closing NUL) and then fails, printf joins could-not-look onto it, the equality test misses, the record falls through continue, and the listing reads clean. Reproduced under bash and zsh: { { printf "100644 abc 0<TAB>foo"; false; } || printf "could-not-look\0"; } piped to the reader prints nothing; the failure-only control prints 1. origin: code-review (CR-1, confidence medium), reproduced by QA.'
+    suggested_action: 'Start the failure record with a NUL (printf "\0could-not-look\0") so it is always a record of its own; add a scenario or mutant that holds it.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 77
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [1]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 36
+    escaped: 0
+    boundary: true
+    boundary_signals: ['refused', 'is refused']
+    boundary_reason: ''
+    notes: 'Probe engine, fence form (fence:skills/qa-fix/SKILL.md#Step 4: Validate), task 286 cases file: 36 executed, 0 reproduced, 0 escaped (32 rejected, 4 accepted as their direction requires), verdict engages. Run record beside this gate.'
+  performance:
+    status: PASS
+    notes: 'No listing added; the proxy listing was removed, so one git call fewer per changed directory.'
+  reliability:
+    status: PASS
+    notes: 'A failed parsed listing is refused at depth 1 and 2. The partial-record case (T355-QA-1) is the one residual path.'
+  maintainability:
+    status: PASS
+    notes: 'One mutant per clause; prose states why the record cannot collide with a real one.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future: []
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []

@@ -1,6 +1,6 @@
 ---
 name: develop-bug-step-5-6-verify-loop
-description: Steps 5–6 (verify & fix loop) for the develop-bug pipeline. Verifies the bug scenario no longer reproduces and no regressions were introduced (regression test + affected suite + review-code on the diff), writes the QA Verification record into the bug's current iteration on PASS, and on FAIL reopens the bug and runs /qa-fix with the concrete findings. Bounded at MAX_ITER=5.
+description: Steps 5–6 (verify & fix loop) for the develop-bug pipeline. Verifies the bug scenario no longer reproduces and no regressions were introduced (regression test + affected suite + review-code on the diff), writes the QA Verification record into the bug's current iteration on PASS, and on FAIL reopens the bug and runs /qa-fix with the concrete findings. Defaults to 5 cycles; reads verify_cycle_limit from the lock for owner-granted or re-entered cycles.
 ---
 
 # Develop Bug Pipeline — Steps 5–6: Verify & Fix Loop
@@ -11,13 +11,45 @@ Loaded by `/develop-bug` during Steps 5–6. This is the bug-specific analogue o
 
 ## Loop Setup
 
-Maintain a **fix cycle counter** starting at 1. Loop limit = **5 cycles** (`MAX_ITER=5`). A clean PASS on any verification exits immediately.
+Maintain a **fix cycle counter** starting at 1 (or resuming from `distinct Verify Cycle count + 1` on resume/re-entry). The default loop limit is **5 cycles**; read the active limit from the pipeline lock so owner-granted extensions (`grant-verify-cycles.sh`) and DoD-gaps re-entries (`reenter-verify-after-finalise.sh`) survive compaction and resume:
+
+```bash
+MAX_ITER=$(jq -r '.verify_cycle_limit // 5' .claude/state/develop-pipeline.lock 2>/dev/null || echo 5)
+case "$MAX_ITER" in ''|*[!0-9]*) MAX_ITER=5 ;; esac
+```
+
+Without a grant or re-entry, `verify_cycle_limit` is absent and `MAX_ITER` defaults to `5` (`MAX_ITER=5`). A clean PASS on any verification exits immediately.
 
 Each cycle = one **Verify** (5a) + one **Fix** (5b, only when Verify fails).
 
-**The budget counts verifies, and the loop always ends on one (task.244).** A fix runs only when a verify will follow within `MAX_ITER`: 5b is entered only when `N < MAX_ITER`. A verify that fails at `N == MAX_ITER` goes to **Loop Limit Escalation** with its failure unfixed — a fix at that point would land on a head no verify reads. At the default budget that is 5 verifies and at most 4 fixes.
+**The budget counts verifies, and the loop always ends on one (task.244).** A fix runs only when a verify will follow within `MAX_ITER`: 5b is entered only when `N < MAX_ITER`. A verify that fails at `N == MAX_ITER` goes to **Loop Limit Escalation** with its failure unfixed — a fix at that point would land on a head no verify reads. At the default budget of 5 cycles that is 5 verifies and at most 4 fixes.
+
+**Re-entered and owner-granted cycles follow the exact same 5a/5b record steps.** Whether a cycle is 1..5, a re-entry after `/finalise --bug` DoD gaps, or an owner-granted cycle past 5, it MUST write `#### QA Verification` (`**Decision**: Reopened` on FAIL; `**Decision**: Closed (finalised in Step 7)` on PASS) on the current iteration and open `### Iteration {N+1}` with `#### Investigation` (or `#### Re-Investigation`) + `#### Fix Implementation` in the bug report. Skipping those headings causes `/finalise --bug`'s deterministic `finalise-preconditions.js bug-iterations` check to fail.
 
 A PR exists from Step 4, so `/qa-fix` (which requires an active PR) applies cleanly in 5b.
+
+**Under `openPr: late` there is no PR yet** (lock `open_pr: late`, `pr_url` empty). Then:
+
+- 5a reads no CI, and records `CI: not read, no PR yet` — never a green. `/review-code` diffs `origin/{Q3_answer}...HEAD`.
+- 5b passes `/qa-fix` the arguments `pr=none base={Q3_answer}`, and its fix summary goes into the Verify Cycle entry.
+- A fix cycle commits and does not push (`push-policy.sh --site qa-cycle` answers `defer`).
+- The `in-review` stage and the `ready-for-merge` stage are not fired here; both fire when the PR opens.
+
+**When a verify passes**, open the PR before Step 7. The lock stays at step 5 until it is open. In order:
+
+1. Stage the non-blocking fixes this PASS applied and note them, then commit what is left with `/commit-changes --scope {bug-directory}` (the implementation report included). The readiness script reads the commit the verify judged from the bug report's `**Verified head**`, and compares the branch with that commit merged with the base: anything else was never reviewed, unless this block noted it. Nothing about it is stored or cleared.
+
+   ```bash
+   # {applied-paths}: every file a non-blocking fix edited on this PASS; nothing when none did (task.394).
+   git add -- {applied-paths} \
+     && bash .agents/skills/develop-bug/references/pr-readiness.sh --record-carry \
+     || { echo "HALT: the carried fixes were not recorded"; exit 1; }
+   ```
+2. Run the [Readiness Step](develop-pipeline-step-4-create-pr.md#readiness-step), with its table and its rule: any `reason` but `ready` stops the PR from opening.
+3. If the record's `reason` is `unreviewed-commits`, or its `merged` is `true` and its `overlap` is not empty, the verify is out of date: return to **5a** for one more cycle, whose PASS rewrites the QA Verification with its own `**Verified head**`. It counts against the budget; at `N == MAX_ITER`, escalate instead.
+4. Invoke `/create-pr` as [that step](develop-pipeline-step-4-create-pr.md#invoke-create-pr) sets out, write the lock's `pr_url`, and do its Post-PR Steps and tracker updates (`in-review`).
+5. Signal `ready-for-merge` (the block in 5a's PASS path).
+6. Post one summary comment on the PR, one row per Verify Cycle: write `.claude/state/comment-body.md` with the file tool, then in a later call `source .agents/skills/develop-bug/references/resolve-platform.sh || exit 1` and `tracker_write gh pr comment {PR_NUMBER} --body-file .claude/state/comment-body.md` (Bitbucket: the PR comment API, as `/create-pr` uses it). A failure is logged and does not stop the run.
 
 ### Signal the `in-qa` stage (when `TRACKER_ISSUE` is set)
 
@@ -51,7 +83,7 @@ Run the bug-appropriate verification signals, in order. **All must pass** for a 
 
    **A blocking finding with an unverified anchor still blocks, and is carried as unverified.** `/review-code` checks every finding's `file_line` against the tree it reviewed and records the verdict as `anchor_check` (its Step 2b). When a blocking finding's `anchor_check` is `no-such-file`, `out-of-range`, `text-mismatch` or `unparseable`, the bug is still a bug — the predicate above does not read `anchor_check` — but its location is a claim no one confirmed: write it as `(location unverified: {file_line})` in the Re-Investigation note and in the `/qa-fix` input, the same wording `/qa-task` uses for `top_issues[]`, so the fixer is never sent to a line as though it were verified (task.195).
 
-   **Non-blocking findings on a PASS cycle** (a `bug` with `confidence: medium`/`low`, or any `cleanup`) **are applied before Step 7 in the same cycle, not carried into the fix record as open.** Apply them, re-run signals 1 and 2 on the touched suites, and record them in the cycle entry as `Applied non-blocking: N` — the merge gate is the backstop. Skipping them because "the cycle already passed" ships a known defect with a green verify record; deferring them to a new cycle spends a full verify round on cosmetics. A finding the fixer judges *wrong* is declined in the cycle entry with a sentence, never silently dropped.
+   **Non-blocking findings on a PASS cycle** (a `bug` with `confidence: medium`/`low`, or any `cleanup`) **are applied before Step 7 in the same cycle, not carried into the fix record as open.** Apply them, re-run signals 1 and 2 on the touched suites (under `openPr: late` they stay uncommitted until **When a verify passes** step 1 stages them), and record them in the cycle entry as `Applied non-blocking: N` — the merge gate is the backstop. Skipping them because "the cycle already passed" ships a known defect with a green verify record; deferring them to a new cycle spends a full verify round on cosmetics. A finding the fixer judges *wrong* is declined in the cycle entry with a sentence, never silently dropped.
 
 > Standard vs lite: in lite mode (`Minor`/`Trivial` + `Low`/`Medium` only — see Phase 0c), run signals 1 + 2 and skip signal 3. `Blocker`/`Critical`/`Major` bugs always run all three.
 
@@ -60,18 +92,19 @@ Run the bug-appropriate verification signals, in order. **All must pass** for a 
 Determine the verdict:
 
 - **PASS** — regression test green, suite + lint green, no blocking review-code findings → go to **On PASS**.
-- **FAIL** — any signal fails (bug still reproduces, a regression appeared, or a blocking correctness finding) → if `N == MAX_ITER`, go to **Loop Limit Escalation** (the failure stays unfixed: no verify remains to read a fix); otherwise go to **5b**.
+- **FAIL** — any signal fails (bug still reproduces, a regression appeared, or a blocking correctness finding) → if `N == MAX_ITER` (or `N > MAX_ITER`), go to **Loop Limit Escalation** (the failure stays unfixed: no verify remains to read a fix); otherwise go to **5b**.
 
-Log the cycle in the implementation report's QA Iteration History:
+Log the cycle in the implementation report's QA Iteration History. When `N > 5` and the lock's `.verify_cycle_grants` holds a matching grant entry (the first entry whose `.limit >= N`, else the last entry's `.by`), append `(owner-granted by {owner})` to the cycle heading; if `N > 5` was reached via DoD-gaps re-entry (`verify_reentry`) with no grant entry, omit `(owner-granted by ...)` (or note `(DoD-gaps re-entry)`):
 
 ```
-### Verify Cycle {N} — {YYYY-MM-DD}
+### Verify Cycle {N} — {YYYY-MM-DD}                         # cycles 1..5
+### Verify Cycle {N} — {YYYY-MM-DD} (owner-granted by {owner})  # cycles N > 5
 **Regression test**: {pass/fail}
 **Suite + lint**: {pass/fail}
 **Code review**: {clean / N blocking findings} · Applied non-blocking: {N, or 0} · Declined: {N, or 0}
 **Fast gate**: {pass / fail — log path / n/a}
 **Verdict**: {PASS / FAIL}
-**Action**: {Proceeding to finalise / Running qa-fix (cycle N of 5)}
+**Action**: {Proceeding to finalise / Running qa-fix (cycle N of MAX_ITER)}
 ```
 
 **Fast gate** is written by **5b step 3a**, later in the same cycle — the entry is opened here at 5a
@@ -89,7 +122,7 @@ cat > .claude/state/comment-body.md <<EOF
 **Regression test**: {pass/fail}
 **Suite + lint**: {pass/fail}
 **Code review**: {clean / N blocking findings} · Applied non-blocking: {N, or 0} · Declined: {N, or 0}
-**Action**: {Proceeding to finalise / Running qa-fix (cycle N of 5)}
+**Action**: {Proceeding to finalise / Running qa-fix (cycle N of MAX_ITER)}
 EOF
 
 node .agents/skills/develop-bug/references/tracker-comment.js \
@@ -134,6 +167,7 @@ Update the **bug file**: in the current `### Iteration {N}` under `## Developer 
 
 **Date**: {YYYY-MM-DD}
 **Verified by**: develop-bug
+**Verified head**: {the full output of `git rev-parse HEAD`: the commit this verify judged}
 
 **Verification Result**: ✅ Fixed
 
@@ -181,7 +215,7 @@ Exit the loop and proceed to Step 7.
 
    Off by default; non-blocking. Log per cycle: "Verify Cycle {N} — changes-requested: {landed status / disabled / skip reason}."
 
-1. **Reopen the bug**: set frontmatter `status: reopened`, body `**Status:** ⚠️ Reopened`; then mirror it into the `docs/bugs/bug-registry.md` row with `node .agents/skills/develop-bug/references/registry-tick.js --bug-status --file "{bug-file}" --json` and act on its `reason` per the Step 3 callout — the row is a second copy of the status and the consumer's drift guard compares the two on every push. `/qa-fix` (item 2) then runs the same call at each of its own status writes. Append a new `### Iteration {N+1}` to the Developer Fix Cycle with a **Re-Investigation** note quoting the concrete failure (failing test name/output, regression, or review-code finding). Add a Status History row.
+1. **Close the current iteration and reopen the bug**: on the current `### Iteration {N}` under `## Developer Fix Cycle`, write `#### QA Verification` with `**Verification Result**: ⚠️ Still Failing` and `**Decision**: Reopened` (every failed iteration — including re-entered and owner-granted cycles — must carry an explicit `**Decision**:` line so `finalise-preconditions.js bug-iterations` passes). Set frontmatter `status: reopened`, body `**Status:** ⚠️ Reopened`; then mirror it into the `docs/bugs/bug-registry.md` row with `node .agents/skills/develop-bug/references/registry-tick.js --bug-status --file "{bug-file}" --json` and act on its `reason` per the Step 3 callout — the row is a second copy of the status and the consumer's drift guard compares the two on every push. `/qa-fix` (item 2) then runs the same call at each of its own status writes. Append a new `### Iteration {N+1}` to the Developer Fix Cycle with a `#### Re-Investigation` subsection (note quoting the concrete failure — failing test name/output, regression, or review-code finding — never leaving the investigation subsection out on a re-entered or granted cycle). Add a Status History row.
 
 2. **Invoke `/qa-fix`** with the bug file path, **this cycle's number as `fix_cycle={N}`**, and the concrete findings as the developer-provided fix list — `Skill(qa-fix, args="{bug-file-path} fix_cycle={N}")` (qa-fix discovers the bug, filters to `Reopened`, investigates, fixes, and writes the Fix Implementation for the new iteration — its bug-update machinery matches Step 3's section shapes). qa-fix requires the active PR, which exists.
 
@@ -301,7 +335,7 @@ Exit the loop and proceed to Step 7.
 
 5. Increment the counter and return to **5a**. No budget test here: it was made at 5a, before this 5b was entered, so a verify always follows.
 
-6. **Emit the Remaining Work Status block** before re-entering 5a — position line `Steps 5–6/8 — VERIFY LOOP ⏳ in progress, cycle {N}/5`. Format: [`references/develop-pipeline-remaining-work-banner.md`](develop-pipeline-remaining-work-banner.md).
+6. **Emit the Remaining Work Status block** before re-entering 5a — position line `Steps 5–6/8 — VERIFY LOOP ⏳ in progress, cycle {N}/{MAX_ITER}`. Format: [`references/develop-pipeline-remaining-work-banner.md`](develop-pipeline-remaining-work-banner.md).
 
 ---
 
@@ -312,12 +346,12 @@ Write a thorough escalation entry in the Issues Log:
 ```
 ### Fix Loop Limit Reached — {YYYY-MM-DD}
 
-The pipeline completed 5 verifies and 4 qa-fix cycles without the bug scenario clearing; the 5th verify's failure is unfixed.
+The pipeline completed {MAX_ITER} verifies and {MAX_ITER - 1} qa-fix cycles without the bug scenario clearing; verify cycle {MAX_ITER}'s failure is unfixed.
 
 **Still failing**: {failing test / regression / review finding}
 **What was attempted per cycle**:
 - Cycle 1: {fix applied}
-- … Cycle 4: {fix applied}
+- … Cycle {MAX_ITER - 1}: {fix applied}
 **Likely root cause**: {assessment — e.g. the reported behaviour is a spec question,
 the fix has an unaddressed dependency, or the repro is environment-specific}
 **Recommended next steps**:
@@ -331,12 +365,14 @@ Set the report's Final Status to `Escalated`, leave the bug `reopened` (do NOT c
 ⚠️ Bug Fix Paused — Fix Loop Limit Reached
 
 Bug:                 {bug-prefix}
-Verify cycles:       5 (fix cycles: 4)
+Verify cycles:       {MAX_ITER} (fix cycles: {MAX_ITER - 1})
 Still failing:       {short description}
 Implementation Report: {report file path}
 
 The report contains every issue and fix attempted. Options:
-1. Fix the remaining failure manually, then re-run /develop-bug
-2. Re-triage — the repro may reflect a spec/environment issue, not a code defect
-3. Escalate to the owning team if the root cause is out of scope
+1. Grant extra verify cycles and resume:
+   bash .agents/skills/develop-bug/references/grant-verify-cycles.sh {bug-directory} {k} --by "<owner>" {report file path}
+2. Fix the remaining failure manually, then re-run /develop-bug
+3. Re-triage — the repro may reflect a spec/environment issue, not a code defect
+4. Escalate to the owning team if the root cause is out of scope
 ```

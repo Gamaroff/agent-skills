@@ -86,6 +86,9 @@ Two of the six workflows are `paths:`-filtered:
 | `validate.yml` | `skills/**`, `shared/resources/**`, `scripts/generate-skill-dependencies.mjs`, … |
 | `test.yml`, `shellcheck.yml`, `secret-scan.yml`, `branch-policy.yml` | unfiltered |
 
+On a PR that changes only `docs/` and `CHANGELOG.md`, the `test` check runs `npm run test:docs` in
+place of `npm test`, so its green says nothing about the full suite.
+
 A docs-only PR shows 5 checks; a skills PR shows 6. **A skipped check and a check that failed to
 start look identical in `gh pr checks`** — confirm via the rollup. Note `docs-link-check` does *not*
 fire on `skills/**/*.md` or `shared/resources/**/*.md`.
@@ -192,10 +195,12 @@ The marker is built by `loadSensitive()` in the shared `spawn-budget.mjs` (task 
 - `shared/resources/tests/payload-heredoc-ratchet.test.mjs`
 - `shared/resources/tests/qa-diminishing-returns.test.mjs`
 - `shared/resources/tests/qa-execute-snippets.test.mjs`
+- `shared/resources/tests/qa-read-back.test.mjs`
 - `shared/resources/tests/roadmap-tick.test.mjs`
 - `skills/session-handoff/tests/handoff-verify.test.js`
 - `tests/bundle-missing-source.test.js`
 - `tests/test-clean-checkout.test.js`
+- `tests/test-remote-runner.test.js`
 
 `tests/load-sensitive-marker.test.js` fails when this list and the code disagree, and when a
 wall-clock assertion (`Date.now() - t0 < N`, `elapsed < N`, `ms < …BUDGET_MS`) is added without the marker, or when a

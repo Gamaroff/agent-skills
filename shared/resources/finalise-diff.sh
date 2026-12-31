@@ -4,11 +4,14 @@
 #   bash .agents/skills/finalise/references/finalise-diff.sh --out <file> [--pr <n>]
 #
 # Writes two files and prints one line on stdout:
-#   <file>        the patch; on source=merge-base without bundled copies, on source=forge with them
+#   <file>        the patch; on source=merge-base and source=merge-commit without bundled copies, on
+#                 source=forge with them
 #                 (see "Bundled copies" below)
 #   <file>.names  EVERY changed path, the bundled copies included, NUL-delimited
 #
 #   source=merge-base base=<sha> head=<sha> files=<n> excluded=<n>   the change read from git
+#   source=merge-commit merge=<sha> head=<sha> files=<n> excluded=<n> a merged PR's change, read from
+#                                                                    its merge commit (task 351)
 #   source=forge pr=<n> files=<n>                                    the change read from `gh pr diff`
 #   unresolved: <reason>                                             no change could be read
 #
@@ -28,9 +31,13 @@
 #   1. The PR is read with pr-read.sh (both forges). No --pr, or a failed read → unresolved.
 #   2. The PR's head commit is in this checkout (wherever HEAD is): fetch the base, then diff the
 #      merge base against the PR's head. source=merge-base.
-#   3. The head is not here, or the branch adds nothing to the base (a merged PR), and the forge is
-#      GitHub: `gh pr diff`. source=forge.
-#   4. Otherwise: unresolved, with the reason.
+#   3. The head is not here, or the branch adds nothing to the base, and the PR reads MERGED through
+#      a merge commit in this checkout whose second parent is the PR's head: diff the merge's first
+#      parent against the merge. source=merge-commit, either forge (task 351). A squash or rebase
+#      merge has no second parent, and its `<merge>^1..<merge>` may be only the last commit, so it
+#      takes step 4, never this one.
+#   4. Otherwise, and the forge is GitHub: `gh pr diff`. source=forge.
+#   5. Otherwise: unresolved, with the reason.
 #
 # BUNDLED COPIES
 #
@@ -40,7 +47,7 @@
 # still has its members. Not a path pattern (97 hand-written files live under references/), and not
 # the AUTO-GENERATED header (two JSON copies carry none).
 #
-# Only the merge-base arm leaves them out. The forge arm writes `gh pr diff` as the forge returned it,
+# Only the git arms (merge-base, merge-commit) leave them out. The forge arm writes `gh pr diff` as the forge returned it,
 # copies included: its PR head is not in this checkout (or is merged), so there is no head tree to look
 # a source up in, and a lookup in another tree would exclude by a different rule. The line it prints,
 # source=forge, is what tells a reader the patch is the larger one.
@@ -103,6 +110,42 @@ BASE="$PR_READ_BASE"
 HEAD_SHA=$(git rev-parse --verify --quiet "${PR_READ_HEAD}^{commit}" 2>/dev/null) || HEAD_SHA=""
 WHY_NO_GIT=""
 
+# The output flags are pinned: a user's color.ui=always, diff.noprefix, diff.relative or an
+# external diff tool must not reach what the agents read (QA T321-CR-202).
+PIN=(--no-color --no-ext-diff --no-textconv --no-relative --src-prefix=a/ --dst-prefix=b/)
+
+# git_change FROM TO TREE — the change FROM..TO into <file> and its names, the bundled copies whose
+# source is in TREE left out of the patch. Returns 0 with TOTAL and EXCL set, or 3 when nothing
+# changed (<file> and the names are empty); any failure is unresolved.
+git_change() {
+  local from="$1" to="$2" tree="$3" f rel
+  git diff "${PIN[@]}" --name-only -z "$from" "$to" > "$NAMES" \
+    || unresolved "git diff --name-only $from $to failed"
+  [ -s "$NAMES" ] || return 3
+  EXCL=()
+  TOTAL=0
+  local SRC_DIR="shared/resources"
+  while IFS= read -r -d '' f; do
+    TOTAL=$((TOTAL + 1))
+    case "$f" in
+      skills/*/references/*)
+        rel=${f#skills/*/references/}
+        # The copy's source, looked up in the PR's own tree, not the working tree's. SRC_DIR is a
+        # variable because a literal source path here reads to the bundler as a file to bundle.
+        git cat-file -e "${tree}:${SRC_DIR}/${rel}" 2>/dev/null \
+          && EXCL+=(":(top,exclude,literal)$f")
+        ;;
+    esac
+  done < "$NAMES"
+  # `${EXCL[@]+…}`: an empty array under set -u is an error on bash 4.3 and older.
+  git diff "${PIN[@]}" "$from" "$to" -- ':(top)' ${EXCL[@]+"${EXCL[@]}"} > "$OUT" \
+    || unresolved "git diff $from $to failed"
+  if [ ! -s "$OUT" ]; then
+    KEEP_NAMES=1 unresolved "every changed file is a bundled copy (${TOTAL} in ${NAMES##*/})"
+  fi
+  return 0
+}
+
 if [ -n "$HEAD_SHA" ]; then
   # Fetch the base first: a stale origin/<base> gives an older merge base, and the patch would then
   # carry other merged work. A failed fetch is named, never read past.
@@ -110,33 +153,7 @@ if [ -n "$HEAD_SHA" ]; then
     || unresolved "git fetch origin ${BASE} failed: $(printf '%s' "$FETCH_ERR" | tr '\n' ' ' | sed 's/ *$//')"
   MB=$(git merge-base "refs/remotes/origin/${BASE}" "$HEAD_SHA" 2>/dev/null) \
     || unresolved "no merge base between origin/${BASE} and the PR head ${HEAD_SHA:0:12}"
-  # The output flags are pinned: a user's color.ui=always, diff.noprefix, diff.relative or an
-  # external diff tool must not reach what the agents read (QA T321-CR-202).
-  PIN=(--no-color --no-ext-diff --no-textconv --no-relative --src-prefix=a/ --dst-prefix=b/)
-  git diff "${PIN[@]}" --name-only -z "$MB" "$HEAD_SHA" > "$NAMES" \
-    || unresolved "git diff --name-only $MB $HEAD_SHA failed"
-  if [ -s "$NAMES" ]; then
-    EXCL=()
-    TOTAL=0
-    SRC_DIR="shared/resources"
-    while IFS= read -r -d '' f; do
-      TOTAL=$((TOTAL + 1))
-      case "$f" in
-        skills/*/references/*)
-          rel=${f#skills/*/references/}
-          # The copy's source, looked up in the PR head's tree, not the working tree's. SRC_DIR is a
-          # variable because a literal source path here reads to the bundler as a file to bundle.
-          git cat-file -e "${HEAD_SHA}:${SRC_DIR}/${rel}" 2>/dev/null \
-            && EXCL+=(":(top,exclude,literal)$f")
-          ;;
-      esac
-    done < "$NAMES"
-    # `${EXCL[@]+…}`: an empty array under set -u is an error on bash 4.3 and older.
-    git diff "${PIN[@]}" "$MB" "$HEAD_SHA" -- ':(top)' ${EXCL[@]+"${EXCL[@]}"} > "$OUT" \
-      || unresolved "git diff $MB $HEAD_SHA failed"
-    if [ ! -s "$OUT" ]; then
-      KEEP_NAMES=1 unresolved "every changed file is a bundled copy (${TOTAL} in ${NAMES##*/})"
-    fi
+  if git_change "$MB" "$HEAD_SHA" "$HEAD_SHA"; then
     printf 'source=merge-base base=%s head=%s files=%s excluded=%s\n' \
       "${MB:0:12}" "${HEAD_SHA:0:12}" "$((TOTAL - ${#EXCL[@]}))" "${#EXCL[@]}"
     exit 0
@@ -145,6 +162,32 @@ if [ -n "$HEAD_SHA" ]; then
   : > "$NAMES"
 else
   WHY_NO_GIT="the PR head ${PR_READ_HEAD:-(none)} is not in this checkout"
+fi
+
+# ── The merge-commit arm: a merged PR, either forge (task 351) ───────────────────────────────────
+# Only a true merge: two parents, the second the PR's head (by prefix — Bitbucket's head may be 12
+# characters). A squash or rebase merge's first parent is not the PR's base, so it is not read here.
+if [ "${PR_READ_STATE:-}" = MERGED ] && [ -n "${PR_READ_MERGE_COMMIT:-}" ]; then
+  MERGE_SHA=$(git rev-parse --verify --quiet "${PR_READ_MERGE_COMMIT}^{commit}" 2>/dev/null) || MERGE_SHA=""
+  if [ -n "$MERGE_SHA" ]; then
+    SECOND=$(git rev-parse --verify --quiet "${MERGE_SHA}^2" 2>/dev/null) || SECOND=""
+    case "$SECOND" in
+      "")
+        WHY_NO_GIT="$WHY_NO_GIT; the merge commit ${MERGE_SHA:0:12} has one parent (a squash or rebase merge)" ;;
+      "${PR_READ_HEAD}"*)
+        if git_change "${MERGE_SHA}^1" "$MERGE_SHA" "$MERGE_SHA"; then
+          printf 'source=merge-commit merge=%s head=%s files=%s excluded=%s\n' \
+            "${MERGE_SHA:0:12}" "${SECOND:0:12}" "$((TOTAL - ${#EXCL[@]}))" "${#EXCL[@]}"
+          exit 0
+        fi
+        WHY_NO_GIT="$WHY_NO_GIT; the merge commit ${MERGE_SHA:0:12} changes nothing"
+        : > "$NAMES" ;;
+      *)
+        WHY_NO_GIT="$WHY_NO_GIT; the merge commit ${MERGE_SHA:0:12} does not merge the PR head ${PR_READ_HEAD:0:12}" ;;
+    esac
+  else
+    WHY_NO_GIT="$WHY_NO_GIT; the merge commit ${PR_READ_MERGE_COMMIT:0:12} is not in this checkout"
+  fi
 fi
 
 # ── The forge arm: GitHub only ───────────────────────────────────────────────────────────────

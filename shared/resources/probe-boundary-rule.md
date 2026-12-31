@@ -104,14 +104,18 @@ appended after every case's input. The engine never guesses an argument; without
 the flag such an export throws on every case, which scores `rejects-every-input`,
 not a verdict.
 
-**An exact-host allow-list predicate does not fit the stock `url-authority` corpus.** That corpus
-models a free host *component* (a `/` or `@` smuggled into a field), so a function that accepts only
-a fixed set of hosts refuses every case in it, including the legitimate ones, and scores
-`rejects-every-input` (task.264). It is a corpus mismatch, not a defect. Keep `--sink url-authority`
-and name a cases file whose inputs are whole remotes, with look-alike, userinfo-confusion, extra-path
-and other-forge hostiles and one legitimate case per accepted shape.
-`tests/fixtures/probe/bitbucket-remote.cases.json` is the worked one, for
-`jira-sync.js#parseBitbucketRemote`; copy its shape and change the hosts.
+**A predicate that returns the offending key** — `fn(payload): string | null`, null when nothing is
+refused — reads backwards under the rule above: its `null` is acceptance and its string a refusal.
+Probe it with `--refusal non-null` (task 351), under which any return other than `null` or
+`undefined` is a refusal, the empty string included, since `""` can be the offending key. When
+the predicate judges an object's **key names**, add `--input-shape object-key`: the argument becomes
+`{ [input]: "x" }` with the case's input as an own key (`__proto__` stays a key; it never sets the
+prototype), and the `payload-key` sink supplies the cases. Both flags are the JS entry form's only,
+default to today's reading, and are recorded (`refusal`, `input_shape`); a non-default pair is part
+of an unnamed control's key, so it records beside the default run rather than over it.
+
+A control that accepts only a fixed set of values does not fit any stock corpus: see
+[§3.3](#33-a-closed-allow-list-needs-its-own-cases).
 
 The verdict branches, in the order they are checked:
 
@@ -149,6 +153,48 @@ works.
 So: hostile-rejection alone is not evidence of a control. It is evidence of *a
 function that says no*, which is also what a `throw new Error("TODO")` is.
 
+### 3.3 A closed allow-list needs its own cases
+
+A **closed allow-list** accepts only a fixed, enumerable set of values: a name table, an enum, a
+list of exact hosts. Every stock corpus carries legitimate cases written for an open input (`cat
+README.md` for `shell-exec`, a plain repository path for `path`, an ordinary file name for
+`filename` and `git-name`, a host component for `url-authority`). None of them is in the control's
+set, so the control refuses them all, and the run scores `unverifiable` with reason
+`rejects-every-input` (§3.2). That is a corpus mismatch, not a defect. Do not change the verdict, and
+do not pick another sink to make it pass.
+
+Keep the sink that names what the value reaches, and supply a cases file (`--cases-file`) that holds:
+
+- **one legitimate case per accepted value**, so every accepted value is shown to pass;
+- **the sink's hostile corpus inputs**, every one (`corpusFor(sink)` with `direction: "hostile"`), so
+  a thin file cannot stand in for the corpus;
+- **look-alikes of the accepted values**: case and whitespace variants, prefixes and suffixes, two
+  accepted values joined, an accepted value with a separator or a substitution after it, the empty
+  string;
+- the corpus's legitimate inputs too, if you want them, but as **hostile** cases: a closed list must
+  refuse them.
+
+A cases file that holds only the look-alikes, or three hostile cases, is not this rule: the record's
+`cases_source.count` shows how many cases the file holds, and a reviewer reads it; the control's
+`executed` and `declined` count (case, shell) runs rather than cases. A shell form runs each case
+once per shell, so 46 cases on bash and zsh execute 92. `declined_cases` lists each run that was declined
+and why. QA keeps its cases file beside
+its run record (`<stem>.qa.<N>.security.cases.json`), and `/finalise` keeps its own beside the DoD's
+(`<stem>.dod.<N>.security.cases.json`), so a later run can re-run the same cases. A record names its
+cases in `cases_source`: `{kind: "corpus", sink, count}` or `{kind: "cases-file", path, sha256,
+count}`. A corpus-driven `rejects-every-input` also carries a `reason_detail` that points here
+(task 370).
+
+Two worked examples:
+
+- `tests/fixtures/probe/bitbucket-remote.cases.json` probes a list of exact hosts,
+  `jira-sync.js#parseBitbucketRemote`, under `--sink url-authority`. Its inputs are whole remotes,
+  with look-alike, userinfo-confusion, extra-path and other-forge hostiles (task.264).
+- `tests/fixtures/probe/agent-names.cases.json` probes a name table, `bootstrap.sh --agent`, under
+  `--sink shell-exec`. Under the stock corpus that control refused all 4 legitimate corpus cases in
+  bash and zsh, and the task.369 DoD read `unverifiable`; under its own cases it reads `engages`
+  (task 370).
+
 ## 4. `declined` is its own state
 
 `declined` is **never** folded into `executed: 0`.
@@ -178,6 +224,7 @@ Declining conditions, each reported with its reason:
 | `typescript-hook-unavailable` | A TypeScript module entry on a Node without the synchronous `module.registerHooks` (before 22.15.0). The detail names the running version. |
 | `case-errored` | One case timed out or its child never ran. |
 | `bad-args` | `--args-json` is not a JSON array, or was given with a `shell:` / `shell-fn:` / `cli:` / `shell-argv:` / `fence:` / `eslint:` entry, which cannot append an argument to a call. |
+| `bad-refusal` / `bad-input-shape` | `--refusal` is not `null` or `non-null`, or `--input-shape` is not `string` or `object-key`, or either was given with any form but the JS export (task 351): only the JS runner reads a return value or builds the argument. |
 | `bad-slot` | A `fence:` entry with no `--slot`, a `--slot` the block does not contain (a slot that substitutes nothing tests nothing), or a `--slot` given with any other form. |
 | `bad-bind` | A `--bind` with no `=`, an empty token, a token that overlaps the slot (equal to it, inside it, or holding it), a token given twice, two tokens where one contains the other, or a `--bind` given with any form but `fence:` (all exit 2 from the CLI); or a bind token the block does not contain, or one whose every occurrence shares text with another token's match (a bind that substitutes nothing), or binds that change how often the slot occurs in the block (a token or value that overlaps the slot would erase it, or add an occurrence the cases then fill), declined once the block is read (task.334). |
 | `unbound-placeholder` | A `fence:` block that still assigns a `{…}` placeholder (a quoted value that starts with `{` — `NAME="{…}"`, `NAME='{…}'` — or holds a NAME-shaped `{word}` inside it, not after `$` or `{`: `NAME="docs/{roadmap}-x"`; program text such as an awk `{ f = 1 }` is not one) once the slot and every `--bind` are set aside. Left verbatim, it trips the block's own `*'{'*` HALT and every case reads as a refusal: a probe that cannot fail. Bind each one with `--bind '<token>=<value>'` (task.334). |
@@ -208,7 +255,10 @@ says nothing about the validator. A validator of **external** input is never
 `internal`. `git-name` models git-form names, so a classifier of
 `git diff --name-only` output (`ci-tree-equivalence.js#isDocsPath`) is probed
 there, not under `path`, whose decoding and symlink cases describe a filesystem
-call it never makes (task.325.dod.1).
+call it never makes (task.325.dod.1). `git-ref-name` models a value passed to git as a ref
+(`git fetch origin <name>`, `git checkout <name>`, a pull request `--base`), so a guard such as
+`pipeline-answers.js#isRefName` is probed there, not under `git-name`, whose cases are repository file
+paths (task.354).
 
 The class exists because the zero-guard had two outcomes and met a third shape:
 on task.124 the finalise agent classed `lintReport` a boundary, found no sink and

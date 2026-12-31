@@ -1,0 +1,280 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "30ebe61c3d793d825f97e636538426d0af5e2f12",
+  "dirty_paths": [
+    "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.implementation.1.qa-loop-escalates-designs-and-owner-only-entries-initial-run.md",
+    "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.pr-review.2.qa-loop-escalates-designs-and-owner-only-entries.md",
+    "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md"
+  ],
+  "document": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md",
+  "result": {
+    "bytes": 11909,
+    "sha256": "e182eb1041c8beb5a99012d040035ea6905d9b6436f0790e838ccb57187653cf",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 16,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "4fd82e2c1442136f15286a8026dfedf84caf09c4c1c2720ce0b59cd52ed38bf6",
+      "status": "PASS",
+      "description": "classifyOwnerOnly: task.371 gate 3 owner-only, gate 2 has-dev-entry",
+      "code_citation": "shared/resources/qa-diminishing-returns.js:628",
+      "test_citation": "shared/resources/tests/qa-diminishing-returns.test.mjs:632",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Both fixtures are asserted. The lane is test:suite, run by npm test in .github/workflows/test.yml."
+    },
+    {
+      "id": "#2",
+      "text_hash": "930f4b3e45a4721ed72ca65a26371bcd4fdae3a46a8b75194e63dd60b7c059dd",
+      "status": "PASS",
+      "description": "Owner-only queue halts before 5b at qa_phase 5a, no qa-fix",
+      "code_citation": "shared/resources/develop-pipeline-step-5-6-qa-loop.md:1063",
+      "test_citation": "evals/shared/tests/qa-owner-decision-wiring.test.mjs:221",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The test runs the decision block, and the case at :359 runs the phase write. The Action row and not invoking qa-fix are prose steps (step doc :1104); pr-review-loop-parity.test.mjs:535 pins the Action value set."
+    },
+    {
+      "id": "#3",
+      "text_hash": "125236921a044063930117bf24e501c209a9e56f9c039cff3b5416dead383f43",
+      "status": "PASS",
+      "description": "Resume re-enters at 5a; refused when nothing changed since gate commit",
+      "code_citation": "shared/resources/owner-change-since-gate.sh:41",
+      "test_citation": "evals/shared/tests/qa-owner-decision-wiring.test.mjs:512",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Unchanged, committed, uncommitted and never-committed cases are at :512-:535. The 5a re-entry is the contract row (develop-pipeline-resume-contract.md:598)."
+    },
+    {
+      "id": "#4",
+      "text_hash": "04a7ca2b011d410b9388a1fb1c005da4a0f02bcdaeeb839d87dc3d9723ede1eb",
+      "status": "PASS",
+      "description": "--severity high names roadmap-tick.js; output without the flag unchanged",
+      "code_citation": "shared/resources/repeat-subject.mjs:75",
+      "test_citation": "evals/shared/tests/repeat-subject.test.mjs:196",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The branch adds 75 lines to this test file and removes none, so the earlier cases are unchanged."
+    },
+    {
+      "id": "#5",
+      "text_hash": "6d1410089c28b537c766297044ee40b884126867563af2d28f034e0d08802a24",
+      "status": "PASS",
+      "description": "Second HIGH gate halts for design decision; logged decision suppresses repeat",
+      "code_citation": "shared/resources/develop-pipeline-step-5-6-qa-loop.md:1090",
+      "test_citation": "evals/shared/tests/qa-owner-decision-wiring.test.mjs:240",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Suppression is tested at :253 and third strike at :262. The Issues Log entry (step doc :1109) and the below-budget condition are prose that no test asserts."
+    },
+    {
+      "id": "#6",
+      "text_hash": "2d380803096bc88803073bdc24df7f72c09467f2f2cf7341f1019763e1575818",
+      "status": "PASS",
+      "description": "--check: fail-gate exit 1, acceptable exit 0, no bytes changed",
+      "code_citation": "shared/resources/accept-qa-residual.js:671",
+      "test_citation": "shared/resources/tests/accept-qa-residual.test.mjs:339",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The FAIL case is at :340. The shared body at :300 compares gate and report before and after, through both the API and the CLI."
+    },
+    {
+      "id": "#7",
+      "text_hash": "582c44d1e449d1247757175fdc85710ebc39eebc8a743600a50ea6a23c45702e",
+      "status": "PASS",
+      "description": "Acceptance offered only on --check exit 0; HALT option 2 text",
+      "code_citation": "shared/resources/develop-pipeline-resume-contract.md:736",
+      "test_citation": "evals/shared/tests/qa-owner-decision-wiring.test.mjs:622",
+      "members": [
+        {
+          "member": "develop-story HALT option 2",
+          "evidence": "shared/resources/develop-pipeline-step-5-6-qa-loop.md:2498",
+          "status": "PASS"
+        },
+        {
+          "member": "develop-task HALT option 2",
+          "evidence": "shared/resources/develop-pipeline-step-5-6-qa-loop.md:2524",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The test runs the offer block. Both option texts name the non-FAIL condition and the FAIL gate's choices, and both SKILL.md Phase 0b blocks point to the check."
+    },
+    {
+      "id": "#8",
+      "text_hash": "f73c7ba6e69a24f28feeabc47b72c187e20f9998eac2b44b4fcb27d11f0cbc3a",
+      "status": "PASS",
+      "description": "One qa-gate-N tracker comment call per gate, posted answer logged",
+      "code_citation": "shared/resources/develop-pipeline-step-5-6-qa-loop.md:623",
+      "test_citation": "evals/shared/tests/qa-owner-decision-wiring.test.mjs:440",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The test asserts one call, the stage, the three slots, and the Issues Log line on posted."
+    },
+    {
+      "id": "#9",
+      "text_hash": "b0a9b0669d3ec41bb185d704d4abb47a01a2a195c5a348b1583d4611ed135ff6",
+      "status": "PASS",
+      "description": "No new network call beyond the one tracker-comment.js call",
+      "code_citation": "shared/resources/develop-pipeline-step-5-6-qa-loop.md:621",
+      "test_citation": "evals/shared/tests/qa-owner-decision-wiring.test.mjs:440",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The test asserts calls.length of 1. The other added blocks use local git and local engines."
+    },
+    {
+      "id": "#10",
+      "text_hash": "a34f31e9fd51c00c965a70ab5ddf70de1067ef642f52114f5fcf53bc23a8d50e",
+      "status": "PASS",
+      "description": "Neither halt consumes a cycle; qa_max_cycles unchanged",
+      "code_citation": "shared/resources/develop-pipeline-step-5-6-qa-loop.md:1120",
+      "test_citation": "evals/shared/tests/qa-owner-decision-wiring.test.mjs:359",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The test covers both 5a and 5b and leaves qa_max_cycles at 5."
+    },
+    {
+      "id": "#11",
+      "text_hash": "1bf1cc6447d901493f4394e66558bdb9bf798524db6f9eadb7e31fde71dc6f99",
+      "status": "PASS",
+      "description": "npm run test:remote passes, including bundle:check",
+      "code_citation": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa.5.qa-loop-escalates-designs-and-owner-only-entries.md:130",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "QA 5 records ci:fast with 10,269 pass and 0 fail at fed89ac62; only docs/ files differ from there to 30ebe61c3. ci:fast in package.json does not itself run bundle:check, and QA 5 records none. I ran bundle_skill.py --check on this tree: 130 skills, 0 problems. CI also runs it (.github/workflows/validate.yml:128)."
+    },
+    {
+      "id": "#12",
+      "text_hash": "de7e5559aa65744f143c4496ab4e481c4f00dd054fd24232da787106e6ee3746",
+      "status": "PASS",
+      "description": "Each section 8 mutation turns its test red, recorded in QA",
+      "code_citation": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa.1.qa-loop-escalates-designs-and-owner-only-entries.md:89",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "Remove the owner-only block",
+          "evidence": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa.1.qa-loop-escalates-designs-and-owner-only-entries.md:89",
+          "status": "PASS"
+        },
+        {
+          "member": "Drop suggested_owner from KEY_RE",
+          "evidence": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa.1.qa-loop-escalates-designs-and-owner-only-entries.md:90",
+          "status": "PASS"
+        },
+        {
+          "member": "Make --severity a no-op",
+          "evidence": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa.1.qa-loop-escalates-designs-and-owner-only-entries.md:91",
+          "status": "PASS"
+        },
+        {
+          "member": "Let --check call writeAtomic",
+          "evidence": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa.1.qa-loop-escalates-designs-and-owner-only-entries.md:92",
+          "status": "PASS"
+        },
+        {
+          "member": "Remove the gate-comment block",
+          "evidence": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa.1.qa-loop-escalates-designs-and-owner-only-entries.md:93",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Each row names the test that went red. The runs were made at f3c6ca4e9, before the later qa-fix cycles."
+    },
+    {
+      "id": "#13",
+      "text_hash": "cb32116c737a389c079e686fa21d0c8e486bf8e25e8933e3f38a9e43b4c6ab24",
+      "status": "PASS",
+      "description": "validate passes for the four skill directories, recorded in QA",
+      "code_citation": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa.5.qa-loop-escalates-designs-and-owner-only-entries.md:81",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "skills/develop-task/",
+          "evidence": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa.5.qa-loop-escalates-designs-and-owner-only-entries.md:85",
+          "status": "PASS"
+        },
+        {
+          "member": "skills/develop-story/",
+          "evidence": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa.5.qa-loop-escalates-designs-and-owner-only-entries.md:86",
+          "status": "PASS"
+        },
+        {
+          "member": "skills/qa-task/",
+          "evidence": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa.5.qa-loop-escalates-designs-and-owner-only-entries.md:87",
+          "status": "PASS"
+        },
+        {
+          "member": "skills/qa-story/",
+          "evidence": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa.5.qa-loop-escalates-designs-and-owner-only-entries.md:88",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": null
+    },
+    {
+      "id": "#14",
+      "text_hash": "646a30740ab60319e77003501a7fff8c56b049ef8a8a322e2f0fd6dcb479fac5",
+      "status": "PASS",
+      "description": "npm run lint:shell passes, recorded in QA report",
+      "code_citation": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa.5.qa-loop-escalates-designs-and-owner-only-entries.md:92",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Recorded as 180 source shell scripts, shellcheck clean."
+    },
+    {
+      "id": "#15",
+      "text_hash": "829b4d888f37911ed0d577380dce5460c7b5cd508a432c2fc7b6133295c9e052",
+      "status": "PASS",
+      "description": "CHANGELOG names both halts, both halt_reason values, and --check",
+      "code_citation": "CHANGELOG.md:9",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The entry at :9-19 names owner-decision and design-decision, both halts, and accept-qa-residual.sh --check."
+    },
+    {
+      "id": "#16",
+      "text_hash": "e59068b8b002c5f847d634d126c9ffbcb24b24eef433c8c9bc38d8ca3d66b513",
+      "status": "PASS",
+      "description": "Every doc-sweep hit updated or named out of scope in QA",
+      "code_citation": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa.1.qa-loop-escalates-designs-and-owner-only-entries.md:110",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [
+        {
+          "member": "CHANGELOG.md:15 (pre-strike)",
+          "evidence": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa.1.qa-loop-escalates-designs-and-owner-only-entries.md:112",
+          "status": "PASS"
+        },
+        {
+          "member": "develop-pipeline-resume-contract.md:727 (loop limit only)",
+          "evidence": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa.1.qa-loop-escalates-designs-and-owner-only-entries.md:113",
+          "status": "PASS"
+        },
+        {
+          "member": "develop-pipeline-step-5-6-qa-loop.md:1725 (posts nothing)",
+          "evidence": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa.1.qa-loop-escalates-designs-and-owner-only-entries.md:114",
+          "status": "PASS"
+        },
+        {
+          "member": "hits under docs/tasks/",
+          "evidence": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa.1.qa-loop-escalates-designs-and-owner-only-entries.md:115",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "I re-ran the grep; outside docs/tasks and the generated copies it returns only these three. The report cites the step-doc hit at its earlier line, 1701."
+    }
+  ],
+  "advisories": []
+}

@@ -1,0 +1,93 @@
+schema: 2
+task: 'task.369.colab-agent-cli-choice'
+task_title: 'Let colab-workstation install a choice of agent CLIs'
+gate: PASS
+status_reason: 'Cycle 3 fixed both gate-3 findings: a list or map colab.installAgy is now refused on both tiers, and criterion 4 is back to its reviewed text. Two low findings remain, both on malformed YAML: a flow map gets a different error text on each tier (CR-1), and a duplicated agents key with dashes at key indent is read on the awk tier while python exits 2 (CR-2).'
+reviewer: 'QA Engineer'
+head: 'b8fb92400d0b4fee84c028b5378bfa41faaf1ca0'
+updated: '2026-12-14T17:14:19Z'
+
+top_issues:
+  - id: 'T369-QA4-CR-1'
+    severity: low
+    file: 'skills/colab-workstation/scripts/resolve-colab-config.sh'
+    finding: '_colab_agent_key maps only a leading "[" to __LIST__ on the awk tier, so a flow map is refused on both tiers but with different text. "agents: {a: b}" gives "not a YAML list" on python and "names separated by commas, got: {a: b}" on awk. "installAgy: {}" gives "not a YAML list or map" on python and "got ''{}''" on awk. Control: flow lists ("agents: [claude]", "installAgy: [true]") give the same error on both tiers. Both tiers refuse, so nothing is installed wrongly. Origin: code-review (confidence high), reproduced by QA.'
+    suggested_action: 'Match "{*" beside "\[*" in _colab_agent_key, and add "agents: {a: b}" and "installAgy: {}" rows to REFUSED_AGENT_SHAPES with error patterns that tell the two messages apart.'
+    suggested_owner: dev
+    status: closed
+    resolution: 'carried to recommendations.future (route 2b)'
+  - id: 'T369-QA4-CR-2'
+    severity: low
+    file: 'skills/colab-workstation/scripts/resolve-colab-config.sh'
+    finding: 'A duplicated colab.agents key whose list dashes sit at the key indent is read as one occurrence on the awk tier. "agents:" over "- agy" then "agents: claude" gives SOURCE=unset on awk; the reverse order gives AGENTS=claude, SOURCE=config on awk. python exits 2 on both. Control: with the dashes indented under the key, awk refuses both orders as invalid. Duplicate keys are malformed YAML and the awk tier is the fallback when PyYAML is absent. Origin: code-review (confidence low), reproduced by QA.'
+    suggested_action: 'Have _colab_child_state return unscannable when the key appears more than once in the colab block, so the awk tier refuses a duplicated agent key.'
+    suggested_owner: dev
+    status: closed
+    resolution: 'carried to recommendations.future (route 2b)'
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 95
+  phases_verified: 5/5
+  trace:
+    phases_covered: [1, 2, 3, 4, 5]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 84
+    escaped: 0
+    boundary: true
+    boundary_signals: []
+    notes: 'Re-ran the bootstrap.sh --agent probe at this head (shell-argv form, bash and zsh). Verdict engages, 84 of 84 passed, nothing escaped. Record: task.369.qa.4.security.run.json. The resolver takes its input from a YAML file and never exits non-zero for an agent setting, so no engine form scores it. Committed case 8 holds its shapes, and QA reproduced CR-1 and CR-2 by hand. By-hand runs are not counted in probes_executed.'
+  performance:
+    status: PASS
+    notes: 'No change to network calls or installers. One strict read plus one awk scan per agent key.'
+  reliability:
+    status: PASS
+    notes: 'Every list or map agent setting is refused on both tiers. CR-1 and CR-2 are low: they concern error text and duplicate keys in malformed YAML.'
+  maintainability:
+    status: PASS
+    notes: 'One reader (_colab_agent_key) for both agent keys. shellcheck -x, validate and the tests are clean.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+bug_resolution:
+  previous_gate: 3
+  fixed: ['T369-QA3-CR-1', 'T369-QA3-DRIFT-1']
+  partial: []
+
+recommendations:
+  immediate: []
+  future:
+    - id: 'T369-QA4-CR-1'
+      action: 'A flow map in an agent key ("agents: {a: b}", "installAgy: {}") is refused on both tiers but with different error text. Fix: match "{*" beside "\[*" in _colab_agent_key, and add flow-map rows to REFUSED_AGENT_SHAPES with error patterns that tell the two messages apart.'
+      refs: ['skills/colab-workstation/scripts/resolve-colab-config.sh']
+      remedy: unverified
+      carried_from: 'top_issues (route 2b, cycle 4)'
+    - id: 'T369-QA4-CR-2'
+      action: 'A duplicated colab.agents key whose dashes sit at the key indent is read as one occurrence on the awk tier, while python exits 2. Fix: have _colab_child_state return unscannable when the key appears more than once in the colab block.'
+      refs: ['skills/colab-workstation/scripts/resolve-colab-config.sh']
+      remedy: unverified
+      carried_from: 'top_issues (route 2b, cycle 4)'
+    - action: 'tests/test-colab-runner.test.js:1295 and :1660 assume the checkout directory is named agent-skills. Both fail on origin/develop from a directory named work, which is where the test:remote container checks out. File a bug.'
+      refs: ['tests/test-colab-runner.test.js']
+      remedy: unverified
+      provenance: pre-existing
+    - action: 'Run the live-VM check (npm run colab:up -- --agent claude --agent codex, then a warm re-run) once the owner agrees to spend the compute units.'
+      refs: ['skills/colab-workstation/scripts/bootstrap.sh']
+      remedy: unverified
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []

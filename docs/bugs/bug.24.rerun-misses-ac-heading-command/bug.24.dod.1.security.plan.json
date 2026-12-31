@@ -1,0 +1,18 @@
+[
+  {
+    "argv": [
+      "--sink",
+      "shell-exec",
+      "--entry",
+      "cli:shared/resources/finalise-rerun-at-head.js",
+      "--argv",
+      "[\"--doc\",\"{input}\",\"--out-dir\",\".claude/state/rerun\"]",
+      "--fixture-setup",
+      "shared/resources/tests/fixtures/security-probe/setup-git-repo.sh",
+      "--name",
+      "rerun AC-heading refusal (bug.24)"
+    ],
+    "cases_file": "bug.24.dod.1.security.cases.json",
+    "cases_sha256": "0b1323b7e992c9db93ed13bb696cd4165e9ee3b84699ea4de90f813ad9d92bc1"
+  }
+]

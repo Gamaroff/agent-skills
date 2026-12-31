@@ -1,0 +1,109 @@
+schema: 2
+task: 'task.316.qa-fix-step4-guard-looks-inside-nested-gitlinks'
+task_title: 'qa-fix Step 4 guard looks inside nested gitlinks'
+gate: CONCERNS
+status_reason: 'The fix works: 36 of 36 probes engaged under bash and zsh, 69 of 69 scenarios pass, and ci:fast passed on the LAN server (9536 tests, 0 failed). Two findings remain: six success criteria carry implementer-added evidence notes with no approver, and the cap value 8 is not pinned by any test.'
+reviewer: 'QA Engineer'
+head: '2080637f3f2435a653778e8cd93bf95a4a30d3fd'
+updated: '2026-12-04T18:33:44Z'
+
+top_issues:
+  - id: 'T316-QA-1'
+    severity: medium
+    file: 'docs/tasks/task.316.qa-fix-step4-guard-looks-inside-nested-gitlinks/task.316.qa-fix-step4-guard-looks-inside-nested-gitlinks.md'
+    finding: 'criteria-drift.js reports criteria #1, #2, #3, #4, #6 and #7 as reworded without an approver: the develop step appended "Held by ..." and similar evidence notes to the criterion text itself. The wording that was reviewed is no longer the wording that stands.'
+    suggested_action: 'Move each appended note into the Implementation Summary (it already names the same scenarios and mutants) and restore each criterion to its reviewed wording, keeping only the [x] tick.'
+    suggested_owner: dev
+    status: open
+  - id: 'T316-QA-2'
+    severity: low
+    file: 'tests/qa-fix-step4-guard.test.js'
+    finding: 'The cap value is not pinned. The test reads GL_CAP from SKILL.md (line 504) and builds the at-cap and beyond-cap chains from it, so changing the literal to 7 leaves all 69 tests green (reproduced this cycle). The recorded decision is a cap of exactly 8, and the prose says so. The cap-value mutants edit an in-memory copy and cannot see an on-disk change.'
+    suggested_action: 'Add one assertion that the parsed GL_CAP equals 8, or that it equals the number the prose names, and mutation-prove it by editing the on-disk literal.'
+    suggested_owner: dev
+    status: open
+    origin: 'QA execution (reproduced by changing GL_CAP=8 to GL_CAP=7 and running the file); control: unchanged GL_CAP=8 is green, so the guard holds the boundary relative to the cap but not its value'
+
+waiver:
+  active: false
+
+quality_score: 90
+
+evidence:
+  tests_reviewed: 69
+  phases_verified: '3/3'
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 36
+    escaped: 0
+    boundary: true
+    boundary_signals: ['refused', 'is refused']
+    boundary_reason: ''
+    notes: 'boundary: true. Probe engine, fence form, task 286 cases file: 36 executed, 36 passed under bash and zsh, 0 reproduced, 0 escaped, 0 overblocked, 0 declined, verdict engages. Run record beside this gate.'
+  performance:
+    status: PASS
+    notes: 'The block runs once per fix cycle; one extra listing per gitlink, capped at 8 levels. No bound to meet.'
+  reliability:
+    status: PASS
+    notes: 'A gitlink that cannot be looked into, or a chain past the cap, is refused as could-not-look rather than read clean. Each recursion runs in a command substitution, so zsh cannot clobber the caller variables; held by a sibling scenario and a mutant.'
+  maintainability:
+    status: PASS
+    notes: 'One helper, each clause once. The cap value is not pinned by a test (T316-QA-2, low).'
+
+criteria_drift:
+  reason: drift
+  base: reviewed-blob
+  changed:
+    - id: '#1'
+      kind: reworded
+      approved: false
+      relaxes: false
+      relaxes_reason: 'An evidence note naming the scenarios was appended; the bound is unchanged'
+    - id: '#2'
+      kind: reworded
+      approved: false
+      relaxes: false
+      relaxes_reason: 'An evidence note naming the scenarios was appended; the bound is unchanged'
+    - id: '#3'
+      kind: reworded
+      approved: false
+      relaxes: false
+      relaxes_reason: 'An evidence note naming the scenarios was appended; the bound is unchanged'
+    - id: '#4'
+      kind: reworded
+      approved: false
+      relaxes: false
+      relaxes_reason: 'An evidence note naming the scenarios was appended; the bound is unchanged'
+    - id: '#6'
+      kind: reworded
+      approved: false
+      relaxes: false
+      relaxes_reason: 'An evidence note naming the mutants was appended; the bound is unchanged'
+    - id: '#7'
+      kind: reworded
+      approved: false
+      relaxes: false
+      relaxes_reason: 'An evidence note with the command results was appended; the bound is unchanged'
+
+recommendations:
+  immediate:
+    - action: 'Restore the six criteria to their reviewed wording and keep the evidence in the Implementation Summary (T316-QA-1).'
+      refs: ['docs/tasks/task.316.qa-fix-step4-guard-looks-inside-nested-gitlinks/task.316.qa-fix-step4-guard-looks-inside-nested-gitlinks.md']
+    - action: 'Pin the cap value with one assertion (T316-QA-2).'
+      refs: ['tests/qa-fix-step4-guard.test.js']
+  future:
+    - action: 'CR-1 (reviewer, low confidence): the could-not-look gate runs a separate non-NUL listing as a proxy for the NUL listing that is parsed, so a failure of only the second call would read clean. The same two-call shape exists on the base branch (the outer block), so it is pre-existing and the recursion repeats it at each level. Consider having the helper report a failed NUL listing itself.'
+      refs: ['skills/qa-fix/SKILL.md']
+      provenance: pre-existing
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['Close T316-QA-1 and T316-QA-2 before merge']

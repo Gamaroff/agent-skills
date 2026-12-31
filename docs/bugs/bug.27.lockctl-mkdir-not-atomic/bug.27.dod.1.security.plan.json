@@ -1,0 +1,74 @@
+[
+  {
+    "argv": [
+      "--entry",
+      "shell-argv:scripts/remote-test/lockctl.sh",
+      "--argv",
+      "[\"take\",\"{input}\",\"tok\",\"30\",\"me\"]",
+      "--name",
+      "bug27 take run dir and held lock"
+    ],
+    "cases_file": "bug.27.dod.1.security.cases.1.json",
+    "cases_sha256": "4358fa23ae6c0fd07a3551c4361505acfcb53a5f2b080807028fc85b5387779b"
+  },
+  {
+    "argv": [
+      "--entry",
+      "shell-argv:scripts/remote-test/lockctl.sh",
+      "--argv",
+      "[\"take\",\"agent-skills-test-m\",\"tok\",\"{input}\",\"me\"]",
+      "--name",
+      "bug27 take timeout"
+    ],
+    "cases_file": "bug.27.dod.1.security.cases.2.json",
+    "cases_sha256": "875375e1d1965059d0f74c1fce121dceab9aaa43ca3560ab37273642da45d69b"
+  },
+  {
+    "argv": [
+      "--entry",
+      "shell-argv:scripts/remote-test/lockctl.sh",
+      "--argv",
+      "[\"release\",\"{input}\",\"tok\"]",
+      "--name",
+      "bug27 release run dir and unreadable owner"
+    ],
+    "cases_file": "bug.27.dod.1.security.cases.3.json",
+    "cases_sha256": "29052fb5513c787cc1880bed0f3637a71c11a82ca7d52c1d434779fb812b7e62"
+  },
+  {
+    "argv": [
+      "--entry",
+      "shell-argv:scripts/remote-test/lockctl.sh",
+      "--argv",
+      "[\"release\",\"agent-skills-test-m\",\"{input}\"]",
+      "--name",
+      "bug27 release token"
+    ],
+    "cases_file": "bug.27.dod.1.security.cases.4.json",
+    "cases_sha256": "a8aae8b62df83593877a5e4dcbd2e0e736208d61a383ee68eec0b3e24f73e48f"
+  },
+  {
+    "argv": [
+      "--entry",
+      "shell-argv:scripts/remote-test/lockctl.sh",
+      "--argv",
+      "[\"unlock\",\"agent-skills-test-m\",\"{input}\"]",
+      "--name",
+      "bug27 unlock margin and unjudgeable lock"
+    ],
+    "cases_file": "bug.27.dod.1.security.cases.5.json",
+    "cases_sha256": "1818a43fe2b4ed9081659dee63bf8238d923b54ef613604484cc736f8e4137a6"
+  },
+  {
+    "argv": [
+      "--entry",
+      "shell-argv:scripts/remote-test/lockctl.sh",
+      "--argv",
+      "[\"prune\",\"{input}\"]",
+      "--name",
+      "bug27 prune image and held locks"
+    ],
+    "cases_file": "bug.27.dod.1.security.cases.6.json",
+    "cases_sha256": "a5892164134264367aba8b71cf59b4c90c5ad0c08b653172258b4e6ae85a1fcd"
+  }
+]

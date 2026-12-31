@@ -1,0 +1,94 @@
+schema: 2
+task: 'task.373.create-task-checks-what-it-asks-and-what-already-exists'
+task_title: 'create-task checks what it asks and what already exists'
+gate: CONCERNS
+status_reason: 'All phases are implemented and the code passes its tests, probes and mutation proofs, but three medium defects in the new create-task rule text remain: the seed step ignores the amend path, the new writes are outside the Allowed writes list, and two skills still restate the old keyword scan.'
+reviewer: 'QA Engineer'
+head: '94c4aa8ec1f2be47976ff88b5b2cb2c9f24c3041'
+updated: '2026-12-26T10:06:21Z'
+
+top_issues:
+  - id: 'T373-QA-1'
+    severity: medium
+    file: 'skills/create-task/SKILL.md'
+    finding: 'Section 1.1 step 3 still fills the seed slot with the Next Available Task Number, contradicting step 2a, which seeds an amended entry with the existing task; step 2b and section 1.2 also reserve a number and a row for an amended destination (code review CR-1 and CR-5).'
+    suggested_action: 'Make step 3 take the destination task number, and count new tasks only in the reserved range and registry rows.'
+    suggested_owner: dev
+    status: open
+  - id: 'T373-QA-2'
+    severity: medium
+    file: 'skills/create-task/SKILL.md'
+    finding: 'The amend and supersede choices and the two .claude/state scratch files are outside the closed Allowed writes list (code review CR-2).'
+    suggested_action: 'Add them to Allowed writes and to the exception in the Forbidden list.'
+    suggested_owner: dev
+    status: open
+  - id: 'T373-QA-3'
+    severity: medium
+    file: 'skills/create-task/SKILL.md'
+    finding: 'create-task section 4.4 and skills/create-story/SKILL.md line 420 still say to scan the whole body for integration keywords, so the restated rubric rule is not applied where estimates are computed (code review CR-3).'
+    suggested_action: 'Point both bullets at the rubric counted-lines rule instead of restating the scan.'
+    suggested_owner: dev
+    status: open
+  - id: 'T373-QA-4'
+    severity: low
+    file: 'skills/create-task/SKILL.md'
+    finding: 'Section 5 step 0 accepts an issue key or "skipped by the user" only, but section 4.5 says a failed sync leaves no key and never halts, so a failed or deferred sync has no recordable answer (code review CR-4, also found by QA).'
+    suggested_action: 'Accept a sync that was chosen and failed or was deferred, reported as such, as a recorded answer.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 70
+
+evidence:
+  tests_reviewed: 66
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: [1, 2, 4]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 55
+    escaped: 0
+    boundary: true
+    boundary_signals: ['never', 'refuses']
+    notes: 'planSeedRuns selection and findOverlappingTasks terms both engage: every hostile case refused, every legitimate case accepted.'
+  performance:
+    status: PASS
+    notes: 'Median 0.119 s over five runs against a 2 s bound, load recorded in the QA report.'
+  reliability:
+    status: CONCERNS
+    notes: 'The amend path can park an observation on a number with no task.'
+  maintainability:
+    status: CONCERNS
+    notes: 'The rubric rule has two stale restatements.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T373-QA-1 to T373-QA-4'
+      refs: ['skills/create-task/SKILL.md', 'skills/create-story/SKILL.md']
+  future:
+    - action: 'planSeedRuns reads the selection and the split from one file the agent writes, so an entry left out of both is never seeded (CR-6); the two-input design is the task plan, so changing it is a later decision'
+      refs: ['skills/create-task/SKILL.md']
+      remedy: unverified
+    - action: 'The rubric test applies its own heading and ticked-checkbox clauses; deleting either sentence from the rubric leaves it green (CR-7)'
+      refs: ['tests/effort-rubric-template-signal.test.js']
+      remedy: unverified
+    - action: 'findOverlappingTasks reads single-line frontmatter values only; a folded or multi-line description is not matched. No task document uses that form today (0 of 386)'
+      refs: ['skills/create-task/scripts/lib.js']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T373-QA-1 to T373-QA-3 fixed and re-reviewed']

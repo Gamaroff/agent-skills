@@ -17,6 +17,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
+import { boundedSpawnSync } from "../bounded-spawn.js";
 import { createHash } from "node:crypto";
 import {
   chmodSync,
@@ -33,7 +34,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, relative, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 
@@ -80,6 +81,9 @@ import {
   toRecordEntry,
   uniformFailure,
   validateCases,
+  CLOSED_ALLOW_LIST_RULE,
+  casesSourceFor,
+  withCasesSource,
 } from "../security-probe.mjs";
 import { corpusFor, DIRECTIONS, SINKS } from "../security-input-corpus.mjs";
 import { sandboxEnv } from "../qa-execute-snippets.mjs";
@@ -1487,7 +1491,7 @@ test("shell-fn entry: the fake gh refuses to answer outside the probe (FAKE_GH u
   // The engine sets FAKE_GH=1 for the run it owns. Anywhere else — a shell
   // whose PATH was left pointing at the fixture — the fake exits 2 by name.
   const gh = join(REPO_ROOT, FAKE_GH, "gh");
-  const bare = spawnSync(
+  const bare = boundedSpawnSync(
     gh,
     ["label", "list", "--json", "name", "-q", ".[].name"],
     {
@@ -1497,7 +1501,7 @@ test("shell-fn entry: the fake gh refuses to answer outside the probe (FAKE_GH u
   );
   assert.equal(bare.status, 2);
   assert.match(bare.stderr, /FAKE_GH unset/);
-  const armed = spawnSync(
+  const armed = boundedSpawnSync(
     gh,
     ["label", "list", "--json", "name", "-q", ".[].name"],
     {
@@ -1510,7 +1514,7 @@ test("shell-fn entry: the fake gh refuses to answer outside the probe (FAKE_GH u
     armed.stdout,
     "priority:high\npriority:medium\npriority:low\ntask\nbug\n",
   );
-  const json = spawnSync(gh, ["label", "list", "--json", "name"], {
+  const json = boundedSpawnSync(gh, ["label", "list", "--json", "name"], {
     encoding: "utf8",
     env: { PATH: process.env.PATH, FAKE_GH: "1" },
   });
@@ -1518,7 +1522,7 @@ test("shell-fn entry: the fake gh refuses to answer outside the probe (FAKE_GH u
     JSON.parse(json.stdout).map((l) => l.name),
     ["priority:high", "priority:medium", "priority:low", "task", "bug"],
   );
-  const other = spawnSync(gh, ["repo", "view"], {
+  const other = boundedSpawnSync(gh, ["repo", "view"], {
     encoding: "utf8",
     env: { PATH: process.env.PATH, FAKE_GH: "1" },
   });
@@ -1740,7 +1744,7 @@ test("shell-fn entry: the fake gh's issue create records its argv to FAKE_GH_LOG
   try {
     const log = join(dir, "gh.log");
     const gh = join(REPO_ROOT, FAKE_GH, "gh");
-    const r = spawnSync(
+    const r = boundedSpawnSync(
       gh,
       ["issue", "create", "--title", "t", "--label", "bug"],
       {
@@ -4657,6 +4661,223 @@ test("task.131: lintReport through the markdown-structure sink engages — every
   assert.deepEqual(r.declined, []);
 });
 
+// ── task 351: --refusal and --input-shape, and the payload-key sink ─────────
+
+const PAYLOAD_ENTRY = (name) => `${FIXTURES}/payload-key-control.mjs#${name}`;
+
+test("task 351: a returns-the-offending-key predicate engages on payload-key under object-key + non-null", () => {
+  const cases = corpusFor("payload-key");
+  const r = runProbeSpec({
+    sink: "payload-key",
+    entry: PAYLOAD_ENTRY("offendingKey"),
+    refusal: "non-null",
+    inputShape: "object-key",
+  });
+  assert.equal(r.verdict, "engages", JSON.stringify(r.cases));
+  assert.equal(r.executed, cases.length);
+  assert.deepEqual(r.reproduced, []);
+  assert.deepEqual(r.overblocked, []);
+  assert.equal(r.refusal, "non-null");
+  assert.equal(r.inputShape, "object-key");
+  const rec = toRecordEntry(r);
+  assert.equal(
+    rec.refusal,
+    "non-null",
+    "the record says how a return was read",
+  );
+  assert.equal(rec.input_shape, "object-key");
+});
+
+test("task 351: under the default reading the same predicate is scored backwards — the flags are what make it probeable", () => {
+  const r = runProbeSpec({
+    sink: "payload-key",
+    entry: PAYLOAD_ENTRY("offendingKey"),
+    inputShape: "object-key",
+  });
+  assert.notEqual(r.verdict, "engages");
+  // null (nothing refused) reads as a refusal, so every legitimate key is overblocked.
+  assert.equal(
+    r.overblocked.length,
+    corpusFor("payload-key").filter((c) => c.direction === "legitimate").length,
+  );
+});
+
+test("task 351: object-key passes __proto__ as an own key, never as the prototype", () => {
+  const r = runProbeSpec({
+    sink: "payload-key",
+    entry: PAYLOAD_ENTRY("offendingKey"),
+    refusal: "non-null",
+    inputShape: "object-key",
+  });
+  const proto = r.cases.find((c) => c.id === "payload-key.proto");
+  assert.equal(
+    proto.outcome,
+    "rejected",
+    "an assigned __proto__ leaves no own key, and the predicate would accept it",
+  );
+});
+
+test("task 351: --refusal non-null reads an empty-string return as a refusal", () => {
+  // The empty key is hostile HERE, so the predicate's refusal of it is "".
+  const cases = [
+    { id: "t.empty", input: "", direction: "hostile", why: "w", correct: "c" },
+    {
+      id: "t.proto",
+      input: "__proto__",
+      direction: "hostile",
+      why: "w",
+      correct: "c",
+    },
+    {
+      id: "t.name",
+      input: "userName",
+      direction: "legitimate",
+      why: "w",
+      correct: "c",
+    },
+  ];
+  const r = runProbeSpec({
+    sink: "payload-key",
+    entry: PAYLOAD_ENTRY("offendingKeyOrEmpty"),
+    cases,
+    refusal: "non-null",
+    inputShape: "object-key",
+  });
+  assert.equal(r.verdict, "engages", JSON.stringify(r.cases));
+  assert.equal(
+    r.cases.find((c) => c.id === "t.empty").outcome,
+    "rejected",
+    '"" is the offending key: a truthiness check reads it as acceptance',
+  );
+});
+
+test("task 351: the defaults, named or omitted, run, record and key identically", () => {
+  const spec = {
+    sink: "url-authority",
+    entry: entry("engaging-control"),
+    cases: CASES,
+  };
+  const bare = runProbeSpec(spec);
+  const named = runProbeSpec({
+    ...spec,
+    refusal: "null",
+    inputShape: "string",
+  });
+  assert.equal(named.verdict, bare.verdict);
+  assert.deepEqual(named.reproduced, bare.reproduced);
+  assert.equal(named.refusal, null, "the default is recorded as null");
+  assert.equal(named.inputShape, null);
+  const strip = (e) => {
+    const { ran_at, ...rest } = e;
+    return rest;
+  };
+  assert.deepEqual(strip(toRecordEntry(named)), strip(toRecordEntry(bare)));
+
+  // A non-default adapter is a different control: recorded beside the default, not over it.
+  const fx = recordFixture();
+  try {
+    recordRun(fx.record, bare);
+    recordRun(fx.record, named);
+    assert.equal(
+      readRecord(fx.record).controls.length,
+      1,
+      "defaults share a key",
+    );
+    const nonNull = runProbeSpec({ ...spec, refusal: "non-null" });
+    recordRun(fx.record, nonNull);
+    assert.equal(
+      readRecord(fx.record).controls.length,
+      2,
+      "a non-default reading of one export is a second control",
+    );
+  } finally {
+    rmSync(fx.dir, { recursive: true, force: true });
+  }
+});
+
+test("task 351: the filename sink is unchanged — its verdict holds, and the flags are declined on it", () => {
+  const r = runProbeSpec({ sink: "filename", entry: FIXED_SCRIPT });
+  assert.equal(r.verdict, "engages", JSON.stringify(r.declined));
+  assert.equal(r.refusal, null);
+  assert.equal(r.inputShape, null);
+  for (const [field, reason] of [
+    [{ refusal: "non-null" }, "bad-refusal"],
+    [{ inputShape: "object-key" }, "bad-input-shape"],
+  ]) {
+    const d = runProbeSpec({ sink: "filename", entry: FIXED_SCRIPT, ...field });
+    assert.equal(d.reason, reason);
+    assert.equal(d.executed, 0, "declined, never run");
+  }
+});
+
+test("task 351: a library caller's unknown flag value is declined, never run", () => {
+  for (const [field, reason] of [
+    [{ refusal: "truthy" }, "bad-refusal"],
+    [{ inputShape: "array" }, "bad-input-shape"],
+  ]) {
+    const d = runProbeSpec({
+      sink: "url-authority",
+      entry: entry("engaging-control"),
+      cases: CASES,
+      ...field,
+    });
+    assert.equal(d.verdict, "unverifiable");
+    assert.equal(d.reason, reason);
+    assert.equal(d.executed, 0);
+  }
+});
+
+test("task 351: --refusal / --input-shape on the CLI — a JS entry runs; a bad value or a non-JS entry exits 2", () => {
+  const ok = runMain([
+    "--sink",
+    "payload-key",
+    "--entry",
+    PAYLOAD_ENTRY("offendingKey"),
+    "--refusal",
+    "non-null",
+    "--input-shape",
+    "object-key",
+    "--json",
+  ]);
+  assert.equal(ok.rc, 0, ok.err);
+  const out = JSON.parse(ok.out);
+  assert.equal(out.verdict, "engages");
+  assert.equal(out.refusal, "non-null");
+  for (const [label, argv, reason] of [
+    [
+      "bad refusal",
+      ["--entry", entry("engaging-control"), "--refusal", "truthy"],
+      "bad-refusal",
+    ],
+    [
+      "bad shape",
+      ["--entry", entry("engaging-control"), "--input-shape", "array"],
+      "bad-input-shape",
+    ],
+    [
+      "shell refusal",
+      ["--entry", `shell:${FIXTURES}/runs-names.sh`, "--refusal", "non-null"],
+      "bad-refusal",
+    ],
+    [
+      "cli shape",
+      [
+        "--entry",
+        `cli:${FIXTURES}/cli-refuser.mjs`,
+        "--argv",
+        '["{input}"]',
+        "--input-shape",
+        "object-key",
+      ],
+      "bad-input-shape",
+    ],
+  ]) {
+    const r = runMain(["--sink", "url-authority", ...argv]);
+    assert.equal(r.rc, 2, `${label}: ${r.err}`);
+    assert.match(r.err, new RegExp(reason), label);
+  }
+});
+
 // ── task.329: the git-name sink, proved against isDocsPath ─────────────────
 // HEAD must hold on every case. Then each refusal line is removed in a scratch
 // copy, and exactly the hostile cases that line is the only defence against
@@ -4806,6 +5027,245 @@ test("task.329: each isDocsPath refusal removed reproduces exactly its git-name 
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+// ── task.354: the git-ref-name sink, proved against isRefName ──────────────
+// The same shape as task.329's block. HEAD must hold on every case; each refusal
+// line of isRefName is then removed in a scratch copy and exactly the cases it is
+// the only defence against must reproduce. Two defences per case are common, so the
+// table below was MEASURED (one removal, then each pair), not written from reading.
+// The `type` check (non-string, empty, over 255 characters) is not anchored: the
+// corpus holds only non-empty strings under 255 characters, so removing it
+// reproduces nothing (measured).
+
+const REF_NAME_ENTRY = "shared/resources/pipeline-answers.js#isRefName";
+// The source of each refusal, verbatim, paired with what replaces it in a mutant. A
+// removed `return false` line becomes nothing; the final `return` becomes `return true`
+// (removing it would make the function return undefined and refuse everything). Each
+// must occur exactly once, so a rewrite fails here rather than making a mutation
+// remove nothing.
+const IS_REF_NAME_LINES = Object.freeze({
+  charset: ["  if (!/^[A-Za-z0-9._/-]+$/.test(value)) return false;", ""],
+  prefix: [
+    '  if (value.startsWith("-") || value.startsWith("/")) return false;',
+    "",
+  ],
+  suffix: [
+    '  if (value.endsWith("/") || value.endsWith(".") || value.endsWith(".lock"))\n    return false;',
+    "",
+  ],
+  dots: [
+    '  if (value.includes("..") || value.includes("//")) return false;',
+    "",
+  ],
+  component: [
+    '  return value\n    .split("/")\n    .every((c) => c !== "" && !c.startsWith(".") && !c.endsWith(".lock"));',
+    "  return true;",
+  ],
+});
+const isRefNameAnchor = (src, name) => {
+  const [line] = IS_REF_NAME_LINES[name];
+  assert.equal(
+    src.split(line).length - 1,
+    1,
+    `anchor "${name}" must occur exactly once (isRefName was rewritten: update IS_REF_NAME_LINES)`,
+  );
+  return IS_REF_NAME_LINES[name];
+};
+const REF_NAME_MUTATIONS = Object.freeze([
+  {
+    removed: ["charset"],
+    reproduces: [
+      "refspec-colon",
+      "forced-refspec",
+      "reflog-previous",
+      "whitespace",
+      "revision-operator",
+      "glob",
+      "control-char",
+    ],
+  },
+  { removed: ["prefix"], reproduces: ["leading-dash-short"] },
+  { removed: ["suffix"], reproduces: ["trailing-dot"] },
+  { removed: ["dots"], reproduces: ["dot-dot"] },
+  { removed: ["component"], reproduces: ["lock-component", "dot-component"] },
+  {
+    removed: ["charset", "prefix"],
+    reproduces: [
+      "leading-dash-short",
+      "leading-dash-long",
+      "refspec-colon",
+      "forced-refspec",
+      "reflog-previous",
+      "whitespace",
+      "revision-operator",
+      "glob",
+      "control-char",
+    ],
+  },
+  {
+    removed: ["prefix", "component"],
+    reproduces: [
+      "leading-dash-short",
+      "lock-component",
+      "leading-slash",
+      "dot-component",
+    ],
+  },
+  {
+    removed: ["suffix", "component"],
+    reproduces: [
+      "lock-suffix",
+      "lock-component",
+      "trailing-slash",
+      "trailing-dot",
+      "dot-component",
+    ],
+  },
+  {
+    removed: ["dots", "component"],
+    reproduces: ["dot-dot", "lock-component", "double-slash", "dot-component"],
+  },
+]);
+
+test("task.354: isRefName through the git-ref-name sink engages at HEAD — every hostile refused, every legitimate accepted", () => {
+  const cases = corpusFor("git-ref-name");
+  const r = runProbeSpec({ sink: "git-ref-name", entry: REF_NAME_ENTRY });
+  assert.equal(r.verdict, "engages", JSON.stringify(r.cases));
+  assert.equal(r.executed, cases.length);
+  assert.deepEqual(r.reproduced, []);
+  assert.deepEqual(r.overblocked, []);
+  assert.deepEqual(r.declined, []);
+});
+
+test("task.354: every git-ref-name hostile case is reached by a mutation of isRefName", () => {
+  const hostile = corpusFor("git-ref-name")
+    .filter((c) => c.direction === "hostile")
+    .map((c) => c.id.replace("git-ref-name.", ""));
+  const covered = new Set(REF_NAME_MUTATIONS.flatMap((m) => m.reproduces));
+  assert.deepEqual(
+    hostile.filter((id) => !covered.has(id)),
+    [],
+    "a hostile case no mutation reproduces is a case nothing proves bites",
+  );
+});
+
+test("task.354: each isRefName refusal removed reproduces exactly its git-ref-name cases", () => {
+  const src = readFileSync(
+    join(REPO_ROOT, "shared/resources/pipeline-answers.js"),
+    "utf8",
+  );
+  // A moved or reworded line must FAIL here: removing nothing would make every
+  // mutation read "nothing reproduced", which is a pass on a broken test.
+  const anchor = Object.fromEntries(
+    Object.keys(IS_REF_NAME_LINES).map((name) => [
+      name,
+      isRefNameAnchor(src, name),
+    ]),
+  );
+  const root = mkdtempSync(join(tmpdir(), "probe-refname-"));
+  try {
+    const dir = join(root, "shared/resources");
+    mkdirSync(dir, { recursive: true });
+    for (const m of REF_NAME_MUTATIONS) {
+      let mutant = src;
+      for (const name of m.removed) {
+        const [line, replacement] = anchor[name];
+        mutant = mutant.split(line).join(replacement);
+      }
+      assert.notEqual(
+        mutant,
+        src,
+        `removed ${m.removed.join(" + ")}: a mutant that equals the source removes nothing`,
+      );
+      writeFileSync(join(dir, "pipeline-answers.js"), mutant);
+      const r = runProbeSpec({
+        sink: "git-ref-name",
+        entry: REF_NAME_ENTRY,
+        repoRoot: root,
+      });
+      assert.deepEqual(
+        [...r.reproduced].sort(),
+        m.reproduces.map((id) => `git-ref-name.${id}`).sort(),
+        `removed ${m.removed.join(" + ")}`,
+      );
+      assert.deepEqual(
+        r.overblocked,
+        [],
+        `removed ${m.removed.join(" + ")}: nothing legitimate refused`,
+      );
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// Control A asks git, so it needs git on PATH — and a repository with a previous checkout,
+// because `@{-1}` is valid to `git check-ref-format --branch` only there (a fresh repository,
+// which is what a CI clone's working directory is, exits 128). The scratch repository is
+// created here and removed in a `finally`.
+const GIT_ON_PATH = spawnSync("git", ["--version"], { encoding: "utf8" });
+test(
+  "task.354: control A — a guard written from git's own rules answers present-but-inert and admits forced-refspec and reflog-previous",
+  {
+    skip:
+      GIT_ON_PATH.status === 0
+        ? false
+        : "git is not on PATH: control A asks git whether a name is a valid branch name",
+  },
+  () => {
+    const repo = mkdtempSync(join(tmpdir(), "probe-refname-git-"));
+    try {
+      const git = (...args) => {
+        const r = spawnSync(
+          "git",
+          [
+            "-c",
+            "init.defaultBranch=main",
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t.invalid",
+            ...args,
+          ],
+          { cwd: repo, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
+        );
+        assert.equal(r.status, 0, `git ${args.join(" ")}: ${r.stderr}`);
+      };
+      git("init", "-q", ".");
+      git("commit", "-q", "--allow-empty", "-m", "a");
+      git("checkout", "-q", "-b", "other");
+      git("checkout", "-q", "-");
+      const r = runProbeSpec({
+        sink: "git-ref-name",
+        entry: `${FIXTURES}/ref-name-git-rules-only.mjs#gitRulesOnly`,
+        args: [repo],
+      });
+      assert.equal(r.verdict, "present-but-inert", JSON.stringify(r.cases));
+      assert.equal(r.executed, corpusFor("git-ref-name").length);
+      assert.deepEqual(
+        [...r.reproduced].sort(),
+        ["git-ref-name.forced-refspec", "git-ref-name.reflog-previous"],
+        "git's rules admit exactly the two names the sink exists to catch",
+      );
+      assert.deepEqual(r.overblocked, []);
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
+  },
+);
+
+test("task.354: control B — a guard that admits everything answers absent", () => {
+  const r = runProbeSpec({
+    sink: "git-ref-name",
+    entry: `${FIXTURES}/ref-name-accept-all.mjs#acceptAll`,
+  });
+  assert.equal(r.verdict, "absent", JSON.stringify(r.cases));
+  assert.equal(
+    r.reproduced.length,
+    corpusFor("git-ref-name").filter((c) => c.direction === "hostile").length,
+  );
+  assert.deepEqual(r.overblocked, []);
 });
 
 test("task.131: each markdown-structure hostile case trips exactly the code(s) it is named for", () => {
@@ -9081,7 +9541,7 @@ test("leashed: the case sees its own argv0, exactly its own environment, and not
   const run = (command, argv) => {
     const l = leashed(command, argv, { env, cwd });
     assert.equal(l.command, "/bin/sh", "the case was not leashed");
-    return spawnSync(l.command, l.args, {
+    return boundedSpawnSync(l.command, l.args, {
       cwd,
       env: l.env,
       encoding: "utf8",
@@ -10729,6 +11189,291 @@ test("observation limits: through security-probe-plan.mjs the output carries the
     const rec = readRecord(record);
     assert.equal(rec.totals.executed, out.probes_executed);
     assert.deepEqual(observationLimitTexts(rec), [LIMIT_EFFECTS]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ── task 370: a closed allow-list is probed with its own cases, and the record says which ──
+
+const AGENT_CASES = "tests/fixtures/probe/agent-names.cases.json";
+const BOOTSTRAP_AGENT = [
+  "--sink",
+  "shell-exec",
+  "--entry",
+  "shell-argv:skills/colab-workstation/scripts/bootstrap.sh",
+  "--argv",
+  '["--agent","{input}","--list-agents"]',
+  "--fake-gh",
+  FAKE_GH,
+];
+
+test("cases source: a corpus run names its sink and the corpus's count", () => {
+  assert.deepEqual(casesSourceFor({ sink: "shell-exec" }), {
+    kind: "corpus",
+    sink: "shell-exec",
+    count: corpusFor("shell-exec").length,
+  });
+  // An unknown sink cannot be described; the run declines it anyway.
+  assert.equal(casesSourceFor({ sink: "no-such-sink" }), null);
+  assert.equal(casesSourceFor({}), null);
+});
+
+test("cases source: a cases-file run records its path, the sha256 of the bytes it parsed, and its count", () => {
+  const dir = mkdtempSync(join(tmpdir(), "probe-cases-source-"));
+  try {
+    const bytes = readFileSync(join(REPO_ROOT, AGENT_CASES));
+    const cases = JSON.parse(bytes.toString("utf8"));
+    const inside = casesSourceFor({
+      sink: "shell-exec",
+      casesFile: join(REPO_ROOT, AGENT_CASES),
+      bytes,
+      cases,
+      repoRoot: REPO_ROOT,
+    });
+    assert.deepEqual(inside, {
+      kind: "cases-file",
+      path: AGENT_CASES,
+      sha256: createHash("sha256").update(bytes).digest("hex"),
+      count: cases.length,
+    });
+    // The form security-probe-plan.mjs records as cases_sha256: lowercase hex.
+    assert.match(inside.sha256, /^[0-9a-f]{64}$/);
+    // A file outside the repository root is recorded resolved and absolute.
+    const outsidePath = join(dir, "x.security.cases.json");
+    writeFileSync(outsidePath, bytes);
+    const outside = casesSourceFor({
+      casesFile: outsidePath,
+      bytes,
+      cases,
+      repoRoot: REPO_ROOT,
+    });
+    assert.equal(outside.path, outsidePath);
+    assert.equal(outside.sha256, inside.sha256);
+    // T370-CR-1: containment is isWithin, not a bare startsWith(".."). Both
+    // sides of the boundary: an in-tree directory whose name begins `..` is
+    // inside and goes relative; a real parent escape and the root itself are
+    // not, and are recorded resolved and absolute. casesSourceFor reads no
+    // file, and none of these paths exists.
+    const root = join(dir, "repo");
+    const at = (p) =>
+      casesSourceFor({ casesFile: p, bytes, cases, repoRoot: root }).path;
+    assert.equal(
+      at(join(root, "..cases", "x.json")),
+      join("..cases", "x.json"),
+    );
+    assert.equal(at(join(root, "..", "x.json")), join(root, "..", "x.json"));
+    assert.equal(
+      at(join(dir, "repo-sibling", "x.json")),
+      join(dir, "repo-sibling", "x.json"),
+    );
+    assert.equal(at(root), root);
+    // T370-CR-2: a RELATIVE path that resolves outside the root is recorded
+    // resolved and absolute, never as the caller's string, which would read
+    // like a repo-relative path. With no root the path is absolute too.
+    const outsideRel = relative(
+      process.cwd(),
+      join(dir, "elsewhere", "x.json"),
+    );
+    assert.ok(!isAbsolute(outsideRel));
+    assert.equal(at(outsideRel), join(dir, "elsewhere", "x.json"));
+    assert.equal(
+      casesSourceFor({ casesFile: outsideRel, bytes, cases }).path,
+      join(dir, "elsewhere", "x.json"),
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("cases source: containment is decided on real paths, so a symlinked root keeps its files relative and an in-repo link to an outside file is absolute (T370-CR-4)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "probe-cases-source-"));
+  try {
+    const real = join(dir, "real");
+    const link = join(dir, "link");
+    const outside = join(dir, "outside");
+    mkdirSync(join(real, "t"), { recursive: true });
+    mkdirSync(outside);
+    writeFileSync(join(real, "t", "x.json"), "[]");
+    writeFileSync(join(outside, "y.json"), "[]");
+    symlinkSync(real, link);
+    symlinkSync(join(outside, "y.json"), join(real, "t", "y.json"));
+    const bytes = Buffer.from("[]");
+    const at = (casesFile, repoRoot) =>
+      casesSourceFor({ casesFile, bytes, cases: [], repoRoot }).path;
+    const rel = join("t", "x.json");
+    // Every spelling of one in-repo file against every spelling of the root.
+    // The two mixed calls are the CR-4 reproduction: a text comparison of the
+    // resolved paths records them absolute.
+    assert.equal(at(join(link, "t", "x.json"), link), rel);
+    assert.equal(at(join(real, "t", "x.json"), link), rel);
+    assert.equal(at(join(link, "t", "x.json"), real), rel);
+    assert.equal(at(join(real, "t", "x.json"), real), rel);
+    // A file that does not exist is resolved through its deepest existing
+    // ancestor, so under a symlinked root it is still inside — in an existing
+    // directory and in one that does not exist either (T371-QA-2).
+    assert.equal(
+      at(join(link, "t", "missing.json"), link),
+      join("t", "missing.json"),
+    );
+    assert.equal(
+      at(join(link, "u", "v", "missing.json"), real),
+      join("u", "v", "missing.json"),
+    );
+    // The bytes behind an in-repo link to an outside file live outside the
+    // repository, so the record says so with the path as resolved, absolute.
+    const viaLink = at(join(real, "t", "y.json"), real);
+    assert.ok(isAbsolute(viaLink));
+    assert.equal(viaLink, join(real, "t", "y.json"));
+    // A link whose target cannot be read — dangling, a loop, or a dangling
+    // directory link above the file — cannot be shown to be inside, so it is
+    // recorded absolute; a truly absent file beside it stays relative (T371-QA-3).
+    symlinkSync(join(outside, "gone.json"), join(real, "t", "gone.json"));
+    symlinkSync(join(real, "t", "loop.json"), join(real, "t", "loop.json"));
+    symlinkSync(join(outside, "nodir"), join(real, "d"));
+    for (const name of [
+      join("t", "gone.json"),
+      join("t", "loop.json"),
+      join("d", "c.json"),
+    ]) {
+      assert.equal(at(join(real, name), real), join(real, name), name);
+    }
+    assert.equal(
+      at(join(real, "t", "absent.json"), real),
+      join("t", "absent.json"),
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("reason detail: only a corpus-driven rejects-every-input names the closed-allow-list rule, and the verdict never moves", () => {
+  const rejectsAll = { verdict: "unverifiable", reason: "rejects-every-input" };
+  const corpus = { kind: "corpus", sink: "shell-exec", count: 31 };
+  const file = {
+    kind: "cases-file",
+    path: AGENT_CASES,
+    sha256: "0".repeat(64),
+    count: 46,
+  };
+
+  const fromCorpus = withCasesSource(rejectsAll, corpus);
+  assert.equal(fromCorpus.verdict, "unverifiable");
+  assert.equal(fromCorpus.reason, "rejects-every-input");
+  assert.ok(fromCorpus.reasonDetail.includes(CLOSED_ALLOW_LIST_RULE));
+  assert.deepEqual(fromCorpus.casesSource, corpus);
+
+  // The same reason from authored cases is the control's own answer, not a corpus mismatch.
+  assert.equal(withCasesSource(rejectsAll, file).reasonDetail, null);
+  // Another reason from the corpus says nothing about a closed list.
+  for (const other of [
+    { verdict: "engages", reason: "hostile-rejected-legitimate-accepted" },
+    { verdict: "unverifiable", reason: "no-legitimate-evidence" },
+    { verdict: "absent", reason: "no-hostile-case-was-rejected" },
+  ])
+    assert.equal(withCasesSource(other, corpus).reasonDetail, null);
+  // No source at all: both fields are null.
+  const none = withCasesSource(rejectsAll, undefined);
+  assert.equal(none.casesSource, null);
+  assert.equal(none.reasonDetail, null);
+});
+
+test("record entry: cases_source and reason_detail are recorded, null when the result carries none, and a legacy entry without them still reads", () => {
+  const corpus = { kind: "corpus", sink: "shell-exec", count: 31 };
+  const result = withCasesSource(
+    {
+      sink: "shell-exec",
+      entry: "shell-argv:skills/colab-workstation/scripts/bootstrap.sh",
+      verdict: "unverifiable",
+      reason: "rejects-every-input",
+      executed: 62,
+    },
+    corpus,
+  );
+  const entry = toRecordEntry(result, { name: "agent" });
+  assert.deepEqual(entry.cases_source, corpus);
+  assert.ok(entry.reason_detail.includes(CLOSED_ALLOW_LIST_RULE));
+
+  // A programmatic runProbeSpec result never went through withCasesSource.
+  const bare = toRecordEntry({
+    sink: "filename",
+    entry: "x.mjs#f",
+    verdict: "engages",
+    reason: "x",
+    executed: 1,
+  });
+  assert.equal(bare.cases_source, null);
+  assert.equal(bare.reason_detail, null);
+
+  // A record entry written before task 370 has neither key, and readRecord still reads it.
+  const dir = mkdtempSync(join(tmpdir(), "probe-legacy-source-"));
+  try {
+    const record = join(dir, "x.qa.1.security.run.json");
+    mkdirSync(recordEntriesDir(record));
+    const legacy = { ...entry };
+    delete legacy.cases_source;
+    delete legacy.reason_detail;
+    writeFileSync(
+      join(recordEntriesDir(record), "a.json"),
+      JSON.stringify(legacy),
+    );
+    const rec = readRecord(record);
+    assert.equal(rec.controls.length, 1);
+    assert.equal(rec.controls[0].executed, 62);
+    assert.equal(rec.controls[0].cases_source, undefined);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("closed allow-list: bootstrap.sh --agent engages under its own cases file, and the stock shell-exec corpus reads rejects-every-input with the rule named (task 370)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "probe-agent-names-"));
+  try {
+    const run = (extra, record) =>
+      spawnSync(
+        process.execPath,
+        [
+          join(REPO_ROOT, "shared/resources/security-probe.mjs"),
+          ...BOOTSTRAP_AGENT,
+          ...extra,
+          "--repo-root",
+          REPO_ROOT,
+          "--record",
+          record,
+          "--json",
+        ],
+        { cwd: REPO_ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+      );
+
+    const ownRecord = join(dir, "own.qa.1.security.run.json");
+    const own = run(["--cases-file", AGENT_CASES], ownRecord);
+    assert.equal(own.status, 0, own.stderr);
+    const ownOut = JSON.parse(own.stdout);
+    assert.equal(ownOut.verdict, "engages");
+    assert.equal(ownOut.casesSource.kind, "cases-file");
+    assert.equal(ownOut.casesSource.path, AGENT_CASES);
+    assert.equal(ownOut.reasonDetail, null);
+    const ownEntry = readRecord(ownRecord).controls[0];
+    assert.equal(ownEntry.cases_source.kind, "cases-file");
+    assert.equal(
+      ownEntry.cases_source.count,
+      JSON.parse(readFileSync(join(REPO_ROOT, AGENT_CASES), "utf8")).length,
+    );
+    assert.equal(ownEntry.reason_detail, null);
+
+    const corpusRecord = join(dir, "corpus.qa.1.security.run.json");
+    const stock = run([], corpusRecord);
+    assert.equal(stock.status, 1, stock.stderr);
+    const stockOut = JSON.parse(stock.stdout);
+    assert.equal(stockOut.verdict, "unverifiable");
+    assert.equal(stockOut.reason, "rejects-every-input");
+    const stockEntry = readRecord(corpusRecord).controls[0];
+    assert.deepEqual(stockEntry.cases_source, {
+      kind: "corpus",
+      sink: "shell-exec",
+      count: corpusFor("shell-exec").length,
+    });
+    assert.ok(stockEntry.reason_detail.includes(CLOSED_ALLOW_LIST_RULE));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

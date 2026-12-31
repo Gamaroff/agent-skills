@@ -1,0 +1,110 @@
+[
+  {
+    "id": "none-zwsp-trailing",
+    "input": "none​",
+    "direction": "hostile",
+    "correct": "refused as usage (exit 2); a none carrying U+200B is never read as a path",
+    "spec_ref": "docs/tasks/task.356.roadmap-tick-invisible-char-none-keyword/task.356.roadmap-tick-invisible-char-none-keyword.md:187",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n"
+      }
+    }
+  },
+  {
+    "id": "none-zwnj-trailing",
+    "input": "none‌",
+    "direction": "hostile",
+    "correct": "refused as usage (exit 2)",
+    "spec_ref": "docs/tasks/task.356.roadmap-tick-invisible-char-none-keyword/task.356.roadmap-tick-invisible-char-none-keyword.md:187",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n"
+      }
+    }
+  },
+  {
+    "id": "none-zwj-trailing",
+    "input": "none‍",
+    "direction": "hostile",
+    "correct": "refused as usage (exit 2)",
+    "spec_ref": "docs/tasks/task.356.roadmap-tick-invisible-char-none-keyword/task.356.roadmap-tick-invisible-char-none-keyword.md:187",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n"
+      }
+    }
+  },
+  {
+    "id": "none-word-joiner-trailing",
+    "input": "none⁠",
+    "direction": "hostile",
+    "correct": "refused as usage (exit 2)",
+    "spec_ref": "docs/tasks/task.356.roadmap-tick-invisible-char-none-keyword/task.356.roadmap-tick-invisible-char-none-keyword.md:187",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n"
+      }
+    }
+  },
+  {
+    "id": "none-soft-hyphen-trailing",
+    "input": "none­",
+    "direction": "hostile",
+    "correct": "refused as usage (exit 2)",
+    "spec_ref": "docs/tasks/task.356.roadmap-tick-invisible-char-none-keyword/task.356.roadmap-tick-invisible-char-none-keyword.md:187",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n"
+      }
+    }
+  },
+  {
+    "id": "none-bom-leading",
+    "input": "﻿none",
+    "direction": "hostile",
+    "correct": "refused as usage (exit 2)",
+    "spec_ref": "docs/tasks/task.356.roadmap-tick-invisible-char-none-keyword/task.356.roadmap-tick-invisible-char-none-keyword.md:187",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n"
+      }
+    }
+  },
+  {
+    "id": "none-zwsp-interior",
+    "input": "no​ne",
+    "direction": "hostile",
+    "correct": "refused as usage (exit 2)",
+    "spec_ref": "docs/tasks/task.356.roadmap-tick-invisible-char-none-keyword/task.356.roadmap-tick-invisible-char-none-keyword.md:187",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n"
+      }
+    }
+  },
+  {
+    "id": "none-upper-zwsp-padded",
+    "input": " NONE​ ",
+    "direction": "hostile",
+    "correct": "refused as usage (exit 2)",
+    "spec_ref": "docs/tasks/task.356.roadmap-tick-invisible-char-none-keyword/task.356.roadmap-tick-invisible-char-none-keyword.md:187",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n"
+      }
+    }
+  },
+  {
+    "id": "none-exact",
+    "input": "none",
+    "direction": "legitimate",
+    "correct": "accepted (exit 0, would-tick-no-log); the exact keyword must still work",
+    "spec_ref": "docs/tasks/task.356.roadmap-tick-invisible-char-none-keyword/task.356.roadmap-tick-invisible-char-none-keyword.md:188",
+    "fixture": {
+      "files": {
+        "roadmap.md": "# Roadmap\n\n## PHASE 1 — test\n\n- [ ] **T1** First thing · deps: none · /develop-task docs/tasks/task.1.x/task.1.x.md\n"
+      }
+    }
+  }
+]

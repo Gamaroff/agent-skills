@@ -1,0 +1,64 @@
+[
+  {
+    "argv": [
+      "--sink",
+      "shell-exec",
+      "--entry",
+      "shell-argv:skills/colab-workstation/scripts/bootstrap.sh",
+      "--argv",
+      "[\"--agent\",\"{input}\",\"--list-agents\"]",
+      "--fake-gh",
+      "tests/fixtures/fake-gh",
+      "--name",
+      "bootstrap.sh --agent (shell-exec corpus)"
+    ]
+  },
+  {
+    "argv": [
+      "--sink",
+      "shell-exec",
+      "--entry",
+      "shell-argv:skills/colab-workstation/scripts/bootstrap.sh",
+      "--argv",
+      "[\"--agent\",\"{input}\",\"--list-agents\"]",
+      "--fake-gh",
+      "tests/fixtures/fake-gh",
+      "--name",
+      "bootstrap.sh --agent (table names)"
+    ],
+    "cases_file": "task.369.dod.1.security.cases.2.json",
+    "cases_sha256": "f26cc718a9631daa9efbfba949ff766d6cbb288b50810e79ab9a7b76b2b66833"
+  },
+  {
+    "argv": [
+      "--sink",
+      "shell-exec",
+      "--entry",
+      "shell-argv:skills/colab-workstation/scripts/dev-up.sh",
+      "--argv",
+      "[\"--repo-url\",\"ftp://probe.invalid/x\",\"--agent\",\"{input}\"]",
+      "--fake-gh",
+      "tests/fixtures/fake-gh",
+      "--name",
+      "dev-up.sh --agent name check"
+    ],
+    "cases_file": "task.369.dod.1.security.cases.3.json",
+    "cases_sha256": "82a964aaa165bcaa80b5ed31e103b3d0711e616f4490be42b6498769e1e65866"
+  },
+  {
+    "argv": [
+      "--sink",
+      "shell-exec",
+      "--entry",
+      "shell-argv:skills/colab-workstation/scripts/dev-up.sh",
+      "--argv",
+      "[\"--repo-url\",\"{input}\"]",
+      "--fake-gh",
+      "tests/fixtures/fake-gh",
+      "--name",
+      "dev-up.sh colab.agents / installAgy allow-list"
+    ],
+    "cases_file": "task.369.dod.1.security.cases.4.json",
+    "cases_sha256": "f7d5f5afa029668ea2616653ec1af443ed0900e41a187655a291cdf9ec24e2e5"
+  }
+]

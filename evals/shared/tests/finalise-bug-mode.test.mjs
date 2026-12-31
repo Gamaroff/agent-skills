@@ -30,6 +30,7 @@ import {
   readdirSync,
   existsSync,
   mkdtempSync,
+  mkdirSync,
   writeFileSync,
   rmSync,
   chmodSync,
@@ -345,56 +346,49 @@ const SHELLS = [
     : []),
 ];
 const KIND_CASES = [
-  { args: ["docs/bugs/bug.14.x/bug.14.name.md"], kind: "task", hint: true },
-  {
-    args: ["docs/bugs/bug.14.x/bug.14.name.md", "--bug"],
-    kind: "bug",
-    hint: false,
-  },
-  {
-    args: ["docs/tasks/task.125.x/task.125.name.md"],
-    kind: "task",
-    hint: false,
-  },
-  {
-    args: ["docs/tasks/task.67.x/task.67.bug.3.name.md"],
-    kind: "task",
-    hint: true,
-  },
+  // A bug path without --bug HALTs before anything runs (task 360). Step 0b would refuse a general
+  // bug's name later anyway; a story or task bug passes Step 0b on its parent's gate, so 7.2 would
+  // write `status: accepted` into it and 7.7 would refuse only after 6a pushed that.
+  { args: ["docs/bugs/bug.14.x/bug.14.name.md"], halt: true },
+  { args: ["docs/bugs/bug.14.x/bug.14.name.md", "--bug"], kind: "bug" },
+  { args: ["docs/tasks/task.125.x/task.125.name.md"], kind: "task" },
+  { args: ["docs/tasks/task.67.x/task.67.bug.3.name.md"], halt: true },
   {
     args: ["docs/tasks/task.67.x/task.67.bug.3.name.md", "--bug"],
     kind: "bug",
-    hint: false,
   },
-  { args: ["docs/x/story.7.4.bug.4.name.md"], kind: "story", hint: true },
-  { args: ["docs/x/story.7.4.name.md"], kind: "story", hint: false },
+  { args: ["docs/x/story.7.4.bug.4.name.md"], halt: true },
+  { args: ["docs/x/story.7.4.bug.4.name.md", "--bug"], kind: "bug" },
+  { args: ["docs/x/story.7.4.name.md"], kind: "story" },
+  // Near misses: "bug" in a slug is not the `.bug.{N}.` segment, and must never HALT.
+  { args: ["docs/tasks/task.9.x/task.9.fix-bug.3.md"], kind: "task" },
+  { args: ["docs/tasks/task.9.x/task.9.bug-report-links.md"], kind: "task" },
 ];
 for (const shell of SHELLS) {
-  test(`[${shell}] the kind block, executed: every input resolves to a DEFINED kind, and only a bug path without --bug hints`, () => {
+  test(`[${shell}] the kind block, executed: every non-bug input resolves to a DEFINED kind, and a bug path without --bug HALTs (task 360)`, () => {
     for (const c of KIND_CASES) {
+      const label = c.args.join(" ");
       const r = spawnSync(shell, ["-s", "--", ...c.args], {
         input: kindBlock(),
         encoding: "utf8",
         cwd: CONSUMER_ROOT,
       });
-      assert.equal(r.status, 0, r.stderr);
       const kind = (r.stdout.match(/^DOC_KIND=(.*)$/m) || [])[1];
-      assert.equal(
-        kind,
-        c.kind,
-        `${c.args.join(" ")} → DOC_KIND=${JSON.stringify(kind)}`,
-      );
-      assert.equal(
-        /^hint: /m.test(r.stdout),
-        c.hint,
-        `${c.args.join(" ")} hint`,
-      );
-      if (c.hint)
-        assert.match(
-          r.stdout,
-          new RegExp(`continuing in ${c.kind} mode`),
-          "the hint names the kind it continues in",
+      assert.doesNotMatch(r.stdout, /^hint: /m, `${label}: no hint remains`);
+      if (c.halt) {
+        assert.equal(r.status, 1, `${label} exits 1: ${r.stdout}${r.stderr}`);
+        assert.ok(
+          r.stdout.includes(
+            `HALT: ${path.basename(c.args[0])} is a bug report — re-run as /finalise --bug ${c.args[0]}`,
+          ),
+          `${label}: the HALT names the --bug re-run: ${r.stdout}`,
         );
+        assert.equal(kind, undefined, `${label} resolves no kind`);
+        continue;
+      }
+      assert.equal(r.status, 0, `${label}: ${r.stdout}${r.stderr}`);
+      assert.doesNotMatch(r.stdout, /^HALT: /m, label);
+      assert.equal(kind, c.kind, `${label} → DOC_KIND=${JSON.stringify(kind)}`);
     }
   });
 }
@@ -1444,7 +1438,7 @@ test("Step 2's bug-mode marker scopes the QA globs to the bug stem (TASK-125-BUG
   assert.match(m[0], /parent/i, "names the parent-directory hazard");
 });
 
-test("SKILL.md resolves the kind once and hints on a bug path without --bug", () => {
+test("SKILL.md resolves the kind once and HALTs on a bug path without --bug", () => {
   assert.match(skill, /DOC_KIND=bug/, "the --bug flag sets DOC_KIND");
   assert.match(
     skill,
@@ -1453,8 +1447,54 @@ test("SKILL.md resolves the kind once and hints on a bug path without --bug", ()
   );
   assert.match(
     skill,
-    /hint: .*bug report/,
-    "a bug path without the flag prints a hint",
+    /echo "HALT: [^\n]*is a bug report — re-run as \/finalise --bug/,
+    "a bug path without the flag HALTs and names the re-run",
+  );
+});
+
+// task 360: the prose that described the old hint-and-continue path. The claim is bounded to these
+// five phrases in these two files; another wording of the same idea is outside it.
+const STALE_PHRASES = [
+  "the hint is all the path check does",
+  "continuing in $DOC_KIND mode as invoked",
+  "run without the flag — continues as a TASK",
+  "Document-kind block warns about",
+  "prints a hint naming the mode",
+];
+const CLOSE_BUG = path.join(
+  REPO_ROOT,
+  "skills",
+  "develop-bug",
+  "references",
+  "develop-bug-step-7-close-bug.md",
+);
+/** Leading `#` comment markers stripped and whitespace collapsed, so a wrapped sentence still matches. */
+const stalePhrasesIn = (text) => {
+  const flat = text.replace(/^[ \t]*#+[ \t]?/gm, "").replace(/\s+/g, " ");
+  return STALE_PHRASES.filter((p) => flat.includes(p));
+};
+
+test("no finalise or develop-bug Step 7 prose describes hint-and-continue (task 360)", () => {
+  for (const file of [SKILL, CLOSE_BUG]) {
+    assert.deepEqual(
+      stalePhrasesIn(readFileSync(file, "utf8")),
+      [],
+      path.relative(REPO_ROOT, file),
+    );
+  }
+});
+
+test("the hint-and-continue scan flags each of the five pre-change sentences (non-vacuity, task 360)", () => {
+  const before = [
+    "**`--bug` is opt-in, and the hint is all the path check does.** `/finalise <bug-file>` without the\nflag continues to do what it did before",
+    '    echo "hint: $(basename "$DOC_FILE") is a bug report — run \\`/finalise --bug $DOC_FILE\\` for the fix-evidence DoD; continuing in $DOC_KIND mode as invoked"',
+    "    # Anything else — a general bug `bug.{N}.{name}.md` run without the flag —\n    # continues as a TASK: that is the DoD every such run took before task.125,",
+    "whose 7.2 wrote `accepted` — the unsupported path the Document-kind block warns about and 7.7 refuses",
+    "`/finalise <bug-file>` without `--bug` runs the story/task DoD, prints a hint naming the mode, and would then try to write",
+  ];
+  assert.deepEqual(
+    before.map((s) => stalePhrasesIn(s)),
+    STALE_PHRASES.map((p) => [p]),
   );
 });
 
@@ -2017,11 +2057,9 @@ for (const shell of SHELLS) {
 // block and refused while a placeholder survives (task.152 QA cycle 1, CR-5).
 function statusHistoryBlock() {
   const needle = 'BUG_STATUS="{';
-  const at = skill.indexOf(needle);
-  assert.ok(
-    at > skill.indexOf("### Step 8: Report Gaps"),
-    "8.3's bug-mode block is in Step 8",
-  );
+  // Searched from Step 8's heading: Step 7.3's block also binds BUG_STATUS (task.365).
+  const at = skill.indexOf(needle, skill.indexOf("### Step 8: Report Gaps"));
+  assert.ok(at > -1, "8.3's bug-mode block is in Step 8");
   const start = skill.lastIndexOf('DOC_FILE="{', at);
   const end = skill.indexOf("   ```", at);
   return skill
@@ -2081,6 +2119,202 @@ for (const shell of SHELLS) {
           `${missing} empty must halt`,
         );
       }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+}
+
+// task.365: every bash block in SKILL.md is its own shell, so a block that reads $DOC_FILE without
+// setting it reads an empty variable. Two did: the PRIOR_DOD count (silent: it answered 0 whatever the
+// document held, so the reopened-work rule never applied) and the Step 7.3 Status History call (loud:
+// the engine exited 2). The POPULATION is every fenced bash/sh block — fences may be indented, as they
+// are inside a numbered list — whose text reads `$DOC_FILE` or `${DOC_FILE`; BOUND means a line of the
+// same block starts with `DOC_FILE=`. The population is measured from the file, never listed by hand.
+function fencedShellBlocks(text) {
+  const blocks = [];
+  let open = null;
+  text.split("\n").forEach((line, i) => {
+    const fence = line.match(/^\s*```(\w*)\s*$/);
+    if (!fence) {
+      if (open) open.lines.push(line);
+      return;
+    }
+    if (open) {
+      blocks.push(open);
+      open = null;
+    } else {
+      open = { lang: fence[1], line: i + 1, lines: [] };
+    }
+  });
+  return blocks.filter((b) => b.lang === "bash" || b.lang === "sh");
+}
+
+test("every bash block in finalise/SKILL.md that reads $DOC_FILE sets it first (task.365)", () => {
+  const readers = fencedShellBlocks(skill).filter((b) =>
+    /\$\{?DOC_FILE/.test(b.lines.join("\n")),
+  );
+  // Non-vacuity: a change to the fences, or to this parser, must not make the test pass on nothing.
+  assert.ok(
+    readers.length > 0,
+    "found no bash block that reads $DOC_FILE — the fence parser or the document changed",
+  );
+  // BOUND is stricter than "a DOC_FILE= line exists" (QA cycle 1, T365-QA-2): the line must take a
+  // `{placeholder}` value, because `DOC_FILE="$DOC_FILE"` binds nothing in a fresh shell, and it must
+  // come before the first line that reads the variable, because a binding after the read is too late.
+  const isBinding = (l) => /^\s*DOC_FILE=["']?\{/.test(l);
+  const readsDocFile = (l) => /\$\{?DOC_FILE/.test(l);
+  const unbound = readers
+    .filter((b) => {
+      const bind = b.lines.findIndex(isBinding);
+      const read = b.lines.findIndex((l) => readsDocFile(l) && !isBinding(l));
+      return bind === -1 || bind > read;
+    })
+    .map((b) => `the block opened at SKILL.md:${b.line}`);
+  assert.deepEqual(
+    unbound,
+    [],
+    `each of these reads $DOC_FILE and never sets it (a block is its own shell): ${unbound.join("; ")}`,
+  );
+});
+
+// The two blocks task.365 binds are EXECUTED, each run under every shell in SHELLS, placeholders fed
+// through env, as 8.3's block above is.
+function blockAround(needle) {
+  const at = skill.indexOf(needle);
+  assert.ok(at > -1, `the block holding ${needle} is present`);
+  // One needle, one block: a second occurrence would silently test the wrong block (CR-3).
+  assert.equal(
+    skill.indexOf(needle, at + 1),
+    -1,
+    `${needle} occurs more than once in SKILL.md`,
+  );
+  const open = skill.lastIndexOf("```bash", at);
+  const start = skill.indexOf("\n", open) + 1;
+  const end = skill.indexOf("```", at);
+  assert.ok(open > -1 && end > at, `${needle} sits inside a fenced bash block`);
+  return skill
+    .slice(start, end)
+    .replace(/^ {3}/gm, "")
+    .replace(/DOC_FILE="\{[^\n]*\}"/, 'DOC_FILE="${DOCF-}"')
+    .replace(/BUG_STATUS="\{[^\n]*\}"/, 'BUG_STATUS="${ST-}"')
+    .replace(/DOD_NAME="\{[^\n]*\}"/, 'DOD_NAME="${DODN-}"');
+}
+
+for (const shell of SHELLS) {
+  const runBlock = (block, env) =>
+    spawnSync(shell, ["-s", "--"], {
+      input: block,
+      encoding: "utf8",
+      cwd: CONSUMER_ROOT,
+      env: { PATH: process.env.PATH, ...env },
+    });
+
+  test(`[${shell}] the PRIOR_DOD count block prints one number for a bound document, and HALTs on a placeholder, an empty value or an unreadable file (task.365)`, () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "finalise-priordod-"));
+    try {
+      const block = blockAround("PRIOR_DOD=$(");
+      const doc = (name, body) => {
+        const p = path.join(dir, name);
+        writeFileSync(p, body);
+        return p;
+      };
+      const none = doc("task.7.none.md", "# Task 7\n\n## Notes\n");
+      const one = doc(
+        "task.7.one.md",
+        "# Task 7\n\n## Definition of Done - PASSED ✅\n\nbody\n",
+      );
+      const two = doc(
+        "task.7.two.md",
+        "# Task 7\n\n## Definition of Done - PASSED ✅\n\n## Definition of Done — run 2 ✅\n",
+      );
+      for (const [file, want] of [
+        [none, "0"],
+        [one, "1"],
+        [two, "2"],
+      ]) {
+        const r = runBlock(block, { DOCF: file });
+        assert.equal(r.status, 0, r.stdout + r.stderr);
+        // ONE line, one number: `grep -c … || echo 0` printed `0` twice on no match.
+        assert.equal(
+          r.stdout.trim(),
+          `PRIOR_DOD=${want}`,
+          `${path.basename(file)} → ${JSON.stringify(r.stdout)}`,
+        );
+      }
+      for (const bad of ["{still a placeholder}", ""]) {
+        const r = runBlock(block, { DOCF: bad });
+        assert.equal(r.status, 1, `DOC_FILE=${JSON.stringify(bad)} must halt`);
+        assert.match(r.stdout, /DOC_FILE must be bound in this block/);
+        assert.doesNotMatch(r.stdout, /^PRIOR_DOD=/m);
+      }
+      const gone = runBlock(block, { DOCF: path.join(dir, "absent.md") });
+      assert.equal(gone.status, 1);
+      assert.match(gone.stdout, /HALT: cannot read /);
+      assert.doesNotMatch(gone.stdout, /^PRIOR_DOD=/m);
+      // T365-QA-3: a directory is readable (`-r`) and grep -c on it exits 2 with no count, which
+      // `|| true` once turned into `PRIOR_DOD=0` at exit 0. It must HALT and print no count.
+      const asDir = runBlock(block, { DOCF: dir });
+      assert.equal(asDir.status, 1, `a directory must halt: ${asDir.stdout}`);
+      assert.match(asDir.stdout, /HALT: (cannot|could not) read /);
+      assert.doesNotMatch(asDir.stdout, /^PRIOR_DOD=/m);
+      // The status check on its own: a readable regular file whose grep fails (a stub that exits 2)
+      // must HALT, not print a count. No file-type guard can see this case.
+      const stub = path.join(dir, "stub-bin");
+      mkdirSync(stub);
+      writeFileSync(path.join(stub, "grep"), "#!/bin/sh\nexit 2\n");
+      chmodSync(path.join(stub, "grep"), 0o755);
+      const broken = runBlock(block, {
+        DOCF: one,
+        PATH: `${stub}:${process.env.PATH}`,
+      });
+      assert.equal(
+        broken.status,
+        1,
+        `a failing grep must halt: ${broken.stdout}`,
+      );
+      assert.match(broken.stdout, /HALT: could not read .*grep status 2/);
+      assert.doesNotMatch(broken.stdout, /^PRIOR_DOD=/m);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test(`[${shell}] the Step 7.3 Status History block writes its row when bound, and HALTs on a placeholder or an empty value with the bug report unchanged (task.365)`, () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "finalise-73-"));
+    try {
+      const block = blockAround('--notes "DoD verified');
+      const bug = path.join(dir, "bug.14.x.md");
+      const original =
+        "# Bug 14\n\n## Status History\n\n| Date | Status | Changed By | Notes |\n| --- | --- | --- | --- |\n| 2026-09-20 | New | qa | filed |\n";
+      writeFileSync(bug, original);
+      const good = {
+        DOCF: bug,
+        ST: "in-progress",
+        DODN: "bug.14.dod.3.x.md",
+      };
+      for (const missing of Object.keys(good)) {
+        for (const bad of ["{still a placeholder}", ""]) {
+          const r = runBlock(block, { ...good, [missing]: bad });
+          assert.equal(
+            r.status,
+            1,
+            `${missing}=${JSON.stringify(bad)} must halt: ${r.stdout}${r.stderr}`,
+          );
+          assert.match(r.stdout, /must be bound in this block/);
+          assert.equal(
+            readFileSync(bug, "utf8"),
+            original,
+            `${missing}=${JSON.stringify(bad)} must change nothing`,
+          );
+        }
+      }
+      const ok = runBlock(block, good);
+      assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+      assert.match(
+        readFileSync(bug, "utf8"),
+        /\| In Progress \| finalise \| DoD verified — bug\.14\.dod\.3\.x\.md \|/,
+      );
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

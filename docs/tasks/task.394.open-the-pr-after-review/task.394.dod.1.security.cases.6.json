@@ -1,0 +1,34 @@
+[
+  {
+    "id": "not-ready-halts",
+    "input": "develop",
+    "direction": "hostile",
+    "why": "A failed readiness step must stop the PR",
+    "correct": "HALT before create-pr",
+    "spec_ref": "docs/tasks/task.394.open-the-pr-after-review/task.394.open-the-pr-after-review.md:76",
+    "expected": {
+      "stdout": "{\"reason\":\"tests-failed\"}\nHALT: the branch is not ready for a PR (rc 1); output in .claude/state/pr-readiness.log\n"
+    },
+    "fixture": {
+      "files": {
+        ".agents/skills/develop-task/references/pr-readiness.sh": "echo '{\"reason\":\"tests-failed\"}'\nexit 1\n"
+      }
+    }
+  },
+  {
+    "id": "ready-continues",
+    "input": "develop",
+    "direction": "legitimate",
+    "why": "A ready branch goes on to create-pr",
+    "correct": "exit 0",
+    "spec_ref": "docs/tasks/task.394.open-the-pr-after-review/task.394.open-the-pr-after-review.md:76",
+    "expected": {
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        ".agents/skills/develop-task/references/pr-readiness.sh": "echo '{\"reason\":\"ready\"}'\nexit 0\n"
+      }
+    }
+  }
+]

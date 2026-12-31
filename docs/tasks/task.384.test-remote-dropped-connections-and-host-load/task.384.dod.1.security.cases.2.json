@@ -1,0 +1,70 @@
+[
+  {
+    "id": "rd-dotdot",
+    "sink": "shell-exec",
+    "input": "..",
+    "why": "a bare parent directory",
+    "correct": "refuse the run directory name",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.test-remote-dropped-connections-and-host-load.md:190",
+    "expected": {
+      "exit": 2,
+      "stderr": "remote-run.sh: bad run directory name '..'\n"
+    }
+  },
+  {
+    "id": "rd-slash",
+    "sink": "shell-exec",
+    "input": "agent-skills-test-a/../../x",
+    "why": "a path that leaves the home directory",
+    "correct": "refuse the run directory name",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.test-remote-dropped-connections-and-host-load.md:190",
+    "expected": {
+      "exit": 2,
+      "stderr": "remote-run.sh: bad run directory name 'agent-skills-test-a/../../x'\n"
+    }
+  },
+  {
+    "id": "rd-subst",
+    "sink": "shell-exec",
+    "input": "agent-skills-test-$(touch PWNED)",
+    "why": "command substitution",
+    "correct": "refuse the run directory name and run nothing",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.test-remote-dropped-connections-and-host-load.md:190",
+    "expected": {
+      "exit": 2,
+      "stderr": "remote-run.sh: bad run directory name 'agent-skills-test-$(touch PWNED)'\n",
+      "absent": [
+        "PWNED"
+      ]
+    }
+  },
+  {
+    "id": "rd-prefix",
+    "sink": "shell-exec",
+    "input": "other-agent-skills-test-a",
+    "why": "another tool's container name",
+    "correct": "refuse the run directory name",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.test-remote-dropped-connections-and-host-load.md:190",
+    "expected": {
+      "exit": 2,
+      "stderr": "remote-run.sh: bad run directory name 'other-agent-skills-test-a'\n"
+    }
+  },
+  {
+    "id": "rd-ok",
+    "sink": "shell-exec",
+    "input": "agent-skills-test-develop",
+    "why": "a real run directory",
+    "correct": "accept the name and stop only at the invalid script '!'",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.test-remote-dropped-connections-and-host-load.md:190",
+    "expected": {
+      "exit": 2,
+      "stderr": "remote-run.sh: bad script name '!'\n"
+    }
+  }
+]

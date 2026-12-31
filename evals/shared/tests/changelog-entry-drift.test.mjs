@@ -186,7 +186,7 @@ export function mergedPrsSince(since, cwd = REPO_ROOT) {
   const subjects = execFileSync(
     "git",
     ["log", "--merges", "--format=%s", `${since}..HEAD`],
-    { cwd, encoding: "utf8" },
+    { cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
   );
   const out = new Set();
   for (const line of subjects.split("\n")) {
@@ -202,6 +202,7 @@ function lastTag(cwd = REPO_ROOT) {
       cwd,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
+      maxBuffer: 256 * 1024 * 1024,
     }).trim();
   } catch {
     return null;

@@ -227,9 +227,15 @@ that silently skipped the protocol is discovered at the first boundary instead o
 
 Stories are the unit of work; tasks are standalone. Pipeline reference: [`docs/operations/workflows.md`](./docs/operations/workflows.md). Walkthroughs: [`docs/runbooks/`](./docs/runbooks/README.md). Anti-patterns: [`docs/reference/anti-patterns.md`](./docs/reference/anti-patterns.md). Design rationale: [`docs/reference/faq.md`](./docs/reference/faq.md).
 
+**Open the PR last: one CI run per change.** Every push to an open PR starts all of CI. Review, fix, merge the latest `develop` and run the whole gates on the branch first. This holds inside the `/develop-*` pipelines too, which open the PR before their review: [the steps](./CONTRIBUTING.md#one-ci-run-per-change-open-the-pr-last).
+
 ## Running the Tests
 
 Run test suites with `npm run test:remote` when the LAN server (`ci@192.168.1.249`) is up; use `TEST_LOCAL=1 npm run test:remote` only when it is down. The route syncs the tree, runs `ci:fast` (or `--run <script>`) in a CI-parity container and exits with its status — the laptop only runs `ssh` and `rsync`. Usage and host rules: [`docs/contributing/testing-remote.md`](./docs/contributing/testing-remote.md).
+
+`npm run test:colab` runs the same scripts on a throwaway Google Colab VM, for when the LAN server is down or out of reach. It uses the owner's Google account and compute units and sends the whole `.git` to the VM, unpushed branches included, so get the user's agreement before the first run. Parallel runs each need their own `--colab-config` file. After a run, check that its VM was stopped; `--keep` leaves it running. Usage: [`docs/contributing/testing-colab.md`](./docs/contributing/testing-colab.md).
+
+`npm run colab:up` makes a Colab VM a workstation: the repository cloned in `/content/agent-skills`, reached by an IDE over Remote-SSH (`npm run colab:ssh-config -- --apply` writes the `Host colab-dev` block) or by `ssh colab-dev` and `tmux`. It too uses the owner's account and compute units, so ask before starting one. Inside it, run tests with `bash .agents/skills/colab-workstation/scripts/as-colabrunner.sh`. Stop it with `npm run colab:down`, never a bare `colab stop`: it refuses while the VM holds unpushed work. Guide: [`docs/contributing/colab-remote-dev.md`](./docs/contributing/colab-remote-dev.md).
 
 ## Evals
 

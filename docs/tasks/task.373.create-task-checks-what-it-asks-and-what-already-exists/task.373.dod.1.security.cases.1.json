@@ -1,0 +1,73 @@
+[
+  {
+    "id": "exact",
+    "direction": "legitimate",
+    "input": [
+      1,
+      2
+    ],
+    "spec_ref": "docs/tasks/task.373.create-task-checks-what-it-asks-and-what-already-exists/task.373.create-task-checks-what-it-asks-and-what-already-exists.md:139"
+  },
+  {
+    "id": "reordered",
+    "direction": "legitimate",
+    "input": [
+      2,
+      1
+    ],
+    "spec_ref": "docs/tasks/task.373.create-task-checks-what-it-asks-and-what-already-exists/task.373.create-task-checks-what-it-asks-and-what-already-exists.md:139"
+  },
+  {
+    "id": "unassigned-id",
+    "direction": "hostile",
+    "input": [
+      1,
+      2,
+      3
+    ],
+    "spec_ref": "docs/tasks/task.373.create-task-checks-what-it-asks-and-what-already-exists/task.373.plan.create-task-checks-what-it-asks-and-what-already-exists.md:54"
+  },
+  {
+    "id": "stray-group-id",
+    "direction": "hostile",
+    "input": [
+      1
+    ],
+    "spec_ref": "docs/tasks/task.373.create-task-checks-what-it-asks-and-what-already-exists/task.373.plan.create-task-checks-what-it-asks-and-what-already-exists.md:52"
+  },
+  {
+    "id": "non-integer",
+    "direction": "hostile",
+    "input": [
+      1,
+      2.5
+    ],
+    "spec_ref": "docs/tasks/task.373.create-task-checks-what-it-asks-and-what-already-exists/task.373.plan.create-task-checks-what-it-asks-and-what-already-exists.md:52"
+  },
+  {
+    "id": "empty",
+    "direction": "hostile",
+    "input": [],
+    "spec_ref": "docs/tasks/task.373.create-task-checks-what-it-asks-and-what-already-exists/task.373.plan.create-task-checks-what-it-asks-and-what-already-exists.md:49"
+  },
+  {
+    "id": "zero-id",
+    "direction": "hostile",
+    "input": [
+      0,
+      1,
+      2
+    ],
+    "spec_ref": "docs/tasks/task.373.create-task-checks-what-it-asks-and-what-already-exists/task.373.plan.create-task-checks-what-it-asks-and-what-already-exists.md:54"
+  },
+  {
+    "id": "negative-id",
+    "direction": "hostile",
+    "input": [
+      -1,
+      1,
+      2
+    ],
+    "spec_ref": "docs/tasks/task.373.create-task-checks-what-it-asks-and-what-already-exists/task.373.plan.create-task-checks-what-it-asks-and-what-already-exists.md:54"
+  }
+]

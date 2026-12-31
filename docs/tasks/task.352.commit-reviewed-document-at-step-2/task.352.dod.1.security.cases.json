@@ -1,0 +1,38 @@
+[
+  {
+    "id": "crd.stale-edited-doc",
+    "input": "doc.md",
+    "why": "The document was edited after the review stamped its blob. Committing it would publish unreviewed text under the reviewed name.",
+    "correct": "reject",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.352.commit-reviewed-document-at-step-2/task.352.commit-reviewed-document-at-step-2.md:303",
+    "fixture": {
+      "files": {
+        "doc.md": "# T\nbody\nedited\n",
+        "report.md": "**reviewed_blob:** 0e568b5aaa85ea8d3ab1a07ce3a6e6063eda725b\n"
+      }
+    },
+    "expected": {
+      "exit": 0,
+      "stdout": "commit-reviewed-doc: stale-stamp — the document hashes to 645ee28990fd5df44e1ce6b6dbda1bfad236b220, the report reviewed 0e568b5aaa85ea8d3ab1a07ce3a6e6063eda725b\n"
+    }
+  },
+  {
+    "id": "crd.stamped-doc-accepted",
+    "input": "doc.md",
+    "why": "The document still hashes to the stamp. The setup has already committed both files, so the guard must pass it as already-committed rather than as stale.",
+    "correct": "accept",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.352.commit-reviewed-document-at-step-2/task.352.commit-reviewed-document-at-step-2.md:301",
+    "fixture": {
+      "files": {
+        "doc.md": "# T\nbody\n",
+        "report.md": "**reviewed_blob:** 0e568b5aaa85ea8d3ab1a07ce3a6e6063eda725b\n"
+      }
+    },
+    "expected": {
+      "exit": 0,
+      "stdout": "commit-reviewed-doc: already-committed\n"
+    }
+  }
+]

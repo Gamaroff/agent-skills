@@ -1,0 +1,209 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "7e909efe2604a465258df43de745b24017641298",
+  "dirty_paths": [
+    "docs/tasks/task.343.roadmap-tick-padded-none-keyword/task.343.implementation.1.roadmap-tick-padded-none-keyword-initial-run.md",
+    "docs/tasks/task.343.roadmap-tick-padded-none-keyword/task.343.pr-review.1.roadmap-tick-padded-none-keyword.md",
+    "docs/tasks/task.343.roadmap-tick-padded-none-keyword/task.343.roadmap-tick-padded-none-keyword.md"
+  ],
+  "document": "docs/tasks/task.343.roadmap-tick-padded-none-keyword/task.343.roadmap-tick-padded-none-keyword.md",
+  "result": {
+    "bytes": 8907,
+    "sha256": "95721aa9e5333ec33718936b73261644ce960e21ef5f8414a778388ba7c4c617",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 9,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "F1",
+      "text_hash": "1a1abeee18bf54f53e8ef5f643d1c4714fcb1fd2f0638574cea878d4e92a9d47",
+      "status": "PASS",
+      "description": "Padded none variants answer usage, exit 2, write nothing, run and --check",
+      "code_citation": "shared/resources/roadmap-tick.js:829",
+      "test_citation": "shared/resources/tests/roadmap-tick.test.mjs:1492",
+      "members": [
+        {
+          "member": "none<space>",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1493",
+          "status": "PASS"
+        },
+        {
+          "member": "<space>none",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1493",
+          "status": "PASS"
+        },
+        {
+          "member": "NONE<space>",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1493",
+          "status": "PASS"
+        },
+        {
+          "member": "\\\\tnone",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1493",
+          "status": "PASS"
+        },
+        {
+          "member": "run and --check modes",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1411",
+          "status": "PASS"
+        },
+        {
+          "member": "file named 'none<space>' present",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1498",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The guard at roadmap-tick.js:829 compares String(o.changeLog).trim().toLowerCase() === 'none' while o.changeLog !== 'none'. Test G loops the four values through assertRefused, which checks reason usage, status 2, message match and an unchanged roadmap and target for both run and --check. The test file is in the 'shared/resources/tests/*.test.mjs' glob of npm test, which .github/workflows/test.yml runs on every pull_request."
+    },
+    {
+      "id": "F2",
+      "text_hash": "3c30319fb92a69c6640572dd722f3d5c25482eb0f4ed28ace3fbbbd8cbd598d9",
+      "status": "PASS",
+      "description": "Plain none still ticks no-log; case variants usage; non-keyword padded path ticks",
+      "code_citation": "shared/resources/roadmap-tick.js:829",
+      "test_citation": "shared/resources/tests/roadmap-tick.test.mjs:1423",
+      "members": [
+        {
+          "member": "none -> ticked-no-log",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1435",
+          "status": "PASS"
+        },
+        {
+          "member": "NONE/None/nOnE -> usage",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1423",
+          "status": "PASS"
+        },
+        {
+          "member": "padded path ' history.md' still ticks",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1505",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Test B at :1435 is the control for plain none. I did not read its body, so that member rests on its title and the QA report's 85/85 pass. Test A and Test G's control are the other members."
+    },
+    {
+      "id": "P1",
+      "text_hash": "b50eff12773b1c02a9d8ae2641499f14d58810f2716a0307d9c152af3ef2cb41",
+      "status": "PASS",
+      "description": "No performance bound claimed; one trim() added to an existing compare",
+      "code_citation": "shared/resources/roadmap-tick.js:829",
+      "test_citation": "shared/resources/tests/roadmap-tick.test.mjs:1492",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The criterion states no numeric bound, so it takes the behaviour path. Line 829 shows the single added .trim() on the existing compare. Test G exercises that line per PR."
+    },
+    {
+      "id": "Q1",
+      "text_hash": "810fc8067ef3a194165929d65a2dfe80576199d198662eba5a40186189f21013",
+      "status": "PASS",
+      "description": "Each § 8 mutation turns red only the tests it names; recorded in QA mutation table",
+      "code_citation": "docs/tasks/task.343.roadmap-tick-padded-none-keyword/task.343.qa.1.roadmap-tick-padded-none-keyword.md:62",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "drop .trim() -> Test G only",
+          "evidence": "docs/tasks/task.343.roadmap-tick-padded-none-keyword/task.343.qa.1.roadmap-tick-padded-none-keyword.md:62",
+          "status": "PASS"
+        },
+        {
+          "member": "drop .toLowerCase() -> Test A and Test G (NONE<space>)",
+          "evidence": "docs/tasks/task.343.roadmap-tick-padded-none-keyword/task.343.qa.1.roadmap-tick-padded-none-keyword.md:63",
+          "status": "PASS"
+        },
+        {
+          "member": "over-broad refusal term -> Test G padded-path control only",
+          "evidence": "docs/tasks/task.343.roadmap-tick-padded-none-keyword/task.343.qa.1.roadmap-tick-padded-none-keyword.md:64",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The committed QA report records each mutation, the tests it turned red, and the cp snapshot, cmp and git status restore check (:60). It also notes that the third mutation is the additive form, because the literal 'replace the whole compare' wording would also red Test A (:66)."
+    },
+    {
+      "id": "Q2",
+      "text_hash": "3513d2fd42f0e2818cba23470ba97cf981d1e69bd8240ecc26481fa92de47d5e",
+      "status": "PASS",
+      "description": "bundle:check clean; validate develop-next and develop-batch exit 0; recorded in QA report",
+      "code_citation": "docs/tasks/task.343.roadmap-tick-padded-none-keyword/task.343.qa.1.roadmap-tick-padded-none-keyword.md:52",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "npm run bundle:check",
+          "evidence": "docs/tasks/task.343.roadmap-tick-padded-none-keyword/task.343.qa.1.roadmap-tick-padded-none-keyword.md:52",
+          "status": "PASS"
+        },
+        {
+          "member": "npm run validate -- skills/develop-next",
+          "evidence": "docs/tasks/task.343.roadmap-tick-padded-none-keyword/task.343.qa.1.roadmap-tick-padded-none-keyword.md:52",
+          "status": "PASS"
+        },
+        {
+          "member": "npm run validate -- skills/develop-batch",
+          "evidence": "docs/tasks/task.343.roadmap-tick-padded-none-keyword/task.343.qa.1.roadmap-tick-padded-none-keyword.md:52",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "QA report line 52 records '129 skill(s) checked, 0 problems', '✓ develop-next' and '✓ develop-batch'. Lines 129-131 name the commands run. This is a committed record, but it is not a run at the head: no re-run was supplied (RERUN_AT_HEAD is none). The gate is PASS."
+    },
+    {
+      "id": "Q3",
+      "text_hash": "f29c535df3235f0b4f8255292d8e45efd39ee9de79561cd47451c74221f16acf",
+      "status": "PASS",
+      "description": "PR CI run is green (CI-state criterion)",
+      "code_citation": ".github/workflows/test.yml:1",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ 7e909efe2604a465258df43de745b24017641298 — Asks that the PR's CI run is green. The QA report records the test lane as pending at 990b07edf (:53) and the pre-push ci:fast result as 9583 tests, 0 fail. /finalise Step 6 grades this from the CI reading.",
+      "ci_reading": "CI reading 1: SUCCESS @ 7e909efe2604a465258df43de745b24017641298"
+    },
+    {
+      "id": "Q4",
+      "text_hash": "b749b5bc0df271bfc88682d89019546e16a4c05faf0fdd4488716a672da9aa2a",
+      "status": "PASS",
+      "description": "Test D comment no longer cites EEXIST; no Test D test code changed",
+      "code_citation": "shared/resources/tests/roadmap-tick.test.mjs:1454",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The comment at :1454-1458 gives the case-sensitive-filesystem reason and says mkdirSync is recursive and does not throw. It has no EEXIST (a grep of the test file for EEXIST returns nothing). The diff from 6f1287362 to head touches only the two comment lines in Test D and the added comment lines; the test body at :1459-1463 is unchanged. Test D itself runs per PR via npm test."
+    },
+    {
+      "id": "M1",
+      "text_hash": "b47b740f823769a27da801f2b9b172110fde22db6d0402dbfba65a5dffb92979",
+      "status": "PASS",
+      "description": "configuration.md states keyword is exactly none; padded value is usage",
+      "code_citation": "docs/reference/configuration.md:319",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Line 319 says 'The keyword is exactly `none`: a case variant (`NONE`) or a padded one (`\\\"none \\\"`, which only a quoted value keeps) is `usage`, never read as a path (task.342, task.343)'. That meets the criterion. No test pins this document."
+    },
+    {
+      "id": "M2",
+      "text_hash": "9ff16f2cec9c71ab651bade9a75faa471975cc28fad0cd242f9cf6a65007da11",
+      "status": "PASS",
+      "description": "CHANGELOG [Unreleased] entry citing (task 343)",
+      "code_citation": "CHANGELOG.md:9",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Line 9 is the entry 'Breaking (narrow): roadmap-tick.js --change-log refuses a whitespace-padded none (task 343)', and it describes the change and the migration. The QA report records changelog-cites.sh task.343 -> 'cites (task 343)' (:56). I did not confirm that the entry sits under [Unreleased] by heading, only that it is the first entry in the file, and I did not verify the cited script's output myself."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "Q2",
+      "note": "Documents the weaker evidence for Q2: criteria-drift.js exited 0 (clean, no amended criteria), but Q2's evidence is the QA report's record, not a run at the head."
+    }
+  ]
+}

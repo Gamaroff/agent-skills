@@ -1,0 +1,73 @@
+schema: 2
+task: 'task.360.finalise-bug-path-follow-ups'
+task_title: 'finalise bug-path follow-ups from task 359'
+gate: PASS
+status_reason: 'Every success criterion holds. The Document-kind refusal was probed 14 times in bash and zsh, and seven mutations each turned red only the tests that hold them. Two low test-file cleanups are open.'
+reviewer: 'QA Engineer'
+head: '425a86e6d84734fb0c8f766fa9cdf7945ab902e2'
+updated: '2026-12-10T20:57:24Z'
+
+top_issues:
+  - id: 'T360-QA-1'
+    severity: low
+    file: 'shared/resources/tests/finalise-6a-registry-staging.test.mjs'
+    finding: 'The new helper tick74Block is never called: the task-tick cases call substituted(raw74Block(marker)) directly (code review CR-1, confirmed by search).'
+    suggested_action: 'Delete the helper.'
+    suggested_owner: dev
+    status: open
+  - id: 'T360-QA-2'
+    severity: low
+    file: 'shared/resources/tests/finalise-6a-registry-staging.test.mjs'
+    finding: 'The QA-5 comment and the test title under it describe a general bug finalised without --bug as a run that reaches 7.4. This change HALTs that run at the Document-kind block, so the text is stale (code review CR-2, confirmed by reading).'
+    suggested_action: 'Say the case covers 7.4 and 6a run by hand with a stale DOC_KIND. Leave the assertions unchanged.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 156
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 14
+    escaped: 0
+    boundary: true
+    boundary_signals: []
+    notes: 'Boundary: the Document-kind block. Four hostile inputs refused and three legitimate inputs accepted, each in bash and zsh (task.360.qa.1.security.run.json). The two 7.4 guards sit in a numbered list no fence: entry reaches; committed tests execute them in both shells.'
+  performance:
+    status: PASS
+    notes: 'No runtime path change.'
+  reliability:
+    status: PASS
+    notes: 'A refused run stops before any agent or write. A crashed registry engine is now routed instead of passing silently.'
+  maintainability:
+    status: PASS
+    notes: 'Bundle in sync; both skills validate. Two low test-file cleanups open.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'The Step 7.3 status-history.js block in /finalise reads $DOC_FILE, which that block does not bind, and has no placeholder guard. Out of scope here (task section 4); give it its own item.'
+      refs: ['skills/finalise/SKILL.md']
+      remedy: unverified
+      provenance: pre-existing
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []

@@ -384,7 +384,7 @@ const gitGrep = (needle) => {
     return execFileSync(
       "git",
       ["grep", "-l", "-F", needle, "--", ...SWEEP_EXCLUDES],
-      { cwd: ROOT, encoding: "utf8" },
+      { cwd: ROOT, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
     )
       .split("\n")
       .filter(Boolean);

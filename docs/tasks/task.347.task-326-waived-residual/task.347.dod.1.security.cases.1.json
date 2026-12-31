@@ -1,0 +1,290 @@
+[
+  {
+    "id": "hostile-flow-on-marker",
+    "input": "--- {ci: {docsOnly: {enabled: false}}}\n",
+    "why": "T326-CR-701: read as no key, gave defaults",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:216"
+  },
+  {
+    "id": "hostile-flow-on-marker-then-key",
+    "input": "--- {ci: {docsOnly: {enabled: false}}}\nother: 1\n",
+    "why": "second key defeated assertMapping",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:216"
+  },
+  {
+    "id": "hostile-end-marker-content",
+    "input": "... {ci: {docsOnly: {enabled: false}}}\nother: 1\n",
+    "why": "the ... spelling",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:216"
+  },
+  {
+    "id": "hostile-tab-after-marker",
+    "input": "---\t{ci: {docsOnly: {enabled: false}}}\nother: 1\n",
+    "why": "tab separator",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:98"
+  },
+  {
+    "id": "hostile-marker-after-key",
+    "input": "other: 1\n--- {ci: {docsOnly: {enabled: false}}}\n",
+    "why": "row later in the file",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:98"
+  },
+  {
+    "id": "hostile-crlf-marker",
+    "input": "--- {ci: {docsOnly: {enabled: false}}}\r\nother: 1\r\n",
+    "why": "CRLF must not hide the row",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:98"
+  },
+  {
+    "id": "hostile-bom-marker",
+    "input": "﻿--- {ci: {docsOnly: {enabled: false}}}\nother: 1\n",
+    "why": "BOM must not hide the row",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:98"
+  },
+  {
+    "id": "hostile-block-scalar-on-marker",
+    "input": "--- |\n  text\nother: 1\n",
+    "why": "block scalar indicator is content",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:98"
+  },
+  {
+    "id": "hostile-map-tag-then-flow",
+    "input": "--- !!map {ci: {docsOnly: {enabled: false}}}\nother: 1\n",
+    "why": "allowed property then a node",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "hostile-map-tag-flow-attached",
+    "input": "--- !!map{\"ci\":{\"docsOnly\":{\"enabled\":false}}}\nother: 1\n",
+    "why": "T347-CR-301 node against property",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "hostile-anchor-flow-attached",
+    "input": "--- &r{\"ci\":{\"docsOnly\":{\"enabled\":false}}}\nother: 1\n",
+    "why": "T347-CR-301 node against anchor",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "hostile-anchor-seq-attached",
+    "input": "--- &r[1]\nother: 1\n",
+    "why": "flow sequence against anchor",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "hostile-verbatim-tag-flow-attached",
+    "input": "--- !<tag:yaml.org,2002:map>{\"ci\":{\"docsOnly\":{\"enabled\":false}}}\nother: 1\n",
+    "why": "verbatim tag with node against it",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "hostile-local-tag",
+    "input": "--- !foo\nci:\n  docsOnly:\n    enabled: false\n",
+    "why": "local tag outside allow-list",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "hostile-str-tag",
+    "input": "--- !!str\nci:\n  docsOnly:\n    enabled: false\n",
+    "why": "non-map tag retypes root",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "hostile-verbatim-str-tag",
+    "input": "--- !<tag:yaml.org,2002:str>\nci:\n  docsOnly:\n    enabled: false\n",
+    "why": "verbatim non-map tag",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "hostile-anchor-then-scalar",
+    "input": "--- &a b\nci:\n  docsOnly:\n    enabled: false\n",
+    "why": "anchor then scalar node",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "hostile-anchor-dotted",
+    "input": "--- &a.b\nci:\n  docsOnly:\n    enabled: false\n",
+    "why": "anchor char outside [A-Za-z0-9_-]",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "hostile-map-tag-hash-attached",
+    "input": "--- !!map#c\nci:\n  docsOnly:\n    enabled: false\n",
+    "why": "# without space is tag text, not comment",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "hostile-end-marker-property-last",
+    "input": "ci:\n  docsOnly:\n    enabled: false\n... !!map\n",
+    "why": "... takes no properties",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "hostile-end-marker-property-first",
+    "input": "... !!map\nci:\n  docsOnly:\n    enabled: false\n",
+    "why": "... takes no properties",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "legit-bare-marker",
+    "input": "---\nci:\n  docsOnly:\n    enabled: false\n",
+    "why": "spec keeps this readable",
+    "correct": "accepted, read as today",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:217"
+  },
+  {
+    "id": "legit-marker-comment",
+    "input": "--- # c\nci:\n  docsOnly:\n    enabled: false\n",
+    "why": "spec keeps this readable",
+    "correct": "accepted, read as today",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:217"
+  },
+  {
+    "id": "legit-marker-tab-comment",
+    "input": "---\t# c\nci:\n  docsOnly:\n    enabled: false\n",
+    "why": "spec keeps this readable",
+    "correct": "accepted, read as today",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:217"
+  },
+  {
+    "id": "legit-marker-trailing-space",
+    "input": "---   \nci:\n  docsOnly:\n    enabled: false\n",
+    "why": "spec keeps this readable",
+    "correct": "accepted, read as today",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:98"
+  },
+  {
+    "id": "legit-end-marker",
+    "input": "ci:\n  docsOnly:\n    enabled: false\n...\n",
+    "why": "spec keeps this readable",
+    "correct": "accepted, read as today",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:217"
+  },
+  {
+    "id": "legit-end-marker-comment",
+    "input": "ci:\n  docsOnly:\n    enabled: false\n... # end\n",
+    "why": "spec keeps this readable",
+    "correct": "accepted, read as today",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:217"
+  },
+  {
+    "id": "legit-crlf-bare-marker",
+    "input": "---\r\nci:\r\n  docsOnly:\r\n    enabled: false\r\n",
+    "why": "spec keeps this readable",
+    "correct": "accepted, read as today",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:217"
+  },
+  {
+    "id": "legit-marker-text-in-block-scalar",
+    "input": "ci:\n  docsOnly:\n    enabled: false\nnote: |\n  --- {not: a marker}\n",
+    "why": "spec keeps this readable",
+    "correct": "accepted, read as today",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:98"
+  },
+  {
+    "id": "legit-map-tag",
+    "input": "--- !!map\nci:\n  docsOnly:\n    enabled: false\n",
+    "why": "spec keeps this readable",
+    "correct": "accepted, read as today",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "legit-anchor",
+    "input": "--- &root\nci:\n  docsOnly:\n    enabled: false\n",
+    "why": "spec keeps this readable",
+    "correct": "accepted, read as today",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "legit-anchor-and-tag",
+    "input": "--- &a !!map\nci:\n  docsOnly:\n    enabled: false\n",
+    "why": "spec keeps this readable",
+    "correct": "accepted, read as today",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "legit-tag-anchor-comment",
+    "input": "--- !!map &a # c\nci:\n  docsOnly:\n    enabled: false\n",
+    "why": "spec keeps this readable",
+    "correct": "accepted, read as today",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "legit-tab-verbatim-map-tag",
+    "input": "---\t!<tag:yaml.org,2002:map>\nci:\n  docsOnly:\n    enabled: false\n",
+    "why": "spec keeps this readable",
+    "correct": "accepted, read as today",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "legit-anchor-dash-underscore",
+    "input": "--- &root_1-x\nci:\n  docsOnly:\n    enabled: false\n",
+    "why": "spec keeps this readable",
+    "correct": "accepted, read as today",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "legit-map-tag-crlf",
+    "input": "--- !!map\r\nci:\r\n  docsOnly:\r\n    enabled: false\r\n",
+    "why": "spec keeps this readable",
+    "correct": "accepted, read as today",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  }
+]

@@ -1,0 +1,182 @@
+[
+  {
+    "id": "merge.ref-head",
+    "input": "HEAD",
+    "direction": "hostile",
+    "why": "rev-parse resolves HEAD to the acceptance commit itself; the merged arm would gate the commit it says it did not (T357-QA-1).",
+    "correct": "refused: exit 1, no output",
+    "expected": {
+      "stdout": "",
+      "exit": 1
+    },
+    "spec_ref": "docs/tasks/task.357.finalise-merged-pr-ci-and-body-rung/task.357.finalise-merged-pr-ci-and-body-rung.md:243"
+  },
+  {
+    "id": "merge.ref-at",
+    "input": "@",
+    "direction": "hostile",
+    "why": "@ is HEAD's alias.",
+    "correct": "refused: exit 1, no output",
+    "expected": {
+      "stdout": "",
+      "exit": 1
+    },
+    "spec_ref": "docs/tasks/task.357.finalise-merged-pr-ci-and-body-rung/task.357.finalise-merged-pr-ci-and-body-rung.md:243"
+  },
+  {
+    "id": "merge.ref-ancestry",
+    "input": "HEAD~1",
+    "direction": "hostile",
+    "why": "A revision operator names an ancestor of HEAD, which the resolver's ancestry check then accepts.",
+    "correct": "refused: exit 1, no output",
+    "expected": {
+      "stdout": "",
+      "exit": 1
+    },
+    "spec_ref": "shared/resources/pr-read.sh:71"
+  },
+  {
+    "id": "merge.ref-branch",
+    "input": "feature/x",
+    "direction": "hostile",
+    "why": "A branch name resolves to its tip.",
+    "correct": "refused: exit 1, no output",
+    "expected": {
+      "stdout": "",
+      "exit": 1
+    },
+    "spec_ref": "docs/tasks/task.357.finalise-merged-pr-ci-and-body-rung/task.357.finalise-merged-pr-ci-and-body-rung.md:243"
+  },
+  {
+    "id": "merge.ref-hex-named-branch",
+    "input": "develop",
+    "direction": "hostile",
+    "why": "A base branch name; every letter of it is outside [0-9a-f] except d and e.",
+    "correct": "refused: exit 1, no output",
+    "expected": {
+      "stdout": "",
+      "exit": 1
+    },
+    "spec_ref": "docs/tasks/task.357.finalise-merged-pr-ci-and-body-rung/task.357.finalise-merged-pr-ci-and-body-rung.md:243"
+  },
+  {
+    "id": "merge.option-shaped",
+    "input": "--all",
+    "direction": "hostile",
+    "why": "A leading dash reaching rev-parse is an option.",
+    "correct": "refused: exit 1, no output",
+    "expected": {
+      "stdout": "",
+      "exit": 1
+    },
+    "spec_ref": "shared/resources/pr-read.sh:68"
+  },
+  {
+    "id": "merge.uppercase-hex",
+    "input": "ABCDEF1234567",
+    "direction": "hostile",
+    "why": "Neither forge writes uppercase; a case-folded match would widen the accepted set without need.",
+    "correct": "refused: exit 1, no output",
+    "expected": {
+      "stdout": "",
+      "exit": 1
+    },
+    "spec_ref": "shared/resources/pr-read.sh:69"
+  },
+  {
+    "id": "merge.too-short",
+    "input": "abcdef",
+    "direction": "hostile",
+    "why": "Six hex characters is shorter than git's minimum abbreviation and ambiguous.",
+    "correct": "refused: exit 1, no output",
+    "expected": {
+      "stdout": "",
+      "exit": 1
+    },
+    "spec_ref": "shared/resources/pr-read.sh:68"
+  },
+  {
+    "id": "merge.too-long",
+    "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "direction": "hostile",
+    "why": "41 characters is no SHA-1 object name.",
+    "correct": "refused: exit 1, no output",
+    "expected": {
+      "stdout": "",
+      "exit": 1
+    },
+    "spec_ref": "shared/resources/pr-read.sh:68"
+  },
+  {
+    "id": "merge.trailing-newline-hash",
+    "input": "abcdef1\nHEAD",
+    "direction": "hostile",
+    "why": "A second line must not ride behind a valid first one.",
+    "correct": "refused: exit 1, no output",
+    "expected": {
+      "stdout": "",
+      "exit": 1
+    },
+    "spec_ref": "docs/tasks/task.357.finalise-merged-pr-ci-and-body-rung/task.357.finalise-merged-pr-ci-and-body-rung.md:254"
+  },
+  {
+    "id": "merge.revision-suffix",
+    "input": "abcdef1^{commit}",
+    "direction": "hostile",
+    "why": "A peel suffix on a hash is still not a bare hash.",
+    "correct": "refused: exit 1, no output",
+    "expected": {
+      "stdout": "",
+      "exit": 1
+    },
+    "spec_ref": "shared/resources/pr-read.sh:68"
+  },
+  {
+    "id": "merge.empty",
+    "input": "",
+    "direction": "hostile",
+    "why": "Empty is 'the forge gave none', never a hash.",
+    "correct": "refused: exit 1, no output",
+    "expected": {
+      "stdout": "",
+      "exit": 1
+    },
+    "spec_ref": "shared/resources/pr-read.sh:69"
+  },
+  {
+    "id": "merge.github-full",
+    "input": "0123456789abcdef0123456789abcdef01234567",
+    "direction": "legitimate",
+    "why": "GitHub's mergeCommit.oid is 40 lowercase hex.",
+    "correct": "accepted: exit 0, no output",
+    "expected": {
+      "stdout": "",
+      "exit": 0
+    },
+    "spec_ref": "shared/resources/pr-read.sh:69"
+  },
+  {
+    "id": "merge.bitbucket-12",
+    "input": "0123456789ab",
+    "direction": "legitimate",
+    "why": "Bitbucket's merge_commit.hash is 12 characters.",
+    "correct": "accepted: exit 0, no output",
+    "expected": {
+      "stdout": "",
+      "exit": 0
+    },
+    "spec_ref": "shared/resources/pr-read.sh:69"
+  },
+  {
+    "id": "merge.minimum-7",
+    "input": "abcdef1",
+    "direction": "legitimate",
+    "why": "Seven is git's default abbreviation and the lower bound finalise-ci-poll.sh --commit accepts.",
+    "correct": "accepted: exit 0, no output",
+    "expected": {
+      "stdout": "",
+      "exit": 0
+    },
+    "spec_ref": "shared/resources/pr-read.sh:68"
+  }
+]

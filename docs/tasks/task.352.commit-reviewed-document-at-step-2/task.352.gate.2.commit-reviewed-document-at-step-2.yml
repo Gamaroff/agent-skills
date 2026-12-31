@@ -1,0 +1,86 @@
+schema: 2
+task: 'task.352.commit-reviewed-document-at-step-2'
+task_title: 'Commit the reviewed document with its review report at the end of Step 2'
+gate: CONCERNS
+status_reason: 'Cycle 1 fixes hold (each reverted, its test red). Cycle 2 reproduced two medium findings in the same file: the engine still depends on jq at two sites, so with jq absent or broken --json prints nothing or a lossy line, and the commit is made with the subject docs(work-item) instead of docs(task.N). One low: CDPATH makes a relative path resolve wrongly. All three share one subject, commit-reviewed-doc.sh, so the fix is the structural move of removing jq from the engine, not another patch.'
+reviewer: 'QA Engineer'
+head: 'e458733131fe5523db815362b480f820cbc17ec3'
+updated: '2026-12-05T05:40:45Z'
+
+top_issues:
+  - id: 'T352-QA-4'
+    severity: medium
+    file: 'shared/resources/commit-reviewed-doc.sh'
+    finding: 'The cycle 1 jq fallback covers only emit. The engine still pipes doc-id.js through jq to read the work item id (ID=... | jq -r). With jq absent or exiting non-zero, ID is empty and the commit is made as docs(work-item): review, losing the task id. Reproduced: PATH holding git, node, bash, sh, dirname, basename, cat and no jq -> reason committed, commit subject docs(work-item); control with jq on PATH -> docs(task.9). The jq-less JSON line also drops the commit SHA the Step 2 table says to log, and the cycle 1 no-jq test asserts only reason. Origin: code-review CR-2, reproduced by QA.'
+    suggested_action: 'Remove jq from the engine instead of patching around it: node is already required, so parse the id from doc-id.js with node and emit the JSON with node, one branch, full field set including commit. Extend the no-jq test to assert the commit subject starts with docs(task.9) and that commit is carried.'
+    suggested_owner: dev
+    status: open
+  - id: 'T352-QA-5'
+    severity: medium
+    file: 'shared/resources/commit-reviewed-doc.sh'
+    finding: 'With jq on PATH but exiting non-zero, --json prints nothing and the run exits 0: the T352-QA-2 failure again, in a state the cycle 1 fix does not cover (it tests command -v jq, not that jq worked). Reproduced with a jq stub that exits 3, first on PATH: stdout empty, rc 0, commit made with subject docs(work-item) (the same run reproduces T352-QA-4). Origin: code-review CR-1, reproduced by QA.'
+    suggested_action: 'Same move as T352-QA-4: emit the JSON from node so no external JSON tool sits between the outcome and the caller. Add a broken-jq test (a stub on PATH that exits non-zero) asserting a reason is printed.'
+    suggested_owner: dev
+    status: open
+  - id: 'T352-QA-6'
+    severity: low
+    file: 'shared/resources/commit-reviewed-doc.sh'
+    finding: 'With CDPATH set and a relative document path with no ./ prefix, cd resolves through CDPATH and prints the directory, so DOC_DIR is two lines and the run ends in git-failed "the document is not inside a git repository", naming the wrong cause. Reproduced: CDPATH pointing at a directory holding the same relative tree -> that reason; control with CDPATH unset -> committed. Nothing is committed wrongly. Origin: code-review CR-3, reproduced by QA.'
+    suggested_action: 'Unset CDPATH near the top of the script. Add a test that runs the engine with CDPATH set to a decoy tree.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 90 # no NFR is CONCERNS or FAIL; the two medium findings set the gate, not the score
+
+evidence:
+  tests_reviewed: 50
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [1]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary_signals: []
+    notes: 'boundary: false. Paths reach git behind --; hostile paths (dash-leading, CDPATH) only produce a safe git-failed. No input-validation boundary is delivered.'
+  performance:
+    status: PASS
+    notes: 'No bound to meet. A fixed handful of git calls and node calls.'
+  reliability:
+    status: PASS
+    notes: 'Every outcome exits 0 and none commits more than the two paths. The silent states are the jq ones (T352-QA-4, T352-QA-5): a missing answer, or a commit under a generic subject. Neither commits a wrong file.'
+  maintainability:
+    status: PASS
+    notes: 'One engine, one Step 2 section, bundled copies current. The jq dependency is the single thing that should go.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Remove jq from commit-reviewed-doc.sh (structural move, Step 2.6 consolidate): id and JSON through node; unset CDPATH. Covers T352-QA-4, T352-QA-5 and T352-QA-6.'
+      refs: ['shared/resources/commit-reviewed-doc.sh', 'shared/resources/tests/commit-reviewed-doc.test.mjs']
+  future:
+    - action: 'Host-config isolation for the test repos (GIT_CONFIG_GLOBAL=/dev/null, GIT_CONFIG_NOSYSTEM=1) in both test files (code-review CR-5, advisory, not reproduced; carried from cycle 1).'
+      refs: ['shared/resources/tests/commit-reviewed-doc.test.mjs', 'shared/resources/tests/criteria-drift.test.mjs']
+      remedy: unverified
+    - action: 'The Step 2 guard halts on any brace in DOC or REPORT, including a real path that holds one, and says "substitute" (code-review CR-4, advisory, not reproduced; the guard has behaved this way since it was added).'
+      refs: ['shared/resources/develop-pipeline-step-2-review.md']
+      remedy: unverified
+    - action: 'The PATH-restricted no-jq test symlinks tools and keeps the host HOME (code-review CR-6, low confidence, not reproduced; it disappears if jq is removed from the engine and the test is rewritten).'
+      refs: ['shared/resources/tests/commit-reviewed-doc.test.mjs']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T352-QA-4 and T352-QA-5 fixed']

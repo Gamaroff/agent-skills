@@ -1,0 +1,205 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "3f3334ef6138b5154be02b965fa84617fd94b64b",
+  "dirty_paths": [
+    "docs/tasks/task.368.colab-ssh-config-legacy-fence-migration/task.368.implementation.1.colab-ssh-config-legacy-fence-migration-initial-run.md",
+    "docs/tasks/task.368.colab-ssh-config-legacy-fence-migration/task.368.pr-review.1.legacy-fence-migration.md"
+  ],
+  "document": "docs/tasks/task.368.colab-ssh-config-legacy-fence-migration/task.368.colab-ssh-config-legacy-fence-migration.md",
+  "result": {
+    "bytes": 10409,
+    "sha256": "f523af8941150030702448363d9553e2ff8982ffdcd3300ce93c7164d1e0a6ac",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 11,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "baa91938c6418348d9213dfbc38d24aa6058541487e56685e4b154bebb49eb61",
+      "status": "PASS",
+      "description": "--apply replaces legacy fence with new fence, keeping all other lines byte for byte",
+      "code_citation": "skills/colab-workstation/scripts/ssh-config.sh:313",
+      "test_citation": "skills/colab-workstation/tests/colab-workstation.test.js:515",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The apply arm covers apply:legacy-fence (line 313). strip_fence (ssh-config.sh:246-260) drops the legacy pair. The test asserts the file equals s.block + BEFORE + AFTER. It lives in skills/colab-workstation/tests/*.test.js, which npm test (test:suite) selects, and test.yml runs on pull_request. I ran the file with CI=true at head 3f3334ef6: 19 pass, 0 fail."
+    },
+    {
+      "id": "#2",
+      "text_hash": "10988149a8affff7c388f622e40b43512830e7646140cdad61019649dc939213",
+      "status": "PASS",
+      "description": "A second --apply changes nothing",
+      "code_citation": "skills/colab-workstation/scripts/ssh-config.sh:233",
+      "test_citation": "skills/colab-workstation/tests/colab-workstation.test.js:529",
+      "members": [],
+      "non_member_fail": null,
+      "note": "After the first apply, --check exits 0. The second --apply prints already-configured and the file is byte-identical (test lines 529-536)."
+    },
+    {
+      "id": "#3",
+      "text_hash": "0585013401929e2fe0f9aa22056fc78537fb5c335939c62ebd4538318e444f48",
+      "status": "PASS",
+      "description": "Malformed legacy markers and legacy-beside-new refuse with exit 2, write nothing",
+      "code_citation": "skills/colab-workstation/scripts/ssh-config.sh:209",
+      "test_citation": "skills/colab-workstation/tests/colab-workstation.test.js:560",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Line 209 handles unpaired legacy markers and repeated pairs. Line 215 handles a legacy pair beside a current fence. The test covers four shapes: BEGIN without END, END before BEGIN, two pairs, and legacy beside current (lines 563-568). It asserts the refusal and an unchanged file."
+    },
+    {
+      "id": "#4",
+      "text_hash": "bedea641a5b3a587f481719b14f3ec807ab0c6f70754bc8193880dccd48d7d92",
+      "status": "PASS",
+      "description": "A fenceless Host <alias> still exits 2 unmanaged-host-conflict",
+      "code_citation": "skills/colab-workstation/scripts/ssh-config.sh:229",
+      "test_citation": "skills/colab-workstation/tests/colab-workstation.test.js:589",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The control case (lines 591-598) writes only a user Host stanza. --check and --apply both exit 2 with unmanaged-host-conflict and the file is unchanged. The same test also covers a user stanza beside a legacy fence."
+    },
+    {
+      "id": "#5",
+      "text_hash": "2a7ee9d2596787e26d42cf658138d54bf2bfef2507fb78b4108d460074cb7a6d",
+      "status": "PASS",
+      "description": "Performance: none applicable, script not on a timed path",
+      "code_citation": "docs/tasks/task.368.colab-ssh-config-legacy-fence-migration/task.368.colab-ssh-config-legacy-fence-migration.md:216",
+      "test_citation": "NOT_APPLICABLE: criterion states no performance bound; the task says none applicable",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The criterion itself states 'None applicable: the script is not on a timed path'. No numeric bound is stated, so there is nothing to measure."
+    },
+    {
+      "id": "#6",
+      "text_hash": "0a8ae948ce109d3c9ac87ea0284d663cdb23757d6b5639bdad3a4c37aff4e692",
+      "status": "PASS",
+      "description": "New tests fail when the legacy branch is reverted",
+      "code_citation": "docs/tasks/task.368.colab-ssh-config-legacy-fence-migration/task.368.qa.1.legacy-fence-migration.md:125",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "apply test (colab-workstation.test.js:515)",
+          "evidence": "task.368.qa.1.legacy-fence-migration.md:125 (apply:legacy-fence arm dropped, test went red)",
+          "status": "PASS"
+        },
+        {
+          "member": "dev-up.sh connect-line test (colab-workstation.test.js:626)",
+          "evidence": "task.368.qa.1.legacy-fence-migration.md:125 (legacy-fence:* dropped from the dev-up.sh case arm, test went red)",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The task's own Testing Strategy defines the mutation proof as 'disable the legacy branch and confirm the apply test goes red'. QA report 1 line 125 records the revert and the two tests that went red. The reverts it records are the apply arm and the dev-up.sh arm. The --remove early-exit guard was mutation-proven only in the implementation report (line 72), which is not a committed citation. Other-alias, malformed and unmanaged-host tests are refusal or control cases. Their behaviour is the same without the legacy branch, so they cannot be expected to go red."
+    },
+    {
+      "id": "#7",
+      "text_hash": "5c4b4f278303835d8a4c5a6254dcfa3965a844d7c42197c5aaac35e6d2d818ff",
+      "status": "PASS",
+      "description": "npm run lint:shell passes",
+      "code_citation": "docs/tasks/task.368.colab-ssh-config-legacy-fence-migration/task.368.qa.1.legacy-fence-migration.md:136",
+      "test_citation": "NOT_APPLICABLE: process criterion (command recorded in the committed QA report)",
+      "members": [],
+      "non_member_fail": null,
+      "note": "QA report 1 records `npm run -s lint:shell` as clean (line 136) and lists the command at line 150. QA report 2 re-confirms it. No skills, scripts or package.json file changed between the QA-reviewed commit 9268875da and head 3f3334ef6. I also ran `bash scripts/lint-shell.sh` read-only and it exited 0. The hosted shellcheck job passed on 9268875 per QA report 1 line 42."
+    },
+    {
+      "id": "#8",
+      "text_hash": "bd9b9fb89462c6eb5397b6ab854618d10c4ff4b057f7ee6d11a9987a69ed6f12",
+      "status": "PASS",
+      "description": "npm run validate -- skills/colab-workstation/ passes",
+      "code_citation": "docs/tasks/task.368.colab-ssh-config-legacy-fence-migration/task.368.qa.1.legacy-fence-migration.md:137",
+      "test_citation": "NOT_APPLICABLE: process criterion (command recorded in the committed QA report)",
+      "members": [],
+      "non_member_fail": null,
+      "note": "QA report 1 records `npm run -s validate -- skills/colab-workstation/` with a pass mark (line 137). The command is listed at line 149. The skill delta since that run is documentation only (no skills, scripts or package.json change)."
+    },
+    {
+      "id": "#9",
+      "text_hash": "8a49b0484ebcc0e14d1f276a6c5c16caba8944eeefba6577d233797a09405287",
+      "status": "PASS",
+      "description": "colab-workstation test file passes with CI=true",
+      "code_citation": "docs/tasks/task.368.colab-ssh-config-legacy-fence-migration/task.368.qa.2.legacy-fence-migration.md:51",
+      "test_citation": "skills/colab-workstation/tests/colab-workstation.test.js:456",
+      "members": [],
+      "non_member_fail": null,
+      "note": "I ran `CI=true command node --test skills/colab-workstation/tests/colab-workstation.test.js` at head 3f3334ef6: tests 19, pass 19, fail 0. QA report 2 line 51 records the same result. The file is selected by the test:suite glob that test.yml runs per PR. The hosted CI state itself is not graded here."
+    },
+    {
+      "id": "#10",
+      "text_hash": "ac5091abde0c2da98a2d0ae5a5fb84e8437bf5e6f795c3e524c8080715cf9d92",
+      "status": "PASS",
+      "description": "No tracked line outside docs/tasks tells user to delete the legacy block by hand",
+      "code_citation": "docs/runbooks/colab-development.md:59",
+      "test_citation": "skills/colab-workstation/tests/colab-workstation.test.js:626",
+      "members": [
+        {
+          "member": "docs/runbooks/colab-development.md:59",
+          "evidence": "says --apply replaces the block and --check reports legacy-fence",
+          "status": "PASS"
+        },
+        {
+          "member": "docs/contributing/colab-remote-dev.md:21",
+          "evidence": "says --apply replaces the block and nothing needs deleting by hand",
+          "status": "PASS"
+        },
+        {
+          "member": "docs/contributing/colab-remote-dev.md:131",
+          "evidence": "says a legacy block is not unmanaged-host-conflict and --apply replaces it",
+          "status": "PASS"
+        },
+        {
+          "member": "docs/contributing/colab-remote-dev.md:132",
+          "evidence": "malformed-markers row: 'delete the broken lines by hand' applies to an unpaired or ambiguous legacy pair, not a healthy legacy block (the task's QA fix T368-QA-1). The code refuses malformed shapes and writes nothing.",
+          "status": "PASS"
+        },
+        {
+          "member": "CHANGELOG.md:18-20",
+          "evidence": "says --apply replaces it; no manual delete is needed",
+          "status": "PASS"
+        },
+        {
+          "member": "skills/colab-workstation/SKILL.md:121",
+          "evidence": "legacy-fence row says run --apply",
+          "status": "PASS"
+        },
+        {
+          "member": "skills/colab-workstation/scripts/ssh-config.sh:22,108,109 and the new tests",
+          "evidence": "name the old fence by design; they are not user instructions",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "I re-ran the criterion's `git grep -n \\\"agent-skills colab-dev\\\\|BEGIN agent-skills\\\\|END agent-skills\\\" -- ':!docs/tasks'` and read every hit. None tells the user to delete a healthy legacy block. This is behaviour-adjacent, so the cited test pins the user-facing --apply hint for a legacy fence."
+    },
+    {
+      "id": "#11",
+      "text_hash": "d46ba14816789db9148d7a545e1f67ab553dba482ee66e054e99360368b5d65f",
+      "status": "PASS",
+      "description": "CHANGELOG.md updated",
+      "code_citation": "CHANGELOG.md:26",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "CHANGELOG.md:26-31 is a Fixed entry citing (task 368). It says --check reports legacy-fence, --apply replaces the old block, and --remove removes it. Lines 18-20 rewrite the one-time-migration note. QA report 2 line 51 records the changelog citation check as `cites (task 368)`. I did not locate a changelog corpus guard to name."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "#10",
+      "note": "docs/contributing/colab-remote-dev.md:132 still says 'Delete the broken lines by hand' for malformed-markers. That fits an unpaired legacy pair, so I did not fail #10 on it."
+    },
+    {
+      "ac_id": "#3",
+      "note": "QA report 2 records a low advisory. A user stanza placed inside a legacy fence is replaced by --apply and --remove, while SKILL.md:121 says --apply 'keeps every other line'. It uses the same semantics as the current fence."
+    },
+    {
+      "ac_id": "#7",
+      "note": "The #7, #8 and #9 evidence was taken at the QA-reviewed head 9268875 and faacecbe7. The delta to 3f3334ef6 contains no code (git diff --stat over skills, scripts and package.json is empty). Hosted CI on the head was still running when I checked, and that is the caller's to read."
+    }
+  ]
+}

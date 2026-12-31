@@ -150,6 +150,7 @@ function interpretProbe(result) {
 function git(cwd, args) {
   try {
     return execFileSync("git", args, {
+      maxBuffer: 256 * 1024 * 1024,
       cwd,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],

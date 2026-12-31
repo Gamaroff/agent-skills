@@ -50,6 +50,7 @@ const git = (cwd, ...args) =>
     env: GIT_ENV,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
+    maxBuffer: 256 * 1024 * 1024,
   }).trim();
 
 /** Every fenced bash block of a skill, de-indented, with its skill name. */

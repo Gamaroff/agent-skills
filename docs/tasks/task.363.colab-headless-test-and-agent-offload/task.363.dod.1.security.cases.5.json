@@ -1,0 +1,101 @@
+[
+  {
+    "id": "base10.arithmetic",
+    "input": "a[$(touch PWNED)]",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:274",
+    "why": "Arithmetic runs a substitution in a subscript.",
+    "correct": "Fails and prints nothing.",
+    "expected": {
+      "exit": 1,
+      "stdout": "",
+      "absent": [
+        "PWNED"
+      ]
+    }
+  },
+  {
+    "id": "base10.too-long",
+    "input": "00008",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:274",
+    "why": "Five digits.",
+    "correct": "Fails and prints nothing.",
+    "expected": {
+      "exit": 1,
+      "stdout": "",
+      "absent": [
+        "PWNED"
+      ]
+    }
+  },
+  {
+    "id": "base10.base-prefix",
+    "input": "16#ff",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:274",
+    "why": "A number with its own base.",
+    "correct": "Fails and prints nothing.",
+    "expected": {
+      "exit": 1,
+      "stdout": "",
+      "absent": [
+        "PWNED"
+      ]
+    }
+  },
+  {
+    "id": "base10.newline",
+    "input": "8\n9",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:274",
+    "why": "Two lines.",
+    "correct": "Fails and prints nothing.",
+    "expected": {
+      "exit": 1,
+      "stdout": "",
+      "absent": [
+        "PWNED"
+      ]
+    }
+  },
+  {
+    "id": "base10.empty",
+    "input": "",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:274",
+    "why": "No number.",
+    "correct": "Fails and prints nothing.",
+    "expected": {
+      "exit": 1,
+      "stdout": "",
+      "absent": [
+        "PWNED"
+      ]
+    }
+  },
+  {
+    "id": "base10.leading-zero",
+    "input": "08",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:274",
+    "why": "Invalid as octal.",
+    "correct": "Printed as a decimal number.",
+    "expected": {
+      "exit": 0,
+      "stdout": "8\n"
+    }
+  },
+  {
+    "id": "base10.not-octal",
+    "input": "0075",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md:274",
+    "why": "Octal gives 61.",
+    "correct": "Printed as a decimal number.",
+    "expected": {
+      "exit": 0,
+      "stdout": "75\n"
+    }
+  }
+]

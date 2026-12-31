@@ -1,0 +1,28 @@
+schema: 2
+task: task.361
+slug: develop-bug-reenter-after-dod-gaps
+cycle: 1
+date: 2026-12-12
+updated: "2026-12-12T17:42:00Z"
+head: b435cb9922bca971e5a4295637d328e0045a3f08
+gate: PASS
+score: 96
+top_issues: []
+nfr_validation:
+  security: PASS
+  performance: PASS
+  reliability: PASS
+  maintainability: PASS
+mutation_proofs:
+  - target: shared/resources/reenter-verify-after-finalise.sh
+    invariant: dod-not-gaps refusal
+    test: shared/resources/reenter-verify-after-finalise.test.sh
+    result: killed (14 passed, 2 failed when guard removed; 16/16 after restore)
+  - target: shared/resources/grant-verify-cycles.sh
+    invariant: never-lower guard
+    test: shared/resources/grant-verify-cycles.test.sh
+    result: killed (9 passed, 1 failed when guard disabled; 10/10 after restore)
+  - target: shared/resources/finalise-preconditions.js
+    invariant: bugIterations Decision check
+    test: shared/resources/tests/finalise-bug-iterations.test.mjs
+    result: killed (5 passed, 1 failed when Decision check disabled; 6/6 after restore)

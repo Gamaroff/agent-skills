@@ -11,6 +11,76 @@ Runs in full in **both lite and standard modes**.
 
 ---
 
+## Before Part A — the close under `openPr: late`
+
+A lock with `open_pr: late` leaves the close until **after the PR merges**, so no commit is pushed to the open PR for it and CI runs once (task.394).
+
+```bash
+# Which close this run takes (task.394). INPUT, substituted into THIS block: {finalise-in-pr} — yes
+# when the invocation carries the directive "Finalise in the PR" (/develop-next), else no.
+FINALISE_IN_PR="{finalise-in-pr}"
+MODE=$(jq -r '.open_pr // "early"' .claude/state/develop-pipeline.lock 2>/dev/null)
+STATE=""
+if [ "$MODE" = "late" ] && [ "$FINALISE_IN_PR" != "yes" ]; then
+  PR_URL=$(jq -r '.pr_url // ""' .claude/state/develop-pipeline.lock)
+  # pr-read.sh reads GitHub and Bitbucket; the number is the URL's last segment on both.
+  [ -n "$PR_URL" ] && source .agents/skills/develop-bug/references/pr-read.sh \
+    && pr_read --pr "${PR_URL##*/}" && STATE=$PR_READ_STATE
+fi
+# Only OPEN and MERGED are acted on; every other answer halts and says what it saw.
+if [ "$MODE" != "late" ] || [ "$FINALISE_IN_PR" = "yes" ]; then ACTION=finalise
+elif [ "$STATE" = "MERGED" ]; then ACTION=finalise-post-merge
+elif [ "$STATE" = "OPEN" ]; then ACTION=halt-ready-to-merge
+elif [ -n "$STATE" ]; then ACTION=halt-pr-closed
+else ACTION=halt-pr-unread
+fi
+if [ -f .claude/state/develop-pipeline.lock ]; then
+  # A halt here must push nothing while the PR may be open: push-held.sh reads this (task.394).
+  TMP=$(mktemp .claude/state/develop-pipeline.lock.XXXXXX) \
+    && jq --arg a "$ACTION" 'if $a | startswith("halt-") then .push_hold = $a else del(.push_hold) end' \
+      .claude/state/develop-pipeline.lock > "$TMP" \
+    && mv "$TMP" .claude/state/develop-pipeline.lock \
+    || { rm -f "$TMP"; echo "HALT: the lock was not updated for the close"; exit 1; }
+fi
+echo "BUG_CLOSE=$ACTION mode=${MODE:-early} pr_state=${STATE:-unread}"
+```
+
+On any `halt-*` answer, **commit nothing**: a push to an open PR starts CI again. The implementation
+report stays uncommitted in the working tree and goes on the documentation branch with the closing
+record. Run the usual terminal HALT block with step 7 and the answer's name less `halt-` as the halt
+reason: its `push-held.sh` reads the block's `push_hold` and keeps everything local. The snapshot
+survives the merge because the run still owes the close.
+
+On `finalise-post-merge`, leave the merged bugfix branch first. `/finalise` creates its documentation
+branch only from the base branch:
+
+```bash
+# Onto the merged base before the close (task.394). An uncommitted report carries across.
+PR_URL=$(jq -r '.pr_url // ""' .claude/state/develop-pipeline.lock)
+BASE=""
+[ -n "$PR_URL" ] && source .agents/skills/develop-bug/references/pr-read.sh \
+  && pr_read --pr "${PR_URL##*/}" && BASE=$PR_READ_BASE
+[ -n "$BASE" ] || { echo "HALT: the merged PR's base could not be read"; exit 1; }
+# The report is tracked, edited, and may hold commits that were never pushed: a plain checkout refuses.
+# Its working copy is the newest text, so set it aside, move, and put it back.
+REPORT="{implementation-report-path}"
+KEEP=$(mktemp) && cp "$REPORT" "$KEEP" || { echo "HALT: the implementation report could not be set aside"; exit 1; }
+if git ls-files --error-unmatch "$REPORT" >/dev/null 2>&1; then git checkout -q HEAD -- "$REPORT"; else rm -f "$REPORT"; fi
+git fetch -q origin "$BASE" && git checkout -q "$BASE" && git merge -q --ff-only "origin/$BASE"
+MOVED=$?
+mkdir -p "$(dirname "$REPORT")" && cp "$KEEP" "$REPORT" && rm -f "$KEEP" \
+  || { echo "HALT: the implementation report is at $KEEP; copy it back to $REPORT"; exit 1; }
+[ "$MOVED" -eq 0 ] || { echo "HALT: could not move onto $BASE with this tree; nothing was changed by finalise"; exit 1; }
+```
+
+| Answer | Do |
+| --- | --- |
+| `finalise` | go on to Part A: finalise and close here, in the code PR |
+| `halt-ready-to-merge` | **HALT with the PR ready to merge**, before anything is written: leave the lock at step 7, commit nothing, run the terminal HALT block (reason `ready-to-merge`, step 7), and say `Bug fix verified. PR {url} is ready to merge once its CI is green. After it merges, run /develop-bug {bug-file} again to close the bug.` |
+| `halt-pr-closed` | HALT: `PR {url} is closed without a merge, so the fix is not in. Reopen and merge it, then run /develop-bug {bug-file} again.` |
+| `halt-pr-unread` | HALT: `The state of PR {url} could not be read; nothing was decided. Fix access to the forge, then run /develop-bug {bug-file} again.` |
+| `finalise-post-merge` | the fix is in: move onto the base (below), then go on to Part A. `/finalise --bug` takes its **post-merge route**: it commits to `docs/{bug-prefix}-dod`, pushes it and halts with `post-merge-docs-pr`. That halt is a step here, not the end: on that branch run `/create-pr --base {base}`, then `/finalise --bug` again, which finishes its PR comment, CI reading and tracker close. Then run Part B, and commit the bug file, the registry row and the implementation report on the same branch |
+
 ## Part A — Finalise (DoD)
 
 ### Push what the verify loop held
@@ -40,7 +110,7 @@ Skill(finalise, args="--bug {bug-file-path}")
 
 Do NOT write a DoD file directly or set any accepted/closed status without running `/finalise --bug` first. Bug mode is the same DoD run as a fix-evidence check: it dispatches the fix-evidence agent (expected behaviour implemented; regression test asserts it and runs per PR; recorded red without the fix; guard scope; bundled copies) in the AC agent's slot, keeps the security / compliance / docs agents, both CI readings, the canonical PR comment and the tracker `done` comment + close, and **skips** — by a list stated once in `finalise`'s SKILL.md § "What bug mode runs and skips" — the AC agent, the Change Log row (forbidden on a bug), `status: accepted`, the body DoD section and the sprint review. It writes `{bug-prefix}.dod.{N}.*.md` from `assets/bug-dod-template.md` (the shape bug.13 and bug.14 converged on) and one `## Status History` row (`DoD verified — …`, via `status-history.js`) into the bug file, commits and pushes both at its publish boundary.
 
-**The flag is not optional.** `/finalise <bug-file>` without `--bug` runs the story/task DoD, prints a hint naming the mode, and would then try to write a Change Log row and `status: accepted` into the bug — exactly what every run before task.125 had to avoid by hand-writing the DoD instead (obs #69).
+**The flag is not optional.** `/finalise <bug-file>` without `--bug` HALTs at finalise's first block with nothing written, and names the `--bug` re-run (task 360). A story/task run that got past finalise's preflight would write a Change Log row and `status: accepted` into the bug — exactly what every run before task.125 had to avoid by hand-writing the DoD instead (obs #69).
 
 After finalise returns, read its output:
 - DoD satisfied → continue to Part B.
@@ -48,7 +118,12 @@ After finalise returns, read its output:
 
   ```
   ⚠️ Finalise identified Definition of Done gaps.
-  Address the gaps in {report path} before re-running /develop-bug.
+  Address the gaps in {report path}, then resume:
+  - If a CODE change closed the gaps (re-enter the verify loop at Step 5):
+      bash .agents/skills/develop-bug/references/reenter-verify-after-finalise.sh {bug-directory} {report path}
+  - If the fix was document-only (resume at Step 7 and re-run /finalise --bug):
+      bash .agents/skills/develop-bug/references/advance-pipeline-lock.sh --restore --allow-dod-gaps {bug-directory}
+  Then re-run /develop-bug.
   ```
 
 There is no inline fallback. A `/finalise` that does not recognise `--bug` is an install older than task.125 — update the skill; do not hand-write the DoD, which is the drift this mode exists to end.

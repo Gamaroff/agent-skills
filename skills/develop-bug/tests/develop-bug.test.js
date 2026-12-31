@@ -458,3 +458,49 @@ test("the resume contract's Step 2b probe answers all six states", () => {
     );
   }
 });
+
+// ---------------------------------------------------------------------------
+// task.361 — verify loop lock-driven limit, DoD-gaps re-entry, owner grants
+// ---------------------------------------------------------------------------
+test("Step 5-6 verify loop reads verify_cycle_limit from lock (default 5) and stamps owner-granted headings", () => {
+  assert.match(STEP56, /verify_cycle_limit\s*\/\/\s*5/);
+  assert.match(STEP56, /\(owner-granted by \{owner\}\)/);
+  assert.match(STEP56, /references\/grant-verify-cycles\.sh/);
+  assert.match(
+    STEP56,
+    /Re-entered and owner-granted cycles follow the exact same 5a\/5b record steps/,
+  );
+  assert.match(STEP56, /\*\*Decision\*\*:\s*Reopened/);
+  assert.match(STEP56, /#### Re-Investigation/);
+  assert.match(STEP56, /finalise-preconditions\.js bug-iterations/);
+
+  const limitSnippet = bashBlockAfter(STEP56, "## Loop Setup");
+  withLock({ skill: "develop-bug", current_step: 5 }, (dir) => {
+    const out = execFileSync(
+      "bash",
+      ["-c", `${limitSnippet}\necho "$MAX_ITER"`],
+      { cwd: dir, encoding: "utf8" },
+    ).trim();
+    assert.equal(out, "5", "missing verify_cycle_limit defaults to 5");
+  });
+  withLock(
+    { skill: "develop-bug", current_step: 5, verify_cycle_limit: 8 },
+    (dir) => {
+      const out = execFileSync(
+        "bash",
+        ["-c", `${limitSnippet}\necho "$MAX_ITER"`],
+        { cwd: dir, encoding: "utf8" },
+      ).trim();
+      assert.equal(out, "8", "present verify_cycle_limit overrides default");
+    },
+  );
+});
+
+test("Step 0, Step 7 and SKILL.md wire reenter-verify-after-finalise.sh and grant-verify-cycles.sh", () => {
+  assert.match(STEP0, /references\/reenter-verify-after-finalise\.sh/);
+  assert.match(STEP0, /references\/grant-verify-cycles\.sh/);
+  assert.match(STEP7, /references\/reenter-verify-after-finalise\.sh/);
+  assert.match(STEP7, /advance-pipeline-lock\.sh --restore --allow-dod-gaps/);
+  assert.match(SKILL, /reenter-verify-after-finalise\.sh/);
+  assert.match(SKILL, /grant-verify-cycles\.sh/);
+});

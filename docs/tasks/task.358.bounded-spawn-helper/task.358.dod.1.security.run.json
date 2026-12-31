@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "controls": [
+    {
+      "sink": "template-render",
+      "entry": "shared/resources/tests/git-output-bounded.test.mjs#unboundedVariableSpawns",
+      "name": null,
+      "call_site": null,
+      "verdict": "absent",
+      "reason": "no-hostile-case-was-rejected",
+      "executed": 4,
+      "passed": 2,
+      "reproduced": 2,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": null,
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": null,
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "ran_at": "2026-12-10T17:36:42.122Z"
+    }
+  ],
+  "totals": {
+    "executed": 4,
+    "reproduced": 2,
+    "escaped": 0
+  },
+  "updated_at": "2026-12-10T17:36:42.122Z"
+}

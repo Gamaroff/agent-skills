@@ -1,0 +1,71 @@
+schema: 2
+task: 'task.358.bounded-spawn-helper'
+task_title: 'Bounded spawn helper for wrappers whose command is a variable'
+gate: CONCERNS
+status_reason: 'T358-CR-5, T358-CR-6 and T358-CR-7 are fixed and held: reverting the finite-and-positive check turns two committed calibration tests red. The scoped review found one further gap in the same reader, reproduced by QA with controls: the stdio "ignore" exemption is a text search over the raw call, so a later spread, a later duplicate stdio key or a comment makes the scan pass a call Node runs with stdout piped and a 1 MiB buffer. No call in the tracked tree has that shape.'
+reviewer: 'QA Engineer'
+head: 'fdb91dfabb917a86120c229415f1c5044e3e626d'
+updated: '2026-12-09T06:09:22Z'
+
+top_issues:
+  - id: 'T358-CR-8'
+    severity: medium
+    file: 'shared/resources/tests/git-output-bounded.test.mjs'
+    finding: 'unboundedVariableSpawns exempts any call whose text contains stdio: "ignore" (a regex over the raw call), so { stdio: "ignore", ...opts }, { stdio: "ignore", stdio: "pipe" } and a call whose only stdio ignore sits inside a comment all report 0 offenders. Node ran the spread-after shape with stdout captured (r.stdout !== null), while the control { stdio: "ignore" } captured nothing (origin: code-review, reproduced by QA; reviewer confidence medium; controls: { ...opts, stdio: "ignore" } and { stdio: "ignore" } are accepted correctly). Provenance: the exemption is new in this change (the base test has no stdio handling). Plausibility: four tracked calls use the plain form, none has a spread or duplicate key; any writer can produce the shape. Reviewer severity medium stands, no re-rating.'
+    suggested_action: 'Read stdio with the same options-object parsing hasLiteralBound uses (comments stripped, last key wins, only plain keys allowed after it) and exempt only when the last stdio value is the string "ignore"; add the three spellings and the two controls to the variable-spawn calibration test.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 90
+
+evidence:
+  tests_reviewed: 9739
+  phases_verified: 4/4
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary_signals: []
+    boundary_reason: ''
+    notes: 'boundary: false. Candidates read: evalBound, numericNames, hasLiteralBound, stripComments, splitTopLevel and the stdio exemption in git-output-bounded.test.mjs. They classify source text of tracked files for a test-suite scan; they gate no runtime input and no shipped code path. QA ran the three stdio spellings by hand against the exported scan.'
+  performance:
+    status: PASS
+    notes: 'The live-tree scan tests pass in about 2.6 s and 35 s (the git-call scan) on this laptop. The reviewer notes the source is re-stripped per match, a cleanup that is not measured as a problem.'
+  reliability:
+    status: PASS
+    notes: 'The shipped helper is unchanged since gate 3. The guard now evaluates the bound rather than matching its text; the cycle 3 fast gate on the LAN server read 9739 pass, 0 fail.'
+  maintainability:
+    status: PASS
+    notes: 'The guard is a hand-written reader of JavaScript call text and has drawn a finding on each of four cycles. The open entry is the stdio exemption, which still uses the older text-search approach the options-object reader replaced for maxBuffer.'
+
+criteria_drift:
+  reason: drift
+  base: reviewed-blob
+  changed:
+    - id: '#5'
+      kind: reworded
+      approved: true
+    - id: '#6'
+      kind: reworded
+      approved: true
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'CR-2 (cleanup, cycle 4): stripComments(src) runs on every iteration of the const scan and numericNames(src) runs once per spawn call; strip once and cache per source string.'
+      refs: ['shared/resources/tests/git-output-bounded.test.mjs']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T358-CR-8 closed or waived']

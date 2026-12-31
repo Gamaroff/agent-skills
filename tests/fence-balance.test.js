@@ -38,7 +38,7 @@ function filesInScope() {
   const out = execFileSync(
     "git",
     ["ls-files", "-z", "--", "skills/*/SKILL.md", "shared/resources/*.md"],
-    { cwd: REPO_ROOT, encoding: "utf8" },
+    { maxBuffer: 256 * 1024 * 1024, cwd: REPO_ROOT, encoding: "utf8" },
   );
   return out
     .split("\0")

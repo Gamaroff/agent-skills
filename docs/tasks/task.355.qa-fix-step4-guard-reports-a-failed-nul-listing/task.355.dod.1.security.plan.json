@@ -1,0 +1,16 @@
+[
+  {
+    "argv": [
+      "--sink",
+      "filename",
+      "--entry",
+      "fence:skills/qa-fix/SKILL.md#Step 4: Validate",
+      "--slot",
+      "{changed-paths}",
+      "--name",
+      "qa-fix Step 4 guard"
+    ],
+    "cases_file": "task.355.dod.1.security.cases.json",
+    "cases_sha256": "bab5c18fb9099bfa6c85969f0a062f36ca967b718aab34cd3940ce41cd745909"
+  }
+]

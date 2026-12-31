@@ -6,12 +6,14 @@
 // gate names it, a finding in the previous gate also named it, and the fix between them changed it.
 // Each clause has a control below that must stay silent; dropping the clause makes its control red.
 //
-// Fixtures: inline gate text for the library, and task.295's own committed gates for the CLI, so no
-// temporary directory is created (and none can leak).
+// Fixtures: inline gate text for the library, and task.295's own committed gates for the CLI. One
+// test copies the script into a temporary directory, and removes it.
 
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
@@ -115,6 +117,96 @@ test("gateFiles reads only the top_issues block", () => {
   assert.deepEqual(gateFiles(text), ["a.sh"]);
 });
 
+const flowGate = (...entries) =>
+  [
+    "gate: FAIL",
+    "top_issues:",
+    ...entries.map((e) => `  - ${e}`),
+    "waiver:",
+    "  active: false",
+    "",
+  ].join("\n");
+
+test("gateFiles reads one-line {…} entries, with --severity and openOnly applied", () => {
+  const text = flowGate(
+    "{id: 'A', severity: high, file: 'a.sh'}",
+    "{id: 'B', severity: low, file: b.sh, status: resolved}",
+    "{id: 'C', severity: HIGH, finding: 'x, file: no.sh', file: ./c.sh}",
+  );
+  assert.deepEqual(gateFiles(text), ["a.sh", "b.sh", "c.sh"]);
+  assert.deepEqual(gateFiles(text, { severity: "high" }), ["a.sh", "c.sh"]);
+  assert.deepEqual(gateFiles(text, { openOnly: true }), ["a.sh", "c.sh"]);
+  assert.deepEqual(
+    repeatSubjects({
+      current: text,
+      previous: text,
+      changed: ["a.sh"],
+      severity: "high",
+    }),
+    ["a.sh"],
+  );
+});
+
+test("gateFiles reads a one-line entry in a CRLF file, past a brace in a comment, and never from a block scalar", () => {
+  const high = "{id: 'A', severity: high, file: a.sh}";
+  const crlf = flowGate(`${high} # note`).replaceAll("\n", "\r\n");
+  assert.deepEqual(gateFiles(crlf, { severity: "high" }), ["a.sh"]);
+
+  const commented = flowGate(`${high} # status: fixed, see {cycle 1}`);
+  assert.deepEqual(gateFiles(commented, { openOnly: true }), ["a.sh"]);
+  const quoted = flowGate(
+    "{id: 'A', finding: 'it''s } # no comment', severity: high, file: a.sh}",
+  );
+  assert.deepEqual(gateFiles(quoted, { severity: "high" }), ["a.sh"]);
+
+  // A `- {…}` line inside a block scalar, and a list nested in an entry, start no entry.
+  const block = flowGate(
+    "id: 'A'\n    severity: medium\n    finding: |\n      The example row is:\n      - {severity: high, file: b.sh}\n    file: a.sh",
+  );
+  assert.deepEqual(gateFiles(block, { severity: "high" }), []);
+  assert.deepEqual(gateFiles(block), ["a.sh"]);
+  const nested = flowGate(
+    "id: 'A'\n    severity: high\n    refs:\n      - x.md\n    file: a.sh",
+  );
+  assert.deepEqual(gateFiles(nested, { severity: "high" }), ["a.sh"]);
+});
+
+test("gateFiles keeps a quoted path that holds a comma or braces", () => {
+  for (const file of ["app/{id}/route.ts", "a,b.sh"]) {
+    assert.deepEqual(gateFiles(gate({ file: `'${file}'` })), [file]);
+    assert.deepEqual(gateFiles(flowGate(`{id: 'A', file: "${file}"}`)), [file]);
+  }
+});
+
+test("gateFiles keeps an unquoted block path that holds a comma or braces", () => {
+  for (const file of ["app/{id}/route.ts", "a,b.sh"]) {
+    assert.deepEqual(gateFiles(gate({ file })), [file]);
+  }
+});
+
+test("the script runs alone in a consumer whose package is type: module", (t) => {
+  // The bundled copy lands under the consumer's package.json, which decides how a `.js` file loads.
+  const dir = mkdtempSync(path.join(tmpdir(), "repeat-subject-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(path.join(dir, "package.json"), '{"type":"module"}\n');
+  copyFileSync(SCRIPT, path.join(dir, "repeat-subject.mjs"));
+  const r = spawnSync(
+    "node",
+    [
+      path.join(dir, "repeat-subject.mjs"),
+      "--current",
+      GATE4,
+      "--previous",
+      GATE3,
+      "--changed",
+      "scripts/remote-test/run.sh",
+    ],
+    { cwd: ROOT, encoding: "utf8" },
+  );
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(JSON.parse(r.stdout).reason, "ok");
+});
+
 // ── the CLI, on task.295's real gates ───────────────────────────────────────────────────────────
 
 function cli(args) {
@@ -174,6 +266,81 @@ test("CLI --fix-commit takes the changed files from git; a bad commit is an erro
     "",
     "an unreadable input must not print a subject list",
   );
+});
+
+// ── --severity (task.381, obs #228): the QA loop's design trigger asks for two HIGH strikes ──
+
+const T348 = "docs/tasks/task.348.roadmap-tick-newest-first-change-log";
+const T348_G2 = `${T348}/task.348.gate.2.roadmap-tick-newest-first-change-log.yml`;
+const T348_G3 = `${T348}/task.348.gate.3.roadmap-tick-newest-first-change-log.yml`;
+const ENGINE_FILE = "shared/resources/roadmap-tick.js";
+
+const sevGate = (severity) =>
+  [
+    "top_issues:",
+    "  - id: 'X-1'",
+    `    severity: ${severity}`,
+    "    file: a.sh",
+    "waiver:",
+    "",
+  ].join("\n");
+
+test("--severity high: task.348 gates 2 and 3 name roadmap-tick.js twice at HIGH", () => {
+  const args = [
+    "--current",
+    T348_G3,
+    "--previous",
+    T348_G2,
+    "--changed",
+    ENGINE_FILE,
+  ];
+  for (const extra of [[], ["--severity", "high"], ["--severity", "HIGH"]]) {
+    const r = cli([...args, ...extra]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(JSON.parse(r.stdout).subjects, [ENGINE_FILE]);
+  }
+});
+
+test("--severity high: a HIGH that was MEDIUM on either gate is not two strikes; without the flag it repeats", () => {
+  for (const [current, previous] of [
+    ["high", "medium"],
+    ["medium", "high"],
+  ]) {
+    const input = {
+      current: sevGate(current),
+      previous: sevGate(previous),
+      changed: ["a.sh"],
+    };
+    assert.deepEqual(repeatSubjects({ ...input, severity: "high" }), []);
+    assert.deepEqual(repeatSubjects(input), ["a.sh"]);
+  }
+});
+
+test("control: --severity high on a file the fix did not touch stays silent", () => {
+  assert.deepEqual(
+    repeatSubjects({
+      current: sevGate("high"),
+      previous: sevGate("high"),
+      changed: ["other.sh"],
+      severity: "high",
+    }),
+    [],
+  );
+});
+
+test("--severity with any other value is a usage error", () => {
+  const r = cli([
+    "--current",
+    GATE4,
+    "--previous",
+    GATE3,
+    "--changed",
+    "a",
+    "--severity",
+    "urgent",
+  ]);
+  assert.equal(r.status, 2);
+  assert.equal(r.stdout, "");
 });
 
 test("CLI refusals: usage is exit 2, an unreadable or block-less gate is exit 1, and neither prints a list", () => {

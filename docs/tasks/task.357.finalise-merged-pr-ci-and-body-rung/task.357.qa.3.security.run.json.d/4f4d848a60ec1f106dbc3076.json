@@ -1,0 +1,33 @@
+{
+  "sink": "filename",
+  "entry": "shell-fn:shared/resources/pr-read.sh#pr_read_merge_commit_ok",
+  "name": null,
+  "call_site": null,
+  "verdict": "engages",
+  "reason": "hostile-rejected-legitimate-accepted",
+  "executed": 30,
+  "passed": 30,
+  "reproduced": 0,
+  "overblocked": 0,
+  "declined": 0,
+  "declined_cases": [],
+  "escaped": 0,
+  "observation_limits": [
+    "effects-after-accept"
+  ],
+  "shells": [
+    "bash",
+    "zsh"
+  ],
+  "interpreter": null,
+  "fake_gh": "/home/gamaroff/Development/agent-skills/tests/fixtures/fake-gh",
+  "argv": null,
+  "args": null,
+  "refusal": null,
+  "input_shape": null,
+  "slot": null,
+  "binds": null,
+  "fixture_setup": null,
+  "fixture_copy": null,
+  "ran_at": "2026-12-08T09:40:14.167Z"
+}

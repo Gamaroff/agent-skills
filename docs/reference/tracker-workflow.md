@@ -131,13 +131,16 @@ new moment.
 | Moment              | Fires when                                             | Fires from                                   | On by default |
 | ------------------- | ------------------------------------------------------ | -------------------------------------------- | ------------- |
 | `work-started`      | branch created, development begins                     | Step 1                                       | ✅            |
-| `in-review`         | pull request opened                                    | Step 4                                       | ✅            |
+| `in-review`         | pull request opened                                    | Step 4; after the loop under `openPr: late`  | ✅            |
 | `changes-requested` | a QA gate came back with issues — **once per cycle**    | Step 5b, before `/qa-fix`                    | ❌            |
 | `in-qa`             | QA review starts — **once**, not per cycle              | Step 5                                       | ❌            |
-| `ready-for-merge`   | the PR conformance review cleared, awaiting merge      | Step 5c, on APPROVE / CONCERNS               | ❌            |
+| `ready-for-merge`   | the PR conformance review cleared, awaiting merge      | Step 5c; after the PR opens under `late`     | ❌            |
 | `pr-merged`         | the PR actually landed on the base branch              | `/develop-next`, `/develop-batch` post-merge | ❌            |
 | `blocked`           | a pipeline gate failed and needs a human               | before a terminal HALT                       | ❌            |
 | `done`              | Definition of Done met, work accepted                  | Step 7 (`/finalise`)                         | ✅            |
+
+Under [`pipeline.openPr: late`](./configuration.md#opening-the-pr-late) the PR opens only after the
+review loop passes, so `in-review` and then `ready-for-merge` fire there, once the PR exists.
 
 All eight are wired. The five marked ❌ are **absent from the built-in `pipeline:` map**, so they fire
 nowhere until you name a status for them — omission is how this format spells "off". That is why the

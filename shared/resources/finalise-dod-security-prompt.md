@@ -87,14 +87,17 @@ shape: `markdown-structure` models the implementation report, so `report-lint.js
 
 **Entries disqualified from `internal`** — a sink models their input, so they are probed instead. This
 list is what `/finalise` Step 3c checks the reason's entry against; extend it when a sink is added
-for a new shape. **An entry matches a row when its file's basename and its export both equal the
-row's** — `<any-dir>/report-lint.js#lintReport`, from the source tree or a bundled copy, matches
-`report-lint.js#lintReport`; the directory never decides.
+for a new shape. **An entry matches a row when its path holds the row's file name and the text after
+`#` holds its export**, both compared on letters and digits only, without case or extension. So
+`<any-dir>/report-lint.js#lintReport`, from the source tree or a bundled copy, matches
+`report-lint.js#lintReport`, and so does any other spelling that still holds both names. A refusal
+only means the entry is probed.
 
 | Entry | Sink that fits |
 | --- | --- |
 | `report-lint.js#lintReport` | `markdown-structure` |
 | `ci-tree-equivalence.js#isDocsPath` | `git-name` |
+| `pipeline-answers.js#isRefName` | `git-ref-name` |
 
 `internal` is a recorded
 decision, not a skipped question — it exists so the task.124 shape (a Markdown validator with no sink,
@@ -158,13 +161,19 @@ down once, in [`shared/resources/security-input-corpus.md`](security-input-corpu
 machine-readable peer `shared/resources/security-input-corpus.mjs`. You do not import them yourself:
 the engine `/finalise` runs from your plan (step 3) calls `corpusFor(sink)` for the sink you name, so choosing the sink **is**
 choosing the candidates. Sinks: `url-authority` | `sql-orm` | `shell-exec` | `path` | `git-name` |
-`template-render` | `filename` | `markdown-structure` — pick by what the boundary *decides* (where a
+`git-ref-name` | `template-render` | `filename` | `markdown-structure` | `payload-key` — pick by what the boundary *decides* (where a
 connection goes, what reaches a query, what reaches a shell, what location is read or written, which
-class a repository name belongs to, what is interpolated into output, which directory entry counts,
-whether an implementation report is whole). A name passed to a filesystem call is `path`; a name only
+class a repository name belongs to, whether a value may be passed to git as a ref name, what is interpolated into output, which directory entry counts,
+whether an implementation report is whole, whether an object's key names are safe to merge). A name passed to a filesystem call is `path`; a name only
 compared against patterns, never opened or decoded (a classifier of `git diff --name-only` output), is
 `git-name`. Probed under `path`, such a classifier "reproduces" the decoding and symlink cases, which
-describe a call it never makes (task.325.dod.1).
+describe a call it never makes (task.325.dod.1). A value passed to git as a ref (`git fetch`,
+`git checkout`, a pull request base) is `git-ref-name`: probed under `git-name`, a ref guard is scored
+against repository file paths and reads as `present-but-inert` for refusing names that are valid paths
+(task.354). A control that accepts only a fixed set of values (a name table, an enum, a list of exact
+hosts) does not fit any stock corpus: keep the sink, and return its own cases inline, as
+[probe-boundary-rule.md §3.3](probe-boundary-rule.md#33-a-closed-allow-list-needs-its-own-cases)
+says.
 
 Each case carries the input, **why** it is dangerous, and **what a correct implementation does to
 it** — so the corpus says what a pass looks like, not merely what to try. Between them the cases

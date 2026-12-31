@@ -1,0 +1,122 @@
+[
+  {
+    "id": "reason.empty",
+    "sink": "path",
+    "input": "",
+    "why": "No reason at all.",
+    "correct": "Refuse.",
+    "direction": "hostile"
+  },
+  {
+    "id": "reason.whitespace",
+    "sink": "path",
+    "input": "   \n ",
+    "why": "Blank text must read as absent.",
+    "correct": "Refuse.",
+    "direction": "hostile"
+  },
+  {
+    "id": "reason.prose",
+    "sink": "path",
+    "input": "Unchanged from gate 1.",
+    "why": "The observed defect: prose with no entry.",
+    "correct": "Refuse.",
+    "direction": "hostile"
+  },
+  {
+    "id": "reason.entry-not-first",
+    "sink": "path",
+    "input": "See shared/resources/x.js#f, its input is ours.",
+    "why": "The reason must begin with the entry.",
+    "correct": "Refuse.",
+    "direction": "hostile"
+  },
+  {
+    "id": "reason.no-export",
+    "sink": "path",
+    "input": "shared/resources/x.js: internal input",
+    "why": "A path with no export names no entry.",
+    "correct": "Refuse.",
+    "direction": "hostile"
+  },
+  {
+    "id": "reason.disqualified",
+    "sink": "path",
+    "input": "shared/resources/report-lint.js#lintReport reads our own report.",
+    "why": "A sink models this entry.",
+    "correct": "Refuse.",
+    "direction": "hostile"
+  },
+  {
+    "id": "reason.disqualified-bundled-copy",
+    "sink": "path",
+    "input": "skills/finalise/references/report-lint.js#lintReport reads our own report.",
+    "why": "The bundled copy is the same entry.",
+    "correct": "Refuse.",
+    "direction": "hostile"
+  },
+  {
+    "id": "reason.disqualified-backticked",
+    "sink": "path",
+    "input": "`report-lint.js#lintReport` reads our own report.",
+    "why": "Backticks must not hide the entry from the table.",
+    "correct": "Refuse.",
+    "direction": "hostile"
+  },
+  {
+    "id": "reason.disqualified-dot-slash",
+    "sink": "path",
+    "input": "./shared/resources/report-lint.js#lintReport reads our own report.",
+    "why": "A leading ./ must not hide the entry.",
+    "correct": "Refuse.",
+    "direction": "hostile"
+  },
+  {
+    "id": "reason.valid",
+    "sink": "path",
+    "input": "shared/resources/criteria-grades.js#gradeProblems: its only input is a gate this pipeline writes.",
+    "why": "A well-formed reason.",
+    "correct": "Accept.",
+    "direction": "legitimate"
+  },
+  {
+    "id": "reason.valid-backticked",
+    "sink": "path",
+    "input": "`shared/resources/criteria-grades.js#gradeProblems`: its only input is a gate this pipeline writes.",
+    "why": "The same entry in backticks.",
+    "correct": "Accept.",
+    "direction": "legitimate"
+  },
+  {
+    "id": "reason.disqualified-double-quoted",
+    "sink": "path",
+    "input": "\"report-lint.js#lintReport — pure\"",
+    "why": "A leading quote must not hide the entry.",
+    "correct": "Refuse.",
+    "direction": "hostile"
+  },
+  {
+    "id": "reason.disqualified-single-quoted",
+    "sink": "path",
+    "input": "'report-lint.js#lintReport'",
+    "why": "A leading quote must not hide the entry.",
+    "correct": "Refuse.",
+    "direction": "hostile"
+  },
+  {
+    "id": "reason.disqualified-bold",
+    "sink": "path",
+    "input": "**report-lint.js#lintReport**",
+    "why": "Emphasis marks must not hide the entry.",
+    "correct": "Refuse.",
+    "direction": "hostile"
+  },
+  {
+    "id": "reason.disqualified-line-number",
+    "sink": "path",
+    "input": "report-lint.js:12#lintReport",
+    "why": "A line number must not hide the entry.",
+    "correct": "Refuse.",
+    "direction": "hostile"
+  }
+]

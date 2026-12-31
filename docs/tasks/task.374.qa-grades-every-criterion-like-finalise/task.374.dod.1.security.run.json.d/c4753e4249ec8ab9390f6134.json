@@ -1,0 +1,49 @@
+{
+  "sink": "path",
+  "entry": "fence:skills/finalise/SKILL.md#Step 3c: Aggregate Results",
+  "name": "finalise Step 3c internal-reason guard",
+  "call_site": null,
+  "verdict": "engages",
+  "reason": "hostile-rejected-legitimate-accepted",
+  "executed": 14,
+  "passed": 14,
+  "reproduced": 0,
+  "overblocked": 0,
+  "declined": 0,
+  "declined_cases": [],
+  "escaped": 0,
+  "observation_limits": [
+    "effects-after-accept",
+    "outside-sandbox-write"
+  ],
+  "shells": [
+    "bash",
+    "zsh"
+  ],
+  "interpreter": null,
+  "fake_gh": null,
+  "argv": null,
+  "args": null,
+  "refusal": null,
+  "input_shape": null,
+  "slot": "{story.{P}.{E}.{S} | task.{id}}",
+  "binds": [
+    {
+      "token": "{Step 0's DOD_N}",
+      "value": "1"
+    }
+  ],
+  "fixture_setup": null,
+  "fixture_copy": [
+    ".agents/skills/finalise/references/internal-boundary.js",
+    ".agents/skills/finalise/references/finalise-dod-security-prompt.md"
+  ],
+  "cases_source": {
+    "kind": "cases-file",
+    "path": "docs/tasks/task.374.qa-grades-every-criterion-like-finalise/task.374.dod.1.security.cases.3.json",
+    "sha256": "50770de4485e78d41c1f6e49ce2b5c0096e25df4c36f1825fb4b3d416032e114",
+    "count": 7
+  },
+  "reason_detail": null,
+  "ran_at": "2026-12-27T07:46:21.196Z"
+}

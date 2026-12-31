@@ -39,6 +39,8 @@ look_gitlink() {   # reads GL_PATH and GL_DEPTH; prints 1 when the gitlink must 
 }
 ```
 
+The nested listing is read NUL-delimited, through a pipe, exactly as task 315 reads the outer one (`while IFS= read -r -d '' rec`, the path taken as `${rec#*"$(printf '\t')"}`), and the path is joined to `GL_PATH` before the recursion. A newline listing here would C-quote a non-ASCII, double-quote or backslash path and `cd` could not follow it, which is task 315's defect one level down. The cap's boundary is stated once: the outer gitlink is depth 1, a clean chain of `GL_CAP` gitlinks is admitted, and a chain of `GL_CAP + 1` is refused as "could not look".
+
 The depth cap is a literal in the block (name it `GL_CAP`), so a mutant can change it. A chain deeper than the cap refuses ("could not look"), never admits. Keep the existing per-gitlink questions byte-identical to what task 315 left, so the mutants' `from` strings change only where this edit changes them.
 
 Update each mutant `from` string the edit touches, in the same edit; a `from` that no longer occurs makes its mutant stop mutating anything.

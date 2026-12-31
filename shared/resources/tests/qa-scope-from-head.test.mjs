@@ -104,6 +104,7 @@ function git(cwd, ...args) {
   return execFileSync("git", args, {
     cwd,
     encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
     env: {
       ...process.env,
       GIT_AUTHOR_NAME: "t",

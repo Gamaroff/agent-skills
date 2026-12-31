@@ -1,0 +1,281 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "85d1cc9f0e16513c1554ec0fda41376e8b51340f",
+  "dirty_paths": [
+    "docs/tasks/task.362.variable-spawn-guard-edges/task.362.implementation.1.variable-spawn-guard-edges-initial-run.md",
+    "docs/tasks/task.362.variable-spawn-guard-edges/task.362.pr-review.1.variable-spawn-guard-edges.md"
+  ],
+  "document": "docs/tasks/task.362.variable-spawn-guard-edges/task.362.variable-spawn-guard-edges.md",
+  "result": {
+    "bytes": 13406,
+    "sha256": "9431438bda6c8177d331ef95bf9448e0fcfbc1bb4eb5c4eb832ac2019fbd7c9f",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 8,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "fceead1143030082ff3564238a4ae3bdb5d18b505fcc63b7192903adf9041404",
+      "status": "PASS",
+      "description": "Interpolated template command with no bound flagged; bounded form not",
+      "code_citation": "shared/resources/tests/git-output-bounded.test.mjs:472",
+      "test_citation": "shared/resources/tests/git-output-bounded.test.mjs:1011",
+      "members": [],
+      "non_member_fail": null,
+      "note": "variableSpawnMatches (472) and templateHasInterpolation (459) match a template that holds an interpolation, and VARIABLE_SPAWN (450) no longer skips backticks. In the test at 1011, the unbounded `ls ${dir}` gives 1 (line 1015) and the same call with `maxBuffer: 1 << 28` gives 0 (1028). It runs per PR in test.yml (pull_request, no path filter) through npm test's 'shared/resources/tests/*.test.mjs' glob. It passes locally at head: 14/14. criteria-drift is clean."
+    },
+    {
+      "id": "#2",
+      "text_hash": "3d21bd6cc6673459b2b5f7d3634bfd4fce3c21ec919757919b1e7e6d29e910da",
+      "status": "PASS",
+      "description": "Second top-level object argument reads as unbounded and not exempt",
+      "code_citation": "shared/resources/tests/git-output-bounded.test.mjs:726",
+      "test_citation": "shared/resources/tests/git-output-bounded.test.mjs:1097",
+      "members": [],
+      "non_member_fail": null,
+      "note": "lastOptionValues reads only the argument Node takes as options (726-727), so a bound or `stdio: \\\"ignore\\\"` in a later object is never read. In the test, the bound in a 4th argument gives 1 (1103), the stdio exemption in a 4th argument gives 1 (1110), and the direct-call scan gives 1 (1117). The design changed in qa-fix (T362-CR-1): the code reads Node's options position instead of refusing any call with two objects. The Phase 2 calibration cases the criterion names still hold. Same per-PR lane as #1."
+    },
+    {
+      "id": "#3",
+      "text_hash": "6b6617713cb727b980bb0b17a719df1f1e35ab777876653a605268e8a6f39cfc",
+      "status": "PASS",
+      "description": "Two card-summary calls carry literal maxBuffer; live-tree scan flags nothing",
+      "code_citation": "shared/resources/tests/jira-sync-card-summary.test.mjs:945",
+      "test_citation": "shared/resources/tests/git-output-bounded.test.mjs:1202",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Lines 945 and 980 each add `maxBuffer: 64 * 1024 * 1024` to the `ls` and `find` execSync templates. The live-tree test 'every variable-command sync spawn in a tracked script is bounded, exempt or allow-listed' (1202) passes at head, and so does the direct-git live scan (396). Runs per PR in test.yml npm test."
+    },
+    {
+      "id": "#4",
+      "text_hash": "aaa9742b541e83b6687f367755b491cf44cb0aa05b4b3eb37ed31ddde21d7023",
+      "status": "FAIL",
+      "description": "Each new or replaced calibration case red when reverted, recorded",
+      "code_citation": "docs/tasks/task.362.variable-spawn-guard-edges/task.362.qa.1.variable-spawn-guard-edges.md:82",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "template: interpolation, no bound, flagged (1015)",
+          "evidence": "docs/tasks/task.362.variable-spawn-guard-edges/task.362.qa.1.variable-spawn-guard-edges.md:90",
+          "status": "PASS"
+        },
+        {
+          "member": "template: count sees the template (1021)",
+          "evidence": null,
+          "status": "FAIL"
+        },
+        {
+          "member": "template: same call with literal bound passes (1028)",
+          "evidence": null,
+          "status": "FAIL"
+        },
+        {
+          "member": "template: nested template in interpolation (1034)",
+          "evidence": null,
+          "status": "FAIL"
+        },
+        {
+          "member": "template: interpolation at the very start (1040)",
+          "evidence": null,
+          "status": "FAIL"
+        },
+        {
+          "member": "template: unterminated reads as variable (1046)",
+          "evidence": null,
+          "status": "FAIL"
+        },
+        {
+          "member": "template: no interpolation is literal (1054)",
+          "evidence": "docs/tasks/task.362.variable-spawn-guard-edges/task.362.qa.1.variable-spawn-guard-edges.md:92",
+          "status": "PASS"
+        },
+        {
+          "member": "template: escaped \\\\${ is not interpolation (1060)",
+          "evidence": "docs/tasks/task.362.variable-spawn-guard-edges/task.362.qa.1.variable-spawn-guard-edges.md:93",
+          "status": "PASS"
+        },
+        {
+          "member": "template: execSync git template left to direct-call scan (1066)",
+          "evidence": "docs/tasks/task.362.variable-spawn-guard-edges/task.362.qa.1.variable-spawn-guard-edges.md:91",
+          "status": "PASS"
+        },
+        {
+          "member": "template: direct-call scan flags it (1071)",
+          "evidence": null,
+          "status": "FAIL"
+        },
+        {
+          "member": "template: exactly one scan, spawnSync git template (1076)",
+          "evidence": "docs/tasks/task.362.variable-spawn-guard-edges/task.362.qa.2.variable-spawn-guard-edges.md:133",
+          "status": "PASS"
+        },
+        {
+          "member": "template: exactly one scan, execFileSync git template (1077)",
+          "evidence": null,
+          "status": "FAIL"
+        },
+        {
+          "member": "template: bounded spawnSync git template passes (1090)",
+          "evidence": null,
+          "status": "FAIL"
+        },
+        {
+          "member": "options: bound in ignored 4th argument (1103)",
+          "evidence": null,
+          "status": "FAIL"
+        },
+        {
+          "member": "options: stdio exemption in ignored 4th argument (1110)",
+          "evidence": "docs/tasks/task.362.variable-spawn-guard-edges/task.362.qa.1.variable-spawn-guard-edges.md:89",
+          "status": "PASS"
+        },
+        {
+          "member": "options: direct-call bound in 4th argument (1117)",
+          "evidence": null,
+          "status": "FAIL"
+        },
+        {
+          "member": "options: bound after variable options (1123)",
+          "evidence": "docs/tasks/task.362.variable-spawn-guard-edges/task.362.qa.2.variable-spawn-guard-edges.md:132",
+          "status": "PASS"
+        },
+        {
+          "member": "options: exemption after variable options (1127)",
+          "evidence": null,
+          "status": "FAIL"
+        },
+        {
+          "member": "options: exemption in a fourth argument (1131)",
+          "evidence": null,
+          "status": "FAIL"
+        },
+        {
+          "member": "options: direct-call bound after variable options (1141)",
+          "evidence": null,
+          "status": "FAIL"
+        },
+        {
+          "member": "options: direct-call execSync reads 2nd argument only (1147)",
+          "evidence": null,
+          "status": "FAIL"
+        },
+        {
+          "member": "options controls: one object bounded, args left out, object in args array, nested call, execSync 2nd arg, callback (1153-1170)",
+          "evidence": null,
+          "status": "FAIL"
+        },
+        {
+          "member": "options: direct-call control (1180)",
+          "evidence": null,
+          "status": "FAIL"
+        },
+        {
+          "member": "stdio replaced row: { stdio: \\\"ignore\\\", [\\\"stdio\\\"]: \\\"pipe\\\" } (984)",
+          "evidence": "docs/tasks/task.362.variable-spawn-guard-edges/task.362.qa.1.variable-spawn-guard-edges.md:97",
+          "status": "PASS"
+        },
+        {
+          "member": "stdio replaced row: { stdio, /* stdio: \\\"ignore\\\" */ cwd } (985)",
+          "evidence": "docs/tasks/task.362.variable-spawn-guard-edges/task.362.qa.1.variable-spawn-guard-edges.md:97",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Many members have no mutation record. Each mutation line in qa.1 (89-94) and qa.2 (132-133) names only the first assertion that went red, and later assertions in the same test never ran. Gate 2's recommendations.future says the nested-template case (1034) 'cannot fail', because any reader returns true at the first ${. M6 (qa.1:94) was run at 59593b8c4 against the `objects.length > 1` rule, which qa-fix cycle 1 replaced with the position reader. No record proves the 4th-argument bound cases (1103, 1117) against head code. Unmapped: 1021, 1028, 1034, 1040, 1046, 1071, 1077, 1090, 1103, 1117, 1127, 1131, 1141, 1147, 1153-1170 controls, 1180. The code behaves correctly. Only the per-case proof record is missing, for more than one member."
+    },
+    {
+      "id": "#5",
+      "text_hash": "406e2a9f476d67e78dcac619ab0a14599f84711698b2e69de007e08b1210211c",
+      "status": "PASS",
+      "description": "Every stdio case fails when ignoresStdio reverted to text match",
+      "code_citation": "docs/tasks/task.362.variable-spawn-guard-edges/task.362.qa.1.variable-spawn-guard-edges.md:97",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "{ stdio: \\\"ignore\\\", ...opts } (981)",
+          "evidence": "docs/tasks/task.362.variable-spawn-guard-edges/task.362.qa.1.variable-spawn-guard-edges.md:97",
+          "status": "PASS"
+        },
+        {
+          "member": "{ stdio: \\\"ignore\\\", stdio: \\\"pipe\\\" } (982)",
+          "evidence": "docs/tasks/task.362.variable-spawn-guard-edges/task.362.qa.1.variable-spawn-guard-edges.md:98",
+          "status": "PASS"
+        },
+        {
+          "member": "{ /* stdio: \\\"ignore\\\" */ cwd } (983)",
+          "evidence": "docs/tasks/task.362.variable-spawn-guard-edges/task.362.qa.1.variable-spawn-guard-edges.md:98",
+          "status": "PASS"
+        },
+        {
+          "member": "{ stdio: \\\"ignore\\\", [\\\"stdio\\\"]: \\\"pipe\\\" } (984)",
+          "evidence": "docs/tasks/task.362.variable-spawn-guard-edges/task.362.qa.1.variable-spawn-guard-edges.md:99",
+          "status": "PASS"
+        },
+        {
+          "member": "{ stdio, /* stdio: \\\"ignore\\\" */ cwd } (985)",
+          "evidence": "docs/tasks/task.362.variable-spawn-guard-edges/task.362.qa.1.variable-spawn-guard-edges.md:99",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The set is the five must-flag rows of the T358-CR-8 loop, as task section 2 item 4 and QA define it. Under M1 (ignoresStdio reverted to the text match), each was probed one at a time and each went RED (want 1, got 0), per qa.1:89 and 97-99. M1 ran at 59593b8c4. It is still valid at head because reverting ignoresStdio bypasses the lastOptionValues reader that qa-fix changed. The pre-existing stdio-array row (970) is flagged by the old text match too, so it cannot go red and is outside the set. The stdio rows qa-fix added at 1127 and 1131 have no per-case M1 record (see advisories)."
+    },
+    {
+      "id": "#6",
+      "text_hash": "29286d4c8aeaeb45f630a178043082a14d72903e5f972b6ec9d52d7b2c7ec106",
+      "status": "PASS",
+      "description": "bundle:check clean; prettier --check clean on two .mjs files",
+      "code_citation": "docs/tasks/task.362.variable-spawn-guard-edges/task.362.qa.1.variable-spawn-guard-edges.md:78",
+      "test_citation": ".github/workflows/validate.yml:128",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Both checks run per PR. validate.yml:128 runs bundle_skill.py --check on a pull_request whose paths include shared/resources/**, which this PR changes. test.yml's 'Formatting' step runs npm run format:check (= prettier --check ., package.json:61) on every pull_request, which covers both .mjs files. Re-run at head 85d1cc9f0e16: `npm run -s bundle:check` gives rc 0 ('130 skill(s) checked, 0 problems'), and `prettier --check` on both files gives rc 0 ('All matched files use Prettier code style!')."
+    },
+    {
+      "id": "#7",
+      "text_hash": "9d18beb043e9136ef70c8a592be7ae23d7d809a787fb7351af945da8d6c6f283",
+      "status": "PASS",
+      "description": "CHANGELOG [Unreleased] cites (task 362)",
+      "code_citation": "CHANGELOG.md:24",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Lines 24-33, under '### Fixed' in '## [Unreleased]' (line 5, before v0.75.1 at 428), read 'The variable-command spawn guard reads template-literal commands and only the options argument Node reads (task 362).' The entry cites the task under Unreleased. changelog-cites.test.mjs only tests changelog-cites.sh on fixtures and does not pin the real CHANGELOG. qa.2 records that changelog-cites.sh task.362 found the citation."
+    },
+    {
+      "id": "#8",
+      "text_hash": "79565b61bbc3d8b5897b4e15a31b8eace1983ef88de6bd25dc97dc46a36fe853",
+      "status": "FAIL",
+      "description": "Guard header states what it covers and what it leaves out",
+      "code_citation": "shared/resources/tests/git-output-bounded.test.mjs:33",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The header covers interpolated templates (29-31). The NOT-covered note (33-37) says the unread commands are only a literal other than git: a string literal or a template with no interpolation. Open gate-2 finding T362-CR-3, reproduced by QA, shows a backtick `git` command in the argv shape, execFileSync(`git`, [\\\"ls-files\\\"], { cwd }), is read by neither scan (V=0 G=0). The note does not name that shape, so it overstates coverage. One wrong doc line. The scan behaviour is unchanged from base."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "#5",
+      "note": "The stdio rows qa-fix added in e52f11597 have no per-case record under the M1 text-match revert: 'exemption after variable options' (git-output-bounded.test.mjs:1127) and 'exemption in a fourth argument' (1131). The old text match would accept both, so both would go red, but QA never ran that check."
+    },
+    {
+      "ac_id": "#1",
+      "note": "Open gate-2 finding T362-CR-4: a template nested inside an interpolation breaks splitTopLevel and callText, so a bounded call such as execSync(`ls ${`a,b`}`, { maxBuffer: 1 << 28 }) reads as unbounded. This is a false red that fails safe. The criterion's own calibration pair is unaffected."
+    },
+    {
+      "ac_id": "#1",
+      "note": "All nine section 9 checkboxes are still unticked (task file lines 189-206). qa.2 carries this as a low item for /finalise."
+    },
+    {
+      "ac_id": "#4",
+      "note": "Gate 2 reviewed head e52f11597. The PR head 85d1cc9f0 adds one docs-only commit ('docs(task.362): QA cycle 2 gate + report')."
+    }
+  ]
+}

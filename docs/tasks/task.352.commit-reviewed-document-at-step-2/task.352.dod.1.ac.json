@@ -1,0 +1,224 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "94cbf2fc70d80609811464f5dab5e6ef77b2ba34",
+  "dirty_paths": [
+    "docs/tasks/task.352.commit-reviewed-document-at-step-2/task.352.commit-reviewed-document-at-step-2.md",
+    "docs/tasks/task.352.commit-reviewed-document-at-step-2/task.352.implementation.1.commit-reviewed-document-at-step-2-initial-run.md",
+    "docs/tasks/task.352.commit-reviewed-document-at-step-2/task.352.pr-review.1.commit-reviewed-document-at-step-2.md"
+  ],
+  "document": "docs/tasks/task.352.commit-reviewed-document-at-step-2/task.352.commit-reviewed-document-at-step-2.md",
+  "result": {
+    "bytes": 10147,
+    "sha256": "21081fb0c6b107709207ef00ac678dd7f4c2b0ca0025b3ff1be9b5f751a64d6e",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 10,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "48f31b433bb56aeb34019ad606da15d0b94b284d7c454f21d1b5cee4f23b819b",
+      "status": "PASS",
+      "description": "Fresh clone after Step 2 then Step 3: drift check answers reviewed-blob and clean",
+      "code_citation": "shared/resources/commit-reviewed-doc.sh:148",
+      "test_citation": "shared/resources/tests/criteria-drift.test.mjs:415",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The test runs the review, stamp, engine, Step 3 edits and a Step 4 commit, pushes to a bare remote, clones it and asserts base.kind reviewed-blob (line 417). Its control at line 423 reads review-commit without the commit. shared/resources/tests/*.test.mjs is in the test:suite glob in package.json. .github/workflows/test.yml:58 runs npm test on every pull_request, so the lane is per-PR (ci:fast = format:check + npm test). criteria-drift.js, run now against base develop, answers clean with base reviewed-blob and no changed entries."
+    },
+    {
+      "id": "#2",
+      "text_hash": "4503de5c6e520de64a2ab9ba000f55e5f38ddb58c93eae08646b8d2bbde3d6b0",
+      "status": "PASS",
+      "description": "Engine returns each reason in the section 3 table and stages only doc and report",
+      "code_citation": "shared/resources/commit-reviewed-doc.sh:125",
+      "test_citation": "shared/resources/tests/commit-reviewed-doc.test.mjs:105",
+      "members": [
+        {
+          "member": "committed",
+          "evidence": "shared/resources/tests/commit-reviewed-doc.test.mjs:105",
+          "status": "PASS"
+        },
+        {
+          "member": "already-committed",
+          "evidence": "shared/resources/tests/commit-reviewed-doc.test.mjs:120",
+          "status": "PASS"
+        },
+        {
+          "member": "stale-stamp",
+          "evidence": "shared/resources/tests/commit-reviewed-doc.test.mjs:139",
+          "status": "PASS"
+        },
+        {
+          "member": "no-stamp",
+          "evidence": "shared/resources/tests/commit-reviewed-doc.test.mjs:149",
+          "status": "PASS"
+        },
+        {
+          "member": "no-report",
+          "evidence": "shared/resources/tests/commit-reviewed-doc.test.mjs:149",
+          "status": "PASS"
+        },
+        {
+          "member": "no-doc",
+          "evidence": "shared/resources/tests/commit-reviewed-doc.test.mjs:149",
+          "status": "PASS"
+        },
+        {
+          "member": "git-failed",
+          "evidence": "shared/resources/tests/commit-reviewed-doc.test.mjs:171",
+          "status": "PASS"
+        },
+        {
+          "member": "commit-failed",
+          "evidence": "shared/resources/tests/commit-reviewed-doc.test.mjs:206",
+          "status": "PASS"
+        },
+        {
+          "member": "unverified",
+          "evidence": "shared/resources/tests/commit-reviewed-doc.test.mjs:219",
+          "status": "PASS"
+        },
+        {
+          "member": "only the two paths staged (dirty, pre-staged, implementation report stay out)",
+          "evidence": "shared/resources/tests/commit-reviewed-doc.test.mjs:187",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Lane is the same per-PR npm test glob (test.yml:58, package.json test:suite 'shared/resources/tests/*.test.mjs'). The quantifier rule was applied to the reasons, each run under bash and zsh. Every member maps to a test, so none is unmapped."
+    },
+    {
+      "id": "#3",
+      "text_hash": "aa0d31fa1a1c5081948a7ad55fd4dbbedc7f6193c1befd7c0ff37b49983908ca",
+      "status": "PASS",
+      "description": "A document edited after its stamp is not committed (stale-stamp)",
+      "code_citation": "shared/resources/commit-reviewed-doc.sh:125",
+      "test_citation": "shared/resources/tests/commit-reviewed-doc.test.mjs:139",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Line 125 compares the document hash with the stamp and emits stale-stamp before anything is staged. The test runs per-PR via npm test (test.yml:58)."
+    },
+    {
+      "id": "#4",
+      "text_hash": "5bd7f91b87a014f10636006db1a3d4668441b0279260d27853ec992c358deca2",
+      "status": "PASS",
+      "description": "Step 2 call extracted from shipped doc, run in temp repo, commits (committed)",
+      "code_citation": "shared/resources/develop-pipeline-step-2-review.md:474",
+      "test_citation": "shared/resources/tests/commit-reviewed-doc.test.mjs:402",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The test extracts the fenced block from the shipped step document and runs it under bash and zsh. Companion tests at lines 446 and 459 cover placeholder refusal. Lane is per-PR npm test (test.yml:58)."
+    },
+    {
+      "id": "#5",
+      "text_hash": "931405ea5c01db0c72e693ec711019e886b3ae51088dc0ad85f080c2960b5da9",
+      "status": "PASS",
+      "description": "Performance: not applicable, no bound to meet",
+      "code_citation": "docs/tasks/task.352.commit-reviewed-document-at-step-2/task.352.commit-reviewed-document-at-step-2.md:229",
+      "test_citation": "NOT_APPLICABLE: no unit tests applicable",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The work item says explicitly, 'Performance. Not applicable: one git commit per run, no bound to meet.' That is the explicit no-tests-applicable line."
+    },
+    {
+      "id": "#6",
+      "text_hash": "eb783eb779c5ea049ef0305ea02f138b75bbf582d33745afbddd0851aff68edf",
+      "status": "PASS",
+      "description": "Every section 8 mutation turns its named test red; red run recorded in QA report",
+      "code_citation": "docs/tasks/task.352.commit-reviewed-document-at-step-2/task.352.qa.1.commit-reviewed-document-at-step-2.md:153",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "Drop the stamp comparison -> stale-stamp case red",
+          "evidence": "docs/tasks/task.352.commit-reviewed-document-at-step-2/task.352.qa.1.commit-reviewed-document-at-step-2.md:153",
+          "status": "PASS"
+        },
+        {
+          "member": "Stage directory instead of two paths -> unrelated-file and implementation-report case red",
+          "evidence": "docs/tasks/task.352.commit-reviewed-document-at-step-2/task.352.qa.1.commit-reviewed-document-at-step-2.md:154",
+          "status": "PASS"
+        },
+        {
+          "member": "Skip the commit -> fresh-clone case red",
+          "evidence": "docs/tasks/task.352.commit-reviewed-document-at-step-2/task.352.qa.1.commit-reviewed-document-at-step-2.md:155",
+          "status": "PASS"
+        },
+        {
+          "member": "Drop the post-check -> unverified case red",
+          "evidence": "docs/tasks/task.352.commit-reviewed-document-at-step-2/task.352.qa.1.commit-reviewed-document-at-step-2.md:156",
+          "status": "PASS"
+        },
+        {
+          "member": "Remove the engine call from the Step 2 document -> extracted-block test red",
+          "evidence": "docs/tasks/task.352.commit-reviewed-document-at-step-2/task.352.qa.1.commit-reviewed-document-at-step-2.md:157",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Process criterion; the units are the five mutations in section 8. I read qa.1 lines 153-157, a committed record where each line names the mutation and the test that went red. Later cycles re-proved the follow-on fixes in qa.2 lines 141-143, and qa.3 and qa.4 reference their cycle mutation proofs. That does not change the five. Every named test exists in the committed test files."
+    },
+    {
+      "id": "#7",
+      "text_hash": "eec25c04d108d94b8877edad7dfa6a2f8756ec68f7299158e921d6b8427646d3",
+      "status": "PASS",
+      "description": "validate for develop-task and develop-story, and npm run ci:fast pass",
+      "code_citation": ".github/workflows/test.yml:58",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ 94cbf2fc70d80609811464f5dab5e6ef77b2ba34 — The criterion asks that npm run ci:fast and the validate runs pass; the only evidence is the CI run on the PR head. test.yml runs format:check and npm test on every pull_request. validate.yml runs on pull_request, path-filtered. Step 6 grades it from the CI reading. qa.4 line 27 records a LAN fast-gate pass, but that is an earlier-commit local figure, not the head's CI.",
+      "ci_reading": "CI reading 1: SUCCESS @ 94cbf2fc70d80609811464f5dab5e6ef77b2ba34"
+    },
+    {
+      "id": "#8",
+      "text_hash": "ab288b5239a251dc0fa922c6347fe62f777b02dfc59f76e259b125aa7e384a94",
+      "status": "PASS",
+      "description": "npm run lint:shell passes on the new engine",
+      "code_citation": ".github/workflows/shellcheck.yml:29",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ 94cbf2fc70d80609811464f5dab5e6ef77b2ba34 — The ShellCheck workflow triggers on pull_request and is deliberately not path-filtered (shellcheck.yml header comment). Its pass state on the PR head is the evidence. No rerun-at-head record exists (none).",
+      "ci_reading": "CI reading 1: SUCCESS @ 94cbf2fc70d80609811464f5dab5e6ef77b2ba34"
+    },
+    {
+      "id": "#9",
+      "text_hash": "bf14c86c9158df810da568278da3edfe590b8164e519bde9ead35eeaf49b9e86",
+      "status": "PASS",
+      "description": "npm run bundle:check passes (bundled copies current)",
+      "code_citation": ".github/workflows/validate.yml:128",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ 94cbf2fc70d80609811464f5dab5e6ef77b2ba34 — validate.yml:128 runs bundle_skill.py --check on pull_request. The PR changes the bundled engine and step-2 copies for both develop-task and develop-story, which appear in the names list. The CI state decides.",
+      "ci_reading": "CI reading 1: SUCCESS @ 94cbf2fc70d80609811464f5dab5e6ef77b2ba34"
+    },
+    {
+      "id": "#10",
+      "text_hash": "d6d20e52c77170f9c6bafe545a5f1e8b1190a3bef7523f5c13d2fd78d66b5962",
+      "status": "PASS",
+      "description": "CHANGELOG [Unreleased] entry cites (task 352)",
+      "code_citation": "CHANGELOG.md:21",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Documentation criterion. I read CHANGELOG.md line 21, which sits under the Unreleased Fixed heading. It says 'The develop pipelines commit the reviewed document with its review report at the end of Step 2 (task 352, obs #193)', so it cites (task 352) and describes the change. The repository has changelog-reading tests (tests/qa-results-corpus.test.js, tests/release-ci-gate.test.js), but I did not identify a dedicated changelog corpus guard that pins this entry."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "#6",
+      "note": "qa.3 line 124 and qa.4 line 119 say the later mutation proofs are 'recorded in the implementation report', which is an uncommitted document at this run. This does not affect #6, because the five section 8 mutations are in committed qa.1 lines 153-157 and qa.2 lines 141-143."
+    },
+    {
+      "ac_id": "#7",
+      "note": "I graded #7, #8 and #9 as DEFERRED-CI because no rerun-at-head record exists and the evidence for these three commands is the PR's CI run. If the caller counts them as command criteria, they need the head run, not the qa.4 LAN figure (9569 passed, 0 failed, 3 skipped)."
+    }
+  ]
+}

@@ -726,10 +726,7 @@ test("task.131: boundary: internal renders as an explicit skip, and without inte
       "the unverified branch, or worse the zero-guard, which is the task.124 FAIL it exists to replace",
   );
   assert.ok(
-    has(
-      skill(),
-      "{if security_result.internal_reason is absent, whitespace-only, does not begin with a path#export entry, or names an entry the prompt disqualifies:}",
-    ),
+    has(skill(), "{if Step 3c's internal-boundary.js check did not exit 0:}"),
     "skills/finalise/SKILL.md: an `internal` with no reason must render as a FAIL, not as a skip",
   );
   assert.ok(has(skill(), "Internal artefact recorded without a valid reason"));
@@ -762,6 +759,12 @@ test("task.131: boundary: internal renders as an explicit skip, and without inte
     has(skill(), "begins with the entry as `path#export`"),
     "skills/finalise/SKILL.md Step 3c: an internal whose reason names no entry must force FAIL",
   );
+  // task.374: the three conditions are run by one engine, shared with the QA
+  // read-back, not judged by eye.
+  assert.ok(
+    has(skill(), "internal-boundary.js check"),
+    "skills/finalise/SKILL.md Step 3c: the override must run internal-boundary.js",
+  );
   assert.ok(
     has(skill(), "Entries disqualified from `internal`"),
     "skills/finalise/SKILL.md Step 3c: the override must check the reason's entry against the disqualified table",
@@ -774,27 +777,25 @@ test("task.131: boundary: internal renders as an explicit skip, and without inte
     ),
     `${PROMPT}: lintReport must be listed as disqualified from internal — a sink models it`,
   );
-  // BUG-7: an entry matches a row on basename + export, stated in both places.
+  // BUG-7: how an entry matches a row is stated in both places.
   assert.ok(
     has(
       source(),
-      "matches a row when its file's basename and its export both equal the row's",
+      "matches a row when its path holds the row's file name and the text after",
     ),
     `${PROMPT}: the disqualified-entries table states no matching rule — a full path would not match a basename row`,
   );
-  assert.ok(has(skill(), "matched on file basename plus export"));
+  assert.ok(has(skill(), "matched when the path holds a listed file's name"));
   // QA-6: the prompt asks for the FAIL check on every shape Step 3c forces.
   assert.ok(
     has(source(), "the same three shapes `/finalise` Step 3c forces to FAIL"),
   );
   // QA-4: Step 3c and the Step 3d render must agree on an empty reason.
   assert.ok(has(skill(), "not whitespace-only"));
-  assert.ok(
-    has(
-      skill(),
-      "is absent, whitespace-only, does not begin with a path#export entry",
-    ),
-  );
+  // The render follows the check's exit status, and an absent reason reaches the
+  // check as an empty file, so the two cannot disagree (task.374).
+  assert.ok(has(skill(), "(an empty file when it is absent)"));
+  assert.ok(has(skill(), "Step 6 renders by this exit status"));
   assert.ok(
     has(skill(), "forces `SEC_OVERALL = FAIL`"),
     "skills/finalise/SKILL.md Step 3c: a reason-less internal must force SEC_OVERALL — Step 6 decides " +

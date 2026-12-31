@@ -1,0 +1,202 @@
+{
+  "schema": 1,
+  "dod_n": 2,
+  "head": "44440cdf15b8e853ec42109880f014e3402b36ab",
+  "dirty_paths": [
+    "docs/tasks/task.347.task-326-waived-residual/task.347.pr-review.1.task-326-waived-residual.md",
+    "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md"
+  ],
+  "document": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md",
+  "result": {
+    "bytes": 4954,
+    "sha256": "46f876e0a52a6d6703ba39d8b182b679a752abe6a97fc381243a27b85f274421",
+    "verified": true
+  },
+  "scope": {
+    "mode": "scoped",
+    "reason": "prior-record",
+    "rejudged": 1,
+    "carried": 8
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "16540998b5dcf9c26c5b7e6222fa6333352cbcd22e53400254e4d6298d8276eb",
+      "status": "PASS",
+      "description": "Every failing T326-CR-701 table row refused (UsageError, exit 2), for --- and ...",
+      "code_citation": "shared/resources/ci-tree-equivalence.js:538",
+      "test_citation": "shared/resources/tests/push-policy.test.mjs:2003",
+      "members": [
+        {
+          "member": "--- {pipeline: …} alone, parsePipelineConfig",
+          "evidence": "shared/resources/tests/push-policy.test.mjs:2005",
+          "status": "PASS"
+        },
+        {
+          "member": "... {pipeline: …} alone, parsePipelineConfig",
+          "evidence": "shared/resources/tests/push-policy.test.mjs:2007",
+          "status": "PASS"
+        },
+        {
+          "member": "--- {pipeline: …} + other: 1, parsePipelineConfig",
+          "evidence": "shared/resources/tests/push-policy.test.mjs:2006",
+          "status": "PASS"
+        },
+        {
+          "member": "... {pipeline: …} + other: 1, parsePipelineConfig (table row 5)",
+          "evidence": "shared/resources/tests/push-policy.test.mjs:2008",
+          "status": "PASS"
+        },
+        {
+          "member": "--- {ci: …} + other: 1, parseConfig",
+          "evidence": "shared/resources/tests/ci-tree-equivalence.test.mjs:3977",
+          "status": "PASS"
+        },
+        {
+          "member": "... {ci: …} + other: 1, parseConfig",
+          "evidence": "shared/resources/tests/ci-tree-equivalence.test.mjs:3978",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "RE_MARKER_WITH_CONTENT (:504) throws UsageError at :538-541. The CLI maps UsageError to exit 2 at ci-tree-equivalence.js:1512-1514. Tests at ci-tree-equivalence.test.mjs:3968 and push-policy.test.mjs:2003 assert /document marker/ for every failing row on both markers. The finalise path is also covered at finalise-rerun-at-head.test.mjs:916. All tests run per-PR: test.yml runs on pull_request, and npm test includes shared/resources/tests/*.test.mjs. No member is unmapped."
+    },
+    {
+      "id": "#2",
+      "text_hash": "0884f1fda2bc6fedd7be59b478b4396b4dd0bf279090f7db7747967f916d8768",
+      "status": "PASS",
+      "description": "Bare ---, bare ..., and --- # comment before block mapping read as today",
+      "code_citation": "shared/resources/ci-tree-equivalence.js:527",
+      "test_citation": "shared/resources/tests/ci-tree-equivalence.test.mjs:3983",
+      "members": [
+        {
+          "member": "bare ---",
+          "evidence": "shared/resources/tests/ci-tree-equivalence.test.mjs:3985; shared/resources/tests/push-policy.test.mjs:2014",
+          "status": "PASS"
+        },
+        {
+          "member": "bare ...",
+          "evidence": "shared/resources/tests/ci-tree-equivalence.test.mjs:3989; shared/resources/tests/push-policy.test.mjs:2018",
+          "status": "PASS"
+        },
+        {
+          "member": "--- # comment",
+          "evidence": "shared/resources/tests/ci-tree-equivalence.test.mjs:3986-3987; shared/resources/tests/push-policy.test.mjs:2015-2016",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "significantLines drops a bare marker, and a marker followed by a comment, before the rule runs. The control loops assert enabled:false or eager on both paths. finalise-rerun-at-head.test.mjs:927-938 adds finalise-path controls. qa.1:98 records the controls reading as configured on develop db55d1657 too, so they are read as today. The bare ... controls put the marker after the mapping, which is the only legal place for it in a single document."
+    },
+    {
+      "id": "#3",
+      "text_hash": "a14cac06848f5d3c423cdbbc3d5ae65a635e6af44f2385bef1b56c268198303f",
+      "status": "PASS",
+      "description": "1. <!-- c finding fixed, or closed with decision and re-run probe table",
+      "code_citation": "docs/tasks/task.347.task-326-waived-residual/task.347.qa.1.task-326-waived-residual.md:56",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "qa.1:56-69 records the probe table re-run at 952492faa, including a control with no comment. qa.1:71 records the decision: none-named is wrong, the cause is RE_NUMBERED (criteria-section.js:28), and the fix is not local, so it was filed as bug.24, which exists in the diff. The criterion asks for exactly that closing record in the QA report."
+    },
+    {
+      "id": "#4",
+      "text_hash": "0f667512e4eb11df737d304608c157f0f91574e21c93e04301c0d5b45c62a2ab",
+      "status": "PASS",
+      "description": "Every new test red before its change; red runs recorded in QA report",
+      "code_citation": "docs/tasks/task.347.task-326-waived-residual/task.347.qa.1.task-326-waived-residual.md:91",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "ci-tree-equivalence.test.mjs:3968 T326-CR-701",
+          "evidence": "task.347.qa.1.task-326-waived-residual.md:93-100",
+          "status": "PASS"
+        },
+        {
+          "member": "push-policy.test.mjs:2003 T326-CR-701",
+          "evidence": "task.347.qa.1.task-326-waived-residual.md:93 (failed with 'Missing expected exception' on --- {pipeline: …})",
+          "status": "PASS"
+        },
+        {
+          "member": "finalise-rerun-at-head.test.mjs:916 T347-CR-101",
+          "evidence": "task.347.qa.2.task-326-waived-residual.md:24 (rule disabled → that test red); qa.1:133 (develop read the input as [])",
+          "status": "PASS"
+        },
+        {
+          "member": "ci-tree-equivalence.test.mjs:3995 T347-CR-201",
+          "evidence": "task.347.qa.4.task-326-waived-residual.md:67-75 (red on the cycle-1 engine, exit 1, failure output quoted)",
+          "status": "PASS"
+        },
+        {
+          "member": "push-policy.test.mjs:2029 T347-CR-201",
+          "evidence": "task.347.qa.4.task-326-waived-residual.md:67-75",
+          "status": "PASS"
+        },
+        {
+          "member": "T347-CR-301/302 rows added to the CR-201 tests",
+          "evidence": "task.347.qa.4.task-326-waived-residual.md:24-25 (token grammar restored → 3 tests red; in-loop skip restored → red)",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The units are the five new test() blocks in the diff plus the CR-301/302 rows added to them. Each has a committed record of a red run against the engine before its change. The CR-101 test was added after the rule existed, so its red-before record is the run with the rule disabled (qa.2:24). No member is unmapped."
+    },
+    {
+      "id": "#5",
+      "text_hash": "cd8cd84c44457e8d59a39cee144280abc63539b4cb8870383b64ea44c2c801c8",
+      "status": "PASS",
+      "description": "Reverting the new pattern turns a named test red",
+      "code_citation": "docs/tasks/task.347.task-326-waived-residual/task.347.qa.1.task-326-waived-residual.md:105",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "qa.1:105 records the mutation: with RE_MARKER_WITH_CONTENT disabled in writtenKeys, both named T326-CR-701 tests went red. qa.2:24 adds the finalise test going red under the same mutation. qa.4:24-25 records reverting the cycle-3 pattern (allow-list → token grammar) turning 3 tests red."
+    },
+    {
+      "id": "#6",
+      "text_hash": "b7bebe77f25cfbb158e88a3f0e49cf5038f7a8cf760d0ee864c102f5b62cbbe8",
+      "status": "PASS",
+      "description": "npm test passes under CI=true; npm run bundle leaves no diff",
+      "code_citation": ".github/workflows/test.yml:1",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ 44440cdf15b8e853ec42109880f014e3402b36ab — CI-state criterion: all of its evidence is the PR's CI run, so it is not graded here. test.yml runs on pull_request (:3-4), and its 'npm test' step is at :58 (CI=true is set on Actions). validate.yml's 'bundle_skill.py --check' at :128 is the bundle-no-diff check. Step 0b re-run record: none. The prior run's FAIL came from CI reading 1: FAILURE @ 772cc44180a3. The only commits since are 105dc264d and 44440cdf1, both docs-only. 44440cdf1 backticks yaml@2.9.0 in task.347.qa.3 so markdown-link-check stops reading it as a mailto (the Status 400 failure). /finalise Step 6 must grade this from a CI reading at 44440cdf1. criteria-drift.js: reason clean, changed [], exit 0.",
+      "ci_reading": "CI reading 1: SUCCESS @ 44440cdf15b8e853ec42109880f014e3402b36ab"
+    },
+    {
+      "id": "#7",
+      "text_hash": "2043d8669b1cd59f6f573a5e2b0f249379f65b2bf629f9e2d81c613fa2181f37",
+      "status": "PASS",
+      "description": "Corpus comparison with develop shows no changed answer, recorded in QA report",
+      "code_citation": "docs/tasks/task.347.task-326-waived-residual/task.347.qa.4.task-326-waived-residual.md:77",
+      "test_citation": "NOT_APPLICABLE: measured criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Bound: 0 changed answers. Measured: 1374 tracked YAML files through parseConfig and parsePipelineConfig with develop's engine (db55d1657) and the head's engine, 0 changed, at 56549f2d6. Command: cycle 1's corpus347.cjs, with the engine and corpus roots passed separately. The commit after 56549f2d6 (772cc4418) changes only qa.4 and adds no YAML. This is not a wall-clock bound. The cycle-1 figure was 1370 files, 0 changed (qa.1:85,185)."
+    },
+    {
+      "id": "#8",
+      "text_hash": "971781c15c412653fd184d0e566024cf84f87e03baef5c6cba8df07ae4fb2f1e",
+      "status": "PASS",
+      "description": "CHANGELOG [Unreleased] cites task 347, names refused spelling and migration",
+      "code_citation": "CHANGELOG.md:45",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "CHANGELOG.md:45-58 is a Breaking (narrow) entry citing (task 347). It names the refused spelling `--- {pipeline: {pushRecordCommits: eager}}` followed by `other: 1`. At :53 it gives the migration: put the content on its own lines under a bare ---."
+    },
+    {
+      "id": "#9",
+      "text_hash": "cf5b542648b8d33fc8f0109d1d7fd18ffe1a3dc3c33d962a01a53611dfeec077",
+      "status": "PASS",
+      "description": "configuration.md lists document-marker row with content among refused rows",
+      "code_citation": "docs/reference/configuration.md:473",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The refused-rows paragraph at configuration.md:473 says that a document marker carrying content on its row (`--- {pipeline: …}`, `... x`) is refused on the ci, pipeline and finalise reads, alongside the other non-plain top-level rows."
+    }
+  ],
+  "advisories": []
+}

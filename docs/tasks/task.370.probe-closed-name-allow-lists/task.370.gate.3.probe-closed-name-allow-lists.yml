@@ -1,0 +1,84 @@
+schema: 2
+task: 'task.370.probe-closed-name-allow-lists'
+task_title: 'Probe closed name allow-lists with their own cases'
+gate: PASS
+status_reason: 'T370-CR-2 and T370-CR-3 are fixed (CR-2 mutation-proven). The scoped cycle-3 review found two low findings, both confirmed: a symlinked repo root makes an in-repo cases file record an absolute path, and §3.3 does not say that executed counts (case, shell) runs. No high or medium findings.'
+reviewer: 'QA Engineer'
+head: '47afdeaa6eff6f86a96a14602a6f9f0a6626c2da'
+updated: '2026-12-14T22:10:24Z'
+
+top_issues:
+  - id: 'T370-CR-4'
+    severity: low
+    file: 'shared/resources/security-probe.mjs'
+    finding: 'platform-variance: casesSourceFor compares resolve(casesFile), which is built on the physical cwd, with resolve(repoRoot), which may be a symlinked path, so the text-only isWithin check fails and an in-repo cases file is recorded with an absolute path (origin: code-review, reproduced by QA; control: a physical root gives t/x.json). The skills pass $(git rev-parse --show-toplevel), which is physical, so the shipped call sites are not affected (location unverified: shared/resources/security-probe.mjs:5126).'
+    suggested_action: 'Compare realpaths of the root and the file (falling back to resolve when realpath fails) before the isWithin check, and add a test with a symlinked root.'
+    suggested_owner: dev
+    status: closed
+    resolution: 'carried to recommendations.future (route 2b)'
+  - id: 'T370-CR-5'
+    severity: low
+    file: 'shared/resources/probe-boundary-rule.md'
+    finding: '§3.3 says the control''s executed and declined "say how many of them ran", but for a shell form executed counts (case, shell) runs: the agent-names run held 46 cases and executed 92 (bash and zsh). Comparing it with count misreads coverage (origin: code-review, confirmed by that measurement).'
+    suggested_action: 'Say that executed counts (case, shell) runs, which is count times the shells for a shell form, and that declined lists the cases that did not run.'
+    suggested_owner: dev
+    status: closed
+    resolution: 'carried to recommendations.future (route 2b)'
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 7
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [1, 2]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary_signals: ["never"]
+    boundary_reason: 'The one signal is "never" in SC4 ("never under .claude/state/"), which is a rule about where QA writes a file, not an input gate. casesSourceFor and withCasesSource describe a run and pick a message; neither prevents an action.'
+    notes: 'boundary: false. Candidates named: casesSourceFor (a recorder) and withCasesSource (chooses message text).'
+  performance:
+    status: PASS
+    notes: 'Not applicable: the task sets no performance bound.'
+  reliability:
+    status: PASS
+    notes: 'Legacy records still load. Verdict, reason and controlKey are unchanged.'
+  maintainability:
+    status: PASS
+    notes: 'Rule stated once. Bundle in sync.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - id: 'T370-CR-4'
+      action: 'Symlinked repo root: casesSourceFor records an in-repo cases file as absolute when repoRoot is a symlinked path (shipped call sites pass a physical root).'
+      suggested_action: 'Compare realpaths of the root and the file (falling back to resolve when realpath fails) before the isWithin check, and add a test with a symlinked root.'
+      refs: ['shared/resources/security-probe.mjs']
+      carried_from: 'top_issues (route 2b, cycle 3)'
+    - id: 'T370-CR-5'
+      action: '§3.3 does not say that a control''s executed counts (case, shell) runs, so comparing it with cases_source.count misreads coverage for a shell form.'
+      suggested_action: 'Say that executed counts (case, shell) runs, which is count times the shells for a shell form, and that declined lists the cases that did not run.'
+      refs: ['shared/resources/probe-boundary-rule.md']
+      carried_from: 'top_issues (route 2b, cycle 3)'
+    - action: 'Advisory cleanup (cycle-3 CR-3): test comments near "A file outside the repository root keeps the path it was given" still describe the pre-cycle-2 behaviour; reword them to say an outside path is recorded resolved and absolute.'
+      refs: ['shared/resources/tests/security-probe.test.mjs']
+      remedy: unverified
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []

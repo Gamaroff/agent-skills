@@ -1,0 +1,177 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "68c9d721f0039b727fb58e162e407b5c2571cca5",
+  "dirty_paths": [
+    "docs/tasks/task.359.finalise-bug-stages-registry-row/task.359.finalise-bug-stages-registry-row.md",
+    "docs/tasks/task.359.finalise-bug-stages-registry-row/task.359.implementation.1.finalise-bug-stages-registry-row-initial-run.md",
+    "docs/tasks/task.359.finalise-bug-stages-registry-row/task.359.pr-review.1.finalise-bug-stages-registry-row.md"
+  ],
+  "document": "docs/tasks/task.359.finalise-bug-stages-registry-row/task.359.finalise-bug-stages-registry-row.md",
+  "result": {
+    "bytes": 10355,
+    "sha256": "39d4fccc393da5277a02047a44cdd068f7dc6f67261148a0d86a1c21fd6394c5",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 12,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "c09ca7b2bfa06991694f16303982186b5762edda414cb4f159cbb952d16a8346",
+      "status": "PASS",
+      "description": "General bug row behind HEAD: 6a commit row equals bug file status",
+      "code_citation": "skills/finalise/SKILL.md:2146",
+      "test_citation": "shared/resources/tests/finalise-6a-registry-staging.test.mjs:485",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The 7.4 block (registry-tick.js --bug-status --stage, SKILL.md:2140-2148) is sliced and run in a scratch repo in bash and zsh, followed by the real 6a block. The test asserts HEAD row 90 reads ready-for-qa while committed was reopened (:495-499). A second shape (in-progress behind, :529) is also covered. Lane: shared/resources/tests/*.test.mjs is in npm test (package.json:27), which test.yml:58 runs on every pull_request with no paths filter."
+    },
+    {
+      "id": "#2",
+      "text_hash": "d08052e10b7e55724e3a145a24fc88808c335e8551b6e441ee39ee0fd841a736",
+      "status": "PASS",
+      "description": "Parallel uncommitted registry row excluded from the acceptance commit",
+      "code_citation": "skills/finalise/SKILL.md:2146",
+      "test_citation": "shared/resources/tests/finalise-6a-registry-staging.test.mjs:505",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The main bug case asserts that row 91 and the **93** counter bump are absent from HEAD but still in the working file (:505-519). The engine stages only this bug's row. Same per-PR lane as #1 (test.yml:58)."
+    },
+    {
+      "id": "#3",
+      "text_hash": "c20086cc068363181d913ce85d8dc6ad0e64b9ec43f476ec3f1748dbac6a5aa7",
+      "status": "PASS",
+      "description": "Story/task bug answers not-a-general-bug; no registry change committed",
+      "code_citation": "skills/finalise/SKILL.md:2159",
+      "test_citation": "shared/resources/tests/finalise-6a-registry-staging.test.mjs:570",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The task.67.bug.3 control asserts payload reason not-a-general-bug / stageReason not-attempted (:585-586), HEAD bug-registry unchanged (:589), and a subject with no registry suffix (:590-593). Runs per PR via npm test."
+    },
+    {
+      "id": "#4",
+      "text_hash": "76897de7730cc0c37f78a4d1df38640f58c4ecc268fb1a660b377d8279722c18",
+      "status": "PASS",
+      "description": "Finalise never writes closed; ready-for-qa file stages ready-for-qa",
+      "code_citation": "skills/finalise/SKILL.md:2141",
+      "test_citation": "shared/resources/tests/finalise-6a-registry-staging.test.mjs:500",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The 7.4 block comment (:2141-2145) says the engine copies the status the file already has, and develop-bug Step 7 Part B owns closed. The test asserts the HEAD row reads ready-for-qa and does not match /closed/ (:495-504)."
+    },
+    {
+      "id": "#5",
+      "text_hash": "7b6dddbd3daaf7ef298e1d32d7e0e66c6bb4f04e039e13432a26273c2a12ce16",
+      "status": "PASS",
+      "description": "Bug acceptance subject reads '; registry mirrored', never '; 5c review carried'",
+      "code_citation": "skills/finalise/SKILL.md:2368",
+      "test_citation": "shared/resources/tests/finalise-6a-registry-staging.test.mjs:520",
+      "members": [],
+      "non_member_fail": null,
+      "note": "REG_SUFFIX (:2368) and EXPECTED (:2374) name BUG_REG, which is set only for DOC_KIND=bug with a bug.N stem (:2359-2365). The test asserts the exact subject 'docs(bug.90): DoD verified — finalise --bug; registry mirrored' (:520-523). The EXPECTED mutation control (:783) goes to '5c review carried' with the bug registry removed from EXPECTED."
+    },
+    {
+      "id": "#6",
+      "text_hash": "f6a86dd4f53c835cd340fe129135fd4f72f87a7cda92c0478d1e89af9d0b95d1",
+      "status": "PASS",
+      "description": "Task run unchanged: new call not-a-general-bug; subject 'registry ticked'",
+      "code_citation": "skills/finalise/SKILL.md:2367",
+      "test_citation": "shared/resources/tests/finalise-6a-registry-staging.test.mjs:599",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The task-run case runs the 7.4 block (payload reason not-a-general-bug, :605), then 6a, and asserts the subject ends '; registry ticked' (:608). The existing task cases (:192, :234, :254, :278, :317) are unchanged and assert the same suffix (:223-226). Runs per PR."
+    },
+    {
+      "id": "#7",
+      "text_hash": "60fe56fed1b39d7d630c33b31c9f885207b1d15810cae8f753b2db920fa772e4",
+      "status": "PASS",
+      "description": "Step 7.4 holds exactly one offline --bug-status invocation",
+      "code_citation": "skills/finalise/SKILL.md:2146",
+      "test_citation": "shared/resources/tests/finalise-6a-registry-staging.test.mjs:444",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The test slices the 7.4 block, strips comments, counts registry-tick.js --bug-status --stage matches (expects 1), and asserts no if/DOC_KIND guard (:444-453). Offline: the executed cases run the engine in a scratch repo with only PATH/HOME/DIR/DOC in env. QA report 1 records that the engine runs only git ls-files/show/hash-object/update-index (task.359.qa.1:72). The criterion states no numeric bound, so it takes the behaviour path."
+    },
+    {
+      "id": "#8",
+      "text_hash": "a9b2c3cfdac8a28d4918be8341707619ef7d145226c78bc268301ec06a50aed8",
+      "status": "PASS",
+      "description": "finalise-bug-mode.test.mjs green with 'registry-tick': 'run' unchanged",
+      "code_citation": "skills/finalise/SKILL.md:111",
+      "test_citation": "evals/shared/tests/finalise-bug-mode.test.mjs:148",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The skip-table row keeps the verb 'run' (SKILL.md:111). The test pins '\\\"registry-tick\\\": \\\"run\\\"' at :148, and the file is not in the diff (git diff base..head is empty for it). evals/shared/tests/*.test.mjs is in npm test (package.json:27), which runs per PR (test.yml:58). Green is recorded in gate 5 / QA report 5 (six suites 314/314; fast gate 9732, 0 fail). Not re-run by this agent (read-only)."
+    },
+    {
+      "id": "#9",
+      "text_hash": "7fea84e984e57a8d23da246846f5def36cbfbd21bb6b4f29d1e06c03a7ca4e1b",
+      "status": "PASS",
+      "description": "No 'git add docs/bugs/bug-registry.md' in the 6a block",
+      "code_citation": "skills/finalise/SKILL.md:2368",
+      "test_citation": "shared/resources/tests/finalise-6a-registry-staging.test.mjs:455",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The test sits beside the task-registry assertion (:254). It slices 6a for bug.90/bug, strips comments, and asserts no /git add[^\\\\n]*bug-registry\\\\.md/. :464 also guards that no 7.4 action routes to a hand git add. The 6a block references the bug registry only through git diff --cached (:2368, :2374)."
+    },
+    {
+      "id": "#10",
+      "text_hash": "a35a2693877634f505742d3b2ba76f5eb687008276042f3c554326764ffb9cf4",
+      "status": "PASS",
+      "description": "bundle:check clean; mutation proof recorded in QA report",
+      "code_citation": "docs/tasks/task.359.finalise-bug-stages-registry-row/task.359.qa.1.finalise-bug-stages-registry-row.md:160",
+      "test_citation": ".github/workflows/validate.yml:128",
+      "members": [
+        {
+          "member": "bundle:check clean",
+          "evidence": ".github/workflows/validate.yml:128",
+          "status": "PASS"
+        },
+        {
+          "member": "mutation proof recorded in QA report",
+          "evidence": "docs/tasks/task.359.finalise-bug-stages-registry-row/task.359.qa.1.finalise-bug-stages-registry-row.md:160",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Bundle half: validate.yml runs 'bundle_skill.py --check' on pull_request for skills/** and shared/resources/**, and this PR touches both, so it runs per PR. QA report 1:77 records '129 skills, 0 problems'. This agent ran 'python3 skills/create-skill/scripts/bundle_skill.py --check' at head 68c9d721: exit 0. Process half: QA report 1:160 records the revert (bug registry removed from 6a EXPECTED) and the tests that went red (the bash and zsh bug-mode main case). Later proofs are also recorded: qa.2:160 (BUG_REG unconditional, 4 red), qa.3:25 (M4), qa.4:25 (M5, 2 red), qa.5:25 (M6, 2 red). The Phase 3 '7.4 block removed' mutation is also held by a committed executed control (finalise-6a-registry-staging.test.mjs:772)."
+    },
+    {
+      "id": "#11",
+      "text_hash": "b8b9905520fbd1f0acc7965c5294247f0f0bba0d8fbcc9970aeace32f3d6e78b",
+      "status": "PASS",
+      "description": "CHANGELOG [Unreleased] cites (task 359)",
+      "code_citation": "CHANGELOG.md:9",
+      "test_citation": "evals/shared/tests/changelog-entry-drift.test.mjs:1",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Documentation criterion. CHANGELOG.md:9 sits under '## [Unreleased]' (:5) / '### Fixed'. It reads '**`/finalise --bug` commits a general bug's registry row with its report (task 359).**', which cites the task. The corpus guard changelog-entry-drift.test.mjs runs in npm test, but it only requires citations for accepted tasks merged since the last tag, so it guards this entry post-merge. QA report 1:78 records changelog-cites.sh task.359 → cites (task 359)."
+    },
+    {
+      "id": "#12",
+      "text_hash": "47c28667bd55f0ef1c53e35c2d9c70b5f1acd5e60eaf9f8f4bdf9e815f9e83b5",
+      "status": "PASS",
+      "description": "7.4 marker and 6a note describe new behaviour; no 'no-op' prose",
+      "code_citation": "skills/finalise/SKILL.md:2177",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Documentation criterion. The 7.4 bug-mode marker (:2177-2180) says both calls run unconditionally and --bug-status --stage stages a general bug's row at the file's status, with develop-bug Part B keeping closed. The 6a bug-mode note (:2427-2438) says 7.4 staged the row and the subject ends '; registry mirrored'. The old 'The registry check is a no-op because the tick…' line is removed in the diff. grep for 'registry check is a no-op' and 'written by develop-bug Part B3, not here' over skills/finalise and shared/resources finds nothing. finalise-bug-mode.test.mjs pins that markers match skip-table verbs."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "#12",
+      "note": "Gate 5 recommendations.future (cycle-5 CR-1): the 7.4 not-a-lifecycle-status row (SKILL.md:2162) says the Document-kind block 'warns' the path is unsupported, but the block prints a hint and continues in task mode (SKILL.md:76). This is a low wording point and does not contradict the criterion."
+    },
+    {
+      "ac_id": "#1",
+      "note": "PR review 1 (CONCERNS) noted that every section 9 Success Criteria checkbox is unticked (task file :273-290) while all phases are ticked and gate 5 is PASS. The checkboxes are claims, not evidence, and do not affect these verdicts, but the document still reads as unmet."
+    }
+  ]
+}

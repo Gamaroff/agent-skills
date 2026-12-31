@@ -56,6 +56,18 @@ gh pr create --base develop
 
 Full model: [`docs/contributing/releases.md`](./docs/contributing/releases.md#branch-flow).
 
+### One CI run per change: open the PR last
+
+**Open the PR once, when the change is finished.** A push to a branch with no open PR starts no CI. Every push to an open PR starts all of it, and the test job alone takes about 13 minutes.
+
+1. Fix, review and fix again on the branch, with no PR open. To show someone the work early, send them the branch.
+2. Merge the latest `develop`, then run the gates in [the next section](#before-you-open-a-pr) on the merged result. Run the whole lanes, not a hand-picked list of test files.
+3. Open the PR and merge it when it is green. If CI finds something, fix it, repeat step 2, and push once.
+
+Put closing records (a status change, a DoD file) in the last commit before you open the PR where you can. A PR that changes only `docs/` and `CHANGELOG.md`, or a push that adds only those to a green PR, runs the tests that read them (`npm run test:docs`) in place of the full suite. Any other file, every `SKILL.md` included, gets the full suite.
+
+The `/develop-*` pipelines open the PR at Step 4 and review after it. Before Step 4, run `/review-code develop...HEAD`, fix what it finds, and do step 2.
+
 ### Before you open a PR
 
 Run the gates locally — CI runs the same ones and rejects regressions. See [`docs/contributing/evals/README.md`](./docs/contributing/evals/README.md) for the full reference. One command runs every lane CI runs:

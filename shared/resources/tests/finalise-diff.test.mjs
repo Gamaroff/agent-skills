@@ -97,6 +97,55 @@ function reader(shell, work, { pr = 7, bin, env = {}, out }) {
   });
 }
 
+// task 351: a Bitbucket remote answered by a stub `curl` with `pr` (the PR's JSON), and a `gh` that
+// records any call — a Bitbucket run must make none. Returns { bin, ghLog, env }.
+function bitbucketStub(dir, work, origin, pr) {
+  git(work, "remote", "set-url", "origin", "git@bitbucket.org:acme/wallet.git");
+  git(
+    work,
+    "config",
+    `url.${origin}.insteadOf`,
+    "git@bitbucket.org:acme/wallet.git",
+  );
+  const body = path.join(dir, "bb.json");
+  fs.writeFileSync(body, JSON.stringify(pr));
+  const bin = path.join(dir, "bbbin");
+  fs.mkdirSync(bin, { recursive: true });
+  const ghLog = path.join(dir, "gh.log");
+  fs.writeFileSync(
+    path.join(bin, "curl"),
+    `#!/bin/sh\nout=""\nwhile [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift 2 ;; *) shift ;; esac; done\n[ -n "$out" ] && cat "${body}" > "$out"\nprintf 200\n`,
+    { mode: 0o755 },
+  );
+  fs.writeFileSync(
+    path.join(bin, "gh"),
+    `#!/bin/sh\necho "gh $*" >> "${ghLog}"\nexit 9\n`,
+    {
+      mode: 0o755,
+    },
+  );
+  return {
+    bin,
+    ghLog,
+    env: {
+      SKILLS_CONFIG_FILE: pinVcs(dir, "bitbucket"),
+      BITBUCKET_ACCESS_TOKEN: "t",
+    },
+  };
+}
+
+/** Merge feature/x into develop (--no-ff, or --ff-only) and push; returns develop's new head. */
+function mergeToBase(work, { ff = false } = {}) {
+  git(work, "checkout", "-q", "develop");
+  if (ff) {
+    git(work, "merge", "-q", "--ff-only", "feature/x");
+  } else {
+    git(work, "merge", "-q", "--no-ff", "-m", "merge", "feature/x");
+  }
+  git(work, "push", "-q", "origin", "develop");
+  return git(work, "rev-parse", "HEAD").trim();
+}
+
 function withRepo(fn) {
   const fx = fixtureRepo();
   try {
@@ -238,6 +287,163 @@ for (const shell of SHELLS) {
       assert.match(r.stdout, /^source=forge pr=7 files=2$/m);
       assert.deepEqual(names(out).sort(), ["a.txt", "dir with space/b.txt"]);
       assert.equal(fs.readFileSync(out, "utf8"), forge);
+    });
+  });
+
+  // ── task 351: the merge-commit arm ─────────────────────────────────────────────────────────
+  const bbPr = (head, extra) => ({
+    id: 7,
+    source: {
+      commit: { hash: head.slice(0, 12) },
+      branch: { name: "feature/x" },
+    },
+    destination: { branch: { name: "develop" } },
+    ...extra,
+  });
+
+  test(`[${shell}] task 351: a merged Bitbucket PR is read from its merge commit, with no gh call`, () => {
+    withRepo(({ dir, work, origin }) => {
+      commit(work, { "a.txt": "a\n" }, "one");
+      const head = commit(
+        work,
+        {
+          "b.txt": "b\n",
+          "shared/resources/tool.md": "v2\n",
+          "skills/s/references/tool.md": "v2\n",
+        },
+        "two",
+      );
+      const merge = mergeToBase(work);
+      const { bin, ghLog, env } = bitbucketStub(
+        dir,
+        work,
+        origin,
+        bbPr(head, {
+          state: "MERGED",
+          merge_commit: { hash: merge.slice(0, 12) },
+        }),
+      );
+      const out = path.join(work, "pr.diff");
+      const r = reader(shell, work, { bin, out, env });
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      assert.match(
+        r.stdout,
+        new RegExp(
+          `^source=merge-commit merge=${merge.slice(0, 12)} head=${head.slice(0, 12)} files=3 excluded=1$`,
+          "m",
+        ),
+      );
+      assert.deepEqual(diffFiles(out).sort(), [
+        "a.txt",
+        "b.txt",
+        "shared/resources/tool.md",
+      ]);
+      assert.deepEqual(names(out).sort(), [
+        "a.txt",
+        "b.txt",
+        "shared/resources/tool.md",
+        "skills/s/references/tool.md",
+      ]);
+      assert.equal(fs.existsSync(ghLog), false, "a Bitbucket run calls no gh");
+    });
+  });
+
+  test(`[${shell}] task 351: a merged GitHub PR whose merge commit is here is read from it, not the forge`, () => {
+    withRepo(({ dir, work }) => {
+      const head = commit(work, { "a.txt": "a\n" }, "one");
+      const merge = mergeToBase(work);
+      const diffFile = path.join(dir, "forge.diff");
+      const { bin, argvLog } = ghStub(
+        dir,
+        [
+          'case "$1 $2" in',
+          `  "pr view") echo "7 ${head} develop feature/x MERGED ${merge}" ;;`,
+          `  "pr diff") cat "${diffFile}" ;;`,
+          "  *) exit 9 ;;",
+          "esac",
+        ].join("\n"),
+      );
+      const out = path.join(work, "pr.diff");
+      const r = reader(shell, work, {
+        bin,
+        out,
+        env: { SKILLS_CONFIG_FILE: pinVcs(dir, "github") },
+      });
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      assert.match(r.stdout, /^source=merge-commit .* files=1 excluded=0$/m);
+      assert.deepEqual(names(out), ["a.txt"]);
+      assert.equal(
+        ghCalls(argvLog).some((c) => c.startsWith("pr diff")),
+        false,
+      );
+    });
+  });
+
+  test(`[${shell}] task 351: a merged Bitbucket PR whose merge commit is not here stays unresolved, naming it`, () => {
+    withRepo(({ dir, work, origin }) => {
+      const head = commit(work, { "a.txt": "a\n" }, "one");
+      mergeToBase(work);
+      const { bin, env } = bitbucketStub(
+        dir,
+        work,
+        origin,
+        bbPr(head, { state: "MERGED", merge_commit: { hash: "0123456789ab" } }),
+      );
+      const out = path.join(work, "pr.diff");
+      const r = reader(shell, work, { bin, out, env });
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      assert.match(
+        r.stdout,
+        /^unresolved: .*merge commit 0123456789ab is not in this checkout/m,
+      );
+      assert.equal(fs.readFileSync(out, "utf8"), "");
+    });
+  });
+
+  // A squash merge leaves the branch adding its change, so the merge-base arm reads it. A fast-forward
+  // (Bitbucket's `fast_forward`, a rebase merge) leaves it adding nothing, with a one-parent "merge
+  // commit" whose ^1..merge is the last commit only: that must never be read as the change.
+  test(`[${shell}] task 351: a fast-forward merge (one parent) is never read as a merge commit`, () => {
+    withRepo(({ dir, work, origin }) => {
+      commit(work, { "a.txt": "a\n" }, "one");
+      const head = commit(work, { "b.txt": "b\n" }, "two");
+      const squash = mergeToBase(work, { ff: true });
+      const { bin, env } = bitbucketStub(
+        dir,
+        work,
+        origin,
+        bbPr(head, {
+          state: "MERGED",
+          merge_commit: { hash: squash.slice(0, 12) },
+        }),
+      );
+      const out = path.join(work, "pr.diff");
+      const r = reader(shell, work, { bin, out, env });
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      assert.match(
+        r.stdout,
+        /^unresolved: .*one parent \(a squash or rebase merge\)/m,
+      );
+    });
+  });
+
+  test(`[${shell}] task 351: an OPEN Bitbucket PR that adds nothing stays unresolved — the merge arm needs MERGED`, () => {
+    withRepo(({ dir, work, origin }) => {
+      const head = commit(work, { "a.txt": "a\n" }, "one");
+      const merge = mergeToBase(work);
+      const { bin, env } = bitbucketStub(
+        dir,
+        work,
+        origin,
+        bbPr(head, {
+          state: "OPEN",
+          merge_commit: { hash: merge.slice(0, 12) },
+        }),
+      );
+      const out = path.join(work, "pr.diff");
+      const r = reader(shell, work, { bin, out, env });
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      assert.match(r.stdout, /^unresolved: no change between .*GitHub-only/m);
     });
   });
 

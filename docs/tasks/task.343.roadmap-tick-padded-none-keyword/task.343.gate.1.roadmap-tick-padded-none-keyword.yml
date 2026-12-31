@@ -1,0 +1,55 @@
+schema: 2
+task: 'task.343.roadmap-tick-padded-none-keyword'
+task_title: 'roadmap-tick refuses a whitespace-padded none'
+gate: PASS
+status_reason: 'The padded none keyword is refused as usage under run and --check; 85/85 engine tests pass, all three task mutations turn red exactly the tests they name, bundle and validate are clean. CI test lane pending at review; graded once at finalise.'
+reviewer: 'QA Engineer'
+head: '990b07edf046e31b74b0400979804575f011537e'
+updated: '2026-12-06T08:03:10Z'
+
+top_issues: []
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 85
+  phases_verified: '3/3'
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary_signals: []
+    boundary_reason: 'The change narrows one CLI flag guard; the committed Test G executes the shipped CLI with four padded values and a padded-path control, which is the execution a probe would add. No criteria wording carries a boundary signal.'
+    notes: 'The guard only refuses more inputs. A refusal precedes every read and write, so no new path reaches the filesystem.'
+  performance:
+    status: PASS
+    notes: 'One trim() on a string compare; no performance bound claimed (P1).'
+  reliability:
+    status: PASS
+    notes: 'A refused value exits 2 before anything is read or written, under a run and under --check.'
+  maintainability:
+    status: PASS
+    notes: 'One keyword guard, one definition; the Test D comment now states the real constraint.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future: []
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []

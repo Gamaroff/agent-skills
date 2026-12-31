@@ -324,6 +324,8 @@ Invoke the item's named command **with `--defaults`** (`/develop-story <path> --
 
 > **AUTONOMOUS RUN (develop-next):** The command carries `--defaults`, so the Phase 0d Upfront Setup questions resolve to the option Phase 0d marks **(Recommended)** without prompting — whatever that pipeline's question set is, derived per item by Phase 0d's own answer resolution, never restated here. Never substitute an answer of your own. If Phase 0d still has a question to ask (a conflict it states rather than settles), HALT and report it: nobody is present to answer. For the Phase 0b resume prompt, take the option Phase 0b marks **(Recommended)** — after a finalise DoD-gaps halt that is "Re-enter QA at 5a"; only when no option is marked, choose "Resume from last completed step". Record every auto-answer, and the option it took, in the Decisions Log. All existing HALT conditions remain HALTs.
 
+**A bug item adds one sentence to the directive: "Finalise in the PR."** Under `pipeline.openPr: late`, `develop-bug` otherwise stops with the PR ready to merge and closes the bug after the merge; this loop merges the PR itself, so the close goes into the code PR (develop-bug Step 7 § Before Part A). It costs one more CI run on the PR. Under `early` the sentence changes nothing.
+
 The directive names no branch and no question, on purpose. `--defaults` hands the answers to Phase
 0d's answer resolution (`pipeline-answers.js`, task.201), which derives the base and PR target per item:
 an `epic-integration` story's answer is its epic's integration branch, everything else gets `develop`,
@@ -446,7 +448,11 @@ Every command below branches on `VCS` (resolved in Step 0). The GitHub path is u
      committed, and a second one would add a second Change Log row. On `none` it first asks
      `needs-rebase`, and rebases and force-pushes **only on `stale`**: the base changed the tick file,
      so a tick written on the old base would conflict. The base moving in other files is no reason
-     to rebase.
+     to rebase. **Every force-push in this step, and every recovery command a HALT prints, names the
+     SHA origin is expected to hold** (`--force-with-lease=<branch>:<sha>`), never a bare lease: after
+     a fetch, a bare lease matches whatever origin holds, and a pasted recovery command would delete a
+     commit pushed in between. The tick block pins to the SHA its divergence guard checked, the
+     refusal block to the refused tick commit, as develop-batch does (task.350).
      ```bash
      # Step 3, in-PR tick: probe, then write only on `none`. INPUTS, substituted into THIS block: every {…}.
      # SOURCE is item.source (roadmap | task-registry); FILE is the roadmap path, or the task registry;
@@ -483,8 +489,10 @@ Every command below branches on `VCS` (resolved in Step 0). The GitHub path is u
          # could never be pushed (task.335 QA cycle 5, CR-501). Origin must be HEAD or behind it. Never
          # fast-forward onto origin: the pipeline's own pushes never leave local behind, so commits
          # only origin has were pushed from outside, and ticking on them would merge them unreviewed
-         # (QA cycle 6, CR-601).
-         if ! git merge-base --is-ancestor "origin/$BRANCH" HEAD; then
+         # (QA cycle 6, CR-601). The SHA checked here is the one every lease below is pinned to
+         # (task.350): after a fetch, a bare lease matches whatever origin holds.
+         LEASE=$(git rev-parse "origin/$BRANCH") || { echo "HALT: origin/$BRANCH could not be read — nothing ticked"; exit 1; }
+         if ! git merge-base --is-ancestor "$LEASE" HEAD; then
            # `=` marks a commit with a patch-id match on the other side, `+` one without. Both lists leave
            # the base's own commits out (CR-701), so an origin `=` matches only local's own commits:
            # compared with the base too, an outside commit matching any base commit, even a reverted one,
@@ -494,13 +502,13 @@ Every command below branches on `VCS` (resolved in Step 0). The GitHub path is u
            # only asks for review. A listing git cannot produce, or an empty origin list (origin moved
            # only onto base commits local lacks), HALTs on its own: either would print no line to review
            # (T345-QA-2).
-           ORIGIN_ONLY=$(git log --oneline --cherry-mark --left-only "origin/$BRANCH...HEAD" "^origin/$BASE") \
-             && LOCAL_ONLY=$(git log --oneline --cherry-mark --right-only "origin/$BRANCH...HEAD" "^origin/$BASE") \
+           ORIGIN_ONLY=$(git log --oneline --cherry-mark --left-only "$LEASE...HEAD" "^origin/$BASE") \
+             && LOCAL_ONLY=$(git log --oneline --cherry-mark --right-only "$LEASE...HEAD" "^origin/$BASE") \
              && [ -n "$ORIGIN_ONLY" ] \
              || { echo "HALT: origin/$BRANCH carries commits local $BRANCH lacks — nothing ticked, and they could not be listed outside origin/$BASE (any git error is above): compare the two sides by hand before any force-push"; exit 1; }
            echo "Only on origin/$BRANCH:"; printf '%s\n' "$ORIGIN_ONLY"
            echo "Only on local $BRANCH:"; [ -z "$LOCAL_ONLY" ] || printf '%s\n' "$LOCAL_ONLY"
-           echo "HALT: origin/$BRANCH carries commits local $BRANCH lacks — nothing ticked. An origin line marked = matches one of local's own commits by patch-id, which ignores whitespace and pairs empty commits: a hint that it is a pre-rebase copy (a rebase that was never pushed), not proof. An origin line marked + matches none of local's own commits — an outside push, a merge, or a commit the base already took — and it needs review first. On the local list, = has a match on origin and + is not on origin yet. Before any force-push, compare the two sides with git range-diff origin/$BASE origin/$BRANCH HEAD, which skips merge commits, so review every + line on its own too; only when origin holds nothing but local's own commits, unchanged, does the owner force-push local with --force-with-lease to origin/$BRANCH and re-run"
+           echo "HALT: origin/$BRANCH carries commits local $BRANCH lacks — nothing ticked. An origin line marked = matches one of local's own commits by patch-id, which ignores whitespace and pairs empty commits: a hint that it is a pre-rebase copy (a rebase that was never pushed), not proof. An origin line marked + matches none of local's own commits — an outside push, a merge, or a commit the base already took — and it needs review first. On the local list, = has a match on origin and + is not on origin yet. Before any force-push, compare the two sides with git range-diff origin/$BASE origin/$BRANCH HEAD, which skips merge commits, so review every + line on its own too; only when origin holds nothing but local's own commits, unchanged, does the owner force-push local HEAD to origin/$BRANCH with --force-with-lease=$BRANCH:$LEASE and re-run"
            exit 1
          fi
          # Before the tick: has the base changed the tick file since this branch left it? Only
@@ -515,8 +523,8 @@ Every command below branches on `VCS` (resolved in Step 0). The GitHub path is u
              # A crash between the rebase and this push leaves local diverged from origin: probe still
              # answers `none`, and the divergence check above HALTs and names the owner's push (CR-501).
              [ "$(bash "$REFS/push-policy.sh" --site tick-in-pr)" = defer ] \
-               || git push -q --force-with-lease="$BRANCH" origin "HEAD:$BRANCH" \
-               || { echo "HALT: the rebased branch could not be pushed — the owner pushes it (git push --force-with-lease origin HEAD:$BRANCH) and re-runs"; exit 1; } ;;
+               || git push -q --force-with-lease="$BRANCH:$LEASE" origin "HEAD:$BRANCH" \
+               || { echo "HALT: the rebased branch could not be pushed. If origin/$BRANCH still holds $LEASE (a network or auth failure), the owner runs git push --force-with-lease=$BRANCH:$LEASE origin HEAD:$BRANCH and re-runs; if that is refused too, someone pushed, and their commits need review first"; exit 1; } ;;
            *) echo "HALT: tick-in-pr.js needs-rebase could not read origin/$BASE — nothing ticked"; exit 1 ;;
          esac
          if [ "$SOURCE" = roadmap ]; then
@@ -636,8 +644,9 @@ Every command below branches on `VCS` (resolved in Step 0). The GitHub path is u
      test suite there can outlive the tool timeout (obs #270). Run the block as a background command
      and read its last line on the notification; the check's own output is in
      `.claude/state/ci-tree-eq.log`. The cheaper alternative is to re-sample the head's rollup once
-     first and run the block only if the head is still pending. A killed engine takes the check's
-     process group with it (obs #94), but a foreground call still loses the answer.
+     first and run the block only if the head is still pending. An engine ended by `SIGTERM` or `SIGINT`
+     stops the check before it exits (obs #94); one ended by `SIGKILL` cannot. Either way a foreground
+     call loses the answer.
 
      **Never run this block alongside `<qualityGateCommand>`. Run them one after the other: this
      block first, the quality gate after its notification.** Both are full suites when
@@ -812,8 +821,9 @@ Every command below branches on `VCS` (resolved in Step 0). The GitHub path is u
    # probe then answers `on-branch` and the tick block fast-forwards.
    # A HALT or crash AFTER a successful rebase leaves local on rebased commits origin lacks: probe
    # answers `unknown` and the tick block HALTs. That one is the owner's: push the rebased branch.
-   [ "$(bash "$REFS/push-policy.sh" --site tick-in-pr)" = defer ] || git push -q --force-with-lease="$BRANCH" origin "HEAD:$BRANCH" \
-     || { echo "HALT: the rebased branch could not be pushed — the owner pushes it (git push --force-with-lease origin HEAD:$BRANCH) and re-runs; the tick block then re-ticks"; exit 1; }
+   # The lease is pinned to the refused tick commit, the head origin is expected to hold (task.350).
+   [ "$(bash "$REFS/push-policy.sh" --site tick-in-pr)" = defer ] || git push -q --force-with-lease="$BRANCH:$SHA" origin "HEAD:$BRANCH" \
+     || { echo "HALT: the rebased branch could not be pushed. If origin/$BRANCH still holds $SHA (a network or auth failure), the owner runs git push --force-with-lease=$BRANCH:$SHA origin HEAD:$BRANCH and re-runs, and the tick block then re-ticks; if that is refused too, someone pushed, and their commits need review first"; exit 1; }
    jq '.tickCommit = null' "$STATE_FILE" > "$STATE_FILE.tmp" && mv "$STATE_FILE.tmp" "$STATE_FILE" \
      || { rm -f "$STATE_FILE.tmp"; echo "HALT: tickCommit could not be cleared"; exit 1; }
    echo "RETICK: rebased onto origin/$BASE without the tick"

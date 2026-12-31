@@ -1,0 +1,290 @@
+[
+  {
+    "id": "hostile-flow-on-marker",
+    "input": "--- {finalise: {rerunAtHead: [echo a]}}\n",
+    "why": "T326-CR-701: read as no key, gave defaults",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:216"
+  },
+  {
+    "id": "hostile-flow-on-marker-then-key",
+    "input": "--- {finalise: {rerunAtHead: [echo a]}}\nother: 1\n",
+    "why": "second key defeated assertMapping",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:216"
+  },
+  {
+    "id": "hostile-end-marker-content",
+    "input": "... {finalise: {rerunAtHead: [echo a]}}\nother: 1\n",
+    "why": "the ... spelling",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:216"
+  },
+  {
+    "id": "hostile-tab-after-marker",
+    "input": "---\t{finalise: {rerunAtHead: [echo a]}}\nother: 1\n",
+    "why": "tab separator",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:98"
+  },
+  {
+    "id": "hostile-marker-after-key",
+    "input": "other: 1\n--- {finalise: {rerunAtHead: [echo a]}}\n",
+    "why": "row later in the file",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:98"
+  },
+  {
+    "id": "hostile-crlf-marker",
+    "input": "--- {finalise: {rerunAtHead: [echo a]}}\r\nother: 1\r\n",
+    "why": "CRLF must not hide the row",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:98"
+  },
+  {
+    "id": "hostile-bom-marker",
+    "input": "﻿--- {finalise: {rerunAtHead: [echo a]}}\nother: 1\n",
+    "why": "BOM must not hide the row",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:98"
+  },
+  {
+    "id": "hostile-block-scalar-on-marker",
+    "input": "--- |\n  text\nother: 1\n",
+    "why": "block scalar indicator is content",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:98"
+  },
+  {
+    "id": "hostile-map-tag-then-flow",
+    "input": "--- !!map {finalise: {rerunAtHead: [echo a]}}\nother: 1\n",
+    "why": "allowed property then a node",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "hostile-map-tag-flow-attached",
+    "input": "--- !!map{\"finalise\":{\"rerunAtHead\":[\"echo a\"]}}\nother: 1\n",
+    "why": "T347-CR-301 node against property",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "hostile-anchor-flow-attached",
+    "input": "--- &r{\"finalise\":{\"rerunAtHead\":[\"echo a\"]}}\nother: 1\n",
+    "why": "T347-CR-301 node against anchor",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "hostile-anchor-seq-attached",
+    "input": "--- &r[1]\nother: 1\n",
+    "why": "flow sequence against anchor",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "hostile-verbatim-tag-flow-attached",
+    "input": "--- !<tag:yaml.org,2002:map>{\"finalise\":{\"rerunAtHead\":[\"echo a\"]}}\nother: 1\n",
+    "why": "verbatim tag with node against it",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "hostile-local-tag",
+    "input": "--- !foo\nfinalise:\n  rerunAtHead:\n    - echo a\n",
+    "why": "local tag outside allow-list",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "hostile-str-tag",
+    "input": "--- !!str\nfinalise:\n  rerunAtHead:\n    - echo a\n",
+    "why": "non-map tag retypes root",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "hostile-verbatim-str-tag",
+    "input": "--- !<tag:yaml.org,2002:str>\nfinalise:\n  rerunAtHead:\n    - echo a\n",
+    "why": "verbatim non-map tag",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "hostile-anchor-then-scalar",
+    "input": "--- &a b\nfinalise:\n  rerunAtHead:\n    - echo a\n",
+    "why": "anchor then scalar node",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "hostile-anchor-dotted",
+    "input": "--- &a.b\nfinalise:\n  rerunAtHead:\n    - echo a\n",
+    "why": "anchor char outside [A-Za-z0-9_-]",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "hostile-map-tag-hash-attached",
+    "input": "--- !!map#c\nfinalise:\n  rerunAtHead:\n    - echo a\n",
+    "why": "# without space is tag text, not comment",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "hostile-end-marker-property-last",
+    "input": "finalise:\n  rerunAtHead:\n    - echo a\n... !!map\n",
+    "why": "... takes no properties",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "hostile-end-marker-property-first",
+    "input": "... !!map\nfinalise:\n  rerunAtHead:\n    - echo a\n",
+    "why": "... takes no properties",
+    "correct": "refused (UsageError naming the row)",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "legit-bare-marker",
+    "input": "---\nfinalise:\n  rerunAtHead:\n    - echo a\n",
+    "why": "spec keeps this readable",
+    "correct": "accepted, read as today",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:217"
+  },
+  {
+    "id": "legit-marker-comment",
+    "input": "--- # c\nfinalise:\n  rerunAtHead:\n    - echo a\n",
+    "why": "spec keeps this readable",
+    "correct": "accepted, read as today",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:217"
+  },
+  {
+    "id": "legit-marker-tab-comment",
+    "input": "---\t# c\nfinalise:\n  rerunAtHead:\n    - echo a\n",
+    "why": "spec keeps this readable",
+    "correct": "accepted, read as today",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:217"
+  },
+  {
+    "id": "legit-marker-trailing-space",
+    "input": "---   \nfinalise:\n  rerunAtHead:\n    - echo a\n",
+    "why": "spec keeps this readable",
+    "correct": "accepted, read as today",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:98"
+  },
+  {
+    "id": "legit-end-marker",
+    "input": "finalise:\n  rerunAtHead:\n    - echo a\n...\n",
+    "why": "spec keeps this readable",
+    "correct": "accepted, read as today",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:217"
+  },
+  {
+    "id": "legit-end-marker-comment",
+    "input": "finalise:\n  rerunAtHead:\n    - echo a\n... # end\n",
+    "why": "spec keeps this readable",
+    "correct": "accepted, read as today",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:217"
+  },
+  {
+    "id": "legit-crlf-bare-marker",
+    "input": "---\r\nfinalise:\r\n  rerunAtHead:\r\n    - echo a\r\n",
+    "why": "spec keeps this readable",
+    "correct": "accepted, read as today",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:217"
+  },
+  {
+    "id": "legit-marker-text-in-block-scalar",
+    "input": "finalise:\n  rerunAtHead:\n    - echo a\nnote: |\n  --- {not: a marker}\n",
+    "why": "spec keeps this readable",
+    "correct": "accepted, read as today",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:98"
+  },
+  {
+    "id": "legit-map-tag",
+    "input": "--- !!map\nfinalise:\n  rerunAtHead:\n    - echo a\n",
+    "why": "spec keeps this readable",
+    "correct": "accepted, read as today",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "legit-anchor",
+    "input": "--- &root\nfinalise:\n  rerunAtHead:\n    - echo a\n",
+    "why": "spec keeps this readable",
+    "correct": "accepted, read as today",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "legit-anchor-and-tag",
+    "input": "--- &a !!map\nfinalise:\n  rerunAtHead:\n    - echo a\n",
+    "why": "spec keeps this readable",
+    "correct": "accepted, read as today",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "legit-tag-anchor-comment",
+    "input": "--- !!map &a # c\nfinalise:\n  rerunAtHead:\n    - echo a\n",
+    "why": "spec keeps this readable",
+    "correct": "accepted, read as today",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "legit-tab-verbatim-map-tag",
+    "input": "---\t!<tag:yaml.org,2002:map>\nfinalise:\n  rerunAtHead:\n    - echo a\n",
+    "why": "spec keeps this readable",
+    "correct": "accepted, read as today",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "legit-anchor-dash-underscore",
+    "input": "--- &root_1-x\nfinalise:\n  rerunAtHead:\n    - echo a\n",
+    "why": "spec keeps this readable",
+    "correct": "accepted, read as today",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  },
+  {
+    "id": "legit-map-tag-crlf",
+    "input": "--- !!map\r\nfinalise:\r\n  rerunAtHead:\r\n    - echo a\r\n",
+    "why": "spec keeps this readable",
+    "correct": "accepted, read as today",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.347.task-326-waived-residual/task.347.task-326-waived-residual.md:99"
+  }
+]

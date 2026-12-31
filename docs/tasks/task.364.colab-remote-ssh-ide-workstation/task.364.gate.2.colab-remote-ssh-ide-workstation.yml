@@ -1,0 +1,103 @@
+schema: 2
+task: 'task.364.colab-remote-ssh-ide-workstation'
+task_title: 'Remote IDE and agent workstation over colab ssh'
+gate: CONCERNS
+status_reason: 'Cycle 1 findings are fixed or decided by the owner, but the refute pass found three new defects: the CLI default store still gets a second socket when named explicitly (reproduced), the colab:up connect hint drops the run options, and the spelling test cannot see three of its five cases (reproduced).'
+reviewer: 'QA Engineer'
+head: 'e1c2eaef5ef41660e7635f95ed0d9c86e9865277'
+updated: '2026-12-12T04:28:56Z'
+
+top_issues:
+  - id: 'T364-QA-4'
+    severity: medium
+    file: 'scripts/colab/colab-lib.sh'
+    finding: 'No --colab-config hashes as an empty store while the explicit path to the CLI default store (~/.config/colab-cli/sessions.json) hashes as that path: socket 27e40673 vs 728c41ad for one store (control: the explicit path twice gives 728c41ad both times). run.sh lock_session_name already treats the two as one store. Origin: code-review CR-1 (confidence medium), reproduced by QA.'
+    suggested_action: 'Substitute the CLI default store path for an empty config before realpath -m, as run.sh does, and test that no --colab-config and the explicit default path give one ControlPath.'
+    suggested_owner: dev
+    status: open
+  - id: 'T364-QA-5'
+    severity: medium
+    file: 'scripts/colab/dev-up.sh'
+    finding: 'When ssh-config --check is not configured, colab:up prints "npm run colab:ssh-config -- --apply" without the run''s --session, --host, --colab-config and --identity, so on a non-default session following the hint writes a block for the default session and a socket dev-up did not open. Origin: code-review CR-2 (confidence high, blocking).'
+    suggested_action: 'Build the printed command from the same options passed to the --check call, and test it for a non-default session.'
+    suggested_owner: dev
+    status: open
+  - id: 'T364-QA-6'
+    severity: low
+    file: 'tests/test-colab-workstation.test.js'
+    finding: 'The spelling test builds every case with path.join, which already turns cfg/./s.json, cfg/../cfg/s.json and ./cfg//s.json into cfg/s.json (node -e confirms), so only the symlink case reaches realpath -m un-normalised, and no relative (INIT_CWD) spelling is tested. Origin: code-review CR-3, reproduced by QA.'
+    suggested_action: 'Build the spellings by string concatenation and add a relative spelling run with INIT_CWD set, then re-prove the mutation.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 90
+
+evidence:
+  tests_reviewed: 99
+  phases_verified: 6/6
+  trace:
+    phases_covered: [0, 1, 2, 3, 4, 5]
+    phases_with_issues: [3]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 62
+    escaped: 0
+    boundary: true
+    boundary_signals: ["never","Fail-closed"]
+    notes: 'colab_valid_name and colab_config_safe re-probed this cycle (shell-fn, bash and zsh): 36 + 26 executed, 0 reproduced, 0 escaped (task.364.qa.2.security.run.json, task.364.qa.2.security-config-safe.run.json). colab_workstation_socket changed but accepts or refuses nothing; it is an identity rule, probed in both directions by T364-QA-4.'
+  performance:
+    status: PASS
+    notes: 'Unchanged from cycle 1 (live cold 80 s, warm 8 s). The four-archive cache test now holds the zero-download criterion.'
+  reliability:
+    status: CONCERNS
+    notes: 'T364-QA-4: the default store named two ways still opens two masters. T364-QA-5: the connect hint can lead to a block for the wrong socket.'
+  maintainability:
+    status: PASS
+    notes: 'T364-QA-6 (low): one test is weaker than it reads. CR-3 of cycle 1 (absolute_path copies) still open as a future item.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+bug_resolution:
+  previous_gate: 'task.364.gate.1.colab-remote-ssh-ide-workstation.yml'
+  resolved:
+    - id: 'T364-QA-1'
+      status: closed
+      fixed_date: '2026-12-12'
+      verification: 'socket hash canonicalised (e1c2eaef5); symlink spelling test red under mutation; new default-store gap is T364-QA-4'
+    - id: 'T364-QA-2'
+      status: closed
+      fixed_date: '2026-12-12'
+      verification: 'four-archive cache test; node, shellcheck and gh checksum mutations each red'
+    - id: 'T364-QA-3'
+      status: closed
+      fixed_date: '2026-12-12'
+      verification: 'owner decision: moved to a follow-up task, approved by Lorien Gamaroff, recorded in the Live verification list'
+
+recommendations:
+  immediate:
+    - action: 'Fix T364-QA-4, T364-QA-5 and T364-QA-6.'
+      refs: ['scripts/colab/colab-lib.sh', 'scripts/colab/dev-up.sh', 'tests/test-colab-workstation.test.js']
+  future:
+    - action: 'Cycle 1 CR-2: share one master liveness probe between dev-up (5 s) and dev-down (10 s).'
+      refs: ['scripts/colab/dev-up.sh', 'scripts/colab/dev-down.sh']
+      remedy: unverified
+    - action: 'Cycle 1 CR-3: move absolute_path into colab-lib.sh and delete the four copies.'
+      refs: ['scripts/colab/colab-lib.sh']
+      remedy: unverified
+    - action: 'File the follow-up task for the live --gh-auth push and Drive observation-log checks (T364-QA-3).'
+      refs: ['docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.colab-remote-ssh-ide-workstation.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T364-QA-4, T364-QA-5 and T364-QA-6 fixed']

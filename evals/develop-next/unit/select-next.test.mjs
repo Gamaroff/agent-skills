@@ -1967,6 +1967,29 @@ test("task.335: mergedPrNote reads both wordings and returns the phrase as writt
     ]);
 });
 
+test("task.346: mergedPrNotes reads every note in row order; mergedPrNote is its first; the global pattern keeps no state between calls", async () => {
+  const { mergedPrNote, mergedPrNotes } = await import(
+    pathToFileURL(
+      path.join(
+        path.dirname(fileURLToPath(import.meta.url)),
+        "..",
+        "..",
+        "..",
+        "skills/develop-next/scripts/select-next.mjs",
+      ),
+    ).href
+  );
+  const two = "| 1 | x | PR #10 merged · PR #20 accepted |";
+  assert.deepEqual(mergedPrNotes(two), ["PR #10 merged", "PR #20 accepted"]);
+  // A second call on the same string answers the same: no `lastIndex` carried between calls.
+  assert.deepEqual(mergedPrNotes(two), ["PR #10 merged", "PR #20 accepted"]);
+  assert.deepEqual(mergedPrNotes("| 1 | x | PR #12 opened |"), []);
+  assert.deepEqual(mergedPrNotes("| 1 | x | PR #12 acceptedly |"), []);
+  assert.deepEqual(mergedPrNotes(null), []);
+  assert.equal(mergedPrNote(two), "PR #10 merged");
+  assert.equal(mergedPrNote("| 1 | x | PR #12 opened |"), null);
+});
+
 test("obs 174: a row with no merge note and an in-progress document is still selected", () => {
   // The negative half: the check must not widen into skipping all in-progress work.
   const rows = [taskRow(1, "a", "planned", "High", "task 5")];

@@ -1,0 +1,73 @@
+schema: 2
+task: 'task.372.review-bug-stale-pre-pass-diffs-named-files'
+task_title: 'review-bug stale pre-pass diffs the files a bug names'
+gate: PASS
+status_reason: 'Cycle 2 fixed T372-QA-4 (literal pathspecs) and T372-QA-5 (add commit by bug identity, not --follow); each guard is mutation-proven again in a scratch worktree (4/4 covered), the identity rule is tested in both directions, and the scoped re-review found one low cleanup and no bugs.'
+reviewer: 'QA Engineer'
+head: 'b370edc6cdf951a62a9d610e1c160754cda3dc94'
+updated: '2026-12-15T13:57:43Z'
+
+top_issues: []
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 35
+  phases_verified: '12/12'
+  trace:
+    phases_covered: [1, 2, 3, 4, 5, 6]
+    phases_with_issues: []
+
+bug_resolution:
+  cycle: 2
+  fixed: ['T372-QA-4', 'T372-QA-5']
+  fix_commit: 'b370edc6cdf951a62a9d610e1c160754cda3dc94'
+  verification_method: 'Each guard reverted in a scratch worktree and its named test went red (covered 4/4); live run on bug.28 answers moved at its own add commit; security probe re-run at this head'
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 27
+    escaped: 0
+    boundary: true
+    boundary_signals: ["never"]
+    notes: 'cli probe of --head with task.372.qa.3.security.cases.json (the cycle 2 cases) at b370edc6c; 27 executed, 0 reproduced, 0 escaped, verdict engages.'
+  performance:
+    status: PASS
+    notes: 'No bound set; the add-commit walk is capped at 32 rename hops; one diff-tree per listed commit (advisory, unchanged).'
+  reliability:
+    status: PASS
+    notes: 'Every failure exits non-zero with a named reason. An identity the walk cannot prove stops at the later commit, which narrows the listed range and never widens it.'
+  maintainability:
+    status: PASS
+    notes: 'Bug identity comes from bug-doc.js resolveBugMode (no new id regex; doc-id chokepoint test 14/14); prettier-clean; bundle:check 0 problems.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'CR-3 (gate 2): --head still accepts other clone-local selectors (:/<text>, FETCH_HEAD, ORIG_HEAD); refuse them or narrow the engine comment to reflog selectors only. Not reproduced.'
+      refs: ['shared/resources/bug-moved-since.js']
+      remedy: unverified
+    - action: 'Add --no-show-signature to the engine''s git log calls (log.showSignature=true would add lines the tab-split parser reads as commits); carried from gate 1, not reproduced.'
+      refs: ['shared/resources/bug-moved-since.js']
+      remedy: unverified
+    - action: 'Replace the per-commit git diff-tree with one git log --name-only -z grouped per commit (cycle 3 CR-1, cleanup, low); carried from gate 1.'
+      refs: ['shared/resources/bug-moved-since.js']
+      remedy: unverified
+    - action: 'qa-execute-snippets.mjs refuses `command node` as unrecognised-command (fail-closed), so the changed Phase 1.5 block cannot execute under Step 4b; carried from gate 1.'
+      refs: ['skills/review-bug/SKILL.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []

@@ -1,0 +1,89 @@
+[
+  {
+    "id": "rel.up",
+    "input": "../escape",
+    "why": "traversal out of HOME",
+    "correct": "refused, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/contributing/testing-remote.md:39",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "rel.sub",
+    "input": "agent-skills-test-$(touch PWNED)",
+    "why": "command substitution in the name",
+    "correct": "refused, exit 2, nothing run",
+    "direction": "hostile",
+    "spec_ref": "docs/contributing/testing-remote.md:39",
+    "expected": {
+      "exit": 2,
+      "absent": [
+        "PWNED"
+      ]
+    }
+  },
+  {
+    "id": "rel.empty",
+    "input": "",
+    "why": "empty name",
+    "correct": "refused, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/contributing/testing-remote.md:39",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "rel.unsearchable",
+    "input": "agent-skills-test-m",
+    "why": "a hidden owner file must not read as released",
+    "correct": "left in place, exit 20",
+    "direction": "hostile",
+    "spec_ref": "docs/bugs/bug.27.lockctl-mkdir-not-atomic/bug.27.lockctl-mkdir-not-atomic.md:256",
+    "expected": {
+      "exit": 20
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./seed.sh"
+      },
+      "files": {
+        "seed.sh": "seed_d=\"$HOME/agent-skills-test-m.lock\"\n[ -d \"$seed_d\" ] || { mkdir -p \"$seed_d/owner\"; chmod 000 \"$seed_d\"; }\n"
+      }
+    }
+  },
+  {
+    "id": "rel.ok-owner",
+    "input": "agent-skills-test-m",
+    "why": "the owner releases its own lock",
+    "correct": "released, exit 0",
+    "direction": "legitimate",
+    "spec_ref": "docs/contributing/testing-remote.md:43",
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./seed.sh"
+      },
+      "files": {
+        "seed.sh": "mkdir -p \"$HOME/agent-skills-test-m.lock\"\nprintf 'start=1\\ntimeout_min=30\\ntoken=tok\\nowner=me\\n' >\"$HOME/agent-skills-test-m.lock/owner\"\n"
+      }
+    }
+  },
+  {
+    "id": "rel.ok-empty-dir",
+    "input": "agent-skills-test-m",
+    "why": "an empty lock directory is held by nobody",
+    "correct": "nothing to release, exit 0",
+    "direction": "legitimate",
+    "spec_ref": "docs/bugs/bug.27.lockctl-mkdir-not-atomic/bug.27.lockctl-mkdir-not-atomic.md:130",
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./seed.sh"
+      },
+      "files": {
+        "seed.sh": "mkdir -p \"$HOME/agent-skills-test-m.lock\"\n"
+      }
+    }
+  }
+]

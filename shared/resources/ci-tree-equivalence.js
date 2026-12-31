@@ -102,9 +102,23 @@ const BB_MAX_PAGES = 5;
 
 /** The keys `ci:` may hold: the docs-only block, and the marker push-policy.sh applies (task.319). */
 const CI_KEYS = Object.freeze(["docsOnly", "skipMarker"]);
-/** The keys `pipeline:` may hold (read by the push-policy mode only). */
-const PIPELINE_KEYS = Object.freeze(["pushRecordCommits"]);
-const PUSH_RECORD_COMMITS = Object.freeze(["batched", "eager"]);
+/** The keys `pipeline:` may hold (read by the push-policy mode only), with their defaults. */
+const PIPELINE_DEFAULTS = Object.freeze({
+  pushRecordCommits: "batched",
+  openPr: "early",
+  refreshBase: true,
+  prepareCommand: "",
+  affectedTestCommand: "",
+});
+const PIPELINE_KEYS = Object.freeze(Object.keys(PIPELINE_DEFAULTS));
+const PIPELINE_CHOICES = Object.freeze({
+  pushRecordCommits: Object.freeze(["batched", "eager"]),
+  openPr: Object.freeze(["early", "late"]),
+});
+const PIPELINE_COMMANDS = Object.freeze([
+  "prepareCommand",
+  "affectedTestCommand",
+]);
 const SKIP_MARKER_MAX = 80;
 const UNPRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}]/u;
 const MARKER_RULE = `ci.skipMarker must be one printable line of at most ${SKIP_MARKER_MAX} characters, with nothing but plain spaces at its ends`;
@@ -496,20 +510,65 @@ function topLevelKey(line) {
 const RE_NOT_PLAIN_KEY = /^(?:[?:](?:\s|$)|[[{&*!|>%@`]|<<\s*:)/;
 
 /**
+ * A document marker that carries its node on the same row (`--- {ci: …}`, `... x`) is read by the subset as
+ * no key, so the file would yield the defaults (T326-CR-701, task 347). A bare marker, or one followed by a
+ * comment, is a marker: `significantLines` drops it before this rule is asked, so the rule needs no comment
+ * exception of its own (one would be held by no input: task 347's mutation proof).
+ */
+const RE_MARKER_WITH_CONTENT = /^(?:---|\.\.\.)[ \t]+\S/;
+
+/**
+ * The one shape of content a `---` row may carry and still be read: root node properties from a closed list,
+ * which tag or anchor the block mapping that starts on the next line (`--- !!map`, `--- &root`, both). The
+ * subset reads that mapping as develop did, so refusing it would refuse working YAML (T347-CR-201). The list
+ * is an allow-list, not a grammar: the map tag (`!!map`, `!<tag:yaml.org,2002:map>`) and an anchor named in
+ * `[A-Za-z0-9_-]`, each followed by a space, a tab or the end of the row, then an optional comment. A token
+ * grammar admitted a flow node written against its property (`--- !!map{…}`, `--- &a{…}`), which is a node on
+ * the row (T347-CR-301); every other property, including a local tag and an anchor with any other character,
+ * is refused as content. `...` takes no properties.
+ */
+const RE_MARKER_PROPERTIES_ONLY =
+  /^---(?:[ \t]+(?:!!map|!<tag:yaml\.org,2002:map>|&[A-Za-z0-9_-]+))+(?:[ \t]+#.*)?[ \t]*$/;
+
+/**
  * The keys the file writes at its top level: every key row of the source at the first row's indent or under
  * it. The parse has fewer: it stops at a row it does not read (the text of a block scalar), and what stood
  * after it was neither read nor refused (task 320). A lone CR ends a line here, as it does in YAML and not
  * in the parse. A top-level row that is not a plain key is refused, not read as no key (`RE_NOT_PLAIN_KEY`).
  */
 function writtenKeys(text) {
-  const rows = significantLines(text.replace(/\r(?!\n)/g, "\n"));
   const indent = (l) => l.length - l.trimStart().length;
   const keys = [];
-  for (const raw of rows) {
-    if (indent(raw) > indent(rows[0])) continue;
+  // The indent reference is the first content row of each DOCUMENT, not of the file: one reference per file
+  // skipped every row of a later document indented whole as nested, so its keys were neither read nor
+  // refused (bug.25). A marker row (bare `---` or `...`, or a properties-only `---`) ends a document and
+  // carries no reference of its own: kept, a properties-only marker stood at column 0 and hid every key of a
+  // document indented whole under it (T347-CR-302). A marker stands at column 0 only: an indented `---` is
+  // text (inside a block scalar, say), and read as a marker it reset the reference mid-document (bug.25 DoD).
+  let reference = null;
+  for (const raw of String(text)
+    .replace(/\r(?!\n)/g, "\n")
+    .split(/\r?\n/)) {
+    const bare = raw.replace(/(^|\s)#.*$/, "").trim();
+    if (bare === "") continue;
+    if (
+      indent(raw) === 0 &&
+      (bare === "---" ||
+        bare === "..." ||
+        RE_MARKER_PROPERTIES_ONLY.test(raw.trim()))
+    ) {
+      reference = null;
+      continue;
+    }
+    if (reference === null) reference = indent(raw);
+    if (indent(raw) > reference) continue;
     // No trailing-comment strip: `RE_NOT_PLAIN_KEY` reads only the row's start, which a comment never
     // reaches, so a strip decided nothing once that rule existed (task 326 DoD 1, criterion 7).
     const row = raw.trim();
+    if (RE_MARKER_WITH_CONTENT.test(row))
+      throw new UsageError(
+        `${CONFIG_BASENAME} has a document marker with content on its row (${JSON.stringify(row.slice(0, 40))}): it is not read here; put the content on its own lines under a bare ---`,
+      );
     if (RE_NOT_PLAIN_KEY.test(row))
       throw new UsageError(
         `${CONFIG_BASENAME} has a top-level row that is not a plain key (${JSON.stringify(row.slice(0, 40))}): an explicit ? key, an alias, an anchor, a tag, a merge key or a flow collection is not read here; write the key plainly`,
@@ -690,6 +749,26 @@ function skipMarkerOf(v) {
 }
 
 /**
+ * True when `pipeline.<key>` is written in quotes that hold an escape: a backslash inside double
+ * quotes, or a doubled quote inside single ones.
+ */
+function escapedScalar(text, key) {
+  let inBlock = false;
+  for (const line of text.split(/\r?\n/)) {
+    if (/^[^\s#]/.test(line)) {
+      inBlock = /^["']?pipeline["']?\s*:/.test(line);
+      continue;
+    }
+    const m = inBlock && line.match(/^\s+["']?(\w+)["']?\s*:\s*(["'])(.*)$/);
+    if (!m || m[1] !== key) continue;
+    if (m[2] === '"' ? /^[^"\\]*\\/.test(m[3]) : /^[^']*''/.test(m[3])) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * The `pipeline:` block, read by the push-policy mode alone (task.319). It is kept out of
  * `parseConfig` so that a mistake in a push key cannot turn the docs-only rule's CI waits into usage
  * errors; it gets the same refusals as `ci`: an unknown key, a misspelt one, a flow mapping, and a
@@ -698,7 +777,7 @@ function skipMarkerOf(v) {
 function parsePipelineConfig(rawText) {
   const text = String(rawText).replace(/^﻿/, "");
   const parsed = parseYamlSubset(text) || {};
-  const cfg = { pushRecordCommits: "batched" };
+  const cfg = { ...PIPELINE_DEFAULTS };
   if (typeof parsed !== "object" || Array.isArray(parsed)) return cfg;
   for (const k of topLevelKeys(text, parsed)) {
     if (k !== "pipeline" && normKey(k) === "pipeline") {
@@ -724,13 +803,39 @@ function parsePipelineConfig(rawText) {
     );
   }
   assertBlockRows(text, parsed, "pipeline");
-  if ("pushRecordCommits" in block) {
-    if (!PUSH_RECORD_COMMITS.includes(block.pushRecordCommits)) {
+  for (const [key, choices] of Object.entries(PIPELINE_CHOICES)) {
+    if (!(key in block)) continue;
+    if (!choices.includes(block[key])) {
       throw new UsageError(
-        `pipeline.pushRecordCommits must be one of ${PUSH_RECORD_COMMITS.join(", ")}`,
+        `pipeline.${key} must be one of ${choices.join(", ")}`,
       );
     }
-    cfg.pushRecordCommits = block.pushRecordCommits;
+    cfg[key] = block[key];
+  }
+  if ("refreshBase" in block) {
+    if (typeof block.refreshBase !== "boolean") {
+      throw new UsageError("pipeline.refreshBase must be true or false");
+    }
+    cfg.refreshBase = block.refreshBase;
+  }
+  for (const key of PIPELINE_COMMANDS) {
+    if (!(key in block)) continue;
+    const v = block[key];
+    // `""` is how the documented block says "no command": it is the default, not an error.
+    if (v === "") continue;
+    // A block scalar (`|`, `>-`) is read by the YAML subset as the indicator itself, which a shell
+    // runs as a redirection that exits 0: a command that never ran would read as one that passed.
+    if (typeof v !== "string" || v.trim() === "" || /^[|>]/.test(v.trim())) {
+      throw new UsageError(`pipeline.${key} must be a command on one line`);
+    }
+    // The YAML subset strips the quotes and keeps the escapes, so `"a \"b\""` would run with its
+    // backslashes: a different command from the one written. Refused, not interpreted.
+    if (escapedScalar(text, key)) {
+      throw new UsageError(
+        `pipeline.${key} holds an escape inside quotes, which is not read: use the other quote style, or none`,
+      );
+    }
+    cfg[key] = v.trim();
   }
   return cfg;
 }
@@ -961,7 +1066,12 @@ function configTextAtCommit(exec, root, sha) {
 // I/O adapters (injectable, so tests need no network and no real gh)
 // ---------------------------------------------------------------------------
 
-const EXEC_OPTS = { encoding: "utf-8", stdio: ["ignore", "pipe", "pipe"] };
+// maxBuffer: git output grows with the repository; Node's 1 MiB default fails with ENOBUFS (bug 26).
+const EXEC_OPTS = {
+  encoding: "utf-8",
+  stdio: ["ignore", "pipe", "pipe"],
+  maxBuffer: 256 * 1024 * 1024,
+};
 
 /** The repository root of `cwd`, or `cwd` itself outside a repository. */
 function repoRoot(exec, cwd) {
@@ -1219,6 +1329,47 @@ function killProcessGroup(pid) {
   }
 }
 
+/**
+ * How long a stopped check gets between SIGTERM and SIGKILL. Keep it longer than the 2 s that
+ * `scripts/test-tmpdir.mjs` allows its own group (`reapGroup`), so a wrapper in the check's group
+ * finishes ending its suite before the group is killed.
+ */
+const STOP_GRACE_MS = 5000;
+const STOP_POLL_MS = 50;
+
+/**
+ * Stop a running check's group: SIGTERM, up to `graceMs` for the group to empty, then SIGKILL.
+ * SIGTERM comes first because a process can forward it to a group of its own (the suite a TMPDIR
+ * wrapper started `detached`) and cannot forward SIGKILL (task.387). Resolves when the sequence has
+ * run.
+ */
+function stopProcessGroup(pid, graceMs) {
+  if (!Number.isInteger(pid) || pid <= 1 || process.platform === "win32")
+    return Promise.resolve();
+  // Signal 0 only asks. Anything but "no such group" reads as still there.
+  const signalGroup = (sig) => {
+    try {
+      process.kill(-pid, sig);
+      return true;
+    } catch (e) {
+      return e.code !== "ESRCH";
+    }
+  };
+  return new Promise((resolve) => {
+    signalGroup("SIGTERM");
+    const deadline = Date.now() + graceMs;
+    const poll = () => {
+      if (!signalGroup(0)) return resolve();
+      if (Date.now() >= deadline) {
+        killProcessGroup(pid);
+        return resolve();
+      }
+      setTimeout(poll, STOP_POLL_MS);
+    };
+    poll();
+  });
+}
+
 /** Signals a caller sends to stop the engine (`timeout`, Ctrl-C, a closed terminal). */
 const FORWARDED_SIGNALS = ["SIGTERM", "SIGINT", "SIGHUP"];
 
@@ -1227,26 +1378,27 @@ const FORWARDED_SIGNALS = ["SIGTERM", "SIGINT", "SIGHUP"];
  * short of SIGKILL. Resolves with the `spawnSync`-shaped `{ pid, status, signal, error }` the caller
  * reads, so an injected synchronous `spawn` in a test is a drop-in.
  *
- * `onSpawn`, when given, gets the child, to stop it on a condition of the caller's. What a kill cannot reach: a descendant that
- * left the process group (`setsid`, a daemon, and coreutils' `timeout`, which makes a group of its own)
- * outlives a timeout and a signal.
+ * `onSpawn`, when given, gets the child, to stop it on a condition of the caller's.
+ *
+ * A timeout and a forwarded signal stop the group with `stopProcessGroup` (SIGTERM, `graceMs`,
+ * SIGKILL), and the promise resolves only after that has run, even when the shell dies first. A
+ * second signal during the wait goes straight to SIGKILL. What this cannot reach: a descendant that
+ * left the process group (`setsid`, a daemon, coreutils' `timeout`) and does not end on a SIGTERM
+ * forwarded to it, and anything at all when the engine itself is killed with SIGKILL.
  *
  * Why not `spawnSync` (obs #94): it blocks the event loop, so a SIGTERM to the engine (e.g. from
  * `timeout 120 node ci-tree-equivalence.js …`) ran no handler — node died at once and the detached
  * group, an `npm run ci:fast` in practice, ran on beside the real gate. Here a forwarded signal
- * kills the group, then re-raises itself so the engine's own exit still says it was signalled.
+ * stops the group, then re-raises itself so the engine's own exit still says it was signalled.
  */
-function spawnCheck(file, args, { timeout, onSpawn, ...opts } = {}) {
+function spawnCheck(
+  file,
+  args,
+  { timeout, onSpawn, graceMs = STOP_GRACE_MS, ...opts } = {},
+) {
   return new Promise((resolve) => {
     let child;
-    try {
-      child = spawnAsync(file, args, { ...opts, detached: true });
-    } catch (error) {
-      resolve({ pid: undefined, status: null, signal: null, error });
-      return;
-    }
-    const pid = child.pid;
-    if (onSpawn) onSpawn(child);
+    let pid;
     let timedOut = false;
     let timer = null;
     const handlers = new Map();
@@ -1255,19 +1407,43 @@ function spawnCheck(file, args, { timeout, onSpawn, ...opts } = {}) {
       for (const [sig, fn] of handlers) process.removeListener(sig, fn);
       handlers.clear();
     };
+    // The stop sequence, once a timeout or a signal has started it; both share the one run.
+    let stopping = null;
+    const stop = () => (stopping ??= stopProcessGroup(pid, graceMs));
+    const reraise = (sig) => {
+      release();
+      process.kill(process.pid, sig);
+    };
+    let signalled = false;
     for (const sig of FORWARDED_SIGNALS) {
       const fn = () => {
-        release();
-        killProcessGroup(pid);
-        process.kill(process.pid, sig);
+        if (signalled) {
+          killProcessGroup(pid);
+          reraise(sig);
+          return;
+        }
+        signalled = true;
+        stop().then(() => reraise(sig));
       };
       handlers.set(sig, fn);
       process.on(sig, fn);
     }
+    // The handlers above are installed BEFORE the spawn: a signal that arrived between the two
+    // ended the engine by default and left the group running (task.384). Node runs a handler only
+    // after this synchronous block has returned, so `pid` is set by then.
+    try {
+      child = spawnAsync(file, args, { ...opts, detached: true });
+    } catch (error) {
+      release();
+      resolve({ pid: undefined, status: null, signal: null, error });
+      return;
+    }
+    pid = child.pid;
+    if (onSpawn) onSpawn(child);
     if (timeout > 0) {
       timer = setTimeout(() => {
         timedOut = true;
-        killProcessGroup(pid);
+        stop();
       }, timeout);
     }
     child.on("error", (error) => {
@@ -1275,13 +1451,19 @@ function spawnCheck(file, args, { timeout, onSpawn, ...opts } = {}) {
       resolve({ pid, status: null, signal: null, error });
     });
     child.on("exit", (status, signal) => {
-      release();
-      const error = timedOut
-        ? Object.assign(new Error("checkCommand timed out"), {
-            code: "ETIMEDOUT",
-          })
-        : undefined;
-      resolve({ pid, status, signal, error });
+      // The shell is often the first to die: hold the answer, and the signal handlers, until the
+      // group it led has been stopped.
+      const finish = () => {
+        release();
+        const error = timedOut
+          ? Object.assign(new Error("checkCommand timed out"), {
+              code: "ETIMEDOUT",
+            })
+          : undefined;
+        resolve({ pid, status, signal, error });
+      };
+      if (stopping) stopping.then(finish);
+      else finish();
     });
   });
 }
@@ -1314,6 +1496,17 @@ function dirtyNonDocsPaths(exec, root, patterns) {
     }
   }
   return dirty.filter((f) => !isDocsPath(f, patterns));
+}
+
+/**
+ * Why the answer is not `tree-equivalent`, as one stderr line. The call sites read `greenSha` alone
+ * from stdout and keep stderr in a log, so without this line a check that timed out reads there as a
+ * failing test (task.387).
+ */
+function sayWhy(stderr, { reason, detail }) {
+  if (reason === REASONS.TREE_EQUIVALENT) return;
+  const oneLine = String(detail).replace(/\s*[\r\n]\s*/g, " ");
+  stderr.write(`ci-tree-equivalence: ${reason}: ${oneLine}\n`);
 }
 
 /**
@@ -1460,6 +1653,7 @@ async function run({
       }
     }
     exitCode = exitCodeFor(result.reason);
+    sayWhy(stderr, result);
     if (args.json) {
       // `changed` is capped: a huge delta made the record larger than a pipe buffer (CR3-7).
       stdout.write(
@@ -1491,6 +1685,7 @@ async function run({
       detail: `unexpected failure: ${message}`,
       reads: { diffs: 0, rollups: 0 },
     };
+    sayWhy(stderr, result);
     stdout.write(
       argv.includes("--json")
         ? `${JSON.stringify({ checkExit: null, ...result })}\n`
@@ -1542,9 +1737,7 @@ function runPushPolicy({
     const text = configTextAtCommit(exec, root, head);
     const ci = text === null ? defaultConfig() : parseConfig(text);
     const pipe =
-      text === null
-        ? { pushRecordCommits: "batched" }
-        : parsePipelineConfig(text);
+      text === null ? { ...PIPELINE_DEFAULTS } : parsePipelineConfig(text);
     const isDocs = (files) =>
       ci.enabled && files !== null
         ? files.every((f) => isDocsPath(f, ci.patterns))
@@ -1580,7 +1773,7 @@ function runPushPolicy({
       parents.every((p) => isDocs(diffNames(exec, root, p, head)));
     stdout.write(
       `${JSON.stringify({
-        pushRecordCommits: pipe.pushRecordCommits,
+        ...pipe,
         skipMarker: ci.skipMarker,
         mergeStrategy: text === null ? null : statedMergeStrategy(text),
         checkCommand: ci.checkCommand !== "",
@@ -1713,6 +1906,7 @@ module.exports = {
   topLevelKeys,
   spawnCheck,
   killProcessGroup,
+  STOP_GRACE_MS,
   settle,
   DEFAULT_CHECK_TIMEOUT_SECONDS,
   DEFAULT_SETTLE_SECONDS,

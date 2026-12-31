@@ -9,6 +9,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { boundedSpawnSync } from "../bounded-spawn.js";
 import {
   chmodSync,
   copyFileSync,
@@ -51,7 +52,7 @@ delete ENV.VCS;
 function run(cmd, args, { cwd, env = ENV, input } = {}) {
   let r;
   for (let i = 0; i <= BUDGET.retries; i += 1) {
-    r = spawnSync(cmd, args, {
+    r = boundedSpawnSync(cmd, args, {
       cwd,
       env,
       input,
@@ -67,7 +68,13 @@ const git = (cwd, ...args) =>
   execFileSync(
     "git",
     ["-c", "maintenance.auto=false", "-c", "gc.auto=0", ...args],
-    { cwd, env: ENV, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+    {
+      cwd,
+      env: ENV,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      maxBuffer: 256 * 1024 * 1024,
+    },
   ).trim();
 
 const DOCS_CONFIG =
@@ -1776,6 +1783,81 @@ test("the entry to /finalise: nothing held leaves 5c's set staged; a held commit
   }
 });
 
+const HELD_SITES = ["pause", "qa-cycle", "qa-review-fix", "qa-pre-5c"];
+const LATE_LOCK = { pr_url: "", open_pr: "late" };
+
+/** A feature branch holding one unpushed code commit, with the lock a run would write. */
+function lateRun(t, lock, { config = DOCS_CONFIG } = {}) {
+  const f = fixture(t, { config });
+  installed(f.wt, "develop-task");
+  writeLock(f.wt, lock);
+  commit(f.wt, "src.js");
+  return f;
+}
+
+test("openPr: late with no PR holds every work push, pause even under eager (task.394)", (t) => {
+  for (const config of [
+    DOCS_CONFIG,
+    `${DOCS_CONFIG}pipeline:\n  pushRecordCommits: eager\n`,
+  ]) {
+    const { up, wt } = lateRun(t, LATE_LOCK, { config });
+    for (const id of HELD_SITES)
+      assert.equal(site(wt, up, id), 0, `${id} pushed: ${config}`);
+  }
+});
+
+test("without open_pr: late, or once the PR is open, the sites answer as before (task.394)", (t) => {
+  for (const lock of [
+    { pr_url: "" },
+    { pr_url: "", open_pr: "early" },
+    { open_pr: "late" },
+    { ...LATE_LOCK, branch: "feature/other" },
+  ]) {
+    const { wt } = lateRun(t, lock);
+    for (const id of ["qa-cycle", "qa-pre-5c"])
+      assert.equal(
+        policy(wt, ["--site", id]).out,
+        "push",
+        `${id} ${JSON.stringify(lock)}`,
+      );
+    assert.equal(policy(wt, ["--site", "qa-review-fix"]).out, "defer");
+    assert.equal(policy(wt, ["--site", "pause"]).out, "defer");
+  }
+});
+
+test("openPr: late: a HALT with no PR pushes the branch, and creates it when the remote lacks it (task.394)", (t) => {
+  for (const prepare of [
+    () => {},
+    ({ wt }) => git(wt, "push", "-q", "origin", "--delete", "feature/x"),
+  ]) {
+    const f = lateRun(t, LATE_LOCK);
+    prepare(f);
+    const r = run("bash", [join(RES, "push-held.sh"), "--site", "halt"], {
+      cwd: f.wt,
+    });
+    assert.equal(r.stdout.trim(), "halt: pushed", r.stderr);
+    assert.equal(remoteHead(f.up), git(f.wt, "rev-parse", "HEAD"));
+  }
+});
+
+test("openPr: late: a bug halted before Step 2b stays local; after it the HALT pushes (T394-CR-4)", (t) => {
+  for (const [tracker, want] of [
+    [{}, "halt: kept local — no PR is recorded"],
+    [{ tracker_step: "opened" }, "halt: pushed"],
+  ]) {
+    const f = lateRun(t, { ...LATE_LOCK, skill: "develop-bug", ...tracker });
+    git(f.wt, "push", "-q", "origin", "--delete", "feature/x");
+    const r = run("bash", [join(RES, "push-held.sh"), "--site", "halt"], {
+      cwd: f.wt,
+    });
+    assert.equal(r.stdout.trim(), want, r.stderr);
+    assert.equal(
+      git(f.wt, "ls-remote", "origin", "refs/heads/feature/x") !== "",
+      want === "halt: pushed",
+    );
+  }
+});
+
 test("push-held: a usage error is exit 2, and an argument is never read as a site", (t) => {
   const { wt } = fixture(t);
   for (const args of [
@@ -1997,6 +2079,84 @@ test("config: an exact pipeline key behind `?` with a comment, or as an alias, i
       eng.parsePipelineConfig(fine).pushRecordCommits,
       "eager",
       fine,
+    );
+});
+
+test("config: a document marker that carries content on its row is refused, not read as the defaults (T326-CR-701, task 347)", () => {
+  for (const text of [
+    "--- {pipeline: {pushRecordCommits: eager}}\n",
+    "--- {pipeline: {pushRecordCommits: eager}}\nother: 1\n",
+    "... {pipeline: {pushRecordCommits: eager}}\n",
+    "... {pipeline: {pushRecordCommits: eager}}\nother: 1\n",
+    "---\t{pipeline: {pushRecordCommits: eager}}\nother: 1\n",
+    "other: 1\n--- {pipeline: {pushRecordCommits: eager}}\n",
+  ])
+    assert.throws(() => eng.parsePipelineConfig(text), /document marker/, text);
+  // a bare marker, or one followed by a comment, is read as today
+  for (const fine of [
+    "---\npipeline:\n  pushRecordCommits: eager\n",
+    "--- # c\npipeline:\n  pushRecordCommits: eager\n",
+    "---\t# c\npipeline:\n  pushRecordCommits: eager\n",
+    "---   \npipeline:\n  pushRecordCommits: eager\n",
+    "pipeline:\n  pushRecordCommits: eager\n...\n",
+    "pipeline:\n  pushRecordCommits: eager\n... # end\n",
+  ])
+    assert.equal(
+      eng.parsePipelineConfig(fine).pushRecordCommits,
+      "eager",
+      fine,
+    );
+});
+
+test("config: a --- row carrying only node properties tags the mapping below it and is read, as on develop (T347-CR-201)", () => {
+  const body = "pipeline:\n  pushRecordCommits: eager\n";
+  for (const head of [
+    "--- !!map\n",
+    "--- &root\n",
+    "--- &a !!map\n",
+    "--- !!map &a # c\n",
+    "---\t!<tag:yaml.org,2002:map>\n",
+  ])
+    assert.equal(
+      eng.parsePipelineConfig(head + body).pushRecordCommits,
+      "eager",
+      head,
+    );
+  for (const text of [
+    "--- !!map {pipeline: {pushRecordCommits: eager}}\nother: 1\n",
+    "--- &a x\nother: 1\n",
+    `... !!map\n${body}`,
+    // a flow node written against its property is a node on the row (T347-CR-301)
+    '--- !!map{"pipeline":{"pushRecordCommits":"eager"}}\nother: 1\n',
+    '--- &r{"pipeline":{"pushRecordCommits":"eager"}}\nother: 1\n',
+    "--- &r[1]\nother: 1\n",
+    // outside the allow-list: a local or other tag, an anchor with another character
+    `--- !foo\n${body}`,
+    `--- !!str\n${body}`,
+    `--- &a b\n${body}`,
+  ])
+    assert.throws(() => eng.parsePipelineConfig(text), /document marker/, text);
+  // a properties-only marker is dropped before the indent reference: a file indented whole under it is
+  // refused as under a bare ---, never read as the defaults (T347-CR-302)
+  for (const head of ["---\n", "--- !!map\n", "--- &root\n"])
+    assert.throws(
+      () =>
+        eng.parsePipelineConfig(
+          `${head}  pipeline:\n    pushRecordCommits: eager\n`,
+        ),
+      /writes pipeline 1 time\(s\) and the parse reads it 0/,
+      head,
+    );
+  // the indent reference is taken per document: a second document indented whole after a mid-file
+  // marker is refused as the first document is, never read as the defaults (bug.25)
+  for (const head of ["---\n", "--- !!map\n", "--- &root\n", "...\n"])
+    assert.throws(
+      () =>
+        eng.parsePipelineConfig(
+          `a: 1\n${head}  pipeline:\n    pushRecordCommits: eager\n`,
+        ),
+      /writes pipeline 1 time\(s\) and the parse reads it 0/,
+      head,
     );
 });
 

@@ -1,0 +1,70 @@
+schema: 2
+task: 'task.371.task-370-probe-follow-ups'
+task_title: 'Task 370 probe follow-ups — real-path containment and §3.3 run counts'
+gate: CONCERNS
+status_reason: 'T371-QA-3 is fixed and mutation-proven, and the scoped review found no bugs. The one open entry is criterion #4, reworded without an approver; only the owner can resolve it.'
+reviewer: 'QA Engineer'
+head: '2396728a4dc38cf49d50df6adf6517f5f6d48206'
+updated: '2026-12-15T06:29:25Z'
+
+top_issues:
+  - id: 'T371-QA-1'
+    severity: medium
+    file: 'docs/tasks/task.371.task-370-probe-follow-ups/task.371.task-370-probe-follow-ups.md'
+    finding: 'Success criterion #4 is still reworded after review and has no approver. criteria-drift.js reports it as reworded with approved: false, and /finalise fails an unapproved edit.'
+    suggested_action: 'The owner either adds "approved by <name>" to criterion #4 (the reason is in the Dev Agent Record) or restores the reviewed wording. QA and qa-fix must not approve it.'
+    suggested_owner: po
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 90
+
+evidence:
+  tests_reviewed: 25
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [2]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: false
+    boundary_signals: []
+    notes: 'boundary: false. Candidates: casesSourceFor and realpathProvable. Both decide how a cases-file path is recorded, and neither one blocks an action.'
+  performance:
+    status: PASS
+    notes: 'One extra lstat per unresolved segment, only on paths that do not resolve.'
+  reliability:
+    status: PASS
+    notes: 'An unresolvable link, and any lstat failure other than ENOENT/ENOTDIR, now reads as "cannot prove inside" and is recorded absolute.'
+  maintainability:
+    status: PASS
+    notes: 'Advisory cleanup CR-1: realpathProvable repeats realpathSafe''s walk-up loop.'
+
+criteria_drift:
+  reason: drift
+  base: reviewed-blob
+  changed:
+    - id: '#4'
+      kind: reworded
+      approved: false
+
+recommendations:
+  immediate:
+    - action: 'The owner approves or restores the reworded criterion #4'
+      refs: ['docs/tasks/task.371.task-370-probe-follow-ups/task.371.task-370-probe-follow-ups.md']
+  future:
+    - action: 'Fold realpathSafe and realpathProvable into one walk-up helper with a strict flag (code-review cleanup CR-1, cycle 3)'
+      refs: ['shared/resources/security-probe.mjs']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['criterion #4 approved or restored']

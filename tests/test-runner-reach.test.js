@@ -46,6 +46,7 @@ function reach(scriptText, files) {
 
 const BUNDLED_COPY = /^skills\/[^/]+\/references\//;
 const TRACKED = execFileSync("git", ["ls-files"], {
+  maxBuffer: 256 * 1024 * 1024,
   cwd: ROOT,
   encoding: "utf8",
 })

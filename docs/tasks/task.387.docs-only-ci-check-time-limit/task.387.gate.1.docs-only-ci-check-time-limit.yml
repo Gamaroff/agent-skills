@@ -1,0 +1,178 @@
+schema: 2
+task: 'task.387.docs-only-ci-check-time-limit'
+task_title: 'The docs-only CI check fits its time limit and stops at it'
+gate: PASS
+status_reason: 'All eleven success criteria have evidence at this head. One low-severity cleanup is open and advisory.'
+reviewer: 'QA Engineer'
+head: 'ee523958e78e0eeed8522f07bf2155a48205d601'
+updated: '2026-12-28T16:28:26Z'
+
+top_issues: []
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 10159
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: false
+    boundary_signals: []
+    notes: 'No added function accepts or rejects input: stopProcessGroup signals a group it started, sayWhy formats a line, the poll arm keeps its decision.'
+  performance:
+    status: PASS
+    notes: 'Median 238 s of five runs against a 285 s budget (QA report, Record 1).'
+  reliability:
+    status: PASS
+    notes: 'Every answer says why; the answer is held until the group is ended. finalise-rerun-at-head overflow kill stays an immediate SIGKILL (observation 268).'
+  maintainability:
+    status: PASS
+    notes: 'Each new behaviour has a test that a mutation turns red. One misplaced doc comment (CR-1).'
+
+criteria_grades:
+  - id: 1
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/ci-tree-equivalence.js:1286'
+    test_citation: 'shared/resources/tests/ci-tree-equivalence.test.mjs:3799'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 2
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/ci-tree-equivalence.js:1366'
+    test_citation: 'shared/resources/tests/ci-tree-equivalence.test.mjs:3863'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 3
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/ci-tree-equivalence.js:1445'
+    test_citation: 'shared/resources/tests/ci-tree-equivalence.test.mjs:1541'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 4
+    kind: behaviour
+    status: PASS
+    code_citation: 'package.json:28'
+    test_citation: 'tests/docs-check-coverage.test.js:134'
+    members:
+      - member: 'tests the detectors classify as readers'
+        evidence: 'tests/docs-check-coverage.test.js:134'
+        status: PASS
+      - member: 'tests on the hand list'
+        evidence: 'tests/docs-check-coverage.test.js:47'
+        status: PASS
+    set_reason: ''
+    record: ''
+  - id: 5
+    kind: measured
+    status: PASS
+    code_citation: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.1.docs-only-ci-check-time-limit.md:85'
+    test_citation: 'NOT_APPLICABLE: measured criterion'
+    members: []
+    set_reason: 'One bound on a median; "each" names the load recorded per run.'
+    record: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.1.docs-only-ci-check-time-limit.md:85'
+  - id: 6
+    kind: re-run
+    status: PASS
+    code_citation: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.1.docs-only-ci-check-time-limit.md:106'
+    test_citation: 'NOT_APPLICABLE: re-run criterion'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 7
+    kind: re-run
+    status: PASS
+    code_citation: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.1.docs-only-ci-check-time-limit.md:107'
+    test_citation: 'NOT_APPLICABLE: re-run criterion'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 8
+    kind: re-run
+    status: PASS
+    code_citation: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.1.docs-only-ci-check-time-limit.md:108'
+    test_citation: 'NOT_APPLICABLE: re-run criterion'
+    members:
+      - member: 'skills/develop-next'
+        evidence: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.1.docs-only-ci-check-time-limit.md:108'
+        status: PASS
+      - member: 'skills/develop-batch'
+        evidence: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.1.docs-only-ci-check-time-limit.md:109'
+        status: PASS
+      - member: 'skills/finalise'
+        evidence: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.1.docs-only-ci-check-time-limit.md:110'
+        status: PASS
+    set_reason: ''
+    record: ''
+  - id: 9
+    kind: process
+    status: PASS
+    code_citation: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.1.docs-only-ci-check-time-limit.md:89'
+    test_citation: 'NOT_APPLICABLE: process criterion'
+    members:
+      - member: 'restore the single SIGKILL'
+        evidence: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.1.docs-only-ci-check-time-limit.md:95'
+        status: PASS
+      - member: 'remove the SIGKILL step'
+        evidence: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.1.docs-only-ci-check-time-limit.md:96'
+        status: PASS
+      - member: 'remove the reason line'
+        evidence: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.1.docs-only-ci-check-time-limit.md:97'
+        status: PASS
+      - member: 'remove the poll print'
+        evidence: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.1.docs-only-ci-check-time-limit.md:98'
+        status: PASS
+      - member: 'drop one file from test:docs'
+        evidence: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.1.docs-only-ci-check-time-limit.md:99'
+        status: PASS
+    set_reason: ''
+    record: 'docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.qa.1.docs-only-ci-check-time-limit.md:89'
+  - id: 10
+    kind: documentation
+    status: PASS
+    code_citation: 'CHANGELOG.md:9'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+    members: []
+    set_reason: ''
+    record: ''
+  - id: 11
+    kind: documentation
+    status: PASS
+    code_citation: 'docs/reference/configuration.md:487'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+    members: []
+    set_reason: ''
+    record: ''
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: "Move sayWhy above run()'s doc comment so the comment documents run() again (CR-1)"
+      refs: ['shared/resources/ci-tree-equivalence.js']
+      remedy: unverified
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []

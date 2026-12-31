@@ -1,0 +1,192 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "aa956d70a2952c1363760f0be07b9097c5b767bc",
+  "dirty_paths": [],
+  "document": "docs/tasks/task.358.bounded-spawn-helper/task.358.bounded-spawn-helper.md",
+  "result": {
+    "bytes": 8894,
+    "sha256": "83a6a121155c4185b771b64dca459a06878828f9bb864273128c999bbb44d854",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 10,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "934d8895c9f83a8c745894bcc87b35f3b3ab243c133f2d4d3dfdb98d183c8ffd",
+      "status": "PASS",
+      "description": "Both helper exports return >1 MiB output where bare spawnSync fails ENOBUFS",
+      "code_citation": "shared/resources/bounded-spawn.js:29",
+      "test_citation": "shared/resources/tests/bounded-spawn.test.mjs:31",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Tests at :22 (premise, bare spawnSync ENOBUFS), :31 (boundedSpawnSync), :38 (boundedExecFileSync). The lane is `npm test` via test:suite, whose glob includes shared/resources/tests/*.test.mjs; .github/workflows/test.yml runs it per PR with no paths-ignore. Advisory: the criterion asks for a record but does not name where it lives (record preflight flag no-location)."
+    },
+    {
+      "id": "#2",
+      "text_hash": "48e9203f04834604f73736ee523fb9329fd2af4f8753679dc2a6a66bad7221aa",
+      "status": "PASS",
+      "description": "Caller maxBuffer kept; maxBuffer: undefined still gets MAX_BUFFER",
+      "code_citation": "shared/resources/bounded-spawn.js:25",
+      "test_citation": "shared/resources/tests/bounded-spawn.test.mjs:52",
+      "members": [],
+      "non_member_fail": null,
+      "note": "withBound writes `maxBuffer: o.maxBuffer ?? MAX_BUFFER` after the spread. Test :45 keeps a caller's maxBuffer of 10 (ENOBUFS). Test :52 asserts withBound({maxBuffer: undefined}).maxBuffer === MAX_BUFFER."
+    },
+    {
+      "id": "#3",
+      "text_hash": "003dc490961ea0ea21aad935a836b1e2f5cf903c143c201813eeb22dee1ac8c1",
+      "status": "PASS",
+      "description": "Six wrapper definitions call boundedSpawnSync or boundedExecFileSync",
+      "code_citation": "shared/resources/tick-in-pr.js:125",
+      "test_citation": "shared/resources/tests/git-output-bounded.test.mjs:975",
+      "members": [
+        {
+          "member": "tick-in-pr.js makeExec",
+          "evidence": "shared/resources/tick-in-pr.js:125 (boundedSpawnSync)",
+          "status": "PASS"
+        },
+        {
+          "member": "gh-stage.js makeExec",
+          "evidence": "shared/resources/gh-stage.js:269 (boundedExecFileSync)",
+          "status": "PASS"
+        },
+        {
+          "member": "doc-link-branch.test.mjs sh",
+          "evidence": "shared/resources/tests/doc-link-branch.test.mjs:327 (boundedSpawnSync)",
+          "status": "PASS"
+        },
+        {
+          "member": "push-policy.test.mjs run",
+          "evidence": "shared/resources/tests/push-policy.test.mjs:55 (boundedSpawnSync)",
+          "status": "PASS"
+        },
+        {
+          "member": "doc-link-branch-sites-execute.test.js sh",
+          "evidence": "tests/doc-link-branch-sites-execute.test.js:48 (boundedSpawnSync)",
+          "status": "PASS"
+        },
+        {
+          "member": "release-ci-gate.test.js sh",
+          "evidence": "tests/release-ci-gate.test.js:61 (boundedSpawnSync)",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The population test at :975 turns red on an unbounded variable-command spawn in the tracked tree. QA mutation proof (qa.1 :146) restored the bare spawnSync in tick-in-pr.js and the test went red, naming tick-in-pr.js:125."
+    },
+    {
+      "id": "#4",
+      "text_hash": "4a7ff7c5e11f82f5c6c501713649cad547e3ff342df5c857dd06f681a66f03b2",
+      "status": "PASS",
+      "description": "Guard fails on pre-bug-26 makeExec and passes the tree",
+      "code_citation": "shared/resources/tests/git-output-bounded.test.mjs:732",
+      "test_citation": "shared/resources/tests/git-output-bounded.test.mjs:975",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Calibration test :732 inlines the pre-bug-26 makeExec text and flags it. Population test :975 passes the tree. Both run per PR (shared/resources/tests/*.test.mjs is in test:suite)."
+    },
+    {
+      "id": "#5",
+      "text_hash": "bb85d60d1ec8adcd86e107fc389c1213470f1597d83c2412a37a47511739d6e2",
+      "status": "PASS",
+      "description": "bounded-spawn.test.mjs spawns one oversized child per export plus premise and caller-maxBuffer cases",
+      "code_citation": "shared/resources/tests/bounded-spawn.test.mjs:22",
+      "test_citation": "shared/resources/tests/bounded-spawn.test.mjs:31",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The file holds the premise case (:22), one oversized child per export (:31, :38), the caller-maxBuffer case (:45), and the withBound assertion with no spawn (:52). The rewording was flagged by criteria-drift with approved=true (Lorien, 2026-12-09), so there is no amendment failure."
+    },
+    {
+      "id": "#6",
+      "text_hash": "aa114df35d853e57e2ff744bbb4b81065458f477622d1512c1581f3b63acb7cb",
+      "status": "PASS",
+      "description": "bundle:check, lint:shell and lint:secrets clean",
+      "code_citation": ".github/workflows/secret-scan.yml:77",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ aa956d70a2952c1363760f0be07b9097c5b767bc — All three are command-clean or CI-state results. bundle:check was run read-only at this head and printed '129 skill(s) checked, 0 problems'. lint:shell runs per PR in .github/workflows/shellcheck.yml and lint:secrets in secret-scan.yml; /finalise Step 6 grades both from CI. The criterion rewording is drift-approved (Lorien, 2026-12-09).",
+      "ci_reading": "CI reading 1: SUCCESS @ aa956d70a2952c1363760f0be07b9097c5b767bc"
+    },
+    {
+      "id": "#7",
+      "text_hash": "1096e666fab3b1cddda59f05b24ac82cde82c4d5d3aed38559f786c7e7c318d6",
+      "status": "PASS",
+      "description": "Every exemption and allowlist entry has a reason over 20 characters, test-checked",
+      "code_citation": "shared/resources/tests/git-output-bounded.test.mjs:441",
+      "test_citation": "shared/resources/tests/git-output-bounded.test.mjs:1002",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Test :1002 asserts why.length > 20 for each VARIABLE_SPAWN_ALLOWLIST entry (:1018) and each EXEMPT_COMMANDS entry (:1024), and that each allowlist file is tracked. Advisory: the criterion does not name where the record lives (no-location)."
+    },
+    {
+      "id": "#8",
+      "text_hash": "777669b60eb34639e6c49cbf65ba275dcd94692aeb76d08b1171a6e5bef35108",
+      "status": "PASS",
+      "description": "Three section 8 mutations each turn a named test red, recorded in QA report",
+      "code_citation": "docs/tasks/task.358.bounded-spawn-helper/task.358.qa.1.bounded-spawn-helper.md:145",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "remove maxBuffer from bounded-spawn.js",
+          "evidence": "qa.1.bounded-spawn-helper.md:145 (withBound without the bound; 'boundedSpawnSync returns output larger than 1 MiB' and 'boundedExecFileSync returns output larger than 1 MiB' red)",
+          "status": "PASS"
+        },
+        {
+          "member": "restore pre-bug-26 makeExec in tick-in-pr.js",
+          "evidence": "qa.1.bounded-spawn-helper.md:146 (variable-command population test red, naming tick-in-pr.js:125)",
+          "status": "PASS"
+        },
+        {
+          "member": "delete one VARIABLE_SPAWN_ALLOWLIST entry",
+          "evidence": "qa.1.bounded-spawn-helper.md:147 (population test red, naming lint-secrets.test.mjs:210)",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Each unit has a committed line naming the mutation and the red test. Later cycles re-proved further guard mutations (qa.2 :149, qa.3 :71, qa.4 :77, qa.5 :121)."
+    },
+    {
+      "id": "#9",
+      "text_hash": "9a992d7de0d6d0ec9cd8fc7e431dfc8098d66380128bb2be14d1d3ef1b0ed22e",
+      "status": "PASS",
+      "description": "CHANGELOG [Unreleased] cites (task 358)",
+      "code_citation": "CHANGELOG.md:9",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "I read it. The entry sits under ## [Unreleased] (line 5), in ### Fixed. Its heading ends '(task 358).' and describes the helper, the migrated wrappers and the second guard scan. No changelog corpus guard was identified, so none is named."
+    },
+    {
+      "id": "#10",
+      "text_hash": "f71173b7641eac7a0412a92207a0906046859dee81424f5d0196ca3a40701c8f",
+      "status": "PASS",
+      "description": "Guard header states what remains out of scope",
+      "code_citation": "shared/resources/tests/git-output-bounded.test.mjs:28",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "I read it. The 'NOT covered' paragraph names async exec/execFile, callers of an injected exec('git', ...) held by the EXEC_OPTS/GIT_EXEC_OPTS constants, and a literal non-git command. The option constants appear as held, not as a plain 'out of scope' item, which is acceptable. T358-CR-9/CR-10 (template-literal command, options in a later argument) are known and deferred to task 362 / #1055."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "#1",
+      "note": "Criterion asks for a record without naming where it lives (record preflight no-location). Evidence was taken from bounded-spawn.test.mjs; this is not a FAIL."
+    },
+    {
+      "ac_id": "#7",
+      "note": "Same no-location flag. The test that checks the reasons is git-output-bounded.test.mjs:1002."
+    },
+    {
+      "ac_id": "PR approval",
+      "note": "pr_review_decision is null (single-maintainer repo). The newest co-located pr-review (task.358.pr-review.1.bounded-spawn-helper.md) has verdict CONCERNS, with 3 doc-only findings fixed in aa956d70a. QA gate 5 is PASS (100) with open lows T358-CR-9 and T358-CR-10, deferred by the owner to task 362 / #1055 (recorded in the Change Log)."
+    }
+  ]
+}

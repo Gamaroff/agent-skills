@@ -1,0 +1,233 @@
+schema: 2
+task: 'task.381.qa-loop-escalates-designs-and-owner-only-entries'
+task_title: 'The QA loop escalates designs and owner-only entries'
+gate: CONCERNS
+status_reason: 'The three cycle 2 findings are fixed. One sentence names the wrong source for the owner move, and a nested flow map reads as not PASS.'
+reviewer: 'QA Engineer'
+head: 'd55a08f36de8ae27ae5b333d9ceb59afedb89316'
+updated: '2026-12-30T19:40:20Z'
+
+top_issues:
+  - id: 'QA-381-6'
+    severity: medium
+    file: 'shared/resources/develop-pipeline-step-5-6-qa-loop.md'
+    finding: 'Invoke qa-fix says to take the move from the Issues Log entry, which records only a recommendation (origin: code-review, confirmed by QA against the entry template)'
+    suggested_action: 'Take the move from the printed Design decision line, and only the mechanism and alternative from the entry'
+    suggested_owner: dev
+    status: closed
+    fixed_date: '2026-12-30'
+  - id: 'QA-381-7'
+    severity: low
+    file: 'shared/resources/qa-diminishing-returns.js'
+    finding: 'A flow map nested under a block-style NFR entry adds unreadable, so an all-PASS gate reads as not PASS (origin: code-review, reproduced by QA)'
+    suggested_action: 'Apply the flow-map branch only at the indent of the NFR entries, with a PASS control'
+    suggested_owner: dev
+    status: closed
+    fixed_date: '2026-12-30'
+
+waiver:
+  active: false
+
+quality_score: 90
+
+evidence:
+  tests_reviewed: 10268
+  phases_verified: '5/5'
+  trace:
+    phases_covered: [1, 2, 3, 4, 5]
+    phases_with_issues: [2, 3]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 34
+    escaped: 0
+    boundary: true
+    boundary_signals: ['refuses']
+    notes: 'owner-change-since-gate.sh and accept-qa-residual --check probed'
+  performance:
+    status: PASS
+    notes: 'Unchanged'
+  reliability:
+    status: CONCERNS
+    notes: 'QA-381-6'
+  maintainability:
+    status: PASS
+    notes: 'Shared sources, bundled copies in sync'
+
+criteria_grades:
+  - id: 1
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/qa-diminishing-returns.js:624'
+    test_citation: 'shared/resources/tests/qa-diminishing-returns.test.mjs:632'
+    members: []
+    set_reason: 'One function; the two fixtures are asserted in one named test'
+    record: ''
+  - id: 2
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/develop-pipeline-step-5-6-qa-loop.md:1063'
+    test_citation: 'evals/shared/tests/qa-owner-decision-wiring.test.mjs:221'
+    members: []
+    set_reason: 'One halt branch'
+    record: ''
+  - id: 3
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/owner-change-since-gate.sh:41'
+    test_citation: 'evals/shared/tests/qa-owner-decision-wiring.test.mjs:512'
+    members: []
+    set_reason: 'One refusal'
+    record: ''
+  - id: 4
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/repeat-subject.mjs:94'
+    test_citation: 'evals/shared/tests/repeat-subject.test.mjs:196'
+    members: []
+    set_reason: 'One command on one pair of gates'
+    record: ''
+  - id: 5
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/develop-pipeline-step-5-6-qa-loop.md:1090'
+    test_citation: 'evals/shared/tests/qa-owner-decision-wiring.test.mjs:240'
+    members: []
+    set_reason: 'One halt and its suppression'
+    record: ''
+  - id: 6
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/accept-qa-residual.js:671'
+    test_citation: 'shared/resources/tests/accept-qa-residual.test.mjs:339'
+    members: []
+    set_reason: 'Two answers of one flag'
+    record: ''
+  - id: 7
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/develop-pipeline-resume-contract.md:739'
+    test_citation: 'evals/shared/tests/qa-owner-decision-wiring.test.mjs:622'
+    members: []
+    set_reason: 'One offer and the matching option text'
+    record: ''
+  - id: 8
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/develop-pipeline-step-5-6-qa-loop.md:623'
+    test_citation: 'evals/shared/tests/qa-owner-decision-wiring.test.mjs:440'
+    members: []
+    set_reason: 'One call with three slots'
+    record: ''
+  - id: 9
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/develop-pipeline-step-5-6-qa-loop.md:621'
+    test_citation: 'evals/shared/tests/qa-owner-decision-wiring.test.mjs:440'
+    members: []
+    set_reason: 'One call site'
+    record: ''
+  - id: 10
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/develop-pipeline-step-5-6-qa-loop.md:1104'
+    test_citation: 'evals/shared/tests/qa-owner-decision-wiring.test.mjs:359'
+    members: []
+    set_reason: 'One lock field across both halts'
+    record: ''
+  - id: 11
+    kind: re-run
+    status: PASS
+    code_citation: 'package.json:25'
+    test_citation: 'NOT_APPLICABLE: re-run criterion'
+    members: []
+    set_reason: 'One command'
+    record: ''
+  - id: 12
+    kind: process
+    status: PASS
+    code_citation: 'evals/shared/tests/qa-owner-decision-wiring.test.mjs:221'
+    test_citation: 'NOT_APPLICABLE: process criterion'
+    members: []
+    set_reason: 'The mutations are one table in the record'
+    record: 'docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa.3.qa-loop-escalates-designs-and-owner-only-entries.md:72'
+  - id: 13
+    kind: re-run
+    status: PASS
+    code_citation: 'skills/develop-task/SKILL.md:1'
+    test_citation: 'NOT_APPLICABLE: re-run criterion'
+    members:
+      - member: 'skills/develop-task/'
+        evidence: 'docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa.3.qa-loop-escalates-designs-and-owner-only-entries.md:87'
+        status: PASS
+      - member: 'skills/develop-story/'
+        evidence: 'docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa.3.qa-loop-escalates-designs-and-owner-only-entries.md:88'
+        status: PASS
+      - member: 'skills/qa-task/'
+        evidence: 'docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa.3.qa-loop-escalates-designs-and-owner-only-entries.md:89'
+        status: PASS
+      - member: 'skills/qa-story/'
+        evidence: 'docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa.3.qa-loop-escalates-designs-and-owner-only-entries.md:90'
+        status: PASS
+    set_reason: ''
+    record: 'docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa.3.qa-loop-escalates-designs-and-owner-only-entries.md:83'
+  - id: 14
+    kind: re-run
+    status: PASS
+    code_citation: 'shared/resources/accept-qa-residual.sh:1'
+    test_citation: 'NOT_APPLICABLE: re-run criterion'
+    members: []
+    set_reason: 'One command'
+    record: 'docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa.3.qa-loop-escalates-designs-and-owner-only-entries.md:92'
+  - id: 15
+    kind: documentation
+    status: PASS
+    code_citation: 'CHANGELOG.md:9'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+    members: []
+    set_reason: 'One entry'
+    record: ''
+  - id: 16
+    kind: documentation
+    status: PASS
+    code_citation: 'shared/resources/develop-pipeline-step-5-6-qa-loop.md:1264'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+    members: []
+    set_reason: 'The sweep hits are listed with their disposition in QA report 1'
+    record: ''
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix QA-381-6 and QA-381-7'
+      refs: ['shared/resources/develop-pipeline-step-5-6-qa-loop.md']
+  future:
+    - action: 'Teach the safety-clause reader the flow-style security map (pre-existing)'
+      refs: ['shared/resources/qa-safety-clause1.sh']
+      remedy: unverified
+    - action: 'Apply a logged waive only to the entry it waived'
+      refs: ['shared/resources/develop-pipeline-step-5-6-qa-loop.md']
+      remedy: unverified
+    - action: 'Run the owner-decision check on a resume or grant that enters 5b'
+      refs: ['shared/resources/develop-pipeline-step-5-6-qa-loop.md']
+      remedy: unverified
+    - action: 'Give a halt that stopped before its commit a way to finish'
+      refs: ['shared/resources/develop-pipeline-resume-contract.md']
+      remedy: unverified
+    - action: 'Commit before setting the resume phase, so the Stop hook cannot name qa-fix during a design halt'
+      refs: ['shared/resources/develop-pipeline-step-5-6-qa-loop.md']
+      remedy: unverified
+    - action: 'Commit a waive edit of a gate when it is made'
+      refs: ['shared/resources/develop-pipeline-resume-contract.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['QA-381-6 and QA-381-7 fixed']

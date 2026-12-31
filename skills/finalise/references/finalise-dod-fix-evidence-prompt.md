@@ -1,6 +1,6 @@
 ---
 name: finalise-dod-fix-evidence-prompt
-description: Explore subagent prompt for the fix-evidence check that replaces AC traceability when /finalise runs in bug mode (--bug). Substitute <BUG_FILE>, <PR_NUMBER>, <DIFF_FILE>, <DIFF_LINE>, and <IMPL_REPORT> before dispatching.
+description: Explore subagent prompt for the fix-evidence check that replaces AC traceability when /finalise runs in bug mode (--bug). Substitute <BUG_FILE>, <PR_NUMBER>, <PR_STATE>, <PR_REVIEW_DECISION>, <DIFF_FILE>, <DIFF_LINE>, and <IMPL_REPORT> before dispatching.
 ---
 <!-- AUTO-GENERATED — DO NOT EDIT. Source: shared/resources/finalise-dod-fix-evidence-prompt.md. Regenerate via `npm run bundle`. -->
 
@@ -8,7 +8,8 @@ description: Explore subagent prompt for the fix-evidence check that replaces AC
 
 **Usage**: Dispatch as an Explore subagent from `/finalise --bug` Steps 3–5 parallel dispatch, in the
 slot the AC traceability agent occupies on the story/task path. Substitute `<BUG_FILE>`,
-`<PR_NUMBER>`, `<DIFF_FILE>`, `<DIFF_LINE>` and `<IMPL_REPORT>` before sending.
+`<PR_NUMBER>`, `<PR_STATE>`, `<PR_REVIEW_DECISION>`, `<DIFF_FILE>`, `<DIFF_LINE>` and `<IMPL_REPORT>`
+before sending.
 
 A bug report has no acceptance criteria. What it has instead is a single expected behaviour, a fix
 that claims to produce it, and a regression test that claims to prove it. This agent checks those
@@ -40,17 +41,21 @@ their verdicts, and any mutation note ("red before the fix at `<sha>`", "reverte
 
 ### Step 2: Check PR status
 
-Run: `gh pr view <PR_NUMBER> --json state,reviewDecision,url 2>/dev/null`
+Run nothing: the caller read the PR on its forge and passes the answers (task 357, as the AC
+prompt does since task 351). A `gh` call here cannot address a Bitbucket PR.
 
-- If PR number not found: set pr_status = NOT_FOUND, pr_review_decision = null.
-- Parse `state` (OPEN | MERGED) and `reviewDecision` (APPROVED | REVIEW_REQUIRED | CHANGES_REQUESTED | null).
+- `<PR_NUMBER>` empty: set pr_status = NOT_FOUND, pr_review_decision = null.
+- Otherwise the state is `<PR_STATE>` (OPEN | MERGED | CLOSED | unknown) and the review decision
+  `<PR_REVIEW_DECISION>` (APPROVED | REVIEW_REQUIRED | CHANGES_REQUESTED | null | unknown). `unknown`
+  means the caller could not read it (Bitbucket has no review decision): report it as `unknown`,
+  never as approved and never as missing.
 
 ### Step 3: Check the fix evidence
 
 Read the file paths modified in the PR from `<DIFF_FILE>.names` (`tr '\0' '\n' < <DIFF_FILE>.names`),
 and their hunks from `<DIFF_FILE>`; the names list keeps bundled `skills/*/references/` copies, and
 the patch leaves them out only when `<DIFF_LINE>` (the line Step 3a's reader printed) starts
-`source=merge-base` (a `source=forge` patch keeps them). When the names list is empty or missing,
+`source=merge-base` or `source=merge-commit` (a `source=forge` patch keeps them). When the names list is empty or missing,
 the change could not be read (`<DIFF_LINE>` reads `unresolved: …`): every check that needs the diff is `FAIL` with the note "the
 change could not be read", never `PASS` or `NOT_APPLICABLE`. Then, for each check below, cite
 `path:line` — a check with no citation is `FAIL`, never `PASS`.
@@ -83,8 +88,15 @@ and a test that exists but sits in a lane the per-PR job does not run.
 
 ### Step 4: Check documentation updates
 
-- **Bug report fix record**: every iteration carries Investigation + Fix Implementation; the last
-  carries QA Verification; no template placeholders (`{…}`, `[TBD]`) remain.
+- **Bug report fix record**: run the deterministic iteration check first —
+  `command node .agents/skills/finalise/references/finalise-preconditions.js bug-iterations --file "<BUG_FILE>" --json` —
+  which verifies every `### Iteration <N>` under `## Developer Fix Cycle` carries substantive
+  `#### Investigation` (or `#### Re-Investigation`), `#### Fix Implementation`, and `**Decision**:`
+  lines (plus `#### QA Verification` on the last iteration) with no template placeholders (`{…}`,
+  `[TBD]`) remaining. A non-zero exit (`reason: "missing"`) is a `FAIL` naming every offending
+  iteration and missing field from `problems[]`. It also reports a template filler line left above
+  the first iteration, with its line number. It is the only judge of the text above the first
+  `### Iteration`: do not grade anything there that it did not name.
 - **Status History**: the `## Status History` table exists and its last row matches the current
   status.
 - **Change Log**: count `^## Change Log` headings in the bug file — the expected count is **0**

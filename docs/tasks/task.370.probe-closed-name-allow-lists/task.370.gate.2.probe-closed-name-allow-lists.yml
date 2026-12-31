@@ -1,0 +1,72 @@
+schema: 2
+task: 'task.370.probe-closed-name-allow-lists'
+task_title: 'Probe closed name allow-lists with their own cases'
+gate: CONCERNS
+status_reason: 'Cycle 2 refute pass. T370-CR-1 is fixed and mutation-proven (covered). The full-diff review found one medium bug that QA reproduced: a relative cases path outside the repository is recorded as if it were repo-relative. It also found one low doc mismatch (cases_source.count is the size of the source, not the number of cases run).'
+reviewer: 'QA Engineer'
+head: '5a6412b174cb6ac30b177a840dbd6a05d0ce9b9d'
+updated: '2026-12-14T21:46:46Z'
+
+top_issues:
+  - id: 'T370-CR-2'
+    severity: medium
+    file: 'shared/resources/security-probe.mjs'
+    finding: 'casesSourceFor keeps the caller''s string when the cases file is outside repoRoot, so a relative --cases-file run from a cwd outside the repository records "tests/fixtures/probe/agent-names.cases.json", which is the same value an in-repo file records. Two different files read as one in cases_source.path (origin: code-review, reproduced by QA; control: an absolute outside path is kept absolute, and an in-repo path is made relative correctly).'
+    suggested_action: 'When the resolved file is outside the root, record the resolved absolute path rather than the caller''s string, and add a test whose relative cases path resolves outside repoRoot.'
+    suggested_owner: dev
+    status: open
+  - id: 'T370-CR-3'
+    severity: low
+    file: 'shared/resources/probe-boundary-rule.md'
+    finding: '§3.3 says cases_source.count "shows how many cases ran", but casesSourceFor sets it to cases.length, the number of cases in the source. A declined run reads the same, and under shell-argv the executed count is twice it (bash and zsh).'
+    suggested_action: 'Reword: count is how many cases the source holds; point the reviewer to totals.executed and declined for what ran.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 90
+
+evidence:
+  tests_reviewed: 6
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [1, 2]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary_signals: ["never"]
+    boundary_reason: 'The one signal is "never" in SC4 ("never under .claude/state/"), which is a rule about where QA writes a file, not an input gate. The diff adds no accept/reject predicate: casesSourceFor and withCasesSource describe a run and pick a message, and neither prevents an action.'
+    notes: 'boundary: false. Candidates named: casesSourceFor (a recorder; T370-CR-2 is about its accuracy, not about refusing input) and withCasesSource (chooses the reason_detail text; never changes the verdict).'
+  performance:
+    status: PASS
+    notes: 'Not applicable: the task sets no performance bound.'
+  reliability:
+    status: PASS
+    notes: 'Legacy records still load through readRecord. Verdict, reason and controlKey are unchanged.'
+  maintainability:
+    status: PASS
+    notes: 'Rule stated once (§3.3). Bundle in sync.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'Advisory CR-2 (low, confidence medium, not reproduced): cases_source is left out of controlKey, so a corpus run and a cases-file run of one control replace each other with no onReplace warning (argv is the same). Consider warning when cases_source.kind or sha256 changes.'
+      refs: ['shared/resources/security-probe.mjs']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['Fix T370-CR-2']

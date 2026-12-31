@@ -1,0 +1,321 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "351b94bea759160cabe62e427872d0af1eb0b189",
+  "dirty_paths": [
+    "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.implementation.1.colab-remote-ssh-ide-workstation-initial-run.md",
+    "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.pr-review.1.colab-remote-ssh-ide-workstation.md"
+  ],
+  "document": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.colab-remote-ssh-ide-workstation.md",
+  "result": {
+    "bytes": 14196,
+    "sha256": "7828d8af4b58c7a8f77fd12279b9e48dc377a3ce07b2c6265dcbfe171e1a6cfa",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 18,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "28a84ca4bfd8e9aa7d5f6845e77d14151b7fb256f3a156c568d20084598220ab",
+      "status": "PASS",
+      "description": "ssh-config --apply/--remove output is clean on re-check, 0600, six states",
+      "code_citation": "scripts/colab/ssh-config.sh:170",
+      "test_citation": "tests/test-colab-workstation.test.js:207",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Six-state check/apply parity is tested at :207 and :291. Idempotence, 0600 mode and byte-exact --remove round trip are tested at :314. The tests are under tests/*.test.js, which `npm test` runs in .github/workflows/test.yml on pull_request. Criteria drift is clean (reviewed-blob base)."
+    },
+    {
+      "id": "#2",
+      "text_hash": "f8fb1c776d8b706c618d3eded320968ae17037adb91508b9007bd790098cc330",
+      "status": "PASS",
+      "description": "colab:up provisions VM, tools, gh, tmux, full clone, npm install",
+      "code_citation": "scripts/colab/dev-up.sh:309",
+      "test_citation": "tests/test-colab-workstation.test.js:938",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The clone uses --no-single-branch (dev-up.sh:309) and then runs npm install (:319). bootstrap --workstation installs tmux and gh (bootstrap.sh:236). The offline tests at :938 (clone and npm install) and :1161 (tmux and gh) run per PR in test.yml. The live run is recorded in the QA report at task.364.qa.1...md:72 (acceptance-364 step 1: full clone, .agents/skills link, npm install, rc 0)."
+    },
+    {
+      "id": "#3",
+      "text_hash": "236a524f590c0e11b93a832a1e0e8c28627a1af7f757674006ac38f4e585363e",
+      "status": "PASS",
+      "description": "Six concurrent ssh over shared master, zero HTTP 429",
+      "code_citation": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.qa.1.colab-remote-ssh-ide-workstation.md:73",
+      "test_citation": "NOT_APPLICABLE: measured criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "This is a count bound (6 channels, 0 x 429) on the live Colab service, which no per-PR test can assert. The committed QA report records 'Live probe and acceptance-364 step 2: six answers each, 0 lines mentioning 429'. The command is named there (acceptance-364, Phase 0 probe). It is not a wall-clock bound. The offline test at :962 shows only the master reaches colab."
+    },
+    {
+      "id": "#4",
+      "text_hash": "dc1c2170bc70439fd1faca0afb345713edd4c203d07cba709b1a056b0b9245cd",
+      "status": "PASS",
+      "description": "ssh -G shows managed ForwardAgent no; sessions never share socket",
+      "code_citation": "scripts/colab/ssh-config.sh:150",
+      "test_citation": "tests/test-colab-workstation.test.js:392",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The test at :392 runs the real ssh -G against a Host * that sets ForwardAgent yes. The tests at :408 and :436 cover distinct sockets per session or store. All run per PR in test.yml."
+    },
+    {
+      "id": "#5",
+      "text_hash": "2a77fc9770804fad4825f634682cc9dbfb21f93ad24a0397a4e0d07d3db4c084",
+      "status": "PASS",
+      "description": "With session gone, ssh colab-dev fails; proxy-mode never run",
+      "code_citation": "scripts/colab/ssh-config.sh:142",
+      "test_citation": "tests/test-colab-workstation.test.js:498",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The ProxyCommand checks colab status before it runs exec proxy-mode. The test at :498 uses the real ssh and a stub colab. The live run is in qa.1:75 (step 8: ssh rc 255, no acc-364 session)."
+    },
+    {
+      "id": "#6",
+      "text_hash": "cfb6bc4672557207519f395c2869e8f252b71980f6fe8f37dec2355d4f3487aa",
+      "status": "PASS",
+      "description": "colab:down refuses (3) on four unsaved kinds, 1 on failure, else stops",
+      "code_citation": "scripts/colab/audit-unsaved.sh:26",
+      "test_citation": "tests/test-colab-workstation.test.js:633",
+      "members": [
+        {
+          "member": "modified/staged tracked files",
+          "evidence": "tests/test-colab-workstation.test.js:594",
+          "status": "PASS"
+        },
+        {
+          "member": "untracked non-ignored files",
+          "evidence": "tests/test-colab-workstation.test.js:599",
+          "status": "PASS"
+        },
+        {
+          "member": "commits not on origin (branch and detached HEAD)",
+          "evidence": "tests/test-colab-workstation.test.js:601",
+          "status": "PASS"
+        },
+        {
+          "member": "git stashes",
+          "evidence": "tests/test-colab-workstation.test.js:606",
+          "status": "PASS"
+        },
+        {
+          "member": "linked worktree",
+          "evidence": "tests/test-colab-workstation.test.js:615",
+          "status": "PASS"
+        },
+        {
+          "member": "check cannot finish (exit 1)",
+          "evidence": "tests/test-colab-workstation.test.js:644",
+          "status": "PASS"
+        },
+        {
+          "member": "clean / --force stop (exit 0)",
+          "evidence": "tests/test-colab-workstation.test.js:664",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The UNSAVED table at :594-629 drives one test per kind (:633), each asserting exit 3 and no colab stop. A failed connection is tested at :653 and --force at :703. The live refusal (rc 3) is in qa.1:76. All tests run per PR in test.yml."
+    },
+    {
+      "id": "#7",
+      "text_hash": "64d67b470920fb7d1bf1cc55df0453978f67f8d17b2239989a5d0fa9cc0e959a",
+      "status": "PASS",
+      "description": "as-colabrunner ci:fast runs as colabrunner in copy with uncommitted edits",
+      "code_citation": "scripts/colab/as-colabrunner.sh:77",
+      "test_citation": "tests/test-colab-workstation.test.js:1374",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The test at :1374 asserts runuser -u colabrunner runs in the copy, sees the uncommitted edit, and never chowns the checkout. The live run is in qa.1:77: uid=1001 colabrunner, ci:fast 0 fail, checkout owner still root."
+    },
+    {
+      "id": "#8",
+      "text_hash": "94ead55bb9ecc44cdc463ca9508c998681a116f4177627173b2b1d8e90c09e60",
+      "status": "PASS",
+      "description": "Token sent only with --gh-auth/--gh-token-stdin, never argv/.git/config",
+      "code_citation": "scripts/colab/dev-up.sh:133",
+      "test_citation": "tests/test-colab-workstation.test.js:797",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The test at :797 checks the token goes on stdin only. The test at :928 checks that without a flag GH_TOKEN is not sent. The live push was moved to a follow-up task (T364-QA-3) with the owner's approval on 2026-12-12, recorded at task doc :350. The criterion's own text names only the offline test as its evidence."
+    },
+    {
+      "id": "#9",
+      "text_hash": "70fabe1f97f89f2078adf2e74e583a061caa90fd53cf2e89df9f89dcc71a877a",
+      "status": "PASS",
+      "description": "Drive/--cache-dir caches archives offline; unmounted Drive gives one notice",
+      "code_citation": "scripts/colab/bootstrap.sh:268",
+      "test_citation": "tests/test-colab-workstation.test.js:1309",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Drive-mounted cache is tested at :1309, the copy to Drive at :1346, and the unmounted notice at :1364. qa.1:79 records the live 'not mounted' notice and a successful run. The live Drive observation-log run was moved to a follow-up task with the owner's approval (task doc :353)."
+    },
+    {
+      "id": "#10",
+      "text_hash": "87f8773011dc23f19fb14d5c1a5763cefa48ff791842f8af23a92e5741962958",
+      "status": "PASS",
+      "description": "Warm colab:up re-run: single git fetch, no re-download or re-clone",
+      "code_citation": "scripts/colab/dev-up.sh:298",
+      "test_citation": "tests/test-colab-workstation.test.js:987",
+      "members": [],
+      "non_member_fail": null,
+      "note": "A per-PR test can assert this, so it is graded as a behaviour criterion. The test at :987 asserts fetch --all --tags only, with no clone, checkout, pull or reset. The test at :1161 asserts 'phase: workstation skipped' with no calls on the second boot. The live warm run is in qa.1:80 (both stamps valid, fetch only, 8 s)."
+    },
+    {
+      "id": "#11",
+      "text_hash": "891508e457945c8eeb0ce3bfebb8b45a84525936c321b2101bb05cd383949855",
+      "status": "PASS",
+      "description": "Warm cache install: zero curl for node, jq, shellcheck, gh",
+      "code_citation": "scripts/colab/bootstrap.sh:89",
+      "test_citation": "tests/test-colab-workstation.test.js:1243",
+      "members": [
+        {
+          "member": "node",
+          "evidence": "tests/test-colab-workstation.test.js:1243",
+          "status": "PASS"
+        },
+        {
+          "member": "jq",
+          "evidence": "tests/test-colab-workstation.test.js:1243",
+          "status": "PASS"
+        },
+        {
+          "member": "shellcheck",
+          "evidence": "tests/test-colab-workstation.test.js:1243",
+          "status": "PASS"
+        },
+        {
+          "member": "gh",
+          "evidence": "tests/test-colab-workstation.test.js:1243",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The four-archive test added for T364-QA-2 asserts four cache-hits and zero curl calls. qa.2:140-142 records the node, shellcheck and gh checksum mutations, each turning it red."
+    },
+    {
+      "id": "#12",
+      "text_hash": "cb6b7f24d64f6851caea7c3593c0f14eb3c0a63fefb3ff70129d3b9c14b8c88a",
+      "status": "PASS",
+      "description": "npm run lint:shell passes at warning on the new/updated scripts",
+      "code_citation": ".github/workflows/shellcheck.yml:28",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ 351b94bea759160cabe62e427872d0af1eb0b189 — The whole evidence is the lint run. No re-run at head was supplied. The shellcheck.yml lane runs on pull_request, and the head's CI reading decides it. QA recorded 162 scripts clean at an earlier head (qa.1:82).",
+      "ci_reading": "CI reading 1: SUCCESS @ 351b94bea759160cabe62e427872d0af1eb0b189"
+    },
+    {
+      "id": "#13",
+      "text_hash": "443a27fcc318115d99170bc84ee961dcbe74e6b84aafd3bf7f8307a331f24ee9",
+      "status": "PASS",
+      "description": "lint:secrets, format:check, npm test, eval:all all exit 0",
+      "code_citation": ".github/workflows/test.yml:57",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ 351b94bea759160cabe62e427872d0af1eb0b189 — The whole evidence is these command runs. test.yml runs format:check, npm test and eval:all on pull_request, and secret-scan.yml:77 runs lint:secrets. CI at the head decides it. QA recorded green at 26104cd8e (qa.1:83), and gate.5 PASS is at 26d3606ac.",
+      "ci_reading": "CI reading 1: SUCCESS @ 351b94bea759160cabe62e427872d0af1eb0b189"
+    },
+    {
+      "id": "#14",
+      "text_hash": "35580abb2e9e58b66028326f590fb0373b6d3374bd9a65fb50c05d9a5f214482",
+      "status": "PASS",
+      "description": "Six dev-down fault-injection mutations each turn their own test red",
+      "code_citation": "docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.qa.1.colab-remote-ssh-ide-workstation.md:84",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "remove modified/staged check",
+          "evidence": "task.364.implementation.1...initial-run.md:80 (HEAD) — red: modified, staged-only, worktree edit",
+          "status": "PASS"
+        },
+        {
+          "member": "remove untracked check",
+          "evidence": "task.364.implementation.1...initial-run.md:81 (HEAD) — red: untracked file",
+          "status": "PASS"
+        },
+        {
+          "member": "remove unpushed-commit check",
+          "evidence": "task.364.implementation.1...initial-run.md:82 (HEAD) — red: branch commit, detached-HEAD commit",
+          "status": "PASS"
+        },
+        {
+          "member": "remove stash check",
+          "evidence": "task.364.implementation.1...initial-run.md:83 (HEAD) — red: stash",
+          "status": "PASS"
+        },
+        {
+          "member": "check only the main checkout",
+          "evidence": "task.364.implementation.1...initial-run.md:84 (HEAD) — red: linked-worktree edit",
+          "status": "PASS"
+        },
+        {
+          "member": "treat a git error as clean",
+          "evidence": "task.364.implementation.1...initial-run.md:85 (HEAD) — red: unreadable repository",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The QA report row qa.1:84 (and :157) records the six mutations as PASS and points to the implementation report for the detail. That report is committed at HEAD 351b94bea, and lines 79-86 list each mutation with the test it turned red, all reverted (13/13 green). The mutations sit in scripts/colab/audit-unsaved.sh, the audit that dev-down.sh sends to the VM."
+    },
+    {
+      "id": "#15",
+      "text_hash": "6393081aec88e144b063cb8521f5ba106c545ef4e79e32e7b2e50ac334e6d5b7",
+      "status": "PASS",
+      "description": "Zero leaked temp files/sockets; tmp-leak-ratchet.json unchanged",
+      "code_citation": "tests/test-colab-workstation.test.js:58",
+      "test_citation": "scripts/test-tmpdir.mjs:19",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Every temporary directory is removed in t.after (:56-58). tests/tmp-leak-ratchet.json is not among the 47 changed paths. The ratchet in scripts/test-tmpdir.mjs wraps `npm test`, which runs per PR (test.yml:57). qa.1:85 records 'tmp-leak: ratchet ok'."
+    },
+    {
+      "id": "#16",
+      "text_hash": "d435cd58ff2d7232b518c4a389041c9391312705ba50cefdaefaa7ff18b21db7",
+      "status": "PASS",
+      "description": "CHANGELOG [Unreleased] entry cites (task 364)",
+      "code_citation": "CHANGELOG.md:58",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Line 58 sits under '## [Unreleased]' (:5) and reads '`npm run colab:up` / `colab:down`: work on a Google Colab VM over SSH (task 364).' That cites the task as required. The repository has no changelog corpus test."
+    },
+    {
+      "id": "#17",
+      "text_hash": "6b1848a73cad309135c832efc7d167ac6aead0aa97682d46138d3dc778f79ea4",
+      "status": "PASS",
+      "description": "colab-remote-dev.md authored, linked from contributing README and AGENTS.md",
+      "code_citation": "docs/contributing/colab-remote-dev.md:1",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The guide exists ('# Working on a Colab VM over SSH'). docs/contributing/README.md:16 and AGENTS.md:236 link to it. The guide contains no '@' character, so there is no user@host literal to backtick. docs-link-check.yml runs on PRs that touch docs/**/*.md."
+    },
+    {
+      "id": "#18",
+      "text_hash": "1c93527a6b5ee5e065e6349367086668dc834af94ca038b0da3354cd6df44ab5",
+      "status": "PASS",
+      "description": "task.363 test:colab suite stays green with --workstation additions",
+      "code_citation": "scripts/colab/bootstrap.sh:128",
+      "test_citation": "tests/test-colab-runner.test.js:343",
+      "members": [],
+      "non_member_fail": null,
+      "note": "tests/test-colab-runner.test.js is in tests/*.test.js, so `npm test` runs it per PR (test.yml). qa.1:86 records 62/62. --workstation is an opt-in branch in bootstrap.sh."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "#2",
+      "note": "The full live acceptance transcript (the 'Step 5 — QA, live evidence' section, lines 98-117) exists only in uncommitted edits to the implementation report (git status: M). The committed HEAD copy lacks it, and qa.1:189 points readers there. The per-step summaries the criteria cite are in the committed qa.1:72-80. Commit the implementation report so the pointer resolves. This affects #2, #3, #7 and #10."
+    },
+    {
+      "ac_id": "#14",
+      "note": "The criterion says 'recorded in the QA report'. qa.1:84 records the outcome but defers the per-mutation detail to the implementation report (HEAD :79-86). It also says the mutations are 'in dev-down.sh', but they were made in scripts/colab/audit-unsaved.sh, which dev-down.sh runs."
+    }
+  ]
+}

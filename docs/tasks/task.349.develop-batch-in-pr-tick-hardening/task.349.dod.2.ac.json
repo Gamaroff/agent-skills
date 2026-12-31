@@ -1,0 +1,157 @@
+{
+  "schema": 1,
+  "dod_n": 2,
+  "head": "25cc0ebf6481131d5f3db71da6dbd31660531595",
+  "dirty_paths": [
+    "docs/tasks/task.349.develop-batch-in-pr-tick-hardening/task.349.implementation.1.develop-batch-in-pr-tick-hardening-initial-run.md"
+  ],
+  "document": "docs/tasks/task.349.develop-batch-in-pr-tick-hardening/task.349.develop-batch-in-pr-tick-hardening.md",
+  "result": {
+    "bytes": 7185,
+    "sha256": "d8d43c9cc1fd22a0c2e6dc6ab73cb0dbe5b312b3dabc387cad6f4eb149439e5a",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 7,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "F1",
+      "text_hash": "4dad723def9a16fb15b9ea1e194be0c5c50d6b8d838085ddcbb4fd603d14239c",
+      "status": "PASS",
+      "description": "CR-4 test scans every bash block; fails naming the block when a fifth derives the main tree",
+      "code_citation": "shared/resources/tests/tick-in-pr-batch-blocks.test.mjs:375",
+      "test_citation": "shared/resources/tests/tick-in-pr-batch-blocks.test.mjs:356",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The test filters allBlocks() for --git-common-dir, drops the one info/exclude block, and asserts exactly 4 deriving blocks. The failure message names each block. The QA report records a fifth-block mutation going red. The test lives in shared/resources/tests/*.test.mjs, which test:suite globs, and test.yml runs it on every pull_request via npm test."
+    },
+    {
+      "id": "F2",
+      "text_hash": "8d4a1fc8c14f95877bed4f479b862e1c58b30e9c3786582e338c644a6b0ba589",
+      "status": "PASS",
+      "description": "task-registry item neither reconciled at 0.1 nor ticked at 3.1a; legacy item still ticked",
+      "code_citation": "skills/develop-batch/SKILL.md:208",
+      "test_citation": "shared/resources/tests/tick-in-pr-batch-blocks.test.mjs:948",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The 0.1 reconcile filters on (.source // \\\"roadmap\\\") == \\\"roadmap\\\" at SKILL.md:208 and prints a skip line at :203. The 3.1a route (:604-607) and tick (:649-652) print SKIP and exit 0 for a non-roadmap item. Tests at :915 (0.1) and :948 (3.1a) each include a legacy no-source control. The 0.1 test is QA mutation-proved. The 3.1a source guard was proved in the develop step."
+    },
+    {
+      "id": "F3",
+      "text_hash": "a14aa456c43fa6ce57d89556a16df9f2e1cdaa0fd62b699aa020353754c2e4cd",
+      "status": "PASS",
+      "description": "Each of six per-item writes HALTs, state unchanged, when id matches zero or two entries",
+      "code_citation": "skills/develop-batch/SKILL.md:196",
+      "test_citation": "shared/resources/tests/tick-in-pr-batch-blocks.test.mjs:983",
+      "members": [
+        {
+          "member": "0.1 reconcile, .tickCommit write (:209)",
+          "evidence": "shared/resources/tests/tick-in-pr-batch-blocks.test.mjs:983",
+          "status": "PASS"
+        },
+        {
+          "member": "0.1 reconcile, .halted/.haltKind write (:215)",
+          "evidence": "shared/resources/tests/tick-in-pr-batch-blocks.test.mjs:983",
+          "status": "PASS"
+        },
+        {
+          "member": "3.1a tick, .tickCommit write (:667)",
+          "evidence": "shared/resources/tests/tick-in-pr-batch-blocks.test.mjs:1012",
+          "status": "PASS"
+        },
+        {
+          "member": "3.3 refusal, .tickRetried write (:863)",
+          "evidence": "shared/resources/tests/tick-in-pr-batch-blocks.test.mjs:1047",
+          "status": "PASS"
+        },
+        {
+          "member": "3.3 refusal, .tickCommit = null write (:873)",
+          "evidence": "shared/resources/tests/tick-in-pr-batch-blocks.test.mjs:1047",
+          "status": "PASS"
+        },
+        {
+          "member": "Step 5 (3.5), .ticked write (:932)",
+          "evidence": "shared/resources/tests/tick-in-pr-batch-blocks.test.mjs:1102",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The guards are at SKILL.md:196, :648, :886 and :972. Duplicate id (2 entries) is tested at all six writes, and the missing id (0 entries) at 3.1a and 3.5. The zero-entry case is not separately tested at the 0.1 reconcile or 3.3 writes. At 0.1 the id is drawn from .items, so zero is unreachable. At 3.3 the earlier read HALTs on empty. Both use the same n != 1 helper. This is recorded as an advisory, not a failure."
+    },
+    {
+      "id": "P1",
+      "text_hash": "80c4dd2dd2dbbef6f68bb016be7821ab4bf19518190178fbb2e5ce02396498c8",
+      "status": "PASS",
+      "description": "No new network call or CI wait; checks are local jq reads",
+      "code_citation": "skills/develop-batch/SKILL.md:196",
+      "test_citation": "shared/resources/tests/tick-in-pr-batch-blocks.test.mjs:1122",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The new guards are local jq reads (SKILL.md:196, :603, :648, :886, :972). The P1 test logs gh, curl, wget, ssh and nc, and has a positive control that proves the logger records a call. It then runs the skip and refusal paths (route, tick, reconcile, confirm) and asserts the log is empty. The parent context reports it was mutation-proved with an injected curl. The suite runs per-PR via test.yml. Run 1's missing-test failure is resolved."
+    },
+    {
+      "id": "Q1",
+      "text_hash": "ee43619d8ca7a7ff033b44f4c5a9e01dd30450ed1dbffcbe30e200c08c8d7b6f",
+      "status": "PASS",
+      "description": "Each fix is mutation-proved; QA report records the test that went red",
+      "code_citation": "docs/tasks/task.349.develop-batch-in-pr-tick-hardening/task.349.qa.1.develop-batch-in-pr-tick-hardening.md:128",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "CR-1 widened scan",
+          "evidence": "task.349.qa.1.develop-batch-in-pr-tick-hardening.md:130 (fifth deriving block added, CR-4 test red)",
+          "status": "PASS"
+        },
+        {
+          "member": "CR-2 source filter",
+          "evidence": "task.349.qa.1.develop-batch-in-pr-tick-hardening.md:128 (filter replaced by `and true`, CR-2 Step 0.1 test red)",
+          "status": "PASS"
+        },
+        {
+          "member": "CR-3 id guard",
+          "evidence": "task.349.qa.1.develop-batch-in-pr-tick-hardening.md:129 (tickCommit=null guard removed, CR-3 Step 3.3 test red)",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The three fixes are the units the Testing Strategy names (§ 8: one mutation per fix). The QA report, which is committed in the diff, names the mutation and the red test for each one."
+    },
+    {
+      "id": "Q2",
+      "text_hash": "750df353041fac9ce044bc96a3ed8a904020aab452137ddf9008f1f1e512f7f6",
+      "status": "PASS",
+      "description": "test:remote passes plain and CI=true; bundle:check and quick_validate pass",
+      "code_citation": ".github/workflows/test.yml:1",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ 25cc0ebf6481131d5f3db71da6dbd31660531595 — The evidence is the state of the suite and validate runs: test.yml (npm test) and validate.yml (quick_validate, bundle_skill.py --check). The QA report records them green locally (9575 pass, 0 fail). /finalise Step 6 grades this from CI.",
+      "ci_reading": "CI reading 1: SUCCESS @ 25cc0ebf6481131d5f3db71da6dbd31660531595"
+    },
+    {
+      "id": "M1",
+      "text_hash": "63f0ad32a64ee71c261ffaa5eb833423f4f6ada50f3bcf2e8aca1953725af092",
+      "status": "PASS",
+      "description": "CHANGELOG [Unreleased] has the entry citing (task 349)",
+      "code_citation": "CHANGELOG.md:20",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "I read CHANGELOG.md:20. The Fixed entry names task 349 and describes the three hardening fixes, which meets the criterion. I did not confirm that the repository has a changelog corpus guard, so none is named."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "F3",
+      "note": "The zero-entry HALT is not tested at the 0.1 reconcile or 3.3 writes (only the duplicate case is). The zero case is unreachable at 0.1 and pre-empted at 3.3. Low-value gap."
+    },
+    {
+      "ac_id": "Q1",
+      "note": "The QA report calls the 3.1a source guard and the 3.1a and 3.5 id guards dev-only. Only the CR-1, CR-2 (0.1) and CR-3 (3.3) mutations were repeated in QA. This is enough for the per-fix criterion."
+    }
+  ]
+}

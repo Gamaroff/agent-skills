@@ -820,16 +820,35 @@ async function main(argv = process.argv.slice(2)) {
     if (!o[k]) return usage(`--${k === "prUrl" ? "pr-url" : k} is required`);
   if (o.changeLog !== undefined && !String(o.changeLog).trim())
     return usage("--change-log needs a path or none");
-  // One spelling of the keyword (task.342): the call sites compare `none`
-  // literally, so a case variant accepted here would be read as a path there.
+  // One spelling of the keyword (task.342, task.343): the call sites compare
+  // `none` literally, so a case variant or a padded one accepted here would be
+  // read as a path there. Compared trimmed: `none ` is not empty and not equal
+  // to `none` lower-cased, so it used to fall through to the path branch.
+  // The fold also deletes format characters (`\p{Cf}`: U+200B..U+200F,
+  // U+2060.., U+00AD, U+FEFF), which `trim()` leaves in place, so a `none`
+  // carrying an invisible character is refused too (task.356). Only the
+  // comparison reads the fold: a value that does not fold to `none` keeps
+  // every character and is read as a path.
+  const keywordFold = (v) =>
+    String(v)
+      .replace(/\p{Cf}/gu, "")
+      .trim()
+      .toLowerCase();
   if (
     o.changeLog !== undefined &&
     o.changeLog !== "none" &&
-    String(o.changeLog).toLowerCase() === "none"
-  )
-    return usage(
-      `--change-log ${o.changeLog}: the keyword is lower-case none — write none to tick without a log row, or give a file's path`,
+    keywordFold(o.changeLog) === "none"
+  ) {
+    // JSON.stringify leaves a format character as itself, which prints as
+    // nothing: show each one as an escape so the author can see it.
+    const shown = JSON.stringify(o.changeLog).replace(
+      /\p{Cf}/gu,
+      (c) => `\\u{${c.codePointAt(0).toString(16).toUpperCase()}}`,
     );
+    return usage(
+      `--change-log ${shown}: the keyword is lower-case none, with no surrounding spaces or invisible characters — write none to tick without a log row, or give a file's path`,
+    );
+  }
   const noLog = o.changeLog === "none";
   // `--change-log-table` numbers one table of several in a --change-log FILE
   // (task.348): 1 is the first Change Log table in file order.

@@ -1,0 +1,29 @@
+schema: 1
+task: task.366
+cycle: 2
+date: "2026-12-12"
+commit: "582eb7ff6"
+gate: PASS
+reviewer: qa-task
+top_issues:
+  - id: QA-1
+    severity: high
+    category: security
+    file: skills/colab-workstation/scripts/dev-down.sh
+    line: 149
+    summary: "Unescaped COLAB_WORKSTATION_DIR passed to remote ssh shell allows fail-open data loss on spaces and command injection on shell metacharacters"
+    status: closed
+  - id: QA-2
+    severity: low
+    category: correctness
+    file: skills/colab-workstation/scripts/resolve-colab-config.sh
+    line: 180
+    summary: "remoteDir accepts '/' and trailing slashes, weakening audit-unsaved.sh GIT_CEILING_DIRECTORIES"
+    status: closed
+  - id: QA-3
+    severity: low
+    category: maintainability
+    file: skills/colab-workstation/scripts/bootstrap.sh
+    line: 288
+    summary: "Undeclared global 'line' in install_agy_cli and missing trailing-newline guard when appending to .bashrc"
+    status: closed

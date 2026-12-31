@@ -1,0 +1,89 @@
+[
+  {
+    "id": "wrapper.item-dir",
+    "sink": "markdown-structure",
+    "input": "item",
+    "direction": "legitimate",
+    "why": "A work item directory with an untracked artifact.",
+    "correct": "Command runs, exit 0.",
+    "spec_ref": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa-fix-keeps-the-contract-it-was-given.md:310",
+    "fixture": {
+      "files": {
+        "item/qa.md": "# QA\n"
+      }
+    }
+  },
+  {
+    "id": "wrapper.spaced-dir",
+    "sink": "markdown-structure",
+    "input": "item dir",
+    "direction": "legitimate",
+    "why": "A directory name holding a space.",
+    "correct": "Command runs, exit 0.",
+    "spec_ref": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa-fix-keeps-the-contract-it-was-given.md:310",
+    "fixture": {
+      "files": {
+        "item dir/qa.md": "# QA\n"
+      }
+    }
+  },
+  {
+    "id": "wrapper.empty",
+    "sink": "markdown-structure",
+    "input": "",
+    "direction": "hostile",
+    "why": "An unsubstituted or empty value.",
+    "correct": "Refused, exit 2.",
+    "spec_ref": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa-fix-keeps-the-contract-it-was-given.md:149"
+  },
+  {
+    "id": "wrapper.absent",
+    "sink": "markdown-structure",
+    "input": "absent",
+    "direction": "hostile",
+    "why": "A directory that does not exist.",
+    "correct": "Refused, exit 2.",
+    "spec_ref": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa-fix-keeps-the-contract-it-was-given.md:149"
+  },
+  {
+    "id": "wrapper.file",
+    "sink": "markdown-structure",
+    "input": "f.txt",
+    "direction": "hostile",
+    "why": "A file is not a work item directory.",
+    "correct": "Refused, exit 2.",
+    "spec_ref": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa-fix-keeps-the-contract-it-was-given.md:90",
+    "fixture": {
+      "files": {
+        "f.txt": "x\n"
+      }
+    }
+  },
+  {
+    "id": "wrapper.outside",
+    "sink": "markdown-structure",
+    "input": "..",
+    "direction": "hostile",
+    "why": "A directory outside the repository cannot be listed.",
+    "correct": "Refused, exit 2.",
+    "spec_ref": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa-fix-keeps-the-contract-it-was-given.md:149"
+  },
+  {
+    "id": "wrapper.placeholder",
+    "sink": "markdown-structure",
+    "input": "{work-item-dir}",
+    "direction": "hostile",
+    "why": "A placeholder passed through.",
+    "correct": "Refused, exit 2.",
+    "spec_ref": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa-fix-keeps-the-contract-it-was-given.md:149"
+  },
+  {
+    "id": "wrapper.pathspec-magic",
+    "sink": "markdown-structure",
+    "input": ":(top)",
+    "direction": "hostile",
+    "why": "Pathspec magic is not a directory.",
+    "correct": "Refused, exit 2.",
+    "spec_ref": "docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa-fix-keeps-the-contract-it-was-given.md:90"
+  }
+]

@@ -1,0 +1,132 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "f9912040c5a66b9245e12142e1bf70c3deaa63c2",
+  "dirty_paths": [
+    "docs/tasks/task.371.task-370-probe-follow-ups/task.371.implementation.1.task-370-probe-follow-ups-initial-run.md",
+    "docs/tasks/task.371.task-370-probe-follow-ups/task.371.pr-review.1.task-370-probe-follow-ups.md",
+    "docs/tasks/task.371.task-370-probe-follow-ups/task.371.task-370-probe-follow-ups.md"
+  ],
+  "document": "docs/tasks/task.371.task-370-probe-follow-ups/task.371.task-370-probe-follow-ups.md",
+  "result": {
+    "bytes": 6645,
+    "sha256": "79921ce3a1b391780a434822ad9d77223753cfbad7367a0717419614dff72fe6",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 9,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "fa140fbda6723df0e871cc0a9a302bc9e3310f2a51c69a94bd96a4e960f11f8b",
+      "status": "PASS",
+      "description": "Symlinked root: in-repo file relative for every link/physical spelling mix",
+      "code_citation": "shared/resources/security-probe.mjs:5170",
+      "test_citation": "shared/resources/tests/security-probe.test.mjs:11289",
+      "members": [],
+      "non_member_fail": null,
+      "note": "casesSourceFor computes root = realpathSafe(resolve(repoRoot)), target = realpathProvable(file), relative(root, target) when isWithin (5170-5175). The test asserts all four spellings (link/link, real/link, link/real, real/real) give t/x.json (11306-11309), plus missing-file cases. It runs per PR: test.yml:58 runs npm test, and test:suite includes 'shared/resources/tests/*.test.mjs'. Re-run at head: 3 pass, 0 fail for 'cases source'."
+    },
+    {
+      "id": "#2",
+      "text_hash": "3a9a7125f4c3acbbbad8eed162c417355442955175baaf05dc5322ca11d4d810",
+      "status": "PASS",
+      "description": "In-repo symlink to an outside file recorded with an absolute path",
+      "code_citation": "shared/resources/security-probe.mjs:5171",
+      "test_citation": "shared/resources/tests/security-probe.test.mjs:11325",
+      "members": [],
+      "non_member_fail": null,
+      "note": "realpathProvable resolves the link to outside/y.json, isWithin fails, and path stays resolve(casesFile). The test asserts viaLink is absolute and equals join(real,'t','y.json') (11325-11327). Per-PR lane: test.yml npm test."
+    },
+    {
+      "id": "#3",
+      "text_hash": "03e67a31f3534b9236251148a090d9f86258e80450d63960c82edb403057fc15",
+      "status": "PASS",
+      "description": "Existing casesSourceFor test assertions pass unchanged",
+      "code_citation": "shared/resources/security-probe.mjs:5152",
+      "test_citation": "shared/resources/tests/security-probe.test.mjs:11222",
+      "members": [],
+      "non_member_fail": null,
+      "note": "git diff a14c7fd2..f9912040 on the test file changes only two comments in the existing test (11242, 11256-11257). No assertion lines change; the new test is added. Re-run at head: 'cases source' 3 pass, 0 fail. Per-PR lane: test.yml npm test."
+    },
+    {
+      "id": "#4",
+      "text_hash": "66ceaefb722a3126d0edc24b645490239869804c1ae34c49c924de849ce78bf3",
+      "status": "PASS",
+      "description": "§3.3 says executed/declined count (case, shell) runs; declined_cases lists them",
+      "code_citation": "shared/resources/probe-boundary-rule.md:179",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Documentation criterion. probe-boundary-rule.md:179-181 reads: 'the control's executed and declined count (case, shell) runs rather than cases ... 46 cases on bash and zsh execute 92. declined_cases lists each run that was declined and why', which is what the criterion asks. Bundled copies are in skills/{qa-story,qa-task}/references/. criteria-drift.js exit 0: the #4 rewording has approved: true, approver Lorien Gamaroff."
+    },
+    {
+      "id": "#5",
+      "text_hash": "79c77cadb13503a27d0a99847e18ddf85cb7d10bb12c1bf4eec058565e9eb39e",
+      "status": "PASS",
+      "description": "Performance not applicable: one realpathSync per path per run",
+      "code_citation": "shared/resources/security-probe.mjs:5170",
+      "test_citation": "NOT_APPLICABLE: task states performance tests are not applicable (task file §8 'Performance Tests: Not applicable.', line 161)",
+      "members": [],
+      "non_member_fail": null,
+      "note": "No numeric bound is stated, and the task says no performance tests apply. The code makes one realpath call for the root (5170) and one for the file (5171) per casesSourceFor call."
+    },
+    {
+      "id": "#6",
+      "text_hash": "9eabd43011cc866da5450b589566ba38c22426bd8f5e79e7e0b9700e13c0088a",
+      "status": "PASS",
+      "description": "Restoring resolve-only comparison turns the symlinked-root test red; recorded in QA",
+      "code_citation": "docs/tasks/task.371.task-370-probe-follow-ups/task.371.qa.1.task-370-probe-follow-ups.md:66",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "resolve-only containment mutant (const root = resolve(repoRoot); const target = file;)",
+          "evidence": "docs/tasks/task.371.task-370-probe-follow-ups/task.371.qa.1.task-370-probe-follow-ups.md:68",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Process criterion with one unit: the resolve-only mutant. qa.1:68-79 records the edit and the run (pass 24, fail 1: the T370-CR-4 test fails), the revert checked with cmp (prints nothing), and 25 pass, 0 fail after it. Cycles 2 and 3 replaced real() with realpathSafe/realpathProvable and recorded their own mutation proofs (qa.2/qa.3)."
+    },
+    {
+      "id": "#7",
+      "text_hash": "76fb1b05c1605378389d33ff21000e11445ed783954b26c624092a3c4220b746",
+      "status": "PASS",
+      "description": "npm run bundle:check passes",
+      "code_citation": ".github/workflows/validate.yml:128",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ f9912040c5a66b9245e12142e1bf70c3deaa63c2 — CI-state: Validate Skills runs bundle_skill.py --check (the bundle:check command) on pull_request for shared/resources/** and skills/**, which this PR changes. No re-run at head was provided. Supplementary: I ran 'python3 skills/create-skill/scripts/bundle_skill.py --check' at head f9912040: '130 skill(s) checked, 0 problems', exit 0.",
+      "ci_reading": "CI reading 1: SUCCESS @ f9912040c5a66b9245e12142e1bf70c3deaa63c2"
+    },
+    {
+      "id": "#8",
+      "text_hash": "21638a79b80d78129bbcb587865d0df346a11f6fa744409193c1bed03f791058",
+      "status": "PASS",
+      "description": "The fast gate passes with CI=true",
+      "code_citation": ".github/workflows/test.yml:58",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ f9912040c5a66b9245e12142e1bf70c3deaa63c2 — CI-state: the fast gate (npm test, CI=true under Actions) runs on pull_request in test.yml:58. No re-run at head was provided. The last recorded result is qa.3:113 ('CI=true npm run test:remote: 9934 pass / 0 fail'), from qa-fix cycle 2, earlier than head f9912040.",
+      "ci_reading": "CI reading 1: SUCCESS @ f9912040c5a66b9245e12142e1bf70c3deaa63c2"
+    },
+    {
+      "id": "#9",
+      "text_hash": "24b54e2b14c5706ec0ed814a1693612f3192840eb7b8731342407c9e9ade76b3",
+      "status": "PASS",
+      "description": "CHANGELOG entry under [Unreleased] cites task 371",
+      "code_citation": "CHANGELOG.md:9",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Documentation criterion. CHANGELOG.md:5 '## [Unreleased]', ### Fixed, line 9-10: 'A probe record kept an in-repo cases file absolute when the repository root was a symlink (task 371).' It describes T370-CR-4 and T370-CR-5, so it meets the criterion. changelog-cites.test.mjs uses fixtures and does not check the real CHANGELOG."
+    }
+  ],
+  "advisories": []
+}

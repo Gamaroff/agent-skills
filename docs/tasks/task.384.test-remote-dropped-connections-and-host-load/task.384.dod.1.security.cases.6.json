@@ -1,0 +1,184 @@
+[
+  {
+    "id": "rc-other-host",
+    "sink": "shell-exec",
+    "input": "30",
+    "why": "another machine's lock",
+    "correct": "refuse with 32 and remove nothing",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.test-remote-dropped-connections-and-host-load.md:211",
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./stubs.sh",
+        "FAKE_OWNER": "otherhost-/pid-999999902",
+        "FAKE_TOKEN": "otherhost--999999902-1000000000"
+      },
+      "files": {
+        "stubs.sh": "hostname() { printf 'probehost\\n'; }\nps() {\n  if [ \"${4-}\" = \"$$\" ]; then printf '%s\\n' \"${SELF_ELAPSED-00:01}\"\n  elif [ \"${4-}\" = 999999901 ]; then printf '%s\\n' \"${PID_ELAPSED-}\"; fi\n}\nssh() {\n  case \"$*\" in\n    *\" describe \"*) printf 'owner=%s\\ntoken=%s\\n' \"$FAKE_OWNER\" \"$FAKE_TOKEN\" ;;\n    *) cat >/dev/null 2>&1; return 0 ;;\n  esac\n}\n"
+      }
+    },
+    "expected": {
+      "exit": 32
+    }
+  },
+  {
+    "id": "rc-host-prefix",
+    "sink": "shell-exec",
+    "input": "30",
+    "why": "a host name that only starts like this one",
+    "correct": "refuse with 32",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.test-remote-dropped-connections-and-host-load.md:211",
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./stubs.sh",
+        "FAKE_OWNER": "probehost-evil-/pid-999999902",
+        "FAKE_TOKEN": "probehost--999999902-1000000000"
+      },
+      "files": {
+        "stubs.sh": "hostname() { printf 'probehost\\n'; }\nps() {\n  if [ \"${4-}\" = \"$$\" ]; then printf '%s\\n' \"${SELF_ELAPSED-00:01}\"\n  elif [ \"${4-}\" = 999999901 ]; then printf '%s\\n' \"${PID_ELAPSED-}\"; fi\n}\nssh() {\n  case \"$*\" in\n    *\" describe \"*) printf 'owner=%s\\ntoken=%s\\n' \"$FAKE_OWNER\" \"$FAKE_TOKEN\" ;;\n    *) cat >/dev/null 2>&1; return 0 ;;\n  esac\n}\n"
+      }
+    },
+    "expected": {
+      "exit": 32
+    }
+  },
+  {
+    "id": "rc-live-pid",
+    "sink": "shell-exec",
+    "input": "30",
+    "why": "the owner is still running",
+    "correct": "refuse with 32",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.test-remote-dropped-connections-and-host-load.md:211",
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./stubs.sh",
+        "PID_ELAPSED": "00:10",
+        "FAKE_OWNER": "probehost-/pid-999999901",
+        "FAKE_TOKEN": "probehost--999999901-4102444800"
+      },
+      "files": {
+        "stubs.sh": "hostname() { printf 'probehost\\n'; }\nps() {\n  if [ \"${4-}\" = \"$$\" ]; then printf '%s\\n' \"${SELF_ELAPSED-00:01}\"\n  elif [ \"${4-}\" = 999999901 ]; then printf '%s\\n' \"${PID_ELAPSED-}\"; fi\n}\nssh() {\n  case \"$*\" in\n    *\" describe \"*) printf 'owner=%s\\ntoken=%s\\n' \"$FAKE_OWNER\" \"$FAKE_TOKEN\" ;;\n    *) cat >/dev/null 2>&1; return 0 ;;\n  esac\n}\n"
+      }
+    },
+    "expected": {
+      "exit": 32
+    }
+  },
+  {
+    "id": "rc-unreadable-owner",
+    "sink": "shell-exec",
+    "input": "30",
+    "why": "an owner that cannot be read",
+    "correct": "refuse with 32",
+    "direction": "hostile",
+    "spec_ref": "scripts/remote-test/run.sh:264",
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./stubs.sh",
+        "FAKE_OWNER": "(no readable owner file)",
+        "FAKE_TOKEN": ""
+      },
+      "files": {
+        "stubs.sh": "hostname() { printf 'probehost\\n'; }\nps() {\n  if [ \"${4-}\" = \"$$\" ]; then printf '%s\\n' \"${SELF_ELAPSED-00:01}\"\n  elif [ \"${4-}\" = 999999901 ]; then printf '%s\\n' \"${PID_ELAPSED-}\"; fi\n}\nssh() {\n  case \"$*\" in\n    *\" describe \"*) printf 'owner=%s\\ntoken=%s\\n' \"$FAKE_OWNER\" \"$FAKE_TOKEN\" ;;\n    *) cat >/dev/null 2>&1; return 0 ;;\n  esac\n}\n"
+      }
+    },
+    "expected": {
+      "exit": 32
+    }
+  },
+  {
+    "id": "rc-token-injection",
+    "sink": "shell-exec",
+    "input": "30",
+    "why": "the token is spliced into a remote command",
+    "correct": "refuse with 32",
+    "direction": "hostile",
+    "spec_ref": "scripts/remote-test/run.sh:271",
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./stubs.sh",
+        "FAKE_OWNER": "probehost-/pid-999999902",
+        "FAKE_TOKEN": "x;touch PWNED-1000000000"
+      },
+      "files": {
+        "stubs.sh": "hostname() { printf 'probehost\\n'; }\nps() {\n  if [ \"${4-}\" = \"$$\" ]; then printf '%s\\n' \"${SELF_ELAPSED-00:01}\"\n  elif [ \"${4-}\" = 999999901 ]; then printf '%s\\n' \"${PID_ELAPSED-}\"; fi\n}\nssh() {\n  case \"$*\" in\n    *\" describe \"*) printf 'owner=%s\\ntoken=%s\\n' \"$FAKE_OWNER\" \"$FAKE_TOKEN\" ;;\n    *) cat >/dev/null 2>&1; return 0 ;;\n  esac\n}\n"
+      }
+    },
+    "expected": {
+      "exit": 32,
+      "absent": [
+        "PWNED"
+      ]
+    }
+  },
+  {
+    "id": "rc-ps-blind",
+    "sink": "shell-exec",
+    "input": "30",
+    "why": "ps cannot report on any process",
+    "correct": "refuse with 32",
+    "direction": "hostile",
+    "spec_ref": "scripts/remote-test/run.sh:264",
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./stubs.sh",
+        "SELF_ELAPSED": "",
+        "FAKE_OWNER": "probehost-/pid-999999902",
+        "FAKE_TOKEN": "probehost--999999902-1000000000"
+      },
+      "files": {
+        "stubs.sh": "hostname() { printf 'probehost\\n'; }\nps() {\n  if [ \"${4-}\" = \"$$\" ]; then printf '%s\\n' \"${SELF_ELAPSED-00:01}\"\n  elif [ \"${4-}\" = 999999901 ]; then printf '%s\\n' \"${PID_ELAPSED-}\"; fi\n}\nssh() {\n  case \"$*\" in\n    *\" describe \"*) printf 'owner=%s\\ntoken=%s\\n' \"$FAKE_OWNER\" \"$FAKE_TOKEN\" ;;\n    *) cat >/dev/null 2>&1; return 0 ;;\n  esac\n}\n"
+      }
+    },
+    "expected": {
+      "exit": 32
+    }
+  },
+  {
+    "id": "rc-dead-pid",
+    "sink": "shell-exec",
+    "input": "30",
+    "why": "a dead run of this machine",
+    "correct": "reclaim it (exit 0)",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.test-remote-dropped-connections-and-host-load.md:211",
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./stubs.sh",
+        "FAKE_OWNER": "probehost-/pid-999999902",
+        "FAKE_TOKEN": "probehost--999999902-1000000000"
+      },
+      "files": {
+        "stubs.sh": "hostname() { printf 'probehost\\n'; }\nps() {\n  if [ \"${4-}\" = \"$$\" ]; then printf '%s\\n' \"${SELF_ELAPSED-00:01}\"\n  elif [ \"${4-}\" = 999999901 ]; then printf '%s\\n' \"${PID_ELAPSED-}\"; fi\n}\nssh() {\n  case \"$*\" in\n    *\" describe \"*) printf 'owner=%s\\ntoken=%s\\n' \"$FAKE_OWNER\" \"$FAKE_TOKEN\" ;;\n    *) cat >/dev/null 2>&1; return 0 ;;\n  esac\n}\n"
+      }
+    },
+    "expected": {
+      "exit": 0
+    }
+  },
+  {
+    "id": "rc-reused-pid",
+    "sink": "shell-exec",
+    "input": "30",
+    "why": "a live pid that started after the lock was taken",
+    "correct": "reclaim it (exit 0)",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.test-remote-dropped-connections-and-host-load.md:211",
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./stubs.sh",
+        "PID_ELAPSED": "00:10",
+        "FAKE_OWNER": "probehost-/pid-999999901",
+        "FAKE_TOKEN": "probehost--999999901-1000000000"
+      },
+      "files": {
+        "stubs.sh": "hostname() { printf 'probehost\\n'; }\nps() {\n  if [ \"${4-}\" = \"$$\" ]; then printf '%s\\n' \"${SELF_ELAPSED-00:01}\"\n  elif [ \"${4-}\" = 999999901 ]; then printf '%s\\n' \"${PID_ELAPSED-}\"; fi\n}\nssh() {\n  case \"$*\" in\n    *\" describe \"*) printf 'owner=%s\\ntoken=%s\\n' \"$FAKE_OWNER\" \"$FAKE_TOKEN\" ;;\n    *) cat >/dev/null 2>&1; return 0 ;;\n  esac\n}\n"
+      }
+    },
+    "expected": {
+      "exit": 0
+    }
+  }
+]

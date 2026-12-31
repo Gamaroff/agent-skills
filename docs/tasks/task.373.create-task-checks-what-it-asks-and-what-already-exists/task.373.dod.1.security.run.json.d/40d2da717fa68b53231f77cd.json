@@ -1,0 +1,52 @@
+{
+  "sink": "filename",
+  "entry": "skills/create-task/scripts/lib.js#planSeedRuns",
+  "name": "planSeedRuns-selection",
+  "call_site": null,
+  "verdict": "engages",
+  "reason": "hostile-rejected-legitimate-accepted",
+  "executed": 8,
+  "passed": 8,
+  "reproduced": 0,
+  "overblocked": 0,
+  "declined": 0,
+  "declined_cases": [],
+  "escaped": 0,
+  "observation_limits": [
+    "effects-after-accept"
+  ],
+  "shells": null,
+  "interpreter": null,
+  "fake_gh": null,
+  "argv": null,
+  "args": [
+    [
+      {
+        "taskId": 9001,
+        "ids": [
+          1
+        ]
+      },
+      {
+        "taskId": 9002,
+        "ids": [
+          2
+        ]
+      }
+    ]
+  ],
+  "refusal": null,
+  "input_shape": null,
+  "slot": null,
+  "binds": null,
+  "fixture_setup": null,
+  "fixture_copy": null,
+  "cases_source": {
+    "kind": "cases-file",
+    "path": "docs/tasks/task.373.create-task-checks-what-it-asks-and-what-already-exists/task.373.dod.1.security.cases.1.json",
+    "sha256": "f532701346a954413d754b0b71aae926f515ce3e789569485678f5ba6442172f",
+    "count": 8
+  },
+  "reason_detail": null,
+  "ran_at": "2026-12-26T11:49:31.121Z"
+}

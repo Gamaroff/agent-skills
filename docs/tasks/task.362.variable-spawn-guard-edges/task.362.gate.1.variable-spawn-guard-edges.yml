@@ -1,0 +1,70 @@
+schema: 2
+task: 'task.362.variable-spawn-guard-edges'
+task_title: 'Variable spawn guard: template commands and one options argument'
+gate: CONCERNS
+status_reason: 'All three phases are in and mutation-proven, and every check is green. The diff review found two gaps in the same defect classes the task closes, both reproduced by execution: an ignored literal after a variable options argument still reads as bounded, and a git template under spawnSync or execFileSync is read by neither scan.'
+reviewer: 'QA Engineer'
+head: '59593b8c4bc702a60716063603befdc0f14dbc24'
+updated: '2026-12-15T18:03:04Z'
+
+top_issues:
+  - id: 'T362-CR-1'
+    severity: medium
+    file: 'shared/resources/tests/git-output-bounded.test.mjs'
+    finding: 'lastOptionValues counts only object-literal arguments, so a variable options argument followed by an ignored literal still reads as bounded or exempt: spawnSync(cmd, args, opts, { maxBuffer: 1 << 28 }), execSync(cmd, opts, { stdio: "ignore" }) and execFileSync("git", ["ls-files"], opts, { maxBuffer: 1 << 28 }) each give 0 findings (want 1). Reproduced by execution; identical on base, but inside T358-CR-10, which the task names in scope. origin: code-review, reproduced by QA.'
+    suggested_action: 'Read options only from the argument Node reads (the one after the command, or after an array args); when more than one argument sits in or after that position, or the options argument is not an object literal while a later object literal exists, return [] so the call reads as unbounded. Add the three shapes to the options calibration test.'
+    suggested_owner: dev
+    status: open
+  - id: 'T362-CR-2'
+    severity: medium
+    file: 'shared/resources/tests/git-output-bounded.test.mjs'
+    finding: 'The `git\s template exclusion in VARIABLE_SPAWN (line 448) applies to all three call names, but SHELL_CALL reads only execSync/exec, so spawnSync(`git log ${x}`, { shell: true }) and execFileSync(`git ls-files ${x}`) are read by neither scan (0 + 0, want 1). The new header comment (lines 27-28, 443) says the direct-call scan owns a git template. Reproduced by execution; identical on base, but the exclusion and the comment are this task''s. Control: execSync(`git log ${x}`) is read once. origin: code-review, reproduced by QA.'
+    suggested_action: 'Apply the `git lookahead only to execSync (the one call name SHELL_CALL reads), and add a calibration case asserting a spawnSync and an execFileSync git template are each counted by exactly one scan.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 80
+
+evidence:
+  tests_reviewed: 74
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [1, 2]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary_signals: []
+    notes: 'boundary: false. The change is a test-only guard over tracked source; its classifiers (templateHasInterpolation, variableSpawnMatches, lastOptionValues, ignoresStdio) gate CI, not untrusted input, and no criterion carries a boundary signal. Their classification is held by calibration tests, each mutation-proven.'
+  performance:
+    status: PASS
+    notes: 'No bound claimed. Suite runs in under 2 s locally.'
+  reliability:
+    status: PASS
+    notes: 'Live-tree scans green; the two bounded calls pass in jira-sync-card-summary (60/60).'
+  maintainability:
+    status: PASS
+    notes: 'Header states coverage and exclusions; prettier clean; bundle:check clean.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T362-CR-1 and T362-CR-2 with a calibration case each.'
+      refs: ['shared/resources/tests/git-output-bounded.test.mjs']
+  future: []
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T362-CR-1 and T362-CR-2 fixed']

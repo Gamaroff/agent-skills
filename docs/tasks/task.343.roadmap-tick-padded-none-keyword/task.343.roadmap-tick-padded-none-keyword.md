@@ -5,11 +5,13 @@ type: task
 description: "roadmap-tick.js --change-log refuses, as usage (exit 2), a value that trims to the none keyword but is not exactly none (none␠, ␠none, NONE␠), which today is read as a path and, with a file of that name present, silently becomes the Change Log; also corrects the stated reason on task.342's Test D comment."
 tags: [develop-next, develop-batch, tick, roadmap, security-review-follow-up]
 category: infrastructure
-status: planned
+status: accepted
 priority: Low
 risk_level: low
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-06
+completed_date: 2026-12-06
+pr_number: 1033
 assignee: Claude
 estimated_effort_hours: 2
 github_issue: 990
@@ -19,7 +21,7 @@ github_issue: 990
 
 **GitHub Issue**: [#990](https://github.com/Gamaroff/agent-skills/issues/990)
 
-**Status:** Planned
+**Status:** Accepted
 
 ---
 
@@ -70,7 +72,10 @@ Source: the spec challenge in the task.342 DoD security review
 
 ### Current Architecture
 
-All citations are against `develop` `59fcc8db7`.
+All citations are against `develop` `59fcc8db7`. The code has moved since: at `6f1287362` the empty-value
+check is `roadmap-tick.js:820`, the keyword refusal `:824–831`, `noLog` `:832`, the path branch `:881`,
+Test D `roadmap-tick.test.mjs:1453–1461` (its comment `:1454–1455`), and the configuration row `:319`.
+Find each by the quoted text, not the number.
 
 - **Empty-value check:** `shared/resources/roadmap-tick.js:669` *(`if (o.changeLog !== undefined && !String(o.changeLog).trim())`)*.
   It trims, so a padded keyword passes it.
@@ -147,34 +152,34 @@ All citations are against `develop` `59fcc8db7`.
 
 Files: `shared/resources/roadmap-tick.js`, `shared/resources/tests/roadmap-tick.test.mjs`.
 
-- [ ] Add Test G first and confirm it is red on the unchanged engine. Test G covers `none␠`, `␠none`,
+- [x] Add Test G first and confirm it is red on the unchanged engine. Test G covers `none␠`, `␠none`,
       `NONE␠` and `\tnone`, each refused under a run and under `--check` through `assertRefused`,
       plus `none␠` again with a file of that name present (neither read nor written).
-- [ ] Change the keyword refusal to compare `String(o.changeLog).trim().toLowerCase() === "none"`,
+- [x] Change the keyword refusal to compare `String(o.changeLog).trim().toLowerCase() === "none"`,
       keeping `o.changeLog !== "none"`.
-- [ ] Extend the message so it states the keyword has no surrounding spaces, keeping
+- [x] Extend the message so it states the keyword has no surrounding spaces, keeping
       `lower-case none` so Test A still matches.
 
 ### Phase 2: correct the Test D comment (Risk: Low; independent of Phase 1)
 
 File: `shared/resources/tests/roadmap-tick.test.mjs`.
 
-- [ ] Replace the comment at `:1440–1441` with the reason given in § 3 Target Architecture. Change
+- [x] Replace the two-line comment at the top of Test D (`:1454–1455` at `6f1287362`) with the reason given in § 3 Target Architecture. Change
       no test code.
 
 ### Phase 3: docs and bundle (Risk: Low; after Phase 1)
 
-- [ ] `docs/reference/configuration.md` `developNext.roadmapChangeLog` row: the keyword is exactly
+- [x] `docs/reference/configuration.md` `developNext.roadmapChangeLog` row: the keyword is exactly
       `none`. A case variant or a padded one is `usage`, and a quoted value keeps its spaces.
-- [ ] `CHANGELOG.md` `[Unreleased]`: an entry citing `(task 343)`, flagged breaking.
-- [ ] `npm run bundle`, which refreshes `skills/develop-next/references/roadmap-tick.js` and
+- [x] `CHANGELOG.md` `[Unreleased]`: an entry citing `(task 343)`, flagged breaking.
+- [x] `npm run bundle`, which refreshes `skills/develop-next/references/roadmap-tick.js` and
       `skills/develop-batch/references/roadmap-tick.js`.
 
 ## 7. Files Summary
 
 **Core implementation:**
 
-1. ✅ `shared/resources/roadmap-tick.js` — the keyword refusal (`:672–679`).
+1. ✅ `shared/resources/roadmap-tick.js` — the keyword refusal (`:672–679` at `59fcc8db7`, `:824–831` at `6f1287362`).
 
 **Tests:**
 
@@ -187,7 +192,7 @@ File: `shared/resources/tests/roadmap-tick.test.mjs`.
 
 **Documentation:**
 
-5. ✅ `docs/reference/configuration.md` — the `developNext.roadmapChangeLog` row (`:318`).
+5. ✅ `docs/reference/configuration.md` — the `developNext.roadmapChangeLog` row (`:318` at `59fcc8db7`, `:319` at `6f1287362`).
 6. ✅ `CHANGELOG.md` — `[Unreleased]`.
 
 ## 8. Testing Strategy
@@ -208,7 +213,7 @@ red only the test named:
 | --- | --- |
 | drop `.trim()` from the widened compare | Test G only |
 | compare `String(o.changeLog).trim()` without `.toLowerCase()` | Test A and Test G (`NONE␠`) |
-| over-broad refusal: refuse any value with surrounding whitespace (`o.changeLog !== String(o.changeLog).trim()`) | Test G's `␠history.md` control only |
+| over-broad refusal, added beside the keyword term: `\|\| o.changeLog !== String(o.changeLog).trim()` (refuse any value with surrounding whitespace; replacing the whole compare would also red Test A) | Test G's `␠history.md` control only |
 
 **Regression:** the full suite under `CI=true` via `npm run test:remote`.
 
@@ -216,24 +221,24 @@ red only the test named:
 
 ### Functional
 
-- [ ] F1: `--change-log` set to `none␠`, `␠none`, `NONE␠` or `\tnone` answers `usage`, exit 2, and writes nothing, under a run and under `--check`, including when a file named `none␠` exists (Phase 1).
-- [ ] F2: `none` still answers `ticked-no-log`; `NONE`/`None`/`nOnE` still answer `usage`; a path with padding that does not trim to `none` still ticks (controls).
+- [x] F1: `--change-log` set to `none␠`, `␠none`, `NONE␠` or `\tnone` answers `usage`, exit 2, and writes nothing, under a run and under `--check`, including when a file named `none␠` exists (Phase 1).
+- [x] F2: `none` still answers `ticked-no-log`; `NONE`/`None`/`nOnE` still answer `usage`; a path with padding that does not trim to `none` still ticks (controls).
 
 ### Performance
 
-- [ ] P1: no performance bound is claimed; the change adds one `trim()` to an existing string compare.
+- [x] P1: no performance bound is claimed; the change adds one `trim()` to an existing string compare.
 
 ### Code Quality
 
 - [ ] Q1: each mutation in § 8 turns red only the tests it names. Record each in the QA report's mutation table.
 - [ ] Q2: `npm run bundle:check` is clean, and `npm run validate -- skills/develop-next` and `npm run validate -- skills/develop-batch` each exit 0. Record both in the QA report.
 - [ ] Q3: the PR's CI run is green (CI-state criterion). Record the pre-push `CI=true npm run test:remote` result in the QA report.
-- [ ] Q4: the Test D comment no longer cites `EEXIST`, and no test code in Test D changed (Phase 2).
+- [x] Q4: the Test D comment no longer cites `EEXIST`, and no test code in Test D changed (Phase 2).
 
 ### Migration
 
-- [ ] M1: `docs/reference/configuration.md` states that the keyword is exactly `none` and a padded value is `usage`.
-- [ ] M2: `CHANGELOG.md` `[Unreleased]` has the entry, citing `(task 343)`.
+- [x] M1: `docs/reference/configuration.md` states that the keyword is exactly `none` and a padded value is `usage`.
+- [x] M2: `CHANGELOG.md` `[Unreleased]` has the entry, citing `(task 343)`.
 
 ## 10. Risk Assessment
 
@@ -262,27 +267,105 @@ the refusal misfires.
 
 **Forward fix:** a problem with the message wording is fixed forward.
 
-## Change Log
+## QA Testing Results
+
+**QA Status**: PASS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-06
+**Quality Score**: 100/100
+**Gate Decision**: PASS
+
+### QA Report
+- **Full Report**: [task.343.qa.1.roadmap-tick-padded-none-keyword.md](./task.343.qa.1.roadmap-tick-padded-none-keyword.md)
+- **Gate File**: [task.343.gate.1.roadmap-tick-padded-none-keyword.yml](./task.343.gate.1.roadmap-tick-padded-none-keyword.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 85
+- **Phases Verified**: 3/3
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+
+### Key Findings
+No issues identified. All three mutations turn red exactly the tests they name. Q3 (PR CI green) was pending at review and is graded by `/finalise` at the final commit.
+
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+### QA Report Summary
+
+**QA Report**: `task.343.qa.1.roadmap-tick-padded-none-keyword.md`
+**Gate File**: `task.343.gate.1.roadmap-tick-padded-none-keyword.yml`
+**Gate Status**: ✅ PASS
+**Quality Score**: 100/100
+
+All Definition of Done criteria have been verified:
+
+✅ **Acceptance Criteria:** all nine met (F1, F2, P1, Q1–Q4, M1, M2); Q3 graded from CI reading 1
+✅ **PR Review:** `task.343.pr-review.1.roadmap-tick-padded-none-keyword.md` — APPROVE
+✅ **CI:** reading 1 SUCCESS on `7e909efe2604` (all six checks)
+✅ **Documentation:** `docs/reference/configuration.md` and `CHANGELOG.md` updated
+✅ **Security Review:** PASS — 9 probes executed, 0 reproduced; one spec challenge left to the owner (values `trim()` does not strip, such as U+200B)
+⚠️ **Compliance Review:** not applicable (developer-tooling CLI guard)
+
+**Detailed Verification Log:** See `task.343.dod.1.roadmap-tick-padded-none-keyword.md` for the evidence.
+
+**Task marked as ACCEPTED on:** 2026-12-06
 
 <!-- change-log-start -->
+## Change Log
 
-| Date       | Version | Description   | Author      |
-| ---------- | ------- | ------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-01 | 1.0     | Initial draft | create-task |
-
+| 2026-12-06 | 1.1     | Review passed (9/10) — re-anchored four line citations that had drifted since `59fcc8db7`; no other changes required | review-task |
+| 2026-12-06 |         | Status → ready-for-development | review-task |
+| 2026-12-06 |         | Implemented: padded `none` refused in `roadmap-tick.js`, Test G, Test D comment, docs, bundle | develop |
+| 2026-12-06 |         | Status → ready-for-review | develop |
+| 2026-12-06 |         | QA gate PASS (100/100) — 0 findings | qa-task |
+| 2026-12-06 | 1.2 | DoD passed — accepted (PR #1033) | finalise |
 <!-- change-log-end -->
 
 ## Progress Tracking
 
-- [ ] Phase 1: refuse a padded keyword
-- [ ] Phase 2: correct the Test D comment
-- [ ] Phase 3: docs and bundle
+- [x] Phase 1: refuse a padded keyword
+- [x] Phase 2: correct the Test D comment
+- [x] Phase 3: docs and bundle
 
 ## References
 
 - task.342 DoD security spec challenge: `../task.342.roadmap-tick-change-log-value-guards/task.342.dod.1.roadmap-tick-change-log-value-guards.md`
 - T342-CR-1: `../task.342.roadmap-tick-change-log-value-guards/task.342.qa.1.roadmap-tick-change-log-value-guards.md` § Code Review
 - task.341 (`--change-log` path mode): `../task.341.roadmap-tick-change-log-mode/`
+
+## Implementation Summary
+
+**Completion date:** 2026-12-06 (develop step; QA, finalise and merge follow).
+
+**Approach.** Test G was written first and confirmed red on the unchanged engine (`unreadable`
+where `usage` was expected). The keyword refusal in `shared/resources/roadmap-tick.js` now compares
+`String(o.changeLog).trim().toLowerCase()`, keeping `o.changeLog !== "none"`; the message uses
+`JSON.stringify` so the padding is visible, and keeps `lower-case none` for Tests A and G. `noLog`
+is unchanged. The Test D comment now gives the real constraint. The configuration row and CHANGELOG
+are updated and `npm run bundle` refreshed both bundled copies.
+
+**Testing results.** `command node --test shared/resources/tests/roadmap-tick.test.mjs`: 85 pass, 0 fail.
+`npm run bundle:check`: 129 skills, 0 problems. `npm run validate` on `develop-next` and
+`develop-batch`: both pass. Fast gate on the LAN server: see the implementation report.
+
+**Mutations** (Edit tool, reverted after each, `git diff` clean afterwards):
+
+| Mutation | Red |
+| --- | --- |
+| drop `.trim()` | Test G only |
+| drop `.toLowerCase()` (compare `.trim() === "none"`) | Test A and Test G, as predicted |
+| add the over-broad term `|| o.changeLog !== String(o.changeLog).trim()` beside the keyword term | Test G only (its ` history.md` control) |
+
+The task's § 8 wrote the third mutation as a replacement of the whole compare. That also removes the
+keyword term, so Test A goes red too and the control is not isolated. The additive form above is the
+one that isolates it.
+
+**Deferred work:** none.
 
 ## Notes
 

@@ -28,6 +28,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
+const { boundedSpawnSync } = require("../shared/resources/bounded-spawn.js");
 const { pathToFileURL } = require("node:url");
 
 const REPO = path.join(__dirname, "..");
@@ -57,7 +58,7 @@ const GIT_ENV = {
 };
 
 function sh(cmd, args, cwd) {
-  const r = spawnSync(cmd, args, {
+  const r = boundedSpawnSync(cmd, args, {
     cwd,
     encoding: "utf8",
     env: { ...process.env, ...GIT_ENV },

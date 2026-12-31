@@ -95,6 +95,61 @@ function entry(
   };
 }
 
+// ---------------------------------------------------------------------------
+// planSeedRuns — one seed run per destination task (task 373, obs #241)
+// ---------------------------------------------------------------------------
+test("planSeedRuns: one group is one run carrying every id", () => {
+  assert.deepEqual(
+    lib.planSeedRuns([180, 181], [{ taskId: 373, ids: [180, 181] }]),
+    [{ taskId: 373, TASK_ID: "373", OBS_IDS: "180,181" }],
+  );
+});
+
+test("planSeedRuns: two groups are two runs with disjoint ids", () => {
+  assert.deepEqual(
+    lib.planSeedRuns(
+      [180, 181, 204],
+      [
+        { taskId: 373, ids: [180, 204] },
+        { taskId: 374, ids: [181] },
+      ],
+    ),
+    [
+      { taskId: 373, TASK_ID: "373", OBS_IDS: "180,204" },
+      { taskId: 374, TASK_ID: "374", OBS_IDS: "181" },
+    ],
+  );
+});
+
+test("planSeedRuns: every partition defect is refused, naming the id or task", () => {
+  const two = [180, 181];
+  const g = (taskId, ...ids) => ({ taskId, ids });
+  const cases = [
+    [two, [g(373, 180)], /observation #181 is in no group/],
+    [
+      two,
+      [g(373, 180, 181), g(374, 181)],
+      /#181 is in both task\.373 and task\.374/,
+    ],
+    [two, [g(373, 180, 181), g(374, 999)], /999 in task\.374 was not selected/],
+    [two, [g(373, 180), g(373, 181)], /task\.373 has two groups/],
+    [two, [g("373", 180, 181)], /taskId "373" is not a positive integer/],
+    [two, [g(0, 180, 181)], /taskId 0 is not a positive integer/],
+    [two, [g(373, 180, 181), g(374)], /task\.374 has no observation ids/],
+    [two, [], /no task groups/],
+    [[], [g(373, 180)], /no observation ids are selected/],
+    [[180, 180], [g(373, 180)], /#180 is selected twice/],
+    [["180"], [g(373, "180")], /selected id "180" is not a positive integer/],
+  ];
+  for (const [selected, groups, message] of cases) {
+    assert.throws(
+      () => lib.planSeedRuns(selected, groups),
+      message,
+      JSON.stringify({ selected, groups }),
+    );
+  }
+});
+
 test("parseObservationBody splits the three sections, and a missing one is empty", () => {
   const { body } = entry(7);
   const s = lib.parseObservationBody(body);

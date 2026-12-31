@@ -111,7 +111,11 @@ function run(files = {}, args = []) {
     ["init", "-q"],
     ["add", "-A"],
   ]) {
-    const g = spawnSync("git", a, { cwd: dir, encoding: "utf8" });
+    const g = spawnSync("git", a, {
+      cwd: dir,
+      encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
+    });
     assert.equal(g.status, 0, g.stderr);
   }
   const r = spawnSync(

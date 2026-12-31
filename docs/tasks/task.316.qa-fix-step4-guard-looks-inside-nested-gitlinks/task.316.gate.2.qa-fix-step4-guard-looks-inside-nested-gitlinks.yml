@@ -1,0 +1,60 @@
+schema: 2
+task: 'task.316.qa-fix-step4-guard-looks-inside-nested-gitlinks'
+task_title: 'qa-fix Step 4 guard looks inside nested gitlinks'
+gate: PASS
+status_reason: 'Both cycle 1 findings are closed: the six criteria read as reviewed (criteria-drift clean) and a test now pins the cap to 8 (mutation-proven). The cycle 2 refute pass over the whole branch found one low-confidence note with a shape already present on the base. 36 of 36 probes engaged under bash and zsh, 70 of 70 guard tests pass.'
+reviewer: 'QA Engineer'
+head: 'b69f20f667370fe52d7b29955f5d7c7cb749a261'
+updated: '2026-12-04T18:53:30Z'
+
+top_issues: []
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 70
+  phases_verified: '3/3'
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 36
+    escaped: 0
+    boundary: true
+    boundary_signals: ['refused', 'is refused']
+    boundary_reason: ''
+    notes: 'boundary: true. Probe engine, fence form, task 286 cases file: 36 executed, 36 passed under bash and zsh, 0 reproduced, 0 escaped, 0 overblocked, 0 declined, verdict engages. Run record beside this gate.'
+  performance:
+    status: PASS
+    notes: 'The block runs once per fix cycle; one extra listing per gitlink, capped at 8 levels. No bound to meet.'
+  reliability:
+    status: PASS
+    notes: 'A gitlink that cannot be looked into, or a chain past the cap, is refused as could-not-look rather than read clean. Each recursion runs in a command substitution, so zsh cannot clobber the caller variables; held by a sibling scenario and a mutant.'
+  maintainability:
+    status: PASS
+    notes: 'One helper, each clause once. The cap value is pinned by a committed test (the cycle 1 finding, now closed).'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'CR-1 (reviewer, low severity, low confidence, repeated from cycle 1): the could-not-look gate runs a separate non-NUL listing as a proxy for the NUL listing that is parsed, so a failure of only the second call would read clean. The same two-call shape is on the base branch (the outer block, lines 943-944 of the base file), so it is pre-existing and the recursion repeats it at each level. Consider having the helper report a failed NUL listing itself.'
+      refs: ['skills/qa-fix/SKILL.md']
+      provenance: pre-existing
+      remedy: unverified
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []

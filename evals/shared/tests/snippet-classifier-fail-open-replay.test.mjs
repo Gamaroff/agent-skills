@@ -91,6 +91,7 @@ function commitAvailable(sha) {
     execFileSync("git", ["cat-file", "-e", `${sha}^{commit}`], {
       cwd: repoRoot,
       stdio: "ignore",
+      maxBuffer: 256 * 1024 * 1024,
     });
     return true;
   } catch {

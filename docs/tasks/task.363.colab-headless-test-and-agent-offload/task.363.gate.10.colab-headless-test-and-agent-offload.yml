@@ -1,0 +1,135 @@
+schema: 2
+task: 'task.363.colab-headless-test-and-agent-offload'
+task_title: 'Headless Colab CLI test and agent offload route (test:colab)'
+gate: PASS
+status_reason: 'The five findings of the PR review are answered and no script changed since gate 9. Four low findings remain, all about the wording of the documents.'
+reviewer: 'QA Engineer'
+head: '30d707561477f138983fc82ae56e493ea7d1184e'
+updated: '2026-12-11T16:48:57Z'
+
+top_issues:
+  - id: 'T363-C10-1'
+    severity: low
+    file: 'docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md'
+    finding: 'Section 5 says that test:remote used to send every ignored file when git could not list them. The old script always left out .env, .secrets/ and node_modules/ (origin: code review).'
+    suggested_action: 'Say that .env, .secrets/ and node_modules/ were always left out.'
+    suggested_owner: dev
+    status: closed
+    resolution: carried to recommendations.future (route 2b)
+  - id: 'T363-C10-2'
+    severity: low
+    file: 'docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md'
+    finding: 'Section 5 gives QA cycles 2 and 3 as the source of both changes. Leaving out every nested .git came in cycle 4 (origin: code review).'
+    suggested_action: 'Write QA cycles 2 to 4.'
+    suggested_owner: dev
+    status: closed
+    resolution: carried to recommendations.future (route 2b)
+  - id: 'T363-C10-3'
+    severity: low
+    file: 'CHANGELOG.md'
+    finding: 'The entry says that nested repositories are no longer sent. A bare one, and files only a nested repository ignores in a folder with tracked files, still are (origin: code review).'
+    suggested_action: 'Limit the sentence to the files of an untracked clone, a worktree or a submodule.'
+    suggested_owner: dev
+    status: closed
+    resolution: carried to recommendations.future (route 2b)
+  - id: 'T363-C10-4'
+    severity: low
+    file: 'docs/contributing/testing-remote.md'
+    finding: 'The paragraph added in cycle 9 repeats what step 2 of the same guide already says about what is not sent (origin: QA).'
+    suggested_action: 'Remove the added paragraph.'
+    suggested_owner: dev
+    status: closed
+    resolution: carried to recommendations.future (route 2b)
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 111
+  phases_verified: 6/6
+  trace:
+    phases_covered: [1, 2, 3, 4, 5, 6]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 50
+    escaped: 0
+    boundary: true
+    boundary_signals: ['refused', 'is refused']
+    notes: 'The --run and --session guards were probed again at this head under bash and zsh: all 50 as required.'
+  performance:
+    status: PASS
+    notes: 'The warm bootstrap skip took 16 to 23 ms in a container, target 2 s. It was not timed on a Colab VM.'
+  reliability:
+    status: PASS
+    notes: 'No script changed since gate 9, whose evidence stands.'
+  maintainability:
+    status: PASS
+    notes: 'ShellCheck and the secret scan are clean. The fast gate passed on this tree.'
+
+criteria_drift:
+  reason: drift
+  base: reviewed-blob
+  changed:
+    - id: '#8'
+      kind: reworded
+      approved: true
+
+bug_resolution:
+  bugs_fixed: 7
+  bugs_remaining: 0
+  fix_date: '2026-12-11'
+  total_iterations: 9
+  verification_method: 'Unchanged since gate 9; no script or test changed'
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'T363-C10-1: section 5 says that test:remote used to send every ignored file when git could not list them. Say that .env, .secrets/ and node_modules/ were always left out.'
+      refs: ['docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md']
+      carried_from: top_issues (route 2b, cycle 10)
+      remedy: unverified
+    - action: 'T363-C10-2: section 5 gives QA cycles 2 and 3 as the source of both changes. Write QA cycles 2 to 4.'
+      refs: ['docs/tasks/task.363.colab-headless-test-and-agent-offload/task.363.colab-headless-test-and-agent-offload.md']
+      carried_from: top_issues (route 2b, cycle 10)
+      remedy: unverified
+    - action: 'T363-C10-3: the changelog entry says that nested repositories are no longer sent. Limit it to the files of an untracked clone, a worktree or a submodule.'
+      refs: ['CHANGELOG.md']
+      carried_from: top_issues (route 2b, cycle 10)
+      remedy: unverified
+    - action: 'T363-C10-4: the paragraph added in cycle 9 repeats step 2 of the same guide. Remove it.'
+      refs: ['docs/contributing/testing-remote.md']
+      carried_from: top_issues (route 2b, cycle 10)
+      remedy: unverified
+    - action: 'T363-C9-1: a signal sent by process id to the timeout that holds the lock''s ssh ends it, so the VM lock is free before the stop. The bug record names this known limit. To close it, let the lock outlive a signal by id, or accept it.'
+      refs: ['scripts/colab/run.sh']
+      remedy: unverified
+    - action: 'T363-C9-2: the cleanup does not ignore QUIT, so a Ctrl-\ during the stop prints a false warning that the VM could not be stopped. Add QUIT to the signals that the cleanup ignores.'
+      refs: ['scripts/colab/run.sh']
+      remedy: unverified
+    - action: 'CR-3 of cycle 9 (low confidence, not reproduced): on a kept VM, a bootstrap that outlives its run may overlap the next run. Let the lock command treat a running bootstrap as busy.'
+      refs: ['scripts/colab/colab-lib.sh', 'scripts/colab/bootstrap.sh']
+      remedy: unverified
+    - action: 'The LAN container has GNU timeout (Debian), and CI has the uutils version (Ubuntu 26.04), so the fast gate cannot show a difference between them.'
+      refs: ['scripts/remote-test/Dockerfile']
+      remedy: unverified
+    - action: 'Known limit: a run reads its new VM''s endpoint just after the create, so a second creator of the name in that moment is taken for its own VM.'
+      refs: ['scripts/colab/run.sh']
+      remedy: unverified
+    - action: 'A plain run could also try its session name when Colab''s list misses the endpoint for seconds. It prints the stop command today.'
+      refs: ['scripts/colab/run.sh']
+      remedy: unverified
+    - action: 'The TEST_LOCAL block and the 30/75 minute default are copies of those in scripts/remote-test/run.sh; move them to a shared function.'
+      refs: ['scripts/colab/run.sh', 'scripts/remote-test/run.sh']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions:
+    - 'CI is green on the final commit. It was green on 2a102882f, which has the same scripts and tests.'

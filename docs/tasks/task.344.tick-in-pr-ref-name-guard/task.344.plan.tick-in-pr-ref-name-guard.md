@@ -81,7 +81,7 @@ const { isRefName } = require("./pipeline-answers.js");
 ```
 
 ```js
-// in parseArgs, beside the --tick-via / --skill / --source / --pr checks (:507–521)
+// in parseArgs, beside the --tick-via / --skill / --source / --pr checks (:500–516)
 for (const k of ["base", "branch"])
   if (o[k] !== undefined && !isRefName(o[k]))
     throw new UsageError(
@@ -89,8 +89,8 @@ for (const k of ["base", "branch"])
     );
 ```
 
-`flagOf` (`:484`) maps `base` to `--base` and `branch` to `--branch`. `parseArgs` runs before
-`makeExec` in `run` (`:539–550`), so a refused value starts no process.
+`flagOf` (`:478`) maps `base` to `--base` and `branch` to `--branch`. `parseArgs` runs before
+`makeExec` in `run` (`:528–542`), so a refused value starts no process.
 
 ### Phase 2: bundle and docs
 

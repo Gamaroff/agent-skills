@@ -311,7 +311,11 @@ function gitInit(root) {
     ["add", "-A"],
     ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "fixture"],
   ]) {
-    const r = spawnSync("git", args, { cwd: root, encoding: "utf8" });
+    const r = spawnSync("git", args, {
+      cwd: root,
+      encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
+    });
     assert.equal(r.status, 0, r.stderr);
   }
 }
@@ -391,6 +395,7 @@ test("row 6: the migration plan lists the renames and writes nothing", () => {
   const st = spawnSync("git", ["status", "--porcelain"], {
     cwd: root,
     encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
   });
   assert.equal(
     st.stdout.replace(/^\?\? \.agents\/\n/m, ""),
@@ -989,6 +994,7 @@ test("gate-8 → task.211: the migration carries a frontmatter-less PRD, links f
     spawnSync("git", ["status", "--porcelain"], {
       cwd: root,
       encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
     }).stdout.replace(/^\?\? \.agents\/\n/m, "");
   const env = { MIG_NAME: "docs/prd.md=mono" };
   // CR-2: a PRD with no frontmatter gets a block — the plan has no blocker and the apply passes.

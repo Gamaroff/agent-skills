@@ -1,0 +1,188 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "220c94469c73290c8f9cc94efb10235b28bb8949",
+  "dirty_paths": [
+    "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.implementation.1.review-bug-stale-pre-pass-diffs-named-files-initial-run.md",
+    "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.pr-review.1.review-bug-stale-pre-pass-diffs-named-files.md"
+  ],
+  "document": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.review-bug-stale-pre-pass-diffs-named-files.md",
+  "result": {
+    "bytes": 10282,
+    "sha256": "705b94da173de327c424f3f2a499fb32294ed8efc89bd3d1e34dd8cbe69dd444",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 13,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "b70aa942dd03e92fe2a0297e14e88b61f9ab30eeece1997462b83582965ea658",
+      "status": "PASS",
+      "description": "moved lists exactly the changing commit; unmoved control; nothing before baseline",
+      "code_citation": "shared/resources/bug-moved-since.js:292",
+      "test_citation": "shared/resources/tests/bug-moved-since.test.mjs:102",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Range <add>..<head> (L292-299) with a `-- files` path filter. Tests at :102 (moved, exactly [fix]), :118 (unmoved, commits []) and :129 (a commit before the baseline is not listed). The suite runs per PR: test.yml has `pull_request:` with no path filter and runs `npm test`, whose test:suite glob includes 'shared/resources/tests/*.test.mjs'."
+    },
+    {
+      "id": "#2",
+      "text_hash": "36b0f425efc74ba02815dbae8248a7a9f635fab2f7630fe385b78601269d2d4d",
+      "status": "PASS",
+      "description": "uncommitted bug uses created date from local midnight; output names baseline source",
+      "code_citation": "shared/resources/bug-moved-since.js:288",
+      "test_citation": "shared/resources/tests/bug-moved-since.test.mjs:155",
+      "members": [],
+      "non_member_fail": null,
+      "note": "baseline {ref, source:'created-date'} at L288. `--since=<date>T00:00:00` at L295. The text output prints the source at L354. Tests: :140 asserts baseline {ref:'2020-03-10', source:'created-date'}; :155 asserts that a 00:30 same-day commit is listed; :172 covers the header-only **Created** fallback. Same per-PR npm test lane."
+    },
+    {
+      "id": "#3",
+      "text_hash": "01fbd0e510f1d88b521bd0296265247cdc6bb6f7eb47cb7dcbb7ef289e78a6cd",
+      "status": "PASS",
+      "description": "only exact tracked files count; dirs/globs/. ignored; file:N counts",
+      "code_citation": "shared/resources/bug-moved-since.js:119",
+      "test_citation": "shared/resources/tests/bug-moved-since.test.mjs:225",
+      "members": [],
+      "non_member_fail": null,
+      "note": "namedFiles strips the :N/:N-M anchor (L116), then checks exact membership in the `ls-files -z` set (L125). Tests: :225 (src, src/*.js, src/, . → no-files), :237 (src/a.js:3 and src/b.js:3-5 count as files), :375 (literal pathspecs). Per-PR npm test lane."
+    },
+    {
+      "id": "#4",
+      "text_hash": "afcf1d247888ed7e2662f266a756f7bc8b54e5bbcbeb73f8e84aaf51f61b1ad1",
+      "status": "PASS",
+      "description": "shallow clone answers shallow with exit 1",
+      "code_citation": "shared/resources/bug-moved-since.js:253",
+      "test_citation": "shared/resources/tests/bug-moved-since.test.mjs:198",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The is-shallow-repository check runs first and returns `shallow` (EXIT 1, L61). The test clones with --depth 1 and asserts reason shallow and exitCode 1. Per-PR npm test lane."
+    },
+    {
+      "id": "#5",
+      "text_hash": "34c7b45cde555c144dec2720fcf575200e3de13c2c8341298b50cf846a692528",
+      "status": "PASS",
+      "description": "Phase 1.5 runs engine before dispatch; Agent B takes {MOVED_SINCE}, reads diffs first",
+      "code_citation": "skills/review-bug/SKILL.md:60",
+      "test_citation": "skills/review-bug/tests/review-bug.test.js:77",
+      "members": [],
+      "non_member_fail": null,
+      "note": "SKILL.md:60-66 runs the bundled engine before the Agent A/B bullets. review-bug-prepass-prompts.md:17 declares {MOVED_SINCE}, and :57-63 has Agent B run `git show <sha> -- <file>` before the static trace. Tests at :77 (the command comes before **Agent A** and the bundled file exists) and :101 ({MOVED_SINCE} comes before 'Trace the reported'). 'skills/review-bug/tests/*.test.js' is in the per-PR npm test glob."
+    },
+    {
+      "id": "#6",
+      "text_hash": "de2978f64ec6a21e580edd2e01b68e26ab870b4753ded7ddba7fb9f89423ece3",
+      "status": "PASS",
+      "description": "engine failure leaves the pre-pass running as today",
+      "code_citation": "skills/review-bug/SKILL.md:66",
+      "test_citation": "skills/review-bug/tests/review-bug.test.js:96",
+      "members": [],
+      "non_member_fail": null,
+      "note": "SKILL.md:66 says a non-zero exit is logged, {MOVED_SINCE} becomes `unavailable: {reason}`, and 'The pre-pass runs either way'. Prompt :62 says 'None listed, or unavailable → continue the static read'. The test asserts the `unavailable: {reason}` degrade text in Phase 1.5. Per-PR npm test lane."
+    },
+    {
+      "id": "#7",
+      "text_hash": "729c0cd49ea9bc5359e957a649dc8b34924c29f82b22a6b0e93614c5b809d376",
+      "status": "PASS",
+      "description": "Consumption rules unchanged (git diff on that section empty)",
+      "code_citation": "skills/review-bug/references/review-bug-prepass-prompts.md:80",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "`git diff 3f33c6f8b682 220c94469c73` on the prompts file has only two hunks: the Variables list (~L14-17) and Agent B (~L54-63). Neither reaches '## Consumption (in review-bug)' at L80, so that section's diff is empty. The SKILL.md hunk is in Phase 1.5 only, and the 'Store as PREPASS_DUP…' consumption line is untouched."
+    },
+    {
+      "id": "#8",
+      "text_hash": "31324972a7c37fe1a73130bc784a070767d7dddfc8fb93388b60d75bad09b7b8",
+      "status": "PASS",
+      "description": "Not applicable: no performance bound set",
+      "code_citation": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.review-bug-stale-pre-pass-diffs-named-files.md:212",
+      "test_citation": "NOT_APPLICABLE: no performance tests applicable (task § 8 Performance Tests, line 212)",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The task states explicitly that no performance bound applies ('a handful of git calls per review'). The criterion states no numeric bound, so there is nothing to measure."
+    },
+    {
+      "id": "#9",
+      "text_hash": "40dc8261cb14ffab473633cb4d78ba542bcc1df5329143e6c7f3289004f27599",
+      "status": "PASS",
+      "description": "all three § 8 mutations turn a test red, recorded in QA report",
+      "code_citation": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.qa.1.review-bug-stale-pre-pass-diffs-named-files.md:85",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "range <baseline>..<head> replaced by <head>",
+          "evidence": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.qa.2.review-bug-stale-pre-pass-diffs-named-files.md:112",
+          "status": "PASS"
+        },
+        {
+          "member": "path filter dropped",
+          "evidence": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.qa.2.review-bug-stale-pre-pass-diffs-named-files.md:113",
+          "status": "PASS"
+        },
+        {
+          "member": "T00:00:00 removed (run after 00:30)",
+          "evidence": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.qa.2.review-bug-stale-pre-pass-diffs-named-files.md:114",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Each mutation names the revert and the test that went red. Recorded in qa.1:89-91 and again at ed7341109 in qa.2:112-114 (run at 15:19 local, after 00:30). Unmapped members: none."
+    },
+    {
+      "id": "#10",
+      "text_hash": "3a22e516b4246999caaee652ae6495f2846c2ee8390114fd6674cd9e07109d55",
+      "status": "PASS",
+      "description": "bundle:check, validate review-bug, prettier --check clean",
+      "code_citation": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.qa.2.review-bug-stale-pre-pass-diffs-named-files.md:101",
+      "test_citation": ".github/workflows/validate.yml:128",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Recorded results: qa.2:101/245-246/258-259 (bundle freshness 0 problems; `validate -- skills/review-bug/` ✓; prettier clean). After the cycle-2 fix, qa.3:58 records quick_validate review-bug ✓ and gate.3:47 records 'prettier-clean; bundle:check 0 problems'. Per-PR lanes: validate.yml triggers on skills/** and shared/resources/** and runs bundle_skill.py --check (L128) plus quick_validate over every skill (L68). test.yml:55 runs `npm run format:check` (prettier --check .) on every PR. No re-run at the head was supplied (RERUN_AT_HEAD none)."
+    },
+    {
+      "id": "#11",
+      "text_hash": "5769d3e83591b40f6113769aabe78a321905e42423e0bfbf00ee68ec221aeb75",
+      "status": "PASS",
+      "description": "CI=true npm run test:remote green on LAN, counts in QA report",
+      "code_citation": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.qa.3.review-bug-stale-pre-pass-diffs-named-files.md:100",
+      "test_citation": "NOT_APPLICABLE: measured criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "qa.3:100 records the bound (0 failed), the measured value (9962 tests, 0 failed, 3 skipped) and the command (`CI=true npm run test:remote`), run at the fix tree b370edc6c. The only later commit, 220c94469, adds the QA cycle 3 docs (docs only by its subject; not checked with finalise-delta, which is required only for a wall-clock bound). The figure is not wall-clock, so the load rule does not apply."
+    },
+    {
+      "id": "#12",
+      "text_hash": "7ddb2ba258d191bbe4269c1065aa5890fba9e5a59bf7b7d785b758dc1c2afbbf",
+      "status": "PASS",
+      "description": "CHANGELOG.md [Unreleased] entry",
+      "code_citation": "CHANGELOG.md:9",
+      "test_citation": "evals/shared/tests/changelog-entry-drift.test.mjs:1",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Under ## [Unreleased]: '### Added' at CHANGELOG.md:9 for the bug-moved-since.js engine (task 372), and '### Changed' at :44 for review-bug's stale pre-pass reading the commits first (task 372). The corpus guard checks accepted tasks merged since the last tag. It is in the npm test glob ('evals/shared/tests/*.test.mjs'), but it bites only once the task is accepted and merged, so it is a post-merge guard."
+    },
+    {
+      "id": "#13",
+      "text_hash": "ae77c59e7042f682b4af295ff113785bf7d32e4b6d866dcc4bd3b41e9a080aed",
+      "status": "PASS",
+      "description": "No consumer action needed",
+      "code_citation": "docs/tasks/task.372.review-bug-stale-pre-pass-diffs-named-files/task.372.review-bug-stale-pre-pass-diffs-named-files.md:216",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The engine ships bundled (skills/review-bug/references/bug-moved-since.js and bug-doc.js are in the diff). Task § 8 Consumer Tests (L216) names bundle:check as the consumer check, and validate.yml:128 runs that check per PR. The CHANGELOG entries at :9 and :44 describe no config, migration or consumer step."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "#9",
+      "note": "The § 8 mutation proofs were last recorded at ed7341109 (qa.2:110). Cycle 2 (b370edc6c) rewrote addCommitOf and git() but left the three mutated sites alone (range L292-295, path filter L297, T00:00:00 L295). qa.3:69-74 spot-checked only the cycle-2 guards. Low risk; noted only."
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+schema: 2
+task: 'task.368.colab-ssh-config-legacy-fence-migration'
+task_title: 'Migrate the legacy colab ssh fence automatically'
+gate: PASS
+status_reason: 'All three success paths (check, apply, remove) handle the legacy fence, malformed legacy cases refuse without writing, dev-up.sh reads the new state, six new tests are mutation-proven. One low doc gap (malformed-markers row does not name the legacy fence).'
+reviewer: 'QA Engineer'
+head: '9268875dacc6d9c2fd6074dff26fb74c3ec22adc'
+updated: '2026-12-14T05:02:23Z'
+
+top_issues:
+  - id: 'T368-QA-1'
+    severity: low
+    file: 'docs/contributing/colab-remote-dev.md'
+    finding: 'The malformed-markers troubleshooting row (line 132) names only the current colab-workstation fence, but the state now also covers an unpaired or duplicated legacy fence and a legacy fence beside the current one. origin: code-review CR-2, verified by QA reading ssh-config.sh:303-304.'
+    suggested_action: 'Extend the row to name the legacy `# BEGIN agent-skills` lines and the both-fences case.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 95
+
+evidence:
+  tests_reviewed: 19
+  phases_verified: '3/3'
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary_signals: []
+    boundary: false
+    boundary_reason: ''
+    notes: 'ssh-config.sh is a config writer, not an input gate: its alias comes from a flag already validated (invalid-identity), the file is written atomically with mode 0600, and a malformed or conflicting file is refused with nothing written. No criterion carries a boundary signal.'
+  performance:
+    status: PASS
+    notes: 'Two extra grep passes over ~/.ssh/config; negligible.'
+  reliability:
+    status: PASS
+    notes: 'Malformed legacy cases (unpaired, END before BEGIN, two pairs, both fences) refuse for check, apply and remove with the file byte-for-byte unchanged; apply is idempotent.'
+  maintainability:
+    status: PASS
+    notes: 'The legacy-fence count block duplicates the current-fence block (CR-3, advisory cleanup).'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'Make each malformed-markers cause name itself in the message (CR-1).'
+      refs: ['skills/colab-workstation/scripts/ssh-config.sh']
+      remedy: unverified
+    - action: 'Extract one helper for the current and legacy fence counting (CR-3).'
+      refs: ['skills/colab-workstation/scripts/ssh-config.sh']
+      remedy: unverified
+    - action: 'tests/test-colab-runner.test.js failed twice on the LAN-server fast gate (lock dir ENOENT; run-directory name follows the /work checkout). It passes 62/62 locally. Confirm on the PR hosted CI; if red there, the unrelated call is wrong.'
+      refs: ['tests/test-colab-runner.test.js']
+      remedy: unverified
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []

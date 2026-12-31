@@ -1,0 +1,102 @@
+schema: 2
+task: 'task.369.colab-agent-cli-choice'
+task_title: 'Let colab-workstation install a choice of agent CLIs'
+gate: CONCERNS
+status_reason: 'Cycle 4 fixed the PR review findings: the colab-runner tests no longer assume the checkout name, and test:remote is green at this head. But the same cycle wrote its evidence notes inline in the text of criteria 9 and 12, which criteria-drift reads as an unapproved rewording of each (two MEDIUM findings).'
+reviewer: 'QA Engineer'
+head: 'aa7fcba67442de71ea7ee4b7be8d380119c9ec5a'
+updated: '2026-12-14T17:56:34Z'
+
+top_issues:
+  - id: 'T369-QA5-DRIFT-9'
+    severity: medium
+    file: 'docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md'
+    finding: 'Criterion 9 was reworded after review without an approver: QA-fix cycle 4 appended its evidence note inside the criterion sentence, so criteria-drift (base: reviewed-blob) reports kind reworded, approved false. Finalise fails an unapproved criterion edit.'
+    suggested_action: 'Restore the criterion line to its reviewed wording and move the evidence onto an indented continuation line under it (criteria-drift then reads appended), or have the owner add "approved by <name>".'
+    suggested_owner: dev
+    status: open
+  - id: 'T369-QA5-DRIFT-12'
+    severity: medium
+    file: 'docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md'
+    finding: 'Criterion 12 was reworded after review without an approver, in the same way as criterion 9: the evidence note sits inside the criterion sentence, so criteria-drift reports kind reworded, approved false.'
+    suggested_action: 'Restore the criterion line to its reviewed wording and move the evidence onto an indented continuation line under it, or into the QA report, or have the owner add "approved by <name>".'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 80
+
+evidence:
+  tests_reviewed: 9931
+  phases_verified: 5/5
+  trace:
+    phases_covered: [1, 2, 3, 4, 5]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 84
+    escaped: 0
+    boundary: true
+    boundary_signals: []
+    notes: 'No shipped script changed since gate 4. The bootstrap.sh --agent probe was re-run at this head with the shell-argv form: verdict engages, 84 of 84 passed, nothing escaped. Record: task.369.qa.5.security.run.json.'
+  performance:
+    status: PASS
+    notes: 'No change to shipped code since gate 4.'
+  reliability:
+    status: PASS
+    notes: 'The colab-runner tests now take the slug from the runner sanitiser, so they pass in a checkout of any name. Proven: 62/62 in checkouts named agent-skills and work, and both tests go red with the literal restored.'
+  maintainability:
+    status: PASS
+    notes: 'One low cleanup (CR-1): the test derives the root-to-slug step itself rather than reading the resolver output. Advisory.'
+
+criteria_drift:
+  reason: drift
+  base: reviewed-blob
+  changed:
+    - id: '#9'
+      kind: reworded
+      approved: false
+    - id: '#12'
+      kind: reworded
+      approved: false
+
+recommendations:
+  immediate:
+    - action: 'Restore criteria 9 and 12 to their reviewed wording and move each evidence note onto an indented continuation line, or get owner approval for the new text.'
+      refs: ['docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md']
+  future:
+    - id: 'T369-QA5-CR-1'
+      action: 'tests/test-colab-runner.test.js derives the slug as basename(realpath(REPO_ROOT)) and borrows only the sanitiser, while the runner takes it from the git toplevel. Read COLAB_PROJECT_SLUG from resolve-colab-config.sh --print instead.'
+      refs: ['tests/test-colab-runner.test.js']
+      remedy: unverified
+    - id: 'T369-QA4-CR-1'
+      action: 'A flow map in an agent key ("agents: {a: b}", "installAgy: {}") is refused on both tiers but with different error text. Fix: match "{*" beside "\[*" in _colab_agent_key, and add flow-map rows to REFUSED_AGENT_SHAPES.'
+      refs: ['skills/colab-workstation/scripts/resolve-colab-config.sh']
+      remedy: unverified
+      carried_from: 'gate 4 recommendations.future'
+    - id: 'T369-QA4-CR-2'
+      action: 'A duplicated colab.agents key whose dashes sit at the key indent is read as one occurrence on the awk tier, while python exits 2. Fix: have _colab_child_state return unscannable when the key appears more than once.'
+      refs: ['skills/colab-workstation/scripts/resolve-colab-config.sh']
+      remedy: unverified
+      carried_from: 'gate 4 recommendations.future'
+    - action: 'Run the live-VM check (npm run colab:up -- --agent claude --agent codex, then a warm re-run) once the owner agrees to spend the compute units.'
+      refs: ['skills/colab-workstation/scripts/bootstrap.sh']
+      remedy: unverified
+
+bug_resolution:
+  resolved_this_cycle:
+    - 'pr-review 1 PC-1: the two colab-runner tests that assumed the checkout name now derive the slug (fixed in aa7fcba)'
+    - 'pr-review 1 PC-2: pr_number added to the task frontmatter'
+    - 'pr-review 1 PC-3: criteria 9 and 12 ticked (but see T369-QA5-DRIFT-9/12)'
+    - 'gate 4 future item (pre-existing checkout-name test failures): resolved by the same fix'
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions:
+    - 'Criteria 9 and 12 back to their reviewed wording, or approved'

@@ -1,0 +1,91 @@
+schema: 2
+task: 'task.363.colab-headless-test-and-agent-offload'
+task_title: 'Headless Colab CLI test and agent offload route (test:colab)'
+gate: CONCERNS
+status_reason: 'All three findings of cycle 4 are fixed. The review found that a run whose session name is taken over while it connects leaves its own VM running, and that one printed stop command still goes by name.'
+reviewer: 'QA Engineer'
+head: '2f73a63ccbf6ac15d74f9ab85da6cbc2deb72619'
+updated: '2026-12-11T08:53:11Z'
+
+top_issues:
+  - id: 'T363-C5-1'
+    severity: medium
+    file: 'scripts/colab/run.sh'
+    finding: 'When the session name points at another VM after the connection, the run gives up its claim even on a VM it made itself, so that VM is neither stopped nor named. It needs a second creator of the name during the connection: a manual `colab new -s NAME`, or two runs started together on macOS, which has no flock (origin: code review, reproduced by QA with stubs).'
+    suggested_action: 'Keep the claim a run has on the VM it made, since the stop now goes by the recorded endpoint, and with --keep print the stop command for that endpoint.'
+    suggested_owner: dev
+    status: open
+  - id: 'T363-C5-2'
+    severity: low
+    file: 'scripts/colab/run.sh'
+    finding: 'The "is still running" notice prints a stop command that goes by name. When the VM expired during the suite and another run took the name, that command would stop the other run''s VM (origin: code review, reproduced by QA with stubs).'
+    suggested_action: 'Work out the stop target once and use it in this notice too.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 90
+
+evidence:
+  tests_reviewed: 94
+  phases_verified: 6/6
+  trace:
+    phases_covered: [1, 2, 3, 4, 5, 6]
+    phases_with_issues: [3]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 50
+    escaped: 0
+    boundary: true
+    boundary_signals: ['refused', 'is refused']
+    notes: 'The --run and --session guards were probed again at this head under bash and zsh: all 50 as required. The sync leaves out ignored files and every nested .git, and the Colab guide names what is still sent.'
+  performance:
+    status: PASS
+    notes: 'Unchanged. The run times of cycle 2 stand.'
+  reliability:
+    status: CONCERNS
+    notes: 'A run can leave its own VM running without saying so (T363-C5-1). It needs a second creator of the same session name during the connection.'
+  maintainability:
+    status: PASS
+    notes: 'The sync is defined once for both routes. ShellCheck and Prettier are clean.'
+
+criteria_drift:
+  reason: drift
+  base: reviewed-blob
+  changed:
+    - id: '#8'
+      kind: reworded
+      approved: true
+
+bug_resolution:
+  bugs_fixed: 2
+  bugs_remaining: 1
+  fix_date: '2026-12-11'
+  total_iterations: 4
+  verification_method: 'Named tests at this head, the sync reproductions with real git and rsync, and the code review; bugs 1 and 3 closed, bug 2 reopened'
+
+recommendations:
+  immediate:
+    - action: 'Let a run keep its claim on the VM it made, and print one stop target everywhere.'
+      refs: ['scripts/colab/run.sh']
+  future:
+    - action: 'After a cut-off create, the run first says the session is already stopped and then warns that it may exist. Print only the warning.'
+      refs: ['scripts/colab/run.sh']
+      remedy: unverified
+    - action: 'CR-6 of cycle 2 (low confidence, not reproduced): on a kept VM, a bootstrap that outlives its run may overlap the next run. Let the lock command treat a running bootstrap as busy.'
+      refs: ['scripts/colab/colab-lib.sh', 'scripts/colab/bootstrap.sh']
+      remedy: unverified
+    - action: 'The TEST_LOCAL block and the 30/75 minute default are copies of those in scripts/remote-test/run.sh; move them to a shared function.'
+      refs: ['scripts/colab/run.sh', 'scripts/remote-test/run.sh']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions:
+    - 'The open findings above are closed, or accepted by the owner.'

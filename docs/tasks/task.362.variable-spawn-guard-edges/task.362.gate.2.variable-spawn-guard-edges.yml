@@ -1,0 +1,75 @@
+schema: 2
+task: 'task.362.variable-spawn-guard-edges'
+task_title: 'Variable spawn guard: template commands and one options argument'
+gate: PASS
+status_reason: 'Cycle 1 fixed both medium findings, and QA re-proved each fix by mutation in a scratch worktree. The cycle-2 refute pass found no medium or high defect introduced by this branch. Two low findings stay open, both reproduced: a header note that overstates what the scans read, and a false red on a template nested inside an interpolation. A third finding is the same on the base and is routed to future work.'
+reviewer: 'QA Engineer'
+head: 'e52f115977a6a0343d4d79e64b4a40341cc629e2'
+updated: '2026-12-15T18:34:34Z'
+
+top_issues:
+  - id: 'T362-CR-3'
+    severity: low
+    file: 'shared/resources/tests/git-output-bounded.test.mjs'
+    finding: 'The NOT-covered note this branch rewrote (lines 35-37) says only a literal command other than "git" goes unread, but a backtick `git` command in the argv shape is read by neither scan: execFileSync(`git`, ["ls-files"], { cwd }) gives V=0 G=0, while the quoted control execFileSync("git", ["ls-files"], { cwd }) gives G=1. The scan behaviour is the same on base; the overstated note is this branch''s. origin: code-review, reproduced by QA.'
+    suggested_action: 'Add the backtick to the ARGV_CALL quote class, as SHELL_CALL already has, with a calibration case; or name the backtick `git` argv shape in the NOT-covered note.'
+    suggested_owner: dev
+    status: open
+  - id: 'T362-CR-4'
+    severity: low
+    file: 'shared/resources/tests/git-output-bounded.test.mjs'
+    finding: 'callText and splitTopLevel read a backtick as a flat string, so a template nested inside an interpolation breaks the argument split. The bounded call execSync(`ls ${`a,b`}`, { maxBuffer: 1 << 28 }) is reported unbounded on head (V=1), and as 0 on base, where templates were not scanned. The control execSync(`ls ${a}`, { maxBuffer: 1 << 28 }) gives 0. This is a false red: it fails safe, but it can only be cleared by an allowlist entry or a rewrite. origin: code-review, reproduced by QA.'
+    suggested_action: 'Make the string skipping in callText and splitTopLevel follow ${ … } nesting inside templates, or state the limitation where templates are matched.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 14
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary_signals: []
+    notes: 'boundary: false, as in gate 1. The change is a test-only guard over tracked source. Its classifiers (templateHasInterpolation, variableSpawnMatches, lastOptionValues, ignoresStdio) gate CI, not untrusted input, and no criterion carries a boundary signal. Calibration tests hold their classification, and each is mutation-proven.'
+  performance:
+    status: PASS
+    notes: 'No bound is claimed. The suite runs in under 2 s locally.'
+  reliability:
+    status: PASS
+    notes: 'Fast gate on the fix tree: 9961 pass, 0 fail. The guard suite is 14/14 at the head, and the live-tree scans are green.'
+  maintainability:
+    status: PASS
+    notes: 'Header and CHANGELOG state the position rule and the execSync-only git exclusion. Prettier is clean, and T362-CR-3 (the note) is open at low.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'The direct-call scan judges a git shell command by its first subcommand, so a chained command such as execSync(`git rev-parse HEAD; cat ${big}`), or the string-literal form "git rev-parse HEAD; cat " + big, is exempt as rev-parse. Both scans give 0 for it, on head and on base. Consider refusing the BOUNDED exemption when the shell text holds ;, &&, | or an interpolation.'
+      refs: ['shared/resources/tests/git-output-bounded.test.mjs']
+      provenance: pre-existing
+      remedy: unverified
+    - action: 'The nested-template calibration case (line 1030) cannot fail, because any reader returns true at the first ${. Replace it with a bounded nested template whose expected count is 0. That case also holds T362-CR-4.'
+      refs: ['shared/resources/tests/git-output-bounded.test.mjs']
+      remedy: unverified
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []

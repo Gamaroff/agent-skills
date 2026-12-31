@@ -1,0 +1,153 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "b69f20f667370fe52d7b29955f5d7c7cb749a261",
+  "dirty_paths": [
+    "docs/tasks/task.316.qa-fix-step4-guard-looks-inside-nested-gitlinks/task.316.gate.2.qa-fix-step4-guard-looks-inside-nested-gitlinks.yml",
+    "docs/tasks/task.316.qa-fix-step4-guard-looks-inside-nested-gitlinks/task.316.implementation.1.qa-fix-step4-guard-looks-inside-nested-gitlinks-initial-run.md",
+    "docs/tasks/task.316.qa-fix-step4-guard-looks-inside-nested-gitlinks/task.316.pr-review.1.qa-fix-step4-guard-looks-inside-nested-gitlinks.md",
+    "docs/tasks/task.316.qa-fix-step4-guard-looks-inside-nested-gitlinks/task.316.qa-fix-step4-guard-looks-inside-nested-gitlinks.md",
+    "docs/tasks/task.316.qa-fix-step4-guard-looks-inside-nested-gitlinks/task.316.qa.2.qa-fix-step4-guard-looks-inside-nested-gitlinks.md",
+    "docs/tasks/task.316.qa-fix-step4-guard-looks-inside-nested-gitlinks/task.316.qa.2.qa-fix-step4-guard-looks-inside-nested-gitlinks.security.run.json",
+    "docs/tasks/task.316.qa-fix-step4-guard-looks-inside-nested-gitlinks/task.316.qa.2.qa-fix-step4-guard-looks-inside-nested-gitlinks.security.run.json.d/362c2dc1b42a36c63b96457b.json"
+  ],
+  "document": "docs/tasks/task.316.qa-fix-step4-guard-looks-inside-nested-gitlinks/task.316.qa-fix-step4-guard-looks-inside-nested-gitlinks.md",
+  "result": {
+    "bytes": 6501,
+    "sha256": "a50c49623e9724d9e636ff68768a2e97731bd7c2abcf8fffc1c50a518642fa55",
+    "verified": false
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 8,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "0a6f3c242286ac78ba02d8778d8134affab3c2f13eb7ddaa906cb6079772d539",
+      "status": "PASS",
+      "description": "Untracked file in nested gitlink under changed directory refused in bash and zsh",
+      "code_citation": "skills/qa-fix/SKILL.md:943",
+      "test_citation": "tests/qa-fix-step4-guard.test.js:736",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Scenarios nested-gitlink-untracked (736), -trailing-slash (743), -three-deep (751) expect status 1 and BOUNDARY_REFUSAL plus the path. SHELLS (line 412) covers bash and zsh when zsh is installed. tests/*.test.js runs in test.yml via npm test. The recursion call is at SKILL.md:943, and the Phase 1 decision was to recurse, so the one-level alternative does not apply."
+    },
+    {
+      "id": "#2",
+      "text_hash": "9fba1a256cba2bbc39148e08ec158a27284732f28a577698e1c1e64e8b2d8eb5",
+      "status": "PASS",
+      "description": "Same nested shape, clean, is admitted",
+      "code_citation": "skills/qa-fix/SKILL.md:943",
+      "test_citation": "tests/qa-fix-step4-guard.test.js:565",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Scenarios nested-gitlink-clean (565) and nested-gitlink-clean-siblings (578) are in ADMITTED."
+    },
+    {
+      "id": "#3",
+      "text_hash": "bbfe11378d477c26f0340eea43f4b74c99d76989d71d82c177811f9419fd1216",
+      "status": "PASS",
+      "description": "Chain deeper than cap refused as could not look; exactly cap admitted when clean",
+      "code_citation": "skills/qa-fix/SKILL.md:936",
+      "test_citation": "tests/qa-fix-step4-guard.test.js:769",
+      "members": [],
+      "non_member_fail": null,
+      "note": "nested-gitlink-beyond-cap (GL_CAP+1, refused, line 769) and nested-gitlink-clean-at-cap (GL_CAP, admitted, line 570) hold both sides. The cap value is pinned to 8 at test lines 508-510, and the cap-value mutants at 1113-1123 go red on 9 and 7."
+    },
+    {
+      "id": "#4",
+      "text_hash": "c0f375a08b93f7db4ee3e7253b977b4f0f8512b294b8b91b962f604bfd7df2e3",
+      "status": "PASS",
+      "description": "Quoted non-ASCII nested gitlink: clean admitted, untracked refused",
+      "code_citation": "skills/qa-fix/SKILL.md:933",
+      "test_citation": "tests/qa-fix-step4-guard.test.js:585",
+      "members": [],
+      "non_member_fail": null,
+      "note": "nested-gitlink-non-ascii-clean (585, admitted) and nested-gitlink-non-ascii-untracked (760, refused). The nested listing uses ls-files -s -z at SKILL.md:933."
+    },
+    {
+      "id": "#5",
+      "text_hash": "a710e2a4793fd3350f2aad96e9f36ac0c73ae43a74a1b93963a5ee656672c2e1",
+      "status": "PASS",
+      "description": "No performance criterion applies; not applicable",
+      "code_citation": "docs/tasks/task.316.qa-fix-step4-guard-looks-inside-nested-gitlinks/task.316.qa-fix-step4-guard-looks-inside-nested-gitlinks.md:192",
+      "test_citation": "NOT_APPLICABLE: no unit tests applicable",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The task states explicitly that no performance criterion applies and that there is no bound to meet (line 192)."
+    },
+    {
+      "id": "#6",
+      "text_hash": "553ef62872762d471fd310cde50d0cda665dba937097dccae6d1312dd816f85a",
+      "status": "PASS",
+      "description": "Each new clause has a mutant that turns a committed test red",
+      "code_citation": "docs/tasks/task.316.qa-fix-step4-guard-looks-inside-nested-gitlinks/task.316.qa.1.qa-fix-step4-guard-looks-inside-nested-gitlinks.md:145",
+      "test_citation": "tests/qa-fix-step4-guard.test.js:1085",
+      "members": [
+        {
+          "member": "nested NUL-delimited read",
+          "evidence": "tests/qa-fix-step4-guard.test.js:1085",
+          "status": "PASS"
+        },
+        {
+          "member": "recursion verdict",
+          "evidence": "tests/qa-fix-step4-guard.test.js:1093",
+          "status": "PASS"
+        },
+        {
+          "member": "depth-cap test",
+          "evidence": "tests/qa-fix-step4-guard.test.js:1106",
+          "status": "PASS"
+        },
+        {
+          "member": "cap value",
+          "evidence": "tests/qa-fix-step4-guard.test.js:1113",
+          "status": "PASS"
+        },
+        {
+          "member": "nested path join",
+          "evidence": "tests/qa-fix-step4-guard.test.js:1127",
+          "status": "PASS"
+        },
+        {
+          "member": "nested sibling handling",
+          "evidence": "tests/qa-fix-step4-guard.test.js:1135",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Behaviour and process hybrid, judged on the mutant table in the test. Mutants at 1085 (nested NUL read), 1093 and 1100 (recursion verdict, 2 and 3 deep), 1106 (cap test), 1113 and 1120 (cap value, high and low), 1127 (path join), and 1135 (sibling). Each names a scenario and a broken() predicate. The QA report line 145 records the recursion-verdict mutation turning five scenarios red. QA cycle 1 found and closed the cap-value gap (T316-QA-2) with the pin at test lines 508-510."
+    },
+    {
+      "id": "#7",
+      "text_hash": "eb01af7fae265308e7bb1b83ece4fbd8a183abade3b791cd571d3f61d5f54a57",
+      "status": "PASS",
+      "description": "npm run validate -- skills/qa-fix/ and npm run ci:fast pass",
+      "code_citation": "docs/tasks/task.316.qa-fix-step4-guard-looks-inside-nested-gitlinks/task.316.qa.2.qa-fix-step4-guard-looks-inside-nested-gitlinks.md:125",
+      "test_citation": ".github/workflows/test.yml:58 (npm test, job test SUCCESS on b69f20f66737); npm run validate -- skills/qa-fix/ and npm run format:check run at HEAD by /finalise: both pass",
+      "members": [],
+      "non_member_fail": null,
+      "note": "RERUN_AT_HEAD is none, so there is no run at the head. The only evidence is the QA report line 77 (validate passes; ci:fast 9536 tests, 0 failed on the LAN server), taken on an earlier commit. A command-result criterion is not one of the six NOT_APPLICABLE kinds without a head re-run, and no test cites it. npm test, which ci:fast includes, does run per PR in test.yml:58. /finalise can settle this with its own run or by recording the commands at the head."
+    },
+    {
+      "id": "#8",
+      "text_hash": "6e0c561ce8de9a0f098a7c52178023c76d20f71ec50fc7ad8d70aa27ba76f36d",
+      "status": "PASS",
+      "description": "CHANGELOG [Unreleased] entry citing task 316",
+      "code_citation": "CHANGELOG.md:20",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Line 20, under [Unreleased] (line 5) and ### Fixed, reads 'qa-fix Step 4 guard looks inside nested gitlinks (task 316)' and describes the change. I did not locate a changelog corpus guard."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "#7",
+      "note": "criteria-drift.js exited clean with no changed criteria, so no amendment failure applies to any criterion."
+    }
+  ]
+}

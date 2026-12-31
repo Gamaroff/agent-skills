@@ -57,8 +57,16 @@ Read `BUG_FILE` (frontmatter + body). Load the structure oracle `create-bug-repo
 
 Front-load the two highest-value checks before Q&A. Dispatch **both agents in a single message** (parallel). Prompts: [`references/review-bug-prepass-prompts.md`](references/review-bug-prepass-prompts.md).
 
+Before dispatching, run the moved-since lookup (engine: `references/bug-moved-since.js`) and keep its JSON as `MOVED_SINCE`. It lists the commits that changed the files the bug names since the bug was filed (baseline: the commit that added the bug file, else its `created` date):
+
+```bash
+command node .agents/skills/review-bug/references/bug-moved-since.js --file "{BUG_FILE}" --json
+```
+
+`moved`, `unmoved` and `no-files` exit 0: pass the JSON to Agent B as `{MOVED_SINCE}`. A non-zero exit (`no-baseline`, `shallow`, `git-failed`, or a usage error) is logged, and `{MOVED_SINCE}` becomes `unavailable: {reason}`. The pre-pass runs either way.
+
 - **Agent A — Duplicate scan** (`Explore`): search sibling bug files (same story/task dir, or `docs/bugs/`) and `docs/bugs/bug-registry.md` for a duplicate/near-duplicate. Returns `duplicate: none | suspected {id} (reason)`.
-- **Agent B — Already-fixed / stale scan** (`Explore`): read-only scan of the root-cause area (from the bug's Evidence / Related Files / reproduction) to judge whether the described defect still exists in current code. Returns `reproduces: likely | unlikely | unknown` with `found_at` evidence.
+- **Agent B — Already-fixed / stale scan** (`Explore`): reads the `{MOVED_SINCE}` commits' diffs first, then a read-only scan of the root-cause area (from the bug's Evidence / Related Files / reproduction) to judge whether the described defect still exists in current code. Returns `reproduces: likely | unlikely | unknown` with `found_at` evidence.
 
 Store as `PREPASS_DUP`, `PREPASS_STALE`. If an agent fails, log a warning and treat that axis as `unknown` (rely on in-line review). Surface high-signal findings first: `duplicate: suspected` → early question (interactive) or **NO-GO: DUPLICATE** (validate); `reproduces: unlikely` → early question or **NO-GO: STALE**.
 

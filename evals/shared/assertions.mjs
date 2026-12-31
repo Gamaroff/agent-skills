@@ -218,6 +218,7 @@ export function branchExists(repoPath, namePattern) {
     const result = spawnSync("git", ["branch", "--list"], {
       cwd: repoPath,
       encoding: "utf-8",
+      maxBuffer: 256 * 1024 * 1024,
     });
     if (result.error || result.status !== 0) {
       return {

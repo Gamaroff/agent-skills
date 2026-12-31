@@ -1,0 +1,69 @@
+schema: 2
+task: 'task.359.finalise-bug-stages-registry-row'
+task_title: 'finalise --bug stages the bug registry row'
+gate: PASS
+status_reason: 'The cycle-4 fixes hold and are mutation-proven (M6). The scoped review found two low, medium-confidence wording points: the cross-reference to the Document-kind block, and the engine message for not-a-lifecycle-status, which predates this branch. Neither gates; both are recorded as follow-ups.'
+reviewer: 'QA Engineer'
+head: 'c638e644644557a3e212847627c551c2aaa9514e'
+updated: '2026-12-08T17:25:38Z'
+
+top_issues: []
+
+waiver:
+  active: false
+
+quality_score: 95
+
+evidence:
+  tests_reviewed: 37
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary_signals: ["never"]
+    boundary_reason: 'The "never" criterion is about the status the engine stages (never closed), not an input gate. The changed 6a lines label the commit subject; they never refuse or halt.'
+    notes: 'No new input boundary.'
+  performance:
+    status: PASS
+    notes: 'One offline engine call per finalise run.'
+  reliability:
+    status: PASS
+    notes: 'T359-QA-8 and T359-QA-9 fixed; M6 covered.'
+  maintainability:
+    status: PASS
+    notes: 'Bundle in sync; fast gate 9732, 0 fail.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'The 7.4 not-a-lifecycle-status row says the Document-kind block "warns" the path is unsupported. The block prints a hint recommending --bug and continues in task mode. Reword it to say that (cycle-5 CR-1).'
+      refs: ['skills/finalise/SKILL.md']
+      remedy: unverified
+    - action: 'The engine message for not-a-lifecycle-status says "Fix the file''s status", which the 7.4 table forbids inside finalise. Change the engine message or note the exception in the table (cycle-5 CR-2). The engine message predates this branch.'
+      refs: ['shared/resources/registry-tick.js', 'skills/finalise/SKILL.md']
+      remedy: unverified
+      provenance: pre-existing
+    - action: 'A task-mode /finalise of a general bug (bug.N stem, no --bug) writes status: accepted at 7.2 and commits it at 6a, and only 7.7 refuses it afterwards. HALT it before 7.2.'
+      refs: ['skills/finalise/SKILL.md']
+      remedy: unverified
+      provenance: pre-existing
+    - action: 'The 7.4 block has no unsubstituted-placeholder HALT for {document-path}, and a non-zero exit with no payload is not routed (cycle-2 CR-4).'
+      refs: ['skills/finalise/SKILL.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: READY
+  production: READY
+  conditions: []

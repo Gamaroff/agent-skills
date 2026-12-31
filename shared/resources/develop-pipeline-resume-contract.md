@@ -135,6 +135,13 @@ while IFS= read -r p; do
     || { echo "HALT: $p carries no task_or_story_directory — a legacy snapshot is no document's by evidence; the detector mislabelled it; nothing deleted"; exit 1; }
   [ "$(canon "$SNAP_DIR")" = "$(canon "{doc-directory}")" ] \
     || { echo "HALT: $p is not a snapshot for {doc-directory} (task_or_story_directory: '$SNAP_DIR') — the detector mislabelled it; nothing deleted"; exit 1; }
+  # A late /develop-bug run stopped at or after Step 7 still owes the close (openPr: late, task.394):
+  # the merge is what it waits for, not evidence that it finished. These fields outlive a restore and a
+  # second halt, which halt_reason does not.
+  if jq -e '.skill == "develop-bug" and .open_pr == "late" and ((.halt_step // .current_step // 0) | tostring | tonumber) >= 7' "$p" >/dev/null 2>&1; then
+    echo "stale snapshot $p KEPT — its late bug run still has the bug to close"
+    continue
+  fi
   SNAP_PR=$(jq -r '.pr_url // ""' "$p" 2>/dev/null)
   # An EMPTY pr_url is "no merge evidence" — and `gh pr view ""` would silently resolve the CURRENT
   # branch's PR instead of failing, so the guard comes BEFORE the call (cycle 4, bug 11).
@@ -204,10 +211,10 @@ Step 7 halt, on what the fix changed** (task.170):
   escalation**, below), and `grant-qa-cycles.sh` restores through `--restore` **only after its
   never-lower guard passes**. A declined or refused grant therefore restores nothing and consumes
   nothing — the task.123 CR-1 rule — and the run returns to the halt message's own three options
-  with the snapshot still on disk. **`develop-bug` has no grant prompt**: its verify loop's
-  limit HALT is escalated, not re-entered, so a `develop-bug` snapshot takes the next bullet
-  whatever its `halt_reason` reads (task.124 QA cycle 5, CR-1 — an earlier revision stated this
-  bullet for all three pipelines while develop-bug's own Step 0-lock said the opposite).
+  with the snapshot still on disk. For `develop-bug`, a Step 5 verify-loop limit halt uses its own
+  dedicated sibling `grant-verify-cycles.sh` (task.361), which validates `--by <owner>` and enforces
+  its never-lower guard before restoring through `--restore`, writing `verify_cycle_limit` and
+  appending to `verify_cycle_grants[]` (see `develop-bug-step-0-resolve-bug.md` §0b).
 - `halt_step` 7 **in `develop-task` or `develop-story`** with the work item's newest DoD file at
   `**Final Status:** ❌ GAPS` → **do not restore here.** Phase 0b offers **"Re-enter QA at 5a"**
   (Recommended) beside the halt's own options, and on accept runs `reenter-qa-after-finalise.sh`,
@@ -218,7 +225,18 @@ Step 7 halt, on what the fix changed** (task.170):
   statement of it: a declined offer, or a refusal routed to step 7 (`no-code-moved` among them),
   takes the next bullet; a refusal the list routes back to the operator — `uncommitted-fix`,
   `git-unreadable`, `no-gate` — never reaches step 7 (task.170, task.182).
-- any other `halt_reason`, or a PreCompact `pause_reason`, or **any `develop-bug` snapshot** → run
+- `halt_step` 7 **in `develop-bug`** with the bug's newest DoD file at `**Final Status:** ❌ GAPS` →
+  **do not restore here.** Phase 0b offers **"Re-enter verify loop"** (Recommended) beside the
+  document-only Step 7 route, and on accept runs `reenter-verify-after-finalise.sh` (task.361),
+  which measures committed non-docs code movement since the newest DoD commit, restores through
+  `--restore --allow-dod-gaps`, lowers `current_step` to 5, updates `verify_cycle_limit` (never
+  lowering it), and writes `verify_reentry`. A document-only fix resumes at Step 7 via
+  `advance-pipeline-lock.sh --restore --allow-dod-gaps {bug-directory}`.
+- `halt_reason` is `owner-decision` or `design-decision` **in `develop-task` or `develop-story`** →
+  **do not restore here.** Phase 0b asks first and restores only when the run goes on (**Re-entry
+  after an owner-decision or design-decision halt**, below), so a refused resume restores nothing and
+  the snapshot stays on disk.
+- any other `halt_reason`, or a PreCompact `pause_reason` → run
   `advance-pipeline-lock.sh --restore {doc-directory}` **here**, before Phase 0b, on the
   re-invocation path exactly as the in-session continuation does (QA cycle 2, CR-2; the step-0
   doc's Shared Resume Logic states the call).
@@ -434,7 +452,7 @@ porcelain re-read.
 `task_or_story_directory` is not this document's, it is **refused, not resumed** — and when a
 snapshot for *this* document names a `pr_url` that is `MERGED`, the detector reports it as
 `stale-snapshot` and **the orchestrator deletes it** (§ Consume Output, verified on disk) rather
-than offering a resume of merged work (obs #88; the detector prompt's Step 1; task.130). A document that reads `status: accepted` is **not** evidence the run
+than offering a resume of merged work (obs #88; the detector prompt's Step 1; task.130). The one exception is a `/develop-bug` snapshot with `open_pr: late` halted at Step 7 or later (task.394): it still owes the bug close, is kept, and resumes at its halted step. A document that reads `status: accepted` is **not** evidence the run
 finished — `/finalise` writes it before its second CI reading and before Step 8 — so an accepted
 document with an unmerged PR keeps its snapshot (task.124 QA cycle 2, CR-1). A completed run also deletes its own snapshot at Step 8, so a snapshot
 that reaches this point is either this run's live one or a leftover the detector names.
@@ -481,6 +499,7 @@ For ✅ steps whose `Subagent summary ref` column points to a `.summaries/step-<
 | Step | Artifact to verify | Verification command |
 | ---- | ------------------ | -------------------- |
 | 1. create-branch | Branch exists in git | `git branch --list "feature/story.{P}.{E}.{S}.*"` returns the branch |
+| — | **Lock `open_pr: late`: Steps 4 to 6 are proven by § `openPr: late` below, not by the two PR rows.** | — |
 | 3. develop | All tasks complete | Story file `Status:` field reads `Ready for Review` |
 | 4. create-pr | PR exists | `gh pr view {PR-number} --json state` returns open or merged |
 | 5–6. qa loop | **Both** `story.{P}.{E}.{S}.qa.{N}.*.md` **and** `story.{P}.{E}.{S}.gate.{N}.*.yml` exist **and** PR comment posted. **Conditional — the 5c check reads the implementation report, not the filesystem**: when the latest gate **reached 5c** — read mechanically from the same entry this check already opens: the highest `### QA Cycle {N}` entry's `**Action**` row reads `Proceeding to 5c` (5a writes it on every one of §5c's four accepting routes; do not re-derive the set from the gate's token or queue) — that entry's `**PR Review**` row must hold a **terminal verdict** — `APPROVE`, or `CONCERNS` whose review holds no open coverage finding (the sub-state table below; task.238). Any other value (`pending — 5c not yet run`, `REQUEST CHANGES`, `review failed`, `not reached`, blank, or a missing row) means 5c did not clear, and Step 5–6 is **not** complete. A mid-loop resume on a gate that routed to 5b (its entry's `**Action**` row reads `Running qa-fix`) legitimately has no terminal verdict. **A terminal verdict that predates a QA re-entry does not count** — the **Second precedence** under QA Cycle Count Reconstruction decides when (`qa_reentry`); while it applies, Step 5–6 is **not** complete (task.170). | `ls {story-directory}/story.*.qa.*.md` AND `ls {story-directory}/story.*.gate.*.yml` AND `gh pr view {PR} --comments --json comments \| grep -i "QA"` — gate alone is insufficient. Then the 5c check, which is a **read of the implementation report** performed by the resume detector, not a shell command: take the last `### QA Cycle` entry and read its `**PR Review**` row. |
@@ -491,10 +510,37 @@ For ✅ steps whose `Subagent summary ref` column points to a `.summaries/step-<
 | Step | Artifact to verify | Verification command |
 |------|-------------------|---------------------|
 | 1. create-branch | Branch exists in git | `git branch --list "feature/task.{id}.*"` returns the branch |
+| — | **Lock `open_pr: late`: Steps 4 to 6 are proven by § `openPr: late` below, not by the two PR rows.** | — |
 | 3. develop | All phases complete | Task file `Status:` field reads `Ready for Review` |
 | 4. create-pr | PR exists | `gh pr view {PR-number} --json state` returns open or merged |
 | 5–6. qa loop | **Both** `task.{id}.qa.{N}.*.md` **and** `task.{id}.gate.{N}.*.yml` exist **and** PR comment posted. **Conditional — the 5c check reads the implementation report, not the filesystem**: when the latest gate **reached 5c** — read mechanically from the same entry this check already opens: the highest `### QA Cycle {N}` entry's `**Action**` row reads `Proceeding to 5c` (5a writes it on every one of §5c's four accepting routes; do not re-derive the set from the gate's token or queue) — that entry's `**PR Review**` row must hold a **terminal verdict** — `APPROVE`, or `CONCERNS` whose review holds no open coverage finding (the sub-state table below; task.238). Any other value (`pending — 5c not yet run`, `REQUEST CHANGES`, `review failed`, `not reached`, blank, or a missing row) means 5c did not clear, and Step 5–6 is **not** complete. A mid-loop resume on a gate that routed to 5b (its entry's `**Action**` row reads `Running qa-fix`) legitimately has no terminal verdict. **A terminal verdict that predates a QA re-entry does not count** — the **Second precedence** under QA Cycle Count Reconstruction decides when (`qa_reentry`); while it applies, Step 5–6 is **not** complete (task.170). | `ls {task-directory}/task.*.qa.*.md` AND `ls {task-directory}/task.*.gate.*.yml` AND `gh pr view {PR} --comments --json comments \| grep -i "QA"` — gate alone is insufficient. Then the 5c check, which is a **read of the implementation report** performed by the resume detector, not a shell command: take the last `### QA Cycle` entry and read its `**PR Review**` row. |
 | 7. finalise | **All three**: `task.{id}.dod.{N}.*.md` exists **and** task `status:` reads `accepted` **and** finalise acceptance comment posted to PR | `ls {task-directory}/task.{id}.dod.*.md` AND `grep -iE "^status:\s*accepted" {task-file}` AND `gh pr view {PR} --comments --json comments \| grep -i "accepted"` |
+
+### `openPr: late` — what proves Steps 4 to 6
+
+A lock with `open_pr: late` (`pipeline.openPr: late`, task.394) runs Steps 4 to 6 with no PR, so the two
+table rows above that ask for one are replaced by these. **The lock's `open_pr` decides, never the
+configuration file**, so an edit made while the run was stopped does not switch its mode. A lock
+without the field is `early`.
+
+`develop-bug` records its loop differently: one `### Verify Cycle` entry per cycle, with a **Verdict**
+of PASS or FAIL, and no 5c. A PASS counts only once its `#### QA Verification` is in the bug report,
+because the readiness script reads the judged commit from it. Read the column for the lock's `skill`.
+
+| The run stopped | Evidence (`develop-task`, `develop-story`) | Evidence (`develop-bug`) | Resume at |
+| --- | --- | --- | --- |
+| before the Step 4 commit | no "openPr: late — Step 4 committed" line in the Decisions Log | the same | Step 4 |
+| committed, no PR | that line, and no `### QA Cycle` entry | that line, and no `### Verify Cycle` entry | Step 5 |
+| mid-loop | the last `### QA Cycle` entry holds no terminal 5c verdict (the rule of the 5–6 row) | there is a `### Verify Cycle` entry, and either the last one's **Verdict** is not PASS or the bug report's last `#### QA Verification` is not Closed with a **Verified head** | Step 5–6, by the ordinary cycle count |
+| loop passed, no PR | a terminal verdict, `pr_url` empty, and no PR for the branch, pushed or not | the last `### Verify Cycle` entry's **Verdict** is PASS, the bug report's last `#### QA Verification` is Closed with a **Verified head**, `pr_url` empty, and no PR for the branch | step 1 of the section that opens the PR (below): readiness runs again, whatever an earlier record says |
+| PR open, `pr_url` not yet written | a PR exists for the branch and the lock's `pr_url` is empty | the same | write `pr_url`, then that section from step 4's Post-PR Steps |
+
+The section that opens the PR is the QA loop's **After the loop: open the PR**; for `develop-bug` it is
+the verify loop's **When a verify passes**.
+
+Step 4 is proven by its commit, not by a PR. No per-cycle PR comment is expected, so the 5–6 row's
+"PR comment posted" does not apply: the loop's end is proven by the terminal verdict, and by the PR
+once it is open. From Step 7 on, the rows above apply unchanged.
 
 ### develop-bug Step 2b re-entry
 
@@ -551,7 +597,9 @@ A `gate.yml` written manually (without running the QA skill) does NOT satisfy St
 > an `**Action**` that begins `Escalating —` wins over every PR Review value**, because a run that
 > left the loop through Loop Escalation has no cycle to re-enter whatever its last verdict was
 > (a loop-limit-via-review entry carries a real `REQUEST CHANGES` *and* the escalation Action —
-> task.123 QA cycle 4, CR-3). **Second precedence — a QA re-entry after a finalise DoD-gaps halt
+> task.123 QA cycle 4, CR-3). **After it, an `**Action**` that begins `Halting —` wins over every PR
+> Review value too**: an owner-decision halt left the loop at a gate, and its own row below says
+> where the run goes (task.381). **Second precedence — a QA re-entry after a finalise DoD-gaps halt
 > (task.170):** when the lock or halt snapshot carries `qa_reentry` and the report — counted after
 > the reconstruction below back-fills an entry for every gate without one — holds no more
 > `### QA Cycle` headings than `qa_reentry.report_entries`, its last entry's terminal `APPROVE` /
@@ -582,6 +630,8 @@ A `gate.yml` written manually (without running the QA skill) does NOT satisfy St
 > | `pending — 5c not yet run` | 5a wrote its placeholder on a gate that routed to 5c and the run died before 5c overwrote it. **Same action as `not reached`**: if the entry's `**Action**` row reads `Proceeding to 5c` (gate `{N}` reached 5c by any of §5c's four routes), re-enter at **5c**; otherwise at **5a**. This is the narrowest window in the loop — it opens when 5a writes the `### QA Cycle {N}` entry and closes when 5c records its verdict — and it is the value the artifact tables above will actually be reading on a run killed inside it |
 > | `not reached`, blank, or no row (an `**Action**` of `Running qa-fix` or `Proceeding to 5c`) | The gate did not exit the loop, or the run died before 5c. If the entry's `**Action**` row reads `Proceeding to 5c` (same signal as the row above), re-enter at **5c**; otherwise at **5a**. One exception: when the `**Action**` reads `Running qa-fix`, the cycle's gate `{N}` exists, and its `head:` is an ancestor of `HEAD` with nothing outside the work item's directory changed since (`git diff --name-only <head> HEAD`), the pause fell between the gate and qa-fix and the gate is still valid for the tree — set the counter to `N` and re-enter at **5b**, not 5a. Re-running 5a there re-derives a gate nothing has invalidated |
 > | an `**Action**` of `Escalating — loop not converging` or `Escalating — loop limit reached` (whatever the PR Review row says) | The run **left the loop through Loop Escalation**; there is no cycle to re-enter. Do not re-enter at 5a. Apply **Re-entry after a QA loop escalation** (below): reconstruct from disk, back-fill, and offer the grant — or, if the halt snapshot's `halt_reason` is neither `loop-limit` nor `not-converging`, surface the mismatch to the user rather than resuming |
+> | an `**Action**` of `Halting — owner decision required` | The gate's queue was the owner's (task.381). Apply **Re-entry after an owner-decision or design-decision halt** (below): refused while nothing changed; otherwise re-enter at **5a** as cycle `N+1`, so a gate reads the change |
+> | an `**Action**` of `Halting — design decision required` | Two HIGH strikes on one mechanism (task.381). Apply the same section: ask keep, replace or waive (unless the Decisions Log already holds the answer), then re-enter at **5b** on gate `N` with counter `N` (at **5a** after a waive that leaves nothing open) |
 >
 > **Why this reads the report rather than the filesystem.** An earlier version of this check compared
 > `gate.{N}` against `pr-review.{n}` on disk. That was wrong twice over — the two indices count
@@ -709,11 +759,31 @@ This convention ensures the cycle budget is respected across resumes.
    `evals/shared/tests/qa-loop-lock-fields-parity.test.mjs` fails when any file disagrees. **Do not
    reuse `MAX_ITER`**: that is the Step 3 develop-loop bound (below), a different budget over a
    different loop.
-3b. **Offer the acceptance — loop limit only (task.251).** When `halt_reason` matches `loop-limit`
-   (never `not-converging`, whose findings the halt says are **not** accepted), the same Phase 0b
-   prompt also offers **"Accept the residual"** — HALT option 2. It is the grant's sibling for the
-   opposite decision: the owner accepts the open findings instead of paying for more cycles. On
-   accept, record it with **one call** to the bundled writer, after step 2's back-fill:
+3b. **Offer the acceptance — loop limit only (task.251), and only where the writer would take it
+   (task.381, obs #209).** When `halt_reason` matches `loop-limit` (never `not-converging`, whose
+   findings the halt says are **not** accepted), ask the writer first, after step 2's back-fill. The
+   check writes and restores nothing:
+
+   ```bash
+   DOC_DIR="{doc-directory}"                 # substitute both: a fresh shell carries nothing over
+   REPORT="{implementation-report-path}"
+   case "$DOC_DIR$REPORT" in *'{'*) echo "HALT: substitute both inputs"; exit 1 ;; esac
+   CHECK=$(bash .agents/skills/{develop-story|develop-task}/references/accept-qa-residual.sh --check \
+     "$DOC_DIR" "$REPORT")
+   if [ $? -eq 0 ]; then
+     echo "ACCEPT_OFFER=yes"
+   else
+     echo "ACCEPT_OFFER=no reason=$(printf '%s' "$CHECK" | jq -r '.reason // "unknown"')"
+   fi
+   ```
+
+   `$DOC_DIR` is the work item's directory and `$REPORT` the implementation report. **Only on
+   `ACCEPT_OFFER=yes`** does the same Phase 0b prompt also offer **"Accept the residual"** — HALT
+   option 2. On `reason=fail-gate`, say "the last gate is FAIL; a waiver never masks a failure" and
+   name what the owner can do: grant more cycles, fix by hand, or leave the PR open behind a
+   follow-up task. On any other reason, say it and do not offer. The acceptance is the grant's sibling
+   for the opposite decision: the owner accepts the open findings instead of paying for more cycles.
+   On accept, record it with **one call** to the bundled writer:
 
    ```bash
    bash .agents/skills/{develop-story|develop-task}/references/accept-qa-residual.sh \
@@ -771,6 +841,53 @@ evaluates the same sequence a continuous run would. If an earlier cycle's entry 
 recorded (a run that predates the check), treat that cycle's count as unknown and do not trip the
 guard on it — the check needs three real readings. Mid-cycle resume (entry written but qa-fix not yet committed) is handled by re-running 5a — `/qa-story` / `/qa-task` is idempotent and will overwrite the same `qa.N.md` / `gate.N.yml` for the in-flight cycle.
 
+### Re-entry after an owner-decision or design-decision halt
+
+The halt snapshot's `halt_reason` is `owner-decision` or `design-decision` (task.381; the two
+triggers are in the QA loop's **Owner-decision halt**). Neither spends a cycle and neither changes
+`qa_max_cycles`. **Nothing is restored until the run is going on.**
+
+**`owner-decision`.** The run halted because every open entry was the owner's. Re-running the gate
+over an unchanged tree would halt again, so first ask whether anything changed. Substitute the work
+item's directory and read the one line the script prints:
+
+```bash
+bash .agents/skills/{develop-story|develop-task}/references/owner-change-since-gate.sh "{doc-directory}"
+```
+
+The script finds the newest gate itself and measures from the commit that last wrote it; what it
+compares, and what it cannot see, is in its header. It exits non-zero on every answer but `changed`,
+which is a refusal and not a failed step.
+
+- `unchanged` → **refuse**: print the halt's message again and stop. Restore nothing.
+- `changed` → run `advance-pipeline-lock.sh --restore {doc-directory}` and re-enter at **5a** as
+  cycle `N+1`. The restore keeps the `qa_phase` the halt wrote.
+- `could-not-look` (no single newest gate, the gate was never committed, or git failed) → surface it
+  and stop. Do not re-enter on a check that did not run.
+
+**`design-decision`.** One halt can name several subjects, each with its own
+`### Design Decision Required` entry: answer and record each before re-entering. When the Decisions
+Log already holds `Design decision: {file} — …` for a subject, use that answer. Otherwise ask with
+`AskUserQuestion` (header `Design`), from that subject's entry:
+
+- **Replace with {the named alternative}** — Recommended when the entry says so
+- **Keep and patch** — the third-strike rule still binds
+- **Waive** — accept that one finding, with a reason. In gate `N` set the entry's `status: waived`
+  and add `waived_by:` and `reason:` under it. **Never edit the gate's decision token or its `waiver`
+  block**: waiving one finding does not turn a FAIL gate into a pass.
+
+Append `Design decision: {file} — {keep|replace|waive} by {git config user.name}` to the Decisions
+Log and run `--restore {doc-directory}`. Then:
+
+- **keep or replace** → overwrite the cycle entry's Action row with
+  `Running qa-fix (cycle N of {QA_MAX_CYCLES})`, so an interrupted run resumes by the ordinary row,
+  and re-enter **5b** on gate `N`. The logged line is what carries the answer into `/qa-fix`, on
+  this entry and every later one (`develop-pipeline-step-5-6-qa-loop.md`, **Invoke qa-fix**).
+- **waive, with another entry still open** → the same 5b re-entry for those entries.
+- **waive, with nothing left open** → there is nothing to fix. Run `set-qa-phase.sh 5a` and re-enter
+  at **5a** as cycle `N+1`, so a new gate judges the tree. Name the waived entry and its reason in
+  that QA run's Skill args, so the new gate does not raise it again as open.
+
 ### Re-entry after a finalise DoD-gaps halt
 
 A `/finalise` run that finds Definition of Done gaps HALTs at Step 7, and its snapshot records
@@ -826,7 +943,11 @@ distinct `### QA Cycle` count at re-entry (`qa-report-cycles.sh`), as the back-f
 (the snapshot is gone, and a lock at 7 is resumable). The loop then runs from 5a, numbered from the gates;
 5c's APPROVE advances the lock `5 → 7` as on any run, and `/finalise` re-runs over a gated head.
 The Stop hook needs nothing new: a step-5 lock at `qa_phase: 5a` already names `/qa-task` /
-`/qa-story`. `develop-bug` has no re-entry — its verify loop does not use the step-5 lock shape.
+`/qa-story`. For `develop-bug`, the dedicated sibling `reenter-verify-after-finalise.sh` (task.361)
+handles Step 7 DoD-gaps re-entry without gate files: it keys on the bug's newest DoD commit via
+`ci-tree-equivalence.js`, lowers `current_step` to 5, updates `verify_cycle_limit` (never lowering
+it), and records `verify_reentry`, while `grant-verify-cycles.sh` handles owner-granted verify
+cycles past 5 (`verify_cycle_limit` and `verify_cycle_grants[]`).
 
 ## Resume prompts that name a step already done (task.276, obs #95)
 
@@ -866,7 +987,7 @@ git branch --list "$(grep 'Branch:' {implementation-report} | awk '{print $2}')"
 gh pr view "$(grep 'PR:' {implementation-report} | awk '{print $2}')" --json state 2>/dev/null
 ```
 
-If the branch or PR no longer matches, warn the user before proceeding: "Pipeline state has diverged — recorded branch/PR may differ from current state. Proceeding anyway."
+If the branch or PR no longer matches, warn the user before proceeding: "Pipeline state has diverged — recorded branch/PR may differ from current state. Proceeding anyway." With a lock `open_pr: late` and no `pr_url`, no PR is recorded and none is expected (§ `openPr: late`).
 
 ## Develop Loop — Stall Semantics and MAX_ITER Bound
 

@@ -86,6 +86,7 @@ test("every Bug Reports form a tracked document carries is one Step 5 counts as 
   // opened (task 171 QA cycle 2, CR2-1).
   const { execFileSync } = require("child_process");
   const files = execFileSync("git", ["ls-files", "-z", "--", "docs"], {
+    maxBuffer: 256 * 1024 * 1024,
     cwd: path.resolve(__dirname, ".."),
     encoding: "utf8",
   })

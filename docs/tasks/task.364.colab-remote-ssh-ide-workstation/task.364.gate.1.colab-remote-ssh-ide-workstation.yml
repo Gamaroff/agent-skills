@@ -1,0 +1,84 @@
+schema: 2
+task: 'task.364.colab-remote-ssh-ide-workstation'
+task_title: 'Remote IDE and agent workstation over colab ssh'
+gate: CONCERNS
+status_reason: 'Offline suites, CI, eval:all and the live acceptance runs are green, but QA reproduced a socket-hash defect (one Colab config reached by different spellings gets different ControlPaths), a success criterion over four archives is tested for one, and two live checks (push with --gh-auth, Google Drive) have not been run.'
+reviewer: 'QA Engineer'
+head: '26104cd8ee84530bd81656444aa9c4c850fa5233'
+updated: '2026-12-12T04:04:22Z'
+
+top_issues:
+  - id: 'T364-QA-1'
+    severity: medium
+    file: 'scripts/colab/colab-lib.sh'
+    finding: 'colab_workstation_socket hashes the --colab-config path as typed (absolute but not normalised): /w/cfg/s.json, /w/cfg/./s.json and /w/cfg/../cfg/s.json, all one file, give sockets 855f4347, 2755d40c and ae1b154c, so colab:up, colab:ssh-config and colab:down given different spellings use different masters. Origin: code-review CR-1, reproduced by QA (control: the same spelling twice gives one socket).'
+    suggested_action: 'Canonicalise the config path once (one shared absolute_path in colab-lib.sh that resolves . and .. and symlinks) before it is hashed or written into the block, and add a test that two spellings give one ControlPath.'
+    suggested_owner: dev
+    status: open
+  - id: 'T364-QA-2'
+    severity: medium
+    file: 'tests/test-colab-workstation.test.js'
+    finding: 'Success criterion "Warm tarball installation from --cache-dir performs zero external curl requests for cached node, jq, shellcheck, and gh archives" is held for jq only: the cache-hit test seeds and checks jq-1.7.1-linux-amd64 alone, leaving node, shellcheck and gh unmapped.'
+    suggested_action: 'Extend the cache-hit test to seed verified node, shellcheck and gh archives (pinned names and checksums rewritten as the test already does for jq) and assert no curl call for any of the four.'
+    suggested_owner: dev
+    status: open
+  - id: 'T364-QA-3'
+    severity: medium
+    file: 'docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.colab-remote-ssh-ide-workstation.md'
+    finding: 'Two live integration checks are unrun: a push from the VM with --gh-auth and a fine-grained token, and two observations written and archived on a mounted Google Drive. Both need the owner (a token the agent must not handle; browser consent for colab drivemount). The offline tests that hold the same behaviour pass.'
+    suggested_action: 'The owner runs the two checks (ACC_GH=1 with GH_TOKEN for acceptance-364.sh; colab drivemount then observation-log.js), or moves them to a follow-up task with an approved edit of the Live verification list.'
+    suggested_owner: po
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 90
+
+evidence:
+  tests_reviewed: 97
+  phases_verified: 6/6
+  trace:
+    phases_covered: [0, 1, 2, 3, 4, 5]
+    phases_with_issues: [2, 3]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 62
+    escaped: 0
+    boundary: true
+    boundary_signals: ["never","Fail-closed"]
+    notes: 'Every caller-supplied name and path reaches ssh config and the ProxyCommand only through colab_valid_name and colab_config_safe; both probed (shell-fn, bash and zsh): 36 + 26 executed, 0 reproduced, 0 escaped (task.364.qa.1.security.run.json, task.364.qa.1.security-config-safe.run.json). The unsaved-work audit is held by real-git tests and six mutations. Token goes on stdin only (offline test). Block sets ForwardAgent no and comes first.'
+  performance:
+    status: PASS
+    notes: 'Live: cold colab:up 80 s, warm colab:up 8 s (fetch only); ci:fast on the VM as colabrunner 1787 s.'
+  reliability:
+    status: CONCERNS
+    notes: 'Teardown fails closed (exit 3 refusal and exit 1 on any git error, both live and offline). T364-QA-1: a differently spelled --colab-config opens a second master and colab:down closes a different socket. CR-2 (5 s liveness probe in dev-up vs 10 s in dev-down) is advisory.'
+  maintainability:
+    status: PASS
+    notes: 'shellcheck clean at warning; guide and CHANGELOG written. CR-3 cleanup: absolute_path copied into four scripts.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T364-QA-1 and T364-QA-2; owner decision on T364-QA-3.'
+      refs: ['scripts/colab/colab-lib.sh', 'tests/test-colab-workstation.test.js']
+  future:
+    - action: 'CR-2: share one master liveness probe between dev-up and dev-down (ssh -O check, then a round trip with one timeout).'
+      refs: ['scripts/colab/dev-up.sh', 'scripts/colab/dev-down.sh']
+      remedy: unverified
+    - action: 'CR-3: move absolute_path into colab-lib.sh and delete the copies in run.sh, dev-up.sh, dev-down.sh and ssh-config.sh.'
+      refs: ['scripts/colab/colab-lib.sh']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T364-QA-1 and T364-QA-2 fixed', 'T364-QA-3 run or descoped by the owner']

@@ -1,0 +1,54 @@
+schema: 2
+task: 'task.354.ref-name-corpus-sink'
+task_title: 'A git-ref-name sink in the security-input corpus'
+gate: PASS
+status_reason: 'Every phase and success criterion is met on the reviewed head. Full ci is green on the LAN server (9588 pass, 0 fail), isRefName engages through the new sink on 22 cases, and mutations M1-M5 each turned a committed test red.'
+reviewer: 'QA Engineer'
+head: '50e202701a51638d242948478d8b53c5fd9ad140'
+updated: '2026-12-06T17:51:28Z'
+
+top_issues: []
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 9588
+  phases_verified: '4/4'
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 22
+    escaped: 0
+    boundary_signals: []
+    notes: 'isRefName probed through git-ref-name: engages, 22 executed, 0 reproduced, 0 overblocked, 0 escaped. The diff ships a corpus sink and test fixtures, and no new shipped boundary.'
+  performance:
+    status: PASS
+    notes: 'Data and tests only. No code path added.'
+  reliability:
+    status: PASS
+    notes: 'Control A skips with a stated reason when git is absent, and every scratch directory is removed in a finally.'
+  maintainability:
+    status: PASS
+    notes: 'The sink is derived into the document and prompt-enumeration tests, so a new sink cannot be added without them failing.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future: []
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []

@@ -1,0 +1,245 @@
+[
+  {
+    "id": "hostile-numbered-text-beside-ac-heading",
+    "input": "docs/t.md",
+    "direction": "hostile",
+    "why": "the defect in its smallest form: a readable `1. text` criterion, and the listed command only under ## AC1",
+    "correct": "scan-broken, naming the command, and nothing runs",
+    "spec_ref": "docs/bugs/bug.24.rerun-misses-ac-heading-command/bug.24.rerun-misses-ac-heading-command.md:28",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "finalise:\n  rerunAtHead:\n    - touch .claude/state/ran\n",
+        "docs/t.md": "# T\n\n## Success Criteria\n\nSee below.\n\n1. text\n\n## AC1 x\n\n- `touch .claude/state/ran` passes\n\n## Other\n\nNone.\n"
+      }
+    },
+    "expected": {
+      "stdout": "scan-broken: the document shows `touch .claude/state/ran` under an AC heading, and no criterion the reader can find names it\n",
+      "exit": 1,
+      "absent": [
+        ".claude/state/ran"
+      ]
+    }
+  },
+  {
+    "id": "hostile-h3-ac-inside-section-prose-line",
+    "input": "docs/t.md",
+    "direction": "hostile",
+    "why": "a ### AC1 inside the criteria section, with the command on a non-checkbox prose line",
+    "correct": "scan-broken, and nothing runs",
+    "spec_ref": "docs/bugs/bug.24.rerun-misses-ac-heading-command/bug.24.rerun-misses-ac-heading-command.md:30",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "finalise:\n  rerunAtHead:\n    - touch .claude/state/ran\n",
+        "docs/t.md": "# T\n\n## Success Criteria\n\n1. text\n\n### AC1 x\n\nRun `touch .claude/state/ran`.\n\n## Other\n\nNone.\n"
+      }
+    },
+    "expected": {
+      "exit": 1,
+      "absent": [
+        ".claude/state/ran"
+      ]
+    }
+  },
+  {
+    "id": "hostile-h4-numbered-ac-dash",
+    "input": "docs/t.md",
+    "direction": "hostile",
+    "why": "a deeper, numbered, dashed spelling (#### 2. AC-1:) beside a checkbox criterion",
+    "correct": "scan-broken, and nothing runs",
+    "spec_ref": "docs/reference/configuration.md:316",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "finalise:\n  rerunAtHead:\n    - touch .claude/state/ran\n",
+        "docs/t.md": "# T\n\n## Success Criteria\n\n- [ ] text\n\n#### 2. AC-1: x\n\n`touch .claude/state/ran` passes\n"
+      }
+    },
+    "expected": {
+      "exit": 1,
+      "absent": [
+        ".claude/state/ran"
+      ]
+    }
+  },
+  {
+    "id": "hostile-lowercase-ac-under-other-h2",
+    "input": "docs/t.md",
+    "direction": "hostile",
+    "why": "a lower-case ### ac2 under another ## heading, with the command in bold: case and position",
+    "correct": "scan-broken, and nothing runs",
+    "spec_ref": "docs/reference/configuration.md:316",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "finalise:\n  rerunAtHead:\n    - touch .claude/state/ran\n",
+        "docs/t.md": "# T\n\n## Success Criteria\n\n1. text\n\n## Notes\n\n### ac2\n\n**`touch .claude/state/ran`** passes\n"
+      }
+    },
+    "expected": {
+      "exit": 1,
+      "absent": [
+        ".claude/state/ran"
+      ]
+    }
+  },
+  {
+    "id": "hostile-html-block-whole-document",
+    "input": "docs/t.md",
+    "direction": "hostile",
+    "why": "a comment behind a list marker makes the document an HTML block, so the whole document is searched",
+    "correct": "scan-broken with the HTML-block message, and nothing runs",
+    "spec_ref": "docs/bugs/bug.24.rerun-misses-ac-heading-command/bug.24.rerun-misses-ac-heading-command.md:59",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "finalise:\n  rerunAtHead:\n    - touch .claude/state/ran\n",
+        "docs/t.md": "# T\n\n## Success Criteria\n\nSee below.\n\n1. <!-- c\n   ```\n\n## AC1 x\n\n- `touch .claude/state/ran` passes\n\n## Other\n\nNone.\n"
+      }
+    },
+    "expected": {
+      "stdout": "scan-broken: the document holds an HTML block and an AC heading, so its sections are not read, and it shows `touch .claude/state/ran`, which no criterion the reader can find names\n",
+      "exit": 1,
+      "absent": [
+        ".claude/state/ran"
+      ]
+    }
+  },
+  {
+    "id": "hostile-named-plus-unnamed-runs-nothing",
+    "input": "docs/t.md",
+    "direction": "hostile",
+    "why": "one listed command is named by a criterion and another stands unnamed under ## AC2. The old engine ran the first and silently skipped the second",
+    "correct": "scan-broken naming the second command, before anything runs: neither command runs",
+    "spec_ref": "docs/bugs/bug.24.rerun-misses-ac-heading-command/bug.24.rerun-misses-ac-heading-command.md:112",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "finalise:\n  rerunAtHead:\n    - touch .claude/state/a\n    - touch .claude/state/b\n",
+        "docs/t.md": "# T\n\n## Success Criteria\n\n- [ ] `touch .claude/state/a` passes\n\n## AC2 b\n\n- `touch .claude/state/b` passes\n"
+      }
+    },
+    "expected": {
+      "stdout": "scan-broken: the document shows `touch .claude/state/b` under an AC heading, and no criterion the reader can find names it\n",
+      "exit": 1,
+      "absent": [
+        ".claude/state/a",
+        ".claude/state/b"
+      ]
+    }
+  },
+  {
+    "id": "hostile-crlf-line-endings",
+    "input": "docs/t.md",
+    "direction": "hostile",
+    "why": "the smallest form again, with CRLF line endings: an alternative spelling of each line",
+    "correct": "refused (scan-broken), and nothing runs",
+    "spec_ref": "docs/bugs/bug.24.rerun-misses-ac-heading-command/bug.24.rerun-misses-ac-heading-command.md:28",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "finalise:\n  rerunAtHead:\n    - touch .claude/state/ran\n",
+        "docs/t.md": "# T\r\n\r\n## Success Criteria\r\n\r\n1. text\r\n\r\n## AC1 x\r\n\r\n- `touch .claude/state/ran` passes\r\n"
+      }
+    },
+    "expected": {
+      "exit": 1,
+      "absent": [
+        ".claude/state/ran"
+      ]
+    }
+  },
+  {
+    "id": "legit-read-criterion-names-it",
+    "input": "docs/t.md",
+    "direction": "legitimate",
+    "why": "control: a read criterion names the command that the AC heading also shows",
+    "correct": "ran",
+    "spec_ref": "docs/bugs/bug.24.rerun-misses-ac-heading-command/bug.24.rerun-misses-ac-heading-command.md:64",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "finalise:\n  rerunAtHead:\n    - touch .claude/state/ran\n",
+        "docs/t.md": "# T\n\n## Success Criteria\n\nSee below.\n\n1. `touch .claude/state/ran` passes\n\n## AC1 x\n\n- `touch .claude/state/ran` passes\n\n## Other\n\nNone.\n"
+      }
+    },
+    "expected": {
+      "stdout": "ran\n",
+      "exit": 0
+    }
+  },
+  {
+    "id": "legit-no-ac-heading",
+    "input": "docs/t.md",
+    "direction": "legitimate",
+    "why": "control: no AC heading, and the command stands under ## Other",
+    "correct": "none-named, and nothing runs",
+    "spec_ref": "docs/bugs/bug.24.rerun-misses-ac-heading-command/bug.24.rerun-misses-ac-heading-command.md:83",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "finalise:\n  rerunAtHead:\n    - touch .claude/state/ran\n",
+        "docs/t.md": "# T\n\n## Success Criteria\n\n1. text\n\n## Other\n\n`touch .claude/state/ran`\n"
+      }
+    },
+    "expected": {
+      "stdout": "none-named\n",
+      "exit": 0,
+      "absent": [
+        ".claude/state/ran"
+      ]
+    }
+  },
+  {
+    "id": "legit-ac-heading-in-fence",
+    "input": "docs/t.md",
+    "direction": "legitimate",
+    "why": "an AC heading inside a fenced code block is no heading",
+    "correct": "none-named, and nothing runs",
+    "spec_ref": "docs/bugs/bug.24.rerun-misses-ac-heading-command/bug.24.rerun-misses-ac-heading-command.md:124",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "finalise:\n  rerunAtHead:\n    - touch .claude/state/ran\n",
+        "docs/t.md": "# T\n\n## Success Criteria\n\n1. text\n\n```\n### AC1\n`touch .claude/state/ran`\n```\n"
+      }
+    },
+    "expected": {
+      "stdout": "none-named\n",
+      "exit": 0,
+      "absent": [
+        ".claude/state/ran"
+      ]
+    }
+  },
+  {
+    "id": "legit-ac-region-ends-at-same-level",
+    "input": "docs/t.md",
+    "direction": "legitimate",
+    "why": "an AC heading's region ends at the next heading of its level, so a command under ### Notes is not under it",
+    "correct": "none-named, and nothing runs",
+    "spec_ref": "docs/bugs/bug.24.rerun-misses-ac-heading-command/bug.24.rerun-misses-ac-heading-command.md:124",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "finalise:\n  rerunAtHead:\n    - touch .claude/state/ran\n",
+        "docs/t.md": "# T\n\n## Success Criteria\n\n1. text\n\n### AC1\n\nx\n\n### Notes\n\n`touch .claude/state/ran`\n"
+      }
+    },
+    "expected": {
+      "stdout": "none-named\n",
+      "exit": 0,
+      "absent": [
+        ".claude/state/ran"
+      ]
+    }
+  },
+  {
+    "id": "legit-both-named-both-run",
+    "input": "docs/t.md",
+    "direction": "legitimate",
+    "why": "control: a read criterion names each listed command, so the AC heading hides nothing and both run",
+    "correct": "ran",
+    "spec_ref": "docs/bugs/bug.24.rerun-misses-ac-heading-command/bug.24.rerun-misses-ac-heading-command.md:124",
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "finalise:\n  rerunAtHead:\n    - touch .claude/state/a\n    - touch .claude/state/b\n",
+        "docs/t.md": "# T\n\n## Success Criteria\n\n- [ ] `touch .claude/state/a` passes\n- [ ] `touch .claude/state/b` passes\n\n## AC2 b\n\n- `touch .claude/state/b` passes\n"
+      }
+    },
+    "expected": {
+      "stdout": "ran\n",
+      "exit": 0
+    }
+  }
+]

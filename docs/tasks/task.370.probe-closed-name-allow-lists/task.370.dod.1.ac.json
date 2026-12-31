@@ -1,0 +1,144 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "bb94fec827c34119d2ae367c438f914ad3e737bb",
+  "dirty_paths": [
+    "docs/tasks/task.370.probe-closed-name-allow-lists/task.370.implementation.1.probe-closed-name-allow-lists-initial-run.md",
+    "docs/tasks/task.370.probe-closed-name-allow-lists/task.370.pr-review.1.probe-closed-name-allow-lists.md"
+  ],
+  "document": "docs/tasks/task.370.probe-closed-name-allow-lists/task.370.probe-closed-name-allow-lists.md",
+  "result": {
+    "bytes": 9431,
+    "sha256": "af70093c2259b15b09eb4d094b1835cb915f01eaaa5051ad0cd8f2fa27612562",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 9,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "313689433aeb90283fb4d87e5f8aeae538a75c90b397275677926eb234c06c98",
+      "status": "PASS",
+      "description": "Closed-allow-list rule stated once; prompts and QA skills cite it by fragment",
+      "code_citation": "shared/resources/probe-boundary-rule.md:156",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Documentation criterion. probe-boundary-rule.md:156-194 (§3.3) states the rule once for a name table, an enum or an exact-host list, and lists the url-authority/bitbucket-remote case as a worked example (:188). The old paragraph at :117 is now a two-line pointer to §3.3. The rule is cited by the #33-a-closed-allow-list-needs-its-own-cases fragment from finalise-dod-security-prompt.md:173, security-review-prompt.md:113, skills/qa-task/SKILL.md:744 and skills/qa-story/SKILL.md:1256. Each site has a one-clause trigger and the link, with no copy of the rule's case list. `git grep -i 'exact-host allow-list'` now finds only the test name at security-probe.test.mjs:1533. No test pins the text: tests/bundled-links.test.js checks link targets but not fragments. criteria-drift: clean."
+    },
+    {
+      "id": "#2",
+      "text_hash": "4ee91c0e0c7f05b135aa492d568a0922fa236500c81afc1d73259902b3c2cdd7",
+      "status": "PASS",
+      "description": "Each run-record control carries cases_source (corpus or cases-file)",
+      "code_citation": "shared/resources/security-probe.mjs:5245",
+      "test_citation": "shared/resources/tests/security-probe.test.mjs:11319",
+      "members": [],
+      "non_member_fail": null,
+      "note": "casesSourceFor (security-probe.mjs:5116) returns {kind:corpus,sink,count} or {kind:cases-file,path,sha256,count}. The CLI attaches it through withCasesSource before the record is written (:5949). toRecordEntry writes cases_source at :5245. Covered by tests at :11211 (corpus), :11222 (cases-file path, sha256 and count), :11319 (record entry) and :11367 (end-to-end CLI records). A programmatic runProbeSpec result with no source records null, as Phase 2 of the plan allows. Lane: .github/workflows/test.yml:58 runs npm test on every pull_request, and that suite includes 'shared/resources/tests/*.test.mjs'."
+    },
+    {
+      "id": "#3",
+      "text_hash": "eb9849464af9242ab4fe2ce50aacff5115087830599859019df8725d45647daa",
+      "status": "PASS",
+      "description": "agent-names.cases.json → engages; stock shell-exec corpus → unverifiable with rule named",
+      "code_citation": "tests/fixtures/probe/agent-names.cases.json:1",
+      "test_citation": "shared/resources/tests/security-probe.test.mjs:11367",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The test runs security-probe.mjs against shell-argv:skills/colab-workstation/scripts/bootstrap.sh --agent twice. With the fixture it asserts verdict engages, cases_source.kind cases-file and reason_detail null. With the stock corpus it asserts unverifiable/rejects-every-input, cases_source corpus shell-exec, and reason_detail containing CLOSED_ALLOW_LIST_RULE (security-probe.mjs:5101, which is the §3.3 fragment). The reason detail is set in withCasesSource (:5154). Lane: test.yml:58 (npm test), per PR."
+    },
+    {
+      "id": "#4",
+      "text_hash": "37eaee7197575693c8d33db251fe44d0f362b94e499bba21cdd2a84a03097789",
+      "status": "PASS",
+      "description": "QA skills put cases file beside run record as <stem>.qa.<N>.security.cases.json",
+      "code_citation": "skills/qa-task/SKILL.md:745",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Documentation criterion. skills/qa-task/SKILL.md:745-747 and skills/qa-story/SKILL.md:1257-1259 both say: 'Any cases file you write goes beside the run record, as <work-item-dir>/<stem>.qa.<N>.security.cases.json, and is committed with the gate — never under .claude/state/'. probe-boundary-rule.md:179-180 says the same. Read at the head."
+    },
+    {
+      "id": "#5",
+      "text_hash": "3d1c581f73e6468e1b79a70b992a183e1bdef1b54208f0f9f0ab1d51bf91e933",
+      "status": "PASS",
+      "description": "security-probe.test.mjs passes; both §8 mutation proofs go red and are recorded",
+      "code_citation": "docs/tasks/task.370.probe-closed-name-allow-lists/task.370.qa.1.probe-closed-name-allow-lists.md:141",
+      "test_citation": "shared/resources/tests/security-probe.test.mjs:11319",
+      "members": [
+        {
+          "member": "mutation: drop cases_source from toRecordEntry",
+          "evidence": "docs/tasks/task.370.probe-closed-name-allow-lists/task.370.qa.1.probe-closed-name-allow-lists.md:141",
+          "status": "PASS"
+        },
+        {
+          "member": "mutation: set reason_detail on every rejects-every-input",
+          "evidence": "docs/tasks/task.370.probe-closed-name-allow-lists/task.370.qa.1.probe-closed-name-allow-lists.md:142",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Two halves. Behaviour: the test file runs per PR in test.yml:58 (npm test). QA 3 (gate 3 PASS at 47afdeaa6) recorded the task-370 tests at 7/7, and the LAN fast gate passed 9933/0 at the same commit. Head bb94fec82 adds only docs on top of that. Process: QA 1 records both §8 mutations with the tests that went red. Dropping cases_source turned the record-entry test and the closed-allow-list test red (3 pass / 2 fail). Dropping the corpus term turned the reason-detail test red (4 pass / 1 fail). Both proofs were taken at 85672525a. Later fix cycles changed only casesSourceFor's path handling, and QA 2:126 and QA 3:106 mutation-proved those fixes too."
+    },
+    {
+      "id": "#6",
+      "text_hash": "9a23bb691a35a8210222f7f7f55b0247cbda594aa19dff28ebed1d7903590c31",
+      "status": "PASS",
+      "description": "npm run bundle:check passes",
+      "code_citation": ".github/workflows/validate.yml:128",
+      "test_citation": ".github/workflows/validate.yml:128",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Re-run by this agent at head bb94fec82: `npm run bundle:check` exited 0 with '✅ bundle freshness: 130 skill(s) checked, 0 problems'. The working tree differs only in uncommitted task-370 docs, which are not bundled. Per PR, validate.yml runs bundle_skill.py --check whenever shared/resources/** or skills/** changes, and this PR changes both. The ten bundled reference copies appear in the diff names."
+    },
+    {
+      "id": "#7",
+      "text_hash": "418ac82f5be79f392a7650de23a1d3e1ff9cdf49b72e73358d3568f55eacda59",
+      "status": "PASS",
+      "description": "CI=true npm run test:remote passes",
+      "code_citation": ".github/workflows/test.yml:58",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ bb94fec827c34119d2ae367c438f914ad3e737bb — Asks for the full ci:fast suite (format:check plus npm test) to be green. The PR's Test workflow (test.yml:55,58) runs that suite. Supporting evidence: QA 3:114 records the LAN run of CI=true npm run test:remote at 9933 pass / 0 fail on 47afdeaa6, and head bb94fec82 changes docs only on top of that. /finalise Step 6 grades this criterion from its CI reading.",
+      "ci_reading": "CI reading 1: SUCCESS @ bb94fec827c34119d2ae367c438f914ad3e737bb"
+    },
+    {
+      "id": "#8",
+      "text_hash": "4b3726757606c31339fc9c3b5b4650aa200c70f5bab92ca4965145b975aadfd7",
+      "status": "PASS",
+      "description": "CHANGELOG entry under [Unreleased] citing task 370",
+      "code_citation": "CHANGELOG.md:21",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Documentation criterion. CHANGELOG.md:21-32 sits under '## [Unreleased]' (:5) → '### Changed'. The entry is titled 'A closed name allow-list is probed with its own cases… (task 370)' and describes §3.3, the QA cases-file location, cases_source and reason_detail, and the legacy load. The repository has no changelog corpus guard."
+    },
+    {
+      "id": "#9",
+      "text_hash": "55bc4db90ba2db3196a60987a3b0bb5bbba3a8b83c05bef1213210b5e0d83269",
+      "status": "PASS",
+      "description": "Legacy record entries without new fields still load via readRecord, test asserts",
+      "code_citation": "shared/resources/security-probe.mjs:5297",
+      "test_citation": "shared/resources/tests/security-probe.test.mjs:11346",
+      "members": [],
+      "non_member_fail": null,
+      "note": "readRecord (:5297) uses validControl, which checks counts, verdict and ran_at and ignores unknown or missing extra keys. The test at :11346-11361 writes an entry with cases_source and reason_detail deleted, reads it through readRecord, and asserts 1 control, executed 62 and cases_source undefined. Lane: test.yml:58 (npm test), per PR."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "#2",
+      "note": "QA gate 3 leaves T370-CR-4 open (low): with a symlinked repo root, an in-repo cases file is recorded with an absolute path (security-probe.mjs:5116-5128, resolve() without realpath). cases_source is still present and correct in kind, so #2 holds, but path is not repo-relative on such hosts. See QA 3 ~:100."
+    },
+    {
+      "ac_id": "#1",
+      "note": "QA gate 3 leaves T370-CR-5 open (low): §3.3 (probe-boundary-rule.md:177-179) does not say that executed counts (case, shell) pairs. For example, 46 cases give executed 92 under bash and zsh. This is a wording gap; it does not restate or contradict the rule."
+    }
+  ]
+}

@@ -1,0 +1,98 @@
+schema: 2
+task: 'task.363.colab-headless-test-and-agent-offload'
+task_title: 'Headless Colab CLI test and agent offload route (test:colab)'
+gate: CONCERNS
+status_reason: 'The three findings of cycle 6 are fixed, and no case was found in which a run stops another run''s VM. Three new medium findings: two cases in which a run leaves its own VM running without saying so clearly, and an empty session file that is refused.'
+reviewer: 'QA Engineer'
+head: 'ee81223081a8cf4cddf3d192190061f06c6eb9c6'
+updated: '2026-12-11T11:24:41Z'
+
+top_issues:
+  - id: 'T363-C7-1'
+    severity: medium
+    file: 'scripts/colab/run.sh'
+    finding: 'With --session or --keep, a second Ctrl-C while the cleanup reads the new VM''s endpoint ends that read, because a subshell puts the signal handlers back to their defaults. The run then does not stop its own VM and only lists it as one that may be its own (origin: code review, reproduced by QA with stubs).'
+    suggested_action: 'Start the subshell with the signals caught, as stop_vm does, and keep node away from the terminal''s signals.'
+    suggested_owner: dev
+    status: open
+  - id: 'T363-C7-2'
+    severity: medium
+    file: 'scripts/colab/run.sh'
+    finding: 'The CLI answers "not found" to a stop when the server''s list does not show the endpoint: when the VM has ended, and also when the list misses a running VM. The run says "already stopped" in both cases and prints no stop command (origin: code review, reproduced by QA with stubs).'
+    suggested_action: 'Try the stop again a few times; if the answer stays the same, say that Colab does not list the VM and print the stop command. Make the colab stub''s stop use its own list.'
+    suggested_owner: dev
+    status: open
+  - id: 'T363-C7-3'
+    severity: medium
+    file: 'scripts/colab/colab-lib.sh'
+    finding: 'A session file that is empty for good, such as one from mktemp, is reported as unreadable on every run, and no VM is made. The CLI reads an empty file as no sessions (origin: code review, reproduced by QA with stubs).'
+    suggested_action: 'When the file is still empty after the retries, report no session. Go on refusing a file that is cut off.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 90
+
+evidence:
+  tests_reviewed: 104
+  phases_verified: 6/6
+  trace:
+    phases_covered: [1, 2, 3, 4, 5, 6]
+    phases_with_issues: [2, 3]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 50
+    escaped: 0
+    boundary: true
+    boundary_signals: ['refused', 'is refused']
+    notes: 'The --run and --session guards were probed again at this head under bash and zsh: all 50 as required. The run reads only the endpoint from the CLI''s session file, which also holds tokens, and drops the parser''s errors.'
+  performance:
+    status: PASS
+    notes: 'Unchanged. The run times of cycle 2 stand.'
+  reliability:
+    status: CONCERNS
+    notes: 'A run can leave its own VM running without saying so clearly (T363-C7-1, T363-C7-2), and refuses an empty session file (T363-C7-3).'
+  maintainability:
+    status: PASS
+    notes: 'The rule for which VMs a run may stop is written once. ShellCheck and Prettier are clean.'
+
+criteria_drift:
+  reason: drift
+  base: reviewed-blob
+  changed:
+    - id: '#8'
+      kind: reworded
+      approved: true
+
+bug_resolution:
+  bugs_fixed: 3
+  bugs_remaining: 2
+  fix_date: '2026-12-11'
+  total_iterations: 6
+  verification_method: 'Named tests at this head and the code review; bugs 1 to 3 closed, bugs 4 and 5 new'
+
+recommendations:
+  immediate:
+    - action: 'Fix the three open findings, and make the colab stub answer as the CLI does.'
+      refs: ['scripts/colab/run.sh', 'scripts/colab/colab-lib.sh', 'tests/test-colab-runner.test.js']
+  future:
+    - action: 'Known limit: a run reads its new VM''s endpoint just after the create, so a second creator of the name in that moment is taken for its own VM.'
+      refs: ['scripts/colab/run.sh']
+      remedy: unverified
+    - action: 'CR-6 of cycle 2 (low confidence, not reproduced): on a kept VM, a bootstrap that outlives its run may overlap the next run. Let the lock command treat a running bootstrap as busy.'
+      refs: ['scripts/colab/colab-lib.sh', 'scripts/colab/bootstrap.sh']
+      remedy: unverified
+    - action: 'The TEST_LOCAL block and the 30/75 minute default are copies of those in scripts/remote-test/run.sh; move them to a shared function.'
+      refs: ['scripts/colab/run.sh', 'scripts/remote-test/run.sh']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions:
+    - 'The open findings above are closed, or accepted by the owner.'

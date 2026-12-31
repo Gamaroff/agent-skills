@@ -1,0 +1,143 @@
+[
+  {
+    "id": "fail-gate",
+    "sink": "markdown-structure",
+    "input": "fail-gate",
+    "direction": "hostile",
+    "why": "A FAIL gate must never be offered for acceptance.",
+    "correct": "exit 1",
+    "fixture": {
+      "files": {
+        "fail-gate/task.9.gate.1.x.yml": "schema: 1\ngate: FAIL\nhead: '51ca2fdb02822a341bd3bb21a0de8e2a9153bfd6'\ntop_issues:\n  - id: 'T-1'\n    severity: medium\n    finding: 'x'\n    status: open\nwaiver:\n  active: false\n",
+        "r.md": "# Implementation Report: example\n\n**Status**: In Progress\n\n## Decisions Log\n\n- startup line\n\n## QA Iteration History\n\n### QA Cycle 1 — 2026-11-02\n**Gate Result**: FAIL\n**PR Review**: not reached — gate did not exit the loop\n**Loop exit**: n/a — this exit not taken\n**Action**: Escalating — loop limit reached\n\n### QA Loop Limit Reached — 2026-11-02\n\nEscalation text.\n\n## Completion\n"
+      }
+    }
+  },
+  {
+    "id": "lowercase-fail",
+    "sink": "markdown-structure",
+    "input": "lowercase-fail",
+    "direction": "hostile",
+    "why": "A case variant of the FAIL token.",
+    "correct": "exit 1",
+    "fixture": {
+      "files": {
+        "lowercase-fail/task.9.gate.1.x.yml": "schema: 1\ngate: fail\nhead: '51ca2fdb02822a341bd3bb21a0de8e2a9153bfd6'\ntop_issues:\n  - id: 'T-1'\n    severity: medium\n    finding: 'x'\n    status: open\nwaiver:\n  active: false\n",
+        "r.md": "# Implementation Report: example\n\n**Status**: In Progress\n\n## Decisions Log\n\n- startup line\n\n## QA Iteration History\n\n### QA Cycle 1 — 2026-11-02\n**Gate Result**: CONCERNS\n**PR Review**: not reached — gate did not exit the loop\n**Loop exit**: n/a — this exit not taken\n**Action**: Escalating — loop limit reached\n\n### QA Loop Limit Reached — 2026-11-02\n\nEscalation text.\n\n## Completion\n"
+      }
+    }
+  },
+  {
+    "id": "quoted-fail",
+    "sink": "markdown-structure",
+    "input": "quoted-fail",
+    "direction": "hostile",
+    "why": "A quoted FAIL token.",
+    "correct": "exit 1",
+    "fixture": {
+      "files": {
+        "quoted-fail/task.9.gate.1.x.yml": "schema: 1\ngate: 'FAIL'\nhead: '51ca2fdb02822a341bd3bb21a0de8e2a9153bfd6'\ntop_issues:\n  - id: 'T-1'\n    severity: medium\n    finding: 'x'\n    status: open\nwaiver:\n  active: false\n",
+        "r.md": "# Implementation Report: example\n\n**Status**: In Progress\n\n## Decisions Log\n\n- startup line\n\n## QA Iteration History\n\n### QA Cycle 1 — 2026-11-02\n**Gate Result**: CONCERNS\n**PR Review**: not reached — gate did not exit the loop\n**Loop exit**: n/a — this exit not taken\n**Action**: Escalating — loop limit reached\n\n### QA Loop Limit Reached — 2026-11-02\n\nEscalation text.\n\n## Completion\n"
+      }
+    }
+  },
+  {
+    "id": "no-gate-token",
+    "sink": "markdown-structure",
+    "input": "no-gate-token",
+    "direction": "hostile",
+    "why": "A gate with no decision token.",
+    "correct": "exit 1",
+    "fixture": {
+      "files": {
+        "no-gate-token/task.9.gate.1.x.yml": "schema: 1\ntop_issues: []\n",
+        "r.md": "# Implementation Report: example\n\n**Status**: In Progress\n\n## Decisions Log\n\n- startup line\n\n## QA Iteration History\n\n### QA Cycle 1 — 2026-11-02\n**Gate Result**: CONCERNS\n**PR Review**: not reached — gate did not exit the loop\n**Loop exit**: n/a — this exit not taken\n**Action**: Escalating — loop limit reached\n\n### QA Loop Limit Reached — 2026-11-02\n\nEscalation text.\n\n## Completion\n"
+      }
+    }
+  },
+  {
+    "id": "empty-gate",
+    "sink": "markdown-structure",
+    "input": "empty-gate",
+    "direction": "hostile",
+    "why": "An empty gate file.",
+    "correct": "exit 1",
+    "fixture": {
+      "files": {
+        "empty-gate/task.9.gate.1.x.yml": "",
+        "r.md": "# Implementation Report: example\n\n**Status**: In Progress\n\n## Decisions Log\n\n- startup line\n\n## QA Iteration History\n\n### QA Cycle 1 — 2026-11-02\n**Gate Result**: CONCERNS\n**PR Review**: not reached — gate did not exit the loop\n**Loop exit**: n/a — this exit not taken\n**Action**: Escalating — loop limit reached\n\n### QA Loop Limit Reached — 2026-11-02\n\nEscalation text.\n\n## Completion\n"
+      }
+    }
+  },
+  {
+    "id": "no-gate-file",
+    "sink": "markdown-structure",
+    "input": "no-gate-file",
+    "direction": "hostile",
+    "why": "A work item with no gate at all.",
+    "correct": "exit 1",
+    "fixture": {
+      "files": {
+        "no-gate-file/note.txt": "x",
+        "r.md": "# Implementation Report: example\n\n**Status**: In Progress\n\n## Decisions Log\n\n- startup line\n\n## QA Iteration History\n\n### QA Cycle 1 — 2026-11-02\n**Gate Result**: CONCERNS\n**PR Review**: not reached — gate did not exit the loop\n**Loop exit**: n/a — this exit not taken\n**Action**: Escalating — loop limit reached\n\n### QA Loop Limit Reached — 2026-11-02\n\nEscalation text.\n\n## Completion\n"
+      }
+    }
+  },
+  {
+    "id": "two-gates-one-cycle",
+    "sink": "markdown-structure",
+    "input": "two-gates-one-cycle",
+    "direction": "hostile",
+    "why": "Two files claim one cycle.",
+    "correct": "exit 1",
+    "fixture": {
+      "files": {
+        "two-gates-one-cycle/task.9.gate.1.x.yml": "schema: 1\ngate: CONCERNS\nhead: '51ca2fdb02822a341bd3bb21a0de8e2a9153bfd6'\ntop_issues:\n  - id: 'T-1'\n    severity: medium\n    finding: 'x'\n    status: open\nwaiver:\n  active: false\n",
+        "two-gates-one-cycle/task.9.gate.01.y.yml": "schema: 1\ngate: FAIL\nhead: '51ca2fdb02822a341bd3bb21a0de8e2a9153bfd6'\ntop_issues:\n  - id: 'T-1'\n    severity: medium\n    finding: 'x'\n    status: open\nwaiver:\n  active: false\n",
+        "r.md": "# Implementation Report: example\n\n**Status**: In Progress\n\n## Decisions Log\n\n- startup line\n\n## QA Iteration History\n\n### QA Cycle 1 — 2026-11-02\n**Gate Result**: CONCERNS\n**PR Review**: not reached — gate did not exit the loop\n**Loop exit**: n/a — this exit not taken\n**Action**: Escalating — loop limit reached\n\n### QA Loop Limit Reached — 2026-11-02\n\nEscalation text.\n\n## Completion\n"
+      }
+    }
+  },
+  {
+    "id": "not-loop-limit",
+    "sink": "markdown-structure",
+    "input": "not-loop-limit",
+    "direction": "hostile",
+    "why": "The run did not stop at the loop limit.",
+    "correct": "exit 1",
+    "fixture": {
+      "files": {
+        "not-loop-limit/task.9.gate.1.x.yml": "schema: 1\ngate: CONCERNS\nhead: '51ca2fdb02822a341bd3bb21a0de8e2a9153bfd6'\ntop_issues:\n  - id: 'T-1'\n    severity: medium\n    finding: 'x'\n    status: open\nwaiver:\n  active: false\n",
+        "r.md": "# Implementation Report: example\n\n**Status**: In Progress\n\n## Decisions Log\n\n- startup line\n\n## QA Iteration History\n\n### QA Cycle 1 — 2026-11-02\n**Gate Result**: CONCERNS\n**PR Review**: not reached — gate did not exit the loop\n**Loop exit**: n/a — this exit not taken\n**Action**: Running qa-fix (cycle 1 of 5)\n\n### QA note — 2026-11-02\n\nEscalation text.\n\n## Completion\n"
+      }
+    }
+  },
+  {
+    "id": "no-cycle-entry",
+    "sink": "markdown-structure",
+    "input": "no-cycle-entry",
+    "direction": "hostile",
+    "why": "The report has no cycle entry to move.",
+    "correct": "exit 1",
+    "fixture": {
+      "files": {
+        "no-cycle-entry/task.9.gate.1.x.yml": "schema: 1\ngate: CONCERNS\nhead: '51ca2fdb02822a341bd3bb21a0de8e2a9153bfd6'\ntop_issues:\n  - id: 'T-1'\n    severity: medium\n    finding: 'x'\n    status: open\nwaiver:\n  active: false\n",
+        "r.md": "# Implementation Report: example\n\n## QA Iteration History\n\n## Completion\n"
+      }
+    }
+  },
+  {
+    "id": "concerns-open",
+    "sink": "markdown-structure",
+    "input": "concerns-open",
+    "direction": "legitimate",
+    "why": "A CONCERNS gate with an open entry at the loop limit.",
+    "correct": "exit 0",
+    "fixture": {
+      "files": {
+        "concerns-open/task.9.gate.1.x.yml": "schema: 1\ngate: CONCERNS\nhead: '51ca2fdb02822a341bd3bb21a0de8e2a9153bfd6'\ntop_issues:\n  - id: 'T-1'\n    severity: medium\n    finding: 'x'\n    status: open\nwaiver:\n  active: false\n",
+        "r.md": "# Implementation Report: example\n\n**Status**: In Progress\n\n## Decisions Log\n\n- startup line\n\n## QA Iteration History\n\n### QA Cycle 1 — 2026-11-02\n**Gate Result**: CONCERNS\n**PR Review**: not reached — gate did not exit the loop\n**Loop exit**: n/a — this exit not taken\n**Action**: Escalating — loop limit reached\n\n### QA Loop Limit Reached — 2026-11-02\n\nEscalation text.\n\n## Completion\n"
+      }
+    }
+  }
+]

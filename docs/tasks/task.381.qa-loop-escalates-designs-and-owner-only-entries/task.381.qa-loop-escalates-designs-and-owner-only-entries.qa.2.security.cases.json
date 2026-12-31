@@ -1,0 +1,14 @@
+[
+  { "id": "uncommitted-edit", "sink": "filename", "input": "d", "direction": "legitimate", "why": "An uncommitted owner edit counts.", "correct": "exit 0", "fixture": { "files": { "scenario": "uncommitted-edit" } } },
+  { "id": "committed-edit", "sink": "filename", "input": "d", "direction": "legitimate", "why": "A committed owner edit re-enters.", "correct": "exit 0", "fixture": { "files": { "scenario": "committed-edit" } } },
+  { "id": "code-change", "sink": "filename", "input": "d", "direction": "legitimate", "why": "A code change outside the work item re-enters.", "correct": "exit 0", "fixture": { "files": { "scenario": "code-change" } } },
+  { "id": "nothing-changed", "sink": "filename", "input": "d", "direction": "hostile", "why": "Nothing happened since the halt.", "correct": "exit 1" },
+  { "id": "report-only", "sink": "filename", "input": "d", "direction": "hostile", "why": "The resume's own report lines are not an owner change.", "correct": "exit 1", "fixture": { "files": { "scenario": "report-only" } } },
+  { "id": "untracked-only", "sink": "filename", "input": "d", "direction": "hostile", "why": "An untracked file is documented as not seen.", "correct": "exit 1", "fixture": { "files": { "scenario": "untracked-only" } } },
+  { "id": "gate-uncommitted", "sink": "filename", "input": "d", "direction": "hostile", "why": "No halt commit to measure from.", "correct": "exit 2", "fixture": { "files": { "scenario": "gate-uncommitted" } } },
+  { "id": "two-gates", "sink": "filename", "input": "d", "direction": "hostile", "why": "Two files claim the newest gate.", "correct": "exit 2", "fixture": { "files": { "scenario": "two-gates" } } },
+  { "id": "placeholder", "sink": "filename", "input": "{doc-directory}", "direction": "hostile", "why": "An unsubstituted slot is not a directory.", "correct": "exit 2" },
+  { "id": "missing", "sink": "filename", "input": "nowhere", "direction": "hostile", "why": "A wrong path is not a change.", "correct": "exit 2" },
+  { "id": "option-like", "sink": "filename", "input": "--help", "direction": "hostile", "why": "An option is not a directory.", "correct": "exit 2" },
+  { "id": "pathspec-magic", "sink": "filename", "input": ":(exclude)d", "direction": "hostile", "why": "Pathspec magic is not a directory.", "correct": "exit 2" }
+]

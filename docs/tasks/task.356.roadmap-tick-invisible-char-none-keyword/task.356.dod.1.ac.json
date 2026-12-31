@@ -1,0 +1,196 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "63d2c297732ed6f263b818b4371cb6e3509460ba",
+  "dirty_paths": [
+    "docs/tasks/task.356.roadmap-tick-invisible-char-none-keyword/task.356.implementation.1.roadmap-tick-invisible-char-none-keyword-initial-run.md",
+    "docs/tasks/task.356.roadmap-tick-invisible-char-none-keyword/task.356.pr-review.2.roadmap-tick-invisible-char-none-keyword.md"
+  ],
+  "document": "docs/tasks/task.356.roadmap-tick-invisible-char-none-keyword/task.356.roadmap-tick-invisible-char-none-keyword.md",
+  "result": {
+    "bytes": 9009,
+    "sha256": "05e6271b92f1b99865b5e8312ac4ffce1ce5e67d4dab1a8e06b9200ca3762a25",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 8,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "F1",
+      "text_hash": "574442dc9241b357f7ac78ec441ce0594ceced7312eff3d103906b309d40d74c",
+      "status": "PASS",
+      "description": "none plus U+200B/200C/200D/2060/00AD answers usage, exit 2, writes nothing",
+      "code_citation": "shared/resources/roadmap-tick.js:831",
+      "test_citation": "shared/resources/tests/roadmap-tick.test.mjs:1511",
+      "members": [
+        {
+          "member": "U+200B (trailing)",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1513",
+          "status": "PASS"
+        },
+        {
+          "member": "U+200C (trailing)",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1514",
+          "status": "PASS"
+        },
+        {
+          "member": "U+200D (trailing)",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1515",
+          "status": "PASS"
+        },
+        {
+          "member": "U+2060 (trailing)",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1516",
+          "status": "PASS"
+        },
+        {
+          "member": "U+00AD (trailing)",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1517",
+          "status": "PASS"
+        },
+        {
+          "member": "leading position",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1518",
+          "status": "PASS"
+        },
+        {
+          "member": "interior position",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1519",
+          "status": "PASS"
+        },
+        {
+          "member": "under a run and under --check, nothing written (roadmap and same-named file unchanged)",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1410",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "keywordFold (roadmap-tick.js:831-849) deletes \\\\p{Cf}, trims, lower-cases and refuses as usage when the value is not exactly none. assertRefused (:1410) checks reason usage, status 2, under [] and --check, with the roadmap and target bytes unchanged. Test H also refuses a file named none+U+200B with that file untouched (:1531-1534). Only U+200B is tested in the leading and interior positions, which is what Phase 2 specifies, and the fold is one regex for the whole Cf class. The test runs per PR: test.yml (pull_request, no paths filter) runs `npm test`, and test:suite globs shared/resources/tests/*.test.mjs. criteria-drift: clean."
+    },
+    {
+      "id": "F2",
+      "text_hash": "92f5d3c9563a5c228a1e22b746bdb28d50308f0c674fc84bcf7d7eed500821be",
+      "status": "PASS",
+      "description": "plain none ticks without log row; none.md and hist\\u200Bory.md tick as paths",
+      "code_citation": "shared/resources/roadmap-tick.js:838",
+      "test_citation": "shared/resources/tests/roadmap-tick.test.mjs:1537",
+      "members": [
+        {
+          "member": "plain none → ticked-no-log",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1549",
+          "status": "PASS"
+        },
+        {
+          "member": "none.md → ticked",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1537",
+          "status": "PASS"
+        },
+        {
+          "member": "hist\\\\u{200B}ory.md → ticked",
+          "evidence": "shared/resources/tests/roadmap-tick.test.mjs:1537",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The exactness check `o.changeLog !== \\\"none\\\"` and the fold-only comparison leave the paths unchanged. Test H's controls write each file and assert the result ticked, and assert ticked-no-log for plain none. The test runs per PR in test.yml `npm test`."
+    },
+    {
+      "id": "P1",
+      "text_hash": "8c5dbb58ac96c86f8b5b0225a26a271347e45cfa70a13213c2745373f8d58630",
+      "status": "PASS",
+      "description": "no performance bound is claimed",
+      "code_citation": "docs/tasks/task.356.roadmap-tick-invisible-char-none-keyword/task.356.roadmap-tick-invisible-char-none-keyword.md:179",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Treated as a documentation criterion: it holds when the task states it claims no bound. Section 8 line 179 reads 'None. The guard is one regex over a short string; no performance bound is claimed.' It states no numeric bound, so it is not a measured criterion."
+    },
+    {
+      "id": "Q1",
+      "text_hash": "921841eb1e77172d743b41acd81f89da0b398589a6d425fcd00ae37545b6dac8",
+      "status": "PASS",
+      "description": "each Section 8 mutation turns its named tests red, names in QA report",
+      "code_citation": "docs/tasks/task.356.roadmap-tick-invisible-char-none-keyword/task.356.qa.1.roadmap-tick-invisible-char-none-keyword.md:136",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "Mutation 1: fold reverted to trim().toLowerCase() → Test H red, Test G green",
+          "evidence": "docs/tasks/task.356.roadmap-tick-invisible-char-none-keyword/task.356.qa.1.roadmap-tick-invisible-char-none-keyword.md:138",
+          "status": "PASS"
+        },
+        {
+          "member": "Mutation 2: whitespace-only fold → Test H red",
+          "evidence": "docs/tasks/task.356.roadmap-tick-invisible-char-none-keyword/task.356.qa.1.roadmap-tick-invisible-char-none-keyword.md:139",
+          "status": "PASS"
+        },
+        {
+          "member": "Mutation 3: refuse any value containing Cf → hist\\u200Bory.md control red",
+          "evidence": "docs/tasks/task.356.roadmap-tick-invisible-char-none-keyword/task.356.qa.1.roadmap-tick-invisible-char-none-keyword.md:140",
+          "status": "PASS"
+        },
+        {
+          "member": "Mutation 4: drop !== none exactness → Test B, Test H plain-none control and none-tick tests red; Test A green",
+          "evidence": "docs/tasks/task.356.roadmap-tick-invisible-char-none-keyword/task.356.qa.1.roadmap-tick-invisible-char-none-keyword.md:141",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Each line names the mutation, the red test names and the green control the task requires. QA cycle 2 re-proved mutation 1 after the qa-fix (qa.2:99). Both QA reports are in the PR's changed files."
+    },
+    {
+      "id": "Q2",
+      "text_hash": "106d6eab7026ccc7f8a8cd22df37be67689837a0649b10e93be9f28f201ec1d1",
+      "status": "PASS",
+      "description": "bundle:check clean; validate clean for develop-next and develop-batch",
+      "code_citation": "docs/tasks/task.356.roadmap-tick-invisible-char-none-keyword/task.356.qa.2.roadmap-tick-invisible-char-none-keyword.md:90",
+      "test_citation": ".github/workflows/validate.yml:58",
+      "members": [],
+      "non_member_fail": null,
+      "note": "QA records bundle:check at 0 problems and quick_validate passing for develop-next and develop-batch (qa.1:71, qa.2:90). validate.yml runs on pull_request for the paths shared/resources/** and skills/**, both of which this PR changes. It runs quick_validate over every skill and bundle_skill.py --check (lines 58-59), so both checks gate this PR. RERUN_AT_HEAD is none: nothing was re-run at the head."
+    },
+    {
+      "id": "Q3",
+      "text_hash": "fec80a4eb1d4a08d14bc92f84f35d15f424baf4eecba65e6a6833ac0d26bb126",
+      "status": "PASS",
+      "description": "PR CI is green on the head",
+      "code_citation": ".github/workflows/test.yml:1",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ 63d2c297732ed6f263b818b4371cb6e3509460ba — CI-state criterion: it asks that the PR's CI checks (test.yml, validate.yml and the others) pass on head 63d2c297732e. /finalise Step 6 grades it from CI reading 1.",
+      "ci_reading": "CI reading 1: SUCCESS @ 63d2c297732ed6f263b818b4371cb6e3509460ba"
+    },
+    {
+      "id": "M1",
+      "text_hash": "9a25b9fc08d9646d92c2400d086d868b400071437948491fd85afaa68d88e9aa",
+      "status": "PASS",
+      "description": "configuration.md states invisible characters are refused with the keyword",
+      "code_citation": "docs/reference/configuration.md:319",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The developNext.roadmapChangeLog row says a none carrying an invisible format character (U+200B or any other Cf character, leading, trailing or inside the word) is usage and is never read as a path, citing task.356. That meets the criterion."
+    },
+    {
+      "id": "M2",
+      "text_hash": "b9ae7481c79ff35437abac6b3848a92634ba41eecad898545110a6132215ca21",
+      "status": "PASS",
+      "description": "CHANGELOG [Unreleased] entry cites (task 356)",
+      "code_citation": "CHANGELOG.md:30",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "Under [Unreleased] (line 5; the next release heading is line 119), the entry 'Breaking (narrow): roadmap-tick.js --change-log refuses a none carrying an invisible character (task 356)' spans lines 30-37. No CHANGELOG corpus guard pins this file: changelog-cites.test.mjs tests the script, not the corpus. QA ran changelog-cites.sh task.356 → rc 0 (qa.1:74)."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "M2",
+      "note": "QA cycle 2 left an advisory cleanup open (qa.2:33, :155). The roadmap-tick.js:827 comment lists U+FEFF among the characters trim() leaves in place, but trim() strips U+FEFF. The CHANGELOG before-statement (CHANGELOG.md:34-35) repeats that claim for every Cf character. This does not affect any criterion's verdict."
+    }
+  ]
+}

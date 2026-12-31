@@ -50,7 +50,10 @@ function run({ lock, snapshot, startFresh = "no", docDir = MINE }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "step1-paused-"));
   try {
     const git = (...a) =>
-      spawnSync("git", ["-C", dir, ...a], { encoding: "utf8" });
+      spawnSync("git", ["-C", dir, ...a], {
+        encoding: "utf8",
+        maxBuffer: 256 * 1024 * 1024,
+      });
     git("init", "-q", "-b", "develop");
     git(
       "-c",

@@ -91,6 +91,10 @@ This skill produces **task documentation and the co-located plan file**, and the
 - ✅ `task.[ID].[name].md` (task doc)
 - ✅ `task.[ID].plan.[name].md` (plan doc — MUST be co-located in the task directory above)
 - ✅ `${PRD_ROOT}/sprint-status.yaml` status field update (step 5)
+- ✅ The `docs/tasks/task-registry.md` edits that § 1 and § 1.2 describe
+- ✅ *(only when the author chooses it at § 1 step 4)* the amended task's own directory, or the superseded task's document (`status: superseded`, `superseded_by:` and the banner)
+- ✅ The scratch files under `.claude/state/` that the § 1 and § 1.1 blocks read and delete
+- ✅ *(only under `--from-observation`)* the status writes to the observation entries (§ 5 step 2b)
 - ✅ *(only after the user opts in at step 4.5)* Creating the tracker issue via `gh` / Jira API and writing `github_issue` / `jira_key` / `jira_url` back into the task frontmatter
 - ✅ *(only in the wireframe mapping step, 2.6 step 3)* the `ui:` block `wireframe-map.js configure` writes to `skills-config.yaml` when the author accepts setup, and the component catalogue and wireframe map that `ensure` and `record` write. Name each one changed in the completion message as a change to commit with the task
 
@@ -169,6 +173,64 @@ Prompt user for:
 - **Assignee**: [Developer or team name]
 - **Estimated Effort**: [Hours or days estimate]
 
+**Name the threat a static guard answers** (obs #215). When the deliverable is a static check over
+text its author controls (a linter, a wiring guard, a policy reader), ask which threat it answers:
+**honest mistakes**, or **an author working against it**. Write the answer into the Overview's expected
+outcome, and into Scope with the out-of-scope list. A static reader of text its author controls cannot
+win against that author (task 324 took 10 QA cycles before the claim was narrowed).
+
+**Look for the task that already exists** (obs #219). Run this **before** the task number is read.
+`scanExistingTaskIds` answers whether a number is taken; this answers whether the **goal** is taken.
+
+1. Name the brief's key terms: config keys and engine names first, file names next, skill names last (a
+   skill name alone matches every open task on that skill). In `--from-observation` mode, take them from
+   the entries' `skill:` values and the identifiers their Issue sections name.
+2. Write the terms with the file tool to `.claude/state/create-task-terms.txt`, one per line, using
+   only `A-Z a-z 0-9 . _ / -`. **Never put a term into the shell block**: a `'` in one would end the
+   quoting before anything could refuse it.
+3. Run the block from the repository root. It reads the file, deletes it, and prints every task in a
+   non-terminal status whose title, description or registry title holds a term:
+
+   ```bash
+   command node -e '
+   const fs = require("fs");
+   const lib = require("./.agents/skills/create-task/scripts/lib.js");
+   const input = ".claude/state/create-task-terms.txt";
+   try {
+     const terms = fs.readFileSync(input, "utf8").split("\n").map((t) => t.trim()).filter(Boolean);
+     fs.unlinkSync(input);
+     const registry = "docs/tasks/task-registry.md";
+     const hits = !fs.existsSync("docs/tasks") ? [] : lib.findOverlappingTasks({
+       terms,
+       tasksRoot: "docs/tasks",
+       registryText: fs.existsSync(registry) ? fs.readFileSync(registry, "utf8") : "",
+     });
+     console.log(JSON.stringify(hits, null, 2));
+   } catch (e) {
+     console.error(e.message);
+     process.exit(1);
+   }
+   '
+   ```
+
+4. **For every task listed**, put three choices to the author:
+   - **Amend that task** (default). No new number is read, no registry row is added and **no new task
+     document is written**. The writes are only: the change to that task's scope or criteria that the
+     author asked for; one appended Change Log row, with `updated:` bumped; and, under
+     `--from-observation`, its References and the park (§ 1.1 steps 5 and 6). Its status, title,
+     priority, effort and tracker link stay, and §§ 2 to 5 are skipped apart from that park. For a
+     task already `in-progress` or `ready-for-review`, say its status first: amending it changes work
+     under way, so it is then not the default.
+   - **Supersede it.** The new task proceeds. Once its files exist, the old one gets
+     `status: superseded`, body `**Status:** Superseded`, `superseded_by:` and the "Superseded by X"
+     banner in one edit ([`document-status-lifecycle.md`](references/document-status-lifecycle.md)).
+   - **Confirm the new task is distinct.**
+
+   When the brief contradicts a decision recorded in a listed task, **name that decision**. Never
+   re-decide it silently. A non-zero exit means nothing was searched: fix what it names and re-run.
+   `[]` means no open task's title, description or registry title holds a term. Bodies are not
+   searched.
+
 From this, auto-generate:
 
 - **Task ID**: Read `docs/tasks/task-registry.md` and use the **Next Available Task Number** value. If the registry file does not exist, fall back to scanning `docs/tasks/` for the highest `task.[N]` and incrementing.
@@ -205,16 +267,51 @@ could forget: 9 entries had been parked by hand, each by whichever session remem
    actioned entry already has a home, and a second task cut from it is the duplicate this entry
    prevents.
 
+2a. **Look for the task that already exists** (§ 1, obs #219), with the selected entries' terms, before
+any task number is read or reserved. Entries whose match the author chooses to amend have that task as
+their destination: it keeps its number, gets no new registry row, and step 3 seeds them with it.
+
+2b. **Decide the count before seeding** (obs #241). Apply § 1.2's splitting test to the selected entries
+now. **One destination task** seeds once: go to step 3. **k > 1 destinations** first reserve a number for
+each destination that is a new task (§ 1.2, "Pre-allocate the range"; an amended one keeps its own),
+then check the split before any seed. Write it with the file tool to
+`.claude/state/create-task-seed-split.json`, as
+`{"selected": [124, 127], "groups": [{"taskId": 150, "ids": [124]}, {"taskId": 151, "ids": [127]}]}`,
+and run this from the repository root. It reads the file, deletes it, and refuses an id in no group or
+in two, an id that was not selected, a repeated or non-integer task number and an empty group:
+
+```bash
+command node -e '
+const fs = require("fs");
+const lib = require("./.agents/skills/create-task/scripts/lib.js");
+const input = ".claude/state/create-task-seed-split.json";
+try {
+  const split = JSON.parse(fs.readFileSync(input, "utf8"));
+  fs.unlinkSync(input);
+  console.log(JSON.stringify(lib.planSeedRuns(split.selected, split.groups), null, 2));
+} catch (e) {
+  console.error(e.message);
+  process.exit(1);
+}
+'
+```
+
+It prints one `{ TASK_ID, OBS_IDS }` pair per task. Step 3 then runs **once per pair**, with that pair's
+two values in its two slots. One call with every entry is correct only while there is one destination:
+with several it parks every entry on the first task.
+
 #### Steps 3 to 6: seed, ask, cite and park
 
-3. **Seed.** The seed needs the task id, because each park condition names it: read the registry's
-   **Next Available Task Number** (§ 1) **before** this step, and put it in `{next-task-number}`.
-   Put the selected ids in `{observation-ids}`. **Substitute only digits, commas and spaces**, and
+3. **Seed.** The seed needs the destination task's id, because each park condition names it. Fill both
+   slots, `{next-task-number}` and `{observation-ids}`, for one destination at a time. In a split they
+   are the pair's `TASK_ID` and `OBS_IDS` (step 2b). With one destination they are all the selected ids
+   and that task's number: the amended task's own (step 2a), else the registry's **Next Available Task
+   Number** (§ 1), read **before** this step. **Substitute only digits, commas and spaces**, and
    refuse the run on anything else before substituting: the two values sit in single quotes, which
    stop the shell expanding `$`, backticks and `"`, and only a `'` can end them. Run the block as it
    stands, from the repository root, in one shell. It re-sources the resolver, because `OBS_LOG_DIR`
-   is what locates each entry's file, and it calls `seedFromObservations` **once**, with every
-   selected entry:
+   is what locates each entry's file, and it calls `seedFromObservations` **once per destination
+   task**, with that task's entries (all of them when there is one task, step 2b):
 
    ```bash
    source .agents/skills/create-task/references/resolve-observation-workspace.sh || exit 1
@@ -239,8 +336,8 @@ could forget: 9 entries had been parked by hand, each by whichever session remem
    ```
 
    Under `node -e`, `process.argv[1]` is the first argument after the `--`, and the `--` keeps a
-   value that starts with `-` from being read as a node option. One call is the
-   point: a run with several entries returns `title: null` with `titleReason: multiple-entries`,
+   value that starts with `-` from being read as a node option. One call per destination task is the
+   point: a task with several entries returns `title: null` with `titleReason: multiple-entries`,
    one References list and one Change Log description, and a per-entry loop returns none of those.
    The seed is printed as JSON. It holds `ids`, `title` (the bare name, or `null` with `titleReason`),
    `description` (or `null` with `descriptionReason`: `too-short` or `list-lead-in`), `tags`,
@@ -256,15 +353,19 @@ could forget: 9 entries had been parked by hand, each by whichever session remem
    (observation titles run long, and a title is a name, obs #128) or `multiple-entries`. Ask for
    the description only when `description` is `null` (`too-short`: an Improvement whose first
    sentence is a fragment, obs #291; `list-lead-in`: an Improvement that opens "Choose one:" and
-   lists options, so which one the task takes is the author's call, obs #109). Also ask the
-   tracker-sync question at 4.5, which stays opt-in. Take the rest as defaults and **report** each one
+   lists options, so which one the task takes is the author's call, obs #109). When the deliverable is
+   a static check over text its author controls, ask which threat it answers (§ 1, obs #215). Also ask
+   the tracker-sync question at 4.5, which stays opt-in. Take the rest as defaults and **report** each one
    in the completion message: priority `Medium`, the template's category, and effort from the rubric
    (§ 4.4). § 3.5 still runs in full. Its Critical items are about the document, not the author, and a
-   seeded document needs them more.
+   seeded document needs them more. An amended task takes none of this step: § 1 step 4 lists what an
+   amend writes.
 5. **Cite.** Put `references` under References, and use `changeLogDescription` as the
-   Change Log's first row.
-6. **Park** is § 5 step 2b. It runs after both files exist, never before, so a run that stops early
-   leaves the entries `open`, which is visible and not lost.
+   Change Log's first row. An amended task (§ 1 step 4) has a log already: word its appended row
+   `Amended from observation #N`, naming each id, never "Initial draft".
+6. **Park** is § 5 step 2b. It runs after both files exist, or for an amended task after its amendment
+   is written, never before, so a run that stops early leaves the entries `open`, which is visible and
+   not lost.
 
 ### 1.2 One Task or Several?
 
@@ -306,7 +407,10 @@ and the documents are written concurrently (parallel forks or sessions), the sin
 registry still holds, and a fork that allocates its own number collides with its siblings:
 
 1. **Pre-allocate the range** before any document is written: read **Next Available Task Number** once
-   and reserve `N … N+k−1` for the k documents, naming each unit against its number.
+   and reserve `N … N+k−1` for the k new documents, naming each unit against its number. A unit that
+   amends an existing task (§ 1 step 4) keeps that task's number and is not one of the k. Under
+   `--from-observation`, each document is seeded on its own, with its own number and ids (§ 1.1
+   step 2b), so each entry parks on the task that fixes it.
 2. **One writer per task directory.** Each document is written by exactly one author, into
    `docs/tasks/task.{n}.{name}/` for its own reserved number, and touches nothing outside it.
 3. **One registry pass, at the end,** by whoever holds the whole batch: append the k rows, increment the
@@ -556,6 +660,13 @@ Most tasks draw nothing. A task that does — it migrates a screen onto shared c
 #### 🚨 Critical (fix before document generation; the obs #168 item goes to the author)
 
 - **Wheel reinvention**: Does the implementation plan direct the developer toward existing code, services, or utilities they should extend rather than re-implement? Search the codebase for related functionality.
+- **A third copy of a prose procedure** (obs #204): when a phase tells a SKILL.md to perform an edit or
+  sequence, grep for the instruction's key phrases
+  (`git grep -n "<phrase>" -- 'skills/*/SKILL.md' 'shared/*.md'`) and count the copies. At two existing
+  copies, the plan extracts the procedure into one engine or cites one canonical copy. It never restates
+  it. A variant that cannot cite forces the extraction. Cut the extraction as its own primitive task
+  ahead of this one (§ 1.2, primitive → migration). Task 335 planned the third copy of the roadmap-tick
+  edit; task 337's `roadmap-tick.js` was the extraction.
 - **Wrong libraries or versions**: Are all library/framework references consistent with `package.json`? No fabricated or outdated dependencies.
 - **Incorrect file paths**: Do all files in the Files Summary actually exist (for modifications) or land in the correct directories (for new files)? Validate against the project's directory structure.
 - **Incomplete migration paths**: Every breaking change must have a concrete migration path — not just "update callers". Flag vague migrations.
@@ -682,7 +793,7 @@ Before the optional tracker-sync step (4.5), propose a default effort estimate a
 
 - Count Success Criteria items, top-level Implementation Plan tasks, distinct files in Files Summary
 - Read `risk_level` and `category` from frontmatter
-- Scan body for integration keywords (`integration`, `external API`, `third-party`, `webhook`, `migration`, `schema change`)
+- Set `has_integration` as the rubric's "Which lines count" rule says, never by scanning the whole body
 - Plug into the formula and snap to the nearest bucket in `[1, 2, 4, 8, 16]`
 
 **Step 2 — prompt.** Use `AskUserQuestion`:
@@ -796,10 +907,16 @@ This is the terminal step of the skill. After completing it, **end the session a
 
 Actions:
 
+0. **Both answers are recorded** (obs #181). Before the registry row: the effort answer is a value the
+   author chose at § 4.4, the rubric value written and reported under `--from-observation`, or "skipped
+   by the user". The tracker answer is an issue key, "skipped by the user", or a sync the user chose that
+   failed or was deferred, reported as such (§ 4.5 never halts). A value in the frontmatter
+   that no question produced and no report names is a failed step: return to § 4.4 or § 4.5 before
+   writing the row.
 1. Task document created at `docs/tasks/task.[ID].[name]/task.[ID].[name].md`
 2. Plan file created at `docs/tasks/task.[ID].[name]/task.[ID].plan.[name].md`
 2a. Card preflight run (step 4.6) — report any findings verbatim, as advisory
-2b. **`--from-observation` only: park the entries.** Run each `park` vector from the § 1.1 seed
+2b. **`--from-observation` only: park the entries.** Run each `park` vector from every § 1.1 seed run
     **verbatim**, in the same shell as the resolver, one call per id. The seed has already built the
     arguments, so never retype an id or a task number. `{park-vector}` below is one vector's
     elements, each quoted:

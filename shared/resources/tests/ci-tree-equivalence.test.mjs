@@ -16,6 +16,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { execFileSync, spawnSync } from "node:child_process";
+import { boundedExecFileSync } from "../bounded-spawn.js";
 import {
   chmodSync,
   existsSync,
@@ -37,6 +38,9 @@ const ENGINE_PATH = join(__dirname, "..", "ci-tree-equivalence.js");
 const eng = require(ENGINE_PATH);
 const { REASONS } = eng;
 const CLI_BUDGET = spawnBudget("CI_TREE_EQ");
+// How long a killed check's child gets to disappear. A loaded machine reaps late, and one second was
+// not enough there (obs #197); a child that was never killed outlives any of this (`sleep 30`).
+const DEATH_DEADLINE_MS = Math.min(CLI_BUDGET.timeoutMs, 15_000);
 
 // ── fixtures ──────────────────────────────────────────────────────────────
 
@@ -57,7 +61,11 @@ const GIT = [
   "gc.auto=0",
 ];
 const git = (cwd, ...args) =>
-  execFileSync("git", [...GIT, ...args], { cwd, encoding: "utf8" }).trim();
+  execFileSync("git", [...GIT, ...args], {
+    cwd,
+    encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
+  }).trim();
 
 /** Teardown must not be able to fail a test, so it retries a transient ENOTEMPTY/EBUSY. */
 const cleanup = (dir) =>
@@ -126,7 +134,7 @@ const GREEN = [
  */
 function fakeExec({ checks = {}, statuses = {}, log = [] } = {}) {
   return (cmd, args, opts) => {
-    if (cmd !== "gh") return execFileSync(cmd, args, opts);
+    if (cmd !== "gh") return boundedExecFileSync(cmd, args, opts);
     log.push(args.join(" "));
     const m = /commits\/([0-9a-f]+)\/(check-runs|status)/.exec(args.join(" "));
     if (!m) throw new Error(`unexpected gh call: ${args.join(" ")}`);
@@ -1100,7 +1108,7 @@ test("CLI: an unexpected failure exits 1 as unverifiable — a throw must never 
     const exec = (cmd, args, opts) => {
       if (cmd === "git" && args[0] === "rev-list")
         throw new Error("fatal: shallow");
-      return execFileSync(cmd, args, opts);
+      return boundedExecFileSync(cmd, args, opts);
     };
     const r = await runEngine(dir, ["--head-rollup", "PENDING", "--json"], {
       exec,
@@ -1140,7 +1148,7 @@ test("CLI: a throw outside any handled read (HEAD cannot be resolved) exits 1 as
     const exec = (cmd, args, opts) => {
       if (cmd === "git" && args[0] === "rev-parse")
         throw new Error("fatal: not a git repository");
-      return execFileSync(cmd, args, opts);
+      return boundedExecFileSync(cmd, args, opts);
     };
     for (const argv of [
       ["--head-rollup", "PENDING", "--json"],
@@ -1531,6 +1539,49 @@ test("CR2-6: both GitHub reads paginate — a failing status beyond the first pa
   } finally {
     cleanup(dir);
   }
+});
+
+test("task.387: every answer but tree-equivalent says its reason and detail on stderr, in one line", async () => {
+  const answer = async (config, argv, checks) => {
+    const t = greenThenDocs(1, { config });
+    try {
+      return await runEngine(t.dir, argv, {
+        exec: fakeExec({ checks: checks(t.green) }),
+      });
+    } finally {
+      cleanup(t.dir);
+    }
+  };
+  const green = (sha) => ({ [sha]: GREEN });
+  const argv = ["--head-rollup", "PENDING", "--json"];
+  const line = (r) =>
+    r.stderr.split("\n").filter((l) => l.startsWith("ci-tree-equivalence: "));
+
+  const timedOut = await answer(
+    'ci:\n  docsOnly:\n    checkCommand: "sleep 20"\n    checkTimeoutSeconds: 1\n',
+    argv,
+    green,
+  );
+  assert.deepEqual(line(timedOut), [
+    "ci-tree-equivalence: check-failed: ci.docsOnly.checkCommand timed out after 1s",
+  ]);
+
+  const failed = await answer(
+    'ci:\n  docsOnly:\n    checkCommand: "exit 7"\n',
+    argv,
+    green,
+  );
+  assert.deepEqual(line(failed), [
+    "ci-tree-equivalence: check-failed: ci.docsOnly.checkCommand exited 7",
+  ]);
+
+  // An answer that never ran a check says why too, and a green one says nothing.
+  const noAncestor = await answer(undefined, argv, () => ({}));
+  assert.equal(line(noAncestor).length, 1, noAncestor.stderr);
+  assert.match(line(noAncestor)[0], /: no-green-ancestor: /);
+  const equivalent = await answer(undefined, argv, green);
+  assert.equal(equivalent.exitCode, 0, equivalent.stdout);
+  assert.deepEqual(line(equivalent), []);
 });
 
 test("CR2-7: a checkCommand that hangs is killed at ci.docsOnly.checkTimeoutSeconds and is check-failed", async () => {
@@ -2660,6 +2711,26 @@ test("6c poll: a code head does NOT write a sha; the answer is latched, so the e
   }
 });
 
+test("task.387: the 6c poll shows why a local check did not pass, once, and its result line is unchanged", () => {
+  const { dir, green } = greenThenDocs(1, {
+    config: 'ci:\n  docsOnly:\n    checkCommand: "exit 7"\n',
+  });
+  try {
+    const head = git(dir, "rev-parse", "HEAD");
+    const r = runPoll({ dir, head, green, maxWait: 120 });
+    assert.equal(r.line, `PENDING ${head} 3 120s TREE_EQ=`, r.stderr);
+    assert.equal(r.calls, 1, "check-failed is latched");
+    assert.equal(
+      r.stderr.match(/check-failed: ci\.docsOnly\.checkCommand exited 7/g)
+        ?.length,
+      1,
+      r.stderr,
+    );
+  } finally {
+    cleanup(dir);
+  }
+});
+
 test("6c poll: no green ancestor yet is NOT latched — the ancestor's run may finish, so it is asked again", () => {
   const { dir } = greenThenDocs(1);
   try {
@@ -2947,12 +3018,10 @@ test("this repository's own skills-config.yaml override parses (a block list, no
     matchesAnyGlob("docs/tasks/task.1.x/task.1.x.md", cfg.patterns),
     true,
   );
-  assert.match(cfg.checkCommand, /ci:fast/);
-  assert.match(
-    cfg.checkCommand,
-    /eval:all/,
-    "ci:fast alone misses task-registry-drift",
-  );
+  // test:docs holds the tests that read docs/ (task-registry-drift among them); the full suite
+  // does not fit the check's time limit (task.387).
+  assert.match(cfg.checkCommand, /test:docs/);
+  assert.match(cfg.checkCommand, /eval:all/);
 });
 
 test("configuration.md documents all five ci.docsOnly keys, the **/*.md spelling and the block-list rule", () => {
@@ -3062,7 +3131,7 @@ for (const { skill, text } of waitSites) {
           "-m",
           "x",
         ],
-        { cwd: work },
+        { cwd: work, maxBuffer: 256 * 1024 * 1024 },
       );
       const refs = join(work, ".agents", "skills", skill, "references");
       mkdirSync(refs, { recursive: true });
@@ -3431,7 +3500,7 @@ test("CR5-3: the mode check and the read are anchored to the same place — --wo
       "the root configuration must be read when the workspace root is a subdirectory",
     );
     const direct = eng.readConfigAtCommit(
-      (c, a, o) => execFileSync(c, a, o),
+      (c, a, o) => boundedExecFileSync(c, a, o),
       sub,
       git(dir, "rev-parse", "HEAD"),
     );
@@ -3571,8 +3640,9 @@ test("SEC-1: a checkCommand that times out leaves no child process running", asy
     assert.match(JSON.parse(r.stdout).detail, /timed out/);
     pid = Number(readFileSync(pidFile, "utf8").trim());
     assert.ok(pid > 1, "the check recorded its child's pid");
-    // the group kill is synchronous; allow one tick for the kernel to reap
-    for (let i = 0; i < 20 && alive(pid); i += 1)
+    // the group kill is synchronous; the kernel reaps when it gets to it
+    const deadline = Date.now() + DEATH_DEADLINE_MS;
+    while (alive(pid) && Date.now() < deadline)
       await new Promise((res) => setTimeout(res, 50));
     assert.equal(
       alive(pid),
@@ -3641,7 +3711,8 @@ for (const signal of ["SIGTERM", "SIGINT"]) {
         sig === signal || (code !== null && code !== 0),
         `the engine must not report success after ${signal} (code ${code}, signal ${sig})`,
       );
-      for (let i = 0; i < 20 && alive(pid); i += 1) await sleep(50);
+      const deadline = Date.now() + DEATH_DEADLINE_MS;
+      while (alive(pid) && Date.now() < deadline) await sleep(50);
       assert.equal(
         alive(pid),
         false,
@@ -3657,6 +3728,250 @@ for (const signal of ["SIGTERM", "SIGINT"]) {
     }
   });
 }
+
+// task.384: the handlers were installed after the spawn, so a signal in between ended the engine by
+// default and the check ran on (SEC-1b failed 2 of 20 runs on a loaded host). The signal is raised
+// here from inside the spawn itself, the earliest moment a group exists: no load, no timing.
+for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"]) {
+  test(`SEC-1c: a ${signal} that arrives while the check is starting still stops its group`, async () => {
+    if (process.platform === "win32") return;
+    const pidFile = join(tmpdir(), `ci-tree-eq-start-${signal}-${process.pid}`);
+    rmSync(pidFile, { force: true });
+    const script = `
+      const cp = require("node:child_process");
+      const real = cp.spawn;
+      cp.spawn = (...args) => {
+        const child = real(...args);
+        require("node:fs").writeFileSync(${JSON.stringify(pidFile)}, String(child.pid));
+        process.kill(process.pid, ${JSON.stringify(signal)});
+        return child;
+      };
+      require(${JSON.stringify(ENGINE_PATH)}).spawnCheck("sh", ["-c", "sleep 30"], { timeout: ${CLI_BUDGET.timeoutMs} });
+    `;
+    const alive = (p) => {
+      try {
+        process.kill(p, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    let pid = 0;
+    try {
+      const r = spawnSync(process.execPath, ["-e", script], {
+        stdio: "ignore",
+        timeout: CLI_BUDGET.timeoutMs,
+      });
+      pid = Number(readFileSync(pidFile, "utf8").trim()) || 0;
+      assert.ok(pid > 1, "the check was started");
+      assert.equal(r.signal, signal, "the engine still ends by the signal");
+      const deadline = Date.now() + DEATH_DEADLINE_MS;
+      while (alive(-pid) && Date.now() < deadline)
+        await new Promise((res) => setTimeout(res, 50));
+      assert.equal(
+        alive(-pid),
+        false,
+        `the check's group must not outlive the engine on ${signal}`,
+      );
+    } finally {
+      if (pid > 1 && alive(-pid)) process.kill(-pid, "SIGKILL");
+      rmSync(pidFile, { force: true });
+    }
+  });
+}
+
+// ── task.387: the stop sequence reaches a second process group ──────────────────
+// `npm test` starts its suite `detached` again (scripts/test-tmpdir.mjs), so it is not in the
+// check's group. SIGKILL on the check's group cannot be forwarded to it; SIGTERM can.
+
+const TMPDIR_WRAPPER = join(
+  __dirname,
+  "..",
+  "..",
+  "..",
+  "scripts",
+  "test-tmpdir.mjs",
+);
+
+const pidAlive = (p) => {
+  try {
+    process.kill(p, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const readPid = (file) => {
+  try {
+    return Number(readFileSync(file, "utf8").trim()) || 0;
+  } catch {
+    return 0;
+  }
+};
+
+/** True once every pid is gone; polls for a second, since a kill lands asynchronously. */
+async function allDead(pids) {
+  for (let i = 0; i < 20 && pids.some(pidAlive); i += 1)
+    await new Promise((res) => setTimeout(res, 50));
+  return !pids.some(pidAlive);
+}
+
+/** A scratch directory for pid files, removed with every process they name. */
+function stopFixture(t, ...names) {
+  const work = mkdtempSync(join(tmpdir(), "ci-tree-eq-stop-"));
+  const files = names.map((n) => join(work, n));
+  t.after(() => {
+    for (const pid of files.map(readPid))
+      if (pid > 1 && pidAlive(pid)) process.kill(pid, "SIGKILL");
+    rmSync(work, { recursive: true, force: true });
+  });
+  return { work, files };
+}
+
+/**
+ * A check whose work runs through the real TMPDIR wrapper: the suite's leader ends on SIGTERM, and
+ * leaves a member that ignores it, which only the wrapper's own 2 s reap can end. Returns the
+ * command that runs it, from a script file so no quoting passes through skills-config.yaml.
+ */
+function wrappedCheck(work, leaderFile, stubbornFile) {
+  const suite = join(work, "suite.sh");
+  writeFileSync(
+    suite,
+    `(trap '' TERM; exec sleep 30) & echo $! > '${stubbornFile}'\necho $$ > '${leaderFile}'\nwait\n`,
+  );
+  const check = join(work, "check.sh");
+  writeFileSync(
+    check,
+    `'${process.execPath}' '${TMPDIR_WRAPPER}' -- sh '${suite}'\n`,
+  );
+  return `sh '${check}'`;
+}
+
+// The limit under test, not a spawn budget: long enough for the wrapper to start its suite.
+const WRAPPED_CHECK_LIMIT_MS = 6000;
+const SHELL_CHECK_LIMIT_MS = 500;
+
+test("task.387: a timed-out check leaves nothing running in the TMPDIR wrapper's group, and no per-run directory", async (t) => {
+  if (process.platform === "win32") return;
+  const { work, files } = stopFixture(t, "leader.pid", "stubborn.pid");
+  const r = await eng.spawnCheck("sh", ["-c", wrappedCheck(work, ...files)], {
+    timeout: WRAPPED_CHECK_LIMIT_MS,
+    stdio: "ignore",
+    env: { ...process.env, TMPDIR: work },
+  });
+  assert.equal(r.error?.code, "ETIMEDOUT");
+  const pids = files.map(readPid);
+  assert.ok(
+    pids.every((p) => p > 1),
+    loadSensitive("the suite recorded both pids before the timeout"),
+  );
+  assert.ok(await allDead(pids), `still running: ${pids.filter(pidAlive)}`);
+  assert.deepEqual(
+    readdirSync(work).filter((n) => n.startsWith("agent-skills-test-")),
+    [],
+    "the wrapper removed its per-run directory",
+  );
+});
+
+test("task.387: a timed-out check whose shell dies first is resolved only after SIGKILL ended the member ignoring SIGTERM", async (t) => {
+  if (process.platform === "win32") return;
+  const { files } = stopFixture(t, "stubborn.pid");
+  const r = await eng.spawnCheck(
+    "sh",
+    ["-c", `(trap '' TERM; exec sleep 30) & echo $! > '${files[0]}'; wait`],
+    { timeout: SHELL_CHECK_LIMIT_MS, graceMs: 300, stdio: "ignore" },
+  );
+  assert.equal(r.error?.code, "ETIMEDOUT");
+  const pid = readPid(files[0]);
+  assert.ok(pid > 1, "the check recorded its member's pid");
+  assert.ok(await allDead([pid]), "the member that ignores SIGTERM is dead");
+});
+
+/** The engine as its own process, running `check`, so a signal to it is a real one. */
+function startEngine(dir, bin) {
+  const engine = require("node:child_process").spawn(
+    process.execPath,
+    [ENGINE_PATH, "--head-rollup", "PENDING", "--json"],
+    {
+      cwd: dir,
+      env: {
+        ...process.env,
+        PATH: `${bin}:${process.env.PATH}`,
+        VCS: "github",
+      },
+      stdio: "ignore",
+    },
+  );
+  const exited = new Promise((res) =>
+    engine.on("exit", (code, sig) => res({ code, sig })),
+  );
+  return { engine, exited };
+}
+
+async function waitForPids(files) {
+  for (let i = 0; i < 200 && !files.every(readPid); i += 1)
+    await new Promise((res) => setTimeout(res, 50));
+  return files.map(readPid);
+}
+
+for (const signal of ["SIGTERM", "SIGINT"]) {
+  test(`task.387: an external ${signal} to the engine stops the TMPDIR wrapper's group too`, async (t) => {
+    if (process.platform === "win32") return;
+    const { work, files } = stopFixture(t, "leader.pid", "stubborn.pid");
+    const { dir, green } = greenThenDocs(1, {
+      config: `ci:\n  docsOnly:\n    checkTimeoutSeconds: 120\n    checkCommand: "${wrappedCheck(work, ...files)}"\n`,
+    });
+    const bin = fakeGhOnPath(green);
+    const { engine, exited } = startEngine(dir, bin);
+    t.after(() => {
+      if (engine.exitCode === null && engine.signalCode === null)
+        engine.kill("SIGKILL");
+      cleanup(dir);
+      cleanup(bin);
+    });
+    const pids = await waitForPids(files);
+    assert.ok(
+      pids.every((p) => p > 1),
+      "the suite started",
+    );
+    engine.kill(signal);
+    const { code, sig } = await exited;
+    assert.ok(sig === signal || (code !== null && code !== 0));
+    assert.ok(await allDead(pids), `still running: ${pids.filter(pidAlive)}`);
+  });
+}
+
+test("task.387: a second signal during the grace period goes straight to SIGKILL", async (t) => {
+  if (process.platform === "win32") return;
+  const { files } = stopFixture(t, "stubborn.pid");
+  const check = `trap '' TERM; sleep 30 & echo $! > '${files[0]}'; wait`;
+  const { dir, green } = greenThenDocs(1, {
+    config: `ci:\n  docsOnly:\n    checkTimeoutSeconds: 120\n    checkCommand: "${check}"\n`,
+  });
+  const bin = fakeGhOnPath(green);
+  const { engine, exited } = startEngine(dir, bin);
+  t.after(() => {
+    if (engine.exitCode === null && engine.signalCode === null)
+      engine.kill("SIGKILL");
+    cleanup(dir);
+    cleanup(bin);
+  });
+  const [pid] = await waitForPids(files);
+  assert.ok(pid > 1, "the check started");
+  const t0 = Date.now();
+  engine.kill("SIGTERM");
+  await new Promise((res) => setTimeout(res, 200));
+  assert.ok(pidAlive(pid), "the check ignores the first signal");
+  engine.kill("SIGTERM");
+  await exited;
+  const ms = Date.now() - t0;
+  assert.ok(
+    ms < eng.STOP_GRACE_MS,
+    loadSensitive(`the second signal must not wait out the grace (${ms}ms)`),
+  );
+  assert.ok(await allDead([pid]));
+});
 
 // A reference implementation of the glob semantics, as a RegExp, for SMALL inputs only. The matcher
 // used to BE this (with a run-collapse guard) and was exponential on `*a` repeated; it is kept here
@@ -3963,6 +4278,108 @@ test("an exact ci key behind `?` with a comment, or as an alias, is refused, not
     '"ci #x": 1\nci:\n  docsOnly:\n    enabled: false\n',
   ])
     assert.equal(eng.parseConfig(fine).enabled, false, fine);
+});
+
+test("a document marker that carries content on its row is refused, not read as the defaults (T326-CR-701, task 347)", () => {
+  // Alone in the file, assertMapping refused it before task 347 and still does first (it runs before the
+  // key rows are read): refused either way, never the defaults.
+  assert.throws(
+    () => eng.parseConfig("--- {ci: {docsOnly: {enabled: false}}}\n"),
+    /does not parse to a mapping/,
+  );
+  for (const text of [
+    // with a second key the mapping is not empty, so only the marker rule refuses it
+    "--- {ci: {docsOnly: {enabled: false}}}\nother: 1\n",
+    "... {ci: {docsOnly: {enabled: false}}}\nother: 1\n",
+    "---\t{ci: {docsOnly: {enabled: false}}}\nother: 1\n",
+    "other: 1\n--- {ci: {docsOnly: {enabled: false}}}\n",
+  ])
+    assert.throws(() => eng.parseConfig(text), /document marker/, text);
+  // a bare marker, or one followed by a comment, is read as today
+  for (const fine of [
+    "---\nci:\n  docsOnly:\n    enabled: false\n",
+    "--- # c\nci:\n  docsOnly:\n    enabled: false\n",
+    "---\t# c\nci:\n  docsOnly:\n    enabled: false\n",
+    "---   \nci:\n  docsOnly:\n    enabled: false\n",
+    "ci:\n  docsOnly:\n    enabled: false\n...\n",
+    "ci:\n  docsOnly:\n    enabled: false\n... # end\n",
+  ])
+    assert.equal(eng.parseConfig(fine).enabled, false, fine);
+});
+
+test("a --- row carrying only node properties tags the mapping below it and is read, as on develop (T347-CR-201)", () => {
+  const body = "ci:\n  docsOnly:\n    enabled: false\n";
+  for (const head of [
+    "--- !!map\n",
+    "--- &root\n",
+    "--- &a !!map\n",
+    "--- !!map &a # c\n",
+    "---\t!<tag:yaml.org,2002:map>\n",
+  ])
+    assert.equal(eng.parseConfig(head + body).enabled, false, head);
+  // a property followed by a node on the row is still content, and ... takes no properties
+  for (const text of [
+    "--- !!map {ci: {docsOnly: {enabled: false}}}\nother: 1\n",
+    "--- &a x\nother: 1\n",
+    `... !!map\n${body}`,
+    // a flow node written against its property is a node on the row (T347-CR-301)
+    '--- !!map{"ci":{"docsOnly":{"enabled":false}}}\nother: 1\n',
+    '--- &r{"ci":{"docsOnly":{"enabled":false}}}\nother: 1\n',
+    "--- &r[1]\nother: 1\n",
+    // outside the allow-list: a local or other tag, an anchor with another character
+    `--- !foo\n${body}`,
+    `--- !!str\n${body}`,
+    `--- &a b\n${body}`,
+  ])
+    assert.throws(() => eng.parseConfig(text), /document marker/, text);
+});
+
+test("a second document indented whole after a mid-file marker is refused, not read as the defaults (bug.25)", () => {
+  const indented = "  ci:\n    docsOnly:\n      enabled: false\n";
+  for (const head of ["---\n", "--- !!map\n", "--- &root\n", "...\n"]) {
+    // control: the same document as the file's first is refused today
+    assert.throws(
+      () => eng.parseConfig(head + indented),
+      (e) => e.constructor.name === "UsageError",
+      head,
+    );
+    assert.throws(
+      () => eng.parseConfig(`a: 1\n${head}${indented}`),
+      /writes ci 1 time\(s\) and the parse reads it 0/,
+      head,
+    );
+  }
+  // a second document at column 0, and a document with nothing indented, are read as before
+  assert.equal(
+    eng.parseConfig("ci:\n  docsOnly:\n    enabled: false\n---\nb: 1\n")
+      .enabled,
+    false,
+  );
+  assert.equal(eng.parseConfig("a: 1\n---\nb: 1\n").enabled, true);
+});
+
+test("an indented --- inside block-scalar text is not a document marker (bug.25 DoD)", () => {
+  // A YAML marker stands at column 0 only. Read as one, an indented `---` reset the indent reference,
+  // and the block-scalar line after it was refused as a top-level row that is not a plain key.
+  for (const mark of ["---", "...", "--- !!map"]) {
+    const text = `note: |\n  intro\n  ${mark}\n  * item\n`;
+    assert.equal(eng.parseConfig(text).enabled, true, text);
+    assert.equal(
+      eng.parsePipelineConfig(text).pushRecordCommits,
+      "batched",
+      text,
+    );
+  }
+  // control: the same text without the marker line is read the same way
+  assert.equal(eng.parseConfig("note: |\n  intro\n  * item\n").enabled, true);
+  // and a column-0 marker still ends the document (the bug.25 refusal stands)
+  assert.throws(
+    () =>
+      eng.parseConfig(
+        "note: |\n  intro\n---\n  ci:\n    docsOnly:\n      enabled: false\n",
+      ),
+    /writes ci 1 time\(s\) and the parse reads it 0/,
+  );
 });
 
 test("an alias key whose anchor is not a plain top-level key is refused, not read as the defaults (T326-CR-104)", () => {

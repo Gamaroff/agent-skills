@@ -1,0 +1,93 @@
+schema: 2
+task: 'task.347.task-326-waived-residual'
+task_title: "Task 326's waived residual is closed"
+gate: CONCERNS
+status_reason: 'Re-review of the cycle-2 fix. Its token grammar for node properties let two shapes through, and both silently gave the defaults again (the T326-CR-701 class): a flow node written against its property (`--- !!map{…}`, `--- &a{…}`), and a file indented whole under a properties-only marker. T347-CR-201, 202 and 203 are fixed.'
+reviewer: 'QA Engineer'
+head: '52377ac02bffa4840c38934e149004e1bc3574dd'
+updated: '2026-12-07T16:26:12Z'
+
+top_issues:
+  - id: 'T347-CR-301'
+    severity: medium
+    file: 'shared/resources/ci-tree-equivalence.js'
+    finding: 'In RE_MARKER_PROPERTIES_ONLY the property tokens `![^\s]*` and `&[^\s]+` also match the flow indicators. As a result, `--- !!map{"pipeline":{"pushRecordCommits":"eager"}}` followed by `other: 1` is skipped as properties-only and gives batched, and `--- &r{"ci":…}` gives enabled=true. Cycle 1 refused both. yaml reads a node on the marker row. Origin: code-review CR-1 (medium/high), reproduced by QA.'
+    suggested_action: 'Replace the token grammar with an allow-list of root properties (the map tag and a plain-named anchor), and add the flow-adjacent rows to the must-refuse loops.'
+    suggested_owner: dev
+    status: open
+  - id: 'T347-CR-302'
+    severity: medium
+    file: 'shared/resources/ci-tree-equivalence.js'
+    finding: 'The skipped properties-only marker row is still rows[0], the indent reference. So `--- !!map` followed by a file indented whole (`  pipeline:` …) hides every key, and parsePipelineConfig silently returns batched. The same body under a bare `---` is refused. Origin: code-review CR-2 (medium/high), reproduced by QA.'
+    suggested_action: 'Drop properties-only marker rows before the indent reference is taken, and add the indented case to the pipeline test.'
+    suggested_owner: dev
+    status: open
+  - id: 'T347-CR-303'
+    severity: low
+    file: 'CHANGELOG.md'
+    finding: 'The CHANGELOG says "a marker row alone in the file was already refused as not a mapping". That holds for ci and finalise only. On develop, parsePipelineConfig("--- {pipeline: …}\n") returned batched silently, because it has no assertMapping. Origin: code-review CR-3 (low/high), reproduced against the base engine.'
+    suggested_action: 'Scope the sentence to ci and finalise, and say that the pipeline path read such a file as the defaults.'
+    suggested_owner: dev
+    status: open
+  - id: 'T347-CR-304'
+    severity: low
+    file: 'shared/resources/ci-tree-equivalence.js'
+    finding: '`--- &a b` (an NBSP inside the anchor name) above a block mapping is refused, although yaml and develop read the mapping. Origin: code-review CR-4 (low/medium). It is an edge of the same token grammar.'
+    suggested_action: 'Either admit it, or refuse it deliberately under an allow-list and document that.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 80
+
+evidence:
+  tests_reviewed: 241
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [2]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 45
+    escaped: 0
+    boundary: true
+    boundary_signals: ["refused","is refused"]
+    notes: 'The cycle-2 probe record still holds (task.347.qa.2.security.run.json). T347-CR-301/302 are silent-default regressions that the cycle-2 fix introduced. They are correctness findings, and fixing them restores the refusal.'
+  performance:
+    status: PASS
+    notes: 'The regex is linear: 40k properties take 11 ms.'
+  reliability:
+    status: CONCERNS
+    notes: 'T347-CR-301 and T347-CR-302 reopen the silent-defaults class for two shapes.'
+  maintainability:
+    status: PASS
+    notes: 'Tests are table-driven on three paths.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+bug_resolution:
+  bugs_fixed: 3
+  bugs_remaining: 0
+  fix_date: '2026-12-07'
+  total_iterations: 2
+  verification_method: 'T347-CR-201 controls on three paths, mutation-proven; ci:fast 9633/0'
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'bug.24 (filed): the AC-heading gap in finalise-rerun-at-head.js.'
+      refs: ['docs/bugs/bug.24.rerun-misses-ac-heading-command/bug.24.rerun-misses-ac-heading-command.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: BLOCKED
+  conditions: ['T347-CR-301 and T347-CR-302 fixed']

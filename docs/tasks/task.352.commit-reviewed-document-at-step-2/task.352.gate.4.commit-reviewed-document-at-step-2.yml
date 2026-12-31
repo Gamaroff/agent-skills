@@ -1,0 +1,102 @@
+schema: 2
+task: 'task.352.commit-reviewed-document-at-step-2'
+task_title: 'Commit the reviewed document with its review report at the end of Step 2'
+gate: PASS
+status_reason: 'Cycle 3 fixes hold: a 300 KB hook output arrives whole through stdin, the reason-only fallback marks itself degraded, and the fixture is isolated from a host core.hooksPath (33 engine tests green, also under a hostile global config). Cycle 4 reproduced two low findings and no medium or high: a node that prints its full object and then exits non-zero would print a second line (reproduced only with a stub node; no real trigger found), and the Step 2 block run from a directory other than the repository root exits 127 with no JSON (loud, nothing committed, the same cwd convention every pipeline block follows). All success criteria are met.'
+reviewer: 'QA Engineer'
+head: '07159e802d352b1cf3abbdbb43b6b2c7a4c4e6ac'
+updated: '2026-12-05T06:36:41Z'
+
+top_issues:
+  - id: 'T352-QA-7'
+    severity: medium
+    file: 'shared/resources/commit-reviewed-doc.sh'
+    finding: 'Closed in cycle 4: the six values reach node on stdin; a hook printing 300000 bytes is carried whole and the fallback line carries degraded: true. With the engine reverted to the argv form the 300 KB test and the degraded test were red.'
+    suggested_action: 'none'
+    suggested_owner: dev
+    status: closed
+    fixed_date: '2026-12-05'
+  - id: 'T352-QA-8'
+    severity: low
+    file: 'shared/resources/tests/commit-reviewed-doc.test.mjs'
+    finding: 'Closed in cycle 4: the fixture sets core.hooksPath locally. With a global core.hooksPath=/nonexistent the file went from 4 red to 0 red; with the local line removed the hook tests were red again.'
+    suggested_action: 'none'
+    suggested_owner: dev
+    status: closed
+    fixed_date: '2026-12-05'
+  - id: 'T352-QA-9'
+    severity: low
+    file: 'shared/resources/commit-reviewed-doc.sh'
+    finding: 'emit takes the pipeline status from node alone, so a node that prints the full object and then exits non-zero also runs the fallback and the engine prints two JSON lines. Reproduced with a stub node that runs the real node and then exits 1 for the emit script: two lines, the second the degraded one. Rated low, not the reviewer''s medium: the stub is the only trigger found. With real node, a reader that closes the pipe early (| head -c 5) produced no second line, and node writes its object as its last act. Nothing is committed wrongly and the first line is the full answer. Origin: code-review CR-1 (cycle 4), reproduced by QA with a stub.'
+    suggested_action: 'Capture the output of node in a variable, print it only when node exited 0 and printed something, and otherwise print the fallback alone; assert exactly one line in a test with such a stub.'
+    suggested_owner: dev
+    status: closed
+    resolution: 'carried to recommendations.future (route 2b)'
+  - id: 'T352-QA-10'
+    severity: low
+    file: 'shared/resources/develop-pipeline-step-2-review.md'
+    finding: 'The block binds ENGINE to a path relative to the working directory, so run from anywhere but the repository root it exits 127 with no JSON and no reason. Reproduced from /tmp. It is loud, nothing is committed, and every other fenced block of the pipeline resolves its .agents/skills paths from the repository root (the skills'' stated convention), but the guard added in cycle 1 only catches an unsubstituted brace. Origin: code-review CR-2 (cycle 4), reproduced by QA.'
+    suggested_action: 'Add [ -f "$ENGINE" ] to the block''s guard so a wrong working directory halts with its own message; add a test that runs the extracted block from another directory.'
+    suggested_owner: dev
+    status: closed
+    resolution: 'carried to recommendations.future (route 2b)'
+
+waiver:
+  active: false
+
+quality_score: 100 # 100 - (20 x FAILs) - (10 x CONCERNS): no NFR is CONCERNS or FAIL
+
+evidence:
+  tests_reviewed: 54
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary_signals: []
+    notes: 'boundary: false. Paths reach git behind --; values reach node on stdin, never as a pattern or a command. No input-validation boundary is delivered.'
+  performance:
+    status: PASS
+    notes: 'No bound to meet. A 5 MB hook output was carried by the reviewer without trouble.'
+  reliability:
+    status: PASS
+    notes: 'Every outcome exits 0 and none commits more than the two paths. The two open findings are cosmetic edges: a second line from a node that fails after printing (stub only), and a loud exit 127 from a wrong working directory.'
+  maintainability:
+    status: PASS
+    notes: 'One engine, one Step 2 section, bundled copies current. No jq remains in the engine.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - id: 'T352-QA-9'
+      action: 'emit takes the pipeline status from node alone, so a node that prints the full object and then exits non-zero also runs the fallback and the engine prints two JSON lines (reproduced with a stub node only; no real trigger found). Capture the output of node in a variable, print it only when node exited 0 and printed something, and otherwise print the fallback alone; assert exactly one line in a test with such a stub.'
+      refs: ['shared/resources/commit-reviewed-doc.sh']
+      carried_from: 'top_issues (route 2b, cycle 4)'
+      remedy: unverified
+    - id: 'T352-QA-10'
+      action: 'The Step 2 block binds ENGINE to a path relative to the working directory, so run from anywhere but the repository root it exits 127 with no JSON and no reason (loud, nothing committed, the pipeline-wide cwd convention). Add [ -f "$ENGINE" ] to the block''s guard; add a test that runs the extracted block from another directory.'
+      refs: ['shared/resources/develop-pipeline-step-2-review.md']
+      carried_from: 'top_issues (route 2b, cycle 4)'
+      remedy: unverified
+    - action: 'Non-UTF-8 bytes in a path or hook output are replaced by U+FFFD in the JSON (cycle 4 CR-3, reproduced by the reviewer with a 5 MB random-byte hook; the JSON stays valid and the reason is unaffected). Accepted as best-effort detail, not a defect.'
+      refs: ['shared/resources/commit-reviewed-doc.sh']
+      remedy: unverified
+    - action: 'The Step 2 guard halts on any brace in DOC or REPORT, including a real path that holds one (cycle 2 CR-4, advisory).'
+      refs: ['shared/resources/develop-pipeline-step-2-review.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: READY
+  production: READY
+  conditions: []

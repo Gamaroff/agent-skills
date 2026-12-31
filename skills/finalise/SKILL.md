@@ -65,24 +65,29 @@ if [ -z "$DOC_KIND" ]; then
   case "$(basename "$DOC_FILE")" in
     story.*) DOC_KIND=story ;;
     task.*)  DOC_KIND=task ;;
-    # Anything else — a general bug `bug.{N}.{name}.md` run without the flag —
-    # continues as a TASK: that is the DoD every such run took before task.125,
-    # and a kind this prose never defines is not a kind (TASK-125-BUG-5).
+    # Anything else is a TASK: a kind this prose never defines is not a kind
+    # (TASK-125-BUG-5). A bug report without the flag does not get that far — the
+    # check below HALTs it (task 360).
     *)       DOC_KIND=task ;;
   esac
   # A bug report's filename is `bug.{N}.{name}.md`, `story.{P}.{E}.{S}.bug.{N}.{name}.md` or
   # `task.{id}.bug.{N}.{name}.md` — the `.bug.{N}.` segment is what a story/task file never has.
   if printf '%s' "$(basename "$DOC_FILE")" | grep -qE '(^|\.)bug\.[0-9]+\.'; then
-    echo "hint: $(basename "$DOC_FILE") is a bug report — run \`/finalise --bug $DOC_FILE\` for the fix-evidence DoD; continuing in $DOC_KIND mode as invoked"
+    echo "HALT: $(basename "$DOC_FILE") is a bug report — re-run as /finalise --bug $DOC_FILE (a story or task run writes statuses a bug report must not carry)"
+    exit 1
   fi
 fi
 ```
 
-**`--bug` is opt-in, and the hint is all the path check does.** `/finalise <bug-file>` without the
-flag continues to do what it did before — the story/task DoD — so nothing that calls this skill
-today changes behaviour; only `develop-bug` Step 7 Part A passes the flag. The hint exists because
-every real bug run before task.125 took the "inline DoD fallback" and hand-wrote the same file
-(bug.13, bug.14 — obs #69): a mode a reader has to know about is a mode that does not get used.
+**`--bug` is opt-in, and a bug report without it is refused.** On a HALT from this block, stop: no
+agent has run and nothing is written. Re-run with the flag, as the message says. Step 0b refuses a
+general bug's name in task mode. A story or task bug passes Step 0b on its parent's gate and review:
+7.2 would then write `status: accepted`, which is not a bug status, and 6a would commit and push it.
+7.7 refuses only when the run did not bind the parent's stem; a run that binds it passes that guard
+(T360-QA-6), so the refusal at the first block is the one that holds (task 360). `develop-bug` Step 7 Part A
+passes the flag. The HALT names the mode because every real bug run before task.125 took the "inline
+DoD fallback" and hand-wrote the same file (bug.13, bug.14 — obs #69): a mode a reader has to know
+about is a mode that does not get used.
 
 #### What bug mode runs and skips
 
@@ -108,10 +113,10 @@ apply to a bug?" a lookup instead of a judgement.
 | `frontmatter-accepted` | Step 7.2 — `status: accepted` | run | **skip** — `accepted` is not a bug status; develop-bug Part B writes `closed` |
 | `change-log-row` | Step 7.3 — Change Log acceptance row | run | **skip — forbidden** — bug reports never carry a Change Log (`references/document-change-log.md` §Exclusions) |
 | `status-history-row` | Step 7.3 — Status History row | — | run — `references/status-history.js`, the bug counterpart of `change-log.js` |
-| `registry-tick` | Step 7.4 — task registry tick | run | run — called unconditionally; answers `not-a-task` and writes nothing |
+| `registry-tick` | Step 7.4 — task registry tick | run | run — both calls unconditionally; the tick answers `not-a-task`, and `--bug-status --stage` stages a general bug's row at the file's status |
 | `body-dod-section` | Step 7.4–7.5 — DoD section in the document body | run | **skip** — the bug's closing record is `## Resolution Summary`, written by develop-bug Part B |
 | `sprint-review` | Step 7.6 — sprint review summary | run | **skip** — a bug fix is reported through its Resolution Summary and the registry |
-| `acceptance-commit` | Step 7.6a — acceptance commit + push | run | run — stages the DoD file and the bug report (its Status History row); no sprint review |
+| `acceptance-commit` | Step 7.6a — acceptance commit + push | run | run — stages the DoD file and the bug report (its Status History row), and carries the general bug's registry row staged at 7.4; no sprint review |
 | `pushed-assertions` | Step 7.6b — tracked-and-pushed | run | run — the DoD file and the bug report; no `status: accepted` assertion |
 | `ci-reading-2` | Step 7.6c — CI reading 2 | run | run |
 | `pr-comment` | Step 7.7 — canonical PR comment | run | run — `DOD_PATH` on `${STEM}`, `FINAL_GATE` from the verify-loop verdict |
@@ -229,14 +234,24 @@ DOC_KIND="{story | task | bug — the kind the Document-kind block resolved}"
 case "$DOC_FILE$DOC_KIND" in *'{'*) echo "HALT: DOC_FILE and DOC_KIND must be substituted into this block (an unsubstituted placeholder found)"; exit 1 ;; esac
 # The PR comes from the same resolver Step 3a uses; an unresolved PR is an answer (missing `pr`), not an error.
 PR_NUMBER=$(bash .agents/skills/finalise/references/resolve-pr-number.sh --doc "$DOC_FILE" --json | jq -r '.pr // empty')
-# State and review decision come from the host. pr-read.sh emits neither; a host without `gh` answers
+# The PR state comes from pr-read.sh on either forge (task 351): `gh` on GitHub, the REST API on
+# Bitbucket, chosen by `vcs`, never by whether `gh` is installed. Bitbucket's DECLINED / SUPERSEDED is
+# CLOSED here. The review decision is a GitHub read only; on Bitbucket, or a failed read, it stays
 # `unknown`, which the engine reports as unverifiable and never as missing.
 PR_STATE=unknown; REVIEW_DECISION=unknown
-if [ -n "$PR_NUMBER" ] && command -v gh >/dev/null 2>&1; then
-  if PR_VIEW=$(gh pr view "$PR_NUMBER" --json state,reviewDecision 2>/dev/null); then
-    PR_STATE=$(printf '%s' "$PR_VIEW" | jq -r '.state // "unknown"')
-    REVIEW_DECISION=$(printf '%s' "$PR_VIEW" | jq -r '.reviewDecision // "null"')
-    [ -n "$REVIEW_DECISION" ] || REVIEW_DECISION=null   # GitHub answers "" when no review is required
+if [ -n "$PR_NUMBER" ]; then
+  source .agents/skills/finalise/references/pr-read.sh || exit 1
+  if pr_read --pr "$PR_NUMBER"; then
+    case "$PR_READ_STATE" in
+      OPEN | MERGED | CLOSED) PR_STATE="$PR_READ_STATE" ;;
+      DECLINED | SUPERSEDED) PR_STATE=CLOSED ;;
+    esac
+  fi
+  if [ "$PR_READ_VCS" = github ] && command -v gh >/dev/null 2>&1; then
+    if PR_VIEW=$(gh pr view "$PR_NUMBER" --json reviewDecision 2>/dev/null); then
+      REVIEW_DECISION=$(printf '%s' "$PR_VIEW" | jq -r '.reviewDecision // "null"')
+      [ -n "$REVIEW_DECISION" ] || REVIEW_DECISION=null   # GitHub answers "" when no review is required
+    fi
   fi
 fi
 PRE_ARGS=(check --doc "$DOC_FILE" --kind "$DOC_KIND" --pr-state "$PR_STATE" --review-decision "$REVIEW_DECISION")
@@ -252,8 +267,8 @@ a pass. **The preflight informs; it never waives.** A missing gate is not made a
 named: the routes are to run the step that writes the input (`/qa-task`, `/review-pr`, the
 `/develop-bug` verify loop) or to record a `WAIVED` gate with `waiver.active: true` and a non-empty
 `waiver.approved_by`. It applies the rules Step 6 and Step 7 already apply, only earlier.
-`unverifiable` lines (the review decision or PR state on a host without `gh`) are reported and do not
-stop the run. When the PR is already merged and the document is a bug, the output also states the
+`unverifiable` lines (the review decision on Bitbucket, or a PR state the read could not reach) are
+reported and do not stop the run. When the PR is already merged and the document is a bug, the output also states the
 **post-merge route** that 6a follows.
 
 **Bug mode (`preconditions`):** run — the same block, `DOC_KIND` `bug`: no gate and no pr-review are
@@ -331,9 +346,21 @@ Before proceeding with manual DoD verification, check if QA reports and gate fil
    is silently re-used as though it were this run's.
 
    ```bash
-   # How many acceptance blocks does the body already contain?
-   PRIOR_DOD=$(grep -cE '^## Definition of Done.*(PASSED|✅)' "$DOC_FILE" 2>/dev/null || echo 0)
+   # INPUT, substituted into THIS block: {the document path argument}. A block is its own shell, so an
+   # unbound DOC_FILE reads empty, and an empty read here answered 0 whatever the document held (task.365).
+   DOC_FILE="{the document path argument}"
+   case "$DOC_FILE" in *'{'* | '') echo "HALT: DOC_FILE must be bound in this block (it is empty or still a placeholder)"; exit 1 ;; esac
+   [ -f "$DOC_FILE" ] && [ -r "$DOC_FILE" ] || { echo "HALT: cannot read $DOC_FILE"; exit 1; }
+   # How many acceptance blocks does the body already contain? `grep -c` prints 0 and exits 1 when
+   # there are none, so `|| echo 0` printed a second 0 and the value was two lines. Only a status
+   # above 1 is a read error, and it HALTs: `|| true` swallowed it and printed a count of 0.
+   PRIOR_DOD=$(grep -cE '^## Definition of Done.*(PASSED|✅)' "$DOC_FILE"); GREP_RC=$?
+   [ "$GREP_RC" -le 1 ] || { echo "HALT: could not read $DOC_FILE (grep status $GREP_RC)"; exit 1; }
+   echo "PRIOR_DOD=$PRIOR_DOD"
    ```
+
+   The block prints the number, because a variable does not outlive its block: carry the printed
+   value into the next paragraph.
 
    If `PRIOR_DOD` is greater than zero **and** the document's current `status:` is not `accepted`
    (i.e. it was reopened), then:
@@ -521,6 +548,27 @@ PR_JSON=$(bash .agents/skills/finalise/references/resolve-pr-number.sh --doc {st
 PR_NUMBER=$(printf '%s' "$PR_JSON" | jq -r '.pr // empty')
 PR_SOURCE=$(printf '%s' "$PR_JSON" | jq -r '.source // "none"')
 
+# The PR's state, base branch and review decision, read ONCE here on either forge and handed to the
+# AC agent (task 351) or, in bug mode, the fix-evidence agent (task 357); neither runs `gh`. The
+# review decision is a GitHub read; on Bitbucket, or when
+# a read fails, it stays `unknown`. An empty PR_BASE means the read failed.
+PR_STATE=unknown; PR_BASE=""; PR_REVIEW_DECISION=unknown
+if [ -n "$PR_NUMBER" ]; then
+  source .agents/skills/finalise/references/pr-read.sh || exit 1
+  if pr_read --pr "$PR_NUMBER"; then
+    PR_BASE="$PR_READ_BASE"
+    case "$PR_READ_STATE" in
+      OPEN | MERGED | CLOSED) PR_STATE="$PR_READ_STATE" ;;
+      DECLINED | SUPERSEDED) PR_STATE=CLOSED ;;
+    esac
+  fi
+  if [ "$PR_READ_VCS" = github ] && command -v gh >/dev/null 2>&1 \
+     && RD=$(gh pr view "$PR_NUMBER" --json reviewDecision -q '.reviewDecision // ""' 2>/dev/null); then
+    PR_REVIEW_DECISION="${RD:-null}"   # GitHub answers "" when no review is required
+  fi
+fi
+printf '**PR state:** %s (base %s, review %s)\n' "$PR_STATE" "${PR_BASE:-unread}" "$PR_REVIEW_DECISION"
+
 # Story type
 STORY_TYPE=$(grep '^type:' {story-file} | awk '{print $(2)}' | tr -d '"')
 [ -z "$STORY_TYPE" ] && STORY_TYPE="task"
@@ -539,9 +587,11 @@ printf '**PR diff:** %s\n' "$DIFF_LINE"
 
 **The diff comes from `references/finalise-diff.sh`, never from `gh pr diff` alone or the last
 commit.** It diffs the merge base of the PR's base branch against the PR's head commit, on either
-forge, and asks the forge only when that head is not in this checkout or adds nothing (a merged
-PR); GitHub only. It writes the patch to `$DIFF_FILE` — without bundled `skills/*/references/`
-copies on `source=merge-base`, with them on `source=forge` — and every changed path, the copies
+forge. When that head is not in this checkout or adds nothing (a merged PR), it reads the PR's
+merge commit on either forge — a true merge of the PR head, in this checkout — and only then asks
+the forge, GitHub only (task 351). It writes the patch to `$DIFF_FILE` — without bundled
+`skills/*/references/` copies on `source=merge-base` and `source=merge-commit`, with them on
+`source=forge` — and every changed path, the copies
 included, NUL-delimited to `$DIFF_FILE.names`. When no
 change can be read it prints `unresolved: <reason>` and leaves both files empty; it never falls back
 to `HEAD~1`, which on PR #937 handed the agents 1 file of 250. The line it printed is `DIFF_LINE`:
@@ -586,7 +636,7 @@ Read `reason` and act per state, in the main context — it holds the evidence t
 
 | State | Action before Step 3b |
 | :-- | :-- |
-| `ok` | **Confirm.** Open each file in `artifacts` and check the record is in it. `ok` means a committed place exists, not that the record is in it (task 257's criterion named the QA report, one was committed, and the record was missing from it). A record that is missing is written there and committed first. |
+| `ok` | **Confirm.** Open each file in `artifacts` and check the record is in it. `ok` means a committed place exists, not that the record is in it (task 257's criterion named the QA report, one was committed, and the record was missing from it). Pair each item the criterion names (each mutation, each record) with its line in the artifact; a grep for a range is not a pairing (obs #190). A record that is missing is written there and committed first. |
 | `implementation-report-only` | Write the record into the newest committed QA report (or the gate), commit it, then continue. The criterion is also an authoring defect: note it in the DoD. |
 | `location-uncommitted` | Commit the named artifact. |
 | `location-absent` | Write the record into the named artifact once it exists, and commit. If the artifact cannot exist yet, say so in the DoD. |
@@ -634,7 +684,7 @@ jq -r '"re-run at head: \(.reason)\(if .message then " — " + .message else "" 
 | `ran` | Append `run.md` from the out directory to the running summary under `## Step 1` **now** (agent 1 cites its lines; replace an earlier block on a re-run), and pass the absolute path of `run.json` as `<RERUN_AT_HEAD>`. The append is the one exception to "Do NOT write incrementally". A command that failed is data for the grading, never a HALT here. |
 | `none-named`, `not-configured` | Pass `none`. |
 | `dirty-tree` | **HALT.** Uncommitted code, a file the checkout leaves out (a sparse checkout), a listed command that wrote code, or a head that moved means a run would not be the head's; the message names which and when. Commit or discard it and re-run. |
-| `scan-broken`, `usage` | **HALT**: the document, or the `finalise.rerunAtHead` list, cannot be read; or the reader returns no criterion and a listed command stands under a criteria heading, or anywhere in the document when nothing says where its criteria are; or one stands on an unindented line of a criterion, or after a backtick that has no partner. The message says which. |
+| `scan-broken`, `usage` | **HALT**: the document, or the `finalise.rerunAtHead` list, cannot be read; or the reader returns no criterion and a listed command stands under a criteria heading, or anywhere in the document when nothing says where its criteria are; or one stands on an unindented line of a criterion, or after a backtick that has no partner; or one stands under an AC heading and no criterion the reader reads names it. The message says which. |
 | `failed` | **HALT**: the engine itself failed; the message says where. |
 
 **Bug mode (`rerun-at-head`):** skip — a bug report has no criteria list.
@@ -707,7 +757,7 @@ as off would drop an opted-in repository's changelog check with no line saying w
 
 | Agent                | Prompt file                                    | Key substitutions                                            |
 | -------------------- | ---------------------------------------------- | ------------------------------------------------------------ |
-| 1. AC traceability   | `references/finalise-dod-ac-prompt.md`         | `<STORY_FILE>`, `<PR_NUMBER>`, `<STORY_TYPE>`, `<DIFF_FILE>`, `<DIFF_LINE>` (Step 3a's `$DIFF_LINE`), `<RERUN_SCOPE>` (Step 3a's `$RERUN_SCOPE`), `<RERUN_AT_HEAD>` (Step 3a's `run.json` path, or `none`) |
+| 1. AC traceability   | `references/finalise-dod-ac-prompt.md`         | `<STORY_FILE>`, `<PR_NUMBER>`, `<PR_STATE>`, `<PR_BASE>`, `<PR_REVIEW_DECISION>` (Step 3a's `$PR_STATE`, `$PR_BASE`, `$PR_REVIEW_DECISION`), `<STORY_TYPE>`, `<DIFF_FILE>`, `<DIFF_LINE>` (Step 3a's `$DIFF_LINE`), `<RERUN_SCOPE>` (Step 3a's `$RERUN_SCOPE`), `<RERUN_AT_HEAD>` (Step 3a's `run.json` path, or `none`) |
 | 2. Security review   | `references/finalise-dod-security-prompt.md`   | `<STORY_FILE>`, `<STORY_TYPE>`, `<DOD_N>` (Step 0's `$DOD_N`) |
 | 3. Compliance review | `references/finalise-dod-compliance-prompt.md` | `<STORY_FILE>`                                               |
 | 4. Docs & changelog  | `references/finalise-dod-docs-prompt.md`       | `<STORY_FILE>`, `<PR_NUMBER>`, `<STORY_TYPE>`, `<DIFF_FILE>`, `<CHANGELOG_ENFORCE>` |
@@ -720,7 +770,7 @@ two engines, so QA and the DoD read one answer (task.248).
 
 **Bug mode (`ac-agent`):** skip — a bug report has no acceptance criteria, so agent 1's prompt has nothing to trace. Its slot is taken by the fix-evidence agent below; still four agents, still one message.
 
-**Bug mode (`fix-evidence`):** run — dispatch `references/finalise-dod-fix-evidence-prompt.md` as agent 1 with `<BUG_FILE>`, `<PR_NUMBER>`, `<DIFF_FILE>`, `<DIFF_LINE>` and `<IMPL_REPORT>` (the newest implementation report beside the bug in **either** shape the pipeline has written — `{bug-prefix}.implementation.*.md` or `{bug-prefix}.{name}.implementation.*.md`, the two prefixes `references/bug-doc.js` accepts (TASK-125-BUG-13) — or empty). It checks the five things a bug fix must show — the expected behaviour is implemented, a regression test asserts it *and runs per PR*, the test is recorded red without the fix, a new guard states its scope, bundled copies match their source — and returns `fix_evidence:` YAML in the same PASS/FAIL-with-citation contract as `ac_traceability:`. Capture it **as `AC_RESULT`** so Steps 3c–6 read one variable: `AC_OVERALL` is `fix_evidence.overall`, and the Step 6 column "All Acceptance Criteria Met?" reads "all fix-evidence checks PASS". `STORY_TYPE` is `bug` for the other three agents, which need no bug variant.
+**Bug mode (`fix-evidence`):** run — dispatch `references/finalise-dod-fix-evidence-prompt.md` as agent 1 with `<BUG_FILE>`, `<PR_NUMBER>`, `<PR_STATE>`, `<PR_REVIEW_DECISION>` (Step 3a's `$PR_STATE`, `$PR_REVIEW_DECISION`, as for the AC agent; task 357), `<DIFF_FILE>`, `<DIFF_LINE>` and `<IMPL_REPORT>` (the newest implementation report beside the bug in **either** shape the pipeline has written — `{bug-prefix}.implementation.*.md` or `{bug-prefix}.{name}.implementation.*.md`, the two prefixes `references/bug-doc.js` accepts (TASK-125-BUG-13) — or empty). It checks the five things a bug fix must show — the expected behaviour is implemented, a regression test asserts it *and runs per PR*, the test is recorded red without the fix, a new guard states its scope, bundled copies match their source — and returns `fix_evidence:` YAML in the same PASS/FAIL-with-citation contract as `ac_traceability:`. Capture it **as `AC_RESULT`** so Steps 3c–6 read one variable: `AC_OVERALL` is `fix_evidence.overall`, and the Step 6 column "All Acceptance Criteria Met?" reads "all fix-evidence checks PASS". `STORY_TYPE` is `bug` for the other three agents, which need no bug variant. Step 4 of the fix-evidence prompt runs `references/finalise-preconditions.js bug-iterations --file "<BUG_FILE>" --json` to verify deterministically that every `### Iteration <N>` (including re-entered and owner-granted cycles) carries `#### Investigation`/`#### Re-Investigation`, `#### Fix Implementation`, and `**Decision**:` lines.
 
 #### Step 3b.1: Run the security probe plan
 
@@ -1062,12 +1112,36 @@ After all 4 agents complete, parse each YAML result. Handle agent failures:
 - **`boundary: internal` forces `SEC_OVERALL = FAIL` unless its `internal_reason` holds**, whatever the
   agent's own `overall` says. It holds when it is present and not whitespace-only, **begins with the
   entry as `path#export`**, and that entry is **not** in the prompt's *Entries disqualified from
-  `internal`* table — matched on file basename plus export, so a full or bundled path to a listed file
-still matches; an entry a sink models is probed, never skipped. A reason that fails any of the
+  `internal`* table — matched when the path holds a listed file's name and the text after `#` holds its
+  export (letters and digits only), so any spelling of a listed entry matches; an entry a sink models
+  is probed, never skipped. A reason that fails any of the
   three is the self-report the zero-guard exists to refuse, and Step 6 decides on `SEC_OVERALL`, not on
   the rendered summary (task.131 QA cycles 1–2, TASK-131-BUG-2 and BUG-3). The agent should already
   have emitted the `internal boundary recorded without a reason` FAIL check; this override is what
-  holds when it did not.
+  holds when it did not. **Run the check, do not judge it by eye** — `internal-boundary.js` is the
+  one definition, shared with the QA read-back (task.374). Write the agent's `internal_reason`
+  verbatim to `.claude/state/internal-reason-{STEM}-{DOD_N}.txt` with the file tool (an empty file
+  when it is absent), then:
+
+  ```bash
+  # INPUTS, substituted into THIS block: STEM and DOD_N exactly as Step 0 bound them. The reason
+  # file carries both, so two work items finalised in one checkout never share it.
+  STEM="{story.{P}.{E}.{S} | task.{id}}"
+  DOD_N="{Step 0's DOD_N}"
+  case "$STEM$DOD_N" in *'{'*) echo "HALT: STEM and DOD_N must be substituted"; exit 2 ;; esac
+  [ -n "$STEM" ] && [ -n "$DOD_N" ] || { echo "HALT: STEM and DOD_N must be substituted"; exit 2; }
+  REASON_FILE=".claude/state/internal-reason-${STEM}-${DOD_N}.txt"
+  command node .agents/skills/finalise/references/internal-boundary.js check \
+    --reason-file "$REASON_FILE"
+  INTERNAL_RC=$?
+  # Removed once read: a skipped write must exit 2, never read an earlier run's reason.
+  rm -f "$REASON_FILE"
+  (exit "$INTERNAL_RC")
+  ```
+
+  Exit 0 → the reason holds. Exit 1 → `SEC_OVERALL = FAIL`, naming the printed problem. Any other
+  exit is **not** a pass: `SEC_OVERALL = FAIL` with "the internal reason could not be checked". Step 6
+  renders by this exit status, not by a second reading of the reason.
 - **Agent errors or returns unparseable output**: set that section's overall to `NEEDS_MANUAL_REVIEW`; mark section for manual verification in the DoD running summary; continue with remaining sections
 
 **Never abort due to a single agent failure.** One failed section = manual review for that section only.
@@ -1280,10 +1354,11 @@ agent; do not read it as a skip.
 {else if security_result.boundary == false:}
 _Probe mode did not fire — the deliverable is not a boundary._
 {else if security_result.boundary == "internal":}
-{if security_result.internal_reason is absent, whitespace-only, does not begin with a path#export entry, or names an entry the prompt disqualifies:}
+{if Step 3c's internal-boundary.js check did not exit 0:}
 ❌ **Internal artefact recorded without a valid reason.** `boundary: internal` names no entry, no
 reason no sink fits, or an entry a sink already models — a FAIL (Step 3c forced `SEC_OVERALL` to FAIL):
-the reason is the whole of the decision.
+the reason is the whole of the decision. {when the check exited other than 1: say instead that the
+reason could not be checked, and quote the check's printed line.}
 {else:}
 ⚠️ **Internal artefact — not probeable by the engine**: {security_result.internal_reason}. A recorded
 decision, not the zero-guard: no corpus sink models this input.
@@ -1629,9 +1704,10 @@ Bash tool's `run_in_background`), never in the foreground and never under `timeo
 last line, `CI_ROLLUP=… CI_TREE_EQ=…`, on the completion notification. The check's own output goes
 to `.claude/state/ci-tree-eq.log`, so the notification stays readable. The cheaper alternative is
 to re-sample the head's rollup once more first and run the block only if it is still
-`PENDING`/`NONE`. A killed engine now takes the check's whole process group with it, so a
-foreground call no longer leaves the suite running beside the real gate (obs #94) — but it still
-loses the answer, which is why the block is the background form. **The block marks and clears its
+`PENDING`/`NONE`. An engine ended by `SIGTERM` or `SIGINT` stops the check before it exits, so a
+foreground call ended that way no longer leaves the suite running beside the real gate (obs #94);
+one ended by `SIGKILL` cannot. Either way the answer is lost, which is why the block is the
+background form. **The block marks and clears its
 own wait** (`set-waiting-on.sh "step-6 tree-equivalence check"`), as the probe-plan block does, so
 inside a `/develop-*` pipeline the yielded turn is not re-prompted as a stall; standalone there is
 no lock and both calls are silent no-ops:
@@ -1710,6 +1786,49 @@ in the DoD running summary: `CI re-run: attempt 1 FAILURE on {failing job}, {tes
 {green-head12}..{head12} is docs-only; attempt 2 {rollup} @ {sha12}`. A second red is the FAILURE row with no
 further re-run: the engine answers `already-rerun` from then on. A green second attempt is recorded as `CI
 reading 1: SUCCESS after one re-run (see the CI re-run line)`, never as plain `SUCCESS`.
+
+**Then log the red that the re-run cleared.** A test that fails and passes on the same commit is flaky or
+load-sensitive; with no record, the next run meets it as if new (task.384, obs #223). Run this block only
+after a green second attempt, and copy each line it prints into the DoD running summary. No outcome of it
+blocks acceptance.
+
+```bash
+# Step 6, log a red that one re-run cleared. INPUTS, substituted into THIS block: {failed-files} (the same
+# list the eligibility block took), {run-id} and {sha12}.
+OBS_JS=.agents/skills/finalise/references/observation-log.js
+OBS_OK=1
+source .agents/skills/finalise/references/resolve-observation-workspace.sh || OBS_OK=0
+while IFS= read -r f <&3; do
+  [ -n "$f" ] || continue
+  if [ "$OBS_OK" != 1 ]; then echo "observation not logged: no observation workspace ($f)"; continue; fi
+  # One entry per file: an open or parked one whose title names it is the record already.
+  SEEN=$(command node "$OBS_JS" scan --json | command node -e '
+    const s = JSON.parse(require("fs").readFileSync(0, "utf8"));
+    if (s.reason !== "ok" && s.reason !== "empty") { process.stdout.write("!" + s.reason); process.exit(0); }
+    const hit = (s.entries || []).find((e) => (e.status === "open" || e.status === "parked")
+      && (" " + e.title + " ").includes(" " + process.argv[1] + " "));
+    process.stdout.write(hit ? "#" + hit.id : "");' -- "$f") || SEEN='!scan-failed'
+  case "$SEEN" in
+    '#'*) echo "observation not logged: $SEEN already names $f"; continue ;;
+    '!'*) echo "observation not logged: ${SEEN#?} ($f)"; continue ;;
+  esac
+  BODY=$(mktemp)
+  printf '## Issue\n\n`%s` failed in CI run %s at %s and passed on one re-run of the same commit. The delta from the last green head was documentation only, so this change did not cause it.\n\n## Improvement\n\nMake the test independent of timing and host load, or mark it with loadSensitive() and list it in traps.md.\n\n## Principle\n\nA red that a re-run clears is recorded, or it is met again as if new.\n' \
+    "$f" "{run-id}" "{sha12}" >"$BODY"
+  WRITE=(write --title "CI red cleared by one re-run: $f" --skill finalise --siblings-checked none --body-file "$BODY" --json)
+  OUT=$(command node "$OBS_JS" "${WRITE[@]}")
+  # No open entry names this file (checked above), so a title that only resembles another file's is not a duplicate.
+  IDS=$(printf '%s' "$OUT" | jq -r 'select(.reason == "possible-duplicate") | [.candidates[].id] | join(",")' 2>/dev/null)
+  [ -z "$IDS" ] || OUT=$(command node "$OBS_JS" "${WRITE[@]}" --not-duplicate-of "$IDS")
+  rm -f "$BODY"
+  [ -n "$OUT" ] || OUT='{}'
+  printf '%s' "$OUT" | jq -r --arg f "$f" 'if .reason == "ok" then "observation logged: #\(.id) (\($f))"
+    else "observation not logged: \(.reason // "no answer") (\($f))" end' 2>/dev/null \
+    || echo "observation not logged: no answer ($f)"
+done 3<<'FAILED_FILES_END'
+{failed-files}
+FAILED_FILES_END
+```
 
 | `CI_ROLLUP` | Decision                                                                                                                                                                                                                                                                                                |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2020,9 +2139,18 @@ If all DoD criteria are met, finalize the running summary, update the story/task
    `## Status History` row, written through the engine that exists for exactly this purpose:
 
    ```bash
-   node references/status-history.js --file "$DOC_FILE" \
-     --date "$(date -u +%Y-%m-%d)" --status "{the bug's current status, unchanged}" \
-     --changed-by finalise --notes "DoD verified — {bug-prefix}.dod.{N}.{name}.md"
+   # INPUTS, substituted into THIS block: the bug report path, the bug's current status and the DoD
+   # file's name. A block is its own shell, so an unbound DOC_FILE reads empty and the engine exits 2
+   # (`--file is required`); an unsubstituted status or note would be written as a literal row (task.365).
+   DOC_FILE="{the bug report path}"
+   BUG_STATUS="{the bug's current status, unchanged — as bug-doc.js reports it}"
+   DOD_NAME="{the DoD file name: {bug-prefix}.dod.{N}.{name}.md}"
+   case "$DOC_FILE|$BUG_STATUS|$DOD_NAME" in
+     *'{'* | '|'* | *'||'* | *'|') echo "HALT: DOC_FILE, BUG_STATUS and DOD_NAME must be bound in this block"; exit 1 ;;
+   esac
+   node .agents/skills/finalise/references/status-history.js --file "$DOC_FILE" \
+     --date "$(date -u +%Y-%m-%d)" --status "$BUG_STATUS" \
+     --changed-by finalise --notes "DoD verified — $DOD_NAME"
    ```
 
    The `--status` is the bug's **current** status, read back from `bug-doc.js` — this row records
@@ -2038,8 +2166,13 @@ If all DoD criteria are met, finalize the running summary, update the story/task
    to disagree by construction, which is a stronger guarantee than detecting a disagreement later.
 
    ```bash
+   # --- 7.4 task registry tick (task 360) ---
+   # INPUT, substituted into THIS block: {document-path}, the work item document.
+   DOC_PATH="{document-path}"
+   case "$DOC_PATH" in *'{'*|'') echo "HALT: DOC_PATH must be substituted into this block (it is empty or still a placeholder)"; exit 1 ;; esac
    node .agents/skills/finalise/references/registry-tick.js \
-     --file "{document-path}" --stage --json
+     --file "$DOC_PATH" --stage --json \
+     || { echo "HALT: registry-tick.js exited non-zero, so nothing was decided — its stderr says why"; exit 1; }
    ```
 
    `--stage` puts **this task's row** in the index and nothing else from the registry. The registry
@@ -2069,6 +2202,7 @@ If all DoD criteria are met, finalize the running summary, update the story/task
    | `row-malformed` | The registry has a row for this task, but the parser rejected its shape — `parserReason` and `line` say why and where | **Log it and tick by hand.** Fix the row's shape so the next tick works |
    | `ambiguous-row` | The Status column could not be identified | **Log it and tick by hand** |
    | `engine-unavailable` | The registry parser could not be located | **Log it and tick by hand** |
+   | the call exits non-zero, or prints no `reason` | Not an outcome: the call was malformed, or the engine crashed, for example on a registry it could not read | **HALT.** The block HALTs itself on a non-zero exit; on a missing `reason`, HALT yourself. Fix what stderr names and run the block again |
 
    **The `staged` / `stageReason` fields** report the index write. `staged` / `already-staged` need
    nothing. Any other `stageReason` (`row-not-in-index`, `not-tracked`, `unmerged`, `not-a-repo`;
@@ -2090,8 +2224,9 @@ If all DoD criteria are met, finalize the running summary, update the story/task
    | `no-column` | No header cell matches `iconColumn` (or, for `""`, no empty header cell beside Status) | **Log it and fix the icon by hand** |
    | `ambiguous` | More than one header cell matches — nothing is guessed | **Log it and fix the icon by hand.** Name the column with `iconColumn` |
 
-   **Every outcome exits 0 — never block acceptance on it.** The work is finished by the time this
-   runs, and refusing to finalise a complete task because its index line could not be found trades a
+   **Every `reason` exits 0 — never block acceptance on one.** A non-zero exit is not an outcome: it
+   has its own row above, and the block HALTs. The work is finished by the time this runs, and
+   refusing to finalise a complete task because its index line could not be found trades a
    cosmetic defect for a stuck pipeline. The loud backstop is
    `evals/shared/tests/task-registry-drift.test.mjs`, which fails CI whenever a row and its document
    disagree, so a no-op here is caught there.
@@ -2101,9 +2236,56 @@ If all DoD criteria are met, finalize the running summary, update the story/task
    why this is stated rather than left implied. The CLI takes no mode flag, and a test pins its whole
    argument surface so one cannot be added without that decision being made deliberately.
 
-   **Bug mode (`registry-tick`):** run — call it exactly as above, unconditionally. It reads the
-   document's own kind and answers `not-a-task` without touching any registry; the bug registry (or
-   the parent story/task's Bug Reports table) is written by develop-bug Part B3, not here.
+   **Then stage a general bug's registry row** (task 359) — also unconditionally, for every kind:
+
+   ```bash
+   # --- 7.4 bug registry stage (task 359) ---
+   # Called unconditionally, like the tick above: the engine reads the document's own kind. For a
+   # general bug (bug.{N}.…) it copies the status the file ALREADY has into its row of
+   # docs/bugs/bug-registry.md and stages that one row, so 6a's commit carries the report and its
+   # row together. It never decides a status: develop-bug Step 7 Part B still writes `closed`.
+   # A story, task, or story/task bug answers not-a-general-bug and writes nothing.
+   # INPUT, substituted into THIS block: {document-path}, the work item document.
+   DOC_PATH="{document-path}"
+   case "$DOC_PATH" in *'{'*|'') echo "HALT: DOC_PATH must be substituted into this block (it is empty or still a placeholder)"; exit 1 ;; esac
+   node .agents/skills/finalise/references/registry-tick.js --bug-status --stage \
+     --file "$DOC_PATH" --json \
+     || { echo "HALT: registry-tick.js exited non-zero, so nothing was decided — its stderr says why"; exit 1; }
+   ```
+
+   A general bug's status lives twice: in the file and in its registry row.
+   `bug-registry-drift.test.mjs` fails any commit where the two disagree. develop-bug and `/qa-fix`
+   mirror the row into the working tree at every status write, but nothing committed the row with
+   the report. Bug 26's acceptance commit shipped the report at `ready-for-qa` and the row at
+   `reopened`, and CI reading 2 went red (obs #240). Every `reason` exits 0 and none blocks
+   acceptance, so read `reason` first, then `stageReason`. A non-zero exit is not an outcome; it is
+   the last row:
+
+   | `reason` | Means | Do this |
+   | --- | --- | --- |
+   | `not-a-general-bug` | a story, task, or story/task bug; no registry row | nothing (`stageReason` is `not-attempted`) |
+   | `no-registry` | this project keeps no bug registry | nothing |
+   | `mirrored`, `already` | a general bug's row now matches its file | nothing when `stageReason` is `staged` or `already-staged`; any other `stageReason` is the **unstaged row** case below |
+   | `not-a-lifecycle-status` | the bug file's status is outside the bug lifecycle. The engine's message ends "Fix the file's status": that advice is for the bug's status owner (develop-bug), not for finalise | the **unstaged row** case; never edit the status (finalise does not own a bug's status) |
+   | `row-malformed`, `ambiguous-row` | the row exists but its shape defeated the parser | repair that row's shape in the working tree, then run the call again; a `staged` answer means 6a carries it, any other is the **unstaged row** case |
+   | `no-row`, `engine-unavailable` | no row to mirror, or no parser to read it | the **unstaged row** case |
+   | the call exits non-zero, or prints no `reason` | not an outcome: the call was malformed, or the engine crashed, for example on a registry it could not read | **HALT.** The block HALTs itself on a non-zero exit; on a missing `reason`, HALT yourself. Fix what stderr names and run the block again |
+
+   **The unstaged row.** Log `reason` and `stageReason` verbatim in the DoD file's Step 5. The
+   acceptance commit then ships without the row, and `bug-registry-drift` reports it, which is the
+   backstop. Leave the registry out of the index. **Never `git add` the bug registry here**, not even
+   after a hand edit: the whole-file add sweeps a parallel session's uncommitted row and counter into
+   this commit (obs #127), and 6a would report it as `; registry mirrored`. The engine stages only a
+   row the index already has (`row-not-in-index` otherwise), so a row added by hand is committed by
+   whoever owns the registry, separately (task 359 QA cycle 2).
+
+   `not-attempted` is harmless only beside `not-a-general-bug` and `no-registry`. Beside any other
+   `reason` it means the report is about to ship without its row, which the log above records.
+
+   **Bug mode (`registry-tick`):** run — both calls above, exactly as written and unconditionally.
+   The tick answers `not-a-task` and touches no registry. The `--bug-status --stage` call stages a
+   general bug's row at the status the file already has. develop-bug Part B still owns the `closed`
+   write and the parent story/task's Bug Reports table.
 
 4. **Add DoD Verification Section to Document Body:**
    - Add a "## Definition of Done - PASSED ✅" section to the document
@@ -2244,9 +2426,10 @@ standalone.
      [ -n "$SEC_PATH" ] && ADD_PATHS+=("$SEC_PATH")
    done < <(find "{document-directory}" -maxdepth 1 -name "${STEM}.dod.${DOD_NUM}.security.*" 2>/dev/null | sort)
    # --- acceptance artefacts resolved (the executed test slices to here) ---
-   # The task registry is NOT added here. Step 7.4's `registry-tick.js --stage` already put this
-   # task's row in the index, so a parallel session's uncommitted row or counter bump in the same
-   # file stays out of this commit (obs #127, task 245). A whole-file add would sweep it in.
+   # No registry is added here. Step 7.4's `registry-tick.js --stage` already put this task's row
+   # in the index (and, for a general bug, `--bug-status --stage` its bug-registry row), so a
+   # parallel session's uncommitted row or counter bump in the same file stays out of this commit
+   # (obs #127, task 245, task 359). A whole-file add would sweep it in.
    # Read the add's exit code. A failed add — bash: "pathspec did not match" (128) — leaves the
    # index clean, and the idempotency guard below would then read that as "already committed"
    # and push nothing (task.115 5c pass 2, CR-1). The DoD path above is already resolved and
@@ -2275,33 +2458,49 @@ standalone.
    # turned that refusal into a PASS gate over an unpushed working tree. Read the exit code.
    # The suffix is keyed on the registry being STAGED, not on the file existing — a story run in
    # a repo that keeps a task registry would otherwise claim a tick it did not make.
-   REG_SUFFIX=$(git diff --cached --quiet -- docs/tasks/task-registry.md 2>/dev/null || echo '; registry ticked')
+   # A GENERAL bug's staged bug-registry row is 7.4's mirror (task 359): it says so, and it is not
+   # 5c's. Only a --bug run of a `bug.{N}` stem: there 7.4 stages the row. A bug report without
+   # `--bug` stops at the Document-kind block (task 360); the DOC_KIND check below remains for this
+   # block run by hand with a stale kind. On a story, task or story/task-bug stem 7.4 stages no bug
+   # row at all. A staged bug registry on any of those runs is something else's and must read as
+   # carried, never as a mirror.
+   BUG_REG=""
+   if [ "$DOC_KIND" = "bug" ]; then
+     case "$STEM" in
+       bug.*[!0-9]*|bug.) ;;
+       bug.[0-9]*) BUG_REG=docs/bugs/bug-registry.md ;;
+     esac
+   fi
+   REG_SUFFIX=""
+   git diff --cached --quiet -- docs/tasks/task-registry.md 2>/dev/null || REG_SUFFIX='; registry ticked'
+   [ -z "$BUG_REG" ] || git diff --cached --quiet -- "$BUG_REG" 2>/dev/null || REG_SUFFIX="${REG_SUFFIX:-; registry mirrored}"
    # Anything staged beyond the acceptance artefacts and the registry is 5c's carried set (or, in a
    # standalone run, whatever the operator staged by hand — the suffix then says so truthfully).
    # git spells the artefacts' names on both sides: a pathspec diff over ADD_PATHS normalises an
    # absolute, `./`-prefixed or doubled-slash path to the name the full list prints, where a string
    # comparison read every artefact as carried (task.173 QA-1, CR-4).
-   EXPECTED=$(git -c core.quotePath=false diff --cached --name-only -- "${ADD_PATHS[@]}" docs/tasks/task-registry.md ${AC_RECORD:+"$AC_RECORD"})
+   EXPECTED=$(git -c core.quotePath=false diff --cached --name-only -- "${ADD_PATHS[@]}" docs/tasks/task-registry.md ${BUG_REG:+"$BUG_REG"} ${AC_RECORD:+"$AC_RECORD"})
    CARRIED=$(git -c core.quotePath=false diff --cached --name-only \
      | grep -vxF -f <(printf '%s\n' "$EXPECTED") || true)
    CARRY_SUFFIX=""
    [ -n "$CARRIED" ] && CARRY_SUFFIX='; 5c review carried'
-   # Post-merge bug route (task 272, obs #38). A bug finalised AFTER its PR merged is checked out on
-   # the base branch, which is the one place the acceptance commit must not go. It goes on a
-   # docs-only branch off that base, and the base is never pushed to. A story or task finalises
-   # before its merge, on its own branch, so only a bug takes this route. A re-run is already on
-   # the docs branch, so the switch below does not fire a second time.
+   # Post-merge route (task 272, obs #38; every kind since task 357). A work item finalised AFTER
+   # its PR merged may be checked out on the base branch, which is the one place the acceptance
+   # commit must not go. It goes on a docs-only branch off that base, and the base is never pushed
+   # to. Bugs took this route first; a story or task whose merged PR the resolver now confirms
+   # (task 357) takes it too, whatever its kind. A re-run is already on the docs branch, so the
+   # switch below does not fire a second time.
    POST_MERGE_BRANCH=""
-   if [ "$DOC_KIND" = "bug" ]; then
-     case "$BRANCH" in
-       develop|main|master)
-         POST_MERGE_BRANCH="docs/${STEM}-dod"
-         BASE_OF_DOCS="$BRANCH"
-         git checkout -b "$POST_MERGE_BRANCH" \
-           || { echo "HALT: cannot create $POST_MERGE_BRANCH off $BASE_OF_DOCS — the post-merge route never commits to the base branch"; exit 1; }
-         BRANCH="$POST_MERGE_BRANCH" ;;
-     esac
-   fi
+   RERUN_CMD="/finalise"
+   [ "$DOC_KIND" = "bug" ] && RERUN_CMD="/finalise --bug"
+   case "$BRANCH" in
+     develop|main|master)
+       POST_MERGE_BRANCH="docs/${STEM}-dod"
+       BASE_OF_DOCS="$BRANCH"
+       git checkout -b "$POST_MERGE_BRANCH" \
+         || { echo "HALT: cannot create $POST_MERGE_BRANCH off $BASE_OF_DOCS — the post-merge route never commits to the base branch"; exit 1; }
+       BRANCH="$POST_MERGE_BRANCH" ;;
+   esac
    # Idempotent on re-run: when the artefacts are already committed there is nothing staged, and
    # `git commit` would exit 1 for "nothing to commit" — indistinguishable from a hook rejection.
    # Skip the COMMIT in that case (never the push, and never `--allow-empty`).
@@ -2328,7 +2527,7 @@ standalone.
    # opening a PR is an outward-facing step the operator takes (or /create-pr does), and the re-run
    # picks up from this commit.
    if [ -n "$POST_MERGE_BRANCH" ]; then
-     echo "HALT: post-merge-docs-pr — the acceptance commit is pushed to $POST_MERGE_BRANCH (docs-only, off $BASE_OF_DOCS); $BASE_OF_DOCS was not pushed to. Open a PR for it (/create-pr --base $BASE_OF_DOCS), then re-run /finalise --bug on this branch: 6a skips the commit it already made and the branch rung resolves that PR"
+     echo "HALT: post-merge-docs-pr — the acceptance commit is pushed to $POST_MERGE_BRANCH (docs-only, off $BASE_OF_DOCS); $BASE_OF_DOCS was not pushed to. Open a PR for it (/create-pr --base $BASE_OF_DOCS), then re-run $RERUN_CMD on this branch: 6a skips the commit it already made and the branch rung resolves that PR"
      exit 1
    fi
    ```
@@ -2337,18 +2536,26 @@ standalone.
    the block): `STEM` is the bug prefix (`bug.13`, `story.1.7.4.bug.4`, `task.67.bug.3`), the
    `git add` names **the bug report** (it carries the Status History row from 7.3) and **the DoD
    file** only — no `sprint-review-summary.md` — and the commit message is
-   `docs(${STEM}): DoD verified — finalise --bug`. The registry check is a no-op because the tick
-   answered `not-a-task`. Nothing here is an instruction to edit the block: it ran verbatim in
+   `docs(${STEM}): DoD verified — finalise --bug`. 6a adds no registry file. For a general bug, 7.4's
+   `--bug-status --stage` call has staged its bug-registry row when it answered `staged` or
+   `already-staged`, so the commit carries the report and its row together; any other answer is the
+   7.4 **unstaged row** case, and the commit ships without the row. When the staged registry
+   differs from HEAD (not on a re-run whose row is already committed), the subject ends
+   `; registry mirrored`, never
+   `; 5c review carried` (task 359). Nothing here is an instruction to edit the block: it ran verbatim in
    task mode only until TASK-125-BUG-16 moved the bug list from this note into the block.
 
-   **Post-merge bug route (task 272).** When a bug is finalised after its PR merged, the checkout
-   is the base branch. The block then commits to a docs-only branch `docs/${STEM}-dod` cut from that
-   base, pushes it, never pushes the base, and stops with `HALT: post-merge-docs-pr` naming the next
-   step: open a PR for the docs branch (`/create-pr --base <base>`) and re-run `/finalise --bug`
-   there. The re-run is already on a non-base branch, skips the commit it already made, and the
-   resolver's branch rung finds the docs PR. The base is `develop`, `main` or `master`; a project with
-   another trunk name finalises its bug on a non-base branch, which commits where it stands. A story
-   or task never takes this route.
+   **Post-merge route (task 272; every kind since task 357).** When a work item is finalised after
+   its PR merged, the checkout may be the base branch. The block then commits to a docs-only branch
+   `docs/${STEM}-dod` cut from that base, pushes it, never pushes the base, and stops with
+   `HALT: post-merge-docs-pr` naming the next step: open a PR for the docs branch
+   (`/create-pr --base <base>`) and re-run `/finalise` (`/finalise --bug` for a bug) there. The
+   re-run is already on a non-base branch, skips the commit it already made, and the resolver's
+   branch rung finds the docs PR. The base is `develop`, `main` or `master`; a project with another
+   trunk name finalises on a non-base branch, which commits where it stands. Bugs took this route
+   first. A story or task takes it too since task 357, once the resolver's body rung can confirm
+   its merged PR from the base branch: committing `status: accepted` straight to the base was never
+   a supported route.
 
    The `git diff --cached --quiet` guard is in the block, not beside it: the first version said
    "skip the commit when clean" in prose two lines below an unconditional `git commit`, and the prose
@@ -2428,9 +2635,37 @@ standalone.
    : "${CI_HEAD_2:?HALT: bind CI_HEAD_2 from 6a (the commit just pushed) — never git rev-parse HEAD here}" "${PR_NUMBER:?HALT: bind PR_NUMBER from Step 3a}"
 
    # Confirm the PR head IS the commit just pushed — never gate one commit and read another.
-   PR_HEAD=$(gh pr view "$PR_NUMBER" --json headRefOid -q '.headRefOid' 2>/dev/null)   # Bitbucket: .source.commit.hash
-   [ "${PR_HEAD:0:12}" = "${CI_HEAD_2:0:12}" ] \
-     || { echo "HALT: PR head ${PR_HEAD:0:12} ≠ pushed acceptance head ${CI_HEAD_2:0:12}"; exit 1; }
+   # Read through pr-read.sh on either forge (task 351): `gh` cannot address a Bitbucket PR. Its head
+   # may be 12 characters there, so the comparison is by that prefix. A failed read leaves PR_HEAD
+   # empty, and the comparison HALTs on it.
+   source .agents/skills/finalise/references/pr-read.sh || exit 1
+   PR_HEAD="" PR_STATE_6C="" MERGE_SHA=""
+   pr_read --pr "$PR_NUMBER" && { PR_HEAD="$PR_READ_HEAD"; PR_STATE_6C="$PR_READ_STATE"; }
+   if [ "$PR_STATE_6C" = "MERGED" ]; then
+     # Merged arm (task 357, owner decision: option b). A merged PR's head no longer follows the
+     # branch, so it is compared with nothing. Reading 2 is CI on the PR's MERGE COMMIT, and the
+     # record says the acceptance commit itself was not gated. The hash may be 12 characters
+     # (Bitbucket); it must resolve in this clone, or there is no commit to name. Floor 0 and no
+     # docs-only engine: the poll's --commit mode enforces both.
+     # PR_READ_MERGE_COMMIT is bound by pr_read above (sourced pr-read.sh); empty when the forge gave none.
+     MERGE_REF="$PR_READ_MERGE_COMMIT"
+     # The hash form first: rev-parse also resolves `HEAD` or a branch name (task 357, T357-QA-1).
+     [ -z "$MERGE_REF" ] || pr_read_merge_commit_ok "$MERGE_REF" \
+       || { echo "HALT: PR #$PR_NUMBER is MERGED but its merge commit '$MERGE_REF' is not a commit hash — refusing to read CI on it"; exit 1; }
+     [ -n "$MERGE_REF" ] && MERGE_SHA=$(git rev-parse --verify --quiet "$MERGE_REF^{commit}" 2>/dev/null)
+     [ -n "$MERGE_REF" ] || MERGE_REF="none given"
+     [ -n "$MERGE_SHA" ] \
+       || { echo "HALT: PR #$PR_NUMBER is MERGED but its merge commit '$MERGE_REF' does not resolve in this clone — git fetch origin, then re-run 6c"; exit 1; }
+     POLL_HEAD="$MERGE_SHA"
+     POLL_ARGS=(0 --commit "$MERGE_SHA")
+     echo "PR #$PR_NUMBER is MERGED: CI reading 2 reads its merge commit ${MERGE_SHA:0:12}; the acceptance commit ${CI_HEAD_2:0:12} itself is not gated"
+   else
+     [ -n "$PR_HEAD" ] && [ "${PR_HEAD:0:12}" = "${CI_HEAD_2:0:12}" ] \
+       || { echo "HALT: PR head ${PR_HEAD:0:12} ≠ pushed acceptance head ${CI_HEAD_2:0:12}"; exit 1; }
+     # CI_CHECKS_1 is the check count reading 1 was green over (Step 6 records it beside CI_ROLLUP).
+     POLL_HEAD="$CI_HEAD_2"
+     POLL_ARGS=("${CI_CHECKS_1:-0}" .agents/skills/finalise/references/ci-tree-equivalence.js)
+   fi
 
    # Bounded poll, run in the BACKGROUND and read from a result file on a later turn. A push
    # supersedes the previous run, so the first samples are legitimately NONE / CANCELLED /
@@ -2454,18 +2689,22 @@ standalone.
    [ -f "$POLL" ] || { echo "HALT: $POLL is missing — re-run the bundler (npm run bundle)"; exit 1; }
    RESULT=.claude/state/finalise-ci-result.txt
    PIDFILE=.claude/state/finalise-ci-poll.pid
-   rm -f "$RESULT" "$PIDFILE" .claude/state/finalise-ci-head-2.txt
+   rm -f "$RESULT" "$PIDFILE" .claude/state/finalise-ci-head-2.txt .claude/state/finalise-ci-merged.txt
    # The head file is cleared with the result and pid files, so a run that aborts before the writer
    # below leaves none: the later turn then HALTs "not recorded" instead of reading a previous run's
    # head (task.309).
-   # Record the acceptance head this poll runs on, for the later turn that reads $RESULT. A later
-   # turn is a fresh shell, and local HEAD is not a safe source for it: a PreCompact pause during
-   # the wait commits the report and holds the push (task.308), which leaves local HEAD one commit
-   # ahead of the PR head the poll samples.
+   # Record the head this poll runs on, for the later turn that reads $RESULT: the acceptance head,
+   # or on a merged PR its merge commit. A later turn is a fresh shell, and local HEAD is not a safe
+   # source for it: a PreCompact pause during the wait commits the report and holds the push
+   # (task.308), which leaves local HEAD one commit ahead of the PR head the poll samples.
    printf '%s\n' "$CI_HEAD_2" > .claude/state/finalise-ci-head-2.txt
-   # CI_CHECKS_1 is the check count reading 1 was green over (Step 6 records it beside CI_ROLLUP).
-   nohup bash "$POLL" "$PR_NUMBER" "$CI_HEAD_2" "${FINALISE_CI_MAX_WAIT:-1500}" "$RESULT" "${CI_CHECKS_1:-0}" \
-     .agents/skills/finalise/references/ci-tree-equivalence.js \
+   # On a merged PR (task 357) the poll runs on the merge commit, so that is the head recorded, and
+   # the later turn also needs the PR and the ungated acceptance commit, to say so.
+   if [ -n "$MERGE_SHA" ]; then
+     printf '%s\n' "$POLL_HEAD" > .claude/state/finalise-ci-head-2.txt
+     printf '%s %s\n' "$PR_NUMBER" "$CI_HEAD_2" > .claude/state/finalise-ci-merged.txt
+   fi
+   nohup bash "$POLL" "$PR_NUMBER" "$POLL_HEAD" "${FINALISE_CI_MAX_WAIT:-1500}" "$RESULT" "${POLL_ARGS[@]}" \
      > .claude/state/finalise-ci-poll.log 2>&1 &
    echo $! > "$PIDFILE"
    echo "CI poll backgrounded (pid $(cat "$PIDFILE")) — read $RESULT on a later turn; absent means still polling"
@@ -2488,6 +2727,16 @@ standalone.
    CI_HEAD_2=${CI_HEAD_2:-$(cat .claude/state/finalise-ci-head-2.txt 2>/dev/null)}
    [ -n "$CI_HEAD_2" ] \
      || { echo "HALT: the acceptance head this poll was started on is not recorded (.claude/state/finalise-ci-head-2.txt) — re-run 6c"; exit 1; }
+   # Merged arm (task 357): the poll ran on the PR's merge commit, which the head file holds, so
+   # that file decides whatever CI_HEAD_2 this shell still carries. CI_MERGED_PR and
+   # CI_ACCEPT_HEAD say whose merge commit it is, and which acceptance commit went ungated.
+   CI_MERGED_PR="" CI_ACCEPT_HEAD=""
+   if [ -s .claude/state/finalise-ci-merged.txt ]; then
+     read -r CI_MERGED_PR CI_ACCEPT_HEAD < .claude/state/finalise-ci-merged.txt
+     CI_HEAD_2=$(cat .claude/state/finalise-ci-head-2.txt 2>/dev/null)
+     [ -n "$CI_HEAD_2" ] \
+       || { echo "HALT: the merge commit this poll was started on is not recorded (.claude/state/finalise-ci-head-2.txt) — re-run 6c"; exit 1; }
+   fi
    if [ ! -f "$RESULT" ]; then
      # No result yet. "Still polling" is only true while the poll is alive — a dead poll with no
      # result (killed, never started, log will say) must HALT, not report progress forever.
@@ -2503,6 +2752,9 @@ standalone.
      CI_TREE_EQ_2=${CI_TREE_EQ_FIELD#TREE_EQ=}
      # The wait is over — clear the mark before anything below can HALT (task.124).
      bash .agents/skills/finalise/references/set-waiting-on.sh --clear
+     # Why the docs-only check did not pass, when the poll latched it (task.387): the poll writes
+     # that to its log, which nothing else reads on a clean turn.
+     grep '^ci-tree-equivalence: ' .claude/state/finalise-ci-poll.log 2>/dev/null || true
      # CI_HEAD_READ is the head the poll SAMPLED from the PR, so this catches a push that landed
      # mid-poll ("unknown" when the poll could not read it — a HALT, not a pass).
      [ "${CI_HEAD_READ:0:12}" = "${CI_HEAD_2:0:12}" ] \
@@ -2510,9 +2762,25 @@ standalone.
      # Record what the reading was green OVER — a SUCCESS across 3 checks on a repo whose previous
      # head decided 9 is a partial rollup, and the poll's stop condition refuses it; say so here
      # too, so a reader of the log can see the count without re-deriving it.
-     echo "CI reading 2: $CI_ROLLUP_2${CI_TREE_EQ_2:+ (tree-equivalent to $CI_TREE_EQ_2)} @ ${CI_HEAD_2:0:12} over $CI_CHECKS_2 checks after $WAITED"
+     if [ -z "$CI_MERGED_PR" ]; then
+       echo "CI reading 2: $CI_ROLLUP_2${CI_TREE_EQ_2:+ (tree-equivalent to $CI_TREE_EQ_2)} @ ${CI_HEAD_2:0:12} over $CI_CHECKS_2 checks after $WAITED"
+     else
+       echo "CI reading 2: $CI_ROLLUP_2 @ ${CI_HEAD_2:0:12} (merge commit of PR #$CI_MERGED_PR; the acceptance commit ${CI_ACCEPT_HEAD:0:12} itself was not gated) over $CI_CHECKS_2 checks after $WAITED"
+     fi
    fi
    ```
+
+   **Merged PR (task 357).** When the PR read in the first block says `MERGED`, the head check
+   compares nothing: a merged PR's head no longer follows its branch. The block resolves the PR's
+   merge commit (`MERGE_SHA`, HALT when it does not resolve in this clone) and runs the poll with
+   `--commit "$MERGE_SHA"`, which reads **that commit's** CI: GitHub through `gh api graphql` (the
+   commit's own `statusCheckRollup`; `gh pr view`'s is the PR head's), Bitbucket through
+   `/commit/<sha>/statuses` for the PR's destination. The floor is 0 and the docs-only rule is off.
+   The table below applies unchanged: `NONE` (no CI on the merge commit) and every other non-`SUCCESS`
+   HALT. Record `CI reading 2: {state} @ {MERGE_SHA} (merge commit of PR #N; the acceptance commit
+   {acceptance head} itself was not gated)` — the reader prints exactly that line — in the
+   implementation report and on the PR canonical comment, never a plain `SUCCESS @ {head}`. On a base
+   branch a merged item never reaches here: 6a took the post-merge docs route and HALTed first.
 
    | `CI_ROLLUP_2`                              | Action                                                                                                                                                                  |
    | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2770,6 +3038,18 @@ standalone.
      [ -n "$FINAL_GATE" ] || { echo "HALT: $GATE_PATH carries no gate: PASS|CONCERNS|FAIL|WAIVED line"; exit 1; }
      HEAD_DESC="pushed acceptance head — the commit carrying \`status: accepted\`"
      CLOSING_LINE="All Definition of Done criteria verified. Story/task accepted."
+   fi
+   # Merged PR (task 357): reading 2 was CI on the PR's merge commit, which 6c recorded with the
+   # acceptance commit it did not gate. CI_HEAD_2 is then the merge commit (6c's head file), and
+   # the record says so rather than calling it the acceptance head.
+   if [ -s .claude/state/finalise-ci-merged.txt ]; then
+     read -r CI_MERGED_PR CI_ACCEPT_HEAD < .claude/state/finalise-ci-merged.txt
+     # Bound HERE, from 6c's head file: a CI_HEAD_2 carried from 6a is the acceptance commit, and
+     # publishing it beside this label names the wrong commit as the one gated (T357-QA-3).
+     CI_HEAD_2=$(cat .claude/state/finalise-ci-head-2.txt 2>/dev/null)
+     [ -n "$CI_HEAD_2" ] && [ "$CI_HEAD_2" != "$CI_ACCEPT_HEAD" ] \
+       || { echo "HALT: PR #${CI_MERGED_PR} was read on its merge commit, but .claude/state/finalise-ci-head-2.txt does not name it — re-run 6c"; exit 1; }
+     HEAD_DESC="merge commit of PR #${CI_MERGED_PR}; the acceptance commit ${CI_ACCEPT_HEAD:0:12} itself was not gated"
    fi
 
    # The plain-language lead. It goes BELOW the marker and above everything
@@ -3207,6 +3487,7 @@ standalone.
 
 - [ ] Running summary file finalized — `## Verification Complete` appended with `**Final Status:** ✅ ACCEPTED`, and that is the file's only status line (the header carries none)
 - [ ] Story frontmatter updated: `status: accepted`, `updated`, `completed_date`, `pr_number`
+- [ ] Every kind: 7.4's `registry-tick.js --bug-status --stage` ran — `not-a-general-bug` / `no-registry` need nothing; `mirrored` / `already` need nothing when `stageReason` is `staged` / `already-staged`; otherwise follow the 7.4 table, and an unstaged row is logged in the DoD file and left out of the commit — the bug registry is never `git add`ed by hand (task 359)
 - [ ] Task only: registry row ticked — `registry-tick.js --stage` reported `ticked` / `already` / `no-registry` with `stageReason` `staged` / `already-staged` (any other `stageReason` is logged in the DoD file and the row committed by hand; a `no-row`, `row-malformed`, `ambiguous-row` or `engine-unavailable` needs a manual tick before merge, or CI's drift check fails); with `statusIcons` configured, an `icon` of `unmapped`, `no-column` or `ambiguous` needs the icon fixed by hand
 - [ ] DoD PASSED section added to story document body
 - [ ] Running summary referenced in DoD section

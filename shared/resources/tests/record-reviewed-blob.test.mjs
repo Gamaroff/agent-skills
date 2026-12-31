@@ -124,7 +124,10 @@ test("2b: in a repository the reviewed bytes are stored as the stamped blob, in 
   // Edit the document, as Step 3 does: the stored blob still holds the reviewed bytes.
   appendFileSync(doc, "\nStep 3 ticked something\n");
   const git = (...a) =>
-    execFileSync("git", ["-C", dir, ...a], { encoding: "utf8" });
+    execFileSync("git", ["-C", dir, ...a], {
+      encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
+    });
   assert.equal(git("cat-file", "-t", out.blob).trim(), "blob");
   assert.equal(git("cat-file", "blob", out.blob), body);
 });

@@ -366,7 +366,7 @@ test("qa_reentry: the writer and every reader and describer name it (task.182)",
       ":(glob)shared/resources/*.md",
       ":(glob)skills/*/SKILL.md",
     ],
-    { cwd: ROOT, encoding: "utf8" },
+    { cwd: ROOT, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
   )
     .trim()
     .split("\n")

@@ -73,7 +73,7 @@ function population() {
       ":(glob)skills/*/references/*.md",
       ":(glob)shared/resources/*.md",
     ],
-    { cwd: ROOT, encoding: "utf8" },
+    { cwd: ROOT, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
   )
     .split("\n")
     .filter(Boolean);

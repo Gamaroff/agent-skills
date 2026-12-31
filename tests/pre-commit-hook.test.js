@@ -40,7 +40,11 @@ function repo(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "pre-commit-hook-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const git = (...args) =>
-    execFileSync("git", args, { cwd: root, encoding: "utf-8" });
+    execFileSync("git", args, {
+      maxBuffer: 256 * 1024 * 1024,
+      cwd: root,
+      encoding: "utf-8",
+    });
   git("init", "-q");
   git("config", "user.email", "fixture@example.invalid");
   git("config", "user.name", "fixture");

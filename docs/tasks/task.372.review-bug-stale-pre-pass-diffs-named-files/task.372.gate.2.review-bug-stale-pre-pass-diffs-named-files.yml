@@ -1,0 +1,89 @@
+schema: 2
+task: 'task.372.review-bug-stale-pre-pass-diffs-named-files'
+task_title: 'review-bug stale pre-pass diffs the files a bug names'
+gate: CONCERNS
+status_reason: 'Cycle 1 fixed T372-QA-1..3 (each mutation-proven again, 3/3 covered). The cycle 2 refute pass found two MEDIUM defects in the baseline and named-file paths of bug-moved-since.js, both reproduced by QA with controls: glob-character paths match as pathspecs, and the --follow add lookup can take another document''s add commit.'
+reviewer: 'QA Engineer'
+head: 'ed73411093a7b30178bac34869f120f8d63a26ee'
+updated: '2026-12-15T13:18:41Z'
+
+top_issues:
+  - id: 'T372-QA-4'
+    severity: medium
+    file: 'shared/resources/bug-moved-since.js'
+    finding: 'Named files reach git log and git diff-tree as pathspecs, so a tracked file with glob characters (app/[id]/page.tsx) also matches app/i/page.tsx: a commit touching only app/i/page.tsx is listed and the answer is moved, with files: [] (control: a real change to the named file is listed with its file). origin: code-review CR-1 (confidence high), reproduced by QA.'
+    suggested_action: 'Pass --literal-pathspecs to the git log and diff-tree calls (as finalise-delta.js does) and drop any commit whose filtered files list is empty; add a glob-character test with an unrelated-match control.'
+    suggested_owner: dev
+    status: open
+  - id: 'T372-QA-5'
+    severity: medium
+    file: 'shared/resources/bug-moved-since.js'
+    finding: 'The baseline is the last line of git log --follow --diff-filter=A, which can be the add of a different document: (a) at a reused path, the deleted earlier document''s add (present since the original commit; plain log gives the same), and (b) with --follow, a bug filed from a template in the commit that deletes a similar bug is followed as that bug''s rename and inherits its add, so a fix made before the new bug existed reads as moved (control: the same bug at a fresh path answers unmoved). origin: code-review CR-2 (confidence high), reproduced by QA; (b) was introduced by the T372-QA-2 fix.'
+    suggested_action: 'Make the baseline the bug''s own add: follow a rename only when it keeps this bug''s identity (the same bug id in source and target), and take the newest add of this path when it was deleted and re-added; add tests for the template-rename and reused-path cases beside the existing renamed-bug test.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 80
+
+evidence:
+  tests_reviewed: 31
+  phases_verified: '12/12'
+  trace:
+    phases_covered: [1, 2, 3, 4, 5, 6]
+    phases_with_issues: [2]
+
+bug_resolution:
+  cycle: 1
+  fixed: ['T372-QA-1', 'T372-QA-2', 'T372-QA-3']
+  fix_commit: 'ed73411093a7b30178bac34869f120f8d63a26ee'
+  verification_method: 'Each fix re-mutation-proven in a scratch worktree (covered 3/3); security probe re-run with the reflog cases'
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 27
+    escaped: 0
+    boundary: true
+    boundary_signals: ["never"]
+    notes: 'cli probe of --head with task.372.qa.2.security.cases.json (every hostile git-ref-name corpus input, three reflog selectors, revision-shaped legitimate cases); 27 executed, 0 reproduced, 0 escaped, verdict engages. CR-3 (other clone-local selectors such as :/text, FETCH_HEAD) is advisory, not reproduced.'
+  performance:
+    status: PASS
+    notes: 'No bound set; one diff-tree per listed commit (advisory, unchanged).'
+  reliability:
+    status: PASS
+    notes: 'Every failure exits non-zero with a named reason. T372-QA-4/5 can list a commit the bug never named, which weakens the hint Agent B reads; the verdict stays Agent B''s.'
+  maintainability:
+    status: PASS
+    notes: 'One engine, prettier-clean, bundled copy generated and fresh (bundle:check 0 problems).'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T372-QA-4 and T372-QA-5 in the next qa-fix cycle.'
+      refs: ['shared/resources/bug-moved-since.js']
+  future:
+    - action: 'CR-3: --head still accepts other clone-local selectors (:/<text>, FETCH_HEAD, ORIG_HEAD); refuse them or narrow the engine comment to reflog selectors only. Not reproduced.'
+      refs: ['shared/resources/bug-moved-since.js']
+      remedy: unverified
+    - action: 'Add --no-show-signature to the engine''s git log calls (log.showSignature=true would add lines the tab-split parser reads as commits); carried from gate 1, not reproduced.'
+      refs: ['shared/resources/bug-moved-since.js']
+      remedy: unverified
+    - action: 'Replace the per-commit git diff-tree with one git log --name-only -z grouped per commit; carried from gate 1.'
+      refs: ['shared/resources/bug-moved-since.js']
+      remedy: unverified
+    - action: 'qa-execute-snippets.mjs refuses `command node` as unrecognised-command (fail-closed), so the changed Phase 1.5 block cannot execute under Step 4b (changed-blocks-not-executed, confidence medium); carried from gate 1.'
+      refs: ['skills/review-bug/SKILL.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T372-QA-4 and T372-QA-5 fixed in the next fix cycle']

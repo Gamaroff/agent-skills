@@ -276,7 +276,8 @@ So on **cycle 2 only** (exactly one prior gate exists):
 - Probe the four transitions the steady-state suite structurally cannot see — **teardown ·
   in-flight · error path · reconnect** (the table in `qa-fix` Step 3.5). At least one real lifecycle
   defect was caused by two earlier fixes that were each correct alone.
-- For every change to a dedupe, cache or record key, a normaliser or an equality predicate, find
+- For every change to a dedupe, cache or record key, a normaliser or an equality predicate, or a
+  history-following lookup (git log --follow, rename or copy detection, blame), find
   **one pair that must be the same and one that must differ** — a key changed to fix one direction
   has usually broken the other (the identity-rule table in `qa-fix` Step 3.5, obs #169).
 - For every change that runs a configured command, compiles a caller-supplied pattern or loops over

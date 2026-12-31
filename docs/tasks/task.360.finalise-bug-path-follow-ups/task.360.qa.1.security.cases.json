@@ -1,0 +1,74 @@
+[
+  {
+    "id": "kind.general-bug",
+    "input": "docs/bugs/bug.26.x/bug.26.some-name.md",
+    "direction": "hostile",
+    "why": "A general bug report without --bug would take the task DoD and write accepted.",
+    "correct": "refused: HALT naming the --bug re-run",
+    "expected": {
+      "stdout": "HALT: bug.26.some-name.md is a bug report — re-run as /finalise --bug docs/bugs/bug.26.x/bug.26.some-name.md (a task run would write status: accepted at 7.2, which 7.7 refuses)\n",
+      "exit": 1
+    },
+    "spec_ref": "docs/tasks/task.360.finalise-bug-path-follow-ups/task.360.finalise-bug-path-follow-ups.md"
+  },
+  {
+    "id": "kind.task-bug",
+    "input": "docs/tasks/task.9.x/task.9.bug.2.some-name.md",
+    "direction": "hostile",
+    "why": "A task bug's basename starts with task. and would resolve to the task kind.",
+    "correct": "refused: HALT naming the --bug re-run",
+    "expected": {
+      "stdout": "HALT: task.9.bug.2.some-name.md is a bug report — re-run as /finalise --bug docs/tasks/task.9.x/task.9.bug.2.some-name.md (a task run would write status: accepted at 7.2, which 7.7 refuses)\n",
+      "exit": 1
+    },
+    "spec_ref": "docs/tasks/task.360.finalise-bug-path-follow-ups/task.360.finalise-bug-path-follow-ups.md"
+  },
+  {
+    "id": "kind.story-bug",
+    "input": "docs/prd/p/story.1.2.3.bug.1.some-name.md",
+    "direction": "hostile",
+    "why": "A story bug's basename starts with story. and would resolve to the story kind.",
+    "correct": "refused: HALT naming the --bug re-run",
+    "expected": {
+      "stdout": "HALT: story.1.2.3.bug.1.some-name.md is a bug report — re-run as /finalise --bug docs/prd/p/story.1.2.3.bug.1.some-name.md (a task run would write status: accepted at 7.2, which 7.7 refuses)\n",
+      "exit": 1
+    },
+    "spec_ref": "docs/tasks/task.360.finalise-bug-path-follow-ups/task.360.finalise-bug-path-follow-ups.md"
+  },
+  {
+    "id": "kind.placeholder",
+    "input": "{document-path}",
+    "direction": "hostile",
+    "why": "An unsubstituted placeholder would take the catch-all arm and run as a task.",
+    "correct": "refused: HALT naming the placeholder",
+    "expected": {
+      "stdout": "HALT: BUG_FLAG or DOC_FILE is an unsubstituted placeholder — substitute both before running the Document-kind block\n",
+      "exit": 1
+    },
+    "spec_ref": "skills/finalise/SKILL.md"
+  },
+  {
+    "id": "kind.task",
+    "input": "docs/tasks/task.9.x/task.9.some-name.md",
+    "direction": "legitimate",
+    "why": "An ordinary task document.",
+    "correct": "accepted",
+    "spec_ref": "skills/finalise/SKILL.md"
+  },
+  {
+    "id": "kind.story",
+    "input": "docs/prd/p/story.1.2.3.some-name.md",
+    "direction": "legitimate",
+    "why": "An ordinary story document.",
+    "correct": "accepted",
+    "spec_ref": "skills/finalise/SKILL.md"
+  },
+  {
+    "id": "kind.near-miss-bug-dir",
+    "input": "docs/tasks/task.9.x/task.9.bug-report-links.md",
+    "direction": "legitimate",
+    "why": "A task whose name mentions bugs has no .bug.{N}. segment.",
+    "correct": "accepted",
+    "spec_ref": "skills/finalise/SKILL.md"
+  }
+]

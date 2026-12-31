@@ -1,0 +1,211 @@
+schema: 2
+task: 'task.375.qa-fix-keeps-the-contract-it-was-given'
+task_title: 'qa-fix keeps the contract it was given'
+gate: CONCERNS
+status_reason: 'The 14 approved edits are in. The work item still states some of the old, wider promises, its frontmatter description among them. The wrapper treats a directory name starting with a colon as a pathspec, a low defect reproduced by QA.'
+reviewer: 'QA Engineer'
+head: 'ebad0c176ef798a1ca59ae279bceb5c6b3f7e3f7'
+updated: '2026-12-28T08:16:41Z'
+
+top_issues:
+  - id: 'T375-CR6-1'
+    severity: medium
+    file: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa-fix-keeps-the-contract-it-was-given.md'
+    finding: 'The work item still states wider promises than shipped. The frontmatter description says the claim is narrowed everywhere it is stated and the artifacts are never left staged. A full audit found further plan sentences that differ from the shipped behaviour (QA report 6).'
+    suggested_action: 'The owner decides: correct the sentences, or declare the document a record of the plan that the shipped skill and scripts override.'
+    suggested_owner: dev
+    status: open
+  - id: 'T375-CR6-2'
+    severity: low
+    file: 'shared/resources/run-with-untracked-visible.sh'
+    finding: 'The untracked-file listing passes the directory to git without --literal-pathspecs, so a directory named like pathspec magic stages files outside it for the run. Reproduced by QA with a directory named :(top); a normal directory is the control. No work item directory in the repository has such a name.'
+    suggested_action: 'Add --literal-pathspecs to that listing and a test with such a directory name.'
+    suggested_owner: dev
+    origin: 'code-review, reproduced by QA'
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 90
+
+evidence:
+  tests_reviewed: 10143
+  phases_verified: '6/6'
+  trace:
+    phases_covered: [1, 2, 3, 4, 5, 6]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 48
+    escaped: 0
+    boundary: true
+    boundary_signals: ['never', 'refuses']
+    notes: 'Both scripts probed with shell-argv under bash and zsh; 48 run, none escaped. The wrapper pathspec-magic case is refused by the directory check before git sees it; the defect it missed is T375-CR6-2.'
+  performance:
+    status: PASS
+    notes: 'The gate runs once, through the wrapper.'
+  reliability:
+    status: PASS
+    notes: 'No script changed since gate 4. The two low findings gate 4 carried stay in Deferred Work.'
+  maintainability:
+    status: CONCERNS
+    notes: 'The work item still differs from the shipped behaviour in places (T375-CR6-1).'
+
+criteria_grades:
+  - id: 1
+    kind: documentation
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:612'
+    test_citation: 'tests/qa-fix-contract.test.js:40'
+  - id: 2
+    kind: process
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:603'
+    test_citation: 'NOT_APPLICABLE: process criterion'
+    members:
+      - member: 'replay'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.2.qa-fix-keeps-the-contract-it-was-given.md:66'
+        status: PASS
+      - member: 'control'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.2.qa-fix-keeps-the-contract-it-was-given.md:67'
+        status: PASS
+    record: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.2.qa-fix-keeps-the-contract-it-was-given.md:66'
+  - id: 3
+    kind: documentation
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:746'
+    test_citation: 'tests/qa-fix-contract.test.js:50'
+    set_reason: 'One rule about how qa-fix re-reads; the criterion lists no members'
+  - id: 4
+    kind: process
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:746'
+    test_citation: 'NOT_APPLICABLE: process criterion'
+    record: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.2.qa-fix-keeps-the-contract-it-was-given.md:68'
+  - id: 5
+    kind: documentation
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:561'
+    test_citation: 'tests/qa-fix-contract.test.js:57'
+  - id: 6
+    kind: process
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:566'
+    test_citation: 'NOT_APPLICABLE: process criterion'
+    members:
+      - member: 'replay'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.2.qa-fix-keeps-the-contract-it-was-given.md:69'
+        status: PASS
+      - member: 'control'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.2.qa-fix-keeps-the-contract-it-was-given.md:70'
+        status: PASS
+    record: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.2.qa-fix-keeps-the-contract-it-was-given.md:69'
+  - id: 7
+    kind: documentation
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:1101'
+    test_citation: 'tests/qa-fix-contract.test.js:71'
+  - id: 8
+    kind: process
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:570'
+    test_citation: 'NOT_APPLICABLE: process criterion'
+    record: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.2.qa-fix-keeps-the-contract-it-was-given.md:71'
+  - id: 9
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/criterion-evidence-shape.sh:33'
+    test_citation: 'tests/qa-fix-criteria-evidence.test.js:150'
+  - id: 10
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/run-with-untracked-visible.sh:118'
+    test_citation: 'shared/resources/tests/run-with-untracked-visible.test.mjs:92'
+  - id: 11
+    kind: process
+    status: PASS
+    code_citation: 'shared/resources/run-with-untracked-visible.sh:118'
+    test_citation: 'NOT_APPLICABLE: process criterion'
+    members:
+      - member: 'trap reset removed'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.4.qa-fix-keeps-the-contract-it-was-given.md:98'
+        status: PASS
+      - member: 'git add removed'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.4.qa-fix-keeps-the-contract-it-was-given.md:99'
+        status: PASS
+      - member: 'git add -N'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.4.qa-fix-keeps-the-contract-it-was-given.md:100'
+        status: PASS
+      - member: 'whole-index reset'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.4.qa-fix-keeps-the-contract-it-was-given.md:101'
+        status: PASS
+      - member: 'exit forced to 0'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.4.qa-fix-keeps-the-contract-it-was-given.md:102'
+        status: PASS
+      - member: 'reworded allowed'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.3.qa-fix-keeps-the-contract-it-was-given.md:115'
+        status: PASS
+      - member: 'approved ignored'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.3.qa-fix-keeps-the-contract-it-was-given.md:116'
+        status: PASS
+      - member: 'no-criteria passed'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.3.qa-fix-keeps-the-contract-it-was-given.md:117'
+        status: PASS
+      - member: 'empty-list guard removed'
+        evidence: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.4.qa-fix-keeps-the-contract-it-was-given.md:103'
+        status: PASS
+    record: 'docs/tasks/task.375.qa-fix-keeps-the-contract-it-was-given/task.375.qa.4.qa-fix-keeps-the-contract-it-was-given.md:98'
+  - id: 12
+    kind: behaviour
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:1059'
+    test_citation: 'tests/qa-fix-contract.test.js:127'
+  - id: 13
+    kind: behaviour
+    status: PASS
+    code_citation: 'skills/qa-fix/SKILL.md:1184'
+    test_citation: 'tests/qa-fix-criteria-evidence.test.js:205'
+  - id: 14
+    kind: ci-state
+    status: DEFERRED-CI
+    code_citation: ''
+    test_citation: 'NOT_APPLICABLE: ci-state criterion'
+  - id: 15
+    kind: ci-state
+    status: DEFERRED-CI
+    code_citation: ''
+    test_citation: 'NOT_APPLICABLE: ci-state criterion'
+  - id: 16
+    kind: documentation
+    status: PASS
+    code_citation: 'shared/resources/run-with-untracked-visible.sh:9'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+  - id: 17
+    kind: documentation
+    status: PASS
+    code_citation: 'CHANGELOG.md:9'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'Step 3 re-read: "revert that hunk, or leave the finding open and record a Criterion conflict" can be read as two alternatives, so the change that falsified a criterion could be kept. Require the revert, then the record.'
+      refs: ['skills/qa-fix/SKILL.md']
+      remedy: unverified
+    - action: 'The unmet-bound rule points at Step 2b, which describes criterion conflicts only. Say an unmet bound left open is handled the same way.'
+      refs: ['skills/qa-fix/SKILL.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T375-CR6-1 is decided by the owner and T375-CR6-2 is fixed']

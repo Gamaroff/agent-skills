@@ -2141,7 +2141,10 @@ test("display width: a cell with no trailing space still gets no padding", () =>
 function gitRepo(rows) {
   const s = sandbox(rows);
   const g = (...a) =>
-    execFileSync("git", ["-C", s.dir, ...a], { encoding: "utf8" });
+    execFileSync("git", ["-C", s.dir, ...a], {
+      encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
+    });
   g("init", "-q");
   g("config", "user.email", "t@example.com");
   g("config", "user.name", "t");
@@ -2439,6 +2442,7 @@ test("--stage: a registry with an unmerged index entry is `unmerged`, exit 0, in
       input:
         `0 ${"0".repeat(40)}\t${rel}\n` +
         [1, 2, 3].map((s) => `100644 ${blob} ${s}\t${rel}\n`).join(""),
+      maxBuffer: 256 * 1024 * 1024,
     });
     const before = c.g("ls-files", "-s", "--", rel);
     const res = run(c.dir, ["--file", c.f, "--stage"]);

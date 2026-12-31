@@ -1,0 +1,96 @@
+schema: 2
+task: 'task.364.colab-remote-ssh-ide-workstation'
+task_title: 'Remote IDE and agent workstation over colab ssh'
+gate: CONCERNS
+status_reason: 'Cycle 2 findings are fixed. The scoped re-review found the colab:up connect hint offered on ssh-config states --apply refuses (reproduced), and a spelling test that fails where realpath has no -m (reproduced).'
+reviewer: 'QA Engineer'
+head: '4ea9fa30a0c35c71071f9fe0a92aa81c3919c2ac'
+updated: '2026-12-12T04:59:19Z'
+
+top_issues:
+  - id: 'T364-QA-7'
+    severity: medium
+    file: 'scripts/colab/dev-up.sh'
+    finding: 'Any non-zero ssh-config --check status prints the --apply hint, but --check exits 2 for states --apply refuses (unmanaged-host-conflict, malformed-markers, invalid-identity, an unsafe --colab-config). Reproduced: a user Host colab-dev stanza gives check rc 2 and apply rc 2 (refused); control: no block gives check rc 1 and apply rc 0. Origin: code-review CR-1 (confidence high), reproduced by QA.'
+    suggested_action: 'Print the --apply hint only on --check exit 1; on exit 2 print the state line ssh-config reported, and test both.'
+    suggested_owner: dev
+    status: open
+  - id: 'T364-QA-8'
+    severity: low
+    file: 'tests/test-colab-workstation.test.js'
+    finding: 'platform-variance: the spelling test asserts one socket for seven spellings, which holds only where realpath -m works; colab_store_path deliberately keeps the typed path when it does not (macOS). Reproduced with a realpath stub that refuses -m: two spellings of one file give afd8a574 and 26b2877c; control (real realpath): 26b2877c both. Origin: code-review CR-2 (confidence medium), reproduced by QA.'
+    suggested_action: 'Skip the canonicalisation assertions when realpath -m does not work on the host, saying so, and assert the as-typed fallback separately.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 90
+
+evidence:
+  tests_reviewed: 100
+  phases_verified: 6/6
+  trace:
+    phases_covered: [0, 1, 2, 3, 4, 5]
+    phases_with_issues: [3]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 62
+    escaped: 0
+    boundary: true
+    boundary_signals: ["never","Fail-closed"]
+    notes: 'colab_valid_name (36) and colab_config_safe (26) re-probed this cycle: 0 reproduced, 0 escaped (task.364.qa.3.security.run.json, task.364.qa.3.security-config-safe.run.json). colab_store_path accepts or refuses nothing.'
+  performance:
+    status: PASS
+    notes: 'No change since cycle 1.'
+  reliability:
+    status: CONCERNS
+    notes: 'T364-QA-7: a hint that cannot work on a refused state.'
+  maintainability:
+    status: PASS
+    notes: 'T364-QA-8 (low). CR-3 cleanup: the default store path is written in colab_store_path and run.sh STORE.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+bug_resolution:
+  previous_gate: 'task.364.gate.2.colab-remote-ssh-ide-workstation.yml'
+  resolved:
+    - id: 'T364-QA-4'
+      status: closed
+      fixed_date: '2026-12-12'
+      verification: 'colab_store_path; default-store assertions red under mutation'
+    - id: 'T364-QA-5'
+      status: closed
+      fixed_date: '2026-12-12'
+      verification: 'printed hint run through bash configures the block; bare hint red under mutation; a new edge is T364-QA-7'
+    - id: 'T364-QA-6'
+      status: closed
+      fixed_date: '2026-12-12'
+      verification: 'concatenated spellings; realpath removal gives 6 sockets for 7 spellings'
+
+recommendations:
+  immediate:
+    - action: 'Fix T364-QA-7 and T364-QA-8.'
+      refs: ['scripts/colab/dev-up.sh', 'tests/test-colab-workstation.test.js']
+  future:
+    - action: 'CR-3: take run.sh STORE from colab_store_path so the default store is written once.'
+      refs: ['scripts/colab/run.sh']
+      remedy: unverified
+    - action: 'Cycle 1 CR-2 and CR-3: one liveness probe; one absolute_path.'
+      refs: ['scripts/colab/dev-up.sh', 'scripts/colab/dev-down.sh']
+      remedy: unverified
+    - action: 'File the follow-up task for the live --gh-auth push and Drive checks (T364-QA-3).'
+      refs: ['docs/tasks/task.364.colab-remote-ssh-ide-workstation/task.364.colab-remote-ssh-ide-workstation.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T364-QA-7 and T364-QA-8 fixed']

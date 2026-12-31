@@ -344,7 +344,12 @@ function runOnce(engine, stream, code, extra = []) {
   const fake = path.join(bin, engine);
   fs.writeFileSync(fake, `#!/bin/sh\ncat "${streamFile}"\nexit ${code}\n`);
   fs.chmodSync(fake, 0o755);
-  const git = (...a) => execFileSync("git", a, { cwd: work, stdio: "ignore" });
+  const git = (...a) =>
+    execFileSync("git", a, {
+      cwd: work,
+      stdio: "ignore",
+      maxBuffer: 256 * 1024 * 1024,
+    });
   git("init", "-q");
   git(
     "-c",

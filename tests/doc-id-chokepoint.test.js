@@ -160,6 +160,7 @@ function scanMarkdown(text) {
 
 function gitFiles(...specs) {
   return execFileSync("git", ["ls-files", "--", ...specs], {
+    maxBuffer: 256 * 1024 * 1024,
     cwd: ROOT,
     encoding: "utf8",
   })
@@ -424,7 +425,11 @@ function runReviewEpicBlock(n, docFile, branch) {
     fs.mkdirSync(skillRefs, { recursive: true });
     fs.copyFileSync(path.join(ROOT, DOC_ID), path.join(skillRefs, "doc-id.js"));
     const git = (...a) =>
-      spawnSync("git", a, { cwd: dir, encoding: "utf8" }).status;
+      spawnSync("git", a, {
+        maxBuffer: 256 * 1024 * 1024,
+        cwd: dir,
+        encoding: "utf8",
+      }).status;
     assert.equal(git("init", "-q", "-b", branch), 0, "git init failed");
     const script =
       `set -e\nDOC_FILE=${JSON.stringify(docFile)}\n` +

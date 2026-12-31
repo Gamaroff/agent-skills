@@ -1,0 +1,90 @@
+[
+  {
+    "id": "noflag.general-bug",
+    "sink": "filename",
+    "input": "docs/bugs/bug.26.x/bug.26.some-name.md",
+    "direction": "hostile",
+    "why": "A general bug report without --bug is not a task document, and the catch-all arm would resolve it to task.",
+    "correct": "refused: HALT naming the --bug re-run, exit 1",
+    "expected": {
+      "stdout": "HALT: bug.26.some-name.md is a bug report — re-run as /finalise --bug docs/bugs/bug.26.x/bug.26.some-name.md (a story or task run can never finish on a bug report)\n",
+      "exit": 1
+    },
+    "spec_ref": "docs/tasks/task.360.finalise-bug-path-follow-ups/task.360.finalise-bug-path-follow-ups.md:261"
+  },
+  {
+    "id": "noflag.task-bug",
+    "sink": "filename",
+    "input": "docs/tasks/task.9.x/task.9.bug.2.some-name.md",
+    "direction": "hostile",
+    "why": "A task bug's basename starts with task. and passes Step 0b on its parent's gate, so it could be written as accepted.",
+    "correct": "refused: HALT naming the --bug re-run, exit 1",
+    "expected": {
+      "stdout": "HALT: task.9.bug.2.some-name.md is a bug report — re-run as /finalise --bug docs/tasks/task.9.x/task.9.bug.2.some-name.md (a story or task run can never finish on a bug report)\n",
+      "exit": 1
+    },
+    "spec_ref": "docs/tasks/task.360.finalise-bug-path-follow-ups/task.360.finalise-bug-path-follow-ups.md:261"
+  },
+  {
+    "id": "noflag.story-bug",
+    "sink": "filename",
+    "input": "docs/prd/p/story.1.2.3.bug.1.some-name.md",
+    "direction": "hostile",
+    "why": "A story bug's basename starts with story. and passes Step 0b on its parent's gate.",
+    "correct": "refused: HALT naming the --bug re-run, exit 1",
+    "expected": {
+      "stdout": "HALT: story.1.2.3.bug.1.some-name.md is a bug report — re-run as /finalise --bug docs/prd/p/story.1.2.3.bug.1.some-name.md (a story or task run can never finish on a bug report)\n",
+      "exit": 1
+    },
+    "spec_ref": "docs/tasks/task.360.finalise-bug-path-follow-ups/task.360.finalise-bug-path-follow-ups.md:261"
+  },
+  {
+    "id": "noflag.placeholder",
+    "sink": "filename",
+    "input": "{document-path}",
+    "direction": "hostile",
+    "why": "An unsubstituted placeholder would take the catch-all arm and run as a task.",
+    "correct": "refused: HALT naming the placeholder, exit 1",
+    "expected": {
+      "stdout": "HALT: BUG_FLAG or DOC_FILE is an unsubstituted placeholder — substitute both before running the Document-kind block\n",
+      "exit": 1
+    },
+    "spec_ref": "skills/finalise/SKILL.md:63"
+  },
+  {
+    "id": "noflag.task",
+    "sink": "filename",
+    "input": "docs/tasks/task.9.x/task.9.some-name.md",
+    "direction": "legitimate",
+    "why": "An ordinary task document must still resolve.",
+    "correct": "accepted: exit 0",
+    "spec_ref": "docs/tasks/task.360.finalise-bug-path-follow-ups/task.360.finalise-bug-path-follow-ups.md:263"
+  },
+  {
+    "id": "noflag.story",
+    "sink": "filename",
+    "input": "docs/prd/p/story.1.2.3.some-name.md",
+    "direction": "legitimate",
+    "why": "An ordinary story document must still resolve.",
+    "correct": "accepted: exit 0",
+    "spec_ref": "docs/tasks/task.360.finalise-bug-path-follow-ups/task.360.finalise-bug-path-follow-ups.md:263"
+  },
+  {
+    "id": "noflag.near-miss-slug",
+    "sink": "filename",
+    "input": "docs/tasks/task.9.x/task.9.bug-report-links.md",
+    "direction": "legitimate",
+    "why": "A task whose name mentions bugs has no .bug.{N}. segment.",
+    "correct": "accepted: exit 0",
+    "spec_ref": "docs/tasks/task.360.finalise-bug-path-follow-ups/task.360.finalise-bug-path-follow-ups.md:126"
+  },
+  {
+    "id": "noflag.near-miss-fix-bug-number",
+    "sink": "filename",
+    "input": "docs/tasks/task.9.x/task.9.fix-bug.3.md",
+    "direction": "legitimate",
+    "why": "fix-bug.3. holds bug.3. but not as a segment of its own, so it is a task name.",
+    "correct": "accepted: exit 0",
+    "spec_ref": "docs/tasks/task.360.finalise-bug-path-follow-ups/task.360.finalise-bug-path-follow-ups.md:126"
+  }
+]

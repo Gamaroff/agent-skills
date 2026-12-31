@@ -42,7 +42,11 @@ const GIT = [
   "commit.gpgsign=false",
 ];
 const git = (cwd, ...args) =>
-  execFileSync("git", [...GIT, ...args], { cwd, encoding: "utf8" });
+  execFileSync("git", [...GIT, ...args], {
+    cwd,
+    encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
+  });
 
 const DIR = "docs/tasks/task.9.sample";
 const DOC = `${DIR}/task.9.sample.md`;

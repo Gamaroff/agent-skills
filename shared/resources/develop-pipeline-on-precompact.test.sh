@@ -451,13 +451,13 @@ else
 fi
 
 # ── Scenario 12a (bug.21): the claim must not lean on `mkdir` being exclusive ─
-# On the LAN server's kernel (WSL2 6.18.33.2, ext4 and tmpfs) two concurrent `mkdir`
-# calls of one name BOTH return 0 (264 of 300 races on ext4; `ln` and a noclobber
-# create: 0 of 300), so a claim taken with `mkdir` is taken twice and scenario 12
-# fails on roughly 7 of 12 runs there. A timing race cannot be pinned on a kernel
-# that behaves, so this scenario supplies the broken primitive itself: a `mkdir`
-# stand-in that returns 0 when the directory already exists, which is exactly what
-# the affected kernel does. Two hooks race with it on PATH and the same assertions
+# With uutils coreutils (Ubuntu 26.04) two concurrent `mkdir` calls of one name can
+# BOTH return 0 (264 of 300 races on ext4; `ln` and a noclobber create: 0 of 300;
+# GNU `mkdir` on the same host: 0 of 300, bug.27), so a claim taken with `mkdir` is
+# taken twice and scenario 12 fails on roughly 7 of 12 runs there. The race cannot be
+# pinned on a host whose `mkdir` behaves, so this scenario supplies the broken
+# primitive itself: a `mkdir` stand-in that returns 0 when the directory already
+# exists, which is what the loser of that race sees. Two hooks race with it on PATH and the same assertions
 # as scenario 12 must hold. Against a claim built on `mkdir` it is red on every run;
 # a claim that takes its exclusivity from `ln` is unaffected, because `mkdir` is
 # only used to make the directory the claim lives in. The overlap of the two runs is
@@ -467,7 +467,7 @@ NOEX_BIN="$TMPDIR_TEST/noex-bin"
 mkdir -p "$NOEX_BIN"
 {
   printf '#!/usr/bin/env bash\n'
-  printf '# bug.21 stand-in: mkdir that succeeds on an existing directory (the affected kernel).\n'
+  printf '# bug.21 stand-in: mkdir that succeeds on an existing directory (uutils coreutils).\n'
   printf 'exec %q -p "$@"\n' "$(command -v mkdir)"
 } > "$NOEX_BIN/mkdir"
 chmod +x "$NOEX_BIN/mkdir"

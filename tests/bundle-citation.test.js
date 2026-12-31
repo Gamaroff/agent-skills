@@ -77,7 +77,11 @@ function fixture(t, body, { shared = SHARED, git = false } = {}) {
   }
   fs.writeFileSync(path.join(skillDir, "SKILL.md"), SKILL_MD_HEAD + body);
   const sh = (cmd, args) =>
-    execFileSync(cmd, args, { cwd: root, encoding: "utf-8" });
+    execFileSync(cmd, args, {
+      cwd: root,
+      encoding: "utf-8",
+      maxBuffer: 256 * 1024 * 1024,
+    });
   if (git) {
     sh("git", ["init", "-q"]);
     sh("git", ["config", "user.email", "fixture@example.invalid"]);

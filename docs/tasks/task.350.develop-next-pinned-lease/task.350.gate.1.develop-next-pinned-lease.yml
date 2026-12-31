@@ -1,0 +1,73 @@
+schema: 2
+task: 'task.350.develop-next-pinned-lease'
+task_title: 'develop-next pins every force-push lease to the SHA it checked'
+gate: WAIVED
+status_reason: 'Both pins are correct and each is held by a committed race test QA saw go red. One medium finding (QA-1: the changed refusal blocks are a repo-state boundary no probe-engine form reaches, probes_executed 0) is waived by the owner: the race tests execute the refusal itself, and no engine form reaches a block inside the Step 3 list.'
+reviewer: 'QA Engineer'
+head: 'e31084b2a2d6f7060fb7fb0ba793d7e55316831e'
+updated: '2026-12-04T12:33:40Z'
+
+top_issues:
+  - id: 'QA-1'
+    severity: medium
+    file: 'skills/develop-next/SKILL.md'
+    finding: 'The tick block (:454) and refusal block (:785) refuse or HALT on repository state, a boundary under the repo-state signal, but no probe form reaches them: fence: runs only the first bash block under a heading (here :408 under "## Step 3 — Merge the green PR"), and cli:/shell-argv: need a script. probes_executed is 0, which /finalise Step 3b.1 fails on.'
+    suggested_action: 'Make the two blocks reachable by the probe engine (for example a heading of their own each, so fence: with --bind probes their input guard, as task.336 DoD did for develop-batch), or record the DoD override citing the two committed race tests that execute the refusal.'
+    suggested_owner: dev
+    status: waived
+
+waiver:
+  active: true
+  reason: 'QA-1 zero-guard: no probe-engine form reaches the tick and refusal blocks (fence: runs only the first bash block under a heading; these sit inside the Step 3 numbered list). The refusal itself is executed on every PR by two committed race tests in shared/resources/tests/tick-in-pr-blocks.test.mjs, each mutation-proved in QA cycle 1. This is also the recorded override for the /finalise Step 3b.1 zero-guard on these blocks.'
+  approved_by: 'Lorien Gamaroff (owner), 2026-12-04, in session'
+
+quality_score: 90
+
+evidence:
+  tests_reviewed: 36
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: CONCERNS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: true
+    boundary_signals: ["refused", "is refused"]
+    notes: 'The refusal is executed by two committed race tests (stale arm, refusal block), each mutation-proved this cycle, but no probe-engine form reaches the blocks (QA-1).'
+  performance:
+    status: PASS
+    notes: 'One local git rev-parse added; no fetch or network call (P1).'
+  reliability:
+    status: PASS
+    notes: 'A concurrent push is refused, not overwritten; the printed recovery is refused too; tickCommit kept on refusal.'
+  maintainability:
+    status: PASS
+    notes: 'One stated rule matching develop-batch. CR-2 (duplicated race helpers) is advisory.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'QA-1 follow-up: let the fence: probe form select a block by index (or give long step docs per-block headings), so a refusal block inside a numbered list can be probed.'
+      refs: ['shared/resources/security-probe.mjs']
+      remedy: unverified
+    - action: 'CR-1: the two refused-push HALTs name network/auth or an outside push as causes; a protected or non-fast-forward branch also refuses with origin at the pinned SHA. Tell the owner to check git ls-remote first and name protection as a third cause.'
+      refs: ['skills/develop-next/SKILL.md']
+      remedy: unverified
+    - action: 'CR-2: move raceOnPush/runRecovery into one shared test module used by tick-in-pr-blocks and tick-in-pr-batch-blocks.'
+      refs: ['shared/resources/tests/tick-in-pr-blocks.test.mjs']
+      remedy: unverified
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []

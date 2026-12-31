@@ -1,0 +1,68 @@
+[
+  {
+    "argv": [
+      "--sink",
+      "filename",
+      "--entry",
+      "shell-fn:scripts/colab/colab-lib.sh#colab_valid_name",
+      "--name",
+      "colab-lib.sh colab_valid_name"
+    ],
+    "cases_file": "task.364.dod.1.security.cases.1.json",
+    "cases_sha256": "c458a06ef5f7cd2ffe568091e34fa0eaf5c463b5dbc0c5469785768f17738413"
+  },
+  {
+    "argv": [
+      "--sink",
+      "filename",
+      "--entry",
+      "shell-fn:scripts/colab/colab-lib.sh#colab_config_safe",
+      "--name",
+      "colab-lib.sh colab_config_safe"
+    ],
+    "cases_file": "task.364.dod.1.security.cases.2.json",
+    "cases_sha256": "9a4c6e05f39603435487030d38da86819285558e7b5a051eabca5b131eeb423d"
+  },
+  {
+    "argv": [
+      "--sink",
+      "url-authority",
+      "--entry",
+      "shell-argv:scripts/colab/dev-up.sh",
+      "--argv",
+      "[\"--repo-url\",\"{input}\"]",
+      "--name",
+      "dev-up.sh --repo-url credentials"
+    ],
+    "cases_file": "task.364.dod.1.security.cases.3.json",
+    "cases_sha256": "73918b73135bb1ea0b5cf23c15098c181d72f28db3ea5d56515cb3e7784d8e43"
+  },
+  {
+    "argv": [
+      "--sink",
+      "path",
+      "--entry",
+      "shell-argv:scripts/colab/ssh-config.sh",
+      "--argv",
+      "[\"--remove\",\"--config-file\",\"{input}\"]",
+      "--name",
+      "ssh-config.sh --remove markers"
+    ],
+    "cases_file": "task.364.dod.1.security.cases.4.json",
+    "cases_sha256": "92e297e4f4e50a736e78ac57526c227c3a0ab52cb8aec06c3da5511e78cd79db"
+  },
+  {
+    "argv": [
+      "--sink",
+      "path",
+      "--entry",
+      "shell-argv:scripts/colab/audit-unsaved.sh",
+      "--argv",
+      "[\"{input}\"]",
+      "--name",
+      "audit-unsaved.sh unsaved work"
+    ],
+    "cases_file": "task.364.dod.1.security.cases.5.json",
+    "cases_sha256": "ba0233a690229782f21ccbcc1212cd32f04a47adffebeb246c4cd7ab9cf2ec0e"
+  }
+]

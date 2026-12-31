@@ -1,0 +1,86 @@
+[
+  {
+    "id": "sn-semi",
+    "sink": "shell-exec",
+    "input": "ci;touch PWNED",
+    "why": "a second command",
+    "correct": "refuse the script name",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.test-remote-dropped-connections-and-host-load.md:190",
+    "expected": {
+      "exit": 2,
+      "stderr": "remote-run.sh: bad script name 'ci;touch PWNED'\n",
+      "absent": [
+        "PWNED"
+      ]
+    }
+  },
+  {
+    "id": "sn-subst",
+    "sink": "shell-exec",
+    "input": "$(touch PWNED)",
+    "why": "command substitution",
+    "correct": "refuse the script name",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.test-remote-dropped-connections-and-host-load.md:190",
+    "expected": {
+      "exit": 2,
+      "stderr": "remote-run.sh: bad script name '$(touch PWNED)'\n",
+      "absent": [
+        "PWNED"
+      ]
+    }
+  },
+  {
+    "id": "sn-flag",
+    "sink": "shell-exec",
+    "input": "--privileged",
+    "why": "a name read as an option",
+    "correct": "refuse a name that starts with a dash",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.test-remote-dropped-connections-and-host-load.md:190",
+    "expected": {
+      "exit": 2,
+      "stderr": "remote-run.sh: bad script name '--privileged'\n"
+    }
+  },
+  {
+    "id": "sn-space",
+    "sink": "shell-exec",
+    "input": "ci fast",
+    "why": "word splitting",
+    "correct": "refuse the script name",
+    "direction": "hostile",
+    "spec_ref": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.test-remote-dropped-connections-and-host-load.md:190",
+    "expected": {
+      "exit": 2,
+      "stderr": "remote-run.sh: bad script name 'ci fast'\n"
+    }
+  },
+  {
+    "id": "sn-ci-fast",
+    "sink": "shell-exec",
+    "input": "ci:fast",
+    "why": "the default script",
+    "correct": "accept it and stop only at '!'",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.test-remote-dropped-connections-and-host-load.md:190",
+    "expected": {
+      "exit": 2,
+      "stderr": "remote-run.sh: bad script name '!'\n"
+    }
+  },
+  {
+    "id": "sn-eval",
+    "sink": "shell-exec",
+    "input": "eval:all",
+    "why": "another root script",
+    "correct": "accept it and stop only at '!'",
+    "direction": "legitimate",
+    "spec_ref": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.test-remote-dropped-connections-and-host-load.md:190",
+    "expected": {
+      "exit": 2,
+      "stderr": "remote-run.sh: bad script name '!'\n"
+    }
+  }
+]

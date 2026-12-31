@@ -1,0 +1,152 @@
+[
+  {
+    "id": "take.up",
+    "input": "../escape",
+    "why": "traversal out of HOME",
+    "correct": "refused as a bad argument, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/contributing/testing-remote.md:39",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "take.mid",
+    "input": "agent-skills-test-a/../../b",
+    "why": "traversal after a valid prefix",
+    "correct": "refused, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/contributing/testing-remote.md:39",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "take.sub",
+    "input": "agent-skills-test-$(touch PWNED)",
+    "why": "command substitution in the name",
+    "correct": "refused, exit 2, nothing run",
+    "direction": "hostile",
+    "spec_ref": "docs/contributing/testing-remote.md:39",
+    "expected": {
+      "exit": 2,
+      "absent": [
+        "PWNED"
+      ]
+    }
+  },
+  {
+    "id": "take.nl",
+    "input": "agent-skills-test-a\nb",
+    "why": "newline after a valid first line",
+    "correct": "refused, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/contributing/testing-remote.md:39",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "take.prefix",
+    "input": "other-dir",
+    "why": "a directory the runner did not make",
+    "correct": "refused, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/contributing/testing-remote.md:39",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "take.empty",
+    "input": "",
+    "why": "empty name",
+    "correct": "refused, exit 2",
+    "direction": "hostile",
+    "spec_ref": "docs/contributing/testing-remote.md:39",
+    "expected": {
+      "exit": 2
+    }
+  },
+  {
+    "id": "take.owner-dir",
+    "input": "agent-skills-test-m",
+    "why": "owner exists but is a directory; ln would link inside it and succeed",
+    "correct": "counts as held, exit 10",
+    "direction": "hostile",
+    "spec_ref": "docs/bugs/bug.27.lockctl-mkdir-not-atomic/bug.27.lockctl-mkdir-not-atomic.md:130",
+    "expected": {
+      "exit": 10
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./seed.sh"
+      },
+      "files": {
+        "seed.sh": "mkdir -p \"$HOME/agent-skills-test-m.lock/owner\"\n"
+      }
+    }
+  },
+  {
+    "id": "take.held-permissive-mkdir",
+    "input": "agent-skills-test-m",
+    "why": "a mkdir that succeeds on an existing directory must not win a held lock",
+    "correct": "held, exit 10",
+    "direction": "hostile",
+    "spec_ref": "docs/bugs/bug.27.lockctl-mkdir-not-atomic/bug.27.lockctl-mkdir-not-atomic.md:28",
+    "expected": {
+      "exit": 10
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./seed.sh"
+      },
+      "files": {
+        "seed.sh": "command mkdir -p \"$HOME/agent-skills-test-m.lock/owner\"\nmkdir() { command mkdir -p \"$@\"; }\n"
+      }
+    }
+  },
+  {
+    "id": "take.unsearchable",
+    "input": "agent-skills-test-m",
+    "why": "a lock directory that cannot be searched hides its owner",
+    "correct": "exit 10 with the state unknown",
+    "direction": "hostile",
+    "spec_ref": "docs/bugs/bug.27.lockctl-mkdir-not-atomic/bug.27.lockctl-mkdir-not-atomic.md:321",
+    "expected": {
+      "exit": 10
+    },
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./seed.sh"
+      },
+      "files": {
+        "seed.sh": "seed_d=\"$HOME/agent-skills-test-m.lock\"\n[ -d \"$seed_d\" ] || { mkdir -p \"$seed_d/owner\"; chmod 000 \"$seed_d\"; }\n"
+      }
+    }
+  },
+  {
+    "id": "take.ok-free",
+    "input": "agent-skills-test-run-1a2b3c4d",
+    "why": "a free lock",
+    "correct": "taken, exit 0",
+    "direction": "legitimate",
+    "spec_ref": "docs/bugs/bug.27.lockctl-mkdir-not-atomic/bug.27.lockctl-mkdir-not-atomic.md:28"
+  },
+  {
+    "id": "take.ok-empty-dir",
+    "input": "agent-skills-test-m",
+    "why": "an empty lock directory is held by nobody",
+    "correct": "taken, exit 0",
+    "direction": "legitimate",
+    "spec_ref": "docs/contributing/testing-remote.md:45",
+    "fixture": {
+      "env": {
+        "BASH_ENV": "./seed.sh"
+      },
+      "files": {
+        "seed.sh": "mkdir -p \"$HOME/agent-skills-test-m.lock\"\n"
+      }
+    }
+  }
+]

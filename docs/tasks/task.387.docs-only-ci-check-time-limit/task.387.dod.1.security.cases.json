@@ -1,0 +1,18 @@
+[
+  {
+    "id": "docs-resident-test-is-a-reader",
+    "input": "docs/examples/ci/github-actions/changes-job.test.js",
+    "direction": "legitimate",
+    "why": "A test under docs/ that the guard fails to classify can be left out of test:docs, so a docs-only commit is cleared without running it.",
+    "correct": "Classified as a reader (true), so it must be listed in test:docs.",
+    "spec_ref": "docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.docs-only-ci-check-time-limit.md:82"
+  },
+  {
+    "id": "non-reader-outside-docs",
+    "input": "tests/new.test.js",
+    "direction": "hostile",
+    "why": "A predicate that classifies every file as a reader tells nothing apart.",
+    "correct": "Not classified as a reader (false) when its source reads neither docs/ nor CHANGELOG.md.",
+    "spec_ref": "docs/tasks/task.387.docs-only-ci-check-time-limit/task.387.docs-only-ci-check-time-limit.md:82"
+  }
+]

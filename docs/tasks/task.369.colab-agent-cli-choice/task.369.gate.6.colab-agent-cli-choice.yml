@@ -1,0 +1,88 @@
+schema: 2
+task: 'task.369.colab-agent-cli-choice'
+task_title: 'Let colab-workstation install a choice of agent CLIs'
+gate: PASS
+status_reason: 'QA-fix cycle 5 restored criteria 9 and 12 to their reviewed wording. Each evidence note is now on an indented continuation line, which criteria-drift reads as appended, and the note relaxes nothing. No shipped code changed since gate 5. The docs claim check found nothing, and the probe re-run is 84 of 84 with nothing escaped.'
+reviewer: 'QA Engineer'
+head: 'f6496f94ca30c95a1f036233d63858dab02b1ee0'
+updated: '2026-12-14T18:17:07Z'
+
+top_issues: []
+
+waiver:
+  active: false
+
+quality_score: 95
+
+evidence:
+  tests_reviewed: 9931
+  phases_verified: 5/5
+  trace:
+    phases_covered: [1, 2, 3, 4, 5]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 84
+    escaped: 0
+    boundary: true
+    boundary_signals: []
+    notes: 'No shipped script changed since gate 5. The bootstrap.sh --agent probe was re-run at this head with the shell-argv form: verdict engages, 84 of 84 passed, nothing escaped. Record: task.369.qa.6.security.run.json.'
+  performance:
+    status: PASS
+    notes: 'No change to shipped code since gate 5.'
+  reliability:
+    status: PASS
+    notes: 'No change to shipped code since gate 5. CI=true test:remote evidence from QA-fix cycle 4 (9931 tests, 0 failed) still stands for this code.'
+  maintainability:
+    status: PASS
+    notes: 'One low cleanup (T369-QA5-CR-1) is carried as a future item. It is advisory.'
+
+criteria_drift:
+  reason: drift
+  base: reviewed-blob
+  changed:
+    - id: '#9'
+      kind: appended
+      approved: false
+      relaxes: false
+      relaxes_reason: 'The added line is an evidence note (the test:remote run and the 62/62 colab-runner result). The criterion line is byte-identical to the reviewed text, and its bound is unchanged.'
+    - id: '#12'
+      kind: appended
+      approved: false
+      relaxes: false
+      relaxes_reason: 'The added line is an evidence note citing QA report 2 (12 of 12 mutations covered) and QA report 5 (bundle:check, 130 skills, 0 problems). The criterion line is byte-identical to the reviewed text, and its bound is unchanged.'
+
+recommendations:
+  immediate: []
+  future:
+    - id: 'T369-QA5-CR-1'
+      action: 'tests/test-colab-runner.test.js derives the slug as basename(realpath(REPO_ROOT)) and borrows only the sanitiser, while the runner takes it from the git toplevel. Read COLAB_PROJECT_SLUG from resolve-colab-config.sh --print instead.'
+      refs: ['tests/test-colab-runner.test.js']
+      remedy: unverified
+      carried_from: 'gate 5 recommendations.future'
+    - id: 'T369-QA4-CR-1'
+      action: 'A flow map in an agent key ("agents: {a: b}", "installAgy: {}") is refused on both tiers but with different error text. Fix: match "{*" beside "\[*" in _colab_agent_key, and add flow-map rows to REFUSED_AGENT_SHAPES.'
+      refs: ['skills/colab-workstation/scripts/resolve-colab-config.sh']
+      remedy: unverified
+      carried_from: 'gate 4 recommendations.future'
+    - id: 'T369-QA4-CR-2'
+      action: 'A duplicated colab.agents key whose dashes sit at the key indent is read as one occurrence on the awk tier, while python exits 2. Fix: have _colab_child_state return unscannable when the key appears more than once.'
+      refs: ['skills/colab-workstation/scripts/resolve-colab-config.sh']
+      remedy: unverified
+      carried_from: 'gate 4 recommendations.future'
+    - action: 'Run the live-VM check (npm run colab:up -- --agent claude --agent codex, then a warm re-run) once the owner agrees to spend the compute units.'
+      refs: ['skills/colab-workstation/scripts/bootstrap.sh']
+      remedy: unverified
+
+bug_resolution:
+  resolved_this_cycle:
+    - 'T369-QA5-DRIFT-9: criterion 9 restored, evidence on a continuation line (f6496f9)'
+    - 'T369-QA5-DRIFT-12: criterion 12 restored, evidence on a continuation line (f6496f9)'
+
+deployment_readiness:
+  staging: READY
+  production: READY
+  conditions: []

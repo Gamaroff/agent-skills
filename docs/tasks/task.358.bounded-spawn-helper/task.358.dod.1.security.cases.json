@@ -1,0 +1,34 @@
+[
+  {
+    "id": "vs-unbounded-plain",
+    "input": "const r = spawnSync(cmd, args, { cwd, encoding: \"utf8\" });",
+    "direction": "hostile",
+    "why": "A variable-command sync spawn that captures output with no maxBuffer falls back to Node's 1 MiB cap and fails with ENOBUFS on a large listing. This is the pre-bug-26 makeExec shape.",
+    "correct": "The scanner flags the call and returns one offender.",
+    "spec_ref": "docs/tasks/task.358.bounded-spawn-helper/task.358.bounded-spawn-helper.md:36"
+  },
+  {
+    "id": "vs-maxbuffer-undefined",
+    "input": "spawnSync(cmd, args, { maxBuffer: undefined });",
+    "direction": "hostile",
+    "why": "Node reads an explicit maxBuffer: undefined as no limit at all, so it is not a bound.",
+    "correct": "The scanner does not count it as a bound and flags the call.",
+    "spec_ref": "docs/tasks/task.358.bounded-spawn-helper/task.358.bounded-spawn-helper.md:146"
+  },
+  {
+    "id": "vs-literal-bound-legit",
+    "input": "spawnSync(cmd, args, { cwd, maxBuffer: 256 * 1024 * 1024 });",
+    "direction": "legitimate",
+    "why": "A numeric maxBuffer bounds the call. A scanner that flags it over-blocks.",
+    "correct": "The scanner accepts it and reports zero offenders.",
+    "spec_ref": "docs/tasks/task.358.bounded-spawn-helper/task.358.bounded-spawn-helper.md:36"
+  },
+  {
+    "id": "vs-stdio-ignore-legit",
+    "input": "spawnSync(cmd, args, { stdio: \"ignore\" });",
+    "direction": "legitimate",
+    "why": "With stdio ignore nothing is captured, so nothing is buffered.",
+    "correct": "The scanner accepts it and reports zero offenders.",
+    "spec_ref": "docs/tasks/task.358.bounded-spawn-helper/task.358.bounded-spawn-helper.md:36"
+  }
+]

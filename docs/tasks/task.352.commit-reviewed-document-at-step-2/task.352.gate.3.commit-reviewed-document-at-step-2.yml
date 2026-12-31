@@ -1,0 +1,97 @@
+schema: 2
+task: 'task.352.commit-reviewed-document-at-step-2'
+task_title: 'Commit the reviewed document with its review report at the end of Step 2'
+gate: CONCERNS
+status_reason: 'Cycle 2 fixes hold: the engine runs no jq (a stub jq that prints junk and exits 3 is never called), CDPATH is unset, and each fix was reverted with its test red. Cycle 3 reproduced one medium finding in the new emit path (a hook detail over about 128 KB cannot be passed to node as one argument, so the answer degrades to the reason alone and looks like a full answer) and one low finding (a host with a global core.hooksPath turns four engine tests red). No high finding; every success criterion is met.'
+reviewer: 'QA Engineer'
+head: '1591a4e5d243fa05a23765ef49a8be5599a37049'
+updated: '2026-12-05T06:02:08Z'
+
+top_issues:
+  - id: 'T352-QA-4'
+    severity: medium
+    file: 'shared/resources/commit-reviewed-doc.sh'
+    finding: 'Closed in cycle 3: the work item id and the JSON now come from node; the stub-jq test asserts the full answer, the commit SHA, the docs(task.9) subject and that jq is never run. Reverted in cycle 2, the test went red.'
+    suggested_action: 'none'
+    suggested_owner: dev
+    status: closed
+    fixed_date: '2026-12-05'
+  - id: 'T352-QA-5'
+    severity: medium
+    file: 'shared/resources/commit-reviewed-doc.sh'
+    finding: 'Closed in cycle 3: a jq that exits non-zero can no longer silence the answer; the engine does not call it.'
+    suggested_action: 'none'
+    suggested_owner: dev
+    status: closed
+    fixed_date: '2026-12-05'
+  - id: 'T352-QA-6'
+    severity: low
+    file: 'shared/resources/commit-reviewed-doc.sh'
+    finding: 'Closed in cycle 3: unset CDPATH; the CDPATH test (bash and zsh) was red with the line removed.'
+    suggested_action: 'none'
+    suggested_owner: dev
+    status: closed
+    fixed_date: '2026-12-05'
+  - id: 'T352-QA-7'
+    severity: medium
+    file: 'shared/resources/commit-reviewed-doc.sh'
+    finding: 'emit passes every value to node as a command-line argument, and one argument over about 128 KB cannot be exec-ed (E2BIG). A pre-commit hook that prints 200 KB makes emit fall back to {"reason":"commit-failed","exitCode":0}: doc, report, stamp and the hook output are gone, and the line is valid JSON with the right reason, so a caller cannot tell it from a full answer. Reproduced: hook printing 200000 bytes -> the reason-only line; control, 20000 bytes -> doc and a 20000-byte detail carried. The reason, which is what the caller acts on, survives and nothing is committed wrongly; what is lost is the hook output Step 2 asks the caller to log. Origin: code-review CR-1 (cycle 3), reproduced by QA.'
+    suggested_action: 'Cap detail before it reaches node (for example 4000 characters, with a truncation marker) and mark the fallback line as degraded (a degraded: true key) so it cannot be taken for a full answer. Add a test with a hook that prints well over 128 KB, asserting the reason, doc, a non-empty capped detail and the marker.'
+    suggested_owner: dev
+    status: open
+  - id: 'T352-QA-8'
+    severity: low
+    file: 'shared/resources/tests/commit-reviewed-doc.test.mjs'
+    finding: 'The fixture repositories inherit the host global git config. With a global core.hooksPath pointing elsewhere, the two hook tests (commit-failed, unverified) do not run their hooks and go red under bash and zsh. Reproduced: GIT_CONFIG_GLOBAL=<file with core.hooksPath=/nonexistent> GIT_CONFIG_NOSYSTEM=1 node --test shared/resources/tests/commit-reviewed-doc.test.mjs -> 4 failures, 27 pass; unset, 31 pass. Raised as advisory in cycles 1 and 2; now reproduced. Origin: code-review CR-2 (cycle 3), reproduced by QA.'
+    suggested_action: 'Set core.hooksPath locally in the fixture to the repository hooks directory; a local value overrides the global one. Re-run with the global config above; all 31 must pass.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 90 # no NFR is CONCERNS or FAIL; the open medium finding sets the gate, not the score
+
+evidence:
+  tests_reviewed: 52
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [1]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary_signals: []
+    notes: 'boundary: false. Paths reach git behind --; no caller-supplied pattern is parsed. No input-validation boundary is delivered.'
+  performance:
+    status: PASS
+    notes: 'No bound to meet. The node calls added in cycle 2 run once or twice per invocation.'
+  reliability:
+    status: PASS
+    notes: 'Every outcome exits 0 and none commits more than the two paths. The one degraded state is an over-large detail (T352-QA-7): the reason survives, the detail does not.'
+  maintainability:
+    status: PASS
+    notes: 'One engine, one Step 2 section, bundled copies current. No jq remains in the engine.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T352-QA-7 (cap detail, mark the degraded fallback) and T352-QA-8 (local core.hooksPath in the fixture).'
+      refs: ['shared/resources/commit-reviewed-doc.sh', 'shared/resources/tests/commit-reviewed-doc.test.mjs']
+  future:
+    - action: 'The Step 2 guard halts on any brace in DOC or REPORT, including a real path that holds one, and says "substitute" (cycle 2 CR-4, advisory, not reproduced as a defect).'
+      refs: ['shared/resources/develop-pipeline-step-2-review.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T352-QA-7 fixed']

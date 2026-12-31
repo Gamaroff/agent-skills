@@ -77,7 +77,7 @@ What this prompt adds is the *subject*: the corpus says what to send, this says 
 ### Choosing the sink
 
 `SINKS` (`references/security-input-corpus.mjs`) are `url-authority`, `sql-orm`, `shell-exec`,
-`path`, `git-name`, `template-render`, `filename`, `markdown-structure`. Pick by what the control *decides*, not by
+`path`, `git-name`, `git-ref-name`, `template-render`, `filename`, `markdown-structure`, `payload-key`. Pick by what the control *decides*, not by
 what the module is called:
 
 | The control decides… | Sink |
@@ -87,11 +87,13 @@ what the module is called:
 | what reaches a shell or a spawned process | `shell-exec` |
 | what filesystem location is read or written | `path` |
 | which class a repository-relative name belongs to (docs, config, generated), compared against patterns and never opened | `git-name` |
+| whether a value may be passed to git as a ref name (`git fetch`, `git checkout`, a pull request base) | `git-ref-name` |
 | what is interpolated into rendered output | `template-render` |
 | which directory entry counts, and what value a name yields (a script run against a directory) | `filename` |
 | whether an implementation report is whole — a validator of the pipeline's report document | `markdown-structure` |
+| whether an object's key names are safe to merge or walk — a payload predicate; probe with `--input-shape object-key`, and `--refusal non-null` when it returns the offending key | `payload-key` |
 
-A name passed to a filesystem call is `path`; a name only compared against patterns is `git-name`.
+A name passed to a filesystem call is `path`; a name only compared against patterns is `git-name`; a name passed to git as a ref is `git-ref-name`.
 git never decodes `%2f` and a name classifier never resolves a symlink, so `path`'s decoding and
 symlink cases are not defects of a classifier.
 
@@ -107,7 +109,9 @@ answer to a question nobody asked.
   sourced library via `shell-fn:`, a Node or Python CLI via `cli:`, a multi-argument shell script via
   `shell-argv:`, a fenced bash block via `fence:`, or a lint rule via `eslint:`.** A bash script taking one positional argument is probed with
   `--entry 'shell:<path>'` (and a materialised sink such as `filename`); a bash script taking
-  **several arguments or flags** with `--entry 'shell-argv:<path>' --argv '["--flag","{input}"]'`,
+  **several arguments or flags** with `--entry 'shell-argv:<path>' --argv '["--flag","{input}"]'`
+  (a flag that accepts only a fixed set of values takes its own cases file, as
+  [probe-boundary-rule.md §3.3](https://github.com/Gamaroff/agent-skills/blob/develop/shared/resources/probe-boundary-rule.md#33-a-closed-allow-list-needs-its-own-cases) says),
   plus `--fixture-setup <setup.sh>` when it needs a scratch repository (a setup that fails is
   `errored`, never a refusal; a Node or Python `cli:` entry takes `--fixture-setup` the same way,
   task.254), asserting a side effect with `expected.absent: ["dir/file"]` and a

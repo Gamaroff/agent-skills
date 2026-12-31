@@ -1,0 +1,143 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "9994d059f4626614e27017a755bd0e60555a5813",
+  "dirty_paths": [
+    "docs/tasks/task.355.qa-fix-step4-guard-reports-a-failed-nul-listing/task.355.implementation.1.qa-fix-step4-guard-reports-a-failed-nul-listing-initial-run.md",
+    "docs/tasks/task.355.qa-fix-step4-guard-reports-a-failed-nul-listing/task.355.pr-review.1.qa-fix-step4-guard-reports-a-failed-nul-listing.md"
+  ],
+  "document": "docs/tasks/task.355.qa-fix-step4-guard-reports-a-failed-nul-listing/task.355.qa-fix-step4-guard-reports-a-failed-nul-listing.md",
+  "result": {
+    "bytes": 7337,
+    "sha256": "2fa088a448bf740b37030d53a3d3c259e80f402b8ca01d2325edb1eb732be6f9",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 7,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "9c41b6eb2b893b327ac3bea83990d5f8212c05e63a9ad83e8f39879c9e00b37f",
+      "status": "PASS",
+      "description": "Gitlink with untracked file refused when only NUL listing fails, bash and zsh",
+      "code_citation": "skills/qa-fix/SKILL.md:939",
+      "test_citation": "tests/qa-fix-step4-guard.test.js:769",
+      "members": [
+        {
+          "member": "bash",
+          "evidence": "tests/qa-fix-step4-guard.test.js:1008",
+          "status": "PASS"
+        },
+        {
+          "member": "zsh",
+          "evidence": "tests/qa-fix-step4-guard.test.js:414",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "SKILL.md:939 makes the producer print '\\\\0could-not-look\\\\0' when `ls-files -s -z` fails, and :941 makes the reader refuse on that record. The proxy gate is removed. Three committed REFUSED scenarios cover it: failed-nul-listing (:769), failed-nul-listing-nested (:779) and failed-nul-listing-after-partial-record (:789). Each runs through runDirect over SHELLS (bash, plus zsh when installed), and each must print the BOUNDARY_REFUSAL text with exit 1. The file sits in tests/*.test.js under npm test (test:suite). .github/workflows/test.yml runs that on pull_request and installs zsh first, so both shells run per PR. criteria-drift: clean (exit 0)."
+    },
+    {
+      "id": "#2",
+      "text_hash": "4994171fe9ca60bf46c0b45acf18617ceaab2b00a9eca969b91eded8086a37e2",
+      "status": "PASS",
+      "description": "Same shim shape with working listing is admitted, committed scenario",
+      "code_citation": "skills/qa-fix/SKILL.md:939",
+      "test_citation": "tests/qa-fix-step4-guard.test.js:722",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The ADMITTED scenario working-nul-listing-with-shim (:722) puts a pass-through gitShim on PATH. Its pattern '* no-such-argument *' never matches. The loop at :729 asserts exit 0 and empty stdout under each shell. That runs per PR through npm test in test.yml."
+    },
+    {
+      "id": "#3",
+      "text_hash": "b02c2b058447562f8a1f097e24bcdc155d276b91eb215d1fd0ee6e83de33a821",
+      "status": "PASS",
+      "description": "Every scenario that passed before this change still passes",
+      "code_citation": "tests/qa-fix-step4-guard.test.js:729",
+      "test_citation": "tests/qa-fix-step4-guard.test.js:1008",
+      "members": [
+        {
+          "member": "ADMITTED scenarios (pre-existing ids)",
+          "evidence": "tests/qa-fix-step4-guard.test.js:729",
+          "status": "PASS"
+        },
+        {
+          "member": "REFUSED scenarios (pre-existing ids)",
+          "evidence": "tests/qa-fix-step4-guard.test.js:1008",
+          "status": "PASS"
+        },
+        {
+          "member": "DIRECT_MUTANTS (pre-existing, incl. the 2 re-pointed NUL-read mutants)",
+          "evidence": "tests/qa-fix-step4-guard.test.js:1311",
+          "status": "PASS"
+        },
+        {
+          "member": "hostile-slot and other standalone guard tests",
+          "evidence": "tests/qa-fix-step4-guard.test.js:275",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The diff deletes no existing scenario. runDirect only gains an optional pathOf argument, and the existing entries keep their default PATH. Every pre-existing scenario stays in the same file, and npm test runs that file per PR. QA report qa.2 line 51 records 79/79 for the file, and qa.1 line 138 records 181/181 across the related suites that read the qa-fix SKILL.md."
+    },
+    {
+      "id": "#4",
+      "text_hash": "df45fb407c470758fd3aadf20eda9d50f62d058b3486fd10a7d65c0883a449f4",
+      "status": "PASS",
+      "description": "No performance criterion applies; change adds no extra listing",
+      "code_citation": "skills/qa-fix/SKILL.md:939",
+      "test_citation": "NOT_APPLICABLE: task states no performance tests apply (task.355...md:191)",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The task's Testing Strategy says at line 191: 'Not applicable: ... no performance criterion applies'. The criterion states no numeric bound. Structurally, the SKILL.md diff deletes the proxy `ls-files -s` call (old line 932) and keeps one `ls-files -s -z` call at :939, so look_gitlinks now runs one listing per depth instead of two. QA reports qa.1:66 and qa.2:54 record the same."
+    },
+    {
+      "id": "#5",
+      "text_hash": "f43d594429b3be948bf37c57fa02b524cdde197a80f3d569b7bb1d05df9ba52c",
+      "status": "PASS",
+      "description": "Proxy-only-gate mutant turns new scenario red, named in QA report",
+      "code_citation": "docs/tasks/task.355.qa-fix-step4-guard-reports-a-failed-nul-listing/task.355.qa.2.qa-fix-step4-guard-reports-a-failed-nul-listing.md:53",
+      "test_citation": "tests/qa-fix-step4-guard.test.js:1050",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The committed DIRECT_MUTANTS entry 'the proxy-only gate (a failure of only the parsed listing reads clean)' (:1050) puts PROXY_GATE (:1046) back in place of the in-stream record. It runs scenario failed-nul-listing and expects exit 0 from the broken block. A second entry at :1057 does the same at nested depth. The loop at :1311 runs them as tests per PR. QA report qa.2 line 53 names the first mutant by its exact title, and qa.1 line 67 names both."
+    },
+    {
+      "id": "#6",
+      "text_hash": "eb01af7fae265308e7bb1b83ece4fbd8a183abade3b791cd571d3f61d5f54a57",
+      "status": "PASS",
+      "description": "npm run validate -- skills/qa-fix/ and npm run ci:fast pass",
+      "code_citation": ".github/workflows/test.yml:1",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ 9994d059f4626614e27017a755bd0e60555a5813 — RERUN_AT_HEAD is none. The recorded ci:fast result (9595/0) is from the Step 3 run, before the cycle-1 fix commit 2443960c5 changed SKILL.md:939 and the guard test. The head is 9994d059f, and only the guard suite and related suites were re-run after that fix (79/79, 181/181; qa.2:54). So no full ci:fast result exists at the head. CI runs both commands on the PR: test.yml runs 'npm run format:check' and 'npm test' (that pair is ci:fast), and validate.yml:67-75 runs quick_validate.py on every skills/*/ directory, qa-fix included. Grade from the PR head's CI reading.",
+      "ci_reading": "CI reading 1: SUCCESS @ 9994d059f4626614e27017a755bd0e60555a5813"
+    },
+    {
+      "id": "#7",
+      "text_hash": "bb9c617fe0428cd1292ceac55dd81a47f98b42d4ac14f9906627a6df0f60df8a",
+      "status": "PASS",
+      "description": "CHANGELOG [Unreleased] cites (task 355)",
+      "code_citation": "CHANGELOG.md:48",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "CHANGELOG.md:48 sits under '## [Unreleased]' (line 5) and '### Fixed'. It reads '**qa-fix Step 4 refuses a changed directory when its gitlink listing fails (task 355).**', which cites (task 355) under [Unreleased] as the criterion asks. No changelog corpus guard pins this entry."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "#6",
+      "note": "QA report qa.2:54 accepts the Step 3 ci:fast figure (9595/0) after a later code change (2443960c5) and re-runs only the related suites. The criterion's evidence at the head therefore has to come from PR CI."
+    },
+    {
+      "ac_id": "#1",
+      "note": "Open LOW T355-QA-2 (qa.2:40): the parsed listing sends git's stderr to /dev/null, so a failed listing shows only the boundary HALT with no git diagnostic. Gate 2 carries it in recommendations.future. It is not a criterion of this task."
+    }
+  ]
+}

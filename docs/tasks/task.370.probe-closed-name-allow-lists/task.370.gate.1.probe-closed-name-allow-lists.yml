@@ -1,0 +1,62 @@
+schema: 2
+task: 'task.370.probe-closed-name-allow-lists'
+task_title: 'Probe closed name allow-lists with their own cases'
+gate: PASS
+status_reason: 'All 3 phases verified, all 9 success criteria met, both mutation proofs covered, NFRs PASS. One low, high-confidence code-review bug (CR-1, repo-relative path for a `..name` directory) reproduced by QA and left open for the fix loop.'
+reviewer: 'QA Engineer'
+head: '85672525a1ddfd1e476fe72bb45531433948a659'
+updated: '2026-12-14T21:18:21Z'
+
+top_issues:
+  - id: 'T370-CR-1'
+    severity: low
+    file: 'shared/resources/security-probe.mjs'
+    finding: 'casesSourceFor decides containment with rel.startsWith(".."), so a cases file inside the repository under a directory named like `..cases/` keeps its absolute path in cases_source.path instead of a repo-relative one (origin: code-review, reproduced by QA; control: tests/ and /tmp behave correctly).'
+    suggested_action: 'Decide containment with the isWithin helper already used by resolveEntry, and add a test for a `..name` directory inside the repository.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 5
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: [2]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary_signals: ["never"]
+    boundary_reason: 'The one signal is "never" in SC4 ("never under .claude/state/"), a rule about where QA writes a file, not an input gate. The diff adds no accept/reject predicate: casesSourceFor and withCasesSource describe a run and pick a message; neither prevents an action.'
+    notes: 'boundary: false. Candidates named: casesSourceFor (returns null for an unknown sink; no action depends on it), withCasesSource (selects reason_detail text; never changes the verdict). No new input reaches a shell or path sink.'
+  performance:
+    status: PASS
+    notes: 'Not applicable: the task sets no performance bound. casesSourceFor hashes bytes already read once.'
+  reliability:
+    status: PASS
+    notes: 'Records without the new keys still load through readRecord (test). Verdict, reason and controlKey unchanged.'
+  maintainability:
+    status: PASS
+    notes: 'Rule stated once (§3.3); four citations are one-line pointers. Bundle in sync, both skills validate.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate: []
+  future: []
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []

@@ -83,7 +83,11 @@ function fenceAfter(text, needle, nth = 0) {
 function scratchRepo() {
   const root = makeConsumerRoot(REPO_ROOT, "carry-5c-");
   const g = (...args) => {
-    const r = spawnSync("git", args, { cwd: root, encoding: "utf8" });
+    const r = spawnSync("git", args, {
+      cwd: root,
+      encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
+    });
     assert.equal(r.status, 0, `git ${args.join(" ")}: ${r.stderr}`);
     return r.stdout.trim();
   };

@@ -31,7 +31,8 @@
 
 const fs = require("fs");
 const path = require("path");
-const { execFileSync } = require("child_process");
+// Bundled beside handover-verify.js, which requires it (task 358).
+const { boundedExecFileSync } = require("../references/bounded-spawn.js");
 
 const hv = require("../references/handover-verify.js");
 const hr = require("../references/handover-render.js");
@@ -237,7 +238,7 @@ function writeArtifacts(sidecarPath, records, ctx, status) {
 
 function defaultExec(argv, stdin) {
   try {
-    const stdout = execFileSync(argv[0], argv.slice(1), {
+    const stdout = boundedExecFileSync(argv[0], argv.slice(1), {
       encoding: "utf8",
       input: stdin === undefined || stdin === null ? undefined : String(stdin),
       stdio: ["pipe", "pipe", "pipe"],
@@ -366,7 +367,7 @@ function ttyConfirmCommand(rec) {
 function ttyConfirm(rec) {
   try {
     const cmd = ttyConfirmCommand(rec);
-    const reply = execFileSync(cmd.argv[0], cmd.argv.slice(1), {
+    const reply = boundedExecFileSync(cmd.argv[0], cmd.argv.slice(1), {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "inherit"],
       env: cmd.env,

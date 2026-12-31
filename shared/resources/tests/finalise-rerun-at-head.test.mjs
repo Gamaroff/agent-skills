@@ -49,6 +49,7 @@ const git = (cwd, ...args) =>
       cwd,
       env: ENV,
       encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
       stdio: ["ignore", "pipe", "pipe"],
     },
   ).trim();
@@ -890,6 +891,14 @@ test("a list the parse ends early, or under a key spelt with an escape, is refus
       "  note: |\n    text\n  finalise:\n    deferralApprover: x\n",
     ],
     [
+      "the exact block key, in a second document indented whole (bug.25)",
+      "a: 1\n---\n  finalise:\n    deferralApprover: x\n",
+    ],
+    [
+      "the exact block key, in a second document indented whole under --- !!map (bug.25)",
+      "a: 1\n--- !!map\n  finalise:\n    deferralApprover: x\n",
+    ],
+    [
       "the exact block key after a lone CR",
       "a: 1\nnote: x\rfinalise:\n  deferralApprover: x\n",
     ],
@@ -911,6 +920,45 @@ test("a list the parse ends early, or under a key spelt with an escape, is refus
     'note: |\n  "finalis\\x65":\n    x: 1\n',
   ])
     assert.doesNotThrow(() => eng.parseRerunList(config), config);
+});
+
+test("finalise: a document marker that carries content on its row is refused, not read as no list (T347-CR-101)", () => {
+  // writtenKeys, shared with the ci and pipeline paths, refuses the row; before task 347 this
+  // path read each of these as [] and re-ran nothing.
+  for (const config of [
+    "--- {finalise: {rerunAtHead: [echo a]}}\nother: 1\n",
+    "... {finalise: {rerunAtHead: [echo a]}}\nother: 1\n",
+    "---\t{finalise: {rerunAtHead: [echo a]}}\nother: 1\n",
+    "other: 1\n--- {finalise: {rerunAtHead: [echo a]}}\n",
+  ])
+    assert.throws(() => eng.parseRerunList(config), /document marker/, config);
+  // a bare marker, or one followed only by a comment, is a marker: the list is read
+  for (const head of ["---\n", "--- # c\n", "---\t# c\n", "---   \n"])
+    assert.deepEqual(
+      eng.parseRerunList(`${head}${LIST("echo a")}`),
+      ["echo a"],
+      head,
+    );
+  for (const tail of ["...\n", "... # end\n"])
+    assert.deepEqual(
+      eng.parseRerunList(`${LIST("echo a")}${tail}`),
+      ["echo a"],
+      tail,
+    );
+  // a --- row carrying only node properties tags the mapping below it: read, as on develop (T347-CR-201)
+  for (const head of ["--- !!map\n", "--- &root\n", "--- !!map &a # c\n"])
+    assert.deepEqual(
+      eng.parseRerunList(`${head}${LIST("echo a")}`),
+      ["echo a"],
+      head,
+    );
+  // a flow node against its property, or a property outside the allow-list, is content (T347-CR-301)
+  for (const config of [
+    '--- !!map{"finalise":{"rerunAtHead":["echo a"]}}\nother: 1\n',
+    '--- &r{"finalise":{"rerunAtHead":["echo a"]}}\nother: 1\n',
+    `--- !foo\n${LIST("echo a")}`,
+  ])
+    assert.throws(() => eng.parseRerunList(config), /document marker/, config);
 });
 
 test("only a file /finalise writes is a DoD record: code named like one is code (T319-CR-408)", (t) => {
@@ -1893,4 +1941,75 @@ test("the list is deduplicated, a criterion can name two commands, and one run s
     ],
   );
   assert.deepEqual(eng.codeSpans("x ``a `b` c`` y `d`"), ["a `b` c", "d"]);
+});
+
+// bug.24: a criteria section the reader reads, and a listed command shown only under an AC heading. The
+// empty-entries branch refused that command; the entries branch read past it and answered none-named.
+test("a listed command shown under an AC heading that no read criterion names is refused, beside a readable criterion (bug.24)", (t) => {
+  const read = reader(t);
+  const head = "# T\n\n## Success Criteria\n\nSee below.\n\n";
+  const tail = "\n## AC1 x\n\n- `echo a` passes\n\n## Other\n\nNone.\n";
+  const fence2 = "  ```";
+  // the probe table's four none-named rows
+  for (const block of [
+    `1. <!-- c\n${fence2}\n  -->\n${fence2}\n`,
+    `1. text\n${fence2}\n  x\n${fence2}\n`,
+    "1. <!-- c\n   ```\n",
+    "1. text\n",
+  ]) {
+    const r = read(head + block + tail);
+    assert.equal(r.reason, "scan-broken", JSON.stringify(block));
+    assert.match(r.message, /`echo a`/, JSON.stringify(block));
+    // a comment behind a list marker is an HTML block: the whole document is read, and the message
+    // says so rather than placing the command under an AC heading
+    assert.match(
+      r.message,
+      block.includes("<!--") ? /holds an HTML block/ : /under an AC heading/,
+      JSON.stringify(block),
+    );
+  }
+  // an AC heading at any level, inside the criteria section or after it, on a line that is no checkbox
+  for (const doc of [
+    "# T\n\n## Success Criteria\n\n1. text\n\n### AC1 x\n\nRun `echo a`.\n\n## Other\n\nNone.\n",
+    "# T\n\n## Success Criteria\n\n- [ ] text\n\n#### 2. AC-1: x\n\n`echo a` passes\n",
+    "# T\n\n## Success Criteria\n\n1. text\n\n## Notes\n\n### AC2\n\n**`echo a`** passes\n",
+  ])
+    assert.equal(read(doc).reason, "scan-broken", doc);
+  // controls: a read criterion names it; no AC heading; an AC heading in a fence; a heading that only
+  // contains the word; an AC heading's region ends at the next heading of its level or above
+  assert.equal(read(head + "1. `echo a` passes\n" + tail).reason, "ran");
+  for (const doc of [
+    "# T\n\n## Success Criteria\n\n1. text\n\n## Other\n\n`echo a`\n",
+    "# T\n\n## Success Criteria\n\nRun `echo a` first.\n\n1. text\n",
+    "# T\n\n## Success Criteria\n\n1. text\n\n```\n### AC1\n`echo a`\n```\n",
+    "# T\n\n## Success Criteria\n\n1. text\n\n## Rollback criteria\n\n`echo a`\n",
+    "# T\n\n## Success Criteria\n\n1. text\n\n### AC1\n\nx\n\n### Notes\n\n`echo a`\n",
+  ])
+    assert.equal(read(doc).reason, "none-named", doc);
+});
+
+test("a command one criterion names runs only when no other listed command stands unnamed under an AC heading (bug.24)", (t) => {
+  const { dir, run } = fixture(t, {
+    config: LIST("echo a", "echo b"),
+    criteria: ["`echo a` passes"],
+  });
+  writeFileSync(
+    join(dir, DOC),
+    "# T\n\n## Success Criteria\n\n- [ ] `echo a` passes\n\n## AC2 b\n\n- `echo b` passes\n",
+  );
+  const r = run().rec;
+  assert.equal(r.reason, "scan-broken");
+  assert.match(r.message, /`echo b`/);
+  assert.deepEqual(r.runs, []);
+  // control: a read criterion names each, so the AC heading hides nothing and both run
+  writeFileSync(
+    join(dir, DOC),
+    "# T\n\n## Success Criteria\n\n- [ ] `echo a` passes\n- [ ] `echo b` passes\n\n## AC2 b\n\n- `echo b` passes\n",
+  );
+  const both = run().rec;
+  assert.equal(both.reason, "ran");
+  assert.deepEqual(
+    both.runs.map((x) => x.command),
+    ["echo a", "echo b"],
+  );
 });

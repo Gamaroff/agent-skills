@@ -1,0 +1,87 @@
+schema: 2
+task: 'task.371.task-370-probe-follow-ups'
+task_title: 'Task 370 probe follow-ups — real-path containment and §3.3 run counts'
+gate: PASS
+status_reason: 'T371-QA-1 is resolved. The owner approved the reworded criterion #4 (commit 4fc023f43), and criteria-drift.js now reports approved: true. The only open entries are two LOW line citations in the task document that drifted when the cycle 1 and 2 fixes added lines.'
+reviewer: 'QA Engineer'
+head: '4fc023f4363c0cf4e7b8ef336be9dc9410c72c3c'
+updated: '2026-12-15T06:42:57Z'
+
+top_issues:
+  - id: 'T371-QA-4'
+    severity: low
+    file: 'docs/tasks/task.371.task-370-probe-follow-ups/task.371.task-370-probe-follow-ups.md'
+    finding: 'The Dev Agent Record cites security-probe.mjs:5198 for the declined count and :3041 for the id@shell form. At HEAD those lines are a JSDoc closer and an allErrored check; the citations now belong at 5229 and 3071 (code-review CR-2, origin: code-review).'
+    suggested_action: 'Update the two citations, or cite by the record field name rather than a line number.'
+    suggested_owner: dev
+    status: closed
+    resolution: 'carried to recommendations.future (route 2b)'
+  - id: 'T371-QA-5'
+    severity: low
+    file: 'docs/tasks/task.371.task-370-probe-follow-ups/task.371.task-370-probe-follow-ups.md'
+    finding: 'Criterion #4 cites security-probe.mjs:5198 for the declined count, which is at line 5229 at HEAD (code-review CR-3, origin: code-review).'
+    suggested_action: 'Correct the citation to 5229 and leave the criterion wording and its approval unchanged.'
+    suggested_owner: dev
+    status: closed
+    resolution: 'carried to recommendations.future (route 2b)'
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 25
+  phases_verified: 3/3
+  trace:
+    phases_covered: [1, 2, 3]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: reasoned
+    probes_executed: 0
+    escaped: 0
+    boundary: false
+    boundary_signals: []
+    notes: 'boundary: false. No code changed since gate 3. Candidates from earlier cycles: casesSourceFor and realpathProvable. Both decide how a cases-file path is recorded, and neither blocks an action.'
+  performance:
+    status: PASS
+    notes: 'No code change since gate 3.'
+  reliability:
+    status: PASS
+    notes: 'No code change since gate 3. The cases tests pass 25/0.'
+  maintainability:
+    status: PASS
+    notes: 'Two drifted line citations, recorded as LOW top issues.'
+
+criteria_drift:
+  reason: drift
+  base: reviewed-blob
+  changed:
+    - id: '#4'
+      kind: reworded
+      approved: true
+
+recommendations:
+  immediate: []
+  future:
+    - id: 'T371-QA-4'
+      action: 'Update the Dev Agent Record citations security-probe.mjs:5198 and :3041 to 5229 and 3071, or cite by record field name'
+      refs: ['docs/tasks/task.371.task-370-probe-follow-ups/task.371.task-370-probe-follow-ups.md']
+      carried_from: 'top_issues (route 2b, cycle 4)'
+      remedy: unverified
+    - id: 'T371-QA-5'
+      action: 'Correct the criterion #4 citation security-probe.mjs:5198 to 5229, leaving its wording and approval unchanged'
+      refs: ['docs/tasks/task.371.task-370-probe-follow-ups/task.371.task-370-probe-follow-ups.md']
+      carried_from: 'top_issues (route 2b, cycle 4)'
+      remedy: unverified
+    - action: 'Fold realpathSafe and realpathProvable into one walk-up helper with a strict flag (code-review cleanup CR-1, cycle 3)'
+      refs: ['shared/resources/security-probe.mjs']
+      remedy: unverified
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []

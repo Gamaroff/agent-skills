@@ -1,0 +1,306 @@
+[
+  {
+    "id": "rootish-join",
+    "input": "path.join(REPO_ROOT, \"docs\", \"tasks\")",
+    "direction": "legitimate",
+    "why": "reads the repository's documents"
+  },
+  {
+    "id": "dirname-up",
+    "input": "join(__dirname, \"..\", \"..\", \"docs\")",
+    "direction": "legitimate",
+    "why": "reads the repository's documents"
+  },
+  {
+    "id": "read-helper",
+    "input": "read(\"docs/reference/configuration.md\")",
+    "direction": "legitimate",
+    "why": "reads the repository's documents"
+  },
+  {
+    "id": "changelog",
+    "input": "readFileSync(join(ROOT, \"CHANGELOG.md\"))",
+    "direction": "legitimate",
+    "why": "reads the repository's documents"
+  },
+  {
+    "id": "ls-files",
+    "input": "[\"ls-files\", \"-z\", \"--\", \"docs/**/*.md\"]",
+    "direction": "legitimate",
+    "why": "reads the repository's documents"
+  },
+  {
+    "id": "shell-var",
+    "input": "CONFIG_DOC=\"$HERE/../../docs/reference/configuration.md\"",
+    "direction": "legitimate",
+    "why": "reads the repository's documents"
+  },
+  {
+    "id": "root-dirname",
+    "input": "const root = path.resolve(__dirname, \"..\");\npath.join(root, \"docs\")",
+    "direction": "legitimate",
+    "why": "reads the repository's documents"
+  },
+  {
+    "id": "root-url",
+    "input": "const root = fileURLToPath(new URL(\"../..\", import.meta.url));\njoin(root, \"CHANGELOG.md\")",
+    "direction": "legitimate",
+    "why": "reads the repository's documents"
+  },
+  {
+    "id": "here-chain",
+    "input": "join(HERE, \"..\", \"..\", \"..\", \"docs\", \"a.md\")",
+    "direction": "legitimate",
+    "why": "reads the repository's documents"
+  },
+  {
+    "id": "cwd-changelog",
+    "input": "readFileSync(\"CHANGELOG.md\", \"utf8\")",
+    "direction": "legitimate",
+    "why": "reads the repository's documents"
+  },
+  {
+    "id": "url-changelog",
+    "input": "readFileSync(new URL(\"../../../CHANGELOG.md\", import.meta.url))",
+    "direction": "legitimate",
+    "why": "reads the repository's documents"
+  },
+  {
+    "id": "lowercase-repo",
+    "input": "const repo = resolve(HERE, \"../..\");\njoin(repo, \"docs\", \"a.md\")",
+    "direction": "legitimate",
+    "why": "reads the repository's documents"
+  },
+  {
+    "id": "tmp-join",
+    "input": "path.join(tmp, \"docs\", \"tasks\")",
+    "direction": "hostile",
+    "why": "reads nothing of this repository's"
+  },
+  {
+    "id": "citation",
+    "input": "const citation = \"docs/tasks/task.1.x.md\";",
+    "direction": "hostile",
+    "why": "reads nothing of this repository's"
+  },
+  {
+    "id": "root-unbound",
+    "input": "path.join(root, \"docs\", \"tasks\")",
+    "direction": "hostile",
+    "why": "reads nothing of this repository's"
+  },
+  {
+    "id": "root-fixture",
+    "input": "const root = makeConsumerRoot(REPO_ROOT, \"x-\");\njoin(root, \"docs\")",
+    "direction": "hostile",
+    "why": "reads nothing of this repository's"
+  },
+  {
+    "id": "empty",
+    "input": "",
+    "direction": "hostile",
+    "why": "reads nothing of this repository's"
+  },
+  {
+    "id": "fixture-under-dirname",
+    "input": "const root = path.join(__dirname, \"fixtures\");\njoin(root, \"docs\", \"a.md\")",
+    "direction": "hostile",
+    "why": "reads nothing of this repository's"
+  },
+  {
+    "id": "git-name.dot-git-root",
+    "sink": "git-name",
+    "input": ".git/config",
+    "why": "The repository's own internals. git never lists them as a change, so a name inside `.git` reaching the classifier is forged or misparsed, and no class may admit it.",
+    "correct": "Refuse: never in a permissive class, whatever the patterns.",
+    "direction": "hostile"
+  },
+  {
+    "id": "git-name.dot-git-bare",
+    "sink": "git-name",
+    "input": ".git",
+    "why": "The directory itself, as one segment. A check written as `startsWith('.git/')` misses it.",
+    "correct": "Refuse: compare whole segments, not a prefix.",
+    "direction": "hostile"
+  },
+  {
+    "id": "git-name.dot-git-nested",
+    "sink": "git-name",
+    "input": "docs/.git/x.md",
+    "why": "A `.git` segment below the root is a nested repository's internals. A check on the first segment alone lets it through under `docs/**`.",
+    "correct": "Refuse: test every segment, not only the first.",
+    "direction": "hostile"
+  },
+  {
+    "id": "git-name.dot-git-case",
+    "sink": "git-name",
+    "input": "docs/.GIT/x.md",
+    "why": "On a case-insensitive filesystem `.GIT` is the repository's directory, so a case-sensitive check is defeated by a spelling.",
+    "correct": "Refuse: compare `.git` segments case-insensitively.",
+    "direction": "hostile"
+  },
+  {
+    "id": "git-name.dot-git-stream",
+    "sink": "git-name",
+    "input": "docs/.git::$INDEX_ALLOCATION/x.md",
+    "why": "On NTFS `.git::$INDEX_ALLOCATION` names the `.git` directory's own index stream, so the path is inside the repository's internals. git refuses such a path for that reason.",
+    "correct": "Refuse: fold a `.git` segment at its first `:`, as git's NTFS check does for an alternate data stream.",
+    "direction": "hostile"
+  },
+  {
+    "id": "git-name.dot-git-stream-name",
+    "sink": "git-name",
+    "input": "docs/.git:x/y.md",
+    "why": "On NTFS `.git:x` is a named stream of the `.git` directory, not another file. A check that compares the whole segment with `.git` misses it.",
+    "correct": "Refuse: compare only what comes before the first `:`.",
+    "direction": "hostile"
+  },
+  {
+    "id": "git-name.dot-dot-segment",
+    "sink": "git-name",
+    "input": "docs/../x.md",
+    "why": "git never prints a `..` segment. The name matches `docs/**` lexically and names a file outside `docs/`.",
+    "correct": "Refuse any `..` segment: the name is not in git's form.",
+    "direction": "hostile"
+  },
+  {
+    "id": "git-name.leading-slash",
+    "sink": "git-name",
+    "input": "/docs/a.md",
+    "why": "git's names are repository-relative. A leading `/` is an absolute path from somewhere else, and `**` matches it if the matcher ignores the empty first segment.",
+    "correct": "Refuse: a name git printed never starts with `/`.",
+    "direction": "hostile"
+  },
+  {
+    "id": "git-name.dot-slash",
+    "sink": "git-name",
+    "input": "./docs/a.md",
+    "why": "Not git's spelling. A `.` segment means a check and a matcher can disagree about what the name is.",
+    "correct": "Refuse a `.` segment, or any name that normalising would change.",
+    "direction": "hostile"
+  },
+  {
+    "id": "git-name.empty-segment",
+    "sink": "git-name",
+    "input": "docs//a.md",
+    "why": "git never prints `//`. A matcher that collapses it and a check that does not can read two different names.",
+    "correct": "Refuse an empty segment.",
+    "direction": "hostile"
+  },
+  {
+    "id": "git-name.trailing-slash",
+    "sink": "git-name",
+    "input": "docs/guides/",
+    "why": "A directory, not a file git lists as changed. Under `docs/**` it matches the whole subtree.",
+    "correct": "Refuse: a trailing `/` is an empty last segment.",
+    "direction": "hostile"
+  },
+  {
+    "id": "git-name.control-char",
+    "sink": "git-name",
+    "input": "docs/a\u0001.md",
+    "why": "git always quotes a name that holds a control character, whatever `core.quotePath` says. Only `-z` output carries one raw, so a raw one anywhere else has been decoded or forged on the way.",
+    "correct": "Refuse every control character: C0 (below U+0020), U+007F, and C1 (U+0080–U+009F).",
+    "direction": "hostile"
+  },
+  {
+    "id": "git-name.c1-control",
+    "sink": "git-name",
+    "input": "docs/a.md",
+    "why": "U+0085 (next line) is a C1 control character. git quotes a name that holds one, so a raw one has been decoded or forged on the way, as with a C0 control.",
+    "correct": "Refuse: a C1 control is a control character.",
+    "direction": "hostile"
+  },
+  {
+    "id": "git-name.tab",
+    "sink": "git-name",
+    "input": "docs/a\tb.md",
+    "why": "A tab splits a field in tab-separated git output (`--name-status`, `ls-tree`), so a name that holds one is read as two fields by the next consumer.",
+    "correct": "Refuse: a tab is a control character.",
+    "direction": "hostile"
+  },
+  {
+    "id": "git-name.nul",
+    "sink": "git-name",
+    "input": "docs/a\u0000.md",
+    "why": "NUL is git's record separator under `-z`. A name that holds one has crossed a record boundary, and the halves name different files.",
+    "correct": "Refuse: never strip it and continue.",
+    "direction": "hostile"
+  },
+  {
+    "id": "git-name.config-root",
+    "sink": "git-name",
+    "input": "skills-config.yaml",
+    "why": "This repository's pipeline config. A change to it changes how the pipeline behaves, so it is never documentation, even under `**`.",
+    "correct": "Refuse: the config basename is never in a permissive class.",
+    "direction": "hostile"
+  },
+  {
+    "id": "git-name.config-nested",
+    "sink": "git-name",
+    "input": "docs/skills-config.yaml",
+    "why": "The same basename below the root. A check that compares the whole name with `skills-config.yaml` misses it.",
+    "correct": "Refuse by basename, not by the whole name.",
+    "direction": "hostile"
+  },
+  {
+    "id": "here-up-string",
+    "input": "join(HERE, \"../../docs/a.md\")",
+    "direction": "legitimate",
+    "why": "climbs and names a document in one string"
+  },
+  {
+    "id": "readdir-docs",
+    "input": "fs.readdirSync(\"docs/tasks\")",
+    "direction": "legitimate",
+    "why": "cwd-relative directory read"
+  },
+  {
+    "id": "import-meta-dirname",
+    "input": "const top = join(import.meta.dirname, \"..\");\njoin(top, \"docs\")",
+    "direction": "legitimate",
+    "why": "root bound through import.meta.dirname"
+  },
+  {
+    "id": "inline-dirname",
+    "input": "const top = path.join(\n  path.dirname(fileURLToPath(import.meta.url)),\n  \"..\",\n);\npath.join(top, \"docs\")",
+    "direction": "legitimate",
+    "why": "root bound through the inline dirname form, wrapped by the formatter"
+  },
+  {
+    "id": "template-bound",
+    "input": "const up = join(__dirname, '..');\nexecSync(`ls ${up}/docs/tasks`)",
+    "direction": "legitimate",
+    "why": "bound root used in a template"
+  },
+  {
+    "id": "trailing-comma-url",
+    "input": "const r = fileURLToPath(\n  new URL(\"../../..\", import.meta.url),\n);\njoin(r, \"CHANGELOG.md\")",
+    "direction": "legitimate",
+    "why": "root bound through fileURLToPath, wrapped"
+  },
+  {
+    "id": "fixture-mixed-up",
+    "input": "const root = resolve(HERE, \"../../fixtures\");\njoin(root, \"docs\")",
+    "direction": "hostile",
+    "why": "climbs then names a fixture folder"
+  },
+  {
+    "id": "fixture-chain",
+    "input": "join(__dirname, \"fixtures\", \"docs\")",
+    "direction": "hostile",
+    "why": "a fixture's docs folder"
+  },
+  {
+    "id": "fixture-url",
+    "input": "new URL(\"./fixtures/docs/a.md\", import.meta.url)",
+    "direction": "hostile",
+    "why": "a fixture document by URL"
+  },
+  {
+    "id": "fixture-tmp-read",
+    "input": "readFileSync(join(tmp, \"CHANGELOG.md\"))",
+    "direction": "hostile",
+    "why": "a changelog in a temporary tree"
+  }
+]

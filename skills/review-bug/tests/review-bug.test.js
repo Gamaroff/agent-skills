@@ -72,6 +72,47 @@ test("pre-pass prompts define Agent A (duplicate) and Agent B (stale) with YAML 
   assert.match(PREPASS, /bug-registry\.md/);
 });
 
+// task 372: Phase 1.5 runs bug-moved-since.js and Agent B reads its commits first. Wiring only —
+// the engine's behaviour is held by its own unit test, bug-moved-since.test.mjs.
+test("Phase 1.5 runs bug-moved-since.js and the command names a bundled file", () => {
+  const phase = SKILL.slice(
+    SKILL.indexOf("## Phase 1.5"),
+    SKILL.indexOf("## Review Dimensions"),
+  );
+  const m = phase.match(
+    /command node \.agents\/skills\/review-bug\/(references\/bug-moved-since\.js) --file "\{BUG_FILE\}" --json/,
+  );
+  assert.ok(m, "Phase 1.5 carries the engine command");
+  assert.ok(
+    fs.existsSync(path.join(ROOT, m[1])),
+    `${m[1]} is bundled into review-bug`,
+  );
+  assert.ok(
+    phase.indexOf(m[0]) < phase.indexOf("**Agent A"),
+    "the lookup runs before the dispatch",
+  );
+  assert.match(
+    phase,
+    /unavailable: \{reason\}/,
+    "a failed lookup degrades, it does not stop the pre-pass",
+  );
+});
+
+test("Agent B takes {MOVED_SINCE} and reads it before the static read", () => {
+  assert.match(PREPASS, /`\{MOVED_SINCE\}`/, "declared in the Variables list");
+  const b = PREPASS.slice(
+    PREPASS.indexOf("## Agent B"),
+    PREPASS.indexOf("## Consumption"),
+  );
+  const moved = b.indexOf("{MOVED_SINCE}");
+  assert.ok(moved > -1, "Agent B's prompt carries {MOVED_SINCE}");
+  assert.ok(
+    moved < b.indexOf("Trace the reported"),
+    "the commits are read before the static trace",
+  );
+  assert.match(b, /git show <sha> -- <file>/);
+});
+
 // ---------------------------------------------------------------------------
 // Four recommendations / NO-GO reasons
 // ---------------------------------------------------------------------------

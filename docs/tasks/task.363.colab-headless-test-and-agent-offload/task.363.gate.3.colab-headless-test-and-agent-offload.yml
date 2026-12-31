@@ -1,0 +1,88 @@
+schema: 2
+task: 'task.363.colab-headless-test-and-agent-offload'
+task_title: 'Headless Colab CLI test and agent offload route (test:colab)'
+gate: CONCERNS
+status_reason: 'All five findings of cycle 2 are fixed. The review of the fixes found one more way a gitignored file can reach the VM (an untracked nested repository) and one VM that can be left running without a warning.'
+reviewer: 'QA Engineer'
+head: '7721a852cf9d8aaba6cd6a6773cda748a7683e53'
+updated: '2026-12-11T07:52:13Z'
+
+top_issues:
+  - id: 'T363-C3-1'
+    severity: medium
+    file: 'scripts/lib/sync-worktree.sh'
+    finding: 'git ls-files --others --ignored does not look inside an untracked nested git repository and still exits 0, so the gitignored files in one are sent to the VM (origin: code review, reproduced by QA).'
+    suggested_action: 'List the ignored paths inside each untracked nested repository too, or stop before sending, and add a nested repository to the test.'
+    suggested_owner: dev
+    status: open
+  - id: 'T363-C3-2'
+    severity: low
+    file: 'scripts/colab/run.sh'
+    finding: 'When the connection starts to replace an expired session and is cut off before the CLI stores the new VM, the stop answers "not found", the run says the session is already stopped, and the unnamed VM keeps running with no warning (origin: code review).'
+    suggested_action: 'Give that case the warning and session listing that a cut-off `colab new` gets.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 90
+
+evidence:
+  tests_reviewed: 92
+  phases_verified: 6/6
+  trace:
+    phases_covered: [1, 2, 3, 4, 5, 6]
+    phases_with_issues: [1, 3]
+
+nfr_validation:
+  security:
+    status: CONCERNS
+    evidence: measured
+    probes_executed: 50
+    escaped: 0
+    boundary: true
+    boundary_signals: ['refused', 'is refused']
+    notes: 'The --run and --session guards were probed again at this head under bash and zsh: all 50 as required. Ignored files inside an untracked nested repository are still sent (T363-C3-1).'
+  performance:
+    status: PASS
+    notes: 'Unchanged this cycle: a warm --keep run took 34 s in total, and ci:fast used about 23 of the default 30 minutes.'
+  reliability:
+    status: PASS
+    notes: 'The name lock, the --rm rule and the ownership check of cycle 2 hold in their tests. T363-C3-2 is low: it needs an expiry and a cut-off connection in the same minute.'
+  maintainability:
+    status: PASS
+    notes: 'The sync is defined once for both routes. ShellCheck and Prettier are clean.'
+
+criteria_drift:
+  reason: drift
+  base: reviewed-blob
+  changed:
+    - id: '#8'
+      kind: reworded
+      approved: true
+
+bug_resolution:
+  bugs_fixed: 2
+  bugs_remaining: 1
+  fix_date: '2026-12-11'
+  total_iterations: 2
+  verification_method: 'Named tests at this head, the sync reproduction with real git and rsync, and the code review; bugs 1 and 2 closed, bug 3 reopened'
+
+recommendations:
+  immediate:
+    - action: 'Close the nested-repository route for ignored files, and warn about a replacement VM that was never named.'
+      refs: ['scripts/lib/sync-worktree.sh', 'scripts/colab/run.sh']
+  future:
+    - action: 'CR-6 of cycle 2 (low confidence, not reproduced): on a kept VM, a bootstrap that outlives its run may overlap the next run. Let the lock command treat a running bootstrap as busy.'
+      refs: ['scripts/colab/colab-lib.sh', 'scripts/colab/bootstrap.sh']
+      remedy: unverified
+    - action: 'The TEST_LOCAL block and the 30/75 minute default are copies of those in scripts/remote-test/run.sh; move them to a shared function.'
+      refs: ['scripts/colab/run.sh', 'scripts/remote-test/run.sh']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions:
+    - 'The open findings above are closed.'

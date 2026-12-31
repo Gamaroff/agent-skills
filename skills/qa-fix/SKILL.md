@@ -58,6 +58,10 @@ You can invoke this skill with either:
   `references/pr-review-current.js`, and when that `report` is not this path, print
   `⚠️ pr_review= names {path} but the current report is {report or none} ({reason})` and use the
   selector's answer.
+- `pr=none base=<branch>` — the run has no PR yet (`pipeline.openPr: late`): skip the PR Existence
+  Check, leave `PR_NUMBER` / `PR_URL` empty, and post no PR comment at Step 7 (the pipeline keeps the
+  fix summary in the implementation report and posts one summary when it opens the PR). The tracker
+  issue comment is posted as usual. Only a pipeline passes it.
 - `fix_cycle=<N>` — the QA/verify cycle this fix answers, as a **positive integer**. Bind it in
   Step 0 as `FIX_CYCLE_ARG` (empty when absent or not a positive integer — never a guessed `1`).
   The two Step 7 blocks that key the cycle-scoped tracker stage (`qa-fix-${FIX_CYCLE}`) use it
@@ -220,7 +224,9 @@ fi
 
 ### PR Existence Check
 
-**CRITICAL**: The qa-fix skill requires an active pull request for the current branch.
+**CRITICAL**: The qa-fix skill requires an active pull request for the current branch — unless the
+args carry `pr=none` (see Input Handling), when this whole section is skipped. A run with no PR and
+no `pr=none` still halts here.
 
 **How PR Selection Works:**
 
@@ -558,7 +564,26 @@ Options:
 **Only Proceed After Clarity**:
 
 - Wait for user responses to clarifying questions
-- Update fix plan based on user decisions
+- Copy the chosen option's text into the fix plan as an `Approved option:` block, **word for word**.
+  Do not paraphrase or narrow it: an approval covers the option as worded (obs #208). On task.322
+  "always take names from the head's own tree" was built as a rule keyed on `failureType`, and no
+  one saw the difference until a gate did. An invocation that carries an `Approved option:` (a
+  re-entry after a Loop Escalation) is the same approval.
+- Before Step 4, split the approved text into its clauses and mark each `built` or
+  `not built — {why}` against the diff. An absolute word ("always", "never", "at all") is a clause
+  of its own: a rule that holds only under a condition has not built it. Report every `not built` in
+  the fix summary; never ship one silently.
+- **An approved narrowing is applied everywhere the old promise is stated** (obs #216). Search for
+  the old promise with two or three short fragments of it, each two or three words, because a phrase
+  that wraps onto a second line returns no hit:
+  `git grep -n -F "<phrase>" -- "<work item>" CHANGELOG.md <each runbook the work item names>`.
+  Read the Overview's **Expected outcome** whether or not a fragment hits it: a reviewer reads it
+  first, and it is the line most often missed (task.324). In this cycle, update each place that
+  states the old promise and that you may edit: the Expected outcome and § Scope (Step 5), the
+  CHANGELOG entry and the runbooks. List each `path:line` under `Narrowed claim:` in the fix
+  summary. A place outside those (the title, another section of the work item) is listed there too,
+  as `not edited — outside Step 5`. A success criterion's text changes only with `approved by <name>`
+  on it (obs #139). Without an approval a narrowing is not yours to make: leave the finding open.
 - Record the chosen approach in the Dev Agent Record — **not** as its own Change Log row. The
   Change Log gets one row per fix cycle (see the authorised-sections list below); a row per
   decision is the churn this format exists to avoid.
@@ -580,6 +605,28 @@ says `unverified`.
 - Keep changes minimal and targeted
 - Follow project architecture and coding standards
 - When in doubt about scope or approach, ask rather than assume
+
+#### Step 2b: Check each finding against the success criteria
+
+Read each finding's suggested action against the work item's `## Success Criteria` (task) or
+`## Acceptance Criteria` (story) before it enters the fix plan (obs #195). It is a **criterion
+conflict** when the action:
+
+- changes or bans wording that a criterion quotes or names, or
+- removes or changes behaviour that a criterion describes.
+
+A shared topic is not enough: an action that only names the same subject as a criterion is not a
+conflict. Nor is a fix that makes a failing criterion true, since it delivers the behaviour the
+criterion describes, or a change the user approved (Step 2a).
+
+**A criterion conflict is not fixed.** It stays open and is listed in the fix summary on the PR. Only
+a HIGH one counts towards the convergence check. A lower one does not escalate on its own: a person
+sees it when the loop halts, or, when a loop exit carries it, under Deferred Work.
+
+Leave the finding `open`, and write
+`Criterion conflict: {finding id} vs criterion {n} — {one sentence}` in that summary. A person decides
+it; run interactively, ask them now. On task.328 a finding asked to ban a phrase that criterion 4
+required; the fix applied the ban and the criterion went false.
 
 ### Step 2.5: Honour the third strike — replace, do not patch again
 
@@ -659,8 +706,8 @@ it — before the third patch, not after it.
 | Move | When it is right |
 | ---- | ---------------- |
 | **Consolidate the contract** | The subject is a record the skill passes between its own steps (a state file, run-state JSON, a handoff record), or a rule stated at several sites. Define it once: a field / writer / readers table; ownership moved into the skill's script so a test holds it; or one statement plus citations plus a single-statement test (task.130). When the subject is a deny-list over a parser's input, consolidating means an allow-list of the accepted shapes that refuses everything else; copying more of the parser is still a patch (obs #276). |
-| **Scope the claim** | The subject is a best-effort derivation (compatibility, migration, inference) that lacks the fact it needs. Flag the value `unverifiable`, document the limitation, or drop the precision. Do not add another rule (task.143 cycles 3 and 6). |
-| **Narrow the contract** | Successive fixes to one function each open a new edge at one boundary, and the task itself says the function's input cannot decide that boundary (task.202 ran five cycles on a parser the task called undecidable from its input, obs #42). Refuse every ambiguous shape and leave the decision to the caller; do not add another rule that guesses. |
+| **Scope the claim** | The subject is a best-effort derivation (compatibility, migration, inference) that lacks the fact it needs. Flag the value `unverifiable`, document the limitation, or drop the precision. Do not add another rule (task.143 cycles 3 and 6). Once approved, the narrowing is applied by Step 2a's edit list. |
+| **Narrow the contract** | Successive fixes to one function each open a new edge at one boundary, and the task itself says the function's input cannot decide that boundary (task.202 ran five cycles on a parser the task called undecidable from its input, obs #42). Refuse every ambiguous shape and leave the decision to the caller; do not add another rule that guesses. Once approved, the narrowing is applied by Step 2a's edit list. |
 | **Extract to a script** | The subject is operational shell inside a fenced block of a skill document, and it has drawn a MEDIUM on two consecutive gates (task.189 drew one per cycle from one block; consolidating inside the block did not reduce its edges, obs #63). Move the shell to a script with one test per edge and leave a one-line call in the document. |
 | **Waive** | As in Step 2.5, with the reason stated. |
 | **Patch** | Allowed. Say why no structural move applies — for example, the findings are distinct defects in the deliverable itself (task.117 gates 1→2, where the offer fires and patch is the right answer). |
@@ -700,7 +747,15 @@ Use this summary to ensure fixes follow existing patterns rather than introducin
   - Follow DI boundaries and existing patterns
 - Maintain test co-location (.spec.ts files next to source)
 - **A fix that widens what a shared parser, validator or resolver accepts audits its importers** (obs #36). List them with `git grep -l "<function name>"`, name each one that writes based on the result, and record one line per writer on why newly accepted input is safe for it (in the Step 7 PR summary's Verification section). Example: bug.19 widened `parseRegistry`, and `registry-tick.js --annotate`, which imports it, would have written prose into the path cell. A fix that narrows or changes no accepted input skips this and says so.
+- **A fix that adds an automatic recovery acting on shared state defaults to a HALT that prints both sides** (obs #222). Shared state is anything another actor can change: a remote branch, a lock, a tracker field. A recovery that resolves a divergence there (a fast-forward, rebase, push or drop) usually cannot tell this run's own earlier state from someone else's action, so stop and print both sides. Add the automatic arm only when the fix names the evidence that rules out another actor. List every new arm, HALT or automatic, in the fix summary's `Recovery arms:` block, so a reviewer can check each one on purpose. On task.335 a qa-fix pass added an arm that would fast-forward onto commits someone else had pushed; the next gate found that unreviewed commits could merge, and the fix deleted the arm (`add857d96`).
 - **Pattern before change**: Before modifying each file, spend one Read() to confirm the existing pattern in that file — do not assume from memory. After implementing each fix, summarize what changed in 2-3 lines and move on; do not retain the full file content.
+
+**Before leaving Step 3, re-read every criterion the diff touches** (obs #195). List the success or
+acceptance criteria whose subject the diff changed (the files and behaviour each names) and read
+each one against the new code. If a fix made a criterion false or stale, revert that hunk, or leave
+the finding `open` and record it as a `Criterion conflict:` (Step 2b). Never reword the criterion
+yourself; Step 2a says when its text may change.
+On task.335 a fix turned "exactly one" into "at most one", and only a later gate noticed.
 
 ### Step 3.5: Adversarial pass over the fixes themselves
 
@@ -797,8 +852,9 @@ not show them. (obs #21)
 
 **For a fix to an identity rule, probe both directions.** When the fix changes a rule that decides
 whether two things are the same — a dedupe key, a cache key, a record identity, a normaliser, an
-equality or hash-of-key function — the rule can fail by **splitting** what is one or **merging** what
-is two, and a fix for one direction pushes toward the other. On one task, four of five QA cycles
+equality or hash-of-key function, or a history-following lookup that decides two paths are one
+document (`git log --follow`, rename or copy detection with `git diff -M` or `-C`, blame or copy
+tracking) — the rule can fail by **splitting** what is one or **merging** what is two, and a fix for one direction pushes toward the other. On one task, four of five QA cycles
 circled a single record key: the whole template split re-runs; keying on the flag before the input
 merged different controls; the argv skeleton merged `--mode strict` and `--mode lax`; and the PR
 review then found a declined probe split from its corrected re-run. Each fix's test proved only the
@@ -811,6 +867,12 @@ sites** rather than synthetic strings — each counter-example above was a real 
 | **Should not merge** | Two inputs a real call site treats as two — does the new rule still give them two? |
 | **Which direction did the last fix move?** | A fix for a split pushes toward merging, and vice versa — the test must carry the pair for the direction the finding did **not** name |
 
+For a history lookup, the should-not-merge pair is two documents that held one path at different
+times, or a document filed from a template that rename detection reads as the rename of a deleted
+one: neither may take the other's add commit. On task.372 one fix followed a rename with
+`git log --follow`, and the next gate found it returned another document's add commit (obs #255).
+The repair walks a rename only when its source carries the same id (`b370edc6c`).
+
 **For a fix that widens or narrows a classifier, probe both sides of it (obs #16).** A classifier
 is any error/refusal split, allow/deny boundary or "could not look" class. Each fix pushes it one
 way, and a loop that only tests the named direction swings to the opposite false result (task.180
@@ -821,6 +883,25 @@ ran HIGH 1, 1, 1 over one error/refusal split):
 | **Must now catch** | One case the rule must now catch, that it did not before |
 | **Must still leave alone** | One case it must still leave alone, including a failure that happens after the decision was already made |
 | **Which direction did the last fix move?** | Name it, and test the other direction |
+
+**For a rule whose two errors cost differently, test the costly side (obs #211, #230).** This
+extends the classifier probe above; it does not replace a row of it. It applies to a staleness,
+invalidation or permission rule, and to any classifier whose output advises an irreversible action
+(force-push, delete, drop, merge). One of the two errors only costs time; the other loses data or
+permits what it should refuse, so "test the other direction" is not enough. On task.323 each of
+the first four fixes was followed by further findings, and after the second, third and fourth a
+stale record read as current. On task.345 the first fix loosened a patch-id `=` marker
+that certified a force-push, the second restored it, and the third stopped certifying, because a
+patch-id cannot prove two commits identical.
+
+| Probe | Ask |
+| ----- | --- |
+| **What read restrictive before the fix?** | List the inputs that gave the restrictive outcome (stale, refused, not recorded, HALT) before the fix, and assert in a test that each still does after it. The one exception is an input the finding itself shows was wrongly restricted: name it, say why that was wrong, and assert its new outcome instead |
+| **Which direction loses data or permits wrongly?** | Name it, and make the fix's test assert it, even when the finding named only the other direction |
+| **Can the rule decide this boundary at all?** | If its equivalence (patch-id, hash, normalised key) is coarser than the safety property, do not tighten it again: take Step 2.6's **Scope the claim**, so the advice names a check for the owner instead of certifying the action. That is a narrowing, so it needs approval (Step 2a); without one, leave the finding open |
+
+A low finding about a rule that already errs toward the safe side may be better accepted and
+documented (Step 2.6 **Waive**, with the reason) than changed.
 
 **For a fix to a writer, a refusal or an input class, test the property, not the repro.** A repro
 is one point in its input class, and a test that counts the token the finding named passes on a
@@ -889,13 +970,25 @@ another top level means a nested repository, which covers a submodule or nested 
 path itself and anything below it (T285-QA-6). A directory git cannot report on, such as `.git`,
 is not refused. A changed **directory** is asked a third question, because its own top level is the
 repository's and so tells nothing about a nested repository further down: the index is listed for
-gitlinks (mode `160000`) at or beneath it, and each is looked into. A gitlink that is not its own
-top level (not checked out) or that holds an untracked file refuses the directory, naming it; a
-clean checked-out gitlink is admitted (T286-CR-1). The gitlinks are read NUL-delimited
-(`ls-files -s -z`, through a pipe, since a shell variable cannot hold a NUL): the newline listing
+gitlinks (mode `160000`) at or beneath it, and each is looked into, and then each gitlink it holds
+in turn, to a depth of `GL_CAP` (8) gitlinks: the listing of one gitlink does not descend into the
+gitlinks inside it, so an untracked file two levels down read clean (task 316). A gitlink that is
+not its own top level (not checked out) or that holds an untracked file refuses the directory,
+naming it, and so does a chain longer than the cap, which cannot be looked into to its end and is
+"could not look", never clean; a clean checked-out gitlink is admitted at every depth up to the cap
+(T286-CR-1). `git submodule foreach --recursive` is not used: it visits registered submodules only,
+and fails on a gitlink with no `.gitmodules` entry. The gitlinks are read NUL-delimited
+(`ls-files -s -z`, through a pipe, since a shell variable cannot hold a NUL, at every depth): the newline listing
 C-quotes a path holding a non-ASCII byte, a double quote or a backslash, and `cd` cannot follow the
-quoted text, so a clean gitlink at such a path was refused as "not checked out". The first listing
-stays as the could-not-look gate, because a pipe hides git's exit status (task 315). An absolute path that reaches the repository
+quoted text, so a clean gitlink at such a path was refused as "not checked out". A pipe hides
+git's exit status, so the listing reports its own failure in the stream: when `ls-files -s -z`
+fails, the producer appends a `could-not-look` record and the reader refuses on it, at every depth.
+The record cannot be a real one, since every `ls-files -s` record holds a tab and it holds none.
+It opens with a NUL as well as closing with one, so a record git cut off before its own NUL cannot
+swallow it (T355-QA-1); when git's output did end on a NUL, the leading one makes an empty record,
+which is skipped like any non-gitlink. A
+separate newline listing used to stand in as the gate, and a failure of only the parsed listing
+read as clean (task 355). An absolute path that reaches the repository
 through a symlink **outside** it is refused by git itself ("could not look"), and that is intended:
 the route through the repository's own path is the one the guard judges (T286-CR-3). The inside test
 strips a trailing `/` from the top level first, so a repository rooted at `/` still judges paths
@@ -922,6 +1015,23 @@ TOP=$(git rev-parse --show-toplevel 2>/dev/null) || TOP=""
 [ -z "$TOP" ] || TOP=$(cd -P -- "$TOP" 2>/dev/null && pwd -P) || TOP=""
 norm() { awk -F/ '{ n = 0; for (i = 1; i <= NF; i++) { if ($i == "" || $i == ".") continue; if ($i == "..") { if (n > 0) n--; continue }; s[++n] = $i }; out = ""; for (i = 1; i <= n; i++) out = out "/" s[i]; print (out == "" ? "/" : out) }'; }
 CWD_PHYS=$(pwd -P)
+GL_CAP=8
+look_gitlinks() {
+  { git -C "$GL_ROOT" --literal-pathspecs ls-files -s -z -- "$GL_SPEC" 2>/dev/null || printf '\0could-not-look\0'; } \
+    | while IFS= read -r -d '' rec; do
+        if [ "$rec" = could-not-look ]; then echo 1; break; fi
+        case "$rec" in 160000\ *) ;; *) continue ;; esac
+        if [ "$GL_DEPTH" -gt "$GL_CAP" ]; then echo 1; break; fi
+        g=${GL_BASE}${rec#*"$(printf '\t')"}
+        GP=$(cd -P -- "$g" 2>/dev/null && pwd -P) || GP=""
+        GT=$(cd -P -- "$g" 2>/dev/null && git rev-parse --show-toplevel 2>/dev/null) || GT=""
+        if [ -z "$GP" ] || [ "$GT" != "$GP" ]; then echo 1; break; fi
+        GU=$(git -C "$g" ls-files --others --exclude-standard 2>/dev/null) || { echo 1; break; }
+        if [ -n "$GU" ]; then echo 1; break; fi
+        GN=$(GL_ROOT=$g; GL_SPEC=.; GL_BASE=$g/; GL_DEPTH=$((GL_DEPTH + 1)); look_gitlinks)
+        if [ -n "$GN" ]; then echo 1; break; fi
+      done
+}
 BOUNDARY=""
 if [ -n "$TOP" ]; then
   BOUNDARY=$(printf '%s\n' "$CHANGED_PATHS" | tr -s ' \t' '\n\n' | grep -v '^$' \
@@ -940,17 +1050,7 @@ if [ -n "$TOP" ]; then
         [ -z "$NEST" ] || NEST=$(cd -P -- "$NEST" 2>/dev/null && pwd -P) || NEST=""
         if [ -n "$INSIDE" ] && [ -n "$NEST" ] && [ "$NEST" != "$TOP" ]; then printf '%s\n' "$p"; fi
         if [ -n "$INSIDE" ] && [ -d "$p" ] && [ "$NEST" = "$TOP" ]; then
-          git --literal-pathspecs ls-files -s -- "$p" >/dev/null || { printf '%s\n' "$p"; continue; }
-          GLBAD=$(git --literal-pathspecs ls-files -s -z -- "$p" 2>/dev/null \
-            | while IFS= read -r -d '' rec; do
-                case "$rec" in 160000\ *) ;; *) continue ;; esac
-                g=${rec#*"$(printf '\t')"}
-                GP=$(cd -P -- "$g" 2>/dev/null && pwd -P) || GP=""
-                GT=$(cd -P -- "$g" 2>/dev/null && git rev-parse --show-toplevel 2>/dev/null) || GT=""
-                if [ -z "$GP" ] || [ "$GT" != "$GP" ]; then echo 1; break; fi
-                GU=$(git -C "$g" ls-files --others --exclude-standard 2>/dev/null) || { echo 1; break; }
-                if [ -n "$GU" ]; then echo 1; break; fi
-              done)
+          GLBAD=$(GL_ROOT=.; GL_SPEC=$p; GL_BASE=; GL_DEPTH=1; look_gitlinks)
           [ -z "$GLBAD" ] || printf '%s\n' "$p"
         fi
       done)
@@ -962,6 +1062,40 @@ UNTRACKED=$(printf '%s\n' "$CHANGED_PATHS" | tr -s ' \t' '\n\n' | grep -v '^$' |
 [ -z "$UNTRACKED" ] \
   || { echo "untracked files under the changed paths — stage them first:"; printf '%s\n' "$UNTRACKED"; exit 1; }
 ```
+
+**Run the gate with this cycle's QA artifacts visible** (obs #184). QA has just written this
+cycle's gate, QA report and any bug reports or probe files into the work item's directory, and they
+are untracked. A check that reads the index, such as a doc-links corpus test, reads a link to one of
+them as dead. Run the project's gate through the wrapper, **in place of** a bare run of it, never in
+addition. The wrapper stages every untracked and intent-to-add file in that directory for the run,
+then returns each one to what it was, so the QA loop's step 0 still sees only your changes. Both inputs are substituted
+into the block; `bash -c` keeps a compound gate (`a && b`) whole inside the wrapper:
+
+The gate command goes into a **single-quoted heredoc**, so its own quotes, `$` and braces reach the
+gate as written. The gate command is the pipeline's `develop.fastGateCommand`, or, when that is unset,
+the project's own lint and test commands joined with `&&`. Only a project with neither has no gate
+command: the block then says it skipped, and you record that line in the fix summary. Run a long gate
+in the background with a log, so a tool timeout does not kill it.
+
+```bash
+STORY_FILE="{story-or-task-file}"
+# GATE_COMMAND: develop.fastGateCommand, else the project's lint and test commands. Empty: neither.
+IFS= read -r -d '' GATE_COMMAND <<'QA_FIX_GATE_COMMAND_END' || true
+{gate-command}
+QA_FIX_GATE_COMMAND_END
+SLOT_FILE=$(printf '{%s}' story-or-task-file)
+SLOT_GATE=$(printf '{%s}' gate-command)
+case "$STORY_FILE" in ''|*"$SLOT_FILE"*) echo "HALT: substitute STORY_FILE before running this block"; exit 1 ;; esac
+case "$GATE_COMMAND" in *"$SLOT_GATE"*) echo "HALT: substitute GATE_COMMAND before running this block"; exit 1 ;; esac
+[ -n "$(printf '%s' "$GATE_COMMAND" | tr -d ' \t\n')" ] || { echo "Gate: skipped (no gate command)"; exit 0; }
+bash .agents/skills/qa-fix/references/run-with-untracked-visible.sh "$(dirname "$STORY_FILE")" -- bash -c "$GATE_COMMAND"
+```
+
+A run that was killed can leave files staged. The next run names each one, with the command that
+unstages it, and changes nothing. Run that command for a file that nobody staged on purpose, so
+`git diff --stat HEAD` shows only what this fix changed.
+
+The commands a project puts in its gate:
 
 ```bash
 # For your project:
@@ -1000,13 +1134,29 @@ Iterate until:
   `| 2026-05-14 |  | QA findings fixed — gate PASS (9/10), 2 iterations | qa-fix |`
 - ✅ Status (see Status Rule below)
 - ✅ Bug Reports section (update bug statuses when fixes applied)
+- ✅ Overview's Expected outcome and § Scope — only to carry a narrowing the user approved
+  (Step 2a), with each edit listed under `Narrowed claim:`
+- ✅ Success / Acceptance Criteria — only a criterion's checkbox tick and the indented evidence
+  line under it (below). Its text changes only as Step 2a says
 
 **A criterion's bound you cannot meet stays an open finding. It is never an edit to the
-criterion** (task.248, obs #139). Success and Acceptance Criteria are outside the sections above.
-That includes an "amendment" written inside an evidence note. Leave the finding `open`, and say in
-the fix summary that the bound is unmet and why. The pipeline's convergence check then escalates to
-a human, who may amend the criterion with `approved by <name>`. On task.234 a qa-fix cycle rewrote
+criterion** (task.248, obs #139). A criterion's text is outside the sections above. That includes
+an "amendment" written inside an evidence note. Leave the finding `open`, and say in the fix summary
+that the bound is unmet and why. A person may then amend the criterion with `approved by <name>`
+(Step 2b says what the pipeline does with a finding left open). On task.234 a qa-fix cycle rewrote
 criterion #5 to fit what it could deliver. Five QA gates and 5c passed it, and only the DoD caught it.
+
+**A criterion you tick gets its evidence on an indented line under it, never on the criterion's own
+line** (obs #252). `criteria-drift.js` reads a same-line addition as `reworded`, which is an
+unapproved amendment, and finalise fails the criterion for it. On task.369 two parentheticals cost
+the last gate of the budget. The QA loop's 5c carry holds the same rule. **Put the evidence after any
+indented lines the criterion already has:** a line inserted above a note reads as `reworded` too.
+
+```markdown
+- [x] The runner exits 2 on a missing config.
+  Note: the message names the file.
+  Evidence: `tests/runner.test.js` "a missing config exits 2"; QA report 4.
+```
 
 **CRITICAL - Bug Report File Authorization**: Dev agent may update these sections in bug reports:
 
@@ -1021,6 +1171,7 @@ criterion #5 to fit what it could deliver. Five QA gates and 5c passed it, and o
 
 1. **Starting Investigation** (New/Reopened → In Progress):
    - Change bug status to "In Progress" — frontmatter `status: in-progress` and the body header — then mirror it into the bug registry (§ "Mirroring a General Bug's Status into the Bug Registry")
+   - Delete the template's filler line if it stands between `## Developer Fix Cycle` and the first `### Iteration`: `[This section will be filled by …]` or `[Leave empty - …]`. `/finalise --bug` fails a report that still carries it.
    - Add investigation notes to Developer Fix Cycle section
    - Document root cause analysis
    - Add status history entry
@@ -1051,6 +1202,24 @@ criterion #5 to fit what it could deliver. Five QA gates and 5c passed it, and o
 > lints its status vocabulary will go red on it. **Bug-report** statuses are a separate lifecycle;
 > `Reopened` stays valid there.
 
+#### Step 5a: Criterion evidence shape
+
+Run this after the Step 5 edits, before reporting the fix. It compares the work item with `HEAD`,
+which is the tree the last QA push left, so only this cycle's edit is judged. A tick is not a
+change. A new line after an unchanged criterion's last indented line (`appended`) passes, and so does
+a change carrying a new `approved by <name>`. An unapproved `reworded`, `added` or `removed` criterion
+stops the run: put the text after the criterion's last indented line, or restore the criterion, then
+run the block again.
+
+The script reads the change with `references/criteria-drift.js`, and the `HEAD` copy's section with
+`references/criteria-section.js`.
+
+```bash
+STORY_FILE="{story-or-task-file}"
+case "$STORY_FILE" in ''|*'{'*) echo "HALT: substitute STORY_FILE before running this block"; exit 1 ;; esac
+bash .agents/skills/qa-fix/references/criterion-evidence-shape.sh --base HEAD "$STORY_FILE"
+```
+
 ### Step 6: Do NOT Edit Gate Files
 
 - Dev does not modify gate YAML files
@@ -1068,6 +1237,8 @@ criterion #5 to fit what it could deliver. Five QA gates and 5c passed it, and o
 | `finalise` | Canonical summary — PR + final gate + QA cycle count + DoD path + accepted status (idempotent via marker) |
 
 **This step is best-effort.** If the comment cannot be posted (network error, auth issue), log the failure and continue — do not halt. The final canonical summary is posted by `/finalise` at pipeline end.
+
+**With `pr=none`, post no PR comment**: return the fix summary to the caller (the pipeline records it in the QA Cycle entry), with `**PR**: no PR yet`, and go on to the tracker comment.
 
 **Check the summary for the blocks this cycle owes before posting (obs #113).** On task.238 cycle 5
 the summary carried no `Narrowing residue:` block and the post went out. Before composing the
@@ -1138,9 +1309,18 @@ FIX_SUMMARY="**Status**: ✅ Fixes Complete - Ready for Re-Review 🔄
 
 [Only the blocks that apply — omit this section when none does: the Step 3.5 \`Probe:\` block for a
 documentation fix, the Step 2.6 \`Narrowing residue:\` / \`Move:\` block, the Step 2.5
-\`Struck mechanism:\` block. Paste each in its fixed shape. This template is a double-quoted
+\`Struck mechanism:\` block, and the Step 3 block with one line per new recovery arm:
+\`Recovery arms: {what it does} — HALT | automatic: {evidence that rules out another actor}\`
+Paste each in its fixed shape. This template is a double-quoted
 string: escape every backtick, \$ and double quote you paste, or the shell runs or empties it and
 the posted record no longer matches what ran.]
+
+### 📐 Contract
+
+[Only the lines that apply — omit this section when none does: each \`Criterion conflict:\` (Step
+2b or the Step 3 re-read), the \`Approved option:\` block with its \`built\` / \`not built\` marks
+(Step 2a), and each \`path:line\` under \`Narrowed claim:\` (Step 2a). Escape backticks, \$ and
+double quotes, as above.]
 
 ### 🎯 Bug Report Updates
 
@@ -1442,7 +1622,7 @@ Before marking complete:
 - ✅ File List complete and accurate
 - ✅ Change Log: exactly ONE row appended for this fix cycle, after its gate row, with the iteration count in the Description; no earlier row rewritten
 - ✅ Status set correctly per Status Rule
-- ✅ **Post Fix Summary to PR** (Step 7 — BLOCKING): Confirm platform-appropriate comment call (`gh pr comment` on GitHub / Bitbucket REST on Bitbucket) exited with code 0. Workflow is not done until this is verified.
+- ✅ **Post Fix Summary to PR** (Step 7 — BLOCKING; not applicable with `pr=none`): Confirm platform-appropriate comment call (`gh pr comment` on GitHub / Bitbucket REST on Bitbucket) exited with code 0. Workflow is not done until this is verified.
 - ✅ **Tracker comment** (non-blocking): If `jira_key` / `github_issue` is present in story/task frontmatter, `tracker-comment.js` was invoked and its `reason` read; failure is logged but does not block completion.
 
 ---
@@ -1551,6 +1731,8 @@ the row, so the row read `⚠️ Reopened` while the file read `ready-for-qa` un
 ```markdown
 **Status**: 🔄 In Progress
 ```
+
+Delete the template's filler line if it stands between `## Developer Fix Cycle` and the first `### Iteration`: `[This section will be filled by …]` or `[Leave empty - …]`. `/finalise --bug` fails a report that still carries it.
 
 **Add to Developer Fix Cycle** (create new iteration if Reopened):
 

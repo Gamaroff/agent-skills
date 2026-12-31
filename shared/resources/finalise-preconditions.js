@@ -9,11 +9,12 @@
  * Step 7's 6b block HALTed with no gate file, 7.7 HALTed with no implementation report. This
  * engine answers the same questions up front, in one line each, with the named route.
  *
- * Two commands:
+ * Three commands:
  *
  *   check --doc <work item file> --kind story|task|bug [--pr <N>] [--pr-state OPEN|MERGED|CLOSED|unknown]
  *         [--review-decision <value>|unknown] [--json]
  *   bug-verdict --dir <document directory> --stem <bug prefix> [--json]
+ *   bug-iterations --file <bug file> [--json]
  *
  * It INFORMS; it never waives. A missing gate is not made acceptable by being named. Every rule
  * is one Step 6 and Step 7 already apply, read earlier:
@@ -64,6 +65,14 @@ const ROUTES = Object.freeze({
 const POST_MERGE_BUG_ROUTE =
   "the PR is merged: commit the DoD file and the Status History row on a docs-only branch off the " +
   "base branch and open a PR for it; never push the acceptance commit to the base branch";
+
+// A story or task takes the same route on a base branch since task 357. On its merged feature
+// branch it commits where it stands, and 6c reads the merge commit's CI instead of the PR's.
+const POST_MERGE_ITEM_ROUTE =
+  "the PR is merged: on a base branch, 6a commits the acceptance artefacts on a docs-only branch " +
+  "off it and you open a PR for it; on the merged feature branch, 6c reads CI on the PR's merge " +
+  "commit and records that the acceptance commit was not gated; never push the acceptance commit " +
+  "to the base branch";
 
 function esc(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -272,6 +281,215 @@ function bugVerdict(dir, stem) {
   };
 }
 
+// ── bug iterations ───────────────────────────────────────────────────────────────────────────
+// Deterministic iteration-record completeness check for `/finalise --bug` (task.361).
+// Every `### Iteration <N>` under `## Developer Fix Cycle` must carry:
+//   1. `#### Investigation` or `#### Re-Investigation` with substantive, non-placeholder content;
+//   2. `#### Fix Implementation` with substantive, non-placeholder content;
+//   3. A `**Decision**:` line with a substantive, non-placeholder value (and on the last
+//      iteration, a `#### QA Verification` subsection carrying that decision).
+function stripInlineCode(line) {
+  return line.replace(/``[^`]*``/g, "").replace(/`[^`]*`/g, "");
+}
+
+// The template's instruction line above the first iteration (task 386). Whole line only, and only
+// the two spellings the skills have shipped: an author's own note there is allowed.
+const FIX_CYCLE_FILLER =
+  /^\[(?:This section will be filled by|Leave empty - )[^\]]*\]$/i;
+
+function isTemplatePlaceholder(text) {
+  const clean = stripInlineCode(text);
+  if (
+    /\[(?:TBD|TODO|Date|Name|Explanation|What was changed|Testing notes|Investigation notes[^\]]*|Will be completed[^\]]*)\]/i.test(
+      clean,
+    )
+  ) {
+    return true;
+  }
+  // Ignore URL path params like `/api/bugs/{id}`; flag standalone `{placeholder}` remnants.
+  if (/(^|[^/])\{[A-Za-z0-9_ /.-]{1,40}\}/.test(clean)) return true;
+  return false;
+}
+
+function hasSubstantiveSectionBody(bodyLines) {
+  const kept = [];
+  let inFence = false;
+  for (const raw of bodyLines) {
+    const trimmed = raw.trim();
+    if (/^(```|~~~)/.test(trimmed)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) {
+      if (trimmed) kept.push(trimmed);
+      continue;
+    }
+    if (!trimmed || /^---+$/.test(trimmed) || /^<!--.*-->$/.test(trimmed))
+      continue;
+    if (isTemplatePlaceholder(trimmed)) return false;
+    kept.push(trimmed);
+  }
+  return kept.length > 0;
+}
+
+function hasValidDecision(lines) {
+  let inFence = false;
+  let lastVal = null;
+  for (const raw of lines) {
+    const trimmed = raw.trim();
+    if (/^(```|~~~)/.test(trimmed)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) continue;
+    const m =
+      /^\*\*Decision:?\*\*:[ \t]*(.*)$/.exec(trimmed) ||
+      /^\*\*Decision:\*\*[ \t]*(.*)$/.exec(trimmed);
+    if (m) lastVal = m[1].trim();
+  }
+  if (lastVal === null) return false;
+  const val = lastVal.replace(/^\*+|\*+$/g, "").trim();
+  if (!val) return false;
+  if (/^(?:Closed\s*\|\s*Reopened|Reopened\s*\|\s*Closed)$/i.test(val))
+    return false;
+  if (/^(?:tbd|todo|n\/a|-|—|\.\.\.)$/i.test(val)) return false;
+  if (isTemplatePlaceholder(val)) return false;
+  return true;
+}
+
+function bugIterations(filePath) {
+  let text;
+  try {
+    text = fs.readFileSync(filePath, "utf8");
+  } catch (e) {
+    return {
+      reason: "unreadable",
+      detail: `${filePath}: ${e.code || e.message}`,
+      exitCode: 1,
+    };
+  }
+  const lines = text.split(/\r?\n/);
+  // Locate `## Developer Fix Cycle` outside fenced code blocks.
+  let inFence = false;
+  let start = -1;
+  let end = lines.length;
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = lines[i].trim();
+    if (/^(```|~~~)/.test(trimmed)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) continue;
+    if (start < 0) {
+      if (/^##\s+Developer Fix Cycle\b/i.test(trimmed)) start = i + 1;
+    } else if (/^##\s+/.test(trimmed)) {
+      end = i;
+      break;
+    }
+  }
+  if (start < 0) {
+    return {
+      reason: "missing",
+      file: filePath,
+      iterations: 0,
+      checked: [],
+      problems: [{ iteration: null, missing: ["developer-fix-cycle"] }],
+      exitCode: 1,
+    };
+  }
+  const iters = [];
+  inFence = false;
+  // 1-based file line numbers of a template filler above the first iteration (task 386).
+  const leftover = [];
+  for (let i = start; i < end; i++) {
+    const trimmed = lines[i].trim();
+    if (/^(```|~~~)/.test(trimmed)) {
+      inFence = !inFence;
+      if (iters.length) iters[iters.length - 1].lines.push(lines[i]);
+      continue;
+    }
+    if (!inFence) {
+      const m = /^###\s+Iteration\s+(\d+)\b/.exec(trimmed);
+      if (m) {
+        iters.push({ num: Number(m[1]), lines: [] });
+        continue;
+      }
+      if (iters.length === 0 && FIX_CYCLE_FILLER.test(trimmed)) {
+        leftover.push(i + 1);
+      }
+    }
+    if (iters.length) iters[iters.length - 1].lines.push(lines[i]);
+  }
+  if (iters.length === 0) {
+    return {
+      reason: "missing",
+      file: filePath,
+      iterations: 0,
+      checked: [],
+      problems: [{ iteration: null, missing: ["iterations"] }],
+      exitCode: 1,
+    };
+  }
+  const problems = [];
+  for (let idx = 0; idx < iters.length; idx++) {
+    const iter = iters[idx];
+    const isLast = idx === iters.length - 1;
+    const subsections = [];
+    let subFence = false;
+    for (const l of iter.lines) {
+      const t = l.trim();
+      if (/^(```|~~~)/.test(t)) {
+        subFence = !subFence;
+        if (subsections.length)
+          subsections[subsections.length - 1].lines.push(l);
+        continue;
+      }
+      if (!subFence && /^####\s+/.test(t)) {
+        subsections.push({ heading: t, lines: [] });
+        continue;
+      }
+      if (subsections.length) subsections[subsections.length - 1].lines.push(l);
+    }
+    const inv = subsections.find((s) =>
+      /^####\s+(?:Re-)?Investigation\b/i.test(s.heading),
+    );
+    const fix = subsections.find((s) =>
+      /^####\s+Fix Implementation\b/i.test(s.heading),
+    );
+    const qa = subsections.find((s) =>
+      /^####\s+QA Verification\b/i.test(s.heading),
+    );
+    const missing = [];
+    if (!inv || !hasSubstantiveSectionBody(inv.lines))
+      missing.push("investigation");
+    if (!fix || !hasSubstantiveSectionBody(fix.lines))
+      missing.push("fix-implementation");
+    if (isLast) {
+      if (!qa || !hasSubstantiveSectionBody(qa.lines))
+        missing.push("qa-verification");
+      if (!qa || !hasValidDecision(qa.lines)) missing.push("decision");
+    } else if (!hasValidDecision(iter.lines)) {
+      missing.push("decision");
+    }
+    if (missing.length) problems.push({ iteration: iter.num, missing });
+  }
+  if (leftover.length) {
+    problems.push({
+      iteration: null,
+      missing: ["filler-line-removed"],
+      leftoverLines: leftover,
+    });
+  }
+  return {
+    reason: problems.length ? "missing" : "ok",
+    file: filePath,
+    iterations: iters.length,
+    checked: iters.map((i) => i.num),
+    problems,
+    exitCode: problems.length ? 1 : 0,
+  };
+}
+
 // ── check ─────────────────────────────────────────────────────────────────────────────────────
 // The stem is built from doc-id.js, the one parser of work-item ids (tests/doc-id-chokepoint.test.js).
 // A story or task bug names its parent in `id` and its own number in `seq`, so the bug stem is
@@ -400,15 +618,39 @@ function check({
     exitCode: missing.length ? 1 : 0,
   };
   if (basis) out.basis = basis;
-  if (kind === "bug" && prState === "MERGED") {
+  if (prState === "MERGED") {
     out.postMerge = true;
-    out.acceptanceCommit = POST_MERGE_BUG_ROUTE;
+    out.acceptanceCommit =
+      kind === "bug" ? POST_MERGE_BUG_ROUTE : POST_MERGE_ITEM_ROUTE;
   }
   return out;
 }
 
 // ── CLI ───────────────────────────────────────────────────────────────────────────────────────
 function render(r) {
+  if (r.iterations !== undefined) {
+    if (r.reason === "ok") {
+      return `finalise bug-iterations: ok (${r.iterations} iteration(s) verified in ${r.file})`;
+    }
+    const lines = [
+      `finalise bug-iterations: ${r.problems.length} iteration problem(s) in ${r.file}`,
+    ];
+    for (const p of r.problems) {
+      const label =
+        p.iteration === null
+          ? "Developer Fix Cycle"
+          : `Iteration ${p.iteration}`;
+      if (p.leftoverLines) {
+        const at = p.leftoverLines.join(", ");
+        lines.push(
+          `  ${label}: template filler left at line ${at} — delete it`,
+        );
+        continue;
+      }
+      lines.push(`  ${label}: missing ${p.missing.join(", ")}`);
+    }
+    return lines.join("\n");
+  }
   if (r.reason === "ok") {
     const lines = [`finalise preconditions: ok (${r.kind} ${r.stem})`];
     if (r.basis) lines.push(`  verdict basis: ${r.basis}`);
@@ -447,6 +689,7 @@ function parseArgs(argv) {
     else if (k === "--review-decision") a.reviewDecision = v();
     else if (k === "--dir") a.dir = v();
     else if (k === "--stem") a.stem = v();
+    else if (k === "--file") a.file = v();
     else throw new Error(`unknown argument '${k}'`);
   }
   return a;
@@ -533,10 +776,24 @@ function main(argv) {
     const r = bugVerdict(a.dir, a.stem);
     return emit({ ...r, exitCode: r.reason === "ok" ? 0 : 1 }, a.json);
   }
+  if (cmd === "bug-iterations") {
+    if (!a.file) {
+      return emit(
+        {
+          reason: "usage",
+          detail: "bug-iterations needs --file <bug-file>",
+          exitCode: 2,
+        },
+        a.json,
+      );
+    }
+    return emit(bugIterations(a.file), a.json);
+  }
   return emit(
     {
       reason: "usage",
-      detail: "usage: check | bug-verdict (see the file header)",
+      detail:
+        "usage: check | bug-verdict | bug-iterations (see the file header)",
       exitCode: 2,
     },
     a ? a.json : false,
@@ -548,6 +805,7 @@ if (require.main === module) main(process.argv.slice(2));
 module.exports = {
   check,
   bugVerdict,
+  bugIterations,
   implementationVerdict,
   qaVerificationResult,
   waiverOf,

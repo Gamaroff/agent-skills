@@ -988,7 +988,12 @@ test("every gate on disk honours measured ⇒ probes_executed > 0", () => {
       "docs/**/*.gate.*.yml",
       "docs/**/*.gate.*.yaml",
     ],
-    { cwd: repoRoot, encoding: "utf-8", timeout: SPAWN_TIMEOUT_MS },
+    {
+      cwd: repoRoot,
+      encoding: "utf-8",
+      timeout: SPAWN_TIMEOUT_MS,
+      maxBuffer: 256 * 1024 * 1024,
+    },
   )
     .split("\n")
     .filter(Boolean);

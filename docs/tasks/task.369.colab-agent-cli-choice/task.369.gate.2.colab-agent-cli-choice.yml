@@ -1,0 +1,90 @@
+schema: 2
+task: 'task.369.colab-agent-cli-choice'
+task_title: 'Let colab-workstation install a choice of agent CLIs'
+gate: CONCERNS
+status_reason: 'Cycle 1 fixed the list shapes and the exact name check, and all twelve mutations turned a committed test red. The cycle-2 refute pass reproduced two medium defects: a bad colab.installAgy value still stops dev-down.sh (CR-1, gate 1 T369-CR-1 partly fixed), and on the awk tier any YAML anchor in skills-config.yaml now makes dev-up.sh refuse (CR-2, new in this branch).'
+reviewer: 'QA Engineer'
+head: '748659109ae7fc805fbe5990b5f0c3d089c398e5'
+updated: '2026-12-14T14:33:24Z'
+
+top_issues:
+  - id: 'T369-QA2-CR-1'
+    severity: medium
+    file: 'skills/colab-workstation/scripts/resolve-colab-config.sh'
+    finding: 'A bad colab.installAgy value (installAgy: maybe) still makes the resolver return 2, at resolve-colab-config.sh:208-209, so dev-down.sh, run.sh, ssh-config.sh and as-colabrunner.sh stop with it. This task made installAgy the legacy spelling of colab.agents, and SKILL.md, CHANGELOG and the Implementation Summary say only dev-up.sh refuses a bad agent setting. Reproduced: --print rc 2 on both tiers; dev-down.sh rc 2 with that message and no colab call. Control: installAgy: true gives rc 0 and SOURCE=legacy. The same input exits 2 on origin/develop too, but the task names this class in scope, so the task is unfinished, not the finding pre-existing. Origin: code-review (confidence high), reproduced by QA.'
+    suggested_action: 'Record a non-boolean installAgy as COLAB_AGENTS_ERROR with COLAB_AGENTS_SOURCE=invalid instead of returning 2, and add installAgy: maybe to REFUSED_AGENT_SHAPES so case 8 and case 11 cover it. It is the only agent-related non-zero return in the resolver. The others concern bootstrapHook (59-89), the repository root, slug, reader and malformed file (133-164), and session, host, remoteDir, installCommand and defaultRunScript (260-306). None is an agent setting, and all predate this task.'
+    suggested_owner: dev
+    status: open
+  - id: 'T369-QA2-CR-2'
+    severity: medium
+    file: 'skills/colab-workstation/scripts/resolve-colab-config.sh'
+    finding: 'On the awk tier, __UNSUPPORTED__ is a verdict on the whole file. A YAML anchor or merge key anywhere in skills-config.yaml now sets COLAB_AGENTS_SOURCE=invalid (resolve-colab-config.sh:181) even when colab has no agents: key, and dev-up.sh refuses with exit 2, even with --agent claude. The python tier reads the same file as unset. Reproduced: dev-up.sh --agent claude on the awk tier with an anchored file gives rc 2 ("uses YAML this reader cannot parse safely"). Control: the same command with a plain file reaches the colab preflight. On origin/develop the anchored file gives rc 0, so this is new in this branch. Origin: code-review (confidence medium), reproduced by QA.'
+    suggested_action: 'Treat __UNSUPPORTED__ as an agent error only when colab: has an agents: line (the same direct-child test _colab_agents_block_list uses), so a file with no colab.agents key reads as unset on both tiers. Add an anchored file with no agents: key to case 8 as an ok shape.'
+    suggested_owner: dev
+    status: open
+  - id: 'T369-QA2-DOC-1'
+    severity: low
+    file: 'docs/tasks/task.369.colab-agent-cli-choice/task.369.colab-agent-cli-choice.md'
+    finding: 'Two places still describe the design before QA fix cycle 1. Section 3 says "Setting both agents and installAgy exits 2" and "The resolver checks only the shape". The functional criterion for unknown names, YAML lists, none with a name and both keys cites cases 6, 8 and 9, but lists and both keys are now held by case 11.'
+    suggested_action: 'Rewrite the section 3 sentence to the recorded-error design (COLAB_AGENTS_SOURCE=invalid, refused by dev-up.sh only) and add case 11 to that criterion evidence, leaving the criterion wording unchanged.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 80
+
+evidence:
+  tests_reviewed: 73
+  phases_verified: 5/5
+  trace:
+    phases_covered: [1, 2, 3, 4, 5]
+    phases_with_issues: [2]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 84
+    escaped: 0
+    boundary: true
+    boundary_signals: []
+    notes: 'bootstrap.sh --agent probed with the shell-exec corpus, the cycle-1 agent-name cases and three new joined or padded names (shell-argv form, bash and zsh). Every hostile input was rejected, agy, claude and codex were accepted, and nothing escaped. Record: task.369.qa.2.security.run.json. The dev-up.sh exact-name check (the cycle-1 CR-3 fix) is held by case 6 and a QA mutation, not by this probe.'
+  performance:
+    status: PASS
+    notes: 'No new network call when nothing is configured (case 9). A warm VM runs no installer (cases 4-5).'
+  reliability:
+    status: CONCERNS
+    notes: 'T369-QA2-CR-1: a non-boolean installAgy still stops dev-down from stopping the VM. T369-QA2-CR-2: an anchored config refuses dev-up on the awk tier only.'
+  maintainability:
+    status: PASS
+    notes: 'One agent table is the single source of names. shellcheck is clean at warning level, and bundle:check passes.'
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+bug_resolution:
+  previous_gate: 1
+  fixed: ['T369-CR-2', 'T369-CR-3']
+  partial: ['T369-CR-1']
+
+recommendations:
+  immediate:
+    - action: 'Fix T369-QA2-CR-1 and T369-QA2-CR-2 before merge.'
+      refs: ['skills/colab-workstation/scripts/resolve-colab-config.sh']
+  future:
+    - action: 'tests/test-colab-runner.test.js:1295 and :1660 assume the checkout directory is named agent-skills. Both fail on origin/develop from a directory named work, which is where the test:remote container checks out. File a bug.'
+      refs: ['tests/test-colab-runner.test.js']
+      remedy: unverified
+      provenance: pre-existing
+    - action: 'Run the live-VM check (npm run colab:up -- --agent claude --agent codex, then a warm re-run) once the owner agrees to spend the compute units.'
+      refs: ['skills/colab-workstation/scripts/bootstrap.sh']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['T369-QA2-CR-1 and T369-QA2-CR-2 fixed']

@@ -1,0 +1,39 @@
+{
+  "sink": null,
+  "entry": "shell-argv:scripts/remote-test/lockctl.sh",
+  "name": "bug27 take run dir and held lock",
+  "call_site": null,
+  "verdict": "engages",
+  "reason": "hostile-rejected-legitimate-accepted",
+  "executed": 22,
+  "passed": 22,
+  "reproduced": 0,
+  "overblocked": 0,
+  "declined": 0,
+  "declined_cases": [],
+  "escaped": 0,
+  "observation_limits": [
+    "effects-after-accept"
+  ],
+  "shells": [
+    "bash",
+    "zsh"
+  ],
+  "interpreter": null,
+  "fake_gh": null,
+  "argv": [
+    "take",
+    "{input}",
+    "tok",
+    "30",
+    "me"
+  ],
+  "args": null,
+  "refusal": null,
+  "input_shape": null,
+  "slot": null,
+  "binds": null,
+  "fixture_setup": null,
+  "fixture_copy": null,
+  "ran_at": "2026-12-11T09:52:30.102Z"
+}

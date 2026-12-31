@@ -1,0 +1,105 @@
+schema: 2
+task: 'task.363.colab-headless-test-and-agent-offload'
+task_title: 'Headless Colab CLI test and agent offload route (test:colab)'
+gate: PASS
+status_reason: 'Both medium findings of cycle 8 are fixed, shown again by QA with the real ssh client and both kinds of timeout. Two low findings remain; neither leaves a VM running.'
+reviewer: 'QA Engineer'
+head: '2a102882f4b029321d1258791bff4cd407debd89'
+updated: '2026-12-11T16:25:11Z'
+
+top_issues:
+  - id: 'T363-C9-1'
+    severity: low
+    file: 'scripts/colab/run.sh'
+    finding: 'A signal sent by process id to the timeout that holds the lock''s ssh ends it, so the VM lock is free before the stop. Only a signal to the process group is covered. It needs a canceller that kills each process by id, and a second run on the same session name in those seconds (origin: code review).'
+    suggested_action: 'Say in the bug record that the fix covers signals to the process group, and record kill-by-pid as a known limit.'
+    suggested_owner: dev
+    status: closed
+    resolution: carried to recommendations.future (route 2b)
+  - id: 'T363-C9-2'
+    severity: low
+    file: 'scripts/colab/run.sh'
+    finding: 'The cleanup does not ignore QUIT. A Ctrl-\ while it stops the VM gives status 131, so the run says that it could not stop a VM which it did stop (origin: code review, reproduced by QA on the same shell construct).'
+    suggested_action: 'Add QUIT to the signals that the cleanup ignores.'
+    suggested_owner: dev
+    status: closed
+    resolution: carried to recommendations.future (route 2b)
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 111
+  phases_verified: 6/6
+  trace:
+    phases_covered: [1, 2, 3, 4, 5, 6]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 50
+    escaped: 0
+    boundary: true
+    boundary_signals: ['refused', 'is refused']
+    notes: 'The --run and --session guards were probed again at this head under bash and zsh: all 50 as required.'
+  performance:
+    status: PASS
+    notes: 'Unchanged. The run times of cycle 2 stand.'
+  reliability:
+    status: PASS
+    notes: 'A run that is interrupted keeps its VM''s lock until it has stopped the VM. INT, TERM, HUP and QUIT each leave no VM running.'
+  maintainability:
+    status: PASS
+    notes: 'The runner tests pass with GNU and with uutils timeout. ShellCheck and Prettier are clean.'
+
+criteria_drift:
+  reason: drift
+  base: reviewed-blob
+  changed:
+    - id: '#8'
+      kind: reworded
+      approved: true
+
+bug_resolution:
+  bugs_fixed: 7
+  bugs_remaining: 0
+  fix_date: '2026-12-11'
+  total_iterations: 8
+  verification_method: 'The real ssh client over a local sshd with the old and the new runner, the uutils timeout, named tests, four mutations at this head, and the code review; bugs 1 to 7 closed'
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'T363-C9-1: a signal sent by process id to the timeout that holds the lock''s ssh ends it, so the VM lock is free before the stop. The bug record now names this known limit. To close it, let the lock outlive a signal by id, or accept it.'
+      refs: ['scripts/colab/run.sh']
+      carried_from: top_issues (route 2b, cycle 9)
+      remedy: unverified
+    - action: 'T363-C9-2: the cleanup does not ignore QUIT, so a Ctrl-\ during the stop prints a false warning that the VM could not be stopped. Add QUIT to the signals that the cleanup ignores.'
+      refs: ['scripts/colab/run.sh']
+      carried_from: top_issues (route 2b, cycle 9)
+      remedy: unverified
+    - action: 'CR-3 (low confidence, not reproduced; the same gap as CR-6 of cycle 2): on a kept VM, a bootstrap that outlives its run may overlap the next run. Let the lock command treat a running bootstrap as busy.'
+      refs: ['scripts/colab/colab-lib.sh', 'scripts/colab/bootstrap.sh']
+      remedy: unverified
+    - action: 'The LAN container has GNU timeout (Debian), and CI has the uutils version (Ubuntu 26.04), so the fast gate cannot show a difference between them.'
+      refs: ['scripts/remote-test/Dockerfile']
+      remedy: unverified
+    - action: 'Known limit: a run reads its new VM''s endpoint just after the create, so a second creator of the name in that moment is taken for its own VM.'
+      refs: ['scripts/colab/run.sh']
+      remedy: unverified
+    - action: 'A plain run could also try its session name when Colab''s list misses the endpoint for seconds. It prints the stop command today.'
+      refs: ['scripts/colab/run.sh']
+      remedy: unverified
+    - action: 'The TEST_LOCAL block and the 30/75 minute default are copies of those in scripts/remote-test/run.sh; move them to a shared function.'
+      refs: ['scripts/colab/run.sh', 'scripts/remote-test/run.sh']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions:
+    - 'The PR''s test job is green; it was still running at this gate.'

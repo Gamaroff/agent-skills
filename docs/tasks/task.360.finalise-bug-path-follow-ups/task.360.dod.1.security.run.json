@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "controls": [
+    {
+      "sink": "filename",
+      "entry": "fence:skills/finalise/SKILL.md#Document kind — story, task, or bug",
+      "name": "document-kind-with-bug-flag",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 8,
+      "passed": 8,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept",
+        "outside-sandbox-write"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": null,
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": "{the document path argument}",
+      "binds": [
+        {
+          "token": "{--bug when the invocation carried it, else empty}",
+          "value": "--bug"
+        }
+      ],
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "ran_at": "2026-12-10T21:40:10.759Z"
+    },
+    {
+      "sink": "filename",
+      "entry": "fence:skills/finalise/SKILL.md#Document kind — story, task, or bug",
+      "name": "document-kind-without-bug-flag",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 16,
+      "passed": 16,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept",
+        "outside-sandbox-write"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": null,
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": "{the document path argument}",
+      "binds": [
+        {
+          "token": "{--bug when the invocation carried it, else empty}",
+          "value": ""
+        }
+      ],
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "ran_at": "2026-12-10T21:40:10.174Z"
+    }
+  ],
+  "totals": {
+    "executed": 24,
+    "reproduced": 0,
+    "escaped": 0
+  },
+  "updated_at": "2026-12-10T21:40:10.759Z"
+}

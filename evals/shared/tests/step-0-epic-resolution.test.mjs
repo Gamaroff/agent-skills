@@ -231,7 +231,10 @@ for (const shell of SHELLS) {
       // derive STORY_STEM (QA cycle 1, CR-8) and read the branch itself (QA cycle 2, CR2-1).
       // Only DOC_FILE, the documented input, is bound — never CURRENT_BRANCH.
       const g = (...a) =>
-        execFileSync("git", ["-C", cwd, ...a], { stdio: "ignore" });
+        execFileSync("git", ["-C", cwd, ...a], {
+          stdio: "ignore",
+          maxBuffer: 256 * 1024 * 1024,
+        });
       g("init", "-q", "-b", "develop");
       g(
         "-c",

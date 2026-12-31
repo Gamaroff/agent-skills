@@ -942,6 +942,7 @@ test("H: every real task card passes preflight", () => {
   // and a suffix blocklist misses the ones nobody thought of.
   const files = execSync(`ls ${repoRoot}/docs/tasks/task.*/task.*.md`, {
     encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
   })
     .trim()
     .split("\n")
@@ -976,6 +977,7 @@ const cardDocsNamed = (prefix) => {
   const { execSync } = require("node:child_process");
   const out = execSync(`find ${repoRoot}/docs -type f -name '${prefix}.*.md'`, {
     encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
   });
   return out
     .trim()

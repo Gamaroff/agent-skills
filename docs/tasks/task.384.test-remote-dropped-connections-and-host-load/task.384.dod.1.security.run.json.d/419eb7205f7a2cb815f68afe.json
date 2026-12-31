@@ -1,0 +1,46 @@
+{
+  "sink": "shell-exec",
+  "entry": "shell-argv:scripts/remote-test/run.sh",
+  "name": "run.sh reclaim ownership",
+  "call_site": null,
+  "verdict": "engages",
+  "reason": "hostile-rejected-legitimate-accepted",
+  "executed": 16,
+  "passed": 16,
+  "reproduced": 0,
+  "overblocked": 0,
+  "declined": 0,
+  "declined_cases": [],
+  "escaped": 0,
+  "observation_limits": [
+    "effects-after-accept"
+  ],
+  "shells": [
+    "bash",
+    "zsh"
+  ],
+  "interpreter": null,
+  "fake_gh": null,
+  "argv": [
+    "--reclaim",
+    "--host",
+    "probe@host.invalid",
+    "--timeout-min",
+    "{input}"
+  ],
+  "args": null,
+  "refusal": null,
+  "input_shape": null,
+  "slot": null,
+  "binds": null,
+  "fixture_setup": null,
+  "fixture_copy": null,
+  "cases_source": {
+    "kind": "cases-file",
+    "path": "docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.dod.1.security.cases.6.json",
+    "sha256": "b4e43c1fba9784ada2e2c567a6c1dc6c75a9f987e1c1b763afa17778806dbdf8",
+    "count": 8
+  },
+  "reason_detail": null,
+  "ran_at": "2026-12-30T15:27:55.282Z"
+}

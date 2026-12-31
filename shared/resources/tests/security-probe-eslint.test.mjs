@@ -160,7 +160,7 @@ test("every document that lists the engine's entry forms names the eslint form (
       ":(glob)skills/*/SKILL.md",
       ":(glob)shared/resources/*.md",
     ],
-    { cwd: ROOT, encoding: "utf8" },
+    { cwd: ROOT, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
   )
     .trim()
     .split("\n")
