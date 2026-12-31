@@ -1,0 +1,46 @@
+{
+  "sink": "filename",
+  "entry": "fence:shared/resources/develop-pipeline-step-4-create-pr.md#Readiness Step",
+  "name": "step4-readiness-halt",
+  "call_site": null,
+  "verdict": "engages",
+  "reason": "hostile-rejected-legitimate-accepted",
+  "executed": 4,
+  "passed": 4,
+  "reproduced": 0,
+  "overblocked": 0,
+  "declined": 0,
+  "declined_cases": [],
+  "escaped": 0,
+  "observation_limits": [
+    "effects-after-accept",
+    "outside-sandbox-write"
+  ],
+  "shells": [
+    "bash",
+    "zsh"
+  ],
+  "interpreter": null,
+  "fake_gh": null,
+  "argv": null,
+  "args": null,
+  "refusal": null,
+  "input_shape": null,
+  "slot": "{Q2_answer}",
+  "binds": [
+    {
+      "token": "{develop-story|develop-task|develop-bug}",
+      "value": "develop-task"
+    }
+  ],
+  "fixture_setup": null,
+  "fixture_copy": null,
+  "cases_source": {
+    "kind": "cases-file",
+    "path": "docs/tasks/task.394.open-the-pr-after-review/task.394.dod.1.security.cases.6.json",
+    "sha256": "1e5e0622b84372a2b6ad7c67e83cd587605f482afba4a81c579018fcee8177b3",
+    "count": 2
+  },
+  "reason_detail": null,
+  "ran_at": "2026-12-31T13:02:25.243Z"
+}

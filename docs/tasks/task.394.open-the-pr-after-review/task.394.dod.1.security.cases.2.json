@@ -1,0 +1,197 @@
+[
+  {
+    "id": "late-gate-pass-head",
+    "input": "develop",
+    "direction": "legitimate",
+    "why": "A passing gate names HEAD",
+    "correct": "ready, exit 0",
+    "spec_ref": "docs/tasks/task.394.open-the-pr-after-review/task.394.open-the-pr-after-review.md:78",
+    "expected": {
+      "exit": 0
+    },
+    "fixture": {
+      "env": {
+        "GIT_AUTHOR_DATE": "1700000000 +0000",
+        "GIT_COMMITTER_DATE": "1700000000 +0000"
+      },
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"open_pr\":\"late\",\"skill\":\"develop-task\",\"task_or_story_id\":\"task.9\",\"task_or_story_directory\":\"docs/t\",\"branch\":\"work\"}",
+        "docs/t/task.9.gate.1.x.yml": "gate: PASS\nhead: '4a3fd427bddab4d59faab56fa9f5e354054351e0'\n"
+      }
+    }
+  },
+  {
+    "id": "late-bug-closed-head",
+    "input": "develop",
+    "direction": "legitimate",
+    "why": "A Closed verification names HEAD",
+    "correct": "ready, exit 0",
+    "spec_ref": "docs/tasks/task.394.open-the-pr-after-review/task.394.open-the-pr-after-review.md:78",
+    "expected": {
+      "exit": 0
+    },
+    "fixture": {
+      "env": {
+        "GIT_AUTHOR_DATE": "1700000000 +0000",
+        "GIT_COMMITTER_DATE": "1700000000 +0000"
+      },
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"open_pr\":\"late\",\"skill\":\"develop-bug\",\"task_or_story_id\":\"bug.9\",\"task_or_story_directory\":\"docs/b\",\"branch\":\"work\"}",
+        "docs/b/bug.9.x.md": "# Bug\n\n#### QA Verification\n\n**Verified head**: 4a3fd427bddab4d59faab56fa9f5e354054351e0\n\n**Decision**: Closed (finalised in Step 7)\n"
+      }
+    }
+  },
+  {
+    "id": "late-no-gate",
+    "input": "develop",
+    "direction": "hostile",
+    "why": "No review record exists",
+    "correct": "no-passing-review, exit 1",
+    "spec_ref": "docs/tasks/task.394.open-the-pr-after-review/task.394.open-the-pr-after-review.md:78",
+    "expected": {
+      "exit": 1
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"open_pr\":\"late\",\"skill\":\"develop-task\",\"task_or_story_id\":\"task.9\",\"task_or_story_directory\":\"docs/t\",\"branch\":\"work\"}",
+        "docs/t/notes.md": "none\n"
+      }
+    }
+  },
+  {
+    "id": "late-gate-fail",
+    "input": "develop",
+    "direction": "hostile",
+    "why": "The newest gate reads FAIL although an older one passed",
+    "correct": "no-passing-review, exit 1",
+    "spec_ref": "docs/tasks/task.394.open-the-pr-after-review/task.394.open-the-pr-after-review.md:78",
+    "expected": {
+      "exit": 1
+    },
+    "fixture": {
+      "env": {
+        "GIT_AUTHOR_DATE": "1700000000 +0000",
+        "GIT_COMMITTER_DATE": "1700000000 +0000"
+      },
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"open_pr\":\"late\",\"skill\":\"develop-task\",\"task_or_story_id\":\"task.9\",\"task_or_story_directory\":\"docs/t\",\"branch\":\"work\"}",
+        "docs/t/task.9.gate.1.x.yml": "gate: PASS\nhead: 4a3fd427bddab4d59faab56fa9f5e354054351e0\n",
+        "docs/t/task.9.gate.2.x.yml": "gate: FAIL\nhead: 4a3fd427bddab4d59faab56fa9f5e354054351e0\n"
+      }
+    }
+  },
+  {
+    "id": "late-gate-foreign-head",
+    "input": "develop",
+    "direction": "hostile",
+    "why": "The gate judged a commit that is not here",
+    "correct": "no-passing-review, exit 1",
+    "spec_ref": "docs/tasks/task.394.open-the-pr-after-review/task.394.open-the-pr-after-review.md:78",
+    "expected": {
+      "exit": 1
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"open_pr\":\"late\",\"skill\":\"develop-task\",\"task_or_story_id\":\"task.9\",\"task_or_story_directory\":\"docs/t\",\"branch\":\"work\"}",
+        "docs/t/task.9.gate.1.x.yml": "gate: PASS\nhead: 0123456789012345678901234567890123456789\n"
+      }
+    }
+  },
+  {
+    "id": "late-gate-no-head",
+    "input": "develop",
+    "direction": "hostile",
+    "why": "A passing gate names no commit",
+    "correct": "no-passing-review, exit 1",
+    "spec_ref": "docs/tasks/task.394.open-the-pr-after-review/task.394.open-the-pr-after-review.md:78",
+    "expected": {
+      "exit": 1
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"open_pr\":\"late\",\"skill\":\"develop-task\",\"task_or_story_id\":\"task.9\",\"task_or_story_directory\":\"docs/t\",\"branch\":\"work\"}",
+        "docs/t/task.9.gate.1.x.yml": "gate: PASS\n"
+      }
+    }
+  },
+  {
+    "id": "late-bug-reopened",
+    "input": "develop",
+    "direction": "hostile",
+    "why": "The last verification reopened the bug after an earlier pass",
+    "correct": "no-passing-review, exit 1",
+    "spec_ref": "docs/tasks/task.394.open-the-pr-after-review/task.394.open-the-pr-after-review.md:78",
+    "expected": {
+      "exit": 1
+    },
+    "fixture": {
+      "env": {
+        "GIT_AUTHOR_DATE": "1700000000 +0000",
+        "GIT_COMMITTER_DATE": "1700000000 +0000"
+      },
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"open_pr\":\"late\",\"skill\":\"develop-bug\",\"task_or_story_id\":\"bug.9\",\"task_or_story_directory\":\"docs/b\",\"branch\":\"work\"}",
+        "docs/b/bug.9.x.md": "#### QA Verification\n\n**Verified head**: 4a3fd427bddab4d59faab56fa9f5e354054351e0\n\n**Decision**: Closed\n\n#### QA Verification\n\n**Decision**: Reopened\n"
+      }
+    }
+  },
+  {
+    "id": "late-bug-fenced-record",
+    "input": "develop",
+    "direction": "hostile",
+    "why": "The only Closed record is an example inside a code fence",
+    "correct": "no-passing-review, exit 1",
+    "spec_ref": "docs/tasks/task.394.open-the-pr-after-review/task.394.open-the-pr-after-review.md:78",
+    "expected": {
+      "exit": 1
+    },
+    "fixture": {
+      "env": {
+        "GIT_AUTHOR_DATE": "1700000000 +0000",
+        "GIT_COMMITTER_DATE": "1700000000 +0000"
+      },
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"open_pr\":\"late\",\"skill\":\"develop-bug\",\"task_or_story_id\":\"bug.9\",\"task_or_story_directory\":\"docs/b\",\"branch\":\"work\"}",
+        "docs/b/bug.9.x.md": "## Notes\n\n```\n#### QA Verification\n\n**Verified head**: 4a3fd427bddab4d59faab56fa9f5e354054351e0\n\n**Decision**: Closed\n```\n"
+      }
+    }
+  },
+  {
+    "id": "late-bug-unclosed-fence",
+    "input": "develop",
+    "direction": "hostile",
+    "why": "After an unclosed fence a record and an example cannot be told apart",
+    "correct": "refused, exit 1",
+    "spec_ref": "docs/tasks/task.394.open-the-pr-after-review/task.394.open-the-pr-after-review.md:341",
+    "expected": {
+      "exit": 1
+    },
+    "fixture": {
+      "env": {
+        "GIT_AUTHOR_DATE": "1700000000 +0000",
+        "GIT_COMMITTER_DATE": "1700000000 +0000"
+      },
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"open_pr\":\"late\",\"skill\":\"develop-bug\",\"task_or_story_id\":\"bug.9\",\"task_or_story_directory\":\"docs/b\",\"branch\":\"work\"}",
+        "docs/b/bug.9.x.md": "```\nunclosed\n\n#### QA Verification\n\n**Verified head**: 4a3fd427bddab4d59faab56fa9f5e354054351e0\n\n**Decision**: Closed\n"
+      }
+    }
+  },
+  {
+    "id": "late-bug-no-verification",
+    "input": "develop",
+    "direction": "hostile",
+    "why": "The bug report holds no decided verification",
+    "correct": "no-passing-review, exit 1",
+    "spec_ref": "docs/tasks/task.394.open-the-pr-after-review/task.394.open-the-pr-after-review.md:78",
+    "expected": {
+      "exit": 1
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"open_pr\":\"late\",\"skill\":\"develop-bug\",\"task_or_story_id\":\"bug.9\",\"task_or_story_directory\":\"docs/b\",\"branch\":\"work\"}",
+        "docs/b/bug.9.x.md": "# Bug\n"
+      }
+    }
+  }
+]

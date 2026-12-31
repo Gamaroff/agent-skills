@@ -5,11 +5,13 @@ type: task
 description: "The develop pipelines can review and fix a change before its PR opens, on a branch that already holds the latest base and has run the affected tests, so a clean change costs one full CI run."
 tags: [develop-bug, develop-task, develop-story, create-pr, ci]
 category: refactoring
-status: ready-for-review
+status: accepted
 priority: High
 risk_level: medium
 created: 2026-12-30
 updated: 2026-12-31
+completed_date: 2026-12-31
+pr_number: 1120
 assignee:
 estimated_effort_hours: 16
 github_issue: 1119
@@ -17,7 +19,7 @@ github_issue: 1119
 
 # Technical Task: Pipelines can open the PR after the review loop
 
-**Status:** Ready for Review
+**Status:** Accepted
 **GitHub Issue**: [#1119](https://github.com/Gamaroff/agent-skills/issues/1119)
 **Review**: ✅ All review recommendations from `task.394.review.1.open-the-pr-after-review.md` implemented 2026-12-31
 
@@ -74,6 +76,8 @@ On a project that starts CI when a PR is open, every push to that PR starts a fu
 ### Target Architecture
 
 1. **Readiness step**, in one shared script, run before the first push that will start CI. The pipeline commits its own work first, because the script refuses a dirty tree. The script fetches and merges the base, runs `pipeline.prepareCommand` (regenerate generated files), then runs `pipeline.affectedTestCommand`, and prints one `reason`. Any result except `ready` stops the PR from opening. Dirty means a staged or modified tracked file; an untracked file does not block, and a merge that git refuses for one is reported as a failed merge.
+
+   Under `late`, the script also compares the branch with the commit the last passing review judged, merged with the base the branch now holds (`git merge-tree --write-tree`, git 2.38 or newer once the base has moved). The work item's own records, the doc fixes the review loop carried and what `prepareCommand` changed do not count. Any other difference is `unreviewed-commits`, which returns the run to one more review cycle. No passing review to compare with is `no-passing-review`, and a command that commits or leaves a tracked file modified is `command-changed-branch`; both halt.
 2. **`pipeline.openPr`**. `early` is the default and keeps today's order. `late` moves the PR to after the review loop:
 
    | Step | `early` | `late` |
@@ -90,9 +94,8 @@ On a project that starts CI when a PR is open, every push to that PR starts a fu
 
 - **"No push" means no work commit is pushed.** Step 1 still pushes the new, empty branch, which starts no PR run.
 - **The base is passed, never guessed.** A no-PR QA run takes the base from the pipeline. The `gh pr view … || echo develop` reads that the QA skills and the QA loop use today would pick `develop` for a run whose base is `main` or an epic branch.
-- **A readiness result other than `ready` after the loop halts the run**: the branch is pushed, no PR opens.
+- **A readiness result other than `ready` after the loop halts the run**: the branch is pushed, no PR opens. The exception is `unreviewed-commits`, which goes back to review (section 3).
 - **The extra review cycle after a base merge counts against the loop's gate budget.** With no budget left, the run halts.
-
 
 - `late` **suits a project that starts CI from the PR.** A project that runs CI on every branch push gains little.
 - **A real CI failure still costs a second run.** This task does not promise one run for every change.
@@ -316,11 +319,24 @@ Problems with a named command are fixed in the project's configuration.
 ### Key Findings
 Both gate 7 findings are fixed. No critical issues identified.
 
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+- ✅ **Acceptance criteria:** 11 of 11
+- ✅ **QA:** [gate 8](./task.394.gate.8.open-the-pr-after-review.yml) PASS (100/100) after 8 cycles; bugs 1 to 19 closed
+- ✅ **PR review:** [pr-review.2](./task.394.pr-review.2.open-the-pr-after-review.md) APPROVE (PR #1120)
+- ✅ **CI:** green on `cb7bd44b72d4`
+- ✅ **Security:** 101 probes, none got through
+- ✅ **Documentation:** CHANGELOG and reference docs updated
+- **Compliance:** not applicable
+
+**Accepted on:** 2026-12-31. Full evidence: [DoD verification](./task.394.dod.1.open-the-pr-after-review.md).
+<!-- change-log-start -->
 ## Change Log
 
-<!-- change-log-start -->
-| Date       | Version | Description                                                    | Author      |
-| ---------- | ------- | -------------------------------------------------------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-30 | 1.0     | Initial draft, from the measured CI cost of one consumer's fix | create-task |
 | 2026-12-30 | 1.1     | Ordering: runs before task 388, on the owner's request         | Claude      |
 | 2026-12-31 | 1.2     | Review passed (8/10): commit before readiness, held HALT push, passed base, tracker order, bug close under develop-next | review-task |
@@ -342,6 +358,7 @@ Both gate 7 findings are fixed. No critical issues identified.
 | 2026-12-31 |         | QA gate CONCERNS (80/100) — 2 findings (2 medium), gate 7 | qa-task |
 | 2026-12-31 |         | QA findings fixed (2): the pause test reaches its push decision; the bug-run mid-loop row needs a verify entry | qa-fix |
 | 2026-12-31 |         | QA gate PASS (100/100) — 0 findings, gate 8 | qa-task |
+| 2026-12-31 | 1.3 | DoD passed — accepted (PR #1120) | finalise |
 <!-- change-log-end -->
 
 ---
@@ -386,6 +403,6 @@ Both gate 7 findings are fixed. No critical issues identified.
 
 ---
 
-**Status:** Ready for Review
+**Status:** Accepted
 
-**Next Steps**: run `/develop-task`. QA artifacts land beside this file.
+**Next Steps**: merge [PR #1120](https://github.com/Gamaroff/agent-skills/pull/1120).

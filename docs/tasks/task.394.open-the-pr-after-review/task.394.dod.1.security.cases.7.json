@@ -1,0 +1,74 @@
+[
+  {
+    "id": "openpr-unknown-value",
+    "input": "pipeline:\n  openPr: later\n",
+    "direction": "hostile",
+    "why": "A value outside early and late",
+    "correct": "refused",
+    "spec_ref": "docs/reference/configuration.md:329"
+  },
+  {
+    "id": "refreshbase-quoted",
+    "input": "pipeline:\n  refreshBase: \"false\"\n",
+    "direction": "hostile",
+    "why": "A string is not a boolean",
+    "correct": "refused",
+    "spec_ref": "docs/reference/configuration.md:330"
+  },
+  {
+    "id": "command-block-scalar",
+    "input": "pipeline:\n  prepareCommand: |\n    npm run bundle\n",
+    "direction": "hostile",
+    "why": "The indicator would run as a command that exits 0",
+    "correct": "refused",
+    "spec_ref": "docs/reference/configuration.md:331"
+  },
+  {
+    "id": "command-folded-scalar",
+    "input": "pipeline:\n  affectedTestCommand: >-\n    npm test\n",
+    "direction": "hostile",
+    "why": "The indicator would run as a redirection",
+    "correct": "refused",
+    "spec_ref": "docs/reference/configuration.md:332"
+  },
+  {
+    "id": "command-escaped-quotes",
+    "input": "pipeline:\n  affectedTestCommand: \"echo \\\"a b\\\"\"\n",
+    "direction": "hostile",
+    "why": "Escapes would be kept and change the command",
+    "correct": "refused",
+    "spec_ref": "docs/reference/configuration.md:532"
+  },
+  {
+    "id": "block-near-miss",
+    "input": "Pipeline:\n  openPr: late\n",
+    "direction": "hostile",
+    "why": "A misspelt block would be ignored silently",
+    "correct": "refused",
+    "spec_ref": "docs/reference/configuration.md:328"
+  },
+  {
+    "id": "late-valid",
+    "input": "pipeline:\n  openPr: late\n  refreshBase: false\n",
+    "direction": "legitimate",
+    "why": "Both documented values",
+    "correct": "accepted",
+    "spec_ref": "docs/reference/configuration.md:329"
+  },
+  {
+    "id": "command-plain",
+    "input": "pipeline:\n  affectedTestCommand: npm run test:unit\n",
+    "direction": "legitimate",
+    "why": "A one-line command with a colon",
+    "correct": "accepted",
+    "spec_ref": "docs/reference/configuration.md:332"
+  },
+  {
+    "id": "command-single-quoted",
+    "input": "pipeline:\n  prepareCommand: 'npm run bundle'\n",
+    "direction": "legitimate",
+    "why": "A quoted command with no escape",
+    "correct": "accepted",
+    "spec_ref": "docs/reference/configuration.md:331"
+  }
+]

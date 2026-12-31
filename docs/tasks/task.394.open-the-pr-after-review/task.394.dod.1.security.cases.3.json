@@ -1,0 +1,114 @@
+[
+  {
+    "id": "hold-qa-cycle",
+    "input": "qa-cycle",
+    "direction": "hostile",
+    "why": "A push before the PR opens",
+    "correct": "defer",
+    "spec_ref": "docs/tasks/task.394.open-the-pr-after-review/task.394.open-the-pr-after-review.md:155",
+    "expected": {
+      "stdout": "defer\n"
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"open_pr\":\"late\",\"branch\":\"work\"}"
+      }
+    }
+  },
+  {
+    "id": "hold-qa-review-fix",
+    "input": "qa-review-fix",
+    "direction": "hostile",
+    "why": "A push before the PR opens",
+    "correct": "defer",
+    "spec_ref": "docs/tasks/task.394.open-the-pr-after-review/task.394.open-the-pr-after-review.md:155",
+    "expected": {
+      "stdout": "defer\n"
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"open_pr\":\"late\",\"branch\":\"work\"}"
+      }
+    }
+  },
+  {
+    "id": "hold-qa-pre-5c",
+    "input": "qa-pre-5c",
+    "direction": "hostile",
+    "why": "A reader site would otherwise push",
+    "correct": "defer",
+    "spec_ref": "docs/tasks/task.394.open-the-pr-after-review/task.394.open-the-pr-after-review.md:155",
+    "expected": {
+      "stdout": "defer\n"
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"open_pr\":\"late\",\"branch\":\"work\",\"pr_url\":\"\"}"
+      }
+    }
+  },
+  {
+    "id": "hold-pause",
+    "input": "pause",
+    "direction": "hostile",
+    "why": "A pause commit would otherwise be pushed",
+    "correct": "defer",
+    "spec_ref": "docs/tasks/task.394.open-the-pr-after-review/task.394.open-the-pr-after-review.md:155",
+    "expected": {
+      "stdout": "defer\n"
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"open_pr\":\"late\",\"branch\":\"work\"}"
+      }
+    }
+  },
+  {
+    "id": "early-pre-5c",
+    "input": "qa-pre-5c",
+    "direction": "legitimate",
+    "why": "Early runs push as before",
+    "correct": "push",
+    "spec_ref": "docs/tasks/task.394.open-the-pr-after-review/task.394.open-the-pr-after-review.md:217",
+    "expected": {
+      "stdout": "push\n"
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"open_pr\":\"early\",\"branch\":\"work\"}"
+      }
+    }
+  },
+  {
+    "id": "late-pr-open",
+    "input": "qa-pre-5c",
+    "direction": "legitimate",
+    "why": "The hold ends once the PR is open",
+    "correct": "push",
+    "spec_ref": "docs/tasks/task.394.open-the-pr-after-review/task.394.open-the-pr-after-review.md:155",
+    "expected": {
+      "stdout": "push\n"
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"open_pr\":\"late\",\"branch\":\"work\",\"pr_url\":\"https://example.invalid/pull/5\"}"
+      }
+    }
+  },
+  {
+    "id": "late-halt-site",
+    "input": "halt",
+    "direction": "legitimate",
+    "why": "A HALT under late pushes the branch",
+    "correct": "push",
+    "spec_ref": "docs/tasks/task.394.open-the-pr-after-review/task.394.open-the-pr-after-review.md:101",
+    "expected": {
+      "stdout": "push\n"
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"open_pr\":\"late\",\"branch\":\"work\"}"
+      }
+    }
+  }
+]
