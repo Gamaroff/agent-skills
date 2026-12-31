@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+## [v0.76.3] - 2027-01-01
+
+### Fixed
+
+- **An access restriction the config reader did not read no longer resolves to `full` (bug 32).**
+  - A key under `access:` other than `tracker` and `vcs` is now refused, including one merged in with
+    `<<`. **Migration:** remove the key or correct its spelling.
+  - A value that crashed the python reader is refused.
+  - A file the reader refuses now halts when it spells `access` with a tag, an alias or an escape, or
+    is saved as UTF-16. The alias case is a regression in v0.76.2, which v0.76.1 does not have. To
+    make this certain, a refused file also halts when a double-quoted string in it holds a
+    backslash, or the word `access` appears outside a whole-line comment.
+
 ## [v0.76.2] - 2026-12-31
 
 ### Fixed

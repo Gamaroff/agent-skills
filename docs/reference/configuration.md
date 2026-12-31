@@ -45,7 +45,7 @@ tracker:
 #   approve   — agent holds credentials but must ask before each mutation
 #   command   — agent emits commands; a human runs them
 #   manual    — agent emits UI instructions; a human performs them
-# Unlike every other key here, an unrecognised value HALTS the run rather than
+# Unlike every other key here, an unrecognised value or key HALTS the run rather than
 # falling through to a default. Only `full` is supported for `vcs` today.
 access:
   tracker: full

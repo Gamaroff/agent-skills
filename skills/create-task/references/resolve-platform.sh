@@ -181,7 +181,7 @@ resolve_access() {
 # `${_RP_ACC_T-…}` (unset-only), a stale empty string suppressed the awk read entirely. A second
 # source in the same shell then resolved against the first repo's config.
 _RP_BULK=""; _RP_STATUS=""; _RP_TRACKER=""; _RP_VCS=""; _RP_SHAPE=""
-unset _RP_ACC_T _RP_ACC_V 2>/dev/null || true
+unset _RP_ACC_T _RP_ACC_V _RP_EXTRA 2>/dev/null || true
 # The OUTPUTS too. Every early `return 1` below happens before these are assigned, so a failed
 # source used to leave the previous repo's values — including an exported ACCESS_TRACKER=full —
 # visible to the caller and inherited by every child process it spawns.
@@ -209,7 +209,7 @@ if [ "${_CONFIG_FILE_ORIGIN:-default}" = "env" ]; then
 fi
 
 _RP_PARSE_REASON=""
-if _RP_BULK=$(config_bulk status key:tracker key:vcs shape:access nested:access.tracker nested:access.vcs 2>/dev/null); then
+if _RP_BULK=$(config_bulk status key:tracker key:vcs shape:access nested:access.tracker nested:access.vcs extra:access.tracker,vcs 2>/dev/null); then
   # A parse failure short-circuits the whole program before a single record is framed, so it
   # arrives as a bare line rather than a record. It now carries `<line>:<reason>` with it — the
   # malformed halt below reports that instead of listing the shapes this reader rejects and
@@ -284,6 +284,9 @@ if _RP_BULK=$(config_bulk status key:tracker key:vcs shape:access nested:access.
   }
   _RP_ACC_T=$(_rp_acc 5)
   _RP_ACC_V=$(_rp_acc 6)
+  # Asked for only when there is a mapping to hold a stray key, to spare the awk spawn.
+  _RP_EXTRA=""
+  [ "$_RP_SHAPE" != "mapping" ] || _RP_EXTRA=$(_rp_val 7)
 else
   _RP_STATUS=""   # empty ⇒ the helpers below are consulted individually
 fi
@@ -312,16 +315,20 @@ fi
 _rp_access_may_be_declared() {
   [ -f "$SKILLS_CONFIG_FILE" ] || return 1          # no file at all — nothing was declared
   [ -r "$SKILLS_CONFIG_FILE" ] || return 0          # cannot read it — cannot prove absence
-  # Two spellings, because YAML has two ways to write a key. The first alternative is the ordinary
-  # one — `access` followed by its colon, after a line start, a brace, a comma or whitespace, with
-  # optional quotes and optional space before the colon. The second is EXPLICIT KEY syntax, where
-  # the colon is on the NEXT line (`? access` / `: {tracker: manual}`) and so cannot appear in the
-  # first pattern at all.
-  grep -qE '(^|[^[:alnum:]_-])["'"'"']?access["'"'"']?[[:space:]]*:|^[[:space:]]*\?[[:space:]]+["'"'"']?access["'"'"']?[[:space:]]*$' \
+  # A string key `access` is either written as those six letters or built with an escape, which
+  # only a double-quoted scalar has. So absence is proven only when the file holds neither, in an
+  # encoding grep can read (bug 32: a tag, an alias, `\x65` and UTF-16 each hid it).
+  #   1. NUL bytes (UTF-16/32): the text below cannot be searched.
+  [ "$(LC_ALL=C tr -d '\000' <"$SKILLS_CONFIG_FILE" 2>/dev/null | wc -c)" -eq "$(wc -c <"$SKILLS_CONFIG_FILE")" ] || return 0
+  #   2. A backslash inside a double-quoted scalar. An escaped line break ends on the quote's line.
+  #   3. `access` followed by a colon anywhere, comments included.
+  LC_ALL=C grep -qE '"[^"]*\\|(^|[^[:alnum:]_-])["'"'"']?access["'"'"']?[[:space:]]*:' \
     "$SKILLS_CONFIG_FILE" 2>/dev/null && return 0
-  # grep itself failing (a binary file, an I/O error) is also "cannot prove absence".
+  # grep itself failing (an I/O error) is also "cannot prove absence".
   [ $? -gt 1 ] && return 0
-  return 1
+  #   4. The bare word outside a whole-line comment: `? !!str access`, `&k access`.
+  LC_ALL=C grep -vE '^[[:space:]]*#' "$SKILLS_CONFIG_FILE" 2>/dev/null |
+    LC_ALL=C grep -qE '(^|[^[:alnum:]_-])access([^[:alnum:]_-]|$)'
 }
 
 if [ "${_RP_STATUS:-$(config_file_status)}" = "malformed" ]; then
@@ -521,6 +528,16 @@ if [ "${_RP_SHAPE:-$(config_child_shape access)}" = "scalar" ]; then
   printf '   Write it per system, e.g.\n     access:\n       tracker: manual\n' >&2
   return 1
 fi
+
+# A key nothing reads restricts nothing, so a typo such as `Tracker:` would resolve to `full`.
+_rp_extra="${_RP_EXTRA-$(config_unknown_child access tracker,vcs)}"
+if [ -n "$_rp_extra" ]; then
+  printf '❌ %s: access: %s is not a recognised key. The keys are tracker and vcs.\n' \
+    "$SKILLS_CONFIG_FILE" "$_rp_extra" >&2
+  unset _rp_extra
+  return 1
+fi
+unset _rp_extra
 
 ACCESS_TRACKER=$(resolve_access tracker) || return 1
 ACCESS_VCS=$(resolve_access vcs) || return 1
