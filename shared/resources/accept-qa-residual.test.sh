@@ -131,6 +131,22 @@ else
   fail "FAIL gate refused" "rc=$RC out=$OUT lock=$([ -f "$L" ] && echo yes || echo no)"
 fi
 
+# ── --check: the question only, no write and no restore (task.381) ────────────
+for CASE in "CONCERNS acceptable 0" "FAIL fail-gate 1"; do
+  read -r VERDICT WANT WANT_RC <<<"$CASE"
+  D="$T/check-$VERDICT"; mkdir -p "$D/state"; L="$D/state/lock.json"; S="$D/state/last-halt.json"
+  mkdoc "$D/doc" "$VERDICT"; snap "$S" "$D/doc"
+  G="$D/doc/task.42.gate.5.example.yml"; R="$D/doc/task.42.implementation.1.example.md"
+  GB=$(cat "$G"); RB=$(cat "$R")
+  OUT=$(PIPELINE_LOCK="$L" PIPELINE_HALT_SNAPSHOT="$S" bash "$SCRIPT" --check "$D/doc" "$R" 2>/dev/null); RC=$?
+  if [ "$RC" -eq "$WANT_RC" ] && [ "$(printf '%s' "$OUT" | jq -r .reason)" = "$WANT" ] \
+     && [ ! -f "$L" ] && [ -f "$S" ] && [ "$(cat "$G")" = "$GB" ] && [ "$(cat "$R")" = "$RB" ]; then
+    pass "--check on a $VERDICT gate → $WANT, exit $WANT_RC, nothing written or restored"
+  else
+    fail "--check $VERDICT" "rc=$RC out=$OUT lock=$([ -f "$L" ] && echo yes || echo no)"
+  fi
+done
+
 # ── usage ────────────────────────────────────────────────────────────────────
 D="$T/usage"; mkdir -p "$D/state"; mkdoc "$D/doc" CONCERNS
 run "$D/state/lock.json" "$D/none.json" "$D/doc" "" >/dev/null 2>&1; RC=$?

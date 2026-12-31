@@ -225,6 +225,10 @@ Step 7 halt, on what the fix changed** (task.170):
   `--restore --allow-dod-gaps`, lowers `current_step` to 5, updates `verify_cycle_limit` (never
   lowering it), and writes `verify_reentry`. A document-only fix resumes at Step 7 via
   `advance-pipeline-lock.sh --restore --allow-dod-gaps {bug-directory}`.
+- `halt_reason` is `owner-decision` or `design-decision` **in `develop-task` or `develop-story`** →
+  **do not restore here.** Phase 0b asks first and restores only when the run goes on (**Re-entry
+  after an owner-decision or design-decision halt**, below), so a refused resume restores nothing and
+  the snapshot stays on disk.
 - any other `halt_reason`, or a PreCompact `pause_reason` → run
   `advance-pipeline-lock.sh --restore {doc-directory}` **here**, before Phase 0b, on the
   re-invocation path exactly as the in-session continuation does (QA cycle 2, CR-2; the step-0
@@ -558,7 +562,9 @@ A `gate.yml` written manually (without running the QA skill) does NOT satisfy St
 > an `**Action**` that begins `Escalating —` wins over every PR Review value**, because a run that
 > left the loop through Loop Escalation has no cycle to re-enter whatever its last verdict was
 > (a loop-limit-via-review entry carries a real `REQUEST CHANGES` *and* the escalation Action —
-> task.123 QA cycle 4, CR-3). **Second precedence — a QA re-entry after a finalise DoD-gaps halt
+> task.123 QA cycle 4, CR-3). **After it, an `**Action**` that begins `Halting —` wins over every PR
+> Review value too**: an owner-decision halt left the loop at a gate, and its own row below says
+> where the run goes (task.381). **Second precedence — a QA re-entry after a finalise DoD-gaps halt
 > (task.170):** when the lock or halt snapshot carries `qa_reentry` and the report — counted after
 > the reconstruction below back-fills an entry for every gate without one — holds no more
 > `### QA Cycle` headings than `qa_reentry.report_entries`, its last entry's terminal `APPROVE` /
@@ -589,6 +595,8 @@ A `gate.yml` written manually (without running the QA skill) does NOT satisfy St
 > | `pending — 5c not yet run` | 5a wrote its placeholder on a gate that routed to 5c and the run died before 5c overwrote it. **Same action as `not reached`**: if the entry's `**Action**` row reads `Proceeding to 5c` (gate `{N}` reached 5c by any of §5c's four routes), re-enter at **5c**; otherwise at **5a**. This is the narrowest window in the loop — it opens when 5a writes the `### QA Cycle {N}` entry and closes when 5c records its verdict — and it is the value the artifact tables above will actually be reading on a run killed inside it |
 > | `not reached`, blank, or no row (an `**Action**` of `Running qa-fix` or `Proceeding to 5c`) | The gate did not exit the loop, or the run died before 5c. If the entry's `**Action**` row reads `Proceeding to 5c` (same signal as the row above), re-enter at **5c**; otherwise at **5a**. One exception: when the `**Action**` reads `Running qa-fix`, the cycle's gate `{N}` exists, and its `head:` is an ancestor of `HEAD` with nothing outside the work item's directory changed since (`git diff --name-only <head> HEAD`), the pause fell between the gate and qa-fix and the gate is still valid for the tree — set the counter to `N` and re-enter at **5b**, not 5a. Re-running 5a there re-derives a gate nothing has invalidated |
 > | an `**Action**` of `Escalating — loop not converging` or `Escalating — loop limit reached` (whatever the PR Review row says) | The run **left the loop through Loop Escalation**; there is no cycle to re-enter. Do not re-enter at 5a. Apply **Re-entry after a QA loop escalation** (below): reconstruct from disk, back-fill, and offer the grant — or, if the halt snapshot's `halt_reason` is neither `loop-limit` nor `not-converging`, surface the mismatch to the user rather than resuming |
+> | an `**Action**` of `Halting — owner decision required` | The gate's queue was the owner's (task.381). Apply **Re-entry after an owner-decision or design-decision halt** (below): refused while nothing changed; otherwise re-enter at **5a** as cycle `N+1`, so a gate reads the change |
+> | an `**Action**` of `Halting — design decision required` | Two HIGH strikes on one mechanism (task.381). Apply the same section: ask keep, replace or waive (unless the Decisions Log already holds the answer), then re-enter at **5b** on gate `N` with counter `N` (at **5a** after a waive that leaves nothing open) |
 >
 > **Why this reads the report rather than the filesystem.** An earlier version of this check compared
 > `gate.{N}` against `pr-review.{n}` on disk. That was wrong twice over — the two indices count
@@ -716,11 +724,31 @@ This convention ensures the cycle budget is respected across resumes.
    `evals/shared/tests/qa-loop-lock-fields-parity.test.mjs` fails when any file disagrees. **Do not
    reuse `MAX_ITER`**: that is the Step 3 develop-loop bound (below), a different budget over a
    different loop.
-3b. **Offer the acceptance — loop limit only (task.251).** When `halt_reason` matches `loop-limit`
-   (never `not-converging`, whose findings the halt says are **not** accepted), the same Phase 0b
-   prompt also offers **"Accept the residual"** — HALT option 2. It is the grant's sibling for the
-   opposite decision: the owner accepts the open findings instead of paying for more cycles. On
-   accept, record it with **one call** to the bundled writer, after step 2's back-fill:
+3b. **Offer the acceptance — loop limit only (task.251), and only where the writer would take it
+   (task.381, obs #209).** When `halt_reason` matches `loop-limit` (never `not-converging`, whose
+   findings the halt says are **not** accepted), ask the writer first, after step 2's back-fill. The
+   check writes and restores nothing:
+
+   ```bash
+   DOC_DIR="{doc-directory}"                 # substitute both: a fresh shell carries nothing over
+   REPORT="{implementation-report-path}"
+   case "$DOC_DIR$REPORT" in *'{'*) echo "HALT: substitute both inputs"; exit 1 ;; esac
+   CHECK=$(bash .agents/skills/{develop-story|develop-task}/references/accept-qa-residual.sh --check \
+     "$DOC_DIR" "$REPORT")
+   if [ $? -eq 0 ]; then
+     echo "ACCEPT_OFFER=yes"
+   else
+     echo "ACCEPT_OFFER=no reason=$(printf '%s' "$CHECK" | jq -r '.reason // "unknown"')"
+   fi
+   ```
+
+   `$DOC_DIR` is the work item's directory and `$REPORT` the implementation report. **Only on
+   `ACCEPT_OFFER=yes`** does the same Phase 0b prompt also offer **"Accept the residual"** — HALT
+   option 2. On `reason=fail-gate`, say "the last gate is FAIL; a waiver never masks a failure" and
+   name what the owner can do: grant more cycles, fix by hand, or leave the PR open behind a
+   follow-up task. On any other reason, say it and do not offer. The acceptance is the grant's sibling
+   for the opposite decision: the owner accepts the open findings instead of paying for more cycles.
+   On accept, record it with **one call** to the bundled writer:
 
    ```bash
    bash .agents/skills/{develop-story|develop-task}/references/accept-qa-residual.sh \
@@ -777,6 +805,53 @@ in the implementation report (`**HIGH findings**: {n}`), so a resumed run at cyc
 evaluates the same sequence a continuous run would. If an earlier cycle's entry has no HIGH count
 recorded (a run that predates the check), treat that cycle's count as unknown and do not trip the
 guard on it — the check needs three real readings. Mid-cycle resume (entry written but qa-fix not yet committed) is handled by re-running 5a — `/qa-story` / `/qa-task` is idempotent and will overwrite the same `qa.N.md` / `gate.N.yml` for the in-flight cycle.
+
+### Re-entry after an owner-decision or design-decision halt
+
+The halt snapshot's `halt_reason` is `owner-decision` or `design-decision` (task.381; the two
+triggers are in the QA loop's **Owner-decision halt**). Neither spends a cycle and neither changes
+`qa_max_cycles`. **Nothing is restored until the run is going on.**
+
+**`owner-decision`.** The run halted because every open entry was the owner's. Re-running the gate
+over an unchanged tree would halt again, so first ask whether anything changed. Substitute the work
+item's directory and read the one line the script prints:
+
+```bash
+bash .agents/skills/{develop-story|develop-task}/references/owner-change-since-gate.sh "{doc-directory}"
+```
+
+The script finds the newest gate itself and measures from the commit that last wrote it; what it
+compares, and what it cannot see, is in its header. It exits non-zero on every answer but `changed`,
+which is a refusal and not a failed step.
+
+- `unchanged` → **refuse**: print the halt's message again and stop. Restore nothing.
+- `changed` → run `advance-pipeline-lock.sh --restore {doc-directory}` and re-enter at **5a** as
+  cycle `N+1`. The restore keeps the `qa_phase` the halt wrote.
+- `could-not-look` (no single newest gate, the gate was never committed, or git failed) → surface it
+  and stop. Do not re-enter on a check that did not run.
+
+**`design-decision`.** One halt can name several subjects, each with its own
+`### Design Decision Required` entry: answer and record each before re-entering. When the Decisions
+Log already holds `Design decision: {file} — …` for a subject, use that answer. Otherwise ask with
+`AskUserQuestion` (header `Design`), from that subject's entry:
+
+- **Replace with {the named alternative}** — Recommended when the entry says so
+- **Keep and patch** — the third-strike rule still binds
+- **Waive** — accept that one finding, with a reason. In gate `N` set the entry's `status: waived`
+  and add `waived_by:` and `reason:` under it. **Never edit the gate's decision token or its `waiver`
+  block**: waiving one finding does not turn a FAIL gate into a pass.
+
+Append `Design decision: {file} — {keep|replace|waive} by {git config user.name}` to the Decisions
+Log and run `--restore {doc-directory}`. Then:
+
+- **keep or replace** → overwrite the cycle entry's Action row with
+  `Running qa-fix (cycle N of {QA_MAX_CYCLES})`, so an interrupted run resumes by the ordinary row,
+  and re-enter **5b** on gate `N`. The logged line is what carries the answer into `/qa-fix`, on
+  this entry and every later one (`develop-pipeline-step-5-6-qa-loop.md`, **Invoke qa-fix**).
+- **waive, with another entry still open** → the same 5b re-entry for those entries.
+- **waive, with nothing left open** → there is nothing to fix. Run `set-qa-phase.sh 5a` and re-enter
+  at **5a** as cycle `N+1`, so a new gate judges the tree. Name the waived entry and its reason in
+  that QA run's Skill args, so the new gate does not raise it again as open.
 
 ### Re-entry after a finalise DoD-gaps halt
 

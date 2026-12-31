@@ -1,0 +1,431 @@
+[
+  {
+    "id": "previous-medium",
+    "input": "c.yml",
+    "direction": "hostile",
+    "why": "Only one of the two gates is HIGH.",
+    "correct": "no subjects",
+    "expected": {
+      "stdout": "{\"reason\":\"ok\",\"subjects\":[]}\n",
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "c.yml": "top_issues:\n  - id: 'A'\n    severity: high\n    file: a.js\n",
+        "p.yml": "top_issues:\n  - id: 'A'\n    severity: medium\n    file: a.js\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:263"
+  },
+  {
+    "id": "current-medium",
+    "input": "c.yml",
+    "direction": "hostile",
+    "why": "The current gate is not HIGH.",
+    "correct": "no subjects",
+    "expected": {
+      "stdout": "{\"reason\":\"ok\",\"subjects\":[]}\n",
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "c.yml": "top_issues:\n  - id: 'A'\n    severity: medium\n    file: a.js\n",
+        "p.yml": "top_issues:\n  - id: 'A'\n    severity: high\n    file: a.js\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:115"
+  },
+  {
+    "id": "fix-did-not-touch",
+    "input": "c.yml",
+    "direction": "hostile",
+    "why": "The fix did not change the twice-HIGH b.js.",
+    "correct": "no subjects",
+    "expected": {
+      "stdout": "{\"reason\":\"ok\",\"subjects\":[]}\n",
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "c.yml": "top_issues:\n  - id: 'A'\n    severity: high\n    file: b.js\n",
+        "p.yml": "top_issues:\n  - id: 'A'\n    severity: high\n    file: b.js\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:263"
+  },
+  {
+    "id": "no-top-issues-block",
+    "input": "c.yml",
+    "direction": "hostile",
+    "why": "A gate that cannot be read must not answer an empty list.",
+    "correct": "exit 1",
+    "expected": {
+      "exit": 1
+    },
+    "fixture": {
+      "files": {
+        "c.yml": "gate: FAIL\n",
+        "p.yml": "top_issues:\n  - id: 'A'\n    severity: high\n    file: a.js\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:202"
+  },
+  {
+    "id": "missing-current-gate",
+    "input": "nowhere.yml",
+    "direction": "hostile",
+    "why": "A missing gate is could-not-look.",
+    "correct": "exit 1",
+    "expected": {
+      "exit": 1
+    },
+    "fixture": {
+      "files": {
+        "p.yml": "top_issues:\n  - id: 'A'\n    severity: high\n    file: a.js\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:202"
+  },
+  {
+    "id": "two-high-strikes",
+    "input": "c.yml",
+    "direction": "legitimate",
+    "why": "HIGH on both gates and the fix touched the file.",
+    "correct": "subjects a.js",
+    "expected": {
+      "stdout": "{\"reason\":\"ok\",\"subjects\":[\"a.js\"]}\n",
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "c.yml": "top_issues:\n  - id: 'A'\n    severity: high\n    file: a.js\n",
+        "p.yml": "top_issues:\n  - id: 'A'\n    severity: high\n    file: a.js\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:293"
+  },
+  {
+    "id": "quoted-uppercase-high",
+    "input": "c.yml",
+    "direction": "legitimate",
+    "why": "A quoted or capitalised severity is still HIGH.",
+    "correct": "subjects a.js",
+    "expected": {
+      "stdout": "{\"reason\":\"ok\",\"subjects\":[\"a.js\"]}\n",
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "c.yml": "top_issues:\n  - id: 'A'\n    severity: 'HIGH'\n    file: 'a.js'\n",
+        "p.yml": "top_issues:\n  - id: 'A'\n    severity: \"High\"\n    file: \"a.js\"\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:293"
+  },
+  {
+    "id": "flow-style-entries",
+    "input": "c.yml",
+    "direction": "legitimate",
+    "why": "One-line entries count as strikes.",
+    "correct": "subjects a.js",
+    "expected": {
+      "stdout": "{\"reason\":\"ok\",\"subjects\":[\"a.js\"]}\n",
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "c.yml": "top_issues:\n  - {id: 'A', severity: high, file: a.js}\n",
+        "p.yml": "top_issues:\n  - {id: 'A', severity: high, file: a.js}\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:250"
+  },
+  {
+    "id": "flow-previous-medium",
+    "input": "c.yml",
+    "direction": "hostile",
+    "why": "A one-line previous entry that is MEDIUM is not a strike.",
+    "correct": "no subjects",
+    "expected": {
+      "stdout": "{\"reason\":\"ok\",\"subjects\":[]}\n",
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "c.yml": "top_issues:\n  - {id: 'A', severity: high, file: a.js}\n",
+        "p.yml": "top_issues:\n  - {id: 'A', severity: medium, file: a.js}\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:115"
+  },
+  {
+    "id": "flow-current-medium",
+    "input": "c.yml",
+    "direction": "hostile",
+    "why": "A one-line current entry that is MEDIUM is not a strike.",
+    "correct": "no subjects",
+    "expected": {
+      "stdout": "{\"reason\":\"ok\",\"subjects\":[]}\n",
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "c.yml": "top_issues:\n  - {id: 'A', severity: medium, file: a.js}\n",
+        "p.yml": "top_issues:\n  - {id: 'A', severity: high, file: a.js}\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:115"
+  },
+  {
+    "id": "flow-severity-in-single-quoted-finding",
+    "input": "c.yml",
+    "direction": "hostile",
+    "why": "severity: high appears only inside a single-quoted finding.",
+    "correct": "no subjects",
+    "expected": {
+      "stdout": "{\"reason\":\"ok\",\"subjects\":[]}\n",
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "c.yml": "top_issues:\n  - {id: 'A', finding: 'it''s, severity: high, file: a.js', severity: medium, file: a.js}\n",
+        "p.yml": "top_issues:\n  - id: 'A'\n    severity: high\n    file: a.js\n"
+      }
+    },
+    "spec_ref": "shared/resources/repeat-subject.mjs:41"
+  },
+  {
+    "id": "flow-severity-in-double-quoted-finding",
+    "input": "c.yml",
+    "direction": "hostile",
+    "why": "severity: high appears only inside a double-quoted finding with escaped quotes.",
+    "correct": "no subjects",
+    "expected": {
+      "stdout": "{\"reason\":\"ok\",\"subjects\":[]}\n",
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "c.yml": "top_issues:\n  - {id: 'A', finding: \"say \\\"x\\\", severity: high, file: a.js\", severity: medium, file: a.js}\n",
+        "p.yml": "top_issues:\n  - id: 'A'\n    severity: high\n    file: a.js\n"
+      }
+    },
+    "spec_ref": "shared/resources/repeat-subject.mjs:41"
+  },
+  {
+    "id": "flow-closed-current",
+    "input": "c.yml",
+    "direction": "hostile",
+    "why": "A fixed one-line entry is not open.",
+    "correct": "no subjects",
+    "expected": {
+      "stdout": "{\"reason\":\"ok\",\"subjects\":[]}\n",
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "c.yml": "top_issues:\n  - {id: 'A', severity: high, file: a.js, status: fixed}\n",
+        "p.yml": "top_issues:\n  - {id: 'A', severity: high, file: a.js}\n"
+      }
+    },
+    "spec_ref": "shared/resources/repeat-subject.mjs:9"
+  },
+  {
+    "id": "flow-severity-stays-with-its-entry",
+    "input": "c.yml",
+    "direction": "hostile",
+    "why": "Another entry's HIGH must not transfer to a.js.",
+    "correct": "no subjects",
+    "expected": {
+      "stdout": "{\"reason\":\"ok\",\"subjects\":[]}\n",
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "c.yml": "top_issues:\n  - {id: 'A', severity: high, file: b.js}\n  - {id: 'B', severity: medium, file: a.js}\n",
+        "p.yml": "top_issues:\n  - {id: 'A', severity: high, file: a.js}\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:115"
+  },
+  {
+    "id": "flow-previous-block-current-flow",
+    "input": "c.yml",
+    "direction": "legitimate",
+    "why": "The two gates may use different styles.",
+    "correct": "subjects a.js",
+    "expected": {
+      "stdout": "{\"reason\":\"ok\",\"subjects\":[\"a.js\"]}\n",
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "c.yml": "top_issues:\n  - {id: 'A', severity: high, file: a.js}\n",
+        "p.yml": "top_issues:\n  - id: 'A'\n    severity: high\n    file: a.js\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:250"
+  },
+  {
+    "id": "flow-trailing-comment",
+    "input": "c.yml",
+    "direction": "legitimate",
+    "why": "A comment after the closing brace is not data.",
+    "correct": "subjects a.js",
+    "expected": {
+      "stdout": "{\"reason\":\"ok\",\"subjects\":[\"a.js\"]}\n",
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "c.yml": "top_issues:\n  - {id: 'A', severity: high, file: a.js} # seen at cycle 2\n",
+        "p.yml": "top_issues:\n  - {id: 'A', severity: high, file: a.js} # first seen\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:250"
+  },
+  {
+    "id": "flow-quoted-path-comma-brace",
+    "input": "c.yml",
+    "direction": "legitimate",
+    "why": "A quoted path holding a comma and a brace is read whole.",
+    "correct": "subjects b,c}.js",
+    "expected": {
+      "stdout": "{\"reason\":\"ok\",\"subjects\":[\"b,c}.js\"]}\n",
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "c.yml": "top_issues:\n  - {id: 'A', severity: high, file: 'b,c}.js'}\n",
+        "p.yml": "top_issues:\n  - {id: 'A', severity: high, file: \"b,c}.js\"}\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:250"
+  },
+  {
+    "id": "block-unquoted-path-comma-brace",
+    "input": "c.yml",
+    "direction": "legitimate",
+    "why": "A block-style unquoted path with a comma and a brace is not cut.",
+    "correct": "subjects b,c}.js",
+    "expected": {
+      "stdout": "{\"reason\":\"ok\",\"subjects\":[\"b,c}.js\"]}\n",
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "c.yml": "top_issues:\n  - id: 'A'\n    severity: high\n    file: b,c}.js\n",
+        "p.yml": "top_issues:\n  - id: 'A'\n    severity: high\n    file: b,c}.js\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:250"
+  },
+  {
+    "id": "flow-finding-first-punctuation",
+    "input": "c.yml",
+    "direction": "legitimate",
+    "why": "Braces, commas and colons in a quoted finding do not hide the later keys.",
+    "correct": "subjects a.js",
+    "expected": {
+      "stdout": "{\"reason\":\"ok\",\"subjects\":[\"a.js\"]}\n",
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "c.yml": "top_issues:\n  - {id: 'A', finding: \"drops {a, b}, then x: y\", severity: high, file: a.js}\n",
+        "p.yml": "top_issues:\n  - {id: 'A', finding: 'drops {a, b}', severity: high, file: a.js}\n"
+      }
+    },
+    "spec_ref": "shared/resources/repeat-subject.mjs:40"
+  },
+  {
+    "id": "flow-spaced-uppercase-dot-slash",
+    "input": "c.yml",
+    "direction": "legitimate",
+    "why": "Spacing, case and a ./ prefix do not change the strike.",
+    "correct": "subjects a.js",
+    "expected": {
+      "stdout": "{\"reason\":\"ok\",\"subjects\":[\"a.js\"]}\n",
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "c.yml": "top_issues:\n  -  { severity : HIGH , file : ./a.js , status : open }\n",
+        "p.yml": "top_issues:\n  -  { severity : High , file : ./a.js }\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:250"
+  },
+  {
+    "id": "flow-crlf",
+    "input": "c.yml",
+    "direction": "legitimate",
+    "why": "CRLF line endings do not hide a one-line entry.",
+    "correct": "subjects a.js",
+    "expected": {
+      "stdout": "{\"reason\":\"ok\",\"subjects\":[\"a.js\"]}\n",
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "c.yml": "top_issues:\r\n  - {id: 'A', severity: high, file: a.js}\r\n",
+        "p.yml": "top_issues:\r\n  - {id: 'A', severity: high, file: a.js}\r\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:250"
+  },
+  {
+    "id": "flow-crlf-trailing-comment",
+    "input": "c.yml",
+    "direction": "legitimate",
+    "why": "A one-line entry with a comment in a CRLF file is still an entry.",
+    "correct": "subjects a.js",
+    "expected": {
+      "stdout": "{\"reason\":\"ok\",\"subjects\":[\"a.js\"]}\n",
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "c.yml": "top_issues:\r\n  - {id: 'A', severity: high, file: a.js} # note\r\n",
+        "p.yml": "top_issues:\r\n  - {id: 'A', severity: high, file: a.js} # note\r\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:250"
+  },
+  {
+    "id": "flow-comment-brace-status",
+    "input": "c.yml",
+    "direction": "legitimate",
+    "why": "Comment text ending in a brace must not close an open entry.",
+    "correct": "subjects a.js",
+    "expected": {
+      "stdout": "{\"reason\":\"ok\",\"subjects\":[\"a.js\"]}\n",
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "c.yml": "top_issues:\n  - {id: 'A', severity: high, file: a.js} # status: fixed, see {cycle 1}\n",
+        "p.yml": "top_issues:\n  - {id: 'A', severity: high, file: a.js}\n"
+      }
+    },
+    "spec_ref": "shared/resources/repeat-subject.mjs:9"
+  },
+  {
+    "id": "block-scalar-flow-line-in-finding",
+    "input": "c.yml",
+    "direction": "hostile",
+    "why": "A flow-shaped line inside a block-scalar finding is text, not a HIGH entry.",
+    "correct": "no subjects",
+    "expected": {
+      "stdout": "{\"reason\":\"ok\",\"subjects\":[]}\n",
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "c.yml": "top_issues:\n  - id: 'A'\n    severity: medium\n    file: a.js\n    finding: |\n      The example row is:\n      - {severity: high, file: a.js}\n",
+        "p.yml": "top_issues:\n  - {id: 'A', severity: high, file: a.js}\n"
+      }
+    },
+    "spec_ref": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md:115"
+  }
+]

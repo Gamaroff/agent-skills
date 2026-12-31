@@ -24,6 +24,8 @@ is why these files are named for what they exercise rather than for their proven
 | `missing-file.yml` | a finding carrying no `file:` at all |
 | `product-defect-nfr.yml` | condition 3 — a product defect signalled through `nfr_validation` while every `file:` is machinery |
 | `empty-residue.yml` | a gate with no `top_issues[]` — must not fire (absence is not evidence) |
+| `owner-only-t371-gate-3.yml` | **a copy, not a reconstruction**: task.371 gate 3, whose one open entry is `suggested_owner: po` — `classifyOwnerOnly` answers `owner-only` (task.381) |
+| `owner-mixed-t371-gate-2.yml` | **a copy**: task.371 gate 2, the same `po` entry beside a `dev` one — `has-dev-entry` |
 
 ## Route classifier fixtures (task.123 — `classifyLoopRoute`)
 

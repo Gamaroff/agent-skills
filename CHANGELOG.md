@@ -6,6 +6,16 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Changed
 
+- **The QA loop halts for the owner when the next move is theirs (task 381).** Two new halts in
+  `/develop-task` and `/develop-story`, both below the cycle budget and neither consuming a cycle:
+  `owner-decision`, when every open gate entry is `suggested_owner: po` or `sm` (criteria-drift
+  entries are now filed as `po`; a resume re-enters at 5a and is refused while nothing changed), and
+  `design-decision`, when one file is HIGH on two consecutive gates and the fix between them changed
+  it (a resume asks keep, replace or waive). `repeat-subject.mjs` takes `--severity`, and the
+  pre-strike paragraph is replaced by the second halt. "Accept the residual" is now offered only when
+  `accept-qa-residual.sh --check`, which writes nothing, says the writer would take it: never on a
+  FAIL gate. After each gate the loop also makes sure the `qa-gate-{N}` tracker comment was posted
+  (obs #200, #206, #209, #228, #253).
 - **`test:remote` survives a dropped connection and waits for a busy host (task 384).** The server
   stops the container when the laptop's lines stop, `--reclaim` clears a dead run of this laptop
   without waiting for the lock to go stale, a loaded host is waited for (exit 75 when it stays

@@ -1,0 +1,80 @@
+[
+  {
+    "argv": [
+      "--sink",
+      "filename",
+      "--entry",
+      "shell-argv:shared/resources/owner-change-since-gate.sh",
+      "--argv",
+      "[\"{input}\"]",
+      "--fixture-setup",
+      "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.qa.2.security.setup.sh",
+      "--name",
+      "owner-change"
+    ],
+    "cases_file": "task.381.dod.1.security.cases.1.json",
+    "cases_sha256": "d3a380ed09c72808001e7de03b352dc303e0890894d30d948ba28dd646c49b9e"
+  },
+  {
+    "argv": [
+      "--sink",
+      "markdown-structure",
+      "--entry",
+      "cli:shared/resources/accept-qa-residual.js",
+      "--argv",
+      "[\"--check\",\"--doc-dir\",\"{input}\",\"--report\",\"r.md\"]",
+      "--name",
+      "accept-check"
+    ],
+    "cases_file": "task.381.dod.1.security.cases.2.json",
+    "cases_sha256": "0babac984a0a25f1c5ac10c21a97fc7a9f07134bb16a1b74fcb5fe007e54dbec"
+  },
+  {
+    "argv": [
+      "--sink",
+      "filename",
+      "--entry",
+      "fence:shared/resources/develop-pipeline-step-5-6-qa-loop.md#Owner-decision halt (shared) — before 5b, below the budget",
+      "--slot",
+      "{gate-N}",
+      "--bind",
+      "{cycle}=1",
+      "--bind",
+      "{gate-N-minus-1}=",
+      "--bind",
+      "{work-item}=task.9",
+      "--bind",
+      "{base-branch}=develop",
+      "--bind",
+      "{implementation-report-path}=r.md",
+      "--bind",
+      "{third-strike-files}=",
+      "--bind",
+      "{develop-story|develop-task}=develop-task",
+      "--bind",
+      "{\"reason\":\"engine-did-not-run\"}={\"reason\":\"engine-did-not-run\"}",
+      "--fixture-copy",
+      ".agents/skills/develop-task/references/qa-diminishing-returns.js",
+      "--fixture-copy",
+      ".agents/skills/develop-task/references/glob-match.js",
+      "--name",
+      "owner-only"
+    ],
+    "cases_file": "task.381.dod.1.security.cases.3.json",
+    "cases_sha256": "2608a6639647cfd12fe58b38dd8ab93b7c9fd8d2dd80dde8850197f0ad886251"
+  },
+  {
+    "argv": [
+      "--sink",
+      "markdown-structure",
+      "--entry",
+      "cli:shared/resources/repeat-subject.mjs",
+      "--argv",
+      "[\"--current\",\"{input}\",\"--previous\",\"p.yml\",\"--severity\",\"high\",\"--changed\",\"a.js\"]",
+      "--name",
+      "design-repeat-high"
+    ],
+    "cases_file": "task.381.dod.1.security.cases.4.json",
+    "cases_sha256": "91f71ade94d48a30312e111441d36ca43a72dea6b242f227a005f83fb7135324"
+  }
+]

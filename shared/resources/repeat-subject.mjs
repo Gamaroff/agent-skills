@@ -37,49 +37,108 @@ function unquote(value) {
   return v;
 }
 
+// A one-line `- {key: value, …}` entry is read as one line per pair. A quoted value is taken whole,
+// so text inside a `finding:` is never read as a key.
+const FLOW_OPEN = /^\s*-\s*\{/;
+const FLOW_PAIR = /(\w+)\s*:\s*("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^,}]*)/g;
+
+// The text between an entry's braces, or null when the line is not one whole flow entry. The entry
+// closes at the brace that matches its opening one, outside quotes, and only a comment may follow.
+// A quote opens a string only where a value can start, so an apostrophe in plain text opens none.
+function flowBody(line) {
+  const open = line.match(FLOW_OPEN);
+  if (!open) return null;
+  let depth = 1;
+  let quote = "";
+  let prev = "{";
+  for (let i = open[0].length; i < line.length; i++) {
+    const c = line[i];
+    if (quote) {
+      if (c === "\\" && quote === '"') i++;
+      else if (c === "'" && quote === "'" && line[i + 1] === "'") i++;
+      else if (c === quote) quote = "";
+    } else if ((c === '"' || c === "'") && "{[,:".includes(prev)) {
+      quote = c;
+    } else if (c === "{") {
+      depth++;
+    } else if (c === "}" && --depth === 0) {
+      const rest = line.slice(i + 1);
+      return /^\s*(?:#.*)?$/.test(rest) ? line.slice(open[0].length, i) : null;
+    }
+    if (c.trim()) prev = c;
+  }
+  return null;
+}
+
+function keyLines(line) {
+  const body = flowBody(line);
+  if (body === null) return [line];
+  return [...body.matchAll(FLOW_PAIR)].map((m) => `${m[1]}: ${m[2]}`);
+}
+
 function normalise(p) {
   return p.replace(/^\.\//, "");
 }
 
 /**
  * The `file:` values of a gate's `top_issues[]` entries. With `openOnly`, an entry whose `status:` is
- * resolved, fixed, closed, waived or deferred is skipped (an absent status is open). Reads the block
- * from `top_issues:` to the next top-level key; entries start at a `- ` item.
+ * resolved, fixed, closed, waived or deferred is skipped (an absent status is open). With `severity`,
+ * only entries of that severity count. Reads the block from `top_issues:` to the next top-level key;
+ * entries start at a `- ` item indented as the first one is, so a deeper `- ` line (a nested list,
+ * or text in a block scalar) starts none.
  */
-export function gateFiles(text, { openOnly = false } = {}) {
-  const lines = String(text).split("\n");
+export function gateFiles(text, { openOnly = false, severity = null } = {}) {
+  const lines = String(text).split(/\r?\n/);
   const start = lines.findIndex((l) => /^top_issues:\s*$/.test(l));
   if (start === -1) return [];
   const entries = [];
   let cur = null;
+  let indent = null;
   for (let i = start + 1; i < lines.length; i++) {
     const line = lines[i];
     if (/^\S/.test(line)) break; // next top-level key ends the block
-    if (/^\s*-\s/.test(line)) {
-      cur = { file: null, status: null };
+    const item = line.match(/^(\s*)-\s/);
+    if (item) {
+      indent ??= item[1].length;
+      if (item[1].length > indent) continue;
+      cur = { file: null, status: null, severity: null };
       entries.push(cur);
     }
     if (!cur) continue;
-    const f = line.match(/^\s*(?:-\s+)?file:\s*(.+?)\s*$/);
-    if (f && cur.file === null) cur.file = normalise(unquote(f[1]));
-    const s = line.match(/^\s*(?:-\s+)?status:\s*(.+?)\s*$/);
-    if (s && cur.status === null) cur.status = unquote(s[1]).toLowerCase();
+    for (const part of keyLines(line)) {
+      const f = part.match(/^\s*(?:-\s+)?file:\s*(.+?)\s*$/);
+      if (f && cur.file === null) cur.file = normalise(unquote(f[1]));
+      const s = part.match(/^\s*(?:-\s+)?status:\s*(.+?)\s*$/);
+      if (s && cur.status === null) cur.status = unquote(s[1]).toLowerCase();
+      const v = part.match(/^\s*(?:-\s+)?severity:\s*(.+?)\s*$/);
+      if (v && cur.severity === null)
+        cur.severity = unquote(v[1]).toLowerCase();
+    }
   }
   return [
     ...new Set(
       entries
         .filter((e) => e.file)
+        .filter((e) => !severity || e.severity === severity)
         .filter((e) => !openOnly || !CLOSED.has(e.status ?? "open"))
         .map((e) => e.file),
     ),
   ];
 }
 
-/** The repeat subjects, in the current gate's order. */
-export function repeatSubjects({ current, previous, changed }) {
-  const prev = new Set(gateFiles(previous));
+/**
+ * The repeat subjects, in the current gate's order. With `severity`, only a subject both gates name
+ * at that severity counts (task.381): the QA loop's design trigger asks for two HIGH strikes.
+ */
+export function repeatSubjects({
+  current,
+  previous,
+  changed,
+  severity = null,
+}) {
+  const prev = new Set(gateFiles(previous, { severity }));
   const edited = new Set((changed ?? []).map(normalise));
-  return gateFiles(current, { openOnly: true }).filter(
+  return gateFiles(current, { openOnly: true, severity }).filter(
     (f) => prev.has(f) && edited.has(f),
   );
 }
@@ -102,6 +161,7 @@ function cli(argv) {
   let currentPath = "";
   let previousPath = "";
   let commit = "";
+  let severity = null;
   const changed = [];
   let haveChanged = false;
   for (let i = 0; i < argv.length; i++) {
@@ -113,7 +173,11 @@ function cli(argv) {
     if (a === "--current") currentPath = next();
     else if (a === "--previous") previousPath = next();
     else if (a === "--fix-commit") commit = next();
-    else if (a === "--changed") {
+    else if (a === "--severity") {
+      severity = next().toLowerCase();
+      if (!["low", "medium", "high"].includes(severity))
+        fail(2, `--severity takes low, medium or high, not ${severity}`);
+    } else if (a === "--changed") {
       haveChanged = true;
       changed.push(next());
     } else fail(2, `unknown argument: ${a}`);
@@ -146,7 +210,12 @@ function cli(argv) {
   if (!/^top_issues:/m.test(current) || !/^top_issues:/m.test(previous)) {
     fail(1, "a gate has no top_issues block — cannot decide a repeat subject");
   }
-  const subjects = repeatSubjects({ current, previous, changed: files });
+  const subjects = repeatSubjects({
+    current,
+    previous,
+    changed: files,
+    severity,
+  });
   process.stdout.write(`${JSON.stringify({ reason: "ok", subjects })}\n`);
 }
 

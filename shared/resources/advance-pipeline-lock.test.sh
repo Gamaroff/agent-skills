@@ -462,6 +462,16 @@ run_restore_scenarios() {
   else
     fail "[$SH] --restore: waiting_on dropped" "rc=$RC lock=$(jq -c . "$L" 2>/dev/null)"
   fi
+
+  # task.381: the restore keeps the phase an owner-decision halt wrote, so the run reviews again
+  printf '{"task_or_story_directory":"%s","current_step":5,"qa_phase":"5a","halted_at":"t","halt_reason":"owner-decision","halt_step":"5"}\n' "$R/doc" > "$S"
+  rm -f "$L"
+  PIPELINE_LOCK="$L" PIPELINE_HALT_SNAPSHOT="$S" "$SH" "$SCRIPT" --restore "$R/doc" >/dev/null 2>&1; RC=$?
+  if [ "$RC" -eq 0 ] && [ "$(jq -c '[.current_step, .qa_phase, (.halt_reason // "absent")]' "$L")" = '[5,"5a","absent"]' ]; then
+    pass "[$SH] --restore: an owner-decision snapshot keeps qa_phase 5a (task.381)"
+  else
+    fail "[$SH] --restore: owner-decision keeps qa_phase 5a" "rc=$RC lock=$(jq -c . "$L" 2>/dev/null)"
+  fi
   printf '{"skill":"develop-task","task_or_story_directory":"%s","branch":"feature/x","current_step":5,"qa_phase":"5b","halted_at":"t","halt_reason":"loop-limit","halt_step":"5"}\n' "$R/doc" > "$S"
   rm -f "$L"; PIPELINE_LOCK="$L" PIPELINE_HALT_SNAPSHOT="$S" "$SH" "$SCRIPT" --restore "$R/doc" >/dev/null 2>&1
 

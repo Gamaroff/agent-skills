@@ -77,7 +77,7 @@ that step's `REQUEST CHANGES` verdict, and those cycles come out of the same 5-g
 
 ### How the loop ends
 
-Five ways it ends, and they are not interchangeable — the first four hand to Step 5c (§5c's accepting-route set), the fifth escalates:
+Seven ways it ends, and they are not interchangeable — the first four hand to Step 5c (§5c's accepting-route set), the fifth escalates, and the last two halt for your decision:
 
 | Exit | Fires when | Effect |
 |---|---|---|
@@ -86,6 +86,10 @@ Five ways it ends, and they are not interchangeable — the first four hand to S
 | **Diminishing returns** (route 2) | All three conditions below hold | Hands to Step 5c — the loop *finished working* |
 | **Cosmetic residue** (route 2b) | A `PASS` gate — and only `PASS` — whose open entries are all LOW, after two HIGH-0 gates (cycle ≥ 2) | Hands to Step 5c — the LOWs move to `recommendations.future` by id; a fix cycle for nits is what this avoids (task.110, obs #100) |
 | Convergence check | HIGH findings **remain and stop falling** | Escalates — the loop *stopped working* |
+| **Owner-decision halt** | Every open entry reads `suggested_owner: po` or `sm`, and no NFR status is other than `PASS` | Halts before 5b — make the change, commit it, re-run; it re-enters at 5a |
+| **Design-decision halt** | From cycle 2, one file is HIGH on two consecutive gates and the fix between them changed it | Halts before 5b — re-run, then answer keep, replace or waive |
+
+The two halts are checked only when the loop is about to enter 5b from 5a, with budget left. Neither spends a cycle. The canonical rule is **Owner-decision halt** in the QA loop's step document.
 
 The budget counts **gates**, and the loop always ends on one (task.244): a fix runs only when a gate
 will read it, so a budget of 5 runs at most 4 fixes, and the former route 2c (gating the last fix) is

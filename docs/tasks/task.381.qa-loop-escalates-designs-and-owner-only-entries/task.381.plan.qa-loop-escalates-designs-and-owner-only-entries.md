@@ -88,7 +88,7 @@ Each obs-driven change extends an engine the loop already calls: `accept-qa-resi
   - The closed value set at `:429-430` gains `Halting — owner decision required` and `Halting — design decision required`. Add a sentence: "An `**Action**` that begins `Halting —` is an owner-decision halt: the run left the loop without escalating, and the resume re-enters at the phase the halt wrote."
 - `shared/resources/develop-pipeline-resume-contract.md`
   - Next to the precedence sentence (the one `pr-review-loop-parity.test.mjs:2057` reads), add: "**an `**Action**` that begins `Halting —` wins over every PR Review value, after `Escalating —`**."
-  - Two rows in the table at `:580-591`: `Halting — owner decision required` → run `git diff --quiet <gate N head:> HEAD`. Exit 0 (nothing changed) re-surfaces the halt message, with nothing restored. Otherwise re-enter at **5a** as cycle `N+1`. `Halting — design decision required` → Phase 0b design prompt (Phase 3), then **5b** on gate N.
+  - Two rows in the table at `:580-591`: `Halting — owner decision required` → run the refusal block of the task's § 3 item 1 (base = the commit that last wrote gate N, working tree compared, implementation report excluded; **not** the gate's `head:`, which the halt's own commit moves past). Exit 0 (nothing changed) re-surfaces the halt message, with nothing restored. Exit 1 re-enters at **5a** as cycle `N+1`. An empty base or any other exit is surfaced as "could not look". `Halting — design decision required` → Phase 0b design prompt (Phase 3), then **5b** on gate N.
   - The restore bullets at `:202-232` need no change: both reasons take "any other `halt_reason`", and `--restore` keeps the snapshot's `qa_phase` (held by `advance-pipeline-lock.test.sh:436`).
 
 ### Phase 3: design decision after two strikes (obs #206, #228)
@@ -102,7 +102,8 @@ Each obs-driven change extends an engine the loop already calls: `accept-qa-resi
 - `shared/resources/develop-pipeline-step-5-6-qa-loop.md`, the owner-decision block's second trigger, from cycle 2 on a 5a entry:
 
   ```bash
-  FIX_N1=$(git log -1 --format=%H --grep="qa-fix cycle $((CYCLE-1))")
+  # {work-item} is task.{id} or story.{P}.{E}.{S}; the trailing space keeps cycle 1 off cycle 10.
+  FIX_N1=$(git log -1 --format=%H -F --grep="fix({work-item}): qa-fix cycle $((CYCLE-1)) " "origin/{base}..HEAD")
   RS=$(command node .agents/skills/{develop-story|develop-task}/references/repeat-subject.mjs \
        --current "$GATE_N" --previous "$GATE_N1" --fix-commit "$FIX_N1" --severity high); rc=$?
   [ "$rc" -eq 0 ] || echo "⚠️  design check could not look (rc=$rc) — no verdict this cycle" >&2
@@ -121,7 +122,7 @@ Each obs-driven change extends an engine the loop already calls: `accept-qa-resi
 
   Then write the Action `Halting — design decision required`, run `set-qa-phase.sh 5b`, commit gate and report, push held, and `--halt --reason design-decision --step 5`.
 - Replace `:1043-1048` (the pre-strike paragraph) with a two-line pointer: "the second consecutive HIGH on one mechanism is the **Owner-decision halt**'s design trigger; for a file this pipeline created (a helper, a fixture parser, a scratch script) its recommended answer is delete or replace (task.110, obs #105)."
-- Phase 0b in both SKILL.md files and in the resume contract: on `halt_reason: design-decision`, ask with `AskUserQuestion` (header `Design`): **Replace with {alternative}** (Recommended when the entry says so), **Keep and patch**, or **Waive**. Append `Design decision: {file} — {move} by {git config user.name}` to the Decisions Log. Restore with `advance-pipeline-lock.sh --restore`, and re-enter 5b with the qa-fix prompt line `Owner design decision for {file}: {move}. {replace → "You may NOT patch {mechanism}; replace it with {alternative}."}`.
+- Phase 0b in both SKILL.md files and in the resume contract: on `halt_reason: design-decision`, ask with `AskUserQuestion` (header `Design`): **Replace with {alternative}** (Recommended when the entry says so), **Keep and patch**, or **Waive**. Append `Design decision: {file} — {move} by {git config user.name}` to the Decisions Log. Restore with `advance-pipeline-lock.sh --restore`, and re-enter 5b passing qa-fix `Approved option: {move} {file}. {replace → "You may NOT patch {mechanism}; replace it with {alternative}."}` (the form task.375 gave the loop; do not add a second one).
 - Loop-limit templates (`:2103`, `:2149`): add `**Owner decisions pending**: {owner-only ids; HIGH repeat subjects; or "none"}` after `**Third-strike files**`. Fill it with the same two engine calls.
 
 ### Phase 4: post-if-missing qa-gate comment (obs #200)

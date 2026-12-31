@@ -124,7 +124,12 @@ flowchart TD
     S5conv -- no --> S5route{Route classifier<br/>classifyLoopRoute}
     S5route -- route 2 / 2b exit --> S5c
     S5route -- fix --> S5bud{cycle &lt; QA_MAX_CYCLES?<br/>lock qa_max_cycles, default 5<br/>budget counts gates}
-    S5bud -- yes --> S6[Step 6: qa-fix]
+    S5bud -- yes --> S5own{Owner or design decision?<br/>skipped on a 5c re-entry}
+    S5own -- no --> S6[Step 6: qa-fix]
+    S5own -- "every open entry is po/sm" --> HALTOWN[HALT: owner decision required]
+    S5own -- "one file HIGH on two gates" --> HALTDES[HALT: design decision required]
+    HALTOWN -.->|"resume after a committed change"| S5
+    HALTDES -.->|"resume: keep, replace or waive"| S6
     S5bud -- "no: findings stay unfixed" --> HALTQA[HALT: QA loop limit reached]
     S5c --> S5cv{Verdict}
     S5cv -- REQUEST CHANGES, or CONCERNS with open coverage<br/>commit only, push already spent --> S5bud
@@ -146,7 +151,7 @@ flowchart TD
     S8[Step 8: commit-changes<br/>final report + push + remove lock] --> DONE([✅ Pipeline Complete])
 
     classDef halt fill:#7f1d1d,stroke:#fca5a5,color:#fef2f2
-    class HALT0,HALT2,HALT3,HALTSTALL,HALTMAX,HALTNOFIX,HALTPR,HALTQA,HALTCONV,HALTGATE,HALT7 halt
+    class HALT0,HALT2,HALT3,HALTSTALL,HALTMAX,HALTNOFIX,HALTPR,HALTQA,HALTCONV,HALTGATE,HALTOWN,HALTDES,HALT7 halt
     classDef subagent fill:#1e3a8a,stroke:#93c5fd,color:#eff6ff
     class RES,FAN,S3pre,S3init,S3triage,S3audit,S5map,S6poll subagent
 ```
@@ -424,6 +429,11 @@ sequenceDiagram
         alt halt snapshot: loop-limit / not-converging
             H->>U: offer "Resume the QA loop with {k} more cycles"
             H->>Lock: grant-qa-cycles.sh — extra_cycles_granted, qa_max_cycles, convergence_from_cycle, qa_phase<br/>(qa_phase 5a, or 5b after not-converging)
+        else halt snapshot: owner-decision
+            H->>H: owner-change-since-gate.sh — unchanged is refused, changed re-enters at 5a
+        else halt snapshot: design-decision
+            H->>U: ask keep, replace or waive for each subject
+            H->>Lock: --restore — re-enter at 5b (5a after a waive that leaves nothing open)
         else halt_step 7, DoD ❌ GAPS (the script refuses a document-only or uncommitted fix)
             H->>U: offer "Re-enter QA at 5a" (Recommended)
             H->>Lock: reenter-qa-after-finalise.sh — current_step 5, qa_phase 5a

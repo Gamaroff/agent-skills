@@ -48,6 +48,7 @@ const FIXTURES = join(__dirname, "fixtures", "qa-diminishing-returns");
 const {
   classifyDiminishingReturns,
   describeDiminishingReturns,
+  classifyOwnerOnly,
   matchesAnyGlob,
   readTopIssues,
   readNfrStatuses,
@@ -594,6 +595,144 @@ test("a non-exit message names the reason that stopped it", () => {
 test("describeDiminishingReturns survives a missing verdict", () => {
   assert.match(describeDiminishingReturns(null), /no verdict/);
   assert.match(describeDiminishingReturns(undefined), /no verdict/);
+});
+
+// ── the owner-only queue (task.381, obs #253) ───────────────────────────────
+
+const ownerGate = (entries, nfr = "PASS") =>
+  [
+    "schema: 2",
+    "gate: CONCERNS",
+    "top_issues:",
+    ...entries.flatMap(({ id, owner, status = "open" }) => [
+      `  - id: '${id}'`,
+      "    severity: medium",
+      "    finding: 'suggested_owner: dev is quoted here and is not the field'",
+      ...(owner ? [`    suggested_owner: ${owner}`] : []),
+      `    status: ${status}`,
+    ]),
+    "waiver:",
+    "  active: false",
+    "nfr_validation:",
+    "  security:",
+    `    status: ${nfr}`,
+    "",
+  ].join("\n");
+
+test("readTopIssues reads suggested_owner, case-folded", () => {
+  const [e] = readTopIssues(fixture("owner-only-t371-gate-3.yml"));
+  assert.equal(e.id, "T371-QA-1");
+  assert.equal(e.suggested_owner, "po");
+  assert.equal(
+    readTopIssues(ownerGate([{ id: "A", owner: "PO" }]))[0].suggested_owner,
+    "po",
+  );
+});
+
+test("classifyOwnerOnly: task.371 gate 3 is owner-only, gate 2 is not", () => {
+  assert.deepEqual(classifyOwnerOnly(fixture("owner-only-t371-gate-3.yml")), {
+    ownerOnly: true,
+    reason: "owner-only",
+    ids: ["T371-QA-1"],
+  });
+  assert.deepEqual(classifyOwnerOnly(fixture("owner-mixed-t371-gate-2.yml")), {
+    ownerOnly: false,
+    reason: "has-dev-entry",
+    ids: ["T371-QA-3"],
+  });
+});
+
+test("classifyOwnerOnly: sm counts as owner-only, a missing owner as dev", () => {
+  assert.equal(
+    classifyOwnerOnly(ownerGate([{ id: "A", owner: "sm" }])).reason,
+    "owner-only",
+  );
+  assert.deepEqual(
+    classifyOwnerOnly(ownerGate([{ id: "A", owner: "po" }, { id: "B" }])),
+    { ownerOnly: false, reason: "has-dev-entry", ids: ["B"] },
+  );
+});
+
+test("classifyOwnerOnly: a non-PASS NFR keeps the loop going", () => {
+  assert.equal(
+    classifyOwnerOnly(ownerGate([{ id: "A", owner: "po" }], "CONCERNS")).reason,
+    "nfr-not-pass",
+  );
+});
+
+// The gate template writes each NFR as a flow map; the block reader alone saw
+// no status at all there, so a FAIL read as owner-only (task.381 QA-381-3).
+const flowNfrGate = (entry) =>
+  ownerGate([{ id: "A", owner: "po" }]).replace(
+    "  security:\n    status: PASS",
+    entry,
+  );
+
+test("classifyOwnerOnly: flow-style NFR statuses are read like block ones", () => {
+  for (const status of ["FAIL", "'CONCERNS'"])
+    assert.equal(
+      classifyOwnerOnly(
+        flowNfrGate(`  security: { status: ${status}, notes: 'x' }`),
+      ).reason,
+      "nfr-not-pass",
+      status,
+    );
+});
+
+test("classifyOwnerOnly: a flow-style PASS stays owner-only, whatever its notes say", () => {
+  assert.equal(
+    classifyOwnerOnly(
+      flowNfrGate(
+        '  security: { notes: "red, status: FAIL, {now} fixed", status: PASS }',
+      ),
+    ).reason,
+    "owner-only",
+  );
+});
+
+test("readNfrStatuses: a flow map nested under a block entry is not an entry", () => {
+  assert.deepEqual(
+    readNfrStatuses(
+      "nfr_validation:\n  security:\n    status: PASS\n    detail: { tests: 3 }\n",
+    ),
+    ["pass"],
+  );
+  // A deeper comment first must not move the entry indent and hide a FAIL.
+  assert.deepEqual(
+    readNfrStatuses(
+      "nfr_validation:\n      # deeper note\n# column note\n  security: { status: FAIL }\n",
+    ),
+    ["fail"],
+  );
+});
+
+test("classifyOwnerOnly: an NFR entry with no readable status is not a PASS", () => {
+  assert.equal(
+    classifyOwnerOnly(flowNfrGate("  security: { notes: 'x' }")).reason,
+    "nfr-not-pass",
+  );
+  assert.equal(
+    classifyOwnerOnly(
+      ownerGate([{ id: "A", owner: "po" }]).replace(
+        "nfr_validation:\n  security:\n    status: PASS",
+        "nfr_validation: { security: { status: FAIL } }",
+      ),
+    ).reason,
+    "nfr-not-pass",
+  );
+});
+
+test("classifyOwnerOnly: every entry closed is no-open-entry", () => {
+  assert.equal(
+    classifyOwnerOnly(ownerGate([{ id: "A", owner: "po", status: "resolved" }]))
+      .reason,
+    "no-open-entry",
+  );
+});
+
+test("classifyOwnerOnly: what it cannot read is gate-unreadable, never a throw", () => {
+  for (const bad of [undefined, null, 7, "", "gate: PASS\n"])
+    assert.equal(classifyOwnerOnly(bad).reason, "gate-unreadable", String(bad));
 });
 
 // ── the module reads no filesystem, like its sibling ────────────────────────
