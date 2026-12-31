@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+## [v0.76.3] - 2027-01-01
+
 ### Fixed
 
 - **An access restriction the config reader did not read no longer resolves to `full` (bug 32).**
