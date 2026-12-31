@@ -103,9 +103,23 @@ const BB_MAX_PAGES = 5;
 
 /** The keys `ci:` may hold: the docs-only block, and the marker push-policy.sh applies (task.319). */
 const CI_KEYS = Object.freeze(["docsOnly", "skipMarker"]);
-/** The keys `pipeline:` may hold (read by the push-policy mode only). */
-const PIPELINE_KEYS = Object.freeze(["pushRecordCommits"]);
-const PUSH_RECORD_COMMITS = Object.freeze(["batched", "eager"]);
+/** The keys `pipeline:` may hold (read by the push-policy mode only), with their defaults. */
+const PIPELINE_DEFAULTS = Object.freeze({
+  pushRecordCommits: "batched",
+  openPr: "early",
+  refreshBase: true,
+  prepareCommand: "",
+  affectedTestCommand: "",
+});
+const PIPELINE_KEYS = Object.freeze(Object.keys(PIPELINE_DEFAULTS));
+const PIPELINE_CHOICES = Object.freeze({
+  pushRecordCommits: Object.freeze(["batched", "eager"]),
+  openPr: Object.freeze(["early", "late"]),
+});
+const PIPELINE_COMMANDS = Object.freeze([
+  "prepareCommand",
+  "affectedTestCommand",
+]);
 const SKIP_MARKER_MAX = 80;
 const UNPRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}]/u;
 const MARKER_RULE = `ci.skipMarker must be one printable line of at most ${SKIP_MARKER_MAX} characters, with nothing but plain spaces at its ends`;
@@ -736,6 +750,26 @@ function skipMarkerOf(v) {
 }
 
 /**
+ * True when `pipeline.<key>` is written in quotes that hold an escape: a backslash inside double
+ * quotes, or a doubled quote inside single ones.
+ */
+function escapedScalar(text, key) {
+  let inBlock = false;
+  for (const line of text.split(/\r?\n/)) {
+    if (/^[^\s#]/.test(line)) {
+      inBlock = /^["']?pipeline["']?\s*:/.test(line);
+      continue;
+    }
+    const m = inBlock && line.match(/^\s+["']?(\w+)["']?\s*:\s*(["'])(.*)$/);
+    if (!m || m[1] !== key) continue;
+    if (m[2] === '"' ? /^[^"\\]*\\/.test(m[3]) : /^[^']*''/.test(m[3])) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * The `pipeline:` block, read by the push-policy mode alone (task.319). It is kept out of
  * `parseConfig` so that a mistake in a push key cannot turn the docs-only rule's CI waits into usage
  * errors; it gets the same refusals as `ci`: an unknown key, a misspelt one, a flow mapping, and a
@@ -744,7 +778,7 @@ function skipMarkerOf(v) {
 function parsePipelineConfig(rawText) {
   const text = String(rawText).replace(/^﻿/, "");
   const parsed = parseYamlSubset(text) || {};
-  const cfg = { pushRecordCommits: "batched" };
+  const cfg = { ...PIPELINE_DEFAULTS };
   if (typeof parsed !== "object" || Array.isArray(parsed)) return cfg;
   for (const k of topLevelKeys(text, parsed)) {
     if (k !== "pipeline" && normKey(k) === "pipeline") {
@@ -770,13 +804,39 @@ function parsePipelineConfig(rawText) {
     );
   }
   assertBlockRows(text, parsed, "pipeline");
-  if ("pushRecordCommits" in block) {
-    if (!PUSH_RECORD_COMMITS.includes(block.pushRecordCommits)) {
+  for (const [key, choices] of Object.entries(PIPELINE_CHOICES)) {
+    if (!(key in block)) continue;
+    if (!choices.includes(block[key])) {
       throw new UsageError(
-        `pipeline.pushRecordCommits must be one of ${PUSH_RECORD_COMMITS.join(", ")}`,
+        `pipeline.${key} must be one of ${choices.join(", ")}`,
       );
     }
-    cfg.pushRecordCommits = block.pushRecordCommits;
+    cfg[key] = block[key];
+  }
+  if ("refreshBase" in block) {
+    if (typeof block.refreshBase !== "boolean") {
+      throw new UsageError("pipeline.refreshBase must be true or false");
+    }
+    cfg.refreshBase = block.refreshBase;
+  }
+  for (const key of PIPELINE_COMMANDS) {
+    if (!(key in block)) continue;
+    const v = block[key];
+    // `""` is how the documented block says "no command": it is the default, not an error.
+    if (v === "") continue;
+    // A block scalar (`|`, `>-`) is read by the YAML subset as the indicator itself, which a shell
+    // runs as a redirection that exits 0: a command that never ran would read as one that passed.
+    if (typeof v !== "string" || v.trim() === "" || /^[|>]/.test(v.trim())) {
+      throw new UsageError(`pipeline.${key} must be a command on one line`);
+    }
+    // The YAML subset strips the quotes and keeps the escapes, so `"a \"b\""` would run with its
+    // backslashes: a different command from the one written. Refused, not interpreted.
+    if (escapedScalar(text, key)) {
+      throw new UsageError(
+        `pipeline.${key} holds an escape inside quotes, which is not read: use the other quote style, or none`,
+      );
+    }
+    cfg[key] = v.trim();
   }
   return cfg;
 }
@@ -1678,9 +1738,7 @@ function runPushPolicy({
     const text = configTextAtCommit(exec, root, head);
     const ci = text === null ? defaultConfig() : parseConfig(text);
     const pipe =
-      text === null
-        ? { pushRecordCommits: "batched" }
-        : parsePipelineConfig(text);
+      text === null ? { ...PIPELINE_DEFAULTS } : parsePipelineConfig(text);
     const isDocs = (files) =>
       ci.enabled && files !== null
         ? files.every((f) => isDocsPath(f, ci.patterns))
@@ -1716,7 +1774,7 @@ function runPushPolicy({
       parents.every((p) => isDocs(diffNames(exec, root, p, head)));
     stdout.write(
       `${JSON.stringify({
-        pushRecordCommits: pipe.pushRecordCommits,
+        ...pipe,
         skipMarker: ci.skipMarker,
         mergeStrategy: text === null ? null : statedMergeStrategy(text),
         checkCommand: ci.checkCommand !== "",

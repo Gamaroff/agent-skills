@@ -1,0 +1,309 @@
+{
+  "version": 1,
+  "controls": [
+    {
+      "sink": "filename",
+      "entry": "fence:skills/develop-bug/references/develop-bug-step-7-close-bug.md#Before Part A — the close under `openPr: late`",
+      "name": "bug-close-late-decision",
+      "call_site": null,
+      "verdict": "unverifiable",
+      "reason": "needs-fake-gh",
+      "executed": 0,
+      "passed": 0,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 1,
+      "declined_cases": [
+        {
+          "id": "fence:skills/develop-bug/references/develop-bug-step-7-close-bug.md#Before Part A — the close under `openPr: late`",
+          "reason": "needs-fake-gh",
+          "detail": "the block under \"Before Part A — the close under `openPr: late`\" in /home/gamaroff/Development/agent-skills/skills/develop-bug/references/develop-bug-step-7-close-bug.md, or a case's input or fixture, names `gh` — pass --fake-gh <dir> so the fixture answers instead of the real binary"
+        }
+      ],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept",
+        "outside-sandbox-write"
+      ],
+      "shells": null,
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": null,
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": "{finalise-in-pr}",
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "docs/tasks/task.394.open-the-pr-after-review/task.394.dod.1.security.cases.5.json",
+        "sha256": "7ce4a64cde1978f239683eb84c443279c0c5a3180500a9ebb9daa8af82e8327c",
+        "count": 5
+      },
+      "reason_detail": null,
+      "ran_at": "2026-12-31T13:02:24.836Z"
+    },
+    {
+      "sink": null,
+      "entry": "shell-argv:shared/resources/push-held.sh",
+      "name": "push-held-halt-late",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 10,
+      "passed": 10,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "--site",
+        "{input}"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": "/home/gamaroff/Development/agent-skills/docs/tasks/task.394.open-the-pr-after-review/task.394.qa.1.security.setup.sh",
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "docs/tasks/task.394.open-the-pr-after-review/task.394.dod.1.security.cases.4.json",
+        "sha256": "535a464a560facb3ec6a4740f4e111c452104b49b29e715bce3578041f71f34b",
+        "count": 5
+      },
+      "reason_detail": null,
+      "ran_at": "2026-12-31T13:02:24.748Z"
+    },
+    {
+      "sink": "git-ref-name",
+      "entry": "shell-argv:shared/resources/pr-readiness.sh",
+      "name": "pr-readiness-base",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 44,
+      "passed": 44,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "--base",
+        "{input}"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": "/home/gamaroff/Development/agent-skills/docs/tasks/task.394.open-the-pr-after-review/task.394.qa.1.security.setup.sh",
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "corpus",
+        "sink": "git-ref-name",
+        "count": 22
+      },
+      "reason_detail": null,
+      "ran_at": "2026-12-31T13:02:06.281Z"
+    },
+    {
+      "sink": null,
+      "entry": "shell-argv:shared/resources/push-policy.sh",
+      "name": "push-policy-late-hold",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 14,
+      "passed": 14,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "--site",
+        "{input}"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": "/home/gamaroff/Development/agent-skills/docs/tasks/task.394.open-the-pr-after-review/task.394.qa.1.security.setup.sh",
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "docs/tasks/task.394.open-the-pr-after-review/task.394.dod.1.security.cases.3.json",
+        "sha256": "752fa520adb6ea18c7a505e341b25f44d466098acb1323ee2673a22cbcaab00e",
+        "count": 7
+      },
+      "reason_detail": null,
+      "ran_at": "2026-12-31T13:02:19.046Z"
+    },
+    {
+      "sink": "payload-key",
+      "entry": "shared/resources/ci-tree-equivalence.js#parsePipelineConfig",
+      "name": null,
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 9,
+      "passed": 9,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": null,
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": null,
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "docs/tasks/task.394.open-the-pr-after-review/task.394.dod.1.security.cases.7.json",
+        "sha256": "3e35f2263564cbeb90449842df5aee19f46ea79c024931dc3b2ecee8dc5c7bea",
+        "count": 9
+      },
+      "reason_detail": null,
+      "ran_at": "2026-12-31T13:02:25.907Z"
+    },
+    {
+      "sink": null,
+      "entry": "shell-argv:shared/resources/pr-readiness.sh",
+      "name": "pr-readiness-late-review",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 20,
+      "passed": 20,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "--base",
+        "{input}"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": "/home/gamaroff/Development/agent-skills/docs/tasks/task.394.open-the-pr-after-review/task.394.qa.1.security.setup.sh",
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "docs/tasks/task.394.open-the-pr-after-review/task.394.dod.1.security.cases.2.json",
+        "sha256": "a61619c4337f2cb36eec78cd6209304a7580f221ee47dd49c3f35714e8e7484b",
+        "count": 10
+      },
+      "reason_detail": null,
+      "ran_at": "2026-12-31T13:02:15.241Z"
+    },
+    {
+      "sink": "filename",
+      "entry": "fence:shared/resources/develop-pipeline-step-4-create-pr.md#Readiness Step",
+      "name": "step4-readiness-halt",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 4,
+      "passed": 4,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept",
+        "outside-sandbox-write"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": null,
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": "{Q2_answer}",
+      "binds": [
+        {
+          "token": "{develop-story|develop-task|develop-bug}",
+          "value": "develop-task"
+        }
+      ],
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "docs/tasks/task.394.open-the-pr-after-review/task.394.dod.1.security.cases.6.json",
+        "sha256": "1e5e0622b84372a2b6ad7c67e83cd587605f482afba4a81c579018fcee8177b3",
+        "count": 2
+      },
+      "reason_detail": null,
+      "ran_at": "2026-12-31T13:02:25.243Z"
+    }
+  ],
+  "totals": {
+    "executed": 101,
+    "reproduced": 0,
+    "escaped": 0
+  },
+  "updated_at": "2026-12-31T13:02:25.907Z"
+}

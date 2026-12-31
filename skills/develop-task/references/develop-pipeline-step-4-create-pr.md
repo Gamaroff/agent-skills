@@ -1,6 +1,6 @@
 ---
 name: develop-pipeline-step-4-create-pr
-description: Step 4 (create-PR) shared by develop-story and develop-task. Covers scope-based staging (build SCOPE from work-item dir + changed-code paths, pre-flight guard for out-of-scope untracked files, --scope flags passed to /create-pr → /commit-changes), tracker-conditional --issue flag, leak verification, restore of held files, post-PR steps (Decisions Log, lock pr_url update), Jira tracker update (PR-opened comment + In Review transition), pipeline continuation banner, and failure handling. Story vs task variants called out where they differ.
+description: Step 4 (create-PR) shared by develop-story and develop-task. Covers scope-based staging (build SCOPE from work-item dir + changed-code paths, pre-flight guard for out-of-scope untracked files, --scope flags passed to /commit-changes), leak verification, the openPr early/late branch, the readiness step (base merge, prepare, affected tests), /create-pr with the tracker-conditional --issue flag, restore of held files, post-PR steps (Decisions Log, lock pr_url update), Jira tracker update (PR-opened comment + In Review transition), pipeline continuation banner, and failure handling. Story vs task variants called out where they differ.
 ---
 <!-- AUTO-GENERATED — DO NOT EDIT. Source: shared/resources/develop-pipeline-step-4-create-pr.md. Regenerate via `npm run bundle`. -->
 
@@ -64,7 +64,7 @@ mkdir -p .claude/state
 printf '%s\n' "${SCOPE_PATHS[@]}" > .claude/state/step4-scope-paths.txt
 ```
 
-Log the final `SCOPE_PATHS` array in the Decisions Log before proceeding. `.claude/state/step4-scope-paths.txt` is its one copy on disk, and the Pre-flight Guard, the `/create-pr` invocation and the leak check all read it.
+Log the final `SCOPE_PATHS` array in the Decisions Log before proceeding. `.claude/state/step4-scope-paths.txt` is its one copy on disk, and the Pre-flight Guard, the Commit step and the leak check all read it.
 
 > **What this scope can and cannot tell apart.** It includes every tracked modification in the
 > checkout, because an uncommitted edit carries no record of which session made it. So in a
@@ -156,41 +156,18 @@ stages, and the commit below carries the report anyway.
 
 ---
 
-## Invoke /create-pr
+## Commit
 
-Invoke the `/create-pr` skill passing `--base {Q2_answer}`, one `--scope` flag per line of `.claude/state/step4-scope-paths.txt` (the `SCOPE_PATHS` the Build Staging Scope block derived), and conditionally `--issue`. Branch on tracker platform for the `--issue` flag:
-
-- **GitHub** (`TRACKER=github`): also pass `--issue {TRACKER_ISSUE}` — `create-pr` will add `Closes #N` to the PR body and comment on the GitHub issue.
-- **Jira** (`TRACKER=jira`): omit `--issue` — `create-pr` handles Bitbucket PR creation natively; Bitbucket Issues are not enabled for this project, so passing `--issue` would cause a failed comment attempt.
-
-#### develop-story (Jira note)
-
-The PR body will reference the story file which contains `jira_key`.
-
-#### develop-task (Jira note)
-
-The PR body will reference the task file which contains `jira_key`.
-
-This pre-supplies the target branch via create-pr's Step 0, skipping the interactive prompt entirely. Do not wait for create-pr to ask — Q2 is already resolved.
-
-#### develop-story invocation
+Commit the work **before** anything pushes it. Invoke `/commit-changes` with one `--scope` flag per line of `.claude/state/step4-scope-paths.txt` (the `SCOPE_PATHS` the Build Staging Scope block derived):
 
 ```
-/create-pr --base {Q2_answer} --issue {TRACKER_ISSUE} --scope {work-item-dir} --scope {code-dir-1} ...
+/commit-changes --scope {work-item-dir} --scope {code-dir-1} ...
 ```
 
-#### develop-task invocation
-
-```
-/create-pr --base {Q2_answer} --issue {TRACKER_ISSUE} --scope {work-item-dir} --scope {code-dir-1} ...
-```
-
-(Omit `--issue` when `TRACKER=jira` per the rule above. Omit extra `--scope` entries when no changed-code dirs were identified — `--scope {work-item-dir}` alone is always the minimum.)
-
-After create-pr completes, verify no out-of-scope path leaked into the commit:
+(`--scope {work-item-dir}` alone is always the minimum.) Then verify no out-of-scope path leaked into the commit. The check reads `HEAD`, so run it now: the readiness step below can add a merge commit, and a merge commit shows it no files.
 
 ```bash
-# The scope, from the file the Build Staging Scope block wrote. This block runs after /create-pr,
+# The scope, from the file the Build Staging Scope block wrote. This block runs after the Commit step,
 # in a fresh shell: an empty SCOPE_PATHS here judged every committed file a LEAK (task.147 QA-1, CR-4).
 [ -s .claude/state/step4-scope-paths.txt ] || { echo "Leak check: .claude/state/step4-scope-paths.txt is missing — cannot judge scope"; exit 1; }
 [ "$(head -1 .claude/state/step4-scope-paths.txt)" = "{work-item-dir}" ] || { echo "Leak check: .claude/state/step4-scope-paths.txt is a stale record for another work item"; exit 1; }
@@ -237,9 +214,106 @@ Its final state is captured in the dedicated Step 8 commit.
 
 ---
 
+## Open the PR Now, or After the Review Loop
+
+```bash
+# openPr, from the lock Step 1 wrote (task.394). No lock, or no field: early.
+OPEN_PR=$(jq -r '.open_pr // "early"' .claude/state/develop-pipeline.lock 2>/dev/null)
+case "$OPEN_PR" in
+  late) echo "STEP4=commit-only (openPr: late)" ;;
+  *)    echo "STEP4=readiness-then-create-pr (openPr: early)" ;;
+esac
+```
+
+**`STEP4=readiness-then-create-pr`** (the default): carry on with the Readiness Step below.
+
+**`STEP4=commit-only`** (`pipeline.openPr: late`): **push nothing and open no PR.** Skip the Readiness Step,
+`/create-pr`, Post-PR Steps and both tracker updates; the QA loop runs on the local branch and runs
+those after it passes (`develop-pipeline-step-5-6-qa-loop.md#after-the-loop-open-the-pr-openpr-late`).
+Leave the lock's `pr_url` empty. Then:
+
+- Run **Restore Held Files** below.
+- Record in the Decisions Log: "openPr: late — Step 4 committed {sha}; nothing pushed, no PR. The local
+  branch is the only copy of this work until the PR opens." Say the same to the user.
+- Update Pipeline Progress: ✅ create-pr, Notes `committed {sha}; PR opens after the review loop`.
+
+---
+
+## Readiness Step
+
+Before the push that starts the PR's first CI run, make the branch ready: merge the latest base
+(unless `pipeline.refreshBase: false`), run `pipeline.prepareCommand`, then run
+`pipeline.affectedTestCommand`. The script decides; this step reads its `reason`.
+
+Run this block **in the background** (`run_in_background`) and mark the wait first —
+`bash .agents/skills/{develop-story|develop-task|develop-bug}/references/set-waiting-on.sh "readiness step" --kind task --budget-minutes {M}`
+— because a whole test suite can outlast a foreground call. Clear it when the notification arrives.
+Make no edit between the commit and this block: the script refuses a tree with modified tracked files.
+
+```bash
+# Readiness step (task.394). INPUTS, substituted into THIS block: {Q2_answer} — the PR base.
+mkdir -p .claude/state
+bash .agents/skills/{develop-story|develop-task|develop-bug}/references/pr-readiness.sh --base "{Q2_answer}" \
+  > .claude/state/pr-readiness.json 2> .claude/state/pr-readiness.log
+RC=$?
+cat .claude/state/pr-readiness.json
+[ "$RC" -eq 0 ] || { echo "HALT: the branch is not ready for a PR (rc $RC); output in .claude/state/pr-readiness.log"; exit 1; }
+```
+
+| `reason` | Do this |
+| --- | --- |
+| `ready` | Go on to `/create-pr` |
+| `prepare-changed-files` | Commit the listed `paths` with `/commit-changes --scope <path> …`, then run the block again. A second `prepare-changed-files` in a row is a HALT: the command does not settle |
+| `dirty-tree` | Commit the listed `paths` if they are this run's work, then run the block again; otherwise HALT |
+| `unreviewed-commits` | `openPr: late` only: `paths` differ from what the review cleared. Not a HALT: go back to the review, as the loop's **After the loop** step 3 sets out |
+| `no-passing-review` | `openPr: late` only: no passing review names the commit it judged. HALT with `detail` |
+| `base-conflict` | HALT. The merge was aborted and the tree is as it was; name the conflicting `paths` |
+| `base-unreadable`, `config-invalid` | HALT with `detail` |
+| `prepare-failed`, `tests-failed` | HALT with the failing command and its exit code (`prepare` / `test` in the record) |
+| `command-changed-branch` | HALT: `prepareCommand` or `affectedTestCommand` committed, or left the tracked `paths` modified, so the PR would not be what was checked |
+
+**Any reason but `ready` stops here: `/create-pr` is not invoked.** Run **Restore Held Files** before
+halting. Either way, record in the Decisions Log each command and its exit code, the `reason`, and
+`merged`; write `not-configured` as it stands, never as passed.
+
+---
+
+## Invoke /create-pr
+
+Invoke the `/create-pr` skill passing `--base {Q2_answer}`, `--scope {work-item-dir}`, and conditionally `--issue`. The work is already committed, so it pushes and opens the PR. **Pass no code directory as a scope**: a file still uncommitted in one was in no commit the run checked (under `openPr: late`, in none the review saw), and `/create-pr` would commit it. Branch on tracker platform for the `--issue` flag:
+
+- **GitHub** (`TRACKER=github`): also pass `--issue {TRACKER_ISSUE}` — `create-pr` will add `Closes #N` to the PR body and comment on the GitHub issue.
+- **Jira** (`TRACKER=jira`): omit `--issue` — `create-pr` handles Bitbucket PR creation natively; Bitbucket Issues are not enabled for this project, so passing `--issue` would cause a failed comment attempt.
+
+#### develop-story (Jira note)
+
+The PR body will reference the story file which contains `jira_key`.
+
+#### develop-task (Jira note)
+
+The PR body will reference the task file which contains `jira_key`.
+
+This pre-supplies the target branch via create-pr's Step 0, skipping the interactive prompt entirely. Do not wait for create-pr to ask — Q2 is already resolved.
+
+#### develop-story invocation
+
+```
+/create-pr --base {Q2_answer} --issue {TRACKER_ISSUE} --scope {work-item-dir}
+```
+
+#### develop-task invocation
+
+```
+/create-pr --base {Q2_answer} --issue {TRACKER_ISSUE} --scope {work-item-dir}
+```
+
+(Omit `--issue` when `TRACKER=jira` per the rule above.)
+
+---
+
 ## Restore Held Files
 
-After PR creation (and the leak check above), restore any files the pre-flight guard moved aside:
+After PR creation (under `openPr: late`, after the commit; on a readiness HALT, before halting), restore any files the pre-flight guard moved aside:
 
 ```bash
 # HOLD_DIR, from the record the Pre-flight Guard wrote. A fresh shell has none, and restoring from an

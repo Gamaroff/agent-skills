@@ -1,0 +1,190 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "cb7bd44b72d4c9d8e4a4edd613ade3e94a707c03",
+  "dirty_paths": [
+    "docs/tasks/task.394.open-the-pr-after-review/task.394.implementation.1.open-the-pr-after-review-initial-run.md",
+    "docs/tasks/task.394.open-the-pr-after-review/task.394.open-the-pr-after-review.md",
+    "docs/tasks/task.394.open-the-pr-after-review/task.394.pr-review.2.open-the-pr-after-review.md"
+  ],
+  "document": "docs/tasks/task.394.open-the-pr-after-review/task.394.open-the-pr-after-review.md",
+  "result": {
+    "bytes": 6580,
+    "sha256": "c7f2f645b471d1b8c48ec5dc6a0f73c7ccee7903057eecc27d12e74ac52e6064",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 11,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "62f6fef3d4c66d3e57db208da97d11f9365404247051db2a751b7b019e364d76",
+      "status": "PASS",
+      "description": "A pipeline that opens a PR merges the latest base first, unless disabled",
+      "code_citation": "shared/resources/pr-readiness.sh:339",
+      "test_citation": "evals/shared/tests/open-pr-late-wiring.test.mjs:231",
+      "members": [
+        {
+          "member": "develop-task",
+          "evidence": "evals/shared/tests/open-pr-late-wiring.test.mjs:231",
+          "status": "PASS"
+        },
+        {
+          "member": "develop-story",
+          "evidence": "evals/shared/tests/open-pr-late-wiring.test.mjs:231",
+          "status": "PASS"
+        },
+        {
+          "member": "develop-bug",
+          "evidence": "evals/shared/tests/open-pr-late-wiring.test.mjs:231",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "All three pipelines use the shared Step 4 readiness block, which the test runs. develop-bug takes it by the substitutions in its SKILL.md Step 4. The merge is also covered at shared/resources/tests/pr-readiness.test.mjs:132."
+    },
+    {
+      "id": "#2",
+      "text_hash": "8c021180a2e08a788e53b5801c489d29fe93dff96468fe9fc88624dea7a3023a",
+      "status": "PASS",
+      "description": "Failing affectedTestCommand gives tests-failed and stops before /create-pr",
+      "code_citation": "shared/resources/pr-readiness.sh:385",
+      "test_citation": "evals/shared/tests/open-pr-late-wiring.test.mjs:215",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The test runs the Step 4 block and checks exit 1, the tests-failed reason, the command and exit code, and the HALT line."
+    },
+    {
+      "id": "#3",
+      "text_hash": "5da7d954237a8d9c13c8358a0e77f7bd9c473362b110046f231b38c2af86e837",
+      "status": "PASS",
+      "description": "Under late, no push or PR before the loop passes, then one each",
+      "code_citation": "shared/resources/push-policy.sh:207",
+      "test_citation": "evals/shared/tests/open-pr-late-wiring.test.mjs:198",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The fixture plays the orchestrator and simulates /create-pr as one push plus one PR."
+    },
+    {
+      "id": "#4",
+      "text_hash": "94d15b5e3c16db407139a82e555067c455a8f8e2b992dc26b034ed0bd0b67f99",
+      "status": "PASS",
+      "description": "Under late, a HALT leaves the branch on the remote with no PR",
+      "code_citation": "shared/resources/push-held.sh:149",
+      "test_citation": "shared/resources/tests/push-policy.test.mjs:1828",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The appended exception (a bug run halted before Step 2b stays local) is approved per criteria-drift.js and tested at push-policy.test.mjs:1843."
+    },
+    {
+      "id": "#5",
+      "text_hash": "a35473e38e59a14e240ec77f042377e93f1bfb9ba02e0491abfc86aa77efc4ee",
+      "status": "PASS",
+      "description": "Late attended bug run closes after merge; develop-next finalises in the code PR",
+      "code_citation": "skills/develop-bug/references/develop-bug-step-7-close-bug.md:33",
+      "test_citation": "evals/shared/tests/open-pr-late-wiring.test.mjs:319",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The documentation-branch commit uses the existing post-merge route, tested at shared/resources/tests/finalise-post-merge-bug-route.test.mjs:154. The develop-next directive is at skills/develop-next/SKILL.md:327."
+    },
+    {
+      "id": "#6",
+      "text_hash": "bfaec464666ba3b440f7bc6c037cb644d08b32f1c257e4c4e8170e56887c12a2",
+      "status": "PASS",
+      "description": "Late fixture with two fix cycles makes one push of work commits",
+      "code_citation": "shared/resources/push-policy.sh:207",
+      "test_citation": "evals/shared/tests/open-pr-late-wiring.test.mjs:198",
+      "members": [],
+      "non_member_fail": null,
+      "note": null
+    },
+    {
+      "id": "#7",
+      "text_hash": "7434dbe28fad3ecf96014671aa1f4a0251d99f9c8be61cc57f2a07609a58d174",
+      "status": "PASS",
+      "description": "With openPr unset, the fixture's push count is unchanged",
+      "code_citation": "shared/resources/develop-pipeline-step-4-create-pr.md:220",
+      "test_citation": "evals/shared/tests/open-pr-late-wiring.test.mjs:207",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The test asserts three pushes: the Step 4 push and two cycle pushes."
+    },
+    {
+      "id": "#8",
+      "text_hash": "ed4b52cd12f43c25f27aac44ff970b8f72589499cb5e521bf232d5f0d94f335e",
+      "status": "PASS",
+      "description": "ci:fast, lint:shell and bundle:check pass",
+      "code_citation": ".github/workflows/test.yml:1",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ cb7bd44b72d4c9d8e4a4edd613ade3e94a707c03 — CI must be green on the PR head in test.yml (format:check and npm test), shellcheck.yml (the lint:shell twin) and validate.yml (bundle freshness).",
+      "ci_reading": "CI reading 1: SUCCESS @ cb7bd44b72d4c9d8e4a4edd613ade3e94a707c03"
+    },
+    {
+      "id": "#9",
+      "text_hash": "1da90ca83c754e4f882b131e9a78857e9919d24458b0b746864ee171309e8fc2",
+      "status": "PASS",
+      "description": "npm run validate passes for each changed skill",
+      "code_citation": ".github/workflows/validate.yml:1",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ cb7bd44b72d4c9d8e4a4edd613ade3e94a707c03 — validate.yml runs quick_validate.py on every skills/*/ directory. That covers the changed skills: create-pr, develop, develop-batch, develop-bug, develop-next, develop-story, develop-task, finalise, qa-fix, qa-story, qa-task and review-pr.",
+      "ci_reading": "CI reading 1: SUCCESS @ cb7bd44b72d4c9d8e4a4edd613ade3e94a707c03"
+    },
+    {
+      "id": "#10",
+      "text_hash": "4f1cf1d138b8799b5da10256c54d0c1c9d8ff54497133e1413d831bfb5b73530",
+      "status": "PASS",
+      "description": "A project with none of the new keys keeps its step order",
+      "code_citation": "shared/resources/develop-pipeline-step-4-create-pr.md:220",
+      "test_citation": "evals/shared/tests/open-pr-late-wiring.test.mjs:207",
+      "members": [],
+      "non_member_fail": null,
+      "note": "With openPr unset, Step 4 opens the PR before the loop and each fix cycle pushes."
+    },
+    {
+      "id": "#11",
+      "text_hash": "28910f690a77a4fdbf68501160e48b9baf0eeea1d473eaddfb23a48393851028",
+      "status": "PASS",
+      "description": "configuration.md documents each new key and which CI setup late suits",
+      "code_citation": "docs/reference/configuration.md:502",
+      "test_citation": "evals/shared/tests/open-pr-late-wiring.test.mjs:607",
+      "members": [
+        {
+          "member": "pipeline.openPr",
+          "evidence": "docs/reference/configuration.md:329",
+          "status": "PASS"
+        },
+        {
+          "member": "pipeline.refreshBase",
+          "evidence": "docs/reference/configuration.md:330",
+          "status": "PASS"
+        },
+        {
+          "member": "pipeline.prepareCommand",
+          "evidence": "docs/reference/configuration.md:331",
+          "status": "PASS"
+        },
+        {
+          "member": "pipeline.affectedTestCommand",
+          "evidence": "docs/reference/configuration.md:332",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Documentation criterion. The section at line 502 says late suits a project whose CI starts on pull requests and saves little where CI starts on every branch push. The cited test checks that the parser accepts the documented pipeline block."
+    }
+  ],
+  "advisories": [
+    {
+      "ac_id": "#9",
+      "note": "Gate 8's member list for this criterion omits create-pr, although skills/create-pr/SKILL.md is in the changed-file list. CI validates every skill, so the CI reading covers it."
+    }
+  ]
+}

@@ -1783,6 +1783,81 @@ test("the entry to /finalise: nothing held leaves 5c's set staged; a held commit
   }
 });
 
+const HELD_SITES = ["pause", "qa-cycle", "qa-review-fix", "qa-pre-5c"];
+const LATE_LOCK = { pr_url: "", open_pr: "late" };
+
+/** A feature branch holding one unpushed code commit, with the lock a run would write. */
+function lateRun(t, lock, { config = DOCS_CONFIG } = {}) {
+  const f = fixture(t, { config });
+  installed(f.wt, "develop-task");
+  writeLock(f.wt, lock);
+  commit(f.wt, "src.js");
+  return f;
+}
+
+test("openPr: late with no PR holds every work push, pause even under eager (task.394)", (t) => {
+  for (const config of [
+    DOCS_CONFIG,
+    `${DOCS_CONFIG}pipeline:\n  pushRecordCommits: eager\n`,
+  ]) {
+    const { up, wt } = lateRun(t, LATE_LOCK, { config });
+    for (const id of HELD_SITES)
+      assert.equal(site(wt, up, id), 0, `${id} pushed: ${config}`);
+  }
+});
+
+test("without open_pr: late, or once the PR is open, the sites answer as before (task.394)", (t) => {
+  for (const lock of [
+    { pr_url: "" },
+    { pr_url: "", open_pr: "early" },
+    { open_pr: "late" },
+    { ...LATE_LOCK, branch: "feature/other" },
+  ]) {
+    const { wt } = lateRun(t, lock);
+    for (const id of ["qa-cycle", "qa-pre-5c"])
+      assert.equal(
+        policy(wt, ["--site", id]).out,
+        "push",
+        `${id} ${JSON.stringify(lock)}`,
+      );
+    assert.equal(policy(wt, ["--site", "qa-review-fix"]).out, "defer");
+    assert.equal(policy(wt, ["--site", "pause"]).out, "defer");
+  }
+});
+
+test("openPr: late: a HALT with no PR pushes the branch, and creates it when the remote lacks it (task.394)", (t) => {
+  for (const prepare of [
+    () => {},
+    ({ wt }) => git(wt, "push", "-q", "origin", "--delete", "feature/x"),
+  ]) {
+    const f = lateRun(t, LATE_LOCK);
+    prepare(f);
+    const r = run("bash", [join(RES, "push-held.sh"), "--site", "halt"], {
+      cwd: f.wt,
+    });
+    assert.equal(r.stdout.trim(), "halt: pushed", r.stderr);
+    assert.equal(remoteHead(f.up), git(f.wt, "rev-parse", "HEAD"));
+  }
+});
+
+test("openPr: late: a bug halted before Step 2b stays local; after it the HALT pushes (T394-CR-4)", (t) => {
+  for (const [tracker, want] of [
+    [{}, "halt: kept local — no PR is recorded"],
+    [{ tracker_step: "opened" }, "halt: pushed"],
+  ]) {
+    const f = lateRun(t, { ...LATE_LOCK, skill: "develop-bug", ...tracker });
+    git(f.wt, "push", "-q", "origin", "--delete", "feature/x");
+    const r = run("bash", [join(RES, "push-held.sh"), "--site", "halt"], {
+      cwd: f.wt,
+    });
+    assert.equal(r.stdout.trim(), want, r.stderr);
+    assert.equal(
+      git(f.wt, "ls-remote", "origin", "refs/heads/feature/x") !== "",
+      want === "halt: pushed",
+    );
+  }
+});
+
 test("push-held: a usage error is exit 2, and an argument is never read as a site", (t) => {
   const { wt } = fixture(t);
   for (const args of [

@@ -247,9 +247,33 @@ approve it) the resolved waiver is `null` — keeping the old one would demand a
 step that ran (gate 3, CR-1). A lock written before
 task.201 has no `answers`; §0d then asks as it always did.
 
+### Record when the PR opens (shared)
+
+`pipeline.openPr` (`early`, the default, or `late`) is read **once**, here, and kept on the lock as
+`open_pr`: the push scripts and every later step read the lock, so an edit to the configuration while a
+run is going cannot switch its mode (task.394).
+
+```bash
+ENGINE=.agents/skills/{develop-story|develop-task|develop-bug}/references/ci-tree-equivalence.js
+if RECORD=$(command node "$ENGINE" --push-policy 2>.claude/state/open-pr.err); then
+  OPEN_PR=$(printf '%s' "$RECORD" | jq -r '.openPr // "early"')
+elif grep -q 'openPr' skills-config.yaml 2>/dev/null; then
+  echo "HALT: skills-config.yaml sets openPr and cannot be read: $(head -1 .claude/state/open-pr.err)"; exit 1
+else
+  echo "warning: the pipeline settings could not be read ($(head -1 .claude/state/open-pr.err)); openPr: early"
+  OPEN_PR=early
+fi
+rm -f .claude/state/open-pr.err
+jq --arg v "$OPEN_PR" '.open_pr = $v' .claude/state/develop-pipeline.lock > .claude/state/develop-pipeline.lock.tmp \
+  && mv .claude/state/develop-pipeline.lock.tmp .claude/state/develop-pipeline.lock
+echo "OPEN_PR=$OPEN_PR"
+```
+
+Under `late`, record in the Decisions Log: "openPr: late — the PR opens after the review loop passes."
+
 ### Shared note
 
-From Step 2 onward, the per-step banner directive updates `current_step`. Step 4 also writes `pr_url` after the PR is created.
+From Step 2 onward, the per-step banner directive updates `current_step`. The step that opens the PR (Step 4, or the end of the QA loop under `openPr: late`) writes `pr_url`.
 
 ---
 

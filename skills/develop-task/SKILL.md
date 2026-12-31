@@ -231,6 +231,8 @@ See `references/develop-pipeline-step-3-develop-loop.md` for the full Step 3 pro
 
 See `references/develop-pipeline-step-4-create-pr.md` for the full Step 4 protocol: `/create-pr` invocation with `--base` and tracker-conditional `--issue`, implementation report exclusion, post-PR steps, Jira tracker update (PR-opened comment + In Review transition), failure handling, and the mandatory pipeline continuation banner.
 
+**`pipeline.openPr: late`** (recorded on the lock at Step 1 as `open_pr`) moves the PR to the end of the QA loop: Step 4 commits and stops there, Steps 5–6 run with no PR and push nothing, and after 5c clears the loop runs the readiness step, pushes once and opens the PR (§ After the Loop in the Step 5–6 file). Unset or `early`, nothing changes. Either way Step 4 runs the readiness step (`references/pr-readiness.sh`) before a PR is opened.
+
 ### Step 5–6: QA Task / Fix Loop
 
 See `references/develop-pipeline-step-5-6-qa-loop.md` for the full Steps 5–6 protocol: QA cycle counter setup, gate file location, QA skill invocation (with lite mode directive), PASS/CONCERNS/FAIL branching, no-code-change HALT, qa-fix invocation, at most one push per cycle (`push-policy.sh` decides it), escalation entry, and loop limit HALT message.

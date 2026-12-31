@@ -1,0 +1,199 @@
+schema: 2
+task: 'task.394.open-the-pr-after-review'
+task_title: 'Pipelines can open the PR after the review loop'
+gate: CONCERNS
+status_reason: 'The cycle 5 fixes hold, and they brought one medium and two low findings: a resume row for bug runs, and two tests whose names claim more than they measure.'
+reviewer: 'QA Engineer'
+head: '492d0d6701e44a0e8d6f444485abd6052d9f1991'
+updated: '2026-12-31T11:10:18Z'
+
+top_issues:
+  - id: 'T394-C6-CR-1'
+    severity: medium
+    file: 'shared/resources/develop-pipeline-resume-contract.md'
+    finding: 'A develop-bug late run stopped after its report logs Verdict PASS and before the bug report gets the QA Verification record resumes past that write, and readiness refuses it on every later resume. origin: code-review (confidence medium), confirmed by QA.'
+    suggested_action: 'For develop-bug, resume at the open-PR steps only when the last QA Verification is Closed with a Verified head; a PASS verdict without that record goes back to On PASS.'
+    suggested_owner: dev
+    status: open
+  - id: 'T394-C6-CR-2'
+    severity: low
+    file: 'evals/shared/tests/open-pr-late-wiring.test.mjs'
+    finding: 'The halt variant runs only advance-pipeline-lock.sh --halt, not the push-held.sh --site halt line that the HALT block runs first and that does push a late branch, so its name claiming no push is untrue of a real halt. origin: code-review.'
+    suggested_action: 'Run both HALT lines, expect the one halt push and no PR, then expect no further push from the resumed cycle.'
+    suggested_owner: dev
+    status: open
+  - id: 'T394-C6-CR-3'
+    severity: low
+    file: 'evals/shared/tests/open-pr-late-wiring.test.mjs'
+    finding: 'Nothing the new tests run can open or comment on a PR, so their no-PR assertion cannot fail, and returns to the loop checks only lock fields the test set itself. origin: code-review.'
+    suggested_action: 'Name the tests after what they measure and drop the assertion that cannot fail.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 80
+
+evidence:
+  tests_reviewed: 10374
+  phases_verified: '5/5'
+  trace:
+    phases_covered: [1, 2, 3, 4, 5]
+    phases_with_issues: [3, 5]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 44
+    escaped: 0
+    boundary_signals: []
+    notes: 'pr-readiness --base engages on all 44 cases (bash and zsh). The new fence refusal is stricter than the old read: no report that was refused is now ready.'
+  performance:
+    status: PASS
+    notes: 'No change in cost. The two configured commands still have no timeout (cycle 2 CR-9).'
+  reliability:
+    status: CONCERNS
+    notes: 'A bug run stopped between the verdict and the record cannot resume to a PR without a hand step (T394-C6-CR-1).'
+  maintainability:
+    status: CONCERNS
+    notes: 'The pause and halt tests claim more than they measure (T394-C6-CR-2, T394-C6-CR-3).'
+
+criteria_grades:
+  - id: 1
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/pr-readiness.sh:339'
+    test_citation: 'evals/shared/tests/open-pr-late-wiring.test.mjs:226'
+  - id: 2
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/pr-readiness.sh:385'
+    test_citation: 'evals/shared/tests/open-pr-late-wiring.test.mjs:210'
+  - id: 3
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/push-policy.sh:207'
+    test_citation: 'evals/shared/tests/open-pr-late-wiring.test.mjs:193'
+  - id: 4
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/push-held.sh:204'
+    test_citation: 'shared/resources/tests/push-policy.test.mjs:1828'
+  - id: 5
+    kind: behaviour
+    status: PASS
+    code_citation: 'skills/develop-bug/references/develop-bug-step-7-close-bug.md:45'
+    test_citation: 'evals/shared/tests/open-pr-late-wiring.test.mjs:308'
+  - id: 6
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/push-policy.sh:207'
+    test_citation: 'evals/shared/tests/open-pr-late-wiring.test.mjs:193'
+  - id: 7
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/push-policy.sh:207'
+    test_citation: 'evals/shared/tests/open-pr-late-wiring.test.mjs:202'
+  - id: 8
+    kind: ci-state
+    status: DEFERRED-CI
+    code_citation: 'package.json:25'
+    test_citation: 'NOT_APPLICABLE: ci-state criterion'
+  - id: 9
+    kind: re-run
+    status: PASS
+    code_citation: 'package.json:59'
+    test_citation: 'NOT_APPLICABLE: re-run criterion'
+    members:
+      - member: 'develop'
+        evidence: 'skills/develop/SKILL.md:2'
+        status: PASS
+      - member: 'develop-task'
+        evidence: 'skills/develop-task/SKILL.md:2'
+        status: PASS
+      - member: 'develop-story'
+        evidence: 'skills/develop-story/SKILL.md:2'
+        status: PASS
+      - member: 'develop-bug'
+        evidence: 'skills/develop-bug/SKILL.md:2'
+        status: PASS
+      - member: 'develop-batch'
+        evidence: 'skills/develop-batch/SKILL.md:2'
+        status: PASS
+      - member: 'develop-next'
+        evidence: 'skills/develop-next/SKILL.md:2'
+        status: PASS
+      - member: 'finalise'
+        evidence: 'skills/finalise/SKILL.md:2'
+        status: PASS
+      - member: 'qa-task'
+        evidence: 'skills/qa-task/SKILL.md:2'
+        status: PASS
+      - member: 'qa-story'
+        evidence: 'skills/qa-story/SKILL.md:2'
+        status: PASS
+      - member: 'qa-fix'
+        evidence: 'skills/qa-fix/SKILL.md:2'
+        status: PASS
+      - member: 'review-pr'
+        evidence: 'skills/review-pr/SKILL.md:2'
+        status: PASS
+  - id: 10
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/develop-pipeline-step-4-create-pr.md:223'
+    test_citation: 'evals/shared/tests/open-pr-late-wiring.test.mjs:202'
+  - id: 11
+    kind: documentation
+    status: PASS
+    code_citation: 'docs/reference/configuration.md:502'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+    members:
+      - member: 'openPr'
+        evidence: 'docs/reference/configuration.md:329'
+        status: PASS
+      - member: 'refreshBase'
+        evidence: 'docs/reference/configuration.md:330'
+        status: PASS
+      - member: 'prepareCommand'
+        evidence: 'docs/reference/configuration.md:331'
+        status: PASS
+      - member: 'affectedTestCommand'
+        evidence: 'docs/reference/configuration.md:332'
+        status: PASS
+
+criteria_drift:
+  reason: drift
+  base: reviewed-blob
+  changed:
+    - id: '#4'
+      kind: appended
+      approved: true
+      relaxes: true
+      relaxes_reason: 'Adds an exception: a bug run halted before Step 2b keeps its branch local. Approved by Lorien Gamaroff.'
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'Read only the bug report itself for the verification block, not every sibling markdown file (cycle 4 CR-5).'
+      refs: ['shared/resources/pr-readiness.sh']
+      remedy: unverified
+    - action: 'Say that a verify cycle commits as usual and pushes nothing (cycle 4 CR-6).'
+      refs: ['skills/develop-bug/references/develop-bug-step-5-6-verify-loop.md']
+      remedy: unverified
+    - action: 'Print a non-HALT message for the readiness answers the table handles by continuing (cycle 4 CR-7).'
+      refs: ['shared/resources/develop-pipeline-step-4-create-pr.md']
+      remedy: unverified
+    - action: 'Answer non-ready when there is no lock and the committed config says late (cycle 4 CR-8).'
+      refs: ['shared/resources/pr-readiness.sh']
+      remedy: unverified
+    - action: 'Bound prepareCommand and affectedTestCommand with a timeout that kills the process group (cycle 2 CR-9).'
+      refs: ['shared/resources/pr-readiness.sh']
+      remedy: unverified
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['Close T394-C6-CR-1 or accept it']

@@ -324,6 +324,8 @@ Invoke the item's named command **with `--defaults`** (`/develop-story <path> --
 
 > **AUTONOMOUS RUN (develop-next):** The command carries `--defaults`, so the Phase 0d Upfront Setup questions resolve to the option Phase 0d marks **(Recommended)** without prompting — whatever that pipeline's question set is, derived per item by Phase 0d's own answer resolution, never restated here. Never substitute an answer of your own. If Phase 0d still has a question to ask (a conflict it states rather than settles), HALT and report it: nobody is present to answer. For the Phase 0b resume prompt, take the option Phase 0b marks **(Recommended)** — after a finalise DoD-gaps halt that is "Re-enter QA at 5a"; only when no option is marked, choose "Resume from last completed step". Record every auto-answer, and the option it took, in the Decisions Log. All existing HALT conditions remain HALTs.
 
+**A bug item adds one sentence to the directive: "Finalise in the PR."** Under `pipeline.openPr: late`, `develop-bug` otherwise stops with the PR ready to merge and closes the bug after the merge; this loop merges the PR itself, so the close goes into the code PR (develop-bug Step 7 § Before Part A). It costs one more CI run on the PR. Under `early` the sentence changes nothing.
+
 The directive names no branch and no question, on purpose. `--defaults` hands the answers to Phase
 0d's answer resolution (`pipeline-answers.js`, task.201), which derives the base and PR target per item:
 an `epic-integration` story's answer is its epic's integration branch, everything else gets `develop`,

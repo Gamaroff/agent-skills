@@ -211,7 +211,7 @@ Follow the generic mechanics in [`references/develop-pipeline-step-1-create-bran
 - **Branch base and type** come from Phase 0d:
   - **Bugfix** (default) → invoke `/create-branch` with the bug file; select `develop` as the base when asked (Q2 answer). The branch is `bugfix/{bug file stem}` (create-branch's **Bugfix** row, e.g. `bugfix/task.110.bug.1.whitelist-admits-mutating-shapes`): never a shortened or re-separated form.
   - **Hotfix** (Q1 = production hotfix) → invoke `/create-branch --hotfix v{X.Y.Z}` (branch off `main`). The version is the Q-derived next patch; if unknown, ask once during Step 1.
-- **No push.** Decline `/create-branch`'s optional push (its "Push Branch (Optional)" step). Step 2 may halt, and a halted bug branch stays local, holding `review-bug`'s report; Step 2b pushes it once the bug is ready to fix.
+- **No push.** Decline `/create-branch`'s optional push (its "Push Branch (Optional)" step). Step 2 may halt, and a halted bug branch stays local, holding `review-bug`'s report; Step 2b pushes it once the bug is ready to fix. This holds under `openPr: late` too: the HALT's `push-held.sh` keeps a bug branch local until Step 2b has run.
 - **No tracker write.** Step 1 creates no tracker issue and signals nothing: both wait for Step 2's READY TO FIX, in Step 2b. A bug that is already fixed, a duplicate, or under-specified then leaves no issue to close, no card to move back and no pushed branch to delete (obs #220 — bug.16's run opened issue #522 and moved its card to in-progress for a bug `review-bug` then found STALE).
 - **Lock file**: write `"skill": "develop-bug"`, `"task_or_story_id": "{bug-prefix}"`, `"task_or_story_directory": "{bug-directory}"`, `"tracker_issue": ""`, with **no** `tracker_step` field — Step 2b writes both. The lock is read by `.agents/skills/develop-bug/scripts/on-precompact.sh`, which posts no pause comment while `tracker_issue` is empty.
 
@@ -262,6 +262,7 @@ Follow the generic mechanics in [`references/develop-pipeline-step-4-create-pr.m
 - `--base {Q3_answer}`: `develop` for a bugfix; `main` for a hotfix.
 - `--issue`: pass `${TRACKER_ISSUE}` when it is non-empty and `TRACKER=github`; omit otherwise. Step 2b ensures the issue, so a bug normally has one — an empty value means the create failed or was deferred, not that bugs do not get issues.
 - **Hotfix note**: a hotfix PR targets `main`. After merge, the fix must also land on `develop` — record this in the implementation report's Issues Log as a follow-up (`hotfix: merge-back to develop required`) so it is not lost. The version tag is created by the human/release process on merge to `main`.
+- **`pipeline.openPr: late`** (lock `open_pr`): Step 4 commits and stops there, exactly as the shared step file says — no readiness run, no push, no PR. Step 2b's push of the branch is unchanged: it carries review records only.
 
 ### Step 5–6: Verify & Fix Loop
 
@@ -349,7 +350,7 @@ If a situation arises that is not in this table or the shared defaults table and
 - **The implementation report is the primary recovery tool.** Always include its path in halt messages.
 - **Push what the run held, then snapshot and remove the lock file, before every terminal HALT** (same protocol as develop-task):
 
-  Run **this one block** — once a PR is open it pushes the record commits the run was holding, whichever step halts (repeat a `halt: kept local` or `halt: not pushed` line in the HALT message); then it writes the snapshot, removes the lock and the transient test logs, and is idempotent. Run it **before** the HALT message, never after (a HALT that only printed its message left the lock in place with no snapshot on three runs, obs #49). `--step` defaults to the lock's `current_step`; a non-zero exit means nothing was halted:
+  Run **this one block** — once a PR is open it pushes the record commits the run was holding, whichever step halts except the "ready to merge" halt, which keeps them local (repeat a `halt: kept local` or `halt: not pushed` line in the HALT message); then it writes the snapshot, removes the lock and the transient test logs, and is idempotent. Run it **before** the HALT message, never after (a HALT that only printed its message left the lock in place with no snapshot on three runs, obs #49). `--step` defaults to the lock's `current_step`; a non-zero exit means nothing was halted:
 
   ```bash
   bash .agents/skills/develop-bug/references/push-held.sh --site halt

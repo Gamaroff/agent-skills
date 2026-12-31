@@ -1,0 +1,86 @@
+[
+  {
+    "id": "open-pr-halts",
+    "input": "no",
+    "direction": "hostile",
+    "why": "Closing now would push to the open PR",
+    "correct": "halt-ready-to-merge",
+    "spec_ref": "skills/develop-bug/references/develop-bug-step-7-close-bug.md:79",
+    "expected": {
+      "stdout": "BUG_CLOSE=halt-ready-to-merge mode=late pr_state=OPEN\n"
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"open_pr\":\"late\",\"pr_url\":\"https://example.invalid/pull/5\"}",
+        ".agents/skills/develop-bug/references/pr-read.sh": "pr_read() { PR_READ_STATE=OPEN; }\n"
+      }
+    }
+  },
+  {
+    "id": "closed-pr-halts",
+    "input": "no",
+    "direction": "hostile",
+    "why": "The fix was not merged",
+    "correct": "halt-pr-closed",
+    "spec_ref": "skills/develop-bug/references/develop-bug-step-7-close-bug.md:80",
+    "expected": {
+      "stdout": "BUG_CLOSE=halt-pr-closed mode=late pr_state=CLOSED\n"
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"open_pr\":\"late\",\"pr_url\":\"https://example.invalid/pull/5\"}",
+        ".agents/skills/develop-bug/references/pr-read.sh": "pr_read() { PR_READ_STATE=CLOSED; }\n"
+      }
+    }
+  },
+  {
+    "id": "unread-pr-halts",
+    "input": "no",
+    "direction": "hostile",
+    "why": "An unread state decides nothing",
+    "correct": "halt-pr-unread",
+    "spec_ref": "skills/develop-bug/references/develop-bug-step-7-close-bug.md:81",
+    "expected": {
+      "stdout": "BUG_CLOSE=halt-pr-unread mode=late pr_state=unread\n"
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"open_pr\":\"late\",\"pr_url\":\"https://example.invalid/pull/5\"}",
+        ".agents/skills/develop-bug/references/pr-read.sh": "pr_read() { return 1; }\n"
+      }
+    }
+  },
+  {
+    "id": "merged-finalises",
+    "input": "no",
+    "direction": "legitimate",
+    "why": "After the merge the close goes ahead",
+    "correct": "finalise-post-merge",
+    "spec_ref": "skills/develop-bug/references/develop-bug-step-7-close-bug.md:82",
+    "expected": {
+      "stdout": "BUG_CLOSE=finalise-post-merge mode=late pr_state=MERGED\n"
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"open_pr\":\"late\",\"pr_url\":\"https://example.invalid/pull/5\"}",
+        ".agents/skills/develop-bug/references/pr-read.sh": "pr_read() { PR_READ_STATE=MERGED; }\n"
+      }
+    }
+  },
+  {
+    "id": "finalise-in-pr",
+    "input": "yes",
+    "direction": "legitimate",
+    "why": "develop-next closes inside the code PR",
+    "correct": "finalise",
+    "spec_ref": "docs/tasks/task.394.open-the-pr-after-review/task.394.open-the-pr-after-review.md:244",
+    "expected": {
+      "stdout": "BUG_CLOSE=finalise mode=late pr_state=unread\n"
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/develop-pipeline.lock": "{\"open_pr\":\"late\",\"pr_url\":\"https://example.invalid/pull/5\"}"
+      }
+    }
+  }
+]

@@ -35,11 +35,12 @@ Edit sources under `shared/resources/` and `skills/*/SKILL.md`, then run `npm ru
 **Callers**
 
 - `develop-pipeline-step-4-create-pr.md`, after `## Check the Report's Links` and before `## Invoke /create-pr`. All three pipelines read this file.
+- Nothing is committed at that point today: `/create-pr` makes the commit through `/commit-changes`. Add the commit (same `--scope` flags) before the script, move the leak check to sit between them, and leave `/create-pr` to push and open.
 - Run it in the background with a wait marked by `set-waiting-on.sh`. A full suite can outlast a foreground tool call.
 
 ### Phase 2: QA without a PR
 
-- `qa-task`, `qa-story`, `qa-fix`: add the argument `pr=none`. It goes before `### PR Existence Check` and binds an empty `PR_NUMBER`. Every later block that reads the PR gets one guard.
+- `qa-task`, `qa-story`, `qa-fix`: add the arguments `pr=none base=<branch>`. They go before `### PR Existence Check` and bind an empty `PR_NUMBER`. Every later block that reads the PR gets one guard, and every `gh pr view --json baseRefName … || echo develop` uses the passed base.
 - The QA report states `CI: not read, no PR yet`. An absent reading must not look like a green one.
 - `qa-fix` posts its fix summary to the PR. Under `pr=none` it writes the summary to the implementation report, and Phase 3 collects it.
 - `review-pr`: accept `--range <base>...<head> --work-item <path>`. The report's name and its machine-readable block do not change, because `finalise-preconditions.js` and `pr-review-current.js` read them.
@@ -48,7 +49,9 @@ Edit sources under `shared/resources/` and `skills/*/SKILL.md`, then run `npm ru
 
 - **Step 4**: keep the staging, the guards and the commit. Skip the push, `/create-pr` and the PR checks. Leave the lock's `pr_url` empty.
 - **`push-policy.sh`**: the sites `qa-cycle`, `qa-review-fix` and `qa-pre-5c` answer `defer` while `openPr` is `late` and the lock has no `pr_url`. `qa-pre-5c` is a `reader` today because 5c asserts its files on the remote branch. Under `late` that assertion reads `HEAD`.
-- **Halts**: the `halt` site still pushes. Check that `push-held.sh` can push a branch with no upstream.
+- **Halts**: `push-held.sh --site halt` does not push today without a PR. It answers `kept local — no PR is recorded` (reproduced in review), and `kept local` when the remote lacks the branch. Add an arm for a lock with `open_pr: late` and no `pr_url`: push, creating the branch if missing.
+- **Pause**: `pause` answers `defer` under `late` with no PR, before the `eager` check.
+- **Tracker**: the `in-review` re-assert before the first cycle and `ready-for-merge` at 5c wait until the PR is open.
 - **After the loop**: run the readiness step, push, invoke `/create-pr`, write `pr_url`, post one summary comment, then signal the tracker stages that Step 4 signals today.
 - **A base merge that touches reviewed files**: compare the merge's changed paths with the branch's own. If they overlap, run one more cycle.
 - **Resume**: `develop-pipeline-resume-contract.md` proves Step 4 by `PR exists`. Under `late`, prove it by the Step 4 commit, and prove the end of the loop by the PR. Record `open_pr: late` on the lock, so that a configuration change in the middle of a run cannot switch modes.
@@ -57,7 +60,8 @@ Edit sources under `shared/resources/` and `skills/*/SKILL.md`, then run `npm ru
 
 ### Phase 4: Closing a bug after the merge
 
-- `develop-bug-step-7-close-bug.md`: under `late`, stop with the PR ready to merge. After the merge, `/finalise --bug` takes its existing post-merge route. Reuse `finalise-post-merge-bug-route.test.mjs` for the shape of the test.
+- `develop-bug-step-7-close-bug.md`: under `late`, an attended run stops with the PR ready to merge, lock at step 7. After the merge, `/finalise --bug` takes its existing post-merge route. Reuse `shared/resources/tests/finalise-post-merge-bug-route.test.mjs` for the shape of the test.
+- `develop-next`: pass a directive that keeps the close in the PR (owner's choice, 2026-12-31).
 - Commit the bug file, the registry row and the DoD file together on the documentation branch.
 
 ## Key Patterns and References

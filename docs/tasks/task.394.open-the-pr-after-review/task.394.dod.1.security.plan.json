@@ -1,0 +1,98 @@
+[
+  {
+    "argv": [
+      "--sink",
+      "git-ref-name",
+      "--entry",
+      "shell-argv:shared/resources/pr-readiness.sh",
+      "--argv",
+      "[\"--base\",\"{input}\"]",
+      "--fixture-setup",
+      "docs/tasks/task.394.open-the-pr-after-review/task.394.qa.1.security.setup.sh",
+      "--name",
+      "pr-readiness-base"
+    ]
+  },
+  {
+    "argv": [
+      "--entry",
+      "shell-argv:shared/resources/pr-readiness.sh",
+      "--argv",
+      "[\"--base\",\"{input}\"]",
+      "--fixture-setup",
+      "docs/tasks/task.394.open-the-pr-after-review/task.394.qa.1.security.setup.sh",
+      "--name",
+      "pr-readiness-late-review"
+    ],
+    "cases_file": "task.394.dod.1.security.cases.2.json",
+    "cases_sha256": "a61619c4337f2cb36eec78cd6209304a7580f221ee47dd49c3f35714e8e7484b"
+  },
+  {
+    "argv": [
+      "--entry",
+      "shell-argv:shared/resources/push-policy.sh",
+      "--argv",
+      "[\"--site\",\"{input}\"]",
+      "--fixture-setup",
+      "docs/tasks/task.394.open-the-pr-after-review/task.394.qa.1.security.setup.sh",
+      "--name",
+      "push-policy-late-hold"
+    ],
+    "cases_file": "task.394.dod.1.security.cases.3.json",
+    "cases_sha256": "752fa520adb6ea18c7a505e341b25f44d466098acb1323ee2673a22cbcaab00e"
+  },
+  {
+    "argv": [
+      "--entry",
+      "shell-argv:shared/resources/push-held.sh",
+      "--argv",
+      "[\"--site\",\"{input}\"]",
+      "--fixture-setup",
+      "docs/tasks/task.394.open-the-pr-after-review/task.394.qa.1.security.setup.sh",
+      "--name",
+      "push-held-halt-late"
+    ],
+    "cases_file": "task.394.dod.1.security.cases.4.json",
+    "cases_sha256": "535a464a560facb3ec6a4740f4e111c452104b49b29e715bce3578041f71f34b"
+  },
+  {
+    "argv": [
+      "--sink",
+      "filename",
+      "--entry",
+      "fence:skills/develop-bug/references/develop-bug-step-7-close-bug.md#Before Part A — the close under `openPr: late`",
+      "--slot",
+      "{finalise-in-pr}",
+      "--name",
+      "bug-close-late-decision"
+    ],
+    "cases_file": "task.394.dod.1.security.cases.5.json",
+    "cases_sha256": "7ce4a64cde1978f239683eb84c443279c0c5a3180500a9ebb9daa8af82e8327c"
+  },
+  {
+    "argv": [
+      "--sink",
+      "filename",
+      "--entry",
+      "fence:shared/resources/develop-pipeline-step-4-create-pr.md#Readiness Step",
+      "--slot",
+      "{Q2_answer}",
+      "--bind",
+      "{develop-story|develop-task|develop-bug}=develop-task",
+      "--name",
+      "step4-readiness-halt"
+    ],
+    "cases_file": "task.394.dod.1.security.cases.6.json",
+    "cases_sha256": "1e5e0622b84372a2b6ad7c67e83cd587605f482afba4a81c579018fcee8177b3"
+  },
+  {
+    "argv": [
+      "--sink",
+      "payload-key",
+      "--entry",
+      "shared/resources/ci-tree-equivalence.js#parsePipelineConfig"
+    ],
+    "cases_file": "task.394.dod.1.security.cases.7.json",
+    "cases_sha256": "3e35f2263564cbeb90449842df5aee19f46ea79c024931dc3b2ecee8dc5c7bea"
+  }
+]

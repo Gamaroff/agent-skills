@@ -58,6 +58,10 @@ You can invoke this skill with either:
   `references/pr-review-current.js`, and when that `report` is not this path, print
   `⚠️ pr_review= names {path} but the current report is {report or none} ({reason})` and use the
   selector's answer.
+- `pr=none base=<branch>` — the run has no PR yet (`pipeline.openPr: late`): skip the PR Existence
+  Check, leave `PR_NUMBER` / `PR_URL` empty, and post no PR comment at Step 7 (the pipeline keeps the
+  fix summary in the implementation report and posts one summary when it opens the PR). The tracker
+  issue comment is posted as usual. Only a pipeline passes it.
 - `fix_cycle=<N>` — the QA/verify cycle this fix answers, as a **positive integer**. Bind it in
   Step 0 as `FIX_CYCLE_ARG` (empty when absent or not a positive integer — never a guessed `1`).
   The two Step 7 blocks that key the cycle-scoped tracker stage (`qa-fix-${FIX_CYCLE}`) use it
@@ -220,7 +224,9 @@ fi
 
 ### PR Existence Check
 
-**CRITICAL**: The qa-fix skill requires an active pull request for the current branch.
+**CRITICAL**: The qa-fix skill requires an active pull request for the current branch — unless the
+args carry `pr=none` (see Input Handling), when this whole section is skipped. A run with no PR and
+no `pr=none` still halts here.
 
 **How PR Selection Works:**
 
@@ -1232,6 +1238,8 @@ bash .agents/skills/qa-fix/references/criterion-evidence-shape.sh --base HEAD "$
 
 **This step is best-effort.** If the comment cannot be posted (network error, auth issue), log the failure and continue — do not halt. The final canonical summary is posted by `/finalise` at pipeline end.
 
+**With `pr=none`, post no PR comment**: return the fix summary to the caller (the pipeline records it in the QA Cycle entry), with `**PR**: no PR yet`, and go on to the tracker comment.
+
 **Check the summary for the blocks this cycle owes before posting (obs #113).** On task.238 cycle 5
 the summary carried no `Narrowing residue:` block and the post went out. Before composing the
 comment, check two conditions on this cycle's bug set:
@@ -1614,7 +1622,7 @@ Before marking complete:
 - ✅ File List complete and accurate
 - ✅ Change Log: exactly ONE row appended for this fix cycle, after its gate row, with the iteration count in the Description; no earlier row rewritten
 - ✅ Status set correctly per Status Rule
-- ✅ **Post Fix Summary to PR** (Step 7 — BLOCKING): Confirm platform-appropriate comment call (`gh pr comment` on GitHub / Bitbucket REST on Bitbucket) exited with code 0. Workflow is not done until this is verified.
+- ✅ **Post Fix Summary to PR** (Step 7 — BLOCKING; not applicable with `pr=none`): Confirm platform-appropriate comment call (`gh pr comment` on GitHub / Bitbucket REST on Bitbucket) exited with code 0. Workflow is not done until this is verified.
 - ✅ **Tracker comment** (non-blocking): If `jira_key` / `github_issue` is present in story/task frontmatter, `tracker-comment.js` was invoked and its `reason` read; failure is logged but does not block completion.
 
 ---

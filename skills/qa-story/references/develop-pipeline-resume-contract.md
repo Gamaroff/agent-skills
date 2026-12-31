@@ -136,6 +136,13 @@ while IFS= read -r p; do
     || { echo "HALT: $p carries no task_or_story_directory — a legacy snapshot is no document's by evidence; the detector mislabelled it; nothing deleted"; exit 1; }
   [ "$(canon "$SNAP_DIR")" = "$(canon "{doc-directory}")" ] \
     || { echo "HALT: $p is not a snapshot for {doc-directory} (task_or_story_directory: '$SNAP_DIR') — the detector mislabelled it; nothing deleted"; exit 1; }
+  # A late /develop-bug run stopped at or after Step 7 still owes the close (openPr: late, task.394):
+  # the merge is what it waits for, not evidence that it finished. These fields outlive a restore and a
+  # second halt, which halt_reason does not.
+  if jq -e '.skill == "develop-bug" and .open_pr == "late" and ((.halt_step // .current_step // 0) | tostring | tonumber) >= 7' "$p" >/dev/null 2>&1; then
+    echo "stale snapshot $p KEPT — its late bug run still has the bug to close"
+    continue
+  fi
   SNAP_PR=$(jq -r '.pr_url // ""' "$p" 2>/dev/null)
   # An EMPTY pr_url is "no merge evidence" — and `gh pr view ""` would silently resolve the CURRENT
   # branch's PR instead of failing, so the guard comes BEFORE the call (cycle 4, bug 11).
@@ -446,7 +453,7 @@ porcelain re-read.
 `task_or_story_directory` is not this document's, it is **refused, not resumed** — and when a
 snapshot for *this* document names a `pr_url` that is `MERGED`, the detector reports it as
 `stale-snapshot` and **the orchestrator deletes it** (§ Consume Output, verified on disk) rather
-than offering a resume of merged work (obs #88; the detector prompt's Step 1; task.130). A document that reads `status: accepted` is **not** evidence the run
+than offering a resume of merged work (obs #88; the detector prompt's Step 1; task.130). The one exception is a `/develop-bug` snapshot with `open_pr: late` halted at Step 7 or later (task.394): it still owes the bug close, is kept, and resumes at its halted step. A document that reads `status: accepted` is **not** evidence the run
 finished — `/finalise` writes it before its second CI reading and before Step 8 — so an accepted
 document with an unmerged PR keeps its snapshot (task.124 QA cycle 2, CR-1). A completed run also deletes its own snapshot at Step 8, so a snapshot
 that reaches this point is either this run's live one or a leftover the detector names.
@@ -493,6 +500,7 @@ For ✅ steps whose `Subagent summary ref` column points to a `.summaries/step-<
 | Step | Artifact to verify | Verification command |
 | ---- | ------------------ | -------------------- |
 | 1. create-branch | Branch exists in git | `git branch --list "feature/story.{P}.{E}.{S}.*"` returns the branch |
+| — | **Lock `open_pr: late`: Steps 4 to 6 are proven by § `openPr: late` below, not by the two PR rows.** | — |
 | 3. develop | All tasks complete | Story file `Status:` field reads `Ready for Review` |
 | 4. create-pr | PR exists | `gh pr view {PR-number} --json state` returns open or merged |
 | 5–6. qa loop | **Both** `story.{P}.{E}.{S}.qa.{N}.*.md` **and** `story.{P}.{E}.{S}.gate.{N}.*.yml` exist **and** PR comment posted. **Conditional — the 5c check reads the implementation report, not the filesystem**: when the latest gate **reached 5c** — read mechanically from the same entry this check already opens: the highest `### QA Cycle {N}` entry's `**Action**` row reads `Proceeding to 5c` (5a writes it on every one of §5c's four accepting routes; do not re-derive the set from the gate's token or queue) — that entry's `**PR Review**` row must hold a **terminal verdict** — `APPROVE`, or `CONCERNS` whose review holds no open coverage finding (the sub-state table below; task.238). Any other value (`pending — 5c not yet run`, `REQUEST CHANGES`, `review failed`, `not reached`, blank, or a missing row) means 5c did not clear, and Step 5–6 is **not** complete. A mid-loop resume on a gate that routed to 5b (its entry's `**Action**` row reads `Running qa-fix`) legitimately has no terminal verdict. **A terminal verdict that predates a QA re-entry does not count** — the **Second precedence** under QA Cycle Count Reconstruction decides when (`qa_reentry`); while it applies, Step 5–6 is **not** complete (task.170). | `ls {story-directory}/story.*.qa.*.md` AND `ls {story-directory}/story.*.gate.*.yml` AND `gh pr view {PR} --comments --json comments \| grep -i "QA"` — gate alone is insufficient. Then the 5c check, which is a **read of the implementation report** performed by the resume detector, not a shell command: take the last `### QA Cycle` entry and read its `**PR Review**` row. |
@@ -503,10 +511,37 @@ For ✅ steps whose `Subagent summary ref` column points to a `.summaries/step-<
 | Step | Artifact to verify | Verification command |
 |------|-------------------|---------------------|
 | 1. create-branch | Branch exists in git | `git branch --list "feature/task.{id}.*"` returns the branch |
+| — | **Lock `open_pr: late`: Steps 4 to 6 are proven by § `openPr: late` below, not by the two PR rows.** | — |
 | 3. develop | All phases complete | Task file `Status:` field reads `Ready for Review` |
 | 4. create-pr | PR exists | `gh pr view {PR-number} --json state` returns open or merged |
 | 5–6. qa loop | **Both** `task.{id}.qa.{N}.*.md` **and** `task.{id}.gate.{N}.*.yml` exist **and** PR comment posted. **Conditional — the 5c check reads the implementation report, not the filesystem**: when the latest gate **reached 5c** — read mechanically from the same entry this check already opens: the highest `### QA Cycle {N}` entry's `**Action**` row reads `Proceeding to 5c` (5a writes it on every one of §5c's four accepting routes; do not re-derive the set from the gate's token or queue) — that entry's `**PR Review**` row must hold a **terminal verdict** — `APPROVE`, or `CONCERNS` whose review holds no open coverage finding (the sub-state table below; task.238). Any other value (`pending — 5c not yet run`, `REQUEST CHANGES`, `review failed`, `not reached`, blank, or a missing row) means 5c did not clear, and Step 5–6 is **not** complete. A mid-loop resume on a gate that routed to 5b (its entry's `**Action**` row reads `Running qa-fix`) legitimately has no terminal verdict. **A terminal verdict that predates a QA re-entry does not count** — the **Second precedence** under QA Cycle Count Reconstruction decides when (`qa_reentry`); while it applies, Step 5–6 is **not** complete (task.170). | `ls {task-directory}/task.*.qa.*.md` AND `ls {task-directory}/task.*.gate.*.yml` AND `gh pr view {PR} --comments --json comments \| grep -i "QA"` — gate alone is insufficient. Then the 5c check, which is a **read of the implementation report** performed by the resume detector, not a shell command: take the last `### QA Cycle` entry and read its `**PR Review**` row. |
 | 7. finalise | **All three**: `task.{id}.dod.{N}.*.md` exists **and** task `status:` reads `accepted` **and** finalise acceptance comment posted to PR | `ls {task-directory}/task.{id}.dod.*.md` AND `grep -iE "^status:\s*accepted" {task-file}` AND `gh pr view {PR} --comments --json comments \| grep -i "accepted"` |
+
+### `openPr: late` — what proves Steps 4 to 6
+
+A lock with `open_pr: late` (`pipeline.openPr: late`, task.394) runs Steps 4 to 6 with no PR, so the two
+table rows above that ask for one are replaced by these. **The lock's `open_pr` decides, never the
+configuration file**, so an edit made while the run was stopped does not switch its mode. A lock
+without the field is `early`.
+
+`develop-bug` records its loop differently: one `### Verify Cycle` entry per cycle, with a **Verdict**
+of PASS or FAIL, and no 5c. A PASS counts only once its `#### QA Verification` is in the bug report,
+because the readiness script reads the judged commit from it. Read the column for the lock's `skill`.
+
+| The run stopped | Evidence (`develop-task`, `develop-story`) | Evidence (`develop-bug`) | Resume at |
+| --- | --- | --- | --- |
+| before the Step 4 commit | no "openPr: late — Step 4 committed" line in the Decisions Log | the same | Step 4 |
+| committed, no PR | that line, and no `### QA Cycle` entry | that line, and no `### Verify Cycle` entry | Step 5 |
+| mid-loop | the last `### QA Cycle` entry holds no terminal 5c verdict (the rule of the 5–6 row) | there is a `### Verify Cycle` entry, and either the last one's **Verdict** is not PASS or the bug report's last `#### QA Verification` is not Closed with a **Verified head** | Step 5–6, by the ordinary cycle count |
+| loop passed, no PR | a terminal verdict, `pr_url` empty, and no PR for the branch, pushed or not | the last `### Verify Cycle` entry's **Verdict** is PASS, the bug report's last `#### QA Verification` is Closed with a **Verified head**, `pr_url` empty, and no PR for the branch | step 1 of the section that opens the PR (below): readiness runs again, whatever an earlier record says |
+| PR open, `pr_url` not yet written | a PR exists for the branch and the lock's `pr_url` is empty | the same | write `pr_url`, then that section from step 4's Post-PR Steps |
+
+The section that opens the PR is the QA loop's **After the loop: open the PR**; for `develop-bug` it is
+the verify loop's **When a verify passes**.
+
+Step 4 is proven by its commit, not by a PR. No per-cycle PR comment is expected, so the 5–6 row's
+"PR comment posted" does not apply: the loop's end is proven by the terminal verdict, and by the PR
+once it is open. From Step 7 on, the rows above apply unchanged.
 
 ### develop-bug Step 2b re-entry
 
@@ -953,7 +988,7 @@ git branch --list "$(grep 'Branch:' {implementation-report} | awk '{print $2}')"
 gh pr view "$(grep 'PR:' {implementation-report} | awk '{print $2}')" --json state 2>/dev/null
 ```
 
-If the branch or PR no longer matches, warn the user before proceeding: "Pipeline state has diverged — recorded branch/PR may differ from current state. Proceeding anyway."
+If the branch or PR no longer matches, warn the user before proceeding: "Pipeline state has diverged — recorded branch/PR may differ from current state. Proceeding anyway." With a lock `open_pr: late` and no `pr_url`, no PR is recorded and none is expected (§ `openPr: late`).
 
 ## Develop Loop — Stall Semantics and MAX_ITER Bound
 

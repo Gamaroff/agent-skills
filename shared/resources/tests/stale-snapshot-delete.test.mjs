@@ -118,6 +118,7 @@ function run(
     snapshotDir,
     snapshotRaw,
     noPrUrl,
+    lockFields,
   } = {},
 ) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "stale-snapshot-"));
@@ -141,6 +142,7 @@ function run(
           task_or_story_directory:
             snapshotDir !== undefined ? snapshotDir : docDir,
           ...(noPrUrl ? {} : { pr_url: "https://github.com/x/y/pull/1" }),
+          ...lockFields,
         }) + "\n",
   );
   const json = JSON.stringify({
@@ -201,6 +203,49 @@ for (const sh of SHELLS) {
     assert.match(r.stdout, /removed \(PR .* is MERGED; directory matches\)/);
     assert.match(r.stdout, /BLOCK_DONE/);
   });
+
+  // The exemption reads what outlives a restore and a second halt, never halt_reason (T394-C2-CR-4).
+  const lateBug = { skill: "develop-bug", open_pr: "late" };
+  for (const [name, lockFields] of [
+    ["ready-to-merge", { halt_step: 7, halt_reason: "ready-to-merge" }],
+    ["a later halt after a restore", { halt_step: 7, halt_reason: "dod-gaps" }],
+    ["a step-8 halt, step written as text", { halt_step: "8" }],
+    ["a restored lock with no halt_step", { current_step: 7 }],
+  ]) {
+    test(`W [${sh}] — a late bug run that still owes its close is kept: ${name}`, () => {
+      const r = run(sh, {
+        concern: "stale-snapshot: PR merged",
+        lockFields: { ...lateBug, ...lockFields },
+      });
+      assert.equal(r.status, 0, `stderr: ${r.stderr} stdout: ${r.stdout}`);
+      assert.equal(r.exists, true, "the pending bug close was deleted");
+      assert.match(
+        r.stdout,
+        /KEPT — its late bug run still has the bug to close/,
+      );
+    });
+  }
+
+  for (const [name, lockFields] of [
+    ["a late bug run halted before the close", { ...lateBug, halt_step: 5 }],
+    [
+      "an early bug run",
+      { skill: "develop-bug", open_pr: "early", halt_step: 7 },
+    ],
+    [
+      "a late task run",
+      { skill: "develop-task", open_pr: "late", halt_step: 7 },
+    ],
+  ]) {
+    test(`W2 [${sh}] — ${name} owes no close and is deleted`, () => {
+      const r = run(sh, {
+        concern: "stale-snapshot: PR merged",
+        lockFields,
+      });
+      assert.equal(r.status, 0, `stderr: ${r.stderr} stdout: ${r.stdout}`);
+      assert.equal(r.exists, false, "a finished run's snapshot was kept");
+    });
+  }
 
   test(`B [${sh}] — a delta with another concern is left in place`, () => {
     const r = run(sh, { concern: "modified after pause" });
