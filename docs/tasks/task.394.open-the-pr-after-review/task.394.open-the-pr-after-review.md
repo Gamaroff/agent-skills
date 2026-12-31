@@ -340,6 +340,7 @@ The gate 6 findings are fixed. Two medium findings are open, both in that fix: h
 | 2026-12-31 |         | QA gate CONCERNS (80/100) — 3 findings (1 medium, 2 low) | qa-task |
 | 2026-12-31 |         | QA findings fixed (3): a bug run's PASS counts only with its verification record; the halt and pause tests state what they measure | qa-fix |
 | 2026-12-31 |         | QA gate CONCERNS (80/100) — 2 findings (2 medium), gate 7 | qa-task |
+| 2026-12-31 |         | QA findings fixed (2): the pause test reaches its push decision; the bug-run mid-loop row needs a verify entry | qa-fix |
 <!-- change-log-end -->
 
 ---

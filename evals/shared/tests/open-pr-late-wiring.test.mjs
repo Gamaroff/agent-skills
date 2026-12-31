@@ -50,6 +50,8 @@ const haltBlock = blockBy(
 );
 const ontoBase = blockBy(readDoc(BUG_CLOSE), "Onto the merged base");
 const recordCarry = blockBy(readDoc(LOOP), "--record-carry");
+const GREEN_REPORT =
+  "shared/resources/tests/fixtures/report-lint/green/task.123.md";
 const BUG_LOOP =
   "skills/develop-bug/references/develop-bug-step-5-6-verify-loop.md";
 const bugRecordCarry = blockBy(readDoc(BUG_LOOP), "--record-carry");
@@ -258,7 +260,8 @@ for (const shell of SHELLS) {
     // A terminal HALT sends the branch out, which is its only copy until the PR opens; a pause does not.
     const sent = stop === "halt" ? 1 : 0;
     test(`[${shell}] openPr late: a ${stop} in the loop pushes ${sent} time(s), and the restored run is back at its loop step and still defers`, (t) => {
-      const p = pipeline(t, "  openPr: late\n");
+      // eager: a pause commit would push by setting, so only the late rule can hold it.
+      const p = pipeline(t, "  openPr: late\n  pushRecordCommits: eager\n");
       const { bin } = ghStub(p.dir, "exit 1");
       const sh = (script) => {
         const r = run(shell, script, { cwd: p.work, bin });
@@ -269,11 +272,8 @@ for (const shell of SHELLS) {
       const report = `${DIR}/task.1.implementation.1.x.md`;
       sh(step1(recordOpenPr));
       commitWork(p.work, 0);
-      write(
-        p.work,
-        report,
-        "# r\n\n## QA Iteration History\n\n### QA Cycle 1 — 2026-01-01\n",
-      );
+      // A report that passes report-lint: the pause hook commits no report that fails it.
+      write(p.work, report, readDoc(GREEN_REPORT));
       git(p.work, "add", "-A", DIR);
       git(p.work, "commit", "-q", "-m", "report");
       setLock(p.work, {
@@ -286,6 +286,11 @@ for (const shell of SHELLS) {
       if (stop === "pause") {
         sh(`bash ${refs}/develop-pipeline-on-precompact.sh </dev/null`);
         assert.equal(lock(p.work).paused.step, 5, "the pause was not recorded");
+        assert.match(
+          git(p.work, "log", "-1", "--format=%s"),
+          /pipeline paused at step 5/,
+          "the pause made no commit, so it never reached its push decision",
+        );
       } else {
         sh(
           bind(taskHalt, {
