@@ -4,7 +4,7 @@
 **Bug ID**: TASK-394-BUG-16
 **Severity**: HIGH
 **Priority**: P1
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-31
 
@@ -42,6 +42,7 @@ Say where the fix is staged, in the step that applies it, and hold the documente
 | --- | --- | --- | --- |
 | 2026-12-31 | New | qa-task | Found in QA cycle 4 |
 | 2026-12-31 | Ready for QA | qa-fix | Fixed in cycle 4: the carry block of "When a verify passes" stages the applied fixes |
+| 2026-12-31 | Closed | qa-task | Verified by task.394.qa.5.open-the-pr-after-review.md |
 
 ## Developer Fix Cycle
 

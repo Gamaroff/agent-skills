@@ -4,7 +4,7 @@
 **Bug ID**: TASK-394-BUG-17
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-31
 
@@ -42,6 +42,7 @@ Record HEAD and the porcelain status before the commands and compare after; answ
 | --- | --- | --- | --- |
 | 2026-12-31 | New | qa-task | Found in QA cycle 4 |
 | 2026-12-31 | Ready for QA | qa-fix | Fixed in cycle 4: new reason `command-changed-branch` |
+| 2026-12-31 | Closed | qa-task | Verified by task.394.qa.5.open-the-pr-after-review.md |
 
 ## Developer Fix Cycle
 

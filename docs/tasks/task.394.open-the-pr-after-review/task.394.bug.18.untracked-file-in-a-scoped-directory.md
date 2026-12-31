@@ -4,7 +4,7 @@
 **Bug ID**: TASK-394-BUG-18
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-31
 
@@ -42,6 +42,7 @@ Make the post-loop `/create-pr` call commit nothing, or report untracked files t
 | --- | --- | --- | --- |
 | 2026-12-31 | New | qa-task | Found in QA cycle 4 |
 | 2026-12-31 | Ready for QA | qa-fix | Fixed in cycle 4: `/create-pr` gets the work-item directory only |
+| 2026-12-31 | Closed | qa-task | Verified by task.394.qa.5.open-the-pr-after-review.md |
 
 ## Developer Fix Cycle
 

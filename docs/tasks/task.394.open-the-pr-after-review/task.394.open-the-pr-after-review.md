@@ -297,24 +297,24 @@ Problems with a named command are fixed in the project's configuration.
 
 ## QA Testing Results
 
-**QA Status**: FAIL
+**QA Status**: PASS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-31
-**Quality Score**: 90/100
-**Gate Decision**: FAIL
+**Quality Score**: 100/100
+**Gate Decision**: PASS
 
 ### QA Report
-- **Full Report**: [task.394.qa.4.open-the-pr-after-review.md](./task.394.qa.4.open-the-pr-after-review.md)
-- **Gate File**: [task.394.gate.4.open-the-pr-after-review.yml](./task.394.gate.4.open-the-pr-after-review.yml)
+- **Full Report**: [task.394.qa.5.open-the-pr-after-review.md](./task.394.qa.5.open-the-pr-after-review.md)
+- **Gate File**: [task.394.gate.5.open-the-pr-after-review.yml](./task.394.gate.5.open-the-pr-after-review.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 172
-- **Phases Verified**: 3/5
-- **Critical Issues**: 1
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+- **Tests Executed**: the readiness, late-wiring and push-policy test files
+- **Phases Verified**: 5/5
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-The cycle 3 findings are fixed. A bug run that applies a small fix on a passing verify has to verify again. A command that changes the branch, or an untracked file in a scoped directory, can put unreviewed content in a late PR.
+The cycle 4 findings are fixed. Two low findings are open: a bug-report fence edge case and one stale sentence in create-pr.
 
 ## Change Log
 
@@ -334,6 +334,7 @@ The cycle 3 findings are fixed. A bug run that applies a small fix on a passing 
 | 2026-12-31 |         | QA findings fixed (3): unreviewed work is now found by comparing trees with the reviewed commit, design decision by Lorien Gamaroff | qa-fix |
 | 2026-12-31 |         | QA gate FAIL (90/100) — 4 findings | qa-task |
 | 2026-12-31 |         | QA findings fixed (4): a command that changes the branch halts, create-pr gets the work-item directory only, the bug loop stages its applied fixes | qa-fix |
+| 2026-12-31 |         | QA gate PASS (100/100) — 2 low findings | qa-task |
 <!-- change-log-end -->
 
 ---

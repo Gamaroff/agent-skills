@@ -3,7 +3,7 @@
 **Task**: `task.394.open-the-pr-after-review.md`
 **Run Number**: 1
 **Started**: 2026-12-31 01:27
-**Status**: In Progress
+**Status**: Escalated
 **Report format**: 2
 
 ---
@@ -37,7 +37,7 @@ Implement task 394: a readiness step before a PR's first push, `pipeline.openPr:
 | 2. review-task             | ✅ Done    | `task.394.review.{N}.{name}.md` exists (or skip logged)               | review.1, READY 8/10, issue #1119 | — | 2026-12-31T03:54Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | 17/17; comment on #1119 | `.summaries/step-3-iteration-audit-1.json` | 2026-12-31T05:20Z |
 | 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #1120: https://github.com/Gamaroff/agent-skills/pull/1120 | — | 2026-12-31T05:21Z |
-| 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.394.qa.{N}.*.md`; `task.394.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
+| 5–6. qa-task / qa-fix loop | ⚠️ Needs Attention | `task.394.qa.{N}.*.md`; `task.394.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
 | 7. finalise                | ⏳ Pending | `task.394.dod.{N}.*.md`; task `status: accepted`                      |       | —                    |                 |
 | 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
 
@@ -113,6 +113,34 @@ _Problems encountered and how they were resolved or escalated._
 **Simpler alternative**: store nothing to clear. Take the reviewed commit from the last passing gate's `head:`, and compare trees: HEAD must equal that commit merged with the base (`git merge-tree --write-tree`), apart from the work item's records and the content the pipeline committed itself. One comparison covers commits, side merges, merge-commit edits and renames.
 **Recommended**: replace. Two fix cycles patched this mechanism and each left another route to an unreviewed PR.
 
+### QA Loop Limit Reached — 2026-12-31
+
+The pipeline ran 5 qa-task gates and 4 qa-fix cycles. The last gate reads PASS but holds two open low findings, and no fix cycle is left.
+
+**Final gate status**: PASS
+**HIGH findings per cycle**: 3, 2, 2, 1, 0 — falling
+**Remaining issues** (from final gate file):
+- T394-C5-CR-1, low, `shared/resources/pr-readiness.sh`: one unclosed code fence in a bug report turns the fence filter off for the whole file.
+- T394-C5-CR-2, low, `skills/create-pr/SKILL.md`: the `--scope` paragraph still says the orchestrators pass changed code paths.
+
+**What was attempted per cycle**:
+- Cycle 1: 8 findings fixed
+- Cycle 2: 7 findings and the post-merge close sequence fixed
+- Cycle 3: 3 findings fixed; the unreviewed-work check replaced by a tree comparison
+- Cycle 4: 4 findings fixed
+- Cycle 5: gate only
+
+**Likely root cause**: none. The findings fell each cycle; the two left are small and new.
+
+**Third-strike files**: none
+
+**Owner decisions pending**: none (`classifyOwnerOnly`: has-dev-entry; `repeat-subject.mjs --severity high`: no subject)
+
+**Recommended next steps**:
+1. Accept the residual: waive the two low findings, then `/review-pr` and `/finalise`.
+2. Or grant one more cycle to fix both.
+3. Or fix both by hand and re-run QA.
+
 ---
 
 ## QA Iteration History
@@ -170,7 +198,43 @@ _Track each QA review/fix cycle._
 - Approved option: every clause built. `develop-bug` writes no gate, so it reads `**Verified head**` from the bug report (my reading of the option). Addition: a conflicted file always counts.
 - Found in the adversarial pass and fixed: `merge-tree` stderr mixed into its output; content noted against an earlier review still allowed (`reviewed_blobs_at`).
 - 11 mutations of the new script each turned a test red. CR-4 (low, advisory) not changed.
-- `ci:fast` green on the LAN server: 10,358 tests, 0 failures, 3 skipped.
+- `ci:fast` green on the LAN server: 10,358 tests, 0 failures, 3 skipped. `lint:shell` and `eval:all` green.
+
+**Fixes Applied**: one tree comparison with the reviewed commit replaces the stored `reviewed_head` and the commit walk
+**Commit**: `ea8ed0a0c` (pushed; PR and issue comments posted)
+**PR state after push**: OPEN, mergeable (read inline with `gh pr view`; no poller subagent)
+
+### QA Cycle 4 — 2026-12-31
+**Gate Result**: FAIL
+**Issues Found**: 4 — a fix applied on a passing verify is left unstaged; a command that changes the branch still gives ready; an untracked file in a scoped directory reaches the PR; a `#` line inside a fence cuts the verification block
+**HIGH findings**: 1
+**MEDIUM findings**: 2
+**Traceability**: skipped (not re-run — cycle 4)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 4 of 5)
+
+#### qa-fix (5b)
+
+- All 4 gate 4 findings fixed (bugs 16, 17, 18 Ready for QA): `command-changed-branch`; `/create-pr` gets the work-item directory only; the bug carry block stages the applied fixes; fenced text in a bug report is ignored.
+- Narrowing residue: `shared/resources/pr-readiness.sh` (repeat subject). Move: patch — separate defects; the command check is one test of the end state.
+- Found in the adversarial pass and fixed: a first regex for fences could hide a later `Reopened` verification; replaced by a line tracker that keeps the text when a fence never closes.
+- Mutations each turned a test red. One (inline backticks) first stayed green; its test case was corrected.
+- `ci:fast` green on the LAN server: 10,368 tests, 0 failures, 3 skipped (the first run failed on Prettier formatting). `lint:shell` and `eval:all` green.
+- Not edited: the implementation-plan item that says `/create-pr` gets the commit step's scopes (outside what a fix cycle may edit).
+
+**Fixes Applied**: the readiness step checks the branch after its commands; `/create-pr` commits no code; the bug loop stages its applied fixes
+**Commit**: `7413bf0c9` (pushed; PR and issue comments posted)
+
+### QA Cycle 5 — 2026-12-31
+**Gate Result**: PASS
+**Issues Found**: 2 low — an unclosed fence in a bug report turns the fence filter off; one stale sentence in `create-pr`
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (not re-run — cycle 5)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Escalating — loop limit reached
 
 ---
 
