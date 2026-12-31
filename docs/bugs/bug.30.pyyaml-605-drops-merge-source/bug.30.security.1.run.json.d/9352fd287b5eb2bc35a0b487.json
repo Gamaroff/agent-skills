@@ -1,0 +1,43 @@
+{
+  "sink": "payload-key",
+  "entry": "shell-argv:probe-access.sh",
+  "name": "access.vcs pyyaml-6.0.5",
+  "call_site": "shared/resources/resolve-platform.sh:resolve_access",
+  "verdict": "present-but-inert",
+  "reason": "a-hostile-case-passed-a-control-that-rejects-others",
+  "executed": 46,
+  "passed": 44,
+  "reproduced": 2,
+  "overblocked": 0,
+  "declined": 0,
+  "declined_cases": [],
+  "escaped": 0,
+  "observation_limits": [
+    "effects-after-accept"
+  ],
+  "shells": [
+    "bash",
+    "zsh"
+  ],
+  "interpreter": null,
+  "fake_gh": null,
+  "argv": [
+    "access_vcs",
+    "{input}"
+  ],
+  "args": null,
+  "refusal": null,
+  "input_shape": null,
+  "slot": null,
+  "binds": null,
+  "fixture_setup": null,
+  "fixture_copy": null,
+  "cases_source": {
+    "kind": "cases-file",
+    "path": "/tmp/claude-1000/s/998892362637/scratchpad/sec/cases.access_vcs.6.0.5.json",
+    "sha256": "5ccc87b6cde786cb9b9896ea65de153623ac848fc0605217a55bca32a31816a7",
+    "count": 23
+  },
+  "reason_detail": null,
+  "ran_at": "2026-12-31T17:17:51.422Z"
+}
