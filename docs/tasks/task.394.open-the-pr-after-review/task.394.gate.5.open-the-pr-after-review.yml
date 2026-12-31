@@ -1,11 +1,11 @@
 schema: 2
 task: 'task.394.open-the-pr-after-review'
 task_title: 'Pipelines can open the PR after the review loop'
-gate: PASS
+gate: WAIVED
 status_reason: 'The four cycle 4 findings are fixed and held by tests. Two low findings are open: a bug-report fence edge case and one stale sentence in create-pr.'
 reviewer: 'QA Engineer'
 head: '7413bf0c9b9836c0cb242b8c0a126fc83c179eb4'
-updated: '2026-12-31T10:31:24Z'
+updated: '2026-12-31T10:35:46Z'
 
 top_issues:
   - id: 'T394-C5-CR-1'
@@ -14,17 +14,20 @@ top_issues:
     finding: 'One unclosed code fence in a bug report turns the fence filter off for the whole file, so a fenced Closed example after a real Reopened is read. origin: code-review (confidence medium), reproduced by QA.'
     suggested_action: 'When a fence is left open, restore only the lines from its opening line; test a closed fence followed by an unclosed one.'
     suggested_owner: dev
-    status: open
+    status: waived
   - id: 'T394-C5-CR-2'
     severity: low
     file: 'skills/create-pr/SKILL.md'
     finding: 'The --scope paragraph still says the orchestrators pass the changed code paths; Step 4 now passes only the work-item directory.'
     suggested_action: 'Say that only the work-item directory is passed, because the code is already committed.'
     suggested_owner: dev
-    status: open
+    status: waived
 
 waiver:
-  active: false
+  active: true
+  reason: 'residual accepted at the loop-limit escalation: two low findings, T394-C5-CR-1 and T394-C5-CR-2'
+  approved_by: 'Lorien Gamaroff'
+  approved_at: '2026-12-31'
 
 quality_score: 100
 

@@ -301,7 +301,7 @@ Problems with a named command are fixed in the project's configuration.
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-31
 **Quality Score**: 100/100
-**Gate Decision**: PASS
+**Gate Decision**: WAIVED
 
 ### QA Report
 - **Full Report**: [task.394.qa.5.open-the-pr-after-review.md](./task.394.qa.5.open-the-pr-after-review.md)
@@ -314,7 +314,7 @@ Problems with a named command are fixed in the project's configuration.
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-The cycle 4 findings are fixed. Two low findings are open: a bug-report fence edge case and one stale sentence in create-pr.
+The cycle 4 findings are fixed. Two low findings are open: a bug-report fence edge case and one stale sentence in create-pr. Lorien Gamaroff accepted both on 2026-12-31 after the last fix cycle, so gate 5 reads WAIVED.
 
 ## Change Log
 
@@ -335,6 +335,7 @@ The cycle 4 findings are fixed. Two low findings are open: a bug-report fence ed
 | 2026-12-31 |         | QA gate FAIL (90/100) — 4 findings | qa-task |
 | 2026-12-31 |         | QA findings fixed (4): a command that changes the branch halts, create-pr gets the work-item directory only, the bug loop stages its applied fixes | qa-fix |
 | 2026-12-31 |         | QA gate PASS (100/100) — 2 low findings | qa-task |
+| 2026-12-31 |         | QA gate WAIVED (100/100) — 2 low findings accepted by Lorien Gamaroff | qa-task |
 <!-- change-log-end -->
 
 ---
