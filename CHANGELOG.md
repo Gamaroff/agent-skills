@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+## [v0.76.2] - 2026-12-31
+
 ### Fixed
 
 - **An alias used as a mapping key is now refused in `skills-config.yaml` (bug 31).** On PyYAML 6.0.4
