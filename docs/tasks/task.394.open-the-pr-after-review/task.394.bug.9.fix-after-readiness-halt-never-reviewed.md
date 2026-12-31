@@ -4,7 +4,7 @@
 **Bug ID**: TASK-394-BUG-9
 **Severity**: HIGH
 **Priority**: P1
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-31
 
@@ -42,6 +42,7 @@ When code commits that are not merges or pipeline records follow `reviewed_head`
 | 2026-12-31 | Ready for QA | qa-fix | Fixed in cycle 2 |
 | 2026-12-31 | Reopened | qa-task | Not fixed for merges, see bug 14; task.394.qa.3.open-the-pr-after-review.md |
 | 2026-12-31 | Ready for QA | qa-fix | Fixed in cycle 3 |
+| 2026-12-31 | Closed | qa-task | Verified by task.394.qa.4.open-the-pr-after-review.md |
 
 ## Developer Fix Cycle 2
 

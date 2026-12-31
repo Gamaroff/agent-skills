@@ -32,8 +32,9 @@
 #
 # Order: refuse a dirty tree; fetch the base and merge it (unless pipeline.refreshBase is false); compare
 # with the reviewed commit; run pipeline.prepareCommand (regenerate generated files); run
-# pipeline.affectedTestCommand. The first step that fails ends the run. The caller commits its own work
-# BEFORE calling: the script never commits anything but the base merge, and never pushes.
+# pipeline.affectedTestCommand; refuse if a command moved HEAD or left a tracked file modified. The first
+# step that fails ends the run. The caller commits its own work BEFORE calling: the script never commits
+# anything but the base merge, and never pushes.
 #
 # One JSON line on stdout. The commands' own output goes to stderr. Exit 0 for `ready`, `recorded` and
 # `already` only, 1 for every other reason, 2 for a usage error.
@@ -48,6 +49,7 @@
 #   prepare-failed         prepareCommand exited non-zero
 #   prepare-changed-files  prepareCommand changed files (`paths`); commit them, then run again
 #   tests-failed           affectedTestCommand exited non-zero
+#   command-changed-branch a command committed, or left a tracked file modified (`paths`)
 #   config-invalid         skills-config.yaml at HEAD could not be read
 #   recorded, already      --record-carry: the staged fixes are noted, or were noted before
 #   no-late-lock           --record-carry: no lock of an `openPr: late` run
@@ -155,9 +157,25 @@ reviewed_commit() {
       const [dir, id] = process.argv.slice(1);
       const fail = (why) => { process.stdout.write(why); process.exit(1); };
       if (!dir || !id) fail("the lock names no bug directory or id");
+      // What a code fence holds (TAP output in the Notes) is neither a heading nor a record. A fence
+      // that never closes hides nothing, so a later verification is still read.
+      const unfenced = (text) => {
+        let open = "";
+        const kept = text.split("\n").filter((line) => {
+          const m = line.match(/^ {0,3}(`{3,}|~{3,})([^\n]*)$/);
+          if (!open) {
+            if (!m || (m[1][0] === "`" && m[2].includes("`"))) return true;
+            open = m[1];
+          } else if (m && m[1].startsWith(open) && !m[2].trim()) {
+            open = "";
+          }
+          return false;
+        });
+        return open ? text : kept.join("\n");
+      };
       const decided = fs.readdirSync(dir)
         .filter((n) => n.startsWith(id + ".") && n.endsWith(".md") && !n.includes(".implementation."))
-        .map((n) => fs.readFileSync(path.join(dir, n), "utf8")
+        .map((n) => unfenced(fs.readFileSync(path.join(dir, n), "utf8"))
           .split(/^(?=#{1,4} )/m)
           .filter((b) => b.startsWith("#### QA Verification") && /^\*\*Decision\*\*:/m.test(b)))
         .filter((blocks) => blocks.length);
@@ -332,6 +350,9 @@ if [ -n "$REVIEWED" ]; then
   [ -z "$PATHS" ] || finish unreviewed-commits
 fi
 
+# The commit the commands run on, and the one the PR must still hold when they are done.
+CHECKED=$(git rev-parse HEAD)
+
 PREPARE_CMD=$(config prepareCommand)
 TEST_CMD=$(config affectedTestCommand)
 [ -n "$PREPARE_CMD" ] || PREPARE_STATE=not-configured
@@ -358,5 +379,9 @@ if [ -n "$TEST_CMD" ]; then
   TEST_STATE=ran
   [ "$TEST_EXIT" -eq 0 ] || finish tests-failed
 fi
+
+# A command that commits, or a test that rewrites a tracked file, leaves a branch nothing checked.
+PATHS=$({ changed "$CHECKED" HEAD; status --untracked-files=no | cut -c4-; } | sort -u)
+[ "$(git rev-parse HEAD)" = "$CHECKED" ] && [ -z "$PATHS" ] || finish command-changed-branch
 
 finish ready

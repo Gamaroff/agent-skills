@@ -521,7 +521,8 @@ What changes under `late`:
 
 Before any PR opens, `early` included, the **readiness step**
 ([`pr-readiness.sh`](../../shared/resources/pr-readiness.sh)) merges the latest base
-(`refreshBase`), runs `prepareCommand`, then runs `affectedTestCommand`. Under `late` it also compares
+(`refreshBase`), runs `prepareCommand`, then runs `affectedTestCommand`. A command that commits, or
+leaves a tracked file modified, stops the PR too (`command-changed-branch`). Under `late` it also compares
 the branch with the commit the review judged, merged with the base: any other difference (a later
 commit, a merge of another branch, an edit inside a merge) sends the run back to review, apart from
 the work item's own records and the content the pipeline commits for you (carried doc fixes,

@@ -49,6 +49,8 @@ const recordCarry = blockBy(readDoc(LOOP), "--record-carry");
 const BUG_LOOP =
   "skills/develop-bug/references/develop-bug-step-5-6-verify-loop.md";
 const bugRecordCarry = blockBy(readDoc(BUG_LOOP), "--record-carry");
+const bugRecordCarryOf = (paths) =>
+  bind(bugRecordCarry, { "{applied-paths}": paths });
 // The PASS record the verify loop writes, as its document shows it.
 const bugPassRecord = readDoc(BUG_LOOP).match(
   /```markdown\n(#### QA Verification[\s\S]*?)```/,
@@ -425,7 +427,7 @@ for (const shell of SHELLS) {
   };
   for (const [who, pass, record] of [
     ["story/task", passGate, loopBlock(recordCarry)],
-    ["bug", passBugRecord, bugRecordCarry],
+    ["bug", passBugRecord, bugRecordCarryOf("")],
   ]) {
     test(`[${shell}] the ${who} carry block clears what it staged, and nothing committed after (T394-C2-CR-2)`, (t) => {
       const p = pipeline(t, "  openPr: late\n");
@@ -451,7 +453,58 @@ for (const shell of SHELLS) {
       assert.match(r.stdout, /src\/change-9\.js/);
     });
   }
+
+  // The verify loop applies its non-blocking findings and stages nothing itself: its close block does.
+  test(`[${shell}] a non-blocking fix applied on a passing bug verify needs no second verify (T394-C4-CR-1)`, (t) => {
+    const p = pipeline(t, "  openPr: late\n");
+    ok(shell, step1(recordOpenPr), p.work);
+    commitWork(p.work, 0);
+    passBugRecord(p.work);
+    write(p.work, "src/change-0.js", "module.exports = 'tidied';\n");
+    ok(shell, bugRecordCarryOf("src/change-0.js"), p.work);
+    git(p.work, "commit", "-q", "-m", "close");
+    const r = run(
+      shell,
+      bind(readiness, { [SKILL_PH]: "develop-bug", "{Q2_answer}": "develop" }),
+      { cwd: p.work },
+    );
+    assert.equal(r.status, 0, r.stdout);
+    assert.match(r.stdout, /"reason":"ready"/);
+  });
+
+  test(`[${shell}] the bug carry block halts on an unfilled path list`, (t) => {
+    const p = pipeline(t, "  openPr: late\n");
+    ok(shell, step1(recordOpenPr), p.work);
+    passBugRecord(p.work);
+    const r = run(shell, bugRecordCarry, { cwd: p.work });
+    assert.equal(r.status, 1, r.stdout);
+    assert.match(r.stdout, /HALT: the carried fixes were not recorded/);
+  });
 }
+
+// `/create-pr` hands its scopes to `/commit-changes`, which stages `git add -- <scopes>`. After the
+// readiness step a code directory among them would commit a file nothing checked.
+test("no /create-pr invocation of Step 4 stages an untracked code file (T394-C4-CR-3)", (t) => {
+  const calls = readDoc(STEP4)
+    .split("\n")
+    .filter((line) => line.startsWith("/create-pr --base "));
+  assert.equal(calls.length, 2, "the story and the task invocation");
+  for (const call of calls) {
+    const scopes = [...call.matchAll(/--scope (\S+)/g)].map((m) =>
+      m[1].replace("{work-item-dir}", DIR).replace(/\{code-dir-\d+\}/, "src"),
+    );
+    assert.ok(scopes.length > 0, "no scope at all stages the whole tree");
+    const p = pipeline(t);
+    commitWork(p.work, 0);
+    write(p.work, `${DIR}/task.1.implementation.1.x.md`, "report\n");
+    write(p.work, "src/unchecked.js", "module.exports = 0;\n");
+    git(p.work, "add", "--", ...scopes);
+    const staged = git(p.work, "diff", "--cached", "--name-only")
+      .split("\n")
+      .filter(Boolean);
+    assert.deepEqual(staged, [`${DIR}/task.1.implementation.1.x.md`], call);
+  }
+});
 
 test("the parser refuses a command whose quotes hold an escape (T394-C2-CR-8)", () => {
   const block = (v) => `pipeline:\n  prepareCommand: ${v}\n`;

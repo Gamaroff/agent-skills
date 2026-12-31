@@ -4,7 +4,7 @@
 **Bug ID**: TASK-394-BUG-15
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-31
 
@@ -40,6 +40,7 @@ Add `--no-renames` to the overlap diffs and a rename case to `pr-readiness.test.
 | --- | --- | --- | --- |
 | 2026-12-31 | New | qa-task | Found in QA cycle 3 |
 | 2026-12-31 | Ready for QA | qa-fix | Fixed in cycle 3 |
+| 2026-12-31 | Closed | qa-task | Verified by task.394.qa.4.open-the-pr-after-review.md |
 
 ## Developer Fix Cycle
 

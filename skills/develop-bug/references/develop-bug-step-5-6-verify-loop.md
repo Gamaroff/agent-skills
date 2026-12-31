@@ -32,16 +32,17 @@ A PR exists from Step 4, so `/qa-fix` (which requires an active PR) applies clea
 
 - 5a reads no CI, and records `CI: not read, no PR yet` — never a green. `/review-code` diffs `origin/{Q3_answer}...HEAD`.
 - 5b passes `/qa-fix` the arguments `pr=none base={Q3_answer}`, and its fix summary goes into the Verify Cycle entry.
-- A cycle commits and pushes nothing (`push-policy.sh --site qa-cycle` answers `defer`).
+- A fix cycle commits and does not push (`push-policy.sh --site qa-cycle` answers `defer`).
 - The `in-review` stage and the `ready-for-merge` stage are not fired here; both fire when the PR opens.
 
 **When a verify passes**, open the PR before Step 7. The lock stays at step 5 until it is open. In order:
 
-1. Note the staged fixes the verify carried, if any, then commit what is left with `/commit-changes --scope {bug-directory}` (the implementation report included). The readiness script reads the commit the verify judged from the bug report's `**Verified head**`, and compares the branch with that commit merged with the base: anything else was never reviewed. Nothing about it is stored or cleared.
+1. Stage the non-blocking fixes this PASS applied and note them, then commit what is left with `/commit-changes --scope {bug-directory}` (the implementation report included). The readiness script reads the commit the verify judged from the bug report's `**Verified head**`, and compares the branch with that commit merged with the base: anything else was never reviewed, unless this block noted it. Nothing about it is stored or cleared.
 
    ```bash
-   # The fixes the verify carried, still staged (task.394).
-   bash .agents/skills/develop-bug/references/pr-readiness.sh --record-carry \
+   # {applied-paths}: every file a non-blocking fix edited on this PASS; nothing when none did (task.394).
+   git add -- {applied-paths} \
+     && bash .agents/skills/develop-bug/references/pr-readiness.sh --record-carry \
      || { echo "HALT: the carried fixes were not recorded"; exit 1; }
    ```
 2. Run the [Readiness Step](develop-pipeline-step-4-create-pr.md#readiness-step), with its table and its rule: any `reason` but `ready` stops the PR from opening.
@@ -82,7 +83,7 @@ Run the bug-appropriate verification signals, in order. **All must pass** for a 
 
    **A blocking finding with an unverified anchor still blocks, and is carried as unverified.** `/review-code` checks every finding's `file_line` against the tree it reviewed and records the verdict as `anchor_check` (its Step 2b). When a blocking finding's `anchor_check` is `no-such-file`, `out-of-range`, `text-mismatch` or `unparseable`, the bug is still a bug — the predicate above does not read `anchor_check` — but its location is a claim no one confirmed: write it as `(location unverified: {file_line})` in the Re-Investigation note and in the `/qa-fix` input, the same wording `/qa-task` uses for `top_issues[]`, so the fixer is never sent to a line as though it were verified (task.195).
 
-   **Non-blocking findings on a PASS cycle** (a `bug` with `confidence: medium`/`low`, or any `cleanup`) **are applied before Step 7 in the same cycle, not carried into the fix record as open.** Apply them, re-run signals 1 and 2 on the touched suites, and record them in the cycle entry as `Applied non-blocking: N` — the merge gate is the backstop. Skipping them because "the cycle already passed" ships a known defect with a green verify record; deferring them to a new cycle spends a full verify round on cosmetics. A finding the fixer judges *wrong* is declined in the cycle entry with a sentence, never silently dropped.
+   **Non-blocking findings on a PASS cycle** (a `bug` with `confidence: medium`/`low`, or any `cleanup`) **are applied before Step 7 in the same cycle, not carried into the fix record as open.** Apply them, re-run signals 1 and 2 on the touched suites (under `openPr: late` they stay uncommitted until **When a verify passes** step 1 stages them), and record them in the cycle entry as `Applied non-blocking: N` — the merge gate is the backstop. Skipping them because "the cycle already passed" ships a known defect with a green verify record; deferring them to a new cycle spends a full verify round on cosmetics. A finding the fixer judges *wrong* is declined in the cycle entry with a sentence, never silently dropped.
 
 > Standard vs lite: in lite mode (`Minor`/`Trivial` + `Low`/`Medium` only — see Phase 0c), run signals 1 + 2 and skip signal 3. `Blocker`/`Critical`/`Major` bugs always run all three.
 

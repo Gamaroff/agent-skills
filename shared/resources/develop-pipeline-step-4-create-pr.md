@@ -63,7 +63,7 @@ mkdir -p .claude/state
 printf '%s\n' "${SCOPE_PATHS[@]}" > .claude/state/step4-scope-paths.txt
 ```
 
-Log the final `SCOPE_PATHS` array in the Decisions Log before proceeding. `.claude/state/step4-scope-paths.txt` is its one copy on disk, and the Pre-flight Guard, the `/create-pr` invocation and the leak check all read it.
+Log the final `SCOPE_PATHS` array in the Decisions Log before proceeding. `.claude/state/step4-scope-paths.txt` is its one copy on disk, and the Pre-flight Guard, the Commit step and the leak check all read it.
 
 > **What this scope can and cannot tell apart.** It includes every tracked modification in the
 > checkout, because an uncommitted edit carries no record of which session made it. So in a
@@ -269,6 +269,7 @@ cat .claude/state/pr-readiness.json
 | `base-conflict` | HALT. The merge was aborted and the tree is as it was; name the conflicting `paths` |
 | `base-unreadable`, `config-invalid` | HALT with `detail` |
 | `prepare-failed`, `tests-failed` | HALT with the failing command and its exit code (`prepare` / `test` in the record) |
+| `command-changed-branch` | HALT: `prepareCommand` or `affectedTestCommand` committed, or left the tracked `paths` modified, so the PR would not be what was checked |
 
 **Any reason but `ready` stops here: `/create-pr` is not invoked.** Run **Restore Held Files** before
 halting. Either way, record in the Decisions Log each command and its exit code, the `reason`, and
@@ -278,7 +279,7 @@ halting. Either way, record in the Decisions Log each command and its exit code,
 
 ## Invoke /create-pr
 
-Invoke the `/create-pr` skill passing `--base {Q2_answer}`, the same `--scope` flags as the Commit step, and conditionally `--issue`. The work is already committed, so it pushes and opens the PR. Branch on tracker platform for the `--issue` flag:
+Invoke the `/create-pr` skill passing `--base {Q2_answer}`, `--scope {work-item-dir}`, and conditionally `--issue`. The work is already committed, so it pushes and opens the PR. **Pass no code directory as a scope**: a file still uncommitted in one was in no commit the run checked (under `openPr: late`, in none the review saw), and `/create-pr` would commit it. Branch on tracker platform for the `--issue` flag:
 
 - **GitHub** (`TRACKER=github`): also pass `--issue {TRACKER_ISSUE}` — `create-pr` will add `Closes #N` to the PR body and comment on the GitHub issue.
 - **Jira** (`TRACKER=jira`): omit `--issue` — `create-pr` handles Bitbucket PR creation natively; Bitbucket Issues are not enabled for this project, so passing `--issue` would cause a failed comment attempt.
@@ -296,13 +297,13 @@ This pre-supplies the target branch via create-pr's Step 0, skipping the interac
 #### develop-story invocation
 
 ```
-/create-pr --base {Q2_answer} --issue {TRACKER_ISSUE} --scope {work-item-dir} --scope {code-dir-1} ...
+/create-pr --base {Q2_answer} --issue {TRACKER_ISSUE} --scope {work-item-dir}
 ```
 
 #### develop-task invocation
 
 ```
-/create-pr --base {Q2_answer} --issue {TRACKER_ISSUE} --scope {work-item-dir} --scope {code-dir-1} ...
+/create-pr --base {Q2_answer} --issue {TRACKER_ISSUE} --scope {work-item-dir}
 ```
 
 (Omit `--issue` when `TRACKER=jira` per the rule above.)

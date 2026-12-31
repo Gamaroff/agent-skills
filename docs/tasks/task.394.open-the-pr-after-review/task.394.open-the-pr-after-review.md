@@ -300,21 +300,21 @@ Problems with a named command are fixed in the project's configuration.
 **QA Status**: FAIL
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-31
-**Quality Score**: 80/100
+**Quality Score**: 90/100
 **Gate Decision**: FAIL
 
 ### QA Report
-- **Full Report**: [task.394.qa.3.open-the-pr-after-review.md](./task.394.qa.3.open-the-pr-after-review.md)
-- **Gate File**: [task.394.gate.3.open-the-pr-after-review.yml](./task.394.gate.3.open-the-pr-after-review.yml)
+- **Full Report**: [task.394.qa.4.open-the-pr-after-review.md](./task.394.qa.4.open-the-pr-after-review.md)
+- **Gate File**: [task.394.gate.4.open-the-pr-after-review.yml](./task.394.gate.4.open-the-pr-after-review.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 305
-- **Phases Verified**: 4/5
-- **Critical Issues**: 2
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: FAIL, Maintainability: PASS
+- **Tests Executed**: 172
+- **Phases Verified**: 3/5
+- **Critical Issues**: 1
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
-The cycle 2 findings are fixed, one of them only for plain commits. A merge made after the review passes readiness, and a resume during the extra review cycle opens the PR. One medium: a base rename hides an overlap.
+The cycle 3 findings are fixed. A bug run that applies a small fix on a passing verify has to verify again. A command that changes the branch, or an untracked file in a scoped directory, can put unreviewed content in a late PR.
 
 ## Change Log
 
@@ -332,6 +332,8 @@ The cycle 2 findings are fixed, one of them only for plain commits. A merge made
 | 2026-12-31 |         | QA findings fixed (7 and the post-merge close sequence): unreviewed commits, resume rows, close halts | qa-fix |
 | 2026-12-31 |         | QA gate FAIL (80/100) — 3 findings | qa-task |
 | 2026-12-31 |         | QA findings fixed (3): unreviewed work is now found by comparing trees with the reviewed commit, design decision by Lorien Gamaroff | qa-fix |
+| 2026-12-31 |         | QA gate FAIL (90/100) — 4 findings | qa-task |
+| 2026-12-31 |         | QA findings fixed (4): a command that changes the branch halts, create-pr gets the work-item directory only, the bug loop stages its applied fixes | qa-fix |
 <!-- change-log-end -->
 
 ---

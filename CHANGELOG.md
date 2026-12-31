@@ -10,7 +10,9 @@ All notable changes to this project will be documented in this file. Format foll
   review loop on the local branch, then pushes once and opens the PR, so one change costs one CI run.
   `early` stays the default. Under either, a readiness step now runs before a PR opens: it merges the
   latest base (`pipeline.refreshBase`), runs `pipeline.prepareCommand` and then
-  `pipeline.affectedTestCommand`, and stops the PR on any failure. Under `late` it also compares the
+  `pipeline.affectedTestCommand`, and stops the PR on any failure, or when a command commits or leaves
+  a tracked file modified. `/create-pr` then gets only the work-item directory as its scope, so it
+  commits no file the step did not check. Under `late` it also compares the
   branch with the commit the review judged, merged with the base: anything else (a later commit, a
   merge of another branch, an edit inside a merge) sends the run back to the review. `/review-pr` takes
   `--range <base>...<head> --work-item <path>` for a change with no PR, and `/qa-task`, `/qa-story`

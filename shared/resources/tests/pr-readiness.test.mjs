@@ -229,6 +229,41 @@ test("a failing prepare command ends the run before the tests", (t) => {
   assert.equal(r.json.test, "not-run");
 });
 
+test("a command that commits or rewrites a tracked file is not ready (T394-C4-CR-2)", (t) => {
+  for (const [key, command, paths] of [
+    ["affectedTestCommand", "echo two > mine.txt", ["mine.txt"]],
+    [
+      "affectedTestCommand",
+      "echo two > mine.txt && git commit -qam from-the-test",
+      ["mine.txt"],
+    ],
+    [
+      "prepareCommand",
+      "echo two > mine.txt && git commit -qam from-prepare",
+      ["mine.txt"],
+    ],
+    // HEAD moves and no file differs: still not the commit that was checked.
+    ["affectedTestCommand", "git commit -q --allow-empty -m empty", []],
+  ]) {
+    const { wt } = fixture(t, { pipeline: `  ${key}: ${command}\n` });
+    const r = ready(wt);
+    assert.equal(
+      r.json.reason,
+      "command-changed-branch",
+      `${command} ${r.err}`,
+    );
+    assert.equal(r.code, 1);
+    assert.deepEqual(r.json.paths, paths, command);
+  }
+});
+
+test("a command that only writes an untracked file is still ready", (t) => {
+  const { wt } = fixture(t, {
+    pipeline: "  affectedTestCommand: echo report > coverage.txt\n",
+  });
+  assert.equal(ready(wt).json.reason, "ready");
+});
+
 test("a prepare command that changes files stops, names them and commits nothing", (t) => {
   const { wt } = fixture(t, {
     pipeline:
@@ -603,6 +638,51 @@ test("a bug run takes the reviewed commit from the passing QA Verification", (t)
   assert.equal(ready(wt).json.reason, "ready");
   commit(wt, "src/a.js", "1\n");
   unreviewed(wt, ["src/a.js"]);
+});
+
+test("a heading inside a fence in the Notes does not cut the verification (T394-C4-CR-4)", (t) => {
+  const notes = (fence) =>
+    `**Notes**:\n\n${fence}\n# tests 12\n#### QA Verification\n**Decision**: Reopened\n${fence}\n\n`;
+  for (const fence of ["```", "~~~", "````"]) {
+    const wt = verified(t, (sha) => ({
+      "bug.5.x.md": verification("Closed", sha).replace(
+        "**Decision**",
+        `${notes(fence)}**Decision**`,
+      ),
+    }));
+    const r = ready(wt);
+    assert.equal(r.json.reason, "ready", `${fence} ${r.json.detail} ${r.err}`);
+  }
+});
+
+test("a fenced pass record in a bug report is not a verification", (t) => {
+  const wt = verified(t, (sha) => ({
+    "bug.5.x.md":
+      verification("Reopened") +
+      "````markdown\n```\n" +
+      verification("Closed", sha) +
+      "````\n",
+  }));
+  const r = ready(wt);
+  assert.equal(r.json.reason, "no-passing-review", r.err);
+  assert.match(r.json.detail, /not a pass/);
+});
+
+test("a later failure is read past anything that only looks like a fence", (t) => {
+  for (const [before, after] of [
+    ["```a``` is inline code\n\n", "````\n```\n````\n"],
+    ["```\nnever closed\n\n", "```\nlater\n```\n"],
+    ["````\n```\n````\n\n", "```\nlater\n```\n"],
+    ["```bash\n```bash\n```\n\n", "```\nlater\n```\n"],
+  ]) {
+    const wt = verified(t, (sha) => ({
+      "bug.5.x.md":
+        verification("Closed", sha) + before + verification("Reopened") + after,
+    }));
+    const r = ready(wt);
+    assert.equal(r.json.reason, "no-passing-review", `${before} ${r.err}`);
+    assert.match(r.json.detail, /not a pass/);
+  }
 });
 
 test("a bug run with no passing verification that names a commit is not ready", (t) => {
