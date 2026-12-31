@@ -297,24 +297,24 @@ Problems with a named command are fixed in the project's configuration.
 
 ## QA Testing Results
 
-**QA Status**: CONCERNS
+**QA Status**: PASS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-31
-**Quality Score**: 80/100
-**Gate Decision**: CONCERNS
+**Quality Score**: 100/100
+**Gate Decision**: PASS
 
 ### QA Report
-- **Full Report**: [task.394.qa.7.open-the-pr-after-review.md](./task.394.qa.7.open-the-pr-after-review.md)
-- **Gate File**: [task.394.gate.7.open-the-pr-after-review.yml](./task.394.gate.7.open-the-pr-after-review.yml)
+- **Full Report**: [task.394.qa.8.open-the-pr-after-review.md](./task.394.qa.8.open-the-pr-after-review.md)
+- **Gate File**: [task.394.gate.8.open-the-pr-after-review.yml](./task.394.gate.8.open-the-pr-after-review.yml)
 
 ### Test Coverage Summary
 - **Tests Executed**: 10374 (`ci:fast`; 0 failed, 3 skipped)
 - **Phases Verified**: 5/5
 - **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: CONCERNS
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
-The gate 6 findings are fixed. Two medium findings are open, both in that fix: half of the new pause test cannot fail, and the new resume condition for bug runs overlaps two other rows. Neither lets unreviewed work reach a PR.
+Both gate 7 findings are fixed. No critical issues identified.
 
 ## Change Log
 
@@ -341,6 +341,7 @@ The gate 6 findings are fixed. Two medium findings are open, both in that fix: h
 | 2026-12-31 |         | QA findings fixed (3): a bug run's PASS counts only with its verification record; the halt and pause tests state what they measure | qa-fix |
 | 2026-12-31 |         | QA gate CONCERNS (80/100) — 2 findings (2 medium), gate 7 | qa-task |
 | 2026-12-31 |         | QA findings fixed (2): the pause test reaches its push decision; the bug-run mid-loop row needs a verify entry | qa-fix |
+| 2026-12-31 |         | QA gate PASS (100/100) — 0 findings, gate 8 | qa-task |
 <!-- change-log-end -->
 
 ---

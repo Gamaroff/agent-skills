@@ -3,7 +3,7 @@
 **Task**: `task.394.open-the-pr-after-review.md`
 **Run Number**: 1
 **Started**: 2026-12-31 01:27
-**Status**: Escalated
+**Status**: In Progress
 **Report format**: 2
 
 ---
@@ -351,6 +351,26 @@ _Track each QA review/fix cycle._
 **PR Review**: not run (the gate did not clear)
 **Loop exit**: n/a — this exit not taken
 **Action**: Escalating — loop limit reached
+
+#### qa-fix (5b)
+
+- QA loop re-entry: 1 extra cycles granted; 0 cycle(s) run outside the loop back-filled from disk.
+- Approved option: Lorien Gamaroff, 2026-12-31, "One more cycle": fix both, run QA and the PR review, then finalise. No merge.
+- T394-C7-CR-1: the pause test uses a report that passes the linter, asserts the pause commit, and sets `pushRecordCommits: eager`.
+- T394-C7-CR-2: the bug-run mid-loop cell requires a `### Verify Cycle` entry.
+- Mutation proof: dropping `pause` from the late hold in `push-policy.sh` turns the pause test red (both shells).
+- Probe: the edited cell exists only in the resume contract (and its bundled copies).
+
+### QA Cycle 8 — 2026-12-31
+
+**Gate Result**: PASS
+**Issues Found**: none
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (not re-run — cycle 8)
+**PR Review**: pending
+**Loop exit**: n/a — this exit not taken
+**Action**: Proceeding to 5c (PR conformance review)
 
 ---
 

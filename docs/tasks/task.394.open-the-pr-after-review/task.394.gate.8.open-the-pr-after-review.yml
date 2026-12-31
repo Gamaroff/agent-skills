@@ -1,0 +1,181 @@
+schema: 2
+task: 'task.394.open-the-pr-after-review'
+task_title: 'Pipelines can open the PR after the review loop'
+gate: PASS
+status_reason: 'The two gate 7 findings are fixed, and the review of the fix found nothing.'
+reviewer: 'QA Engineer'
+head: 'bbe31ebffe2b95cc64274b25597d43e59acd301a'
+updated: '2026-12-31T12:52:33Z'
+
+top_issues: []
+
+waiver:
+  active: false
+
+quality_score: 100
+
+evidence:
+  tests_reviewed: 10374
+  phases_verified: '5/5'
+  trace:
+    phases_covered: [1, 2, 3, 4, 5]
+    phases_with_issues: []
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 44
+    escaped: 0
+    boundary_signals: []
+    notes: 'pr-readiness --base engages on all 44 cases (bash and zsh). No script changed in cycle 7.'
+  performance:
+    status: PASS
+    notes: 'No script changed. The two configured commands still have no timeout (cycle 2 CR-9).'
+  reliability:
+    status: PASS
+    notes: 'The bug-run resume row now needs a verify entry, so it no longer overlaps the rows before it.'
+  maintainability:
+    status: PASS
+    notes: 'The pause test reaches its push decision and fails when pause leaves the late hold.'
+
+criteria_grades:
+  - id: 1
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/pr-readiness.sh:339'
+    test_citation: 'evals/shared/tests/open-pr-late-wiring.test.mjs:231'
+  - id: 2
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/pr-readiness.sh:385'
+    test_citation: 'evals/shared/tests/open-pr-late-wiring.test.mjs:215'
+  - id: 3
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/push-policy.sh:207'
+    test_citation: 'evals/shared/tests/open-pr-late-wiring.test.mjs:198'
+  - id: 4
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/push-held.sh:204'
+    test_citation: 'shared/resources/tests/push-policy.test.mjs:1828'
+  - id: 5
+    kind: behaviour
+    status: PASS
+    code_citation: 'skills/develop-bug/references/develop-bug-step-7-close-bug.md:45'
+    test_citation: 'evals/shared/tests/open-pr-late-wiring.test.mjs:319'
+  - id: 6
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/push-policy.sh:207'
+    test_citation: 'evals/shared/tests/open-pr-late-wiring.test.mjs:198'
+  - id: 7
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/push-policy.sh:207'
+    test_citation: 'evals/shared/tests/open-pr-late-wiring.test.mjs:207'
+  - id: 8
+    kind: ci-state
+    status: DEFERRED-CI
+    code_citation: 'package.json:25'
+    test_citation: 'NOT_APPLICABLE: ci-state criterion'
+  - id: 9
+    kind: re-run
+    status: PASS
+    code_citation: 'package.json:59'
+    test_citation: 'NOT_APPLICABLE: re-run criterion'
+    members:
+      - member: 'develop'
+        evidence: 'skills/develop/SKILL.md:2'
+        status: PASS
+      - member: 'develop-task'
+        evidence: 'skills/develop-task/SKILL.md:2'
+        status: PASS
+      - member: 'develop-story'
+        evidence: 'skills/develop-story/SKILL.md:2'
+        status: PASS
+      - member: 'develop-bug'
+        evidence: 'skills/develop-bug/SKILL.md:2'
+        status: PASS
+      - member: 'develop-batch'
+        evidence: 'skills/develop-batch/SKILL.md:2'
+        status: PASS
+      - member: 'develop-next'
+        evidence: 'skills/develop-next/SKILL.md:2'
+        status: PASS
+      - member: 'finalise'
+        evidence: 'skills/finalise/SKILL.md:2'
+        status: PASS
+      - member: 'qa-task'
+        evidence: 'skills/qa-task/SKILL.md:2'
+        status: PASS
+      - member: 'qa-story'
+        evidence: 'skills/qa-story/SKILL.md:2'
+        status: PASS
+      - member: 'qa-fix'
+        evidence: 'skills/qa-fix/SKILL.md:2'
+        status: PASS
+      - member: 'review-pr'
+        evidence: 'skills/review-pr/SKILL.md:2'
+        status: PASS
+  - id: 10
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/develop-pipeline-step-4-create-pr.md:223'
+    test_citation: 'evals/shared/tests/open-pr-late-wiring.test.mjs:207'
+  - id: 11
+    kind: documentation
+    status: PASS
+    code_citation: 'docs/reference/configuration.md:502'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+    members:
+      - member: 'openPr'
+        evidence: 'docs/reference/configuration.md:329'
+        status: PASS
+      - member: 'refreshBase'
+        evidence: 'docs/reference/configuration.md:330'
+        status: PASS
+      - member: 'prepareCommand'
+        evidence: 'docs/reference/configuration.md:331'
+        status: PASS
+      - member: 'affectedTestCommand'
+        evidence: 'docs/reference/configuration.md:332'
+        status: PASS
+
+criteria_drift:
+  reason: drift
+  base: reviewed-blob
+  changed:
+    - id: '#4'
+      kind: appended
+      approved: true
+      relaxes: true
+      relaxes_reason: 'Adds an exception: a bug run halted before Step 2b keeps its branch local. Approved by Lorien Gamaroff.'
+
+recommendations:
+  immediate: []
+  future:
+    - action: 'Give a late run with pr_url written and the lock still at step 5 a resume row (cycle 7 CR-3).'
+      refs: ['shared/resources/develop-pipeline-resume-contract.md']
+      remedy: unverified
+    - action: 'Read only the bug report itself for the verification block, not every sibling markdown file (cycle 4 CR-5).'
+      refs: ['shared/resources/pr-readiness.sh']
+      remedy: unverified
+    - action: 'Say that a verify cycle commits as usual and pushes nothing (cycle 4 CR-6).'
+      refs: ['skills/develop-bug/references/develop-bug-step-5-6-verify-loop.md']
+      remedy: unverified
+    - action: 'Print a non-HALT message for the readiness answers the table handles by continuing (cycle 4 CR-7).'
+      refs: ['shared/resources/develop-pipeline-step-4-create-pr.md']
+      remedy: unverified
+    - action: 'Answer non-ready when there is no lock and the committed config says late (cycle 4 CR-8).'
+      refs: ['shared/resources/pr-readiness.sh']
+      remedy: unverified
+    - action: 'Bound prepareCommand and affectedTestCommand with a timeout that kills the process group (cycle 2 CR-9).'
+      refs: ['shared/resources/pr-readiness.sh']
+      remedy: unverified
+
+deployment_readiness:
+  staging: APPROVED
+  production: APPROVED
+  conditions: []
