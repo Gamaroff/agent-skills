@@ -3,7 +3,7 @@
 **Task**: `task.394.open-the-pr-after-review.md`
 **Run Number**: 1
 **Started**: 2026-12-31 01:27
-**Status**: In Progress
+**Status**: Completed
 **Report format**: 2
 
 ---
@@ -37,9 +37,9 @@ Implement task 394: a readiness step before a PR's first push, `pipeline.openPr:
 | 2. review-task             | ✅ Done    | `task.394.review.{N}.{name}.md` exists (or skip logged)               | review.1, READY 8/10, issue #1119 | — | 2026-12-31T03:54Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | 17/17; comment on #1119 | `.summaries/step-3-iteration-audit-1.json` | 2026-12-31T05:20Z |
 | 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #1120: https://github.com/Gamaroff/agent-skills/pull/1120 | — | 2026-12-31T05:21Z |
-| 5–6. qa-task / qa-fix loop | ⚠️ Needs Attention | `task.394.qa.{N}.*.md`; `task.394.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
-| 7. finalise                | ⏳ Pending | `task.394.dod.{N}.*.md`; task `status: accepted`                      |       | —                    |                 |
-| 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
+| 5–6. qa-task / qa-fix loop | ✅ Done | `task.394.qa.{N}.*.md`; `task.394.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 8 cycles; gate 8 PASS (100); PR review APPROVE | —                    | 2026-12-31T12:57Z |
+| 7. finalise                | ✅ Done    | `task.394.dod.{N}.*.md`; task `status: accepted`                      | DoD 1 accepted; issue #1119 closed; board already Done | — | 2026-12-31T13:25Z |
+| 8. commit-changes          | ✅ Done    | All artifacts committed and pushed                                     |       | —                    | 2026-12-31T13:25Z |
 
 > The `Subagent summary ref` column points to the JSON artifact described in `references/subagent-summary-artifact.md`. Use `—` for steps that don't dispatch a subagent or for in-flight pipelines started before this column existed.
 >
@@ -100,6 +100,11 @@ Implement task 394: a readiness step before a PR's first push, `pipeline.openPr:
 - Re-entry at 5b on gate 3, cycle 3. QA Cycle 3 — changes-requested: stage-disabled.
 - qa-fix cycle 3: `develop-bug` writes no gate, so the reviewed commit is read from a `**Verified head**` line in the bug report's QA Verification — accepted by Lorien Gamaroff over writing a gate file or storing it on the lock.
 - QA residual accepted at the loop-limit escalation (cycle 5): gate.5 recorded as WAIVED (T394-C5-CR-1, T394-C5-CR-2); approved by Lorien Gamaroff on 2026-12-31 — residual accepted at the loop-limit escalation: two low findings, T394-C5-CR-1 and T394-C5-CR-2. Recorded by accept-qa-residual; the run resumes at Step 5c.
+
+- Step 7: CI reading 1: SUCCESS @ `cb7bd44b72d4`; CI reading 2: SUCCESS @ `819128aaf8bd` (6 checks).
+- Step 7: the CI-2 poll ran without the docs-only engine argument, so the head's own CI decided and no suite ran on the laptop.
+- Step 7: the docs check failed first (low: two reference docs did not describe `openPr: late`). Fixed documentation only, re-checked, carried in the acceptance commit. Not Step 8a: a docs finding has no test to mutation-prove. No QA cycle re-read the two edits.
+- Step 7: security spec challenges for the owner (DoD § Recommendations for the owner): code under the work item's directory is outside the reviewed-tree comparison; an untracked file imported by the affected tests can give `ready` while CI fails.
 
 ---
 
@@ -368,7 +373,8 @@ _Track each QA review/fix cycle._
 **HIGH findings**: 0
 **MEDIUM findings**: 0
 **Traceability**: skipped (not re-run — cycle 8)
-**PR Review**: pending
+**PR Review**: APPROVE — 1 low consistency finding ([pr-review.2](./task.394.pr-review.2.open-the-pr-after-review.md)), no coverage finding
+**Carried to 6a**: task.394.pr-review.2.open-the-pr-after-review.md; task.394.open-the-pr-after-review.md (PC-1 fixed: section 3 describes the tree comparison)
 **Loop exit**: n/a — this exit not taken
 **Action**: Proceeding to 5c (PR conformance review)
 
@@ -376,10 +382,14 @@ _Track each QA review/fix cycle._
 
 ## Completion
 
-**Finished**: {populated at end}
-**Final Status**: {Completed / Failed / Escalated}
-**Branch**: {populated after Step 1}
-**PR**: {populated after Step 4}
-**QA Iterations**: {populated at end}
-**DoD Summary**: {populated after Step 7}
-**Tracker debt**: {populated after Step 7 — "none", or "{N} action(s) outstanding — see ## Tracker Actions Required"; reconcile later with /tracker-reconcile}
+**Finished**: 2026-12-31T13:25Z
+**Final Status**: Completed
+**Branch**: `feature/task.394.open-the-pr-after-review`
+**PR**: https://github.com/Gamaroff/agent-skills/pull/1120 (open, not merged)
+**QA Iterations**: 8
+**DoD Summary**: [task.394.dod.1](./task.394.dod.1.open-the-pr-after-review.md) — accepted
+**Tracker debt**: none
+
+### Completion Summary
+
+Implemented a readiness step before a PR's first push, `pipeline.openPr: early | late`, `/review-pr --range`, and a bug closing record that can follow the merge. QA took 8 cycles (19 bugs, all closed), with four loop-limit or design halts, each decided by the owner. The default behaviour is unchanged. Accepted by `/finalise` with CI green on the acceptance commit.
