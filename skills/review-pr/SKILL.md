@@ -33,7 +33,9 @@ Do **not** use this for a pure diff review with no work item — use `/review-co
 
 ## Arguments
 
-Invoke as `/review-pr [target] [--effort LEVEL] [--comment] [--inline] [--no-code] [--no-docs]`.
+Invoke as `/review-pr [target] [--effort LEVEL] [--comment] [--inline] [--no-code] [--no-docs]`, or,
+for a change that has no PR yet, `/review-pr --range <base>...<head> --work-item <path>` (see **Range
+mode** below).
 
 | Arg | Values | Default | Meaning |
 | --- | --- | --- | --- |
@@ -43,6 +45,8 @@ Invoke as `/review-pr [target] [--effort LEVEL] [--comment] [--inline] [--no-cod
 | `--inline` | flag | off | Additionally post each finding as an inline comment on its own line. Implies `--comment` |
 | `--no-code` | flag | off | Skip the code lens |
 | `--no-docs` | flag | off | Skip the conformance lens |
+| `--range` | `<base>...<head>` | _(none)_ | Review a local commit range instead of a PR. Requires `--work-item` |
+| `--work-item` | a work item's `.md` | _(none)_ | The document the range is reviewed against. Requires `--range` |
 
 **Effort** scales coverage, never the output contract — the YAML shape is identical at every level:
 
@@ -50,6 +54,25 @@ Invoke as `/review-pr [target] [--effort LEVEL] [--comment] [--inline] [--no-cod
 - `high` / `max` — broader coverage; may surface `confidence: low` candidates, clearly labelled.
 
 Posting is outward-facing: **ask before posting** unless `--comment` was passed explicitly.
+
+## Range mode (no PR yet)
+
+A develop pipeline under `openPr: late` runs Step 5c before the PR exists (task.394). With
+`--range origin/{base}...HEAD --work-item {file}`, the review is the same review on the same code,
+with these differences and no others:
+
+| Step | In range mode |
+| --- | --- |
+| 0b, 1 | skipped: there is no target and no PR. Bind `BASE_BRANCH` (the range's base without `origin/`), `HEAD_BRANCH` (the current branch), `PR_STATE=none`, and leave `PR_NUMBER`, `PR_URL` and `PR_BODY` empty |
+| 2 | skipped: `DOC_FILE` is `--work-item`; `resolved_via: --work-item` |
+| 3, 3b | as written (the artifacts are beside the work item; the tracker issue is read as usual) |
+| 4 | the diff is `git diff "{range}" -- . ':(exclude)*/references/*'`; an empty diff is an error, never a clean review |
+| 6 | anchors are checked against `HEAD_REV=$(git rev-parse {head})`, `HEAD_VIA=range`; `resolve-head-rev.sh` is not run |
+| 7 | the same file name and Machine-Readable Findings block; the title reads `# PR Review Report: no PR yet — {work item title}` and the `**PR:**` line `none yet — {head} → {base}` |
+| 8 | `--comment` and `--inline` are refused: there is nothing to comment on |
+
+A range given without a work item, or a work item without a range, is a usage error. A run with no PR
+and no `--range` still halts at Step 1.
 
 ## Workflow
 

@@ -33,6 +33,9 @@
 #           the cycle's own CI run (docs: the QA loop's "one push per cycle")
 #
 # CONFIGURATION (skills-config.yaml, read at the HEAD commit by ci-tree-equivalence.js --push-policy):
+#   pipeline.openPr             early (default) | late; read from the run's lock (`open_pr`), where the
+#                               pipeline records it: under late with no PR, pause, qa-cycle,
+#                               qa-review-fix and qa-pre-5c answer `defer` (task.394)
 #   pipeline.pushRecordCommits  batched (default) | eager (push at every site, as before task.319)
 #   ci.docsOnly.patterns        what counts as documentation; enabled: false makes every delta code
 #   ci.skipMarker               text `--mark` appends to a record-only head's subject (default: off)
@@ -187,6 +190,22 @@ $BODY"
   echo marked
   exit 0
 fi
+
+# Under pipeline.openPr: late the run records `open_pr: late` on its lock, and until the PR is open no
+# work commit is pushed (task.394). The lock is asked, not the configuration, so an edit made while a run
+# is going cannot switch its mode. This stands before every rule: qa-pre-5c is a reader and pause obeys
+# eager, and both would push.
+late_without_pr() {
+  [ -n "$BRANCH" ] && [ -f .claude/state/develop-pipeline.lock ] || return 1
+  command node -e '
+    const lock = JSON.parse(require("fs").readFileSync(".claude/state/develop-pipeline.lock", "utf8"));
+    process.exit(lock.branch === process.argv[1] && lock.open_pr === "late" && !lock.pr_url ? 0 : 1);' \
+    "$BRANCH" 2>/dev/null
+}
+case "$SITE" in
+  pause|qa-cycle|qa-review-fix|qa-pre-5c)
+    late_without_pr && answer defer "openPr is late and no PR is open yet: the branch is pushed when the PR opens" ;;
+esac
 
 [ "$RULE" = spent ] && answer defer "this cycle's push was already used; the next push carries the commit"
 [ "$RULE" = end ] && answer push "the last push of the run, or a HALT"

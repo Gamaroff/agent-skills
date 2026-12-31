@@ -96,6 +96,34 @@ Each cycle = one `/qa-story` + one `/qa-fix`. A clean gate from `qa-story` hands
 
 Each cycle = one `/qa-task` + one `/qa-fix`. A clean gate from `qa-task` hands to **5c**, which is what exits the loop.
 
+### Running without a PR (`openPr: late`)
+
+Under `pipeline.openPr: late` the loop runs before the PR exists (task.394). Ask the lock once, on
+entry, and again after a resume:
+
+```bash
+# openPr: late with no PR yet. The lock decides; Step 1 wrote open_pr.
+NO_PR=$(jq -r 'if .open_pr == "late" and ((.pr_url // "") == "") then "yes" else "no" end' .claude/state/develop-pipeline.lock 2>/dev/null)
+echo "NO_PR=${NO_PR:-no}"
+```
+
+`NO_PR=no` changes nothing below. With `NO_PR=yes`, these rules replace the text they name:
+
+| Where the loop would | With `NO_PR=yes` |
+| --- | --- |
+| invoke `/qa-story`, `/qa-task` or `/qa-fix` | append `pr=none base={Q2_answer}` to the arguments |
+| read a PR's base (`gh pr view … \|\| echo develop`) | use `{Q2_answer}`; never guess a base |
+| re-assert `in-review`, or signal `ready-for-merge` | neither: both fire after the PR opens, in that order |
+| comment on the PR | skip it (a comment on the tracker **issue** is posted as usual) |
+| poll the PR's state after a fix | skip: there is no PR |
+| push | run the push block as written: `push-policy.sh` answers `defer` |
+| assert the trail on `origin/<branch>` (5c) | the block reads `HEAD` |
+| invoke `/review-pr` (5c) | `/review-pr --effort {medium\|low} --range origin/{Q2_answer}...HEAD --work-item {work item file} --no-code`, with no `--comment` |
+| read CI | nothing to read; the QA report says `CI: not read, no PR yet` |
+| HALT | `push-held.sh --site halt` pushes the branch and opens no PR; name the branch in the HALT message |
+
+When 5c clears, do **After the loop: open the PR** (below) before Step 7.
+
 ### Signal the `in-qa` stage (when `TRACKER=jira` and `TRACKER_ISSUE` is set)
 
 Run **once**, before the first cycle. Do **not** repeat this per cycle — the same rule the GitHub re-assertion below follows, for the same reason. (Re-running is harmless: the stage resolves to `already` and makes no network call. The reason to run once is that a per-cycle move says nothing a reader of the board cannot already see.)
@@ -111,7 +139,7 @@ Log in Decisions Log: "Jira {TRACKER_ISSUE} — in-qa: {landed status / disabled
 
 ### Re-assert board status at QA start (when `TRACKER=github` and `TRACKER_ISSUE` is set)
 
-Belt-and-suspenders: run **once**, before the first cycle, to re-assert the `in-review` moment on entering QA. Step 4 (create-pr) already performs this move; this re-assertion corrects the board if that move was skipped (e.g. transient API error). Skip silently if `TRACKER` is not `github` or `TRACKER_ISSUE` is empty. Do **not** repeat this per cycle.
+Belt-and-suspenders: run **once**, before the first cycle, to re-assert the `in-review` moment on entering QA. Step 4 (create-pr) already performs this move; this re-assertion corrects the board if that move was skipped (e.g. transient API error). Skip silently if `TRACKER` is not `github` or `TRACKER_ISSUE` is empty, and with `NO_PR=yes`. Do **not** repeat this per cycle.
 
 ```bash
 node .agents/skills/{develop-story|develop-task|develop-bug}/references/gh-stage.js \
@@ -511,7 +539,12 @@ file, so a HALT stops the commit rather than scrolling past it:
 
 ```bash
 RB_LOG=".claude/state/qa-read-back-${QA_CYCLE}.log"
-TARGET=$(gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo develop)
+# openPr: late with no PR: the base is the run's own (Q2), never guessed.
+if jq -e '.open_pr == "late" and ((.pr_url // "") == "")' .claude/state/develop-pipeline.lock >/dev/null 2>&1; then
+  TARGET="{Q2_answer}"
+else
+  TARGET=$(cat .claude/state/qa-pr-none-base 2>/dev/null || gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo develop)
+fi
 command node .agents/skills/{qa-task|qa-story}/references/qa-read-back.js --doc "{work item file}" \
   --target "$TARGET" > "$RB_LOG" 2>&1 || { cat "$RB_LOG"; exit 1; }
 git commit -m "{the path-1 message}"
@@ -522,7 +555,7 @@ HALT cannot be diagnosed after the fact (obs #260 — task.177 committed over a 
 problem line `tail -1` had dropped).
 
 > **A clean gate no longer exits the loop on its own.** It hands to **5c**, which runs
-> `/review-pr` over the open PR and is the only thing that can exit to Step 7. The
+> `/review-pr` over the open PR (or, with `NO_PR=yes`, the local range) and is the only thing that can exit to Step 7. The
 > `ready-for-merge` stage moved there with it: signalling merge-readiness the moment the gate
 > read PASS advertised a card as mergeable while the run could still loop back into `/qa-fix`.
 
@@ -588,7 +621,7 @@ nothing. This is not task.121's race between two writers for one marker, because
 after the QA skill has returned. `qa-cycle` stays in the engine for `develop-bug`'s verify loop, which
 never runs `qa-task` / `qa-story`.
 
-Substitute the work item's directory and the run's own tracker issue and PR into its first lines.
+Substitute the work item's directory and the run's own tracker issue and PR into its first lines. With `NO_PR=yes`, substitute an empty PR number and URL.
 
 ```bash
 DOC_DIR="{doc-directory}"
@@ -616,7 +649,8 @@ if [ -n "$TRACKER_ISSUE" ]; then
     SCORE=$(sed -n 's/^quality_score:[[:space:]]*\([0-9]*\).*/\1/p' "$THIS_GATE" | head -1)
     BLOCKING_COUNT=$(grep -c '^ *severity: high' "$THIS_GATE" || true)
     mkdir -p .claude/state
-    printf 'QA %s (%s/100) — PR #%s: %s\n' "$GATE_TOKEN" "$SCORE" "$PR_NUMBER" "$PR_URL" \
+    if [ -n "$PR_NUMBER" ]; then PR_LINE="PR #$PR_NUMBER: $PR_URL"; else PR_LINE="no PR yet"; fi
+    printf 'QA %s (%s/100) — %s\n' "$GATE_TOKEN" "$SCORE" "$PR_LINE" \
       > .claude/state/qa-gate-ensure-body.md
     REASON=$(command node .agents/skills/{develop-story|develop-task}/references/tracker-comment.js \
       --issue "$TRACKER_ISSUE" --body-file .claude/state/qa-gate-ensure-body.md \
@@ -1725,7 +1759,7 @@ After fixes are applied:
    orchestrator posts nothing to the tracker issue here — an orchestrator block for the same moment
    would race the skill for the same `qa-fix-{N}` marker (task.121).
 
-5. **Post-fix PR state check (uses tracker state poller)**: Invoke the tracker state poller (see `shared/resources/tracker-state-poller-subagent.md`) via an Explore subagent with `PR_NUMBER={PR_NUMBER}` and `ISSUE_KEY=` (empty).
+5. **Post-fix PR state check (uses tracker state poller)** — skipped with `NO_PR=yes`. Invoke the tracker state poller (see `shared/resources/tracker-state-poller-subagent.md`) via an Explore subagent with `PR_NUMBER={PR_NUMBER}` and `ISSUE_KEY=` (empty).
 
    Persist the result to `{story-or-task-directory}/.summaries/step-5-post-fix-tracker-{N}.json` where `{N}` is the **current cycle number** (do NOT overwrite earlier cycles' artifacts — each cycle gets its own file). Schema per `shared/resources/subagent-summary-artifact.md`. Update the Pipeline Progress `Subagent summary ref` column for Step 5–6 with the latest path.
 
@@ -1825,13 +1859,21 @@ task.115).
 
 ```bash
 BRANCH=$(git rev-parse --abbrev-ref HEAD)
+# openPr: late with no PR yet pushes nothing, so the trail is asserted in the local commit (task.394).
+LATE_NO_PR=""
+jq -e '.open_pr == "late" and ((.pr_url // "") == "")' .claude/state/develop-pipeline.lock >/dev/null 2>&1 && LATE_NO_PR=1
 GATE_FILE="{the latest gate file — resolved per §Finding the Latest Gate File}"
 QA_FILE="{the cycle's QA report — the .qa.{N}. file with the same N}"
 for ARTIFACT in "$GATE_FILE" "$QA_FILE"; do
   git ls-files --error-unmatch "$ARTIFACT" >/dev/null \
     || { echo "HALT: $ARTIFACT is not tracked — the path-1 commit did not include it"; exit 1; }
-  git show "origin/${BRANCH}:${ARTIFACT}" 2>/dev/null | grep -q . \
-    || { echo "HALT: $ARTIFACT is not on origin/${BRANCH} — the cycle's push did not carry it"; exit 1; }
+  if [ -n "$LATE_NO_PR" ]; then
+    git show "HEAD:${ARTIFACT}" 2>/dev/null | grep -q . \
+      || { echo "HALT: $ARTIFACT is not on HEAD — the cycle's commit did not carry it"; exit 1; }
+  else
+    git show "origin/${BRANCH}:${ARTIFACT}" 2>/dev/null | grep -q . \
+      || { echo "HALT: $ARTIFACT is not on origin/${BRANCH} — the cycle's commit or push did not carry it"; exit 1; }
+  fi
 done
 ```
 
@@ -1858,7 +1900,8 @@ done
 > parses in both shells.
 
 - **Target**: the open PR for this branch — pass nothing and `/review-pr` resolves it from the
-  current branch.
+  current branch. With `NO_PR=yes` there is none: pass `--range origin/{Q2_answer}...HEAD --work-item
+  {work item file}` and drop `--comment` (the two concrete invocations above are for a run with a PR).
 - **`--effort`**: `medium` in standard mode, `low` in lite mode — and in fast mode, or with
   `--skip review-pr-depth` in force (the lock's `answers`). Lite **degrades** the review; it
   never skips it. See [`shared/resources/develop-pipeline-lite-mode.md`](develop-pipeline-lite-mode.md).
@@ -2245,7 +2288,8 @@ when in fact they were never delivered.
 #### Signal the `ready-for-merge` stage
 
 Only on **APPROVE** or a **CONCERNS** that exits — never on REQUEST CHANGES, or on a CONCERNS with
-an open coverage finding, both of which are still inside the loop.
+an open coverage finding, both of which are still inside the loop. With `NO_PR=yes`, not here: it fires
+from **After the loop: open the PR**, once the PR exists.
 When `TRACKER_ISSUE` is set, branch on `TRACKER` — the same shape as the `changes-requested` signal
 in 5b, which has always covered both:
 
@@ -2277,6 +2321,36 @@ lands should leave `done` to a human, not turn this stage off.
 Write the verdict into this cycle's `### QA Cycle {N}` entry on the `**PR Review**` row, and record
 the report path in the implementation report. Then emit the Step 7 transition block with
 `Steps 5–6/8 — QA LOOP ✅ complete ({N} cycles, {gate}, PR review {verdict})`.
+
+---
+
+## After the Loop: Open the PR (`openPr: late`)
+
+Only with `NO_PR=yes`, after 5c returned APPROVE or a CONCERNS that exits, and its carry has run.
+Do these in order; the lock stays at step 5 until the PR is open.
+
+1. **Commit what is left.** The carry staged the review report and any doc fixes; commit them, and the
+   implementation report, with `/commit-changes --scope {work-item-dir}`. Under `early` they ride
+   `/finalise`'s commit; here the branch must be clean before it is pushed.
+2. **Run the Readiness Step** of `develop-pipeline-step-4-create-pr.md#readiness-step`, with its table
+   and its rule: any `reason` but `ready` stops the PR from opening. On a HALT here the branch is
+   pushed by the HALT itself, and no PR opens.
+3. **One more review cycle when the base merge touched reviewed files.** If the record's `merged` is
+   `true` and its `overlap` is not empty, the review that just cleared is out of date for those files.
+   Log it and return to **5a** for one more cycle. It counts against the gate budget like any other:
+   at `N == QA_MAX_CYCLES`, escalate instead.
+4. **Open the PR**: invoke `/create-pr` as `develop-pipeline-step-4-create-pr.md#invoke-create-pr`
+   sets out, then write the lock's `pr_url` and do that document's Post-PR Steps and tracker updates
+   (`in-review`).
+5. **Signal `ready-for-merge`** (the block in 5c above).
+6. **Post one summary comment on the PR**: write `.claude/state/comment-body.md` with the file tool —
+   one row per QA cycle (gate result, issues found, fixes applied, commit) and the 5c verdict, from
+   the report's QA Cycle entries — and post it in a later call, through the access gate:
+   `source .agents/skills/{develop-story|develop-task|develop-bug}/references/resolve-platform.sh || exit 1`
+   then `tracker_write gh pr comment {PR_NUMBER} --body-file .claude/state/comment-body.md`
+   (Bitbucket: the PR comment API, as `/create-pr` uses it). A failure is logged and does not stop the run.
+
+Then go on to Step 7 as usual.
 
 ---
 

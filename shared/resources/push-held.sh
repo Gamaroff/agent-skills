@@ -26,7 +26,8 @@
 #
 # WHAT IS HELD is measured against the REMOTE, asked now, and never against the tracking ref: a
 # single-branch clone has none, and a branch deleted when its PR merged still has one. A branch the remote
-# does not have is never created here.
+# does not have is never created here, with one exception: a HALT of an `openPr: late` run with no PR yet
+# (`open_pr: late` on the lock) pushes its branch, and creates it when it is missing (task.394).
 #
 # The sibling it asks (spelled out so the bundler ships it): shared/resources/push-policy.sh
 set -u
@@ -129,14 +130,22 @@ in_history() { # false too when an object is not here
 }
 
 BRANCH=$(git symbolic-ref --short -q HEAD)
+LATE=no
 if [ "$SITE" = halt ]; then
   # A lock that cannot be read is not a lock with no PR: the PR may be open, and the HALT must say so.
   [ -e "$LOCK" ] || answer "kept local — there is no pipeline lock"
   RUN=$(jq -ers 'if length == 1 and (.[0] | type) == "object" then .[0] else error end
-    | [.pr_url // "", .branch // ""] | @tsv' "$LOCK" 2>/dev/null) \
+    | [.pr_url // "", .branch // "", .open_pr // ""] | @tsv' "$LOCK" 2>/dev/null) \
     || refused "the pipeline lock could not be read (no jq, or not JSON)"
-  [ -n "${RUN%%$'\t'*}" ] || answer "kept local — no PR is recorded"
-  [ -n "$BRANCH" ] && [ "${RUN#*$'\t'}" = "$BRANCH" ] \
+  # Split by hand: `read` folds an empty first field away, tab being IFS white space.
+  RUN_PR=${RUN%%$'\t'*}
+  RUN_REST=${RUN#*$'\t'}
+  RUN_BRANCH=${RUN_REST%%$'\t'*}
+  # With openPr: late the branch is the only copy until the PR opens, so a HALT pushes it (task.394).
+  if [ -z "$RUN_PR" ]; then
+    [ "${RUN_REST#*$'\t'}" = late ] && LATE=yes || answer "kept local — no PR is recorded"
+  fi
+  [ -n "$BRANCH" ] && [ "$RUN_BRANCH" = "$BRANCH" ] \
     || answer "kept local — the checkout is not on the run's branch"
 fi
 [ -n "$BRANCH" ] || refused "HEAD is detached"
@@ -144,13 +153,15 @@ fi
 # Without a file the remote's answer is lost, and a branch that is there reads as deleted (T319-CR-904).
 OUT=$(mktemp) || refused "no scratch file could be made"
 ask || refused "origin could not be asked for $BRANCH ($(why "$rc" "$ASK_SECONDS"))"
-if [ -z "$REMOTE" ]; then
+if [ -z "$REMOTE" ] && [ "$LATE" != yes ]; then
   [ "$SITE" = halt ] && answer "kept local — origin has no $BRANCH (merged and deleted?)"
   refused "origin has no $BRANCH"
 fi
 HEAD_SHA=$(git rev-parse HEAD)
 [ "$REMOTE" != "$HEAD_SHA" ] || answer "nothing held"
-if ! in_history "$REMOTE" HEAD; then
+# A late run with no PR has no remote branch to compare with when Step 1's push did not happen: the push
+# creates it. Nothing was merged and deleted, because no PR was ever opened.
+if [ -n "$REMOTE" ] && ! in_history "$REMOTE" HEAD; then
   # The remote has commits this branch does not. Whether this branch has any of its own is asked with the
   # remote's commit here, so that the answer is the same before and after somebody's fetch (T319-CR-905).
   if ! local_git cat-file -e "$REMOTE^{commit}"; then

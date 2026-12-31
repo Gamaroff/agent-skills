@@ -1,0 +1,253 @@
+// open-pr-late-wiring.test.mjs — `pipeline.openPr` (task 394).
+//
+// The blocks the pipeline documents ship are cut out and RUN, in a throwaway clone with a bare
+// origin that records every push it receives. The test plays the orchestrator: it reads the answer
+// a block prints and does only what that answer says (`/create-pr` is one push plus one PR).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import {
+  ROOT,
+  SHELLS,
+  readDoc,
+  blockBy,
+  bind,
+  fixtureRepo,
+  write,
+  git,
+  run,
+  ghStub,
+  cleanup,
+} from "../../../shared/resources/tests/lib/executed-prose.mjs";
+
+const STEP1 = "shared/resources/develop-pipeline-step-1-create-branch.md";
+const STEP4 = "shared/resources/develop-pipeline-step-4-create-pr.md";
+const LOOP = "shared/resources/develop-pipeline-step-5-6-qa-loop.md";
+const BUG_CLOSE =
+  "skills/develop-bug/references/develop-bug-step-7-close-bug.md";
+const SKILL_PH = "{develop-story|develop-task|develop-bug}";
+
+const recordOpenPr = blockBy(readDoc(STEP1), ".open_pr = $v");
+const step4Route = blockBy(
+  readDoc(STEP4),
+  "openPr, from the lock Step 1 wrote",
+);
+const readiness = blockBy(readDoc(STEP4), "pr-readiness.sh");
+const noPr = blockBy(readDoc(LOOP), 'echo "NO_PR=');
+const cyclePush = blockBy(readDoc(LOOP), "--site qa-cycle");
+const bugClose = blockBy(readDoc(BUG_CLOSE), "BUG_CLOSE=$ACTION");
+const batchRefusal = blockBy(
+  readDoc("skills/develop-batch/SKILL.md"),
+  "/develop-batch needs early",
+);
+
+const step1 = (code) =>
+  bind(code, { "{develop-story|develop-task|develop-bug}": "develop-task" });
+const loopBlock = (code) =>
+  bind(code, { "{develop-story|develop-task}": "develop-task" });
+
+// A clone whose bare origin appends one line per received push, with the shipped scripts where an
+// installed skill keeps them, and `pipeline:` committed on the branch.
+function pipeline(t, pipelineYaml = "") {
+  const { dir, work, origin } = fixtureRepo();
+  t.after(() => cleanup(dir));
+  const pushes = path.join(dir, "pushes.log");
+  fs.writeFileSync(
+    path.join(origin, "hooks", "post-receive"),
+    `#!/bin/sh\necho push >> "${pushes}"\n`,
+    { mode: 0o755 },
+  );
+  for (const skill of ["develop-task", "develop-batch"]) {
+    const skillDir = path.join(work, ".agents", "skills", skill);
+    fs.mkdirSync(skillDir, { recursive: true });
+    fs.symlinkSync(
+      path.join(ROOT, "shared", "resources"),
+      path.join(skillDir, "references"),
+    );
+  }
+  fs.appendFileSync(path.join(work, ".git", "info", "exclude"), ".agents/\n");
+  if (pipelineYaml) {
+    write(work, "skills-config.yaml", `pipeline:\n${pipelineYaml}`);
+    git(work, "add", "skills-config.yaml");
+    git(work, "commit", "-q", "-m", "config");
+  }
+  write(
+    work,
+    ".claude/state/develop-pipeline.lock",
+    JSON.stringify({ branch: "feature/x", current_step: 1, pr_url: "" }),
+  );
+  return {
+    dir,
+    work,
+    pushCount: () =>
+      fs.existsSync(pushes)
+        ? fs.readFileSync(pushes, "utf8").split("\n").filter(Boolean).length
+        : 0,
+  };
+}
+
+function lock(work) {
+  return JSON.parse(
+    fs.readFileSync(
+      path.join(work, ".claude/state/develop-pipeline.lock"),
+      "utf8",
+    ),
+  );
+}
+
+function setLock(work, patch) {
+  write(
+    work,
+    ".claude/state/develop-pipeline.lock",
+    JSON.stringify({ ...lock(work), ...patch }),
+  );
+}
+
+function commitWork(work, n) {
+  write(work, `src/change-${n}.js`, `module.exports = ${n};\n`);
+  git(work, "add", "-A", "src");
+  git(work, "commit", "-q", "-m", `fix ${n}`);
+}
+
+function ok(shell, script, work) {
+  const r = run(shell, script, { cwd: work });
+  assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
+  return r.stdout;
+}
+
+// Step 1, Step 4, two fix cycles, and the PR opening after the loop. Returns what reached the forge.
+function drive(t, shell, yaml) {
+  const p = pipeline(t, yaml);
+  const forge = { prs: 0, pushesBeforeLoopEnd: null, prsBeforeLoopEnd: null };
+  const createPr = () => {
+    git(p.work, "push", "-q", "origin", "HEAD");
+    forge.prs += 1;
+    setLock(p.work, { pr_url: "https://forge.test/o/r/pull/1" });
+  };
+  const before = p.pushCount();
+
+  ok(shell, step1(recordOpenPr), p.work);
+  commitWork(p.work, 0);
+  if (ok(shell, step4Route, p.work).includes("STEP4=readiness-then-create-pr"))
+    createPr();
+  for (const n of [1, 2]) {
+    commitWork(p.work, n);
+    ok(shell, loopBlock(cyclePush), p.work);
+  }
+  forge.pushesBeforeLoopEnd = p.pushCount() - before;
+  forge.prsBeforeLoopEnd = forge.prs;
+
+  if (ok(shell, noPr, p.work).includes("NO_PR=yes")) {
+    ok(
+      shell,
+      bind(readiness, { [SKILL_PH]: "develop-task", "{Q2_answer}": "develop" }),
+      p.work,
+    );
+    createPr();
+  }
+  return { ...forge, pushes: p.pushCount() - before, lock: lock(p.work) };
+}
+
+for (const shell of SHELLS) {
+  test(`[${shell}] openPr late: nothing is pushed and no PR opens until the loop passes, then one push and one PR`, (t) => {
+    const r = drive(t, shell, "  openPr: late\n");
+    assert.equal(r.lock.open_pr, "late");
+    assert.equal(r.pushesBeforeLoopEnd, 0, "a work commit left the branch");
+    assert.equal(r.prsBeforeLoopEnd, 0, "a PR opened before the loop passed");
+    assert.equal(r.pushes, 1, "one push of work commits");
+    assert.equal(r.prs, 1);
+  });
+
+  test(`[${shell}] openPr unset: Step 4 opens the PR and each fix cycle pushes, as before`, (t) => {
+    const r = drive(t, shell, "");
+    assert.equal(r.lock.open_pr, "early");
+    assert.equal(r.prsBeforeLoopEnd, 1);
+    assert.equal(r.pushes, 3, "the Step 4 push and two cycle pushes");
+    assert.equal(r.prs, 1);
+  });
+
+  test(`[${shell}] a failing affected-test command stops Step 4 before /create-pr, naming command and exit code`, (t) => {
+    const p = pipeline(t, '  affectedTestCommand: "exit 3"\n');
+    const r = run(
+      shell,
+      bind(readiness, { [SKILL_PH]: "develop-task", "{Q2_answer}": "develop" }),
+      { cwd: p.work },
+    );
+    assert.equal(r.status, 1, r.stdout);
+    const record = JSON.parse(
+      fs.readFileSync(path.join(p.work, ".claude/state/pr-readiness.json")),
+    );
+    assert.equal(record.reason, "tests-failed");
+    assert.deepEqual(record.test, { command: "exit 3", exit: 3 });
+    assert.match(r.stdout, /HALT: the branch is not ready for a PR/);
+  });
+
+  test(`[${shell}] the readiness step merges a moved base unless refreshBase is false`, (t) => {
+    for (const [yaml, merged] of [
+      ["", true],
+      ["  refreshBase: false\n", false],
+    ]) {
+      const p = pipeline(t, yaml);
+      git(p.work, "checkout", "-q", "develop");
+      write(p.work, "base-moved.txt", "moved\n");
+      git(p.work, "add", "base-moved.txt");
+      git(p.work, "commit", "-q", "-m", "base moved");
+      git(p.work, "push", "-q", "origin", "develop");
+      git(p.work, "checkout", "-q", "feature/x");
+      ok(
+        shell,
+        bind(readiness, {
+          [SKILL_PH]: "develop-task",
+          "{Q2_answer}": "develop",
+        }),
+        p.work,
+      );
+      assert.equal(
+        fs.existsSync(path.join(p.work, "base-moved.txt")),
+        merged,
+        `refreshBase ${merged ? "default" : "false"}`,
+      );
+    }
+  });
+
+  test(`[${shell}] the bug close: early or develop-next finalise in the PR; an attended late run waits for the merge`, (t) => {
+    const p = pipeline(t);
+    const { bin } = ghStub(p.dir, 'cat "$here/state"');
+    const state = (s) => fs.writeFileSync(path.join(p.dir, "state"), `${s}\n`);
+    const answer = (mode, inPr) => {
+      setLock(p.work, {
+        open_pr: mode,
+        pr_url: "https://forge.test/o/r/pull/1",
+      });
+      const r = run(shell, bind(bugClose, { "{finalise-in-pr}": inPr }), {
+        cwd: p.work,
+        bin,
+      });
+      assert.equal(r.status, 0, r.stderr);
+      return r.stdout.match(/BUG_CLOSE=(\S+)/)[1];
+    };
+    state("OPEN");
+    assert.equal(answer("early", "no"), "finalise");
+    assert.equal(answer("late", "no"), "halt-ready-to-merge");
+    assert.equal(answer("late", "yes"), "finalise");
+    state("MERGED");
+    assert.equal(answer("late", "no"), "finalise-post-merge");
+  });
+
+  test(`[${shell}] /develop-batch refuses openPr late, naming the key`, (t) => {
+    const late = pipeline(t, "  openPr: late\n");
+    const r = run(shell, batchRefusal, { cwd: late.work });
+    assert.equal(r.status, 1, r.stdout);
+    assert.match(r.stdout, /pipeline\.openPr is late/);
+    ok(shell, batchRefusal, pipeline(t).work);
+  });
+}
+
+test("/develop-next tells a bug run to finalise in the PR", () => {
+  // The sentence is the input of the bug-close block above; the block's `yes` arm is proven there.
+  assert.match(
+    readDoc("skills/develop-next/SKILL.md"),
+    /A bug item adds one sentence to the directive: "Finalise in the PR\."/,
+  );
+});

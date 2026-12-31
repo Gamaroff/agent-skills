@@ -28,6 +28,22 @@ Each cycle = one **Verify** (5a) + one **Fix** (5b, only when Verify fails).
 
 A PR exists from Step 4, so `/qa-fix` (which requires an active PR) applies cleanly in 5b.
 
+**Under `openPr: late` there is no PR yet** (lock `open_pr: late`, `pr_url` empty). Then:
+
+- 5a reads no CI, and records `CI: not read, no PR yet` — never a green. `/review-code` diffs `origin/{Q3_answer}...HEAD`.
+- 5b passes `/qa-fix` the arguments `pr=none base={Q3_answer}`, and its fix summary goes into the Verify Cycle entry.
+- A cycle commits and pushes nothing (`push-policy.sh --site qa-cycle` answers `defer`).
+- The `in-review` stage and the `ready-for-merge` stage are not fired here; both fire when the PR opens.
+
+**When a verify passes**, open the PR before Step 7. The lock stays at step 5 until it is open. In order:
+
+1. Commit what is left with `/commit-changes --scope {bug-directory}` (the implementation report included).
+2. Run the [Readiness Step](develop-pipeline-step-4-create-pr.md#readiness-step), with its table and its rule: any `reason` but `ready` stops the PR from opening.
+3. If the record's `merged` is `true` and its `overlap` is not empty, the verify is out of date for those files: return to **5a** for one more cycle. It counts against the budget; at `N == MAX_ITER`, escalate instead.
+4. Invoke `/create-pr` as [that step](develop-pipeline-step-4-create-pr.md#invoke-create-pr) sets out, write the lock's `pr_url`, and do its Post-PR Steps and tracker updates (`in-review`).
+5. Signal `ready-for-merge` (the block in 5a's PASS path).
+6. Post one summary comment on the PR, one row per Verify Cycle: write `.claude/state/comment-body.md` with the file tool, then in a later call `source .agents/skills/develop-bug/references/resolve-platform.sh || exit 1` and `tracker_write gh pr comment {PR_NUMBER} --body-file .claude/state/comment-body.md` (Bitbucket: the PR comment API, as `/create-pr` uses it). A failure is logged and does not stop the run.
+
 ### Signal the `in-qa` stage (when `TRACKER_ISSUE` is set)
 
 Run **once**, before the first cycle — not per cycle. Branch on `TRACKER`:

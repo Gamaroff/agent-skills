@@ -228,6 +228,7 @@ Emit the result object with all fields. Do NOT emit any other text.
 | Branch missing | Same as above + blocking_issue |
 | A `last-halt.json` for this document whose PR is `MERGED` | not a candidate — reported as `stale-snapshot`; the orchestrator deletes |
 | A `last-halt.json` for this document whose document is `accepted` but whose PR is not MERGED | an ordinary candidate — a live post-acceptance halt/pause (Step 7 6a → Step 8) |
+| A lock or snapshot with `open_pr: late` and an empty `pr_url` | no PR is expected: never a blocking issue. LOCK_STEP as above; which part of Steps 4 to 6 it resumes is the resume contract § `openPr: late` |
 
 ---
 

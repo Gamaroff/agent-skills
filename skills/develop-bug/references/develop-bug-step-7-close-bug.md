@@ -11,6 +11,35 @@ Runs in full in **both lite and standard modes**.
 
 ---
 
+## Before Part A — the close under `openPr: late`
+
+A lock with `open_pr: late` leaves the close until **after the PR merges**, so no commit is pushed to the open PR for it and CI runs once (task.394).
+
+```bash
+# Which close this run takes (task.394). INPUT, substituted into THIS block: {finalise-in-pr} — yes
+# when the invocation carries the directive "Finalise in the PR" (/develop-next), else no.
+FINALISE_IN_PR="{finalise-in-pr}"
+MODE=$(jq -r '.open_pr // "early"' .claude/state/develop-pipeline.lock 2>/dev/null)
+STATE=""
+if [ "$MODE" = "late" ] && [ "$FINALISE_IN_PR" != "yes" ]; then
+  PR_URL=$(jq -r '.pr_url // ""' .claude/state/develop-pipeline.lock)
+  [ -n "$PR_URL" ] && STATE=$(gh pr view "$PR_URL" --json state -q .state 2>/dev/null)
+fi
+if [ "$MODE" != "late" ] || [ "$FINALISE_IN_PR" = "yes" ]; then ACTION=finalise
+elif [ "$STATE" = "MERGED" ]; then ACTION=finalise-post-merge
+else ACTION=halt-ready-to-merge
+fi
+echo "BUG_CLOSE=$ACTION mode=${MODE:-early} pr_state=${STATE:-unread}"
+```
+
+On Bitbucket read the state with `references/pr-read.sh` (`PR_READ_STATE`) in place of `gh`.
+
+| Answer | Do |
+| --- | --- |
+| `finalise` | go on to Part A: finalise and close here, in the code PR |
+| `halt-ready-to-merge` | **HALT with the PR ready to merge**, before anything is written: leave the lock at step 7, commit the implementation report, run the terminal HALT block, and say `Bug fix verified. PR {url} is ready to merge once its CI is green. After it merges, run /develop-bug {bug-file} again to close the bug.` |
+| `finalise-post-merge` | the fix is in: go on to Part A. `/finalise --bug` takes its **post-merge route** — it commits to `docs/{bug-prefix}-dod` and halts with `post-merge-docs-pr`. Run Part B there, and commit the bug file, the registry row and the DoD together on that documentation branch |
+
 ## Part A — Finalise (DoD)
 
 ### Push what the verify loop held

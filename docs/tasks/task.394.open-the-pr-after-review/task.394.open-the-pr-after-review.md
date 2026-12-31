@@ -5,7 +5,7 @@ type: task
 description: "The develop pipelines can review and fix a change before its PR opens, on a branch that already holds the latest base and has run the affected tests, so a clean change costs one full CI run."
 tags: [develop-bug, develop-task, develop-story, create-pr, ci]
 category: refactoring
-status: ready-for-development
+status: ready-for-review
 priority: High
 risk_level: medium
 created: 2026-12-30
@@ -17,7 +17,7 @@ github_issue: 1119
 
 # Technical Task: Pipelines can open the PR after the review loop
 
-**Status:** Ready for Development
+**Status:** Ready for Review
 **GitHub Issue**: [#1119](https://github.com/Gamaroff/agent-skills/issues/1119)
 **Review**: ✅ All review recommendations from `task.394.review.1.open-the-pr-after-review.md` implemented 2026-12-31
 
@@ -136,35 +136,35 @@ Phase 1 is useful alone, and would have caught both red runs in § 2. Ship it fi
 
 ### Phase 1: Readiness step - Low risk
 
-- [ ] Add `shared/resources/pr-readiness.sh`: merge the base, prepare, test, one `reason`.
-- [ ] Read the three keys (`refreshBase`, `prepareCommand`, `affectedTestCommand`) with the existing configuration reader.
-- [ ] Step 4: commit with the same `--scope` flags `/create-pr` gets, run the leak check on that commit (a later merge commit would show it no files), then call the script, then `/create-pr`, which pushes and opens. A result other than `ready` halts with the failing command.
-- [ ] Record the commands and their exit codes in the implementation report.
+- [x] Add `shared/resources/pr-readiness.sh`: merge the base, prepare, test, one `reason`.
+- [x] Read the three keys (`refreshBase`, `prepareCommand`, `affectedTestCommand`) with the existing configuration reader.
+- [x] Step 4: commit with the same `--scope` flags `/create-pr` gets, run the leak check on that commit (a later merge commit would show it no files), then call the script, then `/create-pr`, which pushes and opens. A result other than `ready` halts with the failing command.
+- [x] Record the commands and their exit codes in the implementation report.
 
 ### Phase 2: QA without a PR - Medium risk
 
-- [ ] `qa-task`, `qa-story` and `qa-fix`: accept `pr=none base=<branch>` from a pipeline; skip the CI reading and the PR comment, and say so in the report. Every `gh pr view` read (`grep -n "gh pr view" skills/qa-task/SKILL.md skills/qa-story/SKILL.md skills/qa-fix/SKILL.md shared/resources/develop-pipeline-step-5-6-qa-loop.md`) takes `base` or is skipped.
-- [ ] `review-pr`: accept a base and head range with the work item named, and write its report as usual.
-- [ ] A hand-run skill with no PR and no `pr=none` still halts.
+- [x] `qa-task`, `qa-story` and `qa-fix`: accept `pr=none base=<branch>` from a pipeline; skip the CI reading and the PR comment, and say so in the report. Every `gh pr view` read (`grep -n "gh pr view" skills/qa-task/SKILL.md skills/qa-story/SKILL.md skills/qa-fix/SKILL.md shared/resources/develop-pipeline-step-5-6-qa-loop.md`) takes `base` or is skipped.
+- [x] `review-pr`: accept a base and head range with the work item named, and write its report as usual.
+- [x] A hand-run skill with no PR and no `pr=none` still halts.
 
 ### Phase 3: `pipeline.openPr: late` - High risk
 
-- [ ] Step 4: commit without pushing or opening a PR.
-- [ ] `push-policy.sh`: under `late` with no PR, `qa-cycle`, `qa-review-fix`, `qa-pre-5c` and `pause` answer `defer`, `pause` even under `pushRecordCommits: eager`.
-- [ ] QA loop with no PR: skip the per-cycle PR comments and the PR-state poll. Move the `in-review` and `ready-for-merge` tracker moments to after the PR opens, in that order.
-- [ ] After the loop: run the readiness step, push, open the PR, post one summary of the review cycles.
-- [ ] When the readiness step merged a base change that touches the reviewed files, run one more review cycle before opening.
-- [ ] Resume contract and resume detector: a run paused before the PR opened resumes in the loop, not at Step 4, and the Step 5–6 check asks for no PR comment. Cover these states: paused before the Step 4 commit; committed, no PR; mid-loop; loop passed, readiness not `ready`; pushed, no PR; PR open, `pr_url` not yet written.
-- [ ] HALT under `late`: push the branch, open no PR, name the branch in the message. `push-held.sh --site halt` today answers `kept local — no PR is recorded`, so it needs a `late` arm that pushes, and creates the branch on the remote if it is missing.
+- [x] Step 4: commit without pushing or opening a PR.
+- [x] `push-policy.sh`: under `late` with no PR, `qa-cycle`, `qa-review-fix`, `qa-pre-5c` and `pause` answer `defer`, `pause` even under `pushRecordCommits: eager`.
+- [x] QA loop with no PR: skip the per-cycle PR comments and the PR-state poll. Move the `in-review` and `ready-for-merge` tracker moments to after the PR opens, in that order.
+- [x] After the loop: run the readiness step, push, open the PR, post one summary of the review cycles.
+- [x] When the readiness step merged a base change that touches the reviewed files, run one more review cycle before opening.
+- [x] Resume contract and resume detector: a run paused before the PR opened resumes in the loop, not at Step 4, and the Step 5–6 check asks for no PR comment. Cover these states: paused before the Step 4 commit; committed, no PR; mid-loop; loop passed, readiness not `ready`; pushed, no PR; PR open, `pr_url` not yet written.
+- [x] HALT under `late`: push the branch, open no PR, name the branch in the message. `push-held.sh --site halt` today answers `kept local — no PR is recorded`, so it needs a `late` arm that pushes, and creates the branch on the remote if it is missing.
 
 ### Phase 4: Closing a bug after the merge - Low risk
 
-- [ ] `develop-bug` Step 7: with `late`, an attended run halts before finalise with the PR ready to merge, and the message says the PR's CI must be green before merging. The lock stays at step 7. A re-run after the merge continues through the post-merge route in `/finalise --bug`.
-- [ ] `develop-next`: it tells the pipeline to finalise in the PR, so its merge gate and tick work as today.
+- [x] `develop-bug` Step 7: with `late`, an attended run halts before finalise with the PR ready to merge, and the message says the PR's CI must be green before merging. The lock stays at step 7. A re-run after the merge continues through the post-merge route in `/finalise --bug`.
+- [x] `develop-next`: it tells the pipeline to finalise in the PR, so its merge gate and tick work as today.
 
 ### Phase 5: Tests, bundle and docs - Low risk
 
-- [ ] Tests from § 8, `npm run bundle`, `docs/reference/configuration.md`, CHANGELOG.
+- [x] Tests from § 8, `npm run bundle`, `docs/reference/configuration.md`, CHANGELOG.
 
 ---
 
@@ -235,26 +235,26 @@ Phase 1 is useful alone, and would have caught both red runs in § 2. Ship it fi
 
 ### Functional
 
-- [ ] A pipeline that opens a PR merges the latest base first, unless `refreshBase` is `false` (Phase 1; `pr-readiness.test.mjs`, `open-pr-late-wiring.test.mjs`).
-- [ ] A failing `affectedTestCommand` gives `tests-failed` with the command and its exit code, and the Step 4 block stops before `/create-pr` (Phase 1; the same two tests).
-- [ ] Under `late`, no work commit is pushed and no PR opens before the review loop passes, and then one push and one PR (Phase 3; `open-pr-late-wiring.test.mjs`).
-- [ ] Under `late`, a HALT leaves the branch on the remote with no PR (Phase 3; `push-policy.test.mjs`).
-- [ ] Under `late`, an attended bug run halts before finalise, and a re-run after the merge commits the closing record on a documentation branch; under `develop-next` it finalises in the code PR (Phase 4; `open-pr-late-wiring.test.mjs`).
+- [x] A pipeline that opens a PR merges the latest base first, unless `refreshBase` is `false` (Phase 1; `pr-readiness.test.mjs`, `open-pr-late-wiring.test.mjs`).
+- [x] A failing `affectedTestCommand` gives `tests-failed` with the command and its exit code, and the Step 4 block stops before `/create-pr` (Phase 1; the same two tests).
+- [x] Under `late`, no work commit is pushed and no PR opens before the review loop passes, and then one push and one PR (Phase 3; `open-pr-late-wiring.test.mjs`).
+- [x] Under `late`, a HALT leaves the branch on the remote with no PR (Phase 3; `push-policy.test.mjs`).
+- [x] Under `late`, an attended bug run halts before finalise, and a re-run after the merge commits the closing record on a documentation branch; under `develop-next` it finalises in the code PR (Phase 4; `open-pr-late-wiring.test.mjs`).
 
 ### Performance
 
-- [ ] Under `late`, a fixture run with two fix cycles makes one push of work commits before the merge (`open-pr-late-wiring.test.mjs`).
-- [ ] With `openPr` unset, the number of pushes in the same fixture is the same as before this task (the same test).
+- [x] Under `late`, a fixture run with two fix cycles makes one push of work commits before the merge (`open-pr-late-wiring.test.mjs`).
+- [x] With `openPr` unset, the number of pushes in the same fixture is the same as before this task (the same test).
 
 ### Code Quality
 
-- [ ] `npm run ci:fast`, `npm run lint:shell` and `npm run bundle:check` pass.
-- [ ] `npm run validate` passes for each changed skill.
+- [x] `npm run ci:fast`, `npm run lint:shell` and `npm run bundle:check` pass.
+- [x] `npm run validate` passes for each changed skill.
 
 ### Migration
 
-- [ ] A project with none of the new keys keeps its step order.
-- [ ] `docs/reference/configuration.md` documents each new key and says which kind of CI setup `late` suits.
+- [x] A project with none of the new keys keeps its step order.
+- [x] `docs/reference/configuration.md` documents each new key and says which kind of CI setup `late` suits.
 
 ---
 
@@ -303,17 +303,18 @@ Problems with a named command are fixed in the project's configuration.
 | 2026-12-30 | 1.1     | Ordering: runs before task 388, on the owner's request         | Claude      |
 | 2026-12-31 | 1.2     | Review passed (8/10): commit before readiness, held HALT push, passed base, tracker order, bug close under develop-next | review-task |
 | 2026-12-31 |         | Status → ready-for-development                                 | review-task |
+| 2026-12-31 |         | Implemented — 63 files (bundled copies included), 3 new test files | develop |
 <!-- change-log-end -->
 
 ---
 
 ## Progress Tracking
 
-- [ ] Phase 1: readiness step
-- [ ] Phase 2: QA without a PR
-- [ ] Phase 3: `openPr: late`
-- [ ] Phase 4: closing a bug after the merge
-- [ ] Phase 5: tests, bundle, docs
+- [x] Phase 1: readiness step
+- [x] Phase 2: QA without a PR
+- [x] Phase 3: `openPr: late`
+- [x] Phase 4: closing a bug after the merge
+- [x] Phase 5: tests, bundle, docs
 
 ---
 
@@ -347,6 +348,6 @@ Problems with a named command are fixed in the project's configuration.
 
 ---
 
-**Status:** Ready for Development
+**Status:** Ready for Review
 
 **Next Steps**: run `/develop-task`. QA artifacts land beside this file.

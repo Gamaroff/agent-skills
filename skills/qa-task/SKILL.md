@@ -48,6 +48,7 @@ Skill(qa-task, args="traceability_matrix=<path> code_review_blocking=true record
 
 - `traceability_matrix=<path>` — a pre-built traceability matrix (see Step 5 / traceability handling); absent → internal mapping.
 - `record_criteria=<path>` — the listing of criteria that say where their record lives. Write each record, and cite it in the gate, by the rule in `references/qa-record-criteria.md`.
+- `pr=none base=<branch>` — the run has no PR yet (`pipeline.openPr: late`). See **Running without a PR**, before the PR Existence Check. Only a pipeline passes it.
 - `code_review_blocking=true` — run-level override. Set `CODE_REVIEW_BLOCKING_ARG` from this token (default empty when absent). It feeds the canonical resolution in **Step 3b step 6 (Gate mapping)** so high-confidence code-review bugs gate the build (and thus get fixed in the qa-fix loop) without needing per-task frontmatter; a bug QA reproduces by execution gates at any confidence (step 5d). A task still opts **out** with `code_review_blocking: false` in its frontmatter (escape hatch). Absent for standalone runs → code review stays advisory unless the task opts in via frontmatter, except a bug QA reproduces by execution (step 5d).
 
 ## When to Use This Skill
@@ -117,9 +118,29 @@ Activate this skill when:
 
 ---
 
+### Running without a PR (`pr=none base=<branch>`)
+
+A pipeline under `openPr: late` reviews before the PR exists. Substitute the passed base into the
+block below; a run with no `pr=none` leaves the placeholder, and the PR Existence Check behaves as
+before (no PR: HALT).
+
+```bash
+# Where every base read in this skill looks first. Removed on each run, so an earlier run's base is
+# never read by this one.
+PR_NONE_BASE="{pr-none-base}"
+mkdir -p .claude/state
+rm -f .claude/state/qa-pr-none-base
+case "$PR_NONE_BASE" in ''|*'{'*) ;; *) printf '%s\n' "$PR_NONE_BASE" > .claude/state/qa-pr-none-base; echo "NO_PR base=$PR_NONE_BASE" ;; esac
+```
+
+When it prints `NO_PR`: skip the PR Existence Check, and set `PR_NUMBER`, `PR_URL` and `PR_TITLE`
+to empty. Then, later: Step 10 runs no CI read and the QA report says `CI: not read, no PR yet`
+(never a green), Step 13 posts no PR comment (say so in the report), and every line that names the PR
+says `no PR yet`. The tracker issue comment (Step 13b) is posted as usual.
+
 ### PR Existence Check
 
-**CRITICAL**: The qa-task skill requires an active pull request for the current branch. Store PR metadata now — it is needed for the CI read in Step 10 and the PR comment in Step 13.
+**CRITICAL**: The qa-task skill requires an active pull request for the current branch, unless it printed `NO_PR` above. Store PR metadata now — it is needed for the CI read in Step 10 and the PR comment in Step 13.
 
 **Branch on `VCS`** (task.238). `gh pr view` cannot address a Bitbucket pull request, so an
 unconditional call HALTed every Bitbucket run here, at the first step:
@@ -428,7 +449,7 @@ Thoroughly read the task document to understand:
 
 For each phase in the implementation plan:
 1. Verify checkboxes are marked complete
-2. Review files changed — resolve the PR base first: `BASE="origin/$(gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo develop)"`, then `git diff "$BASE...HEAD" -- {files}`
+2. Review files changed — resolve the PR base first: `BASE="origin/$(cat .claude/state/qa-pr-none-base 2>/dev/null || gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo develop)"`, then `git diff "$BASE...HEAD" -- {files}`
 3. Confirm changes match the plan
 4. Look for potential issues
 
@@ -449,7 +470,7 @@ Adversarially review the change set's **diff** for **correctness bugs** (logic e
 1. **Scope the diff** to this cycle's changes and write it to a patch file (keeps diff bytes out of main context). First review → the whole branch diff. **Cycle 2 (exactly one prior gate) → the whole branch diff again, reviewed to refute** (see the refute directive under step 2). Cycle 3+ → files changed since the commit the last gate judged — its `head:`, never its `updated:` (task.135):
 
    ```bash
-   BASE_REF=$(gh pr view --json baseRefName -q .baseRefName 2>/dev/null)   # standalone tasks usually target develop
+   BASE_REF=$(cat .claude/state/qa-pr-none-base 2>/dev/null || gh pr view --json baseRefName -q .baseRefName 2>/dev/null)   # standalone tasks usually target develop
    BASE="origin/${BASE_REF:-develop}"
    # X's LAST: BSD mktemp (macOS) randomises only a trailing run of X's. With a suffix after them it
    # creates the literal name once and fails on every later run, leaving DIFF_FILE empty (obs #181).
@@ -1030,7 +1051,7 @@ When it does fire, run the engine over each changed in-scope file:
 # From the repository root, once per changed in-scope file ({changed-file}). BASE is the PR's base
 # branch, re-bound here because a fenced block is its own shell; the MERGE BASE is what --diff-base
 # takes, or the base branch's later edits count as this change's. --copy-as seeds the bundled helpers.
-BASE="origin/$(gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo develop)"
+BASE="origin/$(cat .claude/state/qa-pr-none-base 2>/dev/null || gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo develop)"
 command node .agents/skills/qa-task/references/qa-execute-snippets.mjs --file "{changed-file}" \
   --diff-base "$(git merge-base "$BASE" HEAD)" --copy-as .agents:.agents --json
 ```
@@ -1152,7 +1173,7 @@ after review is not the one that was reviewed, and finalise's AC agent fails an 
 
 ```bash
 # From the repository root. {task-file} is this task document — substitute it.
-TARGET=$(gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo develop)
+TARGET=$(cat .claude/state/qa-pr-none-base 2>/dev/null || gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo develop)
 DRIFT=$(command node .agents/skills/qa-task/references/criteria-drift.js --doc "{task-file}" --base-from-review "$TARGET" --json); rc=$?
 case $rc in
   0) printf '%s' "$DRIFT" | jq -r '
@@ -1384,6 +1405,8 @@ Step 3b scope block at the next cycle and by the 5c conformance lens, while the 
 and `updated:`; type the finding text once, in the file. An unquoted heredoc executes the backtick
 spans a finding quotes and truncates them silently (obs #15); the freshness test above is the
 backstop for a mistyped value. Recipe: `references/file-write-rules.md#gate-write`.
+
+**With `pr=none`, skip this read** and write `CI: not read, no PR yet` in the Review Methodology.
 
 **Read the PR's CI once, then compose the gate** (task.238, obs #45). A red CI lane on the PR used
 to go unread until `/finalise`, which found it after a PASS gate and a 5c APPROVE (task.203,
@@ -1892,7 +1915,7 @@ Step 13**: a check that runs before the claim is written cannot check it.
 # refuses an unsubstituted placeholder (exit 2), so a block run as delivered
 # cannot pass by reading nothing. --target is the PR's base, as Step 5's drift block resolves it:
 # the read-back re-runs criteria-drift.js and needs the same merge-base fallback.
-TARGET=$(gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo develop)
+TARGET=$(cat .claude/state/qa-pr-none-base 2>/dev/null || gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo develop)
 command node .agents/skills/qa-task/references/qa-read-back.js --doc "{task-file}" --target "$TARGET"
 ```
 
@@ -1959,6 +1982,8 @@ script replaced the two copies. (obs #164)
 
 **This step is best-effort.** If the comment cannot be posted (network error, auth issue), log the failure and continue — do not halt. The final canonical summary is posted by `/finalise` at pipeline end.
 
+**With `pr=none`, post nothing here** and record `PR comment: none, no PR yet` in the report. The pipeline posts one summary of the review cycles when it opens the PR.
+
 Use the PR metadata stored in the Prerequisites step.
 
 **Resolve the platform first.** Source the resolver with `source references/resolve-platform.sh || exit 1` — guarded, because that file also validates the platform and access keys and returns non-zero on an unrecognised value. It sets `VCS` (which this step branches on) and provides `tracker_call_with_retry` (3× exponential backoff — handles transient GitHub/Anthropic API failures). On Bitbucket, derive the REST coordinates and resolve the credential — the same Step 0.5 preamble `create-pr` uses:
@@ -1985,7 +2010,7 @@ fi
 ```bash
 # Step 12b's rule, re-checked here: every block runs as its own shell, and a run that
 # batches 12b and 13 drops the prose between them (obs #226).
-TARGET=$(gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo develop)
+TARGET=$(cat .claude/state/qa-pr-none-base 2>/dev/null || gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo develop)
 command node .agents/skills/qa-task/references/qa-read-back.js --doc "{task-file}" --target "$TARGET" >/dev/null || { echo "HALT: read-back not clean — not posting"; exit 1; }
 mkdir -p .claude/state
 echo "body file: .claude/state/qa-comment-body.md"
@@ -2043,7 +2068,7 @@ placeholder filled in textually. Nothing expands here: the file tool writes the 
 ```bash
 # Re-checked immediately before the post: the body was written in an earlier call, and the
 # read-back can have gone stale since (obs #226).
-TARGET=$(gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo develop)
+TARGET=$(cat .claude/state/qa-pr-none-base 2>/dev/null || gh pr view --json baseRefName -q .baseRefName 2>/dev/null || echo develop)
 command node .agents/skills/qa-task/references/qa-read-back.js --doc "{task-file}" --target "$TARGET" >/dev/null || { echo "HALT: read-back not clean — not posting"; exit 1; }
 # A new shell: re-bind the body file the file tool wrote above.
 BODY_FILE=.claude/state/qa-comment-body.md
@@ -2160,8 +2185,9 @@ If `QA_ISSUE` is empty, skip this step silently — the task has no linked track
 ```bash
 if [ -n "$QA_ISSUE" ]; then
   mkdir -p .claude/state
-  printf 'QA %s (%s/100) — PR #%s: %s\n' \
-    "$GATE_DECISION" "$score" "$PR_NUMBER" "$PR_URL" > .claude/state/comment-body.md
+  if [ -n "$PR_NUMBER" ]; then PR_LINE="PR #$PR_NUMBER: $PR_URL"; else PR_LINE="no PR yet"; fi
+  printf 'QA %s (%s/100) — %s\n' \
+    "$GATE_DECISION" "$score" "$PR_LINE" > .claude/state/comment-body.md
 
   # The cycle — the stage suffix — is derived HERE, in this block, by the same
   # helper Step 13 called. This block runs as its own shell, so Step 13's
@@ -2275,7 +2301,7 @@ If `jira_key` is absent or null, skip silently. Failure does NOT halt the skill.
 - [ ] Gate YAML file created and saved (co-located with task)
 - [ ] Task file `## QA Testing Results` section updated with gate status and artifact links
 - [ ] Task status correct per gate decision — `ready-for-review` on PASS/CONCERNS/WAIVED, `in-progress` on FAIL. Never `Completed`, never `Ready for Done`, never `accepted` (that is `finalise`'s)
-- [ ] PR comment posted via the `$VCS` arm (Step 13 — BLOCKING): on GitHub, `tracker_call_with_retry gh pr comment "$PR_URL" --body-file` — confirm exit code 0 after up to 3 attempts; on Bitbucket, the single-shot REST POST to `…/pullrequests/${PR_NUMBER}/comments` — confirm exit code 0 (no retry)
+- [ ] PR comment posted via the `$VCS` arm (Step 13 — BLOCKING; not applicable with `pr=none`): on GitHub, `tracker_call_with_retry gh pr comment "$PR_URL" --body-file` — confirm exit code 0 after up to 3 attempts; on Bitbucket, the single-shot REST POST to `…/pullrequests/${PR_NUMBER}/comments` — confirm exit code 0 (no retry)
 - [ ] Tracker Issue comment posted (Step 13b — graceful): `tracker-comment.js` invoked and its `reason` read (skipped if `github_issue` / `jira_key` absent or null); non-blocking on persistent failure
 - [ ] User notified with gate decision, issues summary, and next steps (Step 14 — BLOCKING)
 

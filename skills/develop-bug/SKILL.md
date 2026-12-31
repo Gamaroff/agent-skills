@@ -262,6 +262,7 @@ Follow the generic mechanics in [`references/develop-pipeline-step-4-create-pr.m
 - `--base {Q3_answer}`: `develop` for a bugfix; `main` for a hotfix.
 - `--issue`: pass `${TRACKER_ISSUE}` when it is non-empty and `TRACKER=github`; omit otherwise. Step 2b ensures the issue, so a bug normally has one — an empty value means the create failed or was deferred, not that bugs do not get issues.
 - **Hotfix note**: a hotfix PR targets `main`. After merge, the fix must also land on `develop` — record this in the implementation report's Issues Log as a follow-up (`hotfix: merge-back to develop required`) so it is not lost. The version tag is created by the human/release process on merge to `main`.
+- **`pipeline.openPr: late`** (lock `open_pr`): Step 4 commits and stops there, exactly as the shared step file says — no readiness run, no push, no PR. Step 2b's push of the branch is unchanged: it carries review records only.
 
 ### Step 5–6: Verify & Fix Loop
 
