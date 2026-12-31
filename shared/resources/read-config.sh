@@ -84,6 +84,16 @@ import yaml
 # `manual` back to `full` — and the same shape flipped `tracker:`. Treat a duplicate as the config
 # error it is, so the malformed branch fails closed rather than quietly picking one.
 class _StrictLoader(yaml.SafeLoader):
+    def compose_node(self, parent, index):
+        # An alias used as a KEY is the same node as the key it names. PyYAML keeps one pair per
+        # node when it flattens a merge, so a local override was dropped and `manual` resolved to
+        # `full` (bug 31). No config needs one, so refuse it. A mapping key has no index.
+        if (index is None and isinstance(parent, yaml.MappingNode)
+                and self.check_event(yaml.events.AliasEvent)):
+            raise yaml.composer.ComposerError(
+                None, None, "an alias is used as a mapping key", self.peek_event().start_mark)
+        return super().compose_node(parent, index)
+
     def flatten_mapping(self, node):
         # PyYAML 6.0.5 keeps only the LAST `<<` key of a mapping, so a restriction merged by an
         # earlier line vanished and resolved to `full` (bug 30). Combine them into one list of
