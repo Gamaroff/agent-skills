@@ -2,7 +2,7 @@
 
 **Purpose:** Central tracking for all task numbers in this repo.
 **Last Updated:** 2026-12-30
-**Next Available Task Number:** **395**
+**Next Available Task Number:** **396**
 
 ## How to use
 
@@ -436,6 +436,7 @@ grep -i "<keyword>" docs/tasks/task-registry.md
 | 392 | [Small fixes: bug template, overflow stop, lint scope, commit message](task.392.small-fixes-from-the-12-29-review/task.392.small-fixes-from-the-12-29-review.md) | planned | refactoring | Medium | 2026-12-29 | [#1113](https://github.com/Gamaroff/agent-skills/issues/1113) | — cut from observations #260, #268, #269, #271 (2026-12-29 review) |
 | 393 | [Sibling skills get the authoring checks](task.393.sibling-skills-get-authoring-checks/task.393.sibling-skills-get-authoring-checks.md) | planned | refactoring | Medium | 2026-12-29 | [#1114](https://github.com/Gamaroff/agent-skills/issues/1114) | task.377 — cut from observation #259 (2026-12-29 review) |
 | 394 | [Pipelines can open the PR after the review loop](task.394.open-the-pr-after-review/task.394.open-the-pr-after-review.md) | accepted | refactoring | High | 2026-12-30 | — | task.381, task.382 — Phase 1 needs neither; runs before task.388; filed from one consumer's measured CI runs |
+| 395 | [Readiness checks what the PR will hold](task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md) | planned | infrastructure | Medium | 2026-12-31 | [#1121](https://github.com/Gamaroff/agent-skills/issues/1121) | task.394 — closes the two gaps its security review raised |
 
 - **Tasks 145 and 146 are task.144's observation follow-ups (obs #168, #169)**, filed 2026-09-24 — one shippable unit each, independent of each other. **145** makes review check that a criterion's stated outcome is one the deciding function can return (task.144's accept-all fixture was promised `present-but-inert` and could only score `absent`); **146** makes a fix to an identity rule prove both directions, because task.144's record key was patched once per direction for four QA cycles. Both are prose checks held by a population test; neither touches runtime code. Each observation is set `actioned` when its task's PR merges.
 
