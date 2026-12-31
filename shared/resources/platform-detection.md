@@ -122,6 +122,9 @@ One shared set across `tracker` and `vcs` would accept `tracker: bitbucket` and 
 misconfigurations of exactly the class this closes. `tracker: jria` used to resolve silently to
 `github`; it now halts.
 
+**The keys under `access:` are fatal too.** Only `tracker` and `vcs` are read, so any other key,
+including one merged in with `<<`, halts. `access: {Tracker: manual}` used to resolve to `full`.
+
 A **mapping-valued** `tracker:` is the documented [`tracker.workflowFile`](../../docs/reference/tracker-workflow.md)
 form, not a typo. It resolves to `auto` (i.e. detect) rather than being graded as a scalar override.
 
@@ -151,8 +154,11 @@ Three things follow from that framing, each of which the earlier `grep -q '^acce
   open at precisely the moment it existed to fail closed.
 - **The key is matched in any legal spelling**, not just block form at column 0 — a root flow
   mapping, a quoted `"access":`, a space before the colon, a leading BOM, or a block supplied
-  through a `<<` merge. The over-match is deliberate: `access` mentioned in a *comment* also counts,
-  and the only consequence is that an already-malformed file halts instead of warning.
+  through a `<<` merge. The over-match is deliberate: `access:` mentioned in a *comment* also counts,
+  as does the word `access` anywhere outside a whole-line comment (`? !!str access`, `&k access`).
+  A backslash inside a double-quoted string (`"acc\x65ss"`) and a NUL byte (a UTF-16 file) also
+  count, because either can hide the word. The only consequence is that a file the reader has
+  already refused halts instead of warning.
 - **`SKILLS_CONFIG_FILE` may redirect, but it may not point nowhere.** The path is env-overridable;
   pointing it at an absent file or at `/dev/null` (not a regular file, so read as "no config at
   all") used to discard a committed restriction silently, on both tiers — falsifying the guarantee

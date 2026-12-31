@@ -1,8 +1,8 @@
 # Bug Registry
 
 **Purpose:** Central tracking for all general (cross-cutting) bug numbers in this repo.
-**Last Updated:** 2026-12-31
-**Next Available Bug Number:** **32**
+**Last Updated:** 2027-01-01
+**Next Available Bug Number:** **33**
 
 ## How to use
 
@@ -58,6 +58,7 @@
 | 29 | [After a killed run, `run-with-untracked-visible.sh` unstages a file the owner staged since](bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md) | closed       | Minor | Low | 2026-12-29 | `qa-fix` (`shared/resources/run-with-untracked-visible.sh`) |
 | 30 | [Under PyYAML 6.0.5 the config reader drops all but the last `<<` line in a mapping, so an `access:` restriction can resolve to `full`](bug.30.pyyaml-605-drops-merge-source/bug.30.pyyaml-605-drops-merge-source.md) | closed | Blocker | Critical | 2026-12-31 | config reader (`shared/resources/read-config.sh`) |
 | 31 | [An alias used as a key under `<<` drops a local override, so `access.tracker: manual` resolves to `full`](bug.31.alias-key-drops-merge-override/bug.31.alias-key-drops-merge-override.md) | closed | Major | Medium | 2026-12-31 | config reader (`shared/resources/read-config.sh`) |
+| 32 | [Access restrictions the config reader did not read can resolve to `full`](bug.32.config-fails-open-on-unread-access/bug.32.config-fails-open-on-unread-access.md) | closed | Major | High | 2027-01-01 | config reader (`shared/resources/read-config.sh`, `resolve-platform.sh`) |
 
 ---
 
