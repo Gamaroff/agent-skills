@@ -957,6 +957,17 @@ run_case "$D" "AGENT_SKILLS_CONFIG_TIER=python"
 assert_rc "two << lines inside an inline source → status 0" "$RC" "0"
 assert_eq "two << lines inside an inline source → merged"   "$AT" "manual"
 
+# An alias used as a KEY is the same node as the key it names, and PyYAML keeps one pair per node
+# when it flattens, so the local override was dropped and `manual` resolved to `full` (bug 31).
+D=$(fixture merge-alias-key 'access:\n  <<:\n    <<: {&k tracker: full}\n    *k : manual\n')
+run_case "$D" "AGENT_SKILLS_CONFIG_TIER=python"
+assert_rc "alias as a key under << → refused" "$RC" "1"
+if [ "$AT" = "full" ]; then bad "alias key must not grant full" "AT=full"; else ok "alias key → not full"; fi
+
+D=$(fixture plain-alias-key 'x: {&k tracker: full}\naccess:\n  *k : manual\n')
+run_case "$D" "AGENT_SKILLS_CONFIG_TIER=python"
+assert_rc "alias as a key with no merge → refused" "$RC" "1"
+
 D=$(fixture merge-overlap 'a: &a\n  tracker: manual\nb: &b\n  tracker: full\naccess:\n  <<: *a\n  <<: *b\n')
 run_case "$D" "AGENT_SKILLS_CONFIG_TIER=python"
 assert_rc "two OVERLAPPING << sources → still refused" "$RC" "1"

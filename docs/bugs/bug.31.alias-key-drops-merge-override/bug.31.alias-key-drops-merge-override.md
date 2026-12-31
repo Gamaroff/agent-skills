@@ -1,6 +1,6 @@
 ---
 type: bug
-status: new # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
+status: closed # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
 severity: 'Major'
 priority: 'Medium'
 created: '2026-12-31'
@@ -10,7 +10,7 @@ description: 'An alias used as a mapping key under `<<` drops a local override, 
 
 **Bug ID**: bug.31.alias-key-drops-merge-override
 **Related**: None — cross-cutting bug (no single owner)
-**Status**: 🆕 New
+**Status**: ✅ Closed
 **Priority**: Medium
 **Severity**: Major
 **Created**: 2026-12-31
@@ -33,7 +33,7 @@ description: 'An alias used as a mapping key under `<<` drops a local override, 
 
 ## Reproduction Steps
 
-**Environment**: Python tier (PyYAML installed). Seen on PyYAML 6.0.4 and 6.0.5, and in v0.75.1 on 6.0.4.
+**Environment**: Python tier (PyYAML installed). Seen on PyYAML 6.0.4 and 6.0.5, and in v0.75.1 on 6.0.4. 6.0.3 keeps the local value.
 
 **Steps to Reproduce**:
 
@@ -79,7 +79,18 @@ The same review also raised three lower findings (an unprintable value, a refuse
 
 ### Iteration 1
 
-_Not started._
+**Date**: 2026-12-31
+**Developer**: Claude Code
+
+**Root Cause**: PyYAML 6.0.4 and 6.0.5 keep one pair per key node when they flatten a merge. An alias key is the same node as the key it names.
+
+**Fix Description**: `_StrictLoader.compose_node` refuses an alias in mapping-key position.
+
+**Files Modified**: `shared/resources/read-config.sh` (and its bundled copies), `shared/resources/tracker-access.test.sh`.
+
+**Testing**: the two new cases failed before the fix on PyYAML 6.0.3, 6.0.4 and 6.0.5, and pass after it.
+
+**QA Verification**: self-verified, ✅ Fixed. No independent review of the fix ran.
 
 ---
 
@@ -88,9 +99,12 @@ _Not started._
 | Date       | Status | Changed By  | Notes       |
 | ---------- | ------ | ----------- | ----------- |
 | 2026-12-31 | New    | Claude Code | Bug created |
+| 2026-12-31 | Closed | Claude Code | Fixed       |
 
 ---
 
 ## Resolution Summary
 
-_Completed when the bug is closed._
+**Final Status**: Closed
+**Total Iterations**: 1
+**Final Fix Details**: aliases are refused as mapping keys.
