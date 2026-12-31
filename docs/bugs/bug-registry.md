@@ -2,7 +2,7 @@
 
 **Purpose:** Central tracking for all general (cross-cutting) bug numbers in this repo.
 **Last Updated:** 2026-12-31
-**Next Available Bug Number:** **31**
+**Next Available Bug Number:** **32**
 
 ## How to use
 
@@ -57,6 +57,7 @@
 | 28 | [Two `tests/test-colab-runner.test.js` tests are red on a clean `develop` in the LAN server container](bug.28.colab-runner-tests-red-on-lan-server/bug.28.colab-runner-tests-red-on-lan-server.md) | closed      | Major | Medium | 2026-12-14 | `tests/test-colab-runner.test.js` |
 | 29 | [After a killed run, `run-with-untracked-visible.sh` unstages a file the owner staged since](bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md) | closed       | Minor | Low | 2026-12-29 | `qa-fix` (`shared/resources/run-with-untracked-visible.sh`) |
 | 30 | [Under PyYAML 6.0.5 the config reader drops all but the last `<<` line in a mapping, so an `access:` restriction can resolve to `full`](bug.30.pyyaml-605-drops-merge-source/bug.30.pyyaml-605-drops-merge-source.md) | closed | Blocker | Critical | 2026-12-31 | config reader (`shared/resources/read-config.sh`) |
+| 31 | [An alias used as a key under `<<` drops a local override, so `access.tracker: manual` resolves to `full`](bug.31.alias-key-drops-merge-override/bug.31.alias-key-drops-merge-override.md) | closed | Major | Medium | 2026-12-31 | config reader (`shared/resources/read-config.sh`) |
 
 ---
 

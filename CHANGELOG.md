@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+### Fixed
+
+- **An alias used as a mapping key is now refused in `skills-config.yaml` (bug 31).** On PyYAML 6.0.4
+  and 6.0.5 such a key, merged with `<<`, dropped the local override, so `access.tracker: manual`
+  could resolve to `full` with no warning. v0.75.1 and v0.76.1 have the fault. **Migration:** write
+  the key name in place of the alias.
+
 ## [v0.76.1] - 2026-12-31
 
 ### Fixed
