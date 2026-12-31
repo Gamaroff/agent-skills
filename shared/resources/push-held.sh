@@ -135,7 +135,10 @@ if [ "$SITE" = halt ]; then
   # A lock that cannot be read is not a lock with no PR: the PR may be open, and the HALT must say so.
   [ -e "$LOCK" ] || answer "kept local — there is no pipeline lock"
   RUN=$(jq -ers 'if length == 1 and (.[0] | type) == "object" then .[0] else error end
-    | [.pr_url // "", .branch // "", .open_pr // ""] | @tsv' "$LOCK" 2>/dev/null) \
+    | [.pr_url // "", .branch // "",
+       # A bug halted before Step 2b has nothing to keep: its branch stays local, late or not.
+       if .skill == "develop-bug" and (.tracker_step // "") == "" then "" else .open_pr // "" end]
+    | @tsv' "$LOCK" 2>/dev/null) \
     || refused "the pipeline lock could not be read (no jq, or not JSON)"
   # Split by hand: `read` folds an empty first field away, tab being IFS white space.
   RUN_PR=${RUN%%$'\t'*}
@@ -145,6 +148,9 @@ if [ "$SITE" = halt ]; then
   if [ -z "$RUN_PR" ]; then
     [ "${RUN_REST#*$'\t'}" = late ] && LATE=yes || answer "kept local — no PR is recorded"
   fi
+  # A late bug run waiting for its PR to merge: one more push would start CI again (task.394).
+  [ -z "$(jq -r '.push_hold // ""' "$LOCK" 2>/dev/null)" ] \
+    || answer "kept local — the PR is ready to merge, and a push would start its CI again"
   [ -n "$BRANCH" ] && [ "$RUN_BRANCH" = "$BRANCH" ] \
     || answer "kept local — the checkout is not on the run's branch"
 fi

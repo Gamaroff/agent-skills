@@ -20,6 +20,9 @@ import {
   ghStub,
   cleanup,
 } from "../../../shared/resources/tests/lib/executed-prose.mjs";
+import ciTreeEquivalence from "../../../shared/resources/ci-tree-equivalence.js";
+
+const { parsePipelineConfig } = ciTreeEquivalence;
 
 const STEP1 = "shared/resources/develop-pipeline-step-1-create-branch.md";
 const STEP4 = "shared/resources/develop-pipeline-step-4-create-pr.md";
@@ -37,6 +40,13 @@ const readiness = blockBy(readDoc(STEP4), "pr-readiness.sh");
 const noPr = blockBy(readDoc(LOOP), 'echo "NO_PR=');
 const cyclePush = blockBy(readDoc(LOOP), "--site qa-cycle");
 const bugClose = blockBy(readDoc(BUG_CLOSE), "BUG_CLOSE=$ACTION");
+const haltBlock = blockBy(
+  readDoc("skills/develop-bug/SKILL.md"),
+  "advance-pipeline-lock.sh --halt",
+);
+const ontoBase = blockBy(readDoc(BUG_CLOSE), "Onto the merged base");
+const recordReviewed = blockBy(readDoc(LOOP), ".reviewed_head //= $h");
+const clearReviewed = blockBy(readDoc(LOOP), "del(.reviewed_head)");
 const batchRefusal = blockBy(
   readDoc("skills/develop-batch/SKILL.md"),
   "/develop-batch needs early",
@@ -58,7 +68,7 @@ function pipeline(t, pipelineYaml = "") {
     `#!/bin/sh\necho push >> "${pushes}"\n`,
     { mode: 0o755 },
   );
-  for (const skill of ["develop-task", "develop-batch"]) {
+  for (const skill of ["develop-task", "develop-batch", "develop-bug"]) {
     const skillDir = path.join(work, ".agents", "skills", skill);
     fs.mkdirSync(skillDir, { recursive: true });
     fs.symlinkSync(
@@ -241,8 +251,125 @@ for (const shell of SHELLS) {
     assert.equal(r.status, 1, r.stdout);
     assert.match(r.stdout, /pipeline\.openPr is late/);
     ok(shell, batchRefusal, pipeline(t).work);
+
+    // A configuration that cannot be read is not `early` (T394-CR-7).
+    const bad = run(shell, batchRefusal, {
+      cwd: pipeline(t, "  openPr: sometimes\n").work,
+    });
+    assert.equal(bad.status, 1, bad.stdout);
+    assert.match(bad.stdout, /could not be read/);
+  });
+
+  test(`[${shell}] the ready-to-merge HALT pushes nothing and keeps the report (T394-CR-5)`, (t) => {
+    const p = pipeline(t);
+    git(p.work, "push", "-q", "origin", "HEAD");
+    commitWork(p.work, 1);
+    const { bin } = ghStub(p.dir, "echo OPEN");
+    setLock(p.work, {
+      skill: "develop-bug",
+      tracker_step: "opened",
+      open_pr: "late",
+      current_step: 7,
+      pr_url: "https://forge.test/o/r/pull/1",
+      task_or_story_directory: "docs/bugs/bug.1.x",
+    });
+    write(p.work, "docs/bugs/bug.1.x/report.md", "uncommitted\n");
+    const close = run(shell, bind(bugClose, { "{finalise-in-pr}": "no" }), {
+      cwd: p.work,
+      bin,
+    });
+    assert.match(close.stdout, /BUG_CLOSE=halt-ready-to-merge/, close.stderr);
+    const before = p.pushCount();
+    ok(
+      shell,
+      bind(haltBlock, {
+        "{halt_reason}": "ready-to-merge",
+        "{halt_step}": "7",
+        "{bug-directory}": "docs/bugs/bug.1.x",
+      }),
+      p.work,
+    );
+    assert.equal(p.pushCount(), before, "the HALT pushed to the open PR");
+    const snap = JSON.parse(
+      fs.readFileSync(
+        path.join(p.work, ".claude/state/develop-pipeline.last-halt.json"),
+      ),
+    );
+    assert.equal(snap.halt_reason, "ready-to-merge");
+  });
+
+  test(`[${shell}] the post-merge close starts from the merged base, not the bugfix branch (T394-CR-6)`, (t) => {
+    const p = pipeline(t);
+    const { bin } = ghStub(p.dir, "echo develop");
+    setLock(p.work, { pr_url: "https://forge.test/o/r/pull/1" });
+    // A run as it really stands: the report is tracked, the PR merged on the remote while the local
+    // develop is stale, one record commit was never pushed, and the report has a later edit.
+    const report = (text) => write(p.work, "docs/report.md", text);
+    const commitReport = (text) => {
+      report(text);
+      git(p.work, "add", "docs/report.md");
+      git(p.work, "commit", "-q", "-m", text.trim());
+    };
+    commitReport("in the PR\n");
+    git(p.work, "push", "-q", "origin", "HEAD:develop");
+    commitReport("held record commit\n");
+    report("uncommitted\n");
+    const r = run(
+      shell,
+      bind(ontoBase, { "{implementation-report-path}": "docs/report.md" }),
+      { cwd: p.work, bin },
+    );
+    assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
+    assert.equal(git(p.work, "branch", "--show-current").trim(), "develop");
+    assert.equal(
+      git(p.work, "rev-parse", "HEAD"),
+      git(p.work, "rev-parse", "origin/develop"),
+    );
+    assert.equal(
+      fs.readFileSync(path.join(p.work, "docs/report.md"), "utf8"),
+      "uncommitted\n",
+    );
+  });
+
+  test(`[${shell}] a readiness re-run after the loop still names the base merge (T394-CR-3)`, (t) => {
+    const p = pipeline(t, "  openPr: late\n");
+    commitWork(p.work, 0);
+    ok(shell, recordReviewed, p.work);
+    const reviewed = lock(p.work).reviewed_head;
+    git(p.work, "checkout", "-q", "develop");
+    write(p.work, "base-moved.txt", "moved\n");
+    git(p.work, "add", "base-moved.txt");
+    git(p.work, "commit", "-q", "-m", "base moved");
+    git(p.work, "push", "-q", "origin", "develop");
+    git(p.work, "checkout", "-q", "feature/x");
+    const step = bind(readiness, {
+      [SKILL_PH]: "develop-task",
+      "{Q2_answer}": "develop",
+    });
+    const record = () =>
+      JSON.parse(
+        fs.readFileSync(path.join(p.work, ".claude/state/pr-readiness.json")),
+      );
+    ok(shell, step, p.work);
+    ok(shell, recordReviewed, p.work);
+    ok(shell, step, p.work);
+    assert.equal(lock(p.work).reviewed_head, reviewed, "a re-run moved it");
+    assert.equal(record().merged, true, "the re-run forgot the merge");
+    ok(shell, clearReviewed, p.work);
+    assert.equal("reviewed_head" in lock(p.work), false);
   });
 }
+
+test("the pipeline block configuration.md shows is one the parser accepts (T394-CR-2)", () => {
+  const block = readDoc("docs/reference/configuration.md").match(
+    /^pipeline: #.*\n(?: {2}.*\n)+/m,
+  );
+  assert.ok(block, "no pipeline block in configuration.md");
+  assert.match(block[0], /affectedTestCommand: ""/);
+  const cfg = parsePipelineConfig(block[0]);
+  assert.equal(cfg.openPr, "early");
+  assert.ok(!cfg.prepareCommand && !cfg.affectedTestCommand, "no command");
+});
 
 test("/develop-next tells a bug run to finalise in the PR", () => {
   // The sentence is the input of the bug-close block above; the block's `yes` arm is proven there.

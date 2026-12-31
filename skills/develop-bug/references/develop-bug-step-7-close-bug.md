@@ -29,16 +29,52 @@ if [ "$MODE" != "late" ] || [ "$FINALISE_IN_PR" = "yes" ]; then ACTION=finalise
 elif [ "$STATE" = "MERGED" ]; then ACTION=finalise-post-merge
 else ACTION=halt-ready-to-merge
 fi
+if [ -f .claude/state/develop-pipeline.lock ]; then
+  # While the PR waits to merge, the HALT must push nothing: push-held.sh reads this (task.394).
+  TMP=$(mktemp .claude/state/develop-pipeline.lock.XXXXXX) \
+    && jq --arg a "$ACTION" 'if $a == "halt-ready-to-merge" then .push_hold = "ready-to-merge" else del(.push_hold) end' \
+      .claude/state/develop-pipeline.lock > "$TMP" \
+    && mv "$TMP" .claude/state/develop-pipeline.lock \
+    || { rm -f "$TMP"; echo "HALT: the lock was not updated for the close"; exit 1; }
+fi
 echo "BUG_CLOSE=$ACTION mode=${MODE:-early} pr_state=${STATE:-unread}"
 ```
 
 On Bitbucket read the state with `references/pr-read.sh` (`PR_READ_STATE`) in place of `gh`.
 
+On `halt-ready-to-merge`, **commit nothing**: any push to the open PR starts CI again. The
+implementation report stays uncommitted in the working tree and goes on the documentation branch with
+the closing record. Run the usual terminal HALT block with halt reason `ready-to-merge` and step 7: its
+`push-held.sh` reads the block's `push_hold` and keeps everything local, and the reason keeps the halt
+snapshot after the merge.
+
+On `finalise-post-merge`, leave the merged bugfix branch first. `/finalise` creates its documentation
+branch only from the base branch:
+
+```bash
+# Onto the merged base before the close (task.394). An uncommitted report carries across.
+PR_URL=$(jq -r '.pr_url // ""' .claude/state/develop-pipeline.lock)
+BASE=$(gh pr view "$PR_URL" --json baseRefName -q .baseRefName 2>/dev/null)
+[ -n "$BASE" ] || { echo "HALT: the merged PR's base could not be read"; exit 1; }
+# The report is tracked, edited, and may hold commits that were never pushed: a plain checkout refuses.
+# Its working copy is the newest text, so set it aside, move, and put it back.
+REPORT="{implementation-report-path}"
+KEEP=$(mktemp) && cp "$REPORT" "$KEEP" || { echo "HALT: the implementation report could not be set aside"; exit 1; }
+if git ls-files --error-unmatch "$REPORT" >/dev/null 2>&1; then git checkout -q HEAD -- "$REPORT"; else rm -f "$REPORT"; fi
+git fetch -q origin "$BASE" && git checkout -q "$BASE" && git merge -q --ff-only "origin/$BASE"
+MOVED=$?
+mkdir -p "$(dirname "$REPORT")" && cp "$KEEP" "$REPORT" && rm -f "$KEEP" \
+  || { echo "HALT: the implementation report is at $KEEP; copy it back to $REPORT"; exit 1; }
+[ "$MOVED" -eq 0 ] || { echo "HALT: could not move onto $BASE with this tree; nothing was changed by finalise"; exit 1; }
+```
+
+On Bitbucket `BASE` is `PR_READ_BASE` from `references/pr-read.sh`.
+
 | Answer | Do |
 | --- | --- |
 | `finalise` | go on to Part A: finalise and close here, in the code PR |
-| `halt-ready-to-merge` | **HALT with the PR ready to merge**, before anything is written: leave the lock at step 7, commit the implementation report, run the terminal HALT block, and say `Bug fix verified. PR {url} is ready to merge once its CI is green. After it merges, run /develop-bug {bug-file} again to close the bug.` |
-| `finalise-post-merge` | the fix is in: go on to Part A. `/finalise --bug` takes its **post-merge route** — it commits to `docs/{bug-prefix}-dod` and halts with `post-merge-docs-pr`. Run Part B there, and commit the bug file, the registry row and the DoD together on that documentation branch |
+| `halt-ready-to-merge` | **HALT with the PR ready to merge**, before anything is written: leave the lock at step 7, commit nothing, run the terminal HALT block (reason `ready-to-merge`, step 7), and say `Bug fix verified. PR {url} is ready to merge once its CI is green. After it merges, run /develop-bug {bug-file} again to close the bug.` |
+| `finalise-post-merge` | the fix is in: move onto the base (below), then go on to Part A. `/finalise --bug` takes its **post-merge route** — it commits to `docs/{bug-prefix}-dod` and halts with `post-merge-docs-pr`. Run Part B there, and commit the bug file, the registry row, the DoD and the implementation report together on that documentation branch |
 
 ## Part A — Finalise (DoD)
 

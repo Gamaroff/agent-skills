@@ -2329,16 +2329,40 @@ the report path in the implementation report. Then emit the Step 7 transition bl
 Only with `NO_PR=yes`, after 5c returned APPROVE or a CONCERNS that exits, and its carry has run.
 Do these in order; the lock stays at step 5 until the PR is open.
 
-1. **Commit what is left.** The carry staged the review report and any doc fixes; commit them, and the
-   implementation report, with `/commit-changes --scope {work-item-dir}`. Under `early` they ride
-   `/finalise`'s commit; here the branch must be clean before it is pushed.
-2. **Run the Readiness Step** of `develop-pipeline-step-4-create-pr.md#readiness-step`, with its table
+1. **Record the reviewed commit, then commit what is left.** The block below notes on the lock the
+   commit the review cleared; a value already there is kept, so a re-run after a HALT does not move it.
+   The readiness script reads it and reports every merge since, this run's or an earlier one's.
+
+   ```bash
+   # The commit the review cleared (task.394). Kept when already recorded.
+   LOCK=.claude/state/develop-pipeline.lock
+   TMP=$(mktemp "$LOCK.XXXXXX") \
+     && jq --arg h "$(git rev-parse HEAD)" '.reviewed_head //= $h' "$LOCK" > "$TMP" \
+     && mv "$TMP" "$LOCK" \
+     || { rm -f "$TMP"; echo "HALT: the lock was not updated with reviewed_head"; exit 1; }
+   ```
+
+   Then commit the review report, any doc fixes the carry staged, and the implementation report with
+   `/commit-changes --scope {work-item-dir}`. Under `early` they ride `/finalise`'s commit; here the
+   branch must be clean before it is pushed.
+2. **Run the Readiness Step** of `develop-pipeline-step-4-create-pr.md#readiness-step` (it reads
+   `reviewed_head` from the lock), with its table
    and its rule: any `reason` but `ready` stops the PR from opening. On a HALT here the branch is
    pushed by the HALT itself, and no PR opens.
 3. **One more review cycle when the base merge touched reviewed files.** If the record's `merged` is
    `true` and its `overlap` is not empty, the review that just cleared is out of date for those files.
-   Log it and return to **5a** for one more cycle. It counts against the gate budget like any other:
-   at `N == QA_MAX_CYCLES`, escalate instead.
+   Log it, clear the recorded commit so the next pass records its own, and return to **5a** for one
+   more cycle. It counts against the gate budget like any other: at `N == QA_MAX_CYCLES`, escalate
+   instead.
+
+   ```bash
+   # The review that cleared is out of date: forget which commit it was (task.394).
+   LOCK=.claude/state/develop-pipeline.lock
+   TMP=$(mktemp "$LOCK.XXXXXX") \
+     && jq 'del(.reviewed_head)' "$LOCK" > "$TMP" \
+     && mv "$TMP" "$LOCK" \
+     || { rm -f "$TMP"; echo "HALT: reviewed_head was not cleared on the lock"; exit 1; }
+   ```
 4. **Open the PR**: invoke `/create-pr` as `develop-pipeline-step-4-create-pr.md#invoke-create-pr`
    sets out, then write the lock's `pr_url` and do that document's Post-PR Steps and tracker updates
    (`in-review`).

@@ -510,7 +510,9 @@ PR saves little, and where the review relies on CI results it loses them: the lo
 What changes under `late`:
 
 - No work commit leaves the machine until the PR opens, so the local branch is the only copy. A HALT
-  still pushes the branch.
+  still pushes the branch. Two exceptions, both for `/develop-bug`: a run halted before Step 2b
+  (duplicate, stale or too thin to fix) stays local, and the "ready to merge" halt pushes nothing, so
+  CI is not started again.
 - QA and `/review-pr` read the local range. The PR gets one summary comment of the review cycles; the
   tracker issue gets its comments as usual.
 - An attended `/develop-bug` stops with the PR ready to merge and closes the bug on a documentation

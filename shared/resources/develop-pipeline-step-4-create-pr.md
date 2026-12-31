@@ -166,7 +166,7 @@ Commit the work **before** anything pushes it. Invoke `/commit-changes` with one
 (`--scope {work-item-dir}` alone is always the minimum.) Then verify no out-of-scope path leaked into the commit. The check reads `HEAD`, so run it now: the readiness step below can add a merge commit, and a merge commit shows it no files.
 
 ```bash
-# The scope, from the file the Build Staging Scope block wrote. This block runs after /create-pr,
+# The scope, from the file the Build Staging Scope block wrote. This block runs after the Commit step,
 # in a fresh shell: an empty SCOPE_PATHS here judged every committed file a LEAK (task.147 QA-1, CR-4).
 [ -s .claude/state/step4-scope-paths.txt ] || { echo "Leak check: .claude/state/step4-scope-paths.txt is missing — cannot judge scope"; exit 1; }
 [ "$(head -1 .claude/state/step4-scope-paths.txt)" = "{work-item-dir}" ] || { echo "Leak check: .claude/state/step4-scope-paths.txt is a stale record for another work item"; exit 1; }

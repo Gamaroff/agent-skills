@@ -277,6 +277,42 @@ test("a configuration the reader refuses is config-invalid, naming the key", (t)
   }
 });
 
+const LOCK = ".claude/state/develop-pipeline.lock";
+
+test("a re-run after a failed test still names the merge made since the reviewed commit (T394-CR-3)", (t) => {
+  const { wt } = fixture(t, {
+    pipeline: "  affectedTestCommand: test -f ok\n",
+  });
+  commit(wt, "shared.txt", LINES.replace("1\n", "mine\n"));
+  write(wt, ".git/info/exclude", ".claude/\n");
+  write(wt, LOCK, JSON.stringify({ reviewed_head: head(wt) }));
+  advanceBase(wt, "shared.txt", LINES.replace("9\n", "theirs\n"));
+
+  const first = ready(wt);
+  assert.equal(first.json.reason, "tests-failed", first.err);
+  assert.deepEqual(first.json.overlap, ["shared.txt"]);
+
+  commit(wt, "ok", "ok\n");
+  const second = ready(wt);
+  assert.equal(second.json.reason, "ready", second.err);
+  assert.equal(second.json.merged, true);
+  assert.deepEqual(second.json.overlap, ["shared.txt"]);
+
+  // A commit that is not behind HEAD says nothing about the merges since: refuse.
+  write(wt, LOCK, JSON.stringify({ reviewed_head: "0".repeat(40) }));
+  const bad = ready(wt);
+  assert.equal(bad.code, 2, bad.err);
+  assert.match(bad.err, /reviewed_head/);
+});
+
+test("a base written as a refspec is refused and no local ref is written (T394-SEC-1)", (t) => {
+  const { wt } = fixture(t);
+  const r = ready(wt, ["--base", "develop:refs/heads/planted"]);
+  assert.equal(r.code, 2, r.err);
+  assert.equal(r.json, null);
+  assert.equal(git(wt, "branch", "--list", "planted"), "");
+});
+
 test("a usage error exits 2 and prints no record", (t) => {
   const { wt } = fixture(t);
   for (const args of [[], ["--base"], ["--base", "-x"], ["--nope"]]) {

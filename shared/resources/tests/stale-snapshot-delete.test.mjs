@@ -118,6 +118,7 @@ function run(
     snapshotDir,
     snapshotRaw,
     noPrUrl,
+    haltReason,
   } = {},
 ) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "stale-snapshot-"));
@@ -141,6 +142,7 @@ function run(
           task_or_story_directory:
             snapshotDir !== undefined ? snapshotDir : docDir,
           ...(noPrUrl ? {} : { pr_url: "https://github.com/x/y/pull/1" }),
+          ...(haltReason ? { halt_reason: haltReason } : {}),
         }) + "\n",
   );
   const json = JSON.stringify({
@@ -200,6 +202,16 @@ for (const sh of SHELLS) {
     assert.equal(r.exists, false, "snapshot still on disk");
     assert.match(r.stdout, /removed \(PR .* is MERGED; directory matches\)/);
     assert.match(r.stdout, /BLOCK_DONE/);
+  });
+
+  test(`W [${sh}] — a run halted to wait for the merge is kept (T394-CR-1)`, () => {
+    const r = run(sh, {
+      concern: "stale-snapshot: PR merged",
+      haltReason: "ready-to-merge",
+    });
+    assert.equal(r.status, 0, `stderr: ${r.stderr} stdout: ${r.stdout}`);
+    assert.equal(r.exists, true, "the pending bug close was deleted");
+    assert.match(r.stdout, /KEPT — it waits for this merge/);
   });
 
   test(`B [${sh}] — a delta with another concern is left in place`, () => {

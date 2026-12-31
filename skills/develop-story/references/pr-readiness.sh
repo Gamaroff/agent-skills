@@ -9,6 +9,11 @@
 # Usage:
 #   pr-readiness.sh --base <branch> [--remote <name>]
 #
+# The pipeline lock's `reviewed_head` names the commit the review cleared (openPr: late). When it is set,
+# `merged` and `overlap` cover every merge into the branch since that commit, not only this run's: a run
+# that merged the base and then failed, or a conflict resolved by hand, would otherwise read as "nothing
+# to review again" on the next run.
+#
 # Order: refuse a dirty tree; fetch the base and merge it (unless pipeline.refreshBase is false); run
 # pipeline.prepareCommand (regenerate generated files); run pipeline.affectedTestCommand. The first step
 # that fails ends the run. The caller commits its own work BEFORE calling: the script never commits
@@ -27,8 +32,8 @@
 #   tests-failed           affectedTestCommand exited non-zero
 #   config-invalid         skills-config.yaml at HEAD could not be read
 #
-#   merged       true when this run merged the base
-#   overlap      files the merge changed that the branch had changed too: a review of them is out of date
+#   merged       true when this run merged the base, or a merge landed since the reviewed commit
+#   overlap      files a merge changed that the branch had changed too: a review of them is out of date
 #   prepare/test {"command", "exit"}, "not-configured" (no command named, which is never a pass), or
 #                "not-run" (an earlier step ended the run)
 #
@@ -62,12 +67,29 @@ done
 case "$BASE" in -*) usage "--base '$BASE' is not a branch name" ;; esac
 case "$REMOTE" in -*) usage "--remote '$REMOTE' is not a remote name" ;; esac
 command -v node >/dev/null 2>&1 || usage "node is not on PATH"
+# A colon makes `refs/heads/$BASE` a refspec, and the fetch would write a local ref.
+git check-ref-format "refs/heads/$BASE" >/dev/null 2>&1 || usage "--base '$BASE' is not a branch name"
 
 MERGED=false MERGE_CHANGED="" OVERLAP="" PATHS="" DETAIL=""
 PREPARE_CMD="" PREPARE_EXIT="" PREPARE_STATE=not-run
 TEST_CMD="" TEST_EXIT="" TEST_STATE=not-run
 
+# Every merge on the branch's own line since the reviewed commit, this run's included.
+since_review() {
+  local m changed fork mine
+  for m in $(git rev-list --first-parent --merges "$REVIEWED..HEAD"); do
+    changed=$(git -c core.quotePath=false diff --name-only "$m^1" "$m")
+    fork=$(git merge-base "$m^1" "$m^2") || continue
+    mine=$(git -c core.quotePath=false diff --name-only "$fork" "$m^1")
+    MERGED=true
+    MERGE_CHANGED=$(printf '%s\n%s\n' "$MERGE_CHANGED" "$changed" | grep . | sort -u)
+    OVERLAP=$(printf '%s\n%s\n' "$OVERLAP" \
+      "$(printf '%s\n' "$mine" | grep -xF -f <(printf '%s\n' "$changed"))" | grep . | sort -u)
+  done
+}
+
 finish() { # reason
+  [ -z "$REVIEWED" ] || since_review
   R_REASON="$1" R_BASE="$BASE" R_MERGED="$MERGED" R_MERGE_CHANGED="$MERGE_CHANGED" \
     R_OVERLAP="$OVERLAP" R_PATHS="$PATHS" R_DETAIL="$DETAIL" \
     R_PREPARE_STATE="$PREPARE_STATE" R_PREPARE_CMD="$PREPARE_CMD" R_PREPARE_EXIT="$PREPARE_EXIT" \
@@ -93,6 +115,19 @@ finish() { # reason
 
 TOP=$(git rev-parse --show-toplevel 2>/dev/null) || usage "not inside a git work tree"
 cd "$TOP" || usage "cannot enter $TOP"
+REVIEWED=""
+LOCK=.claude/state/develop-pipeline.lock
+if [ -f "$LOCK" ]; then
+  REVIEWED=$(command node -e '
+    process.stdout.write(String(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).reviewed_head || ""));' \
+    "$LOCK" 2>/dev/null) || usage "the pipeline lock $LOCK could not be read"
+fi
+if [ -n "$REVIEWED" ]; then
+  # A commit that is not behind HEAD says nothing about what was merged since the review.
+  REVIEWED=$(git rev-parse --verify --quiet --end-of-options "$REVIEWED^{commit}") \
+    && git merge-base --is-ancestor "$REVIEWED" HEAD \
+    || usage "the lock's reviewed_head is not a commit in HEAD's history: review again, then clear it"
+fi
 
 # The pipeline's own state under .claude/ is never the project's work.
 status() { git -c core.quotePath=false status --porcelain "$@" | grep -v '^...\.claude/' || true; }

@@ -801,6 +801,8 @@ function parsePipelineConfig(rawText) {
   for (const key of PIPELINE_COMMANDS) {
     if (!(key in block)) continue;
     const v = block[key];
+    // `""` is how the documented block says "no command": it is the default, not an error.
+    if (v === "") continue;
     // A block scalar (`|`, `>-`) is read by the YAML subset as the indicator itself, which a shell
     // runs as a redirection that exits 0: a command that never ran would read as one that passed.
     if (typeof v !== "string" || v.trim() === "" || /^[|>]/.test(v.trim())) {

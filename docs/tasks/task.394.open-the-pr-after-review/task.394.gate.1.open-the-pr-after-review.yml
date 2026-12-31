@@ -1,0 +1,213 @@
+schema: 2
+task: 'task.394.open-the-pr-after-review'
+task_title: 'Pipelines can open the PR after the review loop'
+gate: FAIL
+status_reason: 'The re-run after the merge never reaches the bug close, the documented config block is rejected, and a readiness re-run loses the merge record.'
+reviewer: 'QA Engineer'
+head: '95679144ad92806506902cd725a945484d9a5503'
+updated: '2026-12-31T05:26:59Z'
+
+top_issues:
+  - id: 'T394-CR-1'
+    severity: high
+    file: 'skills/develop-bug/references/develop-bug-step-7-close-bug.md'
+    finding: 'After the ready-to-merge halt and the merge, the resume detector deletes the snapshot as stale, so finalise-post-merge is never reached (task.394.bug.1).'
+    suggested_action: 'Keep the late develop-bug Step 7 snapshot and restore it on re-run; test halt, merge, re-run.'
+    suggested_owner: dev
+    status: open
+  - id: 'T394-CR-2'
+    severity: high
+    file: 'shared/resources/ci-tree-equivalence.js'
+    finding: 'The documented pipeline block sets two commands to an empty string, which the parser rejects (task.394.bug.2).'
+    suggested_action: 'Read an empty string as unset and test the documented block.'
+    suggested_owner: dev
+    status: open
+  - id: 'T394-CR-3'
+    severity: high
+    file: 'shared/resources/pr-readiness.sh'
+    finding: 'A re-run after a failed test or prepare step reports merged false, so the extra review cycle is skipped (task.394.bug.3).'
+    suggested_action: 'Measure overlap against the reviewed commit, or keep it until a review has read the merge.'
+    suggested_owner: dev
+    status: open
+  - id: 'T394-CR-4'
+    severity: medium
+    file: 'shared/resources/push-held.sh'
+    finding: 'A Step 2 halt of a late develop-bug run creates the remote branch (task.394.bug.4).'
+    suggested_action: 'Push a late HALT only once there is work to keep.'
+    suggested_owner: dev
+    status: open
+  - id: 'T394-CR-5'
+    severity: medium
+    file: 'skills/develop-bug/references/develop-bug-step-7-close-bug.md'
+    finding: 'The ready-to-merge halt pushes the report commit to the open PR (task.394.bug.5).'
+    suggested_action: 'Hold the push on this halt and carry the report on the documentation branch.'
+    suggested_owner: dev
+    status: open
+  - id: 'T394-CR-6'
+    severity: medium
+    file: 'skills/develop-bug/references/develop-bug-step-7-close-bug.md'
+    finding: 'The post-merge close runs on the merged bugfix branch, where finalise creates no documentation branch (task.394.bug.6). origin: code-review, reproduced by QA.'
+    suggested_action: 'Check out the updated base before finalise.'
+    suggested_owner: dev
+    status: open
+  - id: 'T394-SEC-1'
+    severity: medium
+    file: 'shared/resources/pr-readiness.sh'
+    finding: 'pr-readiness --base accepts a refspec and writes a local ref; probe verdict present-but-inert (task.394.bug.7).'
+    suggested_action: 'Validate the base with git check-ref-format.'
+    suggested_owner: dev
+    status: open
+  - id: 'T394-CR-7'
+    severity: low
+    file: 'skills/develop-batch/SKILL.md'
+    finding: 'The late refusal discards the engine error, so unreadable configuration reads as early.'
+    suggested_action: 'Halt or warn when the engine exits non-zero.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 70
+
+evidence:
+  tests_reviewed: 80
+  phases_verified: '4/5'
+  trace:
+    phases_covered: [1, 2, 3, 5]
+    phases_with_issues: [1, 3, 4, 5]
+
+nfr_validation:
+  security:
+    status: CONCERNS
+    evidence: measured
+    probes_executed: 44
+    escaped: 0
+    boundary_signals: []
+    notes: 'pr-readiness --base accepts a refspec (refspec-colon case, bash and zsh).'
+  performance:
+    status: PASS
+    notes: 'A late run makes one push of work commits before the merge.'
+  reliability:
+    status: FAIL
+    notes: 'The documented bug-close path does not work; a re-run loses the merge record.'
+  maintainability:
+    status: PASS
+    notes: 'One stale comment in the Step 4 leak check.'
+
+criteria_grades:
+  - id: 1
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/pr-readiness.sh:140'
+    test_citation: 'evals/shared/tests/open-pr-late-wiring.test.mjs:186'
+  - id: 2
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/pr-readiness.sh:124'
+    test_citation: 'evals/shared/tests/open-pr-late-wiring.test.mjs:170'
+  - id: 3
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/push-policy.sh:198'
+    test_citation: 'evals/shared/tests/open-pr-late-wiring.test.mjs:153'
+  - id: 4
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/push-held.sh:146'
+    test_citation: 'shared/resources/tests/push-policy.test.mjs:965'
+  - id: 5
+    kind: behaviour
+    status: FAIL
+    code_citation: 'skills/develop-bug/references/develop-bug-step-7-close-bug.md:32'
+    test_citation: 'evals/shared/tests/open-pr-late-wiring.test.mjs:214'
+  - id: 6
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/push-policy.sh:207'
+    test_citation: 'evals/shared/tests/open-pr-late-wiring.test.mjs:153'
+  - id: 7
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/develop-pipeline-step-4-create-pr.md:223'
+    test_citation: 'evals/shared/tests/open-pr-late-wiring.test.mjs:162'
+  - id: 8
+    kind: ci-state
+    status: DEFERRED-CI
+    code_citation: 'package.json:25'
+    test_citation: 'NOT_APPLICABLE: ci-state criterion'
+  - id: 9
+    kind: re-run
+    status: PASS
+    code_citation: 'package.json:59'
+    test_citation: 'NOT_APPLICABLE: re-run criterion'
+    members:
+      - member: 'develop-task'
+        evidence: 'skills/develop-task/SKILL.md:2'
+        status: PASS
+      - member: 'develop-story'
+        evidence: 'skills/develop-story/SKILL.md:2'
+        status: PASS
+      - member: 'develop-bug'
+        evidence: 'skills/develop-bug/SKILL.md:2'
+        status: PASS
+      - member: 'develop-batch'
+        evidence: 'skills/develop-batch/SKILL.md:2'
+        status: PASS
+      - member: 'develop-next'
+        evidence: 'skills/develop-next/SKILL.md:2'
+        status: PASS
+      - member: 'qa-task'
+        evidence: 'skills/qa-task/SKILL.md:2'
+        status: PASS
+      - member: 'qa-story'
+        evidence: 'skills/qa-story/SKILL.md:2'
+        status: PASS
+      - member: 'qa-fix'
+        evidence: 'skills/qa-fix/SKILL.md:2'
+        status: PASS
+      - member: 'review-pr'
+        evidence: 'skills/review-pr/SKILL.md:2'
+        status: PASS
+  - id: 10
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/develop-pipeline-step-4-create-pr.md:223'
+    test_citation: 'evals/shared/tests/open-pr-late-wiring.test.mjs:162'
+  - id: 11
+    kind: documentation
+    status: PASS
+    code_citation: 'docs/reference/configuration.md:502'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+    members:
+      - member: 'openPr'
+        evidence: 'docs/reference/configuration.md:329'
+        status: PASS
+      - member: 'refreshBase'
+        evidence: 'docs/reference/configuration.md:330'
+        status: PASS
+      - member: 'prepareCommand'
+        evidence: 'docs/reference/configuration.md:331'
+        status: PASS
+      - member: 'affectedTestCommand'
+        evidence: 'docs/reference/configuration.md:332'
+        status: PASS
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix the seven high and medium findings before the next gate.'
+      refs: ['shared/resources/pr-readiness.sh']
+  future:
+    - action: 'Update the stale comment in the Step 4 leak check, which says the block runs after /create-pr.'
+      refs: ['shared/resources/develop-pipeline-step-4-create-pr.md']
+      remedy: unverified
+
+deployment_readiness:
+  staging: BLOCKED
+  production: BLOCKED
+  conditions: []

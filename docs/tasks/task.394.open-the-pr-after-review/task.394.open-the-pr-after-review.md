@@ -96,7 +96,7 @@ On a project that starts CI when a PR is open, every push to that PR starts a fu
 
 - `late` **suits a project that starts CI from the PR.** A project that runs CI on every branch push gains little.
 - **A real CI failure still costs a second run.** This task does not promise one run for every change.
-- **The local branch is the only copy until the PR opens.** The run says so at Step 4. A HALT under `late` pushes the branch without opening a PR, so the work is not lost.
+- **The local branch is the only copy until the PR opens.** The run says so at Step 4. A HALT under `late` pushes the branch without opening a PR, so the work is not lost; a bug run halted before Step 2b is the exception and stays local.
 
 ---
 
@@ -239,6 +239,7 @@ Phase 1 is useful alone, and would have caught both red runs in § 2. Ship it fi
 - [x] A failing `affectedTestCommand` gives `tests-failed` with the command and its exit code, and the Step 4 block stops before `/create-pr` (Phase 1; the same two tests).
 - [x] Under `late`, no work commit is pushed and no PR opens before the review loop passes, and then one push and one PR (Phase 3; `open-pr-late-wiring.test.mjs`).
 - [x] Under `late`, a HALT leaves the branch on the remote with no PR (Phase 3; `push-policy.test.mjs`).
+      Except a bug run halted before Step 2b, whose branch stays local (approved by Lorien Gamaroff, 2026-12-31).
 - [x] Under `late`, an attended bug run halts before finalise, and a re-run after the merge commits the closing record on a documentation branch; under `develop-next` it finalises in the code PR (Phase 4; `open-pr-late-wiring.test.mjs`).
 
 ### Performance
@@ -294,6 +295,27 @@ Problems with a named command are fixed in the project's configuration.
 
 ---
 
+## QA Testing Results
+
+**QA Status**: FAIL
+**QA Engineer**: QA Engineer
+**Testing Date**: 2026-12-31
+**Quality Score**: 70/100
+**Gate Decision**: FAIL
+
+### QA Report
+- **Full Report**: [task.394.qa.1.open-the-pr-after-review.md](./task.394.qa.1.open-the-pr-after-review.md)
+- **Gate File**: [task.394.gate.1.open-the-pr-after-review.yml](./task.394.gate.1.open-the-pr-after-review.yml)
+
+### Test Coverage Summary
+- **Tests Executed**: 80
+- **Phases Verified**: 4/5
+- **Critical Issues**: 3
+- **NFR Status**: Security: CONCERNS, Performance: PASS, Reliability: FAIL, Maintainability: PASS
+
+### Key Findings
+The re-run after the merge never reaches the bug close. The documented config block is rejected. A readiness re-run loses the merge record. Four medium findings and one low one.
+
 ## Change Log
 
 <!-- change-log-start -->
@@ -304,6 +326,8 @@ Problems with a named command are fixed in the project's configuration.
 | 2026-12-31 | 1.2     | Review passed (8/10): commit before readiness, held HALT push, passed base, tracker order, bug close under develop-next | review-task |
 | 2026-12-31 |         | Status → ready-for-development                                 | review-task |
 | 2026-12-31 |         | Implemented — 63 files (bundled copies included), 3 new test files | develop |
+| 2026-12-31 |         | QA gate FAIL (70/100) — 8 findings | qa-task |
+| 2026-12-31 |         | QA findings fixed (8), criterion 4 exception approved by Lorien Gamaroff | qa-fix |
 <!-- change-log-end -->
 
 ---

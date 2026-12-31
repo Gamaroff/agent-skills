@@ -136,6 +136,11 @@ while IFS= read -r p; do
     || { echo "HALT: $p carries no task_or_story_directory — a legacy snapshot is no document's by evidence; the detector mislabelled it; nothing deleted"; exit 1; }
   [ "$(canon "$SNAP_DIR")" = "$(canon "{doc-directory}")" ] \
     || { echo "HALT: $p is not a snapshot for {doc-directory} (task_or_story_directory: '$SNAP_DIR') — the detector mislabelled it; nothing deleted"; exit 1; }
+  # A run that halted to WAIT for this merge (openPr: late, task.394) has not finished.
+  if [ "$(jq -r '.halt_reason // ""' "$p")" = "ready-to-merge" ]; then
+    echo "stale snapshot $p KEPT — it waits for this merge to close the bug (halt_reason ready-to-merge)"
+    continue
+  fi
   SNAP_PR=$(jq -r '.pr_url // ""' "$p" 2>/dev/null)
   # An EMPTY pr_url is "no merge evidence" — and `gh pr view ""` would silently resolve the CURRENT
   # branch's PR instead of failing, so the guard comes BEFORE the call (cycle 4, bug 11).
@@ -446,7 +451,7 @@ porcelain re-read.
 `task_or_story_directory` is not this document's, it is **refused, not resumed** — and when a
 snapshot for *this* document names a `pr_url` that is `MERGED`, the detector reports it as
 `stale-snapshot` and **the orchestrator deletes it** (§ Consume Output, verified on disk) rather
-than offering a resume of merged work (obs #88; the detector prompt's Step 1; task.130). A document that reads `status: accepted` is **not** evidence the run
+than offering a resume of merged work (obs #88; the detector prompt's Step 1; task.130). The one exception is a snapshot whose `halt_reason` is `ready-to-merge` (`/develop-bug`, `openPr: late`, task.394): it waits for that merge, is kept, and resumes at Step 7. A document that reads `status: accepted` is **not** evidence the run
 finished — `/finalise` writes it before its second CI reading and before Step 8 — so an accepted
 document with an unmerged PR keeps its snapshot (task.124 QA cycle 2, CR-1). A completed run also deletes its own snapshot at Step 8, so a snapshot
 that reaches this point is either this run's live one or a leftover the detector names.

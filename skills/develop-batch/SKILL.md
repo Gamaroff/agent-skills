@@ -152,8 +152,9 @@ independently via its own Phase 0b machinery.
    anything else and stop on the HALT:
 
    ```bash
-   command node .agents/skills/develop-batch/references/ci-tree-equivalence.js --push-policy 2>/dev/null \
-     | grep -q '"openPr":"late"' \
+   POLICY=$(command node .agents/skills/develop-batch/references/ci-tree-equivalence.js --push-policy 2>&1) \
+     || { echo "HALT: the pipeline configuration could not be read, so openPr is unknown: $POLICY"; exit 1; }
+   printf '%s' "$POLICY" | grep -q '"openPr":"late"' \
      && { echo "HALT: pipeline.openPr is late — /develop-batch needs early. Set pipeline.openPr: early, or run the items with /develop-next"; exit 1; }
    true
    ```

@@ -1840,6 +1840,24 @@ test("openPr: late: a HALT with no PR pushes the branch, and creates it when the
   }
 });
 
+test("openPr: late: a bug halted before Step 2b stays local; after it the HALT pushes (T394-CR-4)", (t) => {
+  for (const [tracker, want] of [
+    [{}, "halt: kept local — no PR is recorded"],
+    [{ tracker_step: "opened" }, "halt: pushed"],
+  ]) {
+    const f = lateRun(t, { ...LATE_LOCK, skill: "develop-bug", ...tracker });
+    git(f.wt, "push", "-q", "origin", "--delete", "feature/x");
+    const r = run("bash", [join(RES, "push-held.sh"), "--site", "halt"], {
+      cwd: f.wt,
+    });
+    assert.equal(r.stdout.trim(), want, r.stderr);
+    assert.equal(
+      git(f.wt, "ls-remote", "origin", "refs/heads/feature/x") !== "",
+      want === "halt: pushed",
+    );
+  }
+});
+
 test("push-held: a usage error is exit 2, and an argument is never read as a site", (t) => {
   const { wt } = fixture(t);
   for (const args of [
