@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+## [v0.76.1] - 2026-12-31
+
 ### Fixed
 
 - **An `access:` restriction supplied by `<<` is no longer lost on PyYAML 6.0.5 (bug 30).** That
