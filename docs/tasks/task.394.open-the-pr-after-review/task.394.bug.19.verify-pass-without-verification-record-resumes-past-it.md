@@ -4,7 +4,7 @@
 **Bug ID**: TASK-394-BUG-19
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: New
+**Status**: Ready for QA
 **Found By**: QA Engineer
 **Date Found**: 2026-12-31
 

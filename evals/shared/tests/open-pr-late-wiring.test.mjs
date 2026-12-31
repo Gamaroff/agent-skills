@@ -18,7 +18,6 @@ import {
   git,
   run,
   ghStub,
-  ghCalls,
   cleanup,
 } from "../../../shared/resources/tests/lib/executed-prose.mjs";
 import ciTreeEquivalence from "../../../shared/resources/ci-tree-equivalence.js";
@@ -41,6 +40,10 @@ const readiness = blockBy(readDoc(STEP4), "pr-readiness.sh");
 const noPr = blockBy(readDoc(LOOP), 'echo "NO_PR=');
 const cyclePush = blockBy(readDoc(LOOP), "--site qa-cycle");
 const bugClose = blockBy(readDoc(BUG_CLOSE), "BUG_CLOSE=$ACTION");
+const taskHalt = blockBy(
+  readDoc("skills/develop-task/SKILL.md"),
+  "push-held.sh --site halt",
+);
 const haltBlock = blockBy(
   readDoc("skills/develop-bug/SKILL.md"),
   "advance-pipeline-lock.sh --halt",
@@ -252,9 +255,11 @@ for (const shell of SHELLS) {
   });
 
   for (const stop of ["pause", "halt"]) {
-    test(`[${shell}] openPr late: a run stopped in the loop by a ${stop} returns to the loop, with no push and no PR`, (t) => {
+    // A terminal HALT sends the branch out, which is its only copy until the PR opens; a pause does not.
+    const sent = stop === "halt" ? 1 : 0;
+    test(`[${shell}] openPr late: a ${stop} in the loop pushes ${sent} time(s), and the restored run is back at its loop step and still defers`, (t) => {
       const p = pipeline(t, "  openPr: late\n");
-      const { bin, argvLog } = ghStub(p.dir, "exit 1");
+      const { bin } = ghStub(p.dir, "exit 1");
       const sh = (script) => {
         const r = run(shell, script, { cwd: p.work, bin });
         assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
@@ -283,9 +288,14 @@ for (const shell of SHELLS) {
         assert.equal(lock(p.work).paused.step, 5, "the pause was not recorded");
       } else {
         sh(
-          `bash ${refs}/advance-pipeline-lock.sh --halt --reason x --step 5 ${DIR}`,
+          bind(taskHalt, {
+            "{halt_reason}": "x",
+            "{halt_step}": "5",
+            "{task-directory}": DIR,
+          }),
         );
       }
+      assert.equal(p.pushCount() - before, sent, `the ${stop}'s own pushes`);
       sh(`bash ${refs}/advance-pipeline-lock.sh --restore ${DIR}`);
 
       const resumed = lock(p.work);
@@ -297,11 +307,7 @@ for (const shell of SHELLS) {
       assert.match(sh(noPr), /NO_PR=yes/);
       commitWork(p.work, 1);
       sh(loopBlock(cyclePush));
-      assert.equal(p.pushCount() - before, 0, "a resumed late run pushed");
-      assert.deepEqual(
-        ghCalls(argvLog).filter((c) => /pr (create|comment)/.test(c)),
-        [],
-      );
+      assert.equal(p.pushCount() - before, sent, "the resumed cycle pushed");
     });
   }
 

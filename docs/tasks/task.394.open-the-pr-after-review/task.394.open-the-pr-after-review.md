@@ -338,6 +338,7 @@ The cycle 5 fixes hold. One medium finding is open: a bug run stopped between it
 | 2026-12-31 |         | QA gate WAIVED (100/100) — 2 low findings accepted by Lorien Gamaroff | qa-task |
 | 2026-12-31 |         | QA findings fixed (5): late resume rules cover develop-bug, pause-and-resume test added, an unclosed fence in a bug report is refused | qa-fix |
 | 2026-12-31 |         | QA gate CONCERNS (80/100) — 3 findings (1 medium, 2 low) | qa-task |
+| 2026-12-31 |         | QA findings fixed (3): a bug run's PASS counts only with its verification record; the halt and pause tests state what they measure | qa-fix |
 <!-- change-log-end -->
 
 ---
