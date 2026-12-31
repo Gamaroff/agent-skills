@@ -4,7 +4,7 @@
 **Bug ID**: TASK-394-BUG-11
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-31
 
@@ -38,6 +38,7 @@ State the condition once: merged, and the reason is not one that keeps it. Then 
 | --- | --- | --- | --- |
 | 2026-12-31 | New | qa-task | Found in QA cycle 2 |
 | 2026-12-31 | Ready for QA | qa-fix | Fixed in cycle 2 |
+| 2026-12-31 | Closed | qa-task | Verified by task.394.qa.3.open-the-pr-after-review.md |
 
 ## Developer Fix Cycle 2
 

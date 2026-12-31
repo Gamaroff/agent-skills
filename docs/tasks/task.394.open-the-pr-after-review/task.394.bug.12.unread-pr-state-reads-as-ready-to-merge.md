@@ -4,7 +4,7 @@
 **Bug ID**: TASK-394-BUG-12
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-31
 
@@ -38,6 +38,7 @@ Halt as ready-to-merge only on `OPEN`; halt with a distinct reason for `CLOSED` 
 | --- | --- | --- | --- |
 | 2026-12-31 | New | qa-task | Found in QA cycle 2 |
 | 2026-12-31 | Ready for QA | qa-fix | Fixed in cycle 2 |
+| 2026-12-31 | Closed | qa-task | Verified by task.394.qa.3.open-the-pr-after-review.md |
 
 ## Developer Fix Cycle 2
 

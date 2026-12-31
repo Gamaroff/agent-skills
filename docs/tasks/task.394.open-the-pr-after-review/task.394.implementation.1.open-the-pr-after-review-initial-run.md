@@ -36,7 +36,7 @@ Implement task 394: a readiness step before a PR's first push, `pipeline.openPr:
 | 1. create-branch           | ✅ Done    | Branch `feature/task.394.*` exists in git                              | Branch created at `6b691b3ab` | — | 2026-12-31T01:27Z |
 | 2. review-task             | ✅ Done    | `task.394.review.{N}.{name}.md` exists (or skip logged)               | review.1, READY 8/10, issue #1119 | — | 2026-12-31T03:54Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | 17/17; comment on #1119 | `.summaries/step-3-iteration-audit-1.json` | 2026-12-31T05:20Z |
-| 4. create-pr               | ⏳ Pending | PR URL; issue comment posted                                           |       | —                    |                 |
+| 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #1120: https://github.com/Gamaroff/agent-skills/pull/1120 | — | 2026-12-31T05:21Z |
 | 5–6. qa-task / qa-fix loop | ⏳ Pending | `task.394.qa.{N}.*.md`; `task.394.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
 | 7. finalise                | ⏳ Pending | `task.394.dod.{N}.*.md`; task `status: accepted`                      |       | —                    |                 |
 | 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
@@ -79,17 +79,87 @@ Implement task 394: a readiness step before a PR's first push, `pipeline.openPr:
 - Fast gate (`ci:fast` on the LAN server), three runs: (1) format check, two new test files, fixed; (2) 6 tests failed (a `git` call with no `maxBuffer`, the no-PR block placed inside the PR Existence Check, one link in `develop-bug`), all fixed; (3) 10304 passed, 3 skipped, 1 failed: the fragment check read an unstaged target from the git index. With the file staged, `doc-links.test.mjs` passes 33/33 locally; the whole gate was not run a fourth time.
 - Also run: `lint:shell` clean, `bundle:check` clean, `quick_validate` for each changed skill.
 
+### Step 4 — Create PR
+
+- Scope paths: `.claude/state/step4-scope-paths.txt` (work item, CHANGELOG.md, docs/reference, evals/shared/tests, shared/resources and the changed skills). Nothing untracked outside it. Commit `95679144a`; leak check OK.
+- Readiness step: `ready`; `merged: false` (branch not behind develop); `prepare: not-configured`; `test: not-configured`.
+- PR #1120 into develop. PR body written by the orchestrator, not the Explore summariser.
+- Post-PR state check: OPEN, read with `gh pr view` (no poller agent).
+- Issue comment posted. GitHub board: in-review → stage-disabled.
+
+### Steps 5–6 — QA loop
+
+- Mapper skipped: the success criteria are checkboxes, not a table.
+- QA-start board re-assert → stage-disabled. QA Cycle 1 — changes-requested: stage-disabled.
+- qa-task dispatched with one read-only code reviewer; the probe engine ran on `pr-readiness.sh --base` (44 runs).
+- Gate comment qa-gate-1: posted by qa-task (dry run of the loop's check answers `dry-run`, so the marker was not read back).
+- Owner-decision check: `has-dev-entry`, no halt.
+- qa-fix cycle 1: the findings ingester and codebase-mapping subagents were not dispatched; the findings and files were already in context.
+- qa-fix cycle 1: user decision on CR-4 — a `develop-bug` run halted before Step 2b stays local (criterion 4 amended, approved by Lorien Gamaroff).
+
 ---
 
 ## Issues Log
 
 _Problems encountered and how they were resolved or escalated._
 
+### Design Decision Required — 2026-12-31
+**Subject**: shared/resources/develop-pipeline-step-5-6-qa-loop.md
+**Mechanism**: how a late run knows which work no review saw: `reviewed_head` on the lock, recorded after the loop, cleared to force another cycle, and checked by walking the commits since.
+**Edge cases**: gate 2: a commit made after the review keeps the old `reviewed_head` and passes; gate 3: clearing `reviewed_head` leaves a resume that records HEAD as reviewed (the same gate shows the commit walk missing merges and renames in `pr-readiness.sh`).
+**Simpler alternative**: store nothing to clear. Take the reviewed commit from the last passing gate's `head:`, and compare trees: HEAD must equal that commit merged with the base (`git merge-tree --write-tree`), apart from the work item's records and the content the pipeline committed itself. One comparison covers commits, side merges, merge-commit edits and renames.
+**Recommended**: replace. Two fix cycles patched this mechanism and each left another route to an unreviewed PR.
+
 ---
 
 ## QA Iteration History
 
 _Track each QA review/fix cycle._
+
+### QA Cycle 1 — 2026-12-31
+**Gate Result**: FAIL
+**Issues Found**: 8 — bug close never reached after the merge; documented config block rejected; readiness re-run loses the merge record; late bug Step 2 halt pushes; ready-to-merge halt pushes; post-merge close on the bugfix branch; `--base` accepts a refspec; batch refusal swallows config errors
+**HIGH findings**: 3
+**MEDIUM findings**: 4
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 1 of 5)
+
+#### qa-fix (5b)
+
+- All 8 findings fixed (CR-8 is a comment); each of the other seven and SEC-1 has a test that goes red with its fix removed.
+- CR-4 conflicted with success criterion 4; the user chose "Keep it local". The criterion carries the approved exception.
+- The adversarial pass found that the first CR-6 fix would have halted on a real post-merge re-run (tracked report, stale local base). Fixed, with the test reproducing it.
+- First whole gate: 1 failure (the new test reads `docs/`, so it belongs in `test:docs:suite`). Added.
+
+### QA Cycle 2 — 2026-12-31
+**Gate Result**: FAIL
+**Issues Found**: 7 — late resume can open the PR without readiness; a fix after a readiness halt goes unreviewed; a second post-merge halt loses its snapshot; detector exception sentence inverts; closed or unread PR reads as ready to merge; no base-read population test; quoted command keeps escapes
+**HIGH findings**: 2
+**MEDIUM findings**: 3
+**Traceability**: skipped (no Success Criteria table)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix (cycle 2 of 5); HIGH count fell 3 → 2, no owner or design decision
+
+#### qa-fix (5b)
+
+- All 7 findings and the advisory post-merge sequence fixed (bugs 8–12 Ready for QA). Each new rule has a test that went red with the rule removed.
+- `unreviewed-commits` is new: the work item's directory and the pipeline's own post-review content (`reviewed_blobs`) pass; other work sends the run back to 5a.
+- Repeat subjects: close-bug block, patch (forge read moved to `pr-read.sh`); `ci-tree-equivalence.js`, narrow the contract (quoted escapes refused, not unescaped).
+- First whole `ci:fast` hit the 30-minute limit after one failure (`run-with-untracked-visible` calibration, a `git clone` under load; 48/48 locally). Rerun with `--timeout-min 75`.
+- Rerun green: 10,344 tests, 0 failures; `lint:shell` and `eval:all` green. Committed and pushed `be6728da0`; PR and issue comments posted.
+
+### QA Cycle 3 — 2026-12-31
+**Gate Result**: FAIL
+**Issues Found**: 3 — a resume during the extra review cycle opens the PR; a merge made after the review passes readiness; a base rename hides an overlap
+**HIGH findings**: 2
+**MEDIUM findings**: 1
+**Traceability**: skipped (not re-run — cycle 3)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Halting — design decision required
 
 ---
 

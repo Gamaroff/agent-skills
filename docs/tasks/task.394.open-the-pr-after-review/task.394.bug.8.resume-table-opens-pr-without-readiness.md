@@ -4,7 +4,7 @@
 **Bug ID**: TASK-394-BUG-8
 **Severity**: HIGH
 **Priority**: P1
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-31
 
@@ -39,6 +39,7 @@ A resume can open the PR with failing tests. The readiness record also carries n
 | --- | --- | --- | --- |
 | 2026-12-31 | New | qa-task | Found in QA cycle 2 |
 | 2026-12-31 | Ready for QA | qa-fix | Fixed in cycle 2 |
+| 2026-12-31 | Closed | qa-task | Verified by task.394.qa.3.open-the-pr-after-review.md |
 
 ## Developer Fix Cycle 2
 

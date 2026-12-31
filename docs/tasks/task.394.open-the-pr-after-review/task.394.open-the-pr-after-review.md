@@ -5,7 +5,7 @@ type: task
 description: "The develop pipelines can review and fix a change before its PR opens, on a branch that already holds the latest base and has run the affected tests, so a clean change costs one full CI run."
 tags: [develop-bug, develop-task, develop-story, create-pr, ci]
 category: refactoring
-status: ready-for-review
+status: in-progress
 priority: High
 risk_level: medium
 created: 2026-12-30
@@ -17,7 +17,7 @@ github_issue: 1119
 
 # Technical Task: Pipelines can open the PR after the review loop
 
-**Status:** Ready for Review
+**Status:** In Progress
 **GitHub Issue**: [#1119](https://github.com/Gamaroff/agent-skills/issues/1119)
 **Review**: ✅ All review recommendations from `task.394.review.1.open-the-pr-after-review.md` implemented 2026-12-31
 
@@ -304,17 +304,17 @@ Problems with a named command are fixed in the project's configuration.
 **Gate Decision**: FAIL
 
 ### QA Report
-- **Full Report**: [task.394.qa.2.open-the-pr-after-review.md](./task.394.qa.2.open-the-pr-after-review.md)
-- **Gate File**: [task.394.gate.2.open-the-pr-after-review.yml](./task.394.gate.2.open-the-pr-after-review.yml)
+- **Full Report**: [task.394.qa.3.open-the-pr-after-review.md](./task.394.qa.3.open-the-pr-after-review.md)
+- **Gate File**: [task.394.gate.3.open-the-pr-after-review.yml](./task.394.gate.3.open-the-pr-after-review.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: 134
+- **Tests Executed**: 305
 - **Phases Verified**: 4/5
 - **Critical Issues**: 2
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: FAIL, Maintainability: PASS
 
 ### Key Findings
-All eight cycle 1 findings are fixed. A late resume can open the PR without a passing readiness step, and a fix made after a readiness halt reaches the PR unreviewed. Three medium and two low findings.
+The cycle 2 findings are fixed, one of them only for plain commits. A merge made after the review passes readiness, and a resume during the extra review cycle opens the PR. One medium: a base rename hides an overlap.
 
 ## Change Log
 
@@ -330,6 +330,7 @@ All eight cycle 1 findings are fixed. A late resume can open the PR without a pa
 | 2026-12-31 |         | QA findings fixed (8), criterion 4 exception approved by Lorien Gamaroff | qa-fix |
 | 2026-12-31 |         | QA gate FAIL (80/100) — 7 findings | qa-task |
 | 2026-12-31 |         | QA findings fixed (7 and the post-merge close sequence): unreviewed commits, resume rows, close halts | qa-fix |
+| 2026-12-31 |         | QA gate FAIL (80/100) — 3 findings | qa-task |
 <!-- change-log-end -->
 
 ---
@@ -374,6 +375,6 @@ All eight cycle 1 findings are fixed. A late resume can open the PR without a pa
 
 ---
 
-**Status:** Ready for Review
+**Status:** In Progress
 
 **Next Steps**: run `/develop-task`. QA artifacts land beside this file.
