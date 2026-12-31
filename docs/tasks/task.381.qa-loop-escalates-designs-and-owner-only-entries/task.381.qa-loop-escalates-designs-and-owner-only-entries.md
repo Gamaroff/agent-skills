@@ -5,10 +5,11 @@ type: task
 description: "The develop-task / develop-story QA loop halts for the owner when a gate's only open entries are owner-only or when one mechanism draws HIGH findings on two consecutive gates, offers the loop-limit residual acceptance only where its writer accepts the gate, and makes sure each cycle's qa-gate tracker comment was posted."
 tags: [develop-task, develop-story, qa-loop, observation]
 category: other
-status: ready-for-review
+status: accepted
 priority: Medium
 created: 2026-12-15
 updated: 2026-12-31
+completed_date: 2026-12-31
 assignee:
 estimated_effort_hours: 16
 github_issue: 1096
@@ -17,7 +18,7 @@ pr_number: 1118
 
 # The QA loop escalates designs and owner-only entries
 
-**Status:** Ready for Review
+**Status:** Accepted
 **Review**: ✅ All review recommendations from `task.381.review.1.qa-loop-escalates-designs-and-owner-only-entries.md` implemented 2026-12-30
 **GitHub Issue**: [#1096](https://github.com/Gamaroff/agent-skills/issues/1096)
 
@@ -111,7 +112,7 @@ The test fixtures, not this prose, hold the outcome.
 
 **One owner-decision halt with two triggers**, evaluated in Outcome branching **after** the Convergence check and the route classifier, and **before** the budget test. It is a resolution of the two arms that road to 5b, not a new arm, so the five-arm exhaustiveness held by `pr-review-loop-parity.test.mjs` is unchanged. It runs only on a 5a entry. A 5c `REQUEST CHANGES` re-entry skips it, as the narrowing offer does.
 
-1. **Owner-only queue (obs #253).** New pure function `classifyOwnerOnly(gateContent)` in `qa-diminishing-returns.js`. It returns `owner-only` when (a) at least one entry is open, (b) every open entry's `suggested_owner` is `po` or `sm`, and (c) no `nfr_validation.*.status` reads other than PASS (via `readNfrStatuses`, `:342`). Otherwise it returns `has-dev-entry`, `no-open-entry`, `nfr-not-pass` or `gate-unreadable`. It never throws. A missing `suggested_owner` counts as `dev`. On `owner-only`: write `**Action**: Halting — owner decision required`, run `set-qa-phase.sh 5a`, commit gate N and QA report N, then `--halt --reason owner-decision`. The resume table's new row re-enters at **5a**. Phase 0b refuses that re-entry (re-surfacing the halt) when nothing changed since the halt. The base is **the commit that last wrote gate N**, not the gate's `head:`: the halt itself commits gate N, QA report N and the task document's QA section after `head:`, so a comparison from `head:` never reads "unchanged" (task.371 gate 3: `git diff --stat 2396728a dbd5a6bc` lists those three files). So the halt commits everything the cycle wrote in the work item's directory except the implementation report, and the refusal compares the **working tree** (an uncommitted owner edit counts) against that commit: `G=$(git log -1 --format=%H -- "$GATE_N"); git diff --quiet "$G" -- . ':(exclude){doc-directory}/*.implementation.*'`. Exit 0 refuses, exit 1 re-enters, and an empty `G` or any other exit is "could not look": surface it and do not re-enter. An untracked new file is not seen; the halt message says to commit the change.
+1. **Owner-only queue (obs #253).** New pure function `classifyOwnerOnly(gateContent)` in `qa-diminishing-returns.js`. It returns `owner-only` when (a) at least one entry is open, (b) every open entry's `suggested_owner` is `po` or `sm`, and (c) no `nfr_validation.*.status` reads other than PASS (via `readNfrStatuses`, `:342`). Otherwise it returns `has-dev-entry`, `no-open-entry`, `nfr-not-pass` or `gate-unreadable`. It never throws. A missing `suggested_owner` counts as `dev`. On `owner-only`: write `**Action**: Halting — owner decision required`, run `set-qa-phase.sh 5a`, commit gate N and QA report N, then `--halt --reason owner-decision`. The resume table's new row re-enters at **5a**. Phase 0b refuses that re-entry (re-surfacing the halt) when nothing changed since the halt. The base is **the commit that last wrote gate N**, not the gate's `head:`: the halt itself commits gate N, QA report N and the task document's QA section after `head:`, so a comparison from `head:` never reads "unchanged" (task.371 gate 3: `git diff --stat 2396728a dbd5a6bc` lists those three files). So the halt commits everything the cycle wrote in the work item's directory, the implementation report included, and the refusal compares the **working tree** (an uncommitted owner edit counts) against that commit, the report excluded: `G=$(git log -1 --format=%H -- "$GATE_N"); git diff --quiet "$G" -- . ':(exclude){doc-directory}/*.implementation.*'`. Exit 0 refuses, exit 1 re-enters, and an empty `G` or any other exit is "could not look": surface it and do not re-enter. An untracked new file is not seen; the halt message says to commit the change.
 2. **Design decision (obs #206, #228).** `repeat-subject.mjs` gains `--severity high`, which filters both gates' entries to `severity: high` before the subject comparison (the default is unchanged, so `qa-fix` Step 2.6 reads as before). From cycle 2, run it over gate N, gate N-1 and cycle N-1's qa-fix commit. Those commits are looked up on this branch and by this work item's own subject, anchored at both ends (`git log -E --grep="^fix\(task\.{id}\): qa-fix cycle {N-1}( |$)" origin/{base}..HEAD`, `fix(story.{P}.{E}.{S})` for a story): a bare `qa-fix cycle {N-1}` also matches another work item's commit, cycle 1 matches cycle 10, and a subject may end at the number. No commit found is "could not look". A non-empty `subjects` list halts **unless** the subject is already on its third strike (the third-strike rule then governs) or the report's Decisions Log already holds `Design decision: {file}` from an earlier owner answer. On a halt, write `**Action**: Halting — design decision required`, an Issues Log entry naming the mechanism (from the two `finding:` texts), the edge case each gate found, and a simpler alternative, then `--halt --reason design-decision` at `qa_phase: 5b`. On resume, Phase 0b asks the owner **keep** (patch allowed, and the third-strike rule still binds), **replace** with the named alternative, or **waive**. It logs `Design decision: {file} — {keep|replace|waive} by {owner}` and re-enters at **5b**, passing the chosen move's text to qa-fix as `Approved option: {text, verbatim}`, the form the loop already uses for a named option (task.375; qa-fix Step 2a). For **replace**, the text says the named mechanism may not be patched. The pre-strike paragraph at `:1043` is **replaced** by this trigger: its input (HIGH in one file on two cycles, with the fix touching it) is a subset of the new trigger's. Its "pipeline-created file → delete or replace" advice becomes the escalation entry's recommended answer for such a file.
 3. **At the budget.** When `N == QA_MAX_CYCLES`, the budget test fires first, as today. The loop-limit escalation entry then names any owner-only entries and any HIGH repeat subject under a new `**Owner decisions pending**` line. This keeps every loop-limit decision the tests hold.
 
@@ -168,11 +169,12 @@ The test fixtures, not this prose, hold the outcome.
 
 ## 5. Breaking Changes
 
-None to an API. The pipeline changes behaviour in three places that a consumer may notice:
+None to an API. The pipeline changes behaviour in these places that a consumer may notice:
 
 1. **A run that used to loop now halts.** An owner-only gate, or a second consecutive HIGH gate on one file the fix touched, now halts below the budget. *Migration*: on resume, answer the Phase 0b prompt. A run that wants the old behaviour answers "keep", which allows the patch, and the third-strike rule still applies.
 2. **Two new `**Action**` values and two new `halt_reason` values** (`owner-decision`, `design-decision`). *Migration*: readers of the Action row (the resume table, `accept-qa-residual.js` `planReportEdit`) must treat them as "left the loop, not escalated". A report written before this task carries none of them, so nothing back-fills.
 3. **"Accept the residual" disappears from Phase 0b on a FAIL gate.** *Migration*: none. The route always failed there with `fail-gate`.
+4. **A gate's flow-style `nfr_validation` entry is now read.** The Diminishing-returns exit also refuses on a flow-style status other than PASS, and on a block it cannot read. *Migration*: none.
 
 ---
 
@@ -381,6 +383,8 @@ Both gate 6 findings are fixed. Two low limits of the `--severity` filter are ca
 
 ## Definition of Done - Gaps Identified
 
+**Run 1, historical.** The three gaps below were fixed in `6c40f7729`, and QA cycles 6 and 7 ran after that fix. The status and next steps in this section are as run 1 wrote them.
+
 **Status:** IN PROGRESS. QA gate 5 PASS (100/100) and PR review APPROVE; `/finalise` found three gaps, all low.
 
 ### Missing Criteria:
@@ -398,6 +402,19 @@ Both gate 6 findings are fixed. Two low limits of the `--severity` filter are ca
 **Estimated Effort:** Small.
 
 **Detailed Verification Log:** See `task.381.dod.1.qa-loop-escalates-designs-and-owner-only-entries.md`.
+
+## Definition of Done - PASSED ✅
+
+**Status:** ACCEPTED
+
+- **QA:** gate 7 PASS (100/100), `task.381.qa.7.qa-loop-escalates-designs-and-owner-only-entries.md`; PR review 3 APPROVE
+- **Acceptance criteria:** 16/16
+- **Tests:** 10,274 pass, 0 fail, 3 skipped on the LAN server; CI green on `997b1081d`
+- **Security:** PASS. Three low cases in the gate reader were found and fixed during finalise (`997b1081d`); 86 probes, 0 reproduced
+- **Documentation:** CHANGELOG, QA loop document, runbook and both READMEs
+- **Compliance:** not applicable
+
+**Task marked as ACCEPTED on:** 2026-12-31. **Detailed Verification Log:** `task.381.dod.2.qa-loop-escalates-designs-and-owner-only-entries.md`.
 <!-- change-log-start -->
 ## Change Log
 
@@ -417,9 +434,11 @@ Both gate 6 findings are fixed. Two low limits of the `--severity` filter are ca
 | 2026-12-30 |         | QA findings fixed, 1 iteration (PR review): restore case for an owner-decision halt; body status and files list aligned | qa-fix |
 | 2026-12-30 |         | QA gate PASS (100/100) — 0 findings, cycle 5 | qa-task |
 | 2026-12-30 |  | DoD incomplete — 3 gaps identified | finalise |
+| 2026-12-31 |  | DoD run 1 gaps closed (`6c40f7729`): runbook and README diagrams, one-line gate entries | develop-task |
 | 2026-12-31 |  | QA gate CONCERNS (90/100) — 2 findings, cycle 6 | qa-task |
 | 2026-12-31 |  | QA findings fixed, 1 iteration (cycle 6): `repeat-subject.mjs` is self-contained again and keeps unquoted paths whole | qa-fix |
 | 2026-12-31 |  | QA gate PASS (100/100) — 2 low findings carried to Deferred Work, cycle 7 | qa-task |
+| 2026-12-31 | 1.2 | DoD passed — accepted (PR #1118) | finalise |
 <!-- change-log-end -->
 
 ## Progress Tracking
@@ -491,7 +510,7 @@ All five phases are in. Six points differ from the plan:
 - `qa-fix` Step 2.6 finds the previous fix commit with an unscoped grep (observation #292).
 - The three open questions in Notes.
 - **T381-CR-701** (LOW) — carried to gate 7 `recommendations.future` (route 2b, cycle 7): with `--severity`, a `#` comment on a severity line drops the severity.
-- **T381-CR-702** (LOW) — carried to gate 7 `recommendations.future` (route 2b, cycle 7): with `--severity`, a list nested in an entry splits `file` from `severity`.
+- **T381-CR-702** (LOW) — **fixed** in `997b1081d` (DoD run 2): a deeper `- ` line starts no entry, so a list nested in an entry no longer splits `file` from `severity`.
 
 ---
 

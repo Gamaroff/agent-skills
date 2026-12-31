@@ -1,0 +1,48 @@
+{
+  "sink": "markdown-structure",
+  "entry": "cli:shared/resources/repeat-subject.mjs",
+  "name": "design-repeat-high",
+  "call_site": null,
+  "verdict": "engages",
+  "reason": "hostile-rejected-legitimate-accepted",
+  "executed": 24,
+  "passed": 24,
+  "reproduced": 0,
+  "overblocked": 0,
+  "declined": 0,
+  "declined_cases": [],
+  "escaped": 0,
+  "observation_limits": [
+    "effects-after-accept"
+  ],
+  "shells": null,
+  "interpreter": null,
+  "fake_gh": null,
+  "argv": [
+    "--current",
+    "{input}",
+    "--previous",
+    "p.yml",
+    "--severity",
+    "high",
+    "--changed",
+    "a.js",
+    "--changed",
+    "b,c}.js"
+  ],
+  "args": null,
+  "refusal": null,
+  "input_shape": null,
+  "slot": null,
+  "binds": null,
+  "fixture_setup": null,
+  "fixture_copy": null,
+  "cases_source": {
+    "kind": "cases-file",
+    "path": "docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.dod.2.security.cases.4.json",
+    "sha256": "f0038f3dcc2b2d01edbdf083fa6df9a7bbe3643d130c4b98b61f29eb5be1d212",
+    "count": 24
+  },
+  "reason_detail": null,
+  "ran_at": "2026-12-30T23:46:09.158Z"
+}
