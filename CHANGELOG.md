@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+## [v0.76.0] - 2026-12-31
+
 ### Added
 
 - **Pipelines can open the PR after the review loop (task 394).** `pipeline.openPr: late` keeps the
