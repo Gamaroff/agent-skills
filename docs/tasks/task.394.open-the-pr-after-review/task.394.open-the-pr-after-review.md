@@ -297,24 +297,24 @@ Problems with a named command are fixed in the project's configuration.
 
 ## QA Testing Results
 
-**QA Status**: PASS
+**QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2026-12-31
-**Quality Score**: 100/100
-**Gate Decision**: WAIVED
+**Quality Score**: 80/100
+**Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.394.qa.5.open-the-pr-after-review.md](./task.394.qa.5.open-the-pr-after-review.md)
-- **Gate File**: [task.394.gate.5.open-the-pr-after-review.yml](./task.394.gate.5.open-the-pr-after-review.yml)
+- **Full Report**: [task.394.qa.6.open-the-pr-after-review.md](./task.394.qa.6.open-the-pr-after-review.md)
+- **Gate File**: [task.394.gate.6.open-the-pr-after-review.yml](./task.394.gate.6.open-the-pr-after-review.yml)
 
 ### Test Coverage Summary
-- **Tests Executed**: the readiness, late-wiring and push-policy test files
+- **Tests Executed**: 10374 (`ci:fast`; 0 failed, 3 skipped)
 - **Phases Verified**: 5/5
 - **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: CONCERNS
 
 ### Key Findings
-The cycle 4 findings are fixed. Two low findings are open: a bug-report fence edge case and one stale sentence in create-pr. Lorien Gamaroff accepted both on 2026-12-31 after the last fix cycle, so gate 5 reads WAIVED.
+The cycle 5 fixes hold. One medium finding is open: a bug run stopped between its PASS verdict and its verification record resumes past that record. Two low findings are about the new pause and halt tests.
 
 ## Change Log
 
@@ -337,6 +337,7 @@ The cycle 4 findings are fixed. Two low findings are open: a bug-report fence ed
 | 2026-12-31 |         | QA gate PASS (100/100) — 2 low findings | qa-task |
 | 2026-12-31 |         | QA gate WAIVED (100/100) — 2 low findings accepted by Lorien Gamaroff | qa-task |
 | 2026-12-31 |         | QA findings fixed (5): late resume rules cover develop-bug, pause-and-resume test added, an unclosed fence in a bug report is refused | qa-fix |
+| 2026-12-31 |         | QA gate CONCERNS (80/100) — 3 findings (1 medium, 2 low) | qa-task |
 <!-- change-log-end -->
 
 ---

@@ -160,6 +160,36 @@ The owner accepted gate 5's two low findings, and Step 5c ran. It returned CONCE
 2. Or fix them by hand and re-run QA.
 3. Or leave the PR open and take them as a follow-up.
 
+### QA Loop Limit Reached — 2026-12-31 (gate 6)
+
+The pipeline ran 6 qa-task gates and 5 fix cycles. The owner granted the fifth fix cycle. Gate 6 reads CONCERNS: the fixes hold and brought three new findings, which are handed over unfixed.
+
+**Final gate status**: CONCERNS
+**HIGH findings per cycle**: 3, 2, 2, 1, 0, 0
+**Remaining issues** (from final gate file):
+- T394-C6-CR-1, medium, `shared/resources/develop-pipeline-resume-contract.md`: a `develop-bug` late run stopped after its PASS verdict and before its verification record resumes past that record, and readiness refuses it each time.
+- T394-C6-CR-2, low, `evals/shared/tests/open-pr-late-wiring.test.mjs`: the halt test leaves out the halt push that a real halt makes.
+- T394-C6-CR-3, low, same file: the no-PR assertion cannot fail.
+
+**What was attempted per cycle**:
+- Cycle 1: 8 findings fixed
+- Cycle 2: 7 findings and the post-merge close sequence fixed
+- Cycle 3: 3 findings fixed; the unreviewed-work check replaced by a tree comparison
+- Cycle 4: 4 findings fixed
+- Cycle 5: the PR review's 3 findings and gate 5's 2 lows fixed
+- Cycle 6: gate only
+
+**Likely root cause**: each fix adds a small amount of new text or test, and the next gate reads it. All three are in the cycle 5 fixes.
+
+**Third-strike files**: none
+
+**Owner decisions pending**: none
+
+**Recommended next steps**:
+1. Grant one more cycle: all three are small (one table row and two tests), then gate and `/review-pr`.
+2. Or accept the residual: waive the three, then `/review-pr` and `/finalise`.
+3. Or fix by hand and re-run QA.
+
 ---
 
 ## QA Iteration History
@@ -254,6 +284,26 @@ _Track each QA review/fix cycle._
 **PR Review**: CONCERNS — 2 open coverage findings ([pr-review.1](./task.394.pr-review.1.open-the-pr-after-review.md)); counts as REQUEST CHANGES, and no cycle is left
 **Loop exit**: residual accepted by Lorien Gamaroff on 2026-12-31 (accept-qa-residual)
 **Action**: Proceeding to 5c (PR conformance review)
+
+#### qa-fix (5b)
+
+- QA loop re-entry: 1 extra cycles granted; 0 cycle(s) run outside the loop back-filled from disk.
+- Approved option: fix all three plus the 2 accepted lows.
+- Fixed PC-1, PC-2, PC-3, T394-C5-CR-1 and T394-C5-CR-2 in commit 492d0d670 (pushed).
+- T394-C5-CR-1: refused instead of the suggested tail restore, which would have let an unclosed fence hide a real failure.
+- Fast gate: `npm run ci:fast` on the LAN server passed (10374 tests, 0 fail, 3 skipped); the first run failed on Prettier only. `lint:shell` clean.
+- Mutation proofs: restoring the old fence fallback, and dropping `open_pr` on restore and on pause clear, each turned the new tests red.
+
+### QA Cycle 6 — 2026-12-31
+
+**Gate Result**: CONCERNS
+**Issues Found**: 1 medium, 2 low — a bug run stopped before its verification record resumes past it; two new tests claim more than they measure
+**HIGH findings**: 0
+**MEDIUM findings**: 1
+**Traceability**: skipped (not re-run — cycle 6)
+**PR Review**: not run (the gate did not clear)
+**Loop exit**: n/a — this exit not taken
+**Action**: Escalating — loop limit reached
 
 ---
 
