@@ -4,7 +4,7 @@
 **Bug ID**: TASK-394-BUG-19
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2026-12-31
 
@@ -27,3 +27,9 @@ The resume goes back to the step that writes the record.
 The readiness script refuses with `no-passing-review`, and each later resume takes the same route. Nothing unreviewed is permitted.
 
 The refusal is held by the test `a bug run with no passing verification that names a commit is not ready`; the order of the two writes is read from the verify loop document.
+
+## Status History
+
+| Date | Status | Changed By | Notes |
+| --- | --- | --- | --- |
+| 2026-12-31 | Closed | qa-task | Verified by task.394.qa.7.open-the-pr-after-review.md |

@@ -304,8 +304,8 @@ Problems with a named command are fixed in the project's configuration.
 **Gate Decision**: CONCERNS
 
 ### QA Report
-- **Full Report**: [task.394.qa.6.open-the-pr-after-review.md](./task.394.qa.6.open-the-pr-after-review.md)
-- **Gate File**: [task.394.gate.6.open-the-pr-after-review.yml](./task.394.gate.6.open-the-pr-after-review.yml)
+- **Full Report**: [task.394.qa.7.open-the-pr-after-review.md](./task.394.qa.7.open-the-pr-after-review.md)
+- **Gate File**: [task.394.gate.7.open-the-pr-after-review.yml](./task.394.gate.7.open-the-pr-after-review.yml)
 
 ### Test Coverage Summary
 - **Tests Executed**: 10374 (`ci:fast`; 0 failed, 3 skipped)
@@ -314,7 +314,7 @@ Problems with a named command are fixed in the project's configuration.
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: CONCERNS
 
 ### Key Findings
-The cycle 5 fixes hold. One medium finding is open: a bug run stopped between its PASS verdict and its verification record resumes past that record. Two low findings are about the new pause and halt tests.
+The gate 6 findings are fixed. Two medium findings are open, both in that fix: half of the new pause test cannot fail, and the new resume condition for bug runs overlaps two other rows. Neither lets unreviewed work reach a PR.
 
 ## Change Log
 
@@ -339,6 +339,7 @@ The cycle 5 fixes hold. One medium finding is open: a bug run stopped between it
 | 2026-12-31 |         | QA findings fixed (5): late resume rules cover develop-bug, pause-and-resume test added, an unclosed fence in a bug report is refused | qa-fix |
 | 2026-12-31 |         | QA gate CONCERNS (80/100) — 3 findings (1 medium, 2 low) | qa-task |
 | 2026-12-31 |         | QA findings fixed (3): a bug run's PASS counts only with its verification record; the halt and pause tests state what they measure | qa-fix |
+| 2026-12-31 |         | QA gate CONCERNS (80/100) — 2 findings (2 medium), gate 7 | qa-task |
 <!-- change-log-end -->
 
 ---

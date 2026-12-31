@@ -190,6 +190,32 @@ The pipeline ran 6 qa-task gates and 5 fix cycles. The owner granted the fifth f
 2. Or accept the residual: waive the three, then `/review-pr` and `/finalise`.
 3. Or fix by hand and re-run QA.
 
+### QA Loop Limit Reached — 2026-12-31 (gate 7)
+
+The pipeline ran 7 qa-task gates and 6 fix cycles. The owner granted the sixth fix cycle. Gate 7 reads CONCERNS: the gate 6 findings are fixed, and the fixes brought two new ones.
+
+**Final gate status**: CONCERNS
+**HIGH findings per cycle**: 3, 2, 2, 1, 0, 0, 0
+**Remaining issues** (from final gate file):
+- T394-C7-CR-1, medium, `evals/shared/tests/open-pr-late-wiring.test.mjs`: the pause case cannot fail on a push; the rule itself is held by `push-policy.test.mjs`.
+- T394-C7-CR-2, medium, `shared/resources/develop-pipeline-resume-contract.md`: the bug-run mid-loop condition does not require a Verify Cycle entry.
+
+**What was attempted per cycle**:
+- Cycles 1 to 5: as in the entries above
+- Cycle 6: the three gate 6 findings fixed
+- Cycle 7: gate only
+
+**Likely root cause**: since cycle 4 each gate's findings are in the text and tests of the fix before it.
+
+**Third-strike files**: none
+
+**Owner decisions pending**: none
+
+**Recommended next steps**:
+1. Accept the residual: waive the two findings, `/review-pr`, `/finalise`, and take them as a follow-up task (recommended).
+2. Or grant one more cycle.
+3. Or fix by hand and re-run QA.
+
 ---
 
 ## QA Iteration History
@@ -301,6 +327,27 @@ _Track each QA review/fix cycle._
 **HIGH findings**: 0
 **MEDIUM findings**: 1
 **Traceability**: skipped (not re-run — cycle 6)
+**PR Review**: not run (the gate did not clear)
+**Loop exit**: n/a — this exit not taken
+**Action**: Escalating — loop limit reached
+
+#### qa-fix (5b)
+
+- QA loop re-entry: 1 extra cycles granted; 0 cycle(s) run outside the loop back-filled from disk.
+- Approved option: Lorien Gamaroff, 2026-12-31, "One more cycle": fix all three, run QA and the PR review again, then finalise. No merge.
+- T394-C6-CR-1 (bug 19): the resume table counts a bug run's PASS only with its verification record.
+- T394-C6-CR-2: the halt test runs the whole HALT block and expects its one push.
+- T394-C6-CR-3: both tests renamed to what they measure; the no-PR assertion dropped.
+- Mutation proof: making `push-held.sh` keep a late branch local turns the halt test red (both shells).
+- Probe: `git grep -F "Verify Cycle"` over the hand-authored skill docs (9 files) — resume contract updated; the others restate cycle numbering or entry templates, not this resume rule. Detector prompt line 231 cites the section: unaffected.
+
+### QA Cycle 7 — 2026-12-31
+
+**Gate Result**: CONCERNS
+**Issues Found**: 2 medium — half of the new pause test cannot fail; the new resume condition overlaps two other rows
+**HIGH findings**: 0
+**MEDIUM findings**: 2
+**Traceability**: skipped (not re-run — cycle 7)
 **PR Review**: not run (the gate did not clear)
 **Loop exit**: n/a — this exit not taken
 **Action**: Escalating — loop limit reached
