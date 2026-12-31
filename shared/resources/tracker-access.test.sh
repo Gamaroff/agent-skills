@@ -950,6 +950,13 @@ run_case "$D" "AGENT_SKILLS_CONFIG_TIER=python"
 assert_rc "two DISJOINT << sources, flow form → status 0" "$RC" "0"
 assert_eq "two DISJOINT << sources, flow form → merged"   "$AT" "read-only"
 
+# Two `<<` lines INSIDE a source declared at the merge site. That mapping is never constructed, so
+# only the flattening step sees it (bug 30: PyYAML 6.0.5 keeps just the last `<<` of a mapping).
+D=$(fixture merge-disjoint-nested 'a: &a {tracker: manual}\nb: &b {vcs: full}\naccess:\n  <<:\n    <<: *a\n    <<: *b\n')
+run_case "$D" "AGENT_SKILLS_CONFIG_TIER=python"
+assert_rc "two << lines inside an inline source → status 0" "$RC" "0"
+assert_eq "two << lines inside an inline source → merged"   "$AT" "manual"
+
 D=$(fixture merge-overlap 'a: &a\n  tracker: manual\nb: &b\n  tracker: full\naccess:\n  <<: *a\n  <<: *b\n')
 run_case "$D" "AGENT_SKILLS_CONFIG_TIER=python"
 assert_rc "two OVERLAPPING << sources → still refused" "$RC" "1"

@@ -84,7 +84,23 @@ import yaml
 # `manual` back to `full` — and the same shape flipped `tracker:`. Treat a duplicate as the config
 # error it is, so the malformed branch fails closed rather than quietly picking one.
 class _StrictLoader(yaml.SafeLoader):
-    pass
+    def flatten_mapping(self, node):
+        # PyYAML 6.0.5 keeps only the LAST `<<` key of a mapping, so a restriction merged by an
+        # earlier line vanished and resolved to `full` (bug 30). Combine them into one list of
+        # sources first, which every version merges whole. The order does not matter: _scan_keys
+        # refuses overlapping sources. Overriding the method also covers its own recursion into a
+        # source declared at the merge site.
+        merges = [(k, v) for k, v in node.value if k.tag == "tag:yaml.org,2002:merge"]
+        if len(merges) > 1:
+            sources = []
+            for _, v in merges:
+                sources.extend(v.value if isinstance(v, yaml.SequenceNode) else [v])
+            key = merges[0][0]
+            joined = yaml.SequenceNode("tag:yaml.org,2002:seq", sources,
+                                       start_mark=key.start_mark, end_mark=key.end_mark)
+            node.value = [(key, joined)] + [
+                (k, v) for k, v in node.value if k.tag != "tag:yaml.org,2002:merge"]
+        super().flatten_mapping(node)
 
 def _merge_source_keys(loader, mapping, seen=None):
     """Every key ONE mapping node contributes, including those it inherits through its own `<<`.
