@@ -2329,43 +2329,29 @@ the report path in the implementation report. Then emit the Step 7 transition bl
 Only with `NO_PR=yes`, after 5c returned APPROVE or a CONCERNS that exits, and its carry has run.
 Do these in order; the lock stays at step 5 until the PR is open.
 
-1. **Record the reviewed commit, then commit what is left.** The block below notes on the lock the
-   commit the review cleared, and the content of the carry's staged fixes; values already there are
-   kept, so a re-run after a HALT does not move them. The readiness script reads both: it reports every
-   merge since, and refuses any other work committed since.
+1. **Note the carried fixes, then commit what is left.** The readiness script reads the commit the
+   review cleared from the newest gate's `head:`, and compares the branch with that commit merged
+   with the base: anything else was never reviewed. Nothing about it is stored or cleared. The one
+   thing to note is what the carry staged, so those fixes are not taken for unreviewed work. It is
+   noted once per reviewed commit: a re-run after a HALT does not take what is staged then.
 
    ```bash
-   # The commit the review cleared, and the staged fixes it carried (task.394). Kept when already recorded.
-   LOCK=.claude/state/develop-pipeline.lock
-   BLOBS=$(git -c core.quotePath=false diff --cached --raw --no-renames --abbrev=40 \
-       | jq -Rn '[inputs | split("\t") | {(.[1]): [.[0] | split(" ")[3]]}] | add // {}') \
-     && TMP=$(mktemp "$LOCK.XXXXXX") \
-     && jq --arg h "$(git rev-parse HEAD)" --argjson b "$BLOBS" \
-          'if .reviewed_head then . else .reviewed_head = $h | .reviewed_blobs = $b end' "$LOCK" > "$TMP" \
-     && mv "$TMP" "$LOCK" \
-     || { rm -f "$TMP"; echo "HALT: the lock was not updated with reviewed_head"; exit 1; }
+   # The fixes the review carried, still staged (task.394).
+   bash .agents/skills/{develop-story|develop-task}/references/pr-readiness.sh --record-carry \
+     || { echo "HALT: the carried fixes were not recorded"; exit 1; }
    ```
 
    Then commit the review report, any doc fixes the carry staged, and the implementation report with
    `/commit-changes --scope {work-item-dir}`. Under `early` they ride `/finalise`'s commit; here the
    branch must be clean before it is pushed.
-2. **Run the Readiness Step** of `develop-pipeline-step-4-create-pr.md#readiness-step` (it reads
-   `reviewed_head` from the lock), with its table
+2. **Run the Readiness Step** of `develop-pipeline-step-4-create-pr.md#readiness-step`, with its table
    and its rule: any `reason` but `ready` stops the PR from opening. On a HALT here the branch is
    pushed by the HALT itself, and no PR opens.
 3. **One more review cycle when the review is out of date.** It is when the record's `reason` is
-   `unreviewed-commits`, or its `merged` is `true` and its `overlap` is not empty. Log which, clear
-   the recorded commit so the next pass records its own, and return to **5a** for one more cycle. It
-   counts against the gate budget like any other: at `N == QA_MAX_CYCLES`, escalate instead.
-
-   ```bash
-   # The review that cleared is out of date: forget which commit it was (task.394).
-   LOCK=.claude/state/develop-pipeline.lock
-   TMP=$(mktemp "$LOCK.XXXXXX") \
-     && jq 'del(.reviewed_head, .reviewed_blobs)' "$LOCK" > "$TMP" \
-     && mv "$TMP" "$LOCK" \
-     || { rm -f "$TMP"; echo "HALT: reviewed_head was not cleared on the lock"; exit 1; }
-   ```
+   `unreviewed-commits`, or its `merged` is `true` and its `overlap` is not empty. Log which and
+   return to **5a** for one more cycle: its gate names the new commit. A run that stops in between
+   gets the same answer on resume. The cycle counts against the gate budget like any other: at
+   `N == QA_MAX_CYCLES`, escalate instead.
 4. **Open the PR**: invoke `/create-pr` as `develop-pipeline-step-4-create-pr.md#invoke-create-pr`
    sets out, then write the lock's `pr_url` and do that document's Post-PR Steps and tracker updates
    (`in-review`).

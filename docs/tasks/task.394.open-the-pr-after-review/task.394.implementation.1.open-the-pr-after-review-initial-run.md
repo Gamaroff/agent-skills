@@ -96,6 +96,9 @@ Implement task 394: a readiness step before a PR's first push, `pipeline.openPr:
 - Owner-decision check: `has-dev-entry`, no halt.
 - qa-fix cycle 1: the findings ingester and codebase-mapping subagents were not dispatched; the findings and files were already in context.
 - qa-fix cycle 1: user decision on CR-4 — a `develop-bug` run halted before Step 2b stays local (criterion 4 amended, approved by Lorien Gamaroff).
+- QA cycle 3: halted on design decision. Design decision: shared/resources/develop-pipeline-step-5-6-qa-loop.md — replace by Lorien Gamaroff
+- Re-entry at 5b on gate 3, cycle 3. QA Cycle 3 — changes-requested: stage-disabled.
+- qa-fix cycle 3: `develop-bug` writes no gate, so the reviewed commit is read from a `**Verified head**` line in the bug report's QA Verification — accepted by Lorien Gamaroff over writing a gate file or storing it on the lock.
 
 ---
 
@@ -159,7 +162,15 @@ _Track each QA review/fix cycle._
 **Traceability**: skipped (not re-run — cycle 3)
 **PR Review**: not reached — gate did not exit the loop
 **Loop exit**: n/a — this exit not taken
-**Action**: Halting — design decision required
+**Action**: Running qa-fix (cycle 3 of 5)
+
+#### qa-fix (5b)
+
+- All 3 findings fixed and bug 9 with them (bugs 9, 13, 14, 15 Ready for QA), by replacing the mechanism as the design decision set out. `reviewed_head` and the commit walk are gone; `pr-readiness.sh` compares HEAD with the reviewed commit merged with the base.
+- Approved option: every clause built. `develop-bug` writes no gate, so it reads `**Verified head**` from the bug report (my reading of the option). Addition: a conflicted file always counts.
+- Found in the adversarial pass and fixed: `merge-tree` stderr mixed into its output; content noted against an earlier review still allowed (`reviewed_blobs_at`).
+- 11 mutations of the new script each turned a test red. CR-4 (low, advisory) not changed.
+- `ci:fast` green on the LAN server: 10,358 tests, 0 failures, 3 skipped.
 
 ---
 

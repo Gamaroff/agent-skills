@@ -4,7 +4,7 @@
 **Bug ID**: TASK-394-BUG-14
 **Severity**: HIGH
 **Priority**: P1
-**Status**: New
+**Status**: Ready for QA
 **Found By**: QA Engineer
 **Date Found**: 2026-12-31
 
@@ -39,3 +39,12 @@ Report `unreviewed-commits` for a merge since the review whose second parent is 
 | Date | Status | Changed By | Notes |
 | --- | --- | --- | --- |
 | 2026-12-31 | New | qa-task | Found in QA cycle 3 |
+| 2026-12-31 | Ready for QA | qa-fix | Fixed in cycle 3 |
+
+## Developer Fix Cycle
+
+**Root cause**: unreviewed work was found by walking commits, and merge commits were skipped.
+
+**Fix**: one tree comparison. HEAD must equal the reviewed commit merged with the base it holds (`git merge-tree --write-tree`), apart from the work item's records and the content the pipeline commits itself. A file git's merge reports as conflicted always counts.
+
+**Files**: `shared/resources/pr-readiness.sh`. **Tests**: `pr-readiness.test.mjs` (side-branch merge, edit inside a base merge, hand-resolved conflicts, a deleted file kept).

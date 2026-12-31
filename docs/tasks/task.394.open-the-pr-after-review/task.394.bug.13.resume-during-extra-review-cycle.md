@@ -4,7 +4,7 @@
 **Bug ID**: TASK-394-BUG-13
 **Severity**: HIGH
 **Priority**: P1
-**Status**: New
+**Status**: Ready for QA
 **Found By**: QA Engineer
 **Date Found**: 2026-12-31
 
@@ -39,3 +39,12 @@ Mark the review out of date where the resume reads it, in the same step that del
 | Date | Status | Changed By | Notes |
 | --- | --- | --- | --- |
 | 2026-12-31 | New | qa-task | Found in QA cycle 3 |
+| 2026-12-31 | Ready for QA | qa-fix | Fixed in cycle 3 |
+
+## Developer Fix Cycle
+
+**Root cause**: the reviewed commit was kept on the lock and deleted to force another review, so an interrupted run had nothing left to read and recorded the current HEAD.
+
+**Fix**: nothing is stored or deleted. `pr-readiness.sh` reads the commit from the newest passing gate on every run, so a resume gets the same answer as the run it replaces. A newer gate that reads FAIL, or no gate, is `no-passing-review`.
+
+**Files**: `shared/resources/pr-readiness.sh`, the Step 5–6 loop doc, the bug verify loop doc. **Tests**: `pr-readiness.test.mjs` ("a re-run after a failed test still names the merge", run three times).

@@ -4,7 +4,7 @@
 **Bug ID**: TASK-394-BUG-15
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: New
+**Status**: Ready for QA
 **Found By**: QA Engineer
 **Date Found**: 2026-12-31
 
@@ -39,3 +39,12 @@ Add `--no-renames` to the overlap diffs and a rename case to `pr-readiness.test.
 | Date | Status | Changed By | Notes |
 | --- | --- | --- | --- |
 | 2026-12-31 | New | qa-task | Found in QA cycle 3 |
+| 2026-12-31 | Ready for QA | qa-fix | Fixed in cycle 3 |
+
+## Developer Fix Cycle
+
+**Root cause**: the overlap diffs paired a delete with an add, so a renamed file's old name appeared on one side only.
+
+**Fix**: every overlap diff runs with `--no-renames`, both for this run's merge and for the comparison with the reviewed commit.
+
+**Files**: `shared/resources/pr-readiness.sh`. **Tests**: `pr-readiness.test.mjs` ("a file the base renamed still counts as overlap", both paths).

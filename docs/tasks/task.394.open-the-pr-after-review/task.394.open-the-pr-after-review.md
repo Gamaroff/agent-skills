@@ -5,7 +5,7 @@ type: task
 description: "The develop pipelines can review and fix a change before its PR opens, on a branch that already holds the latest base and has run the affected tests, so a clean change costs one full CI run."
 tags: [develop-bug, develop-task, develop-story, create-pr, ci]
 category: refactoring
-status: in-progress
+status: ready-for-review
 priority: High
 risk_level: medium
 created: 2026-12-30
@@ -17,7 +17,7 @@ github_issue: 1119
 
 # Technical Task: Pipelines can open the PR after the review loop
 
-**Status:** In Progress
+**Status:** Ready for Review
 **GitHub Issue**: [#1119](https://github.com/Gamaroff/agent-skills/issues/1119)
 **Review**: ✅ All review recommendations from `task.394.review.1.open-the-pr-after-review.md` implemented 2026-12-31
 
@@ -331,6 +331,7 @@ The cycle 2 findings are fixed, one of them only for plain commits. A merge made
 | 2026-12-31 |         | QA gate FAIL (80/100) — 7 findings | qa-task |
 | 2026-12-31 |         | QA findings fixed (7 and the post-merge close sequence): unreviewed commits, resume rows, close halts | qa-fix |
 | 2026-12-31 |         | QA gate FAIL (80/100) — 3 findings | qa-task |
+| 2026-12-31 |         | QA findings fixed (3): unreviewed work is now found by comparing trees with the reviewed commit, design decision by Lorien Gamaroff | qa-fix |
 <!-- change-log-end -->
 
 ---
@@ -375,6 +376,6 @@ The cycle 2 findings are fixed, one of them only for plain commits. A merge made
 
 ---
 
-**Status:** In Progress
+**Status:** Ready for Review
 
 **Next Steps**: run `/develop-task`. QA artifacts land beside this file.

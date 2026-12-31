@@ -278,14 +278,134 @@ test("a configuration the reader refuses is config-invalid, naming the key", (t)
 });
 
 const LOCK = ".claude/state/develop-pipeline.lock";
+const DIR = "docs/tasks/task.1.x";
+
+const lockOf = (wt) => JSON.parse(readFileSync(join(wt, LOCK), "utf8"));
+const setLock = (wt, patch) =>
+  write(wt, LOCK, JSON.stringify({ ...lockOf(wt), ...patch }));
+
+/** The gate qa-task leaves: the decision, and the commit it judged. */
+const gate = (wt, { n = 1, verdict = "PASS", sha = head(wt), dir = DIR }) =>
+  write(
+    wt,
+    `${dir}/task.1.gate.${n}.x.yml`,
+    `schema: 1\ngate: ${verdict}\n${sha ? `head: '${sha}'\n` : ""}`,
+  );
+
+/** A reviewed branch: an `openPr: late` lock, a PASS gate on the head, `.claude/` ignored. */
+function reviewed(t, { pipeline = "" } = {}) {
+  const { wt } = fixture(t, { pipeline });
+  write(wt, ".git/info/exclude", ".claude/\n");
+  commit(wt, "shared.txt", LINES.replace("1\n", "mine\n"));
+  commit(wt, `${DIR}/task.md`, "task\n");
+  write(
+    wt,
+    LOCK,
+    JSON.stringify({
+      skill: "develop-task",
+      open_pr: "late",
+      task_or_story_id: "1",
+      task_or_story_directory: DIR,
+    }),
+  );
+  gate(wt, {});
+  git(wt, "add", "-A");
+  git(wt, "commit", "-q", "-m", "gate");
+  return wt;
+}
+
+function unreviewed(wt, paths, message) {
+  const r = ready(wt);
+  assert.equal(
+    r.json.reason,
+    "unreviewed-commits",
+    `${message ?? ""} ${r.err}`,
+  );
+  assert.deepEqual(r.json.paths, paths, message);
+  assert.equal(r.code, 1);
+  return r;
+}
+
+test("a reviewed branch with only its records added is ready", (t) => {
+  const wt = reviewed(t);
+  const r = ready(wt);
+  assert.equal(r.json.reason, "ready", r.err);
+  assert.equal(r.json.merged, false);
+});
+
+test("work committed after the review is unreviewed-commits, and stays so until reviewed (T394-C2-CR-2)", (t) => {
+  const wt = reviewed(t);
+  commit(wt, "src/late fix.js", "1\n");
+  for (const run of [1, 2]) unreviewed(wt, ["src/late fix.js"], `run ${run}`);
+});
+
+test("a deleted file and a file outside the work item count too", (t) => {
+  const wt = reviewed(t);
+  git(wt, "rm", "-q", "mine.txt");
+  git(wt, "commit", "-q", "-m", "drop");
+  commit(wt, "docs/tasks/task.2.y/task.md", "other\n");
+  unreviewed(wt, ["docs/tasks/task.2.y/task.md", "mine.txt"]);
+});
+
+test("a later passing gate clears the work, with nothing on the lock to delete", (t) => {
+  const wt = reviewed(t);
+  commit(wt, "src/a.js", "1\n");
+  unreviewed(wt, ["src/a.js"]);
+  gate(wt, { n: 2, verdict: "CONCERNS" });
+  git(wt, "add", "-A");
+  git(wt, "commit", "-q", "-m", "gate 2");
+  assert.equal(ready(wt).json.reason, "ready");
+});
+
+test("a merge of another branch after the review is unreviewed (T394-C3-CR-2)", (t) => {
+  const wt = reviewed(t);
+  git(wt, "checkout", "-q", "-b", "side", "develop");
+  commit(wt, "evil.js", "1\n");
+  git(wt, "checkout", "-q", "feature/x");
+  git(wt, "merge", "-q", "--no-edit", "side");
+  unreviewed(wt, ["evil.js"]);
+});
+
+test("content added inside a merge of the base is unreviewed (T394-C3-CR-2)", (t) => {
+  const wt = reviewed(t);
+  advanceBase(wt, "theirs.txt", "theirs\n");
+  git(wt, "fetch", "-q", "origin");
+  git(wt, "merge", "-q", "--no-commit", "--no-ff", "origin/develop");
+  write(wt, "evil.js", "1\n");
+  git(wt, "add", "-A");
+  git(wt, "commit", "-q", "-m", "merge base");
+  unreviewed(wt, ["evil.js"]);
+});
+
+test("a conflict resolved by hand after the review is unreviewed, markers and all", (t) => {
+  for (const resolution of ["resolved\n", null]) {
+    const wt = reviewed(t);
+    advanceBase(wt, "shared.txt", LINES.replace("1\n", "theirs\n"));
+    git(wt, "fetch", "-q", "origin");
+    assert.throws(() => git(wt, "merge", "-q", "--no-edit", "origin/develop"));
+    if (resolution) write(wt, "shared.txt", resolution);
+    git(wt, "add", "-A");
+    git(wt, "commit", "-q", "-m", "merge base");
+    unreviewed(wt, ["shared.txt"], `resolution ${JSON.stringify(resolution)}`);
+  }
+});
+
+test("a file the base deleted and a hand merge kept is unreviewed, though the tree matches", (t) => {
+  const wt = reviewed(t);
+  git(wt, "checkout", "-q", "develop");
+  git(wt, "rm", "-q", "shared.txt");
+  git(wt, "commit", "-q", "-m", "delete");
+  git(wt, "push", "-q", "origin", "develop");
+  git(wt, "checkout", "-q", "feature/x");
+  git(wt, "fetch", "-q", "origin");
+  assert.throws(() => git(wt, "merge", "-q", "--no-edit", "origin/develop"));
+  git(wt, "add", "shared.txt");
+  git(wt, "commit", "-q", "-m", "merge base, keep ours");
+  unreviewed(wt, ["shared.txt"]);
+});
 
 test("a re-run after a failed test still names the merge made since the reviewed commit (T394-CR-3)", (t) => {
-  const { wt } = fixture(t, {
-    pipeline: "  affectedTestCommand: test -f ok\n",
-  });
-  commit(wt, "shared.txt", LINES.replace("1\n", "mine\n"));
-  write(wt, ".git/info/exclude", ".claude/\n");
-  write(wt, LOCK, JSON.stringify({ reviewed_head: head(wt) }));
+  const wt = reviewed(t, { pipeline: "  affectedTestCommand: test -f ok\n" });
   advanceBase(wt, "shared.txt", LINES.replace("9\n", "theirs\n"));
 
   const first = ready(wt);
@@ -294,88 +414,110 @@ test("a re-run after a failed test still names the merge made since the reviewed
 
   // `ok` is untracked: it lets the test command pass without a commit no review has read.
   write(wt, "ok", "ok\n");
-  const second = ready(wt);
-  assert.equal(second.json.reason, "ready", second.err);
-  assert.equal(second.json.merged, true);
-  assert.deepEqual(second.json.overlap, ["shared.txt"]);
-
-  // A commit that is not behind HEAD says nothing about the merges since: refuse.
-  write(wt, LOCK, JSON.stringify({ reviewed_head: "0".repeat(40) }));
-  const bad = ready(wt);
-  assert.equal(bad.code, 2, bad.err);
-  assert.match(bad.err, /reviewed_head/);
-});
-
-/** A reviewed branch: the lock as the loop leaves it, with `.claude/` ignored. */
-function reviewed(
-  t,
-  { pipeline = "", blobs, dir = "docs/tasks/task.1.x" } = {},
-) {
-  const { wt } = fixture(t, { pipeline });
-  write(wt, ".git/info/exclude", ".claude/\n");
-  write(wt, `${dir}/task.md`, "task\n");
-  git(wt, "add", "-A");
-  git(wt, "commit", "-q", "-m", "work item");
-  const lock = { reviewed_head: head(wt), task_or_story_directory: dir };
-  write(
-    wt,
-    LOCK,
-    JSON.stringify({ ...lock, ...(blobs && { reviewed_blobs: blobs }) }),
-  );
-  return wt;
-}
-
-test("work committed after the review is unreviewed-commits, and stays so until reviewed (T394-C2-CR-2)", (t) => {
-  const wt = reviewed(t);
-  commit(wt, "src/late fix.js", "1\n");
-  for (const run of [1, 2]) {
+  // Every later run answers the same: nothing was stored that a resume could lose (T394-C3-CR-1).
+  for (const run of [2, 3]) {
     const r = ready(wt);
-    assert.equal(r.json.reason, "unreviewed-commits", `run ${run}: ${r.err}`);
-    assert.deepEqual(r.json.paths, ["src/late fix.js"]);
-    assert.equal(r.code, 1);
+    assert.equal(r.json.reason, "ready", `run ${run}: ${r.err}`);
+    assert.equal(r.json.merged, true);
+    assert.deepEqual(r.json.overlap, ["shared.txt"]);
   }
 });
 
-test("a deleted file and a file outside the work item count too", (t) => {
-  const wt = reviewed(t);
-  git(wt, "rm", "-q", "mine.txt");
-  git(wt, "commit", "-q", "-m", "drop");
-  commit(wt, "docs/tasks/task.2.y/task.md", "other\n");
+test("a file the base renamed still counts as overlap (T394-C3-CR-3)", (t) => {
+  for (const setup of [reviewed, (x) => fixture(x).wt]) {
+    const wt = setup(t);
+    if (setup !== reviewed)
+      commit(wt, "shared.txt", LINES.replace("1\n", "mine\n"));
+    git(wt, "checkout", "-q", "develop");
+    git(wt, "mv", "shared.txt", "moved.txt");
+    git(wt, "commit", "-q", "-m", "rename");
+    git(wt, "push", "-q", "origin", "develop");
+    git(wt, "checkout", "-q", "feature/x");
+    const r = ready(wt);
+    assert.equal(r.json.reason, "ready", r.err);
+    assert.deepEqual(r.json.overlap, ["shared.txt"]);
+  }
+});
+
+test("with refreshBase false, a base merged by hand is compared and its overlap named", (t) => {
+  const wt = reviewed(t, { pipeline: "  refreshBase: false\n" });
+  advanceBase(wt, "shared.txt", LINES.replace("9\n", "theirs\n"));
+  git(wt, "fetch", "-q", "origin");
+  git(wt, "merge", "-q", "--no-edit", "origin/develop");
   const r = ready(wt);
-  assert.equal(r.json.reason, "unreviewed-commits", r.err);
-  assert.deepEqual(r.json.paths, ["docs/tasks/task.2.y/task.md", "mine.txt"]);
+  assert.equal(r.json.reason, "ready", r.err);
+  assert.equal(r.json.merged, true);
+  assert.deepEqual(r.json.overlap, ["shared.txt"]);
 });
 
 test("the records in the work item's directory need no second review, however the lock spells it", (t) => {
   for (const spell of [(d) => d, (d) => `${d}/`, (d, wt) => join(wt, d)]) {
     const wt = reviewed(t);
-    const dir = "docs/tasks/task.1.x";
-    const lock = JSON.parse(readFileSync(join(wt, LOCK), "utf8"));
-    lock.task_or_story_directory = spell(dir, wt);
-    write(wt, LOCK, JSON.stringify(lock));
-    commit(wt, `${dir}/report.md`, "report\n");
+    setLock(wt, { task_or_story_directory: spell(DIR, wt) });
+    commit(wt, `${DIR}/report.md`, "report\n");
     const r = ready(wt);
-    assert.equal(r.json.reason, "ready", `${spell(dir, wt)}: ${r.err}`);
+    assert.equal(r.json.reason, "ready", `${spell(DIR, wt)}: ${r.err}`);
   }
 });
 
-test("the carry's recorded content passes; a later edit of the same file does not", (t) => {
+test("--record-carry passes the staged fixes once; nothing staged later is taken for reviewed", (t) => {
   const wt = reviewed(t);
   write(wt, "docs/guide.md", "fixed\n");
-  const blob = git(wt, "hash-object", "docs/guide.md");
-  const lock = JSON.parse(readFileSync(join(wt, LOCK), "utf8"));
-  write(
-    wt,
-    LOCK,
-    JSON.stringify({ ...lock, reviewed_blobs: { "docs/guide.md": [blob] } }),
-  );
-  commit(wt, "docs/guide.md", "fixed\n");
+  git(wt, "add", "docs/guide.md");
+  const first = ready(wt, ["--record-carry"]);
+  assert.equal(first.json.reason, "recorded", first.err);
+  assert.equal(first.code, 0);
+  git(wt, "commit", "-q", "-m", "carry");
   assert.equal(ready(wt).json.reason, "ready");
 
+  // A re-run after a HALT: what is staged now was not carried by the review.
+  write(wt, "src/a.js", "1\n");
+  git(wt, "add", "src/a.js");
+  assert.equal(ready(wt, ["--record-carry"]).json.reason, "already");
+  git(wt, "commit", "-q", "-m", "later");
+  unreviewed(wt, ["src/a.js"]);
+
   commit(wt, "docs/guide.md", "rewritten\n");
-  const r = ready(wt);
-  assert.equal(r.json.reason, "unreviewed-commits", r.err);
-  assert.deepEqual(r.json.paths, ["docs/guide.md"]);
+  unreviewed(wt, ["docs/guide.md", "src/a.js"]);
+});
+
+test("--record-carry records again for the next review's carry", (t) => {
+  const wt = reviewed(t);
+  assert.equal(ready(wt, ["--record-carry"]).json.reason, "recorded");
+  commit(wt, "src/a.js", "1\n");
+  gate(wt, { n: 2 });
+  write(wt, "docs/guide.md", "fixed\n");
+  git(wt, "add", "-A");
+  assert.equal(ready(wt, ["--record-carry"]).json.reason, "recorded");
+  git(wt, "commit", "-q", "-m", "carry");
+  assert.equal(ready(wt).json.reason, "ready");
+});
+
+test("content noted for an earlier review allows nothing after a newer one", (t) => {
+  const wt = reviewed(t);
+  commit(wt, "docs/guide.md", "first\n");
+  gate(wt, { n: 2 });
+  write(wt, "docs/guide.md", "carried\n");
+  git(wt, "add", "-A");
+  assert.equal(ready(wt, ["--record-carry"]).json.reason, "recorded");
+  git(wt, "commit", "-q", "-m", "carry");
+  commit(wt, "docs/guide.md", "newer\n");
+  gate(wt, { n: 3 });
+  git(wt, "add", "-A");
+  git(wt, "commit", "-q", "-m", "gate 3");
+  // Putting the earlier carry's content back is a change gate 3 never read.
+  commit(wt, "docs/guide.md", "carried\n");
+  unreviewed(wt, ["docs/guide.md"]);
+});
+
+test("--record-carry without an openPr: late lock is refused", (t) => {
+  const wt = reviewed(t);
+  setLock(wt, { open_pr: null });
+  const r = ready(wt, ["--record-carry"]);
+  assert.equal(r.json.reason, "no-late-lock", r.err);
+  assert.equal(r.code, 1);
+  rmSync(join(wt, LOCK));
+  assert.equal(ready(wt, ["--record-carry"]).json.reason, "no-late-lock");
 });
 
 test("what prepareCommand changed is committed and ready, with no second review", (t) => {
@@ -392,16 +534,96 @@ test("what prepareCommand changed is committed and ready, with no second review"
   assert.equal(second.json.reason, "ready", second.err);
 });
 
-test("an unreadable work item directory excludes nothing", (t) => {
+test("without a passing gate that names a commit, nothing is ready under openPr: late", (t) => {
+  for (const [spoil, detail] of [
+    [(wt) => gate(wt, { n: 2, verdict: "FAIL" }), /gate: FAIL/],
+    [(wt) => gate(wt, { sha: "" }), /names no head/],
+    [(wt) => gate(wt, { sha: "0".repeat(40) }), /not in this checkout/],
+    [(wt) => rmSync(join(wt, DIR, "task.1.gate.1.x.yml")), /gate/],
+    [
+      (wt) => setLock(wt, { task_or_story_directory: "docs/gone" }),
+      /docs\/gone/,
+    ],
+  ]) {
+    const wt = reviewed(t);
+    spoil(wt);
+    git(wt, "add", "-A");
+    git(wt, "commit", "-q", "--allow-empty", "-m", "spoiled");
+    const r = ready(wt);
+    assert.equal(r.json.reason, "no-passing-review", `${detail} ${r.err}`);
+    assert.match(r.json.detail, detail);
+    assert.equal(r.code, 1);
+  }
+});
+
+test("under openPr: early, or with no lock, no review is asked for", (t) => {
   const wt = reviewed(t);
-  const lock = JSON.parse(readFileSync(join(wt, LOCK), "utf8"));
+  commit(wt, "src/a.js", "1\n");
+  setLock(wt, { open_pr: null });
+  assert.equal(ready(wt).json.reason, "ready");
+  rmSync(join(wt, LOCK));
+  assert.equal(ready(wt).json.reason, "ready");
+});
+
+/** A bug run: no gate; the bug report's QA Verification names the commit the verify judged. */
+function verified(t, records) {
+  const { wt } = fixture(t);
+  write(wt, ".git/info/exclude", ".claude/\n");
+  const sha = head(wt);
+  const dir = "docs/bugs/bug.5.x";
   write(
     wt,
     LOCK,
-    JSON.stringify({ ...lock, task_or_story_directory: "docs/gone" }),
+    JSON.stringify({
+      skill: "develop-bug",
+      open_pr: "late",
+      task_or_story_id: "bug.5",
+      task_or_story_directory: dir,
+    }),
   );
+  for (const [name, blocks] of Object.entries(records(sha)))
+    write(wt, `${dir}/${name}`, `# Bug\n\n## Developer Fix Cycle\n\n${blocks}`);
+  git(wt, "add", "-A");
+  git(wt, "commit", "-q", "-m", "records");
+  return wt;
+}
+
+const verification = (decision, sha) =>
+  `### Iteration 1\n\n#### QA Verification (Ready for QA → Closed/Reopened)\n\n` +
+  (sha ? `**Verified head**: ${sha}\n\n` : "") +
+  `**Decision**: ${decision}\n\n`;
+
+test("a bug run takes the reviewed commit from the passing QA Verification", (t) => {
+  const wt = verified(t, (sha) => ({
+    "bug.5.x.md":
+      verification("Reopened") +
+      verification("Closed (finalised in Step 7)", sha),
+    "bug.5.implementation.1.x.md": "no verification here\n",
+  }));
+  assert.equal(ready(wt).json.reason, "ready");
   commit(wt, "src/a.js", "1\n");
-  assert.deepEqual(ready(wt).json.paths, ["src/a.js"]);
+  unreviewed(wt, ["src/a.js"]);
+});
+
+test("a bug run with no passing verification that names a commit is not ready", (t) => {
+  for (const [records, detail] of [
+    [
+      (sha) => ({
+        "bug.5.x.md": verification("Closed", sha) + verification("Reopened"),
+      }),
+      /not a pass/,
+    ],
+    [() => ({ "bug.5.x.md": verification("Closed") }), /no Verified head/],
+    [() => ({ "bug.5.x.md": "### Iteration 1\n" }), /no one bug report/],
+    [
+      (sha) => ({ "bug.50.x.md": verification("Closed", sha) }),
+      /no one bug report/,
+    ],
+  ]) {
+    const r = ready(verified(t, records));
+    assert.equal(r.json.reason, "no-passing-review", `${detail} ${r.err}`);
+    assert.match(r.json.detail, detail);
+  }
 });
 
 test("a base written as a refspec is refused and no local ref is written (T394-SEC-1)", (t) => {

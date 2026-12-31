@@ -521,9 +521,12 @@ What changes under `late`:
 
 Before any PR opens, `early` included, the **readiness step**
 ([`pr-readiness.sh`](../../shared/resources/pr-readiness.sh)) merges the latest base
-(`refreshBase`), runs `prepareCommand`, then runs `affectedTestCommand`. Under `late` it first refuses
-work committed since the review cleared, apart from the work item's own records and the content the
-pipeline commits for you (carried doc fixes, `prepareCommand` output), and the run reviews again.
+(`refreshBase`), runs `prepareCommand`, then runs `affectedTestCommand`. Under `late` it also compares
+the branch with the commit the review judged, merged with the base: any other difference (a later
+commit, a merge of another branch, an edit inside a merge) sends the run back to review, apart from
+the work item's own records and the content the pipeline commits for you (carried doc fixes,
+`prepareCommand` output). That comparison needs git 2.38 or newer once the base has moved, and fetches
+the base even with `refreshBase: false`.
 
 A command in quotes that holds an escape (`"echo \"a b\""`) is refused: use the other quote style.
 

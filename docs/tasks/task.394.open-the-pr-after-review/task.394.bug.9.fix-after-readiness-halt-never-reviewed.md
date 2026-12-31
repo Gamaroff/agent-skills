@@ -4,7 +4,7 @@
 **Bug ID**: TASK-394-BUG-9
 **Severity**: HIGH
 **Priority**: P1
-**Status**: Reopened
+**Status**: Ready for QA
 **Found By**: QA Engineer
 **Date Found**: 2026-12-31
 
@@ -41,7 +41,12 @@ When code commits that are not merges or pipeline records follow `reviewed_head`
 | 2026-12-31 | New | qa-task | Found in QA cycle 2 |
 | 2026-12-31 | Ready for QA | qa-fix | Fixed in cycle 2 |
 | 2026-12-31 | Reopened | qa-task | Not fixed for merges, see bug 14; task.394.qa.3.open-the-pr-after-review.md |
+| 2026-12-31 | Ready for QA | qa-fix | Fixed in cycle 3 |
 
 ## Developer Fix Cycle 2
 
 `pr-readiness.sh` answers `unreviewed-commits` when work was committed after `reviewed_head`, and both loops go back to 5a. The work item's own records pass, as does the content the pipeline commits for you (`reviewed_blobs`: carried doc fixes and `prepareCommand` output). Tests: `pr-readiness.test.mjs` and `open-pr-late-wiring.test.mjs`.
+
+## Developer Fix Cycle 3
+
+The mechanism was replaced (design decision by Lorien Gamaroff). No `reviewed_head` is stored: `pr-readiness.sh` reads the reviewed commit from the newest passing gate's `head:` (a bug run: the bug report's `**Verified head**`) and compares HEAD with that commit merged with the base. See bug 14.

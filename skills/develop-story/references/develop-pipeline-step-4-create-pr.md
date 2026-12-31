@@ -265,7 +265,8 @@ cat .claude/state/pr-readiness.json
 | `ready` | Go on to `/create-pr` |
 | `prepare-changed-files` | Commit the listed `paths` with `/commit-changes --scope <path> …`, then run the block again. A second `prepare-changed-files` in a row is a HALT: the command does not settle |
 | `dirty-tree` | Commit the listed `paths` if they are this run's work, then run the block again; otherwise HALT |
-| `unreviewed-commits` | `openPr: late` only: `paths` were committed after the review cleared. Not a HALT: go back to the review, as the loop's **After the loop** step 3 sets out |
+| `unreviewed-commits` | `openPr: late` only: `paths` differ from what the review cleared. Not a HALT: go back to the review, as the loop's **After the loop** step 3 sets out |
+| `no-passing-review` | `openPr: late` only: no passing review names the commit it judged. HALT with `detail` |
 | `base-conflict` | HALT. The merge was aborted and the tree is as it was; name the conflicting `paths` |
 | `base-unreadable`, `config-invalid` | HALT with `detail` |
 | `prepare-failed`, `tests-failed` | HALT with the failing command and its exit code (`prepare` / `test` in the record) |

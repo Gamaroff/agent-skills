@@ -45,11 +45,15 @@ const haltBlock = blockBy(
   "advance-pipeline-lock.sh --halt",
 );
 const ontoBase = blockBy(readDoc(BUG_CLOSE), "Onto the merged base");
-const recordReviewed = blockBy(readDoc(LOOP), ".reviewed_head = $h");
-const clearReviewed = blockBy(
-  readDoc(LOOP),
-  "del(.reviewed_head, .reviewed_blobs)",
-);
+const recordCarry = blockBy(readDoc(LOOP), "--record-carry");
+const BUG_LOOP =
+  "skills/develop-bug/references/develop-bug-step-5-6-verify-loop.md";
+const bugRecordCarry = blockBy(readDoc(BUG_LOOP), "--record-carry");
+// The PASS record the verify loop writes, as its document shows it.
+const bugPassRecord = readDoc(BUG_LOOP).match(
+  /```markdown\n(#### QA Verification[\s\S]*?)```/,
+)[1];
+const DIR = "docs/tasks/task.1.x";
 const batchRefusal = blockBy(
   readDoc("skills/develop-batch/SKILL.md"),
   "/develop-batch needs early",
@@ -91,7 +95,14 @@ function pipeline(t, pipelineYaml = "") {
   write(
     work,
     ".claude/state/develop-pipeline.lock",
-    JSON.stringify({ branch: "feature/x", current_step: 1, pr_url: "" }),
+    JSON.stringify({
+      branch: "feature/x",
+      current_step: 1,
+      pr_url: "",
+      skill: "develop-task",
+      task_or_story_id: "1",
+      task_or_story_directory: DIR,
+    }),
   );
   return {
     dir,
@@ -132,6 +143,14 @@ function ok(shell, script, work) {
   return r.stdout;
 }
 
+// The loop passes: qa-task's gate names the commit it judged, and is committed with the records.
+function passGate(work) {
+  const sha = git(work, "rev-parse", "HEAD").trim();
+  write(work, `${DIR}/task.1.gate.1.x.yml`, `gate: PASS\nhead: '${sha}'\n`);
+  git(work, "add", "-A", DIR);
+  git(work, "commit", "-q", "-m", "gate");
+}
+
 // Step 1, Step 4, two fix cycles, and the PR opening after the loop. Returns what reached the forge.
 function drive(t, shell, yaml) {
   const p = pipeline(t, yaml);
@@ -155,6 +174,8 @@ function drive(t, shell, yaml) {
   forge.prsBeforeLoopEnd = forge.prs;
 
   if (ok(shell, noPr, p.work).includes("NO_PR=yes")) {
+    passGate(p.work);
+    ok(shell, loopBlock(recordCarry), p.work);
     ok(
       shell,
       bind(readiness, { [SKILL_PH]: "develop-task", "{Q2_answer}": "develop" }),
@@ -360,9 +381,10 @@ for (const shell of SHELLS) {
 
   test(`[${shell}] a readiness re-run after the loop still names the base merge (T394-CR-3)`, (t) => {
     const p = pipeline(t, "  openPr: late\n");
+    ok(shell, step1(recordOpenPr), p.work);
     commitWork(p.work, 0);
-    ok(shell, recordReviewed, p.work);
-    const reviewed = lock(p.work).reviewed_head;
+    passGate(p.work);
+    ok(shell, loopBlock(recordCarry), p.work);
     git(p.work, "checkout", "-q", "develop");
     write(p.work, "base-moved.txt", "moved\n");
     git(p.work, "add", "base-moved.txt");
@@ -378,28 +400,38 @@ for (const shell of SHELLS) {
         fs.readFileSync(path.join(p.work, ".claude/state/pr-readiness.json")),
       );
     ok(shell, step, p.work);
-    ok(shell, recordReviewed, p.work);
+    ok(shell, loopBlock(recordCarry), p.work);
     ok(shell, step, p.work);
-    assert.equal(lock(p.work).reviewed_head, reviewed, "a re-run moved it");
     assert.equal(record().merged, true, "the re-run forgot the merge");
-    ok(shell, clearReviewed, p.work);
-    assert.equal("reviewed_head" in lock(p.work), false);
-    assert.equal("reviewed_blobs" in lock(p.work), false);
   });
 
-  const bugRecord = blockBy(
-    readDoc(
-      "skills/develop-bug/references/develop-bug-step-5-6-verify-loop.md",
-    ),
-    ".reviewed_head = $h",
-  );
-  for (const [who, record] of [
-    ["story/task", recordReviewed],
-    ["bug", bugRecord],
+  // Each loop's review leaves its own record of the commit it judged: a gate, or for a bug run the
+  // PASS record in the bug report, taken here from the template its document shows.
+  const passBugRecord = (work) => {
+    const sha = git(work, "rev-parse", "HEAD").trim();
+    setLock(work, {
+      skill: "develop-bug",
+      task_or_story_id: "bug.1",
+      task_or_story_directory: "docs/bugs/bug.1.x",
+    });
+    const entry = bugPassRecord.replace(
+      /\{the full output of `git rev-parse HEAD`[^}]*\}/,
+      sha,
+    );
+    assert.notEqual(entry, bugPassRecord, "no Verified head slot to fill");
+    write(work, "docs/bugs/bug.1.x/bug.1.x.md", `# Bug\n\n${entry}`);
+    git(work, "add", "-A", "docs/bugs");
+    git(work, "commit", "-q", "-m", "verified");
+  };
+  for (const [who, pass, record] of [
+    ["story/task", passGate, loopBlock(recordCarry)],
+    ["bug", passBugRecord, bugRecordCarry],
   ]) {
-    test(`[${shell}] the ${who} record block clears the carry it staged, and nothing committed after (T394-C2-CR-2)`, (t) => {
+    test(`[${shell}] the ${who} carry block clears what it staged, and nothing committed after (T394-C2-CR-2)`, (t) => {
       const p = pipeline(t, "  openPr: late\n");
+      ok(shell, step1(recordOpenPr), p.work);
       commitWork(p.work, 0);
+      pass(p.work);
       write(p.work, "docs/guide one.md", "carried fix\n");
       git(p.work, "add", "docs/guide one.md");
       ok(shell, record, p.work);

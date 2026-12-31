@@ -7,39 +7,53 @@
 #
 # Usage:
 #   pr-readiness.sh --base <branch> [--remote <name>]
+#   pr-readiness.sh --record-carry
 #
-# The pipeline lock's `reviewed_head` names the commit the review cleared (openPr: late). When it is set,
-# `merged` and `overlap` cover every merge into the branch since that commit, not only this run's: a run
-# that merged the base and then failed, or a conflict resolved by hand, would otherwise read as "nothing
-# to review again" on the next run.
+# Under `openPr: late` (the pipeline lock's `open_pr`) the review ran before any push, so this script also
+# refuses a branch that holds anything no review saw. Nothing about that is stored and later cleared: the
+# reviewed commit is read from the review's own record each time.
 #
-# A commit made on the branch after that review is `unreviewed-commits`, unless every file it changes is
-# under the lock's `task_or_story_directory` (the pipeline's records) or holds content the pipeline itself
-# commits after the review, named in the lock's `reviewed_blobs` ({path: [blob]}): the loop notes there the
-# doc fixes it carried, and this script what prepareCommand changed. Content, not path, so an edit of
-# your own to one of those files is still seen.
+#   story/task  the `head:` of the newest gate in the lock's `task_or_story_directory`, which must read
+#               PASS, CONCERNS or WAIVED
+#   develop-bug which writes no gate: the `**Verified head**:` of the last decided QA Verification in the
+#               bug report, whose decision must be Closed
 #
-# Order: refuse a dirty tree; refuse unreviewed commits; fetch the base and merge it (unless pipeline.refreshBase is false); run
-# pipeline.prepareCommand (regenerate generated files); run pipeline.affectedTestCommand. The first step
-# that fails ends the run. The caller commits its own work BEFORE calling: the script never commits
-# anything but the base merge, and never pushes.
+# The branch must equal that commit merged with the base it holds (`git merge-tree --write-tree`, git 2.38
+# or newer once the base has moved). One tree comparison covers later commits, merges of other branches,
+# content added inside a merge commit and renames. A difference is `unreviewed-commits`, unless it is
+# under the work item's directory (the pipeline's records) or holds content the pipeline itself commits
+# after the review, named in the lock's `reviewed_blobs` ({path: [blob]}): the doc fixes the review loop
+# carried (`--record-carry`) and what prepareCommand changed. Content, not path, so an edit of your own to
+# one of those files is still seen; `reviewed_blobs_at` ties the rows to one review, and a newer review
+# makes them void. A file the two sides conflict in always counts.
 #
-# One JSON line on stdout. The commands' own output goes to stderr. Exit 0 for `ready` only, 1 for every
-# other reason, 2 for a usage error.
+# `--record-carry` notes the staged fixes the loop carried. It records once per reviewed commit, so a
+# re-run after a HALT does not take whatever is staged then for reviewed work.
+#
+# Order: refuse a dirty tree; fetch the base and merge it (unless pipeline.refreshBase is false); compare
+# with the reviewed commit; run pipeline.prepareCommand (regenerate generated files); run
+# pipeline.affectedTestCommand. The first step that fails ends the run. The caller commits its own work
+# BEFORE calling: the script never commits anything but the base merge, and never pushes.
+#
+# One JSON line on stdout. The commands' own output goes to stderr. Exit 0 for `ready`, `recorded` and
+# `already` only, 1 for every other reason, 2 for a usage error.
 #
 #   reason                 what it means
 #   ready                  merge, prepare and tests are done; push
 #   dirty-tree             a tracked file is staged or modified (`paths`); commit it, then run again
-#   unreviewed-commits     `paths` were committed after the review cleared; review again
+#   unreviewed-commits     `paths` differ from what the review cleared; review again
+#   no-passing-review      `openPr: late` and no passing review names a commit (`detail`)
 #   base-unreadable        the base could not be fetched
 #   base-conflict          git refused the merge; it was aborted and the tree is as it was
 #   prepare-failed         prepareCommand exited non-zero
 #   prepare-changed-files  prepareCommand changed files (`paths`); commit them, then run again
 #   tests-failed           affectedTestCommand exited non-zero
 #   config-invalid         skills-config.yaml at HEAD could not be read
+#   recorded, already      --record-carry: the staged fixes are noted, or were noted before
+#   no-late-lock           --record-carry: no lock of an `openPr: late` run
 #
-#   merged       true when this run merged the base, or a merge landed since the reviewed commit
-#   overlap      files a merge changed that the branch had changed too: a review of them is out of date
+#   merged       true when this run merged the base, or the base moved into the branch since the review
+#   overlap      files the base changed that the branch had changed too: a review of them is out of date
 #   prepare/test {"command", "exit"}, "not-configured" (no command named, which is never a pass), or
 #                "not-run" (an earlier step ended the run)
 #
@@ -48,7 +62,8 @@
 # Untracked files do not make the tree dirty: a merge that would overwrite one is refused by git itself
 # and reported as base-conflict.
 #
-# The engine beside it (spelled out so the bundler ships it): shared/resources/ci-tree-equivalence.js
+# The files beside it (spelled out so the bundler ships them): shared/resources/ci-tree-equivalence.js,
+# shared/resources/qa-cycle.sh
 set -u
 
 HERE="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -56,46 +71,34 @@ ENGINE="$HERE/ci-tree-equivalence.js"
 
 usage() {
   echo "pr-readiness: $1" >&2
-  echo "usage: pr-readiness.sh --base <branch> [--remote <name>]" >&2
+  echo "usage: pr-readiness.sh --base <branch> [--remote <name>] | --record-carry" >&2
   exit 2
 }
 
-BASE="" REMOTE=origin
+BASE="" REMOTE=origin CARRY=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --base)   [ -n "${2:-}" ] || usage "--base needs a value"; BASE="$2"; shift 2 ;;
     --remote) [ -n "${2:-}" ] || usage "--remote needs a value"; REMOTE="$2"; shift 2 ;;
+    --record-carry) CARRY=1; shift ;;
     --json)   shift ;; # the output is always one JSON line
     *) usage "unknown argument '$1'" ;;
   esac
 done
-[ -n "$BASE" ] || usage "--base is required"
-case "$BASE" in -*) usage "--base '$BASE' is not a branch name" ;; esac
-case "$REMOTE" in -*) usage "--remote '$REMOTE' is not a remote name" ;; esac
 command -v node >/dev/null 2>&1 || usage "node is not on PATH"
-# A colon makes `refs/heads/$BASE` a refspec, and the fetch would write a local ref.
-git check-ref-format "refs/heads/$BASE" >/dev/null 2>&1 || usage "--base '$BASE' is not a branch name"
+if [ -z "$CARRY" ]; then
+  [ -n "$BASE" ] || usage "--base is required"
+  case "$BASE" in -*) usage "--base '$BASE' is not a branch name" ;; esac
+  case "$REMOTE" in -*) usage "--remote '$REMOTE' is not a remote name" ;; esac
+  # A colon makes `refs/heads/$BASE` a refspec, and the fetch would write a local ref.
+  git check-ref-format "refs/heads/$BASE" >/dev/null 2>&1 || usage "--base '$BASE' is not a branch name"
+fi
 
 MERGED=false MERGE_CHANGED="" OVERLAP="" PATHS="" DETAIL=""
 PREPARE_CMD="" PREPARE_EXIT="" PREPARE_STATE=not-run
 TEST_CMD="" TEST_EXIT="" TEST_STATE=not-run
 
-# Every merge on the branch's own line since the reviewed commit, this run's included.
-since_review() {
-  local m changed fork mine
-  for m in $(git rev-list --first-parent --merges "$REVIEWED..HEAD"); do
-    changed=$(git -c core.quotePath=false diff --name-only "$m^1" "$m")
-    fork=$(git merge-base "$m^1" "$m^2") || continue
-    mine=$(git -c core.quotePath=false diff --name-only "$fork" "$m^1")
-    MERGED=true
-    MERGE_CHANGED=$(printf '%s\n%s\n' "$MERGE_CHANGED" "$changed" | grep . | sort -u)
-    OVERLAP=$(printf '%s\n%s\n' "$OVERLAP" \
-      "$(printf '%s\n' "$mine" | grep -xF -f <(printf '%s\n' "$changed"))" | grep . | sort -u)
-  done
-}
-
 finish() { # reason
-  [ -z "$REVIEWED" ] || since_review
   R_REASON="$1" R_BASE="$BASE" R_MERGED="$MERGED" R_MERGE_CHANGED="$MERGE_CHANGED" \
     R_OVERLAP="$OVERLAP" R_PATHS="$PATHS" R_DETAIL="$DETAIL" \
     R_PREPARE_STATE="$PREPARE_STATE" R_PREPARE_CMD="$PREPARE_CMD" R_PREPARE_EXIT="$PREPARE_EXIT" \
@@ -115,43 +118,88 @@ finish() { # reason
         paths: list(e.R_PATHS),
         detail: e.R_DETAIL,
       }) + "\n");'
-  [ "$1" = ready ]
-  exit
+  case "$1" in ready|recorded|already) exit 0 ;; *) exit 1 ;; esac
 }
 
 TOP=$(git rev-parse --show-toplevel 2>/dev/null) || usage "not inside a git work tree"
 cd "$TOP" || usage "cannot enter $TOP"
-REVIEWED="" RECORDS="" CLEARED=""
+OPEN_PR="" SKILL="" ITEM="" RECORDS="" CARRIED="" BLOBS_AT="" CLEARED="" REVIEWED=""
 LOCK=.claude/state/develop-pipeline.lock
 if [ -f "$LOCK" ]; then
-  # reviewed_head, the work item's directory, then one "blob<TAB>path" row per reviewed_blobs entry.
+  # open_pr, skill, task_or_story_id, task_or_story_directory, carry_recorded, reviewed_blobs_at, then
+  # one "blob<TAB>path" row per reviewed_blobs entry.
   LOCKED=$(command node -e '
     const l = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
     const rows = Object.entries(l.reviewed_blobs || {})
       .flatMap(([p, shas]) => [].concat(shas).map((sha) => sha + "\t" + p));
-    process.stdout.write([l.reviewed_head || "", l.task_or_story_directory || "", ...rows].join("\n") + "\n");' \
+    const head = [l.open_pr, l.skill, l.task_or_story_id, l.task_or_story_directory, l.carry_recorded,
+      l.reviewed_blobs_at];
+    process.stdout.write([...head.map((v) => v || ""), ...rows].join("\n") + "\n");' \
     "$LOCK" 2>/dev/null) || usage "the pipeline lock $LOCK could not be read"
-  REVIEWED=$(printf '%s\n' "$LOCKED" | sed -n 1p)
-  RECORDS=$(printf '%s\n' "$LOCKED" | sed -n 2p)
-  CLEARED=$(printf '%s\n' "$LOCKED" | sed -n '3,$p')
+  OPEN_PR=$(printf '%s\n' "$LOCKED" | sed -n 1p)
+  SKILL=$(printf '%s\n' "$LOCKED" | sed -n 2p)
+  ITEM=$(printf '%s\n' "$LOCKED" | sed -n 3p)
+  RECORDS=$(printf '%s\n' "$LOCKED" | sed -n 4p)
+  CARRIED=$(printf '%s\n' "$LOCKED" | sed -n 5p)
+  BLOBS_AT=$(printf '%s\n' "$LOCKED" | sed -n 6p)
+  CLEARED=$(printf '%s\n' "$LOCKED" | sed -n '7,$p')
 fi
 
-# Files the branch's own commits since the review changed, less the records and the named content.
-unreviewed() {
-  local c meta path sha prefix=""
-  local spec=(. ':(exclude,top).claude/state')
-  # Repo-relative, asked of git: empty at the repository root, where an exclusion would hide everything.
-  [ -z "$RECORDS" ] || prefix=$(git -C "$RECORDS" rev-parse --show-prefix 2>/dev/null) || prefix=""
-  [ -z "$prefix" ] || spec+=(":(exclude,top,literal)$prefix")
-  for c in $(git rev-list --first-parent --no-merges "$REVIEWED..HEAD"); do
-    # A commit that cannot be read is reported, never skipped as clean.
-    { git -c core.quotePath=false diff-tree -r --no-renames --no-commit-id "$c" -- "${spec[@]}" \
-        || printf 'x\tunreadable commit %s\n' "$c"; } |
-      while IFS=$'\t' read -r meta path; do
-        sha=$(printf '%s' "$meta" | awk '{print $4}')
-        printf '%s\n' "$CLEARED" | grep -qxF -- "$sha"$'\t'"$path" || printf '%s\n' "$path"
-      done
-  done | sort -u
+# The commit the last passing review judged, read from that review's own record.
+reviewed_commit() {
+  local gate verdict sha
+  if [ "$SKILL" = develop-bug ]; then
+    sha=$(command node -e '
+      const fs = require("fs");
+      const path = require("path");
+      const [dir, id] = process.argv.slice(1);
+      const fail = (why) => { process.stdout.write(why); process.exit(1); };
+      if (!dir || !id) fail("the lock names no bug directory or id");
+      const decided = fs.readdirSync(dir)
+        .filter((n) => n.startsWith(id + ".") && n.endsWith(".md") && !n.includes(".implementation."))
+        .map((n) => fs.readFileSync(path.join(dir, n), "utf8")
+          .split(/^(?=#{1,4} )/m)
+          .filter((b) => b.startsWith("#### QA Verification") && /^\*\*Decision\*\*:/m.test(b)))
+        .filter((blocks) => blocks.length);
+      if (decided.length !== 1) fail("no one bug report of " + id + " holds a decided QA Verification");
+      const last = decided[0].at(-1);
+      if (!/^\*\*Decision\*\*:\s*Closed/m.test(last)) fail("the last QA Verification is not a pass");
+      const head = last.match(/^\*\*Verified head\*\*:\s*`?([0-9a-f]{40})\b/m);
+      if (!head) fail("the last QA Verification names no Verified head");
+      process.stdout.write(head[1]);' "$RECORDS" "$ITEM" 2>/dev/null) \
+      || { DETAIL=${sha:-"the bug report could not be read"}; return 1; }
+  else
+    gate=$(bash "$HERE/qa-cycle.sh" "$RECORDS" --path gate 2>&1) || { DETAIL=$gate; return 1; }
+    verdict=$(sed -nE "s/^gate:[[:space:]]*['\"]?([A-Z]+).*/\1/p" "$gate" | head -1)
+    case "$verdict" in
+      PASS|CONCERNS|WAIVED) ;;
+      *) DETAIL="$gate reads gate: ${verdict:-nothing}"; return 1 ;;
+    esac
+    sha=$(sed -nE "s/^head:[[:space:]]*['\"]?([0-9a-f]{40})['\"]?([[:space:]].*)?$/\1/p" "$gate" | head -1)
+    [ -n "$sha" ] || { DETAIL="$gate names no head:"; return 1; }
+  fi
+  REVIEWED=$(git rev-parse --verify --quiet "$sha^{commit}") \
+    || { DETAIL="the reviewed commit $sha is not in this checkout"; return 1; }
+  # Content noted against an earlier review allows nothing now: this review read the branch since.
+  [ "$BLOBS_AT" = "$REVIEWED" ] || CLEARED=""
+}
+
+# Add "blob<TAB>path" rows from stdin to the lock's reviewed_blobs, which belong to the reviewed commit;
+# rows of an earlier review are dropped. "carried" also notes that this review's carry is recorded.
+add_blobs() {
+  command node -e '
+    const fs = require("fs");
+    const [file, at, carried] = process.argv.slice(1);
+    const lock = JSON.parse(fs.readFileSync(file, "utf8"));
+    const blobs = lock.reviewed_blobs_at === at ? { ...lock.reviewed_blobs } : {};
+    for (const row of fs.readFileSync(0, "utf8").split("\n").filter(Boolean)) {
+      const [sha, path] = row.split("\t");
+      blobs[path] = [...new Set([].concat(blobs[path] || [], sha))];
+    }
+    const next = { ...lock, reviewed_blobs: blobs, reviewed_blobs_at: at,
+      ...(carried && { carry_recorded: at }) };
+    fs.writeFileSync(file + ".readiness", JSON.stringify(next, null, 2) + "\n");
+    fs.renameSync(file + ".readiness", file);' "$LOCK" "$REVIEWED" "${1:-}"
 }
 
 # Note what prepareCommand left, so the commit of it is not taken for unreviewed work.
@@ -161,25 +209,20 @@ remember() { # newline-separated paths
     p=${p%\"}   # git status quotes a path with a space
     [ -n "$p" ] || continue
     if [ -e "$p" ]; then printf '%s\t%s\n' "$(git hash-object -- "$p")" "$p"; else printf '%040d\t%s\n' 0 "$p"; fi
-  done | command node -e '
-    const fs = require("fs");
-    const file = process.argv[1];
-    const lock = JSON.parse(fs.readFileSync(file, "utf8"));
-    const blobs = { ...lock.reviewed_blobs };
-    for (const row of fs.readFileSync(0, "utf8").split("\n").filter(Boolean)) {
-      const [sha, path] = row.split("\t");
-      blobs[path] = [...new Set([].concat(blobs[path] || [], sha))];
-    }
-    fs.writeFileSync(file + ".readiness", JSON.stringify({ ...lock, reviewed_blobs: blobs }, null, 2) + "\n");
-    fs.renameSync(file + ".readiness", file);' "$LOCK"
+  done | add_blobs
 }
 
-if [ -n "$REVIEWED" ]; then
-  # A commit that is not behind HEAD says nothing about what was merged since the review.
-  REVIEWED=$(git rev-parse --verify --quiet --end-of-options "$REVIEWED^{commit}") \
-    && git merge-base --is-ancestor "$REVIEWED" HEAD \
-    || usage "the lock's reviewed_head is not a commit in HEAD's history: review again, then clear it"
+if [ -n "$CARRY" ]; then
+  [ "$OPEN_PR" = late ] || { DETAIL="$LOCK is not the lock of an openPr: late run"; finish no-late-lock; }
+  reviewed_commit || finish no-passing-review
+  [ "$CARRIED" != "$REVIEWED" ] || finish already
+  git -c core.quotePath=false diff --cached --raw --no-renames --abbrev=40 \
+    | awk -F'\t' '{ split($1, meta, " "); print meta[4] "\t" $2 }' \
+    | add_blobs carried || usage "the pipeline lock $LOCK was not written"
+  finish recorded
 fi
+
+if [ "$OPEN_PR" = late ]; then reviewed_commit || finish no-passing-review; fi
 
 # The pipeline's own state under .claude/ is never the project's work.
 status() { git -c core.quotePath=false status --porcelain "$@" | grep -v '^...\.claude/' || true; }
@@ -191,10 +234,51 @@ if [ -n "$DIRTY" ]; then
   finish dirty-tree
 fi
 
-if [ -n "$REVIEWED" ]; then
-  PATHS=$(unreviewed)
-  [ -z "$PATHS" ] || finish unreviewed-commits
-fi
+# The files two commits differ in, never pairing a delete with an add: a rename hides the old name.
+changed() { git -c core.quotePath=false diff --name-only --no-renames "$1" "$2"; }
+both() { grep -xF -f <(printf '%s\n' "$2") <<<"$1" | grep . || true; }
+
+# What the branch holds that no review saw: HEAD against the reviewed commit merged with the base.
+compare() { # the base commit the branch holds
+  local held=$1 expected fork merge rc conflicted="" rows prefix=""
+  local spec=(. ':(exclude,top).claude/state')
+  if git merge-base --is-ancestor "$held" "$REVIEWED"; then
+    expected="$REVIEWED^{tree}"
+  else
+    fork=$(git merge-base "$REVIEWED" "$held") \
+      || { DETAIL="no merge base of the reviewed commit and $BASE"; finish base-unreadable; }
+    MERGED=true
+    MERGE_CHANGED=$(changed "$fork" "$held")
+    OVERLAP=$(both "$MERGE_CHANGED" "$(changed "$fork" "$REVIEWED")")
+    rc=0
+    merge=$(git -c core.quotePath=false merge-tree --write-tree "$REVIEWED" "$held") || rc=$?
+    [ "$rc" -le 1 ] \
+      || { DETAIL="git merge-tree --write-tree failed (it needs git 2.38 or newer)"; finish no-passing-review; }
+    expected=$(printf '%s\n' "$merge" | head -1)
+    # "<mode> <oid> <stage><TAB>path" rows, up to the blank line before git's messages.
+    conflicted=$(printf '%s\n' "$merge" | awk 'NR > 1 { if ($0 == "") exit; print }' | cut -f2)
+  fi
+  # Repo-relative, asked of git: empty at the repository root, where an exclusion would hide everything.
+  [ -z "$RECORDS" ] || prefix=$(git -C "$RECORDS" rev-parse --show-prefix 2>/dev/null) || prefix=""
+  [ -z "$prefix" ] || spec+=(":(exclude,top,literal)$prefix")
+  # A tree that cannot be compared is reported, never skipped as clean.
+  rows=$(git -c core.quotePath=false diff-tree -r --no-renames "$expected" HEAD -- "${spec[@]}") \
+    || { DETAIL="HEAD could not be compared with the reviewed commit"; finish no-passing-review; }
+  PATHS=$({
+    printf '%s\n' "$rows" | while IFS=$'\t' read -r meta path; do
+      [ -n "$path" ] || continue
+      sha=$(printf '%s' "$meta" | awk '{print $4}')
+      printf '%s\n' "$CLEARED" | grep -qxF -- "$sha"$'\t'"$path" || printf '%s\n' "$path"
+    done
+    # A resolved conflict was never reviewed, and the resolution can match git's own tree (a file the base
+    # deleted, kept).
+    printf '%s\n' "$conflicted" | while IFS= read -r path; do
+      case "$path" in ""|.claude/state/*) continue ;; esac
+      [ -n "$prefix" ] && [ "${path#"$prefix"}" != "$path" ] && continue
+      printf '%s\n' "$path"
+    done
+  } | sort -u)
+}
 
 CONFIG=""
 read_config() {
@@ -213,29 +297,39 @@ config() {
 }
 
 read_config
-if [ "$(config refreshBase)" != false ]; then
+REFRESH=$(config refreshBase)
+BASE_SHA=""
+# The comparison with the reviewed commit needs the base too, even when it is not to be merged.
+if [ "$REFRESH" != false ] || [ -n "$REVIEWED" ]; then
   if ! FETCH_OUT=$(GIT_TERMINAL_PROMPT=0 git fetch --quiet --no-tags "$REMOTE" "refs/heads/$BASE" 2>&1); then
     DETAIL=$(printf '%s' "$FETCH_OUT" | tail -1)
     finish base-unreadable
   fi
   BASE_SHA=$(git rev-parse --verify --quiet "FETCH_HEAD^{commit}") \
     || { DETAIL="the fetch of $BASE left no commit"; finish base-unreadable; }
-  if ! git merge-base --is-ancestor "$BASE_SHA" HEAD; then
-    PRE=$(git rev-parse HEAD)
-    FORK=$(git merge-base "$PRE" "$BASE_SHA") \
-      || { DETAIL="no merge base with $REMOTE/$BASE (a shallow clone, or unrelated history)"; finish base-unreadable; }
-    if ! MERGE_OUT=$(git merge --no-edit -m "Merge $BASE into $(git rev-parse --abbrev-ref HEAD)" "$BASE_SHA" 2>&1); then
-      PATHS=$(git -c core.quotePath=false diff --name-only --diff-filter=U)
-      DETAIL=$(printf '%s' "$MERGE_OUT" | tail -3 | tr '\n' ' ')
-      if git rev-parse --verify --quiet MERGE_HEAD >/dev/null; then git merge --abort; fi
-      finish base-conflict
-    fi
-    MERGED=true
-    MERGE_CHANGED=$(git -c core.quotePath=false diff --name-only "$PRE" HEAD)
-    OVERLAP=$(git -c core.quotePath=false diff --name-only "$FORK" "$PRE" \
-      | grep -xF -f <(printf '%s\n' "$MERGE_CHANGED") || true)
-    read_config
+fi
+
+if [ "$REFRESH" != false ] && ! git merge-base --is-ancestor "$BASE_SHA" HEAD; then
+  PRE=$(git rev-parse HEAD)
+  FORK=$(git merge-base "$PRE" "$BASE_SHA") \
+    || { DETAIL="no merge base with $REMOTE/$BASE (a shallow clone, or unrelated history)"; finish base-unreadable; }
+  if ! MERGE_OUT=$(git merge --no-edit -m "Merge $BASE into $(git rev-parse --abbrev-ref HEAD)" "$BASE_SHA" 2>&1); then
+    PATHS=$(git -c core.quotePath=false diff --name-only --diff-filter=U)
+    DETAIL=$(printf '%s' "$MERGE_OUT" | tail -3 | tr '\n' ' ')
+    if git rev-parse --verify --quiet MERGE_HEAD >/dev/null; then git merge --abort; fi
+    finish base-conflict
   fi
+  MERGED=true
+  MERGE_CHANGED=$(changed "$PRE" HEAD)
+  OVERLAP=$(both "$MERGE_CHANGED" "$(changed "$FORK" "$PRE")")
+  read_config
+fi
+
+if [ -n "$REVIEWED" ]; then
+  HELD=$(git merge-base HEAD "$BASE_SHA") \
+    || { DETAIL="no merge base with $REMOTE/$BASE (a shallow clone, or unrelated history)"; finish base-unreadable; }
+  compare "$HELD"
+  [ -z "$PATHS" ] || finish unreviewed-commits
 fi
 
 PREPARE_CMD=$(config prepareCommand)
