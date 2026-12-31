@@ -269,6 +269,14 @@ def answer(spec):
         if not isinstance(p, dict):
             return ("s", "__NONE__")
         return _scalar(p.get(child))
+    if kind == "extra":
+        # The first key of <parent> outside the known list, escaped to printable ASCII.
+        parent, _, known = rest.partition(".")
+        p = d.get(parent)
+        for k in (p if isinstance(p, dict) else ()):
+            if k not in known.split(","):
+                return ("v", ascii(k)[:40])
+        return ("s", "__NONE__")
     return ("s", "__ERR__")   # unknown spec — fail closed, never "absent"
 
 def _scalar(v):
@@ -286,8 +294,8 @@ elif mode == "key":
     print(answer("key:" + sys.argv[3])[1])
 elif mode == "shape":
     print(answer("shape:" + sys.argv[3])[1])
-elif mode == "nested":
-    print(answer("nested:%s.%s" % (sys.argv[3], sys.argv[4]))[1])
+elif mode in ("nested", "extra"):
+    print(answer("%s:%s.%s" % (mode, sys.argv[3], sys.argv[4]))[1])
 elif mode == "bulk":
     # One spawn, many answers, NUL-framed and TYPED: each record is
     #     <index> US <kind> US <payload> RS          US = 0x1f, RS = 0x1e, kind ∈ {v, s}
@@ -376,11 +384,13 @@ _config_py_run() {
   # Two explicit branches rather than an unquoted "$flag": an empty unquoted expansion is elided by
   # both shells, but relying on that is exactly the class of shell subtlety this file has already
   # been bitten by twice (${!var}, $ACCESS_MODES). Spell it out.
+  # A crash (a value python cannot print) is a refusal, never "tier 1 unavailable": the awk tier
+  # skipped its subset scan when the probe succeeded, so it must not answer in its place (bug 32).
   if [ -n "$_CONFIG_PY_ISOLATE" ]; then
     "$_CONFIG_PY" "$_CONFIG_PY_ISOLATE" -c "$_CONFIG_PY_PROG" "$SKILLS_CONFIG_FILE" "$@" 2>/dev/null
   else
     "$_CONFIG_PY" -c "$_CONFIG_PY_PROG" "$SKILLS_CONFIG_FILE" "$@" 2>/dev/null
-  fi
+  fi || printf '__ERR__:0:the config reader failed on this file\n'
 }
 
 # config_file_status — can skills-config.yaml be trusted?
@@ -548,6 +558,7 @@ _config_subset_scan() {
 
     # A BOM sits before the first key and hides it from every anchored regex below.
     NR == 1 && substr($0, 1, 3) == "\357\273\277" { refuse("a UTF-8 byte-order mark") }
+    NR == 1 && (substr($0, 1, 2) == "\377\376" || substr($0, 1, 2) == "\376\377") { refuse("a UTF-16 byte-order mark") }
 
     { n = match($0, /[^ \t]/); indent = (n ? n - 1 : -1) }
 
@@ -881,6 +892,53 @@ _config_nested_shape_awk() {
 }
 
 
+# config_unknown_child <parent> <known,known> — echo the first child key of <parent> that is not in
+# the list, quoted; echo nothing when every key is known. A key nobody reads is a restriction that
+# does nothing: `access: {Tracker: manual}` resolved `full` (bug 32).
+config_unknown_child() {
+  local out
+  if out=$(_config_py_run extra "$1" "$2"); then
+    case "$out" in
+      __NONE__ | __ERR__ | __ERR__:*) : ;;
+      *) printf '%s' "$out" ;;
+    esac
+    return 0
+  fi
+  [ -f "$SKILLS_CONFIG_FILE" ] || return 0
+
+  # Tier 2: the flow form on the parent's line, or every line at the first child's indent.
+  awk -v p="$1" -v known="$2" '
+    function check(entry,   k) {
+      k = entry
+      sub(/:([[:space:]].*)?$/, "", k)
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "", k)
+      gsub(/^["\047]|["\047]$/, "", k)
+      if (k != "" && !(k in ok)) { printf "\047%s\047", k; exit }
+    }
+    BEGIN { n = split(known, names, ","); for (i = 1; i <= n; i++) ok[names[i]] = 1 }
+    $0 ~ "^"p":[[:space:]]*\\{" {
+      line = $0
+      sub(/^[^{]*\{/, "", line)
+      sub(/\}[^}]*$/, "", line)
+      n = split(line, parts, ",")
+      for (i = 1; i <= n; i++) {
+        entry = parts[i]
+        sub(/:.*$/, "", entry)
+        check(entry)
+      }
+      next
+    }
+    $0 ~ "^"p":[[:space:]]*(#.*)?$" { in_block = 1; child = -1; next }
+    !in_block || /^[[:space:]]*(#.*)?$/ { next }
+    /^[^[:space:]-]/ { in_block = 0; next }
+    {
+      at = match($0, /[^ \t]/) - 1
+      if (child < 0) child = at
+      if (at <= child) check(substr($0, at + 1))
+    }
+  ' "$SKILLS_CONFIG_FILE" 2>/dev/null
+}
+
 # config_bulk <spec>... — answer several questions in ONE python spawn.
 #
 # WIRE FORMAT (read this before consuming it): a NUL-framed stream of typed records,
@@ -889,7 +947,7 @@ _config_nested_shape_awk() {
 # escaping; the kind byte is what stops a value from ever being read as a signal. Use `config_bulk_get` to read a record rather than open-coding the framing — an earlier
 # version shipped an encoder with no decoder and the two drifted immediately.
 #
-# Specs: `status` | `key:<K>` | `shape:<P>` | `nested:<P>.<C>`. Prints one line per spec, in order,
+# Specs: `status` | `key:<K>` | `shape:<P>` | `nested:<P>.<C>` | `extra:<P>.<C,C>`. Prints one line per spec, in order,
 # using the same sentinels as the individual readers (`__NONE__`, `__MAP__`, `__ERR__`).
 # Returns 1 when tier 1 is unavailable, so the caller falls back to the individual readers — which
 # is also the only correct behaviour, since the awk tier has to answer each question separately.

@@ -1001,7 +1001,7 @@ assert_rc "overlap via a NESTED at-site merge source → refused" "$RC" "1"
 if [ "$AT" = "full" ]; then bad "nested-source overlap must not grant full" "AT=full"; else ok "nested-source overlap → not full"; fi
 
 # …while a nested merge whose inherited keys are genuinely disjoint still resolves.
-D=$(fixture merge-nested-disjoint 'base: &base\n  q: 1\nb: &b\n  tracker: manual\naccess:\n  <<: {<<: *base, x: 1}\n  <<: *b\n')
+D=$(fixture merge-nested-disjoint 'base: &base\n  vcs: full\nb: &b\n  tracker: manual\naccess:\n  <<: {<<: *base}\n  <<: *b\n')
 run_case "$D" "AGENT_SKILLS_CONFIG_TIER=python"
 assert_rc "disjoint nested merge source → status 0" "$RC" "0"
 assert_eq "disjoint nested merge source → resolves"  "$AT" "manual"
@@ -1744,6 +1744,67 @@ for helper in priority estimate; do
       bad "set-github-project-$helper under manual → issues no gh write verb" "$ERRTXT" ;;
     *) ok "set-github-project-$helper under manual → issues no gh write verb" ;;
   esac
+done
+
+# --- Bug 32. A restriction that was not read must not resolve `full` -------------------------------
+echo "  bug 32. Unread access restrictions are refused"
+# refused_case <name> <yaml> <tier>...   ("-" is the default tier)
+refused_case() {
+  local name="$1" yaml="$2" tier D
+  shift 2
+  D=$(fixture "b32-$name" "$yaml")
+  for tier in "$@"; do
+    if [ "$tier" = "-" ]; then run_case "$D"; else run_case "$D" "AGENT_SKILLS_CONFIG_TIER=$tier"; fi
+    assert_rc "$name [$tier] → refused" "$RC" "1"
+    if [ "$AT" = "full" ]; then bad "$name [$tier] must not grant full" "AT=full"; else ok "$name [$tier] → not full"; fi
+  done
+}
+
+# A value python cannot print crashed tier 1, and the awk tier then answered without its subset scan.
+refused_case surrogate 'x: &x {tracker: "\\ud800"}\naccess:\n  <<: *x\n' - python
+refused_case huge-int "x: &x {tracker: 0x$(printf '%05000d' 0 | tr 0 f)}\naccess:\n  <<: *x\n" - python
+
+# A refused file that names `access` without the text `access:`.
+refused_case escaped-key '"acc\\x65ss": {tracker: manual}\ndup: 1\ndup: 2\n' - python
+refused_case escaped-key-valid '"acc\\x65ss": {tracker: manual}\n' awk
+refused_case tagged-key '? !!str access\n: {tracker: manual}\ndup: 1\ndup: 2\n' - awk
+refused_case alias-names-access 'x: &k access\n*k : {tracker: manual}\n' - awk
+D=$(fixture b32-utf16 "")
+printf 'access:\n  tracker: manual\n' | iconv -f UTF-8 -t UTF-16 >"$D/skills-config.yaml"
+for tier in python awk; do
+  run_case "$D" "AGENT_SKILLS_CONFIG_TIER=$tier"
+  assert_rc "UTF-16 file [$tier] → refused" "$RC" "1"
+done
+
+# A key under `access:` that nothing reads.
+refused_case wrong-case 'access: {Tracker: manual}\n' python awk
+refused_case misspelt 'access:\n  trakcer: manual\n' python awk
+refused_case quoted-merge 'access: {"<<": {tracker: manual}}\n' python awk
+refused_case sequence 'access:\n  - tracker: manual\n' python awk
+refused_case flow-on-next-line 'access:\n  {Tracker: manual}\n' python awk
+D=$(fixture b32-named 'access:\n  tracker: full\n  trakcer: manual\n')
+for tier in python awk; do
+  run_case "$D" "AGENT_SKILLS_CONFIG_TIER=$tier"
+  assert_stderr_has "unknown key [$tier] → names it" "trakcer"
+done
+
+# What must still resolve.
+for shape in \
+  'access:\n  # a note\n  tracker: manual\n\n  vcs: full\nprd:\n  other: 1\n' \
+  'access: {tracker: manual, vcs: full}  # why, and more\n' \
+  'access:\r\n  tracker: manual\r\n' ; do
+  D=$(fixture "b32-legal-$RANDOM" "$shape")
+  for tier in python awk; do
+    run_case "$D" "AGENT_SKILLS_CONFIG_TIER=$tier"
+    assert_rc "legal access block [$tier] → status 0" "$RC" "0"
+    assert_eq "legal access block [$tier] → manual" "$AT" "manual"
+  done
+done
+# A refused file that declares no access still degrades to detection.
+for shape in '# who has access to this\nx: 1\nx: 2\n' 'accessToken: a\nx: 1\nx: 2\n' ; do
+  D=$(fixture "b32-degrade-$RANDOM" "$shape")
+  run_case "$D" "AGENT_SKILLS_CONFIG_TIER=python"
+  assert_rc "refused file without access → degrades" "$RC" "0"
 done
 
 # --- Summary -----------------------------------------------------------------
