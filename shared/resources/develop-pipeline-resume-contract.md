@@ -523,13 +523,19 @@ table rows above that ask for one are replaced by these. **The lock's `open_pr` 
 configuration file**, so an edit made while the run was stopped does not switch its mode. A lock
 without the field is `early`.
 
-| The run stopped | Evidence | Resume at |
-| --- | --- | --- |
-| before the Step 4 commit | no "openPr: late — Step 4 committed" line in the Decisions Log | Step 4 |
-| committed, no PR | that line, and no `### QA Cycle` entry | Step 5 |
-| mid-loop | the last `### QA Cycle` entry holds no terminal 5c verdict (the rule of the 5–6 row) | Step 5–6, by the ordinary cycle count |
-| loop passed, no PR | a terminal verdict, `pr_url` empty, and no PR for the branch, pushed or not | the QA loop's **After the loop: open the PR**, step 1: readiness runs again, whatever an earlier record says |
-| PR open, `pr_url` not yet written | a PR exists for the branch and the lock's `pr_url` is empty | write `pr_url`, then the same section from step 4's Post-PR Steps |
+`develop-bug` records its loop differently: one `### Verify Cycle` entry per cycle, with a **Verdict**
+of PASS or FAIL, and no 5c. Read the column for the lock's `skill`.
+
+| The run stopped | Evidence (`develop-task`, `develop-story`) | Evidence (`develop-bug`) | Resume at |
+| --- | --- | --- | --- |
+| before the Step 4 commit | no "openPr: late — Step 4 committed" line in the Decisions Log | the same | Step 4 |
+| committed, no PR | that line, and no `### QA Cycle` entry | that line, and no `### Verify Cycle` entry | Step 5 |
+| mid-loop | the last `### QA Cycle` entry holds no terminal 5c verdict (the rule of the 5–6 row) | the last `### Verify Cycle` entry's **Verdict** is not PASS | Step 5–6, by the ordinary cycle count |
+| loop passed, no PR | a terminal verdict, `pr_url` empty, and no PR for the branch, pushed or not | the last `### Verify Cycle` entry's **Verdict** is PASS, `pr_url` empty, and no PR for the branch | step 1 of the section that opens the PR (below): readiness runs again, whatever an earlier record says |
+| PR open, `pr_url` not yet written | a PR exists for the branch and the lock's `pr_url` is empty | the same | write `pr_url`, then that section from step 4's Post-PR Steps |
+
+The section that opens the PR is the QA loop's **After the loop: open the PR**; for `develop-bug` it is
+the verify loop's **When a verify passes**.
 
 Step 4 is proven by its commit, not by a PR. No per-cycle PR comment is expected, so the 5–6 row's
 "PR comment posted" does not apply: the loop's end is proven by the terminal verdict, and by the PR

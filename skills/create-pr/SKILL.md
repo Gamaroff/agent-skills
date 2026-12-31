@@ -98,7 +98,7 @@ Before asking the user, check whether parameters were supplied:
 **`--scope <path>`** (repeatable):
 
 - The caller may pass one or more `--scope <path>` flags (e.g., `/create-pr --scope docs/tasks/task.5/`)
-- When invoked by the `develop-story` or `develop-task` orchestrator, the work-item dir and changed code paths are passed so only in-scope files are staged in the auto-commit
+- When invoked by a `/develop-*` orchestrator, only the work-item dir is passed: the pipeline has already committed the code and run its checks on that commit, so a code file still uncommitted stays out of the PR
 - Collect all values into a `SCOPE_PATHS` array
 - When invoking `/commit-changes` in Step 2 (uncommitted changes present): forward all values as repeated flags — `/commit-changes --scope p1 --scope p2 ...` (alongside any `--exclude` flags)
 - When there are NO uncommitted changes (commit-changes is not invoked): silently ignore all `--scope` values and log `"--scope received but no commit needed — ignored"`

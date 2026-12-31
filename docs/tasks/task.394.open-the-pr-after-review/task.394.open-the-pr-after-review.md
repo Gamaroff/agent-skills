@@ -138,7 +138,7 @@ Phase 1 is useful alone, and would have caught both red runs in § 2. Ship it fi
 
 - [x] Add `shared/resources/pr-readiness.sh`: merge the base, prepare, test, one `reason`.
 - [x] Read the three keys (`refreshBase`, `prepareCommand`, `affectedTestCommand`) with the existing configuration reader.
-- [x] Step 4: commit with the same `--scope` flags `/create-pr` gets, run the leak check on that commit (a later merge commit would show it no files), then call the script, then `/create-pr`, which pushes and opens. A result other than `ready` halts with the failing command.
+- [x] Step 4: commit with the full `--scope` list (`/create-pr` then gets only the work-item directory, so it commits no code the checks did not see), run the leak check on that commit (a later merge commit would show it no files), then call the script, then `/create-pr`, which pushes and opens. A result other than `ready` halts with the failing command.
 - [x] Record the commands and their exit codes in the implementation report.
 
 ### Phase 2: QA without a PR - Medium risk
@@ -336,6 +336,7 @@ The cycle 4 findings are fixed. Two low findings are open: a bug-report fence ed
 | 2026-12-31 |         | QA findings fixed (4): a command that changes the branch halts, create-pr gets the work-item directory only, the bug loop stages its applied fixes | qa-fix |
 | 2026-12-31 |         | QA gate PASS (100/100) — 2 low findings | qa-task |
 | 2026-12-31 |         | QA gate WAIVED (100/100) — 2 low findings accepted by Lorien Gamaroff | qa-task |
+| 2026-12-31 |         | QA findings fixed (5): late resume rules cover develop-bug, pause-and-resume test added, an unclosed fence in a bug report is refused | qa-fix |
 <!-- change-log-end -->
 
 ---

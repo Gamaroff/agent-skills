@@ -18,6 +18,7 @@ import {
   git,
   run,
   ghStub,
+  ghCalls,
   cleanup,
 } from "../../../shared/resources/tests/lib/executed-prose.mjs";
 import ciTreeEquivalence from "../../../shared/resources/ci-tree-equivalence.js";
@@ -249,6 +250,60 @@ for (const shell of SHELLS) {
       );
     }
   });
+
+  for (const stop of ["pause", "halt"]) {
+    test(`[${shell}] openPr late: a run stopped in the loop by a ${stop} returns to the loop, with no push and no PR`, (t) => {
+      const p = pipeline(t, "  openPr: late\n");
+      const { bin, argvLog } = ghStub(p.dir, "exit 1");
+      const sh = (script) => {
+        const r = run(shell, script, { cwd: p.work, bin });
+        assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
+        return r.stdout;
+      };
+      const refs = ".agents/skills/develop-task/references";
+      const report = `${DIR}/task.1.implementation.1.x.md`;
+      sh(step1(recordOpenPr));
+      commitWork(p.work, 0);
+      write(
+        p.work,
+        report,
+        "# r\n\n## QA Iteration History\n\n### QA Cycle 1 — 2026-01-01\n",
+      );
+      git(p.work, "add", "-A", DIR);
+      git(p.work, "commit", "-q", "-m", "report");
+      setLock(p.work, {
+        current_step: 5,
+        qa_phase: "5b",
+        report_path: report,
+      });
+      const before = p.pushCount();
+
+      if (stop === "pause") {
+        sh(`bash ${refs}/develop-pipeline-on-precompact.sh </dev/null`);
+        assert.equal(lock(p.work).paused.step, 5, "the pause was not recorded");
+      } else {
+        sh(
+          `bash ${refs}/advance-pipeline-lock.sh --halt --reason x --step 5 ${DIR}`,
+        );
+      }
+      sh(`bash ${refs}/advance-pipeline-lock.sh --restore ${DIR}`);
+
+      const resumed = lock(p.work);
+      assert.equal(resumed.paused, undefined);
+      assert.equal(resumed.current_step, 5);
+      assert.equal(resumed.qa_phase, "5b");
+      assert.equal(resumed.open_pr, "late");
+      assert.equal(resumed.pr_url, "");
+      assert.match(sh(noPr), /NO_PR=yes/);
+      commitWork(p.work, 1);
+      sh(loopBlock(cyclePush));
+      assert.equal(p.pushCount() - before, 0, "a resumed late run pushed");
+      assert.deepEqual(
+        ghCalls(argvLog).filter((c) => /pr (create|comment)/.test(c)),
+        [],
+      );
+    });
+  }
 
   test(`[${shell}] the bug close: early or develop-next finalise in the PR; an attended late run waits for the merge`, (t) => {
     const p = pipeline(t);

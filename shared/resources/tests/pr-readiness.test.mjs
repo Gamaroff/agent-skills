@@ -671,7 +671,6 @@ test("a fenced pass record in a bug report is not a verification", (t) => {
 test("a later failure is read past anything that only looks like a fence", (t) => {
   for (const [before, after] of [
     ["```a``` is inline code\n\n", "````\n```\n````\n"],
-    ["```\nnever closed\n\n", "```\nlater\n```\n"],
     ["````\n```\n````\n\n", "```\nlater\n```\n"],
     ["```bash\n```bash\n```\n\n", "```\nlater\n```\n"],
   ]) {
@@ -683,6 +682,41 @@ test("a later failure is read past anything that only looks like a fence", (t) =
     assert.equal(r.json.reason, "no-passing-review", `${before} ${r.err}`);
     assert.match(r.json.detail, /not a pass/);
   }
+});
+
+test("a fence that never closes is refused, wherever it sits (T394-C5-CR-1)", (t) => {
+  const unclosed = "```\nnever closed\n\n";
+  for (const report of [
+    // A real failure after the open fence.
+    (sha) => verification("Closed", sha) + unclosed + verification("Reopened"),
+    // A fenced pass example after a real failure, then an unclosed fence: the example is not read.
+    (sha) =>
+      verification("Reopened") +
+      "```\n" +
+      verification("Closed", sha) +
+      "```\n\n" +
+      unclosed,
+    // An odd fence count, which pairs the failure into a block.
+    (sha) =>
+      verification("Closed", sha) +
+      unclosed +
+      verification("Reopened") +
+      "```\nlater\n```\n",
+  ]) {
+    const wt = verified(t, (sha) => ({ "bug.5.x.md": report(sha) }));
+    const r = ready(wt);
+    assert.equal(r.json.reason, "no-passing-review", r.err);
+    assert.match(r.json.detail, /fence that never closes/);
+  }
+});
+
+test("an unclosed fence in a sibling that holds no verification is ignored", (t) => {
+  const wt = verified(t, (sha) => ({
+    "bug.5.x.md": verification("Closed", sha),
+    "bug.5.review.1.x.md": "```\nnever closed\n",
+  }));
+  const r = ready(wt);
+  assert.equal(r.json.reason, "ready", `${r.json.detail} ${r.err}`);
 });
 
 test("a bug run with no passing verification that names a commit is not ready", (t) => {

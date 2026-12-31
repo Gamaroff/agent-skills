@@ -157,8 +157,8 @@ reviewed_commit() {
       const [dir, id] = process.argv.slice(1);
       const fail = (why) => { process.stdout.write(why); process.exit(1); };
       if (!dir || !id) fail("the lock names no bug directory or id");
-      // What a code fence holds (TAP output in the Notes) is neither a heading nor a record. A fence
-      // that never closes hides nothing, so a later verification is still read.
+      // What a code fence holds (TAP output in the Notes) is neither a heading nor a record. After a
+      // fence that never closes, a record and an example cannot be told apart: null, and it is refused.
       const unfenced = (text) => {
         let open = "";
         const kept = text.split("\n").filter((line) => {
@@ -171,13 +171,18 @@ reviewed_commit() {
           }
           return false;
         });
-        return open ? text : kept.join("\n");
+        return open ? null : kept.join("\n");
       };
       const decided = fs.readdirSync(dir)
         .filter((n) => n.startsWith(id + ".") && n.endsWith(".md") && !n.includes(".implementation."))
-        .map((n) => unfenced(fs.readFileSync(path.join(dir, n), "utf8"))
-          .split(/^(?=#{1,4} )/m)
-          .filter((b) => b.startsWith("#### QA Verification") && /^\*\*Decision\*\*:/m.test(b)))
+        .map((n) => {
+          const text = fs.readFileSync(path.join(dir, n), "utf8");
+          const read = unfenced(text);
+          if (read === null && /^#### QA Verification/m.test(text))
+            fail(n + " has a code fence that never closes; close it, so its records can be read");
+          return (read ?? "").split(/^(?=#{1,4} )/m)
+            .filter((b) => b.startsWith("#### QA Verification") && /^\*\*Decision\*\*:/m.test(b));
+        })
         .filter((blocks) => blocks.length);
       if (decided.length !== 1) fail("no one bug report of " + id + " holds a decided QA Verification");
       const last = decided[0].at(-1);
