@@ -2223,6 +2223,12 @@ if localedef -i en_US -f ISO-8859-1 "$TMPDIR_TEST/b34-loc/en_US.iso88591" >/dev/
   D=$(fixture b34-latin1 '# caf\0351 board\ntracker: jira\n')
   run_case "$D" "LOCPATH=$TMPDIR_TEST/b34-loc" "LANG=en_US.iso88591"
   assert_eq "a Latin-1 comment in a Latin-1 locale → jira" "$T" "jira"
+  # Python 3.15 turns UTF-8 mode on by default; force it, so any python shows the same (bug 36).
+  mkdir -p "$TMPDIR_TEST/b34-u8"
+  printf '#!/bin/sh\nexec %s -X utf8 "$@"\n' "'$(command -v python3)'" >"$TMPDIR_TEST/b34-u8/python3"
+  chmod +x "$TMPDIR_TEST/b34-u8/python3"
+  run_case "$D" "LOCPATH=$TMPDIR_TEST/b34-loc" "LANG=en_US.iso88591" "PATH=$TMPDIR_TEST/b34-u8:$PATH"
+  assert_eq "…also in Python's UTF-8 mode" "$T" "jira"
 fi
 
 # A refused re-source leaves tracker_write defined and the mode unset; it must not run.

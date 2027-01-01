@@ -242,7 +242,11 @@ try:
     try:
         text = raw.decode("utf-8-sig")
     except UnicodeDecodeError:
-        text = raw.decode(__import__("locale").getpreferredencoding(False))
+        # getencoding reports the locale itself. getpreferredencoding answers utf-8 in UTF-8 mode,
+        # the default from Python 3.15 (bug 36). Python before 3.11 has only the latter.
+        import locale
+        enc = locale.getencoding() if hasattr(locale, "getencoding") else locale.getpreferredencoding(False)
+        text = raw.decode(enc)
     d = yaml.load(text, Loader=_StrictLoader)
 except Exception as exc:
     print(_err(exc)); sys.exit(0)

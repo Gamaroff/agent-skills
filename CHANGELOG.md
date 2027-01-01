@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+### Fixed
+
+- **A config that is not UTF-8 is parsed on Python 3.15 (bug 36).** It was read as UTF-8 there, so
+  `tracker: jira` was lost.
+
+`v0.77.0` was tagged and not published, so this release is the first to carry its changes. Read its
+section below, including the **BREAKING** entry and its migration step, before you update.
+
 ## [v0.77.0] - 2027-01-01
 
 ### Changed
