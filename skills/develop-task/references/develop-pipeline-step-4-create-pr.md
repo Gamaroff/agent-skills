@@ -117,6 +117,10 @@ while IFS= read -r -d '' f; do
     case "$f" in "${sp}"*) IN_SCOPE=true; break;; esac
   done
   if [ "$IN_SCOPE" = false ]; then
+    # The first run's files are still held on a re-run, and `mv` would replace one or nest in it.
+    if [ -e "$HOLD_DIR/$f" ] || [ -L "$HOLD_DIR/$f" ]; then
+      echo "HALT: $f is already held in $HOLD_DIR, and it is back in the tree. Run Restore Held Files, then decide which version stays"; exit 1
+    fi
     mkdir -p "$HOLD_DIR/$(dirname "$f")"
     mv "$f" "$HOLD_DIR/$f"
     HELD+=("$f")
@@ -266,7 +270,7 @@ cat .claude/state/pr-readiness.json
 | `ready` | Go on to `/create-pr` |
 | `prepare-changed-files` | Commit the listed `paths` with `/commit-changes --scope <path> …`, then run the block again. A second `prepare-changed-files` in a row is a HALT: the command does not settle |
 | `dirty-tree` | Commit the listed `paths` if they are this run's work, then run the block again; otherwise HALT |
-| `untracked-files` | A command is configured and `paths` are in no commit, so it could pass here and fail in CI. Commit the ones that are this run's work with `/commit-changes --scope <path> …`, hold the rest with the [Pre-flight Guard](#pre-flight-guard), then run the block again. A second `untracked-files` in a row is a HALT naming the `paths`: the guard leaves a file inside the Step 4 scope where it is. Under `openPr: late` no review has read such a commit, so the next run answers `unreviewed-commits`. Run **Restore Held Files** on every way out: once the PR is open, before going back to the review, and before a HALT |
+| `untracked-files` | A command is configured and `paths` are in no commit, so it could pass here and fail in CI. Commit the ones that are this run's work with `/commit-changes --scope <path> …`, hold the rest with the [Pre-flight Guard](#pre-flight-guard), then run the block again. A second `untracked-files` in a row is a HALT naming the `paths`: the guard leaves a file inside the Step 4 scope where it is. With no `paths`, the listing itself failed: HALT with `detail`. Under `openPr: late` no review has read such a commit, so the next run answers `unreviewed-commits`. Run **Restore Held Files** on every way out: once the PR is open, before going back to the review, and before a HALT |
 | `unreviewed-commits` | `openPr: late` only: `paths` differ from what the review cleared. Not a HALT: go back to the review, as the loop's **After the loop** step 3 sets out |
 | `no-passing-review` | `openPr: late` only: no passing review names the commit it judged. HALT with `detail` |
 | `base-conflict` | HALT. The merge was aborted and the tree is as it was; name the conflicting `paths` |
@@ -322,7 +326,18 @@ After PR creation (under `openPr: late`, after the commit, and again when the Re
 # unset HOLD_DIR restores nothing and strands the held files in /tmp.
 HOLD_DIR=$(cat .claude/state/step4-hold-dir.txt 2>/dev/null)
 if [ -n "$HOLD_DIR" ] && [ -d "$HOLD_DIR" ] && [ -n "$(ls -A "$HOLD_DIR" 2>/dev/null)" ]; then
-  cp -r "$HOLD_DIR"/. .
+  # A held file never replaces a different one that came back under its name: both copies stay.
+  CLASH=()
+  while IFS= read -r -d '' p; do
+    t=${p#"$HOLD_DIR"/}
+    if [ -e "$t" ] || [ -L "$t" ]; then cmp -s "$p" "$t" || CLASH+=("$t"); fi
+  done < <(find "$HOLD_DIR" ! -type d -print0)
+  if [ ${#CLASH[@]} -gt 0 ]; then
+    echo "HALT: held files not restored from $HOLD_DIR: the tree has another version of these. Move one version of each away, then run this block again"
+    printf '  - %s\n' "${CLASH[@]}"
+    exit 1
+  fi
+  cp -r "$HOLD_DIR"/. . || { echo "HALT: the held files could not all be copied back; they are still in $HOLD_DIR"; exit 1; }
   rm -rf "$HOLD_DIR"
   echo "Restored held files from $HOLD_DIR"
 fi

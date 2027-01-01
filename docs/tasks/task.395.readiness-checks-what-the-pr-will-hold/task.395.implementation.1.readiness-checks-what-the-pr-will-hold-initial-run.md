@@ -83,6 +83,10 @@ Close two gaps in the pipeline's readiness step: unreviewed code under the work 
 - Fast gate, run 1: `npm run test:remote` ended with status 124 at its 30-minute limit, with 9749 tests passed and none failed. The server's load was 11.46 before the run and 4.55 at its start. Not counted as a pass.
 - Fast gate, run 2 (`--timeout-min 60`, load 1.41): exit 0; 10465 tests, 10462 passed, 0 failed, 3 skipped.
 - Loop audit run inline, not by an agent (one count and one `git log`): `ready-for-review`, 15/15. It is not an independent reading.
+- Review before the PR (`/review-code develop...HEAD`, one independent agent): 2 findings, both confirmed against the code and fixed.
+  - CR-1 (medium): a second guard run replaced a held file that had come back under the same name. The guard now stops there. Restore had the same fault, and it also deleted the held files when the copy back failed; it now keeps both versions and names them. Of the 4 new tests, 2 were red first in bash and zsh (a name that came back, a failed copy). The interrupted-restore test passed before the fix too, and the broken-symlink test was written after it; a mutant holds each.
+  - CR-2 (low): a failed `git ls-files` ends `untracked-files` with no `paths`, and the row did not say what to do then. It now says HALT with `detail`.
+  - Mutation proofs for the hold and restore blocks: control green, 7 mutants, each red.
 - The task edits of Step 2 were made with a script, against the file-edit rule. The diff was then read in full and matched the intent; every later edit used the edit tool.
 
 ---

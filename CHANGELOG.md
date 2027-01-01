@@ -19,6 +19,9 @@ All notable changes to this project will be documented in this file. Format foll
 
 - **`pr-readiness.sh` reports a very long file list (task 395).** A list past 128 KiB ended the run
   with no reason.
+- **Step 4 no longer loses a file it holds aside (task 395).** When a file came back under the name of
+  one already held, one of the two versions was overwritten. Both are now kept and the run stops, naming
+  them. A file with a space in its name is now held like any other.
 
 ## [v0.77.1] - 2027-01-01
 

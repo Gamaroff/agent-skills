@@ -323,7 +323,7 @@ directory.
 | 2026-12-31 | 1.0     | Initial draft | create-task |
 | 2027-01-01 | 1.1     | Review passed (9/10): named the existing test the new reason breaks, the tests that hold each criterion, the second guard run and the ShellCheck step | review-task |
 | 2027-01-01 |         | Status → ready-for-development | review-task |
-| 2027-01-01 |         | Implemented — 9 authored files, 12 new tests, 1 changed; status → ready-for-review | develop |
+| 2027-01-01 |         | Implemented — 9 authored files, 16 new tests, 1 changed; status → ready-for-review | develop |
 
 ---
 
@@ -344,12 +344,15 @@ directory.
 with the reviewed commit, its conflict list and the untracked check all ask it. The untracked check runs
 after the comparison and before the first command.
 
-**Two additions the plan did not name**, both found while testing the new reason:
+**Three additions the plan did not name**, the first two found while testing the new reason and the
+third by the review before the PR:
 
 1. The script passed its path lists in environment variables, and one string there is capped at 128 KiB.
    A long list of untracked files ended the run with no answer. The lists now go on stdin.
 2. The Pre-flight Guard split file names on spaces, so it never held a file such as `my notes.txt`. With
    the new reason that would halt every run. It now reads names separated by NUL.
+3. The new row runs the guard again while files are still held. A file that came back under a held name
+   was overwritten, by the guard or by Restore. Both now stop and keep the two versions.
 
 **Testing.** Each behaviour above has a test that runs the shipped script or block. The guard tests and
 the whole-path test run in bash and zsh.

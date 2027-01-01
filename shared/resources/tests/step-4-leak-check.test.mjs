@@ -275,6 +275,117 @@ for (const sh of SHELLS) {
     }
   });
 
+  // The readiness step's `untracked-files` row runs the guard again while the first run's files are
+  // still held. A file or a directory that came back under a held name must not replace the held one.
+  for (const [what, held, back] of [
+    ["the same file", "notes.txt", "notes.txt"],
+    ["the same directory", "stray/a.txt", "stray/b.txt"],
+  ]) {
+    test(`[${sh}] a guard re-run that meets ${what} again stops, and no version is lost`, () => {
+      const fx = stepFourFixture();
+      const at = (p) => path.join(fx.work, p);
+      const hold = () =>
+        fs.readFileSync(at(".claude/state/step4-hold-dir.txt"), "utf8").trim();
+      try {
+        assert.equal(run(sh, derivation(), { cwd: fx.work }).status, 0);
+        write(fx.work, held, "first\n");
+        assert.equal(runGuard(sh, fx.work).status, 0);
+        write(fx.work, back, "second\n");
+        const g = runGuard(sh, fx.work);
+        assert.equal(g.status, 1, g.stdout);
+        assert.match(g.stdout, /HALT: .* is already held in /);
+        assert.equal(
+          fs.readFileSync(path.join(hold(), held), "utf8"),
+          "first\n",
+        );
+        assert.equal(fs.readFileSync(at(back), "utf8"), "second\n");
+
+        // The way out of that HALT is Restore: it merges what does not clash, and keeps both copies
+        // of what does.
+        const r = run(sh, restore(), { cwd: fx.work });
+        assert.equal(fs.readFileSync(at(back), "utf8"), "second\n");
+        if (held === back) {
+          assert.equal(r.status, 1, r.stdout);
+          assert.match(r.stdout, /HALT: .*not restored[\s\S]*notes\.txt/);
+          assert.equal(
+            fs.readFileSync(path.join(hold(), held), "utf8"),
+            "first\n",
+          );
+          // Once the owner has moved the new copy away, Restore brings the held one back.
+          fs.renameSync(at(back), at("notes.new.txt"));
+          assert.equal(run(sh, restore(), { cwd: fx.work }).status, 0);
+        } else {
+          assert.equal(r.status, 0, r.stdout);
+        }
+        assert.equal(fs.readFileSync(at(held), "utf8"), "first\n");
+      } finally {
+        cleanup(fx.dir);
+      }
+    });
+  }
+
+  test(`[${sh}] a Restore cut off before it removed the hold directory finishes on the next run`, () => {
+    const fx = stepFourFixture();
+    try {
+      assert.equal(run(sh, derivation(), { cwd: fx.work }).status, 0);
+      write(fx.work, "notes.txt", "held\n");
+      assert.equal(runGuard(sh, fx.work).status, 0);
+      write(fx.work, "notes.txt", "held\n"); // the copy landed; the removal did not
+      const r = run(sh, restore(), { cwd: fx.work });
+      assert.equal(r.status, 0, r.stdout);
+      assert.equal(
+        fs.existsSync(path.join(fx.work, ".claude/state/step4-hold-dir.txt")),
+        false,
+      );
+    } finally {
+      cleanup(fx.dir);
+    }
+  });
+
+  test(`[${sh}] a broken symlink that came back under a held name replaces nothing either`, () => {
+    const fx = stepFourFixture();
+    const link = path.join(fx.work, "link");
+    try {
+      assert.equal(run(sh, derivation(), { cwd: fx.work }).status, 0);
+      fs.symlinkSync("gone-1", link);
+      assert.equal(runGuard(sh, fx.work).status, 0);
+      const hold = fs
+        .readFileSync(
+          path.join(fx.work, ".claude/state/step4-hold-dir.txt"),
+          "utf8",
+        )
+        .trim();
+      fs.symlinkSync("gone-2", link);
+      assert.equal(runGuard(sh, fx.work).status, 1);
+      assert.equal(run(sh, restore(), { cwd: fx.work }).status, 1);
+      assert.equal(fs.readlinkSync(link), "gone-2");
+      assert.equal(fs.readlinkSync(path.join(hold, "link")), "gone-1");
+    } finally {
+      cleanup(fx.dir);
+    }
+  });
+
+  test(`[${sh}] a Restore whose copy fails keeps the held files and says so`, () => {
+    const fx = stepFourFixture();
+    try {
+      assert.equal(run(sh, derivation(), { cwd: fx.work }).status, 0);
+      write(fx.work, "stray/a.txt", "held\n");
+      assert.equal(runGuard(sh, fx.work).status, 0);
+      const record = path.join(fx.work, ".claude/state/step4-hold-dir.txt");
+      const hold = fs.readFileSync(record, "utf8").trim();
+      write(fx.work, "stray", "a file where the held directory was\n");
+      const r = run(sh, restore(), { cwd: fx.work });
+      assert.equal(r.status, 1, r.stdout);
+      assert.equal(
+        fs.readFileSync(path.join(hold, "stray/a.txt"), "utf8"),
+        "held\n",
+      );
+      assert.equal(fs.readFileSync(record, "utf8").trim(), hold);
+    } finally {
+      cleanup(fx.dir);
+    }
+  });
+
   test(`[${sh}] where .claude/ is not gitignored, the guard leaves the pipeline's own state in place`, () => {
     const fx = stepFourFixture();
     try {
