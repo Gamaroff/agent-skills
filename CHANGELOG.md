@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+## [v0.76.4] - 2027-01-01
+
 ### Fixed
 
 - **More access restrictions that resolved to `full` are now read or refused (bug 33).**
