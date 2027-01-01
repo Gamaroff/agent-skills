@@ -31,6 +31,7 @@ import {
   readdirSync,
   readFileSync,
   writeFileSync,
+  symlinkSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname, basename } from "node:path";
@@ -293,6 +294,9 @@ function tierProbe(tier) {
  * answer that justified it, is what closes that door.
  */
 const ALL_TIERS = ["awk", "python"];
+// What the probe fixture answers when a tier is working. The `awk` tier is a
+// host without PyYAML, which halts on any declared level (bug 34).
+const PROBE_ANSWER = { awk: "manual", python: "read-only" };
 const TIERS = [];
 const EXCLUDED = new Map(); // tier -> the observed answer that ruled it out
 
@@ -312,7 +316,7 @@ before(() => {
   for (const t of ALL_TIERS) {
     // Throws if the probe never ran — a tier is dropped only on evidence.
     const answer = tierProbe(t);
-    if (answer === "read-only") TIERS.push(t);
+    if (answer === PROBE_ANSWER[t]) TIERS.push(t);
     else {
       EXCLUDED.set(t, answer);
       console.error(
@@ -1020,6 +1024,63 @@ describe("the refusal is legible and safe", () => {
 });
 
 // ===========================================================================
+// Bug 34 — what is not read restricts nothing, and both readers must say so
+// ===========================================================================
+describe("a restriction nothing reads", () => {
+  const inDir = (files, cwd, run) => {
+    const dir = mkdtempSync(join(tmpdir(), "access-parity-unread-"));
+    try {
+      mkdirSync(join(dir, ".git"));
+      mkdirSync(join(dir, cwd), { recursive: true });
+      for (const [name, body] of Object.entries(files))
+        writeFileSync(join(dir, name), body);
+      run(join(dir, cwd));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  const declared = "access:\n  tracker: read-only\n";
+  const cases = [
+    ["skills-config.yml", { "skills-config.yml": declared }, "."],
+    ["a config above the cwd", { "skills-config.yaml": declared }, "a/b"],
+    [
+      "a misspelt block",
+      { "skills-config.yaml": "acess: {tracker: manual}\n" },
+      ".",
+    ],
+    [
+      "a nested key",
+      { "skills-config.yaml": "tracker:\n  access: manual\n" },
+      ".",
+    ],
+    ["a flat key", { "skills-config.yaml": "accessTracker: manual\n" }, "."],
+  ];
+  for (const [name, files, cwd] of cases) {
+    test(`${name}: neither reader answers full`, () => {
+      inDir(files, cwd, (dir) => {
+        assert.equal(shellAnswer(dir, "python"), "manual");
+        assert.equal(jsAnswer(dir, "python"), "manual");
+      });
+    });
+  }
+
+  test("a broken link in the config's place: neither reader answers full", () => {
+    inDir({}, ".", (dir) => {
+      symlinkSync("/nonexistent-b34.yaml", join(dir, "skills-config.yaml"));
+      assert.equal(shellAnswer(dir, "python"), "manual");
+      assert.equal(jsAnswer(dir, "python"), "manual");
+    });
+  });
+
+  test("a config above the cwd that declares no access restricts nothing", () => {
+    inDir({ "skills-config.yaml": "tracker: github\n" }, "a", (dir) => {
+      assert.equal(shellAnswer(dir, "python"), "full");
+      assert.equal(jsAnswer(dir, "python"), "full");
+    });
+  });
+});
+
+// ===========================================================================
 // The probe itself — a failed measurement must not read as a measurement
 // ===========================================================================
 
@@ -1052,7 +1113,7 @@ describe("the probe cannot fabricate an answer", () => {
     // proving only that something went wrong rather than that the timeout is what
     // went wrong.
     withRepo("access:\n  tracker: read-only\n", (dir) => {
-      assert.equal(shellAnswer(dir, "awk"), "read-only");
+      assert.equal(shellAnswer(dir, "python"), "read-only");
     });
   });
 
@@ -1111,7 +1172,7 @@ describe("the probe cannot fabricate an answer", () => {
     // The control. Without it the test above would pass on a box where the
     // reader is broken for some entirely different reason.
     withRepo("access:\n  tracker: read-only\n", (dir) => {
-      assert.equal(jsAnswer(dir, "awk"), "read-only");
+      assert.equal(jsAnswer(dir, "python"), "read-only");
     });
   });
 
@@ -1126,11 +1187,11 @@ describe("the probe cannot fabricate an answer", () => {
       // ANY exception, so a future refactor that threw a TypeError on the way in
       // would leave the real assertion below testing nothing.
       assert.throws(
-        () => jsAnswer(dir, "awk", { timeoutMs: 1, retries: 0 }),
+        () => jsAnswer(dir, "python", { timeoutMs: 1, retries: 0 }),
         /never ran/,
       );
       assert.equal(
-        jsAnswer(dir, "awk"),
+        jsAnswer(dir, "python"),
         "read-only",
         "the timed-out probe poisoned the memo for this path",
       );

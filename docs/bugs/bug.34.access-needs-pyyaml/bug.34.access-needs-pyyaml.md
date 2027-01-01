@@ -1,0 +1,98 @@
+---
+type: bug
+status: ready-for-qa # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
+severity: 'Major'
+priority: 'High'
+created: '2027-01-01'
+related: 'none — cross-cutting (no single owner)'
+description: 'v0.76.4 still resolves declared restrictions to `full`: a non-UTF-8 byte, near spellings of `access`, invisible characters, and `PYTHONUSERBASE` running repository code'
+---
+
+**Bug ID**: bug.34.access-needs-pyyaml
+**Related**: None — cross-cutting bug (no single owner)
+**Status**: 🔎 Ready for QA
+**Priority**: High
+**Severity**: Major
+**Created**: 2027-01-01
+**Assigned To**: unassigned
+**QA Engineer**: unassigned
+
+---
+
+## Bug Description
+
+**Summary**: The config reader could resolve a declared access restriction to `full`.
+
+**Expected Behavior**: The declared value, or a refusal.
+
+**Actual Behavior**: `full`, at exit 0.
+
+**Impact**: An access restriction fails open.
+
+---
+
+## Reproduction Steps
+
+**Environment**: v0.76.4, on a host without PyYAML (or with `AGENT_SKILLS_CONFIG_TIER=awk`).
+
+**Steps to Reproduce**: write a config whose comment holds one byte that is not UTF-8:
+
+```bash
+printf '# caf\351\naccess:\n  tracker: manual\n' > skills-config.yaml
+```
+
+Then run `bash -c 'source <repo>/shared/resources/resolve-platform.sh && echo $ACCESS_TRACKER'` in a
+UTF-8 locale. It prints `full`.
+
+**Frequency**: Always
+**Reproducible**: Yes
+
+---
+
+## Evidence
+
+The [independent security review of bug 33](../bug.33.access-restrictions-read-as-full/bug.33.security.1.access-restrictions-read-as-full.md)
+lists every shape. Its findings are this bug.
+
+**Related Files**: `shared/resources/read-config.sh`, `shared/resources/resolve-platform.sh`,
+`shared/resources/defer-mutation.js`, `shared/resources/tracker-access.test.sh`.
+
+---
+
+## Scope & Impact
+
+**Reference**: every skill that sources `resolve-platform.sh`, and every JavaScript gate that calls
+`resolveAccessTracker`. No single story or task owns it.
+
+---
+
+## Developer Fix Cycle
+
+### Iteration 1
+
+**Date**: 2027-01-01
+**Developer**: Claude Code
+
+**Root Cause**: bugs 30 to 33 each patched a hand-written subset of YAML in `awk`, and each left
+another legal layout that read as "not declared", which means `full`.
+
+**Fix Description**:
+
+- The `awk` tier no longer reads `access:`. A config that may declare a level halts without
+  `python3` and PyYAML, and says to install it. This was the owner's decision: one more parser in
+  exchange for no more guessing.
+- "May declare" is one word scan in the C locale, which also catches near spellings, escapes, line
+  joins, `!!binary` and NUL bytes. Only a positive "not found" counts as absence.
+- A key that reads as a restriction and is read by nothing halts on both tiers.
+- A config that is there and is not the file read is judged: a broken link, a directory,
+  `skills-config.yml`, or a config above the current directory.
+- Python runs with `PYTHONUSERBASE` blanked as well as `-E`.
+- The JavaScript gate looks in the same places and matches the same words.
+- `setup-consumer.sh` warns when it writes an `access:` block on a host without PyYAML.
+
+**Behaviour change**: a host without PyYAML now halts on any config that mentions `access`,
+including `access.tracker: full`, and including the word in a value or a trailing comment.
+
+**Testing**: new cases in `tracker-access.test.sh` and `access-config-parity.test.mjs`.
+
+**QA Verification**: pending an independent review before release.

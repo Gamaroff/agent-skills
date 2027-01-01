@@ -4,6 +4,26 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+### Changed
+
+- **Reading an access level now needs `python3` with PyYAML (bug 34).** On a host without it, a
+  config that mentions `access` halts and says to install it, `full` included. The `awk` reader
+  kept resolving declared restrictions to `full`, so it no longer reads them. Configs that do not
+  mention `access` are unaffected. **Migration:** `python3 -m pip install pyyaml`, or your system
+  package.
+
+### Fixed
+
+- **More access restrictions that resolved to `full` now halt (bug 34).**
+  - A byte that is not UTF-8 made the `awk` tier miss the block, and a crashing `awk` read as
+    "no access".
+  - Near spellings and misplaced keys (`accessTracker`, `tracker.access`, `acess`, `jira.access`,
+    `tracker: {access: …}`, invisible characters) halt, as do `Tracker:` and a list under
+    `tracker:`.
+  - `skills-config.yml`, a config above the current directory and a broken link are no longer
+    ignored: they halt when they may declare a restriction.
+  - `PYTHONUSERBASE` could make the reader run code from the repository.
+
 ## [v0.76.4] - 2027-01-01
 
 ### Fixed

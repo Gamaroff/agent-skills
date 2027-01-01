@@ -623,12 +623,16 @@ function readConfiguredAccessTracker(env = process.env, cwd = process.cwd()) {
     };
   }
 
-  // No config file at all is not a failure — it is a repo that declares nothing.
-  if (!usable) return { mode: null, kind: null, reason: null };
+  // A broken link, a `.yml` spelling or a config above `cwd` restricts nothing
+  // on its own, so the resolver judges it (bug 34).
+  const unread = origin === "default" && hasUnreadConfig(cwd, file, usable);
 
-  let text;
+  // No config file at all is not a failure — it is a repo that declares nothing.
+  if (!usable && !unread) return { mode: null, kind: null, reason: null };
+
+  let text = "";
   try {
-    text = fs.readFileSync(file, "utf8");
+    if (usable) text = fs.readFileSync(file, "utf8");
   } catch (e) {
     return {
       mode: null,
@@ -649,7 +653,8 @@ function readConfiguredAccessTracker(env = process.env, cwd = process.cwd()) {
   // escalation — shell said `manual`, this said `full` — found in QA cycle 1
   // (T61-H2), and it is the reason the checks below are about what could
   // POSSIBLY spell the key rather than about the key itself.
-  if (!mayDeclareAccess(text)) return { mode: null, kind: null, reason: null };
+  if (!unread && !mayDeclareAccess(text))
+    return { mode: null, kind: null, reason: null };
 
   const tier = String((env && env.AGENT_SKILLS_CONFIG_TIER) || "");
   // JSON rather than NUL-joined. The collision reported as T61-L2 was NOT real —
@@ -659,7 +664,15 @@ function readConfiguredAccessTracker(env = process.env, cwd = process.cwd()) {
   const memoKey = JSON.stringify([cwd, file, tier]);
   if (_configAccessMemo.has(memoKey)) return _configAccessMemo.get(memoKey);
 
-  const answer = probeResolver(file, cwd, tier, env);
+  // Only a redirect is passed on. Naming the default file by its absolute path
+  // would read as a redirect and skip the resolver's unread-config checks.
+  const answer = probeResolver(
+    file,
+    cwd,
+    tier,
+    env,
+    origin === "env" ? file : null,
+  );
   // A PROBE THAT NEVER RAN IS NOT A PROPERTY OF THE FILE. Memoising it caches
   // "the box was busy for ten seconds" under a key made of the path, so the
   // fail-closed `manual` becomes sticky for the rest of the process even after
@@ -720,7 +733,9 @@ function mayDeclareAccess(text) {
   // The metacharacter tests below run on the stripped body instead, because those
   // are about YAML constructs and prose punctuation is not one. That split is the
   // whole point: over-match the word, under-match the syntax.
-  if (/access/i.test(text)) return true;
+  // `access` and the misspellings the resolver refuses (`acess`, `acces`, `accss`).
+  if (/ac{1,2}(es|ss|ee)/i.test(text)) return true;
+  if (text.includes("\0")) return true; // UTF-16 or UTF-32
   if (body.includes("\\")) return true; // an escape could spell `access`
   if (/[^\x00-\x7F]/.test(body)) return true; // unicode escape, homoglyph
   // Aliasing, in the positions YAML actually gives it meaning: an anchor or alias
@@ -729,6 +744,42 @@ function mayDeclareAccess(text) {
   if (/(^|[:\-]\s*)[&*][A-Za-z0-9_-]/m.test(body)) return true;
   if (/<<\s*:/.test(body)) return true;
   if (/(^|\s)!!?[A-Za-z]/m.test(body)) return true;
+  return false;
+}
+
+/** `existsSync` that also sees a broken link. */
+function linkExists(p) {
+  try {
+    fs.lstatSync(p);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Is there a config here that is not the file read? Mirrors the places
+ * resolve-platform.sh's `_rp_unread_config` looks; the resolver decides what it
+ * means, so answering true too often costs only a spawn.
+ */
+function hasUnreadConfig(cwd, file, usable) {
+  if (!usable && linkExists(file)) return true;
+  if (linkExists(path.join(cwd, "skills-config.yml"))) return true;
+  if (usable) return false;
+  // Above `cwd`, up to the repository root. Outside a repository, nothing.
+  let root = path.resolve(cwd);
+  while (!linkExists(path.join(root, ".git"))) {
+    if (path.dirname(root) === root) return false;
+    root = path.dirname(root);
+  }
+  for (let dir = path.resolve(cwd); dir !== root;) {
+    dir = path.dirname(dir);
+    if (
+      linkExists(path.join(dir, CONFIG_BASENAME)) ||
+      linkExists(path.join(dir, "skills-config.yml"))
+    )
+      return true;
+  }
   return false;
 }
 
@@ -794,7 +845,7 @@ function accessProbeTimeoutMs(env) {
  * answer here, and conflating them is safe precisely because `full` is the
  * identity element of that reduction.
  */
-function probeResolver(file, cwd, tier, env) {
+function probeResolver(file, cwd, tier, env, redirect) {
   const script = path.join(__dirname, RESOLVER_SH);
   if (!fs.existsSync(script)) {
     // "refused", not "never-ran", even though no child ran. `kind` splits
@@ -829,7 +880,8 @@ function probeResolver(file, cwd, tier, env) {
   // same PATH this process was itself resolved on. A caller who can already set
   // this process's PATH can run anything as this process anyway; the property that
   // matters is that a REPO-LOCAL .env cannot.
-  const childEnv = { ...CHILD_ENV_AT_LOAD, SKILLS_CONFIG_FILE: file };
+  const childEnv = { ...CHILD_ENV_AT_LOAD };
+  if (redirect) childEnv.SKILLS_CONFIG_FILE = redirect;
   // The tier hook is a documented TESTING knob that materially loosens the answer
   // (forcing `python` on a host without pyyaml makes the reader answer nothing and
   // the resolver exit 0 with `full`). It is honoured only when the CALLER passed it

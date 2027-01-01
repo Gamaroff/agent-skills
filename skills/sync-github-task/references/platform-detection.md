@@ -136,12 +136,19 @@ form, not a typo. It resolves to `auto` (i.e. detect) rather than being graded a
 | File state                                        | Behaviour                                             |
 | ------------------------------------------------- | ----------------------------------------------------- |
 | Missing                                            | Detect, as always                                     |
-| Unparseable, and `access` provably **not** a key   | Warn, degrade to detection — as always                |
-| Unparseable, and `access` **may** be a key         | **Halt.** "access may be configured, and the file could not be parsed" |
-| Outside the tier-2 subset, and `access` provably **not** a key | Warn, degrade to detection — see [Tier 2 — the strict subset](#tier-2--the-strict-subset) |
-| Outside the tier-2 subset, and `access` **may** be a key | **Halt.** "this file uses \<construct\>, which the no-dependency config reader cannot parse" |
+| May declare `access`, and no `python3` with `pyyaml` | **Halt.** "mentions access, and reading an access level needs python3 with pyyaml" |
+| Unparseable, and `access` provably **not** mentioned | Warn, degrade to detection — as always              |
+| Unparseable, and `access` **may** be mentioned     | **Halt.** "access may be configured, and the file could not be parsed" |
+| No `pyyaml`, outside the tier-2 subset, `access` not mentioned | Warn, degrade to detection — see [Without PyYAML](#tier-2--the-strict-subset) |
+| A key that reads as a restriction and is read by nothing | **Halt** — see [Keys that nothing reads](#keys-that-nothing-reads) |
 | Present but **unreadable** (permissions, bad mount) | **Halt.** "exists but cannot be read"                 |
+| A broken link, or not a regular file, in the config's place | **Halt**                                      |
+| `skills-config.yml`, or a config above the current directory, that may declare `access` | **Halt**. Without `access`, warn: it is not read |
 | `SKILLS_CONFIG_FILE` set to an absent or non-regular file | **Halt.** "does not name a readable config file" |
+
+The last three rows apply only to the default path: an explicit `SKILLS_CONFIG_FILE` names the file.
+The search above the current directory stops at the repository root, and there is none outside a
+repository.
 
 The blanket degrade rule is right for identity, where the default is *detect*. For access the
 default is `full`, so the same rule would silently re-grant credentials on a truncated file. The
@@ -155,14 +162,15 @@ Three things follow from that framing, each of which the earlier `grep -q '^acce
   read, so on a `chmod 000` config the grep failed too and the branch fell through to detection: the
   canonical documented `access:\n  tracker: manual` resolved to `full` at exit 0. The gate failed
   open at precisely the moment it existed to fail closed.
-- **The key is matched in any legal spelling**, not just block form at column 0 — a root flow
-  mapping, a quoted `"access":`, a space before the colon, a leading BOM, or a block supplied
-  through a `<<` merge. The over-match is deliberate: `access:` mentioned in a *comment* also counts,
-  as does the word `access` anywhere outside a whole-line comment (`? !!str access`, `&k access`).
-  A backslash inside a double-quoted string (`"acc\x65ss"`) and a NUL byte (a UTF-16 file) also
-  count, because either can hide the word. A line holding a lone carriage return, U+0085, U+2028 or
-  U+2029 is not treated as a comment, because YAML breaks the line there. The only consequence is that a file the reader has
-  already refused halts instead of warning.
+- **The word is matched, not a layout.** Any word outside a whole-line comment whose letters spell
+  `access` counts: on its own, with a common prefix or suffix (`accessTracker`, `jira.access`,
+  `accesses`, `access_level`) or misspelt (`acess`, `acces`). Words that only contain the letters
+  (`accessToken`, `accessibility`) do not. An escape that can spell a letter (`"acc\x65ss"`), a
+  backslash that joins two lines, a `!!binary` tag and a NUL byte (a UTF-16 file) also count,
+  because each can hide the word. A pasted invisible character hides nothing. A line holding a lone
+  carriage return, U+0085, U+2028 or U+2029 is not treated as a comment, because YAML breaks the
+  line there. The scan runs in the C locale, so a byte that is not UTF-8 stops nothing. The only
+  consequence of the over-match is a halt that names the fix.
 - **`SKILLS_CONFIG_FILE` may redirect, but it may not point nowhere.** The path is env-overridable;
   pointing it at an absent file or at `/dev/null` (not a regular file, so read as "no config at
   all") used to discard a committed restriction silently, on both tiers — falsifying the guarantee
@@ -202,9 +210,10 @@ sent, every attempted write is deferred and recorded — while leaving read-only
 
 A repo whose config declares no access restriction answers `full` and cannot be falsely restricted.
 The JS side skips the subprocess entirely when it can *prove* the file declares nothing — which is a
-narrower condition than "has no `access:` key": the word `access` anywhere, a backslash escape, a
-non-ASCII byte or a YAML aliasing construct all make it run the reader instead. Proving absence is
-the only safe direction to be wrong in, so the common case is usually free and never permissive.
+narrower condition than "has no `access:` key": the word `access` or a near spelling anywhere, a
+backslash escape, a non-ASCII or NUL byte, a YAML aliasing construct, or a config that is present
+but not the file read all make it run the reader instead. Proving absence is the only safe direction
+to be wrong in, so the common case is usually free and never permissive.
 
 ### `tracker_write` — the shell chokepoint for `gh` mutations
 
@@ -261,34 +270,22 @@ Tier 2 is `awk`: a set of anchored line regexes with no grammar. It is not a fal
 think of as rare — **it is the default tier on a stock macOS host**, where `/usr/bin/python3` ships
 without `pyyaml`, so a machine that has never installed it never reaches tier 1.
 
-Until task.60 that tier had two answers, *a value* and *absent*, and everything it could not read
-fell into the second one. For `access:` absent means `full`, so a restriction written with a merge
-key, an anchor, a quoted key or a space before the colon read as *no restriction at all* — on a
-well-formed file, at exit 0, with nothing printed, while tier 1 read the declared value.
+**Tier 2 does not read access levels.** A config that may declare one halts and asks for PyYAML,
+whatever the level, `full` included. It did read them until bug 34. A level it missed resolved to
+`full`, and four rounds of fixes each left another legal layout that it read wrongly.
 
-It now has a third answer. **Anything outside the documented subset below is refused, not guessed.**
+Tier 2 still reads the other keys, and it has three answers for them: *a value*, *absent*, and
+*refused*. **Anything outside the documented subset below is refused, not guessed.**
 
-#### The `access:` block
+#### Keys that nothing reads
 
-Because a missed `access:` line means `full`, this block is read positively: the layouts below are
-accepted, and everything else under it is refused.
+Both tiers halt on a key that looks meant and does nothing:
 
-```yaml
-access:            # at column 0, followed by nothing or a comment
-  # comments and blank lines, at any indent
-  tracker: manual  # one indent for every key
-  vcs: full
-```
-
-```yaml
-access: {tracker: manual, vcs: full}  # or one line: plain or quoted words, no nesting
-```
-
-A value on the line below its key, a flow mapping on the line below `access:`, a sequence, a
-merge-conflict marker or a repeated key is refused. So is a file whose top-level keys are not at
-column 0 (an indented document, `{…}`, JSON), a file that breaks lines with anything but LF or
-CRLF, and a UTF-16 or UTF-32 file. As elsewhere, a refused file that declares no access degrades
-with a warning instead of halting.
+- `tracker` or `vcs` in another case (`Tracker:`), or holding a list.
+- With `pyyaml`, also: an access-like key anywhere but `access:` itself (`accessTracker`,
+  `tracker.access`, `jira: {access: …}`, `acess`); a key under `access:` other than `tracker` and
+  `vcs`; a key under `tracker:` other than `workflowFile`; and a key holding invisible or non-ASCII
+  characters at the top level.
 
 #### The rule
 
@@ -297,7 +294,7 @@ consumes resolves to, relative to what its own line says?* Two answers, with dif
 
 | | Constructs | Radius |
 | --- | --- | --- |
-| **Non-local** | anchor, alias, merge key, flow mapping spanning lines, explicit tag, BOM, document separator | **the whole file** — each can move or reinterpret content declared elsewhere, and a line scanner cannot bound which key it reaches |
+| **Non-local** | anchor, alias, merge key, flow mapping spanning lines, explicit tag, BOM, a second document | **the whole file** — each can move or reinterpret content declared elsewhere, and a line scanner cannot bound which key it reaches |
 | **Local** | quoted key, space before the colon, explicit `? key`, **duplicate key** | **that key only** — refused when it spells a key this reader consumes (`_CONFIG_GUARDED_KEYS` in read-config.sh, pinned against the call sites; `changelog` counts only as a top-level key and `enforce` only under `changelog:`, per `_CONFIG_GUARDED_SCOPES`), or when quoting hides an escape a parser would resolve |
 
 Everything else is read from its own line and cannot mislead. That is a closed rule over a closed
@@ -337,78 +334,41 @@ config that was always legal.
 | Construct | Example |
 | --- | --- |
 | Anchor | `defaults: &d` |
-| Alias | `access: *d` |
+| Alias | `tracker: *d` |
 | Merge key | `<<: *d` |
-| Quoted key this reader consumes | `"access":` |
-| Space before the colon | `access :` |
-| Explicit key form | `? access` / `: value` |
-| Flow mapping spanning lines | `access: {` … `}` |
-| Explicit tag | `access: !!map` |
+| Quoted key this reader consumes | `"tracker":` |
+| Space before the colon | `tracker :` |
+| Explicit key form | `? tracker` / `: value` |
+| Flow mapping spanning lines | `tracker: {` … `}` |
+| Explicit tag | `tracker: !!str` |
 | UTF-8 BOM before the first key | |
-| Document separator | `---` / `...` |
-| Duplicate of a key this reader consumes | `access:` … `access:` |
-| Any other layout under `access:` | see [above](#the-access-block) |
-| Indented document, or a flow-style one | `␠␠access:` … / `{"access": …}` |
+| A second document | `---` / `...` after the first key (a leading `---` is fine) |
+| Duplicate of a key this reader consumes | `tracker:` … `tracker:` |
+| Indented document, or a flow-style one | `␠␠tracker:` … / `{"tracker": …}` |
 | Line break other than LF or CRLF, NUL bytes | lone CR, U+2028, UTF-16 |
 
-The duplicate rule closes the one route that survived the first cut of this subset. YAML resolves a
-duplicate **last-wins**; tier 2's block matcher takes the **first** match and stops. So a
-copy-pasted second `access:` block resolved to whichever value came first, and when that was the
-permissive one, a config whose author plainly meant the second block granted more than it declared,
-at exit 0. Tier 1 rejects the shape outright — it is the same defect its duplicate-key guard was
-added for. Like the other local rules it is **scoped to the consumed keys**: a repeated `jira:`
-cannot change what any of the six resolve to, and refusing it would halt a consumer over a section
-this reader never reads.
+The duplicate rule exists because YAML resolves a duplicate **last-wins** while tier 2 takes the
+**first** match. It is **scoped to the consumed keys**: a repeated `jira:` cannot change what any of
+them resolve to, and refusing it would halt a consumer over a section this reader never reads.
 
 A mapping where a mode belongs — `access:` → `tracker:` → `mode: manual`, a nesting typo — is
-refused on **both** tiers. It was never a tier-2 problem: `pyyaml` parses it correctly and the
-reader then collapsed its "this is a mapping" signal into the same empty string it uses for "not
-configured". A genuine null (`access:` → `tracker:` with nothing after it) still reads as absent,
+refused. A genuine null (`access:` → `tracker:` with nothing after it) still reads as absent,
 because the key really is not configured.
 
 #### What a refusal looks like
 
 ```
-❌ skills-config.yaml:4: this file uses a merge key (`<<`), which the no-dependency
-   config reader cannot parse.
-
-   This host has no python3 + pyyaml, so the reader is running in its limited mode.
-   Rather than guess — and risk resolving a declared access restriction to `full` —
-   it is refusing. Two ways forward:
-
-     1. Rewrite the file in the documented subset:
-        references/platform-detection.md → "Tier 2 — the strict subset"
-     2. Install pyyaml (`pip install pyyaml`); the full-YAML tier accepts this file as written.
+❌ skills-config.yaml mentions access, and reading an access level needs python3 with pyyaml.
+   Install it (`python3 -m pip install pyyaml`, or your system package, e.g.
+   `python3-yaml`) and re-run. Refusing rather than guessing `full`.
 ```
 
-**The two migration paths are the whole point of the message**, so it is raised from one site above
-the identity block rather than from the access path. Identity resolves first: a refusal raised only
-inside `resolve_access` would never print, because `read_config_key tracker` returns the refusal
-sentinel and enum validation halts the run first with *"`__UNSUPPORTED__` is not a recognised
-value"* — no line, no construct, neither way out. A suite asserting `rc=1` would call that a pass,
-which is why `tracker-access.test.sh` §42 asserts the stderr text rather than the exit code.
+#### Outside the subset
 
-#### When it does *not* halt
-
-The refusal is gated on the same fail-closed probe as the malformed branch, and the asymmetry is
-the same one: the default for **access** is `full`, so a file that may declare a restriction and
-cannot be read correctly must halt — but the default for **identity** is *detection*, which is the
-documented behaviour rather than a guess. A file outside the subset that provably declares no
-`access` therefore warns and degrades, exactly as a malformed file always has.
-
-#### Breaking change
-
-A config using one of the refused constructs, on a host without `pyyaml`, used to resolve to
-defaults at exit 0 and now halts. This is breaking in the correct direction — a silent wrong answer
-becomes a loud refusal with two documented fixes — but it is still breaking: a file that worked
-yesterday can halt a run today. Tier 1 accepts every one of these constructs as written, so
-`pip install pyyaml` is a migration path that needs no edit to the config.
-
-Sections this reader never consumes (`jira:`, `github:`, `developNext:`, `sign-off:`) are **not**
-exempt from the non-local constructs. An anchor inside `jira:` almost certainly cannot change what
-`access.tracker` resolves to — but "almost certainly", argued locally about a line-oriented
-scanner, is exactly the reasoning that left six sibling spellings open across task.51's QA cycles.
-The aliasing family is narrow enough that a real config rarely carries one.
+The default for **identity** is *detection*, which is documented behaviour rather than a guess. A
+config outside the subset therefore warns with the line and the construct, and degrades to
+detection. It cannot declare an access level: a file that mentions `access` has already halted.
+Installing `pyyaml` accepts every one of these constructs as written.
 
 #### Relationship to the tier-2 YAML lint
 
@@ -479,9 +439,10 @@ explicitly (`AGENT_SKILLS_CONFIG_TIER=python|awk`) rather than take whichever th
 Forcing `python` where no usable interpreter exists halts. It is a testing switch, and it used to
 resolve access to `full` there.
 
-The reader runs python with `PYTHONPATH` emptied, so that a directory in the repository cannot
-supply `yaml` and run its own code. A PyYAML that is reachable only through `PYTHONPATH` is therefore
-not used; install it into the interpreter or the user site.
+The reader runs python with `-E` and with `PYTHONUSERBASE` blanked, so that a directory in the
+repository cannot supply `yaml` and run its own code. A PyYAML that is reachable only through
+`PYTHONPATH` or `PYTHONUSERBASE` is therefore not used; install it into the interpreter or the
+default user site.
 
 ## Env vars
 
