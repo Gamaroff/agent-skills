@@ -1344,14 +1344,20 @@ function namedColumns(cells) {
  * State as the status, or a bold header as a plain one each selected or wrote the wrong item in some
  * legal table, in two review rounds.
  *
- * An optional field is left unread when a named column holds its position. When that happens to the
- * id, the title or the status, the names and the positions contradict each other. That answers null,
- * as does a header with no known name, and the table is read by position alone. `guessed` is what the
- * lint warning lists.
+ * Null means the table is read by position alone, as before bug 38. That is the answer for a header
+ * with no known name, for an id or title named anywhere but its documented position (an `ID` column
+ * beside `Task` holds a tracker key, and dropped every row), and when a named column holds the
+ * position of the id, the title or the status. An optional field is only left unread when its position
+ * is taken. `guessed` is what the lint warning lists.
  */
 function partialColumns(named, defaults) {
   const claimed = new Set(Object.values(named));
   if (!claimed.size) return null;
+  for (const field of ["n", "title"]) {
+    if (named[field] !== undefined && named[field] !== defaults[field]) {
+      return null;
+    }
+  }
   const cols = { ...named };
   const guessed = [];
   for (const [field, pos] of Object.entries(defaults)) {

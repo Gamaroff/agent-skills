@@ -2712,20 +2712,34 @@ test("bug 38: a table that follows another with no line between is read by its o
   assert.equal(p.rows[0].registryStatus, "planned");
 });
 
-test("bug 38: a named id column is read, wherever it is", () => {
-  const p = parseRegistry(
-    shaped(
-      "| Priority | Summary | ID | Status | Created |",
-      "| 1 | [T](task.42.x/task.42.x.md) | 42 | planned | 2026-01-01 |",
-    ),
-    "task",
-    REG_TASK_PATH,
-  );
-  assert.deepEqual(p.malformed, []);
-  assert.deepEqual(
-    p.rows.map((r) => [r.n, r.registryStatus, r.priority]),
-    [[42, "planned", "1"]],
-  );
+test("bug 38: an id or title named out of its place does not take over the table", () => {
+  // The later column holds a tracker key or an owner. Trusted, it dropped every row in silence.
+  for (const [header, last] of [
+    [
+      "| Task | Summary | Status | Category | Priority | Created | ID |",
+      "P-31",
+    ],
+    ["| Task | Summary | Status | Category | Priority | Created | # |", "31"],
+    [
+      "| Task ID | Summary | Status | Category | Priority | Created | Name |",
+      "me",
+    ],
+  ]) {
+    const p = parseRegistry(
+      shaped(
+        header,
+        `| 1 | ${L1} | planned | infra | High | 2026-01-01 | ${last} |`,
+      ),
+      "task",
+      REG_TASK_PATH,
+    );
+    assert.deepEqual(p.malformed, [], header);
+    assert.deepEqual(
+      p.rows.map((r) => [r.n, r.registryStatus, r.priority]),
+      [[1, "planned", "High"]],
+      header,
+    );
+  }
 });
 
 test("bug 38: a header with no known name is read by position, without a warning", () => {
