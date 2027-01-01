@@ -314,17 +314,6 @@ const ALLOWED = {
     reason:
       "review-security (its only bundler) runs it from the bundled prompt",
   },
-  "tracker-state-poller-subagent.md:resolve-platform.sh": {
-    bundlers: [
-      "develop-bug",
-      "develop-story",
-      "develop-task",
-      "qa-story",
-      "qa-task",
-      "review-pr",
-    ],
-    reason: "all six bundlers source their own resolve-platform.sh",
-  },
 };
 
 /** Non-vacuity floors: shared/resources held 59 .md files at authoring time. */

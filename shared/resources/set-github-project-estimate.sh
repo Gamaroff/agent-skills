@@ -33,7 +33,11 @@ resolve_field_name() {
   fi
   local val=""
   if [ -f skills-config.yaml ]; then
-    val=$(python -c "
+    # `-I` and the path filter: without them a `yaml.py` beside the config is imported and run
+    # (bug 34). Without PyYAML outside the user site, the awk below reads the block form.
+    val=$(python3 -I -c "
+import sys
+sys.path[:] = [p for p in sys.path if p not in ('', '.')]
 import yaml
 try:
     with open('skills-config.yaml') as f:

@@ -65,7 +65,7 @@ fi
 # exported (common in dotfiles) would otherwise get a garbage path and a silent
 # "writer not found" on every deferral.
 # shellcheck disable=SC1007  # `CDPATH= cmd` is a one-command env prefix, not an empty assignment
-_RP_SELF_DIR=$(CDPATH= cd -P -- "$(dirname -- "$_rp_self")" >/dev/null 2>&1 && pwd -P)
+_RP_SELF_DIR=$(CDPATH= builtin cd -P -- "$(dirname -- "$_rp_self")" >/dev/null 2>&1 && builtin pwd -P)
 
 # shellcheck source=read-config.sh
 source "$(dirname "$_rp_self")/read-config.sh" || {
@@ -180,7 +180,7 @@ resolve_access() {
 # `${_RP_ACC_T-…}` (unset-only), a stale empty string suppressed the awk read entirely. A second
 # source in the same shell then resolved against the first repo's config.
 _RP_BULK=""; _RP_STATUS=""; _RP_TRACKER=""; _RP_VCS=""; _RP_SHAPE=""
-unset _RP_ACC_T _RP_ACC_V _RP_EXTRA _RP_ALIKE 2>/dev/null || true
+unset _RP_ACC_T _RP_ACC_V _RP_EXTRA _RP_STRAY _RP_TEXTRA 2>/dev/null || true
 # The OUTPUTS too. Every early `return 1` below happens before these are assigned, so a failed
 # source used to leave the previous repo's values — including an exported ACCESS_TRACKER=full —
 # visible to the caller and inherited by every child process it spawns.
@@ -216,8 +216,148 @@ if [ "${AGENT_SKILLS_CONFIG_TIER:-}" = "python" ] && [ -f "$SKILLS_CONFIG_FILE" 
   return 1
 fi
 
+# ── Could a file declare an access level? ───────────────────────────────────
+# Answers "can I PROVE this file declares none?", and says "no, I cannot" whenever it cannot read
+# the file. It needs no parser, which is the point: it decides the two cases where there is none —
+# a host without pyyaml, and a file pyyaml refused. It over-matches on purpose (`access` in a value
+# or a trailing comment counts): the only consequence is a halt with an actionable message.
+#
+#   _rp_access_may_be_declared [file]     (default: the config file)
+_rp_access_may_be_declared() {
+  local file="${1:-$SKILLS_CONFIG_FILE}"
+  [ -f "$file" ] || return 1          # no file at all — nothing was declared
+  [ -r "$file" ] || return 0          # cannot read it — cannot prove absence
+  case "$file" in
+    /*) : ;;
+    *) file="./$file" ;;
+  esac
+  # NUL bytes (UTF-16/32): the text below cannot be searched.
+  [ "$(LC_ALL=C tr -d '\000' <"$file" 2>/dev/null | wc -c)" -eq "$(wc -c <"$file")" ] || return 0
+  # Every run of key characters outside a whole-line comment, reduced to its letters, against the
+  # one definition of an access key. Also an escape that can spell a letter, a backslash joining
+  # two lines, and a binary tag, which hold the word without showing it. A line with one of YAML's
+  # other line breaks is not a whole-line comment, whatever it starts with. Non-ASCII bytes are
+  # read both as nothing and as a space, so a pasted invisible character hides nothing.
+  # One command, not a pipeline: a caller's `pipefail` must not read as "not found" (bug 33).
+  LC_ALL=C awk -v word="$_CONFIG_ACCESS_WORD" '
+    {
+      line = $0
+      if (NR == 1) sub(/^\357\273\277/, "", line)
+      exotic = (line ~ /\r./ || line ~ /\302\205|\342\200\250|\342\200\251/)
+      # A `#` line inside a quoted value is not a comment. It can declare something only after the
+      # quote that closes the value, with more of a flow collection following; that quote opened
+      # earlier in the file.
+      if (!exotic && line ~ /^[[:space:]]*#/ && !(quoted && line ~ /["\047][[:space:]]*[]},:]/)) next
+      if (line ~ /["\047]/) quoted = 1
+      esc = line; gsub(/\\\\/, "", esc) # an escaped backslash escapes nothing
+      # A backslash joins two lines only inside a double-quoted value, which began on this line or
+      # an earlier one. `C:\dir\` unquoted in a file with no such value is an ordinary scalar.
+      if (index(line, "\"")) dq = 1
+      if ((index(line, "\"") && esc ~ /\\[xuU]/) ||
+          (dq && esc ~ /\\(\r|$|\302\205|\342\200\250|\342\200\251)/) ||
+          line ~ /![^[:space:]]*binary/) {
+        found = 1; exit
+      }
+      # A top-level key with a non-ASCII byte may be `access` spelt with a look-alike letter.
+      if (line ~ /^[^ \t#:]*[\200-\377][^:]*:/) { found = 1; exit }
+      # Where the line has no quote, ` #` can only start a comment.
+      if (!exotic && line !~ /["\047]/) sub(/[[:space:]]#.*$/, "", line)
+      gsub(/\302\205|\342\200\250|\342\200\251|\r/, " ", line)
+      bare = line; gsub(/[^\001-\177]/, "", bare)
+      gsub(/[^\001-\177]/, " ", line)
+      n = split(tolower(bare " " line), tok, /[^a-z0-9_.-]+/)
+      for (i = 1; i <= n; i++) {
+        t = tok[i]; gsub(/[^a-z]/, "", t)
+        if (t ~ word) { found = 1; exit }
+      }
+    }
+    END { exit (found ? 0 : 3) }
+  ' "$file" 2>/dev/null
+  # Only 3 proves absence. An awk that dies exits with something else, often 1.
+  [ $? -ne 3 ]
+}
+
+# ── A config that is there but is not the file read ─────────────────────────
+# It restricts nothing, and `full` is the default: a broken link or a `.yml` spelling here, halted
+# on; or a config above the current directory, whose access level is taken as well as this one's.
+# Skipped for an explicit SKILLS_CONFIG_FILE, checked above.
+_RP_ABOVE=full
+_RP_ABOVE_FILE=""
+_rp_unread_config() {
+  local dir root above
+  [ "${_CONFIG_FILE_ORIGIN:-default}" = "default" ] || return 0
+  if [ ! -f "$SKILLS_CONFIG_FILE" ] && { [ -e "$SKILLS_CONFIG_FILE" ] || [ -L "$SKILLS_CONFIG_FILE" ]; }; then
+    printf '❌ %s exists but is not a file that can be read (a broken link, or a directory).\n' \
+      "$SKILLS_CONFIG_FILE" >&2
+    return 1
+  fi
+  if _rp_access_may_be_declared ./skills-config.yml; then
+    printf '❌ skills-config.yml may declare an access level, and only skills-config.yaml is read.\n' >&2
+    printf '   Move its contents into skills-config.yaml and delete it.\n' >&2
+    return 1
+  fi
+  [ -f ./skills-config.yml ] &&
+    printf '⚠️  skills-config.yml is not read; the file name is skills-config.yaml.\n' >&2
+  # The nearest config above, up to the repository root, whether or not there is a config here: a
+  # package's own file would otherwise hide a restriction. It is resolved where it is, by this same
+  # file, which looks above itself in turn. Outside a repository there is nothing to search.
+  # `builtin`: a caller's `pwd` wrapper or alias would skip this search, or never end it.
+  root=$(builtin pwd -P)
+  while [ -n "$root" ] && [ ! -e "$root/.git" ]; do root=${root%/*}; done
+  [ -n "$root" ] || return 0
+  dir=$(builtin pwd -P)
+  while [ "$dir" != "$root" ]; do
+    dir=${dir%/*}
+    if [ -e "$dir/skills-config.yaml" ] || [ -L "$dir/skills-config.yaml" ] ||
+      [ -e "$dir/skills-config.yml" ] || [ -L "$dir/skills-config.yml" ]; then
+      # `builtin` and the redirect: a `cd` alias, wrapper or `chpwd` hook in the caller's shell
+      # must neither change where this goes nor print into the answer (bug 34).
+      above=$(
+        CDPATH='' builtin cd -- "$dir" >/dev/null 2>&1 || exit 1
+        unset SKILLS_CONFIG_FILE
+        source "$_RP_SELF_DIR/resolve-platform.sh" >/dev/null && printf '%s' "$ACCESS_TRACKER"
+      ) || above=""
+      case "$above" in
+        manual | command | approve | read-only | full) ;;
+        *)
+          printf '❌ The config in %s applies here and could not be resolved (see above).\n' "$dir" >&2
+          return 1
+          ;;
+      esac
+      _RP_ABOVE=$above
+      _RP_ABOVE_FILE="$dir/skills-config.yaml"
+      [ -f "$SKILLS_CONFIG_FILE" ] ||
+        printf '⚠️  %s: only its access levels apply from this directory.\n' "$_RP_ABOVE_FILE" >&2
+      break
+    fi
+  done
+  return 0
+}
+# The four refusals below do not return at once. The platform is still worked out, and the failure
+# comes after it: the installer sources this file for `TRACKER` alone, and a refusal about access
+# left it with none, so nothing was installed or updated (bug 34). ACCESS_* stay unset.
+_RP_REFUSED=""
+_rp_unread_config || _RP_REFUSED=1
+
+# ── Without pyyaml, an access level cannot be read ──────────────────────────
+# The line-based reader could not be made to see every layout (bugs 30 to 34), and one it missed
+# resolved to `full`. So it no longer tries: a file that may mention access halts.
+_RP_NOYAML=""
+if [ -f "$SKILLS_CONFIG_FILE" ] && [ -r "$SKILLS_CONFIG_FILE" ] && ! _config_probe; then
+  if _rp_access_may_be_declared; then
+    printf '❌ %s mentions access, and reading an access level needs python3 with pyyaml.\n' \
+      "$SKILLS_CONFIG_FILE" >&2
+    printf '   Install it (`python3 -m pip install pyyaml`, or your system package, e.g.\n' >&2
+    printf '   `python3-yaml`) and re-run. Refusing rather than guessing `full`.\n' >&2
+    printf '   PYTHONPATH is not read, and neither is a `--user` install inside this repository.\n' >&2
+    _RP_REFUSED=1
+  fi
+  # Either there is no access level to read, or this run has already refused to read one.
+  _RP_NOYAML=1
+fi
+
 _RP_PARSE_REASON=""
-if _RP_BULK=$(config_bulk status key:tracker key:vcs shape:access nested:access.tracker nested:access.vcs extra:access.tracker,vcs lookalike:access 2>/dev/null); then
+if _RP_BULK=$(config_bulk status key:tracker key:vcs shape:access nested:access.tracker nested:access.vcs extra:access.tracker,vcs "stray:$_CONFIG_ACCESS_WORD" extra:tracker.workflowFile 2>/dev/null); then
   # A parse failure short-circuits the whole program before a single record is framed, so it
   # arrives as a bare line rather than a record. It now carries `<line>:<reason>` with it — the
   # malformed halt below reports that instead of listing the shapes this reader rejects and
@@ -295,9 +435,14 @@ if _RP_BULK=$(config_bulk status key:tracker key:vcs shape:access nested:access.
   # Asked for only when there is a mapping to hold a stray key, to spare the awk spawn.
   _RP_EXTRA=""
   [ "$_RP_SHAPE" != "mapping" ] || _RP_EXTRA=$(_rp_val 7)
-  _RP_ALIKE=$(_rp_val 8)
+  _RP_STRAY=$(_rp_val 8)
+  _RP_TEXTRA=$(_rp_val 9)
 else
   _RP_STATUS=""   # empty ⇒ the helpers below are consulted individually
+  # There is no access level to read, or the gate above has refused, so nothing reads one.
+  if [ -n "$_RP_NOYAML" ]; then
+    _RP_ACC_T=""; _RP_ACC_V=""; _RP_SHAPE=absent; _RP_EXTRA=""
+  fi
 fi
 
 # ── Fail-closed branch for an unreadable config ─────────────────────────────
@@ -306,54 +451,15 @@ fi
 # getting it wrong in the permissive direction is a silent escalation and getting it wrong in the
 # restrictive direction is a loud, fixable error on a file that is already broken.
 #
-# `grep -q '^access:'` failed closed in neither respect:
-#   * It greps the very file the parser has just failed to read. On a file that is unreadable rather
-#     than malformed — chmod 000, root-owned, a bad mount — the grep fails too, and the branch fell
-#     through to detection. The canonical documented `access:\n  tracker: manual`, merely made
-#     unreadable, resolved to `full` at exit 0. The gate failed open exactly when it was needed.
-#   * `^access:` matches only block form at column 0, so a root flow mapping, a quoted `"access":`,
-#     a space before the colon, a leading BOM, or an access block supplied through a `<<` merge all
-#     missed it, and a declared `manual` again resolved to `full`.
-#
-# _rp_access_may_be_declared answers the question the branch actually needs — "can I PROVE this file
-# declares no access?" — and answers "no, I cannot" whenever it cannot read the file. It matches
-# `access` used as a key in any spelling: after a line start, a brace, a comma, or whitespace, with
-# optional quotes, optional space before the colon. `accessToken:` does not match. A mention inside a
-# comment does, which is a deliberate over-match: the only consequence is that an ALREADY-MALFORMED
-# file halts instead of warning.
-_rp_access_may_be_declared() {
-  [ -f "$SKILLS_CONFIG_FILE" ] || return 1          # no file at all — nothing was declared
-  [ -r "$SKILLS_CONFIG_FILE" ] || return 0          # cannot read it — cannot prove absence
-  # A string key `access` is either written as those six letters or built with an escape, which
-  # only a double-quoted scalar has. So absence is proven only when the file holds neither, in an
-  # encoding grep can read (bug 32: a tag, an alias, `\x65` and UTF-16 each hid it).
-  #   1. NUL bytes (UTF-16/32): the text below cannot be searched.
-  [ "$(LC_ALL=C tr -d '\000' <"$SKILLS_CONFIG_FILE" 2>/dev/null | wc -c)" -eq "$(wc -c <"$SKILLS_CONFIG_FILE")" ] || return 0
-  #   2. A backslash inside a double-quoted scalar. An escaped line break ends on the quote's line.
-  #   3. `access` followed by a colon anywhere, comments included.
-  LC_ALL=C grep -qE '"[^"]*\\|(^|[^[:alnum:]_-])["'"'"']?access["'"'"']?[[:space:]]*:' \
-    <"$SKILLS_CONFIG_FILE" 2>/dev/null && return 0
-  # grep itself failing (an I/O error) is also "cannot prove absence".
-  [ $? -gt 1 ] && return 0
-  #   4. The bare word outside a whole-line comment: `? !!str access`, `&k access`. A line holding
-  #      one of YAML's other line breaks is not a whole-line comment, whatever it starts with.
-  #   One command, not a pipeline: under a caller's `pipefail`, `grep -v | grep -q` failed with
-  #   SIGPIPE on a large file and read as "not found" (bug 33).
-  LC_ALL=C awk '
-    (!/^[[:space:]]*#/ || /\r./ || /\302\205|\342\200\250|\342\200\251/) &&
-    /(^|[^[:alnum:]_-])access([^[:alnum:]_-]|$)/ { found = 1; exit }
-    END { exit (found ? 0 : 1) }
-  ' <"$SKILLS_CONFIG_FILE" 2>/dev/null
-  [ $? -ne 1 ]
-}
-
+# Grepping the file for `^access:` failed closed in neither respect: it greps the very file the
+# parser has just failed to read, and it sees only one of the ways to declare the block.
+# _rp_access_may_be_declared, above, answers the question this branch needs.
 if [ "${_RP_STATUS:-$(config_file_status)}" = "malformed" ]; then
   if [ -f "$SKILLS_CONFIG_FILE" ] && [ ! -r "$SKILLS_CONFIG_FILE" ]; then
     printf '❌ %s exists but cannot be read.\n' "$SKILLS_CONFIG_FILE" >&2
     printf '   Whether it declares an access level is therefore unknowable, and the default for\n' >&2
     printf '   access is `full` — so falling back would risk re-granting exactly what the file may\n' >&2
     printf '   have been written to withhold. Fix the permissions (chmod +r) and re-run.\n' >&2
-    unset -f _rp_access_may_be_declared 2>/dev/null || true
     return 1
   fi
   if _rp_access_may_be_declared; then
@@ -380,7 +486,6 @@ if [ "${_RP_STATUS:-$(config_file_status)}" = "malformed" ]; then
     fi
     printf '   If `access` appears only inside a comment, the file still needs fixing — but the\n' >&2
     printf '   halt itself will go away once it parses.\n' >&2
-    unset -f _rp_access_may_be_declared 2>/dev/null || true
     return 1
   fi
   printf '⚠️  %s could not be parsed — falling back to platform detection.\n' "$SKILLS_CONFIG_FILE" >&2
@@ -389,63 +494,45 @@ fi
 # ── Tier 2 met something outside its documented subset ──────────────────────
 # ONE site, ONE message, covering every key this file consumes.
 #
-# It sits ABOVE the identity block deliberately, and that position is the whole point. Identity
-# runs first: `TRACKER=$(read_config_key tracker)` a few lines below would receive
-# `__UNSUPPORTED__`, validate_enum would reject it, and the run would halt with
-#
-#     ❌ skills-config.yaml: tracker: "__UNSUPPORTED__" is not a recognised value.
-#        Legal values for tracker: jira github auto
-#
-# — no line, no construct, and neither migration path, on a config whose `tracker:` may be
-# perfectly fine. The message below is the ENTIRE migration path for this breaking change, so a
-# refusal that does not print it is a refusal that has failed. A suite asserting `rc=1` alone would
-# have called that a pass; the stderr assertions in tracker-access.test.sh §42 are what hold it here.
+# It sits ABOVE the identity block deliberately. Identity runs first:
+# `TRACKER=$(read_config_key tracker)` would receive `__UNSUPPORTED__`, validate_enum would reject
+# it, and the run would halt with no line and no construct on a `tracker:` that may be fine.
 #
 # It reads the scan verdict GLOBAL directly and never a reader stdout. Tier 2 answers on a plain
 # channel with no kind byte, so a config whose `tracker:` VALUE spells `__UNSUPPORTED__` would be
-# indistinguishable from the signal there — the `__MAP__` forgery class task.51 spent three QA
-# cycles closing, with no framing to lean on on this tier. Read the verdict; the forgery stays data
-# and fails enum validation like any other bad value.
+# indistinguishable from the signal there. Read the verdict; the forgery stays data and fails enum
+# validation like any other bad value.
 #
-# GATED on the same fail-closed probe the malformed branch uses, for the same reason and with the
-# same asymmetry. The default for ACCESS is `full`, so a file that may declare a restriction and
-# cannot be read correctly must HALT. The default for IDENTITY is *detect*, which is neither
-# permissive nor a guess — so a file that provably declares no access degrades with a warning, as a
-# malformed file always has (platform-detection.md, "Malformed or unreachable skills-config.yaml").
-# Halting there would lock a consumer out of a working repo over a key nobody read, which is the
-# over-refusal this task was warned about at review time and the failure mode R-1 names.
-#
-# `_rp_access_may_be_declared` over-matches on purpose — `access` inside a comment counts — so the
-# gate itself fails closed, and it greps the file independently of the reader that just refused it.
+# A warning is enough here. The scan only runs without pyyaml, and on that host the gate above has
+# already halted on any file that may declare access. What is left is identity, whose default is
+# detection, not a guess.
 if _config_subset_refuses; then
-  _rp_line="${_CONFIG_SUBSET_VERDICT%%:*}"
-  _rp_what="${_CONFIG_SUBSET_VERDICT#*:}"
-  if ! _rp_access_may_be_declared; then
-    printf '⚠️  %s:%s: %s is outside what the no-dependency config reader can parse — falling back\n' \
-      "$SKILLS_CONFIG_FILE" "$_rp_line" "$_rp_what" >&2
-    printf '   to platform detection. No access level is declared here, so nothing is at risk; the\n' >&2
-    printf '   identity default is detection, not a guess.\n' >&2
-    unset _rp_line _rp_what
-    unset -f _rp_access_may_be_declared 2>/dev/null || true
-    _CONFIG_SUBSET_VERDICT="-"
-  else
-    printf '❌ %s:%s: this file uses %s, which the no-dependency config reader cannot parse.\n' \
-      "$SKILLS_CONFIG_FILE" "$_rp_line" "$_rp_what" >&2
-    printf '\n' >&2
-    printf '   This host has no python3 + pyyaml, so the reader is running in its limited mode.\n' >&2
-    printf '   Rather than guess — and risk resolving a declared access restriction to `full` —\n' >&2
-    printf '   it is refusing. Two ways forward:\n' >&2
-    printf '\n' >&2
-    printf '     1. Rewrite the file in the documented subset:\n' >&2
-    printf '        shared/resources/platform-detection.md → "Tier 2 — the strict subset"\n' >&2
-    printf '     2. Install pyyaml (`pip install pyyaml`); the full-YAML tier accepts this file\n' >&2
-    printf '        as written.\n' >&2
-    unset _rp_line _rp_what
-    unset -f _rp_access_may_be_declared 2>/dev/null || true
-    return 1
-  fi
+  # Silent after a refusal: "no access level is declared here" may then be untrue.
+  [ -n "$_RP_REFUSED" ] || { printf '⚠️  %s:%s: %s is outside what the no-dependency config reader can parse — falling back\n' \
+    "$SKILLS_CONFIG_FILE" "${_CONFIG_SUBSET_VERDICT%%:*}" "${_CONFIG_SUBSET_VERDICT#*:}" >&2
+  printf '   to platform detection. No access level is declared here, so nothing is at risk; the\n' >&2
+  printf '   identity default is detection, not a guess.\n' >&2; }
+  _CONFIG_SUBSET_VERDICT="-"
 fi
-unset -f _rp_access_may_be_declared 2>/dev/null || true
+unset -f _rp_access_may_be_declared _rp_unread_config 2>/dev/null || true
+
+# ── A key nothing reads ─────────────────────────────────────────────────────
+# `tracker: {access: manual}`, `accessTracker:`, `Tracker:` — each reads as meant and does nothing,
+# so each halts (bugs 33, 34). Before identity, which would otherwise detect around it.
+_rp_stray="${_RP_STRAY-$(config_stray_key)}"
+if [ -n "$_rp_stray" ]; then
+  printf '❌ %s: %s is not read, so it does nothing. A restriction is written\n     access:\n       tracker: manual\n' \
+    "$SKILLS_CONFIG_FILE" "$_rp_stray" >&2
+  _RP_REFUSED=1
+fi
+unset _rp_stray
+_rp_stray="${_RP_TEXTRA-$(config_unknown_child tracker workflowFile)}"
+if [ -n "$_rp_stray" ]; then
+  printf '❌ %s: tracker: %s is not a recognised key. The only key is workflowFile.\n' \
+    "$SKILLS_CONFIG_FILE" "$_rp_stray" >&2
+  _RP_REFUSED=1
+fi
+unset _rp_stray
 
 # ── Identity ────────────────────────────────────────────────────────────────
 if [ -n "$_RP_TRACKER" ]; then
@@ -533,6 +620,8 @@ fi
 [ "$VCS" = "__MAP__" ] && VCS="(a mapping)"
 validate_enum "$SKILLS_CONFIG_FILE" vcs "$VCS" github bitbucket auto || return 1
 [ "$VCS" = "auto" ] && VCS=$(git remote get-url origin 2>/dev/null | grep -qi bitbucket.org && echo bitbucket || echo github)
+# The platform is known; now fail for the refusal printed above. Nothing below may run first.
+[ -z "$_RP_REFUSED" ] || { unset _RP_REFUSED; return 1; }
 
 # ── Access ──────────────────────────────────────────────────────────────────
 # Reject an `access:` written in a shape the per-system reader cannot honour, rather than reading
@@ -544,16 +633,6 @@ if [ "${_RP_SHAPE:-$(config_child_shape access)}" = "scalar" ]; then
   printf '   Write it per system, e.g.\n     access:\n       tracker: manual\n' >&2
   return 1
 fi
-
-# A misspelt block (`Access:`, `access.tracker:`) is read by nothing either.
-_rp_alike="${_RP_ALIKE-$(config_lookalike_key access)}"
-if [ -n "$_rp_alike" ]; then
-  printf '❌ %s: %s is not read, so it restricts nothing. Write the block as\n     access:\n       tracker: manual\n' \
-    "$SKILLS_CONFIG_FILE" "$_rp_alike" >&2
-  unset _rp_alike
-  return 1
-fi
-unset _rp_alike
 
 # A key nothing reads restricts nothing, so a typo such as `Tracker:` would resolve to `full`.
 _rp_extra="${_RP_EXTRA-$(config_unknown_child access tracker,vcs)}"
@@ -567,6 +646,12 @@ unset _rp_extra
 
 ACCESS_TRACKER=$(resolve_access tracker) || return 1
 ACCESS_VCS=$(resolve_access vcs) || return 1
+
+# A level declared by a config above applies here too: the stricter of the two.
+if [ "$(access_rank "$_RP_ABOVE")" -lt "$(access_rank "$ACCESS_TRACKER")" ]; then
+  ACCESS_TRACKER=$_RP_ABOVE
+  printf '⚠️  access.tracker=%s comes from %s.\n' "$_RP_ABOVE" "$_RP_ABOVE_FILE" >&2
+fi
 
 # `access.vcs` is accepted and validated so the schema is stable, but only `full` works today.
 # VCS write is a hard requirement for the whole pipeline: /create-pr returns a PR URL that later
@@ -605,7 +690,7 @@ if [ "$ACCESS_TRACKER" != "full" ]; then
     "$ACCESS_TRACKER" >&2
 fi
 
-unset _RP_BULK _RP_STATUS _RP_TRACKER _RP_VCS _RP_SHAPE _RP_ACC_T _RP_ACC_V _RP_PARSE_REASON
+unset _RP_BULK _RP_STATUS _RP_TRACKER _RP_VCS _RP_SHAPE _RP_ACC_T _RP_ACC_V _RP_PARSE_REASON _RP_NOYAML _RP_STRAY _RP_TEXTRA _RP_ABOVE _RP_ABOVE_FILE _RP_REFUSED
 unset -f _rp_rec _rp_val _rp_sig _rp_acc 2>/dev/null || true
 
 export TRACKER VCS ACCESS_TRACKER ACCESS_VCS
@@ -643,9 +728,10 @@ tracker_write() {
   # There is deliberately no second resolution here: unlike the two board-field
   # `.sh` helpers, a caller of this function has sourced this file by definition.
   #
-  # `!= "full"` never truthiness: an UNSET ACCESS_TRACKER must read as `full`,
-  # because a gate that misfires silences every tracker comment in the pipeline.
-  if [ "${ACCESS_TRACKER:-full}" != "full" ]; then
+  # Unlike the JavaScript gates, UNSET does not read as `full` here. This function exists only
+  # after a run of this file that set the variable, so unset means a later run refused and cleared
+  # it, and the command must not then run (bug 34).
+  if [ "${ACCESS_TRACKER-unresolved}" != "full" ]; then
     local _tw_writer _tw_id _tw_kind
     # The deferred-mutation writer — shared/resources/defer-mutation.js — which
     # the bundler ships next to this file, so the sibling lookup below resolves
@@ -721,6 +807,7 @@ tracker_write() {
     # is the same zsh word-splitting rule already documented at the top of this
     # file for `validate_enum`; it applies here for the same reason.
     _tw_target="{}"
+    local _tw_mode="${ACCESS_TRACKER:-unresolved}"
     if [ "$_tw_kind" != "github.unknown-mutation" ] && \
        printf '%s' "${4:-}" | grep -qE '^[0-9]+$'; then
       _tw_target="{\"issue\":\"${4}\"}"
@@ -729,7 +816,7 @@ tracker_write() {
     if [ -f "$_tw_writer" ] && command -v node >/dev/null 2>&1; then
       _tw_id=$(node "$_tw_writer" \
         --kind "$_tw_kind" \
-        --access "$ACCESS_TRACKER" \
+        --access "${ACCESS_TRACKER:-manual}" \
         --intent "${TRACKER_WRITE_INTENT:-Run \`$*\` by hand — no semantic annotation, so what it would have changed is not known here}" \
         --target "$_tw_target" \
         --command-argv "$(node -e 'process.stdout.write(JSON.stringify(process.argv.slice(1)))' "$@" 2>/dev/null || echo '[]')" \
@@ -737,12 +824,12 @@ tracker_write() {
         --json 2>/dev/null \
         | sed -n 's/.*"id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
       if [ -n "$_tw_id" ]; then
-        echo "⏸️  access.tracker=${ACCESS_TRACKER} — not running \`${1:-} ${2:-} ${3:-}\`; recorded as ${_tw_id}." >&2
+        echo "⏸️  access.tracker=${_tw_mode} — not running \`${1:-} ${2:-} ${3:-}\`; recorded as ${_tw_id}." >&2
       else
-        echo "⚠️  access.tracker=${ACCESS_TRACKER} — not running \`${1:-} ${2:-} ${3:-}\`, and the deferred record could not be written." >&2
+        echo "⚠️  access.tracker=${_tw_mode} — not running \`${1:-} ${2:-} ${3:-}\`, and the deferred record could not be written." >&2
       fi
     else
-      echo "⚠️  access.tracker=${ACCESS_TRACKER} — not running \`${1:-} ${2:-} ${3:-}\`; defer-mutation.js not found, so it could not be recorded either." >&2
+      echo "⚠️  access.tracker=${_tw_mode} — not running \`${1:-} ${2:-} ${3:-}\`; defer-mutation.js not found, so it could not be recorded either." >&2
     fi
     # 0, deliberately. Callers of this helper are documented as non-blocking:
     # they log a warning and continue. Returning non-zero would convert a policy

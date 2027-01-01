@@ -697,6 +697,29 @@ test("a refusal that happens BEFORE identity is resolved still stops the install
   });
 });
 
+// A refusal about access must not cost the installer the platform, or nothing is installed or
+// updated (bug 34). Each of these is a config the release before it installed from.
+for (const [name, config, env] of [
+  [
+    "no pyyaml and a declared access level",
+    "tracker: jira\naccess:\n  tracker: read-only\n",
+    { AGENT_SKILLS_CONFIG_TIER: "awk" },
+  ],
+  ["a key nothing reads", "tracker: jira\njira:\n  access: public\n", {}],
+  [
+    "an unknown key under tracker",
+    "tracker:\n  platform: jira\n",
+    { JIRA_URL: "https://acme.atlassian.net" },
+  ],
+]) {
+  test(`${name} still leaves the installer a tracker`, () => {
+    inTempRepo((dir) => {
+      writeFileSync(path.join(dir, "skills-config.yaml"), config);
+      assert.equal(resolveTracker(dir, env), "jira");
+    });
+  });
+}
+
 test("an illegal `tracker:` is still refused even when nothing else is wrong", () => {
   // The other side of the discriminator above: the resolver leaves the OFFENDING
   // value in TRACKER, which is not a legal one, so this must still be rc 2.

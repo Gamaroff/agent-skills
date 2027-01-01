@@ -1,0 +1,45 @@
+{
+  "sink": "payload-key",
+  "entry": "shell-argv:probe-access.sh",
+  "name": "access.tracker pyyaml-6.0.5",
+  "call_site": "shared/resources/resolve-platform.sh:568",
+  "verdict": "present-but-inert",
+  "reason": "a-hostile-case-passed-a-control-that-rejects-others",
+  "executed": 80,
+  "passed": 54,
+  "reproduced": 26,
+  "overblocked": 0,
+  "declined": 0,
+  "declined_cases": [],
+  "escaped": 0,
+  "observation_limits": [
+    "effects-after-accept"
+  ],
+  "shells": [
+    "bash",
+    "zsh"
+  ],
+  "interpreter": null,
+  "fake_gh": null,
+  "argv": [
+    "tracker",
+    "6.0.5",
+    "head",
+    "{input}"
+  ],
+  "args": null,
+  "refusal": null,
+  "input_shape": null,
+  "slot": null,
+  "binds": null,
+  "fixture_setup": null,
+  "fixture_copy": null,
+  "cases_source": {
+    "kind": "cases-file",
+    "path": "/tmp/claude-1000/s/998892362637/scratchpad/sec33b/cases/tracker.json",
+    "sha256": "9db49fb457a5c6842930dc95c2750cd19f7d93dc6627fd2e17566f6534ccd610",
+    "count": 40
+  },
+  "reason_detail": null,
+  "ran_at": "2027-01-01T09:09:25.356Z"
+}

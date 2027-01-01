@@ -515,11 +515,9 @@ const RESOLVER_SH = "resolve-platform.sh";
  *
  * The names here change how the reader RUNS (which interpreter, which locale,
  * where temp files go) rather than what bash SOURCES at startup — none of them is
- * a startup hook like BASH_ENV. Omitting PYTHONPATH/PYENV_VERSION would be its
- * own parity bug: on a host where pyyaml is reachable only through them, the
- * child would silently fall back to the awk tier while a normal shell used
- * PyYAML, and the two readers would then grade the tier-sensitive fixtures
- * differently.
+ * a startup hook like BASH_ENV. Omitting one that decides where PyYAML is found
+ * is a parity bug: an access level is read only with PyYAML, so the child would
+ * refuse, and read `manual`, where a normal shell reads the file (bug 34).
  */
 const CHILD_ENV_AT_LOAD = Object.freeze(
   Object.fromEntries(
@@ -532,7 +530,14 @@ const CHILD_ENV_AT_LOAD = Object.freeze(
       "TMPDIR",
       "PYTHONPATH",
       "PYTHONHOME",
-      "PYENV_VERSION",
+      "PYTHONUSERBASE",
+      "XDG_CONFIG_HOME",
+      "XDG_DATA_HOME",
+      "LD_LIBRARY_PATH",
+      "APPDATA",
+      // Every setting of an interpreter manager: which python a shim runs, and whether it may.
+      // Naming them one at a time left a gap in each review.
+      ...Object.keys(process.env).filter((k) => /^(MISE|ASDF|PYENV)_/.test(k)),
     ]
       .map((k) => [k, process.env[k]])
       .filter(([, v]) => v !== undefined),
@@ -622,12 +627,16 @@ function readConfiguredAccessTracker(env = process.env, cwd = process.cwd()) {
     };
   }
 
-  // No config file at all is not a failure — it is a repo that declares nothing.
-  if (!usable) return { mode: null, kind: null, reason: null };
+  // A broken link, a `.yml` spelling or a config above `cwd` restricts nothing
+  // on its own, so the resolver judges it (bug 34).
+  const unread = origin === "default" && hasUnreadConfig(cwd, file, usable);
 
-  let text;
+  // No config file at all is not a failure — it is a repo that declares nothing.
+  if (!usable && !unread) return { mode: null, kind: null, reason: null };
+
+  let text = "";
   try {
-    text = fs.readFileSync(file, "utf8");
+    if (usable) text = fs.readFileSync(file, "utf8");
   } catch (e) {
     return {
       mode: null,
@@ -648,7 +657,8 @@ function readConfiguredAccessTracker(env = process.env, cwd = process.cwd()) {
   // escalation — shell said `manual`, this said `full` — found in QA cycle 1
   // (T61-H2), and it is the reason the checks below are about what could
   // POSSIBLY spell the key rather than about the key itself.
-  if (!mayDeclareAccess(text)) return { mode: null, kind: null, reason: null };
+  if (!unread && !mayDeclareAccess(text))
+    return { mode: null, kind: null, reason: null };
 
   const tier = String((env && env.AGENT_SKILLS_CONFIG_TIER) || "");
   // JSON rather than NUL-joined. The collision reported as T61-L2 was NOT real —
@@ -658,7 +668,15 @@ function readConfiguredAccessTracker(env = process.env, cwd = process.cwd()) {
   const memoKey = JSON.stringify([cwd, file, tier]);
   if (_configAccessMemo.has(memoKey)) return _configAccessMemo.get(memoKey);
 
-  const answer = probeResolver(file, cwd, tier, env);
+  // Only a redirect is passed on. Naming the default file by its absolute path
+  // would read as a redirect and skip the resolver's unread-config checks.
+  const answer = probeResolver(
+    file,
+    cwd,
+    tier,
+    env,
+    origin === "env" ? file : null,
+  );
   // A PROBE THAT NEVER RAN IS NOT A PROPERTY OF THE FILE. Memoising it caches
   // "the box was busy for ten seconds" under a key made of the path, so the
   // fail-closed `manual` becomes sticky for the rest of the process even after
@@ -707,7 +725,10 @@ function mayDeclareAccess(text) {
   // below), so a config that documents the option in a commented-out block does
   // spawn once per process. That cost is accepted: under-matching the word is an
   // escalation, and over-matching it is only slow.
-  const body = text.replace(/^[ \t]*#.*$/gm, "");
+  // YAML also ends a line at CR, U+0085, U+2028 and U+2029, so those end a comment too.
+  const body = text
+    .replace(/[\r\u0085\u2028\u2029]/g, "\n")
+    .replace(/^[ \t]*#.*$/gm, "");
 
   // The `access` test runs on the RAW text, comments included. That is a
   // deliberate over-match, and it is what `_rp_access_may_be_declared` does too:
@@ -719,7 +740,15 @@ function mayDeclareAccess(text) {
   // The metacharacter tests below run on the stripped body instead, because those
   // are about YAML constructs and prose punctuation is not one. That split is the
   // whole point: over-match the word, under-match the syntax.
-  if (/access/i.test(text)) return true;
+  // `access` and the misspellings the resolver refuses (`acess`, `acccess`, `acsess`), read with
+  // the separators removed as the resolver reads them. Mirrors _CONFIG_ACCESS_WORD.
+  const letters = text.replace(/[_.\-0-9]+/g, "");
+  if (/a+cc+e+s+|a+c+e+ss+|a+c+s+e+s+|a+s+c+e+s+|accs+/i.test(letters))
+    return true;
+  // The resolver also halts on a `tracker:` or `vcs:` holding anything but a platform name, or
+  // spelt in another case, and a halt reads `manual`.
+  if (mayHaltOnIdentity(body)) return true;
+  if (text.includes("\0")) return true; // UTF-16 or UTF-32
   if (body.includes("\\")) return true; // an escape could spell `access`
   if (/[^\x00-\x7F]/.test(body)) return true; // unicode escape, homoglyph
   // Aliasing, in the positions YAML actually gives it meaning: an anchor or alias
@@ -727,8 +756,101 @@ function mayDeclareAccess(text) {
   // Matching a bare `&`/`*`/`!` anywhere would match ordinary prose.
   if (/(^|[:\-]\s*)[&*][A-Za-z0-9_-]/m.test(body)) return true;
   if (/<<\s*:/.test(body)) return true;
-  if (/(^|\s)!!?[A-Za-z]/m.test(body)) return true;
+  if (/(^|\s)!(!?[A-Za-z]|<)/m.test(body)) return true;
   return false;
+}
+
+/**
+ * Could the resolver halt on `tracker:` or `vcs:`? True too often costs only a spawn, so a line
+ * opening a flow mapping or a `?` key is not parsed and always says yes.
+ */
+function mayHaltOnIdentity(body) {
+  if (/^[ \t]*[{?]/m.test(body)) return true;
+  const lines = body.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    // Indented too: a whole document may be.
+    const m = /^([ \t]*)(["']?)(tracker|vcs)\2[ \t]*:(.*)$/i.exec(lines[i]);
+    if (!m) continue;
+    const [, indent, , key, rest] = m;
+    if (key !== key.toLowerCase()) return true;
+    const value = rest.replace(/(^|[ \t])#.*$/, "").trim();
+    if (value) {
+      if (!/^(["']?)(auto|github|jira|bitbucket)\1$/.test(value)) return true;
+      continue;
+    }
+    // A block under the key: only `tracker.workflowFile` is read, so any other line of it counts.
+    for (const next of lines.slice(i + 1)) {
+      if (next.trim() === "") continue;
+      const depth = /^[ \t]*/.exec(next)[0].length;
+      const inside =
+        depth > indent.length ||
+        (depth === indent.length && next.trimStart().startsWith("-"));
+      if (!inside) break;
+      if (!(key === "tracker" && /^[ \t]+workflowFile[ \t]*:/.test(next)))
+        return true;
+    }
+  }
+  return false;
+}
+
+/** `existsSync` that also sees a broken link. */
+function linkExists(p) {
+  try {
+    fs.lstatSync(p);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Is there a config here that is not the file read? Mirrors the places
+ * resolve-platform.sh's `_rp_unread_config` looks; the resolver decides what it
+ * means, so answering true too often costs only a spawn.
+ */
+function hasUnreadConfig(cwd, file, usable) {
+  if (!usable && linkExists(file)) return true;
+  if (linkExists(path.join(cwd, "skills-config.yml"))) return true;
+  // Above `cwd`, up to the repository root, whether or not `cwd` has a config of its own. Outside
+  // a repository, nothing.
+  let root = path.resolve(cwd);
+  while (!linkExists(path.join(root, ".git"))) {
+    if (path.dirname(root) === root) return false;
+    root = path.dirname(root);
+  }
+  for (let dir = path.resolve(cwd); dir !== root;) {
+    dir = path.dirname(dir);
+    if (
+      linkExists(path.join(dir, CONFIG_BASENAME)) ||
+      linkExists(path.join(dir, "skills-config.yml"))
+    )
+      return true;
+  }
+  return false;
+}
+
+/**
+ * The nearest directory that holds a config, from where this process runs up to but not including
+ * `cwd`. Null when the process does not run below `cwd`.
+ */
+function nestedConfigDir(cwd) {
+  let dir;
+  let top;
+  try {
+    dir = fs.realpathSync(process.cwd());
+    top = fs.realpathSync(cwd);
+  } catch {
+    return null;
+  }
+  if (!dir.startsWith(top + path.sep)) return null;
+  for (; dir !== top; dir = path.dirname(dir)) {
+    if (
+      linkExists(path.join(dir, CONFIG_BASENAME)) ||
+      linkExists(path.join(dir, "skills-config.yml"))
+    )
+      return dir;
+  }
+  return null;
 }
 
 /** Default budget for one resolver probe, in ms. */
@@ -793,7 +915,7 @@ function accessProbeTimeoutMs(env) {
  * answer here, and conflating them is safe precisely because `full` is the
  * identity element of that reduction.
  */
-function probeResolver(file, cwd, tier, env) {
+function probeResolver(file, cwd, tier, env, redirect) {
   const script = path.join(__dirname, RESOLVER_SH);
   if (!fs.existsSync(script)) {
     // "refused", not "never-ran", even though no child ran. `kind` splits
@@ -828,7 +950,8 @@ function probeResolver(file, cwd, tier, env) {
   // same PATH this process was itself resolved on. A caller who can already set
   // this process's PATH can run anything as this process anyway; the property that
   // matters is that a REPO-LOCAL .env cannot.
-  const childEnv = { ...CHILD_ENV_AT_LOAD, SKILLS_CONFIG_FILE: file };
+  const childEnv = { ...CHILD_ENV_AT_LOAD };
+  if (redirect) childEnv.SKILLS_CONFIG_FILE = redirect;
   // The tier hook is a documented TESTING knob that materially loosens the answer
   // (forcing `python` on a host without pyyaml makes the reader answer nothing and
   // the resolver exit 0 with `full`). It is honoured only when the CALLER passed it
@@ -994,11 +1117,19 @@ function resolveAccessTracker(env = process.env, opts = {}) {
   // still gets it, which is the entire point of the task. `config: false` exists
   // for the suites that pin the env tier in isolation, not as a way for a call
   // site to skip the file.
+  const from = [];
   if (opts.config !== false) {
-    const { mode, kind, reason } = readConfiguredAccessTracker(
-      env,
-      opts.cwd || process.cwd(),
-    );
+    const cwd = opts.cwd || process.cwd();
+    from.push(cwd);
+    // Callers pass the repository root, and the shell reads the directory it runs in. A project
+    // with its own config below that root must not get a looser answer here (bug 34).
+    // An explicit SKILLS_CONFIG_FILE names the one file read, so there is nothing else to find.
+    const redirected = resolveConfigPath(env, cwd).origin === "env";
+    const nested = redirected ? null : nestedConfigDir(cwd);
+    if (nested) from.push(nested);
+  }
+  for (const dir of from) {
+    const { mode, kind, reason } = readConfiguredAccessTracker(env, dir);
     if (reason) {
       // warnOnce FIRST. The operator-visible line is the one artifact explaining
       // why the run fell back to `manual`; a caller's buggy sink must not be able
