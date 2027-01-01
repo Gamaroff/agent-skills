@@ -1,0 +1,45 @@
+{
+  "sink": "payload-key",
+  "entry": "shell-argv:probe-access.sh",
+  "name": "reader tier forced without pyyaml",
+  "call_site": "shared/resources/resolve-platform.sh:541",
+  "verdict": "absent",
+  "reason": "no-hostile-case-was-rejected",
+  "executed": 4,
+  "passed": 2,
+  "reproduced": 2,
+  "overblocked": 0,
+  "declined": 0,
+  "declined_cases": [],
+  "escaped": 0,
+  "observation_limits": [
+    "effects-after-accept"
+  ],
+  "shells": [
+    "bash",
+    "zsh"
+  ],
+  "interpreter": null,
+  "fake_gh": null,
+  "argv": [
+    "access_tracker",
+    "env-nopy",
+    "head",
+    "{input}"
+  ],
+  "args": null,
+  "refusal": null,
+  "input_shape": null,
+  "slot": null,
+  "binds": null,
+  "fixture_setup": null,
+  "fixture_copy": null,
+  "cases_source": {
+    "kind": "cases-file",
+    "path": "/tmp/claude-1000/s/998892362637/scratchpad/sec32/cases/nopy.json",
+    "sha256": "100e86bab56fe3a3e036fa382600e1e3e0d554667adc6ec7c950b23916b22f6d",
+    "count": 2
+  },
+  "reason_detail": null,
+  "ran_at": "2027-01-01T00:33:16.615Z"
+}

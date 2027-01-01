@@ -124,6 +124,8 @@ misconfigurations of exactly the class this closes. `tracker: jria` used to reso
 
 **The keys under `access:` are fatal too.** Only `tracker` and `vcs` are read, so any other key,
 including one merged in with `<<`, halts. `access: {Tracker: manual}` used to resolve to `full`.
+So do a top-level key that only looks like the block (`Access:`, `access.tracker:`,
+`access_tracker:`) and an empty mode (`tracker: ""`), on both tiers.
 
 A **mapping-valued** `tracker:` is the documented [`tracker.workflowFile`](../../docs/reference/tracker-workflow.md)
 form, not a typo. It resolves to `auto` (i.e. detect) rather than being graded as a scalar override.
@@ -157,7 +159,8 @@ Three things follow from that framing, each of which the earlier `grep -q '^acce
   through a `<<` merge. The over-match is deliberate: `access:` mentioned in a *comment* also counts,
   as does the word `access` anywhere outside a whole-line comment (`? !!str access`, `&k access`).
   A backslash inside a double-quoted string (`"acc\x65ss"`) and a NUL byte (a UTF-16 file) also
-  count, because either can hide the word. The only consequence is that a file the reader has
+  count, because either can hide the word. A line holding a lone carriage return, U+0085, U+2028 or
+  U+2029 is not treated as a comment, because YAML breaks the line there. The only consequence is that a file the reader has
   already refused halts instead of warning.
 - **`SKILLS_CONFIG_FILE` may redirect, but it may not point nowhere.** The path is env-overridable;
   pointing it at an absent file or at `/dev/null` (not a regular file, so read as "no config at
@@ -264,6 +267,28 @@ well-formed file, at exit 0, with nothing printed, while tier 1 read the declare
 
 It now has a third answer. **Anything outside the documented subset below is refused, not guessed.**
 
+#### The `access:` block
+
+Because a missed `access:` line means `full`, this block is read positively: the layouts below are
+accepted, and everything else under it is refused.
+
+```yaml
+access:            # at column 0, followed by nothing or a comment
+  # comments and blank lines, at any indent
+  tracker: manual  # one indent for every key
+  vcs: full
+```
+
+```yaml
+access: {tracker: manual, vcs: full}  # or one line: plain or quoted words, no nesting
+```
+
+A value on the line below its key, a flow mapping on the line below `access:`, a sequence, a
+merge-conflict marker or a repeated key is refused. So is a file whose top-level keys are not at
+column 0 (an indented document, `{…}`, JSON), a file that breaks lines with anything but LF or
+CRLF, and a UTF-16 or UTF-32 file. As elsewhere, a refused file that declares no access degrades
+with a warning instead of halting.
+
 #### The rule
 
 Every construct is judged by one question: *can this change what one of the keys this reader
@@ -321,6 +346,9 @@ config that was always legal.
 | UTF-8 BOM before the first key | |
 | Document separator | `---` / `...` |
 | Duplicate of a key this reader consumes | `access:` … `access:` |
+| Any other layout under `access:` | see [above](#the-access-block) |
+| Indented document, or a flow-style one | `␠␠access:` … / `{"access": …}` |
+| Line break other than LF or CRLF, NUL bytes | lone CR, U+2028, UTF-16 |
 
 The duplicate rule closes the one route that survived the first cut of this subset. YAML resolves a
 duplicate **last-wins**; tier 2's block matcher takes the **first** match and stops. So a
@@ -447,6 +475,12 @@ a parse failure from an absent key. The tier-1 probe tries `python3` then `pytho
 invoke a bare `python`, which macOS has not shipped since 12.3, so tier 1 was dead on most machines
 and awk was silently the only tier. Any test covering tier-sensitive behaviour must force each tier
 explicitly (`AGENT_SKILLS_CONFIG_TIER=python|awk`) rather than take whichever the host provides.
+Forcing `python` where no usable interpreter exists halts. It is a testing switch, and it used to
+resolve access to `full` there.
+
+The reader runs python with `PYTHONPATH` emptied, so that a directory in the repository cannot
+supply `yaml` and run its own code. A PyYAML that is reachable only through `PYTHONPATH` is therefore
+not used; install it into the interpreter or the user site.
 
 ## Env vars
 
