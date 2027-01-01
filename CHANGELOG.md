@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+## [v0.77.0] - 2027-01-01
+
 ### Changed
 
 - **BREAKING — reading an access level now needs `python3` with PyYAML (bug 34).** On a host without it, a
