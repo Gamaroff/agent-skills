@@ -415,7 +415,7 @@ The reason says which of these it is:
 
 - **No `python3` with `pyyaml`.** An access level is read only with PyYAML, `full` included. Every
   `python3` on your `PATH` is tried, so an active virtual environment without PyYAML is not a problem
-  when another Python has it. After the first, one inside the repository is skipped. A
+  when another Python has it. After the first `python3`, one inside the repository is skipped. A
   `pip install --user` counts only when it lies outside the repository.
 - **A key that nothing reads**, such as `accessTracker:`, `tracker.access:`, `Tracker:` or a config
   named `skills-config.yml`. The message names it; write the `access:` block in its place.

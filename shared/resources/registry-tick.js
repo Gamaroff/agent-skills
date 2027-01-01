@@ -1051,6 +1051,7 @@ const DATA_COLUMN_NAMES = new Set([
   "title",
   "name",
   "status",
+  "state",
   "category",
   "type",
   "kind",

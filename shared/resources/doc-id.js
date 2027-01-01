@@ -541,12 +541,7 @@ function scanRegistry(text) {
     }
     if (/^\|[\s:|-]*\|?\s*$/.test(t)) {
       if (pending) {
-        const low = pending.map((c) =>
-          c
-            .replace(/^[*_`]+|[*_`]+$/g, "")
-            .trim()
-            .toLowerCase(),
-        );
+        const low = pending.map((c) => c.toLowerCase());
         const n = low.findIndex((c) => N_ALIASES.includes(c));
         const ti = low.findIndex((c) => TITLE_ALIASES.includes(c));
         if (n >= 0 && ti >= 0) nCol = n;

@@ -2528,17 +2528,17 @@ const shaped = (header, ...rows) =>
   [header, header.replace(/[^|]+/g, "---"), ...rows].join("\n");
 const L1 = "[T](task.1.a/task.1.a.md)";
 
-test("bug 38: a title column headed Task maps by name, without a warning", () => {
+test("bug 38: a title column headed Task keeps the rest of the header's names", () => {
   const p = parseRegistry(
     shaped(
-      "| ID | Priority | Task | Category | Status | Depends on |",
-      `| 1 | Low | ${L1} | other | Planned | task.9 |`,
+      "| ID | Task | Category | Priority | Status | Depends on |",
+      `| 1 | ${L1} | other | Low | Planned | task.9 |`,
     ),
     "task",
     REG_TASK_PATH,
   );
   assert.deepEqual(p.malformed, []);
-  assert.deepEqual(p.warnings, []);
+  assert.equal(p.warnings.length, 1);
   const [r] = p.rows;
   assert.equal(r.registryStatus, "planned");
   assert.equal(r.statusByName, true);
@@ -2646,11 +2646,77 @@ test("bug 38: a row is reported, not skipped, when a named column holds the id's
   assert.equal(p.malformed.length, 1);
 });
 
+test("bug 38: dependencies under an unknown name are still read at their position", () => {
+  // Dropped, they let a blocked task be selected.
+  for (const title of ["Task", "Item", "**Title**"]) {
+    const p = parseRegistry(
+      shaped(
+        `| # | ${title} | Status | Category | Priority | Created | Issue | Dependencies |`,
+        `| 1 | ${L1} | planned | x | High | 2026-01-01 | — | task.6 |`,
+      ),
+      "task",
+      REG_TASK_PATH,
+    );
+    assert.deepEqual(p.rows[0].deps, [{ kind: "task", n: 6 }], title);
+  }
+});
+
+test("bug 38: a Story or Bug column before an unknown title is not read as the title", () => {
+  for (const [header, row] of [
+    [
+      "| # | Status | Story | Summary | Priority |",
+      `| 1 | planned | [S](../stories/story.1.2.3.foo.md) | ${L1} | High |`,
+    ],
+    [
+      "| ID | Priority | Story | Summary | Status |",
+      `| 1 | High | [S](../stories/story.1.2.3.foo.md) | ${L1} | planned |`,
+    ],
+    [
+      "| ID | Status | Bug | Summary | Priority |",
+      `| 1 | planned | [B](../bugs/bug.4.x/bug.4.x.md) | ${L1} | High |`,
+    ],
+  ]) {
+    const p = parseRegistry(shaped(header, row), "task", REG_TASK_PATH);
+    assert.deepEqual(p.rows, [], header);
+    assert.equal(p.malformed.length, 1, header);
+  }
+});
+
+test("bug 38: a bug filed under a task is a row's own document", () => {
+  const p = parseRegistry(
+    shaped(
+      "| # | Summary | Status | Severity | Priority |",
+      "| 3 | [Z](../tasks/task.7.y/task.7.bug.1.z.md) | new | Major | High |",
+    ),
+    "bug",
+    "docs/bugs/bug-registry.md",
+  );
+  assert.deepEqual(p.malformed, []);
+  assert.equal(p.rows.length, 1);
+});
+
+test("bug 38: a table that follows another with no line between is read by its own header", () => {
+  // Row 1 links task.2. Its own header names the id and the title, so that is not judged.
+  const p = parseRegistry(
+    [
+      shaped("| ID | Titel | Category | Priority | Status |"),
+      shaped(
+        "| ID | Title | Status | Category | Priority |",
+        "| 1 | [T](task.2.a/task.2.a.md) | planned | other | Low |",
+      ),
+    ].join("\n"),
+    "task",
+    REG_TASK_PATH,
+  );
+  assert.deepEqual(p.warnings, []);
+  assert.equal(p.rows[0].registryStatus, "planned");
+});
+
 test("bug 38: a named id column is read, wherever it is", () => {
   const p = parseRegistry(
     shaped(
-      "| Priority | ID | Summary | Status | Document |",
-      "| 1 | 42 | Forty-two | planned | `docs/tasks/task.42.x/task.42.x.md` |",
+      "| Priority | Summary | ID | Status | Created |",
+      "| 1 | [T](task.42.x/task.42.x.md) | 42 | planned | 2026-01-01 |",
     ),
     "task",
     REG_TASK_PATH,
@@ -2662,18 +2728,18 @@ test("bug 38: a named id column is read, wherever it is", () => {
   );
 });
 
-test("bug 38: a bold header is read by name, without a warning", () => {
+test("bug 38: a header with no known name is read by position, without a warning", () => {
   const p = parseRegistry(
     shaped(
-      "| **#** | **Title** | **Category** | **Priority** | **Status** |",
-      `| 1 | ${L1} | other | Low | planned |`,
+      "| **#** | **Title** | **Status** | **Category** | **Priority** |",
+      `| 1 | ${L1} | planned | other | Low |`,
     ),
     "task",
     REG_TASK_PATH,
   );
   assert.deepEqual(p.warnings, []);
   assert.equal(p.rows[0].registryStatus, "planned");
-  assert.equal(p.rows[0].statusByName, true);
+  assert.equal(p.rows[0].statusByName, false);
 });
 
 test("bug 38: a side table headed Item, with no Status, stays silent", () => {

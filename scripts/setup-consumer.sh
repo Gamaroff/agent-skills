@@ -612,12 +612,15 @@ _read_config_path() {
 # does not answer for an installed one.
 _any_python_has_yaml() {
   local name py first dir root
+  # bash keeps a leading `//`, which would make two paths to one place differ.
   root=$(pwd -P)
+  if [[ "$root" == //* ]]; then root=${root#/}; fi
   for name in python3 python; do
     first=1
     while IFS= read -r py; do
       [[ "$py" == /* ]] || continue
       dir=$(CDPATH='' cd -- "${py%/*}/" 2>/dev/null && pwd -P) || continue
+      if [[ "$dir" == //* ]]; then dir=${dir#/}; fi
       [[ -z "$first" && "$dir/" == "$root"/* ]] && continue
       first=""
       (cd / && "$py" -E -c 'import yaml') >/dev/null 2>&1 && return 0

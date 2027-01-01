@@ -2224,12 +2224,14 @@ mkdir -p "$D/tools" "$D/sub"
 printf '#!/bin/sh\n: >%s\nexit 1\n' "'$D/EXECUTED'" >"$D/tools/python3"; chmod +x "$D/tools/python3"
 ln -s "$D/tools" "$TMPDIR_TEST/b35-link"
 git -C "$D" init -q >/dev/null 2>&1
-for entry in "$D/tools" "$TMPDIR_TEST/b35-link"; do
+for entry in "$D/tools" "$TMPDIR_TEST/b35-link" "/$D/tools"; do
   run_case "$D" "PATH=$VENV_BIN:$entry:$PATH"
   assert_eq "a later python inside the repository is passed over (${entry##*/})" "$AT" "full"
   cp "$D/skills-config.yaml" "$D/sub/"; run_case "$D/sub" "PATH=$VENV_BIN:$entry:$PATH"
   if [ -f "$D/EXECUTED" ]; then bad "…and never run (${entry##*/})" "it ran"; else ok "…and never run (${entry##*/})"; fi
 done
+run_case "/$D" "PATH=$VENV_BIN:$D/tools:$PATH"
+if [ -f "$D/EXECUTED" ]; then bad "…nor from a directory spelt with two slashes" "it ran"; else ok "…nor from a directory spelt with two slashes"; fi
 run_case "$D" "PATH=$D/tools:$PATH"
 if [ -f "$D/EXECUTED" ]; then ok "the first python on PATH is used wherever it is"; else bad "the first python on PATH is used wherever it is" "it was skipped"; fi
 

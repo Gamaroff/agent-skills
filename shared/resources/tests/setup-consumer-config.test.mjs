@@ -103,6 +103,7 @@ function warnsAboutPyyaml(layout) {
       });
     }
     symlinkSync(bin.inRepo, bin.link);
+    bin.slashes = `/${bin.inRepo}`;
     const r = spawnSync(
       "/bin/bash",
       ["-c", `source '${WIZARD}'; PATH="$STUBS"; _any_python_has_yaml`],
@@ -126,6 +127,7 @@ test("the PyYAML warning asks every python the config reader would", () => {
   assert.equal(warnsAboutPyyaml(["no", "yes"]), false);
   assert.equal(warnsAboutPyyaml(["no", "inRepo"]), true);
   assert.equal(warnsAboutPyyaml(["no", "link"]), true);
+  assert.equal(warnsAboutPyyaml(["no", "slashes"]), true);
   assert.equal(warnsAboutPyyaml(["inRepo"]), false);
   assert.equal(warnsAboutPyyaml([]), true);
 });

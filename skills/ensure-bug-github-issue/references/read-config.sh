@@ -406,10 +406,20 @@ _config_abs_path() {
   printf '%s' "$out"
 }
 
+# _config_real_dir [dir] — its physical path. bash keeps a leading `//`, which would make two paths to
+# one place differ. `builtin`, redirected: what a caller's `cd` wrapper or `chpwd` hook prints is not
+# a path.
+_config_real_dir() {
+  local real
+  real=$(CDPATH='' builtin cd -P -- "${1:-.}" >/dev/null 2>&1 && builtin pwd -P) || return 1
+  case "$real" in //*) real=${real#/} ;; esac
+  printf '%s' "$real"
+}
+
 # The repository the current directory is in, as a physical path; outside one, the directory itself.
 _config_repo_root() {
   local here dir
-  here=$(builtin pwd -P)
+  here=$(_config_real_dir .) || here=$(builtin pwd -P 2>/dev/null) || here=/
   dir=$here
   while [ -n "$dir" ] && [ ! -e "$dir/.git" ]; do dir=${dir%/*}; done
   printf '%s' "${dir:-$here}"
@@ -422,13 +432,12 @@ _config_repo_root() {
 _config_user_site_safe() {
   local base="${PYTHONUSERBASE:-${HOME:-}/.local}" root dir tracked
   case "$base" in /*) ;; *) return 1 ;; esac
-  # `builtin`, redirected: what a caller's `cd` wrapper or `chpwd` hook prints is not a path.
-  base=$(CDPATH='' builtin cd -P -- "$base" >/dev/null 2>&1 && builtin pwd -P) || return 0 # nothing to load
+  base=$(_config_real_dir "$base") || return 0 # nothing to load
   root=$(_config_repo_root)
   dir=""
   [ -e "$root/.git" ] && dir=$root
   case "$base/" in "$root"/*) ;; *) return 0 ;; esac
-  [ -n "$dir" ] && [ "$root" = "$(CDPATH='' builtin cd -P -- "${HOME:-/nonexistent}" >/dev/null 2>&1 && builtin pwd -P)" ] || return 1
+  [ -n "$dir" ] && [ "$root" = "$(_config_real_dir "${HOME:-/nonexistent}")" ] || return 1
   # Only `lib`, where Python's site is: dotfiles often track scripts in `~/.local/bin`.
   tracked=$(git -c core.fsmonitor= -C "$root" ls-files -- "$base/lib" 2>/dev/null) && [ -z "$tracked" ]
 }
@@ -473,7 +482,7 @@ _config_find_python() {
     rest=${rest#*:}
     [ -f "$entry/$1" ] && [ -x "$entry/$1" ] || continue
     if [ -z "$first" ]; then
-      real=$(CDPATH='' builtin cd -P -- "$entry" >/dev/null 2>&1 && builtin pwd -P) || continue
+      real=$(_config_real_dir "$entry") || continue
       case "$real/" in "${3%/}"/*) continue ;; esac
     fi
     first=""

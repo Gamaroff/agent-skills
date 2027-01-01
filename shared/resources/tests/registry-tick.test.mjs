@@ -1639,13 +1639,30 @@ test("bug.38: an escaped pipe in a title does not shift the columns", () => {
   );
 });
 
-test("bug.38: a header naming State is ticked there, whatever the cell holds", () => {
+test("bug.38: a State column beside the documented status position is not taken for it", () => {
   const { res, row } = tickShape(
-    ["ID", "Title", "Category", "State", "Notes"],
-    ["3", T3, "other", "Todo", "—"],
+    ["#", "Title", "Progress", "Owner", "State"],
+    ["3", T3, "ready-for-development", "me", "open"],
   );
   assert.equal(res.reason, "ticked");
-  assert.match(row, /\| other \| accepted \| — \|/);
+  assert.match(row, /\| accepted +\| me \| open \|/);
+});
+
+test("bug.38: annotate never writes a note into a State cell", () => {
+  const { dir, registry } = rawSandbox([
+    "| # | Title | Status | Owner | State |",
+    "|---|---|---|---|---|",
+    `| 3 | ${T3} | accepted | me | open |`,
+  ]);
+  try {
+    const before = readFileSync(registry, "utf8");
+    const f = path.relative(dir, writeDoc(dir, 3, "x", { status: "accepted" }));
+    const res = run(dir, ["--file", f, "--annotate", "--pr", "7"]);
+    assert.equal(res.reason, "no-cell");
+    assert.equal(readFileSync(registry, "utf8"), before);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("bug.38: a related-item column after an unknown title does not become the title", () => {
@@ -1677,6 +1694,15 @@ test("bug.38: a tick never lands on the row of another task", () => {
     assert.notEqual(res.reason, "ticked", header.join());
     assert.equal(changed, false, header.join());
   }
+});
+
+test("bug.38: nor does it when names and positions contradict each other", () => {
+  const { res, changed } = tickShape(
+    ["Priority", "Title", "Status", "Task ID", "Owner"],
+    ["3", "[Six](task.6.x/task.6.x.md)", "planned", "6", "me"],
+  );
+  assert.equal(res.reason, "row-malformed");
+  assert.equal(changed, false);
 });
 
 test("bug.38: a bare pipe in a title is refused, not written into the title", () => {

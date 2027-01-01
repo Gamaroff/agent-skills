@@ -1321,67 +1321,43 @@ export function parseDepCell(cell, kind) {
   return out;
 }
 
-// A title column headed with the kind of item it lists (`| ID | Task | … | Status |`).
-const KIND_TITLE_NAMES = new Set(["task", "story", "bug", "item"]);
-
-/** The fields a header row names, `{field: cell index}`. `**Title**` and `Title` are one name. */
-function namedColumns(cells, kind) {
-  const names = cells.map((c) =>
-    c
-      .trim()
-      .replace(/^[*_`]+|[*_`]+$/g, "")
-      .trim()
-      .toLowerCase(),
-  );
+/** The fields a header row names: `{field: cell index}`. */
+function namedColumns(cells) {
   const cols = {};
-  names.forEach((name, i) => {
+  cells.forEach((cell, i) => {
+    const name = cell.trim().toLowerCase();
     const key = Object.hasOwn(COLUMN_ALIASES, name)
       ? COLUMN_ALIASES[name]
       : undefined;
     if (key !== undefined && cols[key] === undefined) cols[key] = i;
   });
-  // The PRD registry is read by these rules in doc-id.js too, which knows the names above only.
-  if (kind === "prd") return cols;
-  if (cols.status === undefined && names.includes("state")) {
-    cols.status = names.indexOf("state");
-  }
-  // Read a kind name as the title only when it is the first column nothing else explains, in a table
-  // with an id and a status. In `| Task | Title | … |` it is the number, and in
-  // `| # | Summary | Status | Story |` it is a related item.
-  if (
-    cols.n !== undefined &&
-    cols.status !== undefined &&
-    cols.title === undefined
-  ) {
-    const known = new Set(Object.values(cols));
-    const first = names.findIndex((_, i) => !known.has(i));
-    if (first !== -1 && KIND_TITLE_NAMES.has(names[first])) cols.title = first;
-  }
   return cols;
 }
 
 /**
- * Columns for a table whose header names no id or no title column the parser knows: the names it does
- * know, then the documented positions. Dropping the whole header instead read `Category` as the status
- * without a word, and `registry-tick.js` wrote `accepted` into it (bug 38).
+ * Columns for a table whose header names no id or no title column the parser knows, such as
+ * `| ID | Task | … | Status |`: the names it does know, then the documented positions. Dropping the
+ * whole header instead read `Category` as the status without a word, and `registry-tick.js` wrote
+ * `accepted` into it (bug 38).
+ *
+ * Add no more names here to read more headers. Reading a column called Task or Story as the title,
+ * State as the status, or a bold header as a plain one each selected or wrote the wrong item in some
+ * legal table, in two review rounds.
  *
  * An optional field is left unread when a named column holds its position. When that happens to the
- * id, the title or the status, the names and the positions contradict each other: null, and the table
- * is read by position alone. `guessed` is what the lint warning lists.
+ * id, the title or the status, the names and the positions contradict each other. That answers null,
+ * as does a header with no known name, and the table is read by position alone. `guessed` is what the
+ * lint warning lists.
  */
 function partialColumns(named, defaults) {
   const claimed = new Set(Object.values(named));
+  if (!claimed.size) return null;
   const cols = { ...named };
   const guessed = [];
   for (const [field, pos] of Object.entries(defaults)) {
     if (named[field] !== undefined) continue;
     if (claimed.has(pos)) {
-      // A document column names the file, so the title is only a label there.
-      const needed =
-        field === "n" ||
-        field === "status" ||
-        (field === "title" && named.doc === undefined);
-      if (needed) return null;
+      if (["n", "title", "status"].includes(field)) return null;
       continue;
     }
     cols[field] = pos;
@@ -1391,12 +1367,15 @@ function partialColumns(named, defaults) {
 }
 
 /**
- * The task or bug a path names when it is not this row's own, else null. Asked only of a table whose
- * columns were partly guessed: a row number read from the wrong column then points at another item's
- * document, and a tick would land on that item's row.
+ * The task or bug a path names when it is not this row's own, else null. Asked of every table read by
+ * position in any part: a row number taken from the wrong column then points at another item's
+ * document, and a tick would land on that item's row. A bug filed under a task
+ * (`task.7.bug.1.x.md`) has no number of its own to compare.
  */
 function otherItem(docPath, kind, n) {
-  const m = /^(task|bug)\.(\d+)\./.exec(path.posix.basename(docPath || ""));
+  const m = /^(task|bug)\.(\d+)\.(?!bug\.)/.exec(
+    path.posix.basename(docPath || ""),
+  );
   return m && (m[1] !== kind || Number(m[2]) !== n) ? `${m[1]}.${m[2]}` : null;
 }
 
@@ -1487,7 +1466,8 @@ export function parseRegistry(text, kind, registryPath) {
     }
     if (TABLE_SEPARATOR_RE.test(t)) {
       if (pendingHeader) {
-        const named = namedColumns(pendingHeader, kind);
+        const named = namedColumns(pendingHeader);
+        partial = null; // a table can follow another with no line between them
         statusByName = named.status !== undefined;
         width = pendingHeader.length;
         if (named.n === undefined || named.title === undefined) {
@@ -1582,11 +1562,11 @@ export function parseRegistry(text, kind, registryPath) {
       continue;
     }
 
-    const other = partial && otherItem(docPath || titlePath, kind, n);
+    const other = cols ? null : otherItem(docPath || titlePath, kind, n);
     if (other) {
       malformed.push({
         ...base,
-        reason: `malformed row — it links ${other}, not ${kind}.${n}, and the header names no id or no title column`,
+        reason: `malformed row — it links ${other}, not ${kind}.${n}, and no header names both the id and the title column`,
       });
       continue;
     }
