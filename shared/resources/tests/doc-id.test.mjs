@@ -985,6 +985,32 @@ test("CR-2: doc-id and the selector read the same PRD registry rows (parity)", a
       "|---|---|---|---|---|",
       "| [P4](web/prd.4.p/prd.4.p.md) | 4 | web | draft | 2026-10-15 |",
     ],
+    // bug 38: an escaped pipe before the id column must not move it, in either reader.
+    "escaped-pipe-before-id": [
+      "| Title | PRD # | Folder | Status | Created |",
+      "|---|---|---|---|---|",
+      "| [a \\| b](web/prd.5.p/prd.5.p.md) | 5 | web | draft | 2026-10-15 |",
+    ],
+    "escaped-pipe-last": [
+      "| Title | Folder | Status | Created | PRD # |",
+      "|---|---|---|---|---|",
+      "| [a](web/prd.5.p/prd.5.p.md) | web | draft | x | 5 \\|",
+    ],
+    "bold-header": [
+      "| **Title** | **PRD #** | **Folder** | **Status** | **Created** |",
+      "|---|---|---|---|---|",
+      "| [P4](web/prd.4.p/prd.4.p.md) | 4 | web | draft | 2026-10-15 |",
+    ],
+    "id-named-title-unknown": [
+      "| Priority | PRD # | Summary | Status | Created |",
+      "|---|---|---|---|---|",
+      "| 1 | 42 | [P42](web/prd.42.p/prd.42.p.md) | draft | 2026-10-15 |",
+    ],
+    "title-headed-item": [
+      "| Item | PRD # | Folder | Status | Created |",
+      "|---|---|---|---|---|",
+      row(6),
+    ],
   };
   for (const [name, lines] of Object.entries(inputs)) {
     const text = lines.join("\n");

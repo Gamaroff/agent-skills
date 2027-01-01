@@ -1572,10 +1572,18 @@ done
 # cycle 1 shipped a bash-only ${!var} that broke every call site on the shell consumers actually use.
 echo "  46. A host with no python at all"
 PYSHIM="$TMPDIR_TEST/pyshim"
-mkdir -p "$PYSHIM"
+NOPY="$TMPDIR_TEST/nopy-bin"
+mkdir -p "$PYSHIM" "$NOPY"
 printf '#!/bin/sh\nexit 127\n' > "$PYSHIM/python3"
 cp "$PYSHIM/python3" "$PYSHIM/python"
 chmod +x "$PYSHIM/python3" "$PYSHIM/python"
+# Every system tool except python. A shim in front of /usr/bin is not enough: the reader tries each
+# python on PATH in turn (bug 35), so it would find the system one behind the shim.
+ln -s /usr/bin/* "$NOPY/" 2>/dev/null
+ln -s /bin/* "$NOPY/" 2>/dev/null
+find "$NOPY" -name 'python*' -exec rm -f {} +
+assert_eq "the no-python PATH holds no python" "$(PATH="$NOPY" command -v python3 python)" ""
+assert_eq "…and still holds the tools" "$([ -x "$NOPY/awk" ] && [ -x "$NOPY/git" ] && echo yes)" "yes"
 
 for sh in bash zsh; do
   if ! command -v "$sh" >/dev/null 2>&1; then
@@ -1586,31 +1594,31 @@ for sh in bash zsh; do
   # files first, and on macOS /etc/zshrc prepends /usr/local/bin — which put a REAL python3 back in
   # front of the shim and quietly turned this into a tier-1 test that passed for the wrong reason.
   # Setting it here means the shim survives whatever the host startup files do.
-  SHIMPATH="PATH=$PYSHIM:/usr/bin:/bin; export PATH;"
+  SHIMPATH="PATH=$PYSHIM:$NOPY; export PATH;"
 
   D=$(fixture "nopython-in-$sh" 'access:\n  tracker: manual\n')
-  OUT=$(env -i PATH="$PYSHIM:/usr/bin:/bin" HOME="$HOME" "$sh" -c "
+  OUT=$(env -i PATH="$PYSHIM:$NOPY" HOME="$HOME" "$sh" -c "
     $SHIMPATH cd '$D'; source '$RESOLVER' >/dev/null 2>&1; echo \"\$?:\$ACCESS_TRACKER\"")
   assert_eq "[$sh, no python] a declared access halts" "$OUT" "1:"
 
   D=$(fixture "nopython-plain-$sh" 'tracker: jira\n')
-  OUT=$(env -i PATH="$PYSHIM:/usr/bin:/bin" HOME="$HOME" "$sh" -c "
+  OUT=$(env -i PATH="$PYSHIM:$NOPY" HOME="$HOME" "$sh" -c "
     $SHIMPATH cd '$D'; source '$RESOLVER' >/dev/null 2>&1; echo \"\$?:\$TRACKER:\$ACCESS_TRACKER\"")
   assert_eq "[$sh, no python] a config without access resolves" "$OUT" "0:jira:full"
 
   D=$(fixture "nopython-out-$sh" 'defaults: &d\n  tracker: manual\naccess:\n  <<: *d\n')
-  OUT=$(env -i PATH="$PYSHIM:/usr/bin:/bin" HOME="$HOME" "$sh" -c "
+  OUT=$(env -i PATH="$PYSHIM:$NOPY" HOME="$HOME" "$sh" -c "
     $SHIMPATH cd '$D'; source '$RESOLVER' >/dev/null 2>&1; echo \"\$?:\$ACCESS_TRACKER\"")
   assert_eq "[$sh, no python] out-of-subset access is REFUSED, never full" "$OUT" "1:"
 
   # The shim must actually be the interpreter on PATH. Without this the two assertions above pass
   # identically on a host where tier 1 is alive, proving nothing about the tier consumers run.
-  WHICH_PY=$(env -i PATH="$PYSHIM:/usr/bin:/bin" HOME="$HOME" "$sh" -c "$SHIMPATH command -v python3")
+  WHICH_PY=$(env -i PATH="$PYSHIM:$NOPY" HOME="$HOME" "$sh" -c "$SHIMPATH command -v python3")
   assert_eq "[$sh, no python] the shim is the python3 on PATH" "$WHICH_PY" "$PYSHIM/python3"
 
   # End to end: a guarded call site, which is how every skill sources this. `|| exit 1` is what
   # turns the refusal into a halt; without it the caller prints the message and carries on.
-  RC_GUARDED=$(env -i PATH="$PYSHIM:/usr/bin:/bin" HOME="$HOME" "$sh" -c "
+  RC_GUARDED=$(env -i PATH="$PYSHIM:$NOPY" HOME="$HOME" "$sh" -c "
     $SHIMPATH cd '$D'; ( source '$RESOLVER' || exit 1; echo unreachable ) >/dev/null 2>&1; echo \$?")
   assert_eq "[$sh, no python] a guarded call site exits 1" "$RC_GUARDED" "1"
 done
@@ -1882,7 +1890,7 @@ refused_case u2028-comment '# c\342\200\250? !!str access\342\200\250: {tracker:
 
 # Forcing the python tier on a host without it must not read every key as absent.
 D=$(fixture b33-forced-python 'access:\n  tracker: manual\n')
-OUT=$(env -i PATH="$PYSHIM:/usr/bin:/bin" HOME="$HOME" AGENT_SKILLS_CONFIG_TIER=python bash -c "
+OUT=$(env -i PATH="$PYSHIM:$NOPY" HOME="$HOME" AGENT_SKILLS_CONFIG_TIER=python bash -c "
   cd '$D'; source '$RESOLVER' >/dev/null 2>&1; echo \"\$?:\$ACCESS_TRACKER\"")
 assert_eq "python tier forced without pyyaml → refused" "$OUT" "1:"
 
@@ -2191,6 +2199,42 @@ run_case "$D" "PATH=.:$PATH"
 if [ -f "$D/EXECUTED" ]; then bad "a relative PATH entry runs no repository python" "it ran"; else ok "a relative PATH entry runs no repository python"; fi
 assert_eq "…and the level is still read" "$AT" "manual"
 
+# An active virtual environment without PyYAML: the next python on PATH is tried (bug 35, item 1).
+VENV_BIN="$TMPDIR_TEST/b35-venv/bin"
+mkdir -p "$VENV_BIN"
+printf '#!/bin/sh\n: >%s\nexit 1\n' "'$TMPDIR_TEST/b35-venv/RAN'" >"$VENV_BIN/python3"
+cp "$VENV_BIN/python3" "$VENV_BIN/python"; chmod +x "$VENV_BIN/python3" "$VENV_BIN/python"
+for sh in bash zsh; do
+  command -v "$sh" >/dev/null 2>&1 || continue
+  for level in full read-only; do
+    D=$(fixture "b35-venv-$sh-$level" "access:\n  tracker: $level\n")
+    OUT=$(env -i PATH="$VENV_BIN:$PATH" HOME="$HOME" "$sh" -c "
+      PATH='$VENV_BIN:$PATH'; cd '$D'; source '$RESOLVER' >/dev/null 2>&1; echo \"\$?:\$ACCESS_TRACKER\"")
+    assert_eq "[$sh] a virtual environment without PyYAML, $level → read" "$OUT" "0:$level"
+  done
+done
+if [ -f "$TMPDIR_TEST/b35-venv/RAN" ]; then ok "…and the environment's python was tried first"; else bad "…and the environment's python was tried first" "it never ran"; fi
+D=$(fixture b35-none 'access:\n  tracker: full\n')
+run_case "$D" "PATH=$VENV_BIN:$NOPY"
+assert_rc "no python on PATH has PyYAML → refused" "$RC" "1"
+
+# A later python is used only from outside the repository; the first is the one the shell runs.
+D=$(fixture b35-repo 'access:\n  tracker: full\n')
+mkdir -p "$D/tools" "$D/sub"
+printf '#!/bin/sh\n: >%s\nexit 1\n' "'$D/EXECUTED'" >"$D/tools/python3"; chmod +x "$D/tools/python3"
+ln -s "$D/tools" "$TMPDIR_TEST/b35-link"
+git -C "$D" init -q >/dev/null 2>&1
+for entry in "$D/tools" "$TMPDIR_TEST/b35-link" "/$D/tools"; do
+  run_case "$D" "PATH=$VENV_BIN:$entry:$PATH"
+  assert_eq "a later python inside the repository is passed over (${entry##*/})" "$AT" "full"
+  cp "$D/skills-config.yaml" "$D/sub/"; run_case "$D/sub" "PATH=$VENV_BIN:$entry:$PATH"
+  if [ -f "$D/EXECUTED" ]; then bad "…and never run (${entry##*/})" "it ran"; else ok "…and never run (${entry##*/})"; fi
+done
+run_case "/$D" "PATH=$VENV_BIN:$D/tools:$PATH"
+if [ -f "$D/EXECUTED" ]; then bad "…nor from a directory spelt with two slashes" "it ran"; else ok "…nor from a directory spelt with two slashes"; fi
+run_case "$D" "PATH=$D/tools:$PATH"
+if [ -f "$D/EXECUTED" ]; then ok "the first python on PATH is used wherever it is"; else bad "the first python on PATH is used wherever it is" "it was skipped"; fi
+
 # Without PyYAML: an escaped backslash is not an escape.
 D=$(fixture b34-winpath 'observations:\n  workspace: "C:\\\\Users\\\\me"\n')
 run_case "$D" "AGENT_SKILLS_CONFIG_TIER=awk"
@@ -2223,6 +2267,12 @@ if localedef -i en_US -f ISO-8859-1 "$TMPDIR_TEST/b34-loc/en_US.iso88591" >/dev/
   D=$(fixture b34-latin1 '# caf\0351 board\ntracker: jira\n')
   run_case "$D" "LOCPATH=$TMPDIR_TEST/b34-loc" "LANG=en_US.iso88591"
   assert_eq "a Latin-1 comment in a Latin-1 locale → jira" "$T" "jira"
+  # Python 3.15 turns UTF-8 mode on by default; force it, so any python shows the same (bug 36).
+  mkdir -p "$TMPDIR_TEST/b34-u8"
+  printf '#!/bin/sh\nexec %s -X utf8 "$@"\n' "'$(command -v python3)'" >"$TMPDIR_TEST/b34-u8/python3"
+  chmod +x "$TMPDIR_TEST/b34-u8/python3"
+  run_case "$D" "LOCPATH=$TMPDIR_TEST/b34-loc" "LANG=en_US.iso88591" "PATH=$TMPDIR_TEST/b34-u8:$PATH"
+  assert_eq "…also in Python's UTF-8 mode" "$T" "jira"
 fi
 
 # A refused re-source leaves tracker_write defined and the mode unset; it must not run.

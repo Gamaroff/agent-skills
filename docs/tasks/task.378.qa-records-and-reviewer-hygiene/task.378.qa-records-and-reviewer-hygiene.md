@@ -9,7 +9,7 @@ status: planned
 priority: Medium
 risk_level: low
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2027-01-01
 assignee:
 estimated_effort_hours: 16
 github_issue: 1093
@@ -311,8 +311,8 @@ Not applicable. Prose and test-only change.
 
 ### Functional
 
-- [ ] Every `shared/resources/*prompt*.md` that holds `If you EXECUTE anything` also carries the deletion rule, and `pr-conformance-prompt.md` is one of them (Phase 1).
-- [ ] The extended test fails on a prompt that allows execution without the deletion rule, and the control prompt with a glob `rm` is red (Phase 1).
+- [x] Every `shared/resources/*prompt*.md` that holds `If you EXECUTE anything` also carries the deletion rule, and `pr-conformance-prompt.md` is one of them (Phase 1).
+- [x] The extended test fails on a prompt that allows execution without the deletion rule, and the control prompt with a glob `rm` is red (Phase 1).
 - [ ] `qa-task` Step 11 and `qa-story`'s report section say to record a forbidden-content scan's calibration as counts plus the sample location, never the samples, and to scan the QA report itself before committing it (Phase 2).
 - [ ] Resume-contract step 3b and `qa-gate`'s waiver guidance say that a reason asserting a mitigating behaviour is run once on a varied input before the waiver is written, with the command in the reason (Phase 3).
 - [ ] `file-write-rules.md` § Invisible characters gives the spelling for each file type and the byte check, and `develop` and `qa-fix` Step 3 cite it by fragment (Phase 4).
@@ -395,6 +395,7 @@ None.
 | Date       | Version | Description                                                              | Author      |
 | ---------- | ------- | ------------------------------------------------------------------------ | ----------- |
 | 2026-12-15 | 1.0     | Initial draft — cut from observations #217, #225, #229, #232, #233, #250 | create-task |
+| 2027-01-01 |         | Phase 1 done ahead of the rest, with the phase 34 batch                  | Claude Code |
 
 <!-- change-log-end -->
 
@@ -404,7 +405,7 @@ None.
 
 ### Phase 1: Reviewer write boundary
 
-- [ ] Not started
+- [x] Done 2027-01-01
 
 ### Phase 2: Forbidden-content scan records
 

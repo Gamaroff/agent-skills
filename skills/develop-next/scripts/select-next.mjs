@@ -1137,8 +1137,11 @@ const TABLE_SEPARATOR_RE = /^\|[\s:|-]*\|?\s*$/;
 function tableCells(line) {
   const t = line.trim();
   if (!t.startsWith("|")) return null;
-  const inner = t.replace(/^\|/, "").replace(/\|\s*$/, "");
-  return inner.split("|").map((c) => c.trim());
+  // `\|` is a pipe inside a cell, as GitHub renders it: a title holding `env \| grep` became two
+  // cells, and every later column was read one place out (bug 38). registry-tick.js and doc-id.js
+  // split by the same rule.
+  const inner = t.replace(/^\|/, "").replace(/(?<!\\)\|\s*$/, "");
+  return inner.split(/(?<!\\)\|/).map((c) => c.trim());
 }
 
 // Header cell name → the field it supplies. A consumer's registry is a
@@ -1318,14 +1321,68 @@ export function parseDepCell(cell, kind) {
   return out;
 }
 
-/** Map a header row's cells to field indices; null if it names nothing we know. */
-function mapHeader(cells) {
+/** The fields a header row names: `{field: cell index}`. */
+function namedColumns(cells) {
   const cols = {};
-  cells.forEach((c, i) => {
-    const key = COLUMN_ALIASES[c.trim().toLowerCase()];
+  cells.forEach((cell, i) => {
+    const name = cell.trim().toLowerCase();
+    const key = Object.hasOwn(COLUMN_ALIASES, name)
+      ? COLUMN_ALIASES[name]
+      : undefined;
     if (key !== undefined && cols[key] === undefined) cols[key] = i;
   });
-  return cols.n !== undefined && cols.title !== undefined ? cols : null;
+  return cols;
+}
+
+/**
+ * Columns for a table whose header names no id or no title column the parser knows, such as
+ * `| ID | Task | … | Status |`: the names it does know, then the documented positions. Dropping the
+ * whole header instead read `Category` as the status without a word, and `registry-tick.js` wrote
+ * `accepted` into it (bug 38).
+ *
+ * Add no more names here to read more headers. Reading a column called Task or Story as the title,
+ * State as the status, or a bold header as a plain one each selected or wrote the wrong item in some
+ * legal table, in two review rounds.
+ *
+ * Null means the table is read by position alone, as before bug 38. That is the answer for a header
+ * with no known name, for an id or title named anywhere but its documented position (an `ID` column
+ * beside `Task` holds a tracker key, and dropped every row), and when a named column holds the
+ * position of an id, title or status that the header does not name. An optional field is only left unread when its position
+ * is taken. `guessed` is what the lint warning lists.
+ */
+function partialColumns(named, defaults) {
+  const claimed = new Set(Object.values(named));
+  if (!claimed.size) return null;
+  for (const field of ["n", "title"]) {
+    if (named[field] !== undefined && named[field] !== defaults[field]) {
+      return null;
+    }
+  }
+  const cols = { ...named };
+  const guessed = [];
+  for (const [field, pos] of Object.entries(defaults)) {
+    if (named[field] !== undefined) continue;
+    if (claimed.has(pos)) {
+      if (["n", "title", "status"].includes(field)) return null;
+      continue;
+    }
+    cols[field] = pos;
+    if (field !== "deps") guessed.push(field === "n" ? "id" : field);
+  }
+  return { cols, guessed };
+}
+
+/**
+ * The task or bug a path names when it is not this row's own, else null. Asked of every table read by
+ * position in any part: a row number taken from the wrong column then points at another item's
+ * document, and a tick would land on that item's row. A bug filed under a task
+ * (`task.7.bug.1.x.md`) has no number of its own to compare.
+ */
+function otherItem(docPath, kind, n) {
+  const m = /^(task|bug)\.(\d+)\.(?!bug\.)/.exec(
+    path.posix.basename(docPath || ""),
+  );
+  return m && (m[1] !== kind || Number(m[2]) !== n) ? `${m[1]}.${m[2]}` : null;
 }
 
 /**
@@ -1373,6 +1430,9 @@ export function parseRegistry(text, kind, registryPath) {
   const lines = text.split(/\r?\n/);
   let fenced = false;
   let cols = null; // resolved from the header, once seen
+  let partial = null; // the same for a header with no id or title name we know
+  let statusByName = false; // the header names the Status column
+  let width = Infinity; // the header's cell count
   let pendingHeader = null; // the line above a separator is the header
 
   for (let i = 0; i < lines.length; i++) {
@@ -1400,19 +1460,27 @@ export function parseRegistry(text, kind, registryPath) {
       // it was introduced to fix, pointed the other way.
       //
       // Resetting both is self-correcting rather than special-cased: a stray
-      // `| Key | Meaning |` header fails `mapHeader` (it names neither an id nor
+      // `| Key | Meaning |` header does not map (it names neither an id nor
       // a title column), so `cols` stays null, the row becomes a header
       // candidate, and the stray table is ignored. No allowlist of tables to
       // skip is needed. Found by QA cycle 2; pinned by §17.
       pendingHeader = null;
       cols = null;
+      partial = null;
+      statusByName = false;
       continue;
     }
     if (TABLE_SEPARATOR_RE.test(t)) {
       if (pendingHeader) {
-        const mapped = mapHeader(pendingHeader);
-        if (mapped) {
-          cols = mapped;
+        const named = namedColumns(pendingHeader);
+        partial = null; // a table can follow another with no line between them
+        statusByName = named.status !== undefined;
+        width = pendingHeader.length;
+        if (named.n === undefined || named.title === undefined) {
+          partial = kind === "prd" ? null : partialColumns(named, defaults);
+          if (!partial) statusByName = false;
+        } else {
+          cols = named;
           for (const field of kind === "bug"
             ? ["status", "severity", "priority"]
             : ["status", "priority"]) {
@@ -1431,7 +1499,8 @@ export function parseRegistry(text, kind, registryPath) {
 
     const cells = tableCells(line);
     if (!cells) continue;
-    const idCell = cells[cols ? cols.n : defaults.n] || "";
+    const c = cols || (partial && partial.cols) || defaults;
+    const idCell = cells[c.n] || "";
 
     if (!/^\d+$/.test(idCell)) {
       // Before a header has been seen, a non-numeric first cell is a header
@@ -1452,7 +1521,6 @@ export function parseRegistry(text, kind, registryPath) {
       continue;
     }
 
-    const c = cols || defaults;
     const n = Number(idCell);
     const titleCell = cells[c.title] || "";
     const status = (cells[c.status] || "").toLowerCase() || null;
@@ -1500,11 +1568,32 @@ export function parseRegistry(text, kind, registryPath) {
       continue;
     }
 
+    const other = cols ? null : otherItem(docPath || titlePath, kind, n);
+    if (other) {
+      malformed.push({
+        ...base,
+        reason: `malformed row — it links ${other}, not ${kind}.${n}, and no header names both the id and the title column`,
+      });
+      continue;
+    }
+
+    // Said once per table, and only when the table holds a real row: a key/value table has a header
+    // this parser does not know either, and it is not a registry.
+    if (partial && !partial.warned) {
+      partial.warned = true;
+      warnings.push(
+        `${registryPath}: header names no ${partial.guessed.join(", ")} column — falling back to the documented positions`,
+      );
+    }
+
     rows.push({
       ...base,
       title: titleCell.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").trim(),
       path: docPath || titlePath,
       registryStatus: status,
+      // False when the status was read by position, or the row has more cells than its header (a bare
+      // `|` in a title). A reader can use it; a writer must check it.
+      statusByName: statusByName && cells.length <= width,
       severity:
         kind === "bug" && c.severity !== undefined
           ? cells[c.severity] || null

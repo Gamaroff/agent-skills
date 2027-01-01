@@ -2,7 +2,7 @@
 
 **Purpose:** Central tracking for all general (cross-cutting) bug numbers in this repo.
 **Last Updated:** 2027-01-01
-**Next Available Bug Number:** **36**
+**Next Available Bug Number:** **39**
 
 ## How to use
 
@@ -62,6 +62,9 @@
 | 33 | [Access restrictions the no-dependency config reader skipped can resolve to `full`](bug.33.access-restrictions-read-as-full/bug.33.access-restrictions-read-as-full.md) | closed | Major | High | 2027-01-01 | config reader (`shared/resources/read-config.sh`, `resolve-platform.sh`) |
 | 34 | [Access levels are read only with a YAML parser; near spellings and unread configs halt](bug.34.access-needs-pyyaml/bug.34.access-needs-pyyaml.md) | closed | Major | High | 2027-01-01 | config reader (`shared/resources/read-config.sh`, `resolve-platform.sh`, `defer-mutation.js`) |
 | 35 | [Low findings left open by the bug 34 reviews](bug.35.access-reader-low-findings/bug.35.access-reader-low-findings.md) | new | Minor | Low | 2027-01-01 | config reader (`shared/resources/read-config.sh`, `resolve-platform.sh`) |
+| 36 | [A config that is not UTF-8 is not parsed on Python 3.15](bug.36.latin1-config-on-python-315/bug.36.latin1-config-on-python-315.md) | closed       | Minor | High | 2027-01-01 | config reader (`shared/resources/read-config.sh`) |
+| 37 | [Ten `python3` calls import from the current directory, so a file in the repository can run as code](bug.37.python-calls-import-from-cwd/bug.37.python-calls-import-from-cwd.md) | closed       | Major | Medium | 2027-01-01 | Bitbucket and Jira paths (`pr-read.sh`, `qa-ci-read.sh`, `tick-pr.sh`, `finalise`, `qa-fix`, `review-pr`) |
+| 38 | [`registry-tick` writes `accepted` into the wrong column when the title column is headed `Task`](bug.38.registry-tick-wrong-column/bug.38.registry-tick-wrong-column.md) | closed       | Major | Medium | 2027-01-01 | registry parser (`select-next.mjs`, `registry-tick.js`) |
 
 ---
 

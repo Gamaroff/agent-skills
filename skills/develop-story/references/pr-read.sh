@@ -169,7 +169,8 @@ pr_read() {
   fi
 
   local parsed
-  parsed=$(python3 - "$body" <<'PY' 2>/dev/null
+  # `-I`: without it a `json.py` in the current directory runs as code (bug 37).
+  parsed=$(python3 -I - "$body" <<'PY' 2>/dev/null
 import json, sys
 with open(sys.argv[1], encoding="utf-8", errors="replace") as f:
     d = json.loads(f.read(), strict=False)

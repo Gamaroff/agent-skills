@@ -2522,6 +2522,293 @@ test("16/M3: a header missing a known column warns rather than reading blind", (
   assert.match(p.warnings[0], /names no priority column/);
 });
 
+// ── bug 38 (#681): a header the parser cannot fully map ──────────────────────
+
+const shaped = (header, ...rows) =>
+  [header, header.replace(/[^|]+/g, "---"), ...rows].join("\n");
+const L1 = "[T](task.1.a/task.1.a.md)";
+
+test("bug 38: a title column headed Task keeps the rest of the header's names", () => {
+  const p = parseRegistry(
+    shaped(
+      "| ID | Task | Category | Priority | Status | Depends on |",
+      `| 1 | ${L1} | other | Low | Planned | task.9 |`,
+    ),
+    "task",
+    REG_TASK_PATH,
+  );
+  assert.deepEqual(p.malformed, []);
+  assert.equal(p.warnings.length, 1);
+  const [r] = p.rows;
+  assert.equal(r.registryStatus, "planned");
+  assert.equal(r.statusByName, true);
+  assert.equal(r.priority, "Low");
+  assert.deepEqual(r.deps, [{ kind: "task", n: 9 }]);
+});
+
+test("bug 38: in `| Task | Title |` the Task column is the number", () => {
+  const p = parseRegistry(
+    shaped(
+      "| Task | Title | Category | Priority | Status |",
+      `| 1 | ${L1} | other | Low | Planned |`,
+    ),
+    "task",
+    REG_TASK_PATH,
+  );
+  assert.equal(p.rows.length, 1);
+  assert.equal(p.rows[0].registryStatus, "planned");
+  assert.equal(p.rows[0].priority, "Low");
+  assert.match(p.warnings.join("\n"), /names no id column/);
+});
+
+test("bug 38: an unknown title header keeps the names it does know, and warns once", () => {
+  const p = parseRegistry(
+    shaped(
+      "| ID | Titel | Category | Priority | Status |",
+      `| 1 | ${L1} | other | Low | Planned |`,
+      `| 2 | [T](task.2.a/task.2.a.md) | other | High | Draft |`,
+    ),
+    "task",
+    REG_TASK_PATH,
+  );
+  assert.deepEqual(
+    p.rows.map((r) => [r.n, r.registryStatus, r.priority]),
+    [
+      [1, "planned", "Low"],
+      [2, "draft", "High"],
+    ],
+  );
+  assert.equal(p.warnings.length, 1, p.warnings.join("\n"));
+  assert.match(p.warnings[0], /names no title column/);
+});
+
+test("bug 38: a status read by position says so, and a claimed position is not read twice", () => {
+  const p = parseRegistry(
+    shaped(
+      "| Nr | Titel | Stand | Area | Document | Created |",
+      `| 1 | ${L1} | planned | x | — | 2026-01-01 |`,
+    ),
+    "task",
+    REG_TASK_PATH,
+  );
+  assert.equal(p.rows[0].statusByName, false);
+  assert.equal(p.rows[0].registryStatus, "planned");
+  assert.equal(p.rows[0].priority, null, "position 4 is the Document column");
+});
+
+test("bug 38: a numbered table that is not a registry stays silent", () => {
+  const p = parseRegistry(
+    shaped("| Step | What | Status |", "| one | do it | open |"),
+    "task",
+    REG_TASK_PATH,
+  );
+  assert.deepEqual(p, { rows: [], malformed: [], warnings: [] });
+});
+
+test("bug 38: a row that links another item is malformed when the header is partly guessed", () => {
+  const p = parseRegistry(
+    shaped(
+      "| Order | Title | Status | Nr | Document |",
+      "| 1 | Forty-two | planned | 42 | `docs/tasks/task.42.x/task.42.x.md` |",
+    ),
+    "task",
+    REG_TASK_PATH,
+  );
+  assert.deepEqual(p.rows, []);
+  assert.match(p.malformed[0].reason, /links task\.42, not task\.1/);
+});
+
+test("bug 38: a related-item column after an unknown title is not the title", () => {
+  const p = parseRegistry(
+    shaped(
+      "| # | Description | Status | Category | Priority | Bug |",
+      `| 1 | ${L1} | planned | other | Low | [B](../bugs/bug.4.x/bug.4.x.md) |`,
+    ),
+    "task",
+    REG_TASK_PATH,
+  );
+  assert.deepEqual(
+    p.rows.map((r) => r.path),
+    ["docs/tasks/task.1.a/task.1.a.md"],
+  );
+});
+
+test("bug 38: a row is reported, not skipped, when a named column holds the id's position", () => {
+  const p = parseRegistry(
+    shaped(
+      "| Priority | Nr | Title | Status | Document |",
+      "| 1 | 42 | Forty-two | planned | `docs/tasks/task.42.x/task.42.x.md` |",
+    ),
+    "task",
+    REG_TASK_PATH,
+  );
+  assert.deepEqual(p.rows, []);
+  assert.equal(p.malformed.length, 1);
+});
+
+test("bug 38: dependencies under an unknown name are still read at their position", () => {
+  // Dropped, they let a blocked task be selected.
+  for (const title of ["Task", "Item", "**Title**"]) {
+    const p = parseRegistry(
+      shaped(
+        `| # | ${title} | Status | Category | Priority | Created | Issue | Dependencies |`,
+        `| 1 | ${L1} | planned | x | High | 2026-01-01 | — | task.6 |`,
+      ),
+      "task",
+      REG_TASK_PATH,
+    );
+    assert.deepEqual(p.rows[0].deps, [{ kind: "task", n: 6 }], title);
+  }
+});
+
+test("bug 38: a Story or Bug column before an unknown title is not read as the title", () => {
+  for (const [header, row] of [
+    [
+      "| # | Status | Story | Summary | Priority |",
+      `| 1 | planned | [S](../stories/story.1.2.3.foo.md) | ${L1} | High |`,
+    ],
+    [
+      "| ID | Priority | Story | Summary | Status |",
+      `| 1 | High | [S](../stories/story.1.2.3.foo.md) | ${L1} | planned |`,
+    ],
+    [
+      "| ID | Status | Bug | Summary | Priority |",
+      `| 1 | planned | [B](../bugs/bug.4.x/bug.4.x.md) | ${L1} | High |`,
+    ],
+  ]) {
+    const p = parseRegistry(shaped(header, row), "task", REG_TASK_PATH);
+    assert.deepEqual(p.rows, [], header);
+    assert.equal(p.malformed.length, 1, header);
+  }
+});
+
+test("bug 38: a bug filed under a task is a row's own document", () => {
+  const p = parseRegistry(
+    shaped(
+      "| # | Summary | Status | Severity | Priority |",
+      "| 3 | [Z](../tasks/task.7.y/task.7.bug.1.z.md) | new | Major | High |",
+    ),
+    "bug",
+    "docs/bugs/bug-registry.md",
+  );
+  assert.deepEqual(p.malformed, []);
+  assert.equal(p.rows.length, 1);
+});
+
+test("bug 38: a table that follows another with no line between is read by its own header", () => {
+  // Row 1 links task.2. Its own header names the id and the title, so that is not judged.
+  const p = parseRegistry(
+    [
+      shaped("| ID | Titel | Category | Priority | Status |"),
+      shaped(
+        "| ID | Title | Status | Category | Priority |",
+        "| 1 | [T](task.2.a/task.2.a.md) | planned | other | Low |",
+      ),
+    ].join("\n"),
+    "task",
+    REG_TASK_PATH,
+  );
+  assert.deepEqual(p.warnings, []);
+  assert.equal(p.rows[0].registryStatus, "planned");
+});
+
+test("bug 38: an id or title named out of its place does not take over the table", () => {
+  // The later column holds a tracker key or an owner. Trusted, it dropped every row in silence.
+  for (const [header, last] of [
+    [
+      "| Task | Summary | Status | Category | Priority | Created | ID |",
+      "P-31",
+    ],
+    ["| Task | Summary | Status | Category | Priority | Created | # |", "31"],
+    [
+      "| Task ID | Summary | Status | Category | Priority | Created | Name |",
+      "me",
+    ],
+  ]) {
+    const p = parseRegistry(
+      shaped(
+        header,
+        `| 1 | ${L1} | planned | infra | High | 2026-01-01 | ${last} |`,
+      ),
+      "task",
+      REG_TASK_PATH,
+    );
+    assert.deepEqual(p.malformed, [], header);
+    assert.deepEqual(
+      p.rows.map((r) => [r.n, r.registryStatus, r.priority]),
+      [[1, "planned", "High"]],
+      header,
+    );
+  }
+});
+
+test("bug 38: a header with no known name is read by position, without a warning", () => {
+  const p = parseRegistry(
+    shaped(
+      "| **#** | **Title** | **Status** | **Category** | **Priority** |",
+      `| 1 | ${L1} | planned | other | Low |`,
+    ),
+    "task",
+    REG_TASK_PATH,
+  );
+  assert.deepEqual(p.warnings, []);
+  assert.equal(p.rows[0].registryStatus, "planned");
+  assert.equal(p.rows[0].statusByName, false);
+});
+
+test("bug 38: a side table headed Item, with no Status, stays silent", () => {
+  const p = parseRegistry(
+    shaped("| # | Item | Meaning |", "| a | b | c |", "| x | y | z |"),
+    "task",
+    REG_TASK_PATH,
+  );
+  assert.deepEqual(p, { rows: [], malformed: [], warnings: [] });
+});
+
+test("bug 38: a header's names end with its table", () => {
+  const p = parseRegistry(
+    [
+      shaped(
+        "| ID | Titel | Category | Priority | Status |",
+        `| 1 | ${L1} | other | Low | Planned |`,
+      ),
+      "",
+      "| 2 | [T](task.2.a/task.2.a.md) | draft | other | High |",
+    ].join("\n"),
+    "task",
+    REG_TASK_PATH,
+  );
+  assert.deepEqual(
+    p.rows.map((r) => [r.n, r.registryStatus, r.priority, r.statusByName]),
+    [
+      [1, "planned", "Low", true],
+      [2, "draft", "High", false],
+    ],
+  );
+});
+
+test("bug 38: an escaped pipe stays inside its cell", () => {
+  const p = parseRegistry(
+    shaped(
+      "| # | Title | Status | Category | Priority |",
+      `| 1 | [allow env \\| grep](task.1.a/task.1.a.md) | planned | other | Low |`,
+      `| 2 | ${L1} a \\| b | planned | other | High |`,
+      `| 3 | ${L1} | planned | other | High \\|`,
+    ),
+    "task",
+    REG_TASK_PATH,
+  );
+  assert.deepEqual(p.malformed, []);
+  assert.deepEqual(
+    p.rows.map((r) => [r.n, r.registryStatus, r.priority]),
+    [
+      [1, "planned", "Low"],
+      [2, "planned", "High"],
+      [3, "planned", "High \\|"],
+    ],
+  );
+});
+
 // ── L4: the work-item href test is shared with the roadmap parser ───────────
 
 test("16/L4: a preceding non-work-item link never wins over the work-item one", () => {

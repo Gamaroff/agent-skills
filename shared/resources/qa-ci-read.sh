@@ -134,8 +134,9 @@ bb_get() { # path, out-file → prints the HTTP status
 }
 
 [ "$(bb_get "pullrequests/$PR" "$WORK/pr.json")" = "200" ] || finish UNKNOWN "read failed"
-PR_HEAD=$(python3 -c 'import json,sys; print(((json.load(open(sys.argv[1])).get("source") or {}).get("commit") or {}).get("hash") or "")' "$WORK/pr.json")
-BASE=$(python3 -c 'import json,sys; print(((json.load(open(sys.argv[1])).get("destination") or {}).get("branch") or {}).get("name") or "")' "$WORK/pr.json")
+# `-I` on every call: without it a `json.py` in the current directory runs as code (bug 37).
+PR_HEAD=$(python3 -I -c 'import json,sys; print(((json.load(open(sys.argv[1])).get("source") or {}).get("commit") or {}).get("hash") or "")' "$WORK/pr.json")
+BASE=$(python3 -I -c 'import json,sys; print(((json.load(open(sys.argv[1])).get("destination") or {}).get("branch") or {}).get("name") or "")' "$WORK/pr.json")
 # Bitbucket abbreviates the PR's commit hash: compare on the shorter of the two.
 [ -n "$PR_HEAD" ] || finish UNKNOWN "read failed"
 [ "${HEAD_SHA:0:${#PR_HEAD}}" = "$PR_HEAD" ] || finish HEAD_MISMATCH "head mismatch (PR head ${PR_HEAD:0:12})"
@@ -145,7 +146,7 @@ CODE=$(bb_get "pipelines/?sort=-created_on&pagelen=50" "$WORK/pipelines.json")
 [ "$CODE" = "403" ] && finish UNKNOWN "read failed (HTTP 403 — the token lacks read:pipeline:bitbucket)"
 [ "$CODE" = "200" ] || finish UNKNOWN "read failed (HTTP $CODE)"
 
-STATE=$(python3 - "$WORK/pipelines.json" "$HEAD_SHA" "$BASE" "$BB_WORKSPACE" "$BB_REPO" "$WORK/failed" <<'PY'
+STATE=$(python3 -I - "$WORK/pipelines.json" "$HEAD_SHA" "$BASE" "$BB_WORKSPACE" "$BB_REPO" "$WORK/failed" <<'PY'
 import json, sys
 path, sha, base, ws, repo, failed = sys.argv[1:7]
 values = json.load(open(path)).get("values", [])
