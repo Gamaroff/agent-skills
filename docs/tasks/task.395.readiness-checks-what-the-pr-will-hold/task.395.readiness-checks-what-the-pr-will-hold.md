@@ -5,10 +5,10 @@ type: task
 description: "Close the two gaps in the pipeline's readiness step: unreviewed code under the work item's directory passes, and an untracked file can make local tests pass while CI fails."
 tags: [pipeline, pr-readiness, ci]
 category: infrastructure
-status: planned
+status: ready-for-development
 priority: Medium
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-01
 assignee:
 estimated_effort_hours: 8
 risk_level: medium
@@ -17,7 +17,8 @@ github_issue: 1121
 
 # Technical Task: Readiness checks what the PR will hold
 
-**Status:** Planned
+**Status:** Ready for Development
+**Review**: ✅ All review recommendations from `task.395.review.1.readiness-checks-what-the-pr-will-hold.md` implemented 2027-01-01
 
 **GitHub Issue**: [#1121](https://github.com/Gamaroff/agent-skills/issues/1121)
 
@@ -86,7 +87,7 @@ probe setup scripts and similar beside its report, after the commit the gate nam
 under the directory counts as any other file does.
 
 The rule was read against the tree: `git ls-files 'docs/tasks/*/**' 'docs/bugs/*/**' 'docs/prd/**'`
-holds `md`, `json` and `yml` files, plus 22 others. Of those, one is not a record by this rule:
+holds `md`, `json` and `yml` files, plus 23 others (re-measured 2027-01-01). Of those, one is not a record by this rule:
 `task.351.finalise-gaps-from-consumer-run/perf/measure-rerun-scope-merge.mjs`, which is code.
 
 **Untracked files.** When `prepareCommand` or `affectedTestCommand` is configured and the tree holds an
@@ -165,7 +166,12 @@ pipelines do this themselves by holding it aside. A project with no command conf
 
 - [ ] After the merge and the comparison, before `prepareCommand`: if a command is configured and an
       untracked file is present (as §3 defines), finish `untracked-files` with `paths`
-- [ ] Add the reason to the header table
+- [ ] Add the reason to the header table, and correct the two header sentences the change makes false: the
+      directory-wide exclusion ("unless it is under the work item's directory") and "Untracked files do not
+      make the tree dirty"
+- [ ] Update the test "a re-run after a failed test still names the merge made since the reviewed commit
+      (T394-CR-3)": it lets its command pass with an untracked `ok` file, which now answers
+      `untracked-files`. Put the file under `.claude/`, which the check leaves out; its assertions stay
 - [ ] Tests: refused with each command configured; `ready` with none, with an ignored file, and with an
       untracked record; `dirty-tree` still wins over it
 
@@ -175,7 +181,8 @@ pipelines do this themselves by holding it aside. A project with no command conf
 
 **Files**: `shared/resources/develop-pipeline-step-4-create-pr.md`,
 `shared/resources/develop-pipeline-step-5-6-qa-loop.md`,
-`skills/develop-bug/references/develop-bug-step-5-6-verify-loop.md`
+`skills/develop-bug/references/develop-bug-step-5-6-verify-loop.md`,
+`shared/resources/tests/step-4-leak-check.test.mjs`, `evals/shared/tests/open-pr-late-wiring.test.mjs`
 
 - [ ] Add an `untracked-files` row to the readiness table: commit what is this run's work, hold the rest
       with the Pre-flight Guard, run the block again, then run Restore Held Files; a second
@@ -183,7 +190,10 @@ pipelines do this themselves by holding it aside. A project with no command conf
 - [ ] Say there that under `late` a commit made this way goes back through `unreviewed-commits`
 - [ ] The two loop documents cite that row and restate nothing
 - [ ] Check the Pre-flight Guard works when run a second time after the QA loop (its records and hold
-      directory), and add a test if it does not already have one for a second run
+      directory). `step-4-leak-check.test.mjs` covers guard, guard, Restore; add the order `openPr: late`
+      produces: guard, Restore, guard, Restore
+- [ ] Run the whole path in `open-pr-late-wiring.test.mjs`: the readiness block answers `untracked-files`,
+      the guard holds the file, the block answers `ready`, Restore brings the file back
 
 ### Phase 4: Docs and bundles
 
@@ -209,11 +219,13 @@ pipelines do this themselves by holding it aside. A project with no command conf
 **Tests**
 
 5. `shared/resources/tests/pr-readiness.test.mjs`
+6. `shared/resources/tests/step-4-leak-check.test.mjs`
+7. `evals/shared/tests/open-pr-late-wiring.test.mjs`
 
 **Documentation**
 
-6. `docs/reference/configuration.md`
-7. `CHANGELOG.md`
+8. `docs/reference/configuration.md`
+9. `CHANGELOG.md`
 
 **Generated**: the bundled copies under `skills/*/references/`.
 
@@ -222,12 +234,12 @@ pipelines do this themselves by holding it aside. A project with no command conf
 ## 8. Testing Strategy
 
 **Unit**: the existing harness in `pr-readiness.test.mjs` runs the real script in a temporary
-repository. Run with `npm run test:remote`.
+repository. Run with `npm run test:remote`. After the `.sh` edit run `npm run lint:shell`.
 
 **Existing tests that must stay as they are**: "an untracked file does not block, unless the merge would
 overwrite it" (no command configured), "a command that only writes an untracked file is still ready"
 (the check runs before the commands), and "the records in the work item's directory need no second
-review".
+review". One existing test must change: T394-CR-3 (Phase 2).
 
 **Mutation proofs**: restore the directory-wide exclusion (the Phase 1 tests go red); remove the
 untracked check (the Phase 2 tests go red); make `is_record` accept everything, and accept nothing.
@@ -242,23 +254,27 @@ alone.
 ### Functional
 
 - [ ] A non-record file added under the work item's directory after a passing gate gives
-      `unreviewed-commits` naming it (Phase 1)
-- [ ] Records added after a passing gate, including a `.qa.{N}.` setup script, give `ready` (Phase 1)
+      `unreviewed-commits` naming it (Phase 1; test in `pr-readiness.test.mjs`)
+- [ ] Records added after a passing gate, including a `.qa.{N}.` setup script, give `ready` (Phase 1;
+      test in `pr-readiness.test.mjs`)
 - [ ] With a command configured, an untracked file gives `untracked-files` naming it and no command
-      runs; with none configured the answer is unchanged (Phase 2)
-- [ ] The pipeline's readiness table says what to do for `untracked-files`, and held files are restored
-      on every exit (Phase 3)
+      runs; with none configured the answer is unchanged (Phase 2; test in `pr-readiness.test.mjs`)
+- [ ] The readiness table in `develop-pipeline-step-4-create-pr.md` says what to do for `untracked-files`,
+      and says to run Restore Held Files on every exit (Phase 3)
+- [ ] Files held by a second guard run, after an earlier Restore, are restored (Phase 3; test in
+      `step-4-leak-check.test.mjs`)
 
 ### Performance
 
-- [ ] No command runs twice on a tree with no untracked file
-- [ ] The record rule reads file names only; it opens no file
+- [ ] One run of the script runs each configured command once (test in `pr-readiness.test.mjs`: each command
+      appends to a log)
+- [ ] The record rule judges a path by its name alone: a deleted file, with nothing to open, is judged as a
+      present one is (test in `pr-readiness.test.mjs`)
 
 ### Code Quality
 
 - [ ] Each new behaviour is mutation-proved, recorded in the QA report
-- [ ] `npm run test:remote` and `npm run bundle:check` pass
-- [ ] `npm run validate -- skills/develop-bug/` passes
+- [ ] CI is green on the PR head (it runs the suite, `bundle:check`, `validate:all` and ShellCheck)
 
 ### Migration
 
@@ -305,6 +321,8 @@ directory.
 | Date       | Version | Description   | Author      |
 | ---------- | ------- | ------------- | ----------- |
 | 2026-12-31 | 1.0     | Initial draft | create-task |
+| 2027-01-01 | 1.1     | Review passed (9/10): named the existing test the new reason breaks, the tests that hold each criterion, the second guard run and the ShellCheck step | review-task |
+| 2027-01-01 |         | Status → ready-for-development | review-task |
 
 ---
 
