@@ -2346,8 +2346,9 @@ Do these in order; the lock stays at step 5 until the PR is open.
    `/commit-changes --scope {work-item-dir}`. Under `early` they ride `/finalise`'s commit; here the
    branch must be clean before it is pushed.
 2. **Run the Readiness Step** of `develop-pipeline-step-4-create-pr.md#readiness-step`, with its table
-   and its rule: any `reason` but `ready` stops the PR from opening. On a HALT here the branch is
-   pushed by the HALT itself, and no PR opens.
+   and its rule: any `reason` but `ready` stops the PR from opening. Its `untracked-files` row can hold
+   files aside, and says when to restore them. On a HALT here the branch is pushed by the HALT itself,
+   and no PR opens.
 3. **One more review cycle when the review is out of date.** It is when the record's `reason` is
    `unreviewed-commits`, or its `merged` is `true` and its `overlap` is not empty. Log which and
    return to **5a** for one more cycle: its gate names the new commit. A run that stops in between

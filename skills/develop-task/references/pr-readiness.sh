@@ -21,21 +21,25 @@
 #
 # The branch must equal that commit merged with the base it holds (`git merge-tree --write-tree`, git 2.38
 # or newer once the base has moved). One tree comparison covers later commits, merges of other branches,
-# content added inside a merge commit and renames. A difference is `unreviewed-commits`, unless it is
-# under the work item's directory (the pipeline's records) or holds content the pipeline itself commits
-# after the review, named in the lock's `reviewed_blobs` ({path: [blob]}): the doc fixes the review loop
-# carried (`--record-carry`) and what prepareCommand changed. Content, not path, so an edit of your own to
-# one of those files is still seen; `reviewed_blobs_at` ties the rows to one review, and a newer review
-# makes them void. A file the two sides conflict in always counts.
+# content added inside a merge commit and renames. A difference is `unreviewed-commits`, unless it is one
+# of the work item's records or holds content the pipeline itself commits after the review, named in the
+# lock's `reviewed_blobs` ({path: [blob]}): the doc fixes the review loop carried (`--record-carry`) and
+# what prepareCommand changed. Content, not path, so an edit of your own to one of those files is still
+# seen; `reviewed_blobs_at` ties the rows to one review, and a newer review makes them void. A file the two
+# sides conflict in counts too, unless it is a record.
+#
+# A record is a file under the work item's directory that its name marks as one: a document, data or image
+# extension, or a `.qa.{N}.` segment (QA writes probe scripts beside its report). Any other file there,
+# such as a script, counts as it would anywhere else (task.395).
 #
 # `--record-carry` notes the staged fixes the loop carried. It records once per reviewed commit, so a
 # re-run after a HALT does not take whatever is staged then for reviewed work.
 #
 # Order: refuse a dirty tree; fetch the base and merge it (unless pipeline.refreshBase is false); compare
-# with the reviewed commit; run pipeline.prepareCommand (regenerate generated files); run
-# pipeline.affectedTestCommand; refuse if a command moved HEAD or left a tracked file modified. The first
-# step that fails ends the run. The caller commits its own work BEFORE calling: the script never commits
-# anything but the base merge, and never pushes.
+# with the reviewed commit; refuse untracked files when a command is to run; run pipeline.prepareCommand
+# (regenerate generated files); run pipeline.affectedTestCommand; refuse if a command moved HEAD or left a
+# tracked file modified. The first step that fails ends the run. The caller commits its own work BEFORE
+# calling: the script never commits anything but the base merge, moves no file, and never pushes.
 #
 # One JSON line on stdout. The commands' own output goes to stderr. Exit 0 for `ready`, `recorded` and
 # `already` only, 1 for every other reason, 2 for a usage error.
@@ -47,6 +51,7 @@
 #   no-passing-review      `openPr: late` and no passing review names a commit (`detail`)
 #   base-unreadable        the base could not be fetched
 #   base-conflict          git refused the merge; it was aborted and the tree is as it was
+#   untracked-files        a command is configured and `paths` are in no commit; no command was run
 #   prepare-failed         prepareCommand exited non-zero
 #   prepare-changed-files  prepareCommand changed files (`paths`); commit them, then run again
 #   tests-failed           affectedTestCommand exited non-zero
@@ -62,8 +67,10 @@
 #
 # Configuration is read at the HEAD commit by the engine beside this script, as push-policy.sh reads it,
 # so an uncommitted edit cannot change what is run. It is read again after a merge, which may move it.
-# Untracked files do not make the tree dirty: a merge that would overwrite one is refused by git itself
-# and reported as base-conflict.
+# An untracked file does not make the tree dirty: a merge that would overwrite one is refused by git itself
+# and reported as base-conflict. It does stop the run when a command is configured, because a command that
+# reads it can pass here and fail in CI, whose checkout has no such file. Ignored files, `.claude/` and this
+# work item's records are left out; with no command configured nothing reads one, so nothing is asked.
 #
 # The files beside it (spelled out so the bundler ships them): shared/resources/ci-tree-equivalence.js,
 # shared/resources/qa-cycle.sh
@@ -102,23 +109,26 @@ PREPARE_CMD="" PREPARE_EXIT="" PREPARE_STATE=not-run
 TEST_CMD="" TEST_EXIT="" TEST_STATE=not-run
 
 finish() { # reason
-  R_REASON="$1" R_BASE="$BASE" R_MERGED="$MERGED" R_MERGE_CHANGED="$MERGE_CHANGED" \
-    R_OVERLAP="$OVERLAP" R_PATHS="$PATHS" R_DETAIL="$DETAIL" \
+  # The path lists go on stdin: one environment string is capped (128 KiB on Linux), and a list past it
+  # would end the run with no reason at all.
+  printf '%s\0' "$MERGE_CHANGED" "$OVERLAP" "$PATHS" \
+    | R_REASON="$1" R_BASE="$BASE" R_MERGED="$MERGED" R_DETAIL="$DETAIL" \
     R_PREPARE_STATE="$PREPARE_STATE" R_PREPARE_CMD="$PREPARE_CMD" R_PREPARE_EXIT="$PREPARE_EXIT" \
     R_TEST_STATE="$TEST_STATE" R_TEST_CMD="$TEST_CMD" R_TEST_EXIT="$TEST_EXIT" \
     command node -e '
       const e = process.env;
       const list = (v) => v.split("\n").filter(Boolean);
+      const [mergeChanged, overlap, paths] = require("fs").readFileSync(0, "utf8").split("\0").map(list);
       const step = (s, command, exit) => (s === "ran" ? { command, exit: Number(exit) } : s);
       process.stdout.write(JSON.stringify({
         reason: e.R_REASON,
         base: e.R_BASE,
         merged: e.R_MERGED === "true",
-        mergeChanged: list(e.R_MERGE_CHANGED),
-        overlap: list(e.R_OVERLAP),
+        mergeChanged,
+        overlap,
         prepare: step(e.R_PREPARE_STATE, e.R_PREPARE_CMD, e.R_PREPARE_EXIT),
         test: step(e.R_TEST_STATE, e.R_TEST_CMD, e.R_TEST_EXIT),
-        paths: list(e.R_PATHS),
+        paths,
         detail: e.R_DETAIL,
       }) + "\n");'
   case "$1" in ready|recorded|already) exit 0 ;; *) exit 1 ;; esac
@@ -262,9 +272,21 @@ fi
 changed() { git -c core.quotePath=false diff --name-only --no-renames "$1" "$2"; }
 both() { grep -xF -f <(printf '%s\n' "$2") <<<"$1" | grep . || true; }
 
+# Repo-relative, asked of git: empty at the repository root, where every file would be a record.
+PREFIX=""
+[ -z "$RECORDS" ] || PREFIX=$(git -C "$RECORDS" rev-parse --show-prefix 2>/dev/null) || PREFIX=""
+
+# A pipeline record, by its path alone: the file may be deleted, and nothing opens it.
+is_record() { # a repo-relative path
+  [ -n "$PREFIX" ] || return 1
+  case "$1" in "$PREFIX"*) ;; *) return 1 ;; esac
+  case "${1##*/}" in *.md|*.yml|*.yaml|*.json|*.txt|*.svg|*.png|*.jpg|*.jpeg|*.gif) return 0 ;; esac
+  [[ "${1##*/}" =~ \.qa\.[0-9]+\. ]]
+}
+
 # What the branch holds that no review saw: HEAD against the reviewed commit merged with the base.
 compare() { # the base commit the branch holds
-  local held=$1 expected fork merge rc conflicted="" rows prefix=""
+  local held=$1 expected fork merge rc conflicted="" rows
   local spec=(. ':(exclude,top).claude/state')
   if git merge-base --is-ancestor "$held" "$REVIEWED"; then
     expected="$REVIEWED^{tree}"
@@ -282,24 +304,21 @@ compare() { # the base commit the branch holds
     # "<mode> <oid> <stage><TAB>path" rows, up to the blank line before git's messages.
     conflicted=$(printf '%s\n' "$merge" | awk 'NR > 1 { if ($0 == "") exit; print }' | cut -f2)
   fi
-  # Repo-relative, asked of git: empty at the repository root, where an exclusion would hide everything.
-  [ -z "$RECORDS" ] || prefix=$(git -C "$RECORDS" rev-parse --show-prefix 2>/dev/null) || prefix=""
-  [ -z "$prefix" ] || spec+=(":(exclude,top,literal)$prefix")
   # A tree that cannot be compared is reported, never skipped as clean.
   rows=$(git -c core.quotePath=false diff-tree -r --no-renames "$expected" HEAD -- "${spec[@]}") \
     || { DETAIL="HEAD could not be compared with the reviewed commit"; finish no-passing-review; }
   PATHS=$({
     printf '%s\n' "$rows" | while IFS=$'\t' read -r meta path; do
       [ -n "$path" ] || continue
+      ! is_record "$path" || continue
       sha=$(printf '%s' "$meta" | awk '{print $4}')
       printf '%s\n' "$CLEARED" | grep -qxF -- "$sha"$'\t'"$path" || printf '%s\n' "$path"
     done
     # A resolved conflict was never reviewed, and the resolution can match git's own tree (a file the base
     # deleted, kept).
     printf '%s\n' "$conflicted" | while IFS= read -r path; do
-      case "$path" in ""|.claude/state/*) continue ;; esac
-      [ -n "$prefix" ] && [ "${path#"$prefix"}" != "$path" ] && continue
-      printf '%s\n' "$path"
+      case "$path" in (""|.claude/state/*) continue ;; esac   # the "(" is for bash 3.2, inside $(…)
+      is_record "$path" || printf '%s\n' "$path"
     done
   } | sort -u)
 }
@@ -363,6 +382,17 @@ PREPARE_CMD=$(config prepareCommand)
 TEST_CMD=$(config affectedTestCommand)
 [ -n "$PREPARE_CMD" ] || PREPARE_STATE=not-configured
 [ -n "$TEST_CMD" ] || TEST_STATE=not-configured
+
+# A command must run on what the PR will hold, and an untracked file is in no commit.
+if [ -n "$PREPARE_CMD$TEST_CMD" ]; then
+  UNTRACKED=$(git -c core.quotePath=false ls-files --others --exclude-standard) \
+    || { DETAIL="git ls-files could not list the untracked files"; finish untracked-files; }
+  PATHS=$(printf '%s\n' "$UNTRACKED" | while IFS= read -r path; do
+    case "$path" in (""|.claude/*) continue ;; esac
+    is_record "$path" || printf '%s\n' "$path"
+  done)
+  [ -z "$PATHS" ] || finish untracked-files
+fi
 
 if [ -n "$PREPARE_CMD" ]; then
   BEFORE=$(everything)

@@ -105,8 +105,9 @@ fi
   || printf '%s\n' "{work-item-dir}" > .claude/state/step4-held-paths.txt
 HELD=()
 
-while IFS= read -r f; do
-  [[ -z "$f" ]] && continue
+# NUL-separated, so a name with a space is one name: split on spaces, it was never held.
+while IFS= read -r -d '' f; do
+  case "$f" in "?? "*) f="${f#???}";; *) continue;; esac
   # The pipeline's own state is never held. In a repo that does not gitignore .claude/, it is an
   # untracked out-of-scope path, and holding it would move the lock and these records away
   # (task.147 QA-2, CR-2).
@@ -121,7 +122,7 @@ while IFS= read -r f; do
     HELD+=("$f")
     printf '%s\n' "$f" >> .claude/state/step4-held-paths.txt
   fi
-done < <(git status --porcelain | grep '^??' | awk '{print $2}')
+done < <(git status --porcelain -z)
 
 # Printed, not written to disk: copy these lines into the report's Issues Log. A `tee -a Issues Log`
 # here wrote untracked files named `Issues` and `Log` at the repo root, which a guard re-run then
@@ -265,6 +266,7 @@ cat .claude/state/pr-readiness.json
 | `ready` | Go on to `/create-pr` |
 | `prepare-changed-files` | Commit the listed `paths` with `/commit-changes --scope <path> …`, then run the block again. A second `prepare-changed-files` in a row is a HALT: the command does not settle |
 | `dirty-tree` | Commit the listed `paths` if they are this run's work, then run the block again; otherwise HALT |
+| `untracked-files` | A command is configured and `paths` are in no commit, so it could pass here and fail in CI. Commit the ones that are this run's work with `/commit-changes --scope <path> …`, hold the rest with the [Pre-flight Guard](#pre-flight-guard), then run the block again. A second `untracked-files` in a row is a HALT naming the `paths`: the guard leaves a file inside the Step 4 scope where it is. Under `openPr: late` no review has read such a commit, so the next run answers `unreviewed-commits`. Run **Restore Held Files** on every way out: once the PR is open, before going back to the review, and before a HALT |
 | `unreviewed-commits` | `openPr: late` only: `paths` differ from what the review cleared. Not a HALT: go back to the review, as the loop's **After the loop** step 3 sets out |
 | `no-passing-review` | `openPr: late` only: no passing review names the commit it judged. HALT with `detail` |
 | `base-conflict` | HALT. The merge was aborted and the tree is as it was; name the conflicting `paths` |
@@ -313,7 +315,7 @@ This pre-supplies the target branch via create-pr's Step 0, skipping the interac
 
 ## Restore Held Files
 
-After PR creation (under `openPr: late`, after the commit; on a readiness HALT, before halting), restore any files the pre-flight guard moved aside:
+After PR creation (under `openPr: late`, after the commit, and again when the Readiness Step's `untracked-files` row held files; on a readiness HALT, before halting), restore any files the pre-flight guard moved aside:
 
 ```bash
 # HOLD_DIR, from the record the Pre-flight Guard wrote. A fresh shell has none, and restoring from an

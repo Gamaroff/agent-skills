@@ -45,7 +45,7 @@ A PR exists from Step 4, so `/qa-fix` (which requires an active PR) applies clea
      && bash .agents/skills/develop-bug/references/pr-readiness.sh --record-carry \
      || { echo "HALT: the carried fixes were not recorded"; exit 1; }
    ```
-2. Run the [Readiness Step](develop-pipeline-step-4-create-pr.md#readiness-step), with its table and its rule: any `reason` but `ready` stops the PR from opening.
+2. Run the [Readiness Step](develop-pipeline-step-4-create-pr.md#readiness-step), with its table and its rule: any `reason` but `ready` stops the PR from opening. Its `untracked-files` row can hold files aside, and says when to restore them.
 3. If the record's `reason` is `unreviewed-commits`, or its `merged` is `true` and its `overlap` is not empty, the verify is out of date: return to **5a** for one more cycle, whose PASS rewrites the QA Verification with its own `**Verified head**`. It counts against the budget; at `N == MAX_ITER`, escalate instead.
 4. Invoke `/create-pr` as [that step](develop-pipeline-step-4-create-pr.md#invoke-create-pr) sets out, write the lock's `pr_url`, and do its Post-PR Steps and tracker updates (`in-review`).
 5. Signal `ready-for-merge` (the block in 5a's PASS path).

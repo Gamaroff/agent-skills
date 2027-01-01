@@ -235,6 +235,46 @@ for (const sh of SHELLS) {
     }
   });
 
+  // `openPr: late`: Step 4 restores straight after its commit, and the readiness step after the review
+  // loop holds again (task 395).
+  test(`[${sh}] a guard run after a Restore holds again, and its Restore brings every file back`, () => {
+    const fx = stepFourFixture();
+    const hold = path.join(fx.work, ".claude/state/step4-hold-dir.txt");
+    const text = (p) => fs.readFileSync(path.join(fx.work, p), "utf8");
+    try {
+      assert.equal(run(sh, derivation(), { cwd: fx.work }).status, 0);
+      write(fx.work, "stray/first.txt", "first\n");
+      const dirs = [];
+      for (const round of [1, 2]) {
+        if (round === 2) {
+          write(fx.work, "stray/first.txt", "edited between\n");
+          write(fx.work, "stray2/second.txt", "second\n");
+          write(fx.work, "my  note é.txt", "spaced\n");
+        }
+        assert.equal(runGuard(sh, fx.work).status, 0);
+        dirs.push(fs.readFileSync(hold, "utf8").trim());
+        assert.equal(
+          git(fx.work, "ls-files", "--others", "--exclude-standard"),
+          "",
+          `round ${round}: the guard left a stray`,
+        );
+        assert.equal(run(sh, restore(), { cwd: fx.work }).status, 0);
+        assert.equal(fs.existsSync(hold), false, "the hold record outlived it");
+      }
+      assert.notEqual(dirs[0], dirs[1], "the removed directory was reused");
+      assert.equal(text("stray/first.txt"), "edited between\n");
+      assert.equal(text("stray2/second.txt"), "second\n");
+      assert.equal(text("my  note é.txt"), "spaced\n");
+      // Step 8 reads the held names back, one per line.
+      assert.match(
+        text(".claude/state/step4-held-paths.txt"),
+        /^my {2}note é\.txt$/m,
+      );
+    } finally {
+      cleanup(fx.dir);
+    }
+  });
+
   test(`[${sh}] where .claude/ is not gitignored, the guard leaves the pipeline's own state in place`, () => {
     const fx = stepFourFixture();
     try {

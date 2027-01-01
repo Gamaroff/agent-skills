@@ -526,8 +526,16 @@ leaves a tracked file modified, stops the PR too (`command-changed-branch`). Und
 the branch with the commit the review judged, merged with the base: any other difference (a later
 commit, a merge of another branch, an edit inside a merge) sends the run back to review, apart from
 the work item's own records and the content the pipeline commits for you (carried doc fixes,
-`prepareCommand` output). That comparison needs git 2.38 or newer once the base has moved, and fetches
-the base even with `refreshBase: false`.
+`prepareCommand` output). A record is a file under the work item's directory with a document, data or
+image extension (`md`, `yml`, `yaml`, `json`, `txt`, `svg`, `png`, `jpg`, `jpeg`, `gif`) or a
+`.qa.{N}.` name; a script there is reviewed like any other. The comparison needs git 2.38 or newer once
+the base has moved, and fetches the base even with `refreshBase: false`.
+
+With either command configured, an untracked file stops the step before a command runs
+(`untracked-files`): a test that reads it would pass here and fail in CI. Commit it, add it to
+`.gitignore`, or move it out of the checkout; the pipelines commit their own and hold the rest aside
+until the PR is open. Ignored files, `.claude/` and the work item's records do not count. So a command
+whose output is not ignored is named on the next run.
 
 A command in quotes that holds an escape (`"echo \"a b\""`) is refused: use the other quote style.
 

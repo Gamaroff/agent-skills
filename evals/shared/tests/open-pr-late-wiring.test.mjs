@@ -256,6 +256,41 @@ for (const shell of SHELLS) {
     }
   });
 
+  // The `untracked-files` row, acted out with the shipped blocks (task 395).
+  test(`[${shell}] openPr late: an untracked file is held for the readiness step and comes back after it`, (t) => {
+    const p = pipeline(
+      t,
+      '  openPr: late\n  affectedTestCommand: "test ! -f notes.txt"\n',
+    );
+    const step4 = { "{work-item-dir}": DIR, "{Q2_answer}": "develop" };
+    const scope = bind(blockBy(readDoc(STEP4), "Scope-derivation"), step4);
+    const guard = bind(blockBy(readDoc(STEP4), "HOLD_DIR=$(mktemp -d"), step4);
+    const restore = blockBy(readDoc(STEP4), 'cp -r "$HOLD_DIR"/. .');
+    const ready = bind(readiness, {
+      [SKILL_PH]: "develop-task",
+      "{Q2_answer}": "develop",
+    });
+    ok(shell, step1(recordOpenPr), p.work);
+    commitWork(p.work, 0);
+    ok(shell, scope, p.work);
+    passGate(p.work);
+    ok(shell, loopBlock(recordCarry), p.work);
+
+    write(p.work, "notes.txt", "another session\n");
+    const r = run(shell, ready, { cwd: p.work });
+    assert.equal(r.status, 1, r.stdout);
+    assert.match(r.stdout, /"reason":"untracked-files"/);
+    assert.match(r.stdout, /"paths":\["notes\.txt"\]/);
+
+    ok(shell, guard, p.work);
+    assert.match(ok(shell, ready, p.work), /"reason":"ready"/);
+    ok(shell, restore, p.work);
+    assert.equal(
+      fs.readFileSync(path.join(p.work, "notes.txt"), "utf8"),
+      "another session\n",
+    );
+  });
+
   for (const stop of ["pause", "halt"]) {
     // A terminal HALT sends the branch out, which is its only copy until the PR opens; a pause does not.
     const sent = stop === "halt" ? 1 : 0;

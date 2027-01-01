@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+### Changed
+
+- **An untracked file stops the PR when `pipeline.prepareCommand` or `pipeline.affectedTestCommand` is
+  set (task 395).** A test that read such a file passed on your machine and failed in CI. The step now
+  ends with `untracked-files` before it runs a command. The pipelines commit their own files and hold
+  the rest aside until the PR is open. If you call `pr-readiness.sh` yourself, commit the file, add it
+  to `.gitignore` or move it away; a command's own output needs a `.gitignore` entry too.
+- **Under `pipeline.openPr: late`, code in the work item's directory needs review (task 395).** Every
+  file there used to be skipped. Documents, data, images and QA's `.qa.{N}.` files still are. Any other
+  file added after the review costs one more review cycle; you have nothing to change.
+
+### Fixed
+
+- **`pr-readiness.sh` reports a very long file list (task 395).** A list past 128 KiB ended the run
+  with no reason.
+
 ## [v0.77.1] - 2027-01-01
 
 ### Fixed
