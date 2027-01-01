@@ -1639,6 +1639,46 @@ test("bug.38: an escaped pipe in a title does not shift the columns", () => {
   );
 });
 
+test("bug.38: text after an escaped pipe is not a cell the writer can match", () => {
+  // `… \| planned` is the title's end, and equals the status. Split there, two cells match.
+  const { res, row } = tickShape(
+    ["ID", "Title", "Status", "Priority", "Depends on"],
+    ["3", `${T3} draft \\| planned`, "planned", "Low", "—"],
+  );
+  assert.equal(res.reason, "ticked");
+  assert.match(row, /draft \\\| planned \| accepted +\| Low \|/);
+});
+
+test("bug.38: annotate aligns the notes cell past an escaped pipe, in the row and the header", () => {
+  for (const [header, title] of [
+    ["Depends on", "allow env \\| grep"],
+    ["Depends on \\| notes", "plain"],
+  ]) {
+    const { dir, registry } = rawSandbox([
+      `| # | Title | Status | Priority | ${header} |`,
+      "|---|---|---|---|---|",
+      `| 3 | ${T3} ${title} | accepted | Low | — |`,
+    ]);
+    try {
+      const f = writeDoc(dir, 3, "x", { status: "accepted" });
+      const res = run(dir, [
+        "--file",
+        path.relative(dir, f),
+        "--annotate",
+        "--pr",
+        "7",
+      ]);
+      assert.equal(res.reason, "annotated", header);
+      assert.match(
+        readFileSync(registry, "utf8"),
+        /\| accepted \| Low \| PR #7 merged \|/,
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
 test("bug.38: --bug-status refuses a registry whose Status column it cannot find", () => {
   const { dir, registry } = bugSandbox([]);
   try {
