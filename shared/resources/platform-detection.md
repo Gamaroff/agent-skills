@@ -148,8 +148,9 @@ form, not a typo. It resolves to `auto` (i.e. detect) rather than being graded a
 
 The last four rows apply only to the default path: an explicit `SKILLS_CONFIG_FILE` names the file.
 
-A halt about access, or about a key nothing reads, still leaves `TRACKER` and `VCS` set, with
-`ACCESS_TRACKER` and `ACCESS_VCS` unset. The installer reads the platform from a run that fails.
+The halts for a missing PyYAML, an unread config, a stray key and an unknown `tracker:` key still
+work out `TRACKER` and `VCS` first, with `ACCESS_TRACKER` and `ACCESS_VCS` unset, so that the
+installer can read the platform from a run that fails.
 
 **A config above only tightens.** The nearest one between the current directory and the repository
 root is resolved where it is, and the more restrictive of its access level and this directory's is

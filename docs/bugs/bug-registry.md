@@ -2,7 +2,7 @@
 
 **Purpose:** Central tracking for all general (cross-cutting) bug numbers in this repo.
 **Last Updated:** 2027-01-01
-**Next Available Bug Number:** **35**
+**Next Available Bug Number:** **36**
 
 ## How to use
 
@@ -60,7 +60,8 @@
 | 31 | [An alias used as a key under `<<` drops a local override, so `access.tracker: manual` resolves to `full`](bug.31.alias-key-drops-merge-override/bug.31.alias-key-drops-merge-override.md) | closed | Major | Medium | 2026-12-31 | config reader (`shared/resources/read-config.sh`) |
 | 32 | [Access restrictions the config reader did not read can resolve to `full`](bug.32.config-fails-open-on-unread-access/bug.32.config-fails-open-on-unread-access.md) | closed | Major | High | 2027-01-01 | config reader (`shared/resources/read-config.sh`, `resolve-platform.sh`) |
 | 33 | [Access restrictions the no-dependency config reader skipped can resolve to `full`](bug.33.access-restrictions-read-as-full/bug.33.access-restrictions-read-as-full.md) | closed | Major | High | 2027-01-01 | config reader (`shared/resources/read-config.sh`, `resolve-platform.sh`) |
-| 34 | [Access levels are read only with a YAML parser; near spellings and unread configs halt](bug.34.access-needs-pyyaml/bug.34.access-needs-pyyaml.md) | ready-for-qa | Major | High | 2027-01-01 | config reader (`shared/resources/read-config.sh`, `resolve-platform.sh`, `defer-mutation.js`) |
+| 34 | [Access levels are read only with a YAML parser; near spellings and unread configs halt](bug.34.access-needs-pyyaml/bug.34.access-needs-pyyaml.md) | closed | Major | High | 2027-01-01 | config reader (`shared/resources/read-config.sh`, `resolve-platform.sh`, `defer-mutation.js`) |
+| 35 | [Low findings left open by the bug 34 reviews](bug.35.access-reader-low-findings/bug.35.access-reader-low-findings.md) | new | Minor | Low | 2027-01-01 | config reader (`shared/resources/read-config.sh`, `resolve-platform.sh`) |
 
 ---
 

@@ -1,6 +1,6 @@
 ---
 type: bug
-status: ready-for-qa # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
+status: closed # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
 severity: 'Major'
 priority: 'High'
 created: '2027-01-01'
@@ -10,7 +10,7 @@ description: 'v0.76.4 still resolves declared restrictions to `full`: a non-UTF-
 
 **Bug ID**: bug.34.access-needs-pyyaml
 **Related**: None — cross-cutting bug (no single owner)
-**Status**: 🔎 Ready for QA
+**Status**: ✅ Closed
 **Priority**: High
 **Severity**: Major
 **Created**: 2027-01-01
@@ -199,4 +199,25 @@ symlink into a submodule (same in v0.76.4).
   install and update, with older copies of it too.
 - L1: the halt message says `PYTHONPATH` is not read.
 
-**QA Verification**: pending security review 6.
+**QA Verification**: [security review 6](bug.34.security.6.access-needs-pyyaml.md): 0 High,
+0 Medium, 3 Low. **Passed.**
+
+---
+
+## Status History
+
+| Date       | Status | Changed By  | Notes                                      |
+| ---------- | ------ | ----------- | ------------------------------------------ |
+| 2027-01-01 | New    | Claude Code | Bug created                                |
+| 2027-01-01 | Closed | Claude Code | Fixed; review 6 found nothing High or Medium |
+
+---
+
+## Resolution Summary
+
+**Final Status**: Closed
+**Total Iterations**: 6
+**Final Fix Details**: an access level is read only with a YAML parser; a config that mentions
+`access` halts without one. Near spellings, unread configs and stray keys halt, a config above the
+current directory can only tighten, and the reader runs no code from the repository. The Low findings
+left open are [bug 35](../bug.35.access-reader-low-findings/bug.35.access-reader-low-findings.md).

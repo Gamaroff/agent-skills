@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file. Format foll
 
 ### Changed
 
-- **Reading an access level now needs `python3` with PyYAML (bug 34).** On a host without it, a
+- **BREAKING — reading an access level now needs `python3` with PyYAML (bug 34).** On a host without it, a
   config that mentions `access` halts and says to install it, `full` included. The `awk` reader
   kept resolving declared restrictions to `full`, so it no longer reads them. Configs that do not
   mention `access` are unaffected. **Migration:** `python3 -m pip install pyyaml`, or your system
