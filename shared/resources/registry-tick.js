@@ -627,7 +627,7 @@ async function main() {
   ) {
     return emit(opts, {
       reason: "ambiguous-row",
-      message: `line ${row.line} reads \`${row.registryStatus}\`: ${STATUS_COLUMN_UNKNOWN}. Tick it by hand, and name the column \`Status\`.`,
+      message: `line ${row.line} reads \`${row.registryStatus}\`: ${STATUS_COLUMN_UNKNOWN}. Tick it by hand, and head the columns \`#\`, \`Title\` and \`Status\`.`,
       taskId,
       line: row.line,
       ticked: false,
@@ -942,7 +942,7 @@ async function bugStatus(opts) {
   ) {
     return emit(opts, {
       reason: "ambiguous-row",
-      message: `line ${row.line} reads \`${row.registryStatus}\`: ${STATUS_COLUMN_UNKNOWN}. Edit it by hand, and name the column \`Status\`.`,
+      message: `line ${row.line} reads \`${row.registryStatus}\`: ${STATUS_COLUMN_UNKNOWN}. Edit it by hand, and head the columns \`#\`, \`Title\` and \`Status\`.`,
       bugId,
       line: row.line,
       exitCode: 0,

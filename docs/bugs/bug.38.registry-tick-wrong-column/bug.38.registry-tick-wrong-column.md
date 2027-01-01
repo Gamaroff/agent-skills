@@ -91,10 +91,11 @@ both the parser and the writer split a row on every `|`.
 **Fix Description**:
 
 - A header that is not fully known keeps the names it does know, with one `--lint` warning. With
-  `| ID | Task | … | Status |` the status is then read by name and the title by position.
+  `| ID | Task | … | Status |` the status is then read by name and the title by position. When the id
+  or title is named out of its documented place, the table is read by position alone, as before.
 - Unless the header names both the id and the title, a row that links another task or bug is
   malformed, so a tick does not land on that item's row.
-- The writer answers `ambiguous-row` and writes nothing when the header names no Status column, or the
+- The writer answers `ambiguous-row` and writes nothing when the status was read by position, or the
   row has more cells than the header, and the cell does not hold a status.
 - `\|` no longer splits a cell, in the parser, the writer and the PRD reader in `doc-id.js`.
 
@@ -102,8 +103,12 @@ both the parser and the writer split a row on every `|`.
 bold header names. Two review rounds each found a legal table where one of these selected or wrote
 the wrong item.
 
-**What is left**: when the header does not name the Status column and the column read in its place
-holds a status word (a Category of `draft`), the tick still lands there.
+**What is left**, all in tables whose header does not name both the id and the title in their places:
+
+- When the status is read by position and that column holds a status word (a Category of `draft`), the
+  tick still lands there, as it did before.
+- With two similar columns (`Blocked by` and `Depends on`, or `State` and `Status`), the one the parser
+  knows now wins over the one at the documented position. A table headed `Title` already worked so.
 
 ---
 

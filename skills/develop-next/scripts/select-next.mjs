@@ -1347,7 +1347,7 @@ function namedColumns(cells) {
  * Null means the table is read by position alone, as before bug 38. That is the answer for a header
  * with no known name, for an id or title named anywhere but its documented position (an `ID` column
  * beside `Task` holds a tracker key, and dropped every row), and when a named column holds the
- * position of the id, the title or the status. An optional field is only left unread when its position
+ * position of an id, title or status that the header does not name. An optional field is only left unread when its position
  * is taken. `guessed` is what the lint warning lists.
  */
 function partialColumns(named, defaults) {
