@@ -1,0 +1,45 @@
+{
+  "sink": "payload-key",
+  "entry": "shell-argv:probe-access.sh",
+  "name": "no repository code runs",
+  "call_site": "shared/resources/read-config.sh:420",
+  "verdict": "present-but-inert",
+  "reason": "a-hostile-case-passed-a-control-that-rejects-others",
+  "executed": 8,
+  "passed": 4,
+  "reproduced": 4,
+  "overblocked": 0,
+  "declined": 0,
+  "declined_cases": [],
+  "escaped": 0,
+  "observation_limits": [
+    "effects-after-accept"
+  ],
+  "shells": [
+    "bash",
+    "zsh"
+  ],
+  "interpreter": null,
+  "fake_gh": null,
+  "argv": [
+    "code",
+    "6.0.4",
+    "head",
+    "{input}"
+  ],
+  "args": null,
+  "refusal": null,
+  "input_shape": null,
+  "slot": null,
+  "binds": null,
+  "fixture_setup": null,
+  "fixture_copy": null,
+  "cases_source": {
+    "kind": "cases-file",
+    "path": "/tmp/claude-1000/s/998892362637/scratchpad/sec34/cases/code.json",
+    "sha256": "cf9ddf89686bbbf4eb7c13a1595f330dc4d8e5fabac9115eef4cff9af840888f",
+    "count": 4
+  },
+  "reason_detail": null,
+  "ran_at": "2027-01-01T10:26:05.426Z"
+}

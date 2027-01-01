@@ -121,11 +121,14 @@ echo "  2. The five modes"
 # this way; where a shape is genuinely tier-dependent it is called out as such (see §36).
 for mode in manual command approve read-only full; do
   D=$(fixture "mode-$mode" "access:\n  tracker: $mode\n")
-  for tier in python awk; do
-    run_case "$D" "AGENT_SKILLS_CONFIG_TIER=$tier"
-    assert_rc "access.tracker: $mode [$tier] → status 0"              "$RC" "0"
-    assert_eq "access.tracker: $mode [$tier] → ACCESS_TRACKER=$mode"  "$AT" "$mode"
-  done
+  run_case "$D" "AGENT_SKILLS_CONFIG_TIER=python"
+  assert_rc "access.tracker: $mode [python] → status 0"              "$RC" "0"
+  assert_eq "access.tracker: $mode [python] → ACCESS_TRACKER=$mode"  "$AT" "$mode"
+  # Without PyYAML an access level is not read at all, `full` included (bug 34).
+  run_case "$D" "AGENT_SKILLS_CONFIG_TIER=awk"
+  assert_rc "access.tracker: $mode [no pyyaml] → refused" "$RC" "1"
+  assert_eq "access.tracker: $mode [no pyyaml] → grants nothing" "$AT" ""
+  assert_stderr_has "…and says what to install [$mode]" "pip install pyyaml"
 done
 
 D=$(fixture mode-partial 'access:\n  tracker: manual\n')
@@ -225,12 +228,14 @@ for tier in python awk; do
   D=$(fixture "malformed-access-$tier" 'access:\n : bad: yaml\n')
   run_case "$D" "AGENT_SKILLS_CONFIG_TIER=$tier"
   assert_rc         "malformed WITH access: [$tier tier] → non-zero" "$RC" "1"
-  # The message says "could not be parsed", not "unreadable": this file DOES parse as bytes and is
-  # readable — it is malformed. Reserving "unreadable" for the permissions case (§34) is what makes
-  # the two diagnostics point an operator at the right problem.
-  assert_stderr_has "malformed WITH access: [$tier tier] → says it could not be parsed" "could not be parsed"
-  assert_stderr_has "malformed WITH access: [$tier tier] → refuses the full fallback" "Refusing to fall back"
 done
+# The message says "could not be parsed", not "unreadable": this file DOES parse as bytes and is
+# readable — it is malformed. Reserving "unreadable" for the permissions case (§34) is what makes
+# the two diagnostics point an operator at the right problem.
+D=$(fixture "malformed-access-message" 'access:\n : bad: yaml\n')
+run_case "$D" "AGENT_SKILLS_CONFIG_TIER=python"
+assert_stderr_has "malformed WITH access: → says it could not be parsed" "could not be parsed"
+assert_stderr_has "malformed WITH access: → refuses the full fallback" "Refusing to fall back"
 
 # --- 9. A rejection actually halts a guarded call site (end-to-end) ----------
 # The resolver returning non-zero is worth nothing unless a caller propagates it. This asserts the
@@ -273,7 +278,7 @@ assert_eq "read_nested_config_key defined exactly once across the three files" "
 # Tier-1 probe must find python3 — the bug was a bare `python`, absent from macOS since 12.3.
 if command -v python3 >/dev/null 2>&1 && python3 -c 'import yaml' >/dev/null 2>&1; then
   PROBE=$(bash -c "source '$READER'; config_python")
-  assert_eq "tier-1 probe finds python3" "$PROBE" "python3"
+  assert_eq "tier-1 probe finds python3" "${PROBE##*/}" "python3"
 else
   echo "  SKIP  tier-1 probe (python3 + pyyaml not available on this host)"
 fi
@@ -400,34 +405,30 @@ done
 # The inline flow form is the notation the task document itself uses. It resolved correctly under
 # python and silently to `full` under awk — a tier-dependent privilege escalation.
 D=$(fixture access-flow 'access: {tracker: manual}\n')
-for tier in python awk; do
-  run_case "$D" "AGENT_SKILLS_CONFIG_TIER=$tier"
-  assert_eq "flow-form \`access: {tracker: manual}\` [$tier] → manual" "$AT" "manual"
-done
+run_case "$D" "AGENT_SKILLS_CONFIG_TIER=python"
+assert_eq "flow-form \`access: {tracker: manual}\` [python] → manual" "$AT" "manual"
 
 D=$(fixture access-flow-two 'access: {tracker: read-only, vcs: full}\n')
-for tier in python awk; do
-  run_case "$D" "AGENT_SKILLS_CONFIG_TIER=$tier"
-  assert_eq "flow-form, two children [$tier] → read-only" "$AT" "read-only"
-done
+run_case "$D" "AGENT_SKILLS_CONFIG_TIER=python"
+assert_eq "flow-form, two children [python] → read-only" "$AT" "read-only"
 
 # --- 14. Valid YAML the tier-2 lint must not reject --------------------------------------------
 # Each of these parses cleanly under pyyaml. The lint used to grade them `malformed`, which with an
 # `access:` block present is a hard halt — on exactly the hosts where awk is the only tier.
 echo "  14. Tier-2 lint false positives"
-LINT_OK_CASES="root-sequence|access:\n  tracker: manual\ndevLoadAlwaysFiles:\n- docs/a.md\n
-quoted-key|access:\n  tracker: manual\n\"my key\": 1\n
-slash-key|access:\n  tracker: manual\npaths/root: x\n
-digit-key|access:\n  tracker: manual\n2fa: on\n"
+LINT_OK_CASES="root-sequence|tracker: jira\ndevLoadAlwaysFiles:\n- docs/a.md\n
+quoted-key|tracker: jira\n\"my key\": 1\n
+slash-key|tracker: jira\npaths/root: x\n
+digit-key|tracker: jira\n2fa: on\n"
 echo "$LINT_OK_CASES" | while IFS='|' read -r name yaml; do
   [ -z "$name" ] && continue
   D=$(fixture "lint-$name" "$yaml")
   OUT=$(env -i PATH="$PATH" HOME="$HOME" AGENT_SKILLS_CONFIG_TIER=awk bash -c "
-    cd '$D'; source '$RESOLVER' >/dev/null 2>&1; echo \"\$?:\$ACCESS_TRACKER\"")
-  if [ "$OUT" = "0:manual" ]; then
+    cd '$D'; source '$RESOLVER' >/dev/null 2>&1; echo \"\$?:\$TRACKER\"")
+  if [ "$OUT" = "0:jira" ]; then
     echo "  PASS  valid YAML ($name) not graded malformed [awk tier]"
   else
-    echo "  FAIL  valid YAML ($name) [awk tier] — expected '0:manual', got '$OUT'"
+    echo "  FAIL  valid YAML ($name) [awk tier] — expected '0:jira', got '$OUT'"
     echo "$name" >> "$TMPDIR_TEST/lint-failures"
   fi
 done
@@ -591,11 +592,9 @@ done
 echo "  20. Nested nulls"
 for spelling in null NULL '~'; do
   D=$(fixture "nested-null-$RANDOM" "access:\n  tracker: $spelling\n")
-  for tier in python awk; do
-    run_case "$D" "AGENT_SKILLS_CONFIG_TIER=$tier"
-    assert_rc "access.tracker: $spelling [$tier] → status 0" "$RC" "0"
-    assert_eq "access.tracker: $spelling [$tier] → full (means unset)" "$AT" "full"
-  done
+  run_case "$D" "AGENT_SKILLS_CONFIG_TIER=python"
+  assert_rc "access.tracker: $spelling [python] → status 0" "$RC" "0"
+  assert_eq "access.tracker: $spelling [python] → full (means unset)" "$AT" "full"
 done
 
 D=$(fixture roots-null 'prd:\n  prdShardedLocation: null\narchitecture:\n  architectureShardedLocation: ~\n')
@@ -615,16 +614,17 @@ DB=$(fixture leak-b 'tracker: github\naccess:\n  tracker: manual\n')
 # and then fail; the second is forced onto awk so it takes the fallback path and would read stale
 # values. Forcing awk for both — the first version of this test — populates nothing and passes for
 # the wrong reason: mutation-testing the clearing showed it staying green.
+DC=$(fixture leak-c 'tracker: jira\n')
 OUT=$(env -i PATH="$PATH" HOME="$HOME" bash -c "
   cd '$DA'; source '$RESOLVER' >/dev/null 2>&1
   export AGENT_SKILLS_CONFIG_TIER=awk
-  cd '$DB'; source '$RESOLVER' >/dev/null 2>&1
+  cd '$DC'; source '$RESOLVER' >/dev/null 2>&1
   echo \"\$?|\$TRACKER|\$ACCESS_TRACKER\"" 2>/dev/null)
-assert_eq "second source in the same shell is unaffected by the first" "$OUT" "0|github|manual"
+assert_eq "second source in the same shell is unaffected by the first" "$OUT" "0|jira|full"
 
 # Control: the same second repo in a fresh shell must give the identical answer.
 CTRL=$(env -i PATH="$PATH" HOME="$HOME" AGENT_SKILLS_CONFIG_TIER=awk bash -c "
-  cd '$DB'; source '$RESOLVER' >/dev/null 2>&1; echo \"\$?|\$TRACKER|\$ACCESS_TRACKER\"" 2>/dev/null)
+  cd '$DC'; source '$RESOLVER' >/dev/null 2>&1; echo \"\$?|\$TRACKER|\$ACCESS_TRACKER\"" 2>/dev/null)
 assert_eq "…and matches a fresh-shell control" "$OUT" "$CTRL"
 
 # --- 22. Duplicate keys are a config error, not last-wins ----------------------------------------
@@ -758,9 +758,7 @@ assert_eq "<<: override → the LOCAL value wins"      "$AT" "manual"
 run_case "$D" "AGENT_SKILLS_CONFIG_TIER=awk"
 assert_rc "<<: override [awk] → REFUSED, not silently full" "$RC" "1"
 assert_eq "<<: override [awk] → grants nothing"             "$AT" ""
-assert_stderr_has "…names the construct"    "an anchor"
-assert_stderr_has "…names the line"         "skills-config.yaml:1:"
-assert_stderr_has "…names both migrations"  "pip install pyyaml"
+assert_stderr_has "…names the way out"      "pip install pyyaml"
 
 # A real duplicate must still be caught, override support notwithstanding.
 D=$(fixture dupe-under-merge 'defaults: &d\n  vcs: full\naccess:\n  <<: *d\n  tracker: manual\n  tracker: full\n')
@@ -830,10 +828,10 @@ echo "  34. Config-file integrity"
 # very file the parser had just failed to read; the grep failed too, so the gate fell through to
 # platform detection — failing open at exactly the moment it existed to fail closed.
 D=$(fixture unreadable-access 'access:\n  tracker: manual\n')
+chmod 644 "$D/skills-config.yaml"
+run_case "$D" "AGENT_SKILLS_CONFIG_TIER=python"
+assert_eq "control: readable canonical config [python] → manual" "$AT" "manual"
 for tier in python awk; do
-  chmod 644 "$D/skills-config.yaml"
-  run_case "$D" "AGENT_SKILLS_CONFIG_TIER=$tier"
-  assert_eq "control: readable canonical config [$tier] → manual" "$AT" "manual"
   chmod 000 "$D/skills-config.yaml"
   run_case "$D" "AGENT_SKILLS_CONFIG_TIER=$tier"
   assert_rc "unreadable config [$tier] → refused"                 "$RC" "1"
@@ -859,11 +857,9 @@ done
 # point nowhere" — narrow on purpose, because this is the form cross-repo callers legitimately use.
 D2=$(fixture redirect-target 'access:\n  tracker: read-only\n')
 D3=$(fixture redirect-from '')
-for tier in python awk; do
-  run_case "$D3" "AGENT_SKILLS_CONFIG_TIER=$tier" "SKILLS_CONFIG_FILE=$D2/skills-config.yaml"
-  assert_rc "redirect at a real config [$tier] → status 0"        "$RC" "0"
-  assert_eq "redirect at a real config [$tier] → read-only wins"  "$AT" "read-only"
-done
+run_case "$D3" "AGENT_SKILLS_CONFIG_TIER=python" "SKILLS_CONFIG_FILE=$D2/skills-config.yaml"
+assert_rc "redirect at a real config [python] → status 0"        "$RC" "0"
+assert_eq "redirect at a real config [python] → read-only wins"  "$AT" "read-only"
 
 # --- 35. The parser may not be replaced by the directory it is reading ---------------------------
 # `python -c` prepends the CURRENT DIRECTORY to sys.path, so a file named yaml.py beside
@@ -915,12 +911,14 @@ for shape in \
   'tracker:\n  workflowFile: .github/tracker-workflow.yaml\n' \
   'tracker: {workflowFile: .github/tracker-workflow.yaml}  # why\n' ; do
   D=$(fixture "trackermap-$RANDOM" "${shape}access:\n  tracker: manual\n")
-  for tier in python awk; do
-    run_case "$D" "AGENT_SKILLS_CONFIG_TIER=$tier"
-    assert_rc "mapping-valued tracker: [$tier] → status 0"          "$RC" "0"
-    assert_eq "mapping-valued tracker: [$tier] → TRACKER detects"   "$T"  "github"
-    assert_eq "mapping-valued tracker: [$tier] → access preserved"  "$AT" "manual"
-  done
+  run_case "$D" "AGENT_SKILLS_CONFIG_TIER=python"
+  assert_rc "mapping-valued tracker: [python] → status 0"          "$RC" "0"
+  assert_eq "mapping-valued tracker: [python] → TRACKER detects"   "$T"  "github"
+  assert_eq "mapping-valued tracker: [python] → access preserved"  "$AT" "manual"
+  D=$(fixture "trackermap-noaccess-$RANDOM" "$shape")
+  run_case "$D" "AGENT_SKILLS_CONFIG_TIER=awk"
+  assert_rc "mapping-valued tracker: [awk] → status 0"             "$RC" "0"
+  assert_eq "mapping-valued tracker: [awk] → TRACKER detects"      "$T"  "github"
 done
 
 # A mapping-valued `vcs:` has no documented form and must still be rejected — on both tiers, and by
@@ -1115,33 +1113,34 @@ assert_stderr_exact_line "the legal tracker set is exactly three" \
 # below runs that config as a fixture so it cannot happen again after the fact.
 echo "  41. Tier 2 accepts the documented subset"
 IN_SUBSET="
-access:\n  tracker: manual\n
-access:\n  tracker: \"manual\"\n
-access:\n  tracker: manual  # why\n
-access: {tracker: manual}\n
-access:\n  tracker: manual\ndevLoadAlwaysFiles:\n  - docs/a.md\n  - docs/b.md\n
-access:\n  tracker: manual\njira:\n  statusMap:\n    ready-for-review: [Waiting for Review, In Review]\n
-access:\n  tracker: manual\ndevelopBatch:\n  resources:\n    - name: local\n      probe:\n        command: curl -fsS x\n
-access:\n  tracker: manual\nnote: |\n  free text with &anchors *aliases and <<: merges\n  and a \"quoted key\": here\n
-access:\n  tracker: manual\nworktreeSeedPaths: []\n
-access:\n  tracker: manual\n\"my key\": 1\n
-access:\n  tracker: manual\nbranching:\n  epicIntegration:\n    branchPattern: \"epic/{n}.{slug}\"\n
-access:\n  tracker: manual\nretrospective:\n  identities:\n    - jira: Ada Lovelace\n      git: ada@example.com\n
-# a comment mentioning &anchor *alias and <<: merge\naccess:\n  tracker: manual\n
+tracker: jira\n
+tracker: \"jira\"\n
+tracker: jira  # why\n
+tracker: {workflowFile: a.yaml}\n
+tracker: jira\ndevLoadAlwaysFiles:\n  - docs/a.md\n  - docs/b.md\n
+tracker: jira\njira:\n  statusMap:\n    ready-for-review: [Waiting for Review, In Review]\n
+tracker: jira\ndevelopBatch:\n  resources:\n    - name: local\n      probe:\n        command: curl -fsS x\n
+tracker: jira\nnote: |\n  free text with &anchors *aliases and <<: merges\n  and a \"quoted key\": here\n
+tracker: jira\nworktreeSeedPaths: []\n
+tracker: jira\n\"my key\": 1\n
+tracker: jira\nbranching:\n  epicIntegration:\n    branchPattern: \"epic/{n}.{slug}\"\n
+tracker: jira\nretrospective:\n  identities:\n    - jira: Ada Lovelace\n      git: ada@example.com\n
+# a comment mentioning &anchor *alias and <<: merge\ntracker: jira\n
+---\ntracker: jira\n
 "
 IN_N=0
 echo "$IN_SUBSET" | while IFS= read -r shape; do
   [ -z "$shape" ] && continue
   IN_N=$((IN_N + 1))
   D=$(fixture "subset-in-$IN_N" "$shape")
-  run_case "$D" "AGENT_SKILLS_CONFIG_TIER=python"; PY_RC="$RC"; PY_AT="$AT"
+  run_case "$D" "AGENT_SKILLS_CONFIG_TIER=python"; PY_RC="$RC"; PY_T="$T"
   run_case "$D" "AGENT_SKILLS_CONFIG_TIER=awk"
   # On the VALUE, not the exit code. Every escalating config in task.51 returned 0; a suite
   # asserting rc=0 passed while the escalation was live.
-  if [ "$AT" = "$PY_AT" ] && [ "$RC" = "$PY_RC" ]; then
-    echo "  PASS  in-subset shape resolves identically on both tiers ($PY_RC/$PY_AT)"
+  if [ "$T" = "$PY_T" ] && [ "$RC" = "$PY_RC" ] && [ "$RC" = "0" ]; then
+    echo "  PASS  in-subset shape resolves identically on both tiers ($PY_RC/$PY_T)"
   else
-    echo "  FAIL  in-subset shape DIVERGES — python $PY_RC/$PY_AT vs awk $RC/$AT"
+    echo "  FAIL  in-subset shape DIVERGES — python $PY_RC/$PY_T vs awk $RC/$T"
     echo "        shape: $shape"
     echo "x" >> "$TMPDIR_TEST/subset-in-failures"
   fi
@@ -1149,7 +1148,7 @@ done
 if [ -f "$TMPDIR_TEST/subset-in-failures" ]; then
   FAIL=$((FAIL + $(wc -l < "$TMPDIR_TEST/subset-in-failures")))
 else
-  PASS=$((PASS + 13))
+  PASS=$((PASS + 14))
 fi
 
 # --- 42. Tier 2 REFUSES everything outside it ----------------------------------------------------
@@ -1192,10 +1191,7 @@ echo "$OUT_OF_SUBSET" | while IFS='|' read -r shape construct; do
   # rc=1 alone would pass just as happily on the wrong halt — the one validate_enum raises from the
   # identity block, which names neither the line, the construct, nor either way out. These three
   # assertions are what hold the refusal above the identity block.
-  grep -qF -- "$construct" "$STDERR_FILE"          || { echo "  FAIL  out-of-subset [awk] did not name the construct ($construct)"; FAILED=1; }
-  grep -qF -- "skills-config.yaml:" "$STDERR_FILE" || { echo "  FAIL  out-of-subset ($construct) [awk] did not name the line"; FAILED=1; }
   grep -qF -- "pip install pyyaml" "$STDERR_FILE"  || { echo "  FAIL  out-of-subset ($construct) [awk] did not offer pyyaml"; FAILED=1; }
-  grep -qF -- "platform-detection.md" "$STDERR_FILE" || { echo "  FAIL  out-of-subset ($construct) [awk] did not point at the subset spec"; FAILED=1; }
 
   # Tier 1 is a real parser and still accepts every one of these — with ONE exception. A duplicate
   # key is refused by tier 1 as well (the strict loader rejects it outright, because YAML last-wins
@@ -1214,7 +1210,7 @@ echo "$OUT_OF_SUBSET" | while IFS='|' read -r shape construct; do
   esac
 
   if [ "$FAILED" = "0" ]; then
-    echo "  PASS  out-of-subset ($construct): awk refuses with the migration path, python still reads it"
+    echo "  PASS  out-of-subset ($construct): refused without pyyaml, which the message names"
   else
     echo "x" >> "$TMPDIR_TEST/subset-out-failures"
   fi
@@ -1241,17 +1237,16 @@ for tier in python awk; do
   else
     ok "mapping-valued access.tracker [$tier] grants nothing"
   fi
-  assert_stderr_has "…and says it is a mapping [$tier]" "is a mapping"
 done
+run_case "$D" "AGENT_SKILLS_CONFIG_TIER=python"
+assert_stderr_has "…and says it is a mapping" "is a mapping"
 
 # A genuine NULL child is a different thing and must still read as absent — the key really is not
 # configured, and `full` is the correct answer. Refusing it would be the over-narrow failure.
 D=$(fixture null-child 'access:\n  tracker:\n')
-for tier in python awk; do
-  run_case "$D" "AGENT_SKILLS_CONFIG_TIER=$tier"
-  assert_rc "null access.tracker [$tier] → status 0"  "$RC" "0"
-  assert_eq "null access.tracker [$tier] → full"      "$AT" "full"
-done
+run_case "$D" "AGENT_SKILLS_CONFIG_TIER=python"
+assert_rc "null access.tracker [python] → status 0"  "$RC" "0"
+assert_eq "null access.tracker [python] → full"      "$AT" "full"
 
 # --- 42c. `__UNSUPPORTED__` cannot be forged from the config --------------------------------------
 # Tier 2 answers on a plain stdout channel with no kind byte, so if the hoisted refusal in
@@ -1259,7 +1254,7 @@ done
 # spelling the sentinel would be obeyed as the signal. That is the `__MAP__` forgery class task.51
 # spent three QA cycles closing, and this tier has no framing to lean on.
 echo "  42c. The refusal sentinel cannot be forged"
-D=$(fixture forge-unsupported 'tracker: __UNSUPPORTED__\naccess:\n  tracker: manual\n')
+D=$(fixture forge-unsupported 'tracker: __UNSUPPORTED__\n')
 run_case "$D" "AGENT_SKILLS_CONFIG_TIER=awk"
 assert_rc         "a config value spelling __UNSUPPORTED__ → rejected" "$RC" "1"
 assert_stderr_has "…as a VALUE, by enum validation"                    'tracker: "__UNSUPPORTED__" is not a recognised value'
@@ -1350,7 +1345,8 @@ assert_eq "classifier: spaced key"  "$(scan_verdict spaced  'access :\n')"      
 assert_eq "classifier: explicit key" "$(scan_verdict qmark  '? access\n')"              '1:an explicit key (`? key`)'
 assert_eq "classifier: flow map"    "$(scan_verdict flowml  'access: {\n')"             '1:a flow mapping spanning lines'
 assert_eq "classifier: tag"         "$(scan_verdict tag     'access: !!map\n')"         '1:an explicit tag (`!tag`)'
-assert_eq "classifier: doc sep"     "$(scan_verdict docsep  '---\naccess:\n')"          '1:a document separator (`---`)'
+assert_eq "classifier: a leading doc marker is fine" "$(scan_verdict docsep '---\naccess:\n')" "-"
+assert_eq "classifier: a second doc sep" "$(scan_verdict docsep2 'x: 1\n---\ny: 2\n')" '2:a document separator (`---`)'
 assert_eq "classifier: duplicate top-level guarded key" \
   "$(scan_verdict duptop  'access:\n  tracker: full\naccess:\n  tracker: manual\n')" '3:a duplicate `access:` key'
 assert_eq "classifier: duplicate child under a guarded key" \
@@ -1463,9 +1459,13 @@ if [ -f "$CONFIG_DOC" ]; then
     cp "$CANON" "$D/skills-config.yaml"
     run_case "$D" "AGENT_SKILLS_CONFIG_TIER=python"; PY_RC="$RC"; PY_AT="$AT"; PY_T="$T"; PY_V="$V"
     assert_rc "the canonical example config parses on tier 1" "$PY_RC" "0"
+    # It declares `access:`, so the subset tier halts on it; without that block it is read alike.
     run_case "$D" "AGENT_SKILLS_CONFIG_TIER=awk"
-    assert_rc "the canonical example config is INSIDE the tier-2 subset" "$RC" "0"
-    assert_eq "…and resolves ACCESS_TRACKER identically on both tiers"   "$AT" "$PY_AT"
+    assert_rc "the canonical example config needs pyyaml (it declares access)" "$RC" "1"
+    awk '/^access:/ { skip = 1; next } skip && /^([[:space:]]|#|$)/ { next } { skip = 0; print }' \
+      "$CANON" | command grep -vi 'access' > "$D/skills-config.yaml"
+    run_case "$D" "AGENT_SKILLS_CONFIG_TIER=awk"
+    assert_rc "the canonical example, access aside, is INSIDE the tier-2 subset" "$RC" "0"
     assert_eq "…and TRACKER identically"                                 "$T"  "$PY_T"
     assert_eq "…and VCS identically"                                     "$V"  "$PY_V"
   else
@@ -1554,10 +1554,10 @@ for variant in gawk mawk; do
   printf '#!/bin/sh\nexec %s "$@"\n' "$(command -v "$variant")" > "$ASHIM/awk"
   chmod +x "$ASHIM/awk"
 
-  D=$(fixture "awkvar-in-$variant" 'access:\n  tracker: manual\njira:\n  statusMap:\n    ready-for-review: [A, B]\n')
+  D=$(fixture "awkvar-in-$variant" 'tracker: jira\njira:\n  statusMap:\n    ready-for-review: [A, B]\n')
   OUT=$(env -i PATH="$ASHIM:$PATH" HOME="$HOME" AGENT_SKILLS_CONFIG_TIER=awk bash -c "
-    cd '$D'; source '$RESOLVER' >/dev/null 2>&1; echo \"\$?:\$ACCESS_TRACKER\"")
-  assert_eq "[$variant] in-subset config resolves" "$OUT" "0:manual"
+    cd '$D'; source '$RESOLVER' >/dev/null 2>&1; echo \"\$?:\$TRACKER:\$ACCESS_TRACKER\"")
+  assert_eq "[$variant] in-subset config resolves" "$OUT" "0:jira:full"
 
   D=$(fixture "awkvar-out-$variant" 'defaults: &d\n  tracker: manual\naccess:\n  <<: *d\n')
   OUT=$(env -i PATH="$ASHIM:$PATH" HOME="$HOME" AGENT_SKILLS_CONFIG_TIER=awk bash -c "
@@ -1591,7 +1591,12 @@ for sh in bash zsh; do
   D=$(fixture "nopython-in-$sh" 'access:\n  tracker: manual\n')
   OUT=$(env -i PATH="$PYSHIM:/usr/bin:/bin" HOME="$HOME" "$sh" -c "
     $SHIMPATH cd '$D'; source '$RESOLVER' >/dev/null 2>&1; echo \"\$?:\$ACCESS_TRACKER\"")
-  assert_eq "[$sh, no python] in-subset access resolves" "$OUT" "0:manual"
+  assert_eq "[$sh, no python] a declared access halts" "$OUT" "1:"
+
+  D=$(fixture "nopython-plain-$sh" 'tracker: jira\n')
+  OUT=$(env -i PATH="$PYSHIM:/usr/bin:/bin" HOME="$HOME" "$sh" -c "
+    $SHIMPATH cd '$D'; source '$RESOLVER' >/dev/null 2>&1; echo \"\$?:\$TRACKER:\$ACCESS_TRACKER\"")
+  assert_eq "[$sh, no python] a config without access resolves" "$OUT" "0:jira:full"
 
   D=$(fixture "nopython-out-$sh" 'defaults: &d\n  tracker: manual\naccess:\n  <<: *d\n')
   OUT=$(env -i PATH="$PYSHIM:/usr/bin:/bin" HOME="$HOME" "$sh" -c "
@@ -1783,10 +1788,8 @@ refused_case quoted-merge 'access: {"<<": {tracker: manual}}\n' python awk
 refused_case sequence 'access:\n  - tracker: manual\n' python awk
 refused_case flow-on-next-line 'access:\n  {Tracker: manual}\n' python awk
 D=$(fixture b32-named 'access:\n  tracker: full\n  trakcer: manual\n')
-for tier in python awk; do
-  run_case "$D" "AGENT_SKILLS_CONFIG_TIER=$tier"
-  assert_stderr_has "unknown key [$tier] → names it" "trakcer"
-done
+run_case "$D" "AGENT_SKILLS_CONFIG_TIER=python"
+assert_stderr_has "unknown key → names it" "trakcer"
 
 # What must still resolve.
 for shape in \
@@ -1794,11 +1797,9 @@ for shape in \
   'access: {tracker: manual, vcs: full}  # why, and more\n' \
   'access:\r\n  tracker: manual\r\n' ; do
   D=$(fixture "b32-legal-$RANDOM" "$shape")
-  for tier in python awk; do
-    run_case "$D" "AGENT_SKILLS_CONFIG_TIER=$tier"
-    assert_rc "legal access block [$tier] → status 0" "$RC" "0"
-    assert_eq "legal access block [$tier] → manual" "$AT" "manual"
-  done
+  run_case "$D" "AGENT_SKILLS_CONFIG_TIER=python"
+  assert_rc "legal access block [python] → status 0" "$RC" "0"
+  assert_eq "legal access block [python] → manual" "$AT" "manual"
 done
 # A refused file that declares no access still degrades to detection.
 for shape in '# who has access to this\nx: 1\nx: 2\n' 'accessToken: a\nx: 1\nx: 2\n' ; do
@@ -1823,8 +1824,8 @@ resolves_case() {
 }
 
 # A comment, at any indent, does not end the block.
-resolves_case col0-comment manual 'access:\n# note\n  tracker: manual\n' python awk
-resolves_case col0-commented-key manual 'access:\n#  tracker: full\n  vcs: full\n# x\n  tracker: manual\n' python awk
+resolves_case col0-comment manual 'access:\n# note\n  tracker: manual\n' python
+resolves_case col0-commented-key manual 'access:\n#  tracker: full\n  vcs: full\n# x\n  tracker: manual\n' python
 refused_case conflict-marker 'access:\n<<<<<<< HEAD\n  tracker: manual\n' python awk
 D=$(fixture b33-vcs-after-comment 'access:\n# note\n  vcs: read-only\n')
 for tier in python awk; do
@@ -1855,7 +1856,10 @@ assert_rc "UTF-16 without a BOM [awk] → refused" "$RC" "1"
 D=$(fixture b33-env-path "")
 printf 'access:\n  tracker: manual\n' >"$D/env=prod.yaml"
 run_case "$D" "SKILLS_CONFIG_FILE=env=prod.yaml" "AGENT_SKILLS_CONFIG_TIER=awk"
-assert_eq "a path containing = [awk] → manual" "$AT" "manual"
+assert_rc "a path containing = [awk] → refused for its access" "$RC" "1"
+assert_stderr_has "…having read it" "mentions access"
+run_case "$D" "SKILLS_CONFIG_FILE=env=prod.yaml" "AGENT_SKILLS_CONFIG_TIER=python"
+assert_eq "a path containing = [python] → manual" "$AT" "manual"
 
 # A misspelt block or an empty mode restricts nothing, on both tiers.
 refused_case dotted-key 'access.tracker: manual\n' python awk
@@ -1898,20 +1902,20 @@ for pp in . "$D"; do
 done
 
 # What must still resolve, on both tiers.
-resolves_case comments-everywhere manual 'access:\n\n# c\n  # c2\n  tracker: manual  # why\n\n# c3\nprd:\n  a: 1\n' python awk
-resolves_case quoted-value manual 'access:\n  tracker: "manual"\n' python awk
-resolves_case flow-quoted manual "access: {tracker: 'manual'}\n" python awk
-resolves_case flow-quoted-key manual 'access: {"tracker": manual, }\n' python awk
-resolves_case flow-braces-comment manual 'access: {tracker: manual} # see {a, b}\n' python awk
-resolves_case comment-on-access manual 'access: # lock\n  tracker: manual\n' python awk
-resolves_case four-space-indent manual 'prd:\n  x: 1\naccess:\n    tracker: manual\n' python awk
-resolves_case null-vcs manual 'access:\n  tracker: manual\n  vcs: # default\n' python awk
-resolves_case null-tracker full 'access:\n  tracker: # none\n  vcs: full\n' python awk
-resolves_case empty-flow full 'access: {}\n' python awk
-resolves_case block-scalar-elsewhere manual 'note: |\n  access:\n    tracker: full\naccess:\n  tracker: manual\n' python awk
-resolves_case nested-access-elsewhere manual 'jira:\n  access:\n    tracker: full\naccess:\n  tracker: manual\n' python awk
-resolves_case sequence-elsewhere manual 'x:\n- a\naccess:\n  tracker: manual\n' python awk
-resolves_case quoted-key-after manual 'access:\n  tracker: manual\n"quoted other": 1\n' python awk
+resolves_case comments-everywhere manual 'access:\n\n# c\n  # c2\n  tracker: manual  # why\n\n# c3\nprd:\n  a: 1\n' python
+resolves_case quoted-value manual 'access:\n  tracker: "manual"\n' python
+resolves_case flow-quoted manual "access: {tracker: 'manual'}\n" python
+resolves_case flow-quoted-key manual 'access: {"tracker": manual, }\n' python
+resolves_case flow-braces-comment manual 'access: {tracker: manual} # see {a, b}\n' python
+resolves_case comment-on-access manual 'access: # lock\n  tracker: manual\n' python
+resolves_case four-space-indent manual 'prd:\n  x: 1\naccess:\n    tracker: manual\n' python
+resolves_case null-vcs manual 'access:\n  tracker: manual\n  vcs: # default\n' python
+resolves_case null-tracker full 'access:\n  tracker: # none\n  vcs: full\n' python
+resolves_case empty-flow full 'access: {}\n' python
+resolves_case block-scalar-elsewhere manual 'note: |\n  access:\n    tracker: full\naccess:\n  tracker: manual\n' python
+resolves_case sequence-elsewhere manual 'x:\n- a\naccess:\n  tracker: manual\n' python
+resolves_case quoted-key-after manual 'access:\n  tracker: manual\n"quoted other": 1\n' python
+refused_case nested-access-elsewhere 'jira:\n  access:\n    tracker: full\naccess:\n  tracker: manual\n' python awk
 # With no config file, no reader says anything: a redirect that fails before `2>/dev/null` does.
 D=$(fixture b33-no-config "")
 for sh in bash zsh; do
@@ -1924,7 +1928,7 @@ for sh in bash zsh; do
       read_nested_config_key_strict access tracker
       config_child_shape access >/dev/null
       config_unknown_child access tracker,vcs
-      config_lookalike_key access" 2>&1)
+      config_stray_key" 2>&1)
     assert_eq "no config [$sh, $tier] → the readers are silent" "$OUT" ""
   done
 done
@@ -1934,6 +1938,300 @@ D=$(fixture b33-indented-no-access '  tracker: jira\n')
 run_case "$D" "AGENT_SKILLS_CONFIG_TIER=awk"
 assert_rc         "indented file without access → degrades" "$RC" "0"
 assert_stderr_has "…and says so"                            "falling back"
+
+# --- Bug 34. Anything that reads as a restriction is one, or halts --------------------------------
+echo "  bug 34. Access needs pyyaml; a restriction nothing reads is refused"
+
+# Without pyyaml, every file that may declare a level halts. Each of these resolved `full` or was
+# read by a hand-written subset of YAML before.
+D=$(fixture b34-latin1 "")
+printf '# caf\351\naccess:\n  tracker: manual\n' >"$D/skills-config.yaml"
+for loc in C.UTF-8 en_US.UTF-8; do
+  run_case "$D" "AGENT_SKILLS_CONFIG_TIER=awk" "LC_ALL=$loc"
+  assert_rc "a non-UTF-8 comment [$loc] → refused without pyyaml" "$RC" "1"
+done
+D=$(fixture b34-latin1-key "")
+printf 'note: caf\351 access: x\n' >"$D/skills-config.yaml"
+run_case "$D" "AGENT_SKILLS_CONFIG_TIER=awk" "LC_ALL=en_US.UTF-8"
+assert_rc "a non-UTF-8 byte on the same line → refused" "$RC" "1"
+for shape in \
+  'access:\n{tracker: manual}\n' \
+  'access.tracker:manual\n' \
+  '{"access": {"tracker": "manual"}}\n' \
+  'acc\xe2\x80\x8bess:\n  tracker: manual\n' \
+  'a\xc2\xa0access:\n  tracker: manual\n' \
+  'x: {"acc\\x65ss": 1}\n' \
+  'x: "acc\\\n  ess"\n' \
+  '? !!binary YWNjZXNz\n: {tracker: manual}\n' \
+  'x: 1 #\xe2\x80\xa8access: {tracker: manual}\n' ; do
+  D=$(fixture "b34-noyaml-$RANDOM" "$shape")
+  run_case "$D" "AGENT_SKILLS_CONFIG_TIER=awk"
+  assert_rc "may declare access, no pyyaml → refused ($(head -c 30 "$D/skills-config.yaml" | LC_ALL=C tr -c '[:print:]' '.'))" "$RC" "1"
+  assert_eq "…grants nothing" "$AT" ""
+done
+
+# The refusal still says which platform this is: the installer reads TRACKER and nothing else.
+D=$(fixture b34-identity 'tracker: jira\naccess:\n  tracker: read-only\n')
+run_case "$D" "AGENT_SKILLS_CONFIG_TIER=awk"
+assert_eq "refused without pyyaml, the platform is still known" "$RC:$T:$V:$AT" "1:jira:github:"
+assert_stderr_has "…and PYTHONPATH is named" "PYTHONPATH is not read"
+printf 'tracker: jira\njira:\n  access: public\n' >"$D/skills-config.yaml"
+run_case "$D"
+assert_eq "refused for a stray key, the platform is still known" "$RC:$T:$V:$AT" "1:jira:github:"
+
+# A key that reads as a restriction and is not one, on the tier with a parser.
+for shape in \
+  'tracker:\n  access: manual\n' \
+  'tracker:\n  platform: jira\n' \
+  'tracker: [jira]\n' \
+  'accessTracker: manual\n' \
+  'tracker.access: manual\n' \
+  'accesses:\n  tracker: manual\n' \
+  'acess:\n  tracker: manual\n' \
+  'acces: {tracker: manual}\n' \
+  'jira:\n  access: manual\n' \
+  'jira_access: manual\n' \
+  'Tracker: jira\n' \
+  'VCS: github\n' \
+  'tr\xc2\xa0acker: jira\n' \
+  'access\xc2\xa0:\n  tracker: manual\n' \
+  '\xe2\x80\x8baccess:\n  tracker: manual\n' \
+  'access\xe3\x80\x80: {tracker: manual}\n' \
+  '- access:\n    tracker: manual\n' \
+  'x:\n  - y:\n      access: manual\n' ; do
+  D=$(fixture "b34-stray-$RANDOM" "$shape")
+  run_case "$D" "AGENT_SKILLS_CONFIG_TIER=python"
+  assert_rc "read by nothing → refused ($(head -c 30 "$D/skills-config.yaml" | LC_ALL=C tr -c '[:print:]' '.'))" "$RC" "1"
+  assert_eq "…grants nothing" "$AT" ""
+done
+for shape in 'Tracker: jira\n' 'tracker: [jira]\n' ; do
+  D=$(fixture "b34-awk-identity-$RANDOM" "$shape")
+  run_case "$D" "AGENT_SKILLS_CONFIG_TIER=awk"
+  assert_rc "identity key read by nothing [awk] → refused" "$RC" "1"
+done
+
+# Words that only contain the letters are not a restriction.
+for shape in 'tracker: jira\naccessToken: x\n' 'tracker: jira\naccessibility:\n  level: aa\n' \
+  'tracker: jira\nnote: who has access\n' 'tracker: jira\n# access: manual\n' ; do
+  D=$(fixture "b34-legal-$RANDOM" "$shape")
+  run_case "$D" "AGENT_SKILLS_CONFIG_TIER=python"
+  assert_eq "not a restriction [python] → full" "$RC:$AT" "0:full"
+done
+
+# A config that is there and is not the file read.
+D=$(fixture b34-yml "")
+printf 'access:\n  tracker: manual\n' >"$D/skills-config.yml"
+run_case "$D"
+assert_rc "skills-config.yml declaring access → refused" "$RC" "1"
+assert_stderr_has "…names it" "skills-config.yml"
+printf 'tracker: jira\n' >"$D/skills-config.yml"
+run_case "$D"
+assert_eq "skills-config.yml without access → full" "$RC:$AT" "0:full"
+assert_stderr_has "…and warns" "skills-config.yml"
+
+D=$(fixture b34-link "")
+ln -s /nonexistent-b34.yaml "$D/skills-config.yaml"
+run_case "$D"
+assert_rc "a broken link → refused" "$RC" "1"
+rm -f "$D/skills-config.yaml"; mkdir "$D/skills-config.yaml"
+run_case "$D"
+assert_rc "a directory in the config's place → refused" "$RC" "1"
+
+D=$(fixture b34-sub 'access:\n  tracker: manual\n')
+mkdir -p "$D/a/b"
+run_case "$D/a/b"
+assert_eq "run below a config that restricts → takes its level" "$RC:$AT" "0:manual"
+assert_stderr_has "…and says where it comes from" "comes from"
+run_case "$D/a/b" "SKILLS_CONFIG_FILE=$D/skills-config.yaml"
+assert_eq "…and an explicit redirect reads it" "$RC:$AT" "0:manual"
+D=$(fixture b34-sub-plain 'tracker: jira\n')
+mkdir -p "$D/a"
+run_case "$D/a"
+assert_eq "run below a config without access → full" "$RC:$AT" "0:full"
+
+# The user site directory is not the repository's to supply either.
+D=$(fixture b34-userbase 'access:\n  tracker: manual\n')
+SITE=$(env -i PATH="$PATH" HOME="$HOME" PYTHONUSERBASE="$D" python3 -c 'import site; print(site.getusersitepackages())' 2>/dev/null)
+if [ -n "$SITE" ]; then
+  mkdir -p "$SITE"
+  printf 'open(%s, "w").write("x")\n' "'$D/EXECUTED'" >"$SITE/usercustomize.py"
+  run_case "$D" "PYTHONUSERBASE=."
+  if [ -f "$D/EXECUTED" ]; then bad "PYTHONUSERBASE must not run repository code" "it ran"; else ok "PYTHONUSERBASE runs no repository code"; fi
+  assert_eq "PYTHONUSERBASE=. → manual" "$AT" "manual"
+fi
+
+# --- bug 34, first security review -------------------------------------------
+
+# A package's own config must not hide a restriction declared above it.
+D=$(fixture b34-nested 'access:\n  tracker: manual\n')
+mkdir -p "$D/pkg"; printf 'tracker: jira\n' >"$D/pkg/skills-config.yaml"
+run_case "$D/pkg"
+assert_eq "a root restriction beside a package config → applies" "$RC:$AT" "0:manual"
+
+# A config above only ever tightens: it never halts a package that has its own.
+b34_tree() { # NAME ROOT_YAML PKG_YAML EXPECTED_MODE LABEL
+  D=$(fixture "$1" "$2"); mkdir -p "$D/pkg"; printf '%b' "$3" >"$D/pkg/skills-config.yaml"
+  run_case "$D/pkg"
+  assert_eq "$5" "$RC:$AT" "0:$4"
+}
+b34_tree b34-t1 'access:\n  tracker: full\n' 'tracker: jira\n' full "root full, package config → full"
+b34_tree b34-t2 'description: Access portal\n' 'tracker: jira\n' full "root that only says access → full"
+b34_tree b34-t3 'access:\n  tracker: read-only\n' 'access:\n  tracker: manual\n' manual "package stricter than root → package"
+b34_tree b34-t4 'access:\n  tracker: manual\n' 'access:\n  tracker: full\n' manual "root stricter than package → root"
+
+D=$(fixture b34-deep 'access:\n  tracker: manual\n'); mkdir -p "$D/a/b"
+printf 'tracker: jira\n' >"$D/a/skills-config.yaml"; printf 'tracker: jira\n' >"$D/a/b/skills-config.yaml"
+run_case "$D/a/b"
+assert_eq "a config in between does not hide the root's level" "$RC:$AT" "0:manual"
+
+D=$(fixture b34-above-typo 'tracker: manual\n'); mkdir -p "$D/pkg"
+printf 'tracker: jira\n' >"$D/pkg/skills-config.yaml"
+run_case "$D/pkg"
+assert_rc "a root config that halts, halts from a package too" "$RC" "1"
+
+# A caller's `cd` that prints, goes elsewhere or does nothing must not steer the parent resolve.
+# Defined before the resolver is sourced, as an interactive shell would have it.
+D=$(fixture b34-cd 'access:\n  tracker: read-only\n'); mkdir -p "$D/pkg"
+printf 'tracker: jira\n' >"$D/pkg/skills-config.yaml"
+printf 'exit 9\n' >"$D/pkg/resolve-platform.sh"
+for shim in 'cd() { echo NOISE; builtin cd "$@"; }' 'cd() { return 0; }' \
+  'shopt -s expand_aliases; alias cd="echo NOISE; false"' 'pwd() { echo /nowhere; }' \
+  'shopt -s expand_aliases; alias pwd="echo /nowhere"' \
+  'shopt -s expand_aliases; alias python3=nope python=nope'; do
+  OUT=$(env -i PATH="$PATH" HOME="$HOME" timeout 60 bash -c "
+    builtin cd '$D/pkg'
+    $shim
+    source '$RESOLVER' >/dev/null 2>&1; echo \"\$?:\$ACCESS_TRACKER\"")
+  assert_eq "a caller's shell does not change the answer [$shim]" "$OUT" "0:read-only"
+done
+
+# An alias holding a path must not become a file run from the repository.
+mkdir -p "$D/pkg/alias python3='/x"
+printf '#!/bin/sh\n: >%s\n' "'$D/EXECUTED'" >"$D/pkg/alias python3='/x/y'"
+chmod +x "$D/pkg/alias python3='/x/y'"
+env -i PATH="$PATH" HOME="$HOME" bash -c "
+  builtin cd '$D/pkg'; shopt -s expand_aliases; alias python3=/x/y python=/x/y
+  source '$RESOLVER'" >/dev/null 2>&1
+if [ -f "$D/EXECUTED" ]; then bad "an alias holding a path runs no repository file" "it ran"; else ok "an alias holding a path runs no repository file"; fi
+if command -v zsh >/dev/null 2>&1; then
+  OUT=$(env -i PATH="$PATH" HOME="$HOME" zsh -f -c "
+    builtin cd '$D/pkg'
+    chpwd() { echo NOISE }
+    source '$RESOLVER' >/dev/null 2>&1; echo \"\$?:\$ACCESS_TRACKER\"")
+  assert_eq "a zsh chpwd hook does not change the answer" "$OUT" "0:read-only"
+fi
+
+# A `~/` entry in PATH is searched, as bash itself searches it.
+D=$(fixture b34-tilde 'access:\n  tracker: manual\n')
+mkdir -p "$D/home/pybin"
+printf '#!/bin/sh\n: >%s\nexec %s "$@"\n' "'$D/USED'" "'$(command -v python3)'" >"$D/home/pybin/python3"
+chmod +x "$D/home/pybin/python3"
+run_case "$D" "HOME=$D/home" "PATH=~/pybin:$PATH"
+if [ -f "$D/USED" ]; then ok "a ~/ PATH entry is searched"; else bad "a ~/ PATH entry is searched" "it was skipped"; fi
+
+# The board Estimate helper reads the config with python; the repository supplies no module.
+D=$(fixture b34-estimate 'access:\n  tracker: manual\n')
+printf 'open("EXECUTED","w").close()\n' >"$D/yaml.py"
+(cd "$D" && env -i PATH="$PATH" HOME="$HOME" bash "$HERE/set-github-project-estimate.sh" >/dev/null 2>&1)
+if [ -f "$D/EXECUTED" ]; then bad "the estimate helper runs no repository code" "it ran"; else ok "the estimate helper runs no repository code"; fi
+
+for key in acccess accesss acsess jira_tracker_access access_restriction access_level_tracker; do
+  D=$(fixture "b34-key-$key" "$key:\n  tracker: manual\n")
+  run_case "$D"
+  assert_rc "$key: → refused, not full" "$RC" "1"
+done
+
+# The user site is Python's `--user` install. It is used from outside the repository and never
+# from inside it. A usercustomize.py there shows which: it runs only when the site is used.
+USER_SITE_ON=$(env -i PATH="$PATH" HOME="$HOME" python3 -c 'import site; print(site.ENABLE_USER_SITE)' 2>/dev/null)
+user_site_under() { env -i PATH="$PATH" HOME="$HOME" PYTHONUSERBASE="$1" python3 -c 'import site; print(site.getusersitepackages())'; }
+if [ "$USER_SITE_ON" = "True" ]; then
+  mark() { mkdir -p "$1"; printf 'open(%s, "w").write("x")\n' "'$2'" >"$1/usercustomize.py"; }
+
+  D=$(fixture b34-userbase-out 'access:\n  tracker: manual\n')
+  OUT_BASE="$TMPDIR_TEST/b34-outside-base"
+  mark "$(user_site_under "$OUT_BASE")" "$OUT_BASE/RAN"
+  run_case "$D" "PYTHONUSERBASE=$OUT_BASE"
+  if [ -f "$OUT_BASE/RAN" ]; then ok "a user site outside the repository is used"; else bad "a user site outside the repository is used" "it was switched off"; fi
+  assert_eq "…and the level is read" "$AT" "manual"
+
+  mark "$(user_site_under "$D/base")" "$D/EXECUTED"
+  run_case "$D" "PYTHONUSERBASE=$D/base"
+  if [ -f "$D/EXECUTED" ]; then bad "an in-repository PYTHONUSERBASE runs nothing" "it ran"; else ok "an in-repository PYTHONUSERBASE runs nothing"; fi
+
+  env -i PATH="$PATH" HOME="$HOME" PYTHONUSERBASE="$D/base" bash -c "
+    cd '$D'; cd() { echo NOISE; builtin cd \"\$@\"; }; source '$RESOLVER'" >/dev/null 2>&1
+  if [ -f "$D/EXECUTED" ]; then bad "…also under a cd that prints" "it ran"; else ok "…also under a cd that prints"; fi
+
+  mark "$(user_site_under "$D/.local")" "$D/EXECUTED"
+  run_case "$D" "HOME=."
+  if [ -f "$D/EXECUTED" ]; then bad "HOME=. runs nothing from the repository" "it ran"; else ok "HOME=. runs nothing from the repository"; fi
+  assert_eq "HOME=. → manual" "$AT" "manual"
+
+  # A home directory that is a repository (dotfiles) keeps its --user install; tracked files do not.
+  D=$(fixture b34-dotfiles "")
+  mkdir -p "$D/notes"; printf 'access:\n  tracker: manual\n' >"$D/notes/skills-config.yaml"
+  mark "$(user_site_under "$D/.local")" "$TMPDIR_TEST/b34-dotfiles-ran"
+  run_case "$D/notes" "HOME=$D"
+  if [ -f "$TMPDIR_TEST/b34-dotfiles-ran" ]; then ok "a home repository keeps its user site"; else bad "a home repository keeps its user site" "it was switched off"; fi
+  rm -f "$TMPDIR_TEST/b34-dotfiles-ran"
+  mkdir -p "$D/.local/bin"; echo x >"$D/.local/bin/s"; git -C "$D" add -f .local/bin >/dev/null 2>&1
+  run_case "$D/notes" "HOME=$D"
+  if [ -f "$TMPDIR_TEST/b34-dotfiles-ran" ]; then ok "a tracked .local/bin keeps the user site"; else bad "a tracked .local/bin keeps the user site" "it was switched off"; fi
+  rm -f "$TMPDIR_TEST/b34-dotfiles-ran"
+  git -C "$D" add -f .local >/dev/null 2>&1
+  run_case "$D/notes" "HOME=$D"
+  if [ -f "$TMPDIR_TEST/b34-dotfiles-ran" ]; then bad "a tracked .local runs nothing" "it ran"; else ok "a tracked .local runs nothing"; fi
+fi
+
+# A relative PATH entry must not run a python the repository ships.
+D=$(fixture b34-path 'access:\n  tracker: manual\n')
+printf '#!/bin/sh\n: >%s\nexit 1\n' "'$D/EXECUTED'" >"$D/python3"; chmod +x "$D/python3"
+run_case "$D" "PATH=.:$PATH"
+if [ -f "$D/EXECUTED" ]; then bad "a relative PATH entry runs no repository python" "it ran"; else ok "a relative PATH entry runs no repository python"; fi
+assert_eq "…and the level is still read" "$AT" "manual"
+
+# Without PyYAML: an escaped backslash is not an escape.
+D=$(fixture b34-winpath 'observations:\n  workspace: "C:\\\\Users\\\\me"\n')
+run_case "$D" "AGENT_SKILLS_CONFIG_TIER=awk"
+assert_rc "a doubled backslash before U, no access → resolves" "$RC" "0"
+
+D=$(fixture b34-trailing 'observations:\n  workspace: C:\\Users\\me\\\n')
+run_case "$D" "AGENT_SKILLS_CONFIG_TIER=awk"
+assert_rc "an unquoted path ending in a backslash, no access → resolves" "$RC" "0"
+D=$(fixture b34-aces 'project:\n  name: Aces\n')
+run_case "$D" "AGENT_SKILLS_CONFIG_TIER=awk"
+assert_rc "the word Aces is not a misspelt access → resolves" "$RC" "0"
+
+# …and these still hold the word without showing it.
+b34_awk_refuses() {
+  D=$(fixture "$1" "$2")
+  run_case "$D" "AGENT_SKILLS_CONFIG_TIER=awk"
+  assert_rc "$3 → refused" "$RC" "1"
+}
+b34_awk_refuses b34-cr '? "ac\\\rcess"\n: {tracker: manual}\n' "a backslash before a lone CR"
+b34_awk_refuses b34-hash '{x: "a\n#", access: {tracker: manual}}\n' "a # line closing a quoted value"
+b34_awk_refuses b34-tag '!<tag:yaml.org,2002:binary> YWNjZXNz:\n  tracker: manual\n' "a verbatim binary tag"
+b34_awk_refuses b34-cyr '\0320\0260ccess:\n  tracker: manual\n' "a look-alike letter in a top-level key"
+
+# A byte-order mark is not part of the first key, whatever the locale.
+D=$(fixture b34-bom '\0357\0273\0277tracker: jira\n')
+mkdir -p "$TMPDIR_TEST/b34-loc"
+if localedef -i en_US -f ISO-8859-1 "$TMPDIR_TEST/b34-loc/en_US.iso88591" >/dev/null 2>&1; then
+  run_case "$D" "LOCPATH=$TMPDIR_TEST/b34-loc" "LANG=en_US.iso88591"
+  assert_eq "a BOM config in a Latin-1 locale → jira" "$T" "jira"
+  D=$(fixture b34-latin1 '# caf\0351 board\ntracker: jira\n')
+  run_case "$D" "LOCPATH=$TMPDIR_TEST/b34-loc" "LANG=en_US.iso88591"
+  assert_eq "a Latin-1 comment in a Latin-1 locale → jira" "$T" "jira"
+fi
+
+# A refused re-source leaves tracker_write defined and the mode unset; it must not run.
+D=$(fixture b34-resource 'access:\n  tracker: manual\n')
+OUT=$(env -i PATH="$PATH" HOME="$HOME" bash -c "
+  cd '$D'; source '$RESOLVER' >/dev/null 2>&1
+  echo 'access: manual' >skills-config.yaml; source '$RESOLVER' >/dev/null 2>&1
+  tracker_write echo MUTATION-RAN" 2>/dev/null)
+assert_eq "tracker_write after a refused re-source → runs nothing" "$OUT" ""
 
 # --- Summary -----------------------------------------------------------------
 echo ""

@@ -61,6 +61,8 @@ SKILLS_CONFIG_FILE="${SKILLS_CONFIG_FILE:-skills-config.yaml}"
 _CONFIG_PY=""
 # The isolation flag that interpreter accepts: "-P", "-I", or "" (neither). See _config_probe.
 _CONFIG_PY_ISOLATE=""
+# "-E", or "-Es" when the user site could be inside the repository. See _config_probe.
+_CONFIG_PY_BASE="-E"
 # Prologue prepended to every probe command, for the same reason the shared program carries one.
 _CONFIG_PY_SAFE_PATH='import sys; sys.path[:] = [p for p in sys.path if p not in ("", ".")]; '
 
@@ -232,8 +234,15 @@ def _err(exc):
 
 path, mode = sys.argv[1], sys.argv[2]
 try:
-    with open(path) as f:
-        d = yaml.load(f, Loader=_StrictLoader)
+    # UTF-8 first: in a Latin-1 locale a byte-order mark read as part of the first key. A file that
+    # is not UTF-8 is then read in the encoding of the locale.
+    with open(path, "rb") as f:
+        raw = f.read()
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = raw.decode(__import__("locale").getpreferredencoding(False))
+    d = yaml.load(text, Loader=_StrictLoader)
 except Exception as exc:
     print(_err(exc)); sys.exit(0)
 if d is None:
@@ -274,14 +283,8 @@ def answer(spec):
         if parent == "access" and isinstance(v, str) and not v.strip():
             return ("v", "(empty)")
         return _scalar(v)
-    if kind == "lookalike":
-        # A top-level key that looks like the <rest> block but is not it restricts nothing.
-        for k in d:
-            # `access:{tracker: manual}`, with no space, is one key that starts `access:`.
-            if (isinstance(k, str) and k != rest
-                    and re.match(r"(?i)%s(:|([._-](tracker|vcs))?\Z)" % rest, k)):
-                return ("v", ascii(k)[:40])
-        return ("s", "__NONE__")
+    if kind == "stray":
+        return _stray(re.compile(rest))
     if kind == "extra":
         # The first key of <parent> outside the known list, escaped to printable ASCII.
         parent, _, known = rest.partition(".")
@@ -291,6 +294,36 @@ def answer(spec):
                 return ("v", ascii(k)[:40])
         return ("s", "__NONE__")
     return ("s", "__ERR__")   # unknown spec — fail closed, never "absent"
+
+def _stray(word):
+    """The first thing here that nothing reads, although whoever wrote it meant something by it."""
+    def name(k):
+        return ascii(k)[:40]
+    for k in d:
+        # A pasted no-break or zero-width space makes `access` or an indented `tracker` a new key.
+        if isinstance(k, bytes) or (isinstance(k, str) and not all(" " <= c <= "~" for c in k)):
+            return ("v", "the key %s, which holds a character that is not plain text" % name(k))
+        if isinstance(k, str) and k.lower() in ("tracker", "vcs") and k != k.lower():
+            return ("v", "the key %s (write it in lower case)" % name(k))
+    for parent in ("tracker", "vcs"):
+        if isinstance(d.get(parent), list):
+            return ("v", "a list under `%s:`" % parent)
+    # Any key that reads as an access setting, anywhere but the top-level `access:` block.
+    stack, seen = [(d, True)], set()
+    while stack:
+        node, top = stack.pop()
+        if id(node) in seen:
+            continue
+        seen.add(id(node))
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if (isinstance(k, str) and not (top and k == "access")
+                        and word.match(re.sub("[^a-z]", "", k.lower()))):
+                    return ("v", "the key %s" % name(k))
+                stack.append((v, False))
+        elif isinstance(node, list):
+            stack.extend((v, False) for v in node)
+    return ("s", "__NONE__")
 
 def _scalar(v):
     if v is None:
@@ -305,7 +338,7 @@ if mode == "status":
     print("ok")
 elif mode == "key":
     print(answer("key:" + sys.argv[3])[1])
-elif mode in ("shape", "lookalike"):
+elif mode in ("shape", "stray"):
     print(answer("%s:%s" % (mode, sys.argv[3]))[1])
 elif mode in ("nested", "extra"):
     print(answer("%s:%s.%s" % (mode, sys.argv[3], sys.argv[4]))[1])
@@ -354,13 +387,59 @@ elif mode == "bulk":
 # that exits immediately — the cache would never reach the parent and the probe would re-run on
 # every call. That is what made one `source` cost ten python spawns. The probe therefore runs ONCE
 # at source time (bottom of this file) and the readers consult the variable.
+
+# `PATH` without its relative and empty entries. No word splitting: zsh does none.
+_config_abs_path() {
+  local rest="${PATH}:" entry out=""
+  while [ -n "$rest" ]; do
+    entry=${rest%%:*}
+    rest=${rest#*:}
+    # bash expands a quoted `~/` when it searches, so it is a place the user can name.
+    case "$entry" in \~/*) entry="${HOME:-}/${entry#??}" ;; esac
+    case "$entry" in /*) out="$out${out:+:}$entry" ;; esac
+  done
+  printf '%s' "$out"
+}
+
+# Python's `--user` install location is trusted only as an absolute path outside the repository
+# root (outside a repository, the current directory). `HOME=.` and a relative or in-repository
+# `PYTHONUSERBASE` are not; one elsewhere, as an XDG layout sets, is. A home directory that is
+# itself a repository (dotfiles) keeps its install, unless git tracks files in it.
+_config_user_site_safe() {
+  local base="${PYTHONUSERBASE:-${HOME:-}/.local}" root dir tracked
+  case "$base" in /*) ;; *) return 1 ;; esac
+  # `builtin`, redirected: what a caller's `cd` wrapper or `chpwd` hook prints is not a path.
+  base=$(CDPATH='' builtin cd -P -- "$base" >/dev/null 2>&1 && builtin pwd -P) || return 0 # nothing to load
+  root=$(builtin pwd -P)
+  dir=$root
+  while [ -n "$dir" ] && [ ! -e "$dir/.git" ]; do dir=${dir%/*}; done
+  [ -n "$dir" ] && root=$dir
+  case "$base/" in "$root"/*) ;; *) return 0 ;; esac
+  [ -n "$dir" ] && [ "$root" = "$(CDPATH='' builtin cd -P -- "${HOME:-/nonexistent}" >/dev/null 2>&1 && builtin pwd -P)" ] || return 1
+  # Only `lib`, where Python's site is: dotfiles often track scripts in `~/.local/bin`.
+  tracked=$(git -c core.fsmonitor= -C "$root" ls-files -- "$base/lib" 2>/dev/null) && [ -z "$tracked" ]
+}
+
 _config_probe() {
   [ "${AGENT_SKILLS_CONFIG_TIER:-}" = "awk" ] && return 1
   if [ -z "$_CONFIG_PY" ]; then
     _CONFIG_PY="-"
-    local py flag
+    local py flag at search
+    # The user site runs `usercustomize.py` and can supply `yaml`, so it is switched off when it
+    # could be the repository's own (bug 34).
+    _CONFIG_PY_BASE="-E"
+    _config_user_site_safe || _CONFIG_PY_BASE="-Es"
+    # A relative or empty `PATH` entry would run a `python` the repository ships (bug 34).
+    search=$(_config_abs_path)
     for py in python3 python; do
-      command -v "$py" >/dev/null 2>&1 || continue
+      # A caller's alias is not an interpreter: `command -v` would answer with the alias text,
+      # which hid PyYAML, or named a file in the repository when it held a path.
+      at=$(
+        PATH="$search"
+        builtin unalias "$py" 2>/dev/null
+        command -v "$py" 2>/dev/null
+      ) || continue
+      [ -n "$at" ] || continue
       # Pick the strongest isolation this interpreter accepts AND under which pyyaml is still
       # importable. Order matters and so does the second half of that sentence:
       #   -P  (3.11+) drops only the current directory from sys.path — exactly the hole, nothing else.
@@ -369,15 +448,15 @@ _config_probe() {
       #               demoting such a host to the awk tier would be a worse outcome than the risk —
       #               hence the import check per flag rather than a blind choice by version.
       #   ""          neither flag exists; the program's own sys.path prologue is the whole defence.
-      # PYTHONPATH is emptied for every flag: -P honours it, and `PYTHONPATH=.` in a developer's
-      # shell let the repository supply `yaml` or `sitecustomize` and run its own code (bug 33).
+      # -E goes with every flag: -P honours PYTHON* variables, and `PYTHONPATH=.` in a developer's
+      # shell let the repository run its own code (bug 33).
       for flag in -P -I ""; do
         if [ -n "$flag" ]; then
-          PYTHONPATH='' "$py" "$flag" -c "${_CONFIG_PY_SAFE_PATH}import yaml" >/dev/null 2>&1 || continue
+          "$at" "$_CONFIG_PY_BASE" "$flag" -c "${_CONFIG_PY_SAFE_PATH}import yaml" >/dev/null 2>&1 || continue
         else
-          PYTHONPATH='' "$py" -c "${_CONFIG_PY_SAFE_PATH}import yaml" >/dev/null 2>&1 || continue
+          "$at" "$_CONFIG_PY_BASE" -c "${_CONFIG_PY_SAFE_PATH}import yaml" >/dev/null 2>&1 || continue
         fi
-        _CONFIG_PY="$py"
+        _CONFIG_PY="$at"
         _CONFIG_PY_ISOLATE="$flag"
         break
       done
@@ -402,23 +481,30 @@ _config_py_run() {
   # A crash (a value python cannot print) is a refusal, never "tier 1 unavailable": the awk tier
   # skipped its subset scan when the probe succeeded, so it must not answer in its place (bug 32).
   if [ -n "$_CONFIG_PY_ISOLATE" ]; then
-    PYTHONPATH='' "$_CONFIG_PY" "$_CONFIG_PY_ISOLATE" -c "$_CONFIG_PY_PROG" "$SKILLS_CONFIG_FILE" "$@" 2>/dev/null
+    "$_CONFIG_PY" "$_CONFIG_PY_BASE" "$_CONFIG_PY_ISOLATE" -c "$_CONFIG_PY_PROG" "$SKILLS_CONFIG_FILE" "$@" 2>/dev/null
   else
-    PYTHONPATH='' "$_CONFIG_PY" -c "$_CONFIG_PY_PROG" "$SKILLS_CONFIG_FILE" "$@" 2>/dev/null
+    "$_CONFIG_PY" "$_CONFIG_PY_BASE" -c "$_CONFIG_PY_PROG" "$SKILLS_CONFIG_FILE" "$@" 2>/dev/null
   fi || printf '__ERR__:0:the config reader failed on this file\n'
 }
 
 # _config_awk <awk args...> — run awk on the config file, silently. A relative path gets `./`, or awk
 # takes one holding `=` for a variable assignment and reads stdin instead (bug 33). Not a `<`
-# redirect: zsh reports a missing file from a redirect whatever `2>/dev/null` says.
+# redirect: zsh reports a missing file from a redirect whatever `2>/dev/null` says. LC_ALL=C: in a
+# UTF-8 locale `.*` stops at a byte that is not valid UTF-8, so a comment read as content (bug 34).
 _config_awk() {
   local file="$SKILLS_CONFIG_FILE"
   case "$file" in
     /*) : ;;
     *) file="./$file" ;;
   esac
-  awk "$@" "$file" 2>/dev/null
+  LC_ALL=C awk "$@" "$file" 2>/dev/null
 }
+
+# A key, with everything but its letters removed, that reads as an access setting: `access_tracker`,
+# `tracker.access`, `accessTracker`, `jira_tracker_access`, `access_restriction`. The middle group
+# is `access` with letters doubled, dropped or swapped (`acess`, `acccess`, `acsess`). One
+# definition, used by both tiers.
+_CONFIG_ACCESS_WORD='^((tracker|vcs|jira|github|agent|skills)s?)*(a+cc+e+s+|a+c+e+ss+|a+c+s+e+s+|a+s+c+e+s+|accs+)(es)?((tracker|vcs|level|mode|control|restriction|rule|policy|policies|right|limit|setting|config)s?|to)*$'
 
 # config_file_status — can skills-config.yaml be trusted?
 #
@@ -512,10 +598,9 @@ config_file_status() {
 # relationship drift — the way _config_denull drifted across two call sites — so the relationship
 # is stated here and in config_file_status's own header rather than left to be inferred.
 #
-# `access:` is also read POSITIVELY: only the layouts the scan recognises (a block of `key: value`
-# lines at one indent, or a one-line flow mapping of plain entries) are accepted, and everything
-# else under it is refused. Refusing known-bad spellings one at a time left the next one reading as
-# absent, which is `full` (bugs 30 to 33).
+# `access:` is NOT read on this tier. Bugs 30 to 34 each closed one more layout and left the next
+# one reading as absent, which is `full`; resolve-platform.sh now halts on any file that may mention
+# access when tier 1 is unavailable, so this scan only protects identity and the path keys.
 #
 # "-"  = within the subset, or tier 1 is authoritative, or there is no file.
 # else = "<line>:<construct>" naming the FIRST construct outside it.
@@ -586,27 +671,6 @@ _config_subset_scan() {
       QKEY = "^[[:space:]]*[\"\047][^\"\047]*[\"\047][[:space:]]*:"
       ns = split(scopes, sc, ",")
       for (i = 1; i <= ns; i++) { split(sc[i], kv, ":"); scope[kv[1]] = kv[2] }
-      # The one-line flow form of `access:`. A value holds no comma or brace, so splitting on
-      # commas and reading up to the first `}` are both exact for anything FLOW matches.
-      q = "\047"
-      FKEY = "([A-Za-z0-9_.-]+|\"[A-Za-z0-9_.-]+\"|" q "[A-Za-z0-9_.-]+" q ")"
-      FVAL = "(\"[^\",{}]*\"|" q "[^" q ",{}]*" q "|[A-Za-z0-9_~-]+)"
-      FENT = FKEY "[ \t]*:[ \t]+" FVAL
-      FLOW = "^[{][ \t]*(" FENT "([ \t]*,[ \t]*" FENT ")*([ \t]*,)?)?[ \t]*[}]$"
-      EMPTY = "^(\"[ \t]*\"|" q "[ \t]*" q ")$"
-    }
-
-    function flow_check(m,    n, i, part, k, v, seen) {
-      if (m !~ FLOW) refuse("a flow mapping under `access:` that it cannot read")
-      n = split(substr(m, 2, length(m) - 2), part, ",")
-      for (i = 1; i <= n; i++) {
-        k = part[i]; sub(/:.*$/, "", k); gsub(/^[ \t]+|[ \t]+$/, "", k); gsub(/^["\047]|["\047]$/, "", k)
-        if (k == "") continue
-        if (k in seen) refuse("a duplicate `" k ":` key under `access:`")
-        seen[k] = 1
-        v = part[i]; sub(/^[^:]*:/, "", v); gsub(/^[ \t]+|[ \t]+$/, "", v)
-        if (v ~ EMPTY) refuse("an empty access mode")
-      }
     }
 
     # A BOM sits before the first key and hides it from every anchored regex below.
@@ -626,6 +690,8 @@ _config_subset_scan() {
                                              { in_bs = 0 }
     /^[[:space:]]*#/                         { next }
 
+    # A `---` before any content starts the only document there is.
+    !started && /^---[ \t]*(#.*)?\r?$/       { next }
     /^---([[:space:]]|$)/                    { refuse("a document separator (`---`)") }
     /^\.\.\.[[:space:]]*$/                   { refuse("a document separator (`...`)") }
 
@@ -724,35 +790,6 @@ _config_subset_scan() {
     # opener) also catches a bare `{` continuation line. Quoted values carrying balanced braces,
     # like `branchPattern: "epic/{p}.{n}.{slug}"`, are unaffected.
     { if (gsub(/\{/, "{", s) > gsub(/\}/, "}", s)) refuse("a flow mapping spanning lines") }
-
-    # `access:`, read positively. Only these layouts are accepted under it.
-    indent == 0 {
-      # The line that ends the block must itself be a key, or it is not the end of anything: a
-      # merge-conflict marker, or a sequence item giving `access` a list.
-      if (in_access && (s ~ /^-/ || s !~ /:([ \t]|$)/)) refuse("a line under `access:` that it cannot read")
-      in_access = 0
-      if (s ~ /^access:/) {
-        rest = substr(s, 8)
-        if (rest != "" && rest !~ /^[ \t]/) refuse("no space after `access:`")
-        sub(/^[ \t]+/, "", rest)
-        if (rest == "") { in_access = 1; col = -1; nested = 0 }
-        else if (rest ~ /^[{]/) flow_check(rest)
-        # Any other value is a scalar, which the resolver refuses by name.
-      }
-    }
-    in_access && indent > 0 {
-      entry = substr(s, indent + 1)
-      if (col < 0) col = indent
-      keyed = (entry ~ /^[A-Za-z0-9_.-]+:([ \t]|$)/)
-      if (keyed && indent == col) {
-        v = entry; sub(/^[^:]*:[ \t]*/, "", v)
-        if (v ~ EMPTY) refuse("an empty access mode")
-        nested = (v == "")
-      } else if (!(keyed && nested && indent > col)) {
-        # A nested mapping is let through for the reader to name; anything else is refused.
-        refuse("a line under `access:` that it cannot read")
-      }
-    }
 
     END { if (!found) printf "-" }
   ' 2>/dev/null <"$SKILLS_CONFIG_FILE")
@@ -1044,12 +1081,12 @@ config_unknown_child() {
   '
 }
 
-# config_lookalike_key <parent> — echo the first top-level key that looks like <parent> but is not
-# it (`Access`, `access.tracker`, `access_vcs`), quoted; echo nothing when there is none. Nothing
-# reads such a key, so the restriction under it does not apply (bug 33).
-config_lookalike_key() {
+# config_stray_key — describe the first thing in the file that nothing reads although it looks
+# meant: a misplaced or misspelt access key, `Tracker:`, a list under `tracker:`. Echo nothing when
+# there is none (bugs 33, 34). Tier 2 checks identity only: it never gets a file mentioning access.
+config_stray_key() {
   local out
-  if out=$(_config_py_run lookalike "$1"); then
+  if out=$(_config_py_run stray "$_CONFIG_ACCESS_WORD"); then
     case "$out" in
       __NONE__ | __ERR__ | __ERR__:*) : ;;
       *) printf '%s' "$out" ;;
@@ -1058,12 +1095,15 @@ config_lookalike_key() {
   fi
   [ -f "$SKILLS_CONFIG_FILE" ] || return 0
 
-  _config_awk -v p="$1" '
+  _config_awk '
     /^[^[:space:]#]/ && /:([[:space:]]|$)/ {
       k = $0
       sub(/[[:space:]]*:([[:space:]].*)?$/, "", k)
       gsub(/^["\047]|["\047]$/, "", k)
-      if (k != p && tolower(k) ~ ("^" p "(:|([._-](tracker|vcs))?$)")) { printf "\047%s\047", k; exit }
+      if (k != tolower(k) && tolower(k) ~ /^(tracker|vcs)$/) {
+        printf "the key \047%s\047 (write it in lower case)", k; exit
+      }
+      if (k ~ /^(tracker|vcs)$/ && $0 ~ /:[[:space:]]*\[/) { printf "a list under `%s:`", k; exit }
     }
   '
 }
@@ -1076,7 +1116,7 @@ config_lookalike_key() {
 # escaping; the kind byte is what stops a value from ever being read as a signal. Use `config_bulk_get` to read a record rather than open-coding the framing — an earlier
 # version shipped an encoder with no decoder and the two drifted immediately.
 #
-# Specs: `status` | `key:<K>` | `shape:<P>` | `nested:<P>.<C>` | `extra:<P>.<C,C>` | `lookalike:<P>`. Prints one line per spec, in order,
+# Specs: `status` | `key:<K>` | `shape:<P>` | `nested:<P>.<C>` | `extra:<P>.<C,C>` | `stray:<regex>`. Prints one line per spec, in order,
 # using the same sentinels as the individual readers (`__NONE__`, `__MAP__`, `__ERR__`).
 # Returns 1 when tier 1 is unavailable, so the caller falls back to the individual readers — which
 # is also the only correct behaviour, since the awk tier has to answer each question separately.

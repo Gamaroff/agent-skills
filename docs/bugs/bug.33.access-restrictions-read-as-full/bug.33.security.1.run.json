@@ -1,0 +1,416 @@
+{
+  "version": 1,
+  "controls": [
+    {
+      "sink": "payload-key",
+      "entry": "shell-argv:probe-access.sh",
+      "name": "access.tracker pyyaml-6.0.3",
+      "call_site": "shared/resources/resolve-platform.sh:568",
+      "verdict": "present-but-inert",
+      "reason": "a-hostile-case-passed-a-control-that-rejects-others",
+      "executed": 80,
+      "passed": 54,
+      "reproduced": 26,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "tracker",
+        "6.0.3",
+        "head",
+        "{input}"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "/tmp/claude-1000/s/998892362637/scratchpad/sec33b/cases/tracker.json",
+        "sha256": "9db49fb457a5c6842930dc95c2750cd19f7d93dc6627fd2e17566f6534ccd610",
+        "count": 40
+      },
+      "reason_detail": null,
+      "ran_at": "2027-01-01T09:08:06.258Z"
+    },
+    {
+      "sink": "payload-key",
+      "entry": "shell-argv:probe-access.sh",
+      "name": "access.tracker pyyaml-6.0.4",
+      "call_site": "shared/resources/resolve-platform.sh:568",
+      "verdict": "present-but-inert",
+      "reason": "a-hostile-case-passed-a-control-that-rejects-others",
+      "executed": 80,
+      "passed": 54,
+      "reproduced": 26,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "tracker",
+        "6.0.4",
+        "head",
+        "{input}"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "/tmp/claude-1000/s/998892362637/scratchpad/sec33b/cases/tracker.json",
+        "sha256": "9db49fb457a5c6842930dc95c2750cd19f7d93dc6627fd2e17566f6534ccd610",
+        "count": 40
+      },
+      "reason_detail": null,
+      "ran_at": "2027-01-01T09:08:45.179Z"
+    },
+    {
+      "sink": "payload-key",
+      "entry": "shell-argv:probe-access.sh",
+      "name": "access.vcs pyyaml-6.0.3",
+      "call_site": "shared/resources/resolve-platform.sh:569",
+      "verdict": "present-but-inert",
+      "reason": "a-hostile-case-passed-a-control-that-rejects-others",
+      "executed": 18,
+      "passed": 14,
+      "reproduced": 4,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "vcs",
+        "6.0.3",
+        "head",
+        "{input}"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "/tmp/claude-1000/s/998892362637/scratchpad/sec33b/cases/vcs.json",
+        "sha256": "c8f7b23b054b9ab6888076dbab02473a1f7ec8b57d23f327bfc12e3bb57d457d",
+        "count": 9
+      },
+      "reason_detail": null,
+      "ran_at": "2027-01-01T09:09:38.905Z"
+    },
+    {
+      "sink": "payload-key",
+      "entry": "shell-argv:probe-access.sh",
+      "name": "access.tracker pyyaml-6.0.5",
+      "call_site": "shared/resources/resolve-platform.sh:568",
+      "verdict": "present-but-inert",
+      "reason": "a-hostile-case-passed-a-control-that-rejects-others",
+      "executed": 80,
+      "passed": 54,
+      "reproduced": 26,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "tracker",
+        "6.0.5",
+        "head",
+        "{input}"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "/tmp/claude-1000/s/998892362637/scratchpad/sec33b/cases/tracker.json",
+        "sha256": "9db49fb457a5c6842930dc95c2750cd19f7d93dc6627fd2e17566f6534ccd610",
+        "count": 40
+      },
+      "reason_detail": null,
+      "ran_at": "2027-01-01T09:09:25.356Z"
+    },
+    {
+      "sink": "payload-key",
+      "entry": "shell-argv:probe-access.sh",
+      "name": "access.vcs pyyaml-6.0.4",
+      "call_site": "shared/resources/resolve-platform.sh:569",
+      "verdict": "present-but-inert",
+      "reason": "a-hostile-case-passed-a-control-that-rejects-others",
+      "executed": 18,
+      "passed": 14,
+      "reproduced": 4,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "vcs",
+        "6.0.4",
+        "head",
+        "{input}"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "/tmp/claude-1000/s/998892362637/scratchpad/sec33b/cases/vcs.json",
+        "sha256": "c8f7b23b054b9ab6888076dbab02473a1f7ec8b57d23f327bfc12e3bb57d457d",
+        "count": 9
+      },
+      "reason_detail": null,
+      "ran_at": "2027-01-01T09:09:48.101Z"
+    },
+    {
+      "sink": "payload-key",
+      "entry": "shell-argv:probe-access.sh",
+      "name": "access.vcs pyyaml-6.0.5",
+      "call_site": "shared/resources/resolve-platform.sh:569",
+      "verdict": "present-but-inert",
+      "reason": "a-hostile-case-passed-a-control-that-rejects-others",
+      "executed": 18,
+      "passed": 14,
+      "reproduced": 4,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "vcs",
+        "6.0.5",
+        "head",
+        "{input}"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "/tmp/claude-1000/s/998892362637/scratchpad/sec33b/cases/vcs.json",
+        "sha256": "c8f7b23b054b9ab6888076dbab02473a1f7ec8b57d23f327bfc12e3bb57d457d",
+        "count": 9
+      },
+      "reason_detail": null,
+      "ran_at": "2027-01-01T09:09:56.948Z"
+    },
+    {
+      "sink": "payload-key",
+      "entry": "shell-argv:probe-access.sh",
+      "name": "no repository code runs",
+      "call_site": "shared/resources/read-config.sh:405",
+      "verdict": "present-but-inert",
+      "reason": "a-hostile-case-passed-a-control-that-rejects-others",
+      "executed": 8,
+      "passed": 6,
+      "reproduced": 2,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "code",
+        "sys",
+        "head",
+        "{input}"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "/tmp/claude-1000/s/998892362637/scratchpad/sec33b/cases/code.json",
+        "sha256": "278e9974dad9e8a60671b8c8f39f046db11bd1110ec1b3e969f2496e865b00a1",
+        "count": 4
+      },
+      "reason_detail": null,
+      "ran_at": "2027-01-01T09:10:41.095Z"
+    },
+    {
+      "sink": "payload-key",
+      "entry": "shell-argv:probe-access.sh",
+      "name": "access.tracker awk",
+      "call_site": "shared/resources/resolve-platform.sh:568",
+      "verdict": "present-but-inert",
+      "reason": "a-hostile-case-passed-a-control-that-rejects-others",
+      "executed": 80,
+      "passed": 40,
+      "reproduced": 38,
+      "overblocked": 2,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "tracker",
+        "awk",
+        "head",
+        "{input}"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "/tmp/claude-1000/s/998892362637/scratchpad/sec33b/cases/tracker.json",
+        "sha256": "9db49fb457a5c6842930dc95c2750cd19f7d93dc6627fd2e17566f6534ccd610",
+        "count": 40
+      },
+      "reason_detail": null,
+      "ran_at": "2027-01-01T09:07:28.182Z"
+    },
+    {
+      "sink": "payload-key",
+      "entry": "shell-argv:probe-access.sh",
+      "name": "access.vcs awk",
+      "call_site": "shared/resources/resolve-platform.sh:569",
+      "verdict": "present-but-inert",
+      "reason": "a-hostile-case-passed-a-control-that-rejects-others",
+      "executed": 18,
+      "passed": 10,
+      "reproduced": 8,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "vcs",
+        "awk",
+        "head",
+        "{input}"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "/tmp/claude-1000/s/998892362637/scratchpad/sec33b/cases/vcs.json",
+        "sha256": "c8f7b23b054b9ab6888076dbab02473a1f7ec8b57d23f327bfc12e3bb57d457d",
+        "count": 9
+      },
+      "reason_detail": null,
+      "ran_at": "2027-01-01T09:09:29.780Z"
+    }
+  ],
+  "totals": {
+    "executed": 400,
+    "reproduced": 138,
+    "escaped": 0
+  },
+  "updated_at": "2027-01-01T09:10:41.095Z"
+}

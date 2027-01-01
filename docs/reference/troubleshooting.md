@@ -411,26 +411,29 @@ not the same as "declares nothing", and the two must not resolve the same way �
 unreadable file as absent is what silently granted `full` over a committed restriction. The reader
 refuses instead, and the JavaScript gates turn that refusal into the most restrictive mode.
 
-The reason names the construct. On a host without `pyyaml` the no-dependency reader accepts a
-documented subset of YAML; an anchor, an alias, a merge key, a document separator, a BOM, an
-explicit tag or a multi-line flow mapping is outside it, as is a quoted or space-padded spelling of
-a key the reader consumes. See
-[Platform Detection → Tier 2 — the strict subset](../../shared/resources/platform-detection.md#tier-2--the-strict-subset).
+The reason says which of these it is:
 
-**Fix — either rewrite the construct, or install a real parser:**
+- **No `python3` with `pyyaml`.** An access level is read only with PyYAML, `full` included. A
+  `pip install --user` counts only when it lies outside the repository.
+- **A key that nothing reads**, such as `accessTracker:`, `tracker.access:`, `Tracker:` or a config
+  named `skills-config.yml`. The message names it; write the `access:` block in its place.
+- **A config that is there and is not the file read**: a broken link or a `skills-config.yml`.
+- **A config above the directory you ran from that cannot be resolved.** Its access level applies to
+  you too, so its own error is shown first; fix that file.
+- **A file that cannot be read**: permissions, or YAML that does not parse.
+
+See [Platform Detection](../../shared/resources/platform-detection.md#keys-that-nothing-reads).
 
 ```bash
-# See exactly what the reader objects to, and on which line:
-SKILLS_CONFIG_FILE=skills-config.yaml bash -c 'source .agents/skills/develop-task/references/resolve-platform.sh'
+# See exactly what the reader objects to:
+bash -c 'source .agents/skills/develop-task/references/resolve-platform.sh'
 
-python3 -m pip install pyyaml     # or: rewrite the offending line in the subset
+python3 -m pip install pyyaml     # or your system package, e.g. python3-yaml
 ```
 
-A repo whose config declares no access restriction is never affected: it resolves to `full`. Note
-the check is deliberately generous — the word `access` appearing **anywhere**, including inside a
-comment, is enough to make the reader run, because under-matching it would be an escalation and
-over-matching it is only slow. So a config that documents the option in a commented-out block does
-pay one subprocess per process, and still answers `full`.
+A repo whose config declares no access restriction is never affected: it resolves to `full`. The
+check is deliberately generous — on a host without `pyyaml`, the word `access` anywhere outside a
+whole-line comment halts, including in a value or a trailing comment.
 
 **Not this:** do not "fix" it by setting `AGENT_SKILLS_ACCESS_TRACKER=full`. Config and env are
 reduced most-restrictively, so that changes nothing — by design. The file has to become readable.

@@ -4,6 +4,38 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+## [v0.77.0] - 2027-01-01
+
+### Changed
+
+- **BREAKING — reading an access level now needs `python3` with PyYAML (bug 34).** On a host without it, a
+  config that mentions `access` halts and says to install it, `full` included. The `awk` reader
+  kept resolving declared restrictions to `full`, so it no longer reads them. Configs that do not
+  mention `access` are unaffected. **Migration:** `python3 -m pip install pyyaml`, or your system
+  package.
+
+### Fixed
+
+- **More access restrictions that resolved to `full` now halt (bug 34).**
+  - A byte that is not UTF-8 made the `awk` tier miss the block, and a crashing `awk` read as
+    "no access".
+  - Near spellings and misplaced keys (`accessTracker`, `tracker.access`, `acess`, `jira.access`,
+    `tracker: {access: …}`, invisible characters) halt, as do `Tracker:` and a list under
+    `tracker:`.
+  - `skills-config.yml` and a broken link are no longer ignored: they halt when they may declare a
+    restriction.
+  - An access level declared in a config above the current directory now applies, the stricter of
+    the two, also beside a package's own config.
+  - The board Estimate helper and the tracker state poller read the config with a bare `python`,
+    which ran a `yaml.py` from the repository.
+  - The JavaScript CLIs no longer write where the shell halts or reads a restriction: `tracker:
+    manual` and its variants, and a config below the repository root.
+  - `PYTHONUSERBASE`, `HOME` or a relative `PATH` entry could make the reader run code from the
+    repository. The Python user site is now used only when it lies outside the repository.
+  - `jira-sprint-lib.sh` trusted an inherited `JSM_ACCESS_MODE`, and `tracker_write` ran its
+    command after a refused re-source.
+  - A config with a byte-order mark was read wrongly in a non-UTF-8 locale.
+
 ## [v0.76.4] - 2027-01-01
 
 ### Fixed

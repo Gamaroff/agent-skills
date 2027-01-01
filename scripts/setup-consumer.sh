@@ -690,6 +690,12 @@ ${access_block}${skills_block}${tracker_block}"
   write_file "skills-config.yaml" "$config"
   ok "skills-config.yaml"
   record_step "skills-config" "ok" "written"
+
+  # An access level is read only with PyYAML. Run from `/`, so a `yaml` in the
+  # project does not answer for the system one.
+  if [[ -n "$access_block" ]] && ! (cd / && python3 -E -c 'import yaml') >/dev/null 2>&1; then
+    warn "access: is set, and python3 cannot import PyYAML. Every skill that reads the config will stop until it is installed: python3 -m pip install pyyaml (or your system package, e.g. python3-yaml)."
+  fi
 }
 
 # ── 8a. tracker-workflow.yaml ────────────────────────────────────────────────

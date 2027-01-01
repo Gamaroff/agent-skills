@@ -31,6 +31,8 @@ import {
   readdirSync,
   readFileSync,
   writeFileSync,
+  symlinkSync,
+  existsSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname, basename } from "node:path";
@@ -293,6 +295,9 @@ function tierProbe(tier) {
  * answer that justified it, is what closes that door.
  */
 const ALL_TIERS = ["awk", "python"];
+// What the probe fixture answers when a tier is working. The `awk` tier is a
+// host without PyYAML, which halts on any declared level (bug 34).
+const PROBE_ANSWER = { awk: "manual", python: "read-only" };
 const TIERS = [];
 const EXCLUDED = new Map(); // tier -> the observed answer that ruled it out
 
@@ -312,7 +317,7 @@ before(() => {
   for (const t of ALL_TIERS) {
     // Throws if the probe never ran — a tier is dropped only on evidence.
     const answer = tierProbe(t);
-    if (answer === "read-only") TIERS.push(t);
+    if (answer === PROBE_ANSWER[t]) TIERS.push(t);
     else {
       EXCLUDED.set(t, answer);
       console.error(
@@ -649,6 +654,143 @@ describe("the shell seam answers the same as the JS tier", () => {
   test("it reads a config-declared restriction at all", () => {
     withRepo("access:\n  tracker: manual\n", (dir) => {
       assert.equal(seamAnswer(dir), "manual");
+    });
+  });
+
+  test("an inherited JSM_ACCESS_MODE does not answer for the config", () => {
+    withRepo("access:\n  tracker: manual\n", (dir) => {
+      assert.equal(seamAnswer(dir, LIB, { JSM_ACCESS_MODE: "full" }), "manual");
+    });
+  });
+
+  test("a config below the root is read from there", () => {
+    withRepo("tracker: github\n", (dir) => {
+      mkdirSync(join(dir, ".git"), { recursive: true });
+      mkdirSync(join(dir, "app", "src"), { recursive: true });
+      writeFileSync(
+        join(dir, "app", "skills-config.yaml"),
+        "access:\n  tracker: manual\n",
+      );
+      spawnSync("git", ["init", "-q"], { cwd: dir });
+      assert.equal(seamAnswer(join(dir, "app")), "manual");
+      assert.equal(seamAnswer(join(dir, "app", "src")), "manual");
+    });
+  });
+
+  test("a package config does not hide a root config that halts", () => {
+    withRepo("tracker: manual\n", (dir) => {
+      spawnSync("git", ["init", "-q"], { cwd: dir });
+      mkdirSync(join(dir, "pkg"));
+      writeFileSync(join(dir, "pkg", "skills-config.yaml"), "tracker: jira\n");
+      assert.equal(seamAnswer(join(dir, "pkg")), "manual");
+    });
+  });
+
+  for (const shim of [
+    "cd() { return 0; }",
+    'cd() { echo NOISE; builtin cd "$@"; }',
+    "pwd() { echo /nowhere; }",
+  ]) {
+    test(`a caller's shell does not change the seam's answer: ${shim}`, () => {
+      withRepo("access:\n  tracker: read-only\n", (dir) => {
+        spawnSync("git", ["init", "-q"], { cwd: dir });
+        mkdirSync(join(dir, "src"));
+        const r = spawnSync(
+          "bash",
+          [
+            "--noprofile",
+            "--norc",
+            "-c",
+            `${shim}; source "$1"; jsm_resolve_access; printf "%s" "$JSM_ACCESS_MODE"`,
+            "_",
+            LIB,
+          ],
+          {
+            cwd: join(dir, "src"),
+            env: childEnvFor(),
+            encoding: "utf8",
+            timeout: SPAWN_TIMEOUT_MS,
+          },
+        );
+        assert.equal(r.stdout, "read-only");
+      });
+    });
+  }
+
+  // A broken `pwd` would send the library to the root, past a stricter package config.
+  test("a caller's pwd does not hide a package restriction from the library", () => {
+    withRepo("access:\n  tracker: full\n", (dir) => {
+      spawnSync("git", ["init", "-q"], { cwd: dir });
+      mkdirSync(join(dir, "pkg"));
+      writeFileSync(
+        join(dir, "pkg", "skills-config.yaml"),
+        "access:\n  tracker: manual\n",
+      );
+      const r = spawnSync(
+        "bash",
+        [
+          "--noprofile",
+          "--norc",
+          "-c",
+          'pwd() { echo /nowhere; }; source "$1"; jsm_resolve_access; printf "%s" "$JSM_ACCESS_MODE"',
+          "_",
+          LIB,
+        ],
+        {
+          cwd: join(dir, "pkg"),
+          env: childEnvFor(),
+          encoding: "utf8",
+          timeout: SPAWN_TIMEOUT_MS,
+        },
+      );
+      assert.equal(r.stdout, "manual");
+    });
+  });
+
+  test("the reader is told which python an interpreter manager picks", () => {
+    const picks = {
+      MISE_PYTHON_VERSION: "a",
+      MISE_CONFIG_DIR: "b",
+      MISE_GLOBAL_CONFIG_FILE: "c",
+      ASDF_PYTHON_VERSION: "d",
+      MISE_TRUSTED_CONFIG_PATHS: "g",
+      PYENV_ROOT: "h",
+      XDG_CONFIG_HOME: "e",
+      XDG_DATA_HOME: "f",
+    };
+    const r = spawnSync(
+      process.execPath,
+      [
+        "-e",
+        `console.log(JSON.stringify(require(${JSON.stringify(join(SHARED, "defer-mutation.js"))}).CHILD_ENV_AT_LOAD))`,
+      ],
+      { env: { ...process.env, ...picks }, encoding: "utf8" },
+    );
+    const child = JSON.parse(r.stdout);
+    for (const [name, value] of Object.entries(picks))
+      assert.equal(child[name], value, name);
+  });
+
+  test("a manual the file declares is not reported as unreadable", () => {
+    withRepo("access:\n  tracker: manual\n", (dir) => {
+      const r = spawnSync(
+        "bash",
+        [
+          "--noprofile",
+          "--norc",
+          "-c",
+          'source "$1"; jsm_resolve_access; printf "%s|%s" "$JSM_ACCESS_MODE" "$JSM_ACCESS_ERROR"',
+          "_",
+          LIB,
+        ],
+        {
+          cwd: dir,
+          env: childEnvFor(),
+          encoding: "utf8",
+          timeout: SPAWN_TIMEOUT_MS,
+        },
+      );
+      assert.equal(r.stdout, "manual|");
     });
   });
 
@@ -1020,6 +1162,185 @@ describe("the refusal is legible and safe", () => {
 });
 
 // ===========================================================================
+// Bug 34 — what is not read restricts nothing, and both readers must say so
+// ===========================================================================
+describe("a restriction nothing reads", () => {
+  const inDir = (files, cwd, run) => {
+    const dir = mkdtempSync(join(tmpdir(), "access-parity-unread-"));
+    try {
+      mkdirSync(join(dir, ".git"));
+      mkdirSync(join(dir, cwd), { recursive: true });
+      for (const [name, body] of Object.entries(files))
+        writeFileSync(join(dir, name), body);
+      run(join(dir, cwd));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  const declared = "access:\n  tracker: read-only\n";
+  const cases = [
+    ["skills-config.yml", { "skills-config.yml": declared }, "."],
+    [
+      "a misspelt block",
+      { "skills-config.yaml": "acess: {tracker: manual}\n" },
+      ".",
+    ],
+    [
+      "a nested key",
+      { "skills-config.yaml": "tracker:\n  access: manual\n" },
+      ".",
+    ],
+    ["a flat key", { "skills-config.yaml": "accessTracker: manual\n" }, "."],
+  ];
+  for (const [name, files, cwd] of cases) {
+    test(`${name}: neither reader answers full`, () => {
+      inDir(files, cwd, (dir) => {
+        assert.equal(shellAnswer(dir, "python"), "manual");
+        assert.equal(jsAnswer(dir, "python"), "manual");
+      });
+    });
+  }
+
+  test("a broken link in the config's place: neither reader answers full", () => {
+    inDir({}, ".", (dir) => {
+      symlinkSync("/nonexistent-b34.yaml", join(dir, "skills-config.yaml"));
+      assert.equal(shellAnswer(dir, "python"), "manual");
+      assert.equal(jsAnswer(dir, "python"), "manual");
+    });
+  });
+
+  test("a config above the cwd: both readers take its level", () => {
+    inDir({ "skills-config.yaml": declared }, "a/b", (dir) => {
+      assert.equal(shellAnswer(dir, "python"), "read-only");
+      assert.equal(jsAnswer(dir, "python"), "read-only");
+    });
+  });
+
+  // Review 2: a config above only tightens, and never halts a package that has its own.
+  for (const [name, root, expected] of [
+    ["a root that says full", "access:\n  tracker: full\n", "full"],
+    ["a root that only says access", "description: Access portal\n", "full"],
+    ["a root that restricts", "access:\n  tracker: manual\n", "manual"],
+  ]) {
+    test(`${name}, beside a package config: both read ${expected}`, () => {
+      inDir({ "skills-config.yaml": root }, "pkg", (dir) => {
+        writeFileSync(join(dir, "skills-config.yaml"), "tracker: jira\n");
+        assert.equal(shellAnswer(dir, "python"), expected);
+        assert.equal(jsAnswer(dir, "python"), expected);
+      });
+    });
+  }
+
+  test("a relative SKILLS_CONFIG_FILE is the one file, beside a package config", () => {
+    inDir({ "s.yaml": "tracker: jira\n" }, "pkg", (dir) => {
+      writeFileSync(join(dir, "skills-config.yaml"), "tracker: jira\n");
+      const from = process.cwd();
+      try {
+        process.chdir(dir);
+        const env = { ...childEnvFor("python"), SKILLS_CONFIG_FILE: "s.yaml" };
+        assert.equal(
+          dm.resolveAccessTracker(env, { cwd: dirname(dir) }),
+          "full",
+        );
+      } finally {
+        process.chdir(from);
+      }
+    });
+  });
+
+  test("PYTHONUSERBASE reaches the JavaScript gate's reader", () => {
+    const base = mkdtempSync(join(tmpdir(), "access-parity-userbase-"));
+    try {
+      const on = spawnSync(
+        "python3",
+        ["-c", "import site; print(site.ENABLE_USER_SITE)"],
+        { encoding: "utf8" },
+      );
+      if (on.stdout.trim() !== "True") return; // a venv has no user site
+      const site = spawnSync(
+        "python3",
+        ["-c", "import site; print(site.getusersitepackages())"],
+        { encoding: "utf8", env: { ...process.env, PYTHONUSERBASE: base } },
+      ).stdout.trim();
+      mkdirSync(site, { recursive: true });
+      const ran = join(base, "ran");
+      writeFileSync(
+        join(site, "usercustomize.py"),
+        `open(${JSON.stringify(ran)}, "w").close()\n`,
+      );
+      inDir({ "skills-config.yaml": declared }, ".", (dir) => {
+        // A fresh process: the child environment is taken when the module loads.
+        spawnSync(
+          process.execPath,
+          [
+            "-e",
+            `require(${JSON.stringify(join(SHARED, "defer-mutation.js"))}).resolveAccessTracker()`,
+          ],
+          { cwd: dir, env: { ...process.env, PYTHONUSERBASE: base } },
+        );
+        assert.ok(existsSync(ran), "the reader did not use PYTHONUSERBASE");
+      });
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  test("a config above the cwd that declares no access restricts nothing", () => {
+    inDir({ "skills-config.yaml": "tracker: github\n" }, "a", (dir) => {
+      assert.equal(shellAnswer(dir, "python"), "full");
+      assert.equal(jsAnswer(dir, "python"), "full");
+    });
+  });
+
+  // Bug 34, first security review: every case here answered `full` from one reader.
+  const halts = [
+    ["tracker: manual", "tracker: manual\n"],
+    ["a mapping on tracker:", "tracker: {mode: manual}\n"],
+    ["a block on tracker:", "tracker:\n  mode: manual\n"],
+    ["a list on tracker:", "tracker: [manual]\n"],
+    ["a second key in the block", "tracker:\n  workflowFile: w\n  mode: m\n"],
+    ["an indented document", "  tracker: manual\n"],
+    ["Tracker:", "Tracker: jira\n"],
+    ["acccess:", "acccess:\n  tracker: manual\n"],
+    ["acsess:", "acsess:\n  tracker: manual\n"],
+    ["jira_tracker_access:", "jira_tracker_access: manual\n"],
+    [
+      "a verbatim binary tag",
+      "!<tag:yaml.org,2002:binary> YWNjZXNz:\n  tracker: manual\n",
+    ],
+    ["a comment ended by U+0085", '# x\u0085"a\\x63cess": {tracker: manual}\n'],
+  ];
+  for (const [name, body] of halts) {
+    test(`${name}: neither reader answers full`, () => {
+      inDir({ "skills-config.yaml": body }, ".", (dir) => {
+        assert.equal(shellAnswer(dir, "python"), "manual");
+        assert.equal(jsAnswer(dir, "python"), "manual");
+      });
+    });
+  }
+
+  // The CLIs pass the repository root and the shell reads the directory it runs in.
+  test("a config below the root passed as cwd restricts the run", () => {
+    inDir({}, "app/src", (dir) => {
+      const app = dirname(dir);
+      const root = dirname(app);
+      writeFileSync(join(app, "skills-config.yaml"), declared);
+      const from = process.cwd();
+      try {
+        process.chdir(dir);
+        const env = { ...childEnvFor("python") };
+        assert.equal(dm.resolveAccessTracker(env, { cwd: root }), "read-only");
+        // A deeper config that declares nothing does not hide the one above it.
+        writeFileSync(join(dir, "skills-config.yaml"), "tracker: jira\n");
+        assert.equal(dm.resolveAccessTracker(env, { cwd: root }), "read-only");
+      } finally {
+        process.chdir(from);
+      }
+    });
+  });
+});
+
+// ===========================================================================
 // The probe itself — a failed measurement must not read as a measurement
 // ===========================================================================
 
@@ -1052,7 +1373,7 @@ describe("the probe cannot fabricate an answer", () => {
     // proving only that something went wrong rather than that the timeout is what
     // went wrong.
     withRepo("access:\n  tracker: read-only\n", (dir) => {
-      assert.equal(shellAnswer(dir, "awk"), "read-only");
+      assert.equal(shellAnswer(dir, "python"), "read-only");
     });
   });
 
@@ -1111,7 +1432,7 @@ describe("the probe cannot fabricate an answer", () => {
     // The control. Without it the test above would pass on a box where the
     // reader is broken for some entirely different reason.
     withRepo("access:\n  tracker: read-only\n", (dir) => {
-      assert.equal(jsAnswer(dir, "awk"), "read-only");
+      assert.equal(jsAnswer(dir, "python"), "read-only");
     });
   });
 
@@ -1126,11 +1447,11 @@ describe("the probe cannot fabricate an answer", () => {
       // ANY exception, so a future refactor that threw a TypeError on the way in
       // would leave the real assertion below testing nothing.
       assert.throws(
-        () => jsAnswer(dir, "awk", { timeoutMs: 1, retries: 0 }),
+        () => jsAnswer(dir, "python", { timeoutMs: 1, retries: 0 }),
         /never ran/,
       );
       assert.equal(
-        jsAnswer(dir, "awk"),
+        jsAnswer(dir, "python"),
         "read-only",
         "the timed-out probe poisoned the memo for this path",
       );
