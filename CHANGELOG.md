@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+## [v0.77.1] - 2027-01-01
+
 ### Fixed
 
 - **A config that is not UTF-8 is parsed on Python 3.15 (bug 36).** It was read as UTF-8 there, so
