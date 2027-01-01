@@ -282,7 +282,9 @@ rather than a second copy of the mode table.
 
 Tier 2 is `awk`: a set of anchored line regexes with no grammar. It is not a fallback anyone should
 think of as rare — **it is the default tier on a stock macOS host**, where `/usr/bin/python3` ships
-without `pyyaml`, so a machine that has never installed it never reaches tier 1.
+without `pyyaml`, so a machine that has never installed it never reaches tier 1. Every `python3` and
+`python` on `PATH` is tried before tier 2 is used. After the first of each name, which is the one
+your own shell runs, one inside the repository is skipped, because its files may not be yours.
 
 **Tier 2 does not read access levels.** A config that may declare one halts and asks for PyYAML,
 whatever the level, `full` included. It did read them until bug 34. A level it missed resolved to

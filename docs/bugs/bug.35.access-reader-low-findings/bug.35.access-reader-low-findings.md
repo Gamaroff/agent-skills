@@ -50,6 +50,14 @@ review named beside it.
 | 6 | No PyYAML, `tracker : {mode: manual}` or `"tracker": {mode: manual}` | Not seen (same in v0.76.4) | Review 2 |
 | 7 | A submodule's own `.git`, or repository code reached through a symlink into a submodule | The upward search stops, or the code runs (same in v0.76.4) | Review 1 L7, review 3 L7 |
 
+**Row 1 is fixed** (2027-01-01): every `python3` and `python` on `PATH` is tried, and after the first
+only those outside the repository. The other rows are open. Three limits of that fix, left as they are:
+a link outside the repository that the user points at a script inside it is run; a repository at `/`
+holds every Python, so none is passed over there; and "the repository" is found from the current
+directory, so a Python in the project is run when the project is not a git checkout and the config is
+read from a subfolder, or when `SKILLS_CONFIG_FILE` points into another repository. Each needs the
+user to have put that folder on `PATH` by its full path.
+
 **Frequency**: Always, in the setup named
 **Reproducible**: Yes
 

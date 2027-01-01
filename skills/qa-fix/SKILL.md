@@ -262,7 +262,7 @@ Before starting fixes:
      PR_TITLE=$(printf '%s' "$PR_JSON" | jq -r '.title')
 
    elif [ "$PLATFORM" = "bitbucket" ]; then
-     ENCODED_BRANCH=$(python3 -c "import urllib.parse, sys; print(urllib.parse.quote(sys.argv[1]))" "$BRANCH" 2>/dev/null || echo "$BRANCH")
+     ENCODED_BRANCH=$(python3 -I -c "import urllib.parse, sys; print(urllib.parse.quote(sys.argv[1]))" "$BRANCH" 2>/dev/null || echo "$BRANCH")
      BB_PR_JSON=$(curl -sf "${BB_CURL_AUTH[@]}" \
        "${BB_API}/repositories/${BB_WORKSPACE}/${BB_REPO}/pullrequests?q=source.branch.name%3D%22${ENCODED_BRANCH}%22+AND+state%3D%22OPEN%22")
      if [ $? -ne 0 ] || [ "$(printf '%s' "$BB_PR_JSON" | jq '.values | length')" -eq 0 ]; then

@@ -201,7 +201,7 @@ logic, regex, date and timezone maths, unit conversions, SQL predicates, state
 machines, config precedence:
 
 1. **Prefer execution over derivation.** If the result can be computed — a
-   `node -e` or `python3 -c` one-liner, the real regex engine, a scratch script
+   `node -e` or `python3 -I -c` one-liner, the real regex engine, a scratch script
    in the session scratchpad — compute it. An executed result is evidence; a
    re-derived one is another model output with the same failure modes as the
    first. **A mental re-derivation never overturns an executed result.**

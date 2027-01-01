@@ -57,12 +57,16 @@ file that is empty, truncated, or in the wrong place passes Gate A silently.
 
 ```bash
 tail -5 path/to/file                   # does it end where it should?
-python3 -c 'import ast,sys; ast.parse(open(sys.argv[1]).read())' file.py
+python3 -I -c 'import ast,sys; ast.parse(open(sys.argv[1]).read())' file.py
 node --check file.js
 bash -n script.sh
 jq empty file.json
-python3 -c 'import yaml,sys; yaml.safe_load(open(sys.argv[1]))' file.yaml
+python3 -I -c 'import yaml,sys; yaml.safe_load(open(sys.argv[1]))' file.yaml
 ```
+
+Keep the `-I`: without it, Python imports from the current directory first, so a `json.py` or
+`yaml.py` in the repository under review runs as code. It also hides a PyYAML installed with
+`pip install --user`; on Python 3.11 or later, `-P` in its place finds that one.
 
 For markdown and prose deliverables: count fence openings against closings, check
 every heading promised by a table of contents exists, and confirm the document
@@ -85,7 +89,7 @@ running the rest costs time without adding information.
 | Ecosystem  | Syntax / types                    | Lint                 | Tests                            |
 | ---------- | --------------------------------- | -------------------- | -------------------------------- |
 | Node / TS  | `npx tsc --noEmit`                | `npx eslint <path>`  | `npm test -- <path>`             |
-| Python     | `python3 -m py_compile <f>`       | `ruff check <f>`     | `pytest <path> -x -q`            |
+| Python     | `python3 -I -m py_compile <f>`    | `ruff check <f>`     | `pytest <path> -x -q`            |
 | Shell      | `bash -n <f>`                     | `shellcheck <f>`     | the script's own test file       |
 | Go         | `go build ./...`                  | `go vet ./...`       | `go test ./<pkg>`                |
 | Rust       | `cargo check`                     | `cargo clippy`       | `cargo test <filter>`            |
@@ -182,8 +186,8 @@ An executed oracle beats a re-derivation, always. Reach for the real engine:
 
 ```bash
 node -e 'console.log(/^\d{4}-\d{2}-\d{2}$/.test("2026-02-30"))'   # regex, really run
-python3 -c 'print(sum(range(1,101)))'                             # arithmetic
-python3 -c 'from datetime import *; print(datetime(2026,3,29,1,30, tzinfo=timezone.utc))'
+python3 -I -c 'print(sum(range(1,101)))'                          # arithmetic
+python3 -I -c 'from datetime import *; print(datetime(2026,3,29,1,30, tzinfo=timezone.utc))'
 jq -n '[1,2,3] | add'                                             # JSON semantics
 sqlite3 :memory: 'select 1 where 3 between 1 and 2;'              # SQL predicate
 ```

@@ -292,7 +292,8 @@ case "$CMD" in
       PR_BODY=$(mktemp) || halt "mktemp failed"
       curl -s --max-time 30 -o "$PR_BODY" "${BB_CURL_AUTH[@]}" "${PR_READ_BB_API}/repositories/${PR_READ_REPO}/pullrequests/${PR}"
       # python3, not jq: a PR body carries raw control characters, which jq rejects (pr-read.sh).
-      STATE_NOW=$(python3 -c 'import json,sys;print(json.loads(open(sys.argv[1],encoding="utf-8",errors="replace").read(),strict=False).get("state",""))' "$PR_BODY" 2>/dev/null)
+      # `-I`: without it a `json.py` in the current directory runs as code (bug 37).
+      STATE_NOW=$(python3 -I -c 'import json,sys;print(json.loads(open(sys.argv[1],encoding="utf-8",errors="replace").read(),strict=False).get("state",""))' "$PR_BODY" 2>/dev/null)
       rm -f "$PR_BODY"
     else
       gh pr merge "$PR" --"$STRATEGY" --match-head-commit "$HEAD_SHA" >&2

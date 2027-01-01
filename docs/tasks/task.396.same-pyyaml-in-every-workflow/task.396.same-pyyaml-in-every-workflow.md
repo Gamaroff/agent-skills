@@ -4,10 +4,10 @@ title: "Every CI workflow installs the same PyYAML"
 type: task
 description: "Pin one Python and PyYAML version in test.yml, release.yml and validate.yml, so a release tag is not pushed and then rejected by the release job."
 category: infrastructure
-status: planned
+status: accepted
 priority: Medium
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-01
 assignee:
 estimated_effort_hours: 2
 github_issue: 1125
@@ -15,7 +15,7 @@ github_issue: 1125
 
 # Technical Task Template: Every CI workflow installs the same PyYAML
 
-**Status:** Planned
+**Status:** Accepted
 
 **GitHub Issue**: [#1125](https://github.com/Gamaroff/agent-skills/issues/1125)
 
@@ -103,8 +103,8 @@ None - API remains stable. No consumer file changes.
 
 **Changes**:
 
-- [ ] Add a test: every workflow that installs PyYAML names the same Python version and the same exact PyYAML pin
-- [ ] Confirm it fails on the current workflows
+- [x] Add a test: every workflow that installs PyYAML names the same Python version and the same exact PyYAML pin
+- [x] Confirm it fails on the current workflows
 
 **Dependencies**: none
 
@@ -122,9 +122,9 @@ None - API remains stable. No consumer file changes.
 
 **Changes**:
 
-- [ ] Add `actions/setup-python` to `test.yml`
-- [ ] Set one Python version and `pyyaml==6.0.5` in all three
-- [ ] Add the `CHANGELOG.md` entry
+- [x] Add `actions/setup-python` to `test.yml`
+- [x] Set one Python version and `pyyaml==6.0.5` in all three
+- [x] Add the `CHANGELOG.md` entry
 
 **Dependencies**: Depends on Phase 1
 
@@ -158,8 +158,8 @@ None.
 
 **Actions**:
 
-- [ ] The new test fails when one workflow's pin differs, is missing, or is unpinned
-- [ ] The new test fails when it finds no install line (it must not pass on nothing)
+- [x] The new test fails when one workflow's pin differs, is missing, or is unpinned
+- [x] The new test fails when it finds no install line (it must not pass on nothing)
 
 **Command**: `command node --test tests/release-workflow-tools.test.js`
 
@@ -167,7 +167,7 @@ None.
 
 **Actions**:
 
-- [ ] The PR's `Test` run log shows PyYAML 6.0.5 installed and the suite passing
+- [x] The PR's `Test` run log shows PyYAML 6.0.5 installed and the suite passing
 
 ### Contract, Performance and Consumer Tests
 
@@ -179,21 +179,24 @@ Not applicable: CI configuration only.
 
 ### Functional
 
-- [ ] `test.yml`, `release.yml` and `validate.yml` set the same Python version and the same exact PyYAML pin
-- [ ] The parity test fails when any one of the three differs
+- [x] `test.yml`, `release.yml` and `validate.yml` set the same Python version and the same exact PyYAML pin
+- [x] The parity test fails when any one of the three differs
 
 ### Performance
 
-- [ ] The duration of the PR's `Test` run is recorded in the QA report beside the last `develop` run
+- [x] The duration of the PR's `Test` run is recorded beside the last `develop` run: 18m43s on
+  [#1134](https://github.com/Gamaroff/agent-skills/pull/1134), 14m39s on `develop` before it. One run
+  each, so the difference is not a measurement of the change. There is no QA report: the task was
+  reviewed as part of that PR.
 
 ### Code Quality
 
-- [ ] `npm run format:check` passes
-- [ ] The PR's `Test` and `Validate Skills` runs are green
+- [x] `npm run format:check` passes
+- [x] The PR's `Test` and `Validate Skills` runs are green
 
 ### Migration
 
-- [ ] `CHANGELOG.md` has an entry naming task 396
+- [x] `CHANGELOG.md` has an entry naming task 396
 
 ---
 
@@ -245,6 +248,8 @@ Preferred for a single failing test on the new Python.
 | Date       | Version | Description   | Author      |
 | ---------- | ------- | ------------- | ----------- |
 | 2026-12-31 | 1.0     | Initial draft | create-task |
+| 2027-01-01 |         | Both phases implemented; the three criteria that need the PR's own runs are open | Claude Code |
+| 2027-01-01 |         | Accepted: PR #1134 ran green on Python 3.15.3 with PyYAML 6.0.5 | Claude Code |
 <!-- change-log-end -->
 
 ---
@@ -252,11 +257,11 @@ Preferred for a single failing test on the new Python.
 ## Progress Tracking
 
 ### Phase 1: Guard
-- [ ] Parity test added and seen red
+- [x] Parity test added and seen red
 
 ### Phase 2: Workflows
-- [ ] Three workflows pinned
-- [ ] CHANGELOG entry
+- [x] Three workflows pinned
+- [x] CHANGELOG entry
 
 ---
 

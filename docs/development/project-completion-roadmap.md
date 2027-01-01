@@ -20,8 +20,8 @@ finished work. Rules:
 §"Registry fallback frontier".
 
 Add a phase only to express *sequencing* the registries cannot: a deliberate order, a dependency
-chain, a human gate. Phase 33 is open; the rows of Phases 29 to 32 are all ticked; Phase 28 closed on
-2026-12-07 and is archived.
+chain, a human gate. Phases 34 and 33 are open, and 34 comes first; the rows of Phases 29 to 32 are all
+ticked; Phase 28 closed on 2026-12-07 and is archived.
 
 > ⚠️ **A phase costs upkeep that a registry row does not, and the cost is not obvious.** Roadmap rows
 > are matched on the **checkbox alone** — they do **not** consult the target document's frontmatter.
@@ -107,6 +107,32 @@ it again. The phase puts B29 ahead of the registry fallback, which would otherwi
 
 - [x] **B29** A killed run's recovery unstages a file the owner staged since · deps: none · touches: test-harness~, bundles~ · /develop-bug docs/bugs/bug.29.killed-run-recovery-unstages-restaged-file/bug.29.killed-run-recovery-unstages-restaged-file.md — ✅ **accepted + merged** ([PR #1108](https://github.com/Gamaroff/agent-skills/pull/1108), `dc1c5fc0d`, QA PASS in the bug verify loop (no gate score), DoD run 2 accepted, CI 6/6 green on the second attempt, quality gate passed)
 
+## PHASE 34 — before the next release (opened 2027-01-01)
+
+Four rows that go ahead of Phase 33, because the next release needs them or because they are faults a
+project can hit today. This phase stands above Phase 33 because selection follows the order of this
+document, not the phase number.
+
+- **B36 and T396 are required.** Without B36 the release job fails again on Python 3.15. Without T396 a
+  green Test run still does not predict the release job.
+- **B37 and B38 are faults in shipped skills,** both reproduced on 2027-01-01.
+
+**Two parts of other items belong to the same release.** They have no row here, because a tick would
+claim the whole item is done:
+
+- **T378, Phase 1 only:** a reviewer deletes only the directory it made. T378 stays in Phase 33 for the
+  rest.
+- **Bug 35, item 1 only:** an active virtual environment without PyYAML halts a config that the system
+  Python could read. Bug 35 stays open for the rest.
+
+**The plan is one batch:** one branch, an independent review until it is clean, then one PR and one
+release. All of it merged on 2027-01-01 in PR #1134, both parts above included.
+
+- [x] **B36** A config that is not UTF-8 is parsed on Python 3.15 · deps: none · touches: test-harness~, bundles~ · /develop-bug docs/bugs/bug.36.latin1-config-on-python-315/bug.36.latin1-config-on-python-315.md
+- [x] **T396** Every CI workflow installs the same PyYAML · deps: none · touches: test-harness~ · /develop-task docs/tasks/task.396.same-pyyaml-in-every-workflow/task.396.same-pyyaml-in-every-workflow.md
+- [x] **B37** Python calls import only the standard library · deps: none · touches: finalise~, review-skills~, test-harness~, bundles~ · /develop-bug docs/bugs/bug.37.python-calls-import-from-cwd/bug.37.python-calls-import-from-cwd.md
+- [x] **B38** registry-tick writes the Status column or nothing · deps: none · touches: selection~, test-harness~, bundles~ · /develop-bug docs/bugs/bug.38.registry-tick-wrong-column/bug.38.registry-tick-wrong-column.md
+
 ## PHASE 33 — the two observation reviews' tasks (opened 2026-12-29)
 
 Fifteen tasks: 377 to 385 from the 2026-12-15 review and 388 to 393 from the 2026-12-29 review. The
@@ -122,6 +148,8 @@ phase exists because the registry fallback takes them in number order, which wou
 - **T394 (added 2026-12-30) straight after T381 and T382.** It does not wait for T388, so T388 builds
   on T394's version of the QA loop document.
 - **T395 (added 2026-12-31) straight after T394.** It closes two gaps in T394's readiness step.
+- **T395, T383 and T385 before T382 (changed 2027-01-01).** They fix wrong results: unreviewed code
+  reaching a PR, an old CI result read as the current one, and a task picked before its prerequisite.
 
 The other rows are independent; their order only keeps conflicts on one side. A newly filed bug or task
 waits behind this phase unless it is given a row here. **Tick each row `[x]` when its task is accepted,
@@ -129,13 +157,13 @@ and archive the phase at close.**
 
 - [x] **T384** test:remote survives dropped connections and host load · deps: none · touches: finalise~, test-harness~, bundles~ · /develop-task docs/tasks/task.384.test-remote-dropped-connections-and-host-load/task.384.test-remote-dropped-connections-and-host-load.md — ✅ **accepted + merged** ([PR #1115](https://github.com/Gamaroff/agent-skills/pull/1115), `f7ba57400`, QA PASS 100/100)
 - [x] **T381** The QA loop escalates designs and owner-only entries · deps: none · touches: pipeline-steps~, qa-skills~, test-harness~, bundles~ · /develop-task docs/tasks/task.381.qa-loop-escalates-designs-and-owner-only-entries/task.381.qa-loop-escalates-designs-and-owner-only-entries.md — ✅ **accepted + merged** ([PR #1118](https://github.com/Gamaroff/agent-skills/pull/1118), `94f77feb4`, QA PASS 100/100)
-- [ ] **T382** Pipeline completion checks run before commit and merge · deps: none · touches: orchestrators~, pipeline-steps~, finalise~, test-harness~, bundles~ · /develop-task docs/tasks/task.382.pipeline-completion-checks-before-commit-and-merge/task.382.pipeline-completion-checks-before-commit-and-merge.md
 - [x] **T394** Pipelines can open the PR after the review loop · deps: T381, T382 · touches: pipeline-steps~, qa-skills~, review-skills~, orchestrators~, docs-config~, test-harness~, bundles~ · /develop-task docs/tasks/task.394.open-the-pr-after-review/task.394.open-the-pr-after-review.md — ✅ **accepted + merged** ([PR #1120](https://github.com/Gamaroff/agent-skills/pull/1120))
 - [ ] **T395** Readiness checks what the PR will hold · deps: T394 · touches: pipeline-steps~, docs-config~, test-harness~, bundles~ · /develop-task docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md
 - [ ] **T383** finalise 6c reads current CI on the right host · deps: none · touches: orchestrators~, finalise~, docs-config~, test-harness~, bundles~ · /develop-task docs/tasks/task.383.finalise-6c-current-ci-right-host/task.383.finalise-6c-current-ci-right-host.md
+- [ ] **T385** Small engine fixes · deps: none · touches: pipeline-steps~, selection~, templates~, test-harness~, bundles~ · /develop-task docs/tasks/task.385.small-engine-fixes/task.385.small-engine-fixes.md
+- [ ] **T382** Pipeline completion checks run before commit and merge · deps: none · touches: orchestrators~, pipeline-steps~, finalise~, test-harness~, bundles~ · /develop-task docs/tasks/task.382.pipeline-completion-checks-before-commit-and-merge/task.382.pipeline-completion-checks-before-commit-and-merge.md
 - [ ] **T380** Security probe runs the shells and cases its targets need · deps: none · touches: finalise~, test-harness~, bundles~ · /develop-task docs/tasks/task.380.security-probe-shells-and-cases/task.380.security-probe-shells-and-cases.md
 - [ ] **T379** Pipeline artifacts pass the remote link check · deps: none · touches: pipeline-steps~, test-harness~, bundles~ · /develop-task docs/tasks/task.379.pipeline-artifacts-pass-the-remote-link-check/task.379.pipeline-artifacts-pass-the-remote-link-check.md
-- [ ] **T385** Small engine fixes · deps: none · touches: pipeline-steps~, selection~, templates~, test-harness~, bundles~ · /develop-task docs/tasks/task.385.small-engine-fixes/task.385.small-engine-fixes.md
 - [ ] **T377** review-task checks evidence, not wording · deps: none · touches: pipeline-steps~, review-skills~, templates~, test-harness~, bundles~ · /develop-task docs/tasks/task.377.review-task-checks-evidence-not-wording/task.377.review-task-checks-evidence-not-wording.md
 - [ ] **T378** QA records and reviewer hygiene · deps: T381, T382 · touches: qa-skills~, mutation-proving~, test-harness~, bundles~ · /develop-task docs/tasks/task.378.qa-records-and-reviewer-hygiene/task.378.qa-records-and-reviewer-hygiene.md
 - [ ] **T388** The QA loop finds stale promises early · deps: T381 · touches: pipeline-steps~, qa-skills~, finalise~, test-harness~, bundles~ · /develop-task docs/tasks/task.388.qa-loop-finds-stale-promises-early/task.388.qa-loop-finds-stale-promises-early.md
@@ -392,3 +420,4 @@ fallback (T99–T105, T107) have no row here and that is correct; do not backfil
 | 2026-12-31 | **T381 accepted + merged — PR #1118** The QA loop now halts for the owner on a design question or an owner-only gate entry, checks residual acceptance read-only and posts the gate comment only when it is missing; accepted after seven QA cycles and two DoD runs. |
 | 2026-12-31 | **T394 accepted + merged — PR #1120** Pipelines can open the PR after the review loop: a readiness step before the first push, `pipeline.openPr: early \| late` (default unchanged), `/review-pr --range`, and a bug closing record that can follow the merge. Accepted after eight QA cycles and four owner-decided halts. |
 | 2026-12-31 | **T395 added to Phase 33**, on the owner's request, after T394: it closes the two gaps T394's security review raised in the readiness step. |
+| 2027-01-01 | **Phase 34 opened above Phase 33**, on the owner's request: B36, T396, B37 and B38 come before the next release. Bugs 37 and 38 were filed for it (38 from issue #681). In Phase 33, T395, T383 and T385 now come before T382. |

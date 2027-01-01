@@ -331,7 +331,7 @@ fi
 
 # Every page, every state — merged PRs are a supported target.
 bb_pr_search() {   # ${1} = an unencoded q= expression
-  BB_Q=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "${1}") || return 1
+  BB_Q=$(python3 -I -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "${1}") || return 1
   BB_URL="${BB_API}/repositories/${BB_WORKSPACE}/${BB_REPO}/pullrequests?q=${BB_Q}&state=OPEN&state=MERGED&state=DECLINED&pagelen=50&fields=values.id,values.title,values.state,values.source.branch.name,next"
   while [ -n "$BB_URL" ]; do
     BB_PAGE=$(curl -sf "${BB_CURL_AUTH[@]}" "$BB_URL") || return 1
@@ -422,7 +422,7 @@ author,additions,deletions,changedFiles,files,reviewDecision,statusCheckRollup,h
 ```bash
 curl -sf "${BB_CURL_AUTH[@]}" "${BB_API}/repositories/${BB_WORKSPACE}/${BB_REPO}/pullrequests/${PR}"
 
-ENCODED_BRANCH=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "$BRANCH")
+ENCODED_BRANCH=$(python3 -I -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "$BRANCH")
 curl -sf "${BB_CURL_AUTH[@]}" \
   "${BB_API}/repositories/${BB_WORKSPACE}/${BB_REPO}/pullrequests?q=source.branch.name%3D%22${ENCODED_BRANCH}%22+AND+state%3D%22OPEN%22"
 ```
