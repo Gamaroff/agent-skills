@@ -2618,6 +2618,34 @@ test("bug 38: a row that links another item is malformed when the header is part
   assert.match(p.malformed[0].reason, /links task\.42, not task\.1/);
 });
 
+test("bug 38: a related-item column after an unknown title is not the title", () => {
+  const p = parseRegistry(
+    shaped(
+      "| # | Description | Status | Category | Priority | Bug |",
+      `| 1 | ${L1} | planned | other | Low | [B](../bugs/bug.4.x/bug.4.x.md) |`,
+    ),
+    "task",
+    REG_TASK_PATH,
+  );
+  assert.deepEqual(
+    p.rows.map((r) => r.path),
+    ["docs/tasks/task.1.a/task.1.a.md"],
+  );
+});
+
+test("bug 38: a row is reported, not skipped, when a named column holds the id's position", () => {
+  const p = parseRegistry(
+    shaped(
+      "| Priority | Nr | Title | Status | Document |",
+      "| 1 | 42 | Forty-two | planned | `docs/tasks/task.42.x/task.42.x.md` |",
+    ),
+    "task",
+    REG_TASK_PATH,
+  );
+  assert.deepEqual(p.rows, []);
+  assert.equal(p.malformed.length, 1);
+});
+
 test("bug 38: a named id column is read, wherever it is", () => {
   const p = parseRegistry(
     shaped(
