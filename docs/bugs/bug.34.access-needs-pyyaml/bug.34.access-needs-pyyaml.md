@@ -185,4 +185,18 @@ symlink into a submodule (same in v0.76.4).
 - L3: a `~/` entry in `PATH` is searched.
 - L4: the JavaScript gate passes every `MISE_`, `ASDF_` and `PYENV_` variable.
 
-**QA Verification**: pending security review 5.
+**QA Verification**: [security review 5](bug.34.security.5.access-needs-pyyaml.md): 0 High,
+1 Medium, 1 Low. Not passed.
+
+### Iteration 6
+
+**Date**: 2027-01-01
+**Developer**: Claude Code
+
+**Fix Description** (finding numbers are review 5's):
+
+- M1: the four new refusals work out `TRACKER` and `VCS` before failing, so the installer can still
+  install and update, with older copies of it too.
+- L1: the halt message says `PYTHONPATH` is not read.
+
+**QA Verification**: pending security review 6.

@@ -333,7 +333,11 @@ _rp_unread_config() {
   done
   return 0
 }
-_rp_unread_config || return 1
+# The four refusals below do not return at once. The platform is still worked out, and the failure
+# comes after it: the installer sources this file for `TRACKER` alone, and a refusal about access
+# left it with none, so nothing was installed or updated (bug 34). ACCESS_* stay unset.
+_RP_REFUSED=""
+_rp_unread_config || _RP_REFUSED=1
 
 # ── Without pyyaml, an access level cannot be read ──────────────────────────
 # The line-based reader could not be made to see every layout (bugs 30 to 34), and one it missed
@@ -345,9 +349,10 @@ if [ -f "$SKILLS_CONFIG_FILE" ] && [ -r "$SKILLS_CONFIG_FILE" ] && ! _config_pro
       "$SKILLS_CONFIG_FILE" >&2
     printf '   Install it (`python3 -m pip install pyyaml`, or your system package, e.g.\n' >&2
     printf '   `python3-yaml`) and re-run. Refusing rather than guessing `full`.\n' >&2
-    printf '   A `--user` install is not used when it lies inside the current repository.\n' >&2
-    return 1
+    printf '   PYTHONPATH is not read, and neither is a `--user` install inside this repository.\n' >&2
+    _RP_REFUSED=1
   fi
+  # Either there is no access level to read, or this run has already refused to read one.
   _RP_NOYAML=1
 fi
 
@@ -434,7 +439,7 @@ if _RP_BULK=$(config_bulk status key:tracker key:vcs shape:access nested:access.
   _RP_TEXTRA=$(_rp_val 9)
 else
   _RP_STATUS=""   # empty ⇒ the helpers below are consulted individually
-  # The gate above proved there is no access level to read, so nothing reads one.
+  # There is no access level to read, or the gate above has refused, so nothing reads one.
   if [ -n "$_RP_NOYAML" ]; then
     _RP_ACC_T=""; _RP_ACC_V=""; _RP_SHAPE=absent; _RP_EXTRA=""
   fi
@@ -502,10 +507,11 @@ fi
 # already halted on any file that may declare access. What is left is identity, whose default is
 # detection, not a guess.
 if _config_subset_refuses; then
-  printf '⚠️  %s:%s: %s is outside what the no-dependency config reader can parse — falling back\n' \
+  # Silent after a refusal: "no access level is declared here" may then be untrue.
+  [ -n "$_RP_REFUSED" ] || { printf '⚠️  %s:%s: %s is outside what the no-dependency config reader can parse — falling back\n' \
     "$SKILLS_CONFIG_FILE" "${_CONFIG_SUBSET_VERDICT%%:*}" "${_CONFIG_SUBSET_VERDICT#*:}" >&2
   printf '   to platform detection. No access level is declared here, so nothing is at risk; the\n' >&2
-  printf '   identity default is detection, not a guess.\n' >&2
+  printf '   identity default is detection, not a guess.\n' >&2; }
   _CONFIG_SUBSET_VERDICT="-"
 fi
 unset -f _rp_access_may_be_declared _rp_unread_config 2>/dev/null || true
@@ -517,16 +523,14 @@ _rp_stray="${_RP_STRAY-$(config_stray_key)}"
 if [ -n "$_rp_stray" ]; then
   printf '❌ %s: %s is not read, so it does nothing. A restriction is written\n     access:\n       tracker: manual\n' \
     "$SKILLS_CONFIG_FILE" "$_rp_stray" >&2
-  unset _rp_stray
-  return 1
+  _RP_REFUSED=1
 fi
 unset _rp_stray
 _rp_stray="${_RP_TEXTRA-$(config_unknown_child tracker workflowFile)}"
 if [ -n "$_rp_stray" ]; then
   printf '❌ %s: tracker: %s is not a recognised key. The only key is workflowFile.\n' \
     "$SKILLS_CONFIG_FILE" "$_rp_stray" >&2
-  unset _rp_stray
-  return 1
+  _RP_REFUSED=1
 fi
 unset _rp_stray
 
@@ -616,6 +620,8 @@ fi
 [ "$VCS" = "__MAP__" ] && VCS="(a mapping)"
 validate_enum "$SKILLS_CONFIG_FILE" vcs "$VCS" github bitbucket auto || return 1
 [ "$VCS" = "auto" ] && VCS=$(git remote get-url origin 2>/dev/null | grep -qi bitbucket.org && echo bitbucket || echo github)
+# The platform is known; now fail for the refusal printed above. Nothing below may run first.
+[ -z "$_RP_REFUSED" ] || { unset _RP_REFUSED; return 1; }
 
 # ── Access ──────────────────────────────────────────────────────────────────
 # Reject an `access:` written in a shape the per-system reader cannot honour, rather than reading
@@ -684,7 +690,7 @@ if [ "$ACCESS_TRACKER" != "full" ]; then
     "$ACCESS_TRACKER" >&2
 fi
 
-unset _RP_BULK _RP_STATUS _RP_TRACKER _RP_VCS _RP_SHAPE _RP_ACC_T _RP_ACC_V _RP_PARSE_REASON _RP_NOYAML _RP_STRAY _RP_TEXTRA _RP_ABOVE _RP_ABOVE_FILE
+unset _RP_BULK _RP_STATUS _RP_TRACKER _RP_VCS _RP_SHAPE _RP_ACC_T _RP_ACC_V _RP_PARSE_REASON _RP_NOYAML _RP_STRAY _RP_TEXTRA _RP_ABOVE _RP_ABOVE_FILE _RP_REFUSED
 unset -f _rp_rec _rp_val _rp_sig _rp_acc 2>/dev/null || true
 
 export TRACKER VCS ACCESS_TRACKER ACCESS_VCS

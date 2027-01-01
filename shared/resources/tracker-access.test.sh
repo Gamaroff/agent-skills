@@ -1970,6 +1970,15 @@ for shape in \
   assert_eq "…grants nothing" "$AT" ""
 done
 
+# The refusal still says which platform this is: the installer reads TRACKER and nothing else.
+D=$(fixture b34-identity 'tracker: jira\naccess:\n  tracker: read-only\n')
+run_case "$D" "AGENT_SKILLS_CONFIG_TIER=awk"
+assert_eq "refused without pyyaml, the platform is still known" "$RC:$T:$V:$AT" "1:jira:github:"
+assert_stderr_has "…and PYTHONPATH is named" "PYTHONPATH is not read"
+printf 'tracker: jira\njira:\n  access: public\n' >"$D/skills-config.yaml"
+run_case "$D"
+assert_eq "refused for a stray key, the platform is still known" "$RC:$T:$V:$AT" "1:jira:github:"
+
 # A key that reads as a restriction and is not one, on the tier with a parser.
 for shape in \
   'tracker:\n  access: manual\n' \
