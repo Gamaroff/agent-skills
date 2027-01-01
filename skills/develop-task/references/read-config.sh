@@ -407,14 +407,16 @@ _config_abs_path() {
 _config_user_site_safe() {
   local base="${PYTHONUSERBASE:-${HOME:-}/.local}" root dir tracked
   case "$base" in /*) ;; *) return 1 ;; esac
-  base=$(CDPATH='' cd -P -- "$base" 2>/dev/null && pwd) || return 0 # nothing there to load
+  # `builtin`, redirected: what a caller's `cd` wrapper or `chpwd` hook prints is not a path.
+  base=$(CDPATH='' builtin cd -P -- "$base" >/dev/null 2>&1 && pwd) || return 0 # nothing to load
   root=$(pwd -P)
   dir=$root
   while [ -n "$dir" ] && [ ! -e "$dir/.git" ]; do dir=${dir%/*}; done
   [ -n "$dir" ] && root=$dir
   case "$base/" in "$root"/*) ;; *) return 0 ;; esac
-  [ -n "$dir" ] && [ "$root" = "$(CDPATH='' cd -P -- "${HOME:-/nonexistent}" 2>/dev/null && pwd)" ] || return 1
-  tracked=$(git -c core.fsmonitor= -C "$root" ls-files -- "$base" 2>/dev/null) && [ -z "$tracked" ]
+  [ -n "$dir" ] && [ "$root" = "$(CDPATH='' builtin cd -P -- "${HOME:-/nonexistent}" >/dev/null 2>&1 && pwd)" ] || return 1
+  # Only `lib`, where Python's site is: dotfiles often track scripts in `~/.local/bin`.
+  tracked=$(git -c core.fsmonitor= -C "$root" ls-files -- "$base/lib" 2>/dev/null) && [ -z "$tracked" ]
 }
 
 _config_probe() {

@@ -686,6 +686,58 @@ describe("the shell seam answers the same as the JS tier", () => {
     });
   });
 
+  for (const shim of [
+    "cd() { return 0; }",
+    'cd() { echo NOISE; builtin cd "$@"; }',
+  ]) {
+    test(`a caller's cd does not change the seam's answer: ${shim}`, () => {
+      withRepo("access:\n  tracker: read-only\n", (dir) => {
+        spawnSync("git", ["init", "-q"], { cwd: dir });
+        mkdirSync(join(dir, "src"));
+        const r = spawnSync(
+          "bash",
+          [
+            "--noprofile",
+            "--norc",
+            "-c",
+            `${shim}; source "$1"; jsm_resolve_access; printf "%s" "$JSM_ACCESS_MODE"`,
+            "_",
+            LIB,
+          ],
+          {
+            cwd: join(dir, "src"),
+            env: childEnvFor(),
+            encoding: "utf8",
+            timeout: SPAWN_TIMEOUT_MS,
+          },
+        );
+        assert.equal(r.stdout, "read-only");
+      });
+    });
+  }
+
+  test("the reader is told which python an interpreter manager picks", () => {
+    const picks = {
+      MISE_PYTHON_VERSION: "a",
+      MISE_CONFIG_DIR: "b",
+      MISE_GLOBAL_CONFIG_FILE: "c",
+      ASDF_PYTHON_VERSION: "d",
+      XDG_CONFIG_HOME: "e",
+      XDG_DATA_HOME: "f",
+    };
+    const r = spawnSync(
+      process.execPath,
+      [
+        "-e",
+        `console.log(JSON.stringify(require(${JSON.stringify(join(SHARED, "defer-mutation.js"))}).CHILD_ENV_AT_LOAD))`,
+      ],
+      { env: { ...process.env, ...picks }, encoding: "utf8" },
+    );
+    const child = JSON.parse(r.stdout);
+    for (const [name, value] of Object.entries(picks))
+      assert.equal(child[name], value, name);
+  });
+
   test("a manual the file declares is not reported as unreadable", () => {
     withRepo("access:\n  tracker: manual\n", (dir) => {
       const r = spawnSync(

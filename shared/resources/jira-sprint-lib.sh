@@ -107,7 +107,7 @@ jsm_resolve_access() {
     resolver="/nonexistent/resolve-platform.sh"
   else
     # shellcheck disable=SC1007  # `CDPATH= cmd` is a one-command env prefix, not an empty assignment
-    resolver="$(CDPATH= cd -P -- "$(dirname "$_jsm_self")" >/dev/null 2>&1 && pwd -P || true)/resolve-platform.sh"
+    resolver="$(CDPATH= builtin cd -P -- "$(dirname "$_jsm_self")" >/dev/null 2>&1 && pwd -P || true)/resolve-platform.sh"
   fi
   unset _jsm_self
   if [ -f "$resolver" ]; then
@@ -133,7 +133,7 @@ jsm_resolve_access() {
         at=${at%/*}
       done
       [ "${at#"$top"/}" != "$at" ] || at=$top
-      cd "$at" || exit 1
+      builtin cd -- "$at" >/dev/null 2>&1 || exit 1
       # shellcheck disable=SC1090  # $resolver is computed at runtime from BASH_SOURCE; there is no
       # constant path a `source=` directive could name.
       source "$resolver" >/dev/null 2>"${cfg_err:-/dev/null}" && printf '%s' "$ACCESS_TRACKER"

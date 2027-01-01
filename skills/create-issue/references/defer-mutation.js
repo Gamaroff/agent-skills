@@ -535,7 +535,13 @@ const CHILD_ENV_AT_LOAD = Object.freeze(
       "PYENV_VERSION",
       "PYENV_ROOT",
       "MISE_DATA_DIR",
+      "MISE_CONFIG_DIR",
+      "MISE_GLOBAL_CONFIG_FILE",
+      "MISE_PYTHON_VERSION",
       "ASDF_DATA_DIR",
+      "ASDF_PYTHON_VERSION",
+      "XDG_CONFIG_HOME",
+      "XDG_DATA_HOME",
       "LD_LIBRARY_PATH",
       "APPDATA",
     ]

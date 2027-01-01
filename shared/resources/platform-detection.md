@@ -455,7 +455,7 @@ The reader runs python so that the repository cannot supply `yaml` or run its ow
 - `-E`, so `PYTHONPATH` is ignored. A PyYAML reachable only through it is not used.
 - The user site (`pip install --user`, wherever `PYTHONUSERBASE` or `HOME` puts it) is used only
   when it is an absolute path outside the current repository. Otherwise it is switched off (`-s`).
-  A home directory that is itself a repository keeps it, unless git tracks files in it.
+  A home directory that is itself a repository keeps it, unless git tracks files under its `lib`.
 - Only the absolute entries of `PATH` are searched for the interpreter.
 
 ## Env vars

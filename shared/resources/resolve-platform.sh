@@ -65,7 +65,7 @@ fi
 # exported (common in dotfiles) would otherwise get a garbage path and a silent
 # "writer not found" on every deferral.
 # shellcheck disable=SC1007  # `CDPATH= cmd` is a one-command env prefix, not an empty assignment
-_RP_SELF_DIR=$(CDPATH= cd -P -- "$(dirname -- "$_rp_self")" >/dev/null 2>&1 && pwd -P)
+_RP_SELF_DIR=$(CDPATH= builtin cd -P -- "$(dirname -- "$_rp_self")" >/dev/null 2>&1 && pwd -P)
 
 # shellcheck source=read-config.sh
 source "$(dirname "$_rp_self")/read-config.sh" || {
@@ -309,15 +309,20 @@ _rp_unread_config() {
     dir=${dir%/*}
     if [ -e "$dir/skills-config.yaml" ] || [ -L "$dir/skills-config.yaml" ] ||
       [ -e "$dir/skills-config.yml" ] || [ -L "$dir/skills-config.yml" ]; then
+      # `builtin` and the redirect: a `cd` alias, wrapper or `chpwd` hook in the caller's shell
+      # must neither change where this goes nor print into the answer (bug 34).
       above=$(
-        CDPATH='' cd -- "$dir" || exit 1
+        CDPATH='' builtin cd -- "$dir" >/dev/null 2>&1 || exit 1
         unset SKILLS_CONFIG_FILE
         source "$_RP_SELF_DIR/resolve-platform.sh" >/dev/null && printf '%s' "$ACCESS_TRACKER"
       ) || above=""
-      if [ -z "$above" ]; then
-        printf '❌ The config in %s applies here and could not be resolved (see above).\n' "$dir" >&2
-        return 1
-      fi
+      case "$above" in
+        manual | command | approve | read-only | full) ;;
+        *)
+          printf '❌ The config in %s applies here and could not be resolved (see above).\n' "$dir" >&2
+          return 1
+          ;;
+      esac
       _RP_ABOVE=$above
       _RP_ABOVE_FILE="$dir/skills-config.yaml"
       [ -f "$SKILLS_CONFIG_FILE" ] ||

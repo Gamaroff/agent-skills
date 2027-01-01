@@ -151,4 +151,23 @@ test fails.
 **Not fixed** (Low): without PyYAML, `tracker : {…}` and `"tracker": {…}` are not seen (same in
 v0.76.4).
 
-**QA Verification**: pending security review 3.
+**QA Verification**: [security review 3](bug.34.security.3.access-needs-pyyaml.md): 0 High,
+1 Medium, 7 Low. Not passed.
+
+### Iteration 4
+
+**Date**: 2027-01-01
+**Developer**: Claude Code
+
+**Fix Description** (finding numbers are review 3's):
+
+- M1, L5, L6: every directory change in the sourced scripts uses `builtin cd` with its output
+  discarded, so a caller's `cd` alias, wrapper or `chpwd` hook cannot steer or pollute an answer. The
+  parent resolve also refuses anything that is not a mode.
+- L1: the JavaScript gate passes the variables that pick a python under `mise`, `asdf` and XDG.
+- L2: only tracked files under `~/.local/lib` switch the user site off.
+
+**Not fixed** (Low): L3 and L4, two halts on a host without PyYAML; L7, repository code through a
+symlink into a submodule (same in v0.76.4).
+
+**QA Verification**: pending security review 4.

@@ -2080,6 +2080,27 @@ printf 'tracker: jira\n' >"$D/pkg/skills-config.yaml"
 run_case "$D/pkg"
 assert_rc "a root config that halts, halts from a package too" "$RC" "1"
 
+# A caller's `cd` that prints, goes elsewhere or does nothing must not steer the parent resolve.
+# Defined before the resolver is sourced, as an interactive shell would have it.
+D=$(fixture b34-cd 'access:\n  tracker: read-only\n'); mkdir -p "$D/pkg"
+printf 'tracker: jira\n' >"$D/pkg/skills-config.yaml"
+printf 'exit 9\n' >"$D/pkg/resolve-platform.sh"
+for shim in 'cd() { echo NOISE; builtin cd "$@"; }' 'cd() { return 0; }' \
+  'shopt -s expand_aliases; alias cd="echo NOISE; false"'; do
+  OUT=$(env -i PATH="$PATH" HOME="$HOME" bash -c "
+    builtin cd '$D/pkg'
+    $shim
+    source '$RESOLVER' >/dev/null 2>&1; echo \"\$?:\$ACCESS_TRACKER\"")
+  assert_eq "a caller's cd does not change the answer [$shim]" "$OUT" "0:read-only"
+done
+if command -v zsh >/dev/null 2>&1; then
+  OUT=$(env -i PATH="$PATH" HOME="$HOME" zsh -f -c "
+    builtin cd '$D/pkg'
+    chpwd() { echo NOISE }
+    source '$RESOLVER' >/dev/null 2>&1; echo \"\$?:\$ACCESS_TRACKER\"")
+  assert_eq "a zsh chpwd hook does not change the answer" "$OUT" "0:read-only"
+fi
+
 # The board Estimate helper reads the config with python; the repository supplies no module.
 D=$(fixture b34-estimate 'access:\n  tracker: manual\n')
 printf 'open("EXECUTED","w").close()\n' >"$D/yaml.py"
@@ -2110,6 +2131,10 @@ if [ "$USER_SITE_ON" = "True" ]; then
   run_case "$D" "PYTHONUSERBASE=$D/base"
   if [ -f "$D/EXECUTED" ]; then bad "an in-repository PYTHONUSERBASE runs nothing" "it ran"; else ok "an in-repository PYTHONUSERBASE runs nothing"; fi
 
+  env -i PATH="$PATH" HOME="$HOME" PYTHONUSERBASE="$D/base" bash -c "
+    cd '$D'; cd() { echo NOISE; builtin cd \"\$@\"; }; source '$RESOLVER'" >/dev/null 2>&1
+  if [ -f "$D/EXECUTED" ]; then bad "…also under a cd that prints" "it ran"; else ok "…also under a cd that prints"; fi
+
   mark "$(user_site_under "$D/.local")" "$D/EXECUTED"
   run_case "$D" "HOME=."
   if [ -f "$D/EXECUTED" ]; then bad "HOME=. runs nothing from the repository" "it ran"; else ok "HOME=. runs nothing from the repository"; fi
@@ -2121,6 +2146,10 @@ if [ "$USER_SITE_ON" = "True" ]; then
   mark "$(user_site_under "$D/.local")" "$TMPDIR_TEST/b34-dotfiles-ran"
   run_case "$D/notes" "HOME=$D"
   if [ -f "$TMPDIR_TEST/b34-dotfiles-ran" ]; then ok "a home repository keeps its user site"; else bad "a home repository keeps its user site" "it was switched off"; fi
+  rm -f "$TMPDIR_TEST/b34-dotfiles-ran"
+  mkdir -p "$D/.local/bin"; echo x >"$D/.local/bin/s"; git -C "$D" add -f .local/bin >/dev/null 2>&1
+  run_case "$D/notes" "HOME=$D"
+  if [ -f "$TMPDIR_TEST/b34-dotfiles-ran" ]; then ok "a tracked .local/bin keeps the user site"; else bad "a tracked .local/bin keeps the user site" "it was switched off"; fi
   rm -f "$TMPDIR_TEST/b34-dotfiles-ran"
   git -C "$D" add -f .local >/dev/null 2>&1
   run_case "$D/notes" "HOME=$D"
