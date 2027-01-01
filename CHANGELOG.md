@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+## [v0.76.4] - 2027-01-01
+
+### Fixed
+
+- **More access restrictions that resolved to `full` are now read or refused (bug 33).**
+  - On a host without PyYAML, a comment at column 0 inside `access:` dropped the restriction. It is
+    now read.
+  - On the same hosts, `access:` is read only as a block of `key: value` lines or a one-line flow
+    mapping. Other layouts, an indented or flow-style document, unusual line breaks and UTF-16 are
+    refused. **Migration:** rewrite the block, or install `pyyaml`.
+  - `Access:`, `access.tracker:`, `access_tracker:` and an empty mode are refused on every host.
+  - The reader no longer lets `PYTHONPATH` supply `yaml`, which ran code from the repository.
+    **Migration:** if PyYAML is reachable only through `PYTHONPATH`, install it into the interpreter.
+  - `AGENT_SKILLS_CONFIG_TIER=python` without PyYAML halts.
+  - Two regressions from v0.76.3: a U+2028 file that it let through is refused again, and braces in
+    a trailing comment no longer refuse a valid flow mapping.
+
 ## [v0.76.3] - 2027-01-01
 
 ### Fixed

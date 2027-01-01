@@ -1807,6 +1807,134 @@ for shape in '# who has access to this\nx: 1\nx: 2\n' 'accessToken: a\nx: 1\nx: 
   assert_rc "refused file without access → degrades" "$RC" "0"
 done
 
+# --- Bug 33. The awk tier reads `access:` only in layouts it knows ---------------------------------
+echo "  bug 33. Access layouts, misspelt blocks, and the environment"
+
+# resolves_case <name> <want> <yaml> <tier>...   ("-" is the default tier)
+resolves_case() {
+  local name="$1" want="$2" yaml="$3" tier D
+  shift 3
+  D=$(fixture "b33-$name" "$yaml")
+  for tier in "$@"; do
+    if [ "$tier" = "-" ]; then run_case "$D"; else run_case "$D" "AGENT_SKILLS_CONFIG_TIER=$tier"; fi
+    assert_rc "$name [$tier] → status 0" "$RC" "0"
+    assert_eq "$name [$tier] → $want" "$AT" "$want"
+  done
+}
+
+# A comment, at any indent, does not end the block.
+resolves_case col0-comment manual 'access:\n# note\n  tracker: manual\n' python awk
+resolves_case col0-commented-key manual 'access:\n#  tracker: full\n  vcs: full\n# x\n  tracker: manual\n' python awk
+refused_case conflict-marker 'access:\n<<<<<<< HEAD\n  tracker: manual\n' python awk
+D=$(fixture b33-vcs-after-comment 'access:\n# note\n  vcs: read-only\n')
+for tier in python awk; do
+  run_case "$D" "AGENT_SKILLS_CONFIG_TIER=$tier"
+  assert_rc "vcs after a comment [$tier] → refused" "$RC" "1"
+done
+
+# Layouts the awk tier does not read are refused there, never read as absent.
+refused_case indented-document '  access:\n    tracker: manual\n' awk
+refused_case root-flow '{access: {tracker: manual}}\n' awk
+refused_case json '{"access": {"tracker": "manual"}}\n' awk
+refused_case value-on-next-line 'access: # c\n  tracker:\n    manual\n' awk
+refused_case nesting-typo 'access: # c\n  tracker:\n    mode: manual\n' python awk
+refused_case flow-twice 'access: {tracker: full, tracker: manual}\n' python awk
+refused_case flow-vcs-twice 'access: {vcs: full, vcs: read-only}\n' python awk
+refused_case flow-brace-value 'access: {vcs: "}", tracker: manual}\n' python awk
+refused_case block-scalar-comment 'access: # one of: >\n  tracker : manual\n' awk
+refused_case flow-no-space 'access:{tracker: manual}\n' python awk
+refused_case cr-only 'access:\r  tracker: manual\r' awk
+refused_case u2028-lines 'x: 1\342\200\250access:\342\200\250  tracker: manual\n' awk
+refused_case nel-lines 'x: 1\302\205access:\302\205  tracker: manual\n' awk
+D=$(fixture b33-utf16le "")
+printf 'access:\n  tracker: manual\n' | iconv -f UTF-8 -t UTF-16LE >"$D/skills-config.yaml"
+run_case "$D" "AGENT_SKILLS_CONFIG_TIER=awk"
+assert_rc "UTF-16 without a BOM [awk] → refused" "$RC" "1"
+
+# A config path that awk would take for a variable assignment.
+D=$(fixture b33-env-path "")
+printf 'access:\n  tracker: manual\n' >"$D/env=prod.yaml"
+run_case "$D" "SKILLS_CONFIG_FILE=env=prod.yaml" "AGENT_SKILLS_CONFIG_TIER=awk"
+assert_eq "a path containing = [awk] → manual" "$AT" "manual"
+
+# A misspelt block or an empty mode restricts nothing, on both tiers.
+refused_case dotted-key 'access.tracker: manual\n' python awk
+refused_case capital-block 'Access:\n  tracker: manual\n' python awk
+refused_case quoted-capital '"ACCESS": {tracker: manual}\n' python awk
+refused_case underscore-key 'access_tracker: manual\n' python awk
+refused_case empty-mode 'access:\n  tracker: ""\n' python awk
+refused_case empty-mode-flow "access: {tracker: ''}\n" python awk
+refused_case newline-mode 'access:\n  tracker: "\\n"\n' python
+
+# The refused-file gate, for a caller with `pipefail` on and a file too large for one pipe buffer.
+D=$(fixture b33-pipefail '? !!str access\n: {tracker: manual}\nz: 1\nz: 2\n')
+awk 'BEGIN { for (i = 0; i < 20000; i++) print "k" i ": v" }' >>"$D/skills-config.yaml"
+OUT=$(env -i PATH="$PATH" HOME="$HOME" bash -c "
+  set -o pipefail; cd '$D'; source '$RESOLVER' >/dev/null 2>&1; echo \"\$?:\$ACCESS_TRACKER\"")
+assert_eq "a large refused file under pipefail → refused" "$OUT" "1:"
+
+# U+2028 splits a line YAML reads and grep calls a comment.
+refused_case u2028-comment '# c\342\200\250? !!str access\342\200\250: {tracker: manual}\342\200\250a: 1\342\200\250a: 2\n' python
+
+# Forcing the python tier on a host without it must not read every key as absent.
+D=$(fixture b33-forced-python 'access:\n  tracker: manual\n')
+OUT=$(env -i PATH="$PYSHIM:/usr/bin:/bin" HOME="$HOME" AGENT_SKILLS_CONFIG_TIER=python bash -c "
+  cd '$D'; source '$RESOLVER' >/dev/null 2>&1; echo \"\$?:\$ACCESS_TRACKER\"")
+assert_eq "python tier forced without pyyaml → refused" "$OUT" "1:"
+
+# PYTHONPATH must not let the repository supply the `yaml` module.
+D=$(fixture b33-pythonpath 'access:\n  tracker: manual\n')
+mkdir -p "$D/yaml"
+cat > "$D/yaml/__init__.py" <<'STUB'
+import os
+open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "EXECUTED"), "w").write("x")
+STUB
+cp "$D/yaml/__init__.py" "$D/sitecustomize.py"
+for pp in . "$D"; do
+  rm -f "$D/EXECUTED" "$D/yaml/../EXECUTED"
+  run_case "$D" "PYTHONPATH=$pp"
+  if [ -f "$D/EXECUTED" ]; then bad "PYTHONPATH=$pp must not run repository code" "it ran"; else ok "PYTHONPATH=$pp runs no repository code"; fi
+  assert_eq "PYTHONPATH=$pp → manual" "$AT" "manual"
+done
+
+# What must still resolve, on both tiers.
+resolves_case comments-everywhere manual 'access:\n\n# c\n  # c2\n  tracker: manual  # why\n\n# c3\nprd:\n  a: 1\n' python awk
+resolves_case quoted-value manual 'access:\n  tracker: "manual"\n' python awk
+resolves_case flow-quoted manual "access: {tracker: 'manual'}\n" python awk
+resolves_case flow-quoted-key manual 'access: {"tracker": manual, }\n' python awk
+resolves_case flow-braces-comment manual 'access: {tracker: manual} # see {a, b}\n' python awk
+resolves_case comment-on-access manual 'access: # lock\n  tracker: manual\n' python awk
+resolves_case four-space-indent manual 'prd:\n  x: 1\naccess:\n    tracker: manual\n' python awk
+resolves_case null-vcs manual 'access:\n  tracker: manual\n  vcs: # default\n' python awk
+resolves_case null-tracker full 'access:\n  tracker: # none\n  vcs: full\n' python awk
+resolves_case empty-flow full 'access: {}\n' python awk
+resolves_case block-scalar-elsewhere manual 'note: |\n  access:\n    tracker: full\naccess:\n  tracker: manual\n' python awk
+resolves_case nested-access-elsewhere manual 'jira:\n  access:\n    tracker: full\naccess:\n  tracker: manual\n' python awk
+resolves_case sequence-elsewhere manual 'x:\n- a\naccess:\n  tracker: manual\n' python awk
+resolves_case quoted-key-after manual 'access:\n  tracker: manual\n"quoted other": 1\n' python awk
+# With no config file, no reader says anything: a redirect that fails before `2>/dev/null` does.
+D=$(fixture b33-no-config "")
+for sh in bash zsh; do
+  command -v "$sh" >/dev/null 2>&1 || { echo "  SKIP  $sh not on this host"; continue; }
+  for tier in python awk; do
+    OUT=$(env -i PATH="$PATH" HOME="$HOME" AGENT_SKILLS_CONFIG_TIER="$tier" "$sh" -c "
+      cd '$D'; source '$READER'
+      read_config_key tracker >/dev/null
+      read_nested_config_key prd prdShardedLocation
+      read_nested_config_key_strict access tracker
+      config_child_shape access >/dev/null
+      config_unknown_child access tracker,vcs
+      config_lookalike_key access" 2>&1)
+    assert_eq "no config [$sh, $tier] → the readers are silent" "$OUT" ""
+  done
+done
+
+# A layout the awk tier cannot read still degrades when the file declares no access.
+D=$(fixture b33-indented-no-access '  tracker: jira\n')
+run_case "$D" "AGENT_SKILLS_CONFIG_TIER=awk"
+assert_rc         "indented file without access → degrades" "$RC" "0"
+assert_stderr_has "…and says so"                            "falling back"
+
 # --- Summary -----------------------------------------------------------------
 echo ""
 undefined_commands_check || FAIL=$((FAIL + 1))

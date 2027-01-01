@@ -77,6 +77,7 @@ import sys
 # interpreter supports it, which closes the same hole earlier (at site import) — this line is what
 # covers the interpreters that support neither.
 sys.path[:] = [p for p in sys.path if p not in ("", ".")]
+import re
 import yaml
 
 # YAML says last-wins on a duplicate key; that is technically correct and operationally awful here.
@@ -267,7 +268,20 @@ def answer(spec):
         p = d.get(parent)
         if not isinstance(p, dict):
             return ("s", "__NONE__")
-        return _scalar(p.get(child))
+        v = p.get(child)
+        # An empty access mode would read as "not configured", which is `full`. Hand the caller a
+        # value it must reject instead (bug 33).
+        if parent == "access" and isinstance(v, str) and not v.strip():
+            return ("v", "(empty)")
+        return _scalar(v)
+    if kind == "lookalike":
+        # A top-level key that looks like the <rest> block but is not it restricts nothing.
+        for k in d:
+            # `access:{tracker: manual}`, with no space, is one key that starts `access:`.
+            if (isinstance(k, str) and k != rest
+                    and re.match(r"(?i)%s(:|([._-](tracker|vcs))?\Z)" % rest, k)):
+                return ("v", ascii(k)[:40])
+        return ("s", "__NONE__")
     if kind == "extra":
         # The first key of <parent> outside the known list, escaped to printable ASCII.
         parent, _, known = rest.partition(".")
@@ -291,8 +305,8 @@ if mode == "status":
     print("ok")
 elif mode == "key":
     print(answer("key:" + sys.argv[3])[1])
-elif mode == "shape":
-    print(answer("shape:" + sys.argv[3])[1])
+elif mode in ("shape", "lookalike"):
+    print(answer("%s:%s" % (mode, sys.argv[3]))[1])
 elif mode in ("nested", "extra"):
     print(answer("%s:%s.%s" % (mode, sys.argv[3], sys.argv[4]))[1])
 elif mode == "bulk":
@@ -355,11 +369,13 @@ _config_probe() {
       #               demoting such a host to the awk tier would be a worse outcome than the risk —
       #               hence the import check per flag rather than a blind choice by version.
       #   ""          neither flag exists; the program's own sys.path prologue is the whole defence.
+      # PYTHONPATH is emptied for every flag: -P honours it, and `PYTHONPATH=.` in a developer's
+      # shell let the repository supply `yaml` or `sitecustomize` and run its own code (bug 33).
       for flag in -P -I ""; do
         if [ -n "$flag" ]; then
-          "$py" "$flag" -c "${_CONFIG_PY_SAFE_PATH}import yaml" >/dev/null 2>&1 || continue
+          PYTHONPATH='' "$py" "$flag" -c "${_CONFIG_PY_SAFE_PATH}import yaml" >/dev/null 2>&1 || continue
         else
-          "$py" -c "${_CONFIG_PY_SAFE_PATH}import yaml" >/dev/null 2>&1 || continue
+          PYTHONPATH='' "$py" -c "${_CONFIG_PY_SAFE_PATH}import yaml" >/dev/null 2>&1 || continue
         fi
         _CONFIG_PY="$py"
         _CONFIG_PY_ISOLATE="$flag"
@@ -386,10 +402,22 @@ _config_py_run() {
   # A crash (a value python cannot print) is a refusal, never "tier 1 unavailable": the awk tier
   # skipped its subset scan when the probe succeeded, so it must not answer in its place (bug 32).
   if [ -n "$_CONFIG_PY_ISOLATE" ]; then
-    "$_CONFIG_PY" "$_CONFIG_PY_ISOLATE" -c "$_CONFIG_PY_PROG" "$SKILLS_CONFIG_FILE" "$@" 2>/dev/null
+    PYTHONPATH='' "$_CONFIG_PY" "$_CONFIG_PY_ISOLATE" -c "$_CONFIG_PY_PROG" "$SKILLS_CONFIG_FILE" "$@" 2>/dev/null
   else
-    "$_CONFIG_PY" -c "$_CONFIG_PY_PROG" "$SKILLS_CONFIG_FILE" "$@" 2>/dev/null
+    PYTHONPATH='' "$_CONFIG_PY" -c "$_CONFIG_PY_PROG" "$SKILLS_CONFIG_FILE" "$@" 2>/dev/null
   fi || printf '__ERR__:0:the config reader failed on this file\n'
+}
+
+# _config_awk <awk args...> — run awk on the config file, silently. A relative path gets `./`, or awk
+# takes one holding `=` for a variable assignment and reads stdin instead (bug 33). Not a `<`
+# redirect: zsh reports a missing file from a redirect whatever `2>/dev/null` says.
+_config_awk() {
+  local file="$SKILLS_CONFIG_FILE"
+  case "$file" in
+    /*) : ;;
+    *) file="./$file" ;;
+  esac
+  awk "$@" "$file" 2>/dev/null
 }
 
 # config_file_status — can skills-config.yaml be trusted?
@@ -421,7 +449,7 @@ config_file_status() {
   # another. A heuristic that is not a parser must not invent malformation it cannot prove.
   #
   # Block scalars are still tracked so their free-form body is never graded as YAML.
-  if awk '
+  if _config_awk '
     {
       n = match($0, /[^ \t]/)
       indent = (n ? n - 1 : -1)
@@ -433,7 +461,7 @@ config_file_status() {
     /:[[:space:]]*[|>][0-9+-]*[[:space:]]*$/ { in_bs = 1; bs_indent = indent; next }
     /^[[:space:]]*:/                         { bad = 1; exit }
     END                                      { exit (bad ? 1 : 0) }
-  ' "$SKILLS_CONFIG_FILE" 2>/dev/null; then
+  '; then
     echo unverified
   else
     echo malformed
@@ -483,6 +511,11 @@ config_file_status() {
 # sit outside the subset; that is the entire point. Two overlapping awk lints with an unstated
 # relationship drift — the way _config_denull drifted across two call sites — so the relationship
 # is stated here and in config_file_status's own header rather than left to be inferred.
+#
+# `access:` is also read POSITIVELY: only the layouts the scan recognises (a block of `key: value`
+# lines at one indent, or a one-line flow mapping of plain entries) are accepted, and everything
+# else under it is refused. Refusing known-bad spellings one at a time left the next one reading as
+# absent, which is `full` (bugs 30 to 33).
 #
 # "-"  = within the subset, or tier 1 is authoritative, or there is no file.
 # else = "<line>:<construct>" naming the FIRST construct outside it.
@@ -553,11 +586,37 @@ _config_subset_scan() {
       QKEY = "^[[:space:]]*[\"\047][^\"\047]*[\"\047][[:space:]]*:"
       ns = split(scopes, sc, ",")
       for (i = 1; i <= ns; i++) { split(sc[i], kv, ":"); scope[kv[1]] = kv[2] }
+      # The one-line flow form of `access:`. A value holds no comma or brace, so splitting on
+      # commas and reading up to the first `}` are both exact for anything FLOW matches.
+      q = "\047"
+      FKEY = "([A-Za-z0-9_.-]+|\"[A-Za-z0-9_.-]+\"|" q "[A-Za-z0-9_.-]+" q ")"
+      FVAL = "(\"[^\",{}]*\"|" q "[^" q ",{}]*" q "|[A-Za-z0-9_~-]+)"
+      FENT = FKEY "[ \t]*:[ \t]+" FVAL
+      FLOW = "^[{][ \t]*(" FENT "([ \t]*,[ \t]*" FENT ")*([ \t]*,)?)?[ \t]*[}]$"
+      EMPTY = "^(\"[ \t]*\"|" q "[ \t]*" q ")$"
+    }
+
+    function flow_check(m,    n, i, part, k, v, seen) {
+      if (m !~ FLOW) refuse("a flow mapping under `access:` that it cannot read")
+      n = split(substr(m, 2, length(m) - 2), part, ",")
+      for (i = 1; i <= n; i++) {
+        k = part[i]; sub(/:.*$/, "", k); gsub(/^[ \t]+|[ \t]+$/, "", k); gsub(/^["\047]|["\047]$/, "", k)
+        if (k == "") continue
+        if (k in seen) refuse("a duplicate `" k ":` key under `access:`")
+        seen[k] = 1
+        v = part[i]; sub(/^[^:]*:/, "", v); gsub(/^[ \t]+|[ \t]+$/, "", v)
+        if (v ~ EMPTY) refuse("an empty access mode")
+      }
     }
 
     # A BOM sits before the first key and hides it from every anchored regex below.
     NR == 1 && substr($0, 1, 3) == "\357\273\277" { refuse("a UTF-8 byte-order mark") }
     NR == 1 && (substr($0, 1, 2) == "\377\376" || substr($0, 1, 2) == "\376\377") { refuse("a UTF-16 byte-order mark") }
+
+    # YAML also breaks a line at a lone CR, U+0085, U+2028 and U+2029. awk does not, so what it
+    # reads as one line, perhaps a comment, is several lines to a parser.
+    /\r./                                    { refuse("a bare carriage return as a line break") }
+    /\302\205|\342\200\250|\342\200\251/     { refuse("a Unicode line break") }
 
     { n = match($0, /[^ \t]/); indent = (n ? n - 1 : -1) }
 
@@ -569,11 +628,20 @@ _config_subset_scan() {
 
     /^---([[:space:]]|$)/                    { refuse("a document separator (`---`)") }
     /^\.\.\.[[:space:]]*$/                   { refuse("a document separator (`...`)") }
-    /:[[:space:]]*[|>][0-9+-]*[[:space:]]*$/ { in_bs = 1; bs_indent = indent; next }
+
+    # Every top-level key is read at column 0, so a document written any other way hides them all.
+    !started {
+      started = 1
+      if (indent > 0) refuse("an indented document")
+      if ($0 ~ /^[{[]/) refuse("a flow-style document")
+    }
 
     # A trailing comment cannot alias anything, and scanning it would refuse a config that merely
     # DESCRIBES an anchor. Stripping can only remove text, so it can never invent a refusal.
     { s = $0; sub(/[[:space:]]#.*$/, "", s); sub(/[[:space:]]+$/, "", s) }
+    # Judged on the stripped line: a comment ending `: >` is not a block scalar header. The header
+    # line itself is still checked below; only its body is skipped.
+    s ~ /:[[:space:]]*[|>][0-9+-]*$/         { in_bs = 1; bs_indent = indent }
 
     # The top-level key every following indented line sits under — what a scoped key is judged by.
     indent == 0 { top = s; sub(/^["\047]/, "", top); sub(/["\047]?[[:space:]]*:.*$/, "", top) }
@@ -657,11 +725,46 @@ _config_subset_scan() {
     # like `branchPattern: "epic/{p}.{n}.{slug}"`, are unaffected.
     { if (gsub(/\{/, "{", s) > gsub(/\}/, "}", s)) refuse("a flow mapping spanning lines") }
 
+    # `access:`, read positively. Only these layouts are accepted under it.
+    indent == 0 {
+      # The line that ends the block must itself be a key, or it is not the end of anything: a
+      # merge-conflict marker, or a sequence item giving `access` a list.
+      if (in_access && (s ~ /^-/ || s !~ /:([ \t]|$)/)) refuse("a line under `access:` that it cannot read")
+      in_access = 0
+      if (s ~ /^access:/) {
+        rest = substr(s, 8)
+        if (rest != "" && rest !~ /^[ \t]/) refuse("no space after `access:`")
+        sub(/^[ \t]+/, "", rest)
+        if (rest == "") { in_access = 1; col = -1; nested = 0 }
+        else if (rest ~ /^[{]/) flow_check(rest)
+        # Any other value is a scalar, which the resolver refuses by name.
+      }
+    }
+    in_access && indent > 0 {
+      entry = substr(s, indent + 1)
+      if (col < 0) col = indent
+      keyed = (entry ~ /^[A-Za-z0-9_.-]+:([ \t]|$)/)
+      if (keyed && indent == col) {
+        v = entry; sub(/^[^:]*:[ \t]*/, "", v)
+        if (v ~ EMPTY) refuse("an empty access mode")
+        nested = (v == "")
+      } else if (!(keyed && nested && indent > col)) {
+        # A nested mapping is let through for the reader to name; anything else is refused.
+        refuse("a line under `access:` that it cannot read")
+      }
+    }
+
     END { if (!found) printf "-" }
-  ' "$SKILLS_CONFIG_FILE" 2>/dev/null)
+  ' 2>/dev/null <"$SKILLS_CONFIG_FILE")
 
   # An awk that died, or a file it could not read, must not read as "clean".
   [ -n "$_CONFIG_SUBSET_VERDICT" ] || _CONFIG_SUBSET_VERDICT="0:an unreadable file"
+
+  # awk cannot be relied on to see a NUL, so count them outside it (UTF-16 or UTF-32, no BOM).
+  if [ "$_CONFIG_SUBSET_VERDICT" = "-" ] &&
+    [ "$(LC_ALL=C tr -d '\000' 2>/dev/null <"$SKILLS_CONFIG_FILE" | wc -c)" -ne "$(wc -c <"$SKILLS_CONFIG_FILE")" ]; then
+    _CONFIG_SUBSET_VERDICT="0:a NUL byte (a UTF-16 or UTF-32 file)"
+  fi
 }
 
 # _config_subset_refuses — true when the tier-2 scan found a construct outside the subset.
@@ -686,13 +789,13 @@ config_child_shape() {
   fi
   [ "${AGENT_SKILLS_CONFIG_TIER:-}" = "python" ] && { echo absent; return 0; }
 
-  awk -v p="$parent" '
+  _config_awk -v p="$parent" '
     $0 ~ "^"p":[[:space:]]*$"      { print "mapping"; found=1; exit }
     $0 ~ "^"p":[[:space:]]*\\{"    { print "mapping"; found=1; exit }
     $0 ~ "^"p":[[:space:]]*#"      { print "mapping"; found=1; exit }
     $0 ~ "^"p":[[:space:]]*[^[:space:]]" { print "scalar"; found=1; exit }
     END { if (!found) print "absent" }
-  ' "$SKILLS_CONFIG_FILE" 2>/dev/null
+  '
 }
 
 # _config_denull <value> — echo "" for any YAML null spelling, otherwise the value unchanged.
@@ -741,7 +844,7 @@ read_config_key() {
   # tier of a stock macOS host, where /usr/bin/python3 ships without pyyaml, so the awk tier is the
   # only tier. A flow mapping or sequence is reported as __MAP__, which is what tier 1 already
   # returns for it and what the resolver reads as "no scalar override" → auto.
-  val=$(awk "/^${key}:/{
+  val=$(_config_awk "/^${key}:/{
     v = \$0
     sub(/^[^:]*:[[:space:]]*/, \"\", v)
     if (v ~ /^[{[]/) { print \"__MAP__\"; exit }
@@ -750,7 +853,7 @@ read_config_key() {
     gsub(/^[\"\\047]|[\"\\047]\$/, \"\", v)
     print v
     exit
-  }" "$SKILLS_CONFIG_FILE" 2>/dev/null)
+  }")
   # __MAP__ is this reader's own signal, not a config value — pass it through untouched so the
   # caller resolves it exactly as it does the tier-1 answer.
   [ "$val" = "__MAP__" ] && { echo __MAP__; return 0; }
@@ -790,7 +893,9 @@ read_nested_config_key() {
   # Tier 2: block form (`^parent:` then an indented `child:`) and the inline flow form
   # (`parent: {child: value, ...}`). The flow form used to read as empty here, so an operator who
   # wrote `access: {tracker: manual}` silently got the permissive default on any host without pyyaml.
-  val=$(awk -v p="$parent" -v c="$child" '
+  val=$(_config_awk -v p="$parent" -v c="$child" '
+    # A blank or comment line, at any indent, does not end a block (bug 33).
+    /^[[:space:]]*(#.*)?$/ { next }
     $0 ~ "^"p":[[:space:]]*\\{" {
       # A flow map that does not close on this line is beyond what awk should attempt. Emitting
       # nothing here read as "not configured" and resolved access to `full` — a silent escalation.
@@ -818,13 +923,13 @@ read_nested_config_key() {
     in_block && /^[^[:space:]]/ { in_block=0 }
     in_block && $0 ~ "^[[:space:]]+"c":" {
       sub("^[[:space:]]+"c":[[:space:]]*", "")
-      sub(/[[:space:]]+#.*$/, "")
+      sub(/(^|[[:space:]]+)#.*$/, "")
       gsub(/[[:space:]]+$/, "")
       gsub(/^["\x27]|["\x27]$/, "")
       print
       exit
     }
-  ' "$SKILLS_CONFIG_FILE" 2>/dev/null)
+  ')
   [ "$val" = "__UNREADABLE__" ] && val=""
   _config_denull "$val"
 }
@@ -874,20 +979,20 @@ read_nested_config_key_strict() {
 # `parent.child` holds a block mapping rather than a scalar or a null. Echoes nothing otherwise.
 # Split out of the strict reader so the look-ahead has one home and cannot drift into a second copy.
 _config_nested_shape_awk() {
-  awk -v p="$1" -v c="$2" '
-    $0 ~ "^"p":[[:space:]]*$" { in_block = 1; next }
+  _config_awk -v p="$1" -v c="$2" '
+    /^[[:space:]]*(#.*)?$/ { next }
+    $0 ~ "^"p":[[:space:]]*(#.*)?$" { in_block = 1; next }
     in_block && /^[^[:space:]]/ { exit }
     in_block && !want && $0 ~ "^[[:space:]]+"c":[[:space:]]*(#.*)?$" {
       n = match($0, /[^ \t]/); child_indent = (n ? n - 1 : 0)
       want = 1; next
     }
     want {
-      if ($0 ~ /^[[:space:]]*$/ || $0 ~ /^[[:space:]]*#/) next
       n = match($0, /[^ \t]/); indent = (n ? n - 1 : 0)
       if (indent > child_indent) print "mapping"
       exit
     }
-  ' "$SKILLS_CONFIG_FILE" 2>/dev/null
+  '
 }
 
 
@@ -906,7 +1011,7 @@ config_unknown_child() {
   [ -f "$SKILLS_CONFIG_FILE" ] || return 0
 
   # Tier 2: the flow form on the parent's line, or every line at the first child's indent.
-  awk -v p="$1" -v known="$2" '
+  _config_awk -v p="$1" -v known="$2" '
     function check(entry,   k) {
       k = entry
       sub(/:([[:space:]].*)?$/, "", k)
@@ -918,7 +1023,8 @@ config_unknown_child() {
     $0 ~ "^"p":[[:space:]]*\\{" {
       line = $0
       sub(/^[^{]*\{/, "", line)
-      sub(/\}[^}]*$/, "", line)
+      # The first `}`: a later one belongs to a trailing comment.
+      sub(/\}.*$/, "", line)
       n = split(line, parts, ",")
       for (i = 1; i <= n; i++) {
         entry = parts[i]
@@ -935,7 +1041,31 @@ config_unknown_child() {
       if (child < 0) child = at
       if (at <= child) check(substr($0, at + 1))
     }
-  ' "$SKILLS_CONFIG_FILE" 2>/dev/null
+  '
+}
+
+# config_lookalike_key <parent> — echo the first top-level key that looks like <parent> but is not
+# it (`Access`, `access.tracker`, `access_vcs`), quoted; echo nothing when there is none. Nothing
+# reads such a key, so the restriction under it does not apply (bug 33).
+config_lookalike_key() {
+  local out
+  if out=$(_config_py_run lookalike "$1"); then
+    case "$out" in
+      __NONE__ | __ERR__ | __ERR__:*) : ;;
+      *) printf '%s' "$out" ;;
+    esac
+    return 0
+  fi
+  [ -f "$SKILLS_CONFIG_FILE" ] || return 0
+
+  _config_awk -v p="$1" '
+    /^[^[:space:]#]/ && /:([[:space:]]|$)/ {
+      k = $0
+      sub(/[[:space:]]*:([[:space:]].*)?$/, "", k)
+      gsub(/^["\047]|["\047]$/, "", k)
+      if (k != p && tolower(k) ~ ("^" p "(:|([._-](tracker|vcs))?$)")) { printf "\047%s\047", k; exit }
+    }
+  '
 }
 
 # config_bulk <spec>... — answer several questions in ONE python spawn.
@@ -946,7 +1076,7 @@ config_unknown_child() {
 # escaping; the kind byte is what stops a value from ever being read as a signal. Use `config_bulk_get` to read a record rather than open-coding the framing — an earlier
 # version shipped an encoder with no decoder and the two drifted immediately.
 #
-# Specs: `status` | `key:<K>` | `shape:<P>` | `nested:<P>.<C>` | `extra:<P>.<C,C>`. Prints one line per spec, in order,
+# Specs: `status` | `key:<K>` | `shape:<P>` | `nested:<P>.<C>` | `extra:<P>.<C,C>` | `lookalike:<P>`. Prints one line per spec, in order,
 # using the same sentinels as the individual readers (`__NONE__`, `__MAP__`, `__ERR__`).
 # Returns 1 when tier 1 is unavailable, so the caller falls back to the individual readers — which
 # is also the only correct behaviour, since the awk tier has to answer each question separately.
