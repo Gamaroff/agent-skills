@@ -28,7 +28,7 @@ locale of its encoding.
 
 **Actual Behavior**: It resolves `github`, with a warning that the file could not be parsed.
 
-**Impact**: The `v0.77.0` release job failed on it, so that release was not published. A declared
+**Impact**: The `v0.77.0` release job failed on it, so that release was published by hand. A declared
 access level is not lost: a file that mentions `access` and cannot be parsed halts.
 
 ---
