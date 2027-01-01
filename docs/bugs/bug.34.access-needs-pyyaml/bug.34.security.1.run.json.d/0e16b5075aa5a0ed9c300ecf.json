@@ -1,0 +1,45 @@
+{
+  "sink": "payload-key",
+  "entry": "shell-argv:probe-access.sh",
+  "name": "shell resolver, 6.0.5",
+  "call_site": "shared/resources/resolve-platform.sh:610",
+  "verdict": "present-but-inert",
+  "reason": "a-hostile-case-passed-a-control-that-rejects-others",
+  "executed": 56,
+  "passed": 38,
+  "reproduced": 14,
+  "overblocked": 4,
+  "declined": 0,
+  "declined_cases": [],
+  "escaped": 0,
+  "observation_limits": [
+    "effects-after-accept"
+  ],
+  "shells": [
+    "bash",
+    "zsh"
+  ],
+  "interpreter": null,
+  "fake_gh": null,
+  "argv": [
+    "shell",
+    "6.0.5",
+    "head",
+    "{input}"
+  ],
+  "args": null,
+  "refusal": null,
+  "input_shape": null,
+  "slot": null,
+  "binds": null,
+  "fixture_setup": null,
+  "fixture_copy": null,
+  "cases_source": {
+    "kind": "cases-file",
+    "path": "/tmp/claude-1000/s/998892362637/scratchpad/sec34/cases/shell.json",
+    "sha256": "06ef36fe0d9988b4684134aa2fbbca319c8cbe4021c0aec5d2fbed842ba01038",
+    "count": 28
+  },
+  "reason_detail": null,
+  "ran_at": "2027-01-01T10:24:58.928Z"
+}

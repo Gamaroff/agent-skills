@@ -95,4 +95,35 @@ including `access.tracker: full`, and including the word in a value or a trailin
 
 **Testing**: new cases in `tracker-access.test.sh` and `access-config-parity.test.mjs`.
 
-**QA Verification**: pending an independent review before release.
+**QA Verification**: [security review 1](bug.34.security.1.access-needs-pyyaml.md): 0 High,
+5 Medium, 12 Low. Not passed.
+
+### Iteration 2
+
+**Date**: 2027-01-01
+**Developer**: Claude Code
+
+**Fix Description** (finding numbers are review 1's):
+
+- M1: the JavaScript gate also reads a config below the directory the CLI passes. So does
+  `jira-sprint-lib.sh`, which is anchored to the repository root.
+- M2, L5: the JavaScript gate runs the resolver when `tracker:` or `vcs:` may be refused, and reads
+  the verbatim binary tag and YAML's other line breaks.
+- M3: the search above the current directory runs when that directory has its own config.
+- M4: the access word allows doubled, dropped and swapped letters and more prefixes and suffixes.
+- M5, L1: the Python user site is used only from outside the repository.
+- L2: only absolute `PATH` entries are searched for the interpreter.
+- L3, L4, L6: the no-PyYAML scan ignores an escaped backslash, and catches a lone CR after a
+  backslash, a `#` line closing a quoted value, and a non-ASCII letter in a top-level key.
+- L8, L10: `jira-sprint-lib.sh` clears an inherited memo and reports only a real refusal.
+- L9: the config is read as UTF-8 with an optional byte-order mark.
+- L11: `tracker_write` does not run its command when the mode has been unset.
+- L12: the documentation now states the exception.
+
+**Not fixed** (Low, same in v0.76.4): L7, a submodule or other nested `.git` stops the upward
+search.
+
+**Testing**: one or more new cases per finding; each fix was removed in a scratch copy to confirm a
+test fails.
+
+**QA Verification**: pending security review 2.

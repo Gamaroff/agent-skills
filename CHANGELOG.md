@@ -21,8 +21,15 @@ All notable changes to this project will be documented in this file. Format foll
     `tracker: {access: …}`, invisible characters) halt, as do `Tracker:` and a list under
     `tracker:`.
   - `skills-config.yml`, a config above the current directory and a broken link are no longer
-    ignored: they halt when they may declare a restriction.
-  - `PYTHONUSERBASE` could make the reader run code from the repository.
+    ignored: they halt when they may declare a restriction. A package's own config no longer hides
+    one declared above it.
+  - The JavaScript CLIs no longer write where the shell halts or reads a restriction: `tracker:
+    manual` and its variants, and a config below the repository root.
+  - `PYTHONUSERBASE`, `HOME` or a relative `PATH` entry could make the reader run code from the
+    repository. The Python user site is now used only when it lies outside the repository.
+  - `jira-sprint-lib.sh` trusted an inherited `JSM_ACCESS_MODE`, and `tracker_write` ran its
+    command after a refused re-source.
+  - A config with a byte-order mark was read wrongly in a non-UTF-8 locale.
 
 ## [v0.76.4] - 2027-01-01
 

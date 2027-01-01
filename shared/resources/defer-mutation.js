@@ -720,7 +720,10 @@ function mayDeclareAccess(text) {
   // below), so a config that documents the option in a commented-out block does
   // spawn once per process. That cost is accepted: under-matching the word is an
   // escalation, and over-matching it is only slow.
-  const body = text.replace(/^[ \t]*#.*$/gm, "");
+  // YAML also ends a line at CR, U+0085, U+2028 and U+2029, so those end a comment too.
+  const body = text
+    .replace(/[\r\u0085\u2028\u2029]/g, "\n")
+    .replace(/^[ \t]*#.*$/gm, "");
 
   // The `access` test runs on the RAW text, comments included. That is a
   // deliberate over-match, and it is what `_rp_access_may_be_declared` does too:
@@ -732,8 +735,13 @@ function mayDeclareAccess(text) {
   // The metacharacter tests below run on the stripped body instead, because those
   // are about YAML constructs and prose punctuation is not one. That split is the
   // whole point: over-match the word, under-match the syntax.
-  // `access` and the misspellings the resolver refuses (`acess`, `acces`, `accss`).
-  if (/ac{1,2}(es|ss|ee)/i.test(text)) return true;
+  // `access` and the misspellings the resolver refuses (`acess`, `acccess`, `acsess`), read with
+  // the separators removed as the resolver reads them. Mirrors _CONFIG_ACCESS_WORD.
+  const letters = text.replace(/[_.\-0-9]+/g, "");
+  if (/a+c+e+s+|a+c+s+e+s+|a+s+c+e+s+|accs+/i.test(letters)) return true;
+  // The resolver also halts on a `tracker:` or `vcs:` holding anything but a platform name, or
+  // spelt in another case, and a halt reads `manual`.
+  if (mayHaltOnIdentity(body)) return true;
   if (text.includes("\0")) return true; // UTF-16 or UTF-32
   if (body.includes("\\")) return true; // an escape could spell `access`
   if (/[^\x00-\x7F]/.test(body)) return true; // unicode escape, homoglyph
@@ -742,7 +750,33 @@ function mayDeclareAccess(text) {
   // Matching a bare `&`/`*`/`!` anywhere would match ordinary prose.
   if (/(^|[:\-]\s*)[&*][A-Za-z0-9_-]/m.test(body)) return true;
   if (/<<\s*:/.test(body)) return true;
-  if (/(^|\s)!!?[A-Za-z]/m.test(body)) return true;
+  if (/(^|\s)!(!?[A-Za-z]|<)/m.test(body)) return true;
+  return false;
+}
+
+/**
+ * Could the resolver halt on `tracker:` or `vcs:`? True too often costs only a spawn, so a line
+ * opening a flow mapping or a `?` key is not parsed and always says yes.
+ */
+function mayHaltOnIdentity(body) {
+  if (/^[ \t]*[{?]/m.test(body)) return true;
+  const lines = body.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const m = /^(["']?)(tracker|vcs)\1[ \t]*:(.*)$/i.exec(lines[i]);
+    if (!m) continue;
+    const [, , key, rest] = m;
+    if (key !== key.toLowerCase()) return true;
+    const value = rest.replace(/(^|[ \t])#.*$/, "").trim();
+    if (value) {
+      if (!/^(["']?)(auto|github|jira|bitbucket)\1$/.test(value)) return true;
+      continue;
+    }
+    // A block under the key: only `tracker.workflowFile` is read.
+    const next = lines.slice(i + 1).find((l) => l.trim() !== "");
+    if (next === undefined || !/^([ \t]|-)/.test(next)) continue;
+    if (!(key === "tracker" && /^[ \t]+workflowFile[ \t]*:/.test(next)))
+      return true;
+  }
   return false;
 }
 
@@ -764,8 +798,8 @@ function linkExists(p) {
 function hasUnreadConfig(cwd, file, usable) {
   if (!usable && linkExists(file)) return true;
   if (linkExists(path.join(cwd, "skills-config.yml"))) return true;
-  if (usable) return false;
-  // Above `cwd`, up to the repository root. Outside a repository, nothing.
+  // Above `cwd`, up to the repository root, whether or not `cwd` has a config of its own. Outside
+  // a repository, nothing.
   let root = path.resolve(cwd);
   while (!linkExists(path.join(root, ".git"))) {
     if (path.dirname(root) === root) return false;
@@ -780,6 +814,30 @@ function hasUnreadConfig(cwd, file, usable) {
       return true;
   }
   return false;
+}
+
+/**
+ * The nearest directory that holds a config, from where this process runs up to but not including
+ * `cwd`. Null when the process does not run below `cwd`.
+ */
+function nestedConfigDir(cwd) {
+  let dir;
+  let top;
+  try {
+    dir = fs.realpathSync(process.cwd());
+    top = fs.realpathSync(cwd);
+  } catch {
+    return null;
+  }
+  if (!dir.startsWith(top + path.sep)) return null;
+  for (; dir !== top; dir = path.dirname(dir)) {
+    if (
+      linkExists(path.join(dir, CONFIG_BASENAME)) ||
+      linkExists(path.join(dir, "skills-config.yml"))
+    )
+      return dir;
+  }
+  return null;
 }
 
 /** Default budget for one resolver probe, in ms. */
@@ -1046,11 +1104,17 @@ function resolveAccessTracker(env = process.env, opts = {}) {
   // still gets it, which is the entire point of the task. `config: false` exists
   // for the suites that pin the env tier in isolation, not as a way for a call
   // site to skip the file.
+  const from = [];
   if (opts.config !== false) {
-    const { mode, kind, reason } = readConfiguredAccessTracker(
-      env,
-      opts.cwd || process.cwd(),
-    );
+    const cwd = opts.cwd || process.cwd();
+    from.push(cwd);
+    // Callers pass the repository root, and the shell reads the directory it runs in. A project
+    // with its own config below that root must not get a looser answer here (bug 34).
+    const nested = nestedConfigDir(cwd);
+    if (nested) from.push(nested);
+  }
+  for (const dir of from) {
+    const { mode, kind, reason } = readConfiguredAccessTracker(env, dir);
     if (reason) {
       // warnOnce FIRST. The operator-visible line is the one artifact explaining
       // why the run fell back to `manual`; a caller's buggy sink must not be able

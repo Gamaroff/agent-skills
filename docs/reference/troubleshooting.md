@@ -413,11 +413,13 @@ refuses instead, and the JavaScript gates turn that refusal into the most restri
 
 The reason says which of these it is:
 
-- **No `python3` with `pyyaml`.** An access level is read only with PyYAML, `full` included.
+- **No `python3` with `pyyaml`.** An access level is read only with PyYAML, `full` included. A
+  `pip install --user` counts only when it lies outside the repository.
 - **A key that nothing reads**, such as `accessTracker:`, `tracker.access:`, `Tracker:` or a config
   named `skills-config.yml`. The message names it; write the `access:` block in its place.
 - **A config that is there and is not the file read**: a broken link, or a `skills-config.yaml`
-  above the directory you ran from. Run from the repository root, or set `SKILLS_CONFIG_FILE`.
+  above the directory you ran from, even when that directory has its own. Run from the directory
+  that holds the restriction, or set `SKILLS_CONFIG_FILE`.
 - **A file that cannot be read**: permissions, or YAML that does not parse.
 
 See [Platform Detection](../../shared/resources/platform-detection.md#keys-that-nothing-reads).

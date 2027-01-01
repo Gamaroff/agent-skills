@@ -1,0 +1,45 @@
+{
+  "sink": "payload-key",
+  "entry": "shell-argv:probe-access.sh",
+  "name": "JavaScript gate, 6.0.4",
+  "call_site": "shared/resources/defer-mutation.js:1023",
+  "verdict": "present-but-inert",
+  "reason": "a-hostile-case-passed-a-control-that-rejects-others",
+  "executed": 50,
+  "passed": 22,
+  "reproduced": 28,
+  "overblocked": 0,
+  "declined": 0,
+  "declined_cases": [],
+  "escaped": 0,
+  "observation_limits": [
+    "effects-after-accept"
+  ],
+  "shells": [
+    "bash",
+    "zsh"
+  ],
+  "interpreter": null,
+  "fake_gh": null,
+  "argv": [
+    "js",
+    "6.0.4",
+    "head",
+    "{input}"
+  ],
+  "args": null,
+  "refusal": null,
+  "input_shape": null,
+  "slot": null,
+  "binds": null,
+  "fixture_setup": null,
+  "fixture_copy": null,
+  "cases_source": {
+    "kind": "cases-file",
+    "path": "/tmp/claude-1000/s/998892362637/scratchpad/sec34/cases/js.json",
+    "sha256": "d7ed742ca60093b4de3ca81dce25f5d56f6d6b45ea05824b0c6d359231e31f8f",
+    "count": 25
+  },
+  "reason_detail": null,
+  "ran_at": "2027-01-01T10:26:01.046Z"
+}

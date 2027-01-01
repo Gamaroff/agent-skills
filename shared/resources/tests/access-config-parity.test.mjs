@@ -656,6 +656,49 @@ describe("the shell seam answers the same as the JS tier", () => {
     });
   });
 
+  test("an inherited JSM_ACCESS_MODE does not answer for the config", () => {
+    withRepo("access:\n  tracker: manual\n", (dir) => {
+      assert.equal(seamAnswer(dir, LIB, { JSM_ACCESS_MODE: "full" }), "manual");
+    });
+  });
+
+  test("a config below the root is read from there", () => {
+    withRepo("tracker: github\n", (dir) => {
+      mkdirSync(join(dir, ".git"), { recursive: true });
+      mkdirSync(join(dir, "app", "src"), { recursive: true });
+      writeFileSync(
+        join(dir, "app", "skills-config.yaml"),
+        "access:\n  tracker: manual\n",
+      );
+      spawnSync("git", ["init", "-q"], { cwd: dir });
+      assert.equal(seamAnswer(join(dir, "app")), "manual");
+      assert.equal(seamAnswer(join(dir, "app", "src")), "manual");
+    });
+  });
+
+  test("a manual the file declares is not reported as unreadable", () => {
+    withRepo("access:\n  tracker: manual\n", (dir) => {
+      const r = spawnSync(
+        "bash",
+        [
+          "--noprofile",
+          "--norc",
+          "-c",
+          'source "$1"; jsm_resolve_access; printf "%s|%s" "$JSM_ACCESS_MODE" "$JSM_ACCESS_ERROR"',
+          "_",
+          LIB,
+        ],
+        {
+          cwd: dir,
+          env: childEnvFor(),
+          encoding: "utf8",
+          timeout: SPAWN_TIMEOUT_MS,
+        },
+      );
+      assert.equal(r.stdout, "manual|");
+    });
+  });
+
   test("it is anchored to the repo root, not the caller's cwd", () => {
     // T61-H4. read-config.sh defaults SKILLS_CONFIG_FILE to the RELATIVE
     // `skills-config.yaml`, and this skill documents bare invocations that no
@@ -1076,6 +1119,59 @@ describe("a restriction nothing reads", () => {
     inDir({ "skills-config.yaml": "tracker: github\n" }, "a", (dir) => {
       assert.equal(shellAnswer(dir, "python"), "full");
       assert.equal(jsAnswer(dir, "python"), "full");
+    });
+  });
+
+  // Bug 34, first security review: every case here answered `full` from one reader.
+  const halts = [
+    ["tracker: manual", "tracker: manual\n"],
+    ["a mapping on tracker:", "tracker: {mode: manual}\n"],
+    ["a block on tracker:", "tracker:\n  mode: manual\n"],
+    ["a list on tracker:", "tracker: [manual]\n"],
+    ["Tracker:", "Tracker: jira\n"],
+    ["acccess:", "acccess:\n  tracker: manual\n"],
+    ["acsess:", "acsess:\n  tracker: manual\n"],
+    ["jira_tracker_access:", "jira_tracker_access: manual\n"],
+    [
+      "a verbatim binary tag",
+      "!<tag:yaml.org,2002:binary> YWNjZXNz:\n  tracker: manual\n",
+    ],
+    ["a comment ended by U+0085", '# x\u0085"a\\x63cess": {tracker: manual}\n'],
+  ];
+  for (const [name, body] of halts) {
+    test(`${name}: neither reader answers full`, () => {
+      inDir({ "skills-config.yaml": body }, ".", (dir) => {
+        assert.equal(shellAnswer(dir, "python"), "manual");
+        assert.equal(jsAnswer(dir, "python"), "manual");
+      });
+    });
+  }
+
+  test("a root restriction beside a package config: neither reader answers full", () => {
+    inDir({ "skills-config.yaml": declared }, "pkg", (dir) => {
+      writeFileSync(join(dir, "skills-config.yaml"), "tracker: jira\n");
+      assert.equal(shellAnswer(dir, "python"), "manual");
+      assert.equal(jsAnswer(dir, "python"), "manual");
+    });
+  });
+
+  // The CLIs pass the repository root and the shell reads the directory it runs in.
+  test("a config below the root passed as cwd restricts the run", () => {
+    inDir({}, "app/src", (dir) => {
+      const app = dirname(dir);
+      const root = dirname(app);
+      writeFileSync(join(app, "skills-config.yaml"), declared);
+      const from = process.cwd();
+      try {
+        process.chdir(dir);
+        const env = { ...childEnvFor("python") };
+        assert.equal(dm.resolveAccessTracker(env, { cwd: root }), "read-only");
+        // A deeper config that declares nothing does not hide the one above it.
+        writeFileSync(join(dir, "skills-config.yaml"), "tracker: jira\n");
+        assert.equal(dm.resolveAccessTracker(env, { cwd: root }), "manual");
+      } finally {
+        process.chdir(from);
+      }
     });
   });
 });

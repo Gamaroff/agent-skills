@@ -278,7 +278,7 @@ assert_eq "read_nested_config_key defined exactly once across the three files" "
 # Tier-1 probe must find python3 — the bug was a bare `python`, absent from macOS since 12.3.
 if command -v python3 >/dev/null 2>&1 && python3 -c 'import yaml' >/dev/null 2>&1; then
   PROBE=$(bash -c "source '$READER'; config_python")
-  assert_eq "tier-1 probe finds python3" "$PROBE" "python3"
+  assert_eq "tier-1 probe finds python3" "${PROBE##*/}" "python3"
 else
   echo "  SKIP  tier-1 probe (python3 + pyyaml not available on this host)"
 fi
@@ -2049,6 +2049,84 @@ if [ -n "$SITE" ]; then
   if [ -f "$D/EXECUTED" ]; then bad "PYTHONUSERBASE must not run repository code" "it ran"; else ok "PYTHONUSERBASE runs no repository code"; fi
   assert_eq "PYTHONUSERBASE=. → manual" "$AT" "manual"
 fi
+
+# --- bug 34, first security review -------------------------------------------
+
+# A package's own config must not hide a restriction declared above it.
+D=$(fixture b34-nested 'access:\n  tracker: manual\n')
+mkdir -p "$D/pkg"; printf 'tracker: jira\n' >"$D/pkg/skills-config.yaml"
+run_case "$D/pkg"
+assert_rc "a root restriction beside a package config → refused" "$RC" "1"
+assert_stderr_has "…and says where to run from" "Run from the directory that holds it"
+
+for key in acccess accesss acsess jira_tracker_access access_restriction access_level_tracker; do
+  D=$(fixture "b34-key-$key" "$key:\n  tracker: manual\n")
+  run_case "$D"
+  assert_rc "$key: → refused, not full" "$RC" "1"
+done
+
+# The user site is Python's `--user` install. It is used from outside the repository and never
+# from inside it. A usercustomize.py there shows which: it runs only when the site is used.
+USER_SITE_ON=$(env -i PATH="$PATH" HOME="$HOME" python3 -c 'import site; print(site.ENABLE_USER_SITE)' 2>/dev/null)
+user_site_under() { env -i PATH="$PATH" HOME="$HOME" PYTHONUSERBASE="$1" python3 -c 'import site; print(site.getusersitepackages())'; }
+if [ "$USER_SITE_ON" = "True" ]; then
+  mark() { mkdir -p "$1"; printf 'open(%s, "w").write("x")\n' "'$2'" >"$1/usercustomize.py"; }
+
+  D=$(fixture b34-userbase-out 'access:\n  tracker: manual\n')
+  OUT_BASE="$TMPDIR_TEST/b34-outside-base"
+  mark "$(user_site_under "$OUT_BASE")" "$OUT_BASE/RAN"
+  run_case "$D" "PYTHONUSERBASE=$OUT_BASE"
+  if [ -f "$OUT_BASE/RAN" ]; then ok "a user site outside the repository is used"; else bad "a user site outside the repository is used" "it was switched off"; fi
+  assert_eq "…and the level is read" "$AT" "manual"
+
+  mark "$(user_site_under "$D/base")" "$D/EXECUTED"
+  run_case "$D" "PYTHONUSERBASE=$D/base"
+  if [ -f "$D/EXECUTED" ]; then bad "an in-repository PYTHONUSERBASE runs nothing" "it ran"; else ok "an in-repository PYTHONUSERBASE runs nothing"; fi
+
+  mark "$(user_site_under "$D/.local")" "$D/EXECUTED"
+  run_case "$D" "HOME=."
+  if [ -f "$D/EXECUTED" ]; then bad "HOME=. runs nothing from the repository" "it ran"; else ok "HOME=. runs nothing from the repository"; fi
+  assert_eq "HOME=. → manual" "$AT" "manual"
+fi
+
+# A relative PATH entry must not run a python the repository ships.
+D=$(fixture b34-path 'access:\n  tracker: manual\n')
+printf '#!/bin/sh\n: >%s\nexit 1\n' "'$D/EXECUTED'" >"$D/python3"; chmod +x "$D/python3"
+run_case "$D" "PATH=.:$PATH"
+if [ -f "$D/EXECUTED" ]; then bad "a relative PATH entry runs no repository python" "it ran"; else ok "a relative PATH entry runs no repository python"; fi
+assert_eq "…and the level is still read" "$AT" "manual"
+
+# Without PyYAML: an escaped backslash is not an escape.
+D=$(fixture b34-winpath 'observations:\n  workspace: "C:\\\\Users\\\\me"\n')
+run_case "$D" "AGENT_SKILLS_CONFIG_TIER=awk"
+assert_rc "a doubled backslash before U, no access → resolves" "$RC" "0"
+
+# …and these still hold the word without showing it.
+b34_awk_refuses() {
+  D=$(fixture "$1" "$2")
+  run_case "$D" "AGENT_SKILLS_CONFIG_TIER=awk"
+  assert_rc "$3 → refused" "$RC" "1"
+}
+b34_awk_refuses b34-cr '? "ac\\\rcess"\n: {tracker: manual}\n' "a backslash before a lone CR"
+b34_awk_refuses b34-hash '{x: "a\n#", access: {tracker: manual}}\n' "a # line closing a quoted value"
+b34_awk_refuses b34-tag '!<tag:yaml.org,2002:binary> YWNjZXNz:\n  tracker: manual\n' "a verbatim binary tag"
+b34_awk_refuses b34-cyr '\0320\0260ccess:\n  tracker: manual\n' "a look-alike letter in a top-level key"
+
+# A byte-order mark is not part of the first key, whatever the locale.
+D=$(fixture b34-bom '\0357\0273\0277tracker: jira\n')
+mkdir -p "$TMPDIR_TEST/b34-loc"
+if localedef -i en_US -f ISO-8859-1 "$TMPDIR_TEST/b34-loc/en_US.iso88591" >/dev/null 2>&1; then
+  run_case "$D" "LOCPATH=$TMPDIR_TEST/b34-loc" "LANG=en_US.iso88591"
+  assert_eq "a BOM config in a Latin-1 locale → jira" "$T" "jira"
+fi
+
+# A refused re-source leaves tracker_write defined and the mode unset; it must not run.
+D=$(fixture b34-resource 'access:\n  tracker: manual\n')
+OUT=$(env -i PATH="$PATH" HOME="$HOME" bash -c "
+  cd '$D'; source '$RESOLVER' >/dev/null 2>&1
+  echo 'access: manual' >skills-config.yaml; source '$RESOLVER' >/dev/null 2>&1
+  tracker_write echo MUTATION-RAN" 2>/dev/null)
+assert_eq "tracker_write after a refused re-source → runs nothing" "$OUT" ""
 
 # --- Summary -----------------------------------------------------------------
 echo ""

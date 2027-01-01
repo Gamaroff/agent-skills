@@ -142,12 +142,16 @@ form, not a typo. It resolves to `auto` (i.e. detect) rather than being graded a
 | A key that reads as a restriction and is read by nothing | **Halt** — see [Keys that nothing reads](#keys-that-nothing-reads) |
 | Present but **unreadable** (permissions, bad mount) | **Halt.** "exists but cannot be read"                 |
 | A broken link, or not a regular file, in the config's place | **Halt**                                      |
-| `skills-config.yml`, or a config above the current directory, that may declare `access` | **Halt**. Without `access`, warn: it is not read |
+| `skills-config.yml`, or a config above the current directory, that may declare `access` | **Halt**. Without `access`, warn if no config is read at all |
 | `SKILLS_CONFIG_FILE` set to an absent or non-regular file | **Halt.** "does not name a readable config file" |
 
 The last three rows apply only to the default path: an explicit `SKILLS_CONFIG_FILE` names the file.
-The search above the current directory stops at the repository root, and there is none outside a
-repository.
+The search above the current directory runs whether or not that directory has its own config, so a
+package's file cannot hide the root's restriction. It stops at the nearest `.git` (so a submodule is
+not searched past), and there is none outside a repository.
+
+The JavaScript CLIs pass the repository root. When they run below it, in or under a directory with
+its own config, that config is read as well and the more restrictive answer wins.
 
 The blanket degrade rule is right for identity, where the default is *detect*. For access the
 default is `full`, so the same rule would silently re-grant credentials on a truncated file. The
@@ -162,14 +166,16 @@ Three things follow from that framing, each of which the earlier `grep -q '^acce
   canonical documented `access:\n  tracker: manual` resolved to `full` at exit 0. The gate failed
   open at precisely the moment it existed to fail closed.
 - **The word is matched, not a layout.** Any word outside a whole-line comment whose letters spell
-  `access` counts: on its own, with a common prefix or suffix (`accessTracker`, `jira.access`,
-  `accesses`, `access_level`) or misspelt (`acess`, `acces`). Words that only contain the letters
-  (`accessToken`, `accessibility`) do not. An escape that can spell a letter (`"acc\x65ss"`), a
-  backslash that joins two lines, a `!!binary` tag and a NUL byte (a UTF-16 file) also count,
-  because each can hide the word. A pasted invisible character hides nothing. A line holding a lone
-  carriage return, U+0085, U+2028 or U+2029 is not treated as a comment, because YAML breaks the
-  line there. The scan runs in the C locale, so a byte that is not UTF-8 stops nothing. The only
-  consequence of the over-match is a halt that names the fix.
+  `access` counts: on its own, with the usual prefixes and suffixes (`accessTracker`, `jira.access`,
+  `jira_tracker_access`, `access_restriction`, `accesses`) or with letters doubled, dropped or
+  swapped (`acess`, `acccess`, `acsess`). Words that only contain the letters (`accessToken`,
+  `accessibility`) do not. An escape that can spell a letter (`"acc\x65ss"`), a backslash that
+  joins two lines, a binary tag in either spelling, a top-level key with a non-ASCII letter and a
+  NUL byte (a UTF-16 file) also count, because each can hide the word. A pasted invisible character
+  hides nothing. A line holding a lone carriage return, U+0085, U+2028 or U+2029 is not treated as a
+  comment, because YAML breaks the line there; nor is a `#` line that closes a quoted value inside a
+  flow collection. The scan runs in the C locale, so a byte that is not UTF-8 stops nothing. The
+  only consequence of the over-match is a halt that names the fix.
 - **`SKILLS_CONFIG_FILE` may redirect, but it may not point nowhere.** The path is env-overridable;
   pointing it at an absent file or at `/dev/null` (not a regular file, so read as "no config at
   all") used to discard a committed restriction silently, on both tiers — falsifying the guarantee
@@ -280,7 +286,8 @@ Tier 2 still reads the other keys, and it has three answers for them: *a value*,
 
 Both tiers halt on a key that looks meant and does nothing:
 
-- `tracker` or `vcs` in another case (`Tracker:`), or holding a list.
+- `tracker` or `vcs` in another case (`Tracker:`), or holding a list. (Without `pyyaml`, a block
+  list under `vcs:` is not noticed.)
 - With `pyyaml`, also: an access-like key anywhere but `access:` itself (`accessTracker`,
   `tracker.access`, `jira: {access: …}`, `acess`); a key under `access:` other than `tracker` and
   `vcs`; a key under `tracker:` other than `workflowFile`; and a key holding invisible or non-ASCII
@@ -438,10 +445,12 @@ explicitly (`AGENT_SKILLS_CONFIG_TIER=python|awk`) rather than take whichever th
 Forcing `python` where no usable interpreter exists halts. It is a testing switch, and it used to
 resolve access to `full` there.
 
-The reader runs python with `-E` and with `PYTHONUSERBASE` blanked, so that a directory in the
-repository cannot supply `yaml` and run its own code. A PyYAML that is reachable only through
-`PYTHONPATH` or `PYTHONUSERBASE` is therefore not used; install it into the interpreter or the
-default user site.
+The reader runs python so that the repository cannot supply `yaml` or run its own code:
+
+- `-E`, so `PYTHONPATH` is ignored. A PyYAML reachable only through it is not used.
+- The user site (`pip install --user`, wherever `PYTHONUSERBASE` or `HOME` puts it) is used only
+  when it is an absolute path outside the current repository. Otherwise it is switched off (`-s`).
+- Only the absolute entries of `PATH` are searched for the interpreter.
 
 ## Env vars
 

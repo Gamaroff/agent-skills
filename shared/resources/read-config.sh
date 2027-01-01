@@ -61,6 +61,8 @@ SKILLS_CONFIG_FILE="${SKILLS_CONFIG_FILE:-skills-config.yaml}"
 _CONFIG_PY=""
 # The isolation flag that interpreter accepts: "-P", "-I", or "" (neither). See _config_probe.
 _CONFIG_PY_ISOLATE=""
+# "-E", or "-Es" when the user site could be inside the repository. See _config_probe.
+_CONFIG_PY_BASE="-E"
 # Prologue prepended to every probe command, for the same reason the shared program carries one.
 _CONFIG_PY_SAFE_PATH='import sys; sys.path[:] = [p for p in sys.path if p not in ("", ".")]; '
 
@@ -232,7 +234,8 @@ def _err(exc):
 
 path, mode = sys.argv[1], sys.argv[2]
 try:
-    with open(path) as f:
+    # Not the locale encoding: in Latin-1 a byte-order mark read as part of the first key.
+    with __import__("io").open(path, encoding="utf-8-sig") as f:
         d = yaml.load(f, Loader=_StrictLoader)
 except Exception as exc:
     print(_err(exc)); sys.exit(0)
@@ -378,13 +381,47 @@ elif mode == "bulk":
 # that exits immediately — the cache would never reach the parent and the probe would re-run on
 # every call. That is what made one `source` cost ten python spawns. The probe therefore runs ONCE
 # at source time (bottom of this file) and the readers consult the variable.
+
+# `PATH` without its relative and empty entries. No word splitting: zsh does none.
+_config_abs_path() {
+  local rest="${PATH}:" entry out=""
+  while [ -n "$rest" ]; do
+    entry=${rest%%:*}
+    rest=${rest#*:}
+    case "$entry" in /*) out="$out${out:+:}$entry" ;; esac
+  done
+  printf '%s' "$out"
+}
+
+# Python's `--user` install location is trusted only as an absolute path outside the repository
+# root (outside a repository, the current directory). `HOME=.` and a relative or in-repository
+# `PYTHONUSERBASE` are not; one elsewhere, as an XDG layout sets, is.
+_config_user_site_safe() {
+  local base="${PYTHONUSERBASE:-${HOME:-}/.local}" root dir
+  case "$base" in /*) ;; *) return 1 ;; esac
+  base=$(CDPATH='' cd -P -- "$base" 2>/dev/null && pwd) || return 0 # nothing there to load
+  root=$(pwd -P)
+  dir=$root
+  while [ -n "$dir" ] && [ ! -e "$dir/.git" ]; do dir=${dir%/*}; done
+  [ -n "$dir" ] && root=$dir
+  case "$base/" in "$root"/*) return 1 ;; esac
+  return 0
+}
+
 _config_probe() {
   [ "${AGENT_SKILLS_CONFIG_TIER:-}" = "awk" ] && return 1
   if [ -z "$_CONFIG_PY" ]; then
     _CONFIG_PY="-"
-    local py flag
+    local py flag at search
+    # The user site runs `usercustomize.py` and can supply `yaml`, so it is switched off when it
+    # could be the repository's own (bug 34).
+    _CONFIG_PY_BASE="-E"
+    _config_user_site_safe || _CONFIG_PY_BASE="-Es"
+    # A relative or empty `PATH` entry would run a `python` the repository ships (bug 34).
+    search=$(_config_abs_path)
     for py in python3 python; do
-      command -v "$py" >/dev/null 2>&1 || continue
+      at=$(PATH="$search"; command -v "$py" 2>/dev/null) || continue
+      [ -n "$at" ] || continue
       # Pick the strongest isolation this interpreter accepts AND under which pyyaml is still
       # importable. Order matters and so does the second half of that sentence:
       #   -P  (3.11+) drops only the current directory from sys.path — exactly the hole, nothing else.
@@ -394,15 +431,14 @@ _config_probe() {
       #               hence the import check per flag rather than a blind choice by version.
       #   ""          neither flag exists; the program's own sys.path prologue is the whole defence.
       # -E goes with every flag: -P honours PYTHON* variables, and `PYTHONPATH=.` in a developer's
-      # shell let the repository run its own code (bug 33). `site` reads PYTHONUSERBASE whatever
-      # the flags say, so it is blanked as well (bug 34).
+      # shell let the repository run its own code (bug 33).
       for flag in -P -I ""; do
         if [ -n "$flag" ]; then
-          PYTHONUSERBASE='' "$py" -E "$flag" -c "${_CONFIG_PY_SAFE_PATH}import yaml" >/dev/null 2>&1 || continue
+          "$at" "$_CONFIG_PY_BASE" "$flag" -c "${_CONFIG_PY_SAFE_PATH}import yaml" >/dev/null 2>&1 || continue
         else
-          PYTHONUSERBASE='' "$py" -E -c "${_CONFIG_PY_SAFE_PATH}import yaml" >/dev/null 2>&1 || continue
+          "$at" "$_CONFIG_PY_BASE" -c "${_CONFIG_PY_SAFE_PATH}import yaml" >/dev/null 2>&1 || continue
         fi
-        _CONFIG_PY="$py"
+        _CONFIG_PY="$at"
         _CONFIG_PY_ISOLATE="$flag"
         break
       done
@@ -427,9 +463,9 @@ _config_py_run() {
   # A crash (a value python cannot print) is a refusal, never "tier 1 unavailable": the awk tier
   # skipped its subset scan when the probe succeeded, so it must not answer in its place (bug 32).
   if [ -n "$_CONFIG_PY_ISOLATE" ]; then
-    PYTHONUSERBASE='' "$_CONFIG_PY" -E "$_CONFIG_PY_ISOLATE" -c "$_CONFIG_PY_PROG" "$SKILLS_CONFIG_FILE" "$@" 2>/dev/null
+    "$_CONFIG_PY" "$_CONFIG_PY_BASE" "$_CONFIG_PY_ISOLATE" -c "$_CONFIG_PY_PROG" "$SKILLS_CONFIG_FILE" "$@" 2>/dev/null
   else
-    PYTHONUSERBASE='' "$_CONFIG_PY" -E -c "$_CONFIG_PY_PROG" "$SKILLS_CONFIG_FILE" "$@" 2>/dev/null
+    "$_CONFIG_PY" "$_CONFIG_PY_BASE" -c "$_CONFIG_PY_PROG" "$SKILLS_CONFIG_FILE" "$@" 2>/dev/null
   fi || printf '__ERR__:0:the config reader failed on this file\n'
 }
 
@@ -447,8 +483,10 @@ _config_awk() {
 }
 
 # A key, with everything but its letters removed, that reads as an access setting: `access_tracker`,
-# `tracker.access`, `accessTracker`, `acess`. One definition, used by both tiers.
-_CONFIG_ACCESS_WORD='^(tracker|vcs|jira|github|agent|agentskills)?(access|acess|acces|accees|accss)(es)?(tracker|vcs|level|mode|control)?$'
+# `tracker.access`, `accessTracker`, `jira_tracker_access`, `access_restriction`. The middle group
+# is `access` with letters doubled, dropped or swapped (`acess`, `acccess`, `acsess`). One
+# definition, used by both tiers.
+_CONFIG_ACCESS_WORD='^((tracker|vcs|jira|github|agent|skills)s?)*(a+c+e+s+|a+c+s+e+s+|a+s+c+e+s+|accs+)(es)?((tracker|vcs|level|mode|control|restriction|rule|policy|policies|right|limit|setting|config)s?|to)*$'
 
 # config_file_status — can skills-config.yaml be trusted?
 #

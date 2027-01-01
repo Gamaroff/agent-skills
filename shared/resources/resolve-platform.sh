@@ -242,11 +242,20 @@ _rp_access_may_be_declared() {
   LC_ALL=C awk -v word="$_CONFIG_ACCESS_WORD" '
     {
       line = $0
+      if (NR == 1) sub(/^\357\273\277/, "", line)
       exotic = (line ~ /\r./ || line ~ /\302\205|\342\200\250|\342\200\251/)
-      if (!exotic && line ~ /^[[:space:]]*#/) next
-      if ((index(line, "\"") && line ~ /\\[xuU]/) || line ~ /\\\r?$/ || line ~ /!!binary/) {
+      # A `#` line inside a quoted value is not a comment. It can declare something only after the
+      # quote that closes the value, with more of a flow collection following; that quote opened
+      # earlier in the file.
+      if (!exotic && line ~ /^[[:space:]]*#/ && !(quoted && line ~ /["\047][[:space:]]*[]},:]/)) next
+      if (line ~ /["\047]/) quoted = 1
+      esc = line; gsub(/\\\\/, "", esc) # an escaped backslash escapes nothing
+      if ((index(line, "\"") && esc ~ /\\[xuU]/) || esc ~ /\\(\r|$|\302\205|\342\200\250|\342\200\251)/ ||
+          line ~ /![^[:space:]]*binary/) {
         found = 1; exit
       }
+      # A top-level key with a non-ASCII byte may be `access` spelt with a look-alike letter.
+      if (line ~ /^[^ \t#:]*[\200-\377][^:]*:/) { found = 1; exit }
       # Where the line has no quote, ` #` can only start a comment.
       if (!exotic && line !~ /["\047]/) sub(/[[:space:]]#.*$/, "", line)
       gsub(/\302\205|\342\200\250|\342\200\251|\r/, " ", line)
@@ -282,9 +291,8 @@ _rp_unread_config() {
   fi
   [ -f ./skills-config.yml ] &&
     printf '⚠️  skills-config.yml is not read; the file name is skills-config.yaml.\n' >&2
-  [ -f "$SKILLS_CONFIG_FILE" ] && return 0
-
-  # Above here, up to the repository root. Outside a repository there is nothing to search.
+  # Above here, up to the repository root, whether or not there is a config here: a package's own
+  # file would otherwise hide a restriction. Outside a repository there is nothing to search.
   root=$(pwd -P)
   while [ -n "$root" ] && [ ! -e "$root/.git" ]; do root=${root%/*}; done
   [ -n "$root" ] || return 0
@@ -295,10 +303,11 @@ _rp_unread_config() {
       [ -e "$found" ] || [ -L "$found" ] || continue
       if [ ! -f "$found" ] || _rp_access_may_be_declared "$found"; then
         printf '❌ %s may declare an access level, and it is not read from this directory.\n' "$found" >&2
-        printf '   Run from the repository root.\n' >&2
+        printf '   Run from the directory that holds it, or set SKILLS_CONFIG_FILE.\n' >&2
         return 1
       fi
-      printf '⚠️  %s is not read from this directory; run from the repository root.\n' "$found" >&2
+      [ -f "$SKILLS_CONFIG_FILE" ] ||
+        printf '⚠️  %s is not read from this directory; run from the repository root.\n' "$found" >&2
     done
   done
   return 0
@@ -315,6 +324,7 @@ if [ -f "$SKILLS_CONFIG_FILE" ] && [ -r "$SKILLS_CONFIG_FILE" ] && ! _config_pro
       "$SKILLS_CONFIG_FILE" >&2
     printf '   Install it (`python3 -m pip install pyyaml`, or your system package, e.g.\n' >&2
     printf '   `python3-yaml`) and re-run. Refusing rather than guessing `full`.\n' >&2
+    printf '   A `--user` install is not used when it lies inside the current repository.\n' >&2
     return 1
   fi
   _RP_NOYAML=1
@@ -685,9 +695,10 @@ tracker_write() {
   # There is deliberately no second resolution here: unlike the two board-field
   # `.sh` helpers, a caller of this function has sourced this file by definition.
   #
-  # `!= "full"` never truthiness: an UNSET ACCESS_TRACKER must read as `full`,
-  # because a gate that misfires silences every tracker comment in the pipeline.
-  if [ "${ACCESS_TRACKER:-full}" != "full" ]; then
+  # Unlike the JavaScript gates, UNSET does not read as `full` here. This function exists only
+  # after a run of this file that set the variable, so unset means a later run refused and cleared
+  # it, and the command must not then run (bug 34).
+  if [ "${ACCESS_TRACKER-unresolved}" != "full" ]; then
     local _tw_writer _tw_id _tw_kind
     # The deferred-mutation writer — shared/resources/defer-mutation.js — which
     # the bundler ships next to this file, so the sibling lookup below resolves
@@ -763,6 +774,7 @@ tracker_write() {
     # is the same zsh word-splitting rule already documented at the top of this
     # file for `validate_enum`; it applies here for the same reason.
     _tw_target="{}"
+    local _tw_mode="${ACCESS_TRACKER:-unresolved}"
     if [ "$_tw_kind" != "github.unknown-mutation" ] && \
        printf '%s' "${4:-}" | grep -qE '^[0-9]+$'; then
       _tw_target="{\"issue\":\"${4}\"}"
@@ -771,7 +783,7 @@ tracker_write() {
     if [ -f "$_tw_writer" ] && command -v node >/dev/null 2>&1; then
       _tw_id=$(node "$_tw_writer" \
         --kind "$_tw_kind" \
-        --access "$ACCESS_TRACKER" \
+        --access "${ACCESS_TRACKER:-manual}" \
         --intent "${TRACKER_WRITE_INTENT:-Run \`$*\` by hand — no semantic annotation, so what it would have changed is not known here}" \
         --target "$_tw_target" \
         --command-argv "$(node -e 'process.stdout.write(JSON.stringify(process.argv.slice(1)))' "$@" 2>/dev/null || echo '[]')" \
@@ -779,12 +791,12 @@ tracker_write() {
         --json 2>/dev/null \
         | sed -n 's/.*"id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
       if [ -n "$_tw_id" ]; then
-        echo "⏸️  access.tracker=${ACCESS_TRACKER} — not running \`${1:-} ${2:-} ${3:-}\`; recorded as ${_tw_id}." >&2
+        echo "⏸️  access.tracker=${_tw_mode} — not running \`${1:-} ${2:-} ${3:-}\`; recorded as ${_tw_id}." >&2
       else
-        echo "⚠️  access.tracker=${ACCESS_TRACKER} — not running \`${1:-} ${2:-} ${3:-}\`, and the deferred record could not be written." >&2
+        echo "⚠️  access.tracker=${_tw_mode} — not running \`${1:-} ${2:-} ${3:-}\`, and the deferred record could not be written." >&2
       fi
     else
-      echo "⚠️  access.tracker=${ACCESS_TRACKER} — not running \`${1:-} ${2:-} ${3:-}\`; defer-mutation.js not found, so it could not be recorded either." >&2
+      echo "⚠️  access.tracker=${_tw_mode} — not running \`${1:-} ${2:-} ${3:-}\`; defer-mutation.js not found, so it could not be recorded either." >&2
     fi
     # 0, deliberately. Callers of this helper are documented as non-blocking:
     # they log a warning and continue. Returning non-zero would convert a policy

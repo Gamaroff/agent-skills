@@ -67,6 +67,9 @@ jsm_auth_header() {
 # It SETS a global rather than printing, and is called as a plain command: a
 # value assigned inside `$(...)` dies with the subshell, so a memo there never
 # survives and an `exit` there kills only the subshell.
+# The memo is this process's own. An inherited value would answer for the config (bug 34).
+JSM_ACCESS_MODE=""
+
 jsm_resolve_access() {
   [ -n "${JSM_ACCESS_MODE:-}" ] && return 0
   JSM_ACCESS_ERROR=""
@@ -122,15 +125,26 @@ jsm_resolve_access() {
     cfg_err=$(mktemp) || cfg_err=""
     cfg_mode=$(
       unset ACCESS_TRACKER AGENT_SKILLS_ACCESS_TRACKER AGENT_SKILLS_CONFIG_TIER
-      cd "$(git rev-parse --show-toplevel 2>/dev/null || printf '%s' "$PWD")" || exit 1
+      top=$(git rev-parse --show-toplevel 2>/dev/null || pwd -P)
+      # A project with its own config below the root is read from there, as the resolver reads it
+      # directly; the resolver also checks the directories above (bug 34).
+      at=$(pwd -P)
+      while [ "${at#"$top"/}" != "$at" ] && [ ! -e "$at/skills-config.yaml" ] &&
+        [ ! -L "$at/skills-config.yaml" ] && [ ! -e "$at/skills-config.yml" ]; do
+        at=${at%/*}
+      done
+      [ "${at#"$top"/}" != "$at" ] || at=$top
+      cd "$at" || exit 1
       # shellcheck disable=SC1090  # $resolver is computed at runtime from BASH_SOURCE; there is no
       # constant path a `source=` directive could name.
       source "$resolver" >/dev/null 2>"${cfg_err:-/dev/null}" && printf '%s' "$ACCESS_TRACKER"
-    ) || cfg_mode="manual"
-    [ -n "$cfg_mode" ] || cfg_mode="manual"
+    ) || cfg_mode=""
+    # A `manual` the resolver answered is the file's own, and needs no explanation.
+    local cfg_refused=""
+    [ -n "$cfg_mode" ] || { cfg_mode="manual"; cfg_refused=1; }
     # Surface the resolver's own refusal line, the way the JS path does. Without
     # this the operator gets `manual` and no reason at all.
-    if [ "$cfg_mode" = "manual" ] && [ -n "$cfg_err" ] && [ -s "$cfg_err" ]; then
+    if [ -n "$cfg_refused" ] && [ -n "$cfg_err" ] && [ -s "$cfg_err" ]; then
       # shellcheck disable=SC2034  # output contract: set here, read by this lib's callers
       # $'...' (ANSI-C quoting), NOT "\xe2…": grep does not interpret \xNN, so the
       # double-quoted form searched for the literal text `xe2x9dx8c` and matched
@@ -142,7 +156,7 @@ jsm_resolve_access() {
     # anything — a failing `cd`, a partially-bundled resolver. Both left `manual`
     # with an empty JSM_ACCESS_ERROR, which is the exact silence the emit above
     # was added to end.
-    if [ "$cfg_mode" = "manual" ] && [ -z "${JSM_ACCESS_ERROR:-}" ]; then
+    if [ -n "$cfg_refused" ] && [ -z "${JSM_ACCESS_ERROR:-}" ]; then
       JSM_ACCESS_ERROR="skills-config.yaml could not be read by resolve-platform.sh (no diagnostic captured) - refusing rather than defaulting to full"
     fi
     [ -n "$cfg_err" ] && rm -f "$cfg_err"
