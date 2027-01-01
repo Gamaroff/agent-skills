@@ -126,13 +126,14 @@ claim the whole item is done:
   Python could read. Bug 35 stays open for the rest.
 
 **The plan is one batch:** one branch, an independent review until it is clean, then one PR and one
-release. **Tick each row `[x]` when its item is merged, and archive the phase at close.** Do not close it
-until both parts above are done or moved.
+release. Both parts above are done on that branch, and the ticks below ride in its PR. T396 is built too,
+but three of its criteria need the PR's own CI runs. **Tick it when they are met, then archive the
+phase.**
 
-- [ ] **B36** A config that is not UTF-8 is parsed on Python 3.15 · deps: none · touches: test-harness~, bundles~ · /develop-bug docs/bugs/bug.36.latin1-config-on-python-315/bug.36.latin1-config-on-python-315.md
+- [x] **B36** A config that is not UTF-8 is parsed on Python 3.15 · deps: none · touches: test-harness~, bundles~ · /develop-bug docs/bugs/bug.36.latin1-config-on-python-315/bug.36.latin1-config-on-python-315.md
 - [ ] **T396** Every CI workflow installs the same PyYAML · deps: none · touches: test-harness~ · /develop-task docs/tasks/task.396.same-pyyaml-in-every-workflow/task.396.same-pyyaml-in-every-workflow.md
-- [ ] **B37** Python calls import only the standard library · deps: none · touches: finalise~, review-skills~, test-harness~, bundles~ · /develop-bug docs/bugs/bug.37.python-calls-import-from-cwd/bug.37.python-calls-import-from-cwd.md
-- [ ] **B38** registry-tick writes the Status column under any title header · deps: none · touches: selection~, test-harness~, bundles~ · /develop-bug docs/bugs/bug.38.registry-tick-wrong-column/bug.38.registry-tick-wrong-column.md
+- [x] **B37** Python calls import only the standard library · deps: none · touches: finalise~, review-skills~, test-harness~, bundles~ · /develop-bug docs/bugs/bug.37.python-calls-import-from-cwd/bug.37.python-calls-import-from-cwd.md
+- [x] **B38** registry-tick writes the Status column or nothing · deps: none · touches: selection~, test-harness~, bundles~ · /develop-bug docs/bugs/bug.38.registry-tick-wrong-column/bug.38.registry-tick-wrong-column.md
 
 ## PHASE 33 — the two observation reviews' tasks (opened 2026-12-29)
 

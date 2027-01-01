@@ -1,6 +1,6 @@
 ---
 type: bug
-status: ready-for-qa # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
+status: closed # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
 severity: 'Minor'
 priority: 'High'
 created: '2027-01-01'
@@ -10,7 +10,7 @@ description: 'On Python 3.15 a config that is not UTF-8 cannot be parsed, so tra
 
 **Bug ID**: bug.36.latin1-config-on-python-315
 **Related**: None — cross-cutting bug (no single owner)
-**Status**: 🔎 Ready for QA
+**Status**: ✅ Closed
 **Priority**: High
 **Severity**: Minor
 **Created**: 2027-01-01
@@ -81,3 +81,14 @@ mode, so it holds on any Python.
 | ---------- | ------------ | ----------- | ----------- |
 | 2027-01-01 | New          | Claude Code | Bug created |
 | 2027-01-01 | Ready for QA | Claude Code | Fixed       |
+| 2027-01-01 | Closed       | Claude Code | Review and Python 3.15 run clean |
+
+---
+
+## Resolution Summary
+
+**Final Status**: Closed
+**Total Iterations**: 1
+**Final Fix Details**: the reader asks Python for the locale's own encoding, which UTF-8 mode does not
+change. An independent review of the branch found nothing against it. Reverting the fix turns its test
+red, and `tracker-access.test.sh` passes on Python 3.15.2 with PyYAML 6.0.5.

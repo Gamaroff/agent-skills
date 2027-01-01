@@ -1,6 +1,6 @@
 ---
 type: bug
-status: ready-for-qa # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
+status: closed # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
 severity: 'Major'
 priority: 'Medium'
 created: '2027-01-01'
@@ -10,7 +10,7 @@ description: 'Ten python3 calls on the Bitbucket and Jira paths import from the 
 
 **Bug ID**: bug.37.python-calls-import-from-cwd
 **Related**: None — cross-cutting bug (no single owner)
-**Status**: 🔎 Ready for QA
+**Status**: ✅ Closed
 **Priority**: Medium
 **Severity**: Major
 **Created**: 2027-01-01
@@ -115,3 +115,14 @@ planted `json.py` and `urllib/`, after checking that the plant fires without `-I
 | ---------- | ------------ | ----------- | ----------- |
 | 2027-01-01 | New          | Claude Code | Bug created |
 | 2027-01-01 | Ready for QA | Claude Code | Fixed       |
+| 2027-01-01 | Closed       | Claude Code | Two reviews found no call left |
+
+---
+
+## Resolution Summary
+
+**Final Status**: Closed
+**Total Iterations**: 1
+**Final Fix Details**: every Python one-liner in the shipped scripts and skills runs with `-I`, and a
+test fails on a new one without it. Two independent reviews looked for a call it misses and found
+none. The spellings the test cannot see are listed at its top.

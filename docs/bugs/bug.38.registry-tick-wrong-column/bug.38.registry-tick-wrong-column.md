@@ -1,6 +1,6 @@
 ---
 type: bug
-status: ready-for-qa # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
+status: closed # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
 severity: 'Major'
 priority: 'Medium'
 created: '2027-01-01'
@@ -12,7 +12,7 @@ github_issue: 681
 **Bug ID**: bug.38.registry-tick-wrong-column
 **Related**: None — cross-cutting bug (no single owner)
 **GitHub Issue**: [#681](https://github.com/Gamaroff/agent-skills/issues/681)
-**Status**: 🔎 Ready for QA
+**Status**: ✅ Closed
 **Priority**: Medium
 **Severity**: Major
 **Created**: 2027-01-01
@@ -118,3 +118,17 @@ the wrong item.
 | ---------- | ------------ | ----------- | ---------------------------- |
 | 2027-01-01 | New          | Claude Code | Filed from GitHub issue #681 |
 | 2027-01-01 | Ready for QA | Claude Code | Fixed                        |
+| 2027-01-01 | Closed       | Claude Code | The last review found nothing High or Medium |
+
+---
+
+## Resolution Summary
+
+**Final Status**: Closed
+**Total Iterations**: 4, one after each of three reviews
+**Final Fix Details**: the registry in #681 is ticked in its Status column. Where the parser cannot
+tell the columns apart, it reads the table as before and the writer refuses a cell that holds no
+status. The last review compared 800,000 generated registries and 3,000 ticks with v0.77.0, and no
+registry that was read correctly changed.
+**Lessons Learned**: each extra guess about a header broke some other legal table. Reading fewer
+headers and refusing the rest held up.
