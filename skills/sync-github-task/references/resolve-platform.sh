@@ -181,7 +181,7 @@ resolve_access() {
 # `${_RP_ACC_T-…}` (unset-only), a stale empty string suppressed the awk read entirely. A second
 # source in the same shell then resolved against the first repo's config.
 _RP_BULK=""; _RP_STATUS=""; _RP_TRACKER=""; _RP_VCS=""; _RP_SHAPE=""
-unset _RP_ACC_T _RP_ACC_V _RP_EXTRA 2>/dev/null || true
+unset _RP_ACC_T _RP_ACC_V _RP_EXTRA _RP_ALIKE 2>/dev/null || true
 # The OUTPUTS too. Every early `return 1` below happens before these are assigned, so a failed
 # source used to leave the previous repo's values — including an exported ACCESS_TRACKER=full —
 # visible to the caller and inherited by every child process it spawns.
@@ -208,8 +208,17 @@ if [ "${_CONFIG_FILE_ORIGIN:-default}" = "env" ]; then
   fi
 fi
 
+# Forcing the python tier on a host that cannot run it switched the awk fallback off too, so every
+# key read as absent and access resolved `full` (bug 33).
+if [ "${AGENT_SKILLS_CONFIG_TIER:-}" = "python" ] && [ -f "$SKILLS_CONFIG_FILE" ] && ! _config_probe; then
+  printf '❌ AGENT_SKILLS_CONFIG_TIER=python, but no python3 with pyyaml is usable, so %s cannot be read.\n' \
+    "$SKILLS_CONFIG_FILE" >&2
+  printf '   Unset the variable (it is a testing switch) or install pyyaml.\n' >&2
+  return 1
+fi
+
 _RP_PARSE_REASON=""
-if _RP_BULK=$(config_bulk status key:tracker key:vcs shape:access nested:access.tracker nested:access.vcs extra:access.tracker,vcs 2>/dev/null); then
+if _RP_BULK=$(config_bulk status key:tracker key:vcs shape:access nested:access.tracker nested:access.vcs extra:access.tracker,vcs lookalike:access 2>/dev/null); then
   # A parse failure short-circuits the whole program before a single record is framed, so it
   # arrives as a bare line rather than a record. It now carries `<line>:<reason>` with it — the
   # malformed halt below reports that instead of listing the shapes this reader rejects and
@@ -287,6 +296,7 @@ if _RP_BULK=$(config_bulk status key:tracker key:vcs shape:access nested:access.
   # Asked for only when there is a mapping to hold a stray key, to spare the awk spawn.
   _RP_EXTRA=""
   [ "$_RP_SHAPE" != "mapping" ] || _RP_EXTRA=$(_rp_val 7)
+  _RP_ALIKE=$(_rp_val 8)
 else
   _RP_STATUS=""   # empty ⇒ the helpers below are consulted individually
 fi
@@ -323,12 +333,19 @@ _rp_access_may_be_declared() {
   #   2. A backslash inside a double-quoted scalar. An escaped line break ends on the quote's line.
   #   3. `access` followed by a colon anywhere, comments included.
   LC_ALL=C grep -qE '"[^"]*\\|(^|[^[:alnum:]_-])["'"'"']?access["'"'"']?[[:space:]]*:' \
-    "$SKILLS_CONFIG_FILE" 2>/dev/null && return 0
+    <"$SKILLS_CONFIG_FILE" 2>/dev/null && return 0
   # grep itself failing (an I/O error) is also "cannot prove absence".
   [ $? -gt 1 ] && return 0
-  #   4. The bare word outside a whole-line comment: `? !!str access`, `&k access`.
-  LC_ALL=C grep -vE '^[[:space:]]*#' "$SKILLS_CONFIG_FILE" 2>/dev/null |
-    LC_ALL=C grep -qE '(^|[^[:alnum:]_-])access([^[:alnum:]_-]|$)'
+  #   4. The bare word outside a whole-line comment: `? !!str access`, `&k access`. A line holding
+  #      one of YAML's other line breaks is not a whole-line comment, whatever it starts with.
+  #   One command, not a pipeline: under a caller's `pipefail`, `grep -v | grep -q` failed with
+  #   SIGPIPE on a large file and read as "not found" (bug 33).
+  LC_ALL=C awk '
+    (!/^[[:space:]]*#/ || /\r./ || /\302\205|\342\200\250|\342\200\251/) &&
+    /(^|[^[:alnum:]_-])access([^[:alnum:]_-]|$)/ { found = 1; exit }
+    END { exit (found ? 0 : 1) }
+  ' <"$SKILLS_CONFIG_FILE" 2>/dev/null
+  [ $? -ne 1 ]
 }
 
 if [ "${_RP_STATUS:-$(config_file_status)}" = "malformed" ]; then
@@ -528,6 +545,16 @@ if [ "${_RP_SHAPE:-$(config_child_shape access)}" = "scalar" ]; then
   printf '   Write it per system, e.g.\n     access:\n       tracker: manual\n' >&2
   return 1
 fi
+
+# A misspelt block (`Access:`, `access.tracker:`) is read by nothing either.
+_rp_alike="${_RP_ALIKE-$(config_lookalike_key access)}"
+if [ -n "$_rp_alike" ]; then
+  printf '❌ %s: %s is not read, so it restricts nothing. Write the block as\n     access:\n       tracker: manual\n' \
+    "$SKILLS_CONFIG_FILE" "$_rp_alike" >&2
+  unset _rp_alike
+  return 1
+fi
+unset _rp_alike
 
 # A key nothing reads restricts nothing, so a typo such as `Tracker:` would resolve to `full`.
 _rp_extra="${_RP_EXTRA-$(config_unknown_child access tracker,vcs)}"

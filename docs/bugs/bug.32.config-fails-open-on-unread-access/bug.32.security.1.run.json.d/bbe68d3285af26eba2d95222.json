@@ -1,0 +1,45 @@
+{
+  "sink": "payload-key",
+  "entry": "shell-argv:probe-access.sh",
+  "name": "refused-file gate under pipefail",
+  "call_site": "shared/resources/resolve-platform.sh:541",
+  "verdict": "present-but-inert",
+  "reason": "a-hostile-case-passed-a-control-that-rejects-others",
+  "executed": 6,
+  "passed": 4,
+  "reproduced": 2,
+  "overblocked": 0,
+  "declined": 0,
+  "declined_cases": [],
+  "escaped": 0,
+  "observation_limits": [
+    "effects-after-accept"
+  ],
+  "shells": [
+    "bash",
+    "zsh"
+  ],
+  "interpreter": null,
+  "fake_gh": null,
+  "argv": [
+    "access_tracker",
+    "pipefail",
+    "head",
+    "{input}"
+  ],
+  "args": null,
+  "refusal": null,
+  "input_shape": null,
+  "slot": null,
+  "binds": null,
+  "fixture_setup": null,
+  "fixture_copy": null,
+  "cases_source": {
+    "kind": "cases-file",
+    "path": "/tmp/claude-1000/s/998892362637/scratchpad/sec32/cases/pipefail.json",
+    "sha256": "5bf6b36c3f0be782fe9a150a307d076a2f42a6b984f96546e54cd0e9d250160d",
+    "count": 3
+  },
+  "reason_detail": null,
+  "ran_at": "2027-01-01T00:33:23.608Z"
+}
