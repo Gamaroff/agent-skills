@@ -25,10 +25,18 @@ jobs:
         with:
           node-version: '22'
 
+      # The same Python and PyYAML as release.yml and validate.yml, pinned (task 396). Two release
+      # jobs failed on a commit this workflow had passed, because it ran older versions of both.
+      # tests/release-workflow-tools.test.js fails when the three differ.
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.15'
+
       # tests/skill-frontmatter.test.js shells out to the Python frontmatter
       # parser and asserts the strict (PyYAML-backed) path is active.
       - name: Install PyYAML
-        run: pip install pyyaml
+        run: pip install pyyaml==6.0.5
 
       # shared/resources/read-config.sh reads skills-config.yaml through an awk tier when pyyaml is
       # absent, and awk is three implementations. tracker-access.test.sh §45 runs the subset scan
