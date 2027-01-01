@@ -607,6 +607,23 @@ _read_config_path() {
     || true
 }
 
+# True when a Python on PATH can import PyYAML, by the config reader's rule: every one is tried, and
+# after the first only those outside the project (bug 35). Run from `/`, so a `yaml` in the project
+# does not answer for an installed one.
+_any_python_has_yaml() {
+  local name py first
+  for name in python3 python; do
+    first=1
+    while IFS= read -r py; do
+      [[ "$py" == /* ]] || continue
+      [[ -z "$first" && "$py" == "$PWD"/* ]] && continue
+      first=""
+      (cd / && "$py" -E -c 'import yaml') >/dev/null 2>&1 && return 0
+    done < <(type -aP "$name")
+  done
+  return 1
+}
+
 write_skills_config() {
   heading "skills-config.yaml"
 
@@ -691,9 +708,7 @@ ${access_block}${skills_block}${tracker_block}"
   ok "skills-config.yaml"
   record_step "skills-config" "ok" "written"
 
-  # An access level is read only with PyYAML. Run from `/`, so a `yaml` in the
-  # project does not answer for the system one.
-  if [[ -n "$access_block" ]] && ! (cd / && python3 -E -c 'import yaml') >/dev/null 2>&1; then
+  if [[ -n "$access_block" ]] && ! _any_python_has_yaml; then
     warn "access: is set, and python3 cannot import PyYAML. Every skill that reads the config will stop until it is installed: python3 -m pip install pyyaml (or your system package, e.g. python3-yaml)."
   fi
 }

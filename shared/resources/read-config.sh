@@ -405,6 +405,15 @@ _config_abs_path() {
   printf '%s' "$out"
 }
 
+# The repository the current directory is in, as a physical path; outside one, the directory itself.
+_config_repo_root() {
+  local here dir
+  here=$(builtin pwd -P)
+  dir=$here
+  while [ -n "$dir" ] && [ ! -e "$dir/.git" ]; do dir=${dir%/*}; done
+  printf '%s' "${dir:-$here}"
+}
+
 # Python's `--user` install location is trusted only as an absolute path outside the repository
 # root (outside a repository, the current directory). `HOME=.` and a relative or in-repository
 # `PYTHONUSERBASE` are not; one elsewhere, as an XDG layout sets, is. A home directory that is
@@ -414,58 +423,77 @@ _config_user_site_safe() {
   case "$base" in /*) ;; *) return 1 ;; esac
   # `builtin`, redirected: what a caller's `cd` wrapper or `chpwd` hook prints is not a path.
   base=$(CDPATH='' builtin cd -P -- "$base" >/dev/null 2>&1 && builtin pwd -P) || return 0 # nothing to load
-  root=$(builtin pwd -P)
-  dir=$root
-  while [ -n "$dir" ] && [ ! -e "$dir/.git" ]; do dir=${dir%/*}; done
-  [ -n "$dir" ] && root=$dir
+  root=$(_config_repo_root)
+  dir=""
+  [ -e "$root/.git" ] && dir=$root
   case "$base/" in "$root"/*) ;; *) return 0 ;; esac
   [ -n "$dir" ] && [ "$root" = "$(CDPATH='' builtin cd -P -- "${HOME:-/nonexistent}" >/dev/null 2>&1 && builtin pwd -P)" ] || return 1
   # Only `lib`, where Python's site is: dotfiles often track scripts in `~/.local/bin`.
   tracked=$(git -c core.fsmonitor= -C "$root" ls-files -- "$base/lib" 2>/dev/null) && [ -z "$tracked" ]
 }
 
+# _config_try_python <interpreter> — use it when it can import pyyaml; return 1 when it cannot.
+_config_try_python() {
+  local flag
+  # Pick the strongest isolation this interpreter accepts AND under which pyyaml is still
+  # importable. Order matters and so does the second half of that sentence:
+  #   -P  (3.11+) drops only the current directory from sys.path — exactly the hole, nothing else.
+  #   -I  (3.4+)  also ignores PYTHONPATH and user site-packages. That closes the hole one step
+  #               earlier (before `site` runs) but can hide a `pip install --user pyyaml`, and
+  #               demoting such a host to the awk tier would be a worse outcome than the risk —
+  #               hence the import check per flag rather than a blind choice by version.
+  #   ""          neither flag exists; the program's own sys.path prologue is the whole defence.
+  # -E goes with every flag: -P honours PYTHON* variables, and `PYTHONPATH=.` in a developer's
+  # shell let the repository run its own code (bug 33).
+  for flag in -P -I ""; do
+    if [ -n "$flag" ]; then
+      "$1" "$_CONFIG_PY_BASE" "$flag" -c "${_CONFIG_PY_SAFE_PATH}import yaml" >/dev/null 2>&1 || continue
+    else
+      "$1" "$_CONFIG_PY_BASE" -c "${_CONFIG_PY_SAFE_PATH}import yaml" >/dev/null 2>&1 || continue
+    fi
+    _CONFIG_PY="$1"
+    _CONFIG_PY_ISOLATE="$flag"
+    return 0
+  done
+  return 1
+}
+
+# _config_find_python <name> <search path> <repository root> — try every <name> on the path, in
+# order. Only the first used to be tried, so an active virtual environment without pyyaml halted a
+# config the system Python could read (bug 35). The first is the one the user's own shell runs; a
+# later one is used only from outside the repository, whose files may not be the user's.
+#
+# The files are looked up by path, not with `command -v`: a caller's alias or function of this name
+# is not an interpreter, and one hid pyyaml or named a file in the repository (bug 34).
+_config_find_python() {
+  local rest="$2:" entry real first=1
+  while [ -n "$rest" ]; do
+    entry=${rest%%:*}
+    rest=${rest#*:}
+    [ -f "$entry/$1" ] && [ -x "$entry/$1" ] || continue
+    if [ -z "$first" ]; then
+      real=$(CDPATH='' builtin cd -P -- "$entry" >/dev/null 2>&1 && builtin pwd -P) || continue
+      case "$real/" in "${3%/}"/*) continue ;; esac
+    fi
+    first=""
+    _config_try_python "$entry/$1" && return 0
+  done
+  return 1
+}
+
 _config_probe() {
   [ "${AGENT_SKILLS_CONFIG_TIER:-}" = "awk" ] && return 1
   if [ -z "$_CONFIG_PY" ]; then
     _CONFIG_PY="-"
-    local py flag at search
+    local search root
     # The user site runs `usercustomize.py` and can supply `yaml`, so it is switched off when it
     # could be the repository's own (bug 34).
     _CONFIG_PY_BASE="-E"
     _config_user_site_safe || _CONFIG_PY_BASE="-Es"
     # A relative or empty `PATH` entry would run a `python` the repository ships (bug 34).
     search=$(_config_abs_path)
-    for py in python3 python; do
-      # A caller's alias is not an interpreter: `command -v` would answer with the alias text,
-      # which hid PyYAML, or named a file in the repository when it held a path.
-      at=$(
-        PATH="$search"
-        builtin unalias "$py" 2>/dev/null
-        command -v "$py" 2>/dev/null
-      ) || continue
-      [ -n "$at" ] || continue
-      # Pick the strongest isolation this interpreter accepts AND under which pyyaml is still
-      # importable. Order matters and so does the second half of that sentence:
-      #   -P  (3.11+) drops only the current directory from sys.path — exactly the hole, nothing else.
-      #   -I  (3.4+)  also ignores PYTHONPATH and user site-packages. That closes the hole one step
-      #               earlier (before `site` runs) but can hide a `pip install --user pyyaml`, and
-      #               demoting such a host to the awk tier would be a worse outcome than the risk —
-      #               hence the import check per flag rather than a blind choice by version.
-      #   ""          neither flag exists; the program's own sys.path prologue is the whole defence.
-      # -E goes with every flag: -P honours PYTHON* variables, and `PYTHONPATH=.` in a developer's
-      # shell let the repository run its own code (bug 33).
-      for flag in -P -I ""; do
-        if [ -n "$flag" ]; then
-          "$at" "$_CONFIG_PY_BASE" "$flag" -c "${_CONFIG_PY_SAFE_PATH}import yaml" >/dev/null 2>&1 || continue
-        else
-          "$at" "$_CONFIG_PY_BASE" -c "${_CONFIG_PY_SAFE_PATH}import yaml" >/dev/null 2>&1 || continue
-        fi
-        _CONFIG_PY="$at"
-        _CONFIG_PY_ISOLATE="$flag"
-        break
-      done
-      [ "$_CONFIG_PY" != "-" ] && break
-    done
+    root=$(_config_repo_root)
+    _config_find_python python3 "$search" "$root" || _config_find_python python "$search" "$root" || :
   fi
   [ "$_CONFIG_PY" != "-" ]
 }
