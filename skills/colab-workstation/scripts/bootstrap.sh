@@ -96,7 +96,7 @@ at_least() {
 node_ok() { at_least 22 0 "$(as_runner node --version 2>/dev/null)" && as_runner npm --version >/dev/null 2>&1; }
 git_ok() { at_least 2 47 "$(as_runner git --version 2>/dev/null)"; }
 jq_ok() { at_least 1 7 "$(as_runner jq --version 2>/dev/null)"; }
-yaml_ok() { as_runner python3 -c 'import yaml' >/dev/null 2>&1; }
+yaml_ok() { as_runner python3 -I -c 'import yaml' >/dev/null 2>&1; }
 shellcheck_ok() { [[ "$(as_runner shellcheck --version 2>/dev/null)" == *"version: 0.11.0"* ]]; }
 tools_ok() {
   as_runner bash -c 'for t in "$@"; do command -v "$t" >/dev/null 2>&1 || exit 1; done' _ "${TOOLS[@]}"
@@ -262,7 +262,7 @@ install_base() {
   fi
 
   if ! yaml_ok; then
-    python3 -m pip install -q pyyaml </dev/null || die "pip install pyyaml failed"
+    python3 -I -m pip install -q pyyaml </dev/null || die "pip install pyyaml failed"
   fi
 
   [ "$(as_runner id -u)" != 0 ] || die "$RUNNER has uid 0"

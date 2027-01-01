@@ -1638,7 +1638,7 @@ if [ "$BB_CODE" = "403" ]; then
 elif [ "$BB_CODE" != "200" ]; then
   CI_ROLLUP="UNKNOWN"
 else
-  CI_ROLLUP=$(python3 -c '
+  CI_ROLLUP=$(python3 -I -c '
 import json,sys
 sha=sys.argv[1]
 runs=[p for p in json.load(open("/tmp/bb-pipelines.json")).get("values",[])
@@ -3322,7 +3322,7 @@ standalone.
    ```bash
    POST_SYNC=$(curl -s -u "${JIRA_USER_EMAIL}:${JIRA_API_TOKEN}" -H "Accept: application/json" \
      "${JIRA_URL}/rest/api/3/issue/${JIRA_KEY}?fields=status,resolution" \
-     | python3 -c 'import sys,json; f=json.load(sys.stdin)["fields"]; print(f["status"]["name"])')
+     | python3 -I -c 'import sys,json; f=json.load(sys.stdin)["fields"]; print(f["status"]["name"])')
    ```
 
    - Terminal (`Done`/`Closed`/whatever step 1 targeted) → nothing to do.

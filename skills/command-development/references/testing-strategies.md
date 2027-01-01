@@ -472,7 +472,7 @@ jobs:
 
 **Long arguments:**
 ```bash
-> /cmd $(python -c "print('a' * 10000)")
+> /cmd $(python3 -I -c "print('a' * 10000)")
 ```
 
 **Unusual file paths:**

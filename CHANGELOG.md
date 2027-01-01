@@ -8,9 +8,20 @@ All notable changes to this project will be documented in this file. Format foll
 
 - **A config that is not UTF-8 is parsed on Python 3.15 (bug 36).** It was read as UTF-8 there, so
   `tracker: jira` was lost.
+- **Python calls no longer import files from your repository (bug 37).** On the Bitbucket and Jira
+  paths, and in the commands `/double-check` suggests, a `json.py` or a `urllib` folder in the
+  current directory ran as code.
+- **`/finalise` ticks the Status column whatever the title column is called (bug 38, #681).** With a
+  title column headed `Task`, it wrote `accepted` into another column and reported success. When it
+  cannot tell which column holds the status, it now writes nothing and says so.
+- **An active virtual environment without PyYAML no longer stops the skills (bug 35, in part).** The
+  config reader now tries the other Python installs on your `PATH`.
+- **Reviewer agents may delete only the directory they created (task 378, in part).** One had removed
+  every `/tmp/tmp.*` entry on a machine.
 
-`v0.77.0` was tagged and not published, so this release is the first to carry its changes. Read its
-section below, including the **BREAKING** entry and its migration step, before you update.
+### Changed
+
+- **Every CI workflow of this repository uses the same Python and PyYAML (task 396).**
 
 ## [v0.77.0] - 2027-01-01
 
