@@ -2566,7 +2566,7 @@ test("bug 38: an unknown title header keeps the names it does know, and warns on
     shaped(
       "| ID | Titel | Category | Priority | Status |",
       `| 1 | ${L1} | other | Low | Planned |`,
-      `| 2 | ${L1} | other | High | Draft |`,
+      `| 2 | [T](task.2.a/task.2.a.md) | other | High | Draft |`,
     ),
     "task",
     REG_TASK_PATH,
@@ -2585,7 +2585,7 @@ test("bug 38: an unknown title header keeps the names it does know, and warns on
 test("bug 38: a status read by position says so, and a claimed position is not read twice", () => {
   const p = parseRegistry(
     shaped(
-      "| Nr | Titel | State | Area | Document | Created |",
+      "| Nr | Titel | Stand | Area | Document | Created |",
       `| 1 | ${L1} | planned | x | — | 2026-01-01 |`,
     ),
     "task",
@@ -2605,12 +2605,87 @@ test("bug 38: a numbered table that is not a registry stays silent", () => {
   assert.deepEqual(p, { rows: [], malformed: [], warnings: [] });
 });
 
+test("bug 38: a row that links another item is malformed when the header is partly guessed", () => {
+  const p = parseRegistry(
+    shaped(
+      "| Order | Nr | Title | Status | Document |",
+      "| 1 | 42 | Forty-two | planned | `docs/tasks/task.42.x/task.42.x.md` |",
+    ),
+    "task",
+    REG_TASK_PATH,
+  );
+  assert.deepEqual(p.rows, []);
+  assert.match(p.malformed[0].reason, /links task\.42, not task\.1/);
+});
+
+test("bug 38: a named id column is read, wherever it is", () => {
+  const p = parseRegistry(
+    shaped(
+      "| Priority | ID | Summary | Status | Document |",
+      "| 1 | 42 | Forty-two | planned | `docs/tasks/task.42.x/task.42.x.md` |",
+    ),
+    "task",
+    REG_TASK_PATH,
+  );
+  assert.deepEqual(p.malformed, []);
+  assert.deepEqual(
+    p.rows.map((r) => [r.n, r.registryStatus, r.priority]),
+    [[42, "planned", "1"]],
+  );
+});
+
+test("bug 38: a bold header is read by name, without a warning", () => {
+  const p = parseRegistry(
+    shaped(
+      "| **#** | **Title** | **Category** | **Priority** | **Status** |",
+      `| 1 | ${L1} | other | Low | planned |`,
+    ),
+    "task",
+    REG_TASK_PATH,
+  );
+  assert.deepEqual(p.warnings, []);
+  assert.equal(p.rows[0].registryStatus, "planned");
+  assert.equal(p.rows[0].statusByName, true);
+});
+
+test("bug 38: a side table headed Item, with no Status, stays silent", () => {
+  const p = parseRegistry(
+    shaped("| # | Item | Meaning |", "| a | b | c |", "| x | y | z |"),
+    "task",
+    REG_TASK_PATH,
+  );
+  assert.deepEqual(p, { rows: [], malformed: [], warnings: [] });
+});
+
+test("bug 38: a header's names end with its table", () => {
+  const p = parseRegistry(
+    [
+      shaped(
+        "| ID | Titel | Category | Priority | Status |",
+        `| 1 | ${L1} | other | Low | Planned |`,
+      ),
+      "",
+      "| 2 | [T](task.2.a/task.2.a.md) | draft | other | High |",
+    ].join("\n"),
+    "task",
+    REG_TASK_PATH,
+  );
+  assert.deepEqual(
+    p.rows.map((r) => [r.n, r.registryStatus, r.priority, r.statusByName]),
+    [
+      [1, "planned", "Low", true],
+      [2, "draft", "High", false],
+    ],
+  );
+});
+
 test("bug 38: an escaped pipe stays inside its cell", () => {
   const p = parseRegistry(
     shaped(
       "| # | Title | Status | Category | Priority |",
       `| 1 | [allow env \\| grep](task.1.a/task.1.a.md) | planned | other | Low |`,
       `| 2 | ${L1} a \\| b | planned | other | High |`,
+      `| 3 | ${L1} | planned | other | High \\|`,
     ),
     "task",
     REG_TASK_PATH,
@@ -2621,6 +2696,7 @@ test("bug 38: an escaped pipe stays inside its cell", () => {
     [
       [1, "planned", "Low"],
       [2, "planned", "High"],
+      [3, "planned", "High \\|"],
     ],
   );
 });

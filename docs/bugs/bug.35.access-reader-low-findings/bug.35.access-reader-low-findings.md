@@ -51,7 +51,9 @@ review named beside it.
 | 7 | A submodule's own `.git`, or repository code reached through a symlink into a submodule | The upward search stops, or the code runs (same in v0.76.4) | Review 1 L7, review 3 L7 |
 
 **Row 1 is fixed** (2027-01-01): every `python3` and `python` on `PATH` is tried, and after the first
-only those outside the repository. The other rows are open.
+only those outside the repository. The other rows are open. Two limits of that fix, left as they are:
+a link outside the repository that the user points at a script inside it is run, and a repository at
+`/` holds every Python, so none is passed over there.
 
 **Frequency**: Always, in the setup named
 **Reproducible**: Yes

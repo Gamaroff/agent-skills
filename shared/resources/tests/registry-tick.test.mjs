@@ -1597,8 +1597,8 @@ test("bug.38: a title column headed Task, Item or an unknown name still ticks St
 
 test("bug.38: an unnamed Status column holding something else is refused, never overwritten", () => {
   for (const [header, name] of [
-    [["ID", "Task", "Category", "Priority", "State", "Notes"], "State"],
-    [["ID", "Work", "Category", "Priority", "State", "Notes"], "both unknown"],
+    [["ID", "Title", "Category", "Priority", "Stage", "Notes"], "Stage"],
+    [["ID", "Work", "Category", "Priority", "Stage", "Notes"], "both unknown"],
     [null, "no header"],
   ]) {
     const { res, changed } = tickShape(header, [
@@ -1611,7 +1611,7 @@ test("bug.38: an unnamed Status column holding something else is refused, never 
     ]);
     assert.equal(res.reason, "ambiguous-row", name);
     assert.equal(res.ticked, false, name);
-    assert.match(res.message, /names no Status column/, name);
+    assert.match(res.message, /named Status column/, name);
     assert.equal(changed, false, name);
   }
 });
@@ -1619,7 +1619,7 @@ test("bug.38: an unnamed Status column holding something else is refused, never 
 test("bug.38: an unnamed Status column that does hold a status is still ticked", () => {
   for (const status of ["planned", "🟡 Ready for Review"]) {
     const { res, row } = tickShape(
-      ["#", "Title", "State", "Category", "Priority"],
+      ["#", "Title", "Stage", "Category", "Priority"],
       ["3", T3, status, "other", "Low"],
     );
     assert.equal(res.reason, "ticked", status);
@@ -1637,6 +1637,55 @@ test("bug.38: an escaped pipe in a title does not shift the columns", () => {
     row,
     `| 3 | ${T3} allow env \\| grep | other | accepted | Low | — |`,
   );
+});
+
+test("bug.38: a header naming State is ticked there, whatever the cell holds", () => {
+  const { res, row } = tickShape(
+    ["ID", "Title", "Category", "State", "Notes"],
+    ["3", T3, "other", "Todo", "—"],
+  );
+  assert.equal(res.reason, "ticked");
+  assert.match(row, /\| other \| accepted \| — \|/);
+});
+
+test("bug.38: a related-item column after an unknown title does not become the title", () => {
+  for (const last of ["Story", "Bug", "Item"]) {
+    const { res, row } = tickShape(
+      ["#", "Description", "Status", "Category", "Priority", last],
+      ["3", T3, "planned", "other", "Low", "[B](../bugs/bug.4.x/bug.4.x.md)"],
+    );
+    assert.equal(res.reason, "ticked", last);
+    assert.match(row, /\| accepted \| other \| Low \|/, last);
+  }
+});
+
+test("bug.38: a tick never lands on the row of another task", () => {
+  // Task 3 is a priority or an order here; the row is task 42's.
+  const doc = "`docs/tasks/task.42.x/task.42.x.md`";
+  for (const header of [
+    ["Priority", "ID", "Summary", "Status", "Document"],
+    ["Order", "#", "Description", "Status", "Path"],
+    ["Order", "Nr", "Title", "Status", "Document"],
+  ]) {
+    const { res, changed } = tickShape(header, [
+      "3",
+      "42",
+      "Forty-two",
+      "planned",
+      doc,
+    ]);
+    assert.notEqual(res.reason, "ticked", header.join());
+    assert.equal(changed, false, header.join());
+  }
+});
+
+test("bug.38: a bare pipe in a title is refused, not written into the title", () => {
+  const { res, changed } = tickShape(
+    ["ID", "Title", "Status", "Category", "Priority"],
+    ["3", `${T3} \`a|b\``, "planned", "other", "Low"],
+  );
+  assert.equal(res.reason, "ambiguous-row");
+  assert.equal(changed, false);
 });
 
 test("bug.38: text after an escaped pipe is not a cell the writer can match", () => {
@@ -1685,7 +1734,7 @@ test("bug.38: --bug-status refuses a registry whose Status column it cannot find
     writeFileSync(
       registry,
       [
-        "| # | Bug | Area | State | Severity |",
+        "| # | Bug | Area | Stage | Severity |",
         "|---|---|---|---|---|",
         "| 7 | [B7](bug.7.b7/bug.7.b7.md) | reader | new | Major |",
         "",
@@ -1695,10 +1744,35 @@ test("bug.38: --bug-status refuses a registry whose Status column it cannot find
     const before = readFileSync(registry, "utf8");
     const res = run(dir, ["--bug-status", "--file", f]);
     assert.equal(res.reason, "ambiguous-row");
-    assert.match(res.message, /names no Status column/);
+    assert.match(res.message, /named Status column/);
     assert.equal(readFileSync(registry, "utf8"), before);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("bug.38: --bug-status still writes a positional status in the registry's own spelling", () => {
+  for (const status of ["🟢 New", "In Progress", "new"]) {
+    const { dir, registry } = bugSandbox([]);
+    try {
+      writeFileSync(
+        registry,
+        [
+          "| # | Title | Stage | Severity | Priority |",
+          "|---|---|---|---|---|",
+          `| 7 | [B7](bug.7.b7/bug.7.b7.md) | ${status} | Major | High |`,
+          "",
+        ].join("\n"),
+      );
+      const res = run(dir, [
+        "--bug-status",
+        "--file",
+        writeBug(dir, 7, "ready-for-qa"),
+      ]);
+      assert.equal(res.reason, "mirrored", status);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   }
 });
 

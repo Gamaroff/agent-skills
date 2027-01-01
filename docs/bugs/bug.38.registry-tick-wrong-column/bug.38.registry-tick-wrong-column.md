@@ -90,13 +90,17 @@ both the parser and the writer split a row on every `|`.
 
 **Fix Description**:
 
-- `Task`, `Story`, `Bug` and `Item` are read as the title column when the header names an id and no
-  title.
-- A header that is still not fully known keeps the names it does know. Each column read by position is
-  a `--lint` warning.
-- The writer answers `ambiguous-row` and writes nothing when the header names no Status column and the
-  cell does not hold a status.
+- `Task`, `Story`, `Bug` and `Item` are read as the title column when the header names an id and a
+  status, names no title, and that is its first column with an unknown name. `State` is read as the
+  status.
+- A header that is still not fully known keeps the names it does know, with one `--lint` warning. A
+  row that then links another item is malformed, so a tick cannot land on another task's row.
+- The writer answers `ambiguous-row` and writes nothing when the header names no Status column, or the
+  row has more cells than the header, and the cell does not hold a status.
 - `\|` no longer splits a cell, in the parser, the writer and the PRD reader in `doc-id.js`.
+
+**What is left**: when the header does not name the Status column and the column read in its place
+holds a status word (a Category of `draft`), the tick still lands there.
 
 ---
 

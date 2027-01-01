@@ -13,8 +13,15 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -75,6 +82,53 @@ function withConfig(body, fn) {
     rmSync(dir, { recursive: true, force: true });
   }
 }
+
+// The PyYAML warning follows the config reader's rule: every python on PATH is asked, and after the
+// first only those outside the project (bug 35). The pythons are stubs; `yes` can import anything.
+function warnsAboutPyyaml(layout) {
+  const dir = mkdtempSync(path.join(tmpdir(), "setup-consumer-"));
+  try {
+    const repo = path.join(dir, "repo");
+    const bin = {
+      no: path.join(dir, "no"),
+      yes: path.join(dir, "yes"),
+      inRepo: path.join(repo, "tools"),
+      link: path.join(dir, "link"),
+    };
+    for (const d of [bin.no, bin.yes, bin.inRepo]) {
+      mkdirSync(d, { recursive: true });
+      const code = d === bin.no ? 1 : 0;
+      writeFileSync(path.join(d, "python3"), `#!/bin/sh\nexit ${code}\n`, {
+        mode: 0o755,
+      });
+    }
+    symlinkSync(bin.inRepo, bin.link);
+    const r = spawnSync(
+      "/bin/bash",
+      ["-c", `source '${WIZARD}'; PATH="$STUBS"; _any_python_has_yaml`],
+      {
+        cwd: repo,
+        env: {
+          ...process.env,
+          SETUP_CONSUMER_NO_MAIN: "1",
+          STUBS: layout.map((k) => bin[k]).join(":"),
+        },
+      },
+    );
+    return r.status !== 0;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("the PyYAML warning asks every python the config reader would", () => {
+  assert.equal(warnsAboutPyyaml(["no"]), true);
+  assert.equal(warnsAboutPyyaml(["no", "yes"]), false);
+  assert.equal(warnsAboutPyyaml(["no", "inRepo"]), true);
+  assert.equal(warnsAboutPyyaml(["no", "link"]), true);
+  assert.equal(warnsAboutPyyaml(["inRepo"]), false);
+  assert.equal(warnsAboutPyyaml([]), true);
+});
 
 test("the wizard emits no active jira.statusMap", () => {
   const out = generateConfig("jira");

@@ -207,9 +207,9 @@ const LABEL_TO_TOKEN = new Map(
 const CELL_SEP_RE = /(?<!\\)\|/;
 
 /**
- * True when the parser read this row's status by position (the header does not name a Status column,
- * or there is no header) and the value is not a status. The cell is then another column, and writing
- * there damages the registry (bug 38). `undefined` is a selector from before the field existed.
+ * True when the parser could not tie this row's status to a named column (no such header, or a row with
+ * more cells than its header) and the value is not a status. The cell is then another column, and
+ * writing there damages the registry (bug 38). `undefined` is a selector from before the field existed.
  */
 function statusColumnUnknown(row, isStatus) {
   return row.statusByName === false && !isStatus(row.registryStatus);
@@ -224,7 +224,7 @@ function statusToken(cell) {
 }
 
 const STATUS_COLUMN_UNKNOWN =
-  "the registry's header names no Status column, and this cell does not hold a status";
+  "the row cannot be matched to a named Status column, and this cell does not hold a status";
 
 /** True when `cell` is one of the five labels, compared case-insensitively. */
 function isBugStatusLabel(cell) {
@@ -932,7 +932,14 @@ async function bugStatus(opts) {
     });
   }
 
-  if (statusColumnUnknown(row, (s) => normaliseBugRegistryStatus(s) !== null)) {
+  if (
+    statusColumnUnknown(
+      row,
+      (s) =>
+        normaliseBugRegistryStatus(s) !== null ||
+        normaliseBugRegistryStatus(statusToken(s)) !== null,
+    )
+  ) {
     return emit(opts, {
       reason: "ambiguous-row",
       message: `line ${row.line} reads \`${row.registryStatus}\`: ${STATUS_COLUMN_UNKNOWN}. Edit it by hand, and name the column \`Status\`.`,

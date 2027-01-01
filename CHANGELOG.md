@@ -11,9 +11,10 @@ All notable changes to this project will be documented in this file. Format foll
 - **Python calls no longer import files from your repository (bug 37).** On the Bitbucket and Jira
   paths, and in the commands `/double-check` suggests, a `json.py` or a `urllib` folder in the
   current directory ran as code.
-- **`/finalise` ticks the Status column whatever the title column is called (bug 38, #681).** With a
-  title column headed `Task`, it wrote `accepted` into another column and reported success. When it
-  cannot tell which column holds the status, it now writes nothing and says so.
+- **`/finalise` ticks the Status column when the title column is headed `Task` (bug 38, #681).** It
+  wrote `accepted` into another column and reported success. When the header does not name the Status
+  column and the cell it finds holds no status, it now writes nothing and says so. An escaped pipe
+  (`\|`) in a title no longer shifts the columns.
 - **An active virtual environment without PyYAML no longer stops the skills (bug 35, in part).** The
   config reader now tries the other Python installs on your `PATH`.
 - **Reviewer agents may delete only the directory they created (task 378, in part).** One had removed

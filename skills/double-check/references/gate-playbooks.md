@@ -65,7 +65,8 @@ python3 -I -c 'import yaml,sys; yaml.safe_load(open(sys.argv[1]))' file.yaml
 ```
 
 Keep the `-I`: without it, Python imports from the current directory first, so a `json.py` or
-`yaml.py` in the repository under review runs as code.
+`yaml.py` in the repository under review runs as code. It also hides a PyYAML installed with
+`pip install --user`; on Python 3.11 or later, `-P` in its place finds that one.
 
 For markdown and prose deliverables: count fence openings against closings, check
 every heading promised by a table of contents exists, and confirm the document

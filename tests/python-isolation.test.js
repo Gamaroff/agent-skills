@@ -9,7 +9,9 @@
  * POPULATION — every tracked text file under shared/resources/, skills/ and scripts/, except tests and
  * the bundled copies of a shared resource (their source is read instead). A bare `python3 script.py` is
  * not in scope: it puts the script's own folder on the path, not the current directory. Python written
- * in another spelling (a variable holding the interpreter) is a known unseen shape. Two places do it:
+ * in another spelling is a known unseen shape: a line break before `-c`, a quoted `"-c"`, code piped
+ * or redirected into `python3`, an argument list in another language, a variable holding the
+ * interpreter. Two places do the last:
  * the config reader, which tracker-access.test.sh holds, and the installer's PyYAML check, which runs
  * from `/`.
  *

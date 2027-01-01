@@ -1321,14 +1321,18 @@ export function parseDepCell(cell, kind) {
   return out;
 }
 
-// A title column headed with the kind of item it lists (`| ID | Task | … |`). Read as the title only
-// when the header names an id column and no title: in `| Task | Title | … |` it is the number. Not for
-// the PRD registry, whose reader in doc-id.js does not know these names.
+// A title column headed with the kind of item it lists (`| ID | Task | … | Status |`).
 const KIND_TITLE_NAMES = new Set(["task", "story", "bug", "item"]);
 
-/** The fields a header row names: `{field: cell index}`. */
+/** The fields a header row names, `{field: cell index}`. `**Title**` and `Title` are one name. */
 function namedColumns(cells, kind) {
-  const names = cells.map((c) => c.trim().toLowerCase());
+  const names = cells.map((c) =>
+    c
+      .trim()
+      .replace(/^[*_`]+|[*_`]+$/g, "")
+      .trim()
+      .toLowerCase(),
+  );
   const cols = {};
   names.forEach((name, i) => {
     const key = Object.hasOwn(COLUMN_ALIASES, name)
@@ -1336,9 +1340,22 @@ function namedColumns(cells, kind) {
       : undefined;
     if (key !== undefined && cols[key] === undefined) cols[key] = i;
   });
-  if (kind !== "prd" && cols.n !== undefined && cols.title === undefined) {
-    const i = names.findIndex((name) => KIND_TITLE_NAMES.has(name));
-    if (i !== -1) cols.title = i;
+  // The PRD registry is read by these rules in doc-id.js too, which knows the names above only.
+  if (kind === "prd") return cols;
+  if (cols.status === undefined && names.includes("state")) {
+    cols.status = names.indexOf("state");
+  }
+  // Read a kind name as the title only when it is the first column nothing else explains, in a table
+  // with an id and a status. In `| Task | Title | … |` it is the number, and in
+  // `| # | Summary | Status | Story |` it is a related item.
+  if (
+    cols.n !== undefined &&
+    cols.status !== undefined &&
+    cols.title === undefined
+  ) {
+    const known = new Set(Object.values(cols));
+    const first = names.findIndex((_, i) => !known.has(i));
+    if (first !== -1 && KIND_TITLE_NAMES.has(names[first])) cols.title = first;
   }
   return cols;
 }
@@ -1346,22 +1363,41 @@ function namedColumns(cells, kind) {
 /**
  * Columns for a table whose header names no id or no title column the parser knows: the names it does
  * know, then the documented positions. Dropping the whole header instead read `Category` as the status
- * without a word, and `registry-tick.js` wrote `accepted` into it (bug 38). The id stays at its
- * documented position, so a key/value table is ignored exactly as before. An optional field is left
- * unread when a named column already holds its position. `guessed` is what the lint warning lists.
+ * without a word, and `registry-tick.js` wrote `accepted` into it (bug 38).
+ *
+ * An optional field is left unread when a named column holds its position. When that happens to the
+ * id, the title or the status, the names and the positions contradict each other: null, and the table
+ * is read by position alone. `guessed` is what the lint warning lists.
  */
 function partialColumns(named, defaults) {
   const claimed = new Set(Object.values(named));
-  const cols = { ...named, n: defaults.n };
+  const cols = { ...named };
   const guessed = [];
   for (const [field, pos] of Object.entries(defaults)) {
     if (named[field] !== undefined) continue;
-    const required = ["n", "title", "status"].includes(field);
-    if (!required && claimed.has(pos)) continue;
+    if (claimed.has(pos)) {
+      // A document column names the file, so the title is only a label there.
+      const needed =
+        field === "n" ||
+        field === "status" ||
+        (field === "title" && named.doc === undefined);
+      if (needed) return null;
+      continue;
+    }
     cols[field] = pos;
-    if (field !== "deps") guessed.push(field);
+    if (field !== "deps") guessed.push(field === "n" ? "id" : field);
   }
   return { cols, guessed };
+}
+
+/**
+ * The task or bug a path names when it is not this row's own, else null. Asked only of a table whose
+ * columns were partly guessed: a row number read from the wrong column then points at another item's
+ * document, and a tick would land on that item's row.
+ */
+function otherItem(docPath, kind, n) {
+  const m = /^(task|bug)\.(\d+)\./.exec(path.posix.basename(docPath || ""));
+  return m && (m[1] !== kind || Number(m[2]) !== n) ? `${m[1]}.${m[2]}` : null;
 }
 
 /**
@@ -1411,6 +1447,7 @@ export function parseRegistry(text, kind, registryPath) {
   let cols = null; // resolved from the header, once seen
   let partial = null; // the same for a header with no id or title name we know
   let statusByName = false; // the header names the Status column
+  let width = Infinity; // the header's cell count
   let pendingHeader = null; // the line above a separator is the header
 
   for (let i = 0; i < lines.length; i++) {
@@ -1452,8 +1489,10 @@ export function parseRegistry(text, kind, registryPath) {
       if (pendingHeader) {
         const named = namedColumns(pendingHeader, kind);
         statusByName = named.status !== undefined;
+        width = pendingHeader.length;
         if (named.n === undefined || named.title === undefined) {
-          partial = partialColumns(named, defaults);
+          partial = kind === "prd" ? null : partialColumns(named, defaults);
+          if (!partial) statusByName = false;
         } else {
           cols = named;
           for (const field of kind === "bug"
@@ -1474,7 +1513,8 @@ export function parseRegistry(text, kind, registryPath) {
 
     const cells = tableCells(line);
     if (!cells) continue;
-    const idCell = cells[cols ? cols.n : defaults.n] || "";
+    const c = cols || (partial && partial.cols) || defaults;
+    const idCell = cells[c.n] || "";
 
     if (!/^\d+$/.test(idCell)) {
       // Before a header has been seen, a non-numeric first cell is a header
@@ -1495,7 +1535,6 @@ export function parseRegistry(text, kind, registryPath) {
       continue;
     }
 
-    const c = cols || (partial && partial.cols) || defaults;
     const n = Number(idCell);
     const titleCell = cells[c.title] || "";
     const status = (cells[c.status] || "").toLowerCase() || null;
@@ -1543,15 +1582,22 @@ export function parseRegistry(text, kind, registryPath) {
       continue;
     }
 
+    const other = partial && otherItem(docPath || titlePath, kind, n);
+    if (other) {
+      malformed.push({
+        ...base,
+        reason: `malformed row — it links ${other}, not ${kind}.${n}, and the header names no id or no title column`,
+      });
+      continue;
+    }
+
     // Said once per table, and only when the table holds a real row: a key/value table has a header
     // this parser does not know either, and it is not a registry.
     if (partial && !partial.warned) {
       partial.warned = true;
-      for (const field of partial.guessed) {
-        warnings.push(
-          `${registryPath}: header names no ${field === "n" ? "id" : field} column — falling back to the documented position ${partial.cols[field]}`,
-        );
-      }
+      warnings.push(
+        `${registryPath}: header names no ${partial.guessed.join(", ")} column — falling back to the documented positions`,
+      );
     }
 
     rows.push({
@@ -1559,8 +1605,9 @@ export function parseRegistry(text, kind, registryPath) {
       title: titleCell.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").trim(),
       path: docPath || titlePath,
       registryStatus: status,
-      // False when the status was read by position. A reader can use it; a writer must check it.
-      statusByName,
+      // False when the status was read by position, or the row has more cells than its header (a bare
+      // `|` in a title). A reader can use it; a writer must check it.
+      statusByName: statusByName && cells.length <= width,
       severity:
         kind === "bug" && c.severity !== undefined
           ? cells[c.severity] || null
