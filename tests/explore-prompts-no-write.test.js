@@ -288,7 +288,7 @@ test("mutation: restoring the mapper's write instruction turns the guard red", (
  * up to five processes of other sessions on the same machine.
  *
  * The claim is a bounded set: the population is every `shared/resources/*prompt*.md` that holds
- * the phrase `If you EXECUTE anything` (two today, asserted as a floor). A prompt that grants
+ * the phrase `If you EXECUTE anything` (three today, asserted as a floor). A prompt that grants
  * execution in other words is a known unseen shape, outside this test's reach. The key is the
  * permission to execute, not `pkill`: `develop-pipeline-on-precompact.test.sh` uses that command on
  * its own stub and is not a prompt.
@@ -324,8 +324,8 @@ function executingPrompts() {
 test("every prompt that allows execution says how a process it starts is ended", () => {
   const prompts = executingPrompts();
   assert.ok(
-    prompts.length >= 2,
-    `expected at least two prompts that allow execution, found ${prompts.length}: the population is empty or the phrase moved`,
+    prompts.length >= 3,
+    `expected at least three prompts that allow execution, found ${prompts.length}: the population is empty or the phrase moved`,
   );
   const missing = prompts
     .filter((p) => processRuleProblem(p.text))
@@ -376,4 +376,72 @@ test("control: a made-up prompt that allows execution without the rule is red; o
   );
 });
 
-module.exports = { writeInstructions, population, processRuleProblem };
+/*
+ * DELETION RULE (task 378 phase 1, obs #229) — the same population also says that a reviewer deletes
+ * only the directory it made. On task 336 a reviewer cleaned up with `rm -rf` over a glob beside its
+ * own `mktemp -d` path and removed every `/tmp/tmp.*` entry on the machine.
+ */
+const DELETION_RULE = [
+  "Remove only what you created",
+  "Never give `rm` a glob",
+];
+
+function carriesDeletionRule(text) {
+  const flat = text.replace(/\s+/g, " ");
+  return DELETION_RULE.every((p) => flat.includes(p));
+}
+
+/** A problem when a prompt allows execution and does not bound what may be deleted. */
+function deletionRuleProblem(text) {
+  return text.includes(EXECUTES) && !carriesDeletionRule(text);
+}
+
+test("every prompt that allows execution says what the reviewer may delete", () => {
+  const prompts = executingPrompts();
+  assert.ok(prompts.length >= 3, `found ${prompts.length} executing prompts`);
+  const missing = prompts
+    .filter((p) => deletionRuleProblem(p.text))
+    .map((p) => p.id);
+  assert.deepEqual(missing, []);
+});
+
+test("mutation: removing the deletion rule from a copy of each prompt turns the check red", () => {
+  for (const p of executingPrompts()) {
+    const lines = p.text.split("\n");
+    const start = lines.findIndex((l) => l.includes(DELETION_RULE[0]));
+    assert.ok(start !== -1, `${p.id}: the deletion rule's first line moved`);
+    let end = start + 1;
+    while (end < lines.length && /^ {2}\S/.test(lines[end])) end++;
+    const cut = [...lines.slice(0, start), ...lines.slice(end)].join("\n");
+    assert.ok(cut.includes(EXECUTES), `${p.id}: the cut removed too much`);
+    assert.equal(processRuleProblem(cut), false, `${p.id}: cut too much`);
+    assert.equal(deletionRuleProblem(cut), true, `${p.id}: stayed green`);
+  }
+});
+
+test("control: a made-up prompt that deletes by glob is red, and the rule makes it green", () => {
+  const deletes = [
+    "# Reviewer",
+    "",
+    "- If you EXECUTE anything to verify a claim, do it in a directory you create with `mktemp -d`.",
+    '- Clean up with `rm -rf "$(dirname "$x")"/tmp.*` when you are done.',
+  ].join("\n");
+  assert.equal(deletionRuleProblem(deletes), true);
+  assert.equal(
+    deletionRuleProblem(
+      `${deletes}\n- Remove only what you created. Never give \`rm\` a glob.`,
+    ),
+    false,
+  );
+  assert.equal(
+    deletionRuleProblem("# Reader\n\nRead the diff. Run nothing."),
+    false,
+  );
+});
+
+module.exports = {
+  writeInstructions,
+  population,
+  processRuleProblem,
+  deletionRuleProblem,
+};

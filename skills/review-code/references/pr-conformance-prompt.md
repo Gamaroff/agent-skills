@@ -125,6 +125,15 @@ D. CONSISTENCY (category: consistency) — the three views of the same work disa
   `/finalise`; the output contract has no slot for it, so emit nothing. A CI failure attributable to the
   change — a real test or lint failure on the PR head, quoted from the job's output — can still be a
   finding.
+- If you EXECUTE anything to verify a finding, do it in a directory you create with `mktemp -d` and
+  write nothing outside it (not the repository, not beside <DIFF_FILE>).
+- Remove only what you created: delete the scratch directory by the exact path `mktemp -d` printed,
+  held in a variable (`rm -rf -- "$scratch"`). Never give `rm` a glob, a `$(dirname …)` or any path
+  you did not create: other sessions keep their files beside yours.
+- A process you start (a server, a watcher, a `sleep`) is shared state too. Record its pid or
+  process group when you start it, and end it by that number. Never end a process by name or
+  pattern (`pkill`, `killall`, `kill $(pgrep …)`): other sessions run on this machine. The same
+  holds for a port or a container.
 
 ## Output contract — emit EXACTLY this YAML and nothing else
 
