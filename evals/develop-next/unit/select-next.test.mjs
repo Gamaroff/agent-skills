@@ -2522,6 +2522,109 @@ test("16/M3: a header missing a known column warns rather than reading blind", (
   assert.match(p.warnings[0], /names no priority column/);
 });
 
+// ── bug 38 (#681): a header the parser cannot fully map ──────────────────────
+
+const shaped = (header, ...rows) =>
+  [header, header.replace(/[^|]+/g, "---"), ...rows].join("\n");
+const L1 = "[T](task.1.a/task.1.a.md)";
+
+test("bug 38: a title column headed Task maps by name, without a warning", () => {
+  const p = parseRegistry(
+    shaped(
+      "| ID | Priority | Task | Category | Status | Depends on |",
+      `| 1 | Low | ${L1} | other | Planned | task.9 |`,
+    ),
+    "task",
+    REG_TASK_PATH,
+  );
+  assert.deepEqual(p.malformed, []);
+  assert.deepEqual(p.warnings, []);
+  const [r] = p.rows;
+  assert.equal(r.registryStatus, "planned");
+  assert.equal(r.statusByName, true);
+  assert.equal(r.priority, "Low");
+  assert.deepEqual(r.deps, [{ kind: "task", n: 9 }]);
+});
+
+test("bug 38: in `| Task | Title |` the Task column is the number", () => {
+  const p = parseRegistry(
+    shaped(
+      "| Task | Title | Category | Priority | Status |",
+      `| 1 | ${L1} | other | Low | Planned |`,
+    ),
+    "task",
+    REG_TASK_PATH,
+  );
+  assert.equal(p.rows.length, 1);
+  assert.equal(p.rows[0].registryStatus, "planned");
+  assert.equal(p.rows[0].priority, "Low");
+  assert.match(p.warnings.join("\n"), /names no id column/);
+});
+
+test("bug 38: an unknown title header keeps the names it does know, and warns once", () => {
+  const p = parseRegistry(
+    shaped(
+      "| ID | Titel | Category | Priority | Status |",
+      `| 1 | ${L1} | other | Low | Planned |`,
+      `| 2 | ${L1} | other | High | Draft |`,
+    ),
+    "task",
+    REG_TASK_PATH,
+  );
+  assert.deepEqual(
+    p.rows.map((r) => [r.n, r.registryStatus, r.priority]),
+    [
+      [1, "planned", "Low"],
+      [2, "draft", "High"],
+    ],
+  );
+  assert.equal(p.warnings.length, 1, p.warnings.join("\n"));
+  assert.match(p.warnings[0], /names no title column/);
+});
+
+test("bug 38: a status read by position says so, and a claimed position is not read twice", () => {
+  const p = parseRegistry(
+    shaped(
+      "| Nr | Titel | State | Area | Document | Created |",
+      `| 1 | ${L1} | planned | x | — | 2026-01-01 |`,
+    ),
+    "task",
+    REG_TASK_PATH,
+  );
+  assert.equal(p.rows[0].statusByName, false);
+  assert.equal(p.rows[0].registryStatus, "planned");
+  assert.equal(p.rows[0].priority, null, "position 4 is the Document column");
+});
+
+test("bug 38: a numbered table that is not a registry stays silent", () => {
+  const p = parseRegistry(
+    shaped("| Step | What | Status |", "| one | do it | open |"),
+    "task",
+    REG_TASK_PATH,
+  );
+  assert.deepEqual(p, { rows: [], malformed: [], warnings: [] });
+});
+
+test("bug 38: an escaped pipe stays inside its cell", () => {
+  const p = parseRegistry(
+    shaped(
+      "| # | Title | Status | Category | Priority |",
+      `| 1 | [allow env \\| grep](task.1.a/task.1.a.md) | planned | other | Low |`,
+      `| 2 | ${L1} a \\| b | planned | other | High |`,
+    ),
+    "task",
+    REG_TASK_PATH,
+  );
+  assert.deepEqual(p.malformed, []);
+  assert.deepEqual(
+    p.rows.map((r) => [r.n, r.registryStatus, r.priority]),
+    [
+      [1, "planned", "Low"],
+      [2, "planned", "High"],
+    ],
+  );
+});
+
 // ── L4: the work-item href test is shared with the roadmap parser ───────────
 
 test("16/L4: a preceding non-work-item link never wins over the work-item one", () => {

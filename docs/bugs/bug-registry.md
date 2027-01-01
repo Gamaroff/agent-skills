@@ -63,8 +63,8 @@
 | 34 | [Access levels are read only with a YAML parser; near spellings and unread configs halt](bug.34.access-needs-pyyaml/bug.34.access-needs-pyyaml.md) | closed | Major | High | 2027-01-01 | config reader (`shared/resources/read-config.sh`, `resolve-platform.sh`, `defer-mutation.js`) |
 | 35 | [Low findings left open by the bug 34 reviews](bug.35.access-reader-low-findings/bug.35.access-reader-low-findings.md) | new | Minor | Low | 2027-01-01 | config reader (`shared/resources/read-config.sh`, `resolve-platform.sh`) |
 | 36 | [A config that is not UTF-8 is not parsed on Python 3.15](bug.36.latin1-config-on-python-315/bug.36.latin1-config-on-python-315.md) | ready-for-qa | Minor | High | 2027-01-01 | config reader (`shared/resources/read-config.sh`) |
-| 37 | [Ten `python3` calls import from the current directory, so a file in the repository can run as code](bug.37.python-calls-import-from-cwd/bug.37.python-calls-import-from-cwd.md) | new | Major | Medium | 2027-01-01 | Bitbucket and Jira paths (`pr-read.sh`, `qa-ci-read.sh`, `tick-pr.sh`, `finalise`, `qa-fix`, `review-pr`) |
-| 38 | [`registry-tick` writes `accepted` into the wrong column when the title column is headed `Task`](bug.38.registry-tick-wrong-column/bug.38.registry-tick-wrong-column.md) | new | Major | Medium | 2027-01-01 | registry parser (`select-next.mjs`, `registry-tick.js`) |
+| 37 | [Ten `python3` calls import from the current directory, so a file in the repository can run as code](bug.37.python-calls-import-from-cwd/bug.37.python-calls-import-from-cwd.md) | ready-for-qa | Major | Medium | 2027-01-01 | Bitbucket and Jira paths (`pr-read.sh`, `qa-ci-read.sh`, `tick-pr.sh`, `finalise`, `qa-fix`, `review-pr`) |
+| 38 | [`registry-tick` writes `accepted` into the wrong column when the title column is headed `Task`](bug.38.registry-tick-wrong-column/bug.38.registry-tick-wrong-column.md) | ready-for-qa | Major | Medium | 2027-01-01 | registry parser (`select-next.mjs`, `registry-tick.js`) |
 
 ---
 

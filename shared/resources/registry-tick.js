@@ -200,6 +200,32 @@ const LABEL_TO_TOKEN = new Map(
   ]),
 );
 
+/**
+ * What separates two cells. Not `\|`, a pipe inside a cell: the parser reads it that way, and a
+ * different split here would write one column out (bug 38). Joining with `|` restores the line.
+ */
+const CELL_SEP_RE = /(?<!\\)\|/;
+
+/**
+ * True when the parser read this row's status by position (the header does not name a Status column,
+ * or there is no header) and the value is not a status. The cell is then another column, and writing
+ * there damages the registry (bug 38). `undefined` is a selector from before the field existed.
+ */
+function statusColumnUnknown(row, isStatus) {
+  return row.statusByName === false && !isStatus(row.registryStatus);
+}
+
+/** `🟡 Ready for Review` → `ready-for-review`. */
+function statusToken(cell) {
+  return String(cell || "")
+    .toLowerCase()
+    .replace(/[^a-z]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+const STATUS_COLUMN_UNKNOWN =
+  "the registry's header names no Status column, and this cell does not hold a status";
+
 /** True when `cell` is one of the five labels, compared case-insensitively. */
 function isBugStatusLabel(cell) {
   return LABEL_TO_TOKEN.has(
@@ -492,9 +518,8 @@ async function main() {
   }
 
   const { pathToFileURL } = require("url");
-  const { parseRegistry, DOC_COLUMN_NAMES } = await import(
-    pathToFileURL(selector).href
-  );
+  const { parseRegistry, DOC_COLUMN_NAMES, TASK_LIFECYCLE_STATUSES } =
+    await import(pathToFileURL(selector).href);
 
   const registryText = fs.readFileSync(registryRel, "utf8");
   const { rows, malformed } = parseRegistry(registryText, "task", registryRel);
@@ -597,6 +622,19 @@ async function main() {
     });
   }
 
+  if (
+    statusColumnUnknown(row, (s) => TASK_LIFECYCLE_STATUSES.has(statusToken(s)))
+  ) {
+    return emit(opts, {
+      reason: "ambiguous-row",
+      message: `line ${row.line} reads \`${row.registryStatus}\`: ${STATUS_COLUMN_UNKNOWN}. Tick it by hand, and name the column \`Status\`.`,
+      taskId,
+      line: row.line,
+      ticked: false,
+      exitCode: 0,
+    });
+  }
+
   const rewrite = rewriteStatusCell(
     registryText,
     row,
@@ -676,7 +714,7 @@ async function main() {
 function rewriteStatusCell(registryText, row, value, icons = null) {
   const parts = registryText.split(/(\r?\n)/);
   const idx = (row.line - 1) * 2;
-  const cells = parts[idx].split("|");
+  const cells = parts[idx].split(CELL_SEP_RE);
   const hits = [];
   for (let i = 0; i < cells.length; i++) {
     if (cells[i].trim().toLowerCase() === row.registryStatus) hits.push(i);
@@ -894,6 +932,16 @@ async function bugStatus(opts) {
     });
   }
 
+  if (statusColumnUnknown(row, (s) => normaliseBugRegistryStatus(s) !== null)) {
+    return emit(opts, {
+      reason: "ambiguous-row",
+      message: `line ${row.line} reads \`${row.registryStatus}\`: ${STATUS_COLUMN_UNKNOWN}. Edit it by hand, and name the column \`Status\`.`,
+      bugId,
+      line: row.line,
+      exitCode: 0,
+    });
+  }
+
   const rewrite = rewriteStatusCell(registryText, row, to);
   if (!rewrite.ok) {
     return emit(opts, {
@@ -1033,7 +1081,7 @@ function findHeader(parts, rowLine) {
     // colons, any count (`| - |`, `|:--|`, `|---|`).
     if (/^\s*\|\s*:?-+:?\s*\|/.test(line)) {
       const above = parts[(li - 1) * 2] || "";
-      return /^\s*\|/.test(above) ? above.split("|") : null;
+      return /^\s*\|/.test(above) ? above.split(CELL_SEP_RE) : null;
     }
   }
   return null;
@@ -1066,7 +1114,7 @@ function annotate(
   const parts = registryText.split(/(\r?\n)/);
   const idx = (row.line - 1) * 2;
   const original = parts[idx];
-  const cells = original.split("|");
+  const cells = original.split(CELL_SEP_RE);
   // `| a | b |` splits to ["", " a ", " b ", ""]; the trailing "" is the
   // closing pipe. A row without a closing pipe has no such element.
   const closed = cells.length > 0 && cells[cells.length - 1].trim() === "";

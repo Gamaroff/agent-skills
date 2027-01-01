@@ -1,6 +1,6 @@
 ---
 type: bug
-status: new # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
+status: ready-for-qa # bug lifecycle: new → in-progress → ready-for-qa → closed | reopened
 severity: 'Major'
 priority: 'Medium'
 created: '2027-01-01'
@@ -12,7 +12,7 @@ github_issue: 681
 **Bug ID**: bug.38.registry-tick-wrong-column
 **Related**: None — cross-cutting bug (no single owner)
 **GitHub Issue**: [#681](https://github.com/Gamaroff/agent-skills/issues/681)
-**Status**: 🆕 New
+**Status**: 🔎 Ready for QA
 **Priority**: Medium
 **Severity**: Major
 **Created**: 2027-01-01
@@ -72,19 +72,37 @@ Run on 2027-01-01 in a temporary project, on the code released as `v0.77.0`:
 **Reference**: the registry parser, used by `/finalise` and `/develop-next`. No single story or task owns
 it.
 
-**How It Failed**: there are two faults. The parser says nothing when it cannot read a header, and the
-writer finds its cell by matching a value, so a wrong reading becomes a wrong write.
+**How It Failed**: there are three faults. The parser says nothing when it cannot read a header. The
+writer finds its cell by matching a value, so a wrong reading becomes a wrong write. And a title with
+an escaped pipe (`\|`) is split in two, which moves every later column.
 
 ---
 
 ## Developer Fix Cycle
 
-Not started.
+### Iteration 1
+
+**Date**: 2027-01-01
+**Developer**: Claude Code
+
+**Root Cause**: the parser dropped a whole header when it did not know the title column's name, and
+both the parser and the writer split a row on every `|`.
+
+**Fix Description**:
+
+- `Task`, `Story`, `Bug` and `Item` are read as the title column when the header names an id and no
+  title.
+- A header that is still not fully known keeps the names it does know. Each column read by position is
+  a `--lint` warning.
+- The writer answers `ambiguous-row` and writes nothing when the header names no Status column and the
+  cell does not hold a status.
+- `\|` no longer splits a cell, in the parser, the writer and the PRD reader in `doc-id.js`.
 
 ---
 
 ## Status History
 
-| Date       | Status | Changed By  | Notes                         |
-| ---------- | ------ | ----------- | ----------------------------- |
-| 2027-01-01 | New    | Claude Code | Filed from GitHub issue #681 |
+| Date       | Status       | Changed By  | Notes                        |
+| ---------- | ------------ | ----------- | ---------------------------- |
+| 2027-01-01 | New          | Claude Code | Filed from GitHub issue #681 |
+| 2027-01-01 | Ready for QA | Claude Code | Fixed                        |

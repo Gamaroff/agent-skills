@@ -1137,8 +1137,11 @@ const TABLE_SEPARATOR_RE = /^\|[\s:|-]*\|?\s*$/;
 function tableCells(line) {
   const t = line.trim();
   if (!t.startsWith("|")) return null;
-  const inner = t.replace(/^\|/, "").replace(/\|\s*$/, "");
-  return inner.split("|").map((c) => c.trim());
+  // `\|` is a pipe inside a cell, as GitHub renders it: a title holding `env \| grep` became two
+  // cells, and every later column was read one place out (bug 38). registry-tick.js and doc-id.js
+  // split by the same rule.
+  const inner = t.replace(/^\|/, "").replace(/(?<!\\)\|\s*$/, "");
+  return inner.split(/(?<!\\)\|/).map((c) => c.trim());
 }
 
 // Header cell name → the field it supplies. A consumer's registry is a
@@ -1318,14 +1321,47 @@ export function parseDepCell(cell, kind) {
   return out;
 }
 
-/** Map a header row's cells to field indices; null if it names nothing we know. */
-function mapHeader(cells) {
+// A title column headed with the kind of item it lists (`| ID | Task | … |`). Read as the title only
+// when the header names an id column and no title: in `| Task | Title | … |` it is the number. Not for
+// the PRD registry, whose reader in doc-id.js does not know these names.
+const KIND_TITLE_NAMES = new Set(["task", "story", "bug", "item"]);
+
+/** The fields a header row names: `{field: cell index}`. */
+function namedColumns(cells, kind) {
+  const names = cells.map((c) => c.trim().toLowerCase());
   const cols = {};
-  cells.forEach((c, i) => {
-    const key = COLUMN_ALIASES[c.trim().toLowerCase()];
+  names.forEach((name, i) => {
+    const key = Object.hasOwn(COLUMN_ALIASES, name)
+      ? COLUMN_ALIASES[name]
+      : undefined;
     if (key !== undefined && cols[key] === undefined) cols[key] = i;
   });
-  return cols.n !== undefined && cols.title !== undefined ? cols : null;
+  if (kind !== "prd" && cols.n !== undefined && cols.title === undefined) {
+    const i = names.findIndex((name) => KIND_TITLE_NAMES.has(name));
+    if (i !== -1) cols.title = i;
+  }
+  return cols;
+}
+
+/**
+ * Columns for a table whose header names no id or no title column the parser knows: the names it does
+ * know, then the documented positions. Dropping the whole header instead read `Category` as the status
+ * without a word, and `registry-tick.js` wrote `accepted` into it (bug 38). The id stays at its
+ * documented position, so a key/value table is ignored exactly as before. An optional field is left
+ * unread when a named column already holds its position. `guessed` is what the lint warning lists.
+ */
+function partialColumns(named, defaults) {
+  const claimed = new Set(Object.values(named));
+  const cols = { ...named, n: defaults.n };
+  const guessed = [];
+  for (const [field, pos] of Object.entries(defaults)) {
+    if (named[field] !== undefined) continue;
+    const required = ["n", "title", "status"].includes(field);
+    if (!required && claimed.has(pos)) continue;
+    cols[field] = pos;
+    if (field !== "deps") guessed.push(field);
+  }
+  return { cols, guessed };
 }
 
 /**
@@ -1373,6 +1409,8 @@ export function parseRegistry(text, kind, registryPath) {
   const lines = text.split(/\r?\n/);
   let fenced = false;
   let cols = null; // resolved from the header, once seen
+  let partial = null; // the same for a header with no id or title name we know
+  let statusByName = false; // the header names the Status column
   let pendingHeader = null; // the line above a separator is the header
 
   for (let i = 0; i < lines.length; i++) {
@@ -1400,19 +1438,24 @@ export function parseRegistry(text, kind, registryPath) {
       // it was introduced to fix, pointed the other way.
       //
       // Resetting both is self-correcting rather than special-cased: a stray
-      // `| Key | Meaning |` header fails `mapHeader` (it names neither an id nor
+      // `| Key | Meaning |` header does not map (it names neither an id nor
       // a title column), so `cols` stays null, the row becomes a header
       // candidate, and the stray table is ignored. No allowlist of tables to
       // skip is needed. Found by QA cycle 2; pinned by §17.
       pendingHeader = null;
       cols = null;
+      partial = null;
+      statusByName = false;
       continue;
     }
     if (TABLE_SEPARATOR_RE.test(t)) {
       if (pendingHeader) {
-        const mapped = mapHeader(pendingHeader);
-        if (mapped) {
-          cols = mapped;
+        const named = namedColumns(pendingHeader, kind);
+        statusByName = named.status !== undefined;
+        if (named.n === undefined || named.title === undefined) {
+          partial = partialColumns(named, defaults);
+        } else {
+          cols = named;
           for (const field of kind === "bug"
             ? ["status", "severity", "priority"]
             : ["status", "priority"]) {
@@ -1452,7 +1495,7 @@ export function parseRegistry(text, kind, registryPath) {
       continue;
     }
 
-    const c = cols || defaults;
+    const c = cols || (partial && partial.cols) || defaults;
     const n = Number(idCell);
     const titleCell = cells[c.title] || "";
     const status = (cells[c.status] || "").toLowerCase() || null;
@@ -1500,11 +1543,24 @@ export function parseRegistry(text, kind, registryPath) {
       continue;
     }
 
+    // Said once per table, and only when the table holds a real row: a key/value table has a header
+    // this parser does not know either, and it is not a registry.
+    if (partial && !partial.warned) {
+      partial.warned = true;
+      for (const field of partial.guessed) {
+        warnings.push(
+          `${registryPath}: header names no ${field === "n" ? "id" : field} column — falling back to the documented position ${partial.cols[field]}`,
+        );
+      }
+    }
+
     rows.push({
       ...base,
       title: titleCell.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").trim(),
       path: docPath || titlePath,
       registryStatus: status,
+      // False when the status was read by position. A reader can use it; a writer must check it.
+      statusByName,
       severity:
         kind === "bug" && c.severity !== undefined
           ? cells[c.severity] || null

@@ -551,8 +551,8 @@ function scanRegistry(text) {
     }
     const cells = t
       .replace(/^\|/, "")
-      .replace(/\|\s*$/, "")
-      .split("|")
+      .replace(/(?<!\\)\|\s*$/, "")
+      .split(/(?<!\\)\|/) // `\|` is a pipe inside a cell, as the selector reads it (bug 38)
       .map((c) => c.trim());
     const id = cells[nCol === null ? 0 : nCol] || "";
     if (!/^\d+$/.test(id)) {
