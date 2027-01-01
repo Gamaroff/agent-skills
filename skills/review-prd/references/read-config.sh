@@ -395,6 +395,8 @@ _config_abs_path() {
   while [ -n "$rest" ]; do
     entry=${rest%%:*}
     rest=${rest#*:}
+    # bash expands a quoted `~/` when it searches, so it is a place the user can name.
+    case "$entry" in \~/*) entry="${HOME:-}/${entry#??}" ;; esac
     case "$entry" in /*) out="$out${out:+:}$entry" ;; esac
   done
   printf '%s' "$out"
@@ -408,13 +410,13 @@ _config_user_site_safe() {
   local base="${PYTHONUSERBASE:-${HOME:-}/.local}" root dir tracked
   case "$base" in /*) ;; *) return 1 ;; esac
   # `builtin`, redirected: what a caller's `cd` wrapper or `chpwd` hook prints is not a path.
-  base=$(CDPATH='' builtin cd -P -- "$base" >/dev/null 2>&1 && pwd) || return 0 # nothing to load
-  root=$(pwd -P)
+  base=$(CDPATH='' builtin cd -P -- "$base" >/dev/null 2>&1 && builtin pwd -P) || return 0 # nothing to load
+  root=$(builtin pwd -P)
   dir=$root
   while [ -n "$dir" ] && [ ! -e "$dir/.git" ]; do dir=${dir%/*}; done
   [ -n "$dir" ] && root=$dir
   case "$base/" in "$root"/*) ;; *) return 0 ;; esac
-  [ -n "$dir" ] && [ "$root" = "$(CDPATH='' builtin cd -P -- "${HOME:-/nonexistent}" >/dev/null 2>&1 && pwd)" ] || return 1
+  [ -n "$dir" ] && [ "$root" = "$(CDPATH='' builtin cd -P -- "${HOME:-/nonexistent}" >/dev/null 2>&1 && builtin pwd -P)" ] || return 1
   # Only `lib`, where Python's site is: dotfiles often track scripts in `~/.local/bin`.
   tracked=$(git -c core.fsmonitor= -C "$root" ls-files -- "$base/lib" 2>/dev/null) && [ -z "$tracked" ]
 }
@@ -431,7 +433,13 @@ _config_probe() {
     # A relative or empty `PATH` entry would run a `python` the repository ships (bug 34).
     search=$(_config_abs_path)
     for py in python3 python; do
-      at=$(PATH="$search"; command -v "$py" 2>/dev/null) || continue
+      # A caller's alias is not an interpreter: `command -v` would answer with the alias text,
+      # which hid PyYAML, or named a file in the repository when it held a path.
+      at=$(
+        PATH="$search"
+        builtin unalias "$py" 2>/dev/null
+        command -v "$py" 2>/dev/null
+      ) || continue
       [ -n "$at" ] || continue
       # Pick the strongest isolation this interpreter accepts AND under which pyyaml is still
       # importable. Order matters and so does the second half of that sentence:

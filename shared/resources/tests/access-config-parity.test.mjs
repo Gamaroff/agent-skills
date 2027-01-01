@@ -689,8 +689,9 @@ describe("the shell seam answers the same as the JS tier", () => {
   for (const shim of [
     "cd() { return 0; }",
     'cd() { echo NOISE; builtin cd "$@"; }',
+    "pwd() { echo /nowhere; }",
   ]) {
-    test(`a caller's cd does not change the seam's answer: ${shim}`, () => {
+    test(`a caller's shell does not change the seam's answer: ${shim}`, () => {
       withRepo("access:\n  tracker: read-only\n", (dir) => {
         spawnSync("git", ["init", "-q"], { cwd: dir });
         mkdirSync(join(dir, "src"));
@@ -716,12 +717,44 @@ describe("the shell seam answers the same as the JS tier", () => {
     });
   }
 
+  // A broken `pwd` would send the library to the root, past a stricter package config.
+  test("a caller's pwd does not hide a package restriction from the library", () => {
+    withRepo("access:\n  tracker: full\n", (dir) => {
+      spawnSync("git", ["init", "-q"], { cwd: dir });
+      mkdirSync(join(dir, "pkg"));
+      writeFileSync(
+        join(dir, "pkg", "skills-config.yaml"),
+        "access:\n  tracker: manual\n",
+      );
+      const r = spawnSync(
+        "bash",
+        [
+          "--noprofile",
+          "--norc",
+          "-c",
+          'pwd() { echo /nowhere; }; source "$1"; jsm_resolve_access; printf "%s" "$JSM_ACCESS_MODE"',
+          "_",
+          LIB,
+        ],
+        {
+          cwd: join(dir, "pkg"),
+          env: childEnvFor(),
+          encoding: "utf8",
+          timeout: SPAWN_TIMEOUT_MS,
+        },
+      );
+      assert.equal(r.stdout, "manual");
+    });
+  });
+
   test("the reader is told which python an interpreter manager picks", () => {
     const picks = {
       MISE_PYTHON_VERSION: "a",
       MISE_CONFIG_DIR: "b",
       MISE_GLOBAL_CONFIG_FILE: "c",
       ASDF_PYTHON_VERSION: "d",
+      MISE_TRUSTED_CONFIG_PATHS: "g",
+      PYENV_ROOT: "h",
       XDG_CONFIG_HOME: "e",
       XDG_DATA_HOME: "f",
     };

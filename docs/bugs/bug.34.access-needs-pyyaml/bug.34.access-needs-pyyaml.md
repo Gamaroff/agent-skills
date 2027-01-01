@@ -170,4 +170,19 @@ v0.76.4).
 **Not fixed** (Low): L3 and L4, two halts on a host without PyYAML; L7, repository code through a
 symlink into a submodule (same in v0.76.4).
 
-**QA Verification**: pending security review 4.
+**QA Verification**: [security review 4](bug.34.security.4.access-needs-pyyaml.md): 0 High,
+1 Medium, 4 Low. Not passed.
+
+### Iteration 5
+
+**Date**: 2027-01-01
+**Developer**: Claude Code
+
+**Fix Description** (finding numbers are review 4's):
+
+- M1, L1: the interpreter lookup removes the caller's alias in its own subshell.
+- L2: every `pwd` in the sourced scripts is `builtin pwd`.
+- L3: a `~/` entry in `PATH` is searched.
+- L4: the JavaScript gate passes every `MISE_`, `ASDF_` and `PYENV_` variable.
+
+**QA Verification**: pending security review 5.

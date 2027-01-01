@@ -2086,13 +2086,24 @@ D=$(fixture b34-cd 'access:\n  tracker: read-only\n'); mkdir -p "$D/pkg"
 printf 'tracker: jira\n' >"$D/pkg/skills-config.yaml"
 printf 'exit 9\n' >"$D/pkg/resolve-platform.sh"
 for shim in 'cd() { echo NOISE; builtin cd "$@"; }' 'cd() { return 0; }' \
-  'shopt -s expand_aliases; alias cd="echo NOISE; false"'; do
-  OUT=$(env -i PATH="$PATH" HOME="$HOME" bash -c "
+  'shopt -s expand_aliases; alias cd="echo NOISE; false"' 'pwd() { echo /nowhere; }' \
+  'shopt -s expand_aliases; alias pwd="echo /nowhere"' \
+  'shopt -s expand_aliases; alias python3=nope python=nope'; do
+  OUT=$(env -i PATH="$PATH" HOME="$HOME" timeout 60 bash -c "
     builtin cd '$D/pkg'
     $shim
     source '$RESOLVER' >/dev/null 2>&1; echo \"\$?:\$ACCESS_TRACKER\"")
-  assert_eq "a caller's cd does not change the answer [$shim]" "$OUT" "0:read-only"
+  assert_eq "a caller's shell does not change the answer [$shim]" "$OUT" "0:read-only"
 done
+
+# An alias holding a path must not become a file run from the repository.
+mkdir -p "$D/pkg/alias python3='/x"
+printf '#!/bin/sh\n: >%s\n' "'$D/EXECUTED'" >"$D/pkg/alias python3='/x/y'"
+chmod +x "$D/pkg/alias python3='/x/y'"
+env -i PATH="$PATH" HOME="$HOME" bash -c "
+  builtin cd '$D/pkg'; shopt -s expand_aliases; alias python3=/x/y python=/x/y
+  source '$RESOLVER'" >/dev/null 2>&1
+if [ -f "$D/EXECUTED" ]; then bad "an alias holding a path runs no repository file" "it ran"; else ok "an alias holding a path runs no repository file"; fi
 if command -v zsh >/dev/null 2>&1; then
   OUT=$(env -i PATH="$PATH" HOME="$HOME" zsh -f -c "
     builtin cd '$D/pkg'
@@ -2100,6 +2111,14 @@ if command -v zsh >/dev/null 2>&1; then
     source '$RESOLVER' >/dev/null 2>&1; echo \"\$?:\$ACCESS_TRACKER\"")
   assert_eq "a zsh chpwd hook does not change the answer" "$OUT" "0:read-only"
 fi
+
+# A `~/` entry in PATH is searched, as bash itself searches it.
+D=$(fixture b34-tilde 'access:\n  tracker: manual\n')
+mkdir -p "$D/home/pybin"
+printf '#!/bin/sh\n: >%s\nexec %s "$@"\n' "'$D/USED'" "'$(command -v python3)'" >"$D/home/pybin/python3"
+chmod +x "$D/home/pybin/python3"
+run_case "$D" "HOME=$D/home" "PATH=~/pybin:$PATH"
+if [ -f "$D/USED" ]; then ok "a ~/ PATH entry is searched"; else bad "a ~/ PATH entry is searched" "it was skipped"; fi
 
 # The board Estimate helper reads the config with python; the repository supplies no module.
 D=$(fixture b34-estimate 'access:\n  tracker: manual\n')

@@ -107,7 +107,7 @@ jsm_resolve_access() {
     resolver="/nonexistent/resolve-platform.sh"
   else
     # shellcheck disable=SC1007  # `CDPATH= cmd` is a one-command env prefix, not an empty assignment
-    resolver="$(CDPATH= builtin cd -P -- "$(dirname "$_jsm_self")" >/dev/null 2>&1 && pwd -P || true)/resolve-platform.sh"
+    resolver="$(CDPATH= builtin cd -P -- "$(dirname "$_jsm_self")" >/dev/null 2>&1 && builtin pwd -P || true)/resolve-platform.sh"
   fi
   unset _jsm_self
   if [ -f "$resolver" ]; then
@@ -124,10 +124,10 @@ jsm_resolve_access() {
     cfg_err=$(mktemp) || cfg_err=""
     cfg_mode=$(
       unset ACCESS_TRACKER AGENT_SKILLS_ACCESS_TRACKER AGENT_SKILLS_CONFIG_TIER
-      top=$(git rev-parse --show-toplevel 2>/dev/null || pwd -P)
+      top=$(git rev-parse --show-toplevel 2>/dev/null || builtin pwd -P)
       # A project with its own config below the root is read from there, as the resolver reads it
       # directly; the resolver also checks the directories above (bug 34).
-      at=$(pwd -P)
+      at=$(builtin pwd -P)
       while [ "${at#"$top"/}" != "$at" ] && [ ! -e "$at/skills-config.yaml" ] &&
         [ ! -L "$at/skills-config.yaml" ] && [ ! -e "$at/skills-config.yml" ]; do
         at=${at%/*}

@@ -65,7 +65,7 @@ fi
 # exported (common in dotfiles) would otherwise get a garbage path and a silent
 # "writer not found" on every deferral.
 # shellcheck disable=SC1007  # `CDPATH= cmd` is a one-command env prefix, not an empty assignment
-_RP_SELF_DIR=$(CDPATH= builtin cd -P -- "$(dirname -- "$_rp_self")" >/dev/null 2>&1 && pwd -P)
+_RP_SELF_DIR=$(CDPATH= builtin cd -P -- "$(dirname -- "$_rp_self")" >/dev/null 2>&1 && builtin pwd -P)
 
 # shellcheck source=read-config.sh
 source "$(dirname "$_rp_self")/read-config.sh" || {
@@ -301,10 +301,11 @@ _rp_unread_config() {
   # The nearest config above, up to the repository root, whether or not there is a config here: a
   # package's own file would otherwise hide a restriction. It is resolved where it is, by this same
   # file, which looks above itself in turn. Outside a repository there is nothing to search.
-  root=$(pwd -P)
+  # `builtin`: a caller's `pwd` wrapper or alias would skip this search, or never end it.
+  root=$(builtin pwd -P)
   while [ -n "$root" ] && [ ! -e "$root/.git" ]; do root=${root%/*}; done
   [ -n "$root" ] || return 0
-  dir=$(pwd -P)
+  dir=$(builtin pwd -P)
   while [ "$dir" != "$root" ]; do
     dir=${dir%/*}
     if [ -e "$dir/skills-config.yaml" ] || [ -L "$dir/skills-config.yaml" ] ||
