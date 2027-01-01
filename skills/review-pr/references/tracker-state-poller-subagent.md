@@ -76,31 +76,12 @@ ERRORS=()
 
 ### Step 1 — Determine platform
 
-Source `references/resolve-platform.sh` or replicate its logic inline:
+Source the resolver, which sets `TRACKER` and `VCS`. Do not read the config any other way: a
+`python -c` in the repository root runs a `yaml.py` found there. If it refuses, record its message
+in `ERRORS` and stop.
 
 ```bash
-# Tier 1: skills-config.yaml explicit keys
-TRACKER=$(python -c "
-import yaml
-try:
-    cfg = yaml.safe_load(open('skills-config.yaml'))
-    print(cfg.get('tracker', 'auto'))
-except Exception:
-    print('auto')
-" 2>/dev/null || echo auto)
-
-VCS=$(python -c "
-import yaml
-try:
-    cfg = yaml.safe_load(open('skills-config.yaml'))
-    print(cfg.get('vcs', 'auto'))
-except Exception:
-    print('auto')
-" 2>/dev/null || echo auto)
-
-# Tier 2: env var / git remote
-[ "$TRACKER" = "auto" ] && TRACKER=$([ -n "$JIRA_URL" ] && echo jira || echo github)
-[ "$VCS" = "auto" ] && VCS=$(git remote get-url origin 2>/dev/null | grep -qi bitbucket.org && echo bitbucket || echo github)
+source references/resolve-platform.sh || exit 1
 ```
 
 ### Step 2 — Poll PR state (if PR_NUMBER supplied)

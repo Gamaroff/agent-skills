@@ -234,9 +234,15 @@ def _err(exc):
 
 path, mode = sys.argv[1], sys.argv[2]
 try:
-    # Not the locale encoding: in Latin-1 a byte-order mark read as part of the first key.
-    with __import__("io").open(path, encoding="utf-8-sig") as f:
-        d = yaml.load(f, Loader=_StrictLoader)
+    # UTF-8 first: in a Latin-1 locale a byte-order mark read as part of the first key. A file that
+    # is not UTF-8 is then read in the encoding of the locale.
+    with open(path, "rb") as f:
+        raw = f.read()
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = raw.decode(__import__("locale").getpreferredencoding(False))
+    d = yaml.load(text, Loader=_StrictLoader)
 except Exception as exc:
     print(_err(exc)); sys.exit(0)
 if d is None:
@@ -395,17 +401,19 @@ _config_abs_path() {
 
 # Python's `--user` install location is trusted only as an absolute path outside the repository
 # root (outside a repository, the current directory). `HOME=.` and a relative or in-repository
-# `PYTHONUSERBASE` are not; one elsewhere, as an XDG layout sets, is.
+# `PYTHONUSERBASE` are not; one elsewhere, as an XDG layout sets, is. A home directory that is
+# itself a repository (dotfiles) keeps its install, unless git tracks files in it.
 _config_user_site_safe() {
-  local base="${PYTHONUSERBASE:-${HOME:-}/.local}" root dir
+  local base="${PYTHONUSERBASE:-${HOME:-}/.local}" root dir tracked
   case "$base" in /*) ;; *) return 1 ;; esac
   base=$(CDPATH='' cd -P -- "$base" 2>/dev/null && pwd) || return 0 # nothing there to load
   root=$(pwd -P)
   dir=$root
   while [ -n "$dir" ] && [ ! -e "$dir/.git" ]; do dir=${dir%/*}; done
   [ -n "$dir" ] && root=$dir
-  case "$base/" in "$root"/*) return 1 ;; esac
-  return 0
+  case "$base/" in "$root"/*) ;; *) return 0 ;; esac
+  [ -n "$dir" ] && [ "$root" = "$(CDPATH='' cd -P -- "${HOME:-/nonexistent}" 2>/dev/null && pwd)" ] || return 1
+  tracked=$(git -c core.fsmonitor= -C "$root" ls-files -- "$base" 2>/dev/null) && [ -z "$tracked" ]
 }
 
 _config_probe() {
@@ -486,7 +494,7 @@ _config_awk() {
 # `tracker.access`, `accessTracker`, `jira_tracker_access`, `access_restriction`. The middle group
 # is `access` with letters doubled, dropped or swapped (`acess`, `acccess`, `acsess`). One
 # definition, used by both tiers.
-_CONFIG_ACCESS_WORD='^((tracker|vcs|jira|github|agent|skills)s?)*(a+c+e+s+|a+c+s+e+s+|a+s+c+e+s+|accs+)(es)?((tracker|vcs|level|mode|control|restriction|rule|policy|policies|right|limit|setting|config)s?|to)*$'
+_CONFIG_ACCESS_WORD='^((tracker|vcs|jira|github|agent|skills)s?)*(a+cc+e+s+|a+c+e+ss+|a+c+s+e+s+|a+s+c+e+s+|accs+)(es)?((tracker|vcs|level|mode|control|restriction|rule|policy|policies|right|limit|setting|config)s?|to)*$'
 
 # config_file_status — can skills-config.yaml be trusted?
 #

@@ -516,11 +516,9 @@ const RESOLVER_SH = "resolve-platform.sh";
  *
  * The names here change how the reader RUNS (which interpreter, which locale,
  * where temp files go) rather than what bash SOURCES at startup — none of them is
- * a startup hook like BASH_ENV. Omitting PYTHONPATH/PYENV_VERSION would be its
- * own parity bug: on a host where pyyaml is reachable only through them, the
- * child would silently fall back to the awk tier while a normal shell used
- * PyYAML, and the two readers would then grade the tier-sensitive fixtures
- * differently.
+ * a startup hook like BASH_ENV. Omitting one that decides where PyYAML is found
+ * is a parity bug: an access level is read only with PyYAML, so the child would
+ * refuse, and read `manual`, where a normal shell reads the file (bug 34).
  */
 const CHILD_ENV_AT_LOAD = Object.freeze(
   Object.fromEntries(
@@ -533,7 +531,13 @@ const CHILD_ENV_AT_LOAD = Object.freeze(
       "TMPDIR",
       "PYTHONPATH",
       "PYTHONHOME",
+      "PYTHONUSERBASE",
       "PYENV_VERSION",
+      "PYENV_ROOT",
+      "MISE_DATA_DIR",
+      "ASDF_DATA_DIR",
+      "LD_LIBRARY_PATH",
+      "APPDATA",
     ]
       .map((k) => [k, process.env[k]])
       .filter(([, v]) => v !== undefined),
@@ -739,7 +743,8 @@ function mayDeclareAccess(text) {
   // `access` and the misspellings the resolver refuses (`acess`, `acccess`, `acsess`), read with
   // the separators removed as the resolver reads them. Mirrors _CONFIG_ACCESS_WORD.
   const letters = text.replace(/[_.\-0-9]+/g, "");
-  if (/a+c+e+s+|a+c+s+e+s+|a+s+c+e+s+|accs+/i.test(letters)) return true;
+  if (/a+cc+e+s+|a+c+e+ss+|a+c+s+e+s+|a+s+c+e+s+|accs+/i.test(letters))
+    return true;
   // The resolver also halts on a `tracker:` or `vcs:` holding anything but a platform name, or
   // spelt in another case, and a halt reads `manual`.
   if (mayHaltOnIdentity(body)) return true;
@@ -763,20 +768,27 @@ function mayHaltOnIdentity(body) {
   if (/^[ \t]*[{?]/m.test(body)) return true;
   const lines = body.split("\n");
   for (let i = 0; i < lines.length; i++) {
-    const m = /^(["']?)(tracker|vcs)\1[ \t]*:(.*)$/i.exec(lines[i]);
+    // Indented too: a whole document may be.
+    const m = /^([ \t]*)(["']?)(tracker|vcs)\2[ \t]*:(.*)$/i.exec(lines[i]);
     if (!m) continue;
-    const [, , key, rest] = m;
+    const [, indent, , key, rest] = m;
     if (key !== key.toLowerCase()) return true;
     const value = rest.replace(/(^|[ \t])#.*$/, "").trim();
     if (value) {
       if (!/^(["']?)(auto|github|jira|bitbucket)\1$/.test(value)) return true;
       continue;
     }
-    // A block under the key: only `tracker.workflowFile` is read.
-    const next = lines.slice(i + 1).find((l) => l.trim() !== "");
-    if (next === undefined || !/^([ \t]|-)/.test(next)) continue;
-    if (!(key === "tracker" && /^[ \t]+workflowFile[ \t]*:/.test(next)))
-      return true;
+    // A block under the key: only `tracker.workflowFile` is read, so any other line of it counts.
+    for (const next of lines.slice(i + 1)) {
+      if (next.trim() === "") continue;
+      const depth = /^[ \t]*/.exec(next)[0].length;
+      const inside =
+        depth > indent.length ||
+        (depth === indent.length && next.trimStart().startsWith("-"));
+      if (!inside) break;
+      if (!(key === "tracker" && /^[ \t]+workflowFile[ \t]*:/.test(next)))
+        return true;
+    }
   }
   return false;
 }
@@ -1111,7 +1123,9 @@ function resolveAccessTracker(env = process.env, opts = {}) {
     from.push(cwd);
     // Callers pass the repository root, and the shell reads the directory it runs in. A project
     // with its own config below that root must not get a looser answer here (bug 34).
-    const nested = nestedConfigDir(cwd);
+    // An explicit SKILLS_CONFIG_FILE names the one file read, so there is nothing else to find.
+    const redirected = resolveConfigPath(env, cwd).origin === "env";
+    const nested = redirected ? null : nestedConfigDir(cwd);
     if (nested) from.push(nested);
   }
   for (const dir of from) {

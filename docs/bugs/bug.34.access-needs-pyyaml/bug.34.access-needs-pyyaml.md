@@ -126,4 +126,29 @@ search.
 **Testing**: one or more new cases per finding; each fix was removed in a scratch copy to confirm a
 test fails.
 
-**QA Verification**: pending security review 2.
+**QA Verification**: [security review 2](bug.34.security.2.access-needs-pyyaml.md): 0 High,
+3 Medium, 6 Low. Not passed.
+
+### Iteration 3
+
+**Date**: 2027-01-01
+**Developer**: Claude Code
+
+**Fix Description** (finding numbers are review 2's):
+
+- M1, L1: a config above the current directory no longer halts. It is resolved where it is and the
+  stricter access level applies. This replaces iteration 2's answer to review 1's M3.
+- M2: the JavaScript gate passes `PYTHONUSERBASE` and the interpreter managers' variables to the
+  reader.
+- M3: the board Estimate helper reads the config with `python3 -I`; the state poller sources the
+  resolver.
+- L2: the JavaScript pre-check reads every line of a `tracker:` block, and indented keys.
+- L3: a home directory that is a repository keeps its `--user` PyYAML unless git tracks it.
+- L4: a relative `SKILLS_CONFIG_FILE` no longer reads a package config as well.
+- L5: a config that is not UTF-8 is read in the locale's encoding.
+- L6: a line-end backslash counts only after a double quote; `aces` is no longer a misspelling.
+
+**Not fixed** (Low): without PyYAML, `tracker : {…}` and `"tracker": {…}` are not seen (same in
+v0.76.4).
+
+**QA Verification**: pending security review 3.

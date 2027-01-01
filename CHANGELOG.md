@@ -20,9 +20,12 @@ All notable changes to this project will be documented in this file. Format foll
   - Near spellings and misplaced keys (`accessTracker`, `tracker.access`, `acess`, `jira.access`,
     `tracker: {access: …}`, invisible characters) halt, as do `Tracker:` and a list under
     `tracker:`.
-  - `skills-config.yml`, a config above the current directory and a broken link are no longer
-    ignored: they halt when they may declare a restriction. A package's own config no longer hides
-    one declared above it.
+  - `skills-config.yml` and a broken link are no longer ignored: they halt when they may declare a
+    restriction.
+  - An access level declared in a config above the current directory now applies, the stricter of
+    the two, also beside a package's own config.
+  - The board Estimate helper and the tracker state poller read the config with a bare `python`,
+    which ran a `yaml.py` from the repository.
   - The JavaScript CLIs no longer write where the shell halts or reads a restriction: `tracker:
     manual` and its variants, and a config below the repository root.
   - `PYTHONUSERBASE`, `HOME` or a relative `PATH` entry could make the reader run code from the

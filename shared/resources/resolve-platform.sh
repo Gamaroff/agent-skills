@@ -250,7 +250,11 @@ _rp_access_may_be_declared() {
       if (!exotic && line ~ /^[[:space:]]*#/ && !(quoted && line ~ /["\047][[:space:]]*[]},:]/)) next
       if (line ~ /["\047]/) quoted = 1
       esc = line; gsub(/\\\\/, "", esc) # an escaped backslash escapes nothing
-      if ((index(line, "\"") && esc ~ /\\[xuU]/) || esc ~ /\\(\r|$|\302\205|\342\200\250|\342\200\251)/ ||
+      # A backslash joins two lines only inside a double-quoted value, which began on this line or
+      # an earlier one. `C:\dir\` unquoted in a file with no such value is an ordinary scalar.
+      if (index(line, "\"")) dq = 1
+      if ((index(line, "\"") && esc ~ /\\[xuU]/) ||
+          (dq && esc ~ /\\(\r|$|\302\205|\342\200\250|\342\200\251)/) ||
           line ~ /![^[:space:]]*binary/) {
         found = 1; exit
       }
@@ -274,10 +278,13 @@ _rp_access_may_be_declared() {
 }
 
 # ── A config that is there but is not the file read ─────────────────────────
-# It restricts nothing, and `full` is the default: a broken link, a `.yml` spelling, or a config
-# above the current directory. Skipped for an explicit SKILLS_CONFIG_FILE, checked above.
+# It restricts nothing, and `full` is the default: a broken link or a `.yml` spelling here, halted
+# on; or a config above the current directory, whose access level is taken as well as this one's.
+# Skipped for an explicit SKILLS_CONFIG_FILE, checked above.
+_RP_ABOVE=full
+_RP_ABOVE_FILE=""
 _rp_unread_config() {
-  local dir root found
+  local dir root above
   [ "${_CONFIG_FILE_ORIGIN:-default}" = "default" ] || return 0
   if [ ! -f "$SKILLS_CONFIG_FILE" ] && { [ -e "$SKILLS_CONFIG_FILE" ] || [ -L "$SKILLS_CONFIG_FILE" ]; }; then
     printf '❌ %s exists but is not a file that can be read (a broken link, or a directory).\n' \
@@ -291,24 +298,32 @@ _rp_unread_config() {
   fi
   [ -f ./skills-config.yml ] &&
     printf '⚠️  skills-config.yml is not read; the file name is skills-config.yaml.\n' >&2
-  # Above here, up to the repository root, whether or not there is a config here: a package's own
-  # file would otherwise hide a restriction. Outside a repository there is nothing to search.
+  # The nearest config above, up to the repository root, whether or not there is a config here: a
+  # package's own file would otherwise hide a restriction. It is resolved where it is, by this same
+  # file, which looks above itself in turn. Outside a repository there is nothing to search.
   root=$(pwd -P)
   while [ -n "$root" ] && [ ! -e "$root/.git" ]; do root=${root%/*}; done
   [ -n "$root" ] || return 0
   dir=$(pwd -P)
   while [ "$dir" != "$root" ]; do
     dir=${dir%/*}
-    for found in "$dir/skills-config.yaml" "$dir/skills-config.yml"; do
-      [ -e "$found" ] || [ -L "$found" ] || continue
-      if [ ! -f "$found" ] || _rp_access_may_be_declared "$found"; then
-        printf '❌ %s may declare an access level, and it is not read from this directory.\n' "$found" >&2
-        printf '   Run from the directory that holds it, or set SKILLS_CONFIG_FILE.\n' >&2
+    if [ -e "$dir/skills-config.yaml" ] || [ -L "$dir/skills-config.yaml" ] ||
+      [ -e "$dir/skills-config.yml" ] || [ -L "$dir/skills-config.yml" ]; then
+      above=$(
+        CDPATH='' cd -- "$dir" || exit 1
+        unset SKILLS_CONFIG_FILE
+        source "$_RP_SELF_DIR/resolve-platform.sh" >/dev/null && printf '%s' "$ACCESS_TRACKER"
+      ) || above=""
+      if [ -z "$above" ]; then
+        printf '❌ The config in %s applies here and could not be resolved (see above).\n' "$dir" >&2
         return 1
       fi
+      _RP_ABOVE=$above
+      _RP_ABOVE_FILE="$dir/skills-config.yaml"
       [ -f "$SKILLS_CONFIG_FILE" ] ||
-        printf '⚠️  %s is not read from this directory; run from the repository root.\n' "$found" >&2
-    done
+        printf '⚠️  %s: only its access levels apply from this directory.\n' "$_RP_ABOVE_FILE" >&2
+      break
+    fi
   done
   return 0
 }
@@ -620,6 +635,12 @@ unset _rp_extra
 ACCESS_TRACKER=$(resolve_access tracker) || return 1
 ACCESS_VCS=$(resolve_access vcs) || return 1
 
+# A level declared by a config above applies here too: the stricter of the two.
+if [ "$(access_rank "$_RP_ABOVE")" -lt "$(access_rank "$ACCESS_TRACKER")" ]; then
+  ACCESS_TRACKER=$_RP_ABOVE
+  printf '⚠️  access.tracker=%s comes from %s.\n' "$_RP_ABOVE" "$_RP_ABOVE_FILE" >&2
+fi
+
 # `access.vcs` is accepted and validated so the schema is stable, but only `full` works today.
 # VCS write is a hard requirement for the whole pipeline: /create-pr returns a PR URL that later
 # steps consume, and /develop-next gates on `gh pr merge`. Rejecting with the reason beats
@@ -657,7 +678,7 @@ if [ "$ACCESS_TRACKER" != "full" ]; then
     "$ACCESS_TRACKER" >&2
 fi
 
-unset _RP_BULK _RP_STATUS _RP_TRACKER _RP_VCS _RP_SHAPE _RP_ACC_T _RP_ACC_V _RP_PARSE_REASON _RP_NOYAML _RP_STRAY _RP_TEXTRA
+unset _RP_BULK _RP_STATUS _RP_TRACKER _RP_VCS _RP_SHAPE _RP_ACC_T _RP_ACC_V _RP_PARSE_REASON _RP_NOYAML _RP_STRAY _RP_TEXTRA _RP_ABOVE _RP_ABOVE_FILE
 unset -f _rp_rec _rp_val _rp_sig _rp_acc 2>/dev/null || true
 
 export TRACKER VCS ACCESS_TRACKER ACCESS_VCS

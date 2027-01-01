@@ -2031,7 +2031,8 @@ assert_rc "a directory in the config's place → refused" "$RC" "1"
 D=$(fixture b34-sub 'access:\n  tracker: manual\n')
 mkdir -p "$D/a/b"
 run_case "$D/a/b"
-assert_rc "run below a config that restricts → refused" "$RC" "1"
+assert_eq "run below a config that restricts → takes its level" "$RC:$AT" "0:manual"
+assert_stderr_has "…and says where it comes from" "comes from"
 run_case "$D/a/b" "SKILLS_CONFIG_FILE=$D/skills-config.yaml"
 assert_eq "…and an explicit redirect reads it" "$RC:$AT" "0:manual"
 D=$(fixture b34-sub-plain 'tracker: jira\n')
@@ -2056,8 +2057,34 @@ fi
 D=$(fixture b34-nested 'access:\n  tracker: manual\n')
 mkdir -p "$D/pkg"; printf 'tracker: jira\n' >"$D/pkg/skills-config.yaml"
 run_case "$D/pkg"
-assert_rc "a root restriction beside a package config → refused" "$RC" "1"
-assert_stderr_has "…and says where to run from" "Run from the directory that holds it"
+assert_eq "a root restriction beside a package config → applies" "$RC:$AT" "0:manual"
+
+# A config above only ever tightens: it never halts a package that has its own.
+b34_tree() { # NAME ROOT_YAML PKG_YAML EXPECTED_MODE LABEL
+  D=$(fixture "$1" "$2"); mkdir -p "$D/pkg"; printf '%b' "$3" >"$D/pkg/skills-config.yaml"
+  run_case "$D/pkg"
+  assert_eq "$5" "$RC:$AT" "0:$4"
+}
+b34_tree b34-t1 'access:\n  tracker: full\n' 'tracker: jira\n' full "root full, package config → full"
+b34_tree b34-t2 'description: Access portal\n' 'tracker: jira\n' full "root that only says access → full"
+b34_tree b34-t3 'access:\n  tracker: read-only\n' 'access:\n  tracker: manual\n' manual "package stricter than root → package"
+b34_tree b34-t4 'access:\n  tracker: manual\n' 'access:\n  tracker: full\n' manual "root stricter than package → root"
+
+D=$(fixture b34-deep 'access:\n  tracker: manual\n'); mkdir -p "$D/a/b"
+printf 'tracker: jira\n' >"$D/a/skills-config.yaml"; printf 'tracker: jira\n' >"$D/a/b/skills-config.yaml"
+run_case "$D/a/b"
+assert_eq "a config in between does not hide the root's level" "$RC:$AT" "0:manual"
+
+D=$(fixture b34-above-typo 'tracker: manual\n'); mkdir -p "$D/pkg"
+printf 'tracker: jira\n' >"$D/pkg/skills-config.yaml"
+run_case "$D/pkg"
+assert_rc "a root config that halts, halts from a package too" "$RC" "1"
+
+# The board Estimate helper reads the config with python; the repository supplies no module.
+D=$(fixture b34-estimate 'access:\n  tracker: manual\n')
+printf 'open("EXECUTED","w").close()\n' >"$D/yaml.py"
+(cd "$D" && env -i PATH="$PATH" HOME="$HOME" bash "$HERE/set-github-project-estimate.sh" >/dev/null 2>&1)
+if [ -f "$D/EXECUTED" ]; then bad "the estimate helper runs no repository code" "it ran"; else ok "the estimate helper runs no repository code"; fi
 
 for key in acccess accesss acsess jira_tracker_access access_restriction access_level_tracker; do
   D=$(fixture "b34-key-$key" "$key:\n  tracker: manual\n")
@@ -2087,6 +2114,17 @@ if [ "$USER_SITE_ON" = "True" ]; then
   run_case "$D" "HOME=."
   if [ -f "$D/EXECUTED" ]; then bad "HOME=. runs nothing from the repository" "it ran"; else ok "HOME=. runs nothing from the repository"; fi
   assert_eq "HOME=. → manual" "$AT" "manual"
+
+  # A home directory that is a repository (dotfiles) keeps its --user install; tracked files do not.
+  D=$(fixture b34-dotfiles "")
+  mkdir -p "$D/notes"; printf 'access:\n  tracker: manual\n' >"$D/notes/skills-config.yaml"
+  mark "$(user_site_under "$D/.local")" "$TMPDIR_TEST/b34-dotfiles-ran"
+  run_case "$D/notes" "HOME=$D"
+  if [ -f "$TMPDIR_TEST/b34-dotfiles-ran" ]; then ok "a home repository keeps its user site"; else bad "a home repository keeps its user site" "it was switched off"; fi
+  rm -f "$TMPDIR_TEST/b34-dotfiles-ran"
+  git -C "$D" add -f .local >/dev/null 2>&1
+  run_case "$D/notes" "HOME=$D"
+  if [ -f "$TMPDIR_TEST/b34-dotfiles-ran" ]; then bad "a tracked .local runs nothing" "it ran"; else ok "a tracked .local runs nothing"; fi
 fi
 
 # A relative PATH entry must not run a python the repository ships.
@@ -2100,6 +2138,13 @@ assert_eq "…and the level is still read" "$AT" "manual"
 D=$(fixture b34-winpath 'observations:\n  workspace: "C:\\\\Users\\\\me"\n')
 run_case "$D" "AGENT_SKILLS_CONFIG_TIER=awk"
 assert_rc "a doubled backslash before U, no access → resolves" "$RC" "0"
+
+D=$(fixture b34-trailing 'observations:\n  workspace: C:\\Users\\me\\\n')
+run_case "$D" "AGENT_SKILLS_CONFIG_TIER=awk"
+assert_rc "an unquoted path ending in a backslash, no access → resolves" "$RC" "0"
+D=$(fixture b34-aces 'project:\n  name: Aces\n')
+run_case "$D" "AGENT_SKILLS_CONFIG_TIER=awk"
+assert_rc "the word Aces is not a misspelt access → resolves" "$RC" "0"
 
 # …and these still hold the word without showing it.
 b34_awk_refuses() {
@@ -2118,6 +2163,9 @@ mkdir -p "$TMPDIR_TEST/b34-loc"
 if localedef -i en_US -f ISO-8859-1 "$TMPDIR_TEST/b34-loc/en_US.iso88591" >/dev/null 2>&1; then
   run_case "$D" "LOCPATH=$TMPDIR_TEST/b34-loc" "LANG=en_US.iso88591"
   assert_eq "a BOM config in a Latin-1 locale → jira" "$T" "jira"
+  D=$(fixture b34-latin1 '# caf\0351 board\ntracker: jira\n')
+  run_case "$D" "LOCPATH=$TMPDIR_TEST/b34-loc" "LANG=en_US.iso88591"
+  assert_eq "a Latin-1 comment in a Latin-1 locale → jira" "$T" "jira"
 fi
 
 # A refused re-source leaves tracker_write defined and the mode unset; it must not run.

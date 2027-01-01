@@ -32,6 +32,7 @@ import {
   readFileSync,
   writeFileSync,
   symlinkSync,
+  existsSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname, basename } from "node:path";
@@ -676,6 +677,15 @@ describe("the shell seam answers the same as the JS tier", () => {
     });
   });
 
+  test("a package config does not hide a root config that halts", () => {
+    withRepo("tracker: manual\n", (dir) => {
+      spawnSync("git", ["init", "-q"], { cwd: dir });
+      mkdirSync(join(dir, "pkg"));
+      writeFileSync(join(dir, "pkg", "skills-config.yaml"), "tracker: jira\n");
+      assert.equal(seamAnswer(join(dir, "pkg")), "manual");
+    });
+  });
+
   test("a manual the file declares is not reported as unreadable", () => {
     withRepo("access:\n  tracker: manual\n", (dir) => {
       const r = spawnSync(
@@ -1085,7 +1095,6 @@ describe("a restriction nothing reads", () => {
   const declared = "access:\n  tracker: read-only\n";
   const cases = [
     ["skills-config.yml", { "skills-config.yml": declared }, "."],
-    ["a config above the cwd", { "skills-config.yaml": declared }, "a/b"],
     [
       "a misspelt block",
       { "skills-config.yaml": "acess: {tracker: manual}\n" },
@@ -1115,6 +1124,82 @@ describe("a restriction nothing reads", () => {
     });
   });
 
+  test("a config above the cwd: both readers take its level", () => {
+    inDir({ "skills-config.yaml": declared }, "a/b", (dir) => {
+      assert.equal(shellAnswer(dir, "python"), "read-only");
+      assert.equal(jsAnswer(dir, "python"), "read-only");
+    });
+  });
+
+  // Review 2: a config above only tightens, and never halts a package that has its own.
+  for (const [name, root, expected] of [
+    ["a root that says full", "access:\n  tracker: full\n", "full"],
+    ["a root that only says access", "description: Access portal\n", "full"],
+    ["a root that restricts", "access:\n  tracker: manual\n", "manual"],
+  ]) {
+    test(`${name}, beside a package config: both read ${expected}`, () => {
+      inDir({ "skills-config.yaml": root }, "pkg", (dir) => {
+        writeFileSync(join(dir, "skills-config.yaml"), "tracker: jira\n");
+        assert.equal(shellAnswer(dir, "python"), expected);
+        assert.equal(jsAnswer(dir, "python"), expected);
+      });
+    });
+  }
+
+  test("a relative SKILLS_CONFIG_FILE is the one file, beside a package config", () => {
+    inDir({ "s.yaml": "tracker: jira\n" }, "pkg", (dir) => {
+      writeFileSync(join(dir, "skills-config.yaml"), "tracker: jira\n");
+      const from = process.cwd();
+      try {
+        process.chdir(dir);
+        const env = { ...childEnvFor("python"), SKILLS_CONFIG_FILE: "s.yaml" };
+        assert.equal(
+          dm.resolveAccessTracker(env, { cwd: dirname(dir) }),
+          "full",
+        );
+      } finally {
+        process.chdir(from);
+      }
+    });
+  });
+
+  test("PYTHONUSERBASE reaches the JavaScript gate's reader", () => {
+    const base = mkdtempSync(join(tmpdir(), "access-parity-userbase-"));
+    try {
+      const on = spawnSync(
+        "python3",
+        ["-c", "import site; print(site.ENABLE_USER_SITE)"],
+        { encoding: "utf8" },
+      );
+      if (on.stdout.trim() !== "True") return; // a venv has no user site
+      const site = spawnSync(
+        "python3",
+        ["-c", "import site; print(site.getusersitepackages())"],
+        { encoding: "utf8", env: { ...process.env, PYTHONUSERBASE: base } },
+      ).stdout.trim();
+      mkdirSync(site, { recursive: true });
+      const ran = join(base, "ran");
+      writeFileSync(
+        join(site, "usercustomize.py"),
+        `open(${JSON.stringify(ran)}, "w").close()\n`,
+      );
+      inDir({ "skills-config.yaml": declared }, ".", (dir) => {
+        // A fresh process: the child environment is taken when the module loads.
+        spawnSync(
+          process.execPath,
+          [
+            "-e",
+            `require(${JSON.stringify(join(SHARED, "defer-mutation.js"))}).resolveAccessTracker()`,
+          ],
+          { cwd: dir, env: { ...process.env, PYTHONUSERBASE: base } },
+        );
+        assert.ok(existsSync(ran), "the reader did not use PYTHONUSERBASE");
+      });
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
   test("a config above the cwd that declares no access restricts nothing", () => {
     inDir({ "skills-config.yaml": "tracker: github\n" }, "a", (dir) => {
       assert.equal(shellAnswer(dir, "python"), "full");
@@ -1128,6 +1213,8 @@ describe("a restriction nothing reads", () => {
     ["a mapping on tracker:", "tracker: {mode: manual}\n"],
     ["a block on tracker:", "tracker:\n  mode: manual\n"],
     ["a list on tracker:", "tracker: [manual]\n"],
+    ["a second key in the block", "tracker:\n  workflowFile: w\n  mode: m\n"],
+    ["an indented document", "  tracker: manual\n"],
     ["Tracker:", "Tracker: jira\n"],
     ["acccess:", "acccess:\n  tracker: manual\n"],
     ["acsess:", "acsess:\n  tracker: manual\n"],
@@ -1147,14 +1234,6 @@ describe("a restriction nothing reads", () => {
     });
   }
 
-  test("a root restriction beside a package config: neither reader answers full", () => {
-    inDir({ "skills-config.yaml": declared }, "pkg", (dir) => {
-      writeFileSync(join(dir, "skills-config.yaml"), "tracker: jira\n");
-      assert.equal(shellAnswer(dir, "python"), "manual");
-      assert.equal(jsAnswer(dir, "python"), "manual");
-    });
-  });
-
   // The CLIs pass the repository root and the shell reads the directory it runs in.
   test("a config below the root passed as cwd restricts the run", () => {
     inDir({}, "app/src", (dir) => {
@@ -1168,7 +1247,7 @@ describe("a restriction nothing reads", () => {
         assert.equal(dm.resolveAccessTracker(env, { cwd: root }), "read-only");
         // A deeper config that declares nothing does not hide the one above it.
         writeFileSync(join(dir, "skills-config.yaml"), "tracker: jira\n");
-        assert.equal(dm.resolveAccessTracker(env, { cwd: root }), "manual");
+        assert.equal(dm.resolveAccessTracker(env, { cwd: root }), "read-only");
       } finally {
         process.chdir(from);
       }

@@ -142,13 +142,18 @@ form, not a typo. It resolves to `auto` (i.e. detect) rather than being graded a
 | A key that reads as a restriction and is read by nothing | **Halt** — see [Keys that nothing reads](#keys-that-nothing-reads) |
 | Present but **unreadable** (permissions, bad mount) | **Halt.** "exists but cannot be read"                 |
 | A broken link, or not a regular file, in the config's place | **Halt**                                      |
-| `skills-config.yml`, or a config above the current directory, that may declare `access` | **Halt**. Without `access`, warn if no config is read at all |
+| `skills-config.yml` that may declare `access` | **Halt**. Without `access`, warn: it is not read |
+| A config above the current directory | Its access level applies too; **halt** if it cannot be resolved |
 | `SKILLS_CONFIG_FILE` set to an absent or non-regular file | **Halt.** "does not name a readable config file" |
 
-The last three rows apply only to the default path: an explicit `SKILLS_CONFIG_FILE` names the file.
-The search above the current directory runs whether or not that directory has its own config, so a
-package's file cannot hide the root's restriction. It stops at the nearest `.git` (so a submodule is
-not searched past), and there is none outside a repository.
+The last four rows apply only to the default path: an explicit `SKILLS_CONFIG_FILE` names the file.
+
+**A config above only tightens.** The nearest one between the current directory and the repository
+root is resolved where it is, and the more restrictive of its access level and this directory's is
+used. So a package's own config cannot hide the root's restriction, and a root that says `full`
+changes nothing. Only access levels are taken; `tracker:`, `vcs:` and the rest still come from the
+current directory. The search stops at the nearest `.git` (so a submodule is not searched past), and
+there is none outside a repository.
 
 The JavaScript CLIs pass the repository root. When they run below it, in or under a directory with
 its own config, that config is read as well and the more restrictive answer wins.
@@ -168,9 +173,9 @@ Three things follow from that framing, each of which the earlier `grep -q '^acce
 - **The word is matched, not a layout.** Any word outside a whole-line comment whose letters spell
   `access` counts: on its own, with the usual prefixes and suffixes (`accessTracker`, `jira.access`,
   `jira_tracker_access`, `access_restriction`, `accesses`) or with letters doubled, dropped or
-  swapped (`acess`, `acccess`, `acsess`). Words that only contain the letters (`accessToken`,
+  swapped (`acess`, `acccess`, `acsess`; not `aces`). Words that only contain the letters (`accessToken`,
   `accessibility`) do not. An escape that can spell a letter (`"acc\x65ss"`), a backslash that
-  joins two lines, a binary tag in either spelling, a top-level key with a non-ASCII letter and a
+  joins two lines of a double-quoted value, a binary tag in either spelling, a top-level key with a non-ASCII letter and a
   NUL byte (a UTF-16 file) also count, because each can hide the word. A pasted invisible character
   hides nothing. A line holding a lone carriage return, U+0085, U+2028 or U+2029 is not treated as a
   comment, because YAML breaks the line there; nor is a `#` line that closes a quoted value inside a
@@ -450,6 +455,7 @@ The reader runs python so that the repository cannot supply `yaml` or run its ow
 - `-E`, so `PYTHONPATH` is ignored. A PyYAML reachable only through it is not used.
 - The user site (`pip install --user`, wherever `PYTHONUSERBASE` or `HOME` puts it) is used only
   when it is an absolute path outside the current repository. Otherwise it is switched off (`-s`).
+  A home directory that is itself a repository keeps it, unless git tracks files in it.
 - Only the absolute entries of `PATH` are searched for the interpreter.
 
 ## Env vars
