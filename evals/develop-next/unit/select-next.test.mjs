@@ -2608,8 +2608,8 @@ test("bug 38: a numbered table that is not a registry stays silent", () => {
 test("bug 38: a row that links another item is malformed when the header is partly guessed", () => {
   const p = parseRegistry(
     shaped(
-      "| Order | Nr | Title | Status | Document |",
-      "| 1 | 42 | Forty-two | planned | `docs/tasks/task.42.x/task.42.x.md` |",
+      "| Order | Title | Status | Nr | Document |",
+      "| 1 | Forty-two | planned | 42 | `docs/tasks/task.42.x/task.42.x.md` |",
     ),
     "task",
     REG_TASK_PATH,
