@@ -222,7 +222,7 @@ fi
 # One exception: the two hold records, while hold_state (below) reads pending.
 #
 # The hold-record rule, stated once (task 227, QA3-1). Step 4's Pre-flight Guard moves files to a
-# /tmp directory, names it in step4-hold-dir.txt and lists what it moved in step4-held-paths.txt;
+# hold directory, names it in step4-hold-dir.txt and lists what it moved in step4-held-paths.txt;
 # Restore Held Files deletes the first. The two are the only pointer to those files, so they are
 # "pending" while the named directory holds files, or while the record or the directory cannot be
 # read, because "empty" must be seen, never assumed (QA2-2, QA3-2). A record that is absent or

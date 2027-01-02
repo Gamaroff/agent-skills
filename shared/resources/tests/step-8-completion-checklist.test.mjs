@@ -45,22 +45,15 @@ const { fencedRanges } = require("../change-log.js");
 const STEP8 = "shared/resources/develop-pipeline-step-8-commit.md";
 const STEP4 = "shared/resources/develop-pipeline-step-4-create-pr.md";
 
-// Step 4's guard block makes its hold directory with `mktemp -d /tmp/pipeline-hold-XXXXXX`, a fixed
-// /tmp no TMPDIR reaches, and nothing here removed it (task 231: one escaped per `npm test`). Read
-// each one from the record the guard writes, before Restore or the checklist deletes the record, and
-// remove them once this file's tests finish. The shipped block is unchanged.
-const HOLD_DIRS = new Set();
-test.after(() => {
-  for (const d of HOLD_DIRS) fs.rmSync(d, { recursive: true, force: true });
-});
-function noteHoldDir(work) {
-  const record = path.join(work, ".claude/state/step4-hold-dir.txt");
-  if (!fs.existsSync(record)) return;
-  const d = fs.readFileSync(record, "utf8").trim();
-  if (d) HOLD_DIRS.add(d);
-}
 const TEMPLATE = "shared/resources/implementation-report-template.md";
 const WORK_ITEM = "docs/tasks/task.9.fx";
+// Step 4's blocks, bound to the source of the hold script they call.
+const STEP4_BINDS = {
+  ".agents/skills/{develop-story|develop-task|develop-bug}/references/step4-hold.js":
+    path.join(ROOT, "shared/resources/step4-hold.js"),
+  "{work-item-dir}": WORK_ITEM,
+  "{Q2_answer}": "develop",
+};
 const REPORT = `${WORK_ITEM}/task.9.implementation.1.fx.md`;
 const STAMP = "2026-09-25 10:00 UTC";
 
@@ -1787,17 +1780,15 @@ describe("executed against fixtures", { concurrency: true }, () => {
       try {
         // Step 4 as an agent runs it: derivation, guard, restore — three blocks, three shells.
         const s4 = readDoc(STEP4);
-        const p4 = { "{work-item-dir}": WORK_ITEM, "{Q2_answer}": "develop" };
         write(fx.work, "newdir/own.test.mjs", "the run's own new test\n");
         for (const anchor of [
           "Scope-derivation",
-          "Every path this guard holds is recorded",
-          'cp -RP "$HOLD_DIR"/. .',
+          "step4-hold.js hold",
+          "step4-hold.js restore",
         ]) {
-          const r = await runAsync(sh, bind(blockBy(s4, anchor), p4), {
+          const r = await runAsync(sh, bind(blockBy(s4, anchor), STEP4_BINDS), {
             cwd: fx.work,
           });
-          noteHoldDir(fx.work);
           assert.equal(
             r.status,
             0,
@@ -1825,16 +1816,11 @@ describe("executed against fixtures", { concurrency: true }, () => {
       const fx = await setup(finished("Task"));
       try {
         const s4 = readDoc(STEP4);
-        const p4 = { "{work-item-dir}": WORK_ITEM, "{Q2_answer}": "develop" };
         write(fx.work, "stray/notes.txt", "held and forgotten\n");
-        for (const anchor of [
-          "Scope-derivation",
-          "Every path this guard holds is recorded",
-        ]) {
-          const r = await runAsync(sh, bind(blockBy(s4, anchor), p4), {
+        for (const anchor of ["Scope-derivation", "step4-hold.js hold"]) {
+          const r = await runAsync(sh, bind(blockBy(s4, anchor), STEP4_BINDS), {
             cwd: fx.work,
           });
-          noteHoldDir(fx.work);
           assert.equal(r.status, 0, r.stdout + r.stderr);
         }
         // Restore is skipped.

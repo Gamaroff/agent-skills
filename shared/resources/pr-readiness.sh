@@ -45,7 +45,8 @@
 #
 #   reason                 what it means
 #   ready                  merge, prepare and tests are done; push
-#   dirty-tree             a tracked file is staged or modified (`paths`); commit it, then run again
+#   dirty-tree             a tracked file is staged or modified (`paths`); commit it, then run again. With no
+#                          `paths`, git itself failed (`detail`)
 #   unreviewed-commits     `paths` differ from what the review cleared; review again
 #   no-passing-review      `openPr: late` and no passing review names a commit (`detail`)
 #   base-unreadable        the base could not be fetched
@@ -103,6 +104,14 @@ if [ -z "$CARRY" ]; then
   git check-ref-format "refs/heads/$BASE" >/dev/null 2>&1 || usage "--base '$BASE' is not a branch name"
 fi
 
+# A path is bytes. In a UTF-8 locale these tools drop, reject or merge a name that is not valid UTF-8.
+# Set here and not exported, so the configured commands keep the caller's locale.
+grep() { LC_ALL=C command grep "$@"; }
+sort() { LC_ALL=C command sort "$@"; }
+cut() { LC_ALL=C command cut "$@"; }
+awk() { LC_ALL=C command awk "$@"; }
+tr() { LC_ALL=C command tr "$@"; }
+
 MERGED=false MERGE_CHANGED="" OVERLAP="" PATHS="" DETAIL=""
 PREPARE_CMD="" PREPARE_EXIT="" PREPARE_STATE=not-run
 TEST_CMD="" TEST_EXIT="" TEST_STATE=not-run
@@ -111,7 +120,7 @@ TEST_CMD="" TEST_EXIT="" TEST_STATE=not-run
 # a name as U+001E. Without -z git quotes a name that holds a double quote, a backslash or a control
 # character, and the quoted text is not the name. Fails when git does.
 names() {
-  (set -o pipefail; git "$@" | LC_ALL=C tr '\n\000' '\036\n')
+  (set -o pipefail; git "$@" | tr '\n\000' '\036\n')
 }
 
 finish() { # reason
@@ -266,11 +275,17 @@ fi
 
 if [ "$OPEN_PR" = late ]; then reviewed_commit || finish no-passing-review; fi
 
-# The pipeline's own state under .claude/ is never the project's work.
-status() { names status -z --porcelain --no-renames "$@" | LC_ALL=C grep -v '^...\.claude/' || true; }
+# The pipeline's own state under .claude/ is never the project's work. Fails when git does: an empty
+# answer from a git that could not look is not a clean tree.
+status() {
+  local rows
+  rows=$(names status -z --porcelain --no-renames "$@") || return 1
+  printf '%s\n' "$rows" | grep -v -e '^...\.claude/' -e '^$' || true
+}
 everything() { status --untracked-files=all; }
+unreadable() { DETAIL="git status or git diff failed, so the tree could not be checked"; PATHS=""; finish dirty-tree; }
 
-DIRTY=$(status --untracked-files=no)
+DIRTY=$(status --untracked-files=no) || unreadable
 if [ -n "$DIRTY" ]; then
   PATHS=$(printf '%s\n' "$DIRTY" | cut -c4-)
   finish dirty-tree
@@ -279,6 +294,13 @@ fi
 # The files two commits differ in, never pairing a delete with an add: a rename hides the old name.
 changed() { names diff -z --name-only --no-renames "$1" "$2"; }
 both() { grep -xF -f <(printf '%s\n' "$2") <<<"$1" | grep . || true; }
+# What the base changed, and which of those files the branch had changed too.
+moved() { # from, to (the base's side), from, to (the branch's side)
+  local ours
+  MERGE_CHANGED=$(changed "$1" "$2") && ours=$(changed "$3" "$4") \
+    || { DETAIL="git diff could not list what the base changed"; finish base-unreadable; }
+  OVERLAP=$(both "$MERGE_CHANGED" "$ours")
+}
 
 # Repo-relative, asked of git: empty at the repository root, where every file would be a record.
 PREFIX=""
@@ -302,8 +324,7 @@ compare() { # the base commit the branch holds
     fork=$(git merge-base "$REVIEWED" "$held") \
       || { DETAIL="no merge base of the reviewed commit and $BASE"; finish base-unreadable; }
     MERGED=true
-    MERGE_CHANGED=$(changed "$fork" "$held")
-    OVERLAP=$(both "$MERGE_CHANGED" "$(changed "$fork" "$REVIEWED")")
+    moved "$fork" "$held" "$fork" "$REVIEWED"
     rc=0
     merge=$(names merge-tree -z --write-tree "$REVIEWED" "$held") || rc=$?
     [ "$rc" -le 1 ] \
@@ -371,8 +392,7 @@ if [ "$REFRESH" != false ] && ! git merge-base --is-ancestor "$BASE_SHA" HEAD; t
     finish base-conflict
   fi
   MERGED=true
-  MERGE_CHANGED=$(changed "$PRE" HEAD)
-  OVERLAP=$(both "$MERGE_CHANGED" "$(changed "$FORK" "$PRE")")
+  moved "$PRE" HEAD "$FORK" "$PRE"
   read_config
 fi
 
@@ -391,24 +411,25 @@ TEST_CMD=$(config affectedTestCommand)
 [ -n "$PREPARE_CMD" ] || PREPARE_STATE=not-configured
 [ -n "$TEST_CMD" ] || TEST_STATE=not-configured
 
-# A command must run on what the PR will hold, and an untracked file is in no commit.
+# A command must run on what the PR will hold, and an untracked file is in no commit. git lists .claude
+# without a slash when it is a link.
 if [ -n "$PREPARE_CMD$TEST_CMD" ]; then
   UNTRACKED=$(names ls-files -z --others --exclude-standard) \
     || { DETAIL="git ls-files could not list the untracked files"; finish untracked-files; }
   PATHS=$(printf '%s\n' "$UNTRACKED" | while IFS= read -r path; do
-    case "$path" in (""|.claude/*) continue ;; esac
+    case "$path" in (""|.claude|.claude/*) continue ;; esac
     is_record "$path" || printf '%s\n' "$path"
   done)
   [ -z "$PATHS" ] || finish untracked-files
 fi
 
 if [ -n "$PREPARE_CMD" ]; then
-  BEFORE=$(everything)
+  BEFORE=$(everything) || unreadable
   PREPARE_EXIT=0
   bash -c "$PREPARE_CMD" </dev/null >&2 || PREPARE_EXIT=$?
   PREPARE_STATE=ran
   [ "$PREPARE_EXIT" -eq 0 ] || finish prepare-failed
-  AFTER=$(everything)
+  AFTER=$(everything) || unreadable
   if [ "$AFTER" != "$BEFORE" ]; then
     PATHS=$(printf '%s\n' "$AFTER" | grep -vxF -f <(printf '%s\n' "$BEFORE") | cut -c4- || true)
     # A lock that cannot be written only costs a review: the commit then reads as unreviewed.
@@ -425,7 +446,9 @@ if [ -n "$TEST_CMD" ]; then
 fi
 
 # A command that commits, or a test that rewrites a tracked file, leaves a branch nothing checked.
-PATHS=$({ changed "$CHECKED" HEAD; status --untracked-files=no | cut -c4-; } | sort -u)
+LEFT=$(status --untracked-files=no) || unreadable
+COMMITTED=$(changed "$CHECKED" HEAD) || unreadable
+PATHS=$({ printf '%s\n' "$COMMITTED"; printf '%s\n' "$LEFT" | cut -c4-; } | sort -u)
 [ "$(git rev-parse HEAD)" = "$CHECKED" ] && [ -z "$PATHS" ] || finish command-changed-branch
 
 finish ready

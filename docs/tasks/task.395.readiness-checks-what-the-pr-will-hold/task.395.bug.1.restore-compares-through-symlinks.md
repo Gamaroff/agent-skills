@@ -4,7 +4,7 @@
 **Bug ID**: TASK-395-BUG-1
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2027-01-01
 
@@ -76,3 +76,4 @@ comparison has a mutant that turns one of them red.
 | 2027-01-01 | New | qa-task | Found by the diff review in QA cycle 1, reproduced by QA |
 | 2027-01-02 | In Progress | qa-fix | Root cause found |
 | 2027-01-02 | Ready for QA | qa-fix | Fixed; QA's reproduction now gives the expected result in both shells |
+| 2027-01-02 | Closed | qa-task | Verified by task.395.qa.2.readiness-checks-what-the-pr-will-hold.md |

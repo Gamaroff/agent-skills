@@ -1,0 +1,41 @@
+{
+  "sink": null,
+  "entry": "fence:shared/resources/develop-pipeline-step-4-create-pr.md#Restore Held Files",
+  "name": "step4-hold-restore",
+  "call_site": null,
+  "verdict": "engages",
+  "reason": "hostile-rejected-legitimate-accepted",
+  "executed": 8,
+  "passed": 8,
+  "reproduced": 0,
+  "overblocked": 0,
+  "declined": 0,
+  "declined_cases": [],
+  "escaped": 0,
+  "observation_limits": [
+    "effects-after-accept",
+    "outside-sandbox-write"
+  ],
+  "shells": [
+    "bash",
+    "zsh"
+  ],
+  "interpreter": null,
+  "fake_gh": null,
+  "argv": null,
+  "args": null,
+  "refusal": null,
+  "input_shape": null,
+  "slot": "step4-hold-dir.txt",
+  "binds": null,
+  "fixture_setup": null,
+  "fixture_copy": null,
+  "cases_source": {
+    "kind": "cases-file",
+    "path": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.2.security.cases.restore.json",
+    "sha256": "fb5f4c31ebe062ac9c874ea4a8fce3386f9f71ff861778d2930e8feb9afcbfb7",
+    "count": 4
+  },
+  "reason_detail": null,
+  "ran_at": "2027-01-02T00:23:22.367Z"
+}

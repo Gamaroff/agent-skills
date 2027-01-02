@@ -227,6 +227,12 @@ pipelines do this themselves by holding it aside. A project with no command conf
 8. `docs/reference/configuration.md`
 9. `CHANGELOG.md`
 
+**Added in QA**
+
+10. `shared/resources/step4-hold.js`
+11. `shared/resources/advance-pipeline-lock.sh` (a comment)
+12. `shared/resources/tests/step-8-completion-checklist.test.mjs`
+
 **Generated**: the bundled copies under `skills/*/references/`.
 
 ---
@@ -320,26 +326,26 @@ directory.
 
 **QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
-**Testing Date**: 2027-01-01
-**Quality Score**: 90/100
+**Testing Date**: 2027-01-02
+**Quality Score**: 70/100
 **Gate Decision**: CONCERNS
 
 ### QA Report
 
-- **Full Report**: [task.395.qa.1.readiness-checks-what-the-pr-will-hold.md](./task.395.qa.1.readiness-checks-what-the-pr-will-hold.md)
-- **Gate File**: [task.395.gate.1.readiness-checks-what-the-pr-will-hold.yml](./task.395.gate.1.readiness-checks-what-the-pr-will-hold.yml)
+- **Full Report**: [task.395.qa.2.readiness-checks-what-the-pr-will-hold.md](./task.395.qa.2.readiness-checks-what-the-pr-will-hold.md)
+- **Gate File**: [task.395.gate.2.readiness-checks-what-the-pr-will-hold.yml](./task.395.gate.2.readiness-checks-what-the-pr-will-hold.yml)
 
 ### Test Coverage Summary
 
-- **Tests Executed**: 10475 (10472 passed, 3 skipped)
-- **Phases Verified**: 3/4
+- **Tests Executed**: 10495 (10492 passed, 3 skipped)
+- **Phases Verified**: 2/4
 - **Critical Issues**: 0
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
 
-Both new readiness rules work. Restore Held Files compares through symlinks and can replace a file
-(medium). Four low findings sit in the hold and restore blocks and in the record rule.
+The five findings of cycle 1 are fixed. Three new medium findings: a failed `git status` reads as a clean
+tree, a linked `.claude` stops the run, and Restore cannot finish after a partial hold. Four are low.
 
 ## Change Log
 
@@ -351,6 +357,8 @@ Both new readiness rules work. Restore Held Files compares through symlinks and 
 | 2027-01-01 |         | Implemented — 9 authored files, 16 new tests, 1 changed; status → ready-for-review | develop |
 | 2027-01-01 |         | QA gate CONCERNS (90/100) — 5 findings | qa-task |
 | 2027-01-02 |         | QA findings fixed — all 5 of cycle 1, 1 iteration | qa-fix |
+| 2027-01-02 |         | QA gate CONCERNS (70/100) — 7 findings | qa-task |
+| 2027-01-02 |         | QA findings fixed — all 7 of cycle 2, 1 iteration | qa-fix |
 
 ---
 
@@ -385,8 +393,15 @@ third by the review before the PR:
 The guard stops when it cannot hold a path, and holds files whatever `status.showUntrackedFiles` says.
 `pr-readiness.sh` asks git for NUL-separated names everywhere, so it judges and reports the real name.
 
-**Testing.** Each behaviour above has a test that runs the shipped script or block. The guard tests and
-the whole-path test run in bash and zsh.
+**QA cycle 2 fixes.** The guard and Restore are now one script, `shared/resources/step4-hold.js`, and the two
+blocks in Step 4 call it. Two gates had found a fault in that shell. The script holds files in the git
+directory, on the tree's own filesystem, so a move is one rename and cannot stop half way. Executable files
+keep their mode, and a name with a newline stops the guard before it moves anything. In `pr-readiness.sh` a
+failed `git status` or `git diff` stops the run, a linked `.claude` does not, and a name that is not UTF-8 is
+listed.
+
+**Testing.** Each behaviour above has a test that runs the shipped script or block. The tests that run a
+Step 4 block run in bash and zsh; those of the script alone run once.
 
 **Deferred work**: none.
 

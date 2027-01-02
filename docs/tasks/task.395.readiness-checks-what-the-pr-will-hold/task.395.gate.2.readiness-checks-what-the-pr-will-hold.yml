@@ -1,0 +1,212 @@
+schema: 2
+task: 'task.395.readiness-checks-what-the-pr-will-hold'
+task_title: 'The readiness step checks what the PR will hold'
+gate: CONCERNS
+status_reason: 'The five findings of cycle 1 are fixed. The refute pass over the whole branch found seven more, all reproduced: three medium (a failed git status reads as clean, a linked .claude stops the run, Restore cannot finish after a partial hold) and four low.'
+reviewer: 'QA Engineer'
+head: '8cd11e262e8cd29be358ae251bf8b0e0f4bdec98'
+updated: '2027-01-02T00:28:10Z'
+
+top_issues:
+  - id: 'T395-CR2-1'
+    severity: medium
+    file: 'shared/resources/pr-readiness.sh'
+    finding: 'status() ends in || true, so a git status that fails reads as a clean tree and the run answers ready with a changed tracked file (task.395.bug.2).'
+    suggested_action: 'Keep the exit code of git status, end the run with a reason and a detail when it is not zero, and add status to the failing-listing test.'
+    suggested_owner: dev
+    status: open
+  - id: 'T395-CR2-2'
+    severity: medium
+    file: 'shared/resources/pr-readiness.sh'
+    finding: 'The untracked check leaves out .claude/* and not .claude, so a linked .claude gives untracked-files on every run, and the guard never holds it (task.395.bug.3).'
+    suggested_action: 'Leave out .claude as the guard does, and test a linked .claude.'
+    suggested_owner: dev
+    status: open
+  - id: 'T395-CR2-3'
+    severity: medium
+    file: 'shared/resources/develop-pipeline-step-4-create-pr.md'
+    finding: 'After a failed move out of a read-only directory onto another filesystem, Restore halts on every run though the tree lacks nothing (task.395.bug.4).'
+    suggested_action: 'Remove the partial copy when the source is complete, or make the held directories writable before removing what the tree already has.'
+    suggested_owner: dev
+    status: open
+  - id: 'T395-CR2-4'
+    severity: low
+    file: 'shared/resources/develop-pipeline-step-4-create-pr.md'
+    finding: 'A git status that fails in the guard holds nothing and exits 0 without a word.'
+    suggested_action: 'Write the listing to a file under .claude/state first, and HALT when git exits non-zero.'
+    suggested_owner: dev
+    status: open
+  - id: 'T395-CR2-5'
+    severity: low
+    file: 'shared/resources/pr-readiness.sh'
+    finding: 'In a UTF-8 locale grep drops a name that is not valid UTF-8, so a file changed on both sides is missing from overlap, and a prepared file is not named.'
+    suggested_action: 'Set LC_ALL=C on every grep that filters a path list.'
+    suggested_owner: dev
+    status: open
+  - id: 'T395-CR2-6'
+    severity: low
+    file: 'shared/resources/develop-pipeline-step-4-create-pr.md'
+    finding: 'Restore takes two files that differ only in the executable bit for one version and deletes the held one.'
+    suggested_action: 'Also require the two files to agree on the executable bit.'
+    suggested_owner: dev
+    status: open
+  - id: 'T395-CR2-7'
+    severity: low
+    file: 'shared/resources/develop-pipeline-step-4-create-pr.md'
+    finding: 'A held name that contains a newline is recorded as two names, so Step 8 never looks for the file (origin: code-review, reproduced by QA).'
+    suggested_action: 'HALT on a name that contains a newline, or record it in a form that can carry one.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 70
+
+evidence:
+  tests_reviewed: 28
+  phases_verified: '2/4'
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: [2, 3]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 40
+    escaped: 0
+    boundary: true
+    boundary_signals: []
+    notes: 'The record rule, the untracked check, the hold guard and Restore each refuse the hostile cases and accept the legitimate ones, in bash and zsh.'
+  performance:
+    status: PASS
+    notes: 'Each configured command runs once; the record rule opens no file.'
+  reliability:
+    status: CONCERNS
+    notes: 'A failed git status passes as clean (CR2-1), and two states stop a run with no way out (CR2-2, CR2-3).'
+  maintainability:
+    status: PASS
+    notes: 'One helper reads every path list, and one predicate holds the record rule.'
+
+criteria_grades:
+  - id: 1
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/pr-readiness.sh:383'
+    test_citation: 'shared/resources/tests/pr-readiness.test.mjs:500'
+  - id: 2
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/pr-readiness.sh:288'
+    test_citation: 'shared/resources/tests/pr-readiness.test.mjs:515'
+  - id: 3
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/pr-readiness.sh:402'
+    test_citation: 'shared/resources/tests/pr-readiness.test.mjs:575'
+  - id: 4
+    kind: documentation
+    status: PASS
+    code_citation: 'shared/resources/develop-pipeline-step-4-create-pr.md:276'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+    members:
+      - member: 'the PR is open'
+        evidence: 'shared/resources/develop-pipeline-step-4-create-pr.md:276'
+        status: PASS
+      - member: 'going back to the review'
+        evidence: 'shared/resources/develop-pipeline-step-4-create-pr.md:276'
+        status: PASS
+      - member: 'a HALT'
+        evidence: 'shared/resources/develop-pipeline-step-4-create-pr.md:284'
+        status: PASS
+  - id: 5
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/develop-pipeline-step-4-create-pr.md:94'
+    test_citation: 'shared/resources/tests/step-4-leak-check.test.mjs:240'
+  - id: 6
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/pr-readiness.sh:422'
+    test_citation: 'shared/resources/tests/pr-readiness.test.mjs:789'
+    members:
+      - member: 'prepareCommand'
+        evidence: 'shared/resources/pr-readiness.sh:408'
+        status: PASS
+      - member: 'affectedTestCommand'
+        evidence: 'shared/resources/pr-readiness.sh:422'
+        status: PASS
+  - id: 7
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/pr-readiness.sh:288'
+    test_citation: 'shared/resources/tests/pr-readiness.test.mjs:530'
+  - id: 8
+    kind: process
+    status: PASS
+    code_citation: 'docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.2.readiness-checks-what-the-pr-will-hold.md:115'
+    test_citation: 'NOT_APPLICABLE: process criterion'
+    record: 'docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.2.readiness-checks-what-the-pr-will-hold.md:115'
+    members:
+      - member: 'the record rule'
+        evidence: 'docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.1.readiness-checks-what-the-pr-will-hold.md:98'
+        status: PASS
+      - member: 'the untracked check'
+        evidence: 'docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.1.readiness-checks-what-the-pr-will-hold.md:103'
+        status: PASS
+      - member: 'the path lists on stdin'
+        evidence: 'docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.1.readiness-checks-what-the-pr-will-hold.md:122'
+        status: PASS
+      - member: 'the hold guard and Restore'
+        evidence: 'docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.2.readiness-checks-what-the-pr-will-hold.md:124'
+        status: PASS
+      - member: 'names read NUL-separated'
+        evidence: 'docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.2.readiness-checks-what-the-pr-will-hold.md:141'
+        status: PASS
+  - id: 9
+    kind: ci-state
+    status: DEFERRED-CI
+    code_citation: '.github/workflows/test.yml:1'
+    test_citation: 'NOT_APPLICABLE: ci-state criterion'
+    set_reason: 'One state, the PR head checks; the list in brackets says what CI runs.'
+  - id: 10
+    kind: documentation
+    status: PASS
+    code_citation: 'CHANGELOG.md:9'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+    members:
+      - member: 'an untracked file stops the PR'
+        evidence: 'CHANGELOG.md:9'
+        status: PASS
+      - member: 'code in the work item directory needs review'
+        evidence: 'CHANGELOG.md:14'
+        status: PASS
+  - id: 11
+    kind: documentation
+    status: PASS
+    code_citation: 'docs/reference/configuration.md:529'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+    members:
+      - member: 'the record rule'
+        evidence: 'docs/reference/configuration.md:529'
+        status: PASS
+      - member: 'the untracked rule'
+        evidence: 'docs/reference/configuration.md:534'
+        status: PASS
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix T395-CR2-1 to T395-CR2-7.'
+      refs: ['shared/resources/pr-readiness.sh', 'shared/resources/develop-pipeline-step-4-create-pr.md']
+  future: []
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['The seven findings are fixed and reviewed']

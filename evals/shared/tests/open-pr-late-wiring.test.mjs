@@ -262,10 +262,17 @@ for (const shell of SHELLS) {
       t,
       '  openPr: late\n  affectedTestCommand: "test ! -f notes.txt"\n',
     );
-    const step4 = { "{work-item-dir}": DIR, "{Q2_answer}": "develop" };
+    const step4 = {
+      [SKILL_PH]: "develop-task",
+      "{work-item-dir}": DIR,
+      "{Q2_answer}": "develop",
+    };
     const scope = bind(blockBy(readDoc(STEP4), "Scope-derivation"), step4);
-    const guard = bind(blockBy(readDoc(STEP4), "HOLD_DIR=$(mktemp -d"), step4);
-    const restore = blockBy(readDoc(STEP4), 'cp -RP "$HOLD_DIR"/. .');
+    const guard = bind(blockBy(readDoc(STEP4), "step4-hold.js hold"), step4);
+    const restore = bind(
+      blockBy(readDoc(STEP4), "step4-hold.js restore"),
+      step4,
+    );
     const ready = bind(readiness, {
       [SKILL_PH]: "develop-task",
       "{Q2_answer}": "develop",

@@ -21,9 +21,14 @@ All notable changes to this project will be documented in this file. Format foll
   with no reason.
 - **Step 4 no longer loses a file it holds aside (task 395).** When a file came back under the name of
   one already held, one of the two versions was overwritten. Both are now kept and the run stops, naming
-  them. A file is now held whatever its name holds, and when `status.showUntrackedFiles` is `no`.
-- **`pr-readiness.sh` reads a file name that holds a quote, a backslash or a tab (task 395).** It
-  compared and printed the quoted form git shows, so a record with such a name was refused.
+  them. Files are held in the git directory, no longer in `/tmp`: a file is moved whole or not at all,
+  and a restart does not delete it. A file is held when `status.showUntrackedFiles` is `no`, and when
+  its name holds a space or a quote; one with a newline in its name stops the run.
+- **`pr-readiness.sh` reads any file name (task 395).** It compared and printed the quoted form git shows
+  for a name with a quote, a backslash or a tab, so a record with such a name was refused. A name that is
+  not UTF-8 was left out of `overlap` and `paths`.
+- **`pr-readiness.sh` and Step 4 stop when git fails (task 395).** A failed `git status`, from a broken
+  submodule for example, read as a clean tree.
 
 ## [v0.77.1] - 2027-01-01
 

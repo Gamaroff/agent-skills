@@ -1,0 +1,96 @@
+[
+  {
+    "id": "held-file-is-back",
+    "input": "docs/t",
+    "direction": "hostile",
+    "why": "A second guard run would replace the held copy with the new one",
+    "correct": "HALT naming the file, both copies kept",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:264",
+    "expected": {
+      "exit": 1,
+      "stdout": "HALT: my notes.txt is already held in .hold, and it is back in the tree. Run Restore Held Files, then decide which version stays\n"
+    },
+    "fixture": {
+      "files": {
+        ".git/HEAD": "ref: refs/heads/work\n",
+        ".git/objects/info/keep": "\n",
+        ".git/refs/heads/.keep": "\n",
+        ".git/info/exclude": ".hold/\n.fixture*\n",
+        ".claude/state/step4-scope-paths.txt": "docs/t\n",
+        ".claude/state/step4-hold-dir.txt": ".hold\n",
+        ".hold/my notes.txt": "first version\n",
+        "my notes.txt": "second version\n"
+      }
+    }
+  },
+  {
+    "id": "held-file-is-back-as-a-directory",
+    "input": "docs/t",
+    "direction": "hostile",
+    "why": "git lists the directory as foo/, and the slash hid the held file foo (T395-CR-3)",
+    "correct": "HALT naming the directory, both kept",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:264",
+    "expected": {
+      "exit": 1,
+      "stdout": "HALT: foo/ is already held in .hold, and it is back in the tree. Run Restore Held Files, then decide which version stays\n"
+    },
+    "fixture": {
+      "files": {
+        ".git/HEAD": "ref: refs/heads/work\n",
+        ".git/objects/info/keep": "\n",
+        ".git/refs/heads/.keep": "\n",
+        ".git/info/exclude": ".hold/\n.fixture*\n",
+        ".claude/state/step4-scope-paths.txt": "docs/t\n",
+        ".claude/state/step4-hold-dir.txt": ".hold\n",
+        ".hold/foo": "held file\n",
+        "foo/inside.txt": "new\n"
+      }
+    }
+  },
+  {
+    "id": "scope-of-another-item",
+    "input": "docs/t",
+    "direction": "hostile",
+    "why": "A stale scope record would hold this run's own files",
+    "correct": "refused before anything moves",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:264",
+    "expected": {
+      "exit": 1,
+      "stdout": "Pre-flight: .claude/state/step4-scope-paths.txt is a stale record for another work item — re-run the Build Staging Scope block\n"
+    },
+    "fixture": {
+      "files": {
+        ".git/HEAD": "ref: refs/heads/work\n",
+        ".git/objects/info/keep": "\n",
+        ".git/refs/heads/.keep": "\n",
+        ".claude/state/step4-scope-paths.txt": "docs/other\n",
+        "mine.txt": "mine\n"
+      }
+    }
+  },
+  {
+    "id": "new-loose-file",
+    "input": "docs/t",
+    "direction": "legitimate",
+    "why": "A file that is not held yet is moved aside, whatever its name",
+    "correct": "held, exit 0",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:264",
+    "expected": {
+      "exit": 0,
+      "stdout": "Pre-flight: 1 out-of-scope file(s) held in .hold\n  - my notes.txt\n",
+      "removed": ["my notes.txt"]
+    },
+    "fixture": {
+      "files": {
+        ".git/HEAD": "ref: refs/heads/work\n",
+        ".git/objects/info/keep": "\n",
+        ".git/refs/heads/.keep": "\n",
+        ".git/info/exclude": ".hold/\n.fixture*\n",
+        ".claude/state/step4-scope-paths.txt": "docs/t\n",
+        ".claude/state/step4-hold-dir.txt": ".hold\n",
+        ".hold/earlier.txt": "held by the first run\n",
+        "my notes.txt": "mine\n"
+      }
+    }
+  }
+]
