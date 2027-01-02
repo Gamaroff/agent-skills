@@ -714,6 +714,208 @@ for (const sh of SHELLS) {
     },
   );
 
+  // Every later block runs from the installed skills, the Restore block included (T395-CR3-1).
+  for (const [what, setup] of [
+    ["untracked", (_, install) => install(".agents/skills")],
+    [
+      "committed without the new script",
+      (fx, install) => {
+        write(fx.work, ".agents/skills/develop-task/SKILL.md", "1\n");
+        git(fx.work, "add", ".agents");
+        git(fx.work, "commit", "-q", "-m", "skills");
+        install(".agents/skills");
+      },
+    ],
+    [
+      "behind a linked .agents",
+      (fx, install) => {
+        fs.mkdirSync(path.join(fx.dir, "shared-agents"));
+        fs.symlinkSync(
+          path.join(fx.dir, "shared-agents"),
+          path.join(fx.work, ".agents"),
+        );
+        install(".agents/skills");
+      },
+    ],
+    [
+      "a link into the project",
+      (fx, install) => {
+        write(fx.work, "tools/committed.md", "1\n");
+        git(fx.work, "add", "tools");
+        git(fx.work, "commit", "-q", "-m", "tools");
+        install("tools");
+        fs.mkdirSync(path.join(fx.work, ".agents"));
+        fs.symlinkSync("../tools", path.join(fx.work, ".agents/skills"));
+      },
+    ],
+  ])
+    once(
+      `[${sh}] the guard leaves the installed skills when they are ${what} (T395-CR3-1)`,
+      () => {
+        const fx = stepFourFixture();
+        const at = (p) => path.join(fx.work, p);
+        const script = "develop-task/references/step4-hold.js";
+        const install = (dir) =>
+          write(
+            fx.work,
+            `${dir}/${script}`,
+            fs.readFileSync(
+              path.join(ROOT, "shared/resources/step4-hold.js"),
+              "utf8",
+            ),
+          );
+        const block = (name) =>
+          bind(blockBy(md, name), {
+            "{develop-story|develop-task|develop-bug}": "develop-task",
+            ...PLACEHOLDERS,
+          });
+        try {
+          setup(fx, install);
+          // What the setup committed is on the base too, so it is not in this branch's scope.
+          git(fx.work, "update-ref", "refs/heads/develop", "HEAD");
+          const linked = fs.lstatSync(at(".agents")).isSymbolicLink();
+          const strays = ["stray.txt", ".agents-x"];
+          // git lists nothing behind a link.
+          if (!linked) strays.push(".agents/plans/p.md");
+          // Another skill: the blocks after the guard call more than this one's scripts.
+          const stays = [`.agents/skills/${script}`];
+          if (what !== "a link into the project")
+            stays.push(".agents/skills/create-pr/SKILL.md");
+          assert.equal(run(sh, derivation(), { cwd: fx.work }).status, 0);
+          for (const f of [...strays, ...stays.slice(1)])
+            write(fx.work, f, "1\n");
+          const g = run(sh, block("step4-hold.js hold"), { cwd: fx.work });
+          assert.equal(g.status, 0, g.stdout + g.stderr);
+          for (const f of stays) assert.ok(fs.existsSync(at(f)), f);
+          for (const f of strays) assert.equal(fs.existsSync(at(f)), false, f);
+          const r = run(sh, block("step4-hold.js restore"), { cwd: fx.work });
+          assert.equal(r.status, 0, r.stdout + r.stderr);
+          for (const f of strays) assert.ok(fs.existsSync(at(f)), f);
+        } finally {
+          cleanup(fx.dir);
+        }
+      },
+    );
+
+  once(
+    `[${sh}] what stands beside an untracked work item is held, and the work item stays (T395-CR3-2)`,
+    () => {
+      const fx = fixtureRepo();
+      const at = (p) => path.join(fx.work, p);
+      const others = (...args) =>
+        git(fx.work, "ls-files", "--others", ...args)
+          .split("\n")
+          .filter((p) => p && !p.startsWith(".claude/"))
+          .sort();
+      try {
+        write(fx.work, ".git/info/exclude", ".claude/\n*.log\n");
+        const item = [`${WORK_ITEM}/sub/b.js`, `${WORK_ITEM}/task.md`];
+        // A sibling whose name starts with the work item's is not in it.
+        const beside = [
+          "docs/stray.md",
+          `${WORK_ITEM}-2/c.js`,
+          "docs/tasks/other/deep/d.js",
+          "docs/tasks/other/e.js",
+        ];
+        for (const f of [...item, ...beside]) write(fx.work, f, `${f}\n`);
+        write(fx.work, "docs/kept.log", "ignored\n");
+        const all = others();
+        assert.equal(run(sh, derivation(), { cwd: fx.work }).status, 0);
+        const g = runGuard(sh, fx.work);
+        assert.equal(g.status, 0, g.stdout);
+        assert.deepEqual(others("--exclude-standard"), item);
+        assert.ok(fs.existsSync(at("docs/kept.log")), "an ignored file moved");
+        // Each directory is held whole, so what is empty or ignored in it goes along.
+        assert.deepEqual(
+          fs
+            .readFileSync(at(".claude/state/step4-held-paths.txt"), "utf8")
+            .trim()
+            .split("\n")
+            .slice(1)
+            .sort(),
+          ["docs/stray.md", "docs/tasks/other/", `${WORK_ITEM}-2/`].sort(),
+        );
+        assert.equal(run(sh, restore(), { cwd: fx.work }).status, 0);
+        assert.deepEqual(others(), all);
+      } finally {
+        cleanup(fx.dir);
+      }
+    },
+  );
+
+  once(
+    `[${sh}] a hold directory that has gone stops both blocks, unless every file is back (T395-CR3-3)`,
+    () => {
+      const fx = stepFourFixture();
+      const at = (p) => path.join(fx.work, p);
+      const record = at(".claude/state/step4-hold-dir.txt");
+      try {
+        assert.equal(run(sh, derivation(), { cwd: fx.work }).status, 0);
+        for (const f of ["a.txt", "dir/b.txt"]) write(fx.work, f, "1\n");
+        assert.equal(runGuard(sh, fx.work).status, 0);
+        const dir = fs.readFileSync(record, "utf8").trim();
+        fs.renameSync(dir, path.join(fx.dir, "elsewhere"));
+        write(fx.work, "a.txt", "1\n");
+        for (const script of [restore(), guard()]) {
+          const r = run(sh, script, { cwd: fx.work });
+          assert.equal(r.status, 1, r.stdout);
+          assert.match(r.stdout, /HALT: .* has gone, and it held files/);
+          assert.match(r.stdout, /\n {2}- dir\n$/);
+          assert.equal(fs.readFileSync(record, "utf8").trim(), dir);
+          assert.ok(fs.existsSync(at("a.txt")));
+        }
+        // A Restore cut off after it removed the directory: every file is in the tree.
+        write(fx.work, "dir/b.txt", "1\n");
+        assert.equal(run(sh, restore(), { cwd: fx.work }).status, 0);
+        assert.equal(fs.existsSync(record), false);
+
+        // An earlier work item's list names its lost files, so the guard must not replace it.
+        const held = at(".claude/state/step4-held-paths.txt");
+        fs.writeFileSync(record, `${dir}\n`);
+        fs.writeFileSync(held, "docs/tasks/task.8.x\nlost.txt\n");
+        const g = runGuard(sh, fx.work);
+        assert.equal(g.status, 1, g.stdout);
+        assert.match(g.stdout, /\n {2}- lost\.txt\n$/);
+        assert.match(fs.readFileSync(held, "utf8"), /lost\.txt/);
+
+        // With no list of what was held, nobody can say that it is all back.
+        fs.rmSync(held);
+        const r = run(sh, restore(), { cwd: fx.work });
+        assert.equal(r.status, 1, r.stdout);
+        assert.match(r.stdout, /unknown: .*step4-held-paths\.txt is missing/);
+      } finally {
+        cleanup(fx.dir);
+      }
+    },
+  );
+
+  once(
+    `[${sh}] a file whose record cannot be written is not moved (T395-CR3-4)`,
+    { skip: asRoot },
+    () => {
+      const fx = stepFourFixture();
+      const held = path.join(fx.work, ".claude/state/step4-held-paths.txt");
+      try {
+        assert.equal(run(sh, derivation(), { cwd: fx.work }).status, 0);
+        assert.equal(runGuard(sh, fx.work).status, 0);
+        write(fx.work, "stray.txt", "1\n");
+        fs.chmodSync(held, 0o444);
+        const g = runGuard(sh, fx.work);
+        assert.equal(g.status, 1, g.stdout);
+        assert.match(g.stdout, /HALT: stray\.txt could not be held .*EACCES/);
+        assert.ok(fs.existsSync(path.join(fx.work, "stray.txt")));
+        fs.chmodSync(held, 0o644);
+        assert.equal(runGuard(sh, fx.work).status, 0);
+        assert.equal(
+          fs.readFileSync(held, "utf8"),
+          `${WORK_ITEM}\nstray.txt\n`,
+        );
+      } finally {
+        cleanup(fx.dir);
+      }
+    },
+  );
+
   // A linked worktree: the repository's own git directory holds the files, so removing the worktree
   // cannot delete them; on another filesystem they stay with the worktree, where a move is a rename.
   for (const [what, parent, at] of [

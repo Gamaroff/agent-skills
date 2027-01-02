@@ -535,7 +535,8 @@ With either command configured, an untracked file stops the step before a comman
 (`untracked-files`): a test that reads it would pass here and fail in CI. Commit it, add it to
 `.gitignore`, or move it out of the checkout; the pipelines commit their own and hold the rest aside
 until the PR is open. Ignored files, `.claude/` and the work item's records do not count. So a command
-whose output is not ignored is named on the next run.
+whose output is not ignored is named on the next run. Installed skills are never held aside, because the
+pipeline runs from them: commit `.agents/skills/` or ignore it, or the run stops here.
 
 A command in quotes that holds an escape (`"echo \"a b\""`) is refused: use the other quote style.
 

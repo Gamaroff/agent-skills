@@ -324,28 +324,29 @@ directory.
 
 ## QA Testing Results
 
-**QA Status**: CONCERNS
+**QA Status**: FAIL
 **QA Engineer**: QA Engineer
 **Testing Date**: 2027-01-02
 **Quality Score**: 70/100
-**Gate Decision**: CONCERNS
+**Gate Decision**: FAIL
 
 ### QA Report
 
-- **Full Report**: [task.395.qa.2.readiness-checks-what-the-pr-will-hold.md](./task.395.qa.2.readiness-checks-what-the-pr-will-hold.md)
-- **Gate File**: [task.395.gate.2.readiness-checks-what-the-pr-will-hold.yml](./task.395.gate.2.readiness-checks-what-the-pr-will-hold.yml)
+- **Full Report**: [task.395.qa.3.readiness-checks-what-the-pr-will-hold.md](./task.395.qa.3.readiness-checks-what-the-pr-will-hold.md)
+- **Gate File**: [task.395.gate.3.readiness-checks-what-the-pr-will-hold.yml](./task.395.gate.3.readiness-checks-what-the-pr-will-hold.yml)
 
 ### Test Coverage Summary
 
-- **Tests Executed**: 10495 (10492 passed, 3 skipped)
-- **Phases Verified**: 2/4
-- **Critical Issues**: 0
+- **Tests Executed**: 10496 (10493 passed, 3 skipped)
+- **Phases Verified**: 3/4
+- **Critical Issues**: 1
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
 
-The five findings of cycle 1 are fixed. Three new medium findings: a failed `git status` reads as a clean
-tree, a linked `.claude` stops the run, and Restore cannot finish after a partial hold. Four are low.
+The seven findings of cycle 2 are fixed. Four new ones, all in `step4-hold.js`: the guard can hold the
+installed skills, so Restore cannot run (high); files beside an untracked work item stay in the tree (medium);
+two are low.
 
 ## Change Log
 
@@ -359,6 +360,8 @@ tree, a linked `.claude` stops the run, and Restore cannot finish after a partia
 | 2027-01-02 |         | QA findings fixed — all 5 of cycle 1, 1 iteration | qa-fix |
 | 2027-01-02 |         | QA gate CONCERNS (70/100) — 7 findings | qa-task |
 | 2027-01-02 |         | QA findings fixed — all 7 of cycle 2, 1 iteration | qa-fix |
+| 2027-01-02 |         | QA gate FAIL (70/100) — 4 findings; status → in-progress | qa-task |
+| 2027-01-02 |         | QA findings fixed — all 4 of cycle 3, 1 iteration; status → ready-for-review | qa-fix |
 
 ---
 
@@ -399,6 +402,12 @@ directory, on the tree's own filesystem, so a move is one rename and cannot stop
 keep their mode, and a name with a newline stops the guard before it moves anything. In `pr-readiness.sh` a
 failed `git status` or `git diff` stops the run, a linked `.claude` does not, and a name that is not UTF-8 is
 listed.
+
+**QA cycle 3 fixes.** All in `step4-hold.js`. It never holds the installed skills, which every later block runs
+from. An untracked directory that contains the work item or the skills stays, and what is beside them in it is
+held. A hold directory that has gone stops both blocks, unless every file is back. A file is recorded before it
+is moved. The readiness step still names an installed skill that is not committed or ignored, as criterion 3
+says.
 
 **Testing.** Each behaviour above has a test that runs the shipped script or block. The tests that run a
 Step 4 block run in bash and zsh; those of the script alone run once.

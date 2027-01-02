@@ -77,7 +77,7 @@ Log the final `SCOPE_PATHS` array in the Decisions Log before proceeding. `.clau
 
 ## Pre-flight Guard
 
-With the scope set determined, move every untracked path that falls outside every scope dir to a hold directory, so that the PR cannot pick it up. **Restore Held Files** puts each one back:
+With the scope set determined, move every untracked path that falls outside every scope dir to a hold directory, so that the PR cannot pick it up. `.claude` and the installed skills stay where they are. **Restore Held Files** puts each one back:
 
 ```bash
 command node .agents/skills/{develop-story|develop-task|develop-bug}/references/step4-hold.js hold --item "{work-item-dir}" || exit 1
@@ -216,7 +216,7 @@ cat .claude/state/pr-readiness.json
 | `ready` | Go on to `/create-pr` |
 | `prepare-changed-files` | Commit the listed `paths` with `/commit-changes --scope <path> …`, then run the block again. A second `prepare-changed-files` in a row is a HALT: the command does not settle |
 | `dirty-tree` | Commit the listed `paths` if they are this run's work, then run the block again; otherwise HALT. With no `paths`, git itself failed: HALT with `detail` |
-| `untracked-files` | A command is configured and `paths` are in no commit, so it could pass here and fail in CI. Commit the ones that are this run's work with `/commit-changes --scope <path> …`, hold the rest with the [Pre-flight Guard](#pre-flight-guard), then run the block again. A second `untracked-files` in a row is a HALT naming the `paths`: the guard leaves a file inside the Step 4 scope where it is. With no `paths`, the listing itself failed: HALT with `detail`. Under `openPr: late` no review has read such a commit, so the next run answers `unreviewed-commits`. Run **Restore Held Files** on every way out: once the PR is open, before going back to the review, and before a HALT |
+| `untracked-files` | A command is configured and `paths` are in no commit, so it could pass here and fail in CI. Commit the ones that are this run's work with `/commit-changes --scope <path> …`, hold the rest with the [Pre-flight Guard](#pre-flight-guard), then run the block again. A second `untracked-files` in a row is a HALT naming the `paths`: the guard leaves a file inside the Step 4 scope, or under `.agents/skills`, where it is. Installed skills have to be committed or added to `.gitignore` first. With no `paths`, the listing itself failed: HALT with `detail`. Under `openPr: late` no review has read such a commit, so the next run answers `unreviewed-commits`. Run **Restore Held Files** on every way out: once the PR is open, before going back to the review, and before a HALT |
 | `unreviewed-commits` | `openPr: late` only: `paths` differ from what the review cleared. Not a HALT: go back to the review, as the loop's **After the loop** step 3 sets out |
 | `no-passing-review` | `openPr: late` only: no passing review names the commit it judged. HALT with `detail` |
 | `base-conflict` | HALT. The merge was aborted and the tree is as it was; name the conflicting `paths` |
