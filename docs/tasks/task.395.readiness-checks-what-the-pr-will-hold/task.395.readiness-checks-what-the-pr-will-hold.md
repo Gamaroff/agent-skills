@@ -365,6 +365,7 @@ restored and deleted earlier is named as lost (low). They are open, and the gate
 | 2027-01-02 |         | QA gate CONCERNS (50/100) — 9 findings | qa-task |
 | 2027-01-02 |         | QA findings fixed — all 9 of cycle 4, 1 iteration | qa-fix |
 | 2027-01-02 |         | QA gate CONCERNS (80/100) — 3 findings | qa-task |
+| 2027-01-02 |         | QA findings fixed — all 3 of cycle 5, 1 iteration | qa-fix |
 
 ---
 
@@ -419,6 +420,12 @@ tree stops the guard. Around it: `--hold-state` reports files lost with their ho
 on the lock before Restore can stop the run, Step 8 skips a held file that is now ignored, and a reviewed name
 that is not UTF-8 is recorded as its bytes. The one change with no test is an instruction: log a second guard run
 only when readiness will not run again.
+
+**QA cycle 5 fixes.** Before it moves anything, `step4-hold.js` follows each path to the installed skills and the
+pipeline's state one link at a time, links inside a skill included. When an untracked path it is about to hold is
+on the way, it stops and names it. The record of a hold says where its own files start in the list, so Restore and
+`--hold-state` no longer ask for files of an earlier hold. The resume contract has one row for a PR that is open
+while the steps after it are not finished. That row has no test: it is an instruction.
 
 **Testing.** Each behaviour above has a test that runs the shipped script or block. The tests that run a
 Step 4 block run in bash and zsh; those of the script alone run once.

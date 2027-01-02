@@ -31,10 +31,12 @@ All notable changes to this project will be documented in this file. Format foll
   files of an earlier work item have to be restored before another one can hold its own.
 - **Step 4 keeps skills that are linked into the project (task 395).** When `.agents/skills`, or one skill
   in it, is a link to an untracked directory of the project, that directory was moved away and the next
-  command was not there to run.
+  command was not there to run. When a skill is reached through a further untracked link or directory,
+  the run now stops before it moves anything and names it: commit it or add it to `.gitignore`.
 - **A file you add to `.gitignore` after Step 4 held it no longer fails Step 8 (task 395).**
 - **A run that stops while it puts files back knows its PR (task 395).** The PR's address is saved before
-  the files go back, so a resumed run does not look for a PR it has already opened.
+  the files go back, so a resumed run does not look for a PR it has already opened. Under
+  `pipeline.openPr: late` the resumed run puts the files back and then does the steps after the PR.
 - **`pr-readiness.sh` reads any file name (task 395).** It compared and printed the quoted form git shows
   for a name with a quote, a backslash or a tab, so a record with such a name was refused. A name that is
   not UTF-8 was left out of `overlap` and `paths`, and reviewed content under such a name was sent back

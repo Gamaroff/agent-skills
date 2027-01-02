@@ -536,7 +536,9 @@ With either command configured, an untracked file stops the step before a comman
 `.gitignore`, or move it out of the checkout; the pipelines commit their own and hold the rest aside
 until the PR is open. Ignored files, `.claude/` and the work item's records do not count. So a command
 whose output is not ignored is named on the next run. Installed skills are never held aside, because the
-pipeline runs from them: commit `.agents/skills/` or ignore it, or the run stops here.
+pipeline runs from them: commit `.agents/skills/` or ignore it, or the run stops here. Step 4 also
+stops, and moves nothing, when a skill is reached through another untracked link or directory of the
+project: commit that one or ignore it too.
 
 A command in quotes that holds an escape (`"echo \"a b\""`) is refused: use the other quote style.
 

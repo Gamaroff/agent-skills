@@ -4,7 +4,7 @@
 **Bug ID**: TASK-395-BUG-13
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: New
+**Status**: Ready for QA
 **Found By**: QA Engineer
 **Date Found**: 2027-01-02
 
@@ -41,8 +41,34 @@ resume does was read from the contract; no resume was run.
 Add a row for a PR that is on the lock while its later steps are not done: go on at Restore Held Files, then the
 Post-PR Steps.
 
+## Developer Fix Cycle
+
+### Iteration 1
+
+#### Investigation (New → In Progress)
+
+**Date**: 2027-01-02
+
+**Root cause**: the table told an unfinished PR step from a finished one by an empty `pr_url`. Since bug 10 that
+field is filled first. The old row also left out Restore Held Files.
+
+#### Fix Implementation (In Progress → Ready for QA)
+
+**Date**: 2027-01-02
+
+One row replaces "PR open, `pr_url` not yet written". It matches a passed review, a PR for the branch and a lock
+still at step 5, whether or not `pr_url` is set. The run goes on at Restore Held Files, then the Post-PR Steps.
+The resume detector's row for `openPr: late` no longer asks for an empty `pr_url`.
+
+**Files modified**: `shared/resources/develop-pipeline-resume-contract.md`,
+`shared/resources/pipeline-resume-detector-prompt.md`, `CHANGELOG.md`, and the bundled copies.
+
+**Testing**: none. Both files are instructions, and no resume was run.
+
 ## Status History
 
 | Date | Status | Changed By | Notes |
 | --- | --- | --- | --- |
 | 2027-01-02 | New | qa-task | Found by the diff review in QA cycle 5; QA reproduced the lock state |
+| 2027-01-02 | In Progress | qa-fix | Root cause found |
+| 2027-01-02 | Ready for QA | qa-fix | The table has a row for this state |

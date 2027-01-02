@@ -49,6 +49,10 @@ const HOLD_SCRIPT = {
 const guard = () => bind(blockBy(md, "step4-hold.js hold"), HOLD_SCRIPT);
 const restore = () => bind(blockBy(md, "step4-hold.js restore"), HOLD_SCRIPT);
 const runGuard = (sh, cwd) => run(sh, guard(), { cwd });
+// The hold directory is the record's first line.
+const HOLD_RECORD = ".claude/state/step4-hold-dir.txt";
+const holdOf = (work) =>
+  fs.readFileSync(path.join(work, HOLD_RECORD), "utf8").split("\n")[0];
 // A mode stops root from nothing, so a case that needs one to refuse cannot run as root.
 const asRoot = process.getuid?.() === 0;
 
@@ -247,7 +251,7 @@ for (const sh of SHELLS) {
           write(fx.work, "my  note é.txt", "spaced\n");
         }
         assert.equal(runGuard(sh, fx.work).status, 0);
-        dirs.push(fs.readFileSync(hold, "utf8").trim());
+        dirs.push(holdOf(fx.work));
         assert.equal(
           git(fx.work, "ls-files", "--others", "--exclude-standard"),
           "",
@@ -281,10 +285,7 @@ for (const sh of SHELLS) {
       () => {
         const fx = stepFourFixture();
         const at = (p) => path.join(fx.work, p);
-        const hold = () =>
-          fs
-            .readFileSync(at(".claude/state/step4-hold-dir.txt"), "utf8")
-            .trim();
+        const hold = () => holdOf(fx.work);
         try {
           assert.equal(run(sh, derivation(), { cwd: fx.work }).status, 0);
           write(fx.work, held, "first\n");
@@ -354,12 +355,7 @@ for (const sh of SHELLS) {
         assert.equal(run(sh, derivation(), { cwd: fx.work }).status, 0);
         fs.symlinkSync("gone-1", link);
         assert.equal(runGuard(sh, fx.work).status, 0);
-        const hold = fs
-          .readFileSync(
-            path.join(fx.work, ".claude/state/step4-hold-dir.txt"),
-            "utf8",
-          )
-          .trim();
+        const hold = holdOf(fx.work);
         fs.symlinkSync("gone-2", link);
         assert.equal(runGuard(sh, fx.work).status, 1);
         assert.equal(run(sh, restore(), { cwd: fx.work }).status, 1);
@@ -403,9 +399,7 @@ for (const sh of SHELLS) {
           put(held, "n");
           const before = look(at("n"));
           assert.equal(runGuard(sh, fx.work).status, 0);
-          const hold = fs
-            .readFileSync(at(".claude/state/step4-hold-dir.txt"), "utf8")
-            .trim();
+          const hold = holdOf(fx.work);
           put(back, "n");
           const now = look(at("n"));
           const r = run(sh, restore(), { cwd: fx.work });
@@ -504,9 +498,7 @@ for (const sh of SHELLS) {
         assert.equal(run(sh, derivation(), { cwd: fx.work }).status, 0);
         write(fx.work, "a.txt", "1\n");
         assert.equal(runGuard(sh, fx.work).status, 0);
-        const dir = fs
-          .readFileSync(at(".claude/state/step4-hold-dir.txt"), "utf8")
-          .trim();
+        const dir = holdOf(fx.work);
         fs.chmodSync(dir, 0o555);
         write(fx.work, "b.txt", "1\n");
         const g = runGuard(sh, fx.work);
@@ -683,7 +675,7 @@ for (const sh of SHELLS) {
         const g = runGuard(sh, fx.work);
         assert.equal(g.status, 1, g.stdout);
         assert.match(g.stdout, /HALT: ro\/ could not be held in .*EACCES/);
-        const dir = fs.readFileSync(hold, "utf8").trim();
+        const dir = holdOf(fx.work);
         assert.deepEqual(fs.readdirSync(dir), ["a.txt"]);
         assert.equal(
           fs.statSync(dir).dev,
@@ -985,6 +977,202 @@ for (const sh of SHELLS) {
       },
     );
 
+  // The guard moves nothing when a later block would lose its way to a skill or to the state.
+  const link = (fx, to, name) => {
+    const at = Buffer.from(`${fx.work}/${name}`, "latin1");
+    fs.mkdirSync(path.dirname(path.join(fx.work, name)), { recursive: true });
+    fs.symlinkSync(Buffer.from(to, "latin1"), at);
+  };
+  for (const [what, cut, setup] of [
+    [
+      "the skills, behind two links",
+      "a",
+      (fx) => {
+        write(fx.work, "b/develop-task/SKILL.md", "1\n");
+        link(fx, "b", "a");
+        link(fx, "../a", ".agents/skills");
+      },
+    ],
+    [
+      "the skills, behind a held link that comes after two ignored ones",
+      "a",
+      (fx) => {
+        fs.appendFileSync(path.join(fx.work, ".git/info/exclude"), "hop*\n");
+        write(fx.work, "b/develop-task/SKILL.md", "1\n");
+        link(fx, "b", "a");
+        link(fx, "a", "hop2");
+        link(fx, "hop2", "hop1");
+        link(fx, "../hop1", ".agents/skills");
+      },
+    ],
+    [
+      "the skills, behind a name that is not UTF-8",
+      "\ufffd",
+      (fx) => {
+        write(fx.work, "b/develop-task/SKILL.md", "1\n");
+        link(fx, "b", "\xe9");
+        link(fx, "../\xe9", ".agents/skills");
+      },
+    ],
+    [
+      "one skill, behind a linked directory",
+      "tools",
+      (fx) => {
+        write(fx.work, "vendor/create-pr/SKILL.md", "1\n");
+        link(fx, `${fs.realpathSync(fx.work)}/vendor`, "tools");
+        link(fx, "../../tools/create-pr", ".agents/skills/create-pr");
+      },
+    ],
+    [
+      "a directory inside one skill",
+      "common",
+      (fx) => {
+        write(fx.work, "common/refs/x.md", "1\n");
+        write(fx.work, ".agents/skills/one/deep/SKILL.md", "1\n");
+        link(fx, "../../../../common/refs", ".agents/skills/one/deep/refs");
+      },
+    ],
+    [
+      "a directory inside a skill that is a link out of the project",
+      "common",
+      (fx) => {
+        write(fx.work, "common/x.md", "1\n");
+        write(fx.dir, "elsewhere/one/SKILL.md", "1\n");
+        fs.symlinkSync(
+          path.join(fs.realpathSync(fx.work), "common"),
+          path.join(fx.dir, "elsewhere/one/refs"),
+        );
+        link(fx, "../../../elsewhere/one", ".agents/skills/one");
+      },
+    ],
+    [
+      "the skills the agent loads",
+      "mine",
+      (fx) => {
+        write(fx.work, "mine/one/SKILL.md", "1\n");
+        link(fx, "../mine", ".claude/skills");
+      },
+    ],
+    [
+      "the pipeline's state",
+      "a",
+      (fx) => {
+        fs.renameSync(
+          path.join(fx.work, ".claude/state"),
+          path.join(fx.work, "state"),
+        );
+        link(fx, "state", "a");
+        link(fx, "../a", ".claude/state");
+      },
+    ],
+  ])
+    once(
+      `[${sh}] the guard stops before it cuts off ${what} (T395-CR5-1)`,
+      () => {
+        const fx = stepFourFixture();
+        const tree = () =>
+          git(fx.work, "ls-files", "--others", "-z")
+            .split("\0")
+            .filter((p) => !p.includes("step4-held-paths"));
+        try {
+          assert.equal(run(sh, derivation(), { cwd: fx.work }).status, 0);
+          setup(fx);
+          write(fx.work, "stray.txt", "1\n");
+          const before = tree();
+          const g = runGuard(sh, fx.work);
+          assert.equal(g.status, 1, g.stdout);
+          assert.ok(
+            g.stdout.includes(` leads through ${cut}, which is in no commit`),
+            g.stdout,
+          );
+          assert.deepEqual(tree(), before);
+          assert.equal(
+            fs.existsSync(path.join(fx.work, HOLD_RECORD)),
+            false,
+            "a hold was started",
+          );
+        } finally {
+          cleanup(fx.dir);
+        }
+      },
+    );
+
+  once(
+    `[${sh}] a link in the skills that no held path is on does not stop the guard (T395-CR5-1)`,
+    () => {
+      const fx = stepFourFixture();
+      const skill = ".agents/skills/one";
+      try {
+        fs.appendFileSync(path.join(fx.work, ".git/info/exclude"), "hidden\n");
+        write(fx.work, `${skill}/SKILL.md`, "1\n");
+        write(fx.work, "b/two/SKILL.md", "1\n");
+        link(fx, "b", "hidden"); // ignored, so it is not held
+        link(fx, "../../hidden/two", ".agents/skills/two");
+        link(fx, "SKILL.md", `${skill}/same.md`);
+        link(fx, "../../../src/b.js", `${skill}/committed.js`);
+        link(fx, "../../..", `${skill}/project`);
+        link(fx, "round", `${skill}/round`);
+        link(fx, "gone/away", `${skill}/gone`);
+        link(fx, "../../../stray.txt/x", `${skill}/through-a-file`);
+        link(fx, "/", `${skill}/root`);
+        assert.equal(run(sh, derivation(), { cwd: fx.work }).status, 0);
+        write(fx.work, "src2/c.txt", "1\n");
+        const g = runGuard(sh, fx.work);
+        assert.equal(g.status, 0, g.stdout);
+        assert.equal(fs.existsSync(path.join(fx.work, "src2")), false);
+        assert.ok(
+          fs.existsSync(path.join(fx.work, ".agents/skills/two/SKILL.md")),
+        );
+        assert.equal(run(sh, restore(), { cwd: fx.work }).status, 0);
+        assert.ok(fs.existsSync(path.join(fx.work, "src2/c.txt")));
+      } finally {
+        cleanup(fx.dir);
+      }
+    },
+  );
+
+  once(
+    `[${sh}] a hold directory that has gone asks for the files of its own hold only (T395-CR5-3)`,
+    () => {
+      const fx = stepFourFixture();
+      const at = (p) => path.join(fx.work, p);
+      const lock = path.join(ROOT, "shared/resources/advance-pipeline-lock.sh");
+      const state = () =>
+        run(sh, `bash "${lock}" --hold-state`, { cwd: fx.work }).stdout;
+      try {
+        assert.equal(run(sh, derivation(), { cwd: fx.work }).status, 0);
+        for (const f of ["old-1.txt", "old-2.txt"]) write(fx.work, f, "1\n");
+        assert.equal(runGuard(sh, fx.work).status, 0);
+        assert.equal(run(sh, restore(), { cwd: fx.work }).status, 0);
+        for (const f of ["old-1.txt", "old-2.txt"]) fs.rmSync(at(f));
+        // A second hold in the same directory belongs to the same hold.
+        for (const f of ["new-1.txt", "new-2.txt"]) {
+          write(fx.work, f, "1\n");
+          assert.equal(runGuard(sh, fx.work).status, 0);
+        }
+        fs.rmSync(holdOf(fx.work), { recursive: true });
+        for (const [back, lost] of [
+          [null, "new-1.txt"],
+          ["new-1.txt", "new-2.txt"],
+        ]) {
+          if (back) write(fx.work, back, "1\n");
+          const r = run(sh, restore(), { cwd: fx.work });
+          assert.equal(r.status, 1, r.stdout);
+          assert.match(r.stdout, new RegExp(`- ${lost}`));
+          assert.doesNotMatch(r.stdout, /- old-/);
+          assert.match(state(), new RegExp(`^pending: .* ${lost} is not in`));
+        }
+        write(fx.work, "new-2.txt", "1\n");
+        assert.equal(state(), "clear\n");
+        const r = run(sh, restore(), { cwd: fx.work });
+        assert.equal(r.status, 0, r.stdout);
+        assert.equal(fs.existsSync(at(HOLD_RECORD)), false);
+      } finally {
+        cleanup(fx.dir);
+      }
+    },
+  );
+
   once(
     `[${sh}] what stands beside an untracked work item is held, and the work item stays (T395-CR3-2)`,
     () => {
@@ -1041,7 +1229,7 @@ for (const sh of SHELLS) {
         assert.equal(run(sh, derivation(), { cwd: fx.work }).status, 0);
         for (const f of ["a.txt", "dir/b.txt"]) write(fx.work, f, "1\n");
         assert.equal(runGuard(sh, fx.work).status, 0);
-        const dir = fs.readFileSync(record, "utf8").trim();
+        const dir = holdOf(fx.work);
         fs.renameSync(dir, path.join(fx.dir, "elsewhere"));
         write(fx.work, "a.txt", "1\n");
         for (const script of [restore(), guard()]) {
@@ -1049,7 +1237,7 @@ for (const sh of SHELLS) {
           assert.equal(r.status, 1, r.stdout);
           assert.match(r.stdout, /HALT: .* has gone, and it held files/);
           assert.match(r.stdout, /\n {2}- dir\n$/);
-          assert.equal(fs.readFileSync(record, "utf8").trim(), dir);
+          assert.equal(holdOf(fx.work), dir);
           assert.ok(fs.existsSync(at("a.txt")));
         }
         // A Restore cut off after it removed the directory: every file is in the tree.
@@ -1129,10 +1317,7 @@ for (const sh of SHELLS) {
           const g = runGuard(sh, wt);
           assert.equal(g.status, 0, g.stdout);
           assert.equal(fs.existsSync(path.join(wt, "stray")), false);
-          const hold = fs
-            .readFileSync(path.join(wt, ".claude/state/step4-hold-dir.txt"))
-            .toString()
-            .trim();
+          const hold = holdOf(wt);
           assert.equal(
             fs.realpathSync(path.dirname(hold)),
             fs.realpathSync(at(fx, wt)),
@@ -1180,8 +1365,7 @@ for (const sh of SHELLS) {
         assert.equal(run(sh, derivation(), { cwd: fx.work }).status, 0);
         write(fx.work, "stray/a.txt", "held\n");
         assert.equal(runGuard(sh, fx.work).status, 0);
-        const record = path.join(fx.work, ".claude/state/step4-hold-dir.txt");
-        const hold = fs.readFileSync(record, "utf8").trim();
+        const hold = holdOf(fx.work);
         write(fx.work, "stray", "a file where the held directory was\n");
         const r = run(sh, restore(), { cwd: fx.work });
         assert.equal(r.status, 1, r.stdout);
@@ -1189,7 +1373,7 @@ for (const sh of SHELLS) {
           fs.readFileSync(path.join(hold, "stray/a.txt"), "utf8"),
           "held\n",
         );
-        assert.equal(fs.readFileSync(record, "utf8").trim(), hold);
+        assert.equal(holdOf(fx.work), hold);
       } finally {
         cleanup(fx.dir);
       }

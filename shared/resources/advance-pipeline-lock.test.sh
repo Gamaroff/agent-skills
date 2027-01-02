@@ -913,6 +913,22 @@ run_complete_records() {
     "pending: $D/gone has gone and "*) pass "[$SH] --hold-state reads pending for a gone hold directory with no list" ;;
     *) fail "[$SH] --hold-state for a gone hold directory with no list" "out=$STATE" ;;
   esac
+  # Line 2 says how many lines the list had before this hold; those paths are not asked for. Without a
+  # usable number every listed path is (T395-CR5-3).
+  printf '%s\n' "docs/tasks/task.9.demo" earlier.txt back.txt > "$D/step4-held-paths.txt"
+  : > "$D/back.txt"
+  local EARLIER
+  for EARLIER in 2 1 "" 2x; do
+    printf '%s\n' "$D/gone" "$EARLIER" > "$D/step4-hold-dir.txt"
+    WANT="pending: $D/gone has gone, and earlier.txt is not in the tree"
+    [ "$EARLIER" = 2 ] && WANT=clear
+    STATE=$(cd "$D" && PIPELINE_LOCK="$D/develop-pipeline.lock" "$SH" "$SCRIPT" --hold-state)
+    if [ "$STATE" = "$WANT" ]; then
+      pass "[$SH] --hold-state skips the paths of an earlier hold (line 2: '$EARLIER')"
+    else
+      fail "[$SH] --hold-state skips the paths of an earlier hold (line 2: '$EARLIER')" "want: $WANT got: $STATE"
+    fi
+  done
   rm -f "$D/step4-hold-dir.txt"
   PIPELINE_LOCK="$D/develop-pipeline.lock" "$SH" "$SCRIPT" --hold-state extra >/dev/null 2>&1; RC=$?
   if [ "$RC" -eq 1 ]; then

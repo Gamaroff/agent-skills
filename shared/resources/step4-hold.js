@@ -11,6 +11,7 @@
 // Some untracked paths stay: the scope, the pipeline's state in .claude, and the installed skills in
 // .agents/skills, which every later block runs from. So does what these lead to, when one is a link into
 // the project. A directory that contains one of them stays too, and what is beside it there is held.
+// When the skills or the state are reached through any other untracked path, `hold` stops and moves nothing.
 //
 // A move is one rename(2): it happens or it does not. `mv` and `cp` copy when the two sides are on
 // different filesystems, and a copy that stops half way left files in both places, which no later run
@@ -21,9 +22,9 @@
 // before it moves anything, and stops `hold` in the same way.
 //
 // Records, in .claude/state:
-//   step4-hold-dir.txt    the hold directory; present until `restore` has emptied it. A second `hold`
-//                         reuses it, for the same work item only. advance-pipeline-lock.sh reads it too
-//                         (`--hold-state`)
+//   step4-hold-dir.txt    the hold directory, then how many lines step4-held-paths.txt had before it was
+//                         made; present until `restore` has emptied it. A second `hold` reuses it, for
+//                         the same work item only. advance-pipeline-lock.sh reads it too (`--hold-state`)
 //   step4-held-paths.txt  the work item, then each held path on its own line; Step 8 checks each one
 //
 // A name is bytes, not text: it can hold a space, a quote or bytes that are not UTF-8. One that holds a
@@ -97,9 +98,11 @@ function holdDir() {
   if (s) return dir;
   // `restore` removes the directory last, so a run cut off there left every file in the tree.
   const held = readRecord(HELD_RECORD);
+  // What an earlier hold listed is not asked for: it was restored, and can have been deleted since.
+  const earlier = Number(show(record).split("\n")[1]) || 1;
   const lost = held
     ? lines(held)
-        .slice(1)
+        .slice(earlier)
         .map((n) => Buffer.from(n.replace(/\/$/, ""), "latin1"))
         .filter((n) => !stat(n))
         .map(show)
@@ -125,7 +128,8 @@ function makeHoldDir() {
     .find((d) => fs.statSync(d).dev === device);
   if (!at) halt("no directory on the work tree's filesystem can hold files");
   const dir = fs.mkdtempSync(path.join(at, HOLD_NAME));
-  fs.writeFileSync(HOLD_RECORD, `${dir}\n`);
+  const earlier = lines(readRecord(HELD_RECORD)).length;
+  fs.writeFileSync(HOLD_RECORD, `${dir}\n${earlier}\n`);
   return dir;
 }
 
@@ -215,6 +219,81 @@ function outside(scopes) {
 // git names a directory with a trailing slash.
 const bare = (n) => (n.at(-1) === 47 ? n.subarray(0, -1) : n);
 
+// Follows a path one name at a time, each link included, and gives every path it goes through. `end` is
+// where it leads, or null when it leads nowhere this process can go, which no later block can either.
+function follow(name) {
+  const through = [];
+  const rest = name.split("/");
+  let at = "/";
+  for (let links = 0; rest.length;) {
+    const part = rest.shift();
+    if (part === "..") at = path.dirname(at);
+    if (["", ".", ".."].includes(part)) continue;
+    const next = path.join(at, part);
+    const p = Buffer.from(next, "latin1");
+    try {
+      const isLink = fs.lstatSync(p).isSymbolicLink();
+      through.push(next);
+      if (!isLink) {
+        at = next;
+        continue;
+      }
+      if (++links > 40) return { through, end: null };
+      const to = fs.readlinkSync(p, "latin1");
+      if (to.startsWith("/")) at = "/";
+      rest.unshift(...to.split("/"));
+    } catch {
+      return { through, end: null };
+    }
+  }
+  return { through, end: at };
+}
+
+// Stops when holding `strays` would cut a path the later blocks use: the pipeline's state, or anything
+// in the installed skills. `kept` leaves where a skill leads, and not each link on the way there or a
+// link inside a skill. Which of those the run can do without is not for this step to guess.
+function needed(strays) {
+  const top = Buffer.from(process.cwd()).toString("latin1");
+  const held = new Set(
+    strays.map((n) => path.join(top, bare(n).toString("latin1"))),
+  );
+  const check = (name) => {
+    const { through, end } = follow(name);
+    const cut = through.find((p) => held.has(p));
+    if (cut) {
+      const say = (p) => show(Buffer.from(inTree(p) || p, "latin1"));
+      halt(
+        `${say(name)} leads through ${say(cut)}, which is in no commit. Holding it would put the installed skills or the pipeline's state out of reach. Nothing was moved. Commit ${say(cut)} or add it to .gitignore, then run this again`,
+      );
+    }
+    return end;
+  };
+  // A link inside a skill is checked, and what it leads to is not searched: it can be any directory.
+  const search = (dir, isList) => {
+    let entries = [];
+    try {
+      const options = { withFileTypes: true, encoding: "latin1" };
+      entries = fs.readdirSync(Buffer.from(dir, "latin1"), options);
+    } catch {
+      // Not a directory, or one that nobody in this run can read.
+    }
+    for (const entry of entries) {
+      const name = path.join(dir, entry.name);
+      if (entry.isDirectory()) search(name, false);
+      else if (entry.isSymbolicLink()) {
+        const end = check(name);
+        if (isList && end) search(end, false);
+      }
+    }
+  };
+  check(path.join(top, STATE));
+  // The blocks run from the first; the agent loads each skill from the second.
+  for (const skills of [".agents/skills", ".claude/skills"]) {
+    const end = check(path.join(top, skills));
+    if (end) search(end, true);
+  }
+}
+
 // The held path that stands where `n` would go: `n` itself, or a file or link held under the name of
 // one of its parents. Going through that link would put `n` outside the hold directory.
 function taken(dir, n) {
@@ -247,6 +326,7 @@ function hold(item) {
     fs.writeFileSync(HELD_RECORD, `${item}\n`);
   }
   if (strays.length === 0) return;
+  needed(strays);
 
   const newline = strays.find((n) => n.includes(10));
   if (newline)

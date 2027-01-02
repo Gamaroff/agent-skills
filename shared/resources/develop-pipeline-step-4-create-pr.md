@@ -76,7 +76,7 @@ Log the final `SCOPE_PATHS` array in the Decisions Log before proceeding. `.clau
 
 ## Pre-flight Guard
 
-With the scope set determined, move every untracked path that falls outside every scope dir to a hold directory, so that the PR cannot pick it up. `.claude` and the installed skills stay where they are, and so does a directory of the project that one of them links to. **Restore Held Files** puts each one back:
+With the scope set determined, move every untracked path that falls outside every scope dir to a hold directory, so that the PR cannot pick it up. `.claude` and the installed skills stay where they are, and so does a directory of the project that one of them links to. When a skill or the pipeline's state is reached through any other untracked path, the block stops and moves nothing. **Restore Held Files** puts each one back:
 
 ```bash
 command node .agents/skills/{develop-story|develop-task|develop-bug}/references/step4-hold.js hold --item "{work-item-dir}" || exit 1

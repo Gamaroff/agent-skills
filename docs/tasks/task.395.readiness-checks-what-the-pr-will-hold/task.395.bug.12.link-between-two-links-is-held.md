@@ -4,7 +4,7 @@
 **Bug ID**: TASK-395-BUG-12
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: New
+**Status**: Ready for QA
 **Found By**: QA Engineer
 **Date Found**: 2027-01-02
 
@@ -44,8 +44,37 @@ directory that `.claude/state/step4-hold-dir.txt` names.
 
 Follow each path one link at a time, and keep every link inside the project on the way.
 
+## Developer Fix Cycle
+
+### Iteration 1
+
+#### Investigation (New → In Progress)
+
+**Date**: 2027-01-02
+
+**Root cause**: the list of what stays names each path twice, as it is written and where it ends. What lies
+between the two was not looked at. The same gap exists for a link inside a skill, for `.claude/skills` and for
+`.claude/state`.
+
+#### Fix Implementation (In Progress → Ready for QA)
+
+**Date**: 2027-01-02
+
+The owner chose to stop rather than keep more paths, so this is not the recommendation above. Before it moves
+anything, `step4-hold.js` follows each of those paths one link at a time. When a path it is about to hold is on
+the way, it stops, names both, and says to commit that path or ignore it.
+
+**Files modified**: `shared/resources/step4-hold.js`, `shared/resources/develop-pipeline-step-4-create-pr.md`,
+`docs/reference/configuration.md`, `CHANGELOG.md`, and the bundled copies.
+
+**Testing**: in `shared/resources/tests/step-4-leak-check.test.mjs`, eight layouts stop the guard with the tree
+unchanged, both shapes above among them. One more test holds links that must not stop it: ignored, committed,
+circular, leading nowhere, and leading to the whole project.
+
 ## Status History
 
 | Date | Status | Changed By | Notes |
 | --- | --- | --- | --- |
 | 2027-01-02 | New | qa-task | Found by the diff review in QA cycle 5, reproduced by QA |
+| 2027-01-02 | In Progress | qa-fix | Root cause found |
+| 2027-01-02 | Ready for QA | qa-fix | The guard stops before it moves anything; tests pass |
