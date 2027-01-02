@@ -121,6 +121,7 @@ Close two gaps in the pipeline's readiness step: unreviewed code under the work 
 - The owner agreed to close both gaps, run one more QA cycle and then `/finalise` again. The same answer covers the merge, the roadmap tick and the bug report when everything is green.
 - Each of the six filter lines in `pr-readiness.sh` was removed in turn. `sed`, `sort`, `cut`, `awk` and `tr` turned no test red, so QA report 3's one row for all of them claimed too much. Two tests were added and all six are now held.
 - The names of the red tests for cycles 3 to 6 go into QA report 8.
+- QA re-entry after finalise DoD gaps: re-entered QA at step 5 / qa_phase 5a — qa_max_cycles=9 (base 7), gate_head=114de887e29dff5e175bbf84c463b9ad261f65cc. The owner agreed to one cycle, so the run stops and asks if gate 8 is not clean.
 
 ## Issues Log
 
@@ -334,6 +335,20 @@ Run after the owner granted 2 more cycles.
 - The PR review ran its conformance lens in one agent. Each of its six findings was checked against the code and is right. The classifier cleared all six as document fixes, and all six are made: PC-1 (the rollback plan said nothing stored changes), PC-2 (the guard's new stops), PC-3 (the Files Summary), PC-4 (deferred work), PC-5 (a second untested change) and PC-6 (the scope list). No criterion text changed.
 - While fixing PC-1, one more stored change was found and written into the rollback plan: how `reviewed_blobs` stores a name that is not plain ASCII.
 - GitHub board: ready-for-merge → stage-disabled.
+
+### QA Cycle 8 — 2027-01-02
+**Gate Result**: PASS (100/100), `task.395.gate.8.readiness-checks-what-the-pr-will-hold.yml`
+**Issues Found**: none; 1 low cleanup found by the diff review (CR-1, advisory)
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (not re-run — cycle 8)
+**PR Review**: pending — 5c not yet run
+**Loop exit**: n/a — this exit not taken
+**Action**: Proceeding to 5c (PR conformance review)
+
+- Both gaps of the first Definition of Done check are closed. QA report 8 names the red tests, and each pair of mutant and test was checked against the saved logs.
+- The fast gate on the LAN server exited 75 once (`host-busy`): another project's test run held the load at 24 to 33 on 8 cores. Nothing ran, so it is not a verdict. It was started again with a longer wait.
+- No shipped script changed since gate 7, so the gate did not wait for that run.
 
 ---
 

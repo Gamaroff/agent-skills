@@ -358,20 +358,20 @@ directory.
 
 ### QA Report
 
-- **Full Report**: [task.395.qa.7.readiness-checks-what-the-pr-will-hold.md](./task.395.qa.7.readiness-checks-what-the-pr-will-hold.md)
-- **Gate File**: [task.395.gate.7.readiness-checks-what-the-pr-will-hold.yml](./task.395.gate.7.readiness-checks-what-the-pr-will-hold.yml)
+- **Full Report**: [task.395.qa.8.readiness-checks-what-the-pr-will-hold.md](./task.395.qa.8.readiness-checks-what-the-pr-will-hold.md)
+- **Gate File**: [task.395.gate.8.readiness-checks-what-the-pr-will-hold.yml](./task.395.gate.8.readiness-checks-what-the-pr-will-hold.yml)
 
 ### Test Coverage Summary
 
-- **Tests Executed**: 10524 (10521 passed, 3 skipped)
+- **Tests Executed**: 66 in the one test file that changed; the full suite ran at gate 7 (10521 of 10524 passed, 3 skipped)
 - **Phases Verified**: 4/4
 - **Critical Issues**: 0
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
 
-The six findings of cycle 6 are fixed. The review of those fixes found one low problem: a resume row also matches a
-run that went back to the loop with its PR open.
+Both gaps of the first Definition of Done check are closed: each filter of the readiness script has a test for its
+locale, and QA report 8 names a red test for each mutant. No new bug was found.
 
 ## Deferred Work
 
@@ -383,6 +383,8 @@ run that went back to the loop with its PR open.
   owner agreed to file.
 - **T395-CR5-4** (LOW, there before this task): check 5 of Step 8 skips a restored link that leads nowhere, so it
   only warns when that link is not committed.
+- **CR-1 of QA cycle 8** (LOW, a cleanup): the locale test passes once each filter has one call in the C locale, so it
+  does not see a single call that goes round its wrapper.
 
 ## Definition of Done - Gaps Identified
 
@@ -394,16 +396,16 @@ with none reproduced. Criterion 8 is not met.
 ### Missing Criteria:
 
 1. **Success Criteria:**
-   - [ ] Criterion 8: QA reports 4 to 7 do not name the tests that each mutant turned red. The proofs were run and the
-     saved logs name them.
-   - [ ] Criterion 8: running `sed` in the C locale (`shared/resources/pr-readiness.sh:114`) has no test and no mutation
-     proof.
+   - [x] Criterion 8: QA reports 4 to 7 do not name the tests that each mutant turned red. The proofs were run and the
+     saved logs name them. Closed by QA report 8, which names them.
+   - [x] Criterion 8: running `sed` in the C locale (`shared/resources/pr-readiness.sh:114`) has no test and no mutation
+     proof. Closed by two tests in `pr-readiness.test.mjs`, proved in QA report 8.
 
 ### Next Steps:
 
-- [ ] Write the names of the red tests into a committed QA record
-- [ ] Add a test with a stand-in `sed` that logs `LC_ALL`, and prove it by reverting the change
-- [ ] Review the new test in one more QA cycle, then run `/finalise` again
+- [x] Write the names of the red tests into a committed QA record
+- [x] Add a test with a stand-in `sed` that logs `LC_ALL`, and prove it by reverting the change
+- [ ] Review the new test in one more QA cycle (done, cycle 8), then run `/finalise` again
 
 **Estimated Effort:** Small
 
@@ -433,6 +435,7 @@ with none reproduced. Criterion 8 is not met.
 | 2027-01-02 |         | QA findings fixed — all 6 of cycle 6, 1 iteration | qa-fix |
 | 2027-01-02 |         | QA gate PASS (100/100) — 1 low finding | qa-task |
 | 2027-01-02 |  | DoD incomplete — 2 gaps identified, both in criterion 8 | finalise |
+| 2027-01-02 |  | QA gate PASS (100/100) — 0 findings, 1 low cleanup | qa-task |
 
 ---
 <!-- change-log-end -->
@@ -510,7 +513,7 @@ locale for `sed`, a passing review was refused. And each filter the script runs 
 **Testing.** Each behaviour above has a test that runs the shipped script or block. The tests that run a
 Step 4 block run in bash and zsh; those of the script alone run once.
 
-**Deferred work**: three items, listed under [Deferred Work](#deferred-work).
+**Deferred work**: four items, listed under [Deferred Work](#deferred-work).
 
 ---
 
