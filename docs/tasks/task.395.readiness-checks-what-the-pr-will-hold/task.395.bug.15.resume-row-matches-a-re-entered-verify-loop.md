@@ -4,7 +4,7 @@
 **Bug ID**: TASK-395-BUG-15
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2027-01-02
 
@@ -73,3 +73,4 @@ counts only when the report holds more `### Verify Cycle` entries than `report_e
 | 2027-01-02 | New | qa-task | Found by the diff review in QA cycle 6; QA reproduced the state |
 | 2027-01-02 | In Progress | qa-fix | Root cause found |
 | 2027-01-02 | Ready for QA | qa-fix | One definition of a counted PASS; three rows use it |
+| 2027-01-02 | Closed | qa-task | Verified by task.395.qa.7.readiness-checks-what-the-pr-will-hold.md |

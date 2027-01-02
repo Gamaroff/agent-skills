@@ -324,29 +324,34 @@ directory.
 
 ## QA Testing Results
 
-**QA Status**: CONCERNS
+**QA Status**: PASS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2027-01-02
-**Quality Score**: 80/100
-**Gate Decision**: CONCERNS
+**Quality Score**: 100/100
+**Gate Decision**: PASS
 
 ### QA Report
 
-- **Full Report**: [task.395.qa.6.readiness-checks-what-the-pr-will-hold.md](./task.395.qa.6.readiness-checks-what-the-pr-will-hold.md)
-- **Gate File**: [task.395.gate.6.readiness-checks-what-the-pr-will-hold.yml](./task.395.gate.6.readiness-checks-what-the-pr-will-hold.yml)
+- **Full Report**: [task.395.qa.7.readiness-checks-what-the-pr-will-hold.md](./task.395.qa.7.readiness-checks-what-the-pr-will-hold.md)
+- **Gate File**: [task.395.gate.7.readiness-checks-what-the-pr-will-hold.yml](./task.395.gate.7.readiness-checks-what-the-pr-will-hold.yml)
 
 ### Test Coverage Summary
 
-- **Tests Executed**: 10520 (10517 passed, 3 skipped)
-- **Phases Verified**: 3/4
+- **Tests Executed**: 10524 (10521 passed, 3 skipped)
+- **Phases Verified**: 4/4
 - **Critical Issues**: 0
-- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: PASS, Maintainability: PASS
 
 ### Key Findings
 
-The three findings of cycle 5 are fixed. The review of those fixes found six more: a skill in a partly committed
-directory is held (medium), the new resume row matches a run that owes a verify (medium), and four low ones in the
-check that stops the guard.
+The six findings of cycle 6 are fixed. The review of those fixes found one low problem: a resume row also matches a
+run that went back to the loop with its PR open.
+
+## Deferred Work
+
+- **T395-CR7-1** (LOW) — carried to gate 7 `recommendations.future` (route 2b, cycle 7): the resume row for an open
+  PR also matches a run that went back to the loop from Step 7 and passed again. A resume repeats two signals and
+  the summary comment, and a `develop-bug` run skips the commit of its last non-blocking fixes.
 
 ## Change Log
 
@@ -368,6 +373,7 @@ check that stops the guard.
 | 2027-01-02 |         | QA findings fixed — all 3 of cycle 5, 1 iteration | qa-fix |
 | 2027-01-02 |         | QA gate CONCERNS (80/100) — 6 findings | qa-task |
 | 2027-01-02 |         | QA findings fixed — all 6 of cycle 6, 1 iteration | qa-fix |
+| 2027-01-02 |         | QA gate PASS (100/100) — 1 low finding | qa-task |
 
 ---
 
