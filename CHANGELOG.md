@@ -21,7 +21,9 @@ All notable changes to this project will be documented in this file. Format foll
   with no reason.
 - **Step 4 no longer loses a file it holds aside (task 395).** When a file came back under the name of
   one already held, one of the two versions was overwritten. Both are now kept and the run stops, naming
-  them. A file with a space in its name is now held like any other.
+  them. A file is now held whatever its name holds, and when `status.showUntrackedFiles` is `no`.
+- **`pr-readiness.sh` reads a file name that holds a quote, a backslash or a tab (task 395).** It
+  compared and printed the quoted form git shows, so a record with such a name was refused.
 
 ## [v0.77.1] - 2027-01-01
 

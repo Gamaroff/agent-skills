@@ -265,7 +265,7 @@ for (const shell of SHELLS) {
     const step4 = { "{work-item-dir}": DIR, "{Q2_answer}": "develop" };
     const scope = bind(blockBy(readDoc(STEP4), "Scope-derivation"), step4);
     const guard = bind(blockBy(readDoc(STEP4), "HOLD_DIR=$(mktemp -d"), step4);
-    const restore = blockBy(readDoc(STEP4), 'cp -r "$HOLD_DIR"/. .');
+    const restore = blockBy(readDoc(STEP4), 'cp -RP "$HOLD_DIR"/. .');
     const ready = bind(readiness, {
       [SKILL_PH]: "develop-task",
       "{Q2_answer}": "develop",

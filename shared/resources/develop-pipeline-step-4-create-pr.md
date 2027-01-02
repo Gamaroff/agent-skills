@@ -116,16 +116,20 @@ while IFS= read -r -d '' f; do
     case "$f" in "${sp}"*) IN_SCOPE=true; break;; esac
   done
   if [ "$IN_SCOPE" = false ]; then
-    # The first run's files are still held on a re-run, and `mv` would replace one or nest in it.
-    if [ -e "$HOLD_DIR/$f" ] || [ -L "$HOLD_DIR/$f" ]; then
+    # The first run's files are still held on a re-run, and `mv` would replace one or nest in it. A
+    # directory is named with a trailing slash, which would hide a held file of that name.
+    at="$HOLD_DIR/${f%/}"
+    if [ -e "$at" ] || [ -L "$at" ]; then
       echo "HALT: $f is already held in $HOLD_DIR, and it is back in the tree. Run Restore Held Files, then decide which version stays"; exit 1
     fi
-    mkdir -p "$HOLD_DIR/$(dirname "$f")"
-    mv "$f" "$HOLD_DIR/$f"
+    mkdir -p "$(dirname "$at")"
+    if ! mv -- "$f" "$at"; then
+      echo "HALT: $f could not be held in $HOLD_DIR. Run Restore Held Files, then move $f away by hand"; exit 1
+    fi
     HELD+=("$f")
     printf '%s\n' "$f" >> .claude/state/step4-held-paths.txt
   fi
-done < <(git status --porcelain -z)
+done < <(git status --porcelain -z --untracked-files=normal) # whatever status.showUntrackedFiles says
 
 # Printed, not written to disk: copy these lines into the report's Issues Log. A `tee -a Issues Log`
 # here wrote untracked files named `Issues` and `Log` at the repo root, which a guard re-run then
@@ -325,18 +329,26 @@ After PR creation (under `openPr: late`, after the commit, and again when the Re
 # unset HOLD_DIR restores nothing and strands the held files in /tmp.
 HOLD_DIR=$(cat .claude/state/step4-hold-dir.txt 2>/dev/null)
 if [ -n "$HOLD_DIR" ] && [ -d "$HOLD_DIR" ] && [ -n "$(ls -A "$HOLD_DIR" 2>/dev/null)" ]; then
-  # A held file never replaces a different one that came back under its name: both copies stay.
-  CLASH=()
+  # A held file never replaces a different one that came back under its name: both copies stay. A link
+  # is the same version only as a link with the same target: `cmp` would compare what they point at.
+  CLASH=() SAME=()
   while IFS= read -r -d '' p; do
-    t=${p#"$HOLD_DIR"/}
-    if [ -e "$t" ] || [ -L "$t" ]; then cmp -s "$p" "$t" || CLASH+=("$t"); fi
+    t="./${p#"$HOLD_DIR"/}"
+    [ -e "$t" ] || [ -L "$t" ] || continue
+    if [ -L "$p" ] && [ -L "$t" ]; then
+      [ "$(readlink "$p")" = "$(readlink "$t")" ]
+    else
+      [ ! -L "$p" ] && [ ! -L "$t" ] && [ -f "$p" ] && [ -f "$t" ] && cmp -s "$p" "$t"
+    fi && SAME+=("$p") || CLASH+=("${t#./}")
   done < <(find "$HOLD_DIR" ! -type d -print0)
   if [ ${#CLASH[@]} -gt 0 ]; then
     echo "HALT: held files not restored from $HOLD_DIR: the tree has another version of these. Move one version of each away, then run this block again"
     printf '  - %s\n' "${CLASH[@]}"
     exit 1
   fi
-  cp -r "$HOLD_DIR"/. . || { echo "HALT: the held files could not all be copied back; they are still in $HOLD_DIR"; exit 1; }
+  # What a run cut off here had already copied back is not copied again: a read-only file would refuse it.
+  for p in "${SAME[@]}"; do rm -f "$p"; done
+  cp -RP "$HOLD_DIR"/. . || { echo "HALT: the held files could not all be copied back; what the tree lacks is still in $HOLD_DIR"; exit 1; }
   rm -rf "$HOLD_DIR"
   echo "Restored held files from $HOLD_DIR"
 fi

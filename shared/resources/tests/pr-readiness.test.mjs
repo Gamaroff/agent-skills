@@ -97,12 +97,12 @@ function advanceBase(wt, file, text) {
   git(wt, "checkout", "-q", "feature/x");
 }
 
-function ready(wt, args = ["--base", "develop"]) {
+function ready(wt, args = ["--base", "develop"], env = {}) {
   let r;
   for (let i = 0; i <= BUDGET.retries; i += 1) {
     r = boundedSpawnSync("bash", [SCRIPT, ...args], {
       cwd: wt,
-      env: ENV,
+      env: { ...ENV, ...env },
       encoding: "utf8",
       timeout: BUDGET.timeoutMs,
     });
@@ -633,6 +633,157 @@ test("more untracked names than one argument can hold are still reported (T395)"
   const r = ready(wt);
   assert.equal(r.json?.reason, "untracked-files", r.err);
   assert.equal(r.json.paths.length, 1500);
+});
+
+// git prints such a name in quotes unless it is asked for NUL separators.
+const AWKWARD = ['a "q"', "back\\slash", "tab\there", "new\nline", "sp ace é"];
+
+test("a name git would quote is judged and reported as it is (T395-CR-5)", (t) => {
+  // Committed after the review, then untracked beside a command: both read the same rule.
+  const late = reviewed(t);
+  const { wt: early } = fixture(t, {
+    pipeline: "  affectedTestCommand: exit 0\n",
+  });
+  write(
+    early,
+    LOCK,
+    JSON.stringify({ skill: "develop-task", task_or_story_directory: DIR }),
+  );
+  for (const wt of [late, early])
+    for (const name of AWKWARD) write(wt, `${DIR}/${name}.md`, "1\n");
+  git(late, "add", "-A");
+  git(late, "commit", "-q", "-m", "records");
+  for (const wt of [late, early]) {
+    const r = ready(wt);
+    assert.equal(r.json.reason, "ready", JSON.stringify(r.json));
+  }
+
+  const scripts = AWKWARD.map((name) => `${DIR}/${name}.sh`);
+  for (const wt of [late, early])
+    for (const file of scripts) write(wt, file, "1\n");
+  git(late, "add", "-A");
+  git(late, "commit", "-q", "-m", "scripts");
+  assert.deepEqual(ready(late).json.paths.sort(), [...scripts].sort());
+  const r = ready(early);
+  assert.equal(r.json.reason, "untracked-files");
+  assert.deepEqual(r.json.paths.sort(), [...scripts].sort());
+});
+
+test("a conflict, a dirty file and an overlap are named as they are (T395-CR-5)", (t) => {
+  const { wt } = fixture(t);
+  const name = 'a\t"q".txt';
+  git(wt, "checkout", "-q", "develop");
+  commit(wt, name, LINES);
+  git(wt, "push", "-q", "origin", "develop");
+  git(wt, "checkout", "-q", "feature/x");
+  git(wt, "merge", "-q", "--no-edit", "develop");
+  commit(wt, name, LINES.replace("1\n", "mine\n"));
+
+  write(wt, name, "edited\n");
+  const dirty = ready(wt).json;
+  assert.equal(dirty.reason, "dirty-tree");
+  assert.deepEqual(dirty.paths, [name]);
+  git(wt, "checkout", "-q", "--", name);
+
+  advanceBase(wt, name, LINES.replace("9\n", "theirs\n"));
+  const merged = ready(wt).json;
+  assert.equal(merged.reason, "ready");
+  assert.deepEqual(merged.overlap, [name]);
+
+  advanceBase(wt, name, LINES.replace("1\n", "theirs\n"));
+  const conflict = ready(wt).json;
+  assert.equal(conflict.reason, "base-conflict");
+  assert.deepEqual(conflict.paths, [name]);
+});
+
+test("a conflict resolved by hand is judged by its own name (T395-CR-5)", (t) => {
+  for (const [ext, paths] of [
+    ["md", []],
+    ["sh", [`${DIR}/a\t"q".sh`]],
+  ]) {
+    const wt = reviewed(t);
+    const file = `${DIR}/a\t"q".${ext}`;
+    commit(wt, file, "mine\n");
+    gate(wt, { n: 2 });
+    git(wt, "add", "-A");
+    git(wt, "commit", "-q", "-m", "gate 2");
+    advanceBase(wt, file, "theirs\n");
+    git(wt, "fetch", "-q", "origin");
+    assert.throws(() => git(wt, "merge", "-q", "--no-edit", "origin/develop"));
+    write(wt, file, "resolved\n");
+    git(wt, "add", "-A");
+    git(wt, "commit", "-q", "-m", "merge base");
+    if (paths.length) unreviewed(wt, paths, ext);
+    else assert.equal(ready(wt).json.reason, "ready", ext);
+  }
+});
+
+test("carried and prepared content under such a name needs no second review (T395-CR-5)", (t) => {
+  const wt = reviewed(t, {
+    pipeline: "  prepareCommand: sh ./.git/prepare.sh\n",
+  });
+  write(wt, ".git/prepare.sh", "exit 0\n");
+  for (const name of AWKWARD) write(wt, `docs/${name}.md`, "fixed\n");
+  git(wt, "add", "docs");
+  assert.equal(ready(wt, ["--record-carry"]).json.reason, "recorded");
+  git(wt, "commit", "-q", "-m", "carry");
+  assert.equal(ready(wt).json.reason, "ready");
+
+  write(
+    wt,
+    ".git/prepare.sh",
+    'for f in docs/*.md; do echo made > "$f"; done\n',
+  );
+  const made = ready(wt).json;
+  assert.equal(made.reason, "prepare-changed-files");
+  assert.deepEqual(
+    made.paths.sort(),
+    AWKWARD.map((name) => `docs/${name}.md`).sort(),
+  );
+  git(wt, "commit", "-q", "-am", "prepared");
+  assert.equal(ready(wt).json.reason, "ready");
+
+  // Content, not name: an edit of one of them is still seen.
+  commit(wt, `docs/${AWKWARD[0]}.md`, "mine\n");
+  write(wt, ".git/prepare.sh", "exit 0\n");
+  unreviewed(wt, [`docs/${AWKWARD[0]}.md`]);
+});
+
+test("a git listing that fails is never read as an empty one (T395-CR-5)", (t) => {
+  const real = execFileSync("bash", ["-c", "command -v git"], {
+    encoding: "utf8",
+  }).trim();
+  const moved = reviewed(t);
+  advanceBase(moved, "theirs.txt", "1\n");
+  for (const [broken, wt, reason] of [
+    [
+      "ls-files",
+      fixture(t, { pipeline: "  affectedTestCommand: exit 0\n" }).wt,
+      "untracked-files",
+    ],
+    ["diff-tree", reviewed(t), "no-passing-review"],
+    ["merge-tree", moved, "no-passing-review"],
+  ]) {
+    const bin = join(wt, ".git/shim");
+    mkdirSync(bin);
+    writeFileSync(
+      join(bin, "git"),
+      `#!/bin/sh\ncase " $* " in *" ${broken} "*) exit 128 ;; esac\nexec '${real}' "$@"\n`,
+      { mode: 0o755 },
+    );
+    const r = ready(wt, undefined, { PATH: `${bin}:${ENV.PATH}` });
+    assert.equal(r.json.reason, reason, `${broken} ${r.err}`);
+    assert.notEqual(r.json.detail, "", broken);
+    assert.equal(ready(wt).json.reason, "ready", `${broken} control`);
+  }
+});
+
+test("a staged rename names the old path and the new one (T395-CR-5)", (t) => {
+  const { wt } = fixture(t);
+  git(wt, "mv", "mine.txt", "other.txt");
+  const r = ready(wt).json;
+  assert.equal(r.reason, "dirty-tree");
+  assert.deepEqual(r.paths.sort(), ["mine.txt", "other.txt"]);
 });
 
 test("one run runs each configured command once (T395)", (t) => {

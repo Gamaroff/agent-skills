@@ -8,7 +8,7 @@ category: infrastructure
 status: ready-for-review
 priority: Medium
 created: 2026-12-31
-updated: 2027-01-01
+updated: 2027-01-02
 assignee:
 estimated_effort_hours: 8
 risk_level: medium
@@ -316,6 +316,31 @@ directory.
 
 ---
 
+## QA Testing Results
+
+**QA Status**: CONCERNS
+**QA Engineer**: QA Engineer
+**Testing Date**: 2027-01-01
+**Quality Score**: 90/100
+**Gate Decision**: CONCERNS
+
+### QA Report
+
+- **Full Report**: [task.395.qa.1.readiness-checks-what-the-pr-will-hold.md](./task.395.qa.1.readiness-checks-what-the-pr-will-hold.md)
+- **Gate File**: [task.395.gate.1.readiness-checks-what-the-pr-will-hold.yml](./task.395.gate.1.readiness-checks-what-the-pr-will-hold.yml)
+
+### Test Coverage Summary
+
+- **Tests Executed**: 10475 (10472 passed, 3 skipped)
+- **Phases Verified**: 3/4
+- **Critical Issues**: 0
+- **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
+
+### Key Findings
+
+Both new readiness rules work. Restore Held Files compares through symlinks and can replace a file
+(medium). Four low findings sit in the hold and restore blocks and in the record rule.
+
 ## Change Log
 
 | Date       | Version | Description   | Author      |
@@ -324,6 +349,8 @@ directory.
 | 2027-01-01 | 1.1     | Review passed (9/10): named the existing test the new reason breaks, the tests that hold each criterion, the second guard run and the ShellCheck step | review-task |
 | 2027-01-01 |         | Status → ready-for-development | review-task |
 | 2027-01-01 |         | Implemented — 9 authored files, 16 new tests, 1 changed; status → ready-for-review | develop |
+| 2027-01-01 |         | QA gate CONCERNS (90/100) — 5 findings | qa-task |
+| 2027-01-02 |         | QA findings fixed — all 5 of cycle 1, 1 iteration | qa-fix |
 
 ---
 
@@ -353,6 +380,10 @@ third by the review before the PR:
    the new reason that would halt every run. It now reads names separated by NUL.
 3. The new row runs the guard again while files are still held. A file that came back under a held name
    was overwritten, by the guard or by Restore. Both now stop and keep the two versions.
+
+**QA cycle 1 fixes.** Restore compares a link as a link and does not copy back what the tree already has.
+The guard stops when it cannot hold a path, and holds files whatever `status.showUntrackedFiles` says.
+`pr-readiness.sh` asks git for NUL-separated names everywhere, so it judges and reports the real name.
 
 **Testing.** Each behaviour above has a test that runs the shipped script or block. The guard tests and
 the whole-path test run in bash and zsh.

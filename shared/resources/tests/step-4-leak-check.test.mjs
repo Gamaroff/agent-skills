@@ -39,7 +39,7 @@ const PLACEHOLDERS = { "{work-item-dir}": WORK_ITEM, "{Q2_answer}": "develop" };
 const md = readDoc(STEP4);
 const derivation = () => bind(blockBy(md, "Scope-derivation"), PLACEHOLDERS);
 const guard = () => bind(blockBy(md, "HOLD_DIR=$(mktemp -d"), PLACEHOLDERS);
-const restore = () => bind(blockBy(md, 'cp -r "$HOLD_DIR"/. .'), PLACEHOLDERS);
+const restore = () => bind(blockBy(md, 'cp -RP "$HOLD_DIR"/. .'), PLACEHOLDERS);
 
 // The guard block makes its hold directory with `mktemp -d /tmp/pipeline-hold-XXXXXX` — a fixed
 // /tmp, not $TMPDIR — and the Restore block leaves it there. Read the directory from the record the
@@ -360,6 +360,124 @@ for (const sh of SHELLS) {
       assert.equal(run(sh, restore(), { cwd: fx.work }).status, 1);
       assert.equal(fs.readlinkSync(link), "gone-2");
       assert.equal(fs.readlinkSync(path.join(hold, "link")), "gone-1");
+    } finally {
+      cleanup(fx.dir);
+    }
+  });
+
+  // `cmp` follows a link, so it compared what two links point at and not the links (T395-CR-1).
+  for (const [what, held, back, same] of [
+    ["a link and a file of equal content", "absolute link", "file", false],
+    ["a file and a link to equal content", "file", "link", false],
+    ["two links to one target", "link", "link", true],
+    ["two links to different targets", "link", "other link", false],
+  ]) {
+    test(`[${sh}] Restore takes ${what} for ${same ? "one version" : "two"}`, () => {
+      const fx = stepFourFixture();
+      const at = (p) => path.join(fx.work, p);
+      const put = (kind, file) => {
+        if (kind === "file") write(fx.work, file, "v1\n");
+        else {
+          // The held copy of a relative link points at nothing; of an absolute one, at the same file.
+          const target = { link: "twin", "other link": "./twin" }[kind];
+          fs.symlinkSync(target ?? at("twin"), at(file));
+        }
+      };
+      const look = (file) => {
+        const link = fs.lstatSync(file).isSymbolicLink();
+        return link ? `-> ${fs.readlinkSync(file)}` : "file";
+      };
+      try {
+        write(fx.work, "twin", "v1\n");
+        git(fx.work, "add", "twin");
+        git(fx.work, "commit", "-q", "-m", "twin");
+        assert.equal(run(sh, derivation(), { cwd: fx.work }).status, 0);
+        put(held, "n");
+        const before = look(at("n"));
+        assert.equal(runGuard(sh, fx.work).status, 0);
+        const hold = fs
+          .readFileSync(at(".claude/state/step4-hold-dir.txt"), "utf8")
+          .trim();
+        put(back, "n");
+        const now = look(at("n"));
+        const r = run(sh, restore(), { cwd: fx.work });
+        assert.equal(r.status, same ? 0 : 1, r.stdout);
+        assert.equal(look(at("n")), now, "the tree's own version was replaced");
+        if (same) assert.equal(fs.existsSync(hold), false);
+        else assert.equal(look(path.join(hold, "n")), before);
+      } finally {
+        cleanup(fx.dir);
+      }
+    });
+  }
+
+  test(`[${sh}] a cut-off Restore finishes past a read-only file it had copied (T395-CR-2)`, () => {
+    const fx = stepFourFixture();
+    const at = (p) => path.join(fx.work, p);
+    try {
+      assert.equal(run(sh, derivation(), { cwd: fx.work }).status, 0);
+      for (const f of ["ro.txt", "zz.txt"]) write(fx.work, f, "held\n");
+      fs.chmodSync(at("ro.txt"), 0o444);
+      assert.equal(runGuard(sh, fx.work).status, 0);
+      write(fx.work, "ro.txt", "held\n");
+      fs.chmodSync(at("ro.txt"), 0o444);
+      const r = run(sh, restore(), { cwd: fx.work });
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      assert.equal(fs.readFileSync(at("zz.txt"), "utf8"), "held\n");
+    } finally {
+      cleanup(fx.dir);
+    }
+  });
+
+  test(`[${sh}] the guard stops when it cannot hold a path, and records only what it held (T395-CR-3)`, () => {
+    for (const [back, pre, message] of [
+      ["foo/x.txt", "", /HALT: foo\/ is already held in /],
+      // A tracked file beside it makes git name the file, so the held `foo` is where its directory goes.
+      ["foo/x.txt", "tracked", /HALT: foo\/x\.txt could not be held in /],
+      ["bar.txt", "mv() { return 1; }\n", /HALT: bar\.txt could not be held/],
+    ]) {
+      const fx = stepFourFixture();
+      const at = (p) => path.join(fx.work, p);
+      try {
+        assert.equal(run(sh, derivation(), { cwd: fx.work }).status, 0);
+        write(fx.work, "foo", "first\n");
+        assert.equal(runGuard(sh, fx.work).status, 0);
+        if (pre === "tracked") {
+          write(fx.work, "foo/kept.txt", "1\n");
+          git(fx.work, "add", "foo/kept.txt");
+          git(fx.work, "commit", "-q", "-m", "foo is a directory now");
+        }
+        write(fx.work, back, "second\n");
+        const shim = pre.startsWith("mv") ? pre : "";
+        const g = run(sh, shim + guard(), { cwd: fx.work });
+        assert.equal(g.status, 1, g.stdout);
+        assert.match(g.stdout, message);
+        assert.equal(fs.readFileSync(at(back), "utf8"), "second\n");
+        assert.equal(
+          fs.readFileSync(at(".claude/state/step4-held-paths.txt"), "utf8"),
+          `${WORK_ITEM}\nfoo\n`,
+        );
+      } finally {
+        cleanup(fx.dir);
+      }
+    }
+  });
+
+  test(`[${sh}] the guard holds untracked files whatever status.showUntrackedFiles says (T395-CR-4)`, () => {
+    const fx = stepFourFixture();
+    try {
+      assert.equal(run(sh, derivation(), { cwd: fx.work }).status, 0);
+      git(fx.work, "config", "status.showUntrackedFiles", "no");
+      // A leading dash is a name too, in the guard and in Restore.
+      for (const f of ["loose.txt", "-dash.txt"]) write(fx.work, f, "1\n");
+      assert.equal(runGuard(sh, fx.work).status, 0);
+      for (const f of ["loose.txt", "-dash.txt"])
+        assert.equal(fs.existsSync(path.join(fx.work, f)), false, f);
+      write(fx.work, "-dash.txt", "1\n");
+      const r = run(sh, restore(), { cwd: fx.work });
+      assert.equal(r.status, 0, r.stdout);
+      for (const f of ["loose.txt", "-dash.txt"])
+        assert.equal(fs.existsSync(path.join(fx.work, f)), true, f);
     } finally {
       cleanup(fx.dir);
     }

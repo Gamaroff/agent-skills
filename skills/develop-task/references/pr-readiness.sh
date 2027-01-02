@@ -108,6 +108,13 @@ MERGED=false MERGE_CHANGED="" OVERLAP="" PATHS="" DETAIL=""
 PREPARE_CMD="" PREPARE_EXIT="" PREPARE_STATE=not-run
 TEST_CMD="" TEST_EXIT="" TEST_STATE=not-run
 
+# Run git and print its NUL-separated output (every caller passes -z) one field per line, a newline inside
+# a name as U+001E. Without -z git quotes a name that holds a double quote, a backslash or a control
+# character, and the quoted text is not the name. Fails when git does.
+names() {
+  (set -o pipefail; git "$@" | LC_ALL=C tr '\n\000' '\036\n')
+}
+
 finish() { # reason
   # The path lists go on stdin: one environment string is capped (128 KiB on Linux), and a list past it
   # would end the run with no reason at all.
@@ -117,7 +124,7 @@ finish() { # reason
     R_TEST_STATE="$TEST_STATE" R_TEST_CMD="$TEST_CMD" R_TEST_EXIT="$TEST_EXIT" \
     command node -e '
       const e = process.env;
-      const list = (v) => v.split("\n").filter(Boolean);
+      const list = (v) => v.split("\n").filter(Boolean).map((p) => p.replaceAll("\x1e", "\n"));
       const [mergeChanged, overlap, paths] = require("fs").readFileSync(0, "utf8").split("\0").map(list);
       const step = (s, command, exit) => (s === "ran" ? { command, exit: Number(exit) } : s);
       process.stdout.write(JSON.stringify({
@@ -227,7 +234,8 @@ add_blobs() {
     const lock = JSON.parse(fs.readFileSync(file, "utf8"));
     const blobs = lock.reviewed_blobs_at === at ? { ...lock.reviewed_blobs } : {};
     for (const row of fs.readFileSync(0, "utf8").split("\n").filter(Boolean)) {
-      const [sha, path] = row.split("\t");
+      const tab = row.indexOf("\t"); // the first one: a name can hold another
+      const [sha, path] = [row.slice(0, tab), row.slice(tab + 1)];
       blobs[path] = [...new Set([].concat(blobs[path] || [], sha))];
     }
     const next = { ...lock, reviewed_blobs: blobs, reviewed_blobs_at: at,
@@ -237,12 +245,12 @@ add_blobs() {
 }
 
 # Note what prepareCommand left, so the commit of it is not taken for unreviewed work.
-remember() { # newline-separated paths
+remember() { # paths, as names() prints them
+  local file
   printf '%s\n' "$1" | while IFS= read -r p; do
-    p=${p#\"}
-    p=${p%\"}   # git status quotes a path with a space
     [ -n "$p" ] || continue
-    if [ -e "$p" ]; then printf '%s\t%s\n' "$(git hash-object -- "$p")" "$p"; else printf '%040d\t%s\n' 0 "$p"; fi
+    file=${p//$'\036'/$'\n'}
+    if [ -e "$file" ]; then printf '%s\t%s\n' "$(git hash-object -- "$file")" "$p"; else printf '%040d\t%s\n' 0 "$p"; fi
   done | add_blobs
 }
 
@@ -250,8 +258,9 @@ if [ -n "$CARRY" ]; then
   [ "$OPEN_PR" = late ] || { DETAIL="$LOCK is not the lock of an openPr: late run"; finish no-late-lock; }
   reviewed_commit || finish no-passing-review
   [ "$CARRIED" != "$REVIEWED" ] || finish already
-  git -c core.quotePath=false diff --cached --raw --no-renames --abbrev=40 \
-    | awk -F'\t' '{ split($1, meta, " "); print meta[4] "\t" $2 }' \
+  # A ":<mode> <mode> <oid> <oid> <status>" line, then the path on its own.
+  names diff -z --cached --raw --no-renames --abbrev=40 \
+    | awk 'NR % 2 { split($0, meta, " "); next } { print meta[4] "\t" $0 }' \
     | add_blobs carried || usage "the pipeline lock $LOCK was not written"
   finish recorded
 fi
@@ -259,7 +268,7 @@ fi
 if [ "$OPEN_PR" = late ]; then reviewed_commit || finish no-passing-review; fi
 
 # The pipeline's own state under .claude/ is never the project's work.
-status() { git -c core.quotePath=false status --porcelain "$@" | grep -v '^...\.claude/' || true; }
+status() { names status -z --porcelain --no-renames "$@" | LC_ALL=C grep -v '^...\.claude/' || true; }
 everything() { status --untracked-files=all; }
 
 DIRTY=$(status --untracked-files=no)
@@ -269,7 +278,7 @@ if [ -n "$DIRTY" ]; then
 fi
 
 # The files two commits differ in, never pairing a delete with an add: a rename hides the old name.
-changed() { git -c core.quotePath=false diff --name-only --no-renames "$1" "$2"; }
+changed() { names diff -z --name-only --no-renames "$1" "$2"; }
 both() { grep -xF -f <(printf '%s\n' "$2") <<<"$1" | grep . || true; }
 
 # Repo-relative, asked of git: empty at the repository root, where every file would be a record.
@@ -297,18 +306,18 @@ compare() { # the base commit the branch holds
     MERGE_CHANGED=$(changed "$fork" "$held")
     OVERLAP=$(both "$MERGE_CHANGED" "$(changed "$fork" "$REVIEWED")")
     rc=0
-    merge=$(git -c core.quotePath=false merge-tree --write-tree "$REVIEWED" "$held") || rc=$?
+    merge=$(names merge-tree -z --write-tree "$REVIEWED" "$held") || rc=$?
     [ "$rc" -le 1 ] \
       || { DETAIL="git merge-tree --write-tree failed (it needs git 2.38 or newer)"; finish no-passing-review; }
     expected=$(printf '%s\n' "$merge" | head -1)
     # "<mode> <oid> <stage><TAB>path" rows, up to the blank line before git's messages.
-    conflicted=$(printf '%s\n' "$merge" | awk 'NR > 1 { if ($0 == "") exit; print }' | cut -f2)
+    conflicted=$(printf '%s\n' "$merge" | awk 'NR > 1 { if ($0 == "") exit; print }' | cut -f2-)
   fi
   # A tree that cannot be compared is reported, never skipped as clean.
-  rows=$(git -c core.quotePath=false diff-tree -r --no-renames "$expected" HEAD -- "${spec[@]}") \
+  rows=$(names diff-tree -z -r --no-renames "$expected" HEAD -- "${spec[@]}") \
     || { DETAIL="HEAD could not be compared with the reviewed commit"; finish no-passing-review; }
   PATHS=$({
-    printf '%s\n' "$rows" | while IFS=$'\t' read -r meta path; do
+    printf '%s\n' "$rows" | while IFS= read -r meta && IFS= read -r path; do
       [ -n "$path" ] || continue
       ! is_record "$path" || continue
       sha=$(printf '%s' "$meta" | awk '{print $4}')
@@ -357,7 +366,7 @@ if [ "$REFRESH" != false ] && ! git merge-base --is-ancestor "$BASE_SHA" HEAD; t
   FORK=$(git merge-base "$PRE" "$BASE_SHA") \
     || { DETAIL="no merge base with $REMOTE/$BASE (a shallow clone, or unrelated history)"; finish base-unreadable; }
   if ! MERGE_OUT=$(git merge --no-edit -m "Merge $BASE into $(git rev-parse --abbrev-ref HEAD)" "$BASE_SHA" 2>&1); then
-    PATHS=$(git -c core.quotePath=false diff --name-only --diff-filter=U)
+    PATHS=$(names diff -z --name-only --diff-filter=U)
     DETAIL=$(printf '%s' "$MERGE_OUT" | tail -3 | tr '\n' ' ')
     if git rev-parse --verify --quiet MERGE_HEAD >/dev/null; then git merge --abort; fi
     finish base-conflict
@@ -385,7 +394,7 @@ TEST_CMD=$(config affectedTestCommand)
 
 # A command must run on what the PR will hold, and an untracked file is in no commit.
 if [ -n "$PREPARE_CMD$TEST_CMD" ]; then
-  UNTRACKED=$(git -c core.quotePath=false ls-files --others --exclude-standard) \
+  UNTRACKED=$(names ls-files -z --others --exclude-standard) \
     || { DETAIL="git ls-files could not list the untracked files"; finish untracked-files; }
   PATHS=$(printf '%s\n' "$UNTRACKED" | while IFS= read -r path; do
     case "$path" in (""|.claude/*) continue ;; esac

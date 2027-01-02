@@ -1792,7 +1792,7 @@ describe("executed against fixtures", { concurrency: true }, () => {
         for (const anchor of [
           "Scope-derivation",
           "Every path this guard holds is recorded",
-          'cp -r "$HOLD_DIR"/. .',
+          'cp -RP "$HOLD_DIR"/. .',
         ]) {
           const r = await runAsync(sh, bind(blockBy(s4, anchor), p4), {
             cwd: fx.work,
