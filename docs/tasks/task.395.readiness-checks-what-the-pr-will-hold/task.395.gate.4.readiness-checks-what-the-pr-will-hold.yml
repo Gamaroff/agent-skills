@@ -1,0 +1,240 @@
+schema: 2
+task: 'task.395.readiness-checks-what-the-pr-will-hold'
+task_title: 'The readiness step checks what the PR will hold'
+gate: CONCERNS
+status_reason: 'The four findings of cycle 3 are fixed. A review of the whole branch found nine more in the hold, restore and record steps, all reproduced: five medium and four low. A tenth, high, is the same on develop and goes to a follow-up.'
+reviewer: 'QA Engineer'
+head: '0ad4edbf5f3aa59bddfb69ab7d63871c1a90c37d'
+updated: '2027-01-02T05:21:21Z'
+
+top_issues:
+  - id: 'T395-CR4-2'
+    severity: medium
+    file: 'shared/resources/step4-hold.js'
+    finding: 'When .agents/skills links to an untracked directory of the project, the guard holds the other skills, /create-pr included, and keeps only the folder its script runs from (task.395.bug.7).'
+    suggested_action: 'Keep the directory that .agents/skills resolves to, and the directory each linked skill resolves to. Test it.'
+    suggested_owner: dev
+    status: open
+  - id: 'T395-CR4-3'
+    severity: medium
+    file: 'shared/resources/step4-hold.js'
+    finding: 'A second hold follows a held link to a directory and puts a file outside the hold directory. Restore then never names that file (task.395.bug.8).'
+    suggested_action: 'Check each parent inside the hold directory before a move, and stop when one is not a real directory.'
+    suggested_owner: dev
+    status: open
+  - id: 'T395-CR4-4'
+    severity: medium
+    file: 'shared/resources/advance-pipeline-lock.sh'
+    finding: '--hold-state answers clear when the hold directory has gone and held files are missing, so Step 8 passes and --complete deletes the records (task.395.bug.9).'
+    suggested_action: 'Answer pending in that state, by the rule Restore uses.'
+    suggested_owner: dev
+    status: open
+  - id: 'T395-CR4-5'
+    severity: medium
+    file: 'shared/resources/develop-pipeline-step-4-create-pr.md'
+    finding: 'Restore runs before pr_url is written to the lock, so a held name that a command wrote again stops the run with an open PR that no record names (task.395.bug.10).'
+    suggested_action: 'Write pr_url straight after /create-pr, before Restore Held Files.'
+    suggested_owner: dev
+    status: open
+  - id: 'T395-CR4-8'
+    severity: medium
+    file: 'docs/reference/configuration.md'
+    finding: 'Adding a held file to .gitignore, as the text advises, makes check 5 of Step 8 exit 2, because verify-push-state.sh refuses an ignored scope (task.395.bug.11).'
+    suggested_action: 'In the Step 8 checklist, leave out a held path that git now ignores, and test it.'
+    suggested_owner: dev
+    status: open
+  - id: 'T395-CR4-6'
+    severity: low
+    file: 'shared/resources/step4-hold.js'
+    finding: 'A hold for a second work item replaces the held list while the first item''s files are still held, so a later loss of the hold directory is not reported.'
+    suggested_action: 'Stop and ask for Restore Held Files first.'
+    suggested_owner: dev
+    status: open
+  - id: 'T395-CR4-7'
+    severity: low
+    file: 'shared/resources/pr-readiness.sh'
+    finding: 'A reviewed file whose name is not UTF-8 is written to the lock under another name, so the next run answers unreviewed-commits for it.'
+    suggested_action: 'Keep the bytes of the name when writing and when reading reviewed_blobs.'
+    suggested_owner: dev
+    status: open
+  - id: 'T395-CR4-9'
+    severity: low
+    file: 'shared/resources/step4-hold.js'
+    finding: 'An untracked work item whose path is written ./docs/t, docs//t or in full is held itself.'
+    suggested_action: 'Bring each scope path to the form git lists, refuse one outside the work tree, and test the spellings.'
+    suggested_owner: dev
+    status: open
+  - id: 'T395-CR4-10'
+    severity: low
+    file: 'shared/resources/develop-pipeline-step-4-create-pr.md'
+    finding: 'After the commit, copying the guard''s output into the report as told makes the tree dirty, so the next readiness run answers dirty-tree.'
+    suggested_action: 'Say that a guard run after the commit is logged once readiness has answered.'
+    suggested_owner: dev
+    status: open
+
+waiver:
+  active: false
+
+quality_score: 50
+
+evidence:
+  tests_reviewed: 39
+  phases_verified: '3/4'
+  trace:
+    phases_covered: [1, 2, 3, 4]
+    phases_with_issues: [3]
+
+nfr_validation:
+  security:
+    status: PASS
+    evidence: measured
+    probes_executed: 47
+    escaped: 0
+    boundary: true
+    boundary_signals: []
+    notes: 'The record rule, the untracked check, hold and restore each refuse the hostile cases and accept the legitimate ones.'
+  performance:
+    status: PASS
+    notes: 'Each configured command runs once; a hold is one rename for each path.'
+  reliability:
+    status: CONCERNS
+    notes: 'A held file can leave the hold directory (CR4-3), a lost one passes Step 8 (CR4-4), and a run can stop with an unrecorded PR (CR4-5).'
+  maintainability:
+    status: PASS
+    notes: 'The hold rules are in one script; CR4-4 is the one place that restates one of them.'
+
+criteria_grades:
+  - id: 1
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/pr-readiness.sh:403'
+    test_citation: 'shared/resources/tests/pr-readiness.test.mjs:501'
+  - id: 2
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/pr-readiness.sh:310'
+    test_citation: 'shared/resources/tests/pr-readiness.test.mjs:516'
+  - id: 3
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/pr-readiness.sh:423'
+    test_citation: 'shared/resources/tests/pr-readiness.test.mjs:576'
+  - id: 4
+    kind: documentation
+    status: PASS
+    code_citation: 'shared/resources/develop-pipeline-step-4-create-pr.md:218'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+    members:
+      - member: 'the PR is open'
+        evidence: 'shared/resources/develop-pipeline-step-4-create-pr.md:218'
+        status: PASS
+      - member: 'going back to the review'
+        evidence: 'shared/resources/develop-pipeline-step-4-create-pr.md:218'
+        status: PASS
+      - member: 'a HALT'
+        evidence: 'shared/resources/develop-pipeline-step-4-create-pr.md:226'
+        status: PASS
+  - id: 5
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/step4-hold.js:181'
+    test_citation: 'shared/resources/tests/step-4-leak-check.test.mjs:235'
+  - id: 6
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/pr-readiness.sh:443'
+    test_citation: 'shared/resources/tests/pr-readiness.test.mjs:873'
+    members:
+      - member: 'prepareCommand'
+        evidence: 'shared/resources/pr-readiness.sh:429'
+        status: PASS
+      - member: 'affectedTestCommand'
+        evidence: 'shared/resources/pr-readiness.sh:443'
+        status: PASS
+  - id: 7
+    kind: behaviour
+    status: PASS
+    code_citation: 'shared/resources/pr-readiness.sh:310'
+    test_citation: 'shared/resources/tests/pr-readiness.test.mjs:531'
+  - id: 8
+    kind: process
+    status: PASS
+    code_citation: 'docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.4.readiness-checks-what-the-pr-will-hold.md:119'
+    test_citation: 'NOT_APPLICABLE: process criterion'
+    record: 'docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.4.readiness-checks-what-the-pr-will-hold.md:119'
+    members:
+      - member: 'the record rule'
+        evidence: 'docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.1.readiness-checks-what-the-pr-will-hold.md:98'
+        status: PASS
+      - member: 'the untracked check'
+        evidence: 'docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.1.readiness-checks-what-the-pr-will-hold.md:103'
+        status: PASS
+      - member: 'the path lists on stdin'
+        evidence: 'docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.1.readiness-checks-what-the-pr-will-hold.md:122'
+        status: PASS
+      - member: 'names read NUL-separated'
+        evidence: 'docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.2.readiness-checks-what-the-pr-will-hold.md:141'
+        status: PASS
+      - member: 'hold and restore in one script'
+        evidence: 'docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.3.readiness-checks-what-the-pr-will-hold.md:122'
+        status: PASS
+      - member: 'the checked git listings'
+        evidence: 'docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.3.readiness-checks-what-the-pr-will-hold.md:147'
+        status: PASS
+      - member: 'what stays in the tree, and the lost hold directory'
+        evidence: 'docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.4.readiness-checks-what-the-pr-will-hold.md:119'
+        status: PASS
+  - id: 9
+    kind: ci-state
+    status: DEFERRED-CI
+    code_citation: '.github/workflows/test.yml:1'
+    test_citation: 'NOT_APPLICABLE: ci-state criterion'
+    set_reason: 'One state, the PR head checks; the list in brackets says what CI runs.'
+  - id: 10
+    kind: documentation
+    status: PASS
+    code_citation: 'CHANGELOG.md:9'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+    members:
+      - member: 'an untracked file stops the PR'
+        evidence: 'CHANGELOG.md:9'
+        status: PASS
+      - member: 'code in the work item directory needs review'
+        evidence: 'CHANGELOG.md:16'
+        status: PASS
+  - id: 11
+    kind: documentation
+    status: PASS
+    code_citation: 'docs/reference/configuration.md:529'
+    test_citation: 'NOT_APPLICABLE: documentation criterion'
+    members:
+      - member: 'the record rule'
+        evidence: 'docs/reference/configuration.md:529'
+        status: PASS
+      - member: 'the untracked rule'
+        evidence: 'docs/reference/configuration.md:534'
+        status: PASS
+
+criteria_drift:
+  reason: clean
+  base: reviewed-blob
+  changed: []
+
+recommendations:
+  immediate:
+    - action: 'Fix the nine findings above.'
+      refs:
+        - 'shared/resources/step4-hold.js'
+        - 'shared/resources/advance-pipeline-lock.sh'
+        - 'shared/resources/pr-readiness.sh'
+        - 'shared/resources/develop-pipeline-step-4-create-pr.md'
+        - 'shared/resources/develop-pipeline-step-8-commit.md'
+  future:
+    - action: 'T395-CR4-1 (high): the guard holds an untracked skills-config.yaml until the PR is open, so a tracker set to manual or read-only reads as full in between. Follow-up: a general bug, "The pre-flight guard holds the project''s own configuration".'
+      refs: ['shared/resources/step4-hold.js']
+      provenance: pre-existing
+
+deployment_readiness:
+  staging: CONDITIONAL
+  production: CONDITIONAL
+  conditions: ['The nine findings are fixed and reviewed']

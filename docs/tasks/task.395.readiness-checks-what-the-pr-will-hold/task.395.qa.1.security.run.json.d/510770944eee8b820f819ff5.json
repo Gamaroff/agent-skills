@@ -1,0 +1,41 @@
+{
+  "sink": null,
+  "entry": "fence:shared/resources/develop-pipeline-step-4-create-pr.md#Pre-flight Guard",
+  "name": "step4-hold-guard",
+  "call_site": null,
+  "verdict": "engages",
+  "reason": "hostile-rejected-legitimate-accepted",
+  "executed": 6,
+  "passed": 6,
+  "reproduced": 0,
+  "overblocked": 0,
+  "declined": 0,
+  "declined_cases": [],
+  "escaped": 0,
+  "observation_limits": [
+    "effects-after-accept",
+    "outside-sandbox-write"
+  ],
+  "shells": [
+    "bash",
+    "zsh"
+  ],
+  "interpreter": null,
+  "fake_gh": null,
+  "argv": null,
+  "args": null,
+  "refusal": null,
+  "input_shape": null,
+  "slot": "{work-item-dir}",
+  "binds": null,
+  "fixture_setup": null,
+  "fixture_copy": null,
+  "cases_source": {
+    "kind": "cases-file",
+    "path": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.1.security.cases.guard.json",
+    "sha256": "ec64a3dbfbd52376de07043932ea119f3e647f4308c8e0c762c85638910bae65",
+    "count": 3
+  },
+  "reason_detail": null,
+  "ran_at": "2027-01-01T23:37:02.323Z"
+}

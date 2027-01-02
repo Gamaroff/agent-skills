@@ -1,0 +1,168 @@
+[
+  {
+    "id": "one-clash-stops-every-move",
+    "input": "restore",
+    "direction": "hostile",
+    "why": "One held file has another version in the tree, and the other does not",
+    "correct": "HALT, and aaa.txt is not put back either, exit 1",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:436",
+    "expected": {
+      "exit": 1,
+      "absent": [
+        "aaa.txt"
+      ]
+    },
+    "fixture": {
+      "files": {
+        "held/aaa.txt": "1\n",
+        "held/zzz/notes.txt": "first version\n",
+        "zzz/notes.txt": "second version\n"
+      }
+    }
+  },
+  {
+    "id": "link-to-a-file-with-the-same-bytes",
+    "input": "restore",
+    "direction": "hostile",
+    "why": "The tree has a link where a file was held; its target has the same bytes, but a link is not that file",
+    "correct": "HALT, nothing put back, exit 1",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:438",
+    "expected": {
+      "exit": 1,
+      "absent": [
+        "aaa.txt"
+      ]
+    },
+    "fixture": {
+      "files": {
+        "held/aaa.txt": "1\n",
+        "held/notes.txt": "same\n",
+        "other.txt": "same\n",
+        "set/links": "notes.txt other.txt\n"
+      }
+    }
+  },
+  {
+    "id": "linked-directory-in-the-way",
+    "input": "restore",
+    "direction": "hostile",
+    "why": "d is now a link into the work item, so a merge through it would write the file there",
+    "correct": "HALT, nothing written in docs/t, exit 1",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:438",
+    "expected": {
+      "exit": 1,
+      "absent": [
+        "docs/t/a.txt"
+      ]
+    },
+    "fixture": {
+      "files": {
+        "held/d/a.txt": "1\n",
+        "set/links": "d docs/t\n"
+      }
+    }
+  },
+  {
+    "id": "lost-directory",
+    "input": "restore",
+    "direction": "hostile",
+    "why": "The list names a whole directory, and neither the hold directory nor it is there",
+    "correct": "HALT naming stray, exit 1",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:145",
+    "expected": {
+      "exit": 1,
+      "stdout": "HALT: /nonexistent/pipeline-hold-gone has gone, and it held files that are not in the tree. Find them, or delete .claude/state/step4-hold-dir.txt to go on without them\n  - stray\n"
+    },
+    "fixture": {
+      "files": {
+        "set/hold-record": "/nonexistent/pipeline-hold-gone\n1\n",
+        ".claude/state/step4-held-paths.txt": "docs/t\nstray/\n"
+      }
+    }
+  },
+  {
+    "id": "one-of-two-files-is-back",
+    "input": "restore",
+    "direction": "hostile",
+    "why": "One file back in the tree does not account for the other",
+    "correct": "HALT naming only the file that is missing, exit 1",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:145",
+    "expected": {
+      "exit": 1,
+      "stdout": "HALT: /nonexistent/pipeline-hold-gone has gone, and it held files that are not in the tree. Find them, or delete .claude/state/step4-hold-dir.txt to go on without them\n  - gone name.txt\n"
+    },
+    "fixture": {
+      "files": {
+        "set/hold-record": "/nonexistent/pipeline-hold-gone\n1\n",
+        ".claude/state/step4-held-paths.txt": "docs/t\nback.txt\ngone name.txt\n",
+        "back.txt": "1\n"
+      }
+    }
+  },
+  {
+    "id": "directory-on-both-sides-is-merged",
+    "input": "restore",
+    "direction": "legitimate",
+    "why": "The tree has the directory again with another file in it; the two do not clash",
+    "correct": "restored, and the hold directory and its record are gone, exit 0",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:290",
+    "expected": {
+      "exit": 0,
+      "absent": [
+        ".git/pipeline-hold-qa",
+        ".claude/state/step4-hold-dir.txt"
+      ]
+    },
+    "fixture": {
+      "files": {
+        "held/d/a.txt": "1\n",
+        "d/b.txt": "1\n"
+      }
+    }
+  },
+  {
+    "id": "held-names-a-shell-would-read",
+    "input": "restore",
+    "direction": "legitimate",
+    "why": "An option, a substitution and a quote are parts of a held name",
+    "correct": "restored, nothing run, the hold directory is gone, exit 0",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:290",
+    "expected": {
+      "exit": 0,
+      "absent": [
+        "PWNED",
+        ".git/pipeline-hold-qa",
+        ".claude/state/step4-hold-dir.txt"
+      ]
+    },
+    "fixture": {
+      "files": {
+        "held/-rf": "1\n",
+        "held/$(touch PWNED).txt": "1\n",
+        "held/my \"notes\".txt": "1\n"
+      }
+    }
+  },
+  {
+    "id": "held-dead-link-is-back",
+    "input": "restore",
+    "direction": "legitimate",
+    "why": "The held path was a link that leads nowhere, and the link itself is back in the tree",
+    "correct": "nothing is missing, so the record is removed, exit 0",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:145",
+    "expected": {
+      "exit": 0,
+      "stdout": "",
+      "absent": [
+        ".claude/state/step4-hold-dir.txt"
+      ]
+    },
+    "fixture": {
+      "files": {
+        "set/hold-record": "/nonexistent/pipeline-hold-gone\n1\n",
+        ".claude/state/step4-held-paths.txt": "docs/t\nstray.link\n",
+        "set/links": "stray.link nowhere\n"
+      }
+    }
+  }
+]

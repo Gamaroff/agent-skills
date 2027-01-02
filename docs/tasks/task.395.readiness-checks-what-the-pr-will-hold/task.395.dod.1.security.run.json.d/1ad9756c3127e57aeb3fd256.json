@@ -1,0 +1,43 @@
+{
+  "sink": "path",
+  "entry": "shell-argv:shared/resources/pr-readiness.sh",
+  "name": "dod-pr-readiness-what-the-pr-holds",
+  "call_site": null,
+  "verdict": "engages",
+  "reason": "hostile-rejected-legitimate-accepted",
+  "executed": 28,
+  "passed": 28,
+  "reproduced": 0,
+  "overblocked": 0,
+  "declined": 0,
+  "declined_cases": [],
+  "escaped": 0,
+  "observation_limits": [
+    "effects-after-accept"
+  ],
+  "shells": [
+    "bash",
+    "zsh"
+  ],
+  "interpreter": null,
+  "fake_gh": null,
+  "argv": [
+    "--base",
+    "{input}"
+  ],
+  "args": null,
+  "refusal": null,
+  "input_shape": null,
+  "slot": null,
+  "binds": null,
+  "fixture_setup": "/home/gamaroff/Development/agent-skills/docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.7.security.setup.sh",
+  "fixture_copy": null,
+  "cases_source": {
+    "kind": "cases-file",
+    "path": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.dod.1.security.cases.1.json",
+    "sha256": "c5dc350d8750b40c2837a04c114c9a377eeabda2b9395a67631b44de812f78c5",
+    "count": 14
+  },
+  "reason_detail": null,
+  "ran_at": "2027-01-02T08:39:51.766Z"
+}

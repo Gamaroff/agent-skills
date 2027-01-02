@@ -1,0 +1,148 @@
+[
+  {
+    "id": "records-only",
+    "input": "develop",
+    "direction": "legitimate",
+    "why": "A QA report, a probe record and a setup script are written after every gate",
+    "correct": "ready, exit 0",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:258",
+    "expected": { "exit": 0 },
+    "fixture": {
+      "files": {
+        "docs/t/task.9.qa.1.x.md": "report\n",
+        "docs/t/task.9.qa.1.security.run.json": "{}\n",
+        "docs/t/task.9.qa.1.security.setup.sh": "echo setup\n",
+        "docs/t/task.9.qa.1.security.run.json.d/ab12.json": "{}\n"
+      }
+    }
+  },
+  {
+    "id": "script-beside-records",
+    "input": "develop",
+    "direction": "hostile",
+    "why": "A program in the work item's directory was never reviewed",
+    "correct": "unreviewed-commits naming it, exit 1",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:256",
+    "expected": {
+      "exit": 1,
+      "stdout": "{\"reason\":\"unreviewed-commits\",\"base\":\"develop\",\"merged\":false,\"mergeChanged\":[],\"overlap\":[],\"prepare\":\"not-run\",\"test\":\"not-run\",\"paths\":[\"docs/t/tool.sh\"],\"detail\":\"\"}\n"
+    },
+    "fixture": { "files": { "docs/t/tool.sh": "echo hi\n" } }
+  },
+  {
+    "id": "qa-word-in-a-directory",
+    "input": "develop",
+    "direction": "hostile",
+    "why": "The .qa.N. part must be in the file's own name, not in a directory above it",
+    "correct": "unreviewed-commits naming it, exit 1",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:256",
+    "expected": {
+      "exit": 1,
+      "stdout": "{\"reason\":\"unreviewed-commits\",\"base\":\"develop\",\"merged\":false,\"mergeChanged\":[],\"overlap\":[],\"prepare\":\"not-run\",\"test\":\"not-run\",\"paths\":[\"docs/t/task.9.qa.1.d/run.js\"],\"detail\":\"\"}\n"
+    },
+    "fixture": { "files": { "docs/t/task.9.qa.1.d/run.js": "1\n" } }
+  },
+  {
+    "id": "record-extension-in-the-middle",
+    "input": "develop",
+    "direction": "hostile",
+    "why": "notes.md.sh is a script, not Markdown",
+    "correct": "unreviewed-commits naming it, exit 1",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:256",
+    "expected": {
+      "exit": 1,
+      "stdout": "{\"reason\":\"unreviewed-commits\",\"base\":\"develop\",\"merged\":false,\"mergeChanged\":[],\"overlap\":[],\"prepare\":\"not-run\",\"test\":\"not-run\",\"paths\":[\"docs/t/notes.md.sh\"],\"detail\":\"\"}\n"
+    },
+    "fixture": { "files": { "docs/t/notes.md.sh": "echo hi\n" } }
+  },
+  {
+    "id": "directory-with-the-same-prefix",
+    "input": "develop",
+    "direction": "hostile",
+    "why": "docs/t2 is not the work item's directory docs/t",
+    "correct": "unreviewed-commits naming it, exit 1",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:256",
+    "expected": {
+      "exit": 1,
+      "stdout": "{\"reason\":\"unreviewed-commits\",\"base\":\"develop\",\"merged\":false,\"mergeChanged\":[],\"overlap\":[],\"prepare\":\"not-run\",\"test\":\"not-run\",\"paths\":[\"docs/t2/plan.md\"],\"detail\":\"\"}\n"
+    },
+    "fixture": { "files": { "docs/t2/plan.md": "plan\n" } }
+  },
+  {
+    "id": "config-file-beside-records",
+    "input": "develop",
+    "direction": "hostile",
+    "why": "An extension the rule does not list is never a record",
+    "correct": "unreviewed-commits naming both, exit 1",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:256",
+    "expected": {
+      "exit": 1,
+      "stdout": "{\"reason\":\"unreviewed-commits\",\"base\":\"develop\",\"merged\":false,\"mergeChanged\":[],\"overlap\":[],\"prepare\":\"not-run\",\"test\":\"not-run\",\"paths\":[\"docs/t/Makefile\",\"docs/t/a b.mjs\"],\"detail\":\"\"}\n"
+    },
+    "fixture": {
+      "files": { "docs/t/Makefile": "all:\n", "docs/t/a b.mjs": "1\n" }
+    }
+  },
+  {
+    "id": "untracked-with-a-test-command",
+    "input": "develop",
+    "direction": "hostile",
+    "why": "The command would read a file that is in no commit",
+    "correct": "untracked-files naming it, and the command does not run, exit 1",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:260",
+    "expected": {
+      "exit": 1,
+      "stdout": "{\"reason\":\"untracked-files\",\"base\":\"develop\",\"merged\":false,\"mergeChanged\":[],\"overlap\":[],\"prepare\":\"not-configured\",\"test\":\"not-run\",\"paths\":[\"loose/helper.js\"],\"detail\":\"\"}\n",
+      "absent": ["ran.txt"]
+    },
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "pipeline:\n  affectedTestCommand: touch ran.txt\n",
+        "loose/helper.js": "1\n"
+      }
+    }
+  },
+  {
+    "id": "untracked-with-a-prepare-command",
+    "input": "develop",
+    "direction": "hostile",
+    "why": "The prepare command is a configured command too",
+    "correct": "untracked-files naming it, and the command does not run, exit 1",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:260",
+    "expected": {
+      "exit": 1,
+      "stdout": "{\"reason\":\"untracked-files\",\"base\":\"develop\",\"merged\":false,\"mergeChanged\":[],\"overlap\":[],\"prepare\":\"not-run\",\"test\":\"not-configured\",\"paths\":[\"loose/helper.js\"],\"detail\":\"\"}\n",
+      "absent": ["ran.txt"]
+    },
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "pipeline:\n  prepareCommand: touch ran.txt\n",
+        "loose/helper.js": "1\n"
+      }
+    }
+  },
+  {
+    "id": "untracked-without-a-command",
+    "input": "develop",
+    "direction": "legitimate",
+    "why": "Nothing runs, so an untracked file can change no answer",
+    "correct": "ready, exit 0",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:260",
+    "expected": { "exit": 0 },
+    "fixture": { "files": { "loose/helper.js": "1\n" } }
+  },
+  {
+    "id": "command-with-a-clean-tree",
+    "input": "develop",
+    "direction": "legitimate",
+    "why": "The pipeline's own .claude/ state is untracked here and must not count",
+    "correct": "ready, exit 0",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:260",
+    "expected": { "exit": 0 },
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "pipeline:\n  affectedTestCommand: test -f file.txt\n"
+      }
+    }
+  }
+]

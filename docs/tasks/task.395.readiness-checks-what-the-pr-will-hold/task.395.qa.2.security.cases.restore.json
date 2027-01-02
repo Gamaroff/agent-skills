@@ -1,0 +1,70 @@
+[
+  {
+    "id": "different-version-came-back",
+    "input": "step4-hold-dir.txt",
+    "direction": "hostile",
+    "why": "Copying back would replace the version now in the tree",
+    "correct": "HALT naming the file, nothing copied",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:264",
+    "expected": {
+      "exit": 1,
+      "stdout": "HALT: held files not restored from .hold: the tree has another version of these. Move one version of each away, then run this block again\n  - sub dir/my notes.txt\n"
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/step4-hold-dir.txt": ".hold\n",
+        ".hold/sub dir/my notes.txt": "first version\n",
+        "sub dir/my notes.txt": "second version\n"
+      }
+    }
+  },
+  {
+    "id": "directory-came-back-under-a-held-name",
+    "input": "step4-hold-dir.txt",
+    "direction": "hostile",
+    "why": "A file and a directory are two versions",
+    "correct": "HALT naming the file, nothing copied",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:264",
+    "expected": {
+      "exit": 1,
+      "stdout": "HALT: held files not restored from .hold: the tree has another version of these. Move one version of each away, then run this block again\n  - foo\n"
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/step4-hold-dir.txt": ".hold\n",
+        ".hold/foo": "held file\n",
+        "foo/inside.txt": "new\n"
+      }
+    }
+  },
+  {
+    "id": "same-version-came-back",
+    "input": "step4-hold-dir.txt",
+    "direction": "legitimate",
+    "why": "Identical copies lose nothing",
+    "correct": "restored, hold directory removed",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:264",
+    "expected": {
+      "exit": 0,
+      "stdout": "Restored held files from .hold\n",
+      "removed": [".hold/notes.txt", ".claude/state/step4-hold-dir.txt"]
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/step4-hold-dir.txt": ".hold\n",
+        ".hold/notes.txt": "same\n",
+        "notes.txt": "same\n"
+      }
+    }
+  },
+  {
+    "id": "nothing-held",
+    "input": "step4-hold-dir.txt",
+    "direction": "legitimate",
+    "why": "The block runs on every exit, held files or not",
+    "correct": "silent, exit 0",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:264",
+    "expected": { "exit": 0, "stdout": "" },
+    "fixture": { "files": { "notes.txt": "mine\n" } }
+  }
+]

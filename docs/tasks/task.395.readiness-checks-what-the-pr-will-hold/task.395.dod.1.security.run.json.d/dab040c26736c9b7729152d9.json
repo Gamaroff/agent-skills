@@ -1,0 +1,42 @@
+{
+  "sink": "path",
+  "entry": "shell-argv:shared/resources/advance-pipeline-lock.sh",
+  "name": "dod-hold-state",
+  "call_site": null,
+  "verdict": "engages",
+  "reason": "hostile-rejected-legitimate-accepted",
+  "executed": 12,
+  "passed": 12,
+  "reproduced": 0,
+  "overblocked": 0,
+  "declined": 0,
+  "declined_cases": [],
+  "escaped": 0,
+  "observation_limits": [
+    "effects-after-accept"
+  ],
+  "shells": [
+    "bash",
+    "zsh"
+  ],
+  "interpreter": null,
+  "fake_gh": null,
+  "argv": [
+    "{input}"
+  ],
+  "args": null,
+  "refusal": null,
+  "input_shape": null,
+  "slot": null,
+  "binds": null,
+  "fixture_setup": null,
+  "fixture_copy": null,
+  "cases_source": {
+    "kind": "cases-file",
+    "path": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.dod.1.security.cases.4.json",
+    "sha256": "a951d5160f305bd1c2a4166330f3e81f2b8e33c90edd6b107d614a4f61a9362c",
+    "count": 6
+  },
+  "reason_detail": null,
+  "ran_at": "2027-01-02T08:39:55.799Z"
+}

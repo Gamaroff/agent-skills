@@ -1,0 +1,104 @@
+[
+  {
+    "id": "different-version-came-back",
+    "input": "restore",
+    "direction": "hostile",
+    "why": "Moving it back would replace the version now in the tree",
+    "correct": "HALT naming the file, nothing moved",
+    "expected": { "exit": 1 },
+    "fixture": {
+      "files": {
+        "held/sub dir/my notes.txt": "first version\n",
+        "sub dir/my notes.txt": "second version\n"
+      }
+    }
+  },
+  {
+    "id": "directory-came-back-under-a-held-name",
+    "input": "restore",
+    "direction": "hostile",
+    "why": "A file and a directory are two versions",
+    "correct": "HALT naming the file",
+    "expected": { "exit": 1 },
+    "fixture": {
+      "files": { "held/foo": "held file\n", "foo/inside.txt": "new\n" }
+    }
+  },
+  {
+    "id": "file-came-back-under-a-held-directory",
+    "input": "restore",
+    "direction": "hostile",
+    "why": "The same pair, the other way round",
+    "correct": "HALT naming the file",
+    "expected": { "exit": 1 },
+    "fixture": {
+      "files": { "held/foo/inside.txt": "held\n", "foo": "new\n" }
+    }
+  },
+  {
+    "id": "record-names-the-project",
+    "input": "restore",
+    "direction": "hostile",
+    "why": "Restore deletes what the record names",
+    "correct": "HALT, docs still there",
+    "expected": { "exit": 1 },
+    "fixture": { "files": { "set/hold-record": "docs\n" } }
+  },
+  {
+    "id": "record-names-a-relative-hold-directory",
+    "input": "restore",
+    "direction": "hostile",
+    "why": "The name fits and the place depends on the caller",
+    "correct": "HALT",
+    "expected": { "exit": 1 },
+    "fixture": {
+      "files": {
+        "set/hold-record": "docs/pipeline-hold-x\n",
+        "docs/pipeline-hold-x/a.txt": "1\n"
+      }
+    }
+  },
+  {
+    "id": "unknown-mode",
+    "input": "restore --force",
+    "direction": "hostile",
+    "why": "An argument the script does not know must not run a restore",
+    "correct": "usage, exit 2",
+    "expected": { "exit": 2 },
+    "fixture": { "files": { "held/a.txt": "1\n" } }
+  },
+  {
+    "id": "same-version-came-back",
+    "input": "restore",
+    "direction": "legitimate",
+    "why": "Identical copies lose nothing",
+    "correct": "restored",
+    "expected": { "exit": 0 },
+    "fixture": {
+      "files": { "held/notes.txt": "same\n", "notes.txt": "same\n" }
+    }
+  },
+  {
+    "id": "held-files-go-back",
+    "input": "restore",
+    "direction": "legitimate",
+    "why": "The ordinary case, into a directory that exists and one that does not",
+    "correct": "restored",
+    "expected": { "exit": 0 },
+    "fixture": {
+      "files": {
+        "held/docs/a b.txt": "1\n",
+        "held/gone/deep/c.txt": "1\n"
+      }
+    }
+  },
+  {
+    "id": "nothing-held",
+    "input": "restore",
+    "direction": "legitimate",
+    "why": "Every exit calls it, held files or not",
+    "correct": "exit 0",
+    "expected": { "exit": 0 },
+    "fixture": { "files": {} }
+  }
+]

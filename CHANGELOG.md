@@ -4,6 +4,47 @@ All notable changes to this project will be documented in this file. Format foll
 
 ## [Unreleased]
 
+### Changed
+
+- **An untracked file stops the PR when `pipeline.prepareCommand` or `pipeline.affectedTestCommand` is
+  set (task 395).** A test that read such a file passed on your machine and failed in CI. The step now
+  ends with `untracked-files` before it runs a command. The pipelines commit their own files and hold
+  the rest aside until the PR is open. If you call `pr-readiness.sh` yourself, commit the file, add it
+  to `.gitignore` or move it away; a command's own output needs a `.gitignore` entry too. So do
+  installed skills in `.agents/skills/` that you do not commit: the pipelines run from them and cannot
+  hold them aside.
+- **Under `pipeline.openPr: late`, code in the work item's directory needs review (task 395).** Every
+  file there used to be skipped. Documents, data, images and QA's `.qa.{N}.` files still are. Any other
+  file added after the review costs one more review cycle; you have nothing to change.
+
+### Fixed
+
+- **`pr-readiness.sh` reports a very long file list (task 395).** A list past 128 KiB ended the run
+  with no reason.
+- **Step 4 no longer loses a file it holds aside (task 395).** When a file came back under the name of
+  one already held, one of the two versions was overwritten. Both are now kept and the run stops, naming
+  them. Files are held in the git directory, no longer in `/tmp`: a file is moved whole or not at all,
+  and a restart does not delete it. A file is held when `status.showUntrackedFiles` is `no`, and when
+  its name holds a space or a quote; one with a newline in its name stops the run. Where nothing under
+  `docs/` was committed yet, the work item itself was moved away; now only the files beside it are. If
+  the hold directory has been deleted, restoring and the last step stop and name what is missing. The
+  files of an earlier work item have to be restored before another one can hold its own.
+- **Step 4 keeps skills that are linked into the project (task 395).** When `.agents/skills`, or one skill
+  in it, is a link to an untracked directory of the project, that directory was moved away and the next
+  command was not there to run. When a skill in `.agents/skills` or `.claude/skills`, or a file it links
+  to, lies on another untracked path, the run now stops before it moves anything and names that path:
+  commit it or add it to `.gitignore`.
+- **A file you add to `.gitignore` after Step 4 held it no longer fails Step 8 (task 395).**
+- **A run that stops while it puts files back knows its PR (task 395).** The PR's address is saved before
+  the files go back, so a resumed run does not look for a PR it has already opened. Under
+  `pipeline.openPr: late` the resumed run puts the files back and then does the steps after the PR.
+- **`pr-readiness.sh` reads any file name (task 395).** It compared and printed the quoted form git shows
+  for a name with a quote, a backslash or a tab, so a record with such a name was refused. A name that is
+  not UTF-8 was left out of `overlap` and `paths`, and reviewed content under such a name was sent back
+  for review.
+- **`pr-readiness.sh` and Step 4 stop when git fails (task 395).** A failed `git status`, from a broken
+  submodule for example, read as a clean tree.
+
 ## [v0.77.1] - 2027-01-01
 
 ### Fixed

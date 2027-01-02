@@ -77,62 +77,13 @@ Log the final `SCOPE_PATHS` array in the Decisions Log before proceeding. `.clau
 
 ## Pre-flight Guard
 
-With the scope set determined, detect any untracked paths in the working tree that fall outside every scope dir. Move them to a temporary hold dir before the PR so they are not accidentally staged; restore them after.
+With the scope set determined, move every untracked path that falls outside every scope dir to a hold directory, so that the PR cannot pick it up. `.claude` and the installed skills stay where they are, and so does a directory of the project that one of them links to. When the pipeline's state, a skill in `.agents/skills` or `.claude/skills`, or a file such a skill links to lies on any other untracked path, the block stops and moves nothing. A link to the whole project does not count. **Restore Held Files** puts each one back:
 
 ```bash
-# The scope, from the file the Build Staging Scope block wrote. A fresh shell has no SCOPE_PATHS.
-# Its first line is always {work-item-dir}; a file whose first line is anything else is a stale record
-# from another work item, never this run's scope (task.147 QA-2, CR-7).
-[ -s .claude/state/step4-scope-paths.txt ] || { echo "Pre-flight: run the Build Staging Scope block first — .claude/state/step4-scope-paths.txt is missing"; exit 1; }
-[ "$(head -1 .claude/state/step4-scope-paths.txt)" = "{work-item-dir}" ] || { echo "Pre-flight: .claude/state/step4-scope-paths.txt is a stale record for another work item — re-run the Build Staging Scope block"; exit 1; }
-SCOPE_PATHS=()
-while IFS= read -r p; do [ -n "$p" ] && SCOPE_PATHS+=("$p"); done < .claude/state/step4-scope-paths.txt
-
-# The Restore Held Files block runs in another shell, so HOLD_DIR travels in a record. A record that
-# names an existing directory is REUSED: a second guard run (a retry after a failed /create-pr) finds
-# the first run's files already moved, and a fresh directory would overwrite the record and strand
-# them (task.147 QA-2, CR-3).
-HOLD_DIR=$(cat .claude/state/step4-hold-dir.txt 2>/dev/null)
-if [ -z "$HOLD_DIR" ] || [ ! -d "$HOLD_DIR" ]; then
-  HOLD_DIR=$(mktemp -d /tmp/pipeline-hold-XXXXXX)
-  printf '%s\n' "$HOLD_DIR" > .claude/state/step4-hold-dir.txt
-fi
-# Every path this guard holds is recorded for Step 8, which checks each one still present: a held
-# file of the run's own that is still uncommitted there must fail the step, not pass as another
-# session's dirt (task.147 QA-2, CR-1). Same first-line rule as the scope file, and appended to,
-# never truncated, so a retry keeps the first run's list.
-[ "$(head -1 .claude/state/step4-held-paths.txt 2>/dev/null)" = "{work-item-dir}" ] \
-  || printf '%s\n' "{work-item-dir}" > .claude/state/step4-held-paths.txt
-HELD=()
-
-while IFS= read -r f; do
-  [[ -z "$f" ]] && continue
-  # The pipeline's own state is never held. In a repo that does not gitignore .claude/, it is an
-  # untracked out-of-scope path, and holding it would move the lock and these records away
-  # (task.147 QA-2, CR-2).
-  case "$f" in .claude|.claude/*) continue;; esac
-  IN_SCOPE=false
-  for sp in "${SCOPE_PATHS[@]}"; do
-    case "$f" in "${sp}"*) IN_SCOPE=true; break;; esac
-  done
-  if [ "$IN_SCOPE" = false ]; then
-    mkdir -p "$HOLD_DIR/$(dirname "$f")"
-    mv "$f" "$HOLD_DIR/$f"
-    HELD+=("$f")
-    printf '%s\n' "$f" >> .claude/state/step4-held-paths.txt
-  fi
-done < <(git status --porcelain | grep '^??' | awk '{print $2}')
-
-# Printed, not written to disk: copy these lines into the report's Issues Log. A `tee -a Issues Log`
-# here wrote untracked files named `Issues` and `Log` at the repo root, which a guard re-run then
-# held and Step 8 failed on (task.147 QA-3, CR-1).
-if [ ${#HELD[@]} -gt 0 ]; then
-  echo "Pre-flight: ${#HELD[@]} out-of-scope file(s) held in $HOLD_DIR"
-  printf '  - %s\n' "${HELD[@]}"
-fi
+command node .agents/skills/{develop-story|develop-task|develop-bug}/references/step4-hold.js hold --item "{work-item-dir}" || exit 1
 ```
 
-> **Alternative (halt-and-ask):** Replace the `mv` block with a HALT if you prefer to prompt the user to move out-of-scope files manually before resuming, rather than holding them automatically.
+Copy what it prints into the report's Issues Log. When the Readiness Step sent you here, write that entry only when readiness will not run again (it answered `ready`, or the run halts or goes back to the review): the report is committed by then, and an edit to it makes the next run answer `dirty-tree`. A `HALT:` line says what to do; nothing is ever overwritten, and the block can be run again. The rules (what is held, where, and the two records the later steps read) are in the script's header.
 
 ---
 
@@ -264,7 +215,8 @@ cat .claude/state/pr-readiness.json
 | --- | --- |
 | `ready` | Go on to `/create-pr` |
 | `prepare-changed-files` | Commit the listed `paths` with `/commit-changes --scope <path> …`, then run the block again. A second `prepare-changed-files` in a row is a HALT: the command does not settle |
-| `dirty-tree` | Commit the listed `paths` if they are this run's work, then run the block again; otherwise HALT |
+| `dirty-tree` | Commit the listed `paths` if they are this run's work, then run the block again; otherwise HALT. With no `paths`, git itself failed: HALT with `detail` |
+| `untracked-files` | A command is configured and `paths` are in no commit, so it could pass here and fail in CI. Commit the ones that are this run's work with `/commit-changes --scope <path> …`, hold the rest with the [Pre-flight Guard](#pre-flight-guard), then run the block again. A second `untracked-files` in a row is a HALT naming the `paths`: the guard leaves a file inside the Step 4 scope, or under `.agents/skills`, where it is. Installed skills have to be committed or added to `.gitignore` first. With no `paths`, the listing itself failed: HALT with `detail`. Under `openPr: late` no review has read such a commit, so the next run answers `unreviewed-commits`. Run **Restore Held Files** on every way out: once the PR is open, before going back to the review, and before a HALT |
 | `unreviewed-commits` | `openPr: late` only: `paths` differ from what the review cleared. Not a HALT: go back to the review, as the loop's **After the loop** step 3 sets out |
 | `no-passing-review` | `openPr: late` only: no passing review names the commit it judged. HALT with `detail` |
 | `base-conflict` | HALT. The merge was aborted and the tree is as it was; name the conflicting `paths` |
@@ -309,23 +261,26 @@ This pre-supplies the target branch via create-pr's Step 0, skipping the interac
 
 (Omit `--issue` when `TRACKER=jira` per the rule above.)
 
+### Record the PR on the lock
+
+Do this straight after `/create-pr` returns, **before** anything below: Restore Held Files can stop the run, and a stopped run finds its PR, and pushes what it held, through this field.
+
+```bash
+jq --arg url "{PR_URL}" '.pr_url = $url' .claude/state/develop-pipeline.lock \
+  > .claude/state/develop-pipeline.lock.tmp && mv .claude/state/develop-pipeline.lock.tmp .claude/state/develop-pipeline.lock
+```
+
 ---
 
 ## Restore Held Files
 
-After PR creation (under `openPr: late`, after the commit; on a readiness HALT, before halting), restore any files the pre-flight guard moved aside:
+Once the PR is on the lock (under `openPr: late`, after the commit, and again when the Readiness Step's `untracked-files` row held files; on a readiness HALT, before halting), restore any files the pre-flight guard moved aside:
 
 ```bash
-# HOLD_DIR, from the record the Pre-flight Guard wrote. A fresh shell has none, and restoring from an
-# unset HOLD_DIR restores nothing and strands the held files in /tmp.
-HOLD_DIR=$(cat .claude/state/step4-hold-dir.txt 2>/dev/null)
-if [ -n "$HOLD_DIR" ] && [ -d "$HOLD_DIR" ] && [ -n "$(ls -A "$HOLD_DIR" 2>/dev/null)" ]; then
-  cp -r "$HOLD_DIR"/. .
-  rm -rf "$HOLD_DIR"
-  echo "Restored held files from $HOLD_DIR"
-fi
-rm -f .claude/state/step4-hold-dir.txt
+command node .agents/skills/{develop-story|develop-task|develop-bug}/references/step4-hold.js restore || exit 1
 ```
+
+With nothing held it does nothing. A held file never replaces a different one that came back under its name: both stay, and the `HALT:` line names them.
 
 ---
 
@@ -336,11 +291,6 @@ After the PR is created:
 - Record the PR URL in the Decisions Log and in the **PR** field of the Completion section
 - Update Pipeline Progress Notes: `PR #{N}: {url}` — e.g. `PR #42: https://github.com/org/repo/pull/42`
 - Update Pipeline Progress: ✅ create-pr
-- **Update the lock file with the PR URL** so the PreCompact hook can post pause comments:
-  ```bash
-  jq --arg url "{PR_URL}" '.pr_url = $url' .claude/state/develop-pipeline.lock \
-    > .claude/state/develop-pipeline.lock.tmp && mv .claude/state/develop-pipeline.lock.tmp .claude/state/develop-pipeline.lock
-  ```
 
 ### Post-PR State Verification (shared — uses tracker state poller)
 

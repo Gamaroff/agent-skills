@@ -270,13 +270,16 @@ EXTRA_SCOPES=({extra-scope-paths})
 SCOPE_ARGS=(--scope "{work-item-dir}")
 for s in "${EXTRA_SCOPES[@]}"; do SCOPE_ARGS+=(--scope "$s"); done
 # Paths Step 4's guard held and restored: scoped, so one still uncommitted fails (see above). Only a
-# record for THIS work item is read (first line), and only paths that still exist are passed,
-# because verify-push-state refuses a scope that names nothing.
+# record for THIS work item is read (first line), and only paths git still lists are passed: one
+# deleted or added to .gitignore since has nothing to commit, and verify-push-state refuses a scope
+# that names nothing.
 HELD_REC=.claude/state/step4-held-paths.txt
 if [ "$(head -1 "$HELD_REC" 2>/dev/null)" = "{work-item-dir}" ]; then
   while IFS= read -r p; do
     p="${p%/}"
-    [ -n "$p" ] && [ -e "$p" ] && SCOPE_ARGS+=(--scope "$p")
+    [ -n "$p" ] && [ -e "$p" ] \
+      && [ -n "$(git --literal-pathspecs ls-files --cached --others --exclude-standard -- "$p")" ] \
+      && SCOPE_ARGS+=(--scope "$p")
   done < <(tail -n +2 "$HELD_REC")
 elif [ -s "$HELD_REC" ]; then
   # Named, never silent: a record for another work item is not applied here (task.147 QA-3, CR-2).

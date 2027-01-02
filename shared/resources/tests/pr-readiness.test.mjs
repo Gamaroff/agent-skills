@@ -15,6 +15,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -97,12 +98,12 @@ function advanceBase(wt, file, text) {
   git(wt, "checkout", "-q", "feature/x");
 }
 
-function ready(wt, args = ["--base", "develop"]) {
+function ready(wt, args = ["--base", "develop"], env = {}) {
   let r;
   for (let i = 0; i <= BUDGET.retries; i += 1) {
     r = boundedSpawnSync("bash", [SCRIPT, ...args], {
       cwd: wt,
-      env: ENV,
+      env: { ...ENV, ...env },
       encoding: "utf8",
       timeout: BUDGET.timeoutMs,
     });
@@ -440,15 +441,17 @@ test("a file the base deleted and a hand merge kept is unreviewed, though the tr
 });
 
 test("a re-run after a failed test still names the merge made since the reviewed commit (T394-CR-3)", (t) => {
-  const wt = reviewed(t, { pipeline: "  affectedTestCommand: test -f ok\n" });
+  const wt = reviewed(t, {
+    pipeline: "  affectedTestCommand: test -f .claude/ok\n",
+  });
   advanceBase(wt, "shared.txt", LINES.replace("9\n", "theirs\n"));
 
   const first = ready(wt);
   assert.equal(first.json.reason, "tests-failed", first.err);
   assert.deepEqual(first.json.overlap, ["shared.txt"]);
 
-  // `ok` is untracked: it lets the test command pass without a commit no review has read.
-  write(wt, "ok", "ok\n");
+  // `.claude/` is ignored: it lets the test command pass without a commit no review has read.
+  write(wt, ".claude/ok", "ok\n");
   // Every later run answers the same: nothing was stored that a resume could lose (T394-C3-CR-1).
   for (const run of [2, 3]) {
     const r = ready(wt);
@@ -493,6 +496,474 @@ test("the records in the work item's directory need no second review, however th
     const r = ready(wt);
     assert.equal(r.json.reason, "ready", `${spell(DIR, wt)}: ${r.err}`);
   }
+});
+
+test("a file under the work item's directory that is not a record needs review (T395)", (t) => {
+  for (const name of [
+    "tool.sh",
+    "perf/measure.ts",
+    "md", // no extension, though it spells one
+    "notes.md.sh",
+    "task.1.qa.sh", // no cycle number
+    "task.1.qa.1", // nothing after the number
+  ]) {
+    const wt = reviewed(t);
+    commit(wt, `${DIR}/${name}`, "1\n");
+    unreviewed(wt, [`${DIR}/${name}`], name);
+  }
+});
+
+test("every kind of record under the work item's directory is left out (T395)", (t) => {
+  const wt = reviewed(t);
+  for (const ext of "md yml yaml json txt svg png jpg jpeg gif".split(" "))
+    write(wt, `${DIR}/deep er/a record.${ext}`, "1\n");
+  write(wt, `${DIR}/task.1.qa.1.security.setup.sh`, "1\n");
+  write(wt, `${DIR}/task.1.x.qa.12.probe.js`, "1\n");
+  commit(wt, `${DIR}/last.md`, "1\n");
+  assert.equal(ready(wt).json.reason, "ready");
+
+  // The same names elsewhere are not this item's records, a directory that only starts alike included.
+  commit(wt, `${DIR}-other/a.md`, "1\n");
+  commit(wt, "src/task.1.qa.1.setup.sh", "1\n");
+  unreviewed(wt, [`${DIR}-other/a.md`, "src/task.1.qa.1.setup.sh"]);
+});
+
+test("a deleted file under the directory is judged by its name too (T395)", (t) => {
+  const wt = reviewed(t);
+  write(wt, `${DIR}/tool.sh`, "1\n");
+  commit(wt, `${DIR}/notes.md`, "1\n");
+  gate(wt, { n: 2 });
+  git(wt, "add", "-A");
+  git(wt, "commit", "-q", "-m", "gate 2");
+  assert.equal(ready(wt).json.reason, "ready");
+  git(wt, "rm", "-q", `${DIR}/tool.sh`, `${DIR}/notes.md`);
+  git(wt, "commit", "-q", "-m", "drop");
+  unreviewed(wt, [`${DIR}/tool.sh`]);
+});
+
+test("a conflict under the directory counts for a script and not for a record (T395)", (t) => {
+  for (const [name, paths] of [
+    ["tool.sh", [`${DIR}/tool.sh`]],
+    ["notes.md", []],
+  ]) {
+    const wt = reviewed(t);
+    const file = `${DIR}/${name}`;
+    commit(wt, file, "mine\n");
+    gate(wt, { n: 2 });
+    git(wt, "add", "-A");
+    git(wt, "commit", "-q", "-m", "gate 2");
+    advanceBase(wt, file, "theirs\n");
+    git(wt, "fetch", "-q", "origin");
+    assert.throws(() => git(wt, "merge", "-q", "--no-edit", "origin/develop"));
+    write(wt, file, "resolved\n");
+    git(wt, "add", "-A");
+    git(wt, "commit", "-q", "-m", "merge base");
+    if (paths.length) unreviewed(wt, paths, name);
+    else assert.equal(ready(wt).json.reason, "ready", name);
+  }
+});
+
+test("a lock that names the repository root makes no file a record (T395)", (t) => {
+  const wt = reviewed(t);
+  write(wt, "task.1.gate.1.x.yml", `gate: PASS\nhead: '${head(wt)}'\n`);
+  setLock(wt, { task_or_story_directory: "." });
+  git(wt, "add", "-A");
+  git(wt, "commit", "-q", "-m", "gate");
+  commit(wt, "notes.md", "1\n");
+  unreviewed(wt, ["notes.md", "task.1.gate.1.x.yml"]);
+});
+
+test("an untracked file stops the run before any configured command (T395)", (t) => {
+  for (const key of ["prepareCommand", "affectedTestCommand"]) {
+    // The defect: the test passes here because of a file the PR will not hold.
+    const { wt } = fixture(t, {
+      pipeline: `  ${key}: echo ran >> .git/ran; . ./helper.sh\n`,
+    });
+    write(wt, "helper.sh", "true\n");
+    write(wt, "sub dir/other.js", "1\n");
+    const r = ready(wt);
+    assert.equal(r.json.reason, "untracked-files", `${key} ${r.err}`);
+    assert.equal(r.code, 1);
+    assert.deepEqual(r.json.paths, ["helper.sh", "sub dir/other.js"]);
+    assert.equal(existsSync(join(wt, ".git/ran")), false, `${key} ran`);
+    for (const step of [r.json.prepare, r.json.test])
+      assert.match(String(step), /^not-(run|configured)$/);
+
+    git(wt, "add", "-A");
+    git(wt, "commit", "-q", "-m", "committed");
+    assert.equal(ready(wt).json.reason, "ready");
+  }
+});
+
+test("ignored files, .claude/ and this item's records do not stop the run (T395)", (t) => {
+  const { wt } = fixture(t, { pipeline: "  affectedTestCommand: exit 0\n" });
+  write(wt, ".git/info/exclude", "ignored.txt\n");
+  write(wt, "ignored.txt", "1\n");
+  write(
+    wt,
+    LOCK,
+    JSON.stringify({ skill: "develop-task", task_or_story_directory: DIR }),
+  );
+  write(wt, `${DIR}/task.1.implementation.1.x.md`, "report\n");
+  write(wt, `${DIR}/task.1.qa.1.security.setup.sh`, "1\n");
+  assert.equal(ready(wt).json.reason, "ready");
+
+  write(wt, `${DIR}/tool.sh`, "1\n");
+  const r = ready(wt);
+  assert.equal(r.json.reason, "untracked-files");
+  assert.deepEqual(r.json.paths, [`${DIR}/tool.sh`]);
+
+  // With no lock there is no work item, so nothing is a record.
+  rmSync(join(wt, LOCK));
+  assert.equal(ready(wt).json.paths.length, 3);
+});
+
+test("a modified tracked file is named before an untracked one (T395)", (t) => {
+  const { wt } = fixture(t, { pipeline: "  affectedTestCommand: exit 0\n" });
+  write(wt, "helper.sh", "true\n");
+  write(wt, "mine.txt", "edited\n");
+  assert.equal(ready(wt).json.reason, "dirty-tree");
+});
+
+test("more untracked names than one argument can hold are still reported (T395)", (t) => {
+  const { wt } = fixture(t, { pipeline: "  affectedTestCommand: exit 0\n" });
+  mkdirSync(join(wt, "out"));
+  // Linux caps one environment string at 128 KiB; these names come to about 300 KiB.
+  for (let i = 0; i < 1500; i += 1)
+    writeFileSync(join(wt, "out", `${"n".repeat(200)}${i}.html`), "");
+  const r = ready(wt);
+  assert.equal(r.json?.reason, "untracked-files", r.err);
+  assert.equal(r.json.paths.length, 1500);
+});
+
+// git prints such a name in quotes unless it is asked for NUL separators.
+const AWKWARD = ['a "q"', "back\\slash", "tab\there", "new\nline", "sp ace é"];
+
+test("a name git would quote is judged and reported as it is (T395-CR-5)", (t) => {
+  // Committed after the review, then untracked beside a command: both read the same rule.
+  const late = reviewed(t);
+  const { wt: early } = fixture(t, {
+    pipeline: "  affectedTestCommand: exit 0\n",
+  });
+  write(
+    early,
+    LOCK,
+    JSON.stringify({ skill: "develop-task", task_or_story_directory: DIR }),
+  );
+  for (const wt of [late, early])
+    for (const name of AWKWARD) write(wt, `${DIR}/${name}.md`, "1\n");
+  git(late, "add", "-A");
+  git(late, "commit", "-q", "-m", "records");
+  for (const wt of [late, early]) {
+    const r = ready(wt);
+    assert.equal(r.json.reason, "ready", JSON.stringify(r.json));
+  }
+
+  const scripts = AWKWARD.map((name) => `${DIR}/${name}.sh`);
+  for (const wt of [late, early])
+    for (const file of scripts) write(wt, file, "1\n");
+  git(late, "add", "-A");
+  git(late, "commit", "-q", "-m", "scripts");
+  assert.deepEqual(ready(late).json.paths.sort(), [...scripts].sort());
+  const r = ready(early);
+  assert.equal(r.json.reason, "untracked-files");
+  assert.deepEqual(r.json.paths.sort(), [...scripts].sort());
+});
+
+test("a conflict, a dirty file and an overlap are named as they are (T395-CR-5)", (t) => {
+  const { wt } = fixture(t);
+  const name = 'a\t"q".txt';
+  git(wt, "checkout", "-q", "develop");
+  commit(wt, name, LINES);
+  git(wt, "push", "-q", "origin", "develop");
+  git(wt, "checkout", "-q", "feature/x");
+  git(wt, "merge", "-q", "--no-edit", "develop");
+  commit(wt, name, LINES.replace("1\n", "mine\n"));
+
+  write(wt, name, "edited\n");
+  const dirty = ready(wt).json;
+  assert.equal(dirty.reason, "dirty-tree");
+  assert.deepEqual(dirty.paths, [name]);
+  git(wt, "checkout", "-q", "--", name);
+
+  advanceBase(wt, name, LINES.replace("9\n", "theirs\n"));
+  const merged = ready(wt).json;
+  assert.equal(merged.reason, "ready");
+  assert.deepEqual(merged.overlap, [name]);
+
+  advanceBase(wt, name, LINES.replace("1\n", "theirs\n"));
+  const conflict = ready(wt).json;
+  assert.equal(conflict.reason, "base-conflict");
+  assert.deepEqual(conflict.paths, [name]);
+});
+
+test("a conflict resolved by hand is judged by its own name (T395-CR-5)", (t) => {
+  for (const [ext, paths] of [
+    ["md", []],
+    ["sh", [`${DIR}/a\t"q".sh`]],
+  ]) {
+    const wt = reviewed(t);
+    const file = `${DIR}/a\t"q".${ext}`;
+    commit(wt, file, "mine\n");
+    gate(wt, { n: 2 });
+    git(wt, "add", "-A");
+    git(wt, "commit", "-q", "-m", "gate 2");
+    advanceBase(wt, file, "theirs\n");
+    git(wt, "fetch", "-q", "origin");
+    assert.throws(() => git(wt, "merge", "-q", "--no-edit", "origin/develop"));
+    write(wt, file, "resolved\n");
+    git(wt, "add", "-A");
+    git(wt, "commit", "-q", "-m", "merge base");
+    if (paths.length) unreviewed(wt, paths, ext);
+    else assert.equal(ready(wt).json.reason, "ready", ext);
+  }
+});
+
+test("carried and prepared content under such a name needs no second review (T395-CR-5)", (t) => {
+  const wt = reviewed(t, {
+    pipeline: "  prepareCommand: sh ./.git/prepare.sh\n",
+  });
+  write(wt, ".git/prepare.sh", "exit 0\n");
+  for (const name of AWKWARD) write(wt, `docs/${name}.md`, "fixed\n");
+  git(wt, "add", "docs");
+  assert.equal(ready(wt, ["--record-carry"]).json.reason, "recorded");
+  git(wt, "commit", "-q", "-m", "carry");
+  assert.equal(ready(wt).json.reason, "ready");
+
+  write(
+    wt,
+    ".git/prepare.sh",
+    'for f in docs/*.md; do echo made > "$f"; done\n',
+  );
+  const made = ready(wt).json;
+  assert.equal(made.reason, "prepare-changed-files");
+  assert.deepEqual(
+    made.paths.sort(),
+    AWKWARD.map((name) => `docs/${name}.md`).sort(),
+  );
+  git(wt, "commit", "-q", "-am", "prepared");
+  assert.equal(ready(wt).json.reason, "ready");
+
+  // Content, not name: an edit of one of them is still seen.
+  commit(wt, `docs/${AWKWARD[0]}.md`, "mine\n");
+  write(wt, ".git/prepare.sh", "exit 0\n");
+  unreviewed(wt, [`docs/${AWKWARD[0]}.md`]);
+});
+
+// macOS refuses to create such a name.
+test(
+  "carried and prepared content under a name that is not UTF-8 needs no second review (T395-CR4-7)",
+  { skip: process.platform === "darwin" },
+  (t) => {
+    const wt = reviewed(t, {
+      pipeline: "  prepareCommand: sh ./.git/prepare.sh\n",
+    });
+    const lock = join(wt, ".claude/state/develop-pipeline.lock");
+    // Every other writer of the lock reads it and writes it back as text.
+    const rewritten = () =>
+      writeFileSync(lock, execFileSync("jq", [".", lock]));
+    write(wt, ".git/prepare.sh", "exit 0\n");
+    mkdirSync(join(wt, "docs"), { recursive: true });
+    for (const byte of [0xe8, 0xe9])
+      writeFileSync(
+        Buffer.concat([
+          Buffer.from(`${wt}/docs/caf`),
+          Buffer.from([byte]),
+          Buffer.from(".md"),
+        ]),
+        `${byte}\n`,
+      );
+    git(wt, "add", "docs");
+    assert.equal(ready(wt, ["--record-carry"]).json.reason, "recorded");
+    rewritten();
+    git(wt, "commit", "-q", "-m", "carry");
+    assert.equal(ready(wt).json.reason, "ready");
+
+    write(
+      wt,
+      ".git/prepare.sh",
+      'for f in docs/caf*; do echo made > "$f"; done\n',
+    );
+    assert.equal(ready(wt).json.reason, "prepare-changed-files");
+    rewritten();
+    git(wt, "commit", "-q", "-am", "prepared");
+    assert.equal(ready(wt).json.reason, "ready");
+  },
+);
+
+test("a git listing that fails is never read as an empty one (T395-CR-5)", (t) => {
+  const real = execFileSync("bash", ["-c", "command -v git"], {
+    encoding: "utf8",
+  }).trim();
+  const moved = (wt) => {
+    advanceBase(wt, "theirs.txt", "1\n");
+    return wt;
+  };
+  const commands = (keys) =>
+    fixture(t, { pipeline: keys.map((k) => `  ${k}: exit 0\n`).join("") }).wt;
+  const both = ["prepareCommand", "affectedTestCommand"];
+  // The n-th call of that git command fails, and only that one.
+  for (const [broken, nth, wt, reason] of [
+    ["ls-files", 1, commands(["affectedTestCommand"]), "untracked-files"],
+    ["diff-tree", 1, reviewed(t), "no-passing-review"],
+    ["merge-tree", 1, moved(reviewed(t)), "no-passing-review"],
+    // Before the merge, on each side of prepareCommand, and after the tests (T395-CR2-1).
+    ...[1, 2, 3, 4].map((n) => ["status", n, commands(both), "dirty-tree"]),
+    // What the base changed, what the branch had changed, and what a command committed.
+    // "-z" leaves out the calls of the engine that reads the configuration.
+    ["diff -z", 1, moved(fixture(t).wt), "base-unreadable"],
+    ["diff -z", 2, moved(fixture(t).wt), "base-unreadable"],
+    ["diff -z", 3, moved(fixture(t).wt), "dirty-tree"],
+  ]) {
+    const label = `${broken} call ${nth}`;
+    const bin = join(wt, ".git/shim");
+    mkdirSync(bin);
+    writeFileSync(
+      join(bin, "git"),
+      `#!/bin/sh
+case " $* " in *" ${broken} "*)
+  echo x >> '${bin}/calls'
+  [ "$(grep -c x '${bin}/calls')" -ne ${nth} ] || exit 128 ;;
+esac
+exec '${real}' "$@"
+`,
+      { mode: 0o755 },
+    );
+    const r = ready(wt, undefined, { PATH: `${bin}:${ENV.PATH}` });
+    assert.equal(r.json?.reason, reason, `${label} ${r.err}`);
+    assert.equal(r.code, 1, label);
+    assert.deepEqual(r.json.paths, [], label);
+    assert.notEqual(r.json.detail, "", label);
+    assert.equal(ready(wt).json.reason, "ready", `${label} control`);
+  }
+});
+
+// macOS refuses to create such a name.
+test(
+  "a name that is not UTF-8 is listed in a UTF-8 locale (T395-CR2-5)",
+  { skip: process.platform === "darwin" },
+  (t) => {
+    const { wt } = fixture(t, {
+      pipeline: "  prepareCommand: sh ./.git/prepare.sh\n",
+    });
+    write(wt, ".git/prepare.sh", "exit 0\n");
+    const file = Buffer.concat([
+      Buffer.from(`${wt}/caf`),
+      Buffer.from([0xe9]),
+      Buffer.from(".txt"),
+    ]);
+    const save = (text) => {
+      writeFileSync(file, text);
+      git(wt, "add", "-A");
+      git(wt, "commit", "-q", "-m", "save");
+    };
+    save(LINES);
+    git(wt, "push", "-q", "origin", "HEAD:develop");
+    git(wt, "branch", "-f", "develop", "HEAD");
+    save(LINES.replace("1\n", "mine\n"));
+    git(wt, "checkout", "-q", "develop");
+    save(LINES.replace("9\n", "theirs\n"));
+    git(wt, "push", "-q", "origin", "develop");
+    git(wt, "checkout", "-q", "feature/x");
+    const utf8 = { LC_ALL: "C.UTF-8" };
+    const shown = "caf\ufffd.txt"; // JSON holds text, so the byte is shown replaced
+    const r = ready(wt, undefined, utf8);
+    assert.equal(r.json.reason, "ready", r.err);
+    assert.deepEqual(r.json.mergeChanged, [shown]);
+    assert.deepEqual(r.json.overlap, [shown]);
+
+    write(wt, ".git/prepare.sh", 'for f in caf*; do echo made > "$f"; done\n');
+    const made = ready(wt, undefined, utf8).json;
+    assert.equal(made.reason, "prepare-changed-files");
+    assert.deepEqual(made.paths, [shown]);
+  },
+);
+
+test("a gate with a byte that is not UTF-8 on a line the script reads is still a pass (T395)", (t) => {
+  const wt = reviewed(t);
+  const file = join(wt, `${DIR}/task.1.gate.1.x.yml`);
+  const plain = readFileSync(file, "latin1");
+  for (const key of ["gate", "head"]) {
+    const noted = plain.replace(
+      new RegExp(`^${key}: .*$`, "m"),
+      (line) => `${line} # caf\xe9`,
+    );
+    assert.notEqual(noted, plain, key);
+    writeFileSync(file, noted, "latin1");
+    git(wt, "commit", "-q", "-am", `a note on the ${key} line`);
+    const r = ready(wt, undefined, { LC_ALL: "C.UTF-8" });
+    assert.equal(r.json.reason, "ready", `${key}: ${r.json.detail} ${r.err}`);
+  }
+});
+
+// The tools of macOS fail on such a byte where those of Linux do not, so this asks what each one is given.
+test("every filter the script runs gets the C locale, whatever the caller has (T395)", (t) => {
+  const wt = reviewed(t);
+  commit(wt, "late.txt", "1\n");
+  const bin = join(wt, ".git/shim");
+  mkdirSync(bin);
+  const tools = ["awk", "cut", "grep", "sed", "sort", "tr"];
+  for (const tool of tools) {
+    const real = execFileSync("bash", ["-c", `type -P ${tool}`], {
+      encoding: "utf8",
+    }).trim();
+    writeFileSync(
+      join(bin, tool),
+      `#!/bin/sh\necho "${tool} $LC_ALL" >> '${bin}/calls'\nexec '${real}' "$@"\n`,
+      { mode: 0o755 },
+    );
+  }
+  const utf8 = { LC_ALL: "C.UTF-8", PATH: `${bin}:${ENV.PATH}` };
+  assert.deepEqual(ready(wt, undefined, utf8).json.paths, ["late.txt"]);
+  write(wt, "late.txt", "2\n");
+  assert.equal(ready(wt, undefined, utf8).json.reason, "dirty-tree");
+  // qa-cycle.sh, a script of its own, keeps the caller's locale, so the calls in C are the ones to count.
+  const calls = readFileSync(join(bin, "calls"), "utf8").trim().split("\n");
+  const inC = new Set(
+    calls.filter((c) => c.endsWith(" C")).map((c) => c.split(" ")[0]),
+  );
+  assert.deepEqual([...inC].sort(), tools);
+});
+
+test("the configured commands keep the caller's locale", (t) => {
+  const { wt } = fixture(t, {
+    pipeline: '  affectedTestCommand: test "$LC_ALL" = C.UTF-8\n',
+  });
+  assert.equal(
+    ready(wt, undefined, { LC_ALL: "C.UTF-8" }).json.reason,
+    "ready",
+  );
+});
+
+test("a linked .claude does not stop the run (T395-CR2-2)", (t) => {
+  const { dir, wt } = fixture(t, {
+    pipeline: "  affectedTestCommand: exit 0\n",
+  });
+  // `.claude/` ignores a directory, and git lists the link.
+  write(wt, ".git/info/exclude", ".claude/\n");
+  mkdirSync(join(dir, "shared-claude"));
+  symlinkSync(join(dir, "shared-claude"), join(wt, ".claude"));
+  assert.equal(git(wt, "status", "--porcelain"), "?? .claude");
+  assert.equal(ready(wt).json.reason, "ready");
+  write(wt, ".claude-notes", "1\n");
+  assert.deepEqual(ready(wt).json.paths, [".claude-notes"]);
+});
+
+test("a staged rename names the old path and the new one (T395-CR-5)", (t) => {
+  const { wt } = fixture(t);
+  git(wt, "mv", "mine.txt", "other.txt");
+  const r = ready(wt).json;
+  assert.equal(r.reason, "dirty-tree");
+  assert.deepEqual(r.paths.sort(), ["mine.txt", "other.txt"]);
+});
+
+test("one run runs each configured command once (T395)", (t) => {
+  const { wt } = fixture(t, {
+    pipeline:
+      "  prepareCommand: echo prepare >> .git/ran\n  affectedTestCommand: echo test >> .git/ran\n",
+  });
+  assert.equal(ready(wt).json.reason, "ready");
+  assert.equal(readFileSync(join(wt, ".git/ran"), "utf8"), "prepare\ntest\n");
 });
 
 test("--record-carry passes the staged fixes once; nothing staged later is taken for reviewed", (t) => {

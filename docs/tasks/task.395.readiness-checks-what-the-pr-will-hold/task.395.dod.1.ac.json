@@ -1,0 +1,257 @@
+{
+  "schema": 1,
+  "dod_n": 1,
+  "head": "a3b599a14690ea1ca792aefcab0e12f78ed112b9",
+  "dirty_paths": [
+    "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.implementation.1.readiness-checks-what-the-pr-will-hold-initial-run.md",
+    "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.pr-review.1.readiness-checks-what-the-pr-will-hold.md",
+    "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md"
+  ],
+  "document": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md",
+  "result": {
+    "bytes": 10492,
+    "sha256": "0a0c40ac218d2fe1e1644bae66e93fc0f43aede18a27c55e2e05837767923dd1",
+    "verified": true
+  },
+  "scope": {
+    "mode": "full",
+    "reason": "no-prior-record",
+    "rejudged": 11,
+    "carried": 0
+  },
+  "criteria": [
+    {
+      "id": "#1",
+      "text_hash": "9b8757a661bcd36ce6f0a719780b20df85f01dd44e227b1eca0bce4ab6cf209d",
+      "status": "PASS",
+      "description": "Non-record file under the work item directory after a passing gate gives unreviewed-commits",
+      "code_citation": "shared/resources/pr-readiness.sh:345",
+      "test_citation": "shared/resources/tests/pr-readiness.test.mjs:501",
+      "members": [],
+      "non_member_fail": null,
+      "note": "compare() skips only is_record paths and line 406 finishes unreviewed-commits. The test commits six non-record names and asserts each path. Lane: npm test in .github/workflows/test.yml."
+    },
+    {
+      "id": "#2",
+      "text_hash": "d92d4d3d7cb319d7c7803343ed276200748b6e2ef302f093267882a11e6738e1",
+      "status": "PASS",
+      "description": "Records added after a passing gate, including a .qa.N. setup script, give ready",
+      "code_citation": "shared/resources/pr-readiness.sh:313",
+      "test_citation": "shared/resources/tests/pr-readiness.test.mjs:516",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The test commits all ten record extensions and two .qa.N. scripts and asserts ready, then shows the same names elsewhere are refused."
+    },
+    {
+      "id": "#3",
+      "text_hash": "b1a098b4e55ea9532e0f1304989cc9b9e9c6e8d7102d03657c5670f4fbafdddc",
+      "status": "PASS",
+      "description": "With a command configured an untracked file gives untracked-files; no command runs; otherwise unchanged",
+      "code_citation": "shared/resources/pr-readiness.sh:419",
+      "test_citation": "shared/resources/tests/pr-readiness.test.mjs:576",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The test covers each command key, asserts the paths, and asserts the command left no trace. The no-command half is pinned at pr-readiness.test.mjs:163."
+    },
+    {
+      "id": "#4",
+      "text_hash": "6185b87982497e332e7cfd762bd51973ee63f52cb3d9f58d84fb8b7bad48c0ed",
+      "status": "PASS",
+      "description": "Readiness table says what to do for untracked-files and to restore on every exit",
+      "code_citation": "shared/resources/develop-pipeline-step-4-create-pr.md:218",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [
+        {
+          "member": "what to do for untracked-files",
+          "evidence": "shared/resources/develop-pipeline-step-4-create-pr.md:218",
+          "status": "PASS"
+        },
+        {
+          "member": "restore once the PR is open",
+          "evidence": "shared/resources/develop-pipeline-step-4-create-pr.md:218",
+          "status": "PASS"
+        },
+        {
+          "member": "restore before going back to the review",
+          "evidence": "shared/resources/develop-pipeline-step-4-create-pr.md:218",
+          "status": "PASS"
+        },
+        {
+          "member": "restore before a HALT",
+          "evidence": "shared/resources/develop-pipeline-step-4-create-pr.md:226",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "The row says commit this run's work, hold the rest, run again, HALT on a second one, and run Restore Held Files on every way out. The path is also acted out in evals/shared/tests/open-pr-late-wiring.test.mjs:260."
+    },
+    {
+      "id": "#5",
+      "text_hash": "90b738edf3853827b8d0a772bc1442d6970dd0829a849bcd0f63562178ba8384",
+      "status": "PASS",
+      "description": "Files held by a second guard run, after an earlier Restore, are restored",
+      "code_citation": "shared/resources/step4-hold.js:411",
+      "test_citation": "shared/resources/tests/step-4-leak-check.test.mjs:239",
+      "members": [],
+      "non_member_fail": null,
+      "note": "The test runs guard, Restore, guard, Restore with the shipped blocks in bash and zsh and checks the content of every file. CI installs zsh."
+    },
+    {
+      "id": "#6",
+      "text_hash": "e6ba76667c36d5b0aaa9002ba980d2ca83804c5481f95ba25e9c73abe3f6346a",
+      "status": "PASS",
+      "description": "One run of the script runs each configured command once",
+      "code_citation": "shared/resources/pr-readiness.sh:446",
+      "test_citation": "shared/resources/tests/pr-readiness.test.mjs:914",
+      "members": [
+        {
+          "member": "prepareCommand",
+          "evidence": "shared/resources/tests/pr-readiness.test.mjs:920",
+          "status": "PASS"
+        },
+        {
+          "member": "affectedTestCommand",
+          "evidence": "shared/resources/tests/pr-readiness.test.mjs:920",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Each command appends to one log; the log must equal prepare, test. The prepareCommand call is at pr-readiness.sh:432."
+    },
+    {
+      "id": "#7",
+      "text_hash": "52063d01c762727a8aaadbdab2b2185ba4c4485fb9b747e76b1b978f093c1116",
+      "status": "PASS",
+      "description": "Record rule judges a path by name alone; a deleted file is judged alike",
+      "code_citation": "shared/resources/pr-readiness.sh:312",
+      "test_citation": "shared/resources/tests/pr-readiness.test.mjs:531",
+      "members": [],
+      "non_member_fail": null,
+      "note": "is_record only matches the path string. The test deletes tool.sh and notes.md and expects only tool.sh to be named."
+    },
+    {
+      "id": "#8",
+      "text_hash": "eede9ebd3deacdfb9dd10c4000520ff215e28261dd966053ed1e582251120083",
+      "status": "FAIL",
+      "description": "Each new behaviour is mutation-proved, recorded in the QA report",
+      "code_citation": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.1.readiness-checks-what-the-pr-will-hold.md:98",
+      "test_citation": "NOT_APPLICABLE: process criterion",
+      "members": [
+        {
+          "member": "the record rule",
+          "evidence": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.1.readiness-checks-what-the-pr-will-hold.md:98",
+          "status": "PASS"
+        },
+        {
+          "member": "the untracked check",
+          "evidence": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.1.readiness-checks-what-the-pr-will-hold.md:103",
+          "status": "PASS"
+        },
+        {
+          "member": "the path lists on stdin",
+          "evidence": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.1.readiness-checks-what-the-pr-will-hold.md:122",
+          "status": "PASS"
+        },
+        {
+          "member": "the guard and Restore never overwrite a held file",
+          "evidence": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.1.readiness-checks-what-the-pr-will-hold.md:114",
+          "status": "PASS"
+        },
+        {
+          "member": "the cycle 1 fixes",
+          "evidence": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.2.readiness-checks-what-the-pr-will-hold.md:124",
+          "status": "PASS"
+        },
+        {
+          "member": "the cycle 2 fixes",
+          "evidence": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.3.readiness-checks-what-the-pr-will-hold.md:122",
+          "status": "PASS"
+        },
+        {
+          "member": "the cycle 3 fixes",
+          "evidence": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.4.readiness-checks-what-the-pr-will-hold.md:124",
+          "status": "FAIL"
+        },
+        {
+          "member": "the cycle 4 fixes",
+          "evidence": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.5.readiness-checks-what-the-pr-will-hold.md:118",
+          "status": "FAIL"
+        },
+        {
+          "member": "the cycle 5 fixes",
+          "evidence": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.6.readiness-checks-what-the-pr-will-hold.md:112",
+          "status": "FAIL"
+        },
+        {
+          "member": "the cycle 6 fixes",
+          "evidence": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.7.readiness-checks-what-the-pr-will-hold.md:110",
+          "status": "FAIL"
+        },
+        {
+          "member": "sed runs in the C locale (cycle 4, for macOS)",
+          "evidence": null,
+          "status": "FAIL"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "QA reports 1 to 3 name the revert and the red test for each mutant. From cycle 3's fixes on, they do not name the red test, which the process rule requires: QA 4 gives only counts of red tests, and QA 5, 6 and 7 give only mutant counts and 'covered', beside a general line that every mutant turned at least one committed test red. This is a gap in the record; I found no sign that the proofs were not run. To close it, add the red test titles for each row to a committed record. The sed wrapper (pr-readiness.sh:114) has no mutation proof in any QA report; the staged task document says a Linux test cannot tell it apart. Instruction-only changes (T395-CR4-10, CR5-2, CR6-2) were not counted as members."
+    },
+    {
+      "id": "#9",
+      "text_hash": "7199c4294e2e8dd487c40058656cdf4f481f6a2f8eda62fc5eb76cb01887aa39",
+      "status": "PASS",
+      "description": "CI is green on the PR head",
+      "code_citation": ".github/workflows/test.yml:1",
+      "test_citation": "NOT_APPLICABLE: CI-state criterion",
+      "members": [],
+      "non_member_fail": null,
+      "note": "resolved from CI reading 1: SUCCESS @ a3b599a14690ea1ca792aefcab0e12f78ed112b9 — Asks that every PR check is green on head a3b599a14690: the suite (test.yml), skill validation and the bundle check (validate.yml:74, validate.yml:129) and ShellCheck (shellcheck.yml).",
+      "ci_reading": "CI reading 1: SUCCESS @ a3b599a14690ea1ca792aefcab0e12f78ed112b9"
+    },
+    {
+      "id": "#10",
+      "text_hash": "f925e39be42a907e6068692777fed56bdc94858932abf0a38eec61d6e7bc4ed4",
+      "status": "PASS",
+      "description": "Both breaking changes are in CHANGELOG.md with their migration path",
+      "code_citation": "CHANGELOG.md:9",
+      "test_citation": "evals/shared/tests/changelog-entry-drift.test.mjs:305",
+      "members": [
+        {
+          "member": "an untracked file stops the PR when a command is configured",
+          "evidence": "CHANGELOG.md:9",
+          "status": "PASS"
+        },
+        {
+          "member": "code in the work item directory needs review under openPr late",
+          "evidence": "CHANGELOG.md:16",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Lines 9-15 state the stop and the way out: commit, add to .gitignore or move away. Lines 16-18 state the review rule, its cost of one more cycle, and that there is nothing to change. The guard runs in npm test but only requires this task's citation once the task is accepted and its PR merged; it does not check the wording."
+    },
+    {
+      "id": "#11",
+      "text_hash": "283351897b438af139e2e5eedf60f238672d8d1a692bafb3f45a883e4925027d",
+      "status": "PASS",
+      "description": "docs/reference/configuration.md states both rules",
+      "code_citation": "docs/reference/configuration.md:529",
+      "test_citation": "NOT_APPLICABLE: documentation criterion",
+      "members": [
+        {
+          "member": "the record rule",
+          "evidence": "docs/reference/configuration.md:529",
+          "status": "PASS"
+        },
+        {
+          "member": "the untracked rule",
+          "evidence": "docs/reference/configuration.md:534",
+          "status": "PASS"
+        }
+      ],
+      "non_member_fail": null,
+      "note": "Lines 529-531 define a record by the ten extensions or a .qa.N. name, matching is_record. Lines 534-538 state the untracked-files stop, its exceptions and the ways out, matching pr-readiness.sh:419-427."
+    }
+  ],
+  "advisories": []
+}
