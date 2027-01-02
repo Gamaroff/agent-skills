@@ -327,26 +327,26 @@ directory.
 **QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2027-01-02
-**Quality Score**: 50/100
+**Quality Score**: 80/100
 **Gate Decision**: CONCERNS
 
 ### QA Report
 
-- **Full Report**: [task.395.qa.4.readiness-checks-what-the-pr-will-hold.md](./task.395.qa.4.readiness-checks-what-the-pr-will-hold.md)
-- **Gate File**: [task.395.gate.4.readiness-checks-what-the-pr-will-hold.yml](./task.395.gate.4.readiness-checks-what-the-pr-will-hold.yml)
+- **Full Report**: [task.395.qa.5.readiness-checks-what-the-pr-will-hold.md](./task.395.qa.5.readiness-checks-what-the-pr-will-hold.md)
+- **Gate File**: [task.395.gate.5.readiness-checks-what-the-pr-will-hold.yml](./task.395.gate.5.readiness-checks-what-the-pr-will-hold.yml)
 
 ### Test Coverage Summary
 
-- **Tests Executed**: 10503 (10500 passed, 3 skipped)
+- **Tests Executed**: 10510 (10507 passed, 3 skipped)
 - **Phases Verified**: 3/4
 - **Critical Issues**: 0
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
 
-The four findings of cycle 3 are fixed. A review of the whole branch found nine more in the hold, restore and
-record steps: five medium and four low. A tenth, high, is the same on `develop` and goes to a follow-up: the
-guard holds an untracked `skills-config.yaml` until the PR is open.
+The nine findings of cycle 4 are fixed. The review of those fixes found three more: a link between two links is
+held (medium), a run stopped in Restore matches no row of the `openPr: late` resume table (medium), and a file
+restored and deleted earlier is named as lost (low). They are open, and the gate budget is spent.
 
 ## Change Log
 
@@ -364,6 +364,7 @@ guard holds an untracked `skills-config.yaml` until the PR is open.
 | 2027-01-02 |         | QA findings fixed — all 4 of cycle 3, 1 iteration; status → ready-for-review | qa-fix |
 | 2027-01-02 |         | QA gate CONCERNS (50/100) — 9 findings | qa-task |
 | 2027-01-02 |         | QA findings fixed — all 9 of cycle 4, 1 iteration | qa-fix |
+| 2027-01-02 |         | QA gate CONCERNS (80/100) — 3 findings | qa-task |
 
 ---
 

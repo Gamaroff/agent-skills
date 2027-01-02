@@ -4,7 +4,7 @@
 **Bug ID**: TASK-395-BUG-10
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2027-01-02
 
@@ -68,3 +68,4 @@ on the lock" runs the blocks in the document's own order until one fails.
 | 2027-01-02 | New | qa-task | Found by the diff review in QA cycle 4, reproduced by QA |
 | 2027-01-02 | In Progress | qa-fix | Root cause found |
 | 2027-01-02 | Ready for QA | qa-fix | Fixed; the test that runs the step's blocks in order passes in both shells |
+| 2027-01-02 | Closed | qa-task | Verified by task.395.qa.5.readiness-checks-what-the-pr-will-hold.md |
