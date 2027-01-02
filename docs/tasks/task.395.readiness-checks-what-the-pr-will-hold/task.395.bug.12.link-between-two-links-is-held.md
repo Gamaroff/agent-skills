@@ -4,7 +4,7 @@
 **Bug ID**: TASK-395-BUG-12
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2027-01-02
 
@@ -78,3 +78,4 @@ circular, leading nowhere, and leading to the whole project.
 | 2027-01-02 | New | qa-task | Found by the diff review in QA cycle 5, reproduced by QA |
 | 2027-01-02 | In Progress | qa-fix | Root cause found |
 | 2027-01-02 | Ready for QA | qa-fix | The guard stops before it moves anything; tests pass |
+| 2027-01-02 | Closed | qa-task | Verified by task.395.qa.6.readiness-checks-what-the-pr-will-hold.md |

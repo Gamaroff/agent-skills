@@ -4,7 +4,7 @@
 **Bug ID**: TASK-395-BUG-13
 **Severity**: MEDIUM
 **Priority**: P2
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2027-01-02
 
@@ -72,3 +72,4 @@ The resume detector's row for `openPr: late` no longer asks for an empty `pr_url
 | 2027-01-02 | New | qa-task | Found by the diff review in QA cycle 5; QA reproduced the lock state |
 | 2027-01-02 | In Progress | qa-fix | Root cause found |
 | 2027-01-02 | Ready for QA | qa-fix | The table has a row for this state |
+| 2027-01-02 | Closed | qa-task | Verified by task.395.qa.6.readiness-checks-what-the-pr-will-hold.md |

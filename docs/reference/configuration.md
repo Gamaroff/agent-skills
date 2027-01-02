@@ -537,8 +537,9 @@ With either command configured, an untracked file stops the step before a comman
 until the PR is open. Ignored files, `.claude/` and the work item's records do not count. So a command
 whose output is not ignored is named on the next run. Installed skills are never held aside, because the
 pipeline runs from them: commit `.agents/skills/` or ignore it, or the run stops here. Step 4 also
-stops, and moves nothing, when a skill is reached through another untracked link or directory of the
-project: commit that one or ignore it too.
+stops, and moves nothing, when a skill in `.agents/skills/` or `.claude/skills/`, or a file it links to,
+lies on another untracked path of the project: commit that path or ignore it too. A link to the whole
+project does not count.
 
 A command in quotes that holds an escape (`"echo \"a b\""`) is refused: use the other quote style.
 

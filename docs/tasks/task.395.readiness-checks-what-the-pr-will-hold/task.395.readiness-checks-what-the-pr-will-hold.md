@@ -332,21 +332,21 @@ directory.
 
 ### QA Report
 
-- **Full Report**: [task.395.qa.5.readiness-checks-what-the-pr-will-hold.md](./task.395.qa.5.readiness-checks-what-the-pr-will-hold.md)
-- **Gate File**: [task.395.gate.5.readiness-checks-what-the-pr-will-hold.yml](./task.395.gate.5.readiness-checks-what-the-pr-will-hold.yml)
+- **Full Report**: [task.395.qa.6.readiness-checks-what-the-pr-will-hold.md](./task.395.qa.6.readiness-checks-what-the-pr-will-hold.md)
+- **Gate File**: [task.395.gate.6.readiness-checks-what-the-pr-will-hold.yml](./task.395.gate.6.readiness-checks-what-the-pr-will-hold.yml)
 
 ### Test Coverage Summary
 
-- **Tests Executed**: 10510 (10507 passed, 3 skipped)
+- **Tests Executed**: 10520 (10517 passed, 3 skipped)
 - **Phases Verified**: 3/4
 - **Critical Issues**: 0
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
 
-The nine findings of cycle 4 are fixed. The review of those fixes found three more: a link between two links is
-held (medium), a run stopped in Restore matches no row of the `openPr: late` resume table (medium), and a file
-restored and deleted earlier is named as lost (low). They are open, and the gate budget is spent.
+The three findings of cycle 5 are fixed. The review of those fixes found six more: a skill in a partly committed
+directory is held (medium), the new resume row matches a run that owes a verify (medium), and four low ones in the
+check that stops the guard.
 
 ## Change Log
 
@@ -366,6 +366,8 @@ restored and deleted earlier is named as lost (low). They are open, and the gate
 | 2027-01-02 |         | QA findings fixed — all 9 of cycle 4, 1 iteration | qa-fix |
 | 2027-01-02 |         | QA gate CONCERNS (80/100) — 3 findings | qa-task |
 | 2027-01-02 |         | QA findings fixed — all 3 of cycle 5, 1 iteration | qa-fix |
+| 2027-01-02 |         | QA gate CONCERNS (80/100) — 6 findings | qa-task |
+| 2027-01-02 |         | QA findings fixed — all 6 of cycle 6, 1 iteration | qa-fix |
 
 ---
 
@@ -426,6 +428,13 @@ pipeline's state one link at a time, links inside a skill included. When an untr
 on the way, it stops and names it. The record of a hold says where its own files start in the list, so Restore and
 `--hold-state` no longer ask for files of an earlier hold. The resume contract has one row for a PR that is open
 while the steps after it are not finished. That row has no test: it is an instruction.
+
+**QA cycle 6 fixes.** One walk now decides when `step4-hold.js` stops, in place of a rule for each layout. It starts
+at `.agents/skills` and `.claude/skills`, follows every link, and stops when it meets a path about to be held. It
+leaves out a link that leads nowhere and a directory that holds the project. A circular link in `.agents/skills` no
+longer stops the run, and where `.claude/state` leads stays, like the other kept paths. In the resume contract, the
+last PASS of a `develop-bug` run counts only when it is newer than the code fix that sent the run back to the loop.
+That rule has no test: it is an instruction.
 
 **Testing.** Each behaviour above has a test that runs the shipped script or block. The tests that run a
 Step 4 block run in bash and zsh; those of the script alone run once.

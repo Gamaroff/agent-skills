@@ -983,6 +983,11 @@ for (const sh of SHELLS) {
     fs.mkdirSync(path.dirname(path.join(fx.work, name)), { recursive: true });
     fs.symlinkSync(Buffer.from(to, "latin1"), at);
   };
+  const commitFile = (fx, name) => {
+    write(fx.work, name, "1\n");
+    git(fx.work, "add", "--", path.dirname(name));
+    git(fx.work, "commit", "-qm", "more");
+  };
   for (const [what, cut, setup] of [
     [
       "the skills, behind two links",
@@ -1054,6 +1059,36 @@ for (const sh of SHELLS) {
       },
     ],
     [
+      "a new skill the agent loads from beside a committed one",
+      "mine/create-pr",
+      (fx) => {
+        commitFile(fx, "mine/one/SKILL.md");
+        write(fx.work, "mine/create-pr/SKILL.md", "1\n");
+        link(fx, "../mine", ".claude/skills");
+      },
+    ],
+    [
+      "a file beside a committed one that a skill links to",
+      "common/new.md",
+      (fx) => {
+        commitFile(fx, "common/x.md");
+        write(fx.work, "common/new.md", "1\n");
+        write(fx.work, ".agents/skills/one/SKILL.md", "1\n");
+        link(fx, "../../../common", ".agents/skills/one/refs");
+      },
+    ],
+    [
+      "a directory behind a second link, in what a skill links to",
+      "lib",
+      (fx) => {
+        link(fx, "../lib", "common/lib");
+        commitFile(fx, "common/x.md");
+        write(fx.work, "lib/z.md", "1\n");
+        write(fx.work, ".agents/skills/one/SKILL.md", "1\n");
+        link(fx, "../../../common", ".agents/skills/one/refs");
+      },
+    ],
+    [
       "the pipeline's state",
       "a",
       (fx) => {
@@ -1067,7 +1102,7 @@ for (const sh of SHELLS) {
     ],
   ])
     once(
-      `[${sh}] the guard stops before it cuts off ${what} (T395-CR5-1)`,
+      `[${sh}] the guard stops before it cuts off ${what} (T395-CR5-1, CR6-1, CR6-3)`,
       () => {
         const fx = stepFourFixture();
         const tree = () =>
@@ -1098,7 +1133,7 @@ for (const sh of SHELLS) {
     );
 
   once(
-    `[${sh}] a link in the skills that no held path is on does not stop the guard (T395-CR5-1)`,
+    `[${sh}] a link in the skills that loses nothing does not stop the guard (T395-CR5-1, CR6-4 to CR6-6)`,
     () => {
       const fx = stepFourFixture();
       const skill = ".agents/skills/one";
@@ -1115,6 +1150,13 @@ for (const sh of SHELLS) {
         link(fx, "gone/away", `${skill}/gone`);
         link(fx, "../../../stray.txt/x", `${skill}/through-a-file`);
         link(fx, "/", `${skill}/root`);
+        link(fx, "..", `${skill}/up`);
+        link(fx, "../../../src2/gone", `${skill}/gone-in-a-held-one`);
+        // The same three as skills, and a link that the project itself holds.
+        link(fx, "../..", ".agents/skills/project");
+        link(fx, "round", ".agents/skills/round");
+        link(fx, "../../src2/gone", ".agents/skills/gone-in-a-held-one");
+        link(fx, "src2/c.txt", "latest");
         assert.equal(run(sh, derivation(), { cwd: fx.work }).status, 0);
         write(fx.work, "src2/c.txt", "1\n");
         const g = runGuard(sh, fx.work);
@@ -1125,6 +1167,30 @@ for (const sh of SHELLS) {
         );
         assert.equal(run(sh, restore(), { cwd: fx.work }).status, 0);
         assert.ok(fs.existsSync(path.join(fx.work, "src2/c.txt")));
+      } finally {
+        cleanup(fx.dir);
+      }
+    },
+  );
+
+  once(
+    `[${sh}] the guard leaves the records where .claude/state is a link into the project (T395-CR6-1)`,
+    () => {
+      const fx = stepFourFixture();
+      const at = (p) => path.join(fx.work, p);
+      try {
+        assert.equal(run(sh, derivation(), { cwd: fx.work }).status, 0);
+        commitFile(fx, "st/keep.md");
+        fs.cpSync(at(".claude/state"), at("st"), { recursive: true });
+        fs.rmSync(at(".claude/state"), { recursive: true });
+        link(fx, "../st", ".claude/state");
+        write(fx.work, "stray.txt", "1\n");
+        const g = runGuard(sh, fx.work);
+        assert.equal(g.status, 0, g.stdout + g.stderr);
+        assert.equal(fs.existsSync(at("stray.txt")), false);
+        assert.ok(fs.existsSync(at(".claude/state/step4-scope-paths.txt")));
+        assert.equal(run(sh, restore(), { cwd: fx.work }).status, 0);
+        assert.ok(fs.existsSync(at("stray.txt")));
       } finally {
         cleanup(fx.dir);
       }

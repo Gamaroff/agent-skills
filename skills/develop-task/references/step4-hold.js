@@ -12,7 +12,8 @@
 // Some untracked paths stay: the scope, the pipeline's state in .claude, and the installed skills in
 // .agents/skills, which every later block runs from. So does what these lead to, when one is a link into
 // the project. A directory that contains one of them stays too, and what is beside it there is held.
-// When the skills or the state are reached through any other untracked path, `hold` stops and moves nothing.
+// When the state, or anything the skills in .agents/skills and .claude/skills reach, lies on any other
+// untracked path, `hold` stops and moves nothing.
 //
 // A move is one rename(2): it happens or it does not. `mv` and `cp` copy when the two sides are on
 // different filesystems, and a copy that stops half way left files in both places, which no later run
@@ -166,7 +167,8 @@ function look(name, none, read) {
   try {
     return read(p);
   } catch (e) {
-    if (e.code === "ENOENT" || e.code === "ENOTDIR") return none;
+    // ELOOP: a link that leads back to itself, so to nothing.
+    if (["ENOENT", "ENOTDIR", "ELOOP"].includes(e.code)) return none;
     return halt(`${show(p)} cannot be read (${e.code})`);
   }
 }
@@ -175,7 +177,7 @@ function look(name, none, read) {
 // link into the project leaves its target listed under its own name.
 function kept(scopes) {
   const SKILLS = ".agents/skills"; // every later block runs from there, and so does `restore`
-  const roots = [".claude", SKILLS]; // .claude holds the lock and these records
+  const roots = [".claude", STATE, SKILLS]; // the state holds the lock and these records
   for (const scope of scopes)
     roots.push(
       inTree(scope) ||
@@ -250,27 +252,34 @@ function follow(name) {
   return { through, end: at };
 }
 
-// Stops when holding `strays` would cut a path the later blocks use: the pipeline's state, or anything
-// in the installed skills. `kept` leaves where a skill leads, and not each link on the way there or a
-// link inside a skill. Which of those the run can do without is not for this step to guess.
+// Stops when holding `strays` would put the pipeline's state, or anything the installed skills reach, out
+// of reach. One walk from the skills through every link decides that, so a layout needs no rule of its
+// own. Which of those paths the run can do without is not for this step to guess.
 function needed(strays) {
   const top = Buffer.from(process.cwd()).toString("latin1");
   const held = new Set(
     strays.map((n) => path.join(top, bare(n).toString("latin1"))),
   );
-  const check = (name) => {
+  const stop = (from, cut) => {
+    const say = (p) => show(Buffer.from(inTree(p) || p, "latin1"));
+    halt(
+      `${say(from)} leads through ${say(cut)}, which is in no commit. Holding it would put the installed skills or the pipeline's state out of reach. Nothing was moved. Commit ${say(cut)} or add it to .gitignore, then run this again`,
+    );
+  };
+  // Where a path leads. One that leads nowhere loses nothing, whatever is held on the way.
+  const reach = (name) => {
     const { through, end } = follow(name);
-    const cut = through.find((p) => held.has(p));
-    if (cut) {
-      const say = (p) => show(Buffer.from(inTree(p) || p, "latin1"));
-      halt(
-        `${say(name)} leads through ${say(cut)}, which is in no commit. Holding it would put the installed skills or the pipeline's state out of reach. Nothing was moved. Commit ${say(cut)} or add it to .gitignore, then run this again`,
-      );
-    }
+    const cut = end !== null && through.find((p) => held.has(p));
+    if (cut) stop(name, cut);
     return end;
   };
-  // A link inside a skill is checked, and what it leads to is not searched: it can be any directory.
-  const search = (dir, isList) => {
+  const seen = new Set();
+  const search = (dir, from) => {
+    if (dir === null || seen.has(dir)) return;
+    seen.add(dir);
+    // A link to the project, or to a directory above it, would make every stray a part of the skills.
+    const up = path.relative(dir, top);
+    if (up !== ".." && !up.startsWith("../")) return;
     let entries = [];
     try {
       const options = { withFileTypes: true, encoding: "latin1" };
@@ -280,19 +289,15 @@ function needed(strays) {
     }
     for (const entry of entries) {
       const name = path.join(dir, entry.name);
-      if (entry.isDirectory()) search(name, false);
-      else if (entry.isSymbolicLink()) {
-        const end = check(name);
-        if (isList && end) search(end, false);
-      }
+      if (entry.isSymbolicLink()) search(reach(name), name);
+      else if (held.has(name)) stop(from, name);
+      else if (entry.isDirectory()) search(name, from);
     }
   };
-  check(path.join(top, STATE));
+  reach(path.join(top, STATE));
   // The blocks run from the first; the agent loads each skill from the second.
-  for (const skills of [".agents/skills", ".claude/skills"]) {
-    const end = check(path.join(top, skills));
-    if (end) search(end, true);
-  }
+  for (const skills of [".agents/skills", ".claude/skills"])
+    search(reach(path.join(top, skills)), path.join(top, skills));
 }
 
 // The held path that stands where `n` would go: `n` itself, or a file or link held under the name of
