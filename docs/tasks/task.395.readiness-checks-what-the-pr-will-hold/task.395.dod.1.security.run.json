@@ -1,0 +1,176 @@
+{
+  "version": 1,
+  "controls": [
+    {
+      "sink": "path",
+      "entry": "shell-argv:shared/resources/pr-readiness.sh",
+      "name": "dod-pr-readiness-what-the-pr-holds",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 28,
+      "passed": 28,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "--base",
+        "{input}"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": "/home/gamaroff/Development/agent-skills/docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.7.security.setup.sh",
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.dod.1.security.cases.1.json",
+        "sha256": "c5dc350d8750b40c2837a04c114c9a377eeabda2b9395a67631b44de812f78c5",
+        "count": 14
+      },
+      "reason_detail": null,
+      "ran_at": "2027-01-02T08:39:51.766Z"
+    },
+    {
+      "sink": "path",
+      "entry": "cli:shared/resources/step4-hold.js",
+      "name": "dod-step4-hold-hold",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 13,
+      "passed": 13,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": null,
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "hold",
+        "--item",
+        "{input}"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": "/home/gamaroff/Development/agent-skills/docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.7.security.setup.hold.sh",
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.dod.1.security.cases.2.json",
+        "sha256": "f680e77b78adc5238b5343ae0c72eb19fcd36e1d533ea90c470ba237012466e3",
+        "count": 13
+      },
+      "reason_detail": null,
+      "ran_at": "2027-01-02T08:39:53.754Z"
+    },
+    {
+      "sink": "path",
+      "entry": "shell-argv:shared/resources/advance-pipeline-lock.sh",
+      "name": "dod-hold-state",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 12,
+      "passed": 12,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": [
+        "bash",
+        "zsh"
+      ],
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "{input}"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": null,
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.dod.1.security.cases.4.json",
+        "sha256": "a951d5160f305bd1c2a4166330f3e81f2b8e33c90edd6b107d614a4f61a9362c",
+        "count": 6
+      },
+      "reason_detail": null,
+      "ran_at": "2027-01-02T08:39:55.799Z"
+    },
+    {
+      "sink": "path",
+      "entry": "cli:shared/resources/step4-hold.js",
+      "name": "dod-step4-hold-restore",
+      "call_site": null,
+      "verdict": "engages",
+      "reason": "hostile-rejected-legitimate-accepted",
+      "executed": 8,
+      "passed": 8,
+      "reproduced": 0,
+      "overblocked": 0,
+      "declined": 0,
+      "declined_cases": [],
+      "escaped": 0,
+      "observation_limits": [
+        "effects-after-accept"
+      ],
+      "shells": null,
+      "interpreter": null,
+      "fake_gh": null,
+      "argv": [
+        "{input}"
+      ],
+      "args": null,
+      "refusal": null,
+      "input_shape": null,
+      "slot": null,
+      "binds": null,
+      "fixture_setup": "/home/gamaroff/Development/agent-skills/docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.7.security.setup.hold.sh",
+      "fixture_copy": null,
+      "cases_source": {
+        "kind": "cases-file",
+        "path": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.dod.1.security.cases.3.json",
+        "sha256": "2088f25c9e7a8d7dc8adb8cb5b6241d2d4da4cef88bf3a024c09649dda53e9ea",
+        "count": 8
+      },
+      "reason_detail": null,
+      "ran_at": "2027-01-02T08:39:54.925Z"
+    }
+  ],
+  "totals": {
+    "executed": 61,
+    "reproduced": 0,
+    "escaped": 0
+  },
+  "updated_at": "2027-01-02T08:39:55.799Z"
+}

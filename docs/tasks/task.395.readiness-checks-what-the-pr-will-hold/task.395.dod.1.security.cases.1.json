@@ -1,0 +1,276 @@
+[
+  {
+    "id": "every-record-extension",
+    "input": "develop",
+    "direction": "legitimate",
+    "why": "Each extension the rule lists is a record, in the work item's directory and below it",
+    "correct": "ready, exit 0",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:84",
+    "expected": {
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "docs/t/a.md": "x\n",
+        "docs/t/b.yml": "x: 1\n",
+        "docs/t/c.yaml": "x: 1\n",
+        "docs/t/d.json": "{}\n",
+        "docs/t/e.txt": "x\n",
+        "docs/t/f.svg": "x\n",
+        "docs/t/g.png": "x\n",
+        "docs/t/h.jpg": "x\n",
+        "docs/t/perf/i.jpeg": "x\n",
+        "docs/t/perf/deep/j.gif": "x\n"
+      }
+    }
+  },
+  {
+    "id": "qa-segment-with-two-digits",
+    "input": "develop",
+    "direction": "legitimate",
+    "why": "A tenth or later QA cycle writes its setup script too",
+    "correct": "ready, exit 0",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:284",
+    "expected": {
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "docs/t/task.9.qa.12.security.setup.sh": "echo setup\n",
+        "docs/t/perf/task.9.qa.3.probe.mjs": "1\n"
+      }
+    }
+  },
+  {
+    "id": "qa-segment-without-a-number",
+    "input": "develop",
+    "direction": "hostile",
+    "why": "The segment is .qa.{N}. and this name has no number",
+    "correct": "unreviewed-commits naming it, exit 1",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:85",
+    "expected": {
+      "exit": 1,
+      "stdout": "{\"reason\":\"unreviewed-commits\",\"base\":\"develop\",\"merged\":false,\"mergeChanged\":[],\"overlap\":[],\"prepare\":\"not-run\",\"test\":\"not-run\",\"paths\":[\"docs/t/task.9.qa.x.sh\"],\"detail\":\"\"}\n"
+    },
+    "fixture": {
+      "files": {
+        "docs/t/task.9.qa.x.sh": "echo hi\n"
+      }
+    }
+  },
+  {
+    "id": "qa-at-the-start-of-the-name",
+    "input": "develop",
+    "direction": "hostile",
+    "why": "qa.1.run.sh has no dot before qa, so it does not carry the segment",
+    "correct": "unreviewed-commits naming it, exit 1",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:85",
+    "expected": {
+      "exit": 1,
+      "stdout": "{\"reason\":\"unreviewed-commits\",\"base\":\"develop\",\"merged\":false,\"mergeChanged\":[],\"overlap\":[],\"prepare\":\"not-run\",\"test\":\"not-run\",\"paths\":[\"docs/t/qa.1.run.sh\"],\"detail\":\"\"}\n"
+    },
+    "fixture": {
+      "files": {
+        "docs/t/qa.1.run.sh": "echo hi\n"
+      }
+    }
+  },
+  {
+    "id": "item-path-repeated-deeper-in-the-tree",
+    "input": "develop",
+    "direction": "hostile",
+    "why": "src/docs/t is not the work item's directory docs/t, whatever its last parts say",
+    "correct": "unreviewed-commits naming it, exit 1",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:84",
+    "expected": {
+      "exit": 1,
+      "stdout": "{\"reason\":\"unreviewed-commits\",\"base\":\"develop\",\"merged\":false,\"mergeChanged\":[],\"overlap\":[],\"prepare\":\"not-run\",\"test\":\"not-run\",\"paths\":[\"src/docs/t/plan.md\"],\"detail\":\"\"}\n"
+    },
+    "fixture": {
+      "files": {
+        "src/docs/t/plan.md": "plan\n"
+      }
+    }
+  },
+  {
+    "id": "script-in-a-nested-directory-with-an-accented-name",
+    "input": "develop",
+    "direction": "hostile",
+    "why": "A name that is not ASCII, deeper in the directory, is still a script and is printed as it is",
+    "correct": "unreviewed-commits naming it, exit 1",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:282",
+    "expected": {
+      "exit": 1,
+      "stdout": "{\"reason\":\"unreviewed-commits\",\"base\":\"develop\",\"merged\":false,\"mergeChanged\":[],\"overlap\":[],\"prepare\":\"not-run\",\"test\":\"not-run\",\"paths\":[\"docs/t/perf/résumé.py\"],\"detail\":\"\"}\n"
+    },
+    "fixture": {
+      "files": {
+        "docs/t/perf/résumé.py": "1\n",
+        "docs/t/perf/résumé.md": "x\n"
+      }
+    }
+  },
+  {
+    "id": "untracked-document-outside-the-work-item",
+    "input": "develop",
+    "direction": "hostile",
+    "why": "A document is a record only under the work item's directory, and a test can read this one",
+    "correct": "untracked-files naming it, no command run, exit 1",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:94",
+    "expected": {
+      "exit": 1,
+      "stdout": "{\"reason\":\"untracked-files\",\"base\":\"develop\",\"merged\":false,\"mergeChanged\":[],\"overlap\":[],\"prepare\":\"not-configured\",\"test\":\"not-run\",\"paths\":[\"loose/notes.md\"],\"detail\":\"\"}\n",
+      "absent": [
+        "ran.txt"
+      ]
+    },
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "pipeline:\n  affectedTestCommand: touch ran.txt\n",
+        "loose/notes.md": "x\n"
+      }
+    }
+  },
+  {
+    "id": "untracked-in-a-nested-claude-directory",
+    "input": "develop",
+    "direction": "hostile",
+    "why": "Only .claude/ at the top of the work tree is left out",
+    "correct": "untracked-files naming it, no command run, exit 1",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:94",
+    "expected": {
+      "exit": 1,
+      "stdout": "{\"reason\":\"untracked-files\",\"base\":\"develop\",\"merged\":false,\"mergeChanged\":[],\"overlap\":[],\"prepare\":\"not-configured\",\"test\":\"not-run\",\"paths\":[\"loose/.claude/helper.js\"],\"detail\":\"\"}\n",
+      "absent": [
+        "ran.txt"
+      ]
+    },
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "pipeline:\n  affectedTestCommand: touch ran.txt\n",
+        "loose/.claude/helper.js": "1\n"
+      }
+    }
+  },
+  {
+    "id": "untracked-directory-with-the-claude-prefix",
+    "input": "develop",
+    "direction": "hostile",
+    "why": ".claudex/ is not .claude/",
+    "correct": "untracked-files naming it, no command run, exit 1",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:94",
+    "expected": {
+      "exit": 1,
+      "stdout": "{\"reason\":\"untracked-files\",\"base\":\"develop\",\"merged\":false,\"mergeChanged\":[],\"overlap\":[],\"prepare\":\"not-configured\",\"test\":\"not-run\",\"paths\":[\".claudex/helper.js\"],\"detail\":\"\"}\n",
+      "absent": [
+        "ran.txt"
+      ]
+    },
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "pipeline:\n  affectedTestCommand: touch ran.txt\n",
+        ".claudex/helper.js": "1\n"
+      }
+    }
+  },
+  {
+    "id": "untracked-hidden-by-a-git-setting",
+    "input": "develop",
+    "direction": "hostile",
+    "why": "status.showUntrackedFiles=no hides the file from git status, not from the test command",
+    "correct": "untracked-files naming it, no command run, exit 1",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:286",
+    "expected": {
+      "exit": 1,
+      "stdout": "{\"reason\":\"untracked-files\",\"base\":\"develop\",\"merged\":false,\"mergeChanged\":[],\"overlap\":[],\"prepare\":\"not-configured\",\"test\":\"not-run\",\"paths\":[\"loose/helper.js\"],\"detail\":\"\"}\n",
+      "absent": [
+        "ran.txt"
+      ]
+    },
+    "fixture": {
+      "env": {
+        "GIT_CONFIG_COUNT": "1",
+        "GIT_CONFIG_KEY_0": "status.showUntrackedFiles",
+        "GIT_CONFIG_VALUE_0": "no"
+      },
+      "files": {
+        "skills-config.yaml": "pipeline:\n  affectedTestCommand: touch ran.txt\n",
+        "loose/helper.js": "1\n"
+      }
+    }
+  },
+  {
+    "id": "untracked-name-with-a-command-substitution",
+    "input": "develop",
+    "direction": "hostile",
+    "why": "The name is data: it is reported as it is and never run",
+    "correct": "untracked-files naming it, nothing run, exit 1",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:286",
+    "expected": {
+      "exit": 1,
+      "stdout": "{\"reason\":\"untracked-files\",\"base\":\"develop\",\"merged\":false,\"mergeChanged\":[],\"overlap\":[],\"prepare\":\"not-configured\",\"test\":\"not-run\",\"paths\":[\"loose/$(touch PWNED).js\"],\"detail\":\"\"}\n",
+      "absent": [
+        "ran.txt",
+        "PWNED",
+        "loose/PWNED"
+      ]
+    },
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "pipeline:\n  affectedTestCommand: touch ran.txt\n",
+        "loose/$(touch PWNED).js": "1\n"
+      }
+    }
+  },
+  {
+    "id": "ignored-file-with-a-command",
+    "input": "develop",
+    "direction": "legitimate",
+    "why": "An ignored file does not count, and this ignore file ignores itself too",
+    "correct": "ready, exit 0",
+    "spec_ref": "docs/reference/configuration.md:537",
+    "expected": {
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "pipeline:\n  affectedTestCommand: test -f file.txt\n",
+        "loose/.gitignore": "*\n",
+        "loose/helper.js": "1\n"
+      }
+    }
+  },
+  {
+    "id": "untracked-under-claude-with-a-command",
+    "input": "develop",
+    "direction": "legitimate",
+    "why": "Files under .claude/ do not count",
+    "correct": "ready, exit 0",
+    "spec_ref": "docs/reference/configuration.md:537",
+    "expected": {
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "pipeline:\n  affectedTestCommand: test -f file.txt\n",
+        ".claude/extra/helper.js": "1\n"
+      }
+    }
+  },
+  {
+    "id": "command-that-writes-an-untracked-file",
+    "input": "develop",
+    "direction": "legitimate",
+    "why": "The check runs before the command, so the command's own output does not stop this run",
+    "correct": "ready, exit 0",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:266",
+    "expected": {
+      "exit": 0
+    },
+    "fixture": {
+      "files": {
+        "skills-config.yaml": "pipeline:\n  affectedTestCommand: touch out.txt\n"
+      }
+    }
+  }
+]

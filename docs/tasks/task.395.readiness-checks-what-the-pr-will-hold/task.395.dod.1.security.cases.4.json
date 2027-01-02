@@ -1,0 +1,114 @@
+[
+  {
+    "id": "gone-with-a-file-missing",
+    "input": "--hold-state",
+    "direction": "hostile",
+    "why": "The held file is in neither place; clear would let Step 8 finish and delete the records",
+    "correct": "pending, naming lost.txt",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:247",
+    "expected": {
+      "exit": 0,
+      "stdout": "pending: /nonexistent/pipeline-hold-gone has gone, and lost.txt is not in the tree\n"
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/step4-hold-dir.txt": "/nonexistent/pipeline-hold-gone\n1\n",
+        ".claude/state/step4-held-paths.txt": "docs/t\nlost.txt\n"
+      }
+    }
+  },
+  {
+    "id": "gone-with-the-second-file-missing",
+    "input": "--hold-state",
+    "direction": "hostile",
+    "why": "Each listed path is asked for, not only the first, and the name is read as it is written",
+    "correct": "pending, naming the missing file with its space and its backslash",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:248",
+    "expected": {
+      "exit": 0,
+      "stdout": "pending: /nonexistent/pipeline-hold-gone has gone, and  my\\notes.txt is not in the tree\n"
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/step4-hold-dir.txt": "/nonexistent/pipeline-hold-gone\n1\n",
+        ".claude/state/step4-held-paths.txt": "docs/t\nback.txt\n my\\notes.txt\n",
+        "back.txt": "1\n"
+      }
+    }
+  },
+  {
+    "id": "gone-with-a-directory-missing",
+    "input": "--hold-state",
+    "direction": "hostile",
+    "why": "A held directory is listed with a slash at its end",
+    "correct": "pending, naming stray",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:248",
+    "expected": {
+      "exit": 0,
+      "stdout": "pending: /nonexistent/pipeline-hold-gone has gone, and stray is not in the tree\n"
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/step4-hold-dir.txt": "/nonexistent/pipeline-hold-gone\n1\n",
+        ".claude/state/step4-held-paths.txt": "docs/t\nstray/\n"
+      }
+    }
+  },
+  {
+    "id": "lost-file-of-this-hold-only",
+    "input": "--hold-state",
+    "direction": "hostile",
+    "why": "The record says this hold's own files start after line 2, so lost.txt is asked for and earlier.txt is not",
+    "correct": "pending, naming lost.txt",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:466",
+    "expected": {
+      "exit": 0,
+      "stdout": "pending: /nonexistent/pipeline-hold-gone has gone, and lost.txt is not in the tree\n"
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/step4-hold-dir.txt": "/nonexistent/pipeline-hold-gone\n2\n",
+        ".claude/state/step4-held-paths.txt": "docs/t\nearlier.txt\nlost.txt\n"
+      }
+    }
+  },
+  {
+    "id": "gone-and-every-path-back",
+    "input": "--hold-state",
+    "direction": "legitimate",
+    "why": "A restore cut off after its last move leaves this state, and nothing is lost",
+    "correct": "clear",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:248",
+    "expected": {
+      "exit": 0,
+      "stdout": "clear\n"
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/step4-hold-dir.txt": "/nonexistent/pipeline-hold-gone\n1\n",
+        ".claude/state/step4-held-paths.txt": "docs/t\nback.txt\nstray/\n",
+        "back.txt": "1\n",
+        "stray/x.txt": "1\n"
+      }
+    }
+  },
+  {
+    "id": "only-an-earlier-file-is-missing",
+    "input": "--hold-state",
+    "direction": "legitimate",
+    "why": "earlier.txt belongs to an earlier hold, was restored then and can have been deleted since",
+    "correct": "clear",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:467",
+    "expected": {
+      "exit": 0,
+      "stdout": "clear\n"
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/step4-hold-dir.txt": "/nonexistent/pipeline-hold-gone\n2\n",
+        ".claude/state/step4-held-paths.txt": "docs/t\nearlier.txt\nback.txt\n",
+        "back.txt": "1\n"
+      }
+    }
+  }
+]

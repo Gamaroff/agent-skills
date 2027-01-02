@@ -1,0 +1,41 @@
+{
+  "sink": "path",
+  "entry": "cli:shared/resources/step4-hold.js",
+  "name": "dod-step4-hold-hold",
+  "call_site": null,
+  "verdict": "engages",
+  "reason": "hostile-rejected-legitimate-accepted",
+  "executed": 13,
+  "passed": 13,
+  "reproduced": 0,
+  "overblocked": 0,
+  "declined": 0,
+  "declined_cases": [],
+  "escaped": 0,
+  "observation_limits": [
+    "effects-after-accept"
+  ],
+  "shells": null,
+  "interpreter": null,
+  "fake_gh": null,
+  "argv": [
+    "hold",
+    "--item",
+    "{input}"
+  ],
+  "args": null,
+  "refusal": null,
+  "input_shape": null,
+  "slot": null,
+  "binds": null,
+  "fixture_setup": "/home/gamaroff/Development/agent-skills/docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.7.security.setup.hold.sh",
+  "fixture_copy": null,
+  "cases_source": {
+    "kind": "cases-file",
+    "path": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.dod.1.security.cases.2.json",
+    "sha256": "f680e77b78adc5238b5343ae0c72eb19fcd36e1d533ea90c470ba237012466e3",
+    "count": 13
+  },
+  "reason_detail": null,
+  "ran_at": "2027-01-02T08:39:53.754Z"
+}

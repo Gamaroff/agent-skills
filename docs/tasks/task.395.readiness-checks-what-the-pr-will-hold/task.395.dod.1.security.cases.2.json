@@ -1,0 +1,313 @@
+[
+  {
+    "id": "names-a-shell-would-read",
+    "input": "docs/t",
+    "direction": "legitimate",
+    "why": "An option, a substitution, a separator, a glob, a quote, a backslash and outer spaces are parts of a name",
+    "correct": "every file is moved out of the tree and nothing is run, exit 0",
+    "spec_ref": "CHANGELOG.md:28",
+    "expected": {
+      "exit": 0,
+      "removed": [
+        "-rf",
+        "$(touch PWNED).txt",
+        "a; touch PWNED",
+        "a*b.txt",
+        "quote\"d.txt",
+        "back\\slash.txt",
+        " lead and trail ",
+        "résumé.txt"
+      ],
+      "absent": [
+        "PWNED"
+      ]
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/step4-scope-paths.txt": "docs/t\n",
+        "-rf": "1\n",
+        "$(touch PWNED).txt": "1\n",
+        "a; touch PWNED": "1\n",
+        "a*b.txt": "1\n",
+        "quote\"d.txt": "1\n",
+        "back\\slash.txt": "1\n",
+        " lead and trail ": "1\n",
+        "résumé.txt": "1\n"
+      }
+    }
+  },
+  {
+    "id": "neighbours-with-the-item-prefix",
+    "input": "docs/t",
+    "direction": "legitimate",
+    "why": "docs/t-notes.md and docs/tt are beside docs/t, not in it",
+    "correct": "both are moved out of the tree, exit 0",
+    "spec_ref": "CHANGELOG.md:29",
+    "expected": {
+      "exit": 0,
+      "removed": [
+        "docs/t-notes.md",
+        "docs/tt/x.md"
+      ]
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/step4-scope-paths.txt": "docs/t\n",
+        "docs/t-notes.md": "1\n",
+        "docs/tt/x.md": "1\n"
+      }
+    }
+  },
+  {
+    "id": "only-paths-that-stay",
+    "input": "docs/t",
+    "direction": "legitimate",
+    "why": "The item's own new file, an installed skill and the pipeline's state are never held",
+    "correct": "nothing is held and nothing is printed, exit 0",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:449",
+    "expected": {
+      "exit": 0,
+      "stdout": "",
+      "absent": [
+        ".claude/state/step4-hold-dir.txt"
+      ]
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/step4-scope-paths.txt": "docs/t\n",
+        "docs/t/sub/deep.txt": "1\n",
+        ".agents/skills/one/SKILL.md": "1\n",
+        ".claude/settings.local.json": "{}\n"
+      }
+    }
+  },
+  {
+    "id": "stray-beside-an-untracked-scope",
+    "input": "docs/t",
+    "direction": "legitimate",
+    "why": "app/ holds a path in scope, so app/ stays and only what is beside that path is held",
+    "correct": "app/other.txt and app/lib/x.js are moved, exit 0",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:450",
+    "expected": {
+      "exit": 0,
+      "removed": [
+        "app/other.txt",
+        "app/lib/x.js"
+      ]
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/step4-scope-paths.txt": "docs/t\napp/src\n",
+        "app/src/a.js": "1\n",
+        "app/other.txt": "1\n",
+        "app/lib/x.js": "1\n"
+      }
+    }
+  },
+  {
+    "id": "ignored-output-is-not-held",
+    "input": "docs/t",
+    "direction": "legitimate",
+    "why": "An ignored file cannot reach the PR, so it stays",
+    "correct": "nothing is held and nothing is printed, exit 0",
+    "spec_ref": "docs/reference/configuration.md:537",
+    "expected": {
+      "exit": 0,
+      "stdout": "",
+      "absent": [
+        ".claude/state/step4-hold-dir.txt"
+      ]
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/step4-scope-paths.txt": "docs/t\n",
+        "set/ignore": "build/\n",
+        "build/x.o": "1\n"
+      }
+    }
+  },
+  {
+    "id": "untracked-files-hidden-by-a-git-setting",
+    "input": "docs/t",
+    "direction": "legitimate",
+    "why": "status.showUntrackedFiles=no must not make the guard miss a file",
+    "correct": "stray.txt is moved, exit 0",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:439",
+    "expected": {
+      "exit": 0,
+      "removed": [
+        "stray.txt"
+      ]
+    },
+    "fixture": {
+      "env": {
+        "GIT_CONFIG_COUNT": "1",
+        "GIT_CONFIG_KEY_0": "status.showUntrackedFiles",
+        "GIT_CONFIG_VALUE_0": "no"
+      },
+      "files": {
+        ".claude/state/step4-scope-paths.txt": "docs/t\n",
+        "stray.txt": "1\n"
+      }
+    }
+  },
+  {
+    "id": "second-run-with-another-stray",
+    "input": "docs/t",
+    "direction": "legitimate",
+    "why": "The guard runs again for the same work item while a first file is still held",
+    "correct": "second.txt joins the held files, exit 0",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:206",
+    "expected": {
+      "exit": 0,
+      "removed": [
+        "second.txt"
+      ]
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/step4-scope-paths.txt": "docs/t\n",
+        ".claude/state/step4-held-paths.txt": "docs/t\nfirst.txt\n",
+        "held/first.txt": "1\n",
+        "second.txt": "1\n"
+      }
+    }
+  },
+  {
+    "id": "skill-links-above-the-project",
+    "input": "docs/t",
+    "direction": "legitimate",
+    "why": "A link to a directory that holds the project does not make every stray a part of the skill",
+    "correct": "stray.txt is moved, exit 0",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:472",
+    "expected": {
+      "exit": 0,
+      "removed": [
+        "stray.txt"
+      ]
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/step4-scope-paths.txt": "docs/t\n",
+        ".agents/skills/one/SKILL.md": "1\n",
+        "set/links": ".agents/skills/one/up ../../../..\n",
+        "stray.txt": "1\n"
+      }
+    }
+  },
+  {
+    "id": "skill-links-to-one-stray-file",
+    "input": "docs/t",
+    "direction": "hostile",
+    "why": "The skill reads loose.md through its link, so holding that one file breaks the skill",
+    "correct": "HALT naming loose.md, nothing moved, exit 1",
+    "spec_ref": "docs/reference/configuration.md:540",
+    "expected": {
+      "exit": 1,
+      "stdout": "HALT: .agents/skills/one/ref.md leads through loose.md, which is in no commit. Holding it would put the installed skills or the pipeline's state out of reach. Nothing was moved. Commit loose.md or add it to .gitignore, then run this again\n",
+      "absent": [
+        ".claude/state/step4-hold-dir.txt"
+      ]
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/step4-scope-paths.txt": "docs/t\n",
+        ".agents/skills/one/SKILL.md": "1\n",
+        "loose.md": "1\n",
+        "set/links": ".agents/skills/one/ref.md ../../../loose.md\n"
+      }
+    }
+  },
+  {
+    "id": "committed-target-behind-a-stray-link",
+    "input": "docs/t",
+    "direction": "hostile",
+    "why": "The file the skill reads is committed, but the link on the way to it is not",
+    "correct": "HALT naming via, nothing moved, exit 1",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:465",
+    "expected": {
+      "exit": 1,
+      "stdout": "HALT: .agents/skills/one/ref.md leads through via, which is in no commit. Holding it would put the installed skills or the pipeline's state out of reach. Nothing was moved. Commit via or add it to .gitignore, then run this again\n",
+      "absent": [
+        ".claude/state/step4-hold-dir.txt"
+      ]
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/step4-scope-paths.txt": "docs/t\n",
+        ".agents/skills/one/SKILL.md": "1\n",
+        "set/commit": "real.md",
+        "real.md": "1\n",
+        "set/links": ".agents/skills/one/ref.md ../../../via/x\nvia/x ../real.md\n"
+      }
+    }
+  },
+  {
+    "id": "agent-skill-links-to-one-stray-file",
+    "input": "docs/t",
+    "direction": "hostile",
+    "why": "The same rule holds for a skill in .claude/skills, with no .agents/skills at all",
+    "correct": "HALT naming loose.md, nothing moved, exit 1",
+    "spec_ref": "docs/reference/configuration.md:540",
+    "expected": {
+      "exit": 1,
+      "stdout": "HALT: .claude/skills/one/ref.md leads through loose.md, which is in no commit. Holding it would put the installed skills or the pipeline's state out of reach. Nothing was moved. Commit loose.md or add it to .gitignore, then run this again\n",
+      "absent": [
+        ".claude/state/step4-hold-dir.txt"
+      ]
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/step4-scope-paths.txt": "docs/t\n",
+        ".claude/skills/one/SKILL.md": "1\n",
+        "loose.md": "1\n",
+        "set/links": ".claude/skills/one/ref.md ../../../loose.md\n"
+      }
+    }
+  },
+  {
+    "id": "newline-name-after-an-ordinary-stray",
+    "input": "docs/t",
+    "direction": "hostile",
+    "why": "The ordinary file sorts first, so a guard that checks as it goes would have moved it already",
+    "correct": "HALT naming the file, no hold directory made, exit 1",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:142",
+    "expected": {
+      "exit": 1,
+      "stdout": "HALT: \"bad\\nname.txt\" has a newline in its name and cannot be recorded. Nothing was moved. Rename it or move it away by hand\n",
+      "absent": [
+        ".claude/state/step4-hold-dir.txt"
+      ]
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/step4-scope-paths.txt": "docs/t\n",
+        "aaa.txt": "1\n",
+        "bad\nname.txt": "1\n"
+      }
+    }
+  },
+  {
+    "id": "clash-after-an-ordinary-stray",
+    "input": "docs/t",
+    "direction": "hostile",
+    "why": "notes.txt is already held, and aaa.txt sorts before it: the stop comes before any move",
+    "correct": "HALT, aaa.txt is not in the hold directory, exit 1",
+    "spec_ref": "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.readiness-checks-what-the-pr-will-hold.md:144",
+    "expected": {
+      "exit": 1,
+      "absent": [
+        ".git/pipeline-hold-qa/aaa.txt"
+      ]
+    },
+    "fixture": {
+      "files": {
+        ".claude/state/step4-scope-paths.txt": "docs/t\n",
+        ".claude/state/step4-held-paths.txt": "docs/t\nnotes.txt\n",
+        "held/notes.txt": "first version\n",
+        "notes.txt": "second version\n",
+        "aaa.txt": "1\n"
+      }
+    }
+  }
+]

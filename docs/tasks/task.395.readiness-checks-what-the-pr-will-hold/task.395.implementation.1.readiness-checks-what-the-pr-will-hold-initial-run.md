@@ -3,7 +3,7 @@
 **Task**: `task.395.readiness-checks-what-the-pr-will-hold.md`
 **Run Number**: 1
 **Started**: 2027-01-01 21:57
-**Status**: Escalated
+**Status**: In Progress
 **Report format**: 2
 
 ---
@@ -37,7 +37,7 @@ Close two gaps in the pipeline's readiness step: unreviewed code under the work 
 | 2. review-task             | ✅ Done    | `task.395.review.{N}.{name}.md` exists (or skip logged)                | READY TO IMPLEMENT, 9/10; 0 critical, 5 important applied | —                    | 2027-01-01T22:00Z |
 | 3. develop                 | ✅ Done    | Task status == `Ready for Review`                                      | Inline from the plan; 12 new tests; full gate green on the LAN server | `.summaries/step-3-iteration-audit-1.json` | 2027-01-01T23:08Z |
 | 4. create-pr               | ✅ Done    | PR URL; issue comment posted                                           | PR #1136: https://github.com/Gamaroff/agent-skills/pull/1136 | — | 2027-01-01T23:34Z |
-| 5–6. qa-task / qa-fix loop | ⚠️ Needs Attention | `task.395.qa.{N}.*.md`; `task.395.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted |       | —                    |                 |
+| 5–6. qa-task / qa-fix loop | ✅ Done    | `task.395.qa.{N}.*.md`; `task.395.gate.{N}.*.yml`; `**PR Review**` row on the highest `### QA Cycle {N}` holds `APPROVE`, or `CONCERNS` with no open coverage finding (Step 5c); PR comment posted | 7 gates (2 cycles granted); gate 7 PASS (100); PR review CONCERNS, 6 document findings fixed | —                    | 2027-01-02T08:33Z |
 | 7. finalise                | ⏳ Pending | `task.395.dod.{N}.*.md`; task `status: accepted`                       |       | —                    |                 |
 | 8. commit-changes          | ⏳ Pending | All artifacts committed and pushed                                     |       | —                    |                 |
 
@@ -109,6 +109,13 @@ Close two gaps in the pipeline's readiness step: unreviewed code under the work 
 - The gate comments and fix summaries of cycles 2 to 4, and the gate comment of cycle 5, were posted to both too.
 - Budget spent at gate 5 (`QA_MAX_CYCLES` 5): escalated, see the Issues Log.
 
+### Resume after loop-limit escalation — 2027-01-02
+
+- The owner was offered 2 more cycles, or the three findings accepted as they are, and chose the 2 cycles.
+- QA loop re-entry: 2 extra cycles granted; 0 cycle(s) run outside the loop back-filled from disk. `grant-qa-cycles.sh` restored the lock from the halt snapshot: `qa_max_cycles` 7, re-entering at 5b: fix first.
+- Approved option for T395-CR5-1, as put to the owner: "For the first, the step would stop before moving anything if the skills would become unreachable."
+- The owner also asked for the `skills-config.yaml` bug (T395-CR4-1) to be filed. It is filed on `develop` after this PR merges, so that it is not part of this change.
+
 ## Issues Log
 
 _Problems encountered and how they were resolved or escalated._
@@ -139,6 +146,20 @@ The pipeline ran 5 qa-task gates and 4 qa-fix cycles without a clean PASS; the l
 1. Resume with 2 more cycles. The three fixes are small. For CR5-1, do not add another rule for links: let the guard stop, before it moves anything, when the installed skills would no longer be reachable.
 2. For CR5-2, add the missing row to `develop-pipeline-resume-contract.md`. For CR5-3, check only the files of the current hold, in both scripts.
 3. Or accept the three findings and go on to the PR review. CR5-1 needs skills linked through two links, CR5-2 needs `openPr: late`, and CR5-3 needs a Restore cut off at its last step.
+
+### Finalise found Definition of Done gaps — 2027-01-02
+
+`/finalise` did not accept the task. 10 of 11 success criteria pass, CI is green on `a3b599a14`, and security, docs and compliance hold no failure (61 probes, 0 reproduced). Full record: `task.395.dod.1.readiness-checks-what-the-pr-will-hold.md`.
+
+**Gaps**, both in criterion 8 ("each new behaviour is mutation-proved, recorded in the QA report"), severity medium:
+- QA reports 4 to 7 do not name the tests that each mutant turned red. The proofs were run, and the saved logs name them. The logs are kept in `.claude/state/task.395-mutation-logs/`, which is on this machine only.
+- Running `sed` in the C locale (`shared/resources/pr-readiness.sh:114`, cycle 4) has no test and no mutation proof. The task document said a Linux test cannot tell it apart. A stand-in `sed` that logs `LC_ALL` can, so that sentence is corrected.
+
+**How QA missed it**: gates 4 to 7 passed criterion 8 on counts of mutants. The record check before the DoD agents read the same tables and did not notice the missing names either.
+
+**Recommended next steps**:
+1. Write the names of the red tests into a committed QA record, and add the `sed` test with its proof.
+2. The test is a code change, so the run re-enters QA at 5a for one more cycle, then `/finalise` runs again. This needs the owner's agreement: both extra cycles are spent.
 
 ---
 
@@ -249,12 +270,71 @@ _Track each QA review/fix cycle._
 - T395-CR5-4 (low) is the same on `develop`, so it is not in the gate: check 5 of Step 8 only warns about an uncommitted link that leads nowhere.
 - CI on `7289f2b43` was still pending at its one reading.
 
+#### qa-fix (5b)
+
+Run after the owner granted 2 more cycles.
+
+**Fixes Applied**: all 3 findings. Before it moves anything, `step4-hold.js` follows each path to the installed skills and the pipeline's state, and stops when something it would hold is on the way. The record of a hold says where its own files start in the list. The resume contract has one row for a PR that is open while the steps after it are not finished.
+**Commit**: `a71b0c3b2`, pushed once (`qa-cycle`: push)
+**Fast gate**: exit 0 on the LAN server. 10520 tests, 10517 passed, 0 failed, 3 skipped. Only records were edited after it; their links and format were checked again
+**Mutation proofs**: 20 mutants red, 2 controls green. One survived the first pass and got a test.
+
+- Two subjects repeat from gate 4, so a structural move was offered for each. `step4-hold.js` took "narrow the contract", which is the owner's approved option. `develop-pipeline-step-4-create-pr.md` took "patch": the order there is right, and the resume table was the reader left behind.
+- The fix for T395-CR5-1 is wider than the approved words: it also stops for the pipeline's state and for a link inside a skill. Both break the next block in the same way.
+- The resume row has no test. It is an instruction, and no resume was run.
+- CI on `91b0ccf95` was green at this point.
+- No findings agent and no codebase-mapping agent ran, for the reason given in cycle 1.
+
+### QA Cycle 6 — 2027-01-02
+**Gate Result**: CONCERNS (80/100), `task.395.gate.6.readiness-checks-what-the-pr-will-hold.yml`
+**Issues Found**: 6, found by the diff review and reproduced. Medium: an untracked skill in a partly committed directory behind `.claude/skills` is held (T395-CR6-1, bug 14); the new resume row matches a `develop-bug` run that owes a verify (CR6-2, bug 15). Low: CR6-3 to CR6-6, all in the check that stops the guard
+**HIGH findings**: 0
+**MEDIUM findings**: 2
+**Traceability**: skipped (not re-run — cycle 6)
+**PR Review**: not reached — gate did not exit the loop
+**Loop exit**: n/a — this exit not taken
+**Action**: Running qa-fix
+
+- All three findings of cycle 5 are fixed; bugs 12 and 13 are closed.
+- CR6-4, CR6-5 and CR6-6 are regressions of cycle 5's check: `develop` goes on where the guard stops.
+- CI on `a71b0c3b2` was still pending at its readings.
+
+#### qa-fix (5b)
+
+**Fixes Applied**: all 6 findings. In `step4-hold.js`, one walk over everything the skills reach replaces a rule for each layout. The resume contract says once when a `develop-bug` PASS counts, and three rows use it.
+**Commit**: `114de887e`, pushed once (`qa-cycle`: push)
+**Fast gate**: exit 0 on the LAN server. 10524 tests, 10521 passed, 0 failed, 3 skipped
+**Mutation proofs**: 19 mutants red, 1 control green. The first run of the proofs printed nothing, the control included, because of an error in its own script; it was fixed and run again.
+
+- `step4-hold.js` repeats from gate 5, so a structural move was offered. It took "consolidate".
+- Bug 14's fix stops the guard, where its report recommended keeping the directory. The owner had chosen stopping for the same kind of layout.
+- One more path stays in the tree: where `.claude/state` leads, when it is a link into the project.
+- The resume rule has no test. It is an instruction, and no resume was run.
+- No findings agent and no codebase-mapping agent ran, for the reason given in cycle 1.
+
+### QA Cycle 7 — 2027-01-02
+**Gate Result**: PASS (100/100), `task.395.gate.7.readiness-checks-what-the-pr-will-hold.yml`
+**Issues Found**: 1 low, found by the diff review; QA reproduced the state (T395-CR7-1)
+**HIGH findings**: 0
+**MEDIUM findings**: 0
+**Traceability**: skipped (not re-run — cycle 7)
+**PR Review**: CONCERNS — `task.395.pr-review.1.readiness-checks-what-the-pr-will-hold.md`; 3 medium and 3 low findings, all in the task document; open coverage findings: 0
+**Carried to 6a**: `task.395.pr-review.1.readiness-checks-what-the-pr-will-hold.md`, `task.395.readiness-checks-what-the-pr-will-hold.md`
+**Loop exit**: Cosmetic-residue exit taken — PASS gate at cycle 7 with HIGH 0 for cycles 6 and 7; all 1 open findings are LOW and are carried to the gate's recommendations.future by id (T395-CR7-1). This is a CLEAN exit, not a stall: nothing is blocked and nothing is being accepted over; a full qa-fix cycle for cosmetic findings is what this route exists to avoid.
+**Action**: Proceeding to 5c (PR conformance review)
+
+- All six findings of cycle 6 are fixed; bugs 14 and 15 are closed.
+- CI on `114de887e` is green.
+- The PR review ran its conformance lens in one agent. Each of its six findings was checked against the code and is right. The classifier cleared all six as document fixes, and all six are made: PC-1 (the rollback plan said nothing stored changes), PC-2 (the guard's new stops), PC-3 (the Files Summary), PC-4 (deferred work), PC-5 (a second untested change) and PC-6 (the scope list). No criterion text changed.
+- While fixing PC-1, one more stored change was found and written into the rollback plan: how `reviewed_blobs` stores a name that is not plain ASCII.
+- GitHub board: ready-for-merge → stage-disabled.
+
 ---
 
 ## Completion
 
 **Finished**: {populated at end}
-**Final Status**: Escalated — QA loop limit reached at gate 5 (CONCERNS, 3 open findings)
+**Final Status**: {Completed / Failed / Escalated}
 **Branch**: feature/task.395.readiness-checks-what-the-pr-will-hold
 **PR**: https://github.com/Gamaroff/agent-skills/pull/1136
 **QA Iterations**: {populated at end}

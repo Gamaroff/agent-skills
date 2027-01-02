@@ -1,0 +1,64 @@
+[
+  {
+    "argv": [
+      "--sink",
+      "path",
+      "--entry",
+      "shell-argv:shared/resources/pr-readiness.sh",
+      "--argv",
+      "[\"--base\",\"{input}\"]",
+      "--fixture-setup",
+      "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.7.security.setup.sh",
+      "--name",
+      "dod-pr-readiness-what-the-pr-holds"
+    ],
+    "cases_file": "task.395.dod.1.security.cases.1.json",
+    "cases_sha256": "c5dc350d8750b40c2837a04c114c9a377eeabda2b9395a67631b44de812f78c5"
+  },
+  {
+    "argv": [
+      "--sink",
+      "path",
+      "--entry",
+      "cli:shared/resources/step4-hold.js",
+      "--argv",
+      "[\"hold\",\"--item\",\"{input}\"]",
+      "--fixture-setup",
+      "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.7.security.setup.hold.sh",
+      "--name",
+      "dod-step4-hold-hold"
+    ],
+    "cases_file": "task.395.dod.1.security.cases.2.json",
+    "cases_sha256": "f680e77b78adc5238b5343ae0c72eb19fcd36e1d533ea90c470ba237012466e3"
+  },
+  {
+    "argv": [
+      "--sink",
+      "path",
+      "--entry",
+      "cli:shared/resources/step4-hold.js",
+      "--argv",
+      "[\"{input}\"]",
+      "--fixture-setup",
+      "docs/tasks/task.395.readiness-checks-what-the-pr-will-hold/task.395.qa.7.security.setup.hold.sh",
+      "--name",
+      "dod-step4-hold-restore"
+    ],
+    "cases_file": "task.395.dod.1.security.cases.3.json",
+    "cases_sha256": "2088f25c9e7a8d7dc8adb8cb5b6241d2d4da4cef88bf3a024c09649dda53e9ea"
+  },
+  {
+    "argv": [
+      "--sink",
+      "path",
+      "--entry",
+      "shell-argv:shared/resources/advance-pipeline-lock.sh",
+      "--argv",
+      "[\"{input}\"]",
+      "--name",
+      "dod-hold-state"
+    ],
+    "cases_file": "task.395.dod.1.security.cases.4.json",
+    "cases_sha256": "a951d5160f305bd1c2a4166330f3e81f2b8e33c90edd6b107d614a4f61a9362c"
+  }
+]

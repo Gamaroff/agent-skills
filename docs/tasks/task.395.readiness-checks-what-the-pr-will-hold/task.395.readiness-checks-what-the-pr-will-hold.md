@@ -105,6 +105,8 @@ restores them.
 ✅ `pr-readiness.sh`: the record rule, the `untracked-files` reason, its header table.
 ✅ Step 4's readiness table, the QA loop's **After the loop** section and `develop-bug`'s verify loop.
 ✅ Tests, `docs/reference/configuration.md`, `CHANGELOG.md`, bundled copies.
+✅ Added in QA: one script that holds and restores files (`step4-hold.js`), what `--hold-state` answers, Step 8's
+check of held files, and the resume rows for a run with its PR open. The second guard run needs them.
 
 ### Out of Scope
 
@@ -128,7 +130,19 @@ its dependencies there).
 untracked output that is not ignored: the next run names that output.
 
 **Migration Path**: commit the file, add it to `.gitignore`, or move it out of the checkout. The
-pipelines do this themselves by holding it aside. A project with no command configured sees no change.
+pipelines do this themselves by holding it aside. With no command configured, the script's answer does not
+change.
+
+**In every project**, with a command configured or not, Step 4's Pre-flight Guard now stops in these cases. It
+moves nothing first, and it names the path or the directory:
+
+| The guard stops when | Way out |
+| -------------------- | ------- |
+| holding an untracked path would put the installed skills or the pipeline's state out of reach | commit the path, or add it to `.gitignore` |
+| the name of a file to hold has a newline | rename the file, or move it away |
+| files of an earlier work item are still held | run Restore Held Files |
+| a file to hold has the name of one already held | run Restore Held Files, then choose the version to keep |
+| the hold directory has gone, with files that are not back in the tree | find them, or delete `.claude/state/step4-hold-dir.txt` to go on without them |
 
 ### Breaking Change 2: non-record files under the work item's directory need review
 
@@ -230,8 +244,14 @@ pipelines do this themselves by holding it aside. A project with no command conf
 **Added in QA**
 
 10. `shared/resources/step4-hold.js`
-11. `shared/resources/advance-pipeline-lock.sh` (a comment)
-12. `shared/resources/tests/step-8-completion-checklist.test.mjs`
+11. `shared/resources/advance-pipeline-lock.sh`: `--hold-state` answers `pending` when the hold directory has gone
+    and a file it held is not back in the tree. It answered `clear`.
+12. `shared/resources/develop-pipeline-resume-contract.md`: where a run resumes with its PR open
+13. `shared/resources/develop-pipeline-step-8-commit.md`: a held file that is now ignored is left out of the check
+14. `shared/resources/develop-pipeline-pause.md`: how `reviewed_blobs` writes a path
+15. `shared/resources/pipeline-resume-detector-prompt.md`: an `openPr: late` run with its PR open
+16. `shared/resources/advance-pipeline-lock.test.sh`
+17. `shared/resources/tests/step-8-completion-checklist.test.mjs`
 
 **Generated**: the bundled copies under `skills/*/references/`.
 
@@ -313,7 +333,13 @@ None. The change can only stop a run earlier; it pushes and deletes nothing.
 
 ## 11. Rollback Plan
 
-**Immediate**: revert the merge commit; the script returns to task 394's rules. No stored state changes.
+**First**: in each checkout that has a `.claude/state/step4-hold-dir.txt`, run Restore Held Files. That record has a
+new second line, and the files are held in the git directory. The older Restore cannot read the record: it deletes
+it and leaves the files where they are. If that has happened, they are in `pipeline-hold-*` in the git directory.
+
+**Then**: revert the merge commit; the script returns to task 394's rules. One more record changed: under
+`openPr: late`, the lock's `reviewed_blobs` stores a file name that is not plain ASCII in another form. A run in
+progress then sends such a file back for one more review.
 
 **Triggers**: a `late` run that cannot reach `ready` without hand editing, or files left in a hold
 directory.
@@ -352,11 +378,43 @@ run that went back to the loop with its PR open.
 - **T395-CR7-1** (LOW) — carried to gate 7 `recommendations.future` (route 2b, cycle 7): the resume row for an open
   PR also matches a run that went back to the loop from Step 7 and passed again. A resume repeats two signals and
   the summary comment, and a `develop-bug` run skips the commit of its last non-blocking fixes.
+- **T395-CR4-1** (HIGH, there before this task): the guard holds an untracked `skills-config.yaml` until the PR is
+  open, so a tracker set to manual or read-only reads as full in between. It gets its own general bug, which the
+  owner agreed to file.
+- **T395-CR5-4** (LOW, there before this task): check 5 of Step 8 skips a restored link that leads nowhere, so it
+  only warns when that link is not committed.
 
+## Definition of Done - Gaps Identified
+
+**Status:** READY FOR REVIEW (not accepted)
+
+10 of 11 success criteria pass. The QA gate reads PASS (100/100), CI is green, and the security review ran 61 probes
+with none reproduced. Criterion 8 is not met.
+
+### Missing Criteria:
+
+1. **Success Criteria:**
+   - [ ] Criterion 8: QA reports 4 to 7 do not name the tests that each mutant turned red. The proofs were run and the
+     saved logs name them.
+   - [ ] Criterion 8: running `sed` in the C locale (`shared/resources/pr-readiness.sh:114`) has no test and no mutation
+     proof.
+
+### Next Steps:
+
+- [ ] Write the names of the red tests into a committed QA record
+- [ ] Add a test with a stand-in `sed` that logs `LC_ALL`, and prove it by reverting the change
+- [ ] Review the new test in one more QA cycle, then run `/finalise` again
+
+**Estimated Effort:** Small
+
+**Detailed Verification Log:** `task.395.dod.1.readiness-checks-what-the-pr-will-hold.md`
+
+---
+<!-- change-log-start -->
 ## Change Log
 
-| Date       | Version | Description   | Author      |
-| ---------- | ------- | ------------- | ----------- |
+| Date | Version | Description | Author |
+|------|---------|-------------|--------|
 | 2026-12-31 | 1.0     | Initial draft | create-task |
 | 2027-01-01 | 1.1     | Review passed (9/10): named the existing test the new reason breaks, the tests that hold each criterion, the second guard run and the ShellCheck step | review-task |
 | 2027-01-01 |         | Status → ready-for-development | review-task |
@@ -374,8 +432,10 @@ run that went back to the loop with its PR open.
 | 2027-01-02 |         | QA gate CONCERNS (80/100) — 6 findings | qa-task |
 | 2027-01-02 |         | QA findings fixed — all 6 of cycle 6, 1 iteration | qa-fix |
 | 2027-01-02 |         | QA gate PASS (100/100) — 1 low finding | qa-task |
+| 2027-01-02 |  | DoD incomplete — 2 gaps identified, both in criterion 8 | finalise |
 
 ---
+<!-- change-log-end -->
 
 ## Progress Tracking
 
@@ -426,8 +486,9 @@ skills linked into the project stay. Nothing is held through a held link. A seco
 first one's files before it holds its own. A scope path is read however it is written, and one outside the work
 tree stops the guard. Around it: `--hold-state` reports files lost with their hold directory, the PR's address is
 on the lock before Restore can stop the run, Step 8 skips a held file that is now ignored, and a reviewed name
-that is not UTF-8 is recorded as its bytes. The one change with no test is an instruction: log a second guard run
-only when readiness will not run again.
+that is not UTF-8 is recorded as its bytes. Two changes have no test. One is an instruction: log a second guard run
+only when readiness will not run again. The other runs `sed` in the C locale for macOS. It needs a test, which
+acceptance is waiting for.
 
 **QA cycle 5 fixes.** Before it moves anything, `step4-hold.js` follows each path to the installed skills and the
 pipeline's state one link at a time, links inside a skill included. When an untracked path it is about to hold is
@@ -445,7 +506,7 @@ That rule has no test: it is an instruction.
 **Testing.** Each behaviour above has a test that runs the shipped script or block. The tests that run a
 Step 4 block run in bash and zsh; those of the script alone run once.
 
-**Deferred work**: none.
+**Deferred work**: three items, listed under [Deferred Work](#deferred-work).
 
 ---
 
