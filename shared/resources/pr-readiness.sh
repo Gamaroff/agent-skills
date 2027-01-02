@@ -111,6 +111,7 @@ sort() { LC_ALL=C command sort "$@"; }
 cut() { LC_ALL=C command cut "$@"; }
 awk() { LC_ALL=C command awk "$@"; }
 tr() { LC_ALL=C command tr "$@"; }
+sed() { LC_ALL=C command sed "$@"; }
 
 MERGED=false MERGE_CHANGED="" OVERLAP="" PATHS="" DETAIL=""
 PREPARE_CMD="" PREPARE_EXIT="" PREPARE_STATE=not-run
@@ -155,14 +156,16 @@ OPEN_PR="" SKILL="" ITEM="" RECORDS="" CARRIED="" BLOBS_AT="" CLEARED="" REVIEWE
 LOCK=.claude/state/develop-pipeline.lock
 if [ -f "$LOCK" ]; then
   # open_pr, skill, task_or_story_id, task_or_story_directory, carry_recorded, reviewed_blobs_at, then
-  # one "blob<TAB>path" row per reviewed_blobs entry.
+  # one "blob<TAB>path" row per reviewed_blobs entry. JSON holds text and a name is bytes, so a key there
+  # is latin1: one character for each byte of the name.
   LOCKED=$(command node -e '
     const l = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
     const rows = Object.entries(l.reviewed_blobs || {})
       .flatMap(([p, shas]) => [].concat(shas).map((sha) => sha + "\t" + p));
     const head = [l.open_pr, l.skill, l.task_or_story_id, l.task_or_story_directory, l.carry_recorded,
       l.reviewed_blobs_at];
-    process.stdout.write([...head.map((v) => v || ""), ...rows].join("\n") + "\n");' \
+    const text = (fields) => fields.map((v) => (v || "") + "\n").join("");
+    process.stdout.write(Buffer.concat([Buffer.from(text(head)), Buffer.from(text(rows), "latin1")]));' \
     "$LOCK" 2>/dev/null) || usage "the pipeline lock $LOCK could not be read"
   OPEN_PR=$(printf '%s\n' "$LOCKED" | sed -n 1p)
   SKILL=$(printf '%s\n' "$LOCKED" | sed -n 2p)
@@ -241,7 +244,7 @@ add_blobs() {
     const [file, at, carried] = process.argv.slice(1);
     const lock = JSON.parse(fs.readFileSync(file, "utf8"));
     const blobs = lock.reviewed_blobs_at === at ? { ...lock.reviewed_blobs } : {};
-    for (const row of fs.readFileSync(0, "utf8").split("\n").filter(Boolean)) {
+    for (const row of fs.readFileSync(0, "latin1").split("\n").filter(Boolean)) {
       const tab = row.indexOf("\t"); // the first one: a name can hold another
       const [sha, path] = [row.slice(0, tab), row.slice(tab + 1)];
       blobs[path] = [...new Set([].concat(blobs[path] || [], sha))];

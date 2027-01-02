@@ -849,7 +849,9 @@ run_complete_records() {
     # `unreadable` need a user whose permissions bind — root reads mode-000 files — so they are
     # skipped as root.
     local HOLD STATE WANT NAMED
-    for HOLD in full unlistable unreadable notdir empty missing; do
+    # Restore removes the directory last, so a `missing` one is clear only once every listed path is
+    # `back` in the tree: a file, a directory and a link that leads nowhere (task.395 QA-4).
+    for HOLD in full unlistable unreadable notdir empty missing back; do
       case "$HOLD" in unlistable|unreadable)
         if [ "$(id -u)" -eq 0 ]; then
           echo "  SKIP  [$SH] --complete ($ARM arm) $HOLD hold record (running as root)"; continue
@@ -859,19 +861,22 @@ run_complete_records() {
       mkdir -p "$D/hold"
       L="$D/develop-pipeline.lock"
       case "$HOLD" in full|unlistable|unreadable) : > "$D/hold/held.txt" ;; esac
-      case "$HOLD" in missing|notdir) rmdir "$D/hold" ;; esac
+      case "$HOLD" in missing|back|notdir) rmdir "$D/hold" ;; esac
       [ "$HOLD" = notdir ] && : > "$D/hold"
+      # `missing` has all but the last path, so a check that stops at the first one is caught.
+      case "$HOLD" in missing|back) : > "$D/held.txt"; ln -s nowhere "$D/link" ;; esac
+      [ "$HOLD" = back ] && : > "$D/dir"
       printf '%s\n' "$D/hold" > "$D/step4-hold-dir.txt"
-      printf '%s\n%s\n' "docs/tasks/task.9.demo" "held.txt" > "$D/step4-held-paths.txt"
+      printf '%s\n' "docs/tasks/task.9.demo" "held.txt" link dir/ > "$D/step4-held-paths.txt"
       [ "$ARM" = lock ] && printf '{"current_step": 8, "story": "demo"}\n' > "$L"
       [ "$HOLD" = unlistable ] && chmod 000 "$D/hold"
       [ "$HOLD" = unreadable ] && chmod 000 "$D/step4-hold-dir.txt"
-      STATE=$(PIPELINE_LOCK="$L" "$SH" "$SCRIPT" --hold-state 2>/dev/null)
-      OUT=$(PIPELINE_LOCK="$L" "$SH" "$SCRIPT" --complete 2>&1 >/dev/null); RC=$?
+      STATE=$(cd "$D" && PIPELINE_LOCK="$L" "$SH" "$SCRIPT" --hold-state 2>/dev/null)
+      OUT=$(cd "$D" && PIPELINE_LOCK="$L" "$SH" "$SCRIPT" --complete 2>&1 >/dev/null); RC=$?
       [ "$HOLD" = unlistable ] && chmod 755 "$D/hold"
       [ "$HOLD" = unreadable ] && [ -e "$D/step4-hold-dir.txt" ] && chmod 644 "$D/step4-hold-dir.txt"
       case "$HOLD" in
-        empty|missing) WANT=clear ;;
+        empty|back) WANT=clear ;;
         *) WANT=pending ;;
       esac
       NAMED="$D/hold"; [ "$HOLD" = unreadable ] && NAMED="$D/step4-hold-dir.txt"
@@ -901,6 +906,14 @@ run_complete_records() {
   else
     fail "[$SH] --hold-state with no hold record" "rc=$RC out=$STATE"
   fi
+  # A directory that has gone with no list of what it held: nobody can say that it is all back.
+  printf '%s\n' "$D/gone" > "$D/step4-hold-dir.txt"
+  STATE=$(PIPELINE_LOCK="$D/develop-pipeline.lock" "$SH" "$SCRIPT" --hold-state)
+  case "$STATE" in
+    "pending: $D/gone has gone and "*) pass "[$SH] --hold-state reads pending for a gone hold directory with no list" ;;
+    *) fail "[$SH] --hold-state for a gone hold directory with no list" "out=$STATE" ;;
+  esac
+  rm -f "$D/step4-hold-dir.txt"
   PIPELINE_LOCK="$D/develop-pipeline.lock" "$SH" "$SCRIPT" --hold-state extra >/dev/null 2>&1; RC=$?
   if [ "$RC" -eq 1 ]; then
     pass "[$SH] --hold-state with an extra argument is a usage error"

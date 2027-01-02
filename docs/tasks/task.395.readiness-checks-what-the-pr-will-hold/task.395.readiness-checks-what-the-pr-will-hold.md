@@ -324,29 +324,29 @@ directory.
 
 ## QA Testing Results
 
-**QA Status**: FAIL
+**QA Status**: CONCERNS
 **QA Engineer**: QA Engineer
 **Testing Date**: 2027-01-02
-**Quality Score**: 70/100
-**Gate Decision**: FAIL
+**Quality Score**: 50/100
+**Gate Decision**: CONCERNS
 
 ### QA Report
 
-- **Full Report**: [task.395.qa.3.readiness-checks-what-the-pr-will-hold.md](./task.395.qa.3.readiness-checks-what-the-pr-will-hold.md)
-- **Gate File**: [task.395.gate.3.readiness-checks-what-the-pr-will-hold.yml](./task.395.gate.3.readiness-checks-what-the-pr-will-hold.yml)
+- **Full Report**: [task.395.qa.4.readiness-checks-what-the-pr-will-hold.md](./task.395.qa.4.readiness-checks-what-the-pr-will-hold.md)
+- **Gate File**: [task.395.gate.4.readiness-checks-what-the-pr-will-hold.yml](./task.395.gate.4.readiness-checks-what-the-pr-will-hold.yml)
 
 ### Test Coverage Summary
 
-- **Tests Executed**: 10496 (10493 passed, 3 skipped)
+- **Tests Executed**: 10503 (10500 passed, 3 skipped)
 - **Phases Verified**: 3/4
-- **Critical Issues**: 1
+- **Critical Issues**: 0
 - **NFR Status**: Security: PASS, Performance: PASS, Reliability: CONCERNS, Maintainability: PASS
 
 ### Key Findings
 
-The seven findings of cycle 2 are fixed. Four new ones, all in `step4-hold.js`: the guard can hold the
-installed skills, so Restore cannot run (high); files beside an untracked work item stay in the tree (medium);
-two are low.
+The four findings of cycle 3 are fixed. A review of the whole branch found nine more in the hold, restore and
+record steps: five medium and four low. A tenth, high, is the same on `develop` and goes to a follow-up: the
+guard holds an untracked `skills-config.yaml` until the PR is open.
 
 ## Change Log
 
@@ -362,6 +362,8 @@ two are low.
 | 2027-01-02 |         | QA findings fixed — all 7 of cycle 2, 1 iteration | qa-fix |
 | 2027-01-02 |         | QA gate FAIL (70/100) — 4 findings; status → in-progress | qa-task |
 | 2027-01-02 |         | QA findings fixed — all 4 of cycle 3, 1 iteration; status → ready-for-review | qa-fix |
+| 2027-01-02 |         | QA gate CONCERNS (50/100) — 9 findings | qa-task |
+| 2027-01-02 |         | QA findings fixed — all 9 of cycle 4, 1 iteration | qa-fix |
 
 ---
 
@@ -408,6 +410,14 @@ from. An untracked directory that contains the work item or the skills stays, an
 held. A hold directory that has gone stops both blocks, unless every file is back. A file is recorded before it
 is moved. The readiness step still names an installed skill that is not committed or ignored, as criterion 3
 says.
+
+**QA cycle 4 fixes.** In `step4-hold.js`: one list says what stays, by the name written and by where it leads, so
+skills linked into the project stay. Nothing is held through a held link. A second work item has to restore the
+first one's files before it holds its own. A scope path is read however it is written, and one outside the work
+tree stops the guard. Around it: `--hold-state` reports files lost with their hold directory, the PR's address is
+on the lock before Restore can stop the run, Step 8 skips a held file that is now ignored, and a reviewed name
+that is not UTF-8 is recorded as its bytes. The one change with no test is an instruction: log a second guard run
+only when readiness will not run again.
 
 **Testing.** Each behaviour above has a test that runs the shipped script or block. The tests that run a
 Step 4 block run in bash and zsh; those of the script alone run once.

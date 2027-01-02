@@ -2355,8 +2355,8 @@ Do these in order; the lock stays at step 5 until the PR is open.
    gets the same answer on resume. The cycle counts against the gate budget like any other: at
    `N == QA_MAX_CYCLES`, escalate instead.
 4. **Open the PR**: invoke `/create-pr` as `develop-pipeline-step-4-create-pr.md#invoke-create-pr`
-   sets out, then write the lock's `pr_url` and do that document's Post-PR Steps and tracker updates
-   (`in-review`).
+   sets out, which ends by writing the lock's `pr_url`, then do that document's Post-PR Steps and
+   tracker updates (`in-review`).
 5. **Signal `ready-for-merge`** (the block in 5c above).
 6. **Post one summary comment on the PR**: write `.claude/state/comment-body.md` with the file tool —
    one row per QA cycle (gate result, issues found, fixes applied, commit) and the 5c verdict, from

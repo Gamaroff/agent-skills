@@ -9,8 +9,8 @@
 // one hold directory. `restore` moves each one back. Both can be run again after a failure.
 //
 // Some untracked paths stay: the scope, the pipeline's state in .claude, and the installed skills in
-// .agents/skills, which every later block runs from. A directory that contains one of these stays too,
-// and what is beside it there is held.
+// .agents/skills, which every later block runs from. So does what these lead to, when one is a link into
+// the project. A directory that contains one of them stays too, and what is beside it there is held.
 //
 // A move is one rename(2): it happens or it does not. `mv` and `cp` copy when the two sides are on
 // different filesystems, and a copy that stops half way left files in both places, which no later run
@@ -22,7 +22,8 @@
 //
 // Records, in .claude/state:
 //   step4-hold-dir.txt    the hold directory; present until `restore` has emptied it. A second `hold`
-//                         reuses it. advance-pipeline-lock.sh reads it too (`--hold-state`)
+//                         reuses it, for the same work item only. advance-pipeline-lock.sh reads it too
+//                         (`--hold-state`)
 //   step4-held-paths.txt  the work item, then each held path on its own line; Step 8 checks each one
 //
 // A name is bytes, not text: it can hold a space, a quote or bytes that are not UTF-8. One that holds a
@@ -146,15 +147,48 @@ function untracked(mode) {
   return names;
 }
 
+// A path written the way git writes it, from the top of the work tree. "" for the top itself and for
+// anything outside it.
+function inTree(name) {
+  const top = Buffer.from(process.cwd()).toString("latin1");
+  const from = path.relative(top, path.resolve(top, name));
+  return from === ".." || from.startsWith("../") ? "" : from;
+}
+
+// What is at a path, or `none` when nothing is there. Any other failure stops the run.
+function look(name, none, read) {
+  const p = Buffer.from(name, "latin1");
+  try {
+    return read(p);
+  } catch (e) {
+    if (e.code === "ENOENT" || e.code === "ENOTDIR") return none;
+    return halt(`${show(p)} cannot be read (${e.code})`);
+  }
+}
+
+// What the guard never moves. Each path is named twice, as it is written and where it leads, because a
+// link into the project leaves its target listed under its own name.
+function kept(scopes) {
+  const SKILLS = ".agents/skills"; // every later block runs from there, and so does `restore`
+  const roots = [".claude", SKILLS]; // .claude holds the lock and these records
+  for (const scope of scopes)
+    roots.push(
+      inTree(scope) ||
+        halt(
+          `${SCOPE} names ${show(Buffer.from(scope, "latin1"))}, which is not a path inside the work tree`,
+        ),
+    );
+  // One skill can be a link of its own.
+  const skills = look(SKILLS, [], (p) => fs.readdirSync(p, "latin1"));
+  const leads = [...roots, ...skills.map((s) => `${SKILLS}/${s}`)].map((name) =>
+    inTree(look(name, "", (p) => fs.realpathSync.native(p, "latin1"))),
+  );
+  return [...new Set([...roots, ...leads])].filter(Boolean);
+}
+
 // What to hold: every untracked path that is not in `scopes` and that no later block needs.
 function outside(scopes) {
-  const keep = [
-    ...scopes.map((s) => s.replace(/\/+$/, "")),
-    ".claude", // the pipeline's own state: the lock and these records
-    ".agents/skills", // the installed skills; this script runs from there, and so does `restore`
-    // The same directory when .agents/skills is a link into the project. Elsewhere it matches nothing.
-    Buffer.from(path.relative(process.cwd(), __dirname)).toString("latin1"),
-  ];
+  const keep = kept(scopes);
   const slashed = (name) => (name.endsWith("/") ? name : `${name}/`);
   const inside = (name) => keep.some((k) => slashed(name).startsWith(`${k}/`));
   const contains = (name) => keep.some((k) => k.startsWith(slashed(name)));
@@ -178,6 +212,20 @@ function outside(scopes) {
     .map((name) => Buffer.from(name, "latin1"));
 }
 
+// git names a directory with a trailing slash.
+const bare = (n) => (n.at(-1) === 47 ? n.subarray(0, -1) : n);
+
+// The held path that stands where `n` would go: `n` itself, or a file or link held under the name of
+// one of its parents. Going through that link would put `n` outside the hold directory.
+function taken(dir, n) {
+  for (let i = 0; (i = n.indexOf(47, i) + 1) > 0 && i < n.length;) {
+    const s = stat(join(dir, n.subarray(0, i - 1)));
+    if (!s) return null;
+    if (!s.isDirectory()) return n.subarray(0, i - 1);
+  }
+  return stat(join(dir, bare(n))) && n;
+}
+
 function hold(item) {
   const scope = readRecord(SCOPE);
   if (scope === null || scope.length === 0)
@@ -189,8 +237,15 @@ function hold(item) {
   const strays = outside(lines(scope));
 
   let dir = holdDir();
-  if (firstLine(readRecord(HELD_RECORD)) !== item)
+  const listed = firstLine(readRecord(HELD_RECORD));
+  if (listed !== item) {
+    // The list is the one record of what an earlier work item had held.
+    if (dir)
+      halt(
+        `${dir} holds the files of ${listed || "a work item that is not recorded"}. Run Restore Held Files, then run this again`,
+      );
     fs.writeFileSync(HELD_RECORD, `${item}\n`);
+  }
   if (strays.length === 0) return;
 
   const newline = strays.find((n) => n.includes(10));
@@ -198,22 +253,20 @@ function hold(item) {
     halt(
       `${JSON.stringify(show(newline))} has a newline in its name and cannot be recorded. Nothing was moved. Rename it or move it away by hand`,
     );
-  // git names a directory with a trailing slash.
-  const held = (dir, n) => join(dir, n.at(-1) === 47 ? n.subarray(0, -1) : n);
-  const clash = dir && strays.find((n) => stat(held(dir, n)));
+  const clash = dir && strays.map((n) => taken(dir, n)).find(Boolean);
   if (clash)
     halt(
       `${show(clash)} is already held in ${dir}, and it is back in the tree. Run Restore Held Files, then decide which version stays`,
     );
   dir = dir || makeHoldDir();
   for (const n of strays) {
-    const at = held(dir, n);
+    const at = join(dir, bare(n));
     const recorded = fs.statSync(HELD_RECORD).size;
     try {
       // Recorded first: a file moved with no record of it is one Step 8 never asks about.
       fs.appendFileSync(HELD_RECORD, Buffer.concat([n, Buffer.from("\n")]));
       fs.mkdirSync(parent(at), { recursive: true });
-      fs.renameSync(n.at(-1) === 47 ? n.subarray(0, -1) : n, at);
+      fs.renameSync(bare(n), at);
     } catch (e) {
       try {
         fs.truncateSync(HELD_RECORD, recorded);

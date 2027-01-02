@@ -76,13 +76,13 @@ Log the final `SCOPE_PATHS` array in the Decisions Log before proceeding. `.clau
 
 ## Pre-flight Guard
 
-With the scope set determined, move every untracked path that falls outside every scope dir to a hold directory, so that the PR cannot pick it up. `.claude` and the installed skills stay where they are. **Restore Held Files** puts each one back:
+With the scope set determined, move every untracked path that falls outside every scope dir to a hold directory, so that the PR cannot pick it up. `.claude` and the installed skills stay where they are, and so does a directory of the project that one of them links to. **Restore Held Files** puts each one back:
 
 ```bash
 command node .agents/skills/{develop-story|develop-task|develop-bug}/references/step4-hold.js hold --item "{work-item-dir}" || exit 1
 ```
 
-Copy what it prints into the report's Issues Log. A `HALT:` line says what to do; nothing is ever overwritten, and the block can be run again. The rules (what is held, where, and the two records the later steps read) are in the script's header.
+Copy what it prints into the report's Issues Log. When the Readiness Step sent you here, write that entry only when readiness will not run again (it answered `ready`, or the run halts or goes back to the review): the report is committed by then, and an edit to it makes the next run answer `dirty-tree`. A `HALT:` line says what to do; nothing is ever overwritten, and the block can be run again. The rules (what is held, where, and the two records the later steps read) are in the script's header.
 
 ---
 
@@ -260,11 +260,20 @@ This pre-supplies the target branch via create-pr's Step 0, skipping the interac
 
 (Omit `--issue` when `TRACKER=jira` per the rule above.)
 
+### Record the PR on the lock
+
+Do this straight after `/create-pr` returns, **before** anything below: Restore Held Files can stop the run, and a stopped run finds its PR, and pushes what it held, through this field.
+
+```bash
+jq --arg url "{PR_URL}" '.pr_url = $url' .claude/state/develop-pipeline.lock \
+  > .claude/state/develop-pipeline.lock.tmp && mv .claude/state/develop-pipeline.lock.tmp .claude/state/develop-pipeline.lock
+```
+
 ---
 
 ## Restore Held Files
 
-After PR creation (under `openPr: late`, after the commit, and again when the Readiness Step's `untracked-files` row held files; on a readiness HALT, before halting), restore any files the pre-flight guard moved aside:
+Once the PR is on the lock (under `openPr: late`, after the commit, and again when the Readiness Step's `untracked-files` row held files; on a readiness HALT, before halting), restore any files the pre-flight guard moved aside:
 
 ```bash
 command node .agents/skills/{develop-story|develop-task|develop-bug}/references/step4-hold.js restore || exit 1
@@ -281,11 +290,6 @@ After the PR is created:
 - Record the PR URL in the Decisions Log and in the **PR** field of the Completion section
 - Update Pipeline Progress Notes: `PR #{N}: {url}` — e.g. `PR #42: https://github.com/org/repo/pull/42`
 - Update Pipeline Progress: ✅ create-pr
-- **Update the lock file with the PR URL** so the PreCompact hook can post pause comments:
-  ```bash
-  jq --arg url "{PR_URL}" '.pr_url = $url' .claude/state/develop-pipeline.lock \
-    > .claude/state/develop-pipeline.lock.tmp && mv .claude/state/develop-pipeline.lock.tmp .claude/state/develop-pipeline.lock
-  ```
 
 ### Post-PR State Verification (shared — uses tracker state poller)
 

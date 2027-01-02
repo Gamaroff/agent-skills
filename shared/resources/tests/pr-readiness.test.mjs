@@ -750,6 +750,47 @@ test("carried and prepared content under such a name needs no second review (T39
   unreviewed(wt, [`docs/${AWKWARD[0]}.md`]);
 });
 
+// macOS refuses to create such a name.
+test(
+  "carried and prepared content under a name that is not UTF-8 needs no second review (T395-CR4-7)",
+  { skip: process.platform === "darwin" },
+  (t) => {
+    const wt = reviewed(t, {
+      pipeline: "  prepareCommand: sh ./.git/prepare.sh\n",
+    });
+    const lock = join(wt, ".claude/state/develop-pipeline.lock");
+    // Every other writer of the lock reads it and writes it back as text.
+    const rewritten = () =>
+      writeFileSync(lock, execFileSync("jq", [".", lock]));
+    write(wt, ".git/prepare.sh", "exit 0\n");
+    mkdirSync(join(wt, "docs"), { recursive: true });
+    for (const byte of [0xe8, 0xe9])
+      writeFileSync(
+        Buffer.concat([
+          Buffer.from(`${wt}/docs/caf`),
+          Buffer.from([byte]),
+          Buffer.from(".md"),
+        ]),
+        `${byte}\n`,
+      );
+    git(wt, "add", "docs");
+    assert.equal(ready(wt, ["--record-carry"]).json.reason, "recorded");
+    rewritten();
+    git(wt, "commit", "-q", "-m", "carry");
+    assert.equal(ready(wt).json.reason, "ready");
+
+    write(
+      wt,
+      ".git/prepare.sh",
+      'for f in docs/caf*; do echo made > "$f"; done\n',
+    );
+    assert.equal(ready(wt).json.reason, "prepare-changed-files");
+    rewritten();
+    git(wt, "commit", "-q", "-am", "prepared");
+    assert.equal(ready(wt).json.reason, "ready");
+  },
+);
+
 test("a git listing that fails is never read as an empty one (T395-CR-5)", (t) => {
   const real = execFileSync("bash", ["-c", "command -v git"], {
     encoding: "utf8",

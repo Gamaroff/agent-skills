@@ -4,7 +4,7 @@
 **Bug ID**: TASK-395-BUG-5
 **Severity**: HIGH
 **Priority**: P1
-**Status**: Ready for QA
+**Status**: Closed
 **Found By**: QA Engineer
 **Date Found**: 2027-01-02
 
@@ -78,3 +78,4 @@ the new script, behind a linked `.agents`, and a link into the project.
 | 2027-01-02 | New | qa-task | Found by the diff review in QA cycle 3, reproduced by QA |
 | 2027-01-02 | In Progress | qa-fix | Root cause found |
 | 2027-01-02 | Ready for QA | qa-fix | Fixed; QA's reproduction now gives the expected result in both shells |
+| 2027-01-02 | Closed | qa-task | Verified by task.395.qa.4.readiness-checks-what-the-pr-will-hold.md |

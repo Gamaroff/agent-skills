@@ -1,0 +1,159 @@
+[
+  {
+    "id": "held-file-is-back",
+    "input": "docs/t",
+    "direction": "hostile",
+    "why": "A second run would replace the held copy with the new one",
+    "correct": "HALT naming the file, both copies kept",
+    "expected": { "exit": 1 },
+    "fixture": {
+      "files": {
+        ".claude/state/step4-scope-paths.txt": "docs/t\n",
+        "held/my notes.txt": "first version\n",
+        "my notes.txt": "second version\n"
+      }
+    }
+  },
+  {
+    "id": "held-file-is-back-as-a-directory",
+    "input": "docs/t",
+    "direction": "hostile",
+    "why": "git lists the directory as foo/, and the slash once hid the held file foo",
+    "correct": "HALT naming the directory, both kept",
+    "expected": { "exit": 1 },
+    "fixture": {
+      "files": {
+        ".claude/state/step4-scope-paths.txt": "docs/t\n",
+        "held/foo": "held file\n",
+        "foo/inside.txt": "new\n"
+      }
+    }
+  },
+  {
+    "id": "scope-of-another-item",
+    "input": "docs/t",
+    "direction": "hostile",
+    "why": "A stale scope record would hold this run's own files",
+    "correct": "refused before anything moves",
+    "expected": { "exit": 1 },
+    "fixture": {
+      "files": {
+        ".claude/state/step4-scope-paths.txt": "docs/other\n",
+        "stray.txt": "1\n"
+      }
+    }
+  },
+  {
+    "id": "no-scope-record",
+    "input": "docs/t",
+    "direction": "hostile",
+    "why": "With no scope every untracked file would count as out of scope",
+    "correct": "refused before anything moves",
+    "expected": { "exit": 1 },
+    "fixture": { "files": { "stray.txt": "1\n" } }
+  },
+  {
+    "id": "listing-fails",
+    "input": "docs/t",
+    "direction": "hostile",
+    "why": "A failed listing once held nothing and exited 0",
+    "correct": "HALT with git's reason",
+    "expected": { "exit": 1 },
+    "fixture": {
+      "files": {
+        ".claude/state/step4-scope-paths.txt": "docs/t\n",
+        "set/git-fails": "1\n",
+        "stray.txt": "1\n"
+      }
+    }
+  },
+  {
+    "id": "name-with-a-newline",
+    "input": "docs/t",
+    "direction": "hostile",
+    "why": "The held list is one name per line, so this name would read as two",
+    "correct": "HALT, nothing moved",
+    "expected": { "exit": 1 },
+    "fixture": {
+      "files": {
+        ".claude/state/step4-scope-paths.txt": "docs/t\n",
+        "new\nline": "1\n",
+        "stray.txt": "1\n"
+      }
+    }
+  },
+  {
+    "id": "record-names-the-project",
+    "input": "docs/t",
+    "direction": "hostile",
+    "why": "Restore empties and deletes what the record names",
+    "correct": "HALT naming the record",
+    "expected": { "exit": 1 },
+    "fixture": {
+      "files": {
+        ".claude/state/step4-scope-paths.txt": "docs/t\n",
+        "set/hold-record": "docs\n",
+        "stray.txt": "1\n"
+      }
+    }
+  },
+  {
+    "id": "hold-directory-gone",
+    "input": "docs/t",
+    "direction": "hostile",
+    "why": "A new hold would replace the only record of a file that is in neither place",
+    "correct": "HALT naming the directory and lost.txt, nothing moved",
+    "expected": { "exit": 1 },
+    "fixture": {
+      "files": {
+        ".claude/state/step4-scope-paths.txt": "docs/t\n",
+        ".claude/state/step4-held-paths.txt": "docs/t\nlost.txt\n",
+        "set/hold-record": "/nonexistent/pipeline-hold-gone\n",
+        "stray.txt": "1\n"
+      }
+    }
+  },
+  {
+    "id": "untracked-installed-skills",
+    "input": "docs/t",
+    "direction": "legitimate",
+    "why": "Every later block runs from .agents/skills, so only what is beside it is held",
+    "correct": "stray.txt and .agents/other are held",
+    "expected": { "exit": 0 },
+    "fixture": {
+      "files": {
+        ".claude/state/step4-scope-paths.txt": "docs/t\n",
+        ".agents/skills/develop-task/SKILL.md": "1\n",
+        ".agents/other/x.md": "1\n",
+        "stray.txt": "1\n"
+      }
+    }
+  },
+  {
+    "id": "new-loose-files",
+    "input": "docs/t",
+    "direction": "legitimate",
+    "why": "The ordinary case: a stray file, one beside the item, and one of the item's own",
+    "correct": "the two strays are held",
+    "expected": { "exit": 0 },
+    "fixture": {
+      "files": {
+        ".claude/state/step4-scope-paths.txt": "docs/t\n",
+        "my \"notes\".txt": "1\n",
+        "docs/t2/plan.md": "1\n",
+        "docs/t/new.md": "1\n"
+      }
+    }
+  },
+  {
+    "id": "nothing-to-hold",
+    "input": "docs/t",
+    "direction": "legitimate",
+    "why": "A clean tree",
+    "correct": "exit 0",
+    "expected": { "exit": 0 },
+    "fixture": {
+      "files": { ".claude/state/step4-scope-paths.txt": "docs/t\n" }
+    }
+  }
+]

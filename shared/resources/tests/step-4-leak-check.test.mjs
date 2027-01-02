@@ -446,32 +446,46 @@ for (const sh of SHELLS) {
   );
 
   once(
-    `[${sh}] the guard stops when it cannot hold a path, and records only what it held (T395-CR-3)`,
+    `[${sh}] the guard stops at a held name that is back as a directory, and moves nothing (T395-CR-3)`,
     () => {
-      for (const [back, pre, message] of [
+      for (const [back, pre, message, first, name = "foo"] of [
         ["foo/x.txt", "", /HALT: foo\/ is already held in /],
         // A tracked file beside it makes git name the file, so the held `foo` is where its directory goes.
-        ["foo/x.txt", "tracked", /HALT: foo\/x\.txt could not be held in /],
+        ["foo/x.txt", "tracked", /HALT: foo is already held in /],
+        // Through a held link the file would land where the link leads (T395-CR4-3).
+        ["foo/x.txt", "tracked", /HALT: foo is already held in /, "link"],
+        ["foo/b/x.txt", "tracked", /HALT: foo is already held in /, "link"],
+        // Below a directory that is a real one in the hold directory too.
+        ["a/foo/x.txt", "tracked", /HALT: a\/foo is already/, "link", "a/foo"],
       ]) {
         const fx = stepFourFixture();
         const at = (p) => path.join(fx.work, p);
+        const elsewhere = path.join(fx.dir, "elsewhere");
         try {
+          // A tracked file in `a`, on the base too, so git names what is beside it and `a` is not in scope.
+          write(fx.work, "a/kept.txt", "1\n");
+          git(fx.work, "add", "a/kept.txt");
+          git(fx.work, "commit", "-q", "-m", "a");
+          git(fx.work, "update-ref", "refs/heads/develop", "HEAD");
           assert.equal(run(sh, derivation(), { cwd: fx.work }).status, 0);
-          write(fx.work, "foo", "first\n");
+          fs.mkdirSync(elsewhere);
+          if (first === "link") fs.symlinkSync(elsewhere, at(name));
+          else write(fx.work, name, "first\n");
           assert.equal(runGuard(sh, fx.work).status, 0);
           if (pre === "tracked") {
-            write(fx.work, "foo/kept.txt", "1\n");
-            git(fx.work, "add", "foo/kept.txt");
-            git(fx.work, "commit", "-q", "-m", "foo is a directory now");
+            write(fx.work, `${name}/kept.txt`, "1\n");
+            git(fx.work, "add", `${name}/kept.txt`);
+            git(fx.work, "commit", "-q", "-m", `${name} is a directory now`);
           }
           write(fx.work, back, "second\n");
           const g = runGuard(sh, fx.work);
           assert.equal(g.status, 1, g.stdout);
           assert.match(g.stdout, message);
           assert.equal(fs.readFileSync(at(back), "utf8"), "second\n");
+          assert.deepEqual(fs.readdirSync(elsewhere), []);
           assert.equal(
             fs.readFileSync(at(".claude/state/step4-held-paths.txt"), "utf8"),
-            `${WORK_ITEM}\nfoo\n`,
+            `${WORK_ITEM}\n${name}\n`,
           );
         } finally {
           cleanup(fx.dir);
@@ -479,6 +493,155 @@ for (const sh of SHELLS) {
       }
     },
   );
+
+  once(
+    `[${sh}] a file that cannot be moved stays where it was, and is not recorded as held (T395-CR-3)`,
+    { skip: asRoot },
+    () => {
+      const fx = stepFourFixture();
+      const at = (p) => path.join(fx.work, p);
+      try {
+        assert.equal(run(sh, derivation(), { cwd: fx.work }).status, 0);
+        write(fx.work, "a.txt", "1\n");
+        assert.equal(runGuard(sh, fx.work).status, 0);
+        const dir = fs
+          .readFileSync(at(".claude/state/step4-hold-dir.txt"), "utf8")
+          .trim();
+        fs.chmodSync(dir, 0o555);
+        write(fx.work, "b.txt", "1\n");
+        const g = runGuard(sh, fx.work);
+        fs.chmodSync(dir, 0o755);
+        assert.equal(g.status, 1, g.stdout);
+        assert.match(g.stdout, /HALT: b\.txt could not be held in .*EACCES/);
+        assert.ok(fs.existsSync(at("b.txt")));
+        assert.equal(
+          fs.readFileSync(at(".claude/state/step4-held-paths.txt"), "utf8"),
+          `${WORK_ITEM}\na.txt\n`,
+        );
+      } finally {
+        cleanup(fx.dir);
+      }
+    },
+  );
+
+  once(
+    `[${sh}] another work item cannot hold files until the first one's are restored (T395-CR4-6)`,
+    () => {
+      const fx = stepFourFixture();
+      const at = (p) => path.join(fx.work, p);
+      const other = "docs/tasks/task.8.other";
+      const held = at(".claude/state/step4-held-paths.txt");
+      const second = () =>
+        run(
+          sh,
+          bind(blockBy(md, "step4-hold.js hold"), {
+            ...HOLD_SCRIPT,
+            "{work-item-dir}": other,
+          }),
+          { cwd: fx.work },
+        );
+      try {
+        assert.equal(run(sh, derivation(), { cwd: fx.work }).status, 0);
+        write(fx.work, "a.txt", "1\n");
+        assert.equal(runGuard(sh, fx.work).status, 0);
+        write(fx.work, ".claude/state/step4-scope-paths.txt", `${other}\n`);
+        // With nothing of its own to hold as well: the list would be replaced all the same.
+        for (const stray of [null, "b.txt"]) {
+          if (stray) write(fx.work, stray, "1\n");
+          const g = second();
+          assert.equal(g.status, 1, g.stdout);
+          assert.match(
+            g.stdout,
+            /HALT: .* holds the files of docs\/tasks\/task\.9\.fx\. Run Restore Held Files/,
+          );
+          assert.equal(fs.readFileSync(held, "utf8"), `${WORK_ITEM}\na.txt\n`);
+        }
+        assert.equal(run(sh, restore(), { cwd: fx.work }).status, 0);
+        assert.equal(second().status, 0);
+        assert.equal(fs.readFileSync(held, "utf8"), `${other}\na.txt\nb.txt\n`);
+      } finally {
+        cleanup(fx.dir);
+      }
+    },
+  );
+
+  once(
+    `[${sh}] a scope path is read however it is written, and must be inside the work tree (T395-CR4-9)`,
+    () => {
+      const fx = stepFourFixture();
+      const at = (p) => path.join(fx.work, p);
+      const item = "notes/t";
+      const guardFor = (scope) => {
+        write(fx.work, ".claude/state/step4-scope-paths.txt", `${scope}\n`);
+        return run(
+          sh,
+          bind(blockBy(md, "step4-hold.js hold"), {
+            ...HOLD_SCRIPT,
+            "{work-item-dir}": scope,
+          }),
+          { cwd: fx.work },
+        );
+      };
+      try {
+        for (const f of [`${item}/task.md`, "notes/stray.md"])
+          write(fx.work, f, "1\n");
+        for (const scope of ["..", "../x", ".", "/", `${fx.dir}/x`]) {
+          const g = guardFor(scope);
+          assert.equal(g.status, 1, scope);
+          assert.match(g.stdout, /HALT: .* not a path inside the work tree/);
+          assert.ok(fs.existsSync(at("notes/stray.md")), scope);
+        }
+        const top = git(fx.work, "rev-parse", "--show-toplevel").trim();
+        for (const scope of [
+          item,
+          `${item}/`,
+          `./${item}`,
+          "notes//t",
+          "src/../notes/t",
+          `${top}/${item}`,
+        ]) {
+          const g = guardFor(scope);
+          assert.equal(g.status, 0, `${scope}: ${g.stdout}`);
+          assert.ok(fs.existsSync(at(`${item}/task.md`)), scope);
+          assert.equal(fs.existsSync(at("notes/stray.md")), false, scope);
+          assert.equal(run(sh, restore(), { cwd: fx.work }).status, 0);
+        }
+      } finally {
+        cleanup(fx.dir);
+      }
+    },
+  );
+
+  test(`[${sh}] a Restore that stops the run leaves the PR on the lock (T395-CR4-5)`, () => {
+    const fx = stepFourFixture();
+    const lock = path.join(fx.work, ".claude/state/develop-pipeline.lock");
+    try {
+      assert.equal(run(sh, derivation(), { cwd: fx.work }).status, 0);
+      write(fx.work, "a.txt", "first\n");
+      assert.equal(runGuard(sh, fx.work).status, 0);
+      write(fx.work, "a.txt", "second\n");
+      fs.writeFileSync(lock, '{"current_step": 4, "pr_url": ""}\n');
+      // The blocks that follow /create-pr, in the document's own order, up to the first that fails.
+      const after = ["step4-hold.js restore", ".pr_url = $url"]
+        .map((anchor) => blockBy(md, anchor))
+        .sort((a, b) => md.indexOf(a) - md.indexOf(b));
+      const stopped = after.find(
+        (block) =>
+          run(
+            sh,
+            bind(block, { ...HOLD_SCRIPT, "{PR_URL}": "https://x/pull/7" }),
+            { cwd: fx.work },
+          ).status !== 0,
+      );
+      assert.match(stopped ?? "", /step4-hold\.js restore/);
+      assert.equal(
+        JSON.parse(fs.readFileSync(lock, "utf8")).pr_url,
+        "https://x/pull/7",
+      );
+    } finally {
+      cleanup(fx.dir);
+    }
+  });
 
   once(
     `[${sh}] the guard holds untracked files whatever status.showUntrackedFiles says (T395-CR-4)`,
@@ -690,26 +853,34 @@ for (const sh of SHELLS) {
   once(
     `[${sh}] the guard leaves a linked .claude, a scope path's own directory, and no more`,
     () => {
-      const fx = stepFourFixture();
-      const at = (p) => path.join(fx.work, p);
-      const scope = ".claude/state/step4-scope-paths.txt";
-      try {
-        fs.mkdirSync(path.join(fx.dir, "shared-claude"));
-        fs.symlinkSync(path.join(fx.dir, "shared-claude"), at(".claude"));
-        assert.equal(run(sh, derivation(), { cwd: fx.work }).status, 0);
-        fs.appendFileSync(at(scope), "fresh/deep\n");
-        for (const f of ["fresh/deep/a.txt", "src/new.js", "src2/c.txt"])
-          write(fx.work, f, "1\n");
-        const g = runGuard(sh, fx.work);
-        assert.equal(g.status, 0, g.stdout);
-        assert.ok(fs.lstatSync(at(".claude")).isSymbolicLink());
-        assert.ok(fs.existsSync(at("fresh/deep/a.txt")));
-        assert.ok(fs.existsSync(at("src/new.js")));
-        assert.equal(fs.existsSync(at("src2/c.txt")), false, "src is not src2");
-        assert.equal(run(sh, restore(), { cwd: fx.work }).status, 0);
-        assert.ok(fs.existsSync(at("src2/c.txt")));
-      } finally {
-        cleanup(fx.dir);
+      // The link leads out of the project, or to a directory git lists as untracked (T395-CR4-2).
+      for (const to of ["../shared-claude", "dot-claude"]) {
+        const fx = stepFourFixture();
+        const at = (p) => path.join(fx.work, p);
+        const scope = ".claude/state/step4-scope-paths.txt";
+        try {
+          fs.mkdirSync(at(to));
+          fs.symlinkSync(to, at(".claude"));
+          assert.equal(run(sh, derivation(), { cwd: fx.work }).status, 0);
+          fs.appendFileSync(at(scope), "fresh/deep\n");
+          for (const f of ["fresh/deep/a.txt", "src/new.js", "src2/c.txt"])
+            write(fx.work, f, "1\n");
+          const g = runGuard(sh, fx.work);
+          assert.equal(g.status, 0, g.stdout);
+          assert.ok(fs.lstatSync(at(".claude")).isSymbolicLink());
+          assert.ok(fs.existsSync(at(scope)), to);
+          assert.ok(fs.existsSync(at("fresh/deep/a.txt")));
+          assert.ok(fs.existsSync(at("src/new.js")));
+          assert.equal(
+            fs.existsSync(at("src2/c.txt")),
+            false,
+            "src is not src2",
+          );
+          assert.equal(run(sh, restore(), { cwd: fx.work }).status, 0);
+          assert.ok(fs.existsSync(at("src2/c.txt")));
+        } finally {
+          cleanup(fx.dir);
+        }
       }
     },
   );
@@ -748,6 +919,21 @@ for (const sh of SHELLS) {
         fs.symlinkSync("../tools", path.join(fx.work, ".agents/skills"));
       },
     ],
+    [
+      "each a link into the project",
+      (fx, install) => {
+        install("tools");
+        fs.mkdirSync(path.join(fx.work, "tools/create-pr"));
+        fs.mkdirSync(path.join(fx.work, ".agents/skills"), { recursive: true });
+        // One leads nowhere, which is not this step's to judge.
+        for (const skill of ["develop-task", "create-pr", "gone"])
+          fs.symlinkSync(
+            `../../tools/${skill}`,
+            path.join(fx.work, ".agents/skills", skill),
+          );
+        return ["tools/other/SKILL.md"];
+      },
+    ],
   ])
     once(
       `[${sh}] the guard leaves the installed skills when they are ${what} (T395-CR3-1)`,
@@ -770,17 +956,19 @@ for (const sh of SHELLS) {
             ...PLACEHOLDERS,
           });
         try {
-          setup(fx, install);
+          const more = setup(fx, install);
           // What the setup committed is on the base too, so it is not in this branch's scope.
           git(fx.work, "update-ref", "refs/heads/develop", "HEAD");
           const linked = fs.lstatSync(at(".agents")).isSymbolicLink();
           const strays = ["stray.txt", ".agents-x"];
           // git lists nothing behind a link.
           if (!linked) strays.push(".agents/plans/p.md");
+          if (Array.isArray(more)) strays.push(...more);
           // Another skill: the blocks after the guard call more than this one's scripts.
-          const stays = [`.agents/skills/${script}`];
-          if (what !== "a link into the project")
-            stays.push(".agents/skills/create-pr/SKILL.md");
+          const stays = [
+            `.agents/skills/${script}`,
+            ".agents/skills/create-pr/SKILL.md",
+          ];
           assert.equal(run(sh, derivation(), { cwd: fx.work }).status, 0);
           for (const f of [...strays, ...stays.slice(1)])
             write(fx.work, f, "1\n");

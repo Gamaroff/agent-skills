@@ -1807,6 +1807,18 @@ describe("executed against fixtures", { concurrency: true }, () => {
         );
         assert.match(r.stdout, /newdir\/own\.test\.mjs/);
         assert.doesNotMatch(r.stdout, /! outside scope \(warning\): newdir/);
+        // Ignored since, the directory or what is in it: there is nothing to commit (T395-CR4-8).
+        for (const rule of ["newdir/", "*.mjs"]) {
+          write(fx.work, ".git/info/exclude", `.claude/\n${rule}\n`);
+          const i = await runChecklist(sh, fx);
+          assert.equal(i.status, 0, `${rule}: ${i.stdout}${i.stderr}`);
+          // A passing checklist removes the records, so put this one back for the next rule.
+          write(
+            fx.work,
+            ".claude/state/step4-held-paths.txt",
+            `${WORK_ITEM}\nnewdir/\n`,
+          );
+        }
       } finally {
         cleanup(fx.dir);
       }

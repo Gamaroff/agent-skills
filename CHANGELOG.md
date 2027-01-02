@@ -27,10 +27,18 @@ All notable changes to this project will be documented in this file. Format foll
   and a restart does not delete it. A file is held when `status.showUntrackedFiles` is `no`, and when
   its name holds a space or a quote; one with a newline in its name stops the run. Where nothing under
   `docs/` was committed yet, the work item itself was moved away; now only the files beside it are. If
-  the hold directory has been deleted, restoring stops and names what is missing.
+  the hold directory has been deleted, restoring and the last step stop and name what is missing. The
+  files of an earlier work item have to be restored before another one can hold its own.
+- **Step 4 keeps skills that are linked into the project (task 395).** When `.agents/skills`, or one skill
+  in it, is a link to an untracked directory of the project, that directory was moved away and the next
+  command was not there to run.
+- **A file you add to `.gitignore` after Step 4 held it no longer fails Step 8 (task 395).**
+- **A run that stops while it puts files back knows its PR (task 395).** The PR's address is saved before
+  the files go back, so a resumed run does not look for a PR it has already opened.
 - **`pr-readiness.sh` reads any file name (task 395).** It compared and printed the quoted form git shows
   for a name with a quote, a backslash or a tab, so a record with such a name was refused. A name that is
-  not UTF-8 was left out of `overlap` and `paths`.
+  not UTF-8 was left out of `overlap` and `paths`, and reviewed content under such a name was sent back
+  for review.
 - **`pr-readiness.sh` and Step 4 stop when git fails (task 395).** A failed `git status`, from a broken
   submodule for example, read as a clean tree.
 

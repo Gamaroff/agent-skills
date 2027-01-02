@@ -226,16 +226,28 @@ fi
 # hold directory, names it in step4-hold-dir.txt and lists what it moved in step4-held-paths.txt;
 # Restore Held Files deletes the first. The two are the only pointer to those files, so they are
 # "pending" while the named directory holds files, or while the record or the directory cannot be
-# read, because "empty" must be seen, never assumed (QA2-2, QA3-2). A record that is absent or
-# empty, or that names a path which is gone, is "clear". --complete keeps both records while
-# pending (QA1-2, QA2-1). Step 8's Completion Checklist reads the same answer through --hold-state
+# read, because "empty" must be seen, never assumed (QA2-2, QA3-2). Restore removes the directory
+# last, so one that has gone is "pending" until each listed path is back in the tree, the rule
+# Restore itself stops by (task.395 QA-4). A record that is absent or empty is "clear".
+# --complete keeps both records while pending (QA1-2, QA2-1). Step 8's Completion Checklist reads the same answer through --hold-state
 # and refuses to finish, so the check and the removal cannot disagree. They did disagree for one
 # cycle, when each carried its own copy of the rule.
 hold_state() {
-  local rec="$1" dir listing
+  local rec="$1" dir listing held p
   [ -e "$rec" ] || { echo clear; return; }
   dir=$(cat "$rec" 2>/dev/null) || { echo "pending: $rec cannot be read"; return; }
-  { [ -n "$dir" ] && [ -e "$dir" ]; } || { echo clear; return; }
+  [ -n "$dir" ] || { echo clear; return; }
+  if [ ! -e "$dir" ]; then
+    held="$(dirname "$rec")/step4-held-paths.txt"
+    listing=$(cat "$held" 2>/dev/null) || { echo "pending: $dir has gone and $held cannot be read"; return; }
+    while IFS= read -r p; do
+      p="${p%/}"
+      [ -z "$p" ] || [ -e "$p" ] || [ -L "$p" ] \
+        || { echo "pending: $dir has gone, and $p is not in the tree"; return; }
+    done < <(tail -n +2 <<<"$listing")
+    echo clear
+    return
+  fi
   [ -d "$dir" ] || { echo "pending: $dir is not a directory"; return; }
   listing=$(ls -A "$dir" 2>/dev/null) || { echo "pending: $dir cannot be listed"; return; }
   [ -z "$listing" ] || { echo "pending: $dir still holds files Step 4 moved aside"; return; }
