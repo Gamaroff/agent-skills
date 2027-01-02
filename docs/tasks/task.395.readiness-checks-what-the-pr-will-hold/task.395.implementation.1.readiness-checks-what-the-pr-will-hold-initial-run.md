@@ -116,6 +116,12 @@ Close two gaps in the pipeline's readiness step: unreviewed code under the work 
 - Approved option for T395-CR5-1, as put to the owner: "For the first, the step would stop before moving anything if the skills would become unreachable."
 - The owner also asked for the `skills-config.yaml` bug (T395-CR4-1) to be filed. It is filed on `develop` after this PR merges, so that it is not part of this change.
 
+### Resume after the finalise gaps — 2027-01-02
+
+- The owner agreed to close both gaps, run one more QA cycle and then `/finalise` again. The same answer covers the merge, the roadmap tick and the bug report when everything is green.
+- Each of the six filter lines in `pr-readiness.sh` was removed in turn. `sed`, `sort`, `cut`, `awk` and `tr` turned no test red, so QA report 3's one row for all of them claimed too much. Two tests were added and all six are now held.
+- The names of the red tests for cycles 3 to 6 go into QA report 8.
+
 ## Issues Log
 
 _Problems encountered and how they were resolved or escalated._

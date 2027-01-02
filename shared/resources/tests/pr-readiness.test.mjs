@@ -879,6 +879,52 @@ test(
   },
 );
 
+test("a gate with a byte that is not UTF-8 on a line the script reads is still a pass (T395)", (t) => {
+  const wt = reviewed(t);
+  const file = join(wt, `${DIR}/task.1.gate.1.x.yml`);
+  const plain = readFileSync(file, "latin1");
+  for (const key of ["gate", "head"]) {
+    const noted = plain.replace(
+      new RegExp(`^${key}: .*$`, "m"),
+      (line) => `${line} # caf\xe9`,
+    );
+    assert.notEqual(noted, plain, key);
+    writeFileSync(file, noted, "latin1");
+    git(wt, "commit", "-q", "-am", `a note on the ${key} line`);
+    const r = ready(wt, undefined, { LC_ALL: "C.UTF-8" });
+    assert.equal(r.json.reason, "ready", `${key}: ${r.json.detail} ${r.err}`);
+  }
+});
+
+// The tools of macOS fail on such a byte where those of Linux do not, so this asks what each one is given.
+test("every filter the script runs gets the C locale, whatever the caller has (T395)", (t) => {
+  const wt = reviewed(t);
+  commit(wt, "late.txt", "1\n");
+  const bin = join(wt, ".git/shim");
+  mkdirSync(bin);
+  const tools = ["awk", "cut", "grep", "sed", "sort", "tr"];
+  for (const tool of tools) {
+    const real = execFileSync("bash", ["-c", `type -P ${tool}`], {
+      encoding: "utf8",
+    }).trim();
+    writeFileSync(
+      join(bin, tool),
+      `#!/bin/sh\necho "${tool} $LC_ALL" >> '${bin}/calls'\nexec '${real}' "$@"\n`,
+      { mode: 0o755 },
+    );
+  }
+  const utf8 = { LC_ALL: "C.UTF-8", PATH: `${bin}:${ENV.PATH}` };
+  assert.deepEqual(ready(wt, undefined, utf8).json.paths, ["late.txt"]);
+  write(wt, "late.txt", "2\n");
+  assert.equal(ready(wt, undefined, utf8).json.reason, "dirty-tree");
+  // qa-cycle.sh, a script of its own, keeps the caller's locale, so the calls in C are the ones to count.
+  const calls = readFileSync(join(bin, "calls"), "utf8").trim().split("\n");
+  const inC = new Set(
+    calls.filter((c) => c.endsWith(" C")).map((c) => c.split(" ")[0]),
+  );
+  assert.deepEqual([...inC].sort(), tools);
+});
+
 test("the configured commands keep the caller's locale", (t) => {
   const { wt } = fixture(t, {
     pipeline: '  affectedTestCommand: test "$LC_ALL" = C.UTF-8\n',

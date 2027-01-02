@@ -486,9 +486,8 @@ skills linked into the project stay. Nothing is held through a held link. A seco
 first one's files before it holds its own. A scope path is read however it is written, and one outside the work
 tree stops the guard. Around it: `--hold-state` reports files lost with their hold directory, the PR's address is
 on the lock before Restore can stop the run, Step 8 skips a held file that is now ignored, and a reviewed name
-that is not UTF-8 is recorded as its bytes. Two changes have no test. One is an instruction: log a second guard run
-only when readiness will not run again. The other runs `sed` in the C locale for macOS. It needs a test, which
-acceptance is waiting for.
+that is not UTF-8 is recorded as its bytes. One change has no test, because it is an instruction: log a second guard
+run only when readiness will not run again.
 
 **QA cycle 5 fixes.** Before it moves anything, `step4-hold.js` follows each path to the installed skills and the
 pipeline's state one link at a time, links inside a skill included. When an untracked path it is about to hold is
@@ -502,6 +501,11 @@ leaves out a link that leads nowhere and a directory that holds the project. A c
 longer stops the run, and where `.claude/state` leads stays, like the other kept paths. In the resume contract, the
 last PASS of a `develop-bug` run counts only when it is newer than the code fix that sent the run back to the loop.
 That rule has no test: it is an instruction.
+
+**After the first Definition of Done check.** Two tests were added to `pr-readiness.test.mjs`; no shipped script
+changed. A gate with a byte that is not UTF-8 on its `gate:` or `head:` line is still read as a pass: without the C
+locale for `sed`, a passing review was refused. And each filter the script runs (`awk`, `cut`, `grep`, `sed`, `sort`,
+`tr`) is given the C locale. Before this, only `grep` had a test that failed when its line was removed.
 
 **Testing.** Each behaviour above has a test that runs the shipped script or block. The tests that run a
 Step 4 block run in bash and zsh; those of the script alone run once.
